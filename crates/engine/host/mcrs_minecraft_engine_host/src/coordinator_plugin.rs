@@ -8,14 +8,12 @@ use mcrs_minecraft_engine_dimension::{
 };
 use tracing::{debug, info, warn};
 
-use crate::ban_list_host_plugin::BanListHostPlugin;
 use crate::birth_clock::BirthClockPlugin;
 use crate::dim::DimSubAppHandle;
 use crate::dim_cells::DimCellsPlugin;
 use crate::game_pause_host_plugin::GamePauseHostPlugin;
 use crate::op_list_host_plugin::OpListHostPlugin;
 use crate::server_state_host_plugin::ServerStateHostPlugin;
-use crate::whitelist_host_plugin::WhitelistHostPlugin;
 use crate::world_clock_host_plugin::WorldClockHostPlugin;
 use crate::world_state::WorldStatePlugin;
 
@@ -34,8 +32,6 @@ impl Plugin for CoordinatorPlugin {
         app.add_plugins((
             WorldClockHostPlugin,
             BirthClockPlugin,
-            WhitelistHostPlugin,
-            BanListHostPlugin,
             OpListHostPlugin,
             ServerStateHostPlugin,
             WorldStatePlugin,

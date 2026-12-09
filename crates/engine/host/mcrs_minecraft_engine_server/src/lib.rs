@@ -39,6 +39,6 @@ pub use runner::{DEFAULT_TPS, run_server_loop, run_server_loop_with};
 pub use server_core_plugin::ServerCorePlugin;
 pub use server_network_plugin::ServerNetworkPlugin;
 pub use server_thread::{ServerThread, ServerThreadError};
-pub use session_state::{LoginState, SessionsById};
+pub use session_state::{LoginState, SessionsById, client_protocol, disconnect};
 pub use shutdown::{ShutdownPlugin, ShutdownRequest};
 pub use world_open_error::WorldOpenError;

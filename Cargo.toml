@@ -181,6 +181,7 @@ mcrs_minecraft_chat_client = { path = "crates/rules/ui/mcrs_minecraft_chat_clien
 mcrs_minecraft_keys = { path = "crates/data/registry/mcrs_minecraft_keys", default-features = false }
 mcrs_minecraft_game_mode = { path = "crates/data/entity/mcrs_minecraft_game_mode" }
 mcrs_minecraft_vanilla_command = { path = "crates/vanilla/command/mcrs_minecraft_vanilla_command" }
+mcrs_minecraft_vanilla_access = { path = "crates/vanilla/server/mcrs_minecraft_vanilla_access" }
 mcrs_minecraft_vanilla_command_set = { path = "crates/vanilla/command/mcrs_minecraft_vanilla_command_set" }
 mcrs_minecraft_console = { path = "crates/app/mcrs_minecraft_console" }
 mcrs_minecraft_loot = { path = "crates/data/variant/mcrs_minecraft_loot" }
@@ -413,6 +414,7 @@ mcrs_minecraft_engine_shared.workspace = true
 mcrs_minecraft_engine_dimension.workspace = true
 mcrs_minecraft_vanilla_light.workspace = true
 mcrs_minecraft_vanilla_worldgen.workspace = true
+mcrs_minecraft_vanilla_access.workspace = true
 bevy_diagnostic = { version = "0.20.1", optional = true }
 
 [dev-dependencies]

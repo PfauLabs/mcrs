@@ -1,8 +1,7 @@
 #[cfg(feature = "locate")]
 use crate::locate;
 use crate::{
-    attribute, ban, damage, data, execute, gamemode, kill, list, mob_hit, op, summon, teleport,
-    time, whitelist,
+    attribute, damage, data, execute, gamemode, kill, list, mob_hit, summon, teleport, time,
 };
 use bevy_app::{App, Plugin};
 use core::fmt::Display;
@@ -16,9 +15,6 @@ impl Plugin for VanillaCommandsPlugin {
         app.add_command_effect(teleport::apply)
             .add_command_effect(gamemode::apply)
             .add_command_effect(|worlds: &mut Worlds<'_>, edit| worlds.edit_clock(edit))
-            .add_command_effect(whitelist::apply)
-            .add_command_effect(ban::apply)
-            .add_command_effect(op::apply)
             .add_command_effect(summon::apply)
             .add_command_effect(summon::apply_item)
             .add_command_effect(mob_hit::apply)
@@ -40,16 +36,10 @@ impl Plugin for VanillaCommandsPlugin {
         );
         report("data", app.add_command(data::build, data::run));
         report("time", app.add_command(time::build, time::run));
-        report("ban", app.add_command(ban::build, ban::run));
-        report("op", app.add_command(op::build, op::run));
         report("list", app.add_command(list::build, list::run));
         app.world_mut()
             .get_resource_or_init::<DimensionBuilders>()
             .add(list::copy_join_limits);
-        report(
-            "whitelist",
-            app.add_command(whitelist::build, whitelist::run),
-        );
     }
 }
 

@@ -30,9 +30,7 @@ use crate::session_state::{
 
 use mcrs_minecraft_engine_edge::{Departing, HostAnchorRef, SessionBundle};
 use mcrs_minecraft_engine_session::{Place, PlayerSessionCounter};
-use mcrs_minecraft_engine_shared::{
-    BanEntry, BanList, EnforceBans, EnforceWhitelist, GameProfile, OpList, Whitelist,
-};
+use mcrs_minecraft_engine_shared::{GameProfile, OpList};
 
 #[derive(Resource, Clone, Copy, Debug)]
 pub struct ChatSessionId(pub uuid::Uuid);
@@ -52,8 +50,6 @@ impl bevy_app::Plugin for LoginPlugin {
     fn build(&self, app: &mut bevy_app::App) {
         app.insert_resource(ChatSessionId(uuid::Uuid::new_v4()));
         app.init_resource::<ServerTicks>();
-        app.init_resource::<Whitelist>();
-        app.init_resource::<BanList>();
         app.init_resource::<OpList>();
         app.init_resource::<ServerProfile>();
         app.init_resource::<NetworkCompressionThreshold>();
@@ -67,7 +63,6 @@ impl bevy_app::Plugin for LoginPlugin {
         app.add_observer(handle_hello_packet);
         app.add_observer(handle_custom_query_answer);
         app.add_observer(handle_login_acknowledged);
-        app.add_observer(check_access_lists);
         app.add_observer(admit_awaiting_login);
         app.add_observer(on_login_accepted);
         app.add_observer(grant_loopback_ops);
@@ -80,60 +75,6 @@ impl bevy_app::Plugin for LoginPlugin {
                 .before(crate::shutdown::shutdown_system)
                 .run_if(any_with_component::<LoginStarted>),
         );
-        app.add_observer(enforce_bans);
-        app.add_observer(enforce_whitelist);
-    }
-}
-
-fn enforce_whitelist(
-    _: On<EnforceWhitelist>,
-    whitelist: Res<Whitelist>,
-    mut connections: Query<(
-        Entity,
-        &mut ServerSideConnection,
-        &ConnectionState,
-        &GameProfile,
-        Option<&LoginState>,
-    )>,
-    mut commands: Commands,
-) {
-    for (connection, mut con, &state, profile, login) in &mut connections {
-        if whitelist.contains(&profile.id) {
-            continue;
-        }
-        tracing::info!(name = %profile.username, "disconnected: not whitelisted");
-        disconnect(
-            &mut con,
-            client_protocol(state, login),
-            not_whitelisted_reason(),
-        );
-        commands.entity(connection).remove::<ServerSideConnection>();
-    }
-}
-
-fn enforce_bans(
-    _: On<EnforceBans>,
-    bans: Res<BanList>,
-    mut connections: Query<(
-        Entity,
-        &mut ServerSideConnection,
-        &ConnectionState,
-        &GameProfile,
-        Option<&LoginState>,
-    )>,
-    mut commands: Commands,
-) {
-    for (connection, mut con, &state, profile, login) in &mut connections {
-        if bans.active(&profile.id).is_none() {
-            continue;
-        }
-        tracing::info!(name = %profile.username, "disconnected: banned");
-        disconnect(
-            &mut con,
-            client_protocol(state, login),
-            Text::translate("multiplayer.disconnect.banned", Vec::new()),
-        );
-        commands.entity(connection).remove::<ServerSideConnection>();
     }
 }
 
@@ -199,25 +140,6 @@ fn invalid_player_name_reason() -> Text {
     )
 }
 
-pub(crate) fn banned_reason(entry: &BanEntry) -> Text {
-    let reason = match &entry.reason {
-        Some(reason) => Text::text(reason.clone()),
-        None => Text::translate("multiplayer.disconnect.banned.reason.default", Vec::new()),
-    };
-    let mut text = Text::translate("multiplayer.disconnect.banned.reason", vec![reason]);
-    if let Some(expiration) = entry.expiration_text() {
-        text.extra.push(Text::translate(
-            "multiplayer.disconnect.banned.expiration",
-            vec![Text::text(expiration)],
-        ));
-    }
-    text
-}
-
-pub(crate) fn not_whitelisted_reason() -> Text {
-    Text::translate("multiplayer.disconnect.not_whitelisted", Vec::new())
-}
-
 fn server_full_reason() -> Text {
     Text::translate("multiplayer.disconnect.server_full", Vec::new())
 }
@@ -259,23 +181,6 @@ pub struct JoinRate {
 #[derive(Resource, Default)]
 struct JoinBuckets(HashMap<IpAddr, TokenBucket>);
 
-#[derive(SystemParam)]
-struct JoinCheck<'w> {
-    bans: Res<'w, BanList>,
-    whitelist: Res<'w, Whitelist>,
-    ops: Res<'w, OpList>,
-}
-
-impl JoinCheck<'_> {
-    fn allows(&self, id: &uuid::Uuid) -> bool {
-        self.whitelist.allows(id) || self.ops.get(id).is_some()
-    }
-
-    fn ban(&self, id: &uuid::Uuid) -> Option<&BanEntry> {
-        self.bans.active(id)
-    }
-}
-
 #[derive(Component, Debug)]
 pub struct AwaitingAdmission(pub GameProfile);
 
@@ -292,29 +197,6 @@ pub struct LoginRefusal(pub Text);
 struct AdmissionDue {
     #[event_target]
     connection: Entity,
-}
-
-fn check_access_lists(
-    gate: On<LoginGate>,
-    awaiting: Query<&AwaitingAdmission>,
-    join_check: JoinCheck,
-    mut commands: Commands,
-) {
-    let Ok(AwaitingAdmission(profile)) = awaiting.get(gate.connection) else {
-        return;
-    };
-    let reason = if let Some(ban) = join_check.ban(&profile.id) {
-        tracing::info!(name = %profile.username, "login refused: banned");
-        banned_reason(ban)
-    } else if !join_check.allows(&profile.id) {
-        tracing::info!(name = %profile.username, "login refused: not whitelisted");
-        not_whitelisted_reason()
-    } else {
-        return;
-    };
-    commands
-        .entity(gate.connection)
-        .insert(LoginRefusal(reason));
 }
 
 fn admit_awaiting_login(

@@ -2,7 +2,6 @@
 
 mod assign_global_entity_id;
 mod autosave;
-mod ban_list_host_plugin;
 mod birth_clock;
 mod cell_mail;
 mod channel_types;
@@ -25,12 +24,10 @@ mod sub_app_builder;
 mod synchronous_chunk_writes;
 mod to_coordinator;
 mod to_muxer;
-mod whitelist_host_plugin;
 mod world_clock_host_plugin;
 mod world_state;
 
 pub use autosave::{AutosaveCadence, AutosavePlugin};
-pub use ban_list_host_plugin::BanListHostPlugin;
 pub use birth_clock::BirthClockPlugin;
 pub use channel_types::ToDim;
 pub use chunk_record_compression::ChunkRecordCompression;
@@ -53,6 +50,5 @@ pub use to_coordinator::{JoinRequested, RoutedInput};
 pub use to_muxer::{
     ClientOutput, Destination, DimClosed, DimDelivered, DimOpened, JoinPlaced, RoutedDeparture,
 };
-pub use whitelist_host_plugin::WhitelistHostPlugin;
 pub use world_clock_host_plugin::WorldClockHostPlugin;
 pub use world_state::{WorldStatePlugin, WorldStateSources, WorldStateWrite, WorldStateWriter};

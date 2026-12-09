@@ -27,5 +27,12 @@
       "mcrs_minecraft_worldgen*",
       "!mcrs_minecraft_worldgen_key"
     ]
+  },
+  {
+    "profile": "minigame-server",
+    "crate": "mcrs_minecraft_vanilla_command",
+    "refuses": [
+      "mcrs_minecraft_vanilla_access"
+    ]
   }
 ]

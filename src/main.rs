@@ -25,6 +25,7 @@ use mcrs_minecraft_engine_shared::{
 use mcrs_minecraft_lang::{EN_US, Language};
 use mcrs_minecraft_server::{MinecraftServerPlugins, VanillaMobBrainPlugin};
 use mcrs_minecraft_server_settings::ServerSettings;
+use mcrs_minecraft_vanilla_access::{AccessCommandsPlugin, AccessPlugin};
 use mcrs_minecraft_vanilla_light::LightingPlugin;
 use mcrs_minecraft_vanilla_worldgen::WorldGenPlugin;
 
@@ -122,6 +123,11 @@ fn serve() -> AppExit {
     }
     app.add_plugins((
         server,
+        AccessPlugin {
+            whitelist: Whitelist::read(Path::new(WHITELIST_FILE)),
+            banlist: BanList::read(Path::new(BANLIST_FILE)),
+        },
+        AccessCommandsPlugin,
         ConsolePlugin {
             language: english(),
         },
@@ -194,8 +200,6 @@ fn network(settings: &ServerSettings) -> Result<ServerNetworkPlugin, EmptyForwar
         accepts_transfers: settings.accept_transfers,
         hide_online_players: settings.hide_online_players,
         enable_status: settings.enable_status,
-        whitelist: Whitelist::read(Path::new(WHITELIST_FILE)),
-        banlist: BanList::read(Path::new(BANLIST_FILE)),
         forwarding,
         proxy_upstreams: settings.proxy_upstreams.clone(),
         ..defaults

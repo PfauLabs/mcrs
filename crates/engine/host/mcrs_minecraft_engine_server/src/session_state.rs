@@ -25,10 +25,7 @@ pub(crate) fn duplicate_login_reason() -> Text {
     Text::translate("multiplayer.disconnect.duplicate_login", Vec::new())
 }
 
-pub(crate) fn client_protocol(
-    state: ConnectionState,
-    login: Option<&LoginState>,
-) -> ConnectionState {
+pub fn client_protocol(state: ConnectionState, login: Option<&LoginState>) -> ConnectionState {
     match state {
         ConnectionState::Login if login == Some(&LoginState::Accepted) => {
             ConnectionState::Configuration
@@ -37,7 +34,7 @@ pub(crate) fn client_protocol(
     }
 }
 
-pub(crate) fn disconnect(con: &mut ServerSideConnection, state: ConnectionState, reason: Text) {
+pub fn disconnect(con: &mut ServerSideConnection, state: ConnectionState, reason: Text) {
     if let Err(error) = con.disconnect(state, reason) {
         tracing::warn!("a disconnect could not be encoded: {error:#}");
     }

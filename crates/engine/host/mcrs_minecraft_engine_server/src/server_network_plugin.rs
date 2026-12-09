@@ -2,7 +2,6 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr, SocketAddrV4};
 
 use bevy_app::{App, Plugin};
 use mcrs_minecraft_engine_player::ClientInfoPlugin;
-use mcrs_minecraft_engine_shared::{BanList, Whitelist};
 use mcrs_minecraft_nbt::NbtBudget;
 use mcrs_minecraft_network::inbound_rate::InboundRateLimit;
 use mcrs_minecraft_network::{ForwardingSecret, NetworkPlugin, default_favicon};
@@ -33,8 +32,6 @@ pub struct ServerNetworkPlugin {
     pub accept_backlog: u32,
     pub rate_limit: InboundRateLimit,
     pub nbt_budget: NbtBudget,
-    pub whitelist: Whitelist,
-    pub banlist: BanList,
     pub profile: ServerProfile,
     pub forwarding: Option<ForwardingSecret>,
     pub proxy_upstreams: Vec<IpAddr>,
@@ -68,8 +65,6 @@ impl Default for ServerNetworkPlugin {
             accept_backlog: NetworkPlugin::default().accept_backlog,
             rate_limit: InboundRateLimit::default(),
             nbt_budget: NbtBudget::default(),
-            whitelist: Whitelist::default(),
-            banlist: BanList::default(),
             profile: ServerProfile::default(),
             forwarding: None,
             proxy_upstreams: Vec::new(),
@@ -110,8 +105,6 @@ impl Plugin for ServerNetworkPlugin {
         }
         app.add_plugins(StatusPlugin);
         app.add_plugins(crate::shutdown::ShutdownPlugin);
-        app.insert_resource(self.whitelist.clone());
-        app.insert_resource(self.banlist.clone());
         app.insert_resource(self.profile);
         if let Some(secret) = &self.forwarding {
             app.insert_resource(ProxyForwarding(secret.clone()));

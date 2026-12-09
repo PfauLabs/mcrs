@@ -5,7 +5,7 @@ use bytes::BytesMut;
 use mcrs_minecraft_engine_edge::{
     DimInputs, DisconnectProtocolPlugin, HostAnchorRef, forget_departures,
 };
-use mcrs_minecraft_engine_host::{BanListHostPlugin, ToDim, WhitelistHostPlugin};
+use mcrs_minecraft_engine_host::ToDim;
 use mcrs_minecraft_engine_server::LoginState;
 use mcrs_minecraft_engine_server::configuration::on_configuration_ack;
 use mcrs_minecraft_engine_server::login::{LoginPlugin, ProxyForwarding, SingleplayerProfile};
@@ -41,6 +41,7 @@ use mcrs_minecraft_protocol::{
     Bounded, CompressionThreshold, Decode, Encode, Packet, RawBytes, VarInt, WritePacket,
 };
 use mcrs_minecraft_text::{ItemHover, Text};
+use mcrs_minecraft_vanilla_access::AccessPlugin;
 
 use crate::mock_connection;
 
@@ -52,8 +53,7 @@ const GUEST: Uuid = uuid!("404198aa-cc64-3021-9fdf-8766c0d0096c");
 fn server(host: Option<SingleplayerProfile>) -> App {
     let mut app = App::new();
     app.add_plugins(LoginPlugin);
-    app.add_plugins(WhitelistHostPlugin);
-    app.add_plugins(BanListHostPlugin);
+    app.add_plugins(AccessPlugin::default());
     app.init_resource::<mcrs_minecraft_network::metrics::BridgeTelemetry>();
     app.init_resource::<mcrs_minecraft_engine_session::PlayerSessionCounter>();
     app.add_message::<InboundPlayerDespawn>();

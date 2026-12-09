@@ -26,6 +26,7 @@ use mcrs_minecraft_protocol_game::serverbound::{
 };
 use mcrs_minecraft_protocol_game::text::{IntoText, Text};
 use mcrs_minecraft_server::operator_broadcast::OperatorBroadcastPlugin;
+use mcrs_minecraft_vanilla_access::AccessCommandsPlugin;
 use mcrs_minecraft_vanilla_command::RelativeRotation;
 use mcrs_minecraft_vanilla_command::{
     Teleport, TeleportPlayer, VanillaCommandsPlugin, WorldCommandsPlugin,
@@ -1778,10 +1779,18 @@ fn operator_tree(add_command_plugins: fn(&mut bevy_app::App)) -> Vec<u8> {
 #[test]
 fn the_commands_packet_does_not_depend_on_the_order_of_the_command_plugins() {
     let vanilla_first = operator_tree(|app| {
-        app.add_plugins((VanillaCommandsPlugin, WorldCommandsPlugin));
+        app.add_plugins((
+            VanillaCommandsPlugin,
+            WorldCommandsPlugin,
+            AccessCommandsPlugin,
+        ));
     });
     let world_first = operator_tree(|app| {
-        app.add_plugins((WorldCommandsPlugin, VanillaCommandsPlugin));
+        app.add_plugins((
+            AccessCommandsPlugin,
+            WorldCommandsPlugin,
+            VanillaCommandsPlugin,
+        ));
     });
     assert_eq!(vanilla_first, world_first);
     let packets = [PacketPayload::Commands(vanilla_first.into())];

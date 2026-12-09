@@ -11,6 +11,8 @@ sources:
   - src/main.rs
   - crates/engine/host/mcrs_minecraft_engine_server/src/server_network_plugin.rs
   - crates/engine/host/mcrs_minecraft_engine_server/src/login.rs
+  - crates/vanilla/server/mcrs_minecraft_vanilla_access/src/check_access_lists.rs
+  - crates/vanilla/server/mcrs_minecraft_vanilla_access/src/plugin.rs
   - crates/engine/host/mcrs_minecraft_engine_server/src/loopback_ops.rs
   - crates/app/mcrs_minecraft_server_settings/src/server_settings.rs
   - crates/network/mcrs_minecraft_network/src/forwarding_secret.rs
@@ -91,7 +93,7 @@ The `join_limits` field of `ServerNetworkPlugin` holds a `JoinLimits` with three
 | `per_ip` | 5 | Players joined from one address. `None` turns the check off. |
 | `join_rate` | 3 logins, one more every 4 seconds | Logins from one address, as a bucket of tokens. `None` turns the check off. |
 
-The server checks a login in this order: the ban list, then the whitelist, which every operator passes, then `max_players`, `per_ip` and `join_rate`. The first check that fails ends the login with its reason, so a banned player learns about the ban and not about a full server. `max_players` counts every player who passed the checks, including those still in configuration, but not an older connection with the same UUID, so a player can reconnect to a full server. It makes no exception for an operator or a loopback address, and `0` refuses everyone. `per_ip` and `join_rate` skip a loopback address and read the client address after a PROXY header and after forwarding.[^pr939]
+The server checks a login in this order: the ban list, then the whitelist, which every operator passes, then `max_players`, `per_ip` and `join_rate`. The ban list and the whitelist come from `AccessPlugin` of `mcrs_minecraft_vanilla_access`. The server binary adds it with the two files, and a host without it admits each player that passes the limits. The first check that fails ends the login with its reason, so a banned player learns about the ban and not about a full server. `max_players` counts every player who passed the checks, including those still in configuration, but not an older connection with the same UUID, so a player can reconnect to a full server. It makes no exception for an operator or a loopback address, and `0` refuses everyone. `per_ip` and `join_rate` skip a loopback address and read the client address after a PROXY header and after forwarding.[^pr939]
 
 Before the login starts, the network layer limits new TCP connections from one address to 5 at once and then one every 2 seconds. Loopback addresses are exempt. The limit is off when forwarding is on, because at that point the server sees only the address of the proxy.
 

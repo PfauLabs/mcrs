@@ -1,0 +1,29 @@
+[package]
+name = "mcrs_minecraft_vanilla_access"
+description = "The access lists of a dedicated server: the ban list and whitelist gate at login, their enforcement and files, and the commands ban, pardon, banlist, whitelist, op and deop"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+bevy_app.workspace = true
+bevy_ecs.workspace = true
+mcrs_command_graph.workspace = true
+mcrs_command_reader.workspace = true
+mcrs_minecraft_command.workspace = true
+mcrs_minecraft_command_argument.workspace = true
+mcrs_minecraft_command_engine.workspace = true
+mcrs_minecraft_engine_host.workspace = true
+mcrs_minecraft_engine_server.workspace = true
+mcrs_minecraft_engine_shared.workspace = true
+mcrs_minecraft_network.workspace = true
+mcrs_minecraft_protocol.workspace = true
+mcrs_minecraft_text.workspace = true
+mcrs_minecraft_vanilla_command_set.workspace = true
+tracing.workspace = true

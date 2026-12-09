@@ -1,5 +1,4 @@
 mod attribute;
-mod ban;
 mod damage;
 mod data;
 mod entity_view;
@@ -10,14 +9,12 @@ mod list;
 #[cfg(feature = "locate")]
 mod locate;
 mod mob_hit;
-mod op;
 mod plugin;
 mod relative_move;
 mod select;
 mod summon;
 mod teleport;
 mod time;
-mod whitelist;
 mod world;
 
 pub use gamemode::SetGameMode;

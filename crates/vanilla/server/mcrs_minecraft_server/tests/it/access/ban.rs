@@ -4,7 +4,6 @@ use std::path::PathBuf;
 use bevy_ecs::entity::Entity;
 use mcrs_minecraft_command_engine::{CommandLimits, CommandPlugin};
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
-use mcrs_minecraft_engine_host::BanListHostPlugin;
 use mcrs_minecraft_engine_shared::{BanEntry, BanList, PacketPayload};
 use mcrs_minecraft_network::client::offline_player_uuid;
 use mcrs_minecraft_protocol::uuid::Uuid;
@@ -14,6 +13,7 @@ use mcrs_minecraft_protocol_game::serverbound::{
 };
 use mcrs_minecraft_protocol_game::text::{Color, IntoText, Text};
 use mcrs_minecraft_server::operator_broadcast::OperatorBroadcastPlugin;
+use mcrs_minecraft_vanilla_access::{AccessCommandsPlugin, AccessPlugin};
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
 
@@ -29,8 +29,11 @@ fn start(bans: BanList) -> PlayServer {
     app.add_plugins(CommandPlugin::<VanillaCommands>::new());
     app.add_dimension_plugin(OperatorBroadcastPlugin);
     app.add_plugins(VanillaCommandsPlugin);
-    app.add_plugins(BanListHostPlugin);
-    app.insert_resource(bans);
+    app.add_plugins(AccessCommandsPlugin);
+    app.add_plugins(AccessPlugin {
+        banlist: bans,
+        ..Default::default()
+    });
     PlayServer::start_in(
         app,
         &[("minecraft:overworld", "minecraft:overworld")],

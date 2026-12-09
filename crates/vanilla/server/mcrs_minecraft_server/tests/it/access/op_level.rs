@@ -13,6 +13,7 @@ use mcrs_minecraft_protocol_game::clientbound::ClientboundGameEvent;
 use mcrs_minecraft_protocol_game::serverbound::ServerboundChangeGameMode;
 use mcrs_minecraft_protocol_game::serverbound::ServerboundChatCommand;
 use mcrs_minecraft_protocol_game::text::{Color, IntoText, Text};
+use mcrs_minecraft_vanilla_access::AccessCommandsPlugin;
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
 
@@ -100,6 +101,7 @@ fn start_with_commands() -> PlayServer {
     app.insert_resource(CommandLimits(Limits::default()));
     app.add_plugins(CommandPlugin::<VanillaCommands>::new());
     app.add_plugins(VanillaCommandsPlugin);
+    app.add_plugins(AccessCommandsPlugin);
     app.add_plugins(OpListHostPlugin);
     PlayServer::start(app, &[(ADMIN, 3)], 0)
 }

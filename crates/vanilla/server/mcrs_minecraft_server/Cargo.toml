@@ -98,6 +98,7 @@ bevy_asset = { workspace = true, features = ["multi_threaded"] }
 
 [dev-dependencies]
 anyhow.workspace = true
+mcrs_minecraft_vanilla_access.workspace = true
 libc.workspace = true
 mcrs_minecraft_attribute_key.workspace = true
 tracing-subscriber.workspace = true
