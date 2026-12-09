@@ -1,12 +1,9 @@
 use mcrs_minecraft_nbt::{COMPOUND_ID, END_ID, LIST_ID, split_wire_below};
 
+use crate::nbt_depth::{Inner, chain_body};
+
 fn compounds(levels: usize) -> Vec<u8> {
-    let mut bytes = vec![COMPOUND_ID];
-    for _ in 1..levels {
-        bytes.extend_from_slice(&[COMPOUND_ID, 0, 1, b'a']);
-    }
-    bytes.resize(bytes.len() + levels, END_ID);
-    bytes
+    [&[COMPOUND_ID][..], &chain_body(levels, Inner::None)].concat()
 }
 
 #[test]

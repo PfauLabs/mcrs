@@ -8508,6 +8508,7 @@ dependencies = [
  "cesu8",
  "mcrs_minecraft_wire",
  "serde",
+ "serde_json",
  "thiserror 2.0.18",
 ]
 

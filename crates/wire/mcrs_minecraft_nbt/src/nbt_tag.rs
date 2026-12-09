@@ -228,16 +228,15 @@ impl NbtTag {
                     element: tag_type_id,
                     len,
                 } = read_list_header(reader)?;
-                if let Some(size) = E::fixed_size(tag_type_id) {
-                    return reader.skip_bytes(len as i64 * size);
-                }
-
                 reader.push_depth()?;
-                for _ in 0..len {
-                    Self::skip_data(reader, tag_type_id)?;
+                if let Some(size) = E::fixed_size(tag_type_id) {
+                    reader.skip_bytes(len as i64 * size)?;
+                } else {
+                    for _ in 0..len {
+                        Self::skip_data(reader, tag_type_id)?;
+                    }
                 }
                 reader.pop_depth();
-
                 Ok(())
             }
             COMPOUND_ID => {
@@ -814,7 +813,10 @@ impl NbtCompound {
             return Err(Error::NoRootCompound(tag_type_id));
         }
 
-        Self::deserialize_content(reader)
+        reader.push_depth()?;
+        let compound = Self::deserialize_content(reader)?;
+        reader.pop_depth();
+        Ok(compound)
     }
 
     pub fn deserialize_content<R: Read + Seek, E: NbtEncoding>(
