@@ -216,7 +216,7 @@ fn plain_cases() -> Vec<Case> {
         vec![
             stone_name(),
             Text::text("minecraft:stone").color(Color::DARK_GRAY),
-            args("item.components", vec![TranslateArg::from(13_i64)]).color(Color::DARK_GRAY),
+            args("item.components", vec![TranslateArg::from(14_i64)]).color(Color::DARK_GRAY),
         ],
     );
     advanced_stone.detail = TooltipDetail::Advanced;
@@ -326,7 +326,7 @@ fn tool_cases() -> Vec<Case> {
                     vec![TranslateArg::from(200), TranslateArg::from(250)],
                 ),
                 Text::text("minecraft:iron_sword").color(Color::DARK_GRAY),
-                args("item.components", vec![TranslateArg::from(19_i64)]).color(Color::DARK_GRAY),
+                args("item.components", vec![TranslateArg::from(20_i64)]).color(Color::DARK_GRAY),
             ],
         ]
         .concat(),
@@ -399,7 +399,7 @@ fn other_cases() -> Vec<Case> {
             )
             .color(Color::GRAY),
             Text::text("minecraft:filled_map").color(Color::DARK_GRAY),
-            args("item.components", vec![TranslateArg::from(15_i64)]).color(Color::DARK_GRAY),
+            args("item.components", vec![TranslateArg::from(16_i64)]).color(Color::DARK_GRAY),
         ],
     );
     advanced_map.stack = with_value(advanced_map.stack, DataComponentType::MapId, vec![3]);

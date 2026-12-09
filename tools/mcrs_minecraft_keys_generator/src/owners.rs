@@ -59,6 +59,12 @@ pub const OWNERS: &[Owner] = &[
         constants: Constants::Tags,
     },
     Owner {
+        registry: "minecraft:dispense_behavior",
+        krate: "mcrs_minecraft_item_component_key",
+        value: ValueType::Marker("DispenseBehaviorValue"),
+        constants: Constants::None,
+    },
+    Owner {
         registry: "minecraft:jukebox_song",
         krate: "mcrs_minecraft_item_component_key",
         value: ValueType::Marker("JukeboxSong"),

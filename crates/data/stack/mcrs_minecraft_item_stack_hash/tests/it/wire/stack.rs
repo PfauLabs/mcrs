@@ -241,7 +241,7 @@ fn one_entry_cases() -> Vec<(&'static str, ItemTemplate, &'static str, &'static 
         (
             "map_decorations",
             read_component("map_decorations", unhex("0a 00")),
-            "31",
+            "32",
             "0a 00",
         ),
     ]
@@ -525,11 +525,11 @@ fn error_reads() -> [(&'static str, Read, WireError); 16] {
         ("01", bare, WireError::UnexpectedEnd),
         ("01 01 ffffffff0f 00", bare, WireError::Malformed),
         ("01 e807 00 00", bare, WireError::UnknownItem(1000)),
-        ("01 01 01 00 7a", bare, WireError::UnknownComponentType(122)),
+        ("01 01 01 00 7b", bare, WireError::UnknownComponentType(123)),
         (
-            "01 01 01 00 3c 0a00",
+            "01 01 01 00 3d 0a00",
             bare,
-            WireError::BadShape(ComponentType(60)),
+            WireError::BadShape(ComponentType(61)),
         ),
         (
             "01 01 01 00 2b 05",
@@ -565,7 +565,7 @@ fn error_reads() -> [(&'static str, Read, WireError); 16] {
             WireError::BadShape(component(DataComponentType::Enchantments)),
         ),
         (
-            "01 01 01 00 35 01 01 00 00 00",
+            "01 01 01 00 36 01 01 00 00 00",
             bare,
             WireError::UnknownWireEntry {
                 component: component(DataComponentType::PotionContents),
@@ -573,7 +573,7 @@ fn error_reads() -> [(&'static str, Read, WireError); 16] {
             },
         ),
         (
-            "01 01 01 00 37 01 03 05",
+            "01 01 01 00 38 01 03 05",
             bare,
             WireError::UnknownWireEntry {
                 component: component(DataComponentType::SuspiciousStewEffects),
@@ -589,12 +589,12 @@ fn error_reads() -> [(&'static str, Read, WireError); 16] {
             },
         ),
         (
-            "01 01 01 00 47 8002 00",
+            "01 01 01 00 48 8002 00",
             bare,
             WireError::BadShape(component(DataComponentType::Fireworks)),
         ),
         (
-            "01 01 01 00 6d 00",
+            "01 01 01 00 6e 00",
             bare,
             WireError::BadShape(component(DataComponentType::PaintingVariant)),
         ),
@@ -639,14 +639,14 @@ fn each_error_names_the_rule_that_the_input_breaks() {
     );
 
     let wire_only = read_all(
-        &unhex("01 01 01 00 42 10 00 00 03 61 3a 62 00 08 00 01 61 41 20 00 00 01"),
+        &unhex("01 01 01 00 43 10 00 00 03 61 3a 62 00 08 00 01 61 41 20 00 00 01"),
         read_wire_with_length,
     )
     .expect("an inline jukebox song with a length prefix")
     .expect("a stone");
     assert_eq!(
         write_saved(&wire_only, &IndexedNames),
-        Err(SavedError::WireValueOnly(ComponentType(66)))
+        Err(SavedError::WireValueOnly(ComponentType(67)))
     );
 }
 
@@ -1376,8 +1376,8 @@ fn a_length_prefixed_frame_checks_each_value_against_the_shape_of_its_type() {
         ),
         (with_one_component("use_effects", "06 02 00 3f800000"), None),
         (
-            unhex("01 01 01 00 7a 00"),
-            Some(WireError::UnknownComponentType(122)),
+            unhex("01 01 01 00 7b 00"),
+            Some(WireError::UnknownComponentType(123)),
         ),
         (
             with_one_component("max_stack_size", "03 10 aa bb"),
