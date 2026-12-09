@@ -23,7 +23,7 @@ pub use message::{ChainOrigin, Message, MessageBody, UpdateRequest};
 pub use output::{BlockWrite, ChainLedger, Destroyed, StepError, StepOutput, StepReport};
 pub use policy::{ChainOrder, CollectScratch, OrderingPolicy, SemanticOrder, VanillaOrder};
 pub use random_step::{TileRun, TileScratch, random_step};
-pub use shard::{BlockShard, Env, KernelConfig, Phase, PhaseInput, StepAt};
+pub use shard::{BlockShard, Env, KernelConfig, Phase, PhaseInput, StepAt, StepState};
 pub use step::step;
 pub use tick_queue::{
     Collected, PositionedTick, Queued, SavedTick, SectionOccupied, SectionTicks, SectionTicksRef,

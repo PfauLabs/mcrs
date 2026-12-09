@@ -37,8 +37,8 @@ use mcrs_minecraft_region_file::RegionFile;
 use mcrs_minecraft_registry_fixtures::test_corpus;
 use mcrs_minecraft_scheduled_tick::Kinds;
 use mcrs_minecraft_simulation::{
-    BlockShard, Env, KernelConfig, PartitionKind, SemanticOrder, StepOutput, TileRun, TileScratch,
-    random_step,
+    BlockShard, Env, KernelConfig, PartitionKind, SemanticOrder, StepOutput, StepState, TickQueue,
+    TileRun, TileScratch, random_step,
 };
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, SectionPos};
 
@@ -575,6 +575,8 @@ fn random_ticks_on_a_save(c: &mut Criterion) {
     let footprints = Footprints::new(states(), |state| reach(&rows, state));
     let mut listing = RandomListing::default();
     let mut shard = BlockShard::new();
+    let mut block_ticks = TickQueue::new();
+    let mut fluid_ticks = TickQueue::new();
     let mut scratch = TileScratch::new();
     let mut out = StepOutput::default();
     let mut now = 0;
@@ -613,7 +615,11 @@ fn random_ticks_on_a_save(c: &mut Criterion) {
                 spread,
             };
             random_step(
-                &mut shard,
+                StepState {
+                    shard: &mut shard,
+                    block_ticks: &mut block_ticks,
+                    fluid_ticks: &mut fluid_ticks,
+                },
                 GameTick(now),
                 &mut volume,
                 &env,

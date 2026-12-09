@@ -14,7 +14,7 @@ use mcrs_minecraft_random_tick::{
 use mcrs_minecraft_scheduled_tick::Kinds;
 use mcrs_minecraft_simulation::{
     BlockShard, Env, KernelConfig, PartitionKind, SectionProperties, SemanticOrder,
-    SimulatedSections, StepOutput, TileRun, TileScratch, random_step,
+    SimulatedSections, StepOutput, StepState, TickQueue, TileRun, TileScratch, random_step,
 };
 use mcrs_minecraft_volume::{
     Access, BlockVolume, BlockVolumeMut, Denied, SectionBlocksMut, Unavailable, Volume,
@@ -189,6 +189,8 @@ fn random_ticks(c: &mut Criterion) {
     let footprints = Footprints::default();
     let mut listing = RandomListing::default();
     let mut shard = BlockShard::new();
+    let mut block_ticks = TickQueue::new();
+    let mut fluid_ticks = TickQueue::new();
     let mut tiles = TileScratch::new();
     let mut out = StepOutput::default();
     let mut now = 0;
@@ -223,7 +225,11 @@ fn random_ticks(c: &mut Criterion) {
                 seed,
             };
             random_step(
-                &mut shard,
+                StepState {
+                    shard: &mut shard,
+                    block_ticks: &mut block_ticks,
+                    fluid_ticks: &mut fluid_ticks,
+                },
                 GameTick(now),
                 &mut world,
                 &env,

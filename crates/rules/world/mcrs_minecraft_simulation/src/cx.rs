@@ -6,8 +6,8 @@ use crate::message::{ChainOrigin, Message, MessageBody, UpdateRequest};
 use crate::output::{BlockWrite, Destroyed, StepOutput};
 use crate::policy::{ChainOrder, OrderingPolicy};
 use crate::region::Region;
-use crate::shard::{BlockShard, Env, KernelConfig};
-use crate::tick_queue::PositionedTick;
+use crate::shard::{BlockShard, Env, KernelConfig, StepState};
+use crate::tick_queue::{PositionedTick, TickQueue};
 use mcrs_minecraft_block_behaviour::{
     BlockBehaviour, BlockFacts, StepBlocks, StepSchedule, StepUpdates, StepWrites,
 };
@@ -58,6 +58,8 @@ fn due_after(now: GameTick, delay: i32) -> GameTick {
 
 pub(crate) struct Cx<'a, K: Kinds, V, F, B> {
     pub(crate) shard: &'a mut BlockShard<K>,
+    pub(crate) block_ticks: &'a mut TickQueue<K::Block>,
+    pub(crate) fluid_ticks: &'a mut TickQueue<K::Fluid>,
     pub(crate) volume: &'a mut V,
     pub(crate) out: &'a mut StepOutput<K>,
     pub(crate) facts: &'a F,
@@ -73,6 +75,7 @@ pub(crate) struct Cx<'a, K: Kinds, V, F, B> {
 pub(crate) struct TileCx<'a, K: Kinds> {
     pub(crate) region: Region,
     pub(crate) base: &'a BlockShard<K>,
+    pub(crate) base_block_ticks: &'a TickQueue<K::Block>,
     pub(crate) footprints: &'a Footprints,
     pub(crate) overflowed: bool,
 }
@@ -84,14 +87,21 @@ where
     F: BlockFacts<K>,
 {
     pub(crate) fn new<P: OrderingPolicy>(
-        shard: &'a mut BlockShard<K>,
+        state: StepState<'a, K>,
         volume: &'a mut V,
         out: &'a mut StepOutput<K>,
         env: &Env<'a, F, B, P>,
         now: GameTick,
     ) -> Self {
+        let StepState {
+            shard,
+            block_ticks,
+            fluid_ticks,
+        } = state;
         Self {
             shard,
+            block_ticks,
+            fluid_ticks,
             volume,
             out,
             facts: env.facts,
@@ -237,15 +247,11 @@ where
     }
 
     pub(crate) fn push_block_tick(&mut self, pos: BlockPos, kind: K::Block, key: TickKey) {
-        self.shard
-            .block_ticks
-            .schedule(PositionedTick { pos, kind, key });
+        self.block_ticks.schedule(PositionedTick { pos, kind, key });
     }
 
     pub(crate) fn push_fluid_tick(&mut self, pos: BlockPos, kind: K::Fluid, key: TickKey) {
-        self.shard
-            .fluid_ticks
-            .schedule(PositionedTick { pos, kind, key });
+        self.fluid_ticks.schedule(PositionedTick { pos, kind, key });
     }
 
     pub(crate) fn queue_block_event(&mut self, pos: BlockPos, block: K::Block, a: i32, b: i32) {
@@ -273,9 +279,9 @@ where
             Lane::Dropped => return false,
         }
         let Some(task) = &self.task else {
-            return self.shard.block_ticks.contains(pos, block);
+            return self.block_ticks.contains(pos, block);
         };
-        task.base.block_ticks.contains(pos, block)
+        task.base_block_ticks.contains(pos, block)
             || self.out.outbound.iter().any(|message| {
                 matches!(message.body, MessageBody::BlockTick { pos: at, block: kind, .. }
                     if at == pos && kind == block)

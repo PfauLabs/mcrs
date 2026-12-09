@@ -363,3 +363,16 @@ Stop rules. The implementer stops and reports to the author when one of these oc
 ## Status
 
 2026-12-10: first complete text. The author measured the facts at commit `151dcb4f7`.
+
+2026-12-10: the lead gives these rulings on the open questions.
+
+- Question 1: the design of section "Proposal" is accepted. The protocol of the column store goes.
+- Question 2: the name `mcrs_minecraft_simulation_queue` is accepted.
+- Question 3: `StoredTick` and `SavedTick` stay two types. A later RFD merges them.
+- Question 4: the edge from `engine_columns` to `simulation` for the one pull request of step 2
+  is accepted.
+
+2026-12-10: step 1 is done. `BlockShard` holds no queue. The type `StepState` of `shard.rs`
+lends the shard and the two queues to `step` and `random_step` in one argument. A lint limits a
+function to seven arguments, so the two queues do not travel as two more arguments. A tile task
+keeps two empty queues of its own, as its shard did before the step.

@@ -5,7 +5,7 @@ use crate::cx::Cx;
 use crate::output::StepOutput;
 use crate::policy::OrderingPolicy;
 use crate::region::colour;
-use crate::shard::{BlockShard, Env};
+use crate::shard::{Env, StepState};
 use crate::tile_task::TileTask;
 use mcrs_minecraft_block_behaviour::{BlockBehaviour, BlockFacts};
 use mcrs_minecraft_random_tick::{
@@ -39,7 +39,7 @@ pub struct TileRun<'a, K: Kinds, S> {
 }
 
 pub fn random_step<K, V, F, B, P, S>(
-    shard: &mut BlockShard<K>,
+    mut state: StepState<'_, K>,
     now: GameTick,
     volume: &mut V,
     env: &Env<'_, F, B, P>,
@@ -54,20 +54,20 @@ pub fn random_step<K, V, F, B, P, S>(
     P: OrderingPolicy,
     S: Spread,
 {
-    shard.chain.reset();
-    let mut cx = Cx::new(shard, volume, out, env, now);
+    state.shard.chain.reset();
+    let mut cx = Cx::new(state.reborrow(), volume, out, env, now);
     cx.precipitation_step(picks);
 
     let TileRun { scratch, spread } = tiles;
     let TileScratch { tasks, reruns } = scratch;
     TileTask::plan(tasks, picks.hits);
     for phase in tasks.chunk_by_mut(|a, b| colour(a.tile) == colour(b.tile)) {
-        let (world, base) = (&*volume, &*shard);
+        let (world, base, base_block_ticks) = (&*volume, &*state.shard, &*state.block_ticks);
         spread.spread(phase, &|task: &mut TileTask<K>| {
-            task.run(world, base, env, picks, now);
+            task.run(world, base, base_block_ticks, env, picks, now);
         });
         for task in phase {
-            task.commit(shard, volume, env, out, now, reruns);
+            task.commit(state.reborrow(), volume, env, out, now, reruns);
         }
     }
 
@@ -76,7 +76,7 @@ pub fn random_step<K, V, F, B, P, S>(
         .report
         .random_reruns
         .saturating_add(u32::try_from(reruns.len()).unwrap_or(u32::MAX));
-    let mut cx = Cx::new(shard, volume, out, env, now);
+    let mut cx = Cx::new(state, volume, out, env, now);
     for hit in reruns.iter().filter_map(|&index| picks.hits.get(index)) {
         cx.random_pick(hit.at, &mut hit.random.clone(), picks.table);
     }

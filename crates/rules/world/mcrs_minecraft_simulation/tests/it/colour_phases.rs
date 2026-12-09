@@ -10,8 +10,8 @@ use mcrs_minecraft_random_tick::{
     Serial, ShardId, Spread, StreamSeed, block_tile,
 };
 use mcrs_minecraft_simulation::{
-    BlockShard, BlockWrite, Env, KernelConfig, PartitionKind, SemanticOrder, StepOutput, TileRun,
-    TileScratch, random_step,
+    BlockShard, BlockWrite, Env, KernelConfig, PartitionKind, SemanticOrder, StepOutput, StepState,
+    TickQueue, TileRun, TileScratch, random_step,
 };
 use mcrs_minecraft_volume::BlockVolume;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, SectionPos};
@@ -161,6 +161,8 @@ fn run<S: Spread>(spread: &S, batches: impl Fn(Vec<RandomHit>) -> Vec<Vec<Random
         config: &config,
     };
     let mut shard = BlockShard::new();
+    let mut block_queue = TickQueue::new();
+    let mut fluid_queue = TickQueue::new();
     let mut tiles = TileScratch::new();
     let mut out = StepOutput::default();
     for now in 0..TICKS {
@@ -174,7 +176,11 @@ fn run<S: Spread>(spread: &S, batches: impl Fn(Vec<RandomHit>) -> Vec<Vec<Random
                 seed: StreamSeed::new(4, "minecraft:overworld"),
             };
             random_step(
-                &mut shard,
+                StepState {
+                    shard: &mut shard,
+                    block_ticks: &mut block_queue,
+                    fluid_ticks: &mut fluid_queue,
+                },
                 GameTick(now),
                 &mut host,
                 &env,

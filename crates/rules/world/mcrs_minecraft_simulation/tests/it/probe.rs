@@ -10,7 +10,7 @@ use mcrs_minecraft_scheduled_tick::{Kinds, TickUrgency};
 use mcrs_minecraft_simulation::{
     BlockEvent, BlockShard, ChainLedger, ChainOrigin, Env, KernelConfig, Message, MessageBody,
     OrderingPolicy, PartitionKind, Phase, PhaseInput, SectionProperties, SemanticOrder,
-    SimulatedSections, StepAt, StepError, StepOutput, step,
+    SimulatedSections, StepAt, StepError, StepOutput, StepState, TickQueue, step,
 };
 use mcrs_minecraft_volume::{
     Access, BlockVolume, BlockVolumeMut, Denied, PaletteBuffer, Unavailable, Volume,
@@ -705,6 +705,8 @@ impl SimulatedSections for Host {
 
 pub struct Runner {
     pub shard: BlockShard<ProbeKinds>,
+    pub block_ticks: TickQueue<ProbeBlock>,
+    pub fluid_ticks: TickQueue<ProbeFluid>,
     pub host: Host,
     pub facts: ProbeFacts,
     pub behaviour: ProbeBehaviour,
@@ -717,6 +719,8 @@ impl Runner {
     pub fn new(host: Host, rules: Vec<Rule>) -> Self {
         Self {
             shard: BlockShard::new(),
+            block_ticks: TickQueue::new(),
+            fluid_ticks: TickQueue::new(),
             host,
             facts: ProbeFacts,
             behaviour: ProbeBehaviour::new(rules),
@@ -769,7 +773,11 @@ impl Runner {
             phase,
         };
         step(
-            &mut self.shard,
+            StepState {
+                shard: &mut self.shard,
+                block_ticks: &mut self.block_ticks,
+                fluid_ticks: &mut self.fluid_ticks,
+            },
             at,
             &mut self.host,
             &env,

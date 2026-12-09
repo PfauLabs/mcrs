@@ -13,7 +13,7 @@ use mcrs_minecraft_random_tick::{
 use mcrs_minecraft_scheduled_tick::TickUrgency;
 use mcrs_minecraft_simulation::{
     BlockEvent, BlockShard, BlockWrite, Env, KernelConfig, PartitionKind, Phase, PhaseInput,
-    SemanticOrder, StepAt, StepOutput, TileRun, TileScratch, step,
+    SemanticOrder, StepAt, StepOutput, StepState, TickQueue, TileRun, TileScratch, step,
 };
 use mcrs_minecraft_volume::{BlockVolume, PaletteBuffer, SectionBlocks};
 use mcrs_voxel::{BlockPos, BlockStateId, LocalPos, SectionPos};
@@ -354,6 +354,8 @@ fn kernel<S: Spread>(case: &Case, mut host: Host, spread: &S) -> Outcome {
         config: &config,
     };
     let mut shard = BlockShard::new();
+    let mut block_queue = TickQueue::new();
+    let mut fluid_queue = TickQueue::new();
     let mut tiles = TileScratch::new();
     let mut out = StepOutput::default();
     for now in 0..case.steps {
@@ -368,7 +370,11 @@ fn kernel<S: Spread>(case: &Case, mut host: Host, spread: &S) -> Outcome {
             seed: seed(),
         };
         mcrs_minecraft_simulation::random_step(
-            &mut shard,
+            StepState {
+                shard: &mut shard,
+                block_ticks: &mut block_queue,
+                fluid_ticks: &mut fluid_queue,
+            },
             GameTick(now),
             &mut host,
             &env,
@@ -381,7 +387,7 @@ fn kernel<S: Spread>(case: &Case, mut host: Host, spread: &S) -> Outcome {
         );
     }
     let mut block_ticks: Vec<_> = {
-        let queue = &*shard.block_ticks_mut();
+        let queue = &block_queue;
         queue
             .sections()
             .filter_map(|section| queue.section_ticks(section))
@@ -390,7 +396,7 @@ fn kernel<S: Spread>(case: &Case, mut host: Host, spread: &S) -> Outcome {
     };
     block_ticks.sort_by_key(|tick| tick.key);
     let mut fluid_ticks: Vec<_> = {
-        let queue = &*shard.fluid_ticks_mut();
+        let queue = &fluid_queue;
         queue
             .sections()
             .filter_map(|section| queue.section_ticks(section))
@@ -400,7 +406,11 @@ fn kernel<S: Spread>(case: &Case, mut host: Host, spread: &S) -> Outcome {
     fluid_ticks.sort_by_key(|tick| tick.key);
     let mut delivered = StepOutput::default();
     step(
-        &mut shard,
+        StepState {
+            shard: &mut shard,
+            block_ticks: &mut block_queue,
+            fluid_ticks: &mut fluid_queue,
+        },
         StepAt {
             now: GameTick(case.steps),
             phase: Phase::BlockEvents,

@@ -13,6 +13,7 @@ use bevy_tasks::{ComputeTaskPool, ParallelSliceMut, TaskPool};
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_behaviour::BlockBehaviour;
 use mcrs_minecraft_block_key::block_keys::Block;
+use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
 use mcrs_minecraft_engine_block_update as block_update;
 use mcrs_minecraft_engine_block_update::{
@@ -40,8 +41,8 @@ use mcrs_minecraft_scheduled_tick::TickKind;
 use mcrs_minecraft_simulation::{
     BlockEvent, BlockShard, BlockWrite, ChainLedger, ChainOrigin, Destroyed, Env, KernelConfig,
     Message, MessageBody, PartitionKind, Phase, PhaseInput, SavedTick, SectionProperties,
-    SectionTicksRef, SimulatedSections, StepAt, StepOutput, TickQueue, TileRun, TileScratch,
-    VanillaOrder,
+    SectionTicksRef, SimulatedSections, StepAt, StepOutput, StepState, TickQueue, TileRun,
+    TileScratch, VanillaOrder,
 };
 use mcrs_minecraft_volume::BlockVolume;
 use mcrs_minecraft_volume_paletted::PalettedSection;
@@ -160,6 +161,8 @@ where
 #[derive(Resource, Default)]
 pub struct BlockSimulation {
     shard: BlockShard<WorldKinds>,
+    block_ticks: TickQueue<Id<Block>>,
+    fluid_ticks: TickQueue<Id<Fluid>>,
     tiles: TileScratch<WorldKinds>,
     out: StepOutput<WorldKinds>,
     inbound: Vec<Message<WorldKinds>>,
@@ -184,13 +187,14 @@ impl BlockSimulation {
     }
 
     fn hold(&mut self, ticks: &ColumnTicks) {
-        hold_list(self.shard.block_ticks_mut(), &mut self.held, &ticks.block);
-        hold_list(self.shard.fluid_ticks_mut(), &mut self.held, &ticks.fluid);
+        hold_list(&mut self.block_ticks, &mut self.held, &ticks.block);
+        hold_list(&mut self.fluid_ticks, &mut self.held, &ticks.fluid);
     }
 
     fn activate<V: SimulatedSections>(&mut self, volume: &V, now: GameTick) {
         let Self {
-            shard,
+            block_ticks,
+            fluid_ticks,
             held,
             activated,
             ..
@@ -200,8 +204,8 @@ impl BlockSimulation {
                 .properties(*section)
                 .contains(SectionProperties::RUNS_SCHEDULED_TICKS);
             if runs {
-                shard.block_ticks_mut().activate(*section, now);
-                shard.fluid_ticks_mut().activate(*section, now);
+                block_ticks.activate(*section, now);
+                fluid_ticks.activate(*section, now);
                 activated.insert(ColumnPos::from(*section));
             }
             !runs
@@ -214,10 +218,10 @@ impl BlockSimulation {
         let mut fluid = Taken::default();
         for y in ask.rows.clone() {
             let section = SectionPos::new(column.x, y, column.z);
-            if let Some(ticks) = self.shard.block_ticks().section_ticks(section) {
+            if let Some(ticks) = self.block_ticks.section_ticks(section) {
                 block.add(ticks, now);
             }
-            if let Some(ticks) = self.shard.fluid_ticks().section_ticks(section) {
+            if let Some(ticks) = self.fluid_ticks.section_ticks(section) {
                 fluid.add(ticks, now);
             }
         }
@@ -237,10 +241,10 @@ impl BlockSimulation {
         for y in ask.rows.clone() {
             let section = SectionPos::new(column.x, y, column.z);
             self.held.remove(&section);
-            if let Some(ticks) = self.shard.block_ticks_mut().take_section(section) {
+            if let Some(ticks) = self.block_ticks.take_section(section) {
                 block.add(ticks.as_ref(), now);
             }
-            if let Some(ticks) = self.shard.fluid_ticks_mut().take_section(section) {
+            if let Some(ticks) = self.fluid_ticks.take_section(section) {
                 fluid.add(ticks.as_ref(), now);
             }
         }
@@ -603,7 +607,11 @@ fn run_block_simulation<B, D>(
                 seed,
             };
             mcrs_minecraft_simulation::random_step(
-                &mut simulation.shard,
+                StepState {
+                    shard: &mut simulation.shard,
+                    block_ticks: &mut simulation.block_ticks,
+                    fluid_ticks: &mut simulation.fluid_ticks,
+                },
                 now,
                 &mut volume,
                 &env,
@@ -631,7 +639,11 @@ fn run_block_simulation<B, D>(
         };
         let at = StepAt { now, phase };
         if let Err(error) = mcrs_minecraft_simulation::step(
-            &mut simulation.shard,
+            StepState {
+                shard: &mut simulation.shard,
+                block_ticks: &mut simulation.block_ticks,
+                fluid_ticks: &mut simulation.fluid_ticks,
+            },
             at,
             &mut volume,
             &env,
@@ -877,7 +889,7 @@ mod tests {
             priority: TickUrgency::Normal,
             sequence: SubTick::runtime(GameTick(1), 1),
         };
-        simulation.shard.block_ticks_mut().schedule(PositionedTick {
+        simulation.block_ticks.schedule(PositionedTick {
             pos,
             kind: Block::Stone.id(),
             key,

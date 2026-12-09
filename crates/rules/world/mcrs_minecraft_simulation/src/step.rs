@@ -5,7 +5,7 @@ use crate::event_queue::{BlockEvent, Drained};
 use crate::message::{Message, MessageBody};
 use crate::output::{StepError, StepOutput};
 use crate::policy::OrderingPolicy;
-use crate::shard::{BlockShard, Env, Phase, PhaseInput, StepAt};
+use crate::shard::{Env, Phase, PhaseInput, StepAt, StepState};
 use crate::tick_queue::Collected;
 use mcrs_minecraft_block_behaviour::{BlockBehaviour, BlockFacts};
 use mcrs_minecraft_random_tick::TickKey;
@@ -51,7 +51,7 @@ fn validate<K: Kinds, V: Volume>(
 }
 
 pub fn step<K, V, F, B, P>(
-    shard: &mut BlockShard<K>,
+    state: StepState<'_, K>,
     at: StepAt,
     volume: &mut V,
     env: &Env<'_, F, B, P>,
@@ -65,9 +65,9 @@ where
     B: BlockBehaviour<K>,
     P: OrderingPolicy,
 {
-    shard.chain.reset();
+    state.shard.chain.reset();
     validate(&*volume, env.kind, input.inbound)?;
-    let mut cx = Cx::new(shard, volume, out, env, at.now);
+    let mut cx = Cx::new(state, volume, out, env, at.now);
     ingress(&mut cx, input);
     match at.phase {
         Phase::Ingress => {}
@@ -130,7 +130,7 @@ where
     let mut collected = take(&mut cx.shard.collected_blocks);
     let volume = &*cx.volume;
     policy.collect_due(
-        &mut cx.shard.block_ticks,
+        cx.block_ticks,
         cx.now,
         cx.config.tick_budget,
         |section| runs_ticks(volume, section),
@@ -160,7 +160,7 @@ where
     let mut collected = take(&mut cx.shard.collected_fluids);
     let volume = &*cx.volume;
     policy.collect_due(
-        &mut cx.shard.fluid_ticks,
+        cx.fluid_ticks,
         cx.now,
         cx.config.tick_budget,
         |section| runs_ticks(volume, section),

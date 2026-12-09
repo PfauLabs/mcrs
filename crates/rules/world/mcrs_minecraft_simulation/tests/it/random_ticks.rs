@@ -8,8 +8,8 @@ use mcrs_minecraft_random_tick::{
     ShardId, StreamSeed,
 };
 use mcrs_minecraft_simulation::{
-    BlockShard, Env, KernelConfig, PartitionKind, SemanticOrder, StepOutput, TileRun, TileScratch,
-    random_step,
+    BlockShard, Env, KernelConfig, PartitionKind, SemanticOrder, StepOutput, StepState, TickQueue,
+    TileRun, TileScratch, random_step,
 };
 use mcrs_minecraft_volume::{BlockVolume, BlockVolumeMut, SectionBlocksMut};
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, LocalPos, SectionPos};
@@ -75,6 +75,8 @@ fn run(
         config: &config,
     };
     let mut shard = BlockShard::new();
+    let mut block_queue = TickQueue::new();
+    let mut fluid_queue = TickQueue::new();
     let mut tiles = TileScratch::new();
     let mut out = StepOutput::default();
     for now in 0..ticks {
@@ -88,7 +90,11 @@ fn run(
             seed: StreamSeed::new(4, "minecraft:overworld"),
         };
         random_step(
-            &mut shard,
+            StepState {
+                shard: &mut shard,
+                block_ticks: &mut block_queue,
+                fluid_ticks: &mut fluid_queue,
+            },
             GameTick(now),
             host,
             &env,
@@ -294,6 +300,8 @@ fn precipitation_hits_of_a_column_do_not_depend_on_other_tiles() {
         };
         let table = RandomTickTable::default();
         let mut shard = BlockShard::new();
+        let mut block_queue = TickQueue::new();
+        let mut fluid_queue = TickQueue::new();
         let mut tiles = TileScratch::new();
         let mut out = StepOutput::default();
         for now in 0..400 {
@@ -306,7 +314,11 @@ fn precipitation_hits_of_a_column_do_not_depend_on_other_tiles() {
                 seed: StreamSeed::new(4, "minecraft:overworld"),
             };
             random_step(
-                &mut shard,
+                StepState {
+                    shard: &mut shard,
+                    block_ticks: &mut block_queue,
+                    fluid_ticks: &mut fluid_queue,
+                },
                 GameTick(now),
                 &mut host,
                 &env,
