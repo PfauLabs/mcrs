@@ -985,9 +985,9 @@ passes. `execute unless score C o = A o` passes, because `C` has no score.
 The condition is true when the loot predicate passes. The loot context has the source position
 as `origin` and the source entity, if any, as `this`. Its parameter set is `minecraft:command_predicate`.
 When the loot predicate has a problem for that parameter set, the command fails with
-`argument.resource.validation_failed`, with no position and no arguments. The first use of the
-predicate by a command that a player or the console runs does this check. A function that
-names such a predicate fails to load when the check finds an error.
+`argument.resource.validation_failed`, with no position and no arguments. The check runs when the
+parser reads the argument (`argument-loot.md`, ARG-LOOT-005), before the chain runs. A function
+that names such a predicate fails to load when the check finds an error.
 
 Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: with a predicate
 `t:p` of the condition `minecraft:random_chance` with the chance 1, run

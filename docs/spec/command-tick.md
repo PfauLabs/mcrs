@@ -60,8 +60,9 @@ The permission is PERM-LEVEL-001, level `admins`. The server console has this le
 `command-time.md`, CMD-TIME-003, states `minecraft:time`.
 
 Each of the three arguments has the suggestion type `minecraft:literal`
-(`commands-packet.md`, CMDP-ARG-002). The client makes the suggestions from the strings that the
-node carries:
+(`commands-packet.md`, CMDP-ARG-002). The node has the flag `0x10`, and its suggestion
+properties are the Array of String that this table gives. The client makes the suggestions from
+these strings, and the server receives no suggestion request for the three arguments:
 
 | Argument | Strings, in order |
 |----------|-------------------|
@@ -69,11 +70,17 @@ node carries:
 | `<time>` under `step` | `1t`, `1s` |
 | `<time>` under `sprint` | `60s`, `1d`, `3d` |
 
+Each string is one complete value of its argument. The string of `<rate>` is the default tick
+rate, `20`, with no fraction. The count of the Array is 1 for `<rate>`, 2 for `<time>` under
+`step` and 3 for `<time>` under `sprint`.
+
 The wire properties of `<time>` are the flags `0x01`, then the Int `1`. The wire properties of
 `<rate>` are the flags `0x03`, then the binary32 values `1.0` and `10000.0`.
 
 Provenance: `source_suggested`. Kind: wire. Confidence: high. Experiment: run `dumpReports`
 (`tools/vanilla-oracle`), and compare the node `tick` in `commands.json` with the tree above.
+Then decode the three argument nodes of a captured `commands` packet. Each has the flag `0x10`,
+and its strings are those of the table.
 
 ### CMD-TICK-002: `tick query`
 

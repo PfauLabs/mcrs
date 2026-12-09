@@ -19,6 +19,11 @@ The fourth reads an entry or a tag of a registry and checks it at parse time.
 - **Identifier character**: `0` to `9`, `a` to `z`, `_`, `:`, `/`, `.` or `-`.
 - **Registry**: the registry that the argument names in its properties.
 - **Tag key**: an identifier with the prefix `#`, which names a tag of the registry.
+- **Held registry**: a registry that a reader can read. For the server, each registry of the
+  source is a held registry. For the client, a held registry is a built-in registry or a
+  registry that the server synchronized.
+- **Data registry**: a registry that the data pack loads, for example `minecraft:worldgen/structure`
+  and `minecraft:loot_table`. `assets/mcrs/reports/datapack.json` lists them.
 
 ### 0.2 Provenance and confidence
 
@@ -111,7 +116,8 @@ with `minecraft:nope`. Then send `execute in the_nether run say x`: the command 
     `argument.resource.not_found`, with the identifier and the registry identifier, at the
     cursor after the identifier. The result is the entry.
 - **Postconditions:** the read needs the registry contents of the source. The client uses the
-  registries that the server synchronized. The server uses its own registries.
+  registries that the server synchronized. The server uses its own registries. A client that
+  holds no such registry skips the existence check (ARG-RES-009).
 - **Suggest:** the tags of the registry with the prefix `#`, then the entries of the registry,
   with ARG-RES-002. The source finds the registry as ARG-RES-007 states.
 - **Examples:** `foo`, `foo:bar`, `012`, `#skeletons`, `#minecraft:skeletons`.
@@ -141,6 +147,41 @@ type `/locate structure vill`. The client has no structure registry, so it sends
 request. Capture the serverbound packet, and read the suggestions of the reply. They include
 every `minecraft:village_*` structure.
 
+### ARG-RES-009: The existence check of a client without the registry
+
+- **Inputs:** a read of `resource` or `resource_or_tag`, and the registry that the argument
+  names.
+- **Behavior:**
+  - If the source holds the registry, the existence check is as ARG-RES-006 and ARG-RES-008
+    state. For the client, this includes the tags that the server synchronized.
+  - If the source is the client, the client does not hold the registry, and the registry is a
+    data registry, the existence check passes. The client accepts each identifier and each tag
+    key of that registry. It never fails with `argument.resource.not_found` or
+    `argument.resource_tag.not_found`.
+  - The server holds each registry that its source knows, so it always checks.
+- **Postconditions:**
+  - The identifier syntax stays checked (ARG-RES-001), so `argument.id.invalid` still applies.
+  - The client does not underline `locate structure minecraft:nope`. The server checks the
+    name when the command line arrives, and replies with `argument.resource.not_found`.
+  - The rule applies to each argument that reads an entry or a tag of a registry. The loot
+    arguments (`argument-loot.md`, ARG-LOOT-004) apply it for a named entry.
+  - A registry that the client does not hold and that is not a data registry does not occur in
+    a tree of the vanilla server. The result of such a tree is unspecified.
+- **Edge cases:**
+
+| Argument | Registry | Client text | Client result |
+|----------|----------|-------------|---------------|
+| `locate structure` | `minecraft:worldgen/structure`, not held | `minecraft:nope` | accepted |
+| `locate structure` | `minecraft:worldgen/structure`, not held | `#minecraft:nope` | accepted |
+| `locate biome` | `minecraft:worldgen/biome`, held | `minecraft:nope` | `argument.resource.not_found` |
+| `locate biome` | `minecraft:worldgen/biome`, held | `#minecraft:nope` | `argument.resource_tag.not_found` |
+
+Provenance: `source_suggested`. Kind: client agreement. Confidence: medium. Experiment: with the
+vanilla client on a vanilla server, type `/locate structure minecraft:nope` and
+`/locate biome minecraft:nope`. The client underlines the second command line at `nope`, and
+does not underline the first. Send the first command line. The reply is
+`argument.resource.not_found` with `minecraft:nope` and `minecraft:worldgen/structure`.
+
 ### ARG-RES-008: `resource`
 
 - **Properties:** the registry, an Identifier on the wire.
@@ -151,7 +192,8 @@ every `minecraft:village_*` structure.
      the identifier.
   3. The value is the entry.
 - **Postconditions:** the read needs the registry contents of the source. The client uses the
-  registries that the server synchronized. The server uses its own registries.
+  registries that the server synchronized. The server uses its own registries. A client that
+  holds no such registry skips the existence check (ARG-RES-009).
 - **Suggest:** the entries of the registry, with ARG-RES-002, and no tags. The source finds the
   registry as ARG-RES-007 states. A node with its own suggestion source uses that source.
 - **Text of the value:** the identifier of the entry.

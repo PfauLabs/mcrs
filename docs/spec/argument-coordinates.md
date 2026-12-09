@@ -3,10 +3,11 @@
 | Field | Value |
 |-------|-------|
 | Version | see `assets/minecraft/version.json` |
-| Argument types | `minecraft:block_pos`, `minecraft:vec3`, `minecraft:rotation`, `minecraft:swizzle` (`commands-packet.md`, CMDP-ARG-001) |
+| Argument types | `minecraft:block_pos`, `minecraft:vec2`, `minecraft:vec3`, `minecraft:rotation`, `minecraft:swizzle` (`commands-packet.md`, CMDP-ARG-001) |
 
-This document states four argument types: a position in three axes (`vec3`), a block position
-(`block_pos`), a rotation in two axes (`rotation`), and a set of axes (`swizzle`). It states the
+This document states five argument types: a position in three axes (`vec3`), a position in the
+horizontal axes (`vec2`), a block position (`block_pos`), a rotation in two axes (`rotation`),
+and a set of axes (`swizzle`). It states the
 text that each accepts, the errors and their positions, the suggestions, and how a command
 resolves the value against the source.
 
@@ -44,7 +45,7 @@ The labels of `registry.md`, section 0.3, apply.
 
 | Prefix | Subject |
 |--------|---------|
-| `ARG-COORD` | world coordinates, local coordinates, `vec3`, `rotation`, `block_pos`, `swizzle` |
+| `ARG-COORD` | world coordinates, local coordinates, `vec3`, `vec2`, `rotation`, `block_pos`, `swizzle` |
 | `ARG-COORD-DEV` | intentional deviations from the reference |
 
 ---
@@ -144,6 +145,60 @@ Provenance: `source_suggested`. Kind: client agreement. Confidence: medium. Expe
 operator, send `teleport @s ~ ~ ~ 90 0` and `teleport @s ~ ~ ~ 90`. The first sets the yaw to 90
 and the pitch to 0. The second reply has `argument.rotation.incomplete`.
 
+### ARG-COORD-017: `vec2`
+
+- **Inputs:** a flag `center` of the argument. It is set unless the postconditions state
+  otherwise.
+- **Behavior:** note the start. A `vec2` has the axes x and z. It has no y axis.
+  1. At the end of the command line, fail with `argument.pos2d.incomplete` at the end.
+  2. If next is `^`, read local coordinates with two axes: left and forwards.
+     1. For each axis, in this order: at the end of the command line, fail with
+        `argument.pos.missing.double` at the end.
+     2. If next is not `^`, set the cursor back to the start, and fail with `argument.pos.mixed`.
+     3. Skip `^`. If the reader is not at the end and next is not a separator, read a double.
+        Otherwise the value is 0.
+     4. Between the two axes: if next is a separator, skip it. Otherwise set the cursor back to
+        the start, and fail with `argument.pos2d.incomplete`.
+  3. Otherwise read two world coordinates (ARG-COORD-001). Both use the flag `center` of the
+     argument. Between the two coordinates: if next is a separator, skip it. Otherwise set the
+     cursor back to the start, and fail with `argument.pos2d.incomplete`.
+- **Postconditions:**
+  - `vec2` on the wire has the property `center`, a Boolean (`commands-packet.md`,
+    CMDP-ARG-001). The client reads a `vec2` with the flag that the wire gives.
+  - The flag decides only the value, as for `vec3` (ARG-COORD-003). With the flag set, the text
+    `1 2` has the value x 1.5 and z 2.5. With the flag clear, it has the value x 1.0 and z 2.0.
+    The flag never changes whether a text is valid, so the client and the server agree on errors.
+  - The client uses no value of a `vec2`.
+  - Vanilla sends `true` for the center of `worldborder center` and for the center of
+    `spreadplayers`.
+  - The text after the second coordinate is left for the next node. Thus the text `1 2 3`
+    gives the value for `1 2`, and ` 3` is left.
+- **Edge cases:**
+
+| Text | Result |
+|------|--------|
+| `1 2` | absolute 1.5, 2.5 |
+| `1.0 2` | absolute 1.0, 2.5 |
+| `~ ~-3` | relative 0, −3 |
+| `^ ^5` | local left 0, forwards 5 |
+| `^1 ^` | local left 1, forwards 0 |
+| an empty text at the end of the command line | `argument.pos2d.incomplete` at the end |
+| `1` | `argument.pos2d.incomplete` at the start |
+| `1 `, with a separator at the end of the command line | `argument.pos.missing.double` at the end |
+| `~ ^` | `argument.pos.mixed` at the `^` |
+| `^ ~` | `argument.pos.mixed` at the start |
+| `1  2` | `reader_expected_double` at the second separator (ARG-COORD-DEV-001) |
+
+- **Examples:** `0 0`, `~ ~`, `0.1 -0.5`, `~1 ~-2`, `^ ^`, `^1 ^2`.
+
+Provenance: `source_suggested`. Kind: client agreement. Confidence: medium. Experiment: as an
+operator, send `worldborder center 1`, `worldborder center ~ ^` and `worldborder center 1 `
+with a separator at the end, the last one from a command block. The replies have
+`argument.pos2d.incomplete` with the context at `1`, `argument.pos.mixed` with the context at
+`^`, and `argument.pos.missing.double`, in this order. Then send `worldborder center 5 5` and
+`worldborder center 5.0 5.0`. The replies are `commands.worldborder.center.success` with the
+texts `5.50` and `5.50`, then with `5.00` and `5.00`.
+
 ---
 
 ## 2. Suggestions
@@ -159,12 +214,16 @@ and the pitch to 0. The second reply has `argument.rotation.incomplete`.
     - `r` with one field `f`: if `vec3` reads `f b c` without an error, suggest `f b` and
       `f b c`;
     - `r` with two fields `f g`: if `vec3` reads `f g c` without an error, suggest `f g c`.
+  - For `vec2`, with candidate `(a, b, c)`: only `a` and `c` are used.
+    - `r` empty: if `vec2` reads `a c` without an error, suggest `a` and `a c`;
+    - `r` with one field `f`: if `vec2` reads `f c` without an error, suggest `f c`;
+    - `r` with two or more fields: suggest nothing.
   - A field ends at a separator. A separator at the end of `r` does not start a new field.
     Thus `1` and `1 ` have one field, and `1 2 ` has two fields. When `r` has an empty field at
-    the start or between two separators, or has three or more fields, the result is
+    the start or between two separators, or has three or more fields for `vec3`, the result is
     unspecified.
-  - The test reads the complete triple, never the shorter texts. The test passes when the read
-    gives no error, also when text is left after the triple.
+  - The test reads the complete triple or pair, never the shorter texts. The test passes when the
+    read gives no error, also when text is left after the triple or pair.
   - The filter of `command-parser.md`, CMD-SUG-008, applies to each text.
   - `rotation` makes no suggestion.
 
@@ -236,6 +295,39 @@ an axis is relative when it has `~`. For local coordinates, every axis is relati
 Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: as an operator,
 send `teleport @s ~ 70 ~`, and capture the `player_position` packet that follows. Its flags mark
 x and z as relative and y as absolute.
+
+### ARG-COORD-018: Value of a `vec2`
+
+- **Inputs:** the source position `p`, the source yaw `y` in degrees, and the values of the
+  read (ARG-COORD-017).
+- **Behavior:** the value is a pair of x and z.
+  - For world coordinates, an absolute value is the value. A relative value is the value plus
+    the same axis of `p`.
+  - For local coordinates, let `cy` and `sy` be the binary32 values of ARG-COORD-007: the cosine
+    and the sine of `rad(y + 90)`, with its table. The forwards axis is `(cy, sy)`. The left axis
+    is `(sy, −cy)`. Then:
+    - x is `p.x + cy · forwards + sy · left`;
+    - z is `p.z + sy · forwards − cy · left`.
+
+    The additions and the products are in binary64. The source pitch and the anchor do not
+    change the result. The vertical value of `p` does not change the result.
+  - The pair is two binary32 values, the nearest to x and z.
+- **Precision:** the tolerance of ARG-COORD-007 applies, before the conversion to binary32.
+- **Postconditions:** no command that reads a `vec2` asks which axis is relative.
+- **Edge cases:**
+
+| Source | Text | Value |
+|--------|------|-------|
+| at `10.5 64 10.5` | `~1 ~` | 11.5, 10.5 |
+| at `10.5 64 10.5`, yaw 0 | `^1 ^2` | 11.5, 12.5 |
+| at `10.5 64 10.5`, yaw 90 | `^ ^2` | 8.5, 10.5 |
+| any | `5 5`, with `center` | 5.5, 5.5 |
+| any | `5 5`, without `center` | 5.0, 5.0 |
+
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: as an operator at
+`10.5 64 10.5` with yaw 0, send `worldborder center ^1 ^2`. The reply is
+`commands.worldborder.center.success` with the texts `11.50` and `12.50`. Turn to yaw 90 and send
+`worldborder center ^ ^2`. The texts are `8.50` and `10.50`.
 
 ---
 
@@ -445,6 +537,7 @@ value is `852516353.0`.
 | `argument.pos.mixed` | `~` or a number mixes with `^` |
 | `argument.pos.missing.double` | a coordinate is missing at the end |
 | `argument.pos3d.incomplete` | fewer than three coordinates |
+| `argument.pos2d.incomplete` | fewer than two coordinates of a `vec2` |
 | `argument.rotation.incomplete` | fewer than two coordinates |
 | `argument.pos.missing.int` | a coordinate of a `block_pos` is missing at the end |
 | `argument.pos.unloaded` | the loaded check finds a chunk that is not loaded (ARG-COORD-013) |
@@ -472,7 +565,8 @@ ARG-COORD-011, ARG-COORD-013 and ARG-COORD-015 have the experiments for the othe
 - **Rule:** ARG-COORD-001.
 - **Reference:** an absolute coordinate that starts at a separator has an empty number text.
   Its value is 0, or 0.5 on an axis with `center` set. Thus the `vec3` text `1  2 3` reads
-  x 1.5, y 0.0 and z 2.5, and ` 3` is left for the next node.
+  x 1.5, y 0.0 and z 2.5, and ` 3` is left for the next node. The `vec2` text `1  2` reads x 1.5
+  and z 0.5 in the same way.
 - **Visible to the client:** yes, for text that does not come from the chat screen. The chat
   screen of the vanilla client changes each run of whitespace to one separator before it sends
   the command. A command block, a function or a modified client can send the text. The client

@@ -266,7 +266,7 @@ lists the types that have properties. Every other type of the registry has no pr
 | `minecraft:time` | bounds, Int |
 | `minecraft:entity` | Byte: `0x01` one target only, `0x02` players only |
 | `minecraft:score_holder` | Boolean: more than one holder |
-| `minecraft:vec2`, `minecraft:vec3` | Boolean: the centre correction (`argument-coordinates.md`) |
+| `minecraft:vec2`, `minecraft:vec3` | Boolean: the center correction (`argument-coordinates.md`, ARG-COORD-003 and ARG-COORD-017) |
 | `minecraft:resource`, `minecraft:resource_or_tag`, `minecraft:resource_selector` | Identifier: the registry |
 | `minecraft:loot_table`, `minecraft:loot_predicate`, `minecraft:loot_modifier`, `minecraft:context_float_provider`, `minecraft:context_int_provider`, `minecraft:slot_source` | Registry id: an entry of the registry `minecraft:context_key_set`, the loot context of the argument |
 | `minecraft:pattern` | String: the regular expression, then Boolean and, when true, a Text component: the error message |
@@ -310,6 +310,25 @@ The suggestion type of an argument is a Registry id of the registry
 The client suggests the strings of `minecraft:literal` with the filter of `command-parser.md`,
 CMD-SUG-008, for text candidates.
 
+The properties of `minecraft:literal` have this form:
+
+| Field | Type | Notes |
+|-------|------|-------|
+| strings | Array of String (32767) | the candidates, in the order that the client keeps |
+
+A server writes an argument with literal suggestions in this order:
+
+1. The flags Byte has the bit `0x10`, as CMDP-PKT-001 states.
+2. The suggestion type is the registry id of `minecraft:literal`. In the registry
+   `minecraft:command_suggestion_type` of `assets/mcrs/reports/registries.json`, this id is 4.
+3. The strings follow: a VarInt count, then each string with a VarInt length and its UTF-8 bytes.
+
+The strings replace the suggestions that the client makes for the type of the argument. The
+strings do not change how the client parses the argument. The text that a player types does not
+need to be one of the strings. CMD-SUG-006 sets the order of the final list, so the order of the
+strings has no effect on what the player sees. A literal suggestion has no tooltip. The server
+receives no suggestion request for such an argument.
+
 The server writes `minecraft:ask_server` on an argument whose suggestions the client cannot
 make from its own data. An argument without a suggestion type gets the suggestions of its type,
 which the client makes itself. The client does not decode a packet that has a suggestion type
@@ -318,7 +337,8 @@ which is not in the registry (CMDP-PKT-002).
 Provenance: `source_suggested`. Kind: wire. Confidence: medium. Experiment:
 find an argument with flag `0x10` in a captured `commands` packet, and read its registry id.
 Then decode the node `tick rate <rate>`. Its suggestion type is `minecraft:literal`, and its
-strings are the Array with the one String `20`.
+strings are the Array with the one String `20`. In the client, type `/tick rate `. The list has
+`20`. Type `/tick step 1`. The list has `1t` and `1s`.
 
 ### CMDP-ARG-003: A type that the client parses differently
 
