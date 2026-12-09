@@ -123,7 +123,7 @@
     ]
   },
   {
-    "profile": "model-viewer",
+    "profile": "model-and-structure-viewer",
     "crate": "mcrs_minecraft_block_model",
     "refuses": [
       "mcrs_minecraft_network",
