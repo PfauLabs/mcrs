@@ -152,7 +152,6 @@ pub(crate) fn dispatch(
 
     let ser_where = predicates(&ser);
     let serialize = {
-        let location = location(registry, &variants);
         quote! {
             #[automatically_derived]
             impl #codec_generics #serde::Serialize for #codec_type #ser_where {
@@ -160,7 +159,7 @@ pub(crate) fn dispatch(
                     &self,
                     serializer: __S,
                 ) -> ::core::result::Result<__S::Ok, __S::Error> {
-                    let location: &'static str = #location;
+                    let location = <#codec_type>::location(self);
                     <#codec_type>::serialize(
                         self,
                         #krate::dispatch::Tagging::new(
@@ -178,10 +177,17 @@ pub(crate) fn dispatch(
     };
 
     let kind = kind(&input, registry, &variants);
+    let location = location(registry, &variants);
     Ok(quote! {
         #input
         #deserialize
         #serialize
+        impl #impl_generics #name #ty_generics #where_clause {
+            #[must_use]
+            pub fn location(&self) -> &'static str {
+                #location
+            }
+        }
         #kind
     })
 }
