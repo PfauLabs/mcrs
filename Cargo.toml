@@ -533,6 +533,9 @@ codegen-backend = "llvm"
 opt-level = 3
 codegen-backend = "llvm"
 
+[profile.dev.package."mcrs_minecraft_worldgen_blueprint"]
+opt-level = 3
+
 [profile.dev.package."mcrs_minecraft_worldgen_structure"]
 opt-level = 3
 codegen-backend = "llvm"
