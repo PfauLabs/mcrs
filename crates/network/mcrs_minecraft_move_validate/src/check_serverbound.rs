@@ -6,9 +6,9 @@ use crate::packet_id::{
     MOVE_PLAYER_STATUS_ONLY, MOVE_VEHICLE, PLAYER_ABILITIES, PLAYER_COMMAND, PLAYER_INPUT,
     PLAYER_LOADED, PONG,
 };
-use crate::{
-    Accept, Checked, Disconnect, Finding, Look, Move, Reports, Serverbound, VehicleMove, Verdict,
-};
+use mcrs_minecraft_move_report::{Accept, Look, Move, Serverbound, VehicleMove};
+
+use crate::{Checked, Disconnect, Finding, Reports, Verdict};
 
 const HORIZONTAL_LIMIT: f64 = 3.0e7;
 const VERTICAL_LIMIT: f64 = 2.0e7;

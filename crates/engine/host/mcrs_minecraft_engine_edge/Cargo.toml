@@ -28,6 +28,7 @@ mcrs_minecraft_engine_shared.workspace = true
 mcrs_minecraft_engine_host.workspace = true
 mcrs_minecraft_engine_player.workspace = true
 mcrs_minecraft_network = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_move_report.workspace = true
 mcrs_minecraft_move_validate.workspace = true
 mcrs_minecraft_protocol.workspace = true
 bevy_app.workspace = true

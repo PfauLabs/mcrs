@@ -3,9 +3,9 @@ use std::collections::{BinaryHeap, HashMap};
 use std::time::Duration;
 
 use glam::DVec3;
+use mcrs_minecraft_move_report::{Look, Move, Serverbound};
 use mcrs_minecraft_move_validate::{
-    Acknowledged, Action, ChangeState, Checked, Finding, Look, Move, MoveGuard, Report, Reports,
-    Serverbound,
+    Acknowledged, Action, ChangeState, Checked, Finding, MoveGuard, Report, Reports,
 };
 use mcrs_minecraft_network::{PingLimits, PlayPings};
 use proptest::prelude::*;

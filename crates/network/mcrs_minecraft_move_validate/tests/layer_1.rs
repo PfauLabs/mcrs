@@ -1,9 +1,9 @@
 use std::time::Duration;
 
 use glam::DVec3;
+use mcrs_minecraft_move_report::{Accept, Look, Move, Serverbound};
 use mcrs_minecraft_move_validate::{
-    Accept, Acknowledged, Action, Checked, Finding, Look, Move, MoveGuard, Report, Reports,
-    Serverbound,
+    Acknowledged, Action, Checked, Finding, MoveGuard, Report, Reports,
 };
 use proptest::prelude::*;
 

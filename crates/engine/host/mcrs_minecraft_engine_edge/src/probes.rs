@@ -1,7 +1,8 @@
 use std::time::Duration;
 
 use bevy_ecs::component::Component;
-use mcrs_minecraft_move_validate::{Acknowledged, Action, Checked, MoveGuard, Report, Serverbound};
+use mcrs_minecraft_move_report::Serverbound;
+use mcrs_minecraft_move_validate::{Acknowledged, Action, Checked, MoveGuard, Report};
 use mcrs_minecraft_network::{Instant, PingLimits, PlayPings};
 
 #[derive(Component, Debug)]
