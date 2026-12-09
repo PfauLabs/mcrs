@@ -1,5 +1,5 @@
 {
-  "game_version": "26.4-snapshot-7",
+  "game_version": "26.4",
   "folder_ids": [
     {
       "name": "New World",
@@ -124,7 +124,7 @@
       "shown_name": "empty_name",
       "last_played": 1000,
       "disabled": false,
-      "info": "Survival Mode, Version: 26.4 Snapshot 7",
+      "info": "Survival Mode, Version: 26.4",
       "game_mode": "survival",
       "commands": false
     },
@@ -134,7 +134,7 @@
       "shown_name": "G1",
       "last_played": 1000,
       "disabled": false,
-      "info": "Creative Mode, Commands, Version: 26.4 Snapshot 7",
+      "info": "Creative Mode, Commands, Version: 26.4",
       "game_mode": "creative",
       "commands": true
     },
@@ -144,7 +144,7 @@
       "shown_name": "G7",
       "last_played": 1000,
       "disabled": false,
-      "info": "Survival Mode, Version: 26.4 Snapshot 7",
+      "info": "Survival Mode, Version: 26.4",
       "game_mode": "survival",
       "commands": false
     },
@@ -154,7 +154,7 @@
       "shown_name": "Gm1",
       "last_played": 1000,
       "disabled": false,
-      "info": "Survival Mode, Version: 26.4 Snapshot 7",
+      "info": "Survival Mode, Version: 26.4",
       "game_mode": "survival",
       "commands": false
     },
@@ -164,7 +164,7 @@
       "shown_name": "Gnone",
       "last_played": 1000,
       "disabled": false,
-      "info": "Survival Mode, Version: 26.4 Snapshot 7",
+      "info": "Survival Mode, Version: 26.4",
       "game_mode": "survival",
       "commands": false
     },

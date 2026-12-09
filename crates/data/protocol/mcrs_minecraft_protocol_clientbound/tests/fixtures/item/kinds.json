@@ -361,7 +361,7 @@
       "nested_stacks": false
     },
     {
-      "id": "stored_enchantments",
+      "id": "dispense_behavior",
       "wire_id": 45,
       "transient": false,
       "unit": false,
@@ -369,7 +369,7 @@
       "nested_stacks": false
     },
     {
-      "id": "dye",
+      "id": "stored_enchantments",
       "wire_id": 46,
       "transient": false,
       "unit": false,
@@ -377,7 +377,7 @@
       "nested_stacks": false
     },
     {
-      "id": "dyed_color",
+      "id": "dye",
       "wire_id": 47,
       "transient": false,
       "unit": false,
@@ -385,7 +385,7 @@
       "nested_stacks": false
     },
     {
-      "id": "map_id",
+      "id": "dyed_color",
       "wire_id": 48,
       "transient": false,
       "unit": false,
@@ -393,7 +393,7 @@
       "nested_stacks": false
     },
     {
-      "id": "map_decorations",
+      "id": "map_id",
       "wire_id": 49,
       "transient": false,
       "unit": false,
@@ -401,8 +401,16 @@
       "nested_stacks": false
     },
     {
-      "id": "map_post_processing",
+      "id": "map_decorations",
       "wire_id": 50,
+      "transient": false,
+      "unit": false,
+      "ignore_swap_animation": false,
+      "nested_stacks": false
+    },
+    {
+      "id": "map_post_processing",
+      "wire_id": 51,
       "transient": true,
       "unit": false,
       "ignore_swap_animation": false,
@@ -410,14 +418,6 @@
     },
     {
       "id": "charged_projectiles",
-      "wire_id": 51,
-      "transient": false,
-      "unit": false,
-      "ignore_swap_animation": false,
-      "nested_stacks": true
-    },
-    {
-      "id": "bundle_contents",
       "wire_id": 52,
       "transient": false,
       "unit": false,
@@ -425,15 +425,15 @@
       "nested_stacks": true
     },
     {
-      "id": "potion_contents",
+      "id": "bundle_contents",
       "wire_id": 53,
       "transient": false,
       "unit": false,
       "ignore_swap_animation": false,
-      "nested_stacks": false
+      "nested_stacks": true
     },
     {
-      "id": "potion_duration_scale",
+      "id": "potion_contents",
       "wire_id": 54,
       "transient": false,
       "unit": false,
@@ -441,7 +441,7 @@
       "nested_stacks": false
     },
     {
-      "id": "suspicious_stew_effects",
+      "id": "potion_duration_scale",
       "wire_id": 55,
       "transient": false,
       "unit": false,
@@ -449,7 +449,7 @@
       "nested_stacks": false
     },
     {
-      "id": "writable_book_content",
+      "id": "suspicious_stew_effects",
       "wire_id": 56,
       "transient": false,
       "unit": false,
@@ -457,7 +457,7 @@
       "nested_stacks": false
     },
     {
-      "id": "written_book_content",
+      "id": "writable_book_content",
       "wire_id": 57,
       "transient": false,
       "unit": false,
@@ -465,7 +465,7 @@
       "nested_stacks": false
     },
     {
-      "id": "trim",
+      "id": "written_book_content",
       "wire_id": 58,
       "transient": false,
       "unit": false,
@@ -473,7 +473,7 @@
       "nested_stacks": false
     },
     {
-      "id": "debug_stick_state",
+      "id": "trim",
       "wire_id": 59,
       "transient": false,
       "unit": false,
@@ -481,7 +481,7 @@
       "nested_stacks": false
     },
     {
-      "id": "entity_data",
+      "id": "debug_stick_state",
       "wire_id": 60,
       "transient": false,
       "unit": false,
@@ -489,7 +489,7 @@
       "nested_stacks": false
     },
     {
-      "id": "bucket_entity_data",
+      "id": "entity_data",
       "wire_id": 61,
       "transient": false,
       "unit": false,
@@ -497,7 +497,7 @@
       "nested_stacks": false
     },
     {
-      "id": "block_entity_data",
+      "id": "bucket_entity_data",
       "wire_id": 62,
       "transient": false,
       "unit": false,
@@ -505,7 +505,7 @@
       "nested_stacks": false
     },
     {
-      "id": "instrument",
+      "id": "block_entity_data",
       "wire_id": 63,
       "transient": false,
       "unit": false,
@@ -513,7 +513,7 @@
       "nested_stacks": false
     },
     {
-      "id": "provides_trim_material",
+      "id": "instrument",
       "wire_id": 64,
       "transient": false,
       "unit": false,
@@ -521,7 +521,7 @@
       "nested_stacks": false
     },
     {
-      "id": "ominous_bottle_amplifier",
+      "id": "provides_trim_material",
       "wire_id": 65,
       "transient": false,
       "unit": false,
@@ -529,7 +529,7 @@
       "nested_stacks": false
     },
     {
-      "id": "jukebox_playable",
+      "id": "ominous_bottle_amplifier",
       "wire_id": 66,
       "transient": false,
       "unit": false,
@@ -537,7 +537,7 @@
       "nested_stacks": false
     },
     {
-      "id": "provides_banner_patterns",
+      "id": "jukebox_playable",
       "wire_id": 67,
       "transient": false,
       "unit": false,
@@ -545,7 +545,7 @@
       "nested_stacks": false
     },
     {
-      "id": "recipes",
+      "id": "provides_banner_patterns",
       "wire_id": 68,
       "transient": false,
       "unit": false,
@@ -553,7 +553,7 @@
       "nested_stacks": false
     },
     {
-      "id": "lodestone_tracker",
+      "id": "recipes",
       "wire_id": 69,
       "transient": false,
       "unit": false,
@@ -561,7 +561,7 @@
       "nested_stacks": false
     },
     {
-      "id": "firework_explosion",
+      "id": "lodestone_tracker",
       "wire_id": 70,
       "transient": false,
       "unit": false,
@@ -569,7 +569,7 @@
       "nested_stacks": false
     },
     {
-      "id": "fireworks",
+      "id": "firework_explosion",
       "wire_id": 71,
       "transient": false,
       "unit": false,
@@ -577,7 +577,7 @@
       "nested_stacks": false
     },
     {
-      "id": "profile",
+      "id": "fireworks",
       "wire_id": 72,
       "transient": false,
       "unit": false,
@@ -585,7 +585,7 @@
       "nested_stacks": false
     },
     {
-      "id": "note_block_sound",
+      "id": "profile",
       "wire_id": 73,
       "transient": false,
       "unit": false,
@@ -593,7 +593,7 @@
       "nested_stacks": false
     },
     {
-      "id": "banner_patterns",
+      "id": "note_block_sound",
       "wire_id": 74,
       "transient": false,
       "unit": false,
@@ -601,7 +601,7 @@
       "nested_stacks": false
     },
     {
-      "id": "base_color",
+      "id": "banner_patterns",
       "wire_id": 75,
       "transient": false,
       "unit": false,
@@ -609,15 +609,15 @@
       "nested_stacks": false
     },
     {
-      "id": "pot_decorations",
+      "id": "base_color",
       "wire_id": 76,
       "transient": false,
       "unit": false,
       "ignore_swap_animation": false,
-      "nested_stacks": true
+      "nested_stacks": false
     },
     {
-      "id": "container",
+      "id": "pot_decorations",
       "wire_id": 77,
       "transient": false,
       "unit": false,
@@ -625,15 +625,15 @@
       "nested_stacks": true
     },
     {
-      "id": "block_state",
+      "id": "container",
       "wire_id": 78,
       "transient": false,
       "unit": false,
       "ignore_swap_animation": false,
-      "nested_stacks": false
+      "nested_stacks": true
     },
     {
-      "id": "bees",
+      "id": "block_state",
       "wire_id": 79,
       "transient": false,
       "unit": false,
@@ -641,15 +641,15 @@
       "nested_stacks": false
     },
     {
-      "id": "sulfur_cube_content",
+      "id": "bees",
       "wire_id": 80,
       "transient": false,
       "unit": false,
       "ignore_swap_animation": false,
-      "nested_stacks": true
+      "nested_stacks": false
     },
     {
-      "id": "lock",
+      "id": "sulfur_cube_content",
       "wire_id": 81,
       "transient": false,
       "unit": false,
@@ -657,15 +657,15 @@
       "nested_stacks": true
     },
     {
-      "id": "container_loot",
+      "id": "lock",
       "wire_id": 82,
       "transient": false,
       "unit": false,
       "ignore_swap_animation": false,
-      "nested_stacks": false
+      "nested_stacks": true
     },
     {
-      "id": "break_sound",
+      "id": "container_loot",
       "wire_id": 83,
       "transient": false,
       "unit": false,
@@ -673,7 +673,7 @@
       "nested_stacks": false
     },
     {
-      "id": "compostable",
+      "id": "break_sound",
       "wire_id": 84,
       "transient": false,
       "unit": false,
@@ -681,7 +681,7 @@
       "nested_stacks": false
     },
     {
-      "id": "cooking_fuel",
+      "id": "compostable",
       "wire_id": 85,
       "transient": false,
       "unit": false,
@@ -689,7 +689,7 @@
       "nested_stacks": false
     },
     {
-      "id": "brewing_fuel",
+      "id": "cooking_fuel",
       "wire_id": 86,
       "transient": false,
       "unit": false,
@@ -697,7 +697,7 @@
       "nested_stacks": false
     },
     {
-      "id": "mob_visibility",
+      "id": "brewing_fuel",
       "wire_id": 87,
       "transient": false,
       "unit": false,
@@ -705,7 +705,7 @@
       "nested_stacks": false
     },
     {
-      "id": "villager/variant",
+      "id": "mob_visibility",
       "wire_id": 88,
       "transient": false,
       "unit": false,
@@ -713,7 +713,7 @@
       "nested_stacks": false
     },
     {
-      "id": "wolf/variant",
+      "id": "villager/variant",
       "wire_id": 89,
       "transient": false,
       "unit": false,
@@ -721,7 +721,7 @@
       "nested_stacks": false
     },
     {
-      "id": "wolf/sound_variant",
+      "id": "wolf/variant",
       "wire_id": 90,
       "transient": false,
       "unit": false,
@@ -729,7 +729,7 @@
       "nested_stacks": false
     },
     {
-      "id": "wolf/collar",
+      "id": "wolf/sound_variant",
       "wire_id": 91,
       "transient": false,
       "unit": false,
@@ -737,7 +737,7 @@
       "nested_stacks": false
     },
     {
-      "id": "fox/variant",
+      "id": "wolf/collar",
       "wire_id": 92,
       "transient": false,
       "unit": false,
@@ -745,7 +745,7 @@
       "nested_stacks": false
     },
     {
-      "id": "salmon/size",
+      "id": "fox/variant",
       "wire_id": 93,
       "transient": false,
       "unit": false,
@@ -753,7 +753,7 @@
       "nested_stacks": false
     },
     {
-      "id": "parrot/variant",
+      "id": "salmon/size",
       "wire_id": 94,
       "transient": false,
       "unit": false,
@@ -761,7 +761,7 @@
       "nested_stacks": false
     },
     {
-      "id": "tropical_fish/pattern",
+      "id": "parrot/variant",
       "wire_id": 95,
       "transient": false,
       "unit": false,
@@ -769,7 +769,7 @@
       "nested_stacks": false
     },
     {
-      "id": "tropical_fish/base_color",
+      "id": "tropical_fish/pattern",
       "wire_id": 96,
       "transient": false,
       "unit": false,
@@ -777,7 +777,7 @@
       "nested_stacks": false
     },
     {
-      "id": "tropical_fish/pattern_color",
+      "id": "tropical_fish/base_color",
       "wire_id": 97,
       "transient": false,
       "unit": false,
@@ -785,7 +785,7 @@
       "nested_stacks": false
     },
     {
-      "id": "mooshroom/variant",
+      "id": "tropical_fish/pattern_color",
       "wire_id": 98,
       "transient": false,
       "unit": false,
@@ -793,7 +793,7 @@
       "nested_stacks": false
     },
     {
-      "id": "rabbit/variant",
+      "id": "mooshroom/variant",
       "wire_id": 99,
       "transient": false,
       "unit": false,
@@ -801,7 +801,7 @@
       "nested_stacks": false
     },
     {
-      "id": "pig/variant",
+      "id": "rabbit/variant",
       "wire_id": 100,
       "transient": false,
       "unit": false,
@@ -809,7 +809,7 @@
       "nested_stacks": false
     },
     {
-      "id": "pig/sound_variant",
+      "id": "pig/variant",
       "wire_id": 101,
       "transient": false,
       "unit": false,
@@ -817,7 +817,7 @@
       "nested_stacks": false
     },
     {
-      "id": "cow/variant",
+      "id": "pig/sound_variant",
       "wire_id": 102,
       "transient": false,
       "unit": false,
@@ -825,7 +825,7 @@
       "nested_stacks": false
     },
     {
-      "id": "cow/sound_variant",
+      "id": "cow/variant",
       "wire_id": 103,
       "transient": false,
       "unit": false,
@@ -833,7 +833,7 @@
       "nested_stacks": false
     },
     {
-      "id": "chicken/variant",
+      "id": "cow/sound_variant",
       "wire_id": 104,
       "transient": false,
       "unit": false,
@@ -841,7 +841,7 @@
       "nested_stacks": false
     },
     {
-      "id": "chicken/sound_variant",
+      "id": "chicken/variant",
       "wire_id": 105,
       "transient": false,
       "unit": false,
@@ -849,7 +849,7 @@
       "nested_stacks": false
     },
     {
-      "id": "zombie_nautilus/variant",
+      "id": "chicken/sound_variant",
       "wire_id": 106,
       "transient": false,
       "unit": false,
@@ -857,7 +857,7 @@
       "nested_stacks": false
     },
     {
-      "id": "frog/variant",
+      "id": "zombie_nautilus/variant",
       "wire_id": 107,
       "transient": false,
       "unit": false,
@@ -865,7 +865,7 @@
       "nested_stacks": false
     },
     {
-      "id": "horse/variant",
+      "id": "frog/variant",
       "wire_id": 108,
       "transient": false,
       "unit": false,
@@ -873,7 +873,7 @@
       "nested_stacks": false
     },
     {
-      "id": "painting/variant",
+      "id": "horse/variant",
       "wire_id": 109,
       "transient": false,
       "unit": false,
@@ -881,7 +881,7 @@
       "nested_stacks": false
     },
     {
-      "id": "llama/variant",
+      "id": "painting/variant",
       "wire_id": 110,
       "transient": false,
       "unit": false,
@@ -889,7 +889,7 @@
       "nested_stacks": false
     },
     {
-      "id": "axolotl/variant",
+      "id": "llama/variant",
       "wire_id": 111,
       "transient": false,
       "unit": false,
@@ -897,7 +897,7 @@
       "nested_stacks": false
     },
     {
-      "id": "cat/variant",
+      "id": "axolotl/variant",
       "wire_id": 112,
       "transient": false,
       "unit": false,
@@ -905,7 +905,7 @@
       "nested_stacks": false
     },
     {
-      "id": "cat/sound_variant",
+      "id": "cat/variant",
       "wire_id": 113,
       "transient": false,
       "unit": false,
@@ -913,7 +913,7 @@
       "nested_stacks": false
     },
     {
-      "id": "cat/collar",
+      "id": "cat/sound_variant",
       "wire_id": 114,
       "transient": false,
       "unit": false,
@@ -921,7 +921,7 @@
       "nested_stacks": false
     },
     {
-      "id": "sheep/color",
+      "id": "cat/collar",
       "wire_id": 115,
       "transient": false,
       "unit": false,
@@ -929,7 +929,7 @@
       "nested_stacks": false
     },
     {
-      "id": "shulker/color",
+      "id": "sheep/color",
       "wire_id": 116,
       "transient": false,
       "unit": false,
@@ -937,7 +937,7 @@
       "nested_stacks": false
     },
     {
-      "id": "provides_pottery_pattern",
+      "id": "shulker/color",
       "wire_id": 117,
       "transient": false,
       "unit": false,
@@ -945,7 +945,7 @@
       "nested_stacks": false
     },
     {
-      "id": "sign_text_front",
+      "id": "provides_pottery_pattern",
       "wire_id": 118,
       "transient": false,
       "unit": false,
@@ -953,7 +953,7 @@
       "nested_stacks": false
     },
     {
-      "id": "sign_text_back",
+      "id": "sign_text_front",
       "wire_id": 119,
       "transient": false,
       "unit": false,
@@ -961,8 +961,16 @@
       "nested_stacks": false
     },
     {
-      "id": "waxed",
+      "id": "sign_text_back",
       "wire_id": 120,
+      "transient": false,
+      "unit": false,
+      "ignore_swap_animation": false,
+      "nested_stacks": false
+    },
+    {
+      "id": "waxed",
+      "wire_id": 121,
       "transient": false,
       "unit": true,
       "ignore_swap_animation": false,
@@ -970,7 +978,7 @@
     },
     {
       "id": "cushion/color",
-      "wire_id": 121,
+      "wire_id": 122,
       "transient": false,
       "unit": false,
       "ignore_swap_animation": false,
