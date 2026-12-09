@@ -19,7 +19,7 @@ use crate::shader_layout::{
     TEXT_FRAME_STRUCT, TRANSPARENCY_BINDINGS, WORLD_TEXT_TEXTURES_BINDINGS,
     WORLD_TEXT_VIEW_BINDINGS,
 };
-use crate::shared_types::{
+use mcrs_minecraft_render_layout::{
     AnimationFrame, CameraUniform, DrawArgs, Params, Reconstruction, SectionDesc, SkyUniform,
     SpriteEntry, TextFrame,
 };
@@ -43,7 +43,7 @@ fn generate_draw_arg_row(out: &mut String) {
     out.push_str("    #[must_use]\n    pub const fn first_offset_bytes(self) -> u64 {\n        self.first_slot() as u64 * Self::DRAW_ARGS_BYTES\n    }\n\n");
     out.push_str("    #[must_use]\n    pub const fn slot(self, draw: DrawKind) -> usize {\n        self.first_slot() + draw.index()\n    }\n\n");
     out.push_str("    #[must_use]\n    pub const fn offset_bytes(self, draw: DrawKind) -> u64 {\n        self.first_offset_bytes() + draw.index() as u64 * Self::DRAW_ARGS_BYTES\n    }\n\n");
-    out.push_str("    #[must_use]\n    pub(crate) const fn byte_len(rows: usize) -> u64 {\n        (rows * DrawKind::COUNT) as u64 * Self::DRAW_ARGS_BYTES\n    }\n");
+    out.push_str("    #[must_use]\n    pub const fn byte_len(rows: usize) -> u64 {\n        (rows * DrawKind::COUNT) as u64 * Self::DRAW_ARGS_BYTES\n    }\n");
     out.push_str("}\n\n");
 }
 
@@ -451,10 +451,8 @@ const IMPORT_GROUPS: &[&[ImportSource]] = &[
             path: "mcrs_minecraft_render_frame",
             symbols: &["RenderPath"],
         },
-    ],
-    &[
         ImportSource {
-            path: "crate::shared_types",
+            path: "mcrs_minecraft_render_layout",
             symbols: &[
                 "CAMERA_SIZE",
                 "PARAMS_SIZE",
@@ -463,11 +461,11 @@ const IMPORT_GROUPS: &[&[ImportSource]] = &[
                 "TEXT_FRAME_SIZE",
             ],
         },
-        ImportSource {
-            path: "crate::words",
-            symbols: &["Words"],
-        },
     ],
+    &[ImportSource {
+        path: "crate::words",
+        symbols: &["Words"],
+    }],
 ];
 
 fn emit_use(out: &mut String, path: &str, symbols: &[&str]) {
@@ -677,35 +675,35 @@ struct BindingOwner {
 
 const BINDING_OWNERS: &[BindingOwner] = &[
     BindingOwner {
-        path: "src/terrain_bindings.rs",
+        path: "../mcrs_minecraft_render/src/terrain_bindings.rs",
         emit: emit_terrain_bindings,
     },
     BindingOwner {
-        path: "src/cull_bindings.rs",
+        path: "../mcrs_minecraft_render/src/cull_bindings.rs",
         emit: emit_cull_bindings,
     },
     BindingOwner {
-        path: "src/gbuffer_bindings.rs",
+        path: "../mcrs_minecraft_render/src/gbuffer_bindings.rs",
         emit: emit_gbuffer_bindings,
     },
     BindingOwner {
-        path: "src/transparency_bindings.rs",
+        path: "../mcrs_minecraft_render/src/transparency_bindings.rs",
         emit: emit_transparency_bindings,
     },
     BindingOwner {
-        path: "src/hiz_bindings.rs",
+        path: "../mcrs_minecraft_render/src/hiz_bindings.rs",
         emit: emit_hiz_owned_bindings,
     },
     BindingOwner {
-        path: "src/show_bindings.rs",
+        path: "../mcrs_minecraft_render/src/show_bindings.rs",
         emit: emit_show_bindings,
     },
     BindingOwner {
-        path: "src/sky_bindings.rs",
+        path: "../mcrs_minecraft_render/src/sky_bindings.rs",
         emit: emit_sky_bindings,
     },
     BindingOwner {
-        path: "src/world_text_bindings.rs",
+        path: "../mcrs_minecraft_render/src/world_text_bindings.rs",
         emit: emit_world_text_bindings,
     },
 ];
@@ -746,9 +744,9 @@ fn wgsl_module_with_bindings(imports: &[&str], group: u32, bindings: &[BindingDe
 
 fn generate_cull_wesl() -> String {
     let mut out = String::new();
-    out.push_str("import mcrs_minecraft_render::shaders::include::fields::Group;\n");
+    out.push_str("import mcrs_minecraft_render_layout::shaders::include::fields::Group;\n");
     out.push_str(
-        "import mcrs_minecraft_render::shaders::include::section_layout::SectionDesc;\n\n",
+        "import mcrs_minecraft_render_layout::shaders::include::section_layout::SectionDesc;\n\n",
     );
     out.push_str("struct DrawArgs {\n");
     for field in DRAW_ARGS_WGSL_FIELDS {
@@ -785,7 +783,8 @@ fn generate_wesl_files() -> Vec<(&'static str, String)> {
     let mut reconstruct = String::new();
     RECONSTRUCTION_STRUCT.emit_wgsl(&mut reconstruct);
 
-    let reconstruct_import = "mcrs_minecraft_render::shaders::include::reconstruct::Reconstruction";
+    let reconstruct_import =
+        "mcrs_minecraft_render_layout::shaders::include::reconstruct::Reconstruction";
     let gbuffer_layout = wgsl_module_with_bindings(&[reconstruct_import], 2, GBUFFER_BINDINGS);
     let gbuffer_views_layout =
         wgsl_module_with_bindings(&[reconstruct_import], 1, GBUFFER_BINDINGS);
@@ -797,7 +796,7 @@ fn generate_wesl_files() -> Vec<(&'static str, String)> {
     let mut sky_layout = wgsl_module_with_bindings(
         &[
             "bevy_render::view::View",
-            "mcrs_minecraft_render::shaders::include::sky::Sky",
+            "mcrs_minecraft_render_layout::shaders::include::sky::Sky",
         ],
         0,
         SKY_VIEW_BINDINGS,
@@ -861,7 +860,7 @@ fn bless_or_check(path: &Path, generated: &str) {
     assert_eq!(
         checked_in,
         generated,
-        "{} is stale; rerun `MCRS_BLESS=1 cargo nextest run -p mcrs_minecraft_render`",
+        "{} is stale; rerun `MCRS_BLESS=1 cargo nextest run -p mcrs_minecraft_render_layout`",
         path.display()
     );
 }
@@ -945,7 +944,7 @@ fn verify_naga_struct(wgsl_source: &str, check: &NagaCheck) {
 #[test]
 fn terrain_frame_structs_match_naga_offsets_and_sizes() {
     verify_naga_struct(
-        include_str!("shaders/include/frame.wesl"),
+        include_str!("../../src/shaders/include/frame.wesl"),
         &NagaCheck {
             struct_name: "Params",
             rust_size: mem::size_of::<Params>(),
@@ -962,7 +961,7 @@ fn terrain_frame_structs_match_naga_offsets_and_sizes() {
         },
     );
     verify_naga_struct(
-        include_str!("shaders/include/frame.wesl"),
+        include_str!("../../src/shaders/include/frame.wesl"),
         &NagaCheck {
             struct_name: "Camera",
             rust_size: mem::size_of::<CameraUniform>(),
@@ -1003,7 +1002,7 @@ fn terrain_frame_structs_match_naga_offsets_and_sizes() {
         },
     );
     verify_naga_struct(
-        include_str!("shaders/include/section_layout.wesl"),
+        include_str!("../../src/shaders/include/section_layout.wesl"),
         &NagaCheck {
             struct_name: "SectionDesc",
             rust_size: mem::size_of::<SectionDesc>(),
@@ -1026,7 +1025,7 @@ fn terrain_frame_structs_match_naga_offsets_and_sizes() {
 
 #[test]
 fn terrain_material_and_cull_structs_match_naga_offsets_and_sizes() {
-    let sprites_wgsl = include_str!("shaders/include/sprites_layout.wesl");
+    let sprites_wgsl = include_str!("../../src/shaders/include/sprites_layout.wesl");
     verify_naga_struct(
         sprites_wgsl,
         &NagaCheck {
@@ -1075,7 +1074,7 @@ fn terrain_material_and_cull_structs_match_naga_offsets_and_sizes() {
         },
     );
     verify_naga_struct(
-        include_str!("shaders/include/fields.wesl"),
+        include_str!("../../src/shaders/include/fields.wesl"),
         &NagaCheck {
             struct_name: "Group",
             rust_size: mem::size_of::<mcrs_minecraft_mesh_format::Group>(),
@@ -1110,7 +1109,7 @@ fn terrain_material_and_cull_structs_match_naga_offsets_and_sizes() {
 #[test]
 fn pass_and_view_structs_match_naga_offsets_and_sizes() {
     verify_naga_struct(
-        include_str!("shaders/include/reconstruct.wesl"),
+        include_str!("../../src/shaders/include/reconstruct.wesl"),
         &NagaCheck {
             struct_name: "Reconstruction",
             rust_size: mem::size_of::<Reconstruction>(),
@@ -1126,7 +1125,7 @@ fn pass_and_view_structs_match_naga_offsets_and_sizes() {
         },
     );
     verify_naga_struct(
-        include_str!("shaders/include/sky.wesl"),
+        include_str!("../../src/shaders/include/sky.wesl"),
         &NagaCheck {
             struct_name: "Sky",
             rust_size: mem::size_of::<SkyUniform>(),
@@ -1148,7 +1147,7 @@ fn pass_and_view_structs_match_naga_offsets_and_sizes() {
         },
     );
     verify_naga_struct(
-        include_str!("shaders/include/world_text_layout.wesl"),
+        include_str!("../../src/shaders/include/world_text_layout.wesl"),
         &NagaCheck {
             struct_name: "TextFrame",
             rust_size: mem::size_of::<TextFrame>(),
@@ -1173,7 +1172,7 @@ fn wesl_resolve_file(rel: &str) -> String {
             path: &ModulePath,
         ) -> Result<std::borrow::Cow<'a, str>, ResolveError> {
             let file_path = match &path.origin {
-                PathOrigin::Package(pkg) if pkg == "mcrs_minecraft_render" => {
+                PathOrigin::Package(pkg) if pkg == "mcrs_minecraft_render_layout" => {
                     let tail: String = path.components.join("/");
                     Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("src/{tail}.wesl"))
                 }
@@ -1190,7 +1189,7 @@ fn wesl_resolve_file(rel: &str) -> String {
         }
     }
     let root = ModulePath {
-        origin: PathOrigin::Package("mcrs_minecraft_render".to_owned()),
+        origin: PathOrigin::Package("mcrs_minecraft_render_layout".to_owned()),
         components: rel
             .trim_end_matches(".wesl")
             .split('/')

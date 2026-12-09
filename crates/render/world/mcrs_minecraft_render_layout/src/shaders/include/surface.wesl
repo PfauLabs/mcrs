@@ -1,8 +1,8 @@
-import mcrs_minecraft_render::shaders::include::fields::{BIOME_TINTS, FIXED_TINTS};
-import mcrs_minecraft_render::shaders::include::frame::camera;
-import mcrs_minecraft_render::shaders::include::sprites_layout::STILL;
-import mcrs_minecraft_render::shaders::include::terrain_bindings::{animation_frame, sprite_entry};
-import mcrs_minecraft_render::shaders::include::terrain_layout::{
+import mcrs_minecraft_render_layout::shaders::include::fields::{BIOME_TINTS, FIXED_TINTS};
+import mcrs_minecraft_render_layout::shaders::include::frame::camera;
+import mcrs_minecraft_render_layout::shaders::include::sprites_layout::STILL;
+import mcrs_minecraft_render_layout::shaders::include::terrain_bindings::{animation_frame, sprite_entry};
+import mcrs_minecraft_render_layout::shaders::include::terrain_layout::{
     atlas0, atlas1, atlas2, atlas3, atlas_sampler, tint_sampler, tints,
 };
 

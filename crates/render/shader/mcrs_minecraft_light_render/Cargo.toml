@@ -12,8 +12,8 @@ workspace = true
 
 [dependencies]
 mcrs_voxel.workspace = true
-mcrs_minecraft_render.workspace = true
 mcrs_minecraft_render_frame.workspace = true
+mcrs_minecraft_render_layout.workspace = true
 mcrs_minecraft_light_color = { workspace = true, features = ["bevy"] }
 bevy = { version = "0.20.1", default-features = false, features = [
     "std",

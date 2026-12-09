@@ -395,7 +395,7 @@ which is inside the tolerance.
 ### 4.8 Previous bone palette for motion vectors: not now
 
 **Decision.** The renderer has no TAA, and the gbuffer writes zero motion
-(`crates/render/world/mcrs_minecraft_render/src/shaders/include/deferred.wesl`). No document of the
+(`crates/render/world/mcrs_minecraft_render_layout/src/shaders/include/deferred.wesl`). No document of the
 repository plans TAA. The bone storage keeps the room for a second copy, as
 `docs/entity-render.md`, section 5.2, states. The pose pass writes only the current pose.
 

@@ -13,11 +13,12 @@ use super::hiz::Hiz;
 use super::hiz_bindings::depth_pyramid;
 use super::layer::LayerGroup;
 use super::model_depth_bias::MODEL_DEPTH_BIAS;
-use super::shared_types::DrawArgRow;
 use super::stats::{DISPATCH_BYTES, DISPATCHES, args_reset, dispatch_offset};
-use super::words::{HEADROOM, Words};
 use super::{Budget, DrawMask, VISIBLE_BYTES};
 use mcrs_minecraft_render_frame::{PassSlot, PassTimestamps};
+use mcrs_minecraft_render_layout::DrawArgRow;
+
+use super::words::{HEADROOM, Words};
 
 const VISIBLE_STEP: usize = 1 << 20;
 

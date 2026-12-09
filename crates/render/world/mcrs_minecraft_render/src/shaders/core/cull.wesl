@@ -1,24 +1,24 @@
 
-import mcrs_minecraft_render::shaders::include::cull_layout::{
+import mcrs_minecraft_render_layout::shaders::include::cull_layout::{
     DRAW_KINDS, ROW_CANDIDATES, ROW_CANDIDATE_DISPATCH, ROW_FIRST_PASS_DRAWS,
     ROW_FIRST_PASS_QUAD_DISPATCH, ROW_FIRST_PASS_SURVIVORS, ROW_SECOND_PASS_DRAWS,
     ROW_SECOND_PASS_QUAD_DISPATCH, ROW_SECOND_PASS_SURVIVORS, args, batches, candidates,
     cave_visible, groups, model_words, pyramid, quad_words, sections, visible,
 };
-import mcrs_minecraft_render::shaders::include::fields::{
+import mcrs_minecraft_render_layout::shaders::include::fields::{
     BOUNDS_HI_X_BITS, BOUNDS_HI_X_SHIFT, BOUNDS_HI_Y_BITS, BOUNDS_HI_Y_SHIFT,
     BOUNDS_HI_Z_BITS, BOUNDS_HI_Z_SHIFT, BOUNDS_LO_X_BITS, BOUNDS_LO_X_SHIFT,
     BOUNDS_LO_Y_BITS, BOUNDS_LO_Y_SHIFT, BOUNDS_LO_Z_BITS, BOUNDS_LO_Z_SHIFT,
     FACE_NONE, Group, MODEL_OVERHANG, MODEL_X_WORD, MODEL_Y_WORD, MODEL_Z_WORD, QUAD_WORDS,
     SECTION_SIZE,
 };
-import mcrs_minecraft_render::shaders::include::frame::{PARAMS_MODEL, PARAMS_QUAD_CULL, camera, params};
-import mcrs_minecraft_render::shaders::include::quad::{
+import mcrs_minecraft_render_layout::shaders::include::frame::{PARAMS_MODEL, PARAMS_QUAD_CULL, camera, params};
+import mcrs_minecraft_render_layout::shaders::include::quad::{
     CORNERS_PER_QUAD, GREEDY_EDGE_OVERLAP, MODEL_WORDS_PER_VERTEX, corner_uv, expanded_quad_uv,
     face_normal, greedy_corner, model_position,
 };
-import mcrs_minecraft_render::shaders::include::section::section_origin;
-import mcrs_minecraft_render::shaders::include::section_layout::SectionDesc;
+import mcrs_minecraft_render_layout::shaders::include::section::section_origin;
+import mcrs_minecraft_render_layout::shaders::include::section_layout::SectionDesc;
 import mcrs_minecraft_render_format::shaders::visibility::{
     Footprint, box_outside, cover, empty_footprint, occluded,
 };

@@ -3,7 +3,7 @@ use std::sync::atomic::AtomicU32;
 use bevy::prelude::*;
 use mcrs_minecraft_mesh_format::DrawKind;
 
-use crate::shared_types::{DrawArgRow, DrawArgs};
+use mcrs_minecraft_render_layout::{DrawArgRow, DrawArgs};
 
 pub const VERTICES_PER_QUAD: u32 = 6;
 

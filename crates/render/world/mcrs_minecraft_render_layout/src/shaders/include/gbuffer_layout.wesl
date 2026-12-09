@@ -1,4 +1,4 @@
-import mcrs_minecraft_render::shaders::include::reconstruct::Reconstruction;
+import mcrs_minecraft_render_layout::shaders::include::reconstruct::Reconstruction;
 
 @group(2) @binding(0) var albedo_ao: texture_2d<f32>;
 @group(2) @binding(1) var normal_motion: texture_2d<f32>;

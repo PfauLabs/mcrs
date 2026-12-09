@@ -15,12 +15,12 @@ use bevy::shader::Shader;
 use crate::color_attachment::loaded;
 use crate::gbuffer::DeferredFrame;
 use crate::lightmap::Lightmap;
-use crate::shared_types::{TEXT_FRAME_SIZE, TextFrame};
 use crate::world_text_bindings::{world_text_textures, world_text_view};
 use mcrs_minecraft_render_format::{DEPTH_COMPARE, WORLD_IMAGE_FORMAT};
 use mcrs_minecraft_render_frame::{
     PassSlot, PassTimestamps, WorldFrameView, WorldFrameViewSystems, WorldPass, descriptor,
 };
+use mcrs_minecraft_render_layout::{TEXT_FRAME_SIZE, TextFrame};
 
 #[repr(C)]
 #[derive(Copy, Clone, Debug, Default, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]

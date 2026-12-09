@@ -48,7 +48,7 @@ impl DrawArgRow {
     }
 
     #[must_use]
-    pub(crate) const fn byte_len(rows: usize) -> u64 {
+    pub const fn byte_len(rows: usize) -> u64 {
         (rows * DrawKind::COUNT) as u64 * Self::DRAW_ARGS_BYTES
     }
 }
@@ -65,10 +65,10 @@ pub struct Params {
     pub args_index: u32,
     pub counter: u32,
     pub flags: u32,
-    pub(crate) _pad_24: [u32; 2],
+    pub _pad_24: [u32; 2],
 }
 
-pub(crate) const PARAMS_SIZE: u64 = size_of::<Params>() as u64;
+pub const PARAMS_SIZE: u64 = size_of::<Params>() as u64;
 const _: () = assert!(PARAMS_SIZE > 0);
 
 #[derive(Copy, Clone, Default, Debug, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
@@ -77,9 +77,9 @@ pub struct CameraUniform {
     pub clip_from_relative: [f32; 16],
     pub frustum: [[f32; 4]; 5],
     pub section: [i32; 3],
-    pub(crate) _pad_156: u32,
+    pub _pad_156: u32,
     pub offset: [f32; 3],
-    pub(crate) _pad_172: u32,
+    pub _pad_172: u32,
     pub tint_origin: [f32; 2],
     pub tint_scale: [f32; 2],
     pub hiz_levels: u32,
@@ -89,12 +89,12 @@ pub struct CameraUniform {
     pub render_distance: u32,
     pub raster_viewport: [f32; 2],
     pub fog_color: [f32; 3],
-    pub(crate) _pad_236: u32,
+    pub _pad_236: u32,
     pub fog_environmental: [f32; 2],
     pub fog_render_distance: [f32; 2],
 }
 
-pub(crate) const CAMERA_SIZE: u64 = size_of::<CameraUniform>() as u64;
+pub const CAMERA_SIZE: u64 = size_of::<CameraUniform>() as u64;
 const _: () = assert!(CAMERA_SIZE > 0);
 
 #[derive(Copy, Clone, Default, Debug, PartialEq, Eq, bytemuck::Pod, bytemuck::Zeroable)]
@@ -105,7 +105,7 @@ pub struct SectionDesc {
     pub face_base: u32,
 }
 
-pub(crate) const SECTION_BYTES: u64 = size_of::<SectionDesc>() as u64;
+pub const SECTION_BYTES: u64 = size_of::<SectionDesc>() as u64;
 
 #[derive(Copy, Clone, Default, Debug, PartialEq, Eq, bytemuck::Pod, bytemuck::Zeroable)]
 #[repr(C)]
@@ -116,22 +116,22 @@ pub struct SpriteEntry {
 
 #[derive(Copy, Clone, Default, Debug, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
 #[repr(C)]
-pub(crate) struct AnimationFrame {
+pub struct AnimationFrame {
     pub layer: u32,
     pub next: u32,
     pub blend: f32,
-    pub(crate) _pad_12: u32,
+    pub _pad_12: u32,
 }
 
 #[derive(Copy, Clone, Default, Debug, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
 #[repr(C)]
-pub(crate) struct Reconstruction {
+pub struct Reconstruction {
     pub relative_from_clip: [f32; 16],
     pub viewport: [f32; 2],
-    pub(crate) _pad_72: [u32; 2],
+    pub _pad_72: [u32; 2],
 }
 
-pub(crate) const RECONSTRUCTION_SIZE: u64 = size_of::<Reconstruction>() as u64;
+pub const RECONSTRUCTION_SIZE: u64 = size_of::<Reconstruction>() as u64;
 const _: () = assert!(RECONSTRUCTION_SIZE > 0);
 
 #[derive(Copy, Clone, Default, Debug, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
@@ -150,16 +150,16 @@ pub struct SkyUniform {
     pub occluder: [f32; 4],
 }
 
-pub(crate) const SKY_SIZE: u64 = size_of::<SkyUniform>() as u64;
+pub const SKY_SIZE: u64 = size_of::<SkyUniform>() as u64;
 const _: () = assert!(SKY_SIZE > 0);
 
 #[derive(Copy, Clone, Default, Debug, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
 #[repr(C)]
-pub(crate) struct TextFrame {
+pub struct TextFrame {
     pub clip_from_relative: [f32; 16],
     pub section: [i32; 3],
-    pub(crate) _pad_76: u32,
+    pub _pad_76: u32,
 }
 
-pub(crate) const TEXT_FRAME_SIZE: u64 = size_of::<TextFrame>() as u64;
+pub const TEXT_FRAME_SIZE: u64 = size_of::<TextFrame>() as u64;
 const _: () = assert!(TEXT_FRAME_SIZE > 0);

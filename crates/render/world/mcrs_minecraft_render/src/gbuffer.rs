@@ -7,11 +7,11 @@ use wgpu::RenderPassTimestampWrites;
 
 use crate::attachment::{attachment, depth_view};
 use crate::gbuffer_bindings::{gbuffer, present};
-use crate::shared_types::RECONSTRUCTION_SIZE;
 use crate::transparency_targets::TransparencyTargets;
 use crate::world_image::world_image;
 use mcrs_minecraft_render_format::GBUFFER_FORMATS;
 use mcrs_minecraft_render_frame::uniform_buffer;
+use mcrs_minecraft_render_layout::RECONSTRUCTION_SIZE;
 
 #[derive(Resource)]
 pub struct DeferredFrame {

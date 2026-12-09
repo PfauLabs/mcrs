@@ -1,5 +1,5 @@
 
-import mcrs_minecraft_render::shaders::include::fields::{
+import mcrs_minecraft_render_layout::shaders::include::fields::{
     FACE_AO_WORD, FACE_AO_SHIFT, FACE_AO_BITS, FACE_AO_CORNER_BITS,
     FACE_BLOCK_LIGHT_WORD, FACE_BLOCK_LIGHT_SHIFT, FACE_BLOCK_LIGHT_BITS,
     FACE_LIGHT_CORNER_BITS,
@@ -15,19 +15,19 @@ import mcrs_minecraft_render::shaders::include::fields::{
     QUAD_W_WORD, QUAD_W_SHIFT, QUAD_W_BITS,
     QUAD_WORDS,
 };
-import mcrs_minecraft_render::shaders::include::fog::{fog_mix, fog_value};
-@if(IMPROVED) import mcrs_minecraft_render::shaders::include::fog::fog_values;
-@if(IMPROVED) import mcrs_minecraft_render::shaders::include::transparency::transparent_fog;
-import mcrs_minecraft_render::shaders::include::frame::{camera, params};
-import mcrs_minecraft_render::shaders::include::lighting::face_shade;
-import mcrs_minecraft_render::shaders::include::quad::{
+import mcrs_minecraft_render_layout::shaders::include::fog::{fog_mix, fog_value};
+@if(IMPROVED) import mcrs_minecraft_render_layout::shaders::include::fog::fog_values;
+@if(IMPROVED) import mcrs_minecraft_render_layout::shaders::include::transparency::transparent_fog;
+import mcrs_minecraft_render_layout::shaders::include::frame::{camera, params};
+import mcrs_minecraft_render_layout::shaders::include::lighting::face_shade;
+import mcrs_minecraft_render_layout::shaders::include::quad::{
     GREEDY_EDGE_OVERLAP, corner_index, degenerate, face_normal, face_u_dir, face_v_dir,
     greedy_corner,
 };
-@if(SOLID) import mcrs_minecraft_render::shaders::include::quad_coverage::{quad_projection, quad_uv_at, quad_contains};
-import mcrs_minecraft_render::shaders::include::section::section_origin;
-import mcrs_minecraft_render::shaders::include::surface::{Surface, shade_surface};
-import mcrs_minecraft_render::shaders::include::terrain_bindings::{
+@if(SOLID) import mcrs_minecraft_render_layout::shaders::include::quad_coverage::{quad_projection, quad_uv_at, quad_contains};
+import mcrs_minecraft_render_layout::shaders::include::section::section_origin;
+import mcrs_minecraft_render_layout::shaders::include::surface::{Surface, shade_surface};
+import mcrs_minecraft_render_layout::shaders::include::terrain_bindings::{
     TerrainVertex, face_field, quad_field, quad_ref, quad_words, section_desc,
 };
 
@@ -177,7 +177,7 @@ fn greedy_light(in: GreedyOut) -> vec3<f32> {
 
 fn greedy_gbuffer(in: GreedyOut, albedo: vec3<f32>) -> mcrs_minecraft_render_format::shaders::gbuffer_encode::GBuffer {
     let light = greedy_light(in);
-    return mcrs_minecraft_render::shaders::include::deferred::gbuffer(albedo, light.x, face_normal(in.face), light.y, light.z);
+    return mcrs_minecraft_render_layout::shaders::include::deferred::gbuffer(albedo, light.x, face_normal(in.face), light.y, light.z);
 }
 
 struct GreedyCoverage {
@@ -226,7 +226,7 @@ fn fragment_greedy_translucent(in: GreedyOut) -> @location(0) vec4<f32> {
         discard;
     }
     let light = greedy_light(in);
-    let lit = mcrs_minecraft_render::shaders::include::deferred::shade(color.rgb, light.x, light.y, light.z);
+    let lit = mcrs_minecraft_render_layout::shaders::include::deferred::shade(color.rgb, light.x, light.y, light.z);
     @if(IMPROVED) {
         let values = fog_values(in.world - camera.offset, camera.fog_environmental, camera.fog_render_distance);
         let pixel = vec2<i32>(in.clip_position.xy);

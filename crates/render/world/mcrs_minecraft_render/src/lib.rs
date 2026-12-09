@@ -23,11 +23,6 @@ mod pipeline;
 mod present;
 mod pyramid_levels;
 mod reconstruct;
-#[cfg(test)]
-mod shader_layout;
-#[cfg(test)]
-mod shader_layout_emit;
-mod shared_types;
 mod show;
 mod show_bindings;
 pub mod sky;
@@ -65,6 +60,7 @@ use mcrs_minecraft_mesh_format::DrawKind;
 use mcrs_minecraft_render_frame::{
     RenderFramePlugin, RenderPath, WorldFrameViewSystems, WorldLightSystems, WorldPass,
 };
+use mcrs_minecraft_render_layout::{RenderLayoutPlugin, SpriteEntry};
 
 pub use arenas::Placement;
 pub use gbuffer::DeferredFrame;
@@ -78,9 +74,6 @@ pub use panorama::{
 pub use pass::draw_layer_group;
 pub use pipeline::{TERRAIN_PIPELINES, terrain_slot, world_shader_defs};
 pub use pyramid_levels::PyramidLevels;
-pub use shared_types::{
-    CameraUniform, DrawArgRow, DrawArgs, Params, SectionDesc, SkyUniform, SpriteEntry,
-};
 pub use show::{DepthDisplay, DepthSource};
 pub use sprites::Sprites;
 pub use stats::{FrameCounts, VERTICES_PER_QUAD, args_reset};
@@ -189,35 +182,9 @@ pub struct PinnedTick(pub i64);
 struct TerrainBudget(Arc<Budget>);
 
 fn embed_shaders(app: &mut App) {
-    use bevy::shader::load_shader_library;
-    load_shader_library!(app, "shaders/include/fields.wesl");
-    load_shader_library!(app, "shaders/include/words.wesl");
-    load_shader_library!(app, "shaders/include/section_layout.wesl");
-    load_shader_library!(app, "shaders/include/section.wesl");
-    load_shader_library!(app, "shaders/include/frame.wesl");
-    load_shader_library!(app, "shaders/include/fog.wesl");
-    load_shader_library!(app, "shaders/include/sky.wesl");
-    load_shader_library!(app, "shaders/include/sky_layout.wesl");
-    load_shader_library!(app, "shaders/include/quad.wesl");
-    load_shader_library!(app, "shaders/include/quad_coverage.wesl");
-    load_shader_library!(app, "shaders/include/lightmap.wesl");
-    load_shader_library!(app, "shaders/include/sprites_layout.wesl");
-    load_shader_library!(app, "shaders/include/terrain_layout.wesl");
-    load_shader_library!(app, "shaders/include/terrain_bindings.wesl");
-    load_shader_library!(app, "shaders/include/lighting.wesl");
-    load_shader_library!(app, "shaders/include/surface.wesl");
-    load_shader_library!(app, "shaders/include/depth.wesl");
-    load_shader_library!(app, "shaders/include/cull_layout.wesl");
-    load_shader_library!(app, "shaders/include/deferred.wesl");
-    load_shader_library!(app, "shaders/include/reconstruct.wesl");
-    load_shader_library!(app, "shaders/include/gbuffer_layout.wesl");
-    load_shader_library!(app, "shaders/include/gbuffer_views_layout.wesl");
-    load_shader_library!(app, "shaders/include/transparency_layout.wesl");
-    load_shader_library!(app, "shaders/include/transparency.wesl");
-    load_shader_library!(app, "shaders/include/hiz_layout.wesl");
-    load_shader_library!(app, "shaders/include/present_layout.wesl");
-    load_shader_library!(app, "shaders/include/show_layout.wesl");
-    load_shader_library!(app, "shaders/include/world_text_layout.wesl");
+    if !app.is_plugin_added::<RenderLayoutPlugin>() {
+        app.add_plugins(RenderLayoutPlugin);
+    }
     bevy::asset::embedded_asset!(app, "shaders/core/greedy.wesl");
     bevy::asset::embedded_asset!(app, "shaders/core/model.wesl");
     bevy::asset::embedded_asset!(app, "shaders/core/cull.wesl");

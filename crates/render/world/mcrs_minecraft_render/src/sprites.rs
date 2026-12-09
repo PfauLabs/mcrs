@@ -2,15 +2,16 @@ use bevy::prelude::*;
 use bevy::render::render_resource::*;
 use bevy::render::renderer::RenderDevice;
 
-use super::shared_types::AnimationFrame;
+use super::SpriteUpload;
 use super::sprite_animations::SpriteAnimations;
 use super::texture::{
     AtlasSlot, AtlasWriter, array_view, atlas_sampler, atlas_staging, blank_atlas, create_tints,
 };
-use super::words::{Staged, Words};
-use super::{SpriteEntry, SpriteUpload};
 use mcrs_minecraft_mesh_format::pack::{MAX_SPRITE_ARRAYS, MAX_SPRITES};
 use mcrs_minecraft_render_frame::RenderPath;
+use mcrs_minecraft_render_layout::{AnimationFrame, SpriteEntry};
+
+use super::words::{Staged, Words};
 
 #[derive(Resource)]
 pub struct Sprites {

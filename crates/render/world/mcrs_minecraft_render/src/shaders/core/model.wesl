@@ -1,5 +1,5 @@
 
-import mcrs_minecraft_render::shaders::include::fields::{
+import mcrs_minecraft_render_layout::shaders::include::fields::{
     MODEL_BLOCK_LIGHT_WORD, MODEL_BLOCK_LIGHT_SHIFT, MODEL_BLOCK_LIGHT_BITS,
     MODEL_SHADE_WORD, MODEL_SHADE_SHIFT, MODEL_SHADE_BITS,
     MODEL_SKY_LIGHT_WORD, MODEL_SKY_LIGHT_SHIFT, MODEL_SKY_LIGHT_BITS,
@@ -10,18 +10,18 @@ import mcrs_minecraft_render::shaders::include::fields::{
     MODEL_V_WORD, MODEL_V_SHIFT, MODEL_V_BITS,
     MODEL_X_WORD, MODEL_Y_WORD, MODEL_Z_WORD,
 };
-import mcrs_minecraft_render::shaders::include::fog::{fog_mix, fog_value};
-@if(IMPROVED) import mcrs_minecraft_render::shaders::include::fog::fog_values;
-@if(IMPROVED) import mcrs_minecraft_render::shaders::include::transparency::transparent_fog;
-import mcrs_minecraft_render::shaders::include::frame::{camera, params};
-import mcrs_minecraft_render::shaders::include::quad::{
+import mcrs_minecraft_render_layout::shaders::include::fog::{fog_mix, fog_value};
+@if(IMPROVED) import mcrs_minecraft_render_layout::shaders::include::fog::fog_values;
+@if(IMPROVED) import mcrs_minecraft_render_layout::shaders::include::transparency::transparent_fog;
+import mcrs_minecraft_render_layout::shaders::include::frame::{camera, params};
+import mcrs_minecraft_render_layout::shaders::include::quad::{
     CORNERS_PER_QUAD, GREEDY_EDGE_OVERLAP, MODEL_WORDS_PER_VERTEX, corner_index, corner_uv,
     degenerate, expanded_quad_uv, model_position, model_quad_uv,
 };
-@if(SOLID) import mcrs_minecraft_render::shaders::include::quad_coverage::{quad_projection, quad_uv_at, quad_contains};
-import mcrs_minecraft_render::shaders::include::section::section_origin;
-import mcrs_minecraft_render::shaders::include::surface::{Surface, shade_surface};
-import mcrs_minecraft_render::shaders::include::terrain_bindings::{
+@if(SOLID) import mcrs_minecraft_render_layout::shaders::include::quad_coverage::{quad_projection, quad_uv_at, quad_contains};
+import mcrs_minecraft_render_layout::shaders::include::section::section_origin;
+import mcrs_minecraft_render_layout::shaders::include::surface::{Surface, shade_surface};
+import mcrs_minecraft_render_layout::shaders::include::terrain_bindings::{
     TerrainVertex, model_field, model_word, quad_ref, section_desc,
 };
 
@@ -180,7 +180,7 @@ fn model_surface(in: ModelOut) -> Surface {
 }
 
 fn model_gbuffer(in: ModelOut, albedo: vec3<f32>) -> mcrs_minecraft_render_format::shaders::gbuffer_encode::GBuffer {
-    return mcrs_minecraft_render::shaders::include::deferred::gbuffer(albedo, in.shade, in.normal, in.block_light, in.sky_light);
+    return mcrs_minecraft_render_layout::shaders::include::deferred::gbuffer(albedo, in.shade, in.normal, in.block_light, in.sky_light);
 }
 
 struct ModelCoverage {
@@ -229,7 +229,7 @@ fn fragment_model_translucent(in: ModelOut) -> @location(0) vec4<f32> {
     if (wireframe_discards) {
         discard;
     }
-    let lit = mcrs_minecraft_render::shaders::include::deferred::shade(color.rgb, in.shade, in.block_light, in.sky_light);
+    let lit = mcrs_minecraft_render_layout::shaders::include::deferred::shade(color.rgb, in.shade, in.block_light, in.sky_light);
     @if(IMPROVED) {
         let values = fog_values(in.world - camera.offset, camera.fog_environmental, camera.fog_render_distance);
         let pixel = vec2<i32>(in.clip_position.xy);

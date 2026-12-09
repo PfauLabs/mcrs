@@ -1,7 +1,7 @@
 import bevy_render::maths::{HALF_PI, PI};
 import mcrs_minecraft_render_frame::shaders::finish::from_target;
-import mcrs_minecraft_render::shaders::include::quad::degenerate;
-import mcrs_minecraft_render::shaders::include::sky_layout::{
+import mcrs_minecraft_render_layout::shaders::include::quad::degenerate;
+import mcrs_minecraft_render_layout::shaders::include::sky_layout::{
     celestial_sampler, celestials, clouds, sky, view,
 };
 

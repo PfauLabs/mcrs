@@ -203,7 +203,7 @@ fn emit_rust_padding(out: &mut String, from: usize, to: usize) {
     } else {
         format!("[u32; {words}]")
     };
-    let _ = writeln!(out, "    pub(crate) _pad_{from}: {ty},");
+    let _ = writeln!(out, "    pub _pad_{from}: {ty},");
 }
 
 pub(super) const DRAW_ARG_ROWS: &[(&str, &str)] = &[
@@ -221,7 +221,7 @@ pub(super) const DRAW_ARG_ROWS: &[(&str, &str)] = &[
 pub(super) const PARAMS_STRUCT: StructDef = StructDef {
     rust_name: "Params",
     wgsl_name: "Params",
-    size_const: Some(("pub(crate)", "PARAMS_SIZE")),
+    size_const: Some(("pub", "PARAMS_SIZE")),
     words_const: None,
     min_stride_bytes: 0,
     uniform: true,
@@ -249,7 +249,7 @@ pub(super) const PARAMS_STRUCT: StructDef = StructDef {
 pub(super) const CAMERA_STRUCT: StructDef = StructDef {
     rust_name: "CameraUniform",
     wgsl_name: "Camera",
-    size_const: Some(("pub(crate)", "CAMERA_SIZE")),
+    size_const: Some(("pub", "CAMERA_SIZE")),
     words_const: None,
     min_stride_bytes: 0,
     uniform: true,
@@ -277,7 +277,7 @@ pub(super) const CAMERA_STRUCT: StructDef = StructDef {
 pub(super) const SECTION_DESC_STRUCT: StructDef = StructDef {
     rust_name: "SectionDesc",
     wgsl_name: "SectionDesc",
-    size_const: Some(("pub(crate)", "SECTION_BYTES")),
+    size_const: Some(("pub", "SECTION_BYTES")),
     words_const: Some("SECTION_WORDS"),
     min_stride_bytes: 0,
     uniform: false,
@@ -312,7 +312,7 @@ pub(super) const ANIMATION_FRAME_STRUCT: StructDef = StructDef {
     words_const: Some("ANIMATION_WORDS"),
     min_stride_bytes: 16,
     uniform: false,
-    visibility: "pub(crate)",
+    visibility: "pub",
     fields: &[
         field("layer", FieldTy::U32),
         field("next", FieldTy::U32),
@@ -324,11 +324,11 @@ pub(super) const ANIMATION_FRAME_STRUCT: StructDef = StructDef {
 pub(super) const RECONSTRUCTION_STRUCT: StructDef = StructDef {
     rust_name: "Reconstruction",
     wgsl_name: "Reconstruction",
-    size_const: Some(("pub(crate)", "RECONSTRUCTION_SIZE")),
+    size_const: Some(("pub", "RECONSTRUCTION_SIZE")),
     words_const: None,
     min_stride_bytes: 0,
     uniform: true,
-    visibility: "pub(crate)",
+    visibility: "pub",
     fields: &[
         field("relative_from_clip", FieldTy::Mat4x4F32),
         field("viewport", FieldTy::Vec2F32),
@@ -339,7 +339,7 @@ pub(super) const RECONSTRUCTION_STRUCT: StructDef = StructDef {
 pub(super) const SKY_STRUCT: StructDef = StructDef {
     rust_name: "SkyUniform",
     wgsl_name: "Sky",
-    size_const: Some(("pub(crate)", "SKY_SIZE")),
+    size_const: Some(("pub", "SKY_SIZE")),
     words_const: None,
     min_stride_bytes: 0,
     uniform: true,
@@ -363,11 +363,11 @@ pub(super) const SKY_STRUCT: StructDef = StructDef {
 pub(super) const TEXT_FRAME_STRUCT: StructDef = StructDef {
     rust_name: "TextFrame",
     wgsl_name: "TextFrame",
-    size_const: Some(("pub(crate)", "TEXT_FRAME_SIZE")),
+    size_const: Some(("pub", "TEXT_FRAME_SIZE")),
     words_const: None,
     min_stride_bytes: 0,
     uniform: true,
-    visibility: "pub(crate)",
+    visibility: "pub",
     fields: &[
         field("clip_from_relative", FieldTy::Mat4x4F32),
         field("section", FieldTy::Vec3I32),

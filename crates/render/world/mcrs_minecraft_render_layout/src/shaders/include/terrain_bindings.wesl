@@ -1,15 +1,15 @@
-import mcrs_minecraft_render::shaders::include::fields::QUAD_WORDS;
-import mcrs_minecraft_render::shaders::include::frame::params;
-import mcrs_minecraft_render::shaders::include::quad::quad_of;
-import mcrs_minecraft_render::shaders::include::section_layout::{SECTION_WORDS, SectionDesc};
-import mcrs_minecraft_render::shaders::include::sprites_layout::{
+import mcrs_minecraft_render_layout::shaders::include::fields::QUAD_WORDS;
+import mcrs_minecraft_render_layout::shaders::include::frame::params;
+import mcrs_minecraft_render_layout::shaders::include::quad::quad_of;
+import mcrs_minecraft_render_layout::shaders::include::section_layout::{SECTION_WORDS, SectionDesc};
+import mcrs_minecraft_render_layout::shaders::include::sprites_layout::{
     ANIMATION_WORDS, AnimationFrame, SPRITE_WORDS, SpriteEntry,
 };
-import mcrs_minecraft_render::shaders::include::terrain_layout::{
+import mcrs_minecraft_render_layout::shaders::include::terrain_layout::{
     animations, faces, quads, sections, sprites, vertices, visible,
 };
-import mcrs_minecraft_render::shaders::include::words::bits;
-@if(MINIMAL) import mcrs_minecraft_render::shaders::include::words::word_texel;
+import mcrs_minecraft_render_layout::shaders::include::words::bits;
+@if(MINIMAL) import mcrs_minecraft_render_layout::shaders::include::words::word_texel;
 
 @if(MINIMAL)
 fn quad_word(index: u32) -> u32 {

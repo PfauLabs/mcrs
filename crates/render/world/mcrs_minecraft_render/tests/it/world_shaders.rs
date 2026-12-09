@@ -12,11 +12,18 @@ use naga::valid::{Capabilities, ValidationFlags, Validator};
 use wesl::CompileOptions;
 use wesl::syntax::{ModulePath, PathOrigin};
 
-pub(crate) fn packages() -> [ShaderPackage<'static>; 4] {
+pub(crate) fn packages() -> [ShaderPackage<'static>; 5] {
     [
         ShaderPackage {
             name: "mcrs_minecraft_render",
             directory: Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/src")),
+        },
+        ShaderPackage {
+            name: "mcrs_minecraft_render_layout",
+            directory: Path::new(concat!(
+                env!("MCRS_WORKSPACE_ROOT"),
+                "/crates/render/world/mcrs_minecraft_render_layout/src"
+            )),
         },
         ShaderPackage {
             name: "mcrs_minecraft_render_frame",

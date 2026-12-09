@@ -7,6 +7,7 @@ use bevy::render::{Render, RenderApp, RenderStartup, RenderSystems};
 use mcrs_minecraft_render_frame::{
     LightTint, RenderPath, WorldLight, WorldLightSystems, WorldPass,
 };
+use mcrs_minecraft_render_layout::RenderLayoutPlugin;
 
 use crate::colour;
 use crate::volume::{self, VolumeQueue, VolumeSettings};
@@ -17,6 +18,9 @@ pub struct LightVolumeRenderPlugin {
 
 impl Plugin for LightVolumeRenderPlugin {
     fn build(&self, app: &mut App) {
+        if !app.is_plugin_added::<RenderLayoutPlugin>() {
+            app.add_plugins(RenderLayoutPlugin);
+        }
         bevy::shader::load_shader_library!(app, "shaders/volume.wesl");
         bevy::asset::embedded_asset!(app, "shaders/colour.wgsl");
         let queue = VolumeQueue::default();

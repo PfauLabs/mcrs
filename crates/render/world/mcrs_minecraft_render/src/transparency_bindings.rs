@@ -6,7 +6,7 @@ use bevy::render::render_resource::{
     SamplerBindingType, ShaderStages, TextureSampleType, TextureView,
 };
 
-use crate::shared_types::RECONSTRUCTION_SIZE;
+use mcrs_minecraft_render_layout::RECONSTRUCTION_SIZE;
 
 pub(crate) mod transparency {
     use super::{

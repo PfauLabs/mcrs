@@ -24,7 +24,6 @@ use super::gbuffer::DeferredFrame;
 use super::hiz::Hiz;
 use super::layer::LayerGroup;
 use super::pipeline::{DeferredPipelines, TransparencyPipelines, terrain_slot};
-use super::shared_types::DrawArgRow;
 use super::show::{DepthDisplay, DepthSource};
 use super::sky::SkyDraws;
 use super::stats::{FrameCounts, VERTICES_PER_QUAD};
@@ -34,6 +33,7 @@ use super::upload::{UploadParams, apply_uploads};
 use super::views::{DeferredViews, Display, Lighting, SelectedView};
 use super::{DrawMask, Occlusion, WorldFog};
 use mcrs_minecraft_render_frame::{LightTint, PassSlot, PassTimestamps};
+use mcrs_minecraft_render_layout::DrawArgRow;
 
 pub(super) fn has_unused_bins(
     opaque: Res<ViewBinnedRenderPhases<Opaque3d>>,

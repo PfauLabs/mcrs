@@ -1,6 +1,6 @@
 import bevy_core_pipeline::fullscreen_vertex_shader::FullscreenVertexOutput;
 import mcrs_minecraft_render_frame::shaders::finish::to_target;
-import mcrs_minecraft_render::shaders::include::present_layout::world;
+import mcrs_minecraft_render_layout::shaders::include::present_layout::world;
 
 @fragment
 fn present(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {

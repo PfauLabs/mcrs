@@ -1,12 +1,12 @@
 import bevy_core_pipeline::fullscreen_vertex_shader::FullscreenVertexOutput;
-import mcrs_minecraft_render::shaders::include::deferred::shade;
-import mcrs_minecraft_render::shaders::include::depth::depth_at;
-import mcrs_minecraft_render::shaders::include::fog::{fog_mix, fog_value};
-@if(IMPROVED) import mcrs_minecraft_render::shaders::include::fog::fog_values;
-@if(IMPROVED) import mcrs_minecraft_render::shaders::include::transparency::{sky_with_clouds, transparent_fog, with_clouds};
-import mcrs_minecraft_render::shaders::include::frame::camera;
+import mcrs_minecraft_render_layout::shaders::include::deferred::shade;
+import mcrs_minecraft_render_layout::shaders::include::depth::depth_at;
+import mcrs_minecraft_render_layout::shaders::include::fog::{fog_mix, fog_value};
+@if(IMPROVED) import mcrs_minecraft_render_layout::shaders::include::fog::fog_values;
+@if(IMPROVED) import mcrs_minecraft_render_layout::shaders::include::transparency::{sky_with_clouds, transparent_fog, with_clouds};
+import mcrs_minecraft_render_layout::shaders::include::frame::camera;
 import mcrs_minecraft_render_format::shaders::gbuffer_encode::octahedral_decode;
-import mcrs_minecraft_render::shaders::include::gbuffer_layout::{
+import mcrs_minecraft_render_layout::shaders::include::gbuffer_layout::{
     albedo_ao, depth, light, nearest, normal_motion, reconstruction,
 };
 @if(LIGHT_TINT) import mcrs_minecraft_light_render::shaders::volume::{shade_tinted, volume_tint};

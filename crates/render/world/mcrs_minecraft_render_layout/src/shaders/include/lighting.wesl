@@ -1,5 +1,5 @@
-import mcrs_minecraft_render::shaders::include::lightmap::lightmap_sample;
-import mcrs_minecraft_render::shaders::include::terrain_layout::{lightmap_levels, lightmap_sampler};
+import mcrs_minecraft_render_layout::shaders::include::lightmap::lightmap_sample;
+import mcrs_minecraft_render_layout::shaders::include::terrain_layout::{lightmap_levels, lightmap_sampler};
 
 fn lightmap(block: f32, sky: f32) -> vec3<f32> {
     return lightmap_sample(lightmap_levels, lightmap_sampler, block, sky);

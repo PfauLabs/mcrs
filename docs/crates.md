@@ -507,6 +507,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_render_controller`: Render controllers of a client entity: the layers, their geometry, texture and visible bones in a frame
 - `mcrs_minecraft_render_format`: What a pass without Bevy shares with the world frame: the frame view, the target formats, the depth pyramid entry and two shader texts
 - `mcrs_minecraft_render_frame`: The facts of one world frame that two or more render crates read: the render path, the pass order, the camera origin, the frame view, the light colours and the pass timestamps
+- `mcrs_minecraft_render_layout`: The generated GPU records of the world passes and the shader library that the world shaders import
 - `mcrs_minecraft_render_probe`: GPU pass timings, CPU stage timings, draw counters and GPU warm-up for the terrain renderer
 
 ### Other

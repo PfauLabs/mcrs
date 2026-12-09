@@ -1,6 +1,6 @@
 import bevy_core_pipeline::fullscreen_vertex_shader::FullscreenVertexOutput;
-import mcrs_minecraft_render::shaders::include::depth::depth_at;
-import mcrs_minecraft_render::shaders::include::show_layout::{nearest, source};
+import mcrs_minecraft_render_layout::shaders::include::depth::depth_at;
+import mcrs_minecraft_render_layout::shaders::include::show_layout::{nearest, source};
 
 const DEPTH_OCTAVES: f32 = 14.0;
 

@@ -78,6 +78,6 @@ crates/render/model/mcrs_minecraft_block_model/tests/fixtures/vanilla/potion_col
 
 # byte-exact LF: embedded and compared byte-wise (version.json) or against generated text (shader layout test)
 assets/minecraft/version.json text eol=lf
-crates/render/world/mcrs_minecraft_render/src/shared_types.rs text eol=lf
+crates/render/world/mcrs_minecraft_render_layout/src/shared_types.rs text eol=lf
 crates/render/world/mcrs_minecraft_render/src/*_bindings.rs text eol=lf
-crates/render/world/mcrs_minecraft_render/src/shaders/include/*.wesl text eol=lf
+crates/render/world/mcrs_minecraft_render_layout/src/shaders/include/*.wesl text eol=lf

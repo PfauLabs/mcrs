@@ -1,5 +1,5 @@
-import mcrs_minecraft_render::shaders::include::fields::Group;
-import mcrs_minecraft_render::shaders::include::section_layout::SectionDesc;
+import mcrs_minecraft_render_layout::shaders::include::fields::Group;
+import mcrs_minecraft_render_layout::shaders::include::section_layout::SectionDesc;
 
 struct DrawArgs {
     vertex_count: atomic<u32>,

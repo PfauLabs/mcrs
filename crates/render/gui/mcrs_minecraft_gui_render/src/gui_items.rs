@@ -26,6 +26,7 @@ use mcrs_minecraft_render_format::DEPTH_COMPARE;
 use mcrs_minecraft_render_frame::{
     PassSlot, PassTimestamps, RenderPath, WorldPass, pipeline_descriptor, uniform_buffer,
 };
+use mcrs_minecraft_render_layout::RenderLayoutPlugin;
 
 use crate::glyph_uploads::{GlyphCell, GlyphUploads, glyphs_pending, queue_glyphs};
 use crate::gui_batch::{GuiBatch, GuiDraw, GuiDrawKind};
@@ -41,6 +42,9 @@ pub struct GuiItemsPlugin;
 
 impl Plugin for GuiItemsPlugin {
     fn build(&self, app: &mut App) {
+        if !app.is_plugin_added::<RenderLayoutPlugin>() {
+            app.add_plugins(RenderLayoutPlugin);
+        }
         bevy::asset::embedded_asset!(app, "gui_items.wesl");
         if app.get_sub_app(RenderApp).is_none() {
             return;

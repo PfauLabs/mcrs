@@ -1,7 +1,8 @@
 use bevy::render::renderer::RenderQueue;
 
 use super::Animation;
-use super::shared_types::AnimationFrame;
+use mcrs_minecraft_render_layout::AnimationFrame;
+
 use super::words::Words;
 
 pub(crate) const TICKS_PER_SECOND: f64 = 20.0;

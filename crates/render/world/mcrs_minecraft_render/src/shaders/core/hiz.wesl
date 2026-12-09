@@ -1,4 +1,4 @@
-import mcrs_minecraft_render::shaders::include::hiz_layout::{depth, level_in, level_out};
+import mcrs_minecraft_render_layout::shaders::include::hiz_layout::{depth, level_in, level_out};
 
 fn footprint(id: vec2<u32>, size: vec2<u32>, source: vec2<u32>) -> vec4<u32> {
     let lo = id * 2u;

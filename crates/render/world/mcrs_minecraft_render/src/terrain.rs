@@ -16,12 +16,12 @@ use super::draws::DrawList;
 use super::hiz::Hiz;
 use super::lightmap::Lightmap;
 use super::pyramid_levels::PyramidLevels;
-use super::shared_types::CameraUniform;
 use super::sprite_animations::TICKS_PER_SECOND;
 use super::sprites::Sprites;
 use super::staging::Staging;
 use super::{Budget, Occlusion, PinnedTick, QuadCull, RenderDistance, TerrainBudget, WorldFog};
 use mcrs_minecraft_render_frame::{RenderPath, TerrainShade, WorldFrameView};
+use mcrs_minecraft_render_layout::CameraUniform;
 
 #[derive(Resource)]
 pub struct Terrain {

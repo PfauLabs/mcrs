@@ -5,7 +5,9 @@ use mcrs_minecraft_mesh_format::{Draw, DrawKind, QuadFormat};
 
 use super::DrawMask;
 use super::layer::LayerGroup;
-use super::shared_types::{DrawArgRow, PARAMS_MODEL, PARAMS_QUAD_CULL, PARAMS_SIZE, Params};
+use mcrs_minecraft_render_layout::{
+    DrawArgRow, PARAMS_MODEL, PARAMS_QUAD_CULL, PARAMS_SIZE, Params,
+};
 
 pub(super) const PARAMS_STRIDE: u32 = 256;
 const _: () = assert!(size_of::<Params>() as u64 == PARAMS_SIZE);
