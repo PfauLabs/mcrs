@@ -383,8 +383,8 @@ no cut by the count. Thus RFD 14, determination 3, and RFD 26, step 6, apply: th
 new design in its own RFD, and it gets no allowance.
 
 **The condition that removes the line:** a production crate whose stand-alone tree holds one
-part of the kernel and does not hold `step`. The candidates below are not cuts. The author
-measured no one of them.
+part of the kernel and does not hold `step`. The candidates below are not cuts. RFD 45 measured
+them: the first one is the witness of its cut.
 
 | Candidate reader | It takes | It does not take | What is not known |
 |---|---|---|---|
@@ -575,9 +575,10 @@ behaviour. No step leaves a re-export of a moved item. Each step updates `docs/c
    `item_model` is a candidate witness of the second. It gives `loot_condition` and `loot_table`
    no design, and it states the measured reason and one candidate line. The reason for a
    separate RFD is the size of the step: eight jobs, three of them of the type `feat`.
-8. **The kernel of `simulation`.** It gets its own RFD (RFD 26, step 6). This step has no
-   implementer job before one candidate reader of section "The kernel after step 2" is measured.
-   The line of `simulation` stays until then.
+8. **The kernel of `simulation`.** RFD 45 holds this step (RFD 26, step 6). It measures the
+   first candidate reader of section "The kernel after step 2": `engine_columns` takes the queues
+   when it owns them. RFD 45 gives three steps and cuts `simulation_queue` in the last one. The
+   line of `simulation` stays until that step.
 
 Steps 1, 3, 5 and 6 touch different crates and can run at the same time. The three lines of the
 loot chain stay after step 6. This is an order of work, as determination 12 of RFD 14 is.
@@ -642,12 +643,12 @@ The checks of each step:
 5. **The line of `simulation`.** After step 2 the crate holds 16 entries, and no cut of the
    kernel has a witness. Is step 8 the next work, and which candidate reader does its author
    measure first? This is a question of order. It is not an allowance: RFD 14, determination 3,
-   gives none, and the crate ends with no line.
+   gives none, and the crate ends with no line. RFD 45 answers it: step 8 is the next work, and
+   the first candidate is the column store.
 
 Open points that the author did not measure:
 
-- After step 2, `simulation` holds 16 entries. Step 8 names the RFD that removes its line. No
-  candidate reader of the kernel is measured.
+- After step 2, `simulation` holds 16 entries. Step 8 names RFD 45, which removes its line.
 - Two of the three functions `heap_bytes` have no reader, and the third has one test as its
   reader. A later job decides if they stay.
 - `WorldFacts` of `engine_block` names the rails, the redstone wire and the comparator. It can
@@ -689,6 +690,8 @@ The review pass of RFD 1 did not run. No objection is recorded.
 - RFD 30: The item component shapes. `docs/rfd/0030-item-component-shapes.md`.
 - RFD 44: The readers of the loot chain and the cut of the predicates.
   `docs/rfd/0044-loot-chain-readers.md`.
+- RFD 45: Cut the queues out of the block simulation kernel.
+  `docs/rfd/0045-simulation-cut.md`.
 - Pull request #1205: follow a path of several nodes.
 - `docs/spec/block-simulation.md`, `docs/spec/pathfinding.md`, `docs/spec/predicates.md`,
   `docs/spec/loot.md`, `docs/spec/loot-conditions.md`, `docs/spec/loot-functions.md`.
