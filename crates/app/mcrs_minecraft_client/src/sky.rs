@@ -15,8 +15,8 @@ use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
 use mcrs_minecraft_dimension_environment::environment::{
     DimensionAttributes, EnvironmentContext, WeatherLevel,
 };
-use mcrs_minecraft_environment::MoonPhase;
 use mcrs_minecraft_environment::{WorldClock, WorldClocks};
+use mcrs_minecraft_environment_attribute::MoonPhase;
 use mcrs_minecraft_environment_key::registry_keys::WorldClock as WorldClockKey;
 
 use crate::camera::PlayerCamera;
@@ -621,8 +621,8 @@ mod sky_regression {
         DimensionAttributes, DimensionEnvironment,
     };
     use mcrs_minecraft_environment::ClockTime;
-    use mcrs_minecraft_environment::ModifierMap;
     use mcrs_minecraft_environment::Timeline;
+    use mcrs_minecraft_environment_attribute::ModifierMap;
 
     use super::*;
     use crate::sky_state::{test_clock_count, test_resolved};

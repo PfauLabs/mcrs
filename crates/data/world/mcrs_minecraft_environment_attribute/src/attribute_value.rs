@@ -136,7 +136,7 @@ fn boolean(tag: &NbtTag) -> Result<bool, String> {
     }
 }
 
-pub(crate) fn read_float(tag: &NbtTag) -> Result<f32, String> {
+pub fn read_float(tag: &NbtTag) -> Result<f32, String> {
     color::float(tag).ok_or_else(|| "expected a number".to_owned())
 }
 

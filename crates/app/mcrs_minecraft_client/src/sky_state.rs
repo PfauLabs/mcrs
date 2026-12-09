@@ -4,7 +4,7 @@ use mcrs_minecraft_dimension::Skybox;
 use mcrs_minecraft_dimension_environment::environment::{
     AttributeStack, DimensionAttributes, EnvironmentContext, WeatherLevel,
 };
-use mcrs_minecraft_environment::AttributeValue;
+use mcrs_minecraft_environment_attribute::AttributeValue;
 use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute;
 use mcrs_minecraft_fog::{FogInputs, FogParameters};
 
@@ -328,9 +328,9 @@ mod tests {
     use mcrs_minecraft_dimension_environment::environment::{
         DimensionAttributes, DimensionEnvironment, EnvironmentContext, WeatherLevel,
     };
-    use mcrs_minecraft_environment::ModifierMap;
     use mcrs_minecraft_environment::Timeline;
     use mcrs_minecraft_environment::{ClockTime, WorldClocks};
+    use mcrs_minecraft_environment_attribute::ModifierMap;
 
     use super::*;
     use super::{test_clock_count, test_resolved};

@@ -7,9 +7,11 @@ use mcrs_minecraft_resource_id::Id;
 use crate::dimension_type::{DimensionTypeEnvironment, DimensionTypeFile};
 use mcrs_minecraft_dimension::{DimensionType, Skybox};
 use mcrs_minecraft_dimension_key::registry_keys::{Dimension, DimensionType as DimensionTypeKey};
-use mcrs_minecraft_environment::{AttributeValue, Interpolation, ModifierMap, default_value, info};
 use mcrs_minecraft_environment::{Timeline, Track};
 use mcrs_minecraft_environment::{WorldClock, WorldClocks};
+use mcrs_minecraft_environment_attribute::{
+    AttributeValue, Interpolation, ModifierMap, default_value, info,
+};
 use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute;
 use mcrs_minecraft_environment_key::registry_keys::{
     Timeline as TimelineKey, WorldClock as WorldClockKey,

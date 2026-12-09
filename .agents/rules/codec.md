@@ -12,6 +12,7 @@ paths:
   - "crates/wire/mcrs_minecraft_text_flatten/**"
   - "crates/data/variant/mcrs_minecraft_loot/**"
   - "crates/data/world/mcrs_minecraft_environment/**"
+  - "crates/data/world/mcrs_minecraft_environment_attribute/**"
   - "crates/data/world/mcrs_minecraft_dimension/**"
   - "crates/data/world/mcrs_minecraft_dimension_environment/**"
   - "crates/data/variant/mcrs_minecraft_predicate/**"

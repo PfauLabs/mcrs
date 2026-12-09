@@ -34,7 +34,7 @@ mcrs_minecraft_enchantment_key.workspace = true
 [dev-dependencies]
 mcrs_minecraft_pose.workspace = true
 glam.workspace = true
-mcrs_minecraft_environment.workspace = true
+mcrs_minecraft_environment_attribute.workspace = true
 mcrs_minecraft_nbt.workspace = true
 mcrs_minecraft_nbt_path.workspace = true
 mcrs_minecraft_fixtures.workspace = true
