@@ -47,8 +47,6 @@ pub mod game_directory;
 pub mod hand_keys_plugin;
 pub mod input;
 pub mod options;
-#[cfg(not(target_family = "wasm"))]
-mod options_file;
 mod show_world;
 pub mod vanilla;
 #[cfg(target_family = "wasm")]

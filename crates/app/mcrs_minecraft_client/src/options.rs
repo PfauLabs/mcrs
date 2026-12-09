@@ -65,7 +65,9 @@ impl Plugin for ClientOptionsPlugin {
         }
         #[cfg(not(target_family = "wasm"))]
         if let Some(path) = &self.file {
-            crate::options_file::save_options_to(app, path.clone());
+            app.add_plugins(mcrs_minecraft_client_options_file::OptionsFilePlugin {
+                path: path.clone(),
+            });
         }
     }
 }

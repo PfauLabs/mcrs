@@ -15,25 +15,32 @@ struct OptionsFile {
     failed: bool,
 }
 
-pub(crate) fn save_options_to(app: &mut App, path: PathBuf) {
-    app.insert_resource(OptionsFile {
-        path,
-        write: None,
-        owed: false,
-        failed: false,
-    })
-    .add_systems(
-        Last,
-        (
-            owe_save.run_if(
-                resource_changed::<ClientOptions>.and_then(not(resource_added::<ClientOptions>)),
-            ),
-            collect_write.run_if(|file: Res<OptionsFile>| file.write.is_some()),
-            save_options.run_if(save_pending),
-            save_options_at_exit.run_if(on_message::<AppExit>),
-        )
-            .chain(),
-    );
+pub struct OptionsFilePlugin {
+    pub path: PathBuf,
+}
+
+impl Plugin for OptionsFilePlugin {
+    fn build(&self, app: &mut App) {
+        app.insert_resource(OptionsFile {
+            path: self.path.clone(),
+            write: None,
+            owed: false,
+            failed: false,
+        })
+        .add_systems(
+            Last,
+            (
+                owe_save.run_if(
+                    resource_changed::<ClientOptions>
+                        .and_then(not(resource_added::<ClientOptions>)),
+                ),
+                collect_write.run_if(|file: Res<OptionsFile>| file.write.is_some()),
+                save_options.run_if(save_pending),
+                save_options_at_exit.run_if(on_message::<AppExit>),
+            )
+                .chain(),
+        );
+    }
 }
 
 fn owe_save(file: ResMut<OptionsFile>) {
@@ -107,20 +114,15 @@ mod tests {
     use bevy::app::TaskPoolPlugin;
 
     use super::*;
-    use crate::options::ClientOptionsPlugin;
 
     #[test]
     fn a_change_after_start_up_saves_the_options_once() {
         let path = std::env::temp_dir().join(format!("mcrs-options-{}.json", std::process::id()));
         let _ = std::fs::remove_file(&path);
         let mut app = App::new();
-        app.add_plugins((
+        app.insert_resource(ClientOptions::default()).add_plugins((
             TaskPoolPlugin::default(),
-            ClientOptionsPlugin {
-                options: ClientOptions::default(),
-                file: Some(path.clone()),
-                gui_scale: None,
-            },
+            OptionsFilePlugin { path: path.clone() },
         ));
         app.update();
         app.update();
@@ -150,15 +152,12 @@ mod tests {
             std::env::temp_dir().join(format!("mcrs-options-held-{}.json", std::process::id()));
         let _ = std::fs::remove_file(&path);
         let mut app = App::new();
-        app.add_plugins((
-            TaskPoolPlugin::default(),
-            ClientOptionsPlugin {
-                options: ClientOptions::default(),
-                file: Some(path.clone()),
-                gui_scale: None,
-            },
-        ))
-        .init_resource::<ButtonInput<MouseButton>>();
+        app.insert_resource(ClientOptions::default())
+            .add_plugins((
+                TaskPoolPlugin::default(),
+                OptionsFilePlugin { path: path.clone() },
+            ))
+            .init_resource::<ButtonInput<MouseButton>>();
         app.update();
 
         app.world_mut()
@@ -187,15 +186,12 @@ mod tests {
         std::fs::write(&folder, "").unwrap();
         let path = folder.join("options.json");
         let mut app = App::new();
-        app.add_plugins((
-            TaskPoolPlugin::default(),
-            ClientOptionsPlugin {
-                options: ClientOptions::default(),
-                file: Some(path.clone()),
-                gui_scale: None,
-            },
-        ))
-        .init_resource::<ButtonInput<MouseButton>>();
+        app.insert_resource(ClientOptions::default())
+            .add_plugins((
+                TaskPoolPlugin::default(),
+                OptionsFilePlugin { path: path.clone() },
+            ))
+            .init_resource::<ButtonInput<MouseButton>>();
         app.update();
 
         app.world_mut()
