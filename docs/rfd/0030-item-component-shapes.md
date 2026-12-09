@@ -291,7 +291,8 @@ What the walk does not reach:
   `0..255`. Experiment E35 of `item-stack.md` shows the rule, and the walk does not run it.
 - No invented case has an optional field with a default. Only the recorded samples of the two
   sign types reach the wire part of the default rule.
-- No sample is a stack that holds a component of a type with no saved form.
+- The walk ran before experiment E38 of `item-stack.md`, so it has no sample of a stack that
+  holds a component of a type with no saved form.
 
 ## Determination
 
@@ -569,8 +570,9 @@ refuse the stack.
   and skips the entry. No function names one of the three types.
 - The hash of such an entry is not decided here. Q4 of `item-stack.md` is open.
 
-The walk does not show this decision. Its saved write gives an error for such a root, and no
-sample holds such a stack.
+The walk does not show this decision. Its saved write gives an error for such a root.
+Experiment E38 of `item-stack.md` records one such stack: a stack of `minecraft:use_remainder`
+with an entry of `minecraft:creative_slot_lock`. Its saved form has no key for that entry.
 
 **The word `Clamp` stays.** The maintainer decided it before step 4: RFD 2 asks for an exact
 match of the protocol, and experiment E35 shows that the game clamps. `Byte` keeps the two
@@ -612,7 +614,7 @@ stack. That check needs the saved form, so it comes with the saved read by shape
 typed read does it today for the 44 types. The check of step 4 applies only the rules of the
 wire form: a word id of the list (STK-SHP-005), a boolean byte of `00` or `01`, a `Byte` with
 `Error` and the length of a string. It also applies the `max` of a list, a multimap, a keyed
-map and of slots, and the last paragraph of this section gives the open question about them.
+map and of slots. STK-SHP-073 of `item-stack.md` states which reader applies each `max`.
 The `min` of a list and `chars` of a string are rules of the saved form, and the check does not
 apply them.
 
@@ -684,10 +686,11 @@ the frame before step 4 had 511 steps, which was the count of the calls of the o
 not a count of levels. The first check of step 4 refuses 511 steps also, when it has enough
 stack. The specification decides, so the row of the test has 255.
 
-**Open, for the specification author.** The shape file gives a `max` to lists, multimaps,
-keyed maps, slots and strings. `item-stack.md` does not state for each `max` that the wire
-reader applies it. The check applies each one. The author states the rule for the kind, or
-marks the limits that are only of the saved form.
+**The limits of the shape file.** STK-SHP-073 and deviation D17 of `item-stack.md` state which
+reader applies each `max` of the shape file. The reader of the wire form and the reader of the
+saved form apply each `max` that no network NBT holds. No reader applies a `max` in a network
+NBT: `predicates` of an item predicate and the value of `minecraft:debug_stick_state`.
+Experiment E39 gives the samples.
 
 ### The four codecs
 
@@ -1232,9 +1235,11 @@ Section "Verdict" lists what it proves. These claims have no code yet.
 - That the generated file can live in `item_shape` by the rules of the generator.
 - **The three gaps of the walk**: an invented case for `saved: none`, a case for `Clamp`, and
   an invented case for an optional field with a default.
-- **Decision 3.** No sample is a stack that holds a component of a type with no saved form.
-- **Decision 1 for each field.** A field with a default and no sample at that default has no
-  check of its writer.
+- **Decision 3.** Experiment E38 of `item-stack.md` records the sample: a stack with an entry of
+  `minecraft:creative_slot_lock`. This RFD shows no run of the saved writer by shape on it.
+- **Decision 1 for each field.** Experiments E32, E37 and E38 of `item-stack.md` give a sample
+  at the default for each of the 100 fields with a default. This RFD shows no run of the saved
+  writer by shape on them.
 - The value of a component type key in a keyed map of predicates. The samples have only `{}`.
 - The wire form of `potion_contents` with a hidden effect (U4 of `item-stack.md`).
 

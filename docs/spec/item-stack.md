@@ -99,14 +99,15 @@ section 8. The shape file of STK-SHP-065 states the shape of each component type
   `item_registry_refs` and `inventory_packets` of `tools/fixtures.json`. The codecs of the game write each expected value of these goldens.
 - `docs/spec/fixtures/item-component-shapes.json`: the shape file. STK-SHP-065 states it.
 - `docs/spec/fixtures/item-component-samples.json`: the samples that the game wrote for the cases
-  of `tools/item-component-samples/cases.json` (experiment E32), `defaults.json` (experiment E37)
-  and `read-samples.json` (experiment E38) of the same directory.
+  of `tools/item-component-samples/cases.json` (experiment E32), `defaults.json` (experiment E37),
+  `read-samples.json` (experiment E38) and `limits.json` (experiment E39) of the same directory.
 - `docs/spec/fixtures/item-component-wire-reads.json`: the values that the game read from the wire
   forms of `tools/item-component-samples/wire-reads.json` (experiment E33).
 - `tools/item-component-samples/follow-ups.json`: the cases of experiment E35.
 - `tools/item-component-samples/registry-ids.json`: the entries of experiment E36.
 - `tools/item-component-samples/defaults.json`: the cases of experiment E37.
 - `tools/item-component-samples/read-samples.json`: the cases of experiment E38.
+- `tools/item-component-samples/limits.json`: the cases of experiment E39.
 - `assets/mcrs/reports/names.json`: the entry names of each registry, in a list for each registry.
 
 ### 0.4 ID prefixes
@@ -127,7 +128,7 @@ section 8. The shape file of STK-SHP-065 states the shape of each component type
 | `STK-DMG` | damage of a stack |
 | `STK-VAL` | strict validation |
 | `STK-TYP` | the list of component types |
-| `STK-SHP` | the shapes of the component types of sections 8.1 to 8.8, and the colour of a potion contents value (STK-SHP-063) |
+| `STK-SHP` | the shapes of the component types of sections 8.1 to 8.10, and the colour of a potion contents value (STK-SHP-063) |
 
 ### 0.5 Notation
 
@@ -1332,7 +1333,9 @@ No vanilla writer writes an id that is not in a list of names. The reader of the
 a decode error for such an id. This applies to each list of names of section 8. The provenance of
 this paragraph is `design`. Deviation D16 records the reference behaviour, and experiment E33 shows
 it. Each case of the fixture `docs/spec/fixtures/item-component-wire-reads.json` has the expected
-outcome `decode_error`. The field `json` of a case is the value that the reference reader gives.
+outcome `decode_error`. A case with the field `json` is a case of this paragraph, and that field
+is the value that the reference reader gives. A case without that field is a number above a
+`max` (STK-SHP-073), and the reference reader also gives a decode error.
 
 **STK-SHP-006** (`source_suggested_black_box_confirmed`, wire). `minecraft:max_stack_size`:
 
@@ -2827,7 +2830,7 @@ predicate. Its wire form is `01 01 02 33 01 01 04 61786973 01 01 79 00 00 00`, a
 `00 06 0A 00`. An entry with the key `minecraft:custom_data` and the value `"{x:1}"` has the wire
 form `01 04 08 0005 7B783A317D`.
 
-Limits: 64 entries of `predicates` in the wire form. Equality: the two lists have equal block
+Limits: 64 entries of `predicates` in each format (STK-SHP-073). Equality: the two lists have equal block
 predicates in the same order. Prototypes: no prototype has either component.
 
 **STK-SHP-068** (`source_suggested_black_box_confirmed`, wire). The value of a predicate type has the
@@ -2973,6 +2976,58 @@ For example, `{"pages":["hello","world"]}` of `minecraft:writable_book_content` 
 `02 05 68656C6C6F 00 05 776F726C64 00`. Equality: each field is equal, and the lists have equal
 elements in the same order. Prototypes: 1 prototype has `minecraft:writable_book_content` with
 `{}`. No prototype has `minecraft:written_book_content`.
+
+### 8.10 The limits of the shape file
+
+This section states which reader applies each `max` of the shape file. Experiment E39 gives the
+facts of this section.
+
+**STK-SHP-073** (`source_suggested_black_box_confirmed`, wire). The shape file gives a `max` to
+the shapes `list`, `multimap`, `keyed_map`, `slots` and `string`. For a string, the `max` is a
+number of UTF-16 code units. For each other shape, the `max` is a number of elements, of entries
+or of slots. A `max` is one of two kinds:
+
+- A binary `max`: no node `nbt`, `saved_nbt` or `typed_nbt` is above the node of the `max`. Thus
+  the wire form of the value holds its own count or its own string.
+- A `max` in NBT: such a node is above the node of the `max`. Thus the wire form of the value is
+  part of one network NBT.
+
+These statements apply to each binary `max`:
+
+1. The reader of the wire form gives a decode error for a number larger than the `max`. For a
+   list, a multimap, a keyed map and slots, the decode error occurs at the VarInt of the number,
+   before the first element.
+2. A string has the wire form String (n) of `login.md`, section 0.2, where n is the `max`.
+3. The reader of the saved form refuses a value with a number larger than the `max`, in NBT and in
+   JSON. Thus such a value is not a valid saved form (STK-SAV-005).
+4. A writer must not write a value with a number larger than the `max`.
+
+For three binary `max` values, statement 3 is deviation D17: `author` of
+`minecraft:written_book_content`, each string of `state` of a block predicate, and `predicates` of
+a block predicate. Deviation D6 of STK-SHP-025 applies to the map form of the properties of a
+profile.
+
+No reader applies a `max` in NBT. The shape file has two: `predicates` of an item predicate, and
+the value of `minecraft:debug_stick_state`. Each of the two is a defect of the file (STK-SHP-065).
+An item predicate occurs only in `minecraft:lock` and in the value of a predicate type, and the wire
+form of each is a network NBT. Thus a lock with 65 entries of `predicates` is valid in each format.
+The value of `minecraft:debug_stick_state` must be the name of a property of its block. Each such
+name is shorter than the `max`.
+
+The `max` 2147483647 of `pages` of `minecraft:written_book_content` is the largest number that a
+VarInt holds. Thus it is no limit, as STK-SHP-072 states.
+
+| Shape | Value and `max` | Reader of the wire form | Reader of the saved form |
+|-------|-----------------|-------------------------|--------------------------|
+| `list` | `minecraft:lore` 256; `minecraft:charged_projectiles` 1024; `pages` of `minecraft:writable_book_content` 100; `explosions` of `minecraft:fireworks` 256 | applies | applies |
+| `list` | `pages` of `minecraft:written_book_content` 2147483647 | no limit | no limit |
+| `slots` | `minecraft:container` 256 | applies | applies |
+| `multimap` | the properties of a profile 16 | applies | applies (D6 for the map form) |
+| `keyed_map` | `predicates` of a block predicate 64 | applies | applies (D17) |
+| `keyed_map` | `predicates` of an item predicate 64 | no limit | no limit |
+| `string` | a player name 16; `name` 64, `value` 32767 and `signature` 1024 of a property; a page of `minecraft:writable_book_content` 1024; `title` of `minecraft:written_book_content` 32 | applies | applies (D6 for the map form of the properties) |
+| `string` | `author` of `minecraft:written_book_content` 32767; each string of `state` of a block predicate 32767 | applies | applies (D17) |
+| `string` | the value of `minecraft:debug_stick_state` 32767 | no limit | no limit |
 
 ## 9. Intentional deviations
 
@@ -3201,6 +3256,26 @@ elements in the same order. Prototypes: 1 prototype has `minecraft:writable_book
 - **Test**: each case of `docs/spec/fixtures/item-component-wire-reads.json` gives a decode error. A
   differential test does not compare the value that the reference reader gives for such an id.
 
+**D17.**
+
+- **Rule**: STK-SHP-073.
+- **Reference**: the reference reader of the saved form has no limit for three values: `author` of
+  `minecraft:written_book_content`, each string of `state` of a block predicate, and the number of
+  entries of `predicates` of a block predicate. The reference reader of the wire form applies the
+  limits 32767, 32767 and 64. Thus a value above a limit is a valid saved form, and the reference
+  writer of the wire form gives an error for it.
+- **mcrs**: the reader of the saved form of `minecraft:written_book_content`,
+  `minecraft:can_place_on` and `minecraft:can_break` refuses a value above the limit. Reason: a
+  stack with a valid saved form must have a wire form, as STK-NET-009 states for the other
+  direction. The rule is for these component types only. A block predicate in a data pack file,
+  for example in a loot condition, has no wire form, and its own document states its limits.
+- **Visible to the client**: no. The vanilla server cannot send such a value, and the vanilla client
+  cannot read it.
+- **Bug reference**: none.
+- **Test**: each case of the key `no_wire_form` of `docs/spec/fixtures/item-component-samples.json`
+  is an error of the reader of the saved form. A differential test does not compare such a saved
+  form.
+
 ## 10. Unresolved
 
 - **Q1**: STK-SAV-006. Which callers keep a stack whose patch has a bad key, and which drop the
@@ -3237,6 +3312,11 @@ elements in the same order. Prototypes: 1 prototype has `minecraft:writable_book
   the offer and sends it in the `merchant_offers` packet. The writer of the saved form of that
   offer reports an error (STK-CNT-004). Does the document of trades limit the count, or does the
   merchant get no such offer?
+- **U7**: STK-SHP-073 and D17. A string without a `max` in the shape file can have the wire form
+  String (32767), for example the identifier of `minecraft:item_model` (STK-SHP-012) or an element
+  of `strings` of `minecraft:custom_model_data`. The reader of the saved form of the reference has
+  no limit for such a string. Thus a longer string has a valid saved form and no wire form. Does
+  the reader of the saved form apply 32767 to each such string, as D17 does for three values?
 
 ## 11. Experiments
 
@@ -3823,3 +3903,54 @@ Results:
   and the saved form has no key `amplifier`.
 - The stack decodes. Its saved form has the 4 value entries and the removal entry, and no key for
   `minecraft:creative_slot_lock`. The game reports no error.
+
+**E39.** Rules: STK-SHP-073, STK-SHP-005 and D17.
+
+Steps:
+
+1. Give the fields `values`, `errors` and `decode_errors` of
+   `tools/item-component-samples/limits.json` to `tools/vanilla-oracle`, with the golden
+   `item_plain`.
+2. For a case of the kind "value", read the JSON, the NBT, the wire form and the hash.
+3. For a case of the kind "error", read the rejection.
+4. For a case of the kind "decode error", read the decode error.
+5. Give each case of the field `no_wire_form` of the same file as the only case of the field
+   `values`. Read the error that stops the run.
+6. Put the value into `samples` of `docs/spec/fixtures/item-component-samples.json`.
+7. Put each case of the kind "error" into `refused` of the same file, and each case of step 5 into
+   `no_wire_form`.
+8. Put each case of the kind "decode error" into
+   `docs/spec/fixtures/item-component-wire-reads.json`.
+
+The 65 entries of `predicates` in the cases are the first 65 saved types by type id that are not
+predicate types. Each entry has the value `{}`.
+
+The cases:
+
+| Shape | Component type | Kind | Input | Rule |
+|-------|----------------|------|-------|------|
+| `list` | `lore` | decode error | the number 257: `81 02` | STK-SHP-073 |
+| `list` | `lore` | error | 257 lines | STK-SHP-073 |
+| `slots` | `container` | decode error | the number 257: `81 02` | STK-SHP-073 |
+| `slots` | `container` | error | 257 slots with the slot numbers 0 to 256 | STK-SHP-073 |
+| `multimap` | `profile` | decode error | a partial profile with the number of properties 17 | STK-SHP-073 |
+| `multimap` | `profile` | error | the list form with 17 properties | STK-SHP-073 |
+| `keyed_map` | `can_break` | decode error | one block predicate with the number of `predicates` 65 | STK-SHP-073 |
+| `keyed_map` | `can_break` | no wire form | one block predicate with 65 entries of `predicates` | D17 |
+| `keyed_map` | `lock` | value | 65 entries of `predicates` | STK-SHP-073 |
+| `string` | `written_book_content` | decode error | a `title` of 33 code units | STK-SHP-073 |
+| `string` | `written_book_content` | error | a `title` of 33 code units | STK-SHP-073 |
+| `string` | `written_book_content` | no wire form | an `author` of 32768 code units | D17 |
+| `string` | `can_place_on` | no wire form | a value of `state` of 32768 code units | D17 |
+
+Results:
+
+- Each case of the kind "decode error" is a decode error. For a number of elements, the error
+  occurs at the number. For the title, the error states 33 code units and the limit 32.
+- Each case of the kind "error" is an error of the reader of the saved form. The error states the
+  number of elements or of code units and the limit. For the container, the error is the number of
+  elements and not a slot number.
+- The game reads each saved form of step 5. Its writer of the wire form then gives an error for
+  the number above the limit.
+- The game accepts the lock with 65 entries of `predicates` in each format. Its wire form is one
+  network NBT.
