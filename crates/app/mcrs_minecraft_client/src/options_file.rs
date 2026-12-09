@@ -1,10 +1,10 @@
-use std::fs::File;
 use std::io;
 use std::path::{Path, PathBuf};
 
 use bevy::prelude::*;
 use bevy::tasks::futures;
 use bevy::tasks::{IoTaskPool, Task, block_on};
+use mcrs_atomic_file::write_atomic;
 use mcrs_minecraft_client_options::ClientOptions;
 
 #[derive(Resource)]
@@ -94,26 +94,12 @@ fn options_text(options: &ClientOptions) -> Option<String> {
 }
 
 fn write_options(path: &Path, text: &str) -> io::Result<()> {
-    replace_file(path, text).inspect_err(|error| {
+    write_atomic(path, text.as_bytes()).inspect_err(|error| {
         warn!(
             "the client options cannot be saved to {}: {error}",
             path.display()
         );
     })
-}
-
-fn replace_file(path: &Path, text: &str) -> io::Result<()> {
-    use io::Write as _;
-
-    if let Some(folder) = path.parent() {
-        std::fs::create_dir_all(folder)?;
-    }
-    let mut partial = path.as_os_str().to_owned();
-    partial.push(".tmp");
-    let mut file = File::create(&partial)?;
-    file.write_all(text.as_bytes())?;
-    file.sync_all()?;
-    std::fs::rename(&partial, path)
 }
 
 #[cfg(test)]

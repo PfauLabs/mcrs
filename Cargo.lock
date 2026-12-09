@@ -4670,6 +4670,7 @@ dependencies = [
  "futures-lite",
  "getrandom 0.4.1",
  "image",
+ "mcrs_atomic_file",
  "mcrs_minecraft_assets",
  "mcrs_minecraft_biome_file",
  "mcrs_minecraft_block",
