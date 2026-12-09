@@ -496,9 +496,25 @@ The points for the engine:
    - with no gate, the engine admits each profile that passes its own limits;
    - the limits of the engine stay in the engine: the full server and the join rate.
 
-   The proposed shape is a public system set between "the profile is known" and "the engine
-   admits", and a component that a gate system puts on the connection. It uses no trait object
-   and no stored closure. The step can change the shape, and it keeps the contract.
+   The shape is a gate event and a gate observer. It has three public items in `login.rs`:
+   - `AwaitingAdmission` holds the profile on the connection until the engine admits it;
+   - `LoginGate` is the gate event. The engine triggers it on the connection when the profile
+     is known;
+   - `LoginRefusal` holds the text of a refusal. A gate observer puts it on the connection.
+
+   The engine then triggers a private event. Its observer refuses the connection with the text
+   of `LoginRefusal`, or it applies the limits of the engine and admits. The shape uses no trait
+   object and no stored closure.
+
+   The first text proposed a public system set. A system set does not keep the behaviour, for
+   two reasons:
+   - The engine admits a login in the same command flush as its login packet. Thus a login sees
+     each login before it in the same tick: the full server, the count for each address and the
+     duplicate session. A system set moves the admission to a later system, and two logins of
+     one tick then do not see each other.
+   - The engine grants the operator status to a local player when `GameProfile` goes on the
+     connection. An operator passes the whitelist. Thus the profile stays in
+     `AwaitingAdmission` until the gate is done, and the grant comes after the whitelist check.
 2. **`CoordinatorPlugin` does not add `BanListHostPlugin` and `WhitelistHostPlugin`.** The two
    files leave `engine_host`: 29 entries become 27.
 3. **`ServerNetworkPlugin` loses the fields `whitelist` and `banlist`.** `AccessPlugin` takes
@@ -561,13 +577,14 @@ first commit.
    packet. The rule decides `op.rs`, and it decides step 3. If a local server registers `ban`,
    `pardon`, `banlist` or `whitelist`, `mcrs_minecraft_server` must add the plugin, the client
    is no witness, and step 3 does not run.
-2. **The plugin point.** Add the gate set and the refusal component to `login.rs`. Move the ban
-   check and the whitelist check of `Admission::admit` into one gate system of the same crate.
+2. **The plugin point.** Add the gate event, `AwaitingAdmission` and `LoginRefusal` to
+   `login.rs`. Move the ban check and the whitelist check of `Admission::admit` into one gate
+   observer of the same crate.
    The gate reads `OpList`: an operator passes the whitelist. `JoinCheck`, `banned_reason` and
    `not_whitelisted_reason` have no caller outside `login.rs`.
    No behaviour changes. Check: `cargo nextest run -p mcrs_minecraft_engine_server` and
    `-p mcrs_minecraft_server`.
-3. **`vanilla_access`.** Create the crate. Move the gate system and the two enforce observers
+3. **`vanilla_access`.** Create the crate. Move the gate observer and the two enforce observers
    from `login.rs`. Move `ban_list_host_plugin.rs` and `whitelist_host_plugin.rs` from
    `engine_host`. Move `ban.rs`, `whitelist.rs`, and `op.rs` by the rule of step 1, with their
    effects. Remove the two plugins from `CoordinatorPlugin` and the two fields from
@@ -744,3 +761,7 @@ does not close by this text. The start of 24 files rests on step 1. No scratch c
 the full count of `shallow-module` was not made
 for `vanilla_server_state`. The first text asked RFD 36 for four points; section "What this
 RFD needs from the engine" now gives the answer.
+
+2026-12-09, after steps 1 and 2. Rule PERM-CMD-004 closes open question 4. Step 2 gives the
+plugin point the shape of a gate event and a gate observer, not a system set. Section "What this
+RFD needs from the engine" gives the reasons. Five questions are open: 1, 2, 3, 5 and 6.
