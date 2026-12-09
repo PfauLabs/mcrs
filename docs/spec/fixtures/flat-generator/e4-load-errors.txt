@@ -1,0 +1,44 @@
+# Experiment FLAT-E4 of docs/spec/flat-generator.md, section "Experiments".
+# Run C: a new world with level-type minecraft:normal and the pack invalid/ enabled. The server stops after the load.
+# Lines that start with "# " are notes. The other lines are log lines of the server.
+# Edits: stack frames are removed, the exception class names before each message are removed,
+# and the names of two types in an error text are replaced with <map> and <key>.
+# The file sum_max.json has no error line.
+#
+INFO: Found new data pack file/invalid, loading it automatically
+ERROR: Unknown biome, defaulting to plains
+ERROR: Unknown biome, defaulting to plains
+ERROR: Unknown biome, defaulting to plains
+ERROR: Unknown biome, defaulting to plains
+ERROR: Unknown biome, defaulting to plains
+ERROR: Unknown biome, defaulting to plains
+ERROR: Registry loading errors:
+WARN: Failed to load datapacks, can't proceed with server load. You can either fix your datapacks or reset to vanilla with --safeMode
+> Errors in registry minecraft:dimension:
+>> Errors in element fbad:negative:
+Failed to parse fbad:negative from pack file/invalid
+Caused by: Value -1 outside of range [0:4064]
+>> Errors in element fbad:no_generator:
+Failed to parse fbad:no_generator from pack file/invalid
+Caused by: No key generator in <map>[{"type":"minecraft:overworld"}]
+>> Errors in element fbad:no_layers:
+Failed to parse fbad:no_layers from pack file/invalid
+Caused by: No key layers in <map>[{"biome":"minecraft:plains"}]
+>> Errors in element fbad:no_settings:
+Failed to parse fbad:no_settings from pack file/invalid
+Caused by: No key settings in <map>[{"type":"minecraft:flat"}]
+>> Errors in element fbad:no_type:
+Failed to parse fbad:no_type from pack file/invalid
+Caused by: No key type in <map>[{"generator":{"type":"minecraft:flat","settings":{"layers":[{"block":"minecraft:stone","height":1}]}}}]
+>> Errors in element fbad:properties:
+Failed to parse fbad:properties from pack file/invalid
+Caused by: Not a valid resource location: minecraft:oak_log[axis=x] Non [a-z0-9/._-] character in path of location: minecraft:oak_log[axis=x]
+>> Errors in element fbad:sum_over:
+Failed to parse fbad:sum_over from pack file/invalid
+Caused by: Sum of layer heights is > 4064
+>> Errors in element fbad:unknown_block:
+Failed to parse fbad:unknown_block from pack file/invalid
+Caused by: Unknown registry key in <key>[minecraft:root / minecraft:block]: fbad:nope
+>> Errors in element fbad:unknown_type:
+Failed to parse fbad:unknown_type from pack file/invalid
+Caused by: Unknown registry key in <key>[minecraft:root / minecraft:worldgen/chunk_generator]: fbad:nope

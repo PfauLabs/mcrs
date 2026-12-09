@@ -1,0 +1,26 @@
+# Experiment FLAT-E7 of docs/spec/flat-generator.md, section "Experiments".
+# Run G: a new world with the seed 42, level-type minecraft:normal, and the pack extra/ enabled.
+# Lines that start with "# " are notes. A line that starts with "> " is a console command,
+# and the indented lines after it are its feedback.
+#
+> execute in fgen:geodelakes_feat run forceload add -96 -96 95 95
+  Marked 144 chunks in fgen:geodelakes_feat from [-6, -6] to [5, 5] to be force loaded
+> execute in fgen:geodelakes_both run forceload add -96 -96 95 95
+  Marked 144 chunks in fgen:geodelakes_both from [-6, -6] to [5, 5] to be force loaded
+> execute in fgen:thick run forceload add -96 -96 95 95
+  Marked 144 chunks in fgen:thick from [-6, -6] to [5, 5] to be force loaded
+> execute in fgen:emptyfeat run forceload add -32 -32 47 47
+  Marked 25 chunks in fgen:emptyfeat from [-2, -2] to [2, 2] to be force loaded
+> execute in fgen:emptyfeat run fill -16 -64 -16 31 -51 31 minecraft:stone replace minecraft:air
+  Successfully filled 32256 block(s)
+  Saving the game (this may take a moment!)
+  Saved the game
+  Stopping the server
+# Counts of a script that read the region files after save-all flush and stop. It counts the blocks
+# of each chunk at the status minecraft:full. Columns: dimension, full chunks, block counts.
+geodelakes_feat 256 {'minecraft:amethyst_block': 4920, 'minecraft:lava': 1}
+geodelakes_both 256 {'minecraft:lava': 1490, 'minecraft:cave_air': 2466}
+thick 256 {'minecraft:cave_air': 11079}
+# The same script, for the sections below the height 176 of fgen:thick. Each block that is not stone
+# is in a mineshaft: the sections with cave air also hold rails, cobwebs and oak fences.
+thick below 176: stone 11521012, cave_air 11079, air 0

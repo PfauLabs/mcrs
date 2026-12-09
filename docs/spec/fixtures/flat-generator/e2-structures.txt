@@ -1,0 +1,41 @@
+# Experiment FLAT-E2 of docs/spec/flat-generator.md, section "Experiments".
+# Run A: a new world with the seed 42, level-type minecraft:flat, and the pack valid/ enabled.
+# Lines that start with "# " are notes. A line that starts with "> " is a console command,
+# and the indented lines after it are its feedback.
+#
+> locate structure minecraft:village_plains
+  The nearest minecraft:village_plains is at [144, ~, 176] (227 blocks away)
+> locate structure minecraft:stronghold
+  The nearest minecraft:stronghold is at [-304, ~, -1728] (1754 blocks away)
+> locate structure minecraft:mineshaft
+  Could not find a structure of type "minecraft:mineshaft" nearby
+> execute in fgen:allstruct run locate structure minecraft:village_plains
+  The nearest minecraft:village_plains is at [144, ~, 176] (227 blocks away)
+> execute in fgen:allstruct run locate structure minecraft:mineshaft
+  The nearest minecraft:mineshaft is at [64, ~, 0] (64 blocks away)
+> execute in fgen:allstruct run locate structure minecraft:stronghold
+  The nearest minecraft:stronghold is at [-304, ~, -1728] (1754 blocks away)
+> execute in fgen:allstruct run locate structure minecraft:desert_pyramid
+  Could not find a structure of type "minecraft:desert_pyramid" nearby
+> execute in fgen:allstruct run locate structure minecraft:village_desert
+  Could not find a structure of type "minecraft:village_desert" nearby
+> execute in fgen:nostruct run locate structure minecraft:village_plains
+  Could not find a structure of type "minecraft:village_plains" nearby
+> execute in fgen:nostruct run locate structure minecraft:mineshaft
+  Could not find a structure of type "minecraft:mineshaft" nearby
+> execute in fgen:badover run locate structure minecraft:village_plains
+  The nearest minecraft:village_plains is at [144, ~, 176] (227 blocks away)
+> execute in fgen:badover run locate structure minecraft:mineshaft
+  The nearest minecraft:mineshaft is at [64, ~, 0] (64 blocks away)
+> execute in fgen:tagover run locate structure minecraft:mineshaft
+  The nearest minecraft:mineshaft is at [64, ~, 0] (64 blocks away)
+> execute in fgen:tagover run locate structure minecraft:village_plains
+  Could not find a structure of type "minecraft:village_plains" nearby
+> execute in fgen:torch run locate structure minecraft:village_plains
+  The nearest minecraft:village_plains is at [144, ~, 176] (227 blocks away)
+> execute in fgen:glass run locate structure minecraft:village_plains
+  The nearest minecraft:village_plains is at [144, ~, 176] (227 blocks away)
+> execute in fgen:layers run locate structure minecraft:village_desert
+  The nearest minecraft:village_desert is at [144, ~, 176] (227 blocks away)
+> execute in fgen:layers run locate structure minecraft:desert_pyramid
+  The nearest minecraft:desert_pyramid is at [16, ~, 112] (113 blocks away)
