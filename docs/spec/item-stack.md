@@ -724,7 +724,8 @@ of the stack in NBT. That saved form is the tree that the writer of the saved st
 3. The NBT depth is the highest level of a Compound tag or a List tag in the tree.
 
 Only a Compound tag and a List tag count. A tag of each other kind adds no level, also an array
-tag. An empty Compound tag and an empty List tag count. A wrapper of `text-component.md`,
+tag. An empty Compound tag and an empty List tag count. A List tag counts also when its elements add
+no level (STK-TPL-011). A wrapper of `text-component.md`,
 TXT-NBT-002, is a Compound tag, thus it counts. The NBT reader counts in the same way. It refuses a
 Compound tag or a List tag at a level above 512 (TXT-NBT-005).
 
@@ -782,6 +783,40 @@ level `1 + 4k`. These stacks show the boundary:
 | a container chain of 127 levels | 509 | valid |
 | a container chain of 127 levels, the level 127 with the patch `{"minecraft:custom_data":{"a":{}}}` | 512 | valid |
 | a container chain of 128 levels | 513 | refused |
+
+**STK-TPL-011** (`source_suggested_black_box_confirmed`, wire). A List tag has one level in the
+count of STK-TPL-009, whatever the kind of its elements. This applies to a List of Byte, Short, Int,
+Long, Float or Double tags, to a List with no elements and to a List of Compound tags. An array tag
+has no level. Each NBT reader refuses a Compound tag or a List tag at a level above 512. These
+readers count in the same way:
+
+| Reader | Root tag |
+|---|---|
+| the reader of a network NBT | one tag with no name |
+| the reader of a saved NBT file | one Compound tag with an empty name |
+
+A reader must give the same result when it keeps a tag and when it skips a tag. For example, a read
+that keeps only some fields of a compound skips the other fields. It refuses a List of Byte tags at
+the level 513 in a skipped field.
+
+In the table, a chain of `n` Compound tags has the root at the level 1. Each Compound tag holds the
+next one with the key `a`. The last Compound tag holds the inner tag with the key `a`. Each List
+tag that is not empty has one element. The fixture `docs/spec/fixtures/nbt-depth.json` holds each
+case (experiment E41).
+
+| Compound tags in the chain | Inner tag | Deepest level | Result |
+|---|---|---|---|
+| 512 | none | 512 | accepted |
+| 513 | none | 513 | refused |
+| 511 | a List of Byte, Short, Int, Long, Float or Double | 512 | accepted |
+| 512 | a List of Byte, Short, Int, Long, Float or Double | 513 | refused |
+| 511 | an empty List with the element kind End | 512 | accepted |
+| 512 | an empty List with the element kind End | 513 | refused |
+| 511 | an empty List with the element kind Compound | 512 | accepted |
+| 512 | an empty List with the element kind Compound | 513 | refused |
+| 510 | a List of one empty Compound tag | 512 | accepted |
+| 511 | a List of one empty Compound tag | 513 | refused |
+| 512 | a Byte array of one element | 512 | accepted |
 
 ### 6.7 The hashed stack
 
@@ -4059,3 +4094,27 @@ Results:
 - The game reads the first case. Its value is a map with 40326 empty maps in the list.
 - The second case is a decode error. The error states the quota 2097152 and a total of 2097118
   before the last charge of 36. That charge is the charge of the entry, after the value.
+
+**E41.** Rules: STK-TPL-009 and STK-TPL-011.
+
+Steps:
+
+1. Run the task `dumpGolden` of `tools/vanilla-oracle` with `-Pgolden=nbt_depth` and
+   `-PgoldenIn=docs/spec/fixtures/nbt-depth.json`. Copy the output file back to that path. A case
+   gives the number of Compound tags in the chain and the inner tag.
+2. Write the chain of each case as a network NBT. Read it with the reader of a network NBT.
+3. Write the chain as a saved NBT file. Read it with the reader that keeps each tag.
+4. Read the same file with the reader that skips each field of the root.
+5. For each read, record if the reader accepts the tree or refuses it.
+
+The oracle stops when a read takes less than the whole input, or when a refusal does not state the
+depth limit of 512.
+
+Results:
+
+- The three reads give the same result for each case.
+- Each case with a deepest level of 512 is accepted. Each case with a deepest level of 513 is
+  refused. The error states the depth limit 512.
+- A List of each fixed-size kind has one level. An empty List has one level, also with the element
+  kind End.
+- A Byte array in the Compound tag at the level 512 is accepted.

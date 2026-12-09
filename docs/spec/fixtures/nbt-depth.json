@@ -1,0 +1,172 @@
+{
+  "cases": [
+    {
+      "compounds": 512,
+      "inner": "none",
+      "deepest_level": 512,
+      "network": "accepted",
+      "saved": "accepted",
+      "saved_skipped": "accepted"
+    },
+    {
+      "compounds": 513,
+      "inner": "none",
+      "deepest_level": 513,
+      "network": "refused",
+      "saved": "refused",
+      "saved_skipped": "refused"
+    },
+    {
+      "compounds": 511,
+      "inner": "byte_list",
+      "deepest_level": 512,
+      "network": "accepted",
+      "saved": "accepted",
+      "saved_skipped": "accepted"
+    },
+    {
+      "compounds": 512,
+      "inner": "byte_list",
+      "deepest_level": 513,
+      "network": "refused",
+      "saved": "refused",
+      "saved_skipped": "refused"
+    },
+    {
+      "compounds": 511,
+      "inner": "short_list",
+      "deepest_level": 512,
+      "network": "accepted",
+      "saved": "accepted",
+      "saved_skipped": "accepted"
+    },
+    {
+      "compounds": 512,
+      "inner": "short_list",
+      "deepest_level": 513,
+      "network": "refused",
+      "saved": "refused",
+      "saved_skipped": "refused"
+    },
+    {
+      "compounds": 511,
+      "inner": "int_list",
+      "deepest_level": 512,
+      "network": "accepted",
+      "saved": "accepted",
+      "saved_skipped": "accepted"
+    },
+    {
+      "compounds": 512,
+      "inner": "int_list",
+      "deepest_level": 513,
+      "network": "refused",
+      "saved": "refused",
+      "saved_skipped": "refused"
+    },
+    {
+      "compounds": 511,
+      "inner": "long_list",
+      "deepest_level": 512,
+      "network": "accepted",
+      "saved": "accepted",
+      "saved_skipped": "accepted"
+    },
+    {
+      "compounds": 512,
+      "inner": "long_list",
+      "deepest_level": 513,
+      "network": "refused",
+      "saved": "refused",
+      "saved_skipped": "refused"
+    },
+    {
+      "compounds": 511,
+      "inner": "float_list",
+      "deepest_level": 512,
+      "network": "accepted",
+      "saved": "accepted",
+      "saved_skipped": "accepted"
+    },
+    {
+      "compounds": 512,
+      "inner": "float_list",
+      "deepest_level": 513,
+      "network": "refused",
+      "saved": "refused",
+      "saved_skipped": "refused"
+    },
+    {
+      "compounds": 511,
+      "inner": "double_list",
+      "deepest_level": 512,
+      "network": "accepted",
+      "saved": "accepted",
+      "saved_skipped": "accepted"
+    },
+    {
+      "compounds": 512,
+      "inner": "double_list",
+      "deepest_level": 513,
+      "network": "refused",
+      "saved": "refused",
+      "saved_skipped": "refused"
+    },
+    {
+      "compounds": 511,
+      "inner": "empty_list",
+      "deepest_level": 512,
+      "network": "accepted",
+      "saved": "accepted",
+      "saved_skipped": "accepted"
+    },
+    {
+      "compounds": 512,
+      "inner": "empty_list",
+      "deepest_level": 513,
+      "network": "refused",
+      "saved": "refused",
+      "saved_skipped": "refused"
+    },
+    {
+      "compounds": 511,
+      "inner": "empty_compound_list",
+      "deepest_level": 512,
+      "network": "accepted",
+      "saved": "accepted",
+      "saved_skipped": "accepted"
+    },
+    {
+      "compounds": 512,
+      "inner": "empty_compound_list",
+      "deepest_level": 513,
+      "network": "refused",
+      "saved": "refused",
+      "saved_skipped": "refused"
+    },
+    {
+      "compounds": 510,
+      "inner": "compound_list",
+      "deepest_level": 512,
+      "network": "accepted",
+      "saved": "accepted",
+      "saved_skipped": "accepted"
+    },
+    {
+      "compounds": 511,
+      "inner": "compound_list",
+      "deepest_level": 513,
+      "network": "refused",
+      "saved": "refused",
+      "saved_skipped": "refused"
+    },
+    {
+      "compounds": 512,
+      "inner": "byte_array",
+      "deepest_level": 512,
+      "network": "accepted",
+      "saved": "accepted",
+      "saved_skipped": "accepted"
+    }
+  ]
+}
