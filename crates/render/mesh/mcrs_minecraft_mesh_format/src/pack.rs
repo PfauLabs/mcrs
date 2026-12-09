@@ -35,12 +35,6 @@ impl Field {
             *word |= self.pack(value) as u32;
         }
     }
-
-    pub fn read(self, words: &[u32]) -> u64 {
-        words
-            .get(self.word as usize)
-            .map_or(0, |word| self.get(u64::from(*word)))
-    }
 }
 
 pub const QUAD_X: Field = Field::new(0, 0, 5);

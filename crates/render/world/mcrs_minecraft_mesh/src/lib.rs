@@ -580,14 +580,17 @@ mod tests {
         let tops: Vec<_> = mesh
             .greedy
             .iter()
-            .filter(|quad| QUAD_FACE.read(*quad) == 1)
+            .filter(|quad| QUAD_FACE.get(u64::from(quad[QUAD_FACE.word as usize])) == 1)
             .collect();
         assert_eq!(
             tops.len(),
             1,
             "the snow tops merge and the stone under them is hidden"
         );
-        assert_eq!(QUAD_DROP.read(tops[0]), 28);
+        assert_eq!(
+            QUAD_DROP.get(u64::from(tops[0][QUAD_DROP.word as usize])),
+            28
+        );
     }
 
     #[test]

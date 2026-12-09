@@ -242,7 +242,11 @@ mod tests {
 
         let batch = mesh_world(&world, &catalog, &[[0, 0, 0]], &mut Scratch::new());
         assert_eq!(batch.model_quads(), 1);
-        std::array::from_fn(|corner| MODEL_SHADE.read(&batch.models[corner * 3..corner * 3 + 3]))
+        std::array::from_fn(|corner| {
+            MODEL_SHADE.get(u64::from(
+                batch.models[corner * 3..corner * 3 + 3][MODEL_SHADE.word as usize],
+            ))
+        })
     }
 
     #[test]

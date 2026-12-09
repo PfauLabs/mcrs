@@ -531,11 +531,11 @@ mod tests {
         let models = batch.model_quads();
         let mut surfaces = Vec::new();
         for quad in &batch.greedy {
-            if QUAD_FACE.read(quad) == 1 {
+            if QUAD_FACE.get(u64::from(quad[QUAD_FACE.word as usize])) == 1 {
                 surfaces.push((
-                    QUAD_W.read(quad) + 1,
-                    QUAD_H.read(quad) + 1,
-                    QUAD_DROP.read(quad),
+                    QUAD_W.get(u64::from(quad[QUAD_W.word as usize])) + 1,
+                    QUAD_H.get(u64::from(quad[QUAD_H.word as usize])) + 1,
+                    QUAD_DROP.get(u64::from(quad[QUAD_DROP.word as usize])),
                 ));
             }
         }
@@ -565,7 +565,9 @@ mod tests {
             mesh_world(&world, &blocks, &[[0, 0, 0]], &mut scratch)
                 .greedy
                 .iter()
-                .filter(|quad| QUAD_FACE.read(*quad) == Dir::Up as u64)
+                .filter(|quad| {
+                    QUAD_FACE.get(u64::from(quad[QUAD_FACE.word as usize])) == Dir::Up as u64
+                })
                 .count()
         };
 
@@ -601,7 +603,7 @@ mod tests {
         let mut scratch = Scratch::new();
         let mut sprites = [0usize; 5];
         for attr in &mesh_world(&world, &blocks, &[[0, 0, 0]], &mut scratch).faces {
-            sprites[FACE_SPRITE.read(attr) as usize] += 1;
+            sprites[FACE_SPRITE.get(u64::from(attr[FACE_SPRITE.word as usize])) as usize] += 1;
         }
 
         assert_eq!(

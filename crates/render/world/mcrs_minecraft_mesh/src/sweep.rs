@@ -228,8 +228,10 @@ mod tests {
             .map(|(index, quad)| {
                 let slot = batch.quad_section[index] as usize;
                 (
-                    u64::from(batch.face_base[slot]) + QUAD_FACE_BASE.read(quad),
-                    (QUAD_W.read(quad) + 1) * (QUAD_H.read(quad) + 1),
+                    u64::from(batch.face_base[slot])
+                        + QUAD_FACE_BASE.get(u64::from(quad[QUAD_FACE_BASE.word as usize])),
+                    (QUAD_W.get(u64::from(quad[QUAD_W.word as usize])) + 1)
+                        * (QUAD_H.get(u64::from(quad[QUAD_H.word as usize])) + 1),
                 )
             })
             .collect();
@@ -248,7 +250,11 @@ mod tests {
             "the runs leave the buffer uncovered"
         );
         for attr in &batch.faces {
-            assert_eq!(FACE_SPRITE.read(attr), 263, "sprite");
+            assert_eq!(
+                FACE_SPRITE.get(u64::from(attr[FACE_SPRITE.word as usize])),
+                263,
+                "sprite"
+            );
         }
         let quads = batch.greedy.len();
         assert_eq!(
@@ -261,12 +267,40 @@ mod tests {
     fn a_packed_quad_round_trips_every_field() {
         let words = pack_quad(3, 9, 3, 7, 12, 16, 24_575, 0, false);
         let anchor = quad_anchor(3, 9, 3, 7);
-        assert_eq!(QUAD_X.read(&words), anchor[0] as u64, "x");
-        assert_eq!(QUAD_Y.read(&words), anchor[1] as u64, "y");
-        assert_eq!(QUAD_Z.read(&words), anchor[2] as u64, "z");
-        assert_eq!(QUAD_FACE.read(&words), 3, "face");
-        assert_eq!(QUAD_W.read(&words) + 1, 12, "w");
-        assert_eq!(QUAD_H.read(&words) + 1, 16, "h");
-        assert_eq!(QUAD_FACE_BASE.read(&words), 24_575, "face base");
+        assert_eq!(
+            QUAD_X.get(u64::from(words[QUAD_X.word as usize])),
+            anchor[0] as u64,
+            "x"
+        );
+        assert_eq!(
+            QUAD_Y.get(u64::from(words[QUAD_Y.word as usize])),
+            anchor[1] as u64,
+            "y"
+        );
+        assert_eq!(
+            QUAD_Z.get(u64::from(words[QUAD_Z.word as usize])),
+            anchor[2] as u64,
+            "z"
+        );
+        assert_eq!(
+            QUAD_FACE.get(u64::from(words[QUAD_FACE.word as usize])),
+            3,
+            "face"
+        );
+        assert_eq!(
+            QUAD_W.get(u64::from(words[QUAD_W.word as usize])) + 1,
+            12,
+            "w"
+        );
+        assert_eq!(
+            QUAD_H.get(u64::from(words[QUAD_H.word as usize])) + 1,
+            16,
+            "h"
+        );
+        assert_eq!(
+            QUAD_FACE_BASE.get(u64::from(words[QUAD_FACE_BASE.word as usize])),
+            24_575,
+            "face base"
+        );
     }
 }
