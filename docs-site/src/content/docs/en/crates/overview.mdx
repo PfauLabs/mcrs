@@ -109,6 +109,7 @@ sources:
   - crates/render/entity/mcrs_minecraft_entity_model/Cargo.toml
   - crates/render/entity/mcrs_minecraft_entity_render/Cargo.toml
   - crates/rules/entity/mcrs_minecraft_entity_visual/Cargo.toml
+  - crates/rules/entity/mcrs_minecraft_entity_visual_frame/Cargo.toml
   - crates/data/world/mcrs_minecraft_environment/Cargo.toml
   - crates/data/world/mcrs_minecraft_environment_attribute/Cargo.toml
   - crates/rules/world/mcrs_minecraft_falling_block/Cargo.toml
@@ -568,7 +569,8 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 | `mcrs_minecraft_entity_geometry` | Entity geometry files of the Bedrock format: reading, validating and baking to a static model | yes | - | - |
 | `mcrs_minecraft_entity_model` | The baked entity model and the GPU model records | yes | - | - |
 | `mcrs_minecraft_entity_render` | GPU-driven entity rendering: persistent slots, the entity cull, the pose and expand passes and the gbuffer draw of the face records | - | - | - |
-| `mcrs_minecraft_entity_visual` | The state of an entity that a viewer draws: placement and interpolation, age, head and body yaw, walk, hurt and death, entity data and equipment, the tick that advances them and the values of one frame | - | - | - |
+| `mcrs_minecraft_entity_visual` | The state of an entity that a client tracks: placement and interpolation, age, head and body yaw, walk, hurt and death, entity data, equipment and pose ticks, the tick state of the server, and the tick that advances them | - | - | - |
+| `mcrs_minecraft_entity_visual_frame` | The values of one frame of an entity and the state that only a drawing host holds: light, bed, tick velocity and name tag | - | - | - |
 | `mcrs_minecraft_fog` | The fog parameters of one frame of the client: the fog colour and the fog distances | yes | yes | - |
 | `mcrs_minecraft_gui_atlas` | The GUI atlas of a resource pack: the sprites, the textures and the font pages stitched into one Bevy image, with the stitch requests and the image handles | - | - | - |
 | `mcrs_minecraft_gui_primitives` | The draw primitives of the GUI: text, sprites, tiled textures, outlined boxes, tooltips, item icons and their decorations | - | - | - |

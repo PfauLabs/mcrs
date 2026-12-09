@@ -7,7 +7,8 @@ use mcrs_minecraft_entity_render::{
     EntitySlotSystems, EntityViews, FigureFrame, FigureView, FramePosed,
 };
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_entity_visual::{EntityLight, HostLight, Living, Motion, Placement, SyncedData};
+use mcrs_minecraft_entity_visual::{Living, Motion, Placement, SyncedData};
+use mcrs_minecraft_entity_visual_frame::{EntityLight, HostLight};
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_network::join::ServerProfile;
 use mcrs_minecraft_pose::Pose;

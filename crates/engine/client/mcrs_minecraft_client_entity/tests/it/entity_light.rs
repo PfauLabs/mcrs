@@ -5,7 +5,7 @@ use mcrs_minecraft_client_world::column::Column;
 use mcrs_minecraft_client_world::column_store::ColumnStore;
 use mcrs_minecraft_core::Look;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_entity_visual::{EntityLight, HostLight};
+use mcrs_minecraft_entity_visual_frame::{EntityLight, HostLight};
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_game::chunk::{LightChunk, LightData};
 use mcrs_minecraft_protocol_game::clientbound::ClientboundTeleportEntity;

@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_entity_visual"
-description = "The state of an entity that a viewer draws: placement and interpolation, age, head and body yaw, walk, hurt and death, entity data and equipment, the tick that advances them and the values of one frame"
+description = "The state of an entity that a client tracks: placement and interpolation, age, head and body yaw, walk, hurt and death, entity data, equipment and pose ticks, the tick state of the server, and the tick that advances them"
 version.workspace = true
 edition.workspace = true
 
@@ -16,7 +16,6 @@ mcrs_minecraft_entity_type_key.workspace = true
 mcrs_minecraft_pose.workspace = true
 bevy_ecs = { workspace = true, optional = true }
 glam = { workspace = true, features = ["std"] }
-mcrs_minecraft_core.workspace = true
 mcrs_minecraft_entity.workspace = true
 mcrs_minecraft_item.workspace = true
 mcrs_minecraft_item_key.workspace = true

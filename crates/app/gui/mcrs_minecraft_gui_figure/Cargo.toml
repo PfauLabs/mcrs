@@ -17,6 +17,7 @@ mcrs_minecraft_engine_entity_visual.workspace = true
 mcrs_minecraft_entity_render.workspace = true
 mcrs_minecraft_entity_type_key.workspace = true
 mcrs_minecraft_entity_visual = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_entity_visual_frame = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_gui_scene.workspace = true
 mcrs_minecraft_gui_screen.workspace = true
 mcrs_minecraft_network = { workspace = true, features = ["bevy"] }

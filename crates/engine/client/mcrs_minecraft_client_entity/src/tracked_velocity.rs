@@ -2,7 +2,8 @@ use bevy_ecs::prelude::*;
 use glam::DVec3;
 use mcrs_minecraft_engine_entity_motion_state::MotionState;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_entity_visual::{Age, ClientEntity, Living, Motion, TickVelocity};
+use mcrs_minecraft_entity_visual::{Age, ClientEntity, Living, Motion};
+use mcrs_minecraft_entity_visual_frame::TickVelocity;
 
 use crate::ticked::ticked;
 

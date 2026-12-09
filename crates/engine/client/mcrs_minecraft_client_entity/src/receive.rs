@@ -11,8 +11,9 @@ use mcrs_minecraft_entity_key::{Cause, EntityUuid};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{
     Age, ClientEntity, Equipment, Living, Motion, Placement, PlayerPoseTicks, ServerTicking,
-    SleepingBed, SyncedData, TickVelocity,
+    SyncedData,
 };
+use mcrs_minecraft_entity_visual_frame::{SleepingBed, TickVelocity};
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_protocol_game::clientbound::{
     ClientboundAddEntity, ClientboundDamageEvent, ClientboundEntityEvent, ClientboundHurtAnimation,

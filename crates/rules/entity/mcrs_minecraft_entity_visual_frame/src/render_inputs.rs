@@ -1,19 +1,14 @@
 use glam::DVec3;
-use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_entity_visual::{
+    Age, ClientEntity, Equipment, Living, Motion, PlayerPoseTicks, SyncedData, VariantId,
+    walk::WalkFrame,
+};
 use mcrs_minecraft_numeric as numeric;
-use mcrs_minecraft_pose::{Dimensions, Pose};
+use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_trig as trig;
 
-use crate::angle;
-use crate::client_entity::ClientEntity;
-use crate::equipment::Equipment;
-use crate::living::Living;
-use crate::motion::{Age, Motion};
-use crate::player_pose_ticks::PlayerPoseTicks;
 use crate::sleeping_bed::{SleepingBed, bed_y_rotation};
-use crate::synced_data::{SyncedData, VariantId};
 use crate::tick_velocity::TickVelocity;
-use crate::walk::WalkFrame;
 
 pub const TICKS_PER_SECOND: f32 = 20.0;
 pub const MOVING_DISTANCE: f64 = 1e-5;
@@ -140,33 +135,6 @@ impl FrameValues {
     }
 }
 
-#[must_use]
-pub fn dimensions(entity: &ClientEntity, data: &SyncedData) -> Option<Dimensions> {
-    let dimensions = if entity.kind == EntityType::Player {
-        data.pose.player_dimensions()
-    } else {
-        let type_data = entity.type_data()?;
-        let size = if data.baby {
-            type_data.baby_scale.unwrap_or(1.0)
-        } else {
-            1.0
-        };
-        Dimensions::scalable(type_data.width * size, type_data.height * size)
-            .with_eye_height(type_data.eye_height * size)
-    };
-    Some(dimensions.scaled(data.scale as f32))
-}
-
-#[must_use]
-pub fn eye_height(entity: &ClientEntity, data: &SyncedData) -> f64 {
-    dimensions(entity, data).map_or(0.0, |dimensions| f64::from(dimensions.eye_height))
-}
-
-#[must_use]
-pub fn box_height(entity: &ClientEntity, data: &SyncedData) -> f64 {
-    dimensions(entity, data).map_or(0.0, |dimensions| f64::from(dimensions.height))
-}
-
 impl RenderInputs<'_> {
     #[must_use]
     pub fn frame(&self, partial_tick: f32) -> FrameValues {
@@ -178,12 +146,12 @@ impl RenderInputs<'_> {
         let pitch = numeric::lerp(partial_tick, motion.previous.pitch, motion.current.pitch);
         let (body_yaw, head_yaw, walk, death_ticks, hurt_time) = if let Some(living) = self.living {
             (
-                trig::wrap_degrees(angle::alerp(
+                trig::wrap_degrees(trig::alerp(
                     partial_tick,
                     living.previous_body_yaw,
                     living.body_yaw,
                 )),
-                trig::wrap_degrees(angle::alerp(
+                trig::wrap_degrees(trig::alerp(
                     partial_tick,
                     living.previous_head_yaw,
                     living.head_yaw,
@@ -201,14 +169,14 @@ impl RenderInputs<'_> {
                 living.hurt_time,
             )
         } else {
-            let yaw = trig::wrap_degrees(angle::alerp(
+            let yaw = trig::wrap_degrees(trig::alerp(
                 partial_tick,
                 motion.previous.yaw,
                 motion.current.yaw,
             ));
             (yaw, yaw, WalkFrame::default(), 0.0, 0)
         };
-        let eye_height = eye_height(self.entity, data);
+        let eye_height = self.entity.eye_height(data);
         let movement = motion.movement();
         let upside_down_sign = if data.upside_down { -1.0 } else { 1.0 };
         let bed = self

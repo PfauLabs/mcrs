@@ -33,9 +33,7 @@ use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_engine_entity::{Rotation, Transform};
 use mcrs_minecraft_engine_item::Selected;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
-use mcrs_minecraft_entity_visual::ClientEntity;
-use mcrs_minecraft_entity_visual::Motion;
-use mcrs_minecraft_entity_visual::dimensions;
+use mcrs_minecraft_entity_visual::{ClientEntity, Motion};
 use mcrs_minecraft_game_mode::PlayerGameMode;
 use mcrs_minecraft_gui_screen::ScreenStack;
 use mcrs_minecraft_network::ConnectionState;
@@ -267,7 +265,7 @@ impl ControlledClient<'_, '_> {
             .iter()
             .find(|(_, client, ..)| client.network_id == network_id)
             .map(|(_, client, motion, data)| {
-                let height = dimensions(client, data).map_or(0.0, |size| size.height);
+                let height = client.dimensions(data).map_or(0.0, |size| size.height);
                 motion.current.position + DVec3::Y * f64::from(height) / 2.0
             })
             .ok_or(Missing::Entity)?;

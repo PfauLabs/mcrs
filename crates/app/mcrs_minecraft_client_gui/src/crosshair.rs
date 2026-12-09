@@ -14,7 +14,7 @@ use mcrs_minecraft_engine_entity_visual::CameraMode;
 use mcrs_minecraft_engine_item::{Selected, Slots, Stacks};
 use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_entity_visual::{ClientEntity, Living, Motion, SyncedData, dimensions};
+use mcrs_minecraft_entity_visual::{ClientEntity, Living, Motion, SyncedData};
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_item_component::AttackRange;
 use mcrs_minecraft_volume::BlockVolume;
@@ -193,7 +193,7 @@ fn sitting_cat_in_box_above(
     cats.iter().any(|(client, data, motion)| {
         client.kind == EntityType::Cat
             && data.is_sitting()
-            && dimensions(client, data).is_some_and(|size| {
+            && client.dimensions(data).is_some_and(|size| {
                 Aabb::of_body(motion.current.position, size.width, size.height).intersects(&lid_box)
             })
     })

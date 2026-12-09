@@ -2,9 +2,8 @@ use bevy_ecs::prelude::*;
 use glam::DVec3;
 use mcrs_minecraft_client_world::column_change::ColumnChange;
 use mcrs_minecraft_client_world::column_store::ColumnStore;
-use mcrs_minecraft_entity_visual::{
-    ClientEntity, EntityLight, HostLight, Motion, SyncedData, eye_height,
-};
+use mcrs_minecraft_entity_visual::{ClientEntity, Motion, SyncedData};
+use mcrs_minecraft_entity_visual_frame::{EntityLight, HostLight};
 use mcrs_minecraft_volume::LightVolume;
 use mcrs_voxel::{BlockPos, ColumnPos};
 
@@ -45,7 +44,7 @@ pub(crate) fn write_entity_light(
     mut commands: Commands,
 ) {
     for (entity, client, motion, data, sampled_at, light) in &mut entities {
-        let at = eye_block(motion.current.position, eye_height(client, data));
+        let at = eye_block(motion.current.position, client.eye_height(data));
         match (sampled_at, light) {
             (Some(mut sampled_at), Some(mut light)) => {
                 if sampled_at.0 != at {

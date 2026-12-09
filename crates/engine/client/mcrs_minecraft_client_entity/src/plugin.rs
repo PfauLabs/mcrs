@@ -11,7 +11,8 @@ use mcrs_minecraft_engine_entity_motion_state::MotionPass;
 use mcrs_minecraft_engine_entity_motion_state::MotionRelease;
 use mcrs_minecraft_engine_entity_motion_state::MotionSteps;
 use mcrs_minecraft_engine_entity_visual::EntityTickPlugin;
-use mcrs_minecraft_entity_visual::{ClientEntityTick, EntityLightSystems, ServerTicking};
+use mcrs_minecraft_entity_visual::{ClientEntityTick, ServerTicking};
+use mcrs_minecraft_entity_visual_frame::EntityLightSystems;
 use mcrs_minecraft_network::client::ConnectionEnded;
 use mcrs_minecraft_registries::CurrentRegistries;
 

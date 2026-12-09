@@ -262,7 +262,8 @@ Use the crate that owns the item. Do not write a second copy.
 ### entity
 
 - `mcrs_minecraft_entity_tick`: The move procedure, the travel step, the block effects and the tick of an entity that is not a player
-- `mcrs_minecraft_entity_visual`: The state of an entity that a viewer draws: placement and interpolation, age, head and body yaw, walk, hurt and death, entity data and equipment, the tick that advances them and the values of one frame
+- `mcrs_minecraft_entity_visual`: The state of an entity that a client tracks: placement and interpolation, age, head and body yaw, walk, hurt and death, entity data, equipment and pose ticks, the tick state of the server, and the tick that advances them
+- `mcrs_minecraft_entity_visual_frame`: The values of one frame of an entity and the state that only a drawing host holds: light, bed, tick velocity and name tag
 
 ### inventory
 

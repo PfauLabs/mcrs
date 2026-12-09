@@ -1,6 +1,4 @@
-use mcrs_minecraft_registries::Named;
-
-pub type NameText = mcrs_minecraft_item::Text<Named>;
+use mcrs_minecraft_entity_visual::NameText;
 
 #[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
 #[derive(Clone, Debug, PartialEq)]

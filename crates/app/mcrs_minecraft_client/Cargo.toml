@@ -22,6 +22,7 @@ mcrs_minecraft_resource_id.workspace = true
 mcrs_voxel.workspace = true
 mcrs_minecraft_engine_entity_visual.workspace = true
 mcrs_minecraft_entity_visual = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_entity_visual_frame = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_entity_attribute.workspace = true
 mcrs_minecraft_dimension.workspace = true
 mcrs_minecraft_mesh.workspace = true

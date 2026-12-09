@@ -8,9 +8,8 @@ use mcrs_minecraft_client_gui::sign_text::{SignQuad, span_quads};
 use mcrs_minecraft_engine_entity_visual::CameraEntity;
 use mcrs_minecraft_entity_render::{EntityClock, EntitySlotSystems, EntityViews};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_entity_visual::{
-    ClientEntity, EntityLight, Motion, NameTag, SyncedData, box_height, name_text,
-};
+use mcrs_minecraft_entity_visual::{ClientEntity, Motion, SyncedData};
+use mcrs_minecraft_entity_visual_frame::{EntityLight, NameTag, name_text};
 use mcrs_minecraft_font::text_spans;
 use mcrs_minecraft_render::name_tag::{NameTagVertex, NameTags, SOLID_UV};
 
@@ -296,7 +295,7 @@ fn sync_name_tags(
         );
         let light = light.copied().unwrap_or(EntityLight::OPEN_SKY);
         let placed = pieces(draw, &tag, &matrix, glyphs, light, BACKGROUND_OPACITY);
-        let at = anchor(position, box_height(entity, data));
+        let at = anchor(position, entity.box_height(data));
         let block = at.floor();
         let around = (at - block).as_vec3();
         let cell = block.as_ivec3().to_array();

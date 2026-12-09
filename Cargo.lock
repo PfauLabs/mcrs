@@ -4673,6 +4673,7 @@ dependencies = [
  "mcrs_minecraft_entity_render",
  "mcrs_minecraft_entity_type_key",
  "mcrs_minecraft_entity_visual",
+ "mcrs_minecraft_entity_visual_frame",
  "mcrs_minecraft_environment",
  "mcrs_minecraft_environment_attribute",
  "mcrs_minecraft_environment_key",
@@ -4800,6 +4801,7 @@ dependencies = [
  "mcrs_minecraft_entity_tick",
  "mcrs_minecraft_entity_type_key",
  "mcrs_minecraft_entity_visual",
+ "mcrs_minecraft_entity_visual_frame",
  "mcrs_minecraft_fixtures",
  "mcrs_minecraft_game_mode",
  "mcrs_minecraft_game_registries",
@@ -6510,6 +6512,7 @@ dependencies = [
  "mcrs_minecraft_entity_model",
  "mcrs_minecraft_entity_type_key",
  "mcrs_minecraft_entity_visual",
+ "mcrs_minecraft_entity_visual_frame",
  "mcrs_minecraft_game_registries",
  "mcrs_minecraft_pack_file",
  "mcrs_minecraft_pose",
@@ -6550,6 +6553,7 @@ dependencies = [
  "mcrs_minecraft_entity_model",
  "mcrs_minecraft_entity_type_key",
  "mcrs_minecraft_entity_visual",
+ "mcrs_minecraft_entity_visual_frame",
  "mcrs_minecraft_fixtures",
  "mcrs_minecraft_item",
  "mcrs_minecraft_mesh_format",
@@ -6602,7 +6606,6 @@ version = "0.5.8"
 dependencies = [
  "bevy_ecs",
  "glam",
- "mcrs_minecraft_core",
  "mcrs_minecraft_entity",
  "mcrs_minecraft_entity_data_key",
  "mcrs_minecraft_entity_type_key",
@@ -6616,6 +6619,19 @@ dependencies = [
  "mcrs_minecraft_trig",
  "mcrs_voxel",
  "uuid",
+]
+
+[[package]]
+name = "mcrs_minecraft_entity_visual_frame"
+version = "0.5.8"
+dependencies = [
+ "bevy_ecs",
+ "glam",
+ "mcrs_minecraft_core",
+ "mcrs_minecraft_entity_visual",
+ "mcrs_minecraft_numeric",
+ "mcrs_minecraft_pose",
+ "mcrs_minecraft_trig",
 ]
 
 [[package]]
@@ -6875,6 +6891,7 @@ dependencies = [
  "mcrs_minecraft_entity_render",
  "mcrs_minecraft_entity_type_key",
  "mcrs_minecraft_entity_visual",
+ "mcrs_minecraft_entity_visual_frame",
  "mcrs_minecraft_gui_scene",
  "mcrs_minecraft_gui_screen",
  "mcrs_minecraft_item_icon",
