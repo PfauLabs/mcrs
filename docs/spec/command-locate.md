@@ -41,10 +41,10 @@ The report sorts the children by name, so it does not show their order.
 ### CMD-LOC-002: `locate structure`
 
 - **Behavior:**
-  1. Resolve the value against the structure registry of the source dimension: an entry gives
-     one structure; a tag gives its structures. If the entry or the tag does not exist, fail
-     with `commands.locate.structure.invalid`, with the text of the value
-     (`argument-resource.md`, ARG-RES-005).
+  1. Take the value that the parser read (`argument-resource.md`, ARG-RES-006): an entry gives
+     one structure; a tag gives its structures. The parser fails with `argument.resource.not_found`
+     or `argument.resource_tag.not_found` when the entry or the tag does not exist
+     (ARG-RES-006, ARG-RES-009). The command does not run then.
   2. Search for a start of one of the structures, as CMD-LOC-006 states.
   3. If the search finds nothing, fail with `commands.locate.structure.not_found`, with the
      text of the value.
