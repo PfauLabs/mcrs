@@ -1,10 +1,10 @@
 use alloc::vec::Vec;
 
 use bevy_ecs::resource::Resource;
+use mcrs_minecraft_engine_item::RegisterError;
 
 use crate::GateFn;
 use crate::GateId;
-use crate::RegisterError;
 
 #[derive(Resource, Default)]
 pub(crate) struct SlotGates {

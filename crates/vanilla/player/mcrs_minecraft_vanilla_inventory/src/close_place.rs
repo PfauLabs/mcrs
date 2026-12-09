@@ -1,9 +1,9 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
-use mcrs_minecraft_engine_item::GateQuery;
-use mcrs_minecraft_engine_item::SlotPolicy;
 use mcrs_minecraft_engine_item::SlotRef;
 use mcrs_minecraft_engine_item::Slots;
+use mcrs_minecraft_engine_slot_gate::GateQuery;
+use mcrs_minecraft_engine_slot_gate::SlotPolicy;
 use mcrs_minecraft_inventory_transaction::Filter;
 use mcrs_minecraft_player_holders::PlayerHolders;
 

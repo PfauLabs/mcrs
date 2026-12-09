@@ -4,7 +4,7 @@ use mcrs_minecraft_item_component::MaxStackSize;
 
 use crate::Stacks;
 
-pub(crate) const SLOT_LIMIT: u8 = 99;
+pub const SLOT_LIMIT: u8 = 99;
 
 #[must_use]
 pub fn capacity(stacks: &mut Stacks, stack: Entity) -> u8 {

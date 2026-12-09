@@ -44,7 +44,9 @@ The layer numbers are those of `AGENTS.md`.
 | `mcrs_minecraft_item_stack` | 3, data | feature `bevy`: derives only | `ItemStack`, `PatchEntry`, `Kind`, `Count`, one type for each component type, the component type enum `DataComponentType`, the wire frames (section 8.1), the codecs of the spec section 6 | wire, NBT, SNBT, text, profile, entity attribute, resource, voxel, banner pattern, sound, trim, all without their `registry` feature; static registry without `std` |
 | `mcrs_minecraft_item_table` | 3, data | feature `bevy`: one resource derive | `ItemTable`, `Prototype`; the bake from the data pack | `mcrs_minecraft_item_stack`, registries |
 | `mcrs_minecraft_inventory_transaction` | 3, rules | none | the planner of an atomic request | nothing (`core` and `alloc`) |
-| `mcrs_minecraft_engine_item` | 4, engine | required | the entity form, hooks, commands, read tools, the request command, `Equipped` | the three crates above, `bevy_ecs`, `bevy_app`, `bevy_math` |
+| `mcrs_minecraft_engine_item` | 4, engine | required | the entity form, hooks, commands, read tools, `Equipped` | the three crates above, `bevy_ecs`, `bevy_app`, `bevy_math` |
+| `mcrs_minecraft_engine_slot_gate` | 4, engine | required | `SlotPolicy`, `SlotAccess`, the slot gates and `SlotGateAppExt` | `mcrs_minecraft_engine_item`, `mcrs_minecraft_inventory_transaction`, `bevy_ecs`, `bevy_app` |
+| `mcrs_minecraft_engine_item_commit` | 4, engine | required | the request command `.request(..)` of `RequestCommandsExt`, the commit of a request, `RequestResult`, `RequestDrop` | `mcrs_minecraft_engine_item`, `mcrs_minecraft_engine_item_request`, `mcrs_minecraft_engine_slot_gate`, `mcrs_minecraft_inventory_transaction`, `bevy_ecs`, `bevy_app` |
 | `mcrs_minecraft_recipe` | 3, data | none | `Ingredient`; the keys of the recipe serializers, the recipe book categories, the recipe displays and the slot displays | `mcrs_minecraft_item_stack`, registries, wire |
 | `mcrs_minecraft_inventory_menu` | 3, data | none | the slot layout of each menu | `mcrs_minecraft_inventory_player`, `mcrs_minecraft_item_stack`, `mcrs_minecraft_menu_key` |
 | `mcrs_minecraft_menu_key` | 3, data | none | `MenuType` and the keys of the menu registry | registries, resource |
@@ -138,7 +140,7 @@ fn send_slots(mut stacks: Stacks, changed: Query<(Entity, &InSlot), Changed<Coun
 }
 ```
 
-Atomic request with its result. The `source` comes from `app.allocate_request_source()` in the plugin build. A system that handles many holders reads
+Atomic request with its result. `.request(..)` comes from `RequestCommandsExt` of `mcrs_minecraft_engine_item_commit`. The `source` comes from `app.allocate_request_source()` in the plugin build. A system that handles many holders reads
 `MessageReader<RequestResult>` as an alternative to the observer:
 
 ```rust

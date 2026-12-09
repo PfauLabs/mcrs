@@ -1,10 +1,10 @@
 use alloc::vec::Vec;
 
 use bevy_ecs::component::Component;
+use mcrs_minecraft_engine_item::SLOT_LIMIT;
 
 use crate::Gate;
 use crate::SlotAccess;
-use crate::capacity::SLOT_LIMIT;
 
 #[derive(Component, Clone, Debug, PartialEq)]
 pub struct SlotPolicy {

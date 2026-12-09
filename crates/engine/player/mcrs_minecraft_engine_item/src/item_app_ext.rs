@@ -3,18 +3,13 @@ use bevy_ecs::change_detection::Mut;
 use bevy_ecs::component::Component;
 use mcrs_minecraft_item_component::CustomComponent;
 
-use crate::GateFn;
-use crate::GateId;
 use crate::RegisterError;
 use crate::item_components::ItemComponents;
-use crate::slot_gates::SlotGates;
 
 pub trait ItemAppExt {
     fn register_item_component<T: CustomComponent + Component>(
         &mut self,
     ) -> Result<&mut Self, RegisterError>;
-
-    fn register_slot_gate(&mut self, gate: GateFn) -> Result<GateId, RegisterError>;
 }
 
 impl ItemAppExt for App {
@@ -29,10 +24,5 @@ impl ItemAppExt for App {
             })
             .unwrap_or(Ok(()))?;
         Ok(self)
-    }
-
-    fn register_slot_gate(&mut self, gate: GateFn) -> Result<GateId, RegisterError> {
-        let mut gates = self.world_mut().get_resource_or_init::<SlotGates>();
-        gates.register(gate)
     }
 }

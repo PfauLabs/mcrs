@@ -480,3 +480,24 @@ of RFD 14 moves that resource into it, and `request_sources.rs` goes away.
   `engine_item_request`. The tree of `vanilla_swing` holds neither. The tree of
   `engine_inventory_click` holds `engine_item_request` and not `engine_item_commit`.
 - The half of the witness that names `engine_slot_gate` waits for step 3.
+
+2026-12-10: step 3 is done. `engine_item` goes from 40 to 33 entries, and `engine_slot_gate`
+holds 9. `inventory_transaction` leaves the manifest of `engine_item`. `SlotGateAppExt` holds `register_slot_gate`, and `SLOT_LIMIT` is `pub`. The test of the
+full gate table moved to `engine_slot_gate`. Each test of `slot_policy.rs` commits a request, so
+it stays in `engine_item_commit`. The lead decided three items of step 2 and one item of the
+crate map:
+
+- `SlotAccess::OPEN` is `pub`. It is a value and adds no write path.
+- `InventoryPredictPlugin`, `InventoryServerPlugin` and `VanillaInventoryPlugin` add
+  `CommitPlugin` when the app does not hold it.
+- `engine_item` re-exported `Reason` and `Rejected` of `inventory_transaction`. A crate does not
+  re-export the items of another crate, so the re-export is removed. Each importer names
+  `inventory_transaction`.
+- The stand-alone tree of `vanilla_falling_block` holds `engine_item` and not
+  `engine_slot_gate`. The tree of `vanilla_item_entity` holds `engine_slot_gate` and not
+  `engine_item_request`. This completes the witness of step 4.
+- `InventorySet` stays in `engine_item_commit`. `vanilla_inventory` configures both sets and adds
+  systems in `Drops`, `inventory_server` adds systems in `Input`, and `inventory_server_sync`
+  orders after `Drops`. No orderer is below the others, so the lead ruled: the set goes to the
+  lowest crate that each orderer depends on directly. The three orderers depend directly on
+  `engine_item_commit`.

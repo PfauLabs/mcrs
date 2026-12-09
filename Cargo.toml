@@ -328,6 +328,7 @@ mcrs_minecraft_item_tooltip = { path = "crates/rules/ui/mcrs_minecraft_item_tool
 mcrs_minecraft_engine_item = { path = "crates/engine/player/mcrs_minecraft_engine_item" }
 mcrs_minecraft_engine_item_commit = { path = "crates/engine/player/mcrs_minecraft_engine_item_commit" }
 mcrs_minecraft_engine_item_request = { path = "crates/engine/player/mcrs_minecraft_engine_item_request" }
+mcrs_minecraft_engine_slot_gate = { path = "crates/engine/player/mcrs_minecraft_engine_slot_gate" }
 mcrs_minecraft_engine_inventory_menu = { path = "crates/engine/player/mcrs_minecraft_engine_inventory_menu" }
 mcrs_minecraft_engine_inventory_click = { path = "crates/engine/player/mcrs_minecraft_engine_inventory_click" }
 mcrs_minecraft_engine_player_vitals = { path = "crates/engine/player/mcrs_minecraft_engine_player_vitals" }

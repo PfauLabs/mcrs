@@ -1,9 +1,9 @@
 use bevy_app::App;
 use bevy_ecs::entity::Entity;
 use glam::DVec3;
-use mcrs_minecraft_engine_item::Gate;
-use mcrs_minecraft_engine_item::SlotAccess;
-use mcrs_minecraft_engine_item::SlotPolicy;
+use mcrs_minecraft_engine_slot_gate::Gate;
+use mcrs_minecraft_engine_slot_gate::SlotAccess;
+use mcrs_minecraft_engine_slot_gate::SlotPolicy;
 use mcrs_minecraft_entity_key::BirthSource;
 use mcrs_minecraft_item_entity::ItemEntity;
 use mcrs_minecraft_item_entity::Start;

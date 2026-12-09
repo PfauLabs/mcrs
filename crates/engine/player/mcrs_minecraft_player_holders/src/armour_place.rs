@@ -1,5 +1,5 @@
 use bevy_ecs::world::World;
-use mcrs_minecraft_engine_item::GateQuery;
+use mcrs_minecraft_engine_slot_gate::GateQuery;
 use mcrs_minecraft_inventory_menu::worn_slot;
 use mcrs_minecraft_inventory_player::Holder;
 use mcrs_minecraft_inventory_player::Offer;

@@ -6,10 +6,10 @@ use bevy_ecs::world::World;
 use mcrs_minecraft_engine_inventory_menu::MenuButtons;
 use mcrs_minecraft_engine_inventory_menu::MenuParts;
 use mcrs_minecraft_engine_inventory_menu::Menus;
-use mcrs_minecraft_engine_item::SlotPolicy;
 use mcrs_minecraft_engine_item::SlotRef;
 use mcrs_minecraft_engine_item::Slots;
 use mcrs_minecraft_engine_item::Stacks;
+use mcrs_minecraft_engine_slot_gate::SlotPolicy;
 use mcrs_minecraft_inventory_menu::MenuLayout;
 
 use crate::MenuTargetView;

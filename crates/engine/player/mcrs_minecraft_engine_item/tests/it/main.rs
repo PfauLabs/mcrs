@@ -8,7 +8,6 @@ mod fixture;
 mod placement;
 mod round_trip;
 mod slot_changed;
-mod slot_gates;
 mod usage;
 mod write_in_place;
 

@@ -93,7 +93,10 @@ The layer numbers are those of `CLAUDE.md`. Each name has the prefix `mcrs_minec
 | `menu_key` | 3, data | none | new | `MenuType` and the keys of the menu registry |
 | `inventory_client_view` | 3 | none | changed | `StateId`, `ClientView` |
 | `inventory_file` | 3, data | none | new | `PlayerItems`, the inventory keys of a player file |
-| `engine_item` | 4 | required | changed | stacks as entities, `SlotChanged`, `SlotPolicy`, gates, `RequestCheck`, request sources |
+| `engine_item` | 4 | required | changed | stacks as entities, `SlotChanged` |
+| `engine_item_request` | 4 | required | new | `Request`, `RequestId`, request sources |
+| `engine_slot_gate` | 4 | required | new | `SlotPolicy`, `SlotAccess`, gates, `register_slot_gate` |
+| `engine_item_commit` | 4 | required | new | the commit of a request, `.request(..)`, `RequestCheck`, `RequestResult`, `RequestDrop` |
 | `player_holders` | 5 | required | new | the player holders, the vanilla slot policy of the player holders, the restore of their stacks |
 | `vanilla_inventory` | 5 | required | changed | gameplay: close, hand actions, creative, drops, persistence glue |
 | `inventory_server` | 5, edge | required | new | click to request, `MenuSync`, the sent selected slot |
@@ -125,6 +128,12 @@ Each item below is `pub`. All other items are `pub(crate)`. Each subsection give
 layer and one contract line for each name.
 
 ## 4.1 `mcrs_minecraft_engine_item` (layer 5), additions
+
+The names of this section are in four crates. `engine_slot_gate` holds `Gate`, `GateId`,
+`GateQuery`, `GateFn`, `SlotAccess`, `SlotPolicy` and `SlotGateAppExt`. `engine_item_request`
+holds `RequestSource`, `RequestId`, `RequestKind`, `Request` and `RequestSourceAppExt`.
+`engine_item_commit` holds `RequestCheck`, `Denial`, `Refusal`, `RequestResult` and
+`RequestCommandsExt`. `engine_item` holds the other names.
 
 ```rust
 #[derive(Message)]
@@ -164,11 +173,14 @@ pub enum Refusal { Rejected(Rejected), Denied(Denial) }
 pub struct RequestResult { pub holder: Entity, pub id: RequestId, pub outcome: Result<(), Refusal> }
 
 pub enum RegisterError { DuplicateKey, MaskFull, UnsupportedStorage, GateTableFull, SourcesExhausted }
-pub trait ItemAppExt {
+pub trait RequestSourceAppExt {                          // in `engine_item_request`
+    fn allocate_request_source(&mut self) -> Result<RequestSource, RegisterError>;
+}
+pub trait SlotGateAppExt {                               // in `engine_slot_gate`
     fn register_slot_gate(&mut self, gate: GateFn) -> Result<GateId, RegisterError>;
 }
-pub trait RequestSourceAppExt {
-    fn allocate_request_source(&mut self) -> Result<RequestSource, RegisterError>;
+pub trait RequestCommandsExt {                           // in `engine_item_commit`
+    fn request(&mut self, request: Request) -> &mut Self;
 }
 pub trait StackCommandsExt {
     fn touch(&mut self) -> &mut Self;
@@ -342,10 +354,10 @@ Each sketch names the crates and the names that the use case needs.
 **Minigame: kit.** Crates: `engine_item`, `vanilla_inventory`. `give` adds one stack.
 `restore_items(kit.clone())` replaces all stacks by a `PlayerItems` value.
 
-**Minigame: locked slot.** Crate: `engine_item`. The plugin changes one entry of the policy:
+**Minigame: locked slot.** Crates: `engine_item`, `engine_slot_gate`. The plugin changes one entry of the policy:
 `policy.set(8, SlotAccess { limit: 99, take: Gate::Refuses, place: Gate::Refuses })`.
 
-**Minigame: veto.** Crate: `engine_item`. An observer denies a request of a frozen player:
+**Minigame: veto.** Crates: `engine_item`, `engine_item_commit`. An observer denies a request of a frozen player:
 
 ```rust
 fn freeze(mut check: On<RequestCheck>, frozen: Query<(), With<Frozen>>, source: Res<ArenaSource>) {
@@ -371,7 +383,7 @@ for (index, stack) in file.items.slots.iter().enumerate() { /* draw the slot */ 
 **Anti-cheat and analytics.** One system has a `MessageReader` for each of `InventoryInput`,
 `RequestResult`, `RequestDrop` and `SlotChanged`. It writes nothing.
 
-**Bedrock edge.** Crates: `engine_item`, `vanilla_inventory`. The edge allocates
+**Bedrock edge.** Crates: `engine_item`, `engine_item_commit`, `vanilla_inventory`. The edge allocates
 one `RequestSource`. One stack request is one `Request` (ITX-BED-002):
 
 ```rust

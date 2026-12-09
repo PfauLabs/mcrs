@@ -1,8 +1,8 @@
 use bevy_app::App;
 use bevy_ecs::world::World;
-use mcrs_minecraft_engine_item::GateQuery;
-use mcrs_minecraft_engine_item::ItemAppExt;
 use mcrs_minecraft_engine_item::RegisterError;
+use mcrs_minecraft_engine_slot_gate::GateQuery;
+use mcrs_minecraft_engine_slot_gate::SlotGateAppExt;
 use mcrs_minecraft_inventory_transaction::Filter;
 
 #[test]

@@ -1,5 +1,6 @@
+use mcrs_minecraft_engine_item::SLOT_LIMIT;
+
 use crate::Gate;
-use crate::capacity::SLOT_LIMIT;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct SlotAccess {

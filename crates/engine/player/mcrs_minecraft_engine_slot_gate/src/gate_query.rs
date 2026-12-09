@@ -1,6 +1,5 @@
 use bevy_ecs::entity::Entity;
-
-use crate::SlotRef;
+use mcrs_minecraft_engine_item::SlotRef;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct GateQuery {

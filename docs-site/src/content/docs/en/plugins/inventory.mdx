@@ -19,9 +19,10 @@ sources:
   - crates/vanilla/player/mcrs_minecraft_vanilla_inventory/src/launch_drops.rs
   - crates/engine/player/mcrs_minecraft_engine_item_commit/src/commit.rs
   - crates/engine/player/mcrs_minecraft_engine_item/src/give.rs
-  - crates/engine/player/mcrs_minecraft_engine_item/src/slot_policy.rs
-  - crates/engine/player/mcrs_minecraft_engine_item/src/slot_access.rs
-  - crates/engine/player/mcrs_minecraft_engine_item/src/gate.rs
+  - crates/engine/player/mcrs_minecraft_engine_slot_gate/src/slot_policy.rs
+  - crates/engine/player/mcrs_minecraft_engine_slot_gate/src/slot_access.rs
+  - crates/engine/player/mcrs_minecraft_engine_slot_gate/src/gate.rs
+  - crates/engine/player/mcrs_minecraft_engine_slot_gate/src/slot_gate_app_ext.rs
   - crates/engine/player/mcrs_minecraft_engine_item/src/item_app_ext.rs
   - crates/engine/player/mcrs_minecraft_engine_item_request/src/request_source.rs
   - crates/engine/player/mcrs_minecraft_engine_item_request/src/request_source_app_ext.rs
@@ -139,7 +140,7 @@ The arena plugin of the example locks slot 8, the last slot of the hotbar, while
 
 `lock_slot` observes `EnterGame`, an event of the example. It keeps the old access in `UnlockedAccess`, and `unlock_slot` puts it back at `LeaveGame`.
 
-To decide for each stack, register a function with `register_slot_gate` of `ItemAppExt` and put the returned id into `Gate::Ask(id)`. The function is `fn(&World, &GateQuery) -> Filter`, with `Filter` from `mcrs_minecraft_inventory_transaction`. It reads the world without changing it, and `GateQuery` names the slot, the acting player and the stack. A take gate is asked only when the slot holds a stack, and an unknown id refuses. The armour take gate in `armour_take.rs` works this way: it refuses a stack with an enchantment that locks armour, unless the player is in creative mode.[^pr988]
+To decide for each stack, register a function with `register_slot_gate` of `SlotGateAppExt` and put the returned id into `Gate::Ask(id)`. The function is `fn(&World, &GateQuery) -> Filter`, with `Filter` from `mcrs_minecraft_inventory_transaction`. It reads the world without changing it, and `GateQuery` names the slot, the acting player and the stack. A take gate is asked only when the slot holds a stack, and an unknown id refuses. The armour take gate in `armour_take.rs` works this way: it refuses a stack with an enchantment that locks armour, unless the player is in creative mode.[^pr988]
 
 The policy guards requests only. `give` and `give_or_drop` of `HolderCommandsExt` make no request, so they ignore the policy and can put a stack into a locked slot.
 
