@@ -6,11 +6,11 @@ use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
 use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
 use mcrs_minecraft_command_argument::EntityAnchorArgument;
 use mcrs_minecraft_command_argument_vanilla::EntityArgument;
-use mcrs_minecraft_command_context::{
-    CommandFailure, CommandRegistrar, CommandResult, Invocation, PlayerEntry,
-};
+use mcrs_minecraft_command_context::{CommandFailure, CommandResult, Invocation, PlayerEntry};
 use mcrs_minecraft_command_coordinate::{RotationArgument, Vec3Argument};
-use mcrs_minecraft_command_effects::{Call, CommandOutput, EffectQueue, Feedback, Worlds};
+use mcrs_minecraft_command_effects::{
+    Call, CommandOutput, CommandRegistrar, EffectQueue, Feedback, Worlds,
+};
 use mcrs_minecraft_core::Look;
 use mcrs_minecraft_core::LookAnchor;
 use mcrs_minecraft_engine_entity::{Rotation, Transform};
@@ -208,7 +208,7 @@ fn destination(
     call: &Call<Branch, TeleportCommand>,
     found: &mut SelectionBuffers,
 ) -> Result<Destination, CommandFailure> {
-    let source = context.source(&call.invocation)?;
+    let source = context.source(&call.invocation.source)?;
     let (location, rotation, facing) = match call.branch {
         Branch::ToEntity => return to_entity(context, call, command.destination, found),
         Branch::TargetsToEntity => {
@@ -370,7 +370,7 @@ fn facing(
     match facing {
         Facing::Position(position) => Some((position, None)),
         Facing::Player { player, at: part } => {
-            let target = worlds.targets().player(player)?;
+            let target = worlds.targets().players.get(player)?;
             let position = if player == victim {
                 at
             } else {
@@ -390,9 +390,10 @@ fn facing(
 
 pub(crate) fn apply(worlds: &mut Worlds, TeleportPlayer { player, to }: TeleportPlayer) {
     let targets = worlds.targets();
-    let (Some(victim), Some(destination)) =
-        (targets.player(player), targets.dimension_of(to.dimension))
-    else {
+    let (Some(victim), Some(destination)) = (
+        targets.players.get(player),
+        targets.dimensions.index_of(to.dimension),
+    ) else {
         tracing::error!(?player, "a teleport names no online player or no dimension");
         return;
     };

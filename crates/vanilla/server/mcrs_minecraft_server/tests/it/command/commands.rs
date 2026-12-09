@@ -6,9 +6,9 @@ use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
 use mcrs_command_reader::IntegerArgument;
 use mcrs_command_syntax::{ErrorKind, LibraryError};
 use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
-use mcrs_minecraft_command_context::{CommandRegistrar, CommandResult, CommandTargets};
+use mcrs_minecraft_command_context::{CommandResult, CommandTargets};
 use mcrs_minecraft_command_effects::{
-    AppCommandsExt, Call, CommandOutput, EffectQueue, Feedback, Worlds,
+    AppCommandsExt, Call, CommandOutput, CommandRegistrar, EffectQueue, Feedback, Worlds,
 };
 use mcrs_minecraft_command_engine::{CommandEvent, CommandLimits, CommandPlugin};
 use mcrs_minecraft_command_tree::CommandNodeKind;
@@ -527,7 +527,7 @@ fn a_command_whose_nodes_clash_is_not_registered_at_all() {
     assert!(
         matches!(
             clash,
-            Err(mcrs_minecraft_command_context::RegistrationError::Tree(
+            Err(mcrs_minecraft_command_effects::RegistrationError::Tree(
                 mcrs_command_graph::BuildError::Conflict { .. }
             ))
         ),
@@ -1313,7 +1313,7 @@ struct Mark(PlayerSession);
 struct Marks(Vec<(usize, DVec3)>);
 
 fn mark(worlds: &mut Worlds, Mark(player): Mark) {
-    let Some(entry) = worlds.targets().player(player) else {
+    let Some(entry) = worlds.targets().players.get(player) else {
         return;
     };
     let (dimension, held) = (entry.dimension, entry.transform);
@@ -1334,7 +1334,7 @@ fn bounce(
     let player = call.invocation.source.player.unwrap();
     let labels: Vec<Entity> = context
         .targets()
-        .dimensions()
+        .dimensions
         .iter()
         .map(|d| d.label)
         .collect();
@@ -1483,7 +1483,8 @@ fn an_observer_that_cancels_a_command_reads_the_targets_of_the_pass() {
     ) {
         let event = event.event_mut();
         event.cancelled = targets
-            .players()
+            .players
+            .iter()
             .any(|player| player.entity == Some(event.player()));
     }
     let mut server = start();

@@ -3,10 +3,10 @@ use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
 use mcrs_command_reader::StringArgument;
 use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
 use mcrs_minecraft_command_argument::PlayerNameArgument;
-use mcrs_minecraft_command_context::{
-    CommandFailure, CommandRegistrar, CommandResult, CommandTargets,
+use mcrs_minecraft_command_context::{CommandFailure, CommandResult, CommandTargets};
+use mcrs_minecraft_command_effects::{
+    Call, CommandOutput, CommandRegistrar, EffectQueue, Feedback, Worlds,
 };
-use mcrs_minecraft_command_effects::{Call, CommandOutput, EffectQueue, Feedback, Worlds};
 use mcrs_minecraft_engine_access::{BanEntry, BanList, EditBans};
 use mcrs_minecraft_engine_channel::edit_bans;
 use mcrs_minecraft_network::client::offline_player_uuid;
@@ -75,7 +75,7 @@ pub(crate) fn apply(worlds: &mut Worlds, edit: EditBans) {
 }
 
 fn online_or_offline(targets: &CommandTargets, name: &str) -> (Uuid, String) {
-    let online = targets.player_named(name);
+    let online = targets.players.named(name);
     match online {
         Some(player) => (player.uuid, player.name.clone()),
         None => (offline_player_uuid(name), name.to_owned()),
@@ -142,7 +142,7 @@ pub(crate) fn run(
                 .invocation
                 .source
                 .player
-                .and_then(|session| targets.player(session))
+                .and_then(|session| targets.players.get(session))
                 .map_or_else(|| "Server".to_owned(), |player| player.name.clone());
             output.success(
                 &call.invocation,

@@ -1,36 +1,7 @@
-use crate::command_set::CommandSet;
-use crate::handlers::{HandlerKey, Handlers};
-use crate::invocation::Invocation;
-use bevy_ecs::prelude::In;
-use bevy_ecs::system::SystemId;
+use crate::handlers::HandlerKey;
 use mcrs_command_graph::{ArgumentHandle, BuildError, ForkMode, GraphBuilder, NodeId};
 use mcrs_minecraft_command::PermissionCheck;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct Handler {
-    pub(crate) key: HandlerKey,
-    pub(crate) branch: u16,
-    world: HandlerWorld,
-}
-
-impl Handler {
-    pub fn runs_in_any_world(&self) -> bool {
-        self.world == HandlerWorld::Any
-    }
-
-    pub fn system_in<O: Send + Sync + 'static>(
-        &self,
-        handlers: &Handlers<O>,
-    ) -> Option<SystemId<In<Invocation>, O>> {
-        handlers.get(self.key, self.branch)
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum HandlerWorld {
-    SourceDimension,
-    Any,
-}
+use mcrs_minecraft_command_context::{CommandSet, Handler, HandlerWorld};
 
 pub(crate) type Builder<S> = GraphBuilder<<S as CommandSet>::Argument, PermissionCheck, Handler>;
 
@@ -96,16 +67,16 @@ pub enum RegistrationError {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub enum Modifiers {
+pub(crate) enum Modifiers {
     Unhandled,
     Handled,
 }
 
-pub struct Registration<B, C> {
-    pub handles: C,
-    pub key: HandlerKey,
-    pub runs: Vec<Option<B>>,
-    pub modifies: Vec<Option<B>>,
+pub(crate) struct Registration<B, C> {
+    pub(crate) handles: C,
+    pub(crate) key: HandlerKey,
+    pub(crate) runs: Vec<Option<B>>,
+    pub(crate) modifies: Vec<Option<B>>,
 }
 
 impl<'a, S: CommandSet, B> CommandRegistrar<'a, S, B> {
@@ -193,11 +164,7 @@ impl<'a, S: CommandSet, B: Copy + PartialEq> CommandRegistrar<'a, S, B> {
         };
         let used = self.branches.get_mut(index)?;
         used.tables = used.tables.with(table);
-        Some(Handler {
-            key: self.key,
-            branch: slot,
-            world,
-        })
+        Some(Handler::new(self.key.0, slot, world))
     }
 }
 

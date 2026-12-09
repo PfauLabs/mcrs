@@ -24,7 +24,7 @@ fn graph() -> TestGraph {
     }
     let flag = b.literal(NodeId::ROOT, "flag", OPEN).unwrap();
     b.argument(flag, "value", BoolArgument, OPEN).unwrap();
-    b.freeze().unwrap()
+    b.freeze(&[]).unwrap()
 }
 
 #[test]
@@ -84,7 +84,7 @@ fn suggestions_after_a_redirect_come_from_the_children_of_its_target() {
     b.argument(secret, "value", BoolArgument, OPEN).unwrap();
     let hidden = b.literal(NodeId::ROOT, "h", OPEN).unwrap();
     b.redirect(hidden, secret, None).unwrap();
-    let graph = b.freeze().unwrap();
+    let graph = b.freeze(&[]).unwrap();
 
     let words = |words: &[&str]| {
         words

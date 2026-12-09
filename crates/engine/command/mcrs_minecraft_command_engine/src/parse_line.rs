@@ -1,10 +1,10 @@
-use bevy_ecs::prelude::{InMut, Local, ResMut};
+use crate::player_source::{PlayerLevels, player_source};
+use bevy_ecs::prelude::{InMut, Local, Res, ResMut};
 use mcrs_command::{Chain, ParseScratch};
-use mcrs_minecraft_command_context::{
-    CommandContext, CommandSet, Handler, PlayerLevels, SourceState, player_source,
-};
+use mcrs_minecraft_command_context::{CommandContext, CommandSet, CommandTree, Handler};
 use mcrs_minecraft_command_effects::CommandOutbox;
 use mcrs_minecraft_engine_bus::system_message;
+use mcrs_minecraft_engine_channel::SourceState;
 use mcrs_minecraft_engine_session::PlayerSession;
 
 pub(crate) enum ParseSource {
@@ -22,6 +22,7 @@ pub(crate) struct LineToParse {
 pub(crate) fn parse_line<S: CommandSet>(
     input: InMut<LineToParse>,
     context: CommandContext<S>,
+    tree: Res<CommandTree<S>>,
     levels: PlayerLevels,
     mut outbox: ResMut<CommandOutbox>,
     mut scratch: Local<ParseScratch<S::Error>>,
@@ -33,11 +34,11 @@ pub(crate) fn parse_line<S: CommandSet>(
         chain,
     } = input.0;
     let state = match source {
-        ParseSource::Player => player_source(context.targets(), &levels, *player)?.0,
+        ParseSource::Player => player_source(context.targets(), &levels, *player)?.state,
         ParseSource::Given(state) => state.clone(),
     };
-    let graph = context.graph();
-    let source = context.source_of(&state).ok()?;
+    let graph = tree.graph();
+    let source = context.source(&state).ok()?;
     let parse = scratch.parse(graph, line, 0, &source);
     if let Err(error) = parse.command(graph) {
         for message in mcrs_minecraft_command::error_feedback(line, &error) {

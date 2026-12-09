@@ -6,8 +6,10 @@ use mcrs_command_reader::FloatArgument;
 use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
 use mcrs_minecraft_command_argument::ResourceArgument;
 use mcrs_minecraft_command_argument_vanilla::{Candidate, EntityArgument};
-use mcrs_minecraft_command_context::{CommandFailure, CommandRegistrar, CommandResult};
-use mcrs_minecraft_command_effects::{Call, CommandOutput, EffectQueue, Feedback};
+use mcrs_minecraft_command_context::{CommandFailure, CommandResult};
+use mcrs_minecraft_command_effects::{
+    Call, CommandOutput, CommandRegistrar, EffectQueue, Feedback,
+};
 use mcrs_minecraft_damage::{
     DamageSource, DamageTypeRules, Defence, Hit, HitOutcome, HurtRules, Vitals, preview,
 };

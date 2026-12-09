@@ -1,10 +1,11 @@
 use crate::command_queue::QueuedSuggestion;
-use bevy_ecs::prelude::{Local, ResMut};
+use crate::player_source::{PlayerLevels, PlayerSource, player_source};
+use bevy_ecs::prelude::{Local, Res, ResMut};
 use bevy_ecs::system::InRef;
 use mcrs_command::ParseScratch;
 use mcrs_command_syntax::{Suggestion, SuggestionList};
 use mcrs_minecraft_command::CommandLevel;
-use mcrs_minecraft_command_context::{CommandContext, CommandSet, PlayerLevels, player_source};
+use mcrs_minecraft_command_context::{CommandContext, CommandSet, CommandTree};
 use mcrs_minecraft_command_effects::CommandOutbox;
 use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_game_mode::GameMode;
@@ -33,12 +34,14 @@ impl<E> Default for SuggestionScratch<E> {
 pub(crate) fn answer_suggestion<S: CommandSet>(
     queued: InRef<QueuedSuggestion>,
     context: CommandContext<S>,
+    tree: Res<CommandTree<S>>,
     levels: PlayerLevels,
     mut outbox: ResMut<CommandOutbox>,
     mut scratch: Local<SuggestionScratch<S::Error>>,
 ) {
     let QueuedSuggestion { player, id, text } = &*queued;
-    let Some((state, mode)) = player_source(context.targets(), &levels, *player) else {
+    let Some(PlayerSource { state, mode }) = player_source(context.targets(), &levels, *player)
+    else {
         return;
     };
     let edits_command_blocks =
@@ -46,8 +49,8 @@ pub(crate) fn answer_suggestion<S: CommandSet>(
     if !edits_command_blocks && utf16_len(text) > CHAT_SUGGESTION_UNITS {
         return;
     }
-    let graph = context.graph();
-    let Ok(source) = context.source_of(&state) else {
+    let graph = tree.graph();
+    let Ok(source) = context.source(&state) else {
         return;
     };
     let scratch = &mut *scratch;

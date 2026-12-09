@@ -1,4 +1,4 @@
-use crate::registrar::Handler;
+use crate::handler::Handler;
 use bevy_ecs::resource::Resource;
 use mcrs_command::Chain;
 

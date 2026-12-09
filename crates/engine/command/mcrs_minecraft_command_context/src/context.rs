@@ -1,44 +1,37 @@
 use crate::command_failure::CommandFailure;
 use crate::command_set::{CommandSet, SetLookup};
 use crate::command_targets::CommandTargets;
-use crate::command_tree::{CommandTree, SetGraph};
+use crate::command_tree::CommandTree;
 use crate::invocation::Invocation;
 use crate::running_command::RunningCommand;
-use crate::source_state::SourceState;
 use bevy_ecs::prelude::Res;
 use bevy_ecs::system::{StaticSystemParam, SystemParam};
 use mcrs_command_graph::{ArgumentHandle, Contains};
 use mcrs_command_reader::{Argument, Reader};
 use mcrs_minecraft_command::Source;
+use mcrs_minecraft_engine_channel::SourceState;
 use mcrs_minecraft_pose::Pose;
 
 #[derive(SystemParam)]
 pub struct CommandContext<'w, 's, S: CommandSet> {
     tree: Res<'w, CommandTree<S>>,
     running: Res<'w, RunningCommand>,
-    pub(crate) targets: Res<'w, CommandTargets>,
+    targets: Res<'w, CommandTargets>,
     lookup: StaticSystemParam<'w, 's, <S as CommandSet>::Lookup>,
 }
 
 impl<'w, 's, S: CommandSet> CommandContext<'w, 's, S> {
     pub fn source(
         &self,
-        call: &Invocation,
-    ) -> Result<Source<'_, SetLookup<'w, 's, S>>, CommandFailure> {
-        self.source_of(&call.source)
-    }
-
-    pub fn source_of(
-        &self,
         state: &SourceState,
     ) -> Result<Source<'_, SetLookup<'w, 's, S>>, CommandFailure> {
-        let Some(dimension) = self.targets.dimension_of(state.dimension) else {
+        let Some(dimension) = self.targets.dimensions.index_of(state.dimension) else {
             tracing::error!(dimension = ?state.dimension, "a command source names no running dimension");
             return Err(CommandFailure::failed());
         };
         let eye_height = state
             .player
-            .and_then(|player| self.targets.player(player))
+            .and_then(|player| self.targets.players.get(player))
             .map_or(Pose::Standing.player_dimensions().eye_height, |entry| {
                 entry.dimensions.eye_height
             });
@@ -55,10 +48,6 @@ impl<'w, 's, S: CommandSet> CommandContext<'w, 's, S> {
 
     pub fn lookup(&self) -> &SetLookup<'w, 's, S> {
         &self.lookup
-    }
-
-    pub fn graph(&self) -> &SetGraph<S> {
-        self.tree.graph()
     }
 
     pub fn targets(&self) -> &CommandTargets {
@@ -96,7 +85,7 @@ impl<'w, 's, S: CommandSet> CommandContext<'w, 's, S> {
             return Ok(None);
         };
         let graph = self.tree.graph();
-        let source = self.source(call)?;
+        let source = self.source(&call.source)?;
         let line = self.line();
         let argument = graph.argument(arg).ok_or_else(CommandFailure::failed)?;
         let mut reader = Reader::at(line, span.start);

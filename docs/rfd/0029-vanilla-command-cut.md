@@ -436,10 +436,11 @@ migration adds both, before the first cut.
 
 - `CommandSet` of `command_engine` gets the associated constant `ROOT_ORDER`, a list of names.
   Its default is the empty list.
-- `GraphBuilder` of `mcrs_command_graph` gets one method that puts the children of a node in
-  the order of a list of names. A child that the list does not name stays after the named
-  children, in the order of registration.
-- `CommandPlugin` calls that method for the root with `ROOT_ORDER` before it freezes the tree.
+- `GraphBuilder::freeze` of `mcrs_command_graph` takes a list of names and puts the children
+  of the root in that order. A child that the list does not name stays after the named
+  children, in the order of registration. RFD 36 replaced the separate method of the first
+  design, because an order is complete only at the freeze.
+- The tree builder gives `ROOT_ORDER` to `freeze`.
   The parse, the suggestions, the usage text and the packet read the same graph. Thus the
   invariant of CMD-TREE-002 holds.
 - `VanillaCommands` sets `ROOT_ORDER` to the 23 literals of section "The order of registration

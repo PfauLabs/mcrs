@@ -3,8 +3,9 @@ use crate::effect_queue::{EffectQueue, apply_next};
 use crate::operator_broadcast::OperatorBroadcast;
 use bevy_ecs::prelude::{Res, ResMut};
 use bevy_ecs::system::SystemParam;
-use mcrs_minecraft_command_context::{CommandTargets, Invocation, SourceState};
+use mcrs_minecraft_command_context::{CommandTargets, Invocation};
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, system_message};
+use mcrs_minecraft_engine_channel::SourceState;
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_text::{Color, IntoText, Text};
 
@@ -42,7 +43,7 @@ impl CommandOutput<'_> {
         let Some(source) = invocation
             .source
             .player
-            .and_then(|session| self.targets.player(session))
+            .and_then(|session| self.targets.players.get(session))
         else {
             return;
         };

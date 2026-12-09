@@ -5,11 +5,12 @@ use bevy_ecs::system::SystemId;
 use bevy_ecs::world::World;
 use mcrs_command::{Executor, Failure};
 use mcrs_minecraft_command_context::{
-    CommandFailure, CommandHandlers, CommandResult, CommandTargets, Handler, Invocation, Modified,
-    ModifierHandlers, ModifyResult, SourceState,
+    CommandFailure, CommandResult, CommandTargets, Handler, HandlerWorld, Invocation, Modified,
+    ModifyResult,
 };
-use mcrs_minecraft_command_effects::{CommandOutbox, Worlds};
+use mcrs_minecraft_command_effects::{CommandHandlers, CommandOutbox, ModifierHandlers, Worlds};
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, system_message};
+use mcrs_minecraft_engine_channel::SourceState;
 use mcrs_minecraft_engine_column_lifecycle::{OwnedColumns, owns};
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_text::Text;
@@ -39,12 +40,12 @@ impl DimExecutor<'_> {
         let runs = self
             .world
             .get_resource::<CommandTargets>()
-            .and_then(|targets| targets.dimension_of(source.dimension))
+            .and_then(|targets| targets.dimensions.index_of(source.dimension))
             .is_some();
         if !runs {
             return Err(CommandFailure::failed());
         }
-        if handler.runs_in_any_world() {
+        if handler.world() == HandlerWorld::Any {
             return Ok(Place::Here);
         }
         let owned = self.world.get_resource::<OwnedColumns>();
@@ -133,7 +134,7 @@ impl Executor<SourceState, Handler> for DimExecutor<'_> {
         let invocation = self.invocation(stage, source);
         let modifier = *modifier;
         let modified: Option<ModifyResult> = self.call(invocation, |world| {
-            modifier.system_in(world.get_resource::<ModifierHandlers>()?)
+            world.get_resource::<ModifierHandlers>()?.system(modifier)
         });
         let mut outbox = self.world.get_resource_mut::<CommandOutbox>();
         let result = match modified.unwrap_or_else(|| Err(CommandFailure::failed())) {
@@ -170,7 +171,7 @@ impl Executor<SourceState, Handler> for DimExecutor<'_> {
         let command = *command;
         let result: CommandResult = self
             .call(invocation, |world| {
-                command.system_in(world.get_resource::<CommandHandlers>()?)
+                world.get_resource::<CommandHandlers>()?.system(command)
             })
             .ok_or_else(CommandFailure::failed)?;
         result

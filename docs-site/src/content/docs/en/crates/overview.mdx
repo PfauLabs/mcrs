@@ -511,8 +511,8 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 | `mcrs_engine_store` | The data layer: versioned chunks by key in an in-memory cache over a disk store that the game supplies, reached as a stage on a link | yes | - | - |
 | `mcrs_engine_tile_delta` | The changes that enter the muxer and the codec that encodes them: tile deltas, entity events, tiers, tile blobs and the bytes of a viewer | yes | - | - |
 | `mcrs_minecraft_chat_server` | The chat handling of the server as a plugin that a user can replace | - | - | - |
-| `mcrs_minecraft_command_context` | What the definition of a command names: the command set and its tree, the registrar, the handlers, the command context with its targets and source state, the invocation and the command failure | - | - | - |
-| `mcrs_minecraft_command_effects` | What a command handler does to the server: the command registration on the app, the call, the command output and outbox, the effect queue, the operator broadcast and the world access of a handler | - | - | - |
+| `mcrs_minecraft_command_context` | What a command handler reads: the command set and its frozen tree, the command context with its targets, the invocation, the running command and the command failure | - | - | - |
+| `mcrs_minecraft_command_effects` | What a command plugin adds to the app and what its handler does to the server: the registrar and the tree builder, the handler tables, the call, the command output and outbox, the effect queue, the operator broadcast and the world access of a handler | - | - | - |
 | `mcrs_minecraft_command_engine` | The command pass and its plugin: the queue of the command lines of the players, their parse, their run inside the tick of each dimension world, and the answers to suggestion requests | - | - | - |
 | `mcrs_minecraft_dimension_environment` | Dimension types and the environment attribute layers of a dimension | yes | - | - |
 | `mcrs_minecraft_engine_block` | The block simulation of a dimension world: block updates, scheduled and random ticks, block break, digs and the mail of the block kernels | - | - | - |

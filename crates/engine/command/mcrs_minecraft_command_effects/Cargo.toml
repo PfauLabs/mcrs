@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_command_effects"
-description = "What a command handler does to the server: the command registration on the app, the call, the command output and outbox, the effect queue, the operator broadcast and the world access of a handler"
+description = "What a command plugin adds to the app and what its handler does to the server: the registrar and the tree builder, the handler tables, the call, the command output and outbox, the effect queue, the operator broadcast and the world access of a handler"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -13,6 +13,7 @@ workspace = true
 
 [dependencies]
 mcrs_command_graph.workspace = true
+mcrs_minecraft_command.workspace = true
 mcrs_minecraft_command_context.workspace = true
 mcrs_minecraft_engine_bus.workspace = true
 mcrs_minecraft_engine_channel.workspace = true

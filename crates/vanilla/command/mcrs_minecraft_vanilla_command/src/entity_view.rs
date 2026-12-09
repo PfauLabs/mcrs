@@ -1,8 +1,9 @@
 use bevy_ecs::entity::Entity;
 use bevy_math::DVec3;
 use mcrs_minecraft_command_argument_vanilla::{Candidate, EntityBounds};
-use mcrs_minecraft_command_context::{CommandTargets, PlayerEntry, SourceState};
+use mcrs_minecraft_command_context::{CommandTargets, PlayerEntry};
 use mcrs_minecraft_core::Look;
+use mcrs_minecraft_engine_channel::SourceState;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_protocol::uuid::Uuid;
@@ -46,7 +47,10 @@ impl EntityView<'_> {
 
     pub(crate) fn dimension_label(&self, targets: &CommandTargets, here: Entity) -> Entity {
         match self {
-            Self::Player(player) => targets.label_of(player.dimension).unwrap_or(here),
+            Self::Player(player) => targets
+                .dimensions
+                .get(player.dimension)
+                .map_or(here, |entry| entry.label),
             Self::Mob { .. } => here,
         }
     }

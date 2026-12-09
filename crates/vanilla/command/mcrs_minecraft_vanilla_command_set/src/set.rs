@@ -150,7 +150,10 @@ impl Lookup for VanillaWorld<'_, '_> {
     }
 
     fn player_names(&self) -> impl Iterator<Item = &str> {
-        self.targets.players().map(|player| player.name.as_str())
+        self.targets
+            .players
+            .iter()
+            .map(|player| player.name.as_str())
     }
 
     fn banned_names(&self) -> impl Iterator<Item = &str> {
@@ -164,7 +167,7 @@ impl Lookup for VanillaWorld<'_, '_> {
 
     fn dimensions(&self) -> impl Iterator<Item = &str> {
         self.targets
-            .dimensions()
+            .dimensions
             .iter()
             .map(|dimension| dimension.key.as_str())
     }

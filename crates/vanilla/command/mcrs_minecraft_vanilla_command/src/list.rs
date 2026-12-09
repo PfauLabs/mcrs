@@ -1,10 +1,8 @@
 use bevy_app::SubApp;
 use bevy_ecs::prelude::*;
 use mcrs_command_graph::{BuildError, NodeId};
-use mcrs_minecraft_command_context::{
-    CommandRegistrar, CommandResult, CommandTargets, PlayerEntry,
-};
-use mcrs_minecraft_command_effects::{Call, CommandOutput, Feedback};
+use mcrs_minecraft_command_context::{CommandResult, CommandTargets, PlayerEntry};
+use mcrs_minecraft_command_effects::{Call, CommandOutput, CommandRegistrar, Feedback};
 use mcrs_minecraft_engine_server::login::JoinLimits;
 use mcrs_minecraft_engine_world::DimensionBuild;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
@@ -88,7 +86,7 @@ pub(crate) fn run(
     limits: Option<Res<JoinLimits>>,
     mut output: CommandOutput,
 ) -> CommandResult {
-    let count = i32::try_from(targets.player_count()).unwrap_or(i32::MAX);
+    let count = i32::try_from(targets.players.iter().len()).unwrap_or(i32::MAX);
     let limit = limits
         .map_or(JoinLimits::default(), |limits| *limits)
         .max_players;
@@ -100,7 +98,7 @@ pub(crate) fn run(
             vec![
                 TranslateArg::from(count),
                 TranslateArg::from(limit),
-                TranslateArg::Text(name_list(targets.players(), call.branch)),
+                TranslateArg::Text(name_list(targets.players.iter(), call.branch)),
             ],
         ),
         Feedback::Source,

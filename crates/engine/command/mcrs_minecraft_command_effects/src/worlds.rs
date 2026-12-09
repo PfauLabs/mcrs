@@ -43,12 +43,15 @@ impl<'w> Worlds<'w> {
     ) -> Result<(), PlayerChangeError> {
         let to = self
             .targets
-            .key_of(destination)
+            .dimensions
+            .get(destination)
             .ok_or(PlayerChangeError::NoDimension)?
+            .key
             .clone();
         let entry = self
             .targets
-            .player_mut(player)
+            .players
+            .get_mut(player)
             .ok_or(PlayerChangeError::NotOnline)?;
         entry.dimension = destination;
         entry.transform = arrival.transform;
@@ -69,7 +72,8 @@ impl<'w> Worlds<'w> {
     ) -> Result<(), PlayerChangeError> {
         let entry = self
             .targets
-            .player_mut(player)
+            .players
+            .get_mut(player)
             .ok_or(PlayerChangeError::NotOnline)?;
         entry.mode = mode;
         if let Some(entity) = entry.entity {

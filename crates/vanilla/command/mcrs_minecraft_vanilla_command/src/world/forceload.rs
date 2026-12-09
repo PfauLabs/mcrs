@@ -1,9 +1,9 @@
 use bevy_ecs::prelude::*;
 use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
 use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
-use mcrs_minecraft_command_context::{CommandFailure, CommandRegistrar, CommandResult};
+use mcrs_minecraft_command_context::{CommandFailure, CommandResult};
 use mcrs_minecraft_command_coordinate::{ColumnCoordinates, ColumnPosArgument};
-use mcrs_minecraft_command_effects::{Call, CommandOutput, Feedback};
+use mcrs_minecraft_command_effects::{Call, CommandOutput, CommandRegistrar, Feedback};
 use mcrs_minecraft_engine_column_lifecycle::ColumnLoading;
 use mcrs_minecraft_engine_player_state::MAX_XZ_BLOCKS;
 use mcrs_minecraft_text::{IntoText, Text, TranslateArg};
@@ -144,11 +144,13 @@ pub(crate) fn run(
     mut output: CommandOutput,
 ) -> CommandResult {
     let command = call.command;
-    let source = context.source(&call.invocation)?;
+    let source = context.source(&call.invocation.source)?;
     let dimension = TranslateArg::Text(
         context
             .targets()
-            .dimension_labelled(call.invocation.source.dimension)
+            .dimensions
+            .index_of(call.invocation.source.dimension)
+            .and_then(|index| context.targets().dimensions.get(index))
             .map(|entry| entry.key.location().to_string())
             .unwrap_or_default()
             .into_text(),

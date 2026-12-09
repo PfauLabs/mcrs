@@ -176,8 +176,8 @@ Thus each witness of this RFD is a production crate, by the tests of RFD 14.
 | `engine_edge` (27) | `engine_bridge` (new) | 11 | `crates/engine/host` | 5 |
 | | `engine_edge` | 15 | `crates/engine/host` | 5 |
 | `command_engine` (30) | `command_context` (new) | 14 | `crates/engine/command` | 5 |
-| | `command_effects` (new) | 8 | `crates/engine/command` | 5 |
-| | `command_engine` | 9 | `crates/engine/command` | 5 |
+| | `command_effects` (new) | 11 | `crates/engine/command` | 5 |
+| | `command_engine` | 11 | `crates/engine/command` | 5 |
 
 Each count includes `lib.rs`. The directories after the cuts: `crates/engine/core` 12,
 `crates/engine/host` 7, `crates/engine/command` 3, `crates/engine/entity` 9.
@@ -369,49 +369,120 @@ and `system_chat`. They move down to `engine_bus`, beside `to` and `send_own_ent
 manifest. It stops paying for `command_engine` and `engine_host`. The author did not measure which
 other crates leave its tree.
 
-**`command_context`** holds what the definition of a command names: `context`, `command_set`,
-`command_targets`, `dimension_entry`, `player_entry`, `source_state`, `command_failure`,
-`invocation`, `modified`, `handlers`, `registrar`, `running_command`, `command_tree`.
+**`command_context`** holds what a command handler reads while it runs: `context`,
+`command_set`, `command_targets`, `dimension_targets`, `player_targets`, `dimension_entry`,
+`player_entry`, `command_failure`, `invocation`, `modified`, `handler`, `running_command`,
+`command_tree`.
 
-**`command_effects`** holds what a handler does to the server: `app_commands`, `call`,
+**`command_effects`** holds what a command plugin adds to the app and what its handler does to
+the server: `app_commands`, `call`, `registrar`, `command_tree_builder`, `handlers`,
 `command_output`, `command_outbox`, `effect_queue`, `operator_broadcast`, `worlds`. It depends
 on `command_context`.
 
 **`command_engine`** keeps the pass and its plugin: `plugin`, `pass`, `executor`, `parse_line`,
-`command_queue`, `command_event`, `command_limits`, `answer_suggestion`. It depends on both.
+`player_source`, `command_queue`, `command_event`, `command_limits`, `answer_suggestion`,
+`command_tree_packets`. It depends on both.
 
 The system `send_command_tree` leaves `command_tree.rs` for `plugin.rs` of `command_engine`. Only
 that plugin registers the system, and the crate that registers a system owns it.
 
-A type that another crate builds gets a constructor or a method in its own crate. These items
-become public in the cut:
+#### The line between the three crates
 
-| Crate | Item | Kind |
+The first build of this cut put the registration on both sides of a boundary. The registrar and
+the tree builder were in `command_context`, and `AppCommandsExt` was in `command_effects`. Thus
+5 items became public for `command_effects` only: `CommandTreeBuilder::register`,
+`Registration`, `Modifiers`, `HandlerKey` and `Handlers::insert`. The lint `shallow-module`
+reported `command_context`:
+it showed 32 of its 50 functions. The lint did not see 7 more functions that another crate
+calls. This section counts the real callers, not the callers that the lint sees.
+
+The cut follows one rule: an item goes to the lowest crate that holds all its readers.
+
+- **The registration is one unit, and it is in `command_effects`.** Each crate that names
+  `CommandRegistrar` also names `AppCommandsExt`: `vanilla_command`, `vanilla_access` and the
+  tests of `mcrs_minecraft_server`. `vanilla_command_set` names neither. Thus `registrar.rs`,
+  `CommandTreeBuilder` and the handler tables move to `command_effects`, beside
+  `app_commands.rs`. The 5 items are private to that crate again.
+- **`Handler` stays in `command_context`.** The tree and the running command hold it. The
+  registrar builds it, so it gets the constructor `Handler::new` and three getters. The handler
+  tables answer `Handlers::system(handler)`. `Handler::system_in` and
+  `Handler::runs_in_any_world` go.
+- **An item with readers only in the pass is in `command_engine`.** `CommandTreePackets`,
+  `player_source` and `PlayerLevels` move there and become private. `level_of` goes into
+  `player_source`, its one caller. `dimension_position` goes: the table answers `index_of`, and
+  the pass searches its own buffer before it fills the table.
+- **No foreign re-export.** `command_context` does not re-export `SourceState`. A caller imports
+  it from `engine_channel`.
+- **One way to do one thing.** `CommandContext::source` takes a `SourceState`.
+  `CommandContext::source_of` goes. `CommandContext::graph` goes: the pass reads the resource
+  `CommandTree`. `CommandTargets::player_count` goes: the iterator of the players has a length.
+- **`CommandTargets` is two tables.** One type had 12 functions for two different sets of keys.
+  `DimensionTargets` answers by index, by label and by name. `PlayerTargets` answers by session
+  and by name. `CommandTargets` holds the two tables as public fields and has no function. It
+  stays one resource, because it is one snapshot with one owner: the pass fills it, takes it out
+  of the world and lends it to `Worlds`. Two resources are the alternative. They cost one more
+  accessor on `CommandContext` and one more loan to `Worlds`, and they give no reader a smaller
+  dependency. A getter that returns the slice of the dimensions is not a solution: 6 callers
+  then search or index the slice, and the lint `field-leak` reports it. The lookups stay
+  methods of the table.
+
+These functions have a caller in another crate after the cut. No list is longer than 7. Four
+lists hold exactly 7 (see "Open questions").
+
+| Crate | Type | Functions |
 |---|---|---|
-| `command_context` | `CommandTree::new`, `CommandTreePackets::new`, `Invocation::new` | constructor |
-| `command_context` | `CommandTreeBuilder` with `Default`, `freeze` and `register` | type, methods |
-| `command_context` | `Registration` (`handles`, `key`, `runs`, `modifies`), `Modifiers`, `RegistrationError` | plain data, enum, error |
-| `command_context` | `HandlerKey`, `Handlers` with `insert`, `CommandHandlers`, `ModifierHandlers` | type, method, aliases |
-| `command_context` | `Handler::runs_in_any_world`, `Handler::system_in`, `CommandFailure::text` | method |
-| `command_context` | `CommandContext::source_of`, `CommandContext::graph` | method |
-| `command_context` | `CommandTargets::key_of`, `player_mut`, `rebuild`; `dimension_position` | method, function |
-| `command_context` | `PlayerLevels`, `player_source` | alias, function |
-| `command_context` | `RunningCommand` (`line`, `chain`) | plain data |
-| `command_effects` | `Worlds::new` | constructor |
-| `command_effects` | `CommandOutbox` (`effects`, `packets`, `broadcasts`, `forked`), `ApplyNext` | plain data, alias |
+| `command_context` | `CommandContext` | `arg`, `opt`, `source`, `lookup`, `targets`, `line` |
+| `command_context` | `DimensionTargets` | `iter`, `get`, `index_of`, `named`, `rebuild` |
+| `command_context` | `PlayerTargets` | `iter`, `get`, `get_mut`, `named`, `rebuild` |
+| `command_context` | `CommandFailure` | `translate`, `failed`, `text` |
+| `command_context` | `Handler` | `new`, `command`, `branch`, `world` |
+| `command_context` | `CommandTree` | `new`, `graph` |
+| `command_context` | `Invocation` | `new`, `stage` |
+| `command_effects` | `AppCommandsExt` | `add_command`, `add_modifying_command`, `add_command_effect` |
+| `command_effects` | `CommandRegistrar` | `literal`, `arg` |
+| `command_effects` | `NodeRef` | `requires`, `runs`, `redirect`, `modify`, `fork`, `in_any_world`, `id` |
+| `command_effects` | `CommandOutput` | `send`, `tell`, `success`, `fork`, `effect` |
+| `command_effects` | `Worlds` | `new`, `targets`, `world_mut`, `teleport`, `set_game_mode`, `edit_clock` |
+| `command_effects` | `CommandTreeBuilder` | `freeze` |
+| `command_effects` | `Handlers` | `system` |
+| `command_engine` | `CommandPlugin` | `new` |
 
-`RegistrationError` moves from `app_commands.rs` to `registrar.rs`, because
-`CommandTreeBuilder::register` returns it.
+`RunningCommand`, `CommandOutbox` and `CommandTargets` are plain data with public fields. Each
+is a resource that its plugin makes with `Default`.
+
+`RegistrationError` is in `registrar.rs`, because `CommandTreeBuilder::register` returns it.
+
+#### `mcrs_command_graph`
+
+The lint also reports `mcrs_command_graph`: `GraphBuilder` shows 8 functions. The finding is old.
+A type annotation in the old `plugin.rs` hid one call from the lint.
+
+`GraphBuilder::order_children` goes. `GraphBuilder::freeze` takes the order of the children of
+the root. This changes the method that RFD 29 added.
+
+- An order is correct only when the node has all its children. A call before a later
+  registration leaves the new child out of the order. `freeze` is the one point where the list
+  is complete.
+- The method had one caller. That caller gave the root and called `freeze` in the next line.
+- A caller that has no order gives an empty list.
+
+`GraphBuilder` then shows 7 functions: `new`, `literal`, `argument`, `executes`, `redirect`,
+`link`, `freeze`. `Graph` shows 6: `node`, `node_count`, `nodes`, `followed_redirect`,
+`argument`, `short_usage`.
+
+#### The witnesses
 
 | Pair | Witness |
 |---|---|
 | `command_context` below `command_effects` | `vanilla_command_set` names `CommandContext`, `CommandSet`, `CommandTargets`, `CommandFailure` only |
 | `command_context` below `command_engine` | `vanilla_command_set` |
-| `command_effects` below `command_engine` | `vanilla_command` names no item of the pass; `mcrs_minecraft_server` adds `CommandPlugin` |
+| `command_effects` below `command_engine` | `vanilla_command` and `vanilla_access` name no item of the pass; `mcrs_minecraft_server` adds `CommandPlugin` |
 
 In each pair the witness stops paying for the sibling crate only. No external dependency leaves
-a tree. The cut passes determinations 13 and 15 of RFD 14. The maintainer decides if that is
-enough (see "Open questions").
+a tree. The manifest of `command_context` loses `engine_bus`, `engine_shared`, `protocol_game`,
+`bytes` and `thiserror`. Each stays in its stand-alone tree through another dependency
+(measured: 355 lines). The cut passes determinations 13 and 15 of RFD 14. The maintainer decides
+if that is enough (see "Open questions").
 
 ### The checks
 
@@ -477,10 +548,11 @@ behaviour. A step removes the line of its crate from `.deslop-please.allow`.
    `command_engine`, `engine_server` and `engine_edge`).
 6. **`command_engine`.** After step 5. Crates: `command_engine`, the 2 new crates,
    `engine_bus`, `chat_server`, `vanilla_command`, `vanilla_command_set`,
-   `mcrs_minecraft_server`. Files: `system_message.rs` to `engine_bus`; 13 to the context; 7 to
-   the effects. Entries: 30, then 9, 14 and 8; `engine_bus` 9. Witness pairs: the table of
-   "`command_engine`". Conflicts: step 7 (the manifests of `vanilla_command` and
-   `mcrs_minecraft_server`).
+   `mcrs_minecraft_server`, `vanilla_access`, and `mcrs_command_graph` with the tests of its
+   users. Files: `system_message.rs` to `engine_bus`; 13 to the context; 10 to the effects.
+   Entries: 30, then 11, 14 and 11; `engine_bus` 9. The step also changes
+   `GraphBuilder::freeze`. Witness pairs: the table of "`command_engine`". Conflicts: step 7
+   (the manifests of `vanilla_command` and `mcrs_minecraft_server`).
 7. **`engine_server`.** After step 5. Crates: `engine_server`, `engine_login`,
    `vanilla_command`, `mcrs_minecraft_server`, `client`. Files: 8 to `engine_login`. Entries:
    20, then 12 and 9. Witness: `vanilla_command`. Conflicts: steps 6 and 8.
@@ -563,6 +635,16 @@ time, as `AGENTS.md` says.
    `engine_world`, which has 23 entries and its own line in the baseline. The file moves again
    when RFD 7 cuts `engine_world`.
 
+8. **The lists of `command_engine` that hold exactly 7.** `command_context` shows 7 types,
+   `command_effects` shows 7 types, `NodeRef` shows 7 functions and `GraphBuilder` shows 7
+   functions. One more public function with a caller in another crate brings a
+   `shallow-module` finding back. The cut has no margin.
+9. **The name `command_effects`.** The crate now holds the registration and the effects. Does
+   it need a name that covers both?
+10. **A record that another crate builds.** `pass.rs` builds `PlayerEntry` and `DimensionEntry`
+    by literal, and they have public fields only. Does the constructor rule apply to such a
+    record? With two constructors `command_context` shows 9 types.
+
 ## What would reopen this
 
 - A step finds an edge that the search of `crate::` paths did not see, for example through a
@@ -606,3 +688,12 @@ baseline got a `shallow-module` line for `replication`, and 30 items became `pub
 follows the reader of a value: the four files that only the edge reads go to the codec, and
 `Pose` gets a file in `replication`. Step 4, the table of the crates and open question 3 have
 the new text, and step 10 is new. The delegate proved the layout on the base `68ce534dc`.
+
+2026-12-09: the delegate of the maintainer changed the cut of `command_engine`. An implementer
+built the first cut. It put the registrar and the tree builder in `command_context` and their
+only caller in `command_effects`. The lint baseline got two `shallow-module` lines, for
+`command_context` and for `mcrs_command_graph`. The new line follows the reader of an item: the
+registration is one unit in `command_effects`, the items of the pass are in `command_engine`,
+and `CommandTargets` is two tables. `GraphBuilder::freeze` takes the order of the root. The
+section "`command_engine`", the table of the crates and step 6 have the new text. The delegate
+proved the layout on the base `cda2515de`: the lint reports 32 findings, and no line is new.

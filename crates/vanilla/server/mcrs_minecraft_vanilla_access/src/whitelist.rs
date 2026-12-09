@@ -2,10 +2,10 @@ use bevy_ecs::prelude::*;
 use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
 use mcrs_command_reader::StringArgument;
 use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
-use mcrs_minecraft_command_context::{
-    CommandFailure, CommandRegistrar, CommandResult, CommandTargets,
+use mcrs_minecraft_command_context::{CommandFailure, CommandResult, CommandTargets};
+use mcrs_minecraft_command_effects::{
+    Call, CommandOutput, CommandRegistrar, EffectQueue, Feedback, Worlds,
 };
-use mcrs_minecraft_command_effects::{Call, CommandOutput, EffectQueue, Feedback, Worlds};
 use mcrs_minecraft_engine_access::{EditWhitelist, Whitelist, WhitelistEntry};
 use mcrs_minecraft_engine_channel::edit_whitelist;
 use mcrs_minecraft_text::{IntoText, Text};
@@ -62,7 +62,7 @@ pub(crate) fn apply(worlds: &mut Worlds, edit: EditWhitelist) {
 }
 
 fn profile(targets: &CommandTargets, name: &str) -> WhitelistEntry {
-    let online = targets.player_named(name);
+    let online = targets.players.named(name);
     match online {
         Some(player) => WhitelistEntry {
             uuid: player.uuid,

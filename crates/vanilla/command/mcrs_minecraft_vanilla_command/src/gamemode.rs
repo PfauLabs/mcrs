@@ -4,8 +4,10 @@ use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
 use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
 use mcrs_minecraft_command_argument::GameModeArgument;
 use mcrs_minecraft_command_argument_vanilla::EntityArgument;
-use mcrs_minecraft_command_context::{CommandRegistrar, CommandResult};
-use mcrs_minecraft_command_effects::{Call, CommandOutput, EffectQueue, Feedback, Worlds};
+use mcrs_minecraft_command_context::CommandResult;
+use mcrs_minecraft_command_effects::{
+    Call, CommandOutput, CommandRegistrar, EffectQueue, Feedback, Worlds,
+};
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_text::{IntoText, Text};

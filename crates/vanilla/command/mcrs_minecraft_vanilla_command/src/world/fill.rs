@@ -5,10 +5,10 @@ use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
 use mcrs_minecraft_command_argument_vanilla::BlockStateArgument;
 use mcrs_minecraft_command_context::{
-    CommandContext, CommandFailure, CommandRegistrar, CommandResult, CommandSet, Invocation,
+    CommandContext, CommandFailure, CommandResult, CommandSet, Invocation,
 };
 use mcrs_minecraft_command_coordinate::{BlockPosArgument, Coordinates, block_floor};
-use mcrs_minecraft_command_effects::{Call, CommandOutput, Feedback};
+use mcrs_minecraft_command_effects::{Call, CommandOutput, CommandRegistrar, Feedback};
 use mcrs_minecraft_engine_block_update::BlockSetRequest;
 use mcrs_minecraft_engine_channel::{CommandHandoff, DimMail};
 use mcrs_minecraft_engine_dimension::{DimensionLabel, GameRules};
@@ -150,7 +150,7 @@ pub(crate) fn run(
         label,
     } = world;
     let command = call.command;
-    let source = context.source(&call.invocation)?;
+    let source = context.source(&call.invocation.source)?;
     let corner = |handle: ArgumentHandle<BlockPosArgument>| -> Result<BlockPos, CommandFailure> {
         let coordinates: Coordinates = context.arg(&call.invocation, handle)?;
         let [x, y, z] = block_floor(coordinates.position(

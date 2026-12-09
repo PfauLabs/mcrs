@@ -1,5 +1,5 @@
 use crate::command_failure::CommandFailure;
-use crate::source_state::SourceState;
+use mcrs_minecraft_engine_channel::SourceState;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Modified {

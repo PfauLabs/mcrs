@@ -13,12 +13,11 @@ use bevy_ecs::system::Res;
 use bevy_ecs::world::{Mut, World};
 use mcrs_command::{End, Limits, Resume, SourceLists, Stage};
 use mcrs_minecraft_command_context::{
-    CommandSet, CommandTargets, DimensionEntry, Handler, PlayerEntry, RunningCommand, SourceState,
-    dimension_position,
+    CommandSet, CommandTargets, DimensionEntry, Handler, PlayerEntry, RunningCommand,
 };
 use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
-use mcrs_minecraft_engine_channel::{CommandHandoff, DimMail, ForeignPlayers};
+use mcrs_minecraft_engine_channel::{CommandHandoff, DimMail, ForeignPlayers, SourceState};
 use mcrs_minecraft_engine_dimension::DimensionLabel;
 use mcrs_minecraft_engine_dimensions::RunningDimensions;
 use mcrs_minecraft_engine_entity::{Player, Transform};
@@ -166,7 +165,7 @@ impl Run<'_> {
         let entity = self
             .world
             .get_resource::<CommandTargets>()
-            .and_then(|targets| targets.player(player))
+            .and_then(|targets| targets.players.get(player))
             .and_then(|entry| entry.entity);
         let Some(entity) = entity else {
             return line;
@@ -300,7 +299,8 @@ fn collect_targets(world: &mut World, buffers: &mut PassBuffers, here: Entity) {
     };
     collect_dimensions(world, &mut buffers.dimension_entries);
     let dimensions = &buffers.dimension_entries;
-    let own = dimension_position(dimensions, here);
+    let index_of = |label| dimensions.iter().position(|entry| entry.label == label);
+    let own = index_of(here);
     let players = buffers
         .players
         .get_or_insert_with(|| world.query_filtered::<PlayerRow, With<Player>>());
@@ -328,7 +328,7 @@ fn collect_targets(world: &mut World, buffers: &mut PassBuffers, here: Entity) {
     }
     if let Some(foreign) = world.get_resource::<ForeignPlayers>() {
         for row in foreign.rows() {
-            let Some(dimension) = dimension_position(dimensions, row.dim) else {
+            let Some(dimension) = index_of(row.dim) else {
                 continue;
             };
             buffers.player_entries.push(PlayerEntry {
@@ -344,10 +344,10 @@ fn collect_targets(world: &mut World, buffers: &mut PassBuffers, here: Entity) {
             });
         }
     }
-    targets.rebuild(
-        buffers.dimension_entries.drain(..),
-        buffers.player_entries.drain(..),
-    );
+    targets
+        .dimensions
+        .rebuild(buffers.dimension_entries.drain(..));
+    targets.players.rebuild(buffers.player_entries.drain(..));
     world.insert_resource(targets);
 }
 
