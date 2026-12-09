@@ -133,7 +133,11 @@ fn checks_running(guard: Res<LightGuard>) -> bool {
     !guard.running.is_empty()
 }
 
-fn collect(mut guard: ResMut<LightGuard>, mut finished: Local<Vec<Report>>) {
+fn collect(
+    mut guard: ResMut<LightGuard>,
+    mut finished: Local<Vec<Report>>,
+    mut exit: MessageWriter<AppExit>,
+) {
     let mut running = std::mem::take(&mut guard.running);
     running.retain_mut(|task| match check_ready(task) {
         Some(report) => {
@@ -170,8 +174,10 @@ fn collect(mut guard: ResMut<LightGuard>, mut finished: Local<Vec<Report>>) {
         if guard.level != Guard::Panic {
             continue;
         }
-        let first = &report.faults[0];
-        panic!(
+        let Some(first) = report.faults.first() else {
+            continue;
+        };
+        error!(
             "light guard: column {},{} carries sky light that cannot be a fixed point: \
              air at {} is {} while the air at {} is {} — one step apart, so they may differ \
              by at most one ({} faults in this column)",
@@ -183,6 +189,7 @@ fn collect(mut guard: ResMut<LightGuard>, mut finished: Local<Vec<Report>>) {
             first.neighbour_sky,
             report.faults.len(),
         );
+        exit.write(AppExit::error());
     }
 }
 

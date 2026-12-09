@@ -91,7 +91,7 @@ Do not set the variables in this section for normal play. They change on purpose
 | `MCRS_MONITOR` | fastest display with `dev`, primary otherwise | Native, `dev` only. `primary` keeps the window on the primary display; other values select the display with the highest refresh rate. |
 | `MCRS_CENSUS` | none | `dev` only. Seconds between lines that count traced columns by stage. |
 | `MCRS_TRACY_PREVIEW` | off | Requires `dev` and `telemetry-tracy`. Streams frame images to Tracy at the cost of a readback per frame. |
-| `MCRS_CHUNK_GUARD`, `MCRS_LIGHT_GUARD` | off | Native, `dev` only. The chunk guard checks the player's column; the light guard checks sky-light differences between adjacent air cells in loaded columns with loaded neighbors. `warn` logs failures, `0` disables the check, and any other value panics on a failure. |
+| `MCRS_CHUNK_GUARD`, `MCRS_LIGHT_GUARD` | off | Native, `dev` only. The chunk guard checks the player's column; the light guard checks sky-light differences between adjacent air cells in loaded columns with loaded neighbors. `warn` logs failures, `0` disables the check, and any other value ends the client with an error on a failure. |
 | `MCRS_GPUTRACE` | none | macOS, `dev` only. Path for a GPU trace capture. |
 | `MCRS_RASTER` | none | `dev` only. Fraction above 0 and at most 1 for the raster pass. A bad value logs a message and is ignored. |
 | `MCRS_DRAWS` | all | `dev` only. Comma list of draw numbers to keep; invalid entries log a message and are skipped. |

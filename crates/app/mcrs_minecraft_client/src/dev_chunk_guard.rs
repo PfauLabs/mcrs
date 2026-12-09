@@ -32,6 +32,7 @@ fn check(
     mut guard: ResMut<ChunkGuard>,
     store: Option<Res<ColumnStore>>,
     camera: Single<&PhysicsTransform, With<Player>>,
+    mut exit: MessageWriter<AppExit>,
 ) {
     let Some(store) = store else {
         return;
@@ -66,12 +67,13 @@ fn check(
         "the player is standing in a column the client does not hold"
     );
     if guard.level == Guard::Panic {
-        panic!(
+        error!(
             "chunk guard: the player is at {feet:?}, in column {},{}, which the client does \
              not hold ({} columns resident) — the camera has outrun the loader",
             column.x,
             column.z,
             store.len(),
         );
+        exit.write(AppExit::error());
     }
 }

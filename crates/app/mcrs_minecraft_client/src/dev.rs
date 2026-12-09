@@ -59,15 +59,17 @@ impl Plugin for DevPlugin {
             if let Some(level) = knobs.chunk_guard {
                 app.add_plugins(crate::dev_chunk_guard::ChunkGuardPlugin { level });
             }
-            if knobs.hot_clocks {
-                std::thread::Builder::new()
-                    .name("hot clocks".into())
-                    .spawn(|| {
-                        loop {
-                            std::hint::spin_loop();
-                        }
-                    })
-                    .expect("a thread");
+            if knobs.hot_clocks
+                && let Err(error) =
+                    std::thread::Builder::new()
+                        .name("hot clocks".into())
+                        .spawn(|| {
+                            loop {
+                                std::hint::spin_loop();
+                            }
+                        })
+            {
+                error!("the hot clocks thread does not start, the client runs without it: {error}");
             }
             if !knobs.monitor_primary {
                 app.add_systems(PostStartup, place_window);
