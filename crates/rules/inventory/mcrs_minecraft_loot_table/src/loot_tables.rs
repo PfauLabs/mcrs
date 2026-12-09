@@ -2,10 +2,12 @@ use core::fmt;
 
 use mcrs_minecraft_block::definition::LootId;
 use mcrs_minecraft_item_stack::ItemStack;
-use mcrs_minecraft_loot::registry_keys::LootTable;
+use mcrs_minecraft_loot::registry_keys::{LootTable, NamedItemModifier};
 use mcrs_minecraft_loot_condition::{
-    ContextParam, ContextParams, LootContext, LootWorld, NamedEntries,
+    ConditionEvaluation, ContextParam, ContextParams, LootContext, LootInputs, LootWorld,
+    NamedEntries,
 };
+use mcrs_minecraft_predicate::PredicateScratch;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
 use mcrs_minecraft_resource_id::Id;
@@ -13,6 +15,7 @@ use mcrs_minecraft_resource_id::Id;
 use crate::item_rules::ItemRules;
 use crate::keyed_seed::{self, KeyedSeed};
 use crate::loot_scratch::LootScratch;
+use crate::predicate_ref::PredicateRef;
 use crate::table::{Evaluation, Table};
 
 #[derive(Debug, Clone)]
@@ -53,6 +56,45 @@ impl LootTables {
     #[must_use]
     pub fn reads(&self) -> &[ContextParams] {
         &self.reads
+    }
+
+    #[must_use]
+    pub fn table_reads(&self, id: Id<LootTable>) -> Option<ContextParams> {
+        self.reads
+            .get(id.index())
+            .filter(|_| id.index() < self.named)
+            .copied()
+    }
+
+    #[must_use]
+    pub fn modifier_reads(&self, id: Id<NamedItemModifier>) -> Option<ContextParams> {
+        self.named
+            .checked_add(id.index())
+            .and_then(|index| self.reads.get(index))
+            .copied()
+    }
+
+    pub fn test_predicate<E: Copy, W: LootWorld<E>, R: Random>(
+        &self,
+        predicate: PredicateRef<'_>,
+        context: &LootContext<'_, E>,
+        world: &W,
+        random: &mut R,
+        scratch: &mut PredicateScratch,
+    ) -> Option<bool> {
+        match predicate {
+            PredicateRef::Named(id) => self
+                .entries
+                .test_predicate(id, context, world, random, scratch),
+            PredicateRef::Baked(condition) => {
+                let inputs = LootInputs {
+                    named: &self.entries,
+                    context,
+                    world,
+                };
+                Some(ConditionEvaluation::new(inputs, random, scratch).test(condition))
+            }
+        }
     }
 
     #[must_use]

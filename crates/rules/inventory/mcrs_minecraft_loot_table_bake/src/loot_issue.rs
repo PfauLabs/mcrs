@@ -1,7 +1,8 @@
 use core::fmt;
 
 use mcrs_minecraft_item_stack::SavedError;
-use mcrs_minecraft_loot_condition::ParamNotAllowed;
+use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
+use mcrs_minecraft_loot_condition::{ContextParams, ParamNotAllowed};
 use mcrs_minecraft_loot_condition_bake::{ConditionProblem, LootRegistriesMissing};
 use mcrs_minecraft_resource::ResourceLocationBuf;
 
@@ -57,6 +58,17 @@ impl fmt::Display for LootRejection {
             LootRejection::NotAllowed { path, problem } => write!(f, "{path}: {problem}"),
             LootRejection::Unresolved { path, problem } => write!(f, "{path}: {problem}"),
         }
+    }
+}
+
+impl LootRejection {
+    pub(crate) fn check(reads: ContextParams, key_set: ContextKeySet) -> Result<(), Self> {
+        reads
+            .check(key_set)
+            .map_err(|problem| LootRejection::NotAllowed {
+                path: String::new(),
+                problem,
+            })
     }
 }
 
