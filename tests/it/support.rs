@@ -6,6 +6,7 @@ use bevy_ecs::message::MessageWriter;
 use mcrs_minecraft_biome_file::BiomeFile;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_client_column::Columns;
+use mcrs_minecraft_client_world::client_player_plugin::ClientPlayerPlugin;
 use mcrs_minecraft_client_world::column_cache_plugin::ColumnCachePlugin;
 use mcrs_minecraft_client_world::column_store::ColumnStore;
 use mcrs_minecraft_client_world::game_packets::GAME_CLIENTBOUND;
@@ -57,7 +58,11 @@ pub fn joining_client(server: SocketAddr, view_distance: u8) -> App {
         holds_vanilla_pack: true,
         play: Some(GAME_CLIENTBOUND),
     });
-    client.add_plugins((ColumnCachePlugin::default(), PlayerViewPlugin));
+    client.add_plugins((
+        ColumnCachePlugin::default(),
+        PlayerViewPlugin,
+        ClientPlayerPlugin,
+    ));
     add_client_registries(&mut client);
     client.finish();
     client.cleanup();
