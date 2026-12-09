@@ -16,7 +16,6 @@ wide-directory crates/engine/host/mcrs_minecraft_engine_edge/src/
 wide-directory crates/engine/host/mcrs_minecraft_engine_server/src/
 wide-directory crates/engine/player/mcrs_minecraft_engine_item/src/
 wide-directory crates/engine/player/mcrs_minecraft_engine_player/src/
-wide-directory crates/engine/player/mcrs_minecraft_inventory_server/src/
 wide-directory crates/render/entity/mcrs_minecraft_entity_render/src/
 wide-directory crates/render/world/mcrs_minecraft_render/src/
 wide-directory crates/rules/inventory/mcrs_minecraft_loot_condition/src/

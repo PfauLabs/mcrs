@@ -32,7 +32,6 @@ use mcrs_minecraft_player_holders::PlayerHolders;
 
 use crate::InventoryInput;
 use crate::MenuSync;
-use crate::cursor_slot::cursor_slot;
 use crate::menu_queue::MenuQueue;
 
 pub(crate) struct ClickPlan {
@@ -176,7 +175,7 @@ fn plan_click(
             mode,
             selected: selected.0,
         },
-        cursor: cursor_slot(player_holders),
+        cursor: player_holders.cursor_slot(),
         request: RequestId {
             source,
             serial: RequestPurpose::Click.serial(),

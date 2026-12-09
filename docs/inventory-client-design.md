@@ -101,8 +101,9 @@ The layer numbers are those of `CLAUDE.md`. Each name has the prefix `mcrs_minec
 | `engine_inventory_click` | 4 | the driver of the click kernel: `MenuClicks`, `MenuClicker`, `MenuClickError`, `MenuDrag`, `MenuClickPlugin` |
 | `player_holders` | 5 | `PlayerHolders`, the vanilla slot policy, `PlayerHoldersPlugin` |
 | `vanilla_inventory` | 5 | the gameplay and the persistence of the server |
-| `inventory_server` | 5, edge | the server side of the Java exchange |
+| `inventory_server` | 5, edge | the server side of the Java exchange: the input messages applied as requests |
 | `inventory_server_decode` | 5, edge | the stock decode of the inventory packets of a client |
+| `inventory_server_sync` | 5, edge | the sync of the open menus of a player into packets |
 | `inventory_client` | 5, edge | the inventory packets of the server applied to the holders of the local player; no rendering |
 | `inventory_input` | 5 | the vocabulary of a click: `MenuInput`, `HandInput`, `InventoryClientSet` |
 | `inventory_predict` | 5, edge | the prediction of the clicks of the local player and the send of their packets |

@@ -8,7 +8,7 @@ use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_protocol_game::clientbound::ClientboundSetHeldSlot;
 use mcrs_minecraft_wire::VarInt;
 
-use crate::sent_selected::SentSelected;
+use mcrs_minecraft_inventory_server::SentSelected;
 
 pub(crate) fn sync_held_slot(
     mut players: Query<(&Owner, &Selected, &mut SentSelected), Changed<Selected>>,

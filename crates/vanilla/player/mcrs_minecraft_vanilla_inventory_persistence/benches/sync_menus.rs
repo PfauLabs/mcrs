@@ -16,6 +16,7 @@ use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_engine_shared::{PersistedRegistry, PersistedSnapshot};
 use mcrs_minecraft_inventory_server::InventoryServerPlugin;
 use mcrs_minecraft_inventory_server_decode::InventoryDecodePlugin;
+use mcrs_minecraft_inventory_server_sync::InventorySyncPlugin;
 use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_stack::ItemStack;
@@ -57,6 +58,7 @@ fn app(table: ItemTable, players: u64) -> App {
             VanillaInventoryPlugin,
             InventoryServerPlugin,
             InventoryDecodePlugin,
+            InventorySyncPlugin,
             InventoryPersistencePlugin,
         ));
     let world = app.world_mut();

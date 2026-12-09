@@ -7305,26 +7305,19 @@ dependencies = [
  "bevy_ecs",
  "mcrs_minecraft_container_click",
  "mcrs_minecraft_damage",
- "mcrs_minecraft_engine_bus",
  "mcrs_minecraft_engine_inventory_click",
  "mcrs_minecraft_engine_inventory_menu",
  "mcrs_minecraft_engine_item",
- "mcrs_minecraft_engine_session",
  "mcrs_minecraft_engine_tick",
  "mcrs_minecraft_game_mode",
- "mcrs_minecraft_game_registries",
  "mcrs_minecraft_inventory_click",
  "mcrs_minecraft_inventory_client_view",
  "mcrs_minecraft_inventory_menu",
  "mcrs_minecraft_inventory_player",
- "mcrs_minecraft_inventory_transaction",
  "mcrs_minecraft_item_component",
  "mcrs_minecraft_item_stack",
  "mcrs_minecraft_item_table",
  "mcrs_minecraft_player_holders",
- "mcrs_minecraft_protocol_game",
- "mcrs_minecraft_registries",
- "mcrs_minecraft_wire",
  "tracing",
 ]
 
@@ -7346,6 +7339,30 @@ dependencies = [
  "mcrs_minecraft_player_holders",
  "mcrs_minecraft_protocol_game",
  "mcrs_minecraft_registries",
+]
+
+[[package]]
+name = "mcrs_minecraft_inventory_server_sync"
+version = "0.5.8"
+dependencies = [
+ "bevy_app",
+ "bevy_ecs",
+ "mcrs_minecraft_engine_bus",
+ "mcrs_minecraft_engine_inventory_menu",
+ "mcrs_minecraft_engine_item",
+ "mcrs_minecraft_engine_session",
+ "mcrs_minecraft_engine_tick",
+ "mcrs_minecraft_game_registries",
+ "mcrs_minecraft_inventory_client_view",
+ "mcrs_minecraft_inventory_menu",
+ "mcrs_minecraft_inventory_server",
+ "mcrs_minecraft_item_stack",
+ "mcrs_minecraft_item_table",
+ "mcrs_minecraft_player_holders",
+ "mcrs_minecraft_protocol_game",
+ "mcrs_minecraft_registries",
+ "mcrs_minecraft_wire",
+ "tracing",
 ]
 
 [[package]]
@@ -8902,6 +8919,7 @@ dependencies = [
  "mcrs_minecraft_inventory_menu",
  "mcrs_minecraft_inventory_server",
  "mcrs_minecraft_inventory_server_decode",
+ "mcrs_minecraft_inventory_server_sync",
  "mcrs_minecraft_item",
  "mcrs_minecraft_item_component",
  "mcrs_minecraft_item_entity",
@@ -9494,6 +9512,7 @@ dependencies = [
  "mcrs_minecraft_inventory_player",
  "mcrs_minecraft_inventory_server",
  "mcrs_minecraft_inventory_server_decode",
+ "mcrs_minecraft_inventory_server_sync",
  "mcrs_minecraft_inventory_transaction",
  "mcrs_minecraft_item_component",
  "mcrs_minecraft_item_entity",

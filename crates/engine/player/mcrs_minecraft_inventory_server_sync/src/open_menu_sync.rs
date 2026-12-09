@@ -1,3 +1,4 @@
+use alloc::vec::Vec;
 use bevy_ecs::component::Component;
 use bevy_ecs::message::MessageWriter;
 use bevy_ecs::observer::On;
@@ -18,13 +19,11 @@ use mcrs_minecraft_protocol_game::clientbound::ClientboundOpenScreen;
 use mcrs_minecraft_protocol_game::text::RawText;
 use mcrs_minecraft_wire::VarInt;
 
-use crate::MenuSync;
-use crate::creative_drops::CreativeDrops;
-use crate::cursor_slot::cursor_slot;
 use crate::full_sends::FullSends;
 use crate::menu_content::menu_content;
-use crate::menu_slots::MenuSlots;
 use crate::wire_names::WireNames;
+use mcrs_minecraft_inventory_server::MenuSlots;
+use mcrs_minecraft_inventory_server::MenuSync;
 use mcrs_minecraft_player_holders::PlayerHolders;
 
 const INVENTORY_CONTAINER_ID: u8 = 0;
@@ -71,7 +70,7 @@ pub(crate) fn open_menu_sync(
             commands.entity(menu).insert(sync);
             commands
                 .entity(viewer)
-                .insert_if_new((CreativeDrops::default(), LastContainerId::default()));
+                .insert_if_new(LastContainerId::default());
             if !sends.0.contains(&viewer) {
                 sends.0.push(viewer);
             }
@@ -97,7 +96,7 @@ pub(crate) fn open_menu_sync(
         let content = menu_content(
             &mut sync,
             MenuSlots { layout, parts },
-            player_holders.map(cursor_slot),
+            player_holders.map(PlayerHolders::cursor_slot),
             &holders,
             &mut stacks,
             &wire_names.names(),

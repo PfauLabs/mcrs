@@ -96,8 +96,9 @@ The layer numbers are those of `CLAUDE.md`. Each name has the prefix `mcrs_minec
 | `engine_item` | 4 | required | changed | stacks as entities, `SlotChanged`, `SlotPolicy`, gates, `RequestCheck`, request sources |
 | `player_holders` | 5 | required | new | the player holders, the vanilla slot policy of the player holders, the restore of their stacks |
 | `vanilla_inventory` | 5 | required | changed | gameplay: close, hand actions, creative, drops, persistence glue |
-| `inventory_server` | 5, edge | required | new | click to request, `MenuSync`, the sync, `set_held_slot` |
+| `inventory_server` | 5, edge | required | new | click to request, `MenuSync`, the sent selected slot |
 | `inventory_server_decode` | 5, edge | required | new | the stock decode of the inventory packets into `InventoryInput` |
+| `inventory_server_sync` | 5, edge | required | new | the sync of the open menus into packets, `set_held_slot` |
 
 Notes:
 
@@ -108,8 +109,11 @@ Dependency rules:
 
 - `vanilla_inventory` depends on no packet crate, no network crate, `inventory_click` or
   `inventory_client_view`. It builds and runs in a test app without them.
-- `inventory_server` depends on `vanilla_inventory` and the packet crates. Nothing
-  depends on `inventory_server` except an application.
+- `inventory_server` depends on no packet crate and no network crate. Only
+  `inventory_server_sync`, `inventory_server_decode` and an application depend on it.
+- `inventory_server_sync` depends on the packet crates and not on `inventory_server_decode`.
+- `inventory_server_decode` depends on the network crates. Nothing depends on it except an
+  application.
 - `inventory_menu` no longer names `Holder` of `inventory_player` in an entry. It keeps `EquipSlot` for a route.
 - `engine_item` knows no player, no menu and no edition.
 
@@ -273,22 +277,48 @@ the serial of `RequestId`.
 
 ```rust
 pub struct InventoryServerPlugin;
-pub enum InventoryServerSet { Sync }
 #[derive(Message)] #[non_exhaustive] pub enum InventoryInput { Click { .. }, Close { .. }, Hand { .. }, CreativeSet { .. }, SelectSlot { .. } }
 pub struct ClaimedSlot { pub index: u16, pub view: SlotView }
 #[derive(Component)] pub struct MenuSync { /* private */ }
 impl MenuSync {
+    pub fn new(container_id: u8, len: u16) -> Self;
     pub fn state_id(&self) -> StateId;
+    pub fn advance_state_id(&mut self) -> StateId;
     pub fn view(&self) -> &ClientView;
+    pub fn view_mut(&mut self) -> &mut ClientView;
     pub fn container_id(&self) -> u8;
+    pub fn close_origin(&self) -> CloseOrigin;
 }
+pub enum CloseOrigin { Server, Client }
+#[derive(Resource)] pub struct MenuQueue { pub content: Vec<Entity> }
+impl MenuQueue { pub fn settle(&mut self); }
+#[derive(Component)] pub struct SentSelected(pub u8);
+pub struct MenuSlots<'menu> { pub layout: &'menu MenuLayout, pub parts: &'menu MenuParts }
+impl MenuSlots<'_> { pub fn slot(&self, index: u16) -> Option<SlotRef>; }
 ```
+
+`inventory_server_sync`:
+
+```rust
+pub struct InventorySyncPlugin;
+pub enum InventoryServerSet { Sync }
+```
+
+`inventory_server_decode`:
+
+```rust
+pub struct InventoryDecodePlugin;
+```
+
+The sync reads `MenuSync`, `CloseOrigin`, `MenuQueue`, `SentSelected` and `MenuSlots` of
+`inventory_server`.
 
 | Name | Contract |
 |-|-|
-| `InventoryServerPlugin` | Applies each `InventoryInput` in `InventorySet::Input`, and syncs each open menu. |
+| `InventoryServerPlugin` | Applies each `InventoryInput` in `InventorySet::Input`. |
+| `InventorySyncPlugin` | In `inventory_server_sync`. Syncs each open menu and the held slot of each player in `InventoryServerSet::Sync`. |
 | `InventoryDecodePlugin` | In `inventory_server_decode`. Decodes the five inventory packets of a client into `InventoryInput`. A server that checks the packets itself does not add it. |
-| `InventoryServerSet::Sync` | The comparison and the packets. After `TickSet::Project`, before `TickSet::Output`. |
+| `InventoryServerSet::Sync` | In `inventory_server_sync`. The comparison and the packets. After `TickSet::Project`, before `TickSet::Output`. |
 | `InventoryInput` | One decoded inventory packet with its Java fields. It is today's `InventoryInput`. Read only for a user. |
 | `ClaimedSlot` | A field type of `InventoryInput::Click`: the menu entry and the client view that the click gives for it. |
 | `MenuSync` | A component of a menu: the state id, the client view and the container id of that menu. |

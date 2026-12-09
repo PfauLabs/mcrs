@@ -1,3 +1,4 @@
+use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::system::Commands;
 use bevy_ecs::system::InRef;
@@ -19,14 +20,35 @@ use mcrs_minecraft_item_table::ItemTable;
 
 use crate::InventoryInput;
 use crate::MenuSync;
-use crate::creative_drops::CreativeDrops;
 use crate::menu_slots::MenuSlots;
 use mcrs_minecraft_player_holders::InventoryActionKind;
 use mcrs_minecraft_player_holders::PlayerInventoryAction;
 
+const DROP_COST: u16 = 20;
+const DROP_LIMIT: u16 = 1480;
+
+#[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct CreativeDrops {
+    counter: u16,
+    at: u64,
+}
+
+impl CreativeDrops {
+    fn try_drop(&mut self, now: u64) -> bool {
+        let elapsed = u16::try_from(now.saturating_sub(self.at)).unwrap_or(u16::MAX);
+        let counter = self.counter.saturating_sub(elapsed);
+        if counter >= DROP_LIMIT {
+            return false;
+        }
+        self.counter = counter.saturating_add(DROP_COST);
+        self.at = now;
+        true
+    }
+}
+
 pub(crate) fn apply_creative_packet(
     InRef(input): InRef<InventoryInput>,
-    mut players: Query<(&Menus, Option<&PlayerGameMode>, &mut CreativeDrops)>,
+    mut players: Query<(&Menus, Option<&PlayerGameMode>, Option<&mut CreativeDrops>)>,
     mut menus: Query<(&MenuLayout, &MenuParts, &mut MenuSync)>,
     table: Res<ItemTable>,
     clock: Res<BirthClock>,
@@ -40,7 +62,7 @@ pub(crate) fn apply_creative_packet(
     else {
         return;
     };
-    let Ok((player_menus, game_mode, mut drops)) = players.get_mut(player) else {
+    let Ok((player_menus, game_mode, drops)) = players.get_mut(player) else {
         return;
     };
     let Some(first) = player_menus.iter().next() else {
@@ -61,9 +83,16 @@ pub(crate) fn apply_creative_packet(
         .filter(|index| (1..menu.len()).contains(index))
         .and_then(|index| menu.slot(index));
     if creative && fits && slot < 0 {
-        if drops.try_drop(clock.0)
-            && let Some(stack) = stack
-        {
+        let dropped = match drops {
+            Some(mut drops) => drops.try_drop(clock.0),
+            None => {
+                let mut drops = CreativeDrops::default();
+                let dropped = drops.try_drop(clock.0);
+                commands.entity(player).insert(drops);
+                dropped
+            }
+        };
+        if dropped && let Some(stack) = stack {
             request_action(
                 commands.reborrow(),
                 player,

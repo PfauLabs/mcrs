@@ -1,3 +1,4 @@
+use alloc::vec::Vec;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageWriter;
 use bevy_ecs::system::Local;
@@ -20,14 +21,13 @@ use mcrs_minecraft_protocol_game::clientbound::ClientboundContainerSetSlot;
 use mcrs_minecraft_protocol_game::clientbound::ClientboundSetCursorItem;
 use mcrs_minecraft_wire::VarInt;
 
-use crate::MenuSync;
-use crate::cursor_slot::cursor_slot;
 use crate::menu_content::menu_content;
-use crate::menu_queue::MenuQueue;
-use crate::menu_slots::MenuSlots;
 use crate::sent_stack::SentStack;
 use crate::slot_stack::slot_stack;
 use crate::wire_names::WireNames;
+use mcrs_minecraft_inventory_server::MenuQueue;
+use mcrs_minecraft_inventory_server::MenuSlots;
+use mcrs_minecraft_inventory_server::MenuSync;
 use mcrs_minecraft_player_holders::PlayerHolders;
 
 #[derive(Default)]
@@ -65,7 +65,7 @@ pub(crate) fn sync_menus(
             continue;
         }
         let menu_slots = MenuSlots { layout, parts };
-        let cursor = player_holders.map(cursor_slot);
+        let cursor = player_holders.map(PlayerHolders::cursor_slot);
         if queue.content.binary_search(&menu).is_ok() {
             let content = menu_content(
                 &mut sync,
@@ -79,7 +79,7 @@ pub(crate) fn sync_menus(
             packets.write(to(session, PacketPayload::ContainerSetContent(content)));
             continue;
         }
-        let entries = (0..usize::from(menu_slots.len()))
+        let entries = (0..usize::from(menu_slots.layout.len()))
             .map(ViewSlot::Menu)
             .chain([ViewSlot::Cursor]);
         for entry in entries {
@@ -90,13 +90,13 @@ pub(crate) fn sync_menus(
                 ViewSlot::Cursor => cursor,
             };
             let stack = slot.and_then(|slot| slot_stack(&holders, slot));
-            let Some(view) = sync.view.entry(entry) else {
+            let Some(view) = sync.view().entry(entry) else {
                 continue;
             };
             let send = match check(view, stack, &mut stacks, &names, hashes) {
                 Check::Matches => continue,
                 Check::Confirmed(value) => {
-                    if let Some(view) = sync.view.entry_mut(entry) {
+                    if let Some(view) = sync.view_mut().entry_mut(entry) {
                         *view = SlotView::Stack(value);
                     }
                     continue;
@@ -109,10 +109,10 @@ pub(crate) fn sync_menus(
                     let Ok(slot) = i16::try_from(index) else {
                         continue;
                     };
-                    sync.state_id = sync.state_id.next();
+                    let state_id = sync.advance_state_id();
                     PacketPayload::ContainerSetSlot(ClientboundContainerSetSlot {
-                        container_id: VarInt(i32::from(sync.container_id)),
-                        state_seqno: VarInt(i32::from(sync.state_id.get())),
+                        container_id: VarInt(i32::from(sync.container_id())),
+                        state_seqno: VarInt(i32::from(state_id.get())),
                         slot,
                         item: sent.wire,
                     })
@@ -121,7 +121,7 @@ pub(crate) fn sync_menus(
                     contents: sent.wire,
                 }),
             };
-            if let Some(view) = sync.view.entry_mut(entry) {
+            if let Some(view) = sync.view_mut().entry_mut(entry) {
                 *view = SlotView::Stack(sent.stack);
             }
             packets.write(to(session, payload));

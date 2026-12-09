@@ -1,3 +1,4 @@
+use alloc::vec::Vec;
 use bevy_ecs::message::MessageWriter;
 use bevy_ecs::system::Commands;
 use bevy_ecs::system::Local;
@@ -14,13 +15,12 @@ use mcrs_minecraft_inventory_menu::MenuLayout;
 use mcrs_minecraft_protocol_game::clientbound::ClientboundSetHeldSlot;
 use mcrs_minecraft_wire::VarInt;
 
-use crate::MenuSync;
-use crate::cursor_slot::cursor_slot;
 use crate::full_sends::FullSends;
 use crate::menu_content::menu_content;
-use crate::menu_slots::MenuSlots;
-use crate::sent_selected::SentSelected;
 use crate::wire_names::WireNames;
+use mcrs_minecraft_inventory_server::MenuSlots;
+use mcrs_minecraft_inventory_server::MenuSync;
+use mcrs_minecraft_inventory_server::SentSelected;
 use mcrs_minecraft_player_holders::PlayerHolders;
 
 #[cfg_attr(
@@ -57,7 +57,7 @@ pub(crate) fn send_full_state(
         let content = menu_content(
             &mut sync,
             MenuSlots { layout, parts },
-            player_holders.map(cursor_slot),
+            player_holders.map(PlayerHolders::cursor_slot),
             &holders,
             &mut stacks,
             &names,

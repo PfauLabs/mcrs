@@ -19,6 +19,7 @@ use mcrs_minecraft_engine_shared::{PersistedRegistry, PersistedSnapshot};
 use mcrs_minecraft_inventory_server::InventoryServerPlugin;
 use mcrs_minecraft_inventory_server::MenuSync;
 use mcrs_minecraft_inventory_server_decode::InventoryDecodePlugin;
+use mcrs_minecraft_inventory_server_sync::InventorySyncPlugin;
 use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_item_component::CustomName;
 use mcrs_minecraft_item_component::EnchantmentId;
@@ -71,6 +72,7 @@ pub fn app() -> App {
             VanillaInventoryPlugin,
             InventoryServerPlugin,
             InventoryDecodePlugin,
+            InventorySyncPlugin,
             InventoryPersistencePlugin,
         ));
     app

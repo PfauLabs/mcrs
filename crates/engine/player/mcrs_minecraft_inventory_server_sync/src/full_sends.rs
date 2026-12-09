@@ -1,3 +1,4 @@
+use alloc::vec::Vec;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Res;

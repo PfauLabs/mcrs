@@ -83,5 +83,12 @@
     "refuses": [
       "mcrs_minecraft_inventory_server_decode"
     ]
+  },
+  {
+    "profile": "anti-cheat",
+    "crate": "mcrs_minecraft_inventory_server_sync",
+    "refuses": [
+      "mcrs_minecraft_inventory_server_decode"
+    ]
   }
 ]
