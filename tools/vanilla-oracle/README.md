@@ -98,6 +98,14 @@ cd tools/vanilla-oracle
 the fixed flag of `minecraft:player` for each pose, with `minecraft:scale` at 1 and at 2. No server
 and no level run. `recapture player_dimensions` runs it.
 
+## Item model conditions
+
+`dumpItemModelComponent` writes `item-model-component.json`: for each case of the item model condition
+`minecraft:component`, the result of the load at the start of the game and with the tags of the
+world, the result of the resolution against the registries of the world, and the stacks for which
+the condition is true. No server and no client run. Run it with `-PoracleOut=<directory>` and copy
+the file to `docs/spec/fixtures/`. `docs/spec/item-model.md` (IMD-TEST-001) states the cases.
+
 ## Sign text
 
 `dumpSignText` runs the sign text renderers against a recording collector. It writes what they

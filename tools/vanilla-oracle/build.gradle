@@ -300,6 +300,14 @@ tasks.register('dumpPotionColors', JavaExec) {
 	args = [project.findProperty('oracleOut') ?: "${layout.buildDirectory.get()}/potion-color-out".toString()]
 }
 
+tasks.register('dumpItemModelComponent', JavaExec) {
+	group = 'oracle'
+	classpath = sourceSets.data.runtimeClasspath
+	mainClass = 'mcrs.data.ItemModelComponentOracle'
+	jvmArgs '-Xmx2G'
+	args = [project.findProperty('oracleOut') ?: "${layout.buildDirectory.get()}/item-model-component-out".toString()]
+}
+
 tasks.register('dumpBlockFaces', JavaExec) {
 	group = 'oracle'
 	classpath = sourceSets.data.runtimeClasspath
