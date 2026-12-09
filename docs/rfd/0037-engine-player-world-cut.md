@@ -6,9 +6,9 @@
 
 This RFD gives the design that closes nine `wide-directory` findings: six crates of
 `crates/engine`, two crates of `crates/vanilla/player` and one crate of `crates/rules/inventory`.
-Seven crates get a cut with a witness. One crate closes by placement and one move to an owner.
-One crate, `inventory_server`, has no cut with a witness, and this RFD states its cause and the
-decision that it needs. Read this RFD before you split one of the nine crates, move one of their
+Eight crates get a cut with a witness. One crate closes by placement and one move to an owner.
+The cut of `inventory_server` uses the profile "Anti-cheat", which this RFD adds to the closed
+table of RFD 26. Read this RFD before you split one of the nine crates, move one of their
 files, or add a file to one of the new crates.
 
 This RFD holds no code. Names in this RFD drop the prefix `mcrs_minecraft_`.
@@ -105,8 +105,8 @@ The command is the stand-alone tree of the witness, and the same tree with
 - **The rules.** `.agents/rules/memory.md` and `.agents/rules/simulation.md` name paths of
   `engine_world` and `engine_entity_motion`.
 - **The profiles.** RFD 2 names a lobby and an anti-cheat as users. The closed table of RFD 26
-  and `crates/profiles.json` hold no row for them, and no text gives a cost that they refuse.
-  This RFD adds no such row, and no cut of this RFD needs one.
+  and `crates/profiles.json` held no row for them. Section "`inventory_server`" adds the row of
+  the anti-cheat. The lobby gets no row: no text gives a cost that it refuses.
 - **The lint `shallow-module`.** The author did not run the lint on a scratch copy of the new
   crates. The result is a check of each step.
 
@@ -659,36 +659,176 @@ caller" refuses no cost of a part.
 
 The crate then has 15 entries.
 
-### `inventory_server`: no cut with a witness
+### `inventory_server`: the decode and the sync above the input side
 
-RFD 26 sent this crate to its step 6. The measurements of this RFD give the same result.
+RFD 26 sent this crate to its step 6. This section gives the design and the decision. The
+maintainer delegated the design decisions, and the author of this text made this one. The
+author read the facts at commit `87c2bd356`.
 
-- Placement gives 31 entries: only `last_container_id.rs` moves, into `open_menu_sync.rs`
-  (determination 9). Thirteen files hold one system or one observer that the plugin registers.
-- The crate has three jobs that only the plugin joins. The decode turns a packet into the
-  message `InventoryInput`: `decode_click`, `decode_hand_action`, `close_container`,
-  `set_carried_item`. The input side applies `InventoryInput`: 15 files, with `apply_click`
-  and `apply_inventory_input`. The sync side turns a menu into packets: 12 files, with
-  `sync_menus` and `send_full_state`.
-- The three parts have no cycle: the decode and the sync depend on the input side. The graph
-  gives no witness for each of the three pairs. `server` is the one user, and it takes each
-  part.
-- No profile of the closed table refuses a cost of a part. The minigame example does not take
-  this crate at all. RFD 26 refused the profile "Second edge".
+#### The facts
 
-The cause is in the design. `InventoryInput` is the public point where a user replaces the
-packet edge, and it lives in the crate of the packet edge. A host that writes `InventoryInput`
-itself must take the decoders and the sync. The cut that removes the cause is the three parts
-above, with `InventoryInput` in the lowest one. It needs one of these decisions of the owner:
+- The crate has 31 entries. Its one user is `server`. `vanilla_inventory` takes it as a
+  dev-dependency for the tests of `tests/it/server` and for one bench.
+- The crate has three jobs that only the plugin joins.
 
-1. A real user of the input side without the packets. The example `inventory_minigame` is the
-   candidate: it applies clicks to its kit menus through `InventoryInput`. Then the row
-   `minigame-server` of that example refuses the decode crate and the sync crate.
-2. A row for the lobby or the anti-cheat of RFD 2, with a cost that the owner states.
-3. A new decision on the profile "Second edge".
+| Job | Files | Workspace crates that only this job names |
+|---|---|---|
+| The decode: a packet becomes the message `InventoryInput` | 4, and the observer of `set_creative_mode_slot.rs` | `network`, `engine_player`, `nbt` |
+| The input side: the view model `MenuSync`, and the systems that apply an `InventoryInput` | 13, the plugin file, and the system of `set_creative_mode_slot.rs` | `engine_inventory_click`, `inventory_click`, `container_click`, `game_mode`, `engine_tick`, `item_component`, `inventory_player` |
+| The sync: a menu becomes packets | 11 | `engine_bus`, `engine_session`, `wire` |
 
-This is an order of work, not an exception. Step 13 makes the placement. Step 14 makes the cut
-and removes the line. Step 14 cannot start before the decision.
+- The edges go one way. The decode names `InventoryInput` and `ClaimedSlot`, and it names
+  `WireNames` only to make a `RegistryNames`. The sync names `MenuSync`, `CloseOrigin`,
+  `MenuQueue`, `SentSelected`, `MenuSlots` and `cursor_slot`. The input side names no file of
+  the decode and no file of the sync. One edge goes the other way: `open_menu_sync` inserts
+  `CreativeDrops`, a rate limit that only the input side reads.
+- The stand-alone trees give the cost of each job. The command is the command of RFD 26 for
+  each dependency of a job, and the tree of a job is the union. The counts do not hold the
+  crate of the job itself, so `cargo tree -p` of a built crate prints one line more, and one
+  more for each crate of this cut below it.
+
+| Set | Crates below it | What it holds more than the row above |
+|---|---|---|
+| The input side | 188 | |
+| The input side and the sync | 220 | 32 crates: `protocol_game`, `protocol`, `engine_bus`, `engine_session`, `game_registries`, `registry_catalog` and the data crates below them |
+| The crate today | 352 | 132 crates, all from the decode: `network`, `tokio`, `engine_player`, `engine_columns`, `anvil`, `save`, and the crates of the login path |
+
+- No open pull request touches the crate. The generator owns no file of it.
+
+#### The decision
+
+The anti-cheat of RFD 2 gets a row in the closed table of RFD 26. This is choice 2 of the first
+text, for the anti-cheat only.
+
+| Profile | It builds | It refuses |
+|---|---|---|
+| Anti-cheat | a server whose plugin reads the packets of a client, checks them, and writes the input messages itself | the stock decode crate of each packet that the plugin checks |
+
+The reasons are these.
+
+- RFD 2 names the anti-cheat as a user that takes the crates it needs and nothing else.
+- `AGENTS.md` says that what the server does with a packet goes through a public point that a
+  user can replace. `InventoryInput` is that point. A message has no cancel. Thus a plugin that
+  refuses a click must be the one writer of `InventoryInput`.
+- The plugin of the decode is the point that the anti-cheat replaces: a server that adds the
+  stock plugin gets a second `InventoryInput` for each packet. The crate boundary gives the
+  cost. The refused cost is the decode crate itself and the 132 crates that only it holds. The
+  row of `vanilla_inventory_persistence` has the same kind of cost, and that cut is merged.
+- The work of the profile is complete without the decode. The anti-cheat compares the claims of
+  a click with `MenuSync`, writes `InventoryInput`, and puts a menu into `MenuQueue` when it
+  refuses a click. The input side applies the message, and the sync sends the menu again.
+
+The other choices do not pass.
+
+- **Choice 1, the example `inventory_minigame`.** The policy of the example in
+  `examples/dependencies.json` forbids `inventory_click` and `inventory_client_view`, and the
+  input side holds both. The example presses a menu entry through `EntryPressed`. It has no
+  reason to write `InventoryInput`: the variant `Click` carries a container id and a state id,
+  and only the sync makes them. A use of `InventoryInput` in the example would exist only for
+  the witness.
+- **Choice 3, the profile "Second edge".** Determination 2 of RFD 26 refuses it, and no Bedrock
+  crate has a user.
+- **A row for the lobby.** A lobby shows a menu whose entries are buttons. `apply_click` is the
+  one writer of `EntryPressed` for a click of a client, so a lobby takes the input side. No text
+  gives a cost of this crate that a lobby refuses. The lobby gets no row.
+
+#### The witness of each pair
+
+The row of the anti-cheat gives a witness for the decode against the input side, and for the
+decode against the sync. It gives no witness for the input side against the sync: the
+anti-cheat takes both. No other profile and no crate of today takes one without the other.
+
+The order of the cuts gives that witness, as step 5 of RFD 26 says. The first cut makes the
+decode a production crate. Then the witness test of RFD 14 runs again for the second cut, and
+the decode crate is the witness: it builds with the input side and without the sync. This is the
+rule of section "The method": a part can be a witness only after its own step. A decoder is a
+real user of the input side alone. It writes the input message and sends no packet. The stock
+decoder is that user in the repository, and the decoder of an anti-cheat is the same kind.
+
+| Pair | Test of RFD 14 | Witness | Holds | Does not hold |
+|---|---|---|---|---|
+| `inventory_server`, `inventory_server_decode` | own user, opposite form | profile "Anti-cheat", root `inventory_server` | the input side and the sync | the decode: 132 crates, with `tokio` and `network` |
+| `inventory_server`, `inventory_server_sync` | own user, opposite form; own dependency | `inventory_server_decode` | the input side | the sync. The tree of `inventory_server` loses the 32 crates of the sync |
+| `inventory_server_sync`, `inventory_server_decode` | own user, determination 14 | profile "Anti-cheat", root `inventory_server_sync` | the sync | the decode |
+
+The second row is the weak row of this cut. The coordinator accepted it on 2026-12-09: a user
+of the input side alone stops paying for 32 external crates, so the test of RFD 14 holds. The decode
+crate holds `protocol_game` and `engine_bus` through other crates, so its own build loses only
+the sync crate. The 32 crates leave the build of each user that takes the input side alone, and
+the decode crate is the proof that such a user exists. The ruling of this text has three
+grounds. Step 15 is a cut into two parts, and its witness is a crate that exists at that time.
+Section "The method" lets a part be a witness after its own step. The merged cut of
+`vanilla_inventory_persistence` accepts the new crate itself as the cost.
+
+The first profile row cannot fail: the decode depends on the input side, and Cargo refuses a
+cycle. It records the profile. The second row is the guard: it fails when the sync gets a
+dependency on the decode.
+
+The rows of `crates/profiles.json` are these. Step 14 adds the first row, and step 15 adds the
+second row.
+
+```json
+{ "profile": "anti-cheat", "crate": "mcrs_minecraft_inventory_server",
+  "refuses": ["mcrs_minecraft_inventory_server_decode"] },
+{ "profile": "anti-cheat", "crate": "mcrs_minecraft_inventory_server_sync",
+  "refuses": ["mcrs_minecraft_inventory_server_decode"] }
+```
+
+The type `Profile` of `xtask/src/dependency_tree.rs` gets the variant `AntiCheat`, which reads
+as `anti-cheat`. RFD 26 gets the row of the table and a dated note.
+
+#### The three crates
+
+The three crates are in `crates/engine/player`, in layer 5. The remainder keeps the name
+`inventory_server`, because the name `inventory_input` belongs to a crate of the client. The
+prefix `mcrs_minecraft_inventory_server` of the packet edge check of `xtask` covers the two new
+names, so the check does not change.
+
+| Crate | Files of `src/` | Entries |
+|---|---|---|
+| `inventory_server`: the input side | `inventory_input`, `claimed_slot`, `menu_sync`, `close_origin`, `menu_queue`, `sent_selected`, `menu_slots`, `apply_inventory_input`, `apply_click`, `apply_creative_packet` (new), `forget_rejected_swap`, `refuse_menu_of_dead`, `inventory_server_plugin`, `lib` | 14 |
+| `inventory_server_sync` | `open_menu_sync`, `close_menu_sync`, `send_full_state`, `sync_menus`, `sync_held_slot`, `menu_content`, `sent_stack`, `slot_stack`, `full_sends`, `wire_names`, `inventory_server_set`, `inventory_sync_plugin` (new), `lib` | 13 |
+| `inventory_server_decode` | `decode_click`, `decode_hand_action`, `close_container`, `set_carried_item`, `set_creative_mode_slot`, `inventory_decode_plugin` (new), `lib` | 7 |
+
+Each item is in the crate of its readers.
+
+- `set_creative_mode_slot.rs` holds two primary items. The observer stays in that file and goes
+  to the decode. The system `apply_creative_packet` and its two private functions go to the new
+  file `apply_creative_packet.rs` of the input side (determination 22).
+- `WireNames` has four readers in the sync and one in the decode. It stays crate-private in the
+  sync. The decode observer takes `Res<ItemTable>` and `Res<CurrentRegistries>` and calls
+  `RegistryNames::new`, as `inventory_client` and `vanilla_inventory_persistence` do. This adds
+  no helper, and the input side does not get `game_registries`.
+- `cursor_slot` is a property of `PlayerHolders`. It becomes the method
+  `PlayerHolders::cursor_slot` in `player_holders`, which already names `SlotRef`. RFD 26 lets a
+  property move down to the crate of its type. `player_holders` keeps 14 entries.
+- `CreativeDrops` is state of the input side. `open_menu_sync` does not insert it. The system
+  `apply_creative_packet` reads `Option<&mut CreativeDrops>`, uses the default value when the
+  player has none, and inserts the result. The default value has a counter of zero, and a
+  counter of zero does not change with time, so the limit is the same. A player without the
+  component has no `MenuSync` on the first menu, and the system stops there as it does today. Then one file names the
+  type, and it moves into `apply_creative_packet.rs` (determination 9).
+- `InventoryServerSet` goes to the sync: only the plugin of the sync orders against it.
+- `FullSends`, `SentStack`, `slot_stack` and `LastContainerId` have readers only in the sync.
+
+Each crate registers its own systems.
+
+| Plugin | Crate | It adds |
+|---|---|---|
+| `InventoryServerPlugin` | `inventory_server` | `MenuPlugin` and `MenuClickPlugin` when they are absent; the messages `InventoryInput` and `PlayerInventoryAction`; the resources `MenuQueue` and `BirthClock`; `apply_inventory_input` in `InventorySet::Input`; the observers `forget_rejected_swap` and `refuse_menu_of_dead` |
+| `InventorySyncPlugin` | `inventory_server_sync` | the message `OutboundPlayerPacket`; the resources `FullSends` and `MenuQueue`; the set `InventoryServerSet::Sync` with its order; `send_full_state`, `sync_held_slot` and `sync_menus` in a chain; the observers `open_menu_sync` and `close_menu_sync` |
+| `InventoryDecodePlugin` | `inventory_server_decode` | the message `InventoryInput`; the five decode observers |
+
+No plugin of the cut adds another plugin of the cut. A plugin registers the message or the
+resource that its systems read, and a second registration changes nothing. Thus the three
+plugins have no order, and a server that replaces the decode adds two of them.
+`server` adds the three plugins in `item_entities.rs`. The fixture of `tests/it/server` and the
+bench `sync_menus` of `vanilla_inventory` add the same three plugins, and `vanilla_inventory`
+takes the two new crates as dev-dependencies. No crate of the cut depends on
+`vanilla_inventory`, so no dev-dependency cycle exists. These tests stay where they are: they
+drive `VanillaInventoryPlugin` through the edge, and they name only public items.
+
+No crate keeps a re-export of an item of another crate.
 
 ### The witnesses
 
@@ -723,6 +863,9 @@ the column trace.
 | `engine_entity_motion_state`, `engine_entity_motion` | `engine_mob_attributes`, `engine_mob`, `engine_damage`, `engine_brain`, `engine_entity_motion_replication`, `vanilla_death` and 5 more | the state | the pass; measured on the built cut. Each of the 11 trees loses `engine_entity_motion`. Each tree other than those of `engine_brain` and `vanilla_command_set` also loses `async-channel`, `event-listener` and `event-listener-strategy` |
 | `vanilla_item_launch`, `vanilla_item_entity` | `vanilla_death`, `vanilla_falling_block`, `vanilla_command`, `vanilla_inventory` | the launch | the remainder |
 | `vanilla_inventory`, `vanilla_inventory_persistence` | profile "Minigame server", root `inventory_minigame` | the gameplay | the persistence |
+| `inventory_server`, `inventory_server_decode` | profile "Anti-cheat", root `inventory_server` | the input side and the sync | the decode |
+| `inventory_server_sync`, `inventory_server_decode` | profile "Anti-cheat", root `inventory_server_sync` | the sync | the decode |
+| `inventory_server`, `inventory_server_sync` | `inventory_server_decode`, after step 14 | the input side | the sync |
 
 The check after each cut is the command of RFD 14 for each part of the pair.
 
@@ -740,6 +883,10 @@ A cut makes a crate-private item public when a file of an upper crate uses it.
 | `vanilla_item_launch` | `Launching` with its three fields; `LaunchSequence` | `vanilla_item_entity` |
 | `inventory_drag` | four methods of `Drag` | `inventory_click` |
 | `inventory_file` | `PlayerItems::has_carried` | `vanilla_inventory`, `vanilla_inventory_persistence` |
+| `inventory_server` | `MenuSync::new`; a method of `MenuSync` that moves to the next state id; a method that gives the view for a change; a method that gives the `CloseOrigin`; `CloseOrigin`; `MenuQueue` with its field and `settle`; `SentSelected` with its field; `MenuSlots` with its two fields, `len` and `slot` | `inventory_server_sync` |
+| `player_holders` | the new method `PlayerHolders::cursor_slot` | `inventory_server`, `inventory_server_sync` |
+| `inventory_server_sync` | `InventorySyncPlugin`; `InventoryServerSet` stays public | `server` |
+| `inventory_server_decode` | `InventoryDecodePlugin` | `server` |
 | `vanilla_inventory` | `from_holders`, `close_inventory_menu`, `apply_close_moves`, `close_place`, `hand_launch`, `eye_height_of`, `Place` with `Place::OPEN`, `Carried`, `CloseMove` | `vanilla_inventory_persistence` |
 
 Step 8 also removes public items of `engine_player`: `flush_player_saves`,
@@ -754,7 +901,7 @@ crate.
 |---|---|---|
 | `crates/engine/world` | 4 | 10 |
 | `crates/engine/entity` | 8 | 11 |
-| `crates/engine/player` | 7 | 10 |
+| `crates/engine/player` | 7 | 12 |
 | `crates/vanilla/player` | 7 | 9 |
 | `crates/rules/inventory` | 10 | 10 |
 | `tools`, members with a Rust file | 14 | 15 |
@@ -765,6 +912,11 @@ crate.
 - `.agents/rules/memory.md` and `.agents/rules/simulation.md`: the paths of `engine_world` and
   `engine_entity_motion`.
 - `xtask/src/keys.rs`: the manifest path of `engine_world`, if the item that it reads moves.
+- `xtask/src/dependency_tree.rs`: the variant `AntiCheat` of `Profile`, in step 14.
+- `crates/profiles.json`: the two rows of section "`inventory_server`".
+- RFD 26: the row "Anti-cheat" of the table of step 4, and a dated note.
+- `docs/inventory-design.md` and `docs/inventory-client-design.md`: the row of `inventory_server`
+  in each crate table.
 - `xtask/src/checks.rs`: the crate list holds `inventory_server`, and the packet edge check names
   `vanilla_inventory`. Step 11 adds `vanilla_inventory_persistence` to that check.
 - `AGENTS.md`: no change.
@@ -780,7 +932,7 @@ crate.
 | `engine_entity_motion` | `en/crates/overview`, `en/concepts/{parallel-tick,world-and-entities}` |
 | `engine_physics` | `en/crates/overview`, `en/plugins/{not-paper,players}`, `en/concepts/{parallel-tick,world-and-entities}`, `ru/concepts/parallel-tick` |
 | `vanilla_inventory` | `en/crates/overview`, `en/plugins/{inventory,persisted-components}` |
-| `inventory_server` | `en/crates/overview`, `en/plugins/inventory`, `ru/plugins/inventory` |
+| `inventory_server` | `en/crates/overview`, `en/plugins/inventory`, `ru/plugins/inventory`. The `sources` of `en/plugins/inventory` name `inventory_server_plugin.rs`, `open_menu_sync.rs` and `set_creative_mode_slot.rs`; the last two get the path of their new crate, and the second list gets `apply_creative_packet.rs`. The sentence of each page that gives the plugin five observers names `InventoryDecodePlugin` |
 | `vanilla_item_entity`, `inventory_click` | `en/crates/overview` |
 
 ## Migration
@@ -807,13 +959,14 @@ other step of this RFD is open at the same time.
 | 11 | `vanilla_inventory`, `inventory_file` | Move `has_carried`. Place five functions. Add `vanilla_inventory_persistence` (10 files). Add the profile row. Remove the line. | 30 to 15; new 11 | the profile check | chain B |
 | 12 | `inventory_click`, `inventory_drag` | Place four functions. Move `drag.rs`. Remove the line. | 20 to 15; `inventory_drag` 6 to 7 | none: no cut | chain C |
 | 13 | `inventory_server` | Place `last_container_id`. | 32 to 31 | none | chain C |
-| 14 | `inventory_server` | The cut of section "`inventory_server`", after the decision of the owner. | 31 to 13, 16 and 5; the input side needs one more placement | the row that the decision gives | chain C |
+| 14 | `inventory_server`, `server`, `vanilla_inventory`, `xtask` | Add the variant `AntiCheat` and the first profile row. Add `inventory_server_decode`: move `decode_click`, `decode_hand_action`, `close_container` and `set_carried_item`; cut `set_creative_mode_slot.rs` into the observer, which moves, and the new file `apply_creative_packet.rs`, which stays. The observer calls `RegistryNames::new`. Add `InventoryDecodePlugin`. Remove `network`, `engine_player` and `nbt` from the manifest of the remainder. Change the texts of the decode. The line of `wide-directory` stays. | 31 to 27; new 7 | the profile check; the tree of the remainder holds no `tokio`, no `network` and no `engine_player` | chain C |
+| 15 | `inventory_server`, `player_holders`, `server`, `vanilla_inventory` | Move `cursor_slot` to `PlayerHolders::cursor_slot`. Make `apply_creative_packet` the one owner of `CreativeDrops`, and place the type in its file. Add `inventory_server_sync` with the 11 files of section "The three crates" and `InventorySyncPlugin`. Make the items of section "The items that become public" public. Add the second profile row. Remove the line. Change the texts of the sync. | 27 to 14; new 13; `player_holders` stays at 14 | `inventory_server_decode` is in the list of `inventory_server` and not in the list of `inventory_server_sync`; the profile check; the tree of `inventory_server` holds no `protocol_game`, no `engine_bus` and no `engine_session` | chain C; step 8 and step 10 change `use` lines of `inventory_server`, and the second pull request rebases |
 
 Step 3 moves about 3,300 lines. It passes the limit of about 3k added lines of `AGENTS.md`,
 because `engine_section` has no witness against the remainder before `engine_block_update` and
 `engine_column_lifecycle` exist. The lines are moved lines.
 
-The steps 5 to 14 make three chains. The steps of one chain share user crates, so they run in
+The steps 5 to 15 make three chains. The steps of one chain share user crates, so they run in
 the order of the chain, one at a time.
 
 - Chain A: 7, 8, 10. They share `engine_player`, `engine_block`, `engine_cells` and
@@ -821,7 +974,8 @@ the order of the chain, one at a time.
 - Chain B: 5, 6, 9, 11. They share `server`, `engine_brain`, `vanilla_death`, `vanilla_command`,
   `vanilla_item_entity` and `vanilla_inventory`. The witness of step 6 is true only after
   step 5.
-- Chain C: 12, 13, 14. They share `inventory_server`.
+- Chain C: 12, 13, 14, 15. They share `inventory_server`. Step 15 needs the crate of step 14
+  as its witness.
 
 Two chains can run at the same time. They change different `use` lines of `server`,
 `vanilla_death`, `vanilla_command` and `vanilla_inventory`, and the same lines of the root
@@ -836,7 +990,7 @@ The checks of each step:
 - the command of RFD 14 for each pair of the step;
 - `deslop-please --lang rust --allow .deslop-please.allow` reports no new finding, with
   `shallow-module` and `module-cycle` for each new crate;
-- `cargo run -p xtask -- profiles` for step 11;
+- `cargo run -p xtask -- profiles` for the steps 11, 14 and 15;
 - a test that names a crate-private item of another part moves to `tests/it` of the upper
   crate. No item becomes public for a test.
 
@@ -897,6 +1051,16 @@ and this RFD gets a new text for that crate.
   `inventory_player` does not own that concept.
 - **A third crate of `vanilla_inventory` for the commands trait.** No crate takes the trait
   without the plugin.
+- **`inventory_server` in three crates in one step.** The input side then has no witness against
+  the sync at the time of the cut. The decode crate must exist first.
+- **The sync as the lowest crate of `inventory_server`.** The sync and the state have 18 entries
+  after each placement. The input side names no file of the sync, so the sync is the upper part.
+- **A crate for `InventoryInput` alone, below the three jobs.** The cut then has four parts and
+  six pairs, and the input side and the sync are two upper parts with no witness between them.
+- **The input side and the sync in one crate.** The crate has 27 entries, and placement gives no
+  more than 23.
+- **`WireNames` in the input side.** The input side then holds `game_registries`, and no file of
+  it reads the type.
 - **A feature, a module directory, a merge of two files, a unit struct as a name space.** RFD 26
   refuses each of them.
 
@@ -907,11 +1071,14 @@ and this RFD gets a new text for that crate.
    answer: the two functions of step 7 go to files of the upper crate. RFD 26 refuses a merge of files that only lowers a count.
    RFD 27 used the same placement for two procedures. `vanilla_inventory` and `inventory_click`
    do not pass without it. Does the owner accept this placement for these crates?
-2. **The decision for `inventory_server`.** Section "`inventory_server`" gives the three
-   choices.
-3. **The lobby and the anti-cheat.** Does the owner give each a row in the table of RFD 26,
-   with the costs that it refuses? No cut of this RFD waits for the answer, except choice 2 of
-   question 2.
+2. **The decision for `inventory_server`.** Answered: choice 2, for the anti-cheat. Section
+   "`inventory_server`" gives the row and the reasons. The witness of the input side against
+   the sync is `inventory_server_decode`, a crate that step 14 of the same chain makes. The
+   coordinator accepted that witness on 2026-12-09.
+3. **The lobby and the anti-cheat.** Settled. The anti-cheat gets the row "Anti-cheat" in the
+   table of RFD 26: it refuses the stock decode crate of each packet that its plugin checks.
+   The lobby gets no row. A lobby takes the engine and the plugins that it names, as a minigame
+   server does, and no text gives a cost that only a lobby refuses.
 4. **`gui_debug` as the one witness of one pair.** Is the debug screen a sufficient witness
    for `engine_section` against `engine_block_update`?
 5. **The profile row of `vanilla_inventory_persistence`.** The one refused cost is the new crate
@@ -941,6 +1108,10 @@ and this RFD gets a new text for that crate.
 - A dependency from `vanilla_swing` to `engine_player_flow`, or from `engine_channel` to
   `engine_player`.
 - A use of the persistence in the example `inventory_minigame`. The profile check then fails.
+- A dependency from `inventory_server` to `protocol_game`, `engine_bus` or `network`, or from
+  `inventory_server_decode` to `inventory_server_sync`. The witness of step 15 is then false.
+- A second writer of `EntryPressed` for a click of a client. A lobby can then refuse the input
+  side, and the lobby can get a row.
 - A finding of `shallow-module` or `module-cycle` on a new crate.
 - A second user of the kernel of `inventory_click` that does not hold `engine_inventory_click`.
   Then a cut of that crate has a witness.
@@ -988,3 +1159,12 @@ The maintainer gave the rulings of this step to the author. The author measured 
 the flow (15) and the remainder (13). Step 10 changes with step 8. The wait for the player file
 moves into `depart_players` and `cross_players`. Each pair of parts has a witness that exists
 today.
+
+2026-12-09: new text for `inventory_server`. The maintainer delegated the design decisions, and
+the author of this text settled questions 2 and 3 at commit `87c2bd356`. The anti-cheat of RFD 2
+gets a row in the table of RFD 26. Step 14 is now two steps: step 14 cuts the decode with that
+row as its witness, and step 15 cuts the sync with the decode crate as its witness. The crates
+have 14, 13 and 7 entries. They hold 188, 220 and 352 crates below them. The lint
+`shallow-module` is not measured for the two new crates. The coordinator, who holds the design
+decisions of the maintainer, accepted the row of the anti-cheat, the decode crate as the witness
+of step 15, and the place of the tests of `tests/it/server`.

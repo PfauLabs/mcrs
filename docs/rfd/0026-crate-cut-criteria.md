@@ -277,6 +277,7 @@ that it refuses.
 | Online world map | world data and meshing | `network`, `tokio`, each crate of layer 5 and higher |
 | Model and structure viewer | layers 1, 2, 4 and 7 | `network`, `tokio`, each crate of layer 5 and 6 |
 | Kernel caller | one kernel as a library call | Bevy, `tokio` |
+| Anti-cheat | a server whose plugin reads the packets of a client, checks them, and writes the input messages itself | the stock decode crate of each packet that the plugin checks |
 
 The profile "Kernel caller" is not in the list of users of `AGENTS.md`. It comes from the rule
 that a rules crate is usable without the engine (determination 2).
@@ -583,3 +584,11 @@ that a developer takes a world generator whole or writes another one, and the fl
 generator that a lobby takes whole. The old row made each worldgen crate a cost, so no row was
 able to be the witness of a generator plugin. The row of `crates/profiles.json` with the root
 `vanilla_command_set` does not change. RFD 43 adds a row with the root `vanilla_worldgen_flat`.
+
+2026-12-09, note from RFD 37: the table of step 4 gets the row "Anti-cheat". RFD 2 names the
+anti-cheat as a user, and the first text of this RFD gave it no row. An anti-cheat must be the
+one writer of an input message, because a message has no cancel. Thus it refuses the stock
+decode crate of each packet that it checks. The row is the witness of the cut of
+`inventory_server` into the input side and `inventory_server_decode`. The row of
+`inventory_server` in section "Crates with one user" changes: the crate gets its cut in RFD 37.
+The type `Profile` of the profile check gets the variant `anti-cheat` in the same step.
