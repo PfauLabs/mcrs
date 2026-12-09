@@ -67,8 +67,8 @@ crates/wire/core/mcrs_minecraft_fixtures/tests/fixtures/vanilla/numeric.json lin
 crates/render/world/mcrs_minecraft_model/tests/fixtures/vanilla/block_models.json linguist-generated
 crates/render/world/mcrs_minecraft_model/tests/fixtures/vanilla/block_faces.json linguist-generated
 crates/data/world/mcrs_minecraft_environment/tests/fixtures/vanilla/environment.json linguist-generated
-crates/render/world/mcrs_minecraft_mesh/tests/fixtures/vanilla/block_smooth_light.json linguist-generated
-crates/render/world/mcrs_minecraft_mesh/tests/fixtures/vanilla/block_occlusion_shade.json linguist-generated
+crates/render/mesh/mcrs_minecraft_mesh_block/tests/fixtures/vanilla/block_smooth_light.json linguist-generated
+crates/render/mesh/mcrs_minecraft_mesh_block/tests/fixtures/vanilla/block_occlusion_shade.json linguist-generated
 crates/app/mcrs_minecraft_client/tests/fixtures/vanilla/frames/** linguist-generated
 crates/data/entity/mcrs_minecraft_entity/tests/fixtures/vanilla/attributes.json linguist-generated
 crates/data/entity/mcrs_minecraft_entity/tests/fixtures/vanilla/player_dimensions.json linguist-generated

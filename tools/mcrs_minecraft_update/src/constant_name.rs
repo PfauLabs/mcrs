@@ -162,7 +162,7 @@ mod tests {
                 &["minecraft:a/b", "minecraft:a_b"],
             ),
             (
-                &[("minecraft:block", &[("minecraft:entries", 0)])],
+                &[("minecraft:creative_mode_tab", &[("minecraft:entries", 0)])],
                 &[],
                 &["minecraft:entries", "ENTRIES"],
             ),
@@ -190,7 +190,11 @@ mod tests {
                 &[("minecraft:worldgen/biome", &["other:x"])],
                 &["other:x"],
             ),
-            (&[("minecraft:block", &[("other:y", 0)])], &[], &["other:y"]),
+            (
+                &[("minecraft:creative_mode_tab", &[("other:y", 0)])],
+                &[],
+                &["other:y"],
+            ),
         ];
         for (statics, data, expected) in cases {
             assert_refused(generated(statics, data), expected);
@@ -201,9 +205,9 @@ mod tests {
     fn the_same_name_in_two_registries_is_two_constants() {
         let files = generated(
             &[
-                ("minecraft:block", BLOCK),
+                ("minecraft:creative_mode_tab", BLOCK),
                 (
-                    "minecraft:item",
+                    "minecraft:command_argument_type",
                     &[
                         ("minecraft:air", 0),
                         ("minecraft:apple", 1),
@@ -215,10 +219,16 @@ mod tests {
         )
         .unwrap();
 
-        assert_eq!(constants(&files, "src/block.rs"), ["AIR", "STONE"]);
-        assert_eq!(constants(&files, "src/item.rs"), ["AIR", "APPLE", "STONE"]);
+        assert_eq!(
+            constants(&files, "src/creative_mode_tab.rs"),
+            ["AIR", "STONE"]
+        );
+        assert_eq!(
+            constants(&files, "src/command_argument_type.rs"),
+            ["AIR", "APPLE", "STONE"]
+        );
         assert!(
-            files["src/item.rs"]
+            files["src/command_argument_type.rs"]
                 .contains("pub const AIR: ResourceLocation<'static> = rl!(\"minecraft:air\");")
         );
     }
