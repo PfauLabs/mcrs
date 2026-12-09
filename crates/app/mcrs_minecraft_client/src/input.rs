@@ -33,9 +33,12 @@ pub struct ClientInputPlugin;
 
 impl Plugin for ClientInputPlugin {
     fn build(&self, app: &mut App) {
+        let read_movement = read_movement_keys.before(LocalPlayerTick);
+        #[cfg(feature = "dev")]
+        let read_movement = read_movement.before(mcrs_minecraft_client_dev::ScriptedFlightSystems);
         app.init_resource::<AttackInput>()
             .add_systems(PreUpdate, track_cursor_focus)
-            .add_systems(FixedUpdate, read_movement_keys.before(LocalPlayerTick))
+            .add_systems(FixedUpdate, read_movement)
             .add_systems(
                 RunFixedMainLoop,
                 (
@@ -62,7 +65,7 @@ impl Plugin for ClientInputPlugin {
     }
 }
 
-pub(crate) fn read_movement_keys(
+fn read_movement_keys(
     keys: Res<ButtonInput<KeyCode>>,
     cursor: Single<&CursorOptions, With<PrimaryWindow>>,
     mut input: ResMut<MovementInput>,

@@ -9,6 +9,9 @@ use mcrs_minecraft_game_mode::Abilities;
 const CLIMB_BLOCKS: f64 = 80.0;
 const CEILING_HEIGHT: f64 = 280.0;
 
+#[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct ScriptedFlightSystems;
+
 #[derive(Resource)]
 pub struct ScriptedFlight {
     pub flying_speed: f32,

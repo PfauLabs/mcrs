@@ -54,22 +54,29 @@ pub fn census(
     let mut counts = [0usize; ColumnStage::ALL.len()];
     sent.clear();
     for sample in &samples {
-        counts[sample.stage as usize] += 1;
+        if let Some(count) = counts.get_mut(sample.stage as usize) {
+            *count += 1;
+        }
         if let Some(after) = sample.sent_after {
             sent.push(after);
         }
     }
     sent.sort_unstable();
     let quantile = |sorted: &[Duration], at: f32| -> f32 {
-        if sorted.is_empty() {
-            return f32::NAN;
-        }
-        let index = ((sorted.len() - 1) as f32 * at).round() as usize;
-        sorted[index].as_secs_f32() * 1000.0
+        let index = (sorted.len().saturating_sub(1) as f32 * at).round() as usize;
+        sorted
+            .get(index)
+            .map_or(f32::NAN, |duration| duration.as_secs_f32() * 1000.0)
     };
     let tally = ColumnStage::ALL
         .iter()
-        .map(|stage| format!("{}={}", stage.label(), counts[*stage as usize]))
+        .map(|stage| {
+            format!(
+                "{}={}",
+                stage.label(),
+                counts.get(*stage as usize).copied().unwrap_or_default()
+            )
+        })
         .collect::<Vec<_>>()
         .join(" ");
     let mut hop = Vec::new();

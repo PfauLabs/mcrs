@@ -1,0 +1,63 @@
+[package]
+name = "mcrs_minecraft_client_dev"
+description = "The development tools of a Minecraft client: guards, census, traces, raster scale, scripted flight and frame captures"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mcrs_minecraft_block = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_client_camera.workspace = true
+mcrs_minecraft_client_column.workspace = true
+mcrs_minecraft_client_column_cache.workspace = true
+mcrs_minecraft_client_local_world.workspace = true
+mcrs_minecraft_client_session.workspace = true
+mcrs_minecraft_client_terrain.workspace = true
+mcrs_minecraft_client_world.workspace = true
+mcrs_minecraft_engine_column_lifecycle.workspace = true
+mcrs_minecraft_engine_entity.workspace = true
+mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_gui_debug.workspace = true
+mcrs_minecraft_gui_render.workspace = true
+mcrs_minecraft_mesh_format.workspace = true
+mcrs_minecraft_network = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_render.workspace = true
+mcrs_minecraft_render_probe.workspace = true
+mcrs_minecraft_resource.workspace = true
+mcrs_minecraft_volume.workspace = true
+mcrs_voxel.workspace = true
+tracing-tracy = { version = "0.12", optional = true }
+bevy = { version = "0.20.1", default-features = false, features = [
+    "std",
+    "bevy_log",
+    "bevy_window",
+    "bevy_render",
+    "bevy_core_pipeline",
+    "bevy_image",
+] }
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+mcrs_minecraft_engine_inventory_menu.workspace = true
+mcrs_minecraft_engine_item.workspace = true
+mcrs_minecraft_engine_world.workspace = true
+mcrs_minecraft_inventory_menu.workspace = true
+mcrs_minecraft_item_component.workspace = true
+mcrs_minecraft_item_shape.workspace = true
+mcrs_minecraft_item_stack.workspace = true
+mcrs_minecraft_item_table.workspace = true
+mcrs_minecraft_menu_key.workspace = true
+mcrs_minecraft_protocol_serverbound.workspace = true
+mcrs_minecraft_text.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-metal = { version = "0.3", default-features = false, features = ["std", "MTLCaptureManager", "MTLDevice"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString", "NSURL", "NSError"] }
+
+[features]
+telemetry-tracy = ["bevy/trace", "dep:tracing-tracy"]

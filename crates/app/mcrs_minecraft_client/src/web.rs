@@ -139,7 +139,7 @@ pub fn run() {
 
     app.add_plugins(ClientTerrainPlugin(TERRAIN_LIMITS));
     #[cfg(feature = "dev")]
-    app.add_plugins(crate::dev::DevPlugin {
+    app.add_plugins(mcrs_minecraft_client_dev::DevPlugin {
         preselected_world: None,
         knobs: knobs.dev(),
     });

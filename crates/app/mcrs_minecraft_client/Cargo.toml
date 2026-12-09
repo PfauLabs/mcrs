@@ -15,7 +15,6 @@ workspace = true
 mcrs_minecraft_client_session.workspace = true
 mcrs_minecraft_entity_data_key.workspace = true
 mcrs_minecraft_entity_type_key.workspace = true
-mcrs_minecraft_item_shape = { workspace = true, optional = true }
 mcrs_minecraft_pose.workspace = true
 mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_resource_id.workspace = true
@@ -103,10 +102,8 @@ mcrs_minecraft_engine_world.workspace = true
 mcrs_minecraft_engine_item.workspace = true
 mcrs_minecraft_player_holders.workspace = true
 mcrs_minecraft_inventory_input.workspace = true
-mcrs_minecraft_item_component = { workspace = true, optional = true }
-mcrs_minecraft_item_stack = { workspace = true, optional = true }
-mcrs_minecraft_item_table = { workspace = true, optional = true }
 mcrs_minecraft_client_control = { workspace = true, optional = true }
+mcrs_minecraft_client_dev = { workspace = true, optional = true }
 mcrs_minecraft_engine_tick.workspace = true
 mcrs_minecraft_engine_entity.workspace = true
 
@@ -119,10 +116,7 @@ time.workspace = true
 bevy = { version = "0.20.1", default-features = false, features = ["file_watcher", "clipboard_image", "multi_threaded"] }
 mcrs_minecraft_client_local_server = { workspace = true, optional = true }
 mcrs_minecraft_server_settings = { workspace = true, optional = true }
-mcrs_minecraft_engine_inventory_menu = { workspace = true, optional = true }
-mcrs_minecraft_inventory_menu = { workspace = true, optional = true }
 mcrs_minecraft_menu_key = { workspace = true, optional = true }
-mcrs_minecraft_text = { workspace = true, optional = true }
 tracing-tracy = { version = "0.12", optional = true }
 
 [target.'cfg(target_os = "linux")'.dependencies]
@@ -141,12 +135,12 @@ web-sys = { version = "0.3", features = ["Window", "Location", "UrlSearchParams"
 default = ["singleplayer"]
 pbr = ["bevy/bevy_pbr"]
 singleplayer = ["dep:mcrs_minecraft_client_local_server", "dep:mcrs_minecraft_server_settings"]
-dev = ["dep:mcrs_minecraft_engine_inventory_menu", "dep:mcrs_minecraft_inventory_menu", "dep:mcrs_minecraft_menu_key", "dep:mcrs_minecraft_text", "dep:mcrs_minecraft_item_component", "dep:mcrs_minecraft_item_shape", "dep:mcrs_minecraft_item_stack", "dep:mcrs_minecraft_item_table"]
+dev = ["dep:mcrs_minecraft_client_dev", "dep:mcrs_minecraft_menu_key"]
 webgpu = ["bevy/webgpu"]
 webgl2 = ["bevy/webgl2"]
 scene = ["dep:mcrs_minecraft_client_scene_capture"]
 dynamic_linking = ["bevy/dynamic_linking"]
-telemetry-tracy = ["bevy/trace", "dep:tracing-tracy", "mcrs_minecraft_client_local_server?/telemetry-tracy"]
+telemetry-tracy = ["bevy/trace", "dep:tracing-tracy", "mcrs_minecraft_client_local_server?/telemetry-tracy", "mcrs_minecraft_client_dev?/telemetry-tracy"]
 control = ["dep:mcrs_minecraft_client_control"]
 test-support = ["mcrs_minecraft_client_local_server?/test-support"]
 
@@ -186,7 +180,6 @@ mcrs_minecraft_engine_bus.workspace = true
 flate2.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
-objc2-metal = { version = "0.3", default-features = false, features = ["std", "MTLCaptureManager", "MTLDevice"] }
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString", "NSURL", "NSError", "NSProcessInfo"] }
 
 [[example]]

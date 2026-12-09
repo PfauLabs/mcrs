@@ -1,7 +1,6 @@
 #![expect(
     clippy::expect_used,
     clippy::indexing_slicing,
-    clippy::panic,
     clippy::unwrap_used,
     reason = "an application has no caller to return an error to"
 )]
@@ -16,32 +15,6 @@ mod client_terrain_plugin;
 pub mod config;
 #[cfg(all(feature = "control", unix))]
 pub mod control;
-#[cfg(feature = "dev")]
-pub mod dev;
-#[cfg(feature = "dev")]
-mod dev_census;
-#[cfg(all(feature = "dev", not(target_family = "wasm")))]
-mod dev_chunk_guard;
-#[cfg(feature = "dev")]
-mod dev_entry_frame;
-#[cfg(feature = "dev")]
-mod dev_flight;
-#[cfg(all(feature = "dev", target_os = "macos"))]
-mod dev_gputrace;
-#[cfg(all(feature = "dev", feature = "singleplayer", not(target_family = "wasm")))]
-mod dev_join_menu;
-#[cfg(feature = "dev")]
-pub mod dev_knobs;
-#[cfg(all(feature = "dev", not(target_family = "wasm")))]
-mod dev_light_guard;
-#[cfg(feature = "dev")]
-mod dev_play_world;
-#[cfg(feature = "dev")]
-mod dev_raster;
-#[cfg(feature = "dev")]
-mod dev_traces;
-#[cfg(all(feature = "dev", feature = "telemetry-tracy"))]
-mod dev_tracy_preview;
 #[cfg(not(target_family = "wasm"))]
 pub mod game_directory;
 pub mod hand_keys_plugin;

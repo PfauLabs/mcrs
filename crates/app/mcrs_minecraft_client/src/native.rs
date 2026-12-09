@@ -373,7 +373,7 @@ pub fn run() -> AppExit {
     app.add_plugins(ClientTerrainPlugin(terrain_limits(MAX_VIEW_DISTANCE)));
     #[cfg(feature = "dev")]
     {
-        app.add_plugins(mcrs_minecraft_client::dev::DevPlugin {
+        app.add_plugins(mcrs_minecraft_client_dev::DevPlugin {
             preselected_world: preselected,
             knobs: knobs.dev(),
         });
@@ -389,7 +389,7 @@ pub fn run() -> AppExit {
         app.insert_resource(local_player::PositionOverride(position));
     }
     #[cfg(feature = "dev")]
-    mcrs_minecraft_client::dev::script_flight(&mut app, knobs.scripted_flight());
+    mcrs_minecraft_client_dev::script_flight(&mut app, knobs.scripted_flight());
     let control = arguments.control.as_deref();
     if !add_control(&mut app, control) {
         return AppExit::error();

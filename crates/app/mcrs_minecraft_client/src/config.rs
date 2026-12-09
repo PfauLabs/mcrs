@@ -6,14 +6,14 @@ use std::time::Duration;
 #[cfg(feature = "dev")]
 use std::num::NonZeroU32;
 
-#[cfg(all(feature = "dev", not(target_family = "wasm")))]
-use crate::dev_knobs::Guard;
-#[cfg(feature = "dev")]
-use crate::dev_knobs::{DevKnobs, Flight};
 use crate::options;
 use bevy::app::App;
 use bevy::ecs::resource::Resource;
 use bevy::math::UVec2;
+#[cfg(all(feature = "dev", not(target_family = "wasm")))]
+use mcrs_minecraft_client_dev::Guard;
+#[cfg(feature = "dev")]
+use mcrs_minecraft_client_dev::{DevKnobs, Flight};
 use mcrs_minecraft_client_gui::open_start_options::StartOptions;
 use mcrs_minecraft_client_options::{ClientOptions, VIEW_DISTANCE_DEFAULT, VIEW_DISTANCE_RANGE};
 use mcrs_minecraft_client_terrain::cave::CaveCull;
@@ -487,7 +487,7 @@ impl Knobs {
     pub fn join_menu_server(&self) -> Option<fn(&mut App)> {
         let spec = self.knob("MENU")?;
         MenuType::read(spec.trim())
-            .and_then(crate::dev_join_menu::join_menu_server)
+            .and_then(mcrs_minecraft_client_dev::join_menu_server)
             .or_else(|| {
                 reject(
                     "MENU",

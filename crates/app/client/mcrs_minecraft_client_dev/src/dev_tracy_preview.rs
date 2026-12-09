@@ -1,3 +1,4 @@
+use bevy::diagnostic::FrameCount;
 use bevy::prelude::*;
 use bevy::render::view::screenshot::{Screenshot, ScreenshotCaptured};
 
@@ -5,22 +6,27 @@ const WIDTH: u32 = 320;
 
 const HEIGHT: u32 = 180;
 
-#[derive(Resource, Default)]
+#[derive(Resource, Default, PartialEq)]
 pub(super) struct Preview {
-    frame: u32,
     in_flight: Option<u32>,
 }
 
-pub(super) fn request(mut commands: Commands, mut preview: ResMut<Preview>) {
-    preview.frame = preview.frame.wrapping_add(1);
-    if preview.in_flight.is_some() {
-        return;
-    }
-    preview.in_flight = Some(preview.frame);
+pub(super) fn idle(preview: Res<Preview>) -> bool {
+    preview.in_flight.is_none()
+}
+
+pub(super) fn request(
+    mut commands: Commands,
+    mut preview: ResMut<Preview>,
+    frames: Res<FrameCount>,
+) {
+    preview.set_if_neq(Preview {
+        in_flight: Some(frames.0),
+    });
     commands.spawn(Screenshot::primary_window()).observe(send);
 }
 
-fn send(captured: On<ScreenshotCaptured>, mut preview: ResMut<Preview>) {
+fn send(captured: On<ScreenshotCaptured>, mut preview: ResMut<Preview>, frames: Res<FrameCount>) {
     let captured_at = preview.in_flight.take();
     let rgba = match captured.image.clone().try_into_dynamic() {
         Ok(image) => image.into_rgba8(),
@@ -39,11 +45,11 @@ fn send(captured: On<ScreenshotCaptured>, mut preview: ResMut<Preview>) {
         let source_y = (y * height / out_height).min(height - 1);
         for x in 0..out_width {
             let source_x = (x * width / out_width).min(width - 1);
-            let pixel = rgba.get_pixel(source_x, source_y).0;
-            scaled.extend_from_slice(&[pixel[0], pixel[1], pixel[2], u8::MAX]);
+            let [red, green, blue, _] = rgba.get_pixel(source_x, source_y).0;
+            scaled.extend_from_slice(&[red, green, blue, u8::MAX]);
         }
     }
-    let delay = captured_at.map_or(0, |at| preview.frame.wrapping_sub(at));
+    let delay = captured_at.map_or(0, |at| frames.0.wrapping_sub(at));
     tracing_tracy::client::frame_image(
         &scaled,
         out_width as u16,

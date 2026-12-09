@@ -352,6 +352,7 @@ mcrs_minecraft_client_terrain = { path = "crates/app/client/mcrs_minecraft_clien
 mcrs_minecraft_client_capture = { path = "crates/app/client/mcrs_minecraft_client_capture" }
 mcrs_minecraft_client_entity_view = { path = "crates/app/client/mcrs_minecraft_client_entity_view" }
 mcrs_minecraft_client_scene_capture = { path = "crates/app/client/mcrs_minecraft_client_scene_capture" }
+mcrs_minecraft_client_dev = { path = "crates/app/client/mcrs_minecraft_client_dev" }
 mcrs_minecraft_client_local_server = { path = "crates/app/client/mcrs_minecraft_client_local_server" }
 mcrs_minecraft_client_options_file = { path = "crates/app/client/mcrs_minecraft_client_options_file" }
 mcrs_minecraft_client_options = { path = "crates/rules/ui/mcrs_minecraft_client_options" }

@@ -28,7 +28,6 @@ impl Plugin for LightGuardPlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(LightGuard {
             level: self.level,
-            air: None,
             waiting: default(),
             queued: default(),
             passed: default(),
@@ -48,7 +47,6 @@ impl Plugin for LightGuardPlugin {
 #[derive(Resource)]
 pub struct LightGuard {
     level: Guard,
-    air: Option<Arc<[bool]>>,
     waiting: VecDeque<ColumnPos>,
     queued: HashSet<ColumnPos>,
     passed: HashMap<ColumnPos, Weak<Column>>,
@@ -82,14 +80,22 @@ fn surrounded(store: &ColumnStore, pos: ColumnPos) -> bool {
     (-1..=1).all(|dz| (-1..=1).all(|dx| store.holds(ColumnPos::new(pos.x + dx, pos.z + dz))))
 }
 
-fn enqueue(mut guard: ResMut<LightGuard>, store: Res<ColumnStore>, blocks: Option<Res<Blocks>>) {
-    if guard.air.is_none() {
+fn enqueue(
+    mut guard: ResMut<LightGuard>,
+    store: Res<ColumnStore>,
+    blocks: Option<Res<Blocks>>,
+    mut air_cache: Local<Option<Arc<[bool]>>>,
+) {
+    let air = if let Some(air) = &*air_cache {
+        Arc::clone(air)
+    } else {
         let Some(blocks) = blocks else {
             return;
         };
-        guard.air = Some(air_table(&blocks));
-    }
-    let air = guard.air.clone().expect("the table was just built");
+        let air = air_table(&blocks);
+        *air_cache = Some(Arc::clone(&air));
+        air
+    };
 
     guard.passed.retain(|pos, _| store.holds(*pos));
     for (pos, column) in store.resident() {

@@ -3,6 +3,7 @@ use bevy::window::{Monitor, PrimaryMonitor, WindowPosition};
 use mcrs_minecraft_render::DrawMask;
 use mcrs_minecraft_render::sky::SkyDrawsOnly;
 
+use crate::dev_flight::ScriptedFlightSystems;
 use crate::dev_knobs::{DevKnobs, Flight};
 use crate::dev_play_world::{PlayAtStart, play_at_start, read_world_list};
 use crate::{dev_census, dev_entry_frame, dev_flight, dev_raster, dev_traces};
@@ -83,7 +84,10 @@ impl Plugin for DevPlugin {
         #[cfg(feature = "telemetry-tracy")]
         if knobs.tracy_preview {
             app.init_resource::<crate::dev_tracy_preview::Preview>()
-                .add_systems(Update, crate::dev_tracy_preview::request);
+                .add_systems(
+                    Update,
+                    crate::dev_tracy_preview::request.run_if(crate::dev_tracy_preview::idle),
+                );
         }
         app.insert_resource(ColumnTracing::On)
             .add_systems(
@@ -125,7 +129,7 @@ pub fn script_flight(app: &mut App, flight: Option<Flight>) {
     .add_systems(
         FixedUpdate,
         dev_flight::fly_scripted
-            .after(crate::input::read_movement_keys)
+            .in_set(ScriptedFlightSystems)
             .before(LocalPlayerTick),
     );
 }
