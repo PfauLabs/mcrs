@@ -103,6 +103,7 @@ macro_rules! for_each_packet_table {
                 "clear_dialog",
                 "show_dialog" => ClientboundShowDialog,
                 "code_of_conduct",
+                "commands",
             }
             configuration_serverbound: ServerboundConfigurationPacket<'a>, Configuration, Serverbound in ($crate::packets::configuration::serverbound) {
                 "client_information" => ServerboundClientInformation<'a>,
@@ -119,6 +120,7 @@ macro_rules! for_each_packet_table {
             game_clientbound: ClientboundGamePacket, Game, Clientbound in ($crate::packets::game::clientbound) {
                 "bundle_delimiter" => ClientboundBundleDelimiter,
                 "add_entity",
+                "add_entity_motion",
                 "animate",
                 "award_stats",
                 "block_changed_ack",

@@ -295,6 +295,7 @@ impl MobTracker {
                         yaw: sent.yaw.to_degrees(),
                         pitch: sent.pitch.to_degrees(),
                     },
+                    head_yaw: sent.head_yaw.to_degrees(),
                     on_ground: sent.on_ground,
                 },
             )?;
@@ -365,6 +366,7 @@ impl MobTracker {
                     yaw: state.yaw,
                     pitch: state.pitch,
                 },
+                head_yaw: state.head_yaw,
                 on_ground: state.on_ground,
             },
         )?;
@@ -517,6 +519,7 @@ mod tests {
                 start_immediately: false,
             },
             look: Look::default(),
+            head_yaw: 0.0,
             on_ground: true,
         })
         .unwrap();
@@ -541,6 +544,7 @@ mod tests {
             entity_id: ID,
             position: PositionPath::Linear(position),
             look: Look::default(),
+            head_yaw: 0.0,
             on_ground,
         })
         .unwrap()
@@ -815,6 +819,7 @@ mod tests {
                         entity_id: ID,
                         position: path,
                         look: Look::default(),
+                        head_yaw: 0.0,
                         on_ground: false,
                     })
                     .unwrap();

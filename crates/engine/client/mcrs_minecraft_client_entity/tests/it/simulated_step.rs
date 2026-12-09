@@ -320,6 +320,7 @@ fn an_orb_target_moves_with_the_step_of_the_orb() {
         entity_id: VarInt(ORB),
         position: PositionPath::Linear(target),
         look: Look::default(),
+        head_yaw: 0.0,
         on_ground: false,
     });
     ticks(&mut client, 3);

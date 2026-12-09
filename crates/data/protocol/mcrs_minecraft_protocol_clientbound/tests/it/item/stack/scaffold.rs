@@ -124,17 +124,17 @@ fn a_holder_set_naming_what_the_receiver_lacks_fails_the_packet() {
 fn a_kind_is_a_var_int_on_the_wire() {
     let mut wire = Vec::new();
     DataComponentType::CushionColor.encode(&mut wire).unwrap();
-    assert_eq!(wire, [121]);
+    assert_eq!(wire, [122]);
     assert_eq!(
         DataComponentType::decode(&mut &wire[..]).unwrap(),
         DataComponentType::CushionColor
     );
     let mut unknown = Vec::new();
-    VarInt(122).encode(&mut unknown).unwrap();
+    VarInt(123).encode(&mut unknown).unwrap();
     let error = DataComponentType::decode(&mut &unknown[..]).unwrap_err();
     assert_eq!(
         error.kind().to_string(),
-        "registry minecraft:data_component_type has no id 122"
+        "registry minecraft:data_component_type has no id 123"
     );
 }
 

@@ -39,6 +39,7 @@ fn receive_update(client: &mut Client, update: Update) {
             entity_id: VarInt(ID),
             position: PositionPath::Linear(DVec3::new(0.5, 64.0, z)),
             look: Look::default(),
+            head_yaw: 0.0,
             on_ground: false,
         }),
     }

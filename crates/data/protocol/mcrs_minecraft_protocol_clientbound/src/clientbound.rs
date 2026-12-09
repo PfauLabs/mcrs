@@ -201,6 +201,7 @@ pub struct ClientboundEntityPositionSync {
     pub entity_id: VarInt,
     pub position: PositionPath,
     pub look: Look,
+    pub head_yaw: f32,
     pub on_ground: bool,
 }
 
@@ -597,6 +598,12 @@ pub struct ClientboundSectionBlocksUpdate<'a> {
 #[derive(Clone, Debug, PartialEq, Encode, Decode)]
 pub struct ClientboundSetCursorItem {
     pub contents: WireStack,
+}
+
+#[derive(Clone, Debug, PartialEq, Encode, Decode)]
+pub struct ClientboundAddEntityMotion {
+    pub entity_id: VarInt,
+    pub impulse: LpVec3,
 }
 
 #[derive(Clone, Debug, PartialEq, Encode, Decode)]

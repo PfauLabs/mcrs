@@ -113,6 +113,7 @@ impl DeltaBase {
                     entity_id: id,
                     position: PositionPath::Linear(next.position),
                     look: pose.look,
+                    head_yaw: pose.look.yaw,
                     on_ground: true,
                 },
             )?;
@@ -130,6 +131,7 @@ impl DeltaBase {
                     entity_id: id,
                     position: PositionPath::Linear(self.position),
                     look: self.look,
+                    head_yaw: self.look.yaw,
                     on_ground: true,
                 },
             )?;
@@ -213,6 +215,7 @@ mod tests {
             entity_id: id,
             position: PositionPath::Linear(DVec3::new(x, 64.0, 0.0)),
             look: Look::default(),
+            head_yaw: 0.0,
             on_ground: true,
         })
     }

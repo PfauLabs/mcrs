@@ -305,6 +305,7 @@ fn apply(client: &mut Client, packet: &RecordedPacket) {
                 yaw: packet.yaw,
                 pitch: packet.pitch,
             },
+            head_yaw: packet.yaw,
             on_ground: packet.on_ground,
         }),
         RecordedPacket::RotateHead(packet) => client.receive(ClientboundRotateHead {

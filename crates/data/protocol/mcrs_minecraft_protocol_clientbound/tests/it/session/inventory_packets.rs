@@ -660,8 +660,8 @@ fn edit_book_refuses_one_page_past_the_limit_on_decode() {
 
 const CUSTOM_DATA: usize = 0;
 const CUSTOM_NAME: usize = 6;
-const WRITTEN_BOOK_CONTENT: usize = 57;
-const CONTAINER: usize = 77;
+const WRITTEN_BOOK_CONTENT: usize = 58;
+const CONTAINER: usize = 78;
 
 fn var_int(value: usize) -> Vec<u8> {
     let mut bytes = Vec::new();
