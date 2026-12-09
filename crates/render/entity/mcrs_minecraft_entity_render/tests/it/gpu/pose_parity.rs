@@ -11,7 +11,8 @@ use mcrs_minecraft_entity_library::{
     CULL_VALID, Capacities, CullRecord, DefinitionTables, EntityLibrary, PackEntity, StateRecord,
     TickRecord, f16_up, input_record,
 };
-use mcrs_minecraft_entity_render::{EntityGpu, EntityViews, FrameUniform, RigBuffer, SlotArena};
+use mcrs_minecraft_entity_render::{EntityGpu, FrameUniform, RigBuffer};
+use mcrs_minecraft_entity_view::{EntityViews, SlotArena};
 use mcrs_minecraft_fixtures::fixture;
 use mcrs_molang::{Value, string_hash};
 use mcrs_molang_vm::ScalarVm;

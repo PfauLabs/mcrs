@@ -2,7 +2,7 @@ use crate::support;
 use wgpu::CommandEncoderDescriptor;
 
 use mcrs_minecraft_entity_library::{Capacities, EntityLibrary, StateRecord};
-use mcrs_minecraft_entity_render::{RecordRange, SlotUpload};
+use mcrs_minecraft_entity_view::{RecordRange, SlotUpload};
 
 fn upload(slot_capacity: u32, flags: u32) -> SlotUpload {
     SlotUpload {

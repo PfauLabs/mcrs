@@ -4,7 +4,8 @@ use mcrs_minecraft_entity_library::{
     CULL_VALID, Capacities, CullRecord, EntityLibrary, EntityPack, StateRecord, TextureImage,
     TickRecord, f16_up,
 };
-use mcrs_minecraft_entity_render::{EntityGpu, EntityViews, FigureFrame, FigureTargets, SlotArena};
+use mcrs_minecraft_entity_render::{EntityGpu, FigureTargets};
+use mcrs_minecraft_entity_view::{EntityViews, FigureFrame, SlotArena};
 use wgpu::CommandEncoderDescriptor;
 use wgpu::SamplerDescriptor;
 use wgpu::TextureViewDescriptor;

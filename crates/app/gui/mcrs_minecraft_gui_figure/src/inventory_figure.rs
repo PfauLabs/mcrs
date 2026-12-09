@@ -3,10 +3,10 @@ use mcrs_minecraft_client_world::local_motion::LocalMotion;
 use mcrs_minecraft_client_world::player::Player;
 use mcrs_minecraft_client_world::session::InSession;
 use mcrs_minecraft_engine_entity_visual::host_living_entity;
-use mcrs_minecraft_entity_render::{
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_entity_view::{
     EntitySlotSystems, EntityViews, FigureFrame, FigureView, FramePosed,
 };
-use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{Living, Motion, Placement, SyncedData};
 use mcrs_minecraft_entity_visual_frame::{EntityLight, HostLight};
 use mcrs_minecraft_network::event::Received;

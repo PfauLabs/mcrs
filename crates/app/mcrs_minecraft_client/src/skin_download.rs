@@ -4,7 +4,7 @@ use std::time::Duration;
 use bevy::prelude::*;
 use bevy::tasks::{IoTaskPool, Task, futures::check_ready};
 use mcrs_minecraft_entity_library::SkinImage;
-use mcrs_minecraft_entity_render::PlayerSkin;
+use mcrs_minecraft_entity_view::PlayerSkin;
 
 const MAX_BYTES: u64 = 1 << 20;
 

@@ -3,7 +3,7 @@ use mcrs_minecraft_core::CardinalLight;
 use mcrs_minecraft_mesh_format::face_shade;
 use mcrs_minecraft_render::{FrameView, SIDE_PLANES};
 
-use crate::entity_views::EntityViews;
+use mcrs_minecraft_entity_view::EntityViews;
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Pod, Zeroable)]

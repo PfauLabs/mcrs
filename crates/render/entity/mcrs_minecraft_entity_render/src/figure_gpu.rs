@@ -7,15 +7,14 @@ use wgpu::{
 };
 
 use crate::draw_tables::DrawTables;
-use crate::entity_views::EntityViews;
 use crate::figure_targets::FigureTargets;
-use crate::figure_view::FigureFrame;
 use crate::frame_uniform::FrameUniform;
 use crate::gpu_buffers::{SlotBuffers, StaticBuffers};
 use crate::gpu_layouts::Layouts;
 use crate::gpu_pipelines::{FigurePipelines, Pipelines};
 use crate::impostor_atlas::ImpostorAtlas;
 use crate::rig_view::RigView;
+use mcrs_minecraft_entity_view::{EntityViews, FigureFrame};
 
 pub(crate) const FIGURE_RIGS: u32 = 16;
 

@@ -496,7 +496,7 @@ mod tests {
     use super::*;
     use crate::slot_upload::SCATTER_FRESH;
     use crate::test_entity::living_entity;
-    use crate::{EntityPasses, EntityRenderPlugin};
+    use crate::{EntityPasses, EntityViewPlugin};
     use mcrs_minecraft_entity_library::CULL_VIEWS_SHIFT;
     use mcrs_minecraft_entity_library::{EntityPack, TextureImage};
 
@@ -511,10 +511,10 @@ mod tests {
         };
         assets.add_pack(EntityPack::repository(), vec![white], 2048);
         let mut app = App::new();
-        app.add_plugins((MinimalPlugins, EntityRenderPlugin))
+        app.add_plugins((MinimalPlugins, EntityViewPlugin))
             .insert_resource(assets);
         app.finish();
-        app.insert_resource(EntityPasses::ON);
+        app.insert_resource(EntityPasses(true));
         let world = app.world_mut().spawn(living_entity(EntityType::Pig)).id();
         let figure = app
             .world_mut()

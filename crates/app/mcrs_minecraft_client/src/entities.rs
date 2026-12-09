@@ -3,7 +3,8 @@ use bevy::render::renderer::RenderDevice;
 use bevy::render::settings::WgpuLimits;
 use mcrs_minecraft_client_world::registries::SessionSet;
 use mcrs_minecraft_client_world::session::session_boundary;
-use mcrs_minecraft_entity_render::{EntityAssets, EntityRenderPlugin};
+use mcrs_minecraft_entity_render::EntityRenderPlugin;
+use mcrs_minecraft_entity_view::{EntityAssets, EntityViewPlugin, entity_passes};
 use mcrs_minecraft_registries::CurrentRegistries;
 
 use crate::block_catalog::BlockCatalog;
@@ -13,6 +14,7 @@ pub struct ClientEntityRenderPlugin;
 impl Plugin for ClientEntityRenderPlugin {
     fn build(&self, app: &mut App) {
         app.add_plugins((
+            EntityViewPlugin,
             EntityRenderPlugin,
             crate::player_skins::PlayerSkinsPlugin,
             crate::local_player_body::LocalPlayerBodyPlugin,
@@ -26,7 +28,7 @@ impl Plugin for ClientEntityRenderPlugin {
                 build_entity_assets
                     .after(SessionSet::Clear)
                     .run_if(resource_exists::<CurrentRegistries>)
-                    .run_if(mcrs_minecraft_entity_render::entity_passes),
+                    .run_if(entity_passes),
             ),
         );
     }

@@ -1,4 +1,4 @@
-use bevy::prelude::Resource;
+use bevy::prelude::{Resource, SystemSet};
 
 use mcrs_minecraft_entity_library::{
     CullRecord, InputRecord, ScatterEntry, StateRecord, TickRecord,
@@ -6,6 +6,9 @@ use mcrs_minecraft_entity_library::{
 
 pub const PAGE_SLOTS: u32 = 64;
 pub const SCATTER_FRESH: u32 = 0x8000_0000;
+
+#[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
+pub struct EntitySlotSystems;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct RecordRange<R> {

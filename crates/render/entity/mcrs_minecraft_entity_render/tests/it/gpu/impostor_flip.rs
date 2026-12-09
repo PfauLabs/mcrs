@@ -16,9 +16,8 @@ use mcrs_minecraft_entity_library::{
     CULL_VALID, Capacities, CullRecord, EntityLibrary, EntityPack, STATE_BABY, STATE_HIDDEN_SHIFT,
     StateRecord, TextureImage, TickRecord, f16_up,
 };
-use mcrs_minecraft_entity_render::{
-    EntityFrameCounts, EntityGpu, EntityViews, FrameUniform, RigBuffer, SlotArena,
-};
+use mcrs_minecraft_entity_render::{EntityFrameCounts, EntityGpu, FrameUniform, RigBuffer};
+use mcrs_minecraft_entity_view::{EntityViews, SlotArena};
 use mcrs_minecraft_render::{CameraOrigin, FrameView};
 use mcrs_minecraft_render_controller::RenderQuery;
 use mcrs_molang::{Value, string_hash};

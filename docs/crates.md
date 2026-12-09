@@ -434,6 +434,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_entity_library`: The entity pack, the library of GPU records that it gives and the pose program
 - `mcrs_minecraft_entity_model`: The baked entity model and the GPU model records
 - `mcrs_minecraft_entity_render`: GPU-driven entity rendering: persistent slots, the entity cull, the pose and expand passes and the gbuffer draw of the face records
+- `mcrs_minecraft_entity_view`: The main world side of a drawn entity: its components, its slot, its skin, its views and the systems that write its input records
 
 ### gui
 

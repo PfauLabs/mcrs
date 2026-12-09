@@ -13,17 +13,16 @@ use mcrs_minecraft_render::{
 };
 
 use crate::draw_targets::DrawTargets;
-use crate::entity_assets::EntityAssets;
 use crate::entity_gpu::{EntityGpu, PassQueries};
 use crate::figure_targets::FigureTargets;
-use crate::figure_view::{FigureFrame, FigureView};
 use crate::frame_uniform::FrameUniform;
 use crate::gpu_layouts::tables_fit;
 use crate::height_threshold::HeightThreshold;
-use crate::main_world::EntityClock;
-use crate::player_skin::{SkinSlots, SkinUpload};
-use crate::slot_upload::{SCATTER_FRESH, SlotArena, SlotUpload};
 use mcrs_minecraft_entity_library::{Capacities, EntityLibrary};
+use mcrs_minecraft_entity_view::{
+    EntityAssets, EntityClock, FigureFrame, FigureView, SCATTER_FRESH, SkinSlots, SkinUpload,
+    SlotArena, SlotUpload,
+};
 
 pub const FULL_RIG_CAP: u32 = 75_000;
 

@@ -230,7 +230,7 @@ the deferred targets, the sky, the world text and the terrain has a witness.
 | `entity_visual` (21) | `entity_visual` | 15 | 4, `crates/rules/entity` |
 | | `entity_visual_frame` | 6 | 4, `crates/rules/entity` |
 | `entity_render` (39) | `entity_library` | 13 | 7, `crates/render/entity` |
-| | `entity_view` | 10 | 7, `crates/render/entity` |
+| | `entity_view` | 11 | 7, `crates/render/entity` |
 | | `entity_render` | 17, then see "The GPU part" | 7, `crates/render/entity` |
 | `render` (53) | seven crates and the panorama, see "`render`" | not measured | 7, `crates/render/world` |
 
@@ -412,6 +412,9 @@ slots, the skins, the views, and the systems that write the input records.
 - The crate gets a plugin that adds its own systems. Thus the 13 private systems and types of
   `main_world.rs`, `player_skin.rs` and `slot_upload.rs` that `render_world.rs` and `plugin.rs`
   name today stay private, except the resources that the extract step reads.
+- The plugin is in the file `entity_view_plugin.rs`, so the crate has 11 entries.
+- The resource `EntityPasses` and the condition `entity_passes` go to `entity_view_plugin.rs`,
+  and the plugin of `entity_render` inserts the resource.
 - Witness: `gui_figure` builds with this crate and without `entity_render`. Its tree then holds
   no `wgpu`, no `bevy_render` and no `render`.
 - Profile row: "Bot", root crate `entity_view`, refuses `wgpu`, `bevy_render`, `bevy_window` and
@@ -550,7 +553,7 @@ The order is from the crate with the most crates above it. Steps 1 to 4 are hubs
 | 10 | `render`, new `render_sprites`, `render_deferred` | the same | the same | `gui_render`, `entity_render` do not hold `render` | 8, 9, 11, 14 |
 | 11 | `render`, new `render_sky`, `render_world_text`, the panorama | the same; `render` ends at 15 or less | the same | `entity_render` holds neither | 8, 9, 10 |
 | 12 | `entity_render`, new `entity_library` | 12 files and `build.rs`; the profile row | `entity_render` 39, 27; `entity_library` 13 | the profile check | 3, 4, 13 |
-| 13 | `entity_render`, new `entity_view` | 9 files and `EntitySlotSystems`; the new plugin; `use` lines of `gui_figure`, `client`; the profile row | `entity_render` 27, 18; `entity_view` 10 | `gui_figure` holds `entity_view` and not `entity_render`, `render` or `wgpu` | 4, 12, 14 |
+| 13 | `entity_render`, new `entity_view` | 9 files and `EntitySlotSystems`; the new plugin in `entity_view_plugin.rs`; `EntityPasses` and `entity_passes` to that file; `use` lines of `gui_figure`, `client`; the profile row | `entity_render` 27, 18; `entity_view` 11 | `gui_figure` holds `entity_view` and not `entity_render`, `render` or `wgpu` | 4, 12, 14 |
 | 14 | `entity_render`, new `entity_gpu` | placement of `HeightThreshold`; the two changes of section "The GPU part"; 9 files and `shaders/` | `entity_render` 18, 7; `entity_gpu` 11 | the stand-alone tree of `entity_gpu` holds no `bevy_ecs` | 10, 13 |
 
 Steps 3 and 4 touch no file of steps 1 and 2 except the three shared texts. Steps 12 and 13 can

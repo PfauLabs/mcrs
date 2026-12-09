@@ -1,0 +1,33 @@
+[package]
+name = "mcrs_minecraft_entity_view"
+description = "The main world side of a drawn entity: its components, its slot, its skin, its views and the systems that write its input records"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+bevy = { version = "0.20.1", default-features = false, features = ["std", "bevy_log"] }
+glam = { workspace = true, features = ["std"] }
+mcrs_minecraft_entity.workspace = true
+mcrs_minecraft_entity_animation.workspace = true
+mcrs_minecraft_entity_library.workspace = true
+mcrs_minecraft_entity_type_key.workspace = true
+mcrs_minecraft_entity_visual = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_entity_visual_frame = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_item = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_registries.workspace = true
+mcrs_minecraft_render_controller.workspace = true
+mcrs_minecraft_resource.workspace = true
+mcrs_minecraft_resource_id.workspace = true
+mcrs_minecraft_resource_pack.workspace = true
+mcrs_minecraft_resource_set.workspace = true
+mcrs_molang.workspace = true
+mcrs_molang_vm.workspace = true
+serde.workspace = true
+serde_json.workspace = true

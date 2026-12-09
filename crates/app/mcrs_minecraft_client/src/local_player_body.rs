@@ -5,8 +5,8 @@ use mcrs_minecraft_client_world::previous_position::PreviousPosition;
 use mcrs_minecraft_client_world::session::InSession;
 use mcrs_minecraft_engine_entity::Transform as PhysicsTransform;
 use mcrs_minecraft_engine_entity_visual::{CameraEntity, CameraMode, host_living_entity};
-use mcrs_minecraft_entity_render::{EntitySlotSystems, EntityViews, FramePosed};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_entity_view::{EntitySlotSystems, EntityViews, FramePosed};
 use mcrs_minecraft_entity_visual::{
     ClientEntityTick, Living, Motion, PacketPath, Placement, Rotation, SyncedData,
 };

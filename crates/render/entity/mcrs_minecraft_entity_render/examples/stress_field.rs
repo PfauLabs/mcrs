@@ -47,9 +47,10 @@ use mcrs_minecraft_entity_library::{
     TickRecord, f16_up,
 };
 use mcrs_minecraft_entity_render::{
-    ComputePass, EntityFrameCounts, EntityGpu, EntityViews, FULL_RIG_CAP, FrameUniform,
-    HeightThreshold, PassQueries, RigBuffer, SlotArena,
+    ComputePass, EntityFrameCounts, EntityGpu, FULL_RIG_CAP, FrameUniform, HeightThreshold,
+    PassQueries, RigBuffer,
 };
+use mcrs_minecraft_entity_view::{EntityViews, SlotArena};
 use mcrs_minecraft_render::{CameraOrigin, FrameView};
 
 const SIDE: i32 = 316;

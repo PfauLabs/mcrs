@@ -19,13 +19,13 @@ pub struct PlayerSkin(pub SkinImage);
 pub(crate) struct SkinSlot(pub(crate) u16);
 
 #[derive(Clone, Debug)]
-pub(crate) struct SkinUpload {
-    pub(crate) variant: u16,
-    pub(crate) image: SkinImage,
+pub struct SkinUpload {
+    pub variant: u16,
+    pub image: SkinImage,
 }
 
 #[derive(Resource, Default)]
-pub(crate) struct SkinSlots {
+pub struct SkinSlots {
     free: Vec<u16>,
     next: u16,
     uploads: Vec<SkinUpload>,
@@ -34,7 +34,7 @@ pub(crate) struct SkinSlots {
 }
 
 impl SkinSlots {
-    pub(crate) fn take_uploads(&mut self) -> Vec<SkinUpload> {
+    pub fn take_uploads(&mut self) -> Vec<SkinUpload> {
         std::mem::take(&mut self.uploads)
     }
 
@@ -161,7 +161,7 @@ mod tests {
 
     use super::*;
     use crate::test_entity::living_entity;
-    use crate::{EntityPasses, EntityRenderPlugin, EntitySlot, SlotArena};
+    use crate::{EntityPasses, EntitySlot, EntityViewPlugin, SlotArena};
     use mcrs_minecraft_entity_library::EntityPack;
 
     fn texture(identifier: &str) -> TextureImage {
@@ -201,10 +201,10 @@ mod tests {
         let first_skin = assets.library.skin_variants.start;
 
         let mut app = App::new();
-        app.add_plugins((MinimalPlugins, EntityRenderPlugin))
+        app.add_plugins((MinimalPlugins, EntityViewPlugin))
             .insert_resource(assets);
         app.finish();
-        app.insert_resource(EntityPasses::ON);
+        app.insert_resource(EntityPasses(true));
         let skin = || PlayerSkin(SkinImage::from_rgba(64, 64, vec![0; 64 * 64 * 4]).unwrap());
         let entity = app
             .world_mut()

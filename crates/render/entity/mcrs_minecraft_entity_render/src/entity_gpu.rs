@@ -7,17 +7,16 @@ use crate::draw_tables::DrawTables;
 use crate::draw_targets::DrawTargets;
 use crate::figure_gpu::{FIGURE_RIGS, FigureGpu, figure_uniform};
 use crate::figure_targets::FigureTargets;
-use crate::figure_view::FigureFrame;
 use crate::frame_uniform::FrameUniform;
 use crate::gpu_buffers::{FrameBuffers, SlotBuffers, StaticBuffers};
 use crate::gpu_layouts::Layouts;
 use crate::gpu_pipelines::{Pipelines, texture_arrays};
 use crate::impostor_atlas::{ImpostorAtlas, SharedBakeResources};
 use crate::rig_view::{ComputePass, RigBuffer, RigView};
-use crate::slot_upload::SlotUpload;
 use mcrs_minecraft_entity_library::{
     Capacities, CullRecord, EntityLibrary, InputRecord, StateRecord, VariantRecord,
 };
+use mcrs_minecraft_entity_view::{FigureFrame, SlotUpload};
 use mcrs_minecraft_render::Terrain;
 
 #[derive(Clone, Copy, Debug)]

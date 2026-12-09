@@ -534,12 +534,12 @@ mod tests {
     };
     use crate::frame_uniform::FrameUniform;
     use crate::gpu_layouts as layouts;
-    use crate::slot_upload::SCATTER_FRESH;
     use mcrs_minecraft_entity_library::{
         CULL_FULL_RIG_ONLY, CULL_VALID, CULL_VIEWS_SHIFT, CullRecord, EntityPack, InputRecord,
         NO_PALETTE, STATE_BABY, STATE_DYING, STATE_HIDDEN_SHIFT, ScatterEntry, StateRecord,
         TextureImage, TickRecord, VariantRecord,
     };
+    use mcrs_minecraft_entity_view::SCATTER_FRESH;
 
     fn struct_size(module: &Module, name: &str) -> Option<usize> {
         module.types.iter().find_map(|(_, ty)| match &ty.inner {

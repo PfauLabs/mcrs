@@ -2,9 +2,8 @@ use crate::support;
 use mcrs_minecraft_entity_library::{
     CULL_VALID, Capacities, CullRecord, EntityLibrary, StateRecord, TickRecord, f16_up,
 };
-use mcrs_minecraft_entity_render::{
-    EntityFrameCounts, EntityViews, FrameUniform, RigBuffer, SlotArena,
-};
+use mcrs_minecraft_entity_render::{EntityFrameCounts, FrameUniform, RigBuffer};
+use mcrs_minecraft_entity_view::{EntityViews, SlotArena};
 use wgpu::CommandEncoderDescriptor;
 
 const TICK: u32 = 1000;
