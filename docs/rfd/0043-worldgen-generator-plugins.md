@@ -637,3 +637,16 @@ Two changes to this RFD follow. Step 6 of RFD 47 cuts `generator`, `feature_comp
 and `worldgen_decoration` keeps 8 entries. RFD 47 also proposes that in step 5 of this RFD
 `block_state.rs` does not go to `worldgen_staging`: its items go to the files of the types that
 they take, in `block_predicate` and `worldgen_feature`, and the staging has 7 entries.
+
+2026-12-10, note from step 4: the coordinator settled how the generation switch of a cell knows
+its generator. The marker `GenerationClaim` is in `engine_cells`, and `claim_generation` of
+`engine_generation` inserts it. The cell builder of `engine_cells` switches a cell to generation
+through the world only when the label of its dimension has the marker. For a dimension with no
+marker, it logs one error and the dimension generates no column. The cell builder of
+`vanilla_worldgen` does not switch a cell any more. Step 3 added the public set
+`GenerationSet` with the members `Deliver` and `Route`. A generator plugin collects its answers
+before `Deliver` and reads its requests after `Route`. Step 4 implements FLAT-SET-001 to
+FLAT-SET-004 and FLAT-COL-001 to FLAT-COL-002. It does not read `features`, `lakes` and
+`structure_overrides`, so FLAT-STR and FLAT-FEA wait for the seams of the structure program and
+the feature program. A flat setting that fails to decode stops the server when the plans are
+built, not when the registries load.

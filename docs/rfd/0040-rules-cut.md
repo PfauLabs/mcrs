@@ -166,7 +166,7 @@ The author ran the profile test of RFD 26 for each crate.
 
 | Profile | Refused costs | Result |
 |---|---|---|
-| Minigame server | each crate `vanilla_*` that it does not name, the worldgen crates | No tree of the chain holds one. The chain is usable without the engine today. |
+| Minigame server | each crate `vanilla_*` that it does not name; the noise generator, the features and the structures of world generation | No tree of the chain holds one. The chain is usable without the engine today. |
 | Bot | `wgpu`, `bevy_render`, `bevy_window`, `winit` | The tree of `pathfind` holds none. |
 | Kernel caller | Bevy, `tokio` | No tree of the five crates holds one. |
 
