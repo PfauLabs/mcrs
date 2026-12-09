@@ -380,6 +380,11 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_inventory_predict`: The clicks and the hand actions of the local player, predicted on the item holders of the client and sent to the server
 - `mcrs_minecraft_inventory_server`: The packet edge of the player inventory: packet decode, clicks to requests, and the sync of the inventory menu
 
+### replication
+
+- `mcrs_minecraft_replication`: The values of Minecraft entity replication that a dimension writes for the edge: player and mob reports, signals, spawn looks, attribute states, poses and the record encoder
+- `mcrs_minecraft_replication_codec`: The edge side of Minecraft entity replication: the muxer codec for players and mobs, mob trackers, delta bases for moves, metadata bundles, hold sets, delivery, motion and the player list policy, as encoded packets
+
 ### Other
 
 - `mcrs_minecraft_assets`: Data pack loading: JSON loaders, the registry access and the load state
@@ -387,7 +392,6 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_command_engine`: The command tree, the registration of commands and the run of the command lines of the players inside the tick of each dimension world
 - `mcrs_minecraft_player_holders`: The holders of a player, their vanilla slot policy and the restore of their stacks
 - `mcrs_minecraft_region_disk`: The region disk layer: a column of the data layer as the anvil files under one dimension, with quarantine of damaged regions
-- `mcrs_minecraft_replication`: The Minecraft side of entity replication: the muxer codec for players and mobs, mob trackers, delta bases for moves, spawn bundles, profile entries and the player list policy, as encoded packets
 
 ## vanilla
 

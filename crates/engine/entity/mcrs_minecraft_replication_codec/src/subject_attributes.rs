@@ -5,7 +5,7 @@ use mcrs_minecraft_entity_attribute::AttributeSnapshot;
 use mcrs_minecraft_protocol::{Result, VarInt, write_record};
 use mcrs_minecraft_protocol_game::clientbound::ClientboundUpdateAttributes;
 
-use crate::attribute_state::AttributeState;
+use mcrs_minecraft_replication::AttributeState;
 
 #[derive(Clone, Debug, Default)]
 pub(crate) struct SubjectAttributes {

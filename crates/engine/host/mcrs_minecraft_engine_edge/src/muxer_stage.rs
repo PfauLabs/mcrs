@@ -6,7 +6,7 @@ use mcrs_engine_link::{Stage, Step};
 use mcrs_engine_muxer::{MuxerInput, Muxers};
 use mcrs_engine_tile_delta::ViewerBytes;
 use mcrs_minecraft_engine_session::PlayerSession;
-use mcrs_minecraft_replication::EntityCodec;
+use mcrs_minecraft_replication_codec::EntityCodec;
 use rustc_hash::FxHashSet;
 
 use crate::column_views::{ColumnViews, DimColumns, DimRequests};

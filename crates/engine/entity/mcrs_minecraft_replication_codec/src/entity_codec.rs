@@ -1,21 +1,12 @@
 use crate::delivery::Delivery;
 use crate::delta_base::DeltaBase;
-use crate::encode::record;
 use crate::hold_set::HoldSet;
 use crate::list_packets::{Profile, game_mode_packet};
-use crate::mob_report::MobReport;
-use crate::mob_signal::MobSignal;
 use crate::mob_trackers::MobTrackers;
 use crate::motion::Motion;
-use crate::player_data::PlayerData;
-use crate::player_entries::PlayerEntries;
 use crate::player_input::PlayerInput;
 use crate::player_list::{Dispatch, Member, PlayerList, ProfileNeed};
-use crate::player_spawn::PlayerSpawn;
-use crate::replication_data::ReplicationData;
 use crate::subject_attributes::SubjectAttributes;
-use crate::swing_recipients::SwingRecipients;
-use crate::wire_id::wire_id;
 use bytes::{Bytes, BytesMut};
 use glam::DVec3;
 use mcrs_engine_tile_delta::{
@@ -34,6 +25,10 @@ use mcrs_minecraft_protocol_game::clientbound::{
 };
 use mcrs_minecraft_protocol_game::entity::Metadata;
 use mcrs_minecraft_protocol_game::{Hand, LpVec3, SwingAnimationKind};
+use mcrs_minecraft_replication::{
+    MobReport, MobSignal, PlayerData, PlayerEntries, PlayerSpawn, ReplicationData, SwingRecipients,
+    record, wire_id,
+};
 use std::collections::BTreeMap;
 use std::mem;
 use uuid::Uuid;
@@ -808,10 +803,7 @@ mod tests {
     use mcrs_minecraft_wire::Decode;
 
     use super::*;
-    use crate::mob_signal::MobSignal;
-    use crate::mob_spawn::MobSpawn;
-    use crate::mob_state::MobState;
-    use crate::spawn_look::SpawnLook;
+    use mcrs_minecraft_replication::{MobSignal, MobSpawn, MobState, SpawnLook};
 
     const ITEM: EntityId = EntityId(7);
     const PLAYER: EntityId = EntityId(3);
@@ -929,7 +921,7 @@ mod tests {
     const SUBJECT_VIEWER: ViewerId = ViewerId(13);
 
     fn setup_swing_codec() -> EntityCodec {
-        use crate::delta_base::Pose;
+        use mcrs_minecraft_replication::Pose;
 
         let mut codec = EntityCodec::default();
         let spawn = PlayerSpawn {

@@ -30,7 +30,7 @@ pub enum MobSignal {
 }
 
 impl MobSignal {
-    pub(crate) fn encode(self, subject: EntityId) -> Result<Option<Bytes>> {
+    pub fn encode(self, subject: EntityId) -> Result<Option<Bytes>> {
         let entity_id = wire_id(subject);
         let event = |entity_status| {
             record(&ClientboundEntityEvent {

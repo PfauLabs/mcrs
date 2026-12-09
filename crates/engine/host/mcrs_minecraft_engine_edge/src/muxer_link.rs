@@ -8,7 +8,8 @@ use mcrs_engine_tile_delta::{EntityEvent, TileDeltas, ViewerBytes};
 use mcrs_minecraft_engine_session::{PlayerSession, Session, SessionAnchors, SessionPlacement};
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_protocol_game::serverbound::ServerboundChunkBatchReceived;
-use mcrs_minecraft_replication::{Backlog, PlayerData, ReplicationData};
+use mcrs_minecraft_replication::{PlayerData, ReplicationData};
+use mcrs_minecraft_replication_codec::Backlog;
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use crate::column_views::{DimColumns, DimRequests};

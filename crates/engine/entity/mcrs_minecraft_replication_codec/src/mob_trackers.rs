@@ -10,22 +10,18 @@ use mcrs_minecraft_protocol_game::{Hand, SwingAnimationKind};
 use rustc_hash::FxHashMap;
 use uuid::Uuid;
 
-use crate::attribute_state::AttributeState;
 use crate::delivery::Delivery;
-use crate::encode::record;
 use crate::hold_set::HoldSet;
 use crate::mob_bundle::{Entries, LivingEntries};
-use crate::mob_signal::MobSignal;
-use crate::mob_spawn::MobSpawn;
-use crate::mob_state::MobState;
 use crate::mob_tracker::MobTracker;
 use crate::player_input::Backlog;
-use crate::spawn_look::SpawnLook;
 use crate::subject_attributes::SubjectAttributes;
-use crate::wire_id::wire_id;
 use mcrs_minecraft_protocol_game::ProtoStack;
 use mcrs_minecraft_protocol_game::entity::{MetadataEntry, MobLooks};
 use mcrs_minecraft_registries::Wire;
+use mcrs_minecraft_replication::{
+    AttributeState, MobSignal, MobSpawn, MobState, SpawnLook, record, wire_id,
+};
 
 const BLOCKS_PER_COLUMN: u32 = 16;
 
@@ -82,6 +78,10 @@ impl MobTrackers {
             ),
             SpawnLook::Custom { data, entries } => {
                 (MobLooks::default(), Entries::custom(entries), VarInt(*data))
+            }
+            _ => {
+                tracing::warn!("a mob spawn has a look that the codec does not know");
+                return;
             }
         };
         self.mobs.insert(

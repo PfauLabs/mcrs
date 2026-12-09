@@ -15,7 +15,7 @@ use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_protocol_game::clientbound::{PositionPath, VecDelta};
 use mcrs_minecraft_protocol_game::position_delta;
 use mcrs_minecraft_protocol_game::table::game_clientbound::{self, ClientboundGamePacket};
-use mcrs_minecraft_replication::{LIST_INTERVAL_TICKS, LISTED_CAP};
+use mcrs_minecraft_replication_codec::{LIST_INTERVAL_TICKS, LISTED_CAP};
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use crate::host_app::{self, PlayServer, sent_to};

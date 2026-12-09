@@ -4,7 +4,8 @@ use bytes::{Bytes, BytesMut};
 use mcrs_engine_tile_delta::Tier;
 use mcrs_minecraft_protocol::{Result, VarInt};
 
-use crate::delta_base::{DeltaBase, Path, Pose, Waypoint};
+use crate::delta_base::{DeltaBase, Path, Waypoint};
+use mcrs_minecraft_replication::Pose;
 
 const MAX_PATH_TICKS: u64 = 20;
 

@@ -2,7 +2,7 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::prelude::{Local, Populated, Query, ResMut};
 use mcrs_minecraft_engine_session::Session;
 use mcrs_minecraft_network::ServerSideConnection;
-use mcrs_minecraft_replication::Backlog;
+use mcrs_minecraft_replication_codec::Backlog;
 use rustc_hash::FxHashSet;
 use tracing::debug;
 

@@ -11,6 +11,7 @@ paths:
   - "crates/rules/mob/mcrs_minecraft_mob_control/**"
   - "crates/rules/mob/mcrs_minecraft_mob_view/**"
   - "crates/engine/entity/mcrs_minecraft_replication/**"
+  - "crates/engine/entity/mcrs_minecraft_replication_codec/**"
   - "crates/rules/world/mcrs_minecraft_light_engine/**"
   - "crates/vanilla/world/mcrs_minecraft_vanilla_light/**"
   - "crates/rules/entity/mcrs_minecraft_move_predict/**"

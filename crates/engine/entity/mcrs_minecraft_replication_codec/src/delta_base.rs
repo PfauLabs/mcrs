@@ -9,12 +9,7 @@ use mcrs_minecraft_protocol_game::clientbound::{
 use mcrs_minecraft_protocol_game::position_delta;
 
 use crate::move_choice::{Due, KEYFRAME_INTERVAL_TICKS, MoveChoice, Resync};
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Pose {
-    pub position: DVec3,
-    pub look: Look,
-}
+use mcrs_minecraft_replication::Pose;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Waypoint {
@@ -200,11 +195,11 @@ fn stepped_delta(from: DVec3, waypoints: &[Waypoint]) -> Option<VecDelta> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::encode::record;
     use bytes::Bytes;
     use mcrs_minecraft_protocol_game::clientbound::{
         ClientboundMoveEntityPos, ClientboundMoveEntityRot,
     };
+    use mcrs_minecraft_replication::record;
 
     fn at(x: f64, yaw: f32) -> Pose {
         Pose {

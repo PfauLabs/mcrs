@@ -122,6 +122,7 @@ mcrs_minecraft_engine_inventory_menu.workspace = true
 mcrs_minecraft_inventory_menu.workspace = true
 mcrs_minecraft_menu_key.workspace = true
 mcrs_minecraft_replication.workspace = true
+mcrs_minecraft_replication_codec.workspace = true
 mcrs_minecraft_protocol.workspace = true
 mcrs_minecraft_protocol_game.workspace = true
 mcrs_minecraft_save.workspace = true

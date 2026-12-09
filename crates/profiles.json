@@ -43,5 +43,21 @@
       "wgpu",
       "tokio"
     ]
+  },
+  {
+    "profile": "kernel-caller",
+    "crate": "mcrs_minecraft_replication",
+    "refuses": [
+      "bevy*",
+      "tokio"
+    ]
+  },
+  {
+    "profile": "kernel-caller",
+    "crate": "mcrs_minecraft_replication_codec",
+    "refuses": [
+      "bevy*",
+      "tokio"
+    ]
   }
 ]

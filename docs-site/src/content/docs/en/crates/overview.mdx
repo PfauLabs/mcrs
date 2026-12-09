@@ -178,6 +178,7 @@ sources:
   - crates/render/world/mcrs_minecraft_render_controller/Cargo.toml
   - crates/render/world/mcrs_minecraft_render_probe/Cargo.toml
   - crates/engine/entity/mcrs_minecraft_replication/Cargo.toml
+  - crates/engine/entity/mcrs_minecraft_replication_codec/Cargo.toml
   - crates/base/vocab/mcrs_minecraft_resource/Cargo.toml
   - crates/data/storage/mcrs_minecraft_save/Cargo.toml
   - crates/vanilla/server/mcrs_minecraft_server/Cargo.toml
@@ -532,7 +533,8 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 | `mcrs_minecraft_engine_tick` | The tick sets, the tick pace, the game pause and the birth clock | - | - | - |
 | `mcrs_minecraft_engine_world` | The dimension plugin, bundle and builders, and the server loop | - | - | - |
 | `mcrs_minecraft_region_disk` | The region disk layer: a column of the data layer as the anvil files under one dimension, with quarantine of damaged regions | - | - | - |
-| `mcrs_minecraft_replication` | The Minecraft side of entity replication: the muxer codec for players and mobs, mob trackers, delta bases for moves, spawn bundles, profile entries and the player list policy, as encoded packets | yes | - | - |
+| `mcrs_minecraft_replication` | The values of Minecraft entity replication that a dimension writes for the edge: player and mob reports, signals, spawn looks, attribute states, poses and the record encoder | yes | - | - |
+| `mcrs_minecraft_replication_codec` | The edge side of Minecraft entity replication: the muxer codec for players and mobs, mob trackers, delta bases for moves, metadata bundles, hold sets, delivery, motion and the player list policy, as encoded packets | yes | - | - |
 
 ### Layer 5: Vanilla
 
