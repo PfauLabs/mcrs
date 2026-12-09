@@ -31,6 +31,7 @@ const NESTED: &[DataComponentType] = &[
 const NBT_WIRE: &[DataComponentType] = &[
     DataComponentType::CustomData,
     DataComponentType::IntangibleProjectile,
+    DataComponentType::DispenseBehavior,
     DataComponentType::MapDecorations,
     DataComponentType::DebugStickState,
     DataComponentType::BucketEntityData,
