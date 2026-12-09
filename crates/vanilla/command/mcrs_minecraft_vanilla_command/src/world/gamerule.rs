@@ -13,8 +13,6 @@ use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_text::{IntoText, Text, TranslateArg};
 use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
 
-use super::server_change::ServerChange;
-
 const RULES: usize = GameRule::ALL.len();
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -125,7 +123,7 @@ pub(crate) fn run(
     context: VanillaContext,
     rules: Option<Res<GameRules>>,
     mut output: CommandOutput,
-    mut changes: ResMut<EffectQueue<ServerChange>>,
+    mut changes: ResMut<EffectQueue<ServerEdit>>,
 ) -> CommandResult {
     let rules = rules.as_deref().cloned().unwrap_or_default();
     match call.branch {
@@ -153,10 +151,7 @@ pub(crate) fn run(
             if rules.get(rule) == value {
                 return Err(CommandFailure::translate("commands.gamerule.not_set", args));
             }
-            output.effect(
-                &mut changes,
-                ServerChange(ServerEdit::GameRule { rule, value }),
-            );
+            output.effect(&mut changes, ServerEdit::GameRule { rule, value });
             output.success(
                 &call.invocation,
                 Text::translate_args("commands.gamerule.set", args),

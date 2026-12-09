@@ -10,8 +10,6 @@ use mcrs_minecraft_engine_shared::ServerEdit;
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
 
-use super::server_change::ServerChange;
-
 const CLEAR_TICKS: core::ops::RangeInclusive<u32> = 12_000..=180_000;
 
 #[derive(Clone, Copy)]
@@ -43,17 +41,14 @@ pub(crate) fn run(
     In(call): In<Call<(), WeatherCommand>>,
     context: VanillaContext,
     mut output: CommandOutput,
-    mut changes: ResMut<EffectQueue<ServerChange>>,
+    mut changes: ResMut<EffectQueue<ServerEdit>>,
 ) -> CommandResult {
     let duration = context.opt(&call.invocation, call.command.duration)?;
     let ticks = match duration {
         Some(ticks) => u32::try_from(ticks).unwrap_or_default(),
         None => rand::random_range(CLEAR_TICKS),
     };
-    output.effect(
-        &mut changes,
-        ServerChange(ServerEdit::ClearWeather { ticks }),
-    );
+    output.effect(&mut changes, ServerEdit::ClearWeather { ticks });
     output.success(
         &call.invocation,
         Text::translate("commands.weather.set.clear", vec![]),

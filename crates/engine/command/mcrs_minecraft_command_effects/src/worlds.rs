@@ -5,6 +5,7 @@ use mcrs_minecraft_engine_channel::DimMail;
 use mcrs_minecraft_engine_player::{Arrival, DimensionChangeError};
 use mcrs_minecraft_engine_player::{OrderedPlayer, PlayerOrder, TeleportOrder};
 use mcrs_minecraft_engine_session::PlayerSession;
+use mcrs_minecraft_engine_shared::ServerEdit;
 use mcrs_minecraft_game_mode::GameMode;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
@@ -87,6 +88,10 @@ impl<'w> Worlds<'w> {
 
     pub fn edit_clock(&mut self, edit: EditClock) {
         mcrs_minecraft_engine_channel::edit_clock(self.world, edit);
+    }
+
+    pub fn edit_server(&mut self, edit: ServerEdit) {
+        mcrs_minecraft_engine_channel::edit_server(self.world, edit);
     }
 }
 

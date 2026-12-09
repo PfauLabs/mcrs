@@ -3,10 +3,8 @@ mod forced_columns;
 mod forceload;
 mod gamerule;
 mod plugin;
-mod server_change;
 mod tick;
 mod weather;
 
 pub use forced_columns::ForcedColumns;
 pub use plugin::WorldCommandsPlugin;
-pub use server_change::ServerChange;

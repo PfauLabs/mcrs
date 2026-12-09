@@ -20,6 +20,7 @@ mcrs_minecraft_engine_channel.workspace = true
 mcrs_minecraft_engine_dimension.workspace = true
 mcrs_minecraft_engine_player.workspace = true
 mcrs_minecraft_engine_session.workspace = true
+mcrs_minecraft_engine_shared.workspace = true
 mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_text.workspace = true
 bevy_app.workspace = true

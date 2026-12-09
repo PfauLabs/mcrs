@@ -20,4 +20,4 @@ pub use gamemode::SetGameMode;
 pub use mob_hit::HitMob;
 pub use plugin::VanillaCommandsPlugin;
 pub use teleport::{Facing, Teleport, TeleportPlayer};
-pub use world::{ForcedColumns, ServerChange, WorldCommandsPlugin};
+pub use world::{ForcedColumns, WorldCommandsPlugin};

@@ -12,8 +12,6 @@ use mcrs_minecraft_engine_tick::{PaceEdit, SprintReport, TICK_SAMPLES, TickPace}
 use mcrs_minecraft_text::{IntoText, Text, TranslateArg};
 use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
 
-use super::server_change::ServerChange;
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Branch {
     Query,
@@ -253,7 +251,7 @@ pub(crate) fn run(
     context: VanillaContext,
     pace: Option<Res<TickPace>>,
     mut output: CommandOutput,
-    mut changes: ResMut<EffectQueue<ServerChange>>,
+    mut changes: ResMut<EffectQueue<ServerEdit>>,
 ) -> CommandResult {
     let Some(pace) = pace else {
         return Err(CommandFailure::failed());
@@ -272,7 +270,7 @@ pub(crate) fn run(
             Feedback::SourceAndOperators,
         );
     }
-    output.effect(&mut changes, ServerChange(change.edit));
+    output.effect(&mut changes, change.edit);
     output.success(
         &call.invocation,
         change.message,
