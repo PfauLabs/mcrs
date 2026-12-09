@@ -1,6 +1,5 @@
 use crate::SimulationVolume;
 use crate::access::{PartitionKind, SectionProperties};
-use crate::behaviour::{BlockBehaviour, BlockFacts};
 use crate::chain::{Frame, has_direction_after, neighbour, next_direction};
 use crate::event_queue::{BlockEvent, QueuedEvent};
 use crate::message::{ChainOrigin, Message, MessageBody, UpdateRequest};
@@ -8,11 +7,10 @@ use crate::output::{BlockWrite, Destroyed, StepOutput};
 use crate::policy::{ChainOrder, OrderingPolicy};
 use crate::region::Region;
 use crate::shard::{BlockShard, Env, KernelConfig};
-use crate::step_blocks::StepBlocks;
-use crate::step_schedule::StepSchedule;
-use crate::step_updates::StepUpdates;
-use crate::step_writes::StepWrites;
 use crate::tick_queue::PositionedTick;
+use mcrs_minecraft_block_behaviour::{
+    BlockBehaviour, BlockFacts, StepBlocks, StepSchedule, StepUpdates, StepWrites,
+};
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_random_tick::{
     BlockUpdateFlags, Footprints, GameTick, ShardId, SubTick, TickKey,

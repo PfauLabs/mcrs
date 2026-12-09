@@ -37,7 +37,7 @@ use mcrs_minecraft_vanilla_respawn::RespawnPlugin;
 pub use falling_blocks::VanillaFallingBlockPlugin;
 pub use item_entities::VanillaItemEntityPlugin;
 use mcrs_minecraft_vanilla_worldgen::{WorldGenPlugin, WorldgenRegistriesPlugin};
-pub use vanilla_blocks::{VanillaBlocks, VanillaBlocksPlugin};
+pub use vanilla_blocks::{VanillaBlockDrops, VanillaBlocksPlugin};
 pub use vanilla_death_drops::VanillaDeathDropsPlugin;
 pub use vanilla_death_messages::VanillaDeathMessagesPlugin;
 pub use vanilla_swing::VanillaSwingPlugin;

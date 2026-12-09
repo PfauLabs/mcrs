@@ -1,6 +1,9 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 use crate::probe::{AIR, Host, ProbeBlock, ProbeFacts, ProbeFluid, ProbeKinds, STATES, section};
+use mcrs_minecraft_block_behaviour::{
+    BlockBehaviour, BlockFacts, StepBlocks, StepSchedule, StepUpdates, StepWrites,
+};
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_random::{Random, shuffle};
 use mcrs_minecraft_random_tick::{
@@ -9,9 +12,8 @@ use mcrs_minecraft_random_tick::{
 };
 use mcrs_minecraft_scheduled_tick::TickUrgency;
 use mcrs_minecraft_simulation::{
-    BlockBehaviour, BlockEvent, BlockFacts, BlockShard, BlockWrite, Env, KernelConfig,
-    PartitionKind, Phase, PhaseInput, SemanticOrder, StepAt, StepBlocks, StepOutput, StepSchedule,
-    StepUpdates, StepWrites, TileRun, TileScratch, step,
+    BlockEvent, BlockShard, BlockWrite, Env, KernelConfig, PartitionKind, Phase, PhaseInput,
+    SemanticOrder, StepAt, StepOutput, TileRun, TileScratch, step,
 };
 use mcrs_minecraft_volume::{BlockVolume, PaletteBuffer, SectionBlocks};
 use mcrs_voxel::{BlockPos, BlockStateId, LocalPos, SectionPos};

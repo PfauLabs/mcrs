@@ -3,13 +3,13 @@ use core::mem;
 use core::ops::Range;
 
 use crate::SimulationVolume;
-use crate::behaviour::{BlockBehaviour, BlockFacts};
 use crate::cx::{Cx, TileCx};
 use crate::output::{OutputMark, StepOutput};
 use crate::overlay::{OverlaidVolume, Overlay};
 use crate::policy::OrderingPolicy;
 use crate::region::{Region, colour};
 use crate::shard::{BlockShard, Env};
+use mcrs_minecraft_block_behaviour::{BlockBehaviour, BlockFacts};
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_random_tick::{
     GameTick, RandomHit, RandomPicks, RandomTickTable, RandomTicks, block_tile,

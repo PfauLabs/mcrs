@@ -16,6 +16,9 @@ use bevy_tasks::{TaskPool, TaskPoolBuilder};
 use criterion::{Criterion, criterion_group, criterion_main};
 use mcrs_minecraft_anvil::{Chunk, ChunkStatus, PaletteLookup, Properties, RegionFile};
 use mcrs_minecraft_block::definition::{BlockDefinitions, BlockEntry};
+use mcrs_minecraft_block_behaviour::{
+    BlockBehaviour, BlockFacts, StepBlocks, StepSchedule, StepUpdates, StepWrites,
+};
 use mcrs_minecraft_chunk::{ChunkBlocks, VoxelPalette};
 use mcrs_minecraft_engine_block::CellVolume;
 use mcrs_minecraft_engine_block::PoolSpread;
@@ -32,8 +35,7 @@ use mcrs_minecraft_random_tick::{
 use mcrs_minecraft_region_disk::CorpusBlockStates;
 use mcrs_minecraft_scheduled_tick::Kinds;
 use mcrs_minecraft_simulation::{
-    BlockBehaviour, BlockFacts, BlockShard, Env, KernelConfig, PartitionKind, SemanticOrder,
-    StepBlocks, StepOutput, StepSchedule, StepUpdates, StepWrites, TileRun, TileScratch,
+    BlockShard, Env, KernelConfig, PartitionKind, SemanticOrder, StepOutput, TileRun, TileScratch,
     random_step,
 };
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, SectionPos};

@@ -2,6 +2,9 @@ use std::hint::black_box;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use criterion::{Criterion, criterion_group, criterion_main};
+use mcrs_minecraft_block_behaviour::{
+    BlockBehaviour, BlockFacts, StepBlocks, StepSchedule, StepUpdates, StepWrites,
+};
 use mcrs_minecraft_chunk::ChunkBlocks;
 use mcrs_minecraft_engine_section::{RandomListing, RandomTickIndex, SectionStates};
 use mcrs_minecraft_random::legacy::LegacyRandom;
@@ -10,9 +13,8 @@ use mcrs_minecraft_random_tick::{
 };
 use mcrs_minecraft_scheduled_tick::Kinds;
 use mcrs_minecraft_simulation::{
-    BlockBehaviour, BlockFacts, BlockShard, Env, KernelConfig, PartitionKind, SectionProperties,
-    SemanticOrder, SimulatedSections, StepBlocks, StepOutput, StepSchedule, StepUpdates,
-    StepWrites, TileRun, TileScratch, random_step,
+    BlockShard, Env, KernelConfig, PartitionKind, SectionProperties, SemanticOrder,
+    SimulatedSections, StepOutput, TileRun, TileScratch, random_step,
 };
 use mcrs_minecraft_volume::{
     Access, BlockVolume, BlockVolumeMut, Denied, SectionBlocksMut, Unavailable, Volume,

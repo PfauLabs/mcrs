@@ -11,6 +11,7 @@ use bevy_ecs::system::{Local, Res, ResMut, SystemParam};
 use bevy_ecs::world::World;
 use bevy_tasks::{ComputeTaskPool, ParallelSliceMut, TaskPool};
 use mcrs_minecraft_block::definition::Blocks;
+use mcrs_minecraft_block_behaviour::BlockBehaviour;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
 use mcrs_minecraft_engine_block_update as block_update;
@@ -37,10 +38,10 @@ use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_scheduled_tick::TickKind;
 use mcrs_minecraft_simulation::{
-    BlockBehaviour, BlockEvent, BlockShard, BlockWrite, ChainLedger, ChainOrigin, Destroyed, Env,
-    KernelConfig, Message, MessageBody, PartitionKind, Phase, PhaseInput, SavedTick,
-    SectionProperties, SectionTicksRef, SimulatedSections, StepAt, StepOutput, TickQueue, TileRun,
-    TileScratch, VanillaOrder,
+    BlockEvent, BlockShard, BlockWrite, ChainLedger, ChainOrigin, Destroyed, Env, KernelConfig,
+    Message, MessageBody, PartitionKind, Phase, PhaseInput, SavedTick, SectionProperties,
+    SectionTicksRef, SimulatedSections, StepAt, StepOutput, TickQueue, TileRun, TileScratch,
+    VanillaOrder,
 };
 use mcrs_minecraft_volume::BlockVolume;
 use mcrs_minecraft_volume_paletted::PalettedSection;
@@ -71,6 +72,9 @@ impl BlockDrops for InertBlocks {}
 #[derive(Resource, Clone, Copy, Debug, Default)]
 pub struct BlockRules<B>(pub B);
 
+#[derive(Resource, Clone, Copy, Debug, Default)]
+pub struct BlockDropRules<D>(pub D);
+
 #[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct BlockSimulationConfig(pub KernelConfig);
 
@@ -80,30 +84,34 @@ pub struct DimensionBlockRules(pub fn(&mut SubApp));
 impl Default for DimensionBlockRules {
     fn default() -> Self {
         Self(|sub_app| {
-            sub_app.add_plugins(BlockSimulationPlugin::new(InertBlocks));
+            sub_app.add_plugins(BlockSimulationPlugin::new(InertBlocks, InertBlocks));
         })
     }
 }
 
-pub struct BlockSimulationPlugin<B> {
+pub struct BlockSimulationPlugin<B, D> {
     rules: B,
+    drops: D,
 }
 
-impl<B> BlockSimulationPlugin<B> {
+impl<B, D> BlockSimulationPlugin<B, D> {
     #[must_use]
-    pub fn new(rules: B) -> Self {
-        Self { rules }
+    pub fn new(rules: B, drops: D) -> Self {
+        Self { rules, drops }
     }
 }
 
 #[derive(SystemSet, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct BlockSimulationSet;
 
-impl<B: BlockBehaviour<WorldKinds> + BlockDrops + Clone + Send + 'static> Plugin
-    for BlockSimulationPlugin<B>
+impl<B, D> Plugin for BlockSimulationPlugin<B, D>
+where
+    B: BlockBehaviour<WorldKinds> + Clone + Send + 'static,
+    D: BlockDrops + Clone + Send + Sync + 'static,
 {
     fn build(&self, app: &mut App) {
         app.insert_resource(BlockRules(self.rules.clone()));
+        app.insert_resource(BlockDropRules(self.drops.clone()));
         app.init_resource::<BlockSimulationConfig>();
         app.init_resource::<BlockSimulation>();
         app.init_resource::<RandomTickSpeed>();
@@ -120,8 +128,8 @@ impl<B: BlockBehaviour<WorldKinds> + BlockDrops + Clone + Send + 'static> Plugin
                 index_random_ticks::<B>.run_if(
                     resource_exists::<Blocks>.and_then(not(resource_exists::<RandomTickIndex>)),
                 ),
-                drop_broken_blocks::<B>.run_if(on_message::<BlockBroken>),
-                run_block_simulation::<B>,
+                drop_broken_blocks::<D>.run_if(on_message::<BlockBroken>),
+                run_block_simulation::<B, D>,
             )
                 .chain()
                 .in_set(BlockSimulationSet),
@@ -463,7 +471,7 @@ impl DropOutlet<'_> {
     )
 )]
 #[cfg_attr(mcrs_lint, mcrs::alloc_sites(4))]
-fn run_block_simulation<B: BlockBehaviour<WorldKinds> + BlockDrops + Send + 'static>(
+fn run_block_simulation<B, D>(
     mut requests: MessageReader<BlockSetRequest>,
     mut blocks: WorldViewMut,
     mut placed: MessageWriter<BlockPlaced>,
@@ -471,9 +479,13 @@ fn run_block_simulation<B: BlockBehaviour<WorldKinds> + BlockDrops + Send + 'sta
     dims: Query<(Entity, Option<&ResourceKeyBuf<DimensionKey>>), With<Dimension>>,
     mut links: CellLinks,
     mut kernel: Kernel<B>,
+    drop_rules: Res<BlockDropRules<D>>,
     random: RandomTicking,
     mut outlets: StepOutlets,
-) {
+) where
+    B: BlockBehaviour<WorldKinds> + Send + 'static,
+    D: BlockDrops + Send + Sync + 'static,
+{
     let owned = links.owned.as_deref();
     let Ok((dimension, dimension_key)) = dims.single() else {
         requests.clear();
@@ -675,7 +687,9 @@ fn run_block_simulation<B: BlockBehaviour<WorldKinds> + BlockDrops + Send + 'sta
     for block in out.destroyed.iter().filter(|block| block.drops) {
         let dropping = random.dropping(block, kernel.time.0.cast_unsigned());
         let view = &volume.view;
-        rules.drops(&dropping, |pos| view.block(pos).ok(), &mut simulation.drops);
+        drop_rules
+            .0
+            .drops(&dropping, |pos| view.block(pos).ok(), &mut simulation.drops);
         outlets.dropped.write(block.pos, simulation.drops.drain(..));
     }
     if let Some(outbox) = links.outbox.as_mut() {
@@ -690,11 +704,11 @@ fn run_block_simulation<B: BlockBehaviour<WorldKinds> + BlockDrops + Send + 'sta
     simulation.ledgers = ledgers;
 }
 
-fn drop_broken_blocks<B: BlockDrops + Send + Sync + 'static>(
+fn drop_broken_blocks<D: BlockDrops + Send + Sync + 'static>(
     mut harvests: MessageReader<BlockBroken>,
     world: WorldView,
     dims: Query<Entity, With<Dimension>>,
-    rules: Res<BlockRules<B>>,
+    rules: Res<BlockDropRules<D>>,
     time: Res<GameTime>,
     seed: Option<Res<WorldSeed>>,
     mut drops: Local<Vec<ItemStack>>,

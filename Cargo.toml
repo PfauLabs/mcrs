@@ -254,6 +254,7 @@ mcrs_minecraft_environment_attribute = { path = "crates/data/world/mcrs_minecraf
 mcrs_minecraft_environment_key = { path = "crates/data/world/mcrs_minecraft_environment_key" }
 mcrs_minecraft_block = { path = "crates/data/block/mcrs_minecraft_block" }
 mcrs_minecraft_block_break = { path = "crates/rules/world/mcrs_minecraft_block_break" }
+mcrs_minecraft_block_behaviour = { path = "crates/rules/world/mcrs_minecraft_block_behaviour" }
 mcrs_minecraft_block_support = { path = "crates/rules/world/mcrs_minecraft_block_support" }
 mcrs_molang = { path = "crates/base/math/mcrs_molang" }
 mcrs_molang_fixtures = { path = "tools/fixtures/mcrs_molang_fixtures" }

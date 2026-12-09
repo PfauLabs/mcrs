@@ -1,12 +1,15 @@
 use crate::probe::{A, AIR, B, C, Host, ProbeFacts, ProbeKinds, STATES, at, draw_hits, section};
+use mcrs_minecraft_block_behaviour::{
+    BlockBehaviour, StepBlocks, StepSchedule, StepUpdates, StepWrites,
+};
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_random_tick::{
     BlockUpdateFlags, Footprints, GameTick, RandomPicks, RandomTickTable, RandomTicks, Serial,
     ShardId, StreamSeed,
 };
 use mcrs_minecraft_simulation::{
-    BlockBehaviour, BlockShard, Env, KernelConfig, PartitionKind, SemanticOrder, StepBlocks,
-    StepOutput, StepSchedule, StepUpdates, StepWrites, TileRun, TileScratch, random_step,
+    BlockShard, Env, KernelConfig, PartitionKind, SemanticOrder, StepOutput, TileRun, TileScratch,
+    random_step,
 };
 use mcrs_minecraft_volume::{BlockVolume, BlockVolumeMut, SectionBlocksMut};
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, LocalPos, SectionPos};

@@ -1,7 +1,6 @@
 #![deny(clippy::arithmetic_side_effects)]
 
 mod access;
-mod behaviour;
 mod chain;
 mod cx;
 mod event_queue;
@@ -14,15 +13,10 @@ mod region;
 mod section;
 mod shard;
 mod step;
-mod step_blocks;
-mod step_schedule;
-mod step_updates;
-mod step_writes;
 mod tick_queue;
 mod tile_task;
 
 pub use access::{PartitionKind, SectionProperties, SimulatedSections, SimulationVolume};
-pub use behaviour::{BlockBehaviour, BlockFacts};
 pub use chain::ChainLimit;
 pub use event_queue::{BlockEvent, DrainEnd, Drained, EventQueue, QueuedEvent};
 pub use message::{ChainOrigin, Message, MessageBody, UpdateRequest};
@@ -31,10 +25,6 @@ pub use policy::{ChainOrder, CollectScratch, OrderingPolicy, SemanticOrder, Vani
 pub use random_step::{TileRun, TileScratch, random_step};
 pub use shard::{BlockShard, Env, KernelConfig, Phase, PhaseInput, StepAt};
 pub use step::step;
-pub use step_blocks::StepBlocks;
-pub use step_schedule::StepSchedule;
-pub use step_updates::StepUpdates;
-pub use step_writes::StepWrites;
 pub use tick_queue::{
     Collected, PositionedTick, Queued, SavedTick, SectionOccupied, SectionTicks, SectionTicksRef,
     TickQueue,

@@ -21,6 +21,7 @@ mcrs_minecraft_scheduled_tick.workspace = true
 rustc-hash.workspace = true
 thiserror.workspace = true
 mcrs_minecraft_random_tick.workspace = true
+mcrs_minecraft_block_behaviour.workspace = true
 
 [dev-dependencies]
 proptest = "1.11.0"

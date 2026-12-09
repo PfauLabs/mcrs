@@ -221,6 +221,7 @@ Use the crate that owns the item. Do not write a second copy.
 
 ### block
 
+- `mcrs_minecraft_block_behaviour`: What the block simulation asks of a block: the behaviour of a block, the facts of a block state and the world aspects that a behaviour reads and writes
 - `mcrs_minecraft_block_break`: The survival dig kernel: the rate of one tick, the progress sum, the crack stage and what a finish action does
 - `mcrs_minecraft_block_support`: Block support: the support predicates of the block definitions, baked and evaluated, and the shape function that removes a block without support
 

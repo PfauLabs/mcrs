@@ -1,13 +1,13 @@
 use core::mem;
 
 use crate::SimulationVolume;
-use crate::behaviour::{BlockBehaviour, BlockFacts};
 use crate::cx::Cx;
 use crate::output::StepOutput;
 use crate::policy::OrderingPolicy;
 use crate::region::colour;
 use crate::shard::{BlockShard, Env};
 use crate::tile_task::TileTask;
+use mcrs_minecraft_block_behaviour::{BlockBehaviour, BlockFacts};
 use mcrs_minecraft_random_tick::{
     GameTick, RandomPicks, Spread, StreamKey, block_tile, precipitation_hits,
 };

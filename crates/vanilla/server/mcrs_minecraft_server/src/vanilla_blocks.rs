@@ -2,10 +2,7 @@ use bevy_app::{App, Plugin, SubApp};
 use bevy_ecs::entity::Entity;
 use glam::DVec3;
 use mcrs_minecraft_block::definition::Blocks;
-use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_support::BlockSupport;
-use mcrs_minecraft_core::Direction;
-use mcrs_minecraft_engine_block::WorldKinds;
 use mcrs_minecraft_engine_block::{
     BlockSimulationConfig, BlockSimulationPlugin, DimensionBlockRules, InertBlocks,
 };
@@ -20,9 +17,7 @@ use mcrs_minecraft_predicate::BlockHost;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registry_load::RegistryAdditions;
 use mcrs_minecraft_resource_id::Id;
-use mcrs_minecraft_simulation::{
-    BlockBehaviour, ChainLimit, KernelConfig, StepBlocks, StepSchedule,
-};
+use mcrs_minecraft_simulation::{ChainLimit, KernelConfig};
 use mcrs_voxel::{BlockPos, BlockStateId};
 
 pub struct VanillaBlocksPlugin {
@@ -49,41 +44,13 @@ impl Plugin for VanillaBlocksPlugin {
 }
 
 #[derive(Clone, Debug)]
-pub struct VanillaBlocks {
+pub struct VanillaBlockDrops {
     loot: LootTables,
     item_count: usize,
-    support: BlockSupport,
     blocks: Blocks,
-    air: BlockStateId,
-    void_air: BlockStateId,
 }
 
-impl BlockBehaviour<WorldKinds> for VanillaBlocks {
-    fn update_shape<W: StepBlocks + StepSchedule<WorldKinds>>(
-        &self,
-        cx: &mut W,
-        at: BlockPos,
-        state: BlockStateId,
-        from: Direction,
-        _neighbour: BlockPos,
-        _neighbour_state: BlockStateId,
-    ) -> BlockStateId {
-        let mut unavailable = false;
-        let read = |pos| {
-            cx.state(pos).unwrap_or_else(|_| {
-                unavailable = true;
-                self.void_air
-            })
-        };
-        if self.support.stays_after_update(state, at, from, read) || unavailable {
-            state
-        } else {
-            self.air
-        }
-    }
-}
-
-impl BlockDrops for VanillaBlocks {
+impl BlockDrops for VanillaBlockDrops {
     fn drops(
         &self,
         block: &DroppingBlock,
@@ -152,14 +119,14 @@ fn add_loot_rules(sub_app: &mut SubApp) {
     );
     let (Some(blocks), Some(registries), Some(items)) = parts else {
         tracing::warn!("the dimension world has no registries; its blocks drop nothing");
-        sub_app.add_plugins(BlockSimulationPlugin::new(InertBlocks));
+        sub_app.add_plugins(BlockSimulationPlugin::new(InertBlocks, InertBlocks));
         return;
     };
     let (loot, issues) = match LootTables::bake(blocks, registries, items) {
         Ok(baked) => baked,
         Err(error) => {
             tracing::error!("{error}; the blocks drop nothing");
-            sub_app.add_plugins(BlockSimulationPlugin::new(InertBlocks));
+            sub_app.add_plugins(BlockSimulationPlugin::new(InertBlocks, InertBlocks));
             return;
         }
     };
@@ -170,14 +137,11 @@ fn add_loot_rules(sub_app: &mut SubApp) {
     for issue in &issues {
         tracing::warn!("{issue}");
     }
-    let rules = VanillaBlocks {
+    let drops = VanillaBlockDrops {
         loot,
         item_count: registries.entries::<Item>().map_or(0, |items| items.len()),
-        support: support.clone(),
-        air: blocks.default_state_of(Block::Air.id()),
-        void_air: blocks.default_state_of(Block::VoidAir.id()),
         blocks: blocks.clone(),
     };
-    sub_app.world_mut().insert_resource(support);
-    sub_app.add_plugins(BlockSimulationPlugin::new(rules));
+    sub_app.world_mut().insert_resource(support.clone());
+    sub_app.add_plugins(BlockSimulationPlugin::new(support, drops));
 }

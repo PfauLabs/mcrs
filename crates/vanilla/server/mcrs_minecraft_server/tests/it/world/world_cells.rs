@@ -10,11 +10,14 @@ use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_math::DVec3;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block::definition::schema::PropertyValue;
+use mcrs_minecraft_block_behaviour::{
+    BlockBehaviour, StepBlocks, StepSchedule, StepUpdates, StepWrites,
+};
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_chunk::{BlockLight, LightStorage, SkyLight};
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_engine_block::WorldKinds;
-use mcrs_minecraft_engine_block::{BlockSimulationPlugin, DimensionBlockRules};
+use mcrs_minecraft_engine_block::{BlockSimulationPlugin, DimensionBlockRules, InertBlocks};
 use mcrs_minecraft_engine_block_update::{BlockDrops, DroppingBlock, ItemDropped};
 use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_engine_column_lifecycle::{BlockTicking, OwnedColumns, SimulationDistance};
@@ -46,9 +49,6 @@ use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_random_tick::{BlockUpdateFlags, RandomTicks};
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_scheduled_tick::TickUrgency;
-use mcrs_minecraft_simulation::{
-    BlockBehaviour, StepBlocks, StepSchedule, StepUpdates, StepWrites,
-};
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, LocalPos, SectionPos};
 
 use crate::host_app::{self, Arrival, PlayServer, label_of, replicated, sent_to};
@@ -595,7 +595,7 @@ impl Relay {
                 .default_state("minecraft:note_block")
                 .expect("a note block"),
         };
-        sub_app.add_plugins(BlockSimulationPlugin::new(relay));
+        sub_app.add_plugins(BlockSimulationPlugin::new(relay, InertBlocks));
     }
 }
 
@@ -659,8 +659,6 @@ impl BlockBehaviour<WorldKinds> for Relay {
         }
     }
 }
-
-impl BlockDrops for Relay {}
 
 fn lit_lamp_in(blocks: &Blocks) -> BlockStateId {
     let lamp = blocks.block("minecraft:redstone_lamp").expect("a lamp");
@@ -994,7 +992,7 @@ mod exhaustive {
                 .resource::<Blocks>()
                 .default_state("minecraft:note_block")
                 .expect("a note block");
-            sub_app.add_plugins(BlockSimulationPlugin::new(Chime { note }));
+            sub_app.add_plugins(BlockSimulationPlugin::new(Chime { note }, InertBlocks));
         }
     }
 
@@ -1127,7 +1125,7 @@ mod exhaustive {
                     .with(lamp.default_state_id, "lit", &PropertyValue::Bool(true))
                     .expect("a lit lamp"),
             };
-            sub_app.add_plugins(BlockSimulationPlugin::new(sprout));
+            sub_app.add_plugins(BlockSimulationPlugin::new(sprout, InertBlocks));
         }
     }
 
@@ -1211,7 +1209,10 @@ mod exhaustive {
                 .resource::<Blocks>()
                 .default_state("minecraft:note_block")
                 .expect("a note block");
-            sub_app.add_plugins(BlockSimulationPlugin::new(Fragile { note }));
+            sub_app.add_plugins(BlockSimulationPlugin::new(
+                Fragile { note },
+                Fragile { note },
+            ));
             sub_app.init_resource::<SeenDrops>();
             sub_app.add_systems(Last, record_drops);
         }
@@ -1484,7 +1485,7 @@ mod exhaustive {
                     .expect("a note block"),
                 lit: lit_lamp_in(sub_app.world().resource::<Blocks>()),
             };
-            sub_app.add_plugins(BlockSimulationPlugin::new(echo));
+            sub_app.add_plugins(BlockSimulationPlugin::new(echo, InertBlocks));
         }
     }
 

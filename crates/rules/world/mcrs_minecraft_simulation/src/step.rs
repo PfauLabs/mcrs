@@ -1,6 +1,5 @@
 use crate::SimulationVolume;
 use crate::access::{PartitionKind, SimulatedSections};
-use crate::behaviour::{BlockBehaviour, BlockFacts};
 use crate::cx::{Cx, Lane, bump};
 use crate::event_queue::{BlockEvent, Drained};
 use crate::message::{Message, MessageBody};
@@ -8,6 +7,7 @@ use crate::output::{StepError, StepOutput};
 use crate::policy::OrderingPolicy;
 use crate::shard::{BlockShard, Env, Phase, PhaseInput, StepAt};
 use crate::tick_queue::Collected;
+use mcrs_minecraft_block_behaviour::{BlockBehaviour, BlockFacts};
 use mcrs_minecraft_random_tick::TickKey;
 use mcrs_minecraft_scheduled_tick::Kinds;
 use mcrs_minecraft_volume::{Access, Volume};

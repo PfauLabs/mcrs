@@ -130,7 +130,7 @@ pub fn app(settings: Settings) -> App {
         EntityMotionPlugin,
         EntityMotionReplicationPlugin,
         ItemEntityPlugin,
-        BlockSimulationPlugin::new(InertBlocks),
+        BlockSimulationPlugin::new(InertBlocks, InertBlocks),
         FallingBlockPlugin {
             settings,
             concrete_pairs: vec![PackConcretePairs {
