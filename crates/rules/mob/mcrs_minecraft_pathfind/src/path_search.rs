@@ -1,5 +1,5 @@
 use crate::targets;
-use crate::{GroundEvaluator, Path, PathStatus, SearchLimits};
+use crate::{GroundEvaluator, Path, PathStatus};
 use mcrs_minecraft_collision_world::CollisionWorld;
 use mcrs_voxel::BlockPos;
 
@@ -158,4 +158,10 @@ pub fn find_path<'p, W: CollisionWorld>(
     let mut search = PathSearch::new(evaluator, targets, reach, limits)?;
     search.advance(usize::MAX);
     search.write_path(path)
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct SearchLimits {
+    pub length: f32,
+    pub budget: usize,
 }
