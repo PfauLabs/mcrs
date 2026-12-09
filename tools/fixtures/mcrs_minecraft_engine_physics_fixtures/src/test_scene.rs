@@ -39,9 +39,9 @@ use mcrs_minecraft_volume::SectionBlocksMut;
 use mcrs_voxel::{BlockPos, BlockStateId, LocalPos, SectionPos};
 
 use crate::floor::FLOOR;
+use mcrs_minecraft_engine_mob::Mob;
+use mcrs_minecraft_engine_mob::PhysicsTables;
 use mcrs_minecraft_engine_physics::EntityPhysicsPlugin;
-use mcrs_minecraft_engine_physics::Mob;
-use mcrs_minecraft_engine_physics::PhysicsTables;
 
 const MIN_Y: i32 = -2048;
 const HEIGHT: u32 = 4096;

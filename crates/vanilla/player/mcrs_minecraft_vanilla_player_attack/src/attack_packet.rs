@@ -25,7 +25,7 @@ use mcrs_minecraft_engine_entity_motion::MotionKind;
 use mcrs_minecraft_engine_entity_motion::MotionState;
 use mcrs_minecraft_engine_entity_motion_replication::Appearance;
 use mcrs_minecraft_engine_entity_motion_replication::NetworkIds;
-use mcrs_minecraft_engine_physics::Mob;
+use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_player::PlayerBody;
 use mcrs_minecraft_engine_player::PlayerSprinting;
 use mcrs_minecraft_engine_player::UnloadedClient;

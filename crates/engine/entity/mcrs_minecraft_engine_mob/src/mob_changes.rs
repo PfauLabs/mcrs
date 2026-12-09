@@ -9,8 +9,8 @@ use mcrs_minecraft_protocol_game::{Hand, SwingAnimationKind};
 
 #[derive(Resource, Debug, Default)]
 pub struct MobChanges {
-    pub(crate) spawned: Vec<Spawned>,
-    pub(crate) swings: Vec<Swung>,
+    spawned: Vec<Spawned>,
+    swings: Vec<Swung>,
 }
 
 impl MobChanges {
@@ -22,6 +22,36 @@ impl MobChanges {
     #[must_use]
     pub fn swings(&self) -> &[Swung] {
         &self.swings
+    }
+
+    pub fn push_spawned(
+        &mut self,
+        entity: Entity,
+        id: EntityId,
+        start: EntityState,
+        vitals: Vitals,
+    ) {
+        self.spawned.push(Spawned {
+            entity,
+            id,
+            start,
+            vitals,
+        });
+    }
+
+    pub fn push_swing(
+        &mut self,
+        entity: Entity,
+        hand: Hand,
+        animation: SwingAnimationKind,
+        duration: i32,
+    ) {
+        self.swings.push(Swung {
+            entity,
+            hand,
+            animation,
+            duration,
+        });
     }
 }
 

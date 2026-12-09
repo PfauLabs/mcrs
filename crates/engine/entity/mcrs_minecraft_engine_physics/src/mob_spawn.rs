@@ -21,14 +21,13 @@ use mcrs_minecraft_registries::CurrentRegistries;
 
 use crate::first_looks::first_looks;
 use crate::mob_body::mob_body;
-use crate::mob_changes::MobChanges;
-use crate::mob_changes::Spawned;
-use crate::mob_index::MobIndex;
 use crate::mob_row::mob_row;
-use crate::mob_spawn_request::MobSpawnRequest;
-use crate::mob_spawn_request::SpawnSetup;
 use crate::mob_vitals::mob_vitals;
-use crate::mobs::Mob;
+use mcrs_minecraft_engine_mob::Mob;
+use mcrs_minecraft_engine_mob::MobChanges;
+use mcrs_minecraft_engine_mob::MobIndex;
+use mcrs_minecraft_engine_mob::MobSpawnRequest;
+use mcrs_minecraft_engine_mob::SpawnSetup;
 
 #[derive(Resource, Debug, Default)]
 pub(crate) struct WaitingSpawns(VecDeque<MobSpawnRequest>);
@@ -115,12 +114,7 @@ pub(crate) fn spawn_mob_entities(
                 mob,
             ))
             .id();
-        changes.spawned.push(Spawned {
-            entity,
-            id,
-            start: state,
-            vitals,
-        });
+        changes.push_spawned(entity, id, state, vitals);
     }
 }
 

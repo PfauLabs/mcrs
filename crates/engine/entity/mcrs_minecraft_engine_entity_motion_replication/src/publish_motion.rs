@@ -8,7 +8,7 @@ use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_engine_entity_motion::MotionState;
 use mcrs_minecraft_engine_entity_motion::Movers;
 use mcrs_minecraft_engine_entity_motion::StepOutcome;
-use mcrs_minecraft_engine_physics::Mob;
+use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_shared::TileEvents;
 use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_entity_key::{EntityId, TileKey};

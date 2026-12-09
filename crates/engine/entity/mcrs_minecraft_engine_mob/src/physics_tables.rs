@@ -1,4 +1,5 @@
 use bevy_ecs::resource::Resource;
+use bevy_ecs::schedule::SystemSet;
 use bevy_ecs::system::Commands;
 use bevy_ecs::system::Res;
 use mcrs_minecraft_block::definition::Blocks;
@@ -7,6 +8,9 @@ use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_collision_shape::CollisionTable;
 use mcrs_minecraft_collision_table::collision_table;
 use mcrs_minecraft_registries::CurrentRegistries;
+
+#[derive(SystemSet, Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct PhysicsTablesBuild;
 
 #[derive(Resource, Debug)]
 pub struct PhysicsTables(Tables);

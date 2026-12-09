@@ -1,0 +1,33 @@
+[package]
+name = "mcrs_minecraft_engine_mob"
+description = "The mob of a dimension world as other crates read it: the mob components, the mob index, the mob changes, the entity writes, the spawn request and the physics tables"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+bevy_app.workspace = true
+bevy_ecs.workspace = true
+glam = { workspace = true, features = ["std"] }
+mcrs_minecraft_block.workspace = true
+mcrs_minecraft_block_key.workspace = true
+mcrs_minecraft_collision_query.workspace = true
+mcrs_minecraft_collision_shape.workspace = true
+mcrs_minecraft_collision_table.workspace = true
+mcrs_minecraft_damage.workspace = true
+mcrs_minecraft_engine_damage.workspace = true
+mcrs_minecraft_engine_entity_motion.workspace = true
+mcrs_minecraft_engine_tick.workspace = true
+mcrs_minecraft_entity.workspace = true
+mcrs_minecraft_entity_key.workspace = true
+mcrs_minecraft_entity_tick.workspace = true
+mcrs_minecraft_protocol_game.workspace = true
+mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_swing.workspace = true
+rustc-hash.workspace = true
+tracing.workspace = true

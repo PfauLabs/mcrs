@@ -8,7 +8,7 @@ use mcrs_minecraft_collision_table::BlockWorld;
 use mcrs_minecraft_collision_world::QueryEntity;
 use mcrs_minecraft_engine_dimension::Dimension;
 use mcrs_minecraft_engine_entity::{Player, Transform};
-use mcrs_minecraft_engine_physics::PhysicsTables;
+use mcrs_minecraft_engine_mob::PhysicsTables;
 use mcrs_minecraft_engine_player::{PoseSystems, ShiftKey, player_scale};
 use mcrs_minecraft_engine_section::WorldView;
 use mcrs_minecraft_engine_shared::PlayerFlying;

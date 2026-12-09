@@ -9,7 +9,7 @@ use bevy_ecs::schedule::common_conditions::on_message;
 use mcrs_minecraft_engine_block_update::ItemDropped;
 use mcrs_minecraft_engine_entity_motion::MotionPass;
 use mcrs_minecraft_engine_entity_motion_replication::MotionPublish;
-use mcrs_minecraft_engine_physics::MobPublish;
+use mcrs_minecraft_engine_mob::MobPublish;
 use mcrs_minecraft_engine_shared::TileEvents;
 use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_item_entity::ItemEntity;

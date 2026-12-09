@@ -6,7 +6,7 @@ use mcrs_minecraft_collision_table::BlockWorld;
 use mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD;
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionLabel, DimensionTypeConfig, GameRules};
 use mcrs_minecraft_engine_entity::{Rotation, Transform};
-use mcrs_minecraft_engine_physics::PhysicsTables;
+use mcrs_minecraft_engine_mob::PhysicsTables;
 use mcrs_minecraft_engine_section::{ColumnIndex, WorldView};
 use mcrs_minecraft_engine_shared::{
     DefaultGameMode, RunningDimension, RunningDimensions, SavedSpawn,

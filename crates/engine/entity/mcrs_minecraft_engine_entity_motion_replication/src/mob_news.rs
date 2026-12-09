@@ -6,8 +6,8 @@ use bevy_ecs::system::ResMut;
 use mcrs_minecraft_damage::HitOutcome;
 use mcrs_minecraft_engine_damage::Damaged;
 use mcrs_minecraft_engine_entity_motion::MotionState;
-use mcrs_minecraft_engine_physics::MobChanges;
-use mcrs_minecraft_engine_physics::Spawned;
+use mcrs_minecraft_engine_mob::MobChanges;
+use mcrs_minecraft_engine_mob::Spawned;
 use mcrs_minecraft_entity_key::TileKey;
 use mcrs_minecraft_replication::MobSignal;
 

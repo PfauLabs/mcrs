@@ -11,7 +11,7 @@ use mcrs_minecraft_command_engine::{
     Worlds,
 };
 use mcrs_minecraft_engine_dimension::EntityBirths;
-use mcrs_minecraft_engine_physics::{MobExtras, MobSpawnRequest, SpawnSetup};
+use mcrs_minecraft_engine_mob::{MobExtras, MobSpawnRequest, SpawnSetup};
 use mcrs_minecraft_engine_player::{MAX_XZ, MAX_Y};
 use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_entity_key::{BirthSequences, BirthSource, EntityUuid};
