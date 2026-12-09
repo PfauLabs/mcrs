@@ -1,9 +1,10 @@
 use mcrs_minecraft_item_component::EnchantmentId;
+use mcrs_minecraft_item_component::MapId;
+use mcrs_minecraft_text::Text;
 
 use crate::AttackBases;
-use crate::EnchantmentEntry;
+use crate::EnchantmentClass;
 use crate::ItemAvailability;
-use crate::MapSummary;
 use crate::TooltipDetail;
 use crate::TooltipView;
 
@@ -32,4 +33,18 @@ impl TooltipInputs<'_> {
             attack,
         }
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct EnchantmentEntry<'a> {
+    pub description: &'a Text,
+    pub max_level: u8,
+    pub class: EnchantmentClass,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct MapSummary {
+    pub id: MapId,
+    pub locked: bool,
+    pub scale: u8,
 }
