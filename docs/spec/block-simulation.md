@@ -124,7 +124,7 @@ sections in that grid. A column is never the unit of simulation.
 - **Column**: the group of all sections that have the same `(sx, sz)`. Vanilla
   calls it a chunk. In vanilla, a column is:
   - the unit that the server uses to send sections to the client
-    (`minecraft:level_chunk_with_light`, play clientbound id 46)
+    (`minecraft:level_chunk_with_light`, play clientbound id 47)
   - the unit that selects the players that receive changes to a section. These
     are the players that track its column.
   - the storage of heightmaps. Precipitation and other surface logic read the
@@ -185,7 +185,7 @@ reference implementation, not from an experiment.
 ### 0.5 Artifacts cited
 
 - `../../assets/mcrs/reports/registries.json`: the entries and ids of the block registry and of the fluid registry, and the `minecraft:game_rule` registry.
-- `../../assets/mcrs/reports/packets.json`: packet ids (`minecraft:block_event` = 7, `minecraft:block_update` = 8, `minecraft:level_chunk_with_light` = 46, `minecraft:section_blocks_update` = 86 in the play clientbound table).
+- `../../assets/mcrs/reports/packets.json`: packet ids (`minecraft:block_event` = 8, `minecraft:block_update` = 9, `minecraft:level_chunk_with_light` = 47, `minecraft:section_blocks_update` = 87 in the play clientbound table).
 - `data/minecraft/datapacks/redstone_experiments/pack.mcmeta` in the client jar: the feature pack that enables `minecraft:redstone_experiments`.
 
 ### 0.6 Rule groups
@@ -737,7 +737,10 @@ removes drops its contents as item entities.
   dispenser. The largest vanilla effect is bone meal on a young tree in front of
   the dispenser (Table 1, Note 1).
   An item can also light fire at the front position. That set then has the bound
-  of Table 5.
+  of Table 5. `dispenser.md` states which item has which effect. The effect of
+  an item depends on the data pack, because each item names a behavior list of
+  the registry `dispense_behavior`. A data pack can add to the effects of this
+  note, for example a block transformer at the front position.
 - **Note 9.** `n` is the length of the line of water above the bubble column,
   or of the stalactite below the position.
 
@@ -2789,7 +2792,7 @@ Provenance: `source_suggested`. Confidence: high.
 | Start value of the sub-tick counter | 0, for each dimension, not saved | SIM-SCH-003 | `source_suggested` |
 | Restored sub-tick orders | −m … −1, for each column save record and for each kind | SIM-SCH-013 | `source_suggested` |
 | Broadcast range of block events | 64.0 blocks, squared distance < 4096 | SIM-BEV-004 | `source_suggested` |
-| `block_event` / `block_update` / `level_chunk_with_light` / `section_blocks_update` packet ids | 7 / 8 / 46 / 86 | SIM-BEV-004, SIM-SET-005, 0.2 | `black_box_confirmed` (`../../assets/mcrs/reports/packets.json`) |
+| `block_event` / `block_update` / `level_chunk_with_light` / `section_blocks_update` packet ids | 8 / 9 / 47 / 87 | SIM-BEV-004, SIM-SET-005, 0.2 | `black_box_confirmed` (`../../assets/mcrs/reports/packets.json`) |
 | Load levels: full, block-ticking, entity-ticking | 33, 32, 31 | SIM-TICK-005 | `source_suggested` |
 | Default simulation distance | 10 | SIM-TICK-005 | `source_suggested` |
 | Temporary ticket for synchronous loads | `minecraft:unknown`, level 33, load only, timeout 1 (removed by the second purge after the last access that loads and misses the cache), for each column | SIM-SET-003 | `source_suggested` |

@@ -131,9 +131,12 @@ The server sends the `block_update` of a refusal when it handles the request.
 **BRK-BRK-008** (`black_box_confirmed`, semantic). Bedrock, barrier, end portal frame, structure void,
 light, moving piston, nether portal and end portal break like any other block.
 
-**BRK-BRK-009** (`source_suggested_black_box_confirmed`, semantic). A start action on fire or soul fire
-extinguishes it. The breaker and each observer get `level_event` with type 1009, and then the new block
-state. They do not get type 2001.
+**BRK-BRK-009** (`source_suggested`, semantic). A start action on fire or soul fire breaks it as it
+breaks each other block, with BRK-BRK-003 and BRK-BRK-004. An observer gets `level_event` with type 2001
+and the state id of the fire as its data, and then the new block state. No participant gets `level_event`
+with type 1009. The sound that the client plays for the break is the break sound of the sound set of
+the fire. In the shipped data pack, that sound set is `fire`, and its break sound is
+`minecraft:block.fire.extinguish`. A fire block shows no break particles.
 
 ## 3. Refusals
 
@@ -720,4 +723,5 @@ Before each step, set the block with `setblock`, and read the packets that arriv
 | E62 | Set the game rule `block_drops` to false. Break stone and coal ore with a stone pickaxe, and a chest with contents. Then set the game rule to true, and break a furnace with contents with an empty hand. | BRK-LOOT-005 |
 | E63 | Break a creaking heart with `natural=true` 20 times with an iron axe, with Silk Touch and without it. Break one with `natural=false`. Sum the values of the experience orbs. | BRK-LOOT-006 |
 | E64 | Set a piston with `extended=true` and `facing=up`, and a piston head with `facing=up` and `type=normal` on it. Send the start action on the head. Repeat with a head with `facing=north`. Read the blocks. | BRK-PRT-007 |
+| E65 | Set `fire` and `soul_fire` with `setblock`. Send the start action on each. Read the packets of the breaker and of the observer. | BRK-BRK-009 |
 

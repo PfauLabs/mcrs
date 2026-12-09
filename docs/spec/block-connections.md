@@ -44,6 +44,11 @@ The machinery that delivers a shape update to a block is in `block-simulation.md
   side. For `E`: `x` from 7 to 16 and `z` from 7 to 9. For `W`: `x` from 0 to 9 and `z` from 7 to 9.
   For `S`: `z` from 7 to 16 and `x` from 7 to 9. For `N`: `z` from 0 to 9 and `x` from 7 to 9.
 - **Covers**: a bottom area covers an area when it holds each point of that area.
+- **Outline shape**: the set of boxes that the client draws as the selection box of a block state.
+- **Wall lid shape**: the shape of the state at P + U that CON-WALL-002 and CON-WALL-003 read. It is
+  the outline shape when the block at P + U is in the tag `#minecraft:wall_side_shape_override`.
+  If not, it is the collision shape. The **bottom area** of a wall lid shape is its face area on its
+  bottom face.
 - **Line**: the set of connected sides of a wall is a line when it is exactly `W` and `E`, exactly
   `N` and `S`, or all four sides.
 
@@ -132,12 +137,13 @@ when the neighbour at that side satisfies one of these conditions:
 
 If not, the side is `none`. A wall next to each fence has no connection (fixture, section 4.1).
 
-**CON-WALL-002** (`black_box_confirmed`, semantic, confidence high). A connected side of a wall is
-`tall` when the bottom area of the state at P + U covers the arm area of that side. If not, the
-connected side is `low`.
+**CON-WALL-002** (`black_box_confirmed` for the collision shape and `source_suggested` for the
+outline shape, semantic, confidence high). A connected side of a wall is `tall` when the bottom area
+of the wall lid shape covers the arm area of that side. If not, the connected side is `low`.
 
-The bottom area reads the collision shape, not the support shape. The excepted blocks are not excepted
-here.
+The wall lid shape is the collision shape, not the support shape, except for a block in
+`#minecraft:wall_side_shape_override` (CON-DATA-002). That block gives its outline shape. The excepted
+blocks are not excepted here.
 
 Observed (fixture, sections 4.3, F3, G and H):
 
@@ -147,16 +153,22 @@ Observed (fixture, sections 4.3, F3, G and H):
   `half=bottom`, `soul_sand`, a carpet and a lectern.
 - A closed gate covers the arm areas of the two sides across its axis, and not the two along it.
 - A door covers no arm area.
-- `honey_block`, a chest and a cake cover the post area and no arm area. `honey_block` has a full
-  support shape and a collision shape that does not reach the edges, and it makes no side `tall`.
+- A chest and a cake cover the post area and no arm area.
 - Leaves above a wall make its sides `tall`.
 
-**CON-WALL-003** (`black_box_confirmed`, semantic, confidence high). The `up` property of a wall is
+`honey_block` has a collision shape that does not reach the edges, and its outline shape is the full
+block. The block is in `#minecraft:wall_side_shape_override`, so the wall lid shape of a honey block
+is the full block. The bottom area of a honey block covers each arm area, and it makes each connected
+side `tall`, as stone does. The fixture sections that record `honey_block` above a wall come from
+before this rule and do not apply to it.
+
+**CON-WALL-003** (`black_box_confirmed` for the collision shape and `source_suggested` for the
+outline shape, semantic, confidence high). The `up` property of a wall is
 calculated after its sides, in this order:
 
 1. If the block at P + U is in the tag `#minecraft:wall_post_override`, `up` is `true`.
 2. If the connected sides are not a line, `up` is `true`.
-3. If the bottom area of the state at P + U covers the post area, and no two opposite connected sides
+3. If the bottom area of the wall lid shape covers the post area, and no two opposite connected sides
    are both `tall`, `up` is `true`.
 4. If not, `up` is `false`.
 
@@ -168,10 +180,11 @@ Observed (fixture, sections 4.2, 4.3, 4.4, F3, G and H):
   blocks are in `#minecraft:wall_post_override` (CON-DATA-002). `short_grass` above, which is not in
   the tag and has no collision shape: no post.
 - A pane, bars, a fence, an end rod, a lantern with `hanging=false`, a chain with `axis=y`, a
-  lightning rod, a flower pot, a hopper, a chest, a cake, `honey_block` or a wall with `up=true`
-  above: the post comes back.
+  lightning rod, a flower pot, a hopper, a chest, a cake or a wall with `up=true` above: the post
+  comes back.
 - Stone, glass, leaves, a bottom slab, a carpet, a lectern, `soul_sand` or a closed gate across the
-  line above: the sides are `tall` and the post stays away.
+  line above: the sides are `tall` and the post stays away. A honey block above gives the same
+  result as stone.
 - A wall above that has no post and arms along the line: the sides are `tall` and the post stays
   away. A wall above that has no post and arms across the line: the post comes back.
 - Three connected sides of which two opposite sides are `tall`: a post (section F3).
@@ -243,13 +256,14 @@ either, because its faces are not full.
 
 **CON-DATA-002** (`design`, data, confidence high). The tags `#minecraft:fences`,
 `#minecraft:wooden_fences`, `#minecraft:fence_gates`, `#minecraft:walls`, `#minecraft:bars`,
-`#minecraft:shulker_boxes`, `#minecraft:leaves` and `#minecraft:wall_post_override` come from the
-loaded data pack. A data pack that changes a tag changes the connections. The panes have no tag in the
+`#minecraft:shulker_boxes`, `#minecraft:leaves`, `#minecraft:wall_post_override` and
+`#minecraft:wall_side_shape_override` come from the loaded data pack. A data pack that changes a tag changes the connections. The panes have no tag in the
 data pack, so mcrs names them by their block ids.
 
 In the shipped data pack, `#minecraft:wall_post_override` holds `torch`, `soul_torch`,
 `redstone_torch`, `copper_torch`, `tripwire`, `cactus_flower`, `brown_mushroom`, `red_mushroom`, the
 signs, the banners and the pressure plates. `#minecraft:bars` holds `iron_bars` and the copper bars.
+`#minecraft:wall_side_shape_override` holds `honey_block`.
 
 ## 7. Unresolved
 
