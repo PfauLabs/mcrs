@@ -4318,12 +4318,18 @@ Results:
 
 Steps:
 
-1. Give the cases of `tools/item-component-samples/cases.json` to `tools/vanilla-oracle`, with the
+1. Run `python3 -I tools/item-component-samples/record.py` with `MINECRAFT_EULA=true`. The script
+   does steps 2 to 5 of this experiment, steps 1 to 3 of E33 and the steps of E37 to E39 in one
+   run. It writes both fixtures and puts no byte of its own into them. A new snapshot needs no
+   other step.
+2. Give the cases of `tools/item-component-samples/cases.json` to `tools/vanilla-oracle`, with the
    golden `item_plain`.
-2. For a case of the kind "value", read the JSON, the NBT, the wire form and the hash.
-3. For a case of the kind "error", read the rejection.
-4. Put each value into `docs/spec/fixtures/item-component-samples.json`. Put a value of
-   `minecraft:can_break` that holds only one predicate under the key of its predicate type.
+3. For a case of the kind "value", read the JSON, the NBT, the wire form and the hash.
+4. For a case of the kind "error", read the rejection.
+5. Put each value into `docs/spec/fixtures/item-component-samples.json` under the key of its
+   component type, in the order of the component types of `item-component-shapes.json`. Put a
+   value of `minecraft:can_break` that holds only one predicate under the key of its predicate
+   type.
 
 The cases add these values to one sample of each component type:
 
@@ -4335,6 +4341,7 @@ The cases add these values to one sample of each component type:
 | `profile` | `{"name":"Alex","properties":{"textures":["v1","v2"]}}` | STK-SHP-025 |
 | `can_break` | `{"blocks":"minecraft:oak_log","state":{"axis":"y"}}` | STK-SHP-067 |
 | `can_place_on` | `[{"blocks":"minecraft:stone"}]` | STK-SHP-067 |
+| `dispense_behavior` | a registry key, then a list of two behaviours, then the empty list | STK-SHP-084 |
 | `potion_contents` | `"minecraft:swiftness"` | STK-SHP-041 |
 | `dyed_color` | `16711680` | STK-SHP-035 |
 | `lock` | `{"count":{"min":2,"max":10},"predicates":{"minecraft:container":{"items":{"size":0}}}}` | STK-SHP-068 |
@@ -4352,6 +4359,8 @@ Results:
   one network NBT of the saved form.
 
 **E33.** Rule: STK-SHP-005.
+
+The script of step 1 of E32 does these steps.
 
 Steps:
 
