@@ -46,7 +46,6 @@ mod dev_traces;
 #[cfg(all(feature = "dev", feature = "telemetry-tracy"))]
 mod dev_tracy_preview;
 pub mod entities;
-pub mod frozen_clocks;
 #[cfg(not(target_family = "wasm"))]
 pub mod game_directory;
 mod glyph_page;
@@ -78,8 +77,6 @@ mod show_world;
 pub mod sign_text;
 #[cfg(not(target_family = "wasm"))]
 mod skin_download;
-pub mod sky;
-pub mod sky_state;
 pub mod stream;
 pub mod stream_focus;
 mod streaming;
@@ -125,7 +122,9 @@ impl PluginGroup for ClientPlugins {
             .add(mcrs_minecraft_gui_debug::LightLevelsPlugin::<
                 mcrs_minecraft_client_camera::PlayerCamera,
             >::new(self.0.light_levels()))
-            .add(sky::SkyPlugin)
-            .add(frozen_clocks::FrozenClocksPlugin)
+            .add(mcrs_minecraft_client_sky::SkyPlugin {
+                ready: vanilla::VanillaAssets::Ready,
+            })
+            .add(mcrs_minecraft_client_sky::FrozenClocksPlugin)
     }
 }

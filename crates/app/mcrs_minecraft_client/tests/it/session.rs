@@ -3,8 +3,9 @@ use std::collections::BTreeMap;
 use bevy::input::ButtonInput;
 use bevy::prelude::*;
 use bytes::Bytes;
-use mcrs_minecraft_client::sky::{SkyEnvironment, SkyPlugin};
+use mcrs_minecraft_client::vanilla::VanillaAssets;
 use mcrs_minecraft_client_camera::PlayerCamera;
+use mcrs_minecraft_client_sky::{SkyEnvironment, SkyPlugin};
 use mcrs_minecraft_client_world::column::Column;
 use mcrs_minecraft_client_world::column_cache_plugin::ColumnCachePlugin;
 use mcrs_minecraft_client_world::column_store::ColumnStore;
@@ -34,10 +35,15 @@ use crate::boot::{boot, receive_registries, received_id};
 
 fn play_app() -> App {
     boot(|app| {
-        app.add_plugins((ColumnCachePlugin::default(), SkyPlugin))
-            .init_resource::<ButtonInput<KeyCode>>()
-            .init_resource::<ClearColor>()
-            .insert_resource(WeatherLevel::default());
+        app.add_plugins((
+            ColumnCachePlugin::default(),
+            SkyPlugin {
+                ready: VanillaAssets::Ready,
+            },
+        ))
+        .init_resource::<ButtonInput<KeyCode>>()
+        .init_resource::<ClearColor>()
+        .insert_resource(WeatherLevel::default());
     })
 }
 

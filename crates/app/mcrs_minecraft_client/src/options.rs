@@ -9,8 +9,8 @@ use mcrs_minecraft_gui_scene::GuiConfig;
 use mcrs_minecraft_mesh_block::smooth_light::SmoothLight;
 use mcrs_minecraft_render::{Brightness, ImprovedTransparency};
 
-use crate::sky::Clouds;
 use crate::stream::LightOptions;
+use mcrs_minecraft_client_sky::Clouds;
 
 pub struct ClientOptionsPlugin {
     pub options: ClientOptions,

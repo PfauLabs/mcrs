@@ -30,16 +30,18 @@ use mcrs_minecraft_client::config::{Knobs, MAX_VIEW_DISTANCE, TerrainLimits};
 #[cfg(feature = "scene")]
 use mcrs_minecraft_client::scene_capture::SceneCapturePlugin;
 use mcrs_minecraft_client::screenshot;
+use mcrs_minecraft_client::vanilla::VanillaAssets;
 use mcrs_minecraft_client::{
     ClientPlugins, ClientTerrainPlugin, config,
     game_directory::{GameDirectory, Platform},
-    offscreen, sky, vanilla, window_options,
+    offscreen, vanilla, window_options,
 };
 use mcrs_minecraft_client_gui::menu_plugin::MenuPlugin;
 use mcrs_minecraft_client_gui::menu_screens_plugin::MenuScreensPlugin;
 use mcrs_minecraft_client_gui::{chat_input, death_screen_plugin, game_mode_switcher, health_hud};
 use mcrs_minecraft_client_headless::ClientCorePlugins;
 use mcrs_minecraft_client_headless::HeadlessClientPlugin;
+use mcrs_minecraft_client_sky::SkyPlugin;
 use mcrs_minecraft_client_world::asset_source::asset_source;
 use mcrs_minecraft_client_world::client_chat_plugin::ClientChatPlugin;
 use mcrs_minecraft_client_world::registries::ClientRegistriesPlugin;
@@ -213,13 +215,14 @@ pub fn run() -> AppExit {
     .add_plugins({
         let plugins = ClientPlugins(knobs.clone())
             .build()
-            .add_before::<sky::SkyPlugin>(
+            .add_before::<SkyPlugin<VanillaAssets>>(
                 mcrs_minecraft_client_gui::slot_icon_plugin::SlotIconPlugin,
             )
-            .add_before::<sky::SkyPlugin>(knobs.gui())
-            .add_before::<sky::SkyPlugin>(mcrs_minecraft_gui_screen::GuiScreenPlugin);
+            .add_before::<SkyPlugin<VanillaAssets>>(knobs.gui())
+            .add_before::<SkyPlugin<VanillaAssets>>(mcrs_minecraft_gui_screen::GuiScreenPlugin);
         if scene.is_none() {
-            plugins.add_before::<sky::SkyPlugin>(mcrs_minecraft_gui_render::GuiRenderPlugin)
+            plugins
+                .add_before::<SkyPlugin<VanillaAssets>>(mcrs_minecraft_gui_render::GuiRenderPlugin)
         } else {
             plugins
         }

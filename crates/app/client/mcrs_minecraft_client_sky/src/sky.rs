@@ -19,7 +19,6 @@ use mcrs_minecraft_environment::{WorldClock, WorldClocks};
 use mcrs_minecraft_environment_attribute::MoonPhase;
 use mcrs_minecraft_environment_key::registry_keys::WorldClock as WorldClockKey;
 
-use crate::vanilla::VanillaAssets;
 use mcrs_minecraft_client_camera::PlayerCamera;
 use mcrs_minecraft_client_world::registries::SessionSet;
 use mcrs_minecraft_client_world::session::session_boundary;
@@ -59,7 +58,9 @@ pub struct SkyTextures {
     pub clouds: Handle<Image>,
 }
 
-pub struct SkyPlugin;
+pub struct SkyPlugin<S> {
+    pub ready: S,
+}
 
 #[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Clouds {
@@ -74,7 +75,7 @@ impl From<bool> for Clouds {
     }
 }
 
-impl Plugin for SkyPlugin {
+impl<S: States> Plugin for SkyPlugin<S> {
     fn build(&self, app: &mut App) {
         app.init_resource::<SkyFrame>()
             .init_resource::<PreviousClockTicks>()
@@ -82,7 +83,7 @@ impl Plugin for SkyPlugin {
             .init_resource::<WorldFog>()
             .init_resource::<RenderDistance>()
             .add_plugins(SkyRenderPlugin)
-            .add_systems(OnEnter(VanillaAssets::Ready), request_sources)
+            .add_systems(OnEnter(self.ready.clone()), request_sources)
             .add_systems(
                 Update,
                 assemble_arrays.run_if(
