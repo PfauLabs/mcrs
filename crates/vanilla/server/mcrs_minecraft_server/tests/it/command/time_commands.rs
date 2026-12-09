@@ -7,7 +7,7 @@ use mcrs_minecraft_protocol::{Bounded, VarInt};
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
 use mcrs_minecraft_registries::Named;
 
-use mcrs_minecraft_command_tree::{CommandNode, NumberRange, ParserProperties};
+use mcrs_minecraft_command_tree::{CommandNode, NumberRange, ParserProperties, SuggestionType};
 use mcrs_minecraft_environment::{ClockTime, WorldClock, WorldClocks};
 use mcrs_minecraft_environment_key::registry_keys::WorldClock as WorldClockKey;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
@@ -391,7 +391,7 @@ fn child_names(tree: &ClientboundCommands<'_>, node: &CommandNode<'_>) -> Vec<St
         .collect()
 }
 
-fn argument_wire<'a>(node: &CommandNode<'a>) -> (ParserProperties<'a>, Option<String>) {
+fn argument_wire<'a>(node: &CommandNode<'a>) -> (ParserProperties<'a>, Option<SuggestionType<'a>>) {
     let CommandNodeKind::Argument {
         parser,
         suggestions,
@@ -400,10 +400,7 @@ fn argument_wire<'a>(node: &CommandNode<'a>) -> (ParserProperties<'a>, Option<St
     else {
         panic!("{node:?}");
     };
-    (
-        parser.properties.clone(),
-        suggestions.as_ref().map(ToString::to_string),
-    )
+    (parser.properties.clone(), suggestions.clone())
 }
 
 #[test]
@@ -434,18 +431,35 @@ fn the_time_tree_and_its_server_suggestions_follow_the_clock() {
         ["time", "timemarker"],
         "a time is tried before a marker"
     );
-    let ask_server = Some("minecraft:ask_server".to_owned());
+    let ask_server = Some(SuggestionType::Key(
+        ResourceLocation::read("minecraft:ask_server").unwrap(),
+    ));
     let registry =
         |id: &'static str| ParserProperties::Registry(ResourceLocation::read(id).unwrap());
     let cases = [
-        (child(&tree, set, "time"), (ParserProperties::Time(0), None)),
+        (
+            child(&tree, set, "time"),
+            (
+                ParserProperties::Time(NumberRange {
+                    min: Some(0),
+                    max: None,
+                }),
+                None,
+            ),
+        ),
         (
             child(&tree, set, "timemarker"),
             (ParserProperties::None, ask_server.clone()),
         ),
         (
             child(&tree, child(&tree, time, "add"), "time"),
-            (ParserProperties::Time(i32::MIN), None),
+            (
+                ParserProperties::Time(NumberRange {
+                    min: None,
+                    max: None,
+                }),
+                None,
+            ),
         ),
         (
             child(&tree, child(&tree, time, "rate"), "rate"),
