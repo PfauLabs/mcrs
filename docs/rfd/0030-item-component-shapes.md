@@ -417,7 +417,7 @@ word of a list that names a format rule.
 | `List` | `single` | `Bare`: the saved writer gives a list of one element as that element. The reader accepts both. |
 | `Repeat` | `ArrayForm` | `IntArray`: the saved form in NBT is one Int Array tag, and the hash node is an int array. |
 | `EntryOrInline` | `InlineForm` | `WireOnly`: the saved form has no inline case. An inline value has no saved form, and STK-NET-009 applies. A node with no inline node has no inline case in each format. |
-| `Choice` | `Tag` | The wire tag is a boolean, a var-int or a registry entry. The saved tag is a key with a word, a key with a registry entry, or `None`. With `None`, the tag gives an order of the cases, and the saved reader takes the first case of that order that accepts the value. |
+| `Choice` | `Tag` | The wire tag is a boolean, a var-int or a registry entry. The saved tag is a key with a word, a key with a registry entry, or `None`. With `None`, the tag gives an order of the cases, and the saved reader takes the first case of that order that accepts the value. On a map, the reader reads each key one time, by the shape of the field that the cases give that key. Section "The value" gives the rule. |
 
 That is 3 attributes of a field, 1 of a record, 1 of a root and 9 parameters of kinds that
 select a format rule. A limit, a range and a count are also parameters. They select no rule.
@@ -464,6 +464,20 @@ is the rule of a kind or of an attribute, not of a component type.
 
 A saved position can hold an int that the wire long cannot (STK-SHP-039 gives `y` = 4096). The
 value holds the 3 ints, so a saved form stays the same after a read.
+
+A saved reader reads a value one time and cannot read a map again. Thus a `Choice` reads a map
+by this rule:
+
+- The candidate cases are the record cases. With a word tag, they are all the cases, in their
+  order. With `None`, they are the cases in the order of the tag.
+- The reader reads each key one time, by the shape of the field that the candidate cases give
+  that key. The generator refuses a shape file where two candidate cases give one key two
+  shapes.
+- At the end of the map, the reader takes the case that the word tag names. With `None`, it
+  takes the first case in the order whose fields fit: each necessary field is present, and no
+  key is unknown to the case.
+- When the shapes of each key agree, this rule gives the result of "the first case that accepts
+  the value". The value writer of the generator and the `SavedSeed` of step 6 use this rule.
 
 The value form is the format of this model, not of the game. It equals the wire form wherever
 the two agree, so a read of such a part is a copy. Three kinds need a rule of their own:

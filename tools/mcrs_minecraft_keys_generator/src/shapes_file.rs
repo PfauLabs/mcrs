@@ -1,18 +1,19 @@
 use std::collections::{BTreeMap, BTreeSet};
+use std::fmt;
 use std::fmt::Write as _;
+use std::ptr;
 
 use mcrs_minecraft_reports::registries::{Report, ordered};
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_wire::{Encode, VarInt};
-use serde::de::DeserializeOwned;
-use serde::{Deserialize, Serialize};
-use serde_json::value::RawValue;
+use serde::de::{self, DeserializeSeed, Deserializer, IgnoredAny, MapAccess, SeqAccess, Visitor};
 
 use crate::constant_name;
 use crate::shape_file::{
-    ArrayForm, COMPONENT_TYPE, ChoiceShape, Field, FieldDefault, FloatRange, Held, InlineForm,
-    IntForm, KeyedMapShape, KeyedValue, ListShape, MultimapShape, NbtForm, Node, NodeId, Number,
-    OutOfRange, PREDICATE_TYPE, SHAPES, ShapeFile, Single, Tag, Write,
+    self, ArrayForm, COMPONENT_TYPE, ChoiceShape, Field, FieldDefault, FloatRange, Held,
+    InlineForm, IntForm, KeyedMapShape, KeyedValue, ListShape, MultimapShape, NbtForm, Node,
+    NodeId, Number, OutOfRange, PREDICATE_TYPE, Prefixed, ReadConstant, SHAPES, Scalar, ShapeFile,
+    Single, SkipConstants, StringShape, Tag, Write,
 };
 
 const COMPONENT_KEY: &str = "data_component_type";
@@ -240,12 +241,11 @@ impl<'f> Lowering<'f> {
         for field in record {
             let default = match &field.default {
                 None => "FieldDefault::Absent".to_owned(),
-                Some(FieldDefault::Constant(value)) => {
-                    let mut bytes = Vec::new();
-                    ValueWriter::new(self.file)
-                        .field(field, value, &mut bytes)
-                        .map_err(|error| format!("{}: default: {error}", field.name))?;
+                Some(FieldDefault::Constant(bytes)) => {
                     format!("FieldDefault::Constant(&{bytes:?})")
+                }
+                Some(FieldDefault::Unread) => {
+                    return Err(format!("{}: the default is not read", field.name));
                 }
                 Some(FieldDefault::Field(name)) => {
                     format!("FieldDefault::Field({})", field_index(record, name)?)
@@ -311,6 +311,9 @@ impl<'f> Lowering<'f> {
             }
             None => "None".to_owned(),
         };
+        if !matches!(choice.tag, Tag::Entry(_)) {
+            check_cases(self.file, &choice.cases)?;
+        }
         let mut ids = Vec::new();
         for case in &choice.cases {
             ids.push(self.id(*case)?);
@@ -396,332 +399,951 @@ fn float_range(range: FloatRange) -> String {
     }
 }
 
-type Raw = Box<RawValue>;
+impl<'a> Scalar<'a> {
+    fn int<T: TryFrom<i64> + TryFrom<u64>, E: de::Error>(self) -> Result<T, E> {
+        let int = match self {
+            Self::Signed(value) => T::try_from(value).ok(),
+            Self::Unsigned(value) => T::try_from(value).ok(),
+            Self::Bool(_) | Self::Float(_) | Self::Str(_) => return Err(mismatch()),
+        };
+        int.ok_or_else(|| E::custom("a number out of the range of its kind"))
+    }
 
-struct ValueWriter<'f> {
-    file: &'f ShapeFile,
+    fn single<E: de::Error>(self) -> Result<f32, E> {
+        match self {
+            Self::Signed(value) => Ok(value as f32),
+            Self::Unsigned(value) => Ok(value as f32),
+            Self::Float(value) => Ok(value as f32),
+            Self::Bool(_) | Self::Str(_) => Err(mismatch()),
+        }
+    }
+
+    fn double<E: de::Error>(self) -> Result<f64, E> {
+        match self {
+            Self::Signed(value) => Ok(value as f64),
+            Self::Unsigned(value) => Ok(value as f64),
+            Self::Float(value) => Ok(value),
+            Self::Bool(_) | Self::Str(_) => Err(mismatch()),
+        }
+    }
+
+    fn text<E: de::Error>(self) -> Result<&'a str, E> {
+        match self {
+            Self::Str(text) => Ok(text),
+            Self::Bool(_) | Self::Signed(_) | Self::Unsigned(_) | Self::Float(_) => Err(mismatch()),
+        }
+    }
 }
 
-impl<'f> ValueWriter<'f> {
-    fn new(file: &'f ShapeFile) -> Self {
-        Self { file }
-    }
+fn mismatch<E: de::Error>() -> E {
+    E::custom("a value of a form that the shape does not take")
+}
 
-    fn resolve(&self, node: NodeId) -> Result<&'f Node, String> {
-        match self.file.node(node)? {
-            Node::Use(name) => self.resolve(self.file.named(name)?),
-            other => Ok(other),
-        }
-    }
-
-    fn field(&self, field: &Field, value: &RawValue, out: &mut Vec<u8>) -> Result<(), String> {
-        let node = match (&field.default, self.resolve(field.shape)?) {
-            (Some(_), Node::Optional(item)) => *item,
-            _ => field.shape,
-        };
-        self.value(node, value, out)
-    }
-
-    fn value(&self, node: NodeId, value: &RawValue, out: &mut Vec<u8>) -> Result<(), String> {
-        match self.resolve(node)? {
+fn unwrap<'f>(table: &'f ShapeFile, node: NodeId, out: &mut Vec<u8>) -> Result<&'f Node, String> {
+    let mut node = table.resolve(node)?;
+    for _ in 0..=table.node_count() {
+        node = match node {
             Node::Optional(item) => {
                 out.push(1);
-                self.value(*item, value, out)
+                table.resolve(*item)?
             }
-            Node::List(list) => self.list(list, value, out),
-            Node::Repeat(repeat) => {
-                let items: Vec<Raw> = parse(value)?;
-                if u32::try_from(items.len()) != Ok(repeat.count) {
-                    return Err(format!("not {} items", repeat.count));
-                }
-                items
-                    .iter()
-                    .try_for_each(|item| self.value(repeat.item, item, out))
-            }
-            Node::Record { fields, bare } => self.record(fields, bare.as_deref(), value, out),
-            Node::Set(item) => {
-                let items: Vec<Raw> = parse(value)?;
-                let mut seen = BTreeSet::new();
-                if !items.iter().all(|item| seen.insert(item.get())) {
-                    return Err("a set holds an element two times".to_owned());
-                }
-                self.items(*item, &items, out)
-            }
-            Node::Multimap(multimap) => self.multimap(multimap, value, out),
-            Node::KeyedMap(_) => {
-                let entries: BTreeMap<String, Raw> = parse(value)?;
-                if !entries.is_empty() {
-                    return Err("a keyed map that is not empty needs registry ids".to_owned());
-                }
-                var_int(0, out)
-            }
-            Node::SavedNbt(item) => self.value(*item, value, out),
-            Node::Choice(choice) => self.choice(choice, value, out),
-            leaf => self.leaf(leaf, value, out),
-        }
+            Node::SavedNbt(item) => table.resolve(*item)?,
+            other => return Ok(other),
+        };
+    }
+    Err("a node that reaches itself with no level between".to_owned())
+}
+
+#[derive(Clone, Copy)]
+struct ValueWriter<'f> {
+    table: &'f ShapeFile,
+}
+
+impl ReadConstant for ValueWriter<'_> {
+    fn scalar<E: de::Error>(self, shape: NodeId, scalar: Scalar<'_>) -> Result<FieldDefault, E> {
+        let node = self.table.field_value(shape).map_err(E::custom)?;
+        let mut bytes = Vec::new();
+        self.write_scalar::<E>(node, scalar, &mut bytes)?;
+        Ok(FieldDefault::Constant(bytes))
     }
 
-    fn leaf(&self, node: &Node, value: &RawValue, out: &mut Vec<u8>) -> Result<(), String> {
-        match node {
-            Node::Unit => {
-                let entries: BTreeMap<String, Raw> = parse(value)?;
-                if !entries.is_empty() {
-                    return Err("a unit is the empty map".to_owned());
-                }
-            }
-            Node::Bool => out.push(u8::from(parse::<bool>(value)?)),
-            Node::Byte(_) => {
-                let byte: u8 = parse(value)?;
-                var_int(i32::from(byte), out)?;
-            }
+    fn seq<'de, A: SeqAccess<'de>>(self, shape: NodeId, seq: A) -> Result<FieldDefault, A::Error> {
+        let node = self.table.field_value(shape).map_err(de::Error::custom)?;
+        let mut bytes = Vec::new();
+        self.write_seq(node, seq, &mut bytes)?;
+        Ok(FieldDefault::Constant(bytes))
+    }
+
+    fn map<'de, A: MapAccess<'de>>(
+        self,
+        shape: NodeId,
+        map: Prefixed<A>,
+    ) -> Result<FieldDefault, A::Error> {
+        let node = self.table.field_value(shape).map_err(de::Error::custom)?;
+        let mut bytes = Vec::new();
+        self.write_map(node, map, &mut bytes)?;
+        Ok(FieldDefault::Constant(bytes))
+    }
+}
+
+pub fn parse(text: &str) -> Result<ShapeFile, String> {
+    let first = shape_file::read(text, SkipConstants)?;
+    shape_file::read(text, ValueWriter { table: &first })
+}
+
+impl ValueWriter<'_> {
+    fn write_scalar<E: de::Error>(
+        self,
+        node: NodeId,
+        scalar: Scalar<'_>,
+        out: &mut Vec<u8>,
+    ) -> Result<(), E> {
+        let table = self.table;
+        let kind = unwrap(table, node, out).map_err(E::custom)?;
+        self.scalar_of(kind, scalar, out)
+    }
+
+    fn write_seq<'de, A: SeqAccess<'de>>(
+        self,
+        node: NodeId,
+        seq: A,
+        out: &mut Vec<u8>,
+    ) -> Result<(), A::Error> {
+        let table = self.table;
+        let kind = unwrap(table, node, out).map_err(de::Error::custom)?;
+        self.seq_of(kind, seq, out)
+    }
+
+    fn write_map<'de, A: MapAccess<'de>>(
+        self,
+        node: NodeId,
+        map: A,
+        out: &mut Vec<u8>,
+    ) -> Result<(), A::Error> {
+        let table = self.table;
+        let kind = unwrap(table, node, out).map_err(de::Error::custom)?;
+        self.map_of(kind, map, out)
+    }
+
+    fn scalar_of<E: de::Error>(
+        self,
+        kind: &Node,
+        scalar: Scalar<'_>,
+        out: &mut Vec<u8>,
+    ) -> Result<(), E> {
+        let table = self.table;
+        match kind {
+            Node::Bool => match scalar {
+                Scalar::Bool(value) => out.push(u8::from(value)),
+                _ => return Err(mismatch()),
+            },
+            Node::Byte(_) => var_int(i32::from(scalar.int::<u8, E>()?), out)?,
             Node::Int(range) => {
-                let int: i32 = parse(value)?;
+                let int: i32 = scalar.int()?;
                 if range.min.is_some_and(|min| int < min) || range.max.is_some_and(|max| int > max)
                 {
-                    return Err(format!("{int}: out of the range"));
+                    return Err(E::custom(format!("{int}: out of the range")));
                 }
                 var_int(int, out)?;
             }
-            Node::FixedInt(_) => out.extend(parse::<i32>(value)?.to_be_bytes()),
-            Node::Long => out.extend(parse::<i64>(value)?.to_be_bytes()),
-            Node::Float(_) => out.extend(parse::<f32>(value)?.to_be_bytes()),
-            Node::Double => out.extend(parse::<f64>(value)?.to_be_bytes()),
-            Node::String(string) => {
-                let text: String = parse(value)?;
-                let max = string.max.unwrap_or(NAME_MAX);
-                if text.encode_utf16().count() > usize::try_from(max).unwrap_or(usize::MAX) {
-                    return Err(format!("{text}: longer than {max}"));
-                }
-                if let Some([first, last]) = string.chars
-                    && text
-                        .encode_utf16()
-                        .any(|unit| !(first..=last).contains(&u32::from(unit)))
-                {
-                    return Err(format!("{text}: a code unit out of its range"));
-                }
-                string_bytes(&text, out)?;
-            }
+            Node::FixedInt(_) => out.extend(scalar.int::<i32, E>()?.to_be_bytes()),
+            Node::Long => out.extend(scalar.int::<i64, E>()?.to_be_bytes()),
+            Node::Float(_) => out.extend(scalar.single::<E>()?.to_be_bytes()),
+            Node::Double => out.extend(scalar.double::<E>()?.to_be_bytes()),
+            Node::String(string) => string_value(*string, scalar.text()?, out)?,
             Node::Name => {
-                let text: String = parse(value)?;
-                let name = ResourceLocation::read(&text).map_err(|error| error.to_string())?;
+                let name = ResourceLocation::read(scalar.text()?).map_err(E::custom)?;
                 string_bytes(&name.to_string(), out)?;
             }
             Node::Word(words) => {
-                let name: String = parse(value)?;
+                let name = scalar.text()?;
                 let word = words
                     .iter()
                     .find(|word| word.name == name)
-                    .ok_or_else(|| format!("{name}: not a word of the list"))?;
+                    .ok_or_else(|| E::custom(format!("{name}: not a word of the list")))?;
                 var_int(word.id, out)?;
             }
-            Node::Bounds(number) => bounds(*number, value, out)?,
-            _ => {
-                return Err(
-                    "the value writer of the generator has no form for this kind".to_owned(),
-                );
-            }
-        }
-        Ok(())
-    }
-
-    fn items(&self, item: NodeId, items: &[Raw], out: &mut Vec<u8>) -> Result<(), String> {
-        var_int(
-            i32::try_from(items.len()).map_err(|error| error.to_string())?,
-            out,
-        )?;
-        items
-            .iter()
-            .try_for_each(|value| self.value(item, value, out))
-    }
-
-    fn list(&self, list: &ListShape, value: &RawValue, out: &mut Vec<u8>) -> Result<(), String> {
-        let items: Vec<Raw> = match (parse(value), list.single) {
-            (Ok(items), _) => items,
-            (Err(_), Single::Bare) => vec![parse(value)?],
-            (Err(error), Single::List) => return Err(error),
-        };
-        let count = u32::try_from(items.len()).map_err(|error| error.to_string())?;
-        if list.min.is_some_and(|min| count < min) || list.max.is_some_and(|max| count > max) {
-            return Err(format!("a list of {count} is out of its limits"));
-        }
-        self.items(list.item, &items, out)
-    }
-
-    fn multimap(
-        &self,
-        multimap: &MultimapShape,
-        value: &RawValue,
-        out: &mut Vec<u8>,
-    ) -> Result<(), String> {
-        let records: Vec<BTreeMap<String, Raw>> = parse(value)?;
-        if u32::try_from(records.len()).map_or(true, |count| count > multimap.max) {
-            return Err(format!("more than {} records", multimap.max));
-        }
-        let key = |record: &BTreeMap<String, Raw>| {
-            record.get(&multimap.key).map(|key| key.get().to_owned())
-        };
-        let mut keys = Vec::new();
-        for record in &records {
-            if !keys.contains(&key(record)) {
-                keys.push(key(record));
-            }
-        }
-        let mut grouped = Vec::new();
-        for group in &keys {
-            for record in records.iter().filter(|record| key(record) == *group) {
-                grouped.push(to_raw(record)?);
-            }
-        }
-        self.items(multimap.item, &grouped, out)
-    }
-
-    fn record(
-        &self,
-        fields: &[Field],
-        bare: Option<&str>,
-        value: &RawValue,
-        out: &mut Vec<u8>,
-    ) -> Result<(), String> {
-        let map: BTreeMap<String, Raw> = match (parse(value), bare) {
-            (Ok(map), _) => map,
-            (Err(_), Some(name)) => BTreeMap::from([(name.to_owned(), to_raw(value)?)]),
-            (Err(error), None) => return Err(error),
-        };
-        if let Some(key) = map
-            .keys()
-            .find(|key| fields.iter().all(|field| field.name != **key))
-        {
-            return Err(format!("{key}: no such field"));
-        }
-        for field in fields {
-            let given = match field.held {
-                Held::Yes => map.get(&field.name),
-                Held::No => None,
-            };
-            let value: &RawValue = match (given, &field.default) {
-                (Some(value), _) | (None, Some(FieldDefault::Constant(value))) => value,
-                (None, Some(FieldDefault::Field(name))) => referred(fields, &map, name)?,
-                (None, None) => {
-                    if !matches!(self.resolve(field.shape)?, Node::Optional(_)) {
-                        return Err(format!("{}: a necessary field is absent", field.name));
-                    }
-                    out.push(0);
-                    continue;
+            Node::Bounds(number) => {
+                for _ in 0..2 {
+                    out.push(1);
+                    number_value(*number, scalar, out)?;
                 }
-            };
-            self.field(field, value, out)
-                .map_err(|error| format!("{}: {error}", field.name))?;
+            }
+            Node::List(list) => {
+                one_item(list, out, |bytes| {
+                    self.write_scalar(list.item, scalar, bytes)
+                })?;
+            }
+            Node::Record {
+                fields,
+                bare: Some(bare),
+            } => bare_record(table, fields, bare, out, |node, bytes| {
+                self.write_scalar(node, scalar, bytes)
+            })?,
+            Node::Choice(choice) => self.scalar_choice(choice, scalar, out)?,
+            _ => return Err(no_form()),
         }
         Ok(())
     }
 
-    fn choice(
-        &self,
+    fn scalar_choice<E: de::Error>(
+        self,
         choice: &ChoiceShape,
-        value: &RawValue,
+        scalar: Scalar<'_>,
         out: &mut Vec<u8>,
-    ) -> Result<(), String> {
+    ) -> Result<(), E> {
         match &choice.tag {
-            Tag::Word(word) => {
-                let mut map: BTreeMap<String, Raw> = parse(value)?;
-                let tag: String = parse(&map.remove(&word.key).ok_or("no tag")?)?;
-                let index = word
-                    .word
-                    .iter()
-                    .position(|name| *name == tag)
-                    .ok_or_else(|| format!("{tag}: not a case"))?;
-                let case = choice.cases.get(index).ok_or("no case for the tag")?;
-                var_int(
-                    i32::try_from(index).map_err(|error| error.to_string())?,
-                    out,
-                )?;
-                self.value(*case, &to_raw(&map)?, out)
-            }
             Tag::Bool(_) => {
-                let order: Vec<usize> = match &choice.saved {
-                    Some(order) => order.order.iter().copied().map(usize::from).collect(),
-                    None => (0..choice.cases.len()).collect(),
-                };
-                for index in order {
-                    let case = choice.cases.get(index).ok_or("no case for the order")?;
-                    let mut bytes = vec![u8::try_from(index).map_err(|error| error.to_string())?];
-                    if self.value(*case, value, &mut bytes).is_ok() {
+                for index in case_order(choice) {
+                    let case = choice
+                        .cases
+                        .get(index)
+                        .ok_or_else(|| E::custom("no case for the order"))?;
+                    let mut bytes = vec![case_byte::<E>(index)?];
+                    if self.write_scalar::<E>(*case, scalar, &mut bytes).is_ok() {
                         out.extend(bytes);
                         return Ok(());
                     }
                 }
-                Err("no case accepts the value".to_owned())
+                Err(E::custom("no case accepts the value"))
             }
-            Tag::Entry(_) => Err("the tag of the choice is a registry entry".to_owned()),
+            Tag::Word(_) => Err(mismatch()),
+            Tag::Entry(_) => Err(E::custom("the tag of the choice is a registry entry")),
+        }
+    }
+
+    fn seq_of<'de, A: SeqAccess<'de>>(
+        self,
+        kind: &Node,
+        seq: A,
+        out: &mut Vec<u8>,
+    ) -> Result<(), A::Error> {
+        let table = self.table;
+        match kind {
+            Node::List(list) => {
+                let items = self.items(list.item, seq)?;
+                check_count(list, items.len())?;
+                counted(&items, out)
+            }
+            Node::Repeat(repeat) => {
+                let items = self.items(repeat.item, seq)?;
+                if u32::try_from(items.len()) != Ok(repeat.count) {
+                    return Err(de::Error::custom(format!("not {} items", repeat.count)));
+                }
+                out.extend(items.concat());
+                Ok(())
+            }
+            Node::Set(item) => {
+                let items = self.items(*item, seq)?;
+                let mut seen = BTreeSet::new();
+                if !items.iter().all(|item| seen.insert(item.as_slice())) {
+                    return Err(de::Error::custom("a set holds an element two times"));
+                }
+                counted(&items, out)
+            }
+            Node::Multimap(multimap) => self.multimap_of(multimap, seq, out),
+            Node::Record {
+                fields,
+                bare: Some(bare),
+            } => bare_record(table, fields, bare, out, |node, bytes| {
+                self.write_seq(node, seq, bytes)
+            }),
+            Node::Choice(choice) => self.seq_choice(choice, seq, out),
+            _ => Err(mismatch()),
+        }
+    }
+
+    fn items<'de, A: SeqAccess<'de>>(
+        self,
+        item: NodeId,
+        mut seq: A,
+    ) -> Result<Vec<Vec<u8>>, A::Error> {
+        let table = self.table;
+        let mut items = Vec::new();
+        loop {
+            let mut bytes = Vec::new();
+            let seed = ValueSeed {
+                table,
+                node: item,
+                out: &mut bytes,
+            };
+            if seq.next_element_seed(seed)?.is_none() {
+                return Ok(items);
+            }
+            items.push(bytes);
+        }
+    }
+
+    fn seq_choice<'de, A: SeqAccess<'de>>(
+        self,
+        choice: &ChoiceShape,
+        seq: A,
+        out: &mut Vec<u8>,
+    ) -> Result<(), A::Error> {
+        let table = self.table;
+        if !matches!(choice.tag, Tag::Bool(_)) {
+            return Err(mismatch());
+        }
+        let mut taken = None;
+        for index in case_order(choice) {
+            let case = choice
+                .cases
+                .get(index)
+                .ok_or_else(|| de::Error::custom("no case for the order"))?;
+            let kind = unwrap(table, *case, &mut Vec::new()).map_err(de::Error::custom)?;
+            if !matches!(
+                kind,
+                Node::List(_) | Node::Repeat(_) | Node::Set(_) | Node::Multimap(_)
+            ) {
+                continue;
+            }
+            if taken.is_some() {
+                return Err(de::Error::custom("two cases of a choice take a list"));
+            }
+            taken = Some((index, *case));
+        }
+        let (index, case) = taken.ok_or_else(|| de::Error::custom("no case accepts the value"))?;
+        out.push(case_byte::<A::Error>(index)?);
+        self.write_seq(case, seq, out)
+    }
+
+    fn multimap_of<'de, A: SeqAccess<'de>>(
+        self,
+        multimap: &MultimapShape,
+        mut seq: A,
+        out: &mut Vec<u8>,
+    ) -> Result<(), A::Error> {
+        let table = self.table;
+        let mut prefix = Vec::new();
+        let Node::Record { fields, .. } =
+            unwrap(table, multimap.item, &mut prefix).map_err(de::Error::custom)?
+        else {
+            return Err(de::Error::custom("the item of a multimap is not a record"));
+        };
+        let mut groups: Vec<Group> = Vec::new();
+        let mut count: u32 = 0;
+        while let Some(read) = seq.next_element_seed(RecordSeed { table, fields })? {
+            count = count
+                .checked_add(1)
+                .ok_or_else(|| de::Error::custom("too many records"))?;
+            let key = given(&read.entries, &multimap.key).map(<[u8]>::to_vec);
+            let mut bytes = prefix.clone();
+            assemble(table, fields, &read.entries, &mut bytes)?;
+            match groups.iter_mut().find(|group| group.key == key) {
+                Some(group) => group.records.extend(bytes),
+                None => groups.push(Group {
+                    key,
+                    records: bytes,
+                }),
+            }
+        }
+        if count > multimap.max {
+            return Err(de::Error::custom(format!(
+                "more than {} records",
+                multimap.max
+            )));
+        }
+        var_int(i32::try_from(count).map_err(de::Error::custom)?, out)?;
+        for group in groups {
+            out.extend(group.records);
+        }
+        Ok(())
+    }
+
+    fn map_of<'de, A: MapAccess<'de>>(
+        self,
+        kind: &Node,
+        mut map: A,
+        out: &mut Vec<u8>,
+    ) -> Result<(), A::Error> {
+        let table = self.table;
+        match kind {
+            Node::Unit => {
+                if map.next_key::<IgnoredAny>()?.is_some() {
+                    return Err(de::Error::custom("a unit is the empty map"));
+                }
+                Ok(())
+            }
+            Node::KeyedMap(_) => {
+                if map.next_key::<IgnoredAny>()?.is_some() {
+                    return Err(de::Error::custom(
+                        "a keyed map that is not empty needs registry ids",
+                    ));
+                }
+                var_int(0, out)
+            }
+            Node::Bounds(number) => bounds(*number, map, out),
+            Node::Record { fields, .. } => {
+                let read = self.read_records(&[fields], None, map)?;
+                assemble(table, fields, &read.entries, out)
+            }
+            Node::List(list) => one_item(list, out, |bytes| self.write_map(list.item, map, bytes)),
+            Node::Choice(choice) => self.map_choice(choice, map, out),
+            _ => Err(mismatch()),
+        }
+    }
+
+    fn map_choice<'de, A: MapAccess<'de>>(
+        self,
+        choice: &ChoiceShape,
+        map: A,
+        out: &mut Vec<u8>,
+    ) -> Result<(), A::Error> {
+        let table = self.table;
+        let order = match &choice.tag {
+            Tag::Bool(_) => case_order(choice),
+            Tag::Word(_) => (0..choice.cases.len()).collect(),
+            Tag::Entry(_) => {
+                return Err(de::Error::custom(
+                    "the tag of the choice is a registry entry",
+                ));
+            }
+        };
+        let candidates = candidates::<A::Error>(table, choice, order)?;
+        let cases: Vec<&[Field]> = candidates.iter().map(|case| case.fields).collect();
+        let tag_key = match &choice.tag {
+            Tag::Word(word) => Some(word.key.as_str()),
+            Tag::Bool(_) | Tag::Entry(_) => None,
+        };
+        let read = self.read_records(&cases, tag_key, map)?;
+        if let Tag::Word(word) = &choice.tag {
+            let tag = read.tag.ok_or_else(|| de::Error::custom("no tag"))?;
+            let index = word
+                .word
+                .iter()
+                .position(|name| *name == tag)
+                .ok_or_else(|| de::Error::custom(format!("{tag}: not a case")))?;
+            let case = candidates
+                .iter()
+                .find(|case| case.index == index)
+                .ok_or_else(|| de::Error::custom("a case of a word choice is not a record"))?;
+            var_int(i32::try_from(index).map_err(de::Error::custom)?, out)?;
+            out.extend(&case.prefix);
+            return assemble(table, case.fields, &read.entries, out);
+        }
+        for case in &candidates {
+            let mut bytes = vec![case_byte::<A::Error>(case.index)?];
+            bytes.extend(&case.prefix);
+            if assemble::<A::Error>(table, case.fields, &read.entries, &mut bytes).is_ok() {
+                out.extend(bytes);
+                return Ok(());
+            }
+        }
+        Err(de::Error::custom("no case accepts the value"))
+    }
+
+    fn read_records<'de, A: MapAccess<'de>>(
+        self,
+        cases: &[&[Field]],
+        tag: Option<&str>,
+        mut map: A,
+    ) -> Result<Read, A::Error> {
+        let table = self.table;
+        let mut read = Read {
+            entries: Vec::new(),
+            tag: None,
+        };
+        while let Some(key) = map.next_key::<String>()? {
+            if tag == Some(key.as_str()) {
+                read.tag = Some(map.next_value()?);
+                continue;
+            }
+            let shape = shared_shape(table, cases, &key).map_err(de::Error::custom)?;
+            let bytes = if let Some(node) = shape {
+                let mut bytes = Vec::new();
+                map.next_value_seed(ValueSeed {
+                    table,
+                    node,
+                    out: &mut bytes,
+                })?;
+                Some(bytes)
+            } else {
+                map.next_value::<IgnoredAny>()?;
+                None
+            };
+            read.entries.retain(|entry| entry.name != key);
+            read.entries.push(Entry { name: key, bytes });
+        }
+        Ok(read)
+    }
+}
+
+pub struct ValueSeed<'f, 'o> {
+    pub table: &'f ShapeFile,
+    pub node: NodeId,
+    pub out: &'o mut Vec<u8>,
+}
+
+impl<'de> DeserializeSeed<'de> for ValueSeed<'_, '_> {
+    type Value = ();
+
+    fn deserialize<D: Deserializer<'de>>(self, deserializer: D) -> Result<(), D::Error> {
+        let kind = unwrap(self.table, self.node, self.out).map_err(de::Error::custom)?;
+        let visitor = ValueVisitor {
+            table: self.table,
+            kind,
+            out: self.out,
+        };
+        match kind {
+            Node::Bool => deserializer.deserialize_bool(visitor),
+            Node::Byte(_) => deserializer.deserialize_u8(visitor),
+            Node::Int(_) | Node::FixedInt(_) => deserializer.deserialize_i32(visitor),
+            Node::Long => deserializer.deserialize_i64(visitor),
+            Node::Float(_) => deserializer.deserialize_f32(visitor),
+            Node::Double => deserializer.deserialize_f64(visitor),
+            Node::String(_) | Node::Name | Node::Word(_) => deserializer.deserialize_str(visitor),
+            Node::Repeat(_) | Node::Set(_) | Node::Multimap(_) => {
+                deserializer.deserialize_seq(visitor)
+            }
+            Node::List(list) if matches!(list.single, Single::List) => {
+                deserializer.deserialize_seq(visitor)
+            }
+            Node::Unit | Node::KeyedMap(_) | Node::Record { bare: None, .. } => {
+                deserializer.deserialize_map(visitor)
+            }
+            _ => deserializer.deserialize_any(visitor),
         }
     }
 }
 
-fn referred<'v>(
-    fields: &'v [Field],
-    map: &'v BTreeMap<String, Raw>,
-    name: &str,
-) -> Result<&'v RawValue, String> {
-    if let Some(value) = map.get(name) {
-        return Ok(value);
+struct ValueVisitor<'f, 'o> {
+    table: &'f ShapeFile,
+    kind: &'f Node,
+    out: &'o mut Vec<u8>,
+}
+
+impl ValueVisitor<'_, '_> {
+    fn scalar<E: de::Error>(self, scalar: Scalar<'_>) -> Result<(), E> {
+        ValueWriter { table: self.table }.scalar_of(self.kind, scalar, self.out)
     }
-    match fields.iter().find(|field| field.name == name) {
-        Some(Field {
-            default: Some(FieldDefault::Constant(value)),
-            ..
-        }) => Ok(value),
+}
+
+impl<'de> Visitor<'de> for ValueVisitor<'_, '_> {
+    type Value = ();
+
+    fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
+        formatter.write_str("a value of the shape")
+    }
+
+    fn visit_bool<E: de::Error>(self, value: bool) -> Result<(), E> {
+        self.scalar(Scalar::Bool(value))
+    }
+
+    fn visit_i64<E: de::Error>(self, value: i64) -> Result<(), E> {
+        self.scalar(Scalar::Signed(value))
+    }
+
+    fn visit_u64<E: de::Error>(self, value: u64) -> Result<(), E> {
+        self.scalar(Scalar::Unsigned(value))
+    }
+
+    fn visit_f64<E: de::Error>(self, value: f64) -> Result<(), E> {
+        self.scalar(Scalar::Float(value))
+    }
+
+    fn visit_str<E: de::Error>(self, value: &str) -> Result<(), E> {
+        self.scalar(Scalar::Str(value))
+    }
+
+    fn visit_seq<A: SeqAccess<'de>>(self, seq: A) -> Result<(), A::Error> {
+        ValueWriter { table: self.table }.seq_of(self.kind, seq, self.out)
+    }
+
+    fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<(), A::Error> {
+        ValueWriter { table: self.table }.map_of(self.kind, map, self.out)
+    }
+}
+
+fn no_form<E: de::Error>() -> E {
+    E::custom("the value writer of the generator has no form for this kind")
+}
+
+fn string_value<E: de::Error>(string: StringShape, text: &str, out: &mut Vec<u8>) -> Result<(), E> {
+    let max = string.max.unwrap_or(NAME_MAX);
+    if text.encode_utf16().count() > usize::try_from(max).unwrap_or(usize::MAX) {
+        return Err(E::custom(format!("{text}: longer than {max}")));
+    }
+    if let Some([first, last]) = string.chars
+        && text
+            .encode_utf16()
+            .any(|unit| !(first..=last).contains(&u32::from(unit)))
+    {
+        return Err(E::custom(format!("{text}: a code unit out of its range")));
+    }
+    string_bytes(text, out)
+}
+
+fn number_value<E: de::Error>(
+    number: Number,
+    scalar: Scalar<'_>,
+    out: &mut Vec<u8>,
+) -> Result<(), E> {
+    match number {
+        Number::Int => var_int(scalar.int()?, out),
+        Number::Double => {
+            out.extend(scalar.double::<E>()?.to_be_bytes());
+            Ok(())
+        }
+    }
+}
+
+fn one_item<E: de::Error>(
+    list: &ListShape,
+    out: &mut Vec<u8>,
+    write: impl FnOnce(&mut Vec<u8>) -> Result<(), E>,
+) -> Result<(), E> {
+    if matches!(list.single, Single::List) {
+        return Err(mismatch());
+    }
+    check_count(list, 1)?;
+    var_int(1, out)?;
+    write(out)
+}
+
+fn check_count<E: de::Error>(list: &ListShape, count: usize) -> Result<(), E> {
+    let count = u32::try_from(count).map_err(E::custom)?;
+    if list.min.is_some_and(|min| count < min) || list.max.is_some_and(|max| count > max) {
+        return Err(E::custom(format!("a list of {count} is out of its limits")));
+    }
+    Ok(())
+}
+
+fn bare_record<E: de::Error>(
+    table: &ShapeFile,
+    fields: &[Field],
+    bare: &str,
+    out: &mut Vec<u8>,
+    write: impl FnOnce(NodeId, &mut Vec<u8>) -> Result<(), E>,
+) -> Result<(), E> {
+    let field = fields
+        .iter()
+        .find(|field| field.name == bare)
+        .ok_or_else(|| E::custom(format!("{bare}: no such field")))?;
+    let mut bytes = Vec::new();
+    write(
+        table.field_value(field.shape).map_err(E::custom)?,
+        &mut bytes,
+    )?;
+    let entries = [Entry {
+        name: bare.to_owned(),
+        bytes: Some(bytes),
+    }];
+    assemble(table, fields, &entries, out)
+}
+
+fn case_order(choice: &ChoiceShape) -> Vec<usize> {
+    match &choice.saved {
+        Some(order) => order.order.iter().copied().map(usize::from).collect(),
+        None => (0..choice.cases.len()).collect(),
+    }
+}
+
+fn case_byte<E: de::Error>(index: usize) -> Result<u8, E> {
+    u8::try_from(index).map_err(E::custom)
+}
+
+fn counted<E: de::Error>(items: &[Vec<u8>], out: &mut Vec<u8>) -> Result<(), E> {
+    var_int(i32::try_from(items.len()).map_err(E::custom)?, out)?;
+    out.extend(items.concat());
+    Ok(())
+}
+
+struct Group {
+    key: Option<Vec<u8>>,
+    records: Vec<u8>,
+}
+
+fn bounds<'de, A: MapAccess<'de>>(
+    number: Number,
+    mut map: A,
+    out: &mut Vec<u8>,
+) -> Result<(), A::Error> {
+    let mut limits: [Option<Vec<u8>>; 2] = [None, None];
+    while let Some(key) = map.next_key::<String>()? {
+        let slot = match key.as_str() {
+            "min" => &mut limits[0],
+            "max" => &mut limits[1],
+            other => return Err(de::Error::unknown_field(other, &["min", "max"])),
+        };
+        let mut bytes = Vec::new();
+        match number {
+            Number::Int => var_int(map.next_value()?, &mut bytes)?,
+            Number::Double => bytes.extend(map.next_value::<f64>()?.to_be_bytes()),
+        }
+        *slot = Some(bytes);
+    }
+    for limit in limits {
+        match limit {
+            Some(bytes) => {
+                out.push(1);
+                out.extend(bytes);
+            }
+            None => out.push(0),
+        }
+    }
+    Ok(())
+}
+
+struct Candidate<'f> {
+    index: usize,
+    prefix: Vec<u8>,
+    fields: &'f [Field],
+}
+
+fn candidates<'f, E: de::Error>(
+    table: &'f ShapeFile,
+    choice: &ChoiceShape,
+    order: Vec<usize>,
+) -> Result<Vec<Candidate<'f>>, E> {
+    let mut candidates = Vec::new();
+    for index in order {
+        let case = choice
+            .cases
+            .get(index)
+            .ok_or_else(|| E::custom("no case for the order"))?;
+        let mut prefix = Vec::new();
+        match unwrap(table, *case, &mut prefix).map_err(E::custom)? {
+            Node::Record { fields, .. } => candidates.push(Candidate {
+                index,
+                prefix,
+                fields,
+            }),
+            Node::Unit
+            | Node::KeyedMap(_)
+            | Node::Bounds(_)
+            | Node::Choice(_)
+            | Node::List(ListShape {
+                single: Single::Bare,
+                ..
+            }) => {
+                return Err(E::custom(
+                    "a case of a choice takes a map and is not a record",
+                ));
+            }
+            _ => {}
+        }
+    }
+    Ok(candidates)
+}
+
+struct Entry {
+    name: String,
+    bytes: Option<Vec<u8>>,
+}
+
+struct Read {
+    entries: Vec<Entry>,
+    tag: Option<String>,
+}
+
+struct RecordSeed<'f> {
+    table: &'f ShapeFile,
+    fields: &'f [Field],
+}
+
+impl<'de> DeserializeSeed<'de> for RecordSeed<'_> {
+    type Value = Read;
+
+    fn deserialize<D: Deserializer<'de>>(self, deserializer: D) -> Result<Read, D::Error> {
+        deserializer.deserialize_map(self)
+    }
+}
+
+impl<'de> Visitor<'de> for RecordSeed<'_> {
+    type Value = Read;
+
+    fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
+        formatter.write_str("a record")
+    }
+
+    fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Read, A::Error> {
+        ValueWriter { table: self.table }.read_records(&[self.fields], None, map)
+    }
+}
+
+fn shared_shape(
+    table: &ShapeFile,
+    cases: &[&[Field]],
+    key: &str,
+) -> Result<Option<NodeId>, String> {
+    let mut known = false;
+    let mut shared = None;
+    for field in cases.iter().flat_map(|fields| fields.iter()) {
+        if field.name != key {
+            continue;
+        }
+        known = true;
+        if matches!(field.held, Held::No) {
+            continue;
+        }
+        let node = table.field_value(field.shape)?;
+        match shared {
+            None => shared = Some(node),
+            Some(first) if same_shape(table, first, node)? => {}
+            Some(_) => {
+                return Err(format!(
+                    "{key}: two cases of a choice give the key two shapes"
+                ));
+            }
+        }
+    }
+    if !known {
+        return Err(format!("{key}: no such field"));
+    }
+    Ok(shared)
+}
+
+pub fn check_cases(table: &ShapeFile, cases: &[NodeId]) -> Result<(), String> {
+    let mut records = Vec::new();
+    for case in cases {
+        if let Node::Record { fields, .. } = unwrap(table, *case, &mut Vec::new())? {
+            records.push(fields.as_slice());
+        }
+    }
+    for field in records.iter().flat_map(|fields| fields.iter()) {
+        shared_shape(table, &records, &field.name)?;
+    }
+    Ok(())
+}
+
+fn same_shape(table: &ShapeFile, left: NodeId, right: NodeId) -> Result<bool, String> {
+    let (left, right) = (table.resolve(left)?, table.resolve(right)?);
+    if ptr::eq(left, right) {
+        return Ok(true);
+    }
+    Ok(match (left, right) {
+        (Node::Unit, Node::Unit)
+        | (Node::Bool, Node::Bool)
+        | (Node::Long, Node::Long)
+        | (Node::Double, Node::Double)
+        | (Node::Name, Node::Name)
+        | (Node::Text, Node::Text)
+        | (Node::Position, Node::Position)
+        | (Node::Stack, Node::Stack) => true,
+        (Node::Byte(left), Node::Byte(right)) => left == right,
+        (Node::Int(left), Node::Int(right)) => left == right,
+        (Node::FixedInt(left), Node::FixedInt(right)) => left == right,
+        (Node::Float(left), Node::Float(right)) => left == right,
+        (Node::String(left), Node::String(right)) => left == right,
+        (Node::Entry(left), Node::Entry(right))
+        | (Node::EntrySet(left), Node::EntrySet(right))
+        | (Node::TypedNbt(left), Node::TypedNbt(right)) => left == right,
+        (Node::Word(left), Node::Word(right)) => left == right,
+        (Node::Nbt(left), Node::Nbt(right)) => left == right,
+        (Node::Bounds(left), Node::Bounds(right)) => left == right,
+        (Node::Slots(left), Node::Slots(right)) => left == right,
+        (Node::Optional(left), Node::Optional(right))
+        | (Node::SavedNbt(left), Node::SavedNbt(right))
+        | (Node::Set(left), Node::Set(right)) => same_shape(table, *left, *right)?,
+        (Node::List(left), Node::List(right)) => {
+            left.min == right.min
+                && left.max == right.max
+                && left.single == right.single
+                && same_shape(table, left.item, right.item)?
+        }
+        (Node::Repeat(left), Node::Repeat(right)) => {
+            left.count == right.count
+                && left.saved == right.saved
+                && same_shape(table, left.item, right.item)?
+        }
+        _ => false,
+    })
+}
+
+fn given<'v>(entries: &'v [Entry], name: &str) -> Option<&'v [u8]> {
+    entries
+        .iter()
+        .find(|entry| entry.name == name)
+        .and_then(|entry| entry.bytes.as_deref())
+}
+
+fn assemble<E: de::Error>(
+    table: &ShapeFile,
+    fields: &[Field],
+    entries: &[Entry],
+    out: &mut Vec<u8>,
+) -> Result<(), E> {
+    if let Some(entry) = entries
+        .iter()
+        .find(|entry| fields.iter().all(|field| field.name != entry.name))
+    {
+        return Err(E::custom(format!("{}: no such field", entry.name)));
+    }
+    for field in fields {
+        let given = match field.held {
+            Held::Yes => given(entries, &field.name),
+            Held::No => None,
+        };
+        let optional = matches!(
+            table.resolve(field.shape).map_err(E::custom)?,
+            Node::Optional(_)
+        );
+        match (given, &field.default) {
+            (Some(bytes), None) => {
+                if optional {
+                    out.push(1);
+                }
+                out.extend(bytes);
+            }
+            (Some(bytes), Some(_)) => out.extend(bytes),
+            (None, Some(FieldDefault::Constant(bytes))) => out.extend(bytes),
+            (None, Some(FieldDefault::Field(name))) => {
+                let bytes = referred(table, fields, entries, field, name).map_err(E::custom)?;
+                out.extend(bytes);
+            }
+            (None, Some(FieldDefault::Unread)) => {
+                return Err(E::custom(format!(
+                    "{}: a default leaves out a field whose default is not read yet",
+                    field.name
+                )));
+            }
+            (None, None) if optional => out.push(0),
+            (None, None) => {
+                return Err(E::custom(format!(
+                    "{}: a necessary field is absent",
+                    field.name
+                )));
+            }
+        }
+    }
+    Ok(())
+}
+
+fn referred<'v>(
+    table: &ShapeFile,
+    fields: &'v [Field],
+    entries: &'v [Entry],
+    field: &Field,
+    name: &str,
+) -> Result<&'v [u8], String> {
+    let other = fields
+        .iter()
+        .find(|other| other.name == name)
+        .ok_or_else(|| format!("{name}: no such field"))?;
+    let shapes = [field, other].map(|field| table.field_value(field.shape));
+    let [left, right] = shapes;
+    if !same_shape(table, left?, right?)? {
+        return Err(format!(
+            "{name}: the default refers to a field of another shape"
+        ));
+    }
+    if let Some(bytes) = given(entries, name) {
+        return Ok(bytes);
+    }
+    match &other.default {
+        Some(FieldDefault::Constant(bytes)) => Ok(bytes),
         _ => Err(format!(
             "{name}: the default refers to a field with no value"
         )),
     }
 }
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Limits {
-    min: Option<Raw>,
-    max: Option<Raw>,
+fn var_int<E: de::Error>(value: i32, out: &mut Vec<u8>) -> Result<(), E> {
+    VarInt(value).encode(out).map_err(E::custom)
 }
 
-fn bounds(number: Number, value: &RawValue, out: &mut Vec<u8>) -> Result<(), String> {
-    let limits = match parse(value) {
-        Ok(limits) => limits,
-        Err(_) => Limits {
-            min: Some(to_raw(value)?),
-            max: Some(to_raw(value)?),
-        },
-    };
-    for bound in [limits.min, limits.max] {
-        let Some(bound) = bound else {
-            out.push(0);
-            continue;
-        };
-        out.push(1);
-        match number {
-            Number::Int => var_int(parse(&bound)?, out)?,
-            Number::Double => out.extend(parse::<f64>(&bound)?.to_be_bytes()),
-        }
-    }
-    Ok(())
-}
-
-fn parse<T: DeserializeOwned>(value: &RawValue) -> Result<T, String> {
-    serde_json::from_str(value.get()).map_err(|error| format!("{}: {error}", value.get()))
-}
-
-fn to_raw<T: Serialize + ?Sized>(value: &T) -> Result<Raw, String> {
-    serde_json::value::to_raw_value(value).map_err(|error| error.to_string())
-}
-
-fn var_int(value: i32, out: &mut Vec<u8>) -> Result<(), String> {
-    VarInt(value).encode(out).map_err(|error| error.to_string())
-}
-
-fn string_bytes(text: &str, out: &mut Vec<u8>) -> Result<(), String> {
-    var_int(
-        i32::try_from(text.len()).map_err(|error| error.to_string())?,
-        out,
-    )?;
+fn string_bytes<E: de::Error>(text: &str, out: &mut Vec<u8>) -> Result<(), E> {
+    var_int(i32::try_from(text.len()).map_err(E::custom)?, out)?;
     out.extend(text.as_bytes());
     Ok(())
 }
@@ -730,6 +1352,8 @@ fn string_bytes(text: &str, out: &mut Vec<u8>) -> Result<(), String> {
 mod tests {
     use std::fs;
     use std::path::Path;
+
+    use serde::Deserialize;
 
     use super::*;
 
@@ -773,15 +1397,31 @@ mod tests {
     }
 
     #[test]
+    fn a_choice_whose_cases_give_one_key_two_shapes_stops_generation() {
+        let text = r#"{"types": {}, "predicates": {}, "nodes": {"a": {"choice": {"tag": "bool",
+            "cases": [{"record": [{"name": "x", "shape": "bool"}]},
+                      {"record": [{"name": "x", "shape": {"int": {}}}]}]}}}}"#;
+        let registries: Report = serde_json::from_str(
+            r#"{"minecraft:data_component_type": {"protocol_id": 0, "entries": {}},
+                "minecraft:data_component_predicate_type": {"protocol_id": 1, "entries": {}}}"#,
+        )
+        .unwrap();
+        let error = shapes_file(&parse(text).unwrap(), &registries).unwrap_err();
+        assert_eq!(
+            error,
+            format!("{SHAPES}: nodes: a: x: two cases of a choice give the key two shapes")
+        );
+    }
+
+    #[test]
     fn the_value_writer_gives_the_wire_form_of_each_sample_that_it_accepts() {
-        let file = crate::shape_file::parse(&read(SHAPES)).unwrap();
+        let file = parse(&read(SHAPES)).unwrap();
         let samples: SampleFile =
             serde_json::from_str(&read("docs/spec/fixtures/item-component-samples.json")).unwrap();
-        let writer = ValueWriter::new(&file);
         let mut written = Vec::new();
         for (kind, samples) in &samples.samples {
             let node = file.component(kind).unwrap().node;
-            if matches!(writer.resolve(node).unwrap(), Node::SavedNbt(_)) {
+            if matches!(file.resolve(node).unwrap(), Node::SavedNbt(_)) {
                 continue;
             }
             for sample in samples {
@@ -789,8 +1429,15 @@ mod tests {
                     continue;
                 };
                 let mut bytes = Vec::new();
-                let value: Raw = serde_json::from_str(json).unwrap();
-                if writer.value(node, &value, &mut bytes).is_err() {
+                let seed = ValueSeed {
+                    table: &file,
+                    node,
+                    out: &mut bytes,
+                };
+                if seed
+                    .deserialize(&mut serde_json::Deserializer::from_str(json))
+                    .is_err()
+                {
                     continue;
                 }
                 let hex: String = bytes.iter().map(|byte| format!("{byte:02x}")).collect();

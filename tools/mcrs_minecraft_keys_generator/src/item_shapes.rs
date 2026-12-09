@@ -274,7 +274,7 @@ mod tests {
             ),
         ];
         for (text, expected) in cases {
-            let file = shape_file::parse(text).unwrap();
+            let file = crate::parse(text).unwrap();
             let error = check_keys(&file, &report()).unwrap_err();
             assert!(error.ends_with(expected), "{error}");
         }
@@ -282,7 +282,7 @@ mod tests {
 
     #[test]
     fn a_registry_that_no_report_lists_stops_generation() {
-        let file = shape_file::parse(
+        let file = crate::parse(
             r#"{"types": {}, "predicates": {}, "nodes": {"a": {"entry_set": "invented"}}}"#,
         )
         .unwrap();
@@ -312,7 +312,7 @@ mod tests {
         ];
         for (nodes, cycle) in cases {
             let text = format!(r#"{{"types": {{}}, "predicates": {{}}, "nodes": {nodes}}}"#);
-            let checked = shape_file::parse(&text).unwrap().check_levels();
+            let checked = crate::parse(&text).unwrap().check_levels();
             let expected = cycle.map(|path| {
                 format!("{SHAPES}: nodes: {path}: the node reaches itself with no level between")
             });

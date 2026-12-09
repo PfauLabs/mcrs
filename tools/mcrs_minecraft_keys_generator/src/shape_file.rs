@@ -6,9 +6,9 @@ use serde::de::value::{
     MapAccessDeserializer, SeqDeserializer, StringDeserializer, UsizeDeserializer,
 };
 use serde::de::{
-    self, DeserializeSeed, Deserializer, IntoDeserializer, MapAccess, SeqAccess, Visitor,
+    self, DeserializeSeed, Deserializer, IgnoredAny, IntoDeserializer, MapAccess, SeqAccess,
+    Visitor,
 };
-use serde_json::value::RawValue;
 
 pub const SHAPES: &str = "docs/spec/fixtures/item-component-shapes.json";
 pub const COMPONENT_TYPE: &str = "minecraft:data_component_type";
@@ -30,6 +30,28 @@ impl ShapeFile {
         self.nodes
             .get(id.0)
             .ok_or_else(|| format!("{SHAPES}: no node {}", id.0))
+    }
+
+    pub fn node_count(&self) -> usize {
+        self.nodes.len()
+    }
+
+    pub fn resolve(&self, node: NodeId) -> Result<&Node, String> {
+        let mut node = self.node(node)?;
+        for _ in 0..=self.nodes.len() {
+            let Node::Use(name) = node else {
+                return Ok(node);
+            };
+            node = self.node(self.named(name)?)?;
+        }
+        Err(format!("{SHAPES}: a use that reaches itself"))
+    }
+
+    pub fn field_value(&self, shape: NodeId) -> Result<NodeId, String> {
+        Ok(match self.resolve(shape)? {
+            Node::Optional(item) => *item,
+            _ => shape,
+        })
     }
 
     pub fn named(&self, name: &str) -> Result<NodeId, String> {
@@ -238,7 +260,7 @@ impl Node {
     }
 }
 
-#[derive(Clone, Copy, Default, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Default, Deserialize)]
 pub enum OutOfRange {
     #[default]
     #[serde(skip)]
@@ -253,14 +275,14 @@ struct BytePayload {
     wire: OutOfRange,
 }
 
-#[derive(Clone, Copy, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct IntRange {
     pub min: Option<i32>,
     pub max: Option<i32>,
 }
 
-#[derive(Clone, Copy, Default, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Default, Deserialize)]
 pub enum IntForm {
     #[default]
     #[serde(skip)]
@@ -269,20 +291,20 @@ pub enum IntForm {
     Colour,
 }
 
-#[derive(Clone, Copy, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Deserialize)]
 #[serde(untagged)]
 pub enum FloatRange {
     Any(AnyWord),
     Range(FloatLimits),
 }
 
-#[derive(Clone, Copy, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Deserialize)]
 pub enum AnyWord {
     #[serde(rename = "any")]
     Any,
 }
 
-#[derive(Clone, Copy, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct FloatLimits {
     pub min: f32,
@@ -291,14 +313,14 @@ pub struct FloatLimits {
     pub min_exclusive: bool,
 }
 
-#[derive(Clone, Copy, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct StringShape {
     pub max: Option<u32>,
     pub chars: Option<[u32; 2]>,
 }
 
-#[derive(Clone, Copy, Default, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Default, Deserialize)]
 pub enum NbtForm {
     #[default]
     #[serde(skip)]
@@ -313,7 +335,7 @@ struct NbtPayload {
     saved: NbtForm,
 }
 
-#[derive(Clone, Copy, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Deserialize)]
 pub enum Number {
     #[serde(rename = "int")]
     Int,
@@ -321,6 +343,7 @@ pub enum Number {
     Double,
 }
 
+#[derive(PartialEq)]
 pub struct Word {
     pub id: i32,
     pub name: String,
@@ -343,7 +366,7 @@ pub struct ListShape {
     pub single: Single,
 }
 
-#[derive(Clone, Copy, Default, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Default, Deserialize)]
 pub enum Single {
     #[default]
     #[serde(skip)]
@@ -361,7 +384,7 @@ pub struct RepeatShape {
     pub saved: ArrayForm,
 }
 
-#[derive(Clone, Copy, Default, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Default, Deserialize)]
 pub enum ArrayForm {
     #[default]
     #[serde(skip)]
@@ -370,20 +393,17 @@ pub enum ArrayForm {
     IntArray,
 }
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct Field {
     pub name: String,
     pub shape: NodeId,
     pub default: Option<FieldDefault>,
-    #[serde(default)]
     pub write: Write,
-    #[serde(default)]
     pub held: Held,
 }
 
 pub enum FieldDefault {
-    Constant(Box<RawValue>),
+    Unread,
+    Constant(Vec<u8>),
     Field(String),
 }
 
@@ -503,7 +523,7 @@ pub struct Order {
     pub order: Vec<u8>,
 }
 
-#[derive(Clone, Copy, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SlotsShape {
     pub max: u32,
@@ -553,15 +573,17 @@ enum Place {
     Inner,
 }
 
-struct ShapeSeed<'n> {
+struct ShapeSeed<'n, R> {
     nodes: &'n mut Vec<Node>,
+    reader: R,
     place: Place,
 }
 
-impl<'n> ShapeSeed<'n> {
-    fn inner(nodes: &'n mut Vec<Node>) -> Self {
+impl<'n, R: ReadConstant> ShapeSeed<'n, R> {
+    fn inner(nodes: &'n mut Vec<Node>, reader: R) -> Self {
         Self {
             nodes,
+            reader,
             place: Place::Inner,
         }
     }
@@ -594,7 +616,10 @@ impl<'n> ShapeSeed<'n> {
             }),
             "nbt" => Node::Nbt(map.next_value::<NbtPayload>()?.saved),
             "bounds" => Node::Bounds(map.next_value()?),
-            "optional" => Node::Optional(map.next_value_seed(ShapeSeed::inner(self.nodes))?.node),
+            "optional" => Node::Optional(
+                map.next_value_seed(ShapeSeed::inner(self.nodes, self.reader))?
+                    .node,
+            ),
             "list" => map.next_value_seed(self.composite(Parent::List))?,
             "repeat" => map.next_value_seed(self.composite(Parent::Repeat))?,
             "record" => map.next_value_seed(self.composite(Parent::Record))?,
@@ -607,15 +632,19 @@ impl<'n> ShapeSeed<'n> {
             "choice" => map.next_value_seed(self.composite(Parent::Choice))?,
             "slots" => Node::Slots(map.next_value()?),
             "typed_nbt" => Node::TypedNbt(map.next_value()?),
-            "saved_nbt" => Node::SavedNbt(map.next_value_seed(ShapeSeed::inner(self.nodes))?.node),
+            "saved_nbt" => Node::SavedNbt(
+                map.next_value_seed(ShapeSeed::inner(self.nodes, self.reader))?
+                    .node,
+            ),
             "use" => Node::Use(map.next_value()?),
             other => return Err(de::Error::custom(format!("{other}: not a kind"))),
         })
     }
 
-    fn composite(&mut self, parent: Parent) -> Composite<'_> {
+    fn composite(&mut self, parent: Parent) -> Composite<'_, R> {
         Composite {
             nodes: self.nodes,
+            reader: self.reader,
             parent,
         }
     }
@@ -630,7 +659,7 @@ impl<'n> ShapeSeed<'n> {
     }
 }
 
-impl<'de> DeserializeSeed<'de> for ShapeSeed<'_> {
+impl<'de, R: ReadConstant> DeserializeSeed<'de> for ShapeSeed<'_, R> {
     type Value = Root;
 
     fn deserialize<D: Deserializer<'de>>(self, deserializer: D) -> Result<Root, D::Error> {
@@ -647,7 +676,7 @@ impl<'de> DeserializeSeed<'de> for ShapeSeed<'_> {
     }
 }
 
-impl<'de> Visitor<'de> for ShapeSeed<'_> {
+impl<'de, R: ReadConstant> Visitor<'de> for ShapeSeed<'_, R> {
     type Value = Root;
 
     fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
@@ -704,12 +733,13 @@ const ITEM: &[&str] = &["item"];
 const CASES: &str = "cases";
 const INLINE: &str = "inline";
 
-struct Composite<'n> {
+struct Composite<'n, R> {
     nodes: &'n mut Vec<Node>,
+    reader: R,
     parent: Parent,
 }
 
-impl<'de> DeserializeSeed<'de> for Composite<'_> {
+impl<'de, R: ReadConstant> DeserializeSeed<'de> for Composite<'_, R> {
     type Value = Node;
 
     fn deserialize<D: Deserializer<'de>>(self, deserializer: D) -> Result<Node, D::Error> {
@@ -726,7 +756,7 @@ impl<'de> DeserializeSeed<'de> for Composite<'_> {
     }
 }
 
-impl<'de> Visitor<'de> for Composite<'_> {
+impl<'de, R: ReadConstant> Visitor<'de> for Composite<'_, R> {
     type Value = Node;
 
     fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
@@ -737,6 +767,7 @@ impl<'de> Visitor<'de> for Composite<'_> {
         let mut fields = Vec::new();
         while let Some(field) = seq.next_element_seed(FieldSeed {
             nodes: &mut *self.nodes,
+            reader: self.reader,
         })? {
             fields.push(field);
         }
@@ -751,7 +782,8 @@ impl<'de> Visitor<'de> for Composite<'_> {
             Parent::Choice => &[CASES],
             Parent::Record => &[],
         };
-        let attributes = MapAccessDeserializer::new(Children::new(map, self.nodes, keys));
+        let attributes =
+            MapAccessDeserializer::new(Children::new(map, self.nodes, self.reader, keys));
         Ok(match self.parent {
             Parent::List => Node::List(ListShape::deserialize(attributes)?),
             Parent::Repeat => Node::Repeat(RepeatShape::deserialize(attributes)?),
@@ -770,11 +802,12 @@ impl<'de> Visitor<'de> for Composite<'_> {
     }
 }
 
-struct FieldSeed<'n> {
+struct FieldSeed<'n, R> {
     nodes: &'n mut Vec<Node>,
+    reader: R,
 }
 
-impl<'de> DeserializeSeed<'de> for FieldSeed<'_> {
+impl<'de, R: ReadConstant> DeserializeSeed<'de> for FieldSeed<'_, R> {
     type Value = Field;
 
     fn deserialize<D: Deserializer<'de>>(self, deserializer: D) -> Result<Field, D::Error> {
@@ -782,27 +815,57 @@ impl<'de> DeserializeSeed<'de> for FieldSeed<'_> {
     }
 }
 
-impl<'de> Visitor<'de> for FieldSeed<'_> {
+impl<'de, R: ReadConstant> Visitor<'de> for FieldSeed<'_, R> {
     type Value = Field;
 
     fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
         formatter.write_str("a field of a record")
     }
 
-    fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Field, A::Error> {
-        Field::deserialize(MapAccessDeserializer::new(Children::new(
-            map,
-            self.nodes,
-            &["shape"],
-        )))
+    fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Field, A::Error> {
+        const KEYS: &[&str] = &["name", "shape", "default", "write", "held"];
+        let mut name = None;
+        let mut shape = None;
+        let mut default = None;
+        let mut write = Write::Default;
+        let mut held = Held::Yes;
+        while let Some(key) = map.next_key::<String>()? {
+            match key.as_str() {
+                "name" => name = Some(map.next_value::<String>()?),
+                "shape" => {
+                    let seed = ShapeSeed::inner(&mut *self.nodes, self.reader);
+                    shape = Some(map.next_value_seed(seed)?.node);
+                }
+                "default" => {
+                    let node = shape.ok_or_else(|| {
+                        de::Error::custom("the default of a field comes before its shape")
+                    })?;
+                    default = Some(map.next_value_seed(DefaultSeed {
+                        reader: self.reader,
+                        node,
+                    })?);
+                }
+                "write" => write = map.next_value()?,
+                "held" => held = map.next_value()?,
+                other => return Err(de::Error::unknown_field(other, KEYS)),
+            }
+        }
+        Ok(Field {
+            name: name.ok_or_else(|| de::Error::missing_field("name"))?,
+            shape: shape.ok_or_else(|| de::Error::missing_field("shape"))?,
+            default,
+            write,
+            held,
+        })
     }
 }
 
-struct Cases<'n> {
+struct Cases<'n, R> {
     nodes: &'n mut Vec<Node>,
+    reader: R,
 }
 
-impl<'de> DeserializeSeed<'de> for Cases<'_> {
+impl<'de, R: ReadConstant> DeserializeSeed<'de> for Cases<'_, R> {
     type Value = Vec<usize>;
 
     fn deserialize<D: Deserializer<'de>>(self, deserializer: D) -> Result<Vec<usize>, D::Error> {
@@ -810,7 +873,7 @@ impl<'de> DeserializeSeed<'de> for Cases<'_> {
     }
 }
 
-impl<'de> Visitor<'de> for Cases<'_> {
+impl<'de, R: ReadConstant> Visitor<'de> for Cases<'_, R> {
     type Value = Vec<usize>;
 
     fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
@@ -819,18 +882,19 @@ impl<'de> Visitor<'de> for Cases<'_> {
 
     fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Vec<usize>, A::Error> {
         let mut cases = Vec::new();
-        while let Some(case) = seq.next_element_seed(ShapeSeed::inner(self.nodes))? {
+        while let Some(case) = seq.next_element_seed(ShapeSeed::inner(self.nodes, self.reader))? {
             cases.push(case.node.0);
         }
         Ok(cases)
     }
 }
 
-struct Inline<'n> {
+struct Inline<'n, R> {
     nodes: &'n mut Vec<Node>,
+    reader: R,
 }
 
-impl<'de> DeserializeSeed<'de> for Inline<'_> {
+impl<'de, R: ReadConstant> DeserializeSeed<'de> for Inline<'_, R> {
     type Value = Vec<usize>;
 
     fn deserialize<D: Deserializer<'de>>(self, deserializer: D) -> Result<Vec<usize>, D::Error> {
@@ -838,7 +902,7 @@ impl<'de> DeserializeSeed<'de> for Inline<'_> {
     }
 }
 
-impl<'de> Visitor<'de> for Inline<'_> {
+impl<'de, R: ReadConstant> Visitor<'de> for Inline<'_, R> {
     type Value = Vec<usize>;
 
     fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
@@ -850,7 +914,7 @@ impl<'de> Visitor<'de> for Inline<'_> {
     }
 
     fn visit_some<D: Deserializer<'de>>(self, deserializer: D) -> Result<Vec<usize>, D::Error> {
-        let root = ShapeSeed::inner(self.nodes).deserialize(deserializer)?;
+        let root = ShapeSeed::inner(self.nodes, self.reader).deserialize(deserializer)?;
         Ok(vec![root.node.0])
     }
 }
@@ -863,25 +927,27 @@ enum Value {
     Shapes,
 }
 
-struct Children<'n, A> {
+struct Children<'n, A, R> {
     map: A,
     nodes: &'n mut Vec<Node>,
+    reader: R,
     keys: &'static [&'static str],
     value: Value,
 }
 
-impl<'n, A> Children<'n, A> {
-    fn new(map: A, nodes: &'n mut Vec<Node>, keys: &'static [&'static str]) -> Self {
+impl<'n, A, R> Children<'n, A, R> {
+    fn new(map: A, nodes: &'n mut Vec<Node>, reader: R, keys: &'static [&'static str]) -> Self {
         Self {
             map,
             nodes,
+            reader,
             keys,
             value: Value::Attribute,
         }
     }
 }
 
-impl<'de, A: MapAccess<'de>> MapAccess<'de> for Children<'_, A> {
+impl<'de, A: MapAccess<'de>, R: ReadConstant> MapAccess<'de> for Children<'_, A, R> {
     type Error = A::Error;
 
     fn next_key_seed<K: DeserializeSeed<'de>>(
@@ -905,28 +971,37 @@ impl<'de, A: MapAccess<'de>> MapAccess<'de> for Children<'_, A> {
         match self.value {
             Value::Attribute => self.map.next_value_seed(seed),
             Value::Shape => {
-                let root = self.map.next_value_seed(ShapeSeed::inner(self.nodes))?;
+                let root = self
+                    .map
+                    .next_value_seed(ShapeSeed::inner(self.nodes, self.reader))?;
                 let id: UsizeDeserializer<A::Error> = root.node.0.into_deserializer();
                 seed.deserialize(id)
             }
             Value::Inline => {
-                let inline = self.map.next_value_seed(Inline { nodes: self.nodes })?;
+                let inline = self.map.next_value_seed(Inline {
+                    nodes: self.nodes,
+                    reader: self.reader,
+                })?;
                 seed.deserialize(SeqDeserializer::new(inline.into_iter()))
             }
             Value::Shapes => {
-                let cases = self.map.next_value_seed(Cases { nodes: self.nodes })?;
+                let cases = self.map.next_value_seed(Cases {
+                    nodes: self.nodes,
+                    reader: self.reader,
+                })?;
                 seed.deserialize(SeqDeserializer::new(cases.into_iter()))
             }
         }
     }
 }
 
-struct Named<'n> {
+struct Named<'n, R> {
     nodes: &'n mut Vec<Node>,
+    reader: R,
     place: Place,
 }
 
-impl<'de> DeserializeSeed<'de> for Named<'_> {
+impl<'de, R: ReadConstant> DeserializeSeed<'de> for Named<'_, R> {
     type Value = BTreeMap<String, Root>;
 
     fn deserialize<D: Deserializer<'de>>(self, deserializer: D) -> Result<Self::Value, D::Error> {
@@ -934,7 +1009,7 @@ impl<'de> DeserializeSeed<'de> for Named<'_> {
     }
 }
 
-impl<'de> Visitor<'de> for Named<'_> {
+impl<'de, R: ReadConstant> Visitor<'de> for Named<'_, R> {
     type Value = BTreeMap<String, Root>;
 
     fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
@@ -946,6 +1021,7 @@ impl<'de> Visitor<'de> for Named<'_> {
         while let Some(name) = map.next_key::<String>()? {
             let root = map.next_value_seed(ShapeSeed {
                 nodes: &mut *self.nodes,
+                reader: self.reader,
                 place: self.place,
             })?;
             roots.insert(name, root);
@@ -954,9 +1030,19 @@ impl<'de> Visitor<'de> for Named<'_> {
     }
 }
 
-struct FileVisitor;
+struct FileSeed<R> {
+    reader: R,
+}
 
-impl<'de> Visitor<'de> for FileVisitor {
+impl<'de, R: ReadConstant> DeserializeSeed<'de> for FileSeed<R> {
+    type Value = ShapeFile;
+
+    fn deserialize<D: Deserializer<'de>>(self, deserializer: D) -> Result<ShapeFile, D::Error> {
+        deserializer.deserialize_map(self)
+    }
+}
+
+impl<'de, R: ReadConstant> Visitor<'de> for FileSeed<R> {
     type Value = ShapeFile;
 
     fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
@@ -979,6 +1065,7 @@ impl<'de> Visitor<'de> for FileVisitor {
             };
             let roots = map.next_value_seed(Named {
                 nodes: &mut nodes,
+                reader: self.reader,
                 place,
             })?;
             if let Some(section) = sections.get_mut(index) {
@@ -1002,29 +1089,140 @@ impl<'de> Visitor<'de> for FileVisitor {
     }
 }
 
-impl<'de> Deserialize<'de> for ShapeFile {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        deserializer.deserialize_map(FileVisitor)
+#[derive(Clone, Copy)]
+pub enum Scalar<'a> {
+    Bool(bool),
+    Signed(i64),
+    Unsigned(u64),
+    Float(f64),
+    Str(&'a str),
+}
+
+pub trait ReadConstant: Copy {
+    fn scalar<E: de::Error>(self, shape: NodeId, scalar: Scalar<'_>) -> Result<FieldDefault, E>;
+
+    fn seq<'de, A: SeqAccess<'de>>(self, shape: NodeId, seq: A) -> Result<FieldDefault, A::Error>;
+
+    fn map<'de, A: MapAccess<'de>>(
+        self,
+        shape: NodeId,
+        map: Prefixed<A>,
+    ) -> Result<FieldDefault, A::Error>;
+}
+
+#[derive(Clone, Copy)]
+pub struct SkipConstants;
+
+impl ReadConstant for SkipConstants {
+    fn scalar<E: de::Error>(self, _: NodeId, _: Scalar<'_>) -> Result<FieldDefault, E> {
+        Ok(FieldDefault::Unread)
+    }
+
+    fn seq<'de, A: SeqAccess<'de>>(self, _: NodeId, mut seq: A) -> Result<FieldDefault, A::Error> {
+        while seq.next_element::<IgnoredAny>()?.is_some() {}
+        Ok(FieldDefault::Unread)
+    }
+
+    fn map<'de, A: MapAccess<'de>>(
+        self,
+        _: NodeId,
+        mut map: Prefixed<A>,
+    ) -> Result<FieldDefault, A::Error> {
+        while map.next_entry::<IgnoredAny, IgnoredAny>()?.is_some() {}
+        Ok(FieldDefault::Unread)
     }
 }
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct FieldName {
-    field: String,
+struct DefaultSeed<R> {
+    reader: R,
+    node: NodeId,
 }
 
-impl<'de> Deserialize<'de> for FieldDefault {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let raw = Box::<RawValue>::deserialize(deserializer)?;
-        let name: Result<FieldName, _> = serde_json::from_str(raw.get());
-        Ok(match name {
-            Ok(name) => Self::Field(name.field),
-            Err(_) => Self::Constant(raw),
-        })
+impl<'de, R: ReadConstant> DeserializeSeed<'de> for DefaultSeed<R> {
+    type Value = FieldDefault;
+
+    fn deserialize<D: Deserializer<'de>>(self, deserializer: D) -> Result<FieldDefault, D::Error> {
+        deserializer.deserialize_any(self)
     }
 }
 
-pub fn parse(text: &str) -> Result<ShapeFile, String> {
-    serde_json::from_str(text).map_err(|error| error.to_string())
+impl<'de, R: ReadConstant> Visitor<'de> for DefaultSeed<R> {
+    type Value = FieldDefault;
+
+    fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
+        formatter.write_str("a default: a value of the field, or a map with the key field")
+    }
+
+    fn visit_bool<E: de::Error>(self, value: bool) -> Result<FieldDefault, E> {
+        self.reader.scalar(self.node, Scalar::Bool(value))
+    }
+
+    fn visit_i64<E: de::Error>(self, value: i64) -> Result<FieldDefault, E> {
+        self.reader.scalar(self.node, Scalar::Signed(value))
+    }
+
+    fn visit_u64<E: de::Error>(self, value: u64) -> Result<FieldDefault, E> {
+        self.reader.scalar(self.node, Scalar::Unsigned(value))
+    }
+
+    fn visit_f64<E: de::Error>(self, value: f64) -> Result<FieldDefault, E> {
+        self.reader.scalar(self.node, Scalar::Float(value))
+    }
+
+    fn visit_str<E: de::Error>(self, value: &str) -> Result<FieldDefault, E> {
+        self.reader.scalar(self.node, Scalar::Str(value))
+    }
+
+    fn visit_seq<A: SeqAccess<'de>>(self, seq: A) -> Result<FieldDefault, A::Error> {
+        self.reader.seq(self.node, seq)
+    }
+
+    fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<FieldDefault, A::Error> {
+        let first = map.next_key::<String>()?;
+        if first.as_deref() == Some("field") {
+            let name = map.next_value::<String>()?;
+            if map.next_key::<IgnoredAny>()?.is_some() {
+                return Err(de::Error::custom(
+                    "a reference to a field with a second key",
+                ));
+            }
+            return Ok(FieldDefault::Field(name));
+        }
+        self.reader.map(self.node, Prefixed { first, map })
+    }
+}
+
+pub struct Prefixed<A> {
+    first: Option<String>,
+    map: A,
+}
+
+impl<'de, A: MapAccess<'de>> MapAccess<'de> for Prefixed<A> {
+    type Error = A::Error;
+
+    fn next_key_seed<K: DeserializeSeed<'de>>(
+        &mut self,
+        seed: K,
+    ) -> Result<Option<K::Value>, A::Error> {
+        match self.first.take() {
+            Some(key) => {
+                let key: StringDeserializer<A::Error> = key.into_deserializer();
+                seed.deserialize(key).map(Some)
+            }
+            None => self.map.next_key_seed(seed),
+        }
+    }
+
+    fn next_value_seed<V: DeserializeSeed<'de>>(&mut self, seed: V) -> Result<V::Value, A::Error> {
+        self.map.next_value_seed(seed)
+    }
+}
+
+pub fn read<R: ReadConstant>(text: &str, reader: R) -> Result<ShapeFile, String> {
+    let mut deserializer = serde_json::Deserializer::from_str(text);
+    let file = FileSeed { reader }
+        .deserialize(&mut deserializer)
+        .map_err(|error| error.to_string())?;
+    deserializer.end().map_err(|error| error.to_string())?;
+    Ok(file)
 }
