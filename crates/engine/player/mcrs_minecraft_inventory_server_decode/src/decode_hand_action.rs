@@ -8,7 +8,7 @@ use mcrs_minecraft_player_holders::HandAction;
 use mcrs_minecraft_protocol_game::player::PlayerAction;
 use mcrs_minecraft_protocol_game::serverbound::ServerboundPlayerAction;
 
-use crate::InventoryInput;
+use mcrs_minecraft_inventory_server::InventoryInput;
 
 pub(crate) fn decode_hand_action(
     received: On<Received<ServerboundPlayerAction>>,

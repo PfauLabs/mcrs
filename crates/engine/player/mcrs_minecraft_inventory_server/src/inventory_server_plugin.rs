@@ -15,10 +15,7 @@ use crate::InventoryInput;
 use crate::InventoryServerSet;
 use crate::MenuSync;
 use crate::apply_inventory_input::apply_inventory_input;
-use crate::close_container::close_container;
 use crate::close_menu_sync::close_menu_sync;
-use crate::decode_click::decode_click;
-use crate::decode_hand_action::decode_hand_action;
 use crate::forget_rejected_swap::forget_rejected_swap;
 use crate::full_sends::FullSends;
 use crate::full_sends::any_full_send;
@@ -27,8 +24,6 @@ use crate::open_menu_sync::open_menu_sync;
 use crate::refuse_menu_of_dead::refuse_menu_of_dead;
 use crate::send_full_state::send_full_state;
 use crate::sent_selected::SentSelected;
-use crate::set_carried_item::set_carried_item;
-use crate::set_creative_mode_slot::set_creative_mode_slot;
 use crate::sync_held_slot::sync_held_slot;
 use crate::sync_menus::sync_menus;
 
@@ -71,11 +66,6 @@ impl Plugin for InventoryServerPlugin {
                         .in_set(InventoryServerSet::Sync),
                 ),
             )
-            .add_observer(set_carried_item)
-            .add_observer(decode_click)
-            .add_observer(decode_hand_action)
-            .add_observer(close_container)
-            .add_observer(set_creative_mode_slot)
             .add_observer(forget_rejected_swap)
             .add_observer(open_menu_sync)
             .add_observer(refuse_menu_of_dead)

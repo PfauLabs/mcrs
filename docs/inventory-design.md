@@ -96,7 +96,8 @@ The layer numbers are those of `CLAUDE.md`. Each name has the prefix `mcrs_minec
 | `engine_item` | 4 | required | changed | stacks as entities, `SlotChanged`, `SlotPolicy`, gates, `RequestCheck`, request sources |
 | `player_holders` | 5 | required | new | the player holders, the vanilla slot policy of the player holders, the restore of their stacks |
 | `vanilla_inventory` | 5 | required | changed | gameplay: close, hand actions, creative, drops, persistence glue |
-| `inventory_server` | 5, edge | required | new | packet decode, click to request, `MenuSync`, the sync, `set_held_slot` |
+| `inventory_server` | 5, edge | required | new | click to request, `MenuSync`, the sync, `set_held_slot` |
+| `inventory_server_decode` | 5, edge | required | new | the stock decode of the inventory packets into `InventoryInput` |
 
 Notes:
 
@@ -285,7 +286,8 @@ impl MenuSync {
 
 | Name | Contract |
 |-|-|
-| `InventoryServerPlugin` | Decodes the inventory packets, applies them in `InventorySet::Input`, and syncs each open menu. |
+| `InventoryServerPlugin` | Applies each `InventoryInput` in `InventorySet::Input`, and syncs each open menu. |
+| `InventoryDecodePlugin` | In `inventory_server_decode`. Decodes the five inventory packets of a client into `InventoryInput`. A server that checks the packets itself does not add it. |
 | `InventoryServerSet::Sync` | The comparison and the packets. After `TickSet::Project`, before `TickSet::Output`. |
 | `InventoryInput` | One decoded inventory packet with its Java fields. It is today's `InventoryInput`. Read only for a user. |
 | `ClaimedSlot` | A field type of `InventoryInput::Click`: the menu entry and the client view that the click gives for it. |

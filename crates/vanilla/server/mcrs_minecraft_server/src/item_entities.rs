@@ -14,6 +14,7 @@ use mcrs_minecraft_engine_world::{DimensionBuild, DimensionBuilders};
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_inventory_server::InventoryServerPlugin;
+use mcrs_minecraft_inventory_server_decode::InventoryDecodePlugin;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_vanilla_inventory::VanillaInventoryPlugin;
 use mcrs_minecraft_vanilla_item_entity::{Collect, ItemCollector, ItemEntityPlugin, ItemEntitySet};
@@ -42,6 +43,7 @@ fn build_dimension_items(host: &World, _: &DimensionBuild<'_>, sub_app: &mut Sub
         ItemEntityPlugin,
         VanillaInventoryPlugin,
         InventoryServerPlugin,
+        InventoryDecodePlugin,
     ));
     sub_app
         .configure_sets(

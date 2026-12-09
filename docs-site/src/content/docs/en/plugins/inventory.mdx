@@ -85,7 +85,8 @@ sources:
   - crates/data/item/mcrs_minecraft_item_stack/src/wire_stack.rs
   - crates/data/item/mcrs_minecraft_item_stack/src/wire_stack_with_length.rs
   - crates/data/item/mcrs_minecraft_item_stack/src/hashed_stack.rs
-  - crates/engine/player/mcrs_minecraft_inventory_server/src/set_creative_mode_slot.rs
+  - crates/engine/player/mcrs_minecraft_inventory_server_decode/src/set_creative_mode_slot.rs
+  - crates/engine/player/mcrs_minecraft_inventory_server/src/apply_creative_packet.rs
   - crates/data/protocol/mcrs_minecraft_protocol_game/src/serverbound.rs
   - crates/data/protocol/mcrs_minecraft_protocol_game/tests/it/item/stack/wire_frame.rs
   - crates/render/gui/mcrs_minecraft_gui_screen/src/screen_entry.rs
@@ -111,7 +112,7 @@ This tutorial shows how a plugin locks a slot of the player inventory, denies an
 
 ## Every inventory packet becomes one InventoryInput
 
-The packet edge of the inventory, `InventoryServerPlugin`, has one observer for each of the five inventory packets of a client: a click, a close, a hand action, a creative set and a change of the hotbar slot. Each observer writes one `InventoryInput` message.[^pr767]
+The stock decode of the inventory, `InventoryDecodePlugin`, has one observer for each of the five inventory packets of a client: a click, a close, a hand action, a creative set and a change of the hotbar slot. Each observer writes one `InventoryInput` message.[^pr767]
 
 <Example file="crates/engine/player/mcrs_minecraft_inventory_server/src/inventory_input.rs" from="pub enum InventoryInput" title="InventoryInput" />
 

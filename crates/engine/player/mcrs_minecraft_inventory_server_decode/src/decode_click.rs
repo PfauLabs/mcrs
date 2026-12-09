@@ -4,8 +4,8 @@ use mcrs_minecraft_inventory_client_view::SlotView;
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_protocol_game::serverbound::ServerboundContainerClick;
 
-use crate::ClaimedSlot;
-use crate::InventoryInput;
+use mcrs_minecraft_inventory_server::ClaimedSlot;
+use mcrs_minecraft_inventory_server::InventoryInput;
 
 pub(crate) fn decode_click(
     received: On<Received<ServerboundContainerClick>>,

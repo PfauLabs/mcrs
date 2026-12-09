@@ -66,5 +66,12 @@
       "bevy*",
       "tokio"
     ]
+  },
+  {
+    "profile": "anti-cheat",
+    "crate": "mcrs_minecraft_inventory_server",
+    "refuses": [
+      "mcrs_minecraft_inventory_server_decode"
+    ]
   }
 ]

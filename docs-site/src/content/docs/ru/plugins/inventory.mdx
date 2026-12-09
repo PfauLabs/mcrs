@@ -13,7 +13,7 @@ import Example from '~/components/Example.astro';
 
 ## Каждый пакет инвентаря становится одним InventoryInput
 
-Пакетная граница инвентаря - это плагин `InventoryServerPlugin`. У него по одному наблюдателю (observer) на каждый из пяти пакетов инвентаря от клиента: клик, закрытие, действие рукой, установка слота в творческом режиме и смена слота хотбара. Каждый наблюдатель пишет одно сообщение `InventoryInput`.[^pr767]
+Стандартное декодирование пакетов инвентаря - это плагин `InventoryDecodePlugin`. У него по одному наблюдателю (observer) на каждый из пяти пакетов инвентаря от клиента: клик, закрытие, действие рукой, установка слота в творческом режиме и смена слота хотбара. Каждый наблюдатель пишет одно сообщение `InventoryInput`.[^pr767]
 
 <Example file="crates/engine/player/mcrs_minecraft_inventory_server/src/inventory_input.rs" from="pub enum InventoryInput" title="InventoryInput" />
 

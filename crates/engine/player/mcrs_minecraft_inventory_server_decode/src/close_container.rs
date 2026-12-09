@@ -3,7 +3,7 @@ use bevy_ecs::observer::On;
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_protocol_game::serverbound::ServerboundContainerClose;
 
-use crate::InventoryInput;
+use mcrs_minecraft_inventory_server::InventoryInput;
 
 pub(crate) fn close_container(
     received: On<Received<ServerboundContainerClose>>,

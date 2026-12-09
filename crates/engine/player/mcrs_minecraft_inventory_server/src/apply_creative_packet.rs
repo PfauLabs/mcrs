@@ -1,11 +1,8 @@
 use bevy_ecs::entity::Entity;
-use bevy_ecs::message::MessageWriter;
-use bevy_ecs::observer::On;
 use bevy_ecs::system::Commands;
 use bevy_ecs::system::InRef;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
-use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_engine_inventory_menu::MenuParts;
 use mcrs_minecraft_engine_inventory_menu::Menus;
 use mcrs_minecraft_engine_tick::BirthClock;
@@ -19,52 +16,13 @@ use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::StackView;
 use mcrs_minecraft_item_stack::StackWithTable;
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_nbt::NbtBudget;
-use mcrs_minecraft_network::event::Received;
-use mcrs_minecraft_protocol_game::serverbound::ServerboundSetCreativeModeSlot;
 
 use crate::InventoryInput;
 use crate::MenuSync;
 use crate::creative_drops::CreativeDrops;
 use crate::menu_slots::MenuSlots;
-use crate::wire_names::WireNames;
 use mcrs_minecraft_player_holders::InventoryActionKind;
 use mcrs_minecraft_player_holders::PlayerInventoryAction;
-
-pub(crate) fn set_creative_mode_slot(
-    received: On<Received<ServerboundSetCreativeModeSlot>>,
-    wire_names: WireNames,
-    vitals: Query<&Vitals>,
-    mut inputs: MessageWriter<InventoryInput>,
-) {
-    if vitals
-        .get(received.entity)
-        .is_ok_and(|vitals| !vitals.has_health())
-    {
-        return;
-    }
-    let unlimited = NbtBudget {
-        bytes: u64::MAX,
-        tags: u64::MAX,
-    };
-    let read = mcrs_minecraft_nbt::with_nbt_budget(unlimited, || {
-        let packet = received.packet()?;
-        let names = wire_names.names();
-        let stack = packet.item.read(&names).ok()?;
-        Some((
-            packet.slot,
-            stack.map(|stack| ItemStack::normalize(stack, &names)),
-        ))
-    });
-    let Ok(Some((slot, stack))) = read else {
-        return;
-    };
-    inputs.write(InventoryInput::CreativeSet {
-        player: received.entity,
-        slot,
-        stack,
-    });
-}
 
 pub(crate) fn apply_creative_packet(
     InRef(input): InRef<InventoryInput>,
