@@ -207,3 +207,20 @@ fn the_client_tree_shares_a_node_two_parents_name_and_rejects_a_child_cycle() {
         Some(TreeError::ChildCycle(1))
     );
 }
+
+#[test]
+fn a_literal_suggestion_type_needs_no_server() {
+    use mcrs_minecraft_command::NoLookup;
+    use mcrs_minecraft_command_argument_vanilla::{ClientArgument, SuggestionType};
+
+    let grammar = Some(VanillaArgument::Float(
+        mcrs_command_reader::FloatArgument::ANY,
+    ));
+    let with = |suggestions| ClientArgument {
+        grammar,
+        suggestions,
+        message: false,
+    };
+    assert!(!with(SuggestionType::Literal(vec!["20".to_owned()])).needs_server(&NoLookup));
+    assert!(with(SuggestionType::AskServer).needs_server(&NoLookup));
+}

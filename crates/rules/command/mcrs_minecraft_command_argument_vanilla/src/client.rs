@@ -5,7 +5,7 @@ use core::fmt;
 use mcrs_command::{ArgumentSet, ContextView};
 use mcrs_command_graph::{BuildError, Graph, GraphBuilder, NodeId};
 use mcrs_command_syntax::SuggestionBuilder;
-use mcrs_minecraft_command::{Lookup, Source, identifier_matches};
+use mcrs_minecraft_command::{Lookup, Source, identifier_matches, text_matches};
 use mcrs_minecraft_command_tree::{
     ArgumentParser, CommandNode, CommandNodeKind, SuggestionType as WireSuggestionType,
 };
@@ -20,11 +20,12 @@ const SOUND_EVENT: ResourceLocation<'static> =
 
 pub type ClientGraph = Graph<ClientArgument, (), ()>;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SuggestionType {
     OfType,
     AskServer,
     AvailableSounds,
+    Literal(Vec<String>),
 }
 
 impl From<ResourceLocation<'_>> for SuggestionType {
@@ -37,7 +38,7 @@ impl From<ResourceLocation<'_>> for SuggestionType {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct ClientArgument {
     pub grammar: Option<VanillaArgument>,
     pub suggestions: SuggestionType,
@@ -49,8 +50,9 @@ impl ClientArgument {
         let Some(grammar) = self.grammar else {
             return true;
         };
-        match self.suggestions {
+        match &self.suggestions {
             SuggestionType::AskServer => return true,
+            SuggestionType::Literal(_) => return false,
             SuggestionType::AvailableSounds => return !lookup.has_registry(SOUND_EVENT),
             SuggestionType::OfType => {}
         }
@@ -83,10 +85,13 @@ impl<L: VanillaLookup> ArgumentSet<Source<'_, L>> for ClientArgument {
         context: &ContextView<'_>,
         builder: &mut SuggestionBuilder<'t, '_, &'static str>,
     ) {
-        match (&self.grammar, self.suggestions) {
+        match (&self.grammar, &self.suggestions) {
             (Some(grammar), SuggestionType::OfType) => grammar.suggest(source, context, builder),
             (Some(_), SuggestionType::AvailableSounds) => {
                 builder.suggest_matching(source.lookup.entries(SOUND_EVENT), identifier_matches);
+            }
+            (Some(_), SuggestionType::Literal(strings)) => {
+                builder.suggest_matching(strings.iter().map(String::as_str), text_matches);
             }
             _ => {}
         }
@@ -256,7 +261,9 @@ pub fn client_tree(
                     let suggestions = match suggestions {
                         None => SuggestionType::OfType,
                         Some(WireSuggestionType::Key(name)) => SuggestionType::from(*name),
-                        Some(WireSuggestionType::Literal(_)) => SuggestionType::AskServer,
+                        Some(WireSuggestionType::Literal(strings)) => SuggestionType::Literal(
+                            strings.iter().map(ToString::to_string).collect(),
+                        ),
                     };
                     builder
                         .argument(parent, name, argument(parser, suggestions, registries), ())?
