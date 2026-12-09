@@ -102,6 +102,7 @@ bevy_ecs = { workspace = true, features = ["multi_threaded"] }
 bevy_asset = { workspace = true, features = ["multi_threaded"] }
 
 [dev-dependencies]
+mcrs_minecraft_vanilla_item_launch.workspace = true
 anyhow.workspace = true
 mcrs_minecraft_vanilla_access.workspace = true
 libc.workspace = true

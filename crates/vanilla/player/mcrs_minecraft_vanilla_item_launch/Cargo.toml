@@ -1,0 +1,21 @@
+[package]
+name = "mcrs_minecraft_vanilla_item_launch"
+description = "The launch of a vanilla item entity: how another crate asks for a dropped stack"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+test = false
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+bevy_ecs.workspace = true
+glam.workspace = true
+mcrs_minecraft_engine_item.workspace = true
+mcrs_minecraft_entity_key.workspace = true
+mcrs_minecraft_item_component = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_item_entity = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_item_stack.workspace = true

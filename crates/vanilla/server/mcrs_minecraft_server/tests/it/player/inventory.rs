@@ -36,7 +36,9 @@ use mcrs_minecraft_save::{PlayerDat, read_player_dat};
 use mcrs_minecraft_server::{
     VanillaEntityPhysicsPlugin, VanillaItemEntityPlugin, VanillaItemPlugin,
 };
-use mcrs_minecraft_vanilla_item_entity::{Form, ItemEntityCommandsExt, Launch};
+use mcrs_minecraft_vanilla_item_launch::Form;
+use mcrs_minecraft_vanilla_item_launch::ItemEntityCommandsExt;
+use mcrs_minecraft_vanilla_item_launch::Launch;
 use mcrs_voxel::BlockPos;
 
 use crate::command::commands::load_stone_column;

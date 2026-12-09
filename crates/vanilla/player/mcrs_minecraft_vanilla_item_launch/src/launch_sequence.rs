@@ -1,7 +1,7 @@
 use bevy_ecs::resource::Resource;
 
 #[derive(Resource, Clone, Copy, Debug, Default)]
-pub(crate) struct LaunchSequence(u64);
+pub struct LaunchSequence(u64);
 
 impl LaunchSequence {
     pub(crate) fn take(&mut self) -> u64 {

@@ -16,8 +16,8 @@ use mcrs_minecraft_replication::MobState;
 use mcrs_minecraft_replication::ReplicationData;
 use mcrs_minecraft_replication::SpawnLook;
 use mcrs_minecraft_vanilla_item_entity::Collect;
-use mcrs_minecraft_vanilla_item_entity::Form;
-use mcrs_minecraft_vanilla_item_entity::Launch;
+use mcrs_minecraft_vanilla_item_launch::Form;
+use mcrs_minecraft_vanilla_item_launch::Launch;
 use mcrs_voxel::BlockPos;
 
 use crate::fixture::DIRT;

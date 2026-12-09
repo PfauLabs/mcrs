@@ -6,9 +6,9 @@ use mcrs_minecraft_entity_key::BirthSource;
 use mcrs_minecraft_item_entity::Cause;
 use mcrs_minecraft_item_entity::ItemEntity;
 
-use crate::Form;
-use crate::Launch;
-use crate::item_entity_commands_ext::ItemEntityCommandsExt;
+use mcrs_minecraft_vanilla_item_launch::Form;
+use mcrs_minecraft_vanilla_item_launch::ItemEntityCommandsExt;
+use mcrs_minecraft_vanilla_item_launch::Launch;
 
 pub(crate) fn launch_block_drops(mut dropped: MessageReader<ItemDropped>, mut commands: Commands) {
     for drop in dropped.read() {

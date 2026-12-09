@@ -26,7 +26,7 @@ use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_vanilla_command_set::display_name;
 use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
-use mcrs_minecraft_vanilla_item_entity::ItemSpawnRequest;
+use mcrs_minecraft_vanilla_item_launch::ItemSpawnRequest;
 use mcrs_voxel::BlockPos;
 use std::collections::HashSet;
 use uuid::Uuid;

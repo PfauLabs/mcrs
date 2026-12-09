@@ -27,10 +27,10 @@ use mcrs_minecraft_motion_state::Body;
 use mcrs_minecraft_motion_state::MotionRow;
 use mcrs_minecraft_replication::SpawnLook;
 
-use crate::Form;
-use crate::item_spawn_request::FixedKey;
-use crate::launch::Launching;
+use crate::spawn_requested::FixedKey;
 use crate::wire_stack::wire_stack_of;
+use mcrs_minecraft_vanilla_item_launch::Form;
+use mcrs_minecraft_vanilla_item_launch::Launching;
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Newcomer {

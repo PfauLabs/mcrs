@@ -10,7 +10,7 @@ use mcrs_minecraft_engine_item::Slots;
 use mcrs_minecraft_engine_player::PlayerBody;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_player_holders::PlayerHolders;
-use mcrs_minecraft_vanilla_item_entity::ItemEntityCommandsExt;
+use mcrs_minecraft_vanilla_item_launch::ItemEntityCommandsExt;
 
 use crate::drop_held_stacks::menu_rest_launch;
 

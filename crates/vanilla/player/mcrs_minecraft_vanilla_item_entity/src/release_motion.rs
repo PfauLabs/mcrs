@@ -13,9 +13,9 @@ use mcrs_minecraft_engine_item::Dropped;
 use mcrs_minecraft_item_entity::ItemEntity;
 
 use crate::Owner;
-use crate::Thrower;
 use crate::publish_items::Release;
 use crate::publish_items::Released;
+use mcrs_minecraft_vanilla_item_launch::Thrower;
 
 pub(crate) fn release_motion(
     replaced: On<Discard<Dropped>>,

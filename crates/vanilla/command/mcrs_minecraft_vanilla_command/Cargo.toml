@@ -58,7 +58,7 @@ mcrs_minecraft_item_entity.workspace = true
 mcrs_minecraft_item_stack.workspace = true
 mcrs_minecraft_item_table = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_vanilla_command_set.workspace = true
-mcrs_minecraft_vanilla_item_entity.workspace = true
+mcrs_minecraft_vanilla_item_launch.workspace = true
 mcrs_minecraft_environment = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_game_rule.workspace = true
 mcrs_minecraft_keys.workspace = true

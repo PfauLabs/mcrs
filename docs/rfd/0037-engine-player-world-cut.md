@@ -394,9 +394,20 @@ The author built this cut at commit `68ce534dc`. The results:
 ### `vanilla_item_entity`: the launch below the simulation
 
 The new crate `vanilla_item_launch` in `crates/vanilla/player` holds `launch`,
-`launch_sequence`, `item_entity_commands_ext`, `item_spawn_request`, `owner`, `thrower`. It has
-7 entries. It is how another crate asks for an item entity. `vanilla_item_entity` keeps the
-plugin and the systems, and has 13 entries.
+`launch_sequence`, `item_entity_commands_ext`, `item_spawn_request` and `thrower`. It has
+6 entries. It is how another crate asks for an item entity. `vanilla_item_entity` keeps the
+plugin and the systems, and has 15 entries.
+
+- The system `spawn_requested` stays in the remainder, because its plugin registers it. It moves
+  from `item_spawn_request.rs` into the new file `spawn_requested.rs`, with `FixedKey`. The
+  order `launch_block_drops`, `spawn_requested`, `spawn_motions` does not change.
+- Each item goes to the crate of its readers. Only the remainder reads `Owner` and `FixedKey`,
+  so they stay in the remainder. The launch writes `Launching` and `LaunchSequence`, so they
+  move with it.
+- `ItemEntityPlugin` keeps the `init_resource` of `LaunchSequence`, so the behaviour does not
+  change.
+- The step 9 row changed from 13 and 7 to 15 and 6, because the first text moved a system away from
+  the plugin that registers it.
 
 ### `vanilla_inventory`: the persistence above the gameplay
 
@@ -523,6 +534,7 @@ A cut makes a crate-private item public when a file of an upper crate uses it.
 | `engine_player_flow` | the field of `CrossedAt`; `PendingPlayerSwings`, `has_pending_player_swings`, `publish_player_swings` of `swing.rs`; `queue_player_save` of `persistence.rs` | `engine_player` |
 | `engine_columns` | `ColumnProduction::{want, has_dropped, release_dropped}`; `ColumnStoreLink::{take_viewed, is_refused}`; `ViewedColumn` with its three fields; `Delivery`; `ColumnSnapshots` and its method `take`; the new items `HeldColumns`, `NoHeldColumns` and `ColumnProductionSet` | `engine_column_streams` |
 | `engine_entity_motion_state` | the field of `GridSlot`; the field `stepped_at` of `StepOutcome`; `Movers::replace` | `engine_entity_motion` |
+| `vanilla_item_launch` | `Launching` with its three fields; `LaunchSequence` | `vanilla_item_entity` |
 | `inventory_drag` | four methods of `Drag` | `inventory_click` |
 | `inventory_file` | `PlayerItems::has_carried` | `vanilla_inventory`, `vanilla_inventory_persistence` |
 
@@ -583,7 +595,7 @@ other step of this RFD is open at the same time.
 | 6 | `engine_entity_motion`, its 13 users | Add `engine_entity_motion_state` (7 files moved, `movers.rs` and `motion_pass.rs` new). Add `collect_movers.rs`. Change the hook of `GridSlot` into an observer of the pass plugin. Place four files. Remove the line. Add the path of the new crate to `.agents/rules/memory.md`. Add the manifest and `lib.rs` of the new crate to the `sources` of the three pages, and its row to `en/crates/overview`. Change the crate name in the sentence of `en/concepts/world-and-entities` and `ru/concepts/world-and-entities`. The skill `mcrs-update-docs` adds the row of `ru/crates/overview`. | 23 to 12; new 10 | `engine_mob_attributes`, `engine_mob`, `engine_damage`: the state without the pass | chain B; #1205: the three imports of `mob_ai.rs` change to the state crate, and the second of the two pull requests rebases them |
 | 7 | `engine_columns` | Place nine files and `client_heightmaps`. Add `engine_column_streams` (5 files). Add `HeldColumns` and `ColumnProductionSet`. Move the hot ticket systems to `ColumnStreamPlugin`. Change the two tests of `column_streams.rs`. Remove the line. | 29 to 15; new 6 | `vanilla_light` | chain A |
 | 8 | `engine_player`, `tools` | Move `AnnounceJoin`. Add the fixtures crate. Place `player_bundle`. Add `engine_player_state` (14 files). | 40 to 24; new 15 | `engine_brain`, `inventory_server` | chain A |
-| 9 | `vanilla_item_entity` | Add `vanilla_item_launch` (6 files). Remove the line. | 19 to 13; new 7 | `vanilla_death` | chain B |
+| 9 | `vanilla_item_entity` | Add `vanilla_item_launch` (5 files). Add `spawn_requested.rs`. Remove the line. | 19 to 15; new 6 | `vanilla_death` | chain B |
 | 10 | `engine_player` | Add `engine_player_flow` (13 files). Remove the line. | 24 to 11; new 14 | `vanilla_swing`; `vanilla_inventory` only after step 9 | chain A |
 | 11 | `vanilla_inventory`, `inventory_file` | Move `has_carried`. Place five functions. Add `vanilla_inventory_persistence` (10 files). Add the profile row. Remove the line. | 30 to 15; new 11 | the profile check | chain B |
 | 12 | `inventory_click`, `inventory_drag` | Place four functions. Move `drag.rs`. Remove the line. | 20 to 15; `inventory_drag` 6 to 7 | none: no cut | chain C |

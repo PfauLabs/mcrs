@@ -272,6 +272,7 @@ mcrs_minecraft_item = { path = "crates/data/item/mcrs_minecraft_item" }
 mcrs_minecraft_item_entity = { path = "crates/rules/entity/mcrs_minecraft_item_entity" }
 mcrs_minecraft_falling_block = { path = "crates/rules/world/mcrs_minecraft_falling_block" }
 mcrs_minecraft_vanilla_item_entity = { path = "crates/vanilla/player/mcrs_minecraft_vanilla_item_entity" }
+mcrs_minecraft_vanilla_item_launch = { path = "crates/vanilla/player/mcrs_minecraft_vanilla_item_launch" }
 mcrs_minecraft_vanilla_falling_block = { path = "crates/vanilla/world/mcrs_minecraft_vanilla_falling_block" }
 mcrs_minecraft_vanilla_block_place = { path = "crates/vanilla/world/mcrs_minecraft_vanilla_block_place" }
 mcrs_minecraft_vanilla_attributes = { path = "crates/vanilla/player/mcrs_minecraft_vanilla_attributes" }

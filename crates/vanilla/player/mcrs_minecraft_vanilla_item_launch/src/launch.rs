@@ -52,8 +52,8 @@ impl Form {
 }
 
 #[derive(Component, Clone, Copy, Debug, PartialEq)]
-pub(crate) struct Launching {
-    pub(crate) source: BirthSource,
-    pub(crate) form: Form,
-    pub(crate) sequence: u64,
+pub struct Launching {
+    pub source: BirthSource,
+    pub form: Form,
+    pub sequence: u64,
 }

@@ -1,30 +1,18 @@
 use bevy_ecs::component::Component;
-use bevy_ecs::message::Message;
 use bevy_ecs::message::MessageReader;
 use bevy_ecs::system::Commands;
 use glam::DVec3;
 use mcrs_minecraft_engine_item::ItemCommandsExt;
 use mcrs_minecraft_entity_key::BirthSource;
 use mcrs_minecraft_entity_key::EntityUuid;
-use mcrs_minecraft_item_entity::ItemEntity;
 use mcrs_minecraft_item_entity::Start;
-use mcrs_minecraft_item_stack::ItemStack;
+use mcrs_minecraft_vanilla_item_launch::Form;
+use mcrs_minecraft_vanilla_item_launch::ItemEntityCommandsExt;
+use mcrs_minecraft_vanilla_item_launch::ItemSpawnRequest;
+use mcrs_minecraft_vanilla_item_launch::Launch;
+use mcrs_minecraft_vanilla_item_launch::Thrower;
 
-use crate::Form;
-use crate::ItemEntityCommandsExt;
-use crate::Launch;
 use crate::Owner;
-use crate::Thrower;
-
-#[derive(Message, Clone, Debug)]
-pub struct ItemSpawnRequest {
-    pub stack: ItemStack,
-    pub position: DVec3,
-    pub key: EntityUuid,
-    pub values: ItemEntity,
-    pub owner: Option<u128>,
-    pub thrower: Option<u128>,
-}
 
 #[derive(Component, Clone, Copy, Debug)]
 pub(crate) struct FixedKey(pub(crate) EntityUuid);

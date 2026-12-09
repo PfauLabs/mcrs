@@ -8,9 +8,9 @@ use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_item_entity::Cause;
 use mcrs_minecraft_item_entity::ItemEntity;
 use mcrs_minecraft_item_stack::ItemStack;
-use mcrs_minecraft_vanilla_item_entity::Form;
-use mcrs_minecraft_vanilla_item_entity::ItemEntityCommandsExt;
-use mcrs_minecraft_vanilla_item_entity::Launch;
+use mcrs_minecraft_vanilla_item_launch::Form;
+use mcrs_minecraft_vanilla_item_launch::ItemEntityCommandsExt;
+use mcrs_minecraft_vanilla_item_launch::Launch;
 use mcrs_voxel::BlockStateId;
 
 use crate::falling_block_rules::FallingBlockRules;

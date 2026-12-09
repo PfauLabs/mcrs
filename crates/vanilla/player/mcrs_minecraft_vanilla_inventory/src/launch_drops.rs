@@ -13,8 +13,8 @@ use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_item_entity::Cause;
 use mcrs_minecraft_player_holders::PlayerHolders;
 use mcrs_minecraft_pose::Pose;
-use mcrs_minecraft_vanilla_item_entity::ItemEntityCommandsExt;
-use mcrs_minecraft_vanilla_item_entity::Thrower;
+use mcrs_minecraft_vanilla_item_launch::ItemEntityCommandsExt;
+use mcrs_minecraft_vanilla_item_launch::Thrower;
 
 use crate::hand_launch::hand_launch;
 use mcrs_minecraft_engine_item::InventoryRequests;

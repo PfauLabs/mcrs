@@ -41,10 +41,10 @@ use mcrs_minecraft_item_table::bake;
 use mcrs_minecraft_physics_fixtures::TestBlocks;
 use mcrs_minecraft_vanilla_item_entity::Collect;
 use mcrs_minecraft_vanilla_item_entity::ItemCollector;
-use mcrs_minecraft_vanilla_item_entity::ItemEntityCommandsExt;
 use mcrs_minecraft_vanilla_item_entity::ItemEntityPlugin;
-use mcrs_minecraft_vanilla_item_entity::Launch;
 use mcrs_minecraft_vanilla_item_entity::PickedUp;
+use mcrs_minecraft_vanilla_item_launch::ItemEntityCommandsExt;
+use mcrs_minecraft_vanilla_item_launch::Launch;
 use mcrs_voxel::{BlockStateId, SectionPos};
 
 pub const STONE: Kind = Kind(1);

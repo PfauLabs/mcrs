@@ -4,8 +4,8 @@ use mcrs_minecraft_engine_item::StackCommandsExt;
 use mcrs_minecraft_item_component::Kind;
 
 use crate::Launch;
-use crate::launch::Launching;
-use crate::launch_sequence::LaunchSequence;
+use crate::LaunchSequence;
+use crate::Launching;
 
 pub trait ItemEntityCommandsExt {
     fn launch(&mut self, launch: Launch) -> &mut Self;
