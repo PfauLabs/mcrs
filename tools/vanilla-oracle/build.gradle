@@ -374,3 +374,10 @@ tasks.register('recordInventoryE17', Exec) {
 	commandLine 'tools/mcrs_minecraft_client_recorder/record.sh', 'inventory_e17',
 		project.findProperty('oracleOut') ?: "${layout.buildDirectory.get()}/inventory-e17-out".toString()
 }
+
+tasks.register('recordPhysics', Exec) {
+	group = 'oracle'
+	workingDir = file('../..')
+	commandLine 'tools/physics-fixtures/record.sh',
+		project.findProperty('oracleOut') ?: "${layout.buildDirectory.get()}/physics-out".toString()
+}
