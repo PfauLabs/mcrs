@@ -27,8 +27,6 @@ use mcrs_minecraft_resource_id::Id;
 
 use mcrs_minecraft_assets::packs::PackRoots;
 use mcrs_minecraft_client::config::{Knobs, MAX_VIEW_DISTANCE, TerrainLimits};
-#[cfg(feature = "scene")]
-use mcrs_minecraft_client::scene_capture::SceneCapturePlugin;
 use mcrs_minecraft_client::vanilla::VanillaAssets;
 use mcrs_minecraft_client::{
     ClientPlugins, ClientTerrainPlugin, config,
@@ -40,6 +38,8 @@ use mcrs_minecraft_client_gui::menu_screens_plugin::MenuScreensPlugin;
 use mcrs_minecraft_client_gui::{chat_input, death_screen_plugin, game_mode_switcher, health_hud};
 use mcrs_minecraft_client_headless::ClientCorePlugins;
 use mcrs_minecraft_client_headless::HeadlessClientPlugin;
+#[cfg(feature = "scene")]
+use mcrs_minecraft_client_scene_capture::SceneCapturePlugin;
 use mcrs_minecraft_client_sky::SkyPlugin;
 use mcrs_minecraft_client_world::asset_source::asset_source;
 use mcrs_minecraft_client_world::client_chat_plugin::ClientChatPlugin;

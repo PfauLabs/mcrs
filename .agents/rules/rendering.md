@@ -17,6 +17,7 @@ paths:
   - "crates/app/mcrs_minecraft_client/**"
   - "crates/app/client/mcrs_minecraft_client_capture/**"
   - "crates/app/client/mcrs_minecraft_client_entity_view/**"
+  - "crates/app/client/mcrs_minecraft_client_scene_capture/**"
   - "crates/app/mcrs_minecraft_client_gui/**"
   - "crates/render/gui/mcrs_minecraft_gui_menu/**"
   - "crates/render/gui/mcrs_minecraft_gui_menu_draw/**"

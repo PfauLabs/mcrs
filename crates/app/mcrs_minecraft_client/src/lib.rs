@@ -51,10 +51,6 @@ pub mod local_server;
 pub mod options;
 #[cfg(not(target_family = "wasm"))]
 mod options_file;
-#[cfg(all(feature = "scene", not(target_family = "wasm")))]
-pub mod scene_capture;
-#[cfg(all(feature = "scene", not(target_family = "wasm")))]
-pub mod scene_record;
 mod show_world;
 #[cfg(all(feature = "test-support", not(target_family = "wasm")))]
 pub mod test_support;
