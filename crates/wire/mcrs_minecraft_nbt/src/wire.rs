@@ -49,6 +49,10 @@ impl Decode<'_> for NbtTag {
 }
 
 pub fn split_wire<'a>(r: &mut &'a [u8]) -> Result<&'a [u8]> {
+    split_wire_below(r, 0)
+}
+
+pub fn split_wire_below<'a>(r: &mut &'a [u8], level: u32) -> Result<&'a [u8]> {
     let input = *r;
     let Some(&tag_id) = input.first() else {
         return Err(ErrorKind::UnexpectedEnd.into());
@@ -57,7 +61,7 @@ pub fn split_wire<'a>(r: &mut &'a [u8]) -> Result<&'a [u8]> {
         return Err(Error::invalid("a network NBT tag must not be TAG_End"));
     }
     let mut cursor = Cursor::new(input);
-    let mut reader = NbtReadHelper::new(&mut cursor);
+    let mut reader = NbtReadHelper::new(&mut cursor).below_level(level);
     reader.read_root_kind().map_err(Error::other)?;
     NbtTag::skip_data(&mut reader, tag_id).map_err(Error::other)?;
     let end =

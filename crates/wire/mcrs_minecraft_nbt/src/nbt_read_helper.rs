@@ -33,6 +33,11 @@ impl<R: Read + Seek, E: NbtEncoding> NbtReadHelper<R, E> {
         }
     }
 
+    pub(crate) fn below_level(mut self, level: u32) -> Self {
+        self.depth = level;
+        self
+    }
+
     pub fn push_depth(&mut self) -> Result<(), Error> {
         if self.depth >= MAX_DEPTH {
             return Err(Error::TooDeep);
