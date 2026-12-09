@@ -13,7 +13,6 @@ workspace = true
 
 [features]
 test-support = [
-    "dep:mcrs_minecraft_client_jar",
     "dep:mcrs_minecraft_item_table",
     "dep:mcrs_minecraft_registry_fixtures",
     "dep:mcrs_minecraft_item_model",
@@ -21,7 +20,6 @@ test-support = [
 ]
 
 [dependencies]
-mcrs_minecraft_client_jar = { workspace = true, optional = true }
 mcrs_minecraft_client_widget.workspace = true
 mcrs_minecraft_gui_geometry.workspace = true
 mcrs_minecraft_font = { workspace = true, features = ["bevy"] }

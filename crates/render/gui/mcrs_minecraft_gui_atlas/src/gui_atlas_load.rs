@@ -369,7 +369,7 @@ pub(crate) fn crop(pixels: &[u8], stride: u32, width: u32, height: u32) -> Vec<u
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::inflate_zip::inflate_zip;
+    use crate::inflate_zip;
     use mcrs_minecraft_font::FontOptions;
     use mcrs_minecraft_resource_set::resource_set::ResourceSet;
 

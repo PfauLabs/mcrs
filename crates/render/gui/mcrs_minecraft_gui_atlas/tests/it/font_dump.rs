@@ -2,8 +2,8 @@ use std::collections::BTreeMap;
 use std::sync::LazyLock;
 
 use crate::corpus::font_of_one_provider;
-use crate::inflate_zip::inflate_zip;
 use mcrs_minecraft_font::{Font, FontOptions, ImageSource, Span, Toggle};
+use mcrs_minecraft_gui_atlas::inflate_zip;
 use mcrs_minecraft_resource_set::resource_set::ResourceSet;
 use serde::Deserialize;
 

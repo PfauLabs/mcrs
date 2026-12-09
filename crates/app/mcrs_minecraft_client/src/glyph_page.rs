@@ -5,12 +5,12 @@ use bevy::image::ImageSampler;
 use bevy::math::{Rect, UVec2, Vec2};
 use bevy::prelude::*;
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
-use mcrs_minecraft_client_gui::inflate_zip::inflate_zip;
 use mcrs_minecraft_client_gui::sign_text::SignQuad;
 use mcrs_minecraft_font::{
     CELL, COLUMNS, ClientLanguage, Font, FontOptions, ImageSource, MISSING_GLYPH_SIZE, ROWS, SLOTS,
     cell_origin, missing_glyph_pixels,
 };
+use mcrs_minecraft_gui_atlas::inflate_zip;
 
 use crate::block_catalog::BlockCatalog;
 

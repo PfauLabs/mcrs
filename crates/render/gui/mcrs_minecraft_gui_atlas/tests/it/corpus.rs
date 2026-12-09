@@ -5,7 +5,7 @@ use mcrs_minecraft_resource_pack::PackFiles;
 use mcrs_minecraft_resource_set::resource_set::ResourceSet;
 use serde::{Deserialize, Serialize};
 
-use crate::inflate_zip::inflate_zip;
+use mcrs_minecraft_gui_atlas::inflate_zip;
 
 pub fn corpus_font() -> &'static Font {
     static FONT: LazyLock<Font> = LazyLock::new(|| {

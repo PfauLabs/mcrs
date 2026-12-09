@@ -5,9 +5,9 @@
 
 use std::sync::LazyLock;
 
-use mcrs_minecraft_client_jar::Directory;
-use mcrs_minecraft_font::{Font, FontOptions, InflatedFile};
+use mcrs_minecraft_font::{Font, FontOptions};
 use mcrs_minecraft_gui_atlas::StitchRequests;
+use mcrs_minecraft_gui_atlas::inflate_zip;
 use mcrs_minecraft_gui_atlas::{GuiAtlasParts, build_gui_atlas};
 use mcrs_minecraft_gui_geometry::GuiExtent;
 use mcrs_minecraft_item_model::item_model_bake::{ItemModels, bake_all};
@@ -42,18 +42,4 @@ pub fn corpus_font() -> &'static Font {
         .font
     });
     &FONT
-}
-
-fn inflate_zip(archive: &[u8]) -> Result<Vec<InflatedFile>, String> {
-    let directory = Directory::of(archive)?;
-    directory
-        .inflated(archive, |name| name.ends_with(".hex"))
-        .map(|file| {
-            let (name, bytes) = file?;
-            Ok(InflatedFile {
-                name: name.to_owned(),
-                bytes,
-            })
-        })
-        .collect()
 }

@@ -4882,7 +4882,6 @@ dependencies = [
  "mcrs_minecraft_block_entity",
  "mcrs_minecraft_block_key",
  "mcrs_minecraft_chat_client",
- "mcrs_minecraft_client_jar",
  "mcrs_minecraft_client_options",
  "mcrs_minecraft_client_widget",
  "mcrs_minecraft_client_world",
@@ -7099,8 +7098,6 @@ version = "0.5.8"
 dependencies = [
  "bevy_ecs",
  "bevy_math",
- "mcrs_minecraft_client_jar",
- "mcrs_minecraft_fixtures",
  "mcrs_minecraft_item",
  "mcrs_minecraft_lang",
  "mcrs_minecraft_registries",
@@ -7206,10 +7203,13 @@ version = "0.5.8"
 dependencies = [
  "bevy",
  "mcrs_minecraft_client_jar",
+ "mcrs_minecraft_fixtures",
  "mcrs_minecraft_font",
+ "mcrs_minecraft_item",
  "mcrs_minecraft_resource",
  "mcrs_minecraft_resource_pack",
  "mcrs_minecraft_resource_set",
+ "mcrs_minecraft_text",
  "serde",
  "serde_json",
  "wgpu-types",
@@ -7281,7 +7281,6 @@ name = "mcrs_minecraft_gui_primitives"
 version = "0.5.8"
 dependencies = [
  "bevy",
- "mcrs_minecraft_client_jar",
  "mcrs_minecraft_client_widget",
  "mcrs_minecraft_font",
  "mcrs_minecraft_gui_atlas",

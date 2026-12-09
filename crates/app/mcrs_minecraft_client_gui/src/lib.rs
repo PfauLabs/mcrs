@@ -62,7 +62,6 @@ pub mod health_hud;
 pub mod hotbar;
 mod hover;
 pub mod hud_visibility;
-pub mod inflate_zip;
 pub mod inventory_clicks;
 pub mod item_key_codes;
 mod lay_out_option_screen;
