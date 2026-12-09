@@ -392,6 +392,7 @@ mcrs_minecraft_vanilla_light = { path = "crates/vanilla/world/mcrs_minecraft_van
 mcrs_minecraft_vanilla_worldgen = { path = "crates/vanilla/world/mcrs_minecraft_vanilla_worldgen" }
 mcrs_atomic_file = { path = "crates/data/world/mcrs_atomic_file" }
 mcrs_minecraft_anvil = { path = "crates/data/storage/mcrs_minecraft_anvil" }
+mcrs_minecraft_region_file = { path = "crates/data/storage/mcrs_minecraft_region_file" }
 mcrs_minecraft_structure_piece = { path = "crates/data/world/mcrs_minecraft_structure_piece" }
 mcrs_minecraft_chunk = { path = "crates/data/storage/mcrs_minecraft_chunk", default-features = false }
 mcrs_minecraft_chunk_key = { path = "crates/data/world/mcrs_minecraft_chunk_key" }

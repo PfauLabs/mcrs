@@ -12,6 +12,7 @@ workspace = true
 
 [dependencies]
 mcrs_minecraft_anvil.workspace = true
+mcrs_minecraft_region_file.workspace = true
 bevy_app.workspace = true
 bevy_asset.workspace = true
 bevy_ecs.workspace = true

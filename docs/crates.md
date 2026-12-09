@@ -199,7 +199,7 @@ Use the crate that owns the item. Do not write a second copy.
 ### Other
 
 - `mcrs_atomic_file`: Atomic file replacement: write a temporary file beside the target, sync it and rename it, and sync a directory
-- `mcrs_minecraft_anvil`: Anvil region files and chunk records: RegionFile, parse_chunk, write_chunk, and the saved ticks, structure starts and retrogen data
+- `mcrs_minecraft_anvil`: Anvil chunk records: parse_chunk, write_chunk, the stored column, and the saved ticks, structure starts and retrogen data
 - `mcrs_minecraft_attribute_key`: The attribute vocabulary of an entity: the attribute keys, their definitions, their modifier operations and the fold of a base value and its modifiers
 - `mcrs_minecraft_banner_pattern`: The banner pattern registry value, its keys and its tag keys
 - `mcrs_minecraft_client_jar`: Locates, downloads and unpacks the vanilla client jar
@@ -218,6 +218,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_pack_file`: Files of an entity pack: lenient JSON, the client entity file, load diagnostics and the compile of Molang fields
 - `mcrs_minecraft_pose`: The pose of an entity with its wire codec, and the dimensions of a player in each pose
 - `mcrs_minecraft_potion`: The keys of the potion registry and of its tags, and the effects of each potion
+- `mcrs_minecraft_region_file`: Anvil region files: a container of compressed records, RegionFile, and the record payload, compression and writes
 - `mcrs_minecraft_resource_pack`: The files of a resource pack, its PNG decoder and the missing texture, with no Bevy
 - `mcrs_minecraft_save`: The files of a world save other than its regions: the level, its world generation settings and each player's file
 - `mcrs_minecraft_scheduled_tick`: Scheduled block and fluid ticks: tick kinds, urgency, pending ticks and the scheduling view over a volume

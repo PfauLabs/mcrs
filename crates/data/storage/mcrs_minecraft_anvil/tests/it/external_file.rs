@@ -1,10 +1,10 @@
 use crate::fixture::{
-    DEEPSLATE, EXTERNAL, Fixture, GZIP, LZ4, NONE, TestRegistry, ZLIB, block, chunk_nbt, compress,
-    container, nbt_bytes, section,
+    DEEPSLATE, EXTERNAL, Fixture, GZIP, LZ4, NONE, TestRegistry, ZLIB, block, chunk_nbt,
+    chunk_parser, compress, container, nbt_bytes, section,
 };
-use mcrs_minecraft_anvil::{MethodRecovery, RecordMethod, RegionErrorKind, RegionFile};
 use mcrs_minecraft_chunk::PalettedContainer::Homogeneous;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_region_file::{MethodRecovery, RecordMethod, RegionErrorKind, RegionFile};
 use mcrs_voxel::ColumnPos;
 
 #[test]
@@ -27,14 +27,13 @@ fn external_chunks_come_from_the_mcc_file() {
         vec![ColumnPos::new(33, 2)]
     );
     let chunk = region
-        .read_chunk(
+        .read_record(
             ColumnPos::new(33, 2),
-            &TestRegistry::default(),
-            &TestRegistry::default(),
+            chunk_parser(ColumnPos::new(33, 2), &TestRegistry::default()),
         )
         .unwrap()
         .unwrap()
-        .chunk;
+        .value;
     assert_eq!(chunk.pos.x, 33);
     assert_eq!(chunk.sections[0].block_states, Some(Homogeneous(DEEPSLATE)));
 }
@@ -45,10 +44,9 @@ fn a_missing_mcc_file_is_a_loud_error() {
     let path = fixture.region(0, 0, &[(0, 0, ZLIB | EXTERNAL, Vec::new())]);
     let err = RegionFile::open(&path)
         .unwrap()
-        .read_chunk(
+        .read_record(
             ColumnPos::new(0, 0),
-            &TestRegistry::default(),
-            &TestRegistry::default(),
+            chunk_parser(ColumnPos::new(0, 0), &TestRegistry::default()),
         )
         .unwrap_err();
     assert!(
@@ -86,10 +84,9 @@ fn an_external_record_whose_file_has_another_method_reads_with_the_method_of_its
             Vec::new()
         };
         let path = fixture.region(0, 0, &[(0, 0, stub, record)]);
-        let read = RegionFile::open(&path).unwrap().read_chunk(
+        let read = RegionFile::open(&path).unwrap().read_record(
             ColumnPos::new(0, 0),
-            &TestRegistry::default(),
-            &TestRegistry::default(),
+            chunk_parser(ColumnPos::new(0, 0), &TestRegistry::default()),
         );
         let case = format!("stub {stub}, file {method}");
         match (read, expect) {

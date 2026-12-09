@@ -1,8 +1,9 @@
 use crate::fixture::{Fixture, STONE, ZLIB, block, chunk_nbt, container, read_one, section};
-use mcrs_minecraft_anvil::{ChunkError, LIGHT_BYTES, RegionErrorKind};
+use mcrs_minecraft_anvil::{ChunkError, LIGHT_BYTES};
 use mcrs_minecraft_chunk::PalettedContainer::Homogeneous;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_region_file::RegionErrorKind;
 
 #[test]
 fn a_section_outside_any_height_range_keeps_its_light() {
@@ -37,7 +38,7 @@ fn light_arrays_must_be_2048_bytes() {
     assert!(
         matches!(
             err.kind,
-            RegionErrorKind::Chunk(ChunkError::LightLength { found: 100, .. })
+            RegionErrorKind::Parse(ChunkError::LightLength { found: 100, .. })
         ),
         "{err}"
     );

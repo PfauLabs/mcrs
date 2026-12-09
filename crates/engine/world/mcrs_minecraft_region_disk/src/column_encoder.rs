@@ -1,8 +1,7 @@
-use mcrs_minecraft_anvil::{
-    PaletteNames, RecordCompression, RecordPayload, RegionErrorKind, StoredColumn, write_chunk,
-};
+use mcrs_minecraft_anvil::{PaletteNames, StoredColumn, write_chunk};
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_chunk::VoxelId;
+use mcrs_minecraft_region_file::{RecordCompression, RecordPayload, RegionErrorKind};
 use mcrs_minecraft_registries::Registries;
 use mcrs_voxel::ColumnPos;
 use rustc_hash::FxHashMap;

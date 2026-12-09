@@ -8,8 +8,7 @@ use crate::fixture::{
     quart_biomes, retrogen_record, section, section_with_noise_biomes, single_slot,
 };
 use mcrs_minecraft_anvil::{
-    Chunk, PaletteId, PaletteNames, RegionFile, SECTOR_BYTES, Section, SynchronousWrites,
-    write_chunk,
+    Chunk, PaletteId, PaletteNames, Section, parse_chunk_in_slot, write_chunk,
 };
 use mcrs_minecraft_chunk::PalettedContainer;
 use mcrs_minecraft_chunk::section::{Blocks, NoiseBiomes};
@@ -18,6 +17,7 @@ use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_nbt::nbt_read_helper::NbtReadHelper;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_region_file::{RegionFile, SECTOR_BYTES, SynchronousWrites};
 use mcrs_voxel::{BlockPos, ColumnPos};
 
 use crate::region_chunks::region_chunks;
@@ -31,10 +31,10 @@ pub(crate) struct Named {
 fn read_named(region: &RegionFile, pos: ColumnPos) -> Named {
     let (blocks, biomes) = (PaletteNames::new(), PaletteNames::new());
     let chunk = region
-        .read_chunk(pos, &blocks, &biomes)
+        .read_record(pos, |nbt| parse_chunk_in_slot(pos, nbt, &blocks, &biomes))
         .unwrap()
         .unwrap()
-        .chunk;
+        .value;
     Named {
         chunk,
         blocks,

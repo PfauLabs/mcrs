@@ -1,10 +1,10 @@
 use crate::fixture::{
-    Fixture, GZIP, LZ4, NONE, STONE, TestRegistry, ZLIB, block, chunk_nbt, container, read_one,
-    section,
+    Fixture, GZIP, LZ4, NONE, STONE, TestRegistry, ZLIB, block, chunk_nbt, chunk_parser, container,
+    read_one, section,
 };
-use mcrs_minecraft_anvil::{RegionErrorKind, RegionFile};
 use mcrs_minecraft_chunk::PalettedContainer::Homogeneous;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_region_file::{RegionErrorKind, RegionFile};
 use mcrs_voxel::ColumnPos;
 
 #[test]
@@ -35,10 +35,9 @@ fn custom_compression_is_a_loud_error() {
     let path = fixture.region(0, 0, &[(0, 0, 127, b"whatever".to_vec())]);
     let err = RegionFile::open(&path)
         .unwrap()
-        .read_chunk(
+        .read_record(
             ColumnPos::new(0, 0),
-            &TestRegistry::default(),
-            &TestRegistry::default(),
+            chunk_parser(ColumnPos::new(0, 0), &TestRegistry::default()),
         )
         .unwrap_err();
     assert!(

@@ -5,20 +5,16 @@ use std::path::{Path, PathBuf};
 use flate2::read::{GzDecoder, ZlibDecoder};
 use lz4_java_wrc::Lz4BlockInput;
 
-use crate::chunk;
-use crate::chunk_error::ChunkError;
-use crate::chunk_read::ChunkRead;
 use crate::directory_entry::DirectoryEntry;
 use crate::method_recovery::MethodRecovery;
-use crate::palette::PaletteLookup;
 use crate::placed_record::PlacedRecord;
 use crate::record_method::RecordMethod;
+use crate::record_read::RecordRead;
 use crate::region_error::{RegionError, RegionErrorKind};
 use crate::region_layout::{
     CHUNK_HEADER_BYTES, EXTERNAL_STREAM_FLAG, HEADER_BYTES, HEADER_SECTORS, SECTOR_BYTES,
 };
 use crate::sector_record::Record;
-use mcrs_minecraft_chunk::VoxelId;
 use mcrs_voxel::ColumnPos;
 use mcrs_voxel::RegionPos;
 
@@ -151,48 +147,35 @@ impl RegionFile {
             .map(move |slot| self.pos.column_at(slot % REGION_SIDE, slot / REGION_SIDE))
     }
 
-    pub fn read_chunk(
+    pub fn read_record<T, E>(
         &self,
         pos: ColumnPos,
-        blocks: &impl PaletteLookup<VoxelId>,
-        biomes: &impl PaletteLookup<u8>,
-    ) -> Result<Option<ChunkRead>, RegionError> {
-        self.decode_chunk(pos, blocks, biomes)
-            .and_then(|read| match read {
-                Some(read) if read.chunk.pos != pos => {
-                    Err(RegionErrorKind::Chunk(ChunkError::WrongPosition {
-                        slot_x: pos.x,
-                        slot_z: pos.z,
-                        x: read.chunk.pos.x,
-                        z: read.chunk.pos.z,
-                    }))
-                }
-                read => Ok(read),
-            })
-            .map_err(|kind| RegionError {
-                path: self.path.clone(),
-                kind,
-            })
+        parse: impl Fn(&[u8]) -> Result<Option<T>, E>,
+    ) -> Result<Option<RecordRead<T>>, RegionError<E>> {
+        self.decode_record(pos, parse).map_err(|kind| RegionError {
+            path: self.path.clone(),
+            kind,
+        })
     }
 
-    fn decode_chunk(
+    fn decode_record<T, E>(
         &self,
         pos: ColumnPos,
-        blocks: &impl PaletteLookup<VoxelId>,
-        biomes: &impl PaletteLookup<u8>,
-    ) -> Result<Option<ChunkRead>, RegionErrorKind> {
+        parse: impl Fn(&[u8]) -> Result<Option<T>, E>,
+    ) -> Result<Option<RecordRead<T>>, RegionErrorKind<E>> {
         let ColumnPos { x, z } = pos;
-        let Some(stored) = self.stored_payload(pos)? else {
+        let Some(stored) = self.stored_payload(pos).map_err(RegionErrorKind::widen)? else {
             return Ok(None);
         };
         let payload = stored.payload();
         let decode = |method: RecordMethod| {
             decompress(method, payload, x, z)
-                .and_then(|nbt| Ok(chunk::parse_column(&nbt, blocks, biomes)?))
+                .map_err(RegionErrorKind::widen)
+                .and_then(|bytes| parse(&bytes).map_err(RegionErrorKind::Parse))
         };
-        let stub = record_method(stored.method, x, z)?;
+        let stub = record_method(stored.method, x, z).map_err(RegionErrorKind::widen)?;
         let error = match decode(stub) {
-            Ok(chunk) => return Ok(chunk.map(|chunk| ChunkRead::new(chunk, None))),
+            Ok(value) => return Ok(value.map(|value| RecordRead::new(value, None))),
             Err(error) => error,
         };
         if stored.location == RecordLocation::Inline {
@@ -203,7 +186,7 @@ impl RegionFile {
         };
         let recovery = MethodRecovery { stub, selected };
         decode(selected)
-            .map(|chunk| chunk.map(|chunk| ChunkRead::new(chunk, Some(recovery))))
+            .map(|value| value.map(|value| RecordRead::new(value, Some(recovery))))
             .map_err(|_| error)
     }
 
@@ -251,7 +234,7 @@ impl RegionFile {
         Ok(Some(Record { sector, count }))
     }
 
-    fn read_record(&self, record: Record) -> Result<Vec<u8>, RegionErrorKind> {
+    fn record_span(&self, record: Record) -> Result<Vec<u8>, RegionErrorKind> {
         let file = self.handle.file().ok_or_else(|| {
             std::io::Error::new(
                 std::io::ErrorKind::NotFound,
@@ -274,7 +257,7 @@ impl RegionFile {
         let Some(record) = self.record(pos)? else {
             return Ok(None);
         };
-        let span = self.read_record(record)?;
+        let span = self.record_span(record)?;
         let available = span.len().saturating_sub(CHUNK_HEADER_BYTES);
         let (Some(length), Some(&version)) = (be_i32(&span, 0), span.get(4)) else {
             return Err(RegionErrorKind::PayloadLength {

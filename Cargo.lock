@@ -4297,7 +4297,6 @@ dependencies = [
  "criterion",
  "flate2",
  "lz4-java-wrc",
- "mcrs_atomic_file",
  "mcrs_minecraft_block_entity",
  "mcrs_minecraft_block_key",
  "mcrs_minecraft_chunk",
@@ -4308,6 +4307,7 @@ dependencies = [
  "mcrs_minecraft_heightmap",
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_nbt_serde",
+ "mcrs_minecraft_region_file",
  "mcrs_minecraft_resource",
  "mcrs_minecraft_resource_id",
  "mcrs_minecraft_scheduled_tick",
@@ -5889,6 +5889,7 @@ dependencies = [
  "mcrs_minecraft_game_mode",
  "mcrs_minecraft_heightmap",
  "mcrs_minecraft_region_disk",
+ "mcrs_minecraft_region_file",
  "mcrs_minecraft_registries",
  "mcrs_minecraft_resource",
  "mcrs_minecraft_resource_id",
@@ -6727,7 +6728,6 @@ dependencies = [
  "bevy_math",
  "bevy_tasks",
  "mcrs_engine_link",
- "mcrs_minecraft_anvil",
  "mcrs_minecraft_assets",
  "mcrs_minecraft_client_jar",
  "mcrs_minecraft_core",
@@ -6756,6 +6756,7 @@ dependencies = [
  "mcrs_minecraft_protocol_clientbound",
  "mcrs_minecraft_protocol_serverbound",
  "mcrs_minecraft_region_disk",
+ "mcrs_minecraft_region_file",
  "mcrs_minecraft_registries",
  "mcrs_minecraft_registry_fixtures",
  "mcrs_minecraft_registry_load",
@@ -8904,6 +8905,7 @@ dependencies = [
  "mcrs_minecraft_heightmap",
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_nbt_serde",
+ "mcrs_minecraft_region_file",
  "mcrs_minecraft_registries",
  "mcrs_minecraft_registry_fixtures",
  "mcrs_minecraft_resource",
@@ -8914,6 +8916,17 @@ dependencies = [
  "rustc-hash 2.1.1",
  "thiserror 2.0.18",
  "tracing",
+]
+
+[[package]]
+name = "mcrs_minecraft_region_file"
+version = "0.5.8"
+dependencies = [
+ "flate2",
+ "lz4-java-wrc",
+ "mcrs_atomic_file",
+ "mcrs_voxel",
+ "thiserror 2.0.18",
 ]
 
 [[package]]
@@ -9375,6 +9388,7 @@ dependencies = [
  "mcrs_minecraft_random",
  "mcrs_minecraft_random_tick",
  "mcrs_minecraft_region_disk",
+ "mcrs_minecraft_region_file",
  "mcrs_minecraft_registries",
  "mcrs_minecraft_registry_fixtures",
  "mcrs_minecraft_registry_load",
@@ -10759,6 +10773,7 @@ dependencies = [
  "mcrs_minecraft_heightmap",
  "mcrs_minecraft_nbt_serde",
  "mcrs_minecraft_noise",
+ "mcrs_minecraft_region_file",
  "mcrs_minecraft_registries",
  "mcrs_minecraft_registry_load",
  "mcrs_minecraft_resource",

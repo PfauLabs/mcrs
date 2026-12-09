@@ -217,7 +217,24 @@ pub fn parse(
     parse_column(nbt, blocks, biomes)?.ok_or(ChunkError::MissingStatus)
 }
 
-pub(crate) fn parse_column(
+pub fn parse_in_slot(
+    slot: ColumnPos,
+    nbt: &[u8],
+    blocks: &impl PaletteLookup<VoxelId>,
+    biomes: &impl PaletteLookup<u8>,
+) -> Result<Option<Chunk>, ChunkError> {
+    match parse_column(nbt, blocks, biomes)? {
+        Some(chunk) if chunk.pos != slot => Err(ChunkError::WrongPosition {
+            slot_x: slot.x,
+            slot_z: slot.z,
+            x: chunk.pos.x,
+            z: chunk.pos.z,
+        }),
+        chunk => Ok(chunk),
+    }
+}
+
+fn parse_column(
     nbt: &[u8],
     blocks: &impl PaletteLookup<VoxelId>,
     biomes: &impl PaletteLookup<u8>,

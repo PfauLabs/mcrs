@@ -1,16 +1,16 @@
 use crate::fixture::{
     Fixture, TestRegistry, ZLIB, block, block_with, chunk_nbt, chunk_nbt_versioned,
-    chunk_nbt_without_status, container, nbt_bytes, read_one, retrogen_record, section,
-    single_slot,
+    chunk_nbt_without_status, chunk_parser, container, nbt_bytes, read_one, retrogen_record,
+    section, single_slot,
 };
 use crate::write;
 use mcrs_minecraft_anvil::{
-    Chunk, ChunkError, LIGHT_BYTES, PaletteNames, RegionErrorKind, RegionFile, parse_chunk,
-    write_chunk,
+    Chunk, ChunkError, LIGHT_BYTES, PaletteNames, parse_chunk, write_chunk,
 };
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_region_file::{RegionErrorKind, RegionFile};
 use mcrs_voxel::ColumnPos;
 
 #[test]
@@ -33,7 +33,7 @@ fn a_chunk_one_data_version_off_either_way_is_refused_and_the_current_one_loads(
         assert!(
             matches!(
                 err.kind,
-                RegionErrorKind::Chunk(ChunkError::DataVersion { found: f, expected }) if f == found && expected == current
+                RegionErrorKind::Parse(ChunkError::DataVersion { found: f, expected }) if f == found && expected == current
             ),
             "{err}"
         );
@@ -70,7 +70,7 @@ fn a_chunk_older_than_the_version_tag_says_so() {
     assert!(
         matches!(
             err.kind,
-            RegionErrorKind::Chunk(ChunkError::MissingDataVersion { expected }) if expected == VERSION.world_version
+            RegionErrorKind::Parse(ChunkError::MissingDataVersion { expected }) if expected == VERSION.world_version
         ),
         "{err}"
     );
@@ -93,7 +93,7 @@ fn an_older_layout_reports_its_version_not_its_first_odd_field() {
     assert!(
         matches!(
             err.kind,
-            RegionErrorKind::Chunk(ChunkError::DataVersion {
+            RegionErrorKind::Parse(ChunkError::DataVersion {
                 found: 1343,
                 expected
             }) if expected == VERSION.world_version
@@ -109,7 +109,7 @@ fn a_chunk_with_an_unregistered_status_is_a_load_error() {
     root.put_string("status", "minecraft:not_a_status".to_string());
     let err = read_one(&fixture, ZLIB, &root).unwrap_err();
     assert!(
-        matches!(err.kind, RegionErrorKind::Chunk(ChunkError::Nbt(_))),
+        matches!(err.kind, RegionErrorKind::Parse(ChunkError::Nbt(_))),
         "{err}"
     );
 }
@@ -122,7 +122,10 @@ fn a_chunk_without_a_status_reads_as_missing() {
     let registry = TestRegistry::default();
     let read = RegionFile::open(&path)
         .unwrap()
-        .read_chunk(ColumnPos::new(0, 0), &registry, &registry)
+        .read_record(
+            ColumnPos::new(0, 0),
+            chunk_parser(ColumnPos::new(0, 0), &registry),
+        )
         .unwrap();
     assert!(read.is_none());
 }

@@ -2,14 +2,14 @@ use std::cell::Cell;
 use std::io::Write;
 use std::path::PathBuf;
 
-use mcrs_minecraft_anvil::{
-    Chunk, PaletteLookup, Properties, RecordCompression, RecordPayload, RegionError, RegionFile,
-    SECTOR_BYTES,
-};
+use mcrs_minecraft_anvil::{Chunk, ChunkError, PaletteLookup, Properties, parse_chunk_in_slot};
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_region_file::{
+    RecordCompression, RecordPayload, RegionError, RegionFile, SECTOR_BYTES,
+};
 use mcrs_voxel::ColumnPos;
 
 pub(crate) const GZIP: u8 = 1;
@@ -279,7 +279,7 @@ pub(crate) fn read_one(
     fixture: &Fixture,
     version: u8,
     root: &NbtCompound,
-) -> Result<Chunk, RegionError> {
+) -> Result<Chunk, RegionError<ChunkError>> {
     read_with(fixture, version, root, &TestRegistry::default())
 }
 
@@ -288,10 +288,21 @@ pub(crate) fn read_with(
     version: u8,
     root: &NbtCompound,
     registry: &TestRegistry,
-) -> Result<Chunk, RegionError> {
+) -> Result<Chunk, RegionError<ChunkError>> {
     let path = fixture.region(0, 0, &single_slot(version, root));
-    Ok(RegionFile::open(&path)?
-        .read_chunk(ColumnPos::new(0, 0), registry, registry)?
+    Ok(RegionFile::open(&path)
         .unwrap()
-        .chunk)
+        .read_record(
+            ColumnPos::new(0, 0),
+            chunk_parser(ColumnPos::new(0, 0), registry),
+        )?
+        .unwrap()
+        .value)
+}
+
+pub(crate) fn chunk_parser(
+    slot: ColumnPos,
+    registry: &TestRegistry,
+) -> impl Fn(&[u8]) -> Result<Option<Chunk>, ChunkError> + '_ {
+    move |nbt| parse_chunk_in_slot(slot, nbt, registry, registry)
 }

@@ -13,10 +13,9 @@ use mcrs_engine_store::{
 
 use mcrs_atomic_file::force_directory;
 use mcrs_minecraft_anvil::{
-    Chunk, ChunkError, ColumnTicks, Heightmaps, HeldHeader, PaletteLookup, PaletteNames,
-    Properties, RecordCompression, RecordPayload, RegionError, RegionErrorKind, RegionFile,
-    RegionRecord, SavedBlockTick, SavedFluidTick, Section, StoredColumn, StoredSection, StoredTick,
-    SynchronousWrites,
+    Chunk, ChunkError, ColumnTicks, Heightmaps, PaletteLookup, PaletteNames, Properties,
+    SavedBlockTick, SavedFluidTick, Section, StoredColumn, StoredSection, StoredTick,
+    parse_chunk_in_slot,
 };
 use mcrs_minecraft_biome_file::BiomeFile;
 use mcrs_minecraft_block::definition::{BlockDefinitions, Blocks};
@@ -30,6 +29,10 @@ use mcrs_minecraft_chunk::{
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_heightmap::{
     ColumnHeightmapSet, MotionHeightmap, NoLeavesHeightmap, SolidHeightmap, SurfaceHeightmap,
+};
+use mcrs_minecraft_region_file::{
+    HeldHeader, RecordCompression, RecordPayload, RegionError, RegionErrorKind, RegionFile,
+    RegionRecord, SynchronousWrites,
 };
 use mcrs_minecraft_registries::{Registries, Registry};
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
@@ -185,18 +188,16 @@ impl DiskStore for RegionDisk {
             .ok_or(RegionDiskError::NoBiomes)?;
         let read = {
             let region = self.open.get(&at).ok_or(RegionDiskError::NoRegion(at))?;
-            region.read_chunk(
-                key,
-                &CorpusBlockStates(&self.blocks),
-                &RegistryBiomes(biomes),
-            )
+            let blocks = CorpusBlockStates(&self.blocks);
+            let biomes = RegistryBiomes(biomes);
+            region.read_record(key, |nbt| parse_chunk_in_slot(key, nbt, &blocks, &biomes))
         };
         match read {
             Ok(Some(read))
-                if read.chunk.status
+                if read.value.status
                     == mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus::Full =>
             {
-                let chunk = match stored(read.chunk) {
+                let chunk = match stored(read.value) {
                     Ok(chunk) => VersionedChunk {
                         version: self.durable.get(&key).copied().unwrap_or_default(),
                         chunk,
@@ -902,9 +903,9 @@ fn heightmaps_of(maps: &ColumnHeightmapSet) -> Heightmaps {
 mod tests {
     use super::*;
     use mcrs_engine_store::{ChunkVersion, DiskStore};
-    use mcrs_minecraft_anvil::SECTOR_BYTES;
     use mcrs_minecraft_block_key::block_keys::Block;
     use mcrs_minecraft_chunk::{LightStorage, VoxelPalette};
+    use mcrs_minecraft_region_file::SECTOR_BYTES;
     use mcrs_minecraft_registry_fixtures::{test_corpus, test_registries};
     use mcrs_voxel::BlockPos;
     use std::path::Path;
@@ -1072,7 +1073,7 @@ mod tests {
         )
         .unwrap();
 
-        let region = mcrs_minecraft_anvil::RegionFile::open(dir.join("r.0.0.mca")).unwrap();
+        let region = mcrs_minecraft_region_file::RegionFile::open(dir.join("r.0.0.mca")).unwrap();
         let bytes = region.read_nbt(at).unwrap().unwrap();
         let root: NbtCompound =
             mcrs_minecraft_nbt_serde::from_bytes(std::io::Cursor::new(&bytes[..])).unwrap();
@@ -1322,9 +1323,9 @@ mod tests {
 
     #[test]
     fn a_column_of_another_version_is_quarantined() {
-        use mcrs_minecraft_anvil::RegionFile;
         use mcrs_minecraft_nbt::Nbt;
         use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+        use mcrs_minecraft_region_file::RegionFile;
 
         let dir = temp_dir("old_version");
         let _ = std::fs::remove_dir_all(&dir);

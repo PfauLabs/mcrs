@@ -1,8 +1,9 @@
 use crate::fixture::{Fixture, ZLIB, chunk_with_retrogen, read_one, retrogen_record};
-use mcrs_minecraft_anvil::{ChunkError, RegionErrorKind};
+use mcrs_minecraft_anvil::ChunkError;
 use mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_region_file::RegionErrorKind;
 
 fn retrogen_error(name: &str, record: NbtCompound) -> String {
     let fixture = Fixture::new(name);
@@ -13,7 +14,7 @@ fn retrogen_error(name: &str, record: NbtCompound) -> String {
     )
     .unwrap_err();
     assert!(
-        matches!(err.kind, RegionErrorKind::Chunk(ChunkError::Nbt(_))),
+        matches!(err.kind, RegionErrorKind::Parse(ChunkError::Nbt(_))),
         "{err}"
     );
     err.to_string()

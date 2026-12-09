@@ -14,7 +14,7 @@ use bevy_ecs::prelude::{Entity, Query, With, World};
 use bevy_ecs::system::SystemState;
 use bevy_tasks::{TaskPool, TaskPoolBuilder};
 use criterion::{Criterion, criterion_group, criterion_main};
-use mcrs_minecraft_anvil::{Chunk, PaletteLookup, Properties, RegionFile};
+use mcrs_minecraft_anvil::{Chunk, PaletteLookup, Properties, parse_chunk_in_slot};
 use mcrs_minecraft_block::definition::{BlockDefinitions, BlockEntry};
 use mcrs_minecraft_block_behaviour::{
     BlockBehaviour, BlockFacts, StepBlocks, StepSchedule, StepUpdates, StepWrites,
@@ -33,6 +33,7 @@ use mcrs_minecraft_random_tick::{
     Footprints, GameTick, RandomPicks, RandomTickTable, RandomTicks, ShardId, Spread, StreamSeed,
 };
 use mcrs_minecraft_region_disk::CorpusBlockStates;
+use mcrs_minecraft_region_file::RegionFile;
 use mcrs_minecraft_registry_fixtures::test_corpus;
 use mcrs_minecraft_scheduled_tick::Kinds;
 use mcrs_minecraft_simulation::{
@@ -370,10 +371,10 @@ fn load(
             if !area.contains(pos) {
                 continue;
             }
-            match region.read_chunk(pos, &lookup, &AnyBiome) {
-                Ok(Some(read)) if blocks_complete(&read.chunk) => {
+            match region.read_record(pos, |nbt| parse_chunk_in_slot(pos, nbt, &lookup, &AnyBiome)) {
+                Ok(Some(read)) if blocks_complete(&read.value) => {
                     columns += 1;
-                    for section in read.chunk.sections {
+                    for section in read.value.sections {
                         let Some(blocks) = section.block_states else {
                             continue;
                         };

@@ -201,6 +201,7 @@ mcrs_minecraft_worldgen_density_router.workspace = true
 mcrs_minecraft_worldgen_density_function.workspace = true
 criterion = { workspace = true }
 mcrs_minecraft_anvil.workspace = true
+mcrs_minecraft_region_file.workspace = true
 mcrs_minecraft_structure_piece.workspace = true
 mcrs_minecraft_volume.workspace = true
 mcrs_minecraft_scheduled_tick.workspace = true

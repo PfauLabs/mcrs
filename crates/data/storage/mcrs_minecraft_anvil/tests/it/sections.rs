@@ -2,12 +2,13 @@ use crate::fixture::{
     AIR, DESERT, Fixture, OAK_LOG_Y, PLAINS, STONE, TestRegistry, ZLIB, block, block_with,
     chunk_nbt, container, numbered, pack, read_one, read_with, section,
 };
-use mcrs_minecraft_anvil::{ChunkError, RegionErrorKind};
+use mcrs_minecraft_anvil::ChunkError;
 use mcrs_minecraft_chunk::PalettedContainer::Homogeneous;
 use mcrs_minecraft_chunk::SectionKind;
 use mcrs_minecraft_chunk::section::{Biomes, Blocks};
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_region_file::RegionErrorKind;
 
 #[test]
 fn every_cell_holds_its_resolved_id() {
@@ -79,7 +80,7 @@ fn an_unknown_key_in_a_palette_entry_is_a_loud_error() {
     );
     let err = read_one(&fixture, ZLIB, &root).unwrap_err();
     assert!(
-        matches!(err.kind, RegionErrorKind::Chunk(ChunkError::Nbt(_))),
+        matches!(err.kind, RegionErrorKind::Parse(ChunkError::Nbt(_))),
         "{err}"
     );
     assert!(err.to_string().contains("Weight"), "{err}");
@@ -98,7 +99,7 @@ fn an_unresolvable_palette_entry_is_a_loud_error() {
     );
     let err = read_one(&fixture, ZLIB, &root).unwrap_err();
     assert!(
-        matches!(&err.kind, RegionErrorKind::Chunk(ChunkError::UnknownPaletteEntry { name }) if name == "modded:widget"),
+        matches!(&err.kind, RegionErrorKind::Parse(ChunkError::UnknownPaletteEntry { name }) if name == "modded:widget"),
         "{err}"
     );
 }
@@ -121,7 +122,7 @@ fn a_single_value_section_with_data_is_a_loud_error() {
     assert!(
         matches!(
             err.kind,
-            RegionErrorKind::Chunk(ChunkError::UnexpectedData { .. })
+            RegionErrorKind::Parse(ChunkError::UnexpectedData { .. })
         ),
         "{err}"
     );
@@ -178,7 +179,7 @@ fn a_biome_container_of_the_old_entry_count_is_a_load_error() {
     assert!(
         matches!(
             err.kind,
-            RegionErrorKind::Chunk(ChunkError::DataLength {
+            RegionErrorKind::Parse(ChunkError::DataLength {
                 found: 1,
                 expected: 64,
                 bits: 1,
@@ -210,7 +211,7 @@ fn a_missing_data_array_is_an_error_not_an_empty_section() {
     assert!(
         matches!(
             err.kind,
-            RegionErrorKind::Chunk(ChunkError::MissingData { bits: 4, .. })
+            RegionErrorKind::Parse(ChunkError::MissingData { bits: 4, .. })
         ),
         "{err}"
     );
@@ -258,7 +259,7 @@ fn a_palette_too_large_to_index_is_a_loud_error() {
     assert!(
         matches!(
             err.kind,
-            RegionErrorKind::Chunk(ChunkError::PaletteTooLarge { len: 65537, .. })
+            RegionErrorKind::Parse(ChunkError::PaletteTooLarge { len: 65537, .. })
         ),
         "{err}"
     );
@@ -276,7 +277,7 @@ fn an_empty_palette_is_a_loud_error() {
     assert!(
         matches!(
             err.kind,
-            RegionErrorKind::Chunk(ChunkError::EmptyPalette { .. })
+            RegionErrorKind::Parse(ChunkError::EmptyPalette { .. })
         ),
         "{err}"
     );
@@ -303,7 +304,7 @@ fn a_data_array_of_the_wrong_length_is_an_error() {
     assert!(
         matches!(
             err.kind,
-            RegionErrorKind::Chunk(ChunkError::DataLength {
+            RegionErrorKind::Parse(ChunkError::DataLength {
                 found: 255,
                 expected: 256,
                 bits: 4,
@@ -337,7 +338,7 @@ fn a_palette_index_past_the_palette_is_an_error() {
     assert!(
         matches!(
             err.kind,
-            RegionErrorKind::Chunk(ChunkError::PaletteIndex {
+            RegionErrorKind::Parse(ChunkError::PaletteIndex {
                 index: 5,
                 len: 2,
                 ..
@@ -451,7 +452,7 @@ fn packed_data_that_is_no_list_of_numbers_reads_as_absent() {
         assert!(
             matches!(
                 err.kind,
-                RegionErrorKind::Chunk(ChunkError::MissingData { bits: 4, .. })
+                RegionErrorKind::Parse(ChunkError::MissingData { bits: 4, .. })
             ),
             "{value:?}: {err}"
         );

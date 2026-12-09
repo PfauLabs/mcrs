@@ -14,7 +14,7 @@ fn is_actions(value: Option<&str>) -> bool {
     value == Some("true")
 }
 
-const WASM32_PACKAGES: [&str; 15] = [
+const WASM32_PACKAGES: [&str; 16] = [
     "mcrs_minecraft_protocol",
     "mcrs_minecraft_protocol_clientbound",
     "mcrs_minecraft_protocol_field",
@@ -23,6 +23,7 @@ const WASM32_PACKAGES: [&str; 15] = [
     "mcrs_minecraft_keys",
     "mcrs_atomic_file",
     "mcrs_minecraft_anvil",
+    "mcrs_minecraft_region_file",
     "mcrs_minecraft_structure_piece",
     "mcrs_minecraft_registry_catalog",
     "mcrs_minecraft_game_rule",
@@ -65,7 +66,7 @@ const NO_STD_PACKAGES: [&str; 30] = [
     "mcrs_voxel",
 ];
 
-const NO_BEVY_PACKAGES: [&str; 210] = [
+const NO_BEVY_PACKAGES: [&str; 211] = [
     "mcrs_atomic_file",
     "mcrs_command",
     "mcrs_command_graph",
@@ -77,6 +78,7 @@ const NO_BEVY_PACKAGES: [&str; 210] = [
     "mcrs_engine_store",
     "mcrs_engine_tile_delta",
     "mcrs_minecraft_anvil",
+    "mcrs_minecraft_region_file",
     "mcrs_minecraft_banner_pattern",
     "mcrs_minecraft_biome",
     "mcrs_minecraft_biome_file",
