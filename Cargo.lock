@@ -4625,6 +4625,7 @@ dependencies = [
  "mcrs_minecraft_client_control",
  "mcrs_minecraft_client_entity",
  "mcrs_minecraft_client_gui",
+ "mcrs_minecraft_client_headless",
  "mcrs_minecraft_client_jar",
  "mcrs_minecraft_client_options",
  "mcrs_minecraft_client_world",
@@ -4868,6 +4869,19 @@ dependencies = [
  "serde",
  "serde_json",
  "time",
+]
+
+[[package]]
+name = "mcrs_minecraft_client_headless"
+version = "0.5.8"
+dependencies = [
+ "bevy",
+ "mcrs_minecraft_assets",
+ "mcrs_minecraft_block",
+ "mcrs_minecraft_client_entity",
+ "mcrs_minecraft_client_world",
+ "mcrs_minecraft_datapack",
+ "mcrs_minecraft_network",
 ]
 
 [[package]]

@@ -16,7 +16,6 @@ mod block_catalog;
 pub mod camera;
 mod camera_distance;
 pub mod cave;
-mod client_core_plugins;
 mod client_terrain_plugin;
 mod column_tints;
 pub mod config;
@@ -54,8 +53,6 @@ pub mod frozen_clocks;
 pub mod game_directory;
 mod glyph_page;
 pub mod hand_keys_plugin;
-#[cfg(not(target_family = "wasm"))]
-pub mod headless;
 pub mod input;
 pub mod light_color_plugin;
 pub mod light_volume;
@@ -105,7 +102,6 @@ pub mod window_options;
 pub mod world_list;
 
 pub use block_catalog::load_gui_atlas;
-pub use client_core_plugins::ClientCorePlugins;
 pub use client_terrain_plugin::ClientTerrainPlugin;
 pub use show_world::show_world;
 

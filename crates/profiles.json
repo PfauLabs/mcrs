@@ -10,6 +10,16 @@
     ]
   },
   {
+    "profile": "bot",
+    "crate": "mcrs_minecraft_client_headless",
+    "refuses": [
+      "wgpu",
+      "bevy_render",
+      "bevy_window",
+      "winit"
+    ]
+  },
+  {
     "profile": "minigame-server",
     "crate": "mcrs_minecraft_vanilla_command_set",
     "refuses": [

@@ -27,18 +27,19 @@ use mcrs_minecraft_resource_id::Id;
 
 use mcrs_minecraft_assets::packs::PackRoots;
 use mcrs_minecraft_client::config::{Knobs, MAX_VIEW_DISTANCE, TerrainLimits};
-use mcrs_minecraft_client::headless::HeadlessClientPlugin;
 #[cfg(feature = "scene")]
 use mcrs_minecraft_client::scene_capture::SceneCapturePlugin;
 use mcrs_minecraft_client::screenshot;
 use mcrs_minecraft_client::{
-    ClientCorePlugins, ClientPlugins, ClientTerrainPlugin, config,
+    ClientPlugins, ClientTerrainPlugin, config,
     game_directory::{GameDirectory, Platform},
     offscreen, sky, vanilla, window_options,
 };
 use mcrs_minecraft_client_gui::menu_plugin::MenuPlugin;
 use mcrs_minecraft_client_gui::menu_screens_plugin::MenuScreensPlugin;
 use mcrs_minecraft_client_gui::{chat_input, death_screen_plugin, game_mode_switcher, health_hud};
+use mcrs_minecraft_client_headless::ClientCorePlugins;
+use mcrs_minecraft_client_headless::HeadlessClientPlugin;
 use mcrs_minecraft_client_world::asset_source::asset_source;
 use mcrs_minecraft_client_world::client_chat_plugin::ClientChatPlugin;
 use mcrs_minecraft_client_world::registries::ClientRegistriesPlugin;
