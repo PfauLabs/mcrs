@@ -215,7 +215,8 @@ The maintainer delegated these decisions. The author decided them on 2026-12-10.
    does not close the crate alone. Section "The loot kernel" gives the counts.
 7. **This RFD gives no design that closes `loot_condition` or `loot_table`.** The two lines
    stay until the RFD of step 8. This is an order of work, as determination 12 of RFD 14 is. It
-   is not an allowance. Open question 1 asks the maintainer for the direction.
+   is not an allowance. Open question 1 asks the maintainer for the direction. RFD 46 names
+   the four works that the RFD of step 8 waits for.
 
 ## Proposal
 

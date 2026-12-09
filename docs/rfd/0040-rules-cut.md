@@ -633,6 +633,7 @@ The checks of each step:
    because its code has a place today and its files do not wait for RFD 30.
 3. **`loot_condition`.** No reader of the specifications gives a boundary inside it. It needs
    its own RFD after step 11 of RFD 30. The author found no design that the measurements support.
+   RFD 46 names the gates of that RFD.
    Determination 6 of RFD 44 answers it in part. No reader gives the crate a cut today. One
    line is a candidate, the evaluation without the bake, and it does not close the crate. Step 8
    of RFD 44 names the RFD that gives the kernel a new form.

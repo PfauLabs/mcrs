@@ -1234,16 +1234,16 @@ entries of today and the step that removes each line.
 | `item_component/src/` | 74 | Step 8 of this RFD: the crate ends |
 | `item_stack/src/` | 50 | Step 9 of this RFD: the cut into three crates of 14, 6 and 7 entries |
 | `item/src/component/` | 27 | Step 11 of this RFD ends the decoder of the predicate types. No section gives the count after it |
-| `item/src/` | 17 | No step of this RFD states a count |
+| `item/src/` | 17 | No step of this RFD states a count. RFD 46: step 5 of #1114 removes it, after step 11 of this RFD |
 | `predicate/src/` | 35 | Step 6 of RFD 44, after its steps 2, 3 and 5. Its step 5 waits for step 11 of this RFD |
-| `loot_condition/src/` | 41 | No design. Determination 7 of RFD 44 |
-| `loot_table/src/` | 18 | No design. Determination 7 of RFD 44 |
-| `engine_item/src/` | 59 | No design. Section "The edits to the specification" leaves it to its own RFD |
+| `loot_condition/src/` | 41 | No design. Determination 7 of RFD 44. RFD 46 names the works that the loot kernel RFD waits for |
+| `loot_table/src/` | 18 | No design. Determination 7 of RFD 44. RFD 46 names the works that the loot kernel RFD waits for |
+| `engine_item/src/` | 59 | No step removes it. RFD 46 gives a cut into four crates, and the line stays after it |
 
 The shortest path is 4a and 4b in parallel, then 4c, 5, 6, 7, 8, 9, 10 and 11, then steps 5
 and 6 of RFD 44. It removes 2 lines for certain and the line of `item/src/component/` if step
 11 leaves 15 entries or fewer. With RFD 44 it removes 1 more line. The other 4
-lines need a design that no RFD has.
+lines need a design that no RFD has. RFD 46 plans them; no step that can run now removes one.
 
 RFD 44 waits for step 11 of this RFD, not for step 7: its steps 5 and 6 and the line of
 `predicate` wait for step 11, and its step 2 merges before step 8 starts. Step 7 is only a
@@ -1289,7 +1289,7 @@ An implementer does not make them.
 The walk also needs three invented cases, which the implementer of step 4 writes: a root with
 `saved: none`, a `Byte` with `Clamp`, and an optional field with a default.
 
-This RFD does not cut `engine_item`. Its rows become the typed views that a plugin registers,
+This RFD does not cut `engine_item`; RFD 46 does. Its rows become the typed views that a plugin registers,
 and one component holds the patch. That is the work of its own RFD, with open question 1 of
 RFD 8.
 
