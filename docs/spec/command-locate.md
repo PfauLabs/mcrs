@@ -25,7 +25,7 @@ states what a search must find, not how it finds it. It does not prescribe an ar
 ```
 locate                                                       require command_level gamemasters
 ├── structure
-│   └── <structure: minecraft:resource_or_tag_key>           executable; registry minecraft:worldgen/structure
+│   └── <structure: minecraft:resource_or_tag>               executable; registry minecraft:worldgen/structure
 ├── biome
 │   └── <biome: minecraft:resource_or_tag>                   executable; registry minecraft:worldgen/biome
 └── poi
