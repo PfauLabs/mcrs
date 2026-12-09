@@ -35,7 +35,7 @@ fn sorted(tag: NbtTag) -> NbtTag {
 }
 
 fn network_nbt(mut bytes: &[u8]) -> NbtTag {
-    let tag = mcrs_minecraft_nbt::decode_wire(&mut bytes).unwrap();
+    let tag = mcrs_minecraft_nbt_serde::decode_wire(&mut bytes).unwrap();
     assert!(bytes.is_empty(), "the wire form is one network NBT");
     sorted(tag)
 }

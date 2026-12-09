@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_nbt"
-description = "NBT tags and the Nbt type, serde serializers and deserializers, the three encodings, compression and the read budget"
+description = "NBT tags and the Nbt type, their binary read and write in three encodings, their wire codecs and the read budget"
 version.workspace = true
 edition.workspace = true
 
@@ -17,7 +17,3 @@ bytes.workspace = true
 mcrs_minecraft_wire.workspace = true
 
 cesu8 = "1.1"
-flate2 = "1.1"
-
-[dev-dependencies]
-serde_json.workspace = true

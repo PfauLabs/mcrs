@@ -96,6 +96,7 @@ mcrs_minecraft_wire_macros = { path = "crates/wire/mcrs_minecraft_wire_macros" }
 mcrs_minecraft_protocol = { path = "crates/wire/mcrs_minecraft_protocol" }
 mcrs_minecraft_protocol_game = { path = "crates/data/protocol/mcrs_minecraft_protocol_game" }
 mcrs_minecraft_nbt = { path = "crates/wire/mcrs_minecraft_nbt" }
+mcrs_minecraft_nbt_serde = { path = "crates/wire/mcrs_minecraft_nbt_serde" }
 mcrs_minecraft_snbt = { path = "crates/wire/mcrs_minecraft_snbt" }
 mcrs_minecraft_nbt_path = { path = "crates/wire/mcrs_minecraft_nbt_path" }
 mcrs_minecraft_network = { path = "crates/network/mcrs_minecraft_network", default-features = false }
@@ -522,6 +523,10 @@ opt-level = 3
 codegen-backend = "llvm"
 
 [profile.dev.package."mcrs_minecraft_nbt"]
+opt-level = 3
+codegen-backend = "llvm"
+
+[profile.dev.package."mcrs_minecraft_nbt_serde"]
 opt-level = 3
 codegen-backend = "llvm"
 

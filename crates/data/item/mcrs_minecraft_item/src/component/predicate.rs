@@ -760,12 +760,12 @@ impl Encode for DataComponentMatchers<Wire> {
                 ComponentPredicateEntry::Typed(predicate) => {
                     true.encode(&mut *w)?;
                     predicate.kind().encode(&mut *w)?;
-                    mcrs_minecraft_nbt::encode_wire(predicate, &mut *w)?;
+                    mcrs_minecraft_nbt_serde::encode_wire(predicate, &mut *w)?;
                 }
                 ComponentPredicateEntry::AnyValue(kind) => {
                     false.encode(&mut *w)?;
                     kind.encode(&mut *w)?;
-                    mcrs_minecraft_nbt::encode_wire(&UnitMap, &mut *w)?;
+                    mcrs_minecraft_nbt_serde::encode_wire(&UnitMap, &mut *w)?;
                 }
             }
         }
@@ -788,7 +788,7 @@ impl Decode<'_> for DataComponentMatchers<Wire> {
                 ComponentPredicateEntry::Typed(decode_predicate_wire(kind, r)?)
             } else {
                 let kind = DataComponentType::decode(r)?;
-                mcrs_minecraft_nbt::decode_wire::<UnitMap>(r)?;
+                mcrs_minecraft_nbt_serde::decode_wire::<UnitMap>(r)?;
                 ComponentPredicateEntry::AnyValue(kind)
             };
             ensure!(
@@ -808,7 +808,7 @@ fn decode_predicate_wire(
     kind: DataComponentPredicateType,
     r: &mut &[u8],
 ) -> Result<ComponentPredicate<Named>> {
-    mcrs_minecraft_nbt::read_wire(r, |d| {
+    mcrs_minecraft_nbt_serde::read_wire(r, |d| {
         ComponentPredicateSeed(kind)
             .deserialize(&mut *d)
             .map_err(Error::other)

@@ -926,7 +926,7 @@ where
     T::Named: serde::de::DeserializeOwned + serde::Serialize,
 {
     let value: T = read_named(test_registries(), json).unwrap_or_else(|e| panic!("{json}: {e}"));
-    mcrs_minecraft_nbt::to_nbt_compound(&write_named(test_registries(), &value)).unwrap()
+    mcrs_minecraft_nbt_serde::to_nbt_compound(&write_named(test_registries(), &value)).unwrap()
 }
 
 fn dialog_list_in(tag: &str, dialogs: &str) -> String {
@@ -1571,8 +1571,8 @@ fn id_in<R: Registered>(set: &Registries, name: &str) -> Id<R> {
 fn a_dimension_type_sends_has_fixed_time_only_when_set() {
     for (json, sent) in [("false", None), ("true", Some(NbtTag::Byte(1)))] {
         let read = overworld_dimension_type_with(&[("has_fixed_time", Some(json))]).unwrap();
-        let nbt =
-            mcrs_minecraft_nbt::to_nbt_compound(&read.name(test_registries()).unwrap()).unwrap();
+        let nbt = mcrs_minecraft_nbt_serde::to_nbt_compound(&read.name(test_registries()).unwrap())
+            .unwrap();
         assert_eq!(nbt.get("has_fixed_time").cloned(), sent, "{json}");
     }
 }

@@ -1370,7 +1370,7 @@ mod tests {
         let mut replay = WorldgenRandom::new(7);
         replay.next_i64();
         assert_eq!(rng.next_i64(), replay.next_i64(), "drawn but not stored");
-        let compound = mcrs_minecraft_nbt::to_nbt_compound(&entities[0]).unwrap();
+        let compound = mcrs_minecraft_nbt_serde::to_nbt_compound(&entities[0]).unwrap();
         assert!(compound.get("LootTableSeed").is_none());
         assert!(compound.get("LootTable").is_none());
     }
@@ -1390,7 +1390,7 @@ mod tests {
         let (region, entities, ..) = place(&placement(&template, &chain, Rotation::None, None));
         assert_eq!(region.writes, vec![(BlockPos::new(5, 6, 5), STONE)]);
         let expected_seed = LegacyRandom::new(block_pos_seed(IVec3::new(5, 6, 5))).next_java_long();
-        let compound = mcrs_minecraft_nbt::to_nbt_compound(&entities[0]).unwrap();
+        let compound = mcrs_minecraft_nbt_serde::to_nbt_compound(&entities[0]).unwrap();
         assert_eq!(compound.get_string("id"), Some("minecraft:brushable_block"));
         assert_eq!(compound.get_long("LootTableSeed"), Some(expected_seed));
         assert_eq!(compound.get_int("x"), Some(5));

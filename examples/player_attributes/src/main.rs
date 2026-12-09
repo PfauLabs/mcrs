@@ -13,10 +13,10 @@ use mcrs_minecraft_entity_attribute::InstanceChange;
 use mcrs_minecraft_entity_attribute::InstanceEdit;
 use mcrs_minecraft_entity_attribute::SavedAttributes;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_nbt::from_tag;
-use mcrs_minecraft_nbt::nbt_compress::to_gzip_bytes_vec;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_nbt::to_nbt_tag;
+use mcrs_minecraft_nbt_serde::from_tag;
+use mcrs_minecraft_nbt_serde::nbt_compress::to_gzip_bytes_vec;
+use mcrs_minecraft_nbt_serde::to_nbt_tag;
 use mcrs_minecraft_save::parse_player_dat;
 use mcrs_minecraft_save::write_atomic;
 

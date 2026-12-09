@@ -30,8 +30,9 @@ Use the crate that owns the item. Do not write a second copy.
 
 ### nbt
 
-- `mcrs_minecraft_nbt`: NBT tags and the Nbt type, serde serializers and deserializers, the three encodings, compression and the read budget
+- `mcrs_minecraft_nbt`: NBT tags and the Nbt type, their binary read and write in three encodings, their wire codecs and the read budget
 - `mcrs_minecraft_nbt_path`: An NBT path read from text, and its selection, get-or-create and set on NBT tags
+- `mcrs_minecraft_nbt_serde`: The serde format of NBT over the binary form and the tag tree, the gzip files and serde values on the wire
 
 ### text
 

@@ -5,9 +5,10 @@ use std::io::Cursor;
 use glam::{DVec3, IVec3};
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_core::Direction;
+use mcrs_minecraft_nbt::Nbt;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_nbt::{Nbt, from_bytes_unnamed};
+use mcrs_minecraft_nbt_serde::from_bytes_unnamed;
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
 use mcrs_voxel::BoundingBox;
 use serde::{Deserialize, Serialize};
@@ -700,8 +701,8 @@ pub use mcrs_minecraft_structure_piece::piece::Projection;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mcrs_minecraft_nbt::nbt_compress::{from_gzip_bytes, read_gzip_compound_tag};
-    use mcrs_minecraft_nbt::to_nbt_compound;
+    use mcrs_minecraft_nbt_serde::nbt_compress::{from_gzip_bytes, read_gzip_compound_tag};
+    use mcrs_minecraft_nbt_serde::to_nbt_compound;
     use mcrs_minecraft_resource::rl;
     use mcrs_minecraft_worldgen_fixtures::templates;
     use mcrs_voxel::BlockPos;

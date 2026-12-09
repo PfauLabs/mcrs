@@ -1,7 +1,8 @@
-use crate::nbt_read_helper::NbtReadHelper;
-use crate::nbt_tag::NbtCompound;
-use crate::{Error, Nbt, deserializer, serializer};
+use crate::{deserializer, serializer};
 use flate2::{Compression, read::GzDecoder, write::GzEncoder};
+use mcrs_minecraft_nbt::nbt_read_helper::NbtReadHelper;
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::{Error, Nbt};
 use std::io::{Cursor, Read, Seek, Write};
 
 pub fn read_gzip_compound_tag(input: impl Read + Seek) -> Result<NbtCompound, Error> {

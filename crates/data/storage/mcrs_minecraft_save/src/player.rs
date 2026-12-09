@@ -175,11 +175,12 @@ pub fn write_player_dat(world: &Path, player: Uuid, dat: &PlayerDat) -> Result<(
         path: path.clone(),
         source,
     };
-    let bytes = mcrs_minecraft_nbt::nbt_compress::to_gzip_bytes_vec(dat).map_err(|source| {
-        SaveError::Nbt {
-            path: path.clone(),
-            source,
-        }
-    })?;
+    let bytes =
+        mcrs_minecraft_nbt_serde::nbt_compress::to_gzip_bytes_vec(dat).map_err(|source| {
+            SaveError::Nbt {
+                path: path.clone(),
+                source,
+            }
+        })?;
     crate::write_atomic(&path, &bytes).map_err(io)
 }

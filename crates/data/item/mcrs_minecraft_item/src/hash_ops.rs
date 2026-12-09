@@ -170,7 +170,7 @@ impl ser::Serializer for HashSerializer {
         if name != NBT_ARRAY_TAG {
             return Err(HashError::Unsupported("newtype variant"));
         }
-        let tag = mcrs_minecraft_nbt::tag_serializer::TagSerializer
+        let tag = mcrs_minecraft_nbt_serde::tag_serializer::TagSerializer
             .serialize_newtype_variant(name, 0, variant, value)
             .map_err(HashError::custom)?;
         let (start, end, payload) = match tag {
@@ -406,25 +406,25 @@ mod tests {
         let longs = [1i64 << 40, -1];
         let bytes = vec![1i8, 2, -3];
         assert_eq!(
-            mcrs_minecraft_nbt::nbt_int_array(&ints, HashSerializer)
+            mcrs_minecraft_nbt_serde::nbt_int_array(&ints, HashSerializer)
                 .unwrap()
                 .unwrap() as i32,
             GOLDEN["int_array"]
         );
         assert_eq!(
-            mcrs_minecraft_nbt::nbt_long_array(longs, HashSerializer)
+            mcrs_minecraft_nbt_serde::nbt_long_array(longs, HashSerializer)
                 .unwrap()
                 .unwrap() as i32,
             GOLDEN["long_array"]
         );
         assert_eq!(
-            mcrs_minecraft_nbt::nbt_byte_array(&bytes, HashSerializer)
+            mcrs_minecraft_nbt_serde::nbt_byte_array(&bytes, HashSerializer)
                 .unwrap()
                 .unwrap() as i32,
             GOLDEN["byte_array"]
         );
-        assert!(mcrs_minecraft_nbt::nbt_int_array([1i64], HashSerializer).is_err());
-        assert!(mcrs_minecraft_nbt::nbt_int_array(["x"], HashSerializer).is_err());
+        assert!(mcrs_minecraft_nbt_serde::nbt_int_array([1i64], HashSerializer).is_err());
+        assert!(mcrs_minecraft_nbt_serde::nbt_int_array(["x"], HashSerializer).is_err());
     }
 
     #[test]
@@ -438,7 +438,7 @@ mod tests {
         struct Nested {
             inner: Inner,
             flag: i8,
-            #[serde(serialize_with = "mcrs_minecraft_nbt::nbt_int_array")]
+            #[serde(serialize_with = "mcrs_minecraft_nbt_serde::nbt_int_array")]
             pos: Vec<i32>,
         }
         let value = Nested {

@@ -7,7 +7,7 @@ use mcrs_minecraft_item_component::EntityData;
 use mcrs_minecraft_item_component::Profile;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_nbt::to_nbt_tag;
+use mcrs_minecraft_nbt_serde::to_nbt_tag;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_text::Text;
 

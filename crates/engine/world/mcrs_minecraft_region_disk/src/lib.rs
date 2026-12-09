@@ -646,7 +646,7 @@ fn chunk_of(
     let mut block_entities = column
         .block_entities
         .iter()
-        .map(mcrs_minecraft_nbt::to_nbt_compound)
+        .map(mcrs_minecraft_nbt_serde::to_nbt_compound)
         .collect::<Result<Vec<_>, _>>()?;
     block_entities.extend(column.unknown_block_entities.iter().cloned());
     let (block_ticks, fluid_ticks) = saved_ticks(&column.ticks)?;
@@ -1099,7 +1099,7 @@ mod tests {
         let region = mcrs_minecraft_anvil::RegionFile::open(dir.join("r.0.0.mca")).unwrap();
         let bytes = region.read_nbt(at).unwrap().unwrap();
         let root: NbtCompound =
-            mcrs_minecraft_nbt::from_bytes(std::io::Cursor::new(&bytes[..])).unwrap();
+            mcrs_minecraft_nbt_serde::from_bytes(std::io::Cursor::new(&bytes[..])).unwrap();
         let sections = root.get_list("sections").unwrap();
         let section = sections[0].extract_compound().unwrap();
         let palette = section
@@ -1145,7 +1145,7 @@ mod tests {
         }
         root.put_component("Heightmaps", heightmaps);
         let mut bytes = Vec::new();
-        mcrs_minecraft_nbt::to_bytes(&root, &mut bytes).unwrap();
+        mcrs_minecraft_nbt_serde::to_bytes(&root, &mut bytes).unwrap();
         let (blocks, biomes) = (PaletteNames::new(), PaletteNames::new());
         mcrs_minecraft_anvil::parse_chunk(&bytes, &blocks, &biomes).unwrap()
     }

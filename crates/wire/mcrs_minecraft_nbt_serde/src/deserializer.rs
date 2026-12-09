@@ -1,11 +1,11 @@
 use std::borrow::Cow;
 use std::io::{Read, Seek};
 
-use crate::encoding::{BigEndian, NbtEncoding};
-use crate::nbt_read_helper::{NbtReadHelper, get_nbt_string};
-use crate::nbt_tag::{self, ListHeader, NbtTag};
 use crate::tag_deserializer::TagDeserializer;
-use crate::{
+use mcrs_minecraft_nbt::encoding::{BigEndian, NbtEncoding};
+use mcrs_minecraft_nbt::nbt_read_helper::{NbtReadHelper, get_nbt_string};
+use mcrs_minecraft_nbt::nbt_tag::{self, ListHeader, NbtTag};
+use mcrs_minecraft_nbt::{
     BYTE_ARRAY_ID, BYTE_ID, COMPOUND_ID, DOUBLE_ID, END_ID, Error, FLOAT_ID, INT_ARRAY_ID, INT_ID,
     LIST_ID, LONG_ARRAY_ID, LONG_ID, NBT_ARRAY_TAG, NBT_BYTE_ARRAY_TAG, NBT_INT_ARRAY_TAG,
     NBT_LONG_ARRAY_TAG, SHORT_ID, STRING_ID,
@@ -22,7 +22,7 @@ pub struct Deserializer<R: Read + Seek, E: NbtEncoding = BigEndian> {
     in_list: bool,
     is_named: bool,
     scratch: Vec<u8>,
-    _binary: crate::BinaryReadGuard,
+    _binary: mcrs_minecraft_nbt::BinaryReadGuard,
 }
 
 impl<R: Read + Seek> Deserializer<R, BigEndian> {
@@ -39,7 +39,7 @@ impl<R: Read + Seek, E: NbtEncoding> Deserializer<R, E> {
             in_list: false,
             is_named,
             scratch: Vec::new(),
-            _binary: crate::BinaryReadGuard::enter(),
+            _binary: mcrs_minecraft_nbt::BinaryReadGuard::enter(),
         }
     }
 

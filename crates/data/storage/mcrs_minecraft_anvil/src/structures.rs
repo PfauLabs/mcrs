@@ -212,7 +212,7 @@ struct LongArray(Vec<i64>);
 
 impl Serialize for LongArray {
     fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
-        mcrs_minecraft_nbt::nbt_long_array(&self.0, s)
+        mcrs_minecraft_nbt_serde::nbt_long_array(&self.0, s)
     }
 }
 

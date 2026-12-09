@@ -88,7 +88,7 @@ pub fn saved(name: &str, count: i32) -> ItemStackValue<Named> {
     let mut saved = NbtCompound::new();
     saved.put("id", NbtTag::String(format!("minecraft:{name}")));
     saved.put("count", NbtTag::Int(count));
-    mcrs_minecraft_nbt::from_tag(NbtTag::Compound(saved)).expect("a valid saved stack")
+    mcrs_minecraft_nbt_serde::from_tag(NbtTag::Compound(saved)).expect("a valid saved stack")
 }
 
 pub fn restore(world: &mut World, snapshot: &PersistedSnapshot) -> Entity {

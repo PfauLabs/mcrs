@@ -1,5 +1,5 @@
-use mcrs_minecraft_nbt::nbt_compress::write_gzip_compound_tag_to_bytes;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt_serde::nbt_compress::write_gzip_compound_tag_to_bytes;
 use mcrs_minecraft_save::{LEVEL_FORMAT_VERSION, WorldSummary, read_saves};
 
 fn listed(file: &str, data: NbtCompound) -> Vec<WorldSummary> {

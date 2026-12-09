@@ -122,7 +122,7 @@ fn capture_pose(
     let Some(transform) = world.get::<Transform>(player) else {
         return Ok(None);
     };
-    mcrs_minecraft_nbt::tag_serializer::to_nbt_tag(&SavedTransform::from_value(transform))
+    mcrs_minecraft_nbt_serde::tag_serializer::to_nbt_tag(&SavedTransform::from_value(transform))
         .map(Some)
         .map_err(|source| PersistedError::Encode { key: "Pos", source })
 }
@@ -132,7 +132,7 @@ fn apply_pose(world: &mut World, player: Entity, tag: &NbtTag) -> Result<(), Per
         key: "Pos",
         source: mcrs_minecraft_nbt::Error::SerdeError(message),
     };
-    let pose: SavedTransform = mcrs_minecraft_nbt::tag_deserializer::from_tag(tag.clone())
+    let pose: SavedTransform = mcrs_minecraft_nbt_serde::tag_deserializer::from_tag(tag.clone())
         .map_err(|source| PersistedError::Decode { key: "Pos", source })?;
     let mut transform = world.get::<Transform>(player).cloned().unwrap_or_default();
     if let Some(pos) = pose.pos {
@@ -162,7 +162,7 @@ fn capture_uuid(
     let Some(profile) = world.get::<GameProfile>(player) else {
         return Ok(None);
     };
-    mcrs_minecraft_nbt::tag_serializer::to_nbt_tag(&Ints(uuid_to_int_array(profile.id)))
+    mcrs_minecraft_nbt_serde::tag_serializer::to_nbt_tag(&Ints(uuid_to_int_array(profile.id)))
         .map(Some)
         .map_err(|source| PersistedError::Encode {
             key: "UUID",
@@ -171,7 +171,7 @@ fn capture_uuid(
 }
 
 fn apply_uuid(_: &mut World, _: Entity, tag: &NbtTag) -> Result<(), PersistedError> {
-    mcrs_minecraft_nbt::tag_deserializer::from_tag::<Ints<4>>(tag.clone())
+    mcrs_minecraft_nbt_serde::tag_deserializer::from_tag::<Ints<4>>(tag.clone())
         .map(drop)
         .map_err(|source| PersistedError::Decode {
             key: "UUID",
@@ -204,7 +204,7 @@ fn capture_vitals(
     let Some(vitals) = world.get::<Vitals>(player) else {
         return Ok(None);
     };
-    mcrs_minecraft_nbt::tag_serializer::to_nbt_tag(&SavedVitals {
+    mcrs_minecraft_nbt_serde::tag_serializer::to_nbt_tag(&SavedVitals {
         health: Some(vitals.health),
         absorption: vitals.absorption,
         hurt_time: i16::from(vitals.hurt_time),
@@ -218,12 +218,10 @@ fn capture_vitals(
 }
 
 fn apply_vitals(world: &mut World, player: Entity, tag: &NbtTag) -> Result<(), PersistedError> {
-    let saved: SavedVitals =
-        mcrs_minecraft_nbt::tag_deserializer::from_tag(tag.clone()).map_err(|source| {
-            PersistedError::Decode {
-                key: HEALTH_KEY,
-                source,
-            }
+    let saved: SavedVitals = mcrs_minecraft_nbt_serde::tag_deserializer::from_tag(tag.clone())
+        .map_err(|source| PersistedError::Decode {
+            key: HEALTH_KEY,
+            source,
         })?;
     let max_health = max_health(world.get::<AttributeInstances>(player));
     let mut vitals = world
@@ -356,7 +354,7 @@ fn capture_abilities(
         Some(read) if read.mode == Some(mode.0) => read_abilities.mayfly || derived.may_fly,
         _ => derived.may_fly,
     };
-    mcrs_minecraft_nbt::tag_serializer::to_nbt_tag(&Abilities {
+    mcrs_minecraft_nbt_serde::tag_serializer::to_nbt_tag(&Abilities {
         invulnerable: derived.invulnerable,
         flying: derived.flying,
         mayfly,
@@ -373,7 +371,7 @@ fn capture_abilities(
 }
 
 fn apply_abilities(world: &mut World, player: Entity, tag: &NbtTag) -> Result<(), PersistedError> {
-    let abilities: Abilities = mcrs_minecraft_nbt::tag_deserializer::from_tag(tag.clone())
+    let abilities: Abilities = mcrs_minecraft_nbt_serde::tag_deserializer::from_tag(tag.clone())
         .map_err(|source| PersistedError::Decode {
             key: ABILITIES_KEY,
             source,

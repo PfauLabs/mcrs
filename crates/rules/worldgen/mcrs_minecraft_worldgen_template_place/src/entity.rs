@@ -5,8 +5,9 @@ use std::io::Cursor;
 use glam::{DVec3, IVec3};
 use mcrs_minecraft_core::{Direction, Mirror, Rotation};
 use mcrs_minecraft_entity::villager::VillagerData;
+use mcrs_minecraft_nbt::Nbt;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::{Nbt, nbt_int_array};
+use mcrs_minecraft_nbt_serde::nbt_int_array;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
@@ -16,7 +17,7 @@ use mcrs_minecraft_worldgen_structure::spawn_condition::{SpawnContext, VariantTa
 use mcrs_voxel::{BlockPos, ColumnPos};
 use serde::{Deserialize, Serialize};
 
-use mcrs_minecraft_nbt::nbt_flag;
+use mcrs_minecraft_nbt_serde::nbt_flag;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct GeneratedEntity {
@@ -167,7 +168,7 @@ impl GeneratedEntity {
 
     pub fn from_compound(compound: &NbtCompound) -> Result<Self, mcrs_minecraft_nbt::Error> {
         let bytes = Nbt::new(String::new(), compound.clone()).write_unnamed()?;
-        mcrs_minecraft_nbt::from_bytes_unnamed(Cursor::new(bytes))
+        mcrs_minecraft_nbt_serde::from_bytes_unnamed(Cursor::new(bytes))
     }
 
     pub fn from_template(
@@ -554,7 +555,7 @@ pub fn drowned(
 mod tests {
     use super::*;
     use fixedbitset::FixedBitSet;
-    use mcrs_minecraft_nbt::to_nbt_compound;
+    use mcrs_minecraft_nbt_serde::to_nbt_compound;
     use mcrs_minecraft_registries::{KeySet, Named};
     use mcrs_minecraft_resource::TagKeyBuf;
     use mcrs_minecraft_resource::rl;

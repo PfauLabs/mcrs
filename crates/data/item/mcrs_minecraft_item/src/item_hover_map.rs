@@ -1,5 +1,5 @@
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_nbt::{from_tag, to_nbt_tag};
+use mcrs_minecraft_nbt_serde::{from_tag, to_nbt_tag};
 use mcrs_minecraft_registries::{Named, ResolveError};
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_text::{ItemHover, TextMap};

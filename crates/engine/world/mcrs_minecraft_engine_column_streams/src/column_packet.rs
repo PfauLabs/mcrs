@@ -7,7 +7,7 @@ use mcrs_minecraft_block_entity::GeneratedBlockEntity;
 use mcrs_minecraft_heightmap::{
     ColumnHeightmapSet, MotionHeightmap, NoLeavesHeightmap, SurfaceHeightmap,
 };
-use mcrs_minecraft_nbt::to_nbt_compound;
+use mcrs_minecraft_nbt_serde::to_nbt_compound;
 use mcrs_minecraft_protocol::{Packet, VarInt};
 use mcrs_minecraft_protocol_game::ColumnPos;
 use mcrs_minecraft_protocol_game::chunk::{

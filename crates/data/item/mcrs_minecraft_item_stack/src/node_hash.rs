@@ -6,7 +6,7 @@
     )
 )]
 
-use mcrs_minecraft_nbt::ArrayKind;
+use mcrs_minecraft_nbt_serde::ArrayKind;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct NodeHash(u32);

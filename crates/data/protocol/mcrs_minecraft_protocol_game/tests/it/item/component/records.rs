@@ -34,7 +34,7 @@ static GOLDEN: LazyLock<HashMap<&'static str, Row>> = LazyLock::new(|| {
 
 fn our_nbt(value: &ItemComponentValue) -> Vec<u8> {
     let mut out = Vec::new();
-    mcrs_minecraft_nbt::to_bytes_unnamed(&named(value), &mut out).unwrap();
+    mcrs_minecraft_nbt_serde::to_bytes_unnamed(&named(value), &mut out).unwrap();
     out
 }
 

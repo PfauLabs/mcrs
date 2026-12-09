@@ -2,11 +2,11 @@ use std::io::Write;
 
 use serde::Serialize;
 
-use crate::Error;
-use crate::encoding::{BigEndian, NbtEncoding};
-use crate::nbt_tag::NbtTag;
 use crate::tag_serializer::to_nbt_tag;
-use crate::write_adaptor::WriteAdaptor;
+use mcrs_minecraft_nbt::Error;
+use mcrs_minecraft_nbt::encoding::{BigEndian, NbtEncoding};
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::write_adaptor::WriteAdaptor;
 
 pub type Result<T> = std::result::Result<T, Error>;
 

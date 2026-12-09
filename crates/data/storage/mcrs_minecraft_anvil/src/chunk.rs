@@ -6,7 +6,7 @@ use std::io::Cursor;
 use mcrs_minecraft_chunk::section::{Biomes, Blocks, NoiseBiomes};
 use mcrs_minecraft_chunk::{PackedArray, PalettedContainer, RemapError, SectionKind, VoxelId};
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::{ArrayKind, ArrayVisitor};
+use mcrs_minecraft_nbt_serde::{ArrayKind, ArrayVisitor};
 use serde::de::IgnoredAny;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
@@ -196,7 +196,7 @@ struct RawChunkVersion {
 }
 
 fn wrong_version(nbt: &[u8]) -> Option<ChunkError> {
-    let raw: RawChunkVersion = mcrs_minecraft_nbt::from_bytes(Cursor::new(nbt)).ok()?;
+    let raw: RawChunkVersion = mcrs_minecraft_nbt_serde::from_bytes(Cursor::new(nbt)).ok()?;
     match raw.data_version {
         None => Some(ChunkError::MissingDataVersion {
             expected: VERSION.world_version,
@@ -222,7 +222,7 @@ pub(crate) fn parse_column(
     blocks: &impl PaletteLookup<VoxelId>,
     biomes: &impl PaletteLookup<u8>,
 ) -> Result<Option<Chunk>, ChunkError> {
-    let raw: RawChunk<'static> = match mcrs_minecraft_nbt::from_bytes(Cursor::new(nbt)) {
+    let raw: RawChunk<'static> = match mcrs_minecraft_nbt_serde::from_bytes(Cursor::new(nbt)) {
         Ok(raw) => raw,
         Err(err) => return Err(wrong_version(nbt).unwrap_or_else(|| err.into())),
     };
@@ -409,7 +409,7 @@ pub(crate) struct PackedData(pub(crate) Box<[i64]>);
 
 impl Serialize for PackedData {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        mcrs_minecraft_nbt::nbt_long_array(&*self.0, serializer)
+        mcrs_minecraft_nbt_serde::nbt_long_array(&*self.0, serializer)
     }
 }
 
@@ -444,14 +444,14 @@ fn packed_data<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<Pack
         }
     }
 
-    mcrs_minecraft_nbt::nbt_array(deserializer, Storage)
+    mcrs_minecraft_nbt_serde::nbt_array(deserializer, Storage)
 }
 
 pub(crate) struct RawLight(pub(crate) Vec<u8>);
 
 impl Serialize for RawLight {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        mcrs_minecraft_nbt::nbt_byte_array(&self.0, serializer)
+        mcrs_minecraft_nbt_serde::nbt_byte_array(&self.0, serializer)
     }
 }
 
@@ -471,7 +471,7 @@ fn light_bytes<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<RawL
         }
     }
 
-    mcrs_minecraft_nbt::nbt_array(deserializer, Bytes)
+    mcrs_minecraft_nbt_serde::nbt_array(deserializer, Bytes)
 }
 
 fn light(bytes: Vec<u8>, y: i8, field: &'static str) -> Result<Light, ChunkError> {

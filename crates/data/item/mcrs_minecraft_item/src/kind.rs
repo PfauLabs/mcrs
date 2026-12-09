@@ -317,7 +317,7 @@ macro_rules! value_wire {
             fn encode(&self, w: impl Write) -> Result<()> {
                 match self {
                     $(Self::$ty(value) => if_nbt_wire!([$($flag),*] {
-                        mcrs_minecraft_nbt::encode_wire(value, w)
+                        mcrs_minecraft_nbt_serde::encode_wire(value, w)
                     } {
                         value.encode(w)
                     }),)*
@@ -331,7 +331,7 @@ macro_rules! value_wire {
         ) -> Result<ItemComponentValue<Wire>> {
             Ok(match kind {
                 $(DataComponentType::$kind => ItemComponentValue::$ty(if_nbt_wire!([$($flag),*] {
-                    mcrs_minecraft_nbt::decode_wire(r)?
+                    mcrs_minecraft_nbt_serde::decode_wire(r)?
                 } {
                     Decode::decode(r)?
                 })),)*

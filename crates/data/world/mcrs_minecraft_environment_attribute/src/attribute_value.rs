@@ -125,7 +125,7 @@ pub fn default_value(attribute: EnvironmentAttribute) -> AttributeValue {
 }
 
 fn decode<T: DeserializeOwned>(tag: &NbtTag) -> Result<T, String> {
-    mcrs_minecraft_nbt::from_tag(tag.clone()).map_err(|error| error.to_string())
+    mcrs_minecraft_nbt_serde::from_tag(tag.clone()).map_err(|error| error.to_string())
 }
 
 fn boolean(tag: &NbtTag) -> Result<bool, String> {

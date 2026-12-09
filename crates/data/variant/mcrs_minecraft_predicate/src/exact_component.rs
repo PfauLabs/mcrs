@@ -1,7 +1,7 @@
 use mcrs_minecraft_item_component::Builtin;
 use mcrs_minecraft_item_stack::NameLookup;
 use mcrs_minecraft_item_stack::read_saved_component;
-use mcrs_minecraft_nbt::to_nbt_tag;
+use mcrs_minecraft_nbt_serde::to_nbt_tag;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_registries::Resolve;
 

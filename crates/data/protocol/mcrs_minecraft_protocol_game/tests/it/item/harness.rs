@@ -195,7 +195,7 @@ pub fn check_samples<T: Sample + ItemDataComponent + Into<ItemComponentValue>>()
             assert_eq!(persistent_json(&back), json, "JSON is stable for {kind:?}");
 
             let mut nbt = Vec::new();
-            mcrs_minecraft_nbt::to_bytes_unnamed(&named(&value), &mut nbt).expect("to nbt");
+            mcrs_minecraft_nbt_serde::to_bytes_unnamed(&named(&value), &mut nbt).expect("to nbt");
             let back = from_nbt(kind, &nbt);
             assert_eq!(back, value, "NBT round trip of {kind:?}");
             check_tag_widths(kind, &nbt, &sample.nbt_tags());
@@ -243,7 +243,8 @@ pub fn check_samples<T: Sample + ItemDataComponent + Into<ItemComponentValue>>()
 
 fn check_tag_widths(kind: DataComponentType, bytes: &[u8], expected: &[(&str, u8)]) {
     let root: NbtTag =
-        mcrs_minecraft_nbt::from_bytes_unnamed(&mut std::io::Cursor::new(bytes)).expect("nbt tree");
+        mcrs_minecraft_nbt_serde::from_bytes_unnamed(&mut std::io::Cursor::new(bytes))
+            .expect("nbt tree");
     for (path, id) in expected {
         let mut tag = &root;
         for key in path.split('.').filter(|key| !key.is_empty()) {
@@ -258,7 +259,7 @@ fn check_tag_widths(kind: DataComponentType, bytes: &[u8], expected: &[(&str, u8
 
 pub fn from_nbt(kind: DataComponentType, bytes: &[u8]) -> ItemComponentValue {
     let mut cursor = std::io::Cursor::new(bytes);
-    let mut d = mcrs_minecraft_nbt::deserializer::Deserializer::new(&mut cursor, false);
+    let mut d = mcrs_minecraft_nbt_serde::deserializer::Deserializer::new(&mut cursor, false);
     let value = ItemComponentValue::deserialize_value(kind, &mut d).expect("from nbt");
     assert_eq!(
         cursor.position() as usize,

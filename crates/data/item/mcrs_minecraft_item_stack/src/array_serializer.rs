@@ -1,4 +1,4 @@
-use mcrs_minecraft_nbt::ArrayKind;
+use mcrs_minecraft_nbt_serde::ArrayKind;
 use serde::Serialize;
 use serde::ser;
 use serde::ser::Impossible;

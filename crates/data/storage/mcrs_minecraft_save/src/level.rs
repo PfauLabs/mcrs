@@ -7,7 +7,7 @@ use mcrs_minecraft_codec::default_true;
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_game_rule::{GameRuleDefinition, GameRuleValueType};
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
-use mcrs_minecraft_nbt::nbt_int_array;
+use mcrs_minecraft_nbt_serde::nbt_int_array;
 use mcrs_minecraft_registries::{
     Named, Refs, Registries, Resolve, ResolveError, Resolved, registry_value,
 };
@@ -429,12 +429,13 @@ fn write_saved_data<T: Serialize>(path: &Path, data: T) -> Result<(), SaveError>
         data,
         data_version: VERSION.world_version,
     };
-    let bytes = mcrs_minecraft_nbt::nbt_compress::to_gzip_bytes_vec(&file).map_err(|source| {
-        SaveError::Nbt {
-            path: path.to_path_buf(),
-            source,
-        }
-    })?;
+    let bytes =
+        mcrs_minecraft_nbt_serde::nbt_compress::to_gzip_bytes_vec(&file).map_err(|source| {
+            SaveError::Nbt {
+                path: path.to_path_buf(),
+                source,
+            }
+        })?;
     crate::write_atomic(path, &bytes).map_err(io)
 }
 
@@ -500,9 +501,11 @@ fn read_bytes(path: &Path) -> Result<Vec<u8>, SaveError> {
 }
 
 pub(crate) fn decode<T: DeserializeOwned>(bytes: &[u8], path: &Path) -> Result<T, SaveError> {
-    mcrs_minecraft_nbt::nbt_compress::from_gzip_bytes(bytes).map_err(|source| SaveError::Nbt {
-        path: path.to_path_buf(),
-        source,
+    mcrs_minecraft_nbt_serde::nbt_compress::from_gzip_bytes(bytes).map_err(|source| {
+        SaveError::Nbt {
+            path: path.to_path_buf(),
+            source,
+        }
     })
 }
 
@@ -669,12 +672,13 @@ struct SavedDataFile<T> {
 }
 
 fn write_gzip_compound<T: Serialize>(path: &Path, data: T) -> Result<(), SaveError> {
-    let bytes = mcrs_minecraft_nbt::nbt_compress::to_gzip_bytes_vec(&data).map_err(|source| {
-        SaveError::Nbt {
-            path: path.to_path_buf(),
-            source,
-        }
-    })?;
+    let bytes =
+        mcrs_minecraft_nbt_serde::nbt_compress::to_gzip_bytes_vec(&data).map_err(|source| {
+            SaveError::Nbt {
+                path: path.to_path_buf(),
+                source,
+            }
+        })?;
     let io = |source| SaveError::Io {
         path: path.to_path_buf(),
         source,

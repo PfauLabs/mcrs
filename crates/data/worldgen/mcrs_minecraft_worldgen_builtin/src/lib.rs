@@ -12,7 +12,7 @@ pub use add_vanilla_worldgen::add_vanilla_worldgen;
 
 use mcrs_minecraft_biome_file::BiomeFile;
 use mcrs_minecraft_environment_attribute::AttributeError;
-use mcrs_minecraft_nbt::nbt_compress::to_gzip_bytes_vec;
+use mcrs_minecraft_nbt_serde::nbt_compress::to_gzip_bytes_vec;
 use mcrs_minecraft_noise::proto::NoiseParam;
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_resource::{InvalidResourceLocation, ResourceLocationBuf};

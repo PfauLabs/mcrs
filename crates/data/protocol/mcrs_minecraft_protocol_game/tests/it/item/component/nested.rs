@@ -48,7 +48,7 @@ fn nested_kinds_match_vanilla_in_every_form() {
         let from_vanilla_nbt = from_nbt(kind, &vanilla_nbt);
         assert_eq!(from_vanilla_nbt, value, "{} from vanilla nbt", case.name);
         let mut nbt = Vec::new();
-        mcrs_minecraft_nbt::to_bytes_unnamed(&named(&value), &mut nbt).unwrap();
+        mcrs_minecraft_nbt_serde::to_bytes_unnamed(&named(&value), &mut nbt).unwrap();
         assert_eq!(
             nbt_tree(&nbt),
             nbt_tree(&vanilla_nbt),

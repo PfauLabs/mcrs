@@ -2,7 +2,7 @@ use crate::item::harness::{decode_component, wire_kind};
 use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_item::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_nbt::tag_deserializer::TagDeserializer;
+use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
 use mcrs_minecraft_protocol::ErrorKind;
 use mcrs_minecraft_protocol_game::item::{
     AdditionalTradeCost, CreativeSlotLock, ItemComponentValue, MapPostProcessing,
@@ -87,7 +87,7 @@ fn kind(id: &str) -> DataComponentType {
 
 fn whole_nbt_tree(bytes: &[u8]) -> NbtTag {
     let mut cursor = Cursor::new(bytes);
-    let tree = mcrs_minecraft_nbt::from_bytes_unnamed(&mut cursor).unwrap();
+    let tree = mcrs_minecraft_nbt_serde::from_bytes_unnamed(&mut cursor).unwrap();
     assert_eq!(
         cursor.position(),
         u64::try_from(bytes.len()).unwrap(),
@@ -161,7 +161,7 @@ fn assert_saved_form_and_hash(
     }
 
     let mut nbt = Vec::new();
-    mcrs_minecraft_nbt::to_bytes_unnamed(&named(value), &mut nbt).unwrap();
+    mcrs_minecraft_nbt_serde::to_bytes_unnamed(&named(value), &mut nbt).unwrap();
     assert_eq!(
         nbt_tree(&nbt),
         nbt_tree(&hex(row.nbt.as_ref().unwrap())),
@@ -341,7 +341,7 @@ fn out_of_range_floats_are_refused_on_write_as_well() {
         let json = serde_json::to_string(value).unwrap_err().to_string();
         assert_eq!(json, message, "{value:?} to json");
         let mut nbt = Vec::new();
-        let error = mcrs_minecraft_nbt::to_bytes_unnamed(value, &mut nbt).unwrap_err();
+        let error = mcrs_minecraft_nbt_serde::to_bytes_unnamed(value, &mut nbt).unwrap_err();
         assert!(
             error.to_string().contains(message),
             "{value:?} to nbt: {error}"

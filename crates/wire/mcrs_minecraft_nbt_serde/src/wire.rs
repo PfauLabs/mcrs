@@ -2,7 +2,7 @@ use std::io::{Cursor, Write};
 
 use mcrs_minecraft_wire::{Error, ErrorKind, Result};
 
-use crate::wire::rest_after;
+use mcrs_minecraft_nbt::rest_after;
 
 pub fn encode_wire<T: serde::Serialize>(value: &T, w: impl Write) -> Result<()> {
     crate::to_bytes_unnamed(value, w).map_err(Error::other)
@@ -16,7 +16,7 @@ pub fn read_wire<T>(
 ) -> Result<T> {
     match r.first() {
         None => return Err(ErrorKind::UnexpectedEnd.into()),
-        Some(&crate::END_ID) => {
+        Some(&mcrs_minecraft_nbt::END_ID) => {
             return Err(Error::invalid("a network NBT tag must not be TAG_End"));
         }
         Some(_) => {}

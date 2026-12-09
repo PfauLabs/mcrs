@@ -69,6 +69,7 @@ mcrs_minecraft_registry_catalog.workspace = true
 mcrs_minecraft_banner_pattern = { workspace = true, features = ["registry"] }
 mcrs_test_alloc.workspace = true
 mcrs_minecraft_enchantment_key.workspace = true
+mcrs_minecraft_nbt_serde.workspace = true
 
 [[bench]]
 name = "frame"

@@ -1,6 +1,8 @@
 use serde::de;
 
-use crate::{NBT_ARRAY_TAG, NBT_BYTE_ARRAY_TAG, NBT_INT_ARRAY_TAG, NBT_LONG_ARRAY_TAG};
+use mcrs_minecraft_nbt::{
+    NBT_ARRAY_TAG, NBT_BYTE_ARRAY_TAG, NBT_INT_ARRAY_TAG, NBT_LONG_ARRAY_TAG,
+};
 
 macro_rules! impl_array {
     ($name:ident, $variant:expr) => {

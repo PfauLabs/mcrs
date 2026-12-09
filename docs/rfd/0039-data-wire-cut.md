@@ -570,6 +570,7 @@ The boundary changes these items of `nbt`.
 | `read_array_length` of the reader | becomes public and takes the element kind | `value_charge` then stays private |
 | The probe for a wrapped list element in `deserializer.rs` | moves to `nbt_tag.rs` as a function of the binary form, and is public | the saved point and the rewind of the budget then stay private |
 | `deserialize_root` | stays crate-private | only the codec impls of `nbt` call it |
+| `rest_after` of `wire.rs` | becomes public beside `split_wire` in step 9 | the codec impls of `nbt` and `read_wire` of `nbt_serde` read it, and `nbt` is the lowest crate that sees both |
 
 No other item becomes public. A need for one more public item stops step 8.
 

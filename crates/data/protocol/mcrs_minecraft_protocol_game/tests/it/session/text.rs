@@ -1,7 +1,7 @@
 use mcrs_minecraft_fixtures::fixture;
 use std::io::Cursor;
 
-use mcrs_minecraft_nbt::{from_bytes_unnamed, to_bytes_unnamed};
+use mcrs_minecraft_nbt_serde::{from_bytes_unnamed, to_bytes_unnamed};
 use mcrs_minecraft_resource::{ResourceKeyBuf, rl};
 
 use std::str::FromStr;

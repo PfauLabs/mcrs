@@ -6,7 +6,7 @@ use crate::nbt_read_helper::NbtReadHelper;
 use crate::nbt_tag::{NbtCompound, NbtTag};
 use crate::write_adaptor::WriteAdaptor;
 
-pub(crate) fn rest_after(r: &[u8], position: u64) -> Result<&[u8]> {
+pub fn rest_after(r: &[u8], position: u64) -> Result<&[u8]> {
     usize::try_from(position)
         .ok()
         .and_then(|position| r.get(position..))

@@ -63,7 +63,7 @@ fn every_persistent_sample_matches_vanilla_in_json_nbt_hash_and_wire() {
         assert_eq!(from_json(kind, &fields["json"]), value, "{label} reparse");
 
         let mut nbt = Vec::new();
-        mcrs_minecraft_nbt::to_bytes_unnamed(&named(&value), &mut nbt).unwrap();
+        mcrs_minecraft_nbt_serde::to_bytes_unnamed(&named(&value), &mut nbt).unwrap();
         assert_eq!(
             nbt_tree(&nbt),
             nbt_tree(&hex(&fields["nbt"])),
@@ -235,7 +235,8 @@ fn lenient_range_reads_any_nbt_number_and_no_json_non_number() {
         .child_tags
         .push(("sound_id".into(), NbtTag::String("mcrs:custom".into())));
     compound.child_tags.push(("range".into(), NbtTag::Byte(1)));
-    let event: SoundEventValue = mcrs_minecraft_nbt::from_tag(NbtTag::Compound(compound)).unwrap();
+    let event: SoundEventValue =
+        mcrs_minecraft_nbt_serde::from_tag(NbtTag::Compound(compound)).unwrap();
     assert_eq!(event.range, SoundRange(Some(1.0)));
     for input in [
         r#"{"sound_id":"mcrs:custom","range":false}"#,

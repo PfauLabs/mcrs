@@ -62,7 +62,7 @@ impl<'a> WantedElement<'a> {
                         let mut parsed = Vec::with_capacity(compounds.len());
                         for compound in compounds {
                             parsed.push(
-                                mcrs_minecraft_nbt::from_tag::<StructureProcessor>(
+                                mcrs_minecraft_nbt_serde::from_tag::<StructureProcessor>(
                                     NbtTag::Compound(compound.clone()),
                                 )
                                 .map_err(|error| E::custom(format!("`processors`: {error}")))?,
@@ -202,7 +202,9 @@ impl PieceContext<'_> {
                     Holder::Inline(list) => SavedProcessors::Inline(
                         processor_list(list)
                             .iter()
-                            .map(|processor| mcrs_minecraft_nbt::to_nbt_compound(processor).ok())
+                            .map(|processor| {
+                                mcrs_minecraft_nbt_serde::to_nbt_compound(processor).ok()
+                            })
                             .collect::<Option<_>>()?,
                     ),
                 };

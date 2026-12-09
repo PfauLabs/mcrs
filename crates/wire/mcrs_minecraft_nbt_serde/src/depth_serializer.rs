@@ -5,18 +5,18 @@ use serde::Serialize;
 use serde::ser;
 use serde::ser::Impossible;
 
-use crate::BYTE_ARRAY_ID;
-use crate::BYTE_ID;
-use crate::COMPOUND_ID;
-use crate::DOUBLE_ID;
-use crate::END_ID;
-use crate::FLOAT_ID;
-use crate::INT_ID;
-use crate::LIST_ID;
-use crate::LONG_ID;
-use crate::NBT_ARRAY_TAG;
-use crate::SHORT_ID;
-use crate::STRING_ID;
+use mcrs_minecraft_nbt::BYTE_ARRAY_ID;
+use mcrs_minecraft_nbt::BYTE_ID;
+use mcrs_minecraft_nbt::COMPOUND_ID;
+use mcrs_minecraft_nbt::DOUBLE_ID;
+use mcrs_minecraft_nbt::END_ID;
+use mcrs_minecraft_nbt::FLOAT_ID;
+use mcrs_minecraft_nbt::INT_ID;
+use mcrs_minecraft_nbt::LIST_ID;
+use mcrs_minecraft_nbt::LONG_ID;
+use mcrs_minecraft_nbt::NBT_ARRAY_TAG;
+use mcrs_minecraft_nbt::SHORT_ID;
+use mcrs_minecraft_nbt::STRING_ID;
 
 #[must_use]
 pub fn depth_of<T: Serialize + ?Sized>(value: &T, budget: u32) -> Option<u32> {

@@ -152,7 +152,7 @@ fn persistent_round_trips(value: &ItemComponentValue) {
     );
 
     let mut nbt = Vec::new();
-    mcrs_minecraft_nbt::to_bytes_unnamed(&named(value), &mut nbt)
+    mcrs_minecraft_nbt_serde::to_bytes_unnamed(&named(value), &mut nbt)
         .unwrap_or_else(|e| panic!("{kind:?}: to NBT {value:?}: {e}"));
     assert_eq!(&from_nbt(kind, &nbt), value, "{kind:?}: NBT round trip");
 }
@@ -219,9 +219,9 @@ fn random_stacks_round_trip_on_the_wire_and_in_json_and_nbt() {
         assert_eq!(json_of(&back), json, "template JSON is stable");
 
         let mut nbt = Vec::new();
-        mcrs_minecraft_nbt::to_bytes_unnamed(&named(&template.0), &mut nbt).unwrap();
+        mcrs_minecraft_nbt_serde::to_bytes_unnamed(&named(&template.0), &mut nbt).unwrap();
         let back: ItemStackValue<Named> =
-            mcrs_minecraft_nbt::from_bytes_unnamed(std::io::Cursor::new(&nbt))
+            mcrs_minecraft_nbt_serde::from_bytes_unnamed(std::io::Cursor::new(&nbt))
                 .unwrap_or_else(|e| panic!("stack from NBT {nbt:02x?} of {template:?}: {e}"));
         assert_eq!(
             resolved::<ItemStackValue>(back).unwrap(),

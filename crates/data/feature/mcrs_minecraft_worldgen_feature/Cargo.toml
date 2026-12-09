@@ -31,6 +31,7 @@ mcrs_minecraft_chunk.workspace = true
 mcrs_minecraft_codec.workspace = true
 mcrs_minecraft_core.workspace = true
 mcrs_minecraft_nbt.workspace = true
+mcrs_minecraft_nbt_serde.workspace = true
 mcrs_minecraft_random.workspace = true
 mcrs_minecraft_volume.workspace = true
 mcrs_minecraft_scheduled_tick.workspace = true

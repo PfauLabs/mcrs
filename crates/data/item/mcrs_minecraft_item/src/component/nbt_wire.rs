@@ -139,13 +139,13 @@ macro_rules! nbt_wire {
     ($($ty:ident),* $(,)?) => {$(
         impl mcrs_minecraft_wire::Encode for $ty {
             fn encode(&self, w: impl Write) -> Result<()> {
-                mcrs_minecraft_nbt::encode_wire(self, w)
+                mcrs_minecraft_nbt_serde::encode_wire(self, w)
             }
         }
 
         impl mcrs_minecraft_wire::Decode<'_> for $ty {
             fn decode(r: &mut &[u8]) -> Result<Self> {
-                mcrs_minecraft_nbt::decode_wire(r)
+                mcrs_minecraft_nbt_serde::decode_wire(r)
             }
         }
     )*};

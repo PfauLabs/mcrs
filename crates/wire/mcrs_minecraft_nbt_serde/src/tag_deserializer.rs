@@ -3,13 +3,15 @@ use serde::de::{self, DeserializeSeed, IntoDeserializer, Visitor};
 use serde::{Deserialize, forward_to_deserialize_any};
 use std::convert::identity;
 
-use crate::nbt_tag::NbtTag;
-use crate::{Error, NBT_ARRAY_TAG, NBT_BYTE_ARRAY_TAG, NBT_INT_ARRAY_TAG, NBT_LONG_ARRAY_TAG};
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::{
+    Error, NBT_ARRAY_TAG, NBT_BYTE_ARRAY_TAG, NBT_INT_ARRAY_TAG, NBT_LONG_ARRAY_TAG,
+};
 
 pub type Result<T> = std::result::Result<T, Error>;
 
 pub fn from_tag<'de, T: Deserialize<'de>>(tag: NbtTag) -> Result<T> {
-    let _binary = crate::BinaryReadGuard::enter();
+    let _binary = mcrs_minecraft_nbt::BinaryReadGuard::enter();
     T::deserialize(TagDeserializer(tag))
 }
 
@@ -243,8 +245,8 @@ mod test {
     use serde::{Deserialize, Serialize};
 
     use super::from_tag;
-    use crate::nbt_tag::{NbtCompound, NbtTag};
     use crate::{nbt_byte_array, nbt_int_array, nbt_long_array, to_nbt_compound};
+    use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 
     #[derive(Serialize, Deserialize, PartialEq, Debug)]
     struct Value {

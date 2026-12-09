@@ -168,7 +168,7 @@ fn chunk_of(
         .block_entities
         .iter()
         .filter(|entity| rows.contains(&(entity.position().y >> 4)))
-        .map(mcrs_minecraft_nbt::to_nbt_compound)
+        .map(mcrs_minecraft_nbt_serde::to_nbt_compound)
         .collect::<Result<Vec<_>, _>>()?;
     Ok(Chunk {
         pos,

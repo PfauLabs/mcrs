@@ -79,7 +79,7 @@ mod tests {
     }
 
     fn probe(size: i32) -> NbtTag {
-        mcrs_minecraft_nbt::to_nbt_tag(&Probe { size }).unwrap()
+        mcrs_minecraft_nbt_serde::to_nbt_tag(&Probe { size }).unwrap()
     }
 
     fn body<P: Encode>(packet: &P) -> bytes::Bytes {

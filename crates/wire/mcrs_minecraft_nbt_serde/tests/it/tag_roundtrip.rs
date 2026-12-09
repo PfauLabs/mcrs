@@ -2,13 +2,13 @@ use std::io::Cursor;
 
 use mcrs_minecraft_nbt::Error;
 use mcrs_minecraft_nbt::Nbt;
-use mcrs_minecraft_nbt::deserializer::from_bytes;
-use mcrs_minecraft_nbt::nbt_byte_array;
-use mcrs_minecraft_nbt::nbt_int_array;
-use mcrs_minecraft_nbt::nbt_long_array;
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
-use mcrs_minecraft_nbt::serializer::to_bytes;
-use mcrs_minecraft_nbt::{deserializer::from_bytes_unnamed, serializer::to_bytes_unnamed};
+use mcrs_minecraft_nbt_serde::deserializer::from_bytes;
+use mcrs_minecraft_nbt_serde::nbt_byte_array;
+use mcrs_minecraft_nbt_serde::nbt_int_array;
+use mcrs_minecraft_nbt_serde::nbt_long_array;
+use mcrs_minecraft_nbt_serde::serializer::to_bytes;
+use mcrs_minecraft_nbt_serde::{deserializer::from_bytes_unnamed, serializer::to_bytes_unnamed};
 use serde::{Deserialize, Serialize};
 
 #[test]
@@ -135,7 +135,7 @@ fn gunzip(bytes: &[u8]) -> Vec<u8> {
 
 #[test]
 fn a_struct_is_written_as_the_pinned_bytes_and_read_back_from_them() {
-    use mcrs_minecraft_nbt::nbt_compress::{
+    use mcrs_minecraft_nbt_serde::nbt_compress::{
         from_gzip_bytes, read_gzip_compound_tag, to_gzip_bytes_vec,
         write_gzip_compound_tag_to_bytes,
     };
@@ -270,7 +270,7 @@ fn a_mixed_list_writes_and_reads_like_vanilla() {
     let read: NbtCompound = from_bytes_unnamed(Cursor::new(&bytes)).unwrap();
     assert_eq!(read.get("l"), Some(&list));
     assert_eq!(
-        mcrs_minecraft_nbt::to_nbt_compound(&value)
+        mcrs_minecraft_nbt_serde::to_nbt_compound(&value)
             .unwrap()
             .get("l"),
         Some(&list)
@@ -356,7 +356,7 @@ fn json_numbers_are_typed_like_json_ops() {
     let nbt_long: NbtTag = from_bytes_unnamed(Cursor::new(unhex("040000000000000001"))).unwrap();
     assert_eq!(nbt_long, NbtTag::Long(1));
     assert_eq!(
-        mcrs_minecraft_nbt::from_tag::<NbtTag>(NbtTag::Double(1.0)).unwrap(),
+        mcrs_minecraft_nbt_serde::from_tag::<NbtTag>(NbtTag::Double(1.0)).unwrap(),
         NbtTag::Double(1.0)
     );
 }
@@ -381,7 +381,7 @@ fn a_struct_reads_five_field_types_from_other_numeric_tags() {
     let bytes = Nbt::new(String::new(), root.clone()).write().unwrap();
 
     let streamed: Fields = from_bytes(Cursor::new(bytes)).unwrap();
-    let in_memory: Fields = mcrs_minecraft_nbt::from_tag(NbtTag::Compound(root)).unwrap();
+    let in_memory: Fields = mcrs_minecraft_nbt_serde::from_tag(NbtTag::Compound(root)).unwrap();
     assert_eq!(
         streamed,
         Fields {
@@ -447,7 +447,10 @@ fn a_compound_keeps_its_array_tags_through_serde() {
 
     let read: NbtCompound = from_bytes(Cursor::new(bytes.clone())).unwrap();
     assert_eq!(read, root);
-    assert_eq!(mcrs_minecraft_nbt::to_nbt_compound(&read).unwrap(), root);
+    assert_eq!(
+        mcrs_minecraft_nbt_serde::to_nbt_compound(&read).unwrap(),
+        root
+    );
 
     let mut written = Vec::new();
     to_bytes(&root, &mut written).unwrap();
@@ -486,7 +489,10 @@ fn a_list_of_arrays_keeps_its_array_tags_through_serde() {
 
     let read: NbtCompound = from_bytes(Cursor::new(bytes)).unwrap();
     assert_eq!(read, root);
-    assert_eq!(mcrs_minecraft_nbt::to_nbt_compound(&read).unwrap(), root);
+    assert_eq!(
+        mcrs_minecraft_nbt_serde::to_nbt_compound(&read).unwrap(),
+        root
+    );
 }
 
 #[test]
@@ -506,7 +512,7 @@ fn a_struct_holding_a_compound_keeps_its_array_tags() {
 
     let read: Holder = from_bytes(Cursor::new(bytes)).unwrap();
     assert_eq!(read, value);
-    let in_memory = mcrs_minecraft_nbt::to_nbt_compound(&read).unwrap();
+    let in_memory = mcrs_minecraft_nbt_serde::to_nbt_compound(&read).unwrap();
     assert_eq!(in_memory.get("nbt"), Some(&NbtTag::Compound(value.nbt)));
 }
 
@@ -542,9 +548,9 @@ fn a_buffered_tag_keeps_its_binary_widths() {
         from_bytes_unnamed::<Tagged>(Cursor::new(&bytes)).unwrap(),
         value
     );
-    let tag = mcrs_minecraft_nbt::to_nbt_compound(&value).unwrap();
+    let tag = mcrs_minecraft_nbt_serde::to_nbt_compound(&value).unwrap();
     assert_eq!(
-        mcrs_minecraft_nbt::from_tag::<Tagged>(NbtTag::Compound(tag)).unwrap(),
+        mcrs_minecraft_nbt_serde::from_tag::<Tagged>(NbtTag::Compound(tag)).unwrap(),
         value
     );
 

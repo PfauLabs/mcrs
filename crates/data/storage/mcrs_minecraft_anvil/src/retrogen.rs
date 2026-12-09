@@ -15,7 +15,7 @@ pub struct RetroGen {
         default,
         deserialize_with = "missing_bedrock",
         skip_serializing_if = "Vec::is_empty",
-        serialize_with = "mcrs_minecraft_nbt::nbt_long_array"
+        serialize_with = "mcrs_minecraft_nbt_serde::nbt_long_array"
     )]
     pub missing_bedrock: Vec<i64>,
 }

@@ -47,6 +47,7 @@ mcrs_minecraft_banner_pattern = { workspace = true, features = ["registry"] }
 mcrs_minecraft_map_decoration.workspace = true
 mcrs_minecraft_codec.workspace = true
 mcrs_minecraft_nbt.workspace = true
+mcrs_minecraft_nbt_serde.workspace = true
 mcrs_minecraft_snbt.workspace = true
 mcrs_minecraft_profile.workspace = true
 mcrs_minecraft_text.workspace = true

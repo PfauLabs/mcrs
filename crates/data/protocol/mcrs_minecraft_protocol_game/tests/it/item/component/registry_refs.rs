@@ -121,7 +121,7 @@ fn every_golden_sample_matches_vanilla() {
                 );
 
                 let mut our_nbt = Vec::new();
-                mcrs_minecraft_nbt::to_bytes_unnamed(&named(&value), &mut our_nbt).unwrap();
+                mcrs_minecraft_nbt_serde::to_bytes_unnamed(&named(&value), &mut our_nbt).unwrap();
                 assert_eq!(nbt_tree(&our_nbt), nbt_tree(nbt), "{kind:?} {input}: NBT");
 
                 let mut our_wire = Vec::new();
@@ -310,10 +310,10 @@ fn wire_enchantment_levels_follow_the_constructor_not_the_codec() {
 
 fn from_tag(kind: DataComponentType, tag: NbtTag) -> Result<String, String> {
     let mut bytes = Vec::new();
-    mcrs_minecraft_nbt::to_bytes_unnamed(&tag, &mut bytes).unwrap();
+    mcrs_minecraft_nbt_serde::to_bytes_unnamed(&tag, &mut bytes).unwrap();
     let mut cursor = std::io::Cursor::new(&bytes[..]);
     let value = {
-        let mut d = mcrs_minecraft_nbt::deserializer::Deserializer::new(&mut cursor, false);
+        let mut d = mcrs_minecraft_nbt_serde::deserializer::Deserializer::new(&mut cursor, false);
         ItemComponentValue::deserialize_value(kind, &mut d).map_err(|e| e.to_string())?
     };
     resolved(value).map(|value| persistent_json(&value))
@@ -444,7 +444,7 @@ fn a_negative_zero_from_the_wire_reloads_from_its_own_save() {
         decode_component(DataComponentType::MobVisibility, &lookup, &mut &wire[..]).unwrap();
     assert!(persistent_json(&value).ends_with(r#""visibility":-0.0}"#));
     let mut nbt = Vec::new();
-    mcrs_minecraft_nbt::to_bytes_unnamed(&named(&value), &mut nbt).unwrap();
+    mcrs_minecraft_nbt_serde::to_bytes_unnamed(&named(&value), &mut nbt).unwrap();
     assert!(nbt.ends_with(&[0x00, 0x00, 0x00, 0x00, 0x00]));
     let reloaded = from_nbt(DataComponentType::MobVisibility, &nbt);
     assert!(persistent_json(&reloaded).ends_with(r#""visibility":0.0}"#));
@@ -474,7 +474,7 @@ fn non_finite_floats_cross_the_wire() {
         assert_eq!(encoded, wire, "{kind:?}");
     }
     let mut nbt = Vec::new();
-    mcrs_minecraft_nbt::to_bytes_unnamed(
+    mcrs_minecraft_nbt_serde::to_bytes_unnamed(
         &named(
             &try_from_json(
                 DataComponentType::Tool,

@@ -18,6 +18,7 @@ icu_properties = { version = "2.1.2", default-features = false, features = ["com
 mcrs_minecraft_environment.workspace = true
 mcrs_minecraft_game_rule.workspace = true
 mcrs_minecraft_nbt.workspace = true
+mcrs_minecraft_nbt_serde.workspace = true
 mcrs_minecraft_registries.workspace = true
 mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_world_preset.workspace = true

@@ -30,5 +30,5 @@ pub fn sorted(tag: NbtTag) -> NbtTag {
 }
 
 pub fn nbt_tree(bytes: &[u8]) -> NbtTag {
-    sorted(mcrs_minecraft_nbt::from_bytes_unnamed(&mut std::io::Cursor::new(bytes)).unwrap())
+    sorted(mcrs_minecraft_nbt_serde::from_bytes_unnamed(&mut std::io::Cursor::new(bytes)).unwrap())
 }

@@ -23,7 +23,7 @@ fn a_start_with_only_its_pieces_reads_zero_counts_and_writes_every_key() {
 
     let written = write_chunk(&chunk, -4, &blocks, &biomes).unwrap();
     let saved: NbtCompound =
-        mcrs_minecraft_nbt::from_bytes(std::io::Cursor::new(&written[..])).unwrap();
+        mcrs_minecraft_nbt_serde::from_bytes(std::io::Cursor::new(&written[..])).unwrap();
     let start = saved
         .get_compound("structures")
         .and_then(|structures| structures.get_compound("starts"))

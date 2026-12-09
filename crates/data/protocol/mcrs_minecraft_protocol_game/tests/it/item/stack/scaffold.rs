@@ -87,10 +87,10 @@ fn a_patch_reads_and_writes_the_vanilla_map() {
 fn a_patch_survives_nbt() {
     let patch = patch();
     let mut bytes = Vec::new();
-    mcrs_minecraft_nbt::to_bytes_unnamed(&named(&patch), &mut bytes).unwrap();
+    mcrs_minecraft_nbt_serde::to_bytes_unnamed(&named(&patch), &mut bytes).unwrap();
     assert_eq!(bytes[0], mcrs_minecraft_nbt::COMPOUND_ID);
     let back: ComponentPatch<Named> =
-        mcrs_minecraft_nbt::from_bytes_unnamed(std::io::Cursor::new(&bytes)).unwrap();
+        mcrs_minecraft_nbt_serde::from_bytes_unnamed(std::io::Cursor::new(&bytes)).unwrap();
     assert_eq!(resolved::<ComponentPatch>(back).unwrap(), patch);
 }
 
@@ -477,9 +477,9 @@ fn identifiers_read_with_the_default_namespace_everywhere() {
         ResolvableInt::Constant(5)
     );
     assert_eq!(
-        mcrs_minecraft_nbt::from_tag::<ResolvableFloat>(mcrs_minecraft_nbt::nbt_tag::NbtTag::Int(
-            -1
-        ))
+        mcrs_minecraft_nbt_serde::from_tag::<ResolvableFloat>(
+            mcrs_minecraft_nbt::nbt_tag::NbtTag::Int(-1)
+        )
         .unwrap(),
         ResolvableFloat::Constant(-1.0)
     );

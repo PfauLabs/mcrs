@@ -1,6 +1,6 @@
 use mcrs_minecraft_core::{Mirror, Rotation, mirror, rotation};
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::{nbt_byte_array, nbt_flag, nbt_int_array};
+use mcrs_minecraft_nbt_serde::{nbt_byte_array, nbt_flag, nbt_int_array};
 use mcrs_minecraft_registries::dispatch;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use serde::de::Error as _;
@@ -817,13 +817,13 @@ mod tests {
     }
 
     fn read(piece: NbtCompound) -> SavedPiece {
-        mcrs_minecraft_nbt::from_tag(NbtTag::Compound(piece)).unwrap()
+        mcrs_minecraft_nbt_serde::from_tag(NbtTag::Compound(piece)).unwrap()
     }
 
     fn written(piece: &SavedPiece) -> NbtCompound {
         let mut bytes = Vec::new();
-        mcrs_minecraft_nbt::to_bytes(piece, &mut bytes).unwrap();
-        mcrs_minecraft_nbt::from_bytes(std::io::Cursor::new(&bytes[..])).unwrap()
+        mcrs_minecraft_nbt_serde::to_bytes(piece, &mut bytes).unwrap();
+        mcrs_minecraft_nbt_serde::from_bytes(std::io::Cursor::new(&bytes[..])).unwrap()
     }
 
     #[test]
@@ -948,7 +948,7 @@ mod tests {
             ("processors", "minecraft:single_pool_element"),
             ("feature", "minecraft:feature_pool_element"),
         ] {
-            let error = mcrs_minecraft_nbt::from_tag::<SavedPiece>(NbtTag::Compound(jigsaw(
+            let error = mcrs_minecraft_nbt_serde::from_tag::<SavedPiece>(NbtTag::Compound(jigsaw(
                 element(key, element_type),
             )))
             .unwrap_err();

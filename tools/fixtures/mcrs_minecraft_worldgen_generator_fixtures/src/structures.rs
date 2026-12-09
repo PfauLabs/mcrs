@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 
 use std::sync::{Arc, LazyLock};
 
-use mcrs_minecraft_nbt::nbt_compress::from_gzip_bytes;
+use mcrs_minecraft_nbt_serde::nbt_compress::from_gzip_bytes;
 
 use mcrs_minecraft_worldgen_feature::pool::TemplatePool;
 

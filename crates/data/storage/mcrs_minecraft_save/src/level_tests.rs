@@ -1,8 +1,8 @@
 use std::path::Path;
 
-use mcrs_minecraft_nbt::nbt_compress::write_gzip_compound_tag_to_bytes;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt_serde::nbt_compress::write_gzip_compound_tag_to_bytes;
 
 use super::*;
 use crate::player;
@@ -263,7 +263,7 @@ fn level_dat_with_every_key_loads_and_writes_the_same_compound() {
     let mut root = NbtCompound::new();
     root.put_component("Data", level_data_all_keys());
     let level = parse_level_dat(&gzip(root.clone()), path()).unwrap();
-    let written = mcrs_minecraft_nbt::to_nbt_compound(&LevelDatFile::from(&level)).unwrap();
+    let written = mcrs_minecraft_nbt_serde::to_nbt_compound(&LevelDatFile::from(&level)).unwrap();
     assert_eq!(sorted_compound(&written), sorted_compound(&root));
 }
 
@@ -378,7 +378,7 @@ fn birth_clock_payload() -> NbtCompound {
 }
 
 fn saved_file_compound<T: Serialize>(data: T) -> NbtCompound {
-    mcrs_minecraft_nbt::to_nbt_compound(&SavedDataFile {
+    mcrs_minecraft_nbt_serde::to_nbt_compound(&SavedDataFile {
         data,
         data_version: VERSION.world_version,
     })
@@ -470,14 +470,14 @@ fn omitted_clock_fields_take_the_codec_defaults() {
 
 #[test]
 fn a_clock_state_writes_back_only_what_the_save_held_and_round_trips() {
-    let written = mcrs_minecraft_nbt::to_nbt_compound(&ClockTime {
+    let written = mcrs_minecraft_nbt_serde::to_nbt_compound(&ClockTime {
         total_ticks: 1757,
         ..ClockTime::default()
     })
     .unwrap();
     assert_eq!(keys(&written), ["total_ticks"]);
 
-    let written = mcrs_minecraft_nbt::to_nbt_compound(&ClockTime {
+    let written = mcrs_minecraft_nbt_serde::to_nbt_compound(&ClockTime {
         total_ticks: 1757,
         partial_tick: 0.25,
         rate: 0.5,
@@ -498,7 +498,7 @@ fn a_clock_state_writes_back_only_what_the_save_held_and_round_trips() {
     for (id, state) in &clocks {
         payload.put_component(
             &id.to_string(),
-            mcrs_minecraft_nbt::to_nbt_compound(state).unwrap(),
+            mcrs_minecraft_nbt_serde::to_nbt_compound(state).unwrap(),
         );
     }
     let reread = parse_world_clocks(&saved_data(VERSION.world_version, payload), path()).unwrap();
@@ -634,7 +634,7 @@ fn world_gen_settings_payload() -> NbtCompound {
         legacy_custom_options: None,
     };
     let named = settings.name(registries()).unwrap();
-    let dimensions = mcrs_minecraft_nbt::to_nbt_compound(&named.dimensions).unwrap();
+    let dimensions = mcrs_minecraft_nbt_serde::to_nbt_compound(&named.dimensions).unwrap();
 
     let mut payload = NbtCompound::new();
     payload.put_bool("bonus_chest", false);
@@ -806,7 +806,7 @@ struct PlayerFile<'a> {
 }
 
 fn player_file(dimension: Option<&str>) -> Vec<u8> {
-    mcrs_minecraft_nbt::nbt_compress::to_gzip_bytes_vec(&PlayerFile {
+    mcrs_minecraft_nbt_serde::nbt_compress::to_gzip_bytes_vec(&PlayerFile {
         data_version: VERSION.world_version,
         pos: vec![1.5, 64.0, -2.5],
         rotation: vec![90.0, 0.0],
@@ -826,7 +826,7 @@ fn a_saved_dimension_keeps_its_text() {
         "minecraft:the_nether"
     );
 
-    let rewritten = mcrs_minecraft_nbt::nbt_compress::to_gzip_bytes_vec(&dat).unwrap();
+    let rewritten = mcrs_minecraft_nbt_serde::nbt_compress::to_gzip_bytes_vec(&dat).unwrap();
     assert_eq!(rewritten, written);
 
     let error = player::parse_player_dat(&player_file(Some("Not A Dimension")), path())

@@ -154,7 +154,7 @@ impl ModifierMap {
             attribute: attribute.as_static_str(),
             message,
         };
-        let tag = mcrs_minecraft_nbt::to_nbt_tag(&argument)
+        let tag = mcrs_minecraft_nbt_serde::to_nbt_tag(&argument)
             .map_err(|error| refused(error.to_string()))?;
         let argument = read_argument(attribute, modifier, &tag).map_err(refused)?;
         self.0

@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use mcrs_minecraft_nbt::{nbt_int_array, nbt_long_array};
+use mcrs_minecraft_nbt_serde::{nbt_int_array, nbt_long_array};
 use serde::de::{Error, IgnoredAny};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 

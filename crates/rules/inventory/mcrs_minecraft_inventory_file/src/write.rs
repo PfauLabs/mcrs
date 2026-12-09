@@ -49,7 +49,7 @@ pub fn write<L: NameLookup>(
     for (key, saved) in &file.kept_equipment.child_tags {
         saved_file.equipment.put(key, saved.clone());
     }
-    let Ok(NbtTag::Compound(written)) = mcrs_minecraft_nbt::to_nbt_tag(&saved_file) else {
+    let Ok(NbtTag::Compound(written)) = mcrs_minecraft_nbt_serde::to_nbt_tag(&saved_file) else {
         return Err(FileError::NotACompound);
     };
     if written.get(EQUIPMENT_KEY).is_none() {

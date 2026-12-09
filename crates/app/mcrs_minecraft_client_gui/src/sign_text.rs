@@ -177,7 +177,7 @@ fn component(stored: &StoredText) -> Text {
     match stored {
         StoredText::Plain(text) => Text::text(text.clone()),
         StoredText::Rich(tag) => {
-            mcrs_minecraft_nbt::from_tag(tag.clone()).unwrap_or_else(|_| "".into_text())
+            mcrs_minecraft_nbt_serde::from_tag(tag.clone()).unwrap_or_else(|_| "".into_text())
         }
     }
 }

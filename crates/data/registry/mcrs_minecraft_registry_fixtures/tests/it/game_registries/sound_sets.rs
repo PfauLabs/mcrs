@@ -46,7 +46,7 @@ fn a_sound_set_is_written_as_the_game_writes_it() {
         let set: BlockSoundSet =
             read_named(test_registries(), json).unwrap_or_else(|error| panic!("{json}: {error}"));
         let named = write_named(test_registries(), &set);
-        let ours = sorted(mcrs_minecraft_nbt::to_nbt_tag(&named).unwrap());
+        let ours = sorted(mcrs_minecraft_nbt_serde::to_nbt_tag(&named).unwrap());
         assert_eq!(ours, sorted(parse_tag(snbt).unwrap()), "{json}");
     }
 }

@@ -16,4 +16,5 @@ mcrs_minecraft_inventory_player.workspace = true
 mcrs_minecraft_item_component.workspace = true
 mcrs_minecraft_item_stack.workspace = true
 mcrs_minecraft_nbt.workspace = true
+mcrs_minecraft_nbt_serde.workspace = true
 serde.workspace = true

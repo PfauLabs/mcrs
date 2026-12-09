@@ -5,10 +5,10 @@ use std::io::{self, Cursor, Read, Seek, SeekFrom};
 use mcrs_minecraft_nbt::nbt_read_helper::NbtReadHelper;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt::{
-    ArrayKind, ArrayVisitor, BYTE_ARRAY_ID, BYTE_ID, COMPOUND_ID, DOUBLE_ID, END_ID, Error,
-    FLOAT_ID, INT_ARRAY_ID, INT_ID, LIST_ID, LONG_ARRAY_ID, LONG_ID, Nbt, NetworkLittleEndian,
-    SHORT_ID, STRING_ID, from_bytes, nbt_array,
+    BYTE_ARRAY_ID, BYTE_ID, COMPOUND_ID, DOUBLE_ID, END_ID, Error, FLOAT_ID, INT_ARRAY_ID, INT_ID,
+    LIST_ID, LONG_ARRAY_ID, LONG_ID, Nbt, NetworkLittleEndian, SHORT_ID, STRING_ID,
 };
+use mcrs_minecraft_nbt_serde::{ArrayKind, ArrayVisitor, from_bytes, nbt_array};
 use serde::Deserialize;
 use serde::de::{DeserializeOwned, IgnoredAny, SeqAccess, Visitor};
 

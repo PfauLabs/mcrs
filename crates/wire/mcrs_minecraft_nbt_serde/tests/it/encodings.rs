@@ -4,9 +4,9 @@ use std::io::Cursor;
 use mcrs_minecraft_nbt::nbt_read_helper::NbtReadHelper;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_nbt::{
-    BigEndian, Error, LittleEndian, Nbt, NbtEncoding, NetworkLittleEndian, from_bytes_unnamed_with,
-    from_bytes_with, to_bytes_unnamed_with, to_bytes_with,
+use mcrs_minecraft_nbt::{BigEndian, Error, LittleEndian, Nbt, NbtEncoding, NetworkLittleEndian};
+use mcrs_minecraft_nbt_serde::{
+    from_bytes_unnamed_with, from_bytes_with, to_bytes_unnamed_with, to_bytes_with,
 };
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};

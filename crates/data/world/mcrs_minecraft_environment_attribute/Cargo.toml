@@ -22,6 +22,7 @@ mcrs_minecraft_codec.workspace = true
 mcrs_minecraft_numeric.workspace = true
 mcrs_minecraft_trig.workspace = true
 mcrs_minecraft_nbt.workspace = true
+mcrs_minecraft_nbt_serde.workspace = true
 serde.workspace = true
 thiserror.workspace = true
 mcrs_minecraft_environment_key.workspace = true
