@@ -159,9 +159,7 @@ pub fn run() {
             app.add_systems(Startup, move |mut requests: MessageWriter<JoinRequest>| {
                 requests.write(join.clone());
             });
-            app.add_plugins(
-                mcrs_minecraft_client_world::column_cache_plugin::ColumnCachePlugin::default(),
-            );
+            app.add_plugins(mcrs_minecraft_client_column_cache::ColumnCachePlugin::default());
             app.add_plugins(mcrs_minecraft_client_entity::ClientEntityPlugin);
         }
         None => {

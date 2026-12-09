@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use bevy::math::DVec3;
 use bevy::prelude::*;
+use mcrs_minecraft_client_column_cache::ColumnStore;
 use mcrs_minecraft_client_control::Control;
 use mcrs_minecraft_client_control::ControlPlugin;
 use mcrs_minecraft_client_control::Reply;
@@ -14,7 +15,6 @@ use mcrs_minecraft_client_local_server::test_support;
 use mcrs_minecraft_client_session::Player;
 use mcrs_minecraft_client_world::block_breaking::BlockBreakingPlugin;
 use mcrs_minecraft_client_world::client_world_plugin::ClientWorldPlugin;
-use mcrs_minecraft_client_world::column_store::ColumnStore;
 use mcrs_minecraft_client_world::local_motion::LocalMotion;
 use mcrs_minecraft_client_world::local_player_plugin::LocalPlayerPlugin;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;

@@ -1,6 +1,7 @@
 use bevy::app::PluginGroupBuilder;
 use bevy::prelude::*;
 use mcrs_minecraft_block::definition::Blocks;
+use mcrs_minecraft_client_column_cache::ColumnCachePlugin;
 use mcrs_minecraft_client_entity::ClientEntityPlugin;
 use mcrs_minecraft_client_session::{ClientRegistriesPlugin, GAME_CLIENTBOUND};
 use mcrs_minecraft_client_world::GuiTickPlugin;
@@ -8,7 +9,6 @@ use mcrs_minecraft_client_world::block_breaking::BlockBreakingPlugin;
 use mcrs_minecraft_client_world::client_chat_plugin::ClientChatPlugin;
 use mcrs_minecraft_client_world::client_player_plugin::ClientPlayerPlugin;
 use mcrs_minecraft_client_world::client_world_plugin::ClientWorldPlugin;
-use mcrs_minecraft_client_world::column_cache_plugin::ColumnCachePlugin;
 use mcrs_minecraft_client_world::game_mode::GameModePlugin;
 use mcrs_minecraft_client_world::hotbar_sync::HotbarSyncPlugin;
 use mcrs_minecraft_client_world::local_player;

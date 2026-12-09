@@ -1,8 +1,7 @@
 use glam::DVec3;
 use mcrs_minecraft_client_column::Column;
+use mcrs_minecraft_client_column_cache::{ColumnChange, ColumnStore};
 use mcrs_minecraft_client_entity::NetworkEntities;
-use mcrs_minecraft_client_world::column_change::ColumnChange;
-use mcrs_minecraft_client_world::column_store::ColumnStore;
 use mcrs_minecraft_core::Look;
 use mcrs_minecraft_engine_entity_motion_state::MotionState;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;

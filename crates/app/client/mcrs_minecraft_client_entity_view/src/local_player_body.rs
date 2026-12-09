@@ -132,7 +132,7 @@ fn place_local_player_body(
 mod tests {
     use super::*;
     use bevy::math::DVec3;
-    use mcrs_minecraft_client_world::column_store::ColumnStore;
+    use mcrs_minecraft_client_column_cache::ColumnStore;
     use mcrs_minecraft_client_world::player_at::player_at;
     use mcrs_minecraft_engine_entity_visual::EntityTickPlugin;
     use mcrs_minecraft_protocol::uuid::Uuid;

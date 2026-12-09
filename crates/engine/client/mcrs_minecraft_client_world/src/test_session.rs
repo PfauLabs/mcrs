@@ -33,7 +33,6 @@ use std::time::Duration;
 
 use crate::client_player_plugin::ClientPlayerPlugin;
 use crate::client_world_plugin::ClientWorldPlugin;
-use crate::column_store::ColumnStore;
 use crate::game_mode::GameModePlugin;
 use crate::health_packets::{NEW_PLAYER_FOOD, NEW_PLAYER_VITALS};
 use crate::local_motion::LocalMotion;
@@ -42,6 +41,7 @@ use crate::movement_input::MovementInput;
 use crate::player_at::player_at;
 use crate::player_load::PlayerLoad;
 use mcrs_minecraft_client_column::{AIR, Column, Section};
+use mcrs_minecraft_client_column_cache::ColumnStore;
 use mcrs_minecraft_volume::ColumnLayout;
 
 pub(crate) const FLOOR_TOP: f64 = 16.0;

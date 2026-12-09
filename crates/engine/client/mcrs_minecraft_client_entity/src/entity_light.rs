@@ -1,7 +1,6 @@
 use bevy_ecs::prelude::*;
 use glam::DVec3;
-use mcrs_minecraft_client_world::column_change::ColumnChange;
-use mcrs_minecraft_client_world::column_store::ColumnStore;
+use mcrs_minecraft_client_column_cache::{ColumnChange, ColumnStore};
 use mcrs_minecraft_entity_visual::{ClientEntity, Motion, SyncedData};
 use mcrs_minecraft_entity_visual_frame::{EntityLight, HostLight};
 use mcrs_minecraft_volume::LightVolume;

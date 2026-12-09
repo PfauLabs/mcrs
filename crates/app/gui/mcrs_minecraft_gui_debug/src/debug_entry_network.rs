@@ -1,7 +1,7 @@
 use crate::chunk_map::JoinedTraces;
 use bevy::prelude::*;
+use mcrs_minecraft_client_column_cache::ColumnStore;
 use mcrs_minecraft_client_session::{ChunkCacheRadius, CurrentDimension};
-use mcrs_minecraft_client_world::column_store::ColumnStore;
 use mcrs_minecraft_engine_column_lifecycle::{ColumnSample, ColumnStage};
 use mcrs_minecraft_network::ConnectionState;
 use mcrs_minecraft_network::client::{ClientConnection, ServerProfile};

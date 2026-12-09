@@ -4,12 +4,10 @@ use bevy::math::DVec3;
 use bevy::prelude::*;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_client_column::{Columns, SignEntity};
+use mcrs_minecraft_client_column_cache::{ColumnChange, ColumnStore, SignBlock, sign_block};
 use mcrs_minecraft_client_gui::sign_text::{
     self, Glow, OutlineRange, Paint, Side, Sight, SignQuad, packed_light,
 };
-use mcrs_minecraft_client_world::column_change::ColumnChange;
-use mcrs_minecraft_client_world::column_store::ColumnStore;
-use mcrs_minecraft_client_world::sign::{SignBlock, sign_block};
 use mcrs_minecraft_render::world_text::{TextVertex, WorldText};
 use mcrs_minecraft_volume::LightVolume;
 use mcrs_voxel::{BlockPos, ColumnPos, LocalPos, SectionPos};
@@ -27,7 +25,7 @@ impl Plugin for SignTextPlugin {
             sync_signs
                 .run_if(resource_exists::<TextAssets>)
                 .run_if(resource_exists::<Blocks>)
-                .after(mcrs_minecraft_client_world::client_terrain_set::ClientTerrainSet::Settle),
+                .after(mcrs_minecraft_client_column_cache::ClientTerrainSet::Settle),
         );
     }
 }

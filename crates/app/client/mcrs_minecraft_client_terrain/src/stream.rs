@@ -3,10 +3,9 @@ use std::sync::Arc;
 use bevy::prelude::*;
 use bevy::tasks::AsyncComputeTaskPool;
 use mcrs_minecraft_block::definition::Blocks;
-use mcrs_minecraft_client_world::camera_section_ready::CameraSectionReady;
-use mcrs_minecraft_client_world::client_terrain_set::ClientTerrainSet;
-use mcrs_minecraft_client_world::column_change::ColumnChange;
-use mcrs_minecraft_client_world::column_store::ColumnStore;
+use mcrs_minecraft_client_column_cache::{
+    CameraSectionReady, ClientTerrainSet, ColumnChange, ColumnStore,
+};
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_voxel::ColumnPos;
 

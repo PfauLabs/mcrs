@@ -22,9 +22,7 @@ use mcrs_minecraft_render_frame::CameraOrigin;
 use mcrs_voxel::{ColumnPos, SectionPos};
 
 use mcrs_minecraft_client_column::{Column, Columns};
-use mcrs_minecraft_client_world::client_terrain_set::ClientTerrainSet;
-use mcrs_minecraft_client_world::column_change::ColumnChange;
-use mcrs_minecraft_client_world::column_store::ColumnStore;
+use mcrs_minecraft_client_column_cache::{ClientTerrainSet, ColumnChange, ColumnStore};
 use mcrs_minecraft_volume::ColumnLayout;
 
 #[derive(Message)]

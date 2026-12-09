@@ -10,9 +10,9 @@ use mcrs_minecraft_entity_visual::{ClientEntity, Motion, SyncedData};
 use mcrs_minecraft_volume::BlockVolume;
 
 use crate::block_target::{EntityBox, Reach, Target, target};
-use crate::column_store::ColumnStore;
 use crate::local_motion::{self, LocalMotion};
 use mcrs_minecraft_client_column::AIR;
+use mcrs_minecraft_client_column_cache::ColumnStore;
 use mcrs_minecraft_client_session::{Player, look_direction};
 
 #[derive(Component, Clone, Copy, Debug, Default, PartialEq)]

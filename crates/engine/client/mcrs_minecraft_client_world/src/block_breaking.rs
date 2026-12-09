@@ -23,9 +23,7 @@ use mcrs_voxel::{BlockPos, BlockStateId};
 
 use crate::attack_counter_plugin::{self, AttackCounterPlugin};
 use crate::attack_input::AttackInput;
-use crate::block_prediction::BlockPredictions;
 use crate::block_target::{BlockHit, Reach, Target};
-use crate::column_store::ColumnStore;
 use crate::frame_target::{Pickable, Targets, pick};
 use crate::game_mode::PermissionLevel;
 use crate::gui_tick::GuiTick;
@@ -34,6 +32,7 @@ use crate::local_motion::LocalMotion;
 use crate::local_player::LocalPlayerTick;
 use crate::scripted_input::ScriptedInput;
 use mcrs_minecraft_client_column::AIR;
+use mcrs_minecraft_client_column_cache::{BlockPredictions, ColumnStore};
 use mcrs_minecraft_client_session::Player;
 
 const BREAK_DELAY: u8 = 5;

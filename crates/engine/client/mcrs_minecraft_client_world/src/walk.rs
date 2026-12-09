@@ -13,12 +13,11 @@ use mcrs_minecraft_player_tick::PlayerFacts;
 use mcrs_minecraft_player_tick::PlayerInput;
 use mcrs_minecraft_player_tick::tick_player;
 
-use crate::collision_view::ClientBlocks;
-use crate::column_store::ColumnStore;
 use crate::local_motion::LocalMotion;
 use crate::local_player::Sprint;
 use crate::movement_input::MovementInput;
 use crate::scripted_input::ScriptedInput;
+use mcrs_minecraft_client_column_cache::{ClientBlocks, ColumnStore};
 use mcrs_minecraft_client_session::{ClientPhysicsTables, Player};
 
 #[derive(Default)]

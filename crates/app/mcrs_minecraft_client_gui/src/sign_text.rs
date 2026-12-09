@@ -1,6 +1,6 @@
 use bevy::math::{DMat4, DVec3, IVec2, Vec2, Vec3};
 use mcrs_minecraft_block_entity::{SignText, Text as StoredText};
-use mcrs_minecraft_client_world::sign::{SignFamily, SignMount};
+use mcrs_minecraft_client_column_cache::{SignFamily, SignMount};
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_text::IntoText;
@@ -329,7 +329,7 @@ pub fn span_quads(
 mod tests {
     use super::*;
     use crate::corpus_language::corpus_language;
-    use mcrs_minecraft_client_world::sign::yaw_of;
+    use mcrs_minecraft_client_column_cache::yaw_of;
     use mcrs_minecraft_gui_primitives::gui_test_assets::corpus_font;
     use serde::Deserialize;
 

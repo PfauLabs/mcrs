@@ -1,6 +1,6 @@
 use bevy_ecs::prelude::*;
 use mcrs_minecraft_client_column::Columns;
-use mcrs_minecraft_client_world::column_store::ColumnStore;
+use mcrs_minecraft_client_column_cache::ColumnStore;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::ClientEntity;

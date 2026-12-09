@@ -1,6 +1,6 @@
 use bevy::prelude::*;
 use bevy::tasks::{AsyncComputeTaskPool, Task, futures::check_ready};
-use mcrs_minecraft_client_world::column_store::ColumnStore;
+use mcrs_minecraft_client_column_cache::ColumnStore;
 use mcrs_minecraft_mesh_format::pack::SECTION_SIZE;
 use mcrs_voxel::ColumnPos;
 

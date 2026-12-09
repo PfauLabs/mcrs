@@ -203,7 +203,7 @@ mod tests {
     use mcrs_minecraft_chunk::section::Biomes;
     use mcrs_minecraft_chunk::{PalettedContainer, SectionKind};
     use mcrs_minecraft_client_column::{Column, Section};
-    use mcrs_minecraft_client_world::column_store::ColumnStore;
+    use mcrs_minecraft_client_column_cache::ColumnStore;
     use mcrs_minecraft_mesh_format::pack::SECTION_VOLUME;
     use mcrs_minecraft_registry_fixtures::test_registries;
     use mcrs_minecraft_resource::ResourceLocationBuf;

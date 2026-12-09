@@ -13,20 +13,20 @@ use mcrs_voxel::SectionPos;
 use mcrs_minecraft_client_column::Columns;
 
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct ClientBlocks<'a, C> {
+pub struct ClientBlocks<'a, C> {
     columns: &'a C,
     tables: &'a Tables,
 }
 
 impl<'a, C: Columns> ClientBlocks<'a, C> {
     #[must_use]
-    pub(crate) fn new(columns: &'a C, tables: &'a Tables) -> Self {
+    pub fn new(columns: &'a C, tables: &'a Tables) -> Self {
         Self { columns, tables }
     }
 }
 
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct ClientSection<'a> {
+pub struct ClientSection<'a> {
     blocks: DenseSection<'a>,
     masks: SectionMasks,
 }
@@ -83,13 +83,25 @@ mod tests {
     use mcrs_minecraft_physics_fixtures::TestBlocks;
 
     use super::*;
-    use crate::test_session::stone_floor;
+    use crate::column_store::ColumnStore;
+    use mcrs_minecraft_client_column::Column;
+    use mcrs_minecraft_volume::ColumnLayout;
+    use mcrs_voxel::ColumnPos;
 
     #[test]
     fn a_section_reads_as_outside_or_unloaded_by_its_place() {
         let blocks = TestBlocks::new();
         let tables = Tables::new(blocks.table.clone());
-        let store = stone_floor(&blocks);
+        let layout = ColumnLayout {
+            min_section_y: 0,
+            sections: 2,
+        };
+        let mut store = ColumnStore::default();
+        store.enter(layout);
+        store.insert(
+            ColumnPos::new(0, 0),
+            Column::unlit(layout.min_section_y, vec![None, None]),
+        );
         let world = ClientBlocks::new(&store, &tables);
         for (at, expected) in [
             (SectionPos::new(0, -1, 0), SectionLookup::Outside),

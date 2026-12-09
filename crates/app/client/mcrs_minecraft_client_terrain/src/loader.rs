@@ -4,8 +4,7 @@ use bevy::platform::collections::HashSet;
 use bevy::prelude::*;
 use bevy::tasks::{Task, futures::check_ready};
 use mcrs_minecraft_client_column::{Column, Columns};
-use mcrs_minecraft_client_world::column_change::ColumnChange;
-use mcrs_minecraft_client_world::column_store::ColumnStore;
+use mcrs_minecraft_client_column_cache::{ColumnChange, ColumnStore};
 #[cfg(feature = "dev")]
 use mcrs_minecraft_engine_column_lifecycle::{ColumnStage, TraceEvent};
 use mcrs_minecraft_mesh_format::pack::SECTION_SIZE;

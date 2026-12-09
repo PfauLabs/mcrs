@@ -1,5 +1,5 @@
+use mcrs_minecraft_client_column_cache::ColumnStore;
 use mcrs_minecraft_client_session::{JoinedGame, PendingTeleports};
-use mcrs_minecraft_client_world::column_store::ColumnStore;
 use std::net::SocketAddr;
 
 use crate::support::{
