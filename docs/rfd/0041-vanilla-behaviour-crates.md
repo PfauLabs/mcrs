@@ -29,10 +29,17 @@ measured each command file against its crates.
   grows with the game. The old step 5 cut the list in two, and no user takes one half.
 - The new model is: the owner registers. A command lives in the crate of layer 6 whose plugin
   applies its effect. Steps 5 to 9 replace the old step 5.
-- The count of 15 is not reached. Steps 5, 6 and 8 rest on a measurement, and they give 21
-  files. Step 6 changes determination 7 of RFD 26, so the maintainer confirms it. Step 7 needs
-  a decision of the maintainer, and it gives 17 files. Step 10 of RFD 6 gives 16. One more file
-  needs an owner, and open question 3 asks for it.
+- The first text of the amendment did not reach the count of 15: it gave 17 files, and 16
+  after step 10 of RFD 6.
+
+The note of 2026-12-09 "step 7 is settled" adds a third result. The author measured the crate
+after steps 1 to 5 and after steps 4 to 6 of RFD 36.
+
+- Step 7 runs. The crate `vanilla_server_state` takes three systems that hold a vanilla rule
+  and that `engine_host` holds today, and five command files.
+- Step 8 applies determination 9 of RFD 14 to `ForcedColumns`. The type moves into
+  `forceload.rs`.
+- After step 8, `vanilla_command` has 15 entries in `src/`. The count does not wait for RFD 6.
 
 Names in this RFD drop the prefix `mcrs_minecraft_`.
 
@@ -214,9 +221,117 @@ and turns `Relative` into the flags of the packet bit for bit. Thus `relative_mo
 second model of one rule, and the owner of the rule is `player_motion_state`. That crate has 4
 entries.
 
+### The state after steps 1 to 5
+
+The author made this measurement on the branch `d2-r41-s7-design` at commit `e174fe379`. Steps
+1 to 5 of this RFD and steps 4 to 6 of RFD 36 are merged. Step 6 of this RFD and step 7 of
+RFD 36 are not merged.
+
+`vanilla_command` has 18 entries in `src/`: 16 files, `world.rs`, and the directory `world/`
+with 7 files. Thus it has 23 files without `world.rs`. `.deslop-please.allow` has 31 lines, and
+one is the line of this crate.
+
+| Crate | Entries of `src/` |
+|---|---|
+| `vanilla_access` | 8 |
+| `vanilla_command_set` | 4 |
+| `vanilla_worldgen` | 14 |
+| `engine_host` | 8 |
+| `engine_channel` | 8 |
+| `engine_cells` | 14 |
+| `command_context` | 14 |
+| `command_effects` | 11 |
+| `command_engine` | 11 |
+
+The stand-alone trees:
+
+| Tree | Crates |
+|---|---|
+| `vanilla_command_set`, the floor | 363 |
+| `command_effects` | 351; the floor holds each of its crates except the crate itself |
+| `vanilla_command` | 434 |
+| `vanilla_command` with `--no-default-features` | 417 |
+| `vanilla_access` | 412 |
+| `engine_host` | 391 |
+| `engine_edge` | 394 |
+| `engine_server` | 403 |
+| `mcrs_minecraft_server` | 513 |
+
+The tree of `vanilla_command` with `--no-default-features` holds 54 crates that the floor does
+not hold. Three of them are `engine_server`, `engine_edge` and `engine_host`. These files name
+them outside a test module:
+
+| Crate | Files of `vanilla_command` that name it | Item |
+|---|---|---|
+| `engine_server` | `list.rs` | `JoinLimits` |
+| `engine_edge` | `world/plugin.rs` | `send_online_count`, as an order of `report_sprint` |
+| `engine_host` | `world/plugin.rs` | `announce_tick_state`, as an order of `report_sprint` |
+| `engine_bus` | `time.rs`, `world/plugin.rs` | `EditClock`, `GameTime`, `system_message` |
+| `environment`, `environment_key`, `command_registry` | `time.rs` | the clocks |
+| `game_rule` | `world/gamerule.rs` | the rule definitions |
+
+The author built two scratch manifests and deleted them after the measurement. `cargo tree`
+reads only the manifests.
+
+| Scratch tree | Crates |
+|---|---|
+| `vanilla_command` with `--no-default-features`, without the eight dependencies of the table above | 401 |
+| `vanilla_server_state` with the dependencies of `time`, `gamerule`, `weather` and `tick` | 365 |
+| the same, and `engine_host` | 408 |
+| the same, and `engine_host` and `engine_edge` | 411 |
+| the same, and `engine_server` and `engine_world` for `list.rs` | 412 |
+
+`plugin.rs` and `list.rs` are the only namers of `engine_world`. It is the ninth dependency
+that leaves the manifest of `vanilla_command`. The tree of 401 crates is measured without the
+first eight.
+
+- The tree of 365 crates is the floor, `command_effects` and the crate itself.
+- The 16 crates that `vanilla_command` loses are `engine_server`, `engine_edge`, `engine_host`,
+  `engine_cells`, `engine_block`, `engine_dimensions`, `engine_registries`, `registry_load`,
+  `assets`, `simulation`, `block_behaviour`, `block_break`, `replication_codec`,
+  `mcrs_engine_muxer`, `bevy_state` and `bevy_state_macros`.
+
+These facts are read from the code at the same commit.
+
+- `server_state_host_plugin.rs` of `engine_host` has 73 lines. It names two game rules. Its
+  observer sets `AdvanceTime` from the rule `advance_time`. Its system `advance_weather` counts
+  the clear weather down only when the rule `advance_weather` is on.
+- `world_state.rs` of `engine_host` sets `AdvanceTime` from the same rule a second time, after
+  it loads the rules of a save that holds rules. It reads and saves the resource `Weather`. It
+  does not name `advance_weather`. Thus the count of the clear weather needs no plugin point
+  for the save.
+- `AdvanceTime` has other writers. `native.rs` and `web.rs` of the client insert it in the
+  client world. Five test files of `mcrs_minecraft_server` insert it in a host, and four of
+  them insert `false` while the rule keeps its default. Thus `AdvanceTime` is a setting of the
+  host, and the rule is one of its writers.
+- `world/plugin.rs` holds `report_sprint`. The system sends the report of a sprint to each
+  player as a system message. Its text is built in `tick.rs`.
+- Three systems write `OutboundPlayerPacket` in `Update` in one order: `send_online_count` of
+  `engine_edge`, `report_sprint`, and `announce_tick_state` of `engine_host`. Each names the
+  function of the other crate. No set type exists.
+- The only writer of a `ServerEdit` is `Worlds::edit_server`. `dim_mail.rs` of `engine_channel`
+  applies it in the dimension, and the observer of `engine_host` applies it in the host.
+- `plugin.rs` adds `list::copy_join_limits` to `DimensionBuilders`. That function copies
+  `JoinLimits` of the host into each dimension.
+- No file of `time`, `gamerule`, `tick`, `weather` and `list` names another file of the crate,
+  with the test modules. Thus no file names the selector.
+- `fill.rs` holds `ForcedColumns` in a field of a system parameter, and in no parameter and no
+  result of a function. `forceload.rs` has it as a parameter of three functions.
+  `world/plugin.rs` names it in a body.
+- No crate outside `vanilla_command` names `ForcedColumns`, `HitMob`, `SetGameMode` or
+  `Facing`. `tests/it/command/commands.rs` of `mcrs_minecraft_server` names `Teleport` and
+  `TeleportPlayer`. 5 test files add `WorldCommandsPlugin`, and 12 add only
+  `VanillaCommandsPlugin`.
+- `list` is a root literal of a local server (PERM-CMD-004). Thus `list.rs` cannot live in
+  `vanilla_access`, which the client does not build.
+- `gh pr list --state open` lists the five pull requests of section "The other checks".
+  `owners.rs` names none of the crates of steps 7 and 8.
+- Two files of `docs-site` name a file that steps 7 and 8 move: `data/status.yml`, and
+  `content/docs/en/reference/commands.mdx`, which names 9 such files.
+
 ## Determination
 
-No determination exists. The author proposes these four points for the maintainer.
+No determination exists. The author proposes these five points for the maintainer.
 
 1. **A crate `vanilla_*` is a refused cost when it passes the behaviour test.** The profile
    "Minigame server" of RFD 26 refuses "each crate `vanilla_*` that it does not name". Its
@@ -245,6 +360,17 @@ No determination exists. The author proposes these four points for the maintaine
    has no owner of layer 6, and it stays in `vanilla_command`. A new command names its owner in
    its pull request. `vanilla_command` takes a new file only when the command has no owner and
    the crate has fewer than 15 entries.
+5. **A command without an owner lives with the state that it reads or edits.** Point 4 gives
+   no owner to a command when a plugin of the engine applies its effect. The scope of the state
+   then decides the crate.
+   - Global state has one writer in the main app, and each dimension gets it as a read-only
+     copy. `AGENTS.md` gives that definition in its section "ECS". A command of global state
+     lives in `vanilla_server_state`, which holds the vanilla rules of that state.
+   - Each other command reads or edits one entity or one dimension. It lives in
+     `vanilla_command`.
+
+   The point does not move a command to a crate that only reads a result of the effect. Thus
+   `kill.rs` does not go to `vanilla_death`.
 
    Three tests decide a move of a command to an owner.
    1. The cycle test: the tree of `vanilla_command_set` does not hold the owner.
@@ -282,6 +408,9 @@ plugin point for the gate.
 What a vanilla crate can take is one observer and, later, one counter. That is one helper, and
 the crate fails condition 3 for each other part. Thus B gives no crate today. The commands
 `time`, `gamerule`, `tick` and `weather` are faces over the engine.
+
+Section "B, third reading" corrects this table. The count of the clear weather can move today,
+and the rule `advance_time` is set in two places.
 
 The weather becomes a behaviour when its rules are built: the rain and thunder cycle, the level
 that a dimension shows, and the vote of the sleepers. A specification comes first. Then the
@@ -346,6 +475,67 @@ The observer applies no edit of the four commands; `engine_host` applies each. T
 is the owner by point 4 only after step 2 of RFD 6. Before that step, step 7 puts the faces
 in the crate that gets their state. That is a second part of the decision.
 
+### B, third reading: step 7 is settled
+
+Open question 2 asked if the crate passes the behaviour test with one observer of 8 lines. The
+measurement of section "The state after steps 1 to 5" changes the facts, so the author decides
+it: step 7 runs. These are the reasons.
+
+**The engine holds three vanilla rules today.** `AGENTS.md` says that the engine has no vanilla
+behaviour by default. Each row is a system that names a game rule or a text of the game.
+
+| Behaviour | Today | In `vanilla_server_state` | A host without the plugin |
+|---|---|---|---|
+| The rule `advance_time` stops the clocks | `engine_host`, two writes of `AdvanceTime`: after the load and after an edit | one observer of `ServerEdit` | `AdvanceTime` keeps its value when the rule changes |
+| The rule `advance_weather` gates the count of the clear weather | `engine_host`, `advance_weather` | the same system | `Weather::clear_ticks` does not go down |
+| The server reports the end of a sprint | `vanilla_command`, `report_sprint` | the same system | no player gets the report |
+
+- Each system runs when no command is registered, so the crate passes condition 1. A sprint
+  starts from a `ServerEdit`, and each plugin can write one through `Worlds::edit_server`.
+- No crate of layers 1 to 5 names an item of the crate. The engine starts and ticks without
+  it, so the crate passes condition 2.
+- The last column gives a result that a test can read for each system, so the crate passes
+  condition 3.
+- The rule gets one write path in place of two. `world_state.rs` triggers one `ServerEdit` for
+  each rule that it loads, in place of its direct write. The observer of the engine applies
+  it, and the observer of the new crate sets `AdvanceTime` for the rule `advance_time`.
+- The new observer writes `AdvanceTime` in the same two cases as today: a load of a save that
+  holds rules, and an edit of the rule. It does not write on a change of another rule or at
+  the start of a host without a save. Thus a host that inserts `AdvanceTime` keeps its value.
+
+The move of the three systems is correct without the commands. It removes each name of a game
+rule from the systems of `engine_host`.
+
+**The apply of an edit stays in the engine.** The observer of `engine_host` calls `apply_edit`
+of `engine_shared` for a `ServerEdit`. A move of that observer makes the crate the owner by
+point 4, but the crate then takes a wrapper around one call of the engine. Point 2 refuses
+that. Thus the crate is not the owner by point 4. Point 5 puts the commands in it.
+
+**The five commands are commands of global state.** The host is the one writer of the clocks,
+the game rules, the weather, the tick pace and the join limit, and each dimension gets a copy.
+`time`, `gamerule`, `weather` and `tick` edit that state. `list` reads the join limit, and its
+builder function copies the limit into each dimension. `fill` and `forceload` read and edit one
+dimension, so they stay.
+
+**The witness is a profile row with a measured cost.** It is not a production crate: no
+production crate builds one of the two crates without the other.
+
+- The profile "Minigame server" is a row of RFD 26. It builds the engine with its own rules.
+- The work of the profile, in one sentence: a minigame server registers the commands of an
+  entity and of a dimension, and its own rules own the clocks, the weather and the pace.
+- `vanilla_server_state` passes the behaviour test, so it is a refused cost by point 1.
+- The profile also stops paying for 16 crates: the tree of `vanilla_command` goes from 417 to
+  401 crates. They are not costs of the profile table, so they are not the witness. They are a
+  check of the cut.
+
+**The schedule order needs a set type.** `report_sprint` must run after `send_online_count`
+and before `announce_tick_state`. The two names cost the new crate 46 crates: 411 in place of
+365. A set type goes to the lowest crate that orders against it, and that crate is
+`engine_host`: `engine_edge` already depends on it. `engine_host` gets one set type with three
+members in one chain: the online count, the reports, and the tick state. The new crate then
+holds `engine_host` and not `engine_edge`, and its tree has 408 crates without `list.rs`. See
+open question 7. `engine_host` is a hub with nine users, so the set type is step 7a, alone.
+
 ## Proposal
 
 ### The count
@@ -358,25 +548,35 @@ files of `world/` and without `world.rs`.
 | steps 1 to 4 | 24 | `ban`, `op`, `whitelist`, `relative_move` | the first text |
 | step 5 | 23 | `server_change` | A second way to apply an edit of the engine. `time` uses `Worlds::edit_clock`. |
 | step 6 | 22 | `locate` | The owner is `vanilla_worldgen`. |
-| step 7 | 18 | `time`, `weather`, `gamerule`, `tick` | The owner after step 2 of RFD 6 is `vanilla_server_state`. Not settled. |
-| step 8 | 17 | `world/plugin` | One crate with no boundary inside has one plugin. |
-| step 9 | 16 | `forced_columns` | Step 10 of RFD 6: the mark is a `Ticket`. |
+| step 7 | 17 | `time`, `weather`, `gamerule`, `tick`, `list` | Point 5: they are commands of global state. |
+| step 8 | 15 | `world/plugin`, `forced_columns` | One crate with no boundary inside has one plugin. `ForcedColumns` has one namer by determinations 9 and 17 of RFD 14. |
 
-The start of 24 files rests on step 1. If a local server registers `op`, `op.rs` stays and
-each count is 1 more. If step 3 does not run, each count is 3 more. Without step 7, steps 5,
-6 and 8 give 21 files.
+Steps 1 to 5 are done, and the count of 23 files is measured. The lint counts entries, and the
+directory `world/` is one entry.
 
-The 17 files after step 8: `attribute`, `damage`, `data`, `entity_view`, `execute`, `fill`,
-`forced_columns`, `forceload`, `gamemode`, `kill`, `lib`, `list`, `mob_hit`, `plugin`, `select`,
-`summon`, `teleport`. They hold 11 command files. A plugin of the engine applies the effect of
-each, so point 4 gives none of them an owner of layer 6. One file more must leave for a count
-of 15, and no rule of this RFD names it. See open question 3.
+| After | Files, without `world.rs` | Entries of `src/` |
+|---|---|---|
+| step 5, measured | 23 | 18 |
+| step 6 | 22 | 17 |
+| step 7 | 17 | 15 |
+| step 8 | 15 | 15 |
+
+After step 7, `world/` holds `fill.rs`, `forced_columns.rs`, `forceload.rs` and `plugin.rs`.
+The 15 entries rest on the directory, and RFD 26 refuses a directory as a way to lower a
+count. Thus the line of the allow file stays until step 8.
+
+The 15 files after step 8: `attribute`, `damage`, `data`, `entity_view`, `execute`, `fill`,
+`forceload`, `gamemode`, `kill`, `lib`, `mob_hit`, `plugin`, `select`, `summon`, `teleport`.
+They hold 10 command files. A plugin of the engine applies the effect of each, and each reads
+or edits one entity or one dimension. The crate has no free entry: see point 4 for a new
+command.
 
 These files stay, and the reason is a rule, not the count.
 
-- `mob_hit.rs`: `damage.rs` and `kill.rs` name `HitMob` (determination 9 of RFD 14).
-- `forced_columns.rs`: `fill.rs` and `forceload.rs` name `ForcedColumns`.
-- `entity_view.rs` and `select.rs`: see "E: the selector".
+- `mob_hit.rs`: `damage.rs` and `kill.rs` name `HitMob` in a parameter (determination 9 of
+  RFD 14).
+- `entity_view.rs`: `attribute.rs`, `execute.rs`, `select.rs` and `teleport.rs` name
+  `EntityView` in a parameter or a result. For `select.rs` see "E: the selector".
 - `kill.rs` does not merge into `damage.rs`. The two commands share one effect, but each has
   its own grammar and its own text.
 
@@ -387,9 +587,9 @@ Each crate is of layer 6 and uses Bevy. The entries include `lib.rs`.
 | Crate | Directory | Entries | Content |
 |---|---|---|---|
 | `vanilla_access`, new | `crates/vanilla/server` | 8 | the gate, the two enforce observers, the two host plugins, `ban.rs`, `whitelist.rs`, `op.rs`, one plugin file |
-| `vanilla_server_state`, new, not settled | `crates/vanilla/server` | 7 | `time`, `weather`, `gamerule`, `tick`, `advance_time_rule`, one plugin file |
+| `vanilla_server_state`, new | `crates/vanilla/server` | 9 | `time`, `weather`, `gamerule`, `tick`, `list`, `advance_time_rule`, `clear_weather_count`, one plugin file |
 | `vanilla_worldgen` | `crates/vanilla/world` | 15 | one file more: `locate.rs` |
-| `vanilla_command` | `crates/vanilla/command` | 17, then 16 | the 17 files of section "The count" |
+| `vanilla_command` | `crates/vanilla/command` | 15 | the 15 files of section "The count" |
 | `vanilla_command_set` | `crates/vanilla/command` | 4 | no change |
 | `player_motion_state` | `crates/rules/physics` | 5 | one file more: `relative_move.rs` |
 
@@ -413,11 +613,18 @@ crate `vanilla_command_server` of the first text is withdrawn.
 **`mcrs_minecraft_vanilla_server_state`.** The vanilla rules and the faces of the state that
 one server holds for each dimension.
 
-- It has two plugins, as `vanilla_access` has. `ServerStatePlugin` adds the rule observer.
-  `ServerStateCommandsPlugin` registers `time`, `weather`, `gamerule` and `tick`, and adds the
-  report of a sprint.
+- It has two plugins, as `vanilla_access` has. Each plugin registers the systems of its own
+  crate.
+- `ServerStatePlugin` adds the three systems of section "B, third reading". The observer of
+  the rule `advance_time` is in `advance_time_rule.rs`. The count of the clear weather is in
+  `clear_weather_count.rs`. `report_sprint` and its run condition are in `tick.rs`, beside the
+  text of the report.
+- `ServerStateCommandsPlugin` registers `time`, `weather`, `gamerule`, `tick` and `list`. It
+  registers the effects for `EditClock` and `ServerEdit`, and it adds `copy_join_limits` to
+  `DimensionBuilders`.
 - The engine stays the owner of the value types and of the apply of an edit, by point 2 of
   section "Determination".
+- It shows the two plugins and no other item.
 - After step 2 of RFD 6 the crate exports the set of the four data.
 
 **`vanilla_worldgen`.** `LocateCommandPlugin` registers `locate`. `WorldGenPlugin` does not add
@@ -427,7 +634,8 @@ The cut of the worldgen group owns its move. If that move lands first, the crate
 entries after step 6.
 
 **`vanilla_command`.** `VanillaCommandsPlugin` is its one plugin. `WorldCommandsPlugin`, the
-directory `world/` and `world.rs` end.
+directory `world/` and `world.rs` end. `ForcedColumns` lives in `forceload.rs` and is not
+public: no crate outside names it.
 
 ### The witnesses
 
@@ -437,7 +645,7 @@ directory `world/` and `world.rs` end.
 | `vanilla_access`, `vanilla_command` | a row with the root `vanilla_command` that refuses `vanilla_access` | profile "Minigame server" |
 | `vanilla_command` without `locate.rs` | a row with the root `vanilla_command` that refuses each worldgen crate except `worldgen_key`. Measured: the tree with `--no-default-features` holds only `worldgen_key`; the default tree holds 13 worldgen crates. | profile "Minigame server" |
 | `locate.rs` in `vanilla_worldgen` | no new boundary. Each of the three users of `vanilla_worldgen` holds the set today (measured). | the cost test of point 4 |
-| `vanilla_server_state`, `vanilla_command` | a row with the root `vanilla_command` that refuses `vanilla_server_state`. No production crate builds one without the other. | profile "Minigame server"; open question 2 |
+| `vanilla_server_state`, `vanilla_command` | a row with the root `vanilla_command` that refuses `vanilla_server_state`. No production crate builds one without the other. A tree check of step 7, not a part of the row: the tree goes from 417 to 401 crates (measured in a scratch manifest). | profile "Minigame server"; section "B, third reading" |
 | `vanilla_command_set`, each upper crate | each other upper crate builds the set without it | a production crate, as RFD 29 |
 | `relative_move` in `player_motion_state` | the stand-alone tree holds no `bevy_ecs` | layer test, RFD 26 step 3 |
 
@@ -452,10 +660,11 @@ The rows of `crates/profiles.json`:
   "refuses": ["mcrs_minecraft_vanilla_access", "mcrs_minecraft_vanilla_server_state",
               "mcrs_minecraft_worldgen*", "!mcrs_minecraft_worldgen_key"] }
 ```
-It is one row. Step 3 adds it with the first entry, step 6 adds the two worldgen entries and
-step 7 adds `vanilla_server_state`. The row does not refuse `mcrs_minecraft_vanilla_*`: `summon.rs`
-names `ItemSpawnRequest` of `vanilla_item_entity`. See
-open question 6.
+It is one row. Step 3 added it with the first entry. Step 6 adds the two worldgen entries. Step
+7 adds `vanilla_server_state`. The row names no crate of the engine: the profile builds the
+engine, so `engine_server`, `engine_edge` and `engine_host` are not costs of the profile table.
+Step 7 checks them with `cargo tree`. The row does not refuse `mcrs_minecraft_vanilla_*`:
+`summon.rs` names a crate `vanilla_*`. See open question 6.
 
 The checks after the cut:
 
@@ -465,28 +674,36 @@ The checks after the cut:
 - `scripts/hooks/run-checks profiles` passes with the row;
 - after step 6, the stand-alone tree of `vanilla_command` holds no worldgen crate except
   `worldgen_key`, and the tree of `vanilla_worldgen` holds the set;
-- after step 7, the stand-alone tree of `vanilla_command` holds neither `engine_bridge` nor
-  `engine_host`, when RFD 36 is done. It holds `engine_login` through `list.rs`.
+- after step 7, the stand-alone tree of `vanilla_command` holds none of `engine_server`,
+  `engine_edge` and `engine_host` (measured in the scratch manifest), and it does not hold
+  `engine_login` (derived: `list.rs` is the one namer of `JoinLimits`);
+- after step 7, the stand-alone tree of `vanilla_server_state` does not hold `engine_edge`,
+  when step 7 of RFD 36 is done. It holds `engine_login` through `list.rs`, and `engine_host`
+  through the set type.
 
-No tree of a new crate is measured. Each is a check of its step.
+The trees of `vanilla_server_state` are measured in a scratch manifest: see section "The state
+after steps 1 to 5". The tree with `engine_login` is not measured, because that crate does not
+exist on this branch. It is a check of step 7.
 
 ### What this RFD needs from the engine
 
 These are changes of `engine_server` and `engine_host`. RFD 36 owns the cut of those crates.
 It keeps point 4: the value types of the two lists go to `engine_access`, and `ops.rs` stays in
 `engine_shared`. It moves `login.rs` to `engine_login`, so points 1 and 3 name `engine_login`
-and `engine_server` after its step 7. It keeps the two list plugins in `engine_host`, which
-then has 10 entries; step 3 of this RFD gives 8, and step 7 moves one observer out of
-`server_state_host_plugin.rs`.
+and `engine_server` after its step 7. `engine_host` has 8 entries after step 6 of RFD 36 and step
+3 of this RFD (measured). Step 7a adds one set type. Step 7 moves two rule systems out of
+`server_state_host_plugin.rs` and changes the load of the rules in `world_state.rs`. The crate
+then has 8 or 9 entries.
 
 Two witness rows of RFD 36 name `vanilla_command`, and steps 3 and 7 change them.
 
 - `engine_login` below `engine_server`: the witness is `vanilla_command`, through `JoinLimits`
-  of `list.rs`. It stays. After step 3 `vanilla_access` is a second witness, because it names
-  the gate.
+  of `list.rs`. After step 7 that namer is `vanilla_server_state`. `vanilla_access` is a second
+  witness, because it names the gate.
 - `engine_bridge` below `engine_edge`: `vanilla_command` names `send_online_count` in
-  `world/plugin.rs`. After step 7 that namer is `vanilla_server_state`. `console` and
-  `engine_login` stay witnesses of that pair.
+  `world/plugin.rs`. After step 7 no crate of layer 6 names that function: the order goes
+  through the set type of `engine_host`. `console` and `engine_login` stay witnesses of that
+  pair.
 
 The points for the engine:
 
@@ -521,6 +738,15 @@ The points for the engine:
    them.
 4. **The value types stay.** `banlist.rs`, `whitelist.rs`, `json_list.rs` and `ops.rs` of
    `engine_shared`, and the fields of `DimInput` and `DimOutput`, do not move in this RFD.
+5. **A set type for the notices of the host, in `engine_host`.** It has three members in one
+   chain: the online count, the reports, and the tick state. `engine_host` puts
+   `announce_tick_state` in the last member. `engine_edge` puts `send_online_count` in the
+   first member and does not name `announce_tick_state`. A crate of layer 6 puts a report in
+   the second member. `announce_tick_state` is then not public.
+6. **`engine_host` sets no `AdvanceTime`, and its systems name no game rule.** `world_state.rs`
+   triggers one `ServerEdit` for each rule that it loads, and its write of `AdvanceTime` ends.
+   The rule branch of the observer in `server_state_host_plugin.rs` ends. `advance_weather` and
+   its run condition leave. The observer still applies each `ServerEdit`.
 
 ### The changes to other RFDs
 
@@ -531,6 +757,10 @@ The points for the engine:
   other choice was a crate of one file. Step 6 changes it: `locate.rs` moves to its owner, an
   existing crate, and the feature ends. The reason is the full count: the lint does not count
   a module behind a feature, and RFD 26 forbids a count that rests on that gap.
+- **RFD 29, section "Placement".** It keeps `world/forced_columns.rs`, because `ForcedColumns`
+  is `pub` and three files name it. Step 8 changes that. Determination 17 of RFD 14 counts a
+  parameter and a result: by that count only `forceload.rs` names the type. No crate outside
+  names it, so it is not a public item. See open question 8.
 - **RFD 36.** The two witness rows of section "What this RFD needs from the engine".
 - **RFD 38.** Its table of users names `vanilla_command` with the feature `locate` for
   `worldgen_generator` and `worldgen_structure`. After step 6 the user is `vanilla_worldgen`
@@ -558,18 +788,21 @@ moved item.
 | 4 | `refactor` | `player_motion_state`, `vanilla_command`, `mcrs_minecraft_server` (tests) | 24 | steps 3 and 5 |
 | 5 | `refactor` | `command_engine`, `vanilla_command` | 23 | step 6 of RFD 36; steps 3, 4, 7 |
 | 6 | `refactor` | `vanilla_worldgen`, `vanilla_command`, `mcrs_minecraft_server` | 22 | steps 3, 4, 5, 7, 8; the cut of the worldgen group |
-| 7, not settled | `feat` | `vanilla_server_state`, `engine_host`, `vanilla_command`, `mcrs_minecraft_server` | 18 | steps 3 to 8; steps 5, 7 and 8 of RFD 36 |
-| 8 | `refactor` | `vanilla_command`, `mcrs_minecraft_server` | 17, or 21 without step 7 | steps 3 to 7 |
-| 9 | step 10 of RFD 6 | see the step | 16 | RFD 6 |
+| 7a | `refactor` | `engine_host`, `engine_edge`, `vanilla_command` | 22 files, 17 entries | steps 6 and 7; step 8 of RFD 36 |
+| 7 | `refactor` | `vanilla_server_state` (new), `engine_host`, `vanilla_command`, `mcrs_minecraft_server` | 17 files, 15 entries | steps 6, 7a and 8; step 7 of RFD 36 |
+| 8 | `refactor` | `vanilla_command`, `mcrs_minecraft_server` (tests) | 15 files, 15 entries | steps 6 and 7 |
+| 9 | step 10 of RFD 6 | see the step | 15 | RFD 6 |
 
 Step 2 goes first and alone: `engine_server` is a hub. Steps 3 to 8 each change `lib.rs`,
-`plugin.rs` or `Cargo.toml` of `vanilla_command`, so they run one after the other. Steps 5, 6
-and 8 rest on a measurement. Step 8 runs last of them, and it does not wait for step 7.
+`plugin.rs` or `Cargo.toml` of `vanilla_command`, so they run one after the other. Steps 1 to
+5 are done. Steps 6, 7a, 7 and 8 run in that order. Step 7a goes alone: `engine_host` is a hub.
+It does not wait for step 6. Step 8 runs after step 7, because the count of 15 needs the two
+steps and step 7 moves three files out of `world/`. The count of 15 also needs step 6.
 
-The order against RFD 36: steps 2 and 3 run before step 7 of RFD 36 or after it, not beside
-it. Step 5 runs before step 6 of RFD 36 or after it. Step 7 runs after steps 5, 7 and 8 of RFD
-36, so that the new crate names `engine_channel`, `engine_login` and `engine_bridge` from its
-first commit.
+The order against RFD 36: steps 2 and 3 ran before its step 7. Step 7 of this RFD runs after
+step 7 of RFD 36, so that `list.rs` names `engine_login` from the first commit of the new
+crate. Step 7a changes `muxer_plugin.rs` of `engine_edge`, and step 8 of RFD 36 moves the online
+count to `engine_bridge`. Thus the two steps run one after the other, in any order.
 
 1. **The specification.** A specification author adds one rule to
    `docs/spec/command-permissions.md`: the root literals that a local server does not register.
@@ -616,29 +849,68 @@ first commit.
    Witness pairs: the two rows of `locate.rs` in section "The witnesses". A test host that
    runs `locate` adds the new plugin. Checks: the fourth check of that section; the test of the
    `commands` packet.
-7. **`vanilla_server_state`, not settled.** It runs only when open question 2 has the answer
-   "yes". Create the crate. Move `time.rs`, `gamerule.rs`, `tick.rs` and `weather.rs`; the last
-   three are in `world/` when step 8 did not run. Move `report_sprint` and `sprint_reported` into
-   `tick.rs`.
-   Move the rule observer of `advance_time` from `server_state_host_plugin.rs` into
-   `advance_time_rule.rs`; a test host that reads the rule adds the new plugin. Add the two
-   plugins to the group of `mcrs_minecraft_server`. Add the entry to the profile row. A test
-   host that runs one of the four commands adds the commands plugin. Entries: `vanilla_command`
-   22 to 18 files, `vanilla_server_state` 7, `engine_host` no change. Check: the fifth check of
-   section "The witnesses"; the cases of `tests/it/runtime` and `tests/it/command` pass.
-8. **One plugin.** Move the files of `world/` into `src/`. Move the registrations of
-   `world/plugin.rs` into `plugin.rs`. Delete `WorldCommandsPlugin`, `world/plugin.rs` and
-   `world.rs`. Change the 5 test files of `mcrs_minecraft_server` that add both plugins.
-   Entries: 18 to 17 files, and the lint then counts 17 entries; without step 7, 22 to 21.
-   Check: the test of the `commands` packet, with the command plugins of the group in two
-   orders.
+7a. **The set type of the notices.** Add the set type of point 5 of section "What this RFD
+   needs from the engine" to `engine_host`. Change `muxer_plugin.rs` of `engine_edge` and
+   `world/plugin.rs` of `vanilla_command` to it. `announce_tick_state` is then not public. The
+   packet order of the three notices does not change. Entries: `engine_host` 8, or 9 if the set
+   type gets its own file. Check: `cargo nextest run` for the three crates and for
+   `mcrs_minecraft_server`; the schedule has no new ambiguity.
+7. **`vanilla_server_state`.** It has three parts, in one pull request.
+   - The crate. Create `vanilla_server_state` in `crates/vanilla/server`. Move `time.rs`,
+     `list.rs`, and `gamerule.rs`, `tick.rs` and `weather.rs` of `world/`, each with its test
+     module. Move `report_sprint` and `sprint_reported` into `tick.rs`.
+   - The rules. Add `advance_time_rule.rs`: one observer of `ServerEdit` that writes
+     `AdvanceTime` for the rule `advance_time`. Change `world_state.rs` to trigger one
+     `ServerEdit` for each rule that it loads, and delete the two writes of `AdvanceTime` in
+     `engine_host`. Move `advance_weather` and its run condition into `clear_weather_count.rs`.
+     Move the assertion on `AdvanceTime` of the load test of `world_state.rs` to a test of the
+     new crate.
+   - The plugins. `ServerStatePlugin` adds the three systems. `ServerStateCommandsPlugin`
+     registers the five commands, the effects for `EditClock` and `ServerEdit`, and
+     `copy_join_limits`. Add the two plugins to the group of `mcrs_minecraft_server`. Remove
+     the two effects and the builder line from the plugins of `vanilla_command`. Remove the
+     nine dependencies of section "The state after steps 1 to 5" from its manifest. Add the
+     entry `vanilla_server_state` to the profile row.
+
+   A test host of `mcrs_minecraft_server` that runs one of the five commands adds the commands
+   plugin. A test host that reads `AdvanceTime` after a rule edit adds `ServerStatePlugin`.
+   The new crate takes no dev-dependency on `mcrs_minecraft_server`.
+
+   The step changes no behaviour of the server program, so its type is `refactor`. A host that
+   adds `CoordinatorPlugin` without the new plugin loses the three behaviours; no production
+   crate is such a host.
+
+   Entries: `vanilla_command` 22 to 17 files and 17 to 15 entries; `vanilla_server_state` 9;
+   `engine_host` no change. Witness pair: the row of
+   `vanilla_server_state` in section "The witnesses". Checks: the last two checks of that
+   section; `scripts/hooks/run-checks profiles`; the cases of `tests/it/runtime` and
+   `tests/it/command` pass; the full count of `shallow-module` for the new crate.
+
+   The step stops and reports when one of these is true:
+   - a system reads `GameRules` or `AdvanceTime` after the load and before the edits of the
+     load are applied;
+   - a test of `mcrs_minecraft_server` that inserts `AdvanceTime` fails;
+   - the tree of the new crate holds `engine_edge`;
+   - a file that stays names an item of a file that moves.
+8. **One plugin.** Move `fill.rs` and `forceload.rs` from `world/` into `src/`. Move
+   `ForcedColumns` and its test module into `forceload.rs`, and make it `pub(crate)`
+   (determinations 9 and 17 of RFD 14). Move the registrations of `world/plugin.rs` and
+   `ForcedColumnsPlugin` into `plugin.rs`. Delete `WorldCommandsPlugin`, `world/plugin.rs`,
+   `world/forced_columns.rs` and `world.rs`. Change the 5 test files of
+   `mcrs_minecraft_server` that add both plugins. Remove the line of `vanilla_command` from
+   `.deslop-please.allow`. Entries: 17 to 15 files; the lint counts 15 entries before and
+   after. Check: the lint
+   passes for the crate with no allow line; the test of the `commands` packet, with the
+   command plugins of the group in two orders. The step stops and reports when the move of
+   `ForcedColumns` makes a `module-cycle` finding.
 9. **The forced columns.** It is step 10 of RFD 6, not a step of this RFD. That step replaces
-   the mark of a forced column with a `Ticket`, and `forced_columns.rs` ends. Entries: 17 to
-   16. The line of `vanilla_command` in `.deslop-please.allow` stays until open question 3 has
-   an answer.
+   the mark of a forced column with a `Ticket`, and `ForcedColumns` ends. The count of
+   `vanilla_command` does not change, and it does not wait for this step.
 
 Steps 3, 6, 7 and 8 change these texts: `docs/crates.md`, the root `Cargo.toml`, and the eight
-files of `docs-site` of section "The other checks". Steps 2 and 3 also change
+files of `docs-site` of section "The other checks". Steps 7 and 8 change `data/status.yml` and
+`reference/commands.mdx` of `docs-site`, which name 8 paths that the two steps
+move. Steps 2 and 3 also change
 `server/connections.mdx` of
 `docs-site` in English and in Russian, which names the login file and the host plugins.
 
@@ -649,7 +921,21 @@ The checks of each step: `cargo nextest run -p <crate>` for each crate that the 
 ## Options not chosen
 
 - **A crate for the weather, the game rules, the pace and the clock today.** The first text
-  did not choose it. The amendment proposes it as step 7, and open question 2 decides it.
+  did not choose it. The amendment proposed it as step 7. Section "B, third reading" settles
+  it.
+- **The observer that applies a `ServerEdit` in `vanilla_server_state`.** It makes the crate
+  the owner by point 4. It is a wrapper around one call of the engine, and an engine without
+  the plugin then drops each edit of a rule. Point 2 refuses it.
+- **`report_sprint` with the two function names for its order.** The new crate then holds
+  `engine_edge` and `engine_host` only for an order: 411 crates in place of 365 (measured).
+- **Step 7 after step 2 of RFD 6.** The line of the allow file then waits for a change of the
+  boundary. The three rule systems can move today, and the layer rule asks for the move.
+- **`list.rs` in `vanilla_command`.** The crate then has 16 files after step 8, and its tree
+  keeps `engine_server` and, after RFD 36, `engine_login` for one file.
+- **`ForcedColumns` in its own file.** Determination 17 of RFD 14 counts a parameter and a
+  result, not a field. Only `forceload.rs` names the type by that count.
+- **`HitMob` in `damage.rs`.** Two files name the type in a parameter, so determination 9 of
+  RFD 14 keeps `mob_hit.rs`.
 - **The value types of the lists in `vanilla_access` now.** `engine_host` carries them in closed
   fields, and `set.rs` reads the ban list. The move needs step 2 of RFD 6.
 - **`vanilla_access` as a dependency of `mcrs_minecraft_server`.** The client then holds the
@@ -679,25 +965,14 @@ The checks of each step: `cargo nextest run -p <crate>` for each crate that the 
 ## Open questions
 
 1. **Does the maintainer accept determination 1?** It reads the profile table of RFD 26.
-2. **Does `vanilla_server_state` pass the behaviour test today?** Its behaviour is one rule
-   observer and the report of a sprint. Its witness is a profile row, and no production crate.
-   - "Yes": step 7 runs, and the count is 17 after step 8.
-   - "No": step 7 waits for step 2 of RFD 6, which gives the crate the four data and their
-     apply systems. The count is 21 until then, and the line of the allow file stays.
-   The author does not decide it. A crate that gets its witness from 8 lines is close to an
-   invented witness, and RFD 6 is the change that makes the witness real.
-3. **Which file is the last to leave?** After step 9 the crate has 16 files, and point 4 gives
-   no owner of layer 6 to a file that stays. The author found three candidates. Each needs a
-   wider reading of point 4: the owner is the crate that holds the vanilla policy of the
-   domain, not the crate that applies the effect.
-   - `list.rs` in `vanilla_server_state`. It needs no other change. Entries: 15.
-   - `gamemode.rs` in `vanilla_player` of step 3 of RFD 6. It names the selector.
-   - `attribute.rs` in `vanilla_attributes`. It names the selector.
-
-   The last two need a selector crate that passes the full count of `shallow-module`. With it,
-   `entity_view.rs` and `select.rs` leave too, and the new owner is the production witness of
-   the selector crate. The wide reading also admits `kill.rs` in `vanilla_death`, which this
-   RFD rejects. Thus the author does not propose it without a decision.
+2. **Does `vanilla_server_state` pass the behaviour test today?** Closed by section "B, third
+   reading". The crate takes three rule systems that the engine holds today, not one observer.
+   The maintainer can still refuse the profile row as a witness. Then step 7 keeps its first
+   three parts without the five command files, the count is 20 after step 8, and the line of
+   the allow file stays.
+3. **Which file is the last to leave?** Closed. `list.rs` leaves in step 7 by point 5, and
+   `forced_columns.rs` ends in step 8 by determinations 9 and 17 of RFD 14. The selector does
+   not become public.
 4. **Which root literals does a local server not register?** Closed by step 1. Rule PERM-CMD-004
    of `docs/spec/command-permissions.md` gives the list. A local server does not register `op`
    and `deop`, so `op.rs` moves to `vanilla_access` in step 3.
@@ -708,6 +983,18 @@ The checks of each step: `cargo nextest run -p <crate>` for each crate that the 
    profile row that refuses each crate `vanilla_*` needs the message in a crate of the engine,
    or a plugin point of `summon` for an entity type. No count of this RFD needs the answer.
 
+7. **Is `engine_host` the right crate for the set type of the notices?** It is the lowest
+   crate that orders against the set. The new crate then pays for `engine_host`: 408 crates in
+   place of 365 (measured). Each host that adds `ServerStatePlugin` has `engine_host`, because
+   that crate applies each `ServerEdit`. A set type in `engine_bus` costs the new crate
+   nothing, but `engine_bus` orders no system against it. The author keeps `engine_host`.
+
+8. **Does the maintainer accept point 5 and the placement of `ForcedColumns`?** Each is a
+   reading of the author, and the count of 15 needs the two.
+   - Without point 5, `list.rs` stays, and the count is 16.
+   - Without the placement, `forced_columns.rs` stays until step 10 of RFD 6, and the count is
+     16. RFD 29 read determination 9 of RFD 14 without determination 17.
+
 ## What would reopen this
 
 - A crate of layers 1 to 5 that names an item of `vanilla_access`.
@@ -715,7 +1002,12 @@ The checks of each step: `cargo nextest run -p <crate>` for each crate that the 
 - A rule of step 1 that says that a local server registers a command of the access lists.
 - A new command without an owner, when `vanilla_command` has 15 entries.
 - A production crate that builds `vanilla_server_state` without `vanilla_command`, or the
-  reverse. Then open question 2 has a production witness.
+  reverse. Then the pair has a production witness.
+- A system of `engine_host` that names a game rule again.
+- A new command without an owner that reads or edits one entity or one dimension. Then
+  `vanilla_command` has 16 files, and the selector question of section "E" opens again.
+- A file of `vanilla_command` that names `ForcedColumns` in a parameter or a result, other
+  than `forceload.rs`.
 - A step of RFD 36 that changes the crate of an item of section "The needs of each file after
   RFD 36".
 - A built weather cycle. Then `vanilla_weather` passes the test and takes `weather.rs`.
@@ -765,3 +1057,16 @@ RFD needs from the engine" now gives the answer.
 2026-12-09, after steps 1 and 2. Rule PERM-CMD-004 closes open question 4. Step 2 gives the
 plugin point the shape of a gate event and a gate observer, not a system set. Section "What this
 RFD needs from the engine" gives the reasons. Five questions are open: 1, 2, 3, 5 and 6.
+
+2026-12-09, step 7 is settled. The author measured the crate at commit `e174fe379`, after steps
+1 to 5 of this RFD and steps 4 to 6 of RFD 36: 23 files, 18 entries, and the trees of section
+"The state after steps 1 to 5". Two scratch manifests gave the tree of the new crate and of the
+remainder; they are deleted. The decision: step 7 runs. `vanilla_server_state` takes three rule
+systems that the engine holds against the layer rule, and the five commands of global state by
+the new point 5. The apply of a `ServerEdit` stays in the engine. Step 8 moves `ForcedColumns` into `forceload.rs` by
+determinations 9 and 17 of RFD 14. The count is 15 files and 15 entries after step 8, and step 9
+is not necessary for it. Open questions 2 and 3 are closed, and questions 7 and 8 are new. Step
+7a adds the set type alone, because `engine_host` is a hub. The witness of step 7 is a profile
+row, not a production crate. The count of 15 has no free entry, and it needs steps 6, 7 and 8.
+Not measured: the tree of the new crate with `engine_login`, and the full count of
+`shallow-module` for the new crate. Each is a check of step 7. Open: 1, 5, 6, 7 and 8.
