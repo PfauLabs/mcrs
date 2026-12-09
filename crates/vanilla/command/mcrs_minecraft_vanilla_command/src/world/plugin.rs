@@ -1,10 +1,9 @@
 use bevy_app::{App, Plugin, Update};
 use bevy_ecs::prelude::*;
 use mcrs_minecraft_command_effects::{AppCommandsExt, RegistrationError, Worlds};
-use mcrs_minecraft_engine_bridge::send_online_count;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, system_message};
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
-use mcrs_minecraft_engine_host::announce_tick_state;
+use mcrs_minecraft_engine_host::HostNoticeSystems;
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_engine_tick::TickPace;
 
@@ -29,8 +28,7 @@ impl Plugin for WorldCommandsPlugin {
             Update,
             report_sprint
                 .run_if(sprint_reported)
-                .after(send_online_count)
-                .before(announce_tick_state),
+                .in_set(HostNoticeSystems::Reports),
         );
     }
 }

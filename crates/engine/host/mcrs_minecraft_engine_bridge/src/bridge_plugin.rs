@@ -4,7 +4,7 @@ use bevy_ecs::query::{Changed, With};
 use bevy_ecs::schedule::common_conditions::{any_component_removed, any_match_filter};
 use bevy_ecs::schedule::{IntoScheduleConfigs, Schedule, SingleThreadedExecutor, SystemCondition};
 use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
-use mcrs_minecraft_engine_host::announce_tick_state;
+use mcrs_minecraft_engine_host::HostNoticeSystems;
 use mcrs_minecraft_engine_session::SessionPlacement;
 use mcrs_minecraft_engine_shared::{InboundPlayerPacket, OutboundPlayerAttached};
 use mcrs_minecraft_network::ServerSideConnection;
@@ -61,7 +61,7 @@ impl Plugin for BridgePlugin {
                         any_match_filter::<Changed<SessionPlacement>>
                             .or_eager(any_component_removed::<SessionPlacement>),
                     )
-                    .before(announce_tick_state),
+                    .in_set(HostNoticeSystems::OnlineCount),
             )
                 .chain(),
         );

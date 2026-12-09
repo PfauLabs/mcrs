@@ -8,6 +8,8 @@ use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketTarget, to_target};
 use mcrs_minecraft_engine_shared::{ServerEdit, Weather};
 
+use crate::host_notice_systems::HostNoticeSystems;
+
 pub struct ServerStateHostPlugin;
 
 impl Plugin for ServerStateHostPlugin {
@@ -22,14 +24,25 @@ impl Plugin for ServerStateHostPlugin {
                 .run_if(tick_runs_normally)
                 .in_set(GameTickSystems),
         );
+        app.configure_sets(
+            Update,
+            (
+                HostNoticeSystems::OnlineCount,
+                HostNoticeSystems::Reports,
+                HostNoticeSystems::TickState,
+            )
+                .chain(),
+        );
         app.add_systems(
             Update,
-            announce_tick_state.run_if(resource_exists::<TickPace>),
+            announce_tick_state
+                .run_if(resource_exists::<TickPace>)
+                .in_set(HostNoticeSystems::TickState),
         );
     }
 }
 
-pub fn announce_tick_state(
+fn announce_tick_state(
     mut pace: ResMut<TickPace>,
     mut packets: MessageWriter<OutboundPlayerPacket>,
 ) {

@@ -1,8 +1,7 @@
 use bevy_app::{App, Plugin, Update};
 use bevy_ecs::schedule::IntoScheduleConfigs;
-use mcrs_minecraft_engine_bridge::{
-    BridgePlugin, OutboundFlush, dispatch_encode, send_online_count,
-};
+use mcrs_minecraft_engine_bridge::{BridgePlugin, OutboundFlush, dispatch_encode};
+use mcrs_minecraft_engine_host::HostNoticeSystems;
 use mcrs_minecraft_engine_session::{PlayerSessionCounter, SessionAnchors};
 use mcrs_minecraft_network::metrics::PacketDispatcher;
 
@@ -28,7 +27,7 @@ impl Plugin for MuxerPlugin {
         );
         app.add_systems(
             Update,
-            forward_latency::forward_latency.after(send_online_count),
+            forward_latency::forward_latency.after(HostNoticeSystems::OnlineCount),
         );
     }
 }
