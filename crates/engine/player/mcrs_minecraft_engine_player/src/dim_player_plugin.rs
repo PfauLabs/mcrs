@@ -27,14 +27,13 @@ use bevy_ecs::schedule::common_conditions::{
 use bevy_ecs::system::Commands;
 use bevy_ecs::system::Res;
 use mcrs_minecraft_engine_columns::{ColumnStreamPlugin, SaveRequest};
+use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, Player};
 use mcrs_minecraft_engine_shared::{
     AnnounceOpLevel, AnswerOpLevel, DefaultGameMode, DimInboxDrain, InboundPlayerDespawn,
     InboundPlayerPacket, InboundPlayerSpawn, OpLevelAnnounced, OpList, OutboundPlayerReleased,
 };
-use mcrs_minecraft_engine_world::entity::player::ChangeDimensionRequest;
-use mcrs_minecraft_engine_world::entity::player::Player;
+use mcrs_minecraft_engine_tick::{GameTickSystems, TickSet};
 use mcrs_minecraft_engine_world::session::DimPlayerIndex;
-use mcrs_minecraft_engine_world::tick::{GameTickSystems, TickSet};
 use mcrs_minecraft_pose::Pose;
 
 pub struct DimPlayerPlugin;

@@ -8,7 +8,7 @@ use bevy_ecs::system::Res;
 use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_engine_inventory_menu::MenuParts;
 use mcrs_minecraft_engine_inventory_menu::Menus;
-use mcrs_minecraft_engine_world::birth_clock::BirthClock;
+use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_inventory_client_view::SlotView;
 use mcrs_minecraft_inventory_client_view::ViewSlot;

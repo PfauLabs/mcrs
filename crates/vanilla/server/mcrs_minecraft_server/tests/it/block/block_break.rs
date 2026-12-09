@@ -12,6 +12,7 @@ use mcrs_minecraft_block_entity::GeneratedBlockEntity;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_engine_columns::ColumnStreams;
 use mcrs_minecraft_engine_edge::SessionConnection;
+use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_item::Dropped;
 use mcrs_minecraft_engine_player::ClientOnGround;
 use mcrs_minecraft_engine_player::player_network_id;
@@ -20,7 +21,6 @@ use mcrs_minecraft_engine_shared::{
     BlockActionAck, ColumnChange, OutboundPlayerPacket, PacketPayload, PacketTarget,
 };
 use mcrs_minecraft_engine_world::block_update::BlockSetRequest;
-use mcrs_minecraft_engine_world::entity::physics::Transform;
 use mcrs_minecraft_engine_world::game_rules::GameRules;
 use mcrs_minecraft_engine_world::palette::air_section;
 use mcrs_minecraft_engine_world::session::PlayerSession;

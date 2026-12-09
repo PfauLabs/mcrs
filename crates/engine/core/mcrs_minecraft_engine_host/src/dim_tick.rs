@@ -8,8 +8,8 @@ use bevy_ecs::system::{Res, ResMut};
 use bevy_ecs::world::World;
 use mcrs_engine_cell::{SubAppWorld, Tick};
 use mcrs_minecraft_core::Versioned;
+use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_registries::RegistrySnapshot;
-use mcrs_minecraft_engine_world::entity::player::Player;
 use mcrs_minecraft_engine_world::world::lifecycle::trace::{ColumnTraceLog, TraceEvent};
 use mcrs_minecraft_engine_world::world::storage::column::ColumnPosComponent;
 use mcrs_minecraft_environment::WorldClocks;
@@ -35,11 +35,9 @@ use mcrs_minecraft_engine_shared::{
     InboundPlayerDespawn, InboundPlayerPacket, InboundPlayerSpawn, OpList, OutboundPlayerReleased,
     RunningDimensions, ServerEdit, TileEvents, Whitelist,
 };
-use mcrs_minecraft_engine_world::birth_clock::BirthClock;
+use mcrs_minecraft_engine_tick::{BirthClock, GamePause, TickPace};
 use mcrs_minecraft_engine_world::entity_ids::{CellEntityIds, EntityIdRange};
-use mcrs_minecraft_engine_world::game_pause::GamePause;
 use mcrs_minecraft_engine_world::game_rules::GameRules;
-use mcrs_minecraft_engine_world::tick_pace::TickPace;
 
 #[derive(ScheduleLabel, Debug, Clone, PartialEq, Eq, Hash)]
 pub struct TickDimensions;
@@ -387,9 +385,8 @@ mod tests {
 
     #[test]
     fn a_departing_player_waits_for_the_running_write_of_its_file() {
+        use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, Transform};
         use mcrs_minecraft_engine_player::{persistence_test_app, temp_world_dir, test_profile};
-        use mcrs_minecraft_engine_world::entity::physics::Transform;
-        use mcrs_minecraft_engine_world::entity::player::ChangeDimensionRequest;
         use mcrs_minecraft_engine_world::session::{Owner, PlayerSession};
         use mcrs_minecraft_entity_key::EntityUuid;
         use std::sync::Arc;

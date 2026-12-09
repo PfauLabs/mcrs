@@ -1,8 +1,5 @@
 use std::collections::VecDeque;
 
-use crate::entity::physics::Transform;
-use crate::entity::player::Player;
-use crate::tick::TickSet;
 use crate::world::dimension::InDimension;
 use crate::world::lifecycle::column_loading::ColumnLoading;
 use crate::world::lifecycle::pending_spawn::PendingSpawn;
@@ -17,6 +14,8 @@ use crate::world::storage::section::{SectionBundle, SectionIndex};
 use crate::world::storage::section_stage::{SectionStage, SectionStageChanged, SectionStages};
 use bevy_app::{App, FixedUpdate, Plugin};
 use bevy_ecs::prelude::*;
+use mcrs_minecraft_engine_entity::{Player, Transform};
+use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_voxel::SectionPos;
 
 const MAX_DESPAWNS_PER_TICK: usize = MAX_SPAWNS_PER_TICK;

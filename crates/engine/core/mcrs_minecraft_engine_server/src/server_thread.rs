@@ -7,8 +7,7 @@ use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::common_conditions::resource_exists;
 use bevy_ecs::system::{Res, ResMut};
 use bevy_ecs::world::World;
-use mcrs_minecraft_engine_world::game_pause::PauseWish;
-use mcrs_minecraft_engine_world::pause_request::PauseRequest;
+use mcrs_minecraft_engine_tick::{PauseRequest, PauseWish};
 use mcrs_minecraft_network::BoundAddress;
 use tokio::sync::{oneshot, watch};
 

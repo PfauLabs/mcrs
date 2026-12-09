@@ -6,10 +6,9 @@ use bevy_ecs::prelude::*;
 use bevy_ecs::schedule::ScheduleLabel;
 use mcrs_engine_link::Placement;
 use mcrs_minecraft_engine_columns::ColumnProduction;
+use mcrs_minecraft_engine_entity::{Player, Transform};
+use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_engine_world::block_update::BlockPlaced;
-use mcrs_minecraft_engine_world::entity::physics::Transform;
-use mcrs_minecraft_engine_world::entity::player::Player;
-use mcrs_minecraft_engine_world::tick::TickSet;
 use mcrs_minecraft_engine_world::world::light_gate::{
     ColumnAwaitsLight, ColumnLightGate, LightGated,
 };

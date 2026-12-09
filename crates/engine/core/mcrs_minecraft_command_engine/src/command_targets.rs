@@ -96,7 +96,7 @@ pub(crate) fn dimension_position(entries: &[DimensionEntry], label: Entity) -> O
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mcrs_minecraft_engine_world::entity::physics::Transform;
+    use mcrs_minecraft_engine_entity::Transform;
     use mcrs_minecraft_game_mode::GameMode;
     use mcrs_minecraft_pose::Dimensions;
     use mcrs_minecraft_protocol::uuid::Uuid;

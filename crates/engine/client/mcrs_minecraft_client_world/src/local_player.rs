@@ -1,6 +1,6 @@
 use bevy::math::DVec3;
 use bevy::prelude::*;
-use mcrs_minecraft_engine_world::entity::physics::Rotation;
+use mcrs_minecraft_engine_entity::Rotation;
 
 use crate::movement_input::MovementInput;
 

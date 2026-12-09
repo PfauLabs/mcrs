@@ -14,10 +14,10 @@ use mcrs_minecraft_command_engine::{
 };
 use mcrs_minecraft_core::Look;
 use mcrs_minecraft_core::LookAnchor;
+use mcrs_minecraft_engine_entity::{Rotation, Transform};
 use mcrs_minecraft_engine_player::Arrival;
 use mcrs_minecraft_engine_player::player_network_id;
 use mcrs_minecraft_engine_player::{MAX_XZ, MAX_Y};
-use mcrs_minecraft_engine_world::entity::physics::{Rotation, Transform};
 use mcrs_minecraft_engine_world::session::PlayerSession;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_game::clientbound::{ClientboundPlayerLookAt, LookAtEntity};

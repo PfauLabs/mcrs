@@ -1,6 +1,6 @@
 use bevy::prelude::*;
 use mcrs_minecraft_client_world::column_store::ColumnStore;
-use mcrs_minecraft_engine_world::entity::physics::Transform as PhysicsTransform;
+use mcrs_minecraft_engine_entity::Transform as PhysicsTransform;
 use mcrs_voxel::{BlockPos, ColumnPos};
 
 use crate::dev_knobs::Guard;

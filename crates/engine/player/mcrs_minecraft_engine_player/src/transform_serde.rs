@@ -1,5 +1,5 @@
+use mcrs_minecraft_engine_entity::{Rotation, Transform};
 use mcrs_minecraft_engine_shared::PersistedForm;
-use mcrs_minecraft_engine_world::entity::physics::{Rotation, Transform};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 #[derive(Serialize, Deserialize)]

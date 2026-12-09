@@ -10,6 +10,7 @@ use bevy_ecs::system::RunSystemOnce;
 use bevy_ecs::world::Mut;
 use bevy_ecs::world::World;
 use mcrs_minecraft_dimension_key::dimension_keys::THE_NETHER;
+use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, Player, Transform};
 use mcrs_minecraft_engine_item::Dropped;
 use mcrs_minecraft_engine_item::ItemCommandsExt;
 use mcrs_minecraft_engine_item::ItemPlugin;
@@ -21,9 +22,6 @@ use mcrs_minecraft_engine_shared::{
     CaptureCause, InboundPlayerDespawn, PersistedRegistry, PersistedSnapshot, PlayerFlying,
     PlayerOpLevel,
 };
-use mcrs_minecraft_engine_world::entity::physics::Transform;
-use mcrs_minecraft_engine_world::entity::player::ChangeDimensionRequest;
-use mcrs_minecraft_engine_world::entity::player::Player;
 use mcrs_minecraft_engine_world::session::DimPlayerIndex;
 use mcrs_minecraft_engine_world::session::Owner;
 use mcrs_minecraft_engine_world::session::PlayerSession;

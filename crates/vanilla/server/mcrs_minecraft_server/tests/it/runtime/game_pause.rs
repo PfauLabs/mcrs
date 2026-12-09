@@ -13,8 +13,7 @@ use mcrs_minecraft_engine_host::{
 };
 use mcrs_minecraft_engine_item::Dropped;
 use mcrs_minecraft_engine_shared::{ColumnChange, GameTime, InboundPlayerDespawn, PacketPayload};
-use mcrs_minecraft_engine_world::game_pause::{GamePause, PauseWish};
-use mcrs_minecraft_engine_world::pause_request::PauseRequest;
+use mcrs_minecraft_engine_tick::{GamePause, PauseRequest, PauseWish};
 use mcrs_minecraft_engine_world::world::dimension::Dimension;
 use mcrs_minecraft_environment::{AdvanceTime, WorldClockPlugin};
 use mcrs_minecraft_item_table::{DefinitionFile, ItemTable, bake};

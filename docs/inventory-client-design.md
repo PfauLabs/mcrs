@@ -224,7 +224,7 @@ The final check of each row:
 adds `ItemPlugin`, `PlayerHoldersPlugin` and `InventoryClientPlugin` when the app does not have
 them. An app that configures one of these plugins adds it before `ClientRegistriesPlugin`. Thus
 the holders always come with their slot policy and with the receive observers, and a headless bot
-needs no GUI crate. The local player does not get the `Player` of `engine_world`. The
+needs no GUI crate. The local player does not get the `Player` of `engine_entity`. The
 code that spawns the local player calls `restore_holders` with empty items. Thus the player gets
 the four holders and the open inventory menu, as a new player on the server. `client_world`
 depends on `inventory_client`. The reverse dependency does not exist. The client edge finds the

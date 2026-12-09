@@ -8,8 +8,8 @@ use mcrs_minecraft_attack_cooldown::AttackCounter;
 use mcrs_minecraft_engine_damage::DamageSet;
 use mcrs_minecraft_engine_damage::Damaged;
 use mcrs_minecraft_engine_damage::PendingHits;
+use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_shared::OutboundPlayerPacket;
-use mcrs_minecraft_engine_world::entity::player::Player;
 
 use crate::attack_counter::reset_on_punch;
 use crate::attack_counter::start_counting;

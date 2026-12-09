@@ -7,9 +7,9 @@ use bevy_ecs::schedule::common_conditions::any_with_component;
 use bevy_ecs::schedule::{IntoScheduleConfigs, SystemSet};
 use bevy_ecs::system::{Commands, Query};
 use mcrs_minecraft_damage::Vitals;
-use mcrs_minecraft_engine_world::entity::player::Player;
+use mcrs_minecraft_engine_entity::Player;
+use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_engine_world::session::Owner;
-use mcrs_minecraft_engine_world::tick::TickSet;
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_protocol_game::serverbound::ServerboundPlayerLoaded;
 

@@ -51,6 +51,7 @@ mcrs_minecraft_worldgen_key.workspace = true
 rustc-hash.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
+mcrs_minecraft_engine_tick.workspace = true
 
 [dev-dependencies]
 mcrs_minecraft_client_jar = { workspace = true, features = ["test-support"] }

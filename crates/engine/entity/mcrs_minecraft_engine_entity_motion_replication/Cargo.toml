@@ -32,6 +32,7 @@ mcrs_minecraft_replication.workspace = true
 rustc-hash.workspace = true
 tracing.workspace = true
 uuid.workspace = true
+mcrs_minecraft_engine_tick.workspace = true
 
 [dev-dependencies]
 mcrs_minecraft_motion_state.workspace = true

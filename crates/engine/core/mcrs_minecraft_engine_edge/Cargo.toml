@@ -37,6 +37,7 @@ bytes.workspace = true
 rustc-hash.workspace = true
 smallvec.workspace = true
 tracing.workspace = true
+mcrs_minecraft_engine_tick.workspace = true
 
 
 [features]

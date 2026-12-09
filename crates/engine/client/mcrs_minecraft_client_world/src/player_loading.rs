@@ -1,6 +1,6 @@
 use bevy::math::DVec3;
 use bevy::prelude::*;
-use mcrs_minecraft_engine_world::entity::physics::Transform as PhysicsTransform;
+use mcrs_minecraft_engine_entity::Transform as PhysicsTransform;
 use mcrs_minecraft_network::ConnectionState;
 use mcrs_minecraft_network::client::ClientConnection;
 use mcrs_minecraft_network::event::Received;

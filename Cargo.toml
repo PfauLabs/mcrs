@@ -100,6 +100,8 @@ mcrs_minecraft_snbt = { path = "crates/wire/mcrs_minecraft_snbt" }
 mcrs_minecraft_nbt_path = { path = "crates/wire/mcrs_minecraft_nbt_path" }
 mcrs_minecraft_network = { path = "crates/network/mcrs_minecraft_network", default-features = false }
 mcrs_minecraft_engine_world = { path = "crates/engine/world/mcrs_minecraft_engine_world" }
+mcrs_minecraft_engine_tick = { path = "crates/engine/world/mcrs_minecraft_engine_tick" }
+mcrs_minecraft_engine_entity = { path = "crates/engine/entity/mcrs_minecraft_engine_entity" }
 mcrs_minecraft_engine_shared = { path = "crates/engine/core/mcrs_minecraft_engine_shared" }
 mcrs_minecraft_engine_columns = { path = "crates/engine/world/mcrs_minecraft_engine_columns" }
 mcrs_minecraft_engine_player = { path = "crates/engine/player/mcrs_minecraft_engine_player" }

@@ -38,6 +38,8 @@ mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_vanilla_item_entity.workspace = true
 serde.workspace = true
 tracing.workspace = true
+mcrs_minecraft_engine_tick.workspace = true
+mcrs_minecraft_engine_entity.workspace = true
 
 [dev-dependencies]
 bevy_time.workspace = true

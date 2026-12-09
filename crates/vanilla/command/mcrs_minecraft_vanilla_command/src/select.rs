@@ -233,7 +233,7 @@ pub(crate) fn targets_or_self<'c>(
 mod tests {
     use super::*;
     use bevy_math::DVec3;
-    use mcrs_minecraft_engine_world::entity::physics::{Rotation, Transform};
+    use mcrs_minecraft_engine_entity::{Rotation, Transform};
     use mcrs_minecraft_game_mode::GameMode;
     use mcrs_minecraft_pose::Pose;
     use mcrs_minecraft_protocol::uuid::Uuid;

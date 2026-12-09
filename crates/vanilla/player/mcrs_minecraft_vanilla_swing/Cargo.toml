@@ -33,3 +33,4 @@ mcrs_minecraft_item_table.workspace = true
 mcrs_minecraft_protocol.workspace = true
 mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
 mcrs_voxel.workspace = true
+mcrs_minecraft_engine_tick.workspace = true

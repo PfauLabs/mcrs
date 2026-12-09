@@ -1,10 +1,8 @@
 use bevy::math::DVec3;
 use bevy::prelude::*;
 
+use mcrs_minecraft_engine_entity::{Rotation, Transform as PhysicsTransform, Velocity};
 use mcrs_minecraft_engine_item::Selected;
-use mcrs_minecraft_engine_world::entity::physics::{
-    Rotation, Transform as PhysicsTransform, Velocity,
-};
 
 use crate::local_player::{LastSentMovement, Sprint};
 use crate::player::Player;

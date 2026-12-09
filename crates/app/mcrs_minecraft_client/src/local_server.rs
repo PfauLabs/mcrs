@@ -25,8 +25,7 @@ use mcrs_minecraft_engine_server::{
     ServerNetworkPlugin, ServerThread, ServerThreadError, SynchronousWrites, WorldOpenError,
 };
 use mcrs_minecraft_engine_shared::{OpList, OpListEntry, PlayerOpLevel};
-use mcrs_minecraft_engine_world::game_pause::PauseWish;
-use mcrs_minecraft_engine_world::pause_request::{PauseRequest, PauseRule};
+use mcrs_minecraft_engine_tick::{PauseRequest, PauseRule, PauseWish};
 use mcrs_minecraft_engine_world::world::lifecycle::trace::ColumnTraceSink;
 use mcrs_minecraft_gui_screen::TopScreen;
 use mcrs_minecraft_gui_screen::WorldPause;

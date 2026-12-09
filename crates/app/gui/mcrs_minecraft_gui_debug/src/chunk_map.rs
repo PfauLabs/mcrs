@@ -13,7 +13,7 @@ use mcrs_minecraft_network::client::ClientConnection;
 use mcrs_voxel::{BlockPos, ColumnPos};
 
 use mcrs_minecraft_client_world::player::Player;
-use mcrs_minecraft_engine_world::entity::physics::Transform as PhysicsTransform;
+use mcrs_minecraft_engine_entity::Transform as PhysicsTransform;
 
 const SPAN: i32 = 33;
 const CELL: f32 = 8.0;

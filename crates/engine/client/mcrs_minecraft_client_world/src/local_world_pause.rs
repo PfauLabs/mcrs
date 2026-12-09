@@ -1,5 +1,5 @@
 use bevy::prelude::*;
-use mcrs_minecraft_engine_world::game_pause::PauseWish;
+use mcrs_minecraft_engine_tick::PauseWish;
 
 #[derive(Resource, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct LocalWorldPause(pub PauseWish);

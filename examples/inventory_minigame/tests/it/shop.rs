@@ -1,12 +1,12 @@
 use bevy_app::App;
 use bevy_ecs::system::RunSystemOnce;
+use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_inventory_menu::EntryPressed;
 use mcrs_minecraft_engine_inventory_menu::MenuButtons;
 use mcrs_minecraft_engine_inventory_menu::MenuCommandsExt;
 use mcrs_minecraft_engine_inventory_menu::MenuParts;
 use mcrs_minecraft_engine_inventory_menu::Menus;
 use mcrs_minecraft_engine_item::ItemPlugin;
-use mcrs_minecraft_engine_world::entity::player::Player;
 use mcrs_minecraft_inventory_file::PlayerItems;
 use mcrs_minecraft_inventory_minigame::OpenShop;
 use mcrs_minecraft_inventory_minigame::ShopPlugin;

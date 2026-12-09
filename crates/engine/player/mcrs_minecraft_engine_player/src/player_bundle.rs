@@ -3,8 +3,8 @@ use crate::op_level::AnnouncedOpLevel;
 use crate::player_state::PlayerFileState;
 use crate::teleport::TeleportState;
 use bevy_ecs::bundle::Bundle;
+use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_shared::{PlayerFlying, PlayerOpLevel};
-use mcrs_minecraft_engine_world::entity::player::Player;
 use mcrs_minecraft_engine_world::entity::player::chunk_view::PlayerViewDistance;
 use mcrs_minecraft_game_mode::PlayerGameMode;
 

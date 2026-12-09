@@ -6,6 +6,7 @@ use bevy_ecs::query::{Has, With};
 use bevy_ecs::system::{Commands, Query, Res};
 use mcrs_minecraft_damage::{HitRecord, Vitals};
 use mcrs_minecraft_engine_damage::RespawnRequest;
+use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, Player, Transform};
 use mcrs_minecraft_engine_player::Arrival;
 use mcrs_minecraft_engine_player::HiddenPlayer;
 use mcrs_minecraft_engine_player::PlayerFileState;
@@ -17,8 +18,6 @@ use mcrs_minecraft_engine_player::{KeptPlayerData, max_health, respawn_packet};
 use mcrs_minecraft_engine_shared::{
     GameTime, OutboundPlayerPacket, PacketPayload, RunningDimension, RunningDimensions,
 };
-use mcrs_minecraft_engine_world::entity::physics::Transform;
-use mcrs_minecraft_engine_world::entity::player::{ChangeDimensionRequest, Player};
 use mcrs_minecraft_engine_world::session::{Owner, PlayerSession};
 use mcrs_minecraft_engine_world::world::sub_app::DimensionLabel;
 use mcrs_minecraft_entity_attribute::AttributeInstances;

@@ -12,9 +12,8 @@ use mcrs_minecraft_engine_damage::DamagePlugin;
 use mcrs_minecraft_engine_damage::DamageSet;
 use mcrs_minecraft_engine_entity_motion::MotionEffects;
 use mcrs_minecraft_engine_entity_motion::MotionPass;
-use mcrs_minecraft_engine_world::birth_clock::BirthClock;
+use mcrs_minecraft_engine_tick::{BirthClock, TickSet};
 use mcrs_minecraft_engine_world::entity_ids::CellEntityIds;
-use mcrs_minecraft_engine_world::tick::TickSet;
 use mcrs_minecraft_registries::CurrentRegistries;
 
 use crate::EntityMotionPlugin;

@@ -8,7 +8,7 @@ use mcrs_minecraft_engine_damage::DamageRequest;
 use mcrs_minecraft_engine_damage::PendingHits;
 use mcrs_minecraft_engine_entity_motion::CrowdCandidates;
 use mcrs_minecraft_engine_entity_motion::Expired;
-use mcrs_minecraft_engine_world::birth_clock::BirthClock;
+use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_engine_world::game_rules::GameRules;
 use mcrs_minecraft_entity_key::WriterKey;
 

@@ -15,6 +15,7 @@ use mcrs_minecraft_anvil::StructureStart;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_entity::{ContainerData, GeneratedBlockEntity};
 use mcrs_minecraft_chat_server::ChatPlugin;
+use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, Player, Transform};
 use mcrs_minecraft_engine_host::ToDim;
 use mcrs_minecraft_engine_item::{ItemPersistencePlugin, Slots};
 use mcrs_minecraft_engine_registries::install_item_table;
@@ -23,9 +24,6 @@ use mcrs_minecraft_engine_shared::{
     CaptureCause, GameProfile, InboundPlayerDespawn, PersistScope, PersistedAppExt, PersistedError,
     PersistedRegistry, PersistedSnapshot,
 };
-use mcrs_minecraft_engine_world::entity::physics::Transform;
-use mcrs_minecraft_engine_world::entity::player::ChangeDimensionRequest;
-use mcrs_minecraft_engine_world::entity::player::Player;
 use mcrs_minecraft_engine_world::session::PlayerSession;
 use mcrs_minecraft_engine_world::world::dimension::InDimension;
 use mcrs_minecraft_engine_world::world::storage::block_entity::{BlockEntity, BlockEntityPos};

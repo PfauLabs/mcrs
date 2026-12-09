@@ -43,6 +43,7 @@ tracing.workspace = true
 mcrs_minecraft_dimension_key.workspace = true
 mcrs_minecraft_environment_key.workspace = true
 mcrs_minecraft_game_rule_key.workspace = true
+mcrs_minecraft_engine_tick.workspace = true
 
 [features]
 test-support = []

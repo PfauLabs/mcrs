@@ -4,7 +4,7 @@ use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_engine_entity_motion::MotionState;
 use mcrs_minecraft_engine_host::{ServerStateHostPlugin, WorldClockHostPlugin};
 use mcrs_minecraft_engine_shared::{GameTime, PacketPayload};
-use mcrs_minecraft_engine_world::tick_pace::TickPace;
+use mcrs_minecraft_engine_tick::TickPace;
 use mcrs_minecraft_environment::{AdvanceTime, WorldClockPlugin};
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Bounded, VarInt};

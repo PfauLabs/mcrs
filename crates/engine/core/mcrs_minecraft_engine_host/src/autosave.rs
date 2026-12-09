@@ -1,6 +1,6 @@
 use bevy_app::{App, FixedFirst, Plugin};
 use bevy_ecs::prelude::{Res, ResMut, Resource};
-use mcrs_minecraft_engine_world::game_pause::GamePause;
+use mcrs_minecraft_engine_tick::GamePause;
 
 pub const AUTOSAVE_INTERVAL: u32 = 6000;
 

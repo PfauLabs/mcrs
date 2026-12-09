@@ -13,8 +13,8 @@ use mcrs_minecraft_client_world::local_player::{LocalPlayerTick, Sprint};
 use mcrs_minecraft_client_world::player::{Player, look_direction};
 use mcrs_minecraft_client_world::player_view::{ChunkCacheRadius, RequestedViewDistance};
 use mcrs_minecraft_client_world::previous_position::PreviousPosition;
+use mcrs_minecraft_engine_entity::Transform as PhysicsTransform;
 use mcrs_minecraft_engine_entity_visual::CameraMode;
-use mcrs_minecraft_engine_world::entity::physics::Transform as PhysicsTransform;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_game_mode::Abilities;
 use mcrs_minecraft_render::{CameraOrigin, RenderDistance};
@@ -396,7 +396,7 @@ fn place_camera(
 mod tests {
     use super::*;
     use crate::options::ClientOptionsPlugin;
-    use mcrs_minecraft_engine_world::entity::physics::Rotation;
+    use mcrs_minecraft_engine_entity::Rotation;
     use mcrs_minecraft_player_motion_state::PlayerState;
     use mcrs_minecraft_pose::Pose;
 

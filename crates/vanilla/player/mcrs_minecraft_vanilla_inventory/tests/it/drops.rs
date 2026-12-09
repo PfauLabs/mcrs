@@ -1,4 +1,5 @@
 use bevy_app::FixedUpdate;
+use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_item::HolderCommandsExt;
 use mcrs_minecraft_engine_item::InventoryRequests;
 use mcrs_minecraft_engine_item::ItemAppExt;
@@ -6,7 +7,6 @@ use mcrs_minecraft_engine_item::Request;
 use mcrs_minecraft_engine_item::RequestId;
 use mcrs_minecraft_engine_item::RequestPurpose;
 use mcrs_minecraft_engine_item::SlotRef;
-use mcrs_minecraft_engine_world::entity::player::Player;
 
 use crate::fixture::STONE;
 use crate::fixture::dropped;

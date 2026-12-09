@@ -40,6 +40,8 @@ mcrs_voxel.workspace = true
 tracing.workspace = true
 mcrs_minecraft_dimension_key.workspace = true
 mcrs_minecraft_game_rule_key.workspace = true
+mcrs_minecraft_engine_tick.workspace = true
+mcrs_minecraft_engine_entity.workspace = true
 
 [dev-dependencies]
 mcrs_minecraft_block_key.workspace = true

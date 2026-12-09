@@ -9,8 +9,7 @@ use mcrs_minecraft_engine_entity_motion::MotionSteps;
 use mcrs_minecraft_engine_entity_motion_replication::EntityMotionReplicationPlugin;
 use mcrs_minecraft_engine_physics::EntityMotionPlugin;
 use mcrs_minecraft_engine_physics::EntityPhysicsPlugin;
-use mcrs_minecraft_engine_world::tick::GameTickSystems;
-use mcrs_minecraft_engine_world::tick_pace::tick_runs_normally;
+use mcrs_minecraft_engine_tick::{GameTickSystems, tick_runs_normally};
 use mcrs_minecraft_engine_world::world::dimension_builders::DimensionBuild;
 use mcrs_minecraft_vanilla_item_entity::ItemEntitySet;
 

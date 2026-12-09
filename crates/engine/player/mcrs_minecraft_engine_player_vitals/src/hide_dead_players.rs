@@ -3,9 +3,9 @@ use bevy_ecs::message::MessageWriter;
 use bevy_ecs::query::{Changed, With, Without};
 use bevy_ecs::system::{Commands, Populated};
 use mcrs_minecraft_damage::Vitals;
+use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_player::HiddenPlayer;
 use mcrs_minecraft_engine_player::PlayerSignal;
-use mcrs_minecraft_engine_world::entity::player::Player;
 use mcrs_minecraft_replication::MobSignal;
 
 const DEATH_TICKS: u8 = 20;

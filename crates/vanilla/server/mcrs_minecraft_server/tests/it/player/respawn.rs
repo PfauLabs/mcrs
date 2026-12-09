@@ -10,13 +10,13 @@ use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_core::{Direction, Look};
 use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_engine_columns::ColumnStoreLink;
+use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_player::TeleportState;
 use mcrs_minecraft_engine_player::UnloadedClient;
 use mcrs_minecraft_engine_player::{PlayerSprinting, ShiftKey, player_network_id};
 use mcrs_minecraft_engine_shared::{
     BlockActionAck, PacketPayload, PersistedRegistry, PersistedSnapshot, SavedSpawn,
 };
-use mcrs_minecraft_engine_world::entity::physics::Transform;
 use mcrs_minecraft_engine_world::game_rules::GameRules;
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_protocol::uuid::Uuid;

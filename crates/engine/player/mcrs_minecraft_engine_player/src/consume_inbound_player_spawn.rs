@@ -17,17 +17,17 @@ use bevy_ecs::prelude::{Commands, Query, Res, SystemSet, With};
 use bevy_ecs::world::World;
 use bevy_math::DVec3;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
+use mcrs_minecraft_engine_entity::{Rotation, Transform};
 use mcrs_minecraft_engine_shared::{
     DefaultGameMode, DefaultOpLevel, GameProfile, GameTime, InboundPlayerSpawn, OpLevelAnnounced,
     OpList, OutboundPlayerAttached, OutboundPlayerPacket, PacketPayload, PersistedSnapshot,
     PlayerFlying, PlayerInfoEntry, PlayerOpLevel, SavedSpawn, SpawnOverride, to,
 };
-use mcrs_minecraft_engine_world::entity::physics::{Rotation, Transform};
+use mcrs_minecraft_engine_tick::TickPace;
 use mcrs_minecraft_engine_world::entity::player::chunk_view::PlayerViewDistance;
 use mcrs_minecraft_engine_world::entity::player::chunk_view::SentChunkView;
 use mcrs_minecraft_engine_world::game_rules::GameRules;
 use mcrs_minecraft_engine_world::session::Owner;
-use mcrs_minecraft_engine_world::tick_pace::TickPace;
 use mcrs_minecraft_engine_world::world::dimension::{Dimension, DimensionTypeId, InDimension};
 use mcrs_minecraft_engine_world::world::lifecycle::simulation::SimulationDistance;
 use mcrs_minecraft_entity_key::EntityUuid;

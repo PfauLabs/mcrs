@@ -31,6 +31,7 @@ bevy = { version = "0.20.1", default-features = false, features = [
     "bevy_ui_render",
     "default_font",
 ] }
+mcrs_minecraft_engine_entity.workspace = true
 
 [dev-dependencies]
 mcrs_minecraft_dimension_key.workspace = true

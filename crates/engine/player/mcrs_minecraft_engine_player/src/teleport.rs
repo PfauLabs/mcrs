@@ -1,6 +1,6 @@
 use bevy_ecs::component::Component;
 use bevy_math::DVec3;
-use mcrs_minecraft_engine_world::entity::physics::{Rotation, Transform};
+use mcrs_minecraft_engine_entity::{Rotation, Transform};
 use mcrs_minecraft_motion_state::Orientation;
 use mcrs_minecraft_player_motion_state::{PlayerState, Relative, Teleport};
 use mcrs_minecraft_protocol::VarInt;

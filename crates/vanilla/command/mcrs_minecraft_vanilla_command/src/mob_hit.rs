@@ -4,7 +4,7 @@ use mcrs_minecraft_command_engine::Worlds;
 use mcrs_minecraft_damage::Hit;
 use mcrs_minecraft_engine_damage::DamageRequest;
 use mcrs_minecraft_engine_damage::PendingHits;
-use mcrs_minecraft_engine_world::birth_clock::BirthClock;
+use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_entity_key::WriterKey;
 
 #[derive(Clone, Copy, Debug, PartialEq)]

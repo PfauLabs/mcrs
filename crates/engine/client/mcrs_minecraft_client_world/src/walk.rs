@@ -2,7 +2,7 @@ use bevy::math::DVec3;
 use bevy::prelude::*;
 use mcrs_minecraft_collision_query::{NoBodies, Scratch, View};
 use mcrs_minecraft_damage::Vitals;
-use mcrs_minecraft_engine_world::entity::physics::{Transform as PhysicsTransform, Velocity};
+use mcrs_minecraft_engine_entity::{Transform as PhysicsTransform, Velocity};
 use mcrs_minecraft_entity_tick::BlockAction;
 use mcrs_minecraft_entity_tick::Side;
 use mcrs_minecraft_entity_visual::SyncedData;

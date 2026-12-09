@@ -286,7 +286,7 @@ fn no_live_dim_no_spawn() {
 }
 
 fn no_duplicate_spawn_on_reread() {
-    use mcrs_minecraft_engine_world::entity::player::Player;
+    use mcrs_minecraft_engine_entity::Player;
 
     let mut app = build_host_app();
 
@@ -531,7 +531,7 @@ fn a_registry_resource_is_not_changed_on_the_second_tick(app: &mut App) {
 
     app.update();
     {
-        use mcrs_minecraft_engine_world::entity::player::Player;
+        use mcrs_minecraft_engine_entity::Player;
         let world = crate::host_app::world(app, overworld);
         assert_eq!(
             world
@@ -689,7 +689,7 @@ fn swapped_set_reaches_dimensions_next_tick_idle_tick_replaces_nothing() {
 
 #[test]
 fn a_burst_of_players_enters_the_game_in_one_tick_and_all_spawn() {
-    use mcrs_minecraft_engine_world::entity::player::Player;
+    use mcrs_minecraft_engine_entity::Player;
     use mcrs_minecraft_engine_world::world::sub_app::DimDespawnQueue;
 
     let mut app = build_host_app();

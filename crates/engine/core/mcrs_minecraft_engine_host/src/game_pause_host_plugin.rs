@@ -1,8 +1,8 @@
 use bevy_app::{App, FixedFirst, FixedUpdate, Plugin};
 use bevy_ecs::prelude::*;
-use mcrs_minecraft_engine_world::game_pause::{GamePause, PauseWish, game_tick_runs};
-use mcrs_minecraft_engine_world::pause_request::PauseRequest;
-use mcrs_minecraft_engine_world::tick::GameTickSystems;
+use mcrs_minecraft_engine_tick::{
+    GamePause, GameTickSystems, PauseRequest, PauseWish, game_tick_runs,
+};
 
 use crate::autosave::advance_autosave_cadence;
 use crate::roster::PlayerRoster;

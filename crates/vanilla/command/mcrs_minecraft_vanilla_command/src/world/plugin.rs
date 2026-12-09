@@ -4,8 +4,8 @@ use mcrs_minecraft_command_engine::{AppCommandsExt, RegistrationError, system_me
 use mcrs_minecraft_engine_edge::send_online_count;
 use mcrs_minecraft_engine_host::announce_tick_state;
 use mcrs_minecraft_engine_shared::OutboundPlayerPacket;
+use mcrs_minecraft_engine_tick::TickPace;
 use mcrs_minecraft_engine_world::session::PlayerSession;
-use mcrs_minecraft_engine_world::tick_pace::TickPace;
 use mcrs_minecraft_engine_world::world::sub_app::AddDimensionPlugins;
 
 use super::forced_columns::ForcedColumns;

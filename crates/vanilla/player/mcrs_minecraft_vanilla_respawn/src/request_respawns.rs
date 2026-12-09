@@ -3,7 +3,7 @@ use bevy_ecs::query::With;
 use bevy_ecs::system::{Commands, Query};
 use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_engine_damage::RespawnRequest;
-use mcrs_minecraft_engine_world::entity::player::Player;
+use mcrs_minecraft_engine_entity::Player;
 
 use crate::pending_spawn_search::PendingSpawnSearch;
 use crate::respawn_command::RespawnCommand;

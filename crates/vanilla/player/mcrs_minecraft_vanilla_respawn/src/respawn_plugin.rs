@@ -6,7 +6,7 @@ use mcrs_minecraft_engine_damage::{DamageSet, RespawnRequest};
 use mcrs_minecraft_engine_host::HeldJoins;
 use mcrs_minecraft_engine_player::InboundPlayerSpawnSet;
 use mcrs_minecraft_engine_shared::{PersistScope, PersistedAppExt};
-use mcrs_minecraft_engine_world::tick::TickSet;
+use mcrs_minecraft_engine_tick::TickSet;
 
 use crate::pending_spawn_search::{
     PENDING_SPAWN_SEARCH_KEYS, PendingSpawnSearch, apply_pending_spawn_search,

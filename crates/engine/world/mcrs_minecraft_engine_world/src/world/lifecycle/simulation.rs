@@ -4,14 +4,13 @@ use bevy_ecs::lifecycle::{Add, Remove};
 use bevy_ecs::prelude::*;
 use mcrs_voxel::{ColumnPos, SectionPos};
 
-use crate::entity::physics::Transform;
-use crate::entity::player::Player;
 use crate::owned_columns::{self, OwnedColumns};
 use crate::world::dimension::InDimension;
 use crate::world::lifecycle::column_loading::ColumnLoading;
 use crate::world::lifecycle::coverage::Coverage;
 use crate::world::storage::entity_ticking::EntityTicking;
 use crate::world::storage::section::SectionIndex;
+use mcrs_minecraft_engine_entity::{Player, Transform};
 
 #[derive(Resource, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SimulationDistance {

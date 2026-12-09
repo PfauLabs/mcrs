@@ -7,7 +7,7 @@ use mcrs_minecraft_command_engine::{
     Call, CommandFailure, CommandOutput, CommandRegistrar, CommandResult, EffectQueue, Feedback,
 };
 use mcrs_minecraft_engine_shared::ServerEdit;
-use mcrs_minecraft_engine_world::tick_pace::{PaceEdit, SprintReport, TICK_SAMPLES, TickPace};
+use mcrs_minecraft_engine_tick::{PaceEdit, SprintReport, TICK_SAMPLES, TickPace};
 use mcrs_minecraft_text::{IntoText, Text, TranslateArg};
 use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
 

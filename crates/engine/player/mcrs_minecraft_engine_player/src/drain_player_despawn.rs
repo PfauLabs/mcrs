@@ -1,6 +1,6 @@
 use bevy_ecs::message::MessageReader;
 use bevy_ecs::prelude::{Commands, Query, Res, With};
-use mcrs_minecraft_engine_world::entity::player::Player;
+use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_world::entity::player::chunk_view::SentChunkView;
 
 use mcrs_minecraft_engine_shared::InboundPlayerDespawn;

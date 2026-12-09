@@ -87,6 +87,8 @@ bevy_ecs.workspace = true
 serde_json.workspace = true
 smallvec.workspace = true
 tracing.workspace = true
+mcrs_minecraft_engine_tick.workspace = true
+mcrs_minecraft_engine_entity.workspace = true
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
 bevy_ecs = { workspace = true, features = ["multi_threaded"] }

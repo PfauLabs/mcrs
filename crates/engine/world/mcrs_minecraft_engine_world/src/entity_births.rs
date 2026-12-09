@@ -4,9 +4,9 @@ use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
 use mcrs_minecraft_entity_key::{BirthSource, EntityUuid};
 use mcrs_minecraft_resource::ResourceKeyBuf;
 
-use crate::birth_clock::BirthClock;
 use crate::world::dimension::Dimension;
 use crate::world_seed::WorldSeed;
+use mcrs_minecraft_engine_tick::BirthClock;
 
 #[derive(SystemParam)]
 pub struct EntityBirths<'w, 's> {

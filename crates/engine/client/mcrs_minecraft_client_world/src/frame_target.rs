@@ -2,8 +2,8 @@ use bevy::math::DVec3;
 use bevy::prelude::*;
 use mcrs_minecraft_block::definition::{BlockDefinitions, Blocks};
 use mcrs_minecraft_collision_shape::Aabb;
+use mcrs_minecraft_engine_entity::Transform as PhysicsTransform;
 use mcrs_minecraft_engine_entity_visual::HostEntity;
-use mcrs_minecraft_engine_world::entity::physics::Transform as PhysicsTransform;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{ClientEntity, Motion, SyncedData, dimensions};
@@ -98,8 +98,8 @@ mod tests {
 
     use bevy::math::DVec3;
     use mcrs_minecraft_block::definition::build_block_definitions;
+    use mcrs_minecraft_engine_entity::Rotation;
     use mcrs_minecraft_engine_entity_visual::host_living_entity;
-    use mcrs_minecraft_engine_world::entity::physics::Rotation;
     use mcrs_minecraft_entity::attribute_bases;
     use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
     use mcrs_minecraft_entity_visual::{ClientEntity, Motion, Placement, SyncedData};

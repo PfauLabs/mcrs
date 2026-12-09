@@ -38,9 +38,9 @@ use mcrs_minecraft_engine_columns::{
 };
 use mcrs_minecraft_engine_player::DimPlayerPlugin;
 use mcrs_minecraft_engine_player::PlayerTrackerPlugin;
+use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_engine_world::owned_columns::{OwnedColumns, region_partition};
 use mcrs_minecraft_engine_world::server_loop::run_schedules_on_one_thread;
-use mcrs_minecraft_engine_world::tick::TickSet;
 use mcrs_minecraft_engine_world::world::dimension::{
     DimensionTypeConfig, DimensionTypeId, HasSkyLight, HasWeather,
 };
@@ -340,7 +340,7 @@ fn register_cell_messages(sub_app: &mut SubApp) {
     sub_app.add_message::<mcrs_minecraft_engine_shared::InboundPlayerPacket>();
     sub_app.add_message::<mcrs_minecraft_engine_shared::OutboundPlayerAttached>();
     sub_app.add_message::<mcrs_minecraft_engine_player::PlayerTransfer>();
-    sub_app.add_message::<mcrs_minecraft_engine_world::entity::player::ChangeDimensionRequest>();
+    sub_app.add_message::<mcrs_minecraft_engine_entity::ChangeDimensionRequest>();
     sub_app.add_message::<OrderedPlayer>();
     sub_app.add_message::<CommandHandoff>();
     sub_app.init_resource::<DimMail>();
@@ -464,7 +464,7 @@ fn copy_host_resources(host: &World, sub_app: &mut SubApp) {
             .cloned()
             .unwrap_or_default(),
     );
-    if let Some(pace) = host.get_resource::<mcrs_minecraft_engine_world::tick_pace::TickPace>() {
+    if let Some(pace) = host.get_resource::<mcrs_minecraft_engine_tick::TickPace>() {
         sub_app.insert_resource(pace.clone());
     }
     sub_app.insert_resource(

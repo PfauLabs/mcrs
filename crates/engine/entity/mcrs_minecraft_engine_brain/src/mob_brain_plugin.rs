@@ -28,7 +28,7 @@ use mcrs_minecraft_engine_entity_motion::MotionId;
 use mcrs_minecraft_engine_entity_motion::MotionState;
 use mcrs_minecraft_engine_physics::Mob;
 use mcrs_minecraft_engine_physics::PhysicsTables;
-use mcrs_minecraft_engine_world::tick::TickSet;
+use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_engine_world::world::dimension::Dimension;
 use mcrs_minecraft_engine_world::world::storage::view::DimensionView;
 use mcrs_minecraft_engine_world::world::storage::view::WorldView;

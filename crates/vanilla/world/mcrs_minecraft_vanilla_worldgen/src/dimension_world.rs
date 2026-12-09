@@ -4,8 +4,8 @@ use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::world::World;
 use mcrs_engine_cell::CellIndex;
 use mcrs_minecraft_engine_columns::{ColumnStoreLink, PendingColumnFacts, StoredColumnLandSet};
+use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_engine_world::owned_columns::OwnedColumns;
-use mcrs_minecraft_engine_world::tick::TickSet;
 use mcrs_minecraft_engine_world::world::dimension_builders::DimensionBuild;
 use tracing::warn;
 

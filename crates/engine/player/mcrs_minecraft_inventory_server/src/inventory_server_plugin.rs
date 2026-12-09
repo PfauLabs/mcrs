@@ -8,8 +8,7 @@ use mcrs_minecraft_engine_inventory_click::MenuClickPlugin;
 use mcrs_minecraft_engine_inventory_menu::MenuPlugin;
 use mcrs_minecraft_engine_item::InventorySet;
 use mcrs_minecraft_engine_shared::OutboundPlayerPacket;
-use mcrs_minecraft_engine_world::birth_clock::BirthClock;
-use mcrs_minecraft_engine_world::tick::TickSet;
+use mcrs_minecraft_engine_tick::{BirthClock, TickSet};
 use mcrs_minecraft_player_holders::PlayerInventoryAction;
 
 use crate::InventoryInput;

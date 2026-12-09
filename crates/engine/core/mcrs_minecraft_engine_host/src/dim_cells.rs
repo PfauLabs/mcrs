@@ -50,11 +50,9 @@ use mcrs_minecraft_engine_player::PlayerTransfer;
 use mcrs_minecraft_engine_shared::{
     BanList, ColumnRequest, GameTime, OpList, PlayerView, RunningDimensions, Whitelist,
 };
-use mcrs_minecraft_engine_world::birth_clock::BirthClock;
+use mcrs_minecraft_engine_tick::{BirthClock, GamePause, TickPace};
 use mcrs_minecraft_engine_world::entity_ids::EntityIdRange;
-use mcrs_minecraft_engine_world::game_pause::GamePause;
 use mcrs_minecraft_engine_world::game_rules::GameRules;
-use mcrs_minecraft_engine_world::tick_pace::TickPace;
 
 pub struct DimCellsPlugin;
 

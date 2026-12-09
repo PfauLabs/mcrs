@@ -36,7 +36,6 @@ mcrs_minecraft_engine_inventory_click.workspace = true
 mcrs_minecraft_engine_inventory_menu.workspace = true
 mcrs_minecraft_engine_item.workspace = true
 mcrs_minecraft_game_registries.workspace = true
-mcrs_minecraft_engine_world.workspace = true
 mcrs_minecraft_entity.workspace = true
 mcrs_minecraft_entity_attribute = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_entity_visual.workspace = true
@@ -86,6 +85,7 @@ bevy = { version = "0.20.1", default-features = false, features = [
     "keyboard",
     "mouse",
 ] }
+mcrs_minecraft_engine_entity.workspace = true
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
 bevy = { version = "0.20.1", default-features = false, features = ["multi_threaded"] }

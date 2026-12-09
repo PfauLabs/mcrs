@@ -40,6 +40,8 @@ mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_volume.workspace = true
 mcrs_voxel.workspace = true
 tracing.workspace = true
+mcrs_minecraft_engine_tick.workspace = true
+mcrs_minecraft_engine_entity.workspace = true
 
 [dev-dependencies]
 bevy_tasks = { workspace = true, features = ["multi_threaded"] }
