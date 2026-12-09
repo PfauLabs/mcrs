@@ -1,9 +1,6 @@
 use serde::de;
 
-pub const NBT_ARRAY_TAG: &str = "__nbt_array";
-pub(crate) const NBT_INT_ARRAY_TAG: &str = "__nbt_int_array";
-pub(crate) const NBT_LONG_ARRAY_TAG: &str = "__nbt_long_array";
-pub(crate) const NBT_BYTE_ARRAY_TAG: &str = "__nbt_byte_array";
+use crate::{NBT_ARRAY_TAG, NBT_BYTE_ARRAY_TAG, NBT_INT_ARRAY_TAG, NBT_LONG_ARRAY_TAG};
 
 macro_rules! impl_array {
     ($name:ident, $variant:expr) => {

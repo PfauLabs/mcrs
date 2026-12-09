@@ -1,10 +1,9 @@
 use std::borrow::Cow;
 use std::io::{Read, Seek};
 
-use crate::budget::{self, value_charge};
 use crate::encoding::{BigEndian, NbtEncoding};
 use crate::nbt_read_helper::{NbtReadHelper, get_nbt_string};
-use crate::nbt_tag::{self, NbtTag};
+use crate::nbt_tag::{self, ListHeader, NbtTag};
 use crate::tag_deserializer::TagDeserializer;
 use crate::{
     BYTE_ARRAY_ID, BYTE_ID, COMPOUND_ID, DOUBLE_ID, END_ID, Error, FLOAT_ID, INT_ARRAY_ID, INT_ID,
@@ -40,7 +39,7 @@ impl<R: Read + Seek, E: NbtEncoding> Deserializer<R, E> {
             in_list: false,
             is_named,
             scratch: Vec::new(),
-            _binary: crate::BinaryReadGuard::new(),
+            _binary: crate::BinaryReadGuard::enter(),
         }
     }
 
@@ -142,13 +141,13 @@ impl<'de, R: Read + Seek, E: NbtEncoding> de::Deserializer<'de> for &mut Deseria
 
     fn deserialize_bytes<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value> {
         self.read_root()?;
-        let width = match self.tag_to_deserialize_stack {
-            Some(BYTE_ARRAY_ID) => 1,
-            Some(INT_ARRAY_ID) if E::fixed_size(INT_ID).is_some() => 4,
-            Some(LONG_ARRAY_ID) if E::fixed_size(LONG_ID).is_some() => 8,
+        let (element_kind, width) = match self.tag_to_deserialize_stack {
+            Some(BYTE_ARRAY_ID) => (BYTE_ID, 1),
+            Some(INT_ARRAY_ID) if E::fixed_size(INT_ID).is_some() => (INT_ID, 4),
+            Some(LONG_ARRAY_ID) if E::fixed_size(LONG_ID).is_some() => (LONG_ID, 8),
             _ => return self.deserialize_any(visitor),
         };
-        let count = self.input.read_array_length(width as u64)?;
+        let count = self.input.read_array_length(element_kind)?;
         let bytes = count.checked_mul(width).ok_or(Error::LargeLength(count))?;
         self.input.read_into(&mut self.scratch, bytes)?;
         visitor.visit_bytes(&self.scratch)
@@ -179,7 +178,10 @@ impl<'de, R: Read + Seek, E: NbtEncoding> de::Deserializer<'de> for &mut Deseria
                 "Trying to deserialize an END tag!".to_string(),
             )),
             LIST_ID | INT_ARRAY_ID | LONG_ARRAY_ID | BYTE_ARRAY_ID => {
-                let (list_type, remaining_values) = if tag_to_deserialize == LIST_ID {
+                let ListHeader {
+                    element: list_type,
+                    len: remaining_values,
+                } = if tag_to_deserialize == LIST_ID {
                     nbt_tag::read_list_header(&mut self.input)?
                 } else {
                     let list_type = match tag_to_deserialize {
@@ -187,8 +189,11 @@ impl<'de, R: Read + Seek, E: NbtEncoding> de::Deserializer<'de> for &mut Deseria
                         LONG_ARRAY_ID => LONG_ID,
                         _ => BYTE_ID,
                     };
-                    let count = self.input.read_array_length(value_charge(list_type))?;
-                    (list_type, count)
+                    let len = self.input.read_array_length(list_type)?;
+                    ListHeader {
+                        element: list_type,
+                        len,
+                    }
                 };
 
                 self.input.push_depth()?;
@@ -405,7 +410,7 @@ impl<'de, R: Read + Seek, E: NbtEncoding> SeqAccess<'de> for ListAccess<'_, R, E
 
         self.remaining_values -= 1;
         let wrapped = match self.list_type {
-            COMPOUND_ID => wrapper_payload(&mut self.de.input)?,
+            COMPOUND_ID => nbt_tag::wrapper_payload(&mut self.de.input)?,
             _ => None,
         };
         self.de.tag_to_deserialize_stack = Some(wrapped.unwrap_or(self.list_type));
@@ -418,25 +423,4 @@ impl<'de, R: Read + Seek, E: NbtEncoding> SeqAccess<'de> for ListAccess<'_, R, E
 
         result
     }
-}
-
-fn wrapper_payload<R: Read + Seek, E: NbtEncoding>(
-    input: &mut NbtReadHelper<R, E>,
-) -> Result<Option<u8>> {
-    let start = input.position()?;
-    let spent_at_start = budget::spent();
-    let tag = input.read_entry_kind()?;
-    if tag != END_ID && input.read_string_length()? == 0 {
-        let payload = input.position()?;
-        let spent_at_payload = budget::spent();
-        NbtTag::skip_data(input, tag)?;
-        if input.read_entry_kind()? == END_ID {
-            input.seek_to(payload)?;
-            budget::rewind(spent_at_payload);
-            return Ok(Some(tag));
-        }
-    }
-    input.seek_to(start)?;
-    budget::rewind(spent_at_start);
-    Ok(None)
 }

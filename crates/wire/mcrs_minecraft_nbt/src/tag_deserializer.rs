@@ -9,7 +9,7 @@ use crate::{Error, NBT_ARRAY_TAG, NBT_BYTE_ARRAY_TAG, NBT_INT_ARRAY_TAG, NBT_LON
 pub type Result<T> = std::result::Result<T, Error>;
 
 pub fn from_tag<'de, T: Deserialize<'de>>(tag: NbtTag) -> Result<T> {
-    let _binary = crate::BinaryReadGuard::new();
+    let _binary = crate::BinaryReadGuard::enter();
     T::deserialize(TagDeserializer(tag))
 }
 

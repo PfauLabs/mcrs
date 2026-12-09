@@ -7,11 +7,16 @@ use std::io::{Read, Seek, Write};
 use std::mem;
 use std::vec::IntoIter;
 
+use crate::budget;
 use crate::{
     BYTE_ARRAY_ID, BYTE_ID, COMPOUND_ID, DOUBLE_ID, END_ID, Error, FLOAT_ID, INT_ARRAY_ID, INT_ID,
-    LIST_ID, LONG_ARRAY_ID, LONG_ID, NBT_ARRAY_TAG, NBT_BYTE_ARRAY_TAG, NBT_INT_ARRAY_TAG,
-    NBT_LONG_ARRAY_TAG, SHORT_ID, STRING_ID,
+    LIST_ID, LONG_ARRAY_ID, LONG_ID, SHORT_ID, STRING_ID,
 };
+
+pub const NBT_ARRAY_TAG: &str = "__nbt_array";
+pub const NBT_INT_ARRAY_TAG: &str = "__nbt_int_array";
+pub const NBT_LONG_ARRAY_TAG: &str = "__nbt_long_array";
+pub const NBT_BYTE_ARRAY_TAG: &str = "__nbt_byte_array";
 
 #[derive(Clone, Debug)]
 #[repr(u8)]
@@ -203,7 +208,7 @@ impl NbtTag {
         match tag_id {
             END_ID => Ok(()),
             BYTE_ARRAY_ID => {
-                let len = reader.read_array_length(1)?;
+                let len = reader.read_array_length(BYTE_ID)?;
                 reader.skip_bytes(len as i64)
             }
             STRING_ID => {
@@ -219,7 +224,10 @@ impl NbtTag {
                 Ok(())
             }
             LIST_ID => {
-                let (tag_type_id, len) = read_list_header(reader)?;
+                let ListHeader {
+                    element: tag_type_id,
+                    len,
+                } = read_list_header(reader)?;
                 if let Some(size) = E::fixed_size(tag_type_id) {
                     return reader.skip_bytes(len as i64 * size);
                 }
@@ -239,7 +247,7 @@ impl NbtTag {
                 Ok(())
             }
             INT_ARRAY_ID => {
-                let len = reader.read_array_length(4)?;
+                let len = reader.read_array_length(INT_ID)?;
                 if let Some(size) = E::fixed_size(INT_ID) {
                     reader.skip_bytes(len as i64 * size)
                 } else {
@@ -250,7 +258,7 @@ impl NbtTag {
                 }
             }
             LONG_ARRAY_ID => {
-                let len = reader.read_array_length(8)?;
+                let len = reader.read_array_length(LONG_ID)?;
                 if let Some(size) = E::fixed_size(LONG_ID) {
                     reader.skip_bytes(len as i64 * size)
                 } else {
@@ -307,14 +315,14 @@ impl NbtTag {
                 Ok(NbtTag::Double(double))
             }
             BYTE_ARRAY_ID => {
-                let len = reader.read_array_length(1)?;
+                let len = reader.read_array_length(BYTE_ID)?;
                 let byte_array = reader.read_boxed_slice(len)?;
                 Ok(NbtTag::ByteArray(byte_array))
             }
             STRING_ID => Ok(NbtTag::String(get_nbt_string(reader)?)),
             LIST_ID | COMPOUND_ID => Self::deserialize_data(reader, tag_id),
             INT_ARRAY_ID => {
-                let len = reader.read_array_length(4)?;
+                let len = reader.read_array_length(INT_ID)?;
                 let mut int_array = Vec::with_capacity(cautious_capacity::<i32>(len, READ_STEP));
                 for _ in 0..len {
                     let int = reader.get_i32()?;
@@ -323,7 +331,7 @@ impl NbtTag {
                 Ok(NbtTag::IntArray(int_array))
             }
             LONG_ARRAY_ID => {
-                let len = reader.read_array_length(8)?;
+                let len = reader.read_array_length(LONG_ID)?;
                 let mut long_array = Vec::with_capacity(cautious_capacity::<i64>(len, READ_STEP));
                 for _ in 0..len {
                     let long = reader.get_i64()?;
@@ -446,7 +454,10 @@ impl NbtTag {
     fn deserialize_list<R: Read + Seek, E: NbtEncoding>(
         reader: &mut NbtReadHelper<R, E>,
     ) -> Result<Vec<NbtTag>, Error> {
-        let (tag_type_id, len) = read_list_header(reader)?;
+        let ListHeader {
+            element: tag_type_id,
+            len,
+        } = read_list_header(reader)?;
         reader.push_depth()?;
         let mut list = Vec::with_capacity(cautious_capacity::<NbtTag>(len, READ_STEP));
         for _ in 0..len {
@@ -513,18 +524,48 @@ impl NbtTag {
     }
 }
 
-pub(crate) fn read_list_header<R: Read + Seek, E: NbtEncoding>(
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ListHeader {
+    pub element: u8,
+    pub len: usize,
+}
+
+pub fn read_list_header<R: Read + Seek, E: NbtEncoding>(
     reader: &mut NbtReadHelper<R, E>,
-) -> Result<(u8, usize), Error> {
+) -> Result<ListHeader, Error> {
     let element_type = reader.get_u8()?;
     let len = reader.read_list_length()?;
     let count = len as u64;
-    let element = 4 + crate::budget::value_charge(element_type);
-    crate::budget::charge(element.saturating_mul(count).saturating_add(5), count)?;
+    let element = 4 + budget::value_charge(element_type);
+    budget::charge(element.saturating_mul(count).saturating_add(5), count)?;
     if element_type == END_ID && len > 0 {
         return Err(Error::SerdeError("a list cannot hold TAG_End".to_string()));
     }
-    Ok((element_type, len))
+    Ok(ListHeader {
+        element: element_type,
+        len,
+    })
+}
+
+pub fn wrapper_payload<R: Read + Seek, E: NbtEncoding>(
+    input: &mut NbtReadHelper<R, E>,
+) -> Result<Option<u8>, Error> {
+    let start = input.position()?;
+    let spent_at_start = budget::spent();
+    let tag = input.read_entry_kind()?;
+    if tag != END_ID && input.read_string_length()? == 0 {
+        let payload = input.position()?;
+        let spent_at_payload = budget::spent();
+        NbtTag::skip_data(input, tag)?;
+        if input.read_entry_kind()? == END_ID {
+            input.seek_to(payload)?;
+            budget::rewind(spent_at_payload);
+            return Ok(Some(tag));
+        }
+    }
+    input.seek_to(start)?;
+    budget::rewind(spent_at_start);
+    Ok(None)
 }
 
 #[must_use]

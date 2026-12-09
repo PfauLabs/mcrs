@@ -6,7 +6,7 @@ use crate::nbt_read_helper::NbtReadHelper;
 use crate::nbt_tag::{NbtCompound, NbtTag};
 use crate::write_adaptor::WriteAdaptor;
 
-fn rest_after(r: &[u8], position: u64) -> Result<&[u8]> {
+pub(crate) fn rest_after(r: &[u8], position: u64) -> Result<&[u8]> {
     usize::try_from(position)
         .ok()
         .and_then(|position| r.get(position..))
@@ -46,34 +46,6 @@ impl Decode<'_> for NbtTag {
         *r = rest_after(r, cursor.position())?;
         Ok(tag)
     }
-}
-
-pub fn encode_wire<T: serde::Serialize>(value: &T, w: impl Write) -> Result<()> {
-    crate::to_bytes_unnamed(value, w).map_err(Error::other)
-}
-
-pub type WireDeserializer<'x, 'y> = crate::deserializer::Deserializer<&'x mut Cursor<&'y [u8]>>;
-
-pub fn read_wire<T>(
-    r: &mut &[u8],
-    read: impl FnOnce(&mut WireDeserializer<'_, '_>) -> Result<T>,
-) -> Result<T> {
-    match r.first() {
-        None => return Err(ErrorKind::UnexpectedEnd.into()),
-        Some(&crate::END_ID) => {
-            return Err(Error::invalid("a network NBT tag must not be TAG_End"));
-        }
-        Some(_) => {}
-    }
-    let mut cursor = Cursor::new(*r);
-    let mut d = crate::deserializer::Deserializer::new(&mut cursor, false);
-    let value = read(&mut d)?;
-    *r = rest_after(r, cursor.position())?;
-    Ok(value)
-}
-
-pub fn decode_wire<T: serde::de::DeserializeOwned>(r: &mut &[u8]) -> Result<T> {
-    read_wire(r, |d| T::deserialize(&mut *d).map_err(Error::other))
 }
 
 pub fn split_wire<'a>(r: &mut &'a [u8]) -> Result<&'a [u8]> {
