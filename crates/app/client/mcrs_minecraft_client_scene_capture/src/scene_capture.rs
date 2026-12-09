@@ -46,7 +46,11 @@ impl Plugin for SceneCapturePlugin {
         .add_systems(
             Update,
             (
-                start_request_read.run_if(on_real_timer(REQUEST_POLL).and_then(frame_idle)),
+                start_request_read.run_if(
+                    on_real_timer(REQUEST_POLL)
+                        .and_then(frame_idle)
+                        .and_then(not(request_read_in_flight)),
+                ),
                 finish_request_read.run_if(request_read_in_flight),
                 shoot_settled.run_if(frame_pending),
             )
@@ -86,7 +90,26 @@ struct RequestFile {
 
 struct RequestRead {
     path: PathBuf,
-    text: Option<String>,
+    frame: Option<FrameRequest>,
+}
+
+struct FrameRequest {
+    place: PlaceFrame,
+    pending: String,
+}
+
+impl FrameRequest {
+    fn read(path: &Path) -> Option<Self> {
+        let text = std::fs::read_to_string(path).ok()?;
+        let name = text.trim();
+        if !is_frame_name(name) {
+            return None;
+        }
+        Some(Self {
+            place: PlaceFrame(name.to_owned()),
+            pending: name.to_owned(),
+        })
+    }
 }
 
 #[derive(Resource, Default)]
@@ -122,21 +145,17 @@ fn frame_pending(pending: Res<Pending>) -> bool {
     pending.frame.is_some()
 }
 
-#[cfg_attr(mcrs_lint, mcrs::event_condition)]
 fn request_read_in_flight(request: Res<RequestFile>) -> bool {
     request.read.is_some()
 }
 
 fn start_request_read(mut request: ResMut<RequestFile>) {
-    if request.read.is_some() {
-        return;
-    }
     let Some(path) = request.path.take() else {
         return;
     };
     request.read = Some(IoTaskPool::get().spawn(async move {
-        let text = std::fs::read_to_string(&path).ok();
-        RequestRead { path, text }
+        let frame = FrameRequest::read(&path);
+        RequestRead { path, frame }
     }));
 }
 
@@ -153,17 +172,13 @@ fn finish_request_read(
         .reborrow()
         .map_unchanged(|request| &mut request.path)
         .set_if_neq(Some(read.path));
-    let Some(text) = read.text else {
+    let Some(frame) = read.frame else {
         return;
     };
-    let name = text.trim();
-    if !is_frame_name(name) {
-        return;
-    }
-    info!(frame = name, "scene frame requested");
-    places.write(PlaceFrame(name.to_owned()));
+    info!(frame = frame.pending.as_str(), "scene frame requested");
+    places.write(frame.place);
     *pending = Pending {
-        frame: Some(name.to_owned()),
+        frame: Some(frame.pending),
         ..Pending::default()
     };
 }
