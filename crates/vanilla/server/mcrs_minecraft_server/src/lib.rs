@@ -41,6 +41,7 @@ pub use item_entities::VanillaItemEntityPlugin;
 use mcrs_minecraft_vanilla_worldgen::{
     LocateCommandPlugin, WorldGenPlugin, WorldgenRegistriesPlugin,
 };
+use mcrs_minecraft_vanilla_worldgen_flat::FlatWorldgenPlugin;
 pub use vanilla_blocks::{VanillaBlockDrops, VanillaBlocksPlugin};
 pub use vanilla_death_drops::VanillaDeathDropsPlugin;
 pub use vanilla_death_messages::VanillaDeathMessagesPlugin;
@@ -137,6 +138,7 @@ impl PluginGroup for MinecraftServerPlugins {
             .add(VanillaPlayerAttackPlugin)
             .add(GenerationPlugin)
             .add(self.world_gen)
+            .add(FlatWorldgenPlugin)
             .add(self.lighting)
             .add(self.network)
     }

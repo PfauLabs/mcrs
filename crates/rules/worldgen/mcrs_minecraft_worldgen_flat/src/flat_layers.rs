@@ -1,7 +1,6 @@
 use mcrs_minecraft_chunk::VoxelId;
+use mcrs_minecraft_chunk::palette::BlockPalette;
 use mcrs_voxel::{BlockStateId, SectionPos};
-
-use crate::ColumnBlocks;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FlatLayer {
@@ -15,39 +14,43 @@ pub struct FlatLayers {
 }
 
 impl FlatLayers {
+    const SECTION_HEIGHT: i32 = 1 << SectionPos::BITS;
+
     #[must_use]
     pub fn new(layers: Vec<FlatLayer>) -> Self {
         Self { layers }
     }
 
-    pub fn fill(&self, column: &mut ColumnBlocks, y_sections: &[i32]) {
-        column.reset(y_sections);
-        let Some(&bottom) = y_sections.first() else {
-            return;
-        };
-        let min_y = bottom.saturating_mul(1 << SectionPos::BITS);
-        let column_top = y_sections.last().map_or(min_y, |&section| {
-            section
-                .saturating_add(1)
-                .saturating_mul(1 << SectionPos::BITS)
-        });
+    #[must_use]
+    pub fn block_palettes(&self, y_sections: &[i32]) -> Vec<BlockPalette> {
+        let min_y = y_sections
+            .first()
+            .map_or(0, |&bottom| bottom.saturating_mul(Self::SECTION_HEIGHT));
+        y_sections
+            .iter()
+            .map(|&section_y| self.section(min_y, section_y))
+            .collect()
+    }
+
+    fn section(&self, min_y: i32, section_y: i32) -> BlockPalette {
+        let bottom = section_y.saturating_mul(Self::SECTION_HEIGHT);
+        let top = bottom.saturating_add(Self::SECTION_HEIGHT);
+        let mut palette = BlockPalette::homogeneous(VoxelId::default());
         let mut y = min_y;
         for layer in &self.layers {
-            if y >= column_top {
+            if y >= top {
                 break;
             }
             let height = i32::try_from(layer.height).unwrap_or(i32::MAX);
-            let top = y.saturating_add(height).min(column_top);
-            for block_y in y..top {
-                let Some(index) = column.section_index(block_y) else {
-                    continue;
-                };
-                let local = block_y & SectionPos::MASK as i32;
+            let layer_top = y.saturating_add(height);
+            let local = |world_y: i32| usize::try_from(world_y.clamp(bottom, top) - bottom).ok();
+            if let Some((from, to)) = local(y).zip(local(layer_top)) {
                 let state = VoxelId(layer.state.number());
-                column.fill_box_in_section(index, 0, 16, local, local + 1, 0, 16, state);
+                palette.fill_box(0, SectionPos::SIZE, from, to, 0, SectionPos::SIZE, state);
             }
-            y = top;
+            y = layer_top;
         }
+        palette
     }
 }
 
@@ -74,10 +77,8 @@ mod tests {
                 height: 1,
             },
         ]);
-        let mut column = ColumnBlocks::new(&y_sections);
-        layers.fill(&mut column, &y_sections);
-        let cells = column.section_cells(0);
-        let at = |y: usize, x: usize, z: usize| cells[y * 256 + z * 16 + x];
+        let palettes = layers.block_palettes(&y_sections);
+        let at = |y: usize, x: usize, z: usize| palettes[0].get_cell(x, y, z).expect("inside");
         assert_eq!(
             [
                 at(0, 0, 0),

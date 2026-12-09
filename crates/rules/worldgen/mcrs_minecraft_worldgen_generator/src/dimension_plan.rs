@@ -24,29 +24,20 @@ use mcrs_minecraft_worldgen_surface::compile::MaterialProgram;
 use crate::SurfaceIds;
 use crate::feature_program::FeatureProgram;
 use crate::features::{FeatureTables, possible_biomes};
-use crate::flat::FlatLayers;
-use crate::flat_world::{flat_biome, flat_layers};
 use crate::ids::FillIds;
 use crate::modern_carvers::{CarverBiomeTable, whole_climate_space};
 use crate::multi_noise_biomes::PresetBiomeTables;
 use crate::plan_error::PlanError;
 use crate::resolver::world_states;
 use crate::routers::{build_router, refuse_misplaced_beardifier};
-use crate::stages::{FillContext, GeneratorSetup, dimension_y_sections, flat_y_sections};
+use crate::stages::{FillContext, GeneratorSetup, dimension_y_sections};
 use crate::structures::index::origin_needs_spawn;
 use crate::structures::live_sets;
 use crate::world_tables::{FeatureSources, WorldIds, WorldTables};
 
-enum PlannedGenerator {
-    Noise {
-        terrain: Arc<NoiseTerrain>,
-        material: Arc<MaterialProgram>,
-    },
-    Flat(Arc<FlatLayers>),
-}
-
 pub struct DimensionPlan {
-    generator: PlannedGenerator,
+    terrain: Arc<NoiseTerrain>,
+    material: Arc<MaterialProgram>,
     blocks: Arc<BlockDefinitions>,
     biome_source: Option<Arc<BiomeSource>>,
     preset_tables: PresetBiomeTables,
@@ -68,7 +59,8 @@ struct PlanInputs<'a> {
 }
 
 struct GeneratorParts {
-    generator: PlannedGenerator,
+    terrain: Arc<NoiseTerrain>,
+    material: Arc<MaterialProgram>,
     carvers: Option<Arc<CarverBiomeTable>>,
     structures: Option<Arc<DimensionStructureTables>>,
     features: Option<Arc<FeatureProgram>>,
@@ -98,18 +90,9 @@ impl DimensionPlan {
                 noise_parts(&inputs, dimension, generator)?,
                 Some(Arc::new(generator.biome_source.clone())),
             ),
-            ChunkGenerator::Flat(generator) => (
-                GeneratorParts {
-                    generator: PlannedGenerator::Flat(Arc::new(flat_layers(generator, blocks))),
-                    carvers: None,
-                    structures: None,
-                    features: None,
-                    world: None,
-                },
-                flat_biome(generator, registries)
-                    .map(|biome| Arc::new(BiomeSource::Fixed { biome })),
-            ),
-            ChunkGenerator::Debug => return Err(PlanError::NoColumnGenerator),
+            ChunkGenerator::Flat(_) | ChunkGenerator::Debug => {
+                return Err(PlanError::NoColumnGenerator);
+            }
         };
         let preset_tables = match biome_source.as_deref() {
             Some(BiomeSource::MultiNoise(MultiNoiseBiomeSource::Preset(_))) => {
@@ -119,7 +102,8 @@ impl DimensionPlan {
         };
         match (&tables.ids, preset_tables) {
             (Ok(WorldIds { surface, fill }), Ok(preset_tables)) => Ok(DimensionPlan {
-                generator: parts.generator,
+                terrain: parts.terrain,
+                material: parts.material,
                 blocks: Arc::clone(blocks),
                 biome_source,
                 preset_tables,
@@ -140,31 +124,18 @@ impl DimensionPlan {
 
     #[must_use]
     pub fn router(&self) -> Option<&NoiseRouter> {
-        match &self.generator {
-            PlannedGenerator::Noise { terrain, .. } => Some(&terrain.router),
-            PlannedGenerator::Flat(_) => None,
-        }
+        Some(&self.terrain.router)
     }
 
     #[must_use]
     pub fn fill_context(&self, min_y: i32, section_count: u32) -> FillContext {
-        let (setup, y_sections) = match &self.generator {
-            PlannedGenerator::Noise { terrain, material } => (
-                GeneratorSetup::Noise {
-                    terrain: Arc::clone(terrain),
-                    material: Some(Arc::clone(material)),
-                },
-                dimension_y_sections(&terrain.router, min_y, section_count),
-            ),
-            PlannedGenerator::Flat(layers) => (
-                GeneratorSetup::Flat(Arc::clone(layers)),
-                flat_y_sections(min_y, section_count),
-            ),
-        };
         FillContext::build(
-            setup,
+            GeneratorSetup {
+                terrain: Arc::clone(&self.terrain),
+                material: Some(Arc::clone(&self.material)),
+            },
             Arc::clone(&self.blocks),
-            y_sections,
+            dimension_y_sections(&self.terrain.router, min_y, section_count),
             self.biome_source.clone(),
             &self.preset_tables,
             self.predicates.clone(),
@@ -255,10 +226,8 @@ fn noise_parts(
     };
     tracing::info!(%dimension, seed = inputs.seed, "compiled the dimension noise router");
     Ok(GeneratorParts {
-        generator: PlannedGenerator::Noise {
-            terrain: Arc::new(terrain),
-            material: Arc::new(material),
-        },
+        terrain: Arc::new(terrain),
+        material: Arc::new(material),
         carvers,
         structures,
         features,

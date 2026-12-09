@@ -28,7 +28,6 @@ use mcrs_minecraft_worldgen_template_place::GeneratedEntity;
 use tracing::{error, info_span};
 
 use crate::feature_program::FeatureProgram;
-use crate::flat::FlatLayers;
 use crate::generation_planner::{ColumnCarving, ColumnPlan, PlanCarving, PlanInputs};
 use crate::generator::decoration_seed;
 use crate::ids::FillIds;
@@ -85,15 +84,11 @@ pub enum ColumnGenerator {
         surface: Option<(Arc<SurfaceIds>, SurfaceStates)>,
         carver_blocks: Arc<ModernCarverBlockIds>,
     },
-    Flat(Arc<FlatLayers>),
 }
 
-pub enum GeneratorSetup {
-    Noise {
-        terrain: Arc<NoiseTerrain>,
-        material: Option<Arc<MaterialProgram>>,
-    },
-    Flat(Arc<FlatLayers>),
+pub struct GeneratorSetup {
+    pub terrain: Arc<NoiseTerrain>,
+    pub material: Option<Arc<MaterialProgram>>,
 }
 
 impl FillContext {
@@ -118,32 +113,7 @@ impl FillContext {
         structures: Option<Arc<DimensionStructureTables>>,
         world: Option<Arc<WorldStates>>,
     ) -> Self {
-        let (terrain, material) = match setup {
-            GeneratorSetup::Noise { terrain, material } => (terrain, material),
-            GeneratorSetup::Flat(layers) => {
-                let biomes =
-                    ColumnBiomes::new(biome.as_deref(), None, None).unwrap_or_else(|error| {
-                        error!(%error, "the biome of a flat dimension does not fit the palette");
-                        ColumnBiomes::None
-                    });
-                return FillContext {
-                    terrain: None,
-                    material: None,
-                    blocks,
-                    y_sections,
-                    biome,
-                    predicates,
-                    program: ColumnProgram {
-                        generator: ColumnGenerator::Flat(layers),
-                        biomes,
-                        carvers: None,
-                        features: None,
-                    },
-                    structures: None,
-                    world,
-                };
-            }
-        };
+        let GeneratorSetup { terrain, material } = setup;
         let router = &terrain.router;
         let multi_noise = biome.as_ref().and_then(|source| {
             let BiomeSource::MultiNoise(multi) = source.as_ref() else {
@@ -339,9 +309,6 @@ pub fn fill_pooled(
     let _span = info_span!("world::column_load").entered();
     let y_sections = &ctx.y_sections;
 
-    if let ColumnGenerator::Flat(layers) = &ctx.program.generator {
-        return Some(flat_column(ctx, col, column, layers));
-    }
     let Some(terrain) = ctx.terrain.as_deref() else {
         error!(
             x = col.x,
@@ -429,33 +396,12 @@ pub fn fill_pooled(
                 carve_unsurfaced(column, carving);
             }
         }
-        ColumnGenerator::Flat(_) => return None,
     }
     filled.fluid.keep_memory(&mut caches.aquifer);
 
     let terrain = terrain_maps(ctx, column);
 
     Some(pack(ctx, col, column, &filled.biomes, terrain))
-}
-
-fn flat_column(
-    ctx: &FillContext,
-    col: ColumnPos,
-    column: &mut ColumnBlocks,
-    layers: &FlatLayers,
-) -> FilledSnapshot {
-    layers.fill(column, &ctx.y_sections);
-    let biomes = match &ctx.program.biomes {
-        ColumnBiomes::Fixed(biome) => {
-            vec![
-                mcrs_minecraft_chunk::palette::BiomePalette::homogeneous(*biome);
-                ctx.y_sections.len()
-            ]
-        }
-        _ => vec![mcrs_minecraft_chunk::palette::BiomePalette::default(); ctx.y_sections.len()],
-    };
-    let terrain = terrain_maps(ctx, column);
-    pack(ctx, col, column, &biomes, terrain)
 }
 
 fn pack(
@@ -1070,9 +1016,6 @@ where
     let ColumnBiomes::MultiNoise(table) = &ctx.program.biomes else {
         return None;
     };
-    if let ColumnGenerator::Flat(_) = ctx.program.generator {
-        return None;
-    }
     ClimateBox::sample(
         &ctx.terrain.as_deref()?.router,
         table,
@@ -1101,11 +1044,6 @@ pub fn run_region(
     let mut region = ColumnRegion::new(snapshots, column, ctx, cubes);
     region.run(rung, starts, decoration);
     region.finish()
-}
-
-pub fn flat_y_sections(min_y: i32, section_count: u32) -> Arc<[i32]> {
-    let bottom = min_y >> SectionPos::BITS;
-    (bottom..bottom + section_count as i32).collect()
 }
 
 pub fn dimension_y_sections(router: &NoiseRouter, min_y: i32, section_count: u32) -> Arc<[i32]> {

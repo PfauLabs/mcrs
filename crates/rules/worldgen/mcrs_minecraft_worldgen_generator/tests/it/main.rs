@@ -35,7 +35,6 @@ mod structure {
 }
 mod terrain {
     mod base_height;
-    mod flat;
     mod surface_parity;
     mod surface_pins;
 }

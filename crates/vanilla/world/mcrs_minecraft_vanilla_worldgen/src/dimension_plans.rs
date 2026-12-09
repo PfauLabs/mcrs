@@ -9,6 +9,7 @@ use mcrs_minecraft_engine_dimension::{DimensionList, WorldSeed};
 use mcrs_minecraft_engine_dimensions::DimensionGenerators;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::ResourceLocationBuf;
+use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
 use mcrs_minecraft_worldgen_density_router::RouterBuild;
 use mcrs_minecraft_worldgen_generator::dimension_plan::DimensionPlan;
 use mcrs_minecraft_worldgen_generator::plan_error::PlanError;
@@ -78,6 +79,9 @@ pub(crate) fn build_dimension_plans(
             warn!(%dimension, "no noise router for this dimension; it will generate nothing");
             continue;
         };
+        if !matches!(generator, ChunkGenerator::Noise(_)) {
+            continue;
+        }
         let build = *next_build;
         *next_build = build.next();
         match DimensionPlan::build(

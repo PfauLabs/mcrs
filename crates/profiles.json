@@ -158,5 +158,15 @@
       "mcrs_minecraft_network",
       "mcrs_minecraft_client_world"
     ]
+  },
+  {
+    "profile": "minigame-server",
+    "crate": "mcrs_minecraft_vanilla_worldgen_flat",
+    "refuses": [
+      "mcrs_minecraft_vanilla_*",
+      "mcrs_minecraft_worldgen*",
+      "!mcrs_minecraft_worldgen_key",
+      "!mcrs_minecraft_worldgen_flat"
+    ]
   }
 ]

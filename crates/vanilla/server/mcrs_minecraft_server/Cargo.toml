@@ -90,6 +90,7 @@ mcrs_minecraft_vanilla_death.workspace = true
 mcrs_minecraft_vanilla_respawn.workspace = true
 mcrs_minecraft_vanilla_swing.workspace = true
 mcrs_minecraft_vanilla_worldgen.workspace = true
+mcrs_minecraft_vanilla_worldgen_flat.workspace = true
 mcrs_minecraft_worldgen_builtin.workspace = true
 bevy_app.workspace = true
 bevy_ecs.workspace = true

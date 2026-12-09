@@ -330,6 +330,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_worldgen`: The world generator: the worldgen registries, their loaders and the beardifier
 - `mcrs_minecraft_worldgen_aquifer`: The aquifer: the fluid level and the fluid of a point, and the caches that serve a column
 - `mcrs_minecraft_worldgen_feature_place`: The feature generators: trees, ores, geodes and the rest of what a placed feature writes
+- `mcrs_minecraft_worldgen_flat`: The flat generator: its settings and the column of its layers
 - `mcrs_minecraft_worldgen_generator`: The column pipeline of the noise chunk generator: fill, surface, carvers, features, structures and the read out of the save
 - `mcrs_minecraft_worldgen_structure_place`: What the hardcoded structure pieces write: the piece canvas, the per-family painters and the after-place hooks
 - `mcrs_minecraft_worldgen_template_place`: The placement of a structure template and of the entities that a template makes
@@ -460,6 +461,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_vanilla_server_state`: The vanilla rules of the server-wide state: the rule advance_time, the count of the clear weather and the sprint report, and the commands time, gamerule, weather, tick and list
 - `mcrs_minecraft_vanilla_swing`: Vanilla arm swings in the dimension worlds: punch, stab, and attack_animation item components
 - `mcrs_minecraft_vanilla_worldgen`: World generation wired into the dimension worlds: the routers, carvers, features and structures of each dimension, and the column scheduler that generates or reads its columns, and the locate command
+- `mcrs_minecraft_vanilla_worldgen_flat`: The plugin that generates the columns of each flat dimension
 
 ### Other
 
