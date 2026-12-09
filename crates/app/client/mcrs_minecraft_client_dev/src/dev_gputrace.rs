@@ -1,6 +1,9 @@
 use std::fmt;
+use std::path::{Path, PathBuf};
 
 use bevy::prelude::*;
+use bevy::tasks::futures::check_ready;
+use bevy::tasks::{IoTaskPool, Task};
 use objc2_foundation::{NSString, NSURL};
 use objc2_metal::{
     MTLCaptureDescriptor, MTLCaptureDestination, MTLCaptureManager, MTLCreateSystemDefaultDevice,
@@ -16,21 +19,23 @@ pub struct AutoTrace(pub Option<String>);
 #[derive(Resource, Default)]
 pub struct CaptureFrames(u32);
 
+#[derive(Resource, Default)]
+pub struct TraceRemoval(Option<Removal>);
+
+struct Removal {
+    path: PathBuf,
+    task: Task<()>,
+}
+
 pub fn trace_due(
     auto: Res<AutoTrace>,
     keys: Res<ButtonInput<KeyCode>>,
     left: Res<CaptureFrames>,
+    removal: Res<TraceRemoval>,
 ) -> bool {
-    left.0 > 0 || auto.0.is_some() || keys.just_pressed(KeyCode::F9)
+    left.0 > 0 || removal.0.is_some() || auto.0.is_some() || keys.just_pressed(KeyCode::F9)
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::blocking_in_system,
-        reason = "the removal of an old trace happens only when a capture starts"
-    )
-)]
 pub fn gputrace(
     mut commands: Commands,
     keys: Res<ButtonInput<KeyCode>>,
@@ -38,7 +43,20 @@ pub fn gputrace(
     streaming: Streaming,
     mut settled: Local<u32>,
     mut left: ResMut<CaptureFrames>,
+    mut removal: ResMut<TraceRemoval>,
 ) {
+    if let Some(pending) = removal.0.as_mut() {
+        if check_ready(&mut pending.task).is_none() {
+            return;
+        }
+        if let Some(pending) = removal.0.take() {
+            match start(&pending.path) {
+                Ok(()) => left.0 = FRAMES,
+                Err(error) => error!("cannot capture {}: {error}", pending.path.display()),
+            }
+        }
+        return;
+    }
     if left.0 > 0 {
         left.0 -= 1;
         if left.0 == 0 {
@@ -59,8 +77,14 @@ pub fn gputrace(
         (_, true) => "mcrs.gputrace",
         _ => return,
     };
-    match start(path) {
-        Ok(()) => left.0 = FRAMES,
+    match std::path::absolute(path) {
+        Ok(path) => {
+            let doomed = path.clone();
+            let task = IoTaskPool::get().spawn(async move {
+                let _ = std::fs::remove_dir_all(doomed);
+            });
+            removal.0 = Some(Removal { path, task });
+        }
         Err(error) => error!("cannot capture {path}: {error}"),
     }
 }
@@ -68,7 +92,6 @@ pub fn gputrace(
 enum CaptureError<Description> {
     Refused,
     NoDevice,
-    Path(std::io::Error),
     Start(Description),
 }
 
@@ -78,21 +101,18 @@ impl<Description: fmt::Display> fmt::Display for CaptureError<Description> {
             CaptureError::Refused => formatter
                 .write_str("Metal refuses to write a trace; relaunch with MTL_CAPTURE_ENABLED=1"),
             CaptureError::NoDevice => formatter.write_str("this machine has no Metal device"),
-            CaptureError::Path(error) => write!(formatter, "{error}"),
             CaptureError::Start(description) => write!(formatter, "{description}"),
         }
     }
 }
 
-fn start(path: &str) -> Result<(), CaptureError<impl fmt::Display>> {
+fn start(path: &Path) -> Result<(), CaptureError<impl fmt::Display>> {
     // SAFETY: the shared capture manager is a process-wide singleton that Metal creates on first use.
     let manager = unsafe { MTLCaptureManager::sharedCaptureManager() };
     if !manager.supportsDestination(MTLCaptureDestination::GPUTraceDocument) {
         return Err(CaptureError::Refused);
     }
     let device = MTLCreateSystemDefaultDevice().ok_or(CaptureError::NoDevice)?;
-    let path = std::path::absolute(path).map_err(CaptureError::Path)?;
-    let _ = std::fs::remove_dir_all(&path);
     let descriptor = MTLCaptureDescriptor::new();
     descriptor.set_capture_device(&device);
     descriptor.setDestination(MTLCaptureDestination::GPUTraceDocument);

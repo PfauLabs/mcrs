@@ -49,6 +49,7 @@ impl Plugin for DevPlugin {
         #[cfg(target_os = "macos")]
         app.insert_resource(crate::dev_gputrace::AutoTrace(knobs.gputrace_path.clone()))
             .init_resource::<crate::dev_gputrace::CaptureFrames>()
+            .init_resource::<crate::dev_gputrace::TraceRemoval>()
             .add_systems(
                 Update,
                 crate::dev_gputrace::gputrace.run_if(crate::dev_gputrace::trace_due),
