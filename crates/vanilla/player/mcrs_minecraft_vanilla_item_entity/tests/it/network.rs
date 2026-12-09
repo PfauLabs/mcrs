@@ -6,10 +6,15 @@ use mcrs_minecraft_engine_shared::TileEvents;
 use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_entity_key::{BirthSource, EntityId, EntityUuid, TileKey};
 use mcrs_minecraft_entity_tick::Rest;
+use mcrs_minecraft_item::ItemComponentValue;
+use mcrs_minecraft_item_component::Count;
+use mcrs_minecraft_item_component::Damage;
 use mcrs_minecraft_item_entity::Cause;
 use mcrs_minecraft_item_entity::HandVelocity;
 use mcrs_minecraft_item_entity::ItemEntity;
 use mcrs_minecraft_item_entity::Start;
+use mcrs_minecraft_item_stack::ItemStack;
+use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_replication::MobReport;
 use mcrs_minecraft_replication::MobSignal;
 use mcrs_minecraft_replication::MobState;
@@ -29,6 +34,7 @@ use crate::fixture::app;
 use crate::fixture::collector;
 use crate::fixture::fill_slot;
 use crate::fixture::launch;
+use crate::fixture::launch_stack;
 use crate::fixture::move_collector;
 use crate::fixture::run;
 
@@ -337,4 +343,44 @@ fn published_by_tile(
                 .map(move |event| (tile, event.subject, event.event))
         })
         .collect()
+}
+
+#[test]
+fn the_spawn_of_a_stack_with_a_typed_patch_entry_carries_the_entry() {
+    let mut app = app();
+    let world = app.world_mut();
+    let table = *world.resource::<ItemTable>();
+    let count = Count::new(1).expect("a count above 0");
+    let stack = ItemStack::new(STONE, count).set(Damage(5), &table);
+    launch_stack(
+        world,
+        stack,
+        Launch {
+            source: BirthSource::Block(BlockPos::new(0, 0, 0)),
+            form: Form::Fixed(Start {
+                position: DVec3::new(0.5, FLOOR, 0.5),
+                velocity: DVec3::ZERO,
+            }),
+            values: ItemEntity::default(),
+        },
+    );
+
+    let looks: Vec<SpawnLook> = run_publishing(&mut app, 1)
+        .into_iter()
+        .filter_map(|(_, event)| match event {
+            EntityEvent::Spawn(ReplicationData::Mob(MobReport::Spawn(spawn))) => Some(spawn.look),
+            _ => None,
+        })
+        .collect();
+    let [SpawnLook::Item(wire)] = looks.as_slice() else {
+        panic!("one item spawn, got {looks:?}");
+    };
+    assert!(
+        matches!(
+            wire.components.added.as_slice(),
+            [ItemComponentValue::Damage(_)]
+        ),
+        "the wire stack carries the damage entry: {:?}",
+        wire.components
+    );
 }

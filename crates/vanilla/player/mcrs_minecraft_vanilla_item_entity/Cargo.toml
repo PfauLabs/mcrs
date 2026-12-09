@@ -33,7 +33,8 @@ mcrs_minecraft_item_table = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_collision_shape.workspace = true
 mcrs_minecraft_collision_world.workspace = true
 mcrs_minecraft_entity_tick.workspace = true
-mcrs_minecraft_registries.workspace = true
+mcrs_minecraft_item_registries.workspace = true
+mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_replication.workspace = true
 mcrs_minecraft_wire.workspace = true
 rustc-hash.workspace = true
@@ -52,3 +53,4 @@ mcrs_minecraft_physics_fixtures.workspace = true
 mcrs_voxel.workspace = true
 mcrs_minecraft_engine_section.workspace = true
 mcrs_minecraft_chunk.workspace = true
+mcrs_minecraft_registry_fixtures.workspace = true

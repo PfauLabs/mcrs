@@ -39,6 +39,8 @@ use mcrs_minecraft_item_table::DefinitionFile;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_item_table::bake;
 use mcrs_minecraft_physics_fixtures::TestBlocks;
+use mcrs_minecraft_registries::CurrentRegistries;
+use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_minecraft_vanilla_item_entity::Collect;
 use mcrs_minecraft_vanilla_item_entity::ItemCollector;
 use mcrs_minecraft_vanilla_item_entity::ItemEntityPlugin;
@@ -95,6 +97,7 @@ pub fn app() -> App {
     .insert_resource(PhysicsTables::new(Tables::new(blocks.table)))
     .init_resource::<BirthClock>()
     .insert_resource(*TABLE)
+    .insert_resource(CurrentRegistries::new(test_registries().clone()))
     .add_plugins((
         ItemPlugin::default(),
         EntityMotionPlugin,
@@ -143,11 +146,11 @@ pub fn run(app: &mut App, ticks: u32) {
 
 pub fn launch(world: &mut World, kind: Kind, count: u8, launch: Launch) -> Entity {
     let count = Count::new(count).expect("a count above 0");
-    let stack = world
-        .commands()
-        .spawn_stack(ItemStack::new(kind, count))
-        .launch(launch)
-        .id();
+    launch_stack(world, ItemStack::new(kind, count), launch)
+}
+
+pub fn launch_stack(world: &mut World, stack: ItemStack, launch: Launch) -> Entity {
+    let stack = world.commands().spawn_stack(stack).launch(launch).id();
     world.flush();
     stack
 }

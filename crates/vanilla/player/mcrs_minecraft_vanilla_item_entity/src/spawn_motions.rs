@@ -22,9 +22,11 @@ use mcrs_minecraft_entity_tick::EntityState;
 use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_entity::ItemEntity;
 use mcrs_minecraft_item_entity::Start;
+use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_motion_state::Body;
 use mcrs_minecraft_motion_state::MotionRow;
+use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_replication::SpawnLook;
 
 use crate::spawn_requested::FixedKey;
@@ -64,6 +66,7 @@ pub(crate) fn spawn_motions(
     mut sequences: Local<BirthSequences>,
     mut stacks: Stacks,
     table: Res<ItemTable>,
+    registries: Res<CurrentRegistries>,
     mut bytes: Local<Vec<u8>>,
     mut batch: Local<Vec<Newcomer>>,
 ) {
@@ -75,12 +78,13 @@ pub(crate) fn spawn_motions(
             stack,
         });
     }
+    let names = RegistryNames::new(&registries, &table);
     batch.sort_unstable_by_key(|newcomer| (newcomer.sequence, newcomer.index));
     for newcomer in &batch {
         let Ok((stack, dropped, launching, fixed)) = pending.get(newcomer.stack) else {
             continue;
         };
-        let Some(wire) = wire_stack_of(&mut stacks, &table, stack, &mut bytes) else {
+        let Some(wire) = wire_stack_of(&mut stacks, &names, stack, &mut bytes) else {
             commands.entity(stack).despawn();
             continue;
         };
