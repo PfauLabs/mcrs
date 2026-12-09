@@ -1,5 +1,6 @@
 use crate::fixture::{Fixture, ZLIB, chunk_with_retrogen, read_one, retrogen_record};
-use mcrs_minecraft_anvil::{ChunkStatus, ErrorKind};
+use mcrs_minecraft_anvil::{ChunkError, RegionErrorKind};
+use mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 
@@ -11,7 +12,10 @@ fn retrogen_error(name: &str, record: NbtCompound) -> String {
         &chunk_with_retrogen("minecraft:terrain", record),
     )
     .unwrap_err();
-    assert!(matches!(err.kind, ErrorKind::Nbt(_)), "{err}");
+    assert!(
+        matches!(err.kind, RegionErrorKind::Chunk(ChunkError::Nbt(_))),
+        "{err}"
+    );
     err.to_string()
 }
 

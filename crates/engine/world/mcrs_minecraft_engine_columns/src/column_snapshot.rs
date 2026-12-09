@@ -68,7 +68,7 @@ impl ColumnSnapshots<'_, '_> {
         let (column_sections, heightmaps, structures, record) = self.columns.get(column).ok()?;
         let (surface, solid, motion, no_leaves) = heightmaps?;
         let mut stored = StoredColumn {
-            status: mcrs_minecraft_anvil::ChunkStatus::Full,
+            status: mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus::Full,
             is_light_on: false,
             inhabited_time: record.map_or(0, |record| record.inhabited_time),
             last_update: record.map_or(0, |record| record.last_update),

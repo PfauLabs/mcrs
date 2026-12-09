@@ -8,13 +8,13 @@ use mcrs_minecraft_chunk::section::{Biomes, Blocks, NoiseBiomes};
 use mcrs_minecraft_chunk::{PalettedContainer, SectionKind, VoxelId};
 use mcrs_minecraft_core::VERSION;
 
-use crate::ChunkStatus;
-use crate::ErrorKind;
 use crate::chunk::{Chunk, PackedData, RawChunk, RawLight, RawPalettedContainer, RawSection};
+use crate::chunk_error::ChunkError;
 use crate::palette::{BlockStateList, PaletteLookup, Properties};
 use crate::record::NoEntities;
 use crate::structures::Structures;
 use crate::ticks::FluidTicks;
+use mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus;
 
 pub trait PaletteId: Copy {
     fn from_index(index: usize) -> Option<Self>;
@@ -136,7 +136,7 @@ pub fn write_chunk(
     min_section_y: i32,
     blocks: &PaletteNames<VoxelId>,
     biomes: &PaletteNames<u8>,
-) -> Result<Vec<u8>, ErrorKind> {
+) -> Result<Vec<u8>, ChunkError> {
     let sections = chunk
         .sections
         .iter()
@@ -163,7 +163,7 @@ pub fn write_chunk(
                 sky_light: section.sky_light.as_ref().map(|l| RawLight(l.0.to_vec())),
             })
         })
-        .collect::<Result<_, ErrorKind>>()?;
+        .collect::<Result<_, ChunkError>>()?;
     let raw = RawChunk {
         data_version: VERSION.world_version,
         x_pos: chunk.pos.x,
@@ -203,7 +203,7 @@ fn pack<K: SectionKind, V: PaletteId + Hash + Eq + Default, const DIM: usize>(
     names: &PaletteNames<V>,
     y: i8,
     field: &'static str,
-) -> Result<RawPalettedContainer, ErrorKind> {
+) -> Result<RawPalettedContainer, ChunkError> {
     const { assert!(DIM == K::SIZE) };
     let sole;
     let (ids, data) = match container {
@@ -217,7 +217,7 @@ fn pack<K: SectionKind, V: PaletteId + Hash + Eq + Default, const DIM: usize>(
             (data.palette.as_slice(), packed)
         }
     };
-    let palette = names.list(ids).map_err(|id| ErrorKind::UnnamedPaletteId {
+    let palette = names.list(ids).map_err(|id| ChunkError::UnnamedPaletteId {
         y,
         field,
         id: id.index() as u16,

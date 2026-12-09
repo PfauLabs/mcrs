@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use crate::fixture::{Fixture, NONE, TestRegistry, ZLIB, chunk_nbt, read_one, single_slot};
-use mcrs_minecraft_anvil::{ErrorKind, RegionFile};
+use mcrs_minecraft_anvil::{ChunkError, RegionErrorKind, RegionFile};
 use mcrs_minecraft_chunk::SectionKind;
 use mcrs_minecraft_chunk::section::{Biomes, Blocks, NoiseBiomes};
 use mcrs_voxel::ColumnPos;
@@ -36,14 +36,23 @@ fn a_chunk_outside_the_region_is_a_loud_error() {
             &TestRegistry::default(),
         )
         .unwrap_err();
-    assert!(matches!(err.kind, ErrorKind::WrongRegion { .. }), "{err}");
+    assert!(
+        matches!(err.kind, RegionErrorKind::WrongRegion { .. }),
+        "{err}"
+    );
 }
 
 #[test]
 fn a_record_that_names_another_column_than_its_slot_is_unreadable() {
     let fixture = Fixture::new("record_position");
     let err = read_one(&fixture, ZLIB, &chunk_nbt(1, 0, Vec::new())).unwrap_err();
-    assert!(matches!(err.kind, ErrorKind::WrongPosition { .. }), "{err}");
+    assert!(
+        matches!(
+            err.kind,
+            RegionErrorKind::Chunk(ChunkError::WrongPosition { .. })
+        ),
+        "{err}"
+    );
     assert!(err.to_string().contains("slot 0,0"), "{err}");
     assert!(err.to_string().contains("chunk 1,0"), "{err}");
 }
@@ -63,7 +72,7 @@ fn a_record_without_position_keys_reads_as_column_zero() {
 #[test]
 fn a_bad_file_name_is_rejected_before_any_bytes_are_read() {
     let err = RegionFile::open(Path::new("/nowhere/region.mca")).unwrap_err();
-    assert!(matches!(err.kind, ErrorKind::FileName), "{err}");
+    assert!(matches!(err.kind, RegionErrorKind::FileName), "{err}");
 }
 
 #[test]
@@ -82,7 +91,10 @@ fn a_sector_past_the_end_of_the_file_is_an_error() {
         )
         .unwrap_err();
     assert!(
-        matches!(err.kind, ErrorKind::SectorOutOfBounds { sector: 900, .. }),
+        matches!(
+            err.kind,
+            RegionErrorKind::SectorOutOfBounds { sector: 900, .. }
+        ),
         "{err}"
     );
 }
@@ -103,7 +115,10 @@ fn a_record_of_no_sectors_is_a_damaged_slot() {
             &TestRegistry::default(),
         )
         .unwrap_err();
-    assert!(matches!(err.kind, ErrorKind::NoSectors { .. }), "{err}");
+    assert!(
+        matches!(err.kind, RegionErrorKind::NoSectors { .. }),
+        "{err}"
+    );
 }
 
 #[test]

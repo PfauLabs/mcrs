@@ -76,7 +76,7 @@ impl<V> PaletteLookup<V> for NoPalette {
 
 fn try_saved_column(
     block_entities: Vec<NbtCompound>,
-) -> Result<mcrs_minecraft_anvil::Chunk, mcrs_minecraft_anvil::ErrorKind> {
+) -> Result<mcrs_minecraft_anvil::Chunk, mcrs_minecraft_anvil::ChunkError> {
     let mut root = NbtCompound::new();
     root.put_int("DataVersion", VERSION.world_version);
     root.put_int("xPos", 2);

@@ -8,7 +8,8 @@ use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_voxel::ColumnPos;
 
 use crate::write::{Named, assert_same_chunk, root};
-use mcrs_minecraft_anvil::{ChunkStatus, PaletteNames, RetroGen, parse_chunk, write_chunk};
+use mcrs_minecraft_anvil::{PaletteNames, RetroGen, parse_chunk, write_chunk};
+use mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus;
 
 static FULL: LazyLock<Vec<u8>> =
     LazyLock::new(|| fixture("vanilla_chunk").file("chunk_full.nbt").bytes());

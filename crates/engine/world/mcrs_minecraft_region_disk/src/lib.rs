@@ -12,12 +12,12 @@ use mcrs_engine_store::{
     BatchRecord, ChunkVersion, DiskRead, DiskStore, EncodeEnd, Encoding, ForceOutcome,
     RecordDecision, RecordSize, VersionedChunk,
 };
-pub use mcrs_minecraft_anvil::{RecordCompression, SynchronousWrites};
 
 use mcrs_atomic_file::force_directory;
 use mcrs_minecraft_anvil::{
-    AnvilError, Chunk, ErrorKind, Heightmaps, HeldHeader, PaletteLookup, PaletteNames, Properties,
-    RecordPayload, RegionFile, RegionRecord, SavedBlockTick, SavedFluidTick, Section,
+    Chunk, ChunkError, Heightmaps, HeldHeader, PaletteLookup, PaletteNames, Properties,
+    RecordCompression, RecordPayload, RegionError, RegionErrorKind, RegionFile, RegionRecord,
+    SavedBlockTick, SavedFluidTick, Section, SynchronousWrites,
 };
 use mcrs_minecraft_biome_file::BiomeFile;
 use mcrs_minecraft_block::definition::{BlockDefinitions, Blocks};
@@ -41,7 +41,8 @@ use mcrs_voxel::{LocalPos, RegionPos};
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use crate::column_ticks::{ColumnTicks, StoredTick};
-use crate::stored_column::{ChunkStatus, StoredColumn, StoredSection};
+use crate::stored_column::{StoredColumn, StoredSection};
+use mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus;
 
 const OPEN_REGIONS: usize = 4;
 
@@ -194,7 +195,10 @@ impl DiskStore for RegionDisk {
             )
         };
         match read {
-            Ok(Some(read)) if read.chunk.status == mcrs_minecraft_anvil::ChunkStatus::Full => {
+            Ok(Some(read))
+                if read.chunk.status
+                    == mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus::Full =>
+            {
                 let chunk = match stored(read.chunk) {
                     Ok(chunk) => VersionedChunk {
                         version: self.durable.get(&key).copied().unwrap_or_default(),
@@ -295,9 +299,9 @@ impl DiskStore for RegionDisk {
             Ok(()) => ForceOutcome::Forced,
             Err(source) => {
                 self.failed_forces.push(target);
-                ForceOutcome::Failed(RegionDiskError::Anvil(AnvilError {
+                ForceOutcome::Failed(RegionDiskError::Anvil(RegionError {
                     path: self.target_path(target),
-                    kind: ErrorKind::Io(source),
+                    kind: RegionErrorKind::Io(source),
                 }))
             }
         }
@@ -377,7 +381,7 @@ impl RegionDisk {
         }
     }
 
-    fn reopen(&mut self, at: RegionPos) -> Option<Result<RegionFile, AnvilError>> {
+    fn reopen(&mut self, at: RegionPos) -> Option<Result<RegionFile, RegionError>> {
         let reopened = self.held.get(&at)?.reopen();
         if reopened.is_ok() {
             self.held.remove(&at);
@@ -390,9 +394,9 @@ impl RegionDisk {
         at: RegionPos,
         records: impl Iterator<Item = BatchRecord<'a, ColumnPos, RecordPayload>> + Clone,
     ) -> Result<(), RegionDiskError> {
-        std::fs::create_dir_all(&self.dir).map_err(|source| AnvilError {
+        std::fs::create_dir_all(&self.dir).map_err(|source| RegionError {
             path: self.dir.clone(),
-            kind: ErrorKind::Io(source),
+            kind: RegionErrorKind::Io(source),
         })?;
         if !self.open.contains_key(&at) {
             let path = self.path(at);
@@ -492,9 +496,11 @@ impl fmt::Debug for RegionDisk {
 #[derive(Debug, thiserror::Error)]
 pub enum RegionDiskError {
     #[error(transparent)]
-    Anvil(#[from] AnvilError),
+    Anvil(#[from] RegionError),
     #[error(transparent)]
-    AnvilKind(#[from] ErrorKind),
+    Region(#[from] RegionErrorKind),
+    #[error(transparent)]
+    Chunk(#[from] ChunkError),
     #[error("section Y {0} does not fit the save")]
     SectionY(i32),
     #[error("the registries hold no biomes")]
@@ -908,8 +914,8 @@ mod tests {
     use super::*;
     use mcrs_engine_store::{ChunkVersion, DiskStore};
     use mcrs_minecraft_anvil::ChunkStructures;
+    use mcrs_minecraft_anvil::SECTOR_BYTES;
     use mcrs_minecraft_anvil::UpgradeData;
-    use mcrs_minecraft_anvil::{ChunkStatus, SECTOR_BYTES};
     use mcrs_minecraft_block_key::block_keys::Block;
     use mcrs_minecraft_chunk::{LightStorage, VoxelPalette};
     use mcrs_minecraft_registry_fixtures::{test_corpus, test_registries};

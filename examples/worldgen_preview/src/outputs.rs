@@ -172,7 +172,7 @@ fn chunk_of(
         .collect::<Result<Vec<_>, _>>()?;
     Ok(Chunk {
         pos,
-        status: mcrs_minecraft_anvil::ChunkStatus::Full,
+        status: mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus::Full,
         is_light_on: false,
         inhabited_time: 0,
         last_update: 0,

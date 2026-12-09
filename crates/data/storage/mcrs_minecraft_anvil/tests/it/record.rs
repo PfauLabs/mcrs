@@ -5,7 +5,8 @@ use crate::fixture::{
 };
 use crate::write;
 use mcrs_minecraft_anvil::{
-    Chunk, ErrorKind, LIGHT_BYTES, PaletteNames, RegionFile, parse_chunk, write_chunk,
+    Chunk, ChunkError, LIGHT_BYTES, PaletteNames, RegionErrorKind, RegionFile, parse_chunk,
+    write_chunk,
 };
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
@@ -32,7 +33,7 @@ fn a_chunk_one_data_version_off_either_way_is_refused_and_the_current_one_loads(
         assert!(
             matches!(
                 err.kind,
-                ErrorKind::DataVersion { found: f, expected } if f == found && expected == current
+                RegionErrorKind::Chunk(ChunkError::DataVersion { found: f, expected }) if f == found && expected == current
             ),
             "{err}"
         );
@@ -69,7 +70,7 @@ fn a_chunk_older_than_the_version_tag_says_so() {
     assert!(
         matches!(
             err.kind,
-            ErrorKind::MissingDataVersion { expected } if expected == VERSION.world_version
+            RegionErrorKind::Chunk(ChunkError::MissingDataVersion { expected }) if expected == VERSION.world_version
         ),
         "{err}"
     );
@@ -92,10 +93,10 @@ fn an_older_layout_reports_its_version_not_its_first_odd_field() {
     assert!(
         matches!(
             err.kind,
-            ErrorKind::DataVersion {
+            RegionErrorKind::Chunk(ChunkError::DataVersion {
                 found: 1343,
                 expected
-            } if expected == VERSION.world_version
+            }) if expected == VERSION.world_version
         ),
         "{err}"
     );
@@ -107,7 +108,10 @@ fn a_chunk_with_an_unregistered_status_is_a_load_error() {
     let mut root = chunk_nbt(0, 0, Vec::new());
     root.put_string("status", "minecraft:not_a_status".to_string());
     let err = read_one(&fixture, ZLIB, &root).unwrap_err();
-    assert!(matches!(err.kind, ErrorKind::Nbt(_)), "{err}");
+    assert!(
+        matches!(err.kind, RegionErrorKind::Chunk(ChunkError::Nbt(_))),
+        "{err}"
+    );
 }
 
 #[test]

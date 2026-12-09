@@ -2,7 +2,7 @@ use mcrs_minecraft_codec::Validate;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use serde::{Deserialize, Deserializer, Serialize};
 
-use crate::ChunkStatus;
+use mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus;
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(remote = "Self", deny_unknown_fields)]

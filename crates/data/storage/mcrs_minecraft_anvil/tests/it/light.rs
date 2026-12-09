@@ -1,5 +1,5 @@
 use crate::fixture::{Fixture, STONE, ZLIB, block, chunk_nbt, container, read_one, section};
-use mcrs_minecraft_anvil::{ErrorKind, LIGHT_BYTES};
+use mcrs_minecraft_anvil::{ChunkError, LIGHT_BYTES, RegionErrorKind};
 use mcrs_minecraft_chunk::PalettedContainer::Homogeneous;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
@@ -35,7 +35,10 @@ fn light_arrays_must_be_2048_bytes() {
     );
     let err = read_one(&fixture, ZLIB, &chunk_nbt(0, 0, vec![NbtTag::Compound(s)])).unwrap_err();
     assert!(
-        matches!(err.kind, ErrorKind::LightLength { found: 100, .. }),
+        matches!(
+            err.kind,
+            RegionErrorKind::Chunk(ChunkError::LightLength { found: 100, .. })
+        ),
         "{err}"
     );
 }

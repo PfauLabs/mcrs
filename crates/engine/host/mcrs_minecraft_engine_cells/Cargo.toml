@@ -11,6 +11,7 @@ doctest = false
 workspace = true
 
 [dependencies]
+mcrs_minecraft_anvil.workspace = true
 bevy_app.workspace = true
 bevy_asset.workspace = true
 bevy_ecs.workspace = true
@@ -58,9 +59,9 @@ mcrs_minecraft_engine_player.workspace = true
 mcrs_minecraft_engine_player_flow.workspace = true
 
 [dev-dependencies]
+mcrs_minecraft_chunk_key.workspace = true
 mcrs_minecraft_command.workspace = true
 mcrs_minecraft_entity_key = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_anvil.workspace = true
 mcrs_minecraft_heightmap.workspace = true
 
 [features]

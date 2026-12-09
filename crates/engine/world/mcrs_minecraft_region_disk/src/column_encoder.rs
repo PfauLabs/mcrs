@@ -1,5 +1,5 @@
 use mcrs_minecraft_anvil::{
-    ErrorKind, PaletteNames, RecordCompression, RecordPayload, write_chunk,
+    PaletteNames, RecordCompression, RecordPayload, RegionErrorKind, write_chunk,
 };
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_chunk::VoxelId;
@@ -35,6 +35,6 @@ impl ColumnEncoder {
             &block_names,
             &biome_names,
         )?;
-        Ok(RecordPayload::compress(&nbt, self.compression).map_err(ErrorKind::Io)?)
+        Ok(RecordPayload::compress(&nbt, self.compression).map_err(RegionErrorKind::Io)?)
     }
 }

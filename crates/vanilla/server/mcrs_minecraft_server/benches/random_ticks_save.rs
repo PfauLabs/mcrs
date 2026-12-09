@@ -14,12 +14,13 @@ use bevy_ecs::prelude::{Entity, Query, With, World};
 use bevy_ecs::system::SystemState;
 use bevy_tasks::{TaskPool, TaskPoolBuilder};
 use criterion::{Criterion, criterion_group, criterion_main};
-use mcrs_minecraft_anvil::{Chunk, ChunkStatus, PaletteLookup, Properties, RegionFile};
+use mcrs_minecraft_anvil::{Chunk, PaletteLookup, Properties, RegionFile};
 use mcrs_minecraft_block::definition::{BlockDefinitions, BlockEntry};
 use mcrs_minecraft_block_behaviour::{
     BlockBehaviour, BlockFacts, StepBlocks, StepSchedule, StepUpdates, StepWrites,
 };
 use mcrs_minecraft_chunk::{ChunkBlocks, VoxelPalette};
+use mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus;
 use mcrs_minecraft_engine_block::CellVolume;
 use mcrs_minecraft_engine_block::PoolSpread;
 use mcrs_minecraft_engine_column_lifecycle::BlockTicking;

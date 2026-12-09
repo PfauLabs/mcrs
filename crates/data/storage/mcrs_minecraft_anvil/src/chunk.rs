@@ -10,13 +10,13 @@ use mcrs_minecraft_nbt::{ArrayKind, ArrayVisitor};
 use serde::de::IgnoredAny;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-use crate::ChunkStatus;
-use crate::ErrorKind;
+use crate::chunk_error::ChunkError;
 use crate::palette::{BlockStateList, PaletteLookup};
 use crate::record::{BlendingData, Heightmaps, NoEntities, UpgradeData};
 use crate::retrogen::{RetroGen, Words};
 use crate::structures::{ChunkStructures, DroppedStructure, Structures};
 use crate::ticks::{BlockTicks, FluidTicks, SavedBlockTick, SavedFluidTick};
+use mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus;
 
 pub const LIGHT_BYTES: usize = 2048;
 
@@ -64,10 +64,10 @@ impl ChunkDecodeReport {
 }
 
 impl Chunk {
-    pub fn set_block(&mut self, pos: BlockPos, state: VoxelId) -> Result<VoxelId, ErrorKind> {
+    pub fn set_block(&mut self, pos: BlockPos, state: VoxelId) -> Result<VoxelId, ChunkError> {
         let (x, y, z) = pos.into();
         if ColumnPos::from(pos) != self.pos {
-            return Err(ErrorKind::BlockOutsideChunk {
+            return Err(ChunkError::BlockOutsideChunk {
                 x,
                 y,
                 z,
@@ -81,7 +81,7 @@ impl Chunk {
             .iter_mut()
             .find(|section| i32::from(section.y) == section_y)
             .and_then(|section| section.block_states.as_mut())
-            .ok_or(ErrorKind::NoBlockStates {
+            .ok_or(ChunkError::NoBlockStates {
                 x: self.pos.x,
                 z: self.pos.z,
                 section_y,
@@ -195,13 +195,13 @@ struct RawChunkVersion {
     data_version: Option<i32>,
 }
 
-fn wrong_version(nbt: &[u8]) -> Option<ErrorKind> {
+fn wrong_version(nbt: &[u8]) -> Option<ChunkError> {
     let raw: RawChunkVersion = mcrs_minecraft_nbt::from_bytes(Cursor::new(nbt)).ok()?;
     match raw.data_version {
-        None => Some(ErrorKind::MissingDataVersion {
+        None => Some(ChunkError::MissingDataVersion {
             expected: VERSION.world_version,
         }),
-        Some(found) if found != VERSION.world_version => Some(ErrorKind::DataVersion {
+        Some(found) if found != VERSION.world_version => Some(ChunkError::DataVersion {
             found,
             expected: VERSION.world_version,
         }),
@@ -213,21 +213,21 @@ pub fn parse(
     nbt: &[u8],
     blocks: &impl PaletteLookup<VoxelId>,
     biomes: &impl PaletteLookup<u8>,
-) -> Result<Chunk, ErrorKind> {
-    parse_column(nbt, blocks, biomes)?.ok_or(ErrorKind::MissingStatus)
+) -> Result<Chunk, ChunkError> {
+    parse_column(nbt, blocks, biomes)?.ok_or(ChunkError::MissingStatus)
 }
 
 pub(crate) fn parse_column(
     nbt: &[u8],
     blocks: &impl PaletteLookup<VoxelId>,
     biomes: &impl PaletteLookup<u8>,
-) -> Result<Option<Chunk>, ErrorKind> {
+) -> Result<Option<Chunk>, ChunkError> {
     let raw: RawChunk<'static> = match mcrs_minecraft_nbt::from_bytes(Cursor::new(nbt)) {
         Ok(raw) => raw,
         Err(err) => return Err(wrong_version(nbt).unwrap_or_else(|| err.into())),
     };
     if raw.data_version != VERSION.world_version {
-        return Err(ErrorKind::DataVersion {
+        return Err(ChunkError::DataVersion {
             found: raw.data_version,
             expected: VERSION.world_version,
         });
@@ -267,13 +267,13 @@ pub(crate) fn parse_column(
     }))
 }
 
-fn check_block_entity(entry: &NbtCompound) -> Result<(), ErrorKind> {
+fn check_block_entity(entry: &NbtCompound) -> Result<(), ChunkError> {
     if entry.get_string("id").is_none() {
-        return Err(ErrorKind::BlockEntityKey { key: "id" });
+        return Err(ChunkError::BlockEntityKey { key: "id" });
     }
     for key in ["x", "y", "z"] {
         if entry.get_int(key).is_none() {
-            return Err(ErrorKind::BlockEntityKey { key });
+            return Err(ChunkError::BlockEntityKey { key });
         }
     }
     Ok(())
@@ -284,7 +284,7 @@ fn parse_section(
     keeps_noise_biomes: bool,
     blocks: &impl PaletteLookup<VoxelId>,
     biomes: &impl PaletteLookup<u8>,
-) -> Result<Section, ErrorKind> {
+) -> Result<Section, ChunkError> {
     let y = raw.y;
     Ok(Section {
         y,
@@ -317,14 +317,14 @@ fn unpack<K: SectionKind, V: Hash + Eq + Copy + Default, const DIM: usize>(
     lookup: &impl PaletteLookup<V>,
     y: i8,
     field: &'static str,
-) -> Result<PalettedContainer<V, DIM>, ErrorKind> {
+) -> Result<PalettedContainer<V, DIM>, ChunkError> {
     const { assert!(DIM == K::SIZE) };
     let len = raw.palette.len();
     if len == 0 {
-        return Err(ErrorKind::EmptyPalette { y, field });
+        return Err(ChunkError::EmptyPalette { y, field });
     }
     if len > u16::MAX as usize + 1 {
-        return Err(ErrorKind::PaletteTooLarge {
+        return Err(ChunkError::PaletteTooLarge {
             y,
             field,
             len,
@@ -334,7 +334,7 @@ fn unpack<K: SectionKind, V: Hash + Eq + Copy + Default, const DIM: usize>(
     let bits = K::storage_bits(len);
     if bits == 0 {
         if raw.data.is_some() {
-            return Err(ErrorKind::UnexpectedData { y, field });
+            return Err(ChunkError::UnexpectedData { y, field });
         }
         return Ok(PalettedContainer::Homogeneous(resolve(
             &raw.palette,
@@ -344,11 +344,11 @@ fn unpack<K: SectionKind, V: Hash + Eq + Copy + Default, const DIM: usize>(
     }
 
     let Some(data) = raw.data else {
-        return Err(ErrorKind::MissingData { y, field, bits });
+        return Err(ChunkError::MissingData { y, field, bits });
     };
     let data = data.0;
     let packed =
-        PackedArray::new(bits, &data, K::ENTRY_COUNT).map_err(|e| ErrorKind::DataLength {
+        PackedArray::new(bits, &data, K::ENTRY_COUNT).map_err(|e| ChunkError::DataLength {
             y,
             field,
             found: e.found,
@@ -357,7 +357,7 @@ fn unpack<K: SectionKind, V: Hash + Eq + Copy + Default, const DIM: usize>(
         })?;
 
     if let Some(index) = packed.first_entry_past(len) {
-        return Err(ErrorKind::PaletteIndex {
+        return Err(ChunkError::PaletteIndex {
             y,
             field,
             index,
@@ -371,14 +371,14 @@ fn unpack<K: SectionKind, V: Hash + Eq + Copy + Default, const DIM: usize>(
     let mut cube = Box::new([[[V::default(); DIM]; DIM]; DIM]);
     let cells = cube.as_flattened_mut().as_flattened_mut();
     packed.remap_into(&entries, cells).map_err(|e| match e {
-        RemapError::DataLength(e) => ErrorKind::DataLength {
+        RemapError::DataLength(e) => ChunkError::DataLength {
             y,
             field,
             found: e.found,
             expected: e.expected,
             bits,
         },
-        RemapError::PaletteIndex(index) => ErrorKind::PaletteIndex {
+        RemapError::PaletteIndex(index) => ChunkError::PaletteIndex {
             y,
             field,
             index,
@@ -392,15 +392,15 @@ fn resolve<V>(
     palette: &BlockStateList,
     lookup: &impl PaletteLookup<V>,
     index: usize,
-) -> Result<V, ErrorKind> {
+) -> Result<V, ChunkError> {
     let (name, properties) = palette
         .get(index)
-        .ok_or_else(|| ErrorKind::UnknownPaletteEntry {
+        .ok_or_else(|| ChunkError::UnknownPaletteEntry {
             name: format!("#{index}"),
         })?;
     lookup
         .resolve(name, properties)
-        .ok_or_else(|| ErrorKind::UnknownPaletteEntry {
+        .ok_or_else(|| ChunkError::UnknownPaletteEntry {
             name: name.to_string(),
         })
 }
@@ -474,11 +474,11 @@ fn light_bytes<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<RawL
     mcrs_minecraft_nbt::nbt_array(deserializer, Bytes)
 }
 
-fn light(bytes: Vec<u8>, y: i8, field: &'static str) -> Result<Light, ErrorKind> {
+fn light(bytes: Vec<u8>, y: i8, field: &'static str) -> Result<Light, ChunkError> {
     let found = bytes.len();
     let bytes: Box<[u8; LIGHT_BYTES]> = bytes
         .into_boxed_slice()
         .try_into()
-        .map_err(|_| ErrorKind::LightLength { y, field, found })?;
+        .map_err(|_| ChunkError::LightLength { y, field, found })?;
     Ok(mcrs_minecraft_chunk::SectionNibbles(bytes))
 }

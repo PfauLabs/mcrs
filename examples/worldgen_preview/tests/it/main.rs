@@ -5,8 +5,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use mcrs_minecraft_anvil::{ChunkStatus, PaletteNames, RegionFile};
+use mcrs_minecraft_anvil::{PaletteNames, RegionFile};
 use mcrs_minecraft_chunk::VoxelId;
+use mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus;
 use mcrs_minecraft_client_jar::vanilla_dir;
 use mcrs_minecraft_core::VERSION;
 use mcrs_voxel::ColumnPos;

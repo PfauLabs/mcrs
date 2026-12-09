@@ -2,7 +2,7 @@ use crate::fixture::{
     DEEPSLATE, EXTERNAL, Fixture, GZIP, LZ4, NONE, TestRegistry, ZLIB, block, chunk_nbt, compress,
     container, nbt_bytes, section,
 };
-use mcrs_minecraft_anvil::{ErrorKind, MethodRecovery, RecordMethod, RegionFile};
+use mcrs_minecraft_anvil::{MethodRecovery, RecordMethod, RegionErrorKind, RegionFile};
 use mcrs_minecraft_chunk::PalettedContainer::Homogeneous;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_voxel::ColumnPos;
@@ -52,7 +52,7 @@ fn a_missing_mcc_file_is_a_loud_error() {
         )
         .unwrap_err();
     assert!(
-        matches!(err.kind, ErrorKind::MissingExternal { .. }),
+        matches!(err.kind, RegionErrorKind::MissingExternal { .. }),
         "{err}"
     );
     assert!(err.to_string().contains("c.0.0.mcc"), "{err}");

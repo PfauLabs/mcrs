@@ -2,10 +2,10 @@ use std::path::PathBuf;
 
 use mcrs_voxel::RegionPos;
 
-use crate::AnvilError;
 use crate::directory_entry::DirectoryEntry;
 use crate::placed_record::PlacedRecord;
 use crate::region::RegionFile;
+use crate::region_error::RegionError;
 
 #[derive(Debug)]
 pub struct HeldHeader {
@@ -29,7 +29,7 @@ impl From<RegionFile> for HeldHeader {
 }
 
 impl HeldHeader {
-    pub fn reopen(&self) -> Result<RegionFile, AnvilError> {
+    pub fn reopen(&self) -> Result<RegionFile, RegionError> {
         let mut region = if self.path.is_file() {
             let mut region = RegionFile::open(&self.path)?;
             region.directory_entry = self.directory_entry;

@@ -535,7 +535,7 @@ impl GenerationStage {
         let block_entities = self.store.block_entities(col);
         let stored = if let Some((sections, heightmaps)) = sections.zip(heightmaps) {
             Some(StoredColumn {
-                status: mcrs_minecraft_region_disk::stored_column::ChunkStatus::Full,
+                status: mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus::Full,
                 is_light_on: false,
                 inhabited_time: 0,
                 last_update: 0,

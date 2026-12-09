@@ -12,19 +12,35 @@ use crate::directory_entry::DirectoryEntry;
 use crate::placed_record::{PlacedRecord, Stored};
 use crate::record_payload::RecordPayload;
 use crate::region::{Handle, RegionFile, put_be, slot_index};
+use crate::region_error::{RegionError, RegionErrorKind};
 use crate::region_layout::{
     CHUNK_HEADER_BYTES, EXTERNAL_STREAM_FLAG, HEADER_SECTORS, SECTOR_BYTES,
 };
-use crate::region_record::RegionRecord;
 use crate::sector_record::Record;
-use crate::synchronous_writes::SynchronousWrites;
 use crate::unforced::Unforced;
-use crate::written_batch::WrittenBatch;
-use crate::{AnvilError, ErrorKind};
 
 const MAX_FIRST_SECTOR: u32 = (1 << 24) - 1;
 const SLOTS: usize = 1024;
 const PADDING: [u8; SECTOR_BYTES] = [0; SECTOR_BYTES];
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum SynchronousWrites {
+    #[default]
+    On,
+    Off,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct RegionRecord<'a> {
+    pub pos: ColumnPos,
+    pub payload: &'a RecordPayload,
+}
+
+#[derive(Debug, Default)]
+pub struct WrittenBatch {
+    pub unforced: Unforced,
+    pub failed_deletes: Vec<RegionError>,
+}
 
 impl RegionFile {
     pub fn write_record(
@@ -32,7 +48,7 @@ impl RegionFile {
         pos: ColumnPos,
         payload: &RecordPayload,
         sync: SynchronousWrites,
-    ) -> Result<WrittenBatch, AnvilError> {
+    ) -> Result<WrittenBatch, RegionError> {
         self.write_batch([RegionRecord { pos, payload }], sync)
     }
 
@@ -40,7 +56,7 @@ impl RegionFile {
         &mut self,
         records: impl IntoIterator<Item = RegionRecord<'a>, IntoIter: Clone>,
         sync: SynchronousWrites,
-    ) -> Result<WrittenBatch, AnvilError> {
+    ) -> Result<WrittenBatch, RegionError> {
         self.write_batch_data(records, sync)?;
         self.commit_batch(sync)
     }
@@ -54,7 +70,7 @@ impl RegionFile {
         &mut self,
         records: impl IntoIterator<Item = RegionRecord<'a>, IntoIter: Clone>,
         sync: SynchronousWrites,
-    ) -> Result<(), AnvilError> {
+    ) -> Result<(), RegionError> {
         let records = records.into_iter();
         if let Err(error) = self.place_batch(records.clone()) {
             self.placed.clear();
@@ -70,7 +86,7 @@ impl RegionFile {
     pub(crate) fn commit_batch(
         &mut self,
         sync: SynchronousWrites,
-    ) -> Result<WrittenBatch, AnvilError> {
+    ) -> Result<WrittenBatch, RegionError> {
         let committed = self.commit_placed(sync);
         if committed.is_err() {
             self.keep_failed();
@@ -85,13 +101,13 @@ impl RegionFile {
     fn place_batch<'a>(
         &mut self,
         records: impl Iterator<Item = RegionRecord<'a>>,
-    ) -> Result<(), AnvilError> {
+    ) -> Result<(), RegionError> {
         self.placed.clear();
         self.collect_used();
         for RegionRecord { pos, payload } in records {
             let region = RegionPos::from(pos);
             if region != self.pos {
-                return Err(self.error(ErrorKind::WrongRegion {
+                return Err(self.error(RegionErrorKind::WrongRegion {
                     x: pos.x,
                     z: pos.z,
                     chunk_region_x: region.x,
@@ -111,7 +127,7 @@ impl RegionFile {
                     let sector = first_fit(&self.used, count)?;
                     Some(Record { sector, count })
                 })
-                .ok_or_else(|| self.error(ErrorKind::Io(region_full())))?;
+                .ok_or_else(|| self.error(RegionErrorKind::Io(region_full())))?;
             let at = self
                 .used
                 .partition_point(|used| used.sector < record.sector);
@@ -130,14 +146,14 @@ impl RegionFile {
         &mut self,
         records: impl Iterator<Item = RegionRecord<'a>> + Clone,
         sync: SynchronousWrites,
-    ) -> Result<(), AnvilError> {
+    ) -> Result<(), RegionError> {
         for (record, placed) in records.clone().zip(&self.placed) {
             if placed.stored == Stored::External {
                 self.write_external(record.pos, &record.payload.bytes, sync)?;
             }
         }
         self.writable()
-            .map_err(|source| self.error(ErrorKind::Io(source)))?;
+            .map_err(|source| self.error(RegionErrorKind::Io(source)))?;
         let mut end = self.len;
         let written = self.handle.file().map_or_else(
             || Err(no_handle()),
@@ -153,10 +169,10 @@ impl RegionFile {
             },
         );
         self.len = end;
-        written.map_err(|source| self.error(ErrorKind::Io(source)))
+        written.map_err(|source| self.error(RegionErrorKind::Io(source)))
     }
 
-    fn commit_placed(&mut self, sync: SynchronousWrites) -> Result<WrittenBatch, AnvilError> {
+    fn commit_placed(&mut self, sync: SynchronousWrites) -> Result<WrittenBatch, RegionError> {
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_or(0, |duration| {
@@ -185,7 +201,7 @@ impl RegionFile {
                 Ok(())
             },
         );
-        header.map_err(|source| self.error(ErrorKind::Io(source)))?;
+        header.map_err(|source| self.error(RegionErrorKind::Io(source)))?;
         mem::swap(&mut self.bytes, &mut self.next_header);
         self.damaged.clear();
         let placed = mem::take(&mut self.placed);
@@ -203,9 +219,9 @@ impl RegionFile {
                     match fs::remove_file(&path) {
                         Ok(()) => removed = true,
                         Err(error) if error.kind() == io::ErrorKind::NotFound => {}
-                        Err(source) => failed_deletes.push(AnvilError {
+                        Err(source) => failed_deletes.push(RegionError {
                             path,
-                            kind: ErrorKind::Io(source),
+                            kind: RegionErrorKind::Io(source),
                         }),
                     }
                 }
@@ -235,8 +251,8 @@ impl RegionFile {
             .unwrap_or(Path::new("."))
     }
 
-    fn error(&self, kind: ErrorKind) -> AnvilError {
-        AnvilError {
+    fn error(&self, kind: RegionErrorKind) -> RegionError {
+        RegionError {
             path: self.path.clone(),
             kind,
         }
@@ -247,11 +263,11 @@ impl RegionFile {
         pos: ColumnPos,
         payload: &[u8],
         sync: SynchronousWrites,
-    ) -> Result<(), AnvilError> {
+    ) -> Result<(), RegionError> {
         let target = self.external_path(pos);
-        let at = |source: io::Error| AnvilError {
+        let at = |source: io::Error| RegionError {
             path: target.clone(),
-            kind: ErrorKind::Io(source),
+            kind: RegionErrorKind::Io(source),
         };
         let temp = temp_path(&target).map_err(at)?;
         let written = File::create(&temp)

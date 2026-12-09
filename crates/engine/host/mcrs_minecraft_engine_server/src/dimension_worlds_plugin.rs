@@ -3,6 +3,7 @@ use std::path::PathBuf;
 use crate::engine_plugin::EnginePlugin;
 use bevy_app::{App, AppExit, Plugin, PreStartup};
 use bevy_math::DVec3;
+use mcrs_minecraft_anvil::{RecordCompression, SynchronousWrites};
 use mcrs_minecraft_engine_cells::{ChunkRecordCompression, SynchronousChunkWrites};
 use mcrs_minecraft_engine_column_lifecycle::ColumnTraceSink;
 use mcrs_minecraft_engine_columns::HeightmapPredicatesPlugin;
@@ -12,7 +13,6 @@ use mcrs_minecraft_engine_shared::{
 };
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_region_disk::{RecordCompression, SynchronousWrites};
 use mcrs_minecraft_save::{SaveError, SaveLock};
 use mcrs_minecraft_world_preset::dimension::Dimensions;
 use tracing::error;

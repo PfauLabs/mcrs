@@ -6,17 +6,18 @@ use flate2::read::{GzDecoder, ZlibDecoder};
 use lz4_java_wrc::Lz4BlockInput;
 
 use crate::chunk;
+use crate::chunk_error::ChunkError;
 use crate::chunk_read::ChunkRead;
 use crate::directory_entry::DirectoryEntry;
 use crate::method_recovery::MethodRecovery;
 use crate::palette::PaletteLookup;
 use crate::placed_record::PlacedRecord;
 use crate::record_method::RecordMethod;
+use crate::region_error::{RegionError, RegionErrorKind};
 use crate::region_layout::{
     CHUNK_HEADER_BYTES, EXTERNAL_STREAM_FLAG, HEADER_BYTES, HEADER_SECTORS, SECTOR_BYTES,
 };
 use crate::sector_record::Record;
-use crate::{AnvilError, ErrorKind};
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_voxel::ColumnPos;
 use mcrs_voxel::RegionPos;
@@ -63,23 +64,23 @@ impl Handle {
 }
 
 impl RegionFile {
-    pub fn open(path: impl AsRef<Path>) -> Result<Self, AnvilError> {
+    pub fn open(path: impl AsRef<Path>) -> Result<Self, RegionError> {
         let path = path.as_ref();
-        let at = |kind: ErrorKind| AnvilError {
+        let at = |kind: RegionErrorKind| RegionError {
             path: path.to_path_buf(),
             kind,
         };
-        let pos = parse_region_name(path).ok_or_else(|| at(ErrorKind::FileName))?;
-        let mut file = File::open(path).map_err(|source| at(ErrorKind::Io(source)))?;
+        let pos = parse_region_name(path).ok_or_else(|| at(RegionErrorKind::FileName))?;
+        let mut file = File::open(path).map_err(|source| at(RegionErrorKind::Io(source)))?;
         let len = file
             .metadata()
-            .map_err(|source| at(ErrorKind::Io(source)))?
+            .map_err(|source| at(RegionErrorKind::Io(source)))?
             .len();
         let mut bytes = Vec::with_capacity(HEADER_BYTES);
         Read::by_ref(&mut file)
             .take(HEADER_BYTES as u64)
             .read_to_end(&mut bytes)
-            .map_err(|source| at(ErrorKind::Io(source)))?;
+            .map_err(|source| at(RegionErrorKind::Io(source)))?;
         bytes.resize(HEADER_BYTES, 0);
         Ok(Self {
             path: path.to_path_buf(),
@@ -155,18 +156,20 @@ impl RegionFile {
         pos: ColumnPos,
         blocks: &impl PaletteLookup<VoxelId>,
         biomes: &impl PaletteLookup<u8>,
-    ) -> Result<Option<ChunkRead>, AnvilError> {
+    ) -> Result<Option<ChunkRead>, RegionError> {
         self.decode_chunk(pos, blocks, biomes)
             .and_then(|read| match read {
-                Some(read) if read.chunk.pos != pos => Err(ErrorKind::WrongPosition {
-                    slot_x: pos.x,
-                    slot_z: pos.z,
-                    x: read.chunk.pos.x,
-                    z: read.chunk.pos.z,
-                }),
+                Some(read) if read.chunk.pos != pos => {
+                    Err(RegionErrorKind::Chunk(ChunkError::WrongPosition {
+                        slot_x: pos.x,
+                        slot_z: pos.z,
+                        x: read.chunk.pos.x,
+                        z: read.chunk.pos.z,
+                    }))
+                }
                 read => Ok(read),
             })
-            .map_err(|kind| AnvilError {
+            .map_err(|kind| RegionError {
                 path: self.path.clone(),
                 kind,
             })
@@ -177,7 +180,7 @@ impl RegionFile {
         pos: ColumnPos,
         blocks: &impl PaletteLookup<VoxelId>,
         biomes: &impl PaletteLookup<u8>,
-    ) -> Result<Option<ChunkRead>, ErrorKind> {
+    ) -> Result<Option<ChunkRead>, RegionErrorKind> {
         let ColumnPos { x, z } = pos;
         let Some(stored) = self.stored_payload(pos)? else {
             return Ok(None);
@@ -185,7 +188,7 @@ impl RegionFile {
         let payload = stored.payload();
         let decode = |method: RecordMethod| {
             decompress(method, payload, x, z)
-                .and_then(|nbt| chunk::parse_column(&nbt, blocks, biomes))
+                .and_then(|nbt| Ok(chunk::parse_column(&nbt, blocks, biomes)?))
         };
         let stub = record_method(stored.method, x, z)?;
         let error = match decode(stub) {
@@ -208,11 +211,11 @@ impl RegionFile {
         be_i32(&self.bytes, slot * 4).unwrap_or(0)
     }
 
-    pub(crate) fn record(&self, pos: ColumnPos) -> Result<Option<Record>, ErrorKind> {
+    pub(crate) fn record(&self, pos: ColumnPos) -> Result<Option<Record>, RegionErrorKind> {
         let ColumnPos { x, z } = pos;
         let chunk_region = RegionPos::from(pos);
         if chunk_region != self.pos {
-            return Err(ErrorKind::WrongRegion {
+            return Err(RegionErrorKind::WrongRegion {
                 x,
                 z,
                 chunk_region_x: chunk_region.x,
@@ -229,15 +232,15 @@ impl RegionFile {
         let sector = (entry as u32) >> 8;
         let count = (entry as u32) & 0xff;
         if sector < HEADER_SECTORS {
-            return Err(ErrorKind::SectorInHeader { x, z, sector });
+            return Err(RegionErrorKind::SectorInHeader { x, z, sector });
         }
         if count == 0 {
-            return Err(ErrorKind::NoSectors { x, z, sector });
+            return Err(RegionErrorKind::NoSectors { x, z, sector });
         }
         let end = sector + count;
         let sectors = usize::try_from(self.len.div_ceil(SECTOR_BYTES as u64)).unwrap_or(usize::MAX);
         if end as usize > sectors {
-            return Err(ErrorKind::SectorOutOfBounds {
+            return Err(RegionErrorKind::SectorOutOfBounds {
                 x,
                 z,
                 sector,
@@ -248,7 +251,7 @@ impl RegionFile {
         Ok(Some(Record { sector, count }))
     }
 
-    fn read_record(&self, record: Record) -> Result<Vec<u8>, ErrorKind> {
+    fn read_record(&self, record: Record) -> Result<Vec<u8>, RegionErrorKind> {
         let file = self.handle.file().ok_or_else(|| {
             std::io::Error::new(
                 std::io::ErrorKind::NotFound,
@@ -258,7 +261,7 @@ impl RegionFile {
         Ok(read_sectors(file, record)?)
     }
 
-    pub fn read_nbt(&self, pos: ColumnPos) -> Result<Option<Vec<u8>>, ErrorKind> {
+    pub fn read_nbt(&self, pos: ColumnPos) -> Result<Option<Vec<u8>>, RegionErrorKind> {
         let ColumnPos { x, z } = pos;
         let Some(stored) = self.stored_payload(pos)? else {
             return Ok(None);
@@ -266,7 +269,7 @@ impl RegionFile {
         decompress(record_method(stored.method, x, z)?, stored.payload(), x, z).map(Some)
     }
 
-    fn stored_payload(&self, pos: ColumnPos) -> Result<Option<StoredPayload>, ErrorKind> {
+    fn stored_payload(&self, pos: ColumnPos) -> Result<Option<StoredPayload>, RegionErrorKind> {
         let ColumnPos { x, z } = pos;
         let Some(record) = self.record(pos)? else {
             return Ok(None);
@@ -274,7 +277,7 @@ impl RegionFile {
         let span = self.read_record(record)?;
         let available = span.len().saturating_sub(CHUNK_HEADER_BYTES);
         let (Some(length), Some(&version)) = (be_i32(&span, 0), span.get(4)) else {
-            return Err(ErrorKind::PayloadLength {
+            return Err(RegionErrorKind::PayloadLength {
                 x,
                 z,
                 length: 0,
@@ -287,7 +290,7 @@ impl RegionFile {
             .and_then(|stored| stored.checked_add(CHUNK_HEADER_BYTES))
             .filter(|&end| end <= span.len());
         let Some(end) = end else {
-            return Err(ErrorKind::PayloadLength {
+            return Err(RegionErrorKind::PayloadLength {
                 x,
                 z,
                 length,
@@ -298,8 +301,11 @@ impl RegionFile {
         if version & EXTERNAL_STREAM_FLAG != 0 {
             let name = format!("c.{x}.{z}.mcc");
             let external = self.path.with_file_name(&name);
-            let bytes =
-                std::fs::read(&external).map_err(|_| ErrorKind::MissingExternal { x, z, name })?;
+            let bytes = std::fs::read(&external).map_err(|_| RegionErrorKind::MissingExternal {
+                x,
+                z,
+                name,
+            })?;
             return Ok(Some(StoredPayload {
                 method: version & !EXTERNAL_STREAM_FLAG,
                 location: RecordLocation::External,
@@ -355,11 +361,11 @@ fn select_method(payload: &[u8]) -> Option<RecordMethod> {
     None
 }
 
-fn record_method(id: u8, x: i32, z: i32) -> Result<RecordMethod, ErrorKind> {
+fn record_method(id: u8, x: i32, z: i32) -> Result<RecordMethod, RegionErrorKind> {
     match (RecordMethod::from_id(id), id) {
         (Some(method), _) => Ok(method),
-        (None, 127) => Err(ErrorKind::CustomCompression { x, z }),
-        (None, id) => Err(ErrorKind::UnknownCompression { x, z, id }),
+        (None, 127) => Err(RegionErrorKind::CustomCompression { x, z }),
+        (None, id) => Err(RegionErrorKind::UnknownCompression { x, z, id }),
     }
 }
 
@@ -404,7 +410,7 @@ pub(crate) fn decompress(
     payload: &[u8],
     x: i32,
     z: i32,
-) -> Result<Vec<u8>, ErrorKind> {
+) -> Result<Vec<u8>, RegionErrorKind> {
     let mut out = Vec::new();
     let read =
         |mut reader: Box<dyn Read + '_>, out: &mut Vec<u8>| reader.read_to_end(out).map(drop);
@@ -414,7 +420,7 @@ pub(crate) fn decompress(
         RecordMethod::Uncompressed => read(Box::new(payload), &mut out),
         RecordMethod::Lz4 => read(Box::new(Lz4BlockInput::new(payload)), &mut out),
     };
-    result.map_err(|source| ErrorKind::Decompress { x, z, source })?;
+    result.map_err(|source| RegionErrorKind::Decompress { x, z, source })?;
     Ok(out)
 }
 
@@ -803,7 +809,7 @@ mod tests {
             match read {
                 Some(payload) => assert_eq!(result.unwrap(), Some(payload), "{len} bytes"),
                 None => assert!(
-                    matches!(result, Err(ErrorKind::PayloadLength { .. })),
+                    matches!(result, Err(RegionErrorKind::PayloadLength { .. })),
                     "{len} bytes: {result:?}"
                 ),
             }

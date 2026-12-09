@@ -620,9 +620,12 @@ for the file system, and `anvil` for the reader of `nbt`.
   becomes the generic result `RecordRead` of `region_file`: the parsed value and the method
   recovery. The parser gets the bytes of one record after decompression. `region_disk` passes
   the chunk parser. `read_nbt` stays as it is, and `region_file` has no dependency on `nbt`.
-- **The errors.** The error types leave `lib.rs`. `region_error.rs` holds the errors of the
-  container, with one variant for the error of the parser. `chunk_error.rs` holds the errors of
-  the chunk model.
+- **The errors.** The error types leave `lib.rs` as three types. `region_error.rs` holds
+  `RegionError`, which is the path of the file and a `RegionErrorKind`. `RegionErrorKind` holds
+  the errors of the container, with one variant for the error of the parser. `chunk_error.rs`
+  holds `ChunkError`, the errors of the chunk model. The path belongs to the file, not to each
+  variant. `WrongPosition` and `Nbt` are errors of the chunk model, because `region_file` holds
+  no `nbt`.
 - **Placement.** `WrittenBatch`, `RegionRecord` and `SynchronousWrites` move into
   `record_write.rs`, their one namer (determination 9 of RFD 14). The directory
   `src/fixtures/vanilla` moves to `tests/fixtures/vanilla`, and `tools/fixtures.json` gets the
@@ -760,8 +763,10 @@ implementer reports it to the author of this RFD.
 12. **`anvil`, placement.** Crates: `anvil`, `region_disk` and the users of the three
     re-exports (`engine_columns`, `engine_server`, `engine_cells`, `vanilla_worldgen`, the example
     `worldgen_preview`, the tests of `server`). Move the three types into `record_write.rs`.
-    Move the error types to `region_error.rs` and `chunk_error.rs`, as two types. Move
-    `src/fixtures/vanilla` to `tests/fixtures/vanilla` and change the four paths of
+    Move the error types to `region_error.rs` (`RegionError` and `RegionErrorKind`) and
+    `chunk_error.rs` (`ChunkError`), as three types. The path belongs to the file, not to each
+    variant, and `WrongPosition` and `Nbt` go to `ChunkError` because `region_file` holds no
+    `nbt`. Move `src/fixtures/vanilla` to `tests/fixtures/vanilla` and change the four paths of
     `tools/fixtures.json`. End the three re-exports. Entries: 25 to 23. The allow line stays.
     Conflict: steps 13 and 14.
 13. **The stored column.** Crates: `anvil`, `region_disk`, `engine_columns`, `engine_block`,

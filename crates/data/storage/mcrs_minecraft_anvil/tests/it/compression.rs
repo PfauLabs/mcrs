@@ -2,7 +2,7 @@ use crate::fixture::{
     Fixture, GZIP, LZ4, NONE, STONE, TestRegistry, ZLIB, block, chunk_nbt, container, read_one,
     section,
 };
-use mcrs_minecraft_anvil::{ErrorKind, RegionFile};
+use mcrs_minecraft_anvil::{RegionErrorKind, RegionFile};
 use mcrs_minecraft_chunk::PalettedContainer::Homogeneous;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_voxel::ColumnPos;
@@ -42,7 +42,7 @@ fn custom_compression_is_a_loud_error() {
         )
         .unwrap_err();
     assert!(
-        matches!(err.kind, ErrorKind::CustomCompression { .. }),
+        matches!(err.kind, RegionErrorKind::CustomCompression { .. }),
         "{err}"
     );
     assert!(err.to_string().contains("127"), "{err}");

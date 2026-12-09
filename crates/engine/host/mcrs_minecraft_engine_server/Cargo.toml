@@ -11,6 +11,7 @@ doctest = false
 workspace = true
 
 [dependencies]
+mcrs_minecraft_anvil.workspace = true
 mcrs_minecraft_nbt.workspace = true
 mcrs_engine_link.workspace = true
 mcrs_minecraft_save.workspace = true

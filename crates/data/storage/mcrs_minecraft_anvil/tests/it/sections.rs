@@ -2,7 +2,7 @@ use crate::fixture::{
     AIR, DESERT, Fixture, OAK_LOG_Y, PLAINS, STONE, TestRegistry, ZLIB, block, block_with,
     chunk_nbt, container, numbered, pack, read_one, read_with, section,
 };
-use mcrs_minecraft_anvil::ErrorKind;
+use mcrs_minecraft_anvil::{ChunkError, RegionErrorKind};
 use mcrs_minecraft_chunk::PalettedContainer::Homogeneous;
 use mcrs_minecraft_chunk::SectionKind;
 use mcrs_minecraft_chunk::section::{Biomes, Blocks};
@@ -78,7 +78,10 @@ fn an_unknown_key_in_a_palette_entry_is_a_loud_error() {
         ))],
     );
     let err = read_one(&fixture, ZLIB, &root).unwrap_err();
-    assert!(matches!(err.kind, ErrorKind::Nbt(_)), "{err}");
+    assert!(
+        matches!(err.kind, RegionErrorKind::Chunk(ChunkError::Nbt(_))),
+        "{err}"
+    );
     assert!(err.to_string().contains("Weight"), "{err}");
 }
 
@@ -95,7 +98,7 @@ fn an_unresolvable_palette_entry_is_a_loud_error() {
     );
     let err = read_one(&fixture, ZLIB, &root).unwrap_err();
     assert!(
-        matches!(&err.kind, ErrorKind::UnknownPaletteEntry { name } if name == "modded:widget"),
+        matches!(&err.kind, RegionErrorKind::Chunk(ChunkError::UnknownPaletteEntry { name }) if name == "modded:widget"),
         "{err}"
     );
 }
@@ -116,7 +119,10 @@ fn a_single_value_section_with_data_is_a_loud_error() {
     );
     let err = read_one(&fixture, ZLIB, &root).unwrap_err();
     assert!(
-        matches!(err.kind, ErrorKind::UnexpectedData { .. }),
+        matches!(
+            err.kind,
+            RegionErrorKind::Chunk(ChunkError::UnexpectedData { .. })
+        ),
         "{err}"
     );
 }
@@ -172,12 +178,12 @@ fn a_biome_container_of_the_old_entry_count_is_a_load_error() {
     assert!(
         matches!(
             err.kind,
-            ErrorKind::DataLength {
+            RegionErrorKind::Chunk(ChunkError::DataLength {
                 found: 1,
                 expected: 64,
                 bits: 1,
                 ..
-            }
+            })
         ),
         "{err}"
     );
@@ -202,7 +208,10 @@ fn a_missing_data_array_is_an_error_not_an_empty_section() {
     );
     let err = read_one(&fixture, ZLIB, &root).unwrap_err();
     assert!(
-        matches!(err.kind, ErrorKind::MissingData { bits: 4, .. }),
+        matches!(
+            err.kind,
+            RegionErrorKind::Chunk(ChunkError::MissingData { bits: 4, .. })
+        ),
         "{err}"
     );
 }
@@ -247,7 +256,10 @@ fn a_palette_too_large_to_index_is_a_loud_error() {
     );
     let err = read_one(&fixture, ZLIB, &root).unwrap_err();
     assert!(
-        matches!(err.kind, ErrorKind::PaletteTooLarge { len: 65537, .. }),
+        matches!(
+            err.kind,
+            RegionErrorKind::Chunk(ChunkError::PaletteTooLarge { len: 65537, .. })
+        ),
         "{err}"
     );
 }
@@ -261,7 +273,13 @@ fn an_empty_palette_is_a_loud_error() {
         vec![NbtTag::Compound(section(0, container(Vec::new(), None)))],
     );
     let err = read_one(&fixture, ZLIB, &root).unwrap_err();
-    assert!(matches!(err.kind, ErrorKind::EmptyPalette { .. }), "{err}");
+    assert!(
+        matches!(
+            err.kind,
+            RegionErrorKind::Chunk(ChunkError::EmptyPalette { .. })
+        ),
+        "{err}"
+    );
 }
 
 #[test]
@@ -285,12 +303,12 @@ fn a_data_array_of_the_wrong_length_is_an_error() {
     assert!(
         matches!(
             err.kind,
-            ErrorKind::DataLength {
+            RegionErrorKind::Chunk(ChunkError::DataLength {
                 found: 255,
                 expected: 256,
                 bits: 4,
                 ..
-            }
+            })
         ),
         "{err}"
     );
@@ -319,11 +337,11 @@ fn a_palette_index_past_the_palette_is_an_error() {
     assert!(
         matches!(
             err.kind,
-            ErrorKind::PaletteIndex {
+            RegionErrorKind::Chunk(ChunkError::PaletteIndex {
                 index: 5,
                 len: 2,
                 ..
-            }
+            })
         ),
         "{err}"
     );
@@ -431,7 +449,10 @@ fn packed_data_that_is_no_list_of_numbers_reads_as_absent() {
         let root = chunk_nbt(0, 0, vec![NbtTag::Compound(section(0, needed))]);
         let err = read_one(&fixture, ZLIB, &root).unwrap_err();
         assert!(
-            matches!(err.kind, ErrorKind::MissingData { bits: 4, .. }),
+            matches!(
+                err.kind,
+                RegionErrorKind::Chunk(ChunkError::MissingData { bits: 4, .. })
+            ),
             "{value:?}: {err}"
         );
 

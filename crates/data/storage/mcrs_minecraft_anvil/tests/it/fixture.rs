@@ -3,7 +3,7 @@ use std::io::Write;
 use std::path::PathBuf;
 
 use mcrs_minecraft_anvil::{
-    AnvilError, Chunk, PaletteLookup, Properties, RecordCompression, RecordPayload, RegionFile,
+    Chunk, PaletteLookup, Properties, RecordCompression, RecordPayload, RegionError, RegionFile,
     SECTOR_BYTES,
 };
 use mcrs_minecraft_chunk::VoxelId;
@@ -279,7 +279,7 @@ pub(crate) fn read_one(
     fixture: &Fixture,
     version: u8,
     root: &NbtCompound,
-) -> Result<Chunk, AnvilError> {
+) -> Result<Chunk, RegionError> {
     read_with(fixture, version, root, &TestRegistry::default())
 }
 
@@ -288,7 +288,7 @@ pub(crate) fn read_with(
     version: u8,
     root: &NbtCompound,
     registry: &TestRegistry,
-) -> Result<Chunk, AnvilError> {
+) -> Result<Chunk, RegionError> {
     let path = fixture.region(0, 0, &single_slot(version, root));
     Ok(RegionFile::open(&path)?
         .read_chunk(ColumnPos::new(0, 0), registry, registry)?

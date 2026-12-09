@@ -2,7 +2,7 @@ use crate::fixture::{
     DESERT, Fixture, PLAINS, ZLIB, chunk_at, container, quart_biomes, read_one,
     section_with_noise_biomes,
 };
-use mcrs_minecraft_anvil::ErrorKind;
+use mcrs_minecraft_anvil::{ChunkError, RegionErrorKind};
 use mcrs_minecraft_chunk::SectionKind;
 use mcrs_minecraft_chunk::section::NoiseBiomes;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
@@ -64,13 +64,13 @@ fn a_malformed_noise_biomes_container_is_a_load_error() {
         assert!(
             matches!(
                 err.kind,
-                ErrorKind::DataLength {
+                RegionErrorKind::Chunk(ChunkError::DataLength {
                     field: "noise_biomes",
                     found: 2,
                     expected: 1,
                     bits: 1,
                     ..
-                }
+                })
             ),
             "{status}: {err}"
         );

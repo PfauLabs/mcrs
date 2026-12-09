@@ -394,7 +394,7 @@ pub(crate) mod tests {
 
     pub(crate) fn empty_column() -> StoredColumn {
         StoredColumn {
-            status: mcrs_minecraft_anvil::ChunkStatus::Full,
+            status: mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus::Full,
             is_light_on: false,
             inhabited_time: 0,
             last_update: 0,
@@ -458,7 +458,7 @@ pub(crate) mod tests {
             .collect();
         stored.inhabited_time = 77;
         stored.retrogen = Some(RetroGen {
-            target_status: mcrs_minecraft_anvil::ChunkStatus::Full,
+            target_status: mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus::Full,
             statuses_to_rerun: Vec::new(),
             has_below_zero_retrogen: false,
             missing_bedrock: Vec::new(),
