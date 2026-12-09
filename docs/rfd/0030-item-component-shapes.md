@@ -1321,7 +1321,7 @@ Why that is enough to start:
 The first code steps, in this order:
 
 1. **Done: the bench**, in `item_stack`, with the fixtures crate
-   `tools/mcrs_minecraft_item_stack_fixtures`. It is step 1 of the method of section "Costs". It
+   `tools/fixtures/mcrs_minecraft_item_stack_fixtures`. It is step 1 of the method of section "Costs". It
    changes no behaviour. The maintainer sets the thresholds before the next run.
 2. **Step 4**, with step 3 in it: the new crate `item_shape`, the generator step in
    `mcrs_minecraft_update` that writes the keys and the flags of `item_component_key`, and the

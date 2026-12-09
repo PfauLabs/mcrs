@@ -13,7 +13,7 @@ test = false
 workspace = true
 
 [workspace]
-members = ["crates/app/client/*", "crates/app/gui/*", "crates/app/mcrs_*", "crates/base/math/*", "crates/base/vocab/*", "crates/data/block/*", "crates/data/entity/*", "crates/data/item/*", "crates/data/protocol/*", "crates/data/registry/*", "crates/data/storage/*", "crates/data/variant/*", "crates/data/world/*", "crates/data/worldgen/*", "crates/engine/client/*", "crates/engine/command/*", "crates/engine/core/*", "crates/engine/host/*", "crates/engine/entity/*", "crates/engine/player/*", "crates/engine/world/*", "crates/network/*", "crates/render/entity/*", "crates/render/gui/*", "crates/render/shader/*", "crates/render/world/*", "crates/rules/command/*", "crates/rules/entity/*", "crates/rules/inventory/*", "crates/rules/mob/*", "crates/rules/physics/*", "crates/rules/ui/*", "crates/rules/world/*", "crates/rules/worldgen/*", "crates/vanilla/command/*", "crates/vanilla/player/*", "crates/vanilla/server/*", "crates/vanilla/world/*", "crates/wire/core/*", "crates/wire/mcrs_*", "examples/inventory_bot_click", "examples/inventory_minigame", "examples/inventory_save_viewer", "examples/loot_validate", "examples/player_attributes", "examples/status_ping", "examples/worldgen_preview", "tools/mcrs_minecraft_block_entity_oracle", "tools/mcrs_minecraft_client_recorder", "tools/mcrs_minecraft_client_ticks", "tools/mcrs_minecraft_engine_physics_fixtures", "tools/mcrs_minecraft_mcp", "tools/mcrs_minecraft_item_stack_fixtures", "tools/mcrs_minecraft_mob_fixtures", "tools/mcrs_minecraft_physics_fixtures", "tools/mcrs_minecraft_probe", "tools/mcrs_molang_fixtures", "tools/mcrs_test_alloc", "tools/mcrs_minecraft_update", "tools/mob-bench", "tools/molang-corpus", "xtask"]
+members = ["crates/app/client/*", "crates/app/gui/*", "crates/app/mcrs_*", "crates/base/math/*", "crates/base/vocab/*", "crates/data/block/*", "crates/data/entity/*", "crates/data/item/*", "crates/data/protocol/*", "crates/data/registry/*", "crates/data/storage/*", "crates/data/variant/*", "crates/data/world/*", "crates/data/worldgen/*", "crates/engine/client/*", "crates/engine/command/*", "crates/engine/core/*", "crates/engine/host/*", "crates/engine/entity/*", "crates/engine/player/*", "crates/engine/world/*", "crates/network/*", "crates/render/entity/*", "crates/render/gui/*", "crates/render/shader/*", "crates/render/world/*", "crates/rules/command/*", "crates/rules/entity/*", "crates/rules/inventory/*", "crates/rules/mob/*", "crates/rules/physics/*", "crates/rules/ui/*", "crates/rules/world/*", "crates/rules/worldgen/*", "crates/vanilla/command/*", "crates/vanilla/player/*", "crates/vanilla/server/*", "crates/vanilla/world/*", "crates/wire/core/*", "crates/wire/mcrs_*", "examples/inventory_bot_click", "examples/inventory_minigame", "examples/inventory_save_viewer", "examples/loot_validate", "examples/player_attributes", "examples/status_ping", "examples/worldgen_preview", "tools/mcrs_minecraft_block_entity_oracle", "tools/mcrs_minecraft_client_recorder", "tools/mcrs_minecraft_client_ticks", "tools/fixtures/mcrs_minecraft_engine_physics_fixtures", "tools/mcrs_minecraft_mcp", "tools/fixtures/mcrs_minecraft_item_stack_fixtures", "tools/fixtures/mcrs_minecraft_mob_fixtures", "tools/fixtures/mcrs_minecraft_physics_fixtures", "tools/mcrs_minecraft_probe", "tools/fixtures/mcrs_molang_fixtures", "tools/mcrs_test_alloc", "tools/mcrs_minecraft_update", "tools/mob-bench", "tools/molang-corpus", "xtask"]
 
 [workspace.package]
 version = "0.5.8"
@@ -119,13 +119,13 @@ mcrs_minecraft_entity_tick = { path = "crates/rules/physics/mcrs_minecraft_entit
 mcrs_minecraft_body_grid = { path = "crates/rules/physics/mcrs_minecraft_body_grid" }
 mcrs_minecraft_player_motion_state = { path = "crates/rules/physics/mcrs_minecraft_player_motion_state" }
 mcrs_minecraft_player_tick = { path = "crates/rules/physics/mcrs_minecraft_player_tick" }
-mcrs_minecraft_physics_fixtures = { path = "tools/mcrs_minecraft_physics_fixtures" }
+mcrs_minecraft_physics_fixtures = { path = "tools/fixtures/mcrs_minecraft_physics_fixtures" }
 mcrs_minecraft_pathfind = { path = "crates/rules/mob/mcrs_minecraft_pathfind" }
 mcrs_minecraft_pose = { path = "crates/data/entity/mcrs_minecraft_pose" }
 mcrs_minecraft_swing = { path = "crates/rules/entity/mcrs_minecraft_swing" }
 mcrs_minecraft_collision_table = { path = "crates/rules/entity/mcrs_minecraft_collision_table" }
 mcrs_minecraft_engine_physics = { path = "crates/engine/entity/mcrs_minecraft_engine_physics" }
-mcrs_minecraft_engine_physics_fixtures = { path = "tools/mcrs_minecraft_engine_physics_fixtures" }
+mcrs_minecraft_engine_physics_fixtures = { path = "tools/fixtures/mcrs_minecraft_engine_physics_fixtures" }
 mcrs_minecraft_engine_damage = { path = "crates/engine/entity/mcrs_minecraft_engine_damage" }
 mcrs_minecraft_engine_entity_motion = { path = "crates/engine/entity/mcrs_minecraft_engine_entity_motion" }
 mcrs_minecraft_engine_entity_visual = { path = "crates/engine/entity/mcrs_minecraft_engine_entity_visual" }
@@ -241,7 +241,7 @@ mcrs_minecraft_block = { path = "crates/data/block/mcrs_minecraft_block" }
 mcrs_minecraft_block_break = { path = "crates/rules/world/mcrs_minecraft_block_break" }
 mcrs_minecraft_block_support = { path = "crates/rules/world/mcrs_minecraft_block_support" }
 mcrs_molang = { path = "crates/base/math/mcrs_molang" }
-mcrs_molang_fixtures = { path = "tools/mcrs_molang_fixtures" }
+mcrs_molang_fixtures = { path = "tools/fixtures/mcrs_molang_fixtures" }
 mcrs_molang_gpu = { path = "crates/base/math/mcrs_molang_gpu" }
 mcrs_molang_vm = { path = "crates/base/math/mcrs_molang_vm" }
 mcrs_minecraft_entity_animation = { path = "crates/render/entity/mcrs_minecraft_entity_animation" }
@@ -348,8 +348,8 @@ mcrs_minecraft_volume = { path = "crates/data/storage/mcrs_minecraft_volume" }
 mcrs_minecraft_simulation = { path = "crates/rules/world/mcrs_minecraft_simulation" }
 mcrs_minecraft_client_ticks = { path = "tools/mcrs_minecraft_client_ticks" }
 mcrs_minecraft_fixtures = { path = "crates/wire/core/mcrs_minecraft_fixtures" }
-mcrs_minecraft_mob_fixtures = { path = "tools/mcrs_minecraft_mob_fixtures" }
-mcrs_minecraft_item_stack_fixtures = { path = "tools/mcrs_minecraft_item_stack_fixtures" }
+mcrs_minecraft_mob_fixtures = { path = "tools/fixtures/mcrs_minecraft_mob_fixtures" }
+mcrs_minecraft_item_stack_fixtures = { path = "tools/fixtures/mcrs_minecraft_item_stack_fixtures" }
 mcrs_minecraft_probe = { path = "tools/mcrs_minecraft_probe" }
 wtransport = "0.7.2"
 
