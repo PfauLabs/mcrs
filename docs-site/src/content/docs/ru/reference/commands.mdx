@@ -11,7 +11,7 @@ import Media from '~/components/Media.astro';
 
 import { Aside } from '@astrojs/starlight/components';
 
-Здесь перечислены команды, которые сервер регистрирует сегодня, их уровни прав и спецификации. С feature-флагом `locate`, включенным по умолчанию, число корневых команд сервера - {fact('root_commands')}, а вместе с алиасом `tp` имен - 23. Большую часть регистрирует `VanillaCommandsPlugin` из `crates/vanilla/command/mcrs_minecraft_vanilla_command`, команды мира - `WorldCommandsPlugin` из того же крейта. Команды списков доступа регистрирует `AccessCommandsPlugin` из `crates/vanilla/server/mcrs_minecraft_vanilla_access`. Бинарник сервера его добавляет, а локальный сервер клиента нет, поэтому на локальном сервере нет `ban`, `pardon`, `banlist`, `op`, `deop` и `whitelist`. Список проверен по файлам регистрации и проверкам прав каждой команды на коммите `1cf84286c`. Команды, которых нет в списке, например `setblock`, `give`, `say` и `stop`, не зарегистрированы.
+Здесь перечислены команды, которые сервер регистрирует сегодня, их уровни прав и спецификации. Число корневых команд сервера - {fact('root_commands')}, а вместе с алиасом `tp` имен - 23. Большую часть регистрирует `VanillaCommandsPlugin` из `crates/vanilla/command/mcrs_minecraft_vanilla_command`, команды мира - `WorldCommandsPlugin` из того же крейта, а `locate` - `LocateCommandPlugin` из `crates/vanilla/world/mcrs_minecraft_vanilla_worldgen`. Команды списков доступа регистрирует `AccessCommandsPlugin` из `crates/vanilla/server/mcrs_minecraft_vanilla_access`. Бинарник сервера его добавляет, а локальный сервер клиента нет, поэтому на локальном сервере нет `ban`, `pardon`, `banlist`, `op`, `deop` и `whitelist`. Список проверен по файлам регистрации и проверкам прав каждой команды на коммите `1cf84286c`. Команды, которых нет в списке, например `setblock`, `give`, `say` и `stop`, не зарегистрированы.
 
 <Aside type="caution" title="WIP">
 Таблицу поддерживают вручную. Клиент Java уже получает дерево команд с учетом своего уровня прав, а при изменении уровня оператора сервер отправляет новое дерево.[^285] Диалект команд Bedrock запланирован.[^667]
@@ -35,14 +35,14 @@ import { Aside } from '@astrojs/starlight/components';
 
 ## Команды
 
-В колонке "Плагин" `vanilla` означает `VanillaCommandsPlugin`, `world` - `WorldCommandsPlugin`, а `access` - `AccessCommandsPlugin`. В последней колонке стоит ссылка на спецификацию команды в `docs/spec/`. Если там написано "нет", спецификации для этой команды пока нет.
+В колонке "Плагин" `vanilla` означает `VanillaCommandsPlugin`, `world` - `WorldCommandsPlugin`, `worldgen` - `LocateCommandPlugin`, а `access` - `AccessCommandsPlugin`. В последней колонке стоит ссылка на спецификацию команды в `docs/spec/`. Если там написано "нет", спецификации для этой команды пока нет.
 
 | Команда | Уровень | Плагин | Спецификация |
 |---|---|---|---|
 | `execute` | gamemasters (2) | vanilla | [command-execute.md](https://github.com/PfauLabs/mcrs/blob/main/docs/spec/command-execute.md) |
 | `gamemode` | gamemasters (2) | vanilla | [command-gamemode.md](https://github.com/PfauLabs/mcrs/blob/main/docs/spec/command-gamemode.md) |
 | `teleport`, алиас `tp` | gamemasters (2) | vanilla | [command-teleport.md](https://github.com/PfauLabs/mcrs/blob/main/docs/spec/command-teleport.md) |
-| `locate` | gamemasters (2) | vanilla, feature-флаг `locate`, включен по умолчанию | [command-locate.md](https://github.com/PfauLabs/mcrs/blob/main/docs/spec/command-locate.md) |
+| `locate` | gamemasters (2) | worldgen | [command-locate.md](https://github.com/PfauLabs/mcrs/blob/main/docs/spec/command-locate.md) |
 | `summon` | gamemasters (2) | vanilla | нет |
 | `kill` | gamemasters (2) | vanilla | [command-kill.md](https://github.com/PfauLabs/mcrs/blob/main/docs/spec/command-kill.md) |
 | `damage` | gamemasters (2) | vanilla | [command-damage.md](https://github.com/PfauLabs/mcrs/blob/main/docs/spec/command-damage.md) |

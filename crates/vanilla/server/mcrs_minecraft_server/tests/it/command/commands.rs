@@ -33,6 +33,7 @@ use mcrs_minecraft_vanilla_command::{
     Teleport, TeleportPlayer, VanillaCommandsPlugin, WorldCommandsPlugin,
 };
 use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
+use mcrs_minecraft_vanilla_worldgen::LocateCommandPlugin;
 
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
 use mcrs_minecraft_engine_host::WorldClockHostPlugin;
@@ -116,6 +117,7 @@ fn command_host(limits: Limits) -> bevy_app::App {
     app.add_plugins(CommandPlugin::<VanillaCommands>::new());
     app.add_dimension_plugin(OperatorBroadcastPlugin);
     app.add_plugins(VanillaCommandsPlugin);
+    app.add_plugins(LocateCommandPlugin);
     app.add_command(echo_at("echo"), run_echo).unwrap();
     app.add_command(echo_at("shout"), run_echo).unwrap();
     app
@@ -1783,10 +1785,12 @@ fn the_commands_packet_does_not_depend_on_the_order_of_the_command_plugins() {
             VanillaCommandsPlugin,
             WorldCommandsPlugin,
             AccessCommandsPlugin,
+            LocateCommandPlugin,
         ));
     });
     let world_first = operator_tree(|app| {
         app.add_plugins((
+            LocateCommandPlugin,
             AccessCommandsPlugin,
             WorldCommandsPlugin,
             VanillaCommandsPlugin,

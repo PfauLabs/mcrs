@@ -27,7 +27,7 @@ sources:
   - crates/vanilla/command/mcrs_minecraft_vanilla_command/src/execute.rs
   - crates/vanilla/command/mcrs_minecraft_vanilla_command/src/gamemode.rs
   - crates/vanilla/command/mcrs_minecraft_vanilla_command/src/teleport.rs
-  - crates/vanilla/command/mcrs_minecraft_vanilla_command/src/locate.rs
+  - crates/vanilla/world/mcrs_minecraft_vanilla_worldgen/src/locate.rs
   - crates/vanilla/command/mcrs_minecraft_vanilla_command/src/summon.rs
   - crates/vanilla/command/mcrs_minecraft_vanilla_command/src/data.rs
   - crates/vanilla/command/mcrs_minecraft_vanilla_command/src/time.rs
@@ -77,7 +77,7 @@ import Media from '~/components/Media.astro';
 
 import { Aside } from '@astrojs/starlight/components';
 
-This page lists the commands that the server registers today, their permission levels and their specifications. With the default `locate` feature enabled, the server registers {fact('root_commands')} root commands, or 23 names including the alias `tp`. `VanillaCommandsPlugin` in `crates/vanilla/command/mcrs_minecraft_vanilla_command` registers most of them, and `WorldCommandsPlugin` in the same crate registers the world commands. `AccessCommandsPlugin` in `crates/vanilla/server/mcrs_minecraft_vanilla_access` registers the commands of the access lists. The server binary adds it, and the local server of the client does not, so the local server has no `ban`, `pardon`, `banlist`, `op`, `deop` and `whitelist`. The list was checked against both registration files and each command's permission calls on commit `1cf84286c`. Commands absent from the list, such as `setblock`, `give`, `say` and `stop`, are not registered.
+This page lists the commands that the server registers today, their permission levels and their specifications. The server registers {fact('root_commands')} root commands, or 23 names including the alias `tp`. `VanillaCommandsPlugin` in `crates/vanilla/command/mcrs_minecraft_vanilla_command` registers most of them, and `WorldCommandsPlugin` in the same crate registers the world commands. `LocateCommandPlugin` in `crates/vanilla/world/mcrs_minecraft_vanilla_worldgen` registers `locate`. `AccessCommandsPlugin` in `crates/vanilla/server/mcrs_minecraft_vanilla_access` registers the commands of the access lists. The server binary adds it, and the local server of the client does not, so the local server has no `ban`, `pardon`, `banlist`, `op`, `deop` and `whitelist`. The list was checked against both registration files and each command's permission calls on commit `1cf84286c`. Commands absent from the list, such as `setblock`, `give`, `say` and `stop`, are not registered.
 
 <Aside type="caution" title="WIP">
 This table is maintained by hand. The Java client already receives a command tree filtered by its permission level, and a change of operator level sends a new tree.[^285] A Bedrock command dialect is planned.[^667]
@@ -101,14 +101,14 @@ A player who is not an operator has level `all`. An operator has the level that 
 
 ## Commands
 
-In the "Plugin" column, `vanilla` stands for `VanillaCommandsPlugin`, `world` for `WorldCommandsPlugin` and `access` for `AccessCommandsPlugin`. The last column links to the specification of the command in `docs/spec/`. When it says `none`, the command has no specification yet.
+In the "Plugin" column, `vanilla` stands for `VanillaCommandsPlugin`, `world` for `WorldCommandsPlugin`, `worldgen` for `LocateCommandPlugin` and `access` for `AccessCommandsPlugin`. The last column links to the specification of the command in `docs/spec/`. When it says `none`, the command has no specification yet.
 
 | Command | Level | Plugin | Specification |
 |---|---|---|---|
 | `execute` | gamemasters (2) | vanilla | [command-execute.md](https://github.com/PfauLabs/mcrs/blob/main/docs/spec/command-execute.md) |
 | `gamemode` | gamemasters (2) | vanilla | [command-gamemode.md](https://github.com/PfauLabs/mcrs/blob/main/docs/spec/command-gamemode.md) |
 | `teleport`, alias `tp` | gamemasters (2) | vanilla | [command-teleport.md](https://github.com/PfauLabs/mcrs/blob/main/docs/spec/command-teleport.md) |
-| `locate` | gamemasters (2) | vanilla, cargo feature `locate`, on by default | [command-locate.md](https://github.com/PfauLabs/mcrs/blob/main/docs/spec/command-locate.md) |
+| `locate` | gamemasters (2) | worldgen | [command-locate.md](https://github.com/PfauLabs/mcrs/blob/main/docs/spec/command-locate.md) |
 | `summon` | gamemasters (2) | vanilla | none |
 | `kill` | gamemasters (2) | vanilla | [command-kill.md](https://github.com/PfauLabs/mcrs/blob/main/docs/spec/command-kill.md) |
 | `damage` | gamemasters (2) | vanilla | [command-damage.md](https://github.com/PfauLabs/mcrs/blob/main/docs/spec/command-damage.md) |

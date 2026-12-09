@@ -3,6 +3,6 @@ crates_no_bevy: { value: 147, how: "length of NO_BEVY_PACKAGES in xtask/src/chec
 crates_no_std: { value: 22, how: "length of NO_STD_PACKAGES in xtask/src/checks.rs" }
 crates_wasm32: { value: 11, how: "length of WASM32_PACKAGES in xtask/src/checks.rs" }
 fixtures: { value: 57, how: "jq length tools/fixtures.json" }
-root_commands: { value: 22, how: "count literal(NodeId::ROOT, ...) in crates/vanilla/command/mcrs_minecraft_vanilla_command and crates/vanilla/server/mcrs_minecraft_vanilla_access, minus the alias tp (23 names)" }
+root_commands: { value: 22, how: "count literal(NodeId::ROOT, ...) in crates/vanilla/command/mcrs_minecraft_vanilla_command, crates/vanilla/server/mcrs_minecraft_vanilla_access and crates/vanilla/world/mcrs_minecraft_vanilla_worldgen, minus the alias tp (23 names)" }
 docs_commit: { value: "1cf84286c", how: "the origin/main commit that the last docs update checked against; move it with every update" }
 docs_commit_date: { value: "2026-11-29", how: "git show -s --format=%cs <docs_commit>" }

@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_vanilla_command"
-description = "The vanilla commands execute, gamemode, teleport, locate, summon and time, fill, forceload, gamerule, weather and tick, and the command effects they write"
+description = "The vanilla commands execute, gamemode, teleport, summon and time, fill, forceload, gamerule, weather and tick, and the command effects they write"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -10,14 +10,6 @@ doctest = false
 
 [lints]
 workspace = true
-
-[features]
-default = ["locate"]
-locate = [
-    "dep:mcrs_minecraft_worldgen_key",
-    "dep:mcrs_minecraft_worldgen_generator",
-    "dep:mcrs_minecraft_worldgen_structure",
-]
 
 [dependencies]
 mcrs_minecraft_attribute_key.workspace = true
@@ -64,15 +56,12 @@ mcrs_minecraft_vanilla_command_set.workspace = true
 mcrs_minecraft_vanilla_item_launch.workspace = true
 mcrs_minecraft_environment = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_game_rule.workspace = true
-mcrs_minecraft_keys.workspace = true
 mcrs_minecraft_nbt.workspace = true
 mcrs_minecraft_nbt_path.workspace = true
 mcrs_minecraft_snbt.workspace = true
 mcrs_minecraft_protocol.workspace = true
 mcrs_minecraft_random_tick.workspace = true
 mcrs_minecraft_text.workspace = true
-mcrs_minecraft_worldgen_generator = { workspace = true, features = ["bevy"], optional = true }
-mcrs_minecraft_worldgen_structure = { workspace = true, optional = true }
 bevy_app.workspace = true
 bevy_ecs.workspace = true
 bevy_math.workspace = true
@@ -81,7 +70,6 @@ tracing.workspace = true
 uuid.workspace = true
 mcrs_minecraft_environment_key.workspace = true
 mcrs_minecraft_game_rule_key.workspace = true
-mcrs_minecraft_worldgen_key = { workspace = true, optional = true }
 mcrs_minecraft_engine_tick.workspace = true
 mcrs_minecraft_engine_entity.workspace = true
 mcrs_minecraft_engine_dimension.workspace = true

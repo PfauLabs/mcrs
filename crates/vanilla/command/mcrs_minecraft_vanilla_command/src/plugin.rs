@@ -1,5 +1,3 @@
-#[cfg(feature = "locate")]
-use crate::locate;
 use crate::{
     attribute, damage, data, execute, gamemode, kill, list, mob_hit, summon, teleport, time,
 };
@@ -25,8 +23,6 @@ impl Plugin for VanillaCommandsPlugin {
         );
         report("gamemode", app.add_command(gamemode::build, gamemode::run));
         report("teleport", app.add_command(teleport::build, teleport::run));
-        #[cfg(feature = "locate")]
-        report("locate", app.add_command(locate::build, locate::run));
         report("summon", app.add_command(summon::build, summon::run));
         report("kill", app.add_command(kill::build, kill::run));
         report("damage", app.add_command(damage::build, damage::run));

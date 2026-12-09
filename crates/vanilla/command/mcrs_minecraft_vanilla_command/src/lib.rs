@@ -6,8 +6,6 @@ mod execute;
 mod gamemode;
 mod kill;
 mod list;
-#[cfg(feature = "locate")]
-mod locate;
 mod mob_hit;
 mod plugin;
 mod select;

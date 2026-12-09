@@ -1,10 +1,13 @@
+use bevy_app::{App, Plugin};
 use bevy_ecs::prelude::*;
 use bevy_math::IVec3;
 use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
 use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
 use mcrs_minecraft_command_argument::{ResourceOrTag, ResourceOrTagArgument};
 use mcrs_minecraft_command_context::{CommandFailure, CommandResult};
-use mcrs_minecraft_command_effects::{Call, CommandOutput, CommandRegistrar, Feedback};
+use mcrs_minecraft_command_effects::{
+    AppCommandsExt, Call, CommandOutput, CommandRegistrar, Feedback,
+};
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig};
 use mcrs_minecraft_keys::POINT_OF_INTEREST_TYPE;
 use mcrs_minecraft_resource::ResourceLocationBuf;
@@ -15,6 +18,16 @@ use mcrs_minecraft_worldgen_generator::structures::nearest_biome;
 use mcrs_minecraft_worldgen_key::registry_keys::BIOME;
 use mcrs_minecraft_worldgen_key::registry_keys::STRUCTURE;
 use mcrs_minecraft_worldgen_structure::frozen::StructureId;
+
+pub struct LocateCommandPlugin;
+
+impl Plugin for LocateCommandPlugin {
+    fn build(&self, app: &mut App) {
+        if let Err(error) = app.add_command(build, run) {
+            tracing::error!("locate: {error}");
+        }
+    }
+}
 
 #[derive(Clone, Copy)]
 pub(crate) struct LocateCommand {

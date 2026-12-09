@@ -36,7 +36,9 @@ use mcrs_minecraft_vanilla_respawn::RespawnPlugin;
 
 pub use falling_blocks::VanillaFallingBlockPlugin;
 pub use item_entities::VanillaItemEntityPlugin;
-use mcrs_minecraft_vanilla_worldgen::{WorldGenPlugin, WorldgenRegistriesPlugin};
+use mcrs_minecraft_vanilla_worldgen::{
+    LocateCommandPlugin, WorldGenPlugin, WorldgenRegistriesPlugin,
+};
 pub use vanilla_blocks::{VanillaBlockDrops, VanillaBlocksPlugin};
 pub use vanilla_death_drops::VanillaDeathDropsPlugin;
 pub use vanilla_death_messages::VanillaDeathMessagesPlugin;
@@ -111,6 +113,7 @@ impl PluginGroup for MinecraftServerPlugins {
             .add(CommandPlugin::<VanillaCommands>::new())
             .add(VanillaCommandsPlugin)
             .add(WorldCommandsPlugin)
+            .add(LocateCommandPlugin)
             .add(self.worlds)
             .add(VanillaChatPlugin)
             .add(VanillaEntityPhysicsPlugin)
