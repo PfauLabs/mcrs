@@ -11,8 +11,8 @@ use mcrs_minecraft_gui_scene::{GuiPhase, GuiPointerSystems};
 use mcrs_minecraft_gui_screen::ScreenStack;
 use mcrs_minecraft_gui_screen::close_top_screen;
 use mcrs_minecraft_gui_screen::despawn_without_entry;
+use mcrs_minecraft_item::Text;
 use mcrs_minecraft_network::client::LeaveRequest;
-use mcrs_minecraft_protocol_game::text::Text;
 
 use crate::cursor_grab::grab;
 use crate::death_screen::{self, DeathScreen};

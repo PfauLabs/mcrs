@@ -11,8 +11,8 @@ use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Bounded, VarInt};
 use mcrs_minecraft_protocol_game::clientbound::{ClientboundTickingState, ClientboundTickingStep};
 use mcrs_minecraft_protocol_game::serverbound::ServerboundChatCommand;
-use mcrs_minecraft_protocol_game::text::TextContent;
 use mcrs_minecraft_server::VanillaEntityPhysicsPlugin;
+use mcrs_minecraft_text::TextContent;
 use mcrs_minecraft_vanilla_command::{VanillaCommandsPlugin, WorldCommandsPlugin};
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
 

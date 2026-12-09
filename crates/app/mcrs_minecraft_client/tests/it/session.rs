@@ -184,7 +184,7 @@ fn in_play() -> Play {
     Play { app, connection }
 }
 
-use mcrs_minecraft_protocol_game::ColumnPos;
+use mcrs_voxel::ColumnPos;
 
 #[test]
 fn entering_configuration_clears_the_play_world() {

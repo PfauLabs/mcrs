@@ -3,8 +3,9 @@ use bevy_math::DVec3;
 use mcrs_command::Limits;
 use mcrs_minecraft_core::LookAnchor;
 use mcrs_minecraft_engine_bus::PacketPayload;
+use mcrs_minecraft_item::Text;
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol_game::text::{IntoText, Text};
+use mcrs_minecraft_text::IntoText;
 
 use mcrs_minecraft_protocol_game::clientbound::LookAtEntity;
 

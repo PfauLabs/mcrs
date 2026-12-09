@@ -2,6 +2,7 @@ use bevy::math::IVec2;
 use bevy::prelude::*;
 use bevy::window::{CursorOptions, PrimaryWindow};
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode, PreviousGameMode};
+use mcrs_minecraft_item::Text;
 use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_icon::Overlays;
@@ -13,7 +14,8 @@ use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_network::client::{ClientConnection, ClientNetworkSystems};
 use mcrs_minecraft_protocol::WritePacket;
 use mcrs_minecraft_protocol_game::serverbound::ServerboundChangeGameMode;
-use mcrs_minecraft_protocol_game::text::{Color, IntoText, Text};
+use mcrs_minecraft_registries::Named;
+use mcrs_minecraft_text::{Color, IntoText};
 
 use crate::cursor_grab::grab;
 use mcrs_minecraft_client_world::chat::ChatMessage;
@@ -91,7 +93,7 @@ pub fn mode_to_send(
     (selected != mode.0 && *permission? >= PermissionLevel::GAMEMASTERS).then_some(selected)
 }
 
-fn debug_feedback(key: &'static str) -> Text {
+fn debug_feedback(key: &'static str) -> Text<Named> {
     Text::text("")
         .add_child(
             Text::translate("debug.prefix", vec![])

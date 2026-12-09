@@ -9,7 +9,7 @@ use mcrs_minecraft_block::definition::{BlockDefinitions, Blocks};
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_support::BlockSupport;
 use mcrs_minecraft_collision_shape::Aabb;
-use mcrs_minecraft_core::Direction;
+use mcrs_minecraft_core::{BlockStateNumber, Direction};
 use mcrs_minecraft_engine_block::{BlockBreakSet, UseItemOnRequest, eye_position, in_reach, reach};
 use mcrs_minecraft_engine_block_update::{BlockSetRequest, remove_block};
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, to};
@@ -26,14 +26,14 @@ use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_inventory_player::OFF_HAND;
 use mcrs_minecraft_item::Items;
+use mcrs_minecraft_item::component::SwingAnimationKind;
 use mcrs_minecraft_item_component::{Count, InteractAnimation, Kind, SwingAnimation, SwingKind};
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_pose::Dimensions;
-use mcrs_minecraft_protocol_game::block::BlockStateNumber;
+use mcrs_minecraft_protocol_game::Hand;
 use mcrs_minecraft_protocol_game::clientbound::{
     ClientboundBlockUpdate, ClientboundSystemChatPacket,
 };
-use mcrs_minecraft_protocol_game::{Hand, SwingAnimationKind};
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_text::{Color, IntoText, RawText, Text, TranslateArg};
 use mcrs_minecraft_volume::{BlockVolume, Unavailable, Volume};

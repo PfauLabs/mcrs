@@ -7,6 +7,7 @@ use bevy_ecs::query::With;
 use bevy_ecs::world::World;
 use bevy_math::DVec3;
 use mcrs_minecraft_container_click::{Click, ClickKind, Clicked};
+use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_engine_channel::ToDim;
 use mcrs_minecraft_engine_dimension::WorldSave;
 use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, Transform};
@@ -24,7 +25,6 @@ use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_player_holders::PlayerHolders;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
-use mcrs_minecraft_protocol_game::Direction;
 use mcrs_minecraft_protocol_game::player::PlayerAction;
 use mcrs_minecraft_protocol_game::serverbound::{
     ServerboundContainerClick, ServerboundContainerClose, ServerboundPlayerAction,

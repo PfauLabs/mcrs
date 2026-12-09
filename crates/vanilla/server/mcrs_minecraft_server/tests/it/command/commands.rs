@@ -18,7 +18,7 @@ use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_game_mode::GameMode;
-use mcrs_minecraft_item::ItemHoverMap;
+use mcrs_minecraft_item::{ItemHoverMap, Text};
 use mcrs_minecraft_lang::Language;
 use mcrs_minecraft_player_motion_state::RelativeRotation;
 use mcrs_minecraft_protocol::uuid::Uuid;
@@ -26,7 +26,7 @@ use mcrs_minecraft_protocol::{Bounded, VarInt};
 use mcrs_minecraft_protocol_game::serverbound::{
     ServerboundChatCommand, ServerboundCommandSuggestion,
 };
-use mcrs_minecraft_protocol_game::text::{IntoText, Text};
+use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_server::operator_broadcast::OperatorBroadcastPlugin;
 use mcrs_minecraft_vanilla_access::AccessCommandsPlugin;
 use mcrs_minecraft_vanilla_command::{
@@ -45,7 +45,7 @@ use mcrs_minecraft_protocol::{Decode, Packet};
 use mcrs_minecraft_protocol_game::clientbound::{
     ClientboundCommands, ClientboundPlayerInfoRemove, ClientboundPlayerInfoUpdate,
 };
-use mcrs_minecraft_protocol_game::text::{TextContent, TranslateArg};
+use mcrs_minecraft_text::{IntoText, TextContent, TranslateArg};
 
 use crate::host_app::{self, PlayServer};
 use crate::support::chats;
@@ -289,7 +289,7 @@ fn replies(packets: &[PacketPayload]) -> Vec<(i32, Vec<String>)> {
         .collect()
 }
 
-fn plain(messages: &[Text]) -> Vec<String> {
+fn plain(messages: &[Text<Named>]) -> Vec<String> {
     messages
         .iter()
         .map(|message| mcrs_minecraft_text_flatten::plain_text(&Language::default(), message))
@@ -353,14 +353,14 @@ fn an_operator_sees_completes_and_runs_a_plugin_command_that_a_guest_cannot() {
                 TranslateArg::Number(NbtTag::Int(0))
             ],
         )
-        .color(mcrs_minecraft_protocol_game::text::Color::RED),
+        .color(mcrs_minecraft_text::Color::RED),
         "the minimum, then the value, as numbers"
     );
     assert_eq!(context, error_context("echo ", "0", "echo 0"));
 }
 
-fn error_context(before: &str, rest: &str, line: &str) -> Text {
-    use mcrs_minecraft_protocol_game::text::Color;
+fn error_context(before: &str, rest: &str, line: &str) -> Text<Named> {
+    use mcrs_minecraft_text::Color;
     let mut context = before.to_owned().into_text();
     if !rest.is_empty() {
         context = context.add_child(rest.to_owned().color(Color::RED).underlined());
@@ -452,9 +452,9 @@ fn an_admin_message_reaches_only_the_other_listed_operators_of_every_dimension()
             ),
         ],
     )
-    .color(mcrs_minecraft_protocol_game::text::Color::GRAY)
+    .color(mcrs_minecraft_text::Color::GRAY)
     .italic();
-    let admin_to = |session: PlayerSession| -> Vec<Text> {
+    let admin_to = |session: PlayerSession| -> Vec<Text<Named>> {
         packets
             .iter()
             .filter(|packet| {
@@ -552,20 +552,17 @@ fn a_command_whose_nodes_clash_is_not_registered_at_all() {
     assert_eq!(names, ["echo"]);
 }
 
-pub(crate) fn translated(key: &'static str, with: &[&str]) -> Text {
+pub(crate) fn translated(key: &'static str, with: &[&str]) -> Text<Named> {
     Text::translate(
         key,
         with.iter()
             .map(|&text| text.to_owned().into_text())
-            .collect::<Vec<Text>>(),
+            .collect::<Vec<Text<Named>>>(),
     )
 }
 
-pub(crate) fn red(text: Text) -> Text {
-    mcrs_minecraft_protocol_game::text::IntoText::color(
-        text,
-        mcrs_minecraft_protocol_game::text::Color::RED,
-    )
+pub(crate) fn red(text: Text<Named>) -> Text<Named> {
+    mcrs_minecraft_text::IntoText::color(text, mcrs_minecraft_text::Color::RED)
 }
 
 #[test]
@@ -999,9 +996,9 @@ fn a_forked_chain_keeps_its_fork_and_its_cost_in_the_dimension_it_moves_to() {
     );
 }
 
-type MessageArg = mcrs_minecraft_protocol_game::text::TranslateArg<Text>;
+type MessageArg = mcrs_minecraft_text::TranslateArg<Text<Named>>;
 
-pub(crate) fn said(key: &'static str, with: Vec<MessageArg>) -> Text {
+pub(crate) fn said(key: &'static str, with: Vec<MessageArg>) -> Text<Named> {
     Text::translate_args(key, with)
 }
 
@@ -1151,7 +1148,7 @@ fn mode_in(server: &mut PlayServer, dim: Entity, anchor: Entity) -> GameMode {
 fn told(
     packets: &[mcrs_minecraft_engine_bus::OutboundPlayerPacket],
     session: PlayerSession,
-) -> Vec<Text> {
+) -> Vec<Text<Named>> {
     packets
         .iter()
         .filter(|packet| matches!(packet.target, PacketTarget::SinglePlayer(target) if target == session))
@@ -1496,7 +1493,7 @@ fn an_observer_that_cancels_a_command_reads_the_targets_of_the_pass() {
 
     assert_eq!(
         chats(&command(&mut server, op, "echo 3")),
-        Vec::<Text>::new()
+        Vec::<Text<Named>>::new()
     );
 }
 
@@ -1696,8 +1693,8 @@ fn data_get_block_reads_the_saved_data_of_a_block_entity() {
 #[test]
 fn list_names_every_player_in_join_order_with_the_configured_limit() {
     use mcrs_minecraft_engine_login::login::JoinLimits;
-    use mcrs_minecraft_protocol_game::text::{Color, HoverEvent};
     use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
+    use mcrs_minecraft_text::{Color, HoverEvent};
     let mut app = command_host(Limits::default());
     app.insert_resource(JoinLimits {
         max_players: 7,
@@ -1731,7 +1728,7 @@ fn list_names_every_player_in_join_order_with_the_configured_limit() {
         text
     };
     let id = |player: &str, uuid: &str| translated("commands.list.nameAndId", &[player, uuid]);
-    let players = |list: Text| {
+    let players = |list: Text<Named>| {
         Text::translate_args(
             "commands.list.players",
             vec![

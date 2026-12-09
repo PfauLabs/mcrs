@@ -3,12 +3,11 @@ use std::collections::BTreeSet;
 
 use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_item::data_component_type_keys::DataComponentType;
+use mcrs_minecraft_item::{ProtoStack, for_each_data_component};
 use mcrs_minecraft_item_stack::WireError;
 use mcrs_minecraft_item_stack::WireStack;
 use mcrs_minecraft_item_stack::WireStackWithLength;
 use mcrs_minecraft_protocol::{Decode, Encode, ErrorKind, VarInt};
-use mcrs_minecraft_protocol_game::item::ProtoStack;
-use mcrs_minecraft_protocol_game::item::for_each_data_component;
 use mcrs_minecraft_registries::Wire;
 use serde::Deserialize;
 
@@ -147,7 +146,7 @@ macro_rules! sample_cases {
             let lookup = lookup();
             let mut cases = Vec::new();
             $(
-                for value in samples::<mcrs_minecraft_protocol_game::item::$ty>() {
+                for value in samples::<mcrs_minecraft_item::$ty>() {
                     cases.push(Case {
                         kind: DataComponentType::$kind,
                         value: wire(&lookup, &value),

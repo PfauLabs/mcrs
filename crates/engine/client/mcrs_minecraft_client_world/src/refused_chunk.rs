@@ -1,7 +1,7 @@
 use std::fmt;
 
 use mcrs_minecraft_protocol::Error;
-use mcrs_minecraft_protocol_game::ColumnPos;
+use mcrs_voxel::ColumnPos;
 
 use crate::column_decode_error::ColumnDecodeError;
 

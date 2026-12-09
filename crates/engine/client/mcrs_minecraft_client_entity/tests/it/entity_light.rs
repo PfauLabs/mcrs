@@ -7,10 +7,11 @@ use mcrs_minecraft_core::Look;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual_frame::{EntityLight, HostLight};
 use mcrs_minecraft_protocol::VarInt;
+use mcrs_minecraft_protocol_game::PositionFlags;
 use mcrs_minecraft_protocol_game::chunk::{LightChunk, LightData};
 use mcrs_minecraft_protocol_game::clientbound::ClientboundTeleportEntity;
 use mcrs_minecraft_protocol_game::light_codec::unpack_light_data;
-use mcrs_minecraft_protocol_game::{ColumnPos, PositionFlags};
+use mcrs_voxel::ColumnPos;
 
 use crate::{Client, add_entity};
 

@@ -6,11 +6,10 @@ use mcrs_minecraft_network::client::ClientConnection;
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_protocol::WritePacket;
 use mcrs_minecraft_protocol::packets::table::Row;
-use mcrs_minecraft_protocol_game::ColumnPos;
 use mcrs_minecraft_protocol_game::clientbound::ClientboundGameEvent;
 use mcrs_minecraft_protocol_game::game_event::GameEventKind;
 use mcrs_minecraft_protocol_game::serverbound::ServerboundPlayerLoaded;
-use mcrs_voxel::{BlockPos, SectionPos};
+use mcrs_voxel::{BlockPos, ColumnPos, SectionPos};
 
 use crate::column_store::ColumnStore;
 use crate::columns::Columns;

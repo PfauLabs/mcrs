@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use mcrs_minecraft_protocol_game::item::{ComponentMap, ComponentPatch, ItemPredicate, Template};
+use mcrs_minecraft_item::{ComponentMap, ComponentPatch, ItemPredicate, Template};
 use mcrs_minecraft_registries::Resolve;
 use mcrs_minecraft_registry_fixtures::test_registries;
 use serde::Serialize;

@@ -1,8 +1,7 @@
 use mcrs_minecraft_protocol::{Bounded, Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_game::chat::{ChatTypeId, FilterMask};
 use mcrs_minecraft_protocol_game::clientbound::{ClientboundDisguisedChat, ClientboundPlayerChat};
-use mcrs_minecraft_protocol_game::text::RawText;
-use mcrs_minecraft_text::Text;
+use mcrs_minecraft_text::{RawText, Text};
 use mcrs_test_alloc::{CountingAllocator, allocations};
 use uuid::Uuid;
 

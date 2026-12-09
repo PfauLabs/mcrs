@@ -8,12 +8,12 @@ use mcrs_minecraft_client_world::joined_game::JoinedGame;
 use mcrs_minecraft_client_world::local_player_plugin::LocalPlayerPlugin;
 use mcrs_minecraft_client_world::player::Player;
 use mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD;
-use mcrs_minecraft_entity_attribute::AttributeInstances;
+use mcrs_minecraft_entity_attribute::{AttributeInstances, AttributeSnapshot};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_game::clientbound::{
-    AttributeSnapshot, ClientboundLogin, ClientboundRespawn, ClientboundUpdateAttributes,
+    ClientboundLogin, ClientboundRespawn, ClientboundUpdateAttributes,
 };
 use mcrs_minecraft_protocol_game::player::PlayerSpawnInfo;
 use mcrs_minecraft_resource::ResourceLocation;

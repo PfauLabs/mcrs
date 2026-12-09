@@ -32,7 +32,7 @@ use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_engine_shared::{DefaultOpLevel, PlayerOpLevel};
 use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
-use mcrs_minecraft_item::ItemHoverMap;
+use mcrs_minecraft_item::{ItemHoverMap, Text};
 use mcrs_minecraft_item_component::{Count, Kind};
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_stack::ItemStack;
@@ -44,9 +44,9 @@ use mcrs_minecraft_protocol_game::clientbound::{
 };
 use mcrs_minecraft_protocol_game::player::PlayerAction;
 use mcrs_minecraft_protocol_game::serverbound::{ServerboundChatCommand, ServerboundPlayerAction};
-use mcrs_minecraft_protocol_game::text::Text;
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_random_tick::{BlockUpdateFlags, RandomTicks};
+use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_scheduled_tick::TickUrgency;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, LocalPos, SectionPos};
@@ -1374,7 +1374,7 @@ mod exhaustive {
                 command: Bounded("execute at east if loaded ~ ~ ~"),
             },
         );
-        let chats: Vec<Text> = server
+        let chats: Vec<Text<Named>> = server
             .ticks(west_anchor, 5)
             .into_iter()
             .filter_map(|packet| match packet {
@@ -1392,7 +1392,7 @@ mod exhaustive {
             chats,
             [Text::translate(
                 "commands.execute.conditional.pass",
-                Vec::<Text>::new()
+                Vec::<Text<Named>>::new()
             )]
         );
     }

@@ -16,6 +16,7 @@ use mcrs_engine_tile_delta::{
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::GameMode;
+use mcrs_minecraft_item::component::SwingAnimationKind;
 use mcrs_minecraft_profile::Property;
 use mcrs_minecraft_protocol::packets::game::clientbound::ClientboundBundleDelimiter;
 use mcrs_minecraft_protocol::{Result, VarInt};
@@ -24,7 +25,7 @@ use mcrs_minecraft_protocol_game::clientbound::{
     ClientboundSwingAnimation,
 };
 use mcrs_minecraft_protocol_game::entity::Metadata;
-use mcrs_minecraft_protocol_game::{Hand, LpVec3, SwingAnimationKind};
+use mcrs_minecraft_protocol_game::{Hand, LpVec3};
 use mcrs_minecraft_replication::{
     MobReport, MobSignal, PlayerData, PlayerEntries, PlayerSpawn, ReplicationData, SwingRecipients,
     record, wire_id,
@@ -792,8 +793,8 @@ mod tests {
     use mcrs_minecraft_core::Look;
     use mcrs_minecraft_entity::EntityTypeData;
     use mcrs_minecraft_entity_key::TileKey;
+    use mcrs_minecraft_item::ProtoStack;
     use mcrs_minecraft_protocol_game::ByteAngle;
-    use mcrs_minecraft_protocol_game::ProtoStack;
     use mcrs_minecraft_protocol_game::clientbound::{
         ClientboundSetEntityData, ClientboundTakeItemEntity,
     };

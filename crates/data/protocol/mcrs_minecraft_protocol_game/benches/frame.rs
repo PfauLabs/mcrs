@@ -3,14 +3,16 @@ use std::hint::black_box;
 
 use anyhow::Context;
 use criterion::{BatchSize, Criterion};
+use mcrs_minecraft_chunk::section::{Biomes, Blocks};
 use mcrs_minecraft_chunk::{PalettedContainer, SectionKind, VoxelId};
 use mcrs_minecraft_protocol::{CompressionThreshold, PacketDecoder, PacketEncoder, VarInt};
 use mcrs_minecraft_protocol_game::chunk::{LightChunk, encode_section};
 use mcrs_minecraft_protocol_game::clientbound::{
     ClientboundLevelChunkWithLight, ClientboundMoveEntityPosRot, VecDelta,
 };
-use mcrs_minecraft_protocol_game::section::{Biomes, Blocks, biome_direct_bits, block_direct_bits};
-use mcrs_minecraft_protocol_game::{ByteAngle, ChunkData, ColumnPos, LightData};
+use mcrs_minecraft_protocol_game::section::{biome_direct_bits, block_direct_bits};
+use mcrs_minecraft_protocol_game::{ByteAngle, ChunkData, LightData};
+use mcrs_voxel::ColumnPos;
 
 const BLOCK_STATE_COUNT: usize = 40_000;
 const BIOME_REGISTRY_LEN: usize = 100;

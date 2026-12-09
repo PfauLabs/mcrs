@@ -19,7 +19,7 @@ use mcrs_minecraft_client_widget::{
 use mcrs_minecraft_command_argument_vanilla::VanillaLookup;
 use mcrs_minecraft_gui_geometry::GuiRect;
 use mcrs_minecraft_protocol_game::CommandSuggestion;
-use mcrs_minecraft_protocol_game::text::{ClickEvent, TextTypes};
+use mcrs_minecraft_text::{ClickEvent, TextTypes};
 use mcrs_minecraft_wire::utf16_len;
 use std::ops::Range;
 

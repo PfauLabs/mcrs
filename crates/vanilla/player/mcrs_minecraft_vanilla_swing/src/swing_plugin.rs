@@ -10,11 +10,12 @@ use mcrs_minecraft_engine_item::{Selected, Slots};
 use mcrs_minecraft_engine_player_state::UnloadedClient;
 use mcrs_minecraft_engine_player_swing::{SwingPlayer, SwingSimulateSet};
 use mcrs_minecraft_engine_session::Owner;
+use mcrs_minecraft_item::component::SwingAnimationKind;
 use mcrs_minecraft_item_component::{AttackAnimation, PiercingWeapon, SwingAnimation, SwingKind};
 use mcrs_minecraft_network::event::Received;
+use mcrs_minecraft_protocol_game::Hand;
 use mcrs_minecraft_protocol_game::player::PlayerAction;
 use mcrs_minecraft_protocol_game::serverbound::{ServerboundPlayerAction, ServerboundPunch};
-use mcrs_minecraft_protocol_game::{Hand, SwingAnimationKind};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct SwingPlugin;

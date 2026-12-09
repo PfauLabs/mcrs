@@ -11,12 +11,13 @@ use mcrs_minecraft_network::client::{ClientConnection, ClientNetworkSystems, Sen
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_network::join;
 use mcrs_minecraft_protocol::WritePacket;
+use mcrs_minecraft_protocol_game::PositionFlags;
 use mcrs_minecraft_protocol_game::clientbound::{
     ClientboundChunkCacheRadius, ClientboundLogin, ClientboundPlayerPosition,
     ClientboundSetChunkCacheCenter,
 };
 use mcrs_minecraft_protocol_game::serverbound::ServerboundClientInformation;
-use mcrs_minecraft_protocol_game::{ColumnPos, PositionFlags};
+use mcrs_voxel::ColumnPos;
 use std::time::Duration;
 
 const SMALLER_VIEW_DISTANCE_WAIT: Duration = Duration::from_millis(600);

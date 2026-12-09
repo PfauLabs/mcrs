@@ -1,19 +1,18 @@
-use mcrs_minecraft_protocol_game::item::decode_component_value;
+use mcrs_minecraft_item::kind::decode_component_value;
 use std::fmt;
 
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 use mcrs_minecraft_item::data_component_type_keys::DataComponentType;
+use mcrs_minecraft_item::harness::{Sample, sample_registries};
+use mcrs_minecraft_item::{
+    ComponentPatch, CustomData, ItemComponentValue, ItemDataComponent, for_each_data_component,
+};
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::{Decode, Encode};
-use mcrs_minecraft_protocol_game::item;
-use mcrs_minecraft_protocol_game::item::WireLookup;
-use mcrs_minecraft_protocol_game::item::for_each_data_component;
-use mcrs_minecraft_protocol_game::item::harness::Sample;
-use mcrs_minecraft_protocol_game::item::harness::sample_registries;
-use mcrs_minecraft_protocol_game::item::{ComponentPatch, ItemComponentValue, ItemDataComponent};
+use mcrs_minecraft_protocol_game::WireLookup;
 use mcrs_minecraft_registries::FromWire;
 use mcrs_minecraft_registries::{IdSet, Named, Registries, Resolve, Resolver};
 use mcrs_minecraft_registry_fixtures::{test_corpus, test_registries};
@@ -169,11 +168,11 @@ pub fn decode(ctx: &WireLookup<'_>, kind: DataComponentType, bytes: &[u8]) -> It
     value
 }
 
-pub fn custom_data() -> item::CustomData {
+pub fn custom_data() -> CustomData {
     let mut tag = NbtCompound::new();
     tag.put_int("x", 100000);
     tag.put_string("name", "mcrs".into());
-    item::CustomData(tag)
+    CustomData(tag)
 }
 
 pub fn check_samples<T: Sample + ItemDataComponent + Into<ItemComponentValue>>() {
@@ -273,7 +272,7 @@ macro_rules! samples_round_trip {
     ($($kind:ident : $ty:ident [$($flag:ident),*]),* $(,)?) => {
         #[test]
         fn every_kinds_samples_round_trip() {
-            $(check_samples::<mcrs_minecraft_protocol_game::item::$ty>();)*
+            $(check_samples::<mcrs_minecraft_item::$ty>();)*
         }
     };
 }

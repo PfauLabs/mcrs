@@ -6,8 +6,10 @@ use mcrs_minecraft_resource::{ResourceKeyBuf, rl};
 
 use std::str::FromStr;
 
+use mcrs_minecraft_item::Text;
 use mcrs_minecraft_protocol::{Decode, Encode};
-use mcrs_minecraft_protocol_game::text::*;
+use mcrs_minecraft_registries::Named;
+use mcrs_minecraft_text::*;
 use serde::Deserialize;
 use uuid::Uuid;
 
@@ -16,10 +18,12 @@ use crate::common::{hex, nbt_tree, sorted};
 #[test]
 fn non_object_data_types() {
     for input in [r#"["foo", true]"#, r#"["foo", 1.9E10]"#, "9999", "false"] {
-        let err = serde_json::from_str::<Text>(input).unwrap_err().to_string();
+        let err = serde_json::from_str::<Text<Named>>(input)
+            .unwrap_err()
+            .to_string();
         assert!(err.contains("a text component data type"), "{input}: {err}");
     }
-    let txt: Text = serde_json::from_str(r#"["foo", "true"]"#).unwrap();
+    let txt: Text<Named> = serde_json::from_str(r#"["foo", "true"]"#).unwrap();
     assert_eq!(txt, "foo".into_text() + "true");
 }
 
@@ -37,9 +41,9 @@ fn every_vanilla_fixture_round_trips_through_json_nbt_and_the_wire() {
     assert_eq!(cases.len(), 38);
     for case in cases {
         let name = &case.name;
-        let text: Text = serde_json::from_value(case.input.clone())
+        let text: Text<Named> = serde_json::from_value(case.input.clone())
             .unwrap_or_else(|e| panic!("{name}: input {e}"));
-        let from_output: Text = serde_json::from_value(case.json.clone())
+        let from_output: Text<Named> = serde_json::from_value(case.json.clone())
             .unwrap_or_else(|e| panic!("{name}: vanilla json {e}"));
         assert_eq!(text, from_output, "{name}: input and vanilla output differ");
         assert_eq!(
@@ -59,7 +63,7 @@ fn every_vanilla_fixture_round_trips_through_json_nbt_and_the_wire() {
         if vanilla_nbt[0] == mcrs_minecraft_nbt::STRING_ID {
             assert_eq!(ours, vanilla_nbt, "{name}: bare string bytes");
         }
-        let from_nbt: Text = from_bytes_unnamed(&mut Cursor::new(&vanilla_nbt[..]))
+        let from_nbt: Text<Named> = from_bytes_unnamed(&mut Cursor::new(&vanilla_nbt[..]))
             .unwrap_or_else(|e| panic!("{name}: vanilla nbt {e}"));
         assert_eq!(
             serde_json::to_value(&from_nbt).unwrap(),
@@ -144,7 +148,7 @@ fn vanilla_probe_cases_read_and_reject_alike() {
             continue;
         }
         let name = &case.name;
-        let parsed = serde_json::from_value::<Text>(case.input.clone());
+        let parsed = serde_json::from_value::<Text<Named>>(case.input.clone());
         match (&case.error, parsed) {
             (Some(_), Ok(text)) => failures.push(format!("{name}: accepted {text}")),
             (Some(_), Err(_)) => {}
@@ -200,7 +204,7 @@ fn vanilla_stream_codec_bytes_decode_and_re_encode() {
         let mut ours = Vec::new();
         text.encode(&mut ours).unwrap();
         assert_eq!(nbt_tree(&ours), nbt_tree(&bytes), "{name}: re-encode");
-        let from_json: Text = serde_json::from_value(case.json.clone()).unwrap();
+        let from_json: Text<Named> = serde_json::from_value(case.json.clone()).unwrap();
         assert_eq!(
             serde_json::to_value(&from_json).unwrap(),
             case.json,
@@ -236,7 +240,7 @@ fn an_int_array_below_a_list_stays_an_int_array() {
             .any(|window| window == int_array_uuid)
     );
     assert_eq!(
-        from_bytes_unnamed::<Vec<Text>>(&mut Cursor::new(&bytes)).unwrap(),
+        from_bytes_unnamed::<Vec<Text<Named>>>(&mut Cursor::new(&bytes)).unwrap(),
         lines
     );
 }

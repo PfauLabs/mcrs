@@ -2,33 +2,34 @@ use crate::ByteAngle;
 use crate::CommandSuggestion;
 use crate::Hand;
 use crate::advancement::{AdvancementProgress, PositionedAdvancement};
-use crate::block::BlockStateNumber;
 use crate::chat::{ChatTypeId, CompletionAction, FilterMask, PackedSignature};
 use crate::chunk::ChunkBlockUpdateEntry;
-use crate::entity::{EquipmentSlot, Metadata};
+use crate::entity::Metadata;
 use crate::game_event::GameEventKind;
-use crate::item::{MerchantOffer, ProtoStack};
-use crate::minecart::MinecartStep;
 use crate::player::*;
 use crate::player_list::{PlayerListActions, PlayerListEntry};
 use crate::recipe::{RecipeBookEntry, RecipeBookSettings, RecipePropertySet, SelectableRecipe};
-use crate::text::RawText;
-use crate::{ColumnPos, LpVec3, PositionFlags};
+use crate::trade::MerchantOffer;
+use crate::{LpVec3, PositionFlags};
 use glam::DVec3;
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_command_tree::CommandNode;
-use mcrs_minecraft_core::Look;
 use mcrs_minecraft_core::LookAnchor;
-pub use mcrs_minecraft_entity_attribute::AttributeSnapshot;
+use mcrs_minecraft_core::{BlockStateNumber, Look};
+use mcrs_minecraft_entity_attribute::AttributeSnapshot;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_item::ProtoStack;
+use mcrs_minecraft_item::component::equippable::EquipmentSlot;
 use mcrs_minecraft_menu_key::menu_keys::MenuType;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_particle::ParticleOptions;
 use mcrs_minecraft_protocol::{Bounded, Result, VarInt, VarLong};
 use mcrs_minecraft_registries::Wire;
 
+use mcrs_minecraft_text::RawText;
 use mcrs_minecraft_wire::{Decode, Encode};
 use mcrs_voxel::BlockPos;
+use mcrs_voxel::ColumnPos;
 use mcrs_voxel::SectionPos;
 use std::borrow::Cow;
 use std::io::Write;
@@ -453,6 +454,15 @@ pub struct ClientboundMerchantOffers {
     pub villager_xp: VarInt,
     pub show_progress: bool,
     pub can_restock: bool,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Encode, Decode)]
+pub struct MinecartStep {
+    pub position: DVec3,
+    pub movement: DVec3,
+    pub y_rot: ByteAngle,
+    pub x_rot: ByteAngle,
+    pub weight: f32,
 }
 
 #[derive(Clone, Debug, Encode, Decode)]

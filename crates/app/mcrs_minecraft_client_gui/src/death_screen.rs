@@ -4,7 +4,8 @@ use mcrs_minecraft_client_widget::{Overflow, Widget, WidgetId, WidgetKind, text_
 use mcrs_minecraft_client_world::hardcore_mode::HardcoreMode;
 use mcrs_minecraft_client_world::player::Player;
 use mcrs_minecraft_gui_geometry::{BUTTON_HEIGHT, GuiExtent, GuiRect};
-use mcrs_minecraft_protocol_game::text::Text;
+use mcrs_minecraft_item::Text;
+use mcrs_minecraft_registries::Named;
 
 use mcrs_minecraft_font::ClientLanguage;
 use mcrs_minecraft_font::Font;
@@ -38,12 +39,12 @@ const GRADIENT_BOTTOM: u32 = 0xA080_3030;
     EscapeRule = EscapeRule::Refuse
 )]
 pub(crate) struct DeathScreen {
-    message: Text,
+    message: Text<Named>,
     ticks: u32,
 }
 
 impl DeathScreen {
-    pub(crate) fn new(message: Text) -> Self {
+    pub(crate) fn new(message: Text<Named>) -> Self {
         Self { message, ticks: 0 }
     }
 

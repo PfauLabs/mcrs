@@ -1,9 +1,10 @@
 use crate::section::{
-    Biomes, Blocks, NetworkSectionKind, PaletteForm, SectionEntry, SectionValue, biome_direct_bits,
+    NetworkSectionKind, PaletteForm, SectionEntry, SectionValue, biome_direct_bits,
     block_direct_bits,
 };
 use bitfield_struct::bitfield;
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
+use mcrs_minecraft_chunk::section::{Biomes, Blocks};
 use mcrs_minecraft_chunk::{
     DataLength, PackedArray, PalettedContainer, RemapError, SectionKind, VoxelId,
 };

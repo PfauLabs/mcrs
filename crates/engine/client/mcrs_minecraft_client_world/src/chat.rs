@@ -17,6 +17,7 @@ use mcrs_minecraft_command_argument::TimeLookup;
 use mcrs_minecraft_command_argument_vanilla::{BlockLookup, ClientGraph};
 use mcrs_minecraft_command_registry::RegistryLookup;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
+use mcrs_minecraft_item::Text;
 use mcrs_minecraft_network::client::ClientConnection;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Bounded, VarInt, WritePacket};
@@ -25,8 +26,8 @@ use mcrs_minecraft_protocol_game::serverbound::{
     ServerboundChat, ServerboundChatCommand, ServerboundChatCommandSigned,
     ServerboundCommandSuggestion,
 };
-use mcrs_minecraft_protocol_game::text::Text;
 use mcrs_minecraft_registries::CurrentRegistries;
+use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocation};
 
 use crate::GuiTick;
@@ -38,7 +39,7 @@ pub struct SendChat(pub Outgoing);
 
 #[derive(Message, Clone, Debug)]
 pub struct ChatMessage {
-    pub text: Text,
+    pub text: Text<Named>,
     pub tag: Option<Tag>,
     pub origin: MessageOrigin,
 }
@@ -50,7 +51,7 @@ pub enum MessageOrigin {
 }
 
 impl ChatMessage {
-    pub fn system(text: Text) -> Self {
+    pub fn system(text: Text<Named>) -> Self {
         Self {
             text,
             tag: None,
@@ -90,8 +91,8 @@ impl Default for ChatOptions {
 
 #[derive(Resource, Default)]
 pub struct Chat {
-    pub log: ChatLog<Text>,
-    pub overlay: Overlay<Text>,
+    pub log: ChatLog<Text<Named>>,
+    pub overlay: Overlay<Text<Named>>,
     pub history: History,
     pub draft: Option<String>,
     pub completions: Vec<String>,

@@ -27,6 +27,7 @@ use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_tick::EntityState;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::GameMode;
+use mcrs_minecraft_item::Text;
 use mcrs_minecraft_lang::Language;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_network::metrics::BridgeTelemetry;
@@ -41,10 +42,10 @@ use mcrs_minecraft_protocol_game::entity::MetaDataValue;
 use mcrs_minecraft_protocol_game::position_delta;
 use mcrs_minecraft_protocol_game::serverbound::ServerboundChatCommand;
 use mcrs_minecraft_protocol_game::table::game_clientbound::{self, ClientboundGamePacket};
-use mcrs_minecraft_protocol_game::text::{Text, TextContent, TranslateArg};
+use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_save::PlayerDat;
 use mcrs_minecraft_server::{VanillaEntityAttributesPlugin, VanillaEntityPhysicsPlugin};
-use mcrs_minecraft_text::Text as WireText;
+use mcrs_minecraft_text::{Text as WireText, TextContent, TranslateArg};
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
 
@@ -453,7 +454,7 @@ fn atr_net_003_a_changed_instance_of_a_tracked_mob_reaches_its_viewer_once() {
     );
 }
 
-fn translated(message: &Text) -> (String, Vec<String>) {
+fn translated(message: &Text<Named>) -> (String, Vec<String>) {
     let TextContent::Translate {
         translate, with, ..
     } = &message.content

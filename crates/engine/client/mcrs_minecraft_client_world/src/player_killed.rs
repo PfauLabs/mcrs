@@ -1,8 +1,9 @@
 use bevy::prelude::*;
 use mcrs_minecraft_damage::Vitals;
+use mcrs_minecraft_item::Text;
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_protocol_game::clientbound::ClientboundPlayerCombatKill;
-use mcrs_minecraft_protocol_game::text::Text;
+use mcrs_minecraft_registries::Named;
 
 use crate::chat_packets;
 use crate::joined_game::JoinedGame;
@@ -12,7 +13,7 @@ use crate::respawn_screen::RespawnScreen;
 
 #[derive(Message, Clone, Debug)]
 pub struct PlayerKilled {
-    pub message: Text,
+    pub message: Text<Named>,
     pub respawn_screen: RespawnScreen,
 }
 
@@ -54,6 +55,7 @@ mod tests {
     use bevy::math::DVec3;
     use mcrs_minecraft_damage::Vitals;
     use mcrs_minecraft_game_mode::GameMode;
+    use mcrs_minecraft_item::Text;
     use mcrs_minecraft_protocol::{Decode, Packet, VarInt};
     use mcrs_minecraft_protocol_game::clientbound::{
         ClientboundPlayerCombatKill, ClientboundSetHealth,
@@ -61,7 +63,7 @@ mod tests {
     use mcrs_minecraft_protocol_game::serverbound::{
         ClientCommandAction, ServerboundClientCommand,
     };
-    use mcrs_minecraft_protocol_game::text::{RawText, Text};
+    use mcrs_minecraft_text::RawText;
 
     use crate::respawn_screen::RespawnScreen;
     use crate::test_session::{Joined, OWN_PLAYER, TestSession, joined, login, receive};

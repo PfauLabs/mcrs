@@ -6,12 +6,12 @@ use std::sync::{Arc, LazyLock};
 
 use mcrs_minecraft_codec::Bounded;
 use mcrs_minecraft_item::data_component_type_keys::DataComponentType;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_protocol_game::item::{
+use mcrs_minecraft_item::{
     Consumable, ConsumeEffect, ItemComponentValue, JukeboxPlayable, JukeboxSong, PaintingVariant,
     PaintingVariantValue, Text, WireRef, hash_ops,
 };
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_registries::{Named, Ref};
 use mcrs_minecraft_resource::rl;
 

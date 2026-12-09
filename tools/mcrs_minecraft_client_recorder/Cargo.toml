@@ -27,3 +27,5 @@ mcrs_minecraft_protocol.workspace = true
 mcrs_minecraft_protocol_game.workspace = true
 mcrs_minecraft_registries.workspace = true
 mcrs_voxel.workspace = true
+mcrs_minecraft_entity_attribute.workspace = true
+mcrs_minecraft_item.workspace = true

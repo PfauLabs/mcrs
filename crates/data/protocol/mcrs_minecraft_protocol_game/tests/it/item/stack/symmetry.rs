@@ -3,13 +3,13 @@ use std::sync::Arc;
 
 use mcrs_minecraft_banner_pattern::BannerPattern;
 use mcrs_minecraft_item::data_component_type_keys::DataComponentType;
-use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
-use mcrs_minecraft_protocol_game::item::WireLookup;
-use mcrs_minecraft_protocol_game::item::for_each_data_component;
-use mcrs_minecraft_protocol_game::item::{
+use mcrs_minecraft_item::{
     BundleContents, ChargedProjectiles, ComponentPatch, Container, ItemComponentValue,
     ItemStackValue, PotDecorations, ProtoStack, SulfurCubeContent, Template, UseRemainder,
+    for_each_data_component,
 };
+use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
+use mcrs_minecraft_protocol_game::WireLookup;
 use mcrs_minecraft_registries::{FromWire, Named, Ref, Resolved, Wire};
 use mcrs_minecraft_resource::rl;
 use mcrs_minecraft_resource_id::Id;
@@ -31,7 +31,7 @@ macro_rules! sample_pool {
         fn sample_pool() -> Vec<(DataComponentType, Vec<ItemComponentValue>)> {
             vec![$((
                 DataComponentType::$kind,
-                crate::item::harness::samples::<mcrs_minecraft_protocol_game::item::$ty>(),
+                crate::item::harness::samples::<mcrs_minecraft_item::$ty>(),
             )),*]
         }
     };

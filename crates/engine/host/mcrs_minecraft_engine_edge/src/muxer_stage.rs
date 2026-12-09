@@ -130,9 +130,10 @@ mod tests {
     use mcrs_minecraft_engine_session::ChunkTrackingView;
     use mcrs_minecraft_entity_key::{EntityId, TileKey};
     use mcrs_minecraft_game_mode::GameMode;
+    use mcrs_minecraft_item::component::SwingAnimationKind;
     use mcrs_minecraft_protocol::uuid::Uuid;
+    use mcrs_minecraft_protocol_game::Hand;
     use mcrs_minecraft_protocol_game::clientbound::ClientboundBlockUpdate;
-    use mcrs_minecraft_protocol_game::{Hand, SwingAnimationKind};
     use mcrs_minecraft_replication::{
         PlayerData, PlayerEntries, PlayerSpawn, Pose, SwingRecipients,
     };
@@ -264,7 +265,7 @@ mod tests {
                     column,
                     payload: PacketPayload::BlockUpdate(ClientboundBlockUpdate {
                         block_pos: BlockPos::new(1, 64, 1),
-                        block_state_id: mcrs_minecraft_protocol_game::block::BlockStateNumber(1),
+                        block_state_id: mcrs_minecraft_core::BlockStateNumber(1),
                     }),
                     except: None,
                 }],
@@ -362,7 +363,7 @@ mod tests {
                     column,
                     payload: PacketPayload::BlockUpdate(ClientboundBlockUpdate {
                         block_pos: BlockPos::new(1, 64, 1),
-                        block_state_id: mcrs_minecraft_protocol_game::block::BlockStateNumber(1),
+                        block_state_id: mcrs_minecraft_core::BlockStateNumber(1),
                     }),
                     except: None,
                 }],

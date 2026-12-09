@@ -10,6 +10,7 @@ use mcrs_minecraft_inventory_client::RemoteMenu;
 use mcrs_minecraft_inventory_input::MenuAction;
 use mcrs_minecraft_inventory_input::MenuInput;
 use mcrs_minecraft_inventory_menu::MenuLayout;
+use mcrs_minecraft_item::Text;
 use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_menu_key::menu_keys::MenuType;
@@ -23,8 +24,7 @@ use mcrs_minecraft_protocol_game::clientbound::ClientboundRespawn;
 use mcrs_minecraft_protocol_game::clientbound::ClientboundSetCursorItem;
 use mcrs_minecraft_protocol_game::serverbound::ServerboundContainerClick;
 use mcrs_minecraft_protocol_game::serverbound::ServerboundContainerClose;
-use mcrs_minecraft_protocol_game::text::RawText;
-use mcrs_minecraft_protocol_game::text::Text;
+use mcrs_minecraft_text::RawText;
 use mcrs_minecraft_wire::Encode;
 use mcrs_minecraft_wire::VarInt;
 

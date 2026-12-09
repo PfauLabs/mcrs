@@ -1,6 +1,10 @@
 use crate::item::harness::WireCodec;
 use mcrs_minecraft_codec::Bounded;
 use mcrs_minecraft_item::data_component_type_keys::DataComponentType;
+use mcrs_minecraft_item::{
+    ComponentPatch, CreativeSlotLock, CustomName, Damage, ItemComponentValue, Lore, MaxStackSize,
+    Template, Text, Unbreakable, hash_ops,
+};
 use mcrs_minecraft_item_component::ItemTemplate;
 use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_component::PatchEntry;
@@ -15,10 +19,6 @@ use mcrs_minecraft_item_stack::hash_stack;
 use mcrs_minecraft_item_stack::matches_hashed;
 use mcrs_minecraft_item_stack::read_wire;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
-use mcrs_minecraft_protocol_game::item::{
-    ComponentPatch, CreativeSlotLock, CustomName, Damage, ItemComponentValue, Lore, MaxStackSize,
-    Template, Text, Unbreakable, hash_ops,
-};
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_registry_fixtures::{test_item_table, test_registries};
 
@@ -266,7 +266,7 @@ fn a_template_matches_the_vanilla_stream_codec_and_json() {
 
 #[test]
 fn a_mob_effect_instance_matches_vanilla_with_show_icon_resolved() {
-    use mcrs_minecraft_protocol_game::item::MobEffectInstance;
+    use mcrs_minecraft_item::MobEffectInstance;
 
     for (input, json, snbt, expected_hash) in [
         (

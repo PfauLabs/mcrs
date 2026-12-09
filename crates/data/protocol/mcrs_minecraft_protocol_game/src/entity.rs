@@ -1,22 +1,20 @@
-use crate::block::BlockStateNumber;
-use crate::item::WireLookup;
-pub use crate::item::component::enums::DyeColor;
-pub use crate::item::component::equippable::EquipmentSlot;
+use crate::WireLookup;
 use crate::player::HumanoidArm;
-use crate::text::Text;
-use crate::{Direction, GlobalPos};
 use glam::{Vec3, Vec4};
-pub use mcrs_minecraft_entity::villager::VillagerData;
+use mcrs_minecraft_core::{BlockStateNumber, Direction};
+use mcrs_minecraft_entity::villager::VillagerData;
 use mcrs_minecraft_entity_data_key::registry_keys::{
     CatSoundVariant, CatVariant, ChickenSoundVariant, ChickenVariant, CowSoundVariant, CowVariant,
     FrogVariant, PigSoundVariant, PigVariant, WolfSoundVariant, WolfVariant, ZombieNautilusVariant,
 };
-use mcrs_minecraft_item::ProtoStack;
+use mcrs_minecraft_item::component::GlobalPos;
+use mcrs_minecraft_item::component::enums::DyeColor;
+use mcrs_minecraft_item::{ProtoStack, Text};
 use mcrs_minecraft_item_component_key::registry_keys::PaintingVariantValue;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_protocol::{Result, VarInt, VarLong};
-use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_registries::{FromWire, ResolveError, Wire, WireId};
+use mcrs_minecraft_registries::{Named, Registries};
 use mcrs_minecraft_registries::{decode_registry_id, encode_registry_id};
 use mcrs_minecraft_resource::Registered;
 use mcrs_minecraft_resource_id::Id;
@@ -121,8 +119,8 @@ pub enum MetaDataValue<'a> {
     VarLong(VarLong),
     Float(f32),
     String(&'a str),
-    Text(Text),
-    OptionalText(Option<Text>),
+    Text(Text<Named>),
+    OptionalText(Option<Text<Named>>),
     Slot(ProtoStack<Wire>),
     Boolean(bool),
     Rotations(Vec3),

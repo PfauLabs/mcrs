@@ -16,7 +16,7 @@ use crate::delta_base::all_or_nothing;
 use crate::mob_bundle::{self, Entries, LivingEntries};
 use crate::move_choice::{Due, MOVED, MoveChoice, POSITION_REFRESH, Resync, UPDATES_PER_SYNC};
 use crate::subject_attributes::SubjectAttributes;
-use mcrs_minecraft_protocol_game::ProtoStack;
+use mcrs_minecraft_item::ProtoStack;
 use mcrs_minecraft_registries::Wire;
 use mcrs_minecraft_replication::MobState;
 

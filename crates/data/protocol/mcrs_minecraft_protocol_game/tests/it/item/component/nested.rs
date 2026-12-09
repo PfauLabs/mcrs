@@ -2,13 +2,13 @@ use crate::item::harness::{WireCodec, decode_component, wire_kind};
 use mcrs_minecraft_fixtures::fixture;
 
 use mcrs_minecraft_item::data_component_type_keys::DataComponentType;
-use mcrs_minecraft_item_key::item_keys::Item;
-use mcrs_minecraft_protocol::wire::MAX_NESTING;
-use mcrs_minecraft_protocol::{Encode, ErrorKind, VarInt};
-use mcrs_minecraft_protocol_game::item::{
+use mcrs_minecraft_item::{
     BundleContents, ChargedProjectiles, Container, ItemComponentValue, PotDecorations, Template,
     hash_ops,
 };
+use mcrs_minecraft_item_key::item_keys::Item;
+use mcrs_minecraft_protocol::wire::MAX_NESTING;
+use mcrs_minecraft_protocol::{Encode, ErrorKind, VarInt};
 use mcrs_minecraft_registries::Named;
 use serde::Deserialize;
 
@@ -301,8 +301,8 @@ fn block_predicates_inside_their_own_matchers_stop_at_the_depth_bound() {
 
 #[test]
 fn hidden_effects_stop_at_the_depth_bound() {
+    use mcrs_minecraft_item::MobEffectDetails;
     use mcrs_minecraft_protocol::Decode;
-    use mcrs_minecraft_protocol_game::item::MobEffectDetails;
 
     let wrapped = |levels: u32| {
         let mut wire = [0, 0, 0, 0, 0, 1].repeat(levels as usize);

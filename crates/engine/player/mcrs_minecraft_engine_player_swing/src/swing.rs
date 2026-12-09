@@ -11,8 +11,9 @@ use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_tick::{BirthClock, TickSet};
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
+use mcrs_minecraft_item::component::SwingAnimationKind;
 use mcrs_minecraft_motion_state::CORPSE_REMOVAL_TICKS;
-use mcrs_minecraft_protocol_game::{Hand, SwingAnimationKind};
+use mcrs_minecraft_protocol_game::Hand;
 use mcrs_minecraft_replication::SwingRecipients;
 use mcrs_minecraft_swing::{SwingModifiers, SwingTracker};
 

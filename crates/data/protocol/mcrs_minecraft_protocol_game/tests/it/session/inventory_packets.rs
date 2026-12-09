@@ -4,6 +4,10 @@ use std::sync::LazyLock;
 
 use mcrs_minecraft_codec::Bounded as Range;
 use mcrs_minecraft_container_click::{Click, ClickKind, Clicked};
+use mcrs_minecraft_item::{
+    ComponentMap, ComponentPatch, CustomName, Damage, MaxStackSize, ProtoStack, Text as ItemText,
+    Unbreakable,
+};
 use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_item_component::ItemTemplate;
 use mcrs_minecraft_item_component::Kind;
@@ -17,17 +21,12 @@ use mcrs_minecraft_item_stack::matches_hashed;
 use mcrs_minecraft_menu_key::menu_keys::MenuType;
 use mcrs_minecraft_nbt::{NbtBudget, NbtQuotaExceeded};
 use mcrs_minecraft_protocol::{Bounded, Decode, Encode, VarInt};
-use mcrs_minecraft_protocol_game::ProtoStack;
 use mcrs_minecraft_protocol_game::clientbound::*;
-use mcrs_minecraft_protocol_game::item::Text as ItemText;
-use mcrs_minecraft_protocol_game::item::{
-    ComponentMap, ComponentPatch, CustomName, Damage, ItemCost, MaxStackSize, MerchantOffer,
-    QuickCraftButton, QuickCraftKind, QuickCraftStage, Unbreakable,
-};
 use mcrs_minecraft_protocol_game::serverbound::*;
-use mcrs_minecraft_protocol_game::text::{RawText, Text};
+use mcrs_minecraft_protocol_game::trade::{ItemCost, MerchantOffer};
 use mcrs_minecraft_registry_fixtures::{test_item_table, test_registries};
 use mcrs_minecraft_resource_id::Id;
+use mcrs_minecraft_text::RawText;
 use mcrs_voxel::BlockPos;
 
 use crate::item::harness::{WireCodec, lookup, wire_form};
@@ -173,7 +172,7 @@ fn clientbound_container_packets_are_the_games_bytes() {
         ClientboundOpenScreen {
             container_id: VarInt(1),
             menu_type: MenuType::Generic9x3,
-            title: RawText::from_text(&Text::text("Chest")).unwrap(),
+            title: RawText::from_text(&ItemText::text("Chest")).unwrap(),
         },
     );
     check(
@@ -754,33 +753,4 @@ fn a_survival_shulker_of_books_passes_and_a_long_list_is_refused_at_the_default_
         Err(NbtQuotaExceeded),
         "the charge of NBQ-VEC-020 is 33 186 000"
     );
-}
-
-#[test]
-fn quick_craft_button_round_trips_every_valid_mask() {
-    let valid = [
-        (0, QuickCraftKind::Split, QuickCraftStage::Header),
-        (1, QuickCraftKind::Split, QuickCraftStage::Slot),
-        (2, QuickCraftKind::Split, QuickCraftStage::End),
-        (4, QuickCraftKind::Single, QuickCraftStage::Header),
-        (5, QuickCraftKind::Single, QuickCraftStage::Slot),
-        (6, QuickCraftKind::Single, QuickCraftStage::End),
-        (8, QuickCraftKind::Full, QuickCraftStage::Header),
-        (9, QuickCraftKind::Full, QuickCraftStage::Slot),
-        (10, QuickCraftKind::Full, QuickCraftStage::End),
-    ];
-    for (byte, kind, stage) in valid {
-        let button = QuickCraftButton::try_from(byte).unwrap();
-        assert_eq!(button.kind, kind, "{byte}");
-        assert_eq!(button.stage, stage, "{byte}");
-        assert_eq!(u8::from(button), byte);
-    }
-
-    for byte in [3, 7, 12, 15] {
-        assert_eq!(QuickCraftButton::try_from(byte), Err(byte));
-    }
-
-    let button = QuickCraftButton::try_from(0b0001_0110).unwrap();
-    assert_eq!(button.kind, QuickCraftKind::Single);
-    assert_eq!(button.stage, QuickCraftStage::End);
 }

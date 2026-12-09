@@ -1,13 +1,13 @@
 use crate::item::harness::{decode_component, wire_kind};
 use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_item::data_component_type_keys::DataComponentType;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
-use mcrs_minecraft_protocol::ErrorKind;
-use mcrs_minecraft_protocol_game::item::{
+use mcrs_minecraft_item::{
     AdditionalTradeCost, CreativeSlotLock, ItemComponentValue, MapPostProcessing,
     MinimumAttackCharge, PotionDurationScale, hash_ops,
 };
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
+use mcrs_minecraft_protocol::ErrorKind;
 use serde::Deserialize;
 use std::io::Cursor;
 

@@ -1,4 +1,3 @@
-use mcrs_minecraft_core::Look;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_game::clientbound::{
     ClientboundBlockUpdate, ClientboundEntityPositionSync, PositionPath,
@@ -11,13 +10,13 @@ use bevy_ecs::message::Messages;
 use bevy_ecs::prelude::World;
 use bevy_ecs::system::{IntoSystem, System};
 use bevy_math::DVec3;
+use mcrs_minecraft_core::{BlockStateNumber, Look};
 use mcrs_minecraft_engine_bridge::{HostAnchorRef, OutboundQueue, SessionBundle, bridge_outbound};
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
 use mcrs_minecraft_engine_session::{
     Place, PlayerSession, PlayerSessionCounter, Session, SessionPlacement,
 };
 use mcrs_minecraft_network::metrics::BridgeTelemetry;
-use mcrs_minecraft_protocol_game::block::BlockStateNumber;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Layout {

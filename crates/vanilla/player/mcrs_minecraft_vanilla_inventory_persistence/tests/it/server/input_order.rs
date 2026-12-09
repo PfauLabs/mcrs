@@ -1,8 +1,8 @@
 use bevy_app::FixedUpdate;
+use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_game_mode::PlayerGameMode;
 use mcrs_minecraft_network::event::Received;
-use mcrs_minecraft_protocol_game::Direction;
 use mcrs_minecraft_protocol_game::player::PlayerAction;
 use mcrs_minecraft_protocol_game::serverbound::ServerboundPlayerAction;
 use mcrs_minecraft_protocol_game::serverbound::ServerboundSetCarriedItem;

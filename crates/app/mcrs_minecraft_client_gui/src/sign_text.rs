@@ -1,7 +1,9 @@
 use bevy::math::{DMat4, DVec3, IVec2, Vec2, Vec3};
 use mcrs_minecraft_block_entity::{SignText, Text as StoredText};
 use mcrs_minecraft_client_world::sign::{SignFamily, SignMount};
-use mcrs_minecraft_protocol_game::text::{IntoText, Text};
+use mcrs_minecraft_item::Text;
+use mcrs_minecraft_registries::Named;
+use mcrs_minecraft_text::IntoText;
 use mcrs_voxel::BlockPos;
 
 use mcrs_minecraft_font::{Font, Span};
@@ -173,7 +175,7 @@ pub fn selected(side: &SignText, filtering: bool) -> &[StoredText] {
     }
 }
 
-fn component(stored: &StoredText) -> Text {
+fn component(stored: &StoredText) -> Text<Named> {
     match stored {
         StoredText::Plain(text) => Text::text(text.clone()),
         StoredText::Rich(tag) => {

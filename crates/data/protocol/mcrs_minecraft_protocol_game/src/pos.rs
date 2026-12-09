@@ -1,8 +1,8 @@
-use crate::ColumnPos;
 use bitfield_struct::bitfield;
 use derive_more::Deref;
 use glam::DVec3;
 use mcrs_minecraft_protocol::{Decode, Encode, Result};
+use mcrs_voxel::ColumnPos;
 
 #[derive(Clone, Copy, PartialEq, Debug, Default, Deref)]
 pub struct Position(DVec3);

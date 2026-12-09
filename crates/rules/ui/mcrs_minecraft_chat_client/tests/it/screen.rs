@@ -6,7 +6,7 @@ use mcrs_minecraft_chat_client::{
 };
 use mcrs_minecraft_client_widget::{Anchor, EditBoxFrame, EditBoxPart, Step};
 use mcrs_minecraft_gui_geometry::GuiRect;
-use mcrs_minecraft_protocol_game::text::ClickEvent;
+use mcrs_minecraft_text::ClickEvent;
 
 #[test]
 fn normalization_trims_and_collapses_whitespace() {

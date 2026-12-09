@@ -4,16 +4,16 @@ use std::collections::{BTreeMap, HashMap};
 use std::sync::LazyLock;
 
 use mcrs_minecraft_item::data_component_type_keys::DataComponentType;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_protocol::profile::Property;
-use mcrs_minecraft_protocol_game::item::harness::Sample;
-use mcrs_minecraft_protocol_game::item::{
+use mcrs_minecraft_item::harness::Sample;
+use mcrs_minecraft_item::{
     AttackRange, BlockState, BrewingFuel, BucketEntityData, Compostable, ContainerLoot,
     CookingFuel, CustomData, CustomModelData, DebugStickState, Fireworks, Food, ItemComponentValue,
     ItemDataComponent, ItemModel, LodestoneTracker, MapDecorations, NoteBlockSound, Profile,
     ProfileIdentity, Recipes, ResolvableFloat, ResolvableInt, SignText, SignTextBack,
     SignTextFront, TooltipDisplay, TooltipStyle, UseCooldown, UseEffects, Weapon, hash_ops,
 };
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_protocol::profile::Property;
 use mcrs_minecraft_resource::{ResourceLocationBuf, rl};
 
 use crate::item::harness::{from_json, from_nbt, hex, lookup, named, nbt_tree, persistent_json};
@@ -209,7 +209,7 @@ fn flat_records_match_vanilla() {
 
 #[test]
 fn text_bearing_records_match_vanilla() {
-    use mcrs_minecraft_protocol_game::item::{WritableBookContent, WrittenBookContent};
+    use mcrs_minecraft_item::{WritableBookContent, WrittenBookContent};
 
     check("item_model", ItemModel(rl!("minecraft:stone").to_buf()));
     check("tooltip_style", TooltipStyle(rl!("custom:style").to_buf()));
@@ -383,7 +383,7 @@ fn profiles_match_vanilla() {
 
 #[test]
 fn lodestone_and_fireworks_match_vanilla() {
-    use mcrs_minecraft_protocol_game::item::FireworkExplosion;
+    use mcrs_minecraft_item::FireworkExplosion;
 
     check("lodestone_default", sample::<LodestoneTracker>(0));
     check("lodestone_full", sample::<LodestoneTracker>(1));

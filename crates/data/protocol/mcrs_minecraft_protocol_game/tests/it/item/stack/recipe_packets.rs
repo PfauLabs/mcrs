@@ -4,16 +4,16 @@ use std::sync::{Arc, LazyLock};
 
 use mcrs_minecraft_codec::{Bounded, Validate};
 use mcrs_minecraft_item::data_component_type_keys::DataComponentType;
+use mcrs_minecraft_item::{
+    ComponentPatch, Damage, ItemComponentValue, Template, Text, TrimPattern, TrimPatternRef,
+};
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_protocol::wire::MAX_NESTING;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
+use mcrs_minecraft_protocol_game::WireLookup;
 use mcrs_minecraft_protocol_game::clientbound::{
     ClientboundRecipeBookAdd, ClientboundRecipeBookRemove, ClientboundRecipeBookSettings,
     ClientboundUpdateRecipes,
-};
-use mcrs_minecraft_protocol_game::item::WireLookup;
-use mcrs_minecraft_protocol_game::item::{
-    ComponentPatch, Damage, ItemComponentValue, Template, Text, TrimPattern, TrimPatternRef,
 };
 use mcrs_minecraft_protocol_game::recipe::{
     RecipeBookEntry, RecipeBookSettings, RecipeBookType, RecipeBookTypeSettings, RecipeDisplay,

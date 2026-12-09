@@ -1,8 +1,8 @@
 use alloc::vec::Vec;
+use mcrs_minecraft_item::ProtoStack;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::write_wire;
-use mcrs_minecraft_protocol_game::ProtoStack;
 use mcrs_minecraft_registries::Wire;
 use mcrs_minecraft_wire::Decode;
 

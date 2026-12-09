@@ -1,10 +1,11 @@
+use mcrs_minecraft_chunk::section::{Biomes, Blocks};
 use mcrs_minecraft_chunk::{PackedArray, PalettedContainer, SectionKind, VoxelId};
 use mcrs_minecraft_protocol::{Encode, VarInt};
 use mcrs_minecraft_protocol_game::chunk::{
     ChunkData, ChunkSection, decode_container, encode_container, encode_section,
 };
 use mcrs_minecraft_protocol_game::light_codec::{RowLight, unpack_light_data};
-use mcrs_minecraft_protocol_game::section::{Biomes, Blocks, biome_direct_bits, block_direct_bits};
+use mcrs_minecraft_protocol_game::section::{biome_direct_bits, block_direct_bits};
 use std::borrow::Cow;
 
 type BlockContainer = PalettedContainer<VoxelId, { Blocks::SIZE }>;

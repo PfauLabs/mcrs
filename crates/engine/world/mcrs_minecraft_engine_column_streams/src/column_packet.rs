@@ -9,7 +9,6 @@ use mcrs_minecraft_heightmap::{
 };
 use mcrs_minecraft_nbt_serde::to_nbt_compound;
 use mcrs_minecraft_protocol::{Packet, VarInt};
-use mcrs_minecraft_protocol_game::ColumnPos;
 use mcrs_minecraft_protocol_game::chunk::{
     ChunkData, ChunkDataBlockEntity, LightChunk, encode_section,
 };
@@ -18,7 +17,7 @@ use mcrs_minecraft_protocol_game::section::{biome_direct_bits, block_direct_bits
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_volume::{PaletteBuffer, SectionBlocks};
 use mcrs_minecraft_volume_paletted::PalettedSection;
-use mcrs_voxel::BlockStateId;
+use mcrs_voxel::{BlockStateId, ColumnPos};
 use tracing::warn;
 
 use crate::light_codec::{build_fullbright_light_data, build_stored_light_data};

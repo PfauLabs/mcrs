@@ -262,10 +262,11 @@ mod tests {
     use crate::test_session::{FLOOR_TOP, TestSession, login, spawn_info};
     use bevy::math::DVec3;
     use mcrs_minecraft_core::Look;
+    use mcrs_minecraft_entity_attribute::AttributeSnapshot;
     use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
     use mcrs_minecraft_game_mode::GameMode;
     use mcrs_minecraft_protocol_game::PositionFlag;
-    use mcrs_minecraft_protocol_game::clientbound::{AttributeSnapshot, ClientboundRespawn};
+    use mcrs_minecraft_protocol_game::clientbound::ClientboundRespawn;
 
     #[test]
     fn no_move_is_sent_before_the_first_accepted_teleport() {

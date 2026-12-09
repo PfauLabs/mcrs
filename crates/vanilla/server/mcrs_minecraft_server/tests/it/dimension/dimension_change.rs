@@ -23,9 +23,9 @@ use mcrs_minecraft_protocol_game::game_event::GameEventKind;
 use mcrs_minecraft_protocol_game::serverbound::{
     ServerboundAcceptTeleportation, ServerboundMovePlayerPos,
 };
-use mcrs_minecraft_protocol_game::text::TextContent;
 use mcrs_minecraft_replication_codec::LIST_INTERVAL_TICKS;
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
+use mcrs_minecraft_text::TextContent;
 
 use crate::command::chat::{client_information, line};
 use crate::host_app::{self, PlayServer};

@@ -2,7 +2,7 @@ use crate::menu_view::MenuView;
 use crate::pose::Pose;
 use anyhow::Context;
 use mcrs_minecraft_container_click::Clicked;
-use mcrs_minecraft_core::VERSION;
+use mcrs_minecraft_core::{Direction, VERSION};
 use mcrs_minecraft_network::SwitchMode;
 use mcrs_minecraft_network::join::Configuration;
 use mcrs_minecraft_network::packet_io::PacketIo;
@@ -47,7 +47,7 @@ use mcrs_minecraft_protocol_game::serverbound::{
     ServerboundPlayerAction, ServerboundPlayerLoaded, ServerboundPunch, ServerboundSetCarriedItem,
     ServerboundSetCreativeModeSlot, ServerboundUseItem, ServerboundUseItemOn,
 };
-use mcrs_minecraft_protocol_game::{Direction, Hand, LpVec3, Position};
+use mcrs_minecraft_protocol_game::{Hand, LpVec3, Position};
 use mcrs_minecraft_text::Text;
 use mcrs_voxel::BlockPos;
 use std::collections::VecDeque;

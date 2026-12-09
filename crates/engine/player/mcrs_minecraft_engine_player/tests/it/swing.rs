@@ -15,7 +15,8 @@ use mcrs_minecraft_engine_shared::{
 use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_entity_key::{EntityId, TileKey};
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
-use mcrs_minecraft_protocol_game::{Hand, SwingAnimationKind};
+use mcrs_minecraft_item::component::SwingAnimationKind;
+use mcrs_minecraft_protocol_game::Hand;
 use mcrs_minecraft_replication::{PlayerData, ReplicationData, SwingRecipients};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

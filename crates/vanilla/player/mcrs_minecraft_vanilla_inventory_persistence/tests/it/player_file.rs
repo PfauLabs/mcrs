@@ -9,8 +9,7 @@ use mcrs_minecraft_engine_item::StackCommandsExt;
 use mcrs_minecraft_engine_player_flow::UnreadablePlayerDat;
 use mcrs_minecraft_engine_player_flow::apply_join_snapshot;
 use mcrs_minecraft_engine_shared::{CaptureCause, PersistedSnapshot};
-use mcrs_minecraft_protocol_game::item::ItemStackValue;
-use mcrs_minecraft_protocol_game::item::ItemStackWithSlot;
+use mcrs_minecraft_item::{ItemStackValue, ItemStackWithSlot};
 use mcrs_minecraft_registries::Named;
 
 use crate::fixture::DIRT;

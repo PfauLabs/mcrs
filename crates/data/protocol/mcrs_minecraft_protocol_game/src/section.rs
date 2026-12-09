@@ -3,7 +3,7 @@ use mcrs_minecraft_protocol::Result;
 use mcrs_minecraft_protocol::wire::Context;
 use mcrs_voxel::BlockStateId;
 
-pub use mcrs_minecraft_chunk::section::{Biomes, Blocks};
+use mcrs_minecraft_chunk::section::{Biomes, Blocks};
 
 pub fn direct_bits(registry_len: usize) -> u32 {
     PackedArray::bits_for(registry_len)

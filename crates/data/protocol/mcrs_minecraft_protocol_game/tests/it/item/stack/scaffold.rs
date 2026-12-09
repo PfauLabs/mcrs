@@ -3,16 +3,16 @@ use crate::item::harness::WireCodec;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_codec::Bounded;
 use mcrs_minecraft_item::data_component_type_keys::DataComponentType;
+use mcrs_minecraft_item::{
+    ComponentMap, ComponentPatch, CreativeSlotLock, CustomData, CustomName, ItemComponentValue,
+    ItemStackValue, Lore, MaxStackSize, ProtoStack, Template, Text, Unbreakable,
+};
 use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_stack::HashedComponent;
 use mcrs_minecraft_item_stack::HashedStack;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
-use mcrs_minecraft_protocol_game::item::{
-    ComponentMap, ComponentPatch, CreativeSlotLock, CustomData, CustomName, ItemComponentValue,
-    ItemStackValue, Lore, MaxStackSize, ProtoStack, Template, Text, Unbreakable,
-};
 use mcrs_minecraft_registries::{FromWire, IdSet, Named, Ref, Resolved, Wire};
 use mcrs_minecraft_resource::{ResourceKeyBuf, rl};
 use mcrs_minecraft_resource_id::Id;
@@ -402,7 +402,7 @@ fn a_holder_id_below_zero_is_an_error_not_a_panic() {
 
 #[test]
 fn a_wire_amplifier_clamps_to_a_byte() {
-    use mcrs_minecraft_protocol_game::item::MobEffectDetails;
+    use mcrs_minecraft_item::MobEffectDetails;
     for (wire, amplifier) in [
         (vec![0xAC, 0x02, 100, 0, 1, 1, 0], 255u8),
         (vec![0xF9, 0xFF, 0xFF, 0xFF, 0x0F, 100, 0, 1, 1, 0], 0),
@@ -454,7 +454,7 @@ fn a_patch_compares_as_a_map() {
 #[test]
 fn identifiers_read_with_the_default_namespace_everywhere() {
     use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-    use mcrs_minecraft_protocol_game::item::{ResolvableFloat, ResolvableInt, TypedEntityData};
+    use mcrs_minecraft_item::{ResolvableFloat, ResolvableInt, TypedEntityData};
     let sound: mcrs_minecraft_sound::Sound<Resolved> = read_json(r#""entity.item.break""#).unwrap();
     assert_eq!(sound, Ref::Id(entry("entity.item.break")));
     let logs: IdSet<Block> = read_json("\"#logs\"").unwrap();
@@ -487,7 +487,7 @@ fn identifiers_read_with_the_default_namespace_everywhere() {
 
 #[test]
 fn color_channels_floor_and_mask_as_argb_does() {
-    use mcrs_minecraft_protocol_game::item::{ArgbInt, RgbInt};
+    use mcrs_minecraft_item::{ArgbInt, RgbInt};
     for (json, expected) in [
         ("[2.0,0.5,-0.5,1.0]", -98432),
         ("[0.0,0.0,1.5,0.5]", 2130706558),

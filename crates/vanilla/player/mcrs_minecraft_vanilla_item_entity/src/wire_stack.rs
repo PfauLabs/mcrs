@@ -1,9 +1,9 @@
 use bevy_ecs::entity::Entity;
 use mcrs_minecraft_engine_item::Stacks;
+use mcrs_minecraft_item::ProtoStack;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::write_wire;
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_protocol_game::ProtoStack;
 use mcrs_minecraft_registries::Wire;
 use mcrs_minecraft_wire::Decode;
 

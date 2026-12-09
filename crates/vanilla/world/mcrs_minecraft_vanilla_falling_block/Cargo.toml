@@ -45,6 +45,7 @@ mcrs_minecraft_engine_tick.workspace = true
 mcrs_minecraft_engine_dimension.workspace = true
 mcrs_minecraft_engine_block_update.workspace = true
 mcrs_minecraft_engine_section.workspace = true
+mcrs_minecraft_core.workspace = true
 
 [dev-dependencies]
 mcrs_minecraft_vanilla_item_entity.workspace = true

@@ -232,9 +232,10 @@ mod tests {
     use crate::test_session::{FLOOR_TOP, OWN_PLAYER, TestSession, login, spawn_info};
     use bevy::math::DVec3;
     use mcrs_minecraft_attribute_key::AttributeModifier;
+    use mcrs_minecraft_entity_attribute::AttributeSnapshot;
     use mcrs_minecraft_protocol::VarInt;
     use mcrs_minecraft_protocol_game::clientbound::{
-        AttributeSnapshot, ClientboundPlayerAbilities, ClientboundUpdateAttributes,
+        ClientboundPlayerAbilities, ClientboundUpdateAttributes,
     };
 
     fn movement_speed(base: f64, sprinting: bool) -> AttributeSnapshot<'static> {

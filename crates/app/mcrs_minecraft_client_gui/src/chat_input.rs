@@ -21,7 +21,8 @@ use mcrs_minecraft_gui_screen::EscapeRule;
 use mcrs_minecraft_gui_screen::ScreenEntry;
 use mcrs_minecraft_gui_screen::ScreenStack;
 use mcrs_minecraft_gui_screen::despawn_without_entry;
-use mcrs_minecraft_protocol_game::text::Text;
+use mcrs_minecraft_item::Text;
+use mcrs_minecraft_registries::Named;
 
 use crate::chat_suggestions;
 use crate::chat_view::{self, ChatFocus};
@@ -137,7 +138,7 @@ fn project(
     if rebuild {
         events.clear();
     }
-    let wrap_message = |text: &Text, tag: Option<Tag>, rows: &mut Vec<Vec<Span>>| {
+    let wrap_message = |text: &Text<Named>, tag: Option<Tag>, rows: &mut Vec<Vec<Span>>| {
         let spans = text_spans_with_events(text, language, WHITE, events);
         wrap(
             &spans,

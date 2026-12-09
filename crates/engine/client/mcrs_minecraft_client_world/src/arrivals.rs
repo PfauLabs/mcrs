@@ -13,7 +13,6 @@ use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
 use mcrs_minecraft_network::Instant;
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_protocol::Decode;
-use mcrs_minecraft_protocol_game::ColumnPos;
 use mcrs_minecraft_protocol_game::clientbound::{
     ClientboundBlockChangedAck, ClientboundBlockEntityData, ClientboundBlockUpdate,
     ClientboundChunkBatchFinished, ClientboundChunkBatchStart, ClientboundForgetLevelChunk,
@@ -24,7 +23,7 @@ use mcrs_minecraft_protocol_game::light_codec::{ColumnLight, unpack_light_data};
 use mcrs_minecraft_protocol_game::player::PlayerSpawnInfo;
 use mcrs_minecraft_registries::{CurrentRegistries, Registries};
 use mcrs_minecraft_resource_id::Id;
-use mcrs_voxel::{BlockPos, BlockStateId, SectionPos};
+use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, SectionPos};
 
 use crate::column::Column;
 use crate::dimension::Dimension;

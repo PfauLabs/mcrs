@@ -5,7 +5,7 @@ use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_protocol::wire::ensure;
 use mcrs_minecraft_registries::{FromWire, Refs, Resolved, Wire};
 
-use crate::item::patch::ComponentMap;
+use mcrs_minecraft_item::patch::ComponentMap;
 use mcrs_minecraft_protocol::{Decode, Encode, Result, VarInt};
 
 #[derive(Clone, Debug, PartialEq, FromWire)]

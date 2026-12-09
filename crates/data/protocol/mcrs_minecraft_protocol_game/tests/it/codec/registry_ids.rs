@@ -1,3 +1,4 @@
+use mcrs_minecraft_core::BlockStateNumber;
 use mcrs_minecraft_item::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataComponentPredicateType;
 use mcrs_minecraft_item_key::item_keys::Item;
@@ -5,7 +6,6 @@ use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_particle_key::particle_type_keys::ParticleType;
 use mcrs_minecraft_protocol::{Decode, Encode};
 use mcrs_minecraft_protocol::{Result, VarInt};
-use mcrs_minecraft_protocol_game::block::BlockStateNumber;
 use mcrs_minecraft_protocol_game::entity::OptionalBlockState;
 use mcrs_minecraft_registries::{decode_registry_id, encode_registry_id};
 use mcrs_minecraft_resource_id::Id;
@@ -90,10 +90,11 @@ fn a_static_registry_number_past_its_table_does_not_decode() {
     use glam::DVec3;
     use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
     use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+    use mcrs_minecraft_item::Text;
     use mcrs_minecraft_menu_key::menu_keys::MenuType;
     use mcrs_minecraft_protocol_game::chunk::ChunkDataBlockEntity;
     use mcrs_minecraft_protocol_game::clientbound::{ClientboundAddEntity, ClientboundOpenScreen};
-    use mcrs_minecraft_protocol_game::text::{RawText, Text};
+    use mcrs_minecraft_text::RawText;
 
     let add_entity = ClientboundAddEntity {
         id: VarInt(1),
@@ -165,9 +166,8 @@ fn a_world_registry_id_writes_its_number_without_a_registry() {
 fn an_attribute_id_outside_the_registry_decodes_and_encodes_to_the_same_bytes() {
     use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
     use mcrs_minecraft_attribute_key::{AttributeId, AttributeModifier, ModifierOperation};
-    use mcrs_minecraft_protocol_game::clientbound::{
-        AttributeSnapshot, ClientboundUpdateAttributes,
-    };
+    use mcrs_minecraft_entity_attribute::AttributeSnapshot;
+    use mcrs_minecraft_protocol_game::clientbound::ClientboundUpdateAttributes;
     use mcrs_minecraft_resource::rl;
 
     let past_the_table = i32::try_from(Attribute::ALL.len()).unwrap();

@@ -1,11 +1,13 @@
 use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_entity_visual::{SyncedData, UPSIDE_DOWN_NAMES, VariantId};
+use mcrs_minecraft_item::Text;
 use mcrs_minecraft_protocol_game::entity::{MetaDataValue, MetadataEntry};
 use mcrs_minecraft_protocol_game::entity_data_index::{
     AGE_LOCKED, BABY, CUSTOM_NAME, HEALTH, LIVING_FLAGS, MOB_FLAGS, NAME_VISIBLE, POSE,
     SHARED_FLAGS, SLEEPING_POSITION, TAME_FLAGS, TICKS_FROZEN,
 };
-use mcrs_minecraft_protocol_game::text::{Text, TextContent};
+use mcrs_minecraft_registries::Named;
+use mcrs_minecraft_text::TextContent;
 
 pub fn apply_entity_data<'a>(
     synced: &mut SyncedData,
@@ -48,13 +50,13 @@ fn apply_entry(synced: &mut SyncedData, data: Option<&EntityTypeData>, entry: &M
     }
 }
 
-fn is_upside_down_name(name: &Text) -> bool {
+fn is_upside_down_name(name: &Text<Named>) -> bool {
     let mut plain = String::new();
     push_plain(name, &mut plain);
     UPSIDE_DOWN_NAMES.contains(&plain.as_str())
 }
 
-fn push_plain(text: &Text, plain: &mut String) {
+fn push_plain(text: &Text<Named>, plain: &mut String) {
     if let TextContent::Text { text } = &text.content {
         plain.push_str(text);
     }
@@ -102,7 +104,7 @@ mod tests {
     fn the_plain_text_of_the_custom_name_turns_an_entity_upside_down() {
         let type_data = EntityTypeData::of(EntityType::Pig);
         let mut data = SyncedData::default();
-        let name = |text: Text| entry(2, MetaDataValue::OptionalText(Some(text)));
+        let name = |text: Text<Named>| entry(2, MetaDataValue::OptionalText(Some(text)));
         apply_entity_data(&mut data, type_data, &[name(Text::text("Dinner") + "bone")]);
         assert!(data.upside_down, "the siblings count in the plain text");
         apply_entity_data(&mut data, type_data, &[name(Text::text("dinnerbone"))]);

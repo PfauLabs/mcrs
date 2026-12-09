@@ -11,10 +11,10 @@ use mcrs_minecraft_engine_bus::{PacketPayload, PacketTarget};
 use mcrs_minecraft_engine_dimension::DimensionList;
 use mcrs_minecraft_engine_player_state::ClientInfo;
 use mcrs_minecraft_engine_registries::{KnownPacks, install_registries};
-use mcrs_minecraft_item::{ItemHoverMap, Items};
+use mcrs_minecraft_item::{ItemHoverMap, Items, Text};
 use mcrs_minecraft_loot_table::add_loot_tables;
 use mcrs_minecraft_protocol::setting::ChatMode;
-use mcrs_minecraft_protocol_game::text::Text;
+use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_registries::{Registries, Resolver};
 use mcrs_minecraft_registry_fixtures::{
     test_corpus, test_known_packs, test_registries, test_registries_with,
@@ -157,7 +157,7 @@ pub fn saved_block_entities(
         .collect()
 }
 
-pub fn chats(packets: &[PacketPayload]) -> Vec<Text> {
+pub fn chats(packets: &[PacketPayload]) -> Vec<Text<Named>> {
     packets
         .iter()
         .filter_map(|packet| match packet {
@@ -169,7 +169,7 @@ pub fn chats(packets: &[PacketPayload]) -> Vec<Text> {
         .collect()
 }
 
-pub fn chats_to(server: &mut PlayServer, anchor: Entity) -> Vec<Text> {
+pub fn chats_to(server: &mut PlayServer, anchor: Entity) -> Vec<Text<Named>> {
     let session = server.session_of(anchor).unwrap();
     let packets: Vec<PacketPayload> = server
         .ticks_all(2)
@@ -180,6 +180,6 @@ pub fn chats_to(server: &mut PlayServer, anchor: Entity) -> Vec<Text> {
     chats(&packets)
 }
 
-pub fn reply(key: &'static str) -> Text {
-    Text::translate(key, Vec::<Text>::new())
+pub fn reply(key: &'static str) -> Text<Named> {
+    Text::translate(key, Vec::<Text<Named>>::new())
 }

@@ -4,9 +4,9 @@ use std::collections::BTreeMap;
 use std::sync::LazyLock;
 
 use mcrs_minecraft_item::data_component_type_keys::DataComponentType;
+use mcrs_minecraft_item::{ItemComponentValue, hash_ops};
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_protocol_game::item::{ItemComponentValue, hash_ops};
 
 use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
 
@@ -189,8 +189,8 @@ fn unknown_fields_are_rejected_at_load() {
 #[test]
 fn out_of_range_wire_ids_read_as_the_first_entry() {
     use mcrs_minecraft_attribute_key::ModifierOperation;
-    use mcrs_minecraft_protocol_game::entity::EquipmentSlot;
-    use mcrs_minecraft_protocol_game::item::{AttributeDisplay, Equippable};
+    use mcrs_minecraft_item::component::equippable::EquipmentSlot;
+    use mcrs_minecraft_item::{AttributeDisplay, Equippable};
 
     let lookup = lookup();
     let head = try_from_json(DataComponentType::Equippable, r#"{"slot":"head"}"#).unwrap();
@@ -234,16 +234,16 @@ fn out_of_range_wire_ids_read_as_the_first_entry() {
     );
     assert_eq!(
         modifiers.0[0].slot,
-        mcrs_minecraft_protocol_game::item::EquipmentSlotGroup::Any
+        mcrs_minecraft_item::EquipmentSlotGroup::Any
     );
     assert_eq!(modifiers.0[0].display, AttributeDisplay::Default);
 }
 
 #[test]
 fn a_stack_with_several_enchantments_survives_the_registry_free_pass() {
+    use mcrs_minecraft_item::{ComponentPatch, Enchantments, ProtoStack};
     use mcrs_minecraft_item_key::item_keys::Item;
     use mcrs_minecraft_protocol::{Decode, Encode};
-    use mcrs_minecraft_protocol_game::item::{ComponentPatch, Enchantments, ProtoStack};
     use mcrs_minecraft_registries::{FromWire, Wire};
 
     let lookup = lookup();
@@ -517,7 +517,7 @@ fn two_spellings_of_one_enchantment_are_still_a_duplicate() {
 
 #[test]
 fn a_one_entry_list_is_the_bare_entry() {
-    use mcrs_minecraft_protocol_game::item::DamageResistant;
+    use mcrs_minecraft_item::DamageResistant;
     use mcrs_minecraft_registries::IdSet;
 
     let lookup = lookup();

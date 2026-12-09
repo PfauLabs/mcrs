@@ -1,11 +1,11 @@
 use crate::player::{CommandArgumentSignature, MessageSignature, PlayerAction};
 use crate::pos::MoveFlags;
 use crate::recipe::RecipeBookType;
-use crate::{Difficulty, Direction, Hand, LpVec3, Position};
+use crate::{Hand, LpVec3, Position};
 use bitfield_struct::bitfield;
 use derive_more::From;
 use mcrs_minecraft_container_click::Click;
-use mcrs_minecraft_core::Look;
+use mcrs_minecraft_core::{Direction, Look};
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_item_stack::HashedStack;
 use mcrs_minecraft_item_stack::WireStackWithLength;
@@ -167,6 +167,14 @@ pub struct ServerboundBlockEntityTagQuery {
 pub struct ServerboundSelectBundleItem {
     pub slot_id: VarInt,
     pub selected_item_index: VarInt,
+}
+
+#[derive(Copy, Clone, PartialEq, Eq, Debug, Encode, Decode)]
+pub enum Difficulty {
+    Peaceful,
+    Easy,
+    Normal,
+    Hard,
 }
 
 #[derive(Clone, Debug, Encode, Decode)]

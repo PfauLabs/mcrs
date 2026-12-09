@@ -29,3 +29,4 @@ bytes.workspace = true
 glam = { workspace = true, features = ["std"] }
 tracing.workspace = true
 uuid.workspace = true
+mcrs_minecraft_item.workspace = true

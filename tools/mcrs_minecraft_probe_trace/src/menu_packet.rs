@@ -1,4 +1,6 @@
 use anyhow::Context;
+use mcrs_minecraft_item::ProtoStack;
+use mcrs_minecraft_item::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_menu_key::menu_keys::MenuType;
 use mcrs_minecraft_protocol::{Decode, Packet};
@@ -7,8 +9,6 @@ use mcrs_minecraft_protocol_game::clientbound::{
     ClientboundContainerSetSlot, ClientboundOpenScreen, ClientboundSetCursorItem,
     ClientboundSetHeldSlot, ClientboundSetPlayerInventory,
 };
-use mcrs_minecraft_protocol_game::item::ProtoStack;
-use mcrs_minecraft_protocol_game::item::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_registries::Wire;
 use mcrs_minecraft_text::Text;
 use serde::{Deserialize, Serialize};
@@ -153,7 +153,7 @@ impl SlotStack {
                     .components
                     .added
                     .iter()
-                    .map(mcrs_minecraft_protocol_game::item::ItemComponentValue::kind)
+                    .map(mcrs_minecraft_item::ItemComponentValue::kind)
                     .collect(),
                 removed: stack.components.removed.clone(),
             },

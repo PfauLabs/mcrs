@@ -31,3 +31,4 @@ mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_swing.workspace = true
 rustc-hash.workspace = true
 tracing.workspace = true
+mcrs_minecraft_item.workspace = true

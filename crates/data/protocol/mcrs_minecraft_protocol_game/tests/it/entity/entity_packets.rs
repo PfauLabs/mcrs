@@ -3,27 +3,30 @@ use glam::DVec3;
 use mcrs_minecraft_attribute_key::AttributeModifier;
 use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
+use mcrs_minecraft_core::BlockStateNumber;
+use mcrs_minecraft_entity::villager::VillagerData;
+use mcrs_minecraft_entity_attribute::AttributeSnapshot;
 use mcrs_minecraft_entity_data_key::registry_keys::{
     CatSoundVariant, CatVariant, ZombieNautilusVariant,
 };
 use mcrs_minecraft_entity_data_key::villager_profession_keys::VillagerProfession;
 use mcrs_minecraft_entity_data_key::villager_type_keys::VillagerType;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_item::component::enums::DyeColor;
+use mcrs_minecraft_item::component::equippable::EquipmentSlot;
+use mcrs_minecraft_item::{ComponentPatch, ProtoStack};
 use mcrs_minecraft_item_component_key::registry_keys::PaintingVariantValue;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
-use mcrs_minecraft_protocol_game::block::BlockStateNumber;
 use mcrs_minecraft_protocol_game::clientbound::{
-    AttributeSnapshot, ClientboundAddEntity, ClientboundSetEntityData, ClientboundSetEquipment,
+    ClientboundAddEntity, ClientboundSetEntityData, ClientboundSetEquipment,
     ClientboundSetPassengers, ClientboundUpdateAttributes,
 };
 use mcrs_minecraft_protocol_game::entity::{
-    DyeColor, EquipmentSlot, MetaDataValue, Metadata, MetadataEntry, OptionalBlockState,
-    OptionalUnsignedInt, VillagerData,
+    MetaDataValue, Metadata, MetadataEntry, OptionalBlockState, OptionalUnsignedInt,
 };
-use mcrs_minecraft_protocol_game::item::ComponentPatch;
-use mcrs_minecraft_protocol_game::{ByteAngle, LpVec3, ProtoStack};
+use mcrs_minecraft_protocol_game::{ByteAngle, LpVec3};
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource_id::Id;
 use uuid::Uuid;
@@ -319,11 +322,12 @@ fn a_player_info_update_reads_the_list_order_and_hat_actions_from_the_top_two_bi
 
 #[test]
 fn animate_and_swing_animation_packets_match_wire_layout_and_table_ids() {
+    use mcrs_minecraft_item::component::SwingAnimationKind;
     use mcrs_minecraft_protocol::Packet;
+    use mcrs_minecraft_protocol_game::Hand;
     use mcrs_minecraft_protocol_game::clientbound::{
         ClientboundAnimate, ClientboundSwingAnimation,
     };
-    use mcrs_minecraft_protocol_game::{Hand, SwingAnimationKind};
 
     assert_eq!(ClientboundAnimate::ID, 2);
     assert_eq!(ClientboundSwingAnimation::ID, 123);

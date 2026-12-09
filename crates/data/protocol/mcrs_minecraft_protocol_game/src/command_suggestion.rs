@@ -1,5 +1,5 @@
-use crate::text::RawText;
 use mcrs_minecraft_protocol::{Decode, Encode};
+use mcrs_minecraft_text::RawText;
 use std::borrow::Cow;
 
 #[derive(Clone, Debug, PartialEq, Encode, Decode)]

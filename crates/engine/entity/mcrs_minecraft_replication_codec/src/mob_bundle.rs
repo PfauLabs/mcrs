@@ -8,7 +8,7 @@ use mcrs_minecraft_protocol_game::entity_data_index::{
 };
 
 use crate::subject_attributes::SubjectAttributes;
-use mcrs_minecraft_protocol_game::ProtoStack;
+use mcrs_minecraft_item::ProtoStack;
 use mcrs_minecraft_protocol_game::entity::MobLooks;
 use mcrs_minecraft_registries::Wire;
 use mcrs_minecraft_replication::{MobState, record};

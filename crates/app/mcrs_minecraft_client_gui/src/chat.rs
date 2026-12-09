@@ -495,7 +495,7 @@ mod tests {
                 ]
             );
         }
-        use mcrs_minecraft_protocol_game::text::Text;
+        use mcrs_minecraft_item::Text;
 
         #[test]
         fn chat_log_003_and_chat_recv_005_the_hidden_hud_hides_the_closed_chat_and_the_overlay() {

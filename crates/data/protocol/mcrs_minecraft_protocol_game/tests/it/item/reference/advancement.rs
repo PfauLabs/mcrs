@@ -1,4 +1,5 @@
 use crate::item::harness::WireCodec;
+use mcrs_minecraft_item::{ComponentPatch, Template, Text};
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_protocol::{Decode, Encode};
 use mcrs_minecraft_protocol_game::advancement::{
@@ -6,7 +7,6 @@ use mcrs_minecraft_protocol_game::advancement::{
     PositionedAdvancement,
 };
 use mcrs_minecraft_protocol_game::clientbound::ClientboundUpdateAdvancements;
-use mcrs_minecraft_protocol_game::item::{ComponentPatch, Template, Text};
 use mcrs_minecraft_protocol_game::serverbound::{
     SeenAdvancementsAction, ServerboundSeenAdvancements,
 };

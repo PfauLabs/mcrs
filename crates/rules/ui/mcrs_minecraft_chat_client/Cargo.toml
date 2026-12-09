@@ -26,6 +26,8 @@ mcrs_minecraft_command_argument_vanilla.workspace = true
 mcrs_minecraft_item.workspace = true
 mcrs_minecraft_protocol.workspace = true
 mcrs_minecraft_wire.workspace = true
+mcrs_minecraft_text.workspace = true
+mcrs_minecraft_registries.workspace = true
 
 [features]
 default = []

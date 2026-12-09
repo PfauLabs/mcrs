@@ -1,5 +1,5 @@
 use mcrs_minecraft_protocol::{Decode, Encode};
-use mcrs_minecraft_protocol_game::ColumnPos;
+use mcrs_voxel::ColumnPos;
 
 #[test]
 fn column_pos_is_two_big_endian_ints_and_round_trips() {

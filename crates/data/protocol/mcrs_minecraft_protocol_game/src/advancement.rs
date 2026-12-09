@@ -5,7 +5,7 @@ use mcrs_minecraft_registries::{FromWire, Refs, Resolved, Wire, registry_value};
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use serde::{Deserialize, Serialize};
 
-use crate::item::Template;
+use mcrs_minecraft_item::Template;
 use mcrs_minecraft_protocol::{Decode, Encode, Result};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]

@@ -1,4 +1,4 @@
-use mcrs_minecraft_protocol_game::text::{ClickEvent, ItemHover, TextTypes};
+use mcrs_minecraft_text::{ClickEvent, ItemHover, TextTypes};
 
 #[derive(Debug, PartialEq)]
 pub struct StyleClick<'a, I: TextTypes = ItemHover> {

@@ -6,10 +6,9 @@ use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_light_engine::block_light::block_light_registry;
 use mcrs_minecraft_network::client::{ClientConnection, ConnectionEnd, close_connection_later};
 use mcrs_minecraft_protocol::WritePacket;
-use mcrs_minecraft_protocol_game::ColumnPos;
 use mcrs_minecraft_protocol_game::light_codec::ColumnLight;
 use mcrs_minecraft_protocol_game::serverbound::ServerboundChunkBatchReceived;
-use mcrs_voxel::{BlockPos, BlockStateId};
+use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos};
 
 use crate::arrivals::{Arrival, Arrivals};
 use crate::block_prediction::BlockPredictions;

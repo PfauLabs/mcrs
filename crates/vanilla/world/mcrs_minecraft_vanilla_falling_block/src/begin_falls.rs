@@ -5,6 +5,7 @@ use bevy_ecs::system::Commands;
 use bevy_ecs::system::Local;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Single;
+use mcrs_minecraft_core::BlockStateNumber;
 use mcrs_minecraft_engine_block_update::{BlockSetRequest, remove_block};
 use mcrs_minecraft_engine_dimension::{Dimension, EntityBirths};
 use mcrs_minecraft_engine_entity_motion_replication::Appearance;
@@ -16,7 +17,6 @@ use mcrs_minecraft_entity_key::BirthSource;
 use mcrs_minecraft_entity_tick::EntityState;
 use mcrs_minecraft_motion_state::Body;
 use mcrs_minecraft_motion_state::MotionRow;
-use mcrs_minecraft_protocol_game::block::BlockStateNumber;
 use mcrs_minecraft_replication::SpawnLook;
 use mcrs_voxel::BlockPos;
 

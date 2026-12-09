@@ -12,7 +12,7 @@ use mcrs_minecraft_registries::{FromWire, Refs, Resolved, Wire};
 use mcrs_minecraft_wire::{Decode, Encode};
 
 use crate::entity::OptionalUnsignedInt;
-use crate::item::Template;
+use mcrs_minecraft_item::Template;
 use mcrs_minecraft_item::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::wire::nested;

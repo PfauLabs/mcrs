@@ -4,7 +4,7 @@ use mcrs_minecraft_chat_client::ChatScreen;
 use mcrs_minecraft_chat_client::Tag;
 use mcrs_minecraft_command::Source;
 use mcrs_minecraft_game_registries::chat_type::{ChatParameter, ChatType};
-use mcrs_minecraft_item::ItemHoverMap;
+use mcrs_minecraft_item::{ItemHoverMap, Text};
 use mcrs_minecraft_network::client;
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_protocol_game::chat::{CompletionAction, FilterMask};
@@ -13,9 +13,10 @@ use mcrs_minecraft_protocol_game::clientbound::{
     ClientboundDisguisedChat, ClientboundPlayerChat, ClientboundPlayerInfoRemove,
     ClientboundPlayerInfoUpdate, ClientboundSetActionBarText, ClientboundSystemChatPacket,
 };
-use mcrs_minecraft_protocol_game::text::{Color, IntoText, RawText, Text};
+use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_registries::{CurrentRegistries, Registries};
 use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_text::{Color, IntoText, RawText};
 
 use crate::chat::{
     Chat, ChatMessage, CommandTree, CommandWorld, MessageOrigin, OnlinePlayer, OnlinePlayers,
@@ -79,7 +80,7 @@ pub(crate) fn on_suggestions(
     );
 }
 
-pub(crate) fn server_text(raw: &RawText<'_>) -> Option<Text> {
+pub(crate) fn server_text(raw: &RawText<'_>) -> Option<Text<Named>> {
     raw.to_text().ok()?.map(&ItemHoverMap).ok()
 }
 
@@ -119,10 +120,10 @@ pub(crate) fn on_action_bar(
 fn decorate(
     registries: Option<&Registries>,
     chat_type: u32,
-    sender: &Text,
-    target: Option<&Text>,
-    content: Text,
-) -> Text {
+    sender: &Text<Named>,
+    target: Option<&Text<Named>>,
+    content: Text<Named>,
+) -> Text<Named> {
     let Some(decoration) = registries
         .and_then(|registries| registries.registry::<ChatType>())
         .and_then(|registry| registry.values().get(chat_type as usize))
@@ -208,12 +209,12 @@ pub(crate) fn on_player_chat(
     });
 }
 
-fn filtered(body: &str, mask: &FilterMask) -> Text {
+fn filtered(body: &str, mask: &FilterMask) -> Text<Named> {
     let mut text = Text::text("");
     let mut run = String::new();
     let mut hidden_run = false;
     let mut index = 0;
-    let flush = |run: &mut String, hidden: bool, text: &mut Text| {
+    let flush = |run: &mut String, hidden: bool, text: &mut Text<Named>| {
         if run.is_empty() {
             return;
         }
@@ -338,7 +339,7 @@ pub(crate) fn on_player_info_remove(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mcrs_minecraft_protocol_game::text::TextContent;
+    use mcrs_minecraft_text::TextContent;
 
     fn shown(body: &str, hidden: u8) -> String {
         let text = filtered(body, &FilterMask::PartiallyFiltered(vec![hidden]));

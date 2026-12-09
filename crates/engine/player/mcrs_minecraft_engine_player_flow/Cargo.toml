@@ -50,6 +50,7 @@ serde.workspace = true
 thiserror.workspace = true
 time.workspace = true
 tracing.workspace = true
+mcrs_minecraft_item.workspace = true
 
 [dev-dependencies]
 bevy_tasks.workspace = true

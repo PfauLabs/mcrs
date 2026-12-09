@@ -117,10 +117,10 @@ mod tests {
     use super::*;
     use crate::test_session::{FLOOR_TOP, OWN_PLAYER, TestSession, login, receive};
     use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
+    use mcrs_minecraft_entity_attribute::AttributeSnapshot;
     use mcrs_minecraft_protocol::VarInt;
     use mcrs_minecraft_protocol_game::clientbound::{
-        AttributeSnapshot, ClientboundPlayerAbilities, ClientboundSetHealth,
-        ClientboundUpdateAttributes,
+        ClientboundPlayerAbilities, ClientboundSetHealth, ClientboundUpdateAttributes,
     };
 
     fn logged_in(position: DVec3, game_mode: GameMode) -> TestSession {
@@ -258,7 +258,6 @@ mod tests {
         use mcrs_minecraft_core::Look;
         use mcrs_minecraft_pose::Pose;
         use mcrs_minecraft_protocol::Packet;
-        use mcrs_minecraft_protocol_game::ColumnPos;
         use mcrs_minecraft_protocol_game::PositionFlags;
         use mcrs_minecraft_protocol_game::clientbound::{
             ClientboundGameEvent, ClientboundPlayerPosition,
@@ -268,6 +267,7 @@ mod tests {
             ServerboundAcceptTeleportation, ServerboundClientTickEnd, ServerboundMovePlayerPos,
             ServerboundPlayerInput, ServerboundPlayerLoaded,
         };
+        use mcrs_voxel::ColumnPos;
 
         const LEVEL_CHUNKS_LOAD_START: ClientboundGameEvent = ClientboundGameEvent {
             game_event: GameEventKind::LevelChunksLoadStart,

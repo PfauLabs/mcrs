@@ -1,14 +1,14 @@
 use mcrs_minecraft_codec::Bounded;
+use mcrs_minecraft_item::{
+    EnchantmentGlintOverride, ItemComponentValue, ItemStackValue, ItemStackWithSlot,
+};
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_serde::{from_tag, to_nbt_compound};
-use mcrs_minecraft_protocol_game::item::{
-    EnchantmentGlintOverride, ItemComponentValue, ItemStackValue, ItemStackWithSlot,
-};
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 
-type ComponentPatch = mcrs_minecraft_protocol_game::item::ComponentPatch<Named>;
+type ComponentPatch = mcrs_minecraft_item::ComponentPatch<Named>;
 type Slotted = ItemStackWithSlot<Named>;
 
 fn stack(slot: u8, path: &str, count: i32, components: ComponentPatch) -> Slotted {
