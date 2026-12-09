@@ -5680,6 +5680,7 @@ dependencies = [
  "mcrs_command_syntax",
  "mcrs_minecraft_command_tree",
  "mcrs_minecraft_core",
+ "mcrs_minecraft_loot",
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_resource",
  "mcrs_minecraft_snbt",

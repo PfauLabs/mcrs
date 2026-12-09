@@ -1,4 +1,5 @@
 use crate::command_level::CommandLevel;
+use crate::loot_lookup::{LootCheck, LootDefinition, LootFault};
 use glam::DVec3;
 use mcrs_minecraft_core::{Look, LookAnchor};
 use mcrs_minecraft_resource::ResourceLocation;
@@ -30,6 +31,10 @@ pub trait Lookup {
         tag: ResourceLocation<'_>,
         entry: ResourceLocation<'static>,
     ) -> bool;
+
+    fn check_loot(&self, _: LootCheck, _: LootDefinition<'_>) -> Result<(), LootFault> {
+        Ok(())
+    }
 
     fn player_names(&self) -> impl Iterator<Item = &str>;
 

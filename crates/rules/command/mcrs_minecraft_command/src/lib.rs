@@ -1,6 +1,7 @@
 mod command_level;
 mod error;
 mod identifier;
+mod loot_lookup;
 mod packet;
 mod permission;
 mod source;
@@ -14,6 +15,7 @@ pub use identifier::{
     SpannedIdentifier, identifier_matches, prefixed_identifier_matches, read_identifier,
     suggest_prefixed, text_matches,
 };
+pub use loot_lookup::{LootCheck, LootDefinition, LootFault, LootKind};
 pub use packet::{
     PlayerTree, SuggestionEntry, SuggestionReply, WireArgument, player_tree, suggestion_reply,
 };

@@ -1,6 +1,7 @@
 use crate::block::{BlockPredicateArgument, BlockStateArgument};
 use crate::entity::EntityArgument;
 use crate::error::{ArgumentError, CommandSyntaxError};
+use crate::loot_argument::LootArgument;
 use crate::nbt_compound_argument::NbtCompoundArgument;
 use crate::nbt_path_argument::NbtPathArgument;
 use crate::suggested_argument::SuggestedArgument;
@@ -14,7 +15,7 @@ use mcrs_command_reader::{
 };
 use mcrs_command_syntax::{SuggestionBuilder, SyntaxError};
 use mcrs_minecraft_block_key::registry_keys::BLOCK;
-use mcrs_minecraft_command::{PermissionCheck, Source, WireArgument};
+use mcrs_minecraft_command::{LootKind, PermissionCheck, Source, WireArgument};
 use mcrs_minecraft_command_argument::PlayerNameArgument;
 use mcrs_minecraft_command_argument::{
     DimensionArgument, EntityAnchorArgument, GameModeArgument, HeightmapArgument, ResourceArgument,
@@ -27,6 +28,7 @@ use mcrs_minecraft_command_coordinate::{
 };
 use mcrs_minecraft_command_tree::{ArgumentParser, NumberRange, ParserProperties, SuggestionType};
 use mcrs_minecraft_keys::command_argument_type as parser;
+use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_wire::VarInt;
 use std::borrow::Cow;
@@ -66,6 +68,7 @@ pub enum VanillaArgument {
     PlayerName(PlayerNameArgument),
     NbtCompound(NbtCompoundArgument),
     NbtPath(NbtPathArgument),
+    Loot(LootArgument),
 }
 
 macro_rules! variant_conversions {
@@ -120,6 +123,7 @@ variant_conversions! {
     PlayerName(PlayerNameArgument)
     NbtCompound(NbtCompoundArgument)
     NbtPath(NbtPathArgument)
+    Loot(LootArgument)
 }
 
 fn check<S, A: Argument<S>>(
@@ -179,6 +183,7 @@ impl<L: VanillaLookup> ArgumentSet<Source<'_, L>> for VanillaArgument {
             VanillaArgument::PlayerName(argument) => check(argument, input, start, source),
             VanillaArgument::NbtCompound(argument) => check(argument, input, start, source),
             VanillaArgument::NbtPath(argument) => check(argument, input, start, source),
+            VanillaArgument::Loot(argument) => check(argument, input, start, source),
         }
     }
 
@@ -206,6 +211,7 @@ impl<L: VanillaLookup> ArgumentSet<Source<'_, L>> for VanillaArgument {
             VanillaArgument::TimeMarker(argument) => argument.suggest(source, context, builder),
             VanillaArgument::Timeline(argument) => argument.suggest(source, context, builder),
             VanillaArgument::PlayerName(argument) => argument.suggest(source, builder),
+            VanillaArgument::Loot(argument) => argument.suggest(source, builder),
             VanillaArgument::Swizzle(_)
             | VanillaArgument::Integer(_)
             | VanillaArgument::Long(_)
@@ -275,6 +281,7 @@ impl VanillaArgument {
             VanillaArgument::ResourceOrTag(argument) => Some(argument.registry),
             VanillaArgument::Resource(argument) => Some(argument.registry),
             VanillaArgument::Timeline(_) => Some(TimelineArgument::RESOURCE.registry),
+            VanillaArgument::Loot(argument) => Some(argument.kind.registry()),
             VanillaArgument::BlockPredicate(_) | VanillaArgument::BlockState(_) => {
                 Some(BLOCK.location())
             }
@@ -350,6 +357,16 @@ impl VanillaArgument {
                 max: range.max.unwrap_or(i32::MAX),
             }
             .into(),
+            (key, &ParserProperties::ContextKeySet(id)) => {
+                let kind = match key {
+                    key if key == parser::LOOT_TABLE => LootKind::Table,
+                    key if key == parser::LOOT_PREDICATE => LootKind::Predicate,
+                    key if key == parser::LOOT_MODIFIER => LootKind::Modifier,
+                    _ => return None,
+                };
+                let key_set = ContextKeySet::from_protocol_id(u16::try_from(id.0).ok()?)?;
+                LootArgument { kind, key_set }.into()
+            }
             (_, ParserProperties::None) => UNIT_ARGUMENTS
                 .into_iter()
                 .find(|argument| argument.wire().is_ok_and(|wire| wire.id == parser.id))?,
@@ -454,6 +471,15 @@ impl WireArgument for VanillaArgument {
             VanillaArgument::PlayerName(_) => (parser::WORD, ParserProperties::None),
             VanillaArgument::NbtCompound(_) => (parser::NBT_COMPOUND_TAG, ParserProperties::None),
             VanillaArgument::NbtPath(_) => (parser::NBT_PATH, ParserProperties::None),
+            VanillaArgument::Loot(argument) => {
+                let key = match argument.kind {
+                    LootKind::Table => parser::LOOT_TABLE,
+                    LootKind::Predicate => parser::LOOT_PREDICATE,
+                    LootKind::Modifier => parser::LOOT_MODIFIER,
+                };
+                let id = i32::from(argument.key_set.id().number());
+                (key, ParserProperties::ContextKeySet(VarInt(id)))
+            }
         };
         Ok(ArgumentParser {
             id: parser_id(key)?,
@@ -524,6 +550,37 @@ mod tests {
                 i32::try_from(index).ok(),
                 "{entry}"
             );
+        }
+    }
+
+    #[test]
+    fn a_loot_argument_keeps_its_kind_and_key_set_on_the_wire() {
+        let reported = reported();
+        for (kind, key_set, name) in [
+            (
+                LootKind::Table,
+                ContextKeySet::Chest,
+                "minecraft:loot_table",
+            ),
+            (
+                LootKind::Predicate,
+                ContextKeySet::CommandPredicate,
+                "minecraft:loot_predicate",
+            ),
+            (
+                LootKind::Modifier,
+                ContextKeySet::CommandModifier,
+                "minecraft:loot_modifier",
+            ),
+        ] {
+            let argument: VanillaArgument = LootArgument { kind, key_set }.into();
+            let wire = argument.wire().unwrap();
+            assert_eq!(Some(&wire.id.0), reported.get(name), "{name}");
+            assert_eq!(
+                wire.properties,
+                ParserProperties::ContextKeySet(VarInt(i32::from(key_set.id().number())))
+            );
+            assert_eq!(VanillaArgument::from_wire(&wire, |_| None), Some(argument));
         }
     }
 

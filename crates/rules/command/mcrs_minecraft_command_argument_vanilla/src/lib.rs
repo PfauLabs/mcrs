@@ -2,6 +2,7 @@ mod block;
 mod client;
 mod entity;
 mod error;
+mod loot_argument;
 mod nbt_compound_argument;
 mod nbt_path_argument;
 mod pair_list;
@@ -18,6 +19,7 @@ pub use entity::{
     Candidate, EntityArgument, EntityBounds, EntityError, Selector, SelectorKind, Target,
 };
 pub use error::{ArgumentError, CommandSyntaxError};
+pub use loot_argument::{LootArgument, LootError, LootText, LootValue};
 pub use nbt_compound_argument::{NbtCompoundArgument, NbtCompoundText};
 pub use nbt_path_argument::{NbtPathArgument, NbtPathValue};
 pub use suggested_argument::SuggestedArgument;
