@@ -12,7 +12,9 @@ use bevy_ecs::system::SystemParam;
 use bevy_ecs::world::Mut;
 use bevy_utils::Parallel;
 use glam::DVec3;
+use glam::IVec3;
 use mcrs_minecraft_body_grid::BodyGrid;
+use mcrs_minecraft_body_grid::PushRules;
 use mcrs_minecraft_body_grid::grid_row;
 use mcrs_minecraft_body_grid::push_entity;
 use mcrs_minecraft_collision_query::GridRow;
@@ -20,10 +22,20 @@ use mcrs_minecraft_collision_query::NoBodies;
 use mcrs_minecraft_collision_query::Scratch;
 use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_collision_query::View;
+use mcrs_minecraft_collision_world::CollisionSection;
 use mcrs_minecraft_collision_world::CollisionWorld;
 use mcrs_minecraft_collision_world::SectionLookup;
+use mcrs_minecraft_collision_world::SectionMasks;
+use mcrs_minecraft_collision_world::WorldBorder;
 use mcrs_minecraft_collision_world::block_at;
 use mcrs_minecraft_damage::Vitals;
+use mcrs_minecraft_engine_entity_motion_state::GridSlot;
+use mcrs_minecraft_engine_entity_motion_state::MobIntent;
+use mcrs_minecraft_engine_entity_motion_state::MotionHold;
+use mcrs_minecraft_engine_entity_motion_state::MotionId;
+use mcrs_minecraft_engine_entity_motion_state::MotionKind;
+use mcrs_minecraft_engine_entity_motion_state::MotionState;
+use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_entity_key::KeyedStream;
 use mcrs_minecraft_entity_key::TileKey;
 use mcrs_minecraft_entity_tick::BlockAction;
@@ -38,28 +50,27 @@ use mcrs_minecraft_motion_state::CORPSE_REMOVAL_TICKS;
 use mcrs_minecraft_motion_state::Living;
 use mcrs_minecraft_motion_state::MotionRow;
 use mcrs_minecraft_motion_state::MoveInput;
+use mcrs_voxel::BlockStateId;
+use mcrs_voxel::LocalPos;
 use mcrs_voxel::SectionPos;
 
 use crate::CrowdCandidate;
 use crate::CrowdCandidates;
-use crate::Crowding;
 use crate::Expired;
 use crate::Expiry;
 use crate::ExpiryCause;
-use crate::MobIntent;
-use crate::MotionHold;
-use crate::MotionId;
-use crate::MotionKind;
-use crate::MotionState;
-use crate::Movers;
-use crate::StepOutcome;
 use crate::StirredTiles;
-use crate::grid_slot::GridSlot;
+use crate::collect_movers::MoverQueues;
 use crate::living_flags::living_flags;
 use crate::regrids::Regrids;
-use crate::section_cache::SectionCache;
 use crate::tile_edits::SlotChange;
 use crate::tile_edits::TileEdits;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Crowding {
+    pub rules: PushRules,
+    pub damage_type: Option<u32>,
+}
 
 const STILL_INPUT: f64 = 1.0e-7;
 
@@ -85,7 +96,7 @@ pub(crate) struct StepBuffers {
 pub struct MotionStep<'w, 's> {
     stirred: Res<'w, StirredTiles>,
     grid: Res<'w, BodyGrid>,
-    movers: ResMut<'w, Movers>,
+    movers: Res<'w, MoverQueues>,
     crowds: ResMut<'w, CrowdCandidates>,
     expired: ResMut<'w, Expired>,
     regrids: ResMut<'w, Regrids>,
@@ -129,7 +140,7 @@ impl MotionStep<'_, '_> {
             crowding,
             stirred: &self.stirred,
             grid: &self.grid,
-            movers: &self.movers.queues,
+            movers: &self.movers.0,
             crowds: &self.crowds.queues,
             expired: &self.expired.queues,
             regrids: &self.regrids.queues,
@@ -486,4 +497,100 @@ fn loaded<W: CollisionWorld>(world: &W, position: DVec3) -> bool {
         world.section(SectionPos::from(block_at(position))),
         SectionLookup::Unloaded
     )
+}
+
+const WINDOW_SECTIONS: usize = 8;
+
+pub(crate) struct SectionCache<'a, W: CollisionWorld + 'a> {
+    base: &'a W,
+    low: IVec3,
+    high: IVec3,
+    sections: [SectionLookup<W::Section<'a>>; WINDOW_SECTIONS],
+}
+
+pub(crate) enum CachedSection<'s, S> {
+    Cache(&'s S),
+    Base(S),
+}
+
+impl<'a, W: CollisionWorld> SectionCache<'a, W> {
+    pub(crate) fn cover(base: &'a W, position: DVec3) -> Self {
+        let low = SectionPos::from(position - DVec3::new(2.0, 4.0, 2.0)).0;
+        let high = SectionPos::from(position + DVec3::new(2.0, 4.0, 2.0))
+            .0
+            .min(low.saturating_add(IVec3::ONE));
+        let mut cache = Self {
+            base,
+            low,
+            high,
+            sections: [const { SectionLookup::Unloaded }; WINDOW_SECTIONS],
+        };
+        for y in low.y..=high.y {
+            for z in low.z..=high.z {
+                for x in low.x..=high.x {
+                    let at = IVec3::new(x, y, z);
+                    let Some(index) = cache.index(at) else {
+                        continue;
+                    };
+                    if let Some(slot) = cache.sections.get_mut(index) {
+                        *slot = base.section(SectionPos(at));
+                    }
+                }
+            }
+        }
+        cache
+    }
+
+    fn index(&self, at: IVec3) -> Option<usize> {
+        if !(at.cmpge(self.low).all() && at.cmple(self.high).all()) {
+            return None;
+        }
+        let offset = (at - self.low).as_uvec3();
+        usize::try_from(offset.x + 2 * offset.z + 4 * offset.y).ok()
+    }
+}
+
+impl<'a, W: CollisionWorld> CollisionWorld for SectionCache<'a, W> {
+    type Section<'s>
+        = CachedSection<'s, W::Section<'a>>
+    where
+        Self: 's;
+
+    fn section(&self, at: SectionPos) -> SectionLookup<Self::Section<'_>> {
+        let cached = self.index(at.0).and_then(|index| self.sections.get(index));
+        match cached {
+            Some(SectionLookup::Loaded(section)) => {
+                SectionLookup::Loaded(CachedSection::Cache(section))
+            }
+            Some(SectionLookup::Outside) => SectionLookup::Outside,
+            Some(SectionLookup::Unloaded) => SectionLookup::Unloaded,
+            None => match self.base.section(at) {
+                SectionLookup::Loaded(section) => {
+                    SectionLookup::Loaded(CachedSection::Base(section))
+                }
+                SectionLookup::Outside => SectionLookup::Outside,
+                SectionLookup::Unloaded => SectionLookup::Unloaded,
+            },
+        }
+    }
+
+    fn border(&self) -> Option<&WorldBorder> {
+        self.base.border()
+    }
+}
+
+impl<S: CollisionSection> CollisionSection for CachedSection<'_, S> {
+    fn masks(&self) -> Option<&SectionMasks> {
+        match self {
+            Self::Cache(section) => section.masks(),
+            Self::Base(section) => section.masks(),
+        }
+    }
+
+    fn state(&self, at: LocalPos) -> BlockStateId {
+        match self {
+            Self::Cache(section) => section.state(at),
+            Self::Base(section) => section.state(at),
+        }
+    }
 }

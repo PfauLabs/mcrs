@@ -1,5 +1,6 @@
 use glam::DVec3;
-use mcrs_minecraft_engine_entity_motion::{MotionKind, MotionState};
+use mcrs_minecraft_engine_entity_motion_state::MotionKind;
+use mcrs_minecraft_engine_entity_motion_state::MotionState;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_tick::EntityState;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;

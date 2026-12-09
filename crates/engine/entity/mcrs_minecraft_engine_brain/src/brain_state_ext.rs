@@ -1,6 +1,6 @@
 use mcrs_minecraft_brain_stage::PanicCauses;
 use mcrs_minecraft_brain_stage::PlayerTable;
-use mcrs_minecraft_engine_entity_motion::MobIntent;
+use mcrs_minecraft_engine_entity_motion_state::MobIntent;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_tick::EntityState;
 use mcrs_minecraft_mob_control::BodyData;

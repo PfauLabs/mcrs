@@ -10,7 +10,7 @@ use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarge
 use mcrs_minecraft_engine_damage::{DamageSet, PendingHits};
 use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, GameRules};
 use mcrs_minecraft_engine_entity::Transform;
-use mcrs_minecraft_engine_entity_motion::MotionState;
+use mcrs_minecraft_engine_entity_motion_state::MotionState;
 use mcrs_minecraft_engine_host::BirthClockPlugin;
 use mcrs_minecraft_engine_player::PlayerSprinting;
 use mcrs_minecraft_engine_player::player_network_id;

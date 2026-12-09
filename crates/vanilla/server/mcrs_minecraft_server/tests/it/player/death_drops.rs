@@ -9,7 +9,7 @@ use mcrs_minecraft_container_click::{Click, ClickKind, Clicked};
 use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_engine_dimension::GameRules;
-use mcrs_minecraft_engine_entity_motion::MotionId;
+use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_host::ToDim;
 use mcrs_minecraft_engine_inventory_menu::{MenuButtons, MenuCommandsExt, MenuParts, Menus};
 use mcrs_minecraft_engine_item::{Dropped, Slots};

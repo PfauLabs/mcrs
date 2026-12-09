@@ -14,13 +14,13 @@ use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_engine_dimension::{
     CellEntityIds, Dimension, DimensionTypeConfig, EntityIdRange,
 };
-use mcrs_minecraft_engine_entity_motion::MotionHold;
-use mcrs_minecraft_engine_entity_motion::MotionKind;
-use mcrs_minecraft_engine_entity_motion::MotionState;
-use mcrs_minecraft_engine_entity_motion::StepOutcome;
 use mcrs_minecraft_engine_entity_motion_replication::Appearance;
 use mcrs_minecraft_engine_entity_motion_replication::EntityMotionReplicationPlugin;
 use mcrs_minecraft_engine_entity_motion_replication::MotionId;
+use mcrs_minecraft_engine_entity_motion_state::MotionHold;
+use mcrs_minecraft_engine_entity_motion_state::MotionKind;
+use mcrs_minecraft_engine_entity_motion_state::MotionState;
+use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_engine_mob::PhysicsTables;
 use mcrs_minecraft_engine_physics::EntityMotionPlugin;
 use mcrs_minecraft_engine_section::{SectionIndex, SectionStates};

@@ -353,6 +353,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_engine_entity`: The components that the server and the client both hold for an entity: transform, rotation, velocity, the player marker and the dimension change request
 - `mcrs_minecraft_engine_entity_motion`: The motion of the moving entities that are not living, such as items and falling blocks, as Bevy components: one parallel pass with the physics kernel
 - `mcrs_minecraft_engine_entity_motion_replication`: The replication of the moving entities, such as mobs, items and falling blocks: their network ids and their tile events for the muxer
+- `mcrs_minecraft_engine_entity_motion_state`: The motion of a moving entity as other crates read it and write it: the motion components, the step outcome, the grid slot, the movers of a tick and the sets of the motion pass
 - `mcrs_minecraft_engine_entity_visual`: The Bevy side of the entity state that a viewer draws: the tick plugin and its systems, the ticking area, the host entity and the camera mode
 - `mcrs_minecraft_engine_host`: The host of the dimension worlds: dimension cells, the sub-app builder, the roster, join placement, world state, autosave and the host plugins of the shared lists
 - `mcrs_minecraft_engine_inventory_click`: The driver of the Java click kernel over menu entities: the plan of a click against the open menu of a viewer and the drag of each menu

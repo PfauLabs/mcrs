@@ -3,7 +3,7 @@ use bevy_ecs::prelude::{Commands, Entity, IntoScheduleConfigs, Populated, With, 
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_engine_entity::{Player, Transform};
-use mcrs_minecraft_engine_entity_motion::MotionPass;
+use mcrs_minecraft_engine_entity_motion_state::MotionPass;
 use mcrs_minecraft_engine_item::{ItemPlugin, ItemSet};
 use mcrs_minecraft_engine_player::player_network_id;
 use mcrs_minecraft_engine_player::{PlayerBody, PoseSystems};

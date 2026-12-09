@@ -12,6 +12,7 @@ sources:
   - crates/engine/entity/mcrs_minecraft_engine_brain/src/mob_brain_plugin.rs
   - crates/data/storage/mcrs_minecraft_volume/src/lib.rs
   - crates/engine/entity/mcrs_minecraft_engine_entity_motion/src/lib.rs
+  - crates/engine/entity/mcrs_minecraft_engine_entity_motion_state/src/lib.rs
   - docs/physics-architecture.md
   - crates/engine/world/mcrs_minecraft_engine_dimension/src/dimension.rs
   - crates/engine/world/mcrs_minecraft_engine_section/src/section.rs
@@ -72,7 +73,7 @@ The engine dimension view, heights and biomes, snapshots and light, meshing and 
 
 ## Mobs are ECS entities
 
-Mobs, items and falling blocks are Bevy entities. Their motion lives in the components `MotionState`, `MotionKind` and `MotionId` from `mcrs_minecraft_engine_entity_motion`. A mob also has attributes. A mob with an installed, supported brain has the AI component `BrainState`; it is absent when AI is disabled or no brain is available for that type. The motion pass updates their components in parallel against a frozen body grid; [How a tick runs in parallel](/docs/en/concepts/parallel-tick/) explains the order.
+Mobs, items and falling blocks are Bevy entities. Their motion lives in the components `MotionState`, `MotionKind` and `MotionId` from `mcrs_minecraft_engine_entity_motion_state`. A mob also has attributes. A mob with an installed, supported brain has the AI component `BrainState`; it is absent when AI is disabled or no brain is available for that type. The motion pass updates their components in parallel against a frozen body grid; [How a tick runs in parallel](/docs/en/concepts/parallel-tick/) explains the order.
 
 A player is also a Bevy entity, tagged `Player`, with components such as `Transform`, `PlayerGameMode` and `Vitals`. Its movement follows a separate path. The AI player table is built from these components, and `publish_player_tiles` queries them to emit replication events. Body-grid rows and AI table rows are projections used by those consumers. They do not replace the entity or own another copy of its health.
 

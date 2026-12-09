@@ -18,7 +18,7 @@ use mcrs_minecraft_damage::knockback;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, send_own_entity_state};
 use mcrs_minecraft_engine_damage::Damaged;
 use mcrs_minecraft_engine_entity::{Transform, Velocity};
-use mcrs_minecraft_engine_entity_motion::MotionState;
+use mcrs_minecraft_engine_entity_motion_state::MotionState;
 use mcrs_minecraft_engine_mob::EntityWrite;
 use mcrs_minecraft_engine_mob::EntityWrites;
 use mcrs_minecraft_engine_mob::Mob;

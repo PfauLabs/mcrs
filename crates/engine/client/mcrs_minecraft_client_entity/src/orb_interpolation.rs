@@ -1,6 +1,6 @@
 use bevy_ecs::prelude::*;
 use glam::DVec3;
-use mcrs_minecraft_engine_entity_motion::MotionState;
+use mcrs_minecraft_engine_entity_motion_state::MotionState;
 use mcrs_minecraft_entity_visual::{Age, Motion, Placement, Rotation};
 use mcrs_minecraft_trig::wrap_degrees_f64;
 

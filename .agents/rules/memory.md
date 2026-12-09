@@ -6,6 +6,7 @@ paths:
   - "crates/data/storage/mcrs_minecraft_scheduled_tick/**"
   - "crates/data/block/mcrs_minecraft_block/**"
   - "crates/engine/entity/mcrs_minecraft_engine_entity_motion/**"
+  - "crates/engine/entity/mcrs_minecraft_engine_entity_motion_state/**"
   - "crates/rules/world/mcrs_minecraft_light_engine/**"
   - "crates/data/storage/mcrs_minecraft_heightmap/**"
   - "crates/data/storage/mcrs_minecraft_anvil/**"

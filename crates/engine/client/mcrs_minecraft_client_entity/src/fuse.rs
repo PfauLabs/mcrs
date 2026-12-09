@@ -1,5 +1,5 @@
 use bevy_ecs::prelude::*;
-use mcrs_minecraft_engine_entity_motion::StepOutcome;
+use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 
 use crate::motion_tick::MotionTick;
 

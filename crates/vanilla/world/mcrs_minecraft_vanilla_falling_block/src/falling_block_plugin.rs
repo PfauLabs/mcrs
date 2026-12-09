@@ -12,7 +12,7 @@ use bevy_ecs::system::Res;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_engine_block_update::BlockSetRequest;
 use mcrs_minecraft_engine_bus::ColumnChange;
-use mcrs_minecraft_engine_entity_motion::MotionPass;
+use mcrs_minecraft_engine_entity_motion_state::MotionPass;
 use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_falling_block::PackConcretePairs;
 use mcrs_minecraft_falling_block::Settings;

@@ -5,13 +5,17 @@ use bevy_ecs::resource::Resource;
 use bevy_utils::Parallel;
 use mcrs_minecraft_entity_key::EntityUuid;
 
-use crate::ExpiryCause;
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Expiry {
     pub entity: Entity,
     pub key: EntityUuid,
     pub cause: ExpiryCause,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ExpiryCause {
+    Lifetime,
+    Death,
 }
 
 #[derive(Resource, Default)]

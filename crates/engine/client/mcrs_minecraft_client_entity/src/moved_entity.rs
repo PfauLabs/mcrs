@@ -1,7 +1,7 @@
 use bevy_ecs::change_detection::{DetectChangesMut, Mut};
 use bevy_ecs::query::QueryData;
 use glam::DVec3;
-use mcrs_minecraft_engine_entity_motion::MotionState;
+use mcrs_minecraft_engine_entity_motion_state::MotionState;
 use mcrs_minecraft_entity_visual::{ClientEntity, Motion, PacketPath, Placement, Rotation};
 
 use crate::orb_interpolation::OrbInterpolation;

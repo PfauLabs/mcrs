@@ -7,7 +7,7 @@ use bevy_ecs::schedule::common_conditions::resource_exists;
 use bevy_ecs::schedule::common_conditions::resource_exists_and_changed;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_engine_damage::DamageSet;
-use mcrs_minecraft_engine_entity_motion::MotionPass;
+use mcrs_minecraft_engine_entity_motion_state::MotionPass;
 use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_registries::CurrentRegistries;
 

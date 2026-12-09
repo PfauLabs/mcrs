@@ -8,7 +8,7 @@ use bevy_time::TimeUpdateStrategy;
 use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_engine_bus::{ColumnChange, GameTime, PacketPayload};
 use mcrs_minecraft_engine_dimension::Dimension;
-use mcrs_minecraft_engine_entity_motion::MotionState;
+use mcrs_minecraft_engine_entity_motion_state::MotionState;
 use mcrs_minecraft_engine_host::{
     AutosaveCadence, AutosavePlugin, GamePauseHostPlugin, ServerStateHostPlugin, ToDim,
     WorldClockHostPlugin,

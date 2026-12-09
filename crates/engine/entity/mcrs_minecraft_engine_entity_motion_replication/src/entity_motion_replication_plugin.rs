@@ -8,7 +8,7 @@ use bevy_ecs::schedule::common_conditions::on_message;
 use bevy_ecs::schedule::common_conditions::resource_exists;
 use mcrs_minecraft_engine_damage::Damaged;
 use mcrs_minecraft_engine_dimension::CellEntityIds;
-use mcrs_minecraft_engine_entity_motion::MotionRelease;
+use mcrs_minecraft_engine_entity_motion_state::MotionRelease;
 use mcrs_minecraft_engine_mob::MobChanges;
 use mcrs_minecraft_engine_mob::MobPublish;
 use mcrs_minecraft_engine_mob_attributes::AttributeChanged;

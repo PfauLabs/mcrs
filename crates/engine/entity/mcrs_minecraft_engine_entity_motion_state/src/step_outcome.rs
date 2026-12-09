@@ -6,7 +6,7 @@ use mcrs_minecraft_entity_tick::TickOutcome;
 pub struct StepOutcome {
     pub start: DVec3,
     pub kernel: TickOutcome,
-    pub(crate) stepped_at: Option<u64>,
+    pub stepped_at: Option<u64>,
 }
 
 impl StepOutcome {

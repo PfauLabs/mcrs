@@ -26,7 +26,7 @@ mcrs_minecraft_mob_view.workspace = true
 mcrs_minecraft_damage = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_player.workspace = true
 mcrs_minecraft_engine_damage.workspace = true
-mcrs_minecraft_engine_entity_motion.workspace = true
+mcrs_minecraft_engine_entity_motion_state.workspace = true
 mcrs_minecraft_entity.workspace = true
 mcrs_minecraft_engine_mob.workspace = true
 mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
