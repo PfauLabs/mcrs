@@ -4,13 +4,12 @@ use std::ops::ControlFlow;
 use mcrs_minecraft_chunk::PalettedContainer;
 use mcrs_voxel::{BlockPos, BlockStateId, BoundingBox, SectionPos};
 
-use crate::access::{Access, Denied, Unavailable, Volume};
-use crate::access::{section_inside, section_meets};
-use crate::block::{BlockVolume, BlockVolumeMut};
-use crate::bounds::SectionBox;
-use crate::bounds::VisitOrder;
+use mcrs_minecraft_volume::{
+    Access, BlockVolume, BlockVolumeMut, Denied, Missing, SectionBox, SectionVolume, Unavailable,
+    VisitOptions, VisitOrder, Volume,
+};
+
 use crate::paletted::{Container, PalettedSection, PalettedSectionMut};
-use crate::visit::{Missing, SectionVolume, VisitOptions, walk};
 
 type Key = (i32, i32, i32);
 
@@ -44,7 +43,7 @@ impl SparseVolume {
     }
 
     pub fn insert(&mut self, at: SectionPos, state: BlockStateId) -> bool {
-        if !section_inside(self.bounds, at) {
+        if !at.is_inside(self.bounds) {
             return false;
         }
         self.sections
@@ -71,7 +70,7 @@ impl Volume for SparseVolume {
     }
 
     fn access(&self, section: SectionPos) -> Access {
-        if !section_meets(self.bounds, section) {
+        if !section.intersects(self.bounds) {
             Access::Outside
         } else if self.sections.contains_key(&key(section)) {
             Access::Write
@@ -87,7 +86,7 @@ impl BlockVolume for SparseVolume {
     fn section(&self, at: SectionPos) -> Result<PalettedSection<'_>, Unavailable> {
         match self.sections.get(&key(at)) {
             Some(section) => Ok(PalettedSection(section)),
-            None if section_meets(self.bounds, at) => Err(Unavailable::Unloaded),
+            None if at.intersects(self.bounds) => Err(Unavailable::Unloaded),
             None => Err(Unavailable::Outside),
         }
     }
@@ -97,7 +96,7 @@ impl BlockVolumeMut for SparseVolume {
     type SectionMut<'a> = PalettedSectionMut<'a>;
 
     fn section_mut(&mut self, at: SectionPos) -> Result<PalettedSectionMut<'_>, Denied> {
-        let why = if section_meets(self.bounds, at) {
+        let why = if at.intersects(self.bounds) {
             Denied::Unloaded
         } else {
             Denied::Outside
@@ -120,7 +119,7 @@ impl SectionVolume for SparseVolume {
         F: FnMut(SectionPos, Result<PalettedSection<'_>, Unavailable>) -> ControlFlow<B>,
     {
         if options.missing == Missing::Report || options.order == VisitOrder::ColumnMajor {
-            return walk(self, area, options, f);
+            return area.visit(self, options, f);
         }
         if area.is_empty() {
             return ControlFlow::Continue(());

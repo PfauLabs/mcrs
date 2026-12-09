@@ -1,5 +1,5 @@
 use crate::scalar::GameTick;
-use mcrs_minecraft_volume::{Kinds, TickUrgency};
+use mcrs_minecraft_scheduled_tick::{Kinds, TickUrgency};
 use mcrs_voxel::BlockPos;
 
 pub trait StepSchedule<K: Kinds> {

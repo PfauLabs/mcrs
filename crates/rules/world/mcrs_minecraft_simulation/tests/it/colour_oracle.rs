@@ -3,13 +3,14 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use crate::probe::{AIR, Host, ProbeBlock, ProbeFacts, ProbeFluid, ProbeKinds, STATES, section};
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_random::{Random, shuffle};
+use mcrs_minecraft_scheduled_tick::TickUrgency;
 use mcrs_minecraft_simulation::{
     BlockBehaviour, BlockEvent, BlockFacts, BlockShard, BlockUpdateFlags, BlockWrite, Env,
     Footprints, GameTick, KernelConfig, PartitionKind, Phase, PhaseInput, RandomPicks,
     RandomTickTable, RandomTicks, SemanticOrder, Serial, ShardId, Spread, StepAt, StepBlocks,
     StepOutput, StepSchedule, StepUpdates, StepWrites, StreamSeed, TileRun, TileScratch, step,
 };
-use mcrs_minecraft_volume::{BlockVolume, PaletteBuffer, SectionBlocks, TickUrgency};
+use mcrs_minecraft_volume::{BlockVolume, PaletteBuffer, SectionBlocks};
 use mcrs_voxel::{BlockPos, BlockStateId, LocalPos, SectionPos};
 use proptest::prelude::*;
 

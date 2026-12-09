@@ -12,7 +12,7 @@ use crate::scalar::GameTick;
 use crate::shard::{BlockShard, Env};
 use crate::stream::StreamKey;
 use crate::tile_task::{Spread, TileTask};
-use mcrs_minecraft_volume::Kinds;
+use mcrs_minecraft_scheduled_tick::Kinds;
 
 pub struct TileScratch<K: Kinds> {
     tasks: Vec<TileTask<K>>,

@@ -6,6 +6,7 @@ use mcrs_minecraft_engine_world::palette::{ChunkBlocks, SectionStates};
 use mcrs_minecraft_engine_world::world::storage::random_listing::RandomListing;
 use mcrs_minecraft_engine_world::world::storage::random_ticks::RandomTickIndex;
 use mcrs_minecraft_random::legacy::LegacyRandom;
+use mcrs_minecraft_scheduled_tick::Kinds;
 use mcrs_minecraft_simulation::{
     BlockBehaviour, BlockFacts, BlockShard, Env, Footprints, GameTick, KernelConfig, PartitionKind,
     RandomPicks, RandomTickTable, RandomTicks, SectionProperties, SemanticOrder, Serial, ShardId,
@@ -13,9 +14,9 @@ use mcrs_minecraft_simulation::{
     TileRun, TileScratch, random_step,
 };
 use mcrs_minecraft_volume::{
-    Access, BlockVolume, BlockVolumeMut, Denied, Kinds, PalettedSection, PalettedSectionMut,
-    SectionBlocksMut, Unavailable, Volume,
+    Access, BlockVolume, BlockVolumeMut, Denied, SectionBlocksMut, Unavailable, Volume,
 };
+use mcrs_minecraft_volume_paletted::{PalettedSection, PalettedSectionMut};
 use mcrs_voxel::{BlockPos, BlockStateId, BoundingBox, LocalPos, SectionPos};
 
 const TICKING_PER_SECTION: usize = 120;

@@ -2,6 +2,8 @@
 paths:
   - "crates/data/storage/mcrs_minecraft_chunk/**"
   - "crates/data/storage/mcrs_minecraft_volume/**"
+  - "crates/data/storage/mcrs_minecraft_volume_paletted/**"
+  - "crates/data/storage/mcrs_minecraft_scheduled_tick/**"
   - "crates/data/block/mcrs_minecraft_block/**"
   - "crates/engine/entity/mcrs_minecraft_engine_entity_motion/**"
   - "crates/rules/world/mcrs_minecraft_light_engine/**"

@@ -165,6 +165,11 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_value_provider`: Int, float and height providers and their codecs
 - `mcrs_minecraft_value_provider_key`: The keys of the int, float and height provider type registries
 
+### volume
+
+- `mcrs_minecraft_volume`: One block access API over every store of world data: bounds, per-section access, section handles and cursors
+- `mcrs_minecraft_volume_paletted`: Block volumes over paletted section containers: the paletted section views, a shared snapshot and a sparse writable store
+
 ### worldgen
 
 - `mcrs_minecraft_worldgen_blueprint`: The notation that writes a structure template in code
@@ -206,10 +211,10 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_protocol_game`: The play-state packets of Minecraft: Java Edition that carry game data: chunks, entities, items, recipes and chat
 - `mcrs_minecraft_resource_pack`: The files of a resource pack, its PNG decoder and the missing texture, with no Bevy
 - `mcrs_minecraft_save`: The files of a world save other than its regions: the level, its world generation settings and each player's file
+- `mcrs_minecraft_scheduled_tick`: Scheduled block and fluid ticks: tick kinds, urgency, pending ticks and the scheduling view over a volume
 - `mcrs_minecraft_static_registry`: The StaticEntry trait and the helpers that number the entries of a static registry by protocol id
 - `mcrs_minecraft_structure_piece`: The saved form of a structure piece: the piece tags of the chunk record, their registry of piece types and its keys
 - `mcrs_minecraft_trim`: The values of the trim material and trim pattern registries
-- `mcrs_minecraft_volume`: One block access API over every store of world data: bounds, per-section access, section handles and cursors
 
 ## rules
 

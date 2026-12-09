@@ -93,25 +93,3 @@ pub trait Volume {
 pub(crate) fn within(bounds: BoundingBox, pos: BlockPos) -> bool {
     (bounds.min.cmple(*pos) & pos.cmple(*bounds.max)).all()
 }
-
-pub(crate) fn section_meets(bounds: BoundingBox, at: SectionPos) -> bool {
-    section_axes(bounds, at, |first, last, lo, hi| first <= hi && last >= lo)
-}
-
-pub(crate) fn section_inside(bounds: BoundingBox, at: SectionPos) -> bool {
-    section_axes(bounds, at, |first, last, lo, hi| first >= lo && last <= hi)
-}
-
-fn section_axes<T>(bounds: BoundingBox, at: SectionPos, test: T) -> bool
-where
-    T: Fn(i64, i64, i64, i64) -> bool,
-{
-    let axis = |section: i32, lo: i32, hi: i32| {
-        let first = i64::from(section).wrapping_mul(SectionPos::SIZE as i64);
-        let last = first.wrapping_add(SectionPos::MASK as i64);
-        lo <= hi && test(first, last, i64::from(lo), i64::from(hi))
-    };
-    axis(at.x, bounds.min.x, bounds.max.x)
-        && axis(at.y, bounds.min.y, bounds.max.y)
-        && axis(at.z, bounds.min.z, bounds.max.z)
-}

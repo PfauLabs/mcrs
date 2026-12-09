@@ -3,7 +3,7 @@ use crate::section::{SectionOrder, bytes, section_at, section_order};
 use crate::sequence::{SubTick, TickKey};
 use crate::tick_queue::{Collected, TickQueue};
 use mcrs_minecraft_core::Direction;
-use mcrs_minecraft_volume::{TickKind, TickUrgency};
+use mcrs_minecraft_scheduled_tick::{TickKind, TickUrgency};
 use mcrs_voxel::SectionPos;
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;

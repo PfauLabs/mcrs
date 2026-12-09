@@ -3,11 +3,11 @@ use std::sync::Arc;
 use mcrs_minecraft_chunk::VoxelPalette;
 use mcrs_voxel::{BlockPos, BlockStateId, BoundingBox, SectionPos};
 
-use crate::access::{Access, Unavailable, Volume};
-use crate::block::BlockVolume;
-use crate::bounds::{ColumnLayout, SectionBox, VisitOrder};
+use mcrs_minecraft_volume::{
+    Access, BlockVolume, ColumnLayout, SectionBox, SectionVolume, Unavailable, VisitOrder, Volume,
+};
+
 use crate::paletted::PalettedSection;
-use crate::visit::SectionVolume;
 
 pub type SharedSection = Arc<VoxelPalette<BlockStateId, { SectionPos::SIZE }>>;
 

@@ -3,7 +3,7 @@ use crate::event_queue::BlockEvent;
 use crate::scalar::{GameTick, ShardId};
 use crate::sequence::SubTick;
 use mcrs_minecraft_core::Direction;
-use mcrs_minecraft_volume::{Kinds, TickUrgency};
+use mcrs_minecraft_scheduled_tick::{Kinds, TickUrgency};
 use mcrs_voxel::{BlockPos, BlockStateId, SectionPos};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]

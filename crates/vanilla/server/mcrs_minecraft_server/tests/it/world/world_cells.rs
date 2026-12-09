@@ -46,11 +46,11 @@ use mcrs_minecraft_protocol_game::serverbound::{ServerboundChatCommand, Serverbo
 use mcrs_minecraft_protocol_game::text::Text;
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_resource_id::Id;
+use mcrs_minecraft_scheduled_tick::TickUrgency;
 use mcrs_minecraft_simulation::{
     BlockBehaviour, BlockUpdateFlags, RandomTicks, StepBlocks, StepSchedule, StepUpdates,
     StepWrites,
 };
-use mcrs_minecraft_volume::TickUrgency;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, LocalPos, SectionPos};
 
 use crate::host_app::{self, Arrival, PlayServer, label_of, replicated, sent_to};

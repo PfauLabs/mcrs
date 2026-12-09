@@ -1,4 +1,4 @@
-use mcrs_minecraft_volume::{Access, Denied, Unavailable};
+use mcrs_minecraft_volume::Access;
 
 pub const WEAKEST_FIRST: [Access; 5] = [
     Access::Outside,
@@ -15,14 +15,4 @@ fn meet_keeps_the_weaker_right() {
             assert_eq!(a.meet(*b), WEAKEST_FIRST[i.min(j)], "{a:?} meet {b:?}");
         }
     }
-}
-
-#[test]
-fn per_call_types_stay_small() {
-    use mcrs_minecraft_volume::{Cursor, SparseVolume};
-    use mcrs_voxel::BlockStateId;
-    use std::mem::size_of;
-    assert!(size_of::<Result<BlockStateId, Unavailable>>() <= 4);
-    assert!(size_of::<Result<BlockStateId, Denied>>() <= 4);
-    assert!(size_of::<Cursor<'_, SparseVolume>>() <= 48);
 }

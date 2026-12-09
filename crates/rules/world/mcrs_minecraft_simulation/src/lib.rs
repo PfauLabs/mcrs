@@ -83,7 +83,7 @@ bitflags::bitflags! {
 mod tests {
     use crate::tick_queue::{QueuedTick, SectionQueue};
     use crate::{BlockWrite, Collected, Message, QueuedEvent, UpdateRequest};
-    use mcrs_minecraft_volume::Kinds;
+    use mcrs_minecraft_scheduled_tick::Kinds;
 
     #[derive(Clone, Copy, PartialEq, Eq, Debug)]
     struct Narrow;

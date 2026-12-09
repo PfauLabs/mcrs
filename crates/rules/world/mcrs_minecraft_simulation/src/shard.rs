@@ -8,7 +8,8 @@ use crate::precipitation::PrecipitationHit;
 use crate::scalar::{GameTick, ShardId};
 use crate::sequence::SequenceClock;
 use crate::tick_queue::{Collected, TickQueue};
-use mcrs_minecraft_volume::{Kinds, PaletteBuffer};
+use mcrs_minecraft_scheduled_tick::Kinds;
+use mcrs_minecraft_volume::PaletteBuffer;
 use mcrs_voxel::BlockPos;
 use rustc_hash::FxHashSet;
 

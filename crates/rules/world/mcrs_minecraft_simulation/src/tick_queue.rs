@@ -1,7 +1,7 @@
 use crate::scalar::GameTick;
 use crate::section::{SectionOrder, block_pos, bytes, section_at, section_order, table_bytes};
 use crate::sequence::{SubTick, TickKey};
-use mcrs_minecraft_volume::{TickKind, TickUrgency};
+use mcrs_minecraft_scheduled_tick::{TickKind, TickUrgency};
 use mcrs_voxel::{BlockPos, LocalPos, SectionPos};
 use rustc_hash::FxHashMap;
 use std::cmp::{Ordering, Reverse};

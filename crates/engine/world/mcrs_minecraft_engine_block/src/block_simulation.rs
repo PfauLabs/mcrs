@@ -31,6 +31,7 @@ use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_game::clientbound::ClientboundBlockEvent;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_resource_id::Id;
+use mcrs_minecraft_scheduled_tick::TickKind;
 use mcrs_minecraft_simulation::{
     BlockBehaviour, BlockEvent, BlockShard, BlockUpdateFlags, BlockWrite, ChainLedger, ChainOrigin,
     Destroyed, Env, Footprints, GameTick, KernelConfig, Message, MessageBody, PartitionKind, Phase,
@@ -38,7 +39,8 @@ use mcrs_minecraft_simulation::{
     Serial, ShardId, SimulatedSections, Spread, StepAt, StepOutput, StreamSeed, SubTick, TickQueue,
     TileRun, TileScratch, VanillaOrder,
 };
-use mcrs_minecraft_volume::{BlockVolume, PalettedSection, TickKind};
+use mcrs_minecraft_volume::BlockVolume;
+use mcrs_minecraft_volume_paletted::PalettedSection;
 use mcrs_voxel::{BlockPos, ColumnPos, SectionPos};
 use rustc_hash::FxHashSet;
 
@@ -857,8 +859,8 @@ fn cell_write(request: &BlockSetRequest) -> CellBlockWrite {
 mod tests {
     use super::*;
     use mcrs_minecraft_block_key::block_keys::Block;
+    use mcrs_minecraft_scheduled_tick::TickUrgency;
     use mcrs_minecraft_simulation::{PositionedTick, SubTick, TickKey};
-    use mcrs_minecraft_volume::TickUrgency;
     use mcrs_voxel::BlockPos;
 
     #[test]

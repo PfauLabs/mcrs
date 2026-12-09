@@ -6,7 +6,7 @@ use crate::step_updates::StepUpdates;
 use crate::step_writes::StepWrites;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_random::legacy::LegacyRandom;
-use mcrs_minecraft_volume::Kinds;
+use mcrs_minecraft_scheduled_tick::Kinds;
 use mcrs_voxel::{BlockPos, BlockStateId};
 
 pub trait BlockFacts<K: Kinds> {

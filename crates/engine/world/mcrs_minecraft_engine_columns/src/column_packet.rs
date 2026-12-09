@@ -12,7 +12,8 @@ use mcrs_minecraft_protocol_game::chunk::{
 use mcrs_minecraft_protocol_game::clientbound::ClientboundLevelChunkWithLight;
 use mcrs_minecraft_protocol_game::section::{biome_direct_bits, block_direct_bits};
 use mcrs_minecraft_registries::CurrentRegistries;
-use mcrs_minecraft_volume::{PaletteBuffer, PalettedSection, SectionBlocks};
+use mcrs_minecraft_volume::{PaletteBuffer, SectionBlocks};
+use mcrs_minecraft_volume_paletted::PalettedSection;
 use mcrs_voxel::BlockStateId;
 use tracing::warn;
 

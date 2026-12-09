@@ -1,5 +1,5 @@
 use crate::scalar::GameTick;
-use mcrs_minecraft_volume::TickUrgency;
+use mcrs_minecraft_scheduled_tick::TickUrgency;
 
 const COUNTER_BITS: u32 = 23;
 const COUNTER_MAX: u32 = 0x7F_FFFF;

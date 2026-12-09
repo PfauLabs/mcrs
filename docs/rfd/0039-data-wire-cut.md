@@ -35,7 +35,7 @@ dev-dependencies.
 | Crate | Directory | Entries | Above | Manifests |
 |---|---|---|---|---|
 | `nbt` | `crates/wire` | 21 | 164 | 60 |
-| `volume` | `crates/data/world` | 21 | 71 | 26 |
+| `volume` | `crates/data/storage` | 21 | 71 | 26 |
 | `keys` | `crates/data/registry` | 21 | 68 | 9 |
 | `environment` | `crates/data/world` | 17 | 59 | 16 |
 | `game_registries` | `crates/data/registry` | 24 | 50 | 48 |
@@ -191,7 +191,12 @@ files. No other file names these three. 24 crates name `clientbound`, and 17 nam
 
 ## Determination
 
-None. Each point of section "Proposal" is proposed. Section "Open questions" lists the points
+The maintainer decided open question 2: `SparseVolume` stays. It is the one writable store of
+paletted sections with absent sections. `BoxVolume` is dense, and `Snapshot` is read-only. A bot
+world, a viewer and a test host need this store, so it is a library type. It moves to
+`volume_paletted`.
+
+Each other point of section "Proposal" is proposed. Section "Open questions" lists the points
 that need a decision of the maintainer.
 
 ## Proposal
@@ -225,11 +230,13 @@ that need a decision of the maintainer.
 | `volume_paletted`, `scheduled_tick` | `light_engine` builds `volume_paletted` without `scheduled_tick` | measured before the cut |
 
 `volume_paletted` also passes the own-dependency test: `volume` loses the dependency `chunk`.
-Whether the tree of `mesh` loses `chunk` is predicted, not measured.
+After step 3, the stand-alone tree of `mesh` holds no `chunk`.
 
-The cut makes three functions public: `section_inside`, `section_meets` and `walk`. Only
-`sparse.rs` needs them from outside `volume`. If the maintainer removes `SparseVolume`, no item
-becomes public and `volume_paletted` has 3 entries.
+`sparse.rs` uses three crate-private functions of `volume`. The cut makes each of them a public
+method of the type that it tests: `SectionPos::intersects` and `SectionPos::is_inside` take a
+`BoundingBox`, and `SectionBox::visit` walks a volume. No function becomes public as a free
+function. `paletted.rs` also needs the two constructors of `Palette`: `Palette::uniform` and
+`Palette::listed` become public.
 
 RFD 14 names the sub-group directory `crates/data/storage` for `chunk`, `volume`, `heightmap`,
 `anvil` and `save`. The first step of the migration makes it, because `crates/data/world` is
@@ -476,7 +483,7 @@ user. Steps 4 and 7 never run together.
 ## Open questions
 
 1. `keys`: constant name lists in the catalog (proposed), or `Names::Reported`?
-2. `volume`: does `SparseVolume` stay? It has no production user.
+2. `volume`: does `SparseVolume` stay? Decided: it stays (section "Determination").
 3. `nbt`: does the NBT form of a text component leave `text`? This decides whether `nbt` has a
    cut. Does #707 wait for the RFD of `nbt`?
 4. `anvil`: is a store of entity records or of point records planned? It is the witness of the
@@ -514,3 +521,5 @@ The review pass of RFD 1 did not run. No objection is recorded.
 
 2026-12-09: first text. The author measured the facts at commit `a8f72dfd5`. No determination
 exists.
+
+2026-12-09: the maintainer decided open question 2. `SparseVolume` stays. Step 3 is done.

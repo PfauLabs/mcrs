@@ -1,8 +1,8 @@
+use mcrs_minecraft_scheduled_tick::TickUrgency;
 use mcrs_minecraft_simulation::{
     CollectScratch, Collected, GameTick, OrderingPolicy, PositionedTick, Queued, SavedTick,
     SemanticOrder, SubTick, TickKey, TickQueue, VanillaOrder,
 };
-use mcrs_minecraft_volume::TickUrgency;
 use mcrs_voxel::{BlockPos, SectionPos};
 
 pub(crate) const BUDGET: u32 = 65_536;

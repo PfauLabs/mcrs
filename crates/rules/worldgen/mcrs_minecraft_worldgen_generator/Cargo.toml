@@ -34,6 +34,7 @@ mcrs_minecraft_core.workspace = true
 mcrs_minecraft_nbt.workspace = true
 mcrs_minecraft_random.workspace = true
 mcrs_minecraft_volume.workspace = true
+mcrs_minecraft_scheduled_tick.workspace = true
 mcrs_minecraft_registries.workspace = true
 mcrs_minecraft_game_registries.workspace = true
 mcrs_minecraft_worldgen = { workspace = true, features = ["fast"] }

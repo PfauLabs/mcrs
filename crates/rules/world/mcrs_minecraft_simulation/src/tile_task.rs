@@ -15,7 +15,7 @@ use crate::region::{Region, colour};
 use crate::scalar::GameTick;
 use crate::shard::{BlockShard, Env};
 use mcrs_minecraft_random::legacy::LegacyRandom;
-use mcrs_minecraft_volume::Kinds;
+use mcrs_minecraft_scheduled_tick::Kinds;
 use mcrs_voxel::{BlockPos, ColumnPos, SectionPos};
 
 pub trait Spread {

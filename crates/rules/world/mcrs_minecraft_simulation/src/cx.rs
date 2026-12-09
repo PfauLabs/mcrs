@@ -11,7 +11,8 @@ use crate::scalar::{GameTick, ShardId};
 use crate::sequence::{SubTick, TickKey};
 use crate::shard::{BlockShard, Env, KernelConfig};
 use crate::tick_queue::PositionedTick;
-use mcrs_minecraft_volume::{Access, Kinds, TickUrgency, Unavailable};
+use mcrs_minecraft_scheduled_tick::{Kinds, TickUrgency};
+use mcrs_minecraft_volume::{Access, Unavailable};
 use mcrs_voxel::{BlockPos, BlockStateId, SectionPos};
 
 #[derive(Clone, Copy, PartialEq, Eq)]

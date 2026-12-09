@@ -23,23 +23,20 @@ pub trait SectionVolume: BlockVolume {
     where
         F: FnMut(SectionPos, Result<Self::Section<'_>, Unavailable>) -> ControlFlow<B>,
     {
-        walk(self, area, options, f)
+        area.visit(self, options, f)
     }
 }
 
-pub(crate) fn walk<V, B, F>(
-    volume: &V,
-    area: SectionBox,
-    options: VisitOptions,
-    mut f: F,
-) -> ControlFlow<B>
-where
-    V: BlockVolume + ?Sized,
-    F: FnMut(SectionPos, Result<V::Section<'_>, Unavailable>) -> ControlFlow<B>,
-{
-    let mut visit = |at: SectionPos| match volume.section(at) {
-        Err(_) if options.missing == Missing::Skip => ControlFlow::Continue(()),
-        section => f(at, section),
-    };
-    area.iter(options.order).try_for_each(&mut visit)
+impl SectionBox {
+    pub fn visit<V, B, F>(&self, volume: &V, options: VisitOptions, mut f: F) -> ControlFlow<B>
+    where
+        V: BlockVolume + ?Sized,
+        F: FnMut(SectionPos, Result<V::Section<'_>, Unavailable>) -> ControlFlow<B>,
+    {
+        let mut visit = |at: SectionPos| match volume.section(at) {
+            Err(_) if options.missing == Missing::Skip => ControlFlow::Continue(()),
+            section => f(at, section),
+        };
+        self.iter(options.order).try_for_each(&mut visit)
+    }
 }

@@ -56,6 +56,30 @@ impl SectionPos {
             max: (*min + IVec3::splat(Self::MASK as i32)).into(),
         }
     }
+
+    #[must_use]
+    pub fn intersects(self, bounds: BoundingBox) -> bool {
+        self.axes_against(bounds, |first, last, lo, hi| first <= hi && last >= lo)
+    }
+
+    #[must_use]
+    pub fn is_inside(self, bounds: BoundingBox) -> bool {
+        self.axes_against(bounds, |first, last, lo, hi| first >= lo && last <= hi)
+    }
+
+    fn axes_against<T>(self, bounds: BoundingBox, test: T) -> bool
+    where
+        T: Fn(i64, i64, i64, i64) -> bool,
+    {
+        let axis = |section: i32, lo: i32, hi: i32| {
+            let first = i64::from(section).wrapping_mul(Self::SIZE as i64);
+            let last = first.wrapping_add(Self::MASK as i64);
+            lo <= hi && test(first, last, i64::from(lo), i64::from(hi))
+        };
+        axis(self.x, bounds.min.x, bounds.max.x)
+            && axis(self.y, bounds.min.y, bounds.max.y)
+            && axis(self.z, bounds.min.z, bounds.max.z)
+    }
 }
 
 impl Hash for SectionPos {

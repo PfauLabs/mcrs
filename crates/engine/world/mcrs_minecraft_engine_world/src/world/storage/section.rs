@@ -6,7 +6,7 @@ use crate::world::storage::section_stage::SectionStage;
 use bevy_ecs::prelude::{Bundle, Component, Entity};
 use mcrs_minecraft_engine_dimension::InDimension;
 use mcrs_minecraft_simulation::TickingSectionMut;
-use mcrs_minecraft_volume::{PalettedSection, PalettedSectionMut};
+use mcrs_minecraft_volume_paletted::{PalettedSection, PalettedSectionMut};
 use rustc_hash::FxHashMap;
 
 #[derive(Bundle)]

@@ -10,7 +10,8 @@ use crate::block::LightRegistry;
 use crate::field_area::FieldArea;
 use crate::level::{LightLevel, SECTION_WIDTH};
 use mcrs_minecraft_chunk::LightStorage;
-use mcrs_minecraft_volume::{SectionBox, Snapshot, Unavailable};
+use mcrs_minecraft_volume::{SectionBox, Unavailable};
+use mcrs_minecraft_volume_paletted::Snapshot;
 use mcrs_voxel::LocalPos;
 
 pub type CellIndex = u32;

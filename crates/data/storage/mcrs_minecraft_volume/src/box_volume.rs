@@ -1,6 +1,6 @@
 use mcrs_voxel::{BlockPos, BlockStateId, BoundingBox, SectionPos};
 
-use crate::access::{Access, Volume, section_meets, within};
+use crate::access::{Access, Volume, within};
 use crate::bounds::span;
 use crate::voxels::{VoxelStore, VoxelStoreMut};
 
@@ -77,7 +77,7 @@ impl Volume for BoxVolume {
     }
 
     fn access(&self, section: SectionPos) -> Access {
-        if section_meets(self.bounds, section) {
+        if section.intersects(self.bounds) {
             Access::Write
         } else {
             Access::Outside

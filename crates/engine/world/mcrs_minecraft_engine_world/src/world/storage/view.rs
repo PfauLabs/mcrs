@@ -2,9 +2,9 @@ use bevy_ecs::prelude::{Entity, Query};
 use bevy_ecs::system::{ResMut, SystemParam};
 use mcrs_minecraft_simulation::TickingSectionMut;
 use mcrs_minecraft_volume::{
-    Access, BlockVolume, BlockVolumeMut, ColumnLayout, Denied, PalettedSection, PalettedSectionMut,
-    SectionVolume, Unavailable, Volume,
+    Access, BlockVolume, BlockVolumeMut, ColumnLayout, Denied, SectionVolume, Unavailable, Volume,
 };
+use mcrs_minecraft_volume_paletted::{PalettedSection, PalettedSectionMut};
 use mcrs_voxel::{BlockPos, BoundingBox, SectionPos};
 
 use crate::world::storage::random_ticks::RandomTickIndex;

@@ -164,7 +164,7 @@ mod tests {
     use mcrs_minecraft_simulation::{
         GameTick, PRECIPITATION_TILE, RandomTicks, Serial, StreamSeed,
     };
-    use mcrs_minecraft_volume::PalettedSection;
+    use mcrs_minecraft_volume_paletted::PalettedSection;
     use mcrs_voxel::BlockStateId;
 
     fn draw(index: &mut RandomTickIndex, owns: impl Fn(ColumnPos) -> bool + Sync) -> RandomListing {

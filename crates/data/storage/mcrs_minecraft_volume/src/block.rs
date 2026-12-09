@@ -102,11 +102,11 @@ enum Entries<'a> {
 }
 
 impl<'a> Palette<'a> {
-    pub(crate) const fn uniform(state: BlockStateId) -> Self {
+    pub const fn uniform(state: BlockStateId) -> Self {
         Self(Entries::Uniform(state))
     }
 
-    pub(crate) const fn listed(values: &'a [BlockStateId], counts: &'a [u16]) -> Self {
+    pub const fn listed(values: &'a [BlockStateId], counts: &'a [u16]) -> Self {
         Self(Entries::Listed { values, counts })
     }
 

@@ -10,7 +10,8 @@ use crate::step_updates::StepUpdates;
 use crate::step_writes::StepWrites;
 use crate::{BlockUpdateFlags, SimulationVolume};
 use mcrs_minecraft_core::Direction;
-use mcrs_minecraft_volume::{Access, Kinds, SectionBlocks, TickUrgency, Unavailable};
+use mcrs_minecraft_scheduled_tick::{Kinds, TickUrgency};
+use mcrs_minecraft_volume::{Access, SectionBlocks, Unavailable};
 use mcrs_voxel::{BlockPos, BlockStateId, SectionPos};
 
 use Direction::{Down, East, North, South, Up, West};

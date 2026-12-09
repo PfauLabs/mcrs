@@ -2,7 +2,7 @@ use mcrs_minecraft_chunk::PalettedContainer;
 use mcrs_voxel::BlockStateId;
 use mcrs_voxel::{LocalPos, SectionPos};
 
-use crate::block::{Palette, PaletteBuffer, SectionBlocks, SectionBlocksMut};
+use mcrs_minecraft_volume::{Palette, PaletteBuffer, SectionBlocks, SectionBlocksMut};
 
 pub(crate) type Container = PalettedContainer<BlockStateId, { SectionPos::SIZE }>;
 

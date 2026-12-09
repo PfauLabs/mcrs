@@ -10,7 +10,7 @@ use mcrs_minecraft_collision_table::collision_table;
 use mcrs_minecraft_game_registries::registry_load::test_registries;
 use mcrs_minecraft_game_registries::test_corpus::test_corpus;
 use mcrs_minecraft_volume::BlockVolumeMut;
-use mcrs_minecraft_volume::SparseVolume;
+use mcrs_minecraft_volume_paletted::SparseVolume;
 use mcrs_voxel::BlockPos;
 use mcrs_voxel::BlockStateId;
 use mcrs_voxel::SectionPos;

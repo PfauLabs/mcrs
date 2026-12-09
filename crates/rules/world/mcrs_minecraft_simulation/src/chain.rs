@@ -1,7 +1,7 @@
 use crate::message::{ChainOrigin, UpdateRequest};
 use crate::output::{ChainLedger, StepReport};
 use mcrs_minecraft_core::Direction;
-use mcrs_minecraft_volume::Kinds;
+use mcrs_minecraft_scheduled_tick::Kinds;
 use mcrs_voxel::BlockPos;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -4,9 +4,9 @@ use mcrs_minecraft_engine_world::world::lifecycle::simulation::BlockTicking;
 use mcrs_minecraft_engine_world::world::storage::view::DimensionViewMut;
 use mcrs_minecraft_simulation::{SectionProperties, SimulatedSections, TickingSectionMut};
 use mcrs_minecraft_volume::{
-    Access, BlockVolume, BlockVolumeMut, ColumnLayout, Denied, PalettedSection, PalettedSectionMut,
-    Unavailable, Volume,
+    Access, BlockVolume, BlockVolumeMut, ColumnLayout, Denied, Unavailable, Volume,
 };
+use mcrs_minecraft_volume_paletted::{PalettedSection, PalettedSectionMut};
 use mcrs_voxel::{BoundingBox, ColumnPos, SectionPos};
 
 pub struct CellVolume<'v, 'a> {

@@ -1,4 +1,5 @@
 use mcrs_minecraft_core::Direction;
+use mcrs_minecraft_scheduled_tick::{Kinds, TickUrgency};
 use mcrs_minecraft_simulation::{
     BlockBehaviour, BlockEvent, BlockFacts, BlockShard, BlockUpdateFlags, ChainLedger, ChainOrigin,
     Env, GameTick, KernelConfig, Message, MessageBody, OrderingPolicy, PartitionKind, Phase,
@@ -8,9 +9,9 @@ use mcrs_minecraft_simulation::{
     draw_random_picks, step,
 };
 use mcrs_minecraft_volume::{
-    Access, BlockVolume, BlockVolumeMut, Denied, Kinds, PaletteBuffer, PalettedSection,
-    PalettedSectionMut, SparseVolume, TickUrgency, Unavailable, Volume,
+    Access, BlockVolume, BlockVolumeMut, Denied, PaletteBuffer, Unavailable, Volume,
 };
+use mcrs_minecraft_volume_paletted::{PalettedSection, PalettedSectionMut, SparseVolume};
 use mcrs_voxel::{BlockPos, BlockStateId, BoundingBox, SectionPos};
 use std::collections::HashMap;
 use std::sync::Mutex;

@@ -1,7 +1,7 @@
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_resource_id::Id;
-use mcrs_minecraft_volume::TickUrgency;
+use mcrs_minecraft_scheduled_tick::TickUrgency;
 use mcrs_voxel::{BlockPos, SectionPos};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
