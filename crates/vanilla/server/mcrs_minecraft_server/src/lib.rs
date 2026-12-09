@@ -1,5 +1,6 @@
 mod entity_motion;
 mod falling_blocks;
+mod generator_order;
 mod item_entities;
 pub mod operator_broadcast;
 mod player_pose;
@@ -37,6 +38,7 @@ use mcrs_minecraft_vanilla_respawn::RespawnPlugin;
 use mcrs_minecraft_vanilla_server_state::{ServerStateCommandsPlugin, ServerStatePlugin};
 
 pub use falling_blocks::VanillaFallingBlockPlugin;
+pub use generator_order::GeneratorOrderPlugin;
 pub use item_entities::VanillaItemEntityPlugin;
 use mcrs_minecraft_vanilla_worldgen::{
     LocateCommandPlugin, WorldGenPlugin, WorldgenRegistriesPlugin,
@@ -139,6 +141,7 @@ impl PluginGroup for MinecraftServerPlugins {
             .add(GenerationPlugin)
             .add(self.world_gen)
             .add(FlatWorldgenPlugin)
+            .add(GeneratorOrderPlugin)
             .add(self.lighting)
             .add(self.network)
     }

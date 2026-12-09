@@ -1,5 +1,5 @@
 use bevy_app::{App, Plugin};
-use bevy_ecs::prelude::any_with_component;
+use bevy_ecs::prelude::{SystemSet, any_with_component};
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_state::prelude::OnEnter;
 use mcrs_minecraft_assets::AppState;
@@ -16,6 +16,12 @@ use crate::world_generation::{
     GenerationThreads, WorldGeneration, build_world_generation, collect_world_columns,
     request_world_columns,
 };
+
+#[derive(SystemSet, Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum WorldGenerationSet {
+    Collect,
+    Request,
+}
 
 #[derive(Clone, Copy, Debug)]
 pub struct WorldGenPlugin {
@@ -43,8 +49,12 @@ impl Plugin for WorldGenPlugin {
         app.add_systems(
             TickDimensions,
             (
-                collect_world_columns.before(GenerationSet::Deliver),
-                request_world_columns.after(GenerationSet::Route),
+                collect_world_columns
+                    .in_set(WorldGenerationSet::Collect)
+                    .before(GenerationSet::Deliver),
+                request_world_columns
+                    .in_set(WorldGenerationSet::Request)
+                    .after(GenerationSet::Route),
             )
                 .run_if(any_with_component::<WorldGeneration>),
         );

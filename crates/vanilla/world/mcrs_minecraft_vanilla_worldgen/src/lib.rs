@@ -20,6 +20,6 @@ pub use dimension_plans::DimensionPlans;
 pub use locate::LocateCommandPlugin;
 pub use template_asset::{TemplateAsset, WorldgenAssetsPlugin};
 pub use template_handle::template_handle;
-pub use world_gen_plugin::WorldGenPlugin;
+pub use world_gen_plugin::{WorldGenPlugin, WorldGenerationSet};
 pub use world_generation::WorldGeneration;
 pub use worldgen_registries_plugin::WorldgenRegistriesPlugin;
