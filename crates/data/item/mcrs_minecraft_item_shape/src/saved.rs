@@ -72,7 +72,10 @@ impl<'a, L: NameLookup> Saved<'a, L> {
             names,
         };
         Some(Self {
-            value: Value { walk, node, bytes },
+            value: Value {
+                walk,
+                at: At::Node { node, bytes },
+            },
         })
     }
 }
@@ -111,21 +114,8 @@ impl<'a, L: NameLookup> Walk<'a, L> {
         self.nodes.get(usize::from(node.0)).ok_or(self.bad())
     }
 
-    fn next(self, node: NodeId, input: &mut &'a [u8]) -> Result<Value<'a, L>, ShapeError> {
-        let bytes = self.writer().split(node, input)?;
-        Ok(Value {
-            walk: self,
-            node,
-            bytes,
-        })
-    }
-
-    fn rest(self, node: NodeId, input: &'a [u8]) -> Value<'a, L> {
-        Value {
-            walk: self,
-            node,
-            bytes: input,
-        }
+    fn split(self, node: NodeId, input: &mut &'a [u8]) -> Result<&'a [u8], ShapeError> {
+        self.writer().split(node, input)
     }
 
     fn var_int(self, input: &mut &[u8]) -> Result<i32, ShapeError> {
@@ -202,15 +192,16 @@ impl<'a, L: NameLookup> Walk<'a, L> {
         self,
         fields: &[Field],
         index: usize,
-        value: &Value<'a, L>,
+        node: NodeId,
+        bytes: &[u8],
         record: &[u8],
     ) -> Result<bool, ShapeError> {
         let field = fields.get(index).ok_or(self.bad())?;
         if field.held == Held::No {
             return Ok(true);
         }
-        let optional = matches!(self.shape(value.node)?, Shape::Optional(_));
-        if optional && value.bytes.first() == Some(&0) {
+        let optional = matches!(self.shape(node)?, Shape::Optional(_));
+        if optional && bytes.first() == Some(&0) {
             return Ok(true);
         }
         if field.write == Write::Always {
@@ -226,64 +217,150 @@ impl<'a, L: NameLookup> Walk<'a, L> {
                 record.get(range).ok_or(self.bad())?
             }
         };
-        Ok(value.bytes == default)
+        Ok(bytes == default)
     }
 
-    fn fields<M: SerializeMap>(
-        self,
-        map: &mut M,
-        fields: &[Field],
-        record: &'a [u8],
-    ) -> Result<(), M::Error> {
-        let mut rest = record;
-        for (index, field) in fields.iter().enumerate() {
-            let node = self.writer().defaulted_item(field).unwrap_or(field.shape);
-            let value = self.next(node, &mut rest).map_err(M::Error::custom)?;
-            if !self
-                .omits(fields, index, &value, record)
-                .map_err(M::Error::custom)?
-            {
-                map.serialize_entry(field.name, &value)?;
-            }
-        }
-        Ok(())
-    }
-
-    fn has_saved_entries(
-        self,
-        values: usize,
-        removals: usize,
-        input: &'a [u8],
-    ) -> Result<bool, ShapeError> {
-        let mut rest = input;
-        for _ in 0..values {
+    fn has_saved_entries(self, stack: &Stack<'a>) -> Result<bool, ShapeError> {
+        let mut rest = stack.entries;
+        for _ in 0..stack.values {
             let kind = self.component_type(&mut rest)?;
             if kind.is_persistent() {
                 return Ok(true);
             }
-            self.next(self.component_root(kind)?, &mut rest)?;
+            self.split(self.component_root(kind)?, &mut rest)?;
         }
-        for _ in 0..removals {
+        for _ in 0..stack.removals {
             if self.component_type(&mut rest)?.is_persistent() {
                 return Ok(true);
             }
         }
         Ok(false)
     }
+
+    fn stack(self, input: &mut &'a [u8]) -> Result<Stack<'a>, ShapeError> {
+        let item = self.var_int(input)?;
+        let item = self.name(NameTable::Item, item)?;
+        let count = self.var_int(input)?;
+        let values = self.count(input)?;
+        let removals = self.count(input)?;
+        let start = *input;
+        for _ in 0..values {
+            let kind = self.component_type(input)?;
+            self.split(self.component_root(kind)?, input)?;
+        }
+        for _ in 0..removals {
+            self.component_type(input)?;
+        }
+        let used = start.len().saturating_sub(input.len());
+        Ok(Stack {
+            item,
+            count,
+            values,
+            removals,
+            entries: start.get(..used).ok_or(self.bad())?,
+        })
+    }
+
+    fn int(self, ints: &Ints<'_>, input: &mut &[u8]) -> Result<i32, ShapeError> {
+        match ints.form {
+            IntRead::VarInt => self.var_int(input),
+            IntRead::Fixed => self.fixed(input).map(i32::from_be_bytes),
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+struct Stack<'a> {
+    item: ResourceLocation<'a>,
+    count: i32,
+    values: usize,
+    removals: usize,
+    entries: &'a [u8],
+}
+
+#[derive(Clone, Copy)]
+enum IntRead {
+    VarInt,
+    Fixed,
+}
+
+#[derive(Clone, Copy)]
+struct Ints<'a> {
+    form: IntRead,
+    count: usize,
+    bytes: &'a [u8],
+}
+
+#[derive(Clone, Copy)]
+enum At<'a> {
+    Node { node: NodeId, bytes: &'a [u8] },
+    IntArray(Ints<'a>),
+    IntList(Ints<'a>),
+    Stack(Stack<'a>),
+    Components(Stack<'a>),
+    Slot { slot: i32, item: Stack<'a> },
 }
 
 struct Value<'a, L> {
     walk: Walk<'a, L>,
-    node: NodeId,
-    bytes: &'a [u8],
+    at: At<'a>,
 }
 
 impl<L: NameLookup> Serialize for Value<'_, L> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match self.at {
+            At::Node { node, bytes } => self.node(node, bytes, serializer),
+            At::IntArray(ints) => {
+                if serializer.is_human_readable() {
+                    return self.int_list(&ints, serializer);
+                }
+                serializer.serialize_newtype_variant(
+                    NBT_ARRAY_TAG,
+                    0,
+                    NBT_INT_ARRAY_TAG,
+                    &self.at(At::IntList(ints)),
+                )
+            }
+            At::IntList(ints) => self.int_list(&ints, serializer),
+            At::Stack(stack) => self.stack(&stack, serializer),
+            At::Components(stack) => self.components(&stack, serializer),
+            At::Slot { slot, item } => {
+                let mut map = serializer.serialize_map(Some(2))?;
+                map.serialize_entry(SLOT, &slot)?;
+                map.serialize_entry(ITEM, &self.at(At::Stack(item)))?;
+                map.end()
+            }
+        }
+    }
+}
+
+impl<'a, L: NameLookup> Value<'a, L> {
+    fn at(&self, at: At<'a>) -> Self {
+        Self {
+            walk: self.walk,
+            at,
+        }
+    }
+
+    fn next(&self, node: NodeId, input: &mut &'a [u8]) -> Result<Self, ShapeError> {
+        let bytes = self.walk.split(node, input)?;
+        Ok(self.at(At::Node { node, bytes }))
+    }
+
+    fn rest(&self, node: NodeId, bytes: &'a [u8]) -> Self {
+        self.at(At::Node { node, bytes })
+    }
+
+    fn node<S: Serializer>(
+        &self,
+        node: NodeId,
+        bytes: &'a [u8],
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
         let walk = self.walk;
-        let mut input = self.bytes;
+        let mut input = bytes;
         let input = &mut input;
-        let shape = walk.shape(self.node).map_err(S::Error::custom)?;
+        let shape = walk.shape(node).map_err(S::Error::custom)?;
         match shape {
             Shape::Unit => serializer.serialize_map(Some(0))?.end(),
             Shape::Bool => {
@@ -330,33 +407,29 @@ impl<L: NameLookup> Serialize for Value<'_, L> {
                     .ok_or_else(|| S::Error::custom(walk.bad()))?;
                 serializer.serialize_str(word.name)
             }
-            Shape::Text => text(self.bytes)
-                .map_err(S::Error::custom)?
-                .serialize(serializer),
-            Shape::Nbt(NbtForm::Network) => NetworkNbt(self.bytes).serialize(serializer),
+            Shape::Text => text(bytes).map_err(S::Error::custom)?.serialize(serializer),
+            Shape::Nbt(NbtForm::Network) => NetworkNbt(bytes).serialize(serializer),
             Shape::Nbt(NbtForm::Snbt) => {
-                let tag = nbt(self.bytes).map_err(S::Error::custom)?;
+                let tag = nbt(bytes).map_err(S::Error::custom)?;
                 serializer.serialize_str(&mcrs_minecraft_snbt::write(&tag))
             }
-            Shape::Position => Ints {
-                walk,
-                form: IntRead::VarInt,
-                count: 3,
-                bytes: self.bytes,
-            }
-            .serialize(serializer),
+            Shape::Position => self
+                .at(At::IntArray(Ints {
+                    form: IntRead::VarInt,
+                    count: 3,
+                    bytes,
+                }))
+                .serialize(serializer),
             Shape::Optional(item) => {
                 if !walk.boolean(input).map_err(S::Error::custom)? {
                     return Err(S::Error::custom(NO_SAVED_FORM));
                 }
-                walk.rest(*item, input).serialize(serializer)
+                self.rest(*item, input).serialize(serializer)
             }
             _ => self.compound(shape, input, serializer),
         }
     }
-}
 
-impl<'a, L: NameLookup> Value<'a, L> {
     fn compound<S: Serializer>(
         &self,
         shape: &'a Shape,
@@ -368,45 +441,44 @@ impl<'a, L: NameLookup> Value<'a, L> {
             Shape::List { item, single, .. } => {
                 let count = walk.count(input).map_err(S::Error::custom)?;
                 if *single == Single::Bare && count == 1 {
-                    return walk.rest(*item, input).serialize(serializer);
+                    return self.rest(*item, input).serialize(serializer);
                 }
-                Items::new(walk, *item, count, input).serialize(serializer)
+                self.items(*item, count, input, serializer)
             }
             Shape::Set { item } | Shape::Multimap { item, .. } => {
                 let count = walk.count(input).map_err(S::Error::custom)?;
-                Items::new(walk, *item, count, input).serialize(serializer)
+                self.items(*item, count, input, serializer)
             }
             Shape::Repeat { item, count, saved } => {
                 let count = usize::try_from(*count).map_err(|_| S::Error::custom(walk.bad()))?;
                 match saved {
-                    ArrayForm::List => Items::new(walk, *item, count, input).serialize(serializer),
+                    ArrayForm::List => self.items(*item, count, input, serializer),
                     ArrayForm::IntArray => {
                         let form = match walk.shape(*item).map_err(S::Error::custom)? {
                             Shape::Int { .. } => IntRead::VarInt,
                             Shape::FixedInt(_) => IntRead::Fixed,
                             _ => return Err(S::Error::custom(walk.bad())),
                         };
-                        Ints {
-                            walk,
+                        self.at(At::IntArray(Ints {
                             form,
                             count,
                             bytes: input,
-                        }
+                        }))
                         .serialize(serializer)
                     }
                 }
             }
             Shape::Record { fields, .. } => {
                 let mut map = serializer.serialize_map(None)?;
-                walk.fields(&mut map, fields, input)?;
+                self.fields(&mut map, fields, input)?;
                 map.end()
             }
             Shape::Map { key, value } => {
                 let count = walk.count(input).map_err(S::Error::custom)?;
                 let mut map = serializer.serialize_map(Some(count))?;
                 for _ in 0..count {
-                    let key = walk.next(*key, input).map_err(S::Error::custom)?;
-                    let value = walk.next(*value, input).map_err(S::Error::custom)?;
+                    let key = self.next(*key, input).map_err(S::Error::custom)?;
+                    let value = self.next(*value, input).map_err(S::Error::custom)?;
                     map.serialize_entry(&key, &value)?;
                 }
                 map.end()
@@ -422,7 +494,7 @@ impl<'a, L: NameLookup> Value<'a, L> {
                 saved,
             ) {
                 (0, Some(inline), InlineForm::Both) => {
-                    walk.rest(*inline, input).serialize(serializer)
+                    self.rest(*inline, input).serialize(serializer)
                 }
                 (0, _, _) => Err(S::Error::custom(NO_SAVED_FORM)),
                 (id, _, _) => {
@@ -434,19 +506,11 @@ impl<'a, L: NameLookup> Value<'a, L> {
             },
             Shape::EntrySet(table) => self.entry_set(*table, input, serializer),
             Shape::Choice { tag, cases, .. } => self.choice(*tag, cases, input, serializer),
-            Shape::Stack => self.stack(input, serializer),
-            Shape::Slots { .. } => {
-                let count = walk.count(input).map_err(S::Error::custom)?;
-                let mut list = serializer.serialize_seq(None)?;
-                for slot in 0..count {
-                    if walk.boolean(input).map_err(S::Error::custom)? {
-                        let slot = i32::try_from(slot).map_err(|_| S::Error::custom(walk.bad()))?;
-                        let item = StackValue::split(walk, input).map_err(S::Error::custom)?;
-                        list.serialize_element(&SlotEntry { slot, item })?;
-                    }
-                }
-                list.end()
+            Shape::Stack => {
+                let stack = walk.stack(input).map_err(S::Error::custom)?;
+                self.stack(&stack, serializer)
             }
+            Shape::Slots { .. } => self.slots(input, serializer),
             Shape::TypedNbt(table) => {
                 let id = walk.var_int(input).map_err(S::Error::custom)?;
                 let name = walk.name(*table, id).map_err(S::Error::custom)?;
@@ -463,9 +527,53 @@ impl<'a, L: NameLookup> Value<'a, L> {
             _ => Err(S::Error::custom(NO_SAVED_FORM)),
         }
     }
-}
 
-impl<'a, L: NameLookup> Value<'a, L> {
+    fn fields<M: SerializeMap>(
+        &self,
+        map: &mut M,
+        fields: &[Field],
+        record: &'a [u8],
+    ) -> Result<(), M::Error> {
+        let walk = self.walk;
+        let mut rest = record;
+        for (index, field) in fields.iter().enumerate() {
+            let node = walk.writer().defaulted_item(field).unwrap_or(field.shape);
+            let bytes = walk.split(node, &mut rest).map_err(M::Error::custom)?;
+            if !walk
+                .omits(fields, index, node, bytes, record)
+                .map_err(M::Error::custom)?
+            {
+                map.serialize_entry(field.name, &self.rest(node, bytes))?;
+            }
+        }
+        Ok(())
+    }
+
+    fn items<S: Serializer>(
+        &self,
+        item: NodeId,
+        count: usize,
+        bytes: &'a [u8],
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        let mut rest = bytes;
+        let mut list = serializer.serialize_seq(Some(count))?;
+        for _ in 0..count {
+            let item = self.next(item, &mut rest).map_err(S::Error::custom)?;
+            list.serialize_element(&item)?;
+        }
+        list.end()
+    }
+
+    fn int_list<S: Serializer>(&self, ints: &Ints<'a>, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut rest = ints.bytes;
+        let mut list = serializer.serialize_seq(Some(ints.count))?;
+        for _ in 0..ints.count {
+            list.serialize_element(&self.walk.int(ints, &mut rest).map_err(S::Error::custom)?)?;
+        }
+        list.end()
+    }
+
     fn keyed_map<S: Serializer>(
         &self,
         roots: Roots,
@@ -480,7 +588,7 @@ impl<'a, L: NameLookup> Value<'a, L> {
                 Roots::Component => {
                     let kind = walk.component_type(input).map_err(S::Error::custom)?;
                     let root = walk.component_root(kind).map_err(S::Error::custom)?;
-                    let value = walk.next(root, input).map_err(S::Error::custom)?;
+                    let value = self.next(root, input).map_err(S::Error::custom)?;
                     map.serialize_entry(kind.as_static_str(), &value)?;
                 }
                 Roots::Predicate => {
@@ -555,7 +663,7 @@ impl<'a, L: NameLookup> Value<'a, L> {
             .get(index)
             .ok_or_else(|| S::Error::custom(walk.bad()))?;
         let (key, name) = match tag {
-            Tag::Bool => return walk.rest(case, input).serialize(serializer),
+            Tag::Bool => return self.rest(case, input).serialize(serializer),
             Tag::Word { key, words } => {
                 let word = words
                     .get(index)
@@ -572,7 +680,7 @@ impl<'a, L: NameLookup> Value<'a, L> {
         };
         let mut map = serializer.serialize_map(None)?;
         match walk.shape(case).map_err(S::Error::custom)? {
-            Shape::Record { fields, .. } => walk.fields(&mut map, fields, input)?,
+            Shape::Record { fields, .. } => self.fields(&mut map, fields, input)?,
             Shape::Unit => {}
             _ => return Err(S::Error::custom(NO_SAVED_FORM)),
         }
@@ -583,98 +691,65 @@ impl<'a, L: NameLookup> Value<'a, L> {
         map.end()
     }
 
-    fn stack<S: Serializer>(&self, input: &mut &'a [u8], serializer: S) -> Result<S::Ok, S::Error> {
-        StackValue::split(self.walk, input)
-            .map_err(S::Error::custom)?
-            .serialize(serializer)
+    fn slots<S: Serializer>(&self, input: &mut &'a [u8], serializer: S) -> Result<S::Ok, S::Error> {
+        let walk = self.walk;
+        let count = walk.count(input).map_err(S::Error::custom)?;
+        let mut list = serializer.serialize_seq(None)?;
+        for slot in 0..count {
+            if walk.boolean(input).map_err(S::Error::custom)? {
+                let slot = i32::try_from(slot).map_err(|_| S::Error::custom(walk.bad()))?;
+                let item = walk.stack(input).map_err(S::Error::custom)?;
+                list.serialize_element(&self.at(At::Slot { slot, item }))?;
+            }
+        }
+        list.end()
+    }
+
+    fn stack<S: Serializer>(&self, stack: &Stack<'a>, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut map = serializer.serialize_map(None)?;
+        map.serialize_entry(ID, &Named::plain(stack.item))?;
+        if stack.count != 1 {
+            map.serialize_entry(COUNT, &stack.count)?;
+        }
+        let saved = self
+            .walk
+            .has_saved_entries(stack)
+            .map_err(S::Error::custom)?;
+        if saved {
+            map.serialize_entry(COMPONENTS, &self.at(At::Components(*stack)))?;
+        }
+        map.end()
+    }
+
+    fn components<S: Serializer>(
+        &self,
+        stack: &Stack<'a>,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        let walk = self.walk;
+        let mut rest = stack.entries;
+        let mut map = serializer.serialize_map(None)?;
+        for _ in 0..stack.values {
+            let kind = walk.component_type(&mut rest).map_err(S::Error::custom)?;
+            let root = walk.component_root(kind).map_err(S::Error::custom)?;
+            let value = self.next(root, &mut rest).map_err(S::Error::custom)?;
+            if kind.is_persistent() {
+                map.serialize_entry(kind.as_static_str(), &value)?;
+            }
+        }
+        for _ in 0..stack.removals {
+            let kind = walk.component_type(&mut rest).map_err(S::Error::custom)?;
+            if kind.is_persistent() {
+                map.serialize_entry(&Removal(kind.as_static_str()), &EmptyMap)?;
+            }
+        }
+        map.end()
     }
 }
 
 enum CaseName<'a> {
     Word(&'static str),
     Entry(ResourceLocation<'a>),
-}
-
-struct Items<'a, L> {
-    walk: Walk<'a, L>,
-    item: NodeId,
-    count: usize,
-    bytes: &'a [u8],
-}
-
-impl<'a, L: NameLookup> Items<'a, L> {
-    fn new(walk: Walk<'a, L>, item: NodeId, count: usize, bytes: &'a [u8]) -> Self {
-        Self {
-            walk,
-            item,
-            count,
-            bytes,
-        }
-    }
-}
-
-impl<L: NameLookup> Serialize for Items<'_, L> {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let mut rest = self.bytes;
-        let mut list = serializer.serialize_seq(Some(self.count))?;
-        for _ in 0..self.count {
-            let item = self
-                .walk
-                .next(self.item, &mut rest)
-                .map_err(S::Error::custom)?;
-            list.serialize_element(&item)?;
-        }
-        list.end()
-    }
-}
-
-#[derive(Clone, Copy)]
-enum IntRead {
-    VarInt,
-    Fixed,
-}
-
-struct Ints<'a, L> {
-    walk: Walk<'a, L>,
-    form: IntRead,
-    count: usize,
-    bytes: &'a [u8],
-}
-
-impl<L: NameLookup> Ints<'_, L> {
-    fn int(&self, input: &mut &[u8]) -> Result<i32, ShapeError> {
-        match self.form {
-            IntRead::VarInt => self.walk.var_int(input),
-            IntRead::Fixed => self.walk.fixed(input).map(i32::from_be_bytes),
-        }
-    }
-}
-
-impl<L: NameLookup> Serialize for Ints<'_, L> {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        if !serializer.is_human_readable() {
-            return serializer.serialize_newtype_variant(
-                NBT_ARRAY_TAG,
-                0,
-                NBT_INT_ARRAY_TAG,
-                &IntList(self),
-            );
-        }
-        IntList(self).serialize(serializer)
-    }
-}
-
-struct IntList<'r, 'a, L>(&'r Ints<'a, L>);
-
-impl<L: NameLookup> Serialize for IntList<'_, '_, L> {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let mut rest = self.0.bytes;
-        let mut list = serializer.serialize_seq(Some(self.0.count))?;
-        for _ in 0..self.0.count {
-            list.serialize_element(&self.0.int(&mut rest).map_err(S::Error::custom)?)?;
-        }
-        list.end()
-    }
 }
 
 struct NetworkNbt<'a>(&'a [u8]);
@@ -715,99 +790,6 @@ struct EmptyMap;
 impl Serialize for EmptyMap {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         serializer.serialize_map(Some(0))?.end()
-    }
-}
-
-struct StackValue<'a, L> {
-    walk: Walk<'a, L>,
-    item: ResourceLocation<'a>,
-    count: i32,
-    values: usize,
-    removals: usize,
-    entries: &'a [u8],
-}
-
-impl<'a, L: NameLookup> StackValue<'a, L> {
-    fn split(walk: Walk<'a, L>, input: &mut &'a [u8]) -> Result<Self, ShapeError> {
-        let item = walk.var_int(input)?;
-        let item = walk.name(NameTable::Item, item)?;
-        let count = walk.var_int(input)?;
-        let values = walk.count(input)?;
-        let removals = walk.count(input)?;
-        let start = *input;
-        for _ in 0..values {
-            let kind = walk.component_type(input)?;
-            walk.next(walk.component_root(kind)?, input)?;
-        }
-        for _ in 0..removals {
-            walk.component_type(input)?;
-        }
-        let used = start.len().saturating_sub(input.len());
-        Ok(Self {
-            walk,
-            item,
-            count,
-            values,
-            removals,
-            entries: start.get(..used).ok_or(walk.bad())?,
-        })
-    }
-}
-
-impl<L: NameLookup> Serialize for StackValue<'_, L> {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let mut map = serializer.serialize_map(None)?;
-        map.serialize_entry(ID, &Named::plain(self.item))?;
-        if self.count != 1 {
-            map.serialize_entry(COUNT, &self.count)?;
-        }
-        let saved = self
-            .walk
-            .has_saved_entries(self.values, self.removals, self.entries)
-            .map_err(S::Error::custom)?;
-        if saved {
-            map.serialize_entry(COMPONENTS, &Components(self))?;
-        }
-        map.end()
-    }
-}
-
-struct Components<'r, 'a, L>(&'r StackValue<'a, L>);
-
-impl<L: NameLookup> Serialize for Components<'_, '_, L> {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let walk = self.0.walk;
-        let mut rest = self.0.entries;
-        let mut map = serializer.serialize_map(None)?;
-        for _ in 0..self.0.values {
-            let kind = walk.component_type(&mut rest).map_err(S::Error::custom)?;
-            let root = walk.component_root(kind).map_err(S::Error::custom)?;
-            let value = walk.next(root, &mut rest).map_err(S::Error::custom)?;
-            if kind.is_persistent() {
-                map.serialize_entry(kind.as_static_str(), &value)?;
-            }
-        }
-        for _ in 0..self.0.removals {
-            let kind = walk.component_type(&mut rest).map_err(S::Error::custom)?;
-            if kind.is_persistent() {
-                map.serialize_entry(&Removal(kind.as_static_str()), &EmptyMap)?;
-            }
-        }
-        map.end()
-    }
-}
-
-struct SlotEntry<'a, L> {
-    slot: i32,
-    item: StackValue<'a, L>,
-}
-
-impl<L: NameLookup> Serialize for SlotEntry<'_, L> {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let mut map = serializer.serialize_map(Some(2))?;
-        map.serialize_entry(SLOT, &self.slot)?;
-        map.serialize_entry(ITEM, &self.item)?;
-        map.end()
     }
 }
 
