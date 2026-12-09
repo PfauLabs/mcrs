@@ -4,6 +4,7 @@ use bevy_ecs::message::{Message, MessageReader, MessageWriter};
 use bevy_ecs::query::With;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::IntoScheduleConfigs;
+use bevy_ecs::schedule::common_conditions::resource_exists;
 use bevy_ecs::system::{Commands, Local, Query, ResMut};
 use mcrs_minecraft_engine_cells::DimCells;
 use mcrs_minecraft_engine_edge::Departing;
@@ -25,13 +26,26 @@ impl Plugin for ShutdownPlugin {
         app.add_message::<ShutdownRequest>();
         app.init_resource::<WorldStateWriter>();
         app.add_systems(Update, shutdown_system.run_if(shutdown_requested));
+        app.add_systems(
+            Update,
+            forward_shutdown
+                .run_if(resource_exists::<ShutdownSignal>)
+                .before(shutdown_system),
+        );
     }
 }
 
 #[derive(Resource)]
-pub(crate) struct ShutdownSignal(pub(crate) oneshot::Receiver<()>);
+pub struct ShutdownSignal(oneshot::Receiver<()>);
 
-pub(crate) fn forward_shutdown(
+impl ShutdownSignal {
+    #[must_use]
+    pub fn new(receiver: oneshot::Receiver<()>) -> Self {
+        Self(receiver)
+    }
+}
+
+fn forward_shutdown(
     mut signal: ResMut<ShutdownSignal>,
     mut commands: Commands,
     mut requests: MessageWriter<ShutdownRequest>,

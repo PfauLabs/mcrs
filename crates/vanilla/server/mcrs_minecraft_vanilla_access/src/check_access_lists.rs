@@ -1,7 +1,7 @@
 use bevy_ecs::prelude::{Commands, On, Query, Res};
 use bevy_ecs::system::SystemParam;
 use mcrs_minecraft_engine_access::{BanEntry, BanList, Whitelist};
-use mcrs_minecraft_engine_server::login::{AwaitingAdmission, LoginGate, LoginRefusal};
+use mcrs_minecraft_engine_login::login::{AwaitingAdmission, LoginGate, LoginRefusal};
 use mcrs_minecraft_engine_shared::OpList;
 use mcrs_minecraft_protocol::uuid;
 use mcrs_minecraft_text::Text;

@@ -140,6 +140,7 @@ mcrs_minecraft_worldgen_structure.workspace = true
 mcrs_minecraft_worldgen_feature.workspace = true
 mcrs_minecraft_engine_registries = { workspace = true, features = ["test-support"] }
 mcrs_minecraft_engine_server = { workspace = true, features = ["world-access"] }
+mcrs_minecraft_engine_login.workspace = true
 mcrs_minecraft_engine_edge = { workspace = true, features = ["world-access"] }
 mcrs_minecraft_engine_cells = { workspace = true, features = ["world-access"] }
 mcrs_minecraft_engine_channel.workspace = true

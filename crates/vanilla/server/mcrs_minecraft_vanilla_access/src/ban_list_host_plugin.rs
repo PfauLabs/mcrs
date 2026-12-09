@@ -1,7 +1,7 @@
 use bevy_app::{App, Plugin};
 use bevy_ecs::prelude::{Commands, Entity, On, Query, Res, ResMut};
 use mcrs_minecraft_engine_access::{BanList, EditBans, EnforceBans};
-use mcrs_minecraft_engine_server::{LoginState, client_protocol, disconnect};
+use mcrs_minecraft_engine_login::{LoginState, client_protocol, disconnect};
 use mcrs_minecraft_engine_shared::GameProfile;
 use mcrs_minecraft_network::{ConnectionState, ServerSideConnection};
 use mcrs_minecraft_text::Text;

@@ -13,10 +13,10 @@ use mcrs_minecraft_engine_dimension::{DimSpawnQueue, DimSpawnRequest};
 use mcrs_minecraft_engine_edge::{
     DimInputs, HostAnchorRef, bridge_inbound_to_channel, bridge_player_attach,
 };
+use mcrs_minecraft_engine_login::LoginState;
+use mcrs_minecraft_engine_login::login::LoginPlugin;
 use mcrs_minecraft_engine_player::PersistedSnapshotExt;
-use mcrs_minecraft_engine_server::LoginState;
 use mcrs_minecraft_engine_server::drain_dim_spawn_queue;
-use mcrs_minecraft_engine_server::login::LoginPlugin;
 use mcrs_minecraft_engine_session::{
     Place, PlayerSession, PlayerSessionCounter, Session, SessionPlacement,
 };
@@ -24,7 +24,7 @@ use mcrs_minecraft_engine_shared::{GameProfile, InboundPlayerSpawn, PersistedSna
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 
-use mcrs_minecraft_engine_server::configuration::initial_player_spawn;
+use mcrs_minecraft_engine_login::configuration::initial_player_spawn;
 
 use crate::support;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;

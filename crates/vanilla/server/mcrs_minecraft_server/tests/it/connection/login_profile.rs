@@ -9,12 +9,11 @@ use mcrs_minecraft_engine_channel::ToDim;
 use mcrs_minecraft_engine_edge::{
     DimInputs, DisconnectProtocolPlugin, HostAnchorRef, forget_departures,
 };
-use mcrs_minecraft_engine_server::LoginState;
-use mcrs_minecraft_engine_server::configuration::on_configuration_ack;
-use mcrs_minecraft_engine_server::login::{LoginPlugin, ProxyForwarding, SingleplayerProfile};
-use mcrs_minecraft_engine_server::{
-    ForwardingSecret, ServerProfile, ShutdownPlugin, ShutdownRequest,
-};
+use mcrs_minecraft_engine_login::LoginState;
+use mcrs_minecraft_engine_login::configuration::on_configuration_ack;
+use mcrs_minecraft_engine_login::login::{LoginPlugin, ProxyForwarding, SingleplayerProfile};
+use mcrs_minecraft_engine_login::{ServerProfile, ShutdownPlugin, ShutdownRequest};
+use mcrs_minecraft_engine_server::ForwardingSecret;
 use mcrs_minecraft_engine_session::{Place, Session, SessionPlacement};
 use mcrs_minecraft_engine_shared::{
     GameProfile, InboundPlayerDespawn, OpList, OpListEntry, OutboundPlayerAttached,

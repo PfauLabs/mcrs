@@ -11,7 +11,7 @@ sources:
   - src/main.rs
   - crates/vanilla/server/mcrs_minecraft_server/src/lib.rs
   - crates/engine/world/mcrs_minecraft_engine_dimension/src/sub_app.rs
-  - crates/engine/host/mcrs_minecraft_engine_server/src/shutdown.rs
+  - crates/engine/host/mcrs_minecraft_engine_login/src/shutdown.rs
   - crates/engine/host/mcrs_minecraft_engine_server/src/server_thread.rs
   - crates/engine/host/mcrs_minecraft_engine_server/src/server_network_plugin.rs
   - crates/engine/host/mcrs_minecraft_engine_server/src/runner.rs
@@ -98,7 +98,7 @@ No row is a drop-in replacement, because mcrs has no Bukkit-like API, as [This i
 | JVM | mcrs | State | Notes |
 |---|---|---|---|
 | `JavaPlugin`, `onEnable` | `impl Plugin for X` with `fn build(&self, app: &mut App)` | <Status issue={279} /> | As in Minestom, you write your own `main`, see [src/main.rs](https://github.com/PfauLabs/mcrs/blob/main/src/main.rs). There is no `plugin.yml` and no separate jar |
-| `onDisable` | No hook. Shutdown goes through a `ShutdownRequest` message | <Status state="partial" doc="crates/engine/host/mcrs_minecraft_engine_server/src/shutdown.rs" /> | The embedder writes the request, or calls `request_shutdown` on a `ServerThread`. The plugin installs no signal handler |
+| `onDisable` | No hook. Shutdown goes through a `ShutdownRequest` message | <Status state="partial" doc="crates/engine/host/mcrs_minecraft_engine_login/src/shutdown.rs" /> | The embedder writes the request, or calls `request_shutdown` on a `ServerThread`. The plugin installs no signal handler |
 | `depend:` and `softdepend:` | A plugin group: a member that needs another fails in `build` and names the missing one | <Status issue={279} /> | See `MinecraftServerPlugins` in [lib.rs](https://github.com/PfauLabs/mcrs/blob/main/crates/vanilla/server/mcrs_minecraft_server/src/lib.rs) |
 | Disabling a bundled feature | `server.disable::<SomePlugin>()` on the plugin group | <Status issue={282} /> | Used in [`main.rs`](https://github.com/PfauLabs/mcrs/blob/main/src/main.rs) to switch the mob brain off |
 | `/reload`, PlugMan | None. Code is not reloaded | <Status issue={316} /> | Only data pack reload is planned |

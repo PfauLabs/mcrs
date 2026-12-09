@@ -54,7 +54,7 @@ mcrs_minecraft_engine_player.workspace = true
 mcrs_minecraft_engine_player_state.workspace = true
 mcrs_minecraft_engine_shared.workspace = true
 mcrs_minecraft_engine_bus.workspace = true
-mcrs_minecraft_engine_server.workspace = true
+mcrs_minecraft_engine_login.workspace = true
 mcrs_minecraft_engine_mob.workspace = true
 mcrs_minecraft_entity.workspace = true
 mcrs_minecraft_entity_attribute = { workspace = true, features = ["bevy", "std"] }

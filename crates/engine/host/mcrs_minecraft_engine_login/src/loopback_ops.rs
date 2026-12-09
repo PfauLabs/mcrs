@@ -38,7 +38,6 @@ pub(crate) fn grant_loopback_ops(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ServerNetworkPlugin;
     use crate::login::LoginPlugin;
     use bevy_app::App;
     use mcrs_minecraft_engine_session::PlayerSessionCounter;
@@ -141,14 +140,6 @@ mod tests {
 
     #[test]
     fn loop_cfg_001_the_default_profile_makes_no_operator() {
-        assert_eq!(
-            ServerNetworkPlugin::default().profile,
-            ServerProfile::Public
-        );
-        assert_eq!(
-            ServerNetworkPlugin::embedded().profile,
-            ServerProfile::Public
-        );
         let mut app = server(None);
         assert_eq!(hello_from(&mut app, "127.0.0.1:50000", "Local"), None);
     }

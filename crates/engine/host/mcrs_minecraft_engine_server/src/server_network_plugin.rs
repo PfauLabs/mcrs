@@ -6,15 +6,14 @@ use mcrs_minecraft_nbt::NbtBudget;
 use mcrs_minecraft_network::inbound_rate::InboundRateLimit;
 use mcrs_minecraft_network::{ForwardingSecret, NetworkPlugin, default_favicon};
 
-use crate::configuration::{ConfigurationStatePlugin, KnownPackOffer};
-use crate::dimension_worlds_plugin::DimensionWorldsPlugin;
-use crate::keep_alive::KeepAlivePlugin;
-use crate::login::{
+use mcrs_minecraft_engine_login::configuration::{ConfigurationStatePlugin, KnownPackOffer};
+use mcrs_minecraft_engine_login::login::{
     JoinLimits, LoginPlugin, NetworkCompressionThreshold, ProxyForwarding, SingleplayerProfile,
 };
-use crate::loopback_ops::ServerProfile;
+use mcrs_minecraft_engine_login::{KeepAlivePlugin, ServerProfile, ShutdownPlugin, StatusPlugin};
+
+use crate::dimension_worlds_plugin::DimensionWorldsPlugin;
 use crate::require::require;
-use crate::status::StatusPlugin;
 
 pub struct ServerNetworkPlugin {
     pub bind_address: SocketAddr,
@@ -104,10 +103,27 @@ impl Plugin for ServerNetworkPlugin {
             app.add_plugins(ClientInfoPlugin);
         }
         app.add_plugins(StatusPlugin);
-        app.add_plugins(crate::shutdown::ShutdownPlugin);
+        app.add_plugins(ShutdownPlugin);
         app.insert_resource(self.profile);
         if let Some(secret) = &self.forwarding {
             app.insert_resource(ProxyForwarding(secret.clone()));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn loop_cfg_001_the_default_and_embedded_plugins_have_the_public_profile() {
+        assert_eq!(
+            ServerNetworkPlugin::default().profile,
+            ServerProfile::Public
+        );
+        assert_eq!(
+            ServerNetworkPlugin::embedded().profile,
+            ServerProfile::Public
+        );
     }
 }

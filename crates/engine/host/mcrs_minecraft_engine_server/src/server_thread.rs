@@ -1,19 +1,18 @@
 use std::net::SocketAddr;
 use std::thread::JoinHandle;
 
-use bevy_app::{App, AppExit, First, Update};
+use bevy_app::{App, AppExit, First};
 use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::IntoScheduleConfigs;
-use bevy_ecs::schedule::common_conditions::resource_exists;
 use bevy_ecs::system::{Res, ResMut};
 use bevy_ecs::world::World;
+use mcrs_minecraft_engine_login::{ShutdownPlugin, ShutdownSignal};
 use mcrs_minecraft_engine_tick::{PauseRequest, PauseWish};
 use mcrs_minecraft_network::BoundAddress;
 use tokio::sync::{oneshot, watch};
 
 use crate::WorldOpenError;
 use crate::run_server_loop_with;
-use crate::shutdown::{ShutdownPlugin, ShutdownSignal, forward_shutdown, shutdown_system};
 use crate::world_options::FailedStart;
 
 #[non_exhaustive]
@@ -69,13 +68,7 @@ impl<E: Send + 'static> ServerThread<E> {
                     .get_resource::<BoundAddress>()
                     .ok_or(ServerThreadError::NotBound)?
                     .0;
-                app.insert_resource(ShutdownSignal(stop_receive));
-                app.add_systems(
-                    Update,
-                    forward_shutdown
-                        .run_if(resource_exists::<ShutdownSignal>)
-                        .before(shutdown_system),
-                );
+                app.insert_resource(ShutdownSignal::new(stop_receive));
                 app.insert_resource(PauseSignal(pause_receive));
                 app.add_systems(First, forward_pause.run_if(pause_signalled));
                 let (failed_send, mut failed) = oneshot::channel();

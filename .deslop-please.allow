@@ -11,7 +11,6 @@ wide-directory crates/data/worldgen/mcrs_minecraft_worldgen_structure/src/hardco
 wide-directory crates/engine/client/mcrs_minecraft_client_entity/src/
 wide-directory crates/engine/client/mcrs_minecraft_client_world/src/
 wide-directory crates/engine/host/mcrs_minecraft_engine_edge/src/
-wide-directory crates/engine/host/mcrs_minecraft_engine_server/src/
 wide-directory crates/engine/player/mcrs_minecraft_engine_item/src/
 wide-directory crates/engine/player/mcrs_minecraft_engine_player/src/
 wide-directory crates/render/entity/mcrs_minecraft_entity_render/src/

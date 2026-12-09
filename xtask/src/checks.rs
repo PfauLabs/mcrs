@@ -283,12 +283,13 @@ const STANDALONE_BAKE_PACKAGES: [&str; 5] = [
     "mcrs_minecraft_item_icon",
 ];
 
-const STANDALONE_BAKE_FORBIDDEN: [&str; 7] = [
+const STANDALONE_BAKE_FORBIDDEN: [&str; 8] = [
     "mcrs_minecraft_network",
     "mcrs_minecraft_protocol",
     "mcrs_minecraft_client",
     "mcrs_minecraft_client_world",
     "mcrs_minecraft_server",
+    "mcrs_minecraft_engine_login",
     "mcrs_minecraft_engine_server",
     "tokio",
 ];
@@ -302,13 +303,14 @@ const ENTITY_RENDER_PACKAGES: [&str; 6] = [
     "mcrs_minecraft_entity_visual_frame",
 ];
 
-const ENTITY_RENDER_FORBIDDEN: [&str; 7] = [
+const ENTITY_RENDER_FORBIDDEN: [&str; 8] = [
     "mcrs_minecraft_network",
     "mcrs_minecraft_protocol_game",
     "mcrs_minecraft_client",
     "mcrs_minecraft_client_entity",
     "mcrs_minecraft_client_world",
     "mcrs_minecraft_server",
+    "mcrs_minecraft_engine_login",
     "mcrs_minecraft_engine_server",
 ];
 
@@ -320,7 +322,8 @@ const CLIENT_USABLE_PACKAGES: [&str; 5] = [
     "mcrs_minecraft_player_holders",
 ];
 
-const SERVER_ONLY_PACKAGES: [&str; 3] = [
+const SERVER_ONLY_PACKAGES: [&str; 4] = [
+    "mcrs_minecraft_engine_login",
     "mcrs_minecraft_engine_server",
     "mcrs_minecraft_save",
     "mcrs_minecraft_server",

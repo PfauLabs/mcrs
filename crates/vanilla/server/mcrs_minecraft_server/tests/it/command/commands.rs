@@ -1693,7 +1693,7 @@ fn data_get_block_reads_the_saved_data_of_a_block_entity() {
 
 #[test]
 fn list_names_every_player_in_join_order_with_the_configured_limit() {
-    use mcrs_minecraft_engine_server::login::JoinLimits;
+    use mcrs_minecraft_engine_login::login::JoinLimits;
     use mcrs_minecraft_protocol_game::text::{Color, HoverEvent};
     use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
     let mut app = command_host(Limits::default());

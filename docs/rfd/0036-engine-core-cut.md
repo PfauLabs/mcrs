@@ -333,6 +333,9 @@ RFD 7 put `server_network_plugin` in `engine_login`. That file requires
 stays in `engine_server`. RFD 7 did not list `join_sources` and `session_state`; they go with
 their namers.
 
+One edge goes from the upper part to the lower part: `server_thread` inserts the shutdown signal
+of `shutdown`. `ShutdownPlugin` owns the system that reads the signal, so it registers that system.
+
 The witness is `vanilla_command`. It names one item of the crate, `login::JoinLimits`. After
 the cut it takes `engine_login` without `engine_server`. It stops paying for `engine_server`,
 and with the cut of `engine_edge` for `engine_edge` and `mcrs_engine_muxer`. `registry_load`

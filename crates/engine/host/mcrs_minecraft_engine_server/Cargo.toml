@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_engine_server"
-description = "The server plugins of the engine without vanilla behaviour: the core, the dimension worlds, the listener with login, configuration, keep-alive and status, and the server loop"
+description = "The server assembly of the engine without vanilla behaviour: the core, the dimension worlds, the network plugin and the server loop"
 version.workspace = true
 edition.workspace = true
 
@@ -13,17 +13,15 @@ workspace = true
 [dependencies]
 mcrs_minecraft_nbt.workspace = true
 mcrs_engine_link.workspace = true
-mcrs_minecraft_text.workspace = true
 mcrs_minecraft_save.workspace = true
 mcrs_minecraft_core.workspace = true
 mcrs_minecraft_engine_registries.workspace = true
 mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_assets.workspace = true
 mcrs_minecraft_client_jar = { workspace = true, optional = true }
-mcrs_minecraft_datapack.workspace = true
 mcrs_minecraft_engine_edge.workspace = true
+mcrs_minecraft_engine_login.workspace = true
 mcrs_minecraft_engine_host.workspace = true
-mcrs_minecraft_engine_channel.workspace = true
 mcrs_minecraft_engine_cells.workspace = true
 mcrs_minecraft_region_disk.workspace = true
 mcrs_minecraft_engine_player.workspace = true
@@ -41,18 +39,12 @@ bevy_app.workspace = true
 bevy_asset.workspace = true
 bevy_ecs.workspace = true
 bevy_math.workspace = true
-bevy_state.workspace = true
-bevy_time.workspace = true
-bytes.workspace = true
-rand.workspace = true
 thiserror.workspace = true
 tokio = { version = "1.48.0", default-features = false, features = ["sync"] }
 tracing.workspace = true
 mcrs_minecraft_dimension_key.workspace = true
 mcrs_minecraft_engine_tick.workspace = true
-mcrs_minecraft_engine_entity.workspace = true
 mcrs_minecraft_engine_dimension.workspace = true
-mcrs_minecraft_engine_session.workspace = true
 mcrs_minecraft_engine_column_lifecycle.workspace = true
 mcrs_minecraft_engine_world.workspace = true
 
