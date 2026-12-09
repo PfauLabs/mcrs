@@ -13,7 +13,6 @@ mod full_sends;
 mod inventory_input;
 mod inventory_server_plugin;
 mod inventory_server_set;
-mod last_container_id;
 mod menu_content;
 mod menu_queue;
 mod menu_slots;

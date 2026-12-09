@@ -1,3 +1,4 @@
+use bevy_ecs::component::Component;
 use bevy_ecs::message::MessageWriter;
 use bevy_ecs::observer::On;
 use bevy_ecs::system::Commands;
@@ -21,13 +22,28 @@ use crate::MenuSync;
 use crate::creative_drops::CreativeDrops;
 use crate::cursor_slot::cursor_slot;
 use crate::full_sends::FullSends;
-use crate::last_container_id::LastContainerId;
 use crate::menu_content::menu_content;
 use crate::menu_slots::MenuSlots;
 use crate::wire_names::WireNames;
 use mcrs_minecraft_player_holders::PlayerHolders;
 
 const INVENTORY_CONTAINER_ID: u8 = 0;
+const MAX_CONTAINER_ID: u8 = 100;
+
+#[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct LastContainerId(u8);
+
+impl LastContainerId {
+    fn advance(&mut self) -> u8 {
+        let next = if self.0 >= MAX_CONTAINER_ID {
+            1
+        } else {
+            self.0.saturating_add(1)
+        };
+        self.0 = next;
+        next
+    }
+}
 
 pub(crate) fn open_menu_sync(
     opened: On<MenuOpened>,
