@@ -54,6 +54,9 @@ section "Semantics, not accidents".
 - A carver that marks the blocks of an ellipsoid with the centre y `cy` and the vertical radius `r`
   marks only blocks with y from `max(floor(cy − r), lo + 1)` to `min(floor(cy + r) + 1, hi)`.
   The skip test of the carver can leave out some of them.
+- The rule has no other clamp. When `Gmin` is lower than `Dmin` and the highest y of the generator
+  range is lower than `Dmax`, `Amax` is higher than the top of the noise range. Then `hi` is
+  higher than that top, and the 7 protected blocks are above the terrain. The mask keeps this `hi`.
 - When `hi` is less than `lo`, the mask holds no block and no carver marks a block.
 - For a dimension whose range is the generator range, `lo` is `Dmin + 1` and `hi` is `Dmax − p`.
   This is the case of each dimension of the game.
@@ -98,8 +101,4 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
 
 ## Unresolved
 
-- The anchor range is `Amin` to `Amax`, and `Amax` uses the smaller of the two heights. When
-  `Gmin` is lower than `Dmin` and the highest y of the generator range is lower than `Dmax`, `Amax`
-  is higher than the top of the noise range. Then `hi` of NTR-CAR-001 can be higher than that top,
-  and the 7 protected blocks are above the terrain. The owner decides whether mcrs keeps this
-  result or uses the top of the noise range.
+None.
