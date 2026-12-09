@@ -1,5 +1,5 @@
 [package]
-name = "mcrs_minecraft_model"
+name = "mcrs_minecraft_block_model"
 description = "Block models baked from a Minecraft resource pack: the model files and the block catalog"
 version.workspace = true
 edition.workspace = true

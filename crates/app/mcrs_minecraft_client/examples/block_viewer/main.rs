@@ -30,11 +30,11 @@ use bevy::render::mesh::{Indices, PrimitiveTopology, VertexAttributeValues};
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 use bevy::tasks::block_on;
 
+use mcrs_minecraft_block_model::bake::BlockModels;
 use mcrs_minecraft_client::vanilla::{self, VanillaAssets};
 use mcrs_minecraft_core::CardinalLight;
 use mcrs_minecraft_mesh_block::smooth_light::{self, CellLight, LightState, Sample};
 use mcrs_minecraft_mesh_format::face_shade::FaceShade;
-use mcrs_minecraft_model::bake::BlockModels;
 use mcrs_minecraft_model_file::property_table::PropertyTable;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource_pack::{RgbaImage, pack_path};

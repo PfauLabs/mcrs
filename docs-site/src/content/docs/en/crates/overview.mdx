@@ -154,7 +154,7 @@ sources:
   - crates/rules/ui/mcrs_minecraft_menu_geometry/Cargo.toml
   - crates/render/world/mcrs_minecraft_mesh/Cargo.toml
   - crates/rules/mob/mcrs_minecraft_mob_control/Cargo.toml
-  - crates/render/world/mcrs_minecraft_model/Cargo.toml
+  - crates/render/model/mcrs_minecraft_block_model/Cargo.toml
   - crates/data/registry/mcrs_minecraft_model_file/Cargo.toml
   - crates/rules/entity/mcrs_minecraft_move_predict/Cargo.toml
   - crates/network/mcrs_minecraft_move_validate/Cargo.toml
@@ -597,7 +597,7 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 | `mcrs_minecraft_item_model` | The item model definitions of a Minecraft resource pack, their evaluation for an item stack and the baked item models | - | - | - |
 | `mcrs_minecraft_light_render` | Coloured block light for the lighting pass: a paged light volume propagated on the GPU | - | - | - |
 | `mcrs_minecraft_mesh` | Section meshing: greedy cube faces, fluids, block models, the packed quad layout and the buffer arena | yes | - | - |
-| `mcrs_minecraft_model` | Block models baked from a Minecraft resource pack: the model files and the block catalog | - | - | - |
+| `mcrs_minecraft_block_model` | Block models baked from a Minecraft resource pack: the model files and the block catalog | - | - | - |
 | `mcrs_minecraft_model_file` | Block model files, block state files and the face bake of a resource pack, with no Bevy | yes | - | - |
 | `mcrs_minecraft_pack_file` | Files of an entity pack: lenient JSON, the client entity file, load diagnostics and the compile of Molang fields | yes | - | - |
 | `mcrs_minecraft_render` | Deferred terrain and sky renderer: a G-buffer, one fullscreen lighting pass and forward translucents, drawn in ordered world pass stages | - | - | - |

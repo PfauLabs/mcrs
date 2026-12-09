@@ -90,5 +90,14 @@
     "refuses": [
       "mcrs_minecraft_inventory_server_decode"
     ]
+  },
+  {
+    "profile": "model-viewer",
+    "crate": "mcrs_minecraft_block_model",
+    "refuses": [
+      "mcrs_minecraft_network",
+      "tokio",
+      "wgpu"
+    ]
   }
 ]

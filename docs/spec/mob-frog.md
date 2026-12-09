@@ -80,7 +80,7 @@ and the shadow shape are in `client-entity-render.md`.
 - **Postconditions:** a frog with no value at index 18 is a temperate frog.
 
 Provenance: `black_box_confirmed` for the indices and the wire types
-(`crates/render/world/mcrs_minecraft_model/tests/fixtures/vanilla/entity_types.json`, the type
+(`crates/render/model/mcrs_minecraft_block_model/tests/fixtures/vanilla/entity_types.json`, the type
 `minecraft:frog`); `source_suggested` for the defaults. Kind: wire for the indices and the
 types; semantic for the defaults. Confidence: medium.
 
@@ -121,7 +121,7 @@ types; semantic for the defaults. Confidence: medium.
   4. The cube of the croak sac has an inflate of `−0.1`.
 
 Provenance: `black_box_confirmed`
-(`crates/render/world/mcrs_minecraft_model/tests/fixtures/vanilla/entity_models.json`). Kind: semantic.
+(`crates/render/model/mcrs_minecraft_block_model/tests/fixtures/vanilla/entity_models.json`). Kind: semantic.
 Confidence: high.
 
 ---
@@ -183,7 +183,7 @@ Confidence: medium.
      The head keeps the scale 1 (MFROG-DEV-001).
 
 Provenance: `source_suggested_black_box_confirmed`
-(`crates/render/world/mcrs_minecraft_model/tests/fixtures/vanilla/entity_animations.json`; the cases of
+(`crates/render/model/mcrs_minecraft_block_model/tests/fixtures/vanilla/entity_animations.json`; the cases of
 `minecraft:frog` in `entity_poses.json`: a sample of the clips with these settings agrees with
 each frog case within `5.3e-7`. The sample uses the times of `mob-pig.md`, MPIG-ART-003,
 item 6, the clip weights of MPIG-ART-003, item 7, and the weights of section 5 for `walk` and
@@ -213,7 +213,7 @@ high.
 - **Postconditions:** at most one pose clip plays at a time.
 
 Provenance: `source_suggested_black_box_confirmed` (the cases with a start tick for `jump`,
-`croak` or `tongue` in `crates/render/world/mcrs_minecraft_model/tests/fixtures/vanilla/entity_poses.json`
+`croak` or `tongue` in `crates/render/model/mcrs_minecraft_block_model/tests/fixtures/vanilla/entity_poses.json`
 give the pose for each time after the start). Kind: semantic. Confidence: medium.
 
 ### MFROG-ANIM-002: The walk and the swim
@@ -235,7 +235,7 @@ give the pose for each time after the start). Kind: semantic. Confidence: medium
   the walk speed `0.4` or more has the full walk pose.
 
 Provenance: `source_suggested_black_box_confirmed` (the cases with `walk_speed` greater than 0
-in `crates/render/world/mcrs_minecraft_model/tests/fixtures/vanilla/entity_poses.json`). Kind: semantic.
+in `crates/render/model/mcrs_minecraft_block_model/tests/fixtures/vanilla/entity_poses.json`). Kind: semantic.
 Confidence: medium.
 
 ### MFROG-ANIM-003: The idle swim
@@ -263,7 +263,7 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
   pose together.
 
 Provenance: `source_suggested_black_box_confirmed` for 1 and 3 (the cases with a croak start
-and a walk speed of `0.6` in `crates/render/world/mcrs_minecraft_model/tests/fixtures/vanilla/entity_poses.json`);
+and a walk speed of `0.6` in `crates/render/model/mcrs_minecraft_block_model/tests/fixtures/vanilla/entity_poses.json`);
 `source_suggested` for 2. Kind: semantic. Confidence: medium.
 
 ---
@@ -282,7 +282,7 @@ and a walk speed of `0.6` in `crates/render/world/mcrs_minecraft_model/tests/fix
 
 Provenance: `source_suggested_black_box_confirmed` (the field `visible` of
 `root/root/body/croaking_body` in the frog cases of
-`crates/render/world/mcrs_minecraft_model/tests/fixtures/vanilla/entity_poses.json`). Kind: semantic.
+`crates/render/model/mcrs_minecraft_block_model/tests/fixtures/vanilla/entity_poses.json`). Kind: semantic.
 Confidence: high.
 
 ---
@@ -313,7 +313,7 @@ The walk target factor replaces the factor of the default walk rule of `client-e
 the target walk speed is `min(25 · d, 1)`, where `d` is the distance of the latest tick.
 
 Provenance: `black_box_confirmed` for the width, the height, the eye height, the update
-interval and the fire immunity (`crates/render/world/mcrs_minecraft_model/tests/fixtures/vanilla/entity_types.json`,
+interval and the fire immunity (`crates/render/model/mcrs_minecraft_block_model/tests/fixtures/vanilla/entity_types.json`,
 the type `minecraft:frog`); `source_suggested` for the other values. Kind: semantic.
 Confidence: medium.
 

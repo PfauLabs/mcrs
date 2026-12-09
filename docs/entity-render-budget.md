@@ -103,7 +103,7 @@ shows the same effect on `M`: faces of 2 px fill at 3.7 Gpx/s, faces of 16 px at
 
 ### 2.1 Shapes
 
-The counts come from `crates/render/world/mcrs_minecraft_model/tests/fixtures/vanilla/entity_models.json`.
+The counts come from `crates/render/model/mcrs_minecraft_block_model/tests/fixtures/vanilla/entity_models.json`.
 
 | Model | Bones | Cuboids | Cuboids of zero thickness | Faces after the expand pass | Vertices after the expand pass | Vertices of an instanced cuboid mesh |
 |---|---|---|---|---|---|---|

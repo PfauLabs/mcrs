@@ -56,16 +56,16 @@ crates/wire/mcrs_minecraft_protocol/tests/fixtures/frames_golden.txt linguist-ge
 crates/data/registry/mcrs_minecraft_registry_fixtures/tests/fixtures/vanilla_player.dat linguist-generated
 crates/data/registry/mcrs_minecraft_registry_fixtures/tests/fixtures/registry_values.txt linguist-generated
 crates/rules/entity/mcrs_minecraft_collision_table/tests/fixtures/physics/*.json linguist-generated
-crates/render/world/mcrs_minecraft_model/tests/fixtures/vanilla/entity_models.json linguist-generated
-crates/render/world/mcrs_minecraft_model/tests/fixtures/vanilla/entity_animations.json linguist-generated
-crates/render/world/mcrs_minecraft_model/tests/fixtures/vanilla/entity_poses.json linguist-generated
-crates/render/world/mcrs_minecraft_model/tests/fixtures/vanilla/entity_types.json linguist-generated
-crates/render/world/mcrs_minecraft_model/tests/fixtures/vanilla/block_entity_poses.json linguist-generated
-crates/render/world/mcrs_minecraft_model/tests/fixtures/vanilla/sign_text.json linguist-generated
+crates/render/model/mcrs_minecraft_block_model/tests/fixtures/vanilla/entity_models.json linguist-generated
+crates/render/model/mcrs_minecraft_block_model/tests/fixtures/vanilla/entity_animations.json linguist-generated
+crates/render/model/mcrs_minecraft_block_model/tests/fixtures/vanilla/entity_poses.json linguist-generated
+crates/render/model/mcrs_minecraft_block_model/tests/fixtures/vanilla/entity_types.json linguist-generated
+crates/render/model/mcrs_minecraft_block_model/tests/fixtures/vanilla/block_entity_poses.json linguist-generated
+crates/render/model/mcrs_minecraft_block_model/tests/fixtures/vanilla/sign_text.json linguist-generated
 crates/app/mcrs_minecraft_client_gui/tests/fixtures/vanilla/font.json linguist-generated
 crates/wire/core/mcrs_minecraft_fixtures/tests/fixtures/vanilla/numeric.json linguist-generated
-crates/render/world/mcrs_minecraft_model/tests/fixtures/vanilla/block_models.json linguist-generated
-crates/render/world/mcrs_minecraft_model/tests/fixtures/vanilla/block_faces.json linguist-generated
+crates/render/model/mcrs_minecraft_block_model/tests/fixtures/vanilla/block_models.json linguist-generated
+crates/render/model/mcrs_minecraft_block_model/tests/fixtures/vanilla/block_faces.json linguist-generated
 crates/data/world/mcrs_minecraft_environment/tests/fixtures/vanilla/environment.json linguist-generated
 crates/render/mesh/mcrs_minecraft_mesh_block/tests/fixtures/vanilla/block_smooth_light.json linguist-generated
 crates/render/mesh/mcrs_minecraft_mesh_block/tests/fixtures/vanilla/block_occlusion_shade.json linguist-generated
@@ -73,7 +73,7 @@ crates/app/mcrs_minecraft_client/tests/fixtures/vanilla/frames/** linguist-gener
 crates/data/entity/mcrs_minecraft_entity/tests/fixtures/vanilla/attributes.json linguist-generated
 crates/data/entity/mcrs_minecraft_entity/tests/fixtures/vanilla/player_dimensions.json linguist-generated
 tools/mcrs_minecraft_client_recorder/recordings/inventory/inventory_e17_*.txt linguist-generated
-crates/render/world/mcrs_minecraft_model/tests/fixtures/vanilla/potion_colors.json linguist-generated
+crates/render/model/mcrs_minecraft_block_model/tests/fixtures/vanilla/potion_colors.json linguist-generated
 
 # byte-exact LF: embedded and compared byte-wise (version.json) or against generated text (shader layout test)
 assets/minecraft/version.json text eol=lf

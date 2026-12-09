@@ -391,7 +391,7 @@
     "outputs": [
       {
         "file": "entity_models.json",
-        "to": "crates/render/world/mcrs_minecraft_model/tests/fixtures/vanilla"
+        "to": "crates/render/model/mcrs_minecraft_block_model/tests/fixtures/vanilla"
       }
     ]
   },
@@ -401,7 +401,7 @@
     "outputs": [
       {
         "file": "entity_animations.json",
-        "to": "crates/render/world/mcrs_minecraft_model/tests/fixtures/vanilla"
+        "to": "crates/render/model/mcrs_minecraft_block_model/tests/fixtures/vanilla"
       }
     ]
   },
@@ -411,7 +411,7 @@
     "outputs": [
       {
         "file": "entity_poses.json",
-        "to": "crates/render/world/mcrs_minecraft_model/tests/fixtures/vanilla"
+        "to": "crates/render/model/mcrs_minecraft_block_model/tests/fixtures/vanilla"
       }
     ]
   },
@@ -421,7 +421,7 @@
     "outputs": [
       {
         "file": "entity_types.json",
-        "to": "crates/render/world/mcrs_minecraft_model/tests/fixtures/vanilla"
+        "to": "crates/render/model/mcrs_minecraft_block_model/tests/fixtures/vanilla"
       }
     ]
   },
@@ -431,7 +431,7 @@
     "outputs": [
       {
         "file": "block_entity_poses.json",
-        "to": "crates/render/world/mcrs_minecraft_model/tests/fixtures/vanilla"
+        "to": "crates/render/model/mcrs_minecraft_block_model/tests/fixtures/vanilla"
       }
     ]
   },
@@ -441,7 +441,7 @@
     "outputs": [
       {
         "file": "sign_text.json",
-        "to": "crates/render/world/mcrs_minecraft_model/tests/fixtures/vanilla"
+        "to": "crates/render/model/mcrs_minecraft_block_model/tests/fixtures/vanilla"
       }
     ]
   },
@@ -481,7 +481,7 @@
     "outputs": [
       {
         "file": "block_models.json",
-        "to": "crates/render/world/mcrs_minecraft_model/tests/fixtures/vanilla"
+        "to": "crates/render/model/mcrs_minecraft_block_model/tests/fixtures/vanilla"
       }
     ]
   },
@@ -491,7 +491,7 @@
     "outputs": [
       {
         "file": "potion_colors.json",
-        "to": "crates/render/world/mcrs_minecraft_model/tests/fixtures/vanilla"
+        "to": "crates/render/model/mcrs_minecraft_block_model/tests/fixtures/vanilla"
       }
     ]
   },
@@ -501,7 +501,7 @@
     "outputs": [
       {
         "file": "block_faces.json",
-        "to": "crates/render/world/mcrs_minecraft_model/tests/fixtures/vanilla"
+        "to": "crates/render/model/mcrs_minecraft_block_model/tests/fixtures/vanilla"
       }
     ]
   },

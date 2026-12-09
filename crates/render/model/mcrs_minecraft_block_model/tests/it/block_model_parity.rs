@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
+use mcrs_minecraft_block_model::bake::BlockModels;
 use mcrs_minecraft_fixtures::fixture;
-use mcrs_minecraft_model::bake::BlockModels;
 use mcrs_minecraft_model_file::block_state_file::{MISSING_MODEL, Variant};
 use mcrs_minecraft_model_file::model_file::{DisplayContext, GuiLight};
 use mcrs_minecraft_model_file::model_resolver::ModelResolver;
