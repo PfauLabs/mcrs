@@ -1,0 +1,566 @@
+# RFD 37: Cut the world, entity and player crates of the engine
+
+- Authors: andreypfau
+- State: prediscussion
+- Labels: crate, engine, inventory
+
+This RFD gives the design that closes nine `wide-directory` findings: six crates of
+`crates/engine`, two crates of `crates/vanilla/player` and one crate of `crates/rules/inventory`.
+Seven crates get a cut with a witness. One crate closes by placement and one move to an owner.
+One crate, `inventory_server`, has no cut with a witness, and this RFD states its cause and the
+decision that it needs. Read this RFD before you split one of the nine crates, move one of their
+files, or add a file to one of the new crates.
+
+This RFD holds no code. Names in this RFD drop the prefix `mcrs_minecraft_`.
+
+## Problem
+
+The baseline `.deslop-please.allow` holds a line for each of these `src/` directories. The limit
+of RFD 14 is 15 entries.
+
+| Crate | Directory | Entries | Files in the tree |
+|---|---|---|---|
+| `engine_player` | `crates/engine/player` | 40 | 40 |
+| `inventory_server` | `crates/engine/player` | 32 | 32 |
+| `vanilla_inventory` | `crates/vanilla/player` | 30 | 30 |
+| `engine_columns` | `crates/engine/world` | 29 | 29 |
+| `engine_world` | `crates/engine/world` | 23 | 58, in the directories `aoi`, `entity`, `session`, `world` |
+| `engine_entity_motion` | `crates/engine/entity` | 23 | 23 |
+| `engine_physics` | `crates/engine/entity` | 20 | 20 |
+| `inventory_click` | `crates/rules/inventory` | 20 | 20 |
+| `vanilla_item_entity` | `crates/vanilla/player` | 19 | 19 |
+
+`engine_item` is not in this RFD. RFD 30 owns it.
+
+`engine_world` passes the limit only by its `src/`. Its 58 files hide behind four module
+directories. RFD 26 refuses a submodule directory as a way to lower a count. Thus this RFD
+designs `engine_world` against its 58 files.
+
+## What is known
+
+The author read the facts at commit `a8f72dfd5`. Each `cargo tree` and `cargo metadata` command
+ran with `CARGO_BUILD_RUSTC_WRAPPER=` and `CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER=` in the
+environment. No command compiled code.
+
+### The users
+
+The command is `cargo tree -i <crate> -e normal --prefix none --workspace | cut -d' ' -f1 | sort -u`.
+The count holds production crates, tools and examples. The stand-alone tree is the command of
+RFD 26.
+
+| Crate | Crates above it | Crates that name it in `src/` | Stand-alone tree |
+|---|---|---|---|
+| `engine_world` | 46 | 38 | 213 crates |
+| `engine_columns` | 31 | 7: `engine_block`, `engine_host`, `engine_player`, `engine_server`, `vanilla_light`, `vanilla_respawn`, `vanilla_worldgen` | 351 |
+| `engine_player` | 28 | 21 | 359 |
+| `engine_entity_motion` | 21 | 12 | 93 |
+| `engine_physics` | 17 | 11 | 240 |
+| `inventory_click` | 14 | 3: `engine_inventory_click`, `inventory_client`, `inventory_server` | 6 |
+| `vanilla_item_entity` | 8 | 5: `server`, `vanilla_command`, `vanilla_death`, `vanilla_falling_block`, `vanilla_inventory` | 373 |
+| `vanilla_inventory` | 4 | 2: `server`, the example `inventory_minigame` | 378 |
+| `inventory_server` | 3 | 1: `server` | 370 |
+
+### The method
+
+The witness test of RFD 14 reads items before a cut. The author made one graph for the nine
+crates together.
+
+- A node is a workspace crate, or one part of a proposed cut.
+- A crate has an edge to a part when a file of its `src/`, outside test code, names an item of a
+  file of the part. The path goes through the `pub use` lines and the `pub mod` lines.
+- A part has an edge to a part when one of its files names an item of a file of the other part.
+- The other edges are the normal dependencies of `cargo metadata`.
+- A crate holds a part when the part is in the closure of its edges.
+
+With no cut, the graph gives the same list as the command above for each of the nine crates.
+A witness of a pair is a production crate that holds one part and not the other part. A part of
+another crate of this RFD can be a witness only after its own step. Section "The witnesses"
+uses only crates that exist today, except where it says so.
+
+### What a witness holds today through each crate
+
+The command is the stand-alone tree of the witness, and the same tree with
+`--prune <crate>`. The difference is the upper limit of what leaves the witness.
+
+| Witness | Crate | Tree | Crates that it holds only through the crate |
+|---|---|---|---|
+| `client_world` | `engine_world` | 395 | `simulation`, `flume`, `futures-sink`, `mcrs_engine_cell`, `mcrs_engine_link` |
+| `player_holders` | `engine_world` | 224 | `bevy_asset`, `bevy_time`, `bevy_diagnostic`, `flume`, `blake3`, the `async-*` crates and more |
+| `engine_damage` | `engine_world` | 224 | the same set, and `bevy_math` |
+| `engine_brain` | `engine_player` | 370 | the crates of the login path: `asn1-rs`, `hmac`, `idna`, `base64` and more |
+| `vanilla_swing` | `engine_player` | 361 | `engine_columns`, `anvil`, `lz4_flex`, `mcrs_engine_store`, `game_registries` and more |
+| `vanilla_light` | `engine_columns` | 357 | the crates of the login path, and `bitfield-struct` |
+| `engine_brain` | `engine_physics` | 370 | `collision_table` |
+| `engine_mob_attributes` | `engine_entity_motion` | 366 | no crate other than `engine_entity_motion` |
+| `vanilla_death` | `vanilla_item_entity` | 378 | `engine_entity_motion_replication`, `engine_mob_attributes` |
+
+### Other facts
+
+- **Open pull requests.** #1205 changes `brain_state.rs` and `mob_ai.rs` of `engine_brain`.
+  `mob_ai.rs` imports `MobIntent`, `MotionId` and `MotionState` from `engine_entity_motion`. No
+  other open pull request touches a crate of this RFD.
+- **The generator.** `tools/mcrs_minecraft_update/src/owners.rs` names none of the nine crates.
+- **`xtask`.** `checks.rs` names `inventory_server` and `vanilla_inventory`: the inventory
+  gameplay must not depend on the packet edge. `keys.rs` names the manifest of `engine_world`.
+- **The rules.** `.agents/rules/memory.md` and `.agents/rules/simulation.md` name paths of
+  `engine_world` and `engine_entity_motion`.
+- **The profiles.** RFD 2 names a lobby and an anti-cheat as users. The closed table of RFD 26
+  and `crates/profiles.json` hold no row for them, and no text gives a cost that they refuse.
+  This RFD adds no such row, and no cut of this RFD needs one.
+- **The lint `shallow-module`.** The author did not run the lint on a scratch copy of the new
+  crates. The result is a check of each step.
+
+## Proposal
+
+### The reading of determination 22 of RFD 14
+
+Determination 22 moves a function that exactly one file of its crate calls into that file. This
+RFD reads it as RFD 27 does, with one more limit.
+
+- A function that `lib.rs` exports is the primary item of its file. It stays.
+- A system or an observer that only a plugin file registers is not called by that file. The
+  schedule runs it. It is the primary item of its file, and it stays.
+- A crate-private function that one file calls moves into that file.
+
+The second line keeps 13 files of `inventory_server` apart. It lowers no count.
+
+### `engine_world`: seven crates and the remainder
+
+`engine_world` is the hub: 46 crates are above it. The client holds the column storage of the
+server because the transform of an entity lives in this crate. The cut has eight parts.
+
+| Crate | Directory | Files of today | Entries |
+|---|---|---|---|
+| `engine_entity` | `crates/engine/entity` | `entity/physics`, `entity/player/mod` | 3 |
+| `engine_tick` | `crates/engine/world` | `tick`, `tick_pace`, `game_pause`, `pause_request`, `birth_clock` | 6 |
+| `engine_dimension` | `crates/engine/world` | `world/dimension`, `world/dimension_list`, `world/world_save`, `world/channels`, `world/sub_app`, `world_seed`, `game_rules`, `entity_births`, `entity_ids` | 10 |
+| `engine_session` | `crates/engine/world` | `session/sessions`, `entity/player/chunk_view`, `aoi/column_distance`, `aoi/tracker` | 5 |
+| `engine_section` | `crates/engine/world` | the 12 files of `world/storage`, and `palette` | 14 |
+| `engine_block_update` | `crates/engine/world` | `voxel_update`, `block_update`, `block_drops` | 4 |
+| `engine_column_lifecycle` | `crates/engine/world` | the 6 files of `world/lifecycle`, `world/light_gate`, `owned_columns`, `loading_rings` | 10 |
+| `engine_world` (remainder) | `crates/engine/world` | `world/dimension_builders`, `world/dimension_bundle`, `world/dimension_plugin`, `server_loop`, `world_placement`, `world_cells` | 7 |
+
+The entries include `lib.rs`. Each crate has flat files. The seven `mod.rs` files end.
+
+The edges, from the graph:
+
+| Crate | Depends on |
+|---|---|
+| `engine_entity`, `engine_tick`, `engine_session` | no part |
+| `engine_dimension` | `engine_tick` |
+| `engine_section` | `engine_dimension`, `engine_tick` |
+| `engine_block_update` | `engine_section` |
+| `engine_column_lifecycle` | `engine_section`, `engine_dimension`, `engine_entity`, `engine_tick` |
+| `engine_world` | `engine_column_lifecycle`, `engine_section`, `engine_dimension`, `engine_tick` |
+
+What each crate is:
+
+- **`engine_entity`.** The components that the server and the client both hold for an entity:
+  `Transform`, `Rotation`, `Velocity`, `Player`, and the message `ChangeDimensionRequest`. Its
+  dependencies are `bevy_ecs`, `bevy_derive`, `bevy_math`, `core`, `dimension_key`, `resource`.
+  Determination 24 of RFD 14 allows this small crate: 26 production crates hold it without
+  the remainder.
+- **`engine_tick`.** The tick sets, the tick pace, the game pause and the birth clock.
+- **`engine_dimension`.** The facts of one dimension that a system reads: the dimension
+  components, the list of dimensions, the seed, the game rules, the entity ids and births, and
+  the labels and queues of the sub-app.
+- **`engine_session`.** The session of a player, its chunk view and the area of interest.
+- **`engine_section`.** The storage of sections and columns, and the world views.
+- **`engine_block_update`.** The block set request, the voxel update and the block drops. It
+  has a dependency of its own: `item_stack`, for the message `ItemDropped`.
+- **`engine_column_lifecycle`.** The loading, the tickets, the simulation area, the light gate
+  and the trace of a column.
+- **`engine_world`.** The assembly: the dimension plugin, bundle and builders, and the server
+  loop.
+
+No type moves between files in this cut. A file changes only its `use` lines.
+
+### `engine_columns`: the streams above the store
+
+Placement comes first.
+
+| File | Lines | Goes to | Rule of RFD 14 |
+|---|---|---|---|
+| `heightmap_tests.rs` | 577 | `tests/it/heightmap.rs` | 19 |
+| `block_entity_packet.rs` | 16 | `column_packet.rs` | 22: only `column_packet.rs` calls `packet_entry`, and no crate names it |
+| `cold_light_edit.rs` | 17 | `column_production.rs` | 9 |
+| `column_store_mail.rs` | 21 | `column_store.rs` | 9 |
+| `column_ticks.rs` | 20 | `stored_columns_landing.rs` | 9 |
+| `wanted_column.rs` | 50 | `column_production.rs` | 9 |
+| `foreign_views.rs` | 27 | `advance_production.rs` | 9 |
+
+Each type of rule 9 is a parameter or a result of a function of its one namer. The crate then
+has 22 entries.
+
+The cut makes one new crate, `engine_column_streams`, in `crates/engine/world`. It holds the
+packet side: `column_streams`, `column_packet`, `light_codec`, `held_light`, `hot_ticket`,
+`advance_production`, `column_store_plugin`. It has 8 entries. It depends on `engine_columns`.
+`engine_columns` keeps the store, the production, the cold and stored columns, the column
+light, the heightmap and the tick exchange. It has 15 entries.
+
+The witness is `vanilla_light`. It names `ColdLightEdit`, `ColumnLight`, `LitSection`,
+`ColdStageLandSet`, `ColumnProduction` and `update_column_heightmaps`. Each is an item of the
+remainder. It names no item of the streams.
+
+### `engine_player`: the state, the flow, and the replication above them
+
+RFD 7 names the two jobs of this crate and the cycle between them. The cycle is one type.
+`consume_inbound_player_spawn.rs` inserts the marker `AnnounceJoin`, and
+`publish_player_tiles.rs` defines it. The marker moves to `consume_inbound_player_spawn.rs`,
+the file that inserts it. After that move no file of the flow names a replication file.
+
+Placement: `persistence_fixture.rs` leaves `src/` (determination 19). `engine_host` and the
+tests of this crate use it, so it goes to the new fixtures crate
+`tools/mcrs_minecraft_engine_player_fixtures`. The feature `test-support` of `engine_player`
+ends. `player_bundle.rs` (22 lines) goes into `consume_inbound_player_spawn.rs`
+(determination 21: a type with derives only, in its one holder).
+
+| Crate | Files | Entries |
+|---|---|---|
+| `engine_player_state` | `client_on_ground`, `player_sprinting`, `shift_key`, `network_id`, `player_dimensions`, `loaded_client`, `pose_systems`, `minecraft_entity`, `teleport`, `transform_serde`, `game_mode`, `op_level`, `client_info`, `player_state` | 15 |
+| `engine_player_flow` | `consume_inbound_player_spawn`, `departure`, `cell_crossing`, `player_dimension_change`, `player_order`, `dimension_change`, `enter_level_packets`, `respawn_packet`, `client_view_distance`, `swing`, `persistence`, `carried_attributes`, `max_health` | 14 |
+| `engine_player` (remainder) | `dim_player_plugin`, `movement`, `publish_player_tiles`, `publish_pose`, `player_signal`, `player_tracker`, `send_own_attributes`, `despawn_inbound_player`, `drain_player_despawn`, `player_attributes_plugin` | 11 |
+
+Both new crates go to `crates/engine/player`. The flow depends on the state. The remainder
+depends on both.
+
+- **`engine_player_state`.** The components of a player that other crates read, with the small
+  plugins that keep them: the loaded client, the client facts, the game mode, the teleport
+  state, the body.
+- **`engine_player_flow`.** How a player enters, leaves and changes a dimension, with the saved
+  snapshot that the transfer carries. The persistence stays with the flow: `departure.rs` and
+  `consume_inbound_player_spawn.rs` call seven functions of `persistence.rs`, and no crate
+  holds the persistence without the flow.
+- **`engine_player`.** The dimension plugin, the movement, and the replication of a player.
+
+### `engine_physics` and `engine_entity_motion`: the components below the pass
+
+Each crate gets the shape of the plugin rule of RFD 26: the components and resources that other
+crates read are the lower part, and the systems and the plugin are the upper part.
+
+**`engine_physics`.** The new crate `engine_mob` in `crates/engine/entity` holds `mobs`,
+`mob_swing`, `mob_index`, `mob_publish`, `mob_changes`, `entity_writes`, `mob_spawn_request`,
+`physics_tables`. It has 9 entries. It is the mob as other crates read it. `engine_physics`
+keeps the two plugins, the crowd hits, the mob spawn with its four helper files, the swing of a
+mob and the despawn. It has 12 entries. The cut needs no placement.
+
+**`engine_entity_motion`.** The new crate `engine_entity_motion_state` in `crates/engine/entity`
+holds `motion_state`, `motion_id`, `motion_kind`, `motion_hold`, `mob_intent`, `step_outcome`,
+`grid_slot`, `regrids`, `tile_edits`, `expired`, `expiry_cause`, `stirred_tiles`, `movers`,
+`crowd_candidates`. It has 15 entries. It is the motion of an entity as other crates read it and
+write it. `engine_entity_motion` keeps the pass: `motion_step`, `motion_pass_plugin`,
+`body_grid_owner`, `collect_step_effects`, `living_flags`, `crowding`, `section_cache`,
+`part_work`. It has 9 entries. The cut needs no placement.
+
+### `vanilla_item_entity`: the launch below the simulation
+
+The new crate `vanilla_item_launch` in `crates/vanilla/player` holds `launch`,
+`launch_sequence`, `item_entity_commands_ext`, `item_spawn_request`, `owner`, `thrower`. It has
+7 entries. It is how another crate asks for an item entity. `vanilla_item_entity` keeps the
+plugin and the systems, and has 13 entries.
+
+### `vanilla_inventory`: the persistence above the gameplay
+
+Two changes come before the cut.
+
+- `has_carried` is a property of `PlayerItems`, and `PlayerItems` is a type of `inventory_file`.
+  It becomes the method `PlayerItems::has_carried` in `inventory_file`. RFD 26 lets a property
+  move only down to the crate of its type. After the move `apply_close.rs` names no file of the
+  persistence.
+- Placement by determination 22: `apply_creative_drop.rs`, `apply_selected_slot.rs`,
+  `clear_items.rs` and `hand_action.rs` hold one crate-private function each, and only
+  `player_inventory_commands_ext.rs` calls it. `apply_close.rs` has one caller,
+  `close_menu_moves.rs`. The five functions go into their callers.
+
+The new crate `vanilla_inventory_persistence` in `crates/vanilla/player` holds
+`inventory_persistence_plugin`, `carried_codec`, `departure_close`, `item_file_codec`,
+`player_file`, `player_file_codec`, `capture_holders`, `saved_stack`, `kept_equipment`,
+`ender_items`. It has 11 entries. It depends on `vanilla_inventory`. `vanilla_inventory` keeps
+the gameplay plugin and has 15 entries.
+
+No production crate holds one part without the other: `server` takes both. The witness is the
+profile "Minigame server" of RFD 26. The example `inventory_minigame` names `PlayerInventories`,
+`PlayerInventoryCommandsExt` and `VanillaInventoryPlugin`, and no item of the persistence. A
+minigame server gives each player a kit and does not read or write a player file. The profile
+refuses each crate `vanilla_*` that it does not name, and RFD 29 uses the same cost for its row.
+The refused cost is the new crate itself. The author did not measure a dependency that only the
+persistence files hold. This RFD adds the row to `crates/profiles.json`:
+
+```json
+{ "profile": "minigame-server", "crate": "mcrs_minecraft_inventory_minigame",
+  "refuses": ["mcrs_minecraft_vanilla_inventory_persistence"] }
+```
+
+### `inventory_click`: placement and one move to an owner
+
+The crate has one user that names its kernel: `engine_inventory_click`. `inventory_client` and
+`inventory_server` name only `ClickPlayer` and `ClickError`, and each of them holds
+`engine_inventory_click`. Thus no cut has a witness. No part holds Bevy, so the profile "Kernel
+caller" refuses no cost of a part.
+
+- Placement by determination 22: `clone`, `pick_up_all`, `quick_move` and `throw` are
+  crate-private, and only `request.rs` calls them. They go into `request.rs`. The crate then has
+  16 entries.
+- `drag.rs` holds `Drag`, the kind and the entries of a drag in progress. It names no item of
+  `inventory_click`; it names only `inventory_drag`. `inventory_drag` owns the values of a menu
+  drag. Thus `drag.rs` moves down to `inventory_drag`, which goes from 6 to 7 entries. RFD 14
+  needs no test for a move to the crate that owns the concept. The methods `len`, `open`,
+  `reset` and `insert` of `Drag` become public.
+
+The crate then has 15 entries.
+
+### `inventory_server`: no cut with a witness
+
+RFD 26 sent this crate to its step 6. The measurements of this RFD give the same result.
+
+- Placement gives 31 entries: only `last_container_id.rs` moves, into `open_menu_sync.rs`
+  (determination 9). Thirteen files hold one system or one observer that the plugin registers.
+- The crate has three jobs that only the plugin joins. The decode turns a packet into the
+  message `InventoryInput`: `decode_click`, `decode_hand_action`, `close_container`,
+  `set_carried_item`. The input side applies `InventoryInput`: 15 files, with `apply_click`
+  and `apply_inventory_input`. The sync side turns a menu into packets: 12 files, with
+  `sync_menus` and `send_full_state`.
+- The three parts have no cycle: the decode and the sync depend on the input side. The graph
+  gives no witness for each of the three pairs. `server` is the one user, and it takes each
+  part.
+- No profile of the closed table refuses a cost of a part. The minigame example does not take
+  this crate at all. RFD 26 refused the profile "Second edge".
+
+The cause is in the design. `InventoryInput` is the public point where a user replaces the
+packet edge, and it lives in the crate of the packet edge. A host that writes `InventoryInput`
+itself must take the decoders and the sync. The cut that removes the cause is the three parts
+above, with `InventoryInput` in the lowest one. It needs one of these decisions of the owner:
+
+1. A real user of the input side without the packets. The example `inventory_minigame` is the
+   candidate: it applies clicks to its kit menus through `InventoryInput`. Then the row
+   `minigame-server` of that example refuses the decode crate and the sync crate.
+2. A row for the lobby or the anti-cheat of RFD 2, with a cost that the owner states.
+3. A new decision on the profile "Second edge".
+
+This is an order of work, not an exception. Step 13 makes the placement. Step 14 makes the cut
+and removes the line. Step 14 cannot start before the decision.
+
+### The witnesses
+
+Each witness is a production crate that exists today, unless the row says "profile".
+
+**`engine_world`, 28 pairs.**
+
+| Witness | Holds | Does not hold |
+|---|---|---|
+| `client_world`, `client_control`, `client_gui` | `engine_entity`, `engine_tick` | each of the other six parts (12 pairs) |
+| `player_holders`, `inventory_client` | `engine_entity` | `engine_tick` (1 pair) |
+| `engine_shared` | `engine_tick`, `engine_dimension`, `engine_session` | `engine_entity`, `engine_section`, `engine_block_update`, `engine_column_lifecycle`, the remainder |
+| `engine_physics` | `engine_dimension`, `engine_section`, `engine_block_update` | `engine_session`, `engine_column_lifecycle`, the remainder |
+| `gui_debug` | `engine_column_lifecycle`, `engine_section` | `engine_block_update`, `engine_session`, the remainder |
+| `engine_block`, `engine_brain`, `engine_columns` and 14 more | each of the seven new crates that they name | the remainder |
+
+The rows of `engine_shared` give `engine_dimension` against `engine_session` no witness by
+themselves; `engine_physics` and `gui_debug` hold `engine_dimension` without `engine_session`.
+The pair `engine_section`, `engine_block_update` has one witness only: `gui_debug`, which reads
+the column trace.
+
+**The other crates.**
+
+| Pair | Witness | Holds | Does not hold |
+|---|---|---|---|
+| `engine_columns`, `engine_column_streams` | `vanilla_light` | the remainder | the streams |
+| `engine_player_state`, `engine_player_flow` | `engine_brain`, `inventory_server` | the state | the flow |
+| `engine_player_state`, `engine_player` | `engine_brain`, `inventory_server` | the state | the remainder |
+| `engine_player_flow`, `engine_player` | `vanilla_inventory`, `vanilla_swing` | the flow | the remainder |
+| `engine_mob`, `engine_physics` | `engine_brain`, `engine_mob_attributes`, `vanilla_death` and 8 more | `engine_mob` | the remainder |
+| `engine_entity_motion_state`, `engine_entity_motion` | `engine_mob_attributes`, `vanilla_attributes`, `vanilla_command_set` | the state | the pass; true only after the cut of `engine_physics` |
+| `vanilla_item_launch`, `vanilla_item_entity` | `vanilla_death`, `vanilla_falling_block`, `vanilla_command`, `vanilla_inventory` | the launch | the remainder |
+| `vanilla_inventory`, `vanilla_inventory_persistence` | profile "Minigame server", root `inventory_minigame` | the gameplay | the persistence |
+
+The check after each cut is the command of RFD 14 for each part of the pair.
+
+### The items that become public
+
+A cut makes a crate-private item public when a file of an upper crate uses it.
+
+| Crate | Items | Upper crate |
+|---|---|---|
+| `engine_player_flow` | the field of `CrossedAt`; `PendingPlayerSwings`, `has_pending_player_swings`, `publish_player_swings` of `swing.rs`; `queue_player_save` of `persistence.rs` | `engine_player` |
+| `engine_columns` | the items of `column_production`, `column_snapshot` and `column_store` that `column_streams.rs` and `advance_production.rs` use | `engine_column_streams` |
+| `engine_entity_motion_state` | the items of `regrids`, `tile_edits`, `movers`, `expired` and `crowd_candidates` that the pass writes | `engine_entity_motion` |
+| `inventory_drag` | four methods of `Drag` | `inventory_click` |
+| `inventory_file` | `PlayerItems::has_carried` | `vanilla_inventory`, `vanilla_inventory_persistence` |
+
+The step of each cut lists the exact items in its pull request. No type property moves to a user
+crate.
+
+### The directories
+
+| Directory | Today | After |
+|---|---|---|
+| `crates/engine/world` | 4 | 11 |
+| `crates/engine/entity` | 8 | 11 |
+| `crates/engine/player` | 7 | 9 |
+| `crates/vanilla/player` | 7 | 9 |
+| `crates/rules/inventory` | 10 | 10 |
+| `tools`, members with a Rust file | 14 | 15 |
+
+### The texts that change
+
+- `docs/crates.md`: one line for each new crate, and the lines of the nine crates.
+- `.agents/rules/memory.md` and `.agents/rules/simulation.md`: the paths of `engine_world` and
+  `engine_entity_motion`.
+- `xtask/src/keys.rs`: the manifest path of `engine_world`, if the item that it reads moves.
+- `xtask/src/checks.rs`: the crate list holds `inventory_server`, and the packet edge check names
+  `vanilla_inventory`. Step 11 adds `vanilla_inventory_persistence` to that check.
+- `AGENTS.md`: no change.
+- RFD 7, section "Related splits": a dated note that this RFD replaces its three-part cut of
+  `engine_world` and answers its open question 6.
+- The pages of `docs-site` whose `sources` name a moved file:
+
+| Crate | Pages under `docs-site/src/content/docs` |
+|---|---|
+| `engine_world` | `en/plugins/{players,dimensions,blocks,paper-to-mcrs,mental-model,first-plugin,rust-for-java}`, `en/concepts/world-and-entities`, `en/crates/overview`, `ru/plugins/{players,dimensions}` |
+| `engine_player` | `en/plugins/{players,damage-and-death,customize-server,inventory,blocks,persisted-components}`, `en/server/worlds`, `en/concepts/{parallel-tick,world-and-entities,scaling}`, `en/reference/env-vars`, `en/crates/overview`, `ru/plugins/persisted-components` |
+| `engine_columns` | `en/crates/overview`, `en/concepts/world-and-entities` |
+| `engine_entity_motion` | `en/crates/overview`, `en/concepts/{parallel-tick,world-and-entities}` |
+| `engine_physics` | `en/crates/overview`, `en/plugins/{not-paper,players}`, `en/concepts/{parallel-tick,world-and-entities}`, `ru/concepts/parallel-tick` |
+| `vanilla_inventory` | `en/crates/overview`, `en/plugins/{inventory,persisted-components}` |
+| `inventory_server` | `en/crates/overview`, `en/plugins/inventory`, `ru/plugins/inventory` |
+| `vanilla_item_entity`, `inventory_click` | `en/crates/overview` |
+
+## Migration
+
+Each step is one pull request of the type `refactor` and one job of one implementer. No step
+changes behaviour. No step leaves a re-export of a moved item. Each user changes its `use` lines
+and its manifest in the same pull request.
+
+The steps 1 to 4 change the `use` lines of up to 46 crates. Each of them runs alone, and no
+other step of this RFD is open at the same time.
+
+| Step | Crates | Work | Entries before and after | Witness pairs to check | Conflicts |
+|---|---|---|---|---|---|
+| 1 | `engine_world`, its users | Add `engine_tick` (5 files) and `engine_entity` (2 files). | 58 files to 51 | `engine_entity` against `engine_tick`: `player_holders` | each step |
+| 2 | `engine_world`, its users | Add `engine_dimension` (9 files) and `engine_session` (4 files). | 51 to 38 | the pairs of the two crates with steps 1 and 2 | each step |
+| 3 | `engine_world`, its users | Add `engine_section` (13 files), `engine_block_update` (3 files) and `engine_column_lifecycle` (9 files). Remove the four module directories. Remove the line of `engine_world`. Change the texts of `engine_world`. | 38 files to 7 entries | all 28 pairs | each step |
+| 4 | not used | Steps 3 and 4 of the first plan are one step. | | | |
+| 5 | `engine_physics` | Add `engine_mob` (8 files). Remove the line. | 20 to 12; new 9 | `engine_brain` | chain B; #1205 has no shared file |
+| 6 | `engine_entity_motion` | Add `engine_entity_motion_state` (14 files). Remove the line. | 23 to 9; new 15 | `engine_mob_attributes` | chain B; #1205: the three imports of `mob_ai.rs` |
+| 7 | `engine_columns` | Place seven files. Add `engine_column_streams` (7 files). Remove the line. | 29 to 15; new 8 | `vanilla_light` | chain A |
+| 8 | `engine_player`, `tools` | Move `AnnounceJoin`. Add the fixtures crate. Place `player_bundle`. Add `engine_player_state` (14 files). | 40 to 24; new 15 | `engine_brain`, `inventory_server` | chain A |
+| 9 | `vanilla_item_entity` | Add `vanilla_item_launch` (6 files). Remove the line. | 19 to 13; new 7 | `vanilla_death` | chain B |
+| 10 | `engine_player` | Add `engine_player_flow` (13 files). Remove the line. | 24 to 11; new 14 | `vanilla_swing`; `vanilla_inventory` only after step 9 | chain A |
+| 11 | `vanilla_inventory`, `inventory_file` | Move `has_carried`. Place five functions. Add `vanilla_inventory_persistence` (10 files). Add the profile row. Remove the line. | 30 to 15; new 11 | the profile check | chain B |
+| 12 | `inventory_click`, `inventory_drag` | Place four functions. Move `drag.rs`. Remove the line. | 20 to 15; `inventory_drag` 6 to 7 | none: no cut | chain C |
+| 13 | `inventory_server` | Place `last_container_id`. | 32 to 31 | none | chain C |
+| 14 | `inventory_server` | The cut of section "`inventory_server`", after the decision of the owner. | 31 to 13, 16 and 5; the input side needs one more placement | the row that the decision gives | chain C |
+
+Step 3 moves about 3,300 lines. It passes the limit of about 3k added lines of `AGENTS.md`,
+because `engine_section` has no witness against the remainder before `engine_block_update` and
+`engine_column_lifecycle` exist. The lines are moved lines.
+
+The steps 5 to 14 make three chains. The steps of one chain share user crates, so they run in
+the order of the chain, one at a time.
+
+- Chain A: 7, 8, 10. They share `engine_player`, `engine_block`, `engine_host` and
+  `engine_server`. `engine_columns` and `engine_player` are the hubs after `engine_world`.
+- Chain B: 5, 6, 9, 11. They share `server`, `engine_brain`, `vanilla_death`, `vanilla_command`,
+  `vanilla_item_entity` and `vanilla_inventory`. The witness of step 6 is true only after
+  step 5.
+- Chain C: 12, 13, 14. They share `inventory_server`.
+
+Two chains can run at the same time. They change different `use` lines of `server`,
+`vanilla_death`, `vanilla_command` and `vanilla_inventory`, and the same lines of the root
+`Cargo.toml`, `docs/crates.md`, `.deslop-please.allow` and `en/crates/overview.mdx`. The second
+pull request rebases. The author did not measure the conflicts for each file.
+
+The checks of each step:
+
+- `cargo nextest run -p <crate>` for each crate that the step touches, and
+  `cargo nextest run --workspace` once before the push;
+- `ls <crate>/src | wc -l` gives at most 15 for each crate that the step closes;
+- the command of RFD 14 for each pair of the step;
+- `deslop-please --lang rust --allow .deslop-please.allow` reports no new finding, with
+  `shallow-module` and `module-cycle` for each new crate;
+- `cargo run -p xtask -- profiles` for step 11;
+- a test that names a crate-private item of another part moves to `tests/it` of the upper
+  crate. No item becomes public for a test.
+
+A step whose new crate gets a finding of `shallow-module` stops. Its author reports the counts,
+and this RFD gets a new text for that crate.
+
+## Options not chosen
+
+- **`engine_world` in three crates, as RFD 7 proposes.** The session crate of RFD 7 holds the
+  transform, the block updates and the game rules. The client then still holds the block
+  updates. The world crate has 30 flat files.
+- **The transform in `engine_tick` or in its own crate.** `engine_tick` and a transform crate
+  have no witness as a pair: `client_world` names both, and each crate above it holds both.
+  With `Player` in the same crate, `player_holders` is the witness.
+- **`engine_block_update` in `engine_section`.** The crate then has 17 entries.
+- **`engine_block_update` in the remainder.** `engine_physics` then holds the remainder, and
+  the pair `engine_column_lifecycle`, `engine_section` loses its witness.
+- **The persistence of a player as its own crate.** No crate holds it without the flow. A row
+  for the lobby could be its witness, and no text gives the cost that a lobby refuses.
+- **The replication of a player below the flow.** `departure.rs` and `player_order.rs` name
+  `swing.rs`, and the plugin names each replication file. The cut then needs four type moves.
+- **Three crates for `engine_columns`: store, production, streams.** No crate holds the store
+  without the production.
+- **`inventory_click` in a vocabulary crate and a gesture crate.** Each holder of the
+  vocabulary holds `engine_inventory_click`, which names the gestures.
+- **`ClickPlayer` in `inventory_player`.** The type is the player as the click kernel reads it.
+  `inventory_player` does not own that concept.
+- **A third crate of `vanilla_inventory` for the commands trait.** No crate takes the trait
+  without the plugin.
+- **A feature, a module directory, a merge of two files, a unit struct as a name space.** RFD 26
+  refuses each of them.
+
+## Open questions
+
+1. **Determination 22 against "a merge of files".** Steps 7, 11 and 12 place 10 crate-private
+   functions into their one caller. RFD 26 refuses a merge of files that only lowers a count.
+   RFD 27 used the same placement for two procedures. `vanilla_inventory` and `inventory_click`
+   do not pass without it. Does the owner accept this placement for these crates?
+2. **The decision for `inventory_server`.** Section "`inventory_server`" gives the three
+   choices.
+3. **The lobby and the anti-cheat.** Does the owner give each a row in the table of RFD 26,
+   with the costs that it refuses? No cut of this RFD waits for the answer, except choice 2 of
+   question 2.
+4. **`gui_debug` as the one witness of one pair.** Is the debug screen a sufficient witness
+   for `engine_section` against `engine_block_update`?
+5. **The profile row of `vanilla_inventory_persistence`.** The one refused cost is the new crate
+   itself. Does the owner accept the row? Without it `vanilla_inventory` has no cut.
+6. **The result of `shallow-module`.** `engine_entity`, `engine_tick` and
+   `engine_entity_motion_state` hold mostly types. The lint result of each is not measured.
+
+## What would reopen this
+
+- A new file in a crate with 15 entries: `engine_player_state`, `engine_columns`,
+  `engine_entity_motion_state`, `vanilla_inventory`, `inventory_click`.
+- A dependency from `client_world` to a part of `engine_world` other than `engine_entity` and
+  `engine_tick`.
+- A dependency from `vanilla_light` to `engine_column_streams`, or from `engine_brain` to
+  `engine_player_flow` or to the remainder of `engine_physics`.
+- A use of the persistence in the example `inventory_minigame`. The profile check then fails.
+- A finding of `shallow-module` or `module-cycle` on a new crate.
+- A second user of the kernel of `inventory_click` that does not hold `engine_inventory_click`.
+  Then a cut of that crate has a witness.
+
+## Objections
+
+The review pass of RFD 1 did not run. No objection is recorded.
+
+## References
+
+- RFD 2: Mission, principles and values. `docs/rfd/0002-mission-principles-values.md`.
+- RFD 7: The engine crate map. `docs/rfd/0007-engine-crate-map.md`.
+- RFD 8: The item stack model. `docs/rfd/0008-item-stack-model.md`.
+- RFD 14: The crate rule and the sub-group directories of a layer.
+  `docs/rfd/0014-crate-rule-and-layer-groups.md`.
+- RFD 26: The cut criteria for a crate that has no witness.
+  `docs/rfd/0026-crate-cut-criteria.md`.
+- RFD 27: Cut the physics kernel into eight crates. `docs/rfd/0027-physics-cut.md`.
+- RFD 30: The shapes of the item components. `docs/rfd/0030-item-component-shapes.md`.
+- `AGENTS.md`, sections "Layers", "ECS" and "Crossing a boundary".
+- `.agents/rules/simulation.md`.
+
+## Status
+
+2026-12-09: first text. The author measured the facts at commit `a8f72dfd5`. No determination
+exists. Six questions are open. The lint `shallow-module` is not measured for the new crates.
