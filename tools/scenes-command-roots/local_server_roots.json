@@ -1,0 +1,26 @@
+{
+ "name": "local_server_roots",
+ "description": "The root literals that a local server registers. The command help lists each root literal that the source of the server can use, and the game log holds the list. The second list comes after the world opens to the local network.",
+ "resolution": [
+  320,
+  180
+ ],
+ "options": {},
+ "script": [
+  {
+   "wait": 10
+  },
+  {
+   "commands": [
+    "help",
+    "op Capture",
+    "publish",
+    "help",
+    "op Capture"
+   ]
+  },
+  {
+   "wait": 10
+  }
+ ]
+}
