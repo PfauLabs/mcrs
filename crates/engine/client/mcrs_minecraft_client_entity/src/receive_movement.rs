@@ -8,16 +8,16 @@ use mcrs_minecraft_engine_entity_motion_state::MotionState;
 use mcrs_minecraft_engine_entity_visual::{SNAP_DISTANCE, in_ticking_area};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{
-    ClientEntity, Motion, PacketPath, PathStep, Placement, Rotation,
+    ClientEntity, Living, Motion, PacketPath, PathStep, Placement, Rotation,
 };
 use mcrs_minecraft_motion_state::Orientation;
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_player_motion_state::{PlayerState, Relative, Teleport, apply_teleport};
 use mcrs_minecraft_protocol_clientbound::PositionFlag;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
-    ClientboundEntityPositionSync, ClientboundMoveEntityPos, ClientboundMoveEntityPosRot,
-    ClientboundMoveEntityRot, ClientboundSetEntityMotion, ClientboundTeleportEntity, PositionPath,
-    VecDelta,
+    ClientboundAddEntityMotion, ClientboundEntityPositionSync, ClientboundMoveEntityPos,
+    ClientboundMoveEntityPosRot, ClientboundMoveEntityRot, ClientboundSetEntityMotion,
+    ClientboundTeleportEntity, PositionPath, VecDelta,
 };
 use mcrs_minecraft_protocol_field::position_delta;
 
@@ -31,7 +31,8 @@ pub(crate) fn add_observers(app: &mut bevy_app::App) {
         .add_observer(on_move_entity_rot)
         .add_observer(on_position_sync)
         .add_observer(on_teleport_entity)
-        .add_observer(on_set_entity_motion);
+        .add_observer(on_set_entity_motion)
+        .add_observer(on_add_entity_motion);
 }
 
 fn relative_move(
@@ -125,6 +126,8 @@ fn on_position_sync(
     event: On<Received<ClientboundEntityPositionSync>>,
     entities: Res<NetworkEntities>,
     columns: Option<Res<ColumnStore>>,
+    connections: Query<&JoinedGame>,
+    mut living: Query<&mut Living>,
     mut query: Query<MovedEntity>,
 ) {
     let Some(packet) = event.packet() else {
@@ -133,6 +136,12 @@ fn on_position_sync(
     let Some(entity) = entities.get(packet.entity_id.0) else {
         return;
     };
+    let controlled = connections
+        .get(event.entity)
+        .is_ok_and(|joined| joined.player_id == packet.entity_id.0);
+    if !controlled && let Ok(mut living) = living.get_mut(entity) {
+        living.head_turn.start(packet.head_yaw);
+    }
     let Ok(mut moved) = query.get_mut(entity) else {
         return;
     };
@@ -219,15 +228,49 @@ fn on_set_entity_motion(
     connections: Query<&JoinedGame>,
     mut query: Query<MovedEntity>,
 ) {
-    let Some(packet) = event.packet() else {
-        return;
-    };
-    let network_id = packet.entity_id.0;
+    if let Some(packet) = event.packet() {
+        apply_motion(
+            event.entity,
+            packet.entity_id.0,
+            |_| packet.velocity.0,
+            &entities,
+            &connections,
+            query.reborrow(),
+        );
+    }
+}
+
+fn on_add_entity_motion(
+    event: On<Received<ClientboundAddEntityMotion>>,
+    entities: Res<NetworkEntities>,
+    connections: Query<&JoinedGame>,
+    mut query: Query<MovedEntity>,
+) {
+    if let Some(packet) = event.packet() {
+        apply_motion(
+            event.entity,
+            packet.entity_id.0,
+            |current| current + packet.impulse.0,
+            &entities,
+            &connections,
+            query.reborrow(),
+        );
+    }
+}
+
+fn apply_motion(
+    connection: Entity,
+    network_id: i32,
+    next: impl FnOnce(DVec3) -> DVec3,
+    entities: &NetworkEntities,
+    connections: &Query<&JoinedGame>,
+    mut query: Query<MovedEntity>,
+) {
     let Some(entity) = entities.get(network_id) else {
         return;
     };
     let own = connections
-        .get(event.entity)
+        .get(connection)
         .is_ok_and(|joined| joined.player_id == network_id);
     if own {
         return;
@@ -235,7 +278,7 @@ fn on_set_entity_motion(
     let Ok(mut moved) = query.get_mut(entity) else {
         return;
     };
-    let velocity = packet.velocity.0;
+    let velocity = next(moved.velocity());
     if moved.client.kind == EntityType::Player {
         moved.approach_velocity(velocity);
     } else {

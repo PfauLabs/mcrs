@@ -7,7 +7,7 @@ use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_clientbound::PositionFlag;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundEntityPositionSync, ClientboundMoveEntityPos, ClientboundMoveEntityRot,
-    ClientboundSetEntityMotion, ClientboundTeleportEntity, PositionPath, VecDelta,
+    ClientboundAddEntityMotion, ClientboundSetEntityMotion, ClientboundTeleportEntity, PositionPath, VecDelta,
 };
 use mcrs_minecraft_protocol_field::{ByteAngle, LpVec3};
 
@@ -383,4 +383,38 @@ fn the_orb_rotation_wraps_the_yaw_and_clamps_the_pitch() {
             );
         }
     }
+}
+
+#[test]
+fn an_impulse_adds_to_the_velocity_of_each_entity_class() {
+    let start = DVec3::new(0.5, 64.0, 0.0);
+    let impulse = DVec3::new(0.0, 0.5, 0.0);
+    let add = |client: &mut Client| {
+        client.receive(ClientboundAddEntityMotion {
+            entity_id: VarInt(ID),
+            impulse: LpVec3(impulse),
+        });
+    };
+
+    let mut item = Client::new();
+    item.receive(add_entity(ID, EntityType::Item, start, 0.0, 0.0));
+    set_motion(&mut item, DVec3::X);
+    add(&mut item);
+    let entity = item.entity(ID).expect("the item was added");
+    let state = item
+        .app
+        .world()
+        .get::<MotionState>(entity)
+        .expect("an item is simulated");
+    assert_eq!(
+        state.0.body.velocity,
+        wire(DVec3::X) + wire(impulse),
+        "the impulse adds to the velocity of the packet before it"
+    );
+
+    let mut pig = Client::new();
+    pig.receive(add_entity(ID, EntityType::Pig, start, 0.0, 0.0));
+    set_motion(&mut pig, DVec3::X);
+    add(&mut pig);
+    assert_eq!(living_velocity(&pig), wire(DVec3::X) + wire(impulse));
 }
