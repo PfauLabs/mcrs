@@ -1,13 +1,13 @@
 use std::collections::HashMap;
 
+use crate::sign_text_layout::{
+    self, Glow, OutlineRange, Paint, Side, Sight, SignQuad, packed_light,
+};
 use bevy::math::DVec3;
 use bevy::prelude::*;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_client_column::{Columns, SignEntity};
 use mcrs_minecraft_client_column_cache::{ColumnChange, ColumnStore, SignBlock, sign_block};
-use mcrs_minecraft_client_gui::sign_text::{
-    self, Glow, OutlineRange, Paint, Side, Sight, SignQuad, packed_light,
-};
 use mcrs_minecraft_render::world_text::{TextVertex, WorldText};
 use mcrs_minecraft_volume::LightVolume;
 use mcrs_voxel::{BlockPos, ColumnPos, LocalPos, SectionPos};
@@ -74,7 +74,7 @@ fn build_sign(
     assets: &mut TextAssets,
 ) -> Built {
     const FILTERING: bool = false;
-    let in_range = sign_text::outline_range(camera, sign.pos, Sight::Naked);
+    let in_range = sign_text_layout::outline_range(camera, sign.pos, Sight::Naked);
     let packed = packed_light(light >> 4, light & 15);
     let cell = [sign.pos.x, sign.pos.y, sign.pos.z];
     let mut vertices = Vec::new();
@@ -83,14 +83,14 @@ fn build_sign(
         (Side::Front, &sign.texts.front_text),
         (Side::Back, &sign.texts.back_text),
     ] {
-        watches_range |= text.has_glowing_text && !sign_text::dye_is_black(&text.color);
+        watches_range |= text.has_glowing_text && !sign_text_layout::dye_is_black(&text.color);
         let glow = if text.has_glowing_text {
             Glow::Glowing
         } else {
             Glow::Plain
         };
-        let paint: Paint = sign_text::paint(&text.color, glow, in_range, packed);
-        let lines = sign_text::lines(
+        let paint: Paint = sign_text_layout::paint(&text.color, glow, in_range, packed);
+        let lines = sign_text_layout::lines(
             text,
             FILTERING,
             block.family,
@@ -98,9 +98,9 @@ fn build_sign(
             &assets.font,
             &assets.language,
         );
-        let matrix = sign_text::text_matrix(block.family, block.mount, block.angle, side);
+        let matrix = sign_text_layout::text_matrix(block.family, block.mount, block.angle, side);
         let mut quads = Vec::new();
-        sign_text::quads(&assets.font, &lines, &matrix, &paint, &mut quads);
+        sign_text_layout::quads(&assets.font, &lines, &matrix, &paint, &mut quads);
         for quad in &quads {
             push_quad(quad, cell, &mut assets.page, &mut vertices);
         }
@@ -185,7 +185,8 @@ fn sync_signs(
     for (pos, signs) in &scene.columns {
         let crossed = signs.iter().any(|built| {
             built.watches_range
-                && built.in_range != sign_text::outline_range(camera, built.pos, Sight::Naked)
+                && built.in_range
+                    != sign_text_layout::outline_range(camera, built.pos, Sight::Naked)
         });
         if crossed {
             stale.push(*pos);

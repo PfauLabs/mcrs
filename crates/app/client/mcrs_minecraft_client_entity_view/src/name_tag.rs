@@ -1,10 +1,10 @@
 use std::ops::DerefMut;
 
+use crate::sign_text_layout::{SignQuad, span_quads};
 use bevy::math::{DMat4, DQuat, DVec3, Rect, Vec2, Vec3};
 use bevy::prelude::*;
 use bevy::transform::TransformSystems;
 use mcrs_minecraft_client_gui::hud_visibility::HudVisibility;
-use mcrs_minecraft_client_gui::sign_text::{SignQuad, span_quads};
 use mcrs_minecraft_engine_entity_visual::CameraEntity;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_view::{EntityClock, EntitySlotSystems, EntityViews};

@@ -1,11 +1,11 @@
 use std::collections::HashMap;
 
+use crate::sign_text_layout::SignQuad;
 use bevy::asset::RenderAssetUsages;
 use bevy::image::ImageSampler;
 use bevy::math::{Rect, UVec2, Vec2};
 use bevy::prelude::*;
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
-use mcrs_minecraft_client_gui::sign_text::SignQuad;
 use mcrs_minecraft_font::{
     CELL, COLUMNS, ClientLanguage, Font, FontOptions, ImageSource, MISSING_GLYPH_SIZE, ROWS, SLOTS,
     cell_origin, missing_glyph_pixels,

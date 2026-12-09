@@ -328,10 +328,17 @@ pub fn span_quads(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::corpus_language::corpus_language;
     use mcrs_minecraft_client_column_cache::yaw_of;
     use mcrs_minecraft_gui_primitives::gui_test_assets::corpus_font;
+    use mcrs_minecraft_resource_set::resource_set::ResourceSet;
     use serde::Deserialize;
+    use std::sync::LazyLock;
+
+    fn corpus_language() -> &'static ClientLanguage {
+        static LANGUAGE: LazyLock<ClientLanguage> =
+            LazyLock::new(|| ClientLanguage::load(ResourceSet::corpus().files()).unwrap());
+        &LANGUAGE
+    }
 
     #[derive(Deserialize)]
     struct Artefact {

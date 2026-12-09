@@ -97,7 +97,6 @@ mod session_screens;
 mod session_screens_plugin;
 mod show_title_screen;
 pub mod shown_drag_preview;
-pub mod sign_text;
 pub mod slot_icon_plugin;
 mod spectator_blocks;
 mod title_draw;
