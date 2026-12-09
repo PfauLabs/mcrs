@@ -137,14 +137,18 @@ The report sorts the children by name, so it does not show their order. Then dec
 |--------------|--------|--------|
 | `time set 1000` | `set <time>` | total ticks 1000 |
 | `time set day` | `set <timemarker>` | time marker `minecraft:day` |
+| `time set 100000d` | `set <timemarker>` | `commands.time.no_time_marker_found` with `minecraft:100000d` |
+| `time add 100000d` | `add <time>` | `argument.time.tick_count_too_high` with `2147483647` and `2400000000` |
 | `time set 5x` | `set <timemarker>` | `commands.time.no_time_marker_found` with `minecraft:5x` |
 | `time set -1` | `set <timemarker>` | `commands.time.no_time_marker_found` with `minecraft:-1` |
 | `time query time` | `query time` | the total ticks of the default clock |
 | `time query day` | `query <timeline>` | the timeline `minecraft:day` |
 
 Provenance: `source_suggested`. Kind: client agreement. Confidence: medium. Experiment: as an
-operator in the overworld, send `time set 5x` and `time set -1`. Both replies are
-`commands.time.no_time_marker_found`, with `minecraft:5x` and `minecraft:-1`.
+operator in the overworld, send `time set 100000d`, `time set 5x` and `time set -1`. Each reply
+is `commands.time.no_time_marker_found`, with the time marker `minecraft:100000d`, `minecraft:5x`
+or `minecraft:-1`, and the clock `minecraft:overworld`. Then send `time add 100000d`. The reply is
+`argument.time.tick_count_too_high`.
 
 ---
 
@@ -200,8 +204,10 @@ operator in the overworld, send `time set 5x` and `time set -1`. Both replies ar
 
 Provenance: `source_suggested`. Kind: client agreement. Confidence: medium. Experiment: as an
 operator, send `time add 1D`. The reply has `argument.time.invalid_unit`, with the context after
-`1D`. Then send `time set 100000d`. The reply has `argument.time.tick_count_too_high`, and the
-clock does not change.
+`1D`. Then send `time add 100000d`. The reply has `argument.time.tick_count_too_high`, with
+`2147483647` and `2400000000`, and the clock does not change. The node `add` has no sibling that
+can read the text, so the error of `<time>` stays. Under `set`, the same text reaches the time
+marker branch (CMD-TIME-002).
 
 ### CMD-TIME-004: `minecraft:resource`
 
