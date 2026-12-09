@@ -1,9 +1,9 @@
 {
-  "jar_sha1": "b9839ca72b634b2fbf3f59eda7938b6110cf08f0",
+  "jar_sha1": "4c2bf9e253762186ec9d85a4583ace96caa2a82e",
   "fonts": [
     {
       "name": "assets/minecraft/font/alt.json",
-      "offset": 11869908,
+      "offset": 11970007,
       "span": 356,
       "method": 8,
       "crc32": 2995048840,
@@ -12,7 +12,7 @@
     },
     {
       "name": "assets/minecraft/font/default.json",
-      "offset": 11870264,
+      "offset": 11970363,
       "span": 209,
       "method": 8,
       "crc32": 4115363840,
@@ -21,7 +21,7 @@
     },
     {
       "name": "assets/minecraft/font/illageralt.json",
-      "offset": 11870473,
+      "offset": 11970572,
       "span": 381,
       "method": 8,
       "crc32": 1094080487,
@@ -30,7 +30,7 @@
     },
     {
       "name": "assets/minecraft/font/uniform.json",
-      "offset": 11870854,
+      "offset": 11970953,
       "span": 177,
       "method": 8,
       "crc32": 1412460573,
@@ -39,7 +39,7 @@
     },
     {
       "name": "assets/minecraft/font/include/default.json",
-      "offset": 11871109,
+      "offset": 11971208,
       "span": 6208,
       "method": 8,
       "crc32": 2470172209,
@@ -48,7 +48,7 @@
     },
     {
       "name": "assets/minecraft/font/include/space.json",
-      "offset": 11877317,
+      "offset": 11977416,
       "span": 169,
       "method": 8,
       "crc32": 1052110777,
@@ -57,7 +57,7 @@
     },
     {
       "name": "assets/minecraft/font/include/unifont.json",
-      "offset": 11877486,
+      "offset": 11977585,
       "span": 114,
       "method": 8,
       "crc32": 2387438876,
@@ -66,7 +66,7 @@
     },
     {
       "name": "assets/minecraft/textures/font/accented.png",
-      "offset": 13256089,
+      "offset": 13357232,
       "span": 7788,
       "method": 8,
       "crc32": 910969005,
@@ -75,7 +75,7 @@
     },
     {
       "name": "assets/minecraft/textures/font/ascii.png",
-      "offset": 13263877,
+      "offset": 13365020,
       "span": 901,
       "method": 8,
       "crc32": 1178313563,
@@ -84,7 +84,7 @@
     },
     {
       "name": "assets/minecraft/textures/font/ascii_sga.png",
-      "offset": 13264778,
+      "offset": 13365921,
       "span": 325,
       "method": 8,
       "crc32": 2708632446,
@@ -93,7 +93,7 @@
     },
     {
       "name": "assets/minecraft/textures/font/asciillager.png",
-      "offset": 13265103,
+      "offset": 13366246,
       "span": 449,
       "method": 8,
       "crc32": 3215031130,
@@ -102,7 +102,7 @@
     },
     {
       "name": "assets/minecraft/textures/font/nonlatin_european.png",
-      "offset": 13265552,
+      "offset": 13366695,
       "span": 4970,
       "method": 8,
       "crc32": 1567497902,

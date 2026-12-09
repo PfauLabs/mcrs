@@ -22,6 +22,7 @@
       },
       "minecraft:break_sound": "minecraft:item.shield.break",
       "minecraft:damage": 0,
+      "minecraft:dispense_behavior": "minecraft:equipment",
       "minecraft:enchantments": {},
       "minecraft:equippable": {
         "slot": "offhand",

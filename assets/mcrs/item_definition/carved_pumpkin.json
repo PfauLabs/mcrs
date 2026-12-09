@@ -23,6 +23,7 @@
       "minecraft:compostable": {
         "layers": "minecraft:compostable/medium"
       },
+      "minecraft:dispense_behavior": "minecraft:carved_pumpkin",
       "minecraft:enchantments": {},
       "minecraft:equippable": {
         "slot": "head",
