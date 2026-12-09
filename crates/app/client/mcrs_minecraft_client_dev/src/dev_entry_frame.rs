@@ -17,15 +17,17 @@ pub fn display(
     gpu: Res<GpuTimings>,
     counts: Res<ReportedCounts>,
     budget: Res<UploadBudget>,
+    time: Res<Time<Real>>,
 ) {
-    let stage = |slot: usize| cpu.median(slot).unwrap_or(0.0);
-    let tail = |slot: usize| match cpu.spread(slot) {
+    let now = time.last_update().unwrap_or(time.startup());
+    let stage = |slot: usize| cpu.median(slot, now).unwrap_or(0.0);
+    let tail = |slot: usize| match cpu.spread(slot, now) {
         Some(spread) => format!("{:.2}/{:.2}", spread.p99, spread.max),
         None => "-".to_owned(),
     };
     let terrain_draws = counts.terrain_draws();
     let sky_draws = counts.sky_draws();
-    let engine = match cpu.spread(probe::ENGINE) {
+    let engine = match cpu.spread(probe::ENGINE, now) {
         Some(spread) => format!(
             "Engine: {:.3} ms median, {:.3} p99, {:.2} max over {} frames in the last second",
             spread.median, spread.p99, spread.max, spread.frames

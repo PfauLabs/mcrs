@@ -228,10 +228,10 @@ impl ColumnTraceSink {
         events.for_each(|event| traces.apply(event));
     }
 
-    pub fn snapshot(&self, dimension: &str, out: &mut Vec<ColumnSample>) {
+    pub fn snapshot(&self, dimension: &str, out: &mut Vec<ColumnSample>, now: Instant) {
         let dimensions = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         match dimensions.get(dimension) {
-            Some(traces) => traces.snapshot(out, Instant::now()),
+            Some(traces) => traces.snapshot(out, now),
             None => out.clear(),
         }
     }
@@ -300,9 +300,9 @@ mod tests {
         );
 
         let mut out = Vec::new();
-        sink.snapshot("minecraft:the_nether", &mut out);
+        sink.snapshot("minecraft:the_nether", &mut out, Instant::now());
         assert!(out.is_empty(), "the same column elsewhere is untraced");
-        sink.snapshot("minecraft:overworld", &mut out);
+        sink.snapshot("minecraft:overworld", &mut out, Instant::now());
         assert_eq!(out.len(), 1);
     }
 }
