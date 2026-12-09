@@ -1507,14 +1507,21 @@ fn locate_reports_what_it_cannot_find_and_values_that_do_not_exist() {
     let (op, _) = server.join(OPERATOR, "Op");
     let text = |key: &'static str, value: &str| red(translated(key, &[value]));
     let biome = "minecraft:worldgen/biome";
+    let structure = "minecraft:worldgen/structure";
     let cases = [
         (
             "locate structure minecraft:nope",
-            text("commands.locate.structure.invalid", "minecraft:nope"),
+            red(said(
+                "argument.resource.not_found",
+                vec![name("minecraft:nope"), name(structure)],
+            )),
         ),
         (
             "locate structure #minecraft:nope",
-            text("commands.locate.structure.invalid", "#minecraft:nope"),
+            red(said(
+                "argument.resource_tag.not_found",
+                vec![name("minecraft:nope"), name(structure)],
+            )),
         ),
         (
             "locate structure minecraft:village_plains",

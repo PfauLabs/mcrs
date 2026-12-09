@@ -16,10 +16,6 @@ pub trait Lookup {
         true
     }
 
-    fn skips_existence_check(&self, _registry: ResourceLocation<'static>) -> bool {
-        false
-    }
-
     fn has_entry(&self, registry: ResourceLocation<'static>, entry: ResourceLocation<'_>) -> bool {
         self.entries(registry).any(|name| entry == name)
     }

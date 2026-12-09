@@ -14,8 +14,8 @@ impl Lookup for Unsynced {
         core::iter::empty()
     }
 
-    fn skips_existence_check(&self, _: ResourceLocation<'static>) -> bool {
-        true
+    fn has_registry(&self, _: ResourceLocation<'static>) -> bool {
+        false
     }
 
     fn tag_contains(
