@@ -374,11 +374,11 @@ sub-group directory `crates/app/client`, so that `crates/app` holds 6 members.
 | `client_local_server` | `local_server`, `world_list`, `test_support` | 4 | Step 2, feature `singleplayer`. The build with the feature off does not hold `server`. |
 | `client_scene_capture` | `scene_capture`, `scene_record` | 3 | Step 2, feature `scene` |
 | `client_capture` | `screenshot`, `offscreen`, `settle` | 4 | The web build does not take it. `client_scene_capture` takes it. |
-| `client_terrain` | `block_catalog`, `cave`, `column_tints`, `loader`, `mesh_queue`, `section_drawn`, `sections`, `stream`, `stream_focus`, `streaming`, `tint`, `terrain_debug_entry`, `title`, `loader_tests` | 15 | RFD 26, the row of `client`: the terrain stream. `client_dev` and `client_entity_view` take it. |
+| `client_terrain` | `block_catalog`, `cave`, `column_tints`, `loader`, `mesh_queue`, `section_drawn`, `sections`, `stream`, `stream_focus`, `streaming`, `tint`, `terrain_debug_entry`, `title`, `loader_tests` | 15 | RFD 26, the row of `client`: the terrain stream. `client_dev`, `client_entity_view` and `client_capture` take it. |
 | `client_light` | `light_volume`, `light_color_plugin` | 3 | Own dependencies `light_engine`, `light_render`, `light_color`, `chunk` |
 | `client_sky` | `sky`, `sky_state`, `frozen_clocks` | 4 | RFD 26, the row of `client`: the sky. Own dependencies `environment`, `fog`, `dimension` |
 | `client_entity_view` | `entities`, `local_player_body`, `player_skins`, `skin_download`, `name_tag`, `glyph_page`, `sign_text`, and `sign_text` of `client_gui` as `sign_text_layout` | 9 | RFD 26, the row of `client`: the entity and name view. Own dependencies `entity_render`, `skin_textures`, `pose` |
-| `client_camera` | `camera`, `camera_distance` | 3 | `client_sky`, `client_capture` and `client_entity_view` take it without `client_terrain`. |
+| `client_camera` | `camera`, `camera_distance` | 3 | `client_sky` takes it without `client_terrain`. `client_capture` and `client_entity_view` take it with `client_terrain`: `client_capture` reads `Streaming`, and `client_entity_view` reads `BlockCatalog`. |
 | `client_options` (exists, `crates/rules/ui`) | `options_file` | | Step 3. The file uses Bevy today, so the move needs a change first. |
 
 The 66 files of today have one home each. Three feature parts lower no count of the lint,
@@ -399,8 +399,8 @@ because the lint does not see a gated module. They lower the full count, which i
 
 **The pairs.** RFD 26 names the terrain stream, the sky, the entity and name view and the
 headless group as parts, and the three feature parts. This RFD adds `client_light`,
-`client_camera` and `client_capture`. `client_camera` has three users that do not take
-`client_terrain`. `client_light`, `client_sky`, `client_entity_view` and `client_capture` have
+`client_camera` and `client_capture`. `client_camera` has one user that does not take
+`client_terrain`: `client_sky`. `client_light`, `client_sky`, `client_entity_view` and `client_capture` have
 one user each: the program. Thus the pairs between them have no production witness. Leaf rule
 1 is the only criterion for them: the program holds no plugin that a second program can use.
 The maintainer decides whether leaf rule 1 is enough for the three additions (open question 2).
