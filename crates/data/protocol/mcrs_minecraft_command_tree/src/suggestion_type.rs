@@ -12,6 +12,11 @@ pub enum SuggestionType<'a> {
 
 impl Encode for SuggestionType<'_> {
     fn encode(&self, mut w: impl Write) -> Result<()> {
+        if matches!(self, SuggestionType::Key(key) if *key == suggestion::LITERAL) {
+            return Err(Error::invalid(
+                "the literal suggestion type needs its strings",
+            ));
+        }
         let key = match self {
             SuggestionType::Key(key) => *key,
             SuggestionType::Literal(_) => suggestion::LITERAL,
@@ -25,9 +30,6 @@ impl Encode for SuggestionType<'_> {
             })?;
         VarInt(index).encode(&mut w)?;
         match self {
-            SuggestionType::Key(key) if *key == suggestion::LITERAL => Err(Error::invalid(
-                "the literal suggestion type needs its strings",
-            )),
             SuggestionType::Key(_) => Ok(()),
             SuggestionType::Literal(strings) => strings.encode(w),
         }
