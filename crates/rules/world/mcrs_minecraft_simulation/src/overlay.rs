@@ -2,7 +2,6 @@ use core::cell::Cell;
 
 use crate::access::{SectionProperties, SimulatedSections};
 use crate::region::Region;
-use crate::ticking_positions::local_index;
 use mcrs_minecraft_volume::{
     Access, BlockVolume, BlockVolumeMut, Denied, Palette, PaletteBuffer, SectionBlocks,
     Unavailable, Volume,
@@ -13,7 +12,7 @@ use rustc_hash::FxHashMap;
 
 #[derive(Debug, Default)]
 pub(crate) struct Overlay {
-    sections: FxHashMap<SectionPos, FxHashMap<u16, BlockStateId>>,
+    sections: FxHashMap<SectionPos, FxHashMap<LocalPos, BlockStateId>>,
 }
 
 impl Overlay {
@@ -72,7 +71,7 @@ impl<'a, W: BlockVolume> BlockVolume for OverlaidVolume<'a, W> {
             .overlay
             .sections
             .get(&section)
-            .and_then(|written| written.get(&local_index(local)))
+            .and_then(|written| written.get(&local))
             .copied()
             .unwrap_or_else(|| base.get(local));
         self.last.set(Some((section, base)));
@@ -98,7 +97,7 @@ impl<W: BlockVolume> BlockVolumeMut for OverlaidVolume<'_, W> {
             .sections
             .entry(section)
             .or_default()
-            .insert(local_index(LocalPos::from(at)), state);
+            .insert(LocalPos::from(at), state);
         Ok(old)
     }
 }
@@ -111,12 +110,12 @@ impl<W: BlockVolume + SimulatedSections> SimulatedSections for OverlaidVolume<'_
 
 pub(crate) struct OverlaidSection<'a, S> {
     base: S,
-    blocks: Option<&'a FxHashMap<u16, BlockStateId>>,
+    blocks: Option<&'a FxHashMap<LocalPos, BlockStateId>>,
 }
 
 impl<S: SectionBlocks> SectionBlocks for OverlaidSection<'_, S> {
     fn get(&self, at: LocalPos) -> BlockStateId {
-        match self.blocks.and_then(|blocks| blocks.get(&local_index(at))) {
+        match self.blocks.and_then(|blocks| blocks.get(&at)) {
             Some(&state) => state,
             None => self.base.get(at),
         }

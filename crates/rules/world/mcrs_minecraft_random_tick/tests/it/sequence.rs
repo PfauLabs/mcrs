@@ -1,5 +1,5 @@
 use mcrs_minecraft_random::Random;
-use mcrs_minecraft_simulation::{GameTick, SequenceClock, StreamKey, StreamSeed, SubTick};
+use mcrs_minecraft_random_tick::{GameTick, SequenceClock, StreamKey, StreamSeed, SubTick};
 use mcrs_voxel::{BlockPos, SectionPos};
 
 #[test]

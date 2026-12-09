@@ -1,4 +1,4 @@
-use mcrs_minecraft_simulation::{
+use mcrs_minecraft_random_tick::{
     PRECIPITATION_TILE, RandomHit, RandomPick, RandomTickTable, SectionStreams, TickingSectionMut,
     draw_random_picks,
 };

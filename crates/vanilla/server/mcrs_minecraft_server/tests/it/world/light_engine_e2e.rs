@@ -15,7 +15,7 @@ use mcrs_minecraft_engine_server::drain_dim_spawn_queue;
 use mcrs_minecraft_engine_shared::{ColumnChange, PacketPayload};
 use mcrs_minecraft_protocol_game::clientbound::ClientboundLightUpdate;
 use mcrs_minecraft_protocol_game::light_codec::{RowLight, unpack_light_data};
-use mcrs_minecraft_simulation::BlockUpdateFlags;
+use mcrs_minecraft_random_tick::BlockUpdateFlags;
 use mcrs_minecraft_vanilla_light::{LightBudget, LightLink};
 use mcrs_minecraft_volume::SectionBlocksMut;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, LocalPos, SectionPos};

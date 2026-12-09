@@ -1,20 +1,20 @@
 use mcrs_minecraft_chunk::VoxelId;
-use mcrs_voxel::SectionPos;
+use mcrs_voxel::LocalPos;
 
 const WORD_BITS: usize = u64::BITS as usize;
-const WORDS: usize = SectionPos::VOLUME / WORD_BITS;
+const WORDS: usize = LocalPos::COUNT / WORD_BITS;
 const RING_SLOTS: usize = 9;
 
 struct SectionCube {
     written: [u64; WORDS],
-    ids: [VoxelId; SectionPos::VOLUME],
+    ids: [VoxelId; LocalPos::COUNT],
 }
 
 impl SectionCube {
     fn new() -> Box<Self> {
         Box::new(Self {
             written: [0; WORDS],
-            ids: [VoxelId(0); SectionPos::VOLUME],
+            ids: [VoxelId(0); LocalPos::COUNT],
         })
     }
 
@@ -105,7 +105,7 @@ impl RingCubes {
                     let index = word_index * WORD_BITS + bits.trailing_zeros() as usize;
                     bits &= bits - 1;
                     if let Some(&id) = cube.ids.get(index) {
-                        writes.push(((section * SectionPos::VOLUME + index) as u32, id));
+                        writes.push(((section * LocalPos::COUNT + index) as u32, id));
                     }
                 }
             }

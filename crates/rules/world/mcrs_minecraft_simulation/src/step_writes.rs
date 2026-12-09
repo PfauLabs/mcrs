@@ -1,4 +1,4 @@
-use crate::BlockUpdateFlags;
+use mcrs_minecraft_random_tick::BlockUpdateFlags;
 use mcrs_voxel::{BlockPos, BlockStateId};
 
 pub trait StepWrites {

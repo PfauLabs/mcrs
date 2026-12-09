@@ -16,7 +16,7 @@ use mcrs_minecraft_engine_section::{BlockEntity, ColumnPosComponent, SectionInde
 use mcrs_minecraft_engine_server::Placement;
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_heightmap::{MotionHeightmap, SurfaceHeightmap};
-use mcrs_minecraft_simulation::BlockUpdateFlags;
+use mcrs_minecraft_random_tick::BlockUpdateFlags;
 use mcrs_voxel::{BlockPos, BlockStateId, SectionPos};
 
 use crate::host_app::label_of;

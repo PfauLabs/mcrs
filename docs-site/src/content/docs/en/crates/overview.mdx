@@ -165,6 +165,7 @@ sources:
   - crates/wire/mcrs_minecraft_protocol/Cargo.toml
   - crates/data/protocol/mcrs_minecraft_protocol_game/Cargo.toml
   - crates/base/math/mcrs_minecraft_random/Cargo.toml
+  - crates/rules/world/mcrs_minecraft_random_tick/Cargo.toml
   - crates/data/item/mcrs_minecraft_recipe/Cargo.toml
   - crates/engine/world/mcrs_minecraft_region_disk/Cargo.toml
   - crates/data/registry/mcrs_minecraft_registries/Cargo.toml
@@ -450,6 +451,7 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 | `mcrs_minecraft_potion` | The keys of the potion registry and of its tags, and the effects of each potion | yes | - | - |
 | `mcrs_minecraft_predicate` | The keys of the entity predicate and statistic registries, the views of the world and of the entities that a predicate reads, and the entity, location, block, fluid, light, distance and item predicates | yes | - | yes |
 | `mcrs_minecraft_protocol_game` | The play-state packets of Minecraft: Java Edition that carry game data: chunks, entities, items, recipes and chat | yes | - | yes |
+| `mcrs_minecraft_random_tick` | Random tick draw of a world, with the tick scalars and the block update flags that the world storage shares with the block simulation | yes | - | - |
 | `mcrs_minecraft_recipe` | The ingredient and the keys of the recipe registries | yes | - | - |
 | `mcrs_minecraft_registries` | The Registries store: registry tables, tags, declarations, diagnostics, and the loader and wire forms of a registry snapshot | yes | - | - |
 | `mcrs_minecraft_registries_derive` | The registry_value attribute and the Resolve derive of mcrs_minecraft_registries | - | - | - |

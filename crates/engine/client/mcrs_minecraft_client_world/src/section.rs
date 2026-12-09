@@ -1,12 +1,12 @@
 use mcrs_minecraft_chunk::section::Biomes;
 use mcrs_minecraft_chunk::{PalettedContainer, SectionKind};
-use mcrs_voxel::{BlockStateId, SectionPos};
+use mcrs_voxel::{BlockStateId, LocalPos};
 
 pub const AIR: BlockStateId = BlockStateId::AIR;
 
 #[derive(Clone)]
 pub struct Section {
-    pub blocks: Box<[BlockStateId; SectionPos::VOLUME]>,
+    pub blocks: Box<[BlockStateId; LocalPos::COUNT]>,
     pub biomes: PalettedContainer<u8, { Biomes::SIZE }>,
     pub states: Vec<BlockStateId>,
 }
@@ -14,7 +14,7 @@ pub struct Section {
 impl Section {
     pub(crate) fn air() -> Section {
         Section {
-            blocks: Box::new([AIR; SectionPos::VOLUME]),
+            blocks: Box::new([AIR; LocalPos::COUNT]),
             biomes: PalettedContainer::Homogeneous(0),
             states: vec![AIR],
         }

@@ -1,8 +1,7 @@
-use crate::scalar::GameTick;
 use crate::section::{SectionOrder, bytes, section_at, section_order};
-use crate::sequence::{SubTick, TickKey};
 use crate::tick_queue::{Collected, TickQueue};
 use mcrs_minecraft_core::Direction;
+use mcrs_minecraft_random_tick::{GameTick, SubTick, TickKey};
 use mcrs_minecraft_scheduled_tick::{TickKind, TickUrgency};
 use mcrs_voxel::SectionPos;
 use std::cmp::Reverse;

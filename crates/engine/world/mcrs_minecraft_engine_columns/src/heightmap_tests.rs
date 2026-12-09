@@ -320,7 +320,7 @@ fn read_maps(app: &App, column: Entity) -> ColumnHeightmapSet {
 
 fn a_series_of_edits_stays_bit_for_bit_equal_to_a_rebuild() {
     use mcrs_minecraft_engine_section::SectionIndex;
-    use mcrs_minecraft_simulation::BlockUpdateFlags;
+    use mcrs_minecraft_random_tick::BlockUpdateFlags;
 
     let table = predicates();
     let (mut sections, y_sections) = sample_column();

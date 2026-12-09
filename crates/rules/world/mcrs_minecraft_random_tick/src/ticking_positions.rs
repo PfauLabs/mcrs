@@ -48,7 +48,7 @@ impl TickingPositions {
     }
 }
 
-pub(crate) fn local_index(at: LocalPos) -> u16 {
+fn local_index(at: LocalPos) -> u16 {
     at.index() as u16
 }
 

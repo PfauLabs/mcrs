@@ -31,11 +31,11 @@ use mcrs_minecraft_protocol_game::serverbound::{
     ServerboundAcceptTeleportation, ServerboundUseItemOn,
 };
 use mcrs_minecraft_protocol_game::text::TextContent;
+use mcrs_minecraft_random_tick::BlockUpdateFlags;
 use mcrs_minecraft_server::{
     VanillaBlockPlacePlugin, VanillaBlocksPlugin, VanillaEntityPhysicsPlugin,
     VanillaItemEntityPlugin,
 };
-use mcrs_minecraft_simulation::BlockUpdateFlags;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, SectionPos};
 
 use crate::host_app::{self, PlayServer};

@@ -1,4 +1,4 @@
-use mcrs_minecraft_simulation::TickingPositions;
+use mcrs_minecraft_random_tick::TickingPositions;
 use mcrs_voxel::SectionPos;
 
 #[derive(Debug)]

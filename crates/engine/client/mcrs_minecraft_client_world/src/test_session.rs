@@ -38,7 +38,7 @@ use mcrs_minecraft_protocol_game::ColumnPos;
 use mcrs_minecraft_protocol_game::clientbound::ClientboundLogin;
 use mcrs_minecraft_protocol_game::player::PlayerSpawnInfo;
 use mcrs_minecraft_resource_id::Id;
-use mcrs_voxel::SectionPos;
+use mcrs_voxel::LocalPos;
 use std::borrow::Cow;
 #[cfg(not(target_family = "wasm"))]
 use std::io::{Read, Write};
@@ -73,7 +73,7 @@ pub(crate) fn stone_floor(blocks: &TestBlocks) -> ColumnStore {
         sections: 2,
     };
     let ground = Section {
-        blocks: Box::new([blocks.stone; SectionPos::VOLUME]),
+        blocks: Box::new([blocks.stone; LocalPos::COUNT]),
         biomes: PalettedContainer::Homogeneous(0),
         states: vec![AIR, blocks.stone],
     };

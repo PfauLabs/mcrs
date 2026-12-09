@@ -205,7 +205,7 @@ pub fn build_dense_heightmaps<'a>(
     section: impl Fn(usize) -> &'a [VoxelId],
     predicates: &HeightmapPredicates,
 ) -> Option<ColumnHeightmapSet> {
-    if (0..y_sections.len()).any(|index| section(index).len() != SectionPos::VOLUME) {
+    if (0..y_sections.len()).any(|index| section(index).len() != LocalPos::COUNT) {
         return None;
     }
     descend(

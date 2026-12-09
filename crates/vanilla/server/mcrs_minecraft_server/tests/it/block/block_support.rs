@@ -16,10 +16,11 @@ use mcrs_minecraft_game_registries::test_corpus::{test_corpus, test_item_table};
 use mcrs_minecraft_item_component::{Count, Kind};
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_protocol::uuid::Uuid;
+use mcrs_minecraft_random_tick::BlockUpdateFlags;
 use mcrs_minecraft_server::{
     VanillaBlocksPlugin, VanillaEntityPhysicsPlugin, VanillaItemEntityPlugin,
 };
-use mcrs_minecraft_simulation::{BlockUpdateFlags, ChainLimit, KernelConfig};
+use mcrs_minecraft_simulation::{ChainLimit, KernelConfig};
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, LocalPos, SectionPos};
 use serde_json::{Value, json};
 

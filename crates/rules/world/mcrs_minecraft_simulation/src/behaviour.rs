@@ -1,11 +1,10 @@
-use crate::footprints::Footprints;
-use crate::random_tick_table::RandomTicks;
 use crate::step_blocks::StepBlocks;
 use crate::step_schedule::StepSchedule;
 use crate::step_updates::StepUpdates;
 use crate::step_writes::StepWrites;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_random::legacy::LegacyRandom;
+use mcrs_minecraft_random_tick::{Footprints, RandomTicks};
 use mcrs_minecraft_scheduled_tick::Kinds;
 use mcrs_voxel::{BlockPos, BlockStateId};
 

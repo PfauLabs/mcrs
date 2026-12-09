@@ -42,11 +42,11 @@ use mcrs_minecraft_protocol_game::player::PlayerAction;
 use mcrs_minecraft_protocol_game::serverbound::{ServerboundChatCommand, ServerboundPlayerAction};
 use mcrs_minecraft_protocol_game::text::Text;
 use mcrs_minecraft_random::legacy::LegacyRandom;
+use mcrs_minecraft_random_tick::{BlockUpdateFlags, RandomTicks};
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_scheduled_tick::TickUrgency;
 use mcrs_minecraft_simulation::{
-    BlockBehaviour, BlockUpdateFlags, RandomTicks, StepBlocks, StepSchedule, StepUpdates,
-    StepWrites,
+    BlockBehaviour, StepBlocks, StepSchedule, StepUpdates, StepWrites,
 };
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, LocalPos, SectionPos};
 
@@ -118,7 +118,7 @@ fn light_rows(mask: &[u64], empty: &[u64], arrays: &[LightChunk]) -> BTreeMap<us
                     .collect(),
             );
         } else if bit(empty, row) {
-            out.insert(row, vec![0; SectionPos::VOLUME]);
+            out.insert(row, vec![0; LocalPos::COUNT]);
         }
     }
     out
@@ -207,7 +207,7 @@ struct Section {
 }
 
 fn light(storage: Option<&LightStorage>) -> Vec<u8> {
-    let mut field = [0u8; SectionPos::VOLUME];
+    let mut field = [0u8; LocalPos::COUNT];
     match storage {
         Some(storage) => {
             storage.write_field(&mut field);
@@ -360,7 +360,7 @@ fn owned_light(
     for ((x, y, z), section) in owned_sections(app, label, columns) {
         let dark = |values: Vec<u8>| {
             if values.is_empty() {
-                vec![0; SectionPos::VOLUME]
+                vec![0; LocalPos::COUNT]
             } else {
                 values
             }

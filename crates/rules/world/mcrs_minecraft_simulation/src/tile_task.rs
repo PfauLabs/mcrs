@@ -8,30 +8,14 @@ use crate::cx::{Cx, TileCx};
 use crate::output::{OutputMark, StepOutput};
 use crate::overlay::{OverlaidVolume, Overlay};
 use crate::policy::OrderingPolicy;
-use crate::precipitation::block_tile;
-use crate::random_pick::{RandomHit, RandomPicks};
-use crate::random_tick_table::{RandomTickTable, RandomTicks};
 use crate::region::{Region, colour};
-use crate::scalar::GameTick;
 use crate::shard::{BlockShard, Env};
 use mcrs_minecraft_random::legacy::LegacyRandom;
+use mcrs_minecraft_random_tick::{
+    GameTick, RandomHit, RandomPicks, RandomTickTable, RandomTicks, block_tile,
+};
 use mcrs_minecraft_scheduled_tick::Kinds;
 use mcrs_voxel::{BlockPos, ColumnPos, SectionPos};
-
-pub trait Spread {
-    fn spread<T: Send, R: Fn(&mut T) + Sync>(&self, items: &mut [T], run: &R);
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Serial;
-
-impl Spread for Serial {
-    fn spread<T: Send, R: Fn(&mut T) + Sync>(&self, items: &mut [T], run: &R) {
-        for item in items {
-            run(item);
-        }
-    }
-}
 
 pub(crate) struct TileTask<K: Kinds> {
     pub(crate) tile: ColumnPos,

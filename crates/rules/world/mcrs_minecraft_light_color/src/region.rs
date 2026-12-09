@@ -266,9 +266,9 @@ pub fn section_bricks(
     let region = Region::covering(min, size, bounds, registry, blocks);
     let costs = EdgeCosts::new(&region, registry);
     let mut bricks = SectionBricks {
-        entry: vec![0; SectionPos::VOLUME].into_boxed_slice(),
-        veto: vec![0; SectionPos::VOLUME].into_boxed_slice(),
-        seeds: vec![Seed::default(); SectionPos::VOLUME].into_boxed_slice(),
+        entry: vec![0; LocalPos::COUNT].into_boxed_slice(),
+        veto: vec![0; LocalPos::COUNT].into_boxed_slice(),
+        seeds: vec![Seed::default(); LocalPos::COUNT].into_boxed_slice(),
     };
     let cells = bricks
         .entry

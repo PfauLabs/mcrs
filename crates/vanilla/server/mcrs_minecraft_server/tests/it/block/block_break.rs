@@ -39,11 +39,11 @@ use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_game::player::PlayerAction;
 use mcrs_minecraft_protocol_game::serverbound::ServerboundPlayerAction;
+use mcrs_minecraft_random_tick::BlockUpdateFlags;
 use mcrs_minecraft_server::{
     VanillaBlocksPlugin, VanillaCreativeRangePlugin, VanillaEntityAttributesPlugin,
     VanillaEntityPhysicsPlugin, VanillaItemEntityPlugin,
 };
-use mcrs_minecraft_simulation::BlockUpdateFlags;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, LocalPos, SectionPos};
 
 use crate::host_app::{self, PlayServer};

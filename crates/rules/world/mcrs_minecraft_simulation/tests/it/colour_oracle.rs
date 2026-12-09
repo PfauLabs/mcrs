@@ -3,12 +3,15 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use crate::probe::{AIR, Host, ProbeBlock, ProbeFacts, ProbeFluid, ProbeKinds, STATES, section};
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_random::{Random, shuffle};
+use mcrs_minecraft_random_tick::{
+    BlockUpdateFlags, Footprints, GameTick, RandomPicks, RandomTickTable, RandomTicks, Serial,
+    ShardId, Spread, StreamSeed,
+};
 use mcrs_minecraft_scheduled_tick::TickUrgency;
 use mcrs_minecraft_simulation::{
-    BlockBehaviour, BlockEvent, BlockFacts, BlockShard, BlockUpdateFlags, BlockWrite, Env,
-    Footprints, GameTick, KernelConfig, PartitionKind, Phase, PhaseInput, RandomPicks,
-    RandomTickTable, RandomTicks, SemanticOrder, Serial, ShardId, Spread, StepAt, StepBlocks,
-    StepOutput, StepSchedule, StepUpdates, StepWrites, StreamSeed, TileRun, TileScratch, step,
+    BlockBehaviour, BlockEvent, BlockFacts, BlockShard, BlockWrite, Env, KernelConfig,
+    PartitionKind, Phase, PhaseInput, SemanticOrder, StepAt, StepBlocks, StepOutput, StepSchedule,
+    StepUpdates, StepWrites, TileRun, TileScratch, step,
 };
 use mcrs_minecraft_volume::{BlockVolume, PaletteBuffer, SectionBlocks};
 use mcrs_voxel::{BlockPos, BlockStateId, LocalPos, SectionPos};
@@ -250,7 +253,7 @@ fn world(blobs: &[Blob], table: &RandomTickTable) -> Host {
     }
     for blob in blobs {
         let mut random = LegacyRandom::new(blob.seed);
-        for index in 0..SectionPos::VOLUME {
+        for index in 0..LocalPos::COUNT {
             if random.next_u32_bound(64) < blob.density {
                 host.put(
                     block_at(section(blob.sx, 0, blob.sz), index),
@@ -634,7 +637,7 @@ fn reference(case: &Case, host: Host) -> Outcome {
         if lists.contains_key(&at) {
             continue;
         }
-        let list = (0..SectionPos::VOLUME)
+        let list = (0..LocalPos::COUNT)
             .filter(|&index| table.ticks(host.state(block_at(at, index))))
             .map(|index| index as u16)
             .collect();

@@ -18,7 +18,7 @@ use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_protocol_game::chunk::LightData;
 use mcrs_minecraft_protocol_game::clientbound::ClientboundLevelChunkWithLight;
 use mcrs_minecraft_protocol_game::light_codec::{ColumnLight, RowLight, unpack_light_data};
-use mcrs_minecraft_simulation::BlockUpdateFlags;
+use mcrs_minecraft_random_tick::BlockUpdateFlags;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, SectionPos};
 use rustc_hash::FxHashMap;
 

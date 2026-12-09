@@ -1,7 +1,8 @@
+use mcrs_minecraft_random_tick::{GameTick, SubTick, TickKey};
 use mcrs_minecraft_scheduled_tick::TickUrgency;
 use mcrs_minecraft_simulation::{
-    CollectScratch, Collected, GameTick, OrderingPolicy, PositionedTick, Queued, SavedTick,
-    SemanticOrder, SubTick, TickKey, TickQueue, VanillaOrder,
+    CollectScratch, Collected, OrderingPolicy, PositionedTick, Queued, SavedTick, SemanticOrder,
+    TickQueue, VanillaOrder,
 };
 use mcrs_voxel::{BlockPos, SectionPos};
 

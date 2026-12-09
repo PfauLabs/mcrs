@@ -1,7 +1,7 @@
 use core::ops::Range;
 use std::vec::Drain;
 
-use mcrs_minecraft_simulation::{PRECIPITATION_TILE, RandomPick, SectionStreams};
+use mcrs_minecraft_random_tick::{PRECIPITATION_TILE, RandomPick, SectionStreams};
 use mcrs_voxel::ColumnPos;
 use rustc_hash::FxHashMap;
 

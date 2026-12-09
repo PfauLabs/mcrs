@@ -5,13 +5,12 @@ use crate::behaviour::{BlockBehaviour, BlockFacts};
 use crate::cx::Cx;
 use crate::output::StepOutput;
 use crate::policy::OrderingPolicy;
-use crate::precipitation::{block_tile, precipitation_hits};
-use crate::random_pick::RandomPicks;
 use crate::region::colour;
-use crate::scalar::GameTick;
 use crate::shard::{BlockShard, Env};
-use crate::stream::StreamKey;
-use crate::tile_task::{Spread, TileTask};
+use crate::tile_task::TileTask;
+use mcrs_minecraft_random_tick::{
+    GameTick, RandomPicks, Spread, StreamKey, block_tile, precipitation_hits,
+};
 use mcrs_minecraft_scheduled_tick::Kinds;
 
 pub struct TileScratch<K: Kinds> {

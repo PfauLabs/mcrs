@@ -2,7 +2,8 @@ use bevy_ecs::prelude::{Query, With};
 use mcrs_minecraft_engine_column_lifecycle as column_lifecycle;
 use mcrs_minecraft_engine_column_lifecycle::{BlockTicking, OwnedColumns};
 use mcrs_minecraft_engine_section::DimensionViewMut;
-use mcrs_minecraft_simulation::{SectionProperties, SimulatedSections, TickingSectionMut};
+use mcrs_minecraft_random_tick::TickingSectionMut;
+use mcrs_minecraft_simulation::{SectionProperties, SimulatedSections};
 use mcrs_minecraft_volume::{
     Access, BlockVolume, BlockVolumeMut, ColumnLayout, Denied, Unavailable, Volume,
 };

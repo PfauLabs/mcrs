@@ -1,11 +1,11 @@
-use mcrs_voxel::{BlockStateId, LocalPos, SectionPos};
+use mcrs_voxel::{BlockStateId, LocalPos};
 
 use crate::block::SectionBlocks;
 
-static AIR: [BlockStateId; SectionPos::VOLUME] = [BlockStateId::AIR; SectionPos::VOLUME];
+static AIR: [BlockStateId; LocalPos::COUNT] = [BlockStateId::AIR; LocalPos::COUNT];
 
 #[derive(Clone, Copy, Debug)]
-pub struct DenseSection<'a>(pub &'a [BlockStateId; SectionPos::VOLUME]);
+pub struct DenseSection<'a>(pub &'a [BlockStateId; LocalPos::COUNT]);
 
 impl DenseSection<'static> {
     pub fn air() -> Self {
@@ -28,7 +28,7 @@ impl SectionBlocks for DenseSection<'_> {
         }
     }
 
-    fn copy_to(&self, out: &mut [BlockStateId; SectionPos::VOLUME]) {
+    fn copy_to(&self, out: &mut [BlockStateId; LocalPos::COUNT]) {
         out.copy_from_slice(self.0);
     }
 }

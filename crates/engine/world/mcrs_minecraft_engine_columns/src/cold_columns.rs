@@ -19,7 +19,7 @@ use crate::column_ticks_answer::ColumnTicksAnswer;
 use crate::column_ticks_ask::{ColumnTicksAsk, TickHandoff};
 use crate::stored_columns_landing::TakenFromStore;
 use mcrs_minecraft_engine_shared::GameTime;
-use mcrs_minecraft_simulation::GameTick;
+use mcrs_minecraft_random_tick::GameTick;
 
 #[derive(Resource, Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SaveRequest {

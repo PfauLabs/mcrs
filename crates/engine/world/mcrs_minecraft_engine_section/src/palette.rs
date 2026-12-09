@@ -1,7 +1,7 @@
 use mcrs_minecraft_chunk::PalettedContainer::{Heterogeneous, Homogeneous};
 use mcrs_minecraft_chunk::VoxelPalette;
 use mcrs_minecraft_chunk::palette::BlockPalette;
-use mcrs_voxel::{BlockStateId, SectionPos};
+use mcrs_voxel::{BlockStateId, LocalPos, SectionPos};
 
 pub type SectionStates = VoxelPalette<BlockStateId, { SectionPos::SIZE }>;
 
@@ -21,7 +21,7 @@ pub fn air_section() -> ChunkBlocks {
 
 pub fn non_air_block_count(blocks: &BlockPalette) -> u16 {
     match &blocks.0 {
-        Homogeneous(registry_id) if registry_id.0 != 0 => SectionPos::VOLUME as u16,
+        Homogeneous(registry_id) if registry_id.0 != 0 => LocalPos::COUNT as u16,
         Homogeneous(_) => 0,
         Heterogeneous(data) => data
             .palette

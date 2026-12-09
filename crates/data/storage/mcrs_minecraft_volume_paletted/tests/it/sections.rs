@@ -49,7 +49,7 @@ fn a_paletted_section_fills_inclusive_boxes_and_counts_its_palette() {
     assert!(palette.any(|state| state == ore()));
     assert_eq!(palette.count(|state| state != BlockStateId::AIR), 1024 + 1);
 
-    let mut cells = [BlockStateId::checked(3, 4).expect("a listed state"); SectionPos::VOLUME];
+    let mut cells = [BlockStateId::checked(3, 4).expect("a listed state"); LocalPos::COUNT];
     section.copy_to(&mut cells);
     for at in LocalPos::all() {
         assert_eq!(cells[at.index()], section.get(at), "{at:?}");

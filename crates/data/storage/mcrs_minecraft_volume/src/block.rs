@@ -60,7 +60,7 @@ pub trait SectionBlocks {
         }
     }
 
-    fn copy_to(&self, out: &mut [BlockStateId; SectionPos::VOLUME]) {
+    fn copy_to(&self, out: &mut [BlockStateId; LocalPos::COUNT]) {
         self.for_each(|at, state| {
             if let Some(cell) = out.get_mut(at.index()) {
                 *cell = state;
@@ -131,7 +131,7 @@ impl<'a> Palette<'a> {
             Entries::Listed { values, counts } => (None, values, counts),
         };
         uniform
-            .map(|state| (state, SectionPos::VOLUME as u16))
+            .map(|state| (state, LocalPos::COUNT as u16))
             .into_iter()
             .chain(
                 values

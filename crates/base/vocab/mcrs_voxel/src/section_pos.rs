@@ -1,5 +1,6 @@
 use crate::BlockPos;
 use crate::BoundingBox;
+use crate::LocalPos;
 use core::fmt::Display;
 use core::hash::{Hash, Hasher};
 use glam::DVec3;
@@ -33,7 +34,6 @@ impl SectionPos {
     pub const SIZE: usize = 1 << Self::BITS;
     pub const MASK: usize = Self::SIZE - 1;
     pub const AREA: usize = Self::SIZE * Self::SIZE;
-    pub const VOLUME: usize = Self::AREA * Self::SIZE;
 
     pub fn new(x: i32, y: i32, z: i32) -> Self {
         Self(IVec3::new(x, y, z))
@@ -45,6 +45,16 @@ impl SectionPos {
             self.x << Self::BITS,
             self.y << Self::BITS,
             self.z << Self::BITS,
+        )
+    }
+
+    #[must_use]
+    pub fn block_at(self, local: LocalPos) -> BlockPos {
+        let axis = |section: i32, offset: u8| section.wrapping_shl(4) | i32::from(offset);
+        BlockPos::new(
+            axis(self.x, local.x()),
+            axis(self.y, local.y()),
+            axis(self.z, local.z()),
         )
     }
 

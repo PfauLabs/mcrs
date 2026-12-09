@@ -320,7 +320,7 @@ mod tests {
     #[test]
     fn a_decoded_packet_reads_back_where_it_put_its_blocks_and_its_light() {
         let cell = LocalPos::new(3, 5, 7).index();
-        let mut states = vec![0u32; SectionPos::VOLUME];
+        let mut states = vec![0u32; LocalPos::COUNT];
         states[cell] = 42;
         let blob = [air_section(), section_of_states(&states)]
             .iter()

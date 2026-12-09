@@ -3,7 +3,7 @@ use bevy_ecs::lifecycle::{Insert, Remove};
 use bevy_ecs::observer::On;
 use bevy_ecs::prelude::{Query, ResMut};
 use bevy_ecs::resource::Resource;
-use mcrs_minecraft_simulation::{
+use mcrs_minecraft_random_tick::{
     RandomTickTable, SectionStreams, Spread, TickingPositions, TickingSectionMut, block_tile,
 };
 use mcrs_minecraft_volume::{PaletteBuffer, SectionBlocks, SectionBlocksMut};
@@ -162,7 +162,7 @@ mod tests {
     use super::*;
     use crate::palette::{SectionStates, air_section};
     use mcrs_minecraft_chunk::ChunkBlocks;
-    use mcrs_minecraft_simulation::{
+    use mcrs_minecraft_random_tick::{
         GameTick, PRECIPITATION_TILE, RandomTicks, Serial, StreamSeed,
     };
     use mcrs_minecraft_volume_paletted::PalettedSection;

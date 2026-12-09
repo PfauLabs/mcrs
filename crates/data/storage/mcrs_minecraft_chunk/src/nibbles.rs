@@ -1,7 +1,7 @@
-use mcrs_voxel::SectionPos;
+use mcrs_voxel::{LocalPos, SectionPos};
 
 #[derive(Clone, PartialEq, Eq)]
-pub struct SectionNibbles(pub Box<[u8; SectionPos::VOLUME / 2]>);
+pub struct SectionNibbles(pub Box<[u8; LocalPos::COUNT / 2]>);
 
 impl std::fmt::Debug for SectionNibbles {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -14,14 +14,14 @@ impl std::fmt::Debug for SectionNibbles {
 impl SectionNibbles {
     #[inline]
     pub fn zeros() -> Self {
-        Self(Box::new([0u8; SectionPos::VOLUME / 2]))
+        Self(Box::new([0u8; LocalPos::COUNT / 2]))
     }
 
     #[inline]
     pub fn filled(val: u8) -> Self {
         debug_assert!(val < 16);
         let packed = val | (val << 4);
-        Self(Box::new([packed; SectionPos::VOLUME / 2]))
+        Self(Box::new([packed; LocalPos::COUNT / 2]))
     }
 
     #[inline]

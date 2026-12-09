@@ -1,4 +1,4 @@
-use mcrs_voxel::SectionPos;
+use mcrs_voxel::LocalPos;
 use std::sync::Arc;
 
 use crate::SectionNibbles;
@@ -12,7 +12,7 @@ pub enum LightStorage {
 }
 
 impl LightStorage {
-    pub fn from_field(cells: &[u8; SectionPos::VOLUME]) -> Self {
+    pub fn from_field(cells: &[u8; LocalPos::COUNT]) -> Self {
         let first = cells[0] & 0x0F;
         if cells.iter().all(|&c| c & 0x0F == first) {
             return match first {
@@ -27,7 +27,7 @@ impl LightStorage {
         LightStorage::Dense(Arc::new(arr))
     }
 
-    pub fn matches_field(&self, cells: &[u8; SectionPos::VOLUME]) -> bool {
+    pub fn matches_field(&self, cells: &[u8; LocalPos::COUNT]) -> bool {
         match self {
             LightStorage::Empty => cells.iter().all(|&cell| cell & 0x0F == 0),
             LightStorage::Uniform(value) => cells.iter().all(|&cell| cell & 0x0F == *value),
@@ -65,7 +65,7 @@ impl LightStorage {
         LightStorage::Dense(Arc::new(nibbles.clone()))
     }
 
-    pub fn write_field(&self, cells: &mut [u8; SectionPos::VOLUME]) {
+    pub fn write_field(&self, cells: &mut [u8; LocalPos::COUNT]) {
         match self {
             LightStorage::Empty => cells.fill(0),
             LightStorage::Uniform(v) => cells.fill(*v),
@@ -116,8 +116,8 @@ impl LightStorage {
 mod tests {
     use super::*;
 
-    fn field_of(f: impl Fn(usize) -> u8) -> Box<[u8; SectionPos::VOLUME]> {
-        let mut cells = Box::new([0u8; SectionPos::VOLUME]);
+    fn field_of(f: impl Fn(usize) -> u8) -> Box<[u8; LocalPos::COUNT]> {
+        let mut cells = Box::new([0u8; LocalPos::COUNT]);
         for (i, cell) in cells.iter_mut().enumerate() {
             *cell = f(i);
         }
@@ -142,7 +142,7 @@ mod tests {
             storage.get(3, 7, 11),
             cells[SectionNibbles::index(3, 7, 11)]
         );
-        let mut back = Box::new([0u8; SectionPos::VOLUME]);
+        let mut back = Box::new([0u8; LocalPos::COUNT]);
         storage.write_field(&mut back);
         assert_eq!(&back[..], &cells[..]);
 

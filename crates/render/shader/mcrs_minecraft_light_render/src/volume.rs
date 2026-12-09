@@ -14,10 +14,10 @@ use mcrs_minecraft_light_color::layout::{
 };
 use mcrs_minecraft_render::sky::ExtractedSky;
 use mcrs_minecraft_render::{Brightness, CameraOrigin, uniform_buffer};
-use mcrs_voxel::SectionPos;
+use mcrs_voxel::{LocalPos, SectionPos};
 
 pub(crate) const BRICK_SIDE: u32 = 18;
-const BRICK_BYTES: u64 = (SectionPos::VOLUME * 4) as u64;
+const BRICK_BYTES: u64 = (LocalPos::COUNT * 4) as u64;
 const LANE_WORDS_PER_JOB: u32 = 4;
 const MAX_SLOTS: u32 = 1 << 16;
 const PENDING: u32 = 1 << 31;

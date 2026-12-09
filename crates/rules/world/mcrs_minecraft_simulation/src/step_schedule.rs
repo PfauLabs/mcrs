@@ -1,4 +1,4 @@
-use crate::scalar::GameTick;
+use mcrs_minecraft_random_tick::GameTick;
 use mcrs_minecraft_scheduled_tick::{Kinds, TickUrgency};
 use mcrs_voxel::BlockPos;
 

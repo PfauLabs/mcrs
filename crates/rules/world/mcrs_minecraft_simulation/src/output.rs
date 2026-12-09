@@ -1,5 +1,6 @@
 use crate::event_queue::BlockEvent;
-use crate::{BlockUpdateFlags, ChainOrigin, Message};
+use crate::{ChainOrigin, Message};
+use mcrs_minecraft_random_tick::BlockUpdateFlags;
 use mcrs_minecraft_scheduled_tick::Kinds;
 use mcrs_voxel::{BlockPos, BlockStateId, SectionPos};
 

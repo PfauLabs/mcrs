@@ -91,7 +91,7 @@ impl FieldLayout {
     }
 
     pub fn cell_count(&self) -> usize {
-        self.section_count() * SectionPos::VOLUME
+        self.section_count() * LocalPos::COUNT
     }
 
     pub fn sections(&self) -> impl Iterator<Item = (usize, SectionPos)> + '_ {
@@ -250,8 +250,8 @@ impl LightField {
     }
 
     pub fn set_section(&self, section_index: usize, level: LightLevel) {
-        let base = section_index * SectionPos::VOLUME;
-        let Some(section) = self.cells.get(base..base + SectionPos::VOLUME) else {
+        let base = section_index * LocalPos::COUNT;
+        let Some(section) = self.cells.get(base..base + LocalPos::COUNT) else {
             return;
         };
         // SAFETY: `AtomicU8` has the size and alignment of `u8` and the slice is in bounds. A seed task
@@ -260,7 +260,7 @@ impl LightField {
             core::ptr::write_bytes(
                 section.as_ptr().cast::<u8>().cast_mut(),
                 level.get(),
-                SectionPos::VOLUME,
+                LocalPos::COUNT,
             );
         }
     }
@@ -276,11 +276,11 @@ impl LightField {
         if matches!(light, LightStorage::Empty) {
             return;
         }
-        let base = section_index * SectionPos::VOLUME;
-        let Some(section) = self.cells.get_mut(base..base + SectionPos::VOLUME) else {
+        let base = section_index * LocalPos::COUNT;
+        let Some(section) = self.cells.get_mut(base..base + LocalPos::COUNT) else {
             return;
         };
-        let mut cells = [0u8; SectionPos::VOLUME];
+        let mut cells = [0u8; LocalPos::COUNT];
         light.write_field(&mut cells);
         for (cell, value) in section.iter_mut().zip(cells) {
             *cell.get_mut() = value;
@@ -299,10 +299,10 @@ impl LightField {
         }
     }
 
-    fn section_cells(&self, section_index: usize) -> Option<[u8; SectionPos::VOLUME]> {
-        let base = section_index * SectionPos::VOLUME;
-        let section = self.cells.get(base..base + SectionPos::VOLUME)?;
-        let mut cells = [0u8; SectionPos::VOLUME];
+    fn section_cells(&self, section_index: usize) -> Option<[u8; LocalPos::COUNT]> {
+        let base = section_index * LocalPos::COUNT;
+        let section = self.cells.get(base..base + LocalPos::COUNT)?;
+        let mut cells = [0u8; LocalPos::COUNT];
         for (value, cell) in cells.iter_mut().zip(section) {
             *value = cell.load(Ordering::Relaxed);
         }

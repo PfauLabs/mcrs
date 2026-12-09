@@ -26,7 +26,7 @@ use mcrs_minecraft_entity_tick::Rest;
 use mcrs_minecraft_motion_state::Body;
 use mcrs_minecraft_motion_state::MotionRow;
 use mcrs_minecraft_physics_fixtures::TestBlocks;
-use mcrs_minecraft_simulation::BlockUpdateFlags;
+use mcrs_minecraft_random_tick::BlockUpdateFlags;
 use mcrs_voxel::{BlockPos, BlockStateId, SectionPos};
 
 fn app(floor: fn(&TestBlocks) -> BlockStateId) -> App {

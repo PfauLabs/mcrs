@@ -1,4 +1,4 @@
-use mcrs_voxel::{BlockPos, LocalPos, SectionPos};
+use mcrs_voxel::SectionPos;
 
 pub(crate) type SectionOrder = (i32, i32, i32);
 
@@ -9,15 +9,6 @@ pub(crate) fn section_order(section: SectionPos) -> SectionOrder {
 pub(crate) fn section_at(order: SectionOrder) -> SectionPos {
     let (x, z, y) = order;
     SectionPos::new(x, y, z)
-}
-
-pub(crate) fn block_pos(section: SectionPos, local: LocalPos) -> BlockPos {
-    let axis = |section: i32, offset: u8| section.wrapping_shl(4) | i32::from(offset);
-    BlockPos::new(
-        axis(section.x, local.x()),
-        axis(section.y, local.y()),
-        axis(section.z, local.z()),
-    )
 }
 
 pub(crate) fn bytes<E>(capacity: usize) -> usize {

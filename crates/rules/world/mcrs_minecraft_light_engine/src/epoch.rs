@@ -400,7 +400,7 @@ impl LightJob {
 
             let capacity = match erase {
                 SectionErase::None => 0,
-                _ => SectionPos::VOLUME / 8,
+                _ => LocalPos::COUNT / 8,
             };
             block_seeds.reserve(capacity);
             sky_seeds.reserve(capacity);

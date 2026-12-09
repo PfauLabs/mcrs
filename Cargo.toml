@@ -361,6 +361,7 @@ mcrs_minecraft_heightmap = { path = "crates/data/storage/mcrs_minecraft_heightma
 mcrs_minecraft_volume = { path = "crates/data/storage/mcrs_minecraft_volume" }
 mcrs_minecraft_volume_paletted = { path = "crates/data/storage/mcrs_minecraft_volume_paletted" }
 mcrs_minecraft_scheduled_tick = { path = "crates/data/storage/mcrs_minecraft_scheduled_tick" }
+mcrs_minecraft_random_tick = { path = "crates/rules/world/mcrs_minecraft_random_tick" }
 mcrs_minecraft_simulation = { path = "crates/rules/world/mcrs_minecraft_simulation" }
 mcrs_minecraft_client_ticks = { path = "tools/mcrs_minecraft_client_ticks" }
 mcrs_minecraft_fixtures = { path = "crates/wire/core/mcrs_minecraft_fixtures" }

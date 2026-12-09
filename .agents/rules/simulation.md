@@ -2,6 +2,7 @@
 paths:
   - "crates/**/mcrs_engine_*/**"
   - "crates/**/mcrs_minecraft_engine*/**"
+  - "crates/rules/world/mcrs_minecraft_random_tick/**"
   - "crates/rules/world/mcrs_minecraft_simulation/**"
   - "crates/rules/physics/**"
   - "crates/rules/mob/mcrs_minecraft_brain/**"

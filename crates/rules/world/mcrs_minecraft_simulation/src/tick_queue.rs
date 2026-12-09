@@ -1,6 +1,5 @@
-use crate::scalar::GameTick;
-use crate::section::{SectionOrder, block_pos, bytes, section_at, section_order, table_bytes};
-use crate::sequence::{SubTick, TickKey};
+use crate::section::{SectionOrder, bytes, section_at, section_order, table_bytes};
+use mcrs_minecraft_random_tick::{GameTick, SubTick, TickKey};
 use mcrs_minecraft_scheduled_tick::{TickKind, TickUrgency};
 use mcrs_voxel::{BlockPos, LocalPos, SectionPos};
 use rustc_hash::FxHashMap;
@@ -71,7 +70,7 @@ impl<T: TickKind> QueuedTick<T> {
 
     fn scheduled(&self, section: SectionPos) -> PositionedTick<T> {
         PositionedTick {
-            pos: block_pos(section, self.local),
+            pos: section.block_at(self.local),
             kind: self.kind,
             key: self.key(),
         }
@@ -109,7 +108,7 @@ impl<T: TickKind> HeldTick<T> {
 
     fn saved(&self, section: SectionPos) -> SavedTick<T> {
         SavedTick {
-            pos: block_pos(section, self.local),
+            pos: section.block_at(self.local),
             kind: self.kind,
             delay: self.delay,
             priority: self.priority,
@@ -394,7 +393,7 @@ impl<T: TickKind> TickQueue<T> {
         self.len = self.len.saturating_sub(1);
         self.tidy_index();
         Some(Collected {
-            pos: block_pos(section, tick.local),
+            pos: section.block_at(tick.local),
             kind: tick.kind,
             sequence: tick.sequence,
         })

@@ -7,7 +7,7 @@ use mcrs_minecraft_chunk::section::Biomes;
 use mcrs_minecraft_chunk::{LightStorage, PalettedContainer, SectionKind};
 use mcrs_minecraft_protocol_game::chunk::{ChunkData, ChunkDataBlockEntity, LightChunk, LightData};
 use mcrs_minecraft_protocol_game::light_codec::{ColumnLight, RowLight, unpack_light_data};
-use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, SectionPos};
+use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, LocalPos, SectionPos};
 
 use crate::column_decode_error::ColumnDecodeError;
 use crate::extent::Extent;
@@ -29,7 +29,7 @@ pub(crate) enum SectionSlot {
 pub struct Column {
     min_section_y: i32,
     sections: Vec<Option<Section>>,
-    light: Vec<Option<Box<[u8; SectionPos::VOLUME]>>>,
+    light: Vec<Option<Box<[u8; LocalPos::COUNT]>>>,
     signs: Vec<SignEntity>,
 }
 
@@ -109,7 +109,7 @@ impl Column {
                 let state = |id: mcrs_minecraft_chunk::VoxelId| {
                     BlockStateId::checked(id.0, block_state_count).unwrap_or(AIR)
                 };
-                let mut blocks = Box::new([AIR; SectionPos::VOLUME]);
+                let mut blocks = Box::new([AIR; LocalPos::COUNT]);
                 expand(&section.blocks, blocks.as_mut_slice(), state);
                 let states = match &section.blocks {
                     PalettedContainer::Homogeneous(id) => vec![state(*id)],
@@ -142,7 +142,7 @@ impl Column {
                 if !matches!(sky, RowLight::Filled(_)) && !matches!(block, RowLight::Filled(_)) {
                     continue;
                 }
-                row.insert(Box::new([0u8; SectionPos::VOLUME]))
+                row.insert(Box::new([0u8; LocalPos::COUNT]))
             };
             if matches!(sky, RowLight::Unchanged) && matches!(block, RowLight::Unchanged) {
                 continue;
@@ -214,7 +214,7 @@ impl Column {
         let Some(cells) = row else {
             return Some(SectionLight::default());
         };
-        let mut layer = Box::new([0u8; SectionPos::VOLUME]);
+        let mut layer = Box::new([0u8; LocalPos::COUNT]);
         for (out, cell) in layer.iter_mut().zip(cells.iter()) {
             *out = cell & 0x0f;
         }
@@ -235,8 +235,8 @@ impl Column {
         let Some(row) = self.light.get_mut(index) else {
             return false;
         };
-        let cells = row.get_or_insert_with(|| Box::new([0u8; SectionPos::VOLUME]));
-        let mut layer = Box::new([0u8; SectionPos::VOLUME]);
+        let cells = row.get_or_insert_with(|| Box::new([0u8; LocalPos::COUNT]));
+        let mut layer = Box::new([0u8; LocalPos::COUNT]);
         for (storage, shift) in [(light.sky, 0), (light.block, 4)] {
             let Some(storage) = storage else { continue };
             storage.write_field(&mut layer);
@@ -288,7 +288,7 @@ fn expand<V: Hash + Eq + Copy + Default, const DIM: usize, T>(
     });
 }
 
-fn apply_layer(row: RowLight<'_>, out: &mut [u8; SectionPos::VOLUME], shift: u32) {
+fn apply_layer(row: RowLight<'_>, out: &mut [u8; LocalPos::COUNT], shift: u32) {
     match row {
         RowLight::Unchanged => {}
         RowLight::Empty => {
@@ -301,7 +301,7 @@ fn apply_layer(row: RowLight<'_>, out: &mut [u8; SectionPos::VOLUME], shift: u32
     }
 }
 
-fn write_nibbles(source: &LightChunk, out: &mut [u8; SectionPos::VOLUME], shift: u32) {
+fn write_nibbles(source: &LightChunk, out: &mut [u8; LocalPos::COUNT], shift: u32) {
     let keep = !(0x0f << shift);
     let (pairs, _) = out.as_chunks_mut::<2>();
     for ([low, high], byte) in pairs.iter_mut().zip(source.as_bytes()) {

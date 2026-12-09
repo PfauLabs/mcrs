@@ -175,9 +175,9 @@ None. The state is prediscussion.
 
 | Old crate | New crates | Entries | Witness |
 |---|---|---|---|
-| `simulation` (30) | `random_tick` | 12 | `engine_world` |
+| `simulation` (30) | `random_tick` | 11 | `engine_world` |
 | | `block_behaviour` | 6 | a crate of the vanilla block behaviour; open question 1 |
-| | `simulation` | 14 | |
+| | `simulation` | 16 | |
 | `pathfind` (23) | `path` | 3 | `mob_control`, after #1205 |
 | | `pathfind` | 15 | |
 | `predicate` (40) | no cut today | 35 after placement | none |
@@ -198,13 +198,14 @@ flags that the world storage shares with the kernel.
 | `lib` | new |
 | `block_update_flags` | `BlockUpdateFlags` of `lib.rs` of `simulation` |
 | `spread` | `Spread` and `Serial` of `tile_task.rs` |
-| `footprints`, `precipitation`, `random_pick`, `random_tick_table`, `scalar`, `section`, `sequence`, `stream`, `ticking_positions` | the files of `simulation`, without a change |
+| `footprints`, `precipitation`, `random_pick`, `random_tick_table`, `scalar`, `sequence`, `stream`, `ticking_positions` | the files of `simulation` |
 
 - Dependencies: `mcrs_voxel`, `bitflags`, `random`, `volume`.
 - Witness: `engine_world` builds with `random_tick` and without `simulation`. The same is true
   for `engine_columns` and for each crate whose tree holds `engine_world` and not `engine_block`.
-- `engine_world` keeps `simulation` as a dev-dependency, because its tests and its bench run the
-  kernel. A dev-dependency does not count.
+- `engine_section` keeps `simulation` as a dev-dependency, because its bench runs the kernel. A
+  dev-dependency does not count. RFD 37 moved the section storage of `engine_world` into
+  `engine_section`, and the bench went with it.
 - The check: the stand-alone tree of `engine_world` does not hold `simulation`.
 
 The scalars and the flags are not a crate of their own, because no crate takes them without the
@@ -212,16 +213,26 @@ draw. Open question 4 asks if `volume` is their owner.
 
 ### The remainder of `simulation`
 
-After the cut, `simulation` holds 21 entries. Two placement moves follow.
+After the cut, `simulation` holds 22 entries. One placement move follows: `cx_update.rs` goes
+into `cx.rs`, because an implementation lives in the file of its type (RFD 14, determination
+22). The file then has about 830 lines. The count is then 21.
 
-- `cx_update.rs` goes into `cx.rs`, because an implementation lives in the file of its type
-  (RFD 14, determination 22). The file then has about 830 lines.
-- The three types of `overlay.rs` go into `tile_task.rs`, if `tile_task.rs` names them as a
-  parameter or as a result (determinations 9 and 17). The implementer checks this.
+The first text of this section moved `section.rs` and kept `overlay.rs` as a candidate. The
+facts do not support either move. `section.rs` holds crate-private helpers, and the kernel files
+`policy`, `tick_queue` and `event_queue` use them. `random_pick` uses only one of them, the block
+position of a local position in a section. Thus `section.rs` stays in `simulation`, and the two
+crates compute that block position with `SectionPos::block_at` of `mcrs_voxel`.
 
-The count is then 19, or 20 without the second move. No other production crate takes a part of
-the kernel alone: `engine_block` and `server` take the queues, the shard and the step together.
-Thus the last cut needs a new witness.
+In `mcrs_voxel`, `section_pos` names `local_pos` and never the reverse. Thus the number of local
+positions is `LocalPos::COUNT`, and `SectionPos::VOLUME` does not exist.
+
+`ticking_positions.rs` holds one crate-private helper that `overlay.rs` also used. `overlay.rs`
+now keys its map by `LocalPos`, and the helper stays private. `tile_task.rs` names the types of
+`overlay.rs` only as a field and as a local value. Determinations 9 and 17 count only parameters
+and results, so `overlay.rs` stays.
+
+No other production crate takes a part of the kernel alone: `engine_block` and `server` take
+the queues, the shard and the step together. Thus the last cut needs a new witness.
 
 ### `block_behaviour`
 
@@ -230,7 +241,8 @@ world aspects `StepBlocks`, `StepWrites`, `StepSchedule` and `StepUpdates`. Its 
 `lib`, `behaviour`, `step_blocks`, `step_schedule`, `step_updates` and `step_writes`.
 
 - Dependencies: `random_tick`, `volume`, `core`, `random`, `mcrs_voxel`.
-- `simulation` then holds 14 entries, or 15 without the move of `overlay.rs`.
+- `simulation` then holds 16 entries. This is one entry above the limit, and this RFD gives no
+  further cut.
 - No production crate takes the contract without the kernel today. `VanillaBlocks` lives in
   `server`, and it needs `WorldKinds` of `engine_block`.
 
@@ -361,19 +373,21 @@ Each step is one pull request of the type `refactor`, and one implementer job. N
 behaviour. No step leaves a re-export of a moved item. Each step updates `docs/crates.md`.
 
 1. **`random_tick`. Alone, first.** `simulation` is a hub.
-   - Crates: `simulation`, the new `random_tick`, `engine_world`, `engine_columns`,
-     `engine_block`, `vanilla_command`, `server`, `engine_physics`, `engine_physics_fixtures`.
-   - Files: move the 9 files of section "`random_tick`". Move `BlockUpdateFlags` out of `lib.rs`.
-     Move `Spread` and `Serial` out of `tile_task.rs`. Move `cx_update.rs` into `cx.rs`. Move the
-     types of `overlay.rs` if the check passes.
-   - Entries: `simulation` 30 to 19 or 20; `random_tick` 12.
+   - Crates: `simulation`, the new `random_tick`, `engine_section`, `engine_block_update`,
+     `engine_columns`, `engine_block`, `vanilla_command`, `server`, `engine_physics`,
+     `engine_physics_fixtures`.
+   - Files: move the 8 files of section "`random_tick`". Move `BlockUpdateFlags` out of `lib.rs`.
+     Move `Spread` and `Serial` out of `tile_task.rs`. Move `cx_update.rs` into `cx.rs`. Keep
+     `section.rs` and `overlay.rs` in `simulation`. Add `SectionPos::block_at`, and replace
+     `SectionPos::VOLUME` with `LocalPos::COUNT` in each user.
+   - Entries: `simulation` 30 to 21; `random_tick` 11.
    - Witness: the tree of `engine_world` holds `random_tick` and not `simulation`.
    - Conflicts: each open change of `simulation` or of the manifest of a user. Step 2.
 2. **`block_behaviour`.** It needs open question 1.
    - Crates: `simulation`, the new `block_behaviour`, the new crate of the vanilla block
      behaviour, `engine_block`, `engine_world`, `server`.
    - Files: move the 5 files. Move `WorldKinds`. Move `VanillaBlocks` out of `server`.
-   - Entries: `simulation` to 14 or 15; `block_behaviour` 6. Remove the line of `simulation`.
+   - Entries: `simulation` to 16; `block_behaviour` 6. The line of `simulation` stays.
    - Witness: the tree of the new behaviour crate holds `block_behaviour` and not `simulation`.
    - Conflicts: step 1; each change of `vanilla_blocks.rs`; step 7, which reads the same file.
 3. **Placement of `pathfind`.** It waits for nothing.
@@ -430,7 +444,7 @@ The checks of each step:
 
 1. **The behaviour contract.** Does the vanilla block behaviour become a crate of layer 6
    without Bevy, with `WorldKinds` below `engine_block`? It is the only witness of
-   `block_behaviour`. Without it `simulation` stays at 19 or 20 entries.
+   `block_behaviour`. Without it `simulation` stays at 21 entries.
 2. **The loot chain.** Does the maintainer accept that the three lines stay until a second
    reader exists? Which reader is first: `lock`, `can_break` and `can_place_on`,
    `execute if predicate`, or the item modifier command?
@@ -438,10 +452,11 @@ The checks of each step:
    its own RFD after step 11 of RFD 30. The author found no design that the measurements support.
 4. **The owner of `BlockUpdateFlags`, `GameTick` and `ShardId`.** `scheduled_tick` holds
    `Kinds` and `TickUrgency`. If `scheduled_tick` owns the three items, they move there and need
-   no witness. `random_tick` then has 10 entries.
+   no witness. `random_tick` then has 9 entries.
 
 Open points that the author did not measure:
 
+- After step 2, `simulation` holds 16 entries. No step of this RFD removes its line.
 - `property_order.rs` evaluates a type of `block_predicate`. It can belong to that crate.
 - `nbt_path.rs` and `level_based.rs` of `loot_condition` are serde forms of types of `nbt_path`
   and `enchantment`.

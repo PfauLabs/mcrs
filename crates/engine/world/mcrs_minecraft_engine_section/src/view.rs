@@ -1,6 +1,6 @@
 use bevy_ecs::prelude::{Entity, Query};
 use bevy_ecs::system::{ResMut, SystemParam};
-use mcrs_minecraft_simulation::TickingSectionMut;
+use mcrs_minecraft_random_tick::TickingSectionMut;
 use mcrs_minecraft_volume::{
     Access, BlockVolume, BlockVolumeMut, ColumnLayout, Denied, SectionVolume, Unavailable, Volume,
 };

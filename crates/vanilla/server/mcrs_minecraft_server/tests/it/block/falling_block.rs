@@ -16,8 +16,8 @@ use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_protocol_game::clientbound::{PositionPath, VecDelta};
 use mcrs_minecraft_protocol_game::table::game_clientbound::{self, ClientboundGamePacket};
+use mcrs_minecraft_random_tick::BlockUpdateFlags;
 use mcrs_minecraft_server::{VanillaEntityPhysicsPlugin, VanillaFallingBlockPlugin};
-use mcrs_minecraft_simulation::BlockUpdateFlags;
 use mcrs_minecraft_vanilla_falling_block::FallRequest;
 use mcrs_voxel::{BlockPos, BlockStateId, LocalPos, SectionPos};
 

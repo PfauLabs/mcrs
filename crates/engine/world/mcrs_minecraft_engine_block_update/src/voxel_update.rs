@@ -3,7 +3,7 @@ use bevy_ecs::message::{Message, MessageWriter};
 use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::SystemSet;
 use mcrs_minecraft_engine_section::WorldViewMut;
-use mcrs_minecraft_simulation::BlockUpdateFlags;
+use mcrs_minecraft_random_tick::BlockUpdateFlags;
 use mcrs_minecraft_volume::BlockVolumeMut;
 use mcrs_voxel::SectionPos;
 use mcrs_voxel::{BlockPos, BlockStateId};

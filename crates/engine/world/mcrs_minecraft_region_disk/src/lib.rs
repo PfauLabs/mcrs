@@ -36,8 +36,8 @@ use mcrs_minecraft_registries::{Registries, Registry};
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_scheduled_tick::TickUrgency;
-use mcrs_voxel::RegionPos;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, SectionPos};
+use mcrs_voxel::{LocalPos, RegionPos};
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use crate::column_ticks::{ColumnTicks, StoredTick};
@@ -724,7 +724,7 @@ fn stored_blocks(
     if let PalettedContainer::Homogeneous(voxel) = container {
         return Ok(ChunkBlocks::new(VoxelPalette::homogeneous(state(voxel)?)));
     }
-    let mut cells = Vec::with_capacity(SectionPos::VOLUME);
+    let mut cells = Vec::with_capacity(LocalPos::COUNT);
     for y in 0..SectionPos::SIZE {
         for z in 0..SectionPos::SIZE {
             for x in 0..SectionPos::SIZE {
@@ -1068,7 +1068,7 @@ mod tests {
         let rotated = log
             .with_text(log.default_state_id, "axis", "x")
             .expect("oak_log has an axis");
-        let mut cells = vec![log.default_state_id; SectionPos::VOLUME];
+        let mut cells = vec![log.default_state_id; LocalPos::COUNT];
         cells[1] = rotated;
         let mut column = column(Block::Stone, 0, ChunkStatus::Full);
         column.sections[0].blocks = ChunkBlocks::new(VoxelPalette::from_cells(&cells).unwrap());

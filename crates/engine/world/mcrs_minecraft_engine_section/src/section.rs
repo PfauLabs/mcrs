@@ -5,7 +5,7 @@ use crate::section_stage::SectionStage;
 use bevy_ecs::prelude::{Bundle, Component, Entity};
 use mcrs_minecraft_chunk::ChunkBlocks;
 use mcrs_minecraft_engine_dimension::InDimension;
-use mcrs_minecraft_simulation::TickingSectionMut;
+use mcrs_minecraft_random_tick::TickingSectionMut;
 use mcrs_minecraft_volume_paletted::{PalettedSection, PalettedSectionMut};
 use rustc_hash::FxHashMap;
 

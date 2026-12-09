@@ -2,7 +2,7 @@ use rayon::prelude::*;
 
 use mcrs_minecraft_chunk::{PalettedContainer, VoxelId};
 use mcrs_minecraft_core::Direction;
-use mcrs_voxel::{BlockStateId, SectionPos};
+use mcrs_voxel::{BlockStateId, LocalPos};
 
 use crate::SectionBlocks;
 use crate::block::LightRegistry;
@@ -56,7 +56,7 @@ impl SpreadTable {
                         {
                             SectionCells::Uniform(first)
                         } else {
-                            let slot = dense_sources.len() * SectionPos::VOLUME;
+                            let slot = dense_sources.len() * LocalPos::COUNT;
                             dense_sources.push(loaded);
                             SectionCells::Dense(slot as u32)
                         }
@@ -95,7 +95,7 @@ impl SpreadTable {
             sections.push(SectionEntry { cells, neighbours });
         }
 
-        let mut dense = vec![0u8; dense_sources.len() * SectionPos::VOLUME];
+        let mut dense = vec![0u8; dense_sources.len() * LocalPos::COUNT];
         let fill = |(out, source): (&mut [u8], &&SectionBlocks)| {
             if let PalettedContainer::Heterogeneous(data) = &source.0 {
                 let cube: &[BlockStateId] = data.cube.as_flattened().as_flattened();
@@ -106,11 +106,11 @@ impl SpreadTable {
         };
         if dense_sources.len() >= PARALLEL_DENSE_LIMIT {
             dense
-                .par_chunks_mut(SectionPos::VOLUME)
+                .par_chunks_mut(LocalPos::COUNT)
                 .zip(dense_sources.par_iter())
                 .for_each(fill);
         } else {
-            for pair in dense.chunks_mut(SectionPos::VOLUME).zip(&dense_sources) {
+            for pair in dense.chunks_mut(LocalPos::COUNT).zip(&dense_sources) {
                 fill(pair);
             }
         }
@@ -151,7 +151,7 @@ impl SpreadTable {
 
 #[cfg(test)]
 mod tests {
-    use mcrs_voxel::{BlockPos, BoundingBox};
+    use mcrs_voxel::{BlockPos, BoundingBox, SectionPos};
 
     use crate::block::{LightProperties, SpecialBlocks};
     use crate::field::block_in;

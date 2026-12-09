@@ -1,5 +1,5 @@
 pub const SECTION_SIZE: usize = mcrs_voxel::SectionPos::SIZE;
-pub const SECTION_VOLUME: usize = mcrs_voxel::SectionPos::VOLUME;
+pub const SECTION_VOLUME: usize = mcrs_voxel::LocalPos::COUNT;
 pub const GROUP_QUADS: usize = 32;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]

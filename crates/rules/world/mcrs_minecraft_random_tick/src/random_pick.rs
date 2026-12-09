@@ -1,6 +1,5 @@
 use crate::footprints::Footprints;
 use crate::random_tick_table::RandomTickTable;
-use crate::section;
 use crate::stream::{SectionStreams, StreamSeed};
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::legacy::LegacyRandom;
@@ -27,7 +26,7 @@ impl RandomHit {
     pub fn of(section: SectionPos, ticking: &[u16], pick: RandomPick) -> Option<Self> {
         let local = *ticking.get(usize::from(pick.index))?;
         Some(Self {
-            at: section::block_pos(section, LocalPos::from_index(usize::from(local))),
+            at: section.block_at(LocalPos::from_index(usize::from(local))),
             random: pick.random,
         })
     }
@@ -49,7 +48,7 @@ pub fn draw_random_picks(
     let mut random = streams.stream(section);
     let first = picks.len();
     for _ in 0..speed {
-        let drawn = random.next_u32_bound(SectionPos::VOLUME as u32) as usize;
+        let drawn = random.next_u32_bound(LocalPos::COUNT as u32) as usize;
         if drawn < ticking {
             picks.push(RandomPick {
                 index: drawn as u16,

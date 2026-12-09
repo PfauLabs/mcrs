@@ -112,7 +112,7 @@ pub const fn rank(col: ColumnPos) -> u8 {
 }
 
 pub const fn cell_index(slot: usize, local: LocalPos) -> u32 {
-    (slot * SectionPos::VOLUME + local.index()) as u32
+    (slot * LocalPos::COUNT + local.index()) as u32
 }
 
 pub struct ColumnDelta {

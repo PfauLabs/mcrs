@@ -63,6 +63,7 @@
     "mcrs_minecraft_light*",
     "mcrs_minecraft_mesh",
     "mcrs_minecraft_simulation",
+    "mcrs_minecraft_random_tick",
     "mcrs_minecraft_replication",
     "mcrs_minecraft_bedrock*",
     "mcrs_minecraft_inventory_server",
