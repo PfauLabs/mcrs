@@ -4,10 +4,16 @@ use mcrs_minecraft_registries::{Named, Refs, Registries, Resolve, Resolved};
 use mcrs_minecraft_value_provider::bounds::MinMaxBounds;
 use serde::{Deserialize, Deserializer};
 
-use crate::baked_damage_predicate::BakedDamagePredicate;
+use crate::baked_damage_source_predicate::BakedDamageSourcePredicate;
+use crate::baked_entity_predicate::BakedEntityPredicate;
+use crate::damage_source::DamageSource;
 use crate::damage_source_predicate::DamageSourcePredicate;
 use crate::entity_predicate::EntityPredicate;
+use crate::entity_view::EntityView;
+use crate::location_view::LocationView;
 use crate::predicate_issue::PredicateIssue;
+use crate::predicate_scratch::PredicateScratch;
+use crate::predicate_tables::PredicateTables;
 
 #[derive(Clone, Debug, PartialEq, Resolve)]
 pub struct DamagePredicate<M: Refs = Resolved> {
@@ -74,4 +80,44 @@ impl DamagePredicate {
                 .transpose()?,
         })
     }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct BakedDamagePredicate {
+    dealt: MinMaxBounds<f64>,
+    taken: MinMaxBounds<f64>,
+    source_entity: Option<BakedEntityPredicate>,
+    blocked: Option<bool>,
+    source: Option<BakedDamageSourcePredicate>,
+}
+
+impl BakedDamagePredicate {
+    #[must_use]
+    pub fn matches<W: LocationView + EntityView>(
+        &self,
+        world: &W,
+        event: &DamageEvent<W::Entity>,
+        tables: PredicateTables<'_>,
+        scratch: &mut PredicateScratch,
+    ) -> bool {
+        let origin = world.position(event.player);
+        self.dealt.matches(event.dealt)
+            && self.taken.matches(event.taken)
+            && self.blocked.is_none_or(|blocked| blocked == event.blocked)
+            && self.source_entity.as_ref().is_none_or(|predicate| {
+                predicate.matches(world, origin, event.source.causing_entity, tables, scratch)
+            })
+            && self.source.as_ref().is_none_or(|predicate| {
+                predicate.matches(world, origin, Some(event.source), tables, scratch)
+            })
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DamageEvent<E> {
+    pub player: E,
+    pub source: DamageSource<E>,
+    pub dealt: f64,
+    pub taken: f64,
+    pub blocked: bool,
 }

@@ -9,7 +9,6 @@ use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_voxel::BlockPos;
 
-use crate::active_effect::ActiveEffect;
 use crate::item_subject::ItemSubject;
 
 pub trait EntityView {
@@ -118,4 +117,12 @@ pub trait EntityView {
     fn has_scoreboard_tag(&self, _entity: Self::Entity, _tag: &str) -> Option<bool> {
         None
     }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ActiveEffect {
+    pub amplifier: i32,
+    pub duration: i32,
+    pub ambient: bool,
+    pub visible: bool,
 }
