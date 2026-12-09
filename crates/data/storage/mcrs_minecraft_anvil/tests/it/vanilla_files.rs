@@ -25,7 +25,7 @@ static RETROGEN_MINIMAL: LazyLock<Vec<u8>> = LazyLock::new(|| {
 
 fn load(bytes: &[u8]) -> Named {
     let (blocks, biomes) = (PaletteNames::new(), PaletteNames::new());
-    let chunk = parse_chunk(bytes, &blocks, &biomes).unwrap();
+    let chunk = parse_chunk(bytes, &blocks, &biomes, |_| true).unwrap();
     Named {
         chunk,
         blocks,

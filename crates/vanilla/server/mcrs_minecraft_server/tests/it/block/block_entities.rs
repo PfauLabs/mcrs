@@ -91,7 +91,7 @@ fn try_saved_column(
             .collect::<Vec<_>>(),
     );
     let bytes = Nbt::new(String::new(), root).write().unwrap();
-    parse_chunk(&bytes, &NoPalette, &NoPalette)
+    parse_chunk(&bytes, &NoPalette, &NoPalette, |_| true)
 }
 
 fn saved_column(block_entities: Vec<NbtCompound>) -> mcrs_minecraft_anvil::Chunk {

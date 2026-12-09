@@ -1,4 +1,4 @@
-use mcrs_minecraft_resource::ResourceLocationBuf;
+use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -26,6 +26,7 @@ pub enum DroppedStructure {
     StartId(String),
     StartWithoutPieces(ResourceLocationBuf),
     ReferenceId(String),
+    UnknownReference(ResourceLocationBuf),
     FarReference {
         structure: ResourceLocationBuf,
         chunk: ColumnPos,
@@ -42,9 +43,20 @@ pub(crate) struct Structures<'a> {
 }
 
 impl Structures<'_> {
-    pub(crate) fn within(self, column: ColumnPos) -> (ChunkStructures, Vec<DroppedStructure>) {
+    pub(crate) fn within(
+        self,
+        column: ColumnPos,
+        is_structure: impl Fn(ResourceLocation<'_>) -> bool,
+    ) -> (ChunkStructures, Vec<DroppedStructure>) {
         let mut kept = self.kept.into_owned();
         let mut dropped = self.dropped;
+        kept.references.retain(|structure, _| {
+            let known = is_structure(structure.into());
+            if !known {
+                dropped.push(DroppedStructure::UnknownReference(structure.clone()));
+            }
+            known
+        });
         for (structure, chunks) in &mut kept.references {
             chunks.retain(|&chunk| {
                 let near = chunk.x.abs_diff(column.x).max(chunk.z.abs_diff(column.z))

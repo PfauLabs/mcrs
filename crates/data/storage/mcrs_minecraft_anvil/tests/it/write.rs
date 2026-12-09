@@ -31,7 +31,9 @@ pub(crate) struct Named {
 fn read_named(region: &RegionFile, pos: ColumnPos) -> Named {
     let (blocks, biomes) = (PaletteNames::new(), PaletteNames::new());
     let chunk = region
-        .read_record(pos, |nbt| parse_chunk_in_slot(pos, nbt, &blocks, &biomes))
+        .read_record(pos, |nbt| {
+            parse_chunk_in_slot(pos, nbt, &blocks, &biomes, |_| true)
+        })
         .unwrap()
         .unwrap()
         .value;

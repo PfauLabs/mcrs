@@ -118,6 +118,7 @@ fn chunk_with_y_pos(y_pos: Option<i32>, sections: Vec<NbtTag>) -> Result<Chunk, 
                 .registry::<BiomeFile>()
                 .expect("the biomes are loaded"),
         ),
+        |_| true,
     )
 }
 

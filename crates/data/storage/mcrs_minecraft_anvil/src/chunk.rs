@@ -17,6 +17,7 @@ use crate::retrogen::{RetroGen, Words};
 use crate::structures::{ChunkStructures, DroppedStructure, Structures};
 use crate::ticks::{BlockTicks, FluidTicks, SavedBlockTick, SavedFluidTick};
 use mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus;
+use mcrs_minecraft_resource::ResourceLocation;
 
 pub const LIGHT_BYTES: usize = 2048;
 
@@ -213,8 +214,9 @@ pub fn parse(
     nbt: &[u8],
     blocks: &impl PaletteLookup<VoxelId>,
     biomes: &impl PaletteLookup<u8>,
+    is_structure: impl Fn(ResourceLocation<'_>) -> bool,
 ) -> Result<Chunk, ChunkError> {
-    parse_column(nbt, blocks, biomes)?.ok_or(ChunkError::MissingStatus)
+    parse_column(nbt, blocks, biomes, is_structure)?.ok_or(ChunkError::MissingStatus)
 }
 
 pub fn parse_in_slot(
@@ -222,8 +224,9 @@ pub fn parse_in_slot(
     nbt: &[u8],
     blocks: &impl PaletteLookup<VoxelId>,
     biomes: &impl PaletteLookup<u8>,
+    is_structure: impl Fn(ResourceLocation<'_>) -> bool,
 ) -> Result<Option<Chunk>, ChunkError> {
-    match parse_column(nbt, blocks, biomes)? {
+    match parse_column(nbt, blocks, biomes, is_structure)? {
         Some(chunk) if chunk.pos != slot => Err(ChunkError::WrongPosition {
             slot_x: slot.x,
             slot_z: slot.z,
@@ -238,6 +241,7 @@ fn parse_column(
     nbt: &[u8],
     blocks: &impl PaletteLookup<VoxelId>,
     biomes: &impl PaletteLookup<u8>,
+    is_structure: impl Fn(ResourceLocation<'_>) -> bool,
 ) -> Result<Option<Chunk>, ChunkError> {
     let raw: RawChunk<'static> = match mcrs_minecraft_nbt_serde::from_bytes(Cursor::new(nbt)) {
         Ok(raw) => raw,
@@ -259,7 +263,7 @@ fn parse_column(
     let pos = ColumnPos::new(raw.x_pos, raw.z_pos);
     let fluid_ticks = raw.fluid_ticks.within(pos);
     let block_ticks = raw.block_ticks.within(pos);
-    let (structures, dropped_structures) = raw.structures.within(pos);
+    let (structures, dropped_structures) = raw.structures.within(pos, is_structure);
     Ok(Some(Chunk {
         pos,
         status,
