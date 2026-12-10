@@ -1,8 +1,11 @@
 use alloc::vec::Vec;
 use core::ops::Deref;
 
+use mcrs_minecraft_item_component_key::component_type::ComponentType;
+
 use crate::ItemComponent;
 use crate::PatchEntry;
+use crate::patch_key::PatchKey;
 
 #[derive(Clone, Debug, Default, PartialEq, Hash)]
 #[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
@@ -26,7 +29,7 @@ impl<'a> IntoIterator for &'a Patch {
 }
 
 impl Patch {
-    pub(crate) fn put_entry(&mut self, entry: PatchEntry) -> bool {
+    pub fn put_entry(&mut self, entry: PatchEntry) -> bool {
         match self
             .0
             .binary_search_by(|present| present.key().cmp(&entry.key()))
@@ -48,6 +51,13 @@ impl Patch {
     pub(crate) fn remove<T: ItemComponent>(&mut self) -> bool {
         let before = self.0.len();
         self.0.retain(|entry| !T::is_entry_of(entry));
+        self.0.len() != before
+    }
+
+    pub fn remove_type(&mut self, component: ComponentType) -> bool {
+        let before = self.0.len();
+        self.0
+            .retain(|entry| entry.key() != PatchKey::UndecodedWire(component));
         self.0.len() != before
     }
 

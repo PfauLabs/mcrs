@@ -4,6 +4,8 @@ use mcrs_minecraft_engine_item::StackCommandsExt;
 use mcrs_minecraft_engine_item::Stacks;
 use mcrs_minecraft_item_component::Patch;
 use mcrs_minecraft_item_component::RepairCost;
+use mcrs_minecraft_item_shape::NoNames;
+use mcrs_minecraft_item_stack::Damage;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::StackView;
 
@@ -45,9 +47,11 @@ fn the_view_follows_the_prototype_and_the_patch() {
 fn reset_gives_back_the_prototype_components() {
     let mut app = app();
     let world = app.world_mut();
-    let patched = ItemStack::new(SWORD, count(1)).set(RepairCost(5), &*TABLE);
+    let patched = ItemStack::new(SWORD, count(1))
+        .set_typed(Damage(2), &NoNames, &*TABLE)
+        .expect("a value in range");
     let entity = spawn(world, patched);
-    world.commands().entity(entity).reset::<RepairCost>();
+    world.commands().entity(entity).reset::<Damage>();
     world.flush();
 
     assert!(
@@ -61,10 +65,12 @@ fn set_of_the_stored_value_leaves_it_unchanged() {
     let world = app.world_mut();
     let entity = spawn(
         world,
-        ItemStack::new(SWORD, count(1)).set(RepairCost(5), &*TABLE),
+        ItemStack::new(SWORD, count(1))
+            .set_typed(Damage(2), &NoNames, &*TABLE)
+            .expect("a value in range"),
     );
     world.clear_trackers();
-    world.commands().entity(entity).set(RepairCost(5));
+    world.commands().entity(entity).set(Damage(2));
     world.flush();
 
     let patch = world.entity(entity).get_ref::<Patch>().unwrap();

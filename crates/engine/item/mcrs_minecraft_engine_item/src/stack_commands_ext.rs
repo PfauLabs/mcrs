@@ -4,9 +4,13 @@ use bevy_ecs::system::EntityCommands;
 use bevy_ecs::world::EntityWorldMut;
 use bevy_math::DVec3;
 use mcrs_minecraft_item_component::Count;
-use mcrs_minecraft_item_component::ItemComponent;
 use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_component::Patch;
+use mcrs_minecraft_item_component::PatchEntry;
+use mcrs_minecraft_item_shape::NoNames;
+use mcrs_minecraft_item_shape::Typed;
+use mcrs_minecraft_item_shape::TypedWrite;
+use mcrs_minecraft_item_stack::PatchExt;
 use mcrs_minecraft_item_stack::Prototype;
 use mcrs_minecraft_item_stack::Prototypes;
 use mcrs_minecraft_item_table::ItemTable;
@@ -20,11 +24,11 @@ use crate::placement::swap;
 use mcrs_minecraft_engine_slots::touch;
 
 pub trait StackCommandsExt {
-    fn set<T: ItemComponent + Send + 'static>(&mut self, value: T) -> &mut Self;
+    fn set<T: TypedWrite<'static> + Send + 'static>(&mut self, value: T) -> &mut Self;
 
-    fn unset<T: ItemComponent>(&mut self) -> &mut Self;
+    fn unset<T: Typed<'static>>(&mut self) -> &mut Self;
 
-    fn reset<T: ItemComponent>(&mut self) -> &mut Self;
+    fn reset<T: Typed<'static>>(&mut self) -> &mut Self;
 
     fn consume(&mut self, count: u8) -> &mut Self;
 
@@ -40,21 +44,36 @@ pub trait StackCommandsExt {
 }
 
 impl StackCommandsExt for EntityCommands<'_> {
-    fn set<T: ItemComponent + Send + 'static>(&mut self, value: T) -> &mut Self {
+    fn set<T: TypedWrite<'static> + Send + 'static>(&mut self, value: T) -> &mut Self {
         self.queue_silenced(move |entity: EntityWorldMut| {
-            store(entity, |patch, base| patch.set(value, base));
+            store(entity, |patch, table, prototype| {
+                match table {
+                    Some(table) => patch.set_typed(&value, &table, prototype),
+                    None => patch.set_typed(&value, &NoNames, prototype),
+                }
+                .unwrap_or(false)
+            });
         })
     }
 
-    fn unset<T: ItemComponent>(&mut self) -> &mut Self {
+    fn unset<T: Typed<'static>>(&mut self) -> &mut Self {
         self.queue_silenced(|entity: EntityWorldMut| {
-            store::<T>(entity, Patch::unset);
+            store(entity, |patch, _, prototype| {
+                if prototype
+                    .and_then(|prototype| prototype.opaque_value(T::TYPE))
+                    .is_some()
+                {
+                    patch.put_entry(PatchEntry::UndecodedRemoval(T::TYPE))
+                } else {
+                    patch.remove_type(T::TYPE)
+                }
+            });
         })
     }
 
-    fn reset<T: ItemComponent>(&mut self) -> &mut Self {
+    fn reset<T: Typed<'static>>(&mut self) -> &mut Self {
         self.queue_silenced(|entity: EntityWorldMut| {
-            store::<T>(entity, |patch, _| patch.unset::<T>(None));
+            store(entity, |patch, _, _| patch.remove_type(T::TYPE));
         })
     }
 
@@ -95,20 +114,19 @@ impl StackCommandsExt for EntityCommands<'_> {
     }
 }
 
-fn store<T: ItemComponent>(
+fn store(
     mut entity: EntityWorldMut,
-    write: impl FnOnce(&mut Patch, Option<&T>) -> bool,
+    write: impl FnOnce(&mut Patch, Option<ItemTable>, Option<&Prototype>) -> bool,
 ) {
     let Some(&kind) = entity.get::<Kind>() else {
         return;
     };
-    let base = (entity.world().get_resource::<ItemTable>())
-        .and_then(|table| table.prototypes().prototype(kind))
-        .and_then(Prototype::get::<T>);
+    let table = entity.world().get_resource::<ItemTable>().copied();
+    let prototype = table.and_then(|table| table.prototypes().prototype(kind));
     let Some(mut patch) = entity.get_mut::<Patch>() else {
         return;
     };
-    if write(patch.bypass_change_detection(), base) {
+    if write(patch.bypass_change_detection(), table, prototype) {
         patch.set_changed();
         touch(&mut entity);
     }

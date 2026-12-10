@@ -1,18 +1,15 @@
-use alloc::vec::Vec;
-
 use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_item_component::ItemComponent;
 use mcrs_minecraft_item_component::ItemTemplate;
 use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_component::PatchEntry;
-use mcrs_minecraft_item_component::UndecodedWireValue;
 use mcrs_minecraft_item_shape::NameLookup;
-use mcrs_minecraft_item_shape::SavedSeed;
 use mcrs_minecraft_item_shape::TypedWrite;
 use mcrs_minecraft_item_shape::ValueRef;
 use mcrs_minecraft_item_shape::ValueView;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
 
+use crate::PatchExt;
 use crate::Prototype;
 use crate::Prototypes;
 use crate::SavedError;
@@ -87,27 +84,10 @@ impl ItemStack {
         names: &L,
         prototypes: &(impl Prototypes + ?Sized),
     ) -> Result<Self, SavedError> {
-        let mut bytes = Vec::new();
-        SavedSeed::new(SHAPES, T::TYPE, names, &mut bytes)
-            .ok_or(SavedError::UnknownComponentType)?
-            .write(&value)
-            .map_err(|_| SavedError::BadShapedValue(T::TYPE))?;
-        let unchanged = prototypes
-            .prototype(self.kind())
-            .is_some_and(|prototype| prototype.opaque_same(T::TYPE, &bytes));
-        self.template.retain(|entry| match entry {
-            PatchEntry::UndecodedWire(value) => value.component() != T::TYPE,
-            PatchEntry::UndecodedRemoval(removed) => *removed != T::TYPE,
-            _ => true,
-        });
-        if !unchanged {
-            self.template
-                .put_entry(PatchEntry::UndecodedWire(UndecodedWireValue::new(
-                    T::TYPE,
-                    None,
-                    bytes,
-                )));
-        }
+        let prototype = prototypes.prototype(self.kind());
+        self.template
+            .patch_mut()
+            .set_typed(&value, names, prototype)?;
         Ok(self)
     }
 
