@@ -218,7 +218,7 @@ point (open question 1).
 `gui_container`, which is the amendment of RFD 5. Thus the cut waits for that move (step 5 of
 RFD 26).
 
-### `chat_client`: placement, then one cut that waits
+### `chat_client`: placement, then one cut
 
 Placement, to verify: `click_mode`, `input_style`, `outcome` and `style_click` to
 `chat_screen`; `abilities` to `command_input`. The function `normalize` has one caller in the
@@ -232,11 +232,10 @@ The cut: the outgoing line below the chat screen.
 | `chat_client` | `chat_screen`, `command_input`, `entries`, `history`, `key`, `log`, `overlay`, `suggestion_menu`, `tab_direction`, `unsent_draft` | 11 |
 
 `chat_message` has the dependency `mcrs_command_reader` only. The remainder has `command`,
-`command_graph`, `item`, `protocol_game` and `edit_box`. The intended witness is
-`client_control`. It is not a witness today, because its tree holds `client_world`. It becomes
-a witness when the chat part of `client_world` is a crate that `client_control` does not take.
-That cut is in the RFD of `client_world`. If that RFD gives no such crate, `chat_client` has no
-cut and gets a new design (step 6 of RFD 26).
+`command_graph`, `item`, `protocol_game` and `edit_box`. The witness is
+`client_control`. Its tree holds `client_world`. The chat part of `client_world` is now the crate
+`client_chat` (RFD 34, open question 1), and `client_control` takes `SendChat` from `client_world`
+and nothing from `client_chat`. Thus its tree holds `chat_message` and no `chat_client`.
 
 ### `item_tooltip`: placement only
 
@@ -478,7 +477,7 @@ Thus steps 1, 2, 5, 6 and 8 to 12 can start now.
 | 21 | `gui_worlds`, `client`, workspace | The world screens; `client_gui` ends. | 126 to 0; new 10 | the tree of `gui_worlds` holds `gui_session` and no `gui_in_world` | 20 |
 | 22 | `client_entity_view` | `sign_text` of `client_gui` arrives. It can come at each point after step 11. | 8 to 9 | none | 11 |
 | 23 | `menu_geometry`, `creative_geometry`, `gui_creative` | The creative geometry. | 22 to 10; new 14 | the tree of `gui_container` holds `menu_geometry` and no `creative_geometry` | 19 |
-| 24 | `chat_client`, `chat_message`, `client_control` | The outgoing line. It waits for the RFD of `client_world`. | 17 to 11; new 7 | the tree of `client_control` holds `chat_message` and no `chat_client` | 7 |
+| 24 | `chat_client`, `chat_message`, `client_control` | The outgoing line. It follows the cut of `client_chat` out of `client_world`. | 17 to 11; new 7 | the tree of `client_control` holds `chat_message` and no `chat_client` | 7 |
 
 Steps 1 to 4 are the hub steps, and each goes alone. Steps 5, 6 and 7 are independent of each
 other and of the hub steps, except step 7 after step 3. The client group (8 to 12) and the GUI
@@ -527,7 +526,7 @@ three are: the widget cut, the client cut and the GUI cut.
 ## What would reopen this
 
 - A placement marked "to verify" fails, and a crate stays above 15 entries.
-- The RFD of `client_world` gives no chat crate. Then `chat_client` goes to step 6 of RFD 26.
+- `client_control` takes an item of `client_chat`. Then the witness of step 24 is gone, and `chat_client` goes to step 6 of RFD 26.
 - A test of the creative screen needs a private item after its move.
 - The settings as plugin fields need more than the nine namers of `config`.
 - `gui_container` takes `gui_menu_draw` or `gui_creative` after its move. Then two witnesses

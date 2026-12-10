@@ -233,7 +233,7 @@ The witnesses stop the cost of `inventory_predict`. Its own dependencies are
 Each module of `tests/it` moves to `inventory_predict`, whose test application adds the two
 plugins. Thus `fixture.rs` has one copy.
 
-### `client_world`: seven crates
+### `client_world`: eight crates
 
 | Crate | Layer, directory | Files | Entries |
 |---|---|---|---|
@@ -242,7 +242,8 @@ plugins. Thus `fixture.rs` has one copy.
 | `client_column_cache` | 5 | `column_store`, `column_cache_plugin`, `arrivals`, `settle_columns`, `client_light`, `collision_view`, `neighbourhood`, `block_prediction`, `column_change`, `client_terrain_set`, `dimension_switch`, `camera_section_ready`, `sign`, `lib` | 14 |
 | `client_player` | 5 | `joined_game_packets`, `local_motion`, `local_player`, `movement_input`, `previous_position`, `player_at`, `player_load`, `apply_entity_data`, `game_mode`, `abilities`, `hardcore_mode`, `health_packets`, `respawn_screen`, `client_player_plugin`, `lib` | 15 |
 | `client_local_world` | 5 | `world_list`, `local_server`, `screen`, `lib` | 4 |
-| `client_world` | 5 | `attack_input`, `scripted_input`, `block_target`, `frame_target`, `gui_tick`, `request_respawn`, `player_killed`, `hotbar_sync`, `chat`, `chat_history`, `chat_packets`, `client_chat_plugin`, `client_world_plugin`, `lib` | 14 |
+| `client_world` | 5 | `attack_input`, `scripted_input`, `block_target`, `frame_target`, `gui_tick`, `request_respawn`, `player_killed`, `hotbar_sync`, `send_chat`, `server_text`, `client_world_plugin`, `lib` | 12 |
+| `client_chat` | 5 | `chat`, `chat_history`, `chat_packets`, `client_chat_plugin`, `lib` | 5 |
 | `client_local_player` | 5 | `local_player_plugin`, `walk`, `player_loading`, `attribute_packets`, `block_breaking`, `attack_counter_plugin`, `lib` | 7 |
 
 Each crate of layer 5 goes to `crates/engine/client`.
@@ -288,11 +289,17 @@ the observers of this crate.
 Determination 24 of RFD 14 allows the small crate: `client` and `client_gui` share it, and it
 holds one model.
 
-**`client_world`.** The remainder keeps the name. It holds two concepts: the aim and the input
-state of the local player, and the chat. No witness separates them today, because
-`client_control` and `client_gui` each take both. `last_sent_hotbar_slot.rs` moves into
+**`client_world`.** The remainder keeps the name. It holds the aim and the input state of the
+local player, and the intent `SendChat` with its system `send_chat`. `SendChat` is an intent of
+the local player, as `SendSelectedSlot` is. `last_sent_hotbar_slot.rs` moves into
 `hotbar_sync.rs`. The new file `client_world_plugin.rs` adds the systems of `frame_target`,
-`request_respawn` and `player_killed`.
+`request_respawn`, `player_killed` and `send_chat`, and the message `SendChat`.
+
+**`client_chat`.** The chat state, the chat packets, the history file and `ClientChatPlugin`.
+It takes `client_world` for `GuiTick`. `player_killed` and `chat_packets` both read
+`server_text`, so it stays in `client_world` as a public function in its own file. A user of
+`SendChat` takes `client_world` and pays nothing for the chat. `client_control` is such a user,
+and it is the witness for step 24 of RFD 33: its tree holds `client_world` and no `client_chat`.
 
 **`client_local_player`.** The systems that drive the local player: the walk, the block
 breaking, the load of a level and the attributes. Its own dependencies are `player_tick`,
@@ -407,7 +414,7 @@ the exact list in its pull request.
 | `client_column` | `SectionLight`, `SectionLightChange`, `LightCheck`, `SectionSlot`, `OPEN_SKY`, `Section::air`, `column_bounds`, the macro `column_volume`, and the methods `arrives_unlit`, `relight`, `light_row`, `block_state`, `set_block_state`, `holds_section`, `has_sign`, `set_sign`, `remove_sign`, `section_light`, `set_section_light` and `light` of `Column` | `client_world`, then `client_column_cache` |
 | `inventory_client` | `LocalInventory`, `StackNames`, `clear_first_slot`, `leave_container_menu` | `inventory_predict` |
 | `client_player` | the methods of `LoadProgress`, `LastSentMovement` and `LastSentInput`; `MovePacket`; `write_motion_inputs`; `capture_previous_position` | `client_local_player` |
-| `client_world` | `LastSentHotbarSlot` stays private. `chat_packets::server_text` stays private. | none |
+| `client_world` | `LastSentHotbarSlot` stays private. `server_text` is public: `player_killed` and `client_chat` read it. | none |
 
 No type property moves to a user crate. No free function replaces a method.
 
@@ -492,7 +499,7 @@ crate. The implementer stops and reports the test.
 - Step 8: the stand-alone tree of `client_control` does not hold `client_local_player`.
 - Steps 2 to 8 change `*client*` crates, so each needs a run of the skill `run-client`.
 
-`crates/engine/client` ends with 10 crates. `crates/data/protocol` holds 4 crates at commit
+`crates/engine/client` ends with 11 crates. `crates/data/protocol` holds 4 crates at commit
 `151dcb4f7` and ends with 5. `tools/fixtures` gets two
 crates.
 
@@ -500,8 +507,8 @@ crates.
 
 - **Wait for the cut of `client_gui`.** RFD 26 orders it. `gui_debug` and `gui_figure` exist and
   give a witness for 20 pairs today.
-- **The chat as a crate now.** The pair of the chat and the aim state has no witness. A crate of
-  RFD 5 that does not exist is an invented witness.
+- **The chat as a crate at the first text.** Refused then: the pair of the chat and the aim state
+  had no witness. Step 24 of RFD 33 gives it: `client_control` takes `SendChat` and no chat state.
 - **`Column` in `chunk`.** The decode makes a cycle with `protocol_clientbound`. The signs add
   `block_entity` to each of the 33 users of `chunk`. `chunk` goes from 11 to 21 entries.
 - **The model without the decode and the signs in `chunk`.** It adds no dependency. It still
@@ -530,10 +537,9 @@ crates.
 
 ## Open questions
 
-1. **The chat cut.** `client_world` ends with two concepts in 14 entries. The cut into the chat
-   and the aim state waits for a witness: a crate that takes one and not the other. The chat
-   screen crate of RFD 5 is the first candidate. Does the maintainer accept the remainder until
-   then?
+1. **The chat cut.** Answered by step 24 of RFD 33. The intent `SendChat` has its own file in
+   `client_world`, and the chat moves to the new crate `client_chat`. `client_control` is the
+   witness: it takes `client_world` and no `client_chat`.
 2. **`client_entity` stays at 20 entries.** Answered by RFD 49. The crate gives its drawing
    inputs to `client_entity_view`, and two more items move by the placement rule. Its allow line
    goes in step 2 of RFD 49, after step 9 of this RFD.
@@ -642,3 +648,8 @@ because `client_player` takes the fixture and the fixture must not name `client_
 stone floor of the walk tests goes to the fixture. The unit tests in `src/` and the test in
 `tests/it` of `client_local_player` share it. Thus the fixture also depends on `client_column`,
 `client_column_cache` and `physics_fixtures`.
+
+2026-12-10: open question 1 is answered. `SendChat` and `send_chat` get the file `send_chat.rs` in
+`client_world`. `chat`, `chat_history`, `chat_packets` and `client_chat_plugin` move to the new
+crate `client_chat`. `server_text` becomes the public file `server_text.rs` of `client_world`,
+because `player_killed` and `client_chat` both read it. `client_world` ends with 12 entries.
