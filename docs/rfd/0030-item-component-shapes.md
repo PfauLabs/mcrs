@@ -508,13 +508,13 @@ stay in a value. 6 types have this kind.
   that the wire reader applies. It does not check the range of an int or of a float. It needs
   no names. A frame is the result of the check. Section "The decisions of step 4" gives the
   rules.
-- **The wire read** is a function of `item_value`. It runs the check, writes the value form and
+- **The wire read** is a function of `item_shape`. It runs the check, writes the value form and
   resolves each tag name through `NameLookup`. It gives an error for a tag without an id and
   for an entry id without a name, for each table, as `known_id` does today for 15 tables. The
   generator sets a flag on a root whose shape has no row of the table, no `Stack`, no
   `KeyedMap` and no node that names a table. For such a type the wire read is the check and
   one copy, when each var-int is in its shortest encoding.
-- **The wire write** is a function of `item_value`. It is one copy for a type with the flag. For
+- **The wire write** is a function of `item_shape`. It is one copy for a type with the flag. For
   each other type it writes each tag as its name, through `NameLookup::tag_name`.
 - A patch takes a value only from the wire read or the saved read. A typed write is a saved
   read. Thus a value in a patch is always in the value form, and no read validates.
@@ -868,7 +868,7 @@ types with `UnsupportedComponentType`, and the check of the frame accepts them. 
 states that a reader must know the wire form of each component type. No deviation of
 `item-stack.md` records the refusal.
 
-- In step 4c the bare read reads a byte type through the wire read (the wire read of `item_value` since step 7), as the read with a length
+- In step 4c the bare read reads a byte type through the wire read (the wire read of `item_shape`), as the read with a length
   prefix does. `UnsupportedComponentType` then has no source, and it ends.
 - Two tests expect the refusal. In `tests/it/wire.rs` of `item_stack`, the row of type 60
   with the value `0a 00` then expects the error of the shape, or it moves to the reads when the
@@ -898,9 +898,9 @@ renamed variant and the arms of the test hosts. This is an exception to the spli
 
 | Codec | Form in this model |
 |---|---|
-| Wire check, read and write | the wire check of `item_shape`, the wire read and the wire write of `item_value`; a copy for a type with the flag |
-| Saved write, to NBT or JSON | `impl Serialize for Saved<'_, L>` of `item_value`: a walk of the bytes by the shape |
-| Saved read, from NBT, JSON or the command form | `impl DeserializeSeed for SavedSeed<'_, L>` of `item_value`: it writes the bytes of the value |
+| Wire check, read and write | the wire check, the wire read and the wire write of `item_shape`; a copy for a type with the flag |
+| Saved write, to NBT or JSON | `impl Serialize for Saved<'_, L>` of `item_shape`: a walk of the bytes by the shape |
+| Saved read, from NBT, JSON or the command form | `impl DeserializeSeed for SavedSeed<'_, L>` of `item_shape`: it writes the bytes of the value |
 | Hash | the saved write into the hash serializer that `node_serializer.rs` has today |
 
 The patch map uses the third rule of `.agents/rules/codec.md`: a `MapAccess` visitor reads the
@@ -1130,32 +1130,31 @@ codec has one arm for each shape kind, and the compiler checks that `match`.
 | Crate | Layer | Entries | Files | Depends on |
 |---|---|---|---|---|
 | `item_component_key` | 4 | 13 | the 10 of today, `data_component_type_keys`, `data_component_type_flags`, `component_type` | as today |
-| `item_shape` | 4 | 12 | `lib`, `shape`, `shape_error`, `name_table`, `name_lookup`, `shape_table`, `shapes` (generated), `wire_check`, `wire_stack`, `wire_stack_with_length`, `hashed_stack`, `kind` | `item_component_key`, `wire`, `nbt`, `resource` |
-| `item_value` | 4 | 11 | `lib`, `value_ref`, `leaf`, `tape`, `value_reader`, `wire_writer`, `saved`, `saved_seed`, `values`, `typed`, `holds` | `item_shape`, `wire`, `nbt`, `nbt_serde`, `snbt`, `serde`, `text` |
-| `item_stack` | 4 | 10 | `lib`, `item_stack`, `count`, `patch`, `stack_view`, `stack_error`, `max_stack_size`, `max_damage`, `damage`, `unbreakable` | `item_value` |
-| `item_stack_saved` | 4 | 6 | `lib`, `saved`, `saved_seed`, `saved_text`, `nbt_depth`, `saved_error` | `item_stack`, `item_value`, `serde`, `text` |
+| `item_shape` | 4 | 15 | `lib`, `shape`, `shapes` (generated), `shape_table`, `shape_error`, `name_table`, `name_lookup`, `wire_check`, `tape`, `value_ref`, `value_reader`, `wire_writer`, `saved`, `saved_seed`, `holds` | `item_component_key`, `wire`, `nbt`, `nbt_serde`, `snbt`, `serde`, `text`, `resource` |
+| `item_stack` | 4 | 10 | `lib`, `item_stack`, `count`, `patch`, `stack_view`, `stack_error`, `max_stack_size`, `max_damage`, `damage`, `unbreakable` | `item_shape` |
+| `item_stack_saved` | 4 | 6 | `lib`, `saved`, `saved_seed`, `saved_text`, `nbt_depth`, `saved_error` | `item_stack`, `item_shape`, `serde`, `text` |
 | `item_stack_hash` | 4 | 7 | `lib`, `hash_stack`, `node_hash`, `node_serializer`, `array_serializer`, `hash_scratch`, `hash_error` | `item_stack_saved` |
-| `item_equipment` | 4 | 4 | `lib`, `equippable_slot`, `slot_group`, `equippable` | `item_value` |
+| `item_equipment` | 4 | 4 | `lib`, `equippable_slot`, `slot_group`, `equippable` | `item_shape` |
 | `item_table` | 4 | 8 to 11 | the 8 of today, and `prototype`, `prototypes`, `stack_with_table` of `item_stack` | `item_stack_saved` |
-| `swing` | 4 | 8 | the 3 of today and 5 views | `item_value` |
-| `enchantment` | 4 | 5 | the 4 of today and `enchantments` | `item_value`, a new line of its manifest |
+| `swing` | 4 | 8 | the 3 of today and 5 views | `item_shape` |
+| `enchantment` | 4 | 5 | the 4 of today and `enchantments` | `item_shape`, a new line of its manifest |
 | `item_component` | | 0 | the crate ends | |
 
-- `item_shape`, `item_value` and `item_stack` are `#![no_std]` with `alloc`. `item_shape` and
-  `item_stack` have no `serde`. `item_value` has `serde` for `TextTape` and for the saved codecs.
-  `serde` adds no crate to the build of `item_value`, because `resource`, `wire` and `nbt` take
-  it.
+- `item_shape` and `item_stack` are `#![no_std]` with `alloc`. `item_stack` has no `serde`.
+  `item_shape` has `serde` for `TextTape` and for the saved codecs. `serde` adds no crate to the
+  build of `item_shape`, because `resource`, `wire` and `nbt` take it.
 - `shapes.rs` is in `item_shape`, not in the key crate. `item` and `registry_catalog` take the
   key crate for its keys, and they must not get `wire` and `nbt`. Determination 10 of RFD 14 is
   about key files. A shape table is not a key file. The generator writes owner files outside
   key crates today.
-- `hashed_stack.rs` of `item_shape` holds the data types `HashedStack` and `HashedComponent`,
-  so a packet names no hash code.
-- `item_shape` has 12 entries, `item_value` has 11 and `item_stack` has 10.
-- `wire_stack.rs` and `wire_stack_with_length.rs` are the frames of today, and they move to
-  `item_shape` with `kind.rs`. A frame becomes a stack through the wire read of `item_value`,
-  in a crate that has the names. `protocol_serverbound` reads and writes frames, and it takes no
-  value engine.
+- `item_shape` has 15 entries and `item_stack` has 10 after step 9. Until step 9 the frames stay
+  in `item_stack`.
+- `wire_stack.rs`, `wire_stack_with_length.rs`, `hashed_stack.rs` and `kind.rs` are the frames
+  and the data types of today, and they stay in `item_stack` until step 9. `WireError` stays
+  there too. Step 8 removes `BuiltinKey`, and only then can the frames leave `item_stack`
+  without a cycle. Step 9 cuts the frames from the value engine. Until then
+  `protocol_serverbound` holds `item_stack`, and its witness (it holds no value engine) is a
+  claim of step 9.
 
 **The counts of `shallow-module`.** The numbers are a design count from the lists of this RFD.
 No lint ran. A crate fails when it shows more than 7 functions, one list is longer than 7, and
@@ -1163,8 +1162,7 @@ it hides no more functions than it shows.
 
 | Crate | Shown | Hidden | Longest list | Result by design |
 |---|---|---|---|---|
-| `item_shape` | about 10: the lookups of `ShapeTable`, `NameTable::registry`, the wire check, the accessors of the frames | about 10: the bounds and the skip of each kind | 4, `NameLookup` | it passes |
-| `item_value` | about 14: `ValueRef::new` and `view`, the wire read and the wire write, `Saved::new`, `SavedSeed::new`, the 3 trait methods | about 60: the read and the write of each kind, the walk of the saved form, the depth, the map compare | 4 | it passes |
+| `item_shape` | about 14: the lookups of `ShapeTable`, `NameTable::registry`, the wire check, `ValueRef::new` and `view`, the wire read and the wire write, `Saved::new`, `SavedSeed::new`, the 3 trait methods | about 70: the bounds and the skip of each kind, the read and the write of each kind, the walk of the saved form, the depth, the map compare | 4, `NameLookup` | it passes |
 | `item_stack` | about 20 | about 6 | `Patch`, at most 7 | it passes only because no list is longer than 7 |
 | `item_stack_saved` | 2 | about 25 | 1 | it passes |
 | `item_stack_hash` | 3 | about 30 | 1 | it passes |
@@ -1177,32 +1175,31 @@ crate gives the full count of RFD 29.
 
 ### The pair table
 
-The seven parts are K (`item_component_key`), S (`item_shape`), U (`item_value`), T
-(`item_stack`), V (`item_stack_saved`), H (`item_stack_hash`) and E (`item_equipment`). The edges
-are K below S, S below U, U below T and E, T below V, V below H. A move into `item_table`, `swing`
+The six parts are K (`item_component_key`), S (`item_shape`), T (`item_stack`), V
+(`item_stack_saved`), H (`item_stack_hash`) and E (`item_equipment`). The edges are K below S, S
+below T and E, T below V, V below H. A move into `item_table`, `swing`
 or `enchantment` is a move to the existing owner and needs no test (RFD 14).
 
-| | S | U | T | V | H | E |
-|---|---|---|---|---|---|---|
-| K | `item` | `item` | `item` | `item` | `item` | `item` |
-| S | | `protocol_serverbound` | `protocol_game` | `protocol_game` | `protocol_game` | `protocol_game` |
-| U | | | `swing` | `swing` | `swing` | `swing` |
-| T | | | | `protocol_game` | `protocol_game` | `inventory_menu` |
-| V | | | | | `inventory_file` | `inventory_menu` |
-| H | | | | | | `inventory_menu` |
+| | S | T | V | H | E |
+|---|---|---|---|---|---|
+| K | `item` | `item` | `item` | `item` | `item` |
+| S | | `swing` | `swing` | `swing` | `swing` |
+| T | | | `protocol_game` | `protocol_game` | `inventory_menu` |
+| V | | | | `inventory_file` | `inventory_menu` |
+| H | | | | | `inventory_menu` |
 
 How to read a witness:
 
 - `item` holds `item_component` today only for the registry keys, and it holds no stack crate.
   That is measured. After the move it holds K alone.
 - `inventory_menu` holds `item_component` today only for `EquippableSlot`, and it holds no
-  stack crate. That is measured. After the move it holds E, U, S and K.
+  stack crate. That is measured. After the move it holds E, S and K.
 - `protocol_game` holds `item_stack` and not `item_table` today. That is measured. Its packets
-  name only the wire stack and the hashed stack. After the cut it holds T, U, S and K.
-- `protocol_serverbound` names only `HashedStack` and `WireStackWithLength` today. After the
-  frames move down it holds S and K, and it holds no U.
+  name only the wire stack and the hashed stack. After the cut it holds T, S and K.
+- `protocol_serverbound` names only `HashedStack` and `WireStackWithLength` today. After step 9
+  it holds the frame crate and K, and it holds no S.
 - `swing` holds the views of the swing kernel. After step 6 of decision 8 of section "The
-  decisions of step 7" it holds U, S and K, and it holds no T, V, H or E.
+  decisions of step 7" it holds S and K, and it holds no T, V, H or E.
 - `inventory_file` holds `item_stack` and not `item_table` today. It reads and writes the
   save, so it holds V. Its `src/` names no hash item. Both facts are measured.
 
@@ -1400,7 +1397,7 @@ holds it as bytes, as it holds 78 types today.
     About 900 lines. It merges after 4c-0a, 4c-0b and 4c-0c, and after the answer to open question
     1 (decision 9 of section "The decisions of the name tables").
     - Files in `item_shape`: the wire read and the wire write of `ShapeTable`, each kind in a
-      small function (decision 10 of step 4). Step 7 moves the read and the write to `item_value`, and the check to `wire_check` of `item_shape`.
+      small function (decision 10 of step 4). The wire check is `wire_check` of `item_shape`.
     - The read writes the value form into a buffer that the caller owns. It applies the ten
       rules of section "The value" except `SavedNbt`. It checks each entry id and each tag of
       each table. The two flags of that section come from the generator in this step, as the
@@ -1420,8 +1417,8 @@ holds it as bytes, as it holds 78 types today.
     - Stop: a value form of a sample that the ten rules do not give. It is a question to the
       specification author, not a rule in the code.
 5. **The saved write by shape.** Type `feat`, crate group `item`, about 700 lines.
-   - Files: `Saved<'_, L>` in `item_shape`, a walk of the value bytes by the shape. Step 7 moves
-     it to `item_value`. `saved_form.rs` and `hashed_stack.rs` of `item_stack` call it for
+   - Files: `Saved<'_, L>` in `item_shape`, a walk of the value bytes by the shape. It stays
+     in `item_shape`. `saved_form.rs` and `hashed_stack.rs` of `item_stack` call it for
      an entry that the patch holds as bytes.
    - Behaviour: a stack with one of the 74 byte types that have a value form gets a saved form
      and a hash. Today `Fault::WireValueOnly` and `HashError::UndecodedComponent` refuse it. Those
@@ -1437,7 +1434,7 @@ holds it as bytes, as it holds 78 types today.
    - Stop: a difference between the two writers that no rule of `item-stack.md` decides.
 
 6. **The saved read by shape.** Type `feat`, crate group `item`, about 900 lines.
-   - Files: `SavedSeed<'_, L>` in `item_shape`. Step 7 moves it to `item_value`. It writes
+   - Files: `SavedSeed<'_, L>` in `item_shape`. It stays in `item_shape`. It writes
      the value bytes and applies each range and each `min` of the saved form (decision 2 of
      step 4).
    - The 4 roots with `SavedNbt` among the byte types get their value form: the wire read is
@@ -1451,7 +1448,7 @@ holds it as bytes, as it holds 78 types today.
    - Tests: the samples file, read in each saved form, gives the bytes of the sample. The
      rows of STK-NET-009 refuse a value out of range.
    - Stop: a saved form that the seed reads and the typed read refuses, or the reverse.
-7. **The cursor, the typed access and the two crates.** Type `feat`, crate group `item`. Steps 0
+7. **The cursor and the typed access.** Type `feat`, crate group `item`. Steps 0
    to 6 of decision 8 of section "The decisions of step 7" on one branch, merged whole. Then one
    series for each crate group moves its readers from `StackView::get` to a view (step 7 of that
    decision). `item_equipment` starts here, and `swing` and `enchantment` get their views.
@@ -1535,9 +1532,9 @@ newtype variant and an integer of 128 bits.
   form.
 - The view of `Lore` of step 7 rebuilds a `Text` from the tape of a line in the same way.
 
-`TextTape` is `pub` since step 7, because the view of `Lore` and the codec crate read it
-(decision 5 of section "The decisions of step 7"). Its encoding, its recorder and its split are
-private to `item_shape`.
+`TextTape` becomes `pub` in step 5 of step 7, when the view of `Lore` reads it (decision 5 of
+section "The decisions of step 7"). Its encoding, its recorder and its split stay private to
+`item_shape`.
 
 Effects:
 
@@ -1609,13 +1606,12 @@ error.** No shape of the shape file has such a node. The seed refuses the value 
 
 ### The decisions of step 7
 
-**1. The codecs and the cursor share one private walk in one crate.** `item_value` holds the
-wire read, the wire write, `Saved`, `SavedSeed`, `ValueRef` and `ValueView`. The codecs walk the
-value bytes through private functions, as the split walk of commit `57a49960e` does.
-`ValueRef::view` is a second reader of the same bytes, for the author of a view. `wire_check` is
-in `item_shape`. It reads only `Shape` and `ShapeTable`. A codec calls the public `VarInt::decode`
-of `mcrs_minecraft_wire` and `split_wire` of `mcrs_minecraft_nbt`. The crate has no private copy
-of either.
+**1. The codecs and the cursor share one private walk in one crate.** `item_shape` holds the
+wire check, the wire read, the wire write, `Saved`, `SavedSeed`, `ValueRef` and `ValueView`. The
+codecs walk the value bytes through private functions, as the split walk of commit `57a49960e`
+does. `ValueRef::view` is a second reader of the same bytes, for the author of a view. A codec
+calls the public `VarInt::decode` of `mcrs_minecraft_wire` and `split_wire` of
+`mcrs_minecraft_nbt`. The crate has no private copy of either. No crate `item_value` exists.
 
 **2. The cursor.** `ValueRef<'a>` holds the bytes, the place, the table and the component type.
 
@@ -1623,7 +1619,7 @@ of either.
   Option<Self>` finds the root and reads no byte. A host of bytes calls it. The cursor holds the
   table by reference, so a step of the walk copies no table.
 - `view(&self) -> Result<ValueView<'a>, ShapeError>` reads one level.
-- `bytes` and `shape` are `pub(crate)`. A caller outside `item_value` never sees the bytes or the
+- `bytes` and `shape` are `pub(crate)`. A caller outside `item_shape` never sees the bytes or the
   shape of a value.
 - `impl PartialEq for ValueRef` follows `Root::equality`. It compares the bytes, or it walks the
   two values by the equality of section "The value". A caller has no bytes to compare.
@@ -1672,25 +1668,27 @@ This path is unproven. No measure exists, and no write has run through it. Step 
 tests the write of a scalar (`Damage`) and of a unit (`Unbreakable`) first. If one of them
 fails, the step goes to the maintainer.
 
-**4. The public surface.** One table gives what a user of `item_value` sees.
+**4. The public surface.** One table gives what a user of `item_shape` sees.
 
 | Public | Not public |
 |---|---|
-| The wire read and the wire write | `ValueWriter`, `Header`, `Close`, `Mark` |
-| `Saved` and `SavedSeed` | `ValueRef::bytes` and `ValueRef::shape` |
-| `ValueRef::new`, `ValueRef::view` and `PartialEq` of `ValueRef` | `ShapeTable::root` |
-| `ValueView` and its parts, `Leaf` | The walk of the codecs |
+| The wire check, the wire read and the wire write | `ValueWriter`, `Header`, `Close`, `Mark` |
+| `Saved` and `SavedSeed`, with `Saved::new` and `SavedSeed::new` | `ValueRef::bytes` and `ValueRef::shape` |
+| `ValueRef::new`, `ValueRef::view` and `PartialEq` of `ValueRef` | `ShapeTable::root` and its slices |
+| `ValueView` and its parts, `Leaf` and `Bounds` | The walk of the codecs |
 | `TextTape` | The encoding, the recorder and the split of the tape |
-| `Values`, `Typed`, `Holds` and `NoComponents` | |
+| `Values`, `Typed`, `TypedWrite`, `Holds` and `NoComponents` | |
 
-A view of a component type uses `Holds`, `Typed`, `ValueRef::view`, `ValueView`, `Leaf` and
-`FieldRef::is_default`. A view that has a write adds `TypedWrite`. The author of a view has no
-second check to pass.
+`Saved::new` and `SavedSeed::new` replace the wrappers `ShapeTable::saved` and
+`ShapeTable::saved_seed`. A view of a component type uses `Holds`, `Typed`, `ValueRef::view`,
+`ValueView`, `Leaf` and `FieldRef::is_default`. A view that has a write adds `TypedWrite`. The
+author of a view has no second check to pass. `TextTape` becomes `pub` in step 5, when the first
+view needs it.
 
-**5. The tape.** `TextTape<'a>` is `pub`. It implements `Serialize` and `Deserializer`, with the
-error `ShapeError`. The view of `Lore` needs both. `item_value` depends on `serde` for it.
-`serde` adds no crate to the build of `item_shape`, because `resource`, `wire` and `nbt` take
-it. The encoding, the recorder and the split of the tape stay private. The file `tape.rs`
+**5. The tape.** `TextTape<'a>` becomes `pub` in step 5. It implements `Serialize` and `Deserializer`, with the
+error `ShapeError`. The view of `Lore` needs both. `item_shape` depends on `serde` for it.
+`serde` adds no crate to its build, because `resource`, `wire` and `nbt` take it. The encoding,
+the recorder and the split of the tape stay private. The file `tape.rs`
 absorbs `tape_reader.rs`.
 
 **6. The traits.** `Values`, `Holds` and `NoComponents` keep their form, and `NoComponents`
@@ -1704,36 +1702,36 @@ constant for each record field and one `u32` constant for each case of a choice 
 The name of a constant has the component type and the field or the case. Each crate with views
 has one table test. The test reads each view from the samples file of its `TYPE`.
 
-**7. The two crates.** The cut of this RFD is the frame and the value engine. It is not the
-cursor and the codec.
+**7. One crate, no split in step 7.** `item_shape` keeps the schema and the value engine. It has
+15 entries in `src/`: `lib`, `shape`, `shapes`, `shape_table`, `shape_error`, `name_table`,
+`name_lookup`, `wire_check`, `tape`, `value_ref`, `value_reader`, `wire_writer`, `saved`,
+`saved_seed` and `holds`.
 
-- `item_shape` is the lower crate. It holds the schema and the frames. It has 12 entries: `lib`,
-  `shape`, `shape_error`, `name_table`, `name_lookup`, `shape_table`, `shapes`, `wire_check`,
-  `wire_stack`, `wire_stack_with_length`, `hashed_stack` and `kind`. Its witness is
-  `protocol_serverbound`. It reads and writes frames and takes no value engine.
-- `item_value` is the upper crate. It is new, and it has 11 entries: `lib`, `value_ref`, `leaf`,
-  `tape`, `value_reader`, `wire_writer`, `saved`, `saved_seed`, `values`, `typed` and `holds`.
-  Its own dependencies are `serde`, `text`, `snbt` and `nbt_serde`.
 - `value_ref.rs` holds `ValueRef`, its `PartialEq` and `ValueView` with its parts: `Elements`,
-  `Entries`, `EntryKey`, `Record`, `Fields`, `FieldRef`, `EntryRef`, `EntrySet`, `Ids` and
-  `StackRef`. The cursor and the view refer to each other, so they are one module.
-- `leaf.rs` holds `Leaf`. `tape.rs` holds `TextTape`. `typed.rs` holds `Typed` and `TypedWrite`.
-- `wire_check.rs`, the frames and `kind.rs` move down from `item_stack`. `WireStack::read` and
-  `WireStack::write` move up as functions over a frame.
+  `Entries`, `EntryKey`, `Record`, `Fields`, `FieldRef`, `EntryRef`, `EntrySet`, `Ids`,
+  `StackRef`, `Leaf` and `Bounds`. The cursor and the view refer to each other, so they are one
+  module. `leaf.rs` ends.
+- `tape.rs` holds `TextTape`.
+- `holds.rs` holds `Values`, `NoComponents`, `Typed`, `TypedWrite` and `Holds`. The blanket
+  implementation `impl<H: Values, T: Typed> Holds<T> for H` names all of them in one signature,
+  so they are one file (determinations 9 and 17 of RFD 14).
+- The frames (`WireStack`, `WireStackWithLength`), `HashedStack`, `Kind` and `WireError` stay in
+  `item_stack`.
+
+The cut between the frames and the value engine moves to step 9, after step 8 removes
+`BuiltinKey`. Before that, the frames depend on `BuiltinKey`, and no cut has a lower crate that a
+production crate builds alone (determination 16 of RFD 14). The earlier text cut the frames
+down in step 7, and it named a crate `item_value`. That crate is not made.
 
 The cursor uses no type named `Items` or `Key`. `Items` is a `pub` type of `mcrs_minecraft_item`,
 and each reader imports it. `Key` is a `pub` type of `mcrs_minecraft_chat_client`, which
 `client_gui` imports. The names `EntryRef` and `ValueView` replace `Holder` and `View`.
 
-The cut of the earlier text, with the codecs in a crate above the view crate, existed only for
-the entry count. Its boundary forced a public API for the codecs alone: the writer, `Header` and
-`Close`. It also gave a second dispatch in the hash, which measured 1.28 to 1.30 times the typed
-hash against a target of 1.25. Two options are not chosen.
-
-- Option A keeps the cut of the earlier text. It leaves the writer without a user outside the
-  codecs, and it keeps the double dispatch of the hash.
-- Option C adds generated views to this cut. It adds about 122 public types for each game
-  version, and it gives two types for one concept, such as the view and `EquippableSlot`.
+Two options are not chosen. Option A cuts the codecs into a crate above the view crate. It leaves
+the writer without a user outside the codecs, and it keeps the double dispatch of the hash, which
+measured 1.28 to 1.30 times the typed hash against a target of 1.25. Option C adds generated
+views to a cut. It adds about 122 public types for each game version, and it gives two types for
+one concept, such as the view and `EquippableSlot`.
 
 **8. The migration of step 7.** Each step keeps the tests green.
 
@@ -1743,11 +1741,13 @@ hash against a target of 1.25. Two options are not chosen.
 | 1 | Keep C1, commit `57a49960e`. |
 | 2 | Keep the cursor of C2, commit `2ee01fc46`: `ValueRef`, `ValueView` and `PartialEq`. If step 0 favours it, a follow-up commit returns `saved.rs` and `wire_writer.rs` to the split walk. This is not verified: the functions of the split walk now take a `ShapeTable`, not slices. |
 | 3 | The note of this RFD. It replaces decisions 1, 3, 4 and 7 and the tables of the crates and the pairs. |
-| 4 | Move the frames, `HashedStack` and `Kind` to `item_shape`, and the engine files to `item_value`. Confirm the witness with `cargo tree -p mcrs_minecraft_protocol_serverbound`. |
-| 5 | Typed access: `values`, `typed`, `holds`, the 4 views of `item_stack` and one reader. Test the write of a scalar and of a unit through the seed before any code relies on it. |
+| 4 | Tidy `item_shape`. Move `Leaf` and `Bounds` into `value_ref.rs`. Delete `ShapeTable::saved` and `ShapeTable::saved_seed`, and make `Saved::new` and `SavedSeed::new` public. Behaviour does not change. |
+| 5 | `holds.rs`, the 4 views of `item_stack` (`max_stack_size`, `max_damage`, `damage`, `unbreakable`) and one reader. `TextTape` becomes `pub` if a view needs it. `item_stack` goes from 49 to 53 entries, and this stays allowed until step 9. Test the write of a scalar and of a unit through the seed before any code relies on it. |
 | 6 | The 5 views of `swing`, as the witness of the reader API. |
-| 7 | The reader series of decision 9, with the rows for `predicate` and `item_model`. |
-| 8 | Step 8 of the migration as written: delete `StackView::get`, `Prototype::get`, `Builtin`, `item_component` and the typed codecs. Compare the line count with 6986. |
+| 7 | The reader series of decision 9, one crate group at a time, with the rows for `predicate` and `item_model`. Then the branch merges whole. |
+| 8 | Step 8 of the migration as written: delete `StackView::get`, `Prototype::get`, `Builtin`, `BuiltinKey`, `item_component` and the typed codecs. Compare the line count with 6986. |
+
+Step 9 of the migration makes the cut between the frames and the value engine.
 
 **9. The reader series after step 6.** One series for each crate group moves its readers to a view.
 
@@ -2142,3 +2142,9 @@ the pairs. The earlier text put the codecs in a crate `item_shape_codec` above t
 it gave them the public `ValueWriter`, `Header`, `Close` and `Mark`. The owner chose the cut
 between the frame and the value engine, with the crates `item_shape` and `item_value`. The
 commits `983b0630f` and `c72298c18` stay as history.
+
+2026-12-10: decisions 1, 4, 7 and 8 of step 7 amended again, with the crates table, the table of
+the pairs and the migration rows. The crate `item_value` is not made. `item_shape` keeps 15 entries
+and holds the wire check, the codecs, the cursor and the typed traits. The frames, `HashedStack`
+and `WireError` stay in `item_stack`. The cut between the frames and the value engine moves to
+step 9, after step 8 removes `BuiltinKey`.
