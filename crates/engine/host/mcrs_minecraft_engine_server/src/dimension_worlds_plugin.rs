@@ -6,7 +6,7 @@ use bevy_math::DVec3;
 use mcrs_minecraft_engine_cells::{ChunkRecordCompression, SynchronousChunkWrites};
 use mcrs_minecraft_engine_column_lifecycle::ColumnTraceSink;
 use mcrs_minecraft_engine_columns::HeightmapPredicatesPlugin;
-use mcrs_minecraft_engine_dimension::{WorldSave, WorldSeed};
+use mcrs_minecraft_engine_dimension::{LevelEntropy, WorldSave, WorldSeed};
 use mcrs_minecraft_engine_shared::{
     DefaultGameMode, DefaultOpLevel, OpList, PlayerOpLevel, SpawnOverride,
 };
@@ -28,6 +28,7 @@ pub struct DimensionWorldsPlugin {
     pub world: Option<PathBuf>,
     pub column_traces: Option<ColumnTraceSink>,
     pub seed: u64,
+    pub level_entropy: Option<u64>,
     pub preset: String,
     pub dimensions: Option<Dimensions>,
     pub ops: OpList,
@@ -45,6 +46,7 @@ impl Default for DimensionWorldsPlugin {
             world: None,
             column_traces: None,
             seed: 0,
+            level_entropy: None,
             preset: "normal".to_owned(),
             dimensions: None,
             ops: OpList::default(),
@@ -62,6 +64,7 @@ impl Plugin for DimensionWorldsPlugin {
     fn build(&self, app: &mut App) {
         require::<Self, ServerCorePlugin>(app);
         app.insert_resource(WorldSeed(self.seed));
+        app.insert_resource(LevelEntropy(self.level_entropy.unwrap_or_else(rand::random)));
         app.insert_resource(SynchronousChunkWrites(self.synchronous_writes));
         app.insert_resource(ChunkRecordCompression(self.record_compression));
         app.insert_resource(WorldPresetName(self.preset.clone()));

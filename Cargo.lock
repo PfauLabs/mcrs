@@ -7359,6 +7359,7 @@ dependencies = [
  "mcrs_minecraft_resource",
  "mcrs_minecraft_save",
  "mcrs_minecraft_world_preset",
+ "rand 0.10.0",
  "thiserror 2.0.18",
  "tokio",
  "tracing",
