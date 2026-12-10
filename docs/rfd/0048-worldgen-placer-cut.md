@@ -196,6 +196,32 @@ specification states a block behaviour that shares a placer with a feature type.
 pack is not in the repository, so this RFD does not measure a grouping by the decoration step of
 a placed feature.
 
+### The placers, measured again
+
+The author measured `worldgen_feature_place` again at `a53270380`. Each number below comes from a
+command that anyone can run.
+
+- **One production user.** `cargo tree -i mcrs_minecraft_worldgen_feature_place -e normal
+  --workspace --depth 1` names `worldgen_generator` and no other crate. A search of `tools/` and
+  `examples/` finds no Rust user. Only `tools/fixtures.json` names its `tests/` directory.
+- **Counts.** `ls src | wc -l` gives 39. The 38 files and the 8 files of `tree/` give 46 entries
+  when `tree/` is flat. `wc -l` gives 17265 lines in `src/`, and 10 files hold more than 500
+  lines.
+- **Grouping by data.** The type ids of the data pack select the placers. 8 files form the growth
+  closure of GRO-SRC-001. 17 files, with the closure inside them, name `crate::tree` outside
+  their test module. The other 20 files, without `lib`, do not name it. Each group follows the
+  type ids and no user of code.
+- **Long files.** `trunk.rs`, `decorator.rs`, `speleothem.rs`, `foliage.rs` and `provider.rs`
+  hold from 808 to 1480 lines. A file that takes the items of another file passes the limit of
+  about 500 lines, so the files have no capacity for a merge.
+- **No user in code.** `docs/spec/` names no module of the crate and no user that calls a placer
+  by code. The section "A user that selects a type in code" lists the search.
+- **Dead and duplicate items.** `Replacement` of `replace_single_block.rs` has the fields of
+  `OreReplacement`. `place_scattered_ore` is a function over `CompiledOre`, and it sits in a file
+  of its own. `tree/size.rs` holds 86 lines that only `tree/mod.rs` reads. `connection_index`,
+  `iron_bars_index` and `face_index` are `pub`, and no crate outside reads them. These items need
+  no new crate. A step of the placer cleanup removes them.
+
 ### Other checks
 
 - **Open pull requests.** #707, #1145, #1158, #1205 and #1217 are open. No one of them touches a
@@ -254,8 +280,10 @@ the growth group of section "The growth closure". The candidate fails for three 
 - **`worldgen_structure_place`.** No file holds one type that exactly one other file names. The
   count stays 16.
 - **`worldgen_feature_place`.** No placer file has exactly one namer in the crate; the dispatch
-  in another crate names each. `FakeVolume` leaves `src/` by determination 19, but it is an item
-  inside `tree/provider.rs`, so the count stays 39. `face_bit` and `random_direction` leave
+  in another crate names each. `FakeVolume` is a `#[cfg(test)]` module inside `tree/provider.rs`,
+  and the unit tests of 34 files in `src/` read it. A `tests/` directory cannot serve those tests.
+  `FakeVolume` goes to `worldgen_fixtures`, or `BoxRegion` of `worldgen_feature` replaces it.
+  Either way the count stays 39. `face_bit` and `random_direction` leave
   `lib.rs`, and each needs a place that this RFD does not fix.
 
 ### The families above the model
@@ -363,8 +391,9 @@ a model with fewer than 15 kernels.
 2. **The placement.** Type `refactor`. Crates: `worldgen_structure`. The functions of
    `hardcoded/mod.rs` become methods of `Context` in `site.rs`. The weight table goes to
    `piece_weight.rs`. The `TEMPLATES` constants go to the file of `Structure`. `FakeVolume` of
-   `worldgen_feature_place` goes to the `tests/` directory of its crate, or to the fixtures crate
-   that `docs/crates.md` names when another crate uses it. Entries: `worldgen_structure/src` 13
+   `worldgen_feature_place` goes to the fixtures crate `worldgen_fixtures`, or `BoxRegion` of
+   `worldgen_feature` replaces it. The unit tests in `src/` read it, so a `tests/` directory does
+   not serve them. Entries: `worldgen_structure/src` 13
    to 14; `hardcoded/` 16 to 16. Tests: none new. About 300 changed lines.
 3. **The families.** Type `refactor`. Crates: `worldgen_structure_family` and
    `worldgen_template_family` (new, layer 4, in `crates/data/worldgen`, which then has 14
