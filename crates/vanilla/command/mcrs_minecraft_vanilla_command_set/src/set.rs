@@ -17,6 +17,7 @@ use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::MotionState;
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob::MobIndex;
+use mcrs_minecraft_engine_player_state::ClientOnGround;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::TileKey;
 use mcrs_minecraft_loot_table::LootTables;
@@ -26,6 +27,7 @@ use mcrs_minecraft_vanilla_block_drops::VanillaBlockDrops;
 
 use crate::loot_check::LootChecker;
 use crate::mob_view::MobView;
+use crate::player_view::PlayerView;
 
 pub struct VanillaCommands;
 
@@ -74,6 +76,7 @@ pub struct VanillaWorld<'w, 's> {
     dimension_type: Query<'w, 's, &'static DimensionTypeId>,
     mobs: Query<'w, 's, MobItem>,
     index: Option<Res<'w, MobIndex>>,
+    grounded: Query<'w, 's, &'static ClientOnGround>,
 }
 
 type MobItem = (
@@ -129,6 +132,18 @@ impl VanillaWorld<'_, '_> {
 
     pub(crate) fn mob_of(&self, entity: Entity) -> Option<MobView<'_>> {
         self.mobs.get(entity).ok().map(mob_view)
+    }
+
+    pub(crate) fn player_of(&self, entity: Entity) -> Option<PlayerView> {
+        let player = self
+            .targets
+            .players
+            .iter()
+            .find(|player| player.entity == Some(entity))?;
+        Some(PlayerView {
+            position: player.transform.translation,
+            on_ground: self.grounded.get(entity).is_ok_and(|ground| ground.0),
+        })
     }
 
     pub fn mob_by_uuid(&self, uuid: u128) -> Option<MobView<'_>> {

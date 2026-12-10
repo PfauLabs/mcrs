@@ -2,6 +2,7 @@ mod dimension_view;
 mod loot_check;
 mod loot_host;
 mod mob_view;
+mod player_view;
 mod set;
 
 pub use dimension_view::{DimensionView, unloaded};

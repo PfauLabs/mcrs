@@ -44,15 +44,24 @@ impl EntityView for CommandLootHost<'_, '_, '_> {
     type Entity = Entity;
 
     fn entity_type(&self, entity: Entity) -> Option<Id<EntityType>> {
-        Some(self.world.mob_of(entity)?.entity_type().id())
+        match self.world.mob_of(entity) {
+            Some(mob) => Some(mob.entity_type().id()),
+            None => self.world.player_of(entity).map(|_| EntityType::Player.id()),
+        }
     }
 
     fn position(&self, entity: Entity) -> Option<DVec3> {
-        Some(self.world.mob_of(entity)?.position())
+        match self.world.mob_of(entity) {
+            Some(mob) => Some(mob.position()),
+            None => Some(self.world.player_of(entity)?.position),
+        }
     }
 
     fn is_on_ground(&self, entity: Entity) -> Option<bool> {
-        Some(self.world.mob_of(entity)?.state.body.flags.on_ground)
+        match self.world.mob_of(entity) {
+            Some(mob) => Some(mob.state.body.flags.on_ground),
+            None => Some(self.world.player_of(entity)?.on_ground),
+        }
     }
 }
 
