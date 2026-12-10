@@ -663,7 +663,7 @@ static NODES: [Shape; 306] = [
     Shape::Record {
         fields: &[
             Field::new("sound_id", NodeId(38), FieldDefault::Absent),
-            Field::new("range", NodeId(122), FieldDefault::Absent),
+            Field::new("range", NodeId(122), FieldDefault::Absent).read_leniently(),
         ],
         bare: None,
     },

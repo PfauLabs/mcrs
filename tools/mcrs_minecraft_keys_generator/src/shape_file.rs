@@ -399,6 +399,7 @@ pub struct Field {
     pub default: Option<FieldDefault>,
     pub write: Write,
     pub held: Held,
+    pub read: Read,
 }
 
 pub enum FieldDefault {
@@ -414,6 +415,15 @@ pub enum Write {
     Default,
     #[serde(rename = "always")]
     Always,
+}
+
+#[derive(Clone, Copy, Default, Deserialize)]
+pub enum Read {
+    #[default]
+    #[serde(skip)]
+    Strict,
+    #[serde(rename = "lenient")]
+    Lenient,
 }
 
 #[derive(Clone, Copy, Default, Deserialize)]
@@ -823,12 +833,13 @@ impl<'de, R: ReadConstant> Visitor<'de> for FieldSeed<'_, R> {
     }
 
     fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Field, A::Error> {
-        const KEYS: &[&str] = &["name", "shape", "default", "write", "held"];
+        const KEYS: &[&str] = &["name", "shape", "default", "write", "held", "read"];
         let mut name = None;
         let mut shape = None;
         let mut default = None;
         let mut write = Write::Default;
         let mut held = Held::Yes;
+        let mut read = Read::Strict;
         while let Some(key) = map.next_key::<String>()? {
             match key.as_str() {
                 "name" => name = Some(map.next_value::<String>()?),
@@ -847,6 +858,7 @@ impl<'de, R: ReadConstant> Visitor<'de> for FieldSeed<'_, R> {
                 }
                 "write" => write = map.next_value()?,
                 "held" => held = map.next_value()?,
+                "read" => read = map.next_value()?,
                 other => return Err(de::Error::unknown_field(other, KEYS)),
             }
         }
@@ -856,6 +868,7 @@ impl<'de, R: ReadConstant> Visitor<'de> for FieldSeed<'_, R> {
             default,
             write,
             held,
+            read,
         })
     }
 }

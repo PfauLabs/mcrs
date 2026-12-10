@@ -18,7 +18,6 @@ macro_rules! for_each_builtin {
             MapId => "map_id",
             MapDecorations => "map_decorations",
             Profile => "profile",
-            Equippable => "equippable",
             DyedColor => "dyed_color",
             CustomModelData => "custom_model_data",
             EnchantmentGlintOverride => "enchantment_glint_override",

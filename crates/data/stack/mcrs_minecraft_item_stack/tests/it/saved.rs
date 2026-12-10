@@ -15,10 +15,6 @@ use mcrs_minecraft_item_component::DimensionPos;
 use mcrs_minecraft_item_component::EnchantmentId;
 use mcrs_minecraft_item_component::EnchantmentLevel;
 use mcrs_minecraft_item_component::Enchantments;
-use mcrs_minecraft_item_component::EntityTypeId;
-use mcrs_minecraft_item_component::EntityTypeSet;
-use mcrs_minecraft_item_component::Equippable;
-use mcrs_minecraft_item_component::EquippableSlot;
 use mcrs_minecraft_item_component::Food;
 use mcrs_minecraft_item_component::ItemModel;
 use mcrs_minecraft_item_component::ItemTemplate;
@@ -27,13 +23,12 @@ use mcrs_minecraft_item_component::ModifierDisplay;
 use mcrs_minecraft_item_component::PatchEntry;
 use mcrs_minecraft_item_component::Rarity;
 use mcrs_minecraft_item_component::RepairCost;
-use mcrs_minecraft_item_component::SlotGroup;
-use mcrs_minecraft_item_component::SoundEventRef;
 use mcrs_minecraft_item_component::Tool;
 use mcrs_minecraft_item_component::ToolRule;
 use mcrs_minecraft_item_component::TooltipDisplay;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
+use mcrs_minecraft_item_equipment::SlotGroup;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_stack::SavedError;
 use mcrs_minecraft_item_stack::read_saved;
@@ -43,6 +38,7 @@ use mcrs_minecraft_item_stack::write_saved;
 use mcrs_minecraft_item_stack::write_saved_optional;
 use mcrs_minecraft_item_stack::write_saved_with_slot;
 use mcrs_minecraft_item_stack_fixtures::DenseNames as Names;
+use mcrs_minecraft_item_stack_fixtures::report_names;
 use mcrs_minecraft_nbt::nbt_read_helper::NbtReadHelper;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
@@ -55,7 +51,6 @@ use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_snbt::parse_compound;
 use mcrs_minecraft_snbt::parse_tag;
 use mcrs_minecraft_snbt::write_compound;
-use mcrs_minecraft_sound::{SoundEventValue, SoundRange};
 use mcrs_minecraft_text::Text;
 use mcrs_voxel::BlockPos;
 use serde::Deserialize;
@@ -253,54 +248,65 @@ fn the_writer_gives_the_canonical_form_of_what_the_reader_accepts() {
 
 #[test]
 fn an_equippable_takes_its_defaults_and_keeps_an_empty_entity_list_apart_from_no_list() {
-    let head = Equippable::new(EquippableSlot::Head);
-    let body = Equippable::new(EquippableSlot::Body);
-    let mut nobody = body.clone();
-    nobody.allowed_entities = Some(EntityTypeSet::EntityTypes(Vec::new().into()));
-    let mut pig = body.clone();
-    pig.allowed_entities = Some(EntityTypeSet::EntityTypes(vec![EntityTypeId(0)].into()));
-    let mut snip = Equippable::new(EquippableSlot::Feet);
-    snip.shearing_sound = Some(SoundEventRef::Inline(SoundEventValue {
-        sound_id: ResourceLocationBuf::read("mcrs:snip").expect("an identifier"),
-        range: SoundRange(None),
-    }));
     let cases = [
         (
             r#"{slot:"head",dispensable:1b,swappable:1b,damage_on_hurt:1b,equip_on_interact:0b,can_be_sheared:0b}"#,
-            &head,
             r#"{slot:"head"}"#,
         ),
-        (r#"{slot:"body"}"#, &body, r#"{slot:"body"}"#),
+        (r#"{slot:"body"}"#, r#"{slot:"body"}"#),
         (
             r#"{slot:"body",allowed_entities:[]}"#,
-            &nobody,
             r#"{slot:"body",allowed_entities:[]}"#,
         ),
         (
             r#"{slot:"body",allowed_entities:["pig"]}"#,
-            &pig,
             r#"{slot:"body",allowed_entities:"minecraft:pig"}"#,
         ),
         (
             r#"{slot:"feet",shearing_sound:{sound_id:"mcrs:snip",range:"far"}}"#,
-            &snip,
             r#"{slot:"feet",shearing_sound:{sound_id:"mcrs:snip"}}"#,
         ),
+        (
+            r#"{slot:"feet",shearing_sound:{sound_id:"mcrs:snip",range:"x"}}"#,
+            r#"{slot:"feet",shearing_sound:{sound_id:"mcrs:snip"}}"#,
+        ),
+        (
+            r#"{slot:"feet",shearing_sound:{sound_id:"mcrs:snip",range:"2.5"}}"#,
+            r#"{slot:"feet",shearing_sound:{sound_id:"mcrs:snip"}}"#,
+        ),
+        (
+            r#"{slot:"feet",shearing_sound:{sound_id:"mcrs:snip",range:[1.0d]}}"#,
+            r#"{slot:"feet",shearing_sound:{sound_id:"mcrs:snip"}}"#,
+        ),
+        (
+            r#"{slot:"feet",shearing_sound:{sound_id:"mcrs:snip",range:{a:1.0d}}}"#,
+            r#"{slot:"feet",shearing_sound:{sound_id:"mcrs:snip"}}"#,
+        ),
+        (
+            r#"{slot:"feet",shearing_sound:{sound_id:"mcrs:snip",range:16.0f}}"#,
+            r#"{slot:"feet",shearing_sound:{sound_id:"mcrs:snip",range:16.0f}}"#,
+        ),
     ];
-    for (input, expected, canonical) in cases {
-        let read = read_saved(
+    let names = report_names().expect("the report names load");
+    let read = |input: &str| {
+        read_saved(
             &with_components(&format!(r#""minecraft:equippable":{input}"#)),
-            &Names,
+            names,
         )
-        .expect(input);
-        assert_eq!(read, stack(STONE, 1).set(expected.clone()), "{input}");
-        let written = write_saved(&read, &Names).expect(input);
+        .expect(input)
+    };
+    for (input, canonical) in cases {
+        let written = write_saved(&read(input), names).expect(input);
         let canonical = saved(&format!(
             r#"{{id:"minecraft:stone",count:1,components:{{"minecraft:equippable":{canonical}}}}}"#
         ));
         assert_same(&written, &canonical, input);
     }
-    assert_ne!(body, nobody, "STK-SHP-031: no list is not the empty list");
+    assert_ne!(
+        read(r#"{slot:"body"}"#),
+        read(r#"{slot:"body",allowed_entities:[]}"#),
+        "STK-SHP-031: no list is not the empty list"
+    );
 }
 
 #[test]

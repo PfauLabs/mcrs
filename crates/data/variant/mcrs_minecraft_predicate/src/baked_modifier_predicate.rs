@@ -1,7 +1,7 @@
 use fixedbitset::FixedBitSet;
 use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_item_component::AttributeModifier;
-use mcrs_minecraft_item_component::SlotGroup;
+use mcrs_minecraft_item_equipment::SlotGroup;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 

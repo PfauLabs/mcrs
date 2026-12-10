@@ -21,12 +21,9 @@ use mcrs_minecraft_item_component::EffectInstance;
 use mcrs_minecraft_item_component::EnchantmentGlintOverride;
 use mcrs_minecraft_item_component::Enchantments;
 use mcrs_minecraft_item_component::EntityData;
-use mcrs_minecraft_item_component::EntityTypeSet;
-use mcrs_minecraft_item_component::Equippable;
 use mcrs_minecraft_item_component::FireworkExplosion;
 use mcrs_minecraft_item_component::Fireworks;
 use mcrs_minecraft_item_component::Food;
-use mcrs_minecraft_item_component::Identifier;
 use mcrs_minecraft_item_component::InlineInstrument;
 use mcrs_minecraft_item_component::Instrument;
 use mcrs_minecraft_item_component::InstrumentId;
@@ -44,7 +41,6 @@ use mcrs_minecraft_item_component::PatchEntry;
 use mcrs_minecraft_item_component::PotionContents;
 use mcrs_minecraft_item_component::RegistryValue;
 use mcrs_minecraft_item_component::RepairCost;
-use mcrs_minecraft_item_component::SlotGroup;
 use mcrs_minecraft_item_component::SoundEventRef;
 use mcrs_minecraft_item_component::StewEffect;
 use mcrs_minecraft_item_component::StoredEnchantments;
@@ -54,6 +50,7 @@ use mcrs_minecraft_item_component::ToolRule;
 use mcrs_minecraft_item_component::TooltipDisplay;
 use mcrs_minecraft_item_component::Trim;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
+use mcrs_minecraft_item_equipment::SlotGroup;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_text::Text;
 
@@ -146,7 +143,6 @@ fn flat_saved_form<S: SavedSink, L: NameLookup>(
         Builtin::TooltipDisplay(display) => walk.tooltip_display(sink, display),
         Builtin::Food(food) => walk.food(sink, food),
         Builtin::Tool(tool) => walk.tool(sink, tool),
-        Builtin::Equippable(equippable) => walk.equippable(sink, equippable),
         Builtin::AttackRange(range) => Ok(walk.attack_range(sink, range)),
         Builtin::CustomName(CustomName(text)) | Builtin::ItemName(ItemName(text)) => {
             walk.text(sink, text)
@@ -434,53 +430,6 @@ impl<L: NameLookup> Walk<'_, L> {
         }
     }
 
-    fn equippable<S: SavedSink>(
-        &self,
-        sink: &mut S,
-        equippable: &Equippable,
-    ) -> Result<S::Node, Fault> {
-        let equip_sound = (equippable.equip_sound.as_ref())
-            .map(|sound| self.sound_event(sink, sound))
-            .transpose()?;
-        let allowed_entities = (equippable.allowed_entities.as_ref())
-            .map(|entity_types| self.entity_type_set(sink, entity_types))
-            .transpose()?;
-        let shearing_sound = (equippable.shearing_sound.as_ref())
-            .map(|sound| self.sound_event(sink, sound))
-            .transpose()?;
-        let name = |name: ResourceLocation<'_>| sink.leaf(Leaf::Name(name));
-        let flag =
-            |value: bool, absent: bool| (value != absent).then(|| sink.leaf(Leaf::Boolean(value)));
-        Ok(sink.fields([
-            Field::new("slot", sink.leaf(Leaf::String(equippable.slot.name()))),
-            Field::optional("equip_sound", equip_sound),
-            Field::optional(
-                "asset_id",
-                equippable
-                    .asset_id
-                    .as_ref()
-                    .map(Identifier::as_location)
-                    .map(name),
-            ),
-            Field::optional(
-                "camera_overlay",
-                (equippable.camera_overlay.as_ref())
-                    .map(Identifier::as_location)
-                    .map(name),
-            ),
-            Field::optional("allowed_entities", allowed_entities),
-            Field::optional("dispensable", flag(equippable.dispensable, true)),
-            Field::optional("swappable", flag(equippable.swappable, true)),
-            Field::optional("damage_on_hurt", flag(equippable.damage_on_hurt, true)),
-            Field::optional(
-                "equip_on_interact",
-                flag(equippable.equip_on_interact, false),
-            ),
-            Field::optional("can_be_sheared", flag(equippable.can_be_sheared, false)),
-            Field::optional("shearing_sound", shearing_sound),
-        ]))
-    }
-
     fn sound_event<S: SavedSink>(&self, sink: &S, sound: &SoundEventRef) -> Result<S::Node, Fault> {
         match sound {
             SoundEventRef::Reference(id) => self.entry(sink, NameTable::SoundEvent, id.0),
@@ -642,27 +591,6 @@ impl<L: NameLookup> Walk<'_, L> {
             Field::optional("durability_damage", durability_damage),
             Field::new("description", description),
         ]))
-    }
-
-    fn entity_type_set<S: SavedSink>(
-        &self,
-        sink: &mut S,
-        entity_types: &EntityTypeSet,
-    ) -> Result<S::Node, Fault> {
-        match entity_types {
-            EntityTypeSet::Tag(entity_tag) => {
-                let name = self.tag_name(NameTable::EntityType, entity_tag.0)?;
-                Ok(sink.leaf(Leaf::TagName(name)))
-            }
-            EntityTypeSet::EntityTypes(entity_types) => {
-                if let [entity_type] = entity_types.as_ref() {
-                    return self.entry(sink, NameTable::EntityType, entity_type.0);
-                }
-                sink.list(entity_types.iter(), |sink, entity_type| {
-                    self.entry(sink, NameTable::EntityType, entity_type.0)
-                })
-            }
-        }
     }
 
     fn template<S: SavedSink>(

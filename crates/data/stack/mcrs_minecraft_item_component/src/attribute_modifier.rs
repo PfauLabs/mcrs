@@ -2,11 +2,11 @@ use core::hash::Hash;
 use core::hash::Hasher;
 
 use mcrs_minecraft_attribute_key::ModifierOperation;
+use mcrs_minecraft_item_equipment::SlotGroup;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 
 use crate::ModifierDisplay;
-use crate::SlotGroup;
 use crate::float_key;
 use crate::identifier::Identifier;
 

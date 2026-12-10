@@ -15,13 +15,9 @@ use mcrs_minecraft_item_component::DyeColor;
 use mcrs_minecraft_item_component::DyedColor;
 use mcrs_minecraft_item_component::EnchantmentGlintOverride;
 use mcrs_minecraft_item_component::Enchantments;
-use mcrs_minecraft_item_component::EntityTypeSet;
-use mcrs_minecraft_item_component::Equippable;
-use mcrs_minecraft_item_component::EquippableSlot;
 use mcrs_minecraft_item_component::FireworkExplosion;
 use mcrs_minecraft_item_component::FireworkShape;
 use mcrs_minecraft_item_component::Fireworks;
-use mcrs_minecraft_item_component::Identifier;
 use mcrs_minecraft_item_component::InlineInstrument;
 use mcrs_minecraft_item_component::Instrument;
 use mcrs_minecraft_item_component::InstrumentId;
@@ -36,12 +32,12 @@ use mcrs_minecraft_item_component::PotionContents;
 use mcrs_minecraft_item_component::Rarity;
 use mcrs_minecraft_item_component::RegistryValue;
 use mcrs_minecraft_item_component::RepairCost;
-use mcrs_minecraft_item_component::SlotGroup;
 use mcrs_minecraft_item_component::SoundEventRef;
 use mcrs_minecraft_item_component::StoredEnchantments;
 use mcrs_minecraft_item_component::SuspiciousStewEffects;
 use mcrs_minecraft_item_component::Tool;
 use mcrs_minecraft_item_component::Trim;
+use mcrs_minecraft_item_equipment::SlotGroup;
 use mcrs_minecraft_nbt::MAX_DEPTH;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_wire::Encode;
@@ -215,7 +211,6 @@ pub(crate) fn write_value<L: NameLookup>(
             put_boolean(output, food.can_always_eat);
         }
         Builtin::Tool(tool) => writer.tool(tool, output)?,
-        Builtin::Equippable(equippable) => writer.equippable(equippable, output)?,
         Builtin::AttackRange(range) => {
             let values = [
                 range.min_reach,
@@ -395,33 +390,6 @@ impl<L: NameLookup> Writer<'_, L> {
                 Ok(())
             }
         }
-    }
-
-    fn equippable(&self, equippable: &Equippable, output: &mut Vec<u8>) -> Result<(), WireError> {
-        self.list_id(&EquippableSlot::ALL, equippable.slot, output)?;
-        self.optional(equippable.equip_sound.as_ref(), output, Self::sound_event)?;
-        let asset_id = equippable.asset_id.as_ref().map(Identifier::as_location);
-        self.optional(asset_id, output, Self::identifier)?;
-        let camera_overlay = equippable
-            .camera_overlay
-            .as_ref()
-            .map(Identifier::as_location);
-        self.optional(camera_overlay, output, Self::identifier)?;
-        self.optional(
-            equippable.allowed_entities.as_ref(),
-            output,
-            Self::entity_type_set,
-        )?;
-        put_boolean(output, equippable.dispensable);
-        put_boolean(output, equippable.swappable);
-        put_boolean(output, equippable.damage_on_hurt);
-        put_boolean(output, equippable.equip_on_interact);
-        put_boolean(output, equippable.can_be_sheared);
-        self.optional(
-            equippable.shearing_sound.as_ref(),
-            output,
-            Self::sound_event,
-        )
     }
 
     fn optional<T>(
@@ -669,33 +637,5 @@ impl<L: NameLookup> Writer<'_, L> {
             }
         }
         self.list_id(&DyeColor::ALL, layer.color, output)
-    }
-
-    fn entity_type_set(
-        &self,
-        entity_types: &EntityTypeSet,
-        output: &mut Vec<u8>,
-    ) -> Result<(), WireError> {
-        match entity_types {
-            EntityTypeSet::Tag(entity_tag) => {
-                let name = self
-                    .names
-                    .tag_name(NameTable::EntityType, entity_tag.0)
-                    .ok_or(WireError::UnnamedId(NameTable::EntityType))?;
-                put_var_int(output, WIRE_HOLDER_SET_TAG);
-                self.identifier(name, output)
-            }
-            EntityTypeSet::EntityTypes(entity_types) => {
-                let form = entity_types
-                    .len()
-                    .checked_add(1)
-                    .ok_or(WireError::TooLong)?;
-                put_length(output, form)?;
-                for entity_type in entity_types.iter() {
-                    put_var_int(output, i32::from(entity_type.0));
-                }
-                Ok(())
-            }
-        }
     }
 }

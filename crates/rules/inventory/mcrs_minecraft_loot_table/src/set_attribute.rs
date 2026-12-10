@@ -1,9 +1,8 @@
 use std::borrow::Cow;
 
 use mcrs_minecraft_attribute_key::ModifierOperation;
-use mcrs_minecraft_item_component::{
-    AttributeId, AttributeModifier, AttributeModifiers, SlotGroup,
-};
+use mcrs_minecraft_item_component::{AttributeId, AttributeModifier, AttributeModifiers};
+use mcrs_minecraft_item_equipment::SlotGroup;
 use mcrs_minecraft_item_stack::StackView;
 use mcrs_minecraft_item_stack::StackWithTable;
 use mcrs_minecraft_item_table::ItemTable;

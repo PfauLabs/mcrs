@@ -104,6 +104,7 @@ pub struct Field {
     pub default: FieldDefault,
     pub write: Write,
     pub held: Held,
+    pub read: Read,
 }
 
 impl Field {
@@ -115,6 +116,7 @@ impl Field {
             default,
             write: Write::Default,
             held: Held::Yes,
+            read: Read::Strict,
         }
     }
 
@@ -122,6 +124,14 @@ impl Field {
     pub const fn written_always(self) -> Self {
         Self {
             write: Write::Always,
+            ..self
+        }
+    }
+
+    #[must_use]
+    pub const fn read_leniently(self) -> Self {
+        Self {
+            read: Read::Lenient,
             ..self
         }
     }
@@ -159,6 +169,12 @@ impl Word {
 pub enum Write {
     Default,
     Always,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Read {
+    Strict,
+    Lenient,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

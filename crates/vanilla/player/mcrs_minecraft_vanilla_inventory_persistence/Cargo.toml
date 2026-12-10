@@ -47,6 +47,7 @@ mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_inventory_menu.workspace = true
 mcrs_minecraft_inventory_transaction.workspace = true
 mcrs_minecraft_item_component = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_item_equipment.workspace = true
 bevy_time.workspace = true
 mcrs_minecraft_container_click.workspace = true
 mcrs_minecraft_core.workspace = true

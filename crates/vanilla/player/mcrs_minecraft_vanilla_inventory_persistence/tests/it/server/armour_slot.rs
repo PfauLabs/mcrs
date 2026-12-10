@@ -1,28 +1,20 @@
-use std::borrow::Cow;
-
 use mcrs_minecraft_engine_item::ItemCommandsExt;
 use mcrs_minecraft_engine_slot_gate::GateQuery;
 use mcrs_minecraft_engine_slot_gate::SlotPolicy;
 use mcrs_minecraft_engine_slots::SlotRef;
 use mcrs_minecraft_inventory_transaction::Filter;
 use mcrs_minecraft_item_component::Count;
-use mcrs_minecraft_item_component::EntityTypeId;
-use mcrs_minecraft_item_component::EntityTypeSet;
-use mcrs_minecraft_item_component::EntityTypeTagId;
-use mcrs_minecraft_item_component::Equippable;
-use mcrs_minecraft_item_component::EquippableSlot;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
-use mcrs_minecraft_item_shape::NameLookup;
-use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_snbt::parse_compound;
 
 use crate::server::click::joined;
 use crate::server::fixture::STONE;
-use crate::server::fixture::TABLE;
 use crate::server::fixture::app;
+use crate::server::fixture::wearing;
 
 const HEAD: u16 = 39;
 
@@ -31,11 +23,11 @@ fn location(text: &str) -> ResourceLocation<'_> {
 }
 
 struct EntityTypeTags {
-    with_player: EntityTypeTagId,
-    without_player: EntityTypeTagId,
+    with_player: String,
+    without_player: String,
 }
 
-fn entity_type_tags(names: &RegistryNames<'_>, registries: &CurrentRegistries) -> EntityTypeTags {
+fn entity_type_tags(registries: &CurrentRegistries) -> EntityTypeTags {
     let player = registries
         .id_of(
             location("minecraft:entity_type"),
@@ -46,17 +38,16 @@ fn entity_type_tags(names: &RegistryNames<'_>, registries: &CurrentRegistries) -
         .tags_of(location("minecraft:entity_type"))
         .expect("the entity type registry has tags")
         .collect();
-    let tag_id = |contains: bool| {
+    let tag_name = |contains: bool| {
         let (name, _) = tags
             .iter()
             .find(|(_, members)| members.contains(&player) == contains)
             .expect("the data pack has such a tag");
-        let id = names.tag_id(NameTable::EntityType, (*name).into());
-        EntityTypeTagId(id.expect("the tag has an id"))
+        format!("\"#{name}\"")
     };
     EntityTypeTags {
-        with_player: tag_id(true),
-        without_player: tag_id(false),
+        with_player: tag_name(true),
+        without_player: tag_name(false),
     }
 }
 
@@ -71,74 +62,63 @@ fn inv_slt_003_the_head_slot_takes_a_stack_whose_equippable_admits_the_player() 
     world.insert_resource(late);
     let registries = world.resource::<CurrentRegistries>();
     let names = RegistryNames::new(registries, world.resource::<ItemTable>());
-    let tags = entity_type_tags(&names, registries);
-    let entity_type = |name: &str| {
-        let id = names.id(NameTable::EntityType, location(name));
-        EntityTypeId(id.expect("a known entity type"))
-    };
-    let list = |entity_types: Vec<EntityTypeId>| {
-        Some(EntityTypeSet::EntityTypes(Cow::Owned(entity_types)))
-    };
+    let tags = entity_type_tags(registries);
     let cases = [
-        (
-            "no allowed entities",
-            Some(EquippableSlot::Head),
-            None,
-            Filter::Permits,
-        ),
+        ("no allowed entities", Some("head"), None, Filter::Permits),
         (
             "a list with the player",
-            Some(EquippableSlot::Head),
-            list(vec![
-                entity_type("minecraft:zombie"),
-                entity_type("minecraft:player"),
-            ]),
+            Some("head"),
+            Some(r#"["minecraft:zombie","minecraft:player"]"#.to_owned()),
             Filter::Permits,
         ),
         (
             "a list without the player",
-            Some(EquippableSlot::Head),
-            list(vec![entity_type("minecraft:zombie")]),
+            Some("head"),
+            Some(r#"["minecraft:zombie"]"#.to_owned()),
             Filter::Refuses,
         ),
         (
             "an empty list",
-            Some(EquippableSlot::Head),
-            list(vec![]),
+            Some("head"),
+            Some("[]".to_owned()),
             Filter::Refuses,
         ),
         (
             "a tag with the player",
-            Some(EquippableSlot::Head),
-            Some(EntityTypeSet::Tag(tags.with_player)),
+            Some("head"),
+            Some(tags.with_player),
             Filter::Permits,
         ),
         (
             "a tag without the player",
-            Some(EquippableSlot::Head),
-            Some(EntityTypeSet::Tag(tags.without_player)),
+            Some("head"),
+            Some(tags.without_player),
             Filter::Refuses,
         ),
-        (
-            "the chest slot",
-            Some(EquippableSlot::Chest),
-            None,
-            Filter::Refuses,
-        ),
+        ("the chest slot", Some("chest"), None, Filter::Refuses),
         ("no equippable", None, None, Filter::Refuses),
     ];
+    let cases: Vec<_> = cases
+        .into_iter()
+        .map(|(name, slot, allowed_entities, expected)| {
+            let mut stack = ItemStack::new(STONE, Count::new(1).expect("a count above 0"));
+            if let Some(slot) = slot {
+                let allowed = allowed_entities
+                    .map(|allowed| format!(",allowed_entities:{allowed}"))
+                    .unwrap_or_default();
+                let saved = parse_compound(&format!(r#"{{slot:"{slot}"{allowed}}}"#))
+                    .expect("the saved form parses");
+                stack = wearing(stack, &saved, &names);
+            }
+            (name, stack, expected)
+        })
+        .collect();
     let place = world
         .get::<SlotPolicy>(player)
         .expect("a player has a slot policy")
         .access(HEAD)
         .place;
-    for (name, slot, allowed_entities, expected) in cases {
-        let mut stack = ItemStack::new(STONE, Count::new(1).expect("a count above 0"));
-        if let Some(slot) = slot {
-            let mut equippable = Equippable::new(slot);
-            equippable.allowed_entities = allowed_entities;
-            stack = stack.set(equippable, &*TABLE);
-        }
+    for (name, stack, expected) in cases {
         let stack = world.commands().spawn_stack(stack).id();
         world.flush();
         let query = GateQuery {

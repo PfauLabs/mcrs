@@ -41,15 +41,10 @@ use mcrs_minecraft_item_component::EnchantmentLevel;
 use mcrs_minecraft_item_component::Enchantments;
 use mcrs_minecraft_item_component::EntityData;
 use mcrs_minecraft_item_component::EntityTypeId;
-use mcrs_minecraft_item_component::EntityTypeSet;
-use mcrs_minecraft_item_component::EntityTypeTagId;
-use mcrs_minecraft_item_component::Equippable;
-use mcrs_minecraft_item_component::EquippableSlot;
 use mcrs_minecraft_item_component::FireworkExplosion;
 use mcrs_minecraft_item_component::FireworkShape;
 use mcrs_minecraft_item_component::Fireworks;
 use mcrs_minecraft_item_component::Food;
-use mcrs_minecraft_item_component::Identifier;
 use mcrs_minecraft_item_component::InlineInstrument;
 use mcrs_minecraft_item_component::Instrument;
 use mcrs_minecraft_item_component::InstrumentId;
@@ -74,7 +69,6 @@ use mcrs_minecraft_item_component::Profile;
 use mcrs_minecraft_item_component::Rarity;
 use mcrs_minecraft_item_component::RegistryValue;
 use mcrs_minecraft_item_component::RepairCost;
-use mcrs_minecraft_item_component::SlotGroup;
 use mcrs_minecraft_item_component::SoundEventId;
 use mcrs_minecraft_item_component::SoundEventRef;
 use mcrs_minecraft_item_component::StewEffect;
@@ -90,6 +84,7 @@ use mcrs_minecraft_item_component::UndecodedValue;
 use mcrs_minecraft_item_component::UndecodedWireValue;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
+use mcrs_minecraft_item_equipment::SlotGroup;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_serde::from_tag;
@@ -447,7 +442,6 @@ fn read_flat_value<L: NameLookup>(
         BuiltinKey::TooltipDisplay => Builtin::TooltipDisplay(reader.tooltip_display(tag)?),
         BuiltinKey::Food => Builtin::Food(reader.food(tag)?),
         BuiltinKey::Tool => Builtin::Tool(reader.tool(tag)?),
-        BuiltinKey::Equippable => Builtin::Equippable(reader.equippable(tag)?),
         BuiltinKey::AttackRange => Builtin::AttackRange(reader.attack_range(tag)?),
         BuiltinKey::CustomName => Builtin::CustomName(CustomName(read_text(tag, component)?)),
         BuiltinKey::ItemName => Builtin::ItemName(ItemName(read_text(tag, component)?)),
@@ -783,31 +777,6 @@ impl<L: NameLookup> Reader<'_, L> {
             .map(BlockId)
     }
 
-    fn equippable(&self, tag: &NbtTag) -> Result<Equippable, SavedError> {
-        let map = self.map(tag)?;
-        let slot = self.string(self.necessary(map, "slot")?)?;
-        let mut equippable = Equippable::new(
-            named(&EquippableSlot::ALL, EquippableSlot::name, slot).ok_or(self.bad())?,
-        );
-        equippable.equip_sound = self.optional(map, "equip_sound", Self::sound_event)?;
-        equippable.asset_id = self.optional(map, "asset_id", |reader, tag| {
-            Ok(Identifier::Owned(reader.identifier(tag)?.to_buf()))
-        })?;
-        equippable.camera_overlay = self.optional(map, "camera_overlay", |reader, tag| {
-            Ok(Identifier::Owned(reader.identifier(tag)?.to_buf()))
-        })?;
-        equippable.allowed_entities =
-            self.optional(map, "allowed_entities", Self::entity_type_set)?;
-        equippable.dispensable = self.flag(map, "dispensable", equippable.dispensable)?;
-        equippable.swappable = self.flag(map, "swappable", equippable.swappable)?;
-        equippable.damage_on_hurt = self.flag(map, "damage_on_hurt", equippable.damage_on_hurt)?;
-        equippable.equip_on_interact =
-            self.flag(map, "equip_on_interact", equippable.equip_on_interact)?;
-        equippable.can_be_sheared = self.flag(map, "can_be_sheared", equippable.can_be_sheared)?;
-        equippable.shearing_sound = self.optional(map, "shearing_sound", Self::sound_event)?;
-        Ok(equippable)
-    }
-
     fn optional<T>(
         &self,
         map: &NbtCompound,
@@ -840,26 +809,6 @@ impl<L: NameLookup> Reader<'_, L> {
             }
             _ => Err(self.bad()),
         }
-    }
-
-    fn entity_type_set(&self, tag: &NbtTag) -> Result<EntityTypeSet, SavedError> {
-        let mut entity_types: Vec<EntityTypeId> = Vec::new();
-        match tag {
-            NbtTag::String(text) => {
-                if let Some(entity_tag) = text.strip_prefix(TAG_MARKER) {
-                    let entity_tag = self.tag(NameTable::EntityType, self.location(entity_tag)?)?;
-                    return Ok(EntityTypeSet::Tag(EntityTypeTagId(entity_tag)));
-                }
-                entity_types.push(self.entity_type(text)?);
-            }
-            NbtTag::List(list) => {
-                for element in list {
-                    entity_types.push(self.entity_type(self.string(element)?)?);
-                }
-            }
-            _ => return Err(self.bad()),
-        }
-        Ok(EntityTypeSet::EntityTypes(Cow::Owned(entity_types)))
     }
 
     fn entity_type(&self, text: &str) -> Result<EntityTypeId, SavedError> {

@@ -25,10 +25,9 @@ use mcrs_minecraft_item_component::CustomName;
 use mcrs_minecraft_item_component::EnchantmentId;
 use mcrs_minecraft_item_component::EnchantmentLevel;
 use mcrs_minecraft_item_component::Enchantments;
-use mcrs_minecraft_item_component::Equippable;
-use mcrs_minecraft_item_component::EquippableSlot;
 use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
+use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_item_stack::HashScratch;
 use mcrs_minecraft_item_stack::HashedStack;
 use mcrs_minecraft_item_stack::ItemStack;
@@ -48,10 +47,12 @@ use crate::server::fixture::TABLE;
 use crate::server::fixture::app;
 use crate::server::fixture::apply;
 use crate::server::fixture::dropped;
+use crate::server::fixture::equippable;
 use crate::server::fixture::first_menu_sync;
 use crate::server::fixture::holders;
 use crate::server::fixture::saved;
 use crate::server::fixture::stacks;
+use crate::server::fixture::wearing;
 
 pub(crate) const SESSION: PlayerSession = PlayerSession(3);
 pub(crate) const HOTBAR_0: u16 = 36;
@@ -498,8 +499,11 @@ fn inv_slt_003_a_helmet_enters_the_head_slot_by_a_click_and_by_a_quick_move() {
         let mut app = app();
         let world = app.world_mut();
         let player = joined(world);
-        let helmet = ItemStack::new(STONE, Count::new(1).expect("a count above 0"))
-            .set(Equippable::new(EquippableSlot::Head), &*TABLE);
+        let helmet = wearing(
+            ItemStack::new(STONE, Count::new(1).expect("a count above 0")),
+            &equippable("head"),
+            &NoNames,
+        );
         world.commands().spawn_stack(helmet).put_at(player, FROM);
         world.flush();
         world.run_schedule(FixedUpdate);
@@ -576,12 +580,15 @@ fn inv_slt_004_a_locked_armour_stack_leaves_the_head_slot_only_in_creative_mode(
             enchantment: EnchantmentId(id),
             level: NonZeroU8::MIN,
         };
-        let helmet = ItemStack::new(STONE, Count::new(1).expect("a count above 0"))
-            .set(Equippable::new(EquippableSlot::Head), &*TABLE)
-            .set(
-                Enchantments::new([enchantment]).expect("one enchantment"),
-                &*TABLE,
-            );
+        let helmet = wearing(
+            ItemStack::new(STONE, Count::new(1).expect("a count above 0")),
+            &equippable("head"),
+            &NoNames,
+        )
+        .set(
+            Enchantments::new([enchantment]).expect("one enchantment"),
+            &*TABLE,
+        );
         world.commands().spawn_stack(helmet).put_at(player, HEAD);
         world.flush();
         world.run_schedule(FixedUpdate);

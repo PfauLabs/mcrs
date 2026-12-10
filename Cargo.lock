@@ -6674,6 +6674,7 @@ dependencies = [
  "mcrs_minecraft_inventory_player",
  "mcrs_minecraft_inventory_transaction",
  "mcrs_minecraft_item_component",
+ "mcrs_minecraft_item_equipment",
  "mcrs_minecraft_item_shape",
  "mcrs_minecraft_item_stack",
  "mcrs_minecraft_item_stack_fixtures",
@@ -8396,7 +8397,7 @@ version = "0.5.8"
 dependencies = [
  "bevy_ecs",
  "mcrs_minecraft_inventory_player",
- "mcrs_minecraft_item_component",
+ "mcrs_minecraft_item_equipment",
  "mcrs_minecraft_menu_key",
 ]
 
@@ -8625,6 +8626,7 @@ dependencies = [
  "mcrs_minecraft_attribute_key",
  "mcrs_minecraft_banner_pattern",
  "mcrs_minecraft_item_component_key",
+ "mcrs_minecraft_item_equipment",
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_profile",
  "mcrs_minecraft_resource",
@@ -8653,6 +8655,14 @@ dependencies = [
  "mcrs_minecraft_collision_shape",
  "mcrs_minecraft_entity_key",
  "mcrs_minecraft_trig",
+]
+
+[[package]]
+name = "mcrs_minecraft_item_equipment"
+version = "0.5.8"
+dependencies = [
+ "mcrs_minecraft_item_component_key",
+ "mcrs_minecraft_item_shape",
 ]
 
 [[package]]
@@ -8765,6 +8775,7 @@ dependencies = [
  "mcrs_minecraft_fixtures",
  "mcrs_minecraft_item_component",
  "mcrs_minecraft_item_component_key",
+ "mcrs_minecraft_item_equipment",
  "mcrs_minecraft_item_shape",
  "mcrs_minecraft_item_stack_fixtures",
  "mcrs_minecraft_nbt",
@@ -8800,6 +8811,7 @@ dependencies = [
  "bevy_ecs",
  "mcrs_minecraft_item_component",
  "mcrs_minecraft_item_component_key",
+ "mcrs_minecraft_item_equipment",
  "mcrs_minecraft_item_shape",
  "mcrs_minecraft_item_stack",
  "mcrs_minecraft_item_stack_fixtures",
@@ -8817,6 +8829,7 @@ dependencies = [
  "mcrs_minecraft_entity_attribute",
  "mcrs_minecraft_item_component",
  "mcrs_minecraft_item_component_key",
+ "mcrs_minecraft_item_equipment",
  "mcrs_minecraft_item_shape",
  "mcrs_minecraft_item_stack",
  "mcrs_minecraft_item_stack_fixtures",
@@ -9022,6 +9035,7 @@ dependencies = [
  "mcrs_minecraft_item",
  "mcrs_minecraft_item_component",
  "mcrs_minecraft_item_component_key",
+ "mcrs_minecraft_item_equipment",
  "mcrs_minecraft_item_shape",
  "mcrs_minecraft_item_stack",
  "mcrs_minecraft_item_stack_fixtures",
@@ -9052,6 +9066,7 @@ dependencies = [
  "mcrs_minecraft_fixtures",
  "mcrs_minecraft_item",
  "mcrs_minecraft_item_component",
+ "mcrs_minecraft_item_equipment",
  "mcrs_minecraft_item_key",
  "mcrs_minecraft_item_registries",
  "mcrs_minecraft_item_shape",
@@ -9515,6 +9530,8 @@ dependencies = [
  "mcrs_minecraft_inventory_player",
  "mcrs_minecraft_inventory_transaction",
  "mcrs_minecraft_item_component",
+ "mcrs_minecraft_item_equipment",
+ "mcrs_minecraft_item_shape",
  "mcrs_minecraft_item_stack",
  "mcrs_minecraft_item_stack_fixtures",
  "mcrs_minecraft_item_table",
@@ -9597,6 +9614,7 @@ dependencies = [
  "mcrs_minecraft_item",
  "mcrs_minecraft_item_component",
  "mcrs_minecraft_item_component_key",
+ "mcrs_minecraft_item_equipment",
  "mcrs_minecraft_item_key",
  "mcrs_minecraft_item_shape",
  "mcrs_minecraft_item_stack",
@@ -11114,6 +11132,7 @@ dependencies = [
  "mcrs_minecraft_item",
  "mcrs_minecraft_item_component",
  "mcrs_minecraft_item_entity",
+ "mcrs_minecraft_item_equipment",
  "mcrs_minecraft_item_registries",
  "mcrs_minecraft_item_shape",
  "mcrs_minecraft_item_stack",

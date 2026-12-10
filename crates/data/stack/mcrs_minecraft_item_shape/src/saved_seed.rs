@@ -33,6 +33,7 @@ use crate::shape::IntForm;
 use crate::shape::NbtForm;
 use crate::shape::NodeId;
 use crate::shape::Number;
+use crate::shape::Read;
 use crate::shape::Roots;
 use crate::shape::Shape;
 use crate::shape::Single;
@@ -217,6 +218,7 @@ enum Key {
         slot: usize,
         field: usize,
         node: NodeId,
+        read: Read,
     },
     Tag,
     Known,
@@ -935,6 +937,7 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
                 slot,
                 field: index,
                 node,
+                read: field.read,
             },
             None => Key::Known,
         }
@@ -976,12 +979,32 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
                 break;
             };
             match key {
-                Key::Field { slot, field, node } => {
+                Key::Field {
+                    slot,
+                    field,
+                    node,
+                    read,
+                } => {
                     let slot = u8::try_from(slot).map_err(|_| fail(self.bad()))?;
                     let field = u8::try_from(field).map_err(|_| fail(self.bad()))?;
+                    let before = out.len();
                     out.push(slot);
                     out.push(field);
-                    map.next_value_seed(self.seed(node, out))?;
+                    match read {
+                        Read::Strict => {
+                            map.next_value_seed(self.seed(node, out))?;
+                        }
+                        Read::Lenient => {
+                            let value = map.next_value::<NbtTag>()?;
+                            if self
+                                .seed(node, out)
+                                .deserialize(TagDeserializer(&value))
+                                .is_err()
+                            {
+                                out.truncate(before);
+                            }
+                        }
+                    }
                 }
                 Key::Tag => {
                     let index =
@@ -1031,14 +1054,23 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
         };
         for (name, value) in rest {
             match self.key(cases, choice, &name) {
-                Key::Field { slot, field, node } => {
+                Key::Field {
+                    slot,
+                    field,
+                    node,
+                    read,
+                } => {
                     let slot = u8::try_from(slot).map_err(|_| fail(self.bad()))?;
                     let field = u8::try_from(field).map_err(|_| fail(self.bad()))?;
+                    let before = out.len();
                     out.push(slot);
                     out.push(field);
-                    self.seed(node, out)
-                        .deserialize(TagDeserializer(value))
-                        .map_err(E::custom)?;
+                    let result = self.seed(node, out).deserialize(TagDeserializer(value));
+                    match (result, read) {
+                        (Ok(()), _) => {}
+                        (Err(_), Read::Lenient) => out.truncate(before),
+                        (Err(error), Read::Strict) => return Err(E::custom(error)),
+                    }
                 }
                 Key::Unknown => read.unknown = true,
                 Key::Tag | Key::Known | Key::Buffer(_) => {}

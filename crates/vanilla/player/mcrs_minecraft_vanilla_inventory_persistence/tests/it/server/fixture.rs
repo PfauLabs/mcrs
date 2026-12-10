@@ -27,8 +27,14 @@ use mcrs_minecraft_item_component::EnchantmentId;
 use mcrs_minecraft_item_component::EnchantmentLevel;
 use mcrs_minecraft_item_component::Enchantments;
 use mcrs_minecraft_item_component::Kind;
+use mcrs_minecraft_item_component::PatchEntry;
+use mcrs_minecraft_item_component::UndecodedWireValue;
 use mcrs_minecraft_item_entity::ItemEntity;
+use mcrs_minecraft_item_equipment::Equippable;
+use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape::Typed;
 use mcrs_minecraft_item_stack::ItemStack;
+use mcrs_minecraft_item_stack::read_saved_bytes;
 use mcrs_minecraft_item_stack_fixtures::report_names;
 use mcrs_minecraft_item_table::DefinitionFile;
 use mcrs_minecraft_item_table::ItemTable;
@@ -77,6 +83,30 @@ pub fn app() -> App {
             InventoryPersistencePlugin,
         ));
     app
+}
+
+pub fn equippable(slot: &str) -> NbtCompound {
+    let mut saved = NbtCompound::new();
+    saved.put("slot", NbtTag::String(slot.to_owned()));
+    saved
+}
+
+pub fn wearing(stack: ItemStack, equippable: &NbtCompound, names: &impl NameLookup) -> ItemStack {
+    let component = <Equippable<'static> as Typed>::TYPE;
+    let mut bytes = Vec::new();
+    read_saved_bytes(
+        component,
+        &NbtTag::Compound(equippable.clone()),
+        names,
+        &mut bytes,
+    )
+    .expect("the saved form is an equippable")
+    .expect("the equippable type has a shape");
+    let mut template = stack.into_template();
+    template.put_entry(PatchEntry::UndecodedWire(UndecodedWireValue::new(
+        component, None, bytes,
+    )));
+    ItemStack::normalize(template, &*TABLE)
 }
 
 pub fn saved(name: &str, count: i32) -> ItemStackValue<Named> {

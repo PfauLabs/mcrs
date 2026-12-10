@@ -12,8 +12,6 @@ use mcrs_minecraft_engine_slots::SlotRef;
 use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_inventory_transaction::Filter;
 use mcrs_minecraft_item_component::Count;
-use mcrs_minecraft_item_component::Equippable;
-use mcrs_minecraft_item_component::EquippableSlot;
 use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack_fixtures::report_names;
@@ -26,14 +24,20 @@ use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registry_fixtures::test_registries;
 
 const STONE: Kind = Kind(1);
+const BOOTS: Kind = Kind(2);
 const FEET: u16 = 36;
 const HEAD: u16 = 39;
 
 static TABLE: LazyLock<ItemTable> = LazyLock::new(|| {
-    let sources: Vec<String> = (0u16..2)
+    let sources: Vec<String> = (0u16..3)
         .map(|id| {
+            let worn = if id == BOOTS.0 {
+                r#", "minecraft:equippable": {"slot": "feet"}"#
+            } else {
+                ""
+            };
             format!(
-                r#"{{"minecraft:item": {{"description": {{"identifier": "minecraft:item_{id}", "protocol_id": {id}}}, "components": {{"minecraft:max_stack_size": 64}}}}}}"#
+                r#"{{"minecraft:item": {{"description": {{"identifier": "minecraft:item_{id}", "protocol_id": {id}}}, "components": {{"minecraft:max_stack_size": 64{worn}}}}}}}"#
             )
         })
         .collect();
@@ -53,16 +57,13 @@ struct PlaceRow {
     name: &'static str,
     holder: Entity,
     index: u16,
-    wear: Option<EquippableSlot>,
+    kind: Kind,
     expected: Filter,
 }
 
 fn place_answer(world: &mut World, row: &PlaceRow, player: Entity) -> Filter {
     let holder = row.holder;
-    let mut stack = ItemStack::new(STONE, Count::new(1).expect("a count above 0"));
-    if let Some(slot) = row.wear {
-        stack = stack.set(Equippable::new(slot), &*TABLE);
-    }
+    let stack = ItemStack::new(row.kind, Count::new(1).expect("a count above 0"));
     let stack = world.commands().spawn_stack(stack).id();
     world.flush();
     let place = world
@@ -112,28 +113,28 @@ fn inv_slt_001_002_003_a_new_player_holds_four_holders_and_the_slot_policy_gates
             name: "stone into the craft result",
             holder: holders.craft_result,
             index: 0,
-            wear: None,
+            kind: STONE,
             expected: Filter::Refuses,
         },
         PlaceRow {
             name: "stone into the head slot",
             holder: player,
             index: HEAD,
-            wear: None,
+            kind: STONE,
             expected: Filter::Refuses,
         },
         PlaceRow {
             name: "a feet stack into the head slot",
             holder: player,
             index: HEAD,
-            wear: Some(EquippableSlot::Feet),
+            kind: BOOTS,
             expected: Filter::Refuses,
         },
         PlaceRow {
             name: "a feet stack into the feet slot",
             holder: player,
             index: FEET,
-            wear: Some(EquippableSlot::Feet),
+            kind: BOOTS,
             expected: Filter::Permits,
         },
     ];

@@ -7,7 +7,7 @@ use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_item_component::AttributeModifier;
 use mcrs_minecraft_item_component::ModifierDisplay;
-use mcrs_minecraft_item_component::SlotGroup;
+use mcrs_minecraft_item_equipment::SlotGroup;
 use mcrs_minecraft_text::Color;
 use mcrs_minecraft_text::IntoText;
 use mcrs_minecraft_text::Text;

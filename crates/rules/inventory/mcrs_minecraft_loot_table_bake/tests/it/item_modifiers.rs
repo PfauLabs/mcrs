@@ -5,9 +5,8 @@ use std::sync::LazyLock;
 use glam::DVec3;
 use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
-use mcrs_minecraft_item_component::{
-    AttributeId, AttributeModifier, AttributeModifiers, Count, SlotGroup,
-};
+use mcrs_minecraft_item_component::{AttributeId, AttributeModifier, AttributeModifiers, Count};
+use mcrs_minecraft_item_equipment::SlotGroup;
 use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_item_stack::Prototypes;
 use mcrs_minecraft_item_stack::{Damage, ItemStack};

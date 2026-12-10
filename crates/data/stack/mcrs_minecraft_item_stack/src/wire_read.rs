@@ -40,15 +40,10 @@ use mcrs_minecraft_item_component::EnchantmentLevel;
 use mcrs_minecraft_item_component::Enchantments;
 use mcrs_minecraft_item_component::EntityData;
 use mcrs_minecraft_item_component::EntityTypeId;
-use mcrs_minecraft_item_component::EntityTypeSet;
-use mcrs_minecraft_item_component::EntityTypeTagId;
-use mcrs_minecraft_item_component::Equippable;
-use mcrs_minecraft_item_component::EquippableSlot;
 use mcrs_minecraft_item_component::FireworkExplosion;
 use mcrs_minecraft_item_component::FireworkShape;
 use mcrs_minecraft_item_component::Fireworks;
 use mcrs_minecraft_item_component::Food;
-use mcrs_minecraft_item_component::Identifier;
 use mcrs_minecraft_item_component::InlineInstrument;
 use mcrs_minecraft_item_component::Instrument;
 use mcrs_minecraft_item_component::InstrumentId;
@@ -71,7 +66,6 @@ use mcrs_minecraft_item_component::Profile;
 use mcrs_minecraft_item_component::Rarity;
 use mcrs_minecraft_item_component::RegistryValue;
 use mcrs_minecraft_item_component::RepairCost;
-use mcrs_minecraft_item_component::SlotGroup;
 use mcrs_minecraft_item_component::SoundEventId;
 use mcrs_minecraft_item_component::SoundEventRef;
 use mcrs_minecraft_item_component::StewEffect;
@@ -85,6 +79,7 @@ use mcrs_minecraft_item_component::TrimMaterialId;
 use mcrs_minecraft_item_component::TrimPatternId;
 use mcrs_minecraft_item_component::UndecodedWireValue;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
+use mcrs_minecraft_item_equipment::SlotGroup;
 use mcrs_minecraft_nbt::MAX_DEPTH;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
@@ -286,7 +281,6 @@ fn read_flat_value<L: NameLookup>(
             can_always_eat: reader.boolean(input)?,
         }),
         BuiltinKey::Tool => Builtin::Tool(reader.tool(input)?),
-        BuiltinKey::Equippable => Builtin::Equippable(reader.equippable(input)?),
         BuiltinKey::AttackRange => Builtin::AttackRange(reader.attack_range(input)?),
         BuiltinKey::CustomName => Builtin::CustomName(CustomName(read_text(input, component)?)),
         BuiltinKey::ItemName => Builtin::ItemName(ItemName(read_text(input, component)?)),
@@ -555,25 +549,6 @@ impl<L: NameLookup> Reader<'_, L> {
         Ok(BlockSet::Blocks(Cow::Owned(blocks)))
     }
 
-    fn equippable(&self, input: &mut &[u8]) -> Result<Equippable, WireError> {
-        let mut equippable = Equippable::new(self.list_entry(input, &EquippableSlot::ALL)?);
-        equippable.equip_sound = self.optional(input, Self::sound_event)?;
-        equippable.asset_id = self
-            .optional(input, Self::identifier_buf)?
-            .map(Identifier::Owned);
-        equippable.camera_overlay = self
-            .optional(input, Self::identifier_buf)?
-            .map(Identifier::Owned);
-        equippable.allowed_entities = self.optional(input, Self::entity_type_set)?;
-        equippable.dispensable = self.boolean(input)?;
-        equippable.swappable = self.boolean(input)?;
-        equippable.damage_on_hurt = self.boolean(input)?;
-        equippable.equip_on_interact = self.boolean(input)?;
-        equippable.can_be_sheared = self.boolean(input)?;
-        equippable.shearing_sound = self.optional(input, Self::sound_event)?;
-        Ok(equippable)
-    }
-
     fn optional<T>(
         &self,
         input: &mut &[u8],
@@ -623,31 +598,6 @@ impl<L: NameLookup> Reader<'_, L> {
             }));
         };
         Ok(SoundEventRef::Reference(SoundEventId(id)))
-    }
-
-    fn entity_type_set(&self, input: &mut &[u8]) -> Result<EntityTypeSet, WireError> {
-        let form = self.var_int(input)?;
-        if form == WIRE_HOLDER_SET_TAG {
-            let name = self.identifier(input)?;
-            let entity_tag =
-                self.names
-                    .tag_id(NameTable::EntityType, name)
-                    .ok_or(WireError::UnknownTag {
-                        component: self.component,
-                        table: NameTable::EntityType,
-                    })?;
-            return Ok(EntityTypeSet::Tag(EntityTypeTagId(entity_tag)));
-        }
-        let count = usize::try_from(form)
-            .ok()
-            .and_then(|form| form.checked_sub(1))
-            .ok_or(self.bad())?;
-        let mut entity_types: Vec<EntityTypeId> = Vec::with_capacity(count.min(input.len()));
-        for _ in 0..count {
-            let id = self.var_int(input)?;
-            entity_types.push(EntityTypeId(self.named_id(id, NameTable::EntityType)?));
-        }
-        Ok(EntityTypeSet::EntityTypes(Cow::Owned(entity_types)))
     }
 
     fn color(&self, input: &mut &[u8]) -> Result<ArgbColor, WireError> {

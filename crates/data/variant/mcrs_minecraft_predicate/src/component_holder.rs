@@ -165,7 +165,6 @@ impl ComponentHolder<'_> {
             Builtin::StoredEnchantments(value) => self.get() == Some(value),
             Builtin::PaintingVariant(value) => self.get() == Some(value),
             Builtin::AttackRange(value) => self.get() == Some(value),
-            Builtin::Equippable(_) => false,
         }
     }
 }

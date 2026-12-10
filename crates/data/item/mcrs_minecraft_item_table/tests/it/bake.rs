@@ -13,7 +13,6 @@ use mcrs_minecraft_item_component::Container;
 use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_item_component::EnchantmentGlintOverride;
 use mcrs_minecraft_item_component::Enchantments;
-use mcrs_minecraft_item_component::Equippable;
 use mcrs_minecraft_item_component::Fireworks;
 use mcrs_minecraft_item_component::Food;
 use mcrs_minecraft_item_component::Instrument;
@@ -34,6 +33,7 @@ use mcrs_minecraft_item_component::StoredEnchantments;
 use mcrs_minecraft_item_component::SuspiciousStewEffects;
 use mcrs_minecraft_item_component::Tool;
 use mcrs_minecraft_item_component::TooltipDisplay;
+use mcrs_minecraft_item_equipment::Equippable;
 use mcrs_minecraft_item_shape::Holds;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
@@ -107,6 +107,11 @@ fn prototypes() -> impl Iterator<Item = &'static Prototype> {
 
 fn held<T: for<'a> Typed<'a>>(view: &StackWithTable<'static, ItemTable>) -> Option<T> {
     Holds::get(view)
+}
+
+fn has_equippable(view: &StackWithTable<'static, ItemTable>) -> bool {
+    let equippable: Option<Equippable> = Holds::get(view);
+    equippable.is_some()
 }
 
 fn count_held(
@@ -238,7 +243,7 @@ fn the_prototypes_have_the_counts_of_the_specification() {
         ),
         (
             "STK-SHP-028 equippable",
-            count(|prototype| prototype.get::<Equippable>().is_some()),
+            count_held(|_, view| has_equippable(view)),
             84,
         ),
     ];

@@ -278,7 +278,7 @@ impl<'f> Lowering<'f> {
             };
             let _ = write!(
                 fields,
-                "Field::new({:?}, {}, {default}){}{}, ",
+                "Field::new({:?}, {}, {default}){}{}{}, ",
                 field.name,
                 self.id(field.shape)?,
                 match field.write {
@@ -288,6 +288,10 @@ impl<'f> Lowering<'f> {
                 match field.held {
                     Held::Yes => "",
                     Held::No => ".not_held()",
+                },
+                match field.read {
+                    shape_file::Read::Strict => "",
+                    shape_file::Read::Lenient => ".read_leniently()",
                 }
             );
         }

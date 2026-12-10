@@ -19,10 +19,10 @@ use mcrs_minecraft_inventory_player::Stacking;
 use mcrs_minecraft_inventory_transaction::Filter;
 use mcrs_minecraft_inventory_transaction::Loaded;
 use mcrs_minecraft_inventory_transaction::Planned;
-use mcrs_minecraft_item_component::Equippable;
+use mcrs_minecraft_item_equipment::Equippable;
+use mcrs_minecraft_item_shape::Holds;
 use mcrs_minecraft_item_stack::Damage;
 use mcrs_minecraft_item_stack::MaxStackSize;
-use mcrs_minecraft_item_stack::StackView;
 
 const CAPACITY: usize = MenuLayout::MAX_LEN as usize + 42;
 
@@ -227,7 +227,8 @@ fn planned(
     } else {
         Stacking::Stacks
     };
-    let worn = (view.get::<Equippable>()).and_then(|equippable| worn_slot(equippable.slot));
+    let equippable: Option<Equippable> = Holds::get(&view);
+    let worn = equippable.and_then(|equippable| worn_slot(equippable.slot));
     let alike = (known.iter())
         .filter_map(|known| match known.state {
             SlotState::Holds {
