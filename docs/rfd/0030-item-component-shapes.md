@@ -520,8 +520,8 @@ stay in a value. 6 types have this kind.
   read. Thus a value in a patch is always in the value form, and no read validates.
 - **Equality** follows STK-PAT-007. The generator sets a second flag on a root whose shape has
   no float, no map, no multimap, no keyed map, no set, no text, no NBT and no stack. Two values
-  of such a type are equal when their bytes are equal. For each other type, `PartialEq` of the
-  cursor walks the two values by the shape: a map, the keys of a multimap and a set without
+  of such a type are equal when their bytes are equal. For each other type, `ValueView::same`
+  walks the two values by the shape: a map, the keys of a multimap and a set without
   order, a float by STK-EQ-005, a free NBT by STK-EQ-006, a stack by its patch.
 - **The exceptions of STK-PAT-007.** STK-SHP-017 is the kind `Set`. STK-SHP-027 states that the
   order of the property groups of a profile has no effect and that the form of the profile has
@@ -1125,7 +1125,7 @@ codec has one arm for each shape kind, and the compiler checks that `match`.
 - The other component types have no reader and get no Rust type. A reader that arrives later
   writes one view in its own crate.
 - `predicate` and `model` compare and read a value by its type id. They use the saved read and
-  `PartialEq` of the cursor. The `match` of 44 arms in `component_holder.rs` goes away.
+  `ValueView::same`. The `match` of 44 arms in `component_holder.rs` goes away.
 
 ### The crates
 
@@ -1170,7 +1170,7 @@ it hides no more functions than it shows.
 | `item_stack_hash` | 3 | about 30 | 1 | it passes |
 | `item_equipment` | 4 | 0 | 2 | it passes |
 
-The equality and the hash of a value are implementations of `PartialEq` and `Hash`. A function
+The hash of a value is an implementation of `Hash`, and its equality is `ValueView::same`. A function
 in a trait implementation is not in the count, and an iterator of the cursor is a trait
 implementation. The count of a list is the count of one `impl` block. The pull request of each
 crate gives the full count of RFD 29.
@@ -1760,7 +1760,7 @@ one concept, such as the view and `EquippableSlot`.
 | 5 | Revert the bridge. The four view files of `item_stack` (`max_stack_size`, `max_damage`, `damage`, `unbreakable`) end, with their `Holds` use, the edit of `insert_stack.rs` in `vanilla_inventory`, its manifest line for `item_shape` and the test `typed_view.rs`. The only host of that test was a test type, and it is not a witness. `holds.rs` and its exports stay. |
 | E1 | `refactor(engine_item)`. The entity holds `Kind`, `Count` and one patch component. These files end: `row`, `row_mask`, `cells`, `column`, `item_columns`, `item_components`, `component_state`, `effective`, `removed`, `undecoded` and `stack_rows`. `Stacks` builds a `StackWithTable` for an entity from the kind, the count, the patch and the table. The raw readers of `vanilla_swing`, `vanilla_block_place`, `vanilla_death` and `player_holders`, and the readers of `Stacks::get` in `engine_inventory_click`, `vanilla_item_entity` and `client_gui`, move to it. `draw_gate` watches the patch component. The commit message gives the bench `sync_menus` of `vanilla_inventory_persistence` before and after. `engine_item` goes from 33 to about 23 entries. |
 | G0 | `feat(keys_generator)`. The generator writes one `u8` constant for each field of each named record in `shapes.rs`. The shared shape and the field name it. The cases of a choice get no constant in G0. The check `long-file` must pass. |
-| H1 | `feat(item_stack, predicate)`. `StackWithTable` implements `Values`: a patch entry, a removal and the bytes of the prototype. The normal form drops a byte entry that equals the prototype, through `PartialEq` of `ValueRef`. A byte removal is keyed by `ComponentType`. `set` for a `T: TypedWrite` goes through `SavedSeed` and gives a `Result`. `ExactComponent` of `predicate` holds the value bytes for a type outside the sum. `has` and `has_equal` go through `Values`. One table test reads the samples file through this host. Stop if `StackView::get` and `Values::value` disagree on the presence of a component. H1 follows E1 and the revert. |
+| H1 | `feat(item_stack, predicate)`. `StackWithTable` implements `Values`: a patch entry, a removal and the bytes of the prototype. The normal form drops a byte entry that equals the prototype, through `ValueView::same`. A byte removal is keyed by `ComponentType`. `set` for a `T: TypedWrite` goes through `SavedSeed` and gives a `Result`. `ExactComponent` of `predicate` holds the value bytes for a type outside the sum. `has` and `has_equal` go through `Values`. One table test reads the samples file through this host. Stop if `StackView::get` and `Values::value` disagree on the presence of a component. H1 follows E1 and the revert. |
 | G1 to G8 | One commit for each group of decision 9, in order. Run the tests of `item`, `predicate` and the reader crates after each one. |
 | S8 | Step 8 of the migration as written. Compare the line count with 6986. |
 
@@ -1876,7 +1876,7 @@ RFD 8 is in prediscussion. This RFD changes five of its statements.
 | `StackView` has `get<T: ItemComponent>`. | `Values` gives a value by its type id, and `Holds<T>` gives a typed view. `StackView` keeps the kind and the count. |
 | Each codec crate implements its trait for each value type. | Each codec is one walk by the shape. `item_shape` owns the wire walk, `item_stack_saved` the saved walk and `item_stack_hash` the hash. |
 | A value type holds a template (`Container`, `BundleContents`, `ChargedProjectiles`). | The kinds `Stack` and `Slots` hold a stack as bytes. No cycle of types exists. |
-| A stack is in normal form (STK-PAT-005). | No change of the rule. `item_table` makes the normal form, because it has the prototypes. It compares a patch entry with the prototype value through `PartialEq` of the cursor. |
+| A stack is in normal form (STK-PAT-005). | No change of the rule. `item_table` makes the normal form, because it has the prototypes. It compares a patch entry with the prototype value through `ValueView::same`. |
 
 ## Options not chosen
 
