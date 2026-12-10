@@ -1,6 +1,7 @@
 use crate::forceload::ForcedColumns;
 use crate::{
-    attribute, damage, data, execute, fill, forceload, gamemode, kill, mob_hit, summon, teleport,
+    attribute, damage, data, environment_attribute, execute, fill, forceload, gamemode, kill,
+    mob_hit, summon, teleport,
 };
 use bevy_app::{App, Plugin};
 use core::fmt::Display;
@@ -29,6 +30,10 @@ impl Plugin for VanillaCommandsPlugin {
         report(
             "attribute",
             app.add_command(attribute::build, attribute::run),
+        );
+        report(
+            "environmentattribute",
+            app.add_command(environment_attribute::build, environment_attribute::run),
         );
         report("data", app.add_command(data::build, data::run));
         report("fill", app.add_command(fill::build, fill::run));

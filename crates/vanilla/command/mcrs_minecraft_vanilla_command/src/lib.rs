@@ -4,6 +4,7 @@ mod attribute;
 mod damage;
 mod data;
 mod entity_view;
+mod environment_attribute;
 mod execute;
 mod fill;
 mod forceload;
