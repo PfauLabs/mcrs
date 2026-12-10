@@ -155,6 +155,7 @@ This document uses the provenance labels of `registry.md`, section 0.3.
 | `LOGIN-OTH` | disconnect, custom queries, cookies, timeouts |
 | `LOGIN-ERR` | errors and edge cases |
 | `LOGIN-SES` | the HTTP calls to the session server, and the account of the client |
+| `LOGIN-SES-DEV` | intentional deviations from the rules of the session calls |
 
 ### 0.6 Scope
 
@@ -1413,7 +1414,28 @@ log, a packet or a disconnect reason can reach other people. Kind: semantic. Con
 
 ---
 
-## 12. Unresolved
+## 12. Intentional deviations
+
+### LOGIN-SES-DEV-001: One limit for the whole answer body
+
+- **Rule:** LOGIN-SES-007.
+- **Rule text:** after the connection, a request has a limit of 5 seconds for each wait for bytes
+  of the answer.
+- **Implementation:** the HTTP client of the session calls, `ureq` 3.4, has no limit for each
+  wait for bytes of the body. It has one limit for the whole body. The implementation sets 5
+  seconds for the name resolution, the connect, the send of the request, the wait for the answer
+  head and the whole body. It also sets 30 seconds for the whole call and 2 MiB for the body.
+- **Reason:** no setting of `ureq` 3.4 limits one wait for bytes inside the body. The answers of
+  the session server are small, so the body ends in one wait or in a few waits.
+- **Visible to the client:** no. The call is stricter than the rule: it ends as not completed
+  (LOGIN-SES-004, row 6) when the whole body takes more than 5 seconds, even when each wait is
+  shorter than 5 seconds.
+- **Test:** a stalled connection and a closed connection end as not completed, and no request
+  repeats. A test of a slow body is not written.
+
+---
+
+## 13. Unresolved
 
 - **LQ-02: Handshake decode errors in 26.3** (LOGIN-HS-001). It is not confirmed
   whether a 26.3 server sends any bytes before it closes the connection on an
