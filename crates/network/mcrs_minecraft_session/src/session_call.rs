@@ -5,6 +5,7 @@ use crate::session::{
 use std::time::Duration;
 
 const REQUEST_LIMIT: Duration = Duration::from_secs(5);
+const BACKSTOP_FACTOR: u32 = 6;
 const MAX_ANSWER_BYTES: u64 = 2 * 1024 * 1024;
 
 #[derive(Clone)]
@@ -32,7 +33,11 @@ impl SessionCall {
     fn with_limit(limit: Duration) -> Self {
         let agent = ureq::Agent::config_builder()
             .http_status_as_error(false)
+            .timeout_global(Some(limit.saturating_mul(BACKSTOP_FACTOR)))
+            .timeout_resolve(Some(limit))
             .timeout_connect(Some(limit))
+            .timeout_send_request(Some(limit))
+            .timeout_send_body(Some(limit))
             .timeout_recv_response(Some(limit))
             .timeout_recv_body(Some(limit))
             .build()
