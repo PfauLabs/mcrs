@@ -404,12 +404,27 @@ behaviour and leaves no re-export of a moved item. Each step that adds or moves 
 `docs/crates.md` through the command `crate-map`.
 
 1. **The placement in adventure mode reads `can_place_on`.** Type `feat`. It waits for nothing.
+   Its status is: in progress. The rules PLC-INV-010 to PLC-INV-015 of `block-placing.md` close
+   the gaps of the first attempt, and the host of byte components (`Values` on the stack host)
+   exists.
    - Crates: `vanilla_block_place`, `predicate`.
-   - `place` refuses in adventure mode only when no block predicate of `can_place_on`
-     matches the clicked block (PLC-INV-003). It uses the bake and `matches_state` of
-     `BakedBlockPredicate`. Load `bevy-ecs`, and state the owner of the baked list.
+   - `place` refuses in adventure mode unless a block predicate of `can_place_on` passes for the
+     clicked block (PLC-INV-003, PLC-INV-010, PLC-INV-012). It uses the bake and `matches_state`
+     of `BakedBlockPredicate`. The held stack gives the component through `Holds` on the stack
+     host. A private view of `vanilla_block_place` reads the fields `blocks`, `state` and `nbt`
+     of each element through the cursor, builds a `BlockPredicate` with no matchers, and bakes
+     it. The step adds no free function over `BlockPredicate`.
+   - The owner of the baked list: no one. Each request bakes the list again and drops it
+     (PLC-INV-015). The test reads the current state and the current block entity, so no cache
+     can be stale.
+   - A bake error, or a value that the cursor cannot read, makes the entry fail. PLC-INV-013
+     puts the decode errors in the reader of the component, so a held item has none.
+   - The block entity at the clicked position is read only when an entry has `nbt`, and it is
+     the saved data of PRED-BLK-003 (PLC-INV-014). A position that this request has changed has
+     no block entity for the test.
    - Entries: no change. `vanilla_block_place` takes the whole `predicate` in this step.
-   - Tests: load `efficient-testing`. One table over PLC-INV-003, in `vanilla_block_place`.
+   - Tests: load `efficient-testing`. One table over PLC-INV-003 and PLC-INV-010 to
+     PLC-INV-014, in `vanilla_block_place`.
    - Conflicts: step 7 of RFD 30, which moves each reader of a component to a typed view. Each
      open change of `block_place_plugin.rs`.
 2. **`location_predicate`.** Type `refactor`. After step 1.
