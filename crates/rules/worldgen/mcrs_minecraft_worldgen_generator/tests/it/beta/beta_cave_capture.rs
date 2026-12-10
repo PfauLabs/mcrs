@@ -1,9 +1,7 @@
-use mcrs_minecraft_worldgen_generator::ColumnBiomes;
-use mcrs_minecraft_worldgen_generator::ColumnCaches;
-use mcrs_minecraft_worldgen_generator::generation_planner::{
-    ColumnCarving, GenerationPlanner, PlanCarving, PlanInputs,
-};
-use mcrs_minecraft_worldgen_generator::modern_carvers::SourceWindow;
+use mcrs_minecraft_worldgen_terrain::ColumnBiomes;
+use mcrs_minecraft_worldgen_terrain::ColumnCaches;
+use mcrs_minecraft_worldgen_terrain::SourceWindow;
+use mcrs_minecraft_worldgen_terrain::{ColumnCarving, GenerationPlanner, PlanCarving, PlanInputs};
 use mcrs_voxel::LocalPos;
 use std::collections::BTreeMap;
 
@@ -27,12 +25,12 @@ use super::beta_surface_capture::load_corpus;
 use super::counting_rng::CountingRng;
 use mcrs_minecraft_worldgen_corpus_fixtures::beta_surface::build_beta_biome_source;
 use mcrs_minecraft_worldgen_corpus_fixtures::support::build_beta_router;
-use mcrs_minecraft_worldgen_generator::modern_carvers::CarverBiomeTable;
-use mcrs_minecraft_worldgen_generator::{
-    BetaCaveBlockIds, apply_beta_carvers, apply_beta_surface, generate_column,
-};
 use mcrs_minecraft_worldgen_seed_map::extent;
 use mcrs_minecraft_worldgen_staging::ColumnBlocks;
+use mcrs_minecraft_worldgen_terrain::CarverBiomeTable;
+use mcrs_minecraft_worldgen_terrain::{
+    BetaCaveBlockIds, apply_beta_carvers, apply_beta_surface, generate_column,
+};
 
 fn modern_id_for_beta(beta_id: u8) -> BlockStateId {
     match beta_id {
@@ -265,7 +263,7 @@ mod exhaustive {
                 &ColumnBiomes::new(Some(&self.biome_source), None, None).unwrap(),
                 &mut ColumnCaches::default(),
             );
-            let mut rng = mcrs_minecraft_worldgen_generator::beta_surface_rng(chunk_x, chunk_z);
+            let mut rng = mcrs_minecraft_worldgen_terrain::beta_surface_rng(chunk_x, chunk_z);
             let mut column = ColumnBlocks::from_sections(&sections, &self.y_sections);
             apply_beta_surface(
                 &mut column,

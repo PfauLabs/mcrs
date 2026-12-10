@@ -336,6 +336,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_worldgen_staging`: The staged columns of world generation: the filled snapshots, the deltas of a region run and the store that orders them
 - `mcrs_minecraft_worldgen_structure_place`: What the hardcoded structure pieces write: the piece canvas, the per-family painters and the after-place hooks
 - `mcrs_minecraft_worldgen_template_place`: The placement of a structure template and of the entities that a template makes
+- `mcrs_minecraft_worldgen_terrain`: The terrain of a noise column: the fill, the column biomes, the surface, the carvers and the plan that compiles them
 
 ### Other
 

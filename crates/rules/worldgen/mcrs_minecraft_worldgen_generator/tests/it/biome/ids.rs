@@ -3,8 +3,8 @@ use mcrs_minecraft_registries::{Declaration, Diagnostics, Registries};
 use mcrs_minecraft_registry_fixtures::corpus_biomes;
 use mcrs_minecraft_registry_fixtures::{registries_declaring, test_registries};
 use mcrs_minecraft_resource::Registered;
-use mcrs_minecraft_worldgen_generator::SurfaceIds;
-use mcrs_minecraft_worldgen_generator::ids::FillIds;
+use mcrs_minecraft_worldgen_terrain::FillIds;
+use mcrs_minecraft_worldgen_terrain::SurfaceIds;
 
 fn biomes_without(skipped: &str) -> Registries {
     let biomes = corpus_biomes().unwrap();

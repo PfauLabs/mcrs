@@ -202,6 +202,7 @@ mcrs_minecraft_world_preset.workspace = true
 mcrs_minecraft_registry_fixtures.workspace = true
 mcrs_minecraft_client_jar = { workspace = true, features = ["test-support"] }
 mcrs_minecraft_worldgen_generator = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_worldgen_terrain.workspace = true
 mcrs_minecraft_worldgen_density_router.workspace = true
 mcrs_minecraft_worldgen_density_function.workspace = true
 criterion = { workspace = true }

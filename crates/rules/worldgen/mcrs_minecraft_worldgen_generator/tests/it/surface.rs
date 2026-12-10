@@ -4,20 +4,20 @@ use mcrs_minecraft_worldgen_generator_fixtures::surface::fill_context;
 use mcrs_minecraft_worldgen_generator_fixtures::surface::overworld_biome_registry;
 use mcrs_minecraft_worldgen_generator_fixtures::surface::overworld_material_router;
 
-use mcrs_minecraft_worldgen_generator::ColumnBiomes;
+use mcrs_minecraft_worldgen_terrain::ColumnBiomes;
 
-use mcrs_minecraft_worldgen_generator::ColumnCaches;
+use mcrs_minecraft_worldgen_terrain::ColumnCaches;
 
-use mcrs_minecraft_worldgen_generator::GenerationScratch;
+use mcrs_minecraft_worldgen_terrain::TerrainScratch;
 
-use mcrs_minecraft_worldgen_generator::modern_carvers::{ModernCarverBlockIds, TerrainCarving};
+use mcrs_minecraft_worldgen_terrain::{ModernCarverBlockIds, TerrainCarving};
 
 use mcrs_minecraft_worldgen_seed_map::MultiNoiseBiomeTable;
 
-use mcrs_minecraft_worldgen_generator::SurfaceStates;
 use mcrs_minecraft_worldgen_staging::ColumnBlocks;
+use mcrs_minecraft_worldgen_terrain::SurfaceStates;
 
-use mcrs_minecraft_worldgen_generator::{
+use mcrs_minecraft_worldgen_terrain::{
     SurfaceIds, apply_material_surface, fill_column_dense_any, multi_noise_grid,
     multi_noise_palettes, spans_dimension,
 };
@@ -465,8 +465,8 @@ fn a_fixed_biome_source_drives_that_biome_s_material_rules() {
     use mcrs_minecraft_biome::source::BiomeSource;
     use mcrs_voxel::ColumnPos;
 
-    use mcrs_minecraft_worldgen_generator::stages::fill_pooled;
     use mcrs_minecraft_worldgen_generator_fixtures::column_plans::plan_alone;
+    use mcrs_minecraft_worldgen_terrain::fill_pooled;
 
     let generate = |biome: &str| -> (Vec<VoxelId>, Vec<u8>) {
         let (registry, ids) = overworld_biome_registry();
@@ -479,10 +479,11 @@ fn a_fixed_biome_source_drives_that_biome_s_material_rules() {
             BiomeSource::Fixed { biome: fixed },
         );
 
-        let mut scratch = GenerationScratch::default();
+        let mut scratch = TerrainScratch::default();
         let mut cells = AquiferCells::default();
         let snapshot = fill_pooled(
-            &ctx,
+            &ctx.terrain,
+            ctx.structures.as_deref(),
             ColumnPos::new(3, -7),
             plan_alone(&ctx, ColumnPos::new(3, -7)),
             None,

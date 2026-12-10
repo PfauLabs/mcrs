@@ -6,21 +6,20 @@ use mcrs_engine_link::{Step, TaskEnd, TaskOutcome};
 use mcrs_minecraft_engine_columns::{GenerationAnswer, GenerationOutcome};
 use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
 use mcrs_minecraft_worldgen_density::program::Workspace;
-use mcrs_minecraft_worldgen_generator::GenerationScratch;
-use mcrs_minecraft_worldgen_generator::cover_fill_group;
-use mcrs_minecraft_worldgen_generator::generation_planner::{ColumnPlan, PlanJob};
-use mcrs_minecraft_worldgen_generator::modern_carvers::ColumnSpan;
-use mcrs_minecraft_worldgen_generator::stages::{
-    FillContext, fill_group_climate, fill_pooled, merge_column, run_region,
-};
+use mcrs_minecraft_worldgen_generator::stages::{FillContext, merge_column, run_region};
 use mcrs_minecraft_worldgen_staging::{Stage, StagingStore};
+use mcrs_minecraft_worldgen_terrain::ColumnSpan;
+use mcrs_minecraft_worldgen_terrain::TerrainScratch;
+use mcrs_minecraft_worldgen_terrain::cover_fill_group;
+use mcrs_minecraft_worldgen_terrain::{ColumnPlan, PlanJob};
+use mcrs_minecraft_worldgen_terrain::{fill_group_climate, fill_pooled};
 use mcrs_voxel::ColumnPos;
 use tracing::{error, trace};
 
 use crate::generation_input::GenerationInput;
 use crate::generation_stage::{
-    FILL_GROUP_SHIFT, GenerationStage, InFlightStage, StageOutput, StageResult, fill_group,
-    fill_group_span, ladder_reach, top_of_ladder,
+    FILL_GROUP_SHIFT, GenerationStage, InFlightStage, StageOutput, StageResult, StageScratch,
+    fill_group, fill_group_span, ladder_reach, top_of_ladder,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -169,7 +168,7 @@ impl GenerationStage {
     }
 
     fn prefetch_plans(&mut self, ctx: &FillContext, jobs: &mut Vec<PlanJob>) {
-        let Some(inputs) = ctx.plan_inputs() else {
+        let Some(inputs) = ctx.terrain.plan_inputs(ctx.structures.as_deref()) else {
             return;
         };
         let reach = self.fill_reach();
@@ -200,7 +199,7 @@ impl GenerationStage {
         let ticket = job.ticket();
         let ctx = ctx.clone();
         let task = self.pool.spawn(async move {
-            if let Some(inputs) = ctx.plan_inputs() {
+            if let Some(inputs) = ctx.terrain.plan_inputs(ctx.structures.as_deref()) {
                 let planned = job.run(&inputs, &mut Workspace::new());
                 end.finish(StageOutput {
                     result: StageResult::Planned(planned),
@@ -218,7 +217,7 @@ impl GenerationStage {
         col: ColumnPos,
         jobs: &mut Vec<PlanJob>,
     ) -> Option<ColumnPlan> {
-        match ctx.plan_inputs() {
+        match ctx.terrain.plan_inputs(ctx.structures.as_deref()) {
             Some(inputs) => self.planner.fill(&inputs, col, fill_group_span(col), jobs),
             None => Some(ColumnPlan::default()),
         }
@@ -263,14 +262,15 @@ impl GenerationStage {
                         let rest = rest.take_while(|next| next.group == fill.group);
                         iter::once(fill.col).chain(rest.map(|next| next.col))
                     };
-                    climate = fill_group_climate(&ctx, group());
+                    climate = fill_group_climate(&ctx.terrain, group());
                     cells = AquiferCells::default();
-                    if let Some(terrain) = ctx.terrain.as_deref() {
+                    if let Some(terrain) = ctx.terrain.terrain.as_deref() {
                         cover_fill_group(terrain, group(), &mut cells);
                     }
                 }
                 if let Some(snapshot) = fill_pooled(
-                    &ctx,
+                    &ctx.terrain,
+                    ctx.structures.as_deref(),
                     fill.col,
                     fill.plan,
                     climate.as_ref(),
@@ -280,7 +280,11 @@ impl GenerationStage {
                     let last = fills.len() == 0;
                     fill.end.finish(StageOutput {
                         result: StageResult::Filled(Box::new(snapshot)),
-                        scratch: if last { scratch.take() } else { None },
+                        scratch: if last {
+                            scratch.take().map(StageScratch::Fill)
+                        } else {
+                            None
+                        },
                     });
                 }
             }
@@ -292,7 +296,7 @@ impl GenerationStage {
         }
     }
 
-    fn warmest_fill_scratch(&mut self, fills: &[GroupFill]) -> GenerationScratch {
+    fn warmest_fill_scratch(&mut self, fills: &[GroupFill]) -> TerrainScratch {
         let columns = || fills.iter().map(|fill| fill.col);
         let warmest = self
             .fill_scratches
@@ -459,7 +463,10 @@ impl GenerationStage {
                     self.fail(v);
                     return;
                 };
-                let starts = match (ctx.plan_inputs(), ctx.structure_steps(rung)) {
+                let starts = match (
+                    ctx.terrain.plan_inputs(ctx.structures.as_deref()),
+                    ctx.structure_steps(rung),
+                ) {
                     (Some(inputs), Some(steps)) => {
                         if let Some(starts) =
                             self.planner.starts(&inputs, v, &steps, &mut batch.jobs)
@@ -478,7 +485,7 @@ impl GenerationStage {
                     let deltas = run_region(&ctx, &region, rung, &starts, &mut scratch);
                     StageOutput {
                         result: StageResult::Ran(rung, deltas),
-                        scratch: Some(scratch),
+                        scratch: Some(StageScratch::Run(scratch)),
                     }
                 });
             }
@@ -498,7 +505,7 @@ impl GenerationStage {
                     return;
                 }
                 self.store.release_base(v, rung);
-                let predicates = ctx.predicates.clone();
+                let predicates = ctx.terrain.predicates.clone();
                 let world = ctx.world.clone();
                 self.spawn(step, v, Stage::Merging(rung as u8), async move {
                     let merged = merge_column(

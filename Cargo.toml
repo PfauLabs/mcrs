@@ -415,6 +415,7 @@ mcrs_minecraft_worldgen_staging = { path = "crates/rules/worldgen/mcrs_minecraft
 mcrs_minecraft_worldgen_carver = { path = "crates/data/worldgen/mcrs_minecraft_worldgen_carver", default-features = false }
 mcrs_minecraft_worldgen_structure = { path = "crates/data/worldgen/mcrs_minecraft_worldgen_structure" }
 mcrs_minecraft_worldgen_structure_place = { path = "crates/rules/worldgen/mcrs_minecraft_worldgen_structure_place" }
+mcrs_minecraft_worldgen_terrain = { path = "crates/rules/worldgen/mcrs_minecraft_worldgen_terrain" }
 mcrs_minecraft_worldgen_template_place = { path = "crates/rules/worldgen/mcrs_minecraft_worldgen_template_place" }
 mcrs_minecraft_random = { path = "crates/base/math/mcrs_minecraft_random" }
 mcrs_minecraft_light_engine = { path = "crates/rules/world/mcrs_minecraft_light_engine", default-features = false }
@@ -651,6 +652,10 @@ opt-level = 3
 codegen-backend = "llvm"
 
 [profile.dev.package."mcrs_minecraft_worldgen_staging"]
+opt-level = 3
+codegen-backend = "llvm"
+
+[profile.dev.package."mcrs_minecraft_worldgen_terrain"]
 opt-level = 3
 codegen-backend = "llvm"
 

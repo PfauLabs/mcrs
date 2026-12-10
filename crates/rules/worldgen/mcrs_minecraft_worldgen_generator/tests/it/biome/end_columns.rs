@@ -8,15 +8,16 @@ use mcrs_voxel::ColumnPos;
 use mcrs_minecraft_registry_fixtures::block_tags;
 use mcrs_minecraft_registry_fixtures::blocks;
 use mcrs_minecraft_worldgen_generator::generate_area;
-use mcrs_minecraft_worldgen_generator::modern_carvers::ModernCarverBlockIds;
-use mcrs_minecraft_worldgen_generator::stages::{
-    ColumnGenerator, ColumnProgram, FillContext, dimension_y_sections,
-};
-use mcrs_minecraft_worldgen_generator::{ColumnBiomes, SurfaceStates};
+use mcrs_minecraft_worldgen_generator::stages::FillContext;
 use mcrs_minecraft_worldgen_generator_fixtures::feature_programs::build_program;
 use mcrs_minecraft_worldgen_generator_fixtures::feature_programs::corpus_features;
 use mcrs_minecraft_worldgen_generator_fixtures::trees::tree_tables;
 use mcrs_minecraft_worldgen_seed_map::EndBiomes;
+use mcrs_minecraft_worldgen_terrain::ModernCarverBlockIds;
+use mcrs_minecraft_worldgen_terrain::{ColumnBiomes, SurfaceStates};
+use mcrs_minecraft_worldgen_terrain::{
+    ColumnGenerator, ColumnProgram, TerrainContext, dimension_y_sections,
+};
 
 #[test]
 fn the_end_spikes_stand_around_the_origin() {
@@ -46,33 +47,35 @@ fn the_end_spikes_stand_around_the_origin() {
     let program = build_program(&tables, corpus_features(), &registry, seed as i64);
     let source = BiomeSource::TheEnd;
     let ctx = FillContext {
-        blocks: blocks().0.clone(),
-        biome: Some(Arc::new(source.clone())),
-        predicates: heightmap_predicates(blocks(), block_tags().unwrap()),
-        program: ColumnProgram {
-            generator: ColumnGenerator::Modern {
-                surface: Some((
-                    mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::surface_ids_over(
-                        &registry,
-                    ),
-                    SurfaceStates::new(&blocks().0),
-                )),
-                carver_blocks: Arc::new(ModernCarverBlockIds::resolve(
-                    mcrs_minecraft_registry_fixtures::corpus(),
-                    [],
-                )),
+        terrain: TerrainContext {
+            blocks: blocks().0.clone(),
+            biome: Some(Arc::new(source.clone())),
+            predicates: heightmap_predicates(blocks(), block_tags().unwrap()),
+            program: ColumnProgram {
+                generator: ColumnGenerator::Modern {
+                    surface: Some((
+                        mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::surface_ids_over(
+                            &registry,
+                        ),
+                        SurfaceStates::new(&blocks().0),
+                    )),
+                    carver_blocks: Arc::new(ModernCarverBlockIds::resolve(
+                        mcrs_minecraft_registry_fixtures::corpus(),
+                        [],
+                    )),
+                },
+                biomes: ColumnBiomes::new(Some(&source), None, Some(end)).unwrap(),
+                carvers: None,
             },
-            biomes: ColumnBiomes::new(Some(&source), None, Some(end)).unwrap(),
-            carvers: None,
-            features: Some(Arc::new(program)),
+            terrain: Some(terrain),
+            material: Some(Arc::new(material)),
+            y_sections,
         },
-        terrain: Some(terrain),
-        material: Some(Arc::new(material)),
-        y_sections,
         structures: None,
         world: Some(Arc::clone(
             mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::world_states(),
         )),
+        features: Some(Arc::new(program)),
     };
     let obsidian = VoxelId::from(
         blocks()

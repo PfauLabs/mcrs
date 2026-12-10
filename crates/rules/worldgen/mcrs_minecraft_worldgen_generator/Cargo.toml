@@ -53,6 +53,7 @@ mcrs_minecraft_worldgen_structure_place.workspace = true
 mcrs_minecraft_worldgen_surface.workspace = true
 mcrs_minecraft_worldgen_key.workspace = true
 mcrs_minecraft_worldgen_seed_map.workspace = true
+mcrs_minecraft_worldgen_terrain.workspace = true
 rustc-hash.workspace = true
 serde.workspace = true
 thiserror.workspace = true
@@ -78,9 +79,9 @@ mcrs_minecraft_nbt_serde.workspace = true
 
 [features]
 default = ["jit"]
-jit = ["mcrs_minecraft_worldgen_density_router/jit"]
+jit = ["mcrs_minecraft_worldgen_terrain/jit"]
 bevy = ["dep:bevy_ecs", "mcrs_minecraft_heightmap/bevy"]
-telemetry-tracy = []
+telemetry-tracy = ["mcrs_minecraft_worldgen_terrain/telemetry-tracy"]
 
 [[bench]]
 name = "beta_chunks"

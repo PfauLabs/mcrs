@@ -1,7 +1,7 @@
 use mcrs_minecraft_worldgen_corpus_fixtures::beta_surface::build_beta_biome_source;
-use mcrs_minecraft_worldgen_generator::ColumnBiomes;
+use mcrs_minecraft_worldgen_terrain::ColumnBiomes;
 
-use mcrs_minecraft_worldgen_generator::ColumnCaches;
+use mcrs_minecraft_worldgen_terrain::ColumnCaches;
 
 use mcrs_voxel::LocalPos;
 
@@ -13,7 +13,7 @@ use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 
 use mcrs_minecraft_worldgen_corpus_fixtures::support::build_beta_router;
 
-use mcrs_minecraft_worldgen_generator::{apply_beta_surface, generate_column};
+use mcrs_minecraft_worldgen_terrain::{apply_beta_surface, generate_column};
 
 type GeneratedSections = Vec<
     Option<(
@@ -42,7 +42,7 @@ fn beta_surface_bedrock_matches_back2beta_oracle() {
         &mut ColumnCaches::default(),
     );
 
-    let mut rng = mcrs_minecraft_worldgen_generator::beta_surface_rng(chunk_x, chunk_z);
+    let mut rng = mcrs_minecraft_worldgen_terrain::beta_surface_rng(chunk_x, chunk_z);
     let mut column = ColumnBlocks::from_sections(&sections, &y_sections);
     apply_beta_surface(
         &mut column,

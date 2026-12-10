@@ -39,6 +39,7 @@ mcrs_minecraft_worldgen_density_router.workspace = true
 mcrs_minecraft_worldgen_density_function = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_worldgen_feature.workspace = true
 mcrs_minecraft_worldgen_generator = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_worldgen_terrain.workspace = true
 mcrs_minecraft_worldgen_seed_map = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_worldgen_structure.workspace = true
 bevy_app.workspace = true
@@ -81,5 +82,5 @@ serde_json.workspace = true
 
 [features]
 default = ["jit"]
-jit = ["mcrs_minecraft_worldgen_generator/jit"]
-telemetry-tracy = ["mcrs_minecraft_worldgen_generator/telemetry-tracy"]
+jit = ["mcrs_minecraft_worldgen_generator/jit", "mcrs_minecraft_worldgen_terrain/jit"]
+telemetry-tracy = ["mcrs_minecraft_worldgen_generator/telemetry-tracy", "mcrs_minecraft_worldgen_terrain/telemetry-tracy"]

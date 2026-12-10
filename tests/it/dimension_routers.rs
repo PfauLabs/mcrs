@@ -105,6 +105,7 @@ fn every_noise_dimension_reaches_its_sub_app_with_a_router() {
             continue;
         };
         let held = context
+            .terrain
             .biome
             .as_ref()
             .unwrap_or_else(|| panic!("{dimension} reached its sub-app with no biome source"));

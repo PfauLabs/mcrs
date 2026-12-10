@@ -15,6 +15,9 @@ use mcrs_minecraft_worldgen_generator::dimension_plan::DimensionPlan;
 use mcrs_minecraft_worldgen_generator::plan_error::PlanError;
 use mcrs_minecraft_worldgen_generator::template_names::named_templates;
 use mcrs_minecraft_worldgen_generator::world_tables::{MissingTable, WorldTables, WorldgenInputs};
+use mcrs_minecraft_worldgen_terrain::{
+    MissingTerrainTable, TerrainInputs, TerrainPlanError, TerrainTables,
+};
 use tracing::{error, warn};
 
 use crate::template_asset::TemplateAsset;
@@ -59,7 +62,6 @@ pub(crate) fn build_dimension_plans(
         registries: &registries,
         blocks: &blocks,
         templates,
-        predicates: predicates.0.clone(),
     }) {
         Ok(tables) => tables,
         Err(error) => {
@@ -68,6 +70,10 @@ pub(crate) fn build_dimension_plans(
             return;
         }
     };
+    let terrain_tables = TerrainTables::build(&registries, predicates.0.clone());
+    for missing in terrain_tables.missing() {
+        log_missing_terrain(missing);
+    }
     for missing in tables.missing() {
         log_missing(missing);
     }
@@ -84,15 +90,14 @@ pub(crate) fn build_dimension_plans(
         }
         let build = *next_build;
         *next_build = build.next();
-        match DimensionPlan::build(
-            &tables,
-            &registries,
-            &blocks,
-            seed.0,
+        let inputs = TerrainInputs {
+            tables: &terrain_tables,
+            registries: &registries,
+            blocks: &blocks,
+            seed: seed.0,
             build,
-            dimension,
-            generator,
-        ) {
+        };
+        match DimensionPlan::build(&inputs, &tables, dimension, generator) {
             Ok(plan) => {
                 plans.0.insert(dimension.clone(), plan);
             }
@@ -107,20 +112,26 @@ pub(crate) fn build_dimension_plans(
     commands.insert_resource(plans);
 }
 
-fn log_missing(missing: &MissingTable) {
+fn log_missing_terrain(missing: &MissingTerrainTable) {
     match missing {
-        MissingTable::Carvers => error!(
+        MissingTerrainTable::Carvers => error!(
             "the registries declare no carver registry with its tags or no biome registry; no dimension gets a carver table"
         ),
-        MissingTable::PresetTables(diagnostics) => error!(
+        MissingTerrainTable::PresetTables(diagnostics) => error!(
             %diagnostics,
             "no multi-noise preset table; a preset dimension gets no carver table"
         ),
+        MissingTerrainTable::NoiseSettings => error!(
+            "the registries declare no noise settings registry; no dimension gets a noise router"
+        ),
+        other => error!(?other, "a worldgen table is missing"),
+    }
+}
+
+fn log_missing(missing: &MissingTable) {
+    match missing {
         MissingTable::Structures => error!(
             "the registries declare no structure set, structure, template pool or biome registry; no dimension gets structures"
-        ),
-        MissingTable::NoiseSettings => error!(
-            "the registries declare no noise settings registry; no dimension gets a noise router"
         ),
         MissingTable::Features => error!(
             "the registries declare no feature, placed feature, processor list, block state provider or biome registry; no dimension gets a feature program"
@@ -131,15 +142,15 @@ fn log_missing(missing: &MissingTable) {
 
 fn log_unplanned(dimension: &ResourceLocationBuf, error: &PlanError) {
     match error {
-        PlanError::MissingNames(diagnostics) => {
+        PlanError::Terrain(TerrainPlanError::MissingNames(diagnostics)) => {
             error!(%dimension, %diagnostics, "the registries lack a name worldgen needs; it will generate nothing");
             return;
         }
-        PlanError::UnknownNoiseSettings { settings } => error!(
+        PlanError::Terrain(TerrainPlanError::UnknownNoiseSettings { settings }) => error!(
             %dimension, id = ?settings,
             "the dimension names noise settings the registry does not number"
         ),
-        PlanError::RouterCompile(error) => error!(
+        PlanError::Terrain(TerrainPlanError::RouterCompile(error)) => error!(
             %dimension, %error,
             "the noise settings did not compile; this dimension will generate nothing"
         ),

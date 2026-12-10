@@ -1,6 +1,6 @@
 use mcrs_minecraft_resource::rl;
 use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
-use mcrs_minecraft_worldgen_generator::GenerationScratch;
+use mcrs_minecraft_worldgen_terrain::TerrainScratch;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -18,19 +18,20 @@ use mcrs_minecraft_registry_fixtures::corpus;
 use mcrs_minecraft_worldgen_corpus_fixtures::beta_surface::build_beta_biome_source;
 use mcrs_minecraft_worldgen_corpus_fixtures::support::build_settings_router;
 use mcrs_minecraft_worldgen_corpus_fixtures::support::carvers_of;
-use mcrs_minecraft_worldgen_generator::generation_planner::{
-    ColumnCarving, ColumnPlan, GenerationPlanner, PlanCarving, PlanInputs, PlanJob, PlanKey,
-};
-use mcrs_minecraft_worldgen_generator::modern_carvers::{
-    CarverBiomeTable, ColumnSpan, ModernCarverBlockIds, carve_sources, whole_climate_space,
-};
-use mcrs_minecraft_worldgen_generator::stages::{ColumnGenerator, FillContext, fill_pooled};
+use mcrs_minecraft_worldgen_generator::stages::FillContext;
 use mcrs_minecraft_worldgen_generator_fixtures::column_plans::plan_alone;
 use mcrs_minecraft_worldgen_generator_fixtures::surface::fill_context;
 use mcrs_minecraft_worldgen_generator_fixtures::surface::overworld_biome_registry;
 use mcrs_minecraft_worldgen_generator_fixtures::surface::overworld_material_router;
 use mcrs_minecraft_worldgen_seed_map::extent;
 use mcrs_minecraft_worldgen_staging::ColumnBlocks;
+use mcrs_minecraft_worldgen_terrain::{
+    CarverBiomeTable, ColumnSpan, ModernCarverBlockIds, carve_sources, whole_climate_space,
+};
+use mcrs_minecraft_worldgen_terrain::{
+    ColumnCarving, ColumnPlan, GenerationPlanner, PlanCarving, PlanInputs, PlanJob, PlanKey,
+};
+use mcrs_minecraft_worldgen_terrain::{ColumnGenerator, fill_pooled};
 
 fn table(preset: Preset, width: i32) -> CarverBiomeTable {
     CarverBiomeTable::from_climate(preset.parameter_list(), |biome| carvers_of(biome).unwrap())
@@ -308,7 +309,7 @@ fn retain_drops_the_regions_no_wanted_column_reaches(router: &NoiseRouter) {
     );
     let keys: Vec<_> = jobs
         .iter()
-        .map(mcrs_minecraft_worldgen_generator::generation_planner::PlanJob::key)
+        .map(mcrs_minecraft_worldgen_terrain::PlanJob::key)
         .collect();
     assert_eq!(
         keys,
@@ -432,17 +433,18 @@ fn overworld_context(seed: u64) -> FillContext {
     ));
     let mut context = fill_context(terrain, material, registry, source);
     let bedrock = corpus().id_of("minecraft:bedrock").unwrap();
-    if let ColumnGenerator::Modern { carver_blocks, .. } = &mut context.program.generator {
+    if let ColumnGenerator::Modern { carver_blocks, .. } = &mut context.terrain.program.generator {
         *carver_blocks = Arc::new(ModernCarverBlockIds::resolve(corpus(), [bedrock]));
     }
     context
 }
 
 fn fill(context: &FillContext, (x, z): (i32, i32), plan: ColumnPlan) -> (ColumnBlocks, Vec<u16>) {
-    let mut scratch = GenerationScratch::default();
+    let mut scratch = TerrainScratch::default();
     let mut cells = AquiferCells::default();
     let snapshot = fill_pooled(
-        context,
+        &context.terrain,
+        context.structures.as_deref(),
         ColumnPos::new(x, z),
         plan,
         None,
@@ -466,7 +468,10 @@ fn generate(
     order: &[(i32, i32)],
     threads: usize,
 ) -> HashMap<(i32, i32), Vec<u16>> {
-    let inputs = context.plan_inputs().expect("the context carves");
+    let inputs = context
+        .terrain
+        .plan_inputs(context.structures.as_deref())
+        .expect("the context carves");
     let mut planner = GenerationPlanner::default();
     let mut ws = Workspace::new();
     let mut plans: Vec<_> = order
@@ -544,10 +549,10 @@ fn assert_blocks_independent_of_region_order_and_cache(
 
     let mut context = overworld_context(seed);
     if !surfaced {
-        context.material = None;
+        context.terrain.material = None;
     }
     let with = |context: &mut FillContext, width| {
-        context.program.carvers = Some(Arc::new(table(Preset::Overworld, width)));
+        context.terrain.program.carvers = Some(Arc::new(table(Preset::Overworld, width)));
     };
 
     with(&mut context, 1);
@@ -591,9 +596,15 @@ fn wet_border_pairs(
     context: &FillContext,
     filled: &HashMap<(i32, i32), ColumnBlocks>,
 ) -> Vec<Pair> {
-    let router = &context.terrain.as_deref().expect("a noise context").router;
+    let router = &context
+        .terrain
+        .terrain
+        .as_deref()
+        .expect("a noise context")
+        .router;
     let height = extent(router);
     let table = context
+        .terrain
         .program
         .carvers
         .as_ref()
@@ -654,7 +665,7 @@ fn assert_blocks_independent_of_width(
 ) {
     let columns = square(origin, origin, side);
     let mut context = overworld_context(seed);
-    context.program.carvers = Some(Arc::new(table(Preset::Overworld, 1)));
+    context.terrain.program.carvers = Some(Arc::new(table(Preset::Overworld, 1)));
 
     let (buffers, expected): (HashMap<_, _>, HashMap<_, _>) = columns
         .iter()
@@ -682,10 +693,20 @@ fn assert_blocks_independent_of_width(
             origin + side
         );
 
-        context.program.carvers = Some(Arc::new(table(Preset::Overworld, width)));
+        context.terrain.program.carvers = Some(Arc::new(table(Preset::Overworld, width)));
 
-        let router = &context.terrain.as_deref().expect("a noise context").router;
-        let regional = context.program.carvers.as_ref().expect("a carver table");
+        let router = &context
+            .terrain
+            .terrain
+            .as_deref()
+            .expect("a noise context")
+            .router;
+        let regional = context
+            .terrain
+            .program
+            .carvers
+            .as_ref()
+            .expect("a carver table");
         let alone = table(Preset::Overworld, 1);
         let height = extent(router);
         let mut planner = GenerationPlanner::default();

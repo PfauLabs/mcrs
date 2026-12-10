@@ -13,9 +13,10 @@ use mcrs_voxel::ColumnPos;
 
 use mcrs_minecraft_worldgen_generator::feature_program::FeatureProgram;
 use mcrs_minecraft_worldgen_generator::features::FeatureTables;
-use mcrs_minecraft_worldgen_generator::stages::{ColumnRegion, FillContext, dimension_y_sections};
+use mcrs_minecraft_worldgen_generator::stages::{ColumnRegion, FillContext};
 use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 use mcrs_minecraft_worldgen_staging::RegionSnapshots;
+use mcrs_minecraft_worldgen_terrain::dimension_y_sections;
 
 use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_registry_fixtures::biome_registry;
@@ -115,9 +116,7 @@ fn run_tables(tables: FeatureTables, center: ColumnPos) -> Vec<(ColumnPos, Vec<(
     let registry = biome_registry(&[BIOME]).unwrap();
     let program = Arc::new(program_of(&tables, &registry));
     let ctx = FillContext {
-        program: mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::modern_program(Some(
-            Arc::clone(&program),
-        )),
+        features: Some(Arc::clone(&program)),
         world: Some(Arc::clone(
             mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::world_states(),
         )),

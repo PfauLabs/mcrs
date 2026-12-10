@@ -17,9 +17,9 @@ use mcrs_minecraft_worldgen_staging::{
 
 pub fn surface_ids_over(
     registries: &Registries,
-) -> std::sync::Arc<mcrs_minecraft_worldgen_generator::SurfaceIds> {
+) -> std::sync::Arc<mcrs_minecraft_worldgen_terrain::SurfaceIds> {
     let mut diagnostics = mcrs_minecraft_registries::Diagnostics::default();
-    let ids = mcrs_minecraft_worldgen_generator::SurfaceIds::resolve(registries, &mut diagnostics)
+    let ids = mcrs_minecraft_worldgen_terrain::SurfaceIds::resolve(registries, &mut diagnostics)
         .unwrap_or_else(|| panic!("the registries hold the surface biomes: {diagnostics}"));
     std::sync::Arc::new(ids)
 }
@@ -38,38 +38,38 @@ pub fn fill_context_with(
 ) -> mcrs_minecraft_worldgen_generator::stages::FillContext {
     let terrain = terrain.into();
     mcrs_minecraft_worldgen_generator::stages::FillContext {
-        world: features.as_ref().map(|_| Arc::clone(world_states())),
-        y_sections: mcrs_minecraft_worldgen_generator::stages::dimension_y_sections(
-            &terrain.router,
-            -64,
-            24,
-        ),
-        terrain: Some(terrain),
-        material: None,
-        blocks: blocks().0.clone(),
-        biome: None,
-        predicates: mcrs_minecraft_heightmap::heightmap_predicates(blocks(), block_tags().unwrap()),
-        program: modern_program(features),
+        terrain: mcrs_minecraft_worldgen_terrain::TerrainContext {
+            y_sections: mcrs_minecraft_worldgen_terrain::dimension_y_sections(
+                &terrain.router,
+                -64,
+                24,
+            ),
+            terrain: Some(terrain),
+            material: None,
+            blocks: blocks().0.clone(),
+            biome: None,
+            predicates: mcrs_minecraft_heightmap::heightmap_predicates(
+                blocks(),
+                block_tags().unwrap(),
+            ),
+            program: modern_program(),
+        },
         structures: None,
+        world: features.as_ref().map(|_| Arc::clone(world_states())),
+        features,
     }
 }
 
-pub fn modern_program(
-    features: Option<Arc<mcrs_minecraft_worldgen_generator::feature_program::FeatureProgram>>,
-) -> mcrs_minecraft_worldgen_generator::stages::ColumnProgram {
-    mcrs_minecraft_worldgen_generator::stages::ColumnProgram {
-        generator: mcrs_minecraft_worldgen_generator::stages::ColumnGenerator::Modern {
+pub fn modern_program() -> mcrs_minecraft_worldgen_terrain::ColumnProgram {
+    mcrs_minecraft_worldgen_terrain::ColumnProgram {
+        generator: mcrs_minecraft_worldgen_terrain::ColumnGenerator::Modern {
             surface: None,
             carver_blocks: Arc::new(
-                mcrs_minecraft_worldgen_generator::modern_carvers::ModernCarverBlockIds::resolve(
-                    &blocks().0,
-                    [],
-                ),
+                mcrs_minecraft_worldgen_terrain::ModernCarverBlockIds::resolve(&blocks().0, []),
             ),
         },
-        biomes: mcrs_minecraft_worldgen_generator::ColumnBiomes::None,
+        biomes: mcrs_minecraft_worldgen_terrain::ColumnBiomes::None,
         carvers: None,
-        features,
     }
 }
 
@@ -82,18 +82,16 @@ pub fn parameter_lists() -> &'static mcrs_minecraft_biome::parameter_list::Param
     })
 }
 
-pub fn preset_tables()
--> &'static mcrs_minecraft_worldgen_generator::preset_biome_tables::PresetBiomeTables {
-    static TABLES: LazyLock<
-        mcrs_minecraft_worldgen_generator::preset_biome_tables::PresetBiomeTables,
-    > = LazyLock::new(|| {
-        let mut diagnostics = mcrs_minecraft_registries::Diagnostics::default();
-        mcrs_minecraft_worldgen_generator::preset_biome_tables::PresetBiomeTables::resolve(
-            test_registries(),
-            &mut diagnostics,
-        )
-        .unwrap_or_else(|| panic!("the corpus holds every preset biome: {diagnostics}"))
-    });
+pub fn preset_tables() -> &'static mcrs_minecraft_worldgen_terrain::PresetBiomeTables {
+    static TABLES: LazyLock<mcrs_minecraft_worldgen_terrain::PresetBiomeTables> =
+        LazyLock::new(|| {
+            let mut diagnostics = mcrs_minecraft_registries::Diagnostics::default();
+            mcrs_minecraft_worldgen_terrain::PresetBiomeTables::resolve(
+                test_registries(),
+                &mut diagnostics,
+            )
+            .unwrap_or_else(|| panic!("the corpus holds every preset biome: {diagnostics}"))
+        });
     &TABLES
 }
 
@@ -156,8 +154,8 @@ pub fn region_of(
 
 pub fn beta_carver_table(
     source: &mcrs_minecraft_biome::source::BiomeSource,
-) -> mcrs_minecraft_worldgen_generator::modern_carvers::CarverBiomeTable {
-    mcrs_minecraft_worldgen_generator::modern_carvers::CarverBiomeTable::beta(source, |_| {
+) -> mcrs_minecraft_worldgen_terrain::CarverBiomeTable {
+    mcrs_minecraft_worldgen_terrain::CarverBiomeTable::beta(source, |_| {
         Arc::from([mcrs_minecraft_worldgen_carver::config::CarverConfig::BetaCave])
     })
     .expect("a Beta biome source")

@@ -20,7 +20,8 @@ use mcrs_minecraft_worldgen_generator::feature_program::FeatureProgram;
 
 use mcrs_minecraft_worldgen_generator::generator::{Generator, decoration_seed};
 
-use mcrs_minecraft_worldgen_generator::stages::{ColumnRegion, FillContext, dimension_y_sections};
+use mcrs_minecraft_worldgen_generator::stages::{ColumnRegion, FillContext};
+use mcrs_minecraft_worldgen_terrain::dimension_y_sections;
 
 use mcrs_minecraft_worldgen_staging::{FilledSnapshot, RegionSnapshots, region_column};
 
@@ -98,6 +99,7 @@ fn veins_of(
     let origin = BlockPos::new(
         col.x * 16,
         ctx.terrain
+            .terrain
             .as_deref()
             .expect("a noise context")
             .router
@@ -107,6 +109,7 @@ fn veins_of(
     );
     let seed = decoration_seed(
         ctx.terrain
+            .terrain
             .as_deref()
             .expect("a noise context")
             .router

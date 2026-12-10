@@ -13,7 +13,7 @@ use mcrs_minecraft_structure_piece::piece::SavedPiece;
 use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
 use mcrs_minecraft_worldgen_generator::GenerationScratch;
 use mcrs_minecraft_worldgen_generator::generate_area;
-use mcrs_minecraft_worldgen_generator::stages::{fill_pooled, run_region};
+use mcrs_minecraft_worldgen_generator::stages::run_region;
 use mcrs_minecraft_worldgen_generator_fixtures::column_plans::{plan_alone, starts_alone};
 use mcrs_minecraft_worldgen_generator_fixtures::ladder::{
     Column, Consumer, Dimension, Region, decode, fill_context, region_columns,
@@ -24,6 +24,7 @@ use mcrs_minecraft_worldgen_generator_fixtures::surface::{
 use mcrs_minecraft_worldgen_key::registry_keys::Biome;
 use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 use mcrs_minecraft_worldgen_staging::{FilledSnapshot, RegionSnapshots, Stage, region_column};
+use mcrs_minecraft_worldgen_terrain::{TerrainScratch, fill_pooled};
 use mcrs_voxel::ColumnPos;
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
@@ -150,7 +151,7 @@ fn force_eviction(
 }
 
 fn run_parallel(dim: &Dimension, wanted: &[ColumnPos], drive: Drive) -> (Region, usize) {
-    let y_sections = &dim.ctx.y_sections;
+    let y_sections = &dim.ctx.terrain.y_sections;
     let mut stage = GenerationStage::new(
         SchedulerConfig {
             max_in_flight: drive.in_flight,
@@ -401,10 +402,12 @@ fn run_writes(dim: &Dimension, wanted: &[ColumnPos]) -> (usize, usize) {
     let ctx = &dim.ctx;
     let mut filled: BTreeMap<ColumnPos, Arc<FilledSnapshot>> = BTreeMap::new();
     let mut scratch = GenerationScratch::default();
-    let fill = |col: ColumnPos, scratch: &mut GenerationScratch| {
+    let mut fill_scratch = TerrainScratch::default();
+    let fill = |col: ColumnPos, scratch: &mut TerrainScratch| {
         Arc::new(
             fill_pooled(
-                ctx,
+                &ctx.terrain,
+                ctx.structures.as_deref(),
                 col,
                 plan_alone(ctx, col),
                 None,
@@ -420,7 +423,7 @@ fn run_writes(dim: &Dimension, wanted: &[ColumnPos]) -> (usize, usize) {
             let at = region_column(col, slot);
             filled
                 .entry(at)
-                .or_insert_with(|| fill(at, &mut scratch))
+                .or_insert_with(|| fill(at, &mut fill_scratch))
                 .clone()
         });
         for rung in 0..ctx.rungs() {
@@ -529,7 +532,7 @@ const MANSION: Consumer = Consumer::Structure {
 
 fn assert_region_agrees(consumer: Consumer, radius: i32, drives: &[Drive]) {
     let dim = fill_context(consumer);
-    let y_sections = &dim.ctx.y_sections;
+    let y_sections = &dim.ctx.terrain.y_sections;
     let wanted: Vec<ColumnPos> = region_columns(radius)
         .into_iter()
         .map(|col| ColumnPos::new(col.x + dim.centre.x, col.z + dim.centre.z))
@@ -632,12 +635,12 @@ fn the_ladder_generates_the_column_the_fill_produced() {
 
 fn the_ladder_generates_the_filled_column(placement: Placement) {
     use mcrs_minecraft_worldgen_corpus_fixtures::support::build_beta_router;
-    use mcrs_minecraft_worldgen_generator::stages::fill_pooled;
     use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::bare_fill_context;
+    use mcrs_minecraft_worldgen_terrain::fill_pooled;
 
     let col = ColumnPos::new(1, -2);
     let ctx = bare_fill_context(Arc::new(build_beta_router().unwrap()));
-    let y_sections = ctx.y_sections.clone();
+    let y_sections = ctx.terrain.y_sections.clone();
     let rows = all_rows(&y_sections);
     let mut link = Link::new(
         GenerationStage::new(
@@ -660,10 +663,11 @@ fn the_ladder_generates_the_filled_column(placement: Placement) {
         "{placement:?}: the ladder never generated the column"
     );
 
-    let mut scratch = GenerationScratch::default();
+    let mut scratch = TerrainScratch::default();
     let mut cells = AquiferCells::default();
     let alone = fill_pooled(
-        &ctx,
+        &ctx.terrain,
+        ctx.structures.as_deref(),
         col,
         plan_alone(&ctx, col),
         None,
@@ -704,7 +708,7 @@ fn a_fill_on_a_busy_pool_takes_the_owed_columns_of_its_square() {
                 max_dispatch_per_pass: 2,
                 num_threads,
             },
-            all_rows(&ctx.y_sections),
+            all_rows(&ctx.terrain.y_sections),
         );
         let mut end = InlineEnd::new();
         stage.receive(GenerationInput::Context(Box::new(ctx.clone())));
@@ -774,7 +778,7 @@ fn a_column_wanted_outside_every_view_after_the_views_arrived_is_generated() {
             max_dispatch_per_pass: 64,
             num_threads: 2,
         },
-        all_rows(&ctx.y_sections),
+        all_rows(&ctx.terrain.y_sections),
     );
     let mut end = InlineEnd::new();
     stage.receive(GenerationInput::Context(Box::new(ctx)));
@@ -811,7 +815,7 @@ fn a_fill_that_finishes_outside_every_view_is_not_staged() {
             max_dispatch_per_pass: 1,
             num_threads: 1,
         },
-        all_rows(&ctx.y_sections),
+        all_rows(&ctx.terrain.y_sections),
     );
     let mut end = InlineEnd::new();
     stage.receive(GenerationInput::Context(Box::new(ctx)));
@@ -853,7 +857,7 @@ fn a_column_pinned_by_a_ticket_is_generated_while_a_view_crosses_the_abandon_lin
                 max_dispatch_per_pass: 1,
                 num_threads: 1,
             },
-            all_rows(&ctx.y_sections),
+            all_rows(&ctx.terrain.y_sections),
         );
         let mut end = InlineEnd::new();
         stage.receive(GenerationInput::Context(Box::new(ctx.clone())));
@@ -922,14 +926,14 @@ fn a_column_whose_generation_keeps_failing_is_answered_and_asked_again() {
     assert!(laddered.rungs() > 0, "the neighbours of the column feed it");
     for mut ctx in [alone, laddered] {
         let rungs = ctx.rungs();
-        ctx.terrain = None;
+        ctx.terrain.terrain = None;
         let mut stage = GenerationStage::new(
             SchedulerConfig {
                 max_in_flight: 1,
                 max_dispatch_per_pass: 1,
                 num_threads: 1,
             },
-            all_rows(&ctx.y_sections),
+            all_rows(&ctx.terrain.y_sections),
         );
         let mut end = InlineEnd::new();
         stage.receive(GenerationInput::Context(Box::new(ctx)));
@@ -974,7 +978,7 @@ fn a_column_that_fails_after_a_neighbour_released_its_base_gets_an_answer() {
             max_dispatch_per_pass: 1,
             num_threads: 1,
         },
-        all_rows(&ctx.y_sections),
+        all_rows(&ctx.terrain.y_sections),
     );
     let mut end = InlineEnd::new();
     stage.receive(GenerationInput::Context(Box::new(ctx)));
@@ -1026,7 +1030,7 @@ fn a_column_that_fails_after_a_neighbour_released_its_base_gets_an_answer() {
 fn a_filled_column_lays_its_bedrock_floor() {
     use mcrs_minecraft_biome::source::BiomeSource;
 
-    use mcrs_minecraft_worldgen_generator::stages::fill_pooled;
+    use mcrs_minecraft_worldgen_terrain::fill_pooled;
 
     let (registry, ids) = overworld_biome_registry();
     let (terrain, material) = overworld_material_router(2, &ids);
@@ -1043,10 +1047,11 @@ fn a_filled_column_lays_its_bedrock_floor() {
 
     let col = ColumnPos::new(3, -7);
 
-    let mut scratch = GenerationScratch::default();
+    let mut scratch = TerrainScratch::default();
     let mut cells = AquiferCells::default();
     let snapshot = fill_pooled(
-        &ctx,
+        &ctx.terrain,
+        ctx.structures.as_deref(),
         col,
         plan_alone(&ctx, col),
         None,
@@ -1078,7 +1083,7 @@ fn a_fixed_source_stores_the_ids_the_loader_numbered_its_biomes_with() {
     use mcrs_minecraft_registries::{Named, Resolve, Resolver};
 
     use mcrs_minecraft_registry_fixtures::test_registries;
-    use mcrs_minecraft_worldgen_generator::stages::fill_pooled;
+    use mcrs_minecraft_worldgen_terrain::fill_pooled;
 
     let registries = test_registries().clone();
     let biomes = registries
@@ -1108,10 +1113,11 @@ fn a_fixed_source_stores_the_ids_the_loader_numbered_its_biomes_with() {
     .expect("a biome id the palette can store");
     let ctx = surface_fill_context(terrain, material, registries.clone(), source);
 
-    let mut scratch = GenerationScratch::default();
+    let mut scratch = TerrainScratch::default();
     let mut cells = AquiferCells::default();
     let snapshot = fill_pooled(
-        &ctx,
+        &ctx.terrain,
+        ctx.structures.as_deref(),
         ColumnPos::new(3, -7),
         plan_alone(&ctx, ColumnPos::new(3, -7)),
         None,
@@ -1195,7 +1201,10 @@ fn a_generated_mineshaft_leaves_its_cave_spider_spawner_in_a_stored_column() {
 
     let dim = fill_context(MINESHAFT);
     let mut link = Link::new(
-        GenerationStage::new(SchedulerConfig::default(), all_rows(&dim.ctx.y_sections)),
+        GenerationStage::new(
+            SchedulerConfig::default(),
+            all_rows(&dim.ctx.terrain.y_sections),
+        ),
         Placement::Inline,
     );
     link.send(GenerationInput::Context(Box::new(dim.ctx.clone())));
@@ -1225,7 +1234,10 @@ fn a_generated_mineshaft_leaves_its_cave_spider_spawner_in_a_stored_column() {
 fn generated_monument_column() -> (Dimension, GenerationAnswer) {
     let dim = fill_context(MONUMENT);
     let mut link = Link::new(
-        GenerationStage::new(SchedulerConfig::default(), all_rows(&dim.ctx.y_sections)),
+        GenerationStage::new(
+            SchedulerConfig::default(),
+            all_rows(&dim.ctx.terrain.y_sections),
+        ),
         Placement::Inline,
     );
     link.send(GenerationInput::Context(Box::new(dim.ctx.clone())));
@@ -1238,7 +1250,10 @@ fn generated_monument_column() -> (Dimension, GenerationAnswer) {
 #[test]
 fn a_column_asked_again_after_the_planner_dropped_its_start_tiles_keeps_its_structures() {
     let dim = fill_context(MONUMENT);
-    let mut stage = GenerationStage::new(SchedulerConfig::default(), all_rows(&dim.ctx.y_sections));
+    let mut stage = GenerationStage::new(
+        SchedulerConfig::default(),
+        all_rows(&dim.ctx.terrain.y_sections),
+    );
     let mut end = InlineEnd::new();
     stage.receive(GenerationInput::Context(Box::new(dim.ctx.clone())));
     let column = dim.centre;
@@ -1255,7 +1270,10 @@ fn a_column_asked_again_after_the_planner_dropped_its_start_tiles_keeps_its_stru
         let answer = answered.expect("the column was answered");
         structures.push(stored(answer).expect("the column was stored").structures);
         let ctx = stage.ctx.clone().expect("the context arrived");
-        let inputs = ctx.plan_inputs().expect("the dimension plans its columns");
+        let inputs = ctx
+            .terrain
+            .plan_inputs(ctx.structures.as_deref())
+            .expect("the dimension plans its columns");
         stage.planner.retain(&inputs, [], 0);
     }
     assert!(
@@ -1312,7 +1330,10 @@ fn a_generated_monument_start_and_references_are_saved_with_the_column(
 
     let neighbour = ColumnPos::new(start_column.x + 1, start_column.z);
     let mut link = Link::new(
-        GenerationStage::new(SchedulerConfig::default(), all_rows(&dim.ctx.y_sections)),
+        GenerationStage::new(
+            SchedulerConfig::default(),
+            all_rows(&dim.ctx.terrain.y_sections),
+        ),
         Placement::Inline,
     );
     link.send(GenerationInput::Context(Box::new(dim.ctx.clone())));
@@ -1352,7 +1373,7 @@ fn a_saved_monument_without_its_rooms_gets_the_generated_graph_from_the_seed(
     assert!(!expected.rooms.is_empty() && !expected.children.is_empty());
 
     let mut saved = without_rooms(generated);
-    let seed = dim.ctx.terrain.as_ref().unwrap().router.world_seed as i64;
+    let seed = dim.ctx.terrain.terrain.as_ref().unwrap().router.world_seed as i64;
     assert!(rebuild_rooms(&mut saved, column, seed));
     assert_eq!(monument(&saved), Some(expected));
     assert!(!rebuild_rooms(&mut saved, column, seed));
@@ -1376,7 +1397,7 @@ fn a_rebuilt_monument_marks_its_column_changed_once(
 
     let mut world = World::new();
     world.insert_resource(WorldSeed(
-        dim.ctx.terrain.as_ref().unwrap().router.world_seed as _,
+        dim.ctx.terrain.terrain.as_ref().unwrap().router.world_seed as _,
     ));
     let owner = world.spawn_empty().id();
     let section = world

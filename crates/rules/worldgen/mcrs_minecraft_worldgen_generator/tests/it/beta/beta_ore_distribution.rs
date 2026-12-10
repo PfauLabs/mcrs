@@ -107,12 +107,12 @@ fn the_region_takes_the_veins_the_box_takes() {
         mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::region_of(center, |col| {
             mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::flat_snapshot(
                 col,
-                &ctx.y_sections,
+                &ctx.terrain.y_sections,
                 |section_y| (0..8).contains(&section_y).then_some(stone),
                 None,
             )
         });
-    let mut column = ColumnBlocks::new(&ctx.y_sections);
+    let mut column = ColumnBlocks::new(&ctx.terrain.y_sections);
     column.unpack(&snapshots[4].sections);
     let mut cubes = mcrs_minecraft_worldgen_staging::RingCubes::default();
     let (_, registry) =
@@ -175,14 +175,14 @@ fn the_populate_feature_is_the_populate_step() {
         mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::region_of(center, |col| {
             mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::flat_snapshot(
                 col,
-                &ctx.y_sections,
+                &ctx.terrain.y_sections,
                 |section_y| (0..8).contains(&section_y).then_some(stone),
                 None,
             )
         });
 
     let writes = |populate: &dyn Fn(&mut ColumnRegion<'_>)| {
-        let mut column = ColumnBlocks::new(&ctx.y_sections);
+        let mut column = ColumnBlocks::new(&ctx.terrain.y_sections);
         column.unpack(&snapshots[4].sections);
         let mut cubes = mcrs_minecraft_worldgen_staging::RingCubes::default();
         let mut region = ColumnRegion::new(

@@ -7,14 +7,14 @@ use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
 use mcrs_minecraft_worldgen_aquifer::aquifer_memory::AquiferMemory;
 use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density_function::FINAL_DENSITY;
-use mcrs_minecraft_worldgen_generator::ColumnBiomes;
-use mcrs_minecraft_worldgen_generator::ColumnCaches;
+use mcrs_minecraft_worldgen_terrain::ColumnBiomes;
+use mcrs_minecraft_worldgen_terrain::ColumnCaches;
 use mcrs_voxel::ColumnPos;
 
-use mcrs_minecraft_worldgen_generator::{
+use mcrs_minecraft_worldgen_staging::ColumnBlocks;
+use mcrs_minecraft_worldgen_terrain::{
     NO_TOP, column_fluid_field, cover_fill_group, fill_column_dense_any,
 };
-use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 
 use mcrs_minecraft_worldgen_corpus_fixtures::support::build_settings_router as build_router;
 use mcrs_minecraft_worldgen_generator_fixtures::ladder::structure_dimension;
@@ -124,8 +124,8 @@ fn bearded_columns_match_the_block_by_block_fill_of_the_summed_density(radius: i
         .structures
         .as_deref()
         .expect("a structure dimension carries its index");
-    let terrain = dim.ctx.terrain.as_deref().expect("a noise context");
-    let y_sections = &dim.ctx.y_sections[..];
+    let terrain = dim.ctx.terrain.terrain.as_deref().expect("a noise context");
+    let y_sections = &dim.ctx.terrain.y_sections[..];
     let stone = terrain.router.default_block_state;
     let (mut checked, mut raised, mut carved) = (0usize, 0usize, 0usize);
 

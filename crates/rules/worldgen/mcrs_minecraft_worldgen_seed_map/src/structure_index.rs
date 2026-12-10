@@ -7,6 +7,7 @@ use std::sync::Arc;
 use glam::IVec3;
 use mcrs_minecraft_biome::biome_climate::{BiomeClimate, RAIN_TEMPERATURE, temperature};
 use mcrs_minecraft_biome::climate::TargetPoint;
+use mcrs_minecraft_biome::source::BiomeSource;
 use mcrs_minecraft_block_predicate::predicate::HeightmapName;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
@@ -50,6 +51,22 @@ pub enum BiomeLookup {
     Fixed(u16),
     TheEnd(EndBiomes),
     None,
+}
+
+impl BiomeLookup {
+    #[must_use]
+    pub fn new(
+        multi_noise: Option<&Arc<MultiNoiseBiomeTable>>,
+        biome: Option<&BiomeSource>,
+        end: EndBiomes,
+    ) -> Self {
+        match (multi_noise, biome) {
+            (Some(table), _) => BiomeLookup::MultiNoise(Arc::clone(table)),
+            (None, Some(BiomeSource::Fixed { biome })) => BiomeLookup::Fixed(biome.number()),
+            (None, Some(BiomeSource::TheEnd)) => BiomeLookup::TheEnd(end),
+            (None, _) => BiomeLookup::None,
+        }
+    }
 }
 
 pub const MAX_STRUCTURE_DISTANCE: i32 = 8;

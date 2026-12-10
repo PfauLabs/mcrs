@@ -12,13 +12,14 @@ use mcrs_minecraft_worldgen_generator::feature_program::FeatureProgram;
 
 use mcrs_minecraft_worldgen_generator::features::FeatureTables;
 
-use mcrs_minecraft_worldgen_generator::modern_carvers::ModernCarverBlockIds;
+use mcrs_minecraft_worldgen_terrain::ModernCarverBlockIds;
 
-use mcrs_minecraft_worldgen_generator::stages::{
-    ColumnGenerator, ColumnProgram, FillContext, dimension_y_sections,
+use mcrs_minecraft_worldgen_generator::stages::FillContext;
+use mcrs_minecraft_worldgen_terrain::{
+    ColumnGenerator, ColumnProgram, TerrainContext, dimension_y_sections,
 };
 
-use mcrs_minecraft_worldgen_generator::{ColumnBiomes, SurfaceStates};
+use mcrs_minecraft_worldgen_terrain::{ColumnBiomes, SurfaceStates};
 
 use mcrs_minecraft_heightmap::heightmap_predicates;
 
@@ -111,29 +112,31 @@ pub fn dimension_with(
     });
     let biomes = ColumnBiomes::new(Some(&source), None, None).unwrap();
     let ctx = FillContext {
-        blocks: blocks().0.clone(),
-        biome: Some(source),
-        predicates: heightmap_predicates(blocks(), block_tags().unwrap()),
-        program: ColumnProgram {
-            generator: ColumnGenerator::Modern {
-                surface: Some((
-                    crate::fill_contexts::surface_ids_over(&registry),
-                    SurfaceStates::new(&blocks().0),
-                )),
-                carver_blocks: Arc::new(ModernCarverBlockIds::resolve(
-                    &mcrs_minecraft_registry_fixtures::blocks().0,
-                    [],
-                )),
+        terrain: TerrainContext {
+            blocks: blocks().0.clone(),
+            biome: Some(source),
+            predicates: heightmap_predicates(blocks(), block_tags().unwrap()),
+            program: ColumnProgram {
+                generator: ColumnGenerator::Modern {
+                    surface: Some((
+                        crate::fill_contexts::surface_ids_over(&registry),
+                        SurfaceStates::new(&blocks().0),
+                    )),
+                    carver_blocks: Arc::new(ModernCarverBlockIds::resolve(
+                        &mcrs_minecraft_registry_fixtures::blocks().0,
+                        [],
+                    )),
+                },
+                biomes,
+                carvers: None,
             },
-            biomes,
-            carvers: None,
-            features: Some(Arc::new(program)),
+            terrain: Some(terrain),
+            material: Some(Arc::new(material)),
+            y_sections: y_sections.clone(),
         },
-        terrain: Some(terrain),
-        material: Some(Arc::new(material)),
-        y_sections: y_sections.clone(),
         structures: None,
         world: Some(Arc::clone(crate::fill_contexts::world_states())),
+        features: Some(Arc::new(program)),
     };
     (ctx, y_sections)
 }

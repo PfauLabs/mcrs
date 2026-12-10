@@ -39,6 +39,7 @@ mcrs_minecraft_worldgen_density_router.workspace = true
 mcrs_minecraft_worldgen_density_function.workspace = true
 mcrs_minecraft_worldgen_feature.workspace = true
 mcrs_minecraft_worldgen_generator.workspace = true
+mcrs_minecraft_worldgen_terrain.workspace = true
 mcrs_voxel.workspace = true
 png.workspace = true
 serde.workspace = true

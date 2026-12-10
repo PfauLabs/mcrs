@@ -13,10 +13,11 @@ use mcrs_minecraft_registry_fixtures::corpus_climate;
 use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_minecraft_worldgen_corpus_fixtures::support::build_beta_router;
 
-use mcrs_minecraft_worldgen_generator::modern_carvers::ModernCarverBlockIds;
+use mcrs_minecraft_worldgen_terrain::ModernCarverBlockIds;
 
-use mcrs_minecraft_worldgen_generator::stages::{
-    ColumnGenerator, ColumnProgram, FillContext, dimension_y_sections,
+use mcrs_minecraft_worldgen_generator::stages::FillContext;
+use mcrs_minecraft_worldgen_terrain::{
+    ColumnGenerator, ColumnProgram, TerrainContext, dimension_y_sections,
 };
 
 use mcrs_minecraft_worldgen_staging::SectionData;
@@ -27,8 +28,8 @@ use mcrs_minecraft_worldgen_generator::structures::live_sets;
 
 use crate::structures::frozen_shared;
 
-use mcrs_minecraft_worldgen_generator::{BetaCaveBlockIds, ColumnBiomes, SurfaceStates};
 use mcrs_minecraft_worldgen_staging::ColumnBlocks;
+use mcrs_minecraft_worldgen_terrain::{BetaCaveBlockIds, ColumnBiomes, SurfaceStates};
 
 use bevy_app::App;
 
@@ -116,9 +117,9 @@ pub fn structure_dimension(structure: &str, biome_id: &str) -> Dimension {
     let index = StructureIndex::new(IndexInputs {
         tables: Arc::new(tables),
         seed: seed as i64,
-        terrain: Arc::clone(ctx.terrain.as_ref().expect("a noise context")),
+        terrain: Arc::clone(ctx.terrain.terrain.as_ref().expect("a noise context")),
         biomes: BiomeLookup::Fixed(biome.number()),
-        predicates: ctx.predicates.clone(),
+        predicates: ctx.terrain.predicates.clone(),
         world: Arc::clone(ctx.world.as_ref().expect("the dimension has a program")),
         climate: Arc::clone(corpus_climate().unwrap()),
         accessor_min_y: -64,
@@ -170,55 +171,60 @@ pub fn fill_context(consumer: Consumer) -> Dimension {
     };
     let terrain = Arc::new(build_beta_router().unwrap());
     let y_sections = dimension_y_sections(&terrain.router, -64, 24);
-    let program = match consumer {
-        Consumer::BetaOre => ColumnProgram {
-            generator: ColumnGenerator::Beta {
-                ids: Arc::new(BetaCaveBlockIds::resolve(&blocks().0)),
-                land: Arc::new(mcrs_minecraft_biome::source::build_beta_lookup_table()),
+    let (program, features) = match consumer {
+        Consumer::BetaOre => (
+            ColumnProgram {
+                generator: ColumnGenerator::Beta {
+                    ids: Arc::new(BetaCaveBlockIds::resolve(&blocks().0)),
+                },
+                biomes: ColumnBiomes::new(source.as_deref(), None, None).unwrap(),
+                carvers: source
+                    .as_deref()
+                    .map(|source| Arc::new(crate::fill_contexts::beta_carver_table(source))),
             },
-            biomes: ColumnBiomes::new(source.as_deref(), None, None).unwrap(),
-            carvers: source
-                .as_deref()
-                .map(|source| Arc::new(crate::fill_contexts::beta_carver_table(source))),
-            features: Some(Arc::new(crate::feature_programs::beta_populate_program(
+            Some(Arc::new(crate::feature_programs::beta_populate_program(
                 &registry,
                 terrain.router.world_seed as i64,
             ))),
-        },
-        _ => ColumnProgram {
-            generator: ColumnGenerator::Modern {
-                surface: Some((
-                    crate::fill_contexts::surface_ids_over(&registry),
-                    SurfaceStates::new(&blocks().0),
-                )),
-                carver_blocks: Arc::new(ModernCarverBlockIds::resolve(
-                    &blocks().0,
-                    block_tags().unwrap().members(
-                        block_tags()
-                            .unwrap()
-                            .id(mcrs_minecraft_block_key::block_tag_keys::UNCARVABLE)
-                            .expect("the corpus holds the uncarvable tag"),
-                    ),
-                )),
+        ),
+        _ => (
+            ColumnProgram {
+                generator: ColumnGenerator::Modern {
+                    surface: Some((
+                        crate::fill_contexts::surface_ids_over(&registry),
+                        SurfaceStates::new(&blocks().0),
+                    )),
+                    carver_blocks: Arc::new(ModernCarverBlockIds::resolve(
+                        &blocks().0,
+                        block_tags().unwrap().members(
+                            block_tags()
+                                .unwrap()
+                                .id(mcrs_minecraft_block_key::block_tag_keys::UNCARVABLE)
+                                .expect("the corpus holds the uncarvable tag"),
+                        ),
+                    )),
+                },
+                biomes: ColumnBiomes::new(source.as_deref(), None, None).unwrap(),
+                carvers: None,
             },
-            biomes: ColumnBiomes::new(source.as_deref(), None, None).unwrap(),
-            carvers: None,
-            features: tables.as_ref().map(|tables| Arc::new(ore_program(tables))),
-        },
+            tables.as_ref().map(|tables| Arc::new(ore_program(tables))),
+        ),
     };
     let ctx = FillContext {
-        blocks: blocks().0.clone(),
-        biome: source.clone(),
-        predicates: heightmap_predicates(blocks(), block_tags().unwrap()),
-        world: program
-            .features
+        terrain: TerrainContext {
+            blocks: blocks().0.clone(),
+            biome: source.clone(),
+            predicates: heightmap_predicates(blocks(), block_tags().unwrap()),
+            program,
+            terrain: Some(terrain),
+            material: None,
+            y_sections: y_sections.clone(),
+        },
+        structures: None,
+        world: features
             .as_ref()
             .map(|_| Arc::clone(crate::fill_contexts::world_states())),
-        program,
-        terrain: Some(terrain),
-        material: None,
-        y_sections: y_sections.clone(),
-        structures: None,
+        features,
     };
     Dimension {
         ctx,

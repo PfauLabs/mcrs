@@ -9,14 +9,11 @@ use mcrs_minecraft_biome_file::BiomeFile;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_predicate::provider::DirectBlockStateProvider;
 use mcrs_minecraft_entity_data_key::registry_keys::{CatSoundVariant, ChickenSoundVariant};
-use mcrs_minecraft_heightmap::HeightmapPredicates;
-use mcrs_minecraft_registries::{Diagnostics, Named, Namer, Registries, Registry, Resolve, Tags};
+use mcrs_minecraft_registries::{Named, Namer, Registries, Registry, Resolve, Tags};
 use mcrs_minecraft_resource::{Registered, RegistryValue, ResourceLocationBuf};
 use mcrs_minecraft_variant_file::variant::{
     CatVariantFile, ChickenVariantFile, ZombieNautilusVariantFile, spawn_selectors,
 };
-use mcrs_minecraft_worldgen_carver::config::CarverConfig;
-use mcrs_minecraft_worldgen_density_function::NoiseGeneratorSettings;
 use mcrs_minecraft_worldgen_feature::compile::LoadedFeatures;
 use mcrs_minecraft_worldgen_feature::pool::TemplatePool;
 use mcrs_minecraft_worldgen_feature::proto::{Feature, PlacedFeature, ProcessorList};
@@ -24,9 +21,6 @@ use mcrs_minecraft_worldgen_feature::template::{PaletteState, Template};
 use mcrs_minecraft_worldgen_structure::frozen::FrozenStructures;
 use mcrs_minecraft_worldgen_structure::{Structure, StructureSet};
 
-use crate::SurfaceIds;
-use crate::ids::FillIds;
-use crate::preset_biome_tables::PresetBiomeTables;
 use crate::structures::{StructureInputs, VariantInputs, freeze};
 use crate::world_tables_error::WorldTablesError;
 use mcrs_minecraft_worldgen_feature::template::resolve_palette_state;
@@ -35,33 +29,20 @@ pub struct WorldgenInputs<'a> {
     pub registries: &'a Registries,
     pub blocks: &'a Blocks,
     pub templates: BTreeMap<ResourceLocationBuf, Template>,
-    pub predicates: HeightmapPredicates,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum MissingTable {
-    Carvers,
-    PresetTables(Diagnostics),
     Structures,
-    NoiseSettings,
     Features,
 }
 
 pub struct WorldTables {
     pub(crate) parameter_lists: ParameterLists,
-    pub(crate) carvers: Option<Vec<Arc<[CarverConfig]>>>,
-    pub(crate) preset_tables: Result<PresetBiomeTables, Diagnostics>,
-    pub(crate) ids: Result<WorldIds, Diagnostics>,
     pub(crate) structures: Option<Arc<FrozenStructures>>,
     pub(crate) features: Option<FeatureSources>,
-    pub(crate) predicates: HeightmapPredicates,
     missing: Vec<MissingTable>,
-}
-
-pub(crate) struct WorldIds {
-    pub(crate) surface: Arc<SurfaceIds>,
-    pub(crate) fill: FillIds,
 }
 
 pub(crate) struct FeatureSources {
@@ -76,24 +57,11 @@ impl WorldTables {
             registries,
             blocks,
             templates,
-            predicates,
         } = inputs;
         let mut missing = Vec::new();
-        let carvers = carvers_by_biome(registries);
-        let preset_tables = preset_tables(registries);
-        match (&carvers, &preset_tables) {
-            (None, _) => missing.push(MissingTable::Carvers),
-            (Some(_), Err(diagnostics)) => {
-                missing.push(MissingTable::PresetTables(diagnostics.clone()));
-            }
-            (Some(_), Ok(_)) => {}
-        }
         let structures = freeze_structures(registries, blocks, &templates)?.map(Arc::new);
         if structures.is_none() {
             missing.push(MissingTable::Structures);
-        }
-        if registries.registry::<NoiseGeneratorSettings>().is_none() {
-            missing.push(MissingTable::NoiseSettings);
         }
         let features = feature_sources(registries, templates);
         if features.is_none() {
@@ -102,12 +70,8 @@ impl WorldTables {
         Ok(WorldTables {
             parameter_lists: parameter_lists_of(registries)
                 .unwrap_or_else(|| Arc::from(Vec::new())),
-            carvers,
-            preset_tables,
-            ids: world_ids(registries),
             structures,
             features,
-            predicates,
             missing,
         })
     }
@@ -116,44 +80,6 @@ impl WorldTables {
     pub fn missing(&self) -> &[MissingTable] {
         &self.missing
     }
-}
-
-fn preset_tables(registries: &Registries) -> Result<PresetBiomeTables, Diagnostics> {
-    let mut diagnostics = Diagnostics::default();
-    PresetBiomeTables::resolve(registries, &mut diagnostics).ok_or(diagnostics)
-}
-
-fn world_ids(registries: &Registries) -> Result<WorldIds, Diagnostics> {
-    let mut diagnostics = Diagnostics::default();
-    let surface = SurfaceIds::resolve(registries, &mut diagnostics);
-    let fill = FillIds::resolve(registries, &mut diagnostics);
-    match (surface, fill) {
-        (Some(surface), Some(fill)) => Ok(WorldIds {
-            surface: Arc::new(surface),
-            fill,
-        }),
-        _ => Err(diagnostics),
-    }
-}
-
-fn carvers_by_biome(registries: &Registries) -> Option<Vec<Arc<[CarverConfig]>>> {
-    let carvers = registries.registry::<CarverConfig>()?;
-    let carver_tags =
-        registries.tags::<mcrs_minecraft_worldgen_key::registry_keys::ConfiguredCarver>()?;
-    let biomes = registries.registry::<BiomeFile>()?;
-    Some(
-        biomes
-            .values()
-            .iter()
-            .map(|biome| {
-                biome
-                    .carvers
-                    .ids(&carver_tags)
-                    .filter_map(|carver| carvers.get(carver).cloned())
-                    .collect()
-            })
-            .collect(),
-    )
 }
 
 fn named_entries<V: RegistryValue + Clone>(

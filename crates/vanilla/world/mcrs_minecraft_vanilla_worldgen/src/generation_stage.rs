@@ -8,13 +8,12 @@ use mcrs_minecraft_engine_generation::stored_column;
 use mcrs_minecraft_engine_section::section_states;
 use mcrs_minecraft_engine_session::{ChunkTrackingView, min_column_distance};
 use mcrs_minecraft_worldgen_generator::GenerationScratch;
-use mcrs_minecraft_worldgen_generator::generation_planner::{
-    GenerationPlanner, PlanResult, PlanTicket,
-};
-use mcrs_minecraft_worldgen_generator::modern_carvers::ColumnSpan;
 use mcrs_minecraft_worldgen_generator::stages::FillContext;
 use mcrs_minecraft_worldgen_staging::ColumnSource;
 use mcrs_minecraft_worldgen_staging::{ColumnDelta, FilledSnapshot, Stage, StagingStore};
+use mcrs_minecraft_worldgen_terrain::ColumnSpan;
+use mcrs_minecraft_worldgen_terrain::TerrainScratch;
+use mcrs_minecraft_worldgen_terrain::{GenerationPlanner, PlanResult, PlanTicket};
 use mcrs_voxel::ColumnPos;
 use rustc_hash::{FxHashMap, FxHashSet};
 use std::collections::BTreeSet;
@@ -46,7 +45,12 @@ pub(crate) enum StageResult {
 
 pub(crate) struct StageOutput {
     pub(crate) result: StageResult,
-    pub(crate) scratch: Option<GenerationScratch>,
+    pub(crate) scratch: Option<StageScratch>,
+}
+
+pub(crate) enum StageScratch {
+    Fill(TerrainScratch),
+    Run(GenerationScratch),
 }
 
 #[derive(Clone, Debug)]
@@ -93,7 +97,7 @@ pub(crate) struct GenerationStage {
     pub(crate) failed: Vec<ColumnPos>,
     pub(crate) store: StagingStore,
     pub(crate) config: SchedulerConfig,
-    pub(crate) fill_scratches: Vec<GenerationScratch>,
+    pub(crate) fill_scratches: Vec<TerrainScratch>,
     pub(crate) run_scratches: Vec<GenerationScratch>,
     pub(crate) planner: GenerationPlanner,
     pub(crate) parked: Vec<ColumnPos>,
@@ -304,12 +308,15 @@ impl GenerationStage {
         if let TaskOutcome::Finished { output, .. } = &mut outcome
             && let Some(scratch) = output.scratch.take()
         {
-            let pool = match output.result {
-                StageResult::Filled(..) | StageResult::Planned(..) => &mut self.fill_scratches,
-                StageResult::Ran(..) | StageResult::Merged(..) => &mut self.run_scratches,
-            };
-            if pool.len() < self.config.max_in_flight {
-                pool.push(scratch);
+            let max = self.config.max_in_flight;
+            match scratch {
+                StageScratch::Fill(scratch) if self.fill_scratches.len() < max => {
+                    self.fill_scratches.push(scratch);
+                }
+                StageScratch::Run(scratch) if self.run_scratches.len() < max => {
+                    self.run_scratches.push(scratch);
+                }
+                _ => {}
             }
         }
         let col = match self.in_flight.retire(outcome.id()) {
@@ -420,7 +427,10 @@ impl GenerationStage {
     }
 
     pub(crate) fn wake_parked(&mut self) {
-        let inputs = self.ctx.as_ref().and_then(FillContext::plan_inputs);
+        let inputs = self
+            .ctx
+            .as_ref()
+            .and_then(|ctx| ctx.terrain.plan_inputs(ctx.structures.as_deref()));
         let mut at = 0;
         while let Some(&col) = self.parked.get(at) {
             let stage = self.store.stage(col);
@@ -449,7 +459,11 @@ impl GenerationStage {
             return;
         }
         let reach = self.fill_reach();
-        if let Some(inputs) = self.ctx.as_ref().and_then(FillContext::plan_inputs) {
+        if let Some(inputs) = self
+            .ctx
+            .as_ref()
+            .and_then(|ctx| ctx.terrain.plan_inputs(ctx.structures.as_deref()))
+        {
             self.planner
                 .retain(&inputs, self.priority_index.keys().copied(), reach);
         }
@@ -459,7 +473,7 @@ impl GenerationStage {
     fn awaits_starts(&self, col: ColumnPos) -> bool {
         self.ctx
             .as_ref()
-            .and_then(FillContext::plan_inputs)
+            .and_then(|ctx| ctx.terrain.plan_inputs(ctx.structures.as_deref()))
             .is_some_and(|inputs| self.planner.starts_wait(&inputs, col))
     }
 
@@ -497,7 +511,7 @@ impl GenerationStage {
         if self.priority_index.get(&col) != Some(&key) {
             return None;
         }
-        let states = ctx.blocks.state_count();
+        let states = ctx.terrain.blocks.state_count();
         let Some(merged) = self.store.merged(col) else {
             self.store.forget(col);
             self.forgotten.push(col);
@@ -522,7 +536,7 @@ impl GenerationStage {
             })
             .collect();
         let heightmaps = merged.maps.clone();
-        let ticks = generated_ticks::column_ticks(&merged.ticks, &ctx.blocks);
+        let ticks = generated_ticks::column_ticks(&merged.ticks, &ctx.terrain.blocks);
         let structures = structures_for(ctx, &self.planner, col);
 
         self.unwant(col);
@@ -561,7 +575,10 @@ fn structures_for(
     planner: &GenerationPlanner,
     column: ColumnPos,
 ) -> ChunkStructures {
-    let (Some(index), Some(inputs)) = (ctx.structures.as_deref(), ctx.plan_inputs()) else {
+    let (Some(index), Some(inputs)) = (
+        ctx.structures.as_deref(),
+        ctx.terrain.plan_inputs(ctx.structures.as_deref()),
+    ) else {
         return ChunkStructures::default();
     };
     let Some(starts) = planner.reaching(&inputs, column) else {

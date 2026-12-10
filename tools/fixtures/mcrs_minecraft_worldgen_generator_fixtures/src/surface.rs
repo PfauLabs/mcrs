@@ -1,7 +1,7 @@
-use mcrs_minecraft_worldgen_generator::preset_biome_tables::PresetBiomeTables;
 use mcrs_minecraft_worldgen_seed_map::MultiNoiseBiomeTable;
+use mcrs_minecraft_worldgen_terrain::PresetBiomeTables;
 
-use mcrs_minecraft_worldgen_generator::SurfaceStates;
+use mcrs_minecraft_worldgen_terrain::SurfaceStates;
 
 use mcrs_minecraft_biome::overworld_preset::overworld_parameter_list;
 
@@ -88,22 +88,28 @@ pub fn fill_context(
         _ => None,
     };
     let biomes =
-        mcrs_minecraft_worldgen_generator::ColumnBiomes::new(Some(&source), multi_noise, None)
+        mcrs_minecraft_worldgen_terrain::ColumnBiomes::new(Some(&source), multi_noise, None)
             .unwrap();
+    let bare = crate::fill_contexts::bare_fill_context(terrain);
     mcrs_minecraft_worldgen_generator::stages::FillContext {
-        biome: Some(std::sync::Arc::new(source)),
-        program: mcrs_minecraft_worldgen_generator::stages::ColumnProgram {
-            generator: mcrs_minecraft_worldgen_generator::stages::ColumnGenerator::Modern {
-                surface: Some(surface),
-                carver_blocks: std::sync::Arc::new(
-                    mcrs_minecraft_worldgen_generator::modern_carvers::ModernCarverBlockIds::resolve(&mcrs_minecraft_registry_fixtures::blocks().0, []),
-                ),
+        terrain: mcrs_minecraft_worldgen_terrain::TerrainContext {
+            biome: Some(std::sync::Arc::new(source)),
+            program: mcrs_minecraft_worldgen_terrain::ColumnProgram {
+                generator: mcrs_minecraft_worldgen_terrain::ColumnGenerator::Modern {
+                    surface: Some(surface),
+                    carver_blocks: std::sync::Arc::new(
+                        mcrs_minecraft_worldgen_terrain::ModernCarverBlockIds::resolve(
+                            &mcrs_minecraft_registry_fixtures::blocks().0,
+                            [],
+                        ),
+                    ),
+                },
+                biomes,
+                carvers: None,
             },
-            biomes,
-            carvers: None,
-            features: None,
+            material: Some(std::sync::Arc::new(material)),
+            ..bare.terrain
         },
-        material: Some(std::sync::Arc::new(material)),
-        ..crate::fill_contexts::bare_fill_context(terrain)
+        ..bare
     }
 }

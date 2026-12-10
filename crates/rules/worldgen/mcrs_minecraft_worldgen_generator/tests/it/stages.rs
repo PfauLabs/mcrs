@@ -5,12 +5,16 @@ use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
 use mcrs_minecraft_worldgen_feature::placer::WorldGenVolume;
 use mcrs_minecraft_worldgen_generator::generator::decoration_seed;
 use mcrs_minecraft_worldgen_generator::stages::*;
-use mcrs_minecraft_worldgen_generator::{BetaCaveBlockIds, ColumnBiomes, GenerationScratch};
 use mcrs_minecraft_worldgen_generator_fixtures::column_plans::plan_alone;
 use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 use mcrs_minecraft_worldgen_staging::ColumnSource;
 use mcrs_minecraft_worldgen_staging::{
     ColumnDelta, FilledSnapshot, RegionSnapshots, cell_index, rank,
+};
+use mcrs_minecraft_worldgen_terrain::{BetaCaveBlockIds, ColumnBiomes};
+use mcrs_minecraft_worldgen_terrain::{
+    ColumnGenerator, ColumnProgram, TerrainContext, TerrainScratch, dimension_y_sections,
+    fill_pooled,
 };
 use mcrs_voxel::{BlockPos, ColumnPos, LocalPos};
 use std::sync::Arc;
@@ -293,34 +297,36 @@ mod exhaustive {
                 .unwrap();
         let source = Arc::new(source);
         let carved = FillContext {
-            y_sections: dimension_y_sections(&terrain.router, -64, 24),
-            blocks: blocks().0.clone(),
-            biome: Some(Arc::clone(&source)),
-            predicates: heightmap_predicates(blocks(), block_tags().unwrap()),
-            program: ColumnProgram {
-                generator: ColumnGenerator::Beta {
-                    ids: Arc::new(BetaCaveBlockIds::resolve(&blocks().0)),
-                    land: Arc::new(mcrs_minecraft_biome::source::build_beta_lookup_table()),
+            terrain: TerrainContext {
+                y_sections: dimension_y_sections(&terrain.router, -64, 24),
+                blocks: blocks().0.clone(),
+                biome: Some(Arc::clone(&source)),
+                predicates: heightmap_predicates(blocks(), block_tags().unwrap()),
+                program: ColumnProgram {
+                    generator: ColumnGenerator::Beta {
+                        ids: Arc::new(BetaCaveBlockIds::resolve(&blocks().0)),
+                    },
+                    biomes: ColumnBiomes::new(Some(&source), None, None).unwrap(),
+                    carvers: Some(Arc::new(beta_carver_table(&source))),
                 },
-                biomes: ColumnBiomes::new(Some(&source), None, None).unwrap(),
-                carvers: Some(Arc::new(beta_carver_table(&source))),
-                features: None,
+                terrain: Some(terrain),
+                material: None,
             },
-            terrain: Some(terrain),
-            material: None,
             structures: None,
             world: None,
+            features: None,
         };
         let mut uncarved = carved.clone();
-        uncarved.program.carvers = None;
+        uncarved.terrain.program.carvers = None;
 
-        let mut scratch = GenerationScratch::default();
+        let mut scratch = TerrainScratch::default();
         let mut cells = AquiferCells::default();
         let mut opened = 0;
         let columns = (-5..=5).flat_map(|x| (-5..=5).map(move |z| ColumnPos::new(x, z)));
         for col in columns {
             let after = fill_pooled(
-                &carved,
+                &carved.terrain,
+                carved.structures.as_deref(),
                 col,
                 plan_alone(&carved, col),
                 None,
@@ -329,7 +335,8 @@ mod exhaustive {
             )
             .unwrap();
             let before = fill_pooled(
-                &uncarved,
+                &uncarved.terrain,
+                uncarved.structures.as_deref(),
                 col,
                 plan_alone(&uncarved, col),
                 None,

@@ -1,6 +1,6 @@
 use mcrs_minecraft_chunk::palette::{BiomePalette, BlockPalette};
-use mcrs_minecraft_worldgen_generator::ColumnBiomes;
-use mcrs_minecraft_worldgen_generator::ColumnCaches;
+use mcrs_minecraft_worldgen_terrain::ColumnBiomes;
+use mcrs_minecraft_worldgen_terrain::ColumnCaches;
 use mcrs_voxel::LocalPos;
 use std::collections::BTreeMap;
 
@@ -14,8 +14,8 @@ use mcrs_minecraft_worldgen_density::program::Workspace;
 
 use mcrs_minecraft_worldgen_corpus_fixtures::beta_surface::build_beta_biome_source;
 use mcrs_minecraft_worldgen_corpus_fixtures::support::build_beta_router;
-use mcrs_minecraft_worldgen_generator::{apply_beta_surface, generate_column};
 use mcrs_minecraft_worldgen_staging::ColumnBlocks;
+use mcrs_minecraft_worldgen_terrain::{apply_beta_surface, generate_column};
 
 #[derive(serde::Deserialize)]
 pub(crate) struct BetaSurfaceCorpus {
@@ -415,7 +415,7 @@ mod exhaustive {
                 &mut ColumnCaches::default(),
             );
 
-            let mut rng = mcrs_minecraft_worldgen_generator::beta_surface_rng(*cx, *cz);
+            let mut rng = mcrs_minecraft_worldgen_terrain::beta_surface_rng(*cx, *cz);
             let mut column = ColumnBlocks::from_sections(&sections, &y_sections);
             apply_beta_surface(
                 &mut column,

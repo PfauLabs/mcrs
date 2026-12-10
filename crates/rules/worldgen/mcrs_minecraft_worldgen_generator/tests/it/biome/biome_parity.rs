@@ -9,7 +9,7 @@ use mcrs_minecraft_worldgen_fixtures::dump_string;
 use mcrs_minecraft_worldgen_seed_map::MultiNoiseBiomeTable;
 
 use mcrs_minecraft_worldgen_corpus_fixtures::support::build_settings_router;
-use mcrs_minecraft_worldgen_generator::multi_noise_palettes;
+use mcrs_minecraft_worldgen_terrain::multi_noise_palettes;
 
 const MAGIC: &[u8; 8] = b"MCBIOME0";
 const BLOCKS: usize = 16 * 16 * 16;

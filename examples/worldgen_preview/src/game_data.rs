@@ -29,6 +29,7 @@ use mcrs_minecraft_worldgen_generator::dimension_plan::DimensionPlan;
 use mcrs_minecraft_worldgen_generator::stages::FillContext;
 use mcrs_minecraft_worldgen_generator::template_names::named_templates;
 use mcrs_minecraft_worldgen_generator::world_tables::{WorldTables, WorldgenInputs};
+use mcrs_minecraft_worldgen_terrain::{TerrainInputs, TerrainTables};
 
 use crate::arguments::Arguments;
 
@@ -78,8 +79,12 @@ impl GameData {
             registries: &registries,
             blocks: &blocks,
             templates: templates(&packs, &stack, &registries)?,
-            predicates: heightmap_predicates(&blocks, &tags),
         })?;
+        let terrain_tables =
+            TerrainTables::build(&registries, heightmap_predicates(&blocks, &tags));
+        for missing in terrain_tables.missing() {
+            eprintln!("a worldgen table is missing: {missing:?}");
+        }
         for missing in tables.missing() {
             eprintln!("a worldgen table is missing: {missing:?}");
         }
@@ -94,15 +99,14 @@ impl GameData {
             .registry::<DimensionTypeFile>()
             .and_then(|types| types.get(entry.dimension_type))
             .context("the dimension names a dimension type the registry does not hold")?;
-        let plan = DimensionPlan::build(
-            &tables,
-            &registries,
-            &blocks,
-            arguments.seed,
-            RouterBuild::default(),
-            &arguments.dimension,
-            &entry.generator,
-        )?;
+        let inputs = TerrainInputs {
+            tables: &terrain_tables,
+            registries: &registries,
+            blocks: &blocks,
+            seed: arguments.seed,
+            build: RouterBuild::default(),
+        };
+        let plan = DimensionPlan::build(&inputs, &tables, &arguments.dimension, &entry.generator)?;
         let fill = plan.fill_context(dimension_type.min_y, dimension_type.height >> 4);
         let biome_names = registries
             .registry::<BiomeFile>()

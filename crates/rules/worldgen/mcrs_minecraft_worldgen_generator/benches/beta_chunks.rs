@@ -7,8 +7,8 @@
 )]
 
 use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
-use mcrs_minecraft_worldgen_generator::ColumnBiomes;
-use mcrs_minecraft_worldgen_generator::ColumnCaches;
+use mcrs_minecraft_worldgen_terrain::ColumnBiomes;
+use mcrs_minecraft_worldgen_terrain::ColumnCaches;
 use std::sync::{Arc, Barrier};
 use std::time::Instant;
 
@@ -17,16 +17,14 @@ use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_worldgen_carver::config::CarverConfig;
 use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density_router::NoiseTerrain;
-use mcrs_minecraft_worldgen_generator::generation_planner::{
-    ColumnCarving, GenerationPlanner, PlanCarving, PlanInputs,
-};
-use mcrs_minecraft_worldgen_generator::modern_carvers::{CarverBiomeTable, SourceWindow};
-use mcrs_minecraft_worldgen_generator::{
+use mcrs_minecraft_worldgen_seed_map::extent;
+use mcrs_minecraft_worldgen_staging::ColumnBlocks;
+use mcrs_minecraft_worldgen_terrain::{
     BetaCaveBlockIds, apply_beta_carvers, apply_beta_surface, beta_surface_rng,
     fill_column_dense_any,
 };
-use mcrs_minecraft_worldgen_seed_map::extent;
-use mcrs_minecraft_worldgen_staging::ColumnBlocks;
+use mcrs_minecraft_worldgen_terrain::{CarverBiomeTable, SourceWindow};
+use mcrs_minecraft_worldgen_terrain::{ColumnCarving, GenerationPlanner, PlanCarving, PlanInputs};
 use mcrs_voxel::ColumnPos;
 
 use mcrs_minecraft_registry_fixtures::corpus;

@@ -81,7 +81,7 @@ pub struct FeatureProgram {
     elements: Vec<CompiledElement>,
     structures: Vec<Option<CompiledStructure>>,
     rungs: Arc<[Range<usize>]>,
-    pub climate: Arc<[BiomeClimate]>,
+    climate: Arc<[BiomeClimate]>,
 }
 
 const DECORATION_STEPS: usize = DecorationStep::TopLayerModification as usize + 1;
@@ -261,6 +261,11 @@ impl FeatureProgram {
     #[must_use]
     pub fn rung_count(&self) -> usize {
         self.rungs.len()
+    }
+
+    #[must_use]
+    pub fn climate(&self) -> Arc<[BiomeClimate]> {
+        Arc::clone(&self.climate)
     }
 
     pub fn slot_of(&self, palette_biome: u16) -> Option<usize> {

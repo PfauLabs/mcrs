@@ -1,4 +1,3 @@
-use crate::generation_planner::ColumnPlan;
 use std::collections::BTreeMap;
 use std::ops::RangeInclusive;
 use std::sync::Arc;
@@ -8,9 +7,9 @@ use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_voxel::ColumnPos;
 
 use crate::GenerationScratch;
-use crate::generation_planner::GenerationPlanner;
-use crate::stages::{FillContext, fill_pooled, merge_column, run_region};
+use crate::stages::{FillContext, merge_column, run_region};
 use mcrs_minecraft_worldgen_staging::{FilledSnapshot, StagingStore};
+use mcrs_minecraft_worldgen_terrain::{ColumnPlan, GenerationPlanner, TerrainScratch, fill_pooled};
 
 #[must_use]
 pub fn generate_area(
@@ -23,11 +22,12 @@ pub fn generate_area(
     }
     let mut store = StagingStore::default();
     let rungs = ctx.rungs();
+    let mut fill_scratch = TerrainScratch::default();
     let mut scratch = GenerationScratch::default();
     let mut cells = AquiferCells::default();
     let mut planner = GenerationPlanner::default();
     let mut ws = Workspace::new();
-    let inputs = ctx.plan_inputs();
+    let inputs = ctx.terrain.plan_inputs(ctx.structures.as_deref());
     for col in Bounds::around(min, max, halo(rungs)).columns() {
         let plan = match &inputs {
             Some(inputs) => planner.plan_now(inputs, col, &mut ws),
@@ -36,7 +36,15 @@ pub fn generate_area(
         let Some(plan) = plan else {
             continue;
         };
-        if let Some(snapshot) = fill_pooled(ctx, col, plan, None, &mut cells, &mut scratch) {
+        if let Some(snapshot) = fill_pooled(
+            &ctx.terrain,
+            ctx.structures.as_deref(),
+            col,
+            plan,
+            None,
+            &mut cells,
+            &mut fill_scratch,
+        ) {
             store.insert_filled(snapshot);
         }
     }
@@ -66,7 +74,7 @@ pub fn generate_area(
             let merged = merge_column(
                 Arc::unwrap_or_clone(base),
                 &deltas,
-                &ctx.predicates,
+                &ctx.terrain.predicates,
                 ctx.world.as_deref().map(|world| &world.has_block_entity),
             );
             store.insert_staged(col, rung, Arc::new(merged));

@@ -2,10 +2,7 @@ use mcrs_voxel::{BlockPos, BlockStateId, BoundingBox, ColumnPos, LocalPos, Secti
 use std::ops::Range;
 use std::sync::Arc;
 
-use crate::stored_biomes::column_cell;
 use fixedbitset::FixedBitSet;
-use mcrs_minecraft_biome::source::{BetaLandBiome, BiomeSource};
-use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
 use mcrs_minecraft_block_predicate::predicate::HeightmapName;
 use mcrs_minecraft_chunk::VoxelId;
@@ -15,217 +12,40 @@ use mcrs_minecraft_volume::{
     Access, BiomeVolume, BlockEntityVolume, BlockEntityVolumeMut, ColumnLayout, Denied,
     HeightVolume, Unavailable, Volume, VoxelStore, VoxelStoreMut,
 };
-use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
-use mcrs_minecraft_worldgen_density_router::NoiseRouter;
-use mcrs_minecraft_worldgen_density_router::NoiseTerrain;
 use mcrs_minecraft_worldgen_feature::placer::{
     GenerationKinds, StateMask, WorldGenVolume, WorldStates, decorate, scan_height_at_least,
     set_held,
 };
 use mcrs_minecraft_worldgen_structure::piece::Start;
-use mcrs_minecraft_worldgen_surface::compile::MaterialProgram;
 use mcrs_minecraft_worldgen_template_place::GeneratedEntity;
-use tracing::{error, info_span};
+use tracing::info_span;
 
 use crate::feature_program::FeatureProgram;
-use crate::generation_planner::{ColumnCarving, ColumnPlan, PlanCarving, PlanInputs};
 use crate::generator::decoration_seed;
-use crate::ids::FillIds;
-use crate::modern_carvers::{
-    CarverBiomeTable, ModernCarverBlockIds, TerrainCarving, carve_unsurfaced,
-};
-use crate::preset_biome_tables::PresetBiomeTables;
 use crate::structures::place::{column_clip, place_structures};
-use crate::{
-    BetaCaveBlockIds, ClimateBox, ColumnBiomes, DecorationScratch, GenerationScratch, SurfaceIds,
-    SurfaceStates, apply_beta_carvers, apply_beta_surface, apply_material_surface,
-    beta_surface_rng, fill_column_dense_any, spans_dimension,
-};
+use crate::{DecorationScratch, GenerationScratch};
 use mcrs_minecraft_heightmap::{
-    ColumnHeightmapSet, HeightmapKinds, HeightmapPredicates, build_column_heightmaps,
-    build_dense_heightmaps, rebuild_column_heightmaps,
+    ColumnHeightmapSet, HeightmapPredicates, build_column_heightmaps, rebuild_column_heightmaps,
 };
-use mcrs_minecraft_worldgen_seed_map::{BiomeLookup, IndexInputs, StructureIndex, extent};
+use mcrs_minecraft_worldgen_seed_map::StructureIndex;
 use mcrs_minecraft_worldgen_staging::ColumnBlocks;
-use mcrs_minecraft_worldgen_staging::ColumnSource;
 use mcrs_minecraft_worldgen_staging::RingCubes;
 use mcrs_minecraft_worldgen_staging::{
-    ColumnDelta, FilledSnapshot, RegionSnapshots, TerrainHeightmaps, cell_index, rank,
-    region_column, region_slot,
+    ColumnDelta, FilledSnapshot, RegionSnapshots, cell_index, column_cell, rank, region_column,
+    region_slot,
 };
-use mcrs_minecraft_worldgen_structure::frozen::DimensionStructureTables;
+use mcrs_minecraft_worldgen_terrain::TerrainContext;
 
 #[derive(Clone)]
 #[cfg_attr(feature = "bevy", derive(bevy_ecs::resource::Resource))]
 pub struct FillContext {
-    pub terrain: Option<Arc<NoiseTerrain>>,
-    pub material: Option<Arc<MaterialProgram>>,
-    pub blocks: Arc<BlockDefinitions>,
-    pub y_sections: Arc<[i32]>,
-    pub biome: Option<Arc<BiomeSource>>,
-    pub predicates: HeightmapPredicates,
-    pub program: ColumnProgram,
+    pub terrain: TerrainContext,
     pub structures: Option<Arc<StructureIndex>>,
     pub world: Option<Arc<WorldStates>>,
-}
-
-#[derive(Clone)]
-pub struct ColumnProgram {
-    pub generator: ColumnGenerator,
-    pub biomes: ColumnBiomes,
-    pub carvers: Option<Arc<CarverBiomeTable>>,
     pub features: Option<Arc<FeatureProgram>>,
 }
 
-#[derive(Clone)]
-pub enum ColumnGenerator {
-    Beta {
-        ids: Arc<BetaCaveBlockIds>,
-        land: Arc<[[BetaLandBiome; 64]; 64]>,
-    },
-    Modern {
-        surface: Option<(Arc<SurfaceIds>, SurfaceStates)>,
-        carver_blocks: Arc<ModernCarverBlockIds>,
-    },
-}
-
-pub struct GeneratorSetup {
-    pub terrain: Arc<NoiseTerrain>,
-    pub material: Option<Arc<MaterialProgram>>,
-}
-
 impl FillContext {
-    #[cfg_attr(
-        mcrs_lint,
-        expect(
-            mcrs::too_many_arguments,
-            reason = "each stage input is independent and optional"
-        )
-    )]
-    pub fn build(
-        setup: GeneratorSetup,
-        blocks: Arc<BlockDefinitions>,
-        y_sections: Arc<[i32]>,
-        biome: Option<Arc<BiomeSource>>,
-        preset_tables: &PresetBiomeTables,
-        predicates: HeightmapPredicates,
-        carver_biomes: Option<Arc<CarverBiomeTable>>,
-        surface_ids: Arc<SurfaceIds>,
-        fill_ids: &FillIds,
-        features: Option<Arc<FeatureProgram>>,
-        structures: Option<Arc<DimensionStructureTables>>,
-        world: Option<Arc<WorldStates>>,
-    ) -> Self {
-        let GeneratorSetup { terrain, material } = setup;
-        let router = &terrain.router;
-        let multi_noise = biome.as_ref().and_then(|source| {
-            let BiomeSource::MultiNoise(multi) = source.as_ref() else {
-                return None;
-            };
-            match preset_tables.table_of(multi) {
-                Ok(table) => Some(table),
-                Err(error) => {
-                    error!(%error, "the multi-noise biome source has no climate table");
-                    None
-                }
-            }
-        });
-        let structures = structures.and_then(|tables| {
-            let biome_lookup = structure_biomes(multi_noise.as_ref(), biome.as_deref(), fill_ids);
-            let (min_y, height) = match y_sections.first() {
-                Some(&first) => (
-                    first << SectionPos::BITS,
-                    (y_sections.len() as i32) << SectionPos::BITS,
-                ),
-                None => (router.noise.min_y, router.noise.height.get() as i32),
-            };
-            structure_index(IndexInputs {
-                tables,
-                seed: router.world_seed as i64,
-                terrain: Arc::clone(&terrain),
-                biomes: biome_lookup,
-                predicates: predicates.clone(),
-                world: world.clone().unwrap_or_default(),
-                climate: features
-                    .as_ref()
-                    .map_or_else(|| Arc::from([]), |program| Arc::clone(&program.climate)),
-                accessor_min_y: min_y,
-                accessor_height: height,
-            })
-        });
-        let generator = match biome.as_deref() {
-            Some(BiomeSource::Beta { lookup, .. }) => ColumnGenerator::Beta {
-                ids: Arc::new(BetaCaveBlockIds::resolve(&blocks)),
-                land: Arc::clone(lookup),
-            },
-            _ => ColumnGenerator::Modern {
-                surface: biome
-                    .as_ref()
-                    .map(|_| (surface_ids, SurfaceStates::new(&blocks))),
-                carver_blocks: Arc::new(ModernCarverBlockIds::resolve(
-                    &blocks,
-                    (fill_ids.uncarvable.into_iter())
-                        .flat_map(|tag| fill_ids.block_tags.members(tag)),
-                )),
-            },
-        };
-        let biomes = ColumnBiomes::new(biome.as_deref(), multi_noise, Some(fill_ids.end))
-            .unwrap_or_else(|error| {
-                error!(%error, "a biome of the source does not fit the palette");
-                ColumnBiomes::None
-            });
-        let program = ColumnProgram {
-            generator,
-            biomes,
-            carvers: carver_biomes.filter(|_| biome.is_some()),
-            features,
-        };
-        FillContext {
-            terrain: Some(terrain),
-            material,
-            blocks,
-            y_sections,
-            biome,
-            predicates,
-            program,
-            structures,
-            world,
-        }
-    }
-
-    pub fn height_context(&self) -> HeightContext {
-        if let Some(terrain) = self.terrain.as_deref() {
-            extent(&terrain.router)
-        } else {
-            let min_y = self
-                .y_sections
-                .first()
-                .map_or(0, |&bottom| bottom << SectionPos::BITS);
-            HeightContext {
-                min_y,
-                depth: (self.y_sections.len() as i32) << SectionPos::BITS,
-                sea_level: min_y,
-            }
-        }
-    }
-
-    #[must_use]
-    pub fn plan_inputs(&self) -> Option<PlanInputs<'_>> {
-        let router = &self.terrain.as_deref()?.router;
-        let carving = match (&self.program.generator, self.program.carvers.as_deref()) {
-            (ColumnGenerator::Modern { .. }, Some(table)) => PlanCarving::Regions(table),
-            (ColumnGenerator::Beta { .. }, Some(table)) => PlanCarving::Windows(table),
-            _ => PlanCarving::None,
-        };
-        Some(PlanInputs {
-            router,
-            world_seed: router.world_seed as i64,
-            height: extent(router),
-            carving,
-            structures: self.structures.as_deref(),
-        })
-    }
-
     #[must_use]
     pub fn structure_steps(&self, rung: usize) -> Option<Range<usize>> {
         let steps = self.features()?.rung_steps(rung)?;
@@ -236,190 +56,11 @@ impl FillContext {
     }
 
     pub fn features(&self) -> Option<&FeatureProgram> {
-        self.program.features.as_deref()
+        self.features.as_deref()
     }
 
     pub fn rungs(&self) -> usize {
         self.features().map_or(0, FeatureProgram::rung_count)
-    }
-}
-
-pub fn build_terrain_heightmaps(
-    column: &ColumnBlocks,
-    predicates: &HeightmapPredicates,
-) -> Option<TerrainHeightmaps> {
-    let set = build_dense_heightmaps(
-        column.y_sections(),
-        HeightmapKinds::SURFACE.union(HeightmapKinds::SOLID),
-        |index| column.section_cells(index),
-        predicates,
-    )?;
-    Some(TerrainHeightmaps::new(set.surface.0, set.solid.0))
-}
-
-fn terrain_maps(ctx: &FillContext, column: &ColumnBlocks) -> Option<TerrainHeightmaps> {
-    let _span = info_span!("world::column_terrain_maps").entered();
-    build_terrain_heightmaps(column, &ctx.predicates)
-}
-
-fn beta_surface_and_caves(
-    ctx: &FillContext,
-    col: ColumnPos,
-    column: &mut ColumnBlocks,
-    terrain: &NoiseTerrain,
-    carving: &ColumnCarving,
-    ids: &BetaCaveBlockIds,
-    land: &[[BetaLandBiome; 64]; 64],
-) {
-    let mut rng = beta_surface_rng(col.x, col.z);
-    apply_beta_surface(
-        column,
-        col.x * 16,
-        col.z * 16,
-        terrain,
-        land,
-        &ctx.blocks,
-        &mut rng,
-    );
-    if let (Some(carvers), ColumnCarving::Window(window)) = (&ctx.program.carvers, carving) {
-        let world_seed = terrain.router.world_seed as i64;
-        let height = extent(&terrain.router);
-        apply_beta_carvers(
-            column, col.x, col.z, world_seed, carvers, window, height, ids,
-        );
-    }
-}
-
-pub fn fill_pooled(
-    ctx: &FillContext,
-    col: ColumnPos,
-    plan: ColumnPlan,
-    climate: Option<&ClimateBox>,
-    cells: &mut AquiferCells,
-    scratch: &mut GenerationScratch,
-) -> Option<FilledSnapshot> {
-    let GenerationScratch {
-        column,
-        caches,
-        material: material_scratch,
-        ..
-    } = scratch;
-    let _span = info_span!("world::column_load").entered();
-    let y_sections = &ctx.y_sections;
-
-    let Some(terrain) = ctx.terrain.as_deref() else {
-        error!(
-            x = col.x,
-            z = col.z,
-            "a noise dimension has no noise router"
-        );
-        return None;
-    };
-
-    let beard = ctx.structures.as_deref().and_then(|index| {
-        let _beard = info_span!("world::column_beard").entered();
-        index.beard_from(col, plan.adapting_starts.iter().map(|(_, start)| start))
-    });
-    let mut filled = {
-        let _gen = info_span!("world::column_gen").entered();
-        fill_column_dense_any(
-            column,
-            col.x,
-            col.z,
-            y_sections,
-            terrain,
-            cells,
-            &ctx.program.biomes,
-            climate,
-            beard.as_ref(),
-            caches,
-        )
-    };
-
-    let router = &terrain.router;
-    let modern_mask = match (&ctx.program.generator, &plan.carving) {
-        (ColumnGenerator::Modern { .. }, ColumnCarving::Mask(mask)) => Some(mask),
-        _ => None,
-    };
-
-    match &ctx.program.generator {
-        ColumnGenerator::Beta { ids, land } => {
-            beta_surface_and_caves(ctx, col, column, terrain, &plan.carving, ids, land);
-        }
-        ColumnGenerator::Modern {
-            surface,
-            carver_blocks,
-            ..
-        } => {
-            let mut carving = modern_mask.map(|mask| {
-                TerrainCarving::new(
-                    mask,
-                    carver_blocks,
-                    &mut filled.fluid,
-                    terrain,
-                    col.x,
-                    col.z,
-                )
-            });
-            let surfaced = match (surface, ctx.material.as_deref()) {
-                (Some((ids, states)), Some(material)) if filled.material_surface => {
-                    debug_assert!(
-                        spans_dimension(
-                            y_sections,
-                            router.noise.min_y,
-                            router.noise.height.get() as i32
-                        ),
-                        "the descent needs the whole column, not the sections this dispatch owes"
-                    );
-                    apply_material_surface(
-                        column,
-                        col.x,
-                        col.z,
-                        &mut filled.tops,
-                        &filled.biomes,
-                        y_sections.first().copied().unwrap_or(0),
-                        router,
-                        material,
-                        ids,
-                        states,
-                        material_scratch,
-                        carving.as_mut(),
-                    );
-                    true
-                }
-                _ => false,
-            };
-            if !surfaced && let Some(carving) = carving.as_mut() {
-                carve_unsurfaced(column, carving);
-            }
-        }
-    }
-    filled.fluid.keep_memory(&mut caches.aquifer);
-
-    let terrain = terrain_maps(ctx, column);
-
-    Some(pack(ctx, col, column, &filled.biomes, terrain))
-}
-
-fn pack(
-    ctx: &FillContext,
-    col: ColumnPos,
-    column: &ColumnBlocks,
-    biomes: &[mcrs_minecraft_chunk::palette::BiomePalette],
-    terrain: Option<TerrainHeightmaps>,
-) -> FilledSnapshot {
-    let sections = column.into_sections(biomes);
-    let maps = build_column_heightmaps(&sections, &ctx.y_sections, &ctx.predicates);
-    FilledSnapshot {
-        col,
-        y_sections: ctx.y_sections.clone(),
-        sections,
-        terrain,
-        maps,
-        source: ColumnSource::Generated,
-        block_entities: Vec::new(),
-        entities: Vec::new(),
-        ticks: Vec::new(),
     }
 }
 
@@ -463,7 +104,7 @@ impl<'a> ColumnRegion<'a> {
             ctx,
             program,
             world,
-            state_count: ctx.blocks.state_count(),
+            state_count: ctx.terrain.blocks.state_count(),
             maps: snapshots[4].maps.clone(),
             own: Vec::new(),
             cubes,
@@ -712,7 +353,7 @@ impl VoxelStoreMut for ColumnRegion<'_> {
         self.blocks.set(lx as i32, p.y, lz as i32, state);
         self.own.push((cell, state));
         if let Some(maps) = self.maps.as_mut() {
-            let predicates = &self.ctx.predicates;
+            let predicates = &self.ctx.terrain.predicates;
             let kinds = predicates.get(state);
             let read = |at: i32| {
                 self.blocks
@@ -843,7 +484,7 @@ impl WorldGenVolume for ColumnRegion<'_> {
     }
 
     fn extent(&self) -> HeightContext {
-        self.ctx.height_context()
+        self.ctx.terrain.height_context()
     }
 
     fn would_survive(&self, state: VoxelId, p: BlockPos) -> bool {
@@ -888,13 +529,13 @@ impl ColumnRegion<'_> {
             return;
         }
 
-        let Some(terrain) = ctx.terrain.as_deref() else {
+        let Some(terrain) = ctx.terrain.terrain.as_deref() else {
             return;
         };
         let router = &terrain.router;
         let origin = BlockPos::new(col.x * 16, router.noise.min_y, col.z * 16);
         let seed = decoration_seed(router.world_seed as i64, origin.x, origin.z);
-        let clip = column_clip(col, &ctx.y_sections);
+        let clip = column_clip(col, &ctx.terrain.y_sections);
         let DecorationScratch { placer, pool } = decoration;
         let mut run = program.run(std::mem::take(pool));
         for step in steps {
@@ -1018,22 +659,6 @@ fn settle_block_entities<'a>(
     settled
 }
 
-pub fn fill_group_climate<I>(ctx: &FillContext, columns: I) -> Option<ClimateBox>
-where
-    I: IntoIterator<Item = ColumnPos>,
-    I::IntoIter: Clone,
-{
-    let ColumnBiomes::MultiNoise(table) = &ctx.program.biomes else {
-        return None;
-    };
-    ClimateBox::sample(
-        &ctx.terrain.as_deref()?.router,
-        table,
-        columns,
-        &ctx.y_sections,
-    )
-}
-
 pub fn run_region(
     ctx: &FillContext,
     snapshots: &RegionSnapshots,
@@ -1057,36 +682,4 @@ pub fn run_region(
     let mut region = ColumnRegion::new(snapshots, column, ctx, program, world, cubes);
     region.run(rung, starts, decoration);
     region.finish()
-}
-
-pub fn dimension_y_sections(router: &NoiseRouter, min_y: i32, section_count: u32) -> Arc<[i32]> {
-    let config_bottom = min_y >> SectionPos::BITS;
-    let noise_bottom = router.noise.min_y >> SectionPos::BITS;
-    let bottom = config_bottom.min(noise_bottom);
-    let top = (config_bottom + section_count as i32)
-        .max(noise_bottom + (router.noise.height.get() as i32 >> SectionPos::BITS));
-    (bottom..top).collect()
-}
-
-fn structure_index(inputs: IndexInputs) -> Option<Arc<StructureIndex>> {
-    match StructureIndex::new(inputs) {
-        Ok(index) => Some(Arc::new(index)),
-        Err(error) => {
-            error!(%error, "the dimension has no structure index");
-            None
-        }
-    }
-}
-
-fn structure_biomes(
-    multi_noise: Option<&Arc<mcrs_minecraft_worldgen_seed_map::MultiNoiseBiomeTable>>,
-    biome: Option<&BiomeSource>,
-    fill_ids: &FillIds,
-) -> BiomeLookup {
-    match (multi_noise, biome) {
-        (Some(table), _) => BiomeLookup::MultiNoise(Arc::clone(table)),
-        (None, Some(BiomeSource::Fixed { biome })) => BiomeLookup::Fixed(biome.number()),
-        (None, Some(BiomeSource::TheEnd)) => BiomeLookup::TheEnd(fill_ids.end),
-        (None, _) => BiomeLookup::None,
-    }
 }

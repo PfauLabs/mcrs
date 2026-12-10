@@ -1,19 +1,18 @@
-use crate::NO_TOP;
-use crate::ids::require_id;
+use crate::column_fill::NO_TOP;
 use crate::modern_carvers::TerrainCarving;
-use crate::stored_biomes::{present_biomes, stored_biome, stored_biomes_between};
 use glam::IVec3;
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_chunk::palette::BiomePalette;
 use mcrs_minecraft_random::Random;
-use mcrs_minecraft_registries::{Diagnostics, Registries};
-use mcrs_minecraft_resource::ResourceKey;
+use mcrs_minecraft_registries::{Diagnostic, Diagnostics, Registries, Resolver};
+use mcrs_minecraft_resource::{Registered, ResourceKey};
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_worldgen_aquifer::aquifer::WAY_BELOW_MIN_Y;
 use mcrs_minecraft_worldgen_density_router::NoiseRouter;
 use mcrs_minecraft_worldgen_key::registry_keys::Biome;
 use mcrs_minecraft_worldgen_staging::ColumnBlocks;
+use mcrs_minecraft_worldgen_staging::{present_biomes, stored_biome, stored_biomes_between};
 use mcrs_minecraft_worldgen_surface::compile::MaterialProgram;
 use mcrs_minecraft_worldgen_surface::{
     MaterialEval, MaterialScratch, NO_WATER, SettledState, SurfaceNoise,
@@ -633,6 +632,25 @@ fn noise_2d(
         .map_or(0.0, |noise| {
             noise.get(f64::from(block_x) * scale, 0.0, f64::from(block_z) * scale)
         })
+}
+
+pub(crate) fn require_id<R: Registered>(
+    registries: &Registries,
+    name: ResourceKey<'static, R>,
+    diagnostics: &mut Diagnostics,
+) -> Option<Id<R>> {
+    let found = registries.id(&name.into());
+    if let Err(message) = &found {
+        diagnostics.extend([Diagnostic::Entry {
+            registry: R::REGISTRY.location().into(),
+            entry: name.location().into(),
+            message: message.to_string(),
+            pack: None,
+            file: None,
+            field: None,
+        }]);
+    }
+    found.ok()
 }
 
 #[cfg(test)]

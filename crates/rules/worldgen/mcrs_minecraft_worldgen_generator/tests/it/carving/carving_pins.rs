@@ -1,5 +1,5 @@
 use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
-use mcrs_minecraft_worldgen_generator::GenerationScratch;
+use mcrs_minecraft_worldgen_terrain::TerrainScratch;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -18,12 +18,13 @@ use mcrs_minecraft_registry_fixtures::corpus;
 use mcrs_minecraft_registry_fixtures::corpus_state_of;
 use mcrs_minecraft_worldgen_corpus_fixtures::support::build_settings_router;
 use mcrs_minecraft_worldgen_corpus_fixtures::support::carvers_of;
-use mcrs_minecraft_worldgen_generator::generation_planner::GenerationPlanner;
-use mcrs_minecraft_worldgen_generator::modern_carvers::{CarverBiomeTable, ModernCarverBlockIds};
-use mcrs_minecraft_worldgen_generator::stages::{ColumnGenerator, FillContext, fill_pooled};
+use mcrs_minecraft_worldgen_generator::stages::FillContext;
 use mcrs_minecraft_worldgen_generator_fixtures::column_plans::plan_alone;
 use mcrs_minecraft_worldgen_generator_fixtures::surface::fill_context;
 use mcrs_minecraft_worldgen_seed_map::extent;
+use mcrs_minecraft_worldgen_terrain::GenerationPlanner;
+use mcrs_minecraft_worldgen_terrain::{CarverBiomeTable, ModernCarverBlockIds};
+use mcrs_minecraft_worldgen_terrain::{ColumnGenerator, fill_pooled};
 
 const FNV_OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
 const FNV_PRIME: u64 = 0x100_0000_01b3;
@@ -203,9 +204,9 @@ fn carving_context(dimension: Dimension, seed: u64) -> FillContext {
     ));
     let mut context = fill_context(terrain, material, registry, source);
     let (_, table) = world(dimension, seed);
-    context.program.carvers = Some(Arc::new(table));
+    context.terrain.program.carvers = Some(Arc::new(table));
     let bedrock = corpus().id_of("minecraft:bedrock").unwrap();
-    if let ColumnGenerator::Modern { carver_blocks, .. } = &mut context.program.generator {
+    if let ColumnGenerator::Modern { carver_blocks, .. } = &mut context.terrain.program.generator {
         *carver_blocks = Arc::new(ModernCarverBlockIds::resolve(corpus(), [bedrock]));
     }
     context
@@ -225,11 +226,12 @@ fn block_key(keys: &mut HashMap<u16, u64>, state: VoxelId) -> u64 {
 }
 
 fn column_digest(context: &FillContext, column: (i32, i32), keys: &mut HashMap<u16, u64>) -> u64 {
-    let mut scratch = GenerationScratch::default();
+    let mut scratch = TerrainScratch::default();
     let mut cells = AquiferCells::default();
     let col = ColumnPos::new(column.0, column.1);
     let snapshot = fill_pooled(
-        context,
+        &context.terrain,
+        context.structures.as_deref(),
         col,
         plan_alone(context, col),
         None,
@@ -317,7 +319,7 @@ fn assert_columns_are_pinned(sets: &[ColumnSet], pinned: &[u64]) {
         .map(|set| {
             let mut context = carving_context(set.dimension, set.seed);
             if !set.surfaced {
-                context.material = None;
+                context.terrain.material = None;
             }
             let digest = set.columns.iter().fold(FNV_OFFSET, |hash, &column| {
                 mix(hash, column_digest(&context, column, &mut keys))
