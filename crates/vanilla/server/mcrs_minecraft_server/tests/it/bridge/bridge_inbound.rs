@@ -22,6 +22,7 @@ use mcrs_minecraft_network::{
     ConnectionState, NetworkPlugin, ReceivedPacket, ServerSideConnection,
 };
 use mcrs_minecraft_protocol::Decode;
+use mcrs_minecraft_protocol::LoginVersion;
 use mcrs_minecraft_protocol::Packet;
 use mcrs_minecraft_protocol::decode::PacketDecoder;
 use mcrs_minecraft_protocol::packets::login::clientbound::ClientboundLoginDisconnect;
@@ -345,7 +346,7 @@ fn each_loop_counts_only_its_own_connections() {
     let login = |world: &World| {
         world
             .resource::<PacketDispatcher>()
-            .counts(ConnectionState::Login)
+            .counts_for(LoginVersion::OWN, ConnectionState::Login)
             .unwrap()
             .unknown()
     };

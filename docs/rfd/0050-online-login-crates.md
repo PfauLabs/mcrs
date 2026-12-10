@@ -29,8 +29,7 @@ form of 26.4, and the two calls to the session server. The code does not follow 
 - The client cannot join a server in online mode (LOGIN-SES-003, LOGIN-SES-010).
 - The table of LOGIN packets mixes the two versions. The base table types the key packets with
   the layout of 26.3 and the names of 26.4. `SwitchMode::of` selects the switch mode with a
-  `match` on the protocol version. `ClientboundLoginFinishedWithOptions` repeats the id of
-  `ClientboundLoginFinished` by hand. A third version, or a fix of one row, touches all three.
+  `match` on the protocol version. A third version, or a fix of one row, touches both.
 
 A proxy, a bot or a minigame server must be able to take the login without the rest. A proxy
 needs the X25519 form and the cipher, and it does not need RSA. A bot needs the client side, and
@@ -219,9 +218,8 @@ The proposal gives LOGIN a base table. It adds one table for each version, and t
   `key_form()` read the row. The constant `PROTOCOL_26_3` moves into the row of 26.3. The row
   of the own version reads the protocol version from `mcrs_minecraft_core::VERSION`.
 - `SwitchMode` and the new `KeyForm` live with `LoginVersion`. `SwitchMode::of` goes. The
-  pull request that moves its last caller deletes it. The same pull request deletes
-  `ClientboundLoginFinishedWithOptions` and its hand-written `Packet` impl, because the table of
-  26.4 types the `login_finished` with options directly.
+  pull request that moves its last caller deletes it. The table of 26.4 types the
+  `login_finished` with options directly, so no second packet type repeats its id.
 
 ## Options that the proposal rules out
 
@@ -257,7 +255,7 @@ Each step is one pull request. The three crate steps do not touch each other.
 3. `mcrs_minecraft_login_x25519`, with the whole vector of LOGIN-KEY-008 in a fixture file.
 4. `mcrs_minecraft_login_rsa`, with the SHA-1 vectors of LOGIN-SES-002.
 5. The table: `LoginVersion`, the tables of the versions and `absent`. This pull request deletes
-   `SwitchMode::of` and `ClientboundLoginFinishedWithOptions`. It runs alone in `protocol` and
+   `SwitchMode::of`. It runs alone in `protocol` and
    `network`, and no other change to these two crates is open at the same time.
 6. The session call, the client side of both forms in `join.rs`, the login sequences in
    `engine_login`, the three properties and the startup error. This step can split by side.

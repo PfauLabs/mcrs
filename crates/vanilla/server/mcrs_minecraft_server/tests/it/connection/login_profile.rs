@@ -146,7 +146,7 @@ fn send<P: Encode + Packet>(app: &mut App, client: &Client, packet: &P) {
     packet.encode(&mut data).unwrap();
     let trigger = PacketDispatcher::serverbound()
         .with_play(mcrs_minecraft_engine_edge::GAME_SERVERBOUND)
-        .dispatch(P::STATE, P::ID, &data)
+        .dispatch_for(LoginVersion::OWN, P::STATE, P::ID, &data)
         .unwrap()
         .unwrap();
     trigger.raise(app.world_mut().commands(), client.connection, data.into());
@@ -675,7 +675,7 @@ fn configuration_frames_sent_with_the_login_acknowledgement_count_no_decode_faul
     assert!(matches!(socket.raw.try_recv(), Ok(None)));
     let counts = app.world().resource::<PacketDispatcher>();
     for state in [ConnectionState::Login, ConnectionState::Configuration] {
-        let counts = counts.counts(state).unwrap();
+        let counts = counts.counts_for(LoginVersion::OWN, state).unwrap();
         assert_eq!(
             (counts.failures_total(), counts.unknown()),
             (0, 0),

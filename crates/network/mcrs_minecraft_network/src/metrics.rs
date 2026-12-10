@@ -322,6 +322,9 @@ impl PacketDispatcher {
     }
 
     pub fn counts(&self, state: ConnectionState) -> Option<&TableCounts> {
+        if state == ConnectionState::Login {
+            return None;
+        }
         self.counts_for(LoginVersion::OWN, state)
     }
 
@@ -351,6 +354,9 @@ impl PacketDispatcher {
         id: i32,
         body: &[u8],
     ) -> Result<Option<Trigger>, Malformed> {
+        if state == ConnectionState::Login {
+            return Err(unknown_packet(id));
+        }
         self.dispatch_for(LoginVersion::OWN, state, id, body)
     }
 
@@ -379,15 +385,19 @@ impl PacketDispatcher {
                 }
             }
             Some(counts) => counts.record(id, body),
-            None => Err(Malformed {
-                cause: format!("{DECODER_EXCEPTION}: Received unknown packet id {id}"),
-                log: None,
-            }),
+            None => Err(unknown_packet(id)),
         }
     }
 
     pub fn ends_state(&self, state: ConnectionState, id: i32) -> bool {
         ENDS_STATE.contains(&(self.side, state, id))
+    }
+}
+
+fn unknown_packet(id: i32) -> Malformed {
+    Malformed {
+        cause: format!("{DECODER_EXCEPTION}: Received unknown packet id {id}"),
+        log: None,
     }
 }
 

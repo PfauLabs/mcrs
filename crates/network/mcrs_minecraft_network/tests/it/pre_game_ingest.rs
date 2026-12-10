@@ -10,6 +10,7 @@ use mcrs_minecraft_network::metrics::{BridgeTelemetry, PacketDispatcher};
 use mcrs_minecraft_network::{
     ConnectionState, Instant, RawConnection, ReceivedPacket, ServerSideConnection,
 };
+use mcrs_minecraft_protocol::LoginVersion;
 use mcrs_minecraft_protocol::packets::common::Brand;
 use mcrs_minecraft_protocol::packets::common::serverbound::{
     ClientInformation, KeepAlive, Payload,
@@ -101,7 +102,7 @@ fn counted_faults(world: &World) -> Vec<String> {
             configuration_serverbound::NAMES,
         ),
     ] {
-        let table = counts.counts(state).unwrap();
+        let table = counts.counts_for(LoginVersion::OWN, state).unwrap();
         for (row, name) in names.iter().enumerate() {
             if table.failures(row) > 0 {
                 faults.push(format!("{state:?} {name}: {}", table.failures(row)));
