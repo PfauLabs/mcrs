@@ -37,6 +37,7 @@ struct Recorded {
     saved: NbtCompound,
     stack: ItemTemplate,
     shaped: ItemTemplate,
+    component: ComponentType,
 }
 
 #[derive(Debug)]
@@ -72,12 +73,14 @@ fn recorded() -> Result<Vec<Recorded>, BenchError> {
         saved.put("id", NbtTag::String("minecraft:stone".into()));
         saved.put("components", NbtTag::Compound(patch));
         let stack = read_saved(&saved, &Names).map_err(|error| failed("saved read", error))?;
-        let shaped = shaped(&stack, ComponentType(u16::from(type_id)))?;
+        let component = ComponentType(u16::from(type_id));
+        let shaped = shaped(&stack, component)?;
         cases.push(Recorded {
             wire,
             saved,
             stack,
             shaped,
+            component,
         });
     }
     Ok(cases)
@@ -110,11 +113,19 @@ fn shaped(stack: &ItemTemplate, component: ComponentType) -> Result<ItemTemplate
 fn validate(cases: &[Recorded]) -> Result<(), BenchError> {
     let mut output = Vec::new();
     let mut scratch = HashScratch::default();
+    let mut shaped_wire = Vec::new();
     for case in cases {
         let mut input = case.wire.as_slice();
         read_wire(&mut input, &Names).map_err(|error| failed("wire read", error))?;
+        output.clear();
         write_wire(Some(&case.stack), &Names, &mut output)
             .map_err(|error| failed("wire write", error))?;
+        shaped_wire.clear();
+        write_wire(Some(&case.shaped), &Names, &mut shaped_wire)
+            .map_err(|error| failed("wire write by shape", error))?;
+        if shaped_wire != output {
+            return Err(failed("wire write by shape", &case.saved));
+        }
         read_saved(&case.saved, &Names).map_err(|error| failed("saved read", error))?;
         write_saved(&case.stack, &Names).map_err(|error| failed("saved write", error))?;
         let typed = hash_stack(Some(&case.stack), &Names, &mut scratch)
@@ -155,6 +166,21 @@ fn report(cases: &[Recorded]) {
     let mut scratch = HashScratch::default();
     let rows = [
         (
+            "entry by shape",
+            per_stack(cases, |case| {
+                let mut input = case.wire.get(5..).unwrap_or_default();
+                let mut value = Vec::new();
+                sink(SHAPES.read_wire(case.component, &mut input, VALUE_LEVEL, &Names, &mut value));
+                let mut stack = ItemTemplate::new(case.stack.kind, case.stack.count);
+                stack.put_entry(PatchEntry::UndecodedWire(UndecodedWireValue::new(
+                    case.component,
+                    None,
+                    value,
+                )));
+                black_box(stack);
+            }),
+        ),
+        (
             "wire read",
             per_stack(cases, |case| {
                 let mut input = case.wire.as_slice();
@@ -184,6 +210,13 @@ fn report(cases: &[Recorded]) {
             "hash",
             per_stack(cases, |case| {
                 sink(hash_stack(Some(&case.stack), &Names, &mut scratch));
+            }),
+        ),
+        (
+            "wire write by shape",
+            per_stack(cases, |case| {
+                output.clear();
+                sink(write_wire(Some(&case.shaped), &Names, &mut output));
             }),
         ),
         (

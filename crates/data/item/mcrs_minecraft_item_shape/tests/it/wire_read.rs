@@ -7,6 +7,8 @@ use mcrs_minecraft_item_shape::{
 };
 use mcrs_minecraft_item_stack_fixtures::{report_names, unhex};
 use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_text::Text;
+use mcrs_minecraft_wire::{Decode, Encode};
 use mcrs_test_alloc::allocations;
 use serde::Deserialize;
 
@@ -41,6 +43,20 @@ fn write(kind: &str, value: &[u8]) -> Result<Vec<u8>, ShapeError> {
     Ok(wire)
 }
 
+fn text_root(kind: &str) -> bool {
+    SHAPES
+        .component_root(component(kind))
+        .and_then(|root| SHAPES.node(root))
+        .is_some_and(|shape| matches!(shape, Shape::Text))
+}
+
+fn typed_text(wire: &[u8]) -> Vec<u8> {
+    let text: Text = Text::decode(&mut &wire[..]).expect("the sample is a text");
+    let mut written = Vec::new();
+    text.encode(&mut written).expect("a text has a wire form");
+    written
+}
+
 const VALUE_FORM_CHANGES: &[(&str, &str)] = &[
     ("00000100ac02280001010000", "00000100ff01280001010000"),
     ("00000100ffffffff0f280001010000", "0000010000280001010000"),
@@ -53,10 +69,14 @@ fn the_wire_read_and_the_wire_write_give_the_bytes_of_each_sample() {
     for (kind, samples) in &samples.samples {
         for sample in samples {
             let wire = unhex(&sample.wire).expect("the sample is hex");
-            let expected = VALUE_FORM_CHANGES
-                .iter()
-                .find(|(changed, _)| *changed == sample.wire)
-                .map_or_else(|| wire.clone(), |(_, written)| unhex(written).unwrap());
+            let expected = if text_root(kind) {
+                typed_text(&wire)
+            } else {
+                VALUE_FORM_CHANGES
+                    .iter()
+                    .find(|(changed, _)| *changed == sample.wire)
+                    .map_or_else(|| wire.clone(), |(_, written)| unhex(written).unwrap())
+            };
             let written = read(kind, &wire).and_then(|value| write(kind, &value));
             if written.as_ref() != Ok(&expected) {
                 failures.push(format!("{kind} {}: {written:02x?}", sample.wire));

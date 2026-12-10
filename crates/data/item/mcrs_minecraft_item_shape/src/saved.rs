@@ -6,7 +6,6 @@ use mcrs_minecraft_nbt::NBT_INT_ARRAY_TAG;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt::without_nbt_budget;
 use mcrs_minecraft_resource::ResourceLocation;
-use mcrs_minecraft_text::Text;
 use mcrs_minecraft_wire::Decode;
 use serde::Serialize;
 use serde::Serializer;
@@ -30,6 +29,7 @@ use crate::shape::Single;
 use crate::shape::Tag;
 use crate::shape::Write;
 use crate::shape_error::ShapeError;
+use crate::tape::Tape;
 use crate::wire_writer::WireWriter;
 use crate::wire_writer::read_var_int;
 
@@ -407,7 +407,7 @@ impl<'a, L: NameLookup> Value<'a, L> {
                     .ok_or_else(|| S::Error::custom(walk.bad()))?;
                 serializer.serialize_str(word.name)
             }
-            Shape::Text => text(bytes).map_err(S::Error::custom)?.serialize(serializer),
+            Shape::Text => Tape(bytes).serialize(serializer),
             Shape::Nbt(NbtForm::Network) => NetworkNbt(bytes).serialize(serializer),
             Shape::Nbt(NbtForm::Snbt) => {
                 let tag = nbt(bytes).map_err(S::Error::custom)?;
@@ -795,8 +795,4 @@ impl Serialize for EmptyMap {
 
 fn nbt(mut bytes: &[u8]) -> Result<NbtTag, &'static str> {
     without_nbt_budget(|| NbtTag::decode(&mut bytes)).map_err(|_| NO_SAVED_FORM)
-}
-
-fn text(mut bytes: &[u8]) -> Result<Text, &'static str> {
-    without_nbt_budget(|| Text::decode(&mut bytes)).map_err(|_| NO_SAVED_FORM)
 }

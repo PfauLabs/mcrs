@@ -2,6 +2,8 @@ use alloc::vec::Vec;
 
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_text::Text;
+use mcrs_minecraft_wire::Decode;
 use mcrs_minecraft_wire::Encode;
 use mcrs_minecraft_wire::ErrorKind;
 use mcrs_minecraft_wire::VarInt;
@@ -18,6 +20,7 @@ use crate::shape::Roots;
 use crate::shape::Shape;
 use crate::shape::Tag;
 use crate::shape_error::ShapeError;
+use crate::tape;
 use crate::wire_writer::WireWriter;
 use crate::wire_writer::read_var_int;
 
@@ -137,7 +140,8 @@ impl<'t, L: NameLookup> ValueReader<'t, L> {
             Shape::FixedInt(_) | Shape::Float(_) => self.bytes(input, 4, output),
             Shape::Long | Shape::Double => self.bytes(input, 8, output),
             Shape::String { .. } | Shape::Name => self.string(input, output).map(drop),
-            Shape::Text | Shape::Nbt(_) | Shape::SavedNbt(_) => self.nbt(input, output),
+            Shape::Text => self.text(input, output),
+            Shape::Nbt(_) | Shape::SavedNbt(_) => self.nbt(input, output),
             Shape::TypedNbt(table) => {
                 self.entry(*table, input, output)?;
                 self.nbt(input, output)
@@ -639,6 +643,17 @@ impl<'t, L: NameLookup> ValueReader<'t, L> {
         let length = self.var_int(input, output)?;
         let length = usize::try_from(length).map_err(|_| self.bad())?;
         self.bytes(input, length, output)
+    }
+
+    fn text(self, input: &mut &[u8], output: &mut Vec<u8>) -> Result<(), ShapeError> {
+        let mut tag =
+            mcrs_minecraft_nbt::split_wire(input).map_err(|error| match error.kind() {
+                ErrorKind::UnexpectedEnd => ShapeError::UnexpectedEnd,
+                _ => self.bad(),
+            })?;
+        let text: Text = mcrs_minecraft_nbt::without_nbt_budget(|| Text::decode(&mut tag))
+            .map_err(|_| self.bad())?;
+        tape::record(&text, output).map_err(|_| self.bad())
     }
 
     fn nbt(self, input: &mut &[u8], output: &mut Vec<u8>) -> Result<(), ShapeError> {

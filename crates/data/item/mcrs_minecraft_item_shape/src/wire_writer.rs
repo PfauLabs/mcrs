@@ -17,6 +17,8 @@ use crate::shape::Roots;
 use crate::shape::Shape;
 use crate::shape::Tag;
 use crate::shape_error::ShapeError;
+use crate::tape;
+use crate::tape::Tape;
 
 pub(crate) enum WireSink<'o> {
     Bytes(&'o mut Vec<u8>),
@@ -144,7 +146,8 @@ impl<'t, L: NameLookup> WireWriter<'t, L> {
             Shape::FixedInt(_) | Shape::Float(_) => self.bytes(input, 4, sink),
             Shape::Long | Shape::Double => self.bytes(input, 8, sink),
             Shape::String { .. } | Shape::Name => self.string(input, sink),
-            Shape::Text | Shape::Nbt(_) | Shape::SavedNbt(_) => self.nbt(input, sink),
+            Shape::Text => self.text(input, sink),
+            Shape::Nbt(_) | Shape::SavedNbt(_) => self.nbt(input, sink),
             Shape::TypedNbt(_) => {
                 self.var_int(input, sink)?;
                 self.nbt(input, sink)
@@ -476,6 +479,15 @@ impl<'t, L: NameLookup> WireWriter<'t, L> {
         let length = self.var_int(input, sink)?;
         let length = usize::try_from(length).map_err(|_| self.bad())?;
         self.bytes(input, length, sink)
+    }
+
+    fn text(self, input: &mut &[u8], sink: &mut WireSink<'_>) -> Result<(), ShapeError> {
+        let value = tape::split(input).ok_or(self.bad())?;
+        if let WireSink::Bytes(output) = sink {
+            mcrs_minecraft_nbt_serde::encode_wire(&Tape(value), &mut **output)
+                .map_err(|_| self.bad())?;
+        }
+        Ok(())
     }
 
     fn nbt(self, input: &mut &[u8], sink: &mut WireSink<'_>) -> Result<(), ShapeError> {
