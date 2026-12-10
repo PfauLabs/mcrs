@@ -956,3 +956,19 @@ at commit `77cceb3c7`.
 - Step 5c is a refactor, so it keeps the order of the plan errors of today. The plan system
   calls the carver part of the terrain before `D::plan`.
 - Step 5a merges into `main` alone.
+
+2026-12-10, rulings of the lead on the questions of step 5c:
+
+- A test of `block_state.rs` compares `DYNAMIC_SHAPE_BLOCKS` with the generator fixtures. The
+  constant stays `pub(crate)`. The test goes to `tests/it` of the generator, because that crate
+  sees the fixtures and `worldgen_feature`. It asserts the same blocks through the public
+  `resolve_palette_state`, with the same expectations.
+- The tasks of the scheduler capture a clone of the `Arc<StructureIndex>` of `SeedMap`. The
+  scheduler moves its context into tasks on the pool, so this is a real seam between threads.
+  `SeedMap` is the one owner. A task holds its clone of the handle only for the life of the task.
+- The plan system logs the missing tables in a new order. `D::Tables` is opaque to the noise
+  plugin, so each host logs its own lines. The refactor accepts this change of order.
+- `stored_biomes.rs` goes to the staging after the terrain crate exists. Its test reads items of
+  the terrain and the generator fixtures. Thus the test goes to the crate that sees both.
+- Step 5a added an `Arc` to `ColumnGenerator::Beta { land }`. Step 5c removes it when
+  `ColumnGenerator` goes to the terrain.
