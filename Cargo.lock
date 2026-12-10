@@ -6893,6 +6893,7 @@ dependencies = [
  "bevy_tasks",
  "bevy_time",
  "bytes",
+ "mcrs_engine_link",
  "mcrs_minecraft_assets",
  "mcrs_minecraft_core",
  "mcrs_minecraft_datapack",

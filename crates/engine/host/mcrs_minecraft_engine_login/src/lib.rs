@@ -1,6 +1,7 @@
 #![recursion_limit = "2048"]
 
 pub mod configuration;
+mod has_joined_stage;
 mod join_sources;
 mod keep_alive;
 pub mod login;

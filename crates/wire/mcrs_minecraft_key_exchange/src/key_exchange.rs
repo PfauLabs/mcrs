@@ -1,4 +1,4 @@
-use crate::cipher_keys::CipherKeys;
+use crate::stream_key_pair::StreamKeyPair;
 use alloc::borrow::ToOwned;
 use alloc::string::String;
 use core::error::Error;
@@ -64,7 +64,7 @@ impl Error for X25519LoginError {}
 
 #[derive(Debug, Clone)]
 pub struct EstablishedKeys {
-    pub keys: CipherKeys,
+    pub keys: StreamKeyPair,
     pub server_hash: String,
 }
 
@@ -136,7 +136,7 @@ impl X25519Exchange {
             .map_err(|_| X25519LoginError::Signature(SignatureMismatch))?;
         let pair = key_set.stream_keys(&signature);
         Ok(EstablishedKeys {
-            keys: CipherKeys {
+            keys: StreamKeyPair {
                 inbound: pair.client_to_server,
                 outbound: pair.server_to_client,
             },
@@ -178,7 +178,7 @@ impl RsaExchange {
         let secret = encrypted.decrypt(key.private(), rng, &self.challenge)?;
         let server_hash = server_hash(RSA_SERVER_ID, &secret, key.public_der())?;
         Ok(EstablishedKeys {
-            keys: CipherKeys::shared_secret(secret),
+            keys: StreamKeyPair::shared_secret(secret),
             server_hash,
         })
     }

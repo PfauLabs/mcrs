@@ -11,7 +11,7 @@ use crate::writer_wakes::WriterWakes;
 use crate::{Instant, ReceivedPacket};
 use bytes::{Bytes, BytesMut};
 use mcrs_minecraft_cipher::{StreamDecryptor, StreamEncryptor, StreamKey};
-use mcrs_minecraft_key_exchange::CipherKeys;
+use mcrs_minecraft_key_exchange::StreamKeyPair;
 use mcrs_minecraft_move_validate::{Verdict, check_serverbound};
 use mcrs_minecraft_protocol::packets::configuration::serverbound::ServerboundFinishConfiguration;
 use mcrs_minecraft_protocol::packets::game::serverbound::ServerboundConfigurationAcknowledged;
@@ -137,7 +137,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
             .get_or_insert_with(|| StreamEncryptor::new(key));
     }
 
-    pub fn switch_cipher(&mut self, keys: &CipherKeys) {
+    pub fn switch_cipher(&mut self, keys: &StreamKeyPair) {
         self.switch_cipher_inbound(&keys.inbound);
         self.switch_cipher_outbound(&keys.outbound);
     }
@@ -170,7 +170,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
         &mut self,
         options: OptionFlags,
         acknowledgement: &P,
-        keys: Option<&CipherKeys>,
+        keys: Option<&StreamKeyPair>,
     ) -> anyhow::Result<()>
     where
         P: Packet + Encode,

@@ -1,21 +1,21 @@
-use std::collections::VecDeque;
 use std::fmt;
 use std::mem;
-use std::net::IpAddr;
 use std::time::Duration;
 
+use bevy_ecs::change_detection::Mut;
 use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
+use bevy_ecs::lifecycle::Remove;
 use bevy_ecs::prelude::{On, Query};
-use bevy_ecs::query::{Has, With};
+use bevy_ecs::query::With;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::{Commands, Res, ResMut, SystemParam};
 use bevy_tasks::futures::check_ready;
-use bevy_tasks::{AsyncComputeTaskPool, IoTaskPool, Task};
-use mcrs_minecraft_core::VERSION;
+use bevy_tasks::{AsyncComputeTaskPool, Task};
+use mcrs_engine_link::{Link, Placement};
 use mcrs_minecraft_engine_shared::GameProfile;
 use mcrs_minecraft_key_exchange::{
-    CipherKeys, EstablishedKeys, RSA_SERVER_ID, RotatingKeyPair, RsaExchange, X25519_SERVER_ID,
+    EstablishedKeys, RSA_SERVER_ID, RotatingKeyPair, RsaExchange, StreamKeyPair, X25519_SERVER_ID,
     X25519Exchange, X25519LoginError,
 };
 use mcrs_minecraft_login_rsa::{EncryptedKeyExchange, RsaLoginError, RsaServerKey};
@@ -30,8 +30,10 @@ use mcrs_minecraft_protocol::packets::login::serverbound::{
 use mcrs_minecraft_protocol::packets::login_26_3;
 use mcrs_minecraft_protocol::{Bounded, KeyForm, Packet, SwitchMode, WritePacket};
 use mcrs_minecraft_session::{HasJoinedClass, HasJoinedRequest, SessionCall};
+
 use mcrs_minecraft_text::Text;
 
+use crate::has_joined_stage::{HasJoinedAnswer, HasJoinedInput, HasJoinedJob, HasJoinedStage};
 use crate::login::{
     LoginSettings, ServerTicks, SingleplayerProfile, hello_profile, request_admission,
 };
@@ -40,7 +42,7 @@ use crate::session_state::disconnect;
 pub type HasJoinedCall = fn(&HasJoinedRequest<'_>) -> HasJoinedClass;
 
 pub(crate) fn session_has_joined_call(request: &HasJoinedRequest<'_>) -> HasJoinedClass {
-    SessionCall::new().has_joined(request)
+    SessionCall::shared().has_joined(request)
 }
 
 #[derive(Debug)]
@@ -74,8 +76,14 @@ impl OnlineKeys {
     }
 }
 
-#[derive(Resource, Default)]
-pub(crate) struct HasJoinedQueue(VecDeque<Entity>);
+#[derive(Resource)]
+pub(crate) struct HasJoinedLink(Link<HasJoinedStage>);
+
+impl HasJoinedLink {
+    pub(crate) fn new(limit: usize) -> Self {
+        Self(Link::new(HasJoinedStage::new(limit), Placement::Thread))
+    }
+}
 
 enum KeyExchange {
     Rsa(RsaExchange),
@@ -98,23 +106,14 @@ pub(crate) struct KeyTask {
 }
 
 #[derive(Component)]
-pub(crate) struct HasJoinedQueued {
+pub(crate) struct HasJoinedPending {
     name: String,
-    server_hash: String,
-    client_ip: Option<IpAddr>,
-    deferred_keys: Option<CipherKeys>,
-}
-
-#[derive(Component)]
-pub(crate) struct HasJoinedTask {
-    task: Task<HasJoinedClass>,
-    name: String,
-    deferred_keys: Option<CipherKeys>,
+    deferred_keys: Option<StreamKeyPair>,
 }
 
 struct Release {
     profile: GameProfile,
-    keys: CipherKeys,
+    keys: StreamKeyPair,
 }
 
 #[derive(Component)]
@@ -262,8 +261,7 @@ pub(crate) fn handle_key_packet(
     else {
         return;
     };
-    let Some((KeyExchange::X25519(exchange), name)) =
-        take_exchange(awaiting.map(|a| a.into_inner()))
+    let Some((KeyExchange::X25519(exchange), name)) = take_exchange(awaiting.map(Mut::into_inner))
     else {
         unexpected_packet(&mut commands, connection, &mut con, "key");
         return;
@@ -291,7 +289,7 @@ pub(crate) fn handle_key_packet_26_3(
     };
     let rsa = keys.and_then(|keys| keys.rsa.clone());
     let (Some((KeyExchange::Rsa(exchange), name)), Some(rsa)) =
-        (take_exchange(awaiting.map(|a| a.into_inner())), rsa)
+        (take_exchange(awaiting.map(Mut::into_inner)), rsa)
     else {
         unexpected_packet(&mut commands, connection, &mut con, "key");
         return;
@@ -311,7 +309,7 @@ pub(crate) fn handle_key_packet_26_3(
 pub(crate) fn finish_key_tasks(
     mut logins: Query<(Entity, &mut KeyTask, Option<&mut ServerSideConnection>)>,
     settings: Res<LoginSettings>,
-    mut queue: ResMut<HasJoinedQueue>,
+    mut link: ResMut<HasJoinedLink>,
     mut commands: Commands,
 ) {
     for (connection, mut key_task, con) in &mut logins {
@@ -327,7 +325,7 @@ pub(crate) fn finish_key_tasks(
             Err(failure) => {
                 tracing::info!(%failure, "login refused: key exchange");
                 if let KeyFailure::Rsa(RsaLoginError::ChallengeMismatch { secret }) = &failure {
-                    let keys = CipherKeys::shared_secret(*secret.as_bytes());
+                    let keys = StreamKeyPair::shared_secret(*secret.as_bytes());
                     con.raw.switch_cipher_outbound(keys.outbound);
                 }
                 refuse_login(
@@ -350,61 +348,19 @@ pub(crate) fn finish_key_tasks(
         let client_ip = settings
             .prevent_proxy_connections
             .then(|| con.remote_addr().ip().to_canonical());
-        commands.entity(connection).insert(HasJoinedQueued {
-            name: mem::take(&mut key_task.name),
+        let name = mem::take(&mut key_task.name);
+        link.0.send(HasJoinedInput::Start(HasJoinedJob {
+            connection,
+            url: settings.has_joined_url.clone(),
+            name: name.clone(),
             server_hash: established.server_hash,
             client_ip,
+            call: settings.has_joined_call,
+        }));
+        commands.entity(connection).insert(HasJoinedPending {
+            name,
             deferred_keys,
         });
-        queue.0.push_back(connection);
-    }
-}
-
-pub(crate) fn start_has_joined_calls(
-    mut queue: ResMut<HasJoinedQueue>,
-    in_flight: Query<(), With<HasJoinedTask>>,
-    queued: Query<(&HasJoinedQueued, Has<ServerSideConnection>)>,
-    settings: Res<LoginSettings>,
-    mut commands: Commands,
-) {
-    let mut running = in_flight.iter().count();
-    while running < settings.max_session_calls {
-        let Some(connection) = queue.0.pop_front() else {
-            break;
-        };
-        let Ok((call, connected)) = queued.get(connection) else {
-            continue;
-        };
-        if !connected {
-            commands.entity(connection).remove::<HasJoinedQueued>();
-            continue;
-        }
-        let Some(pool) = IoTaskPool::try_get() else {
-            queue.0.push_front(connection);
-            break;
-        };
-        let has_joined = settings.has_joined_call;
-        let url = settings.has_joined_url.clone();
-        let (name, server_hash, client_ip) =
-            (call.name.clone(), call.server_hash.clone(), call.client_ip);
-        let task = pool.spawn(async move {
-            has_joined(&HasJoinedRequest {
-                url: &url,
-                client_version: VERSION.id,
-                username: &name,
-                server_hash: &server_hash,
-                client_ip,
-            })
-        });
-        commands
-            .entity(connection)
-            .remove::<HasJoinedQueued>()
-            .insert(HasJoinedTask {
-                task,
-                name: call.name.clone(),
-                deferred_keys: call.deferred_keys.clone(),
-            });
-        running += 1;
     }
 }
 
@@ -416,20 +372,28 @@ fn authservers_down_reason() -> Text {
     Text::translate("multiplayer.disconnect.authservers_down", Vec::new())
 }
 
+pub(crate) fn cancel_has_joined_call(
+    removed: On<Remove<ServerSideConnection>>,
+    pending: Query<(), With<HasJoinedPending>>,
+    link: Option<ResMut<HasJoinedLink>>,
+) {
+    let connection = removed.event().entity;
+    if let (Some(mut link), Ok(())) = (link, pending.get(connection)) {
+        link.0.send(HasJoinedInput::Cancel(connection));
+    }
+}
+
 pub(crate) fn finish_has_joined_calls(
-    mut calls: Query<(
-        Entity,
-        &mut HasJoinedTask,
-        Option<&mut ServerSideConnection>,
-    )>,
+    mut calls: Query<(&mut HasJoinedPending, Option<&mut ServerSideConnection>)>,
+    mut link: ResMut<HasJoinedLink>,
     host: Option<Res<SingleplayerProfile>>,
     mut commands: Commands,
 ) {
-    for (connection, mut call, con) in &mut calls {
-        let Some(class) = check_ready(&mut call.task) else {
+    for HasJoinedAnswer { connection, class } in link.0.outputs() {
+        let Ok((mut call, con)) = calls.get_mut(connection) else {
             continue;
         };
-        commands.entity(connection).remove::<HasJoinedTask>();
+        commands.entity(connection).remove::<HasJoinedPending>();
         let Some(mut con) = con else {
             continue;
         };
@@ -451,7 +415,7 @@ pub(crate) fn finish_has_joined_calls(
                 );
                 continue;
             }
-            _ => {
+            HasJoinedClass::NotVerified => {
                 tracing::info!(%name, "login refused: the session server did not confirm the join");
                 refuse_login(&mut commands, connection, &mut con, unverified_reason());
                 continue;
@@ -494,4 +458,89 @@ pub(crate) fn handle_options_applied(
         .entity(connection)
         .remove::<AwaitingOptionsApplied>();
     request_admission(&mut commands, connection, profile);
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::thread;
+    use std::time::{Duration, Instant};
+
+    use bevy_ecs::entity::Entity;
+    use mcrs_minecraft_protocol::uuid::Uuid;
+    use mcrs_minecraft_session::VerifiedProfile;
+
+    use super::*;
+
+    static RUNNING: AtomicUsize = AtomicUsize::new(0);
+    static HIGHEST: AtomicUsize = AtomicUsize::new(0);
+
+    fn verified() -> HasJoinedClass {
+        HasJoinedClass::Verified(VerifiedProfile {
+            id: Uuid::nil(),
+            properties: Vec::new(),
+        })
+    }
+
+    fn slow_verified(_request: &HasJoinedRequest<'_>) -> HasJoinedClass {
+        let now = RUNNING.fetch_add(1, Ordering::SeqCst) + 1;
+        HIGHEST.fetch_max(now, Ordering::SeqCst);
+        thread::sleep(Duration::from_millis(40));
+        RUNNING.fetch_sub(1, Ordering::SeqCst);
+        verified()
+    }
+
+    fn slow_unrecorded(_request: &HasJoinedRequest<'_>) -> HasJoinedClass {
+        thread::sleep(Duration::from_millis(40));
+        verified()
+    }
+
+    fn job(connection: Entity, call: HasJoinedCall) -> HasJoinedJob {
+        HasJoinedJob {
+            connection,
+            url: String::new(),
+            name: "Steve".to_owned(),
+            server_hash: String::new(),
+            client_ip: None,
+            call,
+        }
+    }
+
+    fn wait_for_answers(link: &mut HasJoinedLink, count: usize) -> usize {
+        let deadline = Instant::now() + Duration::from_secs(10);
+        let mut answered = 0;
+        while answered < count && Instant::now() < deadline {
+            answered += link.0.outputs().count();
+            thread::sleep(Duration::from_millis(2));
+        }
+        answered
+    }
+
+    #[test]
+    fn running_calls_never_exceed_the_cap() {
+        let mut link = HasJoinedLink::new(2);
+        for index in 0..6 {
+            link.0.send(HasJoinedInput::Start(job(
+                Entity::from_raw_u32(index).unwrap(),
+                slow_verified,
+            )));
+        }
+        assert_eq!(wait_for_answers(&mut link, 6), 6);
+        assert_eq!(HIGHEST.load(Ordering::SeqCst), 2);
+    }
+
+    #[test]
+    fn a_cancelled_waiting_job_never_starts() {
+        let mut link = HasJoinedLink::new(1);
+        let running = Entity::from_raw_u32(1).unwrap();
+        let cancelled = Entity::from_raw_u32(2).unwrap();
+        link.0
+            .send(HasJoinedInput::Start(job(running, slow_unrecorded)));
+        link.0
+            .send(HasJoinedInput::Start(job(cancelled, slow_unrecorded)));
+        link.0.send(HasJoinedInput::Cancel(cancelled));
+        assert_eq!(wait_for_answers(&mut link, 1), 1);
+        thread::sleep(Duration::from_millis(150));
+        assert_eq!(link.0.outputs().count(), 0);
+    }
 }

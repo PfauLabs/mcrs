@@ -4,7 +4,7 @@ use std::sync::Mutex;
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_engine_login::login::{LoginPlugin, LoginSettings, NetworkCompressionThreshold};
 use mcrs_minecraft_engine_server::ServerNetworkPlugin;
-use mcrs_minecraft_key_exchange::CipherKeys;
+use mcrs_minecraft_key_exchange::StreamKeyPair;
 use mcrs_minecraft_login_rsa::EncryptedKeyExchange;
 use mcrs_minecraft_network::join::{AccessToken, Join, Joined, OnlineLogin, join};
 use mcrs_minecraft_network::packet_io::PacketIo;
@@ -180,7 +180,7 @@ fn login_err_005_a_wrong_26_3_challenge_ends_in_an_encrypted_readable_disconnect
         })
         .await
         .unwrap();
-        io.switch_cipher(&CipherKeys::shared_secret(secret));
+        io.switch_cipher(&StreamKeyPair::shared_secret(secret));
         let disconnect = io
             .recv_packet::<ClientboundLoginDisconnect>()
             .await

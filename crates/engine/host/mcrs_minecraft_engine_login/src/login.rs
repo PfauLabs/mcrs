@@ -7,6 +7,7 @@ use bevy_ecs::query::{Has, With, Without};
 use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::common_conditions::any_with_component;
+use bevy_ecs::schedule::common_conditions::resource_exists;
 use bevy_ecs::system::{Commands, Res, ResMut, SystemParam};
 use mcrs_minecraft_network::client::offline_player_uuid;
 use mcrs_minecraft_network::connect::TokenBucket;
@@ -27,9 +28,9 @@ use std::time::Duration;
 
 use crate::loopback_ops::{ServerProfile, grant_loopback_ops};
 use crate::online_login::{
-    HasJoinedCall, HasJoinedQueue, OnlineKeys, OnlineLogin, OnlineStart, finish_has_joined_calls,
-    finish_key_tasks, handle_key_packet, handle_key_packet_26_3, handle_options_applied,
-    refuse_login, session_has_joined_call, start_has_joined_calls,
+    HasJoinedCall, HasJoinedLink, OnlineKeys, OnlineLogin, OnlineStart, cancel_has_joined_call,
+    finish_has_joined_calls, finish_key_tasks, handle_key_packet, handle_key_packet_26_3,
+    handle_options_applied, refuse_login, session_has_joined_call,
 };
 use crate::session_state::{
     LoginState, SessionsById, client_protocol, disconnect, duplicate_login_reason,
@@ -130,9 +131,9 @@ impl bevy_app::Plugin for LoginPlugin {
         app.init_resource::<NetworkCompressionThreshold>();
         app.init_resource::<JoinLimits>();
         app.init_resource::<JoinBuckets>();
-        app.init_resource::<HasJoinedQueue>();
         if self.settings.online_mode {
             app.insert_resource(OnlineKeys::generate());
+            app.insert_resource(HasJoinedLink::new(self.settings.max_session_calls));
         }
         app.add_systems(
             bevy_app::First,
@@ -145,15 +146,15 @@ impl bevy_app::Plugin for LoginPlugin {
         app.add_observer(handle_key_packet_26_3);
         app.add_observer(handle_options_applied);
         app.add_observer(handle_login_acknowledged);
+        app.add_observer(cancel_has_joined_call);
         app.add_observer(admit_awaiting_login);
         app.add_observer(on_login_accepted);
         app.add_observer(grant_loopback_ops);
         app.add_systems(
             bevy_app::Update,
             (
-                finish_key_tasks,
-                start_has_joined_calls,
-                finish_has_joined_calls,
+                finish_key_tasks.run_if(resource_exists::<HasJoinedLink>),
+                finish_has_joined_calls.run_if(resource_exists::<HasJoinedLink>),
                 end_slow_logins,
                 finish_awaiting_logins,
             )

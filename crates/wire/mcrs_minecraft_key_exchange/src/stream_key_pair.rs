@@ -1,12 +1,12 @@
 use mcrs_minecraft_cipher::StreamKey;
 
 #[derive(Clone, Debug)]
-pub struct CipherKeys {
+pub struct StreamKeyPair {
     pub inbound: StreamKey,
     pub outbound: StreamKey,
 }
 
-impl CipherKeys {
+impl StreamKeyPair {
     #[must_use]
     pub fn shared_secret(secret: [u8; 16]) -> Self {
         Self {

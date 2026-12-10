@@ -4,7 +4,7 @@ use crate::packet_io::{ByteStream, Inbound, PacketIo, decode_body};
 use anyhow::{anyhow, bail, ensure};
 use bytes::Bytes;
 use mcrs_minecraft_core::VERSION;
-use mcrs_minecraft_key_exchange::CipherKeys;
+use mcrs_minecraft_key_exchange::StreamKeyPair;
 use mcrs_minecraft_login_rsa::{EncryptedKeyExchange, server_hash};
 use mcrs_minecraft_login_x25519::{KeySet, LoginParameters, PublicKey, X25519KeyPair};
 use mcrs_minecraft_protocol::handshake::Intent;
@@ -173,7 +173,7 @@ async fn log_in<S: ByteStream>(
     })
     .await?;
 
-    let mut keys: Option<CipherKeys> = None;
+    let mut keys: Option<StreamKeyPair> = None;
     let profile = loop {
         let (id, body) = io.recv_frame().await?;
         if id == ClientboundLoginDisconnect::ID {
@@ -251,7 +251,7 @@ async fn rsa_key_exchange<S: ByteStream>(
         verify_token: &encrypted.challenge,
     })
     .await?;
-    io.switch_cipher(&CipherKeys::shared_secret(secret));
+    io.switch_cipher(&StreamKeyPair::shared_secret(secret));
     Ok(())
 }
 
@@ -260,7 +260,7 @@ async fn x25519_key_exchange<S: ByteStream>(
     join: &Join,
     login_version: LoginVersion,
     body: &[u8],
-) -> anyhow::Result<CipherKeys> {
+) -> anyhow::Result<StreamKeyPair> {
     let key = decode_body::<ClientboundKey>(body)?;
     let server_key = PublicKey::decode(key.server_key.0)?;
     let pair = X25519KeyPair::generate(&mut rand::rng());
@@ -286,7 +286,7 @@ async fn x25519_key_exchange<S: ByteStream>(
     })
     .await?;
     let stream = key_set.stream_keys(&signature);
-    Ok(CipherKeys {
+    Ok(StreamKeyPair {
         inbound: stream.server_to_client,
         outbound: stream.client_to_server,
     })
