@@ -350,7 +350,7 @@ is satisfied: the user exists, and the RFD states what it names.
   `DYNAMIC_SHAPE_BLOCKS` to `template.rs` of `worldgen_feature`. That move gives
   `worldgen_feature` a direct edge to `block`, which its tree holds today. `state_of` goes to
   `resolver.rs`, its main reader. Thus the dispatch does not need the staging, and the staging
-  has 7 entries. If step 5 of RFD 43 runs before this proposal is accepted, step 6 of this RFD
+  has 8 entries. If step 5 of RFD 43 runs before this proposal is accepted, step 6 of this RFD
   makes the move.
 - **RFD 43, question 2 and step 8.** This RFD answers the question. Step 8 has no job.
 - **RFD 26, the table of the baseline.** The row of `worldgen_structure_place` names RFD 47 for
