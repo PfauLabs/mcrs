@@ -8,6 +8,7 @@ use mcrs_minecraft_nbt_serde::nbt_byte_array;
 use mcrs_minecraft_nbt_serde::nbt_int_array;
 use mcrs_minecraft_nbt_serde::nbt_long_array;
 use mcrs_minecraft_nbt_serde::serializer::to_bytes;
+use mcrs_minecraft_nbt_serde::to_nbt_tag;
 use mcrs_minecraft_nbt_serde::{deserializer::from_bytes_unnamed, serializer::to_bytes_unnamed};
 use serde::{Deserialize, Serialize};
 
@@ -601,5 +602,34 @@ fn a_json_array_still_reads_as_a_list() {
     assert_eq!(
         tag,
         NbtTag::List(vec![NbtTag::Byte(1), NbtTag::Byte(2), NbtTag::Byte(3)])
+    );
+}
+
+#[test]
+fn a_repeated_map_key_keeps_its_first_place_and_its_last_value() {
+    struct Pairs(Vec<(&'static str, Option<i32>)>);
+
+    impl Serialize for Pairs {
+        fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+            serializer.collect_map(self.0.iter().copied())
+        }
+    }
+
+    let pairs = Pairs(vec![
+        ("a", Some(1)),
+        ("b", Some(2)),
+        ("c", None),
+        ("a", Some(3)),
+        ("b", None),
+    ]);
+    let NbtTag::Compound(compound) = to_nbt_tag(&pairs).unwrap() else {
+        panic!("a map serializes to a compound");
+    };
+    assert_eq!(
+        compound.child_tags,
+        vec![
+            ("a".to_string(), NbtTag::Int(3)),
+            ("b".to_string(), NbtTag::Int(2)),
+        ]
     );
 }

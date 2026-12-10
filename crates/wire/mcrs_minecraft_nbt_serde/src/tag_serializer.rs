@@ -359,14 +359,19 @@ impl ser::SerializeMap for MapSerializer {
             .ok_or_else(|| Error::SerdeError("serialize_value without key".to_string()))?;
 
         let tag = value.serialize(TagSerializer)?;
-        if !matches!(tag, NbtTag::End) {
-            self.entries.push((key, tag));
+        if matches!(tag, NbtTag::End) {
+            return Ok(());
+        }
+        match self.entries.iter_mut().find(|(name, _)| *name == key) {
+            Some(entry) => entry.1 = tag,
+            None => self.entries.push((key, tag)),
         }
         Ok(())
     }
 
     fn end(self) -> Result<Self::Ok, Self::Error> {
-        let compound: NbtCompound = self.entries.into_iter().collect();
-        Ok(NbtTag::Compound(compound))
+        Ok(NbtTag::Compound(NbtCompound {
+            child_tags: self.entries,
+        }))
     }
 }
