@@ -17,8 +17,8 @@ use tracing::{error, trace};
 
 use crate::generation_input::{GenerationInput, NoiseContext};
 use crate::generation_stage::{
-    FILL_GROUP_SHIFT, GenerationStage, InFlightStage, StageOutput, StageResult, StageScratch,
-    fill_group, fill_group_span, ladder_reach, top_of_ladder,
+    FILL_GROUP_SHIFT, GenerationStage, InFlightStage, StageOutput, StageResult, fill_group,
+    fill_group_span, ladder_reach, top_of_ladder,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -202,7 +202,8 @@ impl<D: Decoration> GenerationStage<D> {
                 let planned = job.run(&inputs, &mut Workspace::new());
                 end.finish(StageOutput {
                     result: StageResult::Planned(planned),
-                    scratch: None,
+                    fill_scratch: None,
+                    run_scratch: None,
                 });
             }
         });
@@ -279,13 +280,8 @@ impl<D: Decoration> GenerationStage<D> {
                     let last = fills.len() == 0;
                     fill.end.finish(StageOutput {
                         result: StageResult::Filled(Box::new(snapshot)),
-                        scratch: if last {
-                            scratch
-                                .take()
-                                .map(|pooled| StageScratch::Fill(Box::new(pooled)))
-                        } else {
-                            None
-                        },
+                        fill_scratch: if last { scratch.take() } else { None },
+                        run_scratch: None,
                     });
                 }
             }
@@ -493,7 +489,8 @@ impl<D: Decoration> GenerationStage<D> {
                     );
                     StageOutput {
                         result: StageResult::Ran(rung, deltas),
-                        scratch: Some(StageScratch::Run(Box::new(scratch))),
+                        fill_scratch: None,
+                        run_scratch: Some(scratch),
                     }
                 });
             }
@@ -526,7 +523,8 @@ impl<D: Decoration> GenerationStage<D> {
                     );
                     StageOutput {
                         result: StageResult::Merged(rung, Box::new(merged)),
-                        scratch: None,
+                        fill_scratch: None,
+                        run_scratch: None,
                     }
                 });
             }

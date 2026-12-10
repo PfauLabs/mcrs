@@ -45,12 +45,8 @@ pub(crate) enum StageResult {
 
 pub(crate) struct StageOutput<D: Decoration> {
     pub(crate) result: StageResult,
-    pub(crate) scratch: Option<StageScratch<D>>,
-}
-
-pub(crate) enum StageScratch<D: Decoration> {
-    Fill(Box<TerrainScratch>),
-    Run(Box<RegionScratch<D::Scratch>>),
+    pub(crate) fill_scratch: Option<TerrainScratch>,
+    pub(crate) run_scratch: Option<RegionScratch<D::Scratch>>,
 }
 
 #[derive(Clone, Debug)]
@@ -307,18 +303,17 @@ impl<D: Decoration> GenerationStage<D> {
     }
 
     pub(crate) fn finish_stage(&mut self, mut outcome: TaskOutcome<StageOutput<D>>) {
-        if let TaskOutcome::Finished { output, .. } = &mut outcome
-            && let Some(scratch) = output.scratch.take()
-        {
+        if let TaskOutcome::Finished { output, .. } = &mut outcome {
             let max = self.config.max_in_flight;
-            match scratch {
-                StageScratch::Fill(scratch) if self.fill_scratches.len() < max => {
-                    self.fill_scratches.push(*scratch);
-                }
-                StageScratch::Run(scratch) if self.run_scratches.len() < max => {
-                    self.run_scratches.push(*scratch);
-                }
-                _ => {}
+            if let Some(scratch) = output.fill_scratch.take()
+                && self.fill_scratches.len() < max
+            {
+                self.fill_scratches.push(scratch);
+            }
+            if let Some(scratch) = output.run_scratch.take()
+                && self.run_scratches.len() < max
+            {
+                self.run_scratches.push(scratch);
             }
         }
         let col = match self.in_flight.retire(outcome.id()) {
