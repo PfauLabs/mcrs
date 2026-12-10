@@ -1,7 +1,7 @@
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::{
     Equality, Field, FieldDefault, FloatRange, NbtForm, NodeId, Root, Shape, ShapeTable, Single,
-    ValueRef, WireRead,
+    ValueRef, ValueView, WireRead,
 };
 use mcrs_minecraft_item_stack_fixtures::unhex;
 
@@ -104,7 +104,7 @@ fn two_values_are_equal_by_the_equality_of_their_shape() {
         let left = unhex(left).unwrap();
         let right = unhex(right).unwrap();
         let value = |bytes| ValueRef::new(&table, ComponentType(0), bytes).unwrap();
-        if (value(&left) == value(&right)) != equal {
+        if ValueView::same(value(&left), value(&right)) != equal {
             failures.push(rule);
         }
     }

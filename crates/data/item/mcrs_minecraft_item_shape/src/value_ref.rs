@@ -69,22 +69,6 @@ impl<'a> ValueRef<'a> {
         Some(root.at(root.place, bytes))
     }
 
-    pub fn view(&self) -> Result<ValueView<'a>, ShapeError> {
-        let mut input = self.bytes;
-        match self.place {
-            Place::Node(node) => self.node(node, &mut input),
-            Place::Slot => {
-                if self.boolean(&mut input)? {
-                    Ok(ValueView::Optional(Some(self.at(Place::Stack, input))))
-                } else {
-                    Ok(ValueView::Optional(None))
-                }
-            }
-            Place::Stack => self.stack(&mut input).map(ValueView::Stack),
-            Place::Nbt => Ok(ValueView::Nbt(self.bytes)),
-        }
-    }
-
     pub(crate) fn shape(&self) -> Option<&'a Shape> {
         match self.place {
             Place::Node(node) => self.table.node(node),
@@ -95,6 +79,14 @@ impl<'a> ValueRef<'a> {
 
     pub(crate) fn bytes(&self) -> &'a [u8] {
         self.bytes
+    }
+
+    fn place(&self) -> Place {
+        self.place
+    }
+
+    fn node_shape(&self, node: NodeId) -> Result<&'a Shape, ShapeError> {
+        self.table.node(node).ok_or(self.bad())
     }
 
     fn bad(&self) -> ShapeError {
@@ -125,51 +117,35 @@ impl<'a> ValueRef<'a> {
         Ok(self.at(place, bytes))
     }
 
+    fn component_child(
+        &self,
+        raw: i32,
+        input: &mut &'a [u8],
+    ) -> Result<(ComponentType, Self), ShapeError> {
+        let component = u16::try_from(raw)
+            .ok()
+            .map(ComponentType)
+            .ok_or(ShapeError::UnknownComponentType(raw))?;
+        let root = self
+            .table
+            .component_root(component)
+            .ok_or(ShapeError::UnknownComponentType(raw))?;
+        let nested = Self { component, ..*self };
+        let value = nested.child(Place::Node(root), input)?;
+        Ok((component, value))
+    }
+
+    fn predicate_child(&self, id: u16, input: &mut &'a [u8]) -> Result<Self, ShapeError> {
+        let root = self.table.predicate_root(id).ok_or(self.bad())?;
+        self.child(Place::Node(root), input)
+    }
+
     fn field_place(&self, field: &Field) -> Place {
         Place::Node(self.splitter().value_node(field))
     }
 
     fn var_int(&self, input: &mut &[u8]) -> Result<i32, ShapeError> {
         read_var_int(input, self.bad())
-    }
-
-    fn entry(
-        &self,
-        kind: EntryKind,
-        input: &mut &'a [u8],
-    ) -> Result<(EntryKey<'a>, Self), ShapeError> {
-        match kind {
-            EntryKind::Map { key, value } => {
-                let key = self.child(Place::Node(key), input)?;
-                let value = self.child(Place::Node(value), input)?;
-                Ok((EntryKey::Value(key), value))
-            }
-            EntryKind::Components => {
-                let raw = self.var_int(input)?;
-                let component = u16::try_from(raw)
-                    .ok()
-                    .map(ComponentType)
-                    .ok_or(ShapeError::UnknownComponentType(raw))?;
-                let root = self
-                    .table
-                    .component_root(component)
-                    .ok_or(ShapeError::UnknownComponentType(raw))?;
-                let nested = Self { component, ..*self };
-                let value = nested.child(Place::Node(root), input)?;
-                Ok((EntryKey::Component(component), value))
-            }
-            EntryKind::Predicates => {
-                let predicate = self.boolean(input)?;
-                let id = u16::try_from(self.var_int(input)?).map_err(|_| self.bad())?;
-                if predicate {
-                    let root = self.table.predicate_root(id).ok_or(self.bad())?;
-                    let value = self.child(Place::Node(root), input)?;
-                    return Ok((EntryKey::Predicate(id), value));
-                }
-                let value = self.child(Place::Nbt, input)?;
-                Ok((EntryKey::Component(ComponentType(id)), value))
-            }
-        }
     }
 
     fn boolean(&self, input: &mut &[u8]) -> Result<bool, ShapeError> {
@@ -203,169 +179,6 @@ impl<'a> ValueRef<'a> {
         core::str::from_utf8(bytes).map_err(|_| self.bad())
     }
 
-    fn bound<T>(
-        &self,
-        input: &mut &[u8],
-        read: impl Fn(&mut &[u8]) -> Result<T, ShapeError>,
-    ) -> Result<Option<T>, ShapeError> {
-        if self.boolean(input)? {
-            read(input).map(Some)
-        } else {
-            Ok(None)
-        }
-    }
-
-    fn bounds(&self, number: Number, input: &mut &[u8]) -> Result<Bounds, ShapeError> {
-        match number {
-            Number::Int => {
-                let int = |input: &mut &[u8]| self.var_int(input);
-                let min = self.bound(input, int)?;
-                let max = self.bound(input, int)?;
-                Ok(Bounds::Int { min, max })
-            }
-            Number::Double => {
-                let double = |input: &mut &[u8]| self.fixed(input).map(f64::from_be_bytes);
-                let min = self.bound(input, double)?;
-                let max = self.bound(input, double)?;
-                Ok(Bounds::Double { min, max })
-            }
-        }
-    }
-
-    fn node(&self, node: NodeId, input: &mut &'a [u8]) -> Result<ValueView<'a>, ShapeError> {
-        let shape = self.table.node(node).ok_or(self.bad())?;
-        let leaf = match shape {
-            Shape::Unit => Leaf::Unit,
-            Shape::Bool => Leaf::Bool(self.boolean(input)?),
-            Shape::Byte(_) => {
-                Leaf::Byte(u8::try_from(self.var_int(input)?).map_err(|_| self.bad())?)
-            }
-            Shape::Int { .. } => Leaf::Int(self.var_int(input)?),
-            Shape::FixedInt(_) => Leaf::Int(i32::from_be_bytes(self.fixed(input)?)),
-            Shape::Long => Leaf::Long(i64::from_be_bytes(self.fixed(input)?)),
-            Shape::Float(_) => Leaf::Float(f32::from_be_bytes(self.fixed(input)?)),
-            Shape::Double => Leaf::Double(f64::from_be_bytes(self.fixed(input)?)),
-            Shape::String { .. } => Leaf::String(self.string(input)?),
-            Shape::Name => Leaf::Name(self.string(input)?),
-            Shape::Word(words) => {
-                let id = self.var_int(input)?;
-                Leaf::Word(*words.iter().find(|word| word.id == id).ok_or(self.bad())?)
-            }
-            Shape::Text => Leaf::Text(TextTape(tape::split(input).ok_or(self.bad())?)),
-            Shape::Position => Leaf::Position {
-                x: self.var_int(input)?,
-                y: self.var_int(input)?,
-                z: self.var_int(input)?,
-            },
-            Shape::Bounds(number) => Leaf::Bounds(self.bounds(*number, input)?),
-            _ => return self.compound(node, shape, input),
-        };
-        Ok(ValueView::Leaf(leaf))
-    }
-
-    fn compound(
-        &self,
-        node: NodeId,
-        shape: &'a Shape,
-        input: &mut &'a [u8],
-    ) -> Result<ValueView<'a>, ShapeError> {
-        let here = self.at(Place::Node(node), self.bytes);
-        let view = match shape {
-            Shape::Entry(_) => ValueView::Entry(EntryRef::Id(self.var_int(input)?)),
-            Shape::EntryOrInline { inline, .. } => match (self.var_int(input)?, inline) {
-                (0, Some(inline)) => {
-                    ValueView::Entry(EntryRef::Inline(self.at(Place::Node(*inline), input)))
-                }
-                (id, _) if id > 0 => ValueView::Entry(EntryRef::Id(id.saturating_sub(1))),
-                _ => return Err(self.bad()),
-            },
-            Shape::EntrySet(_) => match self.count(input)? {
-                0 => ValueView::EntrySet(EntrySet::Tag(self.var_int(input)?)),
-                size => ValueView::EntrySet(EntrySet::Ids(Ids::new(
-                    here,
-                    size.saturating_sub(1),
-                    input,
-                ))),
-            },
-            Shape::Nbt(_) => ValueView::Nbt(input),
-            Shape::TypedNbt(_) => ValueView::TypedNbt {
-                entry: self.var_int(input)?,
-                nbt: input,
-            },
-            Shape::SavedNbt(item) => return self.node(*item, input),
-            Shape::Optional(item) => {
-                if self.boolean(input)? {
-                    ValueView::Optional(Some(self.at(Place::Node(*item), input)))
-                } else {
-                    ValueView::Optional(None)
-                }
-            }
-            Shape::List { item, .. } | Shape::Set { item } | Shape::Multimap { item, .. } => {
-                let count = self.count(input)?;
-                ValueView::Elements(Elements::items(here, Place::Node(*item), count, input))
-            }
-            Shape::Repeat { item, count, .. } => {
-                ValueView::Elements(Elements::items(here, Place::Node(*item), *count, input))
-            }
-            Shape::Slots { .. } => {
-                let count = self.count(input)?;
-                ValueView::Elements(Elements::items(here, Place::Slot, count, input))
-            }
-            Shape::Record { fields, .. } => ValueView::Record(Record::new(here, fields)),
-            Shape::Map { key, value } => {
-                let kind = EntryKind::Map {
-                    key: *key,
-                    value: *value,
-                };
-                let count = self.count(input)?;
-                ValueView::Entries(Entries::new(here, kind, count, input))
-            }
-            Shape::KeyedMap { roots, .. } => {
-                let kind = match roots {
-                    Roots::Component => EntryKind::Components,
-                    Roots::Predicate => EntryKind::Predicates,
-                };
-                let count = self.count(input)?;
-                ValueView::Entries(Entries::new(here, kind, count, input))
-            }
-            Shape::Choice { tag, cases, .. } => {
-                let index = match tag {
-                    Tag::Bool => u32::from(self.boolean(input)?),
-                    Tag::Entry { .. } | Tag::Word { .. } => self.count(input)?,
-                };
-                let case = usize::try_from(index)
-                    .ok()
-                    .and_then(|index| cases.get(index))
-                    .ok_or(self.bad())?;
-                ValueView::Case {
-                    index,
-                    value: self.at(Place::Node(*case), input),
-                }
-            }
-            Shape::Stack => ValueView::Stack(self.stack(input)?),
-            _ => return Err(self.bad()),
-        };
-        Ok(view)
-    }
-
-    fn stack(&self, input: &mut &'a [u8]) -> Result<StackRef<'a>, ShapeError> {
-        let item = self.var_int(input)?;
-        let count = self.var_int(input)?;
-        let values = self.count(input)?;
-        let removals = self.count(input)?;
-        let here = self.at(Place::Stack, self.bytes);
-        let removal_ids = Entries::new(here, EntryKind::Components, values, input).rest()?;
-        Ok(StackRef {
-            parent: here,
-            item,
-            count,
-            values,
-            removals,
-            rest: input,
-            removal_ids,
-        })
-    }
-
     fn equality(&self) -> Equality {
         match self.place {
             Place::Node(_) | Place::Stack => self
@@ -373,6 +186,16 @@ impl<'a> ValueRef<'a> {
                 .root(self.component)
                 .map_or(Equality::Walk, |root| root.equality),
             Place::Slot | Place::Nbt => Equality::Walk,
+        }
+    }
+
+    fn same_bytes(&self, other: &Self) -> Option<bool> {
+        if self.component != other.component || self.place != other.place {
+            return Some(false);
+        }
+        match self.equality() {
+            Equality::Bytes => Some(self.bytes == other.bytes),
+            Equality::Walk => None,
         }
     }
 }
@@ -394,10 +217,81 @@ pub enum Leaf<'a> {
     Text(TextTape<'a>),
 }
 
+impl Leaf<'_> {
+    fn float_key(value: f32) -> u32 {
+        if value.is_nan() {
+            f32::NAN.to_bits()
+        } else {
+            value.to_bits()
+        }
+    }
+
+    fn double_key(value: f64) -> u64 {
+        if value.is_nan() {
+            f64::NAN.to_bits()
+        } else {
+            value.to_bits()
+        }
+    }
+
+    fn same(self, other: Leaf<'_>) -> bool {
+        match (self, other) {
+            (Leaf::Float(left), Leaf::Float(right)) => {
+                Self::float_key(left) == Self::float_key(right)
+            }
+            (Leaf::Double(left), Leaf::Double(right)) => {
+                Self::double_key(left) == Self::double_key(right)
+            }
+            (
+                Leaf::Bounds(Bounds::Double { min, max }),
+                Leaf::Bounds(Bounds::Double {
+                    min: other_min,
+                    max: other_max,
+                }),
+            ) => {
+                min.map(Self::double_key) == other_min.map(Self::double_key)
+                    && max.map(Self::double_key) == other_max.map(Self::double_key)
+            }
+            (left, right) => left == right,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Bounds {
     Int { min: Option<i32>, max: Option<i32> },
     Double { min: Option<f64>, max: Option<f64> },
+}
+
+impl Bounds {
+    fn read(cursor: &ValueRef<'_>, number: Number, input: &mut &[u8]) -> Result<Self, ShapeError> {
+        match number {
+            Number::Int => {
+                let int = |input: &mut &[u8]| cursor.var_int(input);
+                let min = Self::bound(cursor, input, int)?;
+                let max = Self::bound(cursor, input, int)?;
+                Ok(Self::Int { min, max })
+            }
+            Number::Double => {
+                let double = |input: &mut &[u8]| cursor.fixed(input).map(f64::from_be_bytes);
+                let min = Self::bound(cursor, input, double)?;
+                let max = Self::bound(cursor, input, double)?;
+                Ok(Self::Double { min, max })
+            }
+        }
+    }
+
+    fn bound<T>(
+        cursor: &ValueRef<'_>,
+        input: &mut &[u8],
+        read: impl Fn(&mut &[u8]) -> Result<T, ShapeError>,
+    ) -> Result<Option<T>, ShapeError> {
+        if cursor.boolean(input)? {
+            read(input).map(Some)
+        } else {
+            Ok(None)
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -413,6 +307,195 @@ pub enum ValueView<'a> {
     Stack(StackRef<'a>),
     Nbt(&'a [u8]),
     TypedNbt { entry: i32, nbt: &'a [u8] },
+}
+
+impl<'a> ValueView<'a> {
+    pub fn of(value: ValueRef<'a>) -> Result<Self, ShapeError> {
+        let mut input = value.bytes();
+        match value.place() {
+            Place::Node(node) => Self::node(&value, node, &mut input),
+            Place::Slot => {
+                if value.boolean(&mut input)? {
+                    Ok(Self::Optional(Some(value.at(Place::Stack, input))))
+                } else {
+                    Ok(Self::Optional(None))
+                }
+            }
+            Place::Stack => StackRef::read(&value, &mut input).map(Self::Stack),
+            Place::Nbt => Ok(Self::Nbt(value.bytes())),
+        }
+    }
+
+    #[must_use]
+    pub fn same(left: ValueRef<'_>, right: ValueRef<'_>) -> bool {
+        match left.same_bytes(&right) {
+            Some(same) => same,
+            None => Self::walk(left, right).unwrap_or(false),
+        }
+    }
+
+    fn walk(left: ValueRef<'_>, right: ValueRef<'_>) -> Result<bool, ShapeError> {
+        if left.place() != right.place() {
+            return Ok(false);
+        }
+        let same = match (ValueView::of(left)?, ValueView::of(right)?) {
+            (ValueView::Leaf(left), ValueView::Leaf(right)) => left.same(right),
+            (ValueView::Optional(left), ValueView::Optional(right)) => match (left, right) {
+                (Some(left), Some(right)) => Self::walk(left, right)?,
+                (None, None) => true,
+                _ => false,
+            },
+            (ValueView::Elements(left), ValueView::Elements(right)) => left.same(right)?,
+            (ValueView::Entries(left), ValueView::Entries(right)) => left.same(right)?,
+            (ValueView::Record(left), ValueView::Record(right)) => {
+                left.values().same(right.values())?
+            }
+            (ValueView::Entry(left), ValueView::Entry(right)) => match (left, right) {
+                (EntryRef::Id(left), EntryRef::Id(right)) => left == right,
+                (EntryRef::Inline(left), EntryRef::Inline(right)) => Self::walk(left, right)?,
+                _ => false,
+            },
+            (ValueView::EntrySet(left), ValueView::EntrySet(right)) => match (left, right) {
+                (EntrySet::Tag(left), EntrySet::Tag(right)) => left == right,
+                (EntrySet::Ids(left), EntrySet::Ids(right)) => left.same(right)?,
+                _ => false,
+            },
+            (
+                ValueView::Case { index, value },
+                ValueView::Case {
+                    index: other_index,
+                    value: other,
+                },
+            ) => index == other_index && Self::walk(value, other)?,
+            (ValueView::Stack(left), ValueView::Stack(right)) => left.same(&right)?,
+            (ValueView::Nbt(left), ValueView::Nbt(right)) => {
+                same_nbt(left, right).ok_or(ShapeError::Malformed)?
+            }
+            (
+                ValueView::TypedNbt { entry, nbt },
+                ValueView::TypedNbt {
+                    entry: other_entry,
+                    nbt: other,
+                },
+            ) => entry == other_entry && same_nbt(nbt, other).ok_or(ShapeError::Malformed)?,
+            _ => false,
+        };
+        Ok(same)
+    }
+
+    fn node(value: &ValueRef<'a>, node: NodeId, input: &mut &'a [u8]) -> Result<Self, ShapeError> {
+        let shape = value.node_shape(node)?;
+        let leaf = match shape {
+            Shape::Unit => Leaf::Unit,
+            Shape::Bool => Leaf::Bool(value.boolean(input)?),
+            Shape::Byte(_) => {
+                Leaf::Byte(u8::try_from(value.var_int(input)?).map_err(|_| value.bad())?)
+            }
+            Shape::Int { .. } => Leaf::Int(value.var_int(input)?),
+            Shape::FixedInt(_) => Leaf::Int(i32::from_be_bytes(value.fixed(input)?)),
+            Shape::Long => Leaf::Long(i64::from_be_bytes(value.fixed(input)?)),
+            Shape::Float(_) => Leaf::Float(f32::from_be_bytes(value.fixed(input)?)),
+            Shape::Double => Leaf::Double(f64::from_be_bytes(value.fixed(input)?)),
+            Shape::String { .. } => Leaf::String(value.string(input)?),
+            Shape::Name => Leaf::Name(value.string(input)?),
+            Shape::Word(words) => {
+                let id = value.var_int(input)?;
+                Leaf::Word(*words.iter().find(|word| word.id == id).ok_or(value.bad())?)
+            }
+            Shape::Text => Leaf::Text(TextTape(tape::split(input).ok_or(value.bad())?)),
+            Shape::Position => Leaf::Position {
+                x: value.var_int(input)?,
+                y: value.var_int(input)?,
+                z: value.var_int(input)?,
+            },
+            Shape::Bounds(number) => Leaf::Bounds(Bounds::read(value, *number, input)?),
+            _ => return Self::compound(value, node, shape, input),
+        };
+        Ok(Self::Leaf(leaf))
+    }
+
+    fn compound(
+        value: &ValueRef<'a>,
+        node: NodeId,
+        shape: &'a Shape,
+        input: &mut &'a [u8],
+    ) -> Result<Self, ShapeError> {
+        let here = value.at(Place::Node(node), value.bytes());
+        let view = match shape {
+            Shape::Entry(_) => Self::Entry(EntryRef::Id(value.var_int(input)?)),
+            Shape::EntryOrInline { inline, .. } => match (value.var_int(input)?, inline) {
+                (0, Some(inline)) => {
+                    Self::Entry(EntryRef::Inline(value.at(Place::Node(*inline), input)))
+                }
+                (id, _) if id > 0 => Self::Entry(EntryRef::Id(id.saturating_sub(1))),
+                _ => return Err(value.bad()),
+            },
+            Shape::EntrySet(_) => match value.count(input)? {
+                0 => Self::EntrySet(EntrySet::Tag(value.var_int(input)?)),
+                size => {
+                    Self::EntrySet(EntrySet::Ids(Ids::new(here, size.saturating_sub(1), input)))
+                }
+            },
+            Shape::Nbt(_) => Self::Nbt(input),
+            Shape::TypedNbt(_) => Self::TypedNbt {
+                entry: value.var_int(input)?,
+                nbt: input,
+            },
+            Shape::SavedNbt(item) => return Self::node(value, *item, input),
+            Shape::Optional(item) => {
+                if value.boolean(input)? {
+                    Self::Optional(Some(value.at(Place::Node(*item), input)))
+                } else {
+                    Self::Optional(None)
+                }
+            }
+            Shape::List { item, .. } | Shape::Set { item } | Shape::Multimap { item, .. } => {
+                let count = value.count(input)?;
+                Self::Elements(Elements::items(here, Place::Node(*item), count, input))
+            }
+            Shape::Repeat { item, count, .. } => {
+                Self::Elements(Elements::items(here, Place::Node(*item), *count, input))
+            }
+            Shape::Slots { .. } => {
+                let count = value.count(input)?;
+                Self::Elements(Elements::items(here, Place::Slot, count, input))
+            }
+            Shape::Record { fields, .. } => Self::Record(Record::new(here, fields)),
+            Shape::Map { key, value: item } => {
+                let kind = EntryKind::Map {
+                    key: *key,
+                    value: *item,
+                };
+                let count = value.count(input)?;
+                Self::Entries(Entries::new(here, kind, count, input))
+            }
+            Shape::KeyedMap { roots, .. } => {
+                let kind = match roots {
+                    Roots::Component => EntryKind::Components,
+                    Roots::Predicate => EntryKind::Predicates,
+                };
+                let count = value.count(input)?;
+                Self::Entries(Entries::new(here, kind, count, input))
+            }
+            Shape::Choice { tag, cases, .. } => {
+                let index = match tag {
+                    Tag::Bool => u32::from(value.boolean(input)?),
+                    Tag::Entry { .. } | Tag::Word { .. } => value.count(input)?,
+                };
+                let case = usize::try_from(index)
+                    .ok()
+                    .and_then(|index| cases.get(index))
+                    .ok_or(value.bad())?;
+                Self::Case {
+                    index,
+                    value: value.at(Place::Node(*case), input),
+                }
+            }
+            Shape::Stack => Self::Stack(StackRef::read(value, input)?),
+            _ => return Err(value.bad()),
+        };
+        Ok(view)
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -465,6 +548,127 @@ impl<'a> Elements<'a> {
             remaining: u32::try_from(fields.len()).unwrap_or(u32::MAX),
             rest: parent.bytes(),
         }
+    }
+
+    fn same(self, other: Elements<'_>) -> Result<bool, ShapeError> {
+        match self.parent.shape() {
+            Some(Shape::Set { .. }) => self.same_set(other),
+            Some(Shape::Multimap { key, .. }) => self.same_groups(other, *key),
+            _ => self.same_list(other),
+        }
+    }
+
+    fn same_list(self, other: Elements<'_>) -> Result<bool, ShapeError> {
+        if self.len() != other.len() {
+            return Ok(false);
+        }
+        for (left, right) in self.zip(other) {
+            if !ValueView::walk(left?, right?)? {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
+
+    fn contains(self, item: ValueRef<'_>) -> Result<bool, ShapeError> {
+        for other in self {
+            if ValueView::walk(item, other?)? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    fn same_set(self, other: Elements<'_>) -> Result<bool, ShapeError> {
+        if self.len() != other.len() {
+            return Ok(false);
+        }
+        for item in self {
+            if !other.contains(item?)? {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
+
+    fn group_key(item: ValueRef<'_>, key: u8) -> Result<ValueRef<'_>, ShapeError> {
+        match ValueView::of(item)? {
+            ValueView::Record(record) => record.field(key),
+            _ => Err(item.bad()),
+        }
+    }
+
+    fn same_groups(self, other: Elements<'_>, key: u8) -> Result<bool, ShapeError> {
+        if self.len() != other.len() {
+            return Ok(false);
+        }
+        let mut rest = self;
+        let mut previous = None;
+        while let Some(item) = rest.next() {
+            let item = item?;
+            let group = Self::group_key(item, key)?;
+            if let Some(previous) = previous
+                && ValueView::walk(previous, group)?
+            {
+                continue;
+            }
+            previous = Some(group);
+            if !rest.same_group(item, other, key)? {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
+
+    fn same_group(
+        self,
+        first: ValueRef<'_>,
+        other: Elements<'_>,
+        key: u8,
+    ) -> Result<bool, ShapeError> {
+        let group = Self::group_key(first, key)?;
+        let mut others = other;
+        let mut start = None;
+        for candidate in others.by_ref() {
+            let candidate = candidate?;
+            if ValueView::walk(group, Self::group_key(candidate, key)?)? {
+                start = Some(candidate);
+                break;
+            }
+        }
+        let Some(start) = start else {
+            return Ok(false);
+        };
+        if !ValueView::walk(first, start)? {
+            return Ok(false);
+        }
+        let mut left = self;
+        loop {
+            let item = left.next_in_group(group, key)?;
+            let candidate = others.next_in_group(group, key)?;
+            match (item, candidate) {
+                (Some(item), Some(candidate)) if ValueView::walk(item, candidate)? => {}
+                (None, None) => return Ok(true),
+                _ => return Ok(false),
+            }
+        }
+    }
+
+    fn next_in_group(
+        &mut self,
+        group: ValueRef<'_>,
+        key: u8,
+    ) -> Result<Option<ValueRef<'a>>, ShapeError> {
+        let mut ahead = *self;
+        let Some(item) = ahead.next() else {
+            return Ok(None);
+        };
+        let item = item?;
+        if !ValueView::walk(group, Self::group_key(item, key)?)? {
+            return Ok(None);
+        }
+        *self = ahead;
+        Ok(Some(item))
     }
 }
 
@@ -527,6 +731,62 @@ impl<'a> Entries<'a> {
         }
         Ok(self.rest)
     }
+
+    fn entry(&mut self) -> Result<(EntryKey<'a>, ValueRef<'a>), ShapeError> {
+        let parent = self.parent;
+        match self.kind {
+            EntryKind::Map { key, value } => {
+                let key = parent.child(Place::Node(key), &mut self.rest)?;
+                let value = parent.child(Place::Node(value), &mut self.rest)?;
+                Ok((EntryKey::Value(key), value))
+            }
+            EntryKind::Components => {
+                let raw = parent.var_int(&mut self.rest)?;
+                let (component, value) = parent.component_child(raw, &mut self.rest)?;
+                Ok((EntryKey::Component(component), value))
+            }
+            EntryKind::Predicates => {
+                let predicate = parent.boolean(&mut self.rest)?;
+                let id =
+                    u16::try_from(parent.var_int(&mut self.rest)?).map_err(|_| parent.bad())?;
+                if predicate {
+                    let value = parent.predicate_child(id, &mut self.rest)?;
+                    return Ok((EntryKey::Predicate(id), value));
+                }
+                let value = parent.child(Place::Nbt, &mut self.rest)?;
+                Ok((EntryKey::Component(ComponentType(id)), value))
+            }
+        }
+    }
+
+    fn same(self, other: Entries<'_>) -> Result<bool, ShapeError> {
+        if self.len() != other.len() {
+            return Ok(false);
+        }
+        for entry in self {
+            let (key, value) = entry?;
+            let mut found = false;
+            for candidate in other {
+                let (other_key, other_value) = candidate?;
+                let matched = match (key, other_key) {
+                    (EntryKey::Value(left), EntryKey::Value(right)) => {
+                        ValueView::walk(left, right)?
+                    }
+                    (EntryKey::Component(left), EntryKey::Component(right)) => left == right,
+                    (EntryKey::Predicate(left), EntryKey::Predicate(right)) => left == right,
+                    _ => false,
+                };
+                if matched {
+                    found = ValueView::walk(value, other_value)?;
+                    break;
+                }
+            }
+            if !found {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
 }
 
 impl<'a> Iterator for Entries<'a> {
@@ -534,7 +794,7 @@ impl<'a> Iterator for Entries<'a> {
 
     fn next(&mut self) -> Option<Self::Item> {
         self.remaining = self.remaining.checked_sub(1)?;
-        let entry = self.parent.entry(self.kind, &mut self.rest);
+        let entry = self.entry();
         if entry.is_err() {
             self.remaining = 0;
         }
@@ -563,6 +823,35 @@ impl<'a> Ids<'a> {
             remaining,
             rest,
         }
+    }
+
+    fn same(self, other: Ids<'_>) -> Result<bool, ShapeError> {
+        if self.len() != other.len() {
+            return Ok(false);
+        }
+        for (left, right) in self.zip(other) {
+            if left? != right? {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
+
+    fn same_set(self, other: Ids<'_>) -> Result<bool, ShapeError> {
+        if self.len() != other.len() {
+            return Ok(false);
+        }
+        for removal in self {
+            let removal = removal?;
+            let mut found = false;
+            for candidate in other {
+                found |= candidate? == removal;
+            }
+            if !found {
+                return Ok(false);
+            }
+        }
+        Ok(true)
     }
 }
 
@@ -615,6 +904,19 @@ impl<'a> Record<'a> {
             .nth(usize::from(index))
             .ok_or(self.value.bad())?
     }
+
+    fn default(&self, index: u8) -> Result<&'a [u8], ShapeError> {
+        let field = self
+            .fields
+            .get(usize::from(index))
+            .ok_or(self.value.bad())?;
+        match field.default {
+            FieldDefault::Absent => Ok(&[0]),
+            FieldDefault::Constant(bytes) => Ok(bytes),
+            FieldDefault::Field(other) if other < index => Ok(self.field(other)?.bytes()),
+            FieldDefault::Field(_) => Err(self.value.bad()),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -624,30 +926,16 @@ pub struct Fields<'a> {
     index: u8,
 }
 
-impl<'a> Fields<'a> {
-    fn default(&self, field: &Field) -> Result<&'a [u8], ShapeError> {
-        match field.default {
-            FieldDefault::Absent => Ok(&[0]),
-            FieldDefault::Constant(bytes) => Ok(bytes),
-            FieldDefault::Field(other) if other < self.index => {
-                Ok(self.record.field(other)?.bytes())
-            }
-            FieldDefault::Field(_) => Err(self.record.value.bad()),
-        }
-    }
-}
-
 impl<'a> Iterator for Fields<'a> {
     type Item = Result<FieldRef<'a>, ShapeError>;
 
     fn next(&mut self) -> Option<Self::Item> {
         let value = self.values.next()?;
-        let field = self.record.fields.get(usize::from(self.index))?;
         let item = value.and_then(|value| {
             Ok(FieldRef {
                 index: self.index,
                 value,
-                default: self.default(field)?,
+                default: self.record.default(self.index)?,
             })
         });
         self.index = self.index.wrapping_add(1);
@@ -697,6 +985,24 @@ pub struct StackRef<'a> {
 }
 
 impl<'a> StackRef<'a> {
+    fn read(cursor: &ValueRef<'a>, input: &mut &'a [u8]) -> Result<Self, ShapeError> {
+        let item = cursor.var_int(input)?;
+        let count = cursor.var_int(input)?;
+        let values = cursor.count(input)?;
+        let removals = cursor.count(input)?;
+        let here = cursor.at(Place::Stack, cursor.bytes());
+        let removal_ids = Entries::new(here, EntryKind::Components, values, input).rest()?;
+        Ok(Self {
+            parent: here,
+            item,
+            count,
+            values,
+            removals,
+            rest: input,
+            removal_ids,
+        })
+    }
+
     #[must_use]
     pub fn item(&self) -> i32 {
         self.item
@@ -716,281 +1022,16 @@ impl<'a> StackRef<'a> {
     pub fn removals(&self) -> Ids<'a> {
         Ids::new(self.parent, self.removals, self.removal_ids)
     }
-}
 
-impl PartialEq for ValueRef<'_> {
-    fn eq(&self, other: &Self) -> bool {
-        if self.component != other.component || self.place != other.place {
-            return false;
-        }
-        match self.equality() {
-            Equality::Bytes => self.bytes == other.bytes,
-            Equality::Walk => same(*self, *other).unwrap_or(false),
-        }
-    }
-}
-
-fn same(left: ValueRef<'_>, right: ValueRef<'_>) -> Result<bool, ShapeError> {
-    if left.place != right.place {
-        return Ok(false);
-    }
-    let same = match (left.view()?, right.view()?) {
-        (ValueView::Leaf(left), ValueView::Leaf(right)) => same_leaf(left, right),
-        (ValueView::Optional(left), ValueView::Optional(right)) => match (left, right) {
-            (Some(left), Some(right)) => same(left, right)?,
-            (None, None) => true,
-            _ => false,
-        },
-        (ValueView::Elements(items), ValueView::Elements(others)) => match left.shape() {
-            Some(Shape::Set { .. }) => same_set(items, others)?,
-            Some(Shape::Multimap { key, .. }) => same_groups(items, others, *key)?,
-            _ => same_list(items, others)?,
-        },
-        (ValueView::Entries(entries), ValueView::Entries(others)) => same_entries(entries, others)?,
-        (ValueView::Record(record), ValueView::Record(other)) => {
-            same_list(record.values(), other.values())?
-        }
-        (ValueView::Entry(left), ValueView::Entry(right)) => match (left, right) {
-            (EntryRef::Id(left), EntryRef::Id(right)) => left == right,
-            (EntryRef::Inline(left), EntryRef::Inline(right)) => same(left, right)?,
-            _ => false,
-        },
-        (ValueView::EntrySet(left), ValueView::EntrySet(right)) => match (left, right) {
-            (EntrySet::Tag(left), EntrySet::Tag(right)) => left == right,
-            (EntrySet::Ids(left), EntrySet::Ids(right)) => same_ids(left, right)?,
-            _ => false,
-        },
-        (
-            ValueView::Case { index, value },
-            ValueView::Case {
-                index: other_index,
-                value: other,
-            },
-        ) => index == other_index && same(value, other)?,
-        (ValueView::Stack(left), ValueView::Stack(right)) => same_stack(&left, &right)?,
-        (ValueView::Nbt(left), ValueView::Nbt(right)) => {
-            same_nbt(left, right).ok_or(ShapeError::Malformed)?
-        }
-        (
-            ValueView::TypedNbt { entry, nbt },
-            ValueView::TypedNbt {
-                entry: other_entry,
-                nbt: other,
-            },
-        ) => entry == other_entry && same_nbt(nbt, other).ok_or(ShapeError::Malformed)?,
-        _ => false,
-    };
-    Ok(same)
-}
-
-fn same_leaf(left: Leaf<'_>, right: Leaf<'_>) -> bool {
-    match (left, right) {
-        (Leaf::Float(left), Leaf::Float(right)) => same_float(left, right),
-        (Leaf::Double(left), Leaf::Double(right)) => same_double(left, right),
-        (
-            Leaf::Bounds(Bounds::Double { min, max }),
-            Leaf::Bounds(Bounds::Double {
-                min: other_min,
-                max: other_max,
-            }),
-        ) => same_bound(min, other_min) && same_bound(max, other_max),
-        (left, right) => left == right,
-    }
-}
-
-fn same_bound(left: Option<f64>, right: Option<f64>) -> bool {
-    match (left, right) {
-        (Some(left), Some(right)) => same_double(left, right),
-        (None, None) => true,
-        _ => false,
-    }
-}
-
-fn same_float(left: f32, right: f32) -> bool {
-    (left.is_nan() && right.is_nan()) || left.to_bits() == right.to_bits()
-}
-
-fn same_double(left: f64, right: f64) -> bool {
-    (left.is_nan() && right.is_nan()) || left.to_bits() == right.to_bits()
-}
-
-fn same_list(left: Elements<'_>, right: Elements<'_>) -> Result<bool, ShapeError> {
-    if left.len() != right.len() {
-        return Ok(false);
-    }
-    for (left, right) in left.zip(right) {
-        if !same(left?, right?)? {
+    fn same(&self, other: &StackRef<'_>) -> Result<bool, ShapeError> {
+        if self.item != other.item || self.count != other.count {
             return Ok(false);
         }
-    }
-    Ok(true)
-}
-
-fn same_ids(left: Ids<'_>, right: Ids<'_>) -> Result<bool, ShapeError> {
-    if left.len() != right.len() {
-        return Ok(false);
-    }
-    for (left, right) in left.zip(right) {
-        if left? != right? {
+        if !self.values().same(other.values())? {
             return Ok(false);
         }
+        self.removals().same_set(other.removals())
     }
-    Ok(true)
-}
-
-fn contains(items: Elements<'_>, item: ValueRef<'_>) -> Result<bool, ShapeError> {
-    for other in items {
-        if same(item, other?)? {
-            return Ok(true);
-        }
-    }
-    Ok(false)
-}
-
-fn same_set(left: Elements<'_>, right: Elements<'_>) -> Result<bool, ShapeError> {
-    if left.len() != right.len() {
-        return Ok(false);
-    }
-    for item in left {
-        if !contains(right, item?)? {
-            return Ok(false);
-        }
-    }
-    Ok(true)
-}
-
-fn group_key(item: ValueRef<'_>, key: u8) -> Result<ValueRef<'_>, ShapeError> {
-    match item.view()? {
-        ValueView::Record(record) => record.field(key),
-        _ => Err(item.bad()),
-    }
-}
-
-fn same_groups(left: Elements<'_>, right: Elements<'_>, key: u8) -> Result<bool, ShapeError> {
-    if left.len() != right.len() {
-        return Ok(false);
-    }
-    let mut rest = left;
-    let mut previous = None;
-    while let Some(item) = rest.next() {
-        let item = item?;
-        let group = group_key(item, key)?;
-        if let Some(previous) = previous
-            && same(previous, group)?
-        {
-            continue;
-        }
-        previous = Some(group);
-        if !same_group(item, rest, right, key)? {
-            return Ok(false);
-        }
-    }
-    Ok(true)
-}
-
-fn same_group(
-    first: ValueRef<'_>,
-    rest: Elements<'_>,
-    right: Elements<'_>,
-    key: u8,
-) -> Result<bool, ShapeError> {
-    let group = group_key(first, key)?;
-    let mut others = right;
-    let mut start = None;
-    for other in others.by_ref() {
-        let other = other?;
-        if same(group, group_key(other, key)?)? {
-            start = Some(other);
-            break;
-        }
-    }
-    let Some(other) = start else {
-        return Ok(false);
-    };
-    if !same(first, other)? {
-        return Ok(false);
-    }
-    let mut left = rest;
-    loop {
-        let item = next_in_group(&mut left, group, key)?;
-        let other = next_in_group(&mut others, group, key)?;
-        match (item, other) {
-            (Some(item), Some(other)) if same(item, other)? => {}
-            (None, None) => return Ok(true),
-            _ => return Ok(false),
-        }
-    }
-}
-
-fn next_in_group<'a>(
-    items: &mut Elements<'a>,
-    group: ValueRef<'_>,
-    key: u8,
-) -> Result<Option<ValueRef<'a>>, ShapeError> {
-    let mut ahead = *items;
-    let Some(item) = ahead.next() else {
-        return Ok(None);
-    };
-    let item = item?;
-    if !same(group, group_key(item, key)?)? {
-        return Ok(None);
-    }
-    *items = ahead;
-    Ok(Some(item))
-}
-
-fn same_entries(left: Entries<'_>, right: Entries<'_>) -> Result<bool, ShapeError> {
-    if left.len() != right.len() {
-        return Ok(false);
-    }
-    for entry in left {
-        let (key, value) = entry?;
-        let mut found = false;
-        for other in right {
-            let (other_key, other_value) = other?;
-            if same_key(key, other_key)? {
-                found = same(value, other_value)?;
-                break;
-            }
-        }
-        if !found {
-            return Ok(false);
-        }
-    }
-    Ok(true)
-}
-
-fn same_key(left: EntryKey<'_>, right: EntryKey<'_>) -> Result<bool, ShapeError> {
-    match (left, right) {
-        (EntryKey::Value(left), EntryKey::Value(right)) => same(left, right),
-        (EntryKey::Component(left), EntryKey::Component(right)) => Ok(left == right),
-        (EntryKey::Predicate(left), EntryKey::Predicate(right)) => Ok(left == right),
-        _ => Ok(false),
-    }
-}
-
-fn same_stack(left: &StackRef<'_>, right: &StackRef<'_>) -> Result<bool, ShapeError> {
-    if left.item() != right.item() || left.count() != right.count() {
-        return Ok(false);
-    }
-    if !same_entries(left.values(), right.values())? {
-        return Ok(false);
-    }
-    let removals = left.removals();
-    if removals.len() != right.removals().len() {
-        return Ok(false);
-    }
-    for removal in removals {
-        let removal = removal?;
-        let mut found = false;
-        for other in right.removals() {
-            found |= other? == removal;
-        }
-        if !found {
-            return Ok(false);
-        }
-    }
-    Ok(true)
 }
 
 fn same_nbt(left: &[u8], right: &[u8]) -> Option<bool> {
@@ -1074,11 +1115,13 @@ fn same_payload(kind: u8, left: &mut &[u8], right: &mut &[u8]) -> Option<bool> {
     match kind {
         NBT_FLOAT => {
             let left = f32::from_be_bytes(take_array(left)?);
-            Some(same_float(left, f32::from_be_bytes(take_array(right)?)))
+            let right = f32::from_be_bytes(take_array(right)?);
+            Some(Leaf::float_key(left) == Leaf::float_key(right))
         }
         NBT_DOUBLE => {
             let left = f64::from_be_bytes(take_array(left)?);
-            Some(same_double(left, f64::from_be_bytes(take_array(right)?)))
+            let right = f64::from_be_bytes(take_array(right)?);
+            Some(Leaf::double_key(left) == Leaf::double_key(right))
         }
         NBT_LIST => {
             let [item] = take_array(left)?;
