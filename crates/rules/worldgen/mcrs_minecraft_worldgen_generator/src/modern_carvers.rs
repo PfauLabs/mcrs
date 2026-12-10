@@ -1,4 +1,3 @@
-use crate::ColumnBlocks;
 use glam::IVec3;
 use mcrs_minecraft_biome::climate::{ParameterList, ParameterPoint, TargetPoint};
 use mcrs_minecraft_biome::source::{BetaLandBiome, BiomeSource, beta_biome_from_climate};
@@ -21,6 +20,7 @@ use mcrs_minecraft_worldgen_density_function::{CLIMATE_ROOTS, TEMPERATURE, VEGET
 use mcrs_minecraft_worldgen_density_router::NoiseRouter;
 use mcrs_minecraft_worldgen_density_router::NoiseTerrain;
 use mcrs_minecraft_worldgen_key::registry_keys::Biome;
+use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 use mcrs_voxel::ColumnPos;
 use std::collections::HashMap;
 use std::hash::Hash;
@@ -629,8 +629,8 @@ mod tests {
     use mcrs_minecraft_worldgen_carver::config::CarverConfig;
     use mcrs_minecraft_worldgen_density::program::Workspace;
 
+    use crate::column_fluid_field;
     use crate::modern_carvers::{CarverBiomeTable, ModernCarverBlockIds, apply_modern_carvers};
-    use crate::{ColumnBlocks, column_fluid_field};
     use mcrs_minecraft_biome::parameter_list::Preset;
     use mcrs_minecraft_resource_id::Id;
     use mcrs_minecraft_worldgen_generator_fixtures::support::build_settings_router;
@@ -638,6 +638,7 @@ mod tests {
     use mcrs_minecraft_worldgen_generator_fixtures::support::corpus;
     use mcrs_minecraft_worldgen_key::registry_keys::Biome;
     use mcrs_minecraft_worldgen_seed_map::climate_target_at;
+    use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 
     fn overworld_height() -> HeightContext {
         HeightContext {

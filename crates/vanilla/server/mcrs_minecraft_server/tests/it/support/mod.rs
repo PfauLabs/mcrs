@@ -116,7 +116,7 @@ pub fn client_info_with_view_distance(view_distance: u8) -> ClientInfo {
 
 pub use mcrs_minecraft_region_disk::{CorpusBlockStates, RegistryBiomes};
 
-pub use mcrs_minecraft_worldgen_generator::staging::SectionData;
+pub use mcrs_minecraft_worldgen_staging::SectionData;
 
 pub fn column_sections(
     mut saved: Vec<mcrs_minecraft_anvil::Section>,

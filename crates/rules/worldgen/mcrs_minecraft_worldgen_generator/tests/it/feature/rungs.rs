@@ -11,7 +11,7 @@ use mcrs_minecraft_worldgen_feature::proto::PlacedFeature;
 use mcrs_voxel::ColumnPos;
 
 use mcrs_minecraft_worldgen_generator::features::FeatureTables;
-use mcrs_minecraft_worldgen_generator::staging::FilledSnapshot;
+use mcrs_minecraft_worldgen_staging::FilledSnapshot;
 
 use mcrs_minecraft_worldgen_generator::generate_area;
 use mcrs_minecraft_worldgen_generator_fixtures::feature_programs::TEMPERATE;

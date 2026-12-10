@@ -19,7 +19,7 @@ use mcrs_minecraft_worldgen_generator::stages::{
     ColumnGenerator, ColumnProgram, FillContext, dimension_y_sections,
 };
 
-use mcrs_minecraft_worldgen_generator::staging::SectionData;
+use mcrs_minecraft_worldgen_staging::SectionData;
 
 use mcrs_minecraft_worldgen_seed_map::{BiomeLookup, IndexInputs, StructureIndex};
 
@@ -27,9 +27,8 @@ use mcrs_minecraft_worldgen_generator::structures::live_sets;
 
 use crate::structures::frozen_shared;
 
-use mcrs_minecraft_worldgen_generator::{
-    BetaCaveBlockIds, ColumnBiomes, ColumnBlocks, SurfaceStates,
-};
+use mcrs_minecraft_worldgen_generator::{BetaCaveBlockIds, ColumnBiomes, SurfaceStates};
+use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 
 use bevy_app::App;
 

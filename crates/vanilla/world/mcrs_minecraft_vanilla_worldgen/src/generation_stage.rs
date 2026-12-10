@@ -13,10 +13,8 @@ use mcrs_minecraft_worldgen_generator::generation_planner::{
 };
 use mcrs_minecraft_worldgen_generator::modern_carvers::ColumnSpan;
 use mcrs_minecraft_worldgen_generator::stages::FillContext;
-use mcrs_minecraft_worldgen_generator::staging::{
-    ColumnDelta, FilledSnapshot, Stage, StagingStore,
-};
-use mcrs_minecraft_worldgen_generator::task::ColumnSource;
+use mcrs_minecraft_worldgen_staging::ColumnSource;
+use mcrs_minecraft_worldgen_staging::{ColumnDelta, FilledSnapshot, Stage, StagingStore};
 use mcrs_voxel::ColumnPos;
 use rustc_hash::{FxHashMap, FxHashSet};
 use std::collections::BTreeSet;

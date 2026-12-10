@@ -94,9 +94,9 @@ fn veins_cross_the_column_border_on_the_pinned_draw_count() {
 fn the_region_takes_the_veins_the_box_takes() {
     use mcrs_voxel::ColumnPos;
 
-    use mcrs_minecraft_worldgen_generator::ColumnBlocks;
     use mcrs_minecraft_worldgen_generator::beta_ores::apply_beta_ores_in;
     use mcrs_minecraft_worldgen_generator::stages::ColumnRegion;
+    use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 
     let ctx = mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::bare_fill_context(
         mcrs_minecraft_worldgen_generator_fixtures::support::build_beta_router(),
@@ -116,7 +116,7 @@ fn the_region_takes_the_veins_the_box_takes() {
         });
     let mut column = ColumnBlocks::new(&ctx.y_sections);
     column.unpack(&snapshots[4].sections);
-    let mut cubes = mcrs_minecraft_worldgen_generator::RingCubes::default();
+    let mut cubes = mcrs_minecraft_worldgen_staging::RingCubes::default();
     let (_, registry) =
         mcrs_minecraft_worldgen_generator_fixtures::beta_surface::build_beta_biome_source();
     let program =
@@ -150,9 +150,9 @@ fn the_populate_feature_is_the_populate_step() {
 
     use mcrs_voxel::ColumnPos;
 
-    use mcrs_minecraft_worldgen_generator::ColumnBlocks;
     use mcrs_minecraft_worldgen_generator::beta_ores::apply_beta_ores_in;
     use mcrs_minecraft_worldgen_generator::stages::ColumnRegion;
+    use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 
     let terrain = mcrs_minecraft_worldgen_generator_fixtures::support::build_beta_router();
     let seed = terrain.router.world_seed as i64;
@@ -186,7 +186,7 @@ fn the_populate_feature_is_the_populate_step() {
     let writes = |populate: &dyn Fn(&mut ColumnRegion<'_>)| {
         let mut column = ColumnBlocks::new(&ctx.y_sections);
         column.unpack(&snapshots[4].sections);
-        let mut cubes = mcrs_minecraft_worldgen_generator::RingCubes::default();
+        let mut cubes = mcrs_minecraft_worldgen_staging::RingCubes::default();
         let mut region = ColumnRegion::new(
             &snapshots,
             &mut column,

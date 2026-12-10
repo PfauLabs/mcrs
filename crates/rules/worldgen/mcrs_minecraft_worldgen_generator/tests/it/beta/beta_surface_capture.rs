@@ -12,10 +12,10 @@ use mcrs_voxel::BlockStateId;
 
 use mcrs_minecraft_worldgen_density::program::Workspace;
 
-use mcrs_minecraft_worldgen_generator::ColumnBlocks;
 use mcrs_minecraft_worldgen_generator::{apply_beta_surface, generate_column};
 use mcrs_minecraft_worldgen_generator_fixtures::beta_surface::build_beta_biome_source;
 use mcrs_minecraft_worldgen_generator_fixtures::support::build_beta_router;
+use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 
 #[derive(serde::Deserialize)]
 pub(crate) struct BetaSurfaceCorpus {

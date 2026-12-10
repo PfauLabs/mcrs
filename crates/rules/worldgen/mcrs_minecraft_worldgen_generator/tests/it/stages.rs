@@ -5,21 +5,19 @@ use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
 use mcrs_minecraft_worldgen_feature::placer::WorldGenVolume;
 use mcrs_minecraft_worldgen_generator::generator::decoration_seed;
 use mcrs_minecraft_worldgen_generator::stages::*;
-use mcrs_minecraft_worldgen_generator::staging::{
+use mcrs_minecraft_worldgen_generator::{BetaCaveBlockIds, ColumnBiomes, GenerationScratch};
+use mcrs_minecraft_worldgen_generator_fixtures::column_plans::plan_alone;
+use mcrs_minecraft_worldgen_staging::ColumnBlocks;
+use mcrs_minecraft_worldgen_staging::ColumnSource;
+use mcrs_minecraft_worldgen_staging::{
     ColumnDelta, FilledSnapshot, RegionSnapshots, cell_index, rank,
 };
-use mcrs_minecraft_worldgen_generator::task::ColumnSource;
-use mcrs_minecraft_worldgen_generator::{
-    BetaCaveBlockIds, ColumnBiomes, ColumnBlocks, GenerationScratch,
-};
-use mcrs_minecraft_worldgen_generator_fixtures::column_plans::plan_alone;
 use mcrs_voxel::{BlockPos, ColumnPos, LocalPos};
 use std::sync::Arc;
 
 use mcrs_minecraft_heightmap::heightmap_predicates;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_worldgen_generator::feature_program::FeatureProgram;
-use mcrs_minecraft_worldgen_generator::staging::StagingStore;
 use mcrs_minecraft_worldgen_generator_fixtures::beta_surface::build_beta_biome_source;
 use mcrs_minecraft_worldgen_generator_fixtures::feature_programs::beta_populate_program;
 use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::bare_fill_context;
@@ -27,6 +25,7 @@ use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::world_states;
 use mcrs_minecraft_worldgen_generator_fixtures::support::block_tags;
 use mcrs_minecraft_worldgen_generator_fixtures::support::blocks;
 use mcrs_minecraft_worldgen_generator_fixtures::support::build_beta_router;
+use mcrs_minecraft_worldgen_staging::StagingStore;
 
 fn idle_program() -> FeatureProgram {
     let (_, registry) = build_beta_biome_source();
@@ -60,7 +59,7 @@ fn the_writer_keeps_the_centre_and_routes_the_ring() {
     let mut column = ColumnBlocks::new(&y_sections);
     column.unpack(&snapshots[4].sections);
     let ctx = bare_fill_context(build_beta_router());
-    let mut cubes = mcrs_minecraft_worldgen_generator::RingCubes::default();
+    let mut cubes = mcrs_minecraft_worldgen_staging::RingCubes::default();
     let program = idle_program();
     let mut region = ColumnRegion::new(
         &snapshots,
@@ -117,7 +116,7 @@ fn an_entity_reaches_the_column_under_it_and_merges_in_once() {
     let mut column = ColumnBlocks::new(&y_sections);
     column.unpack(&snapshots[4].sections);
     let ctx = bare_fill_context(build_beta_router());
-    let mut cubes = mcrs_minecraft_worldgen_generator::RingCubes::default();
+    let mut cubes = mcrs_minecraft_worldgen_staging::RingCubes::default();
     let program = idle_program();
     let mut region = ColumnRegion::new(
         &snapshots,

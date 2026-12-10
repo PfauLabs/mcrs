@@ -5,8 +5,8 @@ use mcrs_minecraft_value_provider::HeightContext;
 use mcrs_minecraft_worldgen_carver::mask::CarvingMask;
 use mcrs_minecraft_worldgen_carver::water::WaterMask;
 
-use crate::ColumnBlocks;
 use crate::modern_carvers::{CarverBiomeTable, SourceWindow, carve_sources};
+use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 
 pub struct BetaCaveBlockIds {
     pub air: VoxelId,

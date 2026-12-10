@@ -333,6 +333,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_worldgen_flat`: The flat generator: its settings and the column of its layers
 - `mcrs_minecraft_worldgen_generator`: The column pipeline of the noise chunk generator: fill, surface, carvers, features, structures and the read out of the save
 - `mcrs_minecraft_worldgen_seed_map`: What a world seed decides before a block exists: the biome at a position, the base height and the structure starts
+- `mcrs_minecraft_worldgen_staging`: The staged columns of world generation: the filled snapshots, the deltas of a region run and the store that orders them
 - `mcrs_minecraft_worldgen_structure_place`: What the hardcoded structure pieces write: the piece canvas, the per-family painters and the after-place hooks
 - `mcrs_minecraft_worldgen_template_place`: The placement of a structure template and of the entities that a template makes
 

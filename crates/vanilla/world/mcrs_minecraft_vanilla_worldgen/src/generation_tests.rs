@@ -10,13 +10,9 @@ use mcrs_minecraft_engine_session::ChunkTrackingView;
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_structure_piece::piece::SavedPiece;
 use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
-use mcrs_minecraft_worldgen_generator::ColumnBlocks;
 use mcrs_minecraft_worldgen_generator::GenerationScratch;
 use mcrs_minecraft_worldgen_generator::generate_area;
 use mcrs_minecraft_worldgen_generator::stages::{fill_pooled, run_region};
-use mcrs_minecraft_worldgen_generator::staging::{
-    FilledSnapshot, RegionSnapshots, Stage, region_column,
-};
 use mcrs_minecraft_worldgen_generator_fixtures::column_plans::{plan_alone, starts_alone};
 use mcrs_minecraft_worldgen_generator_fixtures::ladder::{
     Column, Consumer, Dimension, Region, decode, fill_context, region_columns,
@@ -26,6 +22,8 @@ use mcrs_minecraft_worldgen_generator_fixtures::surface::{
     fill_context as surface_fill_context, overworld_biome_registry, overworld_material_router,
 };
 use mcrs_minecraft_worldgen_key::registry_keys::Biome;
+use mcrs_minecraft_worldgen_staging::ColumnBlocks;
+use mcrs_minecraft_worldgen_staging::{FilledSnapshot, RegionSnapshots, Stage, region_column};
 use mcrs_voxel::ColumnPos;
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;

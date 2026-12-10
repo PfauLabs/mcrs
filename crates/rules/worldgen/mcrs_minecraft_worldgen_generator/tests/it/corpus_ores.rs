@@ -14,7 +14,7 @@ use mcrs_minecraft_worldgen_feature_place::ore_modern::{OreScratch, place_modern
 
 use mcrs_voxel::ColumnPos;
 
-use mcrs_minecraft_worldgen_generator::ColumnBlocks;
+use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 
 use mcrs_minecraft_worldgen_generator::feature_program::FeatureProgram;
 
@@ -22,7 +22,7 @@ use mcrs_minecraft_worldgen_generator::generator::{Generator, decoration_seed};
 
 use mcrs_minecraft_worldgen_generator::stages::{ColumnRegion, FillContext, dimension_y_sections};
 
-use mcrs_minecraft_worldgen_generator::staging::{FilledSnapshot, RegionSnapshots, region_column};
+use mcrs_minecraft_worldgen_staging::{FilledSnapshot, RegionSnapshots, region_column};
 
 use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::fill_context_with;
 use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::flat_snapshot;
@@ -85,7 +85,7 @@ fn veins_of(
         Arc::new(snapshot(region_column(col, slot), y_sections, terrain))
     });
     let mut column = ColumnBlocks::from_sections(&snapshots[4].sections, y_sections);
-    let mut cubes = mcrs_minecraft_worldgen_generator::RingCubes::default();
+    let mut cubes = mcrs_minecraft_worldgen_staging::RingCubes::default();
     let mut region = ColumnRegion::new(
         &snapshots,
         &mut column,

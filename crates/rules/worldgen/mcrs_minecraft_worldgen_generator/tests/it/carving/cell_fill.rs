@@ -12,8 +12,9 @@ use mcrs_minecraft_worldgen_generator::ColumnCaches;
 use mcrs_voxel::ColumnPos;
 
 use mcrs_minecraft_worldgen_generator::{
-    ColumnBlocks, NO_TOP, column_fluid_field, cover_fill_group, fill_column_dense_any,
+    NO_TOP, column_fluid_field, cover_fill_group, fill_column_dense_any,
 };
+use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 
 use mcrs_minecraft_worldgen_generator_fixtures::ladder::structure_dimension;
 use mcrs_minecraft_worldgen_generator_fixtures::support::build_settings_router as build_router;

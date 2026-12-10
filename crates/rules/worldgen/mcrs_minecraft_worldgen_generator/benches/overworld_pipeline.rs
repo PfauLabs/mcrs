@@ -29,10 +29,11 @@ use mcrs_minecraft_worldgen_generator::modern_carvers::{
     CarverBiomeTable, ModernCarverBlockIds, TerrainCarving,
 };
 use mcrs_minecraft_worldgen_generator::{
-    ColumnBlocks, NO_TOP, SurfaceIds, SurfaceStates, apply_material_surface, fill_column_dense_any,
+    NO_TOP, SurfaceIds, SurfaceStates, apply_material_surface, fill_column_dense_any,
     multi_noise_grid, multi_noise_palettes,
 };
 use mcrs_minecraft_worldgen_seed_map::MultiNoiseBiomeTable;
+use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 use mcrs_minecraft_worldgen_surface::MaterialScratch;
 use mcrs_minecraft_worldgen_surface::compile::MaterialProgram;
 

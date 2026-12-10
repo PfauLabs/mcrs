@@ -1,7 +1,7 @@
+use crate::NO_TOP;
 use crate::ids::require_id;
 use crate::modern_carvers::TerrainCarving;
 use crate::stored_biomes::{present_biomes, stored_biome, stored_biomes_between};
-use crate::{ColumnBlocks, NO_TOP};
 use glam::IVec3;
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_chunk::VoxelId;
@@ -13,6 +13,7 @@ use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_worldgen_aquifer::aquifer::WAY_BELOW_MIN_Y;
 use mcrs_minecraft_worldgen_density_router::NoiseRouter;
 use mcrs_minecraft_worldgen_key::registry_keys::Biome;
+use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 use mcrs_minecraft_worldgen_surface::compile::MaterialProgram;
 use mcrs_minecraft_worldgen_surface::{
     MaterialEval, MaterialScratch, NO_WATER, SettledState, SurfaceNoise,

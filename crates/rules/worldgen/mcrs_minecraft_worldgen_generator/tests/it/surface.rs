@@ -14,7 +14,8 @@ use mcrs_minecraft_worldgen_generator::modern_carvers::{ModernCarverBlockIds, Te
 
 use mcrs_minecraft_worldgen_seed_map::MultiNoiseBiomeTable;
 
-use mcrs_minecraft_worldgen_generator::{ColumnBlocks, SurfaceStates};
+use mcrs_minecraft_worldgen_generator::SurfaceStates;
+use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 
 use mcrs_minecraft_worldgen_generator::{
     SurfaceIds, apply_material_surface, fill_column_dense_any, multi_noise_grid,

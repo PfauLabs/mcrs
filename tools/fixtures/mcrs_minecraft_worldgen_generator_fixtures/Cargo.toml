@@ -12,6 +12,7 @@ doctest = false
 workspace = true
 
 [dependencies]
+mcrs_minecraft_worldgen_staging.workspace = true
 bevy_app.workspace = true
 fixedbitset.workspace = true
 glam = { workspace = true, features = ["std"] }

@@ -68,7 +68,7 @@ const NO_STD_PACKAGES: [&str; 32] = [
     "mcrs_voxel",
 ];
 
-const NO_BEVY_PACKAGES: [&str; 220] = [
+const NO_BEVY_PACKAGES: [&str; 221] = [
     "mcrs_atomic_file",
     "mcrs_command",
     "mcrs_command_graph",
@@ -277,6 +277,7 @@ const NO_BEVY_PACKAGES: [&str; 220] = [
     "mcrs_minecraft_worldgen_generator",
     "mcrs_minecraft_worldgen_flat",
     "mcrs_minecraft_worldgen_seed_map",
+    "mcrs_minecraft_worldgen_staging",
     "mcrs_minecraft_worldgen_structure",
     "mcrs_minecraft_worldgen_structure_place",
     "mcrs_minecraft_worldgen_surface",

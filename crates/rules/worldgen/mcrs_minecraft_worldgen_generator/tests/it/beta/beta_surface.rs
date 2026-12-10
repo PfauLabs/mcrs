@@ -9,7 +9,7 @@ use mcrs_minecraft_chunk::VoxelId;
 
 use mcrs_voxel::BlockPos;
 
-use mcrs_minecraft_worldgen_generator::ColumnBlocks;
+use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 
 use mcrs_minecraft_worldgen_generator_fixtures::support::build_beta_router;
 

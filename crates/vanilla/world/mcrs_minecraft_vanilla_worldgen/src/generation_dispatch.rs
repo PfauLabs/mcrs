@@ -13,7 +13,7 @@ use mcrs_minecraft_worldgen_generator::modern_carvers::ColumnSpan;
 use mcrs_minecraft_worldgen_generator::stages::{
     FillContext, fill_group_climate, fill_pooled, merge_column, run_region,
 };
-use mcrs_minecraft_worldgen_generator::staging::{Stage, StagingStore};
+use mcrs_minecraft_worldgen_staging::{Stage, StagingStore};
 use mcrs_voxel::ColumnPos;
 use tracing::{error, trace};
 

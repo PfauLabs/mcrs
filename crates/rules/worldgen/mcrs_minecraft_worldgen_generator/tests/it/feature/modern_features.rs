@@ -11,11 +11,11 @@ use mcrs_minecraft_worldgen_feature::placement::PlacementModifier;
 use mcrs_minecraft_worldgen_feature::proto::{Feature, PlacedFeature};
 use mcrs_voxel::ColumnPos;
 
-use mcrs_minecraft_worldgen_generator::ColumnBlocks;
 use mcrs_minecraft_worldgen_generator::feature_program::FeatureProgram;
 use mcrs_minecraft_worldgen_generator::features::FeatureTables;
 use mcrs_minecraft_worldgen_generator::stages::{ColumnRegion, FillContext, dimension_y_sections};
-use mcrs_minecraft_worldgen_generator::staging::RegionSnapshots;
+use mcrs_minecraft_worldgen_staging::ColumnBlocks;
+use mcrs_minecraft_worldgen_staging::RegionSnapshots;
 
 use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_worldgen_generator_fixtures::feature_programs::TEMPERATE;
@@ -126,7 +126,7 @@ fn run_tables(tables: FeatureTables, center: ColumnPos) -> Vec<(ColumnPos, Vec<(
 
     let snapshots = region(center, &y_sections);
     let mut column = ColumnBlocks::from_sections(&snapshots[4].sections, &y_sections);
-    let mut cubes = mcrs_minecraft_worldgen_generator::RingCubes::default();
+    let mut cubes = mcrs_minecraft_worldgen_staging::RingCubes::default();
     let mut region = ColumnRegion::new(
         &snapshots,
         &mut column,

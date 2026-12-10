@@ -16,7 +16,7 @@ use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density_function::{
     CONTINENTS, DEPTH, EROSION, RIDGES, TEMPERATURE, VEGETATION,
 };
-use mcrs_minecraft_worldgen_generator::staging::FilledSnapshot;
+use mcrs_minecraft_worldgen_staging::FilledSnapshot;
 use mcrs_voxel::ColumnPos;
 use mcrs_voxel::RegionPos;
 use serde::Serialize;

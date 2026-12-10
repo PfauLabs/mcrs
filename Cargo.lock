@@ -10110,6 +10110,7 @@ dependencies = [
  "mcrs_minecraft_worldgen_density_router",
  "mcrs_minecraft_worldgen_feature",
  "mcrs_minecraft_worldgen_generator",
+ "mcrs_minecraft_worldgen_staging",
  "mcrs_minecraft_worldgen_structure",
  "mcrs_voxel",
  "rustc-hash 2.1.1",
@@ -10977,6 +10978,7 @@ dependencies = [
  "mcrs_minecraft_worldgen_generator_fixtures",
  "mcrs_minecraft_worldgen_key",
  "mcrs_minecraft_worldgen_seed_map",
+ "mcrs_minecraft_worldgen_staging",
  "mcrs_minecraft_worldgen_structure",
  "mcrs_voxel",
  "rustc-hash 2.1.1",
@@ -11452,6 +11454,7 @@ dependencies = [
  "mcrs_minecraft_worldgen_generator_fixtures",
  "mcrs_minecraft_worldgen_key",
  "mcrs_minecraft_worldgen_seed_map",
+ "mcrs_minecraft_worldgen_staging",
  "mcrs_minecraft_worldgen_structure",
  "mcrs_minecraft_worldgen_structure_place",
  "mcrs_minecraft_worldgen_surface",
@@ -11495,6 +11498,7 @@ dependencies = [
  "mcrs_minecraft_worldgen_generator",
  "mcrs_minecraft_worldgen_key",
  "mcrs_minecraft_worldgen_seed_map",
+ "mcrs_minecraft_worldgen_staging",
  "mcrs_minecraft_worldgen_structure",
  "mcrs_minecraft_worldgen_surface",
  "mcrs_voxel",
@@ -11543,6 +11547,7 @@ dependencies = [
  "mcrs_minecraft_worldgen_density_router",
  "mcrs_minecraft_worldgen_feature",
  "mcrs_minecraft_worldgen_generator",
+ "mcrs_minecraft_worldgen_staging",
  "mcrs_voxel",
  "png",
  "serde",
@@ -11577,6 +11582,20 @@ dependencies = [
  "mcrs_voxel",
  "rayon",
  "thiserror 2.0.18",
+]
+
+[[package]]
+name = "mcrs_minecraft_worldgen_staging"
+version = "0.5.8"
+dependencies = [
+ "mcrs_minecraft_block_entity",
+ "mcrs_minecraft_chunk",
+ "mcrs_minecraft_heightmap",
+ "mcrs_minecraft_scheduled_tick",
+ "mcrs_minecraft_worldgen_feature",
+ "mcrs_minecraft_worldgen_template_place",
+ "mcrs_voxel",
+ "rustc-hash 2.1.1",
 ]
 
 [[package]]

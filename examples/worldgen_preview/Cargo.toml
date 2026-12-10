@@ -12,6 +12,7 @@ test = false
 workspace = true
 
 [dependencies]
+mcrs_minecraft_worldgen_staging.workspace = true
 mcrs_minecraft_chunk_key.workspace = true
 anyhow.workspace = true
 glam.workspace = true

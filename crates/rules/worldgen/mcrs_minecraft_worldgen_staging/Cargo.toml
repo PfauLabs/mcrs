@@ -1,0 +1,21 @@
+[package]
+name = "mcrs_minecraft_worldgen_staging"
+description = "The staged columns of world generation: the filled snapshots, the deltas of a region run and the store that orders them"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mcrs_minecraft_block_entity.workspace = true
+mcrs_minecraft_chunk.workspace = true
+mcrs_minecraft_heightmap.workspace = true
+mcrs_minecraft_scheduled_tick.workspace = true
+mcrs_minecraft_worldgen_feature.workspace = true
+mcrs_minecraft_worldgen_template_place.workspace = true
+mcrs_voxel.workspace = true
+rustc-hash.workspace = true

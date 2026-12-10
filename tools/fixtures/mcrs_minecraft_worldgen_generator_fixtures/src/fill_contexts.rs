@@ -10,10 +10,10 @@ use mcrs_minecraft_chunk::{ColumnHeights, VoxelId};
 use mcrs_minecraft_registries::Registries;
 use mcrs_voxel::ColumnPos;
 
-use mcrs_minecraft_worldgen_generator::staging::{
+use mcrs_minecraft_worldgen_staging::ColumnSource;
+use mcrs_minecraft_worldgen_staging::{
     FilledSnapshot, RegionSnapshots, TerrainHeightmaps, region_column,
 };
-use mcrs_minecraft_worldgen_generator::task::ColumnSource;
 
 pub fn surface_ids_over(
     registries: &Registries,

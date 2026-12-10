@@ -17,7 +17,6 @@ use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_worldgen_carver::config::CarverConfig;
 use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density_router::NoiseTerrain;
-use mcrs_minecraft_worldgen_generator::ColumnBlocks;
 use mcrs_minecraft_worldgen_generator::generation_planner::{
     ColumnCarving, GenerationPlanner, PlanCarving, PlanInputs,
 };
@@ -27,6 +26,7 @@ use mcrs_minecraft_worldgen_generator::{
     fill_column_dense_any,
 };
 use mcrs_minecraft_worldgen_seed_map::extent;
+use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 use mcrs_voxel::ColumnPos;
 
 use mcrs_minecraft_worldgen_generator_fixtures::support::{build_settings_router, corpus};

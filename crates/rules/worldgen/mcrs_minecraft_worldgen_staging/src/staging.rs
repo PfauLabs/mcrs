@@ -13,7 +13,7 @@ use rustc_hash::FxHashMap;
 use mcrs_minecraft_chunk::palette::{BiomePalette, BlockPalette};
 
 pub type SectionData = (BlockPalette, BiomePalette);
-use crate::task::ColumnSource;
+use crate::ColumnSource;
 use mcrs_minecraft_heightmap::ColumnHeightmapSet;
 
 #[derive(Debug, Clone)]
@@ -263,12 +263,12 @@ impl StagingStore {
         self.columns.get(&col).and_then(ColumnEntry::top)
     }
 
-    pub(crate) fn take_merged(&mut self, col: ColumnPos) -> Option<Arc<FilledSnapshot>> {
+    pub fn take_merged(&mut self, col: ColumnPos) -> Option<Arc<FilledSnapshot>> {
         let ColumnEntry { filled, staged, .. } = self.columns.remove(&col)?;
         staged.into_iter().rev().flatten().next().or(filled)
     }
 
-    pub(crate) fn release_merged_below(&mut self, col: ColumnPos, rung: usize) {
+    pub fn release_merged_below(&mut self, col: ColumnPos, rung: usize) {
         let Some(entry) = self.columns.get_mut(&col) else {
             return;
         };

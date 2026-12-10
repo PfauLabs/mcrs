@@ -35,16 +35,10 @@ use crate::modern_carvers::{
     CarverBiomeTable, ModernCarverBlockIds, TerrainCarving, carve_unsurfaced,
 };
 use crate::preset_biome_tables::PresetBiomeTables;
-use crate::ring_cubes::RingCubes;
-use crate::staging::{
-    ColumnDelta, FilledSnapshot, RegionSnapshots, TerrainHeightmaps, cell_index, rank,
-    region_column, region_slot,
-};
 use crate::structures::place::{column_clip, place_structures};
-use crate::task::ColumnSource;
 use crate::{
-    BetaCaveBlockIds, ClimateBox, ColumnBiomes, ColumnBlocks, DecorationScratch, GenerationScratch,
-    SurfaceIds, SurfaceStates, apply_beta_carvers, apply_beta_surface, apply_material_surface,
+    BetaCaveBlockIds, ClimateBox, ColumnBiomes, DecorationScratch, GenerationScratch, SurfaceIds,
+    SurfaceStates, apply_beta_carvers, apply_beta_surface, apply_material_surface,
     beta_surface_rng, fill_column_dense_any, spans_dimension,
 };
 use mcrs_minecraft_heightmap::{
@@ -52,6 +46,13 @@ use mcrs_minecraft_heightmap::{
     build_dense_heightmaps, rebuild_column_heightmaps,
 };
 use mcrs_minecraft_worldgen_seed_map::{BiomeLookup, IndexInputs, StructureIndex, extent};
+use mcrs_minecraft_worldgen_staging::ColumnBlocks;
+use mcrs_minecraft_worldgen_staging::ColumnSource;
+use mcrs_minecraft_worldgen_staging::RingCubes;
+use mcrs_minecraft_worldgen_staging::{
+    ColumnDelta, FilledSnapshot, RegionSnapshots, TerrainHeightmaps, cell_index, rank,
+    region_column, region_slot,
+};
 use mcrs_minecraft_worldgen_structure::frozen::DimensionStructureTables;
 
 #[derive(Clone)]

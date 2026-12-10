@@ -1,8 +1,8 @@
-use crate::ColumnBlocks;
 use crate::column_caches::ColumnCaches;
 use crate::generator::RunScratch;
-use crate::ring_cubes::RingCubes;
 use mcrs_minecraft_worldgen_feature::placer::PlacerScratch;
+use mcrs_minecraft_worldgen_staging::ColumnBlocks;
+use mcrs_minecraft_worldgen_staging::RingCubes;
 use mcrs_minecraft_worldgen_surface::MaterialScratch;
 use mcrs_voxel::ColumnPos;
 

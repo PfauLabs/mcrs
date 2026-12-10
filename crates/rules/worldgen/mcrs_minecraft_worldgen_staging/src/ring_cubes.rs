@@ -66,12 +66,12 @@ impl RingCubes {
     }
 
     #[inline]
-    pub(crate) fn get(&self, slot: usize, section: usize, index: usize) -> Option<VoxelId> {
+    pub fn get(&self, slot: usize, section: usize, index: usize) -> Option<VoxelId> {
         self.tables.get(slot)?.get(section)?.as_ref()?.get(index)
     }
 
     #[inline]
-    pub(crate) fn replace(
+    pub fn replace(
         &mut self,
         slot: usize,
         section: usize,
@@ -85,7 +85,7 @@ impl RingCubes {
         entry.as_mut()?.replace(index, value)
     }
 
-    pub(crate) fn drain_writes(&mut self, slot: usize) -> Vec<(u32, VoxelId)> {
+    pub fn drain_writes(&mut self, slot: usize) -> Vec<(u32, VoxelId)> {
         let Some(table) = self.tables.get_mut(slot) else {
             return Vec::new();
         };

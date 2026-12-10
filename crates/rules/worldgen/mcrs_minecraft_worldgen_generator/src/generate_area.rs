@@ -10,7 +10,7 @@ use mcrs_voxel::ColumnPos;
 use crate::GenerationScratch;
 use crate::generation_planner::GenerationPlanner;
 use crate::stages::{FillContext, fill_pooled, merge_column, run_region};
-use crate::staging::{FilledSnapshot, StagingStore};
+use mcrs_minecraft_worldgen_staging::{FilledSnapshot, StagingStore};
 
 #[must_use]
 pub fn generate_area(
