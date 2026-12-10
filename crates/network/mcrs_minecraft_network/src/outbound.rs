@@ -231,9 +231,16 @@ impl FrameWriter {
 
     fn take_into(&mut self, chunks: &mut Vec<Bytes>) {
         let framed = self.encoder.take();
-        if !framed.is_empty() {
-            self.push_chunk(framed.freeze(), chunks);
+        if framed.is_empty() {
+            return;
         }
+        let Some(cipher) = &mut self.cipher else {
+            chunks.push(framed.freeze());
+            return;
+        };
+        let mut sealed = framed;
+        cipher.encrypt(&mut sealed);
+        chunks.push(sealed.freeze());
     }
 
     fn push_chunk(&mut self, chunk: Bytes, chunks: &mut Vec<Bytes>) {
