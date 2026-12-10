@@ -1121,3 +1121,18 @@ groups give the 5 shared layouts.
 - `WorldView` is public in `render_terrain`, and `render` imports it.
 - `terrain_bindings` is `pub(crate)`, as the binding modules of `render_deferred` are. The test
   `terrain_pipeline.rs` goes to `render_terrain` with the items that it reads.
+
+2026-12-10: the lead revised the ruling on the terrain bindings.
+
+- The test `terrain_pipeline.rs` compiles `greedy.wesl` and `model.wesl` of `render`. Thus it stays
+  in `render`, the crate that sees both crates.
+- The test reads the binding indices from the public layout functions of `Terrain`, as the test of
+  step 11 reads `DeferredFrame::present_layout()`. `terrain_bindings` stays `pub(crate)`.
+- `Terrain::view_layout()` and `Terrain::draw_layout(path)` are associated functions that return
+  the descriptor. They replace the two methods that read the stored descriptors. The pipelines of
+  `render` call them.
+- The test reads the draw group of the full path in the order of its entries. A change of that
+  order breaks the test.
+- `cull_frame` and `build_occlusion` are in `terrain.rs`, beside the other systems of the store.
+  `cull.rs` keeps `Cull` and `TerrainCullSystems`. Thus `cull.rs` does not import `terrain.rs`,
+  and the two modules make no cycle.
