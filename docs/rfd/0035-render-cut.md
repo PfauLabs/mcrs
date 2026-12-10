@@ -596,9 +596,9 @@ The placement of the items that leave a split file:
   `WorldFog` goes to `terrain.rs`. `stats.rs` moves whole; `FrameCounts` stays in it.
 - `terrain.rs`: `init_terrain` makes only `Terrain`. `init_sprites` goes to `sprites.rs`,
   `init_staging` to `staging.rs`, and `init_lightmap` to `lightmap.rs`. `RenderDeferredPlugin`
-  inserts `PyramidLevels` with `init_resource`. `write_animation_frames` goes to
-  `sprite_animations.rs`, because it reads `animations`, a field of `Sprites` that is not public.
-  Thus `Sprites::new`, `Staging::new` and `Lightmap::new` stay inside their crates.
+  inserts `PyramidLevels` with `init_resource`. `write_animation_frames` goes to `sprites.rs`,
+  because it reads `animations`, a field of `Sprites` that is not public. In
+  `sprite_animations.rs` it makes a module cycle with `sprites.rs`. Thus `Sprites::new`, `Staging::new` and `Lightmap::new` stay inside their crates.
 - `fit_deferred_frame.rs` stays in `render`. It reads `DeferredPipelines` of `pipeline.rs`, and
   `pipeline.rs` stays in `render`. In `render_deferred`, the file needs an edge from
   `render_deferred` to `render`, and the layer order forbids that edge.
@@ -615,8 +615,8 @@ plugin whose shaders import the library adds `RenderLayoutPlugin` when it is not
 `init_lightmap` and `init_hiz`. In `Render` it adds `write_lightmap` and
 `write_lighting_uniform`. In `Core3d` it adds `fit_hiz`.
 
-`SpriteBudget { tint_size, upload }` is a type of `render_sprites`, in
-`render_sprites_plugin.rs`. `Budget` holds it as one field in place of the two fields of today.
+`SpriteBudget { tint_size, upload }` is a type of `render_sprites`, in `sprites.rs`. `Budget`
+holds it as one field, `sprites`, in place of the two fields of today.
 `RenderSpritesPlugin` has one field, a `SpriteBudget`, and inserts it into the render app as a
 resource. No system writes it. In `RenderStartup` the plugin adds `init_sprites` and
 `init_staging`. In `Render` it adds `write_animation_frames` and `recall_staging`. It also
@@ -677,7 +677,7 @@ that binds the group.
   generator gives the path of each file. In step 10 each path is in `render`. Steps 11 and 15
   change the paths of the files that move. The generator reads only the records of
   `render_layout`, so it needs no dependency on a crate above it.
-- A binding file names `Words` of its own crate and the size constants of `render_layout`. Thus
+- A binding file names `Words` of `render_sprites` and the size constants of `render_layout`. Thus
   `render_layout` holds no function of a bind group and no word array.
 - After step 11, five layouts of `render_deferred` have a user in another crate. `pipeline.rs`
   of `render` reads `gbuffer`, `present`, `transparency` and `transparent_gbuffer`. `cull.rs` and
@@ -806,7 +806,7 @@ The order is from the crate with the most crates above it. Steps 1 to 4 are hubs
 | 8 | `render`; `use` lines of `entity_render`, `gui_render`, `light_render`, `client` | stage A: the 9 changes of section "`render`" | `render` 53, 55 | none; the tests of the five crates; `Terrain` has no field `sprites` and no method that names the pyramid | 9, 10, 11, 14, 15 |
 | 9 | `render`, new `render_format`, `render_frame`, `render_fixtures` in `tools/fixtures`; `use` lines of the 6 users | the resolver and the test device of `tests/it/` go to `render_fixtures`; 7 files leave, and `frame.rs` and `frame_view.rs` split; 3 items of `lib.rs`; 4 constants to `world_targets.rs`; `finish.wesl` and the 2 texts change their import path; the generator writes the two new paths; the profile row of `render_format` | `render` 55, 48; `render_format` 6; `render_frame` 14 | the tree of `render_format` holds no crate of Bevy; the pair `render_frame` and `render` gets its witness, `light_render`, in step 10 | 8, 10, 11, 14, 15 |
 | 10 | `render`, new `render_layout`; the shader imports of `gui_render` and `light_render` | `shared_types.rs` and `shaders/include/`; the 2 generator files go to `tests/it/`; the 8 binding files and `words.rs` stay in `render`; the import paths of 96 shader lines | `render` 48, 45; `render_layout` 4 | `light_render` holds `render_layout` and not `render`; the pair with `render_frame` gets its witness, `render_panorama`, in step 11 | 8, 9, 11, 15 |
-| 11 | `render`, `render_frame`, new `render_deferred`, `render_sprites`, `render_panorama`; `use` lines of `entity_render`, `gui_render`, `client`, `client_gui`; `Budget` in `client` and `client_terrain` | 11, 5 and 1 files: `gbuffer_bindings.rs`, `transparency_bindings.rs` and `hiz_bindings.rs` go to `render_deferred`; `words.rs` and `staging.rs` go to `render_sprites`; `improved_transparency.rs` goes to `render_frame`; `show.rs` and `fit_deferred_frame.rs` stay in `render`; `world_image.rs` ends; `init_terrain` gives `init_sprites`, `init_staging` and `init_lightmap` to their files; `write_animation_frames` goes to `sprite_animations.rs`; the 5 layout functions; the sets `DeferredFrameSystems`, `SpritesSystems` and `LightmapSystems`; 4 items of `lib.rs` go to `sprite_upload.rs`, `PinnedTick` to `sprite_animations.rs`; the generator writes the new paths | `render` 45, 26; `render_frame` 14, 15; `render_deferred` 14; `render_sprites` 8; `render_panorama` 3 | `entity_render` holds `render_deferred` and not `render`, `render_sprites`, `render_panorama`; `gui_render` holds `render_sprites`, `render_panorama` and not `render`; `render_sprites` does not hold `render_deferred` | 8, 9, 10, 14, 15 |
+| 11 | `render`, `render_frame`, new `render_deferred`, `render_sprites`, `render_panorama`; `use` lines of `entity_render`, `gui_render`, `client`, `client_gui`; `Budget` in `client` and `client_terrain` | 11, 5 and 1 files: `gbuffer_bindings.rs`, `transparency_bindings.rs` and `hiz_bindings.rs` go to `render_deferred`; `words.rs` and `staging.rs` go to `render_sprites`; `improved_transparency.rs` goes to `render_frame`; `show.rs` and `fit_deferred_frame.rs` stay in `render`; `world_image.rs` ends; `init_terrain` gives `init_sprites`, `init_staging` and `init_lightmap` to their files; `write_animation_frames` goes to `sprites.rs`; the 5 layout functions; the sets `DeferredFrameSystems`, `SpritesSystems` and `LightmapSystems`; 4 items of `lib.rs` go to `sprite_upload.rs`, `PinnedTick` to `sprite_animations.rs`; the generator writes the new paths | `render` 45, 26; `render_frame` 14, 15; `render_deferred` 14; `render_sprites` 8; `render_panorama` 3 | `entity_render` holds `render_deferred` and not `render`, `render_sprites`, `render_panorama`; `gui_render` holds `render_sprites`, `render_panorama` and not `render`; `render_sprites` does not hold `render_deferred` | 8, 9, 10, 14, 15 |
 | 12 | `entity_render`, new `entity_library` | 12 files and `build.rs`; the profile row | `entity_render` 39, 27; `entity_library` 13 | the profile check | 3, 4, 13 |
 | 13 | `entity_render`, new `entity_view` | 9 files and `EntitySlotSystems`; the new plugin in `entity_view_plugin.rs`; `EntityPasses` and `entity_passes` to that file; `use` lines of `gui_figure`, `client`; the profile row | `entity_render` 27, 18; `entity_view` 11 | `gui_figure` holds `entity_view` and not `entity_render`, `render` or `wgpu` | 4, 12, 14 |
 | 14 | `entity_render`, new `entity_gpu`; `entity_library`, `entity_view`, `gui_render` | 13 files, `shaders/`, `tests/`, `benches/`, `examples/`; the inputs of section "The GPU part"; `SlotRecords`, `RecordRange` and 2 view constants to `entity_library`; `FigureSurface`; the profile row | `entity_render` 18, 4; `entity_gpu` 15 | the tree of `entity_gpu` holds no crate of Bevy; the profile rows of `entity_gpu` and `entity_view` | 8, 9, 11, 13 |
@@ -1100,3 +1100,11 @@ groups give the 5 shared layouts.
 - The panorama tests and the unit test of `hiz.rs` compile their WESL text with `wesl::compile`
   and `ShaderSources` in each test, without shader definitions. No test helper is shared, and
   no item becomes public for a test.
+
+2026-12-10: the lead accepted two facts of step 11.
+
+- `write_animation_frames` is in `sprites.rs`, not in `sprite_animations.rs`. In
+  `sprite_animations.rs` it reads `Sprites`, and `sprites.rs` reads `SpriteAnimations`: the two
+  files make a module cycle. `advance` and `TICKS_PER_SECOND` are `pub(crate)`.
+- The binding files of `render` name `Words` of `render_sprites`, not a `Words` of their own
+  crate. `SpriteBudget` is in `sprites.rs`, and `Budget` holds it in the field `sprites`.
