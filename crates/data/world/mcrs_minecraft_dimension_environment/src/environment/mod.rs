@@ -4,6 +4,7 @@ use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_resource_id::Id;
 
+use crate::attribute_trace::{AttributeTrace, TraceKind, TraceModifier, TraceRow};
 use crate::dimension_type::{DimensionTypeEnvironment, DimensionTypeFile};
 use mcrs_minecraft_dimension::{DimensionType, Skybox};
 use mcrs_minecraft_dimension_key::registry_keys::{Dimension, DimensionType as DimensionTypeKey};
@@ -44,6 +45,7 @@ struct TrackLayer {
 pub struct AttributeStack {
     attribute: EnvironmentAttribute,
     base: AttributeValue,
+    dimension_entry: bool,
     tracks: Vec<TrackLayer>,
 }
 
@@ -67,6 +69,38 @@ impl AttributeStack {
                 layer.track.apply(value, ticks)
             })
             .sanitized(self.attribute)
+    }
+
+    #[must_use]
+    pub fn trace(&self, ctx: &EnvironmentContext) -> AttributeTrace {
+        let mut rows = Vec::with_capacity(self.tracks.len() + 1);
+        if self.dimension_entry || !self.tracks.is_empty() {
+            rows.push(TraceRow {
+                kind: TraceKind::BaseValue,
+                index: None,
+                modifier: None,
+                value: self.base.clone(),
+            });
+        }
+        let mut value = self.base.clone();
+        for (index, layer) in self.tracks.iter().enumerate() {
+            let ticks = ctx.ticks.get(layer.clock).copied().unwrap_or(0);
+            let modifier = layer.track.sample(ticks).map(|argument| TraceModifier {
+                operation: layer.track.modifier(),
+                argument,
+            });
+            value = layer.track.apply(value, ticks);
+            rows.push(TraceRow {
+                kind: TraceKind::Timeline,
+                index: Some(index),
+                modifier,
+                value: value.clone(),
+            });
+        }
+        AttributeTrace {
+            rows,
+            value: value.sanitized(self.attribute),
+        }
     }
 
     #[must_use]
@@ -137,6 +171,7 @@ impl DimensionAttributes {
                         Some(entry) => entry.apply(base),
                         None => base,
                     },
+                    dimension_entry: dimension.attributes.get(*attribute).is_some(),
                     tracks: Vec::new(),
                 }
             })
@@ -250,4 +285,50 @@ impl DimensionAttributes {
 
 pub struct EnvironmentContext<'a> {
     pub ticks: &'a [i64],
+}
+
+#[cfg(test)]
+mod tests {
+    use mcrs_minecraft_environment_attribute::Operation;
+    use mcrs_minecraft_resource::rl;
+
+    use super::*;
+
+    const ATTRIBUTE: EnvironmentAttribute = EnvironmentAttribute::VisualStarBrightness;
+
+    fn trace(entries: &ModifierMap) -> AttributeTrace {
+        let environment = DimensionEnvironment {
+            attributes: entries,
+            skybox: Skybox::default(),
+            can_have_weather: false,
+        };
+        let attributes = DimensionAttributes::build(&environment, &[], 0).unwrap();
+        let stack = attributes.stack(ATTRIBUTE).unwrap();
+        stack.trace(&EnvironmentContext { ticks: &[] })
+    }
+
+    #[test]
+    fn an_attribute_without_a_layer_has_no_row() {
+        let trace = trace(&ModifierMap::default());
+        assert!(trace.rows.is_empty());
+        assert_eq!(trace.value, default_value(ATTRIBUTE));
+    }
+
+    #[test]
+    fn a_dimension_entry_folds_into_the_base_value_row() {
+        let mut entries = ModifierMap::default();
+        entries
+            .modify(
+                rl!("minecraft:visual/star_brightness"),
+                Operation::Override,
+                0.5_f32,
+            )
+            .unwrap();
+        let trace = trace(&entries);
+        assert_eq!(trace.rows.len(), 1);
+        assert_eq!(trace.rows[0].kind, TraceKind::BaseValue);
+        assert_eq!(trace.rows[0].index, None);
+        assert_eq!(trace.rows[0].value, AttributeValue::Float(0.5));
+        assert_eq!(trace.value, AttributeValue::Float(0.5));
+    }
 }
