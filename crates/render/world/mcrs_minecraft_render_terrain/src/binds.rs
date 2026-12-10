@@ -23,6 +23,7 @@ pub(crate) struct DrawInputs<'a> {
 }
 
 pub(crate) struct Bindings {
+    pub view_layout: BindGroupLayoutDescriptor,
     pub draw_layout: BindGroupLayoutDescriptor,
     pub view: BindGroup,
     pub draw: BindGroup,
@@ -36,10 +37,11 @@ impl Bindings {
         device: &RenderDevice,
         pipeline_cache: &PipelineCache,
     ) -> Self {
+        let view_layout = terrain_view::layout();
         let draw_layout = terrain_draw::layout(path);
         let view = device.create_bind_group(
             "terrain view",
-            &pipeline_cache.get_bind_group_layout(&terrain_view::layout()),
+            &pipeline_cache.get_bind_group_layout(&view_layout),
             &terrain_view::entries(terrain_view::Entries {
                 params: &frame.params,
                 camera: &frame.camera,
@@ -47,6 +49,7 @@ impl Bindings {
         );
         let draw = draw_bind_group(&draw_layout, inputs, device, pipeline_cache);
         Self {
+            view_layout,
             draw_layout,
             view,
             draw,

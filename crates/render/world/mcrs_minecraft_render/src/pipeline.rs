@@ -50,6 +50,7 @@ pub(crate) fn init_shaders(mut commands: Commands, asset_server: Res<AssetServer
 
 #[derive(Clone, Copy)]
 struct TerrainInputs<'a> {
+    terrain: &'a Terrain,
     shaders: &'a Shaders,
     path: RenderPath,
 }
@@ -76,6 +77,7 @@ fn model_depth_bias(kind: DrawKind) -> DepthBiasState {
 }
 
 pub(crate) fn terrain_descriptor(
+    terrain: &Terrain,
     shaders: &Shaders,
     path: RenderPath,
     kind: DrawKind,
@@ -101,7 +103,10 @@ pub(crate) fn terrain_descriptor(
                 kind.label(),
                 if wireframe { " wireframe" } else { "" }
             ),
-            vec![Terrain::view_layout(), Terrain::draw_layout(path)],
+            vec![
+                terrain.view_bind_group_layout().clone(),
+                terrain.draw_bind_group_layout().clone(),
+            ],
             shaders.format(kind.format),
             format!("vertex_{}", kind.format.label()),
             format!("fragment_{}_{}", kind.format.label(), kind.layer.label()),
@@ -249,7 +254,7 @@ pub(crate) fn frame_ready(
         reason = "the pipelines are queued only when the terrain first appears or when improved transparency switches on"
     )
 )]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(29))]
+#[cfg_attr(mcrs_lint, mcrs::alloc_sites(28))]
 #[cfg_attr(
     mcrs_lint,
     expect(
@@ -273,10 +278,11 @@ pub(crate) fn prepare_deferred_pipelines(
     mut waited: Local<Option<(Instant, u32)>>,
     mut announced: Local<bool>,
 ) {
-    if let (Some(_), Some(shaders), Some(view)) =
+    if let (Some(terrain), Some(shaders), Some(view)) =
         (terrain.as_deref(), shaders.as_deref(), views.iter().next())
     {
         let inputs = TerrainInputs {
+            terrain,
             shaders,
             path: *path,
         };
@@ -337,7 +343,7 @@ pub(crate) fn prepare_deferred_pipelines(
 fn queue_lighting_and_views(
     pipelines: &mut DeferredPipelines,
     tint_layout: Option<&BindGroupLayoutDescriptor>,
-    TerrainInputs { path, .. }: TerrainInputs,
+    TerrainInputs { terrain, path, .. }: TerrainInputs,
     fullscreen: &FullscreenShader,
     asset_server: &AssetServer,
     cache: &PipelineCache,
@@ -348,14 +354,17 @@ fn queue_lighting_and_views(
     let show =
         asset_server.load("embedded://mcrs_minecraft_render/shaders/core/gbuffer_views.wesl");
     let lighting_layout: Vec<_> = [
-        Terrain::view_layout(),
-        Terrain::draw_layout(path),
+        terrain.view_bind_group_layout().clone(),
+        terrain.draw_bind_group_layout().clone(),
         DeferredFrame::gbuffer_layout(),
     ]
     .into_iter()
     .chain(tint_layout.cloned())
     .collect();
-    let views_layout = vec![Terrain::view_layout(), DeferredFrame::gbuffer_layout()];
+    let views_layout = vec![
+        terrain.view_bind_group_layout().clone(),
+        DeferredFrame::gbuffer_layout(),
+    ];
     let fullscreen_pipeline = |label: &str,
                                layout: Vec<BindGroupLayoutDescriptor>,
                                shader: &Handle<Shader>,
@@ -453,7 +462,8 @@ fn queue_pipelines(
         cache,
     );
     for (kind, wireframe) in gbuffer_slots().chain(forward_slots()) {
-        let descriptor = terrain_descriptor(inputs.shaders, inputs.path, kind, wireframe);
+        let descriptor =
+            terrain_descriptor(inputs.terrain, inputs.shaders, inputs.path, kind, wireframe);
         if let Some(slot) = pipelines.terrain.get_mut(terrain_slot(kind, wireframe)) {
             *slot = Some(cache.queue_render_pipeline(descriptor));
         }
@@ -463,14 +473,21 @@ fn queue_pipelines(
 
 fn queue_transparency(
     tint_layout: Option<&BindGroupLayoutDescriptor>,
-    TerrainInputs { shaders, path }: TerrainInputs,
+    TerrainInputs {
+        terrain,
+        shaders,
+        path,
+    }: TerrainInputs,
     fullscreen: &FullscreenShader,
     asset_server: &AssetServer,
     cache: &PipelineCache,
 ) -> TransparencyPipelines {
     let lighting_shader =
         asset_server.load("embedded://mcrs_minecraft_render/shaders/core/lighting_pass.wesl");
-    let groups = [Terrain::view_layout(), Terrain::draw_layout(path)];
+    let groups = [
+        terrain.view_bind_group_layout().clone(),
+        terrain.draw_bind_group_layout().clone(),
+    ];
     let mut lighting = RenderPipelineDescriptor {
         vertex: fullscreen.to_vertex_state(),
         ..descriptor(
@@ -497,7 +514,7 @@ fn queue_transparency(
     }
     let translucent = QuadFormat::ALL.map(|format| {
         let kind = DrawKind::new(Pass::Translucent, format);
-        let mut descriptor = terrain_descriptor(shaders, path, kind, false);
+        let mut descriptor = terrain_descriptor(terrain, shaders, path, kind, false);
         descriptor.label = Some(format!("terrain translucent {} improved", format.label()).into());
         descriptor.layout.push(TransparencyTargets::layout());
         if let Some(fragment) = descriptor.fragment.as_mut() {
