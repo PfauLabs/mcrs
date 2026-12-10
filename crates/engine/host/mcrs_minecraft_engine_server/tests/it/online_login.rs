@@ -4,10 +4,17 @@ use std::sync::Mutex;
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_engine_login::login::{LoginPlugin, LoginSettings, NetworkCompressionThreshold};
 use mcrs_minecraft_engine_server::ServerNetworkPlugin;
+use mcrs_minecraft_key_exchange::CipherKeys;
+use mcrs_minecraft_login_rsa::EncryptedKeyExchange;
 use mcrs_minecraft_network::join::{AccessToken, Join, Joined, OnlineLogin, join};
 use mcrs_minecraft_network::packet_io::PacketIo;
-use mcrs_minecraft_protocol::PROTOCOL_26_3;
+use mcrs_minecraft_protocol::handshake::Intent;
+use mcrs_minecraft_protocol::packets::intent::serverbound::ServerboundHandshake;
+use mcrs_minecraft_protocol::packets::login::clientbound::ClientboundLoginDisconnect;
+use mcrs_minecraft_protocol::packets::login::serverbound::ServerboundHello;
+use mcrs_minecraft_protocol::packets::login_26_3;
 use mcrs_minecraft_protocol::uuid::Uuid;
+use mcrs_minecraft_protocol::{Bounded, PROTOCOL_26_3, VarInt};
 use mcrs_minecraft_session::{
     HasJoinedClass, HasJoinedRequest, JoinFailure, JoinRequest, VerifiedProfile,
 };
@@ -137,4 +144,49 @@ fn login_err_005_a_join_that_the_session_server_denies_ends_in_a_readable_discon
             );
         });
     }
+}
+
+#[test]
+fn login_err_005_a_wrong_26_3_challenge_ends_in_an_encrypted_readable_disconnect() {
+    with_server(online_server(), async |address| {
+        let mut io = PacketIo::connect(address).await.unwrap();
+        io.send_packet(&ServerboundHandshake {
+            protocol_version: VarInt(PROTOCOL_26_3),
+            server_address: Bounded(&address.ip().to_string()),
+            server_port: address.port(),
+            intent: Intent::Login,
+        })
+        .await
+        .unwrap();
+        io.send_packet(&ServerboundHello {
+            username: Bounded(NAME),
+            profile_id: Uuid::nil(),
+        })
+        .await
+        .unwrap();
+        let hello = io
+            .recv_packet::<login_26_3::clientbound::ClientboundHello>()
+            .await
+            .unwrap();
+        let mut challenge: [u8; 4] = hello.verify_token.try_into().unwrap();
+        challenge[0] ^= 1;
+        let secret = [5u8; 16];
+        let encrypted =
+            EncryptedKeyExchange::encrypt(hello.public_key, &mut rand::rng(), &secret, &challenge)
+                .unwrap();
+        io.send_packet(&login_26_3::serverbound::ServerboundKey {
+            shared_secret: &encrypted.secret,
+            verify_token: &encrypted.challenge,
+        })
+        .await
+        .unwrap();
+        io.switch_cipher(&CipherKeys::shared_secret(secret));
+        let disconnect = io
+            .recv_packet::<ClientboundLoginDisconnect>()
+            .await
+            .unwrap();
+        let reason = format!("{:?}", disconnect.reason.0);
+        assert!(reason.contains("disconnect.genericReason"), "{reason}");
+        assert!(reason.contains("Internal Exception"), "{reason}");
+    });
 }
