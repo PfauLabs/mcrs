@@ -2,7 +2,6 @@ use glam::IVec3;
 use mcrs_minecraft_block_predicate::predicate::HeightmapName;
 use mcrs_minecraft_random::legacy::LegacyRandom;
 
-use super::on_top_of_chunk_centre;
 use crate::orient::{Orientation, orient_box};
 use crate::piece::{Piece, SwampHutPiece};
 use crate::site::{Context, Site, SiteWorld, Stub};
@@ -11,7 +10,7 @@ pub fn site(
     ctx: &mut Context<'_, impl SiteWorld>,
     _rng: &mut LegacyRandom,
 ) -> Option<(IVec3, Stub)> {
-    on_top_of_chunk_centre(ctx, HeightmapName::WorldSurfaceWg)
+    ctx.on_top_of_chunk_centre(HeightmapName::WorldSurfaceWg)
 }
 
 pub fn layout(ctx: &mut Context<'_, impl SiteWorld>, mut site: Site) -> Vec<Piece> {

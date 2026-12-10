@@ -5,7 +5,6 @@ use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_worldgen_feature::template::bounding_box;
 
-use super::{corner_heights, lowest_y, on_top_of_chunk_centre};
 use crate::frozen::TemplateId;
 use crate::orient::random_rotation;
 use crate::piece::{Piece, ShipwreckPiece};
@@ -27,7 +26,7 @@ pub fn site(
     ctx: &mut Context<'_, impl SiteWorld>,
     _rng: &mut LegacyRandom,
 ) -> Option<(IVec3, Stub)> {
-    on_top_of_chunk_centre(ctx, heightmap(is_beached))
+    ctx.on_top_of_chunk_centre(heightmap(is_beached))
 }
 
 pub fn layout(
@@ -58,10 +57,10 @@ pub fn layout(
         let x_span = bounds.max.x - bounds.min.x + 1;
         let z_span = bounds.max.z - bounds.min.z + 1;
         if is_beached {
-            let lowest = lowest_y(ctx, bounds.min.x, x_span, bounds.min.z, z_span);
+            let lowest = ctx.lowest_y(bounds.min.x, x_span, bounds.min.z, z_span);
             lowest - half_height - site.rng.next_i32_bound(3)
         } else {
-            corner_heights(ctx, bounds.min.x, x_span, bounds.min.z, z_span)
+            ctx.corner_heights(bounds.min.x, x_span, bounds.min.z, z_span)
                 .iter()
                 .sum::<i32>()
                 / 4

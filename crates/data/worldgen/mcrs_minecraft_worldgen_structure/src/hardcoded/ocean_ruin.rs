@@ -7,7 +7,6 @@ use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_worldgen_feature::template::{bounding_box, transform};
 use mcrs_voxel::BoundingBox;
 
-use super::on_top_of_chunk_centre;
 use crate::OceanTemperature;
 use crate::frozen::OceanRuinConfig;
 use crate::orient::random_rotation;
@@ -34,7 +33,7 @@ pub fn site(
     ctx: &mut Context<'_, impl SiteWorld>,
     _rng: &mut LegacyRandom,
 ) -> Option<(IVec3, Stub)> {
-    on_top_of_chunk_centre(ctx, HeightmapName::OceanFloorWg)
+    ctx.on_top_of_chunk_centre(HeightmapName::OceanFloorWg)
 }
 
 pub fn layout(

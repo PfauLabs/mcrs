@@ -4,7 +4,6 @@ use mcrs_minecraft_block_predicate::predicate::HeightmapName;
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_voxel::{BlockPos, BoundingBox};
 
-use super::on_top_of_chunk_centre;
 use crate::piece::{BuriedTreasurePiece, Piece};
 use crate::site::{Context, Site, SiteWorld, Stub};
 
@@ -12,7 +11,7 @@ pub fn site(
     ctx: &mut Context<'_, impl SiteWorld>,
     _rng: &mut LegacyRandom,
 ) -> Option<(IVec3, Stub)> {
-    on_top_of_chunk_centre(ctx, HeightmapName::OceanFloorWg)
+    ctx.on_top_of_chunk_centre(HeightmapName::OceanFloorWg)
 }
 
 pub fn layout(ctx: &mut Context<'_, impl SiteWorld>, _site: Site) -> Vec<Piece> {
