@@ -3,6 +3,10 @@ use mcrs_minecraft_item_component::ItemComponent;
 use mcrs_minecraft_item_component::ItemTemplate;
 use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_component::PatchEntry;
+use mcrs_minecraft_item_component_key::component_type::ComponentType;
+use mcrs_minecraft_item_shape::ValueRef;
+use mcrs_minecraft_item_shape::Values;
+use mcrs_minecraft_item_shape::shapes::SHAPES;
 
 use crate::ItemStack;
 use crate::Prototypes;
@@ -53,6 +57,22 @@ impl<'a, P: Prototypes + ?Sized> StackWithTable<'a, P> {
     #[must_use]
     pub fn table(&self) -> &'a P {
         self.table
+    }
+}
+
+impl<P: Prototypes + ?Sized> Values for StackWithTable<'_, P> {
+    fn value(&self, component: ComponentType) -> Option<ValueRef<'_>> {
+        let entry = self.patch.iter().find(|entry| match entry {
+            PatchEntry::UndecodedWire(value) => value.component() == component,
+            PatchEntry::UndecodedRemoval(removed) => *removed == component,
+            _ => false,
+        });
+        let bytes = match entry {
+            Some(PatchEntry::UndecodedWire(value)) => value.bytes(),
+            Some(_) => return None,
+            None => self.table.prototype(self.kind)?.opaque_value(component)?,
+        };
+        ValueRef::new(&SHAPES, component, bytes)
     }
 }
 

@@ -139,7 +139,7 @@ fn type_id<L: NameLookup>(entry: &PatchEntry, names: &L) -> Result<i32, WireErro
     let name = match entry {
         PatchEntry::Value(value) => value.key().location().ok_or(WireError::UnregisteredType)?,
         PatchEntry::Removal(key) => key.location().ok_or(WireError::UnregisteredType)?,
-        PatchEntry::UndecodedRemoval(name) => name.as_location(),
+        PatchEntry::UndecodedRemoval(component) => return Ok(i32::from(component.0)),
         PatchEntry::UndecodedWire(value) => return Ok(i32::from(value.component().0)),
         PatchEntry::Undecoded(_) | PatchEntry::Custom(_) => {
             return Err(WireError::UnregisteredType);

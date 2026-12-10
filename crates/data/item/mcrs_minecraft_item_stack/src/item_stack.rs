@@ -1,11 +1,19 @@
+use alloc::vec::Vec;
+
 use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_item_component::ItemComponent;
 use mcrs_minecraft_item_component::ItemTemplate;
 use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_component::PatchEntry;
+use mcrs_minecraft_item_component::UndecodedWireValue;
+use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape::TypedWrite;
+use mcrs_minecraft_nbt_serde::to_nbt_tag;
 
 use crate::Prototype;
 use crate::Prototypes;
+use crate::SavedError;
+use crate::read_saved_bytes;
 
 #[derive(Clone, Debug, Hash)]
 pub struct ItemStack {
@@ -71,6 +79,35 @@ impl ItemStack {
         self
     }
 
+    pub fn set_typed<'a, T: TypedWrite<'a>, L: NameLookup>(
+        mut self,
+        value: T,
+        names: &L,
+        prototypes: &(impl Prototypes + ?Sized),
+    ) -> Result<Self, SavedError> {
+        let saved = to_nbt_tag(&value).map_err(|_| SavedError::BadShapedValue(T::TYPE))?;
+        let mut bytes = Vec::new();
+        read_saved_bytes(T::TYPE, &saved, names, &mut bytes)?
+            .ok_or(SavedError::UnknownComponentType)?;
+        let unchanged = prototypes
+            .prototype(self.kind())
+            .is_some_and(|prototype| prototype.opaque_same(T::TYPE, &bytes));
+        self.template.retain(|entry| match entry {
+            PatchEntry::UndecodedWire(value) => value.component() != T::TYPE,
+            PatchEntry::UndecodedRemoval(removed) => *removed != T::TYPE,
+            _ => true,
+        });
+        if !unchanged {
+            self.template
+                .put_entry(PatchEntry::UndecodedWire(UndecodedWireValue::new(
+                    T::TYPE,
+                    None,
+                    bytes,
+                )));
+        }
+        Ok(self)
+    }
+
     #[must_use]
     pub fn unset<T: ItemComponent>(mut self, prototypes: &(impl Prototypes + ?Sized)) -> Self {
         let prototype = prototypes.prototype(self.kind());
@@ -113,9 +150,8 @@ fn has_effect(entry: &PatchEntry, prototype: Option<&Prototype>) -> bool {
             prototype.and_then(|prototype| prototype.builtin(value.key())) != Some(value)
         }
         PatchEntry::Removal(key) => prototype.is_some_and(|prototype| prototype.contains(*key)),
-        PatchEntry::Custom(_)
-        | PatchEntry::Undecoded(_)
-        | PatchEntry::UndecodedRemoval(_)
-        | PatchEntry::UndecodedWire(_) => true,
+        PatchEntry::UndecodedWire(value) => !prototype
+            .is_some_and(|prototype| prototype.opaque_same(value.component(), value.bytes())),
+        PatchEntry::Custom(_) | PatchEntry::Undecoded(_) | PatchEntry::UndecodedRemoval(_) => true,
     }
 }

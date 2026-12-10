@@ -40,7 +40,7 @@ use serde::Deserialize;
 use crate::common::golden_cases;
 use crate::common::unhex;
 
-const VALUE_LEVEL: u32 = 3;
+pub(crate) const VALUE_LEVEL: u32 = 3;
 const STONE: &str = "minecraft:stone";
 const NO_SAVED_FORM: [&str; 3] = [
     "minecraft:additional_trade_cost",
@@ -49,17 +49,17 @@ const NO_SAVED_FORM: [&str; 3] = [
 ];
 
 #[derive(Deserialize)]
-struct SampleFile {
-    samples: BTreeMap<String, Vec<Sample>>,
+pub(crate) struct SampleFile {
+    pub(crate) samples: BTreeMap<String, Vec<Sample>>,
 }
 
 #[derive(Deserialize)]
-struct Sample {
+pub(crate) struct Sample {
     json: Option<String>,
     nbt: Option<String>,
     saved_source: Option<String>,
     hash: Option<i32>,
-    wire: String,
+    pub(crate) wire: String,
 }
 
 #[derive(Deserialize)]
@@ -73,15 +73,15 @@ struct Definition {
     components: BTreeMap<String, NbtTag>,
 }
 
-fn workspace(path: &str) -> std::path::PathBuf {
+pub(crate) fn workspace(path: &str) -> std::path::PathBuf {
     Path::new(env!("MCRS_WORKSPACE_ROOT")).join(path)
 }
 
-fn names() -> &'static ReportNames {
+pub(crate) fn names() -> &'static ReportNames {
     report_names().expect("the report names load")
 }
 
-fn component(name: &str) -> ComponentType {
+pub(crate) fn component(name: &str) -> ComponentType {
     let location = ResourceLocation::read(name).expect("the type name is valid");
     let kind = DataComponentType::ALL
         .iter()

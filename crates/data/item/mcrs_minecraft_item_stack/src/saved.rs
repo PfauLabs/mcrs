@@ -207,7 +207,6 @@ fn read_stack<L: NameLookup>(
                     return Err(SavedError::RepeatedKey);
                 }
                 let entry = read_entry(key, value, names, depth)?;
-                stack.retain(|present| !same_byte_type(present, &entry));
                 stack.put_entry(entry);
             }
         }
@@ -305,16 +304,6 @@ fn read_entry<L: NameLookup>(
     }
 }
 
-fn same_byte_type(left: &PatchEntry, right: &PatchEntry) -> bool {
-    let (value, name) = match (left, right) {
-        (PatchEntry::UndecodedWire(value), PatchEntry::UndecodedRemoval(name))
-        | (PatchEntry::UndecodedRemoval(name), PatchEntry::UndecodedWire(value)) => (value, name),
-        _ => return false,
-    };
-    DataComponentType::get(name.as_location())
-        .is_some_and(|kind| kind.id().number() == value.component().0)
-}
-
 #[inline(never)]
 fn read_shaped<L: NameLookup>(
     name: ResourceLocation<'_>,
@@ -343,10 +332,12 @@ fn read_removal(
     if !matches!(value, NbtTag::Compound(_)) {
         return Err(SavedError::BadRemovalValue);
     }
-    Ok(match builtin {
-        Some(component) => PatchEntry::Removal(component),
-        None => PatchEntry::UndecodedRemoval(name.to_buf()),
-    })
+    match builtin {
+        Some(component) => Ok(PatchEntry::Removal(component)),
+        None => DataComponentType::get(name)
+            .map(|kind| PatchEntry::UndecodedRemoval(ComponentType(kind.id().number())))
+            .ok_or(SavedError::UnknownComponentType),
+    }
 }
 
 #[inline(never)]
@@ -372,8 +363,11 @@ fn write_entry<L: NameLookup>(
             patch.put(&key, NbtTag::Compound(NbtCompound::new()));
         }
         PatchEntry::Undecoded(value) => patch.put(value.name.as_str(), decode(&value.bytes)?),
-        PatchEntry::UndecodedRemoval(name) => {
-            let key = format!("{REMOVAL_MARKER}{name}");
+        PatchEntry::UndecodedRemoval(component) => {
+            let kind = DataComponentType::ALL
+                .get(usize::from(component.0))
+                .ok_or(SavedError::UnknownComponentType)?;
+            let key = format!("{REMOVAL_MARKER}{}", kind.location());
             patch.put(&key, NbtTag::Compound(NbtCompound::new()));
         }
         PatchEntry::UndecodedWire(value) => {

@@ -15,14 +15,19 @@ use mcrs_minecraft_item_component::EnchantmentId;
 use mcrs_minecraft_item_component::EnchantmentLevel;
 use mcrs_minecraft_item_component::Enchantments;
 use mcrs_minecraft_item_component::InteractAnimation;
+use mcrs_minecraft_item_component::ItemTemplate;
 use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_component::MaxDamage;
 use mcrs_minecraft_item_component::MaxStackSize;
+use mcrs_minecraft_item_component::PatchEntry;
 use mcrs_minecraft_item_component::PiercingWeapon;
 use mcrs_minecraft_item_component::SlotGroup;
 use mcrs_minecraft_item_component::SwingAnimation;
 use mcrs_minecraft_item_component::SwingKind;
 use mcrs_minecraft_item_component::Unbreakable;
+use mcrs_minecraft_item_component::UndecodedWireValue;
+use mcrs_minecraft_item_component_key::component_type::ComponentType;
+use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_stack::ItemStack;
@@ -702,5 +707,55 @@ fn exact_and_presence_predicates_match_swing_and_piercing_components() {
             Held::Stack(sword()),
             false,
         ),
+    ]);
+}
+
+fn with_entry(entry: PatchEntry) -> ItemStack {
+    let template = ItemTemplate::new(
+        item("minecraft:diamond_sword"),
+        Count::new(1).expect("one is a count"),
+    )
+    .with_entry(entry);
+    ItemStack::normalize(template, &*TABLE)
+}
+
+#[test]
+fn matchers_read_a_component_outside_the_builtin_sum_pred_itm_004_006() {
+    let scale = ComponentType(DataComponentType::PotionDurationScale.id().number());
+    let value = |scale_value: f32, scale| {
+        with_entry(PatchEntry::UndecodedWire(UndecodedWireValue::new(
+            scale,
+            None,
+            scale_value.to_be_bytes().to_vec(),
+        )))
+    };
+    let held = value(1.5, scale);
+    let removed = with_entry(PatchEntry::UndecodedRemoval(scale));
+    let exact =
+        |json: &str| format!(r#"{{"components": {{"minecraft:potion_duration_scale": {json}}}}}"#);
+    let present = r#"{"predicates": {"minecraft:potion_duration_scale": {}}}"#;
+    check(&[
+        (
+            "PRED-ITM-004",
+            &exact("1.5"),
+            Held::Stack(held.clone()),
+            true,
+        ),
+        (
+            "PRED-ITM-004",
+            &exact("2.0"),
+            Held::Stack(held.clone()),
+            false,
+        ),
+        ("PRED-ITM-004", &exact("1.5"), Held::Stack(sword()), false),
+        (
+            "PRED-ITM-004",
+            &exact("1.5"),
+            Held::Stack(removed.clone()),
+            false,
+        ),
+        ("PRED-ITM-006", present, Held::Stack(held), true),
+        ("PRED-ITM-006", present, Held::Stack(sword()), false),
+        ("PRED-ITM-006", present, Held::Stack(removed), false),
     ]);
 }

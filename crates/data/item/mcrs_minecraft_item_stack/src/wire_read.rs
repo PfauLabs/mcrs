@@ -159,23 +159,19 @@ fn read_removals<L: NameLookup>(
         let component = read_type(input, names)?;
         let entry = match component.builtin {
             Some(key) => PatchEntry::Removal(key),
-            None => PatchEntry::UndecodedRemoval(component.name.to_buf()),
+            None => PatchEntry::UndecodedRemoval(component.id),
         };
         put_new(stack, entry, component.id)?;
     }
     Ok(())
 }
 
-struct TypeRef<'names> {
+struct TypeRef {
     id: ComponentType,
-    name: ResourceLocation<'names>,
     builtin: Option<BuiltinKey>,
 }
 
-fn read_type<'names, L: NameLookup>(
-    input: &mut &[u8],
-    names: &'names L,
-) -> Result<TypeRef<'names>, WireError> {
+fn read_type<L: NameLookup>(input: &mut &[u8], names: &L) -> Result<TypeRef, WireError> {
     let raw = read_var_int(input, WireError::of_frame)?;
     let id = u16::try_from(raw).map_err(|_| WireError::UnknownComponentType(raw))?;
     let name = names
@@ -183,7 +179,6 @@ fn read_type<'names, L: NameLookup>(
         .ok_or(WireError::UnknownComponentType(raw))?;
     Ok(TypeRef {
         id: ComponentType(id),
-        name,
         builtin: BuiltinKey::from_location(name),
     })
 }
@@ -191,7 +186,7 @@ fn read_type<'names, L: NameLookup>(
 fn read_bare_value<L: NameLookup>(
     input: &mut &[u8],
     names: &L,
-    component: &TypeRef<'_>,
+    component: &TypeRef,
     depth: u32,
 ) -> Result<PatchEntry, WireError> {
     match component.builtin {
@@ -203,7 +198,7 @@ fn read_bare_value<L: NameLookup>(
 fn read_prefixed_value<L: NameLookup>(
     input: &mut &[u8],
     names: &L,
-    component: &TypeRef<'_>,
+    component: &TypeRef,
 ) -> Result<PatchEntry, WireError> {
     prefixed_value(input, component.id, |value| match component.builtin {
         Some(key) => read_value_at(key, value, names, STACK_LEVEL).map(PatchEntry::Value),

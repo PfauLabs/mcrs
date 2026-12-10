@@ -1,5 +1,6 @@
 use alloc::boxed::Box;
 
+use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 
@@ -14,7 +15,7 @@ pub enum PatchEntry {
     Removal(BuiltinKey),
     Custom(CustomValue),
     Undecoded(UndecodedValue),
-    UndecodedRemoval(ResourceLocationBuf),
+    UndecodedRemoval(ComponentType),
     UndecodedWire(UndecodedWireValue),
 }
 
@@ -25,7 +26,7 @@ impl PatchEntry {
             Self::Removal(key) => PatchKey::Builtin(*key),
             Self::Custom(value) => PatchKey::Custom(value.key),
             Self::Undecoded(value) => undecoded_key(value.name.as_location()),
-            Self::UndecodedRemoval(name) => undecoded_key(name.as_location()),
+            Self::UndecodedRemoval(component) => PatchKey::UndecodedWire(*component),
             Self::UndecodedWire(value) => value.key(),
         }
     }

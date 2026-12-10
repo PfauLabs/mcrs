@@ -171,7 +171,7 @@ fn patch_entry<'a>(view: &TableView<'a>, kind: DataComponentType) -> Option<&'a 
     view.patch().iter().find(|entry| {
         let by_name = match entry {
             PatchEntry::Undecoded(value) => value.name.as_location() == kind.location(),
-            PatchEntry::UndecodedRemoval(name) => name.as_location() == kind.location(),
+            PatchEntry::UndecodedRemoval(component) => component.0 == kind.id().number(),
             PatchEntry::UndecodedWire(value) => value.component().0 == kind.id().number(),
             PatchEntry::Value(_) | PatchEntry::Removal(_) | PatchEntry::Custom(_) => false,
         };

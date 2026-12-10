@@ -336,8 +336,8 @@ fn the_patch_keeps_one_order_whatever_the_order_of_the_saved_keys() {
             "!minecraft:damage",
             "minecraft:custom_name",
             "minecraft:repair_cost",
-            "!minecraft:block_entity_data",
             "minecraft:entity_data",
+            "!minecraft:block_entity_data",
         ]
     );
 }

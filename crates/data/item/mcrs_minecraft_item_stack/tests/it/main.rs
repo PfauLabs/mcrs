@@ -6,6 +6,7 @@ mod item_stack;
 mod saved;
 mod saved_seed;
 mod shaped;
+mod values;
 mod wire;
 
 use mcrs_test_alloc::CountingAllocator;

@@ -933,8 +933,13 @@ fn flat_patch_entry<'entry, S: SavedSink, L: NameLookup>(
                 value: sink.tag(&tag).ok_or(unsaved)?,
             }
         }
-        PatchEntry::UndecodedRemoval(name) => KeyedEntry {
-            key: MapKey::Removal(name.as_location()),
+        PatchEntry::UndecodedRemoval(component) => KeyedEntry {
+            key: MapKey::Removal(
+                DataComponentType::ALL
+                    .get(usize::from(component.0))
+                    .ok_or(unsaved)?
+                    .location(),
+            ),
             value: sink.fields([]),
         },
         PatchEntry::UndecodedWire(value) => {

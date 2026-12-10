@@ -138,9 +138,7 @@ fn hashed_entry<L: NameLookup>(
             hash: component_hash(value, names, scratch)?.as_i32(),
         })),
         PatchEntry::Removal(key) => Ok(HashedEntry::Removal(builtin_type(*key, names)?)),
-        PatchEntry::UndecodedRemoval(name) => {
-            Ok(HashedEntry::Removal(type_of(name.as_location(), names)?))
-        }
+        PatchEntry::UndecodedRemoval(component) => Ok(HashedEntry::Removal(*component)),
         PatchEntry::Undecoded(value) => Err(HashError::UndecodedComponent(type_of(
             value.name.as_location(),
             names,

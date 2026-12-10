@@ -43,6 +43,11 @@ use mcrs_minecraft_item_component::Tool;
 use mcrs_minecraft_item_component::TooltipDisplay;
 use mcrs_minecraft_item_component::Trim;
 use mcrs_minecraft_item_component::Unbreakable;
+use mcrs_minecraft_item_component_key::component_type::ComponentType;
+use mcrs_minecraft_item_shape::ValueRef;
+use mcrs_minecraft_item_shape::ValueView;
+use mcrs_minecraft_item_shape::Values;
+use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_item_stack::StackView;
 use mcrs_minecraft_item_stack::StackWithTable;
 use mcrs_minecraft_item_table::ItemTable;
@@ -114,6 +119,22 @@ impl ComponentHolder<'_> {
             DataComponentType::PiercingWeapon => self.get::<PiercingWeapon>().is_some(),
             DataComponentType::AttackAnimation => self.get::<AttackAnimation>().is_some(),
             DataComponentType::InteractAnimation => self.get::<InteractAnimation>().is_some(),
+            other => self.value(ComponentType(other.id().number())).is_some(),
+        }
+    }
+
+    fn value(&self, component: ComponentType) -> Option<ValueRef<'_>> {
+        match self {
+            Self::Empty => None,
+            Self::Stack(view) => view.value(component),
+        }
+    }
+
+    pub(crate) fn has_equal_bytes(self, component: ComponentType, expected: &[u8]) -> bool {
+        let held = self.value(component);
+        let expected = ValueRef::new(&SHAPES, component, expected);
+        match (held, expected) {
+            (Some(held), Some(expected)) => ValueView::same(held, expected),
             _ => false,
         }
     }
