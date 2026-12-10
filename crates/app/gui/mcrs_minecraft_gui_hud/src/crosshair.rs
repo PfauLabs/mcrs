@@ -1,3 +1,4 @@
+use crate::attack_range::AttackRange;
 use bevy::math::{DVec3, IRect, IVec2};
 use bevy::prelude::*;
 use mcrs_minecraft_attack_cooldown::AttackCounter;
@@ -17,9 +18,7 @@ use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{ClientEntity, Living, Motion, SyncedData};
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
-use mcrs_minecraft_item_component::AttackRange;
-use mcrs_minecraft_item_stack::StackView;
-use mcrs_minecraft_item_stack::StackWithTable;
+use mcrs_minecraft_item_shape::Holds;
 use mcrs_minecraft_volume::BlockVolume;
 use mcrs_voxel::{BlockPos, BlockStateId};
 
@@ -161,7 +160,7 @@ fn aim_crosshair(
                 .filter(|_| *mode != GameMode::Spectator)
                 .and_then(|(slots, selected)| slots.get(usize::from(selected.0)));
             let view = held.and_then(|stack| stacks.as_ref()?.view(stack));
-            let range = view.as_ref().and_then(StackWithTable::get::<AttackRange>);
+            let range: Option<AttackRange> = view.as_ref().and_then(Holds::get);
             let eye = transform.translation + DVec3::Y * f64::from(eye_height(motion));
             in_attack_reach(range, *mode, eye.distance(hit.point))
         }
@@ -203,7 +202,7 @@ fn sitting_cat_in_box_above(
     })
 }
 
-fn in_attack_reach(range: Option<&AttackRange>, mode: GameMode, distance: f64) -> bool {
+fn in_attack_reach(range: Option<AttackRange>, mode: GameMode, distance: f64) -> bool {
     let Some(range) = range else {
         return true;
     };
@@ -508,21 +507,16 @@ mod tests {
         }
     }
 
-    const SPEAR: AttackRange = AttackRange {
-        min_reach: 2.0,
-        max_reach: 4.5,
-        min_creative_reach: 2.0,
-        max_creative_reach: 6.5,
-        hitbox_margin: 0.125,
-        mob_factor: 0.5,
-    };
+    const SPEAR: [f32; 6] = [2.0, 4.5, 2.0, 6.5, 0.125, 0.5];
 
     #[test]
     fn chr_atk_002_the_full_sprite_needs_the_hit_point_in_the_attack_range_of_the_held_item() {
         use GameMode::*;
         use Indicator::*;
         use mcrs_minecraft_engine_item::{HolderCommandsExt, ItemPlugin};
-        use mcrs_minecraft_item_component::{Count, Kind};
+        use mcrs_minecraft_item::data_component_type_keys::DataComponentType;
+        use mcrs_minecraft_item_component::{Count, Kind, PatchEntry, UndecodedWireValue};
+        use mcrs_minecraft_item_component_key::component_type::ComponentType;
         use mcrs_minecraft_item_stack::ItemStack;
         use mcrs_minecraft_registry_fixtures::test_item_table;
 
@@ -547,7 +541,13 @@ mod tests {
                 .insert_resource(test_item_table());
             let mut stack = ItemStack::new(Kind(1), Count::new(1).unwrap());
             if let Some(range) = range {
-                stack = stack.set(range, &table);
+                let mut template = stack.into_template();
+                template.put_entry(PatchEntry::UndecodedWire(UndecodedWireValue::new(
+                    ComponentType(DataComponentType::AttackRange.id().number()),
+                    None,
+                    range.iter().flat_map(|reach| reach.to_be_bytes()).collect(),
+                )));
+                stack = ItemStack::normalize(template, &table);
             }
             let world = app.world_mut();
             world.entity_mut(player).insert(Selected(0));

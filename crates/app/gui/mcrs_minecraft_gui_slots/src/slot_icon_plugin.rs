@@ -100,7 +100,6 @@ mod tests {
     use mcrs_minecraft_engine_item::ItemPlugin;
     use mcrs_minecraft_engine_item::StackCommandsExt;
     use mcrs_minecraft_item_component::Count;
-    use mcrs_minecraft_item_component::ItemModel;
     use mcrs_minecraft_item_component::Kind;
     use mcrs_minecraft_item_component::PatchEntry;
     use mcrs_minecraft_item_component::UndecodedWireValue;
@@ -191,11 +190,15 @@ mod tests {
             assert_eq!(changed(&app, second), (GuiLight::Front, built));
 
             let world = app.world_mut();
-            let model = ItemModel::from_static(ResourceLocation::read("minecraft:stone").unwrap());
+            let model = [&[15][..], b"minecraft:stone"].concat();
             world.commands().entity(first).despawn();
             world
                 .commands()
-                .spawn_stack(stack("stick", 1).set(model, &*TABLE))
+                .spawn_stack(with_wire(
+                    stack("stick", 1),
+                    DataComponentType::ItemModel,
+                    model,
+                ))
                 .put_at(holder, 0);
             world
                 .commands()

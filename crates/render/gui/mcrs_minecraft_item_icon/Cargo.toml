@@ -14,7 +14,8 @@ workspace = true
 bevy_ecs = { workspace = true, optional = true }
 bytemuck = { workspace = true, features = ["derive"] }
 glam = { workspace = true, features = ["std"] }
-mcrs_minecraft_item_component.workspace = true
+mcrs_minecraft_item_component_key.workspace = true
+mcrs_minecraft_item_shape.workspace = true
 mcrs_minecraft_item_stack.workspace = true
 mcrs_minecraft_item_table.workspace = true
 mcrs_minecraft_item_model.workspace = true
@@ -24,12 +25,11 @@ mcrs_minecraft_registries.workspace = true
 mcrs_minecraft_resource.workspace = true
 
 [dev-dependencies]
+mcrs_minecraft_item_component.workspace = true
 mcrs_minecraft_enchantment.workspace = true
 mcrs_minecraft_creative_content.workspace = true
 mcrs_minecraft_creative_report.workspace = true
-mcrs_minecraft_item_component_key.workspace = true
 mcrs_minecraft_item_registries.workspace = true
-mcrs_minecraft_item_shape.workspace = true
 mcrs_minecraft_registry_fixtures.workspace = true
 mcrs_minecraft_resource_id.workspace = true
 mcrs_minecraft_resource_set = { workspace = true, features = ["test-support"] }

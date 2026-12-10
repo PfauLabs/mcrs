@@ -1,4 +1,3 @@
-use mcrs_minecraft_item_component::AttackRange;
 use mcrs_minecraft_item_component::BannerPatterns;
 use mcrs_minecraft_item_component::Bees;
 use mcrs_minecraft_item_component::Builtin;
@@ -12,7 +11,6 @@ use mcrs_minecraft_item_component::Fireworks;
 use mcrs_minecraft_item_component::Food;
 use mcrs_minecraft_item_component::Instrument;
 use mcrs_minecraft_item_component::ItemComponent;
-use mcrs_minecraft_item_component::ItemModel;
 use mcrs_minecraft_item_component::LodestoneTracker;
 use mcrs_minecraft_item_component::MapDecorations;
 use mcrs_minecraft_item_component::MapId;
@@ -57,7 +55,6 @@ impl ComponentHolder<'_> {
 
     pub(crate) fn has(self, kind: DataComponentType) -> bool {
         match kind {
-            DataComponentType::ItemModel => self.get::<ItemModel>().is_some(),
             DataComponentType::RepairCost => self.get::<RepairCost>().is_some(),
             DataComponentType::Food => self.get::<Food>().is_some(),
             DataComponentType::Tool => self.get::<Tool>().is_some(),
@@ -83,7 +80,6 @@ impl ComponentHolder<'_> {
             DataComponentType::Container => self.get::<Container>().is_some(),
             DataComponentType::ContainerLoot => self.get::<ContainerLoot>().is_some(),
             DataComponentType::Fireworks => self.get::<Fireworks>().is_some(),
-            DataComponentType::AttackRange => self.get::<AttackRange>().is_some(),
             other => self.value(ComponentType(other.id().number())).is_some(),
         }
     }
@@ -99,7 +95,6 @@ impl ComponentHolder<'_> {
 
     pub(crate) fn has_equal(self, expected: &Builtin) -> bool {
         match expected {
-            Builtin::ItemModel(value) => self.get() == Some(value),
             Builtin::RepairCost(value) => self.get() == Some(value),
             Builtin::Food(value) => self.get() == Some(value),
             Builtin::Tool(value) => self.get() == Some(value),
@@ -119,7 +114,6 @@ impl ComponentHolder<'_> {
             Builtin::Container(value) => self.get() == Some(value),
             Builtin::ContainerLoot(value) => self.get() == Some(value),
             Builtin::Fireworks(value) => self.get() == Some(value),
-            Builtin::AttackRange(value) => self.get() == Some(value),
         }
     }
 }

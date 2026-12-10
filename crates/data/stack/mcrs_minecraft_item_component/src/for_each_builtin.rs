@@ -3,7 +3,6 @@
 macro_rules! for_each_builtin {
     ($callback:ident) => {
         $callback! {
-            ItemModel => "item_model",
             RepairCost => "repair_cost",
             Food => "food",
             Tool => "tool",
@@ -23,7 +22,6 @@ macro_rules! for_each_builtin {
             Container => "container",
             Bees => "bees",
             ContainerLoot => "container_loot",
-            AttackRange => "attack_range",
         }
     };
 }

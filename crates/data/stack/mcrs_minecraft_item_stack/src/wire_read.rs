@@ -4,7 +4,6 @@ use alloc::vec::Vec;
 use core::mem;
 
 use mcrs_minecraft_banner_pattern::BannerPattern;
-use mcrs_minecraft_item_component::AttackRange;
 use mcrs_minecraft_item_component::BannerLayer;
 use mcrs_minecraft_item_component::BannerPatternId;
 use mcrs_minecraft_item_component::BannerPatterns;
@@ -32,7 +31,6 @@ use mcrs_minecraft_item_component::Food;
 use mcrs_minecraft_item_component::InlineInstrument;
 use mcrs_minecraft_item_component::Instrument;
 use mcrs_minecraft_item_component::InstrumentId;
-use mcrs_minecraft_item_component::ItemModel;
 use mcrs_minecraft_item_component::ItemTemplate;
 use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_component::LodestoneTracker;
@@ -227,16 +225,12 @@ fn read_flat_value<L: NameLookup>(
         BuiltinKey::Profile => Builtin::Profile(
             Profile::decode(input).map_err(|error| WireError::of_value(&error, component))?,
         ),
-        BuiltinKey::ItemModel => {
-            Builtin::ItemModel(ItemModel::new(reader.identifier(input)?.to_buf()))
-        }
         BuiltinKey::Food => Builtin::Food(Food {
             nutrition: reader.var_int(input)?,
             saturation: f32::from_be_bytes(reader.bytes(input)?),
             can_always_eat: reader.boolean(input)?,
         }),
         BuiltinKey::Tool => Builtin::Tool(reader.tool(input)?),
-        BuiltinKey::AttackRange => Builtin::AttackRange(reader.attack_range(input)?),
         BuiltinKey::EnchantmentGlintOverride => {
             Builtin::EnchantmentGlintOverride(EnchantmentGlintOverride(reader.boolean(input)?))
         }
@@ -322,10 +316,6 @@ impl<L: NameLookup> Reader<'_, L> {
             .ok_or(WireError::UnexpectedEnd)?;
         *input = rest;
         Ok(*bytes)
-    }
-
-    fn float(&self, input: &mut &[u8]) -> Result<f32, WireError> {
-        Ok(f32::from_be_bytes(self.bytes(input)?))
     }
 
     fn boolean(&self, input: &mut &[u8]) -> Result<bool, WireError> {
@@ -425,17 +415,6 @@ impl<L: NameLookup> Reader<'_, L> {
 
     fn identifier_buf(&self, input: &mut &[u8]) -> Result<ResourceLocationBuf, WireError> {
         Ok(self.identifier(input)?.to_buf())
-    }
-
-    fn attack_range(&self, input: &mut &[u8]) -> Result<AttackRange, WireError> {
-        Ok(AttackRange {
-            min_reach: self.float(input)?,
-            max_reach: self.float(input)?,
-            min_creative_reach: self.float(input)?,
-            max_creative_reach: self.float(input)?,
-            hitbox_margin: self.float(input)?,
-            mob_factor: self.float(input)?,
-        })
     }
 
     fn named_id(&self, id: i32, table: NameTable) -> Result<u16, WireError> {

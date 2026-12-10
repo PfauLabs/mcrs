@@ -1,6 +1,5 @@
 use core::ops::RangeInclusive;
 
-use mcrs_minecraft_item_component::AttackRange;
 use mcrs_minecraft_item_component::BannerLayer;
 use mcrs_minecraft_item_component::BannerPatterns;
 use mcrs_minecraft_item_component::Bees;
@@ -108,10 +107,8 @@ fn flat_saved_form<S: SavedSink, L: NameLookup>(
         Builtin::MapId(MapId(id)) => Ok(sink.leaf(Leaf::Int(*id))),
         Builtin::MapDecorations(decorations) => walk.map_decorations(sink, decorations),
         Builtin::Profile(profile) => sink.profile(profile).ok_or(Fault::BadValue(walk.component)),
-        Builtin::ItemModel(model) => Ok(sink.leaf(Leaf::Name(model.get()))),
         Builtin::Food(food) => walk.food(sink, food),
         Builtin::Tool(tool) => walk.tool(sink, tool),
-        Builtin::AttackRange(range) => Ok(walk.attack_range(sink, range)),
         Builtin::EnchantmentGlintOverride(EnchantmentGlintOverride(value)) => {
             Ok(sink.leaf(Leaf::Boolean(*value)))
         }
@@ -316,30 +313,6 @@ impl<L: NameLookup> Walk<'_, L> {
         }
     }
 
-    fn attack_range<S: SavedSink>(&self, sink: &S, range: &AttackRange) -> S::Node {
-        let default = AttackRange::DEFAULT;
-        let float = |value: f32, absent: f32| {
-            (value.to_bits() != absent.to_bits()).then(|| sink.leaf(Leaf::Float(value)))
-        };
-        sink.fields([
-            Field::optional("min_reach", float(range.min_reach, default.min_reach)),
-            Field::optional("max_reach", float(range.max_reach, default.max_reach)),
-            Field::optional(
-                "min_creative_reach",
-                float(range.min_creative_reach, default.min_creative_reach),
-            ),
-            Field::optional(
-                "max_creative_reach",
-                float(range.max_creative_reach, default.max_creative_reach),
-            ),
-            Field::optional(
-                "hitbox_margin",
-                float(range.hitbox_margin, default.hitbox_margin),
-            ),
-            Field::optional("mob_factor", float(range.mob_factor, default.mob_factor)),
-        ])
-    }
-
     fn lodestone_tracker<S: SavedSink>(&self, sink: &S, tracker: &LodestoneTracker) -> S::Node {
         let target = tracker.target.as_ref().map(|target| {
             let pos = [target.pos.x, target.pos.y, target.pos.z];
@@ -510,6 +483,7 @@ impl<L: NameLookup> Walk<'_, L> {
             Field::new("color", sink.leaf(Leaf::String(layer.color.name()))),
         ]))
     }
+
 }
 
 pub(crate) fn saved_patch<S: SavedSink, L: NameLookup>(

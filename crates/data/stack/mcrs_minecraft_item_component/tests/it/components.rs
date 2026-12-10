@@ -5,7 +5,7 @@ use std::hash::Hasher;
 use mcrs_minecraft_item_component::BlockSet;
 use mcrs_minecraft_item_component::BlockTagId;
 use mcrs_minecraft_item_component::Food;
-use mcrs_minecraft_item_component::ItemModel;
+use mcrs_minecraft_item_component::Identifier;
 use mcrs_minecraft_item_component::RepairCost;
 use mcrs_minecraft_item_component::Tool;
 use mcrs_minecraft_item_component::ToolRule;
@@ -120,11 +120,13 @@ fn an_identifier_is_equal_in_its_borrowed_and_owned_forms() {
         Ok(location) => location,
         Err(_) => panic!("a valid identifier"),
     };
-    let owned =
-        ItemModel::new(ResourceLocationBuf::read("minecraft:stick").expect("a valid identifier"));
-    let borrowed = ItemModel::from_static(STICK);
-    assert_relation("one model in two forms", &owned, &borrowed, true);
-    let other =
-        ItemModel::new(ResourceLocationBuf::read("minecraft:stone").expect("a valid identifier"));
-    assert_relation("two models", &other, &borrowed, false);
+    let owned = Identifier::Owned(
+        ResourceLocationBuf::read("minecraft:stick").expect("a valid identifier"),
+    );
+    let borrowed = Identifier::Borrowed(STICK);
+    assert_relation("one identifier in two forms", &owned, &borrowed, true);
+    let other = Identifier::Owned(
+        ResourceLocationBuf::read("minecraft:stone").expect("a valid identifier"),
+    );
+    assert_relation("two identifiers", &other, &borrowed, false);
 }

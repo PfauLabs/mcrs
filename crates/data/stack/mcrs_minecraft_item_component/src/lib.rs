@@ -2,7 +2,6 @@
 
 extern crate alloc;
 
-mod attack_range;
 mod banner_patterns;
 mod bees;
 mod builtin;
@@ -28,7 +27,6 @@ mod identifier;
 mod inline_instrument;
 mod instrument;
 mod item_component;
-mod item_model;
 mod item_template;
 mod lodestone_tracker;
 mod map_decorations;
@@ -48,7 +46,6 @@ mod suspicious_stew_effects;
 mod tool;
 mod undecoded_wire_value;
 
-pub use attack_range::AttackRange;
 pub use banner_patterns::BannerLayer;
 pub use banner_patterns::BannerPatternId;
 pub use banner_patterns::BannerPatterns;
@@ -76,7 +73,6 @@ pub use inline_instrument::InlineInstrument;
 pub use instrument::Instrument;
 pub use instrument::InstrumentId;
 pub use item_component::ItemComponent;
-pub use item_model::ItemModel;
 pub use item_template::Count;
 pub use item_template::ItemTemplate;
 pub use item_template::Kind;

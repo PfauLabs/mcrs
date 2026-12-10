@@ -14,7 +14,6 @@ use mcrs_minecraft_item_component::Fireworks;
 use mcrs_minecraft_item_component::Food;
 use mcrs_minecraft_item_component::Instrument;
 use mcrs_minecraft_item_component::InstrumentId;
-use mcrs_minecraft_item_component::ItemModel;
 use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_component::MapDecorations;
 use mcrs_minecraft_item_component::Neutral;
@@ -449,10 +448,10 @@ fn each_prototype_has_the_neutral_value_of_each_neutral_type() {
             is_neutral_tooltip_display(&view),
             "STK-SHP-017: {identifier}"
         );
-        let model = prototype
-            .get::<ItemModel>()
-            .map(|model| model.get().to_string());
-        assert_eq!(model.as_ref(), Some(identifier), "STK-SHP-012");
+        assert!(
+            holds_bytes(&view, DataComponentType::ItemModel, &text_bytes(identifier)),
+            "STK-SHP-012: {identifier}"
+        );
     }
 }
 

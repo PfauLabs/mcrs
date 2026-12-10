@@ -162,24 +162,12 @@ pub(crate) fn write_value<L: NameLookup>(
         Builtin::RepairCost(RepairCost(number)) | Builtin::MapId(MapId(number)) => {
             put_var_int(output, *number);
         }
-        Builtin::ItemModel(model) => writer.identifier(model.get(), output)?,
         Builtin::Food(food) => {
             put_var_int(output, food.nutrition);
             output.extend_from_slice(&food.saturation.to_be_bytes());
             put_boolean(output, food.can_always_eat);
         }
         Builtin::Tool(tool) => writer.tool(tool, output)?,
-        Builtin::AttackRange(range) => {
-            let values = [
-                range.min_reach,
-                range.max_reach,
-                range.min_creative_reach,
-                range.max_creative_reach,
-                range.hitbox_margin,
-                range.mob_factor,
-            ];
-            output.extend(values.into_iter().flat_map(f32::to_be_bytes));
-        }
         Builtin::MapDecorations(_) => writer.saved_form_as_nbt(value, output)?,
         Builtin::Profile(profile) => profile
             .encode(&mut *output)

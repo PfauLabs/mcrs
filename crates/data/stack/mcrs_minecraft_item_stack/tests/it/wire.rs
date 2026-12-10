@@ -11,7 +11,6 @@ use mcrs_minecraft_item_component::BuiltinKey;
 use mcrs_minecraft_item_component::Container;
 use mcrs_minecraft_item_component::CustomData;
 use mcrs_minecraft_item_component::Food;
-use mcrs_minecraft_item_component::ItemModel;
 use mcrs_minecraft_item_component::ItemTemplate;
 use mcrs_minecraft_item_component::MapDecorations;
 use mcrs_minecraft_item_component::PatchEntry;
@@ -188,7 +187,6 @@ fn tool() -> Tool {
 
 fn one_entry_cases() -> Vec<(&'static str, ItemTemplate, &'static str, &'static str)> {
     let stone = || stack(STONE, 1);
-    let model = ResourceLocationBuf::read("minecraft:stone").expect("an identifier");
     vec![
         (
             "max_stack_size",
@@ -206,7 +204,11 @@ fn one_entry_cases() -> Vec<(&'static str, ItemTemplate, &'static str, &'static 
         ("unbreakable", with_unbreakable(stone()), "04", ""),
         (
             "item_model",
-            stone().set(ItemModel::new(model)),
+            with_saved(
+                stone(),
+                DataComponentType::ItemModel,
+                &NbtTag::String("minecraft:stone".into()),
+            ),
             "0a",
             "0f 6d696e6563726166743a73746f6e65",
         ),
@@ -1070,10 +1072,7 @@ fn block_state_entries(bytes: &[u8]) -> Vec<(Vec<u8>, Vec<u8>)> {
         text.to_vec()
     };
     let mut entries: Vec<(Vec<u8>, Vec<u8>)> = (0..*count).map(|_| (take(), take())).collect();
-    assert!(
-        rest.is_empty(),
-        "the block state has no bytes after its entries"
-    );
+    assert!(rest.is_empty(), "the block state has no bytes after its entries");
     entries.sort();
     entries
 }
@@ -1892,9 +1891,7 @@ fn potion_with_hidden_effects(levels: usize) -> Vec<u8> {
 }
 
 fn consumable_with_hidden_effects(levels: usize) -> Vec<u8> {
-    let mut value = vec![
-        0x3f, 0xcc, 0xcc, 0xcd, 1, 0, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 1,
-    ];
+    let mut value = vec![0x3f, 0xcc, 0xcc, 0xcd, 1, 0, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 1];
     for _ in 0..levels {
         value.extend([0, 0, 0, 0, 0, 1]);
     }

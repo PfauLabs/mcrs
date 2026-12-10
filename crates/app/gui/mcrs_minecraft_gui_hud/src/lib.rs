@@ -1,5 +1,6 @@
 mod aim;
 mod attack_indicator;
+mod attack_range;
 mod chat;
 mod chat_input;
 mod chat_suggestions;

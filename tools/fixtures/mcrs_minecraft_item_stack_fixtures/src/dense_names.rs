@@ -29,6 +29,7 @@ impl DenseNames {
                 "item_name",
                 "lore",
                 "painting/variant",
+                "item_model",
                 "dyed_color",
                 "custom_model_data",
                 "block_state",

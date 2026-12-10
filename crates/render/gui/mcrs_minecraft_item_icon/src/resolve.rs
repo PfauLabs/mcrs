@@ -1,17 +1,33 @@
-use mcrs_minecraft_item_component::ItemModel;
+use mcrs_minecraft_item_component_key::component_type::ComponentType;
+use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_model::item_model_asset::TintSource;
 use mcrs_minecraft_item_model::item_model_bake::{BakedNode, ItemModels};
 use mcrs_minecraft_item_model::item_model_context::ItemModelContext;
 use mcrs_minecraft_item_model::item_model_eval::{self, Evaluator};
 use mcrs_minecraft_item_model::model_id::ModelId;
 use mcrs_minecraft_item_model::model_stack_ext::ModelStackExt;
-use mcrs_minecraft_item_stack::{StackView, StackWithTable};
+use mcrs_minecraft_item_shape::Leaf;
+use mcrs_minecraft_item_shape::ValueView;
+use mcrs_minecraft_item_shape::Values;
+use mcrs_minecraft_item_stack::StackWithTable;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_model_file::model_file::GuiLight;
+use mcrs_minecraft_resource::ResourceLocation;
 
 use crate::icon_layer::IconLayer;
 use crate::icon_sources::IconSources;
 use crate::item_icon::ItemIcon;
+
+fn item_model<'a>(view: &'a StackWithTable<'_, ItemTable>) -> Option<ResourceLocation<'a>> {
+    let value = Values::value(
+        view,
+        ComponentType(DataComponentType::ItemModel.id().number()),
+    )?;
+    match ValueView::of(value) {
+        Ok(ValueView::Leaf(Leaf::Name(name))) => ResourceLocation::read(name).ok(),
+        _ => None,
+    }
+}
 
 #[must_use]
 pub fn resolve(
@@ -20,9 +36,8 @@ pub fn resolve(
     context: &ItemModelContext,
 ) -> ItemIcon {
     let models = sources.models;
-    let root = view
-        .get::<ItemModel>()
-        .and_then(|model| models.by_id.get(&model.get()))
+    let root = item_model(&view)
+        .and_then(|model| models.by_id.get(&model))
         .unwrap_or(&models.missing);
     let mut walk = Walk {
         evaluator: Evaluator {

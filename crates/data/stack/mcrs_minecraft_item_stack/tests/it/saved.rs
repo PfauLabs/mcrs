@@ -7,7 +7,6 @@ use mcrs_minecraft_item_component::BlockTagId;
 use mcrs_minecraft_item_component::BuiltinKey;
 use mcrs_minecraft_item_component::DimensionPos;
 use mcrs_minecraft_item_component::Food;
-use mcrs_minecraft_item_component::ItemModel;
 use mcrs_minecraft_item_component::ItemTemplate;
 use mcrs_minecraft_item_component::LodestoneTracker;
 use mcrs_minecraft_item_component::PatchEntry;
@@ -133,7 +132,6 @@ fn a_saved_stack_with_each_decoded_type_reads_to_its_value_and_writes_back() {
     tool.default_mining_speed = 2.5;
     tool.damage_per_block = 0;
     tool.can_destroy_blocks_in_creative = false;
-    let model = ResourceLocationBuf::read("minecraft:diamond_sword").expect("an identifier");
     let expected = with_unbreakable(with_damage(
         with_saved(
             with_saved(
@@ -145,8 +143,12 @@ fn a_saved_stack_with_each_decoded_type_reads_to_its_value_and_writes_back() {
             &NbtTag::Int(1561),
         ),
         7,
-    ))
-    .set(ItemModel::new(model));
+    ));
+    let expected = with_saved(
+        expected,
+        DataComponentType::ItemModel,
+        &NbtTag::String("minecraft:diamond_sword".into()),
+    );
     let expected = with_saved_named(
         expected,
         DataComponentType::Rarity,
@@ -412,7 +414,7 @@ fn the_reader_names_the_rule_that_a_saved_stack_breaks() {
         ),
         (
             r#""minecraft:item_model":"Not An Id""#,
-            SavedError::BadValue(BuiltinKey::ItemModel),
+            SavedError::BadShapedValue(component(DataComponentType::ItemModel)),
         ),
         (
             r#""minecraft:food":{nutrition:1}"#,
