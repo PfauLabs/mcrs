@@ -20,6 +20,7 @@ use mcrs_minecraft_loot_condition_bake::{
 };
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt_serde::from_tag;
 use mcrs_minecraft_predicate::{DamageSource, PredicateScratch};
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
@@ -692,6 +693,23 @@ fn loot_cnd_014_weather_check_compares_each_present_field() {
         };
         let result = mob_test(&condition(&json), &mob_context(), &host);
         assert_eq!(result, (expected, fresh()), "{json} {rain:?} {thunder:?}");
+    }
+}
+
+#[test]
+fn loot_cnd_014_flags_decode_from_the_bytes_of_nbt() {
+    let cases = [
+        ("minecraft:weather_check", "raining", 1i8),
+        ("minecraft:weather_check", "thundering", 0),
+        ("minecraft:enchantment_active_check", "active", 1),
+    ];
+    for (kind, field, value) in cases {
+        let tag = NbtTag::Compound(NbtCompound::from_iter([
+            ("type".to_owned(), kind.into()),
+            (field.to_owned(), NbtTag::Byte(value)),
+        ]));
+        let decoded: Result<ConditionFile, _> = from_tag(tag);
+        assert!(decoded.is_ok(), "{kind} {field}: {decoded:?}");
     }
 }
 
