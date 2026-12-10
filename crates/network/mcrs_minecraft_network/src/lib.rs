@@ -24,6 +24,7 @@ mod ping_limits;
 mod play_pings;
 #[cfg(all(feature = "bevy", not(target_family = "wasm")))]
 mod proxy_header;
+mod session;
 mod shared_frames;
 #[cfg(all(feature = "bevy", not(target_family = "wasm")))]
 pub mod webtransport;
@@ -46,6 +47,11 @@ pub use crate::outbound::OutboundReceiver;
 pub use crate::packet_io::{Inbound, RawConnection};
 pub use crate::ping_limits::PingLimits;
 pub use crate::play_pings::PlayPings;
+pub use crate::session::{
+    CLIENT_VERSION_HEADER, DEFAULT_HAS_JOINED_URL, DEFAULT_JOIN_URL, HasJoinedClass,
+    HasJoinedRequest, JOIN_CONTENT_TYPE, JoinFailure, JoinRequest, NotCompleted, SessionAnswer,
+    VerifiedProfile, classify_has_joined, classify_join,
+};
 pub use crate::shared_frames::{SharedAppend, SharedFrames};
 #[cfg(not(target_family = "wasm"))]
 pub use crate::writer_wakes::WriterWakes;
