@@ -276,14 +276,14 @@ today. The crates of layer 7 are in `crates/app/gui`. `gui_menu` and `gui_menu_d
 | `gui_menu_draw` (new in this RFD) | `menu_draw`, `leaf_draw`, `scroll_area_draw`, `tab_bar_draw`, `edit_box_draw`, `menu_draw_plugin` (new), `menu_draw_systems` (new) | 8 |
 | `gui_slots` (new in this RFD) | `menu_stacks`, `slot_icon_plugin`, `draw_gate`, `shown_drag_preview` | 5 |
 | `gui_container` | `click_state`, `container_draw`, `container_screen`, `gesture_input`, `hover`, `inventory_clicks`, `item_key_codes`, `menu_background`, `menu_item_tooltip`, `menu_label_text`, `menu_screen`, `menu_screen_kind`, `open_start_inventory`; `close_menu_screen` and `follow_open_menu` to `container_screen`; `wheel_notches` to `click_state` | 14 |
-| `gui_creative` | `creative_clicks`, `creative_grid`, `creative_inventory_clicks`, `creative_item_tooltip`, `creative_screen_draw`, `creative_screen_input`, `creative_screen_plugin`, `creative_screen_state`, `creative_search_edit`, `creative_search_index`, `creative_tab_content`; `creative_screen_edit` and `creative_pointer` to `creative_screen_input`; `creative_target` to `creative_clicks`; `creative_tab_view` to `creative_screen_state`; `creative_stitch_requests` and `creative_screen_open` to `creative_screen_plugin`; `loaded_creative_report` ends (step 17 of RFD 5) | 12 |
+| `gui_creative` | `creative_clicks`, `creative_grid`, `creative_inventory_clicks`, `creative_item_tooltip`, `creative_screen_draw`, `creative_screen_input`, `creative_screen_plugin`, `creative_screen_state`, `creative_search_edit`, `creative_search_index`, `creative_tab_content`, `loaded_creative_report`; `creative_screen_edit` and `creative_pointer` to `creative_screen_input`; `creative_tab_view` to `creative_screen_state`; `creative_stitch_requests` and `creative_screen_open` to `creative_screen_plugin` | 13 |
 | `gui_hud` | `health_hud`, `game_mode_switcher`, `crosshair`, `attack_indicator`, `aim`, `spectator_blocks`, `hotbar`, `chat`, `chat_input`, `chat_suggestions`, `chat_view`, `hud_visibility` | 13 |
 | `gui_options` | `options_screen`, `option_screen`, `option_sub_screen`, `accessibility_settings_screen`, `controls_screen`, `mouse_settings_screen`, `video_settings_screen`, `options_plugin`, `follow_option_screen`, `lay_out_option_screen`, `max_gui_scale`; `menu_options_systems` to `options_plugin` | 12 |
 | `gui_session` | `title_screen`, `title_draw`, `title_plugin`, `show_title_screen`, `disconnected_screen`, `level_loading_screen`, `message_screen`, `session_screens`, `session_screens_plugin`, `open_start_options`; `title_screen_state` to `title_screen`; `follow_title_screen` and `lay_out_title_screen` to `title_plugin`; `follow_disconnected_screen` to `session_screens_plugin` | 11 |
 | `gui_in_world` (new in this RFD) | `pause_screen`, `pause_overlay`, `pause_plugin`, `death_screen`, `death_screen_plugin`, `open_start_pause`; `follow_pause_screen`, `follow_pause_overlay` and `open_pause_screen` to `pause_plugin` | 7 |
 | `gui_worlds` | `select_world_screen`, `create_world_screen`, `delete_world_screen`, `world_entry`, `world_rows`, `world_list_error_screen`, `follow_create_world`, `follow_list_answer`, and `worlds_plugin` from `menu_screens_plugin` | 10 |
 | `client_entity_view` (see `client`) | `sign_text` | |
-| tests of `gui_creative` | `creative_screen_tests`, `creative_screen_view_tests`, `creative_item_tooltip_tests`, `corpus_language` | not in `src/` |
+| tests of `gui_creative` | `creative_screen_tests`, `creative_screen_view_tests`, `creative_item_tooltip_tests`, and `creative_test_app` in `tests/it` | not in `src/` |
 | end | `next_screen`, `follow_menu_events`, `project_menu`, `screen_bridge`, `menu_screens_plugin` (step 11 of RFD 5); `menu_test_app` (each crate gets the builder that its tests use); `inflate_zip`; `lib` | |
 
 `crates/app/gui` then holds 10 crates, and `crates/render/gui` holds 10.
@@ -358,7 +358,9 @@ test. Neither new crate gets a file `menu_test_app` and neither gets a directory
   the edges in `client_gui`, before the move.
   `GestureInput` takes a type parameter that implements `GridStacks`, and `NoGrid` is the one empty
   host. `gui_creative` gives `CreativeGrid` as the parameter. The map from `CreativeHit` to
-  `GestureHit` moves from `creative_clicks` to `hover`, with `CreativeTarget`.
+  `GestureHit` moves from `creative_clicks` to `hover`, with `CreativeTarget`. `GridStacks` and
+  `NoGrid` live in `hover`, and `ContainerScreen` lives in `menu_screen_kind`. Each of the two
+  places removes one cycle of modules in `gui_container`.
   `MenuScreens` reads the resource `HandlesCreativeClicks`, which `CreativeInventoryClicksPlugin`
   inserts, and it reads `CreativeTabContent` no more. The answers of both click systems do not
   change.
@@ -488,7 +490,7 @@ Thus steps 1, 2, 5, 6 and 8 to 12 can start now.
 | 16 | `client_widget`, `gui_layout`, `client_gui` | Done: `gui_layout` has 13 entries, `client_widget` has 14, and the tree of `gui_menu` holds `client_widget` and no `gui_layout`. | 26 to 14; new 13 | the tree of `gui_menu` holds `client_widget` and no `gui_layout` | 15 |
 | 17 | `gui_slots` | The stacks of the open menu, the slot icons and their draw gate. The test of `slot_icon_plugin` that reads `hotbar` and `container_draw` goes to `container_draw`, the file that sees both. At step 19, `gui_container` takes `gui_hud` as a dev-dependency for it. | new 5 | none new | 18, 19 |
 | 18 | `gui_hud` | Step 18 of RFD 5, with the HUD. It moves the four files of the chat, `hotbar.rs` and `hud_visibility`. | new 13 | the tree of `gui_hud` holds `gui_slots` and no `gui_container` | 1217, 19 |
-| 19 | `gui_container`, then `gui_creative` | Steps 17, 20 and 21 of RFD 5. The creative tests leave `src/`. | new 14 and 12 | the tree of `gui_container` holds no `gui_creative` | 18, 23 |
+| 19 | `gui_container`, then `gui_creative` | Steps 17, 20 and 21 of RFD 5. The creative tests leave `src/`. | new 14 and 13 | the tree of `gui_container` holds no `gui_creative` | 18, 23 |
 | 20 | `gui_options`, `gui_session`, `gui_in_world` | Step 23 of RFD 5, with the pause and the death screens apart. | new 12, 11 and 7 | the tree of `gui_session` holds no `gui_in_world` | 13, 14 |
 | 21 | `gui_worlds`, `client`, workspace | The world screens; `client_gui` ends. | 126 to 0; new 10 | the tree of `gui_worlds` holds `gui_session` and no `gui_in_world` | 20 |
 | 22 | `client_entity_view` | `sign_text` of `client_gui` arrives. It can come at each point after step 11. | 8 to 9 | none | 11 |
@@ -547,6 +549,16 @@ three are: the widget cut, the client cut and the GUI cut.
    through `GridStacks`. Either the two files stay in `menu_geometry`, or `Hover` takes a value
    that holds no creative type. The author of step 23 decides, and the witness of step 23 waits
    for the decision.
+
+9. `loaded_creative_report` moves to `gui_creative` as it is. It ends when `creative_report` reads
+   the embedded report and derives the resource with a `bevy` feature. That change is in a crate
+   that step 19 does not touch. The author of step 17 of RFD 5 decides, and `gui_creative` then has
+   12 entries.
+
+10. The creative tests in `tests/it` drive the plugin in an `App` and read only public state and
+    draw output. Two tests read a private function and a private method, `apply_search` and
+    `draw_search`. They are an inline test module in `creative_search_edit`, which adds no entry,
+    so `gui_creative` keeps 13 entries.
 
 ## What would reopen this
 
