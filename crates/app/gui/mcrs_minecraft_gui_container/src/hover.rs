@@ -1,7 +1,6 @@
 use mcrs_minecraft_container_click::{Click, Clicked, StackPresence};
 use mcrs_minecraft_container_gesture::GestureHit;
 use mcrs_minecraft_inventory_input::{CreativeArea, CreativeClick, MenuAction};
-use mcrs_minecraft_menu_geometry::{CreativeHit, CreativeTab};
 
 use mcrs_minecraft_item_stack::ItemStack;
 
@@ -18,21 +17,51 @@ impl GridStacks for NoGrid {
     }
 }
 
-const DESTROY_SLOT_ENTRY: u16 = 46;
+#[derive(Clone, Copy, Debug)]
+pub enum ScreenArea {
+    Grid(u16),
+    Destroy,
+    Hotbar,
+    Inventory,
+}
 
 #[derive(Clone, Copy, Debug)]
-pub enum Hover {
+pub struct ScreenTarget {
+    pub clicked: Clicked,
+    pub area: ScreenArea,
+}
+
+impl ScreenTarget {
+    #[must_use]
+    pub fn creative_area(self, grid: Option<&impl GridStacks>) -> CreativeArea {
+        match self.area {
+            ScreenArea::Grid(slot) => {
+                CreativeArea::Grid(grid.and_then(|grid| grid.stack(slot)).cloned())
+            }
+            ScreenArea::Destroy => CreativeArea::Destroy,
+            ScreenArea::Hotbar => CreativeArea::Hotbar,
+            ScreenArea::Inventory => CreativeArea::Inventory,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct ScreenHover<H> {
+    pub part: H,
+    pub target: Option<ScreenTarget>,
+    pub entry: Option<u16>,
+    pub takes_left_press: bool,
+    pub permits_drag: bool,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub enum Hover<H = ()> {
     RecipeBookButton,
     Menu(Clicked),
-    Creative(CreativeHit),
+    Screen(ScreenHover<H>),
 }
 
-pub struct CreativeTarget {
-    pub clicked: Clicked,
-    pub area: CreativeArea,
-}
-
-impl Hover {
+impl<H: Copy> Hover<H> {
     pub fn hit(self, grid: Option<&impl GridStacks>) -> GestureHit {
         match self {
             Self::RecipeBookButton => GestureHit {
@@ -52,55 +81,16 @@ impl Hover {
                 takes_left_press: false,
                 permits_drag: true,
             },
-            Self::Creative(hit) => creative_hit(hit, grid),
+            Self::Screen(screen) => GestureHit {
+                clicked: screen.target.map(|target| target.clicked),
+                entry: screen.entry,
+                target: screen
+                    .target
+                    .and_then(|target| stack_presence(target.area, grid)),
+                takes_left_press: screen.takes_left_press,
+                permits_drag: screen.permits_drag,
+            },
         }
-    }
-
-    #[must_use]
-    pub fn tab(self) -> Option<CreativeTab> {
-        match self {
-            Self::Creative(CreativeHit::Tab(tab)) => Some(tab),
-            Self::RecipeBookButton | Self::Menu(_) | Self::Creative(_) => None,
-        }
-    }
-}
-
-fn creative_hit(hit: CreativeHit, grid: Option<&impl GridStacks>) -> GestureHit {
-    GestureHit {
-        clicked: creative_target(hit, grid).map(|target| target.clicked),
-        entry: hit.menu_index(),
-        target: grid_target(hit, grid),
-        takes_left_press: matches!(hit, CreativeHit::Tab(_) | CreativeHit::ScrollBar),
-        permits_drag: !matches!(hit, CreativeHit::GridSlot(_) | CreativeHit::DestroySlot),
-    }
-}
-
-pub fn creative_target(hit: CreativeHit, grid: Option<&impl GridStacks>) -> Option<CreativeTarget> {
-    match hit {
-        CreativeHit::GridSlot(slot) => Some(CreativeTarget {
-            clicked: Clicked::Entry(slot),
-            area: CreativeArea::Grid(grid.and_then(|grid| grid.stack(slot)).cloned()),
-        }),
-        CreativeHit::DestroySlot => Some(CreativeTarget {
-            clicked: Clicked::Entry(DESTROY_SLOT_ENTRY),
-            area: CreativeArea::Destroy,
-        }),
-        CreativeHit::Outside => Some(CreativeTarget {
-            clicked: Clicked::Outside,
-            area: CreativeArea::Inventory,
-        }),
-        CreativeHit::HotbarSlot(_) => Some(CreativeTarget {
-            clicked: hit.menu_index().map_or(Clicked::Nowhere, Clicked::Entry),
-            area: CreativeArea::Hotbar,
-        }),
-        CreativeHit::InventoryEntry(_) => Some(CreativeTarget {
-            clicked: hit.menu_index().map_or(Clicked::Nowhere, Clicked::Entry),
-            area: CreativeArea::Inventory,
-        }),
-        CreativeHit::Tab(_)
-        | CreativeHit::ScrollBar
-        | CreativeHit::SearchBox
-        | CreativeHit::Empty => None,
     }
 }
 
@@ -112,19 +102,13 @@ pub fn inventory_click(click: Click) -> MenuAction {
     })
 }
 
-fn grid_target(hit: CreativeHit, grid: Option<&impl GridStacks>) -> Option<StackPresence> {
-    match hit {
-        CreativeHit::GridSlot(slot) => Some(match grid.and_then(|grid| grid.stack(slot)) {
+fn stack_presence(area: ScreenArea, grid: Option<&impl GridStacks>) -> Option<StackPresence> {
+    match area {
+        ScreenArea::Grid(slot) => Some(match grid.and_then(|grid| grid.stack(slot)) {
             Some(_) => StackPresence::Stack,
             None => StackPresence::Empty,
         }),
-        CreativeHit::DestroySlot => Some(StackPresence::Empty),
-        CreativeHit::HotbarSlot(_)
-        | CreativeHit::InventoryEntry(_)
-        | CreativeHit::Tab(_)
-        | CreativeHit::ScrollBar
-        | CreativeHit::SearchBox
-        | CreativeHit::Empty
-        | CreativeHit::Outside => None,
+        ScreenArea::Destroy => Some(StackPresence::Empty),
+        ScreenArea::Hotbar | ScreenArea::Inventory => None,
     }
 }

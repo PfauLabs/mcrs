@@ -12,7 +12,7 @@ use mcrs_minecraft_menu_geometry::{CreativeHit, CreativeTab};
 use mcrs_minecraft_widget_kernel::KeyModifiers;
 
 use crate::creative_clicks::CreativeClicks;
-use crate::creative_grid::CreativeGrid;
+use crate::creative_grid::{CreativeGrid, creative_hover, creative_part};
 use crate::creative_screen_input::CreativePointer;
 use crate::creative_screen_input::CreativeScreenEdit;
 use crate::creative_screen_input::{self, ScrollDrag, SearchPress};
@@ -56,6 +56,8 @@ impl From<ScreenEvent> for CreativeEvent {
 }
 
 impl ScreenInput for CreativeEvent {
+    type Part = CreativeHit;
+
     fn closes(&self) -> bool {
         matches!(self, Self::Screen(ScreenEvent::Close))
     }
@@ -105,7 +107,7 @@ impl CreativePress {
         &mut self,
         frame: &mut GestureInput<CreativeGrid>,
         event: CreativeEvent,
-        hover: Hover,
+        hover: Hover<CreativeHit>,
         modifiers: Modifiers,
         at: Duration,
     ) -> Option<FrameEnd<CreativeEnd>> {
@@ -117,7 +119,7 @@ impl CreativePress {
             if let SearchPress::Held(pressed) = self.search {
                 self.search = SearchPress::Released(pressed);
             }
-            if let Some(tab) = hover.tab() {
+            if let Some(CreativeHit::Tab(tab)) = creative_part(hover) {
                 return Some(self.select_tab(frame, tab));
             }
         }
@@ -140,26 +142,26 @@ impl CreativePress {
         &mut self,
         frame: &mut GestureInput<CreativeGrid>,
         button: MouseButton,
-        hover: Hover,
+        hover: Hover<CreativeHit>,
         modifiers: Modifiers,
         at: Duration,
     ) -> Option<FrameEnd<CreativeEnd>> {
         if button == MouseButton::Left
-            && matches!(hover, Hover::Creative(CreativeHit::ScrollBar))
+            && creative_part(hover) == Some(CreativeHit::ScrollBar)
             && frame.grid.is_some_and(CreativeGrid::can_scroll)
         {
             self.scroll = ScrollDrag::Dragging;
         }
         frame.press(button, at, hover, modifiers);
         if button == MouseButton::Left {
-            if matches!(hover, Hover::Creative(CreativeHit::SearchBox)) {
+            if creative_part(hover) == Some(CreativeHit::SearchBox) {
                 return Some(FrameEnd::Other(CreativeEnd::Search(
                     creative_screen_input::search_press(&mut self.search, at, modifiers),
                 )));
             }
             self.search = SearchPress::None;
         }
-        (matches!(hover, Hover::Creative(CreativeHit::GridSlot(_)))
+        (matches!(creative_part(hover), Some(CreativeHit::GridSlot(_)))
             && frame.grid.is_some_and(CreativeGrid::searches))
         .then_some(FrameEnd::Other(CreativeEnd::Search(SearchInput::SelectAll)))
     }
@@ -226,7 +228,7 @@ fn click_in_creative_menu(
     let clicks = world_and_outputs.p0().1;
     let grid = clicks.grid();
     let hover = match grid {
-        Some(grid) => Hover::Creative(grid.hit(size.width, size.height, gui_pointer.point())),
+        Some(grid) => creative_hover(grid.hit(size.width, size.height, gui_pointer.point())),
         None => Hover::Menu(Clicked::Outside),
     };
     let mut searches = grid.is_some_and(CreativeGrid::searches);

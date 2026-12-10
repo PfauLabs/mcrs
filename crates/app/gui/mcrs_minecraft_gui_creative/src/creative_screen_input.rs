@@ -15,6 +15,8 @@ use mcrs_minecraft_edit_box::Anchor;
 use mcrs_minecraft_font::Font;
 use mcrs_minecraft_gui_container::gesture_input::GestureInput;
 use mcrs_minecraft_gui_container::hover::Hover;
+
+use crate::creative_grid::creative_part;
 use mcrs_minecraft_gui_container::item_key_codes;
 use mcrs_minecraft_gui_menu::SearchInput;
 use mcrs_minecraft_gui_menu::gui_key;
@@ -69,7 +71,7 @@ pub(crate) fn search_press(
 pub(crate) fn swaps_from_search(
     frame: &mut GestureInput<CreativeGrid>,
     input: &SearchInput,
-    hover: Hover,
+    hover: Hover<CreativeHit>,
     modifiers: Modifiers,
 ) -> bool {
     let SearchInput::Key { input, .. } = input else {
@@ -81,7 +83,7 @@ pub(crate) fn swaps_from_search(
     let Some(gesture) = item_key_codes::key_gesture(input.key_code) else {
         return false;
     };
-    if let Hover::Creative(CreativeHit::GridSlot(slot)) = hover
+    if let Some(CreativeHit::GridSlot(slot)) = creative_part(hover)
         && frame.grid.and_then(|grid| grid.stack(slot)).is_none()
     {
         return false;

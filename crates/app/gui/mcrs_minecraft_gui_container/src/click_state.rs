@@ -53,19 +53,23 @@ pub enum ScreenEvent {
 }
 
 pub trait ScreenInput: From<ScreenEvent> {
+    type Part: Copy + core::fmt::Debug;
+
     fn closes(&self) -> bool;
 }
 
 impl ScreenInput for ScreenEvent {
+    type Part = ();
+
     fn closes(&self) -> bool {
         matches!(self, Self::Close)
     }
 }
 
 #[derive(Clone, Debug)]
-struct QueuedEvent<E> {
+struct QueuedEvent<E: ScreenInput> {
     event: E,
-    hover: Hover,
+    hover: Hover<E::Part>,
     modifiers: Modifiers,
     at: Duration,
 }
@@ -77,7 +81,7 @@ pub enum PendingInput {
     Live,
 }
 
-pub struct ClickState<E> {
+pub struct ClickState<E: ScreenInput> {
     pointer: Option<DVec2>,
     events: VecDeque<QueuedEvent<E>>,
     sent: Vec<MenuInput>,
@@ -86,7 +90,7 @@ pub struct ClickState<E> {
     gesture: MenuGesture<ItemStack>,
 }
 
-impl<E> Default for ClickState<E> {
+impl<E: ScreenInput> Default for ClickState<E> {
     fn default() -> Self {
         Self {
             pointer: None,
@@ -325,7 +329,7 @@ impl<E: ScreenInput> ClickState<E> {
     pub fn collect(
         &mut self,
         gestures: &mut Gestures,
-        hover: Hover,
+        hover: Hover<E::Part>,
         mut key: impl FnMut(&KeyboardInput) -> Option<E>,
     ) {
         let modifiers = Modifiers {
@@ -372,12 +376,12 @@ impl<E: ScreenInput> ClickState<E> {
             Entity,
             &'a mut Vec<MenuInput>,
         ) -> GestureInput<'a, 'w, 's, G>,
-        hover: Hover,
+        hover: Hover<E::Part>,
         motion: Option<PointerMotion>,
         mut play: impl FnMut(
             &mut GestureInput<'a, 'w, 's, G>,
             E,
-            Hover,
+            Hover<E::Part>,
             Modifiers,
             Duration,
         ) -> Option<FrameEnd<X>>,
@@ -461,10 +465,10 @@ impl<E: ScreenInput> ClickState<E> {
     }
 }
 
-pub fn play_screen_event<G: GridStacks, X>(
+pub fn play_screen_event<G: GridStacks, H: Copy, X>(
     frame: &mut GestureInput<G>,
     event: ScreenEvent,
-    hover: Hover,
+    hover: Hover<H>,
     modifiers: Modifiers,
     at: Duration,
 ) -> Option<FrameEnd<X>> {

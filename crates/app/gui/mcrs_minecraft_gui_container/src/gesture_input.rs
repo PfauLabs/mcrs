@@ -119,18 +119,16 @@ pub struct GestureInput<'a, 'w, 's, G: GridStacks = NoGrid> {
 }
 
 impl<G: GridStacks> GestureInput<'_, '_, '_, G> {
-    fn wrap(&mut self, hover: Hover) {
+    fn wrap<H: Copy>(&mut self, hover: Hover<H>) {
         for click in self.frame.sent.drain(..) {
             let action = match (click, hover) {
-                (GestureClick::Hit(click), Hover::Creative(hit)) => {
-                    match hover::creative_target(hit, self.grid.as_ref()) {
-                        Some(target) => MenuAction::Creative(CreativeClick {
-                            area: target.area,
-                            click,
-                        }),
-                        None => hover::inventory_click(click),
-                    }
-                }
+                (GestureClick::Hit(click), Hover::Screen(screen)) => match screen.target {
+                    Some(target) => MenuAction::Creative(CreativeClick {
+                        area: target.creative_area(self.grid.as_ref()),
+                        click,
+                    }),
+                    None => hover::inventory_click(click),
+                },
                 (GestureClick::Hit(click) | GestureClick::Menu(click), _) => match self.grid {
                     Some(_) => hover::inventory_click(click),
                     None => MenuAction::Click(click),
@@ -143,15 +141,20 @@ impl<G: GridStacks> GestureInput<'_, '_, '_, G> {
         }
     }
 
-    pub fn click(&mut self, hover: Hover, gesture: Gesture, modifiers: Modifiers) -> bool {
+    pub fn click<H: Copy>(
+        &mut self,
+        hover: Hover<H>,
+        gesture: Gesture,
+        modifiers: Modifiers,
+    ) -> bool {
         let clicked = (self.frame).click(hover.hit(self.grid.as_ref()), gesture, modifiers);
         self.wrap(hover);
         clicked
     }
 
-    pub fn follow_pointer(
+    pub fn follow_pointer<H: Copy>(
         &mut self,
-        hover: Hover,
+        hover: Hover<H>,
         motion: PointerMotion,
         preview: &mut DragPreview,
     ) {
@@ -166,7 +169,13 @@ impl<G: GridStacks> GestureInput<'_, '_, '_, G> {
         self.frame.gesture.skip_release();
     }
 
-    pub fn press(&mut self, button: MouseButton, at: Duration, hover: Hover, modifiers: Modifiers) {
+    pub fn press<H: Copy>(
+        &mut self,
+        button: MouseButton,
+        at: Duration,
+        hover: Hover<H>,
+        modifiers: Modifiers,
+    ) {
         let Some(button) = gesture_button(button) else {
             return;
         };
@@ -174,7 +183,7 @@ impl<G: GridStacks> GestureInput<'_, '_, '_, G> {
         self.wrap(hover);
     }
 
-    pub fn release(&mut self, button: MouseButton, hover: Hover, modifiers: Modifiers) {
+    pub fn release<H: Copy>(&mut self, button: MouseButton, hover: Hover<H>, modifiers: Modifiers) {
         let Some(button) = gesture_button(button) else {
             return;
         };
