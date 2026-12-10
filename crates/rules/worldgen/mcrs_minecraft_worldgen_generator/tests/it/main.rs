@@ -41,6 +41,7 @@ mod terrain {
 }
 mod corpus_generators;
 mod corpus_ores;
+mod fault;
 mod stages;
 mod support;
 mod surface;
