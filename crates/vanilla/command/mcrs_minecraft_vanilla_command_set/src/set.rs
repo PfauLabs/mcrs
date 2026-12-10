@@ -18,8 +18,10 @@ use mcrs_minecraft_engine_entity_motion_state::MotionState;
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob::MobIndex;
 use mcrs_minecraft_engine_player_state::ClientOnGround;
+use mcrs_minecraft_engine_shared::Weather;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::TileKey;
+use mcrs_minecraft_environment::WorldClocks;
 use mcrs_minecraft_loot_table::LootTables;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::ResourceLocation;
@@ -77,6 +79,8 @@ pub struct VanillaWorld<'w, 's> {
     mobs: Query<'w, 's, MobItem>,
     index: Option<Res<'w, MobIndex>>,
     grounded: Query<'w, 's, &'static ClientOnGround>,
+    weather: Option<Res<'w, Weather>>,
+    clocks: Option<Res<'w, WorldClocks>>,
 }
 
 type MobItem = (
@@ -149,6 +153,14 @@ impl VanillaWorld<'_, '_> {
     pub fn mob_by_uuid(&self, uuid: u128) -> Option<MobView<'_>> {
         let entity = self.index.as_deref()?.get(EntityUuid::from_u128(uuid))?;
         self.mobs.get(entity).ok().map(mob_view)
+    }
+
+    pub(crate) fn weather(&self) -> Option<&Weather> {
+        self.weather.as_deref()
+    }
+
+    pub(crate) fn clocks(&self) -> Option<&WorldClocks> {
+        self.clocks.as_deref()
     }
 
     pub fn blocks(&self) -> Option<&Blocks> {

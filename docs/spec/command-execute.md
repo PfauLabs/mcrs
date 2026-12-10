@@ -1138,6 +1138,12 @@ of the rule column, and read the key and the arguments of each reply.
   dimension that another cell runs, the player of the source has no entity in that cell. The
   condition of CMD-EX-060 then gives the context no `this`. A predicate that needs `this` fails
   for such a source, where the reference gives the player entity. Rule: CMD-EX-060.
+- **CMD-EX-DEV-002: values of the loot context of a predicate.** The condition of CMD-EX-060
+  reads the rain, the thunder and the world clocks from the state of the server. The rain
+  strength is 1 while it rains and 0 else. The thunder strength is 1 while it thunders and 0 else.
+  The server has no state for scoreboard scores, command storage or environment attributes at a
+  position. A predicate that reads one of them reads no value, and the number that it reads is
+  absent. Rule: CMD-EX-060.
 
 ---
 

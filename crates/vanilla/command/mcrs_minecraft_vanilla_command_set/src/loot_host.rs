@@ -92,12 +92,18 @@ impl EnvironmentView for CommandLootHost<'_, '_, '_> {
 
 impl WeatherView for CommandLootHost<'_, '_, '_> {
     fn rain_strength(&self) -> Option<f32> {
-        None
+        let weather = self.world.weather()?;
+        Some(if weather.raining { 1.0 } else { 0.0 })
+    }
+
+    fn thunder_strength(&self) -> Option<f32> {
+        let weather = self.world.weather()?;
+        Some(if weather.thundering { 1.0 } else { 0.0 })
     }
 }
 
 impl ClockView for CommandLootHost<'_, '_, '_> {
-    fn total_ticks(&self, _: Id<WorldClock>) -> Option<i64> {
-        None
+    fn total_ticks(&self, clock: Id<WorldClock>) -> Option<i64> {
+        Some(self.world.clocks()?.get(clock)?.total_ticks)
     }
 }

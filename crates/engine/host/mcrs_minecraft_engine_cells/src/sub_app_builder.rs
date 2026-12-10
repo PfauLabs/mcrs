@@ -453,6 +453,11 @@ fn copy_host_resources(host: &World, sub_app: &mut SubApp) {
             .unwrap_or_default(),
     );
     sub_app.insert_resource(
+        host.get_resource::<mcrs_minecraft_engine_shared::Weather>()
+            .copied()
+            .unwrap_or_default(),
+    );
+    sub_app.insert_resource(
         host.get_resource::<mcrs_minecraft_engine_bus::GameTime>()
             .copied()
             .unwrap_or_default(),

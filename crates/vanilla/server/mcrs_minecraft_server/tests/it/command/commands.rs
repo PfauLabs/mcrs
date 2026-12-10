@@ -17,6 +17,7 @@ use mcrs_minecraft_engine_bus::{PacketPayload, PacketTarget};
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_session::PlayerSession;
+use mcrs_minecraft_engine_shared::Weather;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_item::{ItemHoverMap, Text};
 use mcrs_minecraft_lang::Language;
@@ -655,6 +656,39 @@ fn execute_tests_a_predicate_by_its_definition_and_refuses_an_unknown_one() {
             vec![name("minecraft:nope"), name("minecraft:predicate")],
         )))
     );
+}
+
+#[test]
+fn execute_predicate_sees_the_rain_of_the_host() {
+    let mut app = command_host(Limits::default());
+    app.insert_resource(Weather {
+        raining: true,
+        ..Weather::default()
+    });
+    install_item_table(app.world_mut(), test_item_table()).unwrap();
+    app.add_plugins(VanillaBlocksPlugin::default());
+    let mut server = PlayServer::start_in(
+        app,
+        &[("minecraft:overworld", "minecraft:overworld")],
+        &[(OPERATOR, 2)],
+        0,
+    );
+    let (op, _) = server.join(OPERATOR, "Op");
+    let pass = translated("commands.execute.conditional.pass", &[]);
+    let fail = red(translated("commands.execute.conditional.fail", &[]));
+    let cases = [
+        (
+            r#"execute if predicate {type:"minecraft:weather_check",raining:true}"#,
+            pass,
+        ),
+        (
+            r#"execute if predicate {type:"minecraft:weather_check",raining:false}"#,
+            fail,
+        ),
+    ];
+    for (line, expected) in cases {
+        assert_eq!(chats(&command(&mut server, op, line)), [expected], "{line}");
+    }
 }
 
 #[test]

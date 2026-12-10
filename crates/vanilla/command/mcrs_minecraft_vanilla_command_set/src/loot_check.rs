@@ -2,10 +2,15 @@ use bevy_ecs::entity::Entity;
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_command::{LootCheck, LootDefinition, LootFault, LootKind};
 use mcrs_minecraft_command_argument_vanilla::LootValue;
+use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
-use mcrs_minecraft_loot_condition::{ConditionFile, LootContext, LootRegistriesMissing, LootWorld};
-use mcrs_minecraft_loot_table::{
-    LootRejection, LootTableFile, LootTables, ModifierFile, PredicateRef,
+use mcrs_minecraft_loot_condition::{LootContext, LootWorld};
+use mcrs_minecraft_loot_condition_bake::{ConditionFile, LootRegistriesMissing};
+use mcrs_minecraft_loot_table::{LootTables, PredicateRef};
+use mcrs_minecraft_loot_table_bake::{
+    LootRejection, LootTableFile, ModifierFile, bake_predicate, check_item_modifier,
+    check_loot_table, check_named_modifier, check_named_predicate, check_named_table,
+    check_predicate,
 };
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_serde::from_tag;
@@ -25,6 +30,10 @@ const NOT_FOUND: LootFault = LootFault::Unresolved("the element does not exist")
 const NOT_DECODED: LootFault = LootFault::Unresolved("the definition does not decode");
 
 impl LootChecker<'_> {
+    fn names(&self) -> RegistryNames<'_> {
+        RegistryNames::new(self.registries, &self.loot.entries().items)
+    }
+
     pub(crate) fn check(
         &self,
         check: LootCheck,
@@ -61,15 +70,15 @@ impl LootChecker<'_> {
             LootValue::Inline(text) => {
                 let tag = text.read().map_err(|_| NOT_DECODED)?;
                 let file: ConditionFile = decode(&tag)?;
-                let baked = self
-                    .loot
-                    .bake_predicate(
-                        self.definitions,
-                        self.registries,
-                        &file,
-                        ContextKeySet::CommandPredicate,
-                    )
-                    .map_err(fault)?;
+                let baked = bake_predicate(
+                    self.loot,
+                    self.definitions,
+                    self.registries,
+                    &self.names(),
+                    &file,
+                    ContextKeySet::CommandPredicate,
+                )
+                .map_err(fault)?;
                 self.loot.test_predicate(
                     PredicateRef::Baked(&baked),
                     context,
@@ -89,21 +98,21 @@ impl LootChecker<'_> {
                     .map_err(|_| NOT_FOUND)?
                     .by_name(name)
                     .ok_or(NOT_FOUND)?;
-                self.loot.check_named_predicate(id, check.key_set)
+                check_named_predicate(self.loot, id, check.key_set)
             }
             LootKind::Table => {
                 let id = LootRegistriesMissing::require::<LootTableFile>(self.registries)
                     .map_err(|_| NOT_FOUND)?
                     .by_name(name)
                     .ok_or(NOT_FOUND)?;
-                self.loot.check_named_table(id, check.key_set)
+                check_named_table(self.loot, id, check.key_set)
             }
             LootKind::Modifier => {
                 let id = LootRegistriesMissing::require::<ModifierFile>(self.registries)
                     .map_err(|_| NOT_FOUND)?
                     .by_name(name)
                     .ok_or(NOT_FOUND)?;
-                self.loot.check_named_modifier(id, check.key_set)
+                check_named_modifier(self.loot, id, check.key_set)
             }
         };
         rejected.map_err(fault)
@@ -113,18 +122,36 @@ impl LootChecker<'_> {
         let rejected = match check.kind {
             LootKind::Predicate => {
                 let file: ConditionFile = decode(tag)?;
-                self.loot
-                    .check_predicate(self.definitions, self.registries, &file, check.key_set)
+                check_predicate(
+                    self.loot,
+                    self.definitions,
+                    self.registries,
+                    &self.names(),
+                    &file,
+                    check.key_set,
+                )
             }
             LootKind::Table => {
                 let file: LootTableFile = decode(tag)?;
-                self.loot
-                    .check_table(self.definitions, self.registries, &file, check.key_set)
+                check_loot_table(
+                    self.loot,
+                    self.definitions,
+                    self.registries,
+                    &self.names(),
+                    &file,
+                    check.key_set,
+                )
             }
             LootKind::Modifier => {
                 let file: ModifierFile = decode(tag)?;
-                self.loot
-                    .check_modifier(self.definitions, self.registries, &file, check.key_set)
+                check_item_modifier(
+                    self.loot,
+                    self.definitions,
+                    self.registries,
+                    &self.names(),
+                    &file,
+                    check.key_set,
+                )
             }
         };
         rejected.map_err(fault)
