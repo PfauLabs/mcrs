@@ -22,6 +22,7 @@ mcrs_minecraft_engine_bus.workspace = true
 mcrs_minecraft_engine_damage.workspace = true
 mcrs_minecraft_engine_inventory_menu.workspace = true
 mcrs_minecraft_engine_item.workspace = true
+mcrs_minecraft_engine_slots.workspace = true
 mcrs_minecraft_engine_mob.workspace = true
 mcrs_minecraft_engine_player_vitals.workspace = true
 mcrs_minecraft_entity.workspace = true

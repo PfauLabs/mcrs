@@ -14,7 +14,7 @@ use mcrs_minecraft_client_local_server::test_support::player_slot;
 use mcrs_minecraft_client_local_server::test_support::round_trip;
 use mcrs_minecraft_client_local_server::test_support::update_until;
 use mcrs_minecraft_engine_inventory_menu::Menus;
-use mcrs_minecraft_engine_item::Slots;
+use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_inventory_bot_click::ClickScript;
 use mcrs_minecraft_inventory_bot_click::ClickScriptPlugin;
 use mcrs_minecraft_inventory_bot_click::HeadlessClientPlugin;

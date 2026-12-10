@@ -16,7 +16,7 @@ mcrs_minecraft_attribute_key.workspace = true
 mcrs_minecraft_client_session.workspace = true
 mcrs_minecraft_damage = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_entity.workspace = true
-mcrs_minecraft_engine_item.workspace = true
+mcrs_minecraft_engine_slots.workspace = true
 mcrs_minecraft_entity.workspace = true
 mcrs_minecraft_entity_attribute = { workspace = true, features = ["bevy", "wire"] }
 mcrs_minecraft_entity_type_key.workspace = true

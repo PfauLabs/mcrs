@@ -4,7 +4,7 @@ use bevy_ecs::system::Commands;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Single;
 use mcrs_minecraft_engine_inventory_menu::Menus;
-use mcrs_minecraft_engine_item::Slots;
+use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_player_holders::PlayerHolders;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundContainerClose;

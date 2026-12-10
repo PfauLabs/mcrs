@@ -25,6 +25,7 @@ mcrs_minecraft_core = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_damage = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_entity.workspace = true
 mcrs_minecraft_engine_item.workspace = true
+mcrs_minecraft_engine_slots.workspace = true
 mcrs_minecraft_entity.workspace = true
 mcrs_minecraft_entity_attribute = { workspace = true, features = ["bevy", "wire"] }
 mcrs_minecraft_entity_tick.workspace = true

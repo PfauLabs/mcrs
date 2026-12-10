@@ -104,6 +104,7 @@ mcrs_minecraft_variant_file.workspace = true
 mcrs_minecraft_engine_column_lifecycle.workspace = true
 mcrs_minecraft_engine_world.workspace = true
 mcrs_minecraft_engine_item.workspace = true
+mcrs_minecraft_engine_slots.workspace = true
 mcrs_minecraft_player_holders.workspace = true
 mcrs_minecraft_inventory_input.workspace = true
 mcrs_minecraft_client_control = { workspace = true, optional = true }

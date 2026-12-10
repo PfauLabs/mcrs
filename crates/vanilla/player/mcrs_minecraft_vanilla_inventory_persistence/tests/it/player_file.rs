@@ -3,12 +3,12 @@ use std::collections::BTreeMap;
 use bevy_ecs::hierarchy::Children;
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_item::ItemCommandsExt;
-use mcrs_minecraft_engine_item::Selected;
-use mcrs_minecraft_engine_item::Slots;
 use mcrs_minecraft_engine_item::StackCommandsExt;
 use mcrs_minecraft_engine_player_flow::UnreadablePlayerDat;
 use mcrs_minecraft_engine_player_flow::apply_join_snapshot;
 use mcrs_minecraft_engine_shared::{CaptureCause, PersistedSnapshot};
+use mcrs_minecraft_engine_slots::Selected;
+use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_item::{ItemStackValue, ItemStackWithSlot};
 use mcrs_minecraft_registries::Named;
 

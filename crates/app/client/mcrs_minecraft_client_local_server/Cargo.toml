@@ -35,6 +35,7 @@ mcrs_minecraft_vanilla_worldgen.workspace = true
 mcrs_minecraft_worldgen_builtin.workspace = true
 time.workspace = true
 mcrs_minecraft_engine_item = { workspace = true, optional = true }
+mcrs_minecraft_engine_slots = { workspace = true, optional = true }
 mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"], optional = true }
 mcrs_minecraft_item_component = { workspace = true, optional = true }
 mcrs_minecraft_item_registries = { workspace = true, optional = true }
@@ -56,6 +57,7 @@ bevy = { version = "0.20.1", default-features = false, features = [
 telemetry-tracy = ["mcrs_minecraft_server/telemetry-tracy"]
 test-support = [
     "dep:mcrs_minecraft_engine_item",
+    "dep:mcrs_minecraft_engine_slots",
     "dep:mcrs_minecraft_game_mode",
     "dep:mcrs_minecraft_item_component",
     "dep:mcrs_minecraft_item_registries",

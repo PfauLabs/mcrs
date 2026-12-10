@@ -355,8 +355,10 @@ behaviour. No step leaves a re-export of a moved item. Each step updates `docs/c
    - Entries: `engine_item` 21 to 15; `engine_slots` 6. The line `wide-directory` of
      `engine_item` goes away.
    - Witness: the tree of `engine_inventory_menu` holds `engine_slots` and not
-     `engine_item`. Before the step it held `engine_item`. The crates `client_control`,
-     `client_world`, `client_player` and `inventory_server` name only items of `engine_slots`.
+     `engine_item`. Before the step it held `engine_item`. `engine_inventory_menu` names only
+     `Slots` and `SlotRef` in `src/`.
+   - Directory: `crates/engine/player` holds 15 crates, and a sixteenth gives a finding. The
+     four crates of the item chain and `engine_slots` move to `crates/engine/item`.
    - Not closed: `RegisterError` and `SLOT_LIMIT` have no reader in `engine_item`. Their
      readers are `engine_slot_gate` and `engine_item_request`, and those two still pay for
      `engine_item`. This step does not move them.

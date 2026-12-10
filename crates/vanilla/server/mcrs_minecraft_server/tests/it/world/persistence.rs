@@ -18,7 +18,6 @@ use mcrs_minecraft_chat_server::ChatPlugin;
 use mcrs_minecraft_engine_channel::ToDim;
 use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, InDimension, WorldSave};
 use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, Player, Transform};
-use mcrs_minecraft_engine_item::Slots;
 use mcrs_minecraft_engine_login::ShutdownRequest;
 use mcrs_minecraft_engine_registries::install_item_table;
 use mcrs_minecraft_engine_section::{BlockEntity, BlockEntityPos, SectionIndex, SectionStage};
@@ -28,6 +27,7 @@ use mcrs_minecraft_engine_shared::{
     CaptureCause, GameProfile, InboundPlayerDespawn, PersistScope, PersistedAppExt, PersistedError,
     PersistedRegistry, PersistedSnapshot,
 };
+use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::uuid::Uuid;

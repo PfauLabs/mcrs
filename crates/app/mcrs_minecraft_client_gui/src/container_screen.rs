@@ -68,7 +68,7 @@ mod tests {
     use mcrs_minecraft_engine_inventory_menu::MenuCommandsExt;
     use mcrs_minecraft_engine_inventory_menu::MenuParts;
     use mcrs_minecraft_engine_item::ItemPlugin;
-    use mcrs_minecraft_engine_item::Slots;
+    use mcrs_minecraft_engine_slots::Slots;
     use mcrs_minecraft_inventory_file::PlayerItems;
     use mcrs_minecraft_inventory_menu::MenuLayout;
     use mcrs_minecraft_menu_key::menu_keys::MenuType;

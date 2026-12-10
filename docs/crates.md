@@ -422,6 +422,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_engine_session`: The session of a player, its chunk view and the area of interest
 - `mcrs_minecraft_engine_shared`: The vocabulary that the host and the dimensions share: the inbound player messages, the player values, the op list, the persisted component registry, the background writer and the server edits
 - `mcrs_minecraft_engine_slot_gate`: The slot gates and the slot policy of a holder: the limit and the take and place filters of each slot
+- `mcrs_minecraft_engine_slots`: The slot table of a holder: its slots, the position of a slot, the message of a change, the selected slot and the relation that fills a slot
 - `mcrs_minecraft_engine_tick`: The tick sets, the tick pace, the game pause and the birth clock
 - `mcrs_minecraft_engine_world`: The dimension plugin, bundle and builders, and the server loop
 

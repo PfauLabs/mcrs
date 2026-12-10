@@ -13,7 +13,7 @@ use mcrs_minecraft_engine_inventory_menu::MenuButtons;
 use mcrs_minecraft_engine_inventory_menu::MenuCommandsExt;
 use mcrs_minecraft_engine_inventory_menu::MenuParts;
 use mcrs_minecraft_engine_item::HolderCommandsExt;
-use mcrs_minecraft_engine_item::Selected;
+use mcrs_minecraft_engine_slots::Selected;
 use mcrs_minecraft_inventory_file::PlayerItems;
 use mcrs_minecraft_inventory_menu::MenuLayout;
 use mcrs_minecraft_inventory_player::Holder;

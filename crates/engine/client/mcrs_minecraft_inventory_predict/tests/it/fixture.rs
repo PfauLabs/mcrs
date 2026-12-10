@@ -5,7 +5,7 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 use mcrs_minecraft_engine_inventory_menu::Menus;
 use mcrs_minecraft_engine_item::ItemPlugin;
-use mcrs_minecraft_engine_item::Slots;
+use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_inventory_client::InventoryClientPlugin;
 use mcrs_minecraft_inventory_client::RemoteMenu;
 use mcrs_minecraft_inventory_file::PlayerItems;

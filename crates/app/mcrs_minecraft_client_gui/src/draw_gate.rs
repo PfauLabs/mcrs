@@ -1,6 +1,6 @@
 use bevy::prelude::*;
 use mcrs_minecraft_engine_inventory_menu::{MenuParts, MenuTitle, Menus};
-use mcrs_minecraft_engine_item::{SlotChanged, Slots};
+use mcrs_minecraft_engine_slots::{SlotChanged, Slots};
 use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_game_mode::Abilities;
 use mcrs_minecraft_inventory_menu::MenuLayout;

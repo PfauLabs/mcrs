@@ -22,13 +22,13 @@ use mcrs_minecraft_engine_entity_motion_replication::EntityMotionReplicationPlug
 use mcrs_minecraft_engine_item::Dropped;
 use mcrs_minecraft_engine_item::ItemCommandsExt;
 use mcrs_minecraft_engine_item::ItemPlugin;
-use mcrs_minecraft_engine_item::Selected;
-use mcrs_minecraft_engine_item::Slots;
 use mcrs_minecraft_engine_item::StackCommandsExt;
 use mcrs_minecraft_engine_mob::MobPublish;
 use mcrs_minecraft_engine_mob::PhysicsTables;
 use mcrs_minecraft_engine_physics::EntityMotionPlugin;
 use mcrs_minecraft_engine_section::{SectionIndex, SectionStates};
+use mcrs_minecraft_engine_slots::Selected;
+use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_engine_tick::{BirthClock, TickSet};
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_item_component::Count;

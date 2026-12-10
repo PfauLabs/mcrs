@@ -4,9 +4,9 @@ use bevy::prelude::{
     Query, Res, SystemCondition, on_message, resource_changed, resource_exists,
     resource_exists_and_changed,
 };
-use mcrs_minecraft_engine_item::SlotChanged;
-use mcrs_minecraft_engine_item::Slots;
 use mcrs_minecraft_engine_item::Stacks;
+use mcrs_minecraft_engine_slots::SlotChanged;
+use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_gui_item_icon::SlotIcon;
 use mcrs_minecraft_inventory_input::InventoryClientSet;
 use mcrs_minecraft_item_icon::IconSources;

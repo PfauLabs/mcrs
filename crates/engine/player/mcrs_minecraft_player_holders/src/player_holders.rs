@@ -1,6 +1,6 @@
 use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
-use mcrs_minecraft_engine_item::SlotRef;
+use mcrs_minecraft_engine_slots::SlotRef;
 
 #[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PlayerHolders {

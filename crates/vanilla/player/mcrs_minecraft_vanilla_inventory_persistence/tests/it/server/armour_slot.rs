@@ -1,9 +1,9 @@
 use std::borrow::Cow;
 
 use mcrs_minecraft_engine_item::ItemCommandsExt;
-use mcrs_minecraft_engine_item::SlotRef;
 use mcrs_minecraft_engine_slot_gate::GateQuery;
 use mcrs_minecraft_engine_slot_gate::SlotPolicy;
+use mcrs_minecraft_engine_slots::SlotRef;
 use mcrs_minecraft_inventory_transaction::Filter;
 use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_item_component::EntityTypeId;

@@ -14,7 +14,6 @@ use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, Player, Transform};
 use mcrs_minecraft_engine_item::Dropped;
 use mcrs_minecraft_engine_item::ItemCommandsExt;
 use mcrs_minecraft_engine_item::ItemPlugin;
-use mcrs_minecraft_engine_item::Slots;
 use mcrs_minecraft_engine_item::StackCommandsExt;
 use mcrs_minecraft_engine_item::Stacks;
 use mcrs_minecraft_engine_player_state::TeleportState;
@@ -23,6 +22,7 @@ use mcrs_minecraft_engine_shared::{
     CaptureCause, InboundPlayerDespawn, PersistedRegistry, PersistedSnapshot, PlayerFlying,
     PlayerOpLevel,
 };
+use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_game_mode::PlayerGameMode;
 use mcrs_minecraft_item::ItemStackValue;

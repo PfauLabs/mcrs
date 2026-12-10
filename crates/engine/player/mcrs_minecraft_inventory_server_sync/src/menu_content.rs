@@ -1,8 +1,8 @@
 use alloc::vec::Vec;
 use bevy_ecs::system::Query;
-use mcrs_minecraft_engine_item::SlotRef;
-use mcrs_minecraft_engine_item::Slots;
 use mcrs_minecraft_engine_item::Stacks;
+use mcrs_minecraft_engine_slots::SlotRef;
+use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_inventory_client_view::SlotView;
 use mcrs_minecraft_inventory_client_view::ViewSlot;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;

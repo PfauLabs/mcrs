@@ -1,9 +1,9 @@
 use bevy_ecs::entity::Entity;
-use mcrs_minecraft_engine_item::Selected;
-use mcrs_minecraft_engine_item::SlotRef;
-use mcrs_minecraft_engine_item::Slots;
 use mcrs_minecraft_engine_item_request::Request;
 use mcrs_minecraft_engine_item_request::RequestId;
+use mcrs_minecraft_engine_slots::Selected;
+use mcrs_minecraft_engine_slots::SlotRef;
+use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_inventory_player::OFF_HAND;
 use mcrs_minecraft_inventory_transaction::Op;
 

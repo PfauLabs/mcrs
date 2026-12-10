@@ -4,7 +4,7 @@ use bevy_ecs::system::In;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::ResMut;
 use mcrs_minecraft_engine_inventory_menu::Menus;
-use mcrs_minecraft_engine_item::Slots;
+use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_inventory_client::RemoteMenu;
 use mcrs_minecraft_inventory_client::clear_first_slot;
 use mcrs_minecraft_inventory_client::leave_container_menu;

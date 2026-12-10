@@ -16,6 +16,7 @@ bevy_app.workspace = true
 bevy_ecs.workspace = true
 mcrs_minecraft_engine_entity.workspace = true
 mcrs_minecraft_engine_item.workspace = true
+mcrs_minecraft_engine_slots.workspace = true
 mcrs_minecraft_engine_session.workspace = true
 mcrs_minecraft_engine_shared.workspace = true
 mcrs_minecraft_entity_attribute.workspace = true

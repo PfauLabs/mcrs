@@ -228,8 +228,8 @@ mod tests {
     use mcrs_minecraft_engine_inventory_menu::Menus;
     use mcrs_minecraft_engine_item::ItemCommandsExt;
     use mcrs_minecraft_engine_item::ItemPlugin;
-    use mcrs_minecraft_engine_item::Slots;
     use mcrs_minecraft_engine_item::StackCommandsExt;
+    use mcrs_minecraft_engine_slots::Slots;
     use mcrs_minecraft_gui_primitives::gui_test_assets::corpus_font;
     use mcrs_minecraft_gui_primitives::gui_test_assets::corpus_language;
     use mcrs_minecraft_inventory_drag::DragEntry;

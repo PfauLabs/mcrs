@@ -18,7 +18,7 @@ use mcrs_minecraft_container_gesture::{
 };
 use mcrs_minecraft_engine_inventory_click::{MenuTargetView, MenuTargets};
 use mcrs_minecraft_engine_inventory_menu::{MenuParts, Menus};
-use mcrs_minecraft_engine_item::{SlotRef, Slots};
+use mcrs_minecraft_engine_slots::{SlotRef, Slots};
 use mcrs_minecraft_game_mode::Abilities;
 use mcrs_minecraft_inventory_input::{MenuAction, MenuInput};
 use mcrs_minecraft_inventory_menu::MenuLayout;

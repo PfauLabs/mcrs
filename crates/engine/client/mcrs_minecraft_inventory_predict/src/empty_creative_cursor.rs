@@ -4,7 +4,7 @@ use bevy_ecs::system::Commands;
 use bevy_ecs::system::Query;
 use mcrs_minecraft_engine_inventory_menu::MenuOf;
 use mcrs_minecraft_engine_inventory_menu::Menus;
-use mcrs_minecraft_engine_item::Slots;
+use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_inventory_client::CreativeScreen;
 use mcrs_minecraft_inventory_client::shows_inventory_menu;
 use mcrs_minecraft_player_holders::PlayerHolders;
