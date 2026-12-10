@@ -14,10 +14,10 @@ use mcrs_minecraft_move_validate::{Verdict, check_serverbound};
 use mcrs_minecraft_protocol::packets::configuration::serverbound::ServerboundFinishConfiguration;
 use mcrs_minecraft_protocol::packets::game::serverbound::ServerboundConfigurationAcknowledged;
 use mcrs_minecraft_protocol::packets::login::clientbound::{
-    ClientboundLoginFinishedWithOptions, LoginCompression, OptionFlags,
+    ClientboundLoginFinished, LoginCompression, OptionFlags,
 };
 use mcrs_minecraft_protocol::packets::login::serverbound::ServerboundLoginAcknowledged;
-use mcrs_minecraft_protocol::packets::login_26_3::clientbound::ClientboundLoginFinished;
+use mcrs_minecraft_protocol::packets::login_26_3;
 use mcrs_minecraft_protocol::profile::GameProfile;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{
@@ -206,7 +206,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
     pub fn into_raw_connection(
         self,
         remote_addr: SocketAddr,
-        switch_mode: SwitchMode,
+        login_version: LoginVersion,
         inbound: Inbound,
     ) -> RawConnection
     where
@@ -255,7 +255,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
             outgoing: outgoing_sender,
             recv: incoming_receiver,
             remote_addr,
-            switch_mode,
+            login_version,
             announced_compression: None,
             awaits_login_acknowledgement: false,
             signal,
@@ -422,7 +422,7 @@ pub struct RawConnection {
     outgoing: mpsc::Sender<OutboundBatch>,
     recv: InboundReceiver,
     pub remote_addr: SocketAddr,
-    switch_mode: SwitchMode,
+    login_version: LoginVersion,
     announced_compression: Option<CompressionThreshold>,
     awaits_login_acknowledgement: bool,
     queue: WriterQueue,
@@ -485,7 +485,7 @@ impl RawConnection {
             outgoing: outgoing_tx,
             recv: InboundReceiver::from_packets(inbound_rx),
             remote_addr: addr,
-            switch_mode: LoginVersion::OWN.switch_mode(),
+            login_version: LoginVersion::OWN,
             announced_compression: None,
             awaits_login_acknowledgement: false,
             signal: Arc::new(WriterSignal::default()),
@@ -552,14 +552,14 @@ impl RawConnection {
             warn!("compression announced after login_finished; ignored");
             return;
         };
-        if self.switch_mode == SwitchMode::Immediate {
+        if self.login_version.switch_mode() == SwitchMode::Immediate {
             let _ = switches.send(InboundSwitch::Now(threshold));
         }
         self.write_packet(&LoginCompression {
             threshold: VarInt(threshold.0),
         });
         self.announced_compression = Some(threshold);
-        if self.switch_mode == SwitchMode::Immediate {
+        if self.login_version.switch_mode() == SwitchMode::Immediate {
             self.queue.switch_compression(threshold);
         }
     }
@@ -567,15 +567,15 @@ impl RawConnection {
     pub fn finish_login(&mut self, profile: GameProfile<'_>, session_id: Uuid) {
         let switches = self.inbound_switch.take();
         self.play_switch = switches.clone();
-        match self.switch_mode {
+        match self.login_version.switch_mode() {
             SwitchMode::Immediate => {
-                self.write_packet(&ClientboundLoginFinished {
+                self.write_packet(&login_26_3::clientbound::ClientboundLoginFinished {
                     profile,
                     session_id,
                 });
             }
             SwitchMode::Acknowledged => {
-                self.write_packet(&ClientboundLoginFinishedWithOptions {
+                self.write_packet(&ClientboundLoginFinished {
                     profile,
                     session_id,
                     options: OptionFlags::new()
@@ -610,9 +610,14 @@ impl RawConnection {
     }
 
     #[cfg(not(target_family = "wasm"))]
-    pub fn with_switch_mode(mut self, switch_mode: SwitchMode) -> Self {
-        self.switch_mode = switch_mode;
+    pub fn with_login_version(mut self, login_version: LoginVersion) -> Self {
+        self.login_version = login_version;
         self
+    }
+
+    #[must_use]
+    pub fn login_version(&self) -> LoginVersion {
+        self.login_version
     }
 
     pub fn disconnected(&self) -> bool {
@@ -773,14 +778,14 @@ mod tests {
         });
     }
 
-    async fn loopback(switch_mode: SwitchMode) -> (RawConnection, tokio::net::TcpStream) {
+    async fn loopback(login_version: LoginVersion) -> (RawConnection, tokio::net::TcpStream) {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let peer = tokio::net::TcpStream::connect(listener.local_addr().unwrap())
             .await
             .unwrap();
         let (stream, remote) = listener.accept().await.unwrap();
         (
-            PacketIo::new(stream).into_raw_connection(remote, switch_mode, Inbound::FromClient),
+            PacketIo::new(stream).into_raw_connection(remote, login_version, Inbound::FromClient),
             peer,
         )
     }
@@ -802,7 +807,7 @@ mod tests {
     fn outbound_frames_at_or_above_the_threshold_are_compressed_and_smaller_ones_plain() {
         let runtime = tokio::runtime::Runtime::new().unwrap();
         runtime.block_on(async {
-            let (mut connection, mut peer) = loopback(SwitchMode::Immediate).await;
+            let (mut connection, mut peer) = loopback(LoginVersion::V26_3).await;
             let json = "a".repeat(1000);
             let status = StatusResponse { json: &json };
             connection.announce_compression(CompressionThreshold(256));
@@ -838,7 +843,7 @@ mod tests {
     fn deferred_wake_delivers_batch_and_dropped_connection_closes_socket() {
         let runtime = tokio::runtime::Runtime::new().unwrap();
         let mut wakes = WriterWakes::on_runtime(runtime.handle().clone());
-        let (mut connection, mut peer) = runtime.block_on(loopback(SwitchMode::Immediate));
+        let (mut connection, mut peer) = runtime.block_on(loopback(LoginVersion::V26_3));
         let ping = PingRequest { payload: 7 };
         connection.append(&ping).unwrap();
         assert!(connection.send_written_deferred(&mut wakes));
@@ -868,7 +873,7 @@ mod tests {
     fn peer_sending_after_drop_reads_last_packet_then_clean_close() {
         let runtime = tokio::runtime::Runtime::new().unwrap();
         runtime.block_on(async {
-            let (mut connection, mut peer) = loopback(SwitchMode::Immediate).await;
+            let (mut connection, mut peer) = loopback(LoginVersion::V26_3).await;
             connection.append(&PingRequest { payload: 7 }).unwrap();
             connection.flush().unwrap();
             drop(connection);
@@ -894,7 +899,7 @@ mod tests {
     fn acked_login_reads_compressed_frames_after_login_acknowledged() {
         let runtime = tokio::runtime::Runtime::new().unwrap();
         runtime.block_on(async {
-            let (mut connection, mut peer) = loopback(SwitchMode::Acknowledged).await;
+            let (mut connection, mut peer) = loopback(LoginVersion::OWN).await;
             connection.announce_compression(CompressionThreshold(256));
             connection.finish_login(
                 GameProfile {
@@ -931,7 +936,7 @@ mod tests {
     fn acked_login_compresses_frames_after_login_finished() {
         let runtime = tokio::runtime::Runtime::new().unwrap();
         runtime.block_on(async {
-            let (mut connection, mut peer) = loopback(SwitchMode::Acknowledged).await;
+            let (mut connection, mut peer) = loopback(LoginVersion::OWN).await;
             connection.announce_compression(CompressionThreshold(256));
             connection.finish_login(
                 GameProfile {
@@ -987,7 +992,7 @@ mod tests {
         };
         let runtime = tokio::runtime::Runtime::new().unwrap();
         runtime.block_on(async {
-            let (mut connection, mut peer) = loopback(SwitchMode::Immediate).await;
+            let (mut connection, mut peer) = loopback(LoginVersion::V26_3).await;
             connection.finish_login(
                 GameProfile {
                     id: Uuid::nil(),

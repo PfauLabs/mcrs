@@ -21,8 +21,7 @@ use mcrs_minecraft_protocol::packets::game::clientbound::{
 use mcrs_minecraft_protocol::packets::game::serverbound::ServerboundKeepAlive;
 use mcrs_minecraft_protocol::packets::intent::serverbound::ServerboundHandshake;
 use mcrs_minecraft_protocol::packets::login::clientbound::{
-    ClientboundLoginDisconnect, ClientboundLoginFinished, ClientboundLoginFinishedWithOptions,
-    LoginCompression, OptionFlags,
+    ClientboundLoginDisconnect, ClientboundLoginFinished, LoginCompression, OptionFlags,
 };
 use mcrs_minecraft_protocol::packets::login::serverbound::ServerboundHello;
 use mcrs_minecraft_protocol::setting::{ChatMode, DisplayedSkinParts, MainArm, ParticleStatus};
@@ -258,7 +257,7 @@ async fn acknowledge_login(
     let options = match switch_mode {
         SwitchMode::Immediate => OptionFlags::new(),
         SwitchMode::Acknowledged => {
-            let packet: ClientboundLoginFinishedWithOptions = decode(body)?;
+            let packet: ClientboundLoginFinished = decode(body)?;
             packet.options
         }
     };

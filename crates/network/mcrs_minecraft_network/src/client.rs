@@ -462,10 +462,12 @@ fn receive_packets(
                     break;
                 }
             };
-            let trigger = match connection
-                .dispatcher
-                .dispatch(state, packet.id, &packet.payload)
-            {
+            let trigger = match connection.dispatcher.dispatch_for(
+                connection.raw.login_version(),
+                state,
+                packet.id,
+                &packet.payload,
+            ) {
                 Ok(trigger) => trigger,
                 Err(malformed) => {
                     if let Some(line) = &malformed.log {

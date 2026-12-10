@@ -28,20 +28,6 @@ pub mod clientbound {
         pub options: OptionFlags,
     }
 
-    #[derive(Clone, Debug, Encode, Decode)]
-    pub struct ClientboundLoginFinishedWithOptions<'a> {
-        pub profile: GameProfile<'a>,
-        pub session_id: Uuid,
-        pub options: OptionFlags,
-    }
-
-    impl crate::Packet for ClientboundLoginFinishedWithOptions<'_> {
-        const ID: i32 = <ClientboundLoginFinished as crate::Packet>::ID;
-        const NAME: &'static str = <ClientboundLoginFinished as crate::Packet>::NAME;
-        const SIDE: crate::PacketSide = <ClientboundLoginFinished as crate::Packet>::SIDE;
-        const STATE: crate::ConnectionState = <ClientboundLoginFinished as crate::Packet>::STATE;
-    }
-
     #[bitfield(u8)]
     #[derive(PartialEq, Eq, Encode, Decode)]
     pub struct OptionFlags {

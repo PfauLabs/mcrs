@@ -21,7 +21,6 @@ use mcrs_minecraft_network::OutboundReceiver;
 use mcrs_minecraft_network::event::run_event_loop;
 use mcrs_minecraft_network::metrics::PacketDispatcher;
 use mcrs_minecraft_network::{ConnectionState, ReceivedPacket, ServerSideConnection};
-use mcrs_minecraft_protocol::SwitchMode;
 use mcrs_minecraft_protocol::decode::{PacketDecoder, PacketFrame};
 use mcrs_minecraft_protocol::packets::common::serverbound::ClientInformation;
 use mcrs_minecraft_protocol::packets::configuration;
@@ -30,8 +29,8 @@ use mcrs_minecraft_protocol::packets::configuration::serverbound::{
 };
 use mcrs_minecraft_protocol::packets::game::clientbound::ClientboundDisconnect;
 use mcrs_minecraft_protocol::packets::login::clientbound::{
-    ClientboundLoginDisconnect, ClientboundLoginFinished, ClientboundLoginFinishedWithOptions,
-    CustomQuery, LoginCompression, OptionFlags,
+    ClientboundLoginDisconnect, ClientboundLoginFinished, CustomQuery, LoginCompression,
+    OptionFlags,
 };
 use mcrs_minecraft_protocol::packets::login::serverbound::{
     ServerboundCustomQueryAnswer, ServerboundHello, ServerboundLoginAcknowledged,
@@ -41,6 +40,7 @@ use mcrs_minecraft_protocol::uuid::{Uuid, uuid};
 use mcrs_minecraft_protocol::{
     Bounded, CompressionThreshold, Decode, Encode, Packet, RawBytes, VarInt, WritePacket,
 };
+use mcrs_minecraft_protocol::{LoginVersion, SwitchMode};
 use mcrs_minecraft_text::{ItemHover, Text};
 use mcrs_minecraft_vanilla_access::AccessPlugin;
 
@@ -99,12 +99,12 @@ impl Client {
 }
 
 fn connect(app: &mut App) -> Client {
-    connect_with(app, SwitchMode::Immediate)
+    connect_with(app, LoginVersion::V26_3)
 }
 
-fn connect_with(app: &mut App, switch_mode: SwitchMode) -> Client {
+fn connect_with(app: &mut App, login_version: LoginVersion) -> Client {
     let (raw, outgoing, _inbound) = mock_connection::make_mock_raw_connection_full();
-    let raw = raw.with_switch_mode(switch_mode);
+    let raw = raw.with_login_version(login_version);
     let connection = app
         .world_mut()
         .spawn((
@@ -117,7 +117,7 @@ fn connect_with(app: &mut App, switch_mode: SwitchMode) -> Client {
         outgoing,
         decoder: PacketDecoder::new(),
         compression: CompressionThreshold::default(),
-        switch_mode,
+        switch_mode: login_version.switch_mode(),
     }
 }
 
@@ -234,14 +234,14 @@ fn a_hello_plays_under_the_offline_id_of_its_name_whatever_id_it_carries() {
 #[test]
 fn an_acknowledged_switch_login_compresses_only_after_the_acknowledgement() {
     let mut app = server(None);
-    let mut client = connect_with(&mut app, SwitchMode::Acknowledged);
+    let mut client = connect_with(&mut app, LoginVersion::OWN);
     send_hello(&mut app, &client, "Steve", Uuid::new_v4());
     let frames = client.received(&mut app);
     assert_eq!(
         ids(&frames),
         [LoginCompression::ID, ClientboundLoginFinished::ID]
     );
-    let finished = ClientboundLoginFinishedWithOptions::decode(&mut &frames[1].body[..]).unwrap();
+    let finished = ClientboundLoginFinished::decode(&mut &frames[1].body[..]).unwrap();
     assert_eq!(finished.options, OptionFlags::new().with_compression(true));
 
     send(&mut app, &client, &ServerboundLoginAcknowledged);
@@ -268,7 +268,7 @@ fn an_acknowledged_switch_login_compresses_only_after_the_acknowledgement() {
 #[test]
 fn switch_login_timeout_after_login_finished_closes_without_packet() {
     let mut app = server(None);
-    let mut client = connect_with(&mut app, SwitchMode::Acknowledged);
+    let mut client = connect_with(&mut app, LoginVersion::OWN);
     send_hello(&mut app, &client, "Steve", Uuid::new_v4());
     client.received(&mut app);
 

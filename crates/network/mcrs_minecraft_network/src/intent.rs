@@ -110,13 +110,11 @@ pub(crate) async fn handle_intent<S: ByteStream>(
             refuse_login(io, &reason).await?;
         }
         Intent::Login | Intent::Transfer => {
-            let Some(switch_mode) =
-                LoginVersion::of(protocol_version).map(LoginVersion::switch_mode)
-            else {
+            let Some(login_version) = LoginVersion::of(protocol_version) else {
                 return refuse_login(io, &unsupported_version_reason(protocol_version)).await;
             };
             let raw_connection =
-                io.into_raw_connection(remote_addr, switch_mode, Inbound::FromClient);
+                io.into_raw_connection(remote_addr, login_version, Inbound::FromClient);
             shared
                 .0
                 .new_connections_send

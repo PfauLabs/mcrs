@@ -19,10 +19,10 @@ use mcrs_minecraft_protocol::packets::configuration::serverbound::{
 };
 use mcrs_minecraft_protocol::packets::intent::serverbound::ServerboundHandshake;
 use mcrs_minecraft_protocol::packets::login::clientbound::{
-    ClientboundLoginDisconnect, ClientboundLoginFinishedWithOptions, LoginCompression, OptionFlags,
+    ClientboundLoginDisconnect, ClientboundLoginFinished, LoginCompression, OptionFlags,
 };
 use mcrs_minecraft_protocol::packets::login::serverbound::ServerboundHello;
-use mcrs_minecraft_protocol::packets::login_26_3::clientbound::ClientboundLoginFinished;
+use mcrs_minecraft_protocol::packets::login_26_3;
 use mcrs_minecraft_protocol::resource_pack::KnownPack;
 use mcrs_minecraft_protocol::setting::{ChatMode, DisplayedSkinParts, MainArm, ParticleStatus};
 use mcrs_minecraft_protocol::uuid::Uuid;
@@ -66,7 +66,7 @@ pub async fn join<S: ByteStream>(io: PacketIo<S>, join: Join) -> anyhow::Result<
 }
 
 pub async fn configure<S: ByteStream>(mut io: PacketIo<S>, join: Join) -> anyhow::Result<Joined> {
-    let (profile, switch_mode) = log_in(&mut io, &join).await?;
+    let (profile, login_version) = log_in(&mut io, &join).await?;
     write_first_configuration_packets(&mut io, join.view_distance);
     io.flush().await?;
 
@@ -84,7 +84,7 @@ pub async fn configure<S: ByteStream>(mut io: PacketIo<S>, join: Join) -> anyhow
         join.server_address, join.server_port, profile.username
     );
     Ok(Joined {
-        connection: io.into_raw_connection(join.remote_addr, switch_mode, Inbound::FromServer),
+        connection: io.into_raw_connection(join.remote_addr, login_version, Inbound::FromServer),
         profile,
         configuration,
     })
@@ -93,14 +93,14 @@ pub async fn configure<S: ByteStream>(mut io: PacketIo<S>, join: Join) -> anyhow
 async fn log_in<S: ByteStream>(
     io: &mut PacketIo<S>,
     join: &Join,
-) -> anyhow::Result<(ServerProfile, SwitchMode)> {
-    let Some(switch_mode) = LoginVersion::of(join.protocol_version).map(LoginVersion::switch_mode)
-    else {
+) -> anyhow::Result<(ServerProfile, LoginVersion)> {
+    let Some(login_version) = LoginVersion::of(join.protocol_version) else {
         bail!(
             "no login switch mode is known for protocol version {}",
             join.protocol_version
         );
     };
+    let switch_mode = login_version.switch_mode();
     io.send_packet(&ServerboundHandshake {
         protocol_version: VarInt(join.protocol_version),
         server_address: Bounded(join.server_address.as_str()),
@@ -126,11 +126,12 @@ async fn log_in<S: ByteStream>(
         } else if id == ClientboundLoginFinished::ID {
             let (profile, options) = match switch_mode {
                 SwitchMode::Immediate => (
-                    decode_body::<ClientboundLoginFinished>(&body)?.profile,
+                    decode_body::<login_26_3::clientbound::ClientboundLoginFinished>(&body)?
+                        .profile,
                     OptionFlags::new(),
                 ),
                 SwitchMode::Acknowledged => {
-                    let packet = decode_body::<ClientboundLoginFinishedWithOptions>(&body)?;
+                    let packet = decode_body::<ClientboundLoginFinished>(&body)?;
                     (packet.profile, packet.options)
                 }
             };
@@ -150,7 +151,7 @@ async fn log_in<S: ByteStream>(
         bail!("the server asked for encryption; only offline login is supported");
     }
     io.acknowledge_login(options).await?;
-    Ok((profile, switch_mode))
+    Ok((profile, login_version))
 }
 
 pub(crate) fn write_first_configuration_packets(out: &mut impl WritePacket, view_distance: u8) {
@@ -313,7 +314,7 @@ mod tests {
                 })
                 .await
                 .unwrap();
-                io.send_packet(&ClientboundLoginFinishedWithOptions {
+                io.send_packet(&ClientboundLoginFinished {
                     profile: GameProfile {
                         id: Uuid::nil(),
                         username: Bounded("Steve"),
