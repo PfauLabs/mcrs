@@ -177,7 +177,9 @@ fn read_entry<L: NameLookup>(
 ) -> Result<PatchEntry, SavedError> {
     let name = key.name;
     let builtin = BuiltinKey::from_location(name);
-    if builtin.is_none() && names.id(NameTable::DataComponentType, name).is_none() {
+    let kind = DataComponentType::get(name);
+    if builtin.is_none() && kind.is_none() && names.id(NameTable::DataComponentType, name).is_none()
+    {
         return Err(SavedError::UnknownComponentType);
     }
     match (key.kind, builtin) {
@@ -185,17 +187,18 @@ fn read_entry<L: NameLookup>(
         (KeyKind::Value, Some(component)) => {
             read_value(component, value, names).map(PatchEntry::Value)
         }
-        (KeyKind::Value, None) => read_shaped(name, value, names),
+        (KeyKind::Value, None) => read_shaped(name, kind, value, names),
     }
 }
 
 #[inline(never)]
 fn read_shaped<L: NameLookup>(
     name: ResourceLocation<'_>,
+    kind: Option<DataComponentType>,
     value: &NbtTag,
     names: &L,
 ) -> Result<PatchEntry, SavedError> {
-    let Some(kind) = DataComponentType::get(name) else {
+    let Some(kind) = kind else {
         return read_undecoded(name, value);
     };
     let component = ComponentType(kind.id().number());
