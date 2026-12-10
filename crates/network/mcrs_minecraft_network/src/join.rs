@@ -4,9 +4,9 @@ use crate::packet_io::{ByteStream, Inbound, PacketIo, decode_body};
 use anyhow::{anyhow, bail, ensure};
 use bytes::Bytes;
 use mcrs_minecraft_core::VERSION;
-use mcrs_minecraft_key_exchange::{CipherKeys, X25519KeyPair};
+use mcrs_minecraft_key_exchange::CipherKeys;
 use mcrs_minecraft_login_rsa::{EncryptedKeyExchange, server_hash};
-use mcrs_minecraft_login_x25519::{KeySet, LoginParameters, PublicKey};
+use mcrs_minecraft_login_x25519::{KeySet, LoginParameters, PublicKey, X25519KeyPair};
 use mcrs_minecraft_protocol::handshake::Intent;
 use mcrs_minecraft_protocol::packets::common::Brand;
 use mcrs_minecraft_protocol::packets::common::serverbound::{

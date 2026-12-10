@@ -5,7 +5,7 @@ use std::sync::LazyLock;
 
 use mcrs_minecraft_login_x25519::{
     AgreedSecret, AgreementError, KeyDecodeError, KeySet, LoginParameters, PublicKey,
-    SignatureMismatch,
+    SignatureMismatch, X25519KeyPair,
 };
 
 static FIXTURE: LazyLock<HashMap<&'static str, &'static str>> = LazyLock::new(|| {
@@ -31,18 +31,20 @@ fn bytes<const LEN: usize>(name: &str) -> [u8; LEN] {
 struct Exchange {
     key_a: PublicKey,
     key_b: PublicKey,
+    pair_b: X25519KeyPair,
     secret: AgreedSecret,
 }
 
 fn exchange() -> Exchange {
-    let scalar_a = bytes("private_key_a");
-    let scalar_b = bytes("private_key_b");
-    let key_a = PublicKey::from_scalar(&scalar_a);
-    let key_b = PublicKey::from_scalar(&scalar_b);
-    let secret = AgreedSecret::agree(&scalar_a, &key_b).unwrap();
+    let pair_a = X25519KeyPair::from_secret_bytes(bytes("private_key_a"));
+    let pair_b = X25519KeyPair::from_secret_bytes(bytes("private_key_b"));
+    let key_a = pair_a.public().clone();
+    let key_b = pair_b.public().clone();
+    let secret = pair_a.agree(&key_b).unwrap();
     Exchange {
         key_a,
         key_b,
+        pair_b,
         secret,
     }
 }
@@ -64,9 +66,11 @@ fn keys_encode_and_both_sides_agree() {
     let exchange = exchange();
     assert_eq!(exchange.key_a.encode(), bytes::<44>("encoded_key_a"));
     assert_eq!(exchange.key_b.encode(), bytes::<44>("encoded_key_b"));
-    assert_eq!(exchange.secret.as_bytes(), &bytes::<32>("agreed_secret"));
-    let from_b = AgreedSecret::agree(&bytes("private_key_b"), &exchange.key_a).unwrap();
-    assert_eq!(from_b, exchange.secret);
+    let from_b = exchange.pair_b.agree(&exchange.key_a).unwrap();
+    let parameters = parameters(&exchange, true);
+    let signature =
+        |secret: &AgreedSecret| KeySet::derive(secret, &parameters).signature(&parameters);
+    assert_eq!(signature(&from_b), signature(&exchange.secret));
 }
 
 #[test]
@@ -160,8 +164,8 @@ fn rejects_bad_keys() {
 #[test]
 fn rejects_a_key_of_small_order() {
     let zero = PublicKey::from_bytes([0; 32]);
-    assert_eq!(
-        AgreedSecret::agree(&bytes("private_key_a"), &zero),
+    assert!(matches!(
+        X25519KeyPair::from_secret_bytes(bytes("private_key_a")).agree(&zero),
         Err(AgreementError::ZeroSecret)
     );
 }

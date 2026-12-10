@@ -2,8 +2,8 @@ use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_key_exchange::{
     RSA_SERVER_ID, RotatingKeyPair, RsaExchange, X25519_SERVER_ID, X25519Exchange,
 };
-use mcrs_minecraft_login_rsa::EncryptedKeyExchange;
-use mcrs_minecraft_login_rsa::RsaServerKey;
+use mcrs_minecraft_login_rsa::{EncryptedKeyExchange, RsaServerKey};
+use mcrs_minecraft_login_x25519::X25519KeyPair;
 use mcrs_minecraft_network::join::{AccessToken, Join, OnlineLogin, join};
 use mcrs_minecraft_network::packet_io::PacketIo;
 use mcrs_minecraft_protocol::packets::configuration::clientbound::ClientboundFinishConfiguration;
@@ -273,7 +273,8 @@ fn the_client_sends_no_key_when_the_join_fails_or_has_no_token() {
                     salt: 1,
                     server_id: Bounded(X25519_SERVER_ID),
                     server_key: Bounded(
-                        mcrs_minecraft_login_x25519::PublicKey::from_scalar(&[5; 32])
+                        X25519KeyPair::from_secret_bytes([5; 32])
+                            .public()
                             .encode()
                             .as_slice(),
                     ),

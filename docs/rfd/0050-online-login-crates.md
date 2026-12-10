@@ -132,7 +132,8 @@ of LOGIN-KEY-001, the key pairs and the shared secret of the client come from it
 
 The server key pair of LOGIN-KEY-007 serves many logins. So `login_x25519` uses the reusable
 secret type of `x25519-dalek`, with its feature `reusable_secrets`, and not the one-use type.
-The client uses the one-use type.
+The client generates the same key pair type and uses it for one login. The one-use type would
+need a second key pair type for no gain.
 
 ### Who runs the sequence
 

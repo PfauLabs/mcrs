@@ -1,5 +1,3 @@
-use x25519_dalek::x25519;
-
 use crate::KeyDecodeError;
 
 const X25519_PREFIX: [u8; 12] = [
@@ -12,9 +10,6 @@ const X448_PREFIX: [u8; 12] = [
     0x30, 0x42, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x6f, 0x03, 0x39, 0x00,
 ];
 const X448_LEN: usize = 68;
-const BASE_POINT: [u8; 32] = [
-    9, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PublicKey([u8; 32]);
@@ -22,11 +17,6 @@ pub struct PublicKey([u8; 32]);
 impl PublicKey {
     pub const ENCODED_LEN: usize = 44;
     pub const MAX_ENCODED_LEN: usize = 384;
-
-    #[must_use]
-    pub fn from_scalar(scalar: &[u8; 32]) -> Self {
-        Self(x25519(*scalar, BASE_POINT))
-    }
 
     #[must_use]
     pub const fn from_bytes(bytes: [u8; 32]) -> Self {

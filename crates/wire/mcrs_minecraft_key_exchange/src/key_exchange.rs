@@ -6,48 +6,13 @@ use core::fmt;
 use core::time::Duration;
 use mcrs_minecraft_login_rsa::{EncryptedKeyExchange, RsaLoginError, RsaServerKey, server_hash};
 use mcrs_minecraft_login_x25519::{
-    AgreedSecret, AgreementError, KeyDecodeError, KeySet, LoginParameters, PublicKey,
-    SignatureMismatch,
+    AgreementError, KeyDecodeError, KeySet, LoginParameters, PublicKey, SignatureMismatch,
+    X25519KeyPair,
 };
 use rand::CryptoRng;
 
 pub const X25519_SERVER_ID: &str = "server";
 pub const RSA_SERVER_ID: &str = "";
-
-#[derive(Clone)]
-pub struct X25519KeyPair {
-    scalar: [u8; 32],
-    public: PublicKey,
-}
-
-impl fmt::Debug for X25519KeyPair {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter
-            .debug_struct("X25519KeyPair")
-            .field("public", &self.public)
-            .finish_non_exhaustive()
-    }
-}
-
-impl X25519KeyPair {
-    pub fn generate<R: CryptoRng + ?Sized>(rng: &mut R) -> Self {
-        let mut scalar = [0; 32];
-        rng.fill_bytes(&mut scalar);
-        Self {
-            scalar,
-            public: PublicKey::from_scalar(&scalar),
-        }
-    }
-
-    #[must_use]
-    pub const fn public(&self) -> &PublicKey {
-        &self.public
-    }
-
-    pub fn agree(&self, peer: &PublicKey) -> Result<AgreedSecret, AgreementError> {
-        AgreedSecret::agree(&self.scalar, peer)
-    }
-}
 
 #[derive(Debug, Clone)]
 pub struct RotatingKeyPair {
@@ -139,7 +104,7 @@ impl X25519Exchange {
     pub fn key_data(&self) -> X25519KeyData {
         X25519KeyData {
             salt: self.salt,
-            server_key: self.key_pair.public.encode(),
+            server_key: self.key_pair.public().encode(),
         }
     }
 
@@ -158,7 +123,7 @@ impl X25519Exchange {
             salt: self.salt,
             authenticate: true,
             name_a: X25519_SERVER_ID,
-            key_a: &self.key_pair.public,
+            key_a: self.key_pair.public(),
             name_b: &self.name,
             key_b: &client_key,
         };

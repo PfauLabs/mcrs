@@ -13,6 +13,6 @@ workspace = true
 
 [dependencies]
 mcrs_minecraft_cipher.workspace = true
-x25519-dalek.workspace = true
+x25519-dalek = { workspace = true, features = ["static_secrets"] }
 hmac.workspace = true
 sha2.workspace = true

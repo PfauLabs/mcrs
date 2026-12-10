@@ -13,6 +13,7 @@ mod login_parameters;
 mod public_key;
 mod signature_mismatch;
 mod stream_key_pair;
+mod x25519_key_pair;
 
 pub use agreed_secret::AgreedSecret;
 pub use agreement_error::AgreementError;
@@ -22,3 +23,4 @@ pub use login_parameters::LoginParameters;
 pub use public_key::PublicKey;
 pub use signature_mismatch::SignatureMismatch;
 pub use stream_key_pair::StreamKeyPair;
+pub use x25519_key_pair::X25519KeyPair;

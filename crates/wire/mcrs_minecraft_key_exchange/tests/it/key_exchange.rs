@@ -1,8 +1,8 @@
 use mcrs_minecraft_key_exchange::{
-    RotatingKeyPair, RsaExchange, X25519_SERVER_ID, X25519Exchange, X25519KeyPair, X25519LoginError,
+    RotatingKeyPair, RsaExchange, X25519_SERVER_ID, X25519Exchange, X25519LoginError,
 };
 use mcrs_minecraft_login_rsa::{EncryptedKeyExchange, RsaLoginError, RsaServerKey};
-use mcrs_minecraft_login_x25519::{KeySet, LoginParameters, PublicKey};
+use mcrs_minecraft_login_x25519::{KeySet, LoginParameters, PublicKey, X25519KeyPair};
 use rand::SeedableRng;
 use rand::rngs::StdRng;
 use std::time::Duration;
