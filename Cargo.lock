@@ -9631,6 +9631,7 @@ dependencies = [
  "glam",
  "hmac",
  "js-sys",
+ "mcrs_minecraft_cipher",
  "mcrs_minecraft_core",
  "mcrs_minecraft_lang",
  "mcrs_minecraft_move_report",

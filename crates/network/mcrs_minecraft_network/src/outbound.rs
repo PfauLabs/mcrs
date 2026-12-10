@@ -2,6 +2,7 @@ use std::collections::VecDeque;
 use std::{iter, mem};
 
 use bytes::{Bytes, BytesMut};
+use mcrs_minecraft_cipher::{StreamEncryptor, StreamKey};
 use mcrs_minecraft_protocol::{
     CompressionThreshold, Encode, Packet, PacketEncoder, RECORD_LENGTH_BYTES, write_record,
 };
@@ -15,13 +16,14 @@ enum OutboundPart {
     Shared(Bytes),
     Framed(Bytes),
     Compression(CompressionThreshold),
+    Cipher(StreamKey),
 }
 
 impl OutboundPart {
     fn len(&self) -> usize {
         match self {
             Self::Packets(bytes) | Self::Shared(bytes) | Self::Framed(bytes) => bytes.len(),
-            Self::Compression(_) => 0,
+            Self::Compression(_) | Self::Cipher(_) => 0,
         }
     }
 }
@@ -114,6 +116,12 @@ impl WriterQueue {
         self.push(OutboundPart::Compression(threshold));
     }
 
+    pub(crate) fn switch_cipher(&mut self, key: StreamKey) {
+        self.fence();
+        self.close_records();
+        self.push(OutboundPart::Cipher(key));
+    }
+
     pub(crate) fn close(&mut self) {
         self.close_records();
         if !self.open.parts.is_empty() {
@@ -179,6 +187,7 @@ fn packets(records: &[u8]) -> impl Iterator<Item = &[u8]> {
 pub(crate) struct FrameWriter {
     encoder: PacketEncoder,
     compression: CompressionThreshold,
+    cipher: Option<StreamEncryptor>,
 }
 
 impl FrameWriter {
@@ -186,6 +195,7 @@ impl FrameWriter {
         Self {
             encoder,
             compression,
+            cipher: None,
         }
     }
 
@@ -200,9 +210,15 @@ impl FrameWriter {
                 OutboundPart::Shared(packet) => self.append(&packet),
                 OutboundPart::Framed(frame) => {
                     self.take_into(chunks);
-                    chunks.push(frame);
+                    self.push_chunk(frame, chunks);
                 }
                 OutboundPart::Compression(threshold) => self.compression = threshold,
+                OutboundPart::Cipher(key) => {
+                    self.take_into(chunks);
+                    if self.cipher.is_none() {
+                        self.cipher = Some(StreamEncryptor::new(&key));
+                    }
+                }
             }
         }
         self.take_into(chunks);
@@ -211,8 +227,18 @@ impl FrameWriter {
     fn take_into(&mut self, chunks: &mut Vec<Bytes>) {
         let framed = self.encoder.take();
         if !framed.is_empty() {
-            chunks.push(framed.freeze());
+            self.push_chunk(framed.freeze(), chunks);
         }
+    }
+
+    fn push_chunk(&mut self, chunk: Bytes, chunks: &mut Vec<Bytes>) {
+        let Some(cipher) = &mut self.cipher else {
+            chunks.push(chunk);
+            return;
+        };
+        let mut sealed = BytesMut::from(&chunk[..]);
+        cipher.encrypt(&mut sealed);
+        chunks.push(sealed.freeze());
     }
 
     fn append(&mut self, packet: &[u8]) {
@@ -252,6 +278,7 @@ impl OutboundReceiver {
 
 #[cfg(test)]
 mod tests {
+    use mcrs_minecraft_cipher::StreamDecryptor;
     use mcrs_minecraft_protocol::packets::common::clientbound::KeepAlive;
     use mcrs_minecraft_protocol::packets::game::clientbound::ClientboundKeepAlive;
 
@@ -284,6 +311,41 @@ mod tests {
                 _ => None,
             })
             .collect()
+    }
+
+    #[test]
+    fn a_cipher_switch_encrypts_from_the_next_frame_and_no_earlier() {
+        let key = StreamKey::new([7; 16], [9; 16]);
+        let mut queue = WriterQueue::default();
+        queue.append(&keep_alive(1)).unwrap();
+        queue.switch_cipher(key.clone());
+        queue.append(&keep_alive(2)).unwrap();
+        queue.append_framed(Bytes::from_static(&[3, 0xAA, 0xBB, 0xCC]));
+        queue.close();
+
+        let mut writer = FrameWriter::new(PacketEncoder::new(), CompressionThreshold(-1));
+        let mut chunks = Vec::new();
+        while let Some(batch) = queue.pop() {
+            writer.frame_into(batch, &mut chunks);
+        }
+        let wire: Vec<u8> = chunks.iter().flatten().copied().collect();
+
+        let mut plain = PacketEncoder::new();
+        plain
+            .append_packet(&keep_alive(1), CompressionThreshold(-1))
+            .unwrap();
+        let first = plain.take();
+        plain
+            .append_packet(&keep_alive(2), CompressionThreshold(-1))
+            .unwrap();
+        let mut sealed = plain.take().to_vec();
+        sealed.extend_from_slice(&[3, 0xAA, 0xBB, 0xCC]);
+
+        let (head, tail) = wire.split_at(first.len());
+        let mut opened = tail.to_vec();
+        StreamDecryptor::new(&key).decrypt(&mut opened);
+        assert_eq!(head, &first[..]);
+        assert_eq!(opened, sealed);
     }
 
     #[test]

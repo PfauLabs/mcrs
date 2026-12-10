@@ -10,6 +10,7 @@ use crate::writer_signal::WriterSignal;
 use crate::writer_wakes::WriterWakes;
 use crate::{Instant, ReceivedPacket};
 use bytes::{Bytes, BytesMut};
+use mcrs_minecraft_cipher::{StreamDecryptor, StreamKey};
 use mcrs_minecraft_move_validate::{Verdict, check_serverbound};
 use mcrs_minecraft_protocol::packets::configuration::serverbound::ServerboundFinishConfiguration;
 use mcrs_minecraft_protocol::packets::game::serverbound::ServerboundConfigurationAcknowledged;
@@ -308,44 +309,38 @@ async fn read_until_closed<R: AsyncRead + Unpin>(
 async fn reader_loop<R: AsyncRead + Unpin>(
     mut reader: R,
     mut dec: PacketDecoder,
-    mut compression: CompressionThreshold,
+    compression: CompressionThreshold,
     switches: mpsc::UnboundedReceiver<InboundSwitch>,
     mut incoming_sender: InboundSender,
 ) {
-    let mut buf = BytesMut::new();
     let mut switches = Some(switches);
-    let mut after = None;
-    let mut play = PlayChecks::Off;
+    let mut raw = BytesMut::new();
+    let mut state = InboundState::new(compression);
     let mut last: Option<Instant> = None;
     loop {
-        while let Some(receiver) = &mut switches {
-            match receiver.try_recv() {
-                Ok(InboundSwitch::Now(threshold)) => compression = threshold,
-                Ok(InboundSwitch::After {
-                    packet_id,
-                    threshold,
-                }) => after = Some((packet_id, threshold)),
-                Ok(InboundSwitch::CheckPlay) => play = PlayChecks::AfterConfiguration,
-                Err(mpsc::error::TryRecvError::Empty) => break,
-                Err(mpsc::error::TryRecvError::Disconnected) => switches = None,
-            }
+        if !state.sync(&mut switches, &mut raw).await {
+            break;
         }
-        let frame = match dec.try_next_packet(compression) {
+        let frame = match dec.try_next_packet(state.compression) {
             Ok(Some(frame)) => frame,
             Ok(None) => {
-                buf.reserve(READ_BUF_SIZE);
-                match reader.read_buf(&mut buf).await {
+                if let Some(end) = frame_end(&raw) {
+                    dec.queue_bytes(raw.split_to(end));
+                    continue;
+                }
+                raw.reserve(READ_BUF_SIZE);
+                let start = raw.len();
+                match reader.read_buf(&mut raw).await {
                     Ok(0) => {
                         warn!("Connection closed!");
                         break;
                     }
-                    Ok(_) => {}
+                    Ok(_) => state.decrypt_from(&mut raw, start),
                     Err(e) => {
                         error!("error reading data from stream: {e}");
                         break;
                     }
                 }
-                dec.queue_bytes(buf.split());
                 continue;
             }
             Err(e) => {
@@ -354,20 +349,15 @@ async fn reader_loop<R: AsyncRead + Unpin>(
             }
         };
 
-        if let Some((packet_id, threshold)) = after
-            && frame.id == packet_id
-        {
-            compression = threshold;
-            after = None;
-        }
+        state.frame_done(frame.id, &mut raw);
 
         let now = Instant::now();
         let timestamp = last
             .and_then(|last| last.checked_add(Duration::from_nanos(1)))
             .map_or(now, |next| next.max(now));
         last = Some(timestamp);
-        let verdict = play.check(frame.id, &frame.body);
-        play = play.after(frame.id);
+        let verdict = state.play.check(frame.id, &frame.body);
+        state.play = state.play.after(frame.id);
         let packet = ReceivedPacket {
             timestamp,
             id: frame.id,
@@ -378,6 +368,120 @@ async fn reader_loop<R: AsyncRead + Unpin>(
         if incoming_sender.send(packet).await.is_err() {
             warn!("error sending incoming packet: receiver dropped");
             break;
+        }
+    }
+}
+
+const MAX_LENGTH_PREFIX_BYTES: usize = 3;
+
+fn frame_end(bytes: &[u8]) -> Option<usize> {
+    let mut length = 0usize;
+    for (width, byte) in bytes.iter().take(MAX_LENGTH_PREFIX_BYTES).enumerate() {
+        length |= usize::from(byte & 0x7f) << (7 * width);
+        if byte & 0x80 == 0 {
+            let end = width + 1 + length;
+            return (bytes.len() >= end).then_some(end);
+        }
+    }
+    (bytes.len() >= MAX_LENGTH_PREFIX_BYTES).then_some(bytes.len())
+}
+
+struct InboundState {
+    compression: CompressionThreshold,
+    compression_after: Option<(i32, CompressionThreshold)>,
+    play: PlayChecks,
+    cipher: Option<StreamDecryptor>,
+    cipher_after: Option<(i32, StreamKey)>,
+    hold_after: Option<i32>,
+    held: bool,
+}
+
+impl InboundState {
+    fn new(compression: CompressionThreshold) -> Self {
+        Self {
+            compression,
+            compression_after: None,
+            play: PlayChecks::Off,
+            cipher: None,
+            cipher_after: None,
+            hold_after: None,
+            held: false,
+        }
+    }
+
+    async fn sync(
+        &mut self,
+        switches: &mut Option<mpsc::UnboundedReceiver<InboundSwitch>>,
+        raw: &mut BytesMut,
+    ) -> bool {
+        loop {
+            let Some(receiver) = switches else {
+                return !self.held;
+            };
+            let message = if self.held {
+                receiver.recv().await
+            } else {
+                match receiver.try_recv() {
+                    Ok(message) => Some(message),
+                    Err(mpsc::error::TryRecvError::Empty) => return true,
+                    Err(mpsc::error::TryRecvError::Disconnected) => {
+                        *switches = None;
+                        continue;
+                    }
+                }
+            };
+            let Some(message) = message else {
+                return false;
+            };
+            self.apply(message, raw);
+        }
+    }
+
+    fn apply(&mut self, switch: InboundSwitch, raw: &mut BytesMut) {
+        match switch {
+            InboundSwitch::Now(threshold) => self.compression = threshold,
+            InboundSwitch::After {
+                packet_id,
+                threshold,
+            } => self.compression_after = Some((packet_id, threshold)),
+            InboundSwitch::CheckPlay => self.play = PlayChecks::AfterConfiguration,
+            InboundSwitch::Cipher(key) => self.start_cipher(&key, raw),
+            InboundSwitch::CipherAfter { packet_id, key } => {
+                self.cipher_after = Some((packet_id, key));
+            }
+            InboundSwitch::HoldAfter { packet_id } => self.hold_after = Some(packet_id),
+        }
+    }
+
+    fn frame_done(&mut self, id: i32, raw: &mut BytesMut) {
+        if let Some((packet_id, threshold)) = self.compression_after
+            && id == packet_id
+        {
+            self.compression = threshold;
+            self.compression_after = None;
+        }
+        if let Some((_, key)) = self.cipher_after.take_if(|(packet_id, _)| *packet_id == id) {
+            self.start_cipher(&key, raw);
+        }
+        if self.hold_after == Some(id) && self.cipher.is_none() {
+            self.hold_after = None;
+            self.held = true;
+        }
+    }
+
+    fn start_cipher(&mut self, key: &StreamKey, raw: &mut BytesMut) {
+        self.held = false;
+        if self.cipher.is_some() {
+            return;
+        }
+        let mut cipher = StreamDecryptor::new(key);
+        cipher.decrypt(raw);
+        self.cipher = Some(cipher);
+    }
+
+    fn decrypt_from(&mut self, raw: &mut BytesMut, start: usize) {
+        if let (Some(cipher), Some(tail)) = (&mut self.cipher, raw.get_mut(start..)) {
+            cipher.decrypt(tail);
         }
     }
 }
@@ -444,6 +548,14 @@ enum InboundSwitch {
         threshold: CompressionThreshold,
     },
     CheckPlay,
+    Cipher(StreamKey),
+    CipherAfter {
+        packet_id: i32,
+        key: StreamKey,
+    },
+    HoldAfter {
+        packet_id: i32,
+    },
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -562,6 +674,30 @@ impl RawConnection {
         if self.login_version.switch_mode() == SwitchMode::Immediate {
             self.queue.switch_compression(threshold);
         }
+    }
+
+    pub fn switch_cipher_outbound(&mut self, key: StreamKey) {
+        self.queue.switch_cipher(key);
+    }
+
+    pub fn switch_cipher_inbound(&mut self, key: StreamKey) {
+        self.send_inbound(InboundSwitch::Cipher(key));
+    }
+
+    pub fn switch_cipher_inbound_after(&mut self, packet_id: i32, key: StreamKey) {
+        self.send_inbound(InboundSwitch::CipherAfter { packet_id, key });
+    }
+
+    pub fn hold_inbound_after(&mut self, packet_id: i32) {
+        self.send_inbound(InboundSwitch::HoldAfter { packet_id });
+    }
+
+    fn send_inbound(&self, switch: InboundSwitch) {
+        let Some(switches) = &self.inbound_switch else {
+            warn!("inbound switch requested after login_finished; ignored");
+            return;
+        };
+        let _ = switches.send(switch);
     }
 
     pub fn finish_login(&mut self, profile: GameProfile<'_>, session_id: Uuid) {
@@ -727,6 +863,86 @@ mod tests {
                 "only one large packet fits the client budget"
             );
         }
+    }
+
+    fn plain_frame(id: u8, body: &[u8]) -> Vec<u8> {
+        let mut packet = vec![id];
+        packet.extend_from_slice(body);
+        let mut encoder = PacketEncoder::new();
+        encoder
+            .append_encoded(&packet, CompressionThreshold(-1))
+            .unwrap();
+        encoder.take().to_vec()
+    }
+
+    fn sealed(key: &StreamKey, frames: &[Vec<u8>]) -> Vec<u8> {
+        let mut bytes = frames.concat();
+        mcrs_minecraft_cipher::StreamEncryptor::new(key).encrypt(&mut bytes);
+        bytes
+    }
+
+    fn test_key() -> StreamKey {
+        StreamKey::new([3; 16], [5; 16])
+    }
+
+    #[test]
+    fn a_cipher_switch_applies_to_bytes_the_reader_already_holds() {
+        let key = test_key();
+        let mut wire = plain_frame(1, b"plain");
+        wire.extend(sealed(
+            &key,
+            &[plain_frame(2, b"second"), plain_frame(3, b"third")],
+        ));
+        let (switch, switches) = mpsc::unbounded_channel();
+        switch
+            .send(InboundSwitch::CipherAfter { packet_id: 1, key })
+            .unwrap();
+        let inbound = Inbound::FromClient;
+        let (sender, mut receiver) = inbound::channel(inbound.capacity(), inbound.payload_budget());
+        let mut reading = Box::pin(reader_loop(
+            &wire[..],
+            PacketDecoder::new(),
+            CompressionThreshold(-1),
+            switches,
+            sender,
+        ));
+        let mut context = Context::from_waker(Waker::noop());
+
+        assert_eq!(reading.as_mut().poll(&mut context), Poll::Ready(()));
+        for (id, body) in [(1, &b"plain"[..]), (2, b"second"), (3, b"third")] {
+            let packet = receiver.try_recv().unwrap();
+            assert_eq!((packet.id, &packet.payload[..]), (id, body));
+        }
+    }
+
+    #[test]
+    fn the_reader_holds_after_a_frame_until_the_key_arrives() {
+        let key = test_key();
+        let mut wire = plain_frame(1, b"key");
+        wire.extend(sealed(&key, &[plain_frame(2, b"after")]));
+        let (switch, switches) = mpsc::unbounded_channel();
+        switch
+            .send(InboundSwitch::HoldAfter { packet_id: 1 })
+            .unwrap();
+        let inbound = Inbound::FromClient;
+        let (sender, mut receiver) = inbound::channel(inbound.capacity(), inbound.payload_budget());
+        let mut reading = Box::pin(reader_loop(
+            &wire[..],
+            PacketDecoder::new(),
+            CompressionThreshold(-1),
+            switches,
+            sender,
+        ));
+        let mut context = Context::from_waker(Waker::noop());
+
+        assert_eq!(reading.as_mut().poll(&mut context), Poll::Pending);
+        assert_eq!(receiver.try_recv().unwrap().id, 1);
+        assert!(receiver.try_recv().is_err(), "the reader holds");
+
+        switch.send(InboundSwitch::Cipher(key)).unwrap();
+        assert_eq!(reading.as_mut().poll(&mut context), Poll::Ready(()));
+        let packet = receiver.try_recv().unwrap();
+        assert_eq!((packet.id, &packet.payload[..]), (2, &b"after"[..]));
     }
 
     fn body_of<P: Encode>(packet: &P) -> Vec<u8> {
