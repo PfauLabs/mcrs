@@ -62,7 +62,7 @@ impl fmt::Display for X25519LoginError {
 
 impl Error for X25519LoginError {}
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 pub struct EstablishedKeys {
     pub keys: CipherKeys,
     pub server_hash: String,

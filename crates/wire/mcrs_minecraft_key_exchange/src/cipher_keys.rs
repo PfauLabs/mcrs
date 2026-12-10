@@ -1,6 +1,6 @@
 use mcrs_minecraft_cipher::StreamKey;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug)]
 pub struct CipherKeys {
     pub inbound: StreamKey,
     pub outbound: StreamKey,

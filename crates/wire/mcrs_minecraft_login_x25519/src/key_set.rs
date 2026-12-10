@@ -1,5 +1,6 @@
 use alloc::string::{String, ToString};
 use core::array;
+use core::fmt;
 
 use hmac::{Hmac, Mac};
 use mcrs_minecraft_cipher::StreamKey;
@@ -16,12 +17,18 @@ const SALT_SUFFIX: [u8; 24] = [
 const DIGEST_SEPARATOR: [u8; 1] = *b"+";
 const DIGEST_LEN: usize = 25;
 
-#[derive(Clone, PartialEq, Eq)]
+#[derive(Clone)]
 pub struct KeySet {
-    pub stream_key_a_to_b: [u8; 16],
-    pub stream_key_b_to_a: [u8; 16],
-    pub authentication_key: [u8; 32],
-    pub integrity_key: [u8; 32],
+    stream_key_a_to_b: [u8; 16],
+    stream_key_b_to_a: [u8; 16],
+    authentication_key: [u8; 32],
+    integrity_key: [u8; 32],
+}
+
+impl fmt::Debug for KeySet {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.debug_struct("KeySet").finish_non_exhaustive()
+    }
 }
 
 impl KeySet {

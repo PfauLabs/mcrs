@@ -12,7 +12,7 @@ impl StreamEncryptor {
     #[must_use]
     pub fn new(stream_key: &StreamKey) -> Self {
         Self {
-            state: Encryptor::new(&stream_key.key.into(), &stream_key.iv.into()),
+            state: Encryptor::new(&(*stream_key.key()).into(), &(*stream_key.iv()).into()),
         }
     }
 

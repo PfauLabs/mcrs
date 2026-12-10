@@ -119,7 +119,10 @@ fn a_login_keeps_its_pair_after_the_server_replaces_it() {
     assert_ne!(early.key_data().salt, late.key_data().salt);
     let established = early.finish(&answer.key, &answer.signature).unwrap();
     assert_eq!(established.server_hash.len(), 40);
-    assert_ne!(established.keys.inbound, established.keys.outbound);
+    assert_ne!(
+        established.keys.inbound.key(),
+        established.keys.outbound.key()
+    );
 }
 
 #[test]
@@ -177,8 +180,8 @@ fn the_rsa_server_recovers_the_secret_and_refuses_a_wrong_challenge() {
     let encrypted =
         EncryptedKeyExchange::encrypt(key.public_der(), &mut rng, &secret, &challenge).unwrap();
     let established = exchange.finish(&key, &mut rng, &encrypted).unwrap();
-    assert_eq!(established.keys.inbound.key, secret);
-    assert_eq!(established.keys.outbound.iv, secret);
+    assert_eq!(established.keys.inbound.key(), &secret);
+    assert_eq!(established.keys.outbound.iv(), &secret);
     assert!(established.server_hash.len() <= 41);
 
     let exchange = RsaExchange::begin(&mut rng);

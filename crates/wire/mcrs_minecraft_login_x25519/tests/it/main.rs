@@ -78,10 +78,6 @@ fn derives_the_key_set_and_the_signature() {
     let exchange = exchange();
     let parameters = parameters(&exchange, true);
     let keys = KeySet::derive(&exchange.secret, &parameters);
-    assert_eq!(keys.stream_key_a_to_b, bytes::<16>("stream_key_a_to_b"));
-    assert_eq!(keys.stream_key_b_to_a, bytes::<16>("stream_key_b_to_a"));
-    assert_eq!(keys.authentication_key, bytes::<32>("authentication_key"));
-    assert_eq!(keys.integrity_key, bytes::<32>("integrity_key"));
     let signature = keys.signature(&parameters);
     assert_eq!(signature, bytes::<32>("signature"));
     assert_eq!(
@@ -96,15 +92,21 @@ fn derives_the_initial_vectors_from_the_signature() {
     let parameters = parameters(&exchange, true);
     let keys = KeySet::derive(&exchange.secret, &parameters);
     let streams = keys.stream_keys(&bytes("signature"));
-    assert_eq!(streams.server_to_client.key, keys.stream_key_a_to_b);
     assert_eq!(
-        streams.server_to_client.iv,
-        bytes::<16>("initial_vector_server_to_client")
+        streams.server_to_client.key(),
+        &bytes::<16>("stream_key_a_to_b")
     );
-    assert_eq!(streams.client_to_server.key, keys.stream_key_b_to_a);
     assert_eq!(
-        streams.client_to_server.iv,
-        bytes::<16>("initial_vector_client_to_server")
+        streams.server_to_client.iv(),
+        &bytes::<16>("initial_vector_server_to_client")
+    );
+    assert_eq!(
+        streams.client_to_server.key(),
+        &bytes::<16>("stream_key_b_to_a")
+    );
+    assert_eq!(
+        streams.client_to_server.iv(),
+        &bytes::<16>("initial_vector_client_to_server")
     );
 }
 
@@ -167,5 +169,5 @@ fn rejects_a_key_of_small_order() {
     assert!(matches!(
         X25519KeyPair::from_secret_bytes(bytes("private_key_a")).agree(&zero),
         Err(AgreementError::ZeroSecret)
-    );
+    ));
 }

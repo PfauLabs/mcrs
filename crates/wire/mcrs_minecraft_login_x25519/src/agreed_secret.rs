@@ -8,7 +8,7 @@ impl fmt::Debug for AgreedSecret {
     }
 }
 
-#[derive(Clone, PartialEq, Eq)]
+#[derive(Clone)]
 pub struct AgreedSecret([u8; 32]);
 
 impl AgreedSecret {
@@ -16,8 +16,7 @@ impl AgreedSecret {
         Self(bytes)
     }
 
-    #[must_use]
-    pub const fn as_bytes(&self) -> &[u8; 32] {
+    pub(crate) const fn as_bytes(&self) -> &[u8; 32] {
         &self.0
     }
 }

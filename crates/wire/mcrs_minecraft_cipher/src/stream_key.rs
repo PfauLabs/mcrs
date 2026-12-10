@@ -1,9 +1,9 @@
 use core::fmt;
 
-#[derive(Clone, PartialEq, Eq)]
+#[derive(Clone)]
 pub struct StreamKey {
-    pub key: [u8; 16],
-    pub iv: [u8; 16],
+    key: [u8; 16],
+    iv: [u8; 16],
 }
 
 impl StreamKey {
@@ -12,6 +12,16 @@ impl StreamKey {
     #[must_use]
     pub const fn new(key: [u8; 16], iv: [u8; 16]) -> Self {
         Self { key, iv }
+    }
+
+    #[must_use]
+    pub const fn key(&self) -> &[u8; 16] {
+        &self.key
+    }
+
+    #[must_use]
+    pub const fn iv(&self) -> &[u8; 16] {
+        &self.iv
     }
 
     #[must_use]
