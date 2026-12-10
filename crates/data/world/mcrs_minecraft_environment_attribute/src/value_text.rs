@@ -240,21 +240,6 @@ fn write_bed_rule(f: &mut Formatter<'_>, rule: &BedRule, host: &impl TextHost) -
     }
 }
 
-fn category_name(category: MobCategory) -> String {
-    let mut name = String::new();
-    for letter in format!("{category:?}").chars() {
-        if letter.is_ascii_uppercase() {
-            if !name.is_empty() {
-                name.push('_');
-            }
-            name.push(letter.to_ascii_lowercase());
-        } else {
-            name.push(letter);
-        }
-    }
-    name
-}
-
 fn provider_type(provider: &IntProvider) -> &'static str {
     match provider {
         IntProvider::Constant(_) => "minecraft:constant",
@@ -294,7 +279,7 @@ fn write_spawn_settings(f: &mut Formatter<'_>, settings: &MobSpawnSettings) -> f
                 .iter()
                 .map(|spawner| i64::from(spawner.weight.0))
                 .sum();
-            write!(f, "{}: [", category_name(*category))?;
+            write!(f, "{}: [", category.name())?;
             write_separated(f, spawners, ", ", |f, spawner| {
                 write_spawner(f, spawner, total)
             })?;

@@ -58,6 +58,7 @@ impl CommandSet for VanillaCommands {
         "gamerule",
         "weather",
         "tick",
+        "environmentattribute",
     ];
 }
 
