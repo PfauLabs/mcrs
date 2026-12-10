@@ -39,10 +39,11 @@ use crate::shape::Shape;
 use crate::shape::Single;
 use crate::shape::Tag;
 use crate::shape_error::ShapeError;
+use crate::shape_table::ShapeTable;
 use crate::tape;
-use crate::value_split::Earlier;
-use crate::value_split::ValueSplit;
-use crate::value_split::read_var_int;
+use crate::value_ref::Earlier;
+use crate::value_ref::ValueSplit;
+use crate::value_ref::read_var_int;
 
 const ID: &str = "id";
 const COUNT: &str = "count";
@@ -305,7 +306,10 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
     }
 
     fn splitter(self) -> ValueSplit<'t> {
-        ValueSplit::new(self.nodes, self.components, self.predicates, self.component)
+        ValueSplit::new(
+            ShapeTable::new(self.nodes, self.components, self.predicates),
+            self.component,
+        )
     }
 
     fn seed<'o>(self, node: NodeId, out: &'o mut Vec<u8>) -> NodeSeed<'t, 'o, L> {

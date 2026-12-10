@@ -1,6 +1,7 @@
 use alloc::vec::Vec;
 
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
+use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 
 use crate::name_lookup::NameLookup;
 use crate::saved::Saved;
@@ -11,6 +12,7 @@ use crate::shape::Shape;
 use crate::shape::WireRead;
 use crate::shape_error::ShapeError;
 use crate::value_reader::ValueReader;
+use crate::value_ref::ValueRef;
 use crate::wire_check::WireCheck;
 use crate::wire_writer::WireWriter;
 
@@ -126,27 +128,14 @@ impl<'t> ShapeTable<'t> {
             output.extend_from_slice(value);
             return Ok(());
         }
+        let cursor = ValueRef::new(self, component, value)
+            .ok_or(ShapeError::UnknownComponentType(i32::from(component.0)))?;
         let start = output.len();
-        let mut input = value;
-        let written = WireWriter::new(
-            self.nodes,
-            self.components,
-            self.predicates,
-            component,
-            names,
-        )
-        .value(root.node, &mut input, output);
-        match written {
-            Ok(()) if input.is_empty() => Ok(()),
-            Ok(()) => {
-                output.truncate(start);
-                Err(ShapeError::BadShape(component))
-            }
-            Err(error) => {
-                output.truncate(start);
-                Err(error)
-            }
+        let written = WireWriter::new(*self, component, names).component(cursor, output);
+        if written.is_err() {
+            output.truncate(start);
         }
+        written
     }
 
     #[must_use]
@@ -156,14 +145,12 @@ impl<'t> ShapeTable<'t> {
         value: &'a [u8],
         names: &'a L,
     ) -> Option<Saved<'a, L>> {
-        Saved::new(
-            self.nodes,
-            self.components,
-            self.predicates,
-            component,
-            value,
-            names,
-        )
+        let kind = DataComponentType::ALL.get(usize::from(component.0))?;
+        if !kind.is_persistent() {
+            return None;
+        }
+        let value = ValueRef::new(self, component, value)?;
+        Some(Saved::new(value, component, names))
     }
 
     #[must_use]
@@ -183,7 +170,7 @@ impl<'t> ShapeTable<'t> {
         )
     }
 
-    fn root(&self, component: ComponentType) -> Result<&'t Root, ShapeError> {
+    pub(crate) fn root(&self, component: ComponentType) -> Result<&'t Root, ShapeError> {
         self.components
             .get(usize::from(component.0))
             .ok_or(ShapeError::UnknownComponentType(i32::from(component.0)))

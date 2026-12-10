@@ -1,6 +1,10 @@
 use core::fmt;
+use core::fmt::Display;
 
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
+
+use serde::de;
+use serde::ser;
 
 use crate::name_table::NameTable;
 
@@ -52,3 +56,15 @@ impl fmt::Display for ShapeError {
 }
 
 impl core::error::Error for ShapeError {}
+
+impl ser::Error for ShapeError {
+    fn custom<T: Display>(_message: T) -> Self {
+        Self::Malformed
+    }
+}
+
+impl de::Error for ShapeError {
+    fn custom<T: Display>(_message: T) -> Self {
+        Self::Malformed
+    }
+}

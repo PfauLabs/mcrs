@@ -21,11 +21,12 @@ use crate::shape::Roots;
 use crate::shape::Shape;
 use crate::shape::Tag;
 use crate::shape_error::ShapeError;
+use crate::shape_table::ShapeTable;
 use crate::tape;
-use crate::value_split::Earlier;
-use crate::value_split::ValueSplit;
-use crate::value_split::read_var_int;
-use crate::value_split::split_nbt;
+use crate::value_ref::Earlier;
+use crate::value_ref::ValueSplit;
+use crate::value_ref::read_var_int;
+use crate::value_ref::split_nbt;
 
 const BYTE_MAX: i32 = 255;
 
@@ -71,7 +72,10 @@ impl<'t, L: NameLookup> ValueReader<'t, L> {
     }
 
     fn splitter(self) -> ValueSplit<'t> {
-        ValueSplit::new(self.nodes, self.components, self.predicates, self.component)
+        ValueSplit::new(
+            ShapeTable::new(self.nodes, self.components, self.predicates),
+            self.component,
+        )
     }
 
     pub(crate) fn value(

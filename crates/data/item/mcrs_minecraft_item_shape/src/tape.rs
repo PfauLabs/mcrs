@@ -19,6 +19,8 @@ use serde::ser::Impossible;
 use serde::ser::SerializeMap;
 use serde::ser::SerializeSeq;
 
+use crate::shape_error::ShapeError;
+
 pub(crate) const BOOL: u8 = 0;
 pub(crate) const I8: u8 = 1;
 pub(crate) const I16: u8 = 2;
@@ -45,33 +47,10 @@ pub(crate) const U32_BYTES: usize = 4;
 pub(crate) const ARRAYS: [&str; 3] = [NBT_BYTE_ARRAY_TAG, NBT_INT_ARRAY_TAG, NBT_LONG_ARRAY_TAG];
 const BAD_TAPE: &str = "the tape is malformed";
 
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct TapeFault;
-
-impl Display for TapeFault {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str("the value has no tape form")
-    }
-}
-
-impl core::error::Error for TapeFault {}
-
-impl ser::Error for TapeFault {
-    fn custom<T: Display>(_message: T) -> Self {
-        Self
-    }
-}
-
-impl de::Error for TapeFault {
-    fn custom<T: Display>(_message: T) -> Self {
-        Self
-    }
-}
-
 pub(crate) fn record<T: Serialize + ?Sized>(
     value: &T,
     output: &mut Vec<u8>,
-) -> Result<(), TapeFault> {
+) -> Result<(), ShapeError> {
     value.serialize(Recorder { output })
 }
 
@@ -80,14 +59,14 @@ struct Recorder<'o> {
 }
 
 impl<'o> Recorder<'o> {
-    fn token(self, tag: u8, bytes: &[u8]) -> Result<(), TapeFault> {
+    fn token(self, tag: u8, bytes: &[u8]) -> Result<(), ShapeError> {
         self.output.push(tag);
         self.output.extend_from_slice(bytes);
         Ok(())
     }
 
-    fn length(self, tag: u8, bytes: &[u8]) -> Result<(), TapeFault> {
-        let length = u32::try_from(bytes.len()).map_err(|_| TapeFault)?;
+    fn length(self, tag: u8, bytes: &[u8]) -> Result<(), ShapeError> {
+        let length = u32::try_from(bytes.len()).map_err(|_| ShapeError::Malformed)?;
         self.output.push(tag);
         self.output.extend_from_slice(&length.to_le_bytes());
         self.output.extend_from_slice(bytes);
@@ -113,17 +92,24 @@ struct Open<'o> {
 }
 
 impl Open<'_> {
-    fn item<T: Serialize + ?Sized>(&mut self, value: &T) -> Result<(), TapeFault> {
+    fn item<T: Serialize + ?Sized>(&mut self, value: &T) -> Result<(), ShapeError> {
         value.serialize(Recorder {
             output: self.output,
         })
     }
 
-    fn close(self) -> Result<(), TapeFault> {
-        let end = self.start.checked_add(HEAD).ok_or(TapeFault)?;
-        let body = self.output.len().checked_sub(end).ok_or(TapeFault)?;
-        let body = u32::try_from(body).map_err(|_| TapeFault)?;
-        let head = self.output.get_mut(self.start..end).ok_or(TapeFault)?;
+    fn close(self) -> Result<(), ShapeError> {
+        let end = self.start.checked_add(HEAD).ok_or(ShapeError::Malformed)?;
+        let body = self
+            .output
+            .len()
+            .checked_sub(end)
+            .ok_or(ShapeError::Malformed)?;
+        let body = u32::try_from(body).map_err(|_| ShapeError::Malformed)?;
+        let head = self
+            .output
+            .get_mut(self.start..end)
+            .ok_or(ShapeError::Malformed)?;
         let (length, count) = head.split_at_mut(U32_BYTES);
         length.copy_from_slice(&body.to_le_bytes());
         count.copy_from_slice(&self.count.to_le_bytes());
@@ -144,73 +130,73 @@ impl fmt::Write for StrWriter<'_> {
 
 impl<'o> Serializer for Recorder<'o> {
     type Ok = ();
-    type Error = TapeFault;
+    type Error = ShapeError;
     type SerializeSeq = Open<'o>;
     type SerializeTuple = Open<'o>;
     type SerializeTupleStruct = Open<'o>;
-    type SerializeTupleVariant = Impossible<(), TapeFault>;
+    type SerializeTupleVariant = Impossible<(), ShapeError>;
     type SerializeMap = Open<'o>;
     type SerializeStruct = Open<'o>;
-    type SerializeStructVariant = Impossible<(), TapeFault>;
+    type SerializeStructVariant = Impossible<(), ShapeError>;
 
     fn is_human_readable(&self) -> bool {
         false
     }
 
-    fn serialize_bool(self, value: bool) -> Result<(), TapeFault> {
+    fn serialize_bool(self, value: bool) -> Result<(), ShapeError> {
         self.token(BOOL, &[u8::from(value)])
     }
 
-    fn serialize_i8(self, value: i8) -> Result<(), TapeFault> {
+    fn serialize_i8(self, value: i8) -> Result<(), ShapeError> {
         self.token(I8, &value.to_le_bytes())
     }
 
-    fn serialize_i16(self, value: i16) -> Result<(), TapeFault> {
+    fn serialize_i16(self, value: i16) -> Result<(), ShapeError> {
         self.token(I16, &value.to_le_bytes())
     }
 
-    fn serialize_i32(self, value: i32) -> Result<(), TapeFault> {
+    fn serialize_i32(self, value: i32) -> Result<(), ShapeError> {
         self.token(I32, &value.to_le_bytes())
     }
 
-    fn serialize_i64(self, value: i64) -> Result<(), TapeFault> {
+    fn serialize_i64(self, value: i64) -> Result<(), ShapeError> {
         self.token(I64, &value.to_le_bytes())
     }
 
-    fn serialize_u8(self, value: u8) -> Result<(), TapeFault> {
+    fn serialize_u8(self, value: u8) -> Result<(), ShapeError> {
         self.token(U8, &value.to_le_bytes())
     }
 
-    fn serialize_u16(self, value: u16) -> Result<(), TapeFault> {
+    fn serialize_u16(self, value: u16) -> Result<(), ShapeError> {
         self.token(U16, &value.to_le_bytes())
     }
 
-    fn serialize_u32(self, value: u32) -> Result<(), TapeFault> {
+    fn serialize_u32(self, value: u32) -> Result<(), ShapeError> {
         self.token(U32, &value.to_le_bytes())
     }
 
-    fn serialize_u64(self, value: u64) -> Result<(), TapeFault> {
+    fn serialize_u64(self, value: u64) -> Result<(), ShapeError> {
         self.token(U64, &value.to_le_bytes())
     }
 
-    fn serialize_f32(self, value: f32) -> Result<(), TapeFault> {
+    fn serialize_f32(self, value: f32) -> Result<(), ShapeError> {
         self.token(F32, &value.to_le_bytes())
     }
 
-    fn serialize_f64(self, value: f64) -> Result<(), TapeFault> {
+    fn serialize_f64(self, value: f64) -> Result<(), ShapeError> {
         self.token(F64, &value.to_le_bytes())
     }
 
-    fn serialize_char(self, value: char) -> Result<(), TapeFault> {
+    fn serialize_char(self, value: char) -> Result<(), ShapeError> {
         let mut buffer = [0; 4];
         self.serialize_str(value.encode_utf8(&mut buffer))
     }
 
-    fn serialize_str(self, value: &str) -> Result<(), TapeFault> {
+    fn serialize_str(self, value: &str) -> Result<(), ShapeError> {
         self.length(STR, value.as_bytes())
     }
 
-    fn collect_str<T: Display + ?Sized>(self, value: &T) -> Result<(), TapeFault> {
+    fn collect_str<T: Display + ?Sized>(self, value: &T) -> Result<(), ShapeError> {
         self.output.push(STR);
         let start = self.output.len();
         self.output.extend_from_slice(&[0; U32_BYTES]);
@@ -220,35 +206,39 @@ impl<'o> Serializer for Recorder<'o> {
             },
             format_args!("{value}"),
         )
-        .map_err(|_| TapeFault)?;
-        let end = start.checked_add(U32_BYTES).ok_or(TapeFault)?;
-        let length = self.output.len().checked_sub(end).ok_or(TapeFault)?;
-        let length = u32::try_from(length).map_err(|_| TapeFault)?;
+        .map_err(|_| ShapeError::Malformed)?;
+        let end = start.checked_add(U32_BYTES).ok_or(ShapeError::Malformed)?;
+        let length = self
+            .output
+            .len()
+            .checked_sub(end)
+            .ok_or(ShapeError::Malformed)?;
+        let length = u32::try_from(length).map_err(|_| ShapeError::Malformed)?;
         self.output
             .get_mut(start..end)
-            .ok_or(TapeFault)?
+            .ok_or(ShapeError::Malformed)?
             .copy_from_slice(&length.to_le_bytes());
         Ok(())
     }
 
-    fn serialize_bytes(self, value: &[u8]) -> Result<(), TapeFault> {
+    fn serialize_bytes(self, value: &[u8]) -> Result<(), ShapeError> {
         self.length(BYTES, value)
     }
 
-    fn serialize_none(self) -> Result<(), TapeFault> {
+    fn serialize_none(self) -> Result<(), ShapeError> {
         self.token(NONE, &[])
     }
 
-    fn serialize_some<T: Serialize + ?Sized>(self, value: &T) -> Result<(), TapeFault> {
+    fn serialize_some<T: Serialize + ?Sized>(self, value: &T) -> Result<(), ShapeError> {
         self.output.push(SOME);
         value.serialize(self)
     }
 
-    fn serialize_unit(self) -> Result<(), TapeFault> {
+    fn serialize_unit(self) -> Result<(), ShapeError> {
         self.token(UNIT, &[])
     }
 
-    fn serialize_unit_struct(self, _name: &'static str) -> Result<(), TapeFault> {
+    fn serialize_unit_struct(self, _name: &'static str) -> Result<(), ShapeError> {
         self.serialize_unit()
     }
 
@@ -257,7 +247,7 @@ impl<'o> Serializer for Recorder<'o> {
         _name: &'static str,
         _index: u32,
         variant: &'static str,
-    ) -> Result<(), TapeFault> {
+    ) -> Result<(), ShapeError> {
         self.serialize_str(variant)
     }
 
@@ -265,7 +255,7 @@ impl<'o> Serializer for Recorder<'o> {
         self,
         _name: &'static str,
         value: &T,
-    ) -> Result<(), TapeFault> {
+    ) -> Result<(), ShapeError> {
         value.serialize(self)
     }
 
@@ -275,25 +265,25 @@ impl<'o> Serializer for Recorder<'o> {
         _index: u32,
         variant: &'static str,
         value: &T,
-    ) -> Result<(), TapeFault> {
+    ) -> Result<(), ShapeError> {
         if name != NBT_ARRAY_TAG {
-            return Err(TapeFault);
+            return Err(ShapeError::Malformed);
         }
         let index = ARRAYS
             .iter()
             .position(|known| *known == variant)
             .and_then(|index| u8::try_from(index).ok())
-            .ok_or(TapeFault)?;
+            .ok_or(ShapeError::Malformed)?;
         self.output.push(ARRAY);
         self.output.push(index);
         value.serialize(self)
     }
 
-    fn serialize_seq(self, _len: Option<usize>) -> Result<Open<'o>, TapeFault> {
+    fn serialize_seq(self, _len: Option<usize>) -> Result<Open<'o>, ShapeError> {
         Ok(self.open(SEQ))
     }
 
-    fn serialize_tuple(self, _len: usize) -> Result<Open<'o>, TapeFault> {
+    fn serialize_tuple(self, _len: usize) -> Result<Open<'o>, ShapeError> {
         Ok(self.open(SEQ))
     }
 
@@ -301,7 +291,7 @@ impl<'o> Serializer for Recorder<'o> {
         self,
         _name: &'static str,
         _len: usize,
-    ) -> Result<Open<'o>, TapeFault> {
+    ) -> Result<Open<'o>, ShapeError> {
         Ok(self.open(SEQ))
     }
 
@@ -311,15 +301,15 @@ impl<'o> Serializer for Recorder<'o> {
         _index: u32,
         _variant: &'static str,
         _len: usize,
-    ) -> Result<Self::SerializeTupleVariant, TapeFault> {
-        Err(TapeFault)
+    ) -> Result<Self::SerializeTupleVariant, ShapeError> {
+        Err(ShapeError::Malformed)
     }
 
-    fn serialize_map(self, _len: Option<usize>) -> Result<Open<'o>, TapeFault> {
+    fn serialize_map(self, _len: Option<usize>) -> Result<Open<'o>, ShapeError> {
         Ok(self.open(MAP))
     }
 
-    fn serialize_struct(self, _name: &'static str, _len: usize) -> Result<Open<'o>, TapeFault> {
+    fn serialize_struct(self, _name: &'static str, _len: usize) -> Result<Open<'o>, ShapeError> {
         Ok(self.open(MAP))
     }
 
@@ -329,82 +319,82 @@ impl<'o> Serializer for Recorder<'o> {
         _index: u32,
         _variant: &'static str,
         _len: usize,
-    ) -> Result<Self::SerializeStructVariant, TapeFault> {
-        Err(TapeFault)
+    ) -> Result<Self::SerializeStructVariant, ShapeError> {
+        Err(ShapeError::Malformed)
     }
 }
 
 impl SerializeSeq for Open<'_> {
     type Ok = ();
-    type Error = TapeFault;
+    type Error = ShapeError;
 
-    fn serialize_element<T: Serialize + ?Sized>(&mut self, value: &T) -> Result<(), TapeFault> {
-        self.count = self.count.checked_add(1).ok_or(TapeFault)?;
+    fn serialize_element<T: Serialize + ?Sized>(&mut self, value: &T) -> Result<(), ShapeError> {
+        self.count = self.count.checked_add(1).ok_or(ShapeError::Malformed)?;
         self.item(value)
     }
 
-    fn end(self) -> Result<(), TapeFault> {
+    fn end(self) -> Result<(), ShapeError> {
         self.close()
     }
 }
 
 impl ser::SerializeTuple for Open<'_> {
     type Ok = ();
-    type Error = TapeFault;
+    type Error = ShapeError;
 
-    fn serialize_element<T: Serialize + ?Sized>(&mut self, value: &T) -> Result<(), TapeFault> {
+    fn serialize_element<T: Serialize + ?Sized>(&mut self, value: &T) -> Result<(), ShapeError> {
         SerializeSeq::serialize_element(self, value)
     }
 
-    fn end(self) -> Result<(), TapeFault> {
+    fn end(self) -> Result<(), ShapeError> {
         self.close()
     }
 }
 
 impl ser::SerializeTupleStruct for Open<'_> {
     type Ok = ();
-    type Error = TapeFault;
+    type Error = ShapeError;
 
-    fn serialize_field<T: Serialize + ?Sized>(&mut self, value: &T) -> Result<(), TapeFault> {
+    fn serialize_field<T: Serialize + ?Sized>(&mut self, value: &T) -> Result<(), ShapeError> {
         SerializeSeq::serialize_element(self, value)
     }
 
-    fn end(self) -> Result<(), TapeFault> {
+    fn end(self) -> Result<(), ShapeError> {
         self.close()
     }
 }
 
 impl SerializeMap for Open<'_> {
     type Ok = ();
-    type Error = TapeFault;
+    type Error = ShapeError;
 
-    fn serialize_key<T: Serialize + ?Sized>(&mut self, key: &T) -> Result<(), TapeFault> {
-        self.count = self.count.checked_add(1).ok_or(TapeFault)?;
+    fn serialize_key<T: Serialize + ?Sized>(&mut self, key: &T) -> Result<(), ShapeError> {
+        self.count = self.count.checked_add(1).ok_or(ShapeError::Malformed)?;
         self.item(key)
     }
 
-    fn serialize_value<T: Serialize + ?Sized>(&mut self, value: &T) -> Result<(), TapeFault> {
+    fn serialize_value<T: Serialize + ?Sized>(&mut self, value: &T) -> Result<(), ShapeError> {
         self.item(value)
     }
 
-    fn end(self) -> Result<(), TapeFault> {
+    fn end(self) -> Result<(), ShapeError> {
         self.close()
     }
 }
 
 impl ser::SerializeStruct for Open<'_> {
     type Ok = ();
-    type Error = TapeFault;
+    type Error = ShapeError;
 
     fn serialize_field<T: Serialize + ?Sized>(
         &mut self,
         key: &'static str,
         value: &T,
-    ) -> Result<(), TapeFault> {
+    ) -> Result<(), ShapeError> {
         SerializeMap::serialize_entry(self, key, value)
     }
 
-    fn end(self) -> Result<(), TapeFault> {
+    fn end(self) -> Result<(), ShapeError> {
         self.close()
     }
 }
@@ -456,8 +446,8 @@ pub(crate) fn split<'a>(input: &mut &'a [u8]) -> Option<&'a [u8]> {
     Some(value)
 }
 
-#[derive(Clone, Copy)]
-pub(crate) struct TextTape<'a>(pub(crate) &'a [u8]);
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TextTape<'a>(pub(crate) &'a [u8]);
 
 impl Serialize for TextTape<'_> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
@@ -573,37 +563,57 @@ impl<'de> TextTape<'de> {
         Self(bytes)
     }
 
-    fn token(self) -> Result<Token<'de>, TapeFault> {
-        let (&tag, mut rest) = self.0.split_first().ok_or(TapeFault)?;
+    fn token(self) -> Result<Token<'de>, ShapeError> {
+        let (&tag, mut rest) = self.0.split_first().ok_or(ShapeError::Malformed)?;
         let input = &mut rest;
         let token = match tag {
-            BOOL => Token::Bool(take(input, 1).ok_or(TapeFault)? != [0]),
-            I8 => Token::I8(i8::from_le_bytes(chunk(input).ok_or(TapeFault)?)),
-            I16 => Token::I16(i16::from_le_bytes(chunk(input).ok_or(TapeFault)?)),
-            I32 => Token::I32(i32::from_le_bytes(chunk(input).ok_or(TapeFault)?)),
-            I64 => Token::I64(i64::from_le_bytes(chunk(input).ok_or(TapeFault)?)),
-            U8 => Token::U8(u8::from_le_bytes(chunk(input).ok_or(TapeFault)?)),
-            U16 => Token::U16(u16::from_le_bytes(chunk(input).ok_or(TapeFault)?)),
-            U32 => Token::U32(u32::from_le_bytes(chunk(input).ok_or(TapeFault)?)),
-            U64 => Token::U64(u64::from_le_bytes(chunk(input).ok_or(TapeFault)?)),
-            F32 => Token::F32(f32::from_le_bytes(chunk(input).ok_or(TapeFault)?)),
-            F64 => Token::F64(f64::from_le_bytes(chunk(input).ok_or(TapeFault)?)),
+            BOOL => Token::Bool(take(input, 1).ok_or(ShapeError::Malformed)? != [0]),
+            I8 => Token::I8(i8::from_le_bytes(
+                chunk(input).ok_or(ShapeError::Malformed)?,
+            )),
+            I16 => Token::I16(i16::from_le_bytes(
+                chunk(input).ok_or(ShapeError::Malformed)?,
+            )),
+            I32 => Token::I32(i32::from_le_bytes(
+                chunk(input).ok_or(ShapeError::Malformed)?,
+            )),
+            I64 => Token::I64(i64::from_le_bytes(
+                chunk(input).ok_or(ShapeError::Malformed)?,
+            )),
+            U8 => Token::U8(u8::from_le_bytes(
+                chunk(input).ok_or(ShapeError::Malformed)?,
+            )),
+            U16 => Token::U16(u16::from_le_bytes(
+                chunk(input).ok_or(ShapeError::Malformed)?,
+            )),
+            U32 => Token::U32(u32::from_le_bytes(
+                chunk(input).ok_or(ShapeError::Malformed)?,
+            )),
+            U64 => Token::U64(u64::from_le_bytes(
+                chunk(input).ok_or(ShapeError::Malformed)?,
+            )),
+            F32 => Token::F32(f32::from_le_bytes(
+                chunk(input).ok_or(ShapeError::Malformed)?,
+            )),
+            F64 => Token::F64(f64::from_le_bytes(
+                chunk(input).ok_or(ShapeError::Malformed)?,
+            )),
             STR => {
-                let length = take_u32(input).ok_or(TapeFault)?;
-                let text = take(input, length).ok_or(TapeFault)?;
-                Token::Str(core::str::from_utf8(text).map_err(|_| TapeFault)?)
+                let length = take_u32(input).ok_or(ShapeError::Malformed)?;
+                let text = take(input, length).ok_or(ShapeError::Malformed)?;
+                Token::Str(core::str::from_utf8(text).map_err(|_| ShapeError::Malformed)?)
             }
             BYTES => {
-                let length = take_u32(input).ok_or(TapeFault)?;
-                Token::Bytes(take(input, length).ok_or(TapeFault)?)
+                let length = take_u32(input).ok_or(ShapeError::Malformed)?;
+                Token::Bytes(take(input, length).ok_or(ShapeError::Malformed)?)
             }
             NONE => Token::None,
             SOME => Token::Some(rest),
             UNIT => Token::Unit,
             SEQ | MAP => {
-                let length = take_u32(input).ok_or(TapeFault)?;
-                let remaining = take_u32(input).ok_or(TapeFault)?;
-                let body = take(input, length).ok_or(TapeFault)?;
+                let length = take_u32(input).ok_or(ShapeError::Malformed)?;
+                let remaining = take_u32(input).ok_or(ShapeError::Malformed)?;
+                let body = take(input, length).ok_or(ShapeError::Malformed)?;
                 let items = Items { body, remaining };
                 if tag == SEQ {
                     Token::Seq(items)
@@ -612,23 +622,25 @@ impl<'de> TextTape<'de> {
                 }
             }
             ARRAY => {
-                let [index] = chunk(input).ok_or(TapeFault)?;
-                let variant = ARRAYS.get(usize::from(index)).ok_or(TapeFault)?;
+                let [index] = chunk(input).ok_or(ShapeError::Malformed)?;
+                let variant = ARRAYS
+                    .get(usize::from(index))
+                    .ok_or(ShapeError::Malformed)?;
                 Token::Array(ArrayAccess {
                     variant,
                     payload: rest,
                 })
             }
-            _ => return Err(TapeFault),
+            _ => return Err(ShapeError::Malformed),
         };
         Ok(token)
     }
 }
 
 impl<'de> Deserializer<'de> for TextTape<'de> {
-    type Error = TapeFault;
+    type Error = ShapeError;
 
-    fn deserialize_any<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, TapeFault> {
+    fn deserialize_any<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, ShapeError> {
         match self.token()? {
             Token::Bool(value) => visitor.visit_bool(value),
             Token::I8(value) => visitor.visit_i8(value),
@@ -652,7 +664,7 @@ impl<'de> Deserializer<'de> for TextTape<'de> {
         }
     }
 
-    fn deserialize_option<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, TapeFault> {
+    fn deserialize_option<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, ShapeError> {
         match self.token()? {
             Token::None => visitor.visit_none(),
             Token::Some(value) => visitor.visit_some(TextTape(value)),
@@ -664,7 +676,7 @@ impl<'de> Deserializer<'de> for TextTape<'de> {
         self,
         name: &'static str,
         visitor: V,
-    ) -> Result<V::Value, TapeFault> {
+    ) -> Result<V::Value, ShapeError> {
         let bare = self.bare();
         match bare.token()? {
             Token::Array(array) if name == NBT_ARRAY_TAG => visitor.visit_enum(array),
@@ -677,7 +689,7 @@ impl<'de> Deserializer<'de> for TextTape<'de> {
         _name: &'static str,
         _variants: &'static [&'static str],
         visitor: V,
-    ) -> Result<V::Value, TapeFault> {
+    ) -> Result<V::Value, ShapeError> {
         let bare = self.bare();
         match bare.token()? {
             Token::Str(variant) => visitor.visit_enum(BorrowedStrDeserializer::new(variant)),
@@ -697,17 +709,17 @@ impl<'de> Deserializer<'de> for TextTape<'de> {
 }
 
 impl<'de> de::SeqAccess<'de> for Items<'de> {
-    type Error = TapeFault;
+    type Error = ShapeError;
 
     fn next_element_seed<T: DeserializeSeed<'de>>(
         &mut self,
         seed: T,
-    ) -> Result<Option<T::Value>, TapeFault> {
+    ) -> Result<Option<T::Value>, ShapeError> {
         let Some(remaining) = self.remaining.checked_sub(1) else {
             return Ok(None);
         };
         self.remaining = remaining;
-        let item = split(&mut self.body).ok_or(TapeFault)?;
+        let item = split(&mut self.body).ok_or(ShapeError::Malformed)?;
         seed.deserialize(TextTape(item)).map(Some)
     }
 
@@ -717,17 +729,20 @@ impl<'de> de::SeqAccess<'de> for Items<'de> {
 }
 
 impl<'de> de::MapAccess<'de> for Items<'de> {
-    type Error = TapeFault;
+    type Error = ShapeError;
 
     fn next_key_seed<K: DeserializeSeed<'de>>(
         &mut self,
         seed: K,
-    ) -> Result<Option<K::Value>, TapeFault> {
+    ) -> Result<Option<K::Value>, ShapeError> {
         de::SeqAccess::next_element_seed(self, seed)
     }
 
-    fn next_value_seed<V: DeserializeSeed<'de>>(&mut self, seed: V) -> Result<V::Value, TapeFault> {
-        let value = split(&mut self.body).ok_or(TapeFault)?;
+    fn next_value_seed<V: DeserializeSeed<'de>>(
+        &mut self,
+        seed: V,
+    ) -> Result<V::Value, ShapeError> {
+        let value = split(&mut self.body).ok_or(ShapeError::Malformed)?;
         seed.deserialize(TextTape(value))
     }
 
@@ -737,26 +752,29 @@ impl<'de> de::MapAccess<'de> for Items<'de> {
 }
 
 impl<'de> de::EnumAccess<'de> for ArrayAccess<'de> {
-    type Error = TapeFault;
+    type Error = ShapeError;
     type Variant = TextTape<'de>;
 
     fn variant_seed<V: DeserializeSeed<'de>>(
         self,
         seed: V,
-    ) -> Result<(V::Value, TextTape<'de>), TapeFault> {
+    ) -> Result<(V::Value, TextTape<'de>), ShapeError> {
         let variant = seed.deserialize(BorrowedStrDeserializer::new(self.variant))?;
         Ok((variant, TextTape(self.payload)))
     }
 }
 
 impl<'de> de::VariantAccess<'de> for TextTape<'de> {
-    type Error = TapeFault;
+    type Error = ShapeError;
 
-    fn unit_variant(self) -> Result<(), TapeFault> {
-        Err(TapeFault)
+    fn unit_variant(self) -> Result<(), ShapeError> {
+        Err(ShapeError::Malformed)
     }
 
-    fn newtype_variant_seed<T: DeserializeSeed<'de>>(self, seed: T) -> Result<T::Value, TapeFault> {
+    fn newtype_variant_seed<T: DeserializeSeed<'de>>(
+        self,
+        seed: T,
+    ) -> Result<T::Value, ShapeError> {
         seed.deserialize(self)
     }
 
@@ -764,15 +782,15 @@ impl<'de> de::VariantAccess<'de> for TextTape<'de> {
         self,
         _len: usize,
         _visitor: V,
-    ) -> Result<V::Value, TapeFault> {
-        Err(TapeFault)
+    ) -> Result<V::Value, ShapeError> {
+        Err(ShapeError::Malformed)
     }
 
     fn struct_variant<V: Visitor<'de>>(
         self,
         _fields: &'static [&'static str],
         _visitor: V,
-    ) -> Result<V::Value, TapeFault> {
-        Err(TapeFault)
+    ) -> Result<V::Value, ShapeError> {
+        Err(ShapeError::Malformed)
     }
 }
