@@ -329,8 +329,9 @@ systems as today.
 
 The author read each file of each part in full, with its test modules and with the names that
 `lib.rs` exports again. A part names a part above it in six places. Five are the hub edges 1 and
-2, which step 2 removes. The sixth is a test of `frame_target.rs` that names `block_breaking`.
-That test moves to `client_local_player` in step 8.
+2, which step 2 removes. The sixth is the wire test `a_slot_from_the_server_goes_back_once` of
+`hotbar_sync.rs`. It waits for `ServerboundClientTickEnd`, which only `LocalPlayerPlugin` sends.
+That test moves to `tests/it` of `client_local_player` in step 8.
 
 ### The witness for each pair
 
@@ -463,8 +464,8 @@ A step does not copy a fixture into a test module and does not make an item publ
 The rule is the same as for `loader_tests` in step 10 of RFD 33.
 
 1. A fixture function that names only public items of a lower crate goes to a new fixtures crate
-   `tools/mcrs_minecraft_client_fixtures`. It takes the plugins of the crate under test as a
-   parameter, so it depends on no crate that uses it.
+   `tools/fixtures/mcrs_minecraft_client_session_fixtures`. It takes the plugins of the crate
+   under test as a parameter, so it depends on no crate that uses it.
 2. A test that reads only public items moves to `tests/it` of the crate that owns its system.
 3. A test that reads a private item keeps its setup in its own test module.
 
@@ -492,8 +493,8 @@ crate. The implementer stops and reports the test.
 - Steps 2 to 8 change `*client*` crates, so each needs a run of the skill `run-client`.
 
 `crates/engine/client` ends with 10 crates. `crates/data/protocol` holds 4 crates at commit
-`151dcb4f7` and ends with 5. `tools/` gets one
-crate.
+`151dcb4f7` and ends with 5. `tools/fixtures` gets two
+crates.
 
 ## Options not chosen
 
@@ -622,3 +623,22 @@ a program that installs its own block set without `ClientRegistriesPlugin`. Seco
 client tests, with `assert_next_information`. The test of `player_view` moves to `tests/it` of
 `client_session`. `Joined` and `joined` stay in `test_session.rs`. The crate is a
 dev-dependency only.
+
+2026-12-10: the lead decided the fixture of step 8 for the maintainer. The new crate
+`tools/fixtures/mcrs_minecraft_client_session_fixtures` holds the Bevy test session. It holds the
+app builder, `login`, `spawn_info` and `receive`. The builder takes the plugins as a parameter
+and adds no `LocalPlayerPlugin`. The crate depends on `client_session` and `client_fixtures`. It
+is not in `NO_BEVY_PACKAGES`. Its helpers return a `Result` and do not unwrap.
+
+2026-12-10: `client_world`, `client_local_player` and `client_player` take the new crate as a
+dev-dependency. Step 8 removes `test_session.rs` from `src/` of `client_world`. Step 8 also
+removes the copy of `login`, `spawn_info` and `receive` in the tests of `client_player`. The wire
+test of `hotbar_sync.rs` moves to `tests/it` of `client_local_player`, because it needs both
+crates and reads only public items. The other tests of `client_world` give their own list of
+plugins when they need no `LocalPlayerPlugin`.
+
+2026-12-10: the builder of the fixture also takes the bundle of the player as a parameter,
+because `client_player` takes the fixture and the fixture must not name `client_player`. The
+stone floor of the walk tests goes to the fixture. The unit tests in `src/` and the test in
+`tests/it` of `client_local_player` share it. Thus the fixture also depends on `client_column`,
+`client_column_cache` and `physics_fixtures`.
