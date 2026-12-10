@@ -937,12 +937,15 @@ fn each_error_names_the_rule_that_the_input_breaks() {
         Err(WireError::UnregisteredType)
     );
 
-    let wire_only = read_all(&unhex("01 01 01 00 3b 02 0a00"), read_wire_with_length)
-        .expect("debug stick state with a length prefix")
-        .expect("a stone");
+    let wire_only = read_all(
+        &unhex("01 01 01 00 42 10 00 00 03 61 3a 62 00 08 00 01 61 41 20 00 00 01"),
+        read_wire_with_length,
+    )
+    .expect("an inline jukebox song with a length prefix")
+    .expect("a stone");
     assert_eq!(
         write_saved(&wire_only, &IndexedNames),
-        Err(SavedError::WireValueOnly(ComponentType(59)))
+        Err(SavedError::WireValueOnly(ComponentType(66)))
     );
 }
 

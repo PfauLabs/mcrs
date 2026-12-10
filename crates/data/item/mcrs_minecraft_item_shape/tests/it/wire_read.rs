@@ -5,7 +5,8 @@ use mcrs_minecraft_item_shape::{
     Equality, Field, FieldDefault, NameLookup, NameTable, NoNames, NodeId, OutOfRange, Root,
     SHAPES, Shape, ShapeError, ShapeTable, WireRead,
 };
-use mcrs_minecraft_item_stack_fixtures::{report_names, unhex};
+use mcrs_minecraft_item_stack_fixtures::{report_names, same, unhex};
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_wire::{Decode, Encode};
@@ -62,6 +63,14 @@ const VALUE_FORM_CHANGES: &[(&str, &str)] = &[
     ("00000100ffffffff0f280001010000", "0000010000280001010000"),
 ];
 
+fn same_wire(kind: &str, written: &[u8], expected: &[u8]) -> bool {
+    if !saved_nbt(kind) {
+        return written == expected;
+    }
+    let tree = |bytes: &[u8]| NbtTag::decode(&mut &bytes[..]).ok();
+    matches!((tree(written), tree(expected)), (Some(left), Some(right)) if same(&left, &right))
+}
+
 #[test]
 fn the_wire_read_and_the_wire_write_give_the_bytes_of_each_sample() {
     let samples: SampleFile = fixture("item-component-samples.json");
@@ -78,7 +87,10 @@ fn the_wire_read_and_the_wire_write_give_the_bytes_of_each_sample() {
                     .map_or_else(|| wire.clone(), |(_, written)| unhex(written).unwrap())
             };
             let written = read(kind, &wire).and_then(|value| write(kind, &value));
-            if written.as_ref() != Ok(&expected) {
+            if !written
+                .as_ref()
+                .is_ok_and(|written| same_wire(kind, written, &expected))
+            {
                 failures.push(format!("{kind} {}: {written:02x?}", sample.wire));
             }
         }
@@ -113,15 +125,15 @@ fn a_name_that_no_table_holds_ends_the_wire_read_and_a_known_name_reads_back() {
         let kind = format!("minecraft:{}", case.kind);
         let wire = unhex(&case.wire).expect("the case is hex");
         let written = read(&kind, &wire).and_then(|value| write(&kind, &value));
-        if written.as_ref() != Ok(&wire) {
+        if !written
+            .as_ref()
+            .is_ok_and(|written| same_wire(&kind, written, &wire))
+        {
             failures.push(format!("{kind} {}: {written:02x?}", case.wire));
         }
     }
     for case in &cases.decode_errors {
         let kind = format!("minecraft:{}", case.kind);
-        if saved_nbt(&kind) {
-            continue;
-        }
         let wire = unhex(&case.wire).expect("the case is hex");
         if let Ok(value) = read(&kind, &wire) {
             failures.push(format!("{kind} {}: Ok({value:02x?})", case.wire));

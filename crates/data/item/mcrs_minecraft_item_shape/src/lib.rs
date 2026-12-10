@@ -13,6 +13,7 @@ mod shapes;
 mod tape;
 mod tape_reader;
 mod value_reader;
+mod value_split;
 mod wire_check;
 mod wire_writer;
 

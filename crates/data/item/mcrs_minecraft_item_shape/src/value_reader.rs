@@ -5,11 +5,12 @@ use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_wire::Decode;
 use mcrs_minecraft_wire::Encode;
-use mcrs_minecraft_wire::ErrorKind;
 use mcrs_minecraft_wire::VarInt;
+use serde::de::DeserializeSeed;
 
 use crate::name_lookup::NameLookup;
 use crate::name_table::NameTable;
+use crate::saved_seed::SavedSeed;
 use crate::shape::Field;
 use crate::shape::FieldDefault;
 use crate::shape::Held;
@@ -21,21 +22,17 @@ use crate::shape::Shape;
 use crate::shape::Tag;
 use crate::shape_error::ShapeError;
 use crate::tape;
-use crate::wire_writer::WireWriter;
-use crate::wire_writer::read_var_int;
+use crate::value_split::Earlier;
+use crate::value_split::ValueSplit;
+use crate::value_split::read_var_int;
+use crate::value_split::split_nbt;
 
 const BYTE_MAX: i32 = 255;
-
-#[derive(Clone, Copy)]
-pub(crate) struct Earlier {
-    pub(crate) start: usize,
-    pub(crate) end: usize,
-    pub(crate) count: i32,
-}
 
 pub(crate) struct ValueReader<'t, L> {
     nodes: &'t [Shape],
     components: &'t [Root],
+    predicates: &'t [NodeId],
     component: ComponentType,
     names: &'t L,
 }
@@ -52,12 +49,14 @@ impl<'t, L: NameLookup> ValueReader<'t, L> {
     pub(crate) fn new(
         nodes: &'t [Shape],
         components: &'t [Root],
+        predicates: &'t [NodeId],
         component: ComponentType,
         names: &'t L,
     ) -> Self {
         Self {
             nodes,
             components,
+            predicates,
             component,
             names,
         }
@@ -71,8 +70,8 @@ impl<'t, L: NameLookup> ValueReader<'t, L> {
         ShapeError::BadShape(self.component)
     }
 
-    fn writer(self) -> WireWriter<'t, L> {
-        WireWriter::new(self.nodes, self.components, self.component, self.names)
+    fn splitter(self) -> ValueSplit<'t> {
+        ValueSplit::new(self.nodes, self.components, self.predicates, self.component)
     }
 
     pub(crate) fn value(
@@ -141,7 +140,8 @@ impl<'t, L: NameLookup> ValueReader<'t, L> {
             Shape::Long | Shape::Double => self.bytes(input, 8, output),
             Shape::String { .. } | Shape::Name => self.string(input, output).map(drop),
             Shape::Text => self.text(input, output),
-            Shape::Nbt(_) | Shape::SavedNbt(_) => self.nbt(input, output),
+            Shape::Nbt(_) => self.nbt(input, output),
+            Shape::SavedNbt(item) => self.saved_nbt(*item, input, output),
             Shape::TypedNbt(table) => {
                 self.entry(*table, input, output)?;
                 self.nbt(input, output)
@@ -287,12 +287,12 @@ impl<'t, L: NameLookup> ValueReader<'t, L> {
         output: &mut Vec<u8>,
     ) -> Result<(), ShapeError> {
         let start = output.len();
-        match self.writer().defaulted_item(field) {
+        match self.splitter().defaulted_item(field) {
             Some(item) => {
                 if self.present(input)? {
                     self.value(item, input, output)?;
                 } else {
-                    self.default(fields, index, record, output)?;
+                    self.splitter().default(fields, index, record, output)?;
                 }
             }
             None => self.value(field.shape, input, output)?,
@@ -307,35 +307,7 @@ impl<'t, L: NameLookup> ValueReader<'t, L> {
                 Ok(())
             }
             (FieldDefault::Absent, _) => Err(self.bad()),
-            _ => self.default(fields, index, record, output),
-        }
-    }
-
-    pub(crate) fn default(
-        self,
-        fields: &[Field],
-        index: usize,
-        record: usize,
-        output: &mut Vec<u8>,
-    ) -> Result<(), ShapeError> {
-        match fields.get(index).map(|field| field.default) {
-            Some(FieldDefault::Constant(bytes)) => {
-                output.extend_from_slice(bytes);
-                Ok(())
-            }
-            Some(FieldDefault::Field(other)) if usize::from(other) < index => {
-                let bytes = output.get(record..).ok_or(self.bad())?;
-                let range = self
-                    .writer()
-                    .field_range(fields, usize::from(other), bytes)?;
-                let range = record.saturating_add(range.start)..record.saturating_add(range.end);
-                if output.get(range.clone()).is_none() {
-                    return Err(self.bad());
-                }
-                output.extend_from_within(range);
-                Ok(())
-            }
-            _ => Err(self.bad()),
+            _ => self.splitter().default(fields, index, record, output),
         }
     }
 
@@ -352,29 +324,13 @@ impl<'t, L: NameLookup> ValueReader<'t, L> {
                 end: element,
                 count: kept,
             };
-            if self.contains(item, earlier, output)? {
+            if self.splitter().contains(item, earlier, output)? {
                 output.truncate(element);
             } else {
                 kept = kept.saturating_add(1);
             }
         }
         self.recount(count_at, items, kept, output)
-    }
-
-    pub(crate) fn contains(
-        self,
-        item: NodeId,
-        earlier: Earlier,
-        output: &[u8],
-    ) -> Result<bool, ShapeError> {
-        let mut rest = output.get(earlier.start..earlier.end).ok_or(self.bad())?;
-        let new = output.get(earlier.end..).ok_or(self.bad())?;
-        for _ in 0..earlier.count {
-            if self.writer().split(item, &mut rest)? == new {
-                return Ok(true);
-            }
-        }
-        Ok(false)
     }
 
     fn multimap(
@@ -387,74 +343,7 @@ impl<'t, L: NameLookup> ValueReader<'t, L> {
         let count = self.var_int(input, output)?;
         let items = output.len();
         self.repeat(item, count, input, output)?;
-        self.group_all(item, key, items, output)
-    }
-
-    pub(crate) fn group_all(
-        self,
-        item: NodeId,
-        key: u8,
-        items: usize,
-        output: &mut [u8],
-    ) -> Result<(), ShapeError> {
-        let Some(Shape::Record { fields, .. }) = self.nodes.get(usize::from(item.0)) else {
-            return Err(self.bad());
-        };
-        let mut grouped = items;
-        while grouped < output.len() {
-            let end = self.group(item, fields, usize::from(key), grouped, output)?;
-            if end <= grouped {
-                return Err(self.bad());
-            }
-            grouped = end;
-        }
-        Ok(())
-    }
-
-    fn group(
-        self,
-        item: NodeId,
-        fields: &[Field],
-        key: usize,
-        first: usize,
-        output: &mut [u8],
-    ) -> Result<usize, ShapeError> {
-        let mut end = self.record_end(item, first, output)?;
-        let mut cursor = end;
-        while cursor < output.len() {
-            let next = self.record_end(item, cursor, output)?;
-            if next <= cursor {
-                return Err(self.bad());
-            }
-            let first_key = self.key_at(fields, key, first, output)?;
-            if first_key == self.key_at(fields, key, cursor, output)? {
-                output
-                    .get_mut(end..next)
-                    .ok_or(self.bad())?
-                    .rotate_right(next.saturating_sub(cursor));
-                end = end.saturating_add(next.saturating_sub(cursor));
-            }
-            cursor = next;
-        }
-        Ok(end)
-    }
-
-    fn record_end(self, item: NodeId, start: usize, output: &[u8]) -> Result<usize, ShapeError> {
-        let mut rest = output.get(start..).ok_or(self.bad())?;
-        let record = self.writer().split(item, &mut rest)?;
-        Ok(start.saturating_add(record.len()))
-    }
-
-    fn key_at<'o>(
-        self,
-        fields: &[Field],
-        key: usize,
-        start: usize,
-        output: &'o [u8],
-    ) -> Result<&'o [u8], ShapeError> {
-        let record = output.get(start..).ok_or(self.bad())?;
-        let range = self.writer().field_range(fields, key, record)?;
-        record.get(range).ok_or(self.bad())
+        self.splitter().group_all(item, key, items, output)
     }
 
     fn map(
@@ -481,9 +370,14 @@ impl<'t, L: NameLookup> ValueReader<'t, L> {
             match roots {
                 Roots::Component => self.component_value(input, output)?,
                 Roots::Predicate => {
-                    self.boolean(input, output)?;
-                    self.var_int(input, output)?;
-                    self.nbt(input, output)?;
+                    let predicate = self.boolean(input, output)?;
+                    let id = self.var_int(input, output)?;
+                    if predicate {
+                        let root = self.splitter().predicate_root(id)?;
+                        self.saved_nbt(root, input, output)?;
+                    } else {
+                        self.nbt(input, output)?;
+                    }
                 }
             }
         }
@@ -661,22 +555,41 @@ impl<'t, L: NameLookup> ValueReader<'t, L> {
     }
 
     fn text(self, input: &mut &[u8], output: &mut Vec<u8>) -> Result<(), ShapeError> {
-        let mut tag =
-            mcrs_minecraft_nbt::split_wire(input).map_err(|error| match error.kind() {
-                ErrorKind::UnexpectedEnd => ShapeError::UnexpectedEnd,
-                _ => self.bad(),
-            })?;
+        let mut tag = split_nbt(input, self.bad())?;
         let text: Text = mcrs_minecraft_nbt::without_nbt_budget(|| Text::decode(&mut tag))
             .map_err(|_| self.bad())?;
         tape::record(&text, output).map_err(|_| self.bad())
     }
 
+    fn saved_nbt(
+        self,
+        item: NodeId,
+        input: &mut &[u8],
+        output: &mut Vec<u8>,
+    ) -> Result<(), ShapeError> {
+        let mut tag = split_nbt(input, self.bad())?;
+        let seed = SavedSeed::of_node(
+            self.nodes,
+            self.components,
+            self.predicates,
+            self.component,
+            self.names,
+            item,
+            output,
+        );
+        let read = mcrs_minecraft_nbt::without_nbt_budget(|| {
+            mcrs_minecraft_nbt_serde::read_wire(&mut tag, |deserializer| {
+                Ok(seed.deserialize(deserializer))
+            })
+        });
+        match read {
+            Ok(Ok(())) if tag.is_empty() => Ok(()),
+            _ => Err(self.bad()),
+        }
+    }
+
     fn nbt(self, input: &mut &[u8], output: &mut Vec<u8>) -> Result<(), ShapeError> {
-        let tag = mcrs_minecraft_nbt::split_wire(input).map_err(|error| match error.kind() {
-            ErrorKind::UnexpectedEnd => ShapeError::UnexpectedEnd,
-            _ => self.bad(),
-        })?;
-        output.extend_from_slice(tag);
+        output.extend_from_slice(split_nbt(input, self.bad())?);
         Ok(())
     }
 }

@@ -12,7 +12,6 @@ use crate::shape::WireRead;
 use crate::shape_error::ShapeError;
 use crate::value_reader::ValueReader;
 use crate::wire_check::WireCheck;
-use crate::wire_writer::WireSink;
 use crate::wire_writer::WireWriter;
 
 #[derive(Clone, Copy, Debug)]
@@ -94,11 +93,14 @@ impl<'t> ShapeTable<'t> {
             .try_reserve(checked.len())
             .map_err(|_| ShapeError::Malformed)?;
         let start = value.len();
-        let read = ValueReader::new(self.nodes, self.components, component, names).value(
-            root.node,
-            &mut checked,
-            value,
-        );
+        let read = ValueReader::new(
+            self.nodes,
+            self.components,
+            self.predicates,
+            component,
+            names,
+        )
+        .value(root.node, &mut checked, value);
         match read {
             Ok(()) if checked.is_empty() => Ok(()),
             Ok(()) => {
@@ -126,11 +128,14 @@ impl<'t> ShapeTable<'t> {
         }
         let start = output.len();
         let mut input = value;
-        let written = WireWriter::new(self.nodes, self.components, component, names).value(
-            root.node,
-            &mut input,
-            &mut WireSink::Bytes(output),
-        );
+        let written = WireWriter::new(
+            self.nodes,
+            self.components,
+            self.predicates,
+            component,
+            names,
+        )
+        .value(root.node, &mut input, output);
         match written {
             Ok(()) if input.is_empty() => Ok(()),
             Ok(()) => {
@@ -151,7 +156,14 @@ impl<'t> ShapeTable<'t> {
         value: &'a [u8],
         names: &'a L,
     ) -> Option<Saved<'a, L>> {
-        Saved::new(self.nodes, self.components, component, value, names)
+        Saved::new(
+            self.nodes,
+            self.components,
+            self.predicates,
+            component,
+            value,
+            names,
+        )
     }
 
     #[must_use]
@@ -161,7 +173,14 @@ impl<'t> ShapeTable<'t> {
         names: &'a L,
         output: &'a mut Vec<u8>,
     ) -> Option<SavedSeed<'a, L>> {
-        SavedSeed::new(self.nodes, self.components, component, names, output)
+        SavedSeed::new(
+            self.nodes,
+            self.components,
+            self.predicates,
+            component,
+            names,
+            output,
+        )
     }
 
     fn root(&self, component: ComponentType) -> Result<&'t Root, ShapeError> {

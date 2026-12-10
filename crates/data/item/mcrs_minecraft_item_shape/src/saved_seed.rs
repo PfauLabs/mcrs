@@ -32,6 +32,7 @@ use crate::shape::InlineForm;
 use crate::shape::IntForm;
 use crate::shape::NbtForm;
 use crate::shape::NodeId;
+use crate::shape::Number;
 use crate::shape::Root;
 use crate::shape::Roots;
 use crate::shape::Shape;
@@ -39,10 +40,9 @@ use crate::shape::Single;
 use crate::shape::Tag;
 use crate::shape_error::ShapeError;
 use crate::tape;
-use crate::value_reader::Earlier;
-use crate::value_reader::ValueReader;
-use crate::wire_writer::WireWriter;
-use crate::wire_writer::read_var_int;
+use crate::value_split::Earlier;
+use crate::value_split::ValueSplit;
+use crate::value_split::read_var_int;
 
 const ID: &str = "id";
 const COUNT: &str = "count";
@@ -55,6 +55,8 @@ const MAX_COUNT: i32 = 99;
 const VALUE: u8 = 0;
 const REMOVAL: u8 = 1;
 const SLOT_SIZE: usize = 4;
+const MIN: &str = "min";
+const MAX: &str = "max";
 
 pub struct SavedSeed<'a, L> {
     seed: NodeSeed<'a, 'a, L>,
@@ -64,6 +66,7 @@ impl<'a, L: NameLookup> SavedSeed<'a, L> {
     pub(crate) fn new(
         nodes: &'a [Shape],
         components: &'a [Root],
+        predicates: &'a [NodeId],
         component: ComponentType,
         names: &'a L,
         output: &'a mut Vec<u8>,
@@ -73,25 +76,38 @@ impl<'a, L: NameLookup> SavedSeed<'a, L> {
             return None;
         }
         let node = components.get(index)?.node;
-        if matches!(
-            nodes.get(usize::from(node.0)),
-            None | Some(Shape::SavedNbt(_))
-        ) {
-            return None;
-        }
+        let node = match nodes.get(usize::from(node.0))? {
+            Shape::SavedNbt(item) => *item,
+            _ => node,
+        };
+        Some(Self::of_node(
+            nodes, components, predicates, component, names, node, output,
+        ))
+    }
+
+    pub(crate) fn of_node(
+        nodes: &'a [Shape],
+        components: &'a [Root],
+        predicates: &'a [NodeId],
+        component: ComponentType,
+        names: &'a L,
+        node: NodeId,
+        output: &'a mut Vec<u8>,
+    ) -> Self {
         let reader = SavedReader {
             nodes,
             components,
+            predicates,
             component,
             names,
         };
-        Some(Self {
+        Self {
             seed: NodeSeed {
                 reader,
                 node,
                 out: output,
             },
-        })
+        }
     }
 }
 
@@ -116,6 +132,7 @@ fn fail<E: de::Error>(error: ShapeError) -> E {
 struct SavedReader<'t, L> {
     nodes: &'t [Shape],
     components: &'t [Root],
+    predicates: &'t [NodeId],
     component: ComponentType,
     names: &'t L,
 }
@@ -256,6 +273,13 @@ enum StackKey {
 }
 
 #[derive(Clone, Copy)]
+enum BoundKey {
+    Min,
+    Max,
+    Other,
+}
+
+#[derive(Clone, Copy)]
 enum SlotKey {
     Slot,
     Item,
@@ -280,12 +304,8 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
         self.nodes.get(usize::from(node.0)).ok_or(self.bad())
     }
 
-    fn writer(self) -> WireWriter<'t, L> {
-        WireWriter::new(self.nodes, self.components, self.component, self.names)
-    }
-
-    fn values(self) -> ValueReader<'t, L> {
-        ValueReader::new(self.nodes, self.components, self.component, self.names)
+    fn splitter(self) -> ValueSplit<'t> {
+        ValueSplit::new(self.nodes, self.components, self.predicates, self.component)
     }
 
     fn seed<'o>(self, node: NodeId, out: &'o mut Vec<u8>) -> NodeSeed<'t, 'o, L> {
@@ -402,12 +422,73 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
                 out.extend(float.to_be_bytes());
             }
             Shape::Double => out.extend(scalar.double().ok_or(bad)?.to_be_bytes()),
+            Shape::Bounds(number) => self.bounds(*number, Some(scalar), Some(scalar), out)?,
             Shape::String { max, chars } => {
                 self.string(scalar.text().ok_or(bad)?, *max, *chars, out)?;
             }
             _ => return self.named(shape, scalar, out),
         }
         Ok(())
+    }
+
+    fn bounds(
+        self,
+        number: Number,
+        min: Option<Scalar<'_>>,
+        max: Option<Scalar<'_>>,
+        out: &mut Vec<u8>,
+    ) -> Result<(), ShapeError> {
+        let min = self.bound(number, min, out)?;
+        let max = self.bound(number, max, out)?;
+        match (min, max) {
+            (Some(min), Some(max)) if min > max => Err(self.bad()),
+            _ => Ok(()),
+        }
+    }
+
+    fn bound(
+        self,
+        number: Number,
+        scalar: Option<Scalar<'_>>,
+        out: &mut Vec<u8>,
+    ) -> Result<Option<f64>, ShapeError> {
+        let Some(scalar) = scalar else {
+            out.push(0);
+            return Ok(None);
+        };
+        out.push(1);
+        match number {
+            Number::Int => {
+                let int = scalar.int().ok_or(self.bad())?;
+                self.var_int(int, out)?;
+                Ok(Some(f64::from(int)))
+            }
+            Number::Double => {
+                let double = scalar.double().ok_or(self.bad())?;
+                out.extend(double.to_be_bytes());
+                Ok(Some(double))
+            }
+        }
+    }
+
+    fn bounds_map<'de, A: MapAccess<'de>>(
+        self,
+        number: Number,
+        mut map: A,
+        out: &mut Vec<u8>,
+    ) -> Result<(), A::Error> {
+        let mut min = None;
+        let mut max = None;
+        while let Some(key) = map.next_key_seed(StrSeed(|name: &str| Ok(bound_key(name))))? {
+            match key {
+                BoundKey::Min => min = Some(map.next_value_seed(NumberSeed)?),
+                BoundKey::Max => max = Some(map.next_value_seed(NumberSeed)?),
+                BoundKey::Other => {
+                    map.next_value::<IgnoredAny>()?;
+                }
+            }
+        }
+        self.bounds(number, min, max, out).map_err(fail)
     }
 
     fn named(
@@ -582,7 +663,7 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
                 let start = out.len();
                 let count = self.items(*item, &mut seq, out)?;
                 self.check_count(count, 0, *max).map_err(fail)?;
-                self.values()
+                self.splitter()
                     .group_all(*item, *key, start, out)
                     .and_then(|()| self.prefix(start, count, out))
                     .map_err(fail)
@@ -732,7 +813,7 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
                 end: element,
                 count: kept,
             };
-            if self.values().contains(item, earlier, out).map_err(fail)? {
+            if self.splitter().contains(item, earlier, out).map_err(fail)? {
                 out.truncate(element);
             } else {
                 kept = kept.saturating_add(1);
@@ -788,6 +869,7 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
                 self.map(*inline, map, out)
             }
             Shape::Stack => self.stack(map, out),
+            Shape::Bounds(number) => self.bounds_map(*number, map, out),
             _ => Err(fail(self.bad())),
         }
     }
@@ -985,7 +1067,7 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
         let field = *case.fields.get(index).ok_or(bad)?;
         let start = at.saturating_add(2);
         let mut rest = out.get(start..).ok_or(bad)?;
-        let value = self.writer().split(self.value_node(&field), &mut rest)?;
+        let value = self.splitter().split(self.value_node(&field), &mut rest)?;
         Ok((field, start..start.saturating_add(value.len())))
     }
 
@@ -1052,7 +1134,7 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
                 (FieldDefault::Absent, Shape::Optional(_)) => out.push(0),
                 (FieldDefault::Absent, _) => return Err(self.bad()),
                 (FieldDefault::Constant(_) | FieldDefault::Field(_), _) => {
-                    self.values().default(case.fields, index, record, out)?;
+                    self.splitter().default(case.fields, index, record, out)?;
                 }
             }
         }
@@ -1185,9 +1267,15 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
                 }
                 Keyed::Predicate(predicate, id) => {
                     out.push(u8::from(predicate));
-                    self.var_int(i32::from(id), out).map_err(fail)?;
-                    let tag: NbtTag = map.next_value()?;
-                    self.encode(&tag, out).map_err(fail)?;
+                    let id = i32::from(id);
+                    self.var_int(id, out).map_err(fail)?;
+                    if predicate {
+                        let root = self.splitter().predicate_root(id).map_err(fail)?;
+                        map.next_value_seed(self.seed(root, out))?;
+                    } else {
+                        let tag: NbtTag = map.next_value()?;
+                        self.encode(&tag, out).map_err(fail)?;
+                    }
                 }
             }
             count = count.saturating_add(1);
@@ -1284,7 +1372,7 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
                 .get(usize::from(component.0))
                 .ok_or(bad)?
                 .node;
-            self.of(component).writer().split(root, &mut rest)?;
+            self.of(component).splitter().split(root, &mut rest)?;
         }
         Ok(PatchEntry {
             marker,
@@ -1404,7 +1492,7 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
         let slot = out.get(at..start).ok_or(bad)?;
         let slot = i32::from_be_bytes(slot.try_into().map_err(|_| bad)?);
         let mut rest = out.get(start..).ok_or(bad)?;
-        let stack = self.writer().split_stack(&mut rest)?;
+        let stack = self.splitter().split_stack(&mut rest)?;
         Ok((slot, start..start.saturating_add(stack.len())))
     }
 
@@ -1534,6 +1622,14 @@ fn stack_key(name: &str) -> StackKey {
     }
 }
 
+fn bound_key(name: &str) -> BoundKey {
+    match name {
+        MIN => BoundKey::Min,
+        MAX => BoundKey::Max,
+        _ => BoundKey::Other,
+    }
+}
+
 fn slot_key(name: &str) -> SlotKey {
     match name {
         SLOT => SlotKey::Slot,
@@ -1567,7 +1663,7 @@ impl<'de, L: NameLookup> DeserializeSeed<'de> for NodeSeed<'_, '_, L> {
                 let tag = <NbtTag as Deserialize>::deserialize(deserializer)?;
                 reader.typed_nbt(*table, tag, out).map_err(fail)
             }
-            Shape::Bounds(_) | Shape::SavedNbt(_) => Err(fail(reader.bad())),
+            Shape::SavedNbt(item) => reader.seed(*item, out).deserialize(deserializer),
             _ => deserializer.deserialize_any(NodeVisitor { reader, node, out }),
         }
     }

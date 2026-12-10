@@ -37,16 +37,11 @@ use crate::common::unhex;
 
 const VALUE_LEVEL: u32 = 3;
 const STONE: &str = "minecraft:stone";
-const NO_SAVED_FORM: [&str; 7] = [
+const NO_SAVED_FORM: [&str; 3] = [
     "minecraft:additional_trade_cost",
     "minecraft:creative_slot_lock",
-    "minecraft:debug_stick_state",
-    "minecraft:intangible_projectile",
-    "minecraft:lock",
     "minecraft:map_post_processing",
-    "minecraft:recipes",
 ];
-const SAVED_BY_TYPE: [&str; 2] = ["minecraft:container_loot", "minecraft:map_decorations"];
 
 #[derive(Deserialize)]
 struct SampleFile {
@@ -258,13 +253,6 @@ fn the_walk_and_the_typed_writer_give_the_same_saved_form_and_hash() {
         let mut typed = stone();
         typed.put_entry(PatchEntry::Value(builtin));
         let bytes = value_bytes(&typed, component);
-        if SHAPES.saved(component, &bytes, names()).is_none() {
-            assert!(
-                SAVED_BY_TYPE.contains(&name.as_str()),
-                "only a type with a saved NBT root has no walk: {name}"
-            );
-            continue;
-        }
         let walked = shaped_stack(component, bytes);
         let label = format!("{source} {name}");
         let typed_nbt = saved_value(&typed, &name);

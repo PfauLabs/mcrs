@@ -24,6 +24,7 @@ use crate::shape::Held;
 use crate::shape::InlineForm;
 use crate::shape::NbtForm;
 use crate::shape::NodeId;
+use crate::shape::Number;
 use crate::shape::Root;
 use crate::shape::Roots;
 use crate::shape::Shape;
@@ -33,14 +34,17 @@ use crate::shape::Write;
 use crate::shape_error::ShapeError;
 use crate::tape::Tape;
 use crate::tape_reader::TapeReader;
-use crate::wire_writer::WireWriter;
-use crate::wire_writer::read_var_int;
+use crate::value_split::ValueSplit;
+use crate::value_split::read_var_int;
+use crate::value_split::split_nbt;
 
 const ID: &str = "id";
 const COUNT: &str = "count";
 const COMPONENTS: &str = "components";
 const SLOT: &str = "slot";
 const ITEM: &str = "item";
+const MIN: &str = "min";
+const MAX: &str = "max";
 const TAG_MARKER: &str = "#";
 const REMOVAL_MARKER: &str = "!";
 const NO_SAVED_FORM: &str = "the value has no saved form";
@@ -53,6 +57,7 @@ impl<'a, L: NameLookup> Saved<'a, L> {
     pub(crate) fn new(
         nodes: &'a [Shape],
         components: &'a [Root],
+        predicates: &'a [NodeId],
         component: ComponentType,
         bytes: &'a [u8],
         names: &'a L,
@@ -62,24 +67,37 @@ impl<'a, L: NameLookup> Saved<'a, L> {
             return None;
         }
         let node = components.get(index)?.node;
-        if matches!(
-            nodes.get(usize::from(node.0)),
-            None | Some(Shape::SavedNbt(_))
-        ) {
-            return None;
-        }
+        let node = match nodes.get(usize::from(node.0))? {
+            Shape::SavedNbt(item) => *item,
+            _ => node,
+        };
+        Some(Self::of_node(
+            nodes, components, predicates, component, names, node, bytes,
+        ))
+    }
+
+    pub(crate) fn of_node(
+        nodes: &'a [Shape],
+        components: &'a [Root],
+        predicates: &'a [NodeId],
+        component: ComponentType,
+        names: &'a L,
+        node: NodeId,
+        bytes: &'a [u8],
+    ) -> Self {
         let walk = Walk {
             nodes,
             components,
+            predicates,
             component,
             names,
         };
-        Some(Self {
+        Self {
             value: Value {
                 walk,
                 at: At::Node { node, bytes },
             },
-        })
+        }
     }
 }
 
@@ -92,6 +110,7 @@ impl<L: NameLookup> Serialize for Saved<'_, L> {
 struct Walk<'a, L> {
     nodes: &'a [Shape],
     components: &'a [Root],
+    predicates: &'a [NodeId],
     component: ComponentType,
     names: &'a L,
 }
@@ -105,8 +124,8 @@ impl<L> Clone for Walk<'_, L> {
 impl<L> Copy for Walk<'_, L> {}
 
 impl<'a, L: NameLookup> Walk<'a, L> {
-    fn writer(self) -> WireWriter<'a, L> {
-        WireWriter::new(self.nodes, self.components, self.component, self.names)
+    fn splitter(self) -> ValueSplit<'a> {
+        ValueSplit::new(self.nodes, self.components, self.predicates, self.component)
     }
 
     fn bad(self) -> ShapeError {
@@ -118,7 +137,7 @@ impl<'a, L: NameLookup> Walk<'a, L> {
     }
 
     fn split(self, node: NodeId, input: &mut &'a [u8]) -> Result<&'a [u8], ShapeError> {
-        self.writer().split(node, input)
+        self.splitter().split(node, input)
     }
 
     fn var_int(self, input: &mut &[u8]) -> Result<i32, ShapeError> {
@@ -137,6 +156,17 @@ impl<'a, L: NameLookup> Walk<'a, L> {
             1 => Ok(true),
             _ => Err(self.bad()),
         }
+    }
+
+    fn bound(self, number: Number, input: &mut &[u8]) -> Result<Option<Bound>, ShapeError> {
+        if !self.boolean(input)? {
+            return Ok(None);
+        }
+        let bound = match number {
+            Number::Int => Bound::Int(self.var_int(input)?),
+            Number::Double => Bound::Double(f64::from_be_bytes(self.fixed(input)?)),
+        };
+        Ok(Some(bound))
     }
 
     fn fixed<const N: usize>(self, input: &mut &[u8]) -> Result<[u8; N], ShapeError> {
@@ -215,7 +245,7 @@ impl<'a, L: NameLookup> Walk<'a, L> {
             FieldDefault::Constant(bytes) => bytes,
             FieldDefault::Field(other) => {
                 let range = self
-                    .writer()
+                    .splitter()
                     .field_range(fields, usize::from(other), record)?;
                 record.get(range).ok_or(self.bad())?
             }
@@ -302,6 +332,21 @@ enum At<'a> {
     Stack(Stack<'a>),
     Components(Stack<'a>),
     Slot { slot: i32, item: Stack<'a> },
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Bound {
+    Int(i32),
+    Double(f64),
+}
+
+impl Serialize for Bound {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match self {
+            Self::Int(int) => serializer.serialize_i32(*int),
+            Self::Double(double) => serializer.serialize_f64(*double),
+        }
+    }
 }
 
 struct Value<'a, L> {
@@ -434,6 +479,24 @@ impl<'a, L: NameLookup> Value<'a, L> {
                 }
                 self.rest(*item, input).serialize(serializer)
             }
+            Shape::SavedNbt(item) => self.rest(*item, bytes).serialize(serializer),
+            Shape::Bounds(number) => {
+                let min = walk.bound(*number, input).map_err(S::Error::custom)?;
+                let max = walk.bound(*number, input).map_err(S::Error::custom)?;
+                match (min, max) {
+                    (Some(min), Some(max)) if min == max => min.serialize(serializer),
+                    _ => {
+                        let mut map = serializer.serialize_map(None)?;
+                        if let Some(min) = min {
+                            map.serialize_entry(MIN, &min)?;
+                        }
+                        if let Some(max) = max {
+                            map.serialize_entry(MAX, &max)?;
+                        }
+                        map.end()
+                    }
+                }
+            }
             _ => self.compound(shape, input, serializer),
         }
     }
@@ -545,7 +608,7 @@ impl<'a, L: NameLookup> Value<'a, L> {
         let walk = self.walk;
         let mut rest = record;
         for (index, field) in fields.iter().enumerate() {
-            let node = walk.writer().defaulted_item(field).unwrap_or(field.shape);
+            let node = walk.splitter().value_node(field);
             let bytes = walk.split(node, &mut rest).map_err(M::Error::custom)?;
             if !walk
                 .omits(fields, index, node, bytes, record)
@@ -613,9 +676,14 @@ impl<'a, L: NameLookup> Value<'a, L> {
                             .map(|kind| kind.as_static_str())
                     };
                     let key = key.ok_or_else(|| S::Error::custom(walk.bad()))?;
-                    let value = mcrs_minecraft_nbt::split_wire(input)
-                        .map_err(|_| S::Error::custom(walk.bad()))?;
-                    map.serialize_entry(key, &NetworkNbt(value))?;
+                    if predicate {
+                        let root = walk.splitter().predicate_root(raw);
+                        let value = self.next(root.map_err(S::Error::custom)?, input);
+                        map.serialize_entry(key, &value.map_err(S::Error::custom)?)?;
+                    } else {
+                        let value = split_nbt(input, walk.bad()).map_err(S::Error::custom)?;
+                        map.serialize_entry(key, &NetworkNbt(value))?;
+                    }
                 }
             }
         }
