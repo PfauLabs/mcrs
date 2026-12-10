@@ -5,8 +5,7 @@ use mcrs_minecraft_registries::{Named, Refs, Registries, Resolve, Resolved};
 use serde::{Deserialize, Deserializer};
 
 use crate::baked_fluid_predicate::{BakedFluidPredicate, FluidStates};
-use crate::id_bits::id_bits;
-use crate::predicate_issue::PredicateIssue;
+use crate::location_issue::LocationIssue;
 
 #[derive(Clone, Debug, PartialEq, Resolve)]
 pub struct FluidPredicate<M: Refs = Resolved> {
@@ -33,11 +32,15 @@ impl FluidPredicate {
     pub(crate) fn bake(
         &self,
         registries: &Registries,
-    ) -> Result<BakedFluidPredicate, PredicateIssue> {
+    ) -> Result<BakedFluidPredicate, LocationIssue> {
         let fluids = self
             .fluids
             .as_ref()
-            .map(|set| id_bits(set, registries, PredicateIssue::UnloadedFluidTags))
+            .map(|set| {
+                set.members(registries.tags())
+                    .map(|ids| ids.iter().map(|id| id.index()).collect())
+                    .ok_or(LocationIssue::UnloadedFluidTags)
+            })
             .transpose()?;
         let states = self
             .state

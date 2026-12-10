@@ -172,4 +172,11 @@ impl<R> IdSet<R> {
         };
         tag.into_iter().flatten().chain(list.into_iter().flatten())
     }
+
+    pub fn members(&self, tags: Option<Tags<R>>) -> Option<Vec<Id<R>>> {
+        match self {
+            IdSet::List(ids) => Some(ids.to_vec()),
+            IdSet::Tag(tag) => Some(tags?.members(*tag).collect()),
+        }
+    }
 }

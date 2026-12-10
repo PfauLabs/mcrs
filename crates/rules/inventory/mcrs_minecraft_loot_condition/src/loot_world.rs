@@ -1,6 +1,7 @@
 use mcrs_minecraft_environment_key::registry_keys::WorldClock;
+use mcrs_minecraft_location_predicate::{BlockHost, LocationView};
 use mcrs_minecraft_nbt_path::NbtPath;
-use mcrs_minecraft_predicate::{BlockHost, EntityView, LocationView};
+use mcrs_minecraft_predicate::EntityView;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource_id::Id;
 

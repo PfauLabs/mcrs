@@ -2,7 +2,6 @@ use fixedbitset::FixedBitSet;
 use mcrs_minecraft_item_component::Enchantments;
 use mcrs_minecraft_registries::Registries;
 
-use crate::id_bits::id_bits;
 use crate::predicate_issue::PredicateIssue;
 use mcrs_minecraft_item::component::common::MinMaxBounds;
 use mcrs_minecraft_item::component::predicate::EnchantmentPredicate;
@@ -22,7 +21,11 @@ impl BakedEnchantmentPredicate {
             enchantments: predicate
                 .enchantments
                 .as_ref()
-                .map(|set| id_bits(set, registries, PredicateIssue::UnloadedEnchantmentTags))
+                .map(|set| {
+                    set.members(registries.tags())
+                        .map(|ids| ids.iter().map(|id| id.index()).collect())
+                        .ok_or(PredicateIssue::UnloadedEnchantmentTags)
+                })
                 .transpose()?,
             levels: predicate.levels,
         })

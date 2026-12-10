@@ -1,5 +1,6 @@
 use std::sync::LazyLock;
 
+use mcrs_minecraft_location_predicate::BlockHost;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot_condition::{
     ConditionEvaluation, ContextParam, FloatProvider, IntProvider, LootContext, LootInputs,
@@ -9,7 +10,7 @@ use mcrs_minecraft_loot_condition_bake::{
     ConditionBaker, ConditionProblem, FloatProviderFile, IntProviderFile, MemberKind, NamedIssue,
     Reported, add_loot_conditions, bake_named_entries,
 };
-use mcrs_minecraft_predicate::{BlockHost, PredicateScratch};
+use mcrs_minecraft_predicate::PredicateScratch;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
 use mcrs_minecraft_registries::Registries;

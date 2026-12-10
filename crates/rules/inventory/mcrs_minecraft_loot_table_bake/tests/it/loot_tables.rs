@@ -1,12 +1,12 @@
 use std::sync::LazyLock;
 
+use mcrs_minecraft_location_predicate::BlockHost;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot_condition::{ContextParam, LootContext, ParamNotAllowed};
 use mcrs_minecraft_loot_table::{LootScratch, LootTables, RollError};
 use mcrs_minecraft_loot_table_bake::{
     LootIssue, LootProblem, LootTableFile, add_loot_tables, bake_loot_tables,
 };
-use mcrs_minecraft_predicate::BlockHost;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
 use mcrs_minecraft_registries::Registries;

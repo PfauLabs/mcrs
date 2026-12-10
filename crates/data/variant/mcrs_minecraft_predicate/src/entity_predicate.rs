@@ -19,16 +19,15 @@ use serde::de::{Error as _, MapAccess, Visitor};
 use serde::{Deserialize, Deserializer};
 
 use crate::baked_entity_predicate::{BakedEntityPredicate, DeferredTest, LivingTest};
-use crate::baked_location_predicate::BakedLocationPredicate;
 use crate::distance_predicate::DistancePredicate;
 use crate::entity_flags_predicate::EntityFlagsPredicate;
 use crate::entity_tags_predicate::EntityTagsPredicate;
 use crate::equipment_predicate::EquipmentPredicate;
-use crate::id_bits::id_bits;
-use crate::location_predicate::LocationPredicate;
 use crate::movement_predicate::MovementPredicate;
 use crate::predicate_issue::PredicateIssue;
 use crate::slots_predicate::SlotsPredicate;
+use mcrs_minecraft_location_predicate::BakedLocationPredicate;
+use mcrs_minecraft_location_predicate::LocationPredicate;
 use mcrs_minecraft_predicate_key::custom_stat_keys::CustomStat;
 use mcrs_minecraft_predicate_key::entity_sub_predicate_type_keys::EntitySubPredicateType;
 use mcrs_minecraft_predicate_key::stat_type_keys::StatType;
@@ -219,7 +218,11 @@ impl EntityPredicate {
         let mut entity_type = self
             .entity_type
             .as_ref()
-            .map(|set| id_bits(set, registries, PredicateIssue::UnloadedEntityTypeTags))
+            .map(|set| {
+                set.members(registries.tags())
+                    .map(|ids| ids.iter().map(|id| id.index()).collect::<FixedBitSet>())
+                    .ok_or(PredicateIssue::UnloadedEntityTypeTags)
+            })
             .transpose()?;
         let mut deferred = if self
             .components

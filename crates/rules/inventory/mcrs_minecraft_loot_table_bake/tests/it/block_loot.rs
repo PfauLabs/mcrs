@@ -1,10 +1,10 @@
 use std::collections::BTreeMap;
 
 use mcrs_minecraft_item_stack::ItemStack;
+use mcrs_minecraft_location_predicate::BlockHost;
 use mcrs_minecraft_loot_condition_bake::ConditionProblem;
 use mcrs_minecraft_loot_table::LootScratch;
 use mcrs_minecraft_loot_table_bake::{LootProblem, add_loot_tables, bake_loot_tables};
-use mcrs_minecraft_predicate::BlockHost;
 use mcrs_minecraft_registry_fixtures::{
     load_registries, test_additions, test_item_table, test_packs,
 };

@@ -7,9 +7,10 @@ use mcrs_minecraft_enchantment::level_based_value::{DispatchedLevelBasedValue, L
 use mcrs_minecraft_environment_attribute::{AttributeType, AttributeValue, default_value, info};
 use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute;
 use mcrs_minecraft_item::component::predicate::{BlockPredicate, ItemPredicate};
+use mcrs_minecraft_location_predicate::LocationPredicate;
 use mcrs_minecraft_loot_condition::{AttributeCheck, EnvironmentNumber, EnvironmentRead};
 use mcrs_minecraft_nbt_path::NbtPath;
-use mcrs_minecraft_predicate::{DamageSourcePredicate, EntityPredicate, LocationPredicate};
+use mcrs_minecraft_predicate::{DamageSourcePredicate, EntityPredicate};
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use serde::de::{Error, MapAccess, Visitor};

@@ -6,16 +6,17 @@ use mcrs_minecraft_block::definition::FluidState;
 use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_item::component::equippable::EquipmentSlot;
 use mcrs_minecraft_item_component::Enchantments;
+use mcrs_minecraft_location_predicate::{BakedLocationPredicate, LocationPredicate};
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_predicate::ItemSubject;
 use mcrs_minecraft_predicate::{
-    ActiveEffect, BakedLocationPredicate, DamageEvent, DamagePredicate, DamageSource,
-    EntityPredicate, LocationPredicate, PredicateScratch,
+    ActiveEffect, DamageEvent, DamagePredicate, DamageSource, EntityPredicate, PredicateScratch,
 };
 use mcrs_minecraft_registries::Resolve;
+use mcrs_minecraft_registry_fixtures::{block_state, corpus, registry_id, test_registries};
 use mcrs_voxel::BlockPos;
 
-use crate::crowd::{Crowd, Held, Mob, Worn, tables};
-use crate::grid::{Grid, definitions, id, registries, smoke, state};
+use crate::crowd::{Crowd, Held, Mob, Worn, smoke, tables};
 use crate::item_predicate::TABLE;
 use crate::item_predicate::bake;
 use crate::item_predicate::enchantment;
@@ -77,29 +78,29 @@ fn a_match_that_reads_no_block_entity_data_allocates_nothing_after_warm_up() {
         "light": {"light": {"min": 10}}
     }"#;
     let named = serde_json::from_str(json).unwrap();
-    let predicate = LocationPredicate::resolve(named, registries()).unwrap();
-    let predicate = BakedLocationPredicate::bake(&predicate, registries(), definitions()).unwrap();
-    let world = Grid {
+    let predicate = LocationPredicate::resolve(named, test_registries()).unwrap();
+    let predicate = BakedLocationPredicate::bake(&predicate, test_registries(), corpus()).unwrap();
+    let world = Crowd {
         blocks: vec![(
             BlockPos::new(0, 64, 0),
-            state("minecraft:campfire", &[("lit", "true")]),
+            block_state("minecraft:campfire", &[("lit", "true")]),
         )],
         fluid: Some(FluidState::source_of(Fluid::Water.id())),
         block_light: Some(12),
         sky_light: Some(0),
         sky_light_level: Some(15.0),
-        ..Grid::default()
+        ..Crowd::default()
     };
     let at = DVec3::new(0.5, 64.5, 0.5);
     let smoke = smoke();
-    let mut scratch = PredicateScratch::default();
+    let mut block_entity = NbtCompound::default();
     assert!(
-        predicate.matches(&world, at, smoke, &mut scratch),
+        predicate.matches(&world, at, smoke, &mut block_entity),
         "the world meets each test"
     );
 
     let (passes, allocations) =
-        allocations_during(|| predicate.matches(&world, at, smoke, &mut scratch));
+        allocations_during(|| predicate.matches(&world, at, smoke, &mut block_entity));
 
     assert!(passes, "the world meets each test");
     assert_eq!(allocations, 0, "a match allocated after warm-up");
@@ -150,9 +151,9 @@ fn an_entity_match_that_reads_no_saved_data_allocates_nothing_after_warm_up() {
         "slots": {"inventory.*": {"items": "#minecraft:swords"}}
     }"##;
     let named = serde_json::from_str(json).unwrap();
-    let predicate = EntityPredicate::resolve(named, registries())
+    let predicate = EntityPredicate::resolve(named, test_registries())
         .unwrap()
-        .bake(registries(), definitions(), &*TABLE)
+        .bake(test_registries(), corpus(), &*TABLE)
         .unwrap();
     let speed = ActiveEffect {
         amplifier: 1,
@@ -161,11 +162,13 @@ fn an_entity_match_that_reads_no_saved_data_allocates_nothing_after_warm_up() {
         visible: true,
     };
     let world = Crowd {
-        grid: Grid::default(),
         mobs: vec![
             Mob {
                 living: Some(true),
-                effects: vec![(id("minecraft:mob_effect", "minecraft:speed"), speed)],
+                effects: vec![(
+                    registry_id("minecraft:mob_effect", "minecraft:speed"),
+                    speed,
+                )],
                 tags: Some(vec!["blue".to_owned()]),
                 vehicle: Some(1),
                 passengers: Some(vec![2]),
@@ -186,7 +189,7 @@ fn an_entity_match_that_reads_no_saved_data_allocates_nothing_after_warm_up() {
                 ..Mob::default()
             },
             Mob {
-                entity_type: Some(id("minecraft:entity_type", "minecraft:pig")),
+                entity_type: Some(registry_id("minecraft:entity_type", "minecraft:pig")),
                 ..Mob::default()
             },
             Mob {
@@ -194,6 +197,7 @@ fn an_entity_match_that_reads_no_saved_data_allocates_nothing_after_warm_up() {
                 ..Mob::default()
             },
         ],
+        ..Crowd::default()
     };
     let mut scratch = PredicateScratch::default();
     assert!(
@@ -216,14 +220,14 @@ fn an_entity_match_that_reads_no_saved_data_allocates_nothing_after_warm_up() {
         }
     }"##;
     let named = serde_json::from_str(json).unwrap();
-    let damage = DamagePredicate::resolve(named, registries())
+    let damage = DamagePredicate::resolve(named, test_registries())
         .unwrap()
-        .bake(registries(), definitions(), &*TABLE)
+        .bake(test_registries(), corpus(), &*TABLE)
         .unwrap();
     let event = DamageEvent {
         player: 2,
         source: DamageSource {
-            damage_type: id("minecraft:damage_type", "minecraft:mob_attack"),
+            damage_type: registry_id("minecraft:damage_type", "minecraft:mob_attack"),
             direct_entity: Some(0),
             causing_entity: Some(0),
         },

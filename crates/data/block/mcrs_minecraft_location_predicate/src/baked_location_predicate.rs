@@ -2,6 +2,7 @@ use fixedbitset::FixedBitSet;
 use glam::DVec3;
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_worldgen_key::registry_keys::Structure;
@@ -9,12 +10,10 @@ use mcrs_voxel::BlockPos;
 
 use crate::baked_block_predicate::BakedBlockPredicate;
 use crate::baked_fluid_predicate::BakedFluidPredicate;
-use crate::id_bits::{id_bits, members};
 use crate::light_predicate::LightPredicate;
+use crate::location_issue::LocationIssue;
 use crate::location_predicate::{LocationPredicate, PositionBounds};
 use crate::location_view::LocationView;
-use crate::predicate_issue::PredicateIssue;
-use crate::predicate_scratch::PredicateScratch;
 use crate::smoke_table::SmokeTable;
 
 const FULL_SKY_LIGHT: u8 = 15;
@@ -44,18 +43,23 @@ impl BakedLocationPredicate {
         predicate: &LocationPredicate,
         registries: &Registries,
         definitions: &BlockDefinitions,
-    ) -> Result<Self, PredicateIssue> {
+    ) -> Result<Self, LocationIssue> {
         let biomes = predicate
             .biomes
             .as_ref()
-            .map(|set| id_bits(set, registries, PredicateIssue::UnloadedBiomeTags))
+            .map(|set| {
+                set.members(registries.tags())
+                    .map(|ids| ids.iter().map(|id| id.index()).collect())
+                    .ok_or(LocationIssue::UnloadedBiomeTags)
+            })
             .transpose()?;
         let structures = predicate
             .structures
             .as_ref()
             .map(|set| {
-                members(set, registries, PredicateIssue::UnloadedStructureTags)
+                set.members(registries.tags())
                     .map(Vec::into_boxed_slice)
+                    .ok_or(LocationIssue::UnloadedStructureTags)
             })
             .transpose()?;
         let dimension = match &predicate.dimension {
@@ -63,7 +67,7 @@ impl BakedLocationPredicate {
             Some(key) => {
                 let dimensions = registries
                     .entries::<Dimension>()
-                    .ok_or(PredicateIssue::UnloadedDimensions)?;
+                    .ok_or(LocationIssue::UnloadedDimensions)?;
                 match dimensions.by_name(key.location()) {
                     Some(id) => DimensionTest::Is(id),
                     None => DimensionTest::Unknown,
@@ -99,7 +103,7 @@ impl BakedLocationPredicate {
         world: &W,
         position: DVec3,
         smoke: &SmokeTable,
-        scratch: &mut PredicateScratch,
+        block_entity: &mut NbtCompound,
     ) -> bool {
         let dimension = match self.dimension {
             DimensionTest::Any => true,
@@ -135,7 +139,7 @@ impl BakedLocationPredicate {
             && self
                 .block
                 .as_ref()
-                .is_none_or(|block| block.matches(world, pos, scratch))
+                .is_none_or(|block| block.matches(world, pos, block_entity))
             && self
                 .fluid
                 .as_ref()

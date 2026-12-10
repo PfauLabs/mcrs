@@ -144,7 +144,7 @@ Use the crate that owns the item. Do not write a second copy.
 
 ### predicate
 
-- `mcrs_minecraft_predicate`: The keys of the entity predicate and statistic registries, the views of the world and of the entities that a predicate reads, and the entity, location, block, fluid, light, distance and item predicates
+- `mcrs_minecraft_predicate`: The keys of the entity predicate and statistic registries, the view of the entities that a predicate reads, and the entity, damage, distance and item predicates
 - `mcrs_minecraft_predicate_key`: The keys of the entity sub-predicate type, stat type and custom stat registries
 
 ### protocol
@@ -213,6 +213,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_heightmap`: The four column heightmaps, the block state predicates they test, and the descent that builds them
 - `mcrs_minecraft_instrument`: The Instrument value of the instrument registry: its sound event, use duration, range, description and durability damage.
 - `mcrs_minecraft_keys`: Names of the vanilla registries no crate keys by a type, and the entries of those with a typed reader
+- `mcrs_minecraft_location_predicate`: The location, block, fluid and light predicates, the world view that they read, and the smoke table
 - `mcrs_minecraft_loot`: The identities and the keys of the loot registries, and the context key set
 - `mcrs_minecraft_map_decoration`: The keys of the map decoration type registry
 - `mcrs_minecraft_menu_key`: The keys of the menu registry

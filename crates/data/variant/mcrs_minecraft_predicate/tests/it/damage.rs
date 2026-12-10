@@ -4,9 +4,9 @@ use mcrs_minecraft_predicate::{
     PredicateIssue, PredicateScratch,
 };
 use mcrs_minecraft_registries::Resolve;
+use mcrs_minecraft_registry_fixtures::{corpus, registry_id, test_registries};
 
 use crate::crowd::{Crowd, Mob, tables};
-use crate::grid::{Grid, definitions, id, registries};
 use crate::item_predicate::TABLE;
 
 const SKELETON: usize = 0;
@@ -15,23 +15,23 @@ const PLAYER: usize = 2;
 
 fn world() -> Crowd {
     let of_type = |name: &str, x: f64| Mob {
-        entity_type: Some(id("minecraft:entity_type", name)),
+        entity_type: Some(registry_id("minecraft:entity_type", name)),
         position: Some(DVec3::new(x, 64.0, 0.5)),
         ..Mob::default()
     };
     Crowd {
-        grid: Grid::default(),
         mobs: vec![
             of_type("minecraft:skeleton", 0.5),
             of_type("minecraft:arrow", 0.5),
             of_type("minecraft:player", 10.5),
         ],
+        ..Crowd::default()
     }
 }
 
 fn source(damage_type: &str, direct: Option<usize>, causing: Option<usize>) -> DamageSource<usize> {
     DamageSource {
-        damage_type: id("minecraft:damage_type", damage_type),
+        damage_type: registry_id("minecraft:damage_type", damage_type),
         direct_entity: direct,
         causing_entity: causing,
     }
@@ -51,9 +51,9 @@ fn hit() -> DamageSource<usize> {
 
 fn try_bake_source(json: &str) -> Result<BakedDamageSourcePredicate, PredicateIssue> {
     let named = serde_json::from_str(json).unwrap_or_else(|error| panic!("{json}: {error}"));
-    DamageSourcePredicate::resolve(named, registries())
+    DamageSourcePredicate::resolve(named, test_registries())
         .unwrap_or_else(|error| panic!("{json}: {error}"))
-        .bake(registries(), definitions(), &*TABLE)
+        .bake(test_registries(), corpus(), &*TABLE)
 }
 
 fn source_passes(json: &str, subject: Option<DamageSource<usize>>) -> bool {
@@ -172,8 +172,8 @@ fn each_entity_predicate_of_a_source_has_its_own_budget_pred_ent_024() {
         ..rider
     });
     let world = Crowd {
-        grid: Grid::default(),
         mobs,
+        ..Crowd::default()
     };
     let mut json = r#"{"targeted_entity": {}}"#.to_owned();
     for _ in 0..4 {
@@ -236,9 +236,9 @@ fn the_fields_of_a_damage_predicate_test_the_event_pred_dmg_004_005() {
     let mut scratch = PredicateScratch::default();
     for (json, expected) in cases {
         let named = serde_json::from_str(json).unwrap_or_else(|error| panic!("{json}: {error}"));
-        let predicate = DamagePredicate::resolve(named, registries())
+        let predicate = DamagePredicate::resolve(named, test_registries())
             .unwrap()
-            .bake(registries(), definitions(), &*TABLE)
+            .bake(test_registries(), corpus(), &*TABLE)
             .unwrap();
         let passes = predicate.matches(&world(), &event, tables(), &mut scratch);
         assert_eq!(passes, expected, "PRED-DMG-005: {json}");

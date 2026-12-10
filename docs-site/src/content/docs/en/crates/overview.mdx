@@ -147,6 +147,7 @@ sources:
   - crates/wire/mcrs_minecraft_lang/Cargo.toml
   - crates/rules/world/mcrs_minecraft_light_color/Cargo.toml
   - crates/rules/world/mcrs_minecraft_light_engine/Cargo.toml
+  - crates/data/block/mcrs_minecraft_location_predicate/Cargo.toml
   - crates/render/shader/mcrs_minecraft_light_render/Cargo.toml
   - crates/data/variant/mcrs_minecraft_loot/Cargo.toml
   - crates/rules/inventory/mcrs_minecraft_loot_condition/Cargo.toml
@@ -460,6 +461,7 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 | `mcrs_minecraft_lang` | A language file of the game: translation patterns by key, and the strict parser of their placeholders | yes | - | - |
 | `mcrs_minecraft_light_color` | Light colours of block states and the light a held item emits | yes | - | - |
 | `mcrs_minecraft_light_engine` | Block and sky light propagation over sections, without Bevy | yes | - | - |
+| `mcrs_minecraft_location_predicate` | The location, block, fluid and light predicates, the world view that they read, and the smoke table | yes | - | yes |
 | `mcrs_minecraft_loot` | The keys of the loot registries | yes | - | yes |
 | `mcrs_minecraft_loot_condition` | The loot context, the condition nodes and their evaluation | yes | - | - |
 | `mcrs_minecraft_loot_condition_bake` | The bake of the loot conditions and the named entries from the data pack | yes | - | - |
@@ -477,7 +479,7 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 | `mcrs_minecraft_player_tick` | The tick of a player, the pose selection and the observed velocity | yes | - | - |
 | `mcrs_minecraft_pose` | The pose of an entity with its wire codec, and the dimensions of a player in each pose | yes | yes | - |
 | `mcrs_minecraft_potion` | The keys of the potion registry and of its tags, and the effects of each potion | yes | - | - |
-| `mcrs_minecraft_predicate` | The keys of the entity predicate and statistic registries, the views of the world and of the entities that a predicate reads, and the entity, location, block, fluid, light, distance and item predicates | yes | - | yes |
+| `mcrs_minecraft_predicate` | The keys of the entity predicate and statistic registries, the view of the entities that a predicate reads, and the entity, damage, distance and item predicates | yes | - | yes |
 | `mcrs_minecraft_protocol_clientbound` | The clientbound play-state packets of Minecraft: Java Edition with their packet table: chunks, light, recipes, advancements, trades and chat | yes | - | yes |
 | `mcrs_minecraft_protocol_field` | The field types that the play-state packets of Minecraft: Java Edition share: entity metadata, hands, motion encodings and player data | yes | - | yes |
 | `mcrs_minecraft_protocol_serverbound` | The serverbound play-state packets of Minecraft: Java Edition and their packet table | yes | - | yes |

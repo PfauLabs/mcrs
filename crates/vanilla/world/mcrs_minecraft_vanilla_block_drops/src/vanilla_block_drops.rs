@@ -4,10 +4,10 @@ use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_engine_block_update::{BlockDrops, DroppingBlock};
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_stack::ItemStack;
+use mcrs_minecraft_location_predicate::BlockHost;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot_condition::{LootContext, Tool};
 use mcrs_minecraft_loot_table::{KeyedSeed, LootScratch, LootTables};
-use mcrs_minecraft_predicate::BlockHost;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_voxel::{BlockPos, BlockStateId};
 

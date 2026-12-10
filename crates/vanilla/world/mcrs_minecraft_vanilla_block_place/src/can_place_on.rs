@@ -9,8 +9,8 @@ use mcrs_minecraft_item_shape::shapes::{
     BLOCK_PREDICATE_BLOCKS, BLOCK_PREDICATE_NBT, BLOCK_PREDICATE_STATE,
 };
 use mcrs_minecraft_item_shape::{EntryKey, EntrySet, Leaf, ShapeError, Typed, ValueRef, ValueView};
+use mcrs_minecraft_location_predicate::BakedBlockPredicate;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_predicate::BakedBlockPredicate;
 use mcrs_minecraft_registries::{IdSet, Registries};
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_wire::Decode;

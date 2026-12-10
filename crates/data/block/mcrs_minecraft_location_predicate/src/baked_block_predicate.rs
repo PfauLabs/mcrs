@@ -7,10 +7,8 @@ use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_registries::Registries;
 use mcrs_voxel::{BlockPos, BlockStateId};
 
-use crate::id_bits::members;
+use crate::location_issue::LocationIssue;
 use crate::location_view::LocationView;
-use crate::predicate_issue::PredicateIssue;
-use crate::predicate_scratch::PredicateScratch;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct BakedBlockPredicate {
@@ -30,13 +28,15 @@ impl BakedBlockPredicate {
         predicate: &BlockPredicate,
         registries: &Registries,
         definitions: &BlockDefinitions,
-    ) -> Result<Self, PredicateIssue> {
+    ) -> Result<Self, LocationIssue> {
         let state = predicate.state.as_ref().filter(|state| !state.is_any());
         let states = match (&predicate.blocks, state) {
             (None, None) => None,
             (blocks, state) => {
                 let blocks: Vec<&BlockEntry> = match blocks {
-                    Some(set) => members(set, registries, PredicateIssue::UnloadedBlockTags)?
+                    Some(set) => set
+                        .members(registries.tags())
+                        .ok_or(LocationIssue::UnloadedBlockTags)?
                         .into_iter()
                         .filter_map(|block| definitions.entry(block))
                         .collect(),
@@ -69,12 +69,11 @@ impl BakedBlockPredicate {
         &self,
         world: &W,
         pos: BlockPos,
-        scratch: &mut PredicateScratch,
+        data: &mut NbtCompound,
     ) -> bool {
         if !world.is_loaded(pos) {
             return false;
         }
-        let data = &mut scratch.block_entity;
         let block_entity = match self.nbt {
             Some(_) => {
                 data.child_tags.clear();

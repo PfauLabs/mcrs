@@ -4,9 +4,9 @@ use glam::DVec3;
 use crate::baked_entity_predicate::BakedEntityPredicate;
 use crate::damage_source::DamageSource;
 use crate::entity_view::EntityView;
-use crate::location_view::LocationView;
 use crate::predicate_scratch::PredicateScratch;
 use crate::predicate_tables::PredicateTables;
+use mcrs_minecraft_location_predicate::LocationView;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct BakedDamageSourcePredicate {

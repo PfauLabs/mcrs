@@ -6,17 +6,17 @@ use mcrs_minecraft_item::component::predicate::MobEffectsPredicate;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_voxel::BlockPos;
 
-use crate::baked_location_predicate::BakedLocationPredicate;
 use crate::distance_predicate::DistancePredicate;
 use crate::entity_flags_predicate::EntityFlagsPredicate;
 use crate::entity_tags_predicate::EntityTagsPredicate;
 use crate::entity_view::EntityView;
 use crate::equipment_predicate::BakedEquipmentTest;
-use crate::location_view::LocationView;
 use crate::movement_predicate::MovementPredicate;
 use crate::predicate_scratch::PredicateScratch;
 use crate::predicate_tables::PredicateTables;
 use crate::slots_predicate::BakedSlotTest;
+use mcrs_minecraft_location_predicate::BakedLocationPredicate;
+use mcrs_minecraft_location_predicate::LocationView;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct BakedEntityPredicate {
@@ -123,13 +123,13 @@ impl BakedEntityPredicate {
         let world = context.world;
         let at = |predicate: &BakedLocationPredicate,
                   position: Option<DVec3>,
-                  scratch: &mut PredicateScratch| {
+                  block_entity: &mut NbtCompound| {
             position.is_some_and(|position| {
-                predicate.matches(world, position, context.tables.smoke, scratch)
+                predicate.matches(world, position, context.tables.smoke, block_entity)
             })
         };
         if let Some(location) = &self.location
-            && !at(location, world.position(entity), scratch)
+            && !at(location, world.position(entity), &mut scratch.block_entity)
         {
             return false;
         }
@@ -138,7 +138,11 @@ impl BakedEntityPredicate {
                 Some(true) => world.support_position(entity),
                 Some(false) | None => None,
             };
-            if !at(stepping_on, support.map(block_centre), scratch) {
+            if !at(
+                stepping_on,
+                support.map(block_centre),
+                &mut scratch.block_entity,
+            ) {
                 return false;
             }
         }
@@ -146,7 +150,7 @@ impl BakedEntityPredicate {
             && !at(
                 affected_by,
                 world.movement_position(entity).map(block_centre),
-                scratch,
+                &mut scratch.block_entity,
             )
         {
             return false;

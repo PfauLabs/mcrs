@@ -15,6 +15,7 @@ use mcrs_minecraft_registry_load::{
 };
 use mcrs_minecraft_registry_receive::{Received, receive};
 use mcrs_minecraft_resource::{Registered, RegistryValue, ResourceLocationBuf, TagKeyBuf};
+use mcrs_minecraft_resource_id::Id;
 use serde::Deserialize;
 use serde::de::{DeserializeOwned, IgnoredAny};
 use std::collections::{BTreeMap, BTreeSet};
@@ -275,4 +276,12 @@ pub fn from_pack<V: RegistryValue + 'static>(
 
 pub fn key_of<V: RegistryValue>() -> ResourceLocationBuf {
     <V::Registry as Registered>::REGISTRY.location().into()
+}
+
+pub fn registry_id<R>(registry: &str, name: &str) -> Id<R> {
+    let location = |text: &str| ResourceLocationBuf::read(text).expect("a resource location");
+    let number = test_registries()
+        .id_of(&location(registry), &location(name))
+        .unwrap_or_else(|| panic!("{registry} has no {name}"));
+    Id::checked(number, usize::MAX).expect("a registry id")
 }

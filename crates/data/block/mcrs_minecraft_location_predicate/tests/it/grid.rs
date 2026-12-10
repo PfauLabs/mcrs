@@ -1,50 +1,21 @@
 use std::sync::LazyLock;
 
-use mcrs_minecraft_block::definition::{BlockDefinitions, FluidState};
+use mcrs_minecraft_block::definition::FluidState;
 use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
+use mcrs_minecraft_location_predicate::{LocationView, SmokeTable};
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_predicate::{LocationView, SmokeTable};
-use mcrs_minecraft_registries::Registries;
-use mcrs_minecraft_registry_fixtures::{test_corpus, test_registries};
-use mcrs_minecraft_resource::ResourceLocationBuf;
+use mcrs_minecraft_registry_fixtures::{corpus, test_registries};
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_worldgen_key::registry_keys::Biome;
 use mcrs_minecraft_worldgen_key::registry_keys::Structure;
 use mcrs_voxel::{BlockPos, BlockStateId};
 
-pub fn registries() -> &'static Registries {
-    test_registries()
-}
-
-pub fn definitions() -> &'static BlockDefinitions {
-    &test_corpus().0.0
-}
-
 static SMOKE: LazyLock<SmokeTable> =
-    LazyLock::new(|| SmokeTable::bake(registries(), definitions()).expect("block tags"));
+    LazyLock::new(|| SmokeTable::bake(test_registries(), corpus()).expect("block tags"));
 
 pub fn smoke() -> &'static SmokeTable {
     &SMOKE
-}
-
-pub fn id<R>(registry: &str, name: &str) -> Id<R> {
-    let location = |text: &str| ResourceLocationBuf::read(text).expect("a resource location");
-    let number = registries()
-        .id_of(&location(registry), &location(name))
-        .unwrap_or_else(|| panic!("{registry} has no {name}"));
-    Id::checked(number, usize::MAX).expect("a registry id")
-}
-
-pub fn state(block: &str, properties: &[(&str, &str)]) -> BlockStateId {
-    let entry = definitions().block(block).expect("a vanilla block");
-    properties
-        .iter()
-        .fold(entry.default_state_id, |state, (name, value)| {
-            entry
-                .with_text(state, name, value)
-                .unwrap_or_else(|| panic!("{block} has no {name}={value}"))
-        })
 }
 
 #[derive(Default)]

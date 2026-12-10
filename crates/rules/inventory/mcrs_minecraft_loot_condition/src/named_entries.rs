@@ -1,5 +1,6 @@
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_predicate::{PredicateIssue, SmokeTable};
+use mcrs_minecraft_location_predicate::SmokeTable;
+use mcrs_minecraft_predicate::PredicateIssue;
 
 use crate::context_params::ContextParams;
 use crate::node::{Condition, FloatProvider, IntProvider};

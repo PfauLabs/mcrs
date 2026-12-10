@@ -6,10 +6,10 @@ use mcrs_minecraft_enchantment::level_based_value::LevelBasedValue;
 use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
 use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute;
 use mcrs_minecraft_environment_key::registry_keys::WorldClock;
+use mcrs_minecraft_location_predicate::{BakedBlockPredicate, BakedLocationPredicate};
 use mcrs_minecraft_nbt_path::NbtPath;
 use mcrs_minecraft_predicate::{
-    BakedBlockPredicate, BakedDamageSourcePredicate, BakedEntityPredicate, BakedItemPredicate,
-    BakedLocationPredicate,
+    BakedDamageSourcePredicate, BakedEntityPredicate, BakedItemPredicate,
 };
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_resource_id::Id;

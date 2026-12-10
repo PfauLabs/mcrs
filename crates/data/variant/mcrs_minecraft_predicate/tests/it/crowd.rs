@@ -1,21 +1,20 @@
+use std::sync::LazyLock;
+
 use glam::DVec3;
 use mcrs_minecraft_block::definition::FluidState;
-use mcrs_minecraft_dimension_key::registry_keys::Dimension;
+use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_item::component::equippable::EquipmentSlot;
 use mcrs_minecraft_item_stack::ItemStack;
+use mcrs_minecraft_location_predicate::{LocationView, SmokeTable};
 use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_pose::Pose;
-use mcrs_minecraft_predicate::{
-    ActiveEffect, EntityView, ItemSubject, LocationView, PredicateTables,
-};
+use mcrs_minecraft_predicate::{ActiveEffect, EntityView, ItemSubject, PredicateTables};
+use mcrs_minecraft_registry_fixtures::{corpus, test_registries};
 use mcrs_minecraft_resource_id::Id;
-use mcrs_minecraft_worldgen_key::registry_keys::Biome;
-use mcrs_minecraft_worldgen_key::registry_keys::Structure;
 use mcrs_voxel::{BlockPos, BlockStateId};
 
-use crate::grid::{Grid, smoke};
 use crate::item_predicate::TABLE;
 
 #[derive(Clone, Default)]
@@ -60,6 +59,13 @@ pub struct Held {
     pub stack: Option<ItemStack>,
 }
 
+static SMOKE: LazyLock<SmokeTable> =
+    LazyLock::new(|| SmokeTable::bake(test_registries(), corpus()).expect("block tags"));
+
+pub fn smoke() -> &'static SmokeTable {
+    &SMOKE
+}
+
 pub fn tables() -> PredicateTables<'static> {
     PredicateTables::new(smoke(), &TABLE)
 }
@@ -73,7 +79,11 @@ fn subject(stack: Option<&ItemStack>) -> ItemSubject<'_> {
 
 #[derive(Default)]
 pub struct Crowd {
-    pub grid: Grid,
+    pub blocks: Vec<(BlockPos, BlockStateId)>,
+    pub fluid: Option<FluidState>,
+    pub block_light: Option<u8>,
+    pub sky_light: Option<u8>,
+    pub sky_light_level: Option<f32>,
     pub mobs: Vec<Mob>,
 }
 
@@ -213,42 +223,31 @@ impl EntityView for Crowd {
 
 impl LocationView for Crowd {
     fn block_state(&self, pos: BlockPos) -> Option<BlockStateId> {
-        self.grid.block_state(pos)
-    }
-
-    fn is_loaded(&self, pos: BlockPos) -> bool {
-        self.grid.is_loaded(pos)
+        self.blocks
+            .iter()
+            .find(|(at, _)| *at == pos)
+            .map(|&(_, state)| state)
     }
 
     fn fluid_state(&self, pos: BlockPos) -> Option<FluidState> {
-        self.grid.fluid_state(pos)
+        self.is_loaded(pos).then(|| {
+            self.fluid.unwrap_or(FluidState {
+                fluid: Fluid::Empty.id(),
+                level: 0,
+                source: false,
+            })
+        })
     }
 
     fn block_light(&self, pos: BlockPos) -> Option<u8> {
-        self.grid.block_light(pos)
+        self.block_light.filter(|_| self.is_loaded(pos))
     }
 
     fn sky_light(&self, pos: BlockPos) -> Option<u8> {
-        self.grid.sky_light(pos)
+        self.sky_light.filter(|_| self.is_loaded(pos))
     }
 
     fn sky_light_level(&self) -> Option<f32> {
-        self.grid.sky_light_level()
-    }
-
-    fn biome(&self, pos: BlockPos) -> Option<Id<Biome>> {
-        self.grid.biome(pos)
-    }
-
-    fn inside_structure(&self, pos: BlockPos, structure: Id<Structure>) -> Option<bool> {
-        self.grid.inside_structure(pos, structure)
-    }
-
-    fn dimension(&self) -> Option<Id<Dimension>> {
-        self.grid.dimension()
-    }
-
-    fn block_entity_data(&self, pos: BlockPos, data: &mut NbtCompound) -> bool {
-        self.grid.block_entity_data(pos, data)
+        self.sky_light_level
     }
 }

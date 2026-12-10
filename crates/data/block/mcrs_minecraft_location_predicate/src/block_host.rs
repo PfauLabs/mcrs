@@ -2,7 +2,6 @@ use core::marker::PhantomData;
 
 use mcrs_voxel::{BlockPos, BlockStateId};
 
-use crate::entity_view::EntityView;
 use crate::location_view::LocationView;
 
 pub struct BlockHost<F, E = ()> {
@@ -37,8 +36,4 @@ impl<F: Fn(BlockPos) -> Option<BlockStateId>, E> LocationView for BlockHost<F, E
     fn block_state(&self, pos: BlockPos) -> Option<BlockStateId> {
         (self.lookup)(pos)
     }
-}
-
-impl<F, E: Copy + PartialEq> EntityView for BlockHost<F, E> {
-    type Entity = E;
 }

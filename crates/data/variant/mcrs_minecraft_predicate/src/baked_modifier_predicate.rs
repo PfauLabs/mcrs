@@ -5,7 +5,6 @@ use mcrs_minecraft_item_component::SlotGroup;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 
-use crate::id_bits::id_bits;
 use crate::predicate_issue::PredicateIssue;
 use mcrs_minecraft_item::component::common::EquipmentSlotGroup;
 use mcrs_minecraft_item::component::common::MinMaxBounds;
@@ -29,7 +28,11 @@ impl BakedModifierPredicate {
             attribute: predicate
                 .attribute
                 .as_ref()
-                .map(|set| id_bits(set, registries, PredicateIssue::UnloadedAttributeTags))
+                .map(|set| {
+                    set.members(registries.tags())
+                        .map(|ids| ids.iter().map(|id| id.index()).collect())
+                        .ok_or(PredicateIssue::UnloadedAttributeTags)
+                })
                 .transpose()?,
             id: predicate.id.clone(),
             amount: predicate.amount,

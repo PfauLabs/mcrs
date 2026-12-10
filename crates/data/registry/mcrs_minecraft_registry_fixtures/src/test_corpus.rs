@@ -15,12 +15,25 @@ use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_item::Items;
 use mcrs_minecraft_item::definition::CORPUS_DIRECTORY as ITEM_CORPUS;
 
+use crate::corpus::corpus as block_corpus;
 use crate::test_registries::test_registries;
 use mcrs_minecraft_item_registries::loaded_items::items_from_files;
 use mcrs_minecraft_item_table::ItemTable;
+use mcrs_voxel::BlockStateId;
 
 pub fn test_corpus() -> &'static (Blocks, Items) {
     &corpus().0
+}
+
+pub fn block_state(block: &str, properties: &[(&str, &str)]) -> BlockStateId {
+    let entry = block_corpus().block(block).expect("a vanilla block");
+    properties
+        .iter()
+        .fold(entry.default_state_id, |state, (name, value)| {
+            entry
+                .with_text(state, name, value)
+                .expect("the block has the property value")
+        })
 }
 
 pub fn test_item_table() -> ItemTable {

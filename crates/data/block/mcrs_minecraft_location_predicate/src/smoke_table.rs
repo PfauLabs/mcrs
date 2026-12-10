@@ -7,8 +7,8 @@ use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_voxel_shape::Aabb;
 use mcrs_voxel::{BlockPos, BlockStateId};
 
+use crate::location_issue::LocationIssue;
 use crate::location_view::LocationView;
-use crate::predicate_issue::PredicateIssue;
 
 const DEPTH: i32 = 5;
 const CENTRE_POST: Aabb = Aabb {
@@ -26,10 +26,10 @@ impl SmokeTable {
     pub fn bake(
         registries: &Registries,
         definitions: &BlockDefinitions,
-    ) -> Result<Self, PredicateIssue> {
+    ) -> Result<Self, LocationIssue> {
         let tags = registries
             .tags::<mcrs_minecraft_block_key::block_keys::Block>()
-            .ok_or(PredicateIssue::UnloadedBlockTags)?;
+            .ok_or(LocationIssue::UnloadedBlockTags)?;
         let campfires = tags.id(CAMPFIRES);
         let lit_campfires = definitions
             .states()

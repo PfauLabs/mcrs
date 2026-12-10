@@ -9,7 +9,6 @@ use mcrs_minecraft_registries::Registries;
 use crate::baked_component_predicate::BakedComponentPredicate;
 use crate::component_holder::ComponentHolder;
 use crate::exact_component::ExactComponent;
-use crate::id_bits::id_bits;
 use crate::item_subject::ItemSubject;
 use crate::predicate_issue::PredicateIssue;
 use mcrs_minecraft_item::component::common::MinMaxBounds;
@@ -32,7 +31,11 @@ impl BakedItemPredicate {
         let items = predicate
             .items
             .as_ref()
-            .map(|set| id_bits(set, registries, PredicateIssue::UnloadedItemTags))
+            .map(|set| {
+                set.members(registries.tags())
+                    .map(|ids| ids.iter().map(|id| id.index()).collect())
+                    .ok_or(PredicateIssue::UnloadedItemTags)
+            })
             .transpose()?;
         let components: Box<[ExactComponent]> = predicate
             .matchers

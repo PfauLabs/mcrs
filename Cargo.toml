@@ -245,6 +245,7 @@ mcrs_minecraft_worldgen_key = { path = "crates/data/worldgen/mcrs_minecraft_worl
 mcrs_minecraft_game_rule = { path = "crates/data/world/mcrs_minecraft_game_rule" }
 mcrs_minecraft_game_rule_key = { path = "crates/data/world/mcrs_minecraft_game_rule_key" }
 mcrs_minecraft_block_predicate = { path = "crates/data/block/mcrs_minecraft_block_predicate" }
+mcrs_minecraft_location_predicate = { path = "crates/data/block/mcrs_minecraft_location_predicate" }
 mcrs_minecraft_particle = { path = "crates/data/variant/mcrs_minecraft_particle" }
 mcrs_minecraft_particle_key = { path = "crates/data/variant/mcrs_minecraft_particle_key" }
 mcrs_minecraft_enchantment = { path = "crates/data/item/mcrs_minecraft_enchantment" }

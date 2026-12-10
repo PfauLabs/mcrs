@@ -2,35 +2,35 @@ use glam::DVec3;
 use mcrs_minecraft_block::definition::FluidState;
 use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_item::component::predicate::BlockPredicate;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_predicate::{
+use mcrs_minecraft_location_predicate::{
     BakedBlockPredicate, BakedLocationPredicate, BlockHost, LocationPredicate, LocationView,
-    PredicateScratch,
 };
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_registries::{
     Coverage, Declaration, Entry, RegistriesBuilder, RegistryInput, Resolve,
 };
+use mcrs_minecraft_registry_fixtures::{block_state, corpus, registry_id, test_registries};
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_voxel::{BlockPos, BlockStateId};
 
-use crate::grid::{Grid, definitions, id, registries, smoke, state};
+use crate::grid::{Grid, smoke};
 
 const AT: DVec3 = DVec3::new(0.5, 64.5, 0.5);
 
 fn bake(json: &str) -> BakedLocationPredicate {
     let named = serde_json::from_str(json).unwrap_or_else(|error| panic!("{json}: {error}"));
-    let predicate = LocationPredicate::resolve(named, registries()).unwrap();
-    BakedLocationPredicate::bake(&predicate, registries(), definitions()).unwrap()
+    let predicate = LocationPredicate::resolve(named, test_registries()).unwrap();
+    BakedLocationPredicate::bake(&predicate, test_registries(), corpus()).unwrap()
 }
 
 fn passes<W: LocationView>(json: &str, world: &W) -> bool {
-    bake(json).matches(world, AT, smoke(), &mut PredicateScratch::default())
+    bake(json).matches(world, AT, smoke(), &mut NbtCompound::default())
 }
 
 fn column(at: &str, below: &[BlockStateId]) -> Grid {
-    let stone = state("minecraft:stone", &[]);
-    let mut blocks = vec![(BlockPos::new(0, 64, 0), state(at, &[]))];
+    let stone = block_state("minecraft:stone", &[]);
+    let mut blocks = vec![(BlockPos::new(0, 64, 0), block_state(at, &[]))];
     for y in 58..64 {
         let depth = usize::try_from(63 - y).unwrap();
         blocks.push((
@@ -58,14 +58,14 @@ fn stateless() -> Grid {
 #[test]
 #[expect(clippy::too_many_lines, reason = "one table of cases")]
 fn each_field_of_the_location_predicate_adds_its_test_pred_loc_002() {
-    let air_state = state("minecraft:air", &[]);
-    let lit = state("minecraft:campfire", &[("lit", "true")]);
-    let unlit = state("minecraft:campfire", &[("lit", "false")]);
-    let hay = state("minecraft:hay_block", &[]);
+    let air_state = block_state("minecraft:air", &[]);
+    let lit = block_state("minecraft:campfire", &[("lit", "true")]);
+    let unlit = block_state("minecraft:campfire", &[("lit", "false")]);
+    let hay = block_state("minecraft:hay_block", &[]);
     let first_dimension = Id::checked(0, 1).unwrap();
-    let plains = id("minecraft:worldgen/biome", "minecraft:plains");
-    let forest = id("minecraft:worldgen/biome", "minecraft:forest");
-    let village = id("minecraft:worldgen/structure", "minecraft:village_plains");
+    let plains = registry_id("minecraft:worldgen/biome", "minecraft:plains");
+    let forest = registry_id("minecraft:worldgen/biome", "minecraft:forest");
+    let village = registry_id("minecraft:worldgen/structure", "minecraft:village_plains");
     let water = FluidState::source_of(Fluid::Water.id());
     let mut saved = NbtCompound::new();
     saved.put_string("CustomName", "Box".to_owned());
@@ -344,22 +344,22 @@ fn the_dimension_test_compares_the_id_that_the_world_answers_pred_loc_002() {
         .unwrap();
     let named = serde_json::from_str(r#"{"dimension": "minecraft:overworld"}"#).unwrap();
     let predicate = LocationPredicate::resolve(named, &dimensions).unwrap();
-    let baked = BakedLocationPredicate::bake(&predicate, &dimensions, definitions()).unwrap();
+    let baked = BakedLocationPredicate::bake(&predicate, &dimensions, corpus()).unwrap();
     let cases: [(u16, bool); 2] = [(0, true), (1, false)];
     for (number, expected) in cases {
         let world = Grid {
             dimension: Some(Id::checked(number, 2).unwrap()),
             ..Grid::default()
         };
-        let passes = baked.matches(&world, AT, smoke(), &mut PredicateScratch::default());
+        let passes = baked.matches(&world, AT, smoke(), &mut NbtCompound::default());
         assert_eq!(passes, expected, "the world answers dimension {number}");
     }
 }
 
 #[test]
 fn a_block_predicate_matches_a_state_and_its_block_entity_data_pred_blk_002() {
-    let stone = state("minecraft:stone", &[]);
-    let dirt = state("minecraft:dirt", &[]);
+    let stone = block_state("minecraft:stone", &[]);
+    let dirt = block_state("minecraft:dirt", &[]);
     let mut saved = NbtCompound::new();
     saved.put_string("CustomName", "Box".to_owned());
     let cases: [(&str, BlockStateId, Option<&NbtCompound>, bool); 5] = [
@@ -381,8 +381,8 @@ fn a_block_predicate_matches_a_state_and_its_block_entity_data_pred_blk_002() {
     ];
     for (json, at, block_entity, expected) in cases {
         let named = serde_json::from_str(json).unwrap_or_else(|error| panic!("{json}: {error}"));
-        let predicate = BlockPredicate::resolve(named, registries()).unwrap();
-        let baked = BakedBlockPredicate::bake(&predicate, registries(), definitions()).unwrap();
+        let predicate = BlockPredicate::resolve(named, test_registries()).unwrap();
+        let baked = BakedBlockPredicate::bake(&predicate, test_registries(), corpus()).unwrap();
         let passes = baked.matches_state(Some(at), block_entity);
         assert_eq!(passes, expected, "{json}");
     }

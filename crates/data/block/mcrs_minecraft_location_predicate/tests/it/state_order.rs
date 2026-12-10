@@ -1,24 +1,26 @@
 use glam::DVec3;
-use mcrs_minecraft_predicate::{BakedLocationPredicate, LocationPredicate, PredicateScratch};
+use mcrs_minecraft_location_predicate::{BakedLocationPredicate, LocationPredicate};
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_registries::Resolve;
+use mcrs_minecraft_registry_fixtures::{block_state, corpus, test_registries};
 use mcrs_voxel::BlockPos;
 
-use crate::grid::{Grid, definitions, registries, smoke, state};
+use crate::grid::{Grid, smoke};
 
 fn passes(state_json: &str, block: &str, properties: &[(&str, &str)]) -> bool {
     let json = format!(r#"{{"block": {{"blocks": "{block}", "state": {state_json}}}}}"#);
     let named = serde_json::from_str(&json).unwrap();
-    let predicate = LocationPredicate::resolve(named, registries()).unwrap();
-    let baked = BakedLocationPredicate::bake(&predicate, registries(), definitions()).unwrap();
+    let predicate = LocationPredicate::resolve(named, test_registries()).unwrap();
+    let baked = BakedLocationPredicate::bake(&predicate, test_registries(), corpus()).unwrap();
     let world = Grid {
-        blocks: vec![(BlockPos::new(0, 0, 0), state(block, properties))],
+        blocks: vec![(BlockPos::new(0, 0, 0), block_state(block, properties))],
         ..Grid::default()
     };
     baked.matches(
         &world,
         DVec3::splat(0.5),
         smoke(),
-        &mut PredicateScratch::default(),
+        &mut NbtCompound::default(),
     )
 }
 

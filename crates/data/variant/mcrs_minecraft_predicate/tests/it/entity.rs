@@ -3,18 +3,19 @@ use mcrs_minecraft_item::component::equippable::EquipmentSlot;
 use mcrs_minecraft_item_component::{Count, Kind};
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_stack::ItemStack;
+use mcrs_minecraft_location_predicate::{BlockHost, LocationView};
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_predicate::{
-    ActiveEffect, BakedEntityPredicate, BlockHost, EntityPredicate, EntityView, LocationView,
-    PredicateIssue, PredicateScratch,
+    ActiveEffect, BakedEntityPredicate, EntityPredicate, EntityView, PredicateIssue,
+    PredicateScratch,
 };
 use mcrs_minecraft_registries::{Named, Resolve};
+use mcrs_minecraft_registry_fixtures::{block_state, corpus, registry_id, test_registries};
 use mcrs_minecraft_resource_id::Id;
 use mcrs_voxel::BlockPos;
 
 use crate::crowd::{Crowd, Held, Mob, Worn, tables};
-use crate::grid::{Grid, definitions, id, registries, state};
 use crate::item_predicate::{TABLE, sword};
 
 const ORIGIN: DVec3 = DVec3::new(3.5, 64.0, 0.5);
@@ -25,8 +26,8 @@ fn decode(json: &str) -> Result<EntityPredicate<Named>, serde_json::Error> {
 
 fn try_bake(json: &str) -> Result<BakedEntityPredicate, PredicateIssue> {
     let named = decode(json).unwrap_or_else(|error| panic!("{json}: {error}"));
-    let predicate = EntityPredicate::resolve(named, registries()).unwrap();
-    predicate.bake(registries(), definitions(), &*TABLE)
+    let predicate = EntityPredicate::resolve(named, test_registries()).unwrap();
+    predicate.bake(test_registries(), corpus(), &*TABLE)
 }
 
 fn bake(json: &str) -> BakedEntityPredicate {
@@ -39,13 +40,13 @@ fn passes<W: LocationView + EntityView>(json: &str, world: &W, entity: Option<W:
 }
 
 fn stick() -> ItemStack {
-    let item: Id<Item> = id("minecraft:item", "minecraft:stick");
+    let item: Id<Item> = registry_id("minecraft:item", "minecraft:stick");
     ItemStack::new(Kind(item.number()), Count::new(1).unwrap())
 }
 
 fn zombie() -> Mob {
     Mob {
-        entity_type: Some(id("minecraft:entity_type", "minecraft:zombie")),
+        entity_type: Some(registry_id("minecraft:entity_type", "minecraft:zombie")),
         position: Some(DVec3::new(0.5, 64.0, 0.5)),
         living: Some(true),
         ..Mob::default()
@@ -54,14 +55,12 @@ fn zombie() -> Mob {
 
 fn crowd(mobs: Vec<Mob>) -> Crowd {
     Crowd {
-        grid: Grid {
-            blocks: vec![
-                (BlockPos::new(0, 64, 0), state("minecraft:air", &[])),
-                (BlockPos::new(0, 63, 0), state("minecraft:stone", &[])),
-            ],
-            ..Grid::default()
-        },
+        blocks: vec![
+            (BlockPos::new(0, 64, 0), block_state("minecraft:air", &[])),
+            (BlockPos::new(0, 63, 0), block_state("minecraft:stone", &[])),
+        ],
         mobs,
+        ..Crowd::default()
     }
 }
 
@@ -79,7 +78,7 @@ fn an_absent_entity_fails_each_predicate_pred_ent_001() {
 #[test]
 #[expect(clippy::too_many_lines, reason = "one table of cases")]
 fn each_sub_predicate_adds_its_test_pred_ent_005_to_022() {
-    let speed = id("minecraft:mob_effect", "minecraft:speed");
+    let speed = registry_id("minecraft:mob_effect", "minecraft:speed");
     let effect = ActiveEffect {
         amplifier: 1,
         duration: -1,
@@ -89,7 +88,7 @@ fn each_sub_predicate_adds_its_test_pred_ent_005_to_022() {
     let mut saved = NbtCompound::new();
     saved.put_string("CustomName", "Bob".to_owned());
     let skeleton = Mob {
-        entity_type: Some(id("minecraft:entity_type", "minecraft:skeleton")),
+        entity_type: Some(registry_id("minecraft:entity_type", "minecraft:skeleton")),
         ..zombie()
     };
     let grounded = Mob {
@@ -103,7 +102,7 @@ fn each_sub_predicate_adds_its_test_pred_ent_005_to_022() {
         ..zombie()
     };
     let item = Mob {
-        entity_type: Some(id("minecraft:entity_type", "minecraft:item")),
+        entity_type: Some(registry_id("minecraft:entity_type", "minecraft:item")),
         living: Some(false),
         ..zombie()
     };
@@ -428,7 +427,7 @@ fn distance_fails_without_an_origin_pred_ent_009() {
 #[test]
 fn nested_predicates_test_the_second_entity_pred_ent_017() {
     let pig = || Mob {
-        entity_type: Some(id("minecraft:entity_type", "minecraft:pig")),
+        entity_type: Some(registry_id("minecraft:entity_type", "minecraft:pig")),
         ..zombie()
     };
     let world = crowd(vec![
@@ -574,7 +573,7 @@ fn a_null_fails_only_at_the_top_level_reg_fld_011() {
 #[test]
 fn an_empty_form_tests_only_what_its_rule_names_pred_gen_005() {
     let of_type = |name: &str| Mob {
-        entity_type: Some(id("minecraft:entity_type", name)),
+        entity_type: Some(registry_id("minecraft:entity_type", name)),
         ..zombie()
     };
     let item = Mob {
@@ -691,7 +690,7 @@ fn equipment_tests_the_stack_of_each_slot_pred_ent_015() {
         let any_in = format!(r#"{{"equipment": {{"{name}": {{}}}}}}"#);
         let empty_in = format!(r#"{{"equipment": {{"{name}": {{"count": 0}}}}}}"#);
         let item = Mob {
-            entity_type: Some(id("minecraft:entity_type", "minecraft:item")),
+            entity_type: Some(registry_id("minecraft:entity_type", "minecraft:item")),
             living: Some(false),
             ..wearing(slot, Some(stick()))
         };

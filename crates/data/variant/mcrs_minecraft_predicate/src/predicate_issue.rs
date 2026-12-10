@@ -1,13 +1,11 @@
 use core::fmt;
 
+use mcrs_minecraft_location_predicate::LocationIssue;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum PredicateIssue {
-    UnloadedBlockTags,
-    UnloadedFluidTags,
-    UnloadedBiomeTags,
-    UnloadedStructureTags,
-    UnloadedDimensions,
+    Location(LocationIssue),
     UnloadedItemTags,
     UnloadedEnchantmentTags,
     UnloadedAttributeTags,
@@ -22,14 +20,10 @@ pub enum PredicateIssue {
 impl fmt::Display for PredicateIssue {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let missing = match self {
+            PredicateIssue::Location(issue) => return fmt::Display::fmt(issue, f),
             PredicateIssue::NestingTooDeep => {
                 return f.write_str("the entity predicates nest too deep");
             }
-            PredicateIssue::UnloadedBlockTags => "block tags",
-            PredicateIssue::UnloadedFluidTags => "fluid tags",
-            PredicateIssue::UnloadedBiomeTags => "biome tags",
-            PredicateIssue::UnloadedStructureTags => "structure tags",
-            PredicateIssue::UnloadedDimensions => "dimension registry",
             PredicateIssue::UnloadedItemTags => "item tags",
             PredicateIssue::UnloadedEnchantmentTags => "enchantment tags",
             PredicateIssue::UnloadedAttributeTags => "attribute tags",
@@ -48,3 +42,9 @@ impl fmt::Display for PredicateIssue {
 }
 
 impl core::error::Error for PredicateIssue {}
+
+impl From<LocationIssue> for PredicateIssue {
+    fn from(issue: LocationIssue) -> Self {
+        PredicateIssue::Location(issue)
+    }
+}

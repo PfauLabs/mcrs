@@ -6,7 +6,6 @@ use serde::{Deserialize, Deserializer};
 
 use crate::baked_damage_source_predicate::{BakedDamageSourcePredicate, BakedDamageTag};
 use crate::entity_predicate::EntityPredicate;
-use crate::id_bits::id_bits;
 use crate::predicate_issue::PredicateIssue;
 
 #[derive(Clone, Debug, PartialEq, Resolve)]
@@ -77,7 +76,11 @@ impl DamageSourcePredicate {
             .iter()
             .map(|tag| {
                 Ok(BakedDamageTag {
-                    types: id_bits(&tag.id, registries, PredicateIssue::UnloadedDamageTypeTags)?,
+                    types: tag
+                        .id
+                        .members(registries.tags())
+                        .map(|ids| ids.iter().map(|id| id.index()).collect())
+                        .ok_or(PredicateIssue::UnloadedDamageTypeTags)?,
                     expected: tag.expected,
                 })
             })

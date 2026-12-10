@@ -11,6 +11,9 @@ use mcrs_minecraft_item::component::EquipmentSlotGroup;
 use mcrs_minecraft_item::component::equippable::EquipmentSlot;
 use mcrs_minecraft_item::component::predicate::{BlockPredicate, ItemPredicate};
 use mcrs_minecraft_item_table::ItemTable;
+use mcrs_minecraft_location_predicate::{
+    BakedBlockPredicate, BakedLocationPredicate, LocationPredicate, SmokeTable,
+};
 use mcrs_minecraft_loot::registry_keys::{ContextFloatProvider, ContextIntProvider, LootCondition};
 use mcrs_minecraft_loot_condition::{
     Condition, ContextParam, ContextParams, DispatchCase, EnchantedBonus, FloatAggregate,
@@ -18,8 +21,8 @@ use mcrs_minecraft_loot_condition::{
     NamedEntries, NumberRange, ObjectiveTest, ScoreTarget, TimeCheck, ValueCheck, WeightedEntry,
 };
 use mcrs_minecraft_predicate::{
-    BakedBlockPredicate, BakedEntityPredicate, BakedItemPredicate, BakedLocationPredicate,
-    DamageSourcePredicate, EntityPredicate, LocationPredicate, PredicateIssue, SmokeTable,
+    BakedEntityPredicate, BakedItemPredicate, DamageSourcePredicate, EntityPredicate,
+    PredicateIssue,
 };
 use mcrs_minecraft_registries::{Named, Registries, Registry, Resolve};
 use mcrs_minecraft_resource::{
@@ -344,12 +347,12 @@ impl<'a> ConditionBaker<'a> {
         }
     }
 
-    fn baked<B>(&mut self, baked: Result<B, PredicateIssue>) -> Option<B> {
+    fn baked<B>(&mut self, baked: Result<B, impl Into<PredicateIssue>>) -> Option<B> {
         baked
             .map_err(|issue| {
                 self.report
                     .problems
-                    .push(ConditionProblem::Predicate(issue));
+                    .push(ConditionProblem::Predicate(issue.into()));
             })
             .ok()
     }

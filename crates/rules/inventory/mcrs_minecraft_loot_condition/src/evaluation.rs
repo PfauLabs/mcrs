@@ -86,7 +86,12 @@ impl<'e, 'i, 'c, E: Copy, W: LootWorld<E>, R: Random> ConditionEvaluation<'e, 'i
                         return true;
                     };
                     named.smoke.as_ref().is_ok_and(|smoke| {
-                        predicate.matches(world, origin + *offset, smoke, self.scratch)
+                        predicate.matches(
+                            world,
+                            origin + *offset,
+                            smoke,
+                            self.scratch.block_entity(),
+                        )
                     })
                 })
             }

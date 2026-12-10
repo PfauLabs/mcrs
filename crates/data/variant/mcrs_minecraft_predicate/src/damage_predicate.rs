@@ -10,10 +10,10 @@ use crate::damage_source::DamageSource;
 use crate::damage_source_predicate::DamageSourcePredicate;
 use crate::entity_predicate::EntityPredicate;
 use crate::entity_view::EntityView;
-use crate::location_view::LocationView;
 use crate::predicate_issue::PredicateIssue;
 use crate::predicate_scratch::PredicateScratch;
 use crate::predicate_tables::PredicateTables;
+use mcrs_minecraft_location_predicate::LocationView;
 
 #[derive(Clone, Debug, PartialEq, Resolve)]
 pub struct DamagePredicate<M: Refs = Resolved> {

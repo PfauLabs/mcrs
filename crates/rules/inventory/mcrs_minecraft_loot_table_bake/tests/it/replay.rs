@@ -8,6 +8,7 @@ use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::read_saved;
 use mcrs_minecraft_item_table::ItemTable;
+use mcrs_minecraft_location_predicate::BlockHost;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot_condition::{
     Condition, ConditionEvaluation, FloatProvider, IntProvider, LootContext, LootInputs,
@@ -18,7 +19,7 @@ use mcrs_minecraft_loot_condition_bake::{
 };
 use mcrs_minecraft_loot_table::{LootScratch, LootTables};
 use mcrs_minecraft_loot_table_bake::{LootIssue, LootTableFile, add_loot_tables, bake_loot_tables};
-use mcrs_minecraft_predicate::{BlockHost, PredicateScratch};
+use mcrs_minecraft_predicate::PredicateScratch;
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_registry_fixtures::{

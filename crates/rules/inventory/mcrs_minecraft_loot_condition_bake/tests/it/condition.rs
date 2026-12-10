@@ -8,6 +8,7 @@ use mcrs_minecraft_item_component::{Count, EnchantmentId, EnchantmentLevel, Ench
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_item_stack::{Damage, ItemStack};
+use mcrs_minecraft_location_predicate::BlockHost;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot_condition::{
     Condition, ConditionEvaluation, ContextParam, LootContext, LootInputs, ParamNotAllowed, Tool,
@@ -15,7 +16,7 @@ use mcrs_minecraft_loot_condition::{
 use mcrs_minecraft_loot_condition_bake::{ConditionBaker, ConditionFile};
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_predicate::{BlockHost, DamageSource, PredicateScratch};
+use mcrs_minecraft_predicate::{DamageSource, PredicateScratch};
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
 use mcrs_minecraft_registry_fixtures::{test_corpus, test_item_table};
