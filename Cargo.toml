@@ -80,6 +80,8 @@ hmac = "0.13.0"
 aes = { version = "0.9.4", default-features = false }
 cfb8 = { version = "0.9.1", default-features = false }
 x25519-dalek = { version = "3.0.0", default-features = false }
+rsa = { version = "0.10.0", default-features = false }
+sha1 = { version = "0.11.0", default-features = false }
 rand_xoshiro = "0.8.0-rc.0"
 flume = { version = "0.12.0", default-features = false }
 rayon = "1"
@@ -105,6 +107,7 @@ mcrs_minecraft_nbt = { path = "crates/wire/mcrs_minecraft_nbt" }
 mcrs_minecraft_nbt_serde = { path = "crates/wire/mcrs_minecraft_nbt_serde" }
 mcrs_minecraft_snbt = { path = "crates/wire/mcrs_minecraft_snbt" }
 mcrs_minecraft_cipher = { path = "crates/wire/mcrs_minecraft_cipher" }
+mcrs_minecraft_login_rsa = { path = "crates/wire/mcrs_minecraft_login_rsa" }
 mcrs_minecraft_login_x25519 = { path = "crates/wire/mcrs_minecraft_login_x25519" }
 mcrs_minecraft_nbt_path = { path = "crates/wire/mcrs_minecraft_nbt_path" }
 mcrs_minecraft_network = { path = "crates/network/mcrs_minecraft_network", default-features = false }

@@ -1,0 +1,19 @@
+[package]
+name = "mcrs_minecraft_login_rsa"
+description = "The key exchange of the RSA login form: the secret and challenge encryption and the session server hash"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+rsa = { workspace = true, features = ["encoding", "pkcs1v15"] }
+sha1.workspace = true
+
+[dev-dependencies]
+rand.workspace = true
