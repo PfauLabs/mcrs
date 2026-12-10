@@ -62,7 +62,7 @@ pub type JoinCall = fn(&JoinRequest<'_>) -> Result<(), JoinFailure>;
 
 #[cfg(not(target_family = "wasm"))]
 fn session_join_call(request: &JoinRequest<'_>) -> Result<(), JoinFailure> {
-    SessionCall::new().join(request)
+    SessionCall::shared().join(request)
 }
 
 #[cfg(target_family = "wasm")]

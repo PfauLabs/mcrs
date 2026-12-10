@@ -2,11 +2,14 @@ use crate::session::{
     CLIENT_VERSION_HEADER, HasJoinedClass, HasJoinedRequest, JOIN_CONTENT_TYPE, JoinFailure,
     JoinRequest, NotCompleted, SessionAnswer, classify_has_joined, classify_join,
 };
+use std::sync::LazyLock;
 use std::time::Duration;
 
 const REQUEST_LIMIT: Duration = Duration::from_secs(5);
 const BACKSTOP_FACTOR: u32 = 6;
 const MAX_ANSWER_BYTES: u64 = 2 * 1024 * 1024;
+
+static SHARED: LazyLock<SessionCall> = LazyLock::new(SessionCall::new);
 
 #[derive(Clone)]
 pub struct SessionCall {
@@ -28,6 +31,11 @@ impl SessionCall {
     #[must_use]
     pub fn new() -> Self {
         Self::default()
+    }
+
+    #[must_use]
+    pub fn shared() -> &'static Self {
+        &SHARED
     }
 
     fn with_limit(limit: Duration) -> Self {
@@ -198,6 +206,11 @@ mod tests {
         let sent = handle.join().unwrap();
         assert!(sent.starts_with("GET /?username=Steve&serverId=hash HTTP/1.1"));
         assert!(sent.to_ascii_lowercase().contains("x-client-version: 26.4"));
+    }
+
+    #[test]
+    fn the_shared_call_is_one_agent_for_the_process() {
+        assert!(std::ptr::eq(SessionCall::shared(), SessionCall::shared()));
     }
 
     #[test]
