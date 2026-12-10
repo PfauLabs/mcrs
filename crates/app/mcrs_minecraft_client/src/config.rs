@@ -23,6 +23,12 @@ use mcrs_minecraft_gui_session::StartOptions;
 use mcrs_minecraft_menu_key::menu_keys::MenuType;
 #[cfg(feature = "dev")]
 use mcrs_minecraft_mesh_format::DrawKind;
+#[cfg(not(target_family = "wasm"))]
+use mcrs_minecraft_network::client::ClientAccount;
+#[cfg(not(target_family = "wasm"))]
+use mcrs_minecraft_network::join::AccessToken;
+#[cfg(not(target_family = "wasm"))]
+use mcrs_minecraft_protocol::uuid::Uuid;
 #[cfg(feature = "dev")]
 use mcrs_minecraft_render::sky::SkyEffects;
 use mcrs_minecraft_render_sprites::SpriteBudget;
@@ -80,12 +86,40 @@ const MESH_PER_FRAME: usize = 32;
 
 pub const MAX_VIEW_DISTANCE: u8 = *VIEW_DISTANCE_RANGE.end();
 
-#[derive(Resource, Clone, Debug, Default)]
+#[derive(Resource, Clone, Default)]
 pub struct Knobs {
     values: Arc<HashMap<String, String>>,
     options: ClientOptions,
     options_file: Option<PathBuf>,
     overlay_times_encoders: bool,
+}
+
+struct RedactedValues<'a>(&'a HashMap<String, String>);
+
+impl std::fmt::Debug for RedactedValues<'_> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut entries = formatter.debug_map();
+        for (name, value) in self.0 {
+            if name == "ACCESS_TOKEN" {
+                entries.entry(name, &"<redacted>");
+            } else {
+                entries.entry(name, value);
+            }
+        }
+        entries.finish()
+    }
+}
+
+impl std::fmt::Debug for Knobs {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("Knobs")
+            .field("values", &RedactedValues(&self.values))
+            .field("options", &self.options)
+            .field("options_file", &self.options_file)
+            .field("overlay_times_encoders", &self.overlay_times_encoders)
+            .finish()
+    }
 }
 
 impl Knobs {
@@ -153,6 +187,26 @@ impl Knobs {
 
     pub fn view_distance(&self) -> u8 {
         self.options.view_distance.unwrap_or(VIEW_DISTANCE_DEFAULT)
+    }
+
+    #[cfg(not(target_family = "wasm"))]
+    pub fn account(&self) -> Option<ClientAccount> {
+        let token = self.knob("ACCESS_TOKEN")?.trim();
+        if token.is_empty() {
+            return None;
+        }
+        let spec = self.knob("PROFILE_ID").unwrap_or_default();
+        let profile_id = accepts(spec, |_: &Uuid| true).or_else(|| {
+            reject(
+                "PROFILE_ID",
+                spec,
+                "the access token needs the profile id of its account, as a uuid",
+            )
+        })?;
+        Some(ClientAccount {
+            profile_id,
+            access_token: AccessToken::new(token),
+        })
     }
 
     pub fn username(&self) -> String {
@@ -608,6 +662,47 @@ pub struct TerrainLimits {
 #[cfg(not(target_family = "wasm"))]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_access_token_and_a_profile_id_make_the_account_and_no_token_makes_none() {
+        let pairs = |knobs: &[(&str, &str)]| {
+            Knobs::new(
+                knobs
+                    .iter()
+                    .map(|(name, value)| ((*name).to_owned(), (*value).to_owned())),
+                false,
+                None,
+            )
+        };
+        assert!(
+            pairs(&[("PROFILE_ID", "00000000-0000-0000-0000-000000000001")])
+                .account()
+                .is_none()
+        );
+        let account = pairs(&[
+            ("ACCESS_TOKEN", "token"),
+            ("PROFILE_ID", "00000000-0000-0000-0000-000000000001"),
+        ])
+        .account()
+        .expect("both knobs are set");
+        assert_eq!(account.profile_id, Uuid::from_u128(1));
+        assert_eq!(account.access_token, AccessToken::new("token"));
+    }
+
+    #[test]
+    fn the_debug_text_of_the_knobs_hides_the_access_token_only() {
+        let knobs = Knobs::new(
+            [
+                ("ACCESS_TOKEN".to_owned(), "secret-token".to_owned()),
+                ("USERNAME".to_owned(), "Steve".to_owned()),
+            ],
+            false,
+            None,
+        );
+        let text = format!("{knobs:?}");
+        assert!(!text.contains("secret-token"), "{text}");
+        assert!(text.contains("Steve"), "{text}");
+    }
 
     #[test]
     fn the_capture_draws_at_the_resolution_unless_the_offscreen_size_is_set() {

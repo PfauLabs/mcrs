@@ -36,6 +36,7 @@ fn local_client(extend_server: fn(&mut App), extra: impl FnOnce(&mut App)) -> Ap
             ClientNetworkPlugin {
                 holds_vanilla_pack: true,
                 play: Some(GAME_CLIENTBOUND),
+                account: None,
             },
             ColumnCachePlugin::default(),
             ClientPlayerPlugin,

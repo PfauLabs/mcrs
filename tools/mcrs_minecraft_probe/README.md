@@ -2,7 +2,8 @@
 
 The probe runs one scenario file against a server and writes a trace. A scenario is an experiment
 of a specification under `docs/spec/`, written as steps of scripted clients. A trace holds what
-each client observes at each step. The clients connect over TCP in offline mode.
+each client observes at each step. The clients connect over TCP in offline mode, so an mcrs server
+under test starts with `MCRS_ONLINE_MODE=off`.
 
 The library has the scenario type, the trace type, the trait `Host` and the driver `run`. The
 driver takes the scenario, the socket address of the server, the quiet window and the host. The

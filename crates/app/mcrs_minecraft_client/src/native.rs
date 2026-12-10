@@ -278,19 +278,22 @@ pub fn run() -> AppExit {
         view_distance,
     });
     app.add_plugins(
-        ClientCorePlugins { join }
-            .set(ClientRegistriesPlugin {
-                defer_definitions: true,
-                local_corpus: Some(DirectoryPacks::new(
-                    FileAssetReader::get_base_path().join(&assets),
-                    data_pack.clone(),
-                )),
-            })
-            .set(ClientChatPlugin {
-                command_history: knobs
-                    .command_history()
-                    .or_else(|| game_directory.as_ref().map(GameDirectory::command_history)),
-            }),
+        ClientCorePlugins {
+            join,
+            account: knobs.account(),
+        }
+        .set(ClientRegistriesPlugin {
+            defer_definitions: true,
+            local_corpus: Some(DirectoryPacks::new(
+                FileAssetReader::get_base_path().join(&assets),
+                data_pack.clone(),
+            )),
+        })
+        .set(ClientChatPlugin {
+            command_history: knobs
+                .command_history()
+                .or_else(|| game_directory.as_ref().map(GameDirectory::command_history)),
+        }),
     );
     #[cfg(feature = "singleplayer")]
     {
@@ -424,6 +427,7 @@ fn run_headless(
             profile_id: None,
             view_distance: knobs.view_distance(),
         },
+        account: knobs.account(),
     });
     if !add_control(&mut app, control.as_deref()) {
         return AppExit::error();

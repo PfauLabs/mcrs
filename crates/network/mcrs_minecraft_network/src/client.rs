@@ -1,5 +1,5 @@
 use crate::event::{Received, Trigger};
-use crate::join::{Configuration, Join, Joined};
+use crate::join::{AccessToken, Configuration, Join, Joined, OnlineLogin};
 use crate::metrics::{PacketDispatcher, PlayTable};
 use crate::packet_io::PacketIo;
 use crate::{ConnectionState, RawConnection};
@@ -57,6 +57,13 @@ pub enum ClientNetworkSystems {
 pub struct ClientNetworkPlugin {
     pub holds_vanilla_pack: bool,
     pub play: Option<PlayTable>,
+    pub account: Option<ClientAccount>,
+}
+
+#[derive(Resource, Clone, Debug)]
+pub struct ClientAccount {
+    pub profile_id: Uuid,
+    pub access_token: AccessToken,
 }
 
 #[derive(Component)]
@@ -240,6 +247,9 @@ impl Plugin for ClientNetworkPlugin {
         if self.holds_vanilla_pack {
             app.insert_resource(HoldsVanillaPack);
         }
+        if let Some(account) = &self.account {
+            app.insert_resource(account.clone());
+        }
         if let Some(play) = self.play {
             app.insert_resource(ClientPlayTable(play));
         }
@@ -275,6 +285,7 @@ fn cancel_joins(pending: Query<Entity, With<PendingJoin>>, mut commands: Command
 fn start_joins(
     mut requests: MessageReader<JoinRequest>,
     holds_vanilla: Option<Res<HoldsVanillaPack>>,
+    account: Option<Res<ClientAccount>>,
     #[cfg(not(target_family = "wasm"))] runtime: Res<ClientRuntime>,
     pending: Query<Entity, With<PendingJoin>>,
     mut commands: Commands,
@@ -304,11 +315,15 @@ fn start_joins(
             username: request.username.clone(),
             profile_id: request
                 .profile_id
+                .or_else(|| account.as_ref().map(|account| account.profile_id))
                 .unwrap_or_else(|| offline_player_uuid(&request.username)),
             protocol_version: VERSION.protocol_version,
             view_distance: request.view_distance,
             holds_vanilla_pack: holds_vanilla.is_some(),
-            online: crate::join::OnlineLogin::default(),
+            online: OnlineLogin {
+                access_token: account.map(|account| account.access_token.clone()),
+                ..OnlineLogin::default()
+            },
         };
         let (send, joined) = oneshot::channel();
         let joining = async move {
@@ -728,6 +743,7 @@ mod tests {
         app.add_plugins(ClientNetworkPlugin {
             holds_vanilla_pack: false,
             play: None,
+            account: None,
         });
         let (failed, joined) = oneshot::channel();
         let join = app

@@ -40,6 +40,7 @@ impl Server {
         app.add_plugins(ClientNetworkPlugin {
             holds_vanilla_pack: false,
             play: None,
+            account: None,
         });
         app.world_mut().write_message(JoinRequest {
             server: listener.local_addr().expect("the listener has an address"),

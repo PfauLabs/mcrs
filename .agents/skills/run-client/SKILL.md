@@ -39,9 +39,11 @@ jar, which needs network access.
 
 ```bash
 cd /tmp/run-client
-BEVY_ASSET_ROOT=<worktree> MCRS_PORT=25599 <worktree>/target/release/mcrs
+BEVY_ASSET_ROOT=<worktree> MCRS_PORT=25599 MCRS_ONLINE_MODE=off <worktree>/target/release/mcrs
 ```
 
+- `MCRS_ONLINE_MODE=off` is needed: the client of the run sends no account unless `MCRS_ACCESS_TOKEN` and
+  `MCRS_PROFILE_ID` are set, and an online server refuses it.
 - Run it as a background command. Pick a free port; another session can hold 25565.
 - An argument is a world folder: `mcrs "<world>"`. Without one, the server generates a world.
 - It is ready at the log line `entering Playing state`. The line

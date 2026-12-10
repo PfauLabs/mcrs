@@ -34,6 +34,7 @@ impl Plugin for HeadlessClientPlugin {
                 ClientNetworkPlugin {
                     holds_vanilla_pack: true,
                     play: Some(GAME_CLIENTBOUND),
+                    account: None,
                 },
                 ClientRegistriesPlugin {
                     local_corpus: Some(DirectoryPacks::new(
