@@ -308,6 +308,14 @@ tasks.register('dumpItemModelComponent', JavaExec) {
 	args = [project.findProperty('oracleOut') ?: "${layout.buildDirectory.get()}/item-model-component-out".toString()]
 }
 
+tasks.register('dumpItemModelSelect', JavaExec) {
+	group = 'oracle'
+	classpath = sourceSets.data.runtimeClasspath
+	mainClass = 'mcrs.data.ItemModelSelectOracle'
+	jvmArgs '-Xmx2G'
+	args = [project.findProperty('oracleOut') ?: "${layout.buildDirectory.get()}/item-model-select-out".toString()]
+}
+
 tasks.register('dumpBlockFaces', JavaExec) {
 	group = 'oracle'
 	classpath = sourceSets.data.runtimeClasspath

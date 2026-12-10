@@ -106,6 +106,13 @@ world, the result of the resolution against the registries of the world, and the
 the condition is true. No server and no client run. Run it with `-PoracleOut=<directory>` and copy
 the file to `docs/spec/fixtures/`. `docs/spec/item-model.md` (IMD-TEST-001) states the cases.
 
+`dumpItemModelSelect` writes `item-model-select.json`: for each case of the item model select
+`minecraft:component`, the result of the load and, in two worlds, which case each stack selects.
+The second world adds one enchantment to the vanilla data pack. The same baked model runs in the
+first world, in the second world, in the first world again and with no world. No server and no
+client run. Run it with `-PoracleOut=<directory>` and copy the file to `docs/spec/fixtures/`.
+`docs/spec/item-model.md` (IMD-TEST-002) states the cases.
+
 ## Sign text
 
 `dumpSignText` runs the sign text renderers against a recording collector. It writes what they
