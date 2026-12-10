@@ -951,7 +951,8 @@ pub struct NoComponents;
   table is `StackWithTable` of `item_table`.
 - A write goes through `TypedWrite` and `SavedSeed`: the typed value gives its saved form, and
   the seed writes the value form. Section "The decisions of step 7" gives the cursor and the
-  write.
+  write. The saved form of a value that holds a registry id carries the id as an integer, because
+  a `Serialize` has no names. A write of such a value reads the entry by id.
 
 ### Five component types in this model
 
@@ -1668,11 +1669,17 @@ calls the public `VarInt::decode` of `mcrs_minecraft_wire` and `split_wire` of
 
 **3. The typed write.** No public writer exists. The crate has no public `ValueWriter`, `Header`,
 `Close` or `Mark`. `TypedWrite<'a>` is `Typed<'a> + Serialize` and has no method. A call
-`stack.set(Damage(7), names)` takes the saved form of the value. `SavedSeed` reads that form with
-the `NameLookup` of the caller and writes the value form into the patch. The seed applies each
-range and each rule of the canonical form, so the patch needs no second check. A compound write,
-such as the `Lore` of a plugin, takes the same path. It allocates and it uses string keys. It is
-not on a hot path.
+`stack.set_typed(Damage(7), names, prototypes)` takes the saved form of the value from the tape of
+`item_shape`, and not from NBT. `SavedSeed` reads that form and writes the value form into the
+patch. The seed applies each range and each rule of the canonical form, so the patch needs no
+second check. A compound write, such as the `Lore` of a plugin, takes the same path. It allocates
+and it uses string keys. It is not on a hot path.
+
+The reader of the seed has a private mode for an entry. `SavedSeed::new` reads an entry by name
+with the `NameLookup` of the caller, and the saved rules do not change. `set_typed` reads an entry
+by id. The by-id mode takes an integer, checks the range of `u16` and refuses a string. A view
+that writes a registry id, such as `Enchantments`, serializes the id as an integer. The `names`
+argument of `set_typed` has no use in the by-id mode.
 
 This path is unproven. No measure exists, and no write has run through it. Step H1 of decision 8
 tests the write of a scalar and of a unit through `StackWithTable` first. If one of them
@@ -1785,7 +1792,7 @@ does not exist.
 | G2 | `Damage`, `MaxDamage`, `Unbreakable` | 3 files of `item_stack` | `engine_inventory_click`, `vanilla_item_entity`, `vanilla_inventory`, `item_tooltip`, `item_model`, `loot_table` | `TypedWrite` for `Damage`. The commit runs the benches `codecs` and `sync_menus`. |
 | G3 | `MaxStackSize` | 1 file of `item_stack` | the readers of G2 and `Count::capacity` | `Count::capacity` takes the view. The 22 fixtures that call `ItemTable::leak` build the table through the bake. `item_stack` goes from 49 to 53 entries in G2 and G3, and this stays allowed until step 9. |
 | G4 | `Equippable`, with `EquippableSlot` and `SlotGroup` | `item_equipment`, a new crate | `inventory_menu`, `engine_inventory_click`, `player_holders`, `entity_view` | |
-| G5 | `Enchantments`, `StoredEnchantments` | `enchantment` | `vanilla_death`, `player_holders`, `loot_condition` | `TypedWrite` for `Enchantments`. `item_tooltip` reads the map through the cursor and needs no type of `enchantment`. |
+| G5 | `Enchantments`, `StoredEnchantments` | `Enchantments` and `EnchantmentLevel` in `enchantment` | `vanilla_death`, `player_holders`, `loot_condition`, `loot_table`, `predicate`, `item_model` | `TypedWrite` for `Enchantments`, written by id. `Enchantments` loses `Component` and `EntityForm`. `EnchantmentId` ends and `Id<Enchantment>` replaces it. `StoredEnchantments` has no type, because no reader exists. `item_tooltip` reads the map through the cursor and needs no type of `enchantment`. |
 | G6 | `CustomName`, `ItemName`, `Lore`, `Rarity`, `TooltipDisplay`, the attribute lines, the painting line | private types of `item_tooltip` | `item_tooltip` | The maintainer decides the home of `AttributeModifiers` before G6. `TextTape` becomes `pub`. |
 | G7 | `ItemModel`; `CustomModelData`, `Trim`, `BlockState`, `DyedColor`, `PotionContents`, `FireworkExplosion`; `AttackRange` | private types of `item_icon`, `item_model` and `client_gui` | the same three crates | `AttackRange` stays private to `client_gui` until a kernel of `reach.md` reads it. |
 | G8 | `MapDecorations`, `ContainerLoot`; `Tool` | `map_decorations` and `container_loot` read and write through the seed and the walk, as the other roots with `SavedNbt` do. `Tool` is a private type of `loot_condition`. | `loot_condition` | A type with no reader gets no Rust type. |
