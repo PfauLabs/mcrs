@@ -198,7 +198,9 @@ mcrs_command_syntax.workspace = true
 mcrs_minecraft_command_argument_vanilla.workspace = true
 mcrs_minecraft_chat_client.workspace = true
 mcrs_minecraft_world_preset.workspace = true
+mcrs_minecraft_item_registries.workspace = true
 mcrs_minecraft_registry_fixtures.workspace = true
+mcrs_minecraft_snbt.workspace = true
 mcrs_minecraft_client_jar = { workspace = true, features = ["test-support"] }
 mcrs_minecraft_worldgen_generator = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_worldgen_terrain.workspace = true

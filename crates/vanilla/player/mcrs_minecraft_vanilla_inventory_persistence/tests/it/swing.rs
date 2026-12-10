@@ -8,11 +8,11 @@ use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_engine_slots::Selected;
 use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
-use mcrs_minecraft_item_component::{
-    AttackAnimation, Count, InteractAnimation, SwingAnimation, SwingKind,
-};
-use mcrs_minecraft_item_stack::ItemStack;
+use mcrs_minecraft_item_registries::registry_names::RegistryNames;
+use mcrs_minecraft_item_stack::{ItemStack, read_saved};
 use mcrs_minecraft_player_holders::HandAction;
+use mcrs_minecraft_registry_fixtures::test_registries;
+use mcrs_minecraft_snbt::parse_compound;
 use mcrs_minecraft_vanilla_inventory::PlayerInventoryCommandsExt;
 
 use crate::fixture::TABLE;
@@ -59,21 +59,12 @@ fn hand_drop_triggers_default_main_whack_6_cooldown_and_ignores_empty_and_specta
     );
 
     app.world_mut().resource_mut::<BirthClock>().0 = 20;
-    let stack = ItemStack::new(STONE, Count::new(3).unwrap())
-        .set(
-            AttackAnimation(SwingAnimation {
-                kind: SwingKind::Stab,
-                duration: 20,
-            }),
-            &*TABLE,
-        )
-        .set(
-            InteractAnimation(SwingAnimation {
-                kind: SwingKind::None,
-                duration: 20,
-            }),
-            &*TABLE,
-        );
+    let saved = parse_compound(
+        r#"{id:"minecraft:stone",count:3,components:{"minecraft:attack_animation":{type:"stab",duration:20},"minecraft:interact_animation":{type:"none",duration:20}}}"#,
+    )
+    .unwrap();
+    let names = RegistryNames::new(test_registries(), &TABLE);
+    let stack = ItemStack::normalize(read_saved(&saved, &names).unwrap(), &*TABLE);
     app.world_mut()
         .commands()
         .spawn_stack(stack)

@@ -12,12 +12,12 @@ use mcrs_minecraft_engine_player_swing::{SwingPlayer, SwingSimulateSet};
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_engine_slots::{Selected, Slots};
 use mcrs_minecraft_item::component::SwingAnimationKind;
-use mcrs_minecraft_item_component::{AttackAnimation, PiercingWeapon, SwingAnimation, SwingKind};
-use mcrs_minecraft_item_stack::StackView;
+use mcrs_minecraft_item_shape::Holds;
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_protocol_field::Hand;
 use mcrs_minecraft_protocol_field::player::PlayerAction;
 use mcrs_minecraft_protocol_serverbound::serverbound::{ServerboundPlayerAction, ServerboundPunch};
+use mcrs_minecraft_swing::{AttackAnimation, PiercingWeapon, SwingAnimation, SwingKind};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct SwingPlugin;
@@ -113,9 +113,14 @@ fn process_swing_inputs(
         let main_stack =
             slots.and_then(|slots| slots.get(usize::from(selected.map_or(0, |slot| slot.0))));
         let animation = match input.kind {
-            SwingInputKind::Punch => main_stack
-                .and_then(|stack| stacks.view(stack))
-                .and_then(|view| view.get::<AttackAnimation>().map(|animation| animation.0)),
+            SwingInputKind::Punch => {
+                main_stack
+                    .and_then(|stack| stacks.view(stack))
+                    .and_then(|view| {
+                        let animation: Option<AttackAnimation> = view.get();
+                        animation.map(|animation| animation.0)
+                    })
+            }
             SwingInputKind::Stab => {
                 let Some(stack) = main_stack else {
                     continue;
@@ -123,10 +128,12 @@ fn process_swing_inputs(
                 let Some(view) = stacks.view(stack) else {
                     continue;
                 };
-                if view.get::<PiercingWeapon>().is_none() {
+                let piercing: Option<PiercingWeapon> = view.get();
+                if piercing.is_none() {
                     continue;
                 }
-                view.get::<AttackAnimation>().map(|animation| animation.0)
+                let animation: Option<AttackAnimation> = view.get();
+                animation.map(|animation| animation.0)
             }
         };
         swings.write(swing_for_animation(input.player, animation));

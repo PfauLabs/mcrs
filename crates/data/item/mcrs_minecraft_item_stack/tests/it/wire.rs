@@ -3,7 +3,6 @@ use std::num::NonZeroU8;
 
 use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_fixtures::fixture;
-use mcrs_minecraft_item_component::AttackAnimation;
 use mcrs_minecraft_item_component::AttributeId;
 use mcrs_minecraft_item_component::AttributeModifier;
 use mcrs_minecraft_item_component::AttributeModifiers;
@@ -31,8 +30,6 @@ use mcrs_minecraft_item_component::PatchEntry;
 use mcrs_minecraft_item_component::Rarity;
 use mcrs_minecraft_item_component::RepairCost;
 use mcrs_minecraft_item_component::SlotGroup;
-use mcrs_minecraft_item_component::SwingAnimation;
-use mcrs_minecraft_item_component::SwingKind;
 use mcrs_minecraft_item_component::Tool;
 use mcrs_minecraft_item_component::ToolRule;
 use mcrs_minecraft_item_component::TooltipDisplay;
@@ -1685,27 +1682,17 @@ fn a_length_prefixed_frame_charges_its_values_to_the_nbt_budget_in_force() {
 }
 
 #[test]
-fn swing_animation_rejects_invalid_kind_and_negative_duration_on_wire() {
-    let invalid_kind = with_one_component("attack_animation", "0306");
-    assert_eq!(
-        read_all(&invalid_kind, read_wire),
-        Err(WireError::BadValue(BuiltinKey::AttackAnimation))
-    );
-    let negative_wire = with_one_component("attack_animation", "01ffffffff0f");
-    assert_eq!(
-        read_all(&negative_wire, read_wire),
-        Err(WireError::OutOfRange(BuiltinKey::AttackAnimation))
-    );
+fn swing_animation_rejects_an_unknown_kind_on_wire() {
+    for kind in ["attack_animation", "interact_animation"] {
+        let bytes = with_one_component(kind, "0306");
+        let read = read_all(&bytes, read_wire);
+        assert!(
+            read.is_err(),
+            "an unknown kind of {kind} is refused, got {read:?}"
+        );
+    }
     let air_negative = unhex("01 00 01 00 28 01 ffffffff0f");
     assert_eq!(read_all(&air_negative, read_wire), Ok(None));
-    let negative_stack = stack(STONE, 1).set(AttackAnimation(SwingAnimation {
-        kind: SwingKind::Whack,
-        duration: -1,
-    }));
-    assert_eq!(
-        write_wire(Some(&negative_stack), &IndexedNames, &mut Vec::new()),
-        Err(WireError::OutOfRange(BuiltinKey::AttackAnimation))
-    );
 }
 
 fn template(stack: ItemTemplate) -> ItemTemplate {

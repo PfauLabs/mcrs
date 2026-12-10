@@ -4,7 +4,6 @@ use std::sync::LazyLock;
 
 use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_item::component::predicate::ItemPredicate;
-use mcrs_minecraft_item_component::AttackAnimation;
 use mcrs_minecraft_item_component::AttributeId;
 use mcrs_minecraft_item_component::AttributeModifier;
 use mcrs_minecraft_item_component::AttributeModifiers;
@@ -14,16 +13,12 @@ use mcrs_minecraft_item_component::Damage;
 use mcrs_minecraft_item_component::EnchantmentId;
 use mcrs_minecraft_item_component::EnchantmentLevel;
 use mcrs_minecraft_item_component::Enchantments;
-use mcrs_minecraft_item_component::InteractAnimation;
 use mcrs_minecraft_item_component::ItemTemplate;
 use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_component::MaxDamage;
 use mcrs_minecraft_item_component::MaxStackSize;
 use mcrs_minecraft_item_component::PatchEntry;
-use mcrs_minecraft_item_component::PiercingWeapon;
 use mcrs_minecraft_item_component::SlotGroup;
-use mcrs_minecraft_item_component::SwingAnimation;
-use mcrs_minecraft_item_component::SwingKind;
 use mcrs_minecraft_item_component::Unbreakable;
 use mcrs_minecraft_item_component::UndecodedWireValue;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
@@ -31,6 +26,7 @@ use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentTy
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_stack::ItemStack;
+use mcrs_minecraft_item_stack::read_saved;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_predicate::BakedItemPredicate;
 use mcrs_minecraft_predicate::ItemSubject;
@@ -39,6 +35,7 @@ use mcrs_minecraft_registries::Resolve;
 use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource::ResourceLocationBuf;
+use mcrs_minecraft_snbt::parse_compound;
 
 fn registries() -> &'static Registries {
     test_registries()
@@ -617,22 +614,11 @@ fn attribute_modifiers_test_a_collection_pred_itm_020_col_001_to_004() {
 
 #[test]
 fn exact_and_presence_predicates_match_swing_and_piercing_components() {
-    let spear = sword()
-        .set(
-            AttackAnimation(SwingAnimation {
-                kind: SwingKind::Stab,
-                duration: 13,
-            }),
-            &*TABLE,
-        )
-        .set(
-            InteractAnimation(SwingAnimation {
-                kind: SwingKind::None,
-                duration: 4,
-            }),
-            &*TABLE,
-        )
-        .set(PiercingWeapon::new(), &*TABLE);
+    let saved = parse_compound(
+        r#"{id:"minecraft:diamond_sword",components:{"minecraft:attack_animation":{type:"stab",duration:13},"minecraft:interact_animation":{type:"none",duration:4},"minecraft:piercing_weapon":{}}}"#,
+    )
+    .unwrap();
+    let spear = ItemStack::normalize(read_saved(&saved, &RegistryLookup).unwrap(), &*TABLE);
 
     check(&[
         (

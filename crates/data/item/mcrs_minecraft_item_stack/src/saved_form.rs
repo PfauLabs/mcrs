@@ -1,6 +1,5 @@
 use core::ops::RangeInclusive;
 
-use mcrs_minecraft_item_component::AttackAnimation;
 use mcrs_minecraft_item_component::AttackRange;
 use mcrs_minecraft_item_component::AttributeModifier;
 use mcrs_minecraft_item_component::AttributeModifiers;
@@ -32,7 +31,6 @@ use mcrs_minecraft_item_component::Identifier;
 use mcrs_minecraft_item_component::InlineInstrument;
 use mcrs_minecraft_item_component::Instrument;
 use mcrs_minecraft_item_component::InstrumentId;
-use mcrs_minecraft_item_component::InteractAnimation;
 use mcrs_minecraft_item_component::ItemName;
 use mcrs_minecraft_item_component::ItemTemplate;
 use mcrs_minecraft_item_component::LodestoneTracker;
@@ -46,7 +44,6 @@ use mcrs_minecraft_item_component::OminousBottleAmplifier;
 use mcrs_minecraft_item_component::PaintingVariant;
 use mcrs_minecraft_item_component::PaintingVariantId;
 use mcrs_minecraft_item_component::PatchEntry;
-use mcrs_minecraft_item_component::PiercingWeapon;
 use mcrs_minecraft_item_component::PotionContents;
 use mcrs_minecraft_item_component::RegistryValue;
 use mcrs_minecraft_item_component::RepairCost;
@@ -55,7 +52,6 @@ use mcrs_minecraft_item_component::SoundEventRef;
 use mcrs_minecraft_item_component::StewEffect;
 use mcrs_minecraft_item_component::StoredEnchantments;
 use mcrs_minecraft_item_component::SuspiciousStewEffects;
-use mcrs_minecraft_item_component::SwingAnimation;
 use mcrs_minecraft_item_component::Tool;
 use mcrs_minecraft_item_component::ToolRule;
 use mcrs_minecraft_item_component::TooltipDisplay;
@@ -162,9 +158,6 @@ fn flat_saved_form<S: SavedSink, L: NameLookup>(
         Builtin::Tool(tool) => walk.tool(sink, tool),
         Builtin::Equippable(equippable) => walk.equippable(sink, equippable),
         Builtin::AttackRange(range) => Ok(walk.attack_range(sink, range)),
-        Builtin::PiercingWeapon(weapon) => walk.piercing_weapon(sink, weapon),
-        Builtin::AttackAnimation(AttackAnimation(swing))
-        | Builtin::InteractAnimation(InteractAnimation(swing)) => walk.swing_animation(sink, swing),
         Builtin::CustomName(CustomName(text)) | Builtin::ItemName(ItemName(text)) => {
             walk.text(sink, text)
         }
@@ -830,49 +823,6 @@ impl<L: NameLookup> Walk<'_, L> {
             ),
             Field::optional("mob_factor", float(range.mob_factor, default.mob_factor)),
         ])
-    }
-
-    fn piercing_weapon<S: SavedSink>(
-        &self,
-        sink: &mut S,
-        weapon: &PiercingWeapon,
-    ) -> Result<S::Node, Fault> {
-        let sound = weapon
-            .sound
-            .as_ref()
-            .map(|sound| self.sound_event(sink, sound))
-            .transpose()?;
-        let hit_sound = weapon
-            .hit_sound
-            .as_ref()
-            .map(|sound| self.sound_event(sink, sound))
-            .transpose()?;
-        let flag =
-            |value: bool, absent: bool| (value != absent).then(|| sink.leaf(Leaf::Boolean(value)));
-        Ok(sink.fields([
-            Field::optional("deals_knockback", flag(weapon.deals_knockback, true)),
-            Field::optional("dismounts", flag(weapon.dismounts, false)),
-            Field::optional("sound", sound),
-            Field::optional("hit_sound", hit_sound),
-        ]))
-    }
-
-    fn swing_animation<S: SavedSink>(
-        &self,
-        sink: &mut S,
-        swing: &SwingAnimation,
-    ) -> Result<S::Node, Fault> {
-        if !NOT_NEGATIVE.contains(&swing.duration) {
-            return Err(Fault::OutOfRange(self.component));
-        }
-        let kind = (swing.kind != SwingAnimation::DEFAULT_KIND)
-            .then(|| sink.leaf(Leaf::String(swing.kind.name())));
-        let duration = (swing.duration != SwingAnimation::DEFAULT_DURATION)
-            .then(|| sink.leaf(Leaf::Int(swing.duration)));
-        Ok(sink.fields([
-            Field::optional("type", kind),
-            Field::optional("duration", duration),
-        ]))
     }
 }
 

@@ -28,8 +28,7 @@ use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_inventory_player::OFF_HAND;
 use mcrs_minecraft_item::Items;
 use mcrs_minecraft_item::component::SwingAnimationKind;
-use mcrs_minecraft_item_component::{InteractAnimation, SwingAnimation, SwingKind};
-use mcrs_minecraft_item_stack::StackView;
+use mcrs_minecraft_item_shape::Holds;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_pose::Dimensions;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
@@ -37,6 +36,7 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
 };
 use mcrs_minecraft_protocol_field::Hand;
 use mcrs_minecraft_resource_id::Id;
+use mcrs_minecraft_swing::{InteractAnimation, SwingAnimation, SwingKind};
 use mcrs_minecraft_text::{Color, IntoText, RawText, Text, TranslateArg};
 use mcrs_minecraft_volume::{BlockVolume, Unavailable, Volume};
 use mcrs_voxel::{BlockPos, BlockStateId};
@@ -334,12 +334,13 @@ fn block_item(
 ) -> Option<BlockItem> {
     let view = stacks.view(stack)?;
     let state = items
-        .get(Id::checked(view.kind().0, items.len())?)?
+        .get(Id::checked(stacks.kind(stack)?.0, items.len())?)?
         .block_placer?;
+    let interact: Option<InteractAnimation> = view.get();
     Some(BlockItem {
         block: definitions.block_index(state)?,
         count: stacks.count(stack)?.get(),
-        interact: view.get::<InteractAnimation>().map(|animation| animation.0),
+        interact: interact.map(|animation| animation.0),
     })
 }
 

@@ -15,14 +15,17 @@ use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_engine_slots::{Selected, Slots};
 use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
-use mcrs_minecraft_item_component::{AttackAnimation, Count, Kind, SwingAnimation, SwingKind};
-use mcrs_minecraft_item_stack::ItemStack;
+use mcrs_minecraft_item_component::{Count, Kind};
+use mcrs_minecraft_item_registries::registry_names::RegistryNames;
+use mcrs_minecraft_item_stack::{ItemStack, read_saved};
 use mcrs_minecraft_item_table::{DefinitionFile, ItemTable, bake};
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_protocol::{Encode, VarInt};
 use mcrs_minecraft_protocol_field::player::PlayerAction;
 use mcrs_minecraft_protocol_serverbound::serverbound::{ServerboundPlayerAction, ServerboundPunch};
 use mcrs_minecraft_registries::CurrentRegistries;
+use mcrs_minecraft_registry_fixtures::test_registries;
+use mcrs_minecraft_snbt::parse_compound;
 use mcrs_minecraft_vanilla_swing::SwingPlugin;
 use mcrs_voxel::BlockPos;
 
@@ -41,14 +44,12 @@ fn test_app() -> App {
             name: "test",
             bytes: source.as_bytes(),
         }),
-        &ItemTable::leak([]),
+        &RegistryNames::new(test_registries(), &ItemTable::leak([])),
     )
     .unwrap()
     .table;
     let world = app.world_mut();
-    world.insert_resource(CurrentRegistries::new(
-        mcrs_minecraft_registry_fixtures::test_registries().clone(),
-    ));
+    world.insert_resource(CurrentRegistries::new(test_registries().clone()));
     world.insert_resource(table);
     world.insert_resource(BirthClock(100));
     app.add_plugins((
@@ -135,13 +136,13 @@ fn punch_requires_loaded_alive_non_spectator_and_reads_attack_animation() {
     );
 
     let alive = spawn_player(app.world_mut(), true, GameMode::Survival);
-    let custom = ItemStack::new(STICK, Count::new(1).unwrap()).set(
-        AttackAnimation(SwingAnimation {
-            kind: SwingKind::Stab,
-            duration: 10,
-        }),
-        app.world().resource::<ItemTable>(),
-    );
+    let table = app.world().resource::<ItemTable>();
+    let names = RegistryNames::new(test_registries(), table);
+    let saved = parse_compound(
+        r#"{id:"minecraft:stick",components:{"minecraft:attack_animation":{type:"stab",duration:10}}}"#,
+    )
+    .unwrap();
+    let custom = ItemStack::normalize(read_saved(&saved, &names).unwrap(), table);
     app.world_mut()
         .commands()
         .spawn_stack(custom)

@@ -1,4 +1,3 @@
-use mcrs_minecraft_item_component::AttackAnimation;
 use mcrs_minecraft_item_component::AttackRange;
 use mcrs_minecraft_item_component::AttributeModifiers;
 use mcrs_minecraft_item_component::BannerPatterns;
@@ -20,7 +19,6 @@ use mcrs_minecraft_item_component::FireworkExplosion;
 use mcrs_minecraft_item_component::Fireworks;
 use mcrs_minecraft_item_component::Food;
 use mcrs_minecraft_item_component::Instrument;
-use mcrs_minecraft_item_component::InteractAnimation;
 use mcrs_minecraft_item_component::ItemComponent;
 use mcrs_minecraft_item_component::ItemModel;
 use mcrs_minecraft_item_component::ItemName;
@@ -32,7 +30,6 @@ use mcrs_minecraft_item_component::MaxDamage;
 use mcrs_minecraft_item_component::MaxStackSize;
 use mcrs_minecraft_item_component::OminousBottleAmplifier;
 use mcrs_minecraft_item_component::PaintingVariant;
-use mcrs_minecraft_item_component::PiercingWeapon;
 use mcrs_minecraft_item_component::PotionContents;
 use mcrs_minecraft_item_component::Profile;
 use mcrs_minecraft_item_component::Rarity;
@@ -116,9 +113,6 @@ impl ComponentHolder<'_> {
             DataComponentType::StoredEnchantments => self.get::<StoredEnchantments>().is_some(),
             DataComponentType::PaintingVariant => self.get::<PaintingVariant>().is_some(),
             DataComponentType::AttackRange => self.get::<AttackRange>().is_some(),
-            DataComponentType::PiercingWeapon => self.get::<PiercingWeapon>().is_some(),
-            DataComponentType::AttackAnimation => self.get::<AttackAnimation>().is_some(),
-            DataComponentType::InteractAnimation => self.get::<InteractAnimation>().is_some(),
             other => self.value(ComponentType(other.id().number())).is_some(),
         }
     }
@@ -181,9 +175,6 @@ impl ComponentHolder<'_> {
             Builtin::StoredEnchantments(value) => self.get() == Some(value),
             Builtin::PaintingVariant(value) => self.get() == Some(value),
             Builtin::AttackRange(value) => self.get() == Some(value),
-            Builtin::PiercingWeapon(value) => self.get() == Some(value),
-            Builtin::AttackAnimation(value) => self.get() == Some(value),
-            Builtin::InteractAnimation(value) => self.get() == Some(value),
             Builtin::Equippable(_) => false,
         }
     }

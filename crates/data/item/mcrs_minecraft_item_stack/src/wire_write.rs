@@ -1,6 +1,5 @@
 use alloc::vec::Vec;
 
-use mcrs_minecraft_item_component::AttackAnimation;
 use mcrs_minecraft_item_component::AttributeModifiers;
 use mcrs_minecraft_item_component::BannerLayer;
 use mcrs_minecraft_item_component::BeeOccupant;
@@ -27,7 +26,6 @@ use mcrs_minecraft_item_component::Identifier;
 use mcrs_minecraft_item_component::InlineInstrument;
 use mcrs_minecraft_item_component::Instrument;
 use mcrs_minecraft_item_component::InstrumentId;
-use mcrs_minecraft_item_component::InteractAnimation;
 use mcrs_minecraft_item_component::ItemName;
 use mcrs_minecraft_item_component::ItemTemplate;
 use mcrs_minecraft_item_component::Lore;
@@ -37,7 +35,6 @@ use mcrs_minecraft_item_component::MaxStackSize;
 use mcrs_minecraft_item_component::ModifierDisplay;
 use mcrs_minecraft_item_component::OminousBottleAmplifier;
 use mcrs_minecraft_item_component::PatchEntry;
-use mcrs_minecraft_item_component::PiercingWeapon;
 use mcrs_minecraft_item_component::PotionContents;
 use mcrs_minecraft_item_component::Rarity;
 use mcrs_minecraft_item_component::RegistryValue;
@@ -46,8 +43,6 @@ use mcrs_minecraft_item_component::SlotGroup;
 use mcrs_minecraft_item_component::SoundEventRef;
 use mcrs_minecraft_item_component::StoredEnchantments;
 use mcrs_minecraft_item_component::SuspiciousStewEffects;
-use mcrs_minecraft_item_component::SwingAnimation;
-use mcrs_minecraft_item_component::SwingKind;
 use mcrs_minecraft_item_component::Tool;
 use mcrs_minecraft_item_component::Trim;
 use mcrs_minecraft_item_component::Unbreakable;
@@ -238,11 +233,6 @@ pub(crate) fn write_value<L: NameLookup>(
                 range.mob_factor,
             ];
             output.extend(values.into_iter().flat_map(f32::to_be_bytes));
-        }
-        Builtin::PiercingWeapon(weapon) => writer.piercing_weapon(weapon, output)?,
-        Builtin::AttackAnimation(AttackAnimation(swing))
-        | Builtin::InteractAnimation(InteractAnimation(swing)) => {
-            writer.swing_animation(swing, output)?;
         }
         Builtin::MapDecorations(_) => writer.saved_form_as_nbt(value, output)?,
         Builtin::Profile(profile) => profile
@@ -714,26 +704,5 @@ impl<L: NameLookup> Writer<'_, L> {
                 Ok(())
             }
         }
-    }
-
-    fn piercing_weapon(
-        &self,
-        weapon: &PiercingWeapon,
-        output: &mut Vec<u8>,
-    ) -> Result<(), WireError> {
-        put_boolean(output, weapon.deals_knockback);
-        put_boolean(output, weapon.dismounts);
-        self.optional(weapon.sound.as_ref(), output, Self::sound_event)?;
-        self.optional(weapon.hit_sound.as_ref(), output, Self::sound_event)
-    }
-
-    fn swing_animation(
-        &self,
-        swing: &SwingAnimation,
-        output: &mut Vec<u8>,
-    ) -> Result<(), WireError> {
-        self.list_id(&SwingKind::ALL, swing.kind, output)?;
-        put_var_int(output, swing.duration);
-        Ok(())
     }
 }

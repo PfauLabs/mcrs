@@ -7,7 +7,6 @@ use core::num::NonZeroU8;
 use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_banner_pattern::BannerPattern;
 use mcrs_minecraft_item_component::ArgbColor;
-use mcrs_minecraft_item_component::AttackAnimation;
 use mcrs_minecraft_item_component::AttackRange;
 use mcrs_minecraft_item_component::AttributeId;
 use mcrs_minecraft_item_component::AttributeModifier;
@@ -54,7 +53,6 @@ use mcrs_minecraft_item_component::Identifier;
 use mcrs_minecraft_item_component::InlineInstrument;
 use mcrs_minecraft_item_component::Instrument;
 use mcrs_minecraft_item_component::InstrumentId;
-use mcrs_minecraft_item_component::InteractAnimation;
 use mcrs_minecraft_item_component::ItemModel;
 use mcrs_minecraft_item_component::ItemName;
 use mcrs_minecraft_item_component::ItemTemplate;
@@ -70,7 +68,6 @@ use mcrs_minecraft_item_component::OminousBottleAmplifier;
 use mcrs_minecraft_item_component::PaintingVariant;
 use mcrs_minecraft_item_component::PaintingVariantId;
 use mcrs_minecraft_item_component::PatchEntry;
-use mcrs_minecraft_item_component::PiercingWeapon;
 use mcrs_minecraft_item_component::PotionContents;
 use mcrs_minecraft_item_component::PotionId;
 use mcrs_minecraft_item_component::Profile;
@@ -83,8 +80,6 @@ use mcrs_minecraft_item_component::SoundEventRef;
 use mcrs_minecraft_item_component::StewEffect;
 use mcrs_minecraft_item_component::StoredEnchantments;
 use mcrs_minecraft_item_component::SuspiciousStewEffects;
-use mcrs_minecraft_item_component::SwingAnimation;
-use mcrs_minecraft_item_component::SwingKind;
 use mcrs_minecraft_item_component::Tool;
 use mcrs_minecraft_item_component::ToolRule;
 use mcrs_minecraft_item_component::TooltipDisplay;
@@ -301,13 +296,6 @@ fn read_flat_value<L: NameLookup>(
         BuiltinKey::Tool => Builtin::Tool(reader.tool(input)?),
         BuiltinKey::Equippable => Builtin::Equippable(reader.equippable(input)?),
         BuiltinKey::AttackRange => Builtin::AttackRange(reader.attack_range(input)?),
-        BuiltinKey::PiercingWeapon => Builtin::PiercingWeapon(reader.piercing_weapon(input)?),
-        BuiltinKey::AttackAnimation => {
-            Builtin::AttackAnimation(AttackAnimation(reader.swing_animation(input)?))
-        }
-        BuiltinKey::InteractAnimation => {
-            Builtin::InteractAnimation(InteractAnimation(reader.swing_animation(input)?))
-        }
         BuiltinKey::CustomName => Builtin::CustomName(CustomName(read_text(input, component)?)),
         BuiltinKey::ItemName => Builtin::ItemName(ItemName(read_text(input, component)?)),
         BuiltinKey::Lore => Builtin::Lore(reader.lore(input)?),
@@ -619,25 +607,6 @@ impl<L: NameLookup> Reader<'_, L> {
             hitbox_margin: self.float(input)?,
             mob_factor: self.float(input)?,
         })
-    }
-
-    fn piercing_weapon(&self, input: &mut &[u8]) -> Result<PiercingWeapon, WireError> {
-        let deals_knockback = self.boolean(input)?;
-        let dismounts = self.boolean(input)?;
-        let sound = self.optional(input, Self::sound_event)?;
-        let hit_sound = self.optional(input, Self::sound_event)?;
-        Ok(PiercingWeapon {
-            deals_knockback,
-            dismounts,
-            sound,
-            hit_sound,
-        })
-    }
-
-    fn swing_animation(&self, input: &mut &[u8]) -> Result<SwingAnimation, WireError> {
-        let kind = self.list_entry(input, &SwingKind::ALL)?;
-        let duration = self.var_int(input)?;
-        Ok(SwingAnimation { kind, duration })
     }
 
     fn named_id(&self, id: i32, table: NameTable) -> Result<u16, WireError> {
