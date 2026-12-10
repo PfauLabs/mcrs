@@ -220,7 +220,6 @@ pub(crate) fn background(
 mod tests {
     use std::sync::LazyLock;
 
-    use crate::corpus_language::corpus_language;
     use crate::menu_test_app::ATLAS;
     use bevy::app::App;
     use bevy::math::{UVec2, Vec2};
@@ -232,6 +231,7 @@ mod tests {
     use mcrs_minecraft_engine_item::Slots;
     use mcrs_minecraft_engine_item::StackCommandsExt;
     use mcrs_minecraft_gui_primitives::gui_test_assets::corpus_font;
+    use mcrs_minecraft_gui_primitives::gui_test_assets::corpus_language;
     use mcrs_minecraft_inventory_drag::DragEntry;
     use mcrs_minecraft_inventory_drag::DragKind;
     use mcrs_minecraft_inventory_drag::DragSplit;

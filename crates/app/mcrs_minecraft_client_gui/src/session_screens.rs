@@ -315,7 +315,6 @@ mod tests {
         use mcrs_minecraft_gui_geometry::GuiRect;
 
         use super::super::*;
-        use crate::corpus_language::corpus_language;
         use crate::disconnected_screen::{self, disconnected_screen};
         use crate::level_loading_screen::level_loading_screen;
         use crate::menu_test_app::{
@@ -325,6 +324,7 @@ mod tests {
         use mcrs_minecraft_font::Span;
         use mcrs_minecraft_gui_primitives::gui_test_assets::GUI;
         use mcrs_minecraft_gui_primitives::gui_test_assets::corpus_font;
+        use mcrs_minecraft_gui_primitives::gui_test_assets::corpus_language;
         use mcrs_minecraft_gui_scene::WHITE;
         use mcrs_minecraft_gui_screen::WorldShown;
 

@@ -410,9 +410,9 @@ impl Plugin for ChatDrawPlugin {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::corpus_language::corpus_language;
     use mcrs_minecraft_font::{Weight, row_texts};
     use mcrs_minecraft_gui_primitives::gui_test_assets::corpus_font;
+    use mcrs_minecraft_gui_primitives::gui_test_assets::corpus_language;
 
     #[test]
     fn a_closed_chat_redraws_only_on_the_ticks_where_a_line_fades() {

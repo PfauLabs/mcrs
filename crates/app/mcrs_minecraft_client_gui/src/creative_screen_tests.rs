@@ -33,7 +33,6 @@ use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_minecraft_resource::rl;
 use mcrs_minecraft_resource_set::resource_set::ResourceSet;
 
-use crate::corpus_language::corpus_language;
 use crate::creative_screen_plugin::CreativeScreenPlugin;
 use crate::creative_screen_state::CreativeScreenState;
 use crate::creative_search_edit;
@@ -44,6 +43,7 @@ use crate::loaded_creative_report::LoadedCreativeReport;
 use mcrs_minecraft_font::ClientLanguage;
 use mcrs_minecraft_gui_menu::SearchInput;
 use mcrs_minecraft_gui_primitives::gui_test_assets::TABLE;
+use mcrs_minecraft_gui_primitives::gui_test_assets::corpus_language;
 use mcrs_minecraft_gui_scene::GuiConfig;
 use mcrs_minecraft_gui_scene::GuiPointer;
 use mcrs_minecraft_gui_scene::GuiSize;

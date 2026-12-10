@@ -183,7 +183,6 @@ mod tests {
         use super::super::*;
         use crate::accessibility_settings_screen::{self, accessibility_settings_screen};
         use crate::controls_screen::controls_screen;
-        use crate::corpus_language::corpus_language;
         use crate::game_mode_switcher::GameModeSwitcher;
         use crate::menu_test_app::{
             Stacked, caption, click, game_app, grab_mode, insert_gui_assets, screen, shown_menu,
@@ -199,6 +198,7 @@ mod tests {
         use mcrs_minecraft_gui_menu_draw::MenuDrawPlugin;
         use mcrs_minecraft_gui_primitives::gui_test_assets::GUI;
         use mcrs_minecraft_gui_primitives::gui_test_assets::corpus_font;
+        use mcrs_minecraft_gui_primitives::gui_test_assets::corpus_language;
         use mcrs_minecraft_gui_scene::GuiConfig;
         use mcrs_minecraft_gui_scene::GuiPointer;
         use mcrs_minecraft_gui_scene::GuiSize;

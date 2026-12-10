@@ -200,9 +200,9 @@ mod tests {
         use mcrs_minecraft_gui_geometry::GuiPoint;
 
         use super::super::*;
-        use crate::corpus_language::corpus_language;
         use mcrs_minecraft_gui_primitives::gui_test_assets::GUI;
         use mcrs_minecraft_gui_primitives::gui_test_assets::corpus_font;
+        use mcrs_minecraft_gui_primitives::gui_test_assets::corpus_language;
 
         #[test]
         fn the_title_widgets_and_the_notice_lines_sit_where_the_title_screen_places_them() {

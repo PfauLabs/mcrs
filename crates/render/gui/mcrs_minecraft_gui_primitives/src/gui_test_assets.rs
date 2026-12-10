@@ -5,7 +5,7 @@
 
 use std::sync::LazyLock;
 
-use mcrs_minecraft_font::{Font, FontOptions};
+use mcrs_minecraft_font::{ClientLanguage, Font, FontOptions};
 use mcrs_minecraft_gui_atlas::StitchRequests;
 use mcrs_minecraft_gui_atlas::inflate_zip;
 use mcrs_minecraft_gui_atlas::{GuiAtlasParts, build_gui_atlas};
@@ -42,4 +42,11 @@ pub fn corpus_font() -> &'static Font {
         .font
     });
     &FONT
+}
+
+#[must_use]
+pub fn corpus_language() -> &'static ClientLanguage {
+    static LANGUAGE: LazyLock<ClientLanguage> =
+        LazyLock::new(|| ClientLanguage::load(ResourceSet::corpus().files()).unwrap());
+    &LANGUAGE
 }

@@ -190,7 +190,6 @@ mod tests {
         use time::UtcOffset;
 
         use super::super::*;
-        use crate::corpus_language::corpus_language;
         use crate::create_world_screen::{NewWorldForm, create_world_menu};
         use crate::delete_world_screen::delete_world_screen;
         use crate::menu_test_app::{world, world_types};
@@ -199,6 +198,7 @@ mod tests {
         use mcrs_minecraft_gui_menu::widgets_of;
         use mcrs_minecraft_gui_primitives::gui_test_assets::GUI;
         use mcrs_minecraft_gui_primitives::gui_test_assets::corpus_font;
+        use mcrs_minecraft_gui_primitives::gui_test_assets::corpus_language;
 
         #[test]
         #[expect(
