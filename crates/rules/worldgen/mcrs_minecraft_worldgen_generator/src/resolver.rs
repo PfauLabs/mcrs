@@ -821,6 +821,10 @@ pub(crate) fn empty_mask(blocks: &BlockDefinitions) -> FixedBitSet {
     FixedBitSet::with_capacity(blocks.state_count())
 }
 
+pub(crate) fn voxel_state(blocks: &BlockDefinitions, voxel: VoxelId) -> Option<BlockStateId> {
+    BlockStateId::checked(voxel.0, blocks.state_count())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -870,8 +874,4 @@ mod tests {
             );
         }
     }
-}
-
-pub(crate) fn voxel_state(blocks: &BlockDefinitions, voxel: VoxelId) -> Option<BlockStateId> {
-    BlockStateId::checked(voxel.0, blocks.state_count())
 }

@@ -216,15 +216,12 @@ fn admit_awaiting_login(
         return;
     };
     admission.end_awaiting(connection);
-    match refusal {
-        Some(LoginRefusal(reason)) => {
-            let reason = reason.clone();
-            admission.refuse(connection, &mut con, reason);
-        }
-        None => {
-            let profile = profile.clone();
-            admission.admit(connection, &mut con, profile);
-        }
+    if let Some(LoginRefusal(reason)) = refusal {
+        let reason = reason.clone();
+        admission.refuse(connection, &mut con, reason);
+    } else {
+        let profile = profile.clone();
+        admission.admit(connection, &mut con, profile);
     }
 }
 

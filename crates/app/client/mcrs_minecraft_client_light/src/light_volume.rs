@@ -216,7 +216,7 @@ impl LightVolumeFeed {
         self.camera = column_of(scope.camera);
         queue.push(VolumeCommand::Reset {
             min_section_y: scope.extent.min_section_y,
-            sections: scope.extent.sections as u32,
+            sections: scope.extent.sections,
         });
         let mut resident: Vec<ColumnPos> = store.resident().map(|(at, _)| at).collect();
         resident.sort_unstable_by_key(|&at| scope.columns_from_camera(at));

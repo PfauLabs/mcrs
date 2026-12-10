@@ -280,7 +280,9 @@ impl<D: Decoration> GenerationStage<D> {
                     fill.end.finish(StageOutput {
                         result: StageResult::Filled(Box::new(snapshot)),
                         scratch: if last {
-                            scratch.take().map(StageScratch::Fill)
+                            scratch
+                                .take()
+                                .map(|pooled| StageScratch::Fill(Box::new(pooled)))
                         } else {
                             None
                         },
@@ -491,7 +493,7 @@ impl<D: Decoration> GenerationStage<D> {
                     );
                     StageOutput {
                         result: StageResult::Ran(rung, deltas),
-                        scratch: Some(StageScratch::Run(scratch)),
+                        scratch: Some(StageScratch::Run(Box::new(scratch))),
                     }
                 });
             }

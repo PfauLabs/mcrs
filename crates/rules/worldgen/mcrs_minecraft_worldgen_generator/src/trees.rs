@@ -773,7 +773,7 @@ mod tests {
                 out.extend(map.values().flat_map(nested_simple_blocks));
             }
             serde_json::Value::Array(items) => {
-                out.extend(items.iter().flat_map(nested_simple_blocks))
+                out.extend(items.iter().flat_map(nested_simple_blocks));
             }
             _ => {}
         }

@@ -128,6 +128,14 @@ fn aim(control: &mut Controller, app: &mut App, network_id: i32) -> bool {
     false
 }
 
+fn send_command(app: &mut App, command: &str) -> Option<()> {
+    let mut connection = test_support::connection(app.world_mut())?;
+    connection.write_packet(&ServerboundChatCommand {
+        command: Bounded(command),
+    });
+    Some(())
+}
+
 #[test]
 fn a_look_and_an_attack_through_the_control_socket_hit_the_pig_on_the_server() {
     let address = std::env::temp_dir().join(format!("mcrs-control-{}.sock", std::process::id()));
@@ -156,11 +164,7 @@ fn a_look_and_an_attack_through_the_control_socket_hit_the_pig_on_the_server() {
         "a request and the end of the stream in one read get their reply"
     );
     let mut control = Controller::connect(&address);
-    test_support::connection(world.app.world_mut())
-        .unwrap()
-        .write_packet(&ServerboundChatCommand {
-            command: Bounded("tp @s 0 0 0"),
-        });
+    send_command(&mut world.app, "tp @s 0 0 0").unwrap();
     test_support::update_until(&mut world.app, |app| {
         app.world()
             .resource::<ColumnStore>()
@@ -171,11 +175,7 @@ fn a_look_and_an_attack_through_the_control_socket_hit_the_pig_on_the_server() {
         "fill -1 -1 -1 1 1 3 minecraft:air",
         "summon minecraft:pig 0.5 -1 2.5 {NoAI:1b}",
     ] {
-        test_support::connection(world.app.world_mut())
-            .unwrap()
-            .write_packet(&ServerboundChatCommand {
-                command: Bounded(command),
-            });
+        send_command(&mut world.app, command).unwrap();
     }
     let mut target = None;
     test_support::update_until(&mut world.app, |app| {

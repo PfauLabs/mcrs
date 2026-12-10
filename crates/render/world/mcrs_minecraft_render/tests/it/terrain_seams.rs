@@ -341,9 +341,11 @@ impl Renderer {
         } else {
             1.0
         };
-        let mut camera = CameraUniform::default();
-        camera.viewport = [WIDTH as f32 * camera_scale, HEIGHT as f32 * camera_scale];
-        camera.raster_viewport = [WIDTH as f32, HEIGHT as f32];
+        let camera = CameraUniform {
+            viewport: [WIDTH as f32 * camera_scale, HEIGHT as f32 * camera_scale],
+            raster_viewport: [WIDTH as f32, HEIGHT as f32],
+            ..CameraUniform::default()
+        };
         let uniform = self.device.create_buffer_init(&BufferInitDescriptor {
             label: None,
             contents: bytemuck::bytes_of(&camera),

@@ -546,45 +546,46 @@ mod tests {
             let mut dense = vec![0.0f32; (cell.x * cell.y * cell.z) as usize];
             let (mut cells, mut settled) = (0u64, 0u64);
 
-            for (label, origin) in [("ocean", (0, 0)), ("inland", (40, 40))] {
-                for i in 0..SIDE * SIDE {
-                    let (cx, cz) = (origin.0 + i % SIDE, origin.1 + i / SIDE);
-                    let chunk = chunk_cells(router, cx * 16, cz * 16)
-                        .expect("the router has a cell lattice");
-                    let mut lattice =
-                        ChunkLattice::fill(router, &chunk, None, &mut fill, &mut planes);
-                    lattice.extend(router, &chunk, &mut fill, &mut planes);
-                    let mut aquifer = AquiferCells::default();
-                    let mut fluid =
-                        column_fluid_field(&terrain, &mut aquifer, cx * 16, cz * 16, &mut memory);
-                    let size = chunk.size();
-                    let lattice_cells = (0..size.z).flat_map(|z| {
-                        (0..size.x).flat_map(move |x| (0..size.y).map(move |y| IVec3::new(x, y, z)))
-                    });
-                    for at in lattice_cells {
-                        let min = IVec3::new(
-                            chunk.block_x(at.x),
-                            chunk.block_y(at.y),
-                            chunk.block_z(at.z),
-                        );
-                        let volume = SampleGrid::dense(cell, min);
-                        let verdict = lattice.classify(router, at, &volume, &mut fluid, &mut fill);
-                        lattice.inputs.corner_bounds(at, &mut fill.corners);
-                        let Some(bound) = router.final_density_cell_bounds(
-                            &fill.corners,
-                            min,
-                            min + cell - 1,
-                            &mut fill.cell_terms,
-                        ) else {
-                            continue;
-                        };
+            let chunks = [("ocean", (0, 0)), ("inland", (40, 40))]
+                .into_iter()
+                .flat_map(|(label, origin)| {
+                    (0..SIDE * SIDE).map(move |i| (label, origin.0 + i % SIDE, origin.1 + i / SIDE))
+                });
+            for (label, cx, cz) in chunks {
+                let chunk =
+                    chunk_cells(router, cx * 16, cz * 16).expect("the router has a cell lattice");
+                let mut lattice = ChunkLattice::fill(router, &chunk, None, &mut fill, &mut planes);
+                lattice.extend(router, &chunk, &mut fill, &mut planes);
+                let mut aquifer = AquiferCells::default();
+                let mut fluid =
+                    column_fluid_field(&terrain, &mut aquifer, cx * 16, cz * 16, &mut memory);
+                let size = chunk.size();
+                let lattice_cells = (0..size.z).flat_map(|z| {
+                    (0..size.x).flat_map(move |x| (0..size.y).map(move |y| IVec3::new(x, y, z)))
+                });
+                for at in lattice_cells {
+                    let min = IVec3::new(
+                        chunk.block_x(at.x),
+                        chunk.block_y(at.y),
+                        chunk.block_z(at.z),
+                    );
+                    let volume = SampleGrid::dense(cell, min);
+                    let verdict = lattice.classify(router, at, &volume, &mut fluid, &mut fill);
+                    lattice.inputs.corner_bounds(at, &mut fill.corners);
+                    let Some(bound) = router.final_density_cell_bounds(
+                        &fill.corners,
+                        min,
+                        min + cell - 1,
+                        &mut fill.cell_terms,
+                    ) else {
+                        continue;
+                    };
 
-                        router.fill_roots(&mut fill.ws, &volume, &[FINAL_DENSITY], &mut dense);
+                    router.fill_roots(&mut fill.ws, &volume, &[FINAL_DENSITY], &mut dense);
 
-                        cells += 1;
-                        let chunk = IVec2::new(cx, cz);
-                        settled += check_cell(label, min, chunk, bound, verdict, &dense);
-                    }
+                    cells += 1;
+                    let chunk = IVec2::new(cx, cz);
+                    settled += check_cell(label, min, chunk, bound, verdict, &dense);
                 }
             }
             println!("checked {cells} cells, {settled} of them settled");

@@ -75,24 +75,20 @@ impl Decoration for FeatureDecoration {
             seed,
         };
         let structures = structure_tables(&inputs, dimension, source);
-        let (features, world) = match &tables.features {
-            Some(sources) => {
-                let world =
-                    world_states(&blocks.0, registries).map_err(PlanError::FeatureProgram)?;
-                let program = feature_program(
-                    &inputs,
-                    sources,
-                    dimension,
-                    source,
-                    structures.as_deref(),
-                    &world,
-                )?;
-                (Some(Arc::new(program)), Some(Arc::new(world)))
-            }
-            None => {
-                warn!(%dimension, "no feature program for this dimension; it will place no features");
-                (None, None)
-            }
+        let (features, world) = if let Some(sources) = &tables.features {
+            let world = world_states(&blocks.0, registries).map_err(PlanError::FeatureProgram)?;
+            let program = feature_program(
+                &inputs,
+                sources,
+                dimension,
+                source,
+                structures.as_deref(),
+                &world,
+            )?;
+            (Some(Arc::new(program)), Some(Arc::new(world)))
+        } else {
+            warn!(%dimension, "no feature program for this dimension; it will place no features");
+            (None, None)
         };
         Ok(FeatureDecoration {
             features,

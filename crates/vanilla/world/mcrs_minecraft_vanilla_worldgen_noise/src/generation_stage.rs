@@ -49,8 +49,8 @@ pub(crate) struct StageOutput<D: Decoration> {
 }
 
 pub(crate) enum StageScratch<D: Decoration> {
-    Fill(TerrainScratch),
-    Run(RegionScratch<D::Scratch>),
+    Fill(Box<TerrainScratch>),
+    Run(Box<RegionScratch<D::Scratch>>),
 }
 
 #[derive(Clone, Debug)]
@@ -313,10 +313,10 @@ impl<D: Decoration> GenerationStage<D> {
             let max = self.config.max_in_flight;
             match scratch {
                 StageScratch::Fill(scratch) if self.fill_scratches.len() < max => {
-                    self.fill_scratches.push(scratch);
+                    self.fill_scratches.push(*scratch);
                 }
                 StageScratch::Run(scratch) if self.run_scratches.len() < max => {
-                    self.run_scratches.push(scratch);
+                    self.run_scratches.push(*scratch);
                 }
                 _ => {}
             }

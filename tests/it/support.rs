@@ -178,7 +178,7 @@ pub fn assert_session_registries(client: &App, connection: Entity) {
         .extent()
         .expect("the store holds the extent of the dimension");
     assert_eq!(
-        u32::try_from(extent.sections).unwrap() * 16,
+        extent.sections * 16,
         dimension_type.height,
         "the column height is the dimension type's"
     );

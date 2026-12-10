@@ -28,6 +28,11 @@ impl Drag {
         self.entries.count_ones()
     }
 
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.entries == 0
+    }
+
     pub fn open(&mut self, kind: DragKind) {
         *self = Self {
             kind: Some(kind),

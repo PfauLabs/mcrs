@@ -794,21 +794,7 @@ mod tests {
         }
     }
 
-    #[test]
-    fn a_ticket_column_that_waits_for_a_failed_neighbour_asks_the_generator_once() {
-        let waiting = ColumnPos::new(LOADING_RINGS, 0);
-        let outside: Vec<ColumnPos> = (-1..=1)
-            .map(|z| ColumnPos::new(LOADING_RINGS + 1, z))
-            .collect();
-        let mut app = store_app();
-        app.insert_resource(LightGated);
-        app.world_mut()
-            .resource_mut::<ColumnStoreLink>()
-            .generate_through_world();
-        let column = app
-            .world_mut()
-            .spawn((ColumnSections::new(0, 0), ColumnHeightmapSet::new(16, 0)))
-            .id();
+    fn spawn_waiting_dimension(app: &mut App, waiting: ColumnPos, column: Entity) -> Entity {
         let mut index = ColumnIndex::default();
         index.insert(
             waiting,
@@ -839,6 +825,25 @@ mod tests {
                 4,
                 4,
             ))));
+        dim
+    }
+
+    #[test]
+    fn a_ticket_column_that_waits_for_a_failed_neighbour_asks_the_generator_once() {
+        let waiting = ColumnPos::new(LOADING_RINGS, 0);
+        let outside: Vec<ColumnPos> = (-1..=1)
+            .map(|z| ColumnPos::new(LOADING_RINGS + 1, z))
+            .collect();
+        let mut app = store_app();
+        app.insert_resource(LightGated);
+        app.world_mut()
+            .resource_mut::<ColumnStoreLink>()
+            .generate_through_world();
+        let column = app
+            .world_mut()
+            .spawn((ColumnSections::new(0, 0), ColumnHeightmapSet::new(16, 0)))
+            .id();
+        let dim = spawn_waiting_dimension(&mut app, waiting, column);
         app.add_systems(
             FixedUpdate,
             (

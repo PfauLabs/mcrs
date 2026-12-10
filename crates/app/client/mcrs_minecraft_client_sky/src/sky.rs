@@ -547,10 +547,10 @@ fn array(
         }
         side = width;
         let layer_format = image.texture_descriptor.format;
-        if *format.get_or_insert(layer_format) != layer_format {
+        let earlier_format = *format.get_or_insert(layer_format);
+        if earlier_format != layer_format {
             return Err(format!(
-                "{path} is {layer_format:?} where the layers before it were {:?}",
-                format.unwrap()
+                "{path} is {layer_format:?} where the layers before it were {earlier_format:?}"
             ));
         }
         let data = image
@@ -560,6 +560,7 @@ fn array(
         pixels.extend_from_slice(data);
     }
 
+    let format = format.ok_or_else(|| "a layer list is never empty".to_owned())?;
     let mut array = Image::new(
         Extent3d {
             width: side,
@@ -568,7 +569,7 @@ fn array(
         },
         TextureDimension::D2,
         pixels,
-        format.expect("a layer list is never empty"),
+        format,
         RenderAssetUsages::RENDER_WORLD,
     );
     array.sampler = ImageSampler::nearest();

@@ -83,14 +83,13 @@ pub(crate) fn apply_creative_packet(
         .filter(|index| (1..menu.len()).contains(index))
         .and_then(|index| menu.slot(index));
     if creative && fits && slot < 0 {
-        let dropped = match drops {
-            Some(mut drops) => drops.try_drop(clock.0),
-            None => {
-                let mut drops = CreativeDrops::default();
-                let dropped = drops.try_drop(clock.0);
-                commands.entity(player).insert(drops);
-                dropped
-            }
+        let dropped = if let Some(mut drops) = drops {
+            drops.try_drop(clock.0)
+        } else {
+            let mut drops = CreativeDrops::default();
+            let dropped = drops.try_drop(clock.0);
+            commands.entity(player).insert(drops);
+            dropped
         };
         if dropped && let Some(stack) = stack {
             request_action(

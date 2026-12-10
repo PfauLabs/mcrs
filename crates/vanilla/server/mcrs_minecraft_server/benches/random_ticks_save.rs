@@ -539,13 +539,17 @@ fn picks<'a>(
     }
 }
 
-fn random_ticks_on_a_save(c: &mut Criterion) {
+fn bench_world() -> Option<std::ffi::OsString> {
     #[expect(
         clippy::disallowed_methods,
         reason = "a bench takes the path of its input from the environment"
     )]
     let world = std::env::var_os("MCRS_BENCH_WORLD");
-    let Some(world) = world else {
+    world
+}
+
+fn random_ticks_on_a_save(c: &mut Criterion) {
+    let Some(world) = bench_world() else {
         println!(
             "skipped: MCRS_BENCH_WORLD names no world directory (a save upgraded to the current save format)"
         );

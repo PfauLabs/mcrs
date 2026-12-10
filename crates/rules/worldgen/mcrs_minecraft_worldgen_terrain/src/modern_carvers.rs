@@ -652,6 +652,10 @@ mod tests {
         (-4..20).collect()
     }
 
+    fn horizontal() -> impl Iterator<Item = (i32, i32)> {
+        (0..16).flat_map(|z| (0..16).map(move |x| (x, z)))
+    }
+
     fn stone_column() -> (ColumnBlocks, VoxelId, VoxelId) {
         let sections = y_sections();
         let mut column = ColumnBlocks::new(&sections);
@@ -667,12 +671,10 @@ mod tests {
             .into();
         for (index, &section_y) in sections.iter().enumerate() {
             for y in 0..16 {
-                for z in 0..16 {
-                    for x in 0..16 {
-                        let world_y = section_y * 16 + y;
-                        let state = if world_y <= -60 { bedrock } else { stone };
-                        column.set_in_section(index, x, y, z, state);
-                    }
+                for (x, z) in horizontal() {
+                    let world_y = section_y * 16 + y;
+                    let state = if world_y <= -60 { bedrock } else { stone };
+                    column.set_in_section(index, x, y, z, state);
                 }
             }
         }
@@ -755,29 +757,27 @@ mod tests {
                 .enumerate()
                 .flat_map(|(index, &section_y)| (0..16).map(move |y| (index, section_y * 16 + y)));
             for (index, world_y) in heights {
-                for z in 0..16 {
-                    for x in 0..16 {
-                        let state = column.get(x, world_y, z).unwrap();
-                        if world_y <= -60 {
-                            assert_eq!(state, bedrock, "bedrock carved at Y {world_y}");
-                            continue;
-                        }
-                        if state == stone {
-                            continue;
-                        }
-                        freed += 1;
-                        let expected =
-                            oracle.substance(chunk_x * 16 + x, world_y, z, 0.0, &mut barrier);
-                        assert_eq!(
-                            Some(state),
-                            expected,
-                            "wrong substance at Y {world_y} of section {index}"
-                        );
-                        assert!(
-                            world_y <= -64 + 384 - 1 - 7,
-                            "carved into the protected top at Y {world_y}"
-                        );
+                for (x, z) in horizontal() {
+                    let state = column.get(x, world_y, z).unwrap();
+                    if world_y <= -60 {
+                        assert_eq!(state, bedrock, "bedrock carved at Y {world_y}");
+                        continue;
                     }
+                    if state == stone {
+                        continue;
+                    }
+                    freed += 1;
+                    let expected =
+                        oracle.substance(chunk_x * 16 + x, world_y, z, 0.0, &mut barrier);
+                    assert_eq!(
+                        Some(state),
+                        expected,
+                        "wrong substance at Y {world_y} of section {index}"
+                    );
+                    assert!(
+                        world_y <= -64 + 384 - 1 - 7,
+                        "carved into the protected top at Y {world_y}"
+                    );
                 }
             }
             if freed > 0 {

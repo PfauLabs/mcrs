@@ -16,6 +16,7 @@ use mcrs_minecraft_heightmap::{
 };
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::legacy::LegacyRandom;
+use mcrs_minecraft_worldgen::beard::Beard;
 use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
 use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density_router::NoiseTerrain;
@@ -99,6 +100,17 @@ fn beta_surface_and_caves(
     }
 }
 
+fn column_beard(
+    index: Option<&StructureIndex>,
+    col: ColumnPos,
+    plan: &ColumnPlan,
+) -> Option<Beard> {
+    index.and_then(|index| {
+        let _beard = info_span!("world::column_beard").entered();
+        index.beard_from(col, plan.adapting_starts.iter().map(|(_, start)| start))
+    })
+}
+
 pub fn fill_pooled(
     ctx: &TerrainContext,
     index: Option<&StructureIndex>,
@@ -125,10 +137,7 @@ pub fn fill_pooled(
         return None;
     };
 
-    let beard = index.and_then(|index| {
-        let _beard = info_span!("world::column_beard").entered();
-        index.beard_from(col, plan.adapting_starts.iter().map(|(_, start)| start))
-    });
+    let beard = column_beard(index, col, &plan);
     let mut filled = {
         let _gen = info_span!("world::column_gen").entered();
         fill_column_dense_any(

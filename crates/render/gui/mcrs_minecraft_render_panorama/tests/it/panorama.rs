@@ -42,7 +42,7 @@ const ENTRIES: [&str; 3] = ["panorama", "blur_horizontal", "blur_vertical"];
 
 const SIDE: u32 = 2;
 
-fn panorama_wgsl() -> String {
+fn panorama_wgsl() -> Result<String, wesl::Error> {
     let packages = [
         ShaderPackage {
             name: "mcrs_minecraft_render_panorama",
@@ -70,15 +70,15 @@ fn panorama_wgsl() -> String {
         origin: PathOrigin::Package("mcrs_minecraft_render_panorama".to_owned()),
         components: vec!["shaders".to_owned(), "panorama".to_owned()],
     };
-    wesl::compile(&main, &options, &sources)
-        .unwrap_or_else(|error| panic!("panorama: {error}"))
-        .to_string()
+    wesl::compile(&main, &options, &sources).map(|compiled| compiled.to_string())
 }
 
 #[test]
 fn the_panorama_shader_compiles_with_each_entry_point_for_webgl2() {
-    let module = naga::front::wgsl::parse_str(&panorama_wgsl())
-        .unwrap_or_else(|error| panic!("panorama: {error}"));
+    let module = naga::front::wgsl::parse_str(
+        &panorama_wgsl().unwrap_or_else(|error| panic!("panorama: {error}")),
+    )
+    .unwrap_or_else(|error| panic!("panorama: {error}"));
     let info = Validator::new(ValidationFlags::all(), Capabilities::default())
         .validate(&module)
         .unwrap_or_else(|error| panic!("panorama: {error:?}"));
@@ -133,9 +133,13 @@ fn texel(face: usize, column: u32, row: u32) -> [u8; 4] {
     ]
 }
 
-fn pixels(gpu: &TestGpu, [right, up, ahead]: [[f32; 3]; 3]) -> Vec<[u8; 4]> {
+fn pixels(
+    gpu: &TestGpu,
+    shader: String,
+    [right, up, ahead]: [[f32; 3]; 3],
+) -> Option<Vec<[u8; 4]>> {
     let vertex = gpu.module(FULLSCREEN.to_owned());
-    let fragment = gpu.module(panorama_wgsl());
+    let fragment = gpu.module(shader);
     let pipeline = gpu.fullscreen_pipeline(
         &vertex,
         &fragment,
@@ -219,7 +223,7 @@ fn pixels(gpu: &TestGpu, [right, up, ahead]: [[f32; 3]; 3]) -> Vec<[u8; 4]> {
         pass.draw(0..3, 0..1);
     }
     gpu.queue.submit([encoder.finish()]);
-    gpu.read_pixels(&target).unwrap()
+    gpu.read_pixels(&target)
 }
 
 #[test]
@@ -238,7 +242,10 @@ fn the_panorama_shows_each_face_upright_and_unmirrored_in_the_direction_it_looks
         ([x, neg(z), neg(y)], 5),
     ];
     for (frame, face) in cases {
-        let pixels = pixels(&gpu, frame);
+        let shader = panorama_wgsl().unwrap_or_else(|error| panic!("panorama: {error}"));
+        let Some(pixels) = pixels(&gpu, shader, frame) else {
+            panic!("panorama: the frame did not render");
+        };
         for (index, pixel) in pixels.iter().enumerate() {
             let (row, column) = (index as u32 / SIDE, index as u32 % SIDE);
             let expected = texel(face, column, row);

@@ -116,10 +116,12 @@ fn pipeline(device: &Device, model: bool, fragment: Fragment) -> RenderPipeline 
 
 fn frame_group(device: &Device, pipeline: &RenderPipeline) -> BindGroup {
     let transform = Mat4::from_translation(Vec3::new(-1.5, -1.5, 0.5));
-    let mut camera_data = CameraUniform::default();
-    camera_data.clip_from_relative = transform.to_cols_array();
-    camera_data.viewport = [SIZE as f32 / 2.0; 2];
-    camera_data.raster_viewport = [SIZE as f32; 2];
+    let camera_data = CameraUniform {
+        clip_from_relative: transform.to_cols_array(),
+        viewport: [SIZE as f32 / 2.0; 2],
+        raster_viewport: [SIZE as f32; 2],
+        ..CameraUniform::default()
+    };
     let params = buffer(
         device,
         bytemuck::cast_slice(&[Params::default()]),
@@ -191,6 +193,49 @@ fn atlas(device: &Device, queue: &Queue) -> TextureView {
     })
 }
 
+fn single_section(device: &Device) -> Buffer {
+    buffer(
+        device,
+        bytemuck::cast_slice(&[SectionDesc {
+            section: [0, 0, 0],
+            scale: 1,
+            face_base: 0,
+        }]),
+        BufferUsages::STORAGE,
+    )
+}
+
+fn single_sprite(device: &Device) -> Buffer {
+    buffer(
+        device,
+        bytemuck::cast_slice(&[SpriteEntry {
+            array_layer: 0,
+            animation: u32::MAX,
+        }]),
+        BufferUsages::STORAGE,
+    )
+}
+
+fn quad_words() -> [u32; 2] {
+    let mut quad = [0; 2];
+    pack::QUAD_X.set(&mut quad, 1);
+    pack::QUAD_Y.set(&mut quad, 2);
+    pack::QUAD_FACE.set(&mut quad, 3);
+    quad
+}
+
+fn full_path_bindings() -> [u32; 16] {
+    let bindings: Vec<u32> = Terrain::draw_layout(RenderPath::Full)
+        .entries
+        .iter()
+        .map(|entry| entry.binding)
+        .collect();
+    let Ok(bindings) = <[u32; 16]>::try_from(bindings) else {
+        panic!("the terrain draw group of the full path holds 16 entries in this order");
+    };
+    bindings
+}
+
 fn terrain_group(
     device: &Device,
     queue: &Queue,
@@ -199,10 +244,7 @@ fn terrain_group(
     fragment: Fragment,
 ) -> BindGroup {
     let expanded_only = matches!(fragment, Fragment::Expanded);
-    let mut quad = [0; 2];
-    pack::QUAD_X.set(&mut quad, 1);
-    pack::QUAD_Y.set(&mut quad, 2);
-    pack::QUAD_FACE.set(&mut quad, 3);
+    let quad = quad_words();
     let model_geometry = model_vertices();
     let geometry = buffer(
         device,
@@ -211,31 +253,11 @@ fn terrain_group(
     );
     let visible = buffer(device, &[0, 0], BufferUsages::STORAGE);
     let faces = buffer(device, &[0; 3], BufferUsages::STORAGE);
-    let sections = buffer(
-        device,
-        bytemuck::cast_slice(&[SectionDesc {
-            section: [0, 0, 0],
-            scale: 1,
-            face_base: 0,
-        }]),
-        BufferUsages::STORAGE,
-    );
+    let sections = single_section(device);
     let animations = buffer(device, &[0; 4], BufferUsages::STORAGE);
-    let sprites = buffer(
-        device,
-        bytemuck::cast_slice(&[SpriteEntry {
-            array_layer: 0,
-            animation: u32::MAX,
-        }]),
-        BufferUsages::STORAGE,
-    );
+    let sprites = single_sprite(device);
     let view = atlas(device, queue);
     let sampler = device.create_sampler(&SamplerDescriptor::default());
-    let bindings: Vec<u32> = Terrain::draw_layout(RenderPath::Full)
-        .entries
-        .iter()
-        .map(|entry| entry.binding)
-        .collect();
     let [
         quads_binding,
         vertices_binding,
@@ -253,10 +275,7 @@ fn terrain_group(
         _,
         _,
         visible_binding,
-    ] = bindings[..]
-    else {
-        panic!("the terrain draw group of the full path holds 16 entries in this order");
-    };
+    ] = full_path_bindings();
     let mut entries = vec![
         BindGroupEntry {
             binding: if model {

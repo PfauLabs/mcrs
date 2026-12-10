@@ -52,8 +52,7 @@ struct Row {
     flight0: bool,
 }
 
-#[test]
-fn login_and_mode_changes_set_abilities_and_flight_state() {
+fn rows() -> [Row; 12] {
     let flying_creative = ClientboundPlayerAbilities {
         invulnerable: true,
         flying: true,
@@ -62,7 +61,7 @@ fn login_and_mode_changes_set_abilities_and_flight_state() {
         flying_speed: 0.1_f32,
         walking_speed: 0.2_f32,
     };
-    let rows = [
+    [
         Row {
             step: Step::Login(GameMode::Survival),
             abilities: SURVIVAL,
@@ -132,7 +131,12 @@ fn login_and_mode_changes_set_abilities_and_flight_state() {
             abilities: SPECTATOR,
             flight0: true,
         },
-    ];
+    ]
+}
+
+#[test]
+fn login_and_mode_changes_set_abilities_and_flight_state() {
+    let rows = rows();
 
     let mut session = session(DVec3::new(8.5, 16.0, 8.5));
     session.receive(change(GameMode::Creative)).unwrap();

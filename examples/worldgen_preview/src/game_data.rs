@@ -44,6 +44,28 @@ pub struct GameData {
     pub decoration: FeatureDecoration,
 }
 
+fn structure_index(
+    plan: &TerrainPlan,
+    terrain: &TerrainContext,
+    decoration: &FeatureDecoration,
+) -> Option<StructureIndex> {
+    let structure_tables = decoration.structure_tables()?;
+    let world = WorldStates::default();
+    let inputs = plan.index_inputs(
+        terrain,
+        structure_tables,
+        decoration.world_states().unwrap_or(&world),
+        decoration.climate().unwrap_or(&[]),
+    );
+    match StructureIndex::new(inputs) {
+        Ok(index) => Some(index),
+        Err(error) => {
+            eprintln!("the dimension has no structure index: {error}");
+            None
+        }
+    }
+}
+
 impl GameData {
     pub fn load(arguments: &Arguments) -> anyhow::Result<Self> {
         let mut packs = DirectoryPacks::new(arguments.assets.clone(), arguments.vanilla.clone());
@@ -123,25 +145,7 @@ impl GameData {
             decoration.structure_tables(),
         )?;
         let terrain = plan.context(dimension_type.min_y, dimension_type.height >> 4);
-        let structures = match decoration.structure_tables() {
-            Some(structure_tables) => {
-                let world = WorldStates::default();
-                let inputs = plan.index_inputs(
-                    &terrain,
-                    structure_tables,
-                    decoration.world_states().unwrap_or(&world),
-                    decoration.climate().unwrap_or(&[]),
-                );
-                match StructureIndex::new(inputs) {
-                    Ok(index) => Some(index),
-                    Err(error) => {
-                        eprintln!("the dimension has no structure index: {error}");
-                        None
-                    }
-                }
-            }
-            None => None,
-        };
+        let structures = structure_index(&plan, &terrain, &decoration);
         let biome_names = registries
             .registry::<BiomeFile>()
             .context("the registries hold no biomes")?

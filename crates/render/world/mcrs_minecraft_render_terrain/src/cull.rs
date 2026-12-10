@@ -739,10 +739,12 @@ mod tests {
     }
 
     fn shown(gpu: &TestGpu, pipeline: &ComputePipeline, run: &Run) -> u64 {
-        let mut camera_data = CameraUniform::default();
-        camera_data.frustum = [[0.0, 0.0, 0.0, 1.0]; 5];
-        camera_data.section = CAMERA_SECTION;
-        camera_data.render_distance = u32::from(run.render_distance);
+        let camera_data = CameraUniform {
+            frustum: [[0.0, 0.0, 0.0, 1.0]; 5],
+            section: CAMERA_SECTION,
+            render_distance: u32::from(run.render_distance),
+            ..CameraUniform::default()
+        };
         let mut sections = [SectionDesc::default(); SECTION_SLOTS as usize];
         for (desc, column) in sections.iter_mut().step_by(COLUMN_STRIDE).zip(run.columns) {
             *desc = SectionDesc {

@@ -84,6 +84,15 @@ enum Form {
     Stated(StatedBlockState),
 }
 
+pub fn try_resolve_state(blocks: &BlockDefinitions, state: &BlockState) -> Option<BlockStateId> {
+    let block = blocks.block(state.name.as_str())?;
+    let mut id = block.default_state_id;
+    for (property, value) in state.properties.iter().flatten() {
+        id = block.with_text(id, property, value)?;
+    }
+    Some(id)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -117,13 +126,4 @@ mod tests {
             serde_json::from_str(json).unwrap();
         assert_eq!(serde_json::to_string(&provider).unwrap(), json);
     }
-}
-
-pub fn try_resolve_state(blocks: &BlockDefinitions, state: &BlockState) -> Option<BlockStateId> {
-    let block = blocks.block(state.name.as_str())?;
-    let mut id = block.default_state_id;
-    for (property, value) in state.properties.iter().flatten() {
-        id = block.with_text(id, property, value)?;
-    }
-    Some(id)
 }
