@@ -136,10 +136,13 @@ the others.
 | Crate | Files | Entries |
 |---|---|---|
 | `gui_geometry` (new) | `gui_point`, `gui_rect`, `gui_extent`, `axis`, `alignment`, `standard_sizes`; `lerp`, a new file cut from `arithmetic` | 8 |
-| `edit_box` (new) | `edit_box`, `edit_box_frame`, `edit_box_highlight`, `edit_box_hint`, `edit_box_look`, `edit_box_part`, `edit_box_run`, `length_unit`, `step`, `anchor`, `key_modifiers`, `gui_key` | 13 |
+| `edit_box` (new) | `edit_box`, `edit_box_frame`, `edit_box_highlight`, `edit_box_hint`, `edit_box_look`, `edit_box_part`, `edit_box_run`, `length_unit`, `step`, `anchor` | 11 |
 | `gui_layout` (new) | `child`, `layout_cell`, `padding`, `equal_gaps`, `frame`, `grid`, `grid_child`, `header_content_footer`, `row_fill`, `stack`, `text_extent`, `arithmetic` | 13 |
-| `widget_kernel` (new) | `caption_layout`, `checkbox`, `cycle_button`, `slider`, `tab_bar`, `navigation`, `widget_id`, `widget_event`, `tooltip_request`, `scroll_area`, `scroll_panel`, `selection_list`, `list_frame`, `widget_list`, `saturate`; `tab` to `tab_bar`; `scrollbar` to `scroll_area` after the cut, because `widget` names it today | 16, see open question 7 |
-| `client_widget` (the widget set) | `widget`, `widget_kind`, `widgets`, `widget_value`, `widget_placement`, `widget_sprite`, `button_sprite`, `icon_form`, `overflow`, `gui_input`, `input_device`, `pointer_button`; the five `widgets_*` files to `widgets`; `area_slot` and `tooltip_delay` to `widget`; `widget_push_error`, `pointer_press`, `tab_sprite` and `pointer_shape` to `widgets` | 13 |
+| `widget_kernel` (new) | `caption_layout`, `checkbox`, `cycle_button`, `slider`, `tab_bar`, `navigation`, `widget_id`, `widget_event`, `key_modifiers`, `tooltip_request`, `scroll_area`, `scroll_panel`, `selection_list`, `list_frame`, `widget_list`, `saturate`; `tab` to `tab_bar`; `scrollbar` to `scroll_area` after the cut, because `widget` names it today | 17, see open question 7 |
+| `client_widget` (the widget set) | `widget`, `widget_kind`, `widgets`, `gui_key`, `widget_value`, `widget_placement`, `widget_sprite`, `button_sprite`, `icon_form`, `overflow`, `gui_input`, `input_device`, `pointer_button`; the five `widgets_*` files to `widgets`; `area_slot` and `tooltip_delay` to `widget`; `widget_push_error`, `pointer_press`, `tab_sprite` and `pointer_shape` to `widgets` | 14 |
+
+`EditBox` takes one command, `Edit`, and returns `Edited`. The eight edit methods are private, so
+the crate `edit_box` shows few functions. `gui_key` and `key_modifiers` map a key to an `Edit`.
 
 The 70 files of today have one home each: 6, 12, 12, 17 and 23. The five crates are in
 `crates/rules/ui`, in layer 4. Each has no Bevy. `gui_geometry` keeps `glam` for
@@ -180,8 +183,7 @@ These homes failed a measurement and are not the design:
   kernel.
 
 The edges go one way: `edit_box`, `gui_layout` and `widget_kernel` take `gui_geometry`.
-`widget_kernel` takes `edit_box` for `KeyModifiers` of `WidgetEvent`. `client_widget` takes
-`widget_kernel` and `edit_box`. `client_widget` does not take `gui_layout`.
+`client_widget` takes `widget_kernel` and `edit_box`. `client_widget` does not take `gui_layout`.
 
 The witness for each pair, by determination 15 of RFD 14:
 
@@ -448,8 +450,8 @@ Thus steps 1, 2, 5, 6 and 8 to 12 can start now.
 |---|---|---|---|---|---|
 | 1 | `client_widget` | Placement: the five `widgets_*` files, the six small types of the widget set, and `tab`. No other crate changes. | 71 to 59 | none | 2, 3, 4, 16 |
 | 2 | `client_widget`, `gui_geometry`, the `use` lines of 9 crates, and 28 call sites of `client_gui` | Move the geometry: six files, and `lerp` cut from `arithmetic`. `arithmetic` and `saturate` stay. `GuiRect::min` and `GuiRect::max` go; their 28 callers in `client_gui` use the four edges. The hub step; it goes alone. | 59 to 53; new 8 | `cargo tree -i mcrs_minecraft_client_widget` does not list `gui_scene` and `menu_geometry` | each step that edits a GUI file |
-| 3 | `client_widget`, `edit_box`, `chat_client`, `client_gui` | Move the edit box. It edits the `use` lines of `chat.rs`. | 53 to 41; new 13 | the tree of `chat_client` holds `edit_box` and no `client_widget` | 2, 4, 1217 |
-| 4 | `client_widget`, `widget_kernel`, `gui_primitives`, `client_gui` | Move the kernels and `saturate`. `scrollbar` goes into `scroll_area`. The step comes after step 3, because `widget_kernel` takes `edit_box`. The step needs the answer to open question 7. | 41 to 25; new 16 | the tree of `gui_primitives` holds `widget_kernel` and no `client_widget` | 2, 3 |
+| 3 | `client_widget`, `edit_box`, `chat_client`, `client_gui` | Move the edit box. It edits the `use` lines of `chat.rs`. | 53 to 43; new 11 | the tree of `chat_client` holds `edit_box` and no `client_widget` | 2, 4, 1217 |
+| 4 | `client_widget`, `widget_kernel`, `gui_primitives`, `client_gui` | Move the kernels and `saturate`. `scrollbar` goes into `scroll_area`. The step needs the answer to open question 7. | 43 to 26; new 17 | the tree of `gui_primitives` holds `widget_kernel` and no `client_widget` | 2, 3 |
 | 5 | `font` | The test leaves `src/`; two placements. | 19 to 15 | none | none |
 | 6 | `item_tooltip` | Placement. | 20 to 13 | none | none |
 | 7 | `chat_client` | Placement. | 22 to 17 | none | 3 |
@@ -461,7 +463,7 @@ Thus steps 1, 2, 5, 6 and 8 to 12 can start now.
 | 13 | `client_gui`, `gui_screen` | `HudVisibility` to `gui_screen`; the fact that `pause_plugin` reads; `open_start_options`. | 126 to 125 | none | 1217, 17, 18 |
 | 14 | `client_gui`, `client_world`, `client` | Step 11 of RFD 5: the world screens as entities; the central modules end. | 125 to about 121 | none | 20, 21 |
 | 15 | `gui_menu`, `gui_menu_draw`, `client_gui`, `client` | Step 16 of RFD 5, as two crates. 14 files go to `gui_menu`, and `menu_cursor` goes into `menu_plugin`. Five draw files go to `gui_menu_draw`, with the new `menu_draw_plugin` and `menu_draw_systems`. `MenuScreensPlugin` loses the menu draw and orders the message and title draw after `MenuDrawSystems`. `native.rs` adds `MenuDrawPlugin`. The tests move as the section "The tests of the menu cut" says. The step edits one `use` line of `chat.rs`. | 20 files leave `client_gui`; new 15 and 8 | the tree of `gui_menu` holds no `gui_menu_draw` | each later GUI step; 8 to 12 by `native.rs`; 1217 by one line of `chat.rs` |
-| 16 | `client_widget`, `gui_layout`, `client_gui` | Move the layout and `arithmetic`. | 25 to 13; new 13 | the tree of `gui_menu` holds `client_widget` and no `gui_layout` | 15 |
+| 16 | `client_widget`, `gui_layout`, `client_gui` | Move the layout and `arithmetic`. | 26 to 14; new 13 | the tree of `gui_menu` holds `client_widget` and no `gui_layout` | 15 |
 | 17 | `gui_chat` | Step 18 of RFD 5. It moves `chat.rs`. | new 5 | none new | 1217 |
 | 18 | `gui_slots`, `gui_hud` | The slot state; then the HUD with the hotbar. It moves `hotbar.rs`. | new 5 and 8 | the tree of `gui_hud` holds `gui_slots` and no `gui_container` | 1217, 19 |
 | 19 | `gui_container`, then `gui_creative` | Steps 17, 20 and 21 of RFD 5. The creative tests leave `src/`. | new 14 and 12 | the tree of `gui_container` holds no `gui_creative` | 18, 23 |
