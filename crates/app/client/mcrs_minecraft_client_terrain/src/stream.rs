@@ -24,8 +24,8 @@ use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
 use mcrs_minecraft_engine_column_lifecycle::ColumnTracing;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_mesh_block::smooth_light::SmoothLight;
-use mcrs_minecraft_render::{Budget, Uploads};
 use mcrs_minecraft_render_frame::TerrainShade;
+use mcrs_minecraft_render_terrain::{Budget, Uploads};
 use mcrs_minecraft_resource_id::Id;
 
 #[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]

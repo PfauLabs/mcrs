@@ -24,7 +24,7 @@ mcrs_minecraft_engine_entity.workspace = true
 mcrs_minecraft_engine_entity_visual.workspace = true
 mcrs_minecraft_entity_attribute.workspace = true
 mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_render.workspace = true
+mcrs_minecraft_render_terrain.workspace = true
 mcrs_minecraft_render_frame.workspace = true
 mcrs_minecraft_volume.workspace = true
 mcrs_minecraft_voxel_shape.workspace = true

@@ -4,7 +4,7 @@ use bevy::prelude::*;
 use crate::block_catalog::BlockCatalog;
 use crate::column_tints::ColumnTints;
 use crate::loader::{Loader, Status};
-use mcrs_minecraft_render::Uploads;
+use mcrs_minecraft_render_terrain::Uploads;
 
 #[derive(SystemParam)]
 pub struct Streaming<'w> {

@@ -11,7 +11,7 @@ doctest = false
 workspace = true
 
 [dependencies]
-mcrs_minecraft_render.workspace = true
+mcrs_minecraft_render_terrain.workspace = true
 mcrs_minecraft_render_frame.workspace = true
 mcrs_minecraft_render_layout.workspace = true
 mcrs_minecraft_mesh_format.workspace = true

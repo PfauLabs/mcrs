@@ -92,19 +92,6 @@ fn compile(shader: &str, defs: Vec<ShaderDefVal>) -> naga::Module {
         .unwrap_or_else(|error| panic!("{shader}: {error}"))
 }
 
-pub(crate) fn cull_defs(section_slots: u32) -> Vec<ShaderDefVal> {
-    vec![
-        ShaderDefVal::UInt("CULL_THREADS".into(), 32),
-        ShaderDefVal::UInt("GROUP_THREADS".into(), 256),
-        ShaderDefVal::UInt("GROUPS_PER_STEP".into(), 2),
-        ShaderDefVal::UInt("SECTION_SLOTS".into(), section_slots),
-        ShaderDefVal::UInt("CAVE_WORDS".into(), section_slots.div_ceil(32)),
-        ShaderDefVal::UInt("MAX_WORKGROUPS".into(), 65535),
-        ShaderDefVal::Int("MODEL_BIAS_CONSTANT".into(), 0),
-        ShaderDefVal::UInt("MODEL_BIAS_SLOPE_BITS".into(), 0),
-    ]
-}
-
 const ES_310_BUILTINS: [&str; 6] = [
     "bitfieldExtract",
     "bitfieldInsert",
@@ -252,16 +239,6 @@ fn assert_writes_for_webgl2(label: &str, module: &naga::Module, info: &naga::val
                 entry.name
             );
         }
-    }
-}
-
-#[test]
-fn the_cull_shader_compiles_for_the_full_path() {
-    let module = compile("cull", cull_defs(64));
-    if let Err(error) =
-        Validator::new(ValidationFlags::all(), Capabilities::default()).validate(&module)
-    {
-        panic!("cull: {error:?}");
     }
 }
 

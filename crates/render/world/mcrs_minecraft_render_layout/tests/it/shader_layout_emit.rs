@@ -675,11 +675,11 @@ struct BindingOwner {
 
 const BINDING_OWNERS: &[BindingOwner] = &[
     BindingOwner {
-        path: "../mcrs_minecraft_render/src/terrain_bindings.rs",
+        path: "../mcrs_minecraft_render_terrain/src/terrain_bindings.rs",
         emit: emit_terrain_bindings,
     },
     BindingOwner {
-        path: "../mcrs_minecraft_render/src/cull_bindings.rs",
+        path: "../mcrs_minecraft_render_terrain/src/cull_bindings.rs",
         emit: emit_cull_bindings,
     },
     BindingOwner {

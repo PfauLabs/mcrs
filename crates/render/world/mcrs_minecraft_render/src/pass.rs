@@ -10,29 +10,22 @@ use bevy::render::diagnostic::RecordDiagnostics;
 use bevy::render::render_phase::{TrackedRenderPass, ViewBinnedRenderPhases};
 use bevy::render::render_resource::*;
 use bevy::render::renderer::{RenderContext, RenderDevice, ViewQuery};
-use bevy::render::view::{ExtractedView, ViewDepthStencilTexture, ViewTarget, ViewUniformOffset};
+use bevy::render::view::{ViewDepthStencilTexture, ViewUniformOffset};
 
-use mcrs_minecraft_mesh_format::{DrawKind, Group};
-
-use mcrs_minecraft_mesh_format::pack::GROUP_QUADS;
 use wgpu::RenderPassTimestampWrites;
 
-use super::cull::CullInputs;
-use super::draws::PARAMS_STRIDE;
-use super::layer::LayerGroup;
 use super::pipeline::{DeferredPipelines, TransparencyPipelines, terrain_slot};
 use super::show::{DepthDisplay, DepthSource};
 use super::sky::SkyDraws;
-use super::stats::{FrameCounts, VERTICES_PER_QUAD};
-use super::terrain::Terrain;
-use super::upload::{UploadParams, apply_uploads};
 use super::views::{DeferredViews, Display, Lighting, SelectedView};
-use super::{DrawMask, Occlusion, WorldFog};
 use mcrs_minecraft_render_deferred::{
     DeferredFrame, Hiz, TransparencyTargets, color_attachment, loaded,
 };
 use mcrs_minecraft_render_frame::{LightTint, PassSlot, PassTimestamps};
 use mcrs_minecraft_render_layout::DrawArgRow;
+use mcrs_minecraft_render_terrain::{
+    DrawMask, FrameCounts, LayerGroup, Occlusion, Terrain, WorldFog, WorldView, draw_layer_group,
+};
 
 pub(super) fn has_unused_bins(
     opaque: Res<ViewBinnedRenderPhases<Opaque3d>>,
@@ -47,134 +40,6 @@ pub(super) fn drop_unused_bins(
 ) {
     opaque.clear();
     alpha_mask.clear();
-}
-
-#[derive(SystemParam)]
-pub(super) struct FrameParams<'w> {
-    pipeline_cache: Res<'w, PipelineCache>,
-    mask: Res<'w, DrawMask>,
-    occlusion: Res<'w, Occlusion>,
-    counts: Res<'w, FrameCounts>,
-    timestamps: Res<'w, PassTimestamps>,
-}
-
-type WorldView = (
-    &'static ViewTarget,
-    &'static ViewDepthStencilTexture,
-    &'static ExtractedView,
-    &'static ViewUniformOffset,
-);
-
-pub(super) fn upload_frame(
-    _view: ViewQuery<WorldView>,
-    mut uploads: UploadParams,
-    frame: FrameParams,
-    mut ctx: RenderContext,
-) {
-    apply_uploads(&mut uploads, ctx.command_encoder());
-    frame.counts.terrain_draws.store(0, Ordering::Relaxed);
-}
-
-pub(super) fn cull_frame(
-    _view: ViewQuery<WorldView>,
-    terrain: Option<Res<Terrain>>,
-    hiz: Option<Res<Hiz>>,
-    frame: FrameParams,
-    mut ctx: RenderContext,
-) {
-    let (Some(terrain), Some(hiz)) = (terrain.as_deref(), hiz.as_deref()) else {
-        return;
-    };
-    let Some(cull) = &terrain.cull else {
-        return;
-    };
-    cull.cull(
-        CullInputs {
-            binds: &terrain.binds,
-            list: &terrain.list,
-            hiz,
-        },
-        terrain.budget.sections,
-        &frame.pipeline_cache,
-        &frame.timestamps,
-        &frame.mask,
-        ctx.command_encoder(),
-    );
-}
-
-pub(super) fn build_occlusion(
-    _view: ViewQuery<WorldView>,
-    terrain: Option<Res<Terrain>>,
-    hiz: Option<Res<Hiz>>,
-    frame: FrameParams,
-    mut ctx: RenderContext,
-) {
-    let (Some(terrain), Some(hiz)) = (terrain.as_deref(), hiz.as_deref()) else {
-        return;
-    };
-    let Some(cull) = terrain
-        .cull
-        .as_ref()
-        .filter(|_| frame.occlusion.0 && terrain.list.visible_entries != 0)
-    else {
-        return;
-    };
-    cull.cull_second(
-        CullInputs {
-            binds: &terrain.binds,
-            list: &terrain.list,
-            hiz,
-        },
-        &frame.pipeline_cache,
-        &frame.timestamps,
-        &frame.mask,
-        ctx.command_encoder(),
-    );
-}
-
-const GROUP_VERTICES: u32 = GROUP_QUADS as u32 * VERTICES_PER_QUAD;
-const GROUP_BYTES: u64 = size_of::<Group>() as u64;
-
-pub fn draw_layer_group<'pass>(
-    pass: &mut TrackedRenderPass<'pass>,
-    terrain: &'pass Terrain,
-    group: LayerGroup,
-    row: DrawArgRow,
-    mask: &DrawMask,
-    pipeline_of: impl Fn(DrawKind) -> Option<&'pass RenderPipeline>,
-) -> u32 {
-    pass.set_bind_group(1, &terrain.binds.draw, &[]);
-    let mut open = None;
-    let mut draws = 0;
-    for (index, draw) in terrain.list.drawn(group, mask) {
-        let Some(pipeline) = pipeline_of(draw.kind) else {
-            continue;
-        };
-        if open != Some(draw.kind) {
-            if open.is_some() {
-                pass.pop_debug_group();
-            }
-            pass.push_debug_group(draw.kind.label());
-            open = Some(draw.kind);
-        }
-        pass.set_render_pipeline(pipeline);
-        pass.set_bind_group(0, &terrain.binds.view, &[index as u32 * PARAMS_STRIDE]);
-        match (&terrain.cull, terrain.arenas.groups.buffer()) {
-            (Some(cull), _) => pass.draw_indirect(cull.args(), row.offset_bytes(draw.kind)),
-            (None, Some(groups)) => {
-                let first = u64::from(draw.first_group) * GROUP_BYTES;
-                let end = first + u64::from(draw.group_count) * GROUP_BYTES;
-                pass.set_vertex_buffer(0, groups.slice(first..end));
-                pass.draw(0..GROUP_VERTICES, 0..draw.group_count);
-            }
-            (None, None) => continue,
-        }
-        draws += 1;
-    }
-    if open.is_some() {
-        pass.pop_debug_group();
-    }
-    draws
 }
 
 #[derive(SystemParam)]

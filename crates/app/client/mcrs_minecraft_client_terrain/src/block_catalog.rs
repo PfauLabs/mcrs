@@ -9,9 +9,9 @@ use mcrs_minecraft_gui_atlas::StitchRequests;
 use mcrs_minecraft_gui_atlas::inflate_zip;
 use mcrs_minecraft_item_model::item_model_bake::{ItemModels, bake_all as bake_items};
 use mcrs_minecraft_mesh_block::block::BlockInfo;
-use mcrs_minecraft_render::{Upload, Uploads};
 use mcrs_minecraft_render_layout::SpriteEntry;
 use mcrs_minecraft_render_sprites::{Animation, AtlasUpdate, STILL, SpriteUpload};
+use mcrs_minecraft_render_terrain::{Upload, Uploads};
 use mcrs_minecraft_resource_set::atlas::SpriteMark;
 use mcrs_minecraft_resource_set::resource_set::{LoadedResourceSet, PackLoadError, ResourceSet};
 

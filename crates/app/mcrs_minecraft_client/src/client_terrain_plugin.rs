@@ -26,7 +26,7 @@ impl Plugin for ClientTerrainPlugin {
         .add_plugins(ClientEntityRenderPlugin)
         .add_plugins(SignTextPlugin)
         .add_plugins(NameTagPlugin)
-        .insert_resource(mcrs_minecraft_render::Occlusion(knobs.occlusion()))
+        .insert_resource(mcrs_minecraft_render_terrain::Occlusion(knobs.occlusion()))
         .add_plugins(stream::StreamPlugin::new(
             budget,
             uploads,
@@ -71,8 +71,8 @@ fn step_debug_view(
 
 fn toggle_culls(
     keys: Res<ButtonInput<KeyCode>>,
-    mut occlusion: ResMut<mcrs_minecraft_render::Occlusion>,
-    mut quad_cull: ResMut<mcrs_minecraft_render::QuadCull>,
+    mut occlusion: ResMut<mcrs_minecraft_render_terrain::Occlusion>,
+    mut quad_cull: ResMut<mcrs_minecraft_render_terrain::QuadCull>,
 ) {
     if keys.just_pressed(KeyCode::KeyO) {
         occlusion.0 = !occlusion.0;

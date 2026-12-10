@@ -1,14 +1,4 @@
-use bevy::render::render_resource::BlendState;
-
 use mcrs_minecraft_mesh_format::DrawKind;
-use mcrs_minecraft_mesh_format::pass::Pass;
-
-pub const fn blend(pass: Pass) -> Option<BlendState> {
-    match pass {
-        Pass::Translucent => Some(BlendState::ALPHA_BLENDING),
-        _ => None,
-    }
-}
 
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
 pub enum LayerGroup {

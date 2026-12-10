@@ -7,7 +7,7 @@ use mcrs_minecraft_render_layout::{DrawArgRow, DrawArgs};
 
 pub const VERTICES_PER_QUAD: u32 = 6;
 
-pub(super) fn quad_list() -> DrawArgs {
+pub(crate) fn quad_list() -> DrawArgs {
     DrawArgs {
         instance_count: 1,
         ..default()
@@ -50,10 +50,10 @@ const _: () = {
     );
 };
 
-pub(super) const DISPATCHES: u64 = DrawArgRow::FirstPassQuadDispatch.first_offset_bytes();
-pub(super) const DISPATCH_BYTES: u64 = DrawArgRow::byte_len(3);
+pub(crate) const DISPATCHES: u64 = DrawArgRow::FirstPassQuadDispatch.first_offset_bytes();
+pub(crate) const DISPATCH_BYTES: u64 = DrawArgRow::byte_len(3);
 
-pub(super) const fn dispatch_offset(row: DrawArgRow, draw: DrawKind) -> Option<u64> {
+pub(crate) const fn dispatch_offset(row: DrawArgRow, draw: DrawKind) -> Option<u64> {
     match row {
         DrawArgRow::FirstPassQuadDispatch
         | DrawArgRow::SecondPassQuadDispatch

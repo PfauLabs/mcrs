@@ -28,6 +28,7 @@ mcrs_minecraft_gui_render.workspace = true
 mcrs_minecraft_mesh_format.workspace = true
 mcrs_minecraft_network = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_render.workspace = true
+mcrs_minecraft_render_terrain.workspace = true
 mcrs_minecraft_render_probe.workspace = true
 mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_volume.workspace = true

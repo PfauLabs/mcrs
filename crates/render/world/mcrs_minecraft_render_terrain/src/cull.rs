@@ -5,14 +5,14 @@ use bevy::shader::ShaderDefVal;
 
 use wgpu::ComputePassTimestampWrites;
 
-use super::arenas::Arenas;
-use super::binds::Bindings;
-use super::cull_bindings::cull as cull_bindings;
-use super::draws::{DrawList, PARAMS_STRIDE};
-use super::layer::LayerGroup;
-use super::model_depth_bias::MODEL_DEPTH_BIAS;
-use super::stats::{DISPATCH_BYTES, DISPATCHES, args_reset, dispatch_offset};
-use super::{Budget, DrawMask, VISIBLE_BYTES};
+use crate::arenas::Arenas;
+use crate::binds::Bindings;
+use crate::budget::{Budget, VISIBLE_BYTES};
+use crate::cull_bindings::cull as cull_bindings;
+use crate::draw_mask::DrawMask;
+use crate::draws::{DrawList, PARAMS_STRIDE};
+use crate::layer::LayerGroup;
+use crate::stats::{DISPATCH_BYTES, DISPATCHES, args_reset, dispatch_offset};
 use mcrs_minecraft_render_deferred::Hiz;
 use mcrs_minecraft_render_frame::{PassSlot, PassTimestamps};
 use mcrs_minecraft_render_layout::DrawArgRow;
@@ -21,8 +21,17 @@ use mcrs_minecraft_render_sprites::{HEADROOM, Words};
 
 const VISIBLE_STEP: usize = 1 << 20;
 
-pub(super) const CULL_THREADS: u32 = 32;
-pub(super) const GROUP_THREADS: u32 = 256;
+pub const MODEL_DEPTH_BIAS: DepthBiasState = DepthBiasState {
+    constant: 2,
+    slope_scale: 1.0,
+    clamp: 0.0,
+};
+
+#[derive(SystemSet, Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct TerrainCullSystems;
+
+pub(crate) const CULL_THREADS: u32 = 32;
+pub(crate) const GROUP_THREADS: u32 = 256;
 const GROUPS_PER_STEP: u32 = 2;
 const PYRAMID_GROUP: u32 = 2;
 
@@ -60,13 +69,13 @@ struct Binds {
 }
 
 #[derive(Clone, Copy)]
-pub(super) struct CullInputs<'a> {
+pub(crate) struct CullInputs<'a> {
     pub binds: &'a Bindings,
     pub list: &'a DrawList,
     pub hiz: &'a Hiz,
 }
 
-pub(super) struct Cull {
+pub(crate) struct Cull {
     lists: Lists,
     args_reset: Buffer,
     dispatch: Buffer,
@@ -114,7 +123,7 @@ impl Pipelines {
         pipeline_cache: &PipelineCache,
     ) -> Self {
         let shader: Handle<Shader> =
-            asset_server.load("embedded://mcrs_minecraft_render/shaders/core/cull.wesl");
+            asset_server.load("embedded://mcrs_minecraft_render_terrain/shaders/cull.wesl");
         let pyramid = Hiz::pyramid_layout();
         let ordered = vec![
             view_layout.clone(),
@@ -569,6 +578,258 @@ fn cull_group<'pass>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    use std::fmt::Write as _;
+    use std::path::Path;
+
+    use mcrs_minecraft_render_fixtures::{ShaderPackage, ShaderSources, TestGpu};
+    use mcrs_minecraft_render_layout::{CameraUniform, SectionDesc};
+    use naga::valid::{Capabilities, ValidationFlags, Validator};
+    use wesl::CompileOptions;
+    use wesl::syntax::{ModulePath, PathOrigin};
+    use wgpu::{
+        BufferDescriptor, BufferUsages, CommandEncoderDescriptor, ComputePassDescriptor,
+        ComputePipeline, ComputePipelineDescriptor, MapMode, PipelineCompilationOptions, PollType,
+        ShaderModuleDescriptor, ShaderSource,
+    };
+
+    use crate::terrain_bindings::terrain_view;
+
+    const SECTION_SLOTS: u32 = 64;
+    const CAVE_WORDS: usize = 2;
+    const COLUMN_STRIDE: usize = 4;
+    const CAMERA_SECTION: [i32; 3] = [5, 4, -3];
+
+    struct Column {
+        offset: [i32; 2],
+        drawn: bool,
+    }
+
+    struct Run {
+        render_distance: u8,
+        columns: &'static [Column],
+    }
+
+    const fn column(dx: i32, dz: i32, drawn: bool) -> Column {
+        Column {
+            offset: [dx, dz],
+            drawn,
+        }
+    }
+
+    const RUNS: [Run; 3] = [
+        Run {
+            render_distance: 2,
+            columns: &[
+                column(0, 0, true),
+                column(1, 0, true),
+                column(-1, 1, true),
+                column(1, -1, true),
+                column(2, 0, true),
+                column(0, -2, true),
+                column(3, 0, false),
+                column(-3, 0, false),
+                column(0, 3, false),
+                column(2, 2, true),
+                column(-2, -2, true),
+                column(3, 2, false),
+                column(2, -3, false),
+            ],
+        },
+        Run {
+            render_distance: 5,
+            columns: &[
+                column(5, 0, true),
+                column(4, 4, true),
+                column(4, 5, false),
+                column(-5, -4, false),
+            ],
+        },
+        Run {
+            render_distance: 96,
+            columns: &[
+                column(0, 0, true),
+                column(1, 1, true),
+                column(96, 0, true),
+                column(0, -96, true),
+                column(97, 0, false),
+                column(-97, 1, false),
+                column(1, 97, false),
+                column(68, 68, true),
+                column(-68, 68, true),
+                column(69, -68, true),
+                column(69, 69, false),
+                column(-69, -69, false),
+                column(300, 0, false),
+            ],
+        },
+    ];
+
+    fn cull_wgsl(section_slots: u32) -> String {
+        let packages = [
+            ShaderPackage {
+                name: "mcrs_minecraft_render_terrain",
+                directory: Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/src")),
+            },
+            ShaderPackage {
+                name: "mcrs_minecraft_render_layout",
+                directory: Path::new(concat!(
+                    env!("MCRS_WORKSPACE_ROOT"),
+                    "/crates/render/world/mcrs_minecraft_render_layout/src"
+                )),
+            },
+            ShaderPackage {
+                name: "mcrs_minecraft_render_format",
+                directory: Path::new(concat!(
+                    env!("MCRS_WORKSPACE_ROOT"),
+                    "/crates/render/world/mcrs_minecraft_render_format/src"
+                )),
+            },
+        ];
+        let mut options = CompileOptions {
+            imports: true,
+            condcomp: true,
+            visibility: false,
+            ..CompileOptions::default()
+        };
+        let mut constants = String::new();
+        for (name, value) in [
+            ("CULL_THREADS", 32),
+            ("GROUP_THREADS", 256),
+            ("GROUPS_PER_STEP", 2),
+            ("SECTION_SLOTS", i64::from(section_slots)),
+            ("CAVE_WORDS", i64::from(section_slots.div_ceil(32))),
+            ("MAX_WORKGROUPS", 65535),
+            ("MODEL_BIAS_CONSTANT", 0),
+            ("MODEL_BIAS_SLOPE_BITS", 0),
+        ] {
+            options.features.flags.insert(name.to_owned(), true.into());
+            writeln!(constants, "const {name} = {value};").unwrap();
+        }
+        let sources = ShaderSources {
+            packages: &packages,
+            constants,
+        };
+        let main = ModulePath {
+            origin: PathOrigin::Package("mcrs_minecraft_render_terrain".to_owned()),
+            components: vec!["shaders".to_owned(), "cull".to_owned()],
+        };
+        wesl::compile(&main, &options, &sources)
+            .unwrap_or_else(|error| panic!("cull: {error}"))
+            .to_string()
+    }
+
+    fn cull_sections(gpu: &TestGpu) -> ComputePipeline {
+        let module = gpu.device.create_shader_module(ShaderModuleDescriptor {
+            label: None,
+            source: ShaderSource::Wgsl(cull_wgsl(SECTION_SLOTS).into()),
+        });
+        gpu.device
+            .create_compute_pipeline(&ComputePipelineDescriptor {
+                label: None,
+                layout: None,
+                module: &module,
+                entry_point: Some("cull_sections"),
+                compilation_options: PipelineCompilationOptions {
+                    zero_initialize_workgroup_memory: true,
+                    ..Default::default()
+                },
+                cache: None,
+            })
+    }
+
+    fn shown(gpu: &TestGpu, pipeline: &ComputePipeline, run: &Run) -> u64 {
+        let mut camera_data = CameraUniform::default();
+        camera_data.frustum = [[0.0, 0.0, 0.0, 1.0]; 5];
+        camera_data.section = CAMERA_SECTION;
+        camera_data.render_distance = u32::from(run.render_distance);
+        let mut sections = [SectionDesc::default(); SECTION_SLOTS as usize];
+        for (desc, column) in sections.iter_mut().step_by(COLUMN_STRIDE).zip(run.columns) {
+            *desc = SectionDesc {
+                section: [
+                    CAMERA_SECTION[0] + column.offset[0],
+                    0,
+                    CAMERA_SECTION[2] + column.offset[1],
+                ],
+                scale: 1,
+                face_base: 0,
+            };
+        }
+        let mut cave = [0u32; 2 * CAVE_WORDS];
+        cave[..CAVE_WORDS].fill(u32::MAX);
+
+        let camera = gpu.buffer(bytemuck::bytes_of(&camera_data), BufferUsages::UNIFORM);
+        let sections = gpu.buffer(bytemuck::cast_slice(&sections), BufferUsages::STORAGE);
+        let cave = gpu.buffer(
+            bytemuck::cast_slice(&cave),
+            BufferUsages::STORAGE | BufferUsages::COPY_SRC,
+        );
+        let read = gpu.device.create_buffer(&BufferDescriptor {
+            label: None,
+            size: cave.size(),
+            usage: BufferUsages::MAP_READ | BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let view = gpu.bind(pipeline, 0, &[(terrain_view::CAMERA, &camera)]);
+        let terrain = gpu.bind(
+            pipeline,
+            1,
+            &[
+                (cull_bindings::CAVE_VISIBLE, &cave),
+                (cull_bindings::SECTIONS, &sections),
+            ],
+        );
+        let mut encoder = gpu
+            .device
+            .create_command_encoder(&CommandEncoderDescriptor::default());
+        {
+            let mut pass = encoder.begin_compute_pass(&ComputePassDescriptor::default());
+            pass.set_pipeline(pipeline);
+            pass.set_bind_group(0, &view, &[]);
+            pass.set_bind_group(1, &terrain, &[]);
+            pass.dispatch_workgroups(1, 1, 1);
+        }
+        encoder.copy_buffer_to_buffer(&cave, 0, &read, 0, cave.size());
+        gpu.queue.submit([encoder.finish()]);
+        read.slice(..).map_async(MapMode::Read, |_| {});
+        gpu.device.poll(PollType::wait_indefinitely()).unwrap();
+        let words: Vec<u32> =
+            bytemuck::cast_slice(&read.slice(..).get_mapped_range().unwrap()).to_vec();
+        read.unmap();
+        u64::from(words[CAVE_WORDS]) | (u64::from(words[CAVE_WORDS + 1]) << 32)
+    }
+
+    #[test]
+    fn the_cull_shader_compiles_for_the_full_path() {
+        let module = naga::front::wgsl::parse_str(&cull_wgsl(64))
+            .unwrap_or_else(|error| panic!("cull: {error}"));
+        if let Err(error) =
+            Validator::new(ValidationFlags::all(), Capabilities::default()).validate(&module)
+        {
+            panic!("cull: {error:?}");
+        }
+    }
+
+    #[test]
+    fn the_section_cull_keeps_a_column_only_inside_the_render_distance() {
+        let Some(gpu) = TestGpu::new("render tests") else {
+            panic!("no adapter");
+        };
+        let pipeline = cull_sections(&gpu);
+        let mut wrong = Vec::new();
+        for run in &RUNS {
+            let shown = shown(&gpu, &pipeline, run);
+            for (index, column) in run.columns.iter().enumerate() {
+                if (shown >> (index * COLUMN_STRIDE)) & 1 != u64::from(column.drawn) {
+                    wrong.push((run.render_distance, column.offset, column.drawn));
+                }
+            }
+        }
+        assert!(
+            wrong.is_empty(),
+            "(r, offset, drawn by the rule) the kernel decided otherwise for: {wrong:?}"
+        );
+    }
 
     #[test]
     fn the_cull_grid_fits_a_dispatch_whatever_the_device_reports() {

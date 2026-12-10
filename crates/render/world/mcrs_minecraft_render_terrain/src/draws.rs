@@ -3,16 +3,16 @@ use bevy::render::renderer::RenderQueue;
 
 use mcrs_minecraft_mesh_format::{Draw, DrawKind, QuadFormat};
 
-use super::DrawMask;
-use super::layer::LayerGroup;
+use crate::draw_mask::DrawMask;
+use crate::layer::LayerGroup;
 use mcrs_minecraft_render_layout::{
     DrawArgRow, PARAMS_MODEL, PARAMS_QUAD_CULL, PARAMS_SIZE, Params,
 };
 
-pub(super) const PARAMS_STRIDE: u32 = 256;
+pub(crate) const PARAMS_STRIDE: u32 = 256;
 const _: () = assert!(size_of::<Params>() as u64 == PARAMS_SIZE);
 
-pub(super) struct DrawList {
+pub(crate) struct DrawList {
     pub draws: Vec<Draw>,
     pub visible_entries: usize,
     params: Vec<Params>,

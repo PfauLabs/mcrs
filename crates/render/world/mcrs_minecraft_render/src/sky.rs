@@ -14,12 +14,12 @@ use bevy::render::{Render, RenderApp, RenderStartup, RenderSystems};
 use bevy::shader::Shader;
 use bitflags::bitflags;
 
-use crate::FrameCounts;
 use crate::sky_bindings::{sky_textures, sky_view};
 use mcrs_minecraft_render_format::{CLOUD_IMAGE_FORMAT, DEPTH_COMPARE, WORLD_IMAGE_FORMAT};
 use mcrs_minecraft_render_frame::ImprovedTransparency;
 use mcrs_minecraft_render_frame::{WorldLight, WorldLightSystems, descriptor, uniform_buffer};
 use mcrs_minecraft_render_layout::{SKY_SIZE, SkyUniform};
+use mcrs_minecraft_render_terrain::FrameCounts;
 
 bitflags! {
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

@@ -25,8 +25,8 @@ use mcrs_minecraft_menu_key::menu_keys::MenuType;
 use mcrs_minecraft_mesh_format::DrawKind;
 #[cfg(feature = "dev")]
 use mcrs_minecraft_render::sky::SkyEffects;
-use mcrs_minecraft_render::{Budget, FACE_BYTES, MODEL_BYTES, QUAD_BYTES, Uploads};
 use mcrs_minecraft_render_sprites::SpriteBudget;
+use mcrs_minecraft_render_terrain::{Budget, FACE_BYTES, MODEL_BYTES, QUAD_BYTES, Uploads};
 
 #[cfg(not(target_family = "wasm"))]
 const QUAD_MB_PER_FILE: usize = 192;

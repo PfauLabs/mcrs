@@ -7,6 +7,7 @@ paths:
   - "crates/render/world/mcrs_minecraft_render_layout/**"
   - "crates/render/world/mcrs_minecraft_render_deferred/**"
   - "crates/render/world/mcrs_minecraft_render_sprites/**"
+  - "crates/render/world/mcrs_minecraft_render_terrain/**"
   - "crates/render/gui/mcrs_minecraft_render_panorama/**"
   - "tools/fixtures/mcrs_minecraft_render_fixtures/**"
   - "crates/render/world/mcrs_minecraft_render_probe/**"

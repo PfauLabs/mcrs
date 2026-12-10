@@ -4,18 +4,18 @@ use bevy::render::renderer::RenderDevice;
 use mcrs_minecraft_mesh_format::pack::{FACE_WORDS, QUAD_WORDS};
 use mcrs_minecraft_mesh_format::{Draw, Group};
 
-use super::Budget;
+use crate::budget::{Budget, FACE_BYTES, MODEL_BYTES};
 use mcrs_minecraft_render_frame::RenderPath;
 use mcrs_minecraft_render_layout::{SECTION_BYTES, SectionDesc};
 
 use mcrs_minecraft_render_sprites::Words;
 
-pub(super) struct Grown {
+pub(crate) struct Grown {
     pub geometry: bool,
     pub groups: bool,
 }
 
-pub(super) struct Arenas {
+pub(crate) struct Arenas {
     pub quads: Words,
     pub vertices: Words,
     pub faces: Words,
@@ -33,8 +33,8 @@ impl Arenas {
         };
         Self {
             quads: words("terrain quads", budget.quads * QUAD_WORDS * 4),
-            vertices: words("terrain vertices", budget.models * super::MODEL_BYTES),
-            faces: words("terrain faces", budget.faces * super::FACE_BYTES),
+            vertices: words("terrain vertices", budget.models * MODEL_BYTES),
+            faces: words("terrain faces", budget.faces * FACE_BYTES),
             groups: Words::record_arena(
                 "terrain groups",
                 (budget.groups * size_of::<Group>()) as u64,
@@ -90,14 +90,14 @@ pub struct Placement {
     pub draws: Option<Vec<Draw>>,
 }
 
-pub(super) struct Pending {
+pub(crate) struct Pending {
     pub placement: Placement,
     pub part: usize,
     pub done: usize,
 }
 
 impl Placement {
-    pub(super) fn bytes(&self) -> usize {
+    pub(crate) fn bytes(&self) -> usize {
         let groups: usize = self
             .groups
             .iter()
@@ -110,7 +110,7 @@ impl Placement {
             + groups
     }
 
-    pub(super) fn parts<'a>(&'a self, arenas: &'a Arenas) -> Vec<(&'a Words, u64, &'a [u8])> {
+    pub(crate) fn parts<'a>(&'a self, arenas: &'a Arenas) -> Vec<(&'a Words, u64, &'a [u8])> {
         let mut parts = vec![
             (
                 &arenas.quads,

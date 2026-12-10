@@ -34,6 +34,7 @@ mcrs_minecraft_mesh_block.workspace = true
 mcrs_minecraft_mesh_format.workspace = true
 mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_render.workspace = true
+mcrs_minecraft_render_terrain.workspace = true
 mcrs_minecraft_render_frame.workspace = true
 mcrs_minecraft_render_layout.workspace = true
 mcrs_minecraft_render_panorama.workspace = true

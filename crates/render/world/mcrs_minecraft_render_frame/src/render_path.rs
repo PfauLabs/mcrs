@@ -11,6 +11,11 @@ pub enum RenderPath {
 
 const FULL_STORAGE_BUFFERS: u32 = 8;
 
+#[must_use]
+pub fn full_path(path: Option<Res<RenderPath>>) -> bool {
+    path.is_some_and(|path| path.is_full())
+}
+
 impl RenderPath {
     #[must_use]
     pub fn of(device: &RenderDevice, adapter: &RenderAdapter) -> Self {

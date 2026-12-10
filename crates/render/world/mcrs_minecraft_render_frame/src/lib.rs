@@ -20,7 +20,7 @@ pub use descriptor::{common as pipeline_descriptor, descriptor};
 pub use improved_transparency::ImprovedTransparency;
 pub use light_tint::LightTint;
 pub use render_frame_plugin::RenderFramePlugin;
-pub use render_path::RenderPath;
+pub use render_path::{RenderPath, full_path};
 pub use terrain_shade::TerrainShade;
 pub use timestamps::{PassSlot, PassTimestamps};
 pub use uniform::uniform as uniform_buffer;

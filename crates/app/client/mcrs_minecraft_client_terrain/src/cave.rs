@@ -9,7 +9,7 @@ use bevy::tasks::{AsyncComputeTaskPool, Task, futures::check_ready};
 
 use mcrs_minecraft_mesh::{Connectivity, OPEN, SEALED, along};
 use mcrs_minecraft_mesh_format::pack::SECTION_SIZE;
-use mcrs_minecraft_render::Terrain;
+use mcrs_minecraft_render_terrain::Terrain;
 
 use crate::section_drawn::SectionDrawn;
 use crate::stream_focus::StreamFocus;

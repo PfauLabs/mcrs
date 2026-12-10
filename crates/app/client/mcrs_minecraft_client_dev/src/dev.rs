@@ -1,7 +1,7 @@
 use bevy::prelude::*;
 use bevy::window::{Monitor, PrimaryMonitor, WindowPosition};
-use mcrs_minecraft_render::DrawMask;
 use mcrs_minecraft_render::sky::SkyDrawsOnly;
+use mcrs_minecraft_render_terrain::DrawMask;
 
 use crate::dev_flight::ScriptedFlightSystems;
 use crate::dev_knobs::{DevKnobs, Flight};

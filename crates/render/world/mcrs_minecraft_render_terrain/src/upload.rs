@@ -6,12 +6,12 @@ use bevy::ecs::system::SystemParam;
 use bevy::platform::time::Instant;
 use bevy::prelude::*;
 use bevy::render::render_resource::*;
-use bevy::render::renderer::{RenderDevice, RenderQueue};
+use bevy::render::renderer::{RenderContext, RenderDevice, RenderQueue, ViewQuery};
 
-use super::TerrainBudget;
-use super::arenas::{Pending, Placement};
-use super::stats::FrameCounts;
-use super::terrain::Terrain;
+use crate::arenas::{Pending, Placement};
+use crate::budget::TerrainBudget;
+use crate::stats::FrameCounts;
+use crate::terrain::{FrameParams, Terrain, WorldView};
 use mcrs_minecraft_render_deferred::Lightmap;
 use mcrs_minecraft_render_sprites::{SpriteUpload, Sprites, Staged, Staging, stage_tint_square};
 
@@ -82,8 +82,18 @@ impl Uploads {
     }
 }
 
+pub(crate) fn upload_frame(
+    _view: ViewQuery<WorldView>,
+    mut uploads: UploadParams,
+    frame: FrameParams,
+    mut ctx: RenderContext,
+) {
+    apply_uploads(&mut uploads, ctx.command_encoder());
+    frame.counts.terrain_draws.store(0, Ordering::Relaxed);
+}
+
 #[derive(SystemParam)]
-pub(super) struct UploadParams<'w> {
+pub(crate) struct UploadParams<'w> {
     terrain: Option<ResMut<'w, Terrain>>,
     sprites: Option<ResMut<'w, Sprites>>,
     lightmap: Option<Res<'w, Lightmap>>,
@@ -100,7 +110,7 @@ pub(super) struct UploadParams<'w> {
     clippy::too_many_lines,
     reason = "one loop resumes a half-copied geometry upload"
 )]
-pub(super) fn apply_uploads(params: &mut UploadParams, encoder: &mut CommandEncoder) {
+pub(crate) fn apply_uploads(params: &mut UploadParams, encoder: &mut CommandEncoder) {
     let UploadParams {
         terrain,
         sprites,

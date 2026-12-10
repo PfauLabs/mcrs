@@ -18,8 +18,8 @@ use mcrs_minecraft_engine_entity::Transform as PhysicsTransform;
 use mcrs_minecraft_engine_entity_visual::CameraMode;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_game_mode::Abilities;
-use mcrs_minecraft_render::RenderDistance;
 use mcrs_minecraft_render_frame::CameraOrigin;
+use mcrs_minecraft_render_terrain::RenderDistance;
 
 const DEFAULT_WALKING_SPEED: f32 = 0.1;
 const BASE_MOVEMENT_SPEED: f32 = 0.1;

@@ -5,9 +5,9 @@ use mcrs_minecraft_mesh_format::DrawKind;
 use mcrs_minecraft_mesh_format::pack::MAX_SPRITE_ARRAYS;
 use mcrs_minecraft_render_frame::{RenderPath, uniform_buffer};
 
-use super::arenas::Arenas;
-use super::draws::PARAMS_STRIDE;
-use super::terrain_bindings::{terrain_draw, terrain_view};
+use crate::arenas::Arenas;
+use crate::draws::PARAMS_STRIDE;
+use crate::terrain_bindings::{terrain_draw, terrain_view};
 use mcrs_minecraft_render_deferred::Lightmap;
 use mcrs_minecraft_render_layout::CAMERA_SIZE;
 use mcrs_minecraft_render_sprites::Sprites;
@@ -15,15 +15,14 @@ use mcrs_minecraft_render_sprites::Sprites;
 const _: () = assert!(MAX_SPRITE_ARRAYS == 4);
 
 #[derive(Clone, Copy)]
-pub(super) struct DrawInputs<'a> {
+pub(crate) struct DrawInputs<'a> {
     pub arenas: &'a Arenas,
     pub visible: Option<&'a Buffer>,
     pub sprites: &'a Sprites,
     pub lightmap: &'a Lightmap,
 }
 
-pub(super) struct Bindings {
-    pub view_layout: BindGroupLayoutDescriptor,
+pub(crate) struct Bindings {
     pub draw_layout: BindGroupLayoutDescriptor,
     pub view: BindGroup,
     pub draw: BindGroup,
@@ -37,11 +36,10 @@ impl Bindings {
         device: &RenderDevice,
         pipeline_cache: &PipelineCache,
     ) -> Self {
-        let view_layout = terrain_view::layout();
         let draw_layout = terrain_draw::layout(path);
         let view = device.create_bind_group(
             "terrain view",
-            &pipeline_cache.get_bind_group_layout(&view_layout),
+            &pipeline_cache.get_bind_group_layout(&terrain_view::layout()),
             &terrain_view::entries(terrain_view::Entries {
                 params: &frame.params,
                 camera: &frame.camera,
@@ -49,7 +47,6 @@ impl Bindings {
         );
         let draw = draw_bind_group(&draw_layout, inputs, device, pipeline_cache);
         Self {
-            view_layout,
             draw_layout,
             view,
             draw,
@@ -103,7 +100,7 @@ fn draw_bind_group(
     )
 }
 
-pub(super) struct Frame {
+pub(crate) struct Frame {
     pub params: Buffer,
     pub camera: Buffer,
 }

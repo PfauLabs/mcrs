@@ -21,8 +21,8 @@ use mcrs_minecraft_mesh::arena::{Arena, Block};
 use mcrs_minecraft_mesh::{Scratch, SectionMesh};
 use mcrs_minecraft_mesh_format::pack::QUAD_WORDS;
 use mcrs_minecraft_mesh_format::{Draw, DrawKind, Group, QuadFormat};
-use mcrs_minecraft_render::{Budget, FACE_BYTES, Placement, Upload, Uploads};
 use mcrs_minecraft_render_layout::SectionDesc;
+use mcrs_minecraft_render_terrain::{Budget, FACE_BYTES, Placement, Upload, Uploads};
 
 const HYSTERESIS: f32 = (16 * SECTION_SIZE) as f32;
 

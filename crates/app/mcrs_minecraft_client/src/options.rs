@@ -137,7 +137,7 @@ mod tests {
 
     use mcrs_minecraft_client_camera::{CameraPlugin, PlayerCamera};
     use mcrs_minecraft_client_session::ChunkCacheRadius;
-    use mcrs_minecraft_render::RenderDistance;
+    use mcrs_minecraft_render_terrain::RenderDistance;
 
     use super::*;
     use crate::window_options::{FULLSCREEN_GRACE, FullscreenWatch, WindowFullscreen, window_mode};

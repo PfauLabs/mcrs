@@ -5,7 +5,7 @@ use mcrs_minecraft_mesh_format::pack::SECTION_SIZE;
 use mcrs_voxel::ColumnPos;
 
 use crate::tint::{self, BiomeTints};
-use mcrs_minecraft_render::{Upload, Uploads};
+use mcrs_minecraft_render_terrain::{Upload, Uploads};
 
 #[derive(Resource)]
 pub struct ColumnTints {

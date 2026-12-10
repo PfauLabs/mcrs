@@ -22,8 +22,8 @@ use mcrs_minecraft_environment_key::registry_keys::WorldClock as WorldClockKey;
 use mcrs_minecraft_client_camera::PlayerCamera;
 use mcrs_minecraft_fog::FogInputs;
 use mcrs_minecraft_render::sky::{ExtractedSky, SkyDrawsOnly, SkyEffects, SkyRenderPlugin};
-use mcrs_minecraft_render::{RenderDistance, WorldFog};
 use mcrs_minecraft_render_layout::SkyUniform;
+use mcrs_minecraft_render_terrain::{RenderDistance, WorldFog};
 use mcrs_minecraft_resource_set::vanilla_source;
 
 const SUN: &str = "minecraft/textures/environment/celestial/sun.png";
