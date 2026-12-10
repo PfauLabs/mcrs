@@ -1108,3 +1108,16 @@ groups give the 5 shared layouts.
   files make a module cycle. `advance` and `TICKS_PER_SECOND` are `pub(crate)`.
 - The binding files of `render` name `Words` of `render_sprites`, not a `Words` of their own
   crate. `SpriteBudget` is in `sprites.rs`, and `Budget` holds it in the field `sprites`.
+
+2026-12-10: the lead ruled on four gaps of step 15.
+
+- `cull_frame` and `build_occlusion` are gated by `frame_ready`, which reads `DeferredPipelines`
+  of `render`. A public set `TerrainCullSystems` in `cull.rs` of `render_terrain` holds the two
+  systems, and the plugin of `render_terrain` registers them. `TerrainPlugin` of `render`
+  configures the set with `run_if(frame_ready)`. `DeferredPipelines` changes in the prepare
+  phase of `Render`, not in `Core3d`, so the condition of the set gives the same result.
+- `full_path` is one public run condition of `render_frame`, in `render_path.rs` beside
+  `RenderPath`. `render` and `render_terrain` use it, and the private copy of `render` ends.
+- `WorldView` is public in `render_terrain`, and `render` imports it.
+- `terrain_bindings` is `pub(crate)`, as the binding modules of `render_deferred` are. The test
+  `terrain_pipeline.rs` goes to `render_terrain` with the items that it reads.
