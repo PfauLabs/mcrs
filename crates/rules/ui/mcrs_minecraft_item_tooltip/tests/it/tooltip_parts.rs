@@ -495,7 +495,7 @@ fn the_parts_of_a_tooltip_follow_the_groups_of_the_stack() {
         append_tooltip_parts(
             &case.stack,
             &CORPUS.items,
-            &CORPUS.names,
+            CORPUS.names,
             &inputs,
             &mut parts,
         );

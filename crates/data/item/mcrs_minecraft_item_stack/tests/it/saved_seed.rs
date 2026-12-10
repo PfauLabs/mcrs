@@ -1,17 +1,22 @@
 use std::fs;
 
+use mcrs_minecraft_item_component::PatchEntry;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_shape::SHAPES;
+use mcrs_minecraft_item_stack::read_saved_bytes;
 use mcrs_minecraft_item_stack::read_saved_component;
 use mcrs_minecraft_item_stack_fixtures::ReportNames;
 use mcrs_minecraft_item_stack_fixtures::report_names;
+use mcrs_minecraft_item_stack_fixtures::same;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
 use mcrs_minecraft_resource::ResourceLocation;
 use serde::Deserialize;
 use serde::Deserializer;
 use serde::de::DeserializeSeed;
+
+use crate::shaped;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Read {
@@ -94,6 +99,67 @@ fn refused_fixture() -> Vec<Refused> {
     file.refused
 }
 
+enum Parity {
+    NotTyped,
+    Same,
+    Differs(String),
+}
+
+fn parity(source: &str, name: &str, tag: &NbtTag) -> Parity {
+    let typed = read_saved_component(location(name), tag, names());
+    let component = component(name);
+    let seed = read_saved_bytes(component, tag, names());
+    match (typed, seed) {
+        (Ok(None), _) => Parity::NotTyped,
+        (Err(_), Err(_)) => Parity::Same,
+        (Ok(Some(builtin)), Ok(Some(bytes))) => {
+            let mut typed = shaped::stone();
+            typed.put_entry(PatchEntry::Value(builtin));
+            let typed = shaped::saved_value(&typed, name);
+            let seed = shaped::saved_value(&shaped::shaped_stack(component, bytes), name);
+            if same(&typed, &seed) {
+                Parity::Same
+            } else {
+                Parity::Differs(format!("{source} {name}: typed {typed:?}, seed {seed:?}"))
+            }
+        }
+        (typed, seed) => {
+            Parity::Differs(format!("{source} {name}: typed {typed:?}, seed {seed:?}"))
+        }
+    }
+}
+
+fn differences(sources: Vec<(String, String, NbtTag)>) -> Vec<String> {
+    let mut compared = 0;
+    let mut differences = Vec::new();
+    for (source, name, tag) in sources {
+        match parity(&source, &name, &tag) {
+            Parity::NotTyped => continue,
+            Parity::Same => {}
+            Parity::Differs(difference) => differences.push(difference),
+        }
+        compared += 1;
+    }
+    assert!(compared > 0, "the sources hold typed values");
+    differences
+}
+
+#[test]
+fn the_seed_reads_each_recorded_typed_value_as_the_typed_read_does() {
+    let differences = differences(shaped::golden_sources());
+    assert!(differences.is_empty(), "{differences:#?}");
+}
+
+mod exhaustive {
+    use super::*;
+
+    #[test]
+    fn the_seed_reads_each_item_definition_as_the_typed_read_does() {
+        let differences = differences(shaped::definition_sources());
+        assert!(differences.is_empty(), "{differences:#?}");
+    }
+}
+
 fn rows() -> Vec<Row> {
     use Expected::{AsTyped, Is};
     use Read::{Accepted, Refused};
@@ -149,6 +215,21 @@ fn rows() -> Vec<Row> {
             "minecraft:container",
             r#"[{"slot":0,"item":{"id":"minecraft:stone","components":{"minecraft:creative_slot_lock":{}}}}]"#,
             AsTyped,
+        ),
+        row(
+            "minecraft:container",
+            &format!("[{}]", vec![stone(0); 257].join(",")),
+            AsTyped,
+        ),
+        row(
+            "minecraft:lodestone_tracker",
+            r#"{"target":{"dimension":"minecraft:overworld","pos":[1,64,-1]}}"#,
+            Is(Accepted),
+        ),
+        row(
+            "minecraft:lodestone_tracker",
+            r#"{"target":{"dimension":"minecraft:overworld","pos":[2147483647,-2147483648,40000000]}}"#,
+            Is(Accepted),
         ),
     ];
     rows.extend(refused_fixture().into_iter().map(|refused| Row {

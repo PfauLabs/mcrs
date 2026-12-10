@@ -93,7 +93,7 @@ fn network_nbt(hex: &str) -> NbtTag {
         .expect("the sample holds network NBT")
 }
 
-fn stone() -> ItemTemplate {
+pub(crate) fn stone() -> ItemTemplate {
     let kind = names()
         .id(
             NameTable::Item,
@@ -103,7 +103,7 @@ fn stone() -> ItemTemplate {
     crate::common::stack(kind, 1)
 }
 
-fn shaped_stack(component: ComponentType, value: Vec<u8>) -> ItemTemplate {
+pub(crate) fn shaped_stack(component: ComponentType, value: Vec<u8>) -> ItemTemplate {
     let mut stack = stone();
     stack.put_entry(PatchEntry::UndecodedWire(UndecodedWireValue::new(
         component, None, value,
@@ -111,7 +111,7 @@ fn shaped_stack(component: ComponentType, value: Vec<u8>) -> ItemTemplate {
     stack
 }
 
-fn saved_value(stack: &ItemTemplate, name: &str) -> NbtTag {
+pub(crate) fn saved_value(stack: &ItemTemplate, name: &str) -> NbtTag {
     let saved = write_saved(stack, names()).expect("the stack has a saved form");
     let Some(NbtTag::Compound(components)) = saved.get("components") else {
         panic!("{name} has a saved component");
@@ -257,8 +257,8 @@ fn a_saved_value_that_breaks_its_shape_is_an_error_of_its_type() {
     );
 }
 
-fn saved_sources() -> Vec<(String, String, NbtTag)> {
-    let mut sources: Vec<(String, String, NbtTag)> = golden_cases(GoldenSet::All)
+pub(crate) fn golden_sources() -> Vec<(String, String, NbtTag)> {
+    golden_cases(GoldenSet::All)
         .into_iter()
         .map(|golden| {
             (
@@ -267,12 +267,16 @@ fn saved_sources() -> Vec<(String, String, NbtTag)> {
                 network_nbt(&golden.nbt),
             )
         })
-        .collect();
+        .collect()
+}
+
+pub(crate) fn definition_sources() -> Vec<(String, String, NbtTag)> {
     let mut files: Vec<_> = fs::read_dir(workspace("assets/mcrs/item_definition"))
         .expect("the definitions exist")
         .map(|entry| entry.expect("the directory reads").path())
         .collect();
     files.sort();
+    let mut sources = Vec::new();
     for path in files {
         let file: DefinitionFile =
             serde_json::from_str(&fs::read_to_string(&path).expect("the definition reads"))
@@ -312,7 +316,7 @@ fn value_bytes(stack: &ItemTemplate, component: ComponentType) -> Vec<u8> {
 fn the_walk_and_the_typed_writer_give_the_same_saved_form_and_hash() {
     let mut scratch = HashScratch::default();
     let mut compared = 0;
-    for (source, name, tag) in saved_sources() {
+    for (source, name, tag) in golden_sources().into_iter().chain(definition_sources()) {
         let location = ResourceLocation::read(&name).expect("the type name is valid");
         let Some(builtin) = read_saved_component(location, &tag, names())
             .unwrap_or_else(|error| panic!("{source} {name}: {error:?}"))

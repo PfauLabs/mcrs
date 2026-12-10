@@ -13,6 +13,7 @@ use mcrs_minecraft_item_shape::SHAPES;
 use mcrs_minecraft_item_stack::HashScratch;
 use mcrs_minecraft_item_stack::hash_stack;
 use mcrs_minecraft_item_stack::read_saved;
+use mcrs_minecraft_item_stack::read_saved_bytes;
 use mcrs_minecraft_item_stack::read_wire;
 use mcrs_minecraft_item_stack::write_saved;
 use mcrs_minecraft_item_stack::write_wire;
@@ -35,6 +36,7 @@ static GLOBAL: CountingAllocator = CountingAllocator;
 struct Recorded {
     wire: Vec<u8>,
     saved: NbtCompound,
+    value: NbtTag,
     stack: ItemTemplate,
     shaped: ItemTemplate,
     component: ComponentType,
@@ -68,7 +70,7 @@ fn recorded() -> Result<Vec<Recorded>, BenchError> {
         let nbt = NbtTag::deserialize(&mut NbtReadHelper::new(Cursor::new(digits(&golden.nbt)?)))
             .map_err(|error| failed("nbt", error))?;
         let mut patch = NbtCompound::new();
-        patch.put(&format!("minecraft:{}", golden.kind), nbt);
+        patch.put(&format!("minecraft:{}", golden.kind), nbt.clone());
         let mut saved = NbtCompound::new();
         saved.put("id", NbtTag::String("minecraft:stone".into()));
         saved.put("components", NbtTag::Compound(patch));
@@ -78,6 +80,7 @@ fn recorded() -> Result<Vec<Recorded>, BenchError> {
         cases.push(Recorded {
             wire,
             saved,
+            value: nbt,
             stack,
             shaped,
             component,
@@ -127,6 +130,9 @@ fn validate(cases: &[Recorded]) -> Result<(), BenchError> {
             return Err(failed("wire write by shape", &case.saved));
         }
         read_saved(&case.saved, &Names).map_err(|error| failed("saved read", error))?;
+        read_saved_bytes(case.component, &case.value, &Names)
+            .map_err(|error| failed("saved read by shape", error))?
+            .ok_or_else(|| failed("saved read by shape", case.component.0))?;
         write_saved(&case.stack, &Names).map_err(|error| failed("saved write", error))?;
         let typed = hash_stack(Some(&case.stack), &Names, &mut scratch)
             .map_err(|error| failed("hash", error))?;
@@ -220,6 +226,12 @@ fn report(cases: &[Recorded]) {
             }),
         ),
         (
+            "saved read by shape",
+            per_stack(cases, |case| {
+                sink(read_saved_bytes(case.component, &case.value, &Names));
+            }),
+        ),
+        (
             "saved write by shape",
             per_stack(cases, |case| {
                 sink(write_saved(&case.shaped, &Names));
@@ -261,6 +273,13 @@ fn codecs(criterion: &mut Criterion, cases: &[Recorded]) {
         bench.iter(|| {
             for case in cases {
                 sink(read_saved(&case.saved, &Names));
+            }
+        });
+    });
+    group.bench_function("saved_read_by_shape", |bench| {
+        bench.iter(|| {
+            for case in cases {
+                sink(read_saved_bytes(case.component, &case.value, &Names));
             }
         });
     });
