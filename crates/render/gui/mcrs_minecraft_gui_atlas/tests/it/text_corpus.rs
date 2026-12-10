@@ -11,7 +11,7 @@ fn a_translation_takes_the_colour_of_its_component_and_its_arguments_keep_theirs
         vec!["Alex".color(Color::GOLD), "hi".into_text()],
     )
     .color(Color::GRAY);
-    let spans = text_spans(&text, corpus_language(), 0xFFFF_FFFF);
+    let spans = text_spans(&text, corpus_language().unwrap(), 0xFFFF_FFFF);
     assert_eq!(
         spans,
         [
@@ -25,7 +25,7 @@ fn a_translation_takes_the_colour_of_its_component_and_its_arguments_keep_theirs
 
 #[test]
 fn a_text_wraps_at_the_last_space_that_fits_or_inside_a_word_too_wide() {
-    let font = corpus_font();
+    let font = corpus_font().unwrap();
     let cases: [(Wrap, &str, &str, &[&str]); 6] = [
         (
             Wrap::ChatLog,

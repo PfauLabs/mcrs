@@ -7,23 +7,23 @@ use serde::{Deserialize, Serialize};
 
 use mcrs_minecraft_gui_atlas::inflate_zip;
 
-pub fn corpus_font() -> &'static Font {
-    static FONT: LazyLock<Font> = LazyLock::new(|| {
+pub fn corpus_font() -> Option<&'static Font> {
+    static FONT: LazyLock<Option<Font>> = LazyLock::new(|| {
         Font::load(
             ResourceSet::corpus().files(),
             FontOptions::default(),
             inflate_zip,
         )
-        .unwrap()
-        .font
+        .ok()
+        .map(|loaded| loaded.font)
     });
-    &FONT
+    FONT.as_ref()
 }
 
-pub fn corpus_language() -> &'static ClientLanguage {
-    static LANGUAGE: LazyLock<ClientLanguage> =
-        LazyLock::new(|| ClientLanguage::load(ResourceSet::corpus().files()).unwrap());
-    &LANGUAGE
+pub fn corpus_language() -> Option<&'static ClientLanguage> {
+    static LANGUAGE: LazyLock<Option<ClientLanguage>> =
+        LazyLock::new(|| ClientLanguage::load(ResourceSet::corpus().files()).ok());
+    LANGUAGE.as_ref()
 }
 
 #[derive(Serialize, Deserialize)]
@@ -57,38 +57,37 @@ struct Definition {
     providers: Vec<Provider>,
 }
 
-pub fn font_of_one_provider(include: &str, kind: &str, ordinal: usize) -> Font {
+pub fn font_of_one_provider(include: &str, kind: &str, ordinal: usize) -> Option<Font> {
     let corpus = ResourceSet::corpus().files();
     let included: Definition = serde_json::from_slice(
         corpus
             .read(&format!("minecraft/font/{include}.json"))
-            .unwrap(),
+            .ok()?,
     )
-    .unwrap();
+    .ok()?;
     let provider = included
         .providers
         .into_iter()
         .filter(|provider| provider.kind == kind)
-        .nth(ordinal)
-        .unwrap();
+        .nth(ordinal)?;
     let (path, folder) = match &provider.file {
         Some(file) => (file.clone(), "textures/"),
-        None => (provider.hex_file.clone().unwrap(), ""),
+        None => (provider.hex_file.clone()?, ""),
     };
-    let (namespace, rest) = path.split_once(':').unwrap();
+    let (namespace, rest) = path.split_once(':')?;
     let file = format!("{namespace}/{folder}{rest}");
     let mut pack = PackFiles::default();
-    pack.add_file(&file, corpus.read(&file).unwrap().to_vec())
-        .unwrap();
+    pack.add_file(&file, corpus.read(&file).ok()?.to_vec())
+        .ok()?;
     let only = Definition {
         providers: vec![provider],
     };
     pack.add_file(
         "minecraft/font/default.json",
-        serde_json::to_vec(&only).unwrap(),
+        serde_json::to_vec(&only).ok()?,
     )
-    .unwrap();
+    .ok()?;
     Font::load(&pack, FontOptions::default(), inflate_zip)
-        .unwrap()
-        .font
+        .ok()
+        .map(|loaded| loaded.font)
 }
