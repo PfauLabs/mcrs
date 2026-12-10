@@ -22,16 +22,16 @@ use mcrs_minecraft_volume::BlockVolume;
 use mcrs_voxel::{BlockPos, BlockStateId};
 
 use crate::attack_counter_plugin::{self, AttackCounterPlugin};
-use crate::attack_input::AttackInput;
-use crate::block_target::{BlockHit, Reach, Target};
-use crate::frame_target::{Pickable, Targets, pick};
-use crate::gui_tick::GuiTick;
-use crate::hotbar_sync::SendSelectedSlot;
-use crate::scripted_input::ScriptedInput;
 use mcrs_minecraft_client_column::AIR;
 use mcrs_minecraft_client_column_cache::{BlockPredictions, ColumnStore};
 use mcrs_minecraft_client_player::{LocalMotion, LocalPlayerTick, PermissionLevel};
 use mcrs_minecraft_client_session::Player;
+use mcrs_minecraft_client_world::GuiTick;
+use mcrs_minecraft_client_world::attack_input::AttackInput;
+use mcrs_minecraft_client_world::block_target::{BlockHit, Reach, Target};
+use mcrs_minecraft_client_world::frame_target::{Pickable, Targets, pick};
+use mcrs_minecraft_client_world::hotbar_sync::SendSelectedSlot;
+use mcrs_minecraft_client_world::scripted_input::ScriptedInput;
 
 const BREAK_DELAY: u8 = 5;
 const MISS_COOLDOWN: u32 = 10;
@@ -342,7 +342,7 @@ fn attack(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::block_target::EntityHit;
+    use mcrs_minecraft_client_world::block_target::EntityHit;
     use std::collections::HashSet;
 
     const STONE: BlockPos = BlockPos::new(0, 0, 0);

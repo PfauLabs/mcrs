@@ -357,6 +357,7 @@ Use the crate that owns the item. Do not write a second copy.
 
 - `mcrs_minecraft_client_column_cache`: The store of the loaded columns of a Minecraft client, the arrival and the settle passes of the chunk packets, and the light
 - `mcrs_minecraft_client_entity`: The packet side of the client entities that the server adds: the packets that add, move and change an entity, and the network id of each entity
+- `mcrs_minecraft_client_local_player`: The systems that drive the local player of a Minecraft client: the walk, the block breaking, the load of a level and the attributes
 - `mcrs_minecraft_client_local_world`: The world list and the state of the local server of a Minecraft client
 - `mcrs_minecraft_client_player`: The state of the local player of a Minecraft client that the packets of the server write, and the login that spawns the player
 - `mcrs_minecraft_client_session`: The session of a Minecraft client with a server: the registries and the tables built from them, the clock, the dimension of the player, the view that the server sets, and the marker Player
@@ -554,6 +555,7 @@ Use the crate that owns the item. Do not write a second copy.
 
 - `mcrs_minecraft_client_fixtures`: A scripted game server on a TCP socket that the client tests join and read packets from
 - `mcrs_minecraft_client_recorder`: Records the client ticks of a vanilla client behind a proxy to the vanilla server, one scripted experiment at a time
+- `mcrs_minecraft_client_session_fixtures`: A Bevy test session of the client: the app with the plugins under test, a scripted login, packets from the server and a stone floor
 - `mcrs_minecraft_client_ticks`: The text format of the client ticks that the client recorder writes and the physics parity tests read
 
 ### mob

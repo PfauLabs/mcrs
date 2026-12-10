@@ -14,14 +14,14 @@ use mcrs_minecraft_registries::CurrentRegistries;
 
 use crate::config::{Knobs, TerrainLimits};
 use crate::{ClientPlugins, ClientTerrainPlugin, vanilla};
+use mcrs_minecraft_client_local_player::block_breaking::BlockBreakingPlugin;
+use mcrs_minecraft_client_local_player::local_player_plugin::LocalPlayerPlugin;
 use mcrs_minecraft_client_player::{
     ClientPlayerPlugin, GameModePlugin, TICKS_PER_SECOND, player_at,
 };
 use mcrs_minecraft_client_session::{ClientRegistriesPlugin, SessionSet};
-use mcrs_minecraft_client_world::block_breaking::BlockBreakingPlugin;
 use mcrs_minecraft_client_world::client_world_plugin::ClientWorldPlugin;
 use mcrs_minecraft_client_world::hotbar_sync::HotbarSyncPlugin;
-use mcrs_minecraft_client_world::local_player_plugin::LocalPlayerPlugin;
 use mcrs_minecraft_inventory_predict::InventoryPredictPlugin;
 
 pub const CANVAS: &str = "#mcrs";

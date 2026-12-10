@@ -19,9 +19,7 @@ use mcrs_minecraft_protocol_serverbound::serverbound::{
 };
 
 use crate::attribute_packets;
-use crate::hotbar_sync::SendSelectedSlot;
 use crate::player_loading;
-use crate::scripted_input::ScriptedInput;
 use crate::walk::walk;
 use mcrs_minecraft_client_column_cache::ColumnStore;
 use mcrs_minecraft_client_player::{
@@ -32,6 +30,8 @@ use mcrs_minecraft_client_player::{
 use mcrs_minecraft_client_session::{
     ClientPhysicsTables, PendingTeleports, Player, PlayerViewPlugin, ServerTeleport,
 };
+use mcrs_minecraft_client_world::hotbar_sync::SendSelectedSlot;
+use mcrs_minecraft_client_world::scripted_input::ScriptedInput;
 
 pub struct LocalPlayerPlugin;
 
@@ -238,10 +238,15 @@ fn give_sprint_modifier(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_session::{FLOOR_TOP, OWN_PLAYER, TestSession, login, spawn_info};
     use bevy::math::DVec3;
     use mcrs_minecraft_attribute_key::AttributeModifier;
+    use mcrs_minecraft_client_player::{ClientPlayerPlugin, FoodLevel, GameModePlugin, player_at};
+    use mcrs_minecraft_client_session_fixtures::{
+        FLOOR_TOP, OWN_PLAYER, TestSession, login, spawn_info, stone_floor,
+    };
+    use mcrs_minecraft_client_world::client_world_plugin::ClientWorldPlugin;
     use mcrs_minecraft_core::Look;
+    use mcrs_minecraft_damage::Vitals;
     use mcrs_minecraft_entity_attribute::AttributeSnapshot;
     use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
     use mcrs_minecraft_game_mode::GameMode;
@@ -251,6 +256,27 @@ mod tests {
     use mcrs_minecraft_protocol_clientbound::clientbound::{
         ClientboundPlayerAbilities, ClientboundRespawn, ClientboundUpdateAttributes,
     };
+
+    fn session(position: DVec3) -> TestSession {
+        let mut session = TestSession::new(
+            (
+                GameModePlugin,
+                ClientPlayerPlugin,
+                LocalPlayerPlugin,
+                ClientWorldPlugin,
+            ),
+            (
+                player_at(position, 0.0, 0.0),
+                Vitals::new(20.0),
+                FoodLevel {
+                    food: 20,
+                    saturation: 5.0,
+                },
+            ),
+        );
+        stone_floor(&mut session.app);
+        session
+    }
 
     #[test]
     fn no_move_is_sent_before_the_first_accepted_teleport() {
@@ -333,7 +359,7 @@ mod tests {
             sprint: true,
             ..MovementInput::EMPTY
         };
-        let mut session = TestSession::new(DVec3::new(8.5, FLOOR_TOP, 2.5));
+        let mut session = session(DVec3::new(8.5, FLOOR_TOP, 2.5));
         let speed = |session: &TestSession| {
             session
                 .app
@@ -343,21 +369,23 @@ mod tests {
                 .map(f64::to_bits)
         };
 
-        session.receive(login(GameMode::Survival));
-        session.end_load();
+        session.receive(login(GameMode::Survival).unwrap()).unwrap();
+        session.insert(PlayerLoad::Loaded);
         session.ticks(held, 1);
         assert_eq!(speed(&session), Some(sprinting));
 
-        session.receive(ClientboundRespawn {
-            player_spawn_info: spawn_info(GameMode::Survival),
-            data_to_keep: 0,
-        });
-        session.end_load();
+        session
+            .receive(ClientboundRespawn {
+                player_spawn_info: spawn_info(GameMode::Survival).unwrap(),
+                data_to_keep: 0,
+            })
+            .unwrap();
+        session.insert(PlayerLoad::Loaded);
         session.ticks(held, 1);
         assert_eq!(speed(&session), Some(sprinting), "after the respawn");
 
-        session.receive(login(GameMode::Survival));
-        session.end_load();
+        session.receive(login(GameMode::Survival).unwrap()).unwrap();
+        session.insert(PlayerLoad::Loaded);
         session.ticks(held, 1);
         assert_eq!(speed(&session), Some(sprinting), "after the second login");
     }
@@ -477,23 +505,25 @@ mod tests {
         abilities: Option<ClientboundPlayerAbilities>,
         respawn: Option<ClientboundRespawn>,
     ) -> PlayerState {
-        let mut session = TestSession::new(DVec3::new(8.5, FLOOR_TOP + 4.0, 8.5));
-        session.receive(login(GameMode::Survival));
-        session.end_load();
+        let mut session = session(DVec3::new(8.5, FLOOR_TOP + 4.0, 8.5));
+        session.receive(login(GameMode::Survival).unwrap()).unwrap();
+        session.insert(PlayerLoad::Loaded);
         session.ticks(input, 1);
-        session.receive(ClientboundUpdateAttributes {
-            entity_id: VarInt(OWN_PLAYER),
-            attributes: entries.to_vec(),
-        });
+        session
+            .receive(ClientboundUpdateAttributes {
+                entity_id: VarInt(OWN_PLAYER),
+                attributes: entries.to_vec(),
+            })
+            .unwrap();
         if let Some(abilities) = abilities {
-            session.receive(abilities);
+            session.receive(abilities).unwrap();
         }
         if let Some(respawn) = respawn {
-            session.receive(respawn);
-            session.end_load();
+            session.receive(respawn).unwrap();
+            session.insert(PlayerLoad::Loaded);
         }
         session.ticks(input, 1);
-        session.motion()
+        session.component::<LocalMotion>().unwrap().0
     }
 
     struct Case {
@@ -594,7 +624,7 @@ mod tests {
                 name: "a base of 0.2 before a respawn",
                 entries: vec![movement_speed(0.2, false)],
                 respawn: Some(ClientboundRespawn {
-                    player_spawn_info: spawn_info(GameMode::Survival),
+                    player_spawn_info: spawn_info(GameMode::Survival).unwrap(),
                     data_to_keep: 0,
                 }),
                 attributes: attributes(0.2),

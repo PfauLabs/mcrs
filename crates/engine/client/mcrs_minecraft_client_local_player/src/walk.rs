@@ -13,10 +13,10 @@ use mcrs_minecraft_player_tick::PlayerFacts;
 use mcrs_minecraft_player_tick::PlayerInput;
 use mcrs_minecraft_player_tick::tick_player;
 
-use crate::scripted_input::ScriptedInput;
 use mcrs_minecraft_client_column_cache::{ClientBlocks, ColumnStore};
 use mcrs_minecraft_client_player::{LocalMotion, MovementInput, Sprint};
 use mcrs_minecraft_client_session::{ClientPhysicsTables, Player};
+use mcrs_minecraft_client_world::scripted_input::ScriptedInput;
 
 #[derive(Default)]
 pub(crate) struct WalkBuffers {
@@ -111,18 +111,46 @@ fn keys(input: MovementInput) -> Keys {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_session::{FLOOR_TOP, OWN_PLAYER, TestSession, login, receive};
+    use crate::local_player_plugin::LocalPlayerPlugin;
     use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
+    use mcrs_minecraft_client_player::{
+        ClientPlayerPlugin, FoodLevel, GameModePlugin, PlayerLoad, player_at,
+    };
+    use mcrs_minecraft_client_session_fixtures::{
+        FLOOR_TOP, OWN_PLAYER, TestSession, login, receive, stone_floor,
+    };
+    use mcrs_minecraft_client_world::client_world_plugin::ClientWorldPlugin;
     use mcrs_minecraft_entity_attribute::AttributeSnapshot;
     use mcrs_minecraft_protocol::VarInt;
     use mcrs_minecraft_protocol_clientbound::clientbound::{
         ClientboundPlayerAbilities, ClientboundSetHealth, ClientboundUpdateAttributes,
     };
 
+    fn session(position: DVec3) -> TestSession {
+        let mut session = TestSession::new(
+            (
+                GameModePlugin,
+                ClientPlayerPlugin,
+                LocalPlayerPlugin,
+                ClientWorldPlugin,
+            ),
+            (
+                player_at(position, 0.0, 0.0),
+                Vitals::new(20.0),
+                FoodLevel {
+                    food: 20,
+                    saturation: 5.0,
+                },
+            ),
+        );
+        stone_floor(&mut session.app);
+        session
+    }
+
     fn logged_in(position: DVec3, game_mode: GameMode) -> TestSession {
-        let mut session = TestSession::new(position);
-        session.receive(login(game_mode));
-        session.end_load();
+        let mut session = session(position);
+        session.receive(login(game_mode).unwrap()).unwrap();
+        session.insert(PlayerLoad::Loaded);
         session
     }
 
@@ -133,19 +161,30 @@ mod tests {
 
     fn walked(input: MovementInput, base: f64) -> f64 {
         let mut session = logged_in(DVec3::new(8.5, FLOOR_TOP, 2.5), GameMode::Survival);
-        session.receive(ClientboundUpdateAttributes {
-            entity_id: VarInt(OWN_PLAYER),
-            attributes: vec![AttributeSnapshot {
-                attribute: Attribute::MovementSpeed.into(),
-                base,
-                modifiers: Vec::new(),
-            }],
-        });
+        session
+            .receive(ClientboundUpdateAttributes {
+                entity_id: VarInt(OWN_PLAYER),
+                attributes: vec![AttributeSnapshot {
+                    attribute: Attribute::MovementSpeed.into(),
+                    base,
+                    modifiers: Vec::new(),
+                }],
+            })
+            .unwrap();
         session.ticks(MovementInput::EMPTY, 3);
-        assert!(session.motion().body.flags.on_ground, "the player stands");
-        let start = session.position();
+        assert!(
+            session
+                .component::<LocalMotion>()
+                .unwrap()
+                .0
+                .body
+                .flags
+                .on_ground,
+            "the player stands"
+        );
+        let start = session.position().unwrap();
         session.ticks(input, 20);
-        let end = session.position();
+        let end = session.position().unwrap();
         assert_eq!(end.y, FLOOR_TOP, "the player stays on the floor");
         end.z - start.z
     }
@@ -171,9 +210,9 @@ mod tests {
     fn the_first_step_on_stone_adds_the_input_times_the_movement_speed() {
         let mut session = logged_in(DVec3::new(8.5, FLOOR_TOP, 2.5), GameMode::Survival);
         session.ticks(MovementInput::EMPTY, 3);
-        let start = session.position();
+        let start = session.position().unwrap();
         session.ticks(FORWARD, 1);
-        let step = session.position().z - start.z;
+        let step = session.position().unwrap().z - start.z;
         let expected = f64::from(0.98_f32) * f64::from(0.1_f32);
         assert_eq!(step.to_bits(), expected.to_bits(), "{step} != {expected}");
     }
@@ -191,17 +230,21 @@ mod tests {
             jump: true,
             ..FORWARD
         };
-        session.receive(health(0.0));
-        let start = session.position();
+        session.receive(health(0.0)).unwrap();
+        let start = session.position().unwrap();
         session.ticks(held, 10);
-        assert_eq!(session.position(), start, "a dead player stays in place");
+        assert_eq!(
+            session.position().unwrap(),
+            start,
+            "a dead player stays in place"
+        );
 
-        session.receive(health(20.0));
+        session.receive(health(20.0)).unwrap();
         session.ticks(FORWARD, 1);
         assert!(
-            session.position().z > start.z,
+            session.position().unwrap().z > start.z,
             "a healed player walks: {}",
-            session.position()
+            session.position().unwrap()
         );
     }
 
@@ -214,12 +257,12 @@ mod tests {
             .world_mut()
             .entity_mut(session.player)
             .remove::<Vitals>();
-        let start = session.position();
+        let start = session.position().unwrap();
         session.ticks(FORWARD, 1);
         assert!(
-            session.position().z > start.z,
+            session.position().unwrap().z > start.z,
             "{} > {}",
-            session.position().z,
+            session.position().unwrap().z,
             start.z
         );
     }
@@ -228,30 +271,36 @@ mod tests {
     fn a_flying_creative_player_holds_its_height_where_a_survival_player_falls() {
         let above = DVec3::new(8.5, FLOOR_TOP + 4.0, 8.5);
         let mut creative = logged_in(above, GameMode::Creative);
-        creative.receive(ClientboundPlayerAbilities {
-            invulnerable: true,
-            flying: true,
-            may_fly: true,
-            instant_build: true,
-            flying_speed: 0.05_f32,
-            walking_speed: 0.1_f32,
-        });
+        creative
+            .receive(ClientboundPlayerAbilities {
+                invulnerable: true,
+                flying: true,
+                may_fly: true,
+                instant_build: true,
+                flying_speed: 0.05_f32,
+                walking_speed: 0.1_f32,
+            })
+            .unwrap();
         creative.ticks(MovementInput::EMPTY, 10);
-        assert_eq!(creative.position(), above);
-        assert!(creative.motion().flight0);
+        assert_eq!(creative.position().unwrap(), above);
+        assert!(creative.component::<LocalMotion>().unwrap().0.flight0);
 
         let mut survival = logged_in(above, GameMode::Survival);
         survival.ticks(MovementInput::EMPTY, 10);
-        assert!(survival.position().y < above.y, "{}", survival.position());
-        assert!(!survival.motion().flight0);
+        assert!(
+            survival.position().unwrap().y < above.y,
+            "{}",
+            survival.position().unwrap()
+        );
+        assert!(!survival.component::<LocalMotion>().unwrap().0.flight0);
     }
 
     #[cfg(not(target_family = "wasm"))]
     mod wire {
         use super::*;
-        use crate::test_session::{Joined, joined, take_column};
         use mcrs_minecraft_client_fixtures::Server;
         use mcrs_minecraft_client_player::PreviousPosition;
+        use mcrs_minecraft_client_session_fixtures::{Joined, joined, take_column};
         use mcrs_minecraft_core::Look;
         use mcrs_minecraft_pose::Pose;
         use mcrs_minecraft_protocol::Packet;
@@ -301,15 +350,15 @@ mod tests {
 
         #[test]
         fn a_held_shift_key_goes_to_the_server_once_and_crouches_the_local_player() {
-            let session = TestSession::new(DVec3::new(8.5, FLOOR_TOP, 2.5));
+            let session = session(DVec3::new(8.5, FLOOR_TOP, 2.5));
             let player = session.player;
             let Joined {
                 mut app,
                 mut server,
                 connection,
-            } = joined(session.app);
-            receive(&mut app, connection, login(GameMode::Survival));
-            receive(&mut app, connection, LEVEL_CHUNKS_LOAD_START);
+            } = joined(session.app).unwrap();
+            receive(&mut app, connection, login(GameMode::Survival).unwrap()).unwrap();
+            receive(&mut app, connection, LEVEL_CHUNKS_LOAD_START).unwrap();
             app.insert_resource(MovementInput {
                 shift: true,
                 ..MovementInput::EMPTY
@@ -334,21 +383,21 @@ mod tests {
 
         #[test]
         fn a_shift_key_held_through_the_load_goes_out_after_player_loaded() {
-            let session = TestSession::new(DVec3::new(8.5, FLOOR_TOP, 2.5));
+            let session = session(DVec3::new(8.5, FLOOR_TOP, 2.5));
             let Joined {
                 mut app,
                 mut server,
                 connection,
-            } = joined(session.app);
+            } = joined(session.app).unwrap();
             let spawn_column = ColumnPos::new(0, 0);
-            let column = take_column(&mut app, spawn_column);
-            receive(&mut app, connection, login(GameMode::Survival));
+            let column = take_column(&mut app, spawn_column).unwrap();
+            receive(&mut app, connection, login(GameMode::Survival).unwrap()).unwrap();
             app.insert_resource(MovementInput {
                 shift: true,
                 ..MovementInput::EMPTY
             });
             app.world_mut().run_schedule(FixedUpdate);
-            receive(&mut app, connection, LEVEL_CHUNKS_LOAD_START);
+            receive(&mut app, connection, LEVEL_CHUNKS_LOAD_START).unwrap();
             app.world_mut().run_schedule(FixedUpdate);
             app.world_mut()
                 .resource_mut::<ColumnStore>()
@@ -381,17 +430,17 @@ mod tests {
         #[test]
         fn the_player_stays_in_place_until_its_column_arrives_and_then_stands_on_it() {
             let start = DVec3::new(8.5, FLOOR_TOP, 2.5);
-            let session = TestSession::new(start);
+            let session = session(start);
             let player = session.player;
             let Joined {
                 mut app,
                 server: _server,
                 connection,
-            } = joined(session.app);
+            } = joined(session.app).unwrap();
             let spawn_column = ColumnPos::new(0, 0);
-            let column = take_column(&mut app, spawn_column);
-            receive(&mut app, connection, login(GameMode::Survival));
-            receive(&mut app, connection, LEVEL_CHUNKS_LOAD_START);
+            let column = take_column(&mut app, spawn_column).unwrap();
+            receive(&mut app, connection, login(GameMode::Survival).unwrap()).unwrap();
+            receive(&mut app, connection, LEVEL_CHUNKS_LOAD_START).unwrap();
             for _ in 0..5 {
                 app.world_mut().run_schedule(FixedUpdate);
             }
@@ -423,15 +472,15 @@ mod tests {
 
         #[test]
         fn a_dropped_player_lands_and_its_move_packet_carries_the_ground_flag() {
-            let session = TestSession::new(DVec3::ZERO);
+            let session = session(DVec3::ZERO);
             let player = session.player;
             let Joined {
                 mut app,
                 mut server,
                 connection,
-            } = joined(session.app);
-            receive(&mut app, connection, login(GameMode::Survival));
-            receive(&mut app, connection, LEVEL_CHUNKS_LOAD_START);
+            } = joined(session.app).unwrap();
+            receive(&mut app, connection, login(GameMode::Survival).unwrap()).unwrap();
+            receive(&mut app, connection, LEVEL_CHUNKS_LOAD_START).unwrap();
             receive(
                 &mut app,
                 connection,
@@ -445,7 +494,8 @@ mod tests {
                     },
                     flags: PositionFlags::default(),
                 },
-            );
+            )
+            .unwrap();
             app.update();
             let mut ticks = 0;
             while ticks < 40 {
@@ -478,14 +528,14 @@ mod tests {
 
         #[test]
         fn a_teleport_lands_and_is_accepted_in_a_frame_without_a_world_tick() {
-            let session = TestSession::new(DVec3::ZERO);
+            let session = session(DVec3::ZERO);
             let player = session.player;
             let Joined {
                 mut app,
                 mut server,
                 connection,
-            } = joined(session.app);
-            receive(&mut app, connection, login(GameMode::Survival));
+            } = joined(session.app).unwrap();
+            receive(&mut app, connection, login(GameMode::Survival).unwrap()).unwrap();
             let target = DVec3::new(8.5, FLOOR_TOP + 1.0, 8.5);
             receive(
                 &mut app,
@@ -500,7 +550,8 @@ mod tests {
                     },
                     flags: PositionFlags::default(),
                 },
-            );
+            )
+            .unwrap();
             app.update();
             assert_eq!(
                 app.world()
@@ -524,18 +575,18 @@ mod tests {
 
         #[test]
         fn the_previous_position_is_the_teleport_target_and_then_the_start_of_each_tick() {
-            let session = TestSession::new(DVec3::ZERO);
+            let session = session(DVec3::ZERO);
             let player = session.player;
             let Joined {
                 mut app,
                 server: _server,
                 connection,
-            } = joined(session.app);
+            } = joined(session.app).unwrap();
             let spawn_column = ColumnPos::new(0, 0);
-            let column = take_column(&mut app, spawn_column);
+            let column = take_column(&mut app, spawn_column).unwrap();
             let target = DVec3::new(8.5, FLOOR_TOP + 1.0, 8.5);
-            receive(&mut app, connection, login(GameMode::Survival));
-            receive(&mut app, connection, LEVEL_CHUNKS_LOAD_START);
+            receive(&mut app, connection, login(GameMode::Survival).unwrap()).unwrap();
+            receive(&mut app, connection, LEVEL_CHUNKS_LOAD_START).unwrap();
             receive(
                 &mut app,
                 connection,
@@ -549,7 +600,8 @@ mod tests {
                     },
                     flags: PositionFlags::default(),
                 },
-            );
+            )
+            .unwrap();
             let positions = |app: &App| {
                 let world = app.world();
                 (

@@ -7,8 +7,9 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
 };
 use mcrs_minecraft_protocol_field::entity::{MetaDataValue, Metadata, MetadataEntry};
 
-use crate::support::{OWN_PLAYER, Session, spawn_info};
+use crate::support::session;
 use mcrs_minecraft_client_player::FoodLevel;
+use mcrs_minecraft_client_session_fixtures::{OWN_PLAYER, TestSession, spawn_info};
 
 fn set_health(health: f32, food: i32, saturation: f32) -> ClientboundSetHealth {
     ClientboundSetHealth {
@@ -18,15 +19,15 @@ fn set_health(health: f32, food: i32, saturation: f32) -> ClientboundSetHealth {
     }
 }
 
-fn vitals(session: &Session) -> Vitals {
+fn vitals(session: &TestSession) -> Vitals {
     *session.app.world().get::<Vitals>(session.player).unwrap()
 }
 
 #[test]
 fn set_health_writes_the_vitals_and_the_food_level_of_the_own_player() {
-    let mut session = Session::new(DVec3::ZERO);
+    let mut session = session(DVec3::ZERO);
 
-    session.receive(set_health(0.0, 3, 0.5));
+    session.receive(set_health(0.0, 3, 0.5)).unwrap();
     assert_eq!(vitals(&session).health, 0.0);
     assert_eq!(vitals(&session).death_time, Some(0));
     assert_eq!(
@@ -37,7 +38,7 @@ fn set_health_writes_the_vitals_and_the_food_level_of_the_own_player() {
         })
     );
 
-    session.receive(set_health(20.0, 18, 2.5));
+    session.receive(set_health(20.0, 18, 2.5)).unwrap();
     assert_eq!(vitals(&session).health, 20.0);
     assert!(vitals(&session).is_alive());
     assert_eq!(
@@ -51,7 +52,7 @@ fn set_health_writes_the_vitals_and_the_food_level_of_the_own_player() {
 
 #[test]
 fn the_health_index_of_the_own_player_sets_its_health() {
-    let mut session = Session::new(DVec3::ZERO);
+    let mut session = session(DVec3::ZERO);
     let health = |entity_id: i32, health: f32| ClientboundSetEntityData {
         entity_id: VarInt(entity_id),
         metadata: Metadata(vec![MetadataEntry {
@@ -60,10 +61,10 @@ fn the_health_index_of_the_own_player_sets_its_health() {
         }]),
     };
 
-    session.receive(health(OWN_PLAYER + 1, 4.0));
+    session.receive(health(OWN_PLAYER + 1, 4.0)).unwrap();
     assert_eq!(vitals(&session).health, 20.0, "another entity");
 
-    session.receive(health(OWN_PLAYER, 0.0));
+    session.receive(health(OWN_PLAYER, 0.0)).unwrap();
     assert_eq!(vitals(&session).health, 0.0);
     assert_eq!(vitals(&session).death_time, Some(0));
 }
@@ -78,12 +79,14 @@ fn a_respawn_resets_the_health_and_the_food_unless_it_keeps_the_entity_data() {
             (6.0, 3),
         ),
     ] {
-        let mut session = Session::new(DVec3::ZERO);
-        session.receive(set_health(6.0, 3, 0.5));
-        session.receive(ClientboundRespawn {
-            player_spawn_info: spawn_info(GameMode::Survival),
-            data_to_keep,
-        });
+        let mut session = session(DVec3::ZERO);
+        session.receive(set_health(6.0, 3, 0.5)).unwrap();
+        session
+            .receive(ClientboundRespawn {
+                player_spawn_info: spawn_info(GameMode::Survival).unwrap(),
+                data_to_keep,
+            })
+            .unwrap();
         let food = session
             .app
             .world()

@@ -8,9 +8,9 @@ use mcrs_minecraft_inventory_input::HandInput;
 use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_player_holders::HandAction;
 
-use crate::gui_tick::GuiTick;
 use mcrs_minecraft_client_player::LocalPlayerTick;
 use mcrs_minecraft_client_session::Player;
+use mcrs_minecraft_client_world::GuiTick;
 
 #[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct LastMainHandKind(Option<Kind>);
@@ -98,7 +98,7 @@ fn reset_on_main_hand_change(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::GuiTickPlugin;
+    use mcrs_minecraft_client_world::GuiTickPlugin;
     use mcrs_minecraft_engine_item::HolderCommandsExt;
     use mcrs_minecraft_item_component::Count;
     use mcrs_minecraft_item_stack::ItemStack;

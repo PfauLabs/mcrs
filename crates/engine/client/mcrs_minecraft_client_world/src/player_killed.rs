@@ -64,19 +64,38 @@ mod tests {
     };
     use mcrs_minecraft_text::RawText;
 
-    use crate::test_session::{Joined, OWN_PLAYER, TestSession, joined, login, receive};
-    use mcrs_minecraft_client_player::RespawnScreen;
+    use crate::client_world_plugin::ClientWorldPlugin;
+    use mcrs_minecraft_client_player::{
+        ClientPlayerPlugin, FoodLevel, GameModePlugin, RespawnScreen, player_at,
+    };
+    use mcrs_minecraft_client_session_fixtures::{
+        Joined, OWN_PLAYER, TestSession, joined, login, receive,
+    };
+
+    fn session() -> TestSession {
+        TestSession::new(
+            (GameModePlugin, ClientPlayerPlugin, ClientWorldPlugin),
+            (
+                player_at(DVec3::ZERO, 0.0, 0.0),
+                Vitals::new(20.0),
+                FoodLevel {
+                    food: 20,
+                    saturation: 5.0,
+                },
+            ),
+        )
+    }
 
     #[test]
     fn a_kill_of_the_own_player_without_the_screen_requests_a_respawn_at_once() {
-        let session = TestSession::new(DVec3::ZERO);
+        let session = session();
         let player = session.player;
         let Joined {
             mut app,
             mut server,
             connection,
-        } = joined(session.app);
-        receive(&mut app, connection, login(GameMode::Survival));
+        } = joined(session.app).unwrap();
+        receive(&mut app, connection, login(GameMode::Survival).unwrap()).unwrap();
         app.world_mut()
             .entity_mut(player)
             .insert(RespawnScreen::Immediate);
@@ -87,7 +106,8 @@ mod tests {
                 player_id: VarInt(OWN_PLAYER),
                 message: RawText::from_text(&Text::text("fell")).unwrap(),
             },
-        );
+        )
+        .unwrap();
         app.update();
         let request = loop {
             let frame = server.next_frame().unwrap();
@@ -100,7 +120,7 @@ mod tests {
 
     #[test]
     fn a_kill_of_the_own_player_marks_it_dead_until_a_living_health_arrives() {
-        let mut session = TestSession::new(DVec3::ZERO);
+        let mut session = session();
         let alive = |session: &TestSession| {
             session
                 .app
@@ -114,15 +134,17 @@ mod tests {
             message: RawText::from_text(&Text::text("fell")).unwrap(),
         };
 
-        session.receive(kill(OWN_PLAYER + 1));
+        session.receive(kill(OWN_PLAYER + 1)).unwrap();
         assert!(alive(&session), "the kill of another player");
-        session.receive(kill(OWN_PLAYER));
+        session.receive(kill(OWN_PLAYER)).unwrap();
         assert!(!alive(&session), "the kill of the own player");
-        session.receive(ClientboundSetHealth {
-            health: 20.0,
-            food: VarInt(20),
-            saturation: 5.0,
-        });
+        session
+            .receive(ClientboundSetHealth {
+                health: 20.0,
+                food: VarInt(20),
+                saturation: 5.0,
+            })
+            .unwrap();
         assert!(alive(&session), "a living health after the kill");
     }
 }

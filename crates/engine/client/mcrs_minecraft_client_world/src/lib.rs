@@ -1,7 +1,4 @@
-pub mod attack_counter_plugin;
 pub mod attack_input;
-mod attribute_packets;
-pub mod block_breaking;
 pub mod block_target;
 pub mod chat;
 pub mod chat_history;
@@ -11,12 +8,7 @@ pub mod client_world_plugin;
 pub mod frame_target;
 mod gui_tick;
 pub mod hotbar_sync;
-pub mod local_player_plugin;
 pub mod player_killed;
-mod player_loading;
 pub mod request_respawn;
 pub mod scripted_input;
-#[cfg(test)]
-mod test_session;
-mod walk;
 pub use gui_tick::{GuiTick, GuiTickPlugin};
