@@ -3,13 +3,14 @@ use bevy_ecs::prelude::{Query, Res};
 use bevy_ecs::system::SystemParam;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block::definition::schema::BlockProperty;
-use mcrs_minecraft_command::Lookup;
+use mcrs_minecraft_command::{Lookup, LootCheck, LootDefinition, LootFault};
 use mcrs_minecraft_command_argument::TimeLookup;
 use mcrs_minecraft_command_argument_vanilla::{ArgumentError, BlockLookup, VanillaArgument};
 use mcrs_minecraft_command_context::{CommandContext, CommandSet, CommandTargets};
 use mcrs_minecraft_command_registry::RegistryLookup;
 use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_engine_access::BanList;
+use mcrs_minecraft_engine_block::BlockDropRules;
 use mcrs_minecraft_engine_channel::SourceMob;
 use mcrs_minecraft_engine_dimension::DimensionTypeId;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
@@ -18,9 +19,12 @@ use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob::MobIndex;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::TileKey;
+use mcrs_minecraft_loot_table::LootTables;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_vanilla_block_drops::VanillaBlockDrops;
 
+use crate::loot_check::LootChecker;
 use crate::mob_view::MobView;
 
 pub struct VanillaCommands;
@@ -65,6 +69,7 @@ pub struct VanillaWorld<'w, 's> {
     bans: Option<Res<'w, BanList>>,
     registries: Option<Res<'w, CurrentRegistries>>,
     blocks: Option<Res<'w, Blocks>>,
+    drops: Option<Res<'w, BlockDropRules<VanillaBlockDrops>>>,
     dimension_type: Query<'w, 's, &'static DimensionTypeId>,
     mobs: Query<'w, 's, MobItem>,
     index: Option<Res<'w, MobIndex>>,
@@ -121,6 +126,10 @@ impl VanillaWorld<'_, '_> {
         (view.id == source.id).then_some(view)
     }
 
+    pub(crate) fn mob_of(&self, entity: Entity) -> Option<MobView<'_>> {
+        self.mobs.get(entity).ok().map(mob_view)
+    }
+
     pub fn mob_by_uuid(&self, uuid: u128) -> Option<MobView<'_>> {
         let entity = self.index.as_deref()?.get(EntityUuid::from_u128(uuid))?;
         self.mobs.get(entity).ok().map(mob_view)
@@ -128,6 +137,10 @@ impl VanillaWorld<'_, '_> {
 
     pub fn blocks(&self) -> Option<&Blocks> {
         self.blocks.as_deref()
+    }
+
+    pub fn loot(&self) -> Option<&LootTables> {
+        self.drops.as_deref().map(|rules| rules.0.loot())
     }
 }
 
@@ -147,6 +160,26 @@ impl Lookup for VanillaWorld<'_, '_> {
         entry: ResourceLocation<'static>,
     ) -> bool {
         self.registry_lookup().tag_contains(registry, tag, entry)
+    }
+
+    fn check_loot(
+        &self,
+        check: LootCheck,
+        definition: LootDefinition<'_>,
+    ) -> Result<(), LootFault> {
+        let (Some(loot), Some(registries), Some(blocks)) = (
+            self.loot(),
+            self.registries.as_deref(),
+            self.blocks.as_deref(),
+        ) else {
+            return Err(LootFault::Unresolved("the loot tables are not loaded"));
+        };
+        let checker = LootChecker {
+            loot,
+            definitions: blocks,
+            registries,
+        };
+        checker.check(check, definition)
     }
 
     fn player_names(&self) -> impl Iterator<Item = &str> {
