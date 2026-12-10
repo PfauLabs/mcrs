@@ -20,7 +20,10 @@ use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_inventory_client::CreativeScreen;
 use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_item_component::Kind;
-use mcrs_minecraft_item_component::Profile;
+use mcrs_minecraft_item_component::PatchEntry;
+use mcrs_minecraft_item_component::UndecodedWireValue;
+use mcrs_minecraft_item_component_key::component_type::ComponentType;
+use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_stack::ItemStack;
@@ -433,10 +436,13 @@ fn the_search_finds_a_player_head_by_the_name_of_its_player() {
         .id(NameTable::Item, rl!("minecraft:player_head"))
         .expect("the player head is an item");
     let head = ItemStack::new(Kind(id), Count::new(1).expect("a count above 0"));
-    let named = head.clone().set(
-        Profile::named("Steve").expect("a valid player name"),
-        &*TABLE,
-    );
+    let mut template = head.clone().into_template();
+    template.put_entry(PatchEntry::UndecodedWire(UndecodedWireValue::new(
+        ComponentType(DataComponentType::Profile.id().number()),
+        None,
+        [&[0, 1, 5][..], b"Steve", &[0, 0, 0, 0, 0, 0]].concat(),
+    )));
+    let named = ItemStack::normalize(template, &*TABLE);
     let index = CreativeSearchIndex::build(
         vec![named, head],
         &TABLE,

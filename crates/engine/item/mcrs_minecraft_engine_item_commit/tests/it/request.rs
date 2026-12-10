@@ -19,7 +19,7 @@ use mcrs_minecraft_inventory_transaction::Reason;
 use mcrs_minecraft_inventory_transaction::Rejected;
 use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_item_component::Kind;
-use mcrs_minecraft_item_component::MapId;
+use mcrs_minecraft_item_component::RepairCost;
 use mcrs_minecraft_item_stack::ItemStack;
 
 use crate::fixture::LORED;
@@ -32,7 +32,7 @@ use crate::fixture::spawn;
 use crate::fixture::value;
 
 fn rare(items: u8) -> ItemStack {
-    ItemStack::new(PLAIN, count(items)).set(MapId(2), &*TABLE)
+    ItemStack::new(PLAIN, count(items)).set(RepairCost(2), &*TABLE)
 }
 
 pub fn place(world: &mut World, value: ItemStack, holder: Entity, index: u16) -> Entity {

@@ -43,6 +43,8 @@ impl DenseNames {
                 "instrument",
                 "suspicious_stew_effects",
                 "ominous_bottle_amplifier",
+                "map_id",
+                "profile",
             ],
             NameTable::MapDecorationType => &["player", "red_x", "target_x", "banner_red"],
             NameTable::SoundEvent => &["item.armor.equip_iron", "entity.item.break"],

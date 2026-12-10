@@ -31,6 +31,7 @@ use mcrs_minecraft_snbt::write_compound;
 use serde::Deserialize;
 
 use crate::common::component;
+use crate::common::same_component;
 use crate::common::stack;
 use crate::common::unhex;
 use crate::common::with_damage;
@@ -508,13 +509,13 @@ fn a_profile_ignores_the_order_of_its_property_groups_but_not_the_case_of_its_na
     };
     let first_x = profile(r#"{properties:[{name:"x",value:"1"},{name:"y",value:"2"}]}"#);
     let first_y = profile(r#"{properties:[{name:"y",value:"2"},{name:"x",value:"1"}]}"#);
-    assert_eq!(first_x, first_y);
+    assert!(same_component(&first_x, &first_y));
     let one_two = profile(r#"{properties:[{name:"x",value:"1"},{name:"x",value:"2"}]}"#);
     let two_one = profile(r#"{properties:[{name:"x",value:"2"},{name:"x",value:"1"}]}"#);
-    assert_ne!(one_two, two_one);
+    assert!(!same_component(&one_two, &two_one));
     let upper = profile(r#""Steve""#);
     let lower = profile(r#""steve""#);
-    assert_ne!(upper, lower);
+    assert!(!same_component(&upper, &lower));
     let partial = |properties: &[(&str, &str)]| Profile {
         profile: ProfileIdentity::Partial {
             name: None,
@@ -556,7 +557,9 @@ fn the_map_form_of_the_properties_holds_at_most_16_properties_in_total() {
     ));
     assert_eq!(
         read_saved(&nbt, &Names),
-        Err(SavedError::BadValue(BuiltinKey::Profile))
+        Err(SavedError::BadShapedValue(component(
+            DataComponentType::Profile
+        )))
     );
 }
 
@@ -669,17 +672,17 @@ struct PlainError {
     error: String,
 }
 
-const PLAIN_KINDS: [(&str, BuiltinKey); 4] = [
+const PLAIN_KINDS: [(&str, BuiltinKey); 2] = [
     ("repair_cost", BuiltinKey::RepairCost),
-    ("map_id", BuiltinKey::MapId),
-    ("profile", BuiltinKey::Profile),
     (
         "enchantment_glint_override",
         BuiltinKey::EnchantmentGlintOverride,
     ),
 ];
 
-const SHAPED_PLAIN_KINDS: [(&str, DataComponentType); 11] = [
+const SHAPED_PLAIN_KINDS: [(&str, DataComponentType); 13] = [
+    ("map_id", DataComponentType::MapId),
+    ("profile", DataComponentType::Profile),
     ("map_decorations", DataComponentType::MapDecorations),
     ("lodestone_tracker", DataComponentType::LodestoneTracker),
     ("custom_data", DataComponentType::CustomData),
@@ -795,8 +798,7 @@ fn the_components_that_the_game_saved_decode_and_write_the_same_bytes() {
             }
         };
         let expected = match component {
-            BuiltinKey::Profile => SavedError::BadValue(component),
-            BuiltinKey::RepairCost | BuiltinKey::MapId => SavedError::OutOfRange(component),
+            BuiltinKey::RepairCost => SavedError::OutOfRange(component),
             _ if message.contains("within range")
                 || message.contains("must be positive")
                 || message.contains("must be non-negative") =>

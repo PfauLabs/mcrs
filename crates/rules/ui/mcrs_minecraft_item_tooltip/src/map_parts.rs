@@ -1,9 +1,7 @@
 use alloc::vec;
 use alloc::vec::Vec;
 
-use mcrs_minecraft_item_component::MapId;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
-use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_text::Color;
 use mcrs_minecraft_text::IntoText;
 use mcrs_minecraft_text::Text;
@@ -11,10 +9,11 @@ use mcrs_minecraft_text::TranslateArg;
 
 use crate::TooltipDetail;
 use crate::TooltipInputs;
+use crate::tooltip_inputs::MapId;
 use crate::visible::Visible;
 
-pub(crate) fn map_parts<N: NameLookup>(
-    visible: &Visible<'_, N>,
+pub(crate) fn map_parts(
+    visible: &Visible<'_>,
     map_id: MapId,
     inputs: &TooltipInputs<'_>,
     parts: &mut Vec<Text>,

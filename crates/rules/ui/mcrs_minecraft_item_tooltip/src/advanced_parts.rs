@@ -23,7 +23,7 @@ use mcrs_minecraft_text::TranslateArg;
 
 use crate::visible::Visible;
 
-pub(crate) fn advanced_parts<N: NameLookup>(visible: &Visible<'_, N>, parts: &mut Vec<Text>) {
+pub(crate) fn advanced_parts(visible: &Visible<'_>, parts: &mut Vec<Text>) {
     if visible.shows(Damage::TYPE) {
         parts.extend(durability_part(visible.view));
     }

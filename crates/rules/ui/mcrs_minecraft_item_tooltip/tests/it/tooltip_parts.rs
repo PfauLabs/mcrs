@@ -3,9 +3,7 @@ use std::num::NonZeroU8;
 use mcrs_minecraft_enchantment::EnchantmentLevel;
 use mcrs_minecraft_enchantment::Enchantments;
 use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
-use mcrs_minecraft_item_component::MapId;
 use mcrs_minecraft_item_component::PatchEntry;
-use mcrs_minecraft_item_component::Profile;
 use mcrs_minecraft_item_component::UndecodedWireValue;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
@@ -17,6 +15,7 @@ use mcrs_minecraft_item_tooltip::AttackBases;
 use mcrs_minecraft_item_tooltip::EnchantmentClass;
 use mcrs_minecraft_item_tooltip::EnchantmentEntry;
 use mcrs_minecraft_item_tooltip::ItemAvailability;
+use mcrs_minecraft_item_tooltip::MapId;
 use mcrs_minecraft_item_tooltip::MapSummary;
 use mcrs_minecraft_item_tooltip::TooltipDetail;
 use mcrs_minecraft_item_tooltip::TooltipInputs;
@@ -386,7 +385,7 @@ fn other_cases() -> Vec<Case> {
             key("filled_map.locked").color(Color::GRAY),
         ],
     );
-    map.stack = map.stack.set(MAP.id, &CORPUS.items);
+    map.stack = with_value(map.stack, DataComponentType::MapId, vec![3]);
     let mut advanced_map = case(
         "known map, advanced",
         "minecraft:filled_map",
@@ -404,7 +403,7 @@ fn other_cases() -> Vec<Case> {
             args("item.components", vec![TranslateArg::from(15_i64)]).color(Color::DARK_GRAY),
         ],
     );
-    advanced_map.stack = advanced_map.stack.set(MAP.id, &CORPUS.items);
+    advanced_map.stack = with_value(advanced_map.stack, DataComponentType::MapId, vec![3]);
     advanced_map.detail = TooltipDetail::Advanced;
     let mut unknown_map = case(
         "unknown map",
@@ -414,7 +413,7 @@ fn other_cases() -> Vec<Case> {
             key("filled_map.unknown").color(Color::GRAY),
         ],
     );
-    unknown_map.stack = unknown_map.stack.set(MapId(4), &CORPUS.items);
+    unknown_map.stack = with_value(unknown_map.stack, DataComponentType::MapId, vec![4]);
     let mut head = case(
         "named head",
         "minecraft:player_head",
@@ -429,11 +428,22 @@ fn other_cases() -> Vec<Case> {
             key("component.profile.dynamic").color(Color::GRAY),
         ],
     );
-    head.stack = head.stack.set(
-        Profile::named("Steve").expect("a valid player name"),
-        &CORPUS.items,
+    head.stack = with_value(
+        head.stack,
+        DataComponentType::Profile,
+        [&[0, 1, 5][..], b"Steve", &[0, 0, 0, 0, 0, 0]].concat(),
     );
     vec![helmet, map, advanced_map, unknown_map, head]
+}
+
+fn with_value(stack: ItemStack, kind: DataComponentType, bytes: Vec<u8>) -> ItemStack {
+    let mut template = stack.into_template();
+    template.put_entry(PatchEntry::UndecodedWire(UndecodedWireValue::new(
+        ComponentType(kind.id().number()),
+        None,
+        bytes,
+    )));
+    ItemStack::normalize(template, &CORPUS.items)
 }
 
 #[test]

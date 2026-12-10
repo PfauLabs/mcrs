@@ -1,5 +1,3 @@
-use crate::Profile;
-
 pub(crate) trait EntityForm: Clone + 'static {
     const NEUTRAL: Option<&'static Self> = None;
 
@@ -7,5 +5,3 @@ pub(crate) trait EntityForm: Clone + 'static {
         self.clone()
     }
 }
-
-impl EntityForm for Profile {}

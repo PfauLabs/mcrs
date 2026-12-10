@@ -15,9 +15,7 @@ use mcrs_minecraft_item_component::EntityData;
 use mcrs_minecraft_item_component::EntityTypeId;
 use mcrs_minecraft_item_component::ItemTemplate;
 use mcrs_minecraft_item_component::Kind;
-use mcrs_minecraft_item_component::MapId;
 use mcrs_minecraft_item_component::PatchEntry;
-use mcrs_minecraft_item_component::Profile;
 use mcrs_minecraft_item_component::RepairCost;
 use mcrs_minecraft_item_component::UndecodedValue;
 use mcrs_minecraft_item_component::UndecodedWireValue;
@@ -25,7 +23,6 @@ use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_nbt_serde::from_tag;
 use mcrs_minecraft_nbt_serde::to_nbt_tag;
 use mcrs_minecraft_resource::{DEFAULT_NAMESPACE, ResourceLocation};
 use mcrs_minecraft_snbt::parse_compound;
@@ -336,8 +333,6 @@ fn read_flat_value<L: NameLookup>(
     let component = reader.component;
     Ok(match component {
         BuiltinKey::RepairCost => Builtin::RepairCost(RepairCost(reader.int(tag, NOT_NEGATIVE)?)),
-        BuiltinKey::MapId => Builtin::MapId(MapId(reader.number(tag)?.to_int())),
-        BuiltinKey::Profile => Builtin::Profile(reader.profile(tag)?),
         BuiltinKey::EnchantmentGlintOverride => {
             Builtin::EnchantmentGlintOverride(EnchantmentGlintOverride(reader.boolean(tag)?))
         }
@@ -405,10 +400,6 @@ impl<L: NameLookup> Reader<'_, L> {
             component: self.component,
             table,
         })
-    }
-
-    fn profile(&self, tag: &NbtTag) -> Result<Profile, SavedError> {
-        from_tag(tag.clone()).map_err(|_| self.bad())
     }
 
     fn entity_type(&self, text: &str) -> Result<EntityTypeId, SavedError> {

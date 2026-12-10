@@ -59,6 +59,7 @@ use serde::Deserialize;
 
 use crate::common::component;
 use crate::common::golden_cases;
+use crate::common::same_component;
 use crate::common::stack;
 use crate::common::unhex;
 use crate::common::var_int;
@@ -1178,6 +1179,18 @@ fn the_wire_components_that_the_game_wrote_read_to_the_saved_value_and_write_bac
             decoded += 1;
             continue;
         }
+        if value.kind == "profile" {
+            let from_bare = read_all(&bare, read_wire).expect("the game wrote it");
+            assert!(
+                [read.as_ref(), from_bare.as_ref()]
+                    .into_iter()
+                    .all(|held| held.is_some_and(|held| same_component(held, &from_saved))),
+                "profile"
+            );
+            assert_same_component(&value.kind, &wire(read.as_ref()), &bare, header.len());
+            decoded += 1;
+            continue;
+        }
         assert_eq!(
             read_all(&bare, read_wire),
             Ok(Some(from_saved.clone())),
@@ -1223,14 +1236,14 @@ const STORED_ENCHANTMENTS_KIND: &str = "stored_enchantments";
 
 const PAINTING_KIND: &str = "painting/variant";
 
-const TYPED_KINDS: [(&str, BuiltinKey); 4] = [
-    ("profile", BuiltinKey::Profile),
+const TYPED_KINDS: [(&str, BuiltinKey); 3] = [
     ("bees", BuiltinKey::Bees),
     ("charged_projectiles", BuiltinKey::ChargedProjectiles),
     ("bundle_contents", BuiltinKey::BundleContents),
 ];
 
-const SHAPED_KINDS: [(&str, DataComponentType); 2] = [
+const SHAPED_KINDS: [(&str, DataComponentType); 3] = [
+    ("profile", DataComponentType::Profile),
     ("container", DataComponentType::Container),
     ("fireworks", DataComponentType::Fireworks),
 ];

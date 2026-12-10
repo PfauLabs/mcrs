@@ -1,5 +1,4 @@
 use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
-use mcrs_minecraft_item_component::MapId;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_text::Text;
 
@@ -42,6 +41,9 @@ pub struct EnchantmentEntry<'a> {
     pub max_level: u8,
     pub class: EnchantmentClass,
 }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct MapId(pub i32);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct MapSummary {

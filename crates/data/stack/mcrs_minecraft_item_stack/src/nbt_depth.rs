@@ -1,5 +1,4 @@
 use mcrs_minecraft_item_component::PatchEntry;
-use mcrs_minecraft_item_component::Profile;
 use mcrs_minecraft_nbt::MAX_DEPTH;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
@@ -71,10 +70,6 @@ impl SavedSink for DepthSink {
 
     fn leaf(&self, _: Leaf<'_>) -> u32 {
         0
-    }
-
-    fn profile(&mut self, profile: &Profile) -> Option<u32> {
-        depth_of(profile, MAX_DEPTH)
     }
 
     fn compound(&mut self, compound: &NbtCompound) -> Option<u32> {

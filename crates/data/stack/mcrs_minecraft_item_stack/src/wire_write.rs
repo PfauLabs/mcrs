@@ -6,7 +6,6 @@ use mcrs_minecraft_item_component::BuiltinKey;
 use mcrs_minecraft_item_component::ChargedProjectiles;
 use mcrs_minecraft_item_component::EnchantmentGlintOverride;
 use mcrs_minecraft_item_component::ItemTemplate;
-use mcrs_minecraft_item_component::MapId;
 use mcrs_minecraft_item_component::PatchEntry;
 use mcrs_minecraft_item_component::RepairCost;
 use mcrs_minecraft_nbt::MAX_DEPTH;
@@ -131,12 +130,9 @@ pub(crate) fn write_value<L: NameLookup>(
         depth,
     };
     match value {
-        Builtin::RepairCost(RepairCost(number)) | Builtin::MapId(MapId(number)) => {
+        Builtin::RepairCost(RepairCost(number)) => {
             put_var_int(output, *number);
         }
-        Builtin::Profile(profile) => profile
-            .encode(&mut *output)
-            .map_err(|_| WireError::BadValue(writer.component))?,
         Builtin::EnchantmentGlintOverride(EnchantmentGlintOverride(value)) => {
             put_boolean(output, *value);
         }

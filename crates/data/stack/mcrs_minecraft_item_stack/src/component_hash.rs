@@ -1,6 +1,5 @@
 use mcrs_minecraft_item_component::Builtin;
 use mcrs_minecraft_item_component::EntityData;
-use mcrs_minecraft_item_component::Profile;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_resource::ResourceLocation;
@@ -72,10 +71,6 @@ impl SavedSink for HashSink<'_> {
             Leaf::Boolean(value) => NodeHash::boolean(value),
             Leaf::Name(name) => identifier(name),
         }
-    }
-
-    fn profile(&mut self, profile: &Profile) -> Option<NodeHash> {
-        hash_of(profile, &mut self.scratch.entries).ok()
     }
 
     fn compound(&mut self, compound: &NbtCompound) -> Option<NodeHash> {

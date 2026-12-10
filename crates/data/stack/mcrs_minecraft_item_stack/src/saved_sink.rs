@@ -1,4 +1,3 @@
-use mcrs_minecraft_item_component::Profile;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_resource::ResourceLocation;
@@ -54,8 +53,6 @@ pub(crate) trait SavedSink {
     const WIRE_ONLY: WireOnly;
 
     fn leaf(&self, leaf: Leaf<'_>) -> Self::Node;
-
-    fn profile(&mut self, profile: &Profile) -> Option<Self::Node>;
 
     fn compound(&mut self, compound: &NbtCompound) -> Option<Self::Node>;
 

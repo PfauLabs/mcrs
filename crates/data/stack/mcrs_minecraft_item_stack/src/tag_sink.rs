@@ -4,7 +4,6 @@ use alloc::string::ToString;
 use alloc::vec::Vec;
 
 use mcrs_minecraft_item_component::EntityData;
-use mcrs_minecraft_item_component::Profile;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_serde::to_nbt_tag;
@@ -33,10 +32,6 @@ impl SavedSink for TagSink {
             Leaf::Boolean(value) => NbtTag::Byte(i8::from(value)),
             Leaf::Name(name) => NbtTag::String(name.to_string()),
         }
-    }
-
-    fn profile(&mut self, profile: &Profile) -> Option<NbtTag> {
-        to_nbt_tag(profile).ok()
     }
 
     fn compound(&mut self, compound: &NbtCompound) -> Option<NbtTag> {

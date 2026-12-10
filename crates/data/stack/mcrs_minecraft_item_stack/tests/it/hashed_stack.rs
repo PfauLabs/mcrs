@@ -27,6 +27,7 @@ use mcrs_test_alloc::allocations;
 use serde::Deserialize;
 
 use crate::common::golden_cases;
+use crate::common::same_component;
 use crate::common::stack;
 use crate::common::unhex;
 use crate::common::var_int;
@@ -205,7 +206,7 @@ fn a_component_has_the_hash_that_the_game_recorded() {
         if case.kind == "profile" {
             let cached_by_the_game = profiles
                 .iter()
-                .any(|seen| seen.stack == stack && seen.wire != case.wire);
+                .any(|seen| same_component(&seen.stack, &stack) && seen.wire != case.wire);
             profiles.push(SeenProfile {
                 stack: stack.clone(),
                 wire: case.wire.clone(),

@@ -24,6 +24,7 @@ pub use enchantment_class::EnchantmentClass;
 pub use item_availability::ItemAvailability;
 pub use tooltip_detail::TooltipDetail;
 pub use tooltip_inputs::EnchantmentEntry;
+pub use tooltip_inputs::MapId;
 pub use tooltip_inputs::MapSummary;
 pub use tooltip_inputs::TooltipInputs;
 pub use tooltip_view::TooltipView;

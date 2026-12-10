@@ -8,7 +8,6 @@ use mcrs_minecraft_item_component::ChargedProjectiles;
 use mcrs_minecraft_item_component::EnchantmentGlintOverride;
 use mcrs_minecraft_item_component::EntityData;
 use mcrs_minecraft_item_component::ItemTemplate;
-use mcrs_minecraft_item_component::MapId;
 use mcrs_minecraft_item_component::PatchEntry;
 use mcrs_minecraft_item_component::RepairCost;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
@@ -76,8 +75,6 @@ fn flat_saved_form<S: SavedSink, L: NameLookup>(
 ) -> Result<S::Node, Fault> {
     match value {
         Builtin::RepairCost(RepairCost(cost)) => walk.int(sink, *cost, NOT_NEGATIVE),
-        Builtin::MapId(MapId(id)) => Ok(sink.leaf(Leaf::Int(*id))),
-        Builtin::Profile(profile) => sink.profile(profile).ok_or(Fault::BadValue(walk.component)),
         Builtin::EnchantmentGlintOverride(EnchantmentGlintOverride(value)) => {
             Ok(sink.leaf(Leaf::Boolean(*value)))
         }

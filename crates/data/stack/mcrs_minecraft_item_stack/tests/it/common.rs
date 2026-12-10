@@ -7,6 +7,9 @@ use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NoNames;
+use mcrs_minecraft_item_shape::ValueRef;
+use mcrs_minecraft_item_shape::ValueView;
+use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_item_stack::OpaqueComponent;
 use mcrs_minecraft_item_stack::read_saved_bytes;
 use mcrs_minecraft_item_stack_fixtures as fixtures;
@@ -20,6 +23,21 @@ use mcrs_minecraft_wire::VarInt;
 pub(crate) fn stack(kind: u16, count: u8) -> ItemTemplate {
     let count = Count::new(count).expect("the test counts are not zero");
     ItemTemplate::new(Kind(kind), count)
+}
+
+pub(crate) fn same_component(left: &ItemTemplate, right: &ItemTemplate) -> bool {
+    let ([PatchEntry::UndecodedWire(left)], [PatchEntry::UndecodedWire(right)]) =
+        (&**left.patch(), &**right.patch())
+    else {
+        return false;
+    };
+    match (
+        ValueRef::new(&SHAPES, left.component(), left.bytes()),
+        ValueRef::new(&SHAPES, right.component(), right.bytes()),
+    ) {
+        (Some(left), Some(right)) => ValueView::same(left, right),
+        _ => false,
+    }
 }
 
 pub(crate) fn var_int(value: usize) -> Vec<u8> {

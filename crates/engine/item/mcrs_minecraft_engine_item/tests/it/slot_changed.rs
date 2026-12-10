@@ -5,7 +5,7 @@ use mcrs_minecraft_engine_item::HolderCommandsExt;
 use mcrs_minecraft_engine_item::StackCommandsExt;
 use mcrs_minecraft_engine_slots::SlotChanged;
 use mcrs_minecraft_engine_slots::Slots;
-use mcrs_minecraft_item_component::MapId;
+use mcrs_minecraft_item_component::EnchantmentGlintOverride;
 use mcrs_minecraft_item_stack::ItemStack;
 
 use crate::fixture::PLAIN;
@@ -38,7 +38,10 @@ const CASES: [Case; 5] = [
     Case {
         name: "set",
         command: |world, _, stack| {
-            world.commands().entity(stack).set(MapId(2));
+            world
+                .commands()
+                .entity(stack)
+                .set(EnchantmentGlintOverride(true));
         },
         changed: &[0],
     },

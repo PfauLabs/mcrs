@@ -13,9 +13,7 @@ use mcrs_minecraft_item_component::EntityData;
 use mcrs_minecraft_item_component::EntityTypeId;
 use mcrs_minecraft_item_component::ItemTemplate;
 use mcrs_minecraft_item_component::Kind;
-use mcrs_minecraft_item_component::MapId;
 use mcrs_minecraft_item_component::PatchEntry;
-use mcrs_minecraft_item_component::Profile;
 use mcrs_minecraft_item_component::RepairCost;
 use mcrs_minecraft_item_component::UndecodedWireValue;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
@@ -179,10 +177,6 @@ fn read_flat_value<L: NameLookup>(
     let component = reader.component;
     Ok(match component {
         BuiltinKey::RepairCost => Builtin::RepairCost(RepairCost(reader.var_int(input)?)),
-        BuiltinKey::MapId => Builtin::MapId(MapId(reader.var_int(input)?)),
-        BuiltinKey::Profile => Builtin::Profile(
-            Profile::decode(input).map_err(|error| WireError::of_value(&error, component))?,
-        ),
         BuiltinKey::EnchantmentGlintOverride => {
             Builtin::EnchantmentGlintOverride(EnchantmentGlintOverride(reader.boolean(input)?))
         }
