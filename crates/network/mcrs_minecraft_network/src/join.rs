@@ -39,6 +39,7 @@ use mcrs_minecraft_session::SessionCall;
 use mcrs_minecraft_session::{DEFAULT_JOIN_URL, JoinFailure, JoinRequest};
 #[cfg(target_family = "wasm")]
 use mcrs_minecraft_session::{NotCompleted, classify_join};
+use mcrs_minecraft_text::Text;
 use rand::Rng;
 use std::fmt;
 use std::net::SocketAddr;
@@ -58,6 +59,25 @@ impl fmt::Debug for AccessToken {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str("AccessToken(..)")
     }
+}
+
+#[derive(Clone, Debug)]
+pub struct LoginRefused(pub Text);
+
+impl fmt::Display for LoginRefused {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "the login was refused: {}", self.0)
+    }
+}
+
+impl core::error::Error for LoginRefused {}
+
+fn login_failed(failure: &JoinFailure) -> Text {
+    let argument = match failure {
+        JoinFailure::Other(text) => Text::text(text.clone()),
+        known => Text::translate(known.argument().to_owned(), Vec::new()),
+    };
+    Text::translate("disconnect.loginFailedInfo", [argument])
 }
 
 #[cfg(not(target_family = "wasm"))]
@@ -182,7 +202,12 @@ async fn log_in<S: ByteStream>(
         let (id, body) = io.recv_frame().await?;
         if id == ClientboundLoginDisconnect::ID {
             let packet = decode_body::<ClientboundLoginDisconnect>(&body)?;
-            bail!("server refused the login: {}", packet.reason.0);
+            let reason = packet
+                .reason
+                .0
+                .parse()
+                .unwrap_or_else(|_| Text::text(packet.reason.0.to_owned()));
+            return Err(LoginRefused(reason).into());
         } else if id == ClientboundKey::ID {
             ensure!(
                 !io.cipher_inbound_is_on() && keys.is_none(),
@@ -310,7 +335,7 @@ async fn join_session_server(join: &Join, server_hash: &str) -> anyhow::Result<(
             );
             Ok(())
         }
-        Err(failure) => bail!("disconnect.loginFailedInfo: {}", failure.argument()),
+        Err(failure) => Err(LoginRefused(login_failed(&failure)).into()),
     }
 }
 
@@ -441,6 +466,27 @@ mod tests {
     use std::time::Duration;
 
     const UNCOMPRESSED: CompressionThreshold = CompressionThreshold(-1);
+
+    #[test]
+    fn a_join_failure_reads_as_the_login_failed_text_with_its_translated_reason() {
+        let language = mcrs_minecraft_lang::Language::from_json(
+            br#"{"disconnect.loginFailedInfo":"Failed to log in: %s","disconnect.loginFailedInfo.userBanned":"banned","a":"%s"}"#,
+        )
+        .expect("valid JSON");
+        let cases = [
+            (JoinFailure::UserBanned, "Failed to log in: banned"),
+            (
+                JoinFailure::Other("odd failure".to_owned()),
+                "Failed to log in: odd failure",
+            ),
+        ];
+        for (failure, expected) in cases {
+            assert_eq!(
+                mcrs_minecraft_text_flatten::plain_text(&language, &login_failed(&failure)),
+                expected
+            );
+        }
+    }
 
     struct Written(PacketEncoder);
 

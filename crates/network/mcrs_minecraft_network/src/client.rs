@@ -1,5 +1,5 @@
 use crate::event::{Received, Trigger};
-use crate::join::{AccessToken, Configuration, Join, Joined, OnlineLogin};
+use crate::join::{AccessToken, Configuration, Join, Joined, LoginRefused, OnlineLogin};
 use crate::metrics::{PacketDispatcher, PlayTable};
 use crate::packet_io::PacketIo;
 use crate::{ConnectionState, RawConnection};
@@ -171,7 +171,7 @@ pub struct ConnectionEnded {
 pub enum ConnectionEnd {
     Left,
     Kicked(Text),
-    JoinFailed(String),
+    JoinFailed(Text),
     Lost(String),
     PacketError { packet: &'static str, cause: String },
 }
@@ -185,7 +185,11 @@ impl fmt::Display for ConnectionEnd {
                 "the server disconnected you: {}",
                 mcrs_minecraft_text_flatten::plain_text(&Language::default(), reason)
             ),
-            ConnectionEnd::JoinFailed(cause) => write!(f, "the connection failed: {cause}"),
+            ConnectionEnd::JoinFailed(cause) => write!(
+                f,
+                "the connection failed: {}",
+                mcrs_minecraft_text_flatten::plain_text(&Language::default(), cause)
+            ),
             ConnectionEnd::Lost(cause) => f.write_str(cause),
             ConnectionEnd::PacketError { packet, cause } => {
                 write!(
@@ -200,7 +204,7 @@ impl fmt::Display for ConnectionEnd {
 #[derive(Component, Debug)]
 pub struct ClientSession;
 
-type JoinOutcome = Result<Joined, String>;
+type JoinOutcome = Result<Joined, Text>;
 
 #[derive(Component)]
 struct PendingJoin {
@@ -337,7 +341,7 @@ fn start_joins(
             })
             .await;
             if let Some(outcome) = outcome {
-                let _ = send.send(outcome.map_err(|e| format!("{e:#}")));
+                let _ = send.send(outcome.map_err(|error| join_failure_text(&error)));
             }
         };
         #[cfg(not(target_family = "wasm"))]
@@ -361,7 +365,7 @@ fn start_joins(
         reason = "the allocations happen only when a join completes or fails"
     )
 )]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(5))]
+#[cfg_attr(mcrs_lint, mcrs::alloc_sites(8))]
 fn collect_joins(
     mut pending: Populated<(Entity, &mut PendingJoin)>,
     play: Option<Res<ClientPlayTable>>,
@@ -373,7 +377,7 @@ fn collect_joins(
             Ok(outcome) => outcome,
             Err(oneshot::error::TryRecvError::Empty) => continue,
             Err(oneshot::error::TryRecvError::Closed) => {
-                Err("the join stopped without an outcome".to_owned())
+                Err(Text::text("the join stopped without an outcome"))
             }
         };
         let Joined {
@@ -425,6 +429,13 @@ pub fn offline_player_uuid(username: &str) -> Uuid {
         Md5::digest(format!("OfflinePlayer:{username}").as_bytes()).into(),
     )
     .into_uuid()
+}
+
+fn join_failure_text(error: &anyhow::Error) -> Text {
+    match error.downcast_ref::<LoginRefused>() {
+        Some(refused) => refused.0.clone(),
+        None => Text::text(format!("{error:#}")),
+    }
 }
 
 async fn connect_and_join(server: ServerAddress, join: Join) -> anyhow::Result<Joined> {

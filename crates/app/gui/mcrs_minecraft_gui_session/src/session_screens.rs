@@ -53,9 +53,8 @@ impl Reason {
     pub(crate) fn text(&self, language: &ClientLanguage) -> String {
         match self {
             Self::Connection(ConnectionEnd::Kicked(text)) => language.plain_text(text),
-            Self::Connection(ConnectionEnd::JoinFailed(cause) | ConnectionEnd::Lost(cause)) => {
-                cause.clone()
-            }
+            Self::Connection(ConnectionEnd::JoinFailed(cause)) => language.plain_text(cause),
+            Self::Connection(ConnectionEnd::Lost(cause)) => cause.clone(),
             Self::Connection(ConnectionEnd::PacketError { .. }) => {
                 language.get("disconnect.packetError").to_owned()
             }
@@ -331,6 +330,7 @@ mod tests {
         use mcrs_minecraft_gui_primitives::gui_test_assets::corpus_language;
         use mcrs_minecraft_gui_scene::WHITE;
         use mcrs_minecraft_gui_screen::WorldShown;
+        use mcrs_minecraft_text::Text;
 
         fn join(app: &mut App) -> Entity {
             app.world_mut().spawn(Player);
@@ -454,12 +454,28 @@ mod tests {
             end(
                 &mut app,
                 session,
-                ConnectionEnd::JoinFailed("Connection refused".to_owned()),
+                ConnectionEnd::JoinFailed(Text::text("Connection refused")),
             );
             assert_eq!(
                 shown(&app),
                 disconnected("Failed to connect to the server", "Connection refused")
             );
+            click(&mut app, 150, 145);
+
+            let session = app.world_mut().spawn_empty().id();
+            let invalid_session =
+                Text::translate("disconnect.loginFailedInfo.invalidSession", Vec::new());
+            end(
+                &mut app,
+                session,
+                ConnectionEnd::JoinFailed(Text::translate(
+                    "disconnect.loginFailedInfo",
+                    [invalid_session],
+                )),
+            );
+            let (_, _, reason) = shown(&app);
+            assert!(reason.starts_with("Failed to log in: "), "{reason}");
+            assert!(!reason.contains("loginFailedInfo"), "{reason}");
         }
 
         #[test]

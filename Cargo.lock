@@ -8369,6 +8369,7 @@ dependencies = [
  "mcrs_minecraft_gui_scene",
  "mcrs_minecraft_gui_screen",
  "mcrs_minecraft_network",
+ "mcrs_minecraft_text",
  "mcrs_minecraft_widget_kernel",
 ]
 
