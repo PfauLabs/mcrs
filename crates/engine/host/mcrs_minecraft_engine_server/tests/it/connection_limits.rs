@@ -67,7 +67,7 @@ fn refusal(joined: Result<Joined, String>) -> String {
     joined.err().expect("the login is refused")
 }
 
-fn with_server(network: ServerNetworkPlugin, test: impl AsyncFnOnce(SocketAddr)) {
+pub(crate) fn with_server(network: ServerNetworkPlugin, test: impl AsyncFnOnce(SocketAddr)) {
     let server = RunningServer::start(network);
     let address = server.address;
     tokio::runtime::Runtime::new().unwrap().block_on(async {
