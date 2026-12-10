@@ -636,6 +636,10 @@ fn execute_tests_a_predicate_by_its_definition_and_refuses_an_unknown_one() {
         ),
         (
             r#"execute unless predicate {type:"minecraft:random_chance",chance:0.0f}"#,
+            pass.clone(),
+        ),
+        (
+            r#"execute if predicate {type:"minecraft:entity_properties",entity:"this",predicate:{entity_type:"minecraft:player"}}"#,
             pass,
         ),
     ];

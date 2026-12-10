@@ -22,10 +22,10 @@ use mcrs_minecraft_command_coordinate::{
 use mcrs_minecraft_command_effects::{Call, CommandOutput, CommandRegistrar, Feedback};
 use mcrs_minecraft_core::LookAnchor;
 use mcrs_minecraft_core::heightmap::HeightmapName;
+use mcrs_minecraft_engine_dimension::LevelRandom;
 use mcrs_minecraft_engine_channel::SourceState;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot_condition::LootContext;
-use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_vanilla_command_set::{CommandLootHost, DimensionView, unloaded};
 use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
@@ -125,6 +125,7 @@ impl ExecuteCommand {
 pub(crate) struct ExecuteView<'w, 's> {
     pub(crate) context: VanillaContext<'w, 's>,
     pub(crate) dimension: DimensionView<'w, 's>,
+    random: ResMut<'w, LevelRandom>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -158,7 +159,7 @@ impl ExecuteView<'_, '_> {
     }
 
     pub(crate) fn condition(
-        &self,
+        &mut self,
         call: &Call<Branch, ExecuteCommand>,
         test: Test,
         polarity: Polarity,
@@ -202,14 +203,18 @@ impl ExecuteView<'_, '_> {
                 let mut loot = LootContext::try_new(ContextKeySet::CommandPredicate)
                     .ok_or_else(CommandFailure::failed)?;
                 loot.origin = Some(source.position);
-                loot.this_entity = call.invocation.source.mob.map(|mob| mob.entity);
+                loot.this_entity = call
+                    .invocation
+                    .source
+                    .mob
+                    .map(|mob| mob.entity)
+                    .or_else(|| {
+                        let session = call.invocation.source.player?;
+                        context.targets().players.get(session)?.entity
+                    });
                 let host = CommandLootHost::new(&self.dimension, context.lookup());
-                let seed = source.position.to_array().map(f64::to_bits);
-                let mut random = XoroshiroRandom::new(
-                    seed[0] ^ seed[1].rotate_left(21) ^ seed[2].rotate_left(42),
-                );
                 checker
-                    .test_predicate(value, &loot, &host, &mut random)
+                    .test_predicate(value, &loot, &host, &mut self.random.0)
                     .map(Outcome::Boolean)
                     .map_err(|_| CommandFailure::failed())
             }
@@ -546,7 +551,7 @@ fn positioned_over(
 
 pub(crate) fn modify(
     In(call): In<Call<Branch, ExecuteCommand>>,
-    view: ExecuteView,
+    mut view: ExecuteView,
     mut output: CommandOutput,
     mut found: Local<SelectionBuffers>,
 ) -> ModifyResult {
@@ -651,7 +656,7 @@ pub(crate) fn modify(
 
 pub(crate) fn run(
     In(call): In<Call<Branch, ExecuteCommand>>,
-    view: ExecuteView,
+    mut view: ExecuteView,
     mut feedback: CommandOutput,
     mut found: Local<SelectionBuffers>,
 ) -> CommandResult {

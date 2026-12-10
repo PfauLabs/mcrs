@@ -25,7 +25,9 @@ use mcrs_minecraft_engine_bridge::{
 };
 use mcrs_minecraft_engine_cells::{DimCells, DimCellsPlugin, DimSubAppHandle};
 use mcrs_minecraft_engine_channel::{JoinPlaced, JoinRequested, ToDim};
-use mcrs_minecraft_engine_dimension::{DimDespawnQueue, DimSpawnQueue, DimSpawnRequest};
+use mcrs_minecraft_engine_dimension::{
+    DimDespawnQueue, DimSpawnQueue, DimSpawnRequest, LevelEntropy,
+};
 use mcrs_minecraft_engine_edge::{Answers, deliver_answers};
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_player_flow::PersistedSnapshotExt;
@@ -89,6 +91,7 @@ pub fn make_host_app() -> App {
     app.add_message::<JoinPlaced>();
     app.init_resource::<DimSpawnQueue>();
     app.init_resource::<DimDespawnQueue>();
+    app.insert_resource(LevelEntropy(0));
     crate::support::insert_registries(&mut app);
 
     app
