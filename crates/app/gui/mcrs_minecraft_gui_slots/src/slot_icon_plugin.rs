@@ -10,7 +10,9 @@ use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_gui_item_icon::SlotIcon;
 use mcrs_minecraft_inventory_input::InventoryClientSet;
 use mcrs_minecraft_item_icon::IconSources;
+use mcrs_minecraft_item_model::case_links::CaseLinks;
 use mcrs_minecraft_item_model::item_model_bake::ItemModels;
+use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_stack::StackWithTable;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_network::client::ClientNetworkSystems;
@@ -20,6 +22,18 @@ pub struct SlotIconPlugin;
 
 impl Plugin for SlotIconPlugin {
     fn build(&self, app: &mut App) {
+        app.add_systems(
+            Update,
+            link_item_models.before(project_slot_icons).run_if(
+                resource_exists::<ItemTable>
+                    .and_then(resource_exists::<ItemModels>)
+                    .and_then(
+                        resource_changed::<ItemModels>
+                            .or_else(resource_changed::<ItemTable>)
+                            .or_else(resource_exists_and_changed::<CurrentRegistries>),
+                    ),
+            ),
+        );
         app.add_systems(
             Update,
             project_slot_icons
@@ -32,17 +46,32 @@ impl Plugin for SlotIconPlugin {
                             on_message::<SlotChanged>
                                 .or_else(resource_changed::<ItemModels>)
                                 .or_else(resource_changed::<ItemTable>)
-                                .or_else(resource_exists_and_changed::<CurrentRegistries>),
+                                .or_else(resource_exists_and_changed::<CurrentRegistries>)
+                                .or_else(resource_exists_and_changed::<CaseLinks>),
                         ),
                 ),
         );
     }
 }
 
+fn link_item_models(
+    models: Res<ItemModels>,
+    table: Res<ItemTable>,
+    registries: Option<Res<CurrentRegistries>>,
+    mut commands: Commands,
+) {
+    let links = match registries.as_deref() {
+        Some(registries) => models.link(&RegistryNames::new(registries, &table)),
+        None => CaseLinks::default(),
+    };
+    commands.insert_resource(links);
+}
+
 fn project_slot_icons(
     models: Res<ItemModels>,
     table: Res<ItemTable>,
     registries: Option<Res<CurrentRegistries>>,
+    links: Option<Res<CaseLinks>>,
     mut changes: MessageReader<SlotChanged>,
     holders: Query<&Slots>,
     mut icons: Query<&mut SlotIcon>,
@@ -52,7 +81,8 @@ fn project_slot_icons(
 ) {
     dirty.clear();
     let registries_changed = registries.as_ref().is_some_and(DetectChanges::is_changed);
-    if models.is_changed() || table.is_changed() || registries_changed {
+    let links_changed = links.as_ref().is_some_and(DetectChanges::is_changed);
+    if models.is_changed() || table.is_changed() || registries_changed || links_changed {
         changes.clear();
         for slots in &holders {
             dirty.extend(slots.occupied());
@@ -72,6 +102,7 @@ fn project_slot_icons(
     let sources = IconSources {
         models: &models,
         registries: registries.as_deref().map(|registries| &**registries),
+        links: links.as_deref(),
     };
     for &stack in &dirty {
         let Some(value) = stacks.to_value(stack) else {
@@ -243,6 +274,7 @@ mod tests {
                 let sources = IconSources {
                     models: &MODELS,
                     registries,
+                    links: None,
                 };
                 resolve(view, &sources, &GUI)
             };

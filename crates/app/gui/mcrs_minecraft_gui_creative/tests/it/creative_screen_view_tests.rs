@@ -135,6 +135,7 @@ fn tab_icon(name: &str) -> SceneIcon {
     let sources = IconSources {
         models: &MODELS,
         registries: None,
+        links: None,
     };
     SceneIcon {
         icon: resolve(view, &sources, &ItemModelContext::new(DisplayContext::Gui)),

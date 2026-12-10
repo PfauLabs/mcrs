@@ -576,6 +576,7 @@ mod tests {
         let sources = IconSources {
             models: &MODELS,
             registries: None,
+            links: None,
         };
         let icon = resolve(view, &sources, &ItemModelContext::new(DisplayContext::Gui));
         for (overlays, glyph_vertices) in [(Overlays::Stack, 24), (Overlays::None, 0)] {

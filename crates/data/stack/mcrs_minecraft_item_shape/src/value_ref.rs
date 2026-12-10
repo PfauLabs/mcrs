@@ -46,12 +46,19 @@ enum Place {
     Nbt,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum TextEquality {
+    Decoded,
+    Saved,
+}
+
 #[derive(Clone, Copy, Debug)]
 pub struct ValueRef<'a> {
     table: &'a ShapeTable<'a>,
     component: ComponentType,
     place: Place,
     bytes: &'a [u8],
+    text: TextEquality,
 }
 
 impl<'a> ValueRef<'a> {
@@ -67,6 +74,7 @@ impl<'a> ValueRef<'a> {
             component,
             place: Place::Node(node),
             bytes,
+            text: TextEquality::Decoded,
         };
         Some(root.at(root.place, bytes))
     }
@@ -97,6 +105,13 @@ impl<'a> ValueRef<'a> {
 
     fn splitter(&self) -> ValueSplit<'a> {
         ValueSplit::new(*self.table, self.component)
+    }
+
+    fn saved_text(self) -> Self {
+        Self {
+            text: TextEquality::Saved,
+            ..self
+        }
     }
 
     fn at(&self, place: Place, bytes: &'a [u8]) -> Self {
@@ -236,7 +251,7 @@ impl Leaf<'_> {
         }
     }
 
-    fn same(self, other: Leaf<'_>) -> bool {
+    fn same(self, other: Leaf<'_>, text: TextEquality) -> bool {
         match (self, other) {
             (Leaf::Float(left), Leaf::Float(right)) => {
                 Self::float_key(left) == Self::float_key(right)
@@ -256,10 +271,11 @@ impl Leaf<'_> {
             }
             (Leaf::Text(left), Leaf::Text(right)) => {
                 left == right
-                    || matches!(
-                        (<Text>::deserialize(left), <Text>::deserialize(right)),
-                        (Ok(left), Ok(right)) if left == right
-                    )
+                    || text == TextEquality::Decoded
+                        && matches!(
+                            (<Text>::deserialize(left), <Text>::deserialize(right)),
+                            (Ok(left), Ok(right)) if left == right
+                        )
             }
             (left, right) => left == right,
         }
@@ -343,12 +359,18 @@ impl<'a> ValueView<'a> {
         }
     }
 
+    #[must_use]
+    pub fn same_saved(left: ValueRef<'_>, right: ValueRef<'_>) -> bool {
+        Self::same(left.saved_text(), right.saved_text())
+    }
+
     fn walk(left: ValueRef<'_>, right: ValueRef<'_>) -> Result<bool, ShapeError> {
         if left.place() != right.place() {
             return Ok(false);
         }
+        let text = left.text;
         let same = match (ValueView::of(left)?, ValueView::of(right)?) {
-            (ValueView::Leaf(left), ValueView::Leaf(right)) => left.same(right),
+            (ValueView::Leaf(left), ValueView::Leaf(right)) => left.same(right, text),
             (ValueView::Optional(left), ValueView::Optional(right)) => match (left, right) {
                 (Some(left), Some(right)) => Self::walk(left, right)?,
                 (None, None) => true,

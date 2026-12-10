@@ -40,7 +40,7 @@ use crate::wire_value::text;
 use crate::wire_value::var_int;
 use crate::wire_value::with_wire;
 
-const ITEMS: [(&str, &str); 9] = [
+const ITEMS: [(&str, &str); 10] = [
     ("compass", r#""minecraft:max_stack_size": 64"#),
     ("firework_rocket", r#""minecraft:max_stack_size": 64"#),
     ("arrow", r#""minecraft:max_stack_size": 64"#),
@@ -59,19 +59,21 @@ const ITEMS: [(&str, &str); 9] = [
     ("leather_helmet", r#""minecraft:max_stack_size": 1"#),
     ("bee_nest", r#""minecraft:max_stack_size": 64"#),
     ("firework_star", r#""minecraft:max_stack_size": 64"#),
+    ("enchanted_book", r#""minecraft:enchantments": {}"#),
 ];
 
 const COMPASS: Kind = Kind(0);
 const ROCKET: Kind = Kind(1);
 const ARROW: Kind = Kind(2);
-const SWORD: Kind = Kind(3);
+pub(crate) const SWORD: Kind = Kind(3);
 const BUNDLE: Kind = Kind(4);
 const CROSSBOW: Kind = Kind(5);
 const HELMET: Kind = Kind(6);
 const BEE_NEST: Kind = Kind(7);
 const STAR: Kind = Kind(8);
+pub(crate) const BOOK: Kind = Kind(9);
 
-static TABLE: LazyLock<ItemTable> = LazyLock::new(|| {
+pub(crate) static TABLE: LazyLock<ItemTable> = LazyLock::new(|| {
     let files: Vec<(String, String)> = (0u16..)
         .zip(ITEMS)
         .map(|(id, (name, components))| {
@@ -92,7 +94,7 @@ fn stack(kind: Kind, count: u8) -> ItemStack {
     ItemStack::new(kind, Count::new(count).unwrap())
 }
 
-fn one(kind: Kind) -> ItemStack {
+pub(crate) fn one(kind: Kind) -> ItemStack {
     stack(kind, 1)
 }
 
@@ -100,7 +102,7 @@ fn template(kind: Kind, count: u8) -> ItemTemplate {
     ItemTemplate::new(kind, Count::new(count).unwrap())
 }
 
-fn enchanted(kind: Kind) -> ItemStack {
+pub(crate) fn enchanted(kind: Kind) -> ItemStack {
     let levels = [EnchantmentLevel {
         enchantment: Id::checked(0, 1).unwrap(),
         level: NonZeroU8::MIN,
@@ -127,7 +129,7 @@ fn with_model_data(stack: ItemStack) -> ItemStack {
     bytes.extend(text("b"));
     bytes.push(1);
     bytes.extend(argb(0x0012_3456));
-    with_wire(stack, DataComponentType::CustomModelData, &bytes, &*TABLE)
+    with_wire(stack, DataComponentType::CustomModelData, &bytes, &TABLE)
 }
 
 #[derive(Debug, PartialEq)]
@@ -172,6 +174,7 @@ fn evaluate(stack: &ItemStack, model: &str) -> Option<Outcome> {
     let evaluator = Evaluator {
         stack: StackWithTable::new(stack, &*TABLE),
         registries: None,
+        links: None,
         grass_colormap: None,
         context: ItemModelContext::new(DisplayContext::Gui),
     };
@@ -257,7 +260,7 @@ fn a_stack_view_evaluates_the_item_model_properties() {
     };
     let with_honey_level = |stack: ItemStack, value: &str| {
         let bytes = [vec![1], text("honey_level"), text(value)].concat();
-        with_wire(stack, DataComponentType::BlockState, &bytes, &*TABLE)
+        with_wire(stack, DataComponentType::BlockState, &bytes, &TABLE)
     };
     let inner_bundle = template(BUNDLE, 1).set(BundleContents(vec![template(ARROW, 32)]));
     let with_explosion = |stack: ItemStack, colors: &[i32]| {
@@ -266,7 +269,7 @@ fn a_stack_view_evaluates_the_item_model_properties() {
             bytes.extend(argb(*color));
         }
         bytes.extend([0, 0, 0]);
-        with_wire(stack, DataComponentType::FireworkExplosion, &bytes, &*TABLE)
+        with_wire(stack, DataComponentType::FireworkExplosion, &bytes, &TABLE)
     };
 
     let cases: Vec<(&str, ItemStack, &str, Outcome)> = vec![
@@ -502,7 +505,7 @@ fn a_stack_view_evaluates_the_item_model_properties() {
                 one(HELMET),
                 DataComponentType::DyedColor,
                 &argb(0x0012_3456),
-                &*TABLE,
+                &TABLE,
             ),
             &dye,
             Outcome::Tint(0xFF12_3456),
@@ -519,7 +522,7 @@ fn a_stack_view_evaluates_the_item_model_properties() {
                 one(ARROW),
                 DataComponentType::PotionContents,
                 &[vec![0, 1], argb(0x00FF00).to_vec(), vec![0, 0]].concat(),
-                &*TABLE,
+                &TABLE,
             ),
             &potion,
             Outcome::Tint(0xFF00_FF00),
@@ -635,7 +638,7 @@ fn a_potion_tint_matches_the_game() {
             one(ARROW),
             DataComponentType::PotionContents,
             &bytes,
-            &*TABLE,
+            &TABLE,
         );
         assert_eq!(
             evaluate(&stack, &model),

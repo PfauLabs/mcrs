@@ -26,6 +26,7 @@ mcrs_minecraft_inventory_menu = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_item_component = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_item_icon = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_item_model.workspace = true
+mcrs_minecraft_item_registries.workspace = true
 mcrs_minecraft_item_stack.workspace = true
 mcrs_minecraft_item_table = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_network = { workspace = true, features = ["bevy"] }

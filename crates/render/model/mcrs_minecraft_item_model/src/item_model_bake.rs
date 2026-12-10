@@ -4,10 +4,13 @@ use std::collections::HashMap;
 use bevy::math::{DVec3, Mat3, Mat4, Vec3};
 use bevy::prelude::Resource;
 use mcrs_minecraft_core::Direction;
+use mcrs_minecraft_item_shape::NameLookup;
 
+use crate::case_links::{CaseLinks, PendingCase};
+use crate::component_case::Link;
 use crate::item_model_asset::{
-    ClientItem, ConditionProperty, RangeProperty, SelectSwitch, SpecialModel, TintSource,
-    UnbakedItemModel,
+    ClientItem, ComponentSwitch, ConditionProperty, RangeProperty, SelectSwitch, SpecialModel,
+    TintSource, UnbakedItemModel,
 };
 use crate::item_model_generator;
 use crate::item_model_transform::compose;
@@ -80,9 +83,15 @@ pub struct ItemModels {
     pub missing: BakedNode,
     pub grass_colormap: Option<Vec<u8>>,
     models: Vec<BakedItemModel>,
+    pending: Vec<PendingCase>,
 }
 
 impl ItemModels {
+    #[must_use]
+    pub fn link(&self, names: &impl NameLookup) -> CaseLinks {
+        CaseLinks::read(&self.pending, names)
+    }
+
     #[must_use]
     pub fn model(&self, id: ModelId) -> Option<&BakedItemModel> {
         self.models.get(id.index()?)
@@ -108,6 +117,7 @@ struct Baker<'a> {
     folded: HashMap<FoldKey, ModelId>,
     models: Vec<BakedItemModel>,
     missing: ModelId,
+    pending: Vec<PendingCase>,
 }
 
 pub fn bake_all(pack: &ResourceSet, sprites: &mut SpriteRegistry) -> Result<ItemModels, String> {
@@ -123,6 +133,7 @@ pub fn bake_all(pack: &ResourceSet, sprites: &mut SpriteRegistry) -> Result<Item
         folded: HashMap::new(),
         models: vec![missing],
         missing: ModelId(0),
+        pending: Vec::new(),
     };
     let mut by_id = hashbrown::HashMap::new();
     for (id, bytes) in pack.entries("items", "json") {
@@ -141,6 +152,7 @@ pub fn bake_all(pack: &ResourceSet, sprites: &mut SpriteRegistry) -> Result<Item
             tints: Vec::new(),
         },
         models: baker.models,
+        pending: baker.pending,
     })
 }
 
@@ -198,8 +210,12 @@ impl Baker<'_> {
                     .into_iter()
                     .map(|model| self.node(model, transform))
                     .collect::<Result<Vec<_>, _>>()?;
+                let mut switch = switch.clone();
+                if let SelectSwitch::Component(component) = &mut switch {
+                    self.assign_slots(component);
+                }
                 BakedNode::Select {
-                    switch: switch.clone(),
+                    switch,
                     cases,
                     fallback: Box::new(self.fallback(fallback.as_deref(), transform)?),
                 }
@@ -235,6 +251,19 @@ impl Baker<'_> {
                 compose(parent, transformation.as_ref()),
             )?,
         })
+    }
+
+    fn assign_slots(&mut self, switch: &mut ComponentSwitch) {
+        for case in switch.cases.iter_mut().flat_map(|case| &mut case.when) {
+            if case.link == Link::Pending {
+                let slot = u32::try_from(self.pending.len()).unwrap_or(u32::MAX);
+                self.pending.push(PendingCase {
+                    component: switch.component,
+                    saved: case.saved.clone(),
+                });
+                case.link = Link::Slot(slot);
+            }
+        }
     }
 
     fn special(
@@ -453,6 +482,7 @@ mod tests {
             missing: BakedNode::Empty,
             grass_colormap: None,
             models: Vec::new(),
+            pending: Vec::new(),
         };
         assert!(models.model(ModelId(0)).is_none());
         assert!(models.model(ModelId(u32::MAX)).is_none());
@@ -547,6 +577,7 @@ mod tests {
                 folded: HashMap::new(),
                 models: vec![missing_model(pack, &mut SpriteRegistry::default()).unwrap()],
                 missing: ModelId(0),
+                pending: Vec::new(),
             };
             let stick = baker.model("minecraft:item/stick").unwrap();
             let offset = Mat4::from_translation(Vec3::Z);

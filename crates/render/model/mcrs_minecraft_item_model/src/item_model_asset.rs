@@ -8,13 +8,7 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_item::TrimMaterial;
 use mcrs_minecraft_item::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item::{ComponentPredicate, ComponentPredicateSeed, DyeColor, RgbInt};
-use mcrs_minecraft_item_component::Builtin;
-use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataComponentPredicateType;
-use mcrs_minecraft_item_shape::NoNames;
-use mcrs_minecraft_item_stack::SavedError;
-use mcrs_minecraft_item_stack::read_saved_bytes;
-use mcrs_minecraft_item_stack::read_saved_component;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
 use mcrs_minecraft_registries::Named;
@@ -22,6 +16,7 @@ use serde::de::{DeserializeSeed, Error as _, MapAccess, SeqAccess, Visitor, valu
 use serde::ser::SerializeMap;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
+use crate::component_case::{ComponentCase, ComponentWhenSeed};
 use crate::item_model_transform::Transformation;
 
 fn one() -> f32 {
@@ -387,23 +382,23 @@ impl<T: Serialize> Serialize for Case<T> {
 
 impl<'de, T: Deserialize<'de>> Deserialize<'de> for Case<T> {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        CaseSeed(PhantomData::<T>).deserialize(d)
+        CaseSeed(CompactSeed(PhantomData::<T>)).deserialize(d)
     }
 }
 
 #[derive(Clone)]
 struct CaseSeed<S>(S);
 
-impl<'de, S: DeserializeSeed<'de> + Clone> DeserializeSeed<'de> for CaseSeed<S> {
-    type Value = Case<S::Value>;
+impl<'de, T, S: DeserializeSeed<'de, Value = Vec<T>> + Clone> DeserializeSeed<'de> for CaseSeed<S> {
+    type Value = Case<T>;
 
     fn deserialize<D: Deserializer<'de>>(self, d: D) -> Result<Self::Value, D::Error> {
         d.deserialize_map(self)
     }
 }
 
-impl<'de, S: DeserializeSeed<'de> + Clone> Visitor<'de> for CaseSeed<S> {
-    type Value = Case<S::Value>;
+impl<'de, T, S: DeserializeSeed<'de, Value = Vec<T>> + Clone> Visitor<'de> for CaseSeed<S> {
+    type Value = Case<T>;
 
     fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
         f.write_str("a case with `when` and `model`")
@@ -414,12 +409,12 @@ impl<'de, S: DeserializeSeed<'de> + Clone> Visitor<'de> for CaseSeed<S> {
         let mut model = None;
         while let Some(key) = map.next_key::<String>()? {
             match key.as_str() {
-                "when" => when = Some(map.next_value_seed(CompactSeed(self.0.clone()))?),
+                "when" => when = Some(map.next_value_seed(self.0.clone())?),
                 "model" => model = Some(map.next_value()?),
                 other => return Err(A::Error::unknown_field(other, &["when", "model"])),
             }
         }
-        let when: Vec<S::Value> = when.ok_or_else(|| A::Error::missing_field("when"))?;
+        let when: Vec<T> = when.ok_or_else(|| A::Error::missing_field("when"))?;
         if when.is_empty() {
             return Err(A::Error::custom("List must have contents"));
         }
@@ -430,6 +425,7 @@ impl<'de, S: DeserializeSeed<'de> + Clone> Visitor<'de> for CaseSeed<S> {
     }
 }
 
+#[derive(Clone)]
 struct CompactSeed<S>(S);
 
 impl<'de, S: DeserializeSeed<'de> + Clone> DeserializeSeed<'de> for CompactSeed<S> {
@@ -603,79 +599,14 @@ impl<'de> Deserialize<'de> for ComponentSwitch {
                 Ok(kind)
             },
             seed: |component| ListSeed {
-                element: CaseSeed(ComponentCaseSeed(component)),
+                element: CaseSeed(ComponentWhenSeed(component)),
                 expecting: "a list of cases",
             },
         })?;
+        let mut cases = cases;
+        ComponentCase::link_all(cases.iter_mut().flat_map(|case| &mut case.when), component)
+            .map_err(D::Error::custom)?;
         Ok(ComponentSwitch { component, cases })
-    }
-}
-
-#[derive(Debug, Clone)]
-pub struct ComponentCase {
-    pub saved: NbtTag,
-    pub value: Option<Builtin>,
-    pub wire: Option<Vec<u8>>,
-}
-
-impl PartialEq for ComponentCase {
-    fn eq(&self, other: &Self) -> bool {
-        match (&self.value, &other.value) {
-            (Some(value), Some(other)) => value == other,
-            _ => self.saved == other.saved,
-        }
-    }
-}
-
-impl Serialize for ComponentCase {
-    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
-        Serialize::serialize(&self.saved, s)
-    }
-}
-
-#[derive(Clone, Copy)]
-struct ComponentCaseSeed(DataComponentType);
-
-impl<'de> DeserializeSeed<'de> for ComponentCaseSeed {
-    type Value = ComponentCase;
-
-    fn deserialize<D: Deserializer<'de>>(self, d: D) -> Result<Self::Value, D::Error> {
-        let saved: NbtTag = Deserialize::deserialize(d)?;
-        let value = match read_saved_component(self.0.location(), &saved, &NoNames) {
-            Ok(value) => value,
-            Err(
-                SavedError::UnknownEntry { .. }
-                | SavedError::UnknownTag { .. }
-                | SavedError::UnnamedId(_)
-                | SavedError::UnknownItem,
-            ) => None,
-            Err(error) => return Err(D::Error::custom(error)),
-        };
-        let wire = match value {
-            Some(_) => None,
-            None => read_wire_case(self.0, &saved)?,
-        };
-        Ok(ComponentCase { saved, value, wire })
-    }
-}
-
-fn read_wire_case<E: serde::de::Error>(
-    component: DataComponentType,
-    saved: &NbtTag,
-) -> Result<Option<Vec<u8>>, E> {
-    let mut bytes = Vec::new();
-    let component = ComponentType(component.id().number());
-    match read_saved_bytes(component, saved, &NoNames, &mut bytes) {
-        Ok(Some(_)) => Ok(Some(bytes)),
-        Ok(None)
-        | Err(
-            SavedError::UnknownEntry { .. }
-            | SavedError::UnknownTag { .. }
-            | SavedError::UnnamedId(_)
-            | SavedError::UnknownItem
-            | SavedError::BadShapedValue(_),
-        ) => Ok(None),
-        Err(error) => Err(E::custom(error)),
     }
 }
 

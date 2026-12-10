@@ -1,3 +1,4 @@
+use mcrs_minecraft_item_model::case_links::CaseLinks;
 use mcrs_minecraft_item_model::item_model_bake::ItemModels;
 use mcrs_minecraft_registries::Registries;
 
@@ -5,4 +6,5 @@ use mcrs_minecraft_registries::Registries;
 pub struct IconSources<'a> {
     pub models: &'a ItemModels,
     pub registries: Option<&'a Registries>,
+    pub links: Option<&'a CaseLinks>,
 }

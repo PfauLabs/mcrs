@@ -160,6 +160,7 @@ mod tests {
         let sources = IconSources {
             models: &MODELS,
             registries: None,
+            links: None,
         };
         SlotIcon::of(view, &sources)
     });

@@ -46,6 +46,7 @@ fn eval(stack: &ItemStack) -> Evaluator<'_> {
     Evaluator {
         stack: StackWithTable::new(stack, &*TABLE),
         registries: None,
+        links: None,
         grass_colormap: Some(&GRASS),
         context: ItemModelContext::new(DisplayContext::Gui),
     }
@@ -117,7 +118,7 @@ fn tints_follow_vanilla_colour_rules() {
         stack("firework_star", 1),
         DataComponentType::FireworkExplosion,
         &explosion,
-        &*TABLE,
+        &TABLE,
     );
     let plain = stack("firework_star", 1);
     let firework = TintSource::Firework {
@@ -128,7 +129,7 @@ fn tints_follow_vanilla_colour_rules() {
         stack("leather_chestplate", 1),
         DataComponentType::DyedColor,
         &argb(0x123456),
-        &*TABLE,
+        &TABLE,
     );
     assert_eq!(eval(&star).tint(&firework), 0xFF44_5566);
     assert_eq!(eval(&plain).tint(&firework), (-7697782i32) as u32);

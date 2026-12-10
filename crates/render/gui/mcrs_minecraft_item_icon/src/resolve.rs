@@ -43,6 +43,7 @@ pub fn resolve(
         evaluator: Evaluator {
             stack: view,
             registries: sources.registries,
+            links: sources.links,
             grass_colormap: models.grass_colormap.as_deref(),
             context: *context,
         },

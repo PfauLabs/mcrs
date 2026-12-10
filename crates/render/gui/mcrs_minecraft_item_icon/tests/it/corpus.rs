@@ -77,6 +77,7 @@ pub fn sources() -> IconSources<'static> {
     IconSources {
         models: &MODELS,
         registries: None,
+        links: None,
     }
 }
 
@@ -84,6 +85,7 @@ pub fn session_sources() -> IconSources<'static> {
     IconSources {
         models: &MODELS,
         registries: Some(test_registries()),
+        links: None,
     }
 }
 

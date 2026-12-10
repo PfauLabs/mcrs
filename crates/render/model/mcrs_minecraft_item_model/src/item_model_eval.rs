@@ -1,8 +1,11 @@
 use mcrs_minecraft_registries::Registries;
 
+use crate::case_links::CaseLinks;
+use crate::component_case::{ComponentCase, Link};
 use crate::item_model_asset::{Case, ConditionProperty, RangeProperty, SelectSwitch, TintSource};
 use mcrs_minecraft_item::RgbInt;
 use mcrs_minecraft_item::data_component_type_keys::DataComponentType;
+use mcrs_minecraft_item_component::Builtin;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::registry_keys::TRIM_MATERIAL;
 use mcrs_minecraft_item_shape::EntryKey;
@@ -32,6 +35,7 @@ fn opaque(color: i32) -> u32 {
 pub struct Evaluator<'a> {
     pub stack: StackWithTable<'a, ItemTable>,
     pub registries: Option<&'a Registries>,
+    pub links: Option<&'a CaseLinks>,
     pub grass_colormap: Option<&'a [u8]>,
     pub context: ItemModelContext,
 }
@@ -232,28 +236,47 @@ impl Evaluator<'_> {
                 position(cases, data.string(*index)?)
             }
             SelectSwitch::Component(switch) => {
-                if let Some(value) = self.stack.typed_value(switch.component) {
-                    return switch.cases.iter().position(|case| {
-                        case.when
-                            .iter()
-                            .any(|when| when.value.as_ref() == Some(value))
-                    });
-                }
                 let component = ComponentType(switch.component.id().number());
-                let value = Values::value(&self.stack, component)?;
+                let typed = self.stack.typed_value(switch.component);
+                let wire = match typed {
+                    Some(_) => None,
+                    None => Some(Values::value(&self.stack, component)?),
+                };
                 switch.cases.iter().position(|case| {
-                    case.when.iter().any(|when| {
-                        when.wire
-                            .as_deref()
-                            .and_then(|bytes| ValueRef::new(&SHAPES, component, bytes))
-                            .is_some_and(|case| ValueView::same(case, value))
-                    })
+                    case.when
+                        .iter()
+                        .any(|when| self.case_matches(when, component, typed, wire))
                 })
             }
             SelectSwitch::MainHand { .. }
             | SelectSwitch::LocalTime { .. }
             | SelectSwitch::ContextEntityType { .. }
             | SelectSwitch::ContextDimension { .. } => None,
+        }
+    }
+
+    fn case_matches(
+        &self,
+        case: &ComponentCase,
+        component: ComponentType,
+        typed: Option<&Builtin>,
+        wire: Option<ValueRef<'_>>,
+    ) -> bool {
+        let case = match case.link {
+            Link::Fixed => case,
+            Link::Slot(slot) => match self.links.and_then(|links| links.get(slot)) {
+                Some(linked) => linked,
+                None => return false,
+            },
+            Link::Pending => return false,
+        };
+        if let (Some(value), Some(typed)) = (&case.value, typed) {
+            return value == typed;
+        }
+        match (case.wire.as_deref(), wire) {
+            (Some(bytes), Some(value)) => ValueRef::new(&SHAPES, component, bytes)
+                .is_some_and(|case| ValueView::same_saved(case, value)),
+            _ => false,
         }
     }
 

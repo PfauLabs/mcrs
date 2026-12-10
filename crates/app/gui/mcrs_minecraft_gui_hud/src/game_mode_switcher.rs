@@ -424,6 +424,7 @@ mod tests {
             let sources = IconSources {
                 models: &MODELS,
                 registries: None,
+                links: None,
             };
             SceneIcon {
                 icon: resolve(view, &sources, &ItemModelContext::new(DisplayContext::Gui)),
