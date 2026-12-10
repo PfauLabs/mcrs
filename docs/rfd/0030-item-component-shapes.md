@@ -1617,7 +1617,7 @@ error.** No shape of the shape file has such a node. The seed refuses the value 
 **1. The codecs and the cursor share one private walk in one crate.** `item_shape` holds the
 wire check, the wire read, the wire write, `Saved`, `SavedSeed`, `ValueRef` and `ValueView`. The
 codecs walk the value bytes through private functions, as the split walk of commit `57a49960e`
-does. `ValueRef::view` is a second reader of the same bytes, for the author of a view. A codec
+does. `ValueView::of` is a second reader of the same bytes, for the author of a view. A codec
 calls the public `VarInt::decode` of `mcrs_minecraft_wire` and `split_wire` of
 `mcrs_minecraft_nbt`. The crate has no private copy of either. No crate `item_value` exists.
 
@@ -1626,11 +1626,13 @@ calls the public `VarInt::decode` of `mcrs_minecraft_wire` and `split_wire` of
 - `ValueRef::new(table: &'a ShapeTable<'a>, component: ComponentType, bytes: &'a [u8]) ->
   Option<Self>` finds the root and reads no byte. A host of bytes calls it. The cursor holds the
   table by reference, so a step of the walk copies no table.
-- `view(&self) -> Result<ValueView<'a>, ShapeError>` reads one level.
+- `ValueView::of(value: ValueRef<'a>) -> Result<ValueView<'a>, ShapeError>` reads one level. The
+  cursor does not know the view.
 - `bytes` and `shape` are `pub(crate)`. A caller outside `item_shape` never sees the bytes or the
   shape of a value.
-- `impl PartialEq for ValueRef` follows `Root::equality`. It compares the bytes, or it walks the
-  two values by the equality of section "The value". A caller has no bytes to compare.
+- `ValueView::same(left: ValueRef, right: ValueRef) -> bool` follows `Root::equality`. It compares
+  the bytes, or it walks the two values by the equality of section "The value". A malformed value
+  is not equal. A caller has no bytes to compare.
 
 `ValueView<'a>` has 11 variants. The enum is exhaustive.
 
@@ -1682,14 +1684,14 @@ fails, the step goes to the maintainer.
 |---|---|
 | The wire check, the wire read and the wire write | `ValueWriter`, `Header`, `Close`, `Mark` |
 | `Saved` and `SavedSeed`, with `Saved::new` and `SavedSeed::new` | `ValueRef::bytes` and `ValueRef::shape` |
-| `ValueRef::new`, `ValueRef::view` and `PartialEq` of `ValueRef` | `ShapeTable::root` and its slices |
+| `ValueRef::new`, `ValueView::of` and `ValueView::same` | `ShapeTable::root` and its slices |
 | `ValueView` and its parts, `Leaf` and `Bounds` | The walk of the codecs |
 | `TextTape` | The encoding, the recorder and the split of the tape |
 | `Values`, `Typed`, `TypedWrite`, `Holds` and `NoComponents` | |
 
 `Saved::new` and `SavedSeed::new` replace the wrappers `ShapeTable::saved` and
-`ShapeTable::saved_seed`. A view of a component type uses `Holds`, `Typed`, `ValueRef::view`,
-`ValueView`, `Leaf` and `FieldRef::is_default`. A view that has a write adds `TypedWrite`. The
+`ShapeTable::saved_seed`. A view of a component type uses `Holds`, `Typed`,
+`ValueView::of`, `ValueView`, `Leaf` and `FieldRef::is_default`. A view that has a write adds `TypedWrite`. The
 author of a view has no second check to pass. `TextTape` becomes `pub` in group G6, when the first
 view needs it.
 
@@ -1704,7 +1706,7 @@ implements `Values`. `Typed<'a>` has `TYPE` and `read`. `TypedWrite<'a>: Typed<'
 (decision 3). Step 7 implements `TypedWrite` for the types that production code writes:
 `Damage`, `MaxStackSize`, `Enchantments` and `AttributeModifiers`. Their callers are
 `modifier.rs`, `set_attribute.rs` and `work_stack.rs` of `loot_table`. A type with no writer in
-production gets no `TypedWrite`. `read` matches `Ok(ValueView::Leaf(Leaf::Int(damage)))`.
+production gets no `TypedWrite`. `read` matches `ValueView::of(value)` against `Ok(ValueView::Leaf(Leaf::Int(damage)))`.
 
 A view names a field by a constant, and never by a number. The shape file names each record
 field. Step G0 makes the generator write one `u8` constant for each field of
@@ -1719,10 +1721,11 @@ has one table test. The test reads each view from the samples file of its `TYPE`
 `name_lookup`, `wire_check`, `tape`, `value_ref`, `value_reader`, `wire_writer`, `saved`,
 `saved_seed` and `holds`.
 
-- `value_ref.rs` holds `ValueRef`, its `PartialEq` and `ValueView` with its parts: `Elements`,
+- `value_ref.rs` holds `ValueRef` and `ValueView` with its parts: `Elements`,
   `Entries`, `EntryKey`, `Record`, `Fields`, `FieldRef`, `EntryRef`, `EntrySet`, `Ids`,
-  `StackRef`, `Leaf` and `Bounds`. The cursor and the view refer to each other, so they are one
-  module. `leaf.rs` ends.
+  `StackRef`, `Leaf` and `Bounds`. The view knows the cursor and the cursor does not know the view.
+  They share one file because the view reads through the private steps of the cursor, and the
+  crate has no entry for a second file before step 9. `leaf.rs` ends.
 - `tape.rs` holds `TextTape`.
 - `holds.rs` holds `Values`, `NoComponents`, `Typed`, `TypedWrite` and `Holds`. The blanket
   implementation `impl<H: Values, T: Typed> Holds<T> for H` names all of them in one signature,
@@ -1789,8 +1792,7 @@ does not exist.
 
 - A view with one reader is a private type of that reader. A view with two or more readers lives
   in the existing crate of its domain. Only the equipment has no such crate.
-- `predicate` and `loot_table` read through `Values`, and they compare through `PartialEq` of
-  the cursor. Steps 10 and 11 of the migration finish this work.
+- `predicate` and `loot_table` read through `Values`, and they compare through `ValueView::same`. Steps 10 and 11 of the migration finish this work.
 - `registry_fixtures` builds a stack through the bake, from G3.
 - Step 8 deletes `StackView::get` and `Prototype::get` in the commit that moves the last reader.
 
