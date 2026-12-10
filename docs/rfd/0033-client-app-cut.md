@@ -353,9 +353,18 @@ test. Neither new crate gets a file `menu_test_app` and neither gets a directory
   removes these edges.
 - `pause_plugin` names `click_state`. The fact that it reads moves to `gui_screen`, or the
   pause reads the screen stack.
-- `HudVisibility` moves to `gui_screen`. It is a fact of the screen stack with four readers
-  in three crates. The session flow writes it for the level loading screen. `crosshair` and
-  `health_hud` then name no session file.
+- The screen stack gives the fact that the HUD is hidden, and `gui_scene` gives the setting
+  of the player. `HidesHud` is a marker component in `gui_screen`, beside `WorldPause`,
+  `EscapeRule` and `Backdrop`. `LevelLoadingScreen` requires it. `crosshair` and `health_hud`
+  query `HidesHud` and name `LevelLoadingScreen` no more. `HudVisibility` and `hud_hidden`
+  move to `gui_scene`, because `chat`, `hotbar`, `crosshair`, `health_hud` and the name tag
+  read them. `HudVisibilityPlugin` and the F1 key stay in `client_gui` until step 17 creates
+  `gui_hud`. Step 17 then needs a witness for the pair `gui_chat` and `gui_hud`, or the files
+  of the chat go into `gui_hud`.
+- `close_top_screen` moves into `gui_screen_plugin`, the one file that registers it. It stays
+  a public system of `gui_screen`, and the three screens that order against it do not change.
+- Pull request 1217 rebases with one change: the `use` line of `HudVisibility` and
+  `hud_hidden` in `chat.rs` and `hotbar.rs` names `gui_scene`. No shim stays at the old path.
 - `open_start_options` moves to `gui_session`, and `options_plugin` names it no more. The
   session plugin orders it.
 - The three test files of the creative screen move to `tests/it` of `gui_creative`. They use
@@ -460,7 +469,7 @@ Thus steps 1, 2, 5, 6 and 8 to 12 can start now.
 | 10 | `client`, `client_camera`, `client_terrain`, `client_light`, `client_sky` | In this order, one commit for each crate. The tests read the private arena state, so `loader_tests` stays in `src/` until the arena packing becomes a kernel crate. | 65 to 44 | the tree of `client_sky` holds `client_camera` and no `client_terrain` | 8, 11, 12 |
 | 11 | `client`, `client_entity_view`, `client_capture`, `client_scene_capture` | The entity and name view; the capture tools. | 44 to 32 | the tree of `client` without the feature `scene` holds no `client_scene_capture` | 10, 22 |
 | 12 | `client`, `client_dev`, `client_local_server`, `client_options` | The two feature parts and `options_file`. | 32 to 15 | the tree of `client` with `--no-default-features` holds no `client_local_server`, no `server` and no `client_dev` | 10, 11 |
-| 13 | `client_gui`, `gui_screen` | `HudVisibility` to `gui_screen`; the fact that `pause_plugin` reads; `open_start_options`. | 126 to 125 | none | 1217, 17, 18 |
+| 13 | `client_gui`, `gui_screen`, `gui_scene` | `HidesHud` to `gui_screen`; `close_top_screen` into `gui_screen_plugin`; `HudVisibility` and `hud_hidden` to `gui_scene`; the fact that `pause_plugin` reads; `open_start_options`. | 126 to 126; `gui_screen` 15; `gui_scene` 14 to 15 | none | 1217, 17, 18 |
 | 14 | `client_gui`, `client_world`, `client` | Step 11 of RFD 5: the world screens as entities; the central modules end. | 125 to about 121 | none | 20, 21 |
 | 15 | `gui_menu`, `gui_menu_draw`, `client_gui`, `client` | Step 16 of RFD 5, as two crates. 14 files go to `gui_menu`, and `menu_cursor` goes into `menu_plugin`. Five draw files go to `gui_menu_draw`, with the new `menu_draw_plugin` and `menu_draw_systems`. `MenuScreensPlugin` loses the menu draw and orders the message and title draw after `MenuDrawSystems`. `native.rs` adds `MenuDrawPlugin`. The tests move as the section "The tests of the menu cut" says. The step edits one `use` line of `chat.rs`. | 20 files leave `client_gui`; new 15 and 8 | the tree of `gui_menu` holds no `gui_menu_draw` | each later GUI step; 8 to 12 by `native.rs`; 1217 by one line of `chat.rs` |
 | 16 | `client_widget`, `gui_layout`, `client_gui` | Move the layout and `arithmetic`. | 26 to 14; new 13 | the tree of `gui_menu` holds `client_widget` and no `gui_layout` | 15 |
