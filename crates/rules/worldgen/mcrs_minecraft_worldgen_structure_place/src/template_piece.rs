@@ -11,11 +11,11 @@ use mcrs_minecraft_worldgen_feature::template::{
     FrozenTemplate, TemplateManifest, data_markers, transform,
 };
 use mcrs_minecraft_worldgen_structure::piece::{IglooPiece, IglooTemplate, ShipwreckPiece};
-use mcrs_minecraft_worldgen_template_place::CompiledChain;
-use mcrs_minecraft_worldgen_template_place::GeneratedEntity;
+use mcrs_minecraft_worldgen_template_place::{
+    CompiledChain, GeneratedEntity, block_mask, ignore_blocks, place_positional, state,
+};
 use mcrs_voxel::{BlockPos, BoundingBox};
 
-use crate::{block_mask, ignore_blocks, place_positional, state};
 use mcrs_minecraft_block_key::block_keys::Block;
 
 pub fn ignore_structure_and_air(

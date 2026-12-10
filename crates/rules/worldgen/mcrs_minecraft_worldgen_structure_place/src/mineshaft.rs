@@ -12,12 +12,12 @@ use mcrs_minecraft_worldgen_feature::compile::{
 use mcrs_minecraft_worldgen_feature::placer::{BiomeMask, StateMask, WorldGenVolume, WorldStates};
 use mcrs_minecraft_worldgen_structure::MineshaftType;
 use mcrs_minecraft_worldgen_structure::PieceBox;
+use mcrs_minecraft_worldgen_structure::orient::Oriented;
 use mcrs_minecraft_worldgen_structure::piece::{MineshaftKind, MineshaftPiece};
-use mcrs_minecraft_worldgen_template_place::{GeneratedEntity, chest_minecart};
+use mcrs_minecraft_worldgen_template_place::{GeneratedEntity, block_mask, chest_minecart, state};
 use mcrs_voxel::{BlockPos, BoundingBox, ColumnPos};
 
 use crate::canvas::{PieceCanvas, replaceable_by_structures};
-use crate::{Oriented, block_mask, state};
 use mcrs_minecraft_block_key::block_keys::Block;
 
 const MAX_PILLAR_HEIGHT: i32 = 20;
@@ -82,7 +82,7 @@ impl MineshaftBlocks {
             MineshaftType::Mesa => (Block::DarkOakLog, Block::DarkOakPlanks, Block::DarkOakFence),
         };
         let oriented = |block: Block, properties: &[(&str, &str)]| {
-            Oriented::named(world, blocks, block, properties)
+            state(blocks, block, properties).map(|state| Oriented::of(world, state))
         };
         let unstable = mcrs_minecraft_block_key::block_tag_keys::UNSTABLE_BOTTOM_CENTER
             .location()

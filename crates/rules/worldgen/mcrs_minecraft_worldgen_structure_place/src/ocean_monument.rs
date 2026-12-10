@@ -3,13 +3,13 @@ use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_worldgen_feature::compile::{BlockResolver, FeatureCompileError};
 use mcrs_minecraft_worldgen_feature::placer::{StateMask, WorldGenVolume, WorldStates};
+use mcrs_minecraft_worldgen_structure::orient::Oriented;
 use mcrs_minecraft_worldgen_structure::piece::{
     MonumentRoom, MonumentRoomKind, OceanMonumentPiece,
 };
-use mcrs_minecraft_worldgen_template_place::elder_guardian;
+use mcrs_minecraft_worldgen_template_place::{block_mask, elder_guardian, state};
 
 use crate::canvas::{PieceCanvas, replaceable_by_structures};
-use crate::{Oriented, block_mask};
 use mcrs_minecraft_block_key::block_keys::Block;
 
 #[derive(Clone, Debug)]
@@ -31,7 +31,8 @@ impl OceanMonumentBlocks {
         blocks: &impl BlockResolver,
         world: &WorldStates,
     ) -> Result<Self, FeatureCompileError> {
-        let oriented = |block: Block| Oriented::named(world, blocks, block, &[]);
+        let oriented =
+            |block: Block| state(blocks, block, &[]).map(|state| Oriented::of(world, state));
         Ok(OceanMonumentBlocks {
             gray: oriented(Block::Prismarine)?,
             light: oriented(Block::PrismarineBricks)?,

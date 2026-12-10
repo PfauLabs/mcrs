@@ -5,14 +5,13 @@ use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_worldgen_feature::compile::{BlockResolver, FeatureCompileError};
 use mcrs_minecraft_worldgen_feature::placer::{StateMask, WorldGenVolume, WorldStates};
 use mcrs_minecraft_worldgen_structure::PieceBox;
-use mcrs_minecraft_worldgen_structure::orient::{Orientation, world_pos};
+use mcrs_minecraft_worldgen_structure::orient::{Orientation, Oriented, world_pos};
 use mcrs_minecraft_worldgen_structure::piece::DesertPyramidPiece;
 use mcrs_minecraft_worldgen_structure::spawn_condition::{SpawnContext, VariantTables};
-use mcrs_minecraft_worldgen_template_place::{cat, witch};
+use mcrs_minecraft_worldgen_template_place::{cat, state, witch};
 use mcrs_voxel::BlockPos;
 
 use crate::canvas::{ChestStates, PieceCanvas, replaceable_by_structures};
-use crate::{Oriented, state};
 use mcrs_minecraft_block_key::block_keys::Block;
 
 const CELLAR_CENTRE: IVec3 = IVec3::new(16, -4, 13);
@@ -45,9 +44,11 @@ impl DesertPyramidBlocks {
         world: &WorldStates,
         world_seed: i64,
     ) -> Result<Self, FeatureCompileError> {
-        let oriented = |block: Block| Oriented::named(world, blocks, block, &[]);
+        let oriented =
+            |block: Block| state(blocks, block, &[]).map(|state| Oriented::of(world, state));
         let stairs = |facing: &str| {
-            Oriented::named(world, blocks, Block::SandstoneStairs, &[("facing", facing)])
+            state(blocks, Block::SandstoneStairs, &[("facing", facing)])
+                .map(|state| Oriented::of(world, state))
         };
         Ok(DesertPyramidBlocks {
             sandstone: oriented(Block::Sandstone)?,
@@ -554,14 +555,15 @@ impl SwampHutBlocks {
         blocks: &impl BlockResolver,
         world: &WorldStates,
     ) -> Result<Self, FeatureCompileError> {
-        let oriented = |block: Block| Oriented::named(world, blocks, block, &[]);
+        let oriented =
+            |block: Block| state(blocks, block, &[]).map(|state| Oriented::of(world, state));
         let stairs = |facing: &str, shape: &str| {
-            Oriented::named(
-                world,
+            state(
                 blocks,
                 Block::SpruceStairs,
                 &[("facing", facing), ("shape", shape)],
             )
+            .map(|state| Oriented::of(world, state))
         };
         Ok(SwampHutBlocks {
             spruce_planks: oriented(Block::SprucePlanks)?,

@@ -6,12 +6,12 @@ use mcrs_minecraft_worldgen_feature::placer::WorldGenVolume;
 use mcrs_minecraft_worldgen_feature::template::data_markers;
 use mcrs_minecraft_worldgen_structure::frozen::FrozenStructures;
 use mcrs_minecraft_worldgen_structure::piece::EndCityPiece;
-use mcrs_minecraft_worldgen_template_place::CompiledChain;
-use mcrs_minecraft_worldgen_template_place::{GeneratedEntity, elytra_frame, shulker};
+use mcrs_minecraft_worldgen_template_place::{
+    CompiledChain, GeneratedEntity, elytra_frame, ignore_blocks, place_positional, shulker,
+};
 use mcrs_voxel::{BlockPos, BoundingBox};
 
 use crate::template_piece::seed_container_loot;
-use crate::{ignore_blocks, place_positional};
 use mcrs_minecraft_block_key::block_keys::Block;
 
 #[derive(Clone, Debug)]

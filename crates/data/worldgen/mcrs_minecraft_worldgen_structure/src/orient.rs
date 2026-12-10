@@ -1,5 +1,7 @@
 use glam::IVec3;
+use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_core::{Mirror, Rotation};
+use mcrs_minecraft_worldgen_feature::placer::WorldStates;
 use mcrs_voxel::{BlockPos, BoundingBox};
 
 use crate::piece_box::PieceBox;
@@ -67,6 +69,32 @@ impl Orientation {
             Orientation::East => (Mirror::None, Rotation::Clockwise90),
             Orientation::North => (Mirror::None, Rotation::None),
         }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Oriented(pub [VoxelId; 4]);
+
+impl Oriented {
+    pub fn of(world: &WorldStates, state: VoxelId) -> Self {
+        Oriented(Orientation::ALL.map(|orientation| {
+            let (mirror, rotation) = orientation.mirror_rotation();
+            world.rotate_state(world.mirror_state(state, mirror), rotation)
+        }))
+    }
+
+    pub fn get(&self, orientation: Orientation) -> VoxelId {
+        let [south, west, north, east] = self.0;
+        match orientation {
+            Orientation::South => south,
+            Orientation::West => west,
+            Orientation::North => north,
+            Orientation::East => east,
+        }
+    }
+
+    pub fn unoriented(&self) -> VoxelId {
+        self.get(Orientation::North)
     }
 }
 

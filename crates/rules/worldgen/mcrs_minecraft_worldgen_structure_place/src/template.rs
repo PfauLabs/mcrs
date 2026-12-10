@@ -17,11 +17,11 @@ use mcrs_minecraft_worldgen_structure::OceanTemperature;
 use mcrs_minecraft_worldgen_structure::frozen::{FrozenStructures, OceanRuinConfig, StructureId};
 use mcrs_minecraft_worldgen_structure::piece::OceanRuinPiece;
 use mcrs_minecraft_worldgen_structure::spawn_condition::SpawnContext;
-use mcrs_minecraft_worldgen_template_place::{ChainKind, CompiledChain, compile_chain};
-use mcrs_minecraft_worldgen_template_place::{GeneratedEntity, drowned};
+use mcrs_minecraft_worldgen_template_place::{
+    ChainKind, CompiledChain, GeneratedEntity, compile_chain, drowned, place_positional, state,
+};
 use mcrs_voxel::{BlockPos, BoundingBox};
 
-use crate::{place_positional, state};
 use mcrs_minecraft_block_key::block_keys::Block;
 
 const INTEGRITIES: [f32; 4] = [0.9, 0.8, 0.7, 0.5];

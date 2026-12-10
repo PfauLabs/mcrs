@@ -8,12 +8,13 @@ use mcrs_minecraft_worldgen_feature::compile::{BlockResolver, FeatureCompileErro
 use mcrs_minecraft_worldgen_feature::placer::WorldGenVolume;
 use mcrs_minecraft_worldgen_feature::template::{FrozenTemplate, TemplateManifest, data_markers};
 use mcrs_minecraft_worldgen_structure::piece::WoodlandMansionPiece;
-use mcrs_minecraft_worldgen_template_place::CompiledChain;
-use mcrs_minecraft_worldgen_template_place::{GeneratedEntity, allays, evoker, vindicator};
+use mcrs_minecraft_worldgen_template_place::{
+    CompiledChain, GeneratedEntity, allays, evoker, ignore_blocks, place_positional, state,
+    vindicator,
+};
 use mcrs_voxel::{BlockPos, BoundingBox};
 
 use crate::canvas::ChestStates;
-use crate::{ignore_blocks, place_positional, state};
 use mcrs_minecraft_block_key::block_keys::Block;
 
 #[derive(Clone)]

@@ -15,11 +15,11 @@ use mcrs_minecraft_worldgen_feature::template::FrozenTemplate;
 use mcrs_minecraft_worldgen_structure::RuinedPortalSetup;
 use mcrs_minecraft_worldgen_structure::piece::{PortalProperties, RuinedPortalPiece};
 use mcrs_minecraft_worldgen_structure::{PortalPlacement, PortalPlacement::OnOceanFloor};
-use mcrs_minecraft_worldgen_template_place::GeneratedEntity;
-use mcrs_minecraft_worldgen_template_place::{ChainKind, CompiledChain, compile_chain};
+use mcrs_minecraft_worldgen_template_place::{
+    ChainKind, CompiledChain, GeneratedEntity, block_mask, compile_chain, place_positional, state,
+};
 use mcrs_voxel::{BlockPos, BoundingBox};
 
-use crate::{block_mask, place_positional, state};
 use mcrs_minecraft_block_key::block_keys::Block;
 
 const GOLD_GONE: f32 = 0.3;
