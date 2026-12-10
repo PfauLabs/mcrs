@@ -1,3 +1,5 @@
+use crate::fault::{Checked, Fault, OrFault};
+
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::io::Cursor;
 use std::sync::{Arc, LazyLock};
@@ -106,7 +108,7 @@ fn read_vec3(r: &mut bytes::Bytes) -> [i32; 3] {
     [r.get_i32_le(), r.get_i32_le(), r.get_i32_le()]
 }
 
-fn read_placement(r: &mut bytes::Bytes) -> DumpPlacement {
+fn read_placement(r: &mut bytes::Bytes) -> Checked<DumpPlacement> {
     let floor = r.get_u8();
     let seed = r.get_i64_le();
     let template_drawn = dump_string(r);
@@ -123,20 +125,19 @@ fn read_placement(r: &mut bytes::Bytes) -> DumpPlacement {
             })
             .collect()
     });
-    let entities = (0..r.get_u32_le())
-        .map(|_| {
-            let pos = read_vec3(r);
-            let type_id = dump_string(r);
-            let len = r.get_u32_le() as usize;
-            let bytes = r.copy_to_bytes(len);
-            let nbt = Nbt::read(&mut NbtReadHelper::new(Cursor::new(&bytes[..])))
-                .unwrap_or_else(|e| panic!("block entity at {pos:?}: {e}"))
-                .root_tag;
-            DumpEntity { pos, type_id, nbt }
-        })
-        .collect();
+    let mut entities = Vec::new();
+    for _ in 0..r.get_u32_le() {
+        let pos = read_vec3(r);
+        let type_id = dump_string(r);
+        let len = r.get_u32_le() as usize;
+        let bytes = r.copy_to_bytes(len);
+        let nbt = Nbt::read(&mut NbtReadHelper::new(Cursor::new(&bytes[..])))
+            .map_err(|error| Fault::new(format!("block entity at {pos:?}: {error}")))?
+            .root_tag;
+        entities.push(DumpEntity { pos, type_id, nbt });
+    }
     let rng = [r.get_i64_le(), r.get_i64_le()];
-    DumpPlacement {
+    Ok(DumpPlacement {
         floor,
         seed,
         template_drawn,
@@ -148,10 +149,10 @@ fn read_placement(r: &mut bytes::Bytes) -> DumpPlacement {
         full,
         entities,
         rng,
-    }
+    })
 }
 
-fn read_dump() -> Dump {
+fn read_dump() -> Checked<Dump> {
     let source = fixture("template_placement");
     let mut r = bytes::Bytes::from(source.dump(MAGIC));
     let types = (0..r.get_u32_le()).map(|_| dump_string(&mut r)).collect();
@@ -163,99 +164,104 @@ fn read_dump() -> Dump {
         .map(|_| std::array::from_fn(|_| r.get_u32_le()))
         .collect();
     let palette = (0..r.get_u32_le()).map(|_| dump_string(&mut r)).collect();
-    let cases = (0..r.get_u32_le())
-        .map(|_| {
-            let kind = r.get_u8();
-            let template_key = dump_string(&mut r);
-            let processors_key = dump_string(&mut r);
-            let projection = r.get_u8();
-            let legacy = r.get_u8();
-            let rotation = r.get_u8();
-            let liquid = r.get_u8();
-            let mirror = r.get_u8();
-            let pivot = read_vec3(&mut r);
-            let position = read_vec3(&mut r);
-            let reference = read_vec3(&mut r);
-            let clip = (r.get_u8() == 1).then(|| {
-                let min = read_vec3(&mut r);
-                let max = read_vec3(&mut r);
-                BoundingBox {
-                    min: IVec3::from_array(min).into(),
-                    max: IVec3::from_array(max).into(),
-                }
-            });
-            let placements = (0..r.get_u32_le())
-                .map(|_| read_placement(&mut r))
-                .collect();
-            DumpCase {
-                kind,
-                key: (template_key, processors_key, projection, legacy),
-                rotation,
-                liquid,
-                mirror,
-                pivot,
-                position,
-                reference,
-                clip,
-                placements,
+    let mut cases = Vec::new();
+    for _ in 0..r.get_u32_le() {
+        let kind = r.get_u8();
+        let template_key = dump_string(&mut r);
+        let processors_key = dump_string(&mut r);
+        let projection = r.get_u8();
+        let legacy = r.get_u8();
+        let rotation = r.get_u8();
+        let liquid = r.get_u8();
+        let mirror = r.get_u8();
+        let pivot = read_vec3(&mut r);
+        let position = read_vec3(&mut r);
+        let reference = read_vec3(&mut r);
+        let clip = (r.get_u8() == 1).then(|| {
+            let min = read_vec3(&mut r);
+            let max = read_vec3(&mut r);
+            BoundingBox {
+                min: IVec3::from_array(min).into(),
+                max: IVec3::from_array(max).into(),
             }
-        })
-        .collect();
+        });
+        let mut placements = Vec::new();
+        for _ in 0..r.get_u32_le() {
+            placements.push(read_placement(&mut r)?);
+        }
+        cases.push(DumpCase {
+            kind,
+            key: (template_key, processors_key, projection, legacy),
+            rotation,
+            liquid,
+            mirror,
+            pivot,
+            position,
+            reference,
+            clip,
+            placements,
+        });
+    }
     assert!(!r.has_remaining(), "trailing bytes in {}", source.name());
-    Dump {
+    Ok(Dump {
         types,
         blocks,
         rotation_palette,
         rotations,
         palette,
         cases,
-    }
+    })
 }
 
-pub(crate) fn block_entity_types() -> BTreeMap<&'static str, &'static str> {
-    dump()
+pub(crate) fn block_entity_types() -> Checked<BTreeMap<&'static str, &'static str>> {
+    Ok(dump()?
         .blocks
         .iter()
         .map(|(block, kind, _)| (block.as_str(), kind.as_str()))
-        .collect()
+        .collect())
 }
 
-pub(crate) fn dump() -> &'static Dump {
-    static DUMP: LazyLock<Dump> = LazyLock::new(read_dump);
-    &DUMP
+pub(crate) fn dump() -> Checked<&'static Dump> {
+    static DUMP: LazyLock<Checked<Dump>> = LazyLock::new(read_dump);
+    DUMP.as_ref()
+        .map_err(|fault| Fault::new(format!("{fault:?}")))
 }
 
-pub(crate) fn program() -> &'static FeatureProgram {
-    static PROGRAM: LazyLock<FeatureProgram> = LazyLock::new(|| {
-        build_program_with(
+fn palette_name(index: u32) -> &'static str {
+    dump()
+        .ok()
+        .and_then(|dump| dump.palette.get(index as usize))
+        .map_or("an unknown state", String::as_str)
+}
+
+pub(crate) fn program() -> Checked<&'static FeatureProgram> {
+    static PROGRAM: LazyLock<Checked<FeatureProgram>> = LazyLock::new(|| {
+        Ok(build_program_with(
             &one_step(vec![], BIOME),
             corpus_features(),
-            &biome_registry(&[BIOME]).unwrap(),
+            &biome_registry(&[BIOME])?,
             WORLD_SEED,
             Some(&**frozen_shared()),
-        )
+        ))
     });
-    &PROGRAM
+    PROGRAM
+        .as_ref()
+        .map_err(|fault| Fault::new(format!("{fault:?}")))
 }
 
 pub(crate) fn state_named(id: VoxelId) -> String {
-    format!("{}#{}", block_name(id), id.0)
+    format!("{}#{}", block_name(id).unwrap_or("an unknown block"), id.0)
 }
 
-fn block_name(id: VoxelId) -> &'static str {
-    corpus()
-        .owner(corpus_state_of(id).unwrap())
-        .unwrap()
-        .identifier
-        .as_str()
+fn block_name(id: VoxelId) -> Option<&'static str> {
+    Some(corpus().owner(corpus_state_of(id)?)?.identifier.as_str())
 }
 
 fn id_of(entity: &GeneratedBlockEntity) -> String {
     to_nbt_compound(entity)
-        .unwrap()
-        .get_string("id")
-        .unwrap()
-        .to_owned()
+        .ok()
+        .and_then(|compound| compound.get_string("id").map(str::to_owned))
+        .unwrap_or_else(|| "an unnamed block entity".to_owned())
 }
 
 pub(crate) fn canonical(compound: &NbtCompound) -> NbtCompound {
@@ -295,63 +301,72 @@ pub(crate) fn fnv(entries: &[([i32; 3], u32)]) -> u64 {
 }
 
 pub(crate) fn written(writes: &[(BlockPos, VoxelId)]) -> Vec<(BlockPos, VoxelId)> {
-    let mut slot: HashMap<BlockPos, usize> = HashMap::new();
-    let mut out: Vec<(BlockPos, VoxelId)> = Vec::new();
+    let mut last: HashMap<BlockPos, VoxelId> = HashMap::new();
+    let mut order: Vec<BlockPos> = Vec::new();
     for &(pos, state) in writes {
-        if let Some(&at) = slot.get(&pos) {
-            out[at].1 = state;
-        } else {
-            slot.insert(pos, out.len());
-            out.push((pos, state));
+        if last.insert(pos, state).is_none() {
+            order.push(pos);
         }
     }
-    out
+    order
+        .into_iter()
+        .filter_map(|pos| last.get(&pos).map(|state| (pos, *state)))
+        .collect()
 }
 
-fn palette_index() -> &'static HashMap<VoxelId, u32> {
-    static INDEX: LazyLock<HashMap<VoxelId, u32>> = LazyLock::new(|| {
-        dump()
+fn palette_index() -> Checked<&'static HashMap<VoxelId, u32>> {
+    static INDEX: LazyLock<Checked<HashMap<VoxelId, u32>>> = LazyLock::new(|| {
+        Ok(dump()?
             .palette
             .iter()
             .enumerate()
             .map(|(index, text)| (resolve(&parse_state(text)), index as u32))
-            .collect()
+            .collect())
     });
-    &INDEX
+    INDEX
+        .as_ref()
+        .map_err(|fault| Fault::new(format!("{fault:?}")))
 }
 
-pub(crate) fn region(min: BlockPos, max: BlockPos, floor: u8) -> BoxRegion {
+pub(crate) fn region(min: BlockPos, max: BlockPos, floor: u8) -> Checked<BoxRegion> {
     let world = WorldStates::clone(
         mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::world_states(),
     );
     let air = world.air_states.clone();
     let fluid = world.any_fluid.clone();
-    let state = |block: &str| VoxelId::from(corpus().default_state(block).unwrap().number());
+    let state = |block: &str| -> Checked<VoxelId> {
+        let default = corpus()
+            .default_state(block)
+            .or_fault(format!("the corpus holds {block}"))?;
+        Ok(VoxelId::from(default.number()))
+    };
     let region = BoxRegion::new(min, max, world.air);
     let mut region = match floor {
-        0 => region.floor(63, state("minecraft:dirt")),
+        0 => region.floor(63, state("minecraft:dirt")?),
         1 => region
-            .floor(63, state("minecraft:water"))
-            .floor(60, state("minecraft:stone")),
+            .floor(63, state("minecraft:water")?)
+            .floor(60, state("minecraft:stone")?),
         _ => region
-            .floor(63, state("minecraft:lava"))
-            .floor(60, state("minecraft:stone")),
+            .floor(63, state("minecraft:lava")?)
+            .floor(60, state("minecraft:stone")?),
     };
     region.world = world;
-    region.with_height(move |blocks: &BoxVolume, kind: HeightmapName, x, z| {
-        let sees_through_fluid = matches!(
-            kind,
-            HeightmapName::OceanFloorWg | HeightmapName::OceanFloor
-        );
-        let (min, max) = (blocks.bounds().min, blocks.bounds().max);
-        (min.y..=max.y)
-            .rev()
-            .find(|&y| {
-                let state = blocks.voxel(BlockPos::new(x, y, z)).number() as usize;
-                !air.contains(state) && !(sees_through_fluid && fluid.contains(state))
-            })
-            .map_or(min.y, |y| y + 1)
-    })
+    Ok(
+        region.with_height(move |blocks: &BoxVolume, kind: HeightmapName, x, z| {
+            let sees_through_fluid = matches!(
+                kind,
+                HeightmapName::OceanFloorWg | HeightmapName::OceanFloor
+            );
+            let (min, max) = (blocks.bounds().min, blocks.bounds().max);
+            (min.y..=max.y)
+                .rev()
+                .find(|&y| {
+                    let state = blocks.voxel(BlockPos::new(x, y, z)).number() as usize;
+                    !air.contains(state) && !(sees_through_fluid && fluid.contains(state))
+                })
+                .map_or(min.y, |y| y + 1)
+        }),
+    )
 }
 
 struct Outcome {
@@ -382,7 +397,14 @@ fn entity_fault(label: &str, expected: &DumpPlacement, got: &Outcome) -> Option<
         ));
     }
     for (theirs, mine) in expected.entities.iter().zip(&ours) {
-        let encoded = to_nbt_compound(mine).unwrap_or_else(|e| panic!("{label}: {e}"));
+        let encoded = match to_nbt_compound(mine) {
+            Ok(encoded) => encoded,
+            Err(error) => {
+                return Some(format!(
+                    "block entity of {label} does not serialise: {error}"
+                ));
+            }
+        };
         if encoded.get_string("id") != Some(theirs.type_id.as_str())
             || mine.position().to_array() != theirs.pos
         {
@@ -415,7 +437,10 @@ fn compare(label: &str, expected: &DumpPlacement, got: &Outcome) -> Vec<String> 
         );
     }
     let written = written(&got.writes);
-    let palette = palette_index();
+    let palette = match palette_index() {
+        Ok(palette) => palette,
+        Err(fault) => return vec![format!("{label}: {fault:?}")],
+    };
     let mut entries = Vec::with_capacity(written.len());
     let mut unknown = Vec::new();
     for (pos, state) in &written {
@@ -424,13 +449,12 @@ fn compare(label: &str, expected: &DumpPlacement, got: &Outcome) -> Vec<String> 
             None => unknown.push(format!("{} at {:?}", state_named(*state), pos.to_array())),
         }
     }
-    if !unknown.is_empty() {
+    if let Some(first) = unknown.first() {
         fault(
             &mut faults,
             format!(
-                "{} states outside the oracle's palette, first {}",
-                unknown.len(),
-                unknown[0]
+                "{} states outside the oracle's palette, first {first}",
+                unknown.len()
             ),
         );
     }
@@ -451,9 +475,9 @@ fn compare(label: &str, expected: &DumpPlacement, got: &Outcome) -> Vec<String> 
                 &mut faults,
                 format!(
                     "entry {at}: want {} at {:?}, got {} at {:?}",
-                    dump().palette[want.1 as usize],
+                    palette_name(want.1),
                     want.0,
-                    dump().palette[got.1 as usize],
+                    palette_name(got.1),
                     got.0
                 ),
             );
@@ -479,69 +503,72 @@ fn compare(label: &str, expected: &DumpPlacement, got: &Outcome) -> Vec<String> 
 
 fn element_key(
     frozen: &mcrs_minecraft_worldgen_structure::frozen::FrozenStructures,
-) -> Vec<(CaseKey, ElementId)> {
+) -> Checked<Vec<(CaseKey, ElementId)>> {
     let template_named: BTreeMap<u32, &ResourceLocationBuf> = frozen
         .template_ids
         .iter()
         .map(|(id, template)| (template.0, id))
         .collect();
-    frozen
-        .elements
-        .iter()
-        .enumerate()
-        .filter_map(|(index, element)| {
-            let FrozenElement::Single {
-                template,
-                legacy,
+    let mut keys = Vec::new();
+    for (index, element) in frozen.elements.iter().enumerate() {
+        let FrozenElement::Single {
+            template,
+            legacy,
+            processors,
+            projection,
+            ..
+        } = element
+        else {
+            continue;
+        };
+        let processors = match processors {
+            Holder::Reference(id) => format!("ref:{id}"),
+            Holder::Inline(list) => {
+                assert!(
+                    processor_list(list).is_empty(),
+                    "element {index}: a non-empty inline processor list"
+                );
+                "inline".to_owned()
+            }
+        };
+        let template_name = template_named
+            .get(&template.0)
+            .or_fault(format!("element {index}: a template without an id"))?;
+        keys.push((
+            (
+                template_name.to_string(),
                 processors,
-                projection,
-                ..
-            } = element
-            else {
-                return None;
-            };
-            let processors = match processors {
-                Holder::Reference(id) => format!("ref:{id}"),
-                Holder::Inline(list) => {
-                    assert!(
-                        processor_list(list).is_empty(),
-                        "element {index}: a non-empty inline processor list"
-                    );
-                    "inline".to_owned()
-                }
-            };
-            Some((
-                (
-                    template_named[&template.0].to_string(),
-                    processors,
-                    *projection as u8,
-                    u8::from(*legacy),
-                ),
-                ElementId(index as u32),
-            ))
-        })
-        .collect()
+                *projection as u8,
+                u8::from(*legacy),
+            ),
+            ElementId(index as u32),
+        ));
+    }
+    Ok(keys)
 }
 
 fn assert_same_keys(kind: &str, ours: &BTreeSet<CaseKey>, theirs: &BTreeSet<CaseKey>) {
     let missing: Vec<_> = theirs.difference(ours).collect();
     let extra: Vec<_> = ours.difference(theirs).collect();
+    let missing_head: Vec<_> = missing.iter().take(5).collect();
+    let extra_head: Vec<_> = extra.iter().take(5).collect();
     assert!(
         missing.is_empty() && extra.is_empty(),
         "{kind} cases: {} only in the fixture ({:?}), {} only here ({:?})",
         missing.len(),
-        &missing[..missing.len().min(5)],
+        missing_head,
         extra.len(),
-        &extra[..extra.len().min(5)]
+        extra_head
     );
 }
 
 fn report(faults: &[String], placements: usize) {
+    let head: Vec<&str> = faults.iter().take(20).map(String::as_str).collect();
     assert!(
         faults.is_empty(),
         "{} of {placements} placements differ; the first 20:\n{}",
         faults.len(),
-        faults[..faults.len().min(20)].join("\n")
+        head.join("\n")
     );
 }
 
@@ -592,7 +619,7 @@ fn feature_key(feature: &Feature) -> Option<CaseKey> {
     Some((templates, processors, 0, 0))
 }
 
-pub(crate) fn feature_program(node: &Feature) -> FeatureProgram {
+pub(crate) fn feature_program(node: &Feature) -> Checked<FeatureProgram> {
     let tables = one_step(
         vec![Arc::new(CompiledPlacedFeature {
             id: None,
@@ -603,56 +630,68 @@ pub(crate) fn feature_program(node: &Feature) -> FeatureProgram {
         })],
         BIOME,
     );
-    build_program_with(
+    Ok(build_program_with(
         &tables,
         corpus_features(),
-        &biome_registry(&[BIOME]).unwrap(),
+        &biome_registry(&[BIOME])?,
         WORLD_SEED,
         None,
-    )
+    ))
 }
 
-fn portal_processors(key: &str) -> Vec<StructureProcessor> {
+fn portal_processors(key: &str) -> Checked<Vec<StructureProcessor>> {
     let fields: BTreeMap<&str, &str> = key
         .strip_prefix("portal:")
-        .unwrap()
+        .or_fault(format!("{key} is a portal key"))?
         .split(',')
         .map(|field| field.split_once('=').unwrap_or(("placement", field)))
         .collect();
-    let flag = |name: &str| fields[name] == "true";
-    let (cold, air_pocket, blackstone) = (flag("cold"), flag("air_pocket"), flag("blackstone"));
-    let mossiness: f32 = fields["mossiness"].parse().unwrap();
-    let state = |name: &str| BlockState::minecraft(name).unwrap();
-    let replace = |source: &str, probability: Option<f32>, target: &str| ProcessorRule {
-        input_predicate: match probability {
-            Some(probability) => RuleTest::RandomBlockMatch {
-                block: ResourceLocationBuf::minecraft(source).unwrap(),
-                probability,
-            },
-            None => RuleTest::BlockMatch {
-                block: ResourceLocationBuf::minecraft(source).unwrap(),
-            },
-        },
-        location_predicate: RuleTest::AlwaysTrue,
-        position_predicate: None,
-        output_state: state(target),
-        block_entity_modifier: None,
+    let field = |name: &str| -> Checked<&str> {
+        fields
+            .get(name)
+            .copied()
+            .or_fault(format!("{key} names {name}"))
     };
-    let lava = if fields["placement"] == "on_ocean_floor" {
-        replace("lava", None, "magma_block")
+    let flag = |name: &str| -> Checked<bool> { Ok(field(name)? == "true") };
+    let (cold, air_pocket, blackstone) = (flag("cold")?, flag("air_pocket")?, flag("blackstone")?);
+    let mossiness: f32 = field("mossiness")?.parse()?;
+    let state = |name: &str| -> Checked<_> { Ok(BlockState::minecraft(name)?) };
+    let block = |source: &str| -> Checked<ResourceLocationBuf> {
+        Ok(ResourceLocationBuf::minecraft(source)?)
+    };
+    let replace =
+        |source: &str, probability: Option<f32>, target: &str| -> Checked<ProcessorRule> {
+            Ok(ProcessorRule {
+                input_predicate: match probability {
+                    Some(probability) => RuleTest::RandomBlockMatch {
+                        block: block(source)?,
+                        probability,
+                    },
+                    None => RuleTest::BlockMatch {
+                        block: block(source)?,
+                    },
+                },
+                location_predicate: RuleTest::AlwaysTrue,
+                position_predicate: None,
+                output_state: state(target)?,
+                block_entity_modifier: None,
+            })
+        };
+    let lava = if field("placement")? == "on_ocean_floor" {
+        replace("lava", None, "magma_block")?
     } else if cold {
-        replace("lava", None, "netherrack")
+        replace("lava", None, "netherrack")?
     } else {
-        replace("lava", Some(0.2), "magma_block")
+        replace("lava", Some(0.2), "magma_block")?
     };
-    let mut rules = vec![replace("gold_block", Some(0.3), "air"), lava];
+    let mut rules = vec![replace("gold_block", Some(0.3), "air")?, lava];
     if !cold {
-        rules.push(replace("netherrack", Some(0.07), "magma_block"));
+        rules.push(replace("netherrack", Some(0.07), "magma_block")?);
     }
     let ignored = if air_pocket {
-        vec![state("structure_block")]
+        vec![state("structure_block")?]
     } else {
-        vec![state("air"), state("structure_block")]
+        vec![state("air")?, state("structure_block")?]
     };
     let mut list = vec![
         StructureProcessor::BlockIgnore { blocks: ignored },
@@ -670,27 +709,28 @@ fn portal_processors(key: &str) -> Vec<StructureProcessor> {
     if blackstone {
         list.push(StructureProcessor::BlackstoneReplace);
     }
-    list
+    Ok(list)
 }
 
 mod exhaustive {
     use super::*;
 
     #[test]
-    fn the_block_entity_type_order_is_the_registry_s() {
+    fn the_block_entity_type_order_is_the_registry_s() -> Checked {
         assert_eq!(
             BlockEntityType::ENTRIES
                 .iter()
                 .map(ToString::to_string)
                 .collect::<Vec<_>>(),
-            dump().types
+            dump()?.types
         );
+        Ok(())
     }
 
     #[test]
-    fn the_loot_seeded_kinds_and_every_template_block_entity_id_are_pinned() {
-        let dump = dump();
-        let type_of = block_entity_types();
+    fn the_loot_seeded_kinds_and_every_template_block_entity_id_are_pinned() -> Checked {
+        let dump = dump()?;
+        let type_of = block_entity_types()?;
         let mut seeded: BTreeSet<&str> = BTreeSet::new();
         for (_, kind, loot_seeded) in &dump.blocks {
             if *loot_seeded {
@@ -724,7 +764,7 @@ mod exhaustive {
         for template in &frozen.templates {
             for block in template.palettes.iter().flat_map(|palette| palette.iter()) {
                 let Some(nbt) = &block.nbt else { continue };
-                let block_id = block_name(block.state);
+                let block_id = block_name(block.state).or_fault("a template block has an owner")?;
                 assert_eq!(
                     nbt.get_string("id"),
                     type_of.get(block_id).copied(),
@@ -735,11 +775,12 @@ mod exhaustive {
             }
         }
         assert!(checked > 1000, "only {checked} block entities checked");
+        Ok(())
     }
 
     #[test]
-    fn every_block_state_rotates_and_mirrors_as_the_reference_does() {
-        let dump = dump();
+    fn every_block_state_rotates_and_mirrors_as_the_reference_does() -> Checked {
+        let dump = dump()?;
         let mut resolved: HashMap<&str, VoxelId> = HashMap::new();
         let mut resolve_text = |text: &'static str| {
             *resolved
@@ -799,15 +840,16 @@ mod exhaustive {
             mismatches.len(),
             mismatches[..mismatches.len().min(20)].join("\n")
         );
+        Ok(())
     }
 
     #[test]
-    fn every_pool_element_places_as_the_reference_does() {
-        let dump = dump();
-        let program = program();
+    fn every_pool_element_places_as_the_reference_does() -> Checked {
+        let dump = dump()?;
+        let program = program()?;
         let frozen = frozen_shared();
         let mut by_key: BTreeMap<CaseKey, ElementId> = BTreeMap::new();
-        for (key, element) in element_key(frozen) {
+        for (key, element) in element_key(frozen)? {
             by_key.entry(key).or_insert(element);
         }
         let fixture_keys: BTreeSet<CaseKey> = dump
@@ -837,7 +879,7 @@ mod exhaustive {
                     BlockPos::new(-48, -64, -48),
                     BlockPos::new(63, 319, 63),
                     placement.floor,
-                );
+                )?;
                 let mut run = program.run(RunScratch::default());
                 let mut rng = WorldgenRandom::new(placement.seed as u64);
                 let placed = place_element(
@@ -863,11 +905,12 @@ mod exhaustive {
             }
         }
         report(&faults, placements);
+        Ok(())
     }
 
     #[test]
-    fn every_template_feature_places_as_the_reference_does() {
-        let dump = dump();
+    fn every_template_feature_places_as_the_reference_does() -> Checked {
+        let dump = dump()?;
         let mut nodes: BTreeMap<CaseKey, Feature> = BTreeMap::new();
         for feature in corpus_features().features.values() {
             mcrs_minecraft_worldgen_generator_fixtures::feature_programs::for_each_feature(
@@ -890,7 +933,7 @@ mod exhaustive {
         let mut faults = Vec::new();
         let mut placements = 0;
         for case in dump.cases.iter().filter(|case| case.kind == 1) {
-            let program = feature_program(&nodes[&case.key]);
+            let program = feature_program(&nodes[&case.key])?;
             let generator = program
                 .generator_at(0, 0)
                 .unwrap_or_else(|| panic!("{:?} compiled to no generator", case.key));
@@ -910,7 +953,7 @@ mod exhaustive {
                     BlockPos::new(-16, -64, -16),
                     BlockPos::new(31, 319, 31),
                     placement.floor,
-                );
+                )?;
                 let mut run = program.run(RunScratch::default());
                 let mut rng = WorldgenRandom::new(placement.seed as u64);
                 let placed = generator.place(
@@ -931,11 +974,12 @@ mod exhaustive {
             }
         }
         report(&faults, placements);
+        Ok(())
     }
 
     #[test]
-    fn every_ruined_portal_chain_places_as_the_reference_does() {
-        let dump = dump();
+    fn every_ruined_portal_chain_places_as_the_reference_does() -> Checked {
+        let dump = dump()?;
         let registries = biome_registry(&[BIOME]).unwrap();
         let resolver = mcrs_minecraft_worldgen_generator::resolver::Resolver::new(
             &blocks().0,
@@ -958,7 +1002,7 @@ mod exhaustive {
                 .entry(case.key.0.as_str())
                 .or_insert_with(|| freeze(&case.key.0).1);
             let chain = compile_chain(
-                &portal_processors(&case.key.1),
+                &portal_processors(&case.key.1)?,
                 ChainKind::Feature,
                 &resolver,
                 WORLD_SEED,
@@ -979,7 +1023,7 @@ mod exhaustive {
                     BlockPos::new(-48, -64, -48),
                     BlockPos::new(63, 319, 63),
                     placement.floor,
-                );
+                )?;
                 let mut rng = WorldgenRandom::new(placement.seed as u64);
                 let placed = place_template(
                     &Placement {
@@ -1011,5 +1055,6 @@ mod exhaustive {
             }
         }
         report(&faults, placements);
+        Ok(())
     }
 }

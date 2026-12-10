@@ -1,3 +1,5 @@
+use crate::fault::Checked;
+
 use super::template_parity::block_entity_types;
 use super::template_parity::feature_program;
 use super::template_parity::region;
@@ -12,11 +14,11 @@ mod exhaustive {
     use super::*;
 
     #[test]
-    fn a_fossil_with_too_many_empty_corners_places_nothing() {
+    fn a_fossil_with_too_many_empty_corners_places_nothing() -> Checked {
         let node = &corpus_features().features[&rl!("minecraft:fossil_coal").to_buf()];
-        let program = feature_program(node);
+        let program = feature_program(node)?;
         let generator = program.generator_at(0, 0).expect("a fossil compiles");
-        let mut region = region(BlockPos::new(-16, 60, -16), BlockPos::new(31, 99, 31), 0);
+        let mut region = region(BlockPos::new(-16, 60, -16), BlockPos::new(31, 99, 31), 0)?;
         let mut run = program.run(RunScratch::default());
         let mut rng = WorldgenRandom::new(7);
         let placed = generator.place(
@@ -33,13 +35,15 @@ mod exhaustive {
             expected.next_i32_bound(bound);
         }
         assert_eq!(rng.next_i64(), expected.next_i64());
+        Ok(())
     }
 
     #[test]
-    fn suspicious_sand_and_gravel_hold_a_brushable_block_entity() {
-        let type_of = block_entity_types();
+    fn suspicious_sand_and_gravel_hold_a_brushable_block_entity() -> Checked {
+        let type_of = block_entity_types()?;
         for sand in ["minecraft:suspicious_sand", "minecraft:suspicious_gravel"] {
             assert_eq!(type_of[sand], "minecraft:brushable_block");
         }
+        Ok(())
     }
 }

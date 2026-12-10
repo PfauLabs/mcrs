@@ -1,3 +1,5 @@
+use crate::fault::{Checked, Fault, OrFault};
+
 use mcrs_minecraft_resource::ResourceLocationBuf;
 
 use mcrs_minecraft_worldgen_fixtures::registry;
@@ -51,21 +53,27 @@ fn corpus_tables() -> (FeatureTables, &'static LoadedFeatures) {
     (one_step(step, BIOME), corpus)
 }
 
-fn corpus_program() -> &'static (FeatureTables, FeatureProgram) {
-    static PROGRAM: LazyLock<(FeatureTables, FeatureProgram)> = LazyLock::new(|| {
+fn corpus_program() -> Checked<&'static (FeatureTables, FeatureProgram)> {
+    static PROGRAM: LazyLock<Checked<(FeatureTables, FeatureProgram)>> = LazyLock::new(|| {
         let (tables, corpus) = corpus_tables();
-        let program = build_program(&tables, corpus, &biome_registry(&[BIOME]).unwrap(), 0);
-        (tables, program)
+        let program = build_program(&tables, corpus, &biome_registry(&[BIOME])?, 0);
+        Ok((tables, program))
     });
-    &PROGRAM
+    PROGRAM
+        .as_ref()
+        .map_err(|fault| Fault::new(format!("{fault:?}")))
 }
 
 fn generator_of<'a>(
     tables: &FeatureTables,
     program: &'a FeatureProgram,
     name: &str,
-) -> Option<&'a Generator> {
-    let index = tables.features.steps[0]
+) -> Checked<Option<&'a Generator>> {
+    let index = tables
+        .features
+        .steps
+        .first()
+        .or_fault("the corpus has a step")?
         .iter()
         .position(|entry| {
             entry
@@ -73,40 +81,45 @@ fn generator_of<'a>(
                 .as_ref()
                 .is_some_and(|entry| entry.as_str() == name)
         })
-        .unwrap_or_else(|| panic!("the corpus declares {name}"));
-    program.generator_at(0, index)
+        .or_fault(format!("the corpus declares {name}"))?;
+    Ok(program.generator_at(0, index))
 }
 
-fn runnable() -> BTreeSet<ResourceLocationBuf> {
-    let (tables, program) = corpus_program();
-    tables.features.steps[0]
-        .iter()
-        .enumerate()
-        .filter(|(index, _)| {
-            program
-                .generator_at(0, *index)
-                .is_some_and(Generator::places_something)
-        })
-        .map(|(_, entry)| entry.id.clone().expect("every corpus entry is named"))
-        .collect()
+fn runnable() -> Checked<BTreeSet<ResourceLocationBuf>> {
+    let (tables, program) = corpus_program()?;
+    let step = tables
+        .features
+        .steps
+        .first()
+        .or_fault("the corpus has a step")?;
+    let mut named = BTreeSet::new();
+    for (index, entry) in step.iter().enumerate() {
+        if program
+            .generator_at(0, index)
+            .is_some_and(Generator::places_something)
+        {
+            named.insert(entry.id.clone().or_fault("every corpus entry is named")?);
+        }
+    }
+    Ok(named)
 }
 
 #[test]
-fn every_feature_and_every_feature_type_of_the_corpus_has_a_generator() {
-    the_census_of_what_still_places_nothing();
-    every_feature_type_the_corpus_uses_compiles_to_a_generator();
+fn every_feature_and_every_feature_type_of_the_corpus_has_a_generator() -> Checked {
+    the_census_of_what_still_places_nothing()?;
+    every_feature_type_the_corpus_uses_compiles_to_a_generator()
 }
 
 #[test]
-fn the_corpus_features_compile_to_their_shapes() {
-    the_tree_selectors_reach_their_fallen_entry();
-    a_simple_random_selector_compiles_to_equal_weights();
-    a_pale_oak_runs_its_moss_patch();
-    the_pale_garden_carpet_compiles_to_a_shape_table();
+fn the_corpus_features_compile_to_their_shapes() -> Checked {
+    the_tree_selectors_reach_their_fallen_entry()?;
+    a_simple_random_selector_compiles_to_equal_weights()?;
+    a_pale_oak_runs_its_moss_patch()?;
+    the_pale_garden_carpet_compiles_to_a_shape_table()
 }
 
-fn the_census_of_what_still_places_nothing() {
-    let runnable = runnable();
+fn the_census_of_what_still_places_nothing() -> Checked {
+    let runnable = runnable()?;
     let features: BTreeMap<ResourceLocationBuf, Feature> = registry("feature");
     let missing: BTreeSet<&str> = features
         .keys()
@@ -118,44 +131,47 @@ fn the_census_of_what_still_places_nothing() {
         missing, expected,
         "the set of features with no generator moved"
     );
+    Ok(())
 }
 
-fn the_tree_selectors_reach_their_fallen_entry() {
-    let (tables, program) = corpus_program();
+fn the_tree_selectors_reach_their_fallen_entry() -> Checked {
+    let (tables, program) = corpus_program()?;
 
     fn has_fallen(nested: &Nested) -> bool {
         matches!(nested.generator, Some(Generator::FallenTree(_)))
     }
 
     let Some(Generator::RandomSelector { features, default }) =
-        generator_of(tables, program, "minecraft:trees_plains")
+        generator_of(tables, program, "minecraft:trees_plains")?
     else {
-        panic!("trees_plains is a random_selector");
+        return Err(Fault::new("trees_plains is a random_selector"));
     };
     assert!(
         features.iter().any(|(_, nested)| has_fallen(nested)) || has_fallen(default),
         "no entry of trees_plains reaches fallen_oak_tree"
     );
+    Ok(())
 }
 
-fn a_simple_random_selector_compiles_to_equal_weights() {
-    let (tables, program) = corpus_program();
+fn a_simple_random_selector_compiles_to_equal_weights() -> Checked {
+    let (tables, program) = corpus_program()?;
     let Some(Generator::WeightedRandomSelector(features)) =
-        generator_of(tables, program, "minecraft:forest_flowers")
+        generator_of(tables, program, "minecraft:forest_flowers")?
     else {
-        panic!("forest_flowers is a simple_random_selector");
+        return Err(Fault::new("forest_flowers is a simple_random_selector"));
     };
     assert!(features.iter().all(|(weight, _)| *weight == 1));
+    Ok(())
 }
 
-fn a_pale_oak_runs_its_moss_patch() {
-    let (tables, program) = corpus_program();
+fn a_pale_oak_runs_its_moss_patch() -> Checked {
+    let (tables, program) = corpus_program()?;
     assert!(
         program.run(RunScratch::default()).moss_patch.is_some(),
         "the decorator has no patch to run"
     );
-    let Some(Generator::Tree(tree)) = generator_of(tables, program, "minecraft:pale_oak") else {
-        panic!("pale_oak is a tree");
+    let Some(Generator::Tree(tree)) = generator_of(tables, program, "minecraft:pale_oak")? else {
+        return Err(Fault::new("pale_oak is a tree"));
     };
     assert!(
         tree.decorators.iter().any(|decorator| matches!(
@@ -164,6 +180,7 @@ fn a_pale_oak_runs_its_moss_patch() {
         )),
         "pale_oak lost its pale moss decorator"
     );
+    Ok(())
 }
 
 fn corpus_feature_types() -> BTreeMap<&'static str, Vec<Feature>> {
@@ -189,7 +206,7 @@ fn corpus_feature_types() -> BTreeMap<&'static str, Vec<Feature>> {
 
 const EXPECTED_MISSING_TYPES: [&str; 0] = [];
 
-fn every_feature_type_the_corpus_uses_compiles_to_a_generator() {
+fn every_feature_type_the_corpus_uses_compiles_to_a_generator() -> Checked {
     let types = corpus_feature_types();
     let mut kinds = Vec::new();
     let mut step: Vec<Arc<CompiledPlacedFeature>> = Vec::new();
@@ -206,13 +223,12 @@ fn every_feature_type_the_corpus_uses_compiles_to_a_generator() {
         }
     }
     let tables = one_step(step, BIOME);
-    let program = build_program(
-        &tables,
-        corpus_features(),
-        &biome_registry(&[BIOME]).unwrap(),
-        0,
-    );
-    let covered: BTreeSet<&str> = tables.features.steps[0]
+    let program = build_program(&tables, corpus_features(), &biome_registry(&[BIOME])?, 0);
+    let covered: BTreeSet<&str> = tables
+        .features
+        .steps
+        .first()
+        .or_fault("the corpus has a step")?
         .iter()
         .zip(&kinds)
         .enumerate()
@@ -229,20 +245,21 @@ fn every_feature_type_the_corpus_uses_compiles_to_a_generator() {
         EXPECTED_MISSING_TYPES.into_iter().collect::<BTreeSet<_>>(),
         "the set of feature types with no generator moved"
     );
+    Ok(())
 }
 
-fn the_pale_garden_carpet_compiles_to_a_shape_table() {
-    let (tables, program) = corpus_program();
+fn the_pale_garden_carpet_compiles_to_a_shape_table() -> Checked {
+    let (tables, program) = corpus_program()?;
     let Some(Generator::SimpleBlock(config)) =
-        generator_of(tables, program, "minecraft:pale_moss_vegetation")
+        generator_of(tables, program, "minecraft:pale_moss_vegetation")?
     else {
-        panic!("pale_moss_vegetation is a simple_block");
+        return Err(Fault::new("pale_moss_vegetation is a simple_block"));
     };
     let carpet = config
         .tables
         .mossy_carpet
         .as_ref()
-        .expect("the corpus holds pale_moss_carpet");
+        .or_fault("the corpus holds pale_moss_carpet")?;
     assert_eq!(
         carpet.by_state.len(),
         mcrs_minecraft_worldgen_feature_place::mossy_carpet::SHAPE_COUNT,
@@ -251,7 +268,7 @@ fn the_pale_garden_carpet_compiles_to_a_shape_table() {
     let moss_block = blocks()
         .0
         .block("minecraft:pale_moss_block")
-        .expect("the corpus holds pale_moss_block")
+        .or_fault("the corpus holds pale_moss_block")?
         .default_state_id;
     assert!(
         carpet
@@ -260,4 +277,5 @@ fn the_pale_garden_carpet_compiles_to_a_shape_table() {
             .all(|mask| mask.contains(usize::from(moss_block.number()))),
         "a full cube is something the carpet can climb on every side"
     );
+    Ok(())
 }

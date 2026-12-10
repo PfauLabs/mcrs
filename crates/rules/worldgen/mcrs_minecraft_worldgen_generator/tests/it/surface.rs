@@ -1,3 +1,5 @@
+use crate::fault::{Checked, OrFault};
+
 use mcrs_minecraft_registry_fixtures::corpus;
 use mcrs_minecraft_worldgen_generator_fixtures::surface::corpus_over;
 use mcrs_minecraft_worldgen_generator_fixtures::surface::fill_context;
@@ -44,21 +46,24 @@ use std::collections::HashMap;
 
 const AIR: VoxelId = VoxelId(0);
 
-pub(super) fn biome_ids() -> HashMap<String, u16> {
+pub(super) fn biome_ids() -> Checked<HashMap<String, u16>> {
     let mut ids = HashMap::new();
     for biome in overworld_parameter_list().values() {
-        let next = u16::try_from(ids.len()).unwrap();
+        let next = u16::try_from(ids.len())?;
         ids.entry(biome.to_string()).or_insert(next);
     }
-    ids
+    Ok(ids)
 }
 
-fn table_over(ids: &HashMap<String, u16>) -> MultiNoiseBiomeTable {
-    MultiNoiseBiomeTable::of_preset(
+fn table_over(ids: &HashMap<String, u16>) -> Checked<MultiNoiseBiomeTable> {
+    let table = MultiNoiseBiomeTable::of_preset(
         Preset::Overworld,
-        mcrs_minecraft_registry_fixtures::biomes_of(&corpus_over(ids)).unwrap(),
+        mcrs_minecraft_registry_fixtures::biomes_of(&corpus_over(ids))
+            .or_fault("the corpus holds the biomes")?,
     )
-    .expect("the overworld preset resolves")
+    .ok()
+    .or_fault("the overworld preset resolves")?;
+    Ok(table)
 }
 
 fn surface_ids(ids: &HashMap<String, u16>) -> std::sync::Arc<SurfaceIds> {
@@ -77,7 +82,7 @@ pub(super) fn surfaced_column(
     section_z: i32,
     y_sections: &[i32],
     bypass_shortcuts: bool,
-) -> ColumnBlocks {
+) -> Checked<ColumnBlocks> {
     surfaced_column_with(
         terrain,
         material,
@@ -103,8 +108,9 @@ fn surfaced_column_with(
     y_sections: &[i32],
     bypass_shortcuts: bool,
     carved: Carved,
-) -> ColumnBlocks {
-    let table = table_over(ids);
+) -> Checked<ColumnBlocks> {
+    let table = table_over(ids)?;
+    let first_section = *y_sections.first().or_fault("a column has a section")?;
 
     let mut column = ColumnBlocks::new(y_sections);
     let mut cells = AquiferCells::default();
@@ -160,7 +166,7 @@ fn surfaced_column_with(
         section_z,
         &mut filled.tops,
         &biomes,
-        y_sections[0],
+        first_section,
         &terrain.router,
         material,
         &surface_ids(ids),
@@ -168,7 +174,7 @@ fn surfaced_column_with(
         &mut scratch,
         (carved == Carved::Lattice).then_some(&mut carving),
     );
-    column
+    Ok(column)
 }
 
 #[test]
@@ -189,8 +195,8 @@ fn only_a_whole_column_is_surfaced() {
 }
 
 #[test]
-fn bypassing_every_shortcut_writes_the_same_blocks_under_carving() {
-    let ids = biome_ids();
+fn bypassing_every_shortcut_writes_the_same_blocks_under_carving() -> Checked {
+    let ids = biome_ids()?;
     let (terrain, material) = overworld_material_router(845, &ids);
     let y_sections: Vec<i32> = (-4..20).collect();
     let mut carved_changes = 0;
@@ -208,9 +214,9 @@ fn bypassing_every_shortcut_writes_the_same_blocks_under_carving() {
                 carved,
             )
         };
-        let memoised = column(false, Carved::Lattice);
-        let bypassed = column(true, Carved::Lattice);
-        let uncarved = column(false, Carved::No);
+        let memoised = column(false, Carved::Lattice)?;
+        let bypassed = column(true, Carved::Lattice)?;
+        let uncarved = column(false, Carved::No)?;
         for (section, section_y) in y_sections.iter().enumerate() {
             let cells = memoised.section_cells(section).iter();
             let others = bypassed.section_cells(section).iter();
@@ -225,6 +231,7 @@ fn bypassing_every_shortcut_writes_the_same_blocks_under_carving() {
         }
     }
     assert!(carved_changes > 0, "the carving lattice changed no block");
+    Ok(())
 }
 
 struct CarvedTops {
@@ -269,8 +276,8 @@ fn carve_tops(plain: &ColumnBlocks, grass: VoxelId, dirt: VoxelId, fluid: VoxelI
 }
 
 #[test]
-fn a_carved_top_bares_dirt_that_is_surfaced_again_and_water_is_never_carved() {
-    let ids = biome_ids();
+fn a_carved_top_bares_dirt_that_is_surfaced_again_and_water_is_never_carved() -> Checked {
+    let ids = biome_ids()?;
     let (terrain, material) = overworld_material_router(2, &ids);
     let y_sections: Vec<i32> = (-4..20).collect();
     let (mut regrown, mut kept_water) = (0, 0);
@@ -283,7 +290,7 @@ fn a_carved_top_bares_dirt_that_is_surfaced_again_and_water_is_never_carved() {
             section_z,
             &y_sections,
             false,
-        );
+        )?;
 
         let state = |name| VoxelId::from(corpus().default_state(name).unwrap().number());
         let (grass, dirt) = (state("minecraft:grass_block"), state("minecraft:dirt"));
@@ -294,7 +301,7 @@ fn a_carved_top_bares_dirt_that_is_surfaced_again_and_water_is_never_carved() {
             water_tops,
         } = carve_tops(&plain, grass, dirt, fluid);
 
-        let table = table_over(&ids);
+        let table = table_over(&ids)?;
         let mut column = ColumnBlocks::new(&y_sections);
         let mut cells = AquiferCells::default();
         let mut filled = fill_column_dense_any(
@@ -369,11 +376,12 @@ fn a_carved_top_bares_dirt_that_is_surfaced_again_and_water_is_never_carved() {
     }
     assert!(regrown > 0, "no carved top opened to air");
     assert!(kept_water > 0, "no carved water was left standing");
+    Ok(())
 }
 
 #[test]
-fn bypassing_every_shortcut_writes_the_same_blocks() {
-    let ids = biome_ids();
+fn bypassing_every_shortcut_writes_the_same_blocks() -> Checked {
+    let ids = biome_ids()?;
     let (terrain, material) = overworld_material_router(2, &ids);
     let sulfur = VoxelId::from(corpus().default_state("minecraft:sulfur").unwrap().number());
     let cinnabar = VoxelId::from(
@@ -391,7 +399,7 @@ fn bypassing_every_shortcut_writes_the_same_blocks() {
         (3, -7, (-4..20).collect()),
         (-22, 38, (-4..20).collect()),
     ] {
-        if grid_biomes(&terrain, &ids, section_x, section_z, &y_sections) > 1 {
+        if grid_biomes(&terrain, &ids, section_x, section_z, &y_sections)? > 1 {
             multi_biome += 1;
         }
         let memoised = surfaced_column(
@@ -402,7 +410,7 @@ fn bypassing_every_shortcut_writes_the_same_blocks() {
             section_z,
             &y_sections,
             false,
-        );
+        )?;
         let bypassed = surfaced_column(
             &terrain,
             &material,
@@ -411,7 +419,7 @@ fn bypassing_every_shortcut_writes_the_same_blocks() {
             section_z,
             &y_sections,
             true,
-        );
+        )?;
 
         for (index, &section_y) in y_sections.iter().enumerate() {
             let (left, right) = (memoised.section_cells(index), bypassed.section_cells(index));
@@ -435,6 +443,7 @@ fn bypassing_every_shortcut_writes_the_same_blocks() {
         multi_biome > 0,
         "every column held one biome, so folding a biome set over a strip went untested"
     );
+    Ok(())
 }
 
 fn grid_biomes(
@@ -443,8 +452,8 @@ fn grid_biomes(
     section_x: i32,
     section_z: i32,
     y_sections: &[i32],
-) -> usize {
-    let table = table_over(ids);
+) -> Checked<usize> {
+    let table = table_over(ids)?;
     let grid = multi_noise_grid(
         &terrain.router,
         &table,
@@ -453,25 +462,27 @@ fn grid_biomes(
         section_z * 16,
         y_sections,
     )
-    .expect("the multi-noise fill widens a grid");
+    .or_fault("the multi-noise fill widens a grid")?;
     let mut present = [false; 256];
     for id in &grid.ids {
-        present[*id as usize] = true;
+        *present
+            .get_mut(*id as usize)
+            .or_fault("a grid biome id fits the table")? = true;
     }
-    present.iter().filter(|seen| **seen).count()
+    Ok(present.iter().filter(|seen| **seen).count())
 }
 
-fn a_fixed_biome_source_drives_that_biome_s_material_rules() {
+fn a_fixed_biome_source_drives_that_biome_s_material_rules() -> Checked {
     use mcrs_minecraft_biome::source::BiomeSource;
     use mcrs_voxel::ColumnPos;
 
     use mcrs_minecraft_worldgen_generator_fixtures::column_plans::plan_alone;
     use mcrs_minecraft_worldgen_terrain::fill_pooled;
 
-    let generate = |biome: &str| -> (Vec<VoxelId>, Vec<u8>) {
+    let generate = |biome: &str| -> Checked<(Vec<VoxelId>, Vec<u8>)> {
         let (registry, ids) = overworld_biome_registry();
         let (terrain, material) = overworld_material_router(2, &ids);
-        let fixed = mcrs_minecraft_registry_fixtures::biome_id(&registry, biome).unwrap();
+        let fixed = mcrs_minecraft_registry_fixtures::biome_id(&registry, biome)?;
         let ctx = fill_context(
             terrain,
             material,
@@ -490,7 +501,7 @@ fn a_fixed_biome_source_drives_that_biome_s_material_rules() {
             &mut cells,
             &mut scratch,
         )
-        .expect("the dimension has a noise router");
+        .or_fault("the dimension has a noise router")?;
 
         let mut states = Vec::new();
         let mut biomes = Vec::new();
@@ -502,23 +513,27 @@ fn a_fixed_biome_source_drives_that_biome_s_material_rules() {
             for cx in 0..16 {
                 for cy in 0..16 {
                     for cz in 0..16 {
-                        biomes.push(biome_palette.get_cell(cx, cy, cz).unwrap());
+                        biomes.push(
+                            biome_palette
+                                .get_cell(cx, cy, cz)
+                                .or_fault("the palette holds the cell")?,
+                        );
                     }
                 }
             }
         }
-        (states, biomes)
+        Ok((states, biomes))
     };
 
     let badlands_id = {
         let (registry, _) = overworld_biome_registry();
-        mcrs_minecraft_registry_fixtures::biome_id(&registry, "minecraft:badlands")
-            .unwrap()
+        mcrs_minecraft_registry_fixtures::biome_id(&registry, "minecraft:badlands")?
             .narrow::<u8>()
-            .expect("a biome id the palette can store")
+            .ok()
+            .or_fault("a biome id the palette can store")?
     };
 
-    let (badlands_blocks, badlands_biomes) = generate("minecraft:badlands");
+    let (badlands_blocks, badlands_biomes) = generate("minecraft:badlands")?;
     assert!(
         !badlands_biomes.is_empty() && badlands_biomes.iter().all(|id| *id == badlands_id),
         "a fixed source must answer one biome at every cell"
@@ -527,13 +542,13 @@ fn a_fixed_biome_source_drives_that_biome_s_material_rules() {
     let terracotta = VoxelId::from(
         corpus()
             .default_state("minecraft:terracotta")
-            .unwrap()
+            .or_fault("the corpus holds terracotta")?
             .number(),
     );
     let orange = VoxelId::from(
         corpus()
             .default_state("minecraft:orange_terracotta")
-            .unwrap()
+            .or_fault("the corpus holds orange_terracotta")?
             .number(),
     );
     assert!(
@@ -543,11 +558,12 @@ fn a_fixed_biome_source_drives_that_biome_s_material_rules() {
         "the clay band rule never ran: no terracotta anywhere in the column"
     );
 
-    let (plains_blocks, _) = generate("minecraft:plains");
+    let (plains_blocks, _) = generate("minecraft:plains")?;
     assert_ne!(
         badlands_blocks, plains_blocks,
         "the fixed biome did not reach the rule dispatch: two biomes gave one column"
     );
+    Ok(())
 }
 
 fn surfaced_column_fixed(
@@ -558,8 +574,10 @@ fn surfaced_column_fixed(
     (section_x, section_z): (i32, i32),
     y_sections: &[i32],
     bypass_shortcuts: bool,
-) -> ColumnBlocks {
+) -> Checked<ColumnBlocks> {
     use mcrs_minecraft_chunk::palette::BiomePalette;
+
+    let first_section = *y_sections.first().or_fault("a column has a section")?;
 
     let mut column = ColumnBlocks::new(y_sections);
     let mut cells = AquiferCells::default();
@@ -576,7 +594,9 @@ fn surfaced_column_fixed(
         &mut ColumnCaches::default(),
     );
 
-    let id = u8::try_from(ids[biome]).expect("a biome id the palette can store");
+    let id = u8::try_from(*ids.get(biome).or_fault(format!("{biome} has a biome id"))?)
+        .ok()
+        .or_fault("a biome id the palette can store")?;
     let biomes = vec![BiomePalette::homogeneous(id); y_sections.len()];
 
     let mut scratch = MaterialScratch::default();
@@ -587,7 +607,7 @@ fn surfaced_column_fixed(
         section_z,
         &mut filled.tops,
         &biomes,
-        y_sections[0],
+        first_section,
         &terrain.router,
         material,
         &surface_ids(ids),
@@ -595,29 +615,31 @@ fn surfaced_column_fixed(
         &mut scratch,
         None,
     );
-    column
+    Ok(column)
 }
 
 #[test]
-fn fixed_badlands_clay_bands_match_the_descent() {
-    a_fixed_biome_source_drives_that_biome_s_material_rules();
-    settled_badlands_runs_write_the_bands_the_descent_would(&[(3, -7)]);
+fn fixed_badlands_clay_bands_match_the_descent() -> Checked {
+    a_fixed_biome_source_drives_that_biome_s_material_rules()?;
+    settled_badlands_runs_write_the_bands_the_descent_would(&[(3, -7)])
 }
 
 mod exhaustive {
+    use crate::fault::Checked;
+
     #[test]
-    fn a_settled_badlands_run_writes_the_bands_the_descent_would() {
-        super::settled_badlands_runs_write_the_bands_the_descent_would(&[(-22, 38)]);
+    fn a_settled_badlands_run_writes_the_bands_the_descent_would() -> Checked {
+        super::settled_badlands_runs_write_the_bands_the_descent_would(&[(-22, 38)])
     }
 
     #[test]
-    fn the_shortcuts_write_the_blocks_of_the_full_descent_across_seeds() {
-        super::shortcuts_write_the_blocks_of_the_full_descent(&[2, 845, 1_234_567], 128);
+    fn the_shortcuts_write_the_blocks_of_the_full_descent_across_seeds() -> Checked {
+        super::shortcuts_write_the_blocks_of_the_full_descent(&[2, 845, 1_234_567], 128)
     }
 }
 
-fn shortcuts_write_the_blocks_of_the_full_descent(seeds: &[u64], columns: i32) {
-    let ids = biome_ids();
+fn shortcuts_write_the_blocks_of_the_full_descent(seeds: &[u64], columns: i32) -> Checked {
+    let ids = biome_ids()?;
     let y_sections: Vec<i32> = (-4..20).collect();
     let mut seen = std::collections::BTreeSet::new();
     for &seed in seeds {
@@ -633,7 +655,7 @@ fn shortcuts_write_the_blocks_of_the_full_descent(seeds: &[u64], columns: i32) {
                 section_z,
                 &y_sections,
                 false,
-            );
+            )?;
             let bypassed = surfaced_column(
                 &terrain,
                 &material,
@@ -642,7 +664,7 @@ fn shortcuts_write_the_blocks_of_the_full_descent(seeds: &[u64], columns: i32) {
                 section_z,
                 &y_sections,
                 true,
-            );
+            )?;
             for (section, &section_y) in y_sections.iter().enumerate() {
                 let cells = memoised.section_cells(section).iter();
                 for (at, (left, right)) in cells.zip(bypassed.section_cells(section)).enumerate() {
@@ -666,16 +688,22 @@ fn shortcuts_write_the_blocks_of_the_full_descent(seeds: &[u64], columns: i32) {
         "minecraft:raw_iron_block",
         "minecraft:copper_ore",
     ] {
-        let state = VoxelId::from(corpus().default_state(name).unwrap().number());
+        let state = VoxelId::from(
+            corpus()
+                .default_state(name)
+                .or_fault(format!("the corpus holds {name}"))?
+                .number(),
+        );
         assert!(
             seen.contains(&state),
             "no column wrote {name}, so the rules that place it went untested"
         );
     }
+    Ok(())
 }
 
-fn settled_badlands_runs_write_the_bands_the_descent_would(columns: &[(i32, i32)]) {
-    let ids = biome_ids();
+fn settled_badlands_runs_write_the_bands_the_descent_would(columns: &[(i32, i32)]) -> Checked {
+    let ids = biome_ids()?;
     let (terrain, material) = overworld_material_router(2, &ids);
     let y_sections: Vec<i32> = (-4..20).collect();
     let bands: Vec<VoxelId> = material.clay_bands().to_vec();
@@ -696,7 +724,7 @@ fn settled_badlands_runs_write_the_bands_the_descent_would(columns: &[(i32, i32)
                 (section_x, section_z),
                 &y_sections,
                 false,
-            );
+            )?;
             let walked = surfaced_column_fixed(
                 &terrain,
                 &material,
@@ -705,7 +733,7 @@ fn settled_badlands_runs_write_the_bands_the_descent_would(columns: &[(i32, i32)
                 (section_x, section_z),
                 &y_sections,
                 true,
-            );
+            )?;
 
             for index in 0..y_sections.len() {
                 let (left, right) = (settled.section_cells(index), walked.section_cells(index));
@@ -727,4 +755,5 @@ fn settled_badlands_runs_write_the_bands_the_descent_would(columns: &[(i32, i32)
         banded > 0,
         "no clay band was written, so the settled bandlands path went untested"
     );
+    Ok(())
 }

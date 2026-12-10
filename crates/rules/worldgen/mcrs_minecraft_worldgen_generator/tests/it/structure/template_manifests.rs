@@ -1,3 +1,5 @@
+use crate::fault::{Checked, Fault, OrFault};
+
 use mcrs_minecraft_block::definition::{BlockEntry, BlockStateFlags};
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use std::collections::{BTreeSet, HashMap};
@@ -113,7 +115,7 @@ fn is_structure_void(state: &str) -> bool {
     state.split('[').next() == Some("minecraft:structure_void")
 }
 
-fn check_manifest(dump: &DumpManifest) {
+fn check_manifest(dump: &DumpManifest) -> Checked {
     let id = &dump.id;
     let (template, frozen, manifest) = freeze(id);
     let frozen = frozen.palettes;
@@ -122,34 +124,46 @@ fn check_manifest(dump: &DumpManifest) {
     let file_palettes: Vec<&[PaletteState]> = match (&template.palette, &template.palettes) {
         (Some(p), None) => vec![p],
         (None, Some(ps)) => ps.iter().map(Vec::as_slice).collect(),
-        _ => panic!("freeze accepted it"),
+        _ => return Err(Fault::new("freeze accepted it")),
     };
     for (p, expected) in dump.palettes.iter().enumerate() {
-        let entries: Vec<_> = file_palettes[p]
-            .iter()
-            .map(|state| resolve_palette_state(corpus(), state).unwrap())
-            .collect();
+        let file_palette = file_palettes
+            .get(p)
+            .or_fault(format!("{id}[{p}]: the file has the palette"))?;
+        let mut entries = Vec::new();
+        for state in *file_palette {
+            entries.push(
+                resolve_palette_state(corpus(), state)
+                    .or_fault(format!("{id}[{p}]: a palette state resolves"))?,
+            );
+        }
         assert_eq!(
             entries.len(),
             expected.entries.len(),
             "{id}[{p}]: entry count"
         );
-        for (i, text) in expected.entries.iter().enumerate() {
+        for (i, (text, entry)) in expected.entries.iter().zip(&entries).enumerate() {
             assert_eq!(
                 resolve(&parse_state(text)),
-                entries[i].id,
+                entry.id,
                 "{id}[{p}]: entry {i}"
             );
         }
         let full: HashMap<VoxelId, bool> = entries.iter().map(|e| (e.id, e.full_block)).collect();
-        let sections: Vec<u8> = frozen[p]
-            .iter()
-            .map(|b| match (b.nbt.is_some(), full[&b.state]) {
+        let blocks = frozen
+            .get(p)
+            .or_fault(format!("{id}[{p}]: the template has the palette"))?;
+        let mut sections: Vec<u8> = Vec::new();
+        for b in blocks {
+            let is_full = *full
+                .get(&b.state)
+                .or_fault(format!("{id}[{p}]: a block state outside the palette"))?;
+            sections.push(match (b.nbt.is_some(), is_full) {
                 (true, _) => 2,
                 (false, true) => 0,
                 (false, false) => 1,
-            })
-            .collect();
+            });
+        }
         assert!(sections.is_sorted(), "{id}[{p}]: sections interleave");
         let count = |section| sections.iter().filter(|&&s| s == section).count() as u32;
         assert_eq!(
@@ -158,7 +172,10 @@ fn check_manifest(dump: &DumpManifest) {
             "{id}[{p}]: section lengths"
         );
 
-        let jigsaws = &manifest.jigsaws[p];
+        let jigsaws = manifest
+            .jigsaws
+            .get(p)
+            .or_fault(format!("{id}[{p}]: the manifest has the jigsaws"))?;
         assert_eq!(
             jigsaws.len(),
             expected.jigsaws.len(),
@@ -194,6 +211,7 @@ fn check_manifest(dump: &DumpManifest) {
             assert_eq!(ours.final_state, final_state, "{at}: final_state");
         }
     }
+    Ok(())
 }
 
 fn has_full_default_shape(entry: &BlockEntry) -> bool {
@@ -203,48 +221,57 @@ fn has_full_default_shape(entry: &BlockEntry) -> bool {
         .contains(BlockStateFlags::IS_COLLISION_SHAPE_FULL_BLOCK)
 }
 
-fn dynamic_full_blocks() -> BTreeSet<String> {
-    let blocks = corpus().blocks().iter();
-    blocks
-        .filter(|entry| has_full_default_shape(entry))
-        .filter(|entry| {
-            let state = PaletteState {
-                id: entry.identifier.clone(),
-                properties: None,
-            };
-            let resolved =
-                resolve_palette_state(corpus(), &state).expect("a corpus block resolves");
-            !resolved.full_block
-        })
-        .map(|entry| entry.identifier.to_string())
-        .collect()
+fn dynamic_full_blocks() -> Checked<BTreeSet<String>> {
+    let mut dynamic = BTreeSet::new();
+    for entry in corpus().blocks() {
+        if !has_full_default_shape(entry) {
+            continue;
+        }
+        let state = PaletteState {
+            id: entry.identifier.clone(),
+            properties: None,
+        };
+        let resolved = resolve_palette_state(corpus(), &state)
+            .or_fault(format!("{} resolves", entry.identifier))?;
+        if !resolved.full_block {
+            dynamic.insert(entry.identifier.to_string());
+        }
+    }
+    Ok(dynamic)
 }
 
-fn full_blocks_of(names: &[String]) -> BTreeSet<String> {
+fn full_blocks_of(names: &[String]) -> Checked<BTreeSet<String>> {
     let mut full = BTreeSet::new();
     for name in names {
         let entry = corpus()
             .block(name)
-            .unwrap_or_else(|| panic!("the oracle names {name}, a block the corpus lacks"));
+            .or_fault(format!("the oracle names {name}, a block the corpus lacks"))?;
         if has_full_default_shape(entry) {
             full.insert(name.clone());
         }
     }
-    full
+    Ok(full)
 }
 
 const CAT_BLACK: &str = "minecraft:village/common/animals/cat_black";
 
-fn is_built(id: &str) -> bool {
-    mcrs_minecraft_worldgen_fixtures::is_built_template(&ResourceLocationBuf::read(id).unwrap())
+fn is_built(id: &str) -> Checked<bool> {
+    Ok(mcrs_minecraft_worldgen_fixtures::is_built_template(
+        &ResourceLocationBuf::read(id)?,
+    ))
 }
 
 #[test]
-fn built_templates_keep_the_oracle_order() {
+fn built_templates_keep_the_oracle_order() -> Checked {
     let (_, manifests, _) = read_dump();
-    let with_block_entities = manifests
-        .iter()
-        .filter(|m| m.id != CAT_BLACK && is_built(&m.id))
+    let mut built = Vec::new();
+    for manifest in &manifests {
+        if manifest.id != CAT_BLACK && is_built(&manifest.id)? {
+            built.push(manifest);
+        }
+    }
+    let with_block_entities = built
+        .into_iter()
         .filter(|m| m.palettes.iter().any(|p| p.entity > 0))
         .min_by(|a, b| a.id.cmp(&b.id))
         .expect("a built template carries block entity data");
@@ -253,22 +280,23 @@ fn built_templates_keep_the_oracle_order() {
             .iter()
             .find(|m| m.id == id)
             .unwrap_or_else(|| panic!("{id} is not in the oracle dump"));
-        check_manifest(dump);
+        check_manifest(dump)?;
     }
+    Ok(())
 }
 
 mod exhaustive {
     use super::*;
 
     #[test]
-    fn every_template_manifest_matches_the_oracle() {
+    fn every_template_manifest_matches_the_oracle() -> Checked {
         let (dynamic, manifests, listed) = read_dump();
-        assert_eq!(dynamic_full_blocks(), full_blocks_of(&dynamic));
+        assert_eq!(dynamic_full_blocks()?, full_blocks_of(&dynamic)?);
         assert_eq!(manifests.len(), 1511);
         assert_eq!(listed.len(), 33);
 
         for dump in &manifests {
-            check_manifest(dump);
+            check_manifest(dump)?;
         }
 
         let mut states: HashMap<String, VoxelId> = HashMap::new();
@@ -298,5 +326,6 @@ mod exhaustive {
                 }
             }
         }
+        Ok(())
     }
 }

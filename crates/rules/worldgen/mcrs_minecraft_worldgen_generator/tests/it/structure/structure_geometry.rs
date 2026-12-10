@@ -24,6 +24,8 @@ use mcrs_minecraft_worldgen_structure::site::{BaseColumn, Context, SiteWorld};
 use mcrs_minecraft_worldgen_template_place::GeneratedEntity;
 use mcrs_voxel::{BlockPos, BoundingBox, ColumnPos};
 
+use crate::fault::{Checked, Fault, OrFault};
+
 use super::structure_pieces::read_box;
 use super::structure_pieces::read_nbt;
 use super::template_parity::canonical;
@@ -31,7 +33,7 @@ use super::template_parity::fnv;
 use super::template_parity::program;
 use super::template_parity::state_named;
 use super::template_parity::written;
-use mcrs_minecraft_biome::biome_climate::{RAIN_TEMPERATURE, temperature};
+use mcrs_minecraft_biome::biome_climate::{BiomeClimate, RAIN_TEMPERATURE, temperature};
 use mcrs_minecraft_heightmap::{HeightmapPredicates, heightmap_predicates};
 use mcrs_minecraft_registry_fixtures::block_tags;
 use mcrs_minecraft_registry_fixtures::blocks;
@@ -177,39 +179,46 @@ fn dump() -> &'static Dump {
     &DUMP
 }
 
-fn predicates() -> &'static HeightmapPredicates {
-    static PREDICATES: LazyLock<HeightmapPredicates> =
-        LazyLock::new(|| heightmap_predicates(blocks(), block_tags().unwrap()));
-    &PREDICATES
+fn predicates() -> Checked<&'static HeightmapPredicates> {
+    static PREDICATES: LazyLock<Option<HeightmapPredicates>> =
+        LazyLock::new(|| Some(heightmap_predicates(blocks(), block_tags()?)));
+    PREDICATES.as_ref().or_fault("the corpus holds block tags")
 }
 
-fn dimension(id: &str) -> (i32, i32, i32) {
+fn dimension(id: &str) -> Checked<(i32, i32, i32)> {
     match id {
-        "minecraft:overworld" => (-64, 384, 63),
-        "minecraft:the_nether" => (0, 256, 32),
-        "minecraft:the_end" => (0, 256, 0),
-        other => panic!("the dump names an unexpected dimension {other}"),
+        "minecraft:overworld" => Ok((-64, 384, 63)),
+        "minecraft:the_nether" => Ok((0, 256, 32)),
+        "minecraft:the_end" => Ok((0, 256, 0)),
+        other => Err(Fault::new(format!(
+            "the dump names an unexpected dimension {other}"
+        ))),
     }
 }
 
-fn layers(base: u8, min_y: i32) -> Vec<Option<VoxelId>> {
-    let state = |block: &str| VoxelId::from(corpus().default_state(block).unwrap().number());
-    let stone = state("minecraft:stone");
+fn layers(base: u8, min_y: i32) -> Checked<Vec<Option<VoxelId>>> {
+    let state = |block: &str| -> Checked<VoxelId> {
+        let default = corpus()
+            .default_state(block)
+            .or_fault(format!("the corpus holds {block}"))?;
+        Ok(VoxelId::from(default.number()))
+    };
+    let stone = state("minecraft:stone")?;
     (min_y..=63)
         .map(|y| match base {
-            0 => Some(match y {
+            0 => Ok(Some(match y {
                 ..=60 => stone,
-                61..=62 => state("minecraft:dirt"),
-                _ => state("minecraft:grass_block"),
-            }),
-            1 => match y {
+                61..=62 => state("minecraft:dirt")?,
+                _ => state("minecraft:grass_block")?,
+            })),
+            1 => Ok(match y {
                 ..=30 => Some(stone),
-                31..=40 => Some(state("minecraft:gravel")),
-                41..=62 => Some(state("minecraft:water")),
+                31..=40 => Some(state("minecraft:gravel")?),
+                41..=62 => Some(state("minecraft:water")?),
                 _ => None,
-            },
-            2 => (!(33..=40).contains(&y)).then_some(stone),
-            other => panic!("unknown base {other}"),
+            }),
+            2 => Ok((!(33..=40).contains(&y)).then_some(stone)),
+            other => Err(Fault::new(format!("unknown base {other}"))),
         })
         .collect()
 }
@@ -219,17 +228,24 @@ struct FlatSiteWorld<'a> {
     max_y: i32,
     layers: Vec<VoxelId>,
     biome: u16,
+    climate: &'a BiomeClimate,
     states: &'a WorldStates,
     predicates: &'a HeightmapPredicates,
 }
 
 impl FlatSiteWorld<'_> {
     fn free_height(&self, heightmap: HeightmapName) -> i32 {
-        let top = (self.layers.len() as i32 - 1).min(self.max_y - self.min_y);
-        (0..=top)
+        let count = self
+            .layers
+            .len()
+            .min(usize::try_from(self.max_y - self.min_y + 1).unwrap_or(0));
+        self.layers
+            .iter()
+            .enumerate()
+            .take(count)
             .rev()
-            .find(|&layer| self.opaque(self.layers[layer as usize], heightmap))
-            .map_or(self.min_y, |layer| self.min_y + layer + 1)
+            .find(|(_, state)| self.opaque(**state, heightmap))
+            .map_or(self.min_y, |(layer, _)| self.min_y + layer as i32 + 1)
     }
 }
 
@@ -269,34 +285,43 @@ impl SiteWorld for FlatSiteWorld<'_> {
     }
 
     fn cold_enough_to_snow(&mut self, pos: IVec3, sea_level: i32) -> bool {
-        let climate = &corpus_climate().unwrap()[usize::from(self.biome)];
-        temperature(climate, pos.into(), sea_level) < RAIN_TEMPERATURE
+        temperature(self.climate, pos.into(), sea_level) < RAIN_TEMPERATURE
     }
 }
 
-fn flat_start(frozen: &FrozenStructures, case: &DumpCase) -> Option<Start> {
-    let (min_y, height, sea_level) = dimension(&case.dimension);
-    let id = frozen.structure_ids[&ResourceLocationBuf::read(&case.structure).unwrap()];
+fn flat_start(frozen: &FrozenStructures, case: &DumpCase) -> Checked<Option<Start>> {
+    let (min_y, height, sea_level) = dimension(&case.dimension)?;
+    let id = *frozen
+        .structure_ids
+        .get(&ResourceLocationBuf::read(&case.structure)?)
+        .or_fault(format!("{} is a frozen structure", case.structure))?;
+    let biome = mcrs_minecraft_registry_fixtures::biome_id(
+        mcrs_minecraft_registry_fixtures::test_registries(),
+        &case.biome,
+    )?
+    .number();
+    let climate = corpus_climate()
+        .and_then(|climate| climate.get(usize::from(biome)))
+        .or_fault(format!("the corpus has the climate of {}", case.biome))?;
     let states = mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::world_states();
     let mut world = FlatSiteWorld {
         min_y,
         max_y: min_y + height - 1,
-        layers: layers(case.base, min_y)
+        layers: layers(case.base, min_y)?
             .into_iter()
             .map(|state| state.unwrap_or(states.air))
             .collect(),
-        biome: mcrs_minecraft_registry_fixtures::biome_id(
-            mcrs_minecraft_registry_fixtures::test_registries(),
-            &case.biome,
-        )
-        .unwrap()
-        .number(),
+        biome,
+        climate,
         states,
-        predicates: predicates(),
+        predicates: predicates()?,
     };
     let mut ctx = Context {
         frozen,
-        structure: &frozen.structures[id.0 as usize],
+        structure: frozen
+            .structures
+            .get(id.0 as usize)
+            .or_fault(format!("{} has a structure", case.structure))?,
         chunk: case.chunk,
         seed: case.seed,
         height: HeightContext {
@@ -308,18 +333,20 @@ fn flat_start(frozen: &FrozenStructures, case: &DumpCase) -> Option<Start> {
         accessor_height: height,
         world: &mut world,
     };
-    let site = site(&mut ctx).filter(|site| site.biome_ok)?;
+    let Some(site) = site(&mut ctx).filter(|site| site.biome_ok) else {
+        return Ok(None);
+    };
     let pieces = layout(&mut ctx, site);
-    Start::new(frozen, id, pieces)
+    Ok(Start::new(frozen, id, pieces))
 }
 
-fn region(case: &DumpCase, bounds: BoundingBox) -> BoxRegion {
-    let (min_y, height, sea_level) = dimension(&case.dimension);
+fn region(case: &DumpCase, bounds: BoundingBox) -> Checked<BoxRegion> {
+    let (min_y, height, sea_level) = dimension(&case.dimension)?;
     let world = WorldStates::clone(
         mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::world_states(),
     );
     let air = world.air;
-    let layers = layers(case.base, min_y);
+    let layers = layers(case.base, min_y)?;
     let mut region = BoxRegion::new(
         BlockPos::new(bounds.min.x - 16, min_y, bounds.min.z - 16),
         BlockPos::new(bounds.max.x + 16, min_y + height - 1, bounds.max.z + 16),
@@ -327,9 +354,10 @@ fn region(case: &DumpCase, bounds: BoundingBox) -> BoxRegion {
     );
     for (layer, state) in layers.iter().enumerate() {
         if let Some(state) = state {
-            region
-                .blocks
-                .fill_layer(min_y + layer as i32, corpus_state_of(*state).unwrap());
+            region.blocks.fill_layer(
+                min_y + layer as i32,
+                corpus_state_of(*state).or_fault("a layer state is a corpus state")?,
+            );
         }
     }
     region.world = world;
@@ -337,21 +365,26 @@ fn region(case: &DumpCase, bounds: BoundingBox) -> BoxRegion {
     region.biome = mcrs_minecraft_registry_fixtures::biome_id(
         mcrs_minecraft_registry_fixtures::test_registries(),
         &case.biome,
-    )
-    .unwrap()
+    )?
     .number();
-    let predicates = predicates().clone();
-    region.with_height(move |blocks: &BoxVolume, kind: HeightmapName, _, _| {
-        let max_y = blocks.bounds().max.y;
-        let top = (layers.len() as i32 - 1).min(max_y - min_y);
-        (0..=top)
-            .rev()
-            .find(|&layer| {
-                layers[layer as usize]
-                    .is_some_and(|state| predicates.get(state).contains(heightmap_kind(kind)))
-            })
-            .map_or(min_y, |layer| min_y + layer + 1)
-    })
+    let predicates = predicates()?.clone();
+    Ok(
+        region.with_height(move |blocks: &BoxVolume, kind: HeightmapName, _, _| {
+            let max_y = blocks.bounds().max.y;
+            let count = layers
+                .len()
+                .min(usize::try_from(max_y - min_y + 1).unwrap_or(0));
+            layers
+                .iter()
+                .enumerate()
+                .take(count)
+                .rev()
+                .find(|(_, state)| {
+                    state.is_some_and(|state| predicates.get(state).contains(heightmap_kind(kind)))
+                })
+                .map_or(min_y, |(layer, _)| min_y + layer as i32 + 1)
+        }),
+    )
 }
 
 fn palette_index() -> &'static HashMap<VoxelId, u32> {
@@ -364,6 +397,13 @@ fn palette_index() -> &'static HashMap<VoxelId, u32> {
             .collect()
     });
     &INDEX
+}
+
+fn palette_name(index: u32) -> &'static str {
+    dump()
+        .palette
+        .get(index as usize)
+        .map_or("an unknown state", String::as_str)
 }
 
 fn by_position(entities: &[GeneratedBlockEntity]) -> Vec<GeneratedBlockEntity> {
@@ -380,16 +420,17 @@ fn by_position(entities: &[GeneratedBlockEntity]) -> Vec<GeneratedBlockEntity> {
     settled
 }
 
-fn arrivals(entity: &GeneratedEntity, out: &mut Vec<NbtCompound>) {
-    let mut compound = to_nbt_compound(entity).expect("an entity serialises");
+fn arrivals(entity: &GeneratedEntity, out: &mut Vec<NbtCompound>) -> Checked {
+    let mut compound = to_nbt_compound(entity)?;
     let shulker = compound.get_string("id") == Some("minecraft:shulker");
     compound.child_tags.retain(|(key, _)| {
         !matches!(key.as_str(), "UUID" | "Passengers") && !(shulker && key == "Rotation")
     });
     out.push(compound);
     for passenger in &entity.passengers {
-        arrivals(passenger, out);
+        arrivals(passenger, out)?;
     }
+    Ok(())
 }
 
 fn projected(expected: &NbtCompound, ours: &NbtCompound) -> NbtCompound {
@@ -423,7 +464,14 @@ fn block_entity_fault(
         ));
     }
     for ((pos, type_id, want), mine) in expected.block_entities.iter().zip(&ours) {
-        let got = to_nbt_compound(mine).unwrap_or_else(|e| panic!("{label}: {e}"));
+        let got = match to_nbt_compound(mine) {
+            Ok(got) => got,
+            Err(error) => {
+                return Some(format!(
+                    "block entity of {label} does not serialise: {error}"
+                ));
+            }
+        };
         if got.get_string("id") != Some(type_id.as_str()) || mine.position().to_array() != *pos {
             return Some(format!(
                 "block entity: want {type_id} at {pos:?}, got {:?} at {:?}",
@@ -444,7 +492,9 @@ fn block_entity_fault(
 fn entity_fault(expected: &DumpChunk, spawns: &[GeneratedEntity]) -> Option<String> {
     let mut ours = Vec::new();
     for spawn in spawns {
-        arrivals(spawn, &mut ours);
+        if let Err(fault) = arrivals(spawn, &mut ours) {
+            return Some(format!("an entity does not serialise: {fault:?}"));
+        }
     }
     if ours.len() != expected.entities.len() {
         return Some(format!(
@@ -526,9 +576,9 @@ fn compare_chunk(
                 &mut faults,
                 format!(
                     "entry {at}: want {} at {:?}, got {} at {:?}",
-                    dump().palette[want.1 as usize],
+                    palette_name(want.1),
                     want.0,
-                    dump().palette[got.1 as usize],
+                    palette_name(got.1),
                     got.0
                 ),
             );
@@ -559,21 +609,21 @@ mod exhaustive {
     use super::*;
 
     #[test]
-    fn structure_geometry_matches_the_oracle_chunk_by_chunk() {
+    fn structure_geometry_matches_the_oracle_chunk_by_chunk() -> Checked {
         let dump = dump();
         let frozen = frozen_shared();
-        let program = program();
+        let program = program()?;
         let mut faults = Vec::new();
         let mut placed = 0;
         let mut chunks = 0;
         for case in &dump.cases {
-            let id = frozen.structure_ids[&ResourceLocationBuf::read(&case.structure).unwrap()];
+            let id = frozen.structure_ids[&ResourceLocationBuf::read(&case.structure)?];
             let structure = &frozen.structures[id.0 as usize];
             let label = format!(
                 "{} {} base {} at {:?}",
                 case.structure, case.biome, case.base, case.chunk
             );
-            let ours = flat_start(frozen, case);
+            let ours = flat_start(frozen, case)?;
             let Some(expected) = &case.start else {
                 assert!(
                     ours.is_none(),
@@ -592,13 +642,13 @@ mod exhaustive {
             );
             assert_eq!(structure.step as u8, expected.step, "{label}: step");
             assert_eq!(structure.step_index, expected.index, "{label}: step index");
-            let (min_y, height, _) = dimension(&case.dimension);
+            let (min_y, height, _) = dimension(&case.dimension)?;
             let y_sections: Vec<i32> = (min_y >> 4..(min_y + height) >> 4).collect();
             let liquid = match &structure.kind {
                 StructureKind::Jigsaw { config, .. } => config.liquid_settings,
                 _ => LiquidSettings::default(),
             };
-            let mut region = region(case, start.bounds);
+            let mut region = region(case, start.bounds)?;
             for chunk in &expected.chunks {
                 region.writes.clear();
                 let mut run = program.run(RunScratch::default());
@@ -634,5 +684,6 @@ mod exhaustive {
             faults[..faults.len().min(20)].join("\n")
         );
         assert_eq!((placed, chunks), (75, 1751));
+        Ok(())
     }
 }
