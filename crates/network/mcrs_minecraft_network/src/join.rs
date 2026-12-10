@@ -37,6 +37,8 @@ use mcrs_minecraft_protocol::{KeyForm, LoginVersion, SwitchMode};
 #[cfg(not(target_family = "wasm"))]
 use mcrs_minecraft_session::SessionCall;
 use mcrs_minecraft_session::{DEFAULT_JOIN_URL, JoinFailure, JoinRequest};
+#[cfg(target_family = "wasm")]
+use mcrs_minecraft_session::{NotCompleted, classify_join};
 use rand::Rng;
 use std::fmt;
 use std::net::SocketAddr;
