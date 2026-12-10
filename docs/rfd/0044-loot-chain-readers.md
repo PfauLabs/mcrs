@@ -428,6 +428,11 @@ behaviour and leaves no re-export of a moved item. Each step that adds or moves 
    - Conflicts: step 7 of RFD 30, which moves each reader of a component to a typed view. Each
      open change of `block_place_plugin.rs`.
 2. **`location_predicate`.** Type `refactor`. After step 1.
+   Its status is: in progress. Step 1 has merged, so the witness exists.
+   - The method of `IdSet` is `members`. It gives the ids of the set as a `Vec`, or `None` when
+     the tags are not loaded. A caller that needs a bit set collects the ids itself.
+   - `PredicateIssue` gains one variant that holds a `LocationIssue`, and it drops the five
+     location variants.
    - Crates: `predicate`, the new `location_predicate`, `registries`, `loot_condition`,
      `server`, `vanilla_block_place`.
    - Files: move the 8 files of the location group and `block_host.rs`. Add
