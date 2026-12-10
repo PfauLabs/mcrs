@@ -5,8 +5,8 @@ use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_heightmap::heightmap_predicates;
 use mcrs_voxel::ColumnPos;
 
-use mcrs_minecraft_worldgen_corpus_fixtures::support::block_tags;
-use mcrs_minecraft_worldgen_corpus_fixtures::support::blocks;
+use mcrs_minecraft_registry_fixtures::block_tags;
+use mcrs_minecraft_registry_fixtures::blocks;
 use mcrs_minecraft_worldgen_generator::generate_area;
 use mcrs_minecraft_worldgen_generator::modern_carvers::ModernCarverBlockIds;
 use mcrs_minecraft_worldgen_generator::stages::{
@@ -21,7 +21,7 @@ use mcrs_minecraft_worldgen_seed_map::EndBiomes;
 #[test]
 fn the_end_spikes_stand_around_the_origin() {
     let seed = 7;
-    let registry = mcrs_minecraft_worldgen_corpus_fixtures::support::biome_registry(&[
+    let registry = mcrs_minecraft_registry_fixtures::biome_registry(&[
         "minecraft:badlands",
         "minecraft:eroded_badlands",
         "minecraft:frozen_ocean",
@@ -58,7 +58,7 @@ fn the_end_spikes_stand_around_the_origin() {
                     SurfaceStates::new(&blocks().0),
                 )),
                 carver_blocks: Arc::new(ModernCarverBlockIds::resolve(
-                    mcrs_minecraft_worldgen_corpus_fixtures::support::corpus(),
+                    mcrs_minecraft_registry_fixtures::corpus(),
                     [],
                 )),
             },

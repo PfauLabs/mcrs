@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_worldgen_corpus_fixtures"
-description = "The block corpus, the biome registries and the routers for the tests of the terrain and the column generator"
+description = "The routers, the carver lists and the beta biome source that the tests of the terrain and the column generator build from the block corpus"
 version.workspace = true
 edition.workspace = true
 publish = false
@@ -16,12 +16,8 @@ anyhow.workspace = true
 mcrs_minecraft_biome.workspace = true
 mcrs_minecraft_biome_file.workspace = true
 mcrs_minecraft_block.workspace = true
-mcrs_minecraft_block_key.workspace = true
-mcrs_minecraft_chunk.workspace = true
-mcrs_minecraft_game_registries.workspace = true
 mcrs_minecraft_registries.workspace = true
 mcrs_minecraft_registry_fixtures.workspace = true
-mcrs_minecraft_registry_receive.workspace = true
 mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_resource_id.workspace = true
 mcrs_minecraft_worldgen_carver.workspace = true
@@ -30,4 +26,3 @@ mcrs_minecraft_worldgen_density_router.workspace = true
 mcrs_minecraft_worldgen_fixtures.workspace = true
 mcrs_minecraft_worldgen_key.workspace = true
 mcrs_minecraft_worldgen_surface.workspace = true
-mcrs_voxel.workspace = true

@@ -33,11 +33,11 @@ use super::template_parity::state_named;
 use super::template_parity::written;
 use mcrs_minecraft_biome::biome_climate::{RAIN_TEMPERATURE, temperature};
 use mcrs_minecraft_heightmap::{HeightmapPredicates, heightmap_predicates};
-use mcrs_minecraft_worldgen_corpus_fixtures::support::block_tags;
-use mcrs_minecraft_worldgen_corpus_fixtures::support::blocks;
-use mcrs_minecraft_worldgen_corpus_fixtures::support::corpus;
-use mcrs_minecraft_worldgen_corpus_fixtures::support::corpus_climate;
-use mcrs_minecraft_worldgen_corpus_fixtures::support::corpus_state_of;
+use mcrs_minecraft_registry_fixtures::block_tags;
+use mcrs_minecraft_registry_fixtures::blocks;
+use mcrs_minecraft_registry_fixtures::corpus;
+use mcrs_minecraft_registry_fixtures::corpus_climate;
+use mcrs_minecraft_registry_fixtures::corpus_state_of;
 use mcrs_minecraft_worldgen_generator::generator::RunScratch;
 use mcrs_minecraft_worldgen_generator::structures::place::{column_clip, place_start};
 use mcrs_minecraft_worldgen_generator_fixtures::structures::frozen_shared;
@@ -285,8 +285,8 @@ fn flat_start(frozen: &FrozenStructures, case: &DumpCase) -> Option<Start> {
             .into_iter()
             .map(|state| state.unwrap_or(states.air))
             .collect(),
-        biome: mcrs_minecraft_worldgen_corpus_fixtures::support::biome_id(
-            mcrs_minecraft_worldgen_corpus_fixtures::support::test_registries(),
+        biome: mcrs_minecraft_registry_fixtures::biome_id(
+            mcrs_minecraft_registry_fixtures::test_registries(),
             &case.biome,
         )
         .unwrap()
@@ -334,8 +334,8 @@ fn region(case: &DumpCase, bounds: BoundingBox) -> BoxRegion {
     }
     region.world = world;
     region.extent.sea_level = sea_level;
-    region.biome = mcrs_minecraft_worldgen_corpus_fixtures::support::biome_id(
-        mcrs_minecraft_worldgen_corpus_fixtures::support::test_registries(),
+    region.biome = mcrs_minecraft_registry_fixtures::biome_id(
+        mcrs_minecraft_registry_fixtures::test_registries(),
         &case.biome,
     )
     .unwrap()

@@ -1,24 +1,14 @@
-use std::sync::OnceLock;
+use std::sync::Arc;
 
 use anyhow::Context as _;
 
-use mcrs_minecraft_block::definition::{BlockDefinitions, Blocks};
+use mcrs_minecraft_block::definition::BlockDefinitions;
 
-use mcrs_minecraft_chunk::VoxelId;
+use mcrs_minecraft_registries::{IdSet, KeySet, Registries, Resolve};
 
-use mcrs_voxel::BlockStateId;
+use mcrs_minecraft_registry_fixtures::{biome_id, corpus, corpus_biomes, test_registries};
 
-pub fn corpus() -> &'static BlockDefinitions {
-    &blocks().0
-}
-
-pub fn corpus_state_of(voxel: VoxelId) -> Option<BlockStateId> {
-    BlockStateId::checked(voxel.0, corpus().state_count())
-}
-
-pub fn blocks() -> &'static Blocks {
-    &mcrs_minecraft_registry_fixtures::test_corpus().0
-}
+use mcrs_minecraft_resource::ResourceLocationBuf;
 
 use mcrs_minecraft_worldgen_fixtures::registry;
 
@@ -31,6 +21,8 @@ use mcrs_minecraft_worldgen_density_router::RouterBlocks;
 use mcrs_minecraft_worldgen_density_router::RouterBuild;
 
 use mcrs_minecraft_worldgen_density_router::RouterBuilder;
+
+use mcrs_minecraft_worldgen_key::registry_keys::Biome;
 
 pub fn router_blocks(blocks: &BlockDefinitions) -> Option<RouterBlocks> {
     Some(RouterBlocks {
@@ -106,41 +98,6 @@ pub fn material_router(
     .map_err(|e| anyhow::anyhow!("{settings_name}: {e}"))
 }
 
-use std::sync::Arc;
-
-use mcrs_minecraft_biome::TemperatureModifier;
-
-use mcrs_minecraft_biome_file::BiomeFile;
-
-use mcrs_minecraft_block_key::block_keys::Block;
-
-use mcrs_minecraft_registries::{IdSet, KeySet, Registries, Registry, Resolve, Resolver, Tags};
-
-use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
-
-use mcrs_minecraft_resource_id::Id;
-
-use mcrs_minecraft_biome::biome_climate::BiomeClimate;
-
-use mcrs_minecraft_worldgen_key::registry_keys::Biome;
-
-pub type Biomes = Registry<BiomeFile>;
-
-pub fn test_registries() -> &'static Registries {
-    mcrs_minecraft_registry_fixtures::test_registries()
-}
-
-pub fn biomes_of(registries: &Registries) -> Option<&Biomes> {
-    registries.registry::<BiomeFile>()
-}
-
-pub fn biome_id(registries: &Registries, name: &str) -> anyhow::Result<Id<Biome>> {
-    let key = ResourceKeyBuf::from_location(
-        ResourceLocationBuf::read(name).map_err(|e| anyhow::anyhow!("{name}: {e}"))?,
-    );
-    Resolver::id(registries, &key).map_err(|e| anyhow::anyhow!("{e}"))
-}
-
 pub fn material_biomes(
     registries: &Registries,
 ) -> impl Fn(&KeySet<Biome>) -> Option<Vec<u16>> + '_ {
@@ -153,35 +110,6 @@ pub fn material_biomes(
                 .collect(),
         )
     }
-}
-
-pub fn block_tags() -> Option<&'static Tags<Block>> {
-    static TAGS: OnceLock<Tags<Block>> = OnceLock::new();
-    if let Some(tags) = TAGS.get() {
-        return Some(tags);
-    }
-    let tags = test_registries().tags::<Block>()?;
-    Some(TAGS.get_or_init(|| tags))
-}
-
-pub fn corpus_biomes() -> Option<&'static Biomes> {
-    biomes_of(test_registries())
-}
-
-pub fn corpus_climate() -> Option<&'static Arc<[BiomeClimate]>> {
-    static CLIMATE: OnceLock<Arc<[BiomeClimate]>> = OnceLock::new();
-    if let Some(climate) = CLIMATE.get() {
-        return Some(climate);
-    }
-    let climate: Arc<[BiomeClimate]> = corpus_biomes()?
-        .iter()
-        .map(|(_, _, biome)| BiomeClimate {
-            base_temperature: biome.temperature,
-            frozen: biome.temperature_modifier == Some(TemperatureModifier::Frozen),
-            has_precipitation: biome.has_precipitation,
-        })
-        .collect();
-    Some(CLIMATE.get_or_init(|| climate))
 }
 
 pub fn carvers_of(
@@ -203,126 +131,4 @@ pub fn carver_list(
         .ids(&tags)
         .map(|id| configs.get(id).cloned())
         .collect()
-}
-
-pub fn biome_tags() -> Option<Tags<Biome>> {
-    test_registries().tags::<Biome>()
-}
-
-pub fn registries_over(leading: &[&str]) -> anyhow::Result<Registries> {
-    use std::collections::HashMap;
-    use std::sync::Mutex;
-
-    use mcrs_minecraft_game_registries::packs::Reports;
-    use mcrs_minecraft_registry_fixtures::{load_received, sent_by};
-    use mcrs_minecraft_registry_receive::Received;
-
-    const REPORTS: Reports<'static> = Reports {
-        datapack: include_bytes!(concat!(
-            env!("MCRS_WORKSPACE_ROOT"),
-            "/assets/mcrs/reports/datapack.json"
-        )),
-        registries: include_bytes!(concat!(
-            env!("MCRS_WORKSPACE_ROOT"),
-            "/assets/mcrs/reports/registries.json"
-        )),
-    };
-    static SENT: OnceLock<Received> = OnceLock::new();
-    static OVER: OnceLock<Mutex<HashMap<Vec<String>, Registries>>> = OnceLock::new();
-
-    let key: Vec<String> = leading.iter().map(|name| (*name).to_owned()).collect();
-    let mut over = OVER
-        .get_or_init(Default::default)
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    if let Some(registries) = over.get(&key) {
-        return Ok(registries.clone());
-    }
-    let mut received = SENT
-        .get_or_init(|| sent_by(test_registries(), false))
-        .clone();
-    let biome_key = mcrs_minecraft_worldgen_key::registry_keys::BIOME
-        .location()
-        .to_buf();
-    let (_, entries) = received
-        .registries
-        .iter_mut()
-        .find(|(registry, _)| *registry == biome_key)
-        .context("the server sends its biomes")?;
-    let stand_in = entries
-        .iter()
-        .find(|(name, _)| name.as_str() == "minecraft:plains")
-        .map(|(_, data)| data.clone())
-        .context("the server sends minecraft:plains")?;
-    let loaded = entries.len();
-    for name in leading {
-        if !entries.iter().any(|(entry, _)| entry.as_str() == *name) {
-            let name =
-                ResourceLocationBuf::read(name).map_err(|e| anyhow::anyhow!("{name}: {e}"))?;
-            entries.push((name, stand_in.clone()));
-        }
-    }
-    let rank = |name: &ResourceLocationBuf| {
-        leading
-            .iter()
-            .position(|leading| *leading == name.as_str())
-            .unwrap_or(leading.len())
-    };
-    let mut order: Vec<usize> = (0..entries.len()).collect();
-    order.sort_by_key(|&index| {
-        entries
-            .get(index)
-            .map_or(leading.len(), |(name, _)| rank(name))
-    });
-    let mut renumbered = vec![0; loaded];
-    for (new, &old) in order.iter().enumerate() {
-        if let Some(number) = renumbered.get_mut(old) {
-            *number = new as i32;
-        }
-    }
-    *entries = order
-        .iter()
-        .filter_map(|&index| entries.get(index).cloned())
-        .collect();
-    for (_, biome_tags) in received
-        .tags
-        .iter_mut()
-        .filter(|(registry, _)| *registry == biome_key)
-    {
-        for (_, members) in biome_tags {
-            for member in members {
-                *member = *renumbered
-                    .get(*member as usize)
-                    .context("a biome tag names a loaded biome")?;
-            }
-        }
-    }
-    let (loaded, _) = load_received(REPORTS, &received, None)
-        .map_err(|error| anyhow::anyhow!("the renumbered biomes do not load: {error}"))?;
-    over.insert(key, loaded.clone());
-    Ok(loaded)
-}
-
-pub fn biome_registry(names: &[&str]) -> anyhow::Result<Registries> {
-    let mut names = names.to_vec();
-    names.sort_unstable();
-    registries_over(&names)
-}
-
-pub fn preset_ids() -> std::collections::HashMap<String, u8> {
-    let mut ids = std::collections::HashMap::new();
-    for biome in mcrs_minecraft_biome::overworld_preset::overworld_parameter_list().values() {
-        let next = ids.len() as u8;
-        ids.entry(biome.to_string()).or_insert(next);
-    }
-    ids
-}
-
-pub fn registry_numbered_as(
-    ids: &std::collections::HashMap<String, u8>,
-) -> anyhow::Result<Registries> {
-    let mut named: Vec<(&u8, &String)> = ids.iter().map(|(name, id)| (id, name)).collect();
-    named.sort();
-    let names: Vec<&str> = named.into_iter().map(|(_, name)| name.as_str()).collect();
-    registries_over(&names)
 }

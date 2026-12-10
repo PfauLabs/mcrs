@@ -7,8 +7,8 @@ use mcrs_minecraft_chunk::VoxelId;
 
 use crate::surface::biome_ids;
 use crate::surface::surfaced_column;
-use mcrs_minecraft_worldgen_corpus_fixtures::support::corpus;
-use mcrs_minecraft_worldgen_corpus_fixtures::support::corpus_state_of;
+use mcrs_minecraft_registry_fixtures::corpus;
+use mcrs_minecraft_registry_fixtures::corpus_state_of;
 use mcrs_minecraft_worldgen_generator_fixtures::surface::overworld_material_router;
 
 const MAGIC: &[u8; 8] = b"MCSURFC0";

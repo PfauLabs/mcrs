@@ -22,8 +22,8 @@ use mcrs_minecraft_worldgen_generator::generator::{Generator, Nested, RunScratch
 
 use mcrs_minecraft_worldgen_feature::compile::LoadedFeatures;
 
-use mcrs_minecraft_worldgen_corpus_fixtures::support::biome_registry;
-use mcrs_minecraft_worldgen_corpus_fixtures::support::blocks;
+use mcrs_minecraft_registry_fixtures::biome_registry;
+use mcrs_minecraft_registry_fixtures::blocks;
 use mcrs_minecraft_worldgen_generator_fixtures::feature_programs::build_program;
 
 use mcrs_minecraft_worldgen_generator_fixtures::feature_programs::corpus_features;

@@ -3,8 +3,8 @@ use mcrs_minecraft_biome::parameter_list::Preset;
 use mcrs_minecraft_biome::zoom::FiddleCache;
 use mcrs_minecraft_chunk::palette::BiomePalette;
 use mcrs_minecraft_fixtures::fixture;
-use mcrs_minecraft_worldgen_corpus_fixtures::support::biomes_of;
-use mcrs_minecraft_worldgen_corpus_fixtures::support::{preset_ids, registry_numbered_as};
+use mcrs_minecraft_registry_fixtures::biomes_of;
+use mcrs_minecraft_registry_fixtures::{preset_ids, registry_numbered_as};
 use mcrs_minecraft_worldgen_fixtures::dump_string;
 use mcrs_minecraft_worldgen_seed_map::MultiNoiseBiomeTable;
 

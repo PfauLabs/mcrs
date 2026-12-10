@@ -9,8 +9,8 @@ use mcrs_minecraft_worldgen_generator::stages::build_terrain_heightmaps;
 use mcrs_minecraft_worldgen_seed_map::base_height;
 use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 
-use mcrs_minecraft_worldgen_corpus_fixtures::support::block_tags;
-use mcrs_minecraft_worldgen_corpus_fixtures::support::blocks;
+use mcrs_minecraft_registry_fixtures::block_tags;
+use mcrs_minecraft_registry_fixtures::blocks;
 use mcrs_minecraft_worldgen_corpus_fixtures::support::build_settings_router;
 
 const MIN_Y: i32 = -64;

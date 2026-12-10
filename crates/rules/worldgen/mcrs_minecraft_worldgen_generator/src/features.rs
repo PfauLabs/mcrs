@@ -97,7 +97,7 @@ mod tests {
     fn order(source: &BiomeSource) -> Vec<String> {
         possible_biomes(
             source,
-            mcrs_minecraft_worldgen_corpus_fixtures::support::test_registries(),
+            mcrs_minecraft_registry_fixtures::test_registries(),
             mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::parameter_lists(),
         )
         .iter()

@@ -18,8 +18,8 @@ use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 use mcrs_minecraft_worldgen_staging::RegionSnapshots;
 
 use mcrs_minecraft_block_key::fluid_keys::Fluid;
-use mcrs_minecraft_worldgen_corpus_fixtures::support::biome_registry;
-use mcrs_minecraft_worldgen_corpus_fixtures::support::blocks;
+use mcrs_minecraft_registry_fixtures::biome_registry;
+use mcrs_minecraft_registry_fixtures::blocks;
 use mcrs_minecraft_worldgen_corpus_fixtures::support::build_beta_router;
 use mcrs_minecraft_worldgen_generator_fixtures::feature_programs::TEMPERATE;
 use mcrs_minecraft_worldgen_generator_fixtures::feature_programs::block_state_of;
@@ -285,7 +285,7 @@ fn a_biome_carries_a_feature_it_names_at_any_step() {
             .collect(),
     };
     let program = program_of(&tables, &registry);
-    let other = mcrs_minecraft_worldgen_corpus_fixtures::support::biome_id(&registry, OTHER)
+    let other = mcrs_minecraft_registry_fixtures::biome_id(&registry, OTHER)
         .unwrap()
         .number();
 

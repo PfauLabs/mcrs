@@ -17,7 +17,7 @@ fn stone_volume(stone: VoxelId) -> BoxVolume {
     };
     BoxVolume::filled(
         bounds,
-        mcrs_minecraft_worldgen_corpus_fixtures::support::corpus_state_of(stone).unwrap(),
+        mcrs_minecraft_registry_fixtures::corpus_state_of(stone).unwrap(),
     )
     .expect("a small box")
 }
@@ -55,7 +55,7 @@ fn drive(seed: i64, ids: &BetaOreBlockIds) -> (BoxVolume, u64) {
 
 #[test]
 fn veins_cross_the_column_border_on_the_pinned_draw_count() {
-    let ids = BetaOreBlockIds::resolve(mcrs_minecraft_worldgen_corpus_fixtures::support::corpus());
+    let ids = BetaOreBlockIds::resolve(mcrs_minecraft_registry_fixtures::corpus());
     let (volume, draws) = drive(populate_seed(0, 0, 12345), &ids);
     assert_eq!(draws, ORE_DRAW_COUNT_CHUNK_0_0_SEED_12345);
     let placed = placed(&volume, ids.stone.number().into());
@@ -100,7 +100,7 @@ fn the_region_takes_the_veins_the_box_takes() {
     let ctx = mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::bare_fill_context(
         mcrs_minecraft_worldgen_corpus_fixtures::support::build_beta_router().unwrap(),
     );
-    let ids = BetaOreBlockIds::resolve(mcrs_minecraft_worldgen_corpus_fixtures::support::corpus());
+    let ids = BetaOreBlockIds::resolve(mcrs_minecraft_registry_fixtures::corpus());
     let stone = VoxelId(ids.stone.number());
     let center = ColumnPos::new(0, 0);
     let snapshots =
@@ -165,7 +165,7 @@ fn the_populate_feature_is_the_populate_step() {
         terrain,
         Some(program),
     );
-    let stone: VoxelId = mcrs_minecraft_worldgen_corpus_fixtures::support::corpus()
+    let stone: VoxelId = mcrs_minecraft_registry_fixtures::corpus()
         .default_state("minecraft:stone")
         .unwrap()
         .number()
@@ -200,7 +200,7 @@ fn the_populate_feature_is_the_populate_step() {
             .map(|(col, delta)| (col, delta.writes))
             .collect::<Vec<_>>()
     };
-    let ids = BetaOreBlockIds::resolve(mcrs_minecraft_worldgen_corpus_fixtures::support::corpus());
+    let ids = BetaOreBlockIds::resolve(mcrs_minecraft_registry_fixtures::corpus());
     let through_program = writes(&|region| region.run(0, &[], &mut DecorationScratch::default()));
     let direct = writes(&|region| apply_beta_ores_in(region, center.x, center.z, seed, &ids));
 

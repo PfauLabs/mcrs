@@ -50,13 +50,13 @@ fn beta_surface_bedrock_matches_back2beta_oracle() {
         block_z,
         &router,
         &mcrs_minecraft_biome::source::build_beta_lookup_table(),
-        mcrs_minecraft_worldgen_corpus_fixtures::support::corpus(),
+        mcrs_minecraft_registry_fixtures::corpus(),
         &mut rng,
     );
     column.write_back(&mut sections);
 
     let bedrock_id = VoxelId::from(
-        mcrs_minecraft_worldgen_corpus_fixtures::support::corpus()
+        mcrs_minecraft_registry_fixtures::corpus()
             .default_state("minecraft:bedrock")
             .unwrap()
             .number(),
@@ -137,7 +137,7 @@ fn beta_terrain_height_matches_back2beta_oracle() {
     };
 
     let stone_id = VoxelId::from(
-        mcrs_minecraft_worldgen_corpus_fixtures::support::corpus()
+        mcrs_minecraft_registry_fixtures::corpus()
             .default_state("minecraft:stone")
             .unwrap()
             .number(),

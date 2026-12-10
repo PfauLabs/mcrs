@@ -624,9 +624,9 @@ fn fluid_state_is(property: &str, value: &str) -> StatePropertiesPredicate {
 
 #[cfg(test)]
 mod tests {
+    use mcrs_minecraft_registry_fixtures::biome_registry;
+    use mcrs_minecraft_registry_fixtures::blocks;
     use mcrs_minecraft_resource::ResourceLocationBuf;
-    use mcrs_minecraft_worldgen_corpus_fixtures::support::biome_registry;
-    use mcrs_minecraft_worldgen_corpus_fixtures::support::blocks;
     use mcrs_minecraft_worldgen_feature::proto::Feature;
     use mcrs_minecraft_worldgen_fixtures::registry;
     use mcrs_minecraft_worldgen_generator_fixtures::feature_programs::block_state_of;

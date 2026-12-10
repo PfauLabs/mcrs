@@ -1,11 +1,11 @@
 use crate::fill_contexts::parameter_lists;
 use crate::fill_contexts::world_states;
+use mcrs_minecraft_registry_fixtures::biome_id;
+use mcrs_minecraft_registry_fixtures::biomes_of;
+use mcrs_minecraft_registry_fixtures::blocks;
+use mcrs_minecraft_registry_fixtures::corpus_biomes;
+use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_minecraft_resource::ResourceLocationBuf;
-use mcrs_minecraft_worldgen_corpus_fixtures::support::biome_id;
-use mcrs_minecraft_worldgen_corpus_fixtures::support::biomes_of;
-use mcrs_minecraft_worldgen_corpus_fixtures::support::blocks;
-use mcrs_minecraft_worldgen_corpus_fixtures::support::corpus_biomes;
-use mcrs_minecraft_worldgen_corpus_fixtures::support::test_registries;
 use std::collections::BTreeMap;
 use std::sync::{Arc, LazyLock};
 

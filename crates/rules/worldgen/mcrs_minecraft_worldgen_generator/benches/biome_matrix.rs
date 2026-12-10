@@ -27,9 +27,10 @@ use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 use mcrs_minecraft_worldgen_surface::MaterialScratch;
 use mcrs_minecraft_worldgen_surface::compile::MaterialProgram;
 
-use mcrs_minecraft_worldgen_corpus_fixtures::support::{
-    biome_id, biomes_of, corpus, corpus_biomes, material_router, test_registries,
+use mcrs_minecraft_registry_fixtures::{
+    biome_id, biomes_of, corpus, corpus_biomes, test_registries,
 };
+use mcrs_minecraft_worldgen_corpus_fixtures::support::material_router;
 
 const NETHER: [&str; 5] = [
     "nether_wastes",

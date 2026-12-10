@@ -34,10 +34,10 @@ use mcrs_minecraft_worldgen_generator::structures::live_sets;
 
 use mcrs_minecraft_worldgen_generator::structures::{StructureInputs, VariantInputs, freeze};
 
-use mcrs_minecraft_worldgen_corpus_fixtures::support::biome_id;
+use mcrs_minecraft_registry_fixtures::biome_id;
 
-use mcrs_minecraft_worldgen_corpus_fixtures::support::corpus;
-use mcrs_minecraft_worldgen_corpus_fixtures::support::test_registries;
+use mcrs_minecraft_registry_fixtures::corpus;
+use mcrs_minecraft_registry_fixtures::test_registries;
 
 use mcrs_minecraft_worldgen_structure::frozen::FrozenStructures;
 

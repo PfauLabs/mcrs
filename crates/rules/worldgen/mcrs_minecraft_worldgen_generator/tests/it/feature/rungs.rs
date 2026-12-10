@@ -13,8 +13,8 @@ use mcrs_voxel::ColumnPos;
 use mcrs_minecraft_worldgen_generator::features::FeatureTables;
 use mcrs_minecraft_worldgen_staging::FilledSnapshot;
 
-use mcrs_minecraft_worldgen_corpus_fixtures::support::blocks;
-use mcrs_minecraft_worldgen_corpus_fixtures::support::corpus_state_of;
+use mcrs_minecraft_registry_fixtures::blocks;
+use mcrs_minecraft_registry_fixtures::corpus_state_of;
 use mcrs_minecraft_worldgen_generator::generate_area;
 use mcrs_minecraft_worldgen_generator_fixtures::feature_programs::TEMPERATE;
 

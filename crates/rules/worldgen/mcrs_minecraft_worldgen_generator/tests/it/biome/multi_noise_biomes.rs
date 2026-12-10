@@ -1,7 +1,7 @@
 use mcrs_minecraft_biome::source::MultiNoiseBiomeEntry;
 use mcrs_minecraft_biome::zoom::FiddleCache;
-use mcrs_minecraft_worldgen_corpus_fixtures::support::biomes_of;
-use mcrs_minecraft_worldgen_corpus_fixtures::support::{preset_ids, registry_numbered_as};
+use mcrs_minecraft_registry_fixtures::biomes_of;
+use mcrs_minecraft_registry_fixtures::{preset_ids, registry_numbered_as};
 use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
 
@@ -202,8 +202,8 @@ fn table_of_picks_the_named_or_inline_table() {
         };
         MultiNoiseBiomeEntry {
             parameters,
-            biome: mcrs_minecraft_worldgen_corpus_fixtures::support::biome_id(
-                mcrs_minecraft_worldgen_corpus_fixtures::support::test_registries(),
+            biome: mcrs_minecraft_registry_fixtures::biome_id(
+                mcrs_minecraft_registry_fixtures::test_registries(),
                 name,
             )
             .unwrap(),
@@ -220,7 +220,7 @@ fn table_of_picks_the_named_or_inline_table() {
 #[test]
 fn the_shipped_parameter_lists_resolve_into_preset_tables() {
     let tables = mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::preset_tables();
-    let lists = mcrs_minecraft_worldgen_corpus_fixtures::support::test_registries()
+    let lists = mcrs_minecraft_registry_fixtures::test_registries()
         .registry::<MultiNoiseBiomeSourceParameterList>()
         .expect("the loaded registries hold the parameter lists");
     assert!(!lists.is_empty());
@@ -237,7 +237,7 @@ fn entries_naming_one_preset_share_one_table() {
     let mut diagnostics = Diagnostics::default();
     let shared = PresetBiomeTables::build(
         pair.iter().map(|name| (name, Preset::Overworld)),
-        mcrs_minecraft_worldgen_corpus_fixtures::support::corpus_biomes().unwrap(),
+        mcrs_minecraft_registry_fixtures::corpus_biomes().unwrap(),
         &mut diagnostics,
     )
     .unwrap_or_else(|| panic!("{diagnostics}"));
@@ -480,19 +480,14 @@ fn a_climate_tie_resolves_in_a_fill_group_as_in_the_column_alone() {
         weirdness: ParameterRange::Point(0.0),
         offset: 0.0,
     };
-    let registry = mcrs_minecraft_worldgen_corpus_fixtures::support::biome_registry(&[
+    let registry = mcrs_minecraft_registry_fixtures::biome_registry(&[
         "minecraft:snowy_plains",
         "minecraft:desert",
     ])
     .unwrap();
-    let cold = mcrs_minecraft_worldgen_corpus_fixtures::support::biome_id(
-        &registry,
-        "minecraft:snowy_plains",
-    )
-    .unwrap();
-    let hot =
-        mcrs_minecraft_worldgen_corpus_fixtures::support::biome_id(&registry, "minecraft:desert")
-            .unwrap();
+    let cold =
+        mcrs_minecraft_registry_fixtures::biome_id(&registry, "minecraft:snowy_plains").unwrap();
+    let hot = mcrs_minecraft_registry_fixtures::biome_id(&registry, "minecraft:desert").unwrap();
     let table = MultiNoiseBiomeTable::from_entries(&[
         MultiNoiseBiomeEntry {
             parameters: at(-0.5),
@@ -529,7 +524,7 @@ fn a_climate_tie_resolves_in_a_fill_group_as_in_the_column_alone() {
     .and_then(|builder| {
         builder.build(
             mcrs_minecraft_worldgen_corpus_fixtures::support::router_blocks(
-                mcrs_minecraft_worldgen_corpus_fixtures::support::corpus(),
+                mcrs_minecraft_registry_fixtures::corpus(),
             )
             .unwrap(),
         )

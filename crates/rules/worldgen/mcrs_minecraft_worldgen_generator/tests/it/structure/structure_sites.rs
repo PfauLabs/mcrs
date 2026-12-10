@@ -11,10 +11,10 @@ use mcrs_minecraft_worldgen_fixtures::dump_string;
 
 use super::structures::preset;
 use mcrs_minecraft_heightmap::{HeightmapKinds, heightmap_predicates};
-use mcrs_minecraft_worldgen_corpus_fixtures::support::block_tags;
-use mcrs_minecraft_worldgen_corpus_fixtures::support::blocks;
+use mcrs_minecraft_registry_fixtures::block_tags;
+use mcrs_minecraft_registry_fixtures::blocks;
+use mcrs_minecraft_registry_fixtures::corpus_climate;
 use mcrs_minecraft_worldgen_corpus_fixtures::support::build_settings_router;
-use mcrs_minecraft_worldgen_corpus_fixtures::support::corpus_climate;
 use mcrs_minecraft_worldgen_generator::structures::live_sets;
 use mcrs_minecraft_worldgen_generator_fixtures::structures::frozen_shared;
 use mcrs_minecraft_worldgen_seed_map::EndBiomes;
@@ -191,8 +191,8 @@ pub(crate) fn build_index(dimension: &Dimension, seed: i64) -> StructureIndex {
         BiomeSource::TheEnd => BiomeLookup::TheEnd(
             EndBiomes::from_lookup(|key| {
                 Some(
-                    mcrs_minecraft_worldgen_corpus_fixtures::support::biome_id(
-                        mcrs_minecraft_worldgen_corpus_fixtures::support::test_registries(),
+                    mcrs_minecraft_registry_fixtures::biome_id(
+                        mcrs_minecraft_registry_fixtures::test_registries(),
                         &key.location().to_string(),
                     )
                     .unwrap(),

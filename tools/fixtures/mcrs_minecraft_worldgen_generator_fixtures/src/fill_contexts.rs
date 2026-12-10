@@ -1,8 +1,8 @@
+use mcrs_minecraft_registry_fixtures::biome_registry;
+use mcrs_minecraft_registry_fixtures::block_tags;
+use mcrs_minecraft_registry_fixtures::blocks;
+use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
-use mcrs_minecraft_worldgen_corpus_fixtures::support::biome_registry;
-use mcrs_minecraft_worldgen_corpus_fixtures::support::block_tags;
-use mcrs_minecraft_worldgen_corpus_fixtures::support::blocks;
-use mcrs_minecraft_worldgen_corpus_fixtures::support::test_registries;
 use std::sync::{Arc, LazyLock};
 
 use mcrs_minecraft_chunk::palette::{BiomePalette, BlockPalette};

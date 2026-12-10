@@ -73,8 +73,8 @@ mod tests {
     use mcrs_minecraft_biome::parameter_list::Preset;
     use mcrs_minecraft_biome::zoom::{FiddleCache, obfuscate_seed, quart_cell};
     use mcrs_minecraft_chunk::VoxelPalette;
-    use mcrs_minecraft_worldgen_corpus_fixtures::support::biomes_of;
-    use mcrs_minecraft_worldgen_corpus_fixtures::support::{preset_ids, registry_numbered_as};
+    use mcrs_minecraft_registry_fixtures::biomes_of;
+    use mcrs_minecraft_registry_fixtures::{preset_ids, registry_numbered_as};
     use mcrs_minecraft_worldgen_seed_map::MultiNoiseBiomeTable;
     use mcrs_voxel::{BlockPos, SectionPos};
 

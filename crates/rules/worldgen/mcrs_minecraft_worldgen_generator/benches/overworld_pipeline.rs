@@ -37,9 +37,8 @@ use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 use mcrs_minecraft_worldgen_surface::MaterialScratch;
 use mcrs_minecraft_worldgen_surface::compile::MaterialProgram;
 
-use mcrs_minecraft_worldgen_corpus_fixtures::support::{
-    biome_id, biomes_of, carvers_of, corpus, material_router, registries_over,
-};
+use mcrs_minecraft_registry_fixtures::{biome_id, biomes_of, corpus, registries_over};
+use mcrs_minecraft_worldgen_corpus_fixtures::support::{carvers_of, material_router};
 
 static CHECK: AtomicU64 = AtomicU64::new(0);
 static BIOME_CHECK: AtomicU64 = AtomicU64::new(0);

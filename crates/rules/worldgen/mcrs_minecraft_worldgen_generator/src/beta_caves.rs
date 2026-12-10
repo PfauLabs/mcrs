@@ -111,7 +111,7 @@ pub fn apply_beta_carvers(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mcrs_minecraft_worldgen_corpus_fixtures::support::corpus;
+    use mcrs_minecraft_registry_fixtures::corpus;
 
     #[test]
     fn the_fill_frees_only_what_beta_carves_and_floors_it_with_lava() {

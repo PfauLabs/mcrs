@@ -25,8 +25,8 @@ use mcrs_minecraft_heightmap::heightmap_predicates;
 use crate::feature_programs::build_program;
 use crate::feature_programs::corpus_features;
 use crate::feature_programs::one_step;
-use mcrs_minecraft_worldgen_corpus_fixtures::support::block_tags;
-use mcrs_minecraft_worldgen_corpus_fixtures::support::blocks;
+use mcrs_minecraft_registry_fixtures::block_tags;
+use mcrs_minecraft_registry_fixtures::blocks;
 
 pub const CHECKPOINT: [(&str, &str); 3] = [
     ("minecraft:plains", "minecraft:trees_plains"),
@@ -56,7 +56,7 @@ pub fn biome_registry() -> Registries {
     names.push("minecraft:swamp");
     names.push("minecraft:end_highlands");
     names.push("minecraft:dark_forest");
-    mcrs_minecraft_worldgen_corpus_fixtures::support::biome_registry(&names).unwrap()
+    mcrs_minecraft_registry_fixtures::biome_registry(&names).unwrap()
 }
 
 pub fn tree_tables(biome: &str, placed_id: &str) -> FeatureTables {
@@ -107,8 +107,7 @@ pub fn dimension_with(
     let y_sections = dimension_y_sections(&terrain.router, -64, 24);
     let program = program(&registry);
     let source = Arc::new(BiomeSource::Fixed {
-        biome: mcrs_minecraft_worldgen_corpus_fixtures::support::biome_id(&registry, biome)
-            .unwrap(),
+        biome: mcrs_minecraft_registry_fixtures::biome_id(&registry, biome).unwrap(),
     });
     let biomes = ColumnBiomes::new(Some(&source), None, None).unwrap();
     let ctx = FillContext {
@@ -122,7 +121,7 @@ pub fn dimension_with(
                     SurfaceStates::new(&blocks().0),
                 )),
                 carver_blocks: Arc::new(ModernCarverBlockIds::resolve(
-                    &mcrs_minecraft_worldgen_corpus_fixtures::support::blocks().0,
+                    &mcrs_minecraft_registry_fixtures::blocks().0,
                     [],
                 )),
             },

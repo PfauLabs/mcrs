@@ -61,9 +61,8 @@ pub(crate) mod tests {
     use crate::stages::dimension_y_sections;
     use glam::IVec3;
     use mcrs_minecraft_heightmap::heightmap_predicates;
-    use mcrs_minecraft_worldgen_corpus_fixtures::support::{
-        block_tags, blocks, build_settings_router,
-    };
+    use mcrs_minecraft_registry_fixtures::{block_tags, blocks};
+    use mcrs_minecraft_worldgen_corpus_fixtures::support::build_settings_router;
     use mcrs_minecraft_worldgen_density_router::NoiseTerrain;
     use mcrs_minecraft_worldgen_seed_map::{BiomeLookup, IndexInputs, StructureIndex};
     use mcrs_minecraft_worldgen_structure::frozen::DimensionStructureTables;

@@ -9,11 +9,11 @@ use mcrs_minecraft_biome::parameter_list::Preset;
 
 use super::structures::preset;
 use mcrs_minecraft_heightmap::heightmap_predicates;
-use mcrs_minecraft_worldgen_corpus_fixtures::support::block_tags;
-use mcrs_minecraft_worldgen_corpus_fixtures::support::blocks;
+use mcrs_minecraft_registry_fixtures::block_tags;
+use mcrs_minecraft_registry_fixtures::blocks;
+use mcrs_minecraft_registry_fixtures::corpus_biomes;
+use mcrs_minecraft_registry_fixtures::corpus_climate;
 use mcrs_minecraft_worldgen_corpus_fixtures::support::build_settings_router;
-use mcrs_minecraft_worldgen_corpus_fixtures::support::corpus_biomes;
-use mcrs_minecraft_worldgen_corpus_fixtures::support::corpus_climate;
 use mcrs_minecraft_worldgen_generator::structures::live_sets;
 use mcrs_minecraft_worldgen_generator_fixtures::ladder::structure_dimension;
 use mcrs_minecraft_worldgen_generator_fixtures::structures::frozen_shared;
@@ -56,8 +56,8 @@ fn overworld() -> StructureIndex {
 fn plains_villages() -> StructureIndex {
     let frozen = frozen_shared();
     let villages = set("minecraft:villages");
-    let plains = mcrs_minecraft_worldgen_corpus_fixtures::support::biome_id(
-        mcrs_minecraft_worldgen_corpus_fixtures::support::test_registries(),
+    let plains = mcrs_minecraft_registry_fixtures::biome_id(
+        mcrs_minecraft_registry_fixtures::test_registries(),
         "minecraft:plains",
     )
     .unwrap();

@@ -8,10 +8,10 @@ use mcrs_voxel::BlockStateId;
 use mcrs_voxel::ColumnPos;
 use mcrs_voxel::SectionPos;
 
+use mcrs_minecraft_registry_fixtures::corpus;
+use mcrs_minecraft_registry_fixtures::corpus_state_of;
 use mcrs_minecraft_worldgen_corpus_fixtures::beta_surface::build_beta_biome_source;
 use mcrs_minecraft_worldgen_corpus_fixtures::support::build_beta_router;
-use mcrs_minecraft_worldgen_corpus_fixtures::support::corpus;
-use mcrs_minecraft_worldgen_corpus_fixtures::support::corpus_state_of;
 use mcrs_minecraft_worldgen_generator::feature_program::FeatureProgram;
 use mcrs_minecraft_worldgen_generator::stages::ColumnRegion;
 use mcrs_minecraft_worldgen_generator_fixtures::feature_programs::beta_populate_program;

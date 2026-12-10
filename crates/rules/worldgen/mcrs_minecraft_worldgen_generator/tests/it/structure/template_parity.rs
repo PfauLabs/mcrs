@@ -36,10 +36,10 @@ use mcrs_minecraft_worldgen_template_place::{
 use mcrs_voxel::{BlockPos, BoundingBox};
 
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
-use mcrs_minecraft_worldgen_corpus_fixtures::support::biome_registry;
-use mcrs_minecraft_worldgen_corpus_fixtures::support::blocks;
-use mcrs_minecraft_worldgen_corpus_fixtures::support::corpus;
-use mcrs_minecraft_worldgen_corpus_fixtures::support::corpus_state_of;
+use mcrs_minecraft_registry_fixtures::biome_registry;
+use mcrs_minecraft_registry_fixtures::blocks;
+use mcrs_minecraft_registry_fixtures::corpus;
+use mcrs_minecraft_registry_fixtures::corpus_state_of;
 use mcrs_minecraft_worldgen_generator::feature_program::FeatureProgram;
 use mcrs_minecraft_worldgen_generator::generator::RunScratch;
 use mcrs_minecraft_worldgen_generator::structures::place::place_element;

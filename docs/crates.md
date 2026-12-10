@@ -166,7 +166,7 @@ Use the crate that owns the item. Do not write a second copy.
 ### registry
 
 - `mcrs_minecraft_registry_catalog`: The STATIC_REGISTRIES table: the entry locations of every static registry
-- `mcrs_minecraft_registry_fixtures`: The vanilla registries, the block and item corpus and the pack loaders that tests share, loaded once from the installed data pack
+- `mcrs_minecraft_registry_fixtures`: The vanilla registries, the block and item corpus, the corpus biomes and the pack loaders that tests share, loaded once from the installed data pack
 - `mcrs_minecraft_registry_load`: The data pack input of the registries builder: routes pack files to registries and resolves tag files
 - `mcrs_minecraft_registry_receive`: The network input of the registries builder: the registry data and tags that a server sends
 
@@ -581,7 +581,7 @@ Use the crate that owns the item. Do not write a second copy.
 
 ### worldgen
 
-- `mcrs_minecraft_worldgen_corpus_fixtures`: The block corpus, the biome registries and the routers for the tests of the terrain and the column generator
+- `mcrs_minecraft_worldgen_corpus_fixtures`: The routers, the carver lists and the beta biome source that the tests of the terrain and the column generator build from the block corpus
 - `mcrs_minecraft_worldgen_generator_fixtures`: The feature programs, the fill contexts, the structures and the consumer ladder for the tests of the column generator
 
 ### Other

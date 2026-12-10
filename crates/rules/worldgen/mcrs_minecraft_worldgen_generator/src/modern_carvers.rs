@@ -632,10 +632,10 @@ mod tests {
     use crate::column_fluid_field;
     use crate::modern_carvers::{CarverBiomeTable, ModernCarverBlockIds, apply_modern_carvers};
     use mcrs_minecraft_biome::parameter_list::Preset;
+    use mcrs_minecraft_registry_fixtures::corpus;
     use mcrs_minecraft_resource_id::Id;
     use mcrs_minecraft_worldgen_corpus_fixtures::support::build_settings_router;
     use mcrs_minecraft_worldgen_corpus_fixtures::support::carvers_of;
-    use mcrs_minecraft_worldgen_corpus_fixtures::support::corpus;
     use mcrs_minecraft_worldgen_key::registry_keys::Biome;
     use mcrs_minecraft_worldgen_seed_map::climate_target_at;
     use mcrs_minecraft_worldgen_staging::ColumnBlocks;
@@ -788,10 +788,10 @@ mod tests {
     }
 
     fn carvers_by_biome() -> (
-        &'static mcrs_minecraft_worldgen_corpus_fixtures::support::Biomes,
+        &'static mcrs_minecraft_registry_fixtures::Biomes,
         Vec<Arc<[CarverConfig]>>,
     ) {
-        let biomes = mcrs_minecraft_worldgen_corpus_fixtures::support::corpus_biomes().unwrap();
+        let biomes = mcrs_minecraft_registry_fixtures::corpus_biomes().unwrap();
         (
             biomes,
             (0..biomes.len())
@@ -845,8 +845,8 @@ mod tests {
                 weirdness: point,
                 offset: 0,
             },
-            mcrs_minecraft_worldgen_corpus_fixtures::support::biome_id(
-                mcrs_minecraft_worldgen_corpus_fixtures::support::test_registries(),
+            mcrs_minecraft_registry_fixtures::biome_id(
+                mcrs_minecraft_registry_fixtures::test_registries(),
                 "minecraft:plains",
             )
             .unwrap(),
@@ -864,8 +864,8 @@ mod tests {
                 weirdness: point,
                 offset: 0,
             },
-            mcrs_minecraft_worldgen_corpus_fixtures::support::biome_id(
-                mcrs_minecraft_worldgen_corpus_fixtures::support::test_registries(),
+            mcrs_minecraft_registry_fixtures::biome_id(
+                mcrs_minecraft_registry_fixtures::test_registries(),
                 "minecraft:the_end",
             )
             .unwrap(),

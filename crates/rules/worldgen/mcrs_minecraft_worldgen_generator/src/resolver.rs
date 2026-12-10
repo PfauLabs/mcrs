@@ -824,8 +824,8 @@ pub(crate) fn empty_mask(blocks: &BlockDefinitions) -> FixedBitSet {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mcrs_minecraft_worldgen_corpus_fixtures::support::biome_registry;
-    use mcrs_minecraft_worldgen_corpus_fixtures::support::blocks;
+    use mcrs_minecraft_registry_fixtures::biome_registry;
+    use mcrs_minecraft_registry_fixtures::blocks;
     use mcrs_minecraft_worldgen_generator_fixtures::feature_programs::block_state_of;
     #[test]
     fn a_spring_places_its_fluid_state_as_the_fluid_blocks_level() {

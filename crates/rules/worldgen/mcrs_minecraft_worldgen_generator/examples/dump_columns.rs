@@ -15,7 +15,8 @@ use mcrs_voxel::LocalPos;
 use std::collections::BTreeMap;
 use std::io::Write;
 
-use mcrs_minecraft_worldgen_corpus_fixtures::support::{build_settings_router, corpus};
+use mcrs_minecraft_registry_fixtures::corpus;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::build_settings_router;
 
 fn dump_section(blocks: &BlockPalette, ids: &mut Vec<u8>, legend: &mut BTreeMap<u32, String>) {
     for y in 0..16 {

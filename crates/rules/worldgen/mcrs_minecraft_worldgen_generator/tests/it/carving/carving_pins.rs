@@ -14,10 +14,10 @@ use mcrs_minecraft_worldgen_density_router::NoiseRouter;
 use mcrs_voxel::ColumnPos;
 
 use super::carving_regions::planned_mask;
+use mcrs_minecraft_registry_fixtures::corpus;
+use mcrs_minecraft_registry_fixtures::corpus_state_of;
 use mcrs_minecraft_worldgen_corpus_fixtures::support::build_settings_router;
 use mcrs_minecraft_worldgen_corpus_fixtures::support::carvers_of;
-use mcrs_minecraft_worldgen_corpus_fixtures::support::corpus;
-use mcrs_minecraft_worldgen_corpus_fixtures::support::corpus_state_of;
 use mcrs_minecraft_worldgen_generator::generation_planner::GenerationPlanner;
 use mcrs_minecraft_worldgen_generator::modern_carvers::{CarverBiomeTable, ModernCarverBlockIds};
 use mcrs_minecraft_worldgen_generator::stages::{ColumnGenerator, FillContext, fill_pooled};
@@ -185,7 +185,7 @@ fn biome_registry(dimension: Dimension) -> Registries {
         }
     }
     names.sort_unstable();
-    mcrs_minecraft_worldgen_corpus_fixtures::support::biome_registry(&names).unwrap()
+    mcrs_minecraft_registry_fixtures::biome_registry(&names).unwrap()
 }
 
 fn carving_context(dimension: Dimension, seed: u64) -> FillContext {

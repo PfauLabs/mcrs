@@ -15,7 +15,7 @@ use mcrs_minecraft_worldgen_generator::features::FeatureTables;
 use crate::feature_programs::build_program;
 use crate::feature_programs::corpus_features;
 use crate::feature_programs::one_step;
-use mcrs_minecraft_worldgen_corpus_fixtures::support::biome_registry;
+use mcrs_minecraft_registry_fixtures::biome_registry;
 
 const BIOME: &str = "minecraft:badlands";
 

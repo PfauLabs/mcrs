@@ -29,7 +29,8 @@ use mcrs_minecraft_worldgen_seed_map::extent;
 use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 use mcrs_voxel::ColumnPos;
 
-use mcrs_minecraft_worldgen_corpus_fixtures::support::{build_settings_router, corpus};
+use mcrs_minecraft_registry_fixtures::corpus;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::build_settings_router;
 
 fn build_beta_biome_source() -> BiomeSource {
     let mut names: Vec<String> = (0..11)

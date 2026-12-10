@@ -158,8 +158,8 @@ pub fn place_all_ores<V: BlockVolumeMut, R: Random>(
 mod tests {
     use super::*;
     use mcrs_minecraft_random::legacy::LegacyRandom;
+    use mcrs_minecraft_registry_fixtures::corpus;
     use mcrs_minecraft_volume::BoxVolume;
-    use mcrs_minecraft_worldgen_corpus_fixtures::support::corpus;
     use mcrs_voxel::BoundingBox;
 
     fn filled(state: BlockStateId) -> BoxVolume {

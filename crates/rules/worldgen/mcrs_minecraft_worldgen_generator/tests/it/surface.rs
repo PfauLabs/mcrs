@@ -1,4 +1,4 @@
-use mcrs_minecraft_worldgen_corpus_fixtures::support::corpus;
+use mcrs_minecraft_registry_fixtures::corpus;
 use mcrs_minecraft_worldgen_generator_fixtures::surface::corpus_over;
 use mcrs_minecraft_worldgen_generator_fixtures::surface::fill_context;
 use mcrs_minecraft_worldgen_generator_fixtures::surface::overworld_biome_registry;
@@ -56,7 +56,7 @@ pub(super) fn biome_ids() -> HashMap<String, u16> {
 fn table_over(ids: &HashMap<String, u16>) -> MultiNoiseBiomeTable {
     MultiNoiseBiomeTable::of_preset(
         Preset::Overworld,
-        mcrs_minecraft_worldgen_corpus_fixtures::support::biomes_of(&corpus_over(ids)).unwrap(),
+        mcrs_minecraft_registry_fixtures::biomes_of(&corpus_over(ids)).unwrap(),
     )
     .expect("the overworld preset resolves")
 }
@@ -66,7 +66,7 @@ fn surface_ids(ids: &HashMap<String, u16>) -> std::sync::Arc<SurfaceIds> {
 }
 
 fn surface_states() -> SurfaceStates {
-    SurfaceStates::new(&mcrs_minecraft_worldgen_corpus_fixtures::support::blocks().0)
+    SurfaceStates::new(&mcrs_minecraft_registry_fixtures::blocks().0)
 }
 
 pub(super) fn surfaced_column(
@@ -142,10 +142,7 @@ fn surfaced_column_with(
             }
         }
     }
-    let carver_ids = ModernCarverBlockIds::resolve(
-        mcrs_minecraft_worldgen_corpus_fixtures::support::corpus(),
-        [],
-    );
+    let carver_ids = ModernCarverBlockIds::resolve(mcrs_minecraft_registry_fixtures::corpus(), []);
     let mut carving = TerrainCarving::new(
         &mask,
         &carver_ids,
@@ -321,10 +318,8 @@ fn a_carved_top_bares_dirt_that_is_surfaced_again_and_water_is_never_carved() {
             &y_sections,
             &mut FiddleCache::default(),
         );
-        let carver_ids = ModernCarverBlockIds::resolve(
-            mcrs_minecraft_worldgen_corpus_fixtures::support::corpus(),
-            [],
-        );
+        let carver_ids =
+            ModernCarverBlockIds::resolve(mcrs_minecraft_registry_fixtures::corpus(), []);
         apply_material_surface(
             &mut column,
             section_x,
@@ -476,8 +471,7 @@ fn a_fixed_biome_source_drives_that_biome_s_material_rules() {
     let generate = |biome: &str| -> (Vec<VoxelId>, Vec<u8>) {
         let (registry, ids) = overworld_biome_registry();
         let (terrain, material) = overworld_material_router(2, &ids);
-        let fixed =
-            mcrs_minecraft_worldgen_corpus_fixtures::support::biome_id(&registry, biome).unwrap();
+        let fixed = mcrs_minecraft_registry_fixtures::biome_id(&registry, biome).unwrap();
         let ctx = fill_context(
             terrain,
             material,
@@ -517,7 +511,7 @@ fn a_fixed_biome_source_drives_that_biome_s_material_rules() {
 
     let badlands_id = {
         let (registry, _) = overworld_biome_registry();
-        mcrs_minecraft_worldgen_corpus_fixtures::support::biome_id(&registry, "minecraft:badlands")
+        mcrs_minecraft_registry_fixtures::biome_id(&registry, "minecraft:badlands")
             .unwrap()
             .narrow::<u8>()
             .expect("a biome id the palette can store")

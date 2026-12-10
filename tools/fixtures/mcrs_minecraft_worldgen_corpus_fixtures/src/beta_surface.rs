@@ -14,10 +14,10 @@ pub fn build_beta_biome_source() -> anyhow::Result<(BiomeSource, Registries)> {
         "minecraft:deep_frozen_ocean",
     ];
     let names: Vec<&str> = land.iter().map(String::as_str).chain(surface).collect();
-    let registry = crate::support::biome_registry(&names)?;
+    let registry = mcrs_minecraft_registry_fixtures::biome_registry(&names)?;
     let land_biomes: anyhow::Result<Vec<_>> = land
         .iter()
-        .map(|name| crate::support::biome_id(&registry, name))
+        .map(|name| mcrs_minecraft_registry_fixtures::biome_id(&registry, name))
         .collect();
     let land_biomes = land_biomes?
         .try_into()

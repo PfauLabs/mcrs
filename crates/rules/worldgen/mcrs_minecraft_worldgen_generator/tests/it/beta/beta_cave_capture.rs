@@ -36,74 +36,74 @@ use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 
 fn modern_id_for_beta(beta_id: u8) -> BlockStateId {
     match beta_id {
-        0 => mcrs_minecraft_worldgen_corpus_fixtures::support::corpus()
+        0 => mcrs_minecraft_registry_fixtures::corpus()
             .default_state("minecraft:air")
             .unwrap(),
-        1 => mcrs_minecraft_worldgen_corpus_fixtures::support::corpus()
+        1 => mcrs_minecraft_registry_fixtures::corpus()
             .default_state("minecraft:stone")
             .unwrap(),
-        2 => mcrs_minecraft_worldgen_corpus_fixtures::support::corpus()
+        2 => mcrs_minecraft_registry_fixtures::corpus()
             .default_state("minecraft:grass_block")
             .unwrap(),
-        3 => mcrs_minecraft_worldgen_corpus_fixtures::support::corpus()
+        3 => mcrs_minecraft_registry_fixtures::corpus()
             .default_state("minecraft:dirt")
             .unwrap(),
-        7 => mcrs_minecraft_worldgen_corpus_fixtures::support::corpus()
+        7 => mcrs_minecraft_registry_fixtures::corpus()
             .default_state("minecraft:bedrock")
             .unwrap(),
-        9 => mcrs_minecraft_worldgen_corpus_fixtures::support::corpus()
+        9 => mcrs_minecraft_registry_fixtures::corpus()
             .default_state("minecraft:water")
             .unwrap(),
-        12 => mcrs_minecraft_worldgen_corpus_fixtures::support::corpus()
+        12 => mcrs_minecraft_registry_fixtures::corpus()
             .default_state("minecraft:sand")
             .unwrap(),
-        13 => mcrs_minecraft_worldgen_corpus_fixtures::support::corpus()
+        13 => mcrs_minecraft_registry_fixtures::corpus()
             .default_state("minecraft:gravel")
             .unwrap(),
-        24 => mcrs_minecraft_worldgen_corpus_fixtures::support::corpus()
+        24 => mcrs_minecraft_registry_fixtures::corpus()
             .default_state("minecraft:sandstone")
             .unwrap(),
-        79 => mcrs_minecraft_worldgen_corpus_fixtures::support::corpus()
+        79 => mcrs_minecraft_registry_fixtures::corpus()
             .default_state("minecraft:ice")
             .unwrap(),
-        _ => mcrs_minecraft_worldgen_corpus_fixtures::support::corpus()
+        _ => mcrs_minecraft_registry_fixtures::corpus()
             .default_state("minecraft:air")
             .unwrap(),
     }
 }
 
 fn beta_id_for_modern(modern: BlockStateId) -> u8 {
-    let air = mcrs_minecraft_worldgen_corpus_fixtures::support::corpus()
+    let air = mcrs_minecraft_registry_fixtures::corpus()
         .default_state("minecraft:air")
         .unwrap();
-    let stone = mcrs_minecraft_worldgen_corpus_fixtures::support::corpus()
+    let stone = mcrs_minecraft_registry_fixtures::corpus()
         .default_state("minecraft:stone")
         .unwrap();
-    let grass = mcrs_minecraft_worldgen_corpus_fixtures::support::corpus()
+    let grass = mcrs_minecraft_registry_fixtures::corpus()
         .default_state("minecraft:grass_block")
         .unwrap();
-    let dirt = mcrs_minecraft_worldgen_corpus_fixtures::support::corpus()
+    let dirt = mcrs_minecraft_registry_fixtures::corpus()
         .default_state("minecraft:dirt")
         .unwrap();
-    let bedrock = mcrs_minecraft_worldgen_corpus_fixtures::support::corpus()
+    let bedrock = mcrs_minecraft_registry_fixtures::corpus()
         .default_state("minecraft:bedrock")
         .unwrap();
-    let sand = mcrs_minecraft_worldgen_corpus_fixtures::support::corpus()
+    let sand = mcrs_minecraft_registry_fixtures::corpus()
         .default_state("minecraft:sand")
         .unwrap();
-    let gravel = mcrs_minecraft_worldgen_corpus_fixtures::support::corpus()
+    let gravel = mcrs_minecraft_registry_fixtures::corpus()
         .default_state("minecraft:gravel")
         .unwrap();
-    let sandstone = mcrs_minecraft_worldgen_corpus_fixtures::support::corpus()
+    let sandstone = mcrs_minecraft_registry_fixtures::corpus()
         .default_state("minecraft:sandstone")
         .unwrap();
-    let water = mcrs_minecraft_worldgen_corpus_fixtures::support::corpus()
+    let water = mcrs_minecraft_registry_fixtures::corpus()
         .default_state("minecraft:water")
         .unwrap();
-    let lava = mcrs_minecraft_worldgen_corpus_fixtures::support::corpus()
+    let lava = mcrs_minecraft_registry_fixtures::corpus()
         .default_state("minecraft:lava")
         .unwrap();
-    let ice = mcrs_minecraft_worldgen_corpus_fixtures::support::corpus()
+    let ice = mcrs_minecraft_registry_fixtures::corpus()
         .default_state("minecraft:ice")
         .unwrap();
 
@@ -186,7 +186,7 @@ fn carve(
         table,
         &window_of(router, world_seed, table, chunk_x, chunk_z),
         extent(router),
-        &BetaCaveBlockIds::resolve(mcrs_minecraft_worldgen_corpus_fixtures::support::corpus()),
+        &BetaCaveBlockIds::resolve(mcrs_minecraft_registry_fixtures::corpus()),
     );
 }
 
@@ -273,7 +273,7 @@ mod exhaustive {
                 chunk_z * 16,
                 &self.terrain,
                 &mcrs_minecraft_biome::source::build_beta_lookup_table(),
-                mcrs_minecraft_worldgen_corpus_fixtures::support::corpus(),
+                mcrs_minecraft_registry_fixtures::corpus(),
                 &mut rng,
             );
             column.write_back(&mut sections);
@@ -337,8 +337,7 @@ mod exhaustive {
                     let state =
                         palette.get(LocalPos::from(BlockPos::new(local_x, local_y, local_z)));
                     let got = beta_id_for_modern(
-                        mcrs_minecraft_worldgen_corpus_fixtures::support::corpus_state_of(state)
-                            .unwrap(),
+                        mcrs_minecraft_registry_fixtures::corpus_state_of(state).unwrap(),
                     );
                     let want = fix_col.post_cave[world_y as usize];
                     if got != want {
@@ -537,8 +536,7 @@ mod exhaustive {
     fn generate_column_beta_has_caves() {
         let pipeline = BetaPipeline::new();
         let y_sections = &pipeline.y_sections;
-        let ids =
-            BetaCaveBlockIds::resolve(mcrs_minecraft_worldgen_corpus_fixtures::support::corpus());
+        let ids = BetaCaveBlockIds::resolve(mcrs_minecraft_registry_fixtures::corpus());
         let sections = pipeline.carved_column(0, 0);
 
         let air = ids.air;
@@ -571,9 +569,7 @@ mod exhaustive {
     fn beta_real_pipeline_has_cave_air_below_y32() {
         let pipeline = BetaPipeline::new();
         let y_sections = &pipeline.y_sections;
-        let air =
-            BetaCaveBlockIds::resolve(mcrs_minecraft_worldgen_corpus_fixtures::support::corpus())
-                .air;
+        let air = BetaCaveBlockIds::resolve(mcrs_minecraft_registry_fixtures::corpus()).air;
 
         let mut chunks_with_air = 0usize;
         let mut total_air = 0usize;

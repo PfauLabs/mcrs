@@ -24,7 +24,7 @@ use mcrs_minecraft_worldgen_generator::stages::{ColumnRegion, FillContext, dimen
 
 use mcrs_minecraft_worldgen_staging::{FilledSnapshot, RegionSnapshots, region_column};
 
-use mcrs_minecraft_worldgen_corpus_fixtures::support::blocks;
+use mcrs_minecraft_registry_fixtures::blocks;
 use mcrs_minecraft_worldgen_corpus_fixtures::support::build_settings_router;
 use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::fill_context_with;
 use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::flat_snapshot;
