@@ -1,13 +1,18 @@
-use bevy_app::{App, Plugin, SubApp};
+use bevy_app::{App, FixedUpdate, Plugin, SubApp};
+use bevy_ecs::prelude::{Commands, Res, resource_changed};
+use bevy_ecs::schedule::IntoScheduleConfigs;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_support::BlockSupport;
+use mcrs_minecraft_core::Versioned;
 use mcrs_minecraft_engine_block::{
-    BlockSimulationConfig, BlockSimulationPlugin, DimensionBlockRules, InertBlocks,
+    BlockDropRules, BlockSimulationConfig, BlockSimulationPlugin, DimensionBlockRules, InertBlocks,
 };
+use mcrs_minecraft_engine_registries::RegistrySnapshot;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_loot_table_bake::{add_loot_tables, bake_loot_tables};
-use mcrs_minecraft_registries::CurrentRegistries;
+use mcrs_minecraft_loot_condition_bake::LootRegistriesMissing;
+use mcrs_minecraft_loot_table_bake::{LootIssue, add_loot_tables, bake_loot_tables};
+use mcrs_minecraft_registries::{CurrentRegistries, Registries};
 use mcrs_minecraft_registry_load::RegistryAdditions;
 use mcrs_minecraft_simulation::{ChainLimit, KernelConfig};
 use mcrs_minecraft_vanilla_block_drops::VanillaBlockDrops;
@@ -35,7 +40,39 @@ impl Plugin for VanillaBlocksPlugin {
     }
 }
 
+fn bake_drops(
+    blocks: &Blocks,
+    registries: &Registries,
+    items: &ItemTable,
+) -> Result<(VanillaBlockDrops, Vec<LootIssue>), LootRegistriesMissing> {
+    let (loot, issues) = bake_loot_tables(blocks, registries, items)?;
+    let item_count = registries.entries::<Item>().map_or(0, |items| items.len());
+    Ok((
+        VanillaBlockDrops::new(loot, item_count, blocks.clone()),
+        issues,
+    ))
+}
+
+fn rebuild_drop_rules(
+    blocks: Option<Res<Blocks>>,
+    registries: Option<Res<CurrentRegistries>>,
+    items: Option<Res<ItemTable>>,
+    mut commands: Commands,
+) {
+    let (Some(blocks), Some(registries), Some(items)) = (blocks, registries, items) else {
+        return;
+    };
+    match bake_drops(&blocks, &registries, &items) {
+        Ok((drops, _)) => commands.insert_resource(BlockDropRules(drops)),
+        Err(error) => tracing::error!("{error}; the loot checks are unavailable"),
+    }
+}
+
 fn add_loot_rules(sub_app: &mut SubApp) {
+    sub_app.add_systems(
+        FixedUpdate,
+        rebuild_drop_rules.run_if(resource_changed::<Versioned<RegistrySnapshot>>),
+    );
     let world = sub_app.world();
     let parts = (
         world.get_resource::<Blocks>(),
@@ -47,7 +84,7 @@ fn add_loot_rules(sub_app: &mut SubApp) {
         sub_app.add_plugins(BlockSimulationPlugin::new(InertBlocks, InertBlocks));
         return;
     };
-    let (loot, issues) = match bake_loot_tables(blocks, registries, items) {
+    let (drops, issues) = match bake_drops(blocks, registries, items) {
         Ok(baked) => baked,
         Err(error) => {
             tracing::error!("{error}; the blocks drop nothing");
@@ -62,11 +99,6 @@ fn add_loot_rules(sub_app: &mut SubApp) {
     for issue in &issues {
         tracing::warn!("{issue}");
     }
-    let drops = VanillaBlockDrops::new(
-        loot,
-        registries.entries::<Item>().map_or(0, |items| items.len()),
-        blocks.clone(),
-    );
     sub_app.world_mut().insert_resource(support.clone());
     sub_app.add_plugins(BlockSimulationPlugin::new(support, drops));
 }

@@ -30,6 +30,11 @@ impl VanillaBlockDrops {
             blocks,
         }
     }
+
+    #[must_use]
+    pub fn loot(&self) -> &LootTables {
+        &self.loot
+    }
 }
 
 impl BlockDrops for VanillaBlockDrops {
