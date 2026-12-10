@@ -4,7 +4,6 @@ use mcrs_minecraft_item::RgbInt;
 use mcrs_minecraft_item::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_component::ArgbColor;
 use mcrs_minecraft_item_component::Count;
-use mcrs_minecraft_item_component::Damage;
 use mcrs_minecraft_item_component::DyedColor;
 use mcrs_minecraft_item_component::FireworkExplosion;
 use mcrs_minecraft_item_component::FireworkShape;
@@ -17,6 +16,8 @@ use mcrs_minecraft_item_model::item_model_context::ItemModelContext;
 use mcrs_minecraft_item_model::item_model_eval::Evaluator;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
+use mcrs_minecraft_item_shape::NoNames;
+use mcrs_minecraft_item_stack::Damage;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::StackWithTable;
 use mcrs_minecraft_item_table::ItemTable;
@@ -57,13 +58,17 @@ fn corpus_stacks_evaluate_against_the_item_table() {
 }
 
 fn damage_and_count_ranges_follow_the_stack() {
-    let pick = stack("diamond_pickaxe", 1).set(Damage(100), &*TABLE);
+    let pick = stack("diamond_pickaxe", 1)
+        .set_typed(Damage(100), &NoNames, &*TABLE)
+        .expect("a value in range");
     let e = eval(&pick);
     assert!((e.range(&RangeProperty::Damage { normalize: true }) - 0.0640615).abs() < 1e-6);
     assert_eq!(e.range(&RangeProperty::Damage { normalize: false }), 100.0);
     assert!(e.condition(&ConditionProperty::Damaged));
     assert!(!e.condition(&ConditionProperty::Broken));
-    let pick = stack("diamond_pickaxe", 1).set(Damage(1560), &*TABLE);
+    let pick = stack("diamond_pickaxe", 1)
+        .set_typed(Damage(1560), &NoNames, &*TABLE)
+        .expect("a value in range");
     assert!(eval(&pick).condition(&ConditionProperty::Broken));
     let stone = stack("stone", 17);
     let e = eval(&stone);

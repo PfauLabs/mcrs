@@ -16,7 +16,6 @@ use mcrs_minecraft_item_component::ContainerLoot;
 use mcrs_minecraft_item_component::CustomData;
 use mcrs_minecraft_item_component::CustomModelData;
 use mcrs_minecraft_item_component::CustomName;
-use mcrs_minecraft_item_component::Damage;
 use mcrs_minecraft_item_component::DyedColor;
 use mcrs_minecraft_item_component::EffectInstance;
 use mcrs_minecraft_item_component::EnchantmentGlintOverride;
@@ -37,7 +36,6 @@ use mcrs_minecraft_item_component::LodestoneTracker;
 use mcrs_minecraft_item_component::Lore;
 use mcrs_minecraft_item_component::MapDecorations;
 use mcrs_minecraft_item_component::MapId;
-use mcrs_minecraft_item_component::MaxDamage;
 use mcrs_minecraft_item_component::MaxStackSize;
 use mcrs_minecraft_item_component::ModifierDisplay;
 use mcrs_minecraft_item_component::OminousBottleAmplifier;
@@ -56,7 +54,6 @@ use mcrs_minecraft_item_component::Tool;
 use mcrs_minecraft_item_component::ToolRule;
 use mcrs_minecraft_item_component::TooltipDisplay;
 use mcrs_minecraft_item_component::Trim;
-use mcrs_minecraft_item_component::Unbreakable;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_text::Text;
@@ -76,7 +73,6 @@ use crate::saved_sink::SavedSink;
 use crate::saved_sink::WireOnly;
 use crate::value_range::NOT_NEGATIVE;
 use crate::value_range::OMINOUS_AMPLIFIER;
-use crate::value_range::POSITIVE;
 use crate::value_range::STACK_SIZE;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
@@ -136,13 +132,10 @@ fn flat_saved_form<S: SavedSink, L: NameLookup>(
 ) -> Result<S::Node, Fault> {
     match value {
         Builtin::MaxStackSize(MaxStackSize(size)) => walk.int(sink, *size, STACK_SIZE),
-        Builtin::MaxDamage(MaxDamage(damage)) => walk.int(sink, *damage, POSITIVE),
-        Builtin::Damage(Damage(damage)) => walk.int(sink, *damage, NOT_NEGATIVE),
         Builtin::RepairCost(RepairCost(cost)) => walk.int(sink, *cost, NOT_NEGATIVE),
         Builtin::MapId(MapId(id)) => Ok(sink.leaf(Leaf::Int(*id))),
         Builtin::MapDecorations(decorations) => walk.map_decorations(sink, decorations),
         Builtin::Profile(profile) => sink.profile(profile).ok_or(Fault::BadValue(walk.component)),
-        Builtin::Unbreakable(Unbreakable) => Ok(sink.fields([])),
         Builtin::ItemModel(model) => Ok(sink.leaf(Leaf::Name(model.get()))),
         Builtin::Rarity(rarity) => Ok(sink.leaf(Leaf::String(rarity.name()))),
         Builtin::Enchantments(enchantments)

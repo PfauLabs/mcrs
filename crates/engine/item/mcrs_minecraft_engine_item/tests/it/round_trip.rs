@@ -1,10 +1,11 @@
 use bevy_ecs::system::SystemState;
 use mcrs_minecraft_engine_item::Stacks;
-use mcrs_minecraft_item_component::Damage;
 use mcrs_minecraft_item_component::Lore;
 use mcrs_minecraft_item_component::Rarity;
 use mcrs_minecraft_item_component::RepairCost;
 use mcrs_minecraft_item_component::Tool;
+use mcrs_minecraft_item_shape::NoNames;
+use mcrs_minecraft_item_stack::Damage;
 use mcrs_minecraft_item_stack::ItemStack;
 
 use crate::fixture::FOOD;
@@ -25,7 +26,8 @@ fn to_value_gives_back_the_spawned_stack() {
     let stacks = [
         ItemStack::new(PLAIN, count(64)),
         ItemStack::new(SWORD, count(1))
-            .set(Damage(2), &*TABLE)
+            .set_typed(Damage(2), &NoNames, &*TABLE)
+            .expect("a value in range")
             .set(Rarity::Epic, &*TABLE),
         ItemStack::new(SWORD, count(1))
             .unset::<Rarity>(&*TABLE)
@@ -49,12 +51,20 @@ fn to_value_gives_back_the_spawned_stack() {
 fn equals_value_holds_for_the_value_of_the_stack_and_fails_for_a_changed_entry() {
     let rows = [
         (
-            ItemStack::new(SWORD, count(1)).set(Damage(2), &*TABLE),
-            ItemStack::new(SWORD, count(1)).set(Damage(1), &*TABLE),
+            ItemStack::new(SWORD, count(1))
+                .set_typed(Damage(2), &NoNames, &*TABLE)
+                .expect("a value in range"),
+            ItemStack::new(SWORD, count(1))
+                .set_typed(Damage(1), &NoNames, &*TABLE)
+                .expect("a value in range"),
         ),
         (
-            ItemStack::new(SWORD, count(1)).set(Damage(0), &*TABLE),
-            ItemStack::new(SWORD, count(1)).set(Damage(1), &*TABLE),
+            ItemStack::new(SWORD, count(1))
+                .set_typed(Damage(0), &NoNames, &*TABLE)
+                .expect("a value in range"),
+            ItemStack::new(SWORD, count(1))
+                .set_typed(Damage(1), &NoNames, &*TABLE)
+                .expect("a value in range"),
         ),
         (
             ItemStack::new(LORED, count(3)).unset::<Lore>(&*TABLE),

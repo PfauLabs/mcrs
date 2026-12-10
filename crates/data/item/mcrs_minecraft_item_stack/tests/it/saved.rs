@@ -11,7 +11,6 @@ use mcrs_minecraft_item_component::BlockSet;
 use mcrs_minecraft_item_component::BlockTagId;
 use mcrs_minecraft_item_component::BuiltinKey;
 use mcrs_minecraft_item_component::CustomName;
-use mcrs_minecraft_item_component::Damage;
 use mcrs_minecraft_item_component::DimensionPos;
 use mcrs_minecraft_item_component::EnchantmentId;
 use mcrs_minecraft_item_component::EnchantmentLevel;
@@ -24,7 +23,6 @@ use mcrs_minecraft_item_component::Food;
 use mcrs_minecraft_item_component::ItemModel;
 use mcrs_minecraft_item_component::ItemTemplate;
 use mcrs_minecraft_item_component::LodestoneTracker;
-use mcrs_minecraft_item_component::MaxDamage;
 use mcrs_minecraft_item_component::MaxStackSize;
 use mcrs_minecraft_item_component::ModifierDisplay;
 use mcrs_minecraft_item_component::PatchEntry;
@@ -35,7 +33,6 @@ use mcrs_minecraft_item_component::SoundEventRef;
 use mcrs_minecraft_item_component::Tool;
 use mcrs_minecraft_item_component::ToolRule;
 use mcrs_minecraft_item_component::TooltipDisplay;
-use mcrs_minecraft_item_component::Unbreakable;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_shape::NameTable;
@@ -64,8 +61,12 @@ use mcrs_minecraft_text::Text;
 use mcrs_voxel::BlockPos;
 use serde::Deserialize;
 
+use crate::common::component;
 use crate::common::stack;
 use crate::common::unhex;
+use crate::common::with_damage;
+use crate::common::with_saved;
+use crate::common::with_unbreakable;
 use mcrs_minecraft_item_stack_fixtures::same;
 use mcrs_minecraft_item_stack_fixtures::same_map;
 
@@ -175,25 +176,28 @@ fn a_saved_stack_with_each_decoded_type_reads_to_its_value_and_writes_back() {
     tool.damage_per_block = 0;
     tool.can_destroy_blocks_in_creative = false;
     let model = ResourceLocationBuf::read("minecraft:diamond_sword").expect("an identifier");
-    let expected = stack(DIAMOND_SWORD, 2)
-        .set(MaxStackSize(16))
-        .set(MaxDamage(1561))
-        .set(Damage(7))
-        .set(Unbreakable)
-        .set(ItemModel::new(model))
-        .set(Rarity::Epic)
-        .set(Enchantments::new([level(SHARPNESS, 5), level(UNBREAKING, 255)]).expect("two types"))
-        .set(AttributeModifiers {
-            modifiers: vec![base, hidden].into(),
-        })
-        .set(tooltip)
-        .set(RepairCost(3))
-        .set(Food {
-            nutrition: 4,
-            saturation: 1.800_000_1,
-            can_always_eat: true,
-        })
-        .set(tool);
+    let expected = with_unbreakable(with_damage(
+        with_saved(
+            stack(DIAMOND_SWORD, 2).set(MaxStackSize(16)),
+            DataComponentType::MaxDamage,
+            &NbtTag::Int(1561),
+        ),
+        7,
+    ))
+    .set(ItemModel::new(model))
+    .set(Rarity::Epic)
+    .set(Enchantments::new([level(SHARPNESS, 5), level(UNBREAKING, 255)]).expect("two types"))
+    .set(AttributeModifiers {
+        modifiers: vec![base, hidden].into(),
+    })
+    .set(tooltip)
+    .set(RepairCost(3))
+    .set(Food {
+        nutrition: 4,
+        saturation: 1.800_000_1,
+        can_always_eat: true,
+    })
+    .set(tool);
 
     assert_eq!(read_saved(&nbt, &Names), Ok(expected.clone()));
     let written = write_saved(&expected, &Names).expect("each value is in range");
@@ -333,9 +337,9 @@ fn the_patch_keeps_one_order_whatever_the_order_of_the_saved_keys() {
     assert_eq!(
         keys,
         [
-            "!minecraft:damage",
             "minecraft:custom_name",
             "minecraft:repair_cost",
+            "!minecraft:damage",
             "minecraft:entity_data",
             "!minecraft:block_entity_data",
         ]
@@ -403,15 +407,15 @@ fn the_reader_names_the_rule_that_a_saved_stack_breaks() {
         ),
         (
             r#""minecraft:damage":-1.5f"#,
-            SavedError::OutOfRange(BuiltinKey::Damage),
+            SavedError::BadShapedValue(component(DataComponentType::Damage)),
         ),
         (
             r#""minecraft:damage":"7""#,
-            SavedError::BadValue(BuiltinKey::Damage),
+            SavedError::BadShapedValue(component(DataComponentType::Damage)),
         ),
         (
             r#""minecraft:unbreakable":1b"#,
-            SavedError::BadValue(BuiltinKey::Unbreakable),
+            SavedError::BadShapedValue(component(DataComponentType::Unbreakable)),
         ),
         (
             r#""minecraft:rarity":"legendary""#,
@@ -593,16 +597,12 @@ fn the_writer_names_the_rule_that_a_stack_breaks() {
         level: NonZeroU8::MIN,
     }])
     .expect("one enchantment");
-    let cases: [(ItemTemplate, SavedError); 5] = [
+    let cases: [(ItemTemplate, SavedError); 4] = [
         (stack(999, 1), SavedError::UnnamedId(NameTable::Item)),
         (stack(AIR, 1), SavedError::AirItem),
         (
             stack(STONE, 1).set(MaxStackSize(100)),
             SavedError::OutOfRange(BuiltinKey::MaxStackSize),
-        ),
-        (
-            stack(STONE, 1).set(Damage(-1)),
-            SavedError::OutOfRange(BuiltinKey::Damage),
         ),
         (
             stack(STONE, 1).set(unnamed_enchantment),
@@ -669,12 +669,12 @@ fn a_stack_that_the_game_saved_reads_to_its_value_and_writes_back() {
 
     let read = read_saved(&nbt, &Names).expect("the game wrote a valid stack");
 
-    let decoded = stack(DIAMOND_SWORD, 3)
-        .set(MaxStackSize(16))
-        .set(Damage(7))
-        .set(Unbreakable)
-        .set(CustomName(Text::text("named")))
-        .unset::<RepairCost>();
+    let decoded = with_unbreakable(with_damage(
+        stack(DIAMOND_SWORD, 3).set(MaxStackSize(16)),
+        7,
+    ))
+    .set(CustomName(Text::text("named")))
+    .unset::<RepairCost>();
     assert_eq!(read, decoded);
 
     let written = write_saved(&read, &Names).expect("the stack has a saved form");
@@ -700,11 +700,8 @@ struct PlainError {
     error: String,
 }
 
-const PLAIN_KINDS: [(&str, BuiltinKey); 20] = [
+const PLAIN_KINDS: [(&str, BuiltinKey); 17] = [
     ("max_stack_size", BuiltinKey::MaxStackSize),
-    ("max_damage", BuiltinKey::MaxDamage),
-    ("damage", BuiltinKey::Damage),
-    ("unbreakable", BuiltinKey::Unbreakable),
     ("rarity", BuiltinKey::Rarity),
     ("repair_cost", BuiltinKey::RepairCost),
     ("map_id", BuiltinKey::MapId),
@@ -807,15 +804,12 @@ fn the_components_that_the_game_saved_decode_and_write_the_same_bytes() {
         let input = parse_tag(&error.input).expect("the rejected input is valid SNBT");
         let message = error.error.as_str();
         let expected = match component {
-            BuiltinKey::Unbreakable
-            | BuiltinKey::Rarity
-            | BuiltinKey::MapDecorations
-            | BuiltinKey::Profile => SavedError::BadValue(component),
-            BuiltinKey::MaxStackSize
-            | BuiltinKey::MaxDamage
-            | BuiltinKey::Damage
-            | BuiltinKey::RepairCost
-            | BuiltinKey::MapId => SavedError::OutOfRange(component),
+            BuiltinKey::Rarity | BuiltinKey::MapDecorations | BuiltinKey::Profile => {
+                SavedError::BadValue(component)
+            }
+            BuiltinKey::MaxStackSize | BuiltinKey::RepairCost | BuiltinKey::MapId => {
+                SavedError::OutOfRange(component)
+            }
             _ if message.contains("Failed to get element")
                 || message.contains("Unknown registry key") =>
             {

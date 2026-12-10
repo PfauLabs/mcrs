@@ -7,19 +7,15 @@ use bevy_ecs::world::World;
 use mcrs_minecraft_engine_item::ItemCommandsExt;
 use mcrs_minecraft_engine_item::ItemPlugin;
 use mcrs_minecraft_engine_item::Stacks;
-use mcrs_minecraft_item_component::Builtin;
 use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_item_component::CustomComponent;
-use mcrs_minecraft_item_component::Damage;
-use mcrs_minecraft_item_component::Food;
 use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_component::Lore;
-use mcrs_minecraft_item_component::MaxDamage;
-use mcrs_minecraft_item_component::MaxStackSize;
-use mcrs_minecraft_item_component::Rarity;
-use mcrs_minecraft_item_component::Tool;
 use mcrs_minecraft_item_stack::ItemStack;
+use mcrs_minecraft_item_stack_fixtures::report_names;
+use mcrs_minecraft_item_table::DefinitionFile;
 use mcrs_minecraft_item_table::ItemTable;
+use mcrs_minecraft_item_table::bake;
 use mcrs_minecraft_text::Text;
 
 pub const PLAIN: Kind = Kind(0);
@@ -27,25 +23,41 @@ pub const SWORD: Kind = Kind(1);
 pub const FOOD: Kind = Kind(2);
 pub const LORED: Kind = Kind(3);
 
+const DEFINITIONS: [(&str, &str); 4] = [
+    ("minecraft:plain", r#"{"minecraft:max_stack_size": 64}"#),
+    (
+        "minecraft:sword",
+        r#"{"minecraft:max_stack_size": 1, "minecraft:max_damage": 3, "minecraft:damage": 0, "minecraft:rarity": "uncommon", "minecraft:repair_cost": 3, "minecraft:tool": {"rules": []}}"#,
+    ),
+    (
+        "minecraft:food",
+        r#"{"minecraft:max_stack_size": 64, "minecraft:food": {"nutrition": 4, "saturation": 0.3}}"#,
+    ),
+    (
+        "minecraft:lored",
+        r#"{"minecraft:max_stack_size": 64, "minecraft:lore": ["old"]}"#,
+    ),
+];
+
 pub static TABLE: LazyLock<ItemTable> = LazyLock::new(|| {
-    ItemTable::leak([
-        vec![Builtin::MaxStackSize(MaxStackSize(64))],
-        vec![
-            Builtin::MaxStackSize(MaxStackSize(1)),
-            Builtin::MaxDamage(MaxDamage(3)),
-            Builtin::Damage(Damage(0)),
-            Builtin::Rarity(Rarity::Uncommon),
-            Builtin::Tool(Tool::new(Vec::new())),
-        ],
-        vec![
-            Builtin::MaxStackSize(MaxStackSize(64)),
-            Builtin::Food(Food::new(4, 0.3).unwrap()),
-        ],
-        vec![
-            Builtin::MaxStackSize(MaxStackSize(64)),
-            Builtin::Lore(lore(&["old"])),
-        ],
-    ])
+    let sources: Vec<String> = (0u16..)
+        .zip(DEFINITIONS)
+        .map(|(id, (name, components))| {
+            format!(
+                r#"{{"minecraft:item": {{"description": {{"identifier": "{name}", "protocol_id": {id}}}, "components": {components}}}}}"#
+            )
+        })
+        .collect();
+    let names = report_names().expect("the report names load");
+    bake(
+        sources.iter().map(|source| DefinitionFile {
+            name: "test",
+            bytes: source.as_bytes(),
+        }),
+        names,
+    )
+    .expect("the test items bake")
+    .table
 });
 
 #[derive(Clone, Debug, PartialEq, Hash)]

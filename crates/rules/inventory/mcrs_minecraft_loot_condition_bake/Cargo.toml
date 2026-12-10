@@ -35,6 +35,7 @@ mcrs_minecraft_entity_data_key.workspace = true
 mcrs_minecraft_entity_type_key.workspace = true
 mcrs_minecraft_item_component.workspace = true
 mcrs_minecraft_item_key.workspace = true
+mcrs_minecraft_item_shape.workspace = true
 mcrs_minecraft_item_stack.workspace = true
 mcrs_minecraft_nbt.workspace = true
 mcrs_minecraft_random.workspace = true

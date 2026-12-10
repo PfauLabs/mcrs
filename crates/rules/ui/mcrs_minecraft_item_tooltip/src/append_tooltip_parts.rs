@@ -13,12 +13,12 @@ use mcrs_minecraft_item_component::PaintingVariant;
 use mcrs_minecraft_item_component::Profile;
 use mcrs_minecraft_item_component::Rarity;
 use mcrs_minecraft_item_component::TooltipDisplay;
-use mcrs_minecraft_item_component::Unbreakable;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::StackView;
 use mcrs_minecraft_item_stack::StackWithTable;
+use mcrs_minecraft_item_stack::Unbreakable;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_profile::ProfileIdentity;
 use mcrs_minecraft_resource::ResourceLocation;
@@ -81,7 +81,8 @@ pub fn append_tooltip_parts<N: NameLookup>(
     if let Some(modifiers) = visible.component::<AttributeModifiers>() {
         attribute_parts(&modifiers.modifiers, inputs.attack, parts);
     }
-    if visible.component::<Unbreakable>().is_some() {
+    let unbreakable: Option<Unbreakable> = visible.held();
+    if unbreakable.is_some() {
         parts.push(Text::translate("item.unbreakable", Vec::new()).color(Color::BLUE));
     }
     if inputs.detail == TooltipDetail::Advanced {

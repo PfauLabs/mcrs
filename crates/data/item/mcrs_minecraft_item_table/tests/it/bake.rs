@@ -10,7 +10,7 @@ use mcrs_minecraft_item_component::BlockStateProperty;
 use mcrs_minecraft_item_component::BundleContents;
 use mcrs_minecraft_item_component::ChargedProjectiles;
 use mcrs_minecraft_item_component::Container;
-use mcrs_minecraft_item_component::Damage;
+use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_item_component::EnchantmentGlintOverride;
 use mcrs_minecraft_item_component::Enchantments;
 use mcrs_minecraft_item_component::Equippable;
@@ -23,7 +23,6 @@ use mcrs_minecraft_item_component::ItemName;
 use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_component::Lore;
 use mcrs_minecraft_item_component::MapDecorations;
-use mcrs_minecraft_item_component::MaxDamage;
 use mcrs_minecraft_item_component::MaxStackSize;
 use mcrs_minecraft_item_component::Neutral;
 use mcrs_minecraft_item_component::OminousBottleAmplifier;
@@ -36,15 +35,21 @@ use mcrs_minecraft_item_component::StoredEnchantments;
 use mcrs_minecraft_item_component::SuspiciousStewEffects;
 use mcrs_minecraft_item_component::Tool;
 use mcrs_minecraft_item_component::TooltipDisplay;
-use mcrs_minecraft_item_component::Unbreakable;
+use mcrs_minecraft_item_shape::Holds;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
+use mcrs_minecraft_item_shape::Typed;
+use mcrs_minecraft_item_stack::Damage;
+use mcrs_minecraft_item_stack::MaxDamage;
 use mcrs_minecraft_item_stack::Prototype;
 use mcrs_minecraft_item_stack::Prototypes;
+use mcrs_minecraft_item_stack::StackWithTable;
+use mcrs_minecraft_item_stack::Unbreakable;
 use mcrs_minecraft_item_stack_fixtures::ReportNames;
 use mcrs_minecraft_item_stack_fixtures::report_names;
 use mcrs_minecraft_item_table::BakedItems;
 use mcrs_minecraft_item_table::DefinitionFile;
+use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_item_table::bake;
 use mcrs_minecraft_resource::ResourceLocation;
 
@@ -100,6 +105,23 @@ fn prototypes() -> impl Iterator<Item = &'static Prototype> {
     })
 }
 
+fn held<T: for<'a> Typed<'a>>(view: &StackWithTable<'static, ItemTable>) -> Option<T> {
+    Holds::get(view)
+}
+
+fn count_held(
+    predicate: impl Fn(&Prototype, &StackWithTable<'static, ItemTable>) -> bool,
+) -> usize {
+    let one = Count::new(1).expect("one is a count");
+    prototypes()
+        .zip(0..ITEMS)
+        .filter(|(prototype, id)| {
+            let view = StackWithTable::from_parts(Kind(*id), one, &[], &CORPUS.baked.table);
+            predicate(prototype, &view)
+        })
+        .count()
+}
+
 fn count(predicate: impl Fn(&Prototype) -> bool) -> usize {
     prototypes()
         .filter(|prototype| predicate(prototype))
@@ -126,7 +148,8 @@ fn the_item_ids_of_the_definitions_are_dense_and_name_each_item() {
 fn the_prototypes_have_the_counts_of_the_specification() {
     let stack_size = |size: i32| count(|prototype| prototype.get() == Some(&MaxStackSize(size)));
     let rarity = |rarity: Rarity| count(|prototype| prototype.get() == Some(&rarity));
-    let has_max_damage = |prototype: &Prototype| prototype.get::<MaxDamage>().is_some();
+    let has_max_damage =
+        |view: &StackWithTable<'static, ItemTable>| held::<MaxDamage>(view).is_some();
     let modifiers = |prototype: &Prototype| {
         prototype
             .get::<AttributeModifiers>()
@@ -141,24 +164,28 @@ fn the_prototypes_have_the_counts_of_the_specification() {
         ("STK-SHP-006 size 64", stack_size(64), 1368),
         ("STK-SHP-006 size 1", stack_size(1), 249),
         ("STK-SHP-006 size 16", stack_size(16), 69),
-        ("STK-SHP-007 max damage", count(has_max_damage), 84),
+        (
+            "STK-SHP-007 max damage",
+            count_held(|_, view| has_max_damage(view)),
+            84,
+        ),
         (
             "STK-SHP-008 damage",
-            count(|prototype| prototype.get::<Damage>().is_some()),
+            count_held(|_, view| held::<Damage>(view).is_some()),
             84,
         ),
         (
             "STK-PRO-006 damage 0 and size 1 with max damage",
-            count(|prototype| {
-                has_max_damage(prototype)
-                    && prototype.get() == Some(&Damage(0))
+            count_held(|prototype, view| {
+                has_max_damage(view)
+                    && held::<Damage>(view) == Some(Damage(0))
                     && prototype.get() == Some(&MaxStackSize(1))
             }),
             84,
         ),
         (
             "STK-SHP-009 unbreakable",
-            count(|prototype| prototype.get::<Unbreakable>().is_some()),
+            count_held(|_, view| held::<Unbreakable>(view).is_some()),
             0,
         ),
         (

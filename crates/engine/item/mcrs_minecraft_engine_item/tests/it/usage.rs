@@ -11,12 +11,13 @@ use bevy_ecs::system::ResMut;
 use mcrs_minecraft_engine_item::StackCommandsExt;
 use mcrs_minecraft_engine_item::Stacks;
 use mcrs_minecraft_item_component::Count;
-use mcrs_minecraft_item_component::Damage;
 use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_component::Lore;
-use mcrs_minecraft_item_component::MaxDamage;
 use mcrs_minecraft_item_component::Patch;
+use mcrs_minecraft_item_shape::NoNames;
+use mcrs_minecraft_item_stack::Damage;
 use mcrs_minecraft_item_stack::ItemStack;
+use mcrs_minecraft_item_stack::MaxDamage;
 use mcrs_minecraft_item_stack::StackView;
 use mcrs_minecraft_item_stack::StackWithTable;
 use mcrs_minecraft_item_table::ItemTable;
@@ -40,18 +41,25 @@ struct Sent(Vec<ItemStack>);
 fn wear(
     mut commands: Commands,
     table: Res<ItemTable>,
+    mut stacks: Stacks,
     tools: Query<(Entity, &Kind, &Count, &Patch)>,
 ) {
     for (stack, kind, count, patch) in &tools {
         let view = StackWithTable::from_parts(*kind, *count, patch, &*table);
-        let (Some(max), Some(damage)) = (view.get::<MaxDamage>(), view.get::<Damage>()) else {
+        let max: Option<MaxDamage> = mcrs_minecraft_item_shape::Holds::get(&view);
+        let damage: Option<Damage> = mcrs_minecraft_item_shape::Holds::get(&view);
+        let (Some(max), Some(damage)) = (max, damage) else {
             continue;
         };
         let worn = damage.0 + 1;
         if worn >= max.0 {
             commands.entity(stack).consume(1);
-        } else {
-            commands.entity(stack).set(Damage(worn));
+        } else if let Some(value) = stacks.to_value(stack)
+            && let Ok(worn_value) = value.set_typed(Damage(worn), &NoNames, &*table)
+        {
+            commands
+                .entity(stack)
+                .insert(worn_value.as_template().patch().clone());
         }
     }
 }
@@ -83,7 +91,11 @@ fn wear_breaks_the_tool_at_its_max_damage() {
 
     app.update();
     assert!(value(app.world_mut(), sword).is_some_and(|stack| {
-        stack.exact(&ItemStack::new(SWORD, count(1)).set(Damage(1), &*TABLE))
+        stack.exact(
+            &ItemStack::new(SWORD, count(1))
+                .set_typed(Damage(1), &NoNames, &*TABLE)
+                .expect("a value in range"),
+        )
     }));
     app.update();
     app.update();

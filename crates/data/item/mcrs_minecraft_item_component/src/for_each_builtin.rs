@@ -4,9 +4,6 @@ macro_rules! for_each_builtin {
     ($callback:ident) => {
         $callback! {
             MaxStackSize => "max_stack_size",
-            MaxDamage => "max_damage",
-            Damage => "damage",
-            Unbreakable => "unbreakable",
             CustomName => "custom_name",
             ItemName => "item_name",
             ItemModel => "item_model",

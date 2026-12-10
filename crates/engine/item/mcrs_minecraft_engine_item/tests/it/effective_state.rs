@@ -2,9 +2,9 @@ use bevy_ecs::change_detection::DetectChanges;
 use bevy_ecs::system::SystemState;
 use mcrs_minecraft_engine_item::StackCommandsExt;
 use mcrs_minecraft_engine_item::Stacks;
-use mcrs_minecraft_item_component::MaxDamage;
 use mcrs_minecraft_item_component::Patch;
 use mcrs_minecraft_item_component::Rarity;
+use mcrs_minecraft_item_component::RepairCost;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::StackView;
 
@@ -22,26 +22,26 @@ fn the_view_follows_the_prototype_and_the_patch() {
         (
             ItemStack::new(SWORD, count(1)),
             Some(Rarity::Uncommon),
-            Some(MaxDamage(3)),
+            Some(RepairCost(3)),
         ),
         (
             ItemStack::new(SWORD, count(1))
                 .set(Rarity::Epic, &*TABLE)
-                .set(MaxDamage(5), &*TABLE),
+                .set(RepairCost(5), &*TABLE),
             Some(Rarity::Epic),
-            Some(MaxDamage(5)),
+            Some(RepairCost(5)),
         ),
         (
             ItemStack::new(SWORD, count(1))
                 .unset::<Rarity>(&*TABLE)
-                .unset::<MaxDamage>(&*TABLE),
+                .unset::<RepairCost>(&*TABLE),
             None,
             None,
         ),
         (ItemStack::new(PLAIN, count(1)), None, None),
     ];
     let mut app = app();
-    for (stack, rarity, max_damage) in cases {
+    for (stack, rarity, repair_cost) in cases {
         let world = app.world_mut();
         let entity = spawn(world, stack.clone());
         let mut state = SystemState::<Stacks>::new(world);
@@ -49,7 +49,7 @@ fn the_view_follows_the_prototype_and_the_patch() {
         let view = stacks.view(entity).unwrap();
 
         assert_eq!(view.get::<Rarity>(), rarity.as_ref(), "{stack:?}");
-        assert_eq!(view.get::<MaxDamage>(), max_damage.as_ref(), "{stack:?}");
+        assert_eq!(view.get::<RepairCost>(), repair_cost.as_ref(), "{stack:?}");
     }
 }
 
@@ -59,13 +59,13 @@ fn reset_gives_back_the_prototype_components() {
     let world = app.world_mut();
     let patched = ItemStack::new(SWORD, count(1))
         .unset::<Rarity>(&*TABLE)
-        .set(MaxDamage(5), &*TABLE);
+        .set(RepairCost(5), &*TABLE);
     let entity = spawn(world, patched);
     world
         .commands()
         .entity(entity)
         .reset::<Rarity>()
-        .reset::<MaxDamage>();
+        .reset::<RepairCost>();
     world.flush();
 
     assert!(
@@ -79,10 +79,10 @@ fn set_of_the_stored_value_leaves_it_unchanged() {
     let world = app.world_mut();
     let entity = spawn(
         world,
-        ItemStack::new(SWORD, count(1)).set(MaxDamage(5), &*TABLE),
+        ItemStack::new(SWORD, count(1)).set(RepairCost(5), &*TABLE),
     );
     world.clear_trackers();
-    world.commands().entity(entity).set(MaxDamage(5));
+    world.commands().entity(entity).set(RepairCost(5));
     world.flush();
 
     let patch = world.entity(entity).get_ref::<Patch>().unwrap();

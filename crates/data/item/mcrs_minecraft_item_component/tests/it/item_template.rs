@@ -3,14 +3,12 @@ use mcrs_minecraft_item_component::Bees;
 use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_item_component::CustomComponent;
 use mcrs_minecraft_item_component::CustomData;
-use mcrs_minecraft_item_component::Damage;
 use mcrs_minecraft_item_component::EntityData;
 use mcrs_minecraft_item_component::EntityTypeId;
 use mcrs_minecraft_item_component::ItemTemplate;
 use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_component::Rarity;
 use mcrs_minecraft_item_component::RepairCost;
-use mcrs_minecraft_item_component::Unbreakable;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 
@@ -80,32 +78,32 @@ fn templates_are_equal_when_item_count_and_patch_entries_are_equal() {
     let cases: [(&str, ItemTemplate, ItemTemplate, bool); 14] = [
         (
             "the order of two built-in values has no effect",
-            plain().set(Damage(12)).set(Rarity::Epic),
-            plain().set(Rarity::Epic).set(Damage(12)),
+            plain().set(RepairCost(12)).set(Rarity::Epic),
+            plain().set(Rarity::Epic).set(RepairCost(12)),
             true,
         ),
         (
             "the order of a value and a removal has no effect",
-            plain().unset::<RepairCost>().set(Unbreakable),
-            plain().set(Unbreakable).unset::<RepairCost>(),
+            plain().unset::<Rarity>().set(RepairCost(1)),
+            plain().set(RepairCost(1)).unset::<Rarity>(),
             true,
         ),
         (
             "the order of built-in and custom values has no effect",
-            plain().set(Owner(3)).set(Damage(1)).set(Batch(9)),
-            plain().set(Batch(9)).set(Owner(3)).set(Damage(1)),
+            plain().set(Owner(3)).set(RepairCost(1)).set(Batch(9)),
+            plain().set(Batch(9)).set(Owner(3)).set(RepairCost(1)),
             true,
         ),
         (
             "the last value of a type replaces the earlier one",
-            plain().set(Damage(1)).set(Damage(2)),
-            plain().set(Damage(2)),
+            plain().set(RepairCost(1)).set(RepairCost(2)),
+            plain().set(RepairCost(2)),
             true,
         ),
         (
             "a removal replaces the value of the type",
-            plain().set(Damage(1)).unset::<Damage>(),
-            plain().unset::<Damage>(),
+            plain().set(RepairCost(1)).unset::<RepairCost>(),
+            plain().unset::<RepairCost>(),
             true,
         ),
         (
@@ -134,8 +132,8 @@ fn templates_are_equal_when_item_count_and_patch_entries_are_equal() {
         ),
         (
             "different values of one type",
-            plain().set(Damage(1)),
-            plain().set(Damage(2)),
+            plain().set(RepairCost(1)),
+            plain().set(RepairCost(2)),
             false,
         ),
         (
@@ -146,26 +144,26 @@ fn templates_are_equal_when_item_count_and_patch_entries_are_equal() {
         ),
         (
             "a removal entry against no entry",
-            plain().unset::<Damage>(),
+            plain().unset::<RepairCost>(),
             plain(),
             false,
         ),
         (
             "a removal entry against a value entry",
-            plain().unset::<Damage>(),
-            plain().set(Damage(0)),
+            plain().unset::<RepairCost>(),
+            plain().set(RepairCost(0)),
             false,
         ),
         (
             "different items",
-            template(7, 1).set(Damage(1)),
-            template(8, 1).set(Damage(1)),
+            template(7, 1).set(RepairCost(1)),
+            template(8, 1).set(RepairCost(1)),
             false,
         ),
         (
             "different counts",
-            template(7, 1).set(Damage(1)),
-            template(7, 2).set(Damage(1)),
+            template(7, 1).set(RepairCost(1)),
+            template(7, 2).set(RepairCost(1)),
             false,
         ),
     ];

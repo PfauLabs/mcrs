@@ -152,6 +152,9 @@ fn has_effect(entry: &PatchEntry, prototype: Option<&Prototype>) -> bool {
         PatchEntry::Removal(key) => prototype.is_some_and(|prototype| prototype.contains(*key)),
         PatchEntry::UndecodedWire(value) => !prototype
             .is_some_and(|prototype| prototype.opaque_same(value.component(), value.bytes())),
-        PatchEntry::Custom(_) | PatchEntry::Undecoded(_) | PatchEntry::UndecodedRemoval(_) => true,
+        PatchEntry::UndecodedRemoval(component) => {
+            prototype.is_some_and(|prototype| prototype.opaque_value(*component).is_some())
+        }
+        PatchEntry::Custom(_) | PatchEntry::Undecoded(_) => true,
     }
 }

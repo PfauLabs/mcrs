@@ -8,11 +8,12 @@ use mcrs_minecraft_entity_key::{BirthSource, EntityId, EntityUuid, TileKey};
 use mcrs_minecraft_entity_tick::Rest;
 use mcrs_minecraft_item::ItemComponentValue;
 use mcrs_minecraft_item_component::Count;
-use mcrs_minecraft_item_component::Damage;
 use mcrs_minecraft_item_entity::Cause;
 use mcrs_minecraft_item_entity::HandVelocity;
 use mcrs_minecraft_item_entity::ItemEntity;
 use mcrs_minecraft_item_entity::Start;
+use mcrs_minecraft_item_shape::NoNames;
+use mcrs_minecraft_item_stack::Damage;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_replication::MobReport;
@@ -351,7 +352,9 @@ fn the_spawn_of_a_stack_with_a_typed_patch_entry_carries_the_entry() {
     let world = app.world_mut();
     let table = *world.resource::<ItemTable>();
     let count = Count::new(1).expect("a count above 0");
-    let stack = ItemStack::new(STONE, count).set(Damage(5), &table);
+    let stack = ItemStack::new(STONE, count)
+        .set_typed(Damage(5), &NoNames, &table)
+        .expect("a value in range");
     launch_stack(
         world,
         stack,

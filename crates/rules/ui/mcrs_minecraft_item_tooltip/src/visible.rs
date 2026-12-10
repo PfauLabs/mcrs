@@ -4,6 +4,7 @@ use mcrs_minecraft_item_component::TooltipDisplay;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
+use mcrs_minecraft_item_shape::Typed;
 use mcrs_minecraft_item_stack::StackView;
 use mcrs_minecraft_item_stack::StackWithTable;
 use mcrs_minecraft_item_table::ItemTable;
@@ -21,6 +22,18 @@ impl<N: NameLookup> Visible<'_, N> {
         } else {
             None
         }
+    }
+
+    pub(crate) fn held<'a, T: Typed<'a>>(&'a self) -> Option<T> {
+        if self.shows(T::TYPE) {
+            mcrs_minecraft_item_shape::Holds::get(&self.view)
+        } else {
+            None
+        }
+    }
+
+    pub(crate) fn shows(&self, component: ComponentType) -> bool {
+        !self.display.hidden_components().contains(&component)
     }
 
     pub(crate) fn shown(&self, key: BuiltinKey) -> bool {

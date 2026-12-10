@@ -9,7 +9,6 @@ use mcrs_minecraft_item_component::BundleContents;
 use mcrs_minecraft_item_component::ChargedProjectiles;
 use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_item_component::CustomModelData;
-use mcrs_minecraft_item_component::Damage;
 use mcrs_minecraft_item_component::DyedColor;
 use mcrs_minecraft_item_component::EffectInstance;
 use mcrs_minecraft_item_component::EnchantmentGlintOverride;
@@ -26,23 +25,24 @@ use mcrs_minecraft_item_component::MobEffectId;
 use mcrs_minecraft_item_component::PatchEntry;
 use mcrs_minecraft_item_component::PotionContents;
 use mcrs_minecraft_item_component::PotionId;
-use mcrs_minecraft_item_component::Unbreakable;
 use mcrs_minecraft_item_component::UndecodedValue;
+use mcrs_minecraft_item_component::UndecodedWireValue;
+use mcrs_minecraft_item_component_key::component_type::ComponentType;
+use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_model::item_model_asset::DisplayContext;
 use mcrs_minecraft_item_model::item_model_asset::UnbakedItemModel;
 use mcrs_minecraft_item_model::item_model_context::ItemModelContext;
 use mcrs_minecraft_item_model::item_model_eval::Evaluator;
 use mcrs_minecraft_item_model::model_stack_ext::ModelStackExt;
-use mcrs_minecraft_item_shape::NameLookup;
-use mcrs_minecraft_item_shape::NameTable;
-use mcrs_minecraft_item_stack::ItemStack;
+use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_item_stack::StackWithTable;
+use mcrs_minecraft_item_stack::{Damage, ItemStack};
+use mcrs_minecraft_item_stack_fixtures::report_names;
 use mcrs_minecraft_item_table::DefinitionFile;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_item_table::bake;
 use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
 use mcrs_minecraft_potion::potion_keys::Potion;
-use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource::rl;
 use serde::Deserialize;
 
@@ -77,18 +77,6 @@ const HELMET: Kind = Kind(6);
 const BEE_NEST: Kind = Kind(7);
 const STAR: Kind = Kind(8);
 
-struct NoRegistries;
-
-impl NameLookup for NoRegistries {
-    fn id(&self, _: NameTable, _: ResourceLocation<'_>) -> Option<u16> {
-        None
-    }
-
-    fn name(&self, _: NameTable, _: u16) -> Option<ResourceLocation<'_>> {
-        None
-    }
-}
-
 static TABLE: LazyLock<ItemTable> = LazyLock::new(|| {
     let files: Vec<(String, String)> = (0u16..)
         .zip(ITEMS)
@@ -103,7 +91,7 @@ static TABLE: LazyLock<ItemTable> = LazyLock::new(|| {
         name,
         bytes: json.as_bytes(),
     });
-    bake(definitions, &NoRegistries).unwrap().table
+    bake(definitions, report_names().unwrap()).unwrap().table
 });
 
 fn stack(kind: Kind, count: u8) -> ItemStack {
@@ -284,7 +272,9 @@ fn a_stack_view_evaluates_the_item_model_properties() {
     let cases: Vec<(&str, ItemStack, &str, Outcome)> = vec![
         (
             "a used sword is damaged",
-            one(SWORD).set(Damage(10), &*TABLE),
+            one(SWORD)
+                .set_typed(Damage(10), &NoNames, &*TABLE)
+                .expect("a value in range"),
             &damaged,
             Outcome::Condition(true),
         ),
@@ -296,21 +286,27 @@ fn a_stack_view_evaluates_the_item_model_properties() {
         ),
         (
             "an unbreakable sword is not damaged",
-            one(SWORD)
-                .set(Damage(10), &*TABLE)
-                .set(Unbreakable, &*TABLE),
+            unbreakable(
+                one(SWORD)
+                    .set_typed(Damage(10), &NoNames, &*TABLE)
+                    .expect("a value in range"),
+            ),
             &damaged,
             Outcome::Condition(false),
         ),
         (
             "one use from breaking is broken",
-            one(SWORD).set(Damage(249), &*TABLE),
+            one(SWORD)
+                .set_typed(Damage(249), &NoNames, &*TABLE)
+                .expect("a value in range"),
             &broken,
             Outcome::Condition(true),
         ),
         (
             "two uses from breaking is not broken",
-            one(SWORD).set(Damage(248), &*TABLE),
+            one(SWORD)
+                .set_typed(Damage(248), &NoNames, &*TABLE)
+                .expect("a value in range"),
             &broken,
             Outcome::Condition(false),
         ),
@@ -340,19 +336,21 @@ fn a_stack_view_evaluates_the_item_model_properties() {
         ),
         (
             "a removed prototype value is absent",
-            one(SWORD).unset::<Damage>(&*TABLE),
+            without_damage(one(SWORD)),
             &has_damage,
             Outcome::Condition(false),
         ),
         (
             "the prototype value is a default",
-            one(SWORD).set(Damage(0), &*TABLE),
+            one(SWORD)
+                .set_typed(Damage(0), &NoNames, &*TABLE)
+                .expect("a value in range"),
             &changed_damage,
             Outcome::Condition(false),
         ),
         (
             "a removed prototype value is not a changed value",
-            one(SWORD).unset::<Damage>(&*TABLE),
+            without_damage(one(SWORD)),
             &changed_damage,
             Outcome::Condition(false),
         ),
@@ -376,7 +374,9 @@ fn a_stack_view_evaluates_the_item_model_properties() {
         ),
         (
             "another value is not a default",
-            one(SWORD).set(Damage(3), &*TABLE),
+            one(SWORD)
+                .set_typed(Damage(3), &NoNames, &*TABLE)
+                .expect("a value in range"),
             &changed_damage,
             Outcome::Condition(true),
         ),
@@ -439,13 +439,17 @@ fn a_stack_view_evaluates_the_item_model_properties() {
         ),
         (
             "normalized damage",
-            one(SWORD).set(Damage(125), &*TABLE),
+            one(SWORD)
+                .set_typed(Damage(125), &NoNames, &*TABLE)
+                .expect("a value in range"),
             &damage,
             Outcome::Range(0.5),
         ),
         (
             "damage above the maximum",
-            one(SWORD).set(Damage(400), &*TABLE),
+            one(SWORD)
+                .set_typed(Damage(400), &NoNames, &*TABLE)
+                .expect("a value in range"),
             &raw_damage,
             Outcome::Range(250.0),
         ),
@@ -623,4 +627,22 @@ fn a_potion_tint_matches_the_game() {
             case.custom_effects.len(),
         );
     }
+}
+
+fn without_damage(stack: ItemStack) -> ItemStack {
+    let mut template = stack.into_template();
+    template.put_entry(PatchEntry::UndecodedRemoval(ComponentType(
+        DataComponentType::Damage.id().number(),
+    )));
+    ItemStack::normalize(template, &*TABLE)
+}
+
+fn unbreakable(stack: ItemStack) -> ItemStack {
+    let mut template = stack.into_template();
+    template.put_entry(PatchEntry::UndecodedWire(UndecodedWireValue::new(
+        ComponentType(DataComponentType::Unbreakable.id().number()),
+        None,
+        Vec::new(),
+    )));
+    ItemStack::normalize(template, &*TABLE)
 }

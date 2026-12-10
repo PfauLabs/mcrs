@@ -1,32 +1,24 @@
-use std::borrow::Cow;
 use std::num::NonZeroU8;
 use std::sync::LazyLock;
 
-use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_item::component::predicate::ItemPredicate;
-use mcrs_minecraft_item_component::AttributeId;
-use mcrs_minecraft_item_component::AttributeModifier;
-use mcrs_minecraft_item_component::AttributeModifiers;
-use mcrs_minecraft_item_component::Builtin;
 use mcrs_minecraft_item_component::Count;
-use mcrs_minecraft_item_component::Damage;
 use mcrs_minecraft_item_component::EnchantmentId;
 use mcrs_minecraft_item_component::EnchantmentLevel;
 use mcrs_minecraft_item_component::Enchantments;
 use mcrs_minecraft_item_component::ItemTemplate;
 use mcrs_minecraft_item_component::Kind;
-use mcrs_minecraft_item_component::MaxDamage;
-use mcrs_minecraft_item_component::MaxStackSize;
 use mcrs_minecraft_item_component::PatchEntry;
-use mcrs_minecraft_item_component::SlotGroup;
-use mcrs_minecraft_item_component::Unbreakable;
 use mcrs_minecraft_item_component::UndecodedWireValue;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
+use mcrs_minecraft_item_shape::NoNames;
+use mcrs_minecraft_item_stack::Damage;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::read_saved;
+use mcrs_minecraft_item_table::DefinitionFile;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_predicate::BakedItemPredicate;
 use mcrs_minecraft_predicate::ItemSubject;
@@ -34,7 +26,6 @@ use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_registries::Resolve;
 use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_minecraft_resource::ResourceLocation;
-use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_snbt::parse_compound;
 
 fn registries() -> &'static Registries {
@@ -82,63 +73,49 @@ pub(crate) fn enchantment(name: &str, level: u8) -> EnchantmentLevel {
     }
 }
 
-fn modifier(attribute: &str, id_text: &str, amount: f64, slot: SlotGroup) -> AttributeModifier {
-    let mut modifier = AttributeModifier::new(
-        AttributeId(id("minecraft:attribute", attribute)),
-        ResourceLocationBuf::read(id_text).unwrap(),
-        amount,
-        ModifierOperation::AddValue,
-    );
-    modifier.slot = slot;
-    modifier
-}
+const SWORD_COMPONENTS: &str = r#"{
+    "minecraft:max_stack_size": 1,
+    "minecraft:max_damage": 1561,
+    "minecraft:damage": 0,
+    "minecraft:enchantments": {},
+    "minecraft:attribute_modifiers": [
+        {"type": "minecraft:attack_damage", "id": "minecraft:base_attack_damage", "amount": 7.0, "operation": "add_value", "slot": "mainhand"},
+        {"type": "minecraft:attack_speed", "id": "minecraft:base_attack_speed", "amount": -2.4, "operation": "add_value", "slot": "mainhand"}
+    ]
+}"#;
 
-fn sword_modifiers() -> AttributeModifiers {
-    AttributeModifiers {
-        modifiers: Cow::Owned(vec![
-            modifier(
-                "minecraft:attack_damage",
-                "minecraft:base_attack_damage",
-                7.0,
-                SlotGroup::Mainhand,
-            ),
-            modifier(
-                "minecraft:attack_speed",
-                "minecraft:base_attack_speed",
-                -2.4,
-                SlotGroup::Mainhand,
-            ),
-        ]),
-    }
-}
-
-fn no_enchantments() -> Enchantments {
-    Enchantments::new([]).expect("no enchantment occurs two times")
-}
+const STICK_COMPONENTS: &str = r#"{
+    "minecraft:max_stack_size": 64,
+    "minecraft:enchantments": {},
+    "minecraft:attribute_modifiers": []
+}"#;
 
 pub(crate) static TABLE: LazyLock<ItemTable> = LazyLock::new(|| {
     let sword = item("minecraft:diamond_sword");
     let stick = item("minecraft:stick");
-    let prototype = |kind: Kind| -> Vec<Builtin> {
-        if kind == sword {
-            vec![
-                Builtin::MaxStackSize(MaxStackSize(1)),
-                Builtin::MaxDamage(MaxDamage(1561)),
-                Builtin::Damage(Damage(0)),
-                Builtin::Enchantments(no_enchantments()),
-                Builtin::AttributeModifiers(sword_modifiers()),
-            ]
-        } else if kind == stick {
-            vec![
-                Builtin::MaxStackSize(MaxStackSize(64)),
-                Builtin::Enchantments(no_enchantments()),
-                Builtin::AttributeModifiers(AttributeModifiers::default()),
-            ]
-        } else {
-            Vec::new()
-        }
-    };
-    ItemTable::leak((0..=sword.0.max(stick.0)).map(|id| prototype(Kind(id))))
+    let sources: Vec<String> = (0..=sword.0.max(stick.0))
+        .map(|id| {
+            let (name, components) = if id == sword.0 {
+                ("minecraft:diamond_sword".to_owned(), SWORD_COMPONENTS)
+            } else if id == stick.0 {
+                ("minecraft:stick".to_owned(), STICK_COMPONENTS)
+            } else {
+                (format!("test:filler_{id}"), "{}")
+            };
+            format!(
+                r#"{{"minecraft:item": {{"description": {{"identifier": "{name}", "protocol_id": {id}}}, "components": {components}}}}}"#
+            )
+        })
+        .collect();
+    mcrs_minecraft_item_table::bake(
+        sources.iter().map(|source| DefinitionFile {
+            name: "test",
+            bytes: source.as_bytes(),
+        }),
+        &RegistryLookup,
+    )
+    .expect("the test items bake")
+    .table
 });
 
 fn stack(name: &str, count: u8) -> ItemStack {
@@ -269,10 +246,14 @@ fn item_predicate_fields_test_item_and_count_pred_itm_002_003_gen_005() {
 
 #[test]
 fn the_matchers_read_the_effective_components_pred_itm_004_to_007() {
-    let damaged = sword().set(Damage(5), &*TABLE);
-    let unbroken = sword()
-        .unset::<MaxDamage>(&*TABLE)
-        .set(Unbreakable, &*TABLE);
+    let damaged = sword()
+        .set_typed(Damage(5), &NoNames, &*TABLE)
+        .expect("a value in range");
+    let unbroken = wired(
+        without_max_damage(sword()),
+        DataComponentType::Unbreakable,
+        Vec::new(),
+    );
     check(&[
         (
             "PRED-ITM-004",
@@ -352,11 +333,15 @@ fn the_matchers_read_the_effective_components_pred_itm_004_to_007() {
 #[test]
 #[expect(clippy::too_many_lines, reason = "one table of cases")]
 fn the_data_component_predicates_test_their_component_pred_itm_010_to_014() {
-    let worn = Held::Stack(sword().set(Damage(100), &*TABLE));
+    let worn = Held::Stack(
+        sword()
+            .set_typed(Damage(100), &NoNames, &*TABLE)
+            .expect("a value in range"),
+    );
     let overused = Held::Stack(
         sword()
-            .set(MaxDamage(1561), &*TABLE)
-            .set(Damage(2000), &*TABLE),
+            .set_typed(Damage(2000), &NoNames, &*TABLE)
+            .expect("a value in range"),
     );
     let enchanted = Held::Stack(sword().set(
         Enchantments::new([enchantment("minecraft:sharpness", 2)]).expect("one sharpness"),
@@ -403,11 +388,11 @@ fn the_data_component_predicates_test_their_component_pred_itm_010_to_014() {
         (
             "PRED-ITM-010",
             r#"{"predicates": {"minecraft:damage": {"durability": {"min": 0}}}}"#,
-            Held::Stack(
-                sword()
-                    .set(MaxDamage(i32::MAX), &*TABLE)
-                    .set(Damage(i32::MIN), &*TABLE),
-            ),
+            Held::Stack(wired(
+                wired(sword(), DataComponentType::MaxDamage, var_int(i32::MAX)),
+                DataComponentType::Damage,
+                var_int(i32::MIN),
+            )),
             true,
         ),
         (
@@ -744,4 +729,39 @@ fn matchers_read_a_component_outside_the_builtin_sum_pred_itm_004_006() {
         ("PRED-ITM-006", present, Held::Stack(sword()), false),
         ("PRED-ITM-006", present, Held::Stack(removed), false),
     ]);
+}
+
+pub(crate) fn wired(stack: ItemStack, component: DataComponentType, bytes: Vec<u8>) -> ItemStack {
+    let template =
+        stack
+            .into_template()
+            .with_entry(PatchEntry::UndecodedWire(UndecodedWireValue::new(
+                ComponentType(component.id().number()),
+                None,
+                bytes,
+            )));
+    ItemStack::normalize(template, &*TABLE)
+}
+
+fn without_max_damage(stack: ItemStack) -> ItemStack {
+    let template = stack
+        .into_template()
+        .with_entry(PatchEntry::UndecodedRemoval(ComponentType(
+            DataComponentType::MaxDamage.id().number(),
+        )));
+    ItemStack::normalize(template, &*TABLE)
+}
+
+fn var_int(value: i32) -> Vec<u8> {
+    let mut bits = value as u32;
+    let mut bytes = Vec::new();
+    loop {
+        let low = (bits & 0x7f) as u8;
+        bits >>= 7;
+        if bits == 0 {
+            bytes.push(low);
+            return bytes;
+        }
+        bytes.push(low | 0x80);
+    }
 }

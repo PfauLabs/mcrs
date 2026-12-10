@@ -11,7 +11,6 @@ use mcrs_minecraft_item_component::ContainerLoot;
 use mcrs_minecraft_item_component::CustomData;
 use mcrs_minecraft_item_component::CustomModelData;
 use mcrs_minecraft_item_component::CustomName;
-use mcrs_minecraft_item_component::Damage;
 use mcrs_minecraft_item_component::DyedColor;
 use mcrs_minecraft_item_component::EnchantmentGlintOverride;
 use mcrs_minecraft_item_component::Enchantments;
@@ -26,7 +25,6 @@ use mcrs_minecraft_item_component::LodestoneTracker;
 use mcrs_minecraft_item_component::Lore;
 use mcrs_minecraft_item_component::MapDecorations;
 use mcrs_minecraft_item_component::MapId;
-use mcrs_minecraft_item_component::MaxDamage;
 use mcrs_minecraft_item_component::MaxStackSize;
 use mcrs_minecraft_item_component::OminousBottleAmplifier;
 use mcrs_minecraft_item_component::PaintingVariant;
@@ -39,7 +37,6 @@ use mcrs_minecraft_item_component::SuspiciousStewEffects;
 use mcrs_minecraft_item_component::Tool;
 use mcrs_minecraft_item_component::TooltipDisplay;
 use mcrs_minecraft_item_component::Trim;
-use mcrs_minecraft_item_component::Unbreakable;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::ValueRef;
 use mcrs_minecraft_item_shape::ValueView;
@@ -57,6 +54,15 @@ pub(crate) enum ComponentHolder<'a> {
     Stack(StackWithTable<'a, ItemTable>),
 }
 
+impl Values for ComponentHolder<'_> {
+    fn value(&self, component: ComponentType) -> Option<ValueRef<'_>> {
+        match self {
+            Self::Empty => None,
+            Self::Stack(view) => view.value(component),
+        }
+    }
+}
+
 impl ComponentHolder<'_> {
     pub(crate) fn get<T: ItemComponent>(&self) -> Option<&T> {
         match self {
@@ -68,9 +74,6 @@ impl ComponentHolder<'_> {
     pub(crate) fn has(self, kind: DataComponentType) -> bool {
         match kind {
             DataComponentType::MaxStackSize => self.get::<MaxStackSize>().is_some(),
-            DataComponentType::MaxDamage => self.get::<MaxDamage>().is_some(),
-            DataComponentType::Damage => self.get::<Damage>().is_some(),
-            DataComponentType::Unbreakable => self.get::<Unbreakable>().is_some(),
             DataComponentType::CustomName => self.get::<CustomName>().is_some(),
             DataComponentType::ItemName => self.get::<ItemName>().is_some(),
             DataComponentType::ItemModel => self.get::<ItemModel>().is_some(),
@@ -117,13 +120,6 @@ impl ComponentHolder<'_> {
         }
     }
 
-    fn value(&self, component: ComponentType) -> Option<ValueRef<'_>> {
-        match self {
-            Self::Empty => None,
-            Self::Stack(view) => view.value(component),
-        }
-    }
-
     pub(crate) fn has_equal_bytes(self, component: ComponentType, expected: &[u8]) -> bool {
         let held = self.value(component);
         let expected = ValueRef::new(&SHAPES, component, expected);
@@ -136,9 +132,6 @@ impl ComponentHolder<'_> {
     pub(crate) fn has_equal(self, expected: &Builtin) -> bool {
         match expected {
             Builtin::MaxStackSize(value) => self.get() == Some(value),
-            Builtin::MaxDamage(value) => self.get() == Some(value),
-            Builtin::Damage(value) => self.get() == Some(value),
-            Builtin::Unbreakable(value) => self.get() == Some(value),
             Builtin::CustomName(value) => self.get() == Some(value),
             Builtin::ItemName(value) => self.get() == Some(value),
             Builtin::ItemModel(value) => self.get() == Some(value),

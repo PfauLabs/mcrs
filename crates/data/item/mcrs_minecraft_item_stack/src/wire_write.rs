@@ -11,7 +11,6 @@ use mcrs_minecraft_item_component::Container;
 use mcrs_minecraft_item_component::CustomData;
 use mcrs_minecraft_item_component::CustomModelData;
 use mcrs_minecraft_item_component::CustomName;
-use mcrs_minecraft_item_component::Damage;
 use mcrs_minecraft_item_component::DyeColor;
 use mcrs_minecraft_item_component::DyedColor;
 use mcrs_minecraft_item_component::EnchantmentGlintOverride;
@@ -30,7 +29,6 @@ use mcrs_minecraft_item_component::ItemName;
 use mcrs_minecraft_item_component::ItemTemplate;
 use mcrs_minecraft_item_component::Lore;
 use mcrs_minecraft_item_component::MapId;
-use mcrs_minecraft_item_component::MaxDamage;
 use mcrs_minecraft_item_component::MaxStackSize;
 use mcrs_minecraft_item_component::ModifierDisplay;
 use mcrs_minecraft_item_component::OminousBottleAmplifier;
@@ -45,7 +43,6 @@ use mcrs_minecraft_item_component::StoredEnchantments;
 use mcrs_minecraft_item_component::SuspiciousStewEffects;
 use mcrs_minecraft_item_component::Tool;
 use mcrs_minecraft_item_component::Trim;
-use mcrs_minecraft_item_component::Unbreakable;
 use mcrs_minecraft_nbt::MAX_DEPTH;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_wire::Encode;
@@ -197,11 +194,8 @@ pub(crate) fn write_value<L: NameLookup>(
     };
     match value {
         Builtin::MaxStackSize(MaxStackSize(number))
-        | Builtin::MaxDamage(MaxDamage(number))
-        | Builtin::Damage(Damage(number))
         | Builtin::RepairCost(RepairCost(number))
         | Builtin::MapId(MapId(number)) => put_var_int(output, *number),
-        Builtin::Unbreakable(Unbreakable) => {}
         Builtin::ItemModel(model) => writer.identifier(model.get(), output)?,
         Builtin::Rarity(rarity) => writer.list_id(&Rarity::ALL, *rarity, output)?,
         Builtin::Enchantments(enchantments)

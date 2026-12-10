@@ -31,7 +31,6 @@ use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_item_component::CustomData;
 use mcrs_minecraft_item_component::CustomModelData;
 use mcrs_minecraft_item_component::CustomName;
-use mcrs_minecraft_item_component::Damage;
 use mcrs_minecraft_item_component::DimensionPos;
 use mcrs_minecraft_item_component::DyeColor;
 use mcrs_minecraft_item_component::DyedColor;
@@ -63,7 +62,6 @@ use mcrs_minecraft_item_component::MapDecoration;
 use mcrs_minecraft_item_component::MapDecorationTypeId;
 use mcrs_minecraft_item_component::MapDecorations;
 use mcrs_minecraft_item_component::MapId;
-use mcrs_minecraft_item_component::MaxDamage;
 use mcrs_minecraft_item_component::MaxStackSize;
 use mcrs_minecraft_item_component::MobEffectId;
 use mcrs_minecraft_item_component::ModifierDisplay;
@@ -89,7 +87,6 @@ use mcrs_minecraft_item_component::TooltipDisplay;
 use mcrs_minecraft_item_component::Trim;
 use mcrs_minecraft_item_component::TrimMaterialId;
 use mcrs_minecraft_item_component::TrimPatternId;
-use mcrs_minecraft_item_component::Unbreakable;
 use mcrs_minecraft_item_component::UndecodedValue;
 use mcrs_minecraft_item_component::UndecodedWireValue;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
@@ -132,7 +129,6 @@ use crate::tag_number::TagNumber;
 use crate::tag_sink::TagSink;
 use crate::value_range::NOT_NEGATIVE;
 use crate::value_range::OMINOUS_AMPLIFIER;
-use crate::value_range::POSITIVE;
 use crate::value_range::STACK_SIZE;
 use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_item_shape::NameLookup;
@@ -431,16 +427,10 @@ fn read_flat_value<L: NameLookup>(
         BuiltinKey::MaxStackSize => {
             Builtin::MaxStackSize(MaxStackSize(reader.int(tag, STACK_SIZE)?))
         }
-        BuiltinKey::MaxDamage => Builtin::MaxDamage(MaxDamage(reader.int(tag, POSITIVE)?)),
-        BuiltinKey::Damage => Builtin::Damage(Damage(reader.int(tag, NOT_NEGATIVE)?)),
         BuiltinKey::RepairCost => Builtin::RepairCost(RepairCost(reader.int(tag, NOT_NEGATIVE)?)),
         BuiltinKey::MapId => Builtin::MapId(MapId(reader.number(tag)?.to_int())),
         BuiltinKey::MapDecorations => Builtin::MapDecorations(reader.map_decorations(tag)?),
         BuiltinKey::Profile => Builtin::Profile(reader.profile(tag)?),
-        BuiltinKey::Unbreakable => {
-            reader.map(tag)?;
-            Builtin::Unbreakable(Unbreakable)
-        }
         BuiltinKey::ItemModel => {
             Builtin::ItemModel(ItemModel::new(reader.identifier(tag)?.to_buf()))
         }

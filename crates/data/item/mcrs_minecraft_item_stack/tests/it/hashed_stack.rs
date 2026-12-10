@@ -2,12 +2,10 @@ use std::collections::BTreeMap;
 
 use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_item_component::CustomName;
-use mcrs_minecraft_item_component::Damage;
 use mcrs_minecraft_item_component::ItemTemplate;
 use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_component::MapDecorations;
 use mcrs_minecraft_item_component::RepairCost;
-use mcrs_minecraft_item_component::Unbreakable;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_stack::HashError;
 use mcrs_minecraft_item_stack::HashScratch;
@@ -31,6 +29,8 @@ use crate::common::golden_cases;
 use crate::common::stack;
 use crate::common::unhex;
 use crate::common::var_int;
+use crate::common::with_damage;
+use crate::common::with_unbreakable;
 
 const AIR: u16 = 0;
 const STONE: u16 = 1;
@@ -327,7 +327,7 @@ fn the_click_that_the_game_wrote_holds_the_hashes_of_the_stack() {
     );
 
     let sword = sword.as_ref().expect("the slot holds the sword");
-    let without_name = stack(DIAMOND_SWORD, 1).set(Damage(7)).set(Unbreakable);
+    let without_name = with_unbreakable(with_damage(stack(DIAMOND_SWORD, 1), 7));
     let computed = hashed(Some(&without_name)).expect("the stack is not empty");
     for value in &computed.values {
         assert!(
@@ -350,10 +350,7 @@ fn the_click_that_the_game_wrote_holds_the_hashes_of_the_stack() {
 
 #[test]
 fn a_hashed_stack_matches_a_stack_by_the_rule_of_the_specification() {
-    let held = stack(DIAMOND_SWORD, 1)
-        .set(Damage(7))
-        .set(Unbreakable)
-        .unset::<RepairCost>();
+    let held = with_unbreakable(with_damage(stack(DIAMOND_SWORD, 1), 7)).unset::<RepairCost>();
     let claimed = hashed(Some(&held)).expect("the stack is not empty");
     let changed = |change: fn(&mut HashedStack)| {
         let mut claimed = claimed.clone();

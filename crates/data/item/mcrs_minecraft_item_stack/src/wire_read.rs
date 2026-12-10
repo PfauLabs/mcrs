@@ -30,7 +30,6 @@ use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_item_component::CustomData;
 use mcrs_minecraft_item_component::CustomModelData;
 use mcrs_minecraft_item_component::CustomName;
-use mcrs_minecraft_item_component::Damage;
 use mcrs_minecraft_item_component::DimensionPos;
 use mcrs_minecraft_item_component::DyeColor;
 use mcrs_minecraft_item_component::DyedColor;
@@ -60,7 +59,6 @@ use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_component::LodestoneTracker;
 use mcrs_minecraft_item_component::Lore;
 use mcrs_minecraft_item_component::MapId;
-use mcrs_minecraft_item_component::MaxDamage;
 use mcrs_minecraft_item_component::MaxStackSize;
 use mcrs_minecraft_item_component::MobEffectId;
 use mcrs_minecraft_item_component::ModifierDisplay;
@@ -86,7 +84,6 @@ use mcrs_minecraft_item_component::TooltipDisplay;
 use mcrs_minecraft_item_component::Trim;
 use mcrs_minecraft_item_component::TrimMaterialId;
 use mcrs_minecraft_item_component::TrimPatternId;
-use mcrs_minecraft_item_component::Unbreakable;
 use mcrs_minecraft_item_component::UndecodedWireValue;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_nbt::MAX_DEPTH;
@@ -266,15 +263,12 @@ fn read_flat_value<L: NameLookup>(
     let component = reader.component;
     Ok(match component {
         BuiltinKey::MaxStackSize => Builtin::MaxStackSize(MaxStackSize(reader.var_int(input)?)),
-        BuiltinKey::MaxDamage => Builtin::MaxDamage(MaxDamage(reader.var_int(input)?)),
-        BuiltinKey::Damage => Builtin::Damage(Damage(reader.var_int(input)?)),
         BuiltinKey::RepairCost => Builtin::RepairCost(RepairCost(reader.var_int(input)?)),
         BuiltinKey::MapId => Builtin::MapId(MapId(reader.var_int(input)?)),
         BuiltinKey::MapDecorations => reader.saved_form_as_nbt(input)?,
         BuiltinKey::Profile => Builtin::Profile(
             Profile::decode(input).map_err(|error| WireError::of_value(&error, component))?,
         ),
-        BuiltinKey::Unbreakable => Builtin::Unbreakable(Unbreakable),
         BuiltinKey::ItemModel => {
             Builtin::ItemModel(ItemModel::new(reader.identifier(input)?.to_buf()))
         }

@@ -1,7 +1,8 @@
 use mcrs_minecraft_item_component::AttributeModifiers;
-use mcrs_minecraft_item_component::Damage;
 use mcrs_minecraft_item_component::Enchantments;
-use mcrs_minecraft_item_component::MaxDamage;
+use mcrs_minecraft_item_shape::Holds;
+use mcrs_minecraft_item_stack::Damage;
+use mcrs_minecraft_item_stack::MaxDamage;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_value_provider::bounds::MinMaxBounds;
 
@@ -72,15 +73,18 @@ impl BakedComponentPredicate {
     pub(crate) fn matches(&self, holder: ComponentHolder<'_>) -> bool {
         match self {
             Self::Present(kind) => holder.has(*kind),
-            Self::Damage(predicate) => holder.get::<Damage>().is_some_and(|damage| {
-                let max = holder.get::<MaxDamage>().map_or(0, |max| max.0);
-                let durability = i64::from(max) - i64::from(damage.0);
-                let bounds = MinMaxBounds {
-                    min: predicate.durability.min.map(i64::from),
-                    max: predicate.durability.max.map(i64::from),
-                };
-                bounds.matches(durability) && predicate.damage.matches(damage.0)
-            }),
+            Self::Damage(predicate) => {
+                let damage: Option<Damage> = Holds::get(&holder);
+                damage.is_some_and(|damage| {
+                    let max: Option<MaxDamage> = Holds::get(&holder);
+                    let durability = i64::from(max.map_or(0, |max| max.0)) - i64::from(damage.0);
+                    let bounds = MinMaxBounds {
+                        min: predicate.durability.min.map(i64::from),
+                        max: predicate.durability.max.map(i64::from),
+                    };
+                    bounds.matches(durability) && predicate.damage.matches(damage.0)
+                })
+            }
             Self::Enchantments(elements) => holder
                 .get::<Enchantments>()
                 .is_some_and(|component| elements.iter().all(|element| element.matches(component))),

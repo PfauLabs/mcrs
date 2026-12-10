@@ -5,7 +5,6 @@ use glam::DVec3;
 use mcrs_minecraft_block::definition::FluidState;
 use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_item::component::equippable::EquipmentSlot;
-use mcrs_minecraft_item_component::Damage;
 use mcrs_minecraft_item_component::Enchantments;
 use mcrs_minecraft_predicate::ItemSubject;
 use mcrs_minecraft_predicate::{
@@ -21,6 +20,8 @@ use crate::item_predicate::TABLE;
 use crate::item_predicate::bake;
 use crate::item_predicate::enchantment;
 use crate::item_predicate::sword;
+use mcrs_minecraft_item_shape::NoNames;
+use mcrs_minecraft_item_stack::Damage;
 
 thread_local! {
     static ALLOCATIONS: Cell<usize> = const { Cell::new(0) };
@@ -122,7 +123,10 @@ fn an_item_match_allocates_nothing() {
         }"##,
     );
     let sharpness = Enchantments::new([enchantment("minecraft:sharpness", 2)]).unwrap();
-    let worn = sword().set(Damage(100), &*TABLE).set(sharpness, &*TABLE);
+    let worn = sword()
+        .set_typed(Damage(100), &NoNames, &*TABLE)
+        .expect("a value in range")
+        .set(sharpness, &*TABLE);
     let subject = ItemSubject::Stack(&worn);
     assert!(
         predicate.matches(subject, &TABLE),

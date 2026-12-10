@@ -28,10 +28,10 @@ use mcrs_minecraft_inventory_player::Stacking;
 use mcrs_minecraft_inventory_player::insert;
 use mcrs_minecraft_inventory_transaction::Filter;
 use mcrs_minecraft_item_component::Count;
-use mcrs_minecraft_item_component::Damage;
 use mcrs_minecraft_item_entity::ItemEntity;
 use mcrs_minecraft_item_entity::pickup_box;
-use mcrs_minecraft_item_stack::StackView;
+use mcrs_minecraft_item_shape::Holds;
+use mcrs_minecraft_item_stack::Damage;
 
 use crate::Collect;
 use crate::ItemCollector;
@@ -145,10 +145,8 @@ fn pick_up(
         return;
     };
     let max = max_count(&reader, offer.stack);
-    let stacking = if (reader.view(offer.stack))
-        .and_then(|view| view.get::<Damage>().map(|damage| damage.0))
-        .is_some_and(|damage| damage > 0)
-    {
+    let damage: Option<Damage> = reader.view(offer.stack).and_then(|view| Holds::get(&view));
+    let stacking = if damage.is_some_and(|damage| damage.0 > 0) {
         Stacking::Alone
     } else {
         Stacking::Stacks

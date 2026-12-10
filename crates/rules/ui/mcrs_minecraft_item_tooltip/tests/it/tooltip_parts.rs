@@ -5,19 +5,22 @@ use mcrs_minecraft_item_component::AttributeId;
 use mcrs_minecraft_item_component::AttributeModifier;
 use mcrs_minecraft_item_component::AttributeModifiers;
 use mcrs_minecraft_item_component::CustomName;
-use mcrs_minecraft_item_component::Damage;
 use mcrs_minecraft_item_component::EnchantmentId;
 use mcrs_minecraft_item_component::EnchantmentLevel;
 use mcrs_minecraft_item_component::Enchantments;
 use mcrs_minecraft_item_component::Lore;
 use mcrs_minecraft_item_component::MapId;
 use mcrs_minecraft_item_component::ModifierDisplay;
+use mcrs_minecraft_item_component::PatchEntry;
 use mcrs_minecraft_item_component::Profile;
 use mcrs_minecraft_item_component::TooltipDisplay;
-use mcrs_minecraft_item_component::Unbreakable;
+use mcrs_minecraft_item_component::UndecodedWireValue;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
+use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
+use mcrs_minecraft_item_shape::NoNames;
+use mcrs_minecraft_item_stack::Damage;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_tooltip::AttackBases;
 use mcrs_minecraft_item_tooltip::EnchantmentClass;
@@ -361,7 +364,10 @@ fn tool_cases() -> Vec<Case> {
         ]
         .concat(),
     );
-    damaged.stack = damaged.stack.set(Damage(50), &CORPUS.items);
+    damaged.stack = damaged
+        .stack
+        .set_typed(Damage(50), &NoNames, &CORPUS.items)
+        .expect("a value in range");
     damaged.detail = TooltipDetail::Advanced;
     let mut unbreakable = case(
         "unbreakable sword",
@@ -373,7 +379,13 @@ fn tool_cases() -> Vec<Case> {
         ]
         .concat(),
     );
-    unbreakable.stack = unbreakable.stack.set(Unbreakable, &CORPUS.items);
+    let mut template = unbreakable.stack.into_template();
+    template.put_entry(PatchEntry::UndecodedWire(UndecodedWireValue::new(
+        ComponentType(DataComponentType::Unbreakable.id().number()),
+        None,
+        Vec::new(),
+    )));
+    unbreakable.stack = ItemStack::normalize(template, &CORPUS.items);
     vec![
         case(
             "iron sword",

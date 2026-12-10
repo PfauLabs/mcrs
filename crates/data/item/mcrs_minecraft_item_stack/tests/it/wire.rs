@@ -14,7 +14,6 @@ use mcrs_minecraft_item_component::BuiltinKey;
 use mcrs_minecraft_item_component::Container;
 use mcrs_minecraft_item_component::CustomData;
 use mcrs_minecraft_item_component::CustomName;
-use mcrs_minecraft_item_component::Damage;
 use mcrs_minecraft_item_component::EnchantmentId;
 use mcrs_minecraft_item_component::EnchantmentLevel;
 use mcrs_minecraft_item_component::Enchantments;
@@ -23,7 +22,6 @@ use mcrs_minecraft_item_component::ItemModel;
 use mcrs_minecraft_item_component::ItemTemplate;
 use mcrs_minecraft_item_component::Lore;
 use mcrs_minecraft_item_component::MapDecorations;
-use mcrs_minecraft_item_component::MaxDamage;
 use mcrs_minecraft_item_component::MaxStackSize;
 use mcrs_minecraft_item_component::ModifierDisplay;
 use mcrs_minecraft_item_component::PatchEntry;
@@ -33,9 +31,10 @@ use mcrs_minecraft_item_component::SlotGroup;
 use mcrs_minecraft_item_component::Tool;
 use mcrs_minecraft_item_component::ToolRule;
 use mcrs_minecraft_item_component::TooltipDisplay;
-use mcrs_minecraft_item_component::Unbreakable;
 use mcrs_minecraft_item_component::UndecodedValue;
+use mcrs_minecraft_item_component::UndecodedWireValue;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
+use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_stack::HashError;
@@ -78,6 +77,9 @@ use crate::common::golden_cases;
 use crate::common::stack;
 use crate::common::unhex;
 use crate::common::var_int;
+use crate::common::with_damage;
+use crate::common::with_saved;
+use crate::common::with_unbreakable;
 use mcrs_minecraft_item_stack_fixtures::same;
 
 const AIR: u16 = 0;
@@ -185,9 +187,14 @@ fn one_entry_cases() -> Vec<(&'static str, ItemTemplate, &'static str, &'static 
     let model = ResourceLocationBuf::read("minecraft:stone").expect("an identifier");
     vec![
         ("max_stack_size", stone().set(MaxStackSize(16)), "01", "10"),
-        ("max_damage", stone().set(MaxDamage(1561)), "02", "990c"),
-        ("damage", stone().set(Damage(7)), "03", "07"),
-        ("unbreakable", stone().set(Unbreakable), "04", ""),
+        (
+            "max_damage",
+            with_saved(stone(), DataComponentType::MaxDamage, &NbtTag::Int(1561)),
+            "02",
+            "990c",
+        ),
+        ("damage", with_damage(stone(), 7), "03", "07"),
+        ("unbreakable", with_unbreakable(stone()), "04", ""),
         (
             "item_model",
             stone().set(ItemModel::new(model)),
@@ -280,8 +287,7 @@ fn each_decoded_type_writes_the_bytes_of_the_specification_and_reads_back() {
 
 #[test]
 fn removals_follow_the_values_and_the_empty_stack_is_one_byte() {
-    let stack = stack(STONE, 2)
-        .set(Damage(7))
+    let stack = with_damage(stack(STONE, 2), 7)
         .unset::<RepairCost>()
         .unset::<MaxStackSize>();
     let bare = unhex("02 01 01 02 03 07 01 13");
@@ -948,7 +954,7 @@ fn each_error_names_the_rule_that_the_input_breaks() {
         let written = write_wire(Some(&stack), &IndexedNames, &mut Vec::new());
         assert_eq!(written, Err(expected), "{expected:?}");
     }
-    let damaged = stack(STONE, 1).set(Damage(1));
+    let damaged = stack(STONE, 1).set(RepairCost(1));
     assert_eq!(
         write_wire(Some(&damaged), &ItemsOnly, &mut Vec::new()),
         Err(WireError::UnregisteredType)
@@ -1632,7 +1638,7 @@ fn a_length_prefixed_frame_checks_each_value_against_the_shape_of_its_type() {
 }
 
 #[test]
-fn a_length_prefixed_frame_reads_a_value_out_of_range_as_an_error() {
+fn a_length_prefixed_frame_checks_the_range_of_a_decoded_value_only() {
     let cases = [
         (
             with_one_component("max_stack_size", "01 00"),
@@ -1644,11 +1650,15 @@ fn a_length_prefixed_frame_reads_a_value_out_of_range_as_an_error() {
         ),
         (
             with_one_component("max_damage", "01 00"),
-            Err(WireError::OutOfRange(BuiltinKey::MaxDamage)),
+            Ok(Some(with_wire_bytes(stack(STONE, 1), 2, vec![0]))),
         ),
         (
             with_one_component("max_damage", "01 05"),
-            Ok(Some(stack(STONE, 1).set(MaxDamage(5)))),
+            Ok(Some(with_saved(
+                stack(STONE, 1),
+                DataComponentType::MaxDamage,
+                &NbtTag::Int(5),
+            ))),
         ),
         (unhex("01 00 00 00"), Ok(None)),
     ];
@@ -1693,6 +1703,15 @@ fn swing_animation_rejects_an_unknown_kind_on_wire() {
     }
     let air_negative = unhex("01 00 01 00 28 01 ffffffff0f");
     assert_eq!(read_all(&air_negative, read_wire), Ok(None));
+}
+
+fn with_wire_bytes(mut stack: ItemTemplate, component: u16, bytes: Vec<u8>) -> ItemTemplate {
+    stack.put_entry(PatchEntry::UndecodedWire(UndecodedWireValue::new(
+        ComponentType(component),
+        None,
+        bytes,
+    )));
+    stack
 }
 
 fn template(stack: ItemTemplate) -> ItemTemplate {

@@ -7,6 +7,7 @@ mod saved;
 mod saved_seed;
 mod shaped;
 mod values;
+mod views;
 mod wire;
 
 use mcrs_test_alloc::CountingAllocator;

@@ -11,6 +11,10 @@ use mcrs_minecraft_item::{
 use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_item_component::ItemTemplate;
 use mcrs_minecraft_item_component::Kind;
+use mcrs_minecraft_item_component::PatchEntry;
+use mcrs_minecraft_item_component::UndecodedWireValue;
+use mcrs_minecraft_item_component_key::component_type::ComponentType;
+use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_stack::HashScratch;
@@ -102,12 +106,20 @@ fn one(fixture: &Fixture, path: &str) -> ItemTemplate {
 }
 
 fn sword_stack(fixture: &Fixture) -> ItemTemplate {
-    one(fixture, "diamond_sword")
-        .set(mcrs_minecraft_item_component::Damage(7))
-        .set(mcrs_minecraft_item_component::CustomName(
-            mcrs_minecraft_text::Text::text("named"),
-        ))
-        .set(mcrs_minecraft_item_component::Unbreakable)
+    let mut template = one(fixture, "diamond_sword").set(
+        mcrs_minecraft_item_component::CustomName(mcrs_minecraft_text::Text::text("named")),
+    );
+    for (component, bytes) in [
+        (DataComponentType::Damage, vec![7]),
+        (DataComponentType::Unbreakable, Vec::new()),
+    ] {
+        template.put_entry(PatchEntry::UndecodedWire(UndecodedWireValue::new(
+            ComponentType(component.id().number()),
+            None,
+            bytes,
+        )));
+    }
+    template
 }
 
 fn plain(f: &Fixture, path: &str, n: i32) -> ProtoStack<Wire> {

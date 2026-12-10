@@ -6,10 +6,11 @@ use glam::DVec3;
 use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_item_component::{
-    AttributeId, AttributeModifier, AttributeModifiers, Count, Damage, SlotGroup,
+    AttributeId, AttributeModifier, AttributeModifiers, Count, SlotGroup,
 };
-use mcrs_minecraft_item_stack::ItemStack;
+use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_item_stack::Prototypes;
+use mcrs_minecraft_item_stack::{Damage, ItemStack};
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot::registry_keys::LootTable;
 use mcrs_minecraft_loot_condition::{
@@ -63,7 +64,11 @@ fn loot_mod_count_damage_enchant_modifiers_give_stacks_without_draws() {
         ),
         (
             "m:damage_add",
-            vec![Some(sword().set(Damage(62), &test_item_table()))],
+            vec![Some(
+                sword()
+                    .set_typed(Damage(62), &NoNames, &test_item_table())
+                    .expect("a damage in range"),
+            )],
         ),
         (
             "m:enchantments",

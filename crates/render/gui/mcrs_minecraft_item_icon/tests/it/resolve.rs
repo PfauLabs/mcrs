@@ -1,7 +1,8 @@
-use mcrs_minecraft_item_component::Damage;
 use mcrs_minecraft_item_component::FireworkExplosion;
 use mcrs_minecraft_item_component::FireworkShape;
 use mcrs_minecraft_item_icon::{Durability, StackOverlay};
+use mcrs_minecraft_item_shape::NoNames;
+use mcrs_minecraft_item_stack::Damage;
 
 use crate::corpus::TABLE;
 use crate::corpus::{icon, stack, view};
@@ -14,7 +15,9 @@ fn item_stacks_resolve_against_the_corpus() {
 }
 
 fn an_overlay_carries_the_count_and_the_durability() {
-    let pick = stack("diamond_pickaxe", 1).set(Damage(100), &*TABLE);
+    let pick = stack("diamond_pickaxe", 1)
+        .set_typed(Damage(100), &NoNames, &*TABLE)
+        .expect("a value in range");
     assert_eq!(
         StackOverlay::of(view(&pick)),
         StackOverlay {

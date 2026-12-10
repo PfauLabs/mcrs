@@ -1,6 +1,8 @@
 use std::borrow::Cow;
 
 use mcrs_minecraft_item_component::{Count, ItemComponent, Kind, MaxStackSize};
+use mcrs_minecraft_item_shape::NoNames;
+use mcrs_minecraft_item_shape::TypedWrite;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::StackView;
 use mcrs_minecraft_item_stack::StackWithTable;
@@ -63,6 +65,15 @@ impl<'a> WorkStack<'a> {
         self.item = Some(Cow::Owned(stack.into_owned().set(value, items)));
     }
 
+    pub(crate) fn set_typed<'v, T: TypedWrite<'v>>(&mut self, value: T, items: &ItemTable) {
+        let Some(stack) = self.item.as_deref() else {
+            return;
+        };
+        if let Ok(written) = stack.clone().set_typed(value, &NoNames, items) {
+            self.item = Some(Cow::Owned(written));
+        }
+    }
+
     pub(crate) fn set_kind(&mut self, kind: Kind, items: &ItemTable) {
         let Some(stack) = self.item.take() else {
             return;
@@ -117,18 +128,39 @@ fn carrier<'a>(kind: Kind) -> Option<Cow<'a, ItemStack>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mcrs_minecraft_item_component::{Builtin, Damage, RepairCost};
+    use mcrs_minecraft_item_component::{ItemTemplate, PatchEntry, RepairCost};
+    use mcrs_minecraft_item_component_key::component_type::ComponentType;
+    use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
+    use mcrs_minecraft_item_stack_fixtures::report_names;
+    use mcrs_minecraft_item_table::{DefinitionFile, bake};
 
     #[test]
     fn stk_pat_004_set_kind_normalizes_the_patch_against_the_new_prototype() {
-        let items = ItemTable::leak([
-            vec![Builtin::Damage(Damage(0))],
-            vec![Builtin::MaxStackSize(MaxStackSize(16))],
-        ]);
+        let definitions = [
+            (0, "minecraft:worn", r#"{"minecraft:damage": 0}"#),
+            (1, "minecraft:small", r#"{"minecraft:max_stack_size": 16}"#),
+        ]
+        .map(|(id, name, components)| {
+            format!(
+                r#"{{"minecraft:item": {{"description": {{"identifier": "{name}", "protocol_id": {id}}}, "components": {components}}}}}"#
+            )
+        });
+        let names = report_names().expect("the report names load");
+        let items = bake(
+            definitions.iter().map(|source| DefinitionFile {
+                name: "test",
+                bytes: source.as_bytes(),
+            }),
+            names,
+        )
+        .expect("the test items bake")
+        .table;
         let one = Count::new(1).expect("a count above 0");
-        let stack = ItemStack::new(Kind(0), one)
+        let template = ItemTemplate::new(Kind(0), one).with_entry(PatchEntry::UndecodedRemoval(
+            ComponentType(DataComponentType::Damage.id().number()),
+        ));
+        let stack = ItemStack::normalize(template, &items)
             .set(MaxStackSize(16), &items)
-            .unset::<Damage>(&items)
             .set(RepairCost(2), &items);
         let mut work = WorkStack::copy(Some(&stack));
         work.set_kind(Kind(1), &items);

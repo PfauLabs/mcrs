@@ -4,11 +4,10 @@ use glam::DVec3;
 use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
 use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
 use mcrs_minecraft_environment_attribute::{AttributeType, AttributeValue};
-use mcrs_minecraft_item_component::{
-    Count, Damage, EnchantmentId, EnchantmentLevel, Enchantments, Kind,
-};
+use mcrs_minecraft_item_component::{Count, EnchantmentId, EnchantmentLevel, Enchantments, Kind};
 use mcrs_minecraft_item_key::item_keys::Item;
-use mcrs_minecraft_item_stack::ItemStack;
+use mcrs_minecraft_item_shape::NoNames;
+use mcrs_minecraft_item_stack::{Damage, ItemStack};
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot_condition::{
     Condition, ConditionEvaluation, ContextParam, LootContext, LootInputs, ParamNotAllowed, Tool,
@@ -268,7 +267,10 @@ fn loot_cnd_007_match_tool_matches_components() {
         item("minecraft:diamond_pickaxe"),
         Count::new(1).expect("a count of 1"),
     );
-    let worn = pickaxe.clone().set(Damage(3), &test_item_table());
+    let worn = pickaxe
+        .clone()
+        .set_typed(Damage(3), &NoNames, &test_item_table())
+        .expect("a damage in range");
     let cases = [
         (Some(Tool::Stack(&worn)), true),
         (Some(Tool::Stack(&pickaxe)), false),

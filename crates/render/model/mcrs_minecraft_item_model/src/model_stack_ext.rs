@@ -4,18 +4,21 @@ use mcrs_minecraft_item_component::Builtin;
 use mcrs_minecraft_item_component::BuiltinKey;
 use mcrs_minecraft_item_component::BundleContents;
 use mcrs_minecraft_item_component::ChargedProjectiles;
-use mcrs_minecraft_item_component::Damage;
 use mcrs_minecraft_item_component::EnchantmentGlintOverride;
 use mcrs_minecraft_item_component::Enchantments;
-use mcrs_minecraft_item_component::MaxDamage;
 use mcrs_minecraft_item_component::MaxStackSize;
 use mcrs_minecraft_item_component::PatchEntry;
+use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
+use mcrs_minecraft_item_shape::Values;
+use mcrs_minecraft_item_stack::Damage;
+use mcrs_minecraft_item_stack::MaxDamage;
 use mcrs_minecraft_item_stack::Prototypes;
 use mcrs_minecraft_item_stack::StackView;
 use mcrs_minecraft_item_stack::StackWithTable;
+use mcrs_minecraft_item_stack::Unbreakable;
 use mcrs_minecraft_item_table::ItemTable;
 
 use crate::item_model_asset::ChargeType;
@@ -70,8 +73,11 @@ impl ModelStackExt for TableView<'_> {
                 | PatchEntry::UndecodedWire(_)
                 | PatchEntry::Custom(_),
             ) => true,
-            None => BuiltinKey::from_location(kind.location())
-                .is_some_and(|key| prototype_value(self, key).is_some()),
+            None => {
+                BuiltinKey::from_location(kind.location())
+                    .is_some_and(|key| prototype_value(self, key).is_some())
+                    || Values::value(self, ComponentType(kind.id().number())).is_some()
+            }
         }
     }
 
@@ -90,11 +96,13 @@ impl ModelStackExt for TableView<'_> {
     }
 
     fn max_damage(&self) -> i32 {
-        self.get::<MaxDamage>().map_or(0, |max| max.0)
+        let max: Option<MaxDamage> = mcrs_minecraft_item_shape::Holds::get(self);
+        max.map_or(0, |max| max.0)
     }
 
     fn damage_value(&self) -> i32 {
-        let damage = self.get::<Damage>().map_or(0, |damage| damage.0);
+        let held: Option<Damage> = mcrs_minecraft_item_shape::Holds::get(self);
+        let damage = held.map_or(0, |damage| damage.0);
         damage.min(self.max_damage()).max(0)
     }
 
@@ -161,9 +169,10 @@ fn is_item(view: &TableView<'_>, item: Item) -> bool {
 }
 
 fn is_damageable(view: &TableView<'_>) -> bool {
-    view.has(DataComponentType::MaxDamage)
-        && view.has(DataComponentType::Damage)
-        && !view.has(DataComponentType::Unbreakable)
+    let max: Option<MaxDamage> = mcrs_minecraft_item_shape::Holds::get(view);
+    let damage: Option<Damage> = mcrs_minecraft_item_shape::Holds::get(view);
+    let unbreakable: Option<Unbreakable> = mcrs_minecraft_item_shape::Holds::get(view);
+    max.is_some() && damage.is_some() && unbreakable.is_none()
 }
 
 fn patch_entry<'a>(view: &TableView<'a>, kind: DataComponentType) -> Option<&'a PatchEntry> {

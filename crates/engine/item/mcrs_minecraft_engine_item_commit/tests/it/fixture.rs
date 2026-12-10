@@ -14,11 +14,9 @@ use mcrs_minecraft_engine_item_request::RequestSource;
 use mcrs_minecraft_engine_item_request::RequestSourceAppExt;
 use mcrs_minecraft_item_component::Builtin;
 use mcrs_minecraft_item_component::Count;
-use mcrs_minecraft_item_component::Damage;
 use mcrs_minecraft_item_component::Food;
 use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_component::Lore;
-use mcrs_minecraft_item_component::MaxDamage;
 use mcrs_minecraft_item_component::MaxStackSize;
 use mcrs_minecraft_item_component::Rarity;
 use mcrs_minecraft_item_component::Tool;
@@ -34,8 +32,6 @@ pub static TABLE: LazyLock<ItemTable> = LazyLock::new(|| {
         vec![Builtin::MaxStackSize(MaxStackSize(64))],
         vec![
             Builtin::MaxStackSize(MaxStackSize(1)),
-            Builtin::MaxDamage(MaxDamage(3)),
-            Builtin::Damage(Damage(0)),
             Builtin::Rarity(Rarity::Uncommon),
             Builtin::Tool(Tool::new(Vec::new())),
         ],

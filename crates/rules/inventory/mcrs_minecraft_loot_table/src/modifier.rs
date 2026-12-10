@@ -2,11 +2,12 @@ use core::num::NonZeroU8;
 
 use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
 use mcrs_minecraft_item::component::equippable::EquipmentSlot;
-use mcrs_minecraft_item_component::{
-    Damage, EnchantmentId, EnchantmentLevel, Enchantments, Kind, MaxDamage, Unbreakable,
-};
+use mcrs_minecraft_item_component::{EnchantmentId, EnchantmentLevel, Enchantments, Kind};
+use mcrs_minecraft_item_stack::Damage;
+use mcrs_minecraft_item_stack::MaxDamage;
 use mcrs_minecraft_item_stack::StackView;
 use mcrs_minecraft_item_stack::StackWithTable;
+use mcrs_minecraft_item_stack::Unbreakable;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_loot_condition::{
     Condition, ConditionEvaluation, ContextParam, ContextParams, FloatProvider, IntProvider,
@@ -214,12 +215,13 @@ pub(crate) fn set_damage<E: Copy, W: LootWorld<E>, R: Random>(
         return;
     };
     let view = StackWithTable::new(read, items);
-    if view.get::<Unbreakable>().is_some() {
+    let unbreakable: Option<Unbreakable> = mcrs_minecraft_item_shape::Holds::get(&view);
+    if unbreakable.is_some() {
         return;
     }
-    let (Some(&MaxDamage(max @ 0..)), Some(&Damage(current))) =
-        (view.get::<MaxDamage>(), view.get::<Damage>())
-    else {
+    let max: Option<MaxDamage> = mcrs_minecraft_item_shape::Holds::get(&view);
+    let held: Option<Damage> = mcrs_minecraft_item_shape::Holds::get(&view);
+    let (Some(MaxDamage(max @ 0..)), Some(Damage(current))) = (max, held) else {
         return;
     };
     let value = ConditionEvaluation::new(inputs, random, scratch).read_float(damage);
@@ -231,7 +233,7 @@ pub(crate) fn set_damage<E: Copy, W: LootWorld<E>, R: Random>(
     };
     let part = 1.0 - (value + base).clamp(0.0, 1.0);
     let written = (part * max_f32).floor() as i32;
-    stack.set(Damage(written.clamp(0, max)), items);
+    stack.set_typed(Damage(written.clamp(0, max)), items);
 }
 
 fn raised_enchantments(stack: &WorkStack, rules: &ItemRules) -> Option<Enchantments> {
