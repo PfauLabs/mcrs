@@ -6,11 +6,13 @@ use bevy_ecs::system::SystemParam;
 use bevy_math::DVec3;
 use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
 use mcrs_minecraft_block_key::registry_keys::BLOCK;
-use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
+use mcrs_minecraft_command::{CommandLevel, LootKind, PermissionCheck};
 use mcrs_minecraft_command_argument::{
     DimensionArgument, EntityAnchorArgument, HeightmapArgument, ResourceOrTag,
 };
-use mcrs_minecraft_command_argument_vanilla::{BlockPredicateArgument, EntityArgument};
+use mcrs_minecraft_command_argument_vanilla::{
+    BlockPredicateArgument, EntityArgument, LootArgument,
+};
 use mcrs_minecraft_command_context::{
     CommandFailure, CommandResult, CommandTargets, DimensionEntry, Modified, ModifyResult,
 };
@@ -21,8 +23,11 @@ use mcrs_minecraft_command_effects::{Call, CommandOutput, CommandRegistrar, Feed
 use mcrs_minecraft_core::LookAnchor;
 use mcrs_minecraft_core::heightmap::HeightmapName;
 use mcrs_minecraft_engine_channel::SourceState;
+use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
+use mcrs_minecraft_loot_condition::LootContext;
+use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
 use mcrs_minecraft_text::Text;
-use mcrs_minecraft_vanilla_command_set::{DimensionView, unloaded};
+use mcrs_minecraft_vanilla_command_set::{CommandLootHost, DimensionView, unloaded};
 use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -31,6 +36,7 @@ pub(crate) enum Test {
     Loaded,
     Dimension,
     Entity,
+    Predicate,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -69,6 +75,7 @@ pub(crate) struct ConditionArgs {
     pub(crate) loaded: ArgumentHandle<BlockPosArgument>,
     pub(crate) dimension: ArgumentHandle<DimensionArgument>,
     pub(crate) entities: ArgumentHandle<EntityArgument>,
+    pub(crate) predicate: ArgumentHandle<LootArgument>,
 }
 
 #[derive(Clone, Copy)]
@@ -186,6 +193,26 @@ impl ExecuteView<'_, '_> {
                 let [x, _, z] = mcrs_minecraft_command_coordinate::block_floor(position);
                 Ok(Outcome::Boolean(self.dimension.loaded(x, z)))
             }
+            Test::Predicate => {
+                let value = context.arg(&call.invocation, args.predicate)?;
+                let checker = context
+                    .lookup()
+                    .loot_checker()
+                    .ok_or_else(CommandFailure::failed)?;
+                let mut loot = LootContext::try_new(ContextKeySet::CommandPredicate)
+                    .ok_or_else(CommandFailure::failed)?;
+                loot.origin = Some(source.position);
+                loot.this_entity = call.invocation.source.mob.map(|mob| mob.entity);
+                let host = CommandLootHost::new(&self.dimension, context.lookup());
+                let seed = source.position.to_array().map(f64::to_bits);
+                let mut random = XoroshiroRandom::new(
+                    seed[0] ^ seed[1].rotate_left(21) ^ seed[2].rotate_left(42),
+                );
+                checker
+                    .test_predicate(value, &loot, &host, &mut random)
+                    .map(Outcome::Boolean)
+                    .map_err(|_| CommandFailure::failed())
+            }
             Test::Block => {
                 let position = context.arg(&call.invocation, args.block_pos)?.position(
                     source.position,
@@ -299,7 +326,21 @@ fn conditions(
         .fork(execute, branch(Test::Entity))
         .in_any_world()
         .id()?;
+    let predicate = registrar.literal(parent, "predicate").id()?;
+    let predicate = registrar
+        .arg(
+            predicate,
+            "predicate",
+            LootArgument {
+                kind: LootKind::Predicate,
+                key_set: ContextKeySet::CommandPredicate,
+            },
+        )
+        .runs(branch(Test::Predicate))
+        .fork(execute, branch(Test::Predicate))
+        .id()?;
     Ok(ConditionArgs {
+        predicate,
         block_pos,
         block,
         loaded,

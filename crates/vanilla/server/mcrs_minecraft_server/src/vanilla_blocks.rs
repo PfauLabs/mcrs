@@ -1,4 +1,4 @@
-use bevy_app::{App, FixedUpdate, Plugin, SubApp};
+use bevy_app::{App, FixedFirst, Plugin, SubApp};
 use bevy_ecs::prelude::{Commands, Res, resource_changed};
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use mcrs_minecraft_block::definition::Blocks;
@@ -70,7 +70,7 @@ fn rebuild_drop_rules(
 
 fn add_loot_rules(sub_app: &mut SubApp) {
     sub_app.add_systems(
-        FixedUpdate,
+        FixedFirst,
         rebuild_drop_rules.run_if(resource_changed::<Versioned<RegistrySnapshot>>),
     );
     let world = sub_app.world();

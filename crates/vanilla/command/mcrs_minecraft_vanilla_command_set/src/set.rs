@@ -142,6 +142,14 @@ impl VanillaWorld<'_, '_> {
     pub fn loot(&self) -> Option<&LootTables> {
         self.drops.as_deref().map(|rules| rules.0.loot())
     }
+
+    pub fn loot_checker(&self) -> Option<LootChecker<'_>> {
+        Some(LootChecker {
+            loot: self.loot()?,
+            definitions: self.blocks.as_deref()?,
+            registries: self.registries.as_deref()?,
+        })
+    }
 }
 
 impl Lookup for VanillaWorld<'_, '_> {
@@ -167,17 +175,8 @@ impl Lookup for VanillaWorld<'_, '_> {
         check: LootCheck,
         definition: LootDefinition<'_>,
     ) -> Result<(), LootFault> {
-        let (Some(loot), Some(registries), Some(blocks)) = (
-            self.loot(),
-            self.registries.as_deref(),
-            self.blocks.as_deref(),
-        ) else {
+        let Some(checker) = self.loot_checker() else {
             return Err(LootFault::Unresolved("the loot tables are not loaded"));
-        };
-        let checker = LootChecker {
-            loot,
-            definitions: blocks,
-            registries,
         };
         checker.check(check, definition)
     }

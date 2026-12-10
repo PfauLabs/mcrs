@@ -27,6 +27,7 @@ use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundChatCommand, ServerboundCommandSuggestion,
 };
 use mcrs_minecraft_registries::Named;
+use mcrs_minecraft_server::VanillaBlocksPlugin;
 use mcrs_minecraft_server::operator_broadcast::OperatorBroadcastPlugin;
 use mcrs_minecraft_vanilla_access::AccessCommandsPlugin;
 use mcrs_minecraft_vanilla_command::{Teleport, TeleportPlayer, VanillaCommandsPlugin};
@@ -36,7 +37,7 @@ use mcrs_minecraft_vanilla_worldgen_noise::LocateCommandPlugin;
 
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
 use mcrs_minecraft_engine_host::WorldClockHostPlugin;
-use mcrs_minecraft_engine_registries::WorldClockPlugin;
+use mcrs_minecraft_engine_registries::{WorldClockPlugin, install_item_table};
 use mcrs_minecraft_engine_section::BlockEntity;
 use mcrs_minecraft_environment::AdvanceTime;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
@@ -44,6 +45,7 @@ use mcrs_minecraft_protocol::{Decode, Packet};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundCommands, ClientboundPlayerInfoRemove, ClientboundPlayerInfoUpdate,
 };
+use mcrs_minecraft_registry_fixtures::test_item_table;
 use mcrs_minecraft_text::{IntoText, TextContent, TranslateArg};
 
 use crate::host_app::{self, PlayServer};
@@ -607,6 +609,47 @@ fn execute_conditions_report_their_result_as_the_run_stage() {
     for (line, expected) in cases {
         assert_eq!(chats(&command(&mut server, op, line)), expected, "{line}");
     }
+}
+
+#[test]
+fn execute_tests_a_predicate_by_its_definition_and_refuses_an_unknown_one() {
+    let mut app = command_host(Limits::default());
+    install_item_table(app.world_mut(), test_item_table()).unwrap();
+    app.add_plugins(VanillaBlocksPlugin::default());
+    let mut server = PlayServer::start_in(
+        app,
+        &[("minecraft:overworld", "minecraft:overworld")],
+        &[(OPERATOR, 2)],
+        0,
+    );
+    let (op, _) = server.join(OPERATOR, "Op");
+    let pass = translated("commands.execute.conditional.pass", &[]);
+    let fail = red(translated("commands.execute.conditional.fail", &[]));
+    let cases = [
+        (
+            r#"execute if predicate {type:"minecraft:random_chance",chance:1.0f}"#,
+            pass.clone(),
+        ),
+        (
+            r#"execute if predicate {type:"minecraft:random_chance",chance:0.0f}"#,
+            fail.clone(),
+        ),
+        (
+            r#"execute unless predicate {type:"minecraft:random_chance",chance:0.0f}"#,
+            pass,
+        ),
+    ];
+    for (line, expected) in cases {
+        assert_eq!(chats(&command(&mut server, op, line)), [expected], "{line}");
+    }
+    let unknown = command(&mut server, op, "execute if predicate minecraft:nope");
+    assert_eq!(
+        chats(&unknown).first(),
+        Some(&red(said(
+            "argument.resource_or_id.no_such_element",
+            vec![name("minecraft:nope"), name("minecraft:predicate")],
+        )))
+    );
 }
 
 #[test]

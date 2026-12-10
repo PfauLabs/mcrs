@@ -1,14 +1,21 @@
+use bevy_ecs::entity::Entity;
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_command::{LootCheck, LootDefinition, LootFault, LootKind};
-use mcrs_minecraft_loot_condition::{ConditionFile, LootRegistriesMissing};
-use mcrs_minecraft_loot_table::{LootRejection, LootTableFile, LootTables, ModifierFile};
+use mcrs_minecraft_command_argument_vanilla::LootValue;
+use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
+use mcrs_minecraft_loot_condition::{ConditionFile, LootContext, LootRegistriesMissing, LootWorld};
+use mcrs_minecraft_loot_table::{
+    LootRejection, LootTableFile, LootTables, ModifierFile, PredicateRef,
+};
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_serde::from_tag;
+use mcrs_minecraft_predicate::PredicateScratch;
+use mcrs_minecraft_random::Random;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::ResourceLocation;
 use serde::de::DeserializeOwned;
 
-pub(crate) struct LootChecker<'a> {
+pub struct LootChecker<'a> {
     pub(crate) loot: &'a LootTables,
     pub(crate) definitions: &'a BlockDefinitions,
     pub(crate) registries: &'a Registries,
@@ -27,6 +34,52 @@ impl LootChecker<'_> {
             LootDefinition::Named(name) => self.named(check, name),
             LootDefinition::Inline(tag) => self.inline(check, tag),
         }
+    }
+
+    pub fn test_predicate<W: LootWorld<Entity>, R: Random>(
+        &self,
+        value: LootValue<'_>,
+        context: &LootContext<'_, Entity>,
+        world: &W,
+        random: &mut R,
+    ) -> Result<bool, LootFault> {
+        let mut scratch = PredicateScratch::default();
+        let tested = match value {
+            LootValue::Named(name) => {
+                let id = LootRegistriesMissing::require::<ConditionFile>(self.registries)
+                    .map_err(|_| NOT_FOUND)?
+                    .by_name(name)
+                    .ok_or(NOT_FOUND)?;
+                self.loot.test_predicate(
+                    PredicateRef::Named(id),
+                    context,
+                    world,
+                    random,
+                    &mut scratch,
+                )
+            }
+            LootValue::Inline(text) => {
+                let tag = text.read().map_err(|_| NOT_DECODED)?;
+                let file: ConditionFile = decode(&tag)?;
+                let baked = self
+                    .loot
+                    .bake_predicate(
+                        self.definitions,
+                        self.registries,
+                        &file,
+                        ContextKeySet::CommandPredicate,
+                    )
+                    .map_err(fault)?;
+                self.loot.test_predicate(
+                    PredicateRef::Baked(&baked),
+                    context,
+                    world,
+                    random,
+                    &mut scratch,
+                )
+            }
+        };
+        tested.ok_or(NOT_FOUND)
     }
 
     fn named(&self, check: LootCheck, name: ResourceLocation<'_>) -> Result<(), LootFault> {
