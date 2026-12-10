@@ -29,7 +29,6 @@ pub mod creative_search_index;
 mod creative_stitch_requests;
 pub mod creative_tab_content;
 pub mod creative_tab_view;
-mod creative_target;
 mod death_screen;
 pub mod death_screen_plugin;
 mod delete_world_screen;

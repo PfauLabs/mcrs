@@ -12,9 +12,7 @@ use mcrs_minecraft_inventory_drag::{DragEntry, DragKind, DragSplit};
 use mcrs_minecraft_inventory_input::{CreativeClick, MenuAction, MenuInput};
 use mcrs_minecraft_item_stack::ItemStack;
 
-use crate::creative_clicks;
-use crate::creative_grid::CreativeGrid;
-use crate::hover::Hover;
+use crate::hover::{self, Hover};
 use mcrs_minecraft_gui_slots::MenuStacks;
 
 pub(crate) fn gesture_button(button: MouseButton) -> Option<GestureButton> {
@@ -113,28 +111,41 @@ impl MenuView for MenuStacksView<'_, '_, '_> {
     }
 }
 
-pub(crate) struct GestureInput<'a, 'w, 's> {
-    pub(crate) frame: GestureFrame<'a, MenuStacksView<'a, 'w, 's>>,
-    pub(crate) viewer: Entity,
-    pub(crate) grid: Option<CreativeGrid<'a>>,
-    pub(crate) sent: &'a mut Vec<MenuInput>,
+pub trait GridStacks {
+    fn stack(&self, slot: u16) -> Option<&ItemStack>;
 }
 
-impl GestureInput<'_, '_, '_> {
+#[derive(Clone, Copy, Debug, Default)]
+pub struct NoGrid;
+
+impl GridStacks for NoGrid {
+    fn stack(&self, _slot: u16) -> Option<&ItemStack> {
+        None
+    }
+}
+
+pub struct GestureInput<'a, 'w, 's, G: GridStacks = NoGrid> {
+    pub frame: GestureFrame<'a, MenuStacksView<'a, 'w, 's>>,
+    pub viewer: Entity,
+    pub grid: Option<G>,
+    pub sent: &'a mut Vec<MenuInput>,
+}
+
+impl<G: GridStacks> GestureInput<'_, '_, '_, G> {
     fn wrap(&mut self, hover: Hover) {
         for click in self.frame.sent.drain(..) {
             let action = match (click, hover) {
                 (GestureClick::Hit(click), Hover::Creative(hit)) => {
-                    match creative_clicks::target_of(hit, self.grid) {
+                    match hover::creative_target(hit, self.grid.as_ref()) {
                         Some(target) => MenuAction::Creative(CreativeClick {
                             area: target.area,
                             click,
                         }),
-                        None => creative_clicks::entry_click(click),
+                        None => hover::inventory_click(click),
                     }
                 }
                 (GestureClick::Hit(click) | GestureClick::Menu(click), _) => match self.grid {
-                    Some(_) => creative_clicks::entry_click(click),
+                    Some(_) => hover::inventory_click(click),
                     None => MenuAction::Click(click),
                 },
             };
@@ -146,7 +157,7 @@ impl GestureInput<'_, '_, '_> {
     }
 
     pub(crate) fn click(&mut self, hover: Hover, gesture: Gesture, modifiers: Modifiers) -> bool {
-        let clicked = (self.frame).click(hover.hit(self.grid), gesture, modifiers);
+        let clicked = (self.frame).click(hover.hit(self.grid.as_ref()), gesture, modifiers);
         self.wrap(hover);
         clicked
     }
@@ -157,7 +168,7 @@ impl GestureInput<'_, '_, '_> {
         motion: PointerMotion,
         preview: &mut DragPreview,
     ) {
-        (self.frame).follow_pointer(hover.hit(self.grid), motion, preview);
+        (self.frame).follow_pointer(hover.hit(self.grid.as_ref()), motion, preview);
     }
 
     pub(crate) fn project_preview(&self, preview: &mut DragPreview) {
@@ -178,7 +189,7 @@ impl GestureInput<'_, '_, '_> {
         let Some(button) = gesture_button(button) else {
             return;
         };
-        (self.frame).press(button, at, hover.hit(self.grid), modifiers);
+        (self.frame).press(button, at, hover.hit(self.grid.as_ref()), modifiers);
         self.wrap(hover);
     }
 
@@ -186,7 +197,7 @@ impl GestureInput<'_, '_, '_> {
         let Some(button) = gesture_button(button) else {
             return;
         };
-        (self.frame).release(button, hover.hit(self.grid), modifiers);
+        (self.frame).release(button, hover.hit(self.grid.as_ref()), modifiers);
         self.wrap(hover);
     }
 }

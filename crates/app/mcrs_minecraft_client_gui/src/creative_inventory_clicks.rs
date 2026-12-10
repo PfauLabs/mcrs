@@ -22,6 +22,7 @@ use crate::creative_screen_edit::CreativeScreenEdit;
 use crate::creative_screen_input::{self, ScrollDrag, SearchPress};
 use crate::gesture_input::{GestureInput, MenuStacksView};
 use crate::hover::Hover;
+use crate::menu_screen_kind::HandlesCreativeClicks;
 use crate::menu_screen_kind::{self, MenuScreenKind};
 use mcrs_minecraft_gui_menu::SearchInput;
 use mcrs_minecraft_gui_slots::MenuStacks;
@@ -30,7 +31,7 @@ pub(crate) struct CreativeInventoryClicksPlugin;
 
 impl Plugin for CreativeInventoryClicksPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(
+        app.init_resource::<HandlesCreativeClicks>().add_systems(
             Update,
             click_in_creative_menu
                 .run_if(resource_exists::<PendingInput>)
@@ -90,7 +91,11 @@ impl CreativePress {
         }
     }
 
-    fn select_tab(&mut self, frame: &mut GestureInput, tab: CreativeTab) -> FrameEnd<CreativeEnd> {
+    fn select_tab(
+        &mut self,
+        frame: &mut GestureInput<CreativeGrid>,
+        tab: CreativeTab,
+    ) -> FrameEnd<CreativeEnd> {
         self.scroll = ScrollDrag::Idle;
         frame.skip_release();
         FrameEnd::Other(CreativeEnd::TabReleased(tab))
@@ -98,7 +103,7 @@ impl CreativePress {
 
     fn play(
         &mut self,
-        frame: &mut GestureInput,
+        frame: &mut GestureInput<CreativeGrid>,
         event: CreativeEvent,
         hover: Hover,
         modifiers: Modifiers,
@@ -133,7 +138,7 @@ impl CreativePress {
 
     fn press(
         &mut self,
-        frame: &mut GestureInput,
+        frame: &mut GestureInput<CreativeGrid>,
         button: MouseButton,
         hover: Hover,
         modifiers: Modifiers,

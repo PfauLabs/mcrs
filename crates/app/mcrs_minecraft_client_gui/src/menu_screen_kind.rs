@@ -13,7 +13,9 @@ use mcrs_minecraft_inventory_client::CreativeScreen;
 use mcrs_minecraft_inventory_client::shows_inventory_menu;
 
 use crate::container_screen::ContainerScreen;
-use crate::creative_tab_content::CreativeTabContent;
+
+#[derive(Resource, Debug, Default)]
+pub struct HandlesCreativeClicks;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MenuScreenKind {
@@ -98,7 +100,7 @@ type AnyKind = Or<(With<ContainerScreen>, With<CreativeScreen>)>;
 #[derive(SystemParam)]
 pub(crate) struct MenuScreens<'w, 's> {
     screens: Query<'w, 's, ScreenKinds, AnyKind>,
-    creative_content: Option<Res<'w, CreativeTabContent>>,
+    creative_clicks: Option<Res<'w, HandlesCreativeClicks>>,
 }
 
 impl MenuScreens<'_, '_> {
@@ -114,7 +116,7 @@ impl MenuScreens<'_, '_> {
 
     pub(crate) fn clicked(&self, menus: &Menus) -> Option<MenuScreenKind> {
         match self.on_top(menus)? {
-            MenuScreenKind::Creative if self.creative_content.is_some() => {
+            MenuScreenKind::Creative if self.creative_clicks.is_some() => {
                 Some(MenuScreenKind::Creative)
             }
             MenuScreenKind::Container | MenuScreenKind::Creative => Some(MenuScreenKind::Container),

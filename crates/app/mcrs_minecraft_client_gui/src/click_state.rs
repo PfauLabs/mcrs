@@ -26,7 +26,7 @@ use mcrs_minecraft_menu_geometry::MenuGeometry;
 use mcrs_minecraft_player_holders::PlayerHolders;
 use mcrs_minecraft_widget_kernel::KeyModifiers;
 
-use crate::gesture_input::{self, GestureInput, MenuStacksView};
+use crate::gesture_input::{self, GestureInput, GridStacks, MenuStacksView};
 use crate::hover::Hover;
 use crate::item_key_codes;
 use crate::menu_screen;
@@ -361,7 +361,7 @@ impl<E: ScreenInput> ClickState<E> {
         }
     }
 
-    pub(crate) fn run_frame<'a, 'w, 's, X>(
+    pub(crate) fn run_frame<'a, 'w, 's, G: GridStacks, X>(
         &'a mut self,
         open: OpenMenu<'a>,
         menu: MenuStacksView<'a, 'w, 's>,
@@ -369,11 +369,11 @@ impl<E: ScreenInput> ClickState<E> {
             GestureFrame<'a, MenuStacksView<'a, 'w, 's>>,
             Entity,
             &'a mut Vec<MenuInput>,
-        ) -> GestureInput<'a, 'w, 's>,
+        ) -> GestureInput<'a, 'w, 's, G>,
         hover: Hover,
         motion: Option<PointerMotion>,
         mut play: impl FnMut(
-            &mut GestureInput<'a, 'w, 's>,
+            &mut GestureInput<'a, 'w, 's, G>,
             E,
             Hover,
             Modifiers,
@@ -459,8 +459,8 @@ impl<E: ScreenInput> ClickState<E> {
     }
 }
 
-pub(crate) fn play_screen_event<X>(
-    frame: &mut GestureInput,
+pub(crate) fn play_screen_event<G: GridStacks, X>(
+    frame: &mut GestureInput<G>,
     event: ScreenEvent,
     hover: Hover,
     modifiers: Modifiers,

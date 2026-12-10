@@ -8,6 +8,7 @@ use mcrs_minecraft_container_gesture::Modifiers;
 use mcrs_minecraft_edit_box::Anchor;
 use mcrs_minecraft_menu_geometry::CreativeHit;
 
+use crate::creative_grid::CreativeGrid;
 use crate::gesture_input::GestureInput;
 use crate::hover::Hover;
 use crate::item_key_codes;
@@ -56,7 +57,7 @@ pub(crate) fn search_press(
 }
 
 pub(crate) fn swaps_from_search(
-    frame: &mut GestureInput,
+    frame: &mut GestureInput<CreativeGrid>,
     input: &SearchInput,
     hover: Hover,
     modifiers: Modifiers,

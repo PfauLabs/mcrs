@@ -4,11 +4,18 @@ use mcrs_minecraft_menu_geometry::{CreativeGeometry, CreativeHit, CreativeTabKin
 
 use crate::creative_screen_state::CreativeScreenState;
 use crate::creative_tab_content::CreativeTabContent;
+use crate::gesture_input::GridStacks;
 
 #[derive(Clone, Copy)]
 pub(crate) struct CreativeGrid<'a> {
     pub(crate) state: &'a CreativeScreenState,
     pub(crate) content: &'a CreativeTabContent,
+}
+
+impl GridStacks for CreativeGrid<'_> {
+    fn stack(&self, slot: u16) -> Option<&ItemStack> {
+        CreativeGrid::stack(*self, slot)
+    }
 }
 
 impl<'a> CreativeGrid<'a> {
