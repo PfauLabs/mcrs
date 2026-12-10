@@ -289,7 +289,9 @@ impl fmt::Debug for Registries {
 
 #[cfg(test)]
 mod tests {
-    use mcrs_minecraft_resource::{Registered, RegistryKey, RegistryValue, ResourceLocationBuf, rl};
+    use mcrs_minecraft_resource::{
+        Registered, RegistryKey, RegistryValue, ResourceLocationBuf, rl,
+    };
     use serde::{Deserialize, Serialize};
 
     use super::{Holding, Registries};
@@ -354,7 +356,11 @@ mod tests {
             ("minecraft:nope", None),
         ];
         for (key, expected) in rows {
-            assert_eq!(registries.holding_of(location(key).as_location()), expected, "{key}");
+            assert_eq!(
+                registries.holding_of(location(key).as_location()),
+                expected,
+                "{key}"
+            );
         }
     }
 }

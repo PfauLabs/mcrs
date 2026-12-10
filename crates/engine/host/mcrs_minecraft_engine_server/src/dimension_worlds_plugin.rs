@@ -64,7 +64,9 @@ impl Plugin for DimensionWorldsPlugin {
     fn build(&self, app: &mut App) {
         require::<Self, ServerCorePlugin>(app);
         app.insert_resource(WorldSeed(self.seed));
-        app.insert_resource(LevelEntropy(self.level_entropy.unwrap_or_else(rand::random)));
+        app.insert_resource(LevelEntropy(
+            self.level_entropy.unwrap_or_else(rand::random),
+        ));
         app.insert_resource(SynchronousChunkWrites(self.synchronous_writes));
         app.insert_resource(ChunkRecordCompression(self.record_compression));
         app.insert_resource(WorldPresetName(self.preset.clone()));

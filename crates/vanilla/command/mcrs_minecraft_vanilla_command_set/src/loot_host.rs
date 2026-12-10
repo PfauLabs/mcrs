@@ -46,7 +46,10 @@ impl EntityView for CommandLootHost<'_, '_, '_> {
     fn entity_type(&self, entity: Entity) -> Option<Id<EntityType>> {
         match self.world.mob_of(entity) {
             Some(mob) => Some(mob.entity_type().id()),
-            None => self.world.player_of(entity).map(|_| EntityType::Player.id()),
+            None => self
+                .world
+                .player_of(entity)
+                .map(|_| EntityType::Player.id()),
         }
     }
 
