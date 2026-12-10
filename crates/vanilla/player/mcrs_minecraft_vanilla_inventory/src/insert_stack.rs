@@ -1,8 +1,8 @@
 use mcrs_minecraft_inventory_player::Slot;
 use mcrs_minecraft_inventory_player::Stacking;
 use mcrs_minecraft_item_component::Count;
+use mcrs_minecraft_item_component::Damage;
 use mcrs_minecraft_item_component::MaxStackSize;
-use mcrs_minecraft_item_stack::Damage;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::StackView;
 use mcrs_minecraft_item_stack::StackWithTable;
@@ -26,11 +26,11 @@ pub(crate) fn insert_stack(
     mut place: impl FnMut(u16) -> Place,
     mut moved: impl FnMut(u16, u8),
 ) -> u8 {
-    use mcrs_minecraft_item_shape::Holds;
-
     let max = max_stack_size(stack, table);
-    let view = StackWithTable::new(stack, table);
-    let stacking = if Holds::<Damage>::get(&view).is_some_and(|damage| damage.0 > 0) {
+    let stacking = if StackWithTable::new(stack, table)
+        .get::<Damage>()
+        .is_some_and(|damage| damage.0 > 0)
+    {
         Stacking::Alone
     } else {
         Stacking::Stacks
