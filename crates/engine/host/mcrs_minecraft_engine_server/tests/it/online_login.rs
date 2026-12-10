@@ -2,11 +2,13 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::Mutex;
 
 use mcrs_minecraft_core::VERSION;
-use mcrs_minecraft_engine_login::login::{LoginSettings, NetworkCompressionThreshold};
+use mcrs_minecraft_engine_login::login::{
+    LoginSettings, NetworkCompressionThreshold, SingleplayerProfile,
+};
 use mcrs_minecraft_engine_server::ServerNetworkPlugin;
 use mcrs_minecraft_key_exchange::StreamKeyPair;
 use mcrs_minecraft_login_rsa::EncryptedKeyExchange;
-use mcrs_minecraft_network::join::{AccessToken, Join, Joined, OnlineLogin, join};
+use mcrs_minecraft_network::join::{AccessToken, Join, Joined, LoginRefused, OnlineLogin, join};
 use mcrs_minecraft_network::packet_io::PacketIo;
 use mcrs_minecraft_protocol::handshake::Intent;
 use mcrs_minecraft_protocol::packets::intent::serverbound::ServerboundHandshake;
@@ -186,5 +188,51 @@ fn login_err_005_a_wrong_26_3_challenge_ends_in_an_encrypted_readable_disconnect
         let reason = format!("{:?}", disconnect.reason.0);
         assert!(reason.contains("disconnect.genericReason"), "{reason}");
         assert!(reason.contains("Internal Exception"), "{reason}");
+    });
+}
+
+#[test]
+fn login_cfg_002_the_owner_of_an_online_server_joins_without_an_account_and_a_guest_does_not() {
+    let owner_id = Uuid::from_u128(0x0a0b_0c0d);
+    let network = ServerNetworkPlugin {
+        singleplayer_profile: Some(SingleplayerProfile {
+            name: NAME.to_owned(),
+            id: owner_id,
+        }),
+        ..online_server()
+    };
+    with_server(network, async |address| {
+        for (name, owner) in [("sTEVE", true), ("Alex", false)] {
+            let io = PacketIo::connect(address).await.unwrap();
+            let joined = join(
+                io,
+                Join {
+                    server_address: address.ip().to_string(),
+                    server_port: address.port(),
+                    remote_addr: address,
+                    username: name.to_owned(),
+                    profile_id: owner_id,
+                    protocol_version: VERSION.protocol_version,
+                    view_distance: 2,
+                    holds_vanilla_pack: false,
+                    online: OnlineLogin::default(),
+                },
+            )
+            .await;
+            match (owner, joined) {
+                (true, Ok(joined)) => assert_eq!(joined.profile.id, owner_id),
+                (false, Err(error)) => {
+                    let refused = error
+                        .downcast_ref::<LoginRefused>()
+                        .unwrap_or_else(|| panic!("{name}: {error:#}"));
+                    let reason = format!("{:?}", refused.0);
+                    assert!(
+                        reason.contains("disconnect.loginFailedInfo.invalidSession"),
+                        "{reason}"
+                    );
+                }
+                (owner, joined) => panic!("{name}: owner {owner}, joined {}", joined.is_ok()),
+            }
+        }
     });
 }
