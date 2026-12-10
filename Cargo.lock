@@ -8463,6 +8463,7 @@ version = "0.5.8"
 dependencies = [
  "mcrs_minecraft_fixtures",
  "mcrs_minecraft_item_shape",
+ "mcrs_minecraft_nbt",
  "mcrs_minecraft_reports",
  "mcrs_minecraft_resource",
 ]

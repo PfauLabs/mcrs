@@ -4,6 +4,7 @@ use mcrs_minecraft_item_component_key::component_type::ComponentType;
 
 use crate::name_lookup::NameLookup;
 use crate::saved::Saved;
+use crate::saved_seed::SavedSeed;
 use crate::shape::NodeId;
 use crate::shape::Root;
 use crate::shape::Shape;
@@ -151,6 +152,16 @@ impl<'t> ShapeTable<'t> {
         names: &'a L,
     ) -> Option<Saved<'a, L>> {
         Saved::new(self.nodes, self.components, component, value, names)
+    }
+
+    #[must_use]
+    pub fn saved_seed<'a, L: NameLookup>(
+        &'a self,
+        component: ComponentType,
+        names: &'a L,
+        output: &'a mut Vec<u8>,
+    ) -> Option<SavedSeed<'a, L>> {
+        SavedSeed::new(self.nodes, self.components, component, names, output)
     }
 
     fn root(&self, component: ComponentType) -> Result<&'t Root, ShapeError> {

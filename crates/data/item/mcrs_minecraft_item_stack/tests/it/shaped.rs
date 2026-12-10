@@ -22,6 +22,7 @@ use mcrs_minecraft_item_stack::write_wire;
 use mcrs_minecraft_item_stack_fixtures::GoldenSet;
 use mcrs_minecraft_item_stack_fixtures::ReportNames;
 use mcrs_minecraft_item_stack_fixtures::report_names;
+use mcrs_minecraft_item_stack_fixtures::same;
 use mcrs_minecraft_nbt::nbt_read_helper::NbtReadHelper;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_serde::to_nbt_tag;
@@ -32,7 +33,6 @@ use mcrs_minecraft_wire::VarInt;
 use serde::Deserialize;
 
 use crate::common::golden_cases;
-use crate::common::same;
 use crate::common::unhex;
 
 const VALUE_LEVEL: u32 = 3;

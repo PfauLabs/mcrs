@@ -63,10 +63,10 @@ use mcrs_minecraft_text::Text;
 use mcrs_voxel::BlockPos;
 use serde::Deserialize;
 
-use crate::common::same;
-use crate::common::same_map;
 use crate::common::stack;
 use crate::common::unhex;
+use mcrs_minecraft_item_stack_fixtures::same;
+use mcrs_minecraft_item_stack_fixtures::same_map;
 
 const AIR: u16 = 0;
 const STONE: u16 = 1;

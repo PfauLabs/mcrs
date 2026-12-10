@@ -27,10 +27,10 @@ use crate::wire_writer::read_var_int;
 const BYTE_MAX: i32 = 255;
 
 #[derive(Clone, Copy)]
-struct Earlier {
-    start: usize,
-    end: usize,
-    count: i32,
+pub(crate) struct Earlier {
+    pub(crate) start: usize,
+    pub(crate) end: usize,
+    pub(crate) count: i32,
 }
 
 pub(crate) struct ValueReader<'t, L> {
@@ -311,7 +311,7 @@ impl<'t, L: NameLookup> ValueReader<'t, L> {
         }
     }
 
-    fn default(
+    pub(crate) fn default(
         self,
         fields: &[Field],
         index: usize,
@@ -361,7 +361,12 @@ impl<'t, L: NameLookup> ValueReader<'t, L> {
         self.recount(count_at, items, kept, output)
     }
 
-    fn contains(self, item: NodeId, earlier: Earlier, output: &[u8]) -> Result<bool, ShapeError> {
+    pub(crate) fn contains(
+        self,
+        item: NodeId,
+        earlier: Earlier,
+        output: &[u8],
+    ) -> Result<bool, ShapeError> {
         let mut rest = output.get(earlier.start..earlier.end).ok_or(self.bad())?;
         let new = output.get(earlier.end..).ok_or(self.bad())?;
         for _ in 0..earlier.count {
@@ -382,6 +387,16 @@ impl<'t, L: NameLookup> ValueReader<'t, L> {
         let count = self.var_int(input, output)?;
         let items = output.len();
         self.repeat(item, count, input, output)?;
+        self.group_all(item, key, items, output)
+    }
+
+    pub(crate) fn group_all(
+        self,
+        item: NodeId,
+        key: u8,
+        items: usize,
+        output: &mut [u8],
+    ) -> Result<(), ShapeError> {
         let Some(Shape::Record { fields, .. }) = self.nodes.get(usize::from(item.0)) else {
             return Err(self.bad());
         };

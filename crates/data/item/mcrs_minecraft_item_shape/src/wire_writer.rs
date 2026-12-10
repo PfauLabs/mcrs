@@ -307,6 +307,13 @@ impl<'t, L: NameLookup> WireWriter<'t, L> {
         start.get(..used).ok_or(self.bad())
     }
 
+    pub(crate) fn split_stack<'a>(self, input: &mut &'a [u8]) -> Result<&'a [u8], ShapeError> {
+        let start = *input;
+        self.stack(input, &mut WireSink::Skip)?;
+        let used = start.len().saturating_sub(input.len());
+        start.get(..used).ok_or(self.bad())
+    }
+
     fn map(
         self,
         key: NodeId,

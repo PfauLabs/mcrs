@@ -76,10 +76,10 @@ use mcrs_test_alloc::allocations;
 use serde::Deserialize;
 
 use crate::common::golden_cases;
-use crate::common::same;
 use crate::common::stack;
 use crate::common::unhex;
 use crate::common::var_int;
+use mcrs_minecraft_item_stack_fixtures::same;
 
 const AIR: u16 = 0;
 const STONE: u16 = 1;

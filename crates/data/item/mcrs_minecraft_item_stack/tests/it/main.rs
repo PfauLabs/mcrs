@@ -4,6 +4,7 @@ mod common;
 mod hashed_stack;
 mod item_stack;
 mod saved;
+mod saved_seed;
 mod shaped;
 mod wire;
 
