@@ -59,7 +59,7 @@ pub fn fill_context(
     material: MaterialProgram,
     registry: Registries,
     source: mcrs_minecraft_biome::source::BiomeSource,
-) -> mcrs_minecraft_worldgen_generator::stages::FillContext {
+) -> crate::fill_contexts::DimensionContext {
     use mcrs_minecraft_biome::source::{BiomeSource, MultiNoiseBiomeSource};
 
     use mcrs_minecraft_registry_fixtures::blocks;
@@ -91,7 +91,7 @@ pub fn fill_context(
         mcrs_minecraft_worldgen_terrain::ColumnBiomes::new(Some(&source), multi_noise, None)
             .unwrap();
     let bare = crate::fill_contexts::bare_fill_context(terrain);
-    mcrs_minecraft_worldgen_generator::stages::FillContext {
+    crate::fill_contexts::DimensionContext {
         terrain: mcrs_minecraft_worldgen_terrain::TerrainContext {
             biome: Some(std::sync::Arc::new(source)),
             program: mcrs_minecraft_worldgen_terrain::ColumnProgram {

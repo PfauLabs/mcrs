@@ -5,7 +5,7 @@ type Container = VoxelPalette<u8, { SectionPos::SIZE }>;
 
 const EDGE: i32 = SectionPos::SIZE as i32;
 
-pub fn column_cell(first_section_y: i32, section_count: usize, y: i32) -> (usize, usize) {
+pub(crate) fn column_cell(first_section_y: i32, section_count: usize, y: i32) -> (usize, usize) {
     if section_count == 0 {
         return (0, 0);
     }

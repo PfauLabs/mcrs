@@ -20,7 +20,8 @@ use mcrs_minecraft_worldgen_generator::feature_program::FeatureProgram;
 
 use mcrs_minecraft_worldgen_generator::generator::{Generator, decoration_seed};
 
-use mcrs_minecraft_worldgen_generator::stages::{ColumnRegion, FillContext};
+use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::DimensionContext;
+use mcrs_minecraft_worldgen_staging::ColumnRegion;
 use mcrs_minecraft_worldgen_terrain::dimension_y_sections;
 
 use mcrs_minecraft_worldgen_staging::{FilledSnapshot, RegionSnapshots, region_column};
@@ -77,7 +78,7 @@ fn snapshot(col: ColumnPos, y_sections: &Arc<[i32]>, terrain: Terrain) -> Filled
 fn veins_of(
     program: &FeatureProgram,
     named: &[String],
-    ctx: &FillContext,
+    ctx: &DimensionContext,
     y_sections: &Arc<[i32]>,
     col: ColumnPos,
     terrain: Terrain,
@@ -87,12 +88,13 @@ fn veins_of(
     });
     let mut column = ColumnBlocks::from_sections(&snapshots[4].sections, y_sections);
     let mut cubes = mcrs_minecraft_worldgen_staging::RingCubes::default();
+    let inputs = ctx.terrain.region_inputs();
     let mut region = ColumnRegion::new(
         &snapshots,
         &mut column,
-        ctx,
-        program,
+        &inputs,
         mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::world_states(),
+        &ctx.decoration,
         &mut cubes,
     );
 

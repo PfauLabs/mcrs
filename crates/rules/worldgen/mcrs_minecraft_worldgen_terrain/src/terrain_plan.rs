@@ -28,6 +28,7 @@ use mcrs_minecraft_worldgen_feature::placer::WorldStates;
 use mcrs_minecraft_worldgen_seed_map::{
     BiomeLookup, IndexInputs, StructureIndex, extent, origin_needs_spawn,
 };
+use mcrs_minecraft_worldgen_staging::RegionInputs;
 use mcrs_minecraft_worldgen_structure::frozen::DimensionStructureTables;
 use mcrs_minecraft_worldgen_surface::compile::MaterialProgram;
 use mcrs_voxel::SectionPos;
@@ -237,9 +238,9 @@ impl TerrainPlan {
     pub fn index_inputs(
         &self,
         ctx: &TerrainContext,
-        tables: Arc<DimensionStructureTables>,
-        world: Arc<WorldStates>,
-        climate: Arc<[BiomeClimate]>,
+        tables: &DimensionStructureTables,
+        world: &WorldStates,
+        climate: &[BiomeClimate],
     ) -> IndexInputs {
         let router = &self.terrain.router;
         let multi_noise = match &ctx.program.biomes {
@@ -254,7 +255,7 @@ impl TerrainPlan {
             None => (router.noise.min_y, router.noise.height.get() as i32),
         };
         IndexInputs {
-            tables,
+            tables: Arc::new(tables.clone()),
             seed: router.world_seed as i64,
             terrain: Arc::clone(&self.terrain),
             biomes: BiomeLookup::new(
@@ -263,8 +264,8 @@ impl TerrainPlan {
                 self.fill_ids.end,
             ),
             predicates: ctx.predicates.clone(),
-            world,
-            climate,
+            world: Arc::new(world.clone()),
+            climate: Arc::from(climate),
             accessor_min_y,
             accessor_height,
         }
@@ -272,6 +273,16 @@ impl TerrainPlan {
 }
 
 impl TerrainContext {
+    #[must_use]
+    pub fn region_inputs(&self) -> RegionInputs {
+        RegionInputs {
+            blocks: Arc::clone(&self.blocks),
+            y_sections: Arc::clone(&self.y_sections),
+            predicates: self.predicates.clone(),
+            height: self.height_context(),
+        }
+    }
+
     pub fn height_context(&self) -> HeightContext {
         if let Some(terrain) = self.terrain.as_deref() {
             extent(&terrain.router)

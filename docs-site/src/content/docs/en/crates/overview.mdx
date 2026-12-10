@@ -216,6 +216,7 @@ sources:
   - crates/vanilla/player/mcrs_minecraft_vanilla_respawn/Cargo.toml
   - crates/vanilla/player/mcrs_minecraft_vanilla_swing/Cargo.toml
   - crates/vanilla/world/mcrs_minecraft_vanilla_worldgen/Cargo.toml
+  - crates/vanilla/world/mcrs_minecraft_vanilla_worldgen_noise/Cargo.toml
   - crates/data/storage/mcrs_minecraft_volume/Cargo.toml
   - crates/wire/mcrs_minecraft_wire/Cargo.toml
   - crates/wire/mcrs_minecraft_wire_macros/Cargo.toml
@@ -583,7 +584,8 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 | `mcrs_minecraft_vanilla_player_attack` | The melee attack of a player on an entity: the attack strength, the damage amount, the hit request from the attack packet and the knockback of the hit | - | - | - |
 | `mcrs_minecraft_vanilla_respawn` | Vanilla respawn of a dead player on its request, at the respawn position of the vanilla rules | - | - | - |
 | `mcrs_minecraft_vanilla_swing` | Vanilla arm swings in the dimension worlds: punch, stab, and attack_animation item components | - | - | - |
-| `mcrs_minecraft_vanilla_worldgen` | World generation wired into the dimension worlds: the routers, carvers, features and structures of each dimension, and the column scheduler that generates or reads its columns | - | - | - |
+| `mcrs_minecraft_vanilla_worldgen` | The vanilla world generation plugins: the worldgen registries and template assets, the feature decoration of the noise generator and the rebuild of saved monuments | - | - | - |
+| `mcrs_minecraft_vanilla_worldgen_noise` | The noise chunk generator wired into the dimension worlds: the plans of each dimension, the column scheduler, the structure index and the locate command | - | - | - |
 
 ### Layer 6: Rendering
 

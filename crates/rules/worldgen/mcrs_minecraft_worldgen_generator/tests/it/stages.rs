@@ -4,12 +4,11 @@ use mcrs_minecraft_heightmap::{HeightmapPredicates, build_column_heightmaps};
 use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
 use mcrs_minecraft_worldgen_feature::placer::WorldGenVolume;
 use mcrs_minecraft_worldgen_generator::generator::decoration_seed;
-use mcrs_minecraft_worldgen_generator::stages::*;
 use mcrs_minecraft_worldgen_generator_fixtures::column_plans::plan_alone;
 use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 use mcrs_minecraft_worldgen_staging::ColumnSource;
 use mcrs_minecraft_worldgen_staging::{
-    ColumnDelta, FilledSnapshot, RegionSnapshots, cell_index, rank,
+    ColumnDelta, ColumnRegion, FilledSnapshot, RegionSnapshots, cell_index, merge_column, rank,
 };
 use mcrs_minecraft_worldgen_terrain::{BetaCaveBlockIds, ColumnBiomes};
 use mcrs_minecraft_worldgen_terrain::{
@@ -27,8 +26,10 @@ use mcrs_minecraft_worldgen_corpus_fixtures::beta_surface::build_beta_biome_sour
 use mcrs_minecraft_worldgen_corpus_fixtures::support::build_beta_router;
 use mcrs_minecraft_worldgen_generator::feature_program::FeatureProgram;
 use mcrs_minecraft_worldgen_generator_fixtures::feature_programs::beta_populate_program;
-use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::bare_fill_context;
 use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::world_states;
+use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::{
+    DimensionContext, bare_fill_context,
+};
 use mcrs_minecraft_worldgen_staging::StagingStore;
 
 fn idle_program() -> FeatureProgram {
@@ -64,13 +65,14 @@ fn the_writer_keeps_the_centre_and_routes_the_ring() {
     column.unpack(&snapshots[4].sections);
     let ctx = bare_fill_context(build_beta_router().unwrap());
     let mut cubes = mcrs_minecraft_worldgen_staging::RingCubes::default();
-    let program = idle_program();
+    let inputs = ctx.terrain.region_inputs();
+    let decoration = ctx.with_program(Arc::new(idle_program()));
     let mut region = ColumnRegion::new(
         &snapshots,
         &mut column,
-        &ctx,
-        &program,
+        &inputs,
         world_states(),
+        &decoration,
         &mut cubes,
     );
 
@@ -121,13 +123,14 @@ fn an_entity_reaches_the_column_under_it_and_merges_in_once() {
     column.unpack(&snapshots[4].sections);
     let ctx = bare_fill_context(build_beta_router().unwrap());
     let mut cubes = mcrs_minecraft_worldgen_staging::RingCubes::default();
-    let program = idle_program();
+    let inputs = ctx.terrain.region_inputs();
+    let decoration = ctx.with_program(Arc::new(idle_program()));
     let mut region = ColumnRegion::new(
         &snapshots,
         &mut column,
-        &ctx,
-        &program,
+        &inputs,
         world_states(),
+        &decoration,
         &mut cubes,
     );
     let mut rng = WorldgenRandom::new(3);
@@ -142,7 +145,7 @@ fn an_entity_reaches_the_column_under_it_and_merges_in_once() {
         west,
         "the block's bottom centre floors into its column"
     );
-    region.set_entities(vec![own.clone(), neighbour.clone()]);
+    region.spawn_entities(vec![own.clone(), neighbour.clone()]);
 
     let deltas = region.finish();
     assert_eq!(deltas.len(), 2);
@@ -296,7 +299,11 @@ mod exhaustive {
             mcrs_minecraft_worldgen_corpus_fixtures::beta_surface::build_beta_biome_source()
                 .unwrap();
         let source = Arc::new(source);
-        let carved = FillContext {
+        let decoration =
+            mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::feature_decoration(
+                &terrain, None,
+            );
+        let carved = DimensionContext {
             terrain: TerrainContext {
                 y_sections: dimension_y_sections(&terrain.router, -64, 24),
                 blocks: blocks().0.clone(),
@@ -313,8 +320,7 @@ mod exhaustive {
                 material: None,
             },
             structures: None,
-            world: None,
-            features: None,
+            decoration,
         };
         let mut uncarved = carved.clone();
         uncarved.terrain.program.carvers = None;

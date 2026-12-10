@@ -94,8 +94,8 @@ fn the_region_takes_the_veins_the_box_takes() {
     use mcrs_voxel::ColumnPos;
 
     use mcrs_minecraft_worldgen_generator::beta_ores::apply_beta_ores_in;
-    use mcrs_minecraft_worldgen_generator::stages::ColumnRegion;
     use mcrs_minecraft_worldgen_staging::ColumnBlocks;
+    use mcrs_minecraft_worldgen_staging::ColumnRegion;
 
     let ctx = mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::bare_fill_context(
         mcrs_minecraft_worldgen_corpus_fixtures::support::build_beta_router().unwrap(),
@@ -121,12 +121,14 @@ fn the_region_takes_the_veins_the_box_takes() {
         mcrs_minecraft_worldgen_generator_fixtures::feature_programs::beta_populate_program(
             &registry, 12345,
         );
+    let inputs = ctx.terrain.region_inputs();
+    let decoration = ctx.with_program(std::sync::Arc::new(program));
     let mut region = ColumnRegion::new(
         &snapshots,
         &mut column,
-        &ctx,
-        &program,
+        &inputs,
         mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::world_states(),
+        &decoration,
         &mut cubes,
     );
     apply_beta_ores_in(&mut region, center.x, center.z, 12345, &ids);
@@ -149,8 +151,9 @@ fn the_populate_feature_is_the_populate_step() {
     use mcrs_voxel::ColumnPos;
 
     use mcrs_minecraft_worldgen_generator::beta_ores::apply_beta_ores_in;
-    use mcrs_minecraft_worldgen_generator::stages::ColumnRegion;
+    use mcrs_minecraft_worldgen_generator::stages::FeatureDecoration;
     use mcrs_minecraft_worldgen_staging::ColumnBlocks;
+    use mcrs_minecraft_worldgen_staging::{ColumnRegion, Decoration};
 
     let terrain = mcrs_minecraft_worldgen_corpus_fixtures::support::build_beta_router().unwrap();
     let seed = terrain.router.world_seed as i64;
@@ -181,16 +184,17 @@ fn the_populate_feature_is_the_populate_step() {
             )
         });
 
-    let writes = |populate: &dyn Fn(&mut ColumnRegion<'_>)| {
+    let inputs = ctx.terrain.region_inputs();
+    let writes = |populate: &dyn Fn(&mut ColumnRegion<'_, FeatureDecoration>)| {
         let mut column = ColumnBlocks::new(&ctx.terrain.y_sections);
         column.unpack(&snapshots[4].sections);
         let mut cubes = mcrs_minecraft_worldgen_staging::RingCubes::default();
         let mut region = ColumnRegion::new(
             &snapshots,
             &mut column,
-            &ctx,
-            ctx.features().unwrap(),
-            ctx.world.as_deref().unwrap(),
+            &inputs,
+            ctx.decoration.world.as_deref().unwrap(),
+            &ctx.decoration,
             &mut cubes,
         );
         populate(&mut region);
@@ -201,7 +205,10 @@ fn the_populate_feature_is_the_populate_step() {
             .collect::<Vec<_>>()
     };
     let ids = BetaOreBlockIds::resolve(mcrs_minecraft_registry_fixtures::corpus());
-    let through_program = writes(&|region| region.run(0, &[], &mut DecorationScratch::default()));
+    let through_program = writes(&|region| {
+        ctx.decoration
+            .run(region, 0, &[], &mut DecorationScratch::default())
+    });
     let direct = writes(&|region| apply_beta_ores_in(region, center.x, center.z, seed, &ids));
 
     assert!(

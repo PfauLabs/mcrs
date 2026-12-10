@@ -1,8 +1,8 @@
 use bevy_app::{App, Plugin};
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use mcrs_minecraft_engine_cells::TickDimensions;
-use mcrs_minecraft_vanilla_worldgen::WorldGenerationSet;
 use mcrs_minecraft_vanilla_worldgen_flat::FlatGenerationSet;
+use mcrs_minecraft_vanilla_worldgen_noise::WorldGenerationSet;
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct GeneratorOrderPlugin;

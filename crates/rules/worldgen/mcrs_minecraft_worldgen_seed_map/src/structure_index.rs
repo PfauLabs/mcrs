@@ -234,10 +234,6 @@ impl StructureIndex {
         }
     }
 
-    pub fn frozen(&self) -> &FrozenStructures {
-        &self.inputs.tables.frozen
-    }
-
     pub fn rings(&self, set: SetId) -> Option<&[ColumnPos]> {
         self.rings
             .iter()
@@ -392,17 +388,6 @@ impl StructureIndex {
         let (structure, site) = self.selected_site(view, set, chunk)?;
         let pieces = layout(&mut self.context(view, chunk, structure)?, site);
         Start::new(frozen, structure, pieces)
-    }
-
-    pub fn places_in(&self, steps: &Range<usize>) -> bool {
-        let frozen = &self.inputs.tables.frozen;
-        self.inputs.tables.live.iter().any(|(_, structures)| {
-            structures.iter().any(|id| {
-                frozen
-                    .structure(*id)
-                    .is_some_and(|structure| steps.contains(&(structure.step as usize)))
-            })
-        })
     }
 
     pub fn tile_starts(&self, tile: StartTile) -> Vec<(ColumnPos, Start)> {

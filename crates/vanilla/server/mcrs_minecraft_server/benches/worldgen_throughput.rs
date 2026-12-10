@@ -25,7 +25,8 @@ use mcrs_minecraft_engine_server::{Placement, WorldCells, runner};
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_server::MinecraftServerPlugins;
 use mcrs_minecraft_vanilla_light::LightLink;
-use mcrs_minecraft_worldgen_generator::stages::FillContext;
+use mcrs_minecraft_vanilla_worldgen_noise::WorldGeneration;
+use mcrs_minecraft_worldgen_generator::stages::FeatureDecoration;
 use mcrs_voxel::{ColumnPos, SectionPos};
 
 const ASSETS: &str = concat!(env!("MCRS_WORKSPACE_ROOT"), "/assets");
@@ -231,7 +232,9 @@ fn main() {
     let mut app = start(args.seed);
     let label = label_of(&app);
     assert!(
-        cell(&mut app, label).contains_resource::<FillContext>(),
+        app.world()
+            .get::<WorldGeneration<FeatureDecoration>>(label)
+            .is_some(),
         "the generation context is missing from the cell world"
     );
     let boot = booted.elapsed();

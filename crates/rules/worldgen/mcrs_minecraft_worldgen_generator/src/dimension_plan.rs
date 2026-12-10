@@ -7,113 +7,25 @@ use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_predicate::provider::Holder;
 use mcrs_minecraft_registries::{IdSet, Namer, Registries, Tags};
 use mcrs_minecraft_resource::ResourceLocationBuf;
-use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
-use mcrs_minecraft_worldgen_density_router::NoiseRouter;
 use mcrs_minecraft_worldgen_feature::compile::build_feature_steps;
 use mcrs_minecraft_worldgen_feature::placer::WorldStates;
 use mcrs_minecraft_worldgen_feature::proto::FeatureStepList;
-use mcrs_minecraft_worldgen_seed_map::StructureIndex;
 use mcrs_minecraft_worldgen_structure::frozen::DimensionStructureTables;
-use mcrs_minecraft_worldgen_terrain::{TerrainInputs, TerrainPlan};
 
 use crate::feature_program::FeatureProgram;
 use crate::features::{FeatureTables, possible_biomes};
 use crate::plan_error::PlanError;
-use crate::resolver::world_states;
-use crate::stages::FillContext;
 use crate::structures::live_sets;
 use crate::world_tables::{FeatureSources, WorldTables};
 
-pub struct DimensionPlan {
-    terrain: TerrainPlan,
-    features: Option<Arc<FeatureProgram>>,
-    structures: Option<Arc<DimensionStructureTables>>,
-    world: Option<Arc<WorldStates>>,
+pub(crate) struct PlanInputs<'a> {
+    pub(crate) tables: &'a WorldTables,
+    pub(crate) registries: &'a Registries,
+    pub(crate) blocks: &'a Blocks,
+    pub(crate) seed: u64,
 }
 
-struct PlanInputs<'a> {
-    tables: &'a WorldTables,
-    registries: &'a Registries,
-    blocks: &'a Blocks,
-    seed: u64,
-}
-
-impl DimensionPlan {
-    pub fn build(
-        terrain: &TerrainInputs<'_>,
-        tables: &WorldTables,
-        dimension: &ResourceLocationBuf,
-        generator: &ChunkGenerator,
-    ) -> Result<Self, PlanError> {
-        let inputs = PlanInputs {
-            tables,
-            registries: terrain.registries,
-            blocks: terrain.blocks,
-            seed: terrain.seed,
-        };
-        let carvers = TerrainPlan::carvers(terrain.tables, dimension, generator)?;
-        let source = &carvers.generator.biome_source;
-        let structures = structure_tables(&inputs, dimension, source);
-        let (features, world) = match &tables.features {
-            Some(sources) => {
-                let world = world_states(&inputs.blocks.0, inputs.registries)
-                    .map_err(PlanError::FeatureProgram)?;
-                let program = feature_program(
-                    &inputs,
-                    sources,
-                    dimension,
-                    source,
-                    structures.as_deref(),
-                    &world,
-                )?;
-                (Some(Arc::new(program)), Some(Arc::new(world)))
-            }
-            None => (None, None),
-        };
-        let terrain = TerrainPlan::build(terrain, dimension, carvers, structures.as_deref())?;
-        Ok(DimensionPlan {
-            terrain,
-            features,
-            structures,
-            world,
-        })
-    }
-
-    #[must_use]
-    pub fn router(&self) -> Option<&NoiseRouter> {
-        Some(self.terrain.router())
-    }
-
-    #[must_use]
-    pub fn fill_context(&self, min_y: i32, section_count: u32) -> FillContext {
-        let terrain = self.terrain.context(min_y, section_count);
-        let structures = self.structures.as_ref().and_then(|tables| {
-            let inputs = self.terrain.index_inputs(
-                &terrain,
-                Arc::clone(tables),
-                self.world.clone().unwrap_or_default(),
-                self.features
-                    .as_ref()
-                    .map_or_else(|| Arc::from([]), |program| program.climate()),
-            );
-            match StructureIndex::new(inputs) {
-                Ok(index) => Some(Arc::new(index)),
-                Err(error) => {
-                    tracing::error!(%error, "the dimension has no structure index");
-                    None
-                }
-            }
-        });
-        FillContext {
-            terrain,
-            structures,
-            world: self.world.clone(),
-            features: self.features.clone(),
-        }
-    }
-}
-
-fn structure_tables(
+pub(crate) fn structure_tables(
     inputs: &PlanInputs<'_>,
     dimension: &ResourceLocationBuf,
     source: &BiomeSource,
@@ -154,7 +66,7 @@ fn decoration_steps(
         .collect()
 }
 
-fn feature_program(
+pub(crate) fn feature_program(
     inputs: &PlanInputs<'_>,
     sources: &FeatureSources,
     dimension: &ResourceLocationBuf,

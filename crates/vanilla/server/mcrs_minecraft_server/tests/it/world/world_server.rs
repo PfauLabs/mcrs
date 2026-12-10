@@ -21,8 +21,8 @@ use mcrs_minecraft_engine_session::{Owner, PlayerSession, PlayerViewDistance, Se
 use mcrs_minecraft_random_tick::BlockUpdateFlags;
 use mcrs_minecraft_server::MinecraftServerPlugins;
 use mcrs_minecraft_vanilla_light::{ColdLightLink, LightLink};
-use mcrs_minecraft_vanilla_worldgen::WorldGeneration;
-use mcrs_minecraft_worldgen_generator::stages::FillContext;
+use mcrs_minecraft_vanilla_worldgen_noise::WorldGeneration;
+use mcrs_minecraft_worldgen_generator::stages::FeatureDecoration;
 use mcrs_voxel::{BlockPos, BlockStateId};
 
 use crate::connection::configuration_registries::ASSETS;
@@ -86,10 +86,10 @@ pub fn wait_for_generation(app: &mut App, label: Entity) {
     let deadline = Instant::now() + PATIENCE;
     loop {
         app.insert_resource(AutosaveCadence::default());
-        if cell_worlds(app, label)
-            .into_iter()
-            .next()
-            .is_some_and(|world| world.contains_resource::<FillContext>())
+        if app
+            .world()
+            .get::<WorldGeneration<FeatureDecoration>>(label)
+            .is_some()
         {
             return;
         }
@@ -103,7 +103,10 @@ pub fn wait_for_generation(app: &mut App, label: Entity) {
 
 pub fn wait_for_steps(app: &mut App, label: Entity) {
     block_on(app.world_mut().resource_mut::<DimCells>().stores_answered());
-    if let Some(mut generation) = app.world_mut().get_mut::<WorldGeneration>(label) {
+    if let Some(mut generation) = app
+        .world_mut()
+        .get_mut::<WorldGeneration<FeatureDecoration>>(label)
+    {
         block_on(generation.answered());
     }
     for world in cell_worlds(app, label) {

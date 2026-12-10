@@ -23,13 +23,14 @@ use mcrs_minecraft_world_preset::world_preset::WorldPreset;
 use mcrs_minecraft_world_preset::world_preset_keys::NORMAL;
 use mcrs_minecraft_worldgen_builtin::add_vanilla_worldgen;
 use mcrs_minecraft_worldgen_density_router::RouterBuild;
+use mcrs_minecraft_worldgen_feature::placer::WorldStates;
 use mcrs_minecraft_worldgen_feature::template::Template;
 use mcrs_minecraft_worldgen_feature::template_file::decode_template;
-use mcrs_minecraft_worldgen_generator::dimension_plan::DimensionPlan;
-use mcrs_minecraft_worldgen_generator::stages::FillContext;
+use mcrs_minecraft_worldgen_generator::stages::FeatureDecoration;
 use mcrs_minecraft_worldgen_generator::template_names::named_templates;
-use mcrs_minecraft_worldgen_generator::world_tables::{WorldTables, WorldgenInputs};
-use mcrs_minecraft_worldgen_terrain::{TerrainInputs, TerrainTables};
+use mcrs_minecraft_worldgen_seed_map::StructureIndex;
+use mcrs_minecraft_worldgen_staging::Decoration;
+use mcrs_minecraft_worldgen_terrain::{TerrainContext, TerrainInputs, TerrainPlan, TerrainTables};
 
 use crate::arguments::Arguments;
 
@@ -38,7 +39,9 @@ pub struct GameData {
     pub biome_names: Vec<ResourceLocationBuf>,
     pub min_y: i32,
     pub height: u32,
-    pub fill: FillContext,
+    pub terrain: TerrainContext,
+    pub structures: Option<StructureIndex>,
+    pub decoration: FeatureDecoration,
 }
 
 impl GameData {
@@ -75,17 +78,14 @@ impl GameData {
         let tags = registries
             .tags::<Block>()
             .context("the registries hold no block tags")?;
-        let tables = WorldTables::build(WorldgenInputs {
-            registries: &registries,
-            blocks: &blocks,
-            templates: templates(&packs, &stack, &registries)?,
-        })?;
+        let tables = FeatureDecoration::tables(
+            &registries,
+            &blocks,
+            templates(&packs, &stack, &registries)?,
+        )?;
         let terrain_tables =
             TerrainTables::build(&registries, heightmap_predicates(&blocks, &tags));
         for missing in terrain_tables.missing() {
-            eprintln!("a worldgen table is missing: {missing:?}");
-        }
-        for missing in tables.missing() {
             eprintln!("a worldgen table is missing: {missing:?}");
         }
 
@@ -106,8 +106,42 @@ impl GameData {
             seed: arguments.seed,
             build: RouterBuild::default(),
         };
-        let plan = DimensionPlan::build(&inputs, &tables, &arguments.dimension, &entry.generator)?;
-        let fill = plan.fill_context(dimension_type.min_y, dimension_type.height >> 4);
+        let carvers =
+            TerrainPlan::carvers(&terrain_tables, &arguments.dimension, &entry.generator)?;
+        let decoration = FeatureDecoration::plan(
+            &tables,
+            &registries,
+            &blocks,
+            arguments.seed,
+            &arguments.dimension,
+            &carvers.generator.biome_source,
+        )?;
+        let plan = TerrainPlan::build(
+            &inputs,
+            &arguments.dimension,
+            carvers,
+            decoration.structure_tables(),
+        )?;
+        let terrain = plan.context(dimension_type.min_y, dimension_type.height >> 4);
+        let structures = match decoration.structure_tables() {
+            Some(structure_tables) => {
+                let world = WorldStates::default();
+                let inputs = plan.index_inputs(
+                    &terrain,
+                    structure_tables,
+                    decoration.world_states().unwrap_or(&world),
+                    decoration.climate().unwrap_or(&[]),
+                );
+                match StructureIndex::new(inputs) {
+                    Ok(index) => Some(index),
+                    Err(error) => {
+                        eprintln!("the dimension has no structure index: {error}");
+                        None
+                    }
+                }
+            }
+            None => None,
+        };
         let biome_names = registries
             .registry::<BiomeFile>()
             .context("the registries hold no biomes")?
@@ -119,7 +153,9 @@ impl GameData {
             biome_names,
             min_y: dimension_type.min_y,
             height: dimension_type.height,
-            fill,
+            terrain,
+            structures,
+            decoration,
         })
     }
 }

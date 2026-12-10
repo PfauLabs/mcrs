@@ -264,8 +264,8 @@ impl FeatureProgram {
     }
 
     #[must_use]
-    pub fn climate(&self) -> Arc<[BiomeClimate]> {
-        Arc::clone(&self.climate)
+    pub fn climate(&self) -> &[BiomeClimate] {
+        &self.climate
     }
 
     pub fn slot_of(&self, palette_biome: u16) -> Option<usize> {

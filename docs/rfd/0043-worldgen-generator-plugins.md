@@ -250,7 +250,7 @@ full list of items:
 ```rust
 pub trait Decoration: Clone + Send + Sync + 'static {
     type Tables: Send + Sync;
-    type Scratch: Default + Send;
+    type Scratch: Default + Send + Sync;
     type Error: core::error::Error;
 
     fn tables(

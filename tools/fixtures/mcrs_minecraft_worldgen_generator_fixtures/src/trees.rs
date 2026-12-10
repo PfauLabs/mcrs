@@ -14,7 +14,7 @@ use mcrs_minecraft_worldgen_generator::features::FeatureTables;
 
 use mcrs_minecraft_worldgen_terrain::ModernCarverBlockIds;
 
-use mcrs_minecraft_worldgen_generator::stages::FillContext;
+use crate::fill_contexts::DimensionContext;
 use mcrs_minecraft_worldgen_terrain::{
     ColumnGenerator, ColumnProgram, TerrainContext, dimension_y_sections,
 };
@@ -76,7 +76,7 @@ pub fn tree_tables(biome: &str, placed_id: &str) -> FeatureTables {
     )
 }
 
-pub fn tree_dimension(biome: &str, placed_id: &str, seed: u64) -> (FillContext, Arc<[i32]>) {
+pub fn tree_dimension(biome: &str, placed_id: &str, seed: u64) -> (DimensionContext, Arc<[i32]>) {
     dimension_over(biome, Arc::new(tree_tables(biome, placed_id)), seed)
 }
 
@@ -84,7 +84,7 @@ pub fn dimension_over(
     biome: &str,
     tables: Arc<FeatureTables>,
     seed: u64,
-) -> (FillContext, Arc<[i32]>) {
+) -> (DimensionContext, Arc<[i32]>) {
     dimension_with(
         biome,
         |registry| build_program(&tables, corpus_features(), registry, seed as i64),
@@ -96,7 +96,7 @@ pub fn dimension_with(
     biome: &str,
     program: impl FnOnce(&Registries) -> FeatureProgram,
     seed: u64,
-) -> (FillContext, Arc<[i32]>) {
+) -> (DimensionContext, Arc<[i32]>) {
     let registry = biome_registry();
     let (terrain, material) = mcrs_minecraft_worldgen_corpus_fixtures::support::material_router(
         "overworld",
@@ -111,7 +111,8 @@ pub fn dimension_with(
         biome: mcrs_minecraft_registry_fixtures::biome_id(&registry, biome).unwrap(),
     });
     let biomes = ColumnBiomes::new(Some(&source), None, None).unwrap();
-    let ctx = FillContext {
+    let decoration = crate::fill_contexts::feature_decoration(&terrain, Some(Arc::new(program)));
+    let ctx = DimensionContext {
         terrain: TerrainContext {
             blocks: blocks().0.clone(),
             biome: Some(source),
@@ -135,8 +136,7 @@ pub fn dimension_with(
             y_sections: y_sections.clone(),
         },
         structures: None,
-        world: Some(Arc::clone(crate::fill_contexts::world_states())),
-        features: Some(Arc::new(program)),
+        decoration,
     };
     (ctx, y_sections)
 }

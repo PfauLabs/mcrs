@@ -18,8 +18,8 @@ use mcrs_minecraft_registry_fixtures::corpus;
 use mcrs_minecraft_registry_fixtures::corpus_state_of;
 use mcrs_minecraft_worldgen_corpus_fixtures::support::build_settings_router;
 use mcrs_minecraft_worldgen_corpus_fixtures::support::carvers_of;
-use mcrs_minecraft_worldgen_generator::stages::FillContext;
 use mcrs_minecraft_worldgen_generator_fixtures::column_plans::plan_alone;
+use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::DimensionContext;
 use mcrs_minecraft_worldgen_generator_fixtures::surface::fill_context;
 use mcrs_minecraft_worldgen_seed_map::extent;
 use mcrs_minecraft_worldgen_terrain::GenerationPlanner;
@@ -189,7 +189,7 @@ fn biome_registry(dimension: Dimension) -> Registries {
     mcrs_minecraft_registry_fixtures::biome_registry(&names).unwrap()
 }
 
-fn carving_context(dimension: Dimension, seed: u64) -> FillContext {
+fn carving_context(dimension: Dimension, seed: u64) -> DimensionContext {
     let registry = biome_registry(dimension);
     let (terrain, material) = mcrs_minecraft_worldgen_corpus_fixtures::support::material_router(
         dimension.settings(),
@@ -225,7 +225,11 @@ fn block_key(keys: &mut HashMap<u16, u64>, state: VoxelId) -> u64 {
     })
 }
 
-fn column_digest(context: &FillContext, column: (i32, i32), keys: &mut HashMap<u16, u64>) -> u64 {
+fn column_digest(
+    context: &DimensionContext,
+    column: (i32, i32),
+    keys: &mut HashMap<u16, u64>,
+) -> u64 {
     let mut scratch = TerrainScratch::default();
     let mut cells = AquiferCells::default();
     let col = ColumnPos::new(column.0, column.1);

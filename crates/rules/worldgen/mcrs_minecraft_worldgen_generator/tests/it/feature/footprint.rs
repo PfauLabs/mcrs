@@ -13,13 +13,13 @@ use mcrs_minecraft_registry_fixtures::corpus_state_of;
 use mcrs_minecraft_worldgen_corpus_fixtures::beta_surface::build_beta_biome_source;
 use mcrs_minecraft_worldgen_corpus_fixtures::support::build_beta_router;
 use mcrs_minecraft_worldgen_generator::feature_program::FeatureProgram;
-use mcrs_minecraft_worldgen_generator::stages::ColumnRegion;
 use mcrs_minecraft_worldgen_generator_fixtures::feature_programs::beta_populate_program;
 use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::bare_fill_context;
 use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::flat_snapshot;
 use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::region_of;
 use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::world_states;
 use mcrs_minecraft_worldgen_staging::ColumnBlocks;
+use mcrs_minecraft_worldgen_staging::ColumnRegion;
 use mcrs_minecraft_worldgen_staging::RegionSnapshots;
 
 const CENTRE: ColumnPos = ColumnPos { x: 0, z: 0 };
@@ -46,12 +46,14 @@ fn a_write_past_the_ring_is_a_debug_assertion() {
     let ctx = bare_fill_context(build_beta_router().unwrap());
     let mut cubes = mcrs_minecraft_worldgen_staging::RingCubes::default();
     let program = idle_program();
+    let inputs = ctx.terrain.region_inputs();
+    let decoration = ctx.with_program(Arc::new(program));
     let mut region = ColumnRegion::new(
         &snapshots,
         &mut blocks,
-        &ctx,
-        &program,
+        &inputs,
         world_states(),
+        &decoration,
         &mut cubes,
     );
     region.set(BlockPos::new(32, 8, 0), VoxelId::default());
@@ -66,12 +68,14 @@ fn a_read_past_the_ring_is_a_debug_assertion() {
     let ctx = bare_fill_context(build_beta_router().unwrap());
     let mut cubes = mcrs_minecraft_worldgen_staging::RingCubes::default();
     let program = idle_program();
+    let inputs = ctx.terrain.region_inputs();
+    let decoration = ctx.with_program(Arc::new(program));
     let region = ColumnRegion::new(
         &snapshots,
         &mut blocks,
-        &ctx,
-        &program,
+        &inputs,
         world_states(),
+        &decoration,
         &mut cubes,
     );
     let _ = region.get(BlockPos::new(0, 8, -17));
@@ -84,12 +88,14 @@ fn the_region_grants_its_corners_and_refuses_one_block_past_them() {
     let ctx = bare_fill_context(build_beta_router().unwrap());
     let mut cubes = mcrs_minecraft_worldgen_staging::RingCubes::default();
     let program = idle_program();
+    let inputs = ctx.terrain.region_inputs();
+    let decoration = ctx.with_program(Arc::new(program));
     let mut region = ColumnRegion::new(
         &snapshots,
         &mut blocks,
-        &ctx,
-        &program,
+        &inputs,
         world_states(),
+        &decoration,
         &mut cubes,
     );
     let state = corpus().default_state("minecraft:stone").unwrap();
@@ -160,12 +166,14 @@ fn a_rewrite_answers_the_earlier_write() {
     let ctx = bare_fill_context(build_beta_router().unwrap());
     let mut cubes = mcrs_minecraft_worldgen_staging::RingCubes::default();
     let program = idle_program();
+    let inputs = ctx.terrain.region_inputs();
+    let decoration = ctx.with_program(Arc::new(program));
     let mut region = ColumnRegion::new(
         &snapshots,
         &mut blocks,
-        &ctx,
-        &program,
+        &inputs,
         world_states(),
+        &decoration,
         &mut cubes,
     );
     let (first, second) = (
@@ -193,12 +201,14 @@ fn a_tick_goes_to_the_column_it_falls_in() {
     let ctx = bare_fill_context(build_beta_router().unwrap());
     let mut cubes = mcrs_minecraft_worldgen_staging::RingCubes::default();
     let program = idle_program();
+    let inputs = ctx.terrain.region_inputs();
+    let decoration = ctx.with_program(Arc::new(program));
     let mut region = ColumnRegion::new(
         &snapshots,
         &mut blocks,
-        &ctx,
-        &program,
+        &inputs,
         world_states(),
+        &decoration,
         &mut cubes,
     );
     let tick = |pos| PendingTick::Fluid {

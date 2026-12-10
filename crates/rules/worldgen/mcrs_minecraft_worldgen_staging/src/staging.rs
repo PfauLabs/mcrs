@@ -5,7 +5,7 @@ use std::sync::Arc;
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
 use mcrs_minecraft_chunk::{ColumnHeights, VoxelId};
 use mcrs_minecraft_scheduled_tick::PendingTick;
-use mcrs_minecraft_worldgen_feature::placer::GenerationKinds;
+use mcrs_minecraft_worldgen_feature::placer::{GenerationKinds, StateMask};
 use mcrs_minecraft_worldgen_template_place::GeneratedEntity;
 use mcrs_voxel::ColumnPos;
 use rustc_hash::FxHashMap;
@@ -13,8 +13,11 @@ use rustc_hash::FxHashMap;
 use mcrs_minecraft_chunk::palette::{BiomePalette, BlockPalette};
 
 pub type SectionData = (BlockPalette, BiomePalette);
-use crate::ColumnSource;
-use mcrs_minecraft_heightmap::ColumnHeightmapSet;
+use crate::{ColumnBlocks, ColumnSource};
+use mcrs_minecraft_heightmap::{
+    ColumnHeightmapSet, HeightmapPredicates, build_column_heightmaps, rebuild_column_heightmaps,
+};
+use tracing::info_span;
 
 #[derive(Debug, Clone)]
 pub struct TerrainHeightmaps {
@@ -149,7 +152,7 @@ impl FilledSnapshot {
 pub type RegionSnapshots = [Arc<FilledSnapshot>; 9];
 
 #[inline]
-pub fn region_slot(center: ColumnPos, col: ColumnPos) -> Option<usize> {
+pub(crate) fn region_slot(center: ColumnPos, col: ColumnPos) -> Option<usize> {
     let dx = col.x - center.x;
     let dz = col.z - center.z;
     if !(-1..=1).contains(&dx) || !(-1..=1).contains(&dz) {
@@ -372,6 +375,100 @@ impl StagingStore {
     pub fn is_empty(&self) -> bool {
         self.columns.is_empty()
     }
+}
+
+pub fn merge_column(
+    mut merged: FilledSnapshot,
+    deltas: &[Arc<ColumnDelta>],
+    predicates: &HeightmapPredicates,
+    has_block_entity: Option<&StateMask>,
+) -> FilledSnapshot {
+    let _span = info_span!("world::column_merge").entered();
+    let block_entities = std::mem::take(&mut merged.block_entities);
+    merged
+        .ticks
+        .extend(deltas.iter().flat_map(|delta| delta.ticks.iter()).copied());
+    let mut touched = [false; SectionPos::AREA];
+    let mut any_touched = false;
+    for &(cell, state) in deltas.iter().flat_map(|delta| &delta.writes) {
+        let (slot, index) = (
+            cell as usize / ColumnBlocks::SECTION_VOLUME,
+            cell as usize % ColumnBlocks::SECTION_VOLUME,
+        );
+        if let Some(Some((blocks, _))) = merged.sections.get_mut(slot) {
+            let local = LocalPos::from_index(index);
+
+            blocks.0.set(
+                local.x() as usize,
+                local.y() as usize,
+                local.z() as usize,
+                state,
+            );
+            if let Some(column) =
+                touched.get_mut(local.z() as usize * SectionPos::SIZE + local.x() as usize)
+            {
+                *column = true;
+            }
+            any_touched = true;
+        }
+    }
+    if any_touched {
+        match &mut merged.maps {
+            Some(maps) => rebuild_column_heightmaps(
+                maps,
+                &merged.sections,
+                &merged.y_sections,
+                predicates,
+                &touched,
+            ),
+            None => {
+                merged.maps =
+                    build_column_heightmaps(&merged.sections, &merged.y_sections, predicates);
+            }
+        }
+    }
+    merged.block_entities = settle_block_entities(
+        block_entities
+            .iter()
+            .chain(deltas.iter().flat_map(|delta| delta.block_entities.iter())),
+        &merged,
+        has_block_entity,
+    );
+    merged.entities.extend(
+        deltas
+            .iter()
+            .flat_map(|delta| delta.entities.iter())
+            .cloned(),
+    );
+    merged
+}
+
+fn settle_block_entities<'a>(
+    entities: impl Iterator<Item = &'a GeneratedBlockEntity>,
+    merged: &FilledSnapshot,
+    has_block_entity: Option<&StateMask>,
+) -> Vec<GeneratedBlockEntity> {
+    let mut settled: Vec<GeneratedBlockEntity> = Vec::new();
+    for entity in entities {
+        match settled
+            .iter_mut()
+            .find(|held| held.position() == entity.position())
+        {
+            Some(held) => *held = entity.clone(),
+            None => settled.push(entity.clone()),
+        }
+    }
+    if let Some(mask) = has_block_entity {
+        settled.retain(|entity| {
+            let at = entity.position();
+            let local = LocalPos::from(at);
+            merged
+                .slot(at.y)
+                .and_then(|slot| merged.sections.get(slot)?.as_ref())
+                .is_some_and(|(blocks, _)| mask.contains(blocks.0.get_local(local).0 as usize))
+        });
+    }
+    settled
 }
 
 #[cfg(test)]

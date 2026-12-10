@@ -16,4 +16,9 @@ impl SeedMap {
     pub fn index(&self) -> &StructureIndex {
         &self.index
     }
+
+    #[must_use]
+    pub fn shared(&self) -> Arc<StructureIndex> {
+        Arc::clone(&self.index)
+    }
 }

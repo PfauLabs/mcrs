@@ -27,7 +27,7 @@ sources:
   - crates/vanilla/command/mcrs_minecraft_vanilla_command/src/execute.rs
   - crates/vanilla/command/mcrs_minecraft_vanilla_command/src/gamemode.rs
   - crates/vanilla/command/mcrs_minecraft_vanilla_command/src/teleport.rs
-  - crates/vanilla/world/mcrs_minecraft_vanilla_worldgen/src/locate.rs
+  - crates/vanilla/world/mcrs_minecraft_vanilla_worldgen_noise/src/locate.rs
   - crates/vanilla/command/mcrs_minecraft_vanilla_command/src/summon.rs
   - crates/vanilla/command/mcrs_minecraft_vanilla_command/src/data.rs
   - crates/vanilla/server/mcrs_minecraft_vanilla_server_state/src/time.rs
@@ -77,7 +77,7 @@ import Media from '~/components/Media.astro';
 
 import { Aside } from '@astrojs/starlight/components';
 
-This page lists the commands that the server registers today, their permission levels and their specifications. The server registers {fact('root_commands')} root commands, or 23 names including the alias `tp`. `VanillaCommandsPlugin` in `crates/vanilla/command/mcrs_minecraft_vanilla_command` registers most of them. `LocateCommandPlugin` in `crates/vanilla/world/mcrs_minecraft_vanilla_worldgen` registers `locate`. `ServerStateCommandsPlugin` in `crates/vanilla/server/mcrs_minecraft_vanilla_server_state` registers the commands of the server-wide state. `AccessCommandsPlugin` in `crates/vanilla/server/mcrs_minecraft_vanilla_access` registers the commands of the access lists. The server binary adds it, and the local server of the client does not, so the local server has no `ban`, `pardon`, `banlist`, `op`, `deop` and `whitelist`. The list was checked against both registration files and each command's permission calls on commit `1cf84286c`. Commands absent from the list, such as `setblock`, `give`, `say` and `stop`, are not registered.
+This page lists the commands that the server registers today, their permission levels and their specifications. The server registers {fact('root_commands')} root commands, or 23 names including the alias `tp`. `VanillaCommandsPlugin` in `crates/vanilla/command/mcrs_minecraft_vanilla_command` registers most of them. `LocateCommandPlugin` in `crates/vanilla/world/mcrs_minecraft_vanilla_worldgen_noise` registers `locate`. `ServerStateCommandsPlugin` in `crates/vanilla/server/mcrs_minecraft_vanilla_server_state` registers the commands of the server-wide state. `AccessCommandsPlugin` in `crates/vanilla/server/mcrs_minecraft_vanilla_access` registers the commands of the access lists. The server binary adds it, and the local server of the client does not, so the local server has no `ban`, `pardon`, `banlist`, `op`, `deop` and `whitelist`. The list was checked against both registration files and each command's permission calls on commit `1cf84286c`. Commands absent from the list, such as `setblock`, `give`, `say` and `stop`, are not registered.
 
 <Aside type="caution" title="WIP">
 This table is maintained by hand. The Java client already receives a command tree filtered by its permission level, and a change of operator level sends a new tree.[^285] A Bedrock command dialect is planned.[^667]

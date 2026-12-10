@@ -40,10 +40,9 @@ use mcrs_minecraft_vanilla_server_state::{ServerStateCommandsPlugin, ServerState
 pub use falling_blocks::VanillaFallingBlockPlugin;
 pub use generator_order::GeneratorOrderPlugin;
 pub use item_entities::VanillaItemEntityPlugin;
-use mcrs_minecraft_vanilla_worldgen::{
-    LocateCommandPlugin, WorldGenPlugin, WorldgenRegistriesPlugin,
-};
+use mcrs_minecraft_vanilla_worldgen::{WorldGenPlugin, WorldgenRegistriesPlugin};
 use mcrs_minecraft_vanilla_worldgen_flat::FlatWorldgenPlugin;
+use mcrs_minecraft_vanilla_worldgen_noise::LocateCommandPlugin;
 pub use vanilla_blocks::{VanillaBlockDrops, VanillaBlocksPlugin};
 pub use vanilla_death_drops::VanillaDeathDropsPlugin;
 pub use vanilla_death_messages::VanillaDeathMessagesPlugin;

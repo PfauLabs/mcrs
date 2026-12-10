@@ -9,12 +9,12 @@
     expect(clippy::disallowed_types, reason = "test input is written as JSON")
 )]
 
-pub mod dimension_plan;
+mod dimension_plan;
 mod generation_scratch;
 pub mod plan_error;
 pub mod world_tables;
 pub mod world_tables_error;
-pub use generation_scratch::{DecorationScratch, GenerationScratch};
+pub use generation_scratch::DecorationScratch;
 mod generate_area;
 pub mod template_names;
 pub use generate_area::generate_area;

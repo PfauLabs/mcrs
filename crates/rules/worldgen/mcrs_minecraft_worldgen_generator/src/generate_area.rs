@@ -6,14 +6,19 @@ use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
 use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_voxel::ColumnPos;
 
-use crate::GenerationScratch;
-use crate::stages::{FillContext, merge_column, run_region};
-use mcrs_minecraft_worldgen_staging::{FilledSnapshot, StagingStore};
-use mcrs_minecraft_worldgen_terrain::{ColumnPlan, GenerationPlanner, TerrainScratch, fill_pooled};
+use mcrs_minecraft_worldgen_seed_map::StructureIndex;
+use mcrs_minecraft_worldgen_staging::{
+    Decoration, FilledSnapshot, RegionScratch, StagingStore, merge_column, run_region,
+};
+use mcrs_minecraft_worldgen_terrain::{
+    ColumnPlan, GenerationPlanner, TerrainContext, TerrainScratch, fill_pooled,
+};
 
 #[must_use]
-pub fn generate_area(
-    ctx: &FillContext,
+pub fn generate_area<D: Decoration>(
+    terrain: &TerrainContext,
+    index: Option<&StructureIndex>,
+    decoration: &D,
     min: ColumnPos,
     max: ColumnPos,
 ) -> BTreeMap<ColumnPos, FilledSnapshot> {
@@ -21,13 +26,14 @@ pub fn generate_area(
         return BTreeMap::new();
     }
     let mut store = StagingStore::default();
-    let rungs = ctx.rungs();
+    let rungs = decoration.rung_count();
+    let region_inputs = terrain.region_inputs();
     let mut fill_scratch = TerrainScratch::default();
-    let mut scratch = GenerationScratch::default();
+    let mut scratch = RegionScratch::<D::Scratch>::default();
     let mut cells = AquiferCells::default();
     let mut planner = GenerationPlanner::default();
     let mut ws = Workspace::new();
-    let inputs = ctx.terrain.plan_inputs(ctx.structures.as_deref());
+    let inputs = terrain.plan_inputs(index);
     for col in Bounds::around(min, max, halo(rungs)).columns() {
         let plan = match &inputs {
             Some(inputs) => planner.plan_now(inputs, col, &mut ws),
@@ -37,8 +43,8 @@ pub fn generate_area(
             continue;
         };
         if let Some(snapshot) = fill_pooled(
-            &ctx.terrain,
-            ctx.structures.as_deref(),
+            terrain,
+            index,
             col,
             plan,
             None,
@@ -55,13 +61,20 @@ pub fn generate_area(
             let Some(region) = store.region(col, rung) else {
                 continue;
             };
-            let starts = match (&inputs, ctx.structure_steps(rung)) {
+            let starts = match (&inputs, decoration.structure_steps(rung)) {
                 (Some(inputs), Some(steps)) => planner
                     .starts_now(inputs, col, &steps, &mut ws)
                     .unwrap_or_default(),
                 _ => Vec::new(),
             };
-            for (target, delta) in run_region(ctx, &region, rung, &starts, &mut scratch) {
+            for (target, delta) in run_region(
+                &region_inputs,
+                decoration,
+                &region,
+                rung,
+                &starts,
+                &mut scratch,
+            ) {
                 store.push_delta(col, rung, target, delta);
             }
         }
@@ -74,8 +87,10 @@ pub fn generate_area(
             let merged = merge_column(
                 Arc::unwrap_or_clone(base),
                 &deltas,
-                &ctx.terrain.predicates,
-                ctx.world.as_deref().map(|world| &world.has_block_entity),
+                &terrain.predicates,
+                decoration
+                    .world_states()
+                    .map(|world| &world.has_block_entity),
             );
             store.insert_staged(col, rung, Arc::new(merged));
         }

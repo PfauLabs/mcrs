@@ -11,7 +11,7 @@ use mcrs_minecraft_worldgen_feature::proto::PlacedFeature;
 use mcrs_voxel::ColumnPos;
 
 use mcrs_minecraft_worldgen_generator::features::FeatureTables;
-use mcrs_minecraft_worldgen_staging::FilledSnapshot;
+use mcrs_minecraft_worldgen_staging::{Decoration, FilledSnapshot};
 
 use mcrs_minecraft_registry_fixtures::blocks;
 use mcrs_minecraft_registry_fixtures::corpus_state_of;
@@ -120,12 +120,18 @@ fn a_plant_never_grows_on_a_lake_a_neighbour_dug() {
         SEED,
     );
     assert_eq!(
-        ctx.rungs(),
+        ctx.decoration.rung_count(),
         2,
         "the lakes step and the vegetal step are cut into rungs of their own"
     );
 
-    let region = generate_area(&ctx, ColumnPos::new(-1, -1), ColumnPos::new(1, 1));
+    let region = generate_area(
+        &ctx.terrain,
+        ctx.structures.as_deref(),
+        &ctx.decoration,
+        ColumnPos::new(-1, -1),
+        ColumnPos::new(1, 1),
+    );
     let lava = state_of("minecraft:lava");
     let plant = state_of("minecraft:dead_bush");
 

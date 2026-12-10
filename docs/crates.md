@@ -465,8 +465,9 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_vanilla_respawn`: Vanilla respawn of a dead player on its request, at the respawn position of the vanilla rules
 - `mcrs_minecraft_vanilla_server_state`: The vanilla rules of the server-wide state: the rule advance_time, the count of the clear weather and the sprint report, and the commands time, gamerule, weather, tick and list
 - `mcrs_minecraft_vanilla_swing`: Vanilla arm swings in the dimension worlds: punch, stab, and attack_animation item components
-- `mcrs_minecraft_vanilla_worldgen`: World generation wired into the dimension worlds: the routers, carvers, features and structures of each dimension, and the column scheduler that generates or reads its columns, and the locate command
+- `mcrs_minecraft_vanilla_worldgen`: The vanilla world generation plugins: the worldgen registries and template assets, the feature decoration of the noise generator and the rebuild of saved monuments
 - `mcrs_minecraft_vanilla_worldgen_flat`: The plugin that generates the columns of each flat dimension
+- `mcrs_minecraft_vanilla_worldgen_noise`: The noise chunk generator wired into the dimension worlds: the plans of each dimension, the column scheduler, the structure index and the locate command
 
 ### Other
 

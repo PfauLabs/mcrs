@@ -8,9 +8,9 @@ use mcrs_voxel::ColumnPos;
 use mcrs_minecraft_registry_fixtures::block_tags;
 use mcrs_minecraft_registry_fixtures::blocks;
 use mcrs_minecraft_worldgen_generator::generate_area;
-use mcrs_minecraft_worldgen_generator::stages::FillContext;
 use mcrs_minecraft_worldgen_generator_fixtures::feature_programs::build_program;
 use mcrs_minecraft_worldgen_generator_fixtures::feature_programs::corpus_features;
+use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::DimensionContext;
 use mcrs_minecraft_worldgen_generator_fixtures::trees::tree_tables;
 use mcrs_minecraft_worldgen_seed_map::EndBiomes;
 use mcrs_minecraft_worldgen_terrain::ModernCarverBlockIds;
@@ -46,7 +46,11 @@ fn the_end_spikes_stand_around_the_origin() {
     let tables = tree_tables("minecraft:the_end", "minecraft:end_spike");
     let program = build_program(&tables, corpus_features(), &registry, seed as i64);
     let source = BiomeSource::TheEnd;
-    let ctx = FillContext {
+    let decoration = mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::feature_decoration(
+        &terrain,
+        Some(Arc::new(program)),
+    );
+    let ctx = DimensionContext {
         terrain: TerrainContext {
             blocks: blocks().0.clone(),
             biome: Some(Arc::new(source.clone())),
@@ -72,10 +76,7 @@ fn the_end_spikes_stand_around_the_origin() {
             y_sections,
         },
         structures: None,
-        world: Some(Arc::clone(
-            mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::world_states(),
-        )),
-        features: Some(Arc::new(program)),
+        decoration,
     };
     let obsidian = VoxelId::from(
         blocks()
@@ -85,7 +86,13 @@ fn the_end_spikes_stand_around_the_origin() {
             .number(),
     );
 
-    let region = generate_area(&ctx, ColumnPos::new(-3, -3), ColumnPos::new(2, 2));
+    let region = generate_area(
+        &ctx.terrain,
+        ctx.structures.as_deref(),
+        &ctx.decoration,
+        ColumnPos::new(-3, -3),
+        ColumnPos::new(2, 2),
+    );
 
     let holds_obsidian = region.values().any(|column| {
         column.sections.iter().flatten().any(|(palette, _)| {

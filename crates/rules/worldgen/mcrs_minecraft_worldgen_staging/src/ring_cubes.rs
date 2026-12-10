@@ -53,7 +53,7 @@ pub struct RingCubes {
 }
 
 impl RingCubes {
-    pub fn begin(&mut self, sections: usize) {
+    pub(crate) fn begin(&mut self, sections: usize) {
         for table in &mut self.tables {
             for entry in table.iter_mut() {
                 if let Some(mut cube) = entry.take() {
@@ -66,12 +66,12 @@ impl RingCubes {
     }
 
     #[inline]
-    pub fn get(&self, slot: usize, section: usize, index: usize) -> Option<VoxelId> {
+    pub(crate) fn get(&self, slot: usize, section: usize, index: usize) -> Option<VoxelId> {
         self.tables.get(slot)?.get(section)?.as_ref()?.get(index)
     }
 
     #[inline]
-    pub fn replace(
+    pub(crate) fn replace(
         &mut self,
         slot: usize,
         section: usize,
@@ -85,7 +85,7 @@ impl RingCubes {
         entry.as_mut()?.replace(index, value)
     }
 
-    pub fn drain_writes(&mut self, slot: usize) -> Vec<(u32, VoxelId)> {
+    pub(crate) fn drain_writes(&mut self, slot: usize) -> Vec<(u32, VoxelId)> {
         let Some(table) = self.tables.get_mut(slot) else {
             return Vec::new();
         };

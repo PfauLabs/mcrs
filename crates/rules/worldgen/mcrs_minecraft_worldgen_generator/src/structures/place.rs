@@ -11,7 +11,6 @@ use mcrs_voxel::{BlockPos, BoundingBox, ColumnPos, SectionPos};
 
 use crate::feature_program::{CompiledElement, CompiledStructure, FeatureProgram};
 use crate::generator::{Run, decoration_seed};
-use mcrs_minecraft_worldgen_seed_map::StructureIndex;
 use mcrs_minecraft_worldgen_structure::PieceBox;
 use mcrs_minecraft_worldgen_structure::frozen::{
     ElementId, FrozenStructure, FrozenStructures, StructureKind,
@@ -54,7 +53,7 @@ pub fn column_clip(col: ColumnPos, y_sections: &[i32]) -> BoundingBox {
     )
 )]
 pub fn place_structures<W: WorldGenVolume>(
-    index: &StructureIndex,
+    frozen: &FrozenStructures,
     program: &FeatureProgram,
     run: &mut Run,
     region: &mut W,
@@ -63,7 +62,6 @@ pub fn place_structures<W: WorldGenVolume>(
     clip: BoundingBox,
     decoration_seed: i64,
 ) {
-    let frozen = index.frozen();
     for group in starts.chunk_by(same_structure) {
         let Some((_, first)) = group.first() else {
             continue;

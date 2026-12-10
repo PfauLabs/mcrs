@@ -7,10 +7,9 @@ use mcrs_minecraft_engine_columns::{GenerationAnswer, GenerationOutcome, Generat
 use mcrs_minecraft_engine_generation::stored_column;
 use mcrs_minecraft_engine_section::section_states;
 use mcrs_minecraft_engine_session::{ChunkTrackingView, min_column_distance};
-use mcrs_minecraft_worldgen_generator::GenerationScratch;
-use mcrs_minecraft_worldgen_generator::stages::FillContext;
 use mcrs_minecraft_worldgen_staging::ColumnSource;
 use mcrs_minecraft_worldgen_staging::{ColumnDelta, FilledSnapshot, Stage, StagingStore};
+use mcrs_minecraft_worldgen_staging::{Decoration, RegionScratch};
 use mcrs_minecraft_worldgen_terrain::ColumnSpan;
 use mcrs_minecraft_worldgen_terrain::TerrainScratch;
 use mcrs_minecraft_worldgen_terrain::{GenerationPlanner, PlanResult, PlanTicket};
@@ -24,6 +23,7 @@ use std::sync::Arc;
 use tracing::{error, trace, warn};
 
 use crate::generated_ticks;
+use crate::generation_input::NoiseContext;
 
 #[derive(Ord, PartialOrd, Eq, PartialEq, Clone, Copy, Debug)]
 pub(crate) struct ColumnKey {
@@ -43,14 +43,14 @@ pub(crate) enum StageResult {
     Merged(usize, Box<FilledSnapshot>),
 }
 
-pub(crate) struct StageOutput {
+pub(crate) struct StageOutput<D: Decoration> {
     pub(crate) result: StageResult,
-    pub(crate) scratch: Option<StageScratch>,
+    pub(crate) scratch: Option<StageScratch<D>>,
 }
 
-pub(crate) enum StageScratch {
+pub(crate) enum StageScratch<D: Decoration> {
     Fill(TerrainScratch),
-    Run(GenerationScratch),
+    Run(RegionScratch<D::Scratch>),
 }
 
 #[derive(Clone, Debug)]
@@ -79,8 +79,8 @@ impl Default for SchedulerConfig {
     }
 }
 
-pub(crate) struct GenerationStage {
-    pub(crate) ctx: Option<FillContext>,
+pub(crate) struct GenerationStage<D: Decoration> {
+    pub(crate) ctx: Option<NoiseContext<D>>,
     rows: Range<i32>,
     pub(crate) priority_index: FxHashMap<ColumnPos, ColumnKey>,
     pinned: FxHashSet<ColumnPos>,
@@ -98,14 +98,14 @@ pub(crate) struct GenerationStage {
     pub(crate) store: StagingStore,
     pub(crate) config: SchedulerConfig,
     pub(crate) fill_scratches: Vec<TerrainScratch>,
-    pub(crate) run_scratches: Vec<GenerationScratch>,
+    pub(crate) run_scratches: Vec<RegionScratch<D::Scratch>>,
     pub(crate) planner: GenerationPlanner,
     pub(crate) parked: Vec<ColumnPos>,
     pub(crate) prefetch: Vec<ColumnKey>,
     pub(crate) pool: TaskPool,
 }
 
-impl GenerationStage {
+impl<D: Decoration> GenerationStage<D> {
     pub(crate) fn new(config: SchedulerConfig, rows: Range<i32>) -> Self {
         let pool = TaskPoolBuilder::new()
             .thread_name("ChunkGen".to_string())
@@ -143,7 +143,9 @@ impl GenerationStage {
     }
 
     pub(crate) fn rungs(&self) -> usize {
-        self.ctx.as_ref().map_or(1, FillContext::rungs)
+        self.ctx
+            .as_ref()
+            .map_or(1, |ctx| ctx.decoration.rung_count())
     }
 
     pub(crate) fn fill_reach(&self) -> i32 {
@@ -304,7 +306,7 @@ impl GenerationStage {
         }
     }
 
-    pub(crate) fn finish_stage(&mut self, mut outcome: TaskOutcome<StageOutput>) {
+    pub(crate) fn finish_stage(&mut self, mut outcome: TaskOutcome<StageOutput<D>>) {
         if let TaskOutcome::Finished { output, .. } = &mut outcome
             && let Some(scratch) = output.scratch.take()
         {
@@ -570,8 +572,8 @@ impl GenerationStage {
     }
 }
 
-fn structures_for(
-    ctx: &FillContext,
+fn structures_for<D: Decoration>(
+    ctx: &NoiseContext<D>,
     planner: &GenerationPlanner,
     column: ColumnPos,
 ) -> ChunkStructures {

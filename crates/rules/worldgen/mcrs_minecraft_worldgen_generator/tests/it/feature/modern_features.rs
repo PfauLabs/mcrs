@@ -13,9 +13,9 @@ use mcrs_voxel::ColumnPos;
 
 use mcrs_minecraft_worldgen_generator::feature_program::FeatureProgram;
 use mcrs_minecraft_worldgen_generator::features::FeatureTables;
-use mcrs_minecraft_worldgen_generator::stages::{ColumnRegion, FillContext};
 use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 use mcrs_minecraft_worldgen_staging::RegionSnapshots;
+use mcrs_minecraft_worldgen_staging::{ColumnRegion, Decoration};
 use mcrs_minecraft_worldgen_terrain::dimension_y_sections;
 
 use mcrs_minecraft_block_key::fluid_keys::Fluid;
@@ -115,26 +115,22 @@ fn run_tables(tables: FeatureTables, center: ColumnPos) -> Vec<(ColumnPos, Vec<(
     let y_sections = dimension_y_sections(&terrain.router, -64, 24);
     let registry = biome_registry(&[BIOME]).unwrap();
     let program = Arc::new(program_of(&tables, &registry));
-    let ctx = FillContext {
-        features: Some(Arc::clone(&program)),
-        world: Some(Arc::clone(
-            mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::world_states(),
-        )),
-        ..bare_fill_context(terrain)
-    };
+    let ctx = bare_fill_context(terrain);
+    let decoration = ctx.with_program(Arc::clone(&program));
 
     let snapshots = region(center, &y_sections);
     let mut column = ColumnBlocks::from_sections(&snapshots[4].sections, &y_sections);
     let mut cubes = mcrs_minecraft_worldgen_staging::RingCubes::default();
+    let inputs = ctx.terrain.region_inputs();
     let mut region = ColumnRegion::new(
         &snapshots,
         &mut column,
-        &ctx,
-        &program,
+        &inputs,
         mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::world_states(),
+        &decoration,
         &mut cubes,
     );
-    region.run(0, &[], &mut DecorationScratch::default());
+    decoration.run(&mut region, 0, &[], &mut DecorationScratch::default());
     region
         .finish()
         .into_iter()

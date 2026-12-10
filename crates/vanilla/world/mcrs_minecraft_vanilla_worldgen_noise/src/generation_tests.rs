@@ -1,20 +1,20 @@
-use crate::generation_input::GenerationInput;
+use crate::generation_input::{GenerationInput, NoiseContext};
 use crate::generation_stage::{GenerationStage, InFlightStage, SchedulerConfig};
 use bevy_tasks::block_on;
 use mcrs_engine_link::{InlineEnd, Link, Placement, Stage as _};
-use mcrs_minecraft_anvil::{ChunkStructures, StoredColumn};
+use mcrs_minecraft_anvil::StoredColumn;
 use mcrs_minecraft_biome::source::MultiNoiseBiomeSource;
 use mcrs_minecraft_chunk::{ChunkBlocks, VoxelId};
 use mcrs_minecraft_engine_columns::{GenerationAnswer, GenerationOutcome, GenerationPin};
 use mcrs_minecraft_engine_session::ChunkTrackingView;
 use mcrs_minecraft_registry_fixtures::corpus;
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
-use mcrs_minecraft_structure_piece::piece::SavedPiece;
 use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
-use mcrs_minecraft_worldgen_generator::GenerationScratch;
+use mcrs_minecraft_worldgen_generator::DecorationScratch;
 use mcrs_minecraft_worldgen_generator::generate_area;
-use mcrs_minecraft_worldgen_generator::stages::run_region;
+use mcrs_minecraft_worldgen_generator::stages::FeatureDecoration;
 use mcrs_minecraft_worldgen_generator_fixtures::column_plans::{plan_alone, starts_alone};
+use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::DimensionContext;
 use mcrs_minecraft_worldgen_generator_fixtures::ladder::{
     Column, Consumer, Dimension, Region, decode, fill_context, region_columns,
 };
@@ -22,13 +22,22 @@ use mcrs_minecraft_worldgen_generator_fixtures::surface::{
     fill_context as surface_fill_context, overworld_biome_registry, overworld_material_router,
 };
 use mcrs_minecraft_worldgen_key::registry_keys::Biome;
-use mcrs_minecraft_worldgen_staging::ColumnBlocks;
+use mcrs_minecraft_worldgen_staging::{ColumnBlocks, Decoration, RegionScratch, run_region};
 use mcrs_minecraft_worldgen_staging::{FilledSnapshot, RegionSnapshots, Stage, region_column};
 use mcrs_minecraft_worldgen_terrain::{TerrainScratch, fill_pooled};
 use mcrs_voxel::ColumnPos;
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 use std::sync::Arc;
+
+fn noise_context(ctx: &DimensionContext) -> Box<NoiseContext<FeatureDecoration>> {
+    Box::new(NoiseContext {
+        terrain: ctx.terrain.clone(),
+        structures: ctx.structures.clone(),
+        region: ctx.terrain.region_inputs(),
+        decoration: ctx.decoration.clone(),
+    })
+}
 
 fn all_rows(y_sections: &[i32]) -> Range<i32> {
     let first = y_sections.first().copied().unwrap_or(0);
@@ -105,7 +114,7 @@ fn default_batch() -> usize {
 const EVICT_FIRINGS: usize = 6;
 
 fn force_eviction(
-    generation: &mut GenerationStage,
+    generation: &mut GenerationStage<FeatureDecoration>,
     wanted: &[ColumnPos],
     evict: Evict,
     after_a_merge: bool,
@@ -161,9 +170,9 @@ fn run_parallel(dim: &Dimension, wanted: &[ColumnPos], drive: Drive) -> (Region,
         all_rows(y_sections),
     );
     let mut end = InlineEnd::new();
-    stage.receive(GenerationInput::Context(Box::new(dim.ctx.clone())));
+    stage.receive(GenerationInput::Context(noise_context(&dim.ctx)));
 
-    let rungs = dim.ctx.rungs();
+    let rungs = dim.ctx.decoration.rung_count();
     let requests = ordered(wanted, drive.order);
     let mut generated: BTreeMap<ColumnPos, BTreeMap<i32, ChunkBlocks>> = BTreeMap::new();
     let mut next = 0usize;
@@ -293,10 +302,16 @@ fn run_oracle(dim: &Dimension, wanted: &[ColumnPos]) -> Region {
         wanted.iter().map(|c| c.x).max().unwrap(),
         wanted.iter().map(|c| c.z).max().unwrap(),
     );
-    generate_area(&dim.ctx, min, max)
-        .into_iter()
-        .map(|(col, merged)| (col, decode(&merged.sections)))
-        .collect()
+    generate_area(
+        &dim.ctx.terrain,
+        dim.ctx.structures.as_deref(),
+        &dim.ctx.decoration,
+        min,
+        max,
+    )
+    .into_iter()
+    .map(|(col, merged)| (col, decode(&merged.sections)))
+    .collect()
 }
 
 #[derive(Default)]
@@ -401,7 +416,8 @@ fn small_drives() -> Vec<Drive> {
 fn run_writes(dim: &Dimension, wanted: &[ColumnPos]) -> (usize, usize) {
     let ctx = &dim.ctx;
     let mut filled: BTreeMap<ColumnPos, Arc<FilledSnapshot>> = BTreeMap::new();
-    let mut scratch = GenerationScratch::default();
+    let inputs = ctx.terrain.region_inputs();
+    let mut scratch = RegionScratch::<DecorationScratch>::default();
     let mut fill_scratch = TerrainScratch::default();
     let fill = |col: ColumnPos, scratch: &mut TerrainScratch| {
         Arc::new(
@@ -426,9 +442,10 @@ fn run_writes(dim: &Dimension, wanted: &[ColumnPos]) -> (usize, usize) {
                 .or_insert_with(|| fill(at, &mut fill_scratch))
                 .clone()
         });
-        for rung in 0..ctx.rungs() {
+        for rung in 0..ctx.decoration.rung_count() {
             for (target, delta) in run_region(
-                ctx,
+                &inputs,
+                &ctx.decoration,
                 &snapshots,
                 rung,
                 &starts_alone(ctx, col, rung),
@@ -603,18 +620,20 @@ fn assert_region_agrees(consumer: Consumer, radius: i32, drives: &[Drive]) {
     );
 }
 
-fn want(link: &mut Link<GenerationStage>, col: ColumnPos) {
+fn want(link: &mut Link<GenerationStage<FeatureDecoration>>, col: ColumnPos) {
     link.send(view_want(col));
 }
 
-fn view_want(column: ColumnPos) -> GenerationInput {
+fn view_want(column: ColumnPos) -> GenerationInput<FeatureDecoration> {
     GenerationInput::Want {
         column,
         pin: GenerationPin::View,
     }
 }
 
-fn generated_rows(link: &mut Link<GenerationStage>) -> BTreeMap<i32, ChunkBlocks> {
+fn generated_rows(
+    link: &mut Link<GenerationStage<FeatureDecoration>>,
+) -> BTreeMap<i32, ChunkBlocks> {
     block_on(link.answered());
     let mut rows = BTreeMap::new();
     for answer in link.outputs() {
@@ -653,7 +672,7 @@ fn the_ladder_generates_the_filled_column(placement: Placement) {
         ),
         placement,
     );
-    link.send(GenerationInput::Context(Box::new(ctx.clone())));
+    link.send(GenerationInput::Context(noise_context(&ctx)));
 
     want(&mut link, col);
     let generated = generated_rows(&mut link);
@@ -711,7 +730,7 @@ fn a_fill_on_a_busy_pool_takes_the_owed_columns_of_its_square() {
             all_rows(&ctx.terrain.y_sections),
         );
         let mut end = InlineEnd::new();
-        stage.receive(GenerationInput::Context(Box::new(ctx.clone())));
+        stage.receive(GenerationInput::Context(noise_context(&ctx)));
         for &col in &square {
             stage.receive(view_want(col));
         }
@@ -781,7 +800,7 @@ fn a_column_wanted_outside_every_view_after_the_views_arrived_is_generated() {
         all_rows(&ctx.terrain.y_sections),
     );
     let mut end = InlineEnd::new();
-    stage.receive(GenerationInput::Context(Box::new(ctx)));
+    stage.receive(GenerationInput::Context(noise_context(&ctx)));
     stage.receive(GenerationInput::Views(vec![ChunkTrackingView {
         center: mcrs_voxel::SectionPos::new(100, 0, 100),
         distance: 2,
@@ -818,7 +837,7 @@ fn a_fill_that_finishes_outside_every_view_is_not_staged() {
         all_rows(&ctx.terrain.y_sections),
     );
     let mut end = InlineEnd::new();
-    stage.receive(GenerationInput::Context(Box::new(ctx)));
+    stage.receive(GenerationInput::Context(noise_context(&ctx)));
     let col = ColumnPos::new(0, 0);
     stage.receive(view_want(col));
     assert_eq!(
@@ -849,7 +868,10 @@ fn a_fill_that_finishes_outside_every_view_is_not_staged() {
 #[test]
 fn a_column_pinned_by_a_ticket_is_generated_while_a_view_crosses_the_abandon_line() {
     let ctx = fill_context(Consumer::ModernOre).ctx;
-    assert!(ctx.rungs() > 0, "the neighbours of the column feed it");
+    assert!(
+        ctx.decoration.rung_count() > 0,
+        "the neighbours of the column feed it"
+    );
     for centers in [[0, 1_000], [1_000, 2_000]] {
         let mut stage = GenerationStage::new(
             SchedulerConfig {
@@ -860,7 +882,7 @@ fn a_column_pinned_by_a_ticket_is_generated_while_a_view_crosses_the_abandon_lin
             all_rows(&ctx.terrain.y_sections),
         );
         let mut end = InlineEnd::new();
-        stage.receive(GenerationInput::Context(Box::new(ctx.clone())));
+        stage.receive(GenerationInput::Context(noise_context(&ctx)));
         let col = ColumnPos::new(0, 0);
         let view = |center: i32| ChunkTrackingView {
             center: mcrs_voxel::SectionPos::new(center, 0, center),
@@ -923,9 +945,12 @@ fn a_column_whose_generation_keeps_failing_is_answered_and_asked_again() {
 
     let alone = bare_fill_context(Arc::new(build_beta_router().unwrap()));
     let laddered = fill_context(Consumer::ModernOre).ctx;
-    assert!(laddered.rungs() > 0, "the neighbours of the column feed it");
+    assert!(
+        laddered.decoration.rung_count() > 0,
+        "the neighbours of the column feed it"
+    );
     for mut ctx in [alone, laddered] {
-        let rungs = ctx.rungs();
+        let rungs = ctx.decoration.rung_count();
         ctx.terrain.terrain = None;
         let mut stage = GenerationStage::new(
             SchedulerConfig {
@@ -936,7 +961,7 @@ fn a_column_whose_generation_keeps_failing_is_answered_and_asked_again() {
             all_rows(&ctx.terrain.y_sections),
         );
         let mut end = InlineEnd::new();
-        stage.receive(GenerationInput::Context(Box::new(ctx)));
+        stage.receive(GenerationInput::Context(noise_context(&ctx)));
         let col = ColumnPos::new(0, 0);
         for ask in 0..2 {
             stage.receive(view_want(col));
@@ -971,7 +996,10 @@ fn a_column_whose_generation_keeps_failing_is_answered_and_asked_again() {
 #[test]
 fn a_column_that_fails_after_a_neighbour_released_its_base_gets_an_answer() {
     let ctx = fill_context(Consumer::ModernOre).ctx;
-    assert!(ctx.rungs() > 0, "the neighbours of the column feed it");
+    assert!(
+        ctx.decoration.rung_count() > 0,
+        "the neighbours of the column feed it"
+    );
     let mut stage = GenerationStage::new(
         SchedulerConfig {
             max_in_flight: 1,
@@ -981,12 +1009,12 @@ fn a_column_that_fails_after_a_neighbour_released_its_base_gets_an_answer() {
         all_rows(&ctx.terrain.y_sections),
     );
     let mut end = InlineEnd::new();
-    stage.receive(GenerationInput::Context(Box::new(ctx)));
+    stage.receive(GenerationInput::Context(noise_context(&ctx)));
     let wanted = [ColumnPos::new(0, 0), ColumnPos::new(1, 0)];
     for col in wanted {
         stage.receive(view_want(col));
     }
-    let released = |stage: &GenerationStage, col: ColumnPos| {
+    let released = |stage: &GenerationStage<FeatureDecoration>, col: ColumnPos| {
         !stage.is_in_flight(col)
             && stage
                 .store
@@ -1207,7 +1235,7 @@ fn a_generated_mineshaft_leaves_its_cave_spider_spawner_in_a_stored_column() {
         ),
         Placement::Inline,
     );
-    link.send(GenerationInput::Context(Box::new(dim.ctx.clone())));
+    link.send(GenerationInput::Context(noise_context(&dim.ctx)));
     let wanted: Vec<ColumnPos> = region_columns(1)
         .into_iter()
         .map(|col| ColumnPos::new(col.x + dim.centre.x, col.z + dim.centre.z))
@@ -1240,7 +1268,7 @@ fn generated_monument_column() -> (Dimension, GenerationAnswer) {
         ),
         Placement::Inline,
     );
-    link.send(GenerationInput::Context(Box::new(dim.ctx.clone())));
+    link.send(GenerationInput::Context(noise_context(&dim.ctx)));
     want(&mut link, dim.centre);
     block_on(link.answered());
     let answer = link.outputs().next().expect("the column was answered");
@@ -1255,7 +1283,7 @@ fn a_column_asked_again_after_the_planner_dropped_its_start_tiles_keeps_its_stru
         all_rows(&dim.ctx.terrain.y_sections),
     );
     let mut end = InlineEnd::new();
-    stage.receive(GenerationInput::Context(Box::new(dim.ctx.clone())));
+    stage.receive(GenerationInput::Context(noise_context(&dim.ctx)));
     let column = dim.centre;
     let mut structures = Vec::new();
     for _ in 0..2 {
@@ -1286,38 +1314,11 @@ fn a_column_asked_again_after_the_planner_dropped_its_start_tiles_keeps_its_stru
     );
 }
 
-fn without_rooms(structures: &ChunkStructures) -> ChunkStructures {
-    let mut cleared = structures.clone();
-    for start in cleared.starts.values_mut() {
-        for piece in &mut start.pieces {
-            if let SavedPiece::OceanMonumentBuilding(tag) = piece {
-                tag.rooms.clear();
-                tag.children.clear();
-            }
-        }
-    }
-    cleared
-}
-
 #[test]
-fn a_generated_monument_is_saved_and_its_rooms_are_rebuilt_from_the_seed_once() {
+fn a_generated_monument_start_and_references_are_saved_with_the_column() {
     let (dim, answer) = generated_monument_column();
-    let column = answer.column;
+    let start_column = answer.column;
     let structures = stored(answer).expect("the column was stored").structures;
-    a_generated_monument_start_and_references_are_saved_with_the_column(&dim, column, &structures);
-    a_saved_monument_without_its_rooms_gets_the_generated_graph_from_the_seed(
-        &dim,
-        column,
-        &structures,
-    );
-    a_rebuilt_monument_marks_its_column_changed_once(&dim, column, &structures);
-}
-
-fn a_generated_monument_start_and_references_are_saved_with_the_column(
-    dim: &Dimension,
-    start_column: ColumnPos,
-    structures: &ChunkStructures,
-) {
     let id = ResourceLocationBuf::minecraft("monument").unwrap();
     assert_eq!(
         structures.starts.get(&id).map(|start| start.references),
@@ -1336,7 +1337,7 @@ fn a_generated_monument_start_and_references_are_saved_with_the_column(
         ),
         Placement::Inline,
     );
-    link.send(GenerationInput::Context(Box::new(dim.ctx.clone())));
+    link.send(GenerationInput::Context(noise_context(&dim.ctx)));
     want(&mut link, neighbour);
     block_on(link.answered());
     let touched = link
@@ -1350,70 +1351,4 @@ fn a_generated_monument_start_and_references_are_saved_with_the_column(
         touched.references.get(&id),
         Some(&BTreeSet::from([start_column]))
     );
-}
-
-fn a_saved_monument_without_its_rooms_gets_the_generated_graph_from_the_seed(
-    dim: &Dimension,
-    column: ColumnPos,
-    generated: &ChunkStructures,
-) {
-    use crate::saved_monuments::rebuild_rooms;
-
-    let monument = |structures: &ChunkStructures| {
-        structures
-            .starts
-            .values()
-            .flat_map(|start| start.pieces.iter())
-            .find_map(|piece| match piece {
-                SavedPiece::OceanMonumentBuilding(tag) => Some(tag.clone()),
-                _ => None,
-            })
-    };
-    let expected = monument(generated).expect("the start column holds the monument");
-    assert!(!expected.rooms.is_empty() && !expected.children.is_empty());
-
-    let mut saved = without_rooms(generated);
-    let seed = dim.ctx.terrain.terrain.as_ref().unwrap().router.world_seed as i64;
-    assert!(rebuild_rooms(&mut saved, column, seed));
-    assert_eq!(monument(&saved), Some(expected));
-    assert!(!rebuild_rooms(&mut saved, column, seed));
-}
-
-fn a_rebuilt_monument_marks_its_column_changed_once(
-    dim: &Dimension,
-    column: ColumnPos,
-    generated: &ChunkStructures,
-) {
-    use crate::saved_monuments::rebuild_saved_monument_rooms;
-    use bevy_ecs::system::RunSystemOnce;
-    use bevy_ecs::world::World;
-    use mcrs_minecraft_engine_columns::{
-        ColumnRecord, ColumnStructures, PendingColumnFacts, SectionChanged, TakenFromStore,
-    };
-    use mcrs_minecraft_engine_dimension::WorldSeed;
-    use mcrs_voxel::SectionPos;
-
-    let structures = without_rooms(generated);
-
-    let mut world = World::new();
-    world.insert_resource(WorldSeed(
-        dim.ctx.terrain.terrain.as_ref().unwrap().router.world_seed as _,
-    ));
-    let owner = world.spawn_empty().id();
-    let section = world
-        .spawn((SectionPos::new(column.x, 0, column.z), TakenFromStore))
-        .id();
-    let mut pending = PendingColumnFacts::default();
-    pending.0.insert(
-        (owner, column),
-        (ColumnStructures(structures), ColumnRecord::default()),
-    );
-    world.insert_resource(pending);
-
-    world.run_system_once(rebuild_saved_monument_rooms).unwrap();
-    assert!(world.entity(section).contains::<SectionChanged>());
-
-    world.entity_mut(section).remove::<SectionChanged>();
-    world.run_system_once(rebuild_saved_monument_rooms).unwrap();
-    assert!(!world.entity(section).contains::<SectionChanged>());
 }

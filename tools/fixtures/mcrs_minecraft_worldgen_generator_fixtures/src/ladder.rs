@@ -15,7 +15,7 @@ use mcrs_minecraft_worldgen_corpus_fixtures::support::build_beta_router;
 
 use mcrs_minecraft_worldgen_terrain::ModernCarverBlockIds;
 
-use mcrs_minecraft_worldgen_generator::stages::FillContext;
+use crate::fill_contexts::DimensionContext;
 use mcrs_minecraft_worldgen_terrain::{
     ColumnGenerator, ColumnProgram, TerrainContext, dimension_y_sections,
 };
@@ -30,8 +30,6 @@ use crate::structures::frozen_shared;
 
 use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 use mcrs_minecraft_worldgen_terrain::{BetaCaveBlockIds, ColumnBiomes, SurfaceStates};
-
-use bevy_app::App;
 
 use fixedbitset::FixedBitSet;
 
@@ -80,15 +78,8 @@ const CORPUS_SEED: u64 = 0xC0FFEE;
 const STRUCTURE_SEED: u64 = 0x51A6E;
 
 pub struct Dimension {
-    pub ctx: FillContext,
+    pub ctx: DimensionContext,
     pub centre: ColumnPos,
-}
-
-impl Dimension {
-    pub fn install(&self, app: &mut App) {
-        app.insert_resource(self.ctx.clone());
-        app.insert_resource(blocks().clone());
-    }
 }
 
 pub fn structure_dimension(structure: &str, biome_id: &str) -> Dimension {
@@ -114,13 +105,19 @@ pub fn structure_dimension(structure: &str, biome_id: &str) -> Dimension {
         frozen: Arc::clone(frozen),
         live: live_sets(frozen, &mask),
     };
+    let tables = Arc::new(tables);
     let index = StructureIndex::new(IndexInputs {
-        tables: Arc::new(tables),
+        tables: Arc::clone(&tables),
         seed: seed as i64,
         terrain: Arc::clone(ctx.terrain.terrain.as_ref().expect("a noise context")),
         biomes: BiomeLookup::Fixed(biome.number()),
         predicates: ctx.terrain.predicates.clone(),
-        world: Arc::clone(ctx.world.as_ref().expect("the dimension has a program")),
+        world: Arc::clone(
+            ctx.decoration
+                .world
+                .as_ref()
+                .expect("the dimension has a program"),
+        ),
         climate: Arc::clone(corpus_climate().unwrap()),
         accessor_min_y: -64,
         accessor_height: 384,
@@ -136,10 +133,11 @@ pub fn structure_dimension(structure: &str, biome_id: &str) -> Dimension {
         "{structure} at {centre:?} does not reach its own column"
     );
     ctx.structures = Some(Arc::new(index));
+    ctx.decoration.structures = Some(tables);
     Dimension { ctx, centre }
 }
 
-fn feature_dimension(ctx: FillContext) -> Dimension {
+fn feature_dimension(ctx: DimensionContext) -> Dimension {
     Dimension {
         ctx,
         centre: ColumnPos::new(0, 0),
@@ -210,7 +208,8 @@ pub fn fill_context(consumer: Consumer) -> Dimension {
             tables.as_ref().map(|tables| Arc::new(ore_program(tables))),
         ),
     };
-    let ctx = FillContext {
+    let decoration = crate::fill_contexts::feature_decoration(&terrain, features);
+    let ctx = DimensionContext {
         terrain: TerrainContext {
             blocks: blocks().0.clone(),
             biome: source.clone(),
@@ -221,10 +220,7 @@ pub fn fill_context(consumer: Consumer) -> Dimension {
             y_sections: y_sections.clone(),
         },
         structures: None,
-        world: features
-            .as_ref()
-            .map(|_| Arc::clone(crate::fill_contexts::world_states())),
-        features,
+        decoration,
     };
     Dimension {
         ctx,

@@ -61,7 +61,9 @@ pub(crate) fn decorate_region(
     let logs = tag_states("minecraft:logs");
     let leaves = tag_states("minecraft:leaves");
     let region = generate_area(
-        &ctx,
+        &ctx.terrain,
+        ctx.structures.as_deref(),
+        &ctx.decoration,
         ColumnPos::new(centre.x - radius, centre.z - radius),
         ColumnPos::new(centre.x + radius, centre.z + radius),
     );
@@ -175,7 +177,13 @@ fn a_generated_bee_nest_carries_its_occupants() {
 
     let (ctx, _) = dimension_over("minecraft:plains", Arc::new(bee_tables()), 4242);
 
-    let region = generate_area(&ctx, ColumnPos::new(-1, -1), ColumnPos::new(1, 1));
+    let region = generate_area(
+        &ctx.terrain,
+        ctx.structures.as_deref(),
+        &ctx.decoration,
+        ColumnPos::new(-1, -1),
+        ColumnPos::new(1, 1),
+    );
     let nests: Vec<GeneratedBlockEntity> = region
         .values()
         .flat_map(|merged| merged.block_entities.iter().cloned())
@@ -216,7 +224,13 @@ fn the_pale_garden_grows_pale_oaks_and_their_moss() {
         "minecraft:pale_garden_vegetation",
         4242,
     );
-    let region = generate_area(&ctx, ColumnPos::new(-1, -1), ColumnPos::new(1, 1));
+    let region = generate_area(
+        &ctx.terrain,
+        ctx.structures.as_deref(),
+        &ctx.decoration,
+        ColumnPos::new(-1, -1),
+        ColumnPos::new(1, 1),
+    );
     let wanted = [
         "minecraft:pale_oak_log",
         "minecraft:pale_oak_leaves",

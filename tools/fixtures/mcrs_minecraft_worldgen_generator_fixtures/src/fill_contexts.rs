@@ -8,6 +8,7 @@ use std::sync::{Arc, LazyLock};
 use mcrs_minecraft_chunk::palette::{BiomePalette, BlockPalette};
 use mcrs_minecraft_chunk::{ColumnHeights, VoxelId};
 use mcrs_minecraft_registries::Registries;
+use mcrs_minecraft_worldgen_generator::stages::FeatureDecoration;
 use mcrs_voxel::ColumnPos;
 
 use mcrs_minecraft_worldgen_staging::ColumnSource;
@@ -24,9 +25,41 @@ pub fn surface_ids_over(
     std::sync::Arc::new(ids)
 }
 
+#[derive(Clone)]
+pub struct DimensionContext {
+    pub terrain: mcrs_minecraft_worldgen_terrain::TerrainContext,
+    pub structures: Option<Arc<mcrs_minecraft_worldgen_seed_map::StructureIndex>>,
+    pub decoration: FeatureDecoration,
+}
+
+impl DimensionContext {
+    pub fn with_program(
+        &self,
+        program: Arc<mcrs_minecraft_worldgen_generator::feature_program::FeatureProgram>,
+    ) -> FeatureDecoration {
+        FeatureDecoration {
+            features: Some(program),
+            world: Some(Arc::clone(world_states())),
+            ..self.decoration.clone()
+        }
+    }
+}
+
+pub fn feature_decoration(
+    terrain: &mcrs_minecraft_worldgen_density_router::NoiseTerrain,
+    features: Option<Arc<mcrs_minecraft_worldgen_generator::feature_program::FeatureProgram>>,
+) -> FeatureDecoration {
+    FeatureDecoration {
+        world: features.as_ref().map(|_| Arc::clone(world_states())),
+        features,
+        structures: None,
+        seed: terrain.router.world_seed,
+    }
+}
+
 pub fn bare_fill_context(
     terrain: impl Into<std::sync::Arc<mcrs_minecraft_worldgen_density_router::NoiseTerrain>>,
-) -> mcrs_minecraft_worldgen_generator::stages::FillContext {
+) -> DimensionContext {
     fill_context_with(terrain, None)
 }
 
@@ -35,9 +68,10 @@ pub fn fill_context_with(
     features: Option<
         std::sync::Arc<mcrs_minecraft_worldgen_generator::feature_program::FeatureProgram>,
     >,
-) -> mcrs_minecraft_worldgen_generator::stages::FillContext {
+) -> DimensionContext {
     let terrain = terrain.into();
-    mcrs_minecraft_worldgen_generator::stages::FillContext {
+    DimensionContext {
+        decoration: feature_decoration(&terrain, features),
         terrain: mcrs_minecraft_worldgen_terrain::TerrainContext {
             y_sections: mcrs_minecraft_worldgen_terrain::dimension_y_sections(
                 &terrain.router,
@@ -55,8 +89,6 @@ pub fn fill_context_with(
             program: modern_program(),
         },
         structures: None,
-        world: features.as_ref().map(|_| Arc::clone(world_states())),
-        features,
     }
 }
 
