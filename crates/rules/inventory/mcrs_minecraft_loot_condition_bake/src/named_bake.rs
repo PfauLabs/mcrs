@@ -1,5 +1,8 @@
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_item_table::ItemTable;
+use mcrs_minecraft_loot_condition::{
+    Condition, ContextParams, FloatProvider, IntProvider, NamedEntries, NamedEntry, Reach,
+};
 use mcrs_minecraft_predicate::SmokeTable;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::ResourceLocationBuf;
@@ -7,12 +10,9 @@ use mcrs_minecraft_resource::ResourceLocationBuf;
 use crate::condition_baker::{BakeReport, CHAIN_LIMIT, ConditionBaker};
 use crate::condition_file::{ConditionFile, FloatProviderFile, IntProviderFile};
 use crate::condition_problem::ConditionProblem;
-use crate::context_params::ContextParams;
 use crate::dependency::Dependency;
 use crate::loot_registries_missing::LootRegistriesMissing;
 use crate::member_kind::MemberKind;
-use crate::named_entries::{NamedEntries, NamedEntry, Reach};
-use crate::node::{Condition, FloatProvider, IntProvider};
 
 struct Link<'r> {
     name: &'r ResourceLocationBuf,

@@ -7,9 +7,16 @@ use mcrs_minecraft_enchantment::file::EnchantmentFile;
 use mcrs_minecraft_enchantment::level_based_value::LevelBasedValue;
 use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
 use mcrs_minecraft_environment_key::registry_keys::WorldClock;
+use mcrs_minecraft_item::component::EquipmentSlotGroup;
+use mcrs_minecraft_item::component::equippable::EquipmentSlot;
 use mcrs_minecraft_item::component::predicate::{BlockPredicate, ItemPredicate};
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_loot::registry_keys::{ContextFloatProvider, ContextIntProvider, LootCondition};
+use mcrs_minecraft_loot_condition::{
+    Condition, ContextParam, ContextParams, DispatchCase, EnchantedBonus, FloatAggregate,
+    FloatBinary, FloatProvider, FloatUnary, IntAggregate, IntBinary, IntProvider, IntUnary,
+    NamedEntries, NumberRange, ObjectiveTest, ScoreTarget, TimeCheck, ValueCheck, WeightedEntry,
+};
 use mcrs_minecraft_predicate::{
     BakedBlockPredicate, BakedEntityPredicate, BakedItemPredicate, BakedLocationPredicate,
     DamageSourcePredicate, EntityPredicate, LocationPredicate, PredicateIssue, SmokeTable,
@@ -26,22 +33,11 @@ use crate::condition_file::{
     TypedScoreTarget,
 };
 use crate::condition_problem::ConditionProblem;
-use crate::context_param::ContextParam;
-use crate::context_params::ContextParams;
 use crate::dependency::Dependency;
-use crate::enchanted_bonus::{EnchantedBonus, equipment_slots};
 use crate::entity_target::EntityTarget;
 use crate::loot_registries_missing::LootRegistriesMissing;
 use crate::member_kind::MemberKind;
-use crate::named_entries::NamedEntries;
-use crate::node::{
-    Condition, DispatchCase, FloatAggregate, FloatBinary, FloatProvider, FloatUnary, IntAggregate,
-    IntBinary, IntProvider, IntUnary, ObjectiveTest, TimeCheck, ValueCheck,
-};
-use crate::number_range::NumberRange;
 use crate::provider_form::ProviderForm;
-use crate::score_target::ScoreTarget;
-use crate::weighted_entry::WeightedEntry;
 
 pub(crate) const CHAIN_LIMIT: usize = 64;
 
@@ -870,7 +866,13 @@ impl<'a> ConditionBaker<'a> {
                 Some(ContextParams::EMPTY)
             }
             (Some(index), NamedSource::Baked(entries)) => {
-                entries.reach(kind, index.index()).map(|reach| {
+                let index = index.index();
+                let reach = match kind {
+                    MemberKind::IntProvider => entries.ints.get(index).map(|entry| entry.reach),
+                    MemberKind::FloatProvider => entries.floats.get(index).map(|entry| entry.reach),
+                    MemberKind::Predicate => entries.predicates.get(index).map(|entry| entry.reach),
+                };
+                reach.map(|reach| {
                     self.report.longest_chain = self
                         .report
                         .longest_chain
@@ -929,4 +931,29 @@ fn score_target(target: &ScoreTargetFile) -> ScoreTarget {
 pub struct Reported<T> {
     pub value: T,
     pub report: BakeReport,
+}
+
+pub fn equipment_slots(groups: &[EquipmentSlotGroup]) -> Box<[EquipmentSlot]> {
+    EquipmentSlot::ALL
+        .into_iter()
+        .filter(|&slot| groups.iter().any(|&group| holds(group, slot)))
+        .collect()
+}
+
+fn holds(group: EquipmentSlotGroup, slot: EquipmentSlot) -> bool {
+    use EquipmentSlot as S;
+    use EquipmentSlotGroup as G;
+    match group {
+        G::Any => true,
+        G::Mainhand => slot == S::MainHand,
+        G::Offhand => slot == S::OffHand,
+        G::Hand => matches!(slot, S::MainHand | S::OffHand),
+        G::Feet => slot == S::Feet,
+        G::Legs => slot == S::Legs,
+        G::Chest => slot == S::Chest,
+        G::Head => slot == S::Head,
+        G::Armor => matches!(slot, S::Feet | S::Legs | S::Chest | S::Head),
+        G::Body => slot == S::Body,
+        G::Saddle => slot == S::Saddle,
+    }
 }

@@ -12,9 +12,11 @@ use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot::registry_keys::{LootTable, NamedItemModifier};
 use mcrs_minecraft_loot_condition::{
-    BakeReport, Condition, ConditionBaker, ConditionFile, ContextParams, DynamicName,
-    FloatProvider, FloatProviderFile, IntProvider, IntProviderFile, LootRegistriesMissing,
-    NamedEntries, Reported, SetFile, TagName, equipment_slots,
+    Condition, ContextParams, DynamicName, FloatProvider, IntProvider, NamedEntries,
+};
+use mcrs_minecraft_loot_condition_bake::{
+    BakeReport, ConditionBaker, ConditionFile, FloatProviderFile, IntProviderFile,
+    LootRegistriesMissing, Reported, SetFile, TagName, equipment_slots,
 };
 use mcrs_minecraft_loot_table::{
     CountIncrease, Entry, EntryKind, Modifier, ModifierOp, Pool, SetAttribute, SetLevel, Span,

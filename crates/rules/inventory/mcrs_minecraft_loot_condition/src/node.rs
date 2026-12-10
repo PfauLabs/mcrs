@@ -4,6 +4,7 @@ use core::num::NonZeroI64;
 use glam::DVec3;
 use mcrs_minecraft_enchantment::level_based_value::LevelBasedValue;
 use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
+use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute;
 use mcrs_minecraft_environment_key::registry_keys::WorldClock;
 use mcrs_minecraft_nbt_path::NbtPath;
 use mcrs_minecraft_predicate::{
@@ -17,10 +18,7 @@ use crate::attribute_check::AttributeCheck;
 use crate::context_param::ContextParam;
 use crate::context_params::ContextParams;
 use crate::enchanted_bonus::EnchantedBonus;
-use crate::environment_read::{EnvironmentNumber, EnvironmentRead};
 use crate::number_range::NumberRange;
-use crate::score_target::ScoreTarget;
-use crate::weighted_entry::WeightedEntry;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Condition {
@@ -94,6 +92,31 @@ impl<P> ValueCheck<P> {
     pub fn providers(&self) -> impl Iterator<Item = &P> {
         self.test.providers().chain(iter::once(&self.value))
     }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct WeightedEntry<N> {
+    pub weight: i32,
+    pub data: N,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ScoreTarget {
+    Entity(ContextParam),
+    Name(Box<str>),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct EnvironmentRead<T> {
+    pub attribute: EnvironmentAttribute,
+    pub positional: bool,
+    pub default: T,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum EnvironmentNumber {
+    Int(i32),
+    Float(f32),
 }
 
 #[derive(Debug, Clone, PartialEq)]

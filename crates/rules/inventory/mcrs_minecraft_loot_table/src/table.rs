@@ -486,8 +486,8 @@ mod tests {
     use mcrs_minecraft_item_component::Builtin;
     use mcrs_minecraft_item_table::ItemTable;
     use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
-    use mcrs_minecraft_loot_condition::add_loot_conditions;
-    use mcrs_minecraft_loot_condition::bake_named_entries;
+    use mcrs_minecraft_loot_condition_bake::add_loot_conditions;
+    use mcrs_minecraft_loot_condition_bake::bake_named_entries;
     use mcrs_minecraft_predicate::BlockHost;
     use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
     use mcrs_minecraft_registry_fixtures::{test_corpus, test_item_table, test_registries_with};

@@ -1,6 +1,6 @@
 use mcrs_minecraft_block::definition::{BlockDefinitions, LootId};
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_loot_condition::{LootRegistriesMissing, bake_named_entries};
+use mcrs_minecraft_loot_condition_bake::{LootRegistriesMissing, bake_named_entries};
 use mcrs_minecraft_loot_table::LootTables;
 use mcrs_minecraft_registries::Registries;
 

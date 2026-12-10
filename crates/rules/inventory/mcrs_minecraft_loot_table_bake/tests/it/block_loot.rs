@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use mcrs_minecraft_item_stack::ItemStack;
-use mcrs_minecraft_loot_condition::ConditionProblem;
+use mcrs_minecraft_loot_condition_bake::ConditionProblem;
 use mcrs_minecraft_loot_table::LootScratch;
 use mcrs_minecraft_loot_table_bake::{LootProblem, add_loot_tables, bake_loot_tables};
 use mcrs_minecraft_predicate::BlockHost;

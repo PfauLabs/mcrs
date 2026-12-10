@@ -27,4 +27,5 @@ mcrs_voxel.workspace = true
 mcrs_minecraft_enchantment_key.workspace = true
 
 [dev-dependencies]
+mcrs_minecraft_loot_condition_bake.workspace = true
 mcrs_minecraft_registry_fixtures.workspace = true

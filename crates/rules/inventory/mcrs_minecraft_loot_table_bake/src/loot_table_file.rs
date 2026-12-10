@@ -8,7 +8,7 @@ use mcrs_minecraft_item::component::predicate::ItemPredicate;
 use mcrs_minecraft_item::patch::ComponentPatch;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot::slot_source_type_keys::SlotSourceType;
-use mcrs_minecraft_loot_condition::{
+use mcrs_minecraft_loot_condition_bake::{
     ConditionFile, FloatProviderFile, IntProviderFile, KeyedFile, SetFile,
 };
 use mcrs_minecraft_registries::Named;

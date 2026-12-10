@@ -8,16 +8,14 @@ use mcrs_minecraft_random::Random;
 use mcrs_minecraft_trig::Sine;
 
 use crate::context_param::ContextParam;
-use crate::environment_read::{EnvironmentNumber, EnvironmentRead};
 use crate::loot_inputs::LootInputs;
 use crate::loot_world::{LootWorld, ScoreHolder};
 use crate::node::{
-    Condition, DispatchCase, FloatAggregate, FloatBinary, FloatProvider, FloatUnary, IntAggregate,
-    IntBinary, IntProvider, IntUnary, ObjectiveTest, TimeCheck, ValueCheck,
+    Condition, DispatchCase, EnvironmentNumber, EnvironmentRead, FloatAggregate, FloatBinary,
+    FloatProvider, FloatUnary, IntAggregate, IntBinary, IntProvider, IntUnary, ObjectiveTest,
+    ScoreTarget, TimeCheck, ValueCheck, WeightedEntry,
 };
-use crate::score_target::ScoreTarget;
 use crate::weather_view::WeatherView;
-use crate::weighted_entry::WeightedEntry;
 
 pub struct ConditionEvaluation<'e, 'i, 'c, E, W, R> {
     inputs: LootInputs<'i, 'c, E, W>,

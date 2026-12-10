@@ -600,3 +600,8 @@ replaces the part of RFD 44 that finds no cut. The witnesses are `vanilla_block_
     is a node that a caller reads, and no constructor wraps a field. The lint counts of
     `shallow-module` follow this note when the step is done.
 - The entry `wide-directory` of `loot_condition` is removed from `.deslop-please.allow`.
+- The cut is done. `deslop-please` reports no finding on `loot_condition` (15 entries in
+  `src/`) and none on `loot_condition_bake` (11 entries), so `shallow-module`,
+  `field-leak`, `tangle` and `module-cycle` count zero on both. The second part holds 11
+  entries, not 15, because `named_source` became `dependency` and `EntryKind` ended. The
+  workspace baseline drops from 10 findings to 9.

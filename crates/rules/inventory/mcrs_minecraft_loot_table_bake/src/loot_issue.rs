@@ -1,6 +1,7 @@
 use core::fmt;
 
-use mcrs_minecraft_loot_condition::{ConditionProblem, ParamNotAllowed};
+use mcrs_minecraft_loot_condition::ParamNotAllowed;
+use mcrs_minecraft_loot_condition_bake::ConditionProblem;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 
 use crate::issue_owner::IssueOwner;

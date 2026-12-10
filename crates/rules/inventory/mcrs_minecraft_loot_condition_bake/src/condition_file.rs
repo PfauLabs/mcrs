@@ -4,7 +4,10 @@ use core::num::NonZeroI64;
 
 use mcrs_minecraft_codec::NonEmpty;
 use mcrs_minecraft_enchantment::level_based_value::{DispatchedLevelBasedValue, LevelBasedValue};
+use mcrs_minecraft_environment_attribute::{AttributeType, AttributeValue, default_value, info};
+use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute;
 use mcrs_minecraft_item::component::predicate::{BlockPredicate, ItemPredicate};
+use mcrs_minecraft_loot_condition::{AttributeCheck, EnvironmentNumber, EnvironmentRead};
 use mcrs_minecraft_nbt_path::NbtPath;
 use mcrs_minecraft_predicate::{DamageSourcePredicate, EntityPredicate, LocationPredicate};
 use mcrs_minecraft_registries::Named;
@@ -12,11 +15,7 @@ use mcrs_minecraft_resource::ResourceLocationBuf;
 use serde::de::{Error, MapAccess, Visitor};
 use serde::{Deserialize, Deserializer};
 
-use crate::attribute_check::AttributeCheck;
 use crate::entity_target::EntityTarget;
-use crate::environment_read::{
-    EnvironmentNumber, EnvironmentRead, float_environment, int_environment,
-};
 use crate::provider_form::{NumberValue, ProviderForm};
 
 #[derive(Debug, Clone, Deserialize)]
@@ -509,4 +508,42 @@ impl TryFrom<String> for TagName {
             .map(TagName)
             .map_err(|error| error.to_string())
     }
+}
+
+fn int_environment<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<EnvironmentRead<i32>, D::Error> {
+    let attribute = EnvironmentAttribute::deserialize(deserializer)?;
+    match (info(attribute).kind, default_value(attribute)) {
+        (AttributeType::Integer, AttributeValue::Integer(default)) => Ok(read(attribute, default)),
+        _ => Err(not_a_number()),
+    }
+}
+
+fn float_environment<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<EnvironmentRead<EnvironmentNumber>, D::Error> {
+    let attribute = EnvironmentAttribute::deserialize(deserializer)?;
+    let default = match (info(attribute).kind, default_value(attribute)) {
+        (AttributeType::Integer, AttributeValue::Integer(default)) => {
+            EnvironmentNumber::Int(default)
+        }
+        (AttributeType::Float | AttributeType::AngleDegrees, AttributeValue::Float(default)) => {
+            EnvironmentNumber::Float(default)
+        }
+        _ => return Err(not_a_number()),
+    };
+    Ok(read(attribute, default))
+}
+
+fn read<T>(attribute: EnvironmentAttribute, default: T) -> EnvironmentRead<T> {
+    EnvironmentRead {
+        attribute,
+        positional: info(attribute).positional,
+        default,
+    }
+}
+
+fn not_a_number<E: Error>() -> E {
+    E::custom("the attribute value does not convert to the provider number")
 }

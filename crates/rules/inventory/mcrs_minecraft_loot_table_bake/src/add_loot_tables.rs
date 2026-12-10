@@ -1,4 +1,4 @@
-use mcrs_minecraft_loot_condition::add_loot_conditions;
+use mcrs_minecraft_loot_condition_bake::add_loot_conditions;
 use mcrs_minecraft_registries::Declaration;
 use mcrs_minecraft_registry_load::RegistryAdditions;
 

@@ -1,4 +1,4 @@
-use mcrs_minecraft_loot_condition::KeyedFile;
+use mcrs_minecraft_loot_condition_bake::KeyedFile;
 
 #[test]
 fn decode_makes_one_entry_per_key_with_the_last_value_at_the_first_position() {

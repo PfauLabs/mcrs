@@ -1,6 +1,5 @@
+use mcrs_minecraft_loot_condition::ContextParam;
 use serde::Deserialize;
-
-use crate::context_param::ContextParam;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]

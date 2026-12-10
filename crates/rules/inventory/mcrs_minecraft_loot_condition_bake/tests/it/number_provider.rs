@@ -2,9 +2,12 @@ use std::sync::LazyLock;
 
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot_condition::{
-    ConditionBaker, ConditionEvaluation, ConditionProblem, ContextParam, FloatProvider,
-    FloatProviderFile, IntProvider, IntProviderFile, LootContext, LootInputs, MemberKind,
-    NamedEntries, NamedIssue, Reported, add_loot_conditions, bake_named_entries, bounded,
+    ConditionEvaluation, ContextParam, FloatProvider, IntProvider, LootContext, LootInputs,
+    NamedEntries, bounded,
+};
+use mcrs_minecraft_loot_condition_bake::{
+    ConditionBaker, ConditionProblem, FloatProviderFile, IntProviderFile, MemberKind, NamedIssue,
+    Reported, add_loot_conditions, bake_named_entries,
 };
 use mcrs_minecraft_predicate::{BlockHost, PredicateScratch};
 use mcrs_minecraft_random::Random;
