@@ -35,8 +35,8 @@ use mcrs_minecraft_client::{
 };
 use mcrs_minecraft_client_capture::{OFFSCREEN_FRAME, OffscreenPlugin, ScreenshotPlugin};
 use mcrs_minecraft_client_chat::ClientChatPlugin;
+use mcrs_minecraft_client_gui::death_screen_plugin;
 use mcrs_minecraft_client_gui::menu_screens_plugin::MenuScreensPlugin;
-use mcrs_minecraft_client_gui::{chat_input, death_screen_plugin, game_mode_switcher, health_hud};
 use mcrs_minecraft_client_headless::ClientCorePlugins;
 use mcrs_minecraft_client_headless::HeadlessClientPlugin;
 #[cfg(feature = "singleplayer")]
@@ -326,11 +326,11 @@ pub fn run() -> AppExit {
         }
         app.add_plugins(server);
     }
-    app.add_plugins(game_mode_switcher::GameModeSwitcherPlugin);
-    app.add_plugins(mcrs_minecraft_client_gui::hud_visibility::HudVisibilityPlugin);
-    app.add_plugins(mcrs_minecraft_client_gui::crosshair::CrosshairPlugin);
-    app.add_plugins(health_hud::HealthHudPlugin);
-    app.add_plugins(mcrs_minecraft_client_gui::hotbar::HotbarPlugin);
+    app.add_plugins(mcrs_minecraft_gui_hud::GameModeSwitcherPlugin);
+    app.add_plugins(mcrs_minecraft_gui_hud::HudVisibilityPlugin);
+    app.add_plugins(mcrs_minecraft_gui_hud::CrosshairPlugin);
+    app.add_plugins(mcrs_minecraft_gui_hud::HealthHudPlugin);
+    app.add_plugins(mcrs_minecraft_gui_hud::HotbarPlugin);
     app.add_plugins(death_screen_plugin::DeathScreenPlugin);
     app.add_plugins(mcrs_minecraft_client_gui::inventory_clicks::InventoryClicksPlugin);
     if knobs.opens_inventory() {
@@ -349,8 +349,8 @@ pub fn run() -> AppExit {
         mcrs_minecraft_client_gui::creative_screen_plugin::CreativeScreenPlugin,
         mcrs_minecraft_gui_figure::InventoryFigurePlugin,
     ));
-    app.add_plugins(chat_input::ChatScreenPlugin);
-    app.add_plugins(mcrs_minecraft_client_gui::chat::ChatDrawPlugin);
+    app.add_plugins(mcrs_minecraft_gui_hud::ChatScreenPlugin);
+    app.add_plugins(mcrs_minecraft_gui_hud::ChatDrawPlugin);
     let preselected = world
         .as_deref()
         .filter(|_| local_world)

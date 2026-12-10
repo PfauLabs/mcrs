@@ -9,7 +9,7 @@ use crate::vanilla::VanillaAssets;
 use mcrs_minecraft_client_entity_view::{
     ClientEntityRenderPlugin, NameTagPlugin, NameTagVisibility, SignTextPlugin,
 };
-use mcrs_minecraft_client_gui::hud_visibility::HudVisibility;
+use mcrs_minecraft_gui_hud::HudVisibility;
 
 pub struct ClientTerrainPlugin(pub config::TerrainLimits);
 

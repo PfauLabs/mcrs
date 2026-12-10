@@ -500,7 +500,7 @@ mod tests {
         #[test]
         fn chat_log_003_and_chat_recv_005_the_hidden_hud_hides_the_closed_chat_and_the_overlay() {
             use crate::hud_visibility::HudVisibilityPlugin;
-            use crate::menu_test_app::insert_gui_assets;
+            use mcrs_minecraft_gui_primitives::gui_test_assets::ATLAS;
 
             let mut chat = Chat::default();
             chat.log.push(Text::text("hi"), 0, None);
@@ -530,7 +530,8 @@ mod tests {
                 .insert_resource(GuiTick(1))
                 .insert_resource(chat)
                 .insert_resource(lines);
-            insert_gui_assets(app.world_mut());
+            app.insert_resource(ATLAS.layout.clone())
+                .insert_resource(corpus_font().clone());
             let drawn = |app: &mut App| {
                 app.update();
                 let mut layer = app

@@ -258,7 +258,6 @@ mod tests {
     use mcrs_minecraft_text::Text;
 
     use super::*;
-    use crate::hotbar::hotbar;
     use crate::menu_label_text::LABEL_COLOR;
     use mcrs_minecraft_gui_primitives::gui_test_assets::{MODELS, TABLE};
     use mcrs_minecraft_gui_scene::GuiBand;
@@ -370,41 +369,6 @@ mod tests {
         for (container, place, menu) in placed {
             assert_eq!(filled(&stacks(container, &[place])), vec![menu]);
         }
-    }
-
-    #[test]
-    fn the_hotbar_lists_the_vanilla_rectangles_in_order() {
-        let table = stacks(None, &[Place::Player(3), Place::Player(40)]);
-        let mut layer = GuiLayer::new(GuiBand::Screen, 0);
-        hotbar(&mut layer, SIZE, 3, &table, |_| Some(*ICON));
-        let out = &layer.quads();
-        let cx = 213;
-        assert_eq!(
-            out[0],
-            GuiQuad::Sprite {
-                rect: IRect::new(cx - 91, 218, cx + 91, 240),
-                region: "hud/hotbar",
-                color: WHITE
-            }
-        );
-        assert_eq!(
-            out[1],
-            GuiQuad::Sprite {
-                rect: IRect::new(cx - 92 + 60, 217, cx - 92 + 60 + 24, 240),
-                region: "hud/hotbar_selection",
-                color: WHITE
-            }
-        );
-        assert!(
-            matches!(out[2], GuiQuad::Sprite { rect, region: "hud/hotbar_offhand_left", .. } if rect.min == IVec2::new(cx - 120, 217))
-        );
-        assert!(
-            matches!(out[3], GuiQuad::Icon { origin, .. } if origin == IVec2::new(cx - 90 + 62, 221))
-        );
-        assert!(
-            matches!(out[4], GuiQuad::Icon { origin, .. } if origin == IVec2::new(cx - 117, 221))
-        );
-        assert_eq!(out.len(), 5);
     }
 
     fn items(out: &[GuiQuad]) -> Vec<IVec2> {

@@ -220,7 +220,6 @@ mod tests {
         use super::super::*;
         use crate::accessibility_settings_screen::{self, accessibility_settings_screen};
         use crate::controls_screen::controls_screen;
-        use crate::game_mode_switcher::GameModeSwitcher;
         use crate::menu_test_app::{
             Stacked, caption, click, game_app, grab_mode, insert_gui_assets, shown_menu, stacked,
             tap_escape,
@@ -232,6 +231,7 @@ mod tests {
         use crate::pause_screen::pause_screen;
         use crate::video_settings_screen::{self, video_settings_screen};
         use mcrs_minecraft_game_mode::GameMode;
+        use mcrs_minecraft_gui_hud::GameModeSwitcher;
         use mcrs_minecraft_gui_menu::MenuPlugin;
         use mcrs_minecraft_gui_menu_draw::MenuDrawPlugin;
         use mcrs_minecraft_gui_primitives::gui_test_assets::GUI;

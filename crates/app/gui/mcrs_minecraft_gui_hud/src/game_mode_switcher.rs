@@ -411,8 +411,7 @@ mod tests {
         use mcrs_minecraft_resource_set::resource_set::ResourceSet;
 
         use super::*;
-        use crate::menu_test_app::insert_gui_assets;
-        use mcrs_minecraft_gui_primitives::gui_test_assets::{MODELS, TABLE};
+        use mcrs_minecraft_gui_primitives::gui_test_assets::{ATLAS, MODELS, TABLE, corpus_font};
         use mcrs_minecraft_gui_scene::GuiQuad;
         use mcrs_minecraft_gui_scene::GuiSize;
         use mcrs_minecraft_gui_scene::SceneIcon;
@@ -439,7 +438,8 @@ mod tests {
         #[test]
         fn the_switcher_draws_the_icon_stack_of_each_entry_over_its_slot() {
             let mut app = App::new();
-            insert_gui_assets(app.world_mut());
+            app.insert_resource(ATLAS.layout.clone())
+                .insert_resource(corpus_font().clone());
             app.insert_resource(GuiSize {
                 width: 427,
                 height: 240,

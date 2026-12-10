@@ -104,7 +104,6 @@ pub(crate) fn container_draw(
 mod tests {
     use super::*;
     use crate::container_screen::ContainerScreen;
-    use crate::hotbar::{HotbarLayer, hotbar_draw};
     use bevy::prelude::{ButtonInput, KeyCode, UVec2};
     use mcrs_minecraft_engine_inventory_menu::{MenuButtons, MenuCommandsExt};
     use mcrs_minecraft_engine_item::{ItemCommandsExt, ItemPlugin, StackCommandsExt};
@@ -156,7 +155,6 @@ mod tests {
         .init_resource::<ButtonInput<KeyCode>>()
         .add_plugins((GuiScreenPlugin, PlayerHoldersPlugin));
         let world = app.world_mut();
-        world.spawn(HotbarLayer);
         world.spawn(ContainerLayer);
         let player = world.spawn_empty().id();
         world
@@ -184,14 +182,12 @@ mod tests {
         app.update();
 
         let world = app.world_mut();
-        let draw_hotbar = world.register_system(hotbar_draw);
         let draw_container = world.register_system(container_draw);
         let mut layers = world.query::<&mut GuiLayer>();
         let mut frame = |world: &mut World| {
             for mut layer in layers.iter_mut(world) {
                 layer.redraw();
             }
-            world.run_system(draw_hotbar).unwrap();
             world.run_system(draw_container).unwrap();
         };
         frame(world);
@@ -205,8 +201,8 @@ mod tests {
             .collect();
         assert_eq!(
             icons.len(),
-            9 + 27 + 36 + 1,
-            "the hotbar, the chest, the player inventory and the carried stack"
+            27 + 36 + 1,
+            "the chest, the player inventory and the carried stack"
         );
         assert!(
             icons.iter().all(|icon| icon.overlay.count == 5),
