@@ -1,4 +1,6 @@
+mod advance_tick_velocities;
 mod entities;
+mod entity_light;
 mod glyph_page;
 mod local_player_body;
 mod name_tag;
@@ -7,6 +9,7 @@ mod sign_text;
 mod sign_text_layout;
 #[cfg(not(target_family = "wasm"))]
 mod skin_download;
+mod sleeping_beds;
 
 pub use entities::ClientEntityRenderPlugin;
 pub use glyph_page::TextAssetsPlugin;

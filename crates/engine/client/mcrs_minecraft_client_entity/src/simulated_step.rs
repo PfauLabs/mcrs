@@ -8,13 +8,13 @@ use mcrs_minecraft_engine_entity_motion::MotionStep;
 use mcrs_minecraft_engine_entity_motion::StirredTiles;
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_entity_motion_state::MotionState;
+use mcrs_minecraft_engine_entity_visual::ticked;
 use mcrs_minecraft_entity_key::TileKey;
 use mcrs_minecraft_entity_tick::Side;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{Age, ClientEntity};
 
 use crate::motion_tick::MotionTick;
-use crate::ticked::ticked;
 
 #[cfg_attr(
     mcrs_lint,

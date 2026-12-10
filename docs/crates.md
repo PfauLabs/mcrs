@@ -357,7 +357,7 @@ Use the crate that owns the item. Do not write a second copy.
 ### client
 
 - `mcrs_minecraft_client_column_cache`: The store of the loaded columns of a Minecraft client, the arrival and the settle passes of the chunk packets, and the light
-- `mcrs_minecraft_client_entity`: The packet side of the client entities that the server adds: the packets that add, move and change an entity, and the network id of each entity
+- `mcrs_minecraft_client_entity`: The client entities that the server adds: the packets that add, move and change an entity, the network id of each entity, and the local steps of the items, falling blocks, TNT and orbs
 - `mcrs_minecraft_client_local_player`: The systems that drive the local player of a Minecraft client: the walk, the block breaking, the load of a level and the attributes
 - `mcrs_minecraft_client_local_world`: The world list and the state of the local server of a Minecraft client
 - `mcrs_minecraft_client_player`: The state of the local player of a Minecraft client that the packets of the server write, and the login that spawns the player
@@ -534,7 +534,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_client_capture`: The capture tools of a Minecraft client: screenshots, the settle watch and the offscreen render target
 - `mcrs_minecraft_client_control`: A local socket that reads the state of a Minecraft client and drives its input, one text line in and one JSON line out
 - `mcrs_minecraft_client_dev`: The development tools of a Minecraft client: guards, census, traces, raster scale, scripted flight and frame captures
-- `mcrs_minecraft_client_entity_view`: The entity and name view of a Minecraft client: entity models, the local player body, player skins, name tags and sign text
+- `mcrs_minecraft_client_entity_view`: The entity and name view of a Minecraft client: entity models, the local player body, player skins, name tags and sign text, and the light, the bed and the tick velocity of each drawn entity
 - `mcrs_minecraft_client_gui`: The GUI of a Minecraft client: hotbar, inventory and chat screens, game mode switcher and slot item models
 - `mcrs_minecraft_client_headless`: The core plugins of a Minecraft client without a window or a renderer, and the headless client that runs them
 - `mcrs_minecraft_client_light`: The coloured light of a Minecraft client: the light colour tables and the light volume fed from the loaded columns

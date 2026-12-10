@@ -1,5 +1,4 @@
 mod add_entity_data;
-mod entity_light;
 mod fuse;
 mod item_entity_stack;
 mod motion_tick;
@@ -11,8 +10,6 @@ mod receive;
 mod receive_movement;
 mod remove_spent_entities;
 mod simulated_step;
-mod sleeping_beds;
-mod ticked;
 mod tracked_velocity;
 
 pub use add_entity_data::*;

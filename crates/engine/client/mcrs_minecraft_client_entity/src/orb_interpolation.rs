@@ -1,10 +1,9 @@
 use bevy_ecs::prelude::*;
 use glam::DVec3;
 use mcrs_minecraft_engine_entity_motion_state::MotionState;
+use mcrs_minecraft_engine_entity_visual::ticked;
 use mcrs_minecraft_entity_visual::{Age, Motion, Placement, Rotation};
 use mcrs_minecraft_trig::wrap_degrees_f64;
-
-use crate::ticked::ticked;
 
 const STEPS: u8 = 3;
 const MIN_FOLLOW_DISTANCE_SQUARED: f64 = 1e-5;

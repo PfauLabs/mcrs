@@ -13,7 +13,6 @@ use mcrs_minecraft_entity_visual::{
     Age, ClientEntity, Equipment, Living, Motion, Placement, PlayerPoseTicks, ServerTicking,
     SyncedData,
 };
-use mcrs_minecraft_entity_visual_frame::{SleepingBed, TickVelocity};
 use mcrs_minecraft_motion_state::{Body, MotionRow};
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
@@ -116,11 +115,7 @@ fn on_add_entity(
         }
     }
     if client.kind == EntityType::Player {
-        spawned.insert((
-            PlayerPoseTicks::default(),
-            TickVelocity::new(velocity),
-            SleepingBed::default(),
-        ));
+        spawned.insert(PlayerPoseTicks::default());
     }
     match client.type_data() {
         Some(data) if data.is_living() => {

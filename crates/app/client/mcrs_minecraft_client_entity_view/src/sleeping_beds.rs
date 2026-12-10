@@ -1,10 +1,11 @@
-use bevy_ecs::prelude::*;
+use bevy::ecs::prelude::*;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_key::block_tag_keys;
 use mcrs_minecraft_client_column_cache::ColumnStore;
 use mcrs_minecraft_core::Direction;
-use mcrs_minecraft_entity_visual::SyncedData;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_entity_visual::{ClientEntity, SyncedData};
 use mcrs_minecraft_entity_visual_frame::SleepingBed;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_volume::BlockVolume;
@@ -51,6 +52,21 @@ pub(crate) fn build_bed_facings(
         }
     }
     commands.insert_resource(BedFacings(facings));
+}
+
+pub(crate) fn add_sleeping_bed(
+    event: On<Add<ClientEntity>>,
+    entities: Query<&ClientEntity>,
+    mut commands: Commands,
+) {
+    if entities
+        .get(event.entity)
+        .is_ok_and(|client| client.kind == EntityType::Player)
+    {
+        commands
+            .entity(event.entity)
+            .insert_if_new(SleepingBed::default());
+    }
 }
 
 pub(crate) fn find_sleeping_beds(

@@ -1,7 +1,6 @@
 use bevy_app::{App, FixedUpdate, Plugin, PostUpdate, Update};
 use bevy_ecs::prelude::*;
 use bevy_ecs::schedule::SystemCondition;
-use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_client_column_cache::{ColumnChange, ColumnStore};
 use mcrs_minecraft_client_session::{ClientPhysicsTables, SessionSet, session_boundary};
 use mcrs_minecraft_engine_entity_motion::MotionPassPlugin;
@@ -10,11 +9,8 @@ use mcrs_minecraft_engine_entity_motion_state::MotionRelease;
 use mcrs_minecraft_engine_entity_motion_state::MotionSteps;
 use mcrs_minecraft_engine_entity_visual::EntityTickPlugin;
 use mcrs_minecraft_entity_visual::{ClientEntityTick, ServerTicking};
-use mcrs_minecraft_entity_visual_frame::EntityLightSystems;
 use mcrs_minecraft_network::client::ConnectionEnded;
-use mcrs_minecraft_registries::CurrentRegistries;
 
-use crate::entity_light::{resample_relit_entities, write_entity_light};
 use crate::fuse::burn_fuses;
 use crate::motion_tick::{MotionTick, advance_motion_tick};
 use crate::network_entities::{NetworkEntities, clear_network_entities};
@@ -25,8 +21,10 @@ use crate::remove_spent_entities::remove_spent_entities;
 use crate::simulated_step::{
     hold_entities_that_do_not_step, step_simulated_entities, stir_changed_blocks, tiles_stirred,
 };
-use crate::sleeping_beds::{BedFacings, build_bed_facings, find_sleeping_beds};
 use crate::tracked_velocity::tick_velocities;
+
+#[derive(SystemSet, Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct ClientEntityMotion;
 
 pub struct ClientEntityPlugin;
 
@@ -45,15 +43,9 @@ impl Plugin for ClientEntityPlugin {
             .add_systems(
                 FixedUpdate,
                 (
-                    tick_velocities.after(ClientEntityTick),
-                    build_bed_facings.run_if(
-                        resource_exists::<Blocks>
-                            .and_then(resource_exists_and_changed::<CurrentRegistries>),
-                    ),
-                    find_sleeping_beds
+                    tick_velocities
                         .after(ClientEntityTick)
-                        .run_if(resource_exists::<ColumnStore>)
-                        .run_if(resource_exists::<BedFacings>),
+                        .in_set(ClientEntityMotion),
                     (
                         advance_motion_tick,
                         stir_changed_blocks
@@ -76,19 +68,17 @@ impl Plugin for ClientEntityPlugin {
                     )
                         .chain()
                         .after(MotionPass),
-                    project_simulated_positions.before(ClientEntityTick),
-                    project_simulated_positions.after(remove_spent_entities),
+                    project_simulated_positions
+                        .before(ClientEntityTick)
+                        .in_set(ClientEntityMotion),
+                    project_simulated_positions
+                        .after(remove_spent_entities)
+                        .in_set(ClientEntityMotion),
                 ),
             )
             .add_systems(
                 PostUpdate,
-                (
-                    project_simulated_positions.before(EntityLightSystems),
-                    (write_entity_light, resample_relit_entities)
-                        .chain()
-                        .in_set(EntityLightSystems)
-                        .run_if(resource_exists::<ColumnStore>),
-                ),
+                project_simulated_positions.in_set(ClientEntityMotion),
             )
             .add_systems(
                 Update,

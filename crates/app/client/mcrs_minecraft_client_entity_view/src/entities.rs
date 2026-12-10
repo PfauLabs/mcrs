@@ -1,12 +1,21 @@
+use bevy::ecs::schedule::SystemCondition;
 use bevy::prelude::*;
 use bevy::render::renderer::RenderDevice;
 use bevy::render::settings::WgpuLimits;
+use mcrs_minecraft_block::definition::Blocks;
+use mcrs_minecraft_client_column_cache::{ColumnChange, ColumnStore};
+use mcrs_minecraft_client_entity::ClientEntityMotion;
 use mcrs_minecraft_client_session::{SessionSet, session_boundary};
+use mcrs_minecraft_client_terrain::block_catalog::BlockCatalog;
 use mcrs_minecraft_entity_render::EntityRenderPlugin;
 use mcrs_minecraft_entity_view::{EntityAssets, EntityViewPlugin, entity_passes};
+use mcrs_minecraft_entity_visual::ClientEntityTick;
+use mcrs_minecraft_entity_visual_frame::EntityLightSystems;
 use mcrs_minecraft_registries::CurrentRegistries;
 
-use mcrs_minecraft_client_terrain::block_catalog::BlockCatalog;
+use crate::advance_tick_velocities::{add_tick_velocity, advance_tick_velocities};
+use crate::entity_light::{resample_relit_entities, write_entity_light};
+use crate::sleeping_beds::{BedFacings, add_sleeping_bed, build_bed_facings, find_sleeping_beds};
 
 pub struct ClientEntityRenderPlugin;
 
@@ -29,7 +38,34 @@ impl Plugin for ClientEntityRenderPlugin {
                     .run_if(resource_exists::<CurrentRegistries>)
                     .run_if(entity_passes),
             ),
-        );
+        )
+        .configure_sets(PostUpdate, EntityLightSystems.after(ClientEntityMotion))
+        .add_systems(
+            FixedUpdate,
+            (
+                advance_tick_velocities.after(ClientEntityMotion),
+                build_bed_facings.run_if(
+                    resource_exists::<Blocks>
+                        .and_then(resource_exists_and_changed::<CurrentRegistries>),
+                ),
+                find_sleeping_beds
+                    .after(ClientEntityTick)
+                    .run_if(resource_exists::<ColumnStore>)
+                    .run_if(resource_exists::<BedFacings>),
+            ),
+        )
+        .add_systems(
+            PostUpdate,
+            (
+                write_entity_light,
+                resample_relit_entities.run_if(resource_exists::<Messages<ColumnChange>>),
+            )
+                .chain()
+                .in_set(EntityLightSystems)
+                .run_if(resource_exists::<ColumnStore>),
+        )
+        .add_observer(add_tick_velocity)
+        .add_observer(add_sleeping_bed);
     }
 }
 
