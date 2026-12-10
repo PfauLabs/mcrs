@@ -462,6 +462,9 @@ is the rule of a kind or of an attribute, not of a component type.
 | `Byte` with `Clamp` | a var-int, also out of `0..255` | the byte |
 | An optional field with a `default` | the Boolean `00`, or `01` and a value | the value; it is the default for `00` |
 
+Step 5 adds one difference to the table. The value form of a `Text` is its tape, and not
+its network NBT. Decision 1 of section "The decisions of step 5" gives the tape.
+
 A saved position can hold an int that the wire long cannot (STK-SHP-039 gives `y` = 4096). The
 value holds the 3 ints, so a saved form stays the same after a read. Each int is a var-int, by
 the rule of `Int`. The wire writer refuses a position out of the range of STK-SHP-005.
@@ -570,7 +573,9 @@ compound. The walk found the same difference in `container_loot`, in `map_decora
 
 - **A compound in a network NBT has no order.** That is true for each value whose wire form
   holds a network NBT: `SavedNbt`, `TypedNbt`, `Nbt`, `Text`, and the value of a `KeyedMap` of
-  `Predicate`. A compare of such bytes is a compare of trees.
+  `Predicate`. A compare of such bytes is a compare of trees. The value of a `Text` holds its
+  tape, and the tape has the fixed order of the `Serialize` of `Text` (decision 1 of section
+  "The decisions of step 5").
 - **A map of the kinds `Map`, `KeyedMap` and the patch of a `Stack` has the order that its
   writer chose.** Equality ignores that order. A value keeps the order that it has, so a wire
   form that is read and written again has the same order outside a network NBT.
@@ -1018,10 +1023,11 @@ count and the damage. A system reads it with `stack.get()`.
 "minecraft:lore": { "list": { "item": "text", "max": 256 } }
 ```
 
-The wire form of a text is a network NBT. The saved write gives that NBT to the serializer. The
-saved read takes a text in each form that `text-component.md` accepts and writes the NBT. The
-tooltip is the one reader. Its view of `Lore` gives each line as the bytes of one NBT, and the
-tooltip decodes a line into `Text` when the hovered stack changes. That view is a private type
+The wire form of a text is a network NBT. The value holds the tape of the text (decision 1 of
+section "The decisions of step 5"). The saved write replays that tape into the serializer. The
+saved read takes a text in each form that `text-component.md` accepts and writes the tape. The
+tooltip is the one reader. Its view of `Lore` gives each line as one tape, and the tooltip gets
+a `Text` from a line when the hovered stack changes. That view is a private type
 of `item_tooltip`.
 
 ### The irregular types
@@ -1475,10 +1481,62 @@ these, each against a row of the typed codec in the same run of `benches/codecs.
 | Wire read, by shape (step 8) | at most the typed wire read | The scratch check and copy took 72 to 74 ns against 101 to 102 ns, so the value form has about 25 % of room |
 | `saved_write_by_shape` (step 5) | at most 1.5 times the typed saved write | The walk matches a kind for each node, and no number exists. A larger cost blocks step 8, not step 5 |
 | Hash (step 5, then step 8) | at most 1.25 times the hash of today | A click hashes each stack that it changes, so the hash is on the path of each click |
-| Allocations | zero for each read of a value into a buffer with capacity; per stack, at most the typed codec | Section "Ownership" of `AGENTS.md` |
+| Allocations | zero for each read of a value into a buffer with capacity, except a value with a `Text` (decision 1 of section "The decisions of step 5"); per stack, at most the typed codec | Section "Ownership" of `AGENTS.md` |
 
 A miss of the allocation row stops a step. A miss of a time row goes to the maintainer with the
 numbers, before step 8 starts.
+
+### The decisions of step 5
+
+**1. The stored form of the kind `Text` is the tape.** The entry reads the network NBT of a
+text one time, with the decoder of `Text`. Then it records the events that the `Serialize` of
+`Text` emits. That record is the tape, and the value holds it. An event of a scalar holds its
+type and its bytes, so a `bool` stays a `bool`. A map and a list hold their length in bytes and
+their count of entries. The walk replays the tape into the saved sink, the hash serializer and
+the wire writer.
+
+Reasons:
+
+- NBT has no Boolean tag. The hash of a style flag, for example `bold`, needs the type `bool`.
+  A walk of NBT bytes gives a Byte, and the hash is wrong.
+- The tape is not a second text model. `Text` stays the only text model. The tape holds only
+  the events of its `Serialize`.
+
+The tape has these limits. The recorder refuses a tuple variant, a struct variant, each other
+newtype variant and an integer of 128 bits.
+
+- A struct is a map with string keys.
+- A unit variant is a string.
+- A newtype variant is recorded only for an NBT array tag.
+- A tape is replayed only into a sink that is not human-readable. The recorder records with
+  `is_human_readable` false, so a type that reads that flag records its binary form.
+
+The tape is private to `item_shape`. Its recorder, its replay and its split are `pub(crate)`.
+The walk is the only user of the tape, so no item of the tape is `pub`.
+
+Effects:
+
+- The wire write replays the tape into the NBT serializer of `mcrs_minecraft_nbt_serde`. Thus a
+  read and a write give the order of the `Serialize` of `Text`, as the typed codec does.
+  `item_shape` gets the dependency `mcrs_minecraft_nbt_serde`.
+- The entry decodes a `Text`, and the decode allocates. Thus a read of a value with a `Text`
+  into a buffer with capacity allocates. The allocation row of decision 5 of section "The
+  decisions of the split of step 4" states this exception.
+- In the test of the samples of `item_shape`, the expected bytes of a sample with a `Text`
+  value are the bytes of the typed write of the same value. The expected bytes of each other
+  sample stay the bytes of the sample. Each sample stays in the test. This check is stronger:
+  the entry normalizes a text, as the typed codec does.
+
+The spike measured the allocations per stack over the 21 recorded stacks of
+`benches/codecs.rs`. The typed codec is in brackets.
+
+| Row | By shape | Typed |
+|---|---|---|
+| Entry and wire read | 4.33 | 4.38 |
+| Saved write | 14.43 | 16.38 |
+| Hash | 1.00 | 1.00 |
+
+The wire bytes of the 21 stacks are equal to the typed wire bytes.
 
 ### The lines of `.deslop-please.allow` of the item chain
 
@@ -1582,6 +1640,11 @@ RFD 8 is in prediscussion. This RFD changes five of its statements.
 - **A shape table that a person writes as a Rust `static`.** Node indexes are not readable, and
   no step checks the table against the reports.
 - **One shared crate for each typed view.** A view with one reader needs no crate.
+- **NBT bytes as the stored form of a `Text`.** NBT has no Boolean tag, so the hash of a style
+  flag is wrong.
+- **A streaming normalizer of a text.** It is a second model of the decoder of `Text`.
+- **A tape for a subset of texts, with NBT bytes as the fallback.** It gives one kind two stored
+  forms, and the first option refuses NBT bytes.
 
 ## Risks
 
@@ -1591,8 +1654,9 @@ RFD 8 is in prediscussion. This RFD changes five of its statements.
 - **The samples.** 131 samples for 122 types do not show each case of each choice, each limit
   or each form that a reader accepts. The table of invented types covers each kind and each
   attribute but the three that section "The walk" names.
-- **Text in the value.** The wire NBT of a text and its saved form agree as trees in the walk.
-  The production value holds the bytes of the NBT, so its writer must give a fixed order.
+- **Text in the value.** The production value holds the tape of a text, and the `Serialize` of
+  `Text` gives its order. A change of that `Serialize` changes the value, the saved form, the
+  hash and the wire bytes together.
 - **The map order.** A value keeps the order of its entries, and equality ignores it. The tests
   of `item_stack` with recorded bytes show whether the typed decode of today changes an order.
 - **The tests.** `tests/it` of `item_stack` has 3512 lines, and many tests build typed values.
@@ -1825,3 +1889,7 @@ registry, in the wire form and in the saved form, and the value form never holds
 2026-12-10: step 4c is done. A position in the value form is 3 var-ints, `x`, `y` and `z`, and
 the names of the new errors are accepted. Each root keeps `WireRead::Walk` and
 `Equality::Walk`. The `Copy` roots of decision 6 in `keys_generator` are a separate later item.
+
+2026-12-10: section "The decisions of step 5" added. The lead accepts the tape as the stored
+form of the kind `Text`, and section "Options not chosen" gives the three options that the lead
+refused.
