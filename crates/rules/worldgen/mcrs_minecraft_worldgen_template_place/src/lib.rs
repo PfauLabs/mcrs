@@ -9,6 +9,6 @@ pub use entity::{
 pub use reorient::reorient;
 pub use template::{
     AppendLoot, BlockAgeTables, ChainKind, CompiledChain, CompiledProcessor, CompiledRule,
-    Placement, PosRule, Processed, SettingsRandom, block_mask, compile_chain, mirror_state,
-    place_template, rotate_state, state,
+    Placement, PosRule, Processed, SettingsRandom, block_mask, compile_chain, place_template,
+    state,
 };

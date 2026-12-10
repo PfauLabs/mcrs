@@ -31,7 +31,7 @@ use mcrs_minecraft_worldgen_feature::proto::{
 use mcrs_minecraft_worldgen_feature::rule_test::RuleTest;
 use mcrs_minecraft_worldgen_fixtures::dump_string;
 use mcrs_minecraft_worldgen_template_place::{
-    ChainKind, Placement, SettingsRandom, compile_chain, mirror_state, place_template, rotate_state,
+    ChainKind, Placement, SettingsRandom, compile_chain, place_template,
 };
 use mcrs_voxel::{BlockPos, BoundingBox};
 
@@ -773,19 +773,13 @@ mod exhaustive {
             let expected = census.get(&state).copied().unwrap_or([state; 5]);
             let got = turns
                 .map(|turn| {
-                    rotate_state(
-                        mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::world_states(),
-                        state,
-                        turn,
-                    )
+                    mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::world_states()
+                        .rotate_state(state, turn)
                 })
                 .into_iter()
                 .chain(mirrors.map(|mirror| {
-                    mirror_state(
-                        mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::world_states(),
-                        state,
-                        mirror,
-                    )
+                    mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::world_states()
+                        .mirror_state(state, mirror)
                 }));
             let labels = ["cw90", "cw180", "ccw90", "left_right", "front_back"];
             for ((label, want), got) in labels.iter().zip(expected).zip(got) {

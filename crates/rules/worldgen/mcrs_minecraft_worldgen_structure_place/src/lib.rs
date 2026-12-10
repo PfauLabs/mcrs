@@ -27,8 +27,7 @@ use mcrs_minecraft_worldgen_feature::template::FrozenTemplate;
 use mcrs_minecraft_worldgen_structure::orient::Orientation;
 use mcrs_minecraft_worldgen_template_place::GeneratedEntity;
 use mcrs_minecraft_worldgen_template_place::{
-    CompiledChain, CompiledProcessor, Placement, SettingsRandom, block_mask, mirror_state,
-    place_template, rotate_state, state,
+    CompiledChain, CompiledProcessor, Placement, SettingsRandom, block_mask, place_template, state,
 };
 use mcrs_voxel::BoundingBox;
 
@@ -39,7 +38,7 @@ impl Oriented {
     pub fn of(world: &WorldStates, state: VoxelId) -> Self {
         Oriented(Orientation::ALL.map(|orientation| {
             let (mirror, rotation) = orientation.mirror_rotation();
-            rotate_state(world, mirror_state(world, state, mirror), rotation)
+            world.rotate_state(world.mirror_state(state, mirror), rotation)
         }))
     }
 
