@@ -10,6 +10,7 @@ pub mod piece_box;
 pub mod piece_nbt;
 pub mod placement;
 pub mod plan;
+mod scattered;
 pub mod site;
 pub mod spawn_condition;
 pub mod structure_templates;
