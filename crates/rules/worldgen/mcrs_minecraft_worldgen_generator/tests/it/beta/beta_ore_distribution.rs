@@ -17,7 +17,7 @@ fn stone_volume(stone: VoxelId) -> BoxVolume {
     };
     BoxVolume::filled(
         bounds,
-        mcrs_minecraft_worldgen_generator_fixtures::support::corpus_state_of(stone),
+        mcrs_minecraft_worldgen_corpus_fixtures::support::corpus_state_of(stone).unwrap(),
     )
     .expect("a small box")
 }
@@ -55,8 +55,7 @@ fn drive(seed: i64, ids: &BetaOreBlockIds) -> (BoxVolume, u64) {
 
 #[test]
 fn veins_cross_the_column_border_on_the_pinned_draw_count() {
-    let ids =
-        BetaOreBlockIds::resolve(mcrs_minecraft_worldgen_generator_fixtures::support::corpus());
+    let ids = BetaOreBlockIds::resolve(mcrs_minecraft_worldgen_corpus_fixtures::support::corpus());
     let (volume, draws) = drive(populate_seed(0, 0, 12345), &ids);
     assert_eq!(draws, ORE_DRAW_COUNT_CHUNK_0_0_SEED_12345);
     let placed = placed(&volume, ids.stone.number().into());
@@ -99,10 +98,9 @@ fn the_region_takes_the_veins_the_box_takes() {
     use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 
     let ctx = mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::bare_fill_context(
-        mcrs_minecraft_worldgen_generator_fixtures::support::build_beta_router(),
+        mcrs_minecraft_worldgen_corpus_fixtures::support::build_beta_router().unwrap(),
     );
-    let ids =
-        BetaOreBlockIds::resolve(mcrs_minecraft_worldgen_generator_fixtures::support::corpus());
+    let ids = BetaOreBlockIds::resolve(mcrs_minecraft_worldgen_corpus_fixtures::support::corpus());
     let stone = VoxelId(ids.stone.number());
     let center = ColumnPos::new(0, 0);
     let snapshots =
@@ -118,7 +116,7 @@ fn the_region_takes_the_veins_the_box_takes() {
     column.unpack(&snapshots[4].sections);
     let mut cubes = mcrs_minecraft_worldgen_staging::RingCubes::default();
     let (_, registry) =
-        mcrs_minecraft_worldgen_generator_fixtures::beta_surface::build_beta_biome_source();
+        mcrs_minecraft_worldgen_corpus_fixtures::beta_surface::build_beta_biome_source().unwrap();
     let program =
         mcrs_minecraft_worldgen_generator_fixtures::feature_programs::beta_populate_program(
             &registry, 12345,
@@ -154,10 +152,10 @@ fn the_populate_feature_is_the_populate_step() {
     use mcrs_minecraft_worldgen_generator::stages::ColumnRegion;
     use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 
-    let terrain = mcrs_minecraft_worldgen_generator_fixtures::support::build_beta_router();
+    let terrain = mcrs_minecraft_worldgen_corpus_fixtures::support::build_beta_router().unwrap();
     let seed = terrain.router.world_seed as i64;
     let (_, registry) =
-        mcrs_minecraft_worldgen_generator_fixtures::beta_surface::build_beta_biome_source();
+        mcrs_minecraft_worldgen_corpus_fixtures::beta_surface::build_beta_biome_source().unwrap();
     let program = Arc::new(
         mcrs_minecraft_worldgen_generator_fixtures::feature_programs::beta_populate_program(
             &registry, seed,
@@ -167,7 +165,7 @@ fn the_populate_feature_is_the_populate_step() {
         terrain,
         Some(program),
     );
-    let stone: VoxelId = mcrs_minecraft_worldgen_generator_fixtures::support::corpus()
+    let stone: VoxelId = mcrs_minecraft_worldgen_corpus_fixtures::support::corpus()
         .default_state("minecraft:stone")
         .unwrap()
         .number()
@@ -202,8 +200,7 @@ fn the_populate_feature_is_the_populate_step() {
             .map(|(col, delta)| (col, delta.writes))
             .collect::<Vec<_>>()
     };
-    let ids =
-        BetaOreBlockIds::resolve(mcrs_minecraft_worldgen_generator_fixtures::support::corpus());
+    let ids = BetaOreBlockIds::resolve(mcrs_minecraft_worldgen_corpus_fixtures::support::corpus());
     let through_program = writes(&|region| region.run(0, &[], &mut DecorationScratch::default()));
     let direct = writes(&|region| apply_beta_ores_in(region, center.x, center.z, seed, &ids));
 

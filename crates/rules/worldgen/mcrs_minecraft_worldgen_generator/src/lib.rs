@@ -1229,13 +1229,13 @@ mod tests {
         column_fluid_field,
     };
 
-    use mcrs_minecraft_worldgen_generator_fixtures::support::build_settings_router;
+    use mcrs_minecraft_worldgen_corpus_fixtures::support::build_settings_router;
 
     #[test]
     fn a_lattice_node_does_not_depend_on_the_volume_around_it() {
         use glam::IVec3;
 
-        let router = build_settings_router("overworld", 777).router;
+        let router = build_settings_router("overworld", 777).unwrap().router;
         let cell = router.cell_size().expect("the router has a cell lattice");
         let mut fill = FillBuffers::default();
         let mut planes = LatticePlanes::default();
@@ -1298,7 +1298,7 @@ mod tests {
 
     #[test]
     fn a_lattice_borrowing_shorter_neighbour_planes_matches_a_lattice_filled_alone() {
-        let router = build_settings_router("overworld", 845).router;
+        let router = build_settings_router("overworld", 845).unwrap().router;
         let mut fill = FillBuffers::default();
         let mut planes = LatticePlanes::default();
 
@@ -1379,7 +1379,7 @@ mod tests {
 
             const SIDE: i32 = 64;
 
-            let terrain = build_settings_router("overworld", 845);
+            let terrain = build_settings_router("overworld", 845).unwrap();
             let router = &terrain.router;
             let cell = router.cell_size().expect("the router has a cell lattice");
             let mut fill = FillBuffers::default();

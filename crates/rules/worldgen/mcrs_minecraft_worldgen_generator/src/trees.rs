@@ -625,19 +625,19 @@ fn fluid_state_is(property: &str, value: &str) -> StatePropertiesPredicate {
 #[cfg(test)]
 mod tests {
     use mcrs_minecraft_resource::ResourceLocationBuf;
+    use mcrs_minecraft_worldgen_corpus_fixtures::support::biome_registry;
+    use mcrs_minecraft_worldgen_corpus_fixtures::support::blocks;
     use mcrs_minecraft_worldgen_feature::proto::Feature;
     use mcrs_minecraft_worldgen_fixtures::registry;
     use mcrs_minecraft_worldgen_generator_fixtures::feature_programs::block_state_of;
     use mcrs_minecraft_worldgen_generator_fixtures::feature_programs::corpus_features;
-    use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::biome_registry;
-    use mcrs_minecraft_worldgen_generator_fixtures::support::blocks;
     use std::collections::{BTreeMap, BTreeSet};
     #[test]
     fn a_survival_rule_reads_the_water_condition_its_block_names() {
         use mcrs_minecraft_block_key::block_keys::Block;
         use mcrs_voxel::BlockPos;
 
-        let registries = biome_registry(&["minecraft:plains"]);
+        let registries = biome_registry(&["minecraft:plains"]).unwrap();
         let providers = std::collections::BTreeMap::new();
         let resolver = crate::resolver::Resolver::new(&blocks().0, &registries, 0, &[], &providers)
             .expect("the corpus resolves");
@@ -736,7 +736,7 @@ mod tests {
             };
             assert_eq!(shape, matches, "{name}");
 
-            let registries = biome_registry(&["minecraft:badlands"]);
+            let registries = biome_registry(&["minecraft:badlands"]).unwrap();
             let compiled = crate::trees::compile_provider(
                 &proto,
                 &crate::resolver::Resolver::new(

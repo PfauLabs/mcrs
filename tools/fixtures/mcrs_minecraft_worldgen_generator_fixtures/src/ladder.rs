@@ -5,13 +5,13 @@ use crate::corpus_ores::ore_tables;
 use crate::feature_programs::build_program_with;
 use crate::feature_programs::corpus_features;
 use crate::feature_programs::one_step;
-use crate::support::biome_id;
-use crate::support::block_tags;
-use crate::support::blocks;
-use crate::support::build_beta_router;
-use crate::support::corpus_biomes;
-use crate::support::corpus_climate;
-use crate::support::test_registries;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::biome_id;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::block_tags;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::blocks;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::build_beta_router;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::corpus_biomes;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::corpus_climate;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::test_registries;
 
 use mcrs_minecraft_worldgen_generator::modern_carvers::ModernCarverBlockIds;
 
@@ -106,8 +106,8 @@ pub fn structure_dimension(structure: &str, biome_id: &str) -> Dimension {
         },
         seed,
     );
-    let biome = self::biome_id(test_registries(), biome_id);
-    let mut mask = FixedBitSet::with_capacity(corpus_biomes().len());
+    let biome = self::biome_id(test_registries(), biome_id).unwrap();
+    let mut mask = FixedBitSet::with_capacity(corpus_biomes().unwrap().len());
     mask.insert(biome.index());
     let tables = DimensionStructureTables {
         frozen: Arc::clone(frozen),
@@ -120,7 +120,7 @@ pub fn structure_dimension(structure: &str, biome_id: &str) -> Dimension {
         biomes: BiomeLookup::Fixed(biome.number()),
         predicates: ctx.predicates.clone(),
         world: Arc::clone(ctx.world.as_ref().expect("the dimension has a program")),
-        climate: Arc::clone(corpus_climate()),
+        climate: Arc::clone(corpus_climate().unwrap()),
         accessor_min_y: -64,
         accessor_height: 384,
     })
@@ -158,7 +158,9 @@ pub fn fill_context(consumer: Consumer) -> Dimension {
             return feature_dimension(ctx);
         }
         Consumer::BetaOre => {
-            let (source, registry) = crate::beta_surface::build_beta_biome_source();
+            let (source, registry) =
+                mcrs_minecraft_worldgen_corpus_fixtures::beta_surface::build_beta_biome_source()
+                    .unwrap();
             (Some(Arc::new(source)), registry, None)
         }
         Consumer::ModernOre => {
@@ -166,7 +168,7 @@ pub fn fill_context(consumer: Consumer) -> Dimension {
             (None, one_biome_registry(), Some(Arc::new(tables)))
         }
     };
-    let terrain = Arc::new(build_beta_router());
+    let terrain = Arc::new(build_beta_router().unwrap());
     let y_sections = dimension_y_sections(&terrain.router, -64, 24);
     let program = match consumer {
         Consumer::BetaOre => ColumnProgram {
@@ -191,8 +193,9 @@ pub fn fill_context(consumer: Consumer) -> Dimension {
                 )),
                 carver_blocks: Arc::new(ModernCarverBlockIds::resolve(
                     &blocks().0,
-                    block_tags().members(
+                    block_tags().unwrap().members(
                         block_tags()
+                            .unwrap()
                             .id(mcrs_minecraft_block_key::block_tag_keys::UNCARVABLE)
                             .expect("the corpus holds the uncarvable tag"),
                     ),
@@ -206,7 +209,7 @@ pub fn fill_context(consumer: Consumer) -> Dimension {
     let ctx = FillContext {
         blocks: blocks().0.clone(),
         biome: source.clone(),
-        predicates: heightmap_predicates(blocks(), block_tags()),
+        predicates: heightmap_predicates(blocks(), block_tags().unwrap()),
         world: program
             .features
             .as_ref()

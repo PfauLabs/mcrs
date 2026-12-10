@@ -37,7 +37,7 @@ use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 use mcrs_minecraft_worldgen_surface::MaterialScratch;
 use mcrs_minecraft_worldgen_surface::compile::MaterialProgram;
 
-use mcrs_minecraft_worldgen_generator_fixtures::support::{
+use mcrs_minecraft_worldgen_corpus_fixtures::support::{
     biome_id, biomes_of, carvers_of, corpus, material_router, registries_over,
 };
 
@@ -499,12 +499,15 @@ fn main() {
         ids.iter().map(|(name, id)| (id, name.as_str())).collect();
     numbered.sort();
     let leading: Vec<&str> = numbered.into_iter().map(|(_, name)| name).collect();
-    let registries = registries_over(&leading);
-    let (terrain, material) = material_router("overworld", seed, &registries);
-    let table = MultiNoiseBiomeTable::of_preset(Preset::Overworld, biomes_of(&registries)).unwrap();
-    let carvers = CarverBiomeTable::from_climate(Preset::Overworld.parameter_list(), carvers_of);
+    let registries = registries_over(&leading).unwrap();
+    let (terrain, material) = material_router("overworld", seed, &registries).unwrap();
+    let table = MultiNoiseBiomeTable::of_preset(Preset::Overworld, biomes_of(&registries).unwrap())
+        .unwrap();
+    let carvers = CarverBiomeTable::from_climate(Preset::Overworld.parameter_list(), |biome| {
+        carvers_of(biome).unwrap()
+    });
     let carver_ids = ModernCarverBlockIds::resolve(corpus(), []);
-    let biome = |name: &str| biome_id(&registries, name);
+    let biome = |name: &str| biome_id(&registries, name).unwrap();
     let surface_ids = SurfaceIds {
         eroded_badlands: biome("minecraft:eroded_badlands"),
         frozen_ocean: biome("minecraft:frozen_ocean"),

@@ -9,9 +9,9 @@ use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_worldgen_feature::template::PaletteState;
 use mcrs_minecraft_worldgen_fixtures::{dump_placements, dump_string};
 
+use mcrs_minecraft_worldgen_corpus_fixtures::support::corpus;
 use mcrs_minecraft_worldgen_feature::template::resolve_palette_state;
 use mcrs_minecraft_worldgen_generator_fixtures::structures::{freeze, parse_state, resolve};
-use mcrs_minecraft_worldgen_generator_fixtures::support::corpus;
 
 const MAGIC: &[u8; 8] = b"MCTMPLT0";
 

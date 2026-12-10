@@ -33,16 +33,16 @@ use super::template_parity::state_named;
 use super::template_parity::written;
 use mcrs_minecraft_biome::biome_climate::{RAIN_TEMPERATURE, temperature};
 use mcrs_minecraft_heightmap::{HeightmapPredicates, heightmap_predicates};
+use mcrs_minecraft_worldgen_corpus_fixtures::support::block_tags;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::blocks;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::corpus;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::corpus_climate;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::corpus_state_of;
 use mcrs_minecraft_worldgen_generator::generator::RunScratch;
 use mcrs_minecraft_worldgen_generator::structures::place::{column_clip, place_start};
 use mcrs_minecraft_worldgen_generator_fixtures::structures::frozen_shared;
 use mcrs_minecraft_worldgen_generator_fixtures::structures::parse_state;
 use mcrs_minecraft_worldgen_generator_fixtures::structures::resolve;
-use mcrs_minecraft_worldgen_generator_fixtures::support::block_tags;
-use mcrs_minecraft_worldgen_generator_fixtures::support::blocks;
-use mcrs_minecraft_worldgen_generator_fixtures::support::corpus;
-use mcrs_minecraft_worldgen_generator_fixtures::support::corpus_climate;
-use mcrs_minecraft_worldgen_generator_fixtures::support::corpus_state_of;
 use mcrs_minecraft_worldgen_seed_map::heightmap_kind;
 
 const MAGIC: &[u8; 8] = b"MCSTRGE0";
@@ -179,7 +179,7 @@ fn dump() -> &'static Dump {
 
 fn predicates() -> &'static HeightmapPredicates {
     static PREDICATES: LazyLock<HeightmapPredicates> =
-        LazyLock::new(|| heightmap_predicates(blocks(), block_tags()));
+        LazyLock::new(|| heightmap_predicates(blocks(), block_tags().unwrap()));
     &PREDICATES
 }
 
@@ -269,7 +269,7 @@ impl SiteWorld for FlatSiteWorld<'_> {
     }
 
     fn cold_enough_to_snow(&mut self, pos: IVec3, sea_level: i32) -> bool {
-        let climate = &corpus_climate()[usize::from(self.biome)];
+        let climate = &corpus_climate().unwrap()[usize::from(self.biome)];
         temperature(climate, pos.into(), sea_level) < RAIN_TEMPERATURE
     }
 }
@@ -285,10 +285,11 @@ fn flat_start(frozen: &FrozenStructures, case: &DumpCase) -> Option<Start> {
             .into_iter()
             .map(|state| state.unwrap_or(states.air))
             .collect(),
-        biome: mcrs_minecraft_worldgen_generator_fixtures::support::biome_id(
-            mcrs_minecraft_worldgen_generator_fixtures::support::test_registries(),
+        biome: mcrs_minecraft_worldgen_corpus_fixtures::support::biome_id(
+            mcrs_minecraft_worldgen_corpus_fixtures::support::test_registries(),
             &case.biome,
         )
+        .unwrap()
         .number(),
         states,
         predicates: predicates(),
@@ -328,15 +329,16 @@ fn region(case: &DumpCase, bounds: BoundingBox) -> BoxRegion {
         if let Some(state) = state {
             region
                 .blocks
-                .fill_layer(min_y + layer as i32, corpus_state_of(*state));
+                .fill_layer(min_y + layer as i32, corpus_state_of(*state).unwrap());
         }
     }
     region.world = world;
     region.extent.sea_level = sea_level;
-    region.biome = mcrs_minecraft_worldgen_generator_fixtures::support::biome_id(
-        mcrs_minecraft_worldgen_generator_fixtures::support::test_registries(),
+    region.biome = mcrs_minecraft_worldgen_corpus_fixtures::support::biome_id(
+        mcrs_minecraft_worldgen_corpus_fixtures::support::test_registries(),
         &case.biome,
     )
+    .unwrap()
     .number();
     let predicates = predicates().clone();
     region.with_height(move |blocks: &BoxVolume, kind: HeightmapName, _, _| {

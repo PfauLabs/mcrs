@@ -18,17 +18,17 @@ use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 use mcrs_minecraft_worldgen_staging::RegionSnapshots;
 
 use mcrs_minecraft_block_key::fluid_keys::Fluid;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::biome_registry;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::blocks;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::build_beta_router;
 use mcrs_minecraft_worldgen_generator_fixtures::feature_programs::TEMPERATE;
 use mcrs_minecraft_worldgen_generator_fixtures::feature_programs::block_state_of;
 use mcrs_minecraft_worldgen_generator_fixtures::feature_programs::build_program;
 use mcrs_minecraft_worldgen_generator_fixtures::feature_programs::one_step;
 use mcrs_minecraft_worldgen_generator_fixtures::feature_programs::try_build_program;
 use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::bare_fill_context;
-use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::biome_registry;
 use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::flat_snapshot;
 use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::region_of;
-use mcrs_minecraft_worldgen_generator_fixtures::support::blocks;
-use mcrs_minecraft_worldgen_generator_fixtures::support::build_beta_router;
 
 const ORE: &str = r#"{
   "type": "minecraft:ore",
@@ -110,9 +110,9 @@ fn run(center: ColumnPos) -> Vec<(ColumnPos, Vec<(u32, VoxelId)>)> {
 }
 
 fn run_tables(tables: FeatureTables, center: ColumnPos) -> Vec<(ColumnPos, Vec<(u32, VoxelId)>)> {
-    let terrain = Arc::new(build_beta_router());
+    let terrain = Arc::new(build_beta_router().unwrap());
     let y_sections = dimension_y_sections(&terrain.router, -64, 24);
-    let registry = biome_registry(&[BIOME]);
+    let registry = biome_registry(&[BIOME]).unwrap();
     let program = Arc::new(program_of(&tables, &registry));
     let ctx = FillContext {
         program: mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::modern_program(Some(
@@ -163,7 +163,7 @@ fn a_modern_run_places_the_ore_the_window_biome_carries() {
 
 #[test]
 fn a_biome_the_source_cannot_answer_with_carries_no_features() {
-    let registry = biome_registry(&[BIOME]);
+    let registry = biome_registry(&[BIOME]).unwrap();
     let program = program_of(&tables(), &registry);
     assert!(program.slot_of(0).is_some());
     assert!(program.slot_of(1).is_none());
@@ -178,7 +178,7 @@ fn a_biome_the_source_cannot_answer_with_carries_no_features() {
 
 #[test]
 fn a_missing_name_fails_the_build_and_an_unsupported_shape_only_skips() {
-    let registry = biome_registry(&[BIOME]);
+    let registry = biome_registry(&[BIOME]).unwrap();
     let selecting = tables_of(
         r#"{ "type": "minecraft:random_selector", "features": [],
              "default": "test:absent" }"#,
@@ -256,7 +256,7 @@ fn a_nested_feature_without_a_generator_still_spends_its_chain() {
 fn a_biome_carries_a_feature_it_names_at_any_step() {
     const OTHER: &str = "minecraft:desert";
 
-    let registry = biome_registry(&[BIOME, OTHER]);
+    let registry = biome_registry(&[BIOME, OTHER]).unwrap();
 
     let shared = test_entry(
         serde_json::from_str::<Feature>(ORE).expect("the ore feature parses"),
@@ -285,8 +285,9 @@ fn a_biome_carries_a_feature_it_names_at_any_step() {
             .collect(),
     };
     let program = program_of(&tables, &registry);
-    let other =
-        mcrs_minecraft_worldgen_generator_fixtures::support::biome_id(&registry, OTHER).number();
+    let other = mcrs_minecraft_worldgen_corpus_fixtures::support::biome_id(&registry, OTHER)
+        .unwrap()
+        .number();
 
     assert!(
         program.carries(other, 0, 0),
@@ -298,7 +299,7 @@ fn a_biome_carries_a_feature_it_names_at_any_step() {
 fn the_empty_fluid_matches_every_state_that_holds_no_fluid() {
     use mcrs_minecraft_worldgen_feature::compile::{BlockResolver, StateQuery};
 
-    let registries = biome_registry(&[BIOME]);
+    let registries = biome_registry(&[BIOME]).unwrap();
     let resolver = mcrs_minecraft_worldgen_generator::resolver::Resolver::new(
         &blocks().0,
         &registries,
@@ -335,7 +336,7 @@ fn a_source_only_fluid_query_holds_sources_and_waterlogged_blocks() {
     use mcrs_minecraft_block_predicate::state_properties::StatePropertiesPredicate;
     use mcrs_minecraft_worldgen_feature::compile::{BlockResolver, StateQuery};
 
-    let registries = biome_registry(&[BIOME]);
+    let registries = biome_registry(&[BIOME]).unwrap();
     let providers = std::collections::BTreeMap::new();
     let resolver = mcrs_minecraft_worldgen_generator::resolver::Resolver::new(
         &blocks().0,

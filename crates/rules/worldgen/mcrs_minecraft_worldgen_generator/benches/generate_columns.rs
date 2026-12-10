@@ -13,7 +13,7 @@ use mcrs_voxel::BlockPos;
 use mcrs_voxel::LocalPos;
 use std::hint::black_box;
 
-use mcrs_minecraft_worldgen_generator_fixtures::support::build_settings_router;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::build_settings_router;
 
 fn y_sections() -> Vec<i32> {
     (-4..20).collect()
@@ -48,7 +48,7 @@ fn checksum(label: &str, terrain: &mcrs_minecraft_worldgen_density_router::Noise
 }
 
 fn bench_settings(c: &mut Criterion, label: &str) {
-    let terrain = build_settings_router(label, 845);
+    let terrain = build_settings_router(label, 845).unwrap();
     checksum(label, &terrain);
 
     let y = y_sections();

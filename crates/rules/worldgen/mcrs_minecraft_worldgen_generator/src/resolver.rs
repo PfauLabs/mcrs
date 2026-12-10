@@ -824,14 +824,14 @@ pub(crate) fn empty_mask(blocks: &BlockDefinitions) -> FixedBitSet {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use mcrs_minecraft_worldgen_corpus_fixtures::support::biome_registry;
+    use mcrs_minecraft_worldgen_corpus_fixtures::support::blocks;
     use mcrs_minecraft_worldgen_generator_fixtures::feature_programs::block_state_of;
-    use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::biome_registry;
-    use mcrs_minecraft_worldgen_generator_fixtures::support::blocks;
     #[test]
     fn a_spring_places_its_fluid_state_as_the_fluid_blocks_level() {
         use mcrs_minecraft_block_predicate::fluid_state::FluidState;
 
-        let registries = biome_registry(&["minecraft:plains"]);
+        let registries = biome_registry(&["minecraft:plains"]).unwrap();
         let providers = std::collections::BTreeMap::new();
         let resolver = Resolver::new(&blocks().0, &registries, 0, &[], &providers)
             .expect("the corpus resolves");

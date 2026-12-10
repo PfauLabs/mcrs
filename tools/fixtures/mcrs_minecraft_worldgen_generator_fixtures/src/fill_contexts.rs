@@ -1,8 +1,8 @@
-use crate::support::block_tags;
-use crate::support::blocks;
-use crate::support::registries_over;
-use crate::support::test_registries;
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
+use mcrs_minecraft_worldgen_corpus_fixtures::support::biome_registry;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::block_tags;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::blocks;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::test_registries;
 use std::sync::{Arc, LazyLock};
 
 use mcrs_minecraft_chunk::palette::{BiomePalette, BlockPalette};
@@ -48,7 +48,7 @@ pub fn fill_context_with(
         material: None,
         blocks: blocks().0.clone(),
         biome: None,
-        predicates: mcrs_minecraft_heightmap::heightmap_predicates(blocks(), block_tags()),
+        predicates: mcrs_minecraft_heightmap::heightmap_predicates(blocks(), block_tags().unwrap()),
         program: modern_program(features),
         structures: None,
     }
@@ -71,12 +71,6 @@ pub fn modern_program(
         carvers: None,
         features,
     }
-}
-
-pub fn biome_registry(names: &[&str]) -> Registries {
-    let mut names = names.to_vec();
-    names.sort_unstable();
-    registries_over(&names)
 }
 
 pub fn parameter_lists() -> &'static mcrs_minecraft_biome::parameter_list::ParameterLists {
@@ -169,26 +163,10 @@ pub fn beta_carver_table(
     .expect("a Beta biome source")
 }
 
-pub fn preset_ids() -> std::collections::HashMap<String, u8> {
-    let mut ids = std::collections::HashMap::new();
-    for biome in mcrs_minecraft_biome::overworld_preset::overworld_parameter_list().values() {
-        let next = ids.len() as u8;
-        ids.entry(biome.to_string()).or_insert(next);
-    }
-    ids
-}
-
-pub fn registry_numbered_as(ids: &std::collections::HashMap<String, u8>) -> Registries {
-    let mut named: Vec<(&u8, &String)> = ids.iter().map(|(name, id)| (id, name)).collect();
-    named.sort();
-    let names: Vec<&str> = named.into_iter().map(|(_, name)| name.as_str()).collect();
-    crate::support::registries_over(&names)
-}
-
 pub fn world_states() -> &'static Arc<mcrs_minecraft_worldgen_feature::placer::WorldStates> {
     static STATES: LazyLock<Arc<mcrs_minecraft_worldgen_feature::placer::WorldStates>> =
         LazyLock::new(|| {
-            let registries = biome_registry(&["minecraft:plains"]);
+            let registries = biome_registry(&["minecraft:plains"]).unwrap();
             let states =
                 mcrs_minecraft_worldgen_generator::resolver::world_states(&blocks().0, &registries)
                     .expect("the world states resolve");

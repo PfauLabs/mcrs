@@ -14,14 +14,14 @@ use mcrs_minecraft_worldgen_density_router::NoiseRouter;
 use mcrs_voxel::ColumnPos;
 
 use super::carving_regions::planned_mask;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::build_settings_router;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::carvers_of;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::corpus;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::corpus_state_of;
 use mcrs_minecraft_worldgen_generator::generation_planner::GenerationPlanner;
 use mcrs_minecraft_worldgen_generator::modern_carvers::{CarverBiomeTable, ModernCarverBlockIds};
 use mcrs_minecraft_worldgen_generator::stages::{ColumnGenerator, FillContext, fill_pooled};
 use mcrs_minecraft_worldgen_generator_fixtures::column_plans::plan_alone;
-use mcrs_minecraft_worldgen_generator_fixtures::support::build_settings_router;
-use mcrs_minecraft_worldgen_generator_fixtures::support::carvers_of;
-use mcrs_minecraft_worldgen_generator_fixtures::support::corpus;
-use mcrs_minecraft_worldgen_generator_fixtures::support::corpus_state_of;
 use mcrs_minecraft_worldgen_generator_fixtures::surface::fill_context;
 use mcrs_minecraft_worldgen_seed_map::extent;
 
@@ -76,8 +76,12 @@ impl Dimension {
 
 fn world(dimension: Dimension, seed: u64) -> (NoiseRouter, CarverBiomeTable) {
     (
-        build_settings_router(dimension.settings(), seed).router,
-        CarverBiomeTable::from_climate(dimension.preset().parameter_list(), carvers_of),
+        build_settings_router(dimension.settings(), seed)
+            .unwrap()
+            .router,
+        CarverBiomeTable::from_climate(dimension.preset().parameter_list(), |biome| {
+            carvers_of(biome).unwrap()
+        }),
     )
 }
 
@@ -181,16 +185,17 @@ fn biome_registry(dimension: Dimension) -> Registries {
         }
     }
     names.sort_unstable();
-    mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::biome_registry(&names)
+    mcrs_minecraft_worldgen_corpus_fixtures::support::biome_registry(&names).unwrap()
 }
 
 fn carving_context(dimension: Dimension, seed: u64) -> FillContext {
     let registry = biome_registry(dimension);
-    let (terrain, material) = mcrs_minecraft_worldgen_generator_fixtures::support::material_router(
+    let (terrain, material) = mcrs_minecraft_worldgen_corpus_fixtures::support::material_router(
         dimension.settings(),
         seed,
         &registry,
-    );
+    )
+    .unwrap();
     let source = BiomeSource::MultiNoise(MultiNoiseBiomeSource::Preset(
         mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::parameter_list_id(
             dimension.preset().name(),
@@ -208,7 +213,7 @@ fn carving_context(dimension: Dimension, seed: u64) -> FillContext {
 
 fn block_key(keys: &mut HashMap<u16, u64>, state: VoxelId) -> u64 {
     *keys.entry(state.0).or_insert_with(|| {
-        let id = corpus_state_of(state);
+        let id = corpus_state_of(state).unwrap();
         let block = corpus().owner(id).unwrap();
         let name = block
             .identifier

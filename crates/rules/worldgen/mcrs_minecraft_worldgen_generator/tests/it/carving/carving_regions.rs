@@ -14,6 +14,10 @@ use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density_router::NoiseRouter;
 use mcrs_voxel::ColumnPos;
 
+use mcrs_minecraft_worldgen_corpus_fixtures::beta_surface::build_beta_biome_source;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::build_settings_router;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::carvers_of;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::corpus;
 use mcrs_minecraft_worldgen_generator::generation_planner::{
     ColumnCarving, ColumnPlan, GenerationPlanner, PlanCarving, PlanInputs, PlanJob, PlanKey,
 };
@@ -21,11 +25,7 @@ use mcrs_minecraft_worldgen_generator::modern_carvers::{
     CarverBiomeTable, ColumnSpan, ModernCarverBlockIds, carve_sources, whole_climate_space,
 };
 use mcrs_minecraft_worldgen_generator::stages::{ColumnGenerator, FillContext, fill_pooled};
-use mcrs_minecraft_worldgen_generator_fixtures::beta_surface::build_beta_biome_source;
 use mcrs_minecraft_worldgen_generator_fixtures::column_plans::plan_alone;
-use mcrs_minecraft_worldgen_generator_fixtures::support::build_settings_router;
-use mcrs_minecraft_worldgen_generator_fixtures::support::carvers_of;
-use mcrs_minecraft_worldgen_generator_fixtures::support::corpus;
 use mcrs_minecraft_worldgen_generator_fixtures::surface::fill_context;
 use mcrs_minecraft_worldgen_generator_fixtures::surface::overworld_biome_registry;
 use mcrs_minecraft_worldgen_generator_fixtures::surface::overworld_material_router;
@@ -33,7 +33,7 @@ use mcrs_minecraft_worldgen_seed_map::extent;
 use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 
 fn table(preset: Preset, width: i32) -> CarverBiomeTable {
-    CarverBiomeTable::from_climate(preset.parameter_list(), carvers_of)
+    CarverBiomeTable::from_climate(preset.parameter_list(), |biome| carvers_of(biome).unwrap())
         .with_region(width)
         .expect("a modern table takes a region width")
 }
@@ -126,7 +126,7 @@ fn assert_regions_match_columns(
 }
 
 fn land() -> NoiseRouter {
-    build_settings_router("overworld", 12345).router
+    build_settings_router("overworld", 12345).unwrap().router
 }
 
 #[test]
@@ -147,7 +147,7 @@ fn a_region_is_keyed_by_floor_and_reach_built_once_and_evicted_out_of_reach() {
     retain_drops_the_regions_no_wanted_column_reaches(&router);
     a_reset_planner_carves_another_seed_like_a_fresh_one(
         &router,
-        &build_settings_router("overworld", 845).router,
+        &build_settings_router("overworld", 845).unwrap().router,
     );
     a_reset_planner_carves_another_height_like_a_fresh_one(&router);
     a_job_of_an_old_context_keeps_the_new_pending_request(&router);
@@ -415,7 +415,7 @@ fn a_region_of_one_column_equals_the_column_carved_alone(router: &NoiseRouter) {
 
 #[test]
 fn a_beta_table_refuses_a_region() {
-    let (source, _) = build_beta_biome_source();
+    let (source, _) = build_beta_biome_source().unwrap();
     assert!(
         mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::beta_carver_table(&source)
             .with_region(4)
@@ -723,8 +723,8 @@ mod exhaustive {
 
     #[test]
     fn an_ocean_and_a_nether_region_slot_equal_the_column_carved_alone() {
-        let ocean = build_settings_router("overworld", 845).router;
-        let nether = build_settings_router("nether", 12345).router;
+        let ocean = build_settings_router("overworld", 845).unwrap().router;
+        let nether = build_settings_router("nether", 12345).unwrap().router;
         let carved = [
             assert_regions_match_columns(&ocean, Preset::Overworld, 4, &square(-4, -4, 4)),
             assert_regions_match_columns(&nether, Preset::Nether, 4, &square(-4, 0, 4)),
@@ -739,7 +739,7 @@ mod exhaustive {
     fn a_region_slot_equals_the_per_column_sources_at_every_width_and_origin() {
         let mut carved = 0;
         for seed in [12345, 845, 7] {
-            let router = build_settings_router("overworld", seed).router;
+            let router = build_settings_router("overworld", seed).unwrap().router;
             for width in [2, 3, 4, 5, 8] {
                 for origin in [-width, -1, 0] {
                     carved += assert_regions_match_columns(
@@ -751,7 +751,7 @@ mod exhaustive {
                 }
             }
         }
-        let nether = build_settings_router("nether", 12345).router;
+        let nether = build_settings_router("nether", 12345).unwrap().router;
         for width in [3, 4] {
             carved += assert_regions_match_columns(
                 &nether,

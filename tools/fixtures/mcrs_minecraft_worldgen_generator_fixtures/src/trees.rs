@@ -25,8 +25,8 @@ use mcrs_minecraft_heightmap::heightmap_predicates;
 use crate::feature_programs::build_program;
 use crate::feature_programs::corpus_features;
 use crate::feature_programs::one_step;
-use crate::support::block_tags;
-use crate::support::blocks;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::block_tags;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::blocks;
 
 pub const CHECKPOINT: [(&str, &str); 3] = [
     ("minecraft:plains", "minecraft:trees_plains"),
@@ -56,7 +56,7 @@ pub fn biome_registry() -> Registries {
     names.push("minecraft:swamp");
     names.push("minecraft:end_highlands");
     names.push("minecraft:dark_forest");
-    crate::fill_contexts::biome_registry(&names)
+    mcrs_minecraft_worldgen_corpus_fixtures::support::biome_registry(&names).unwrap()
 }
 
 pub fn tree_tables(biome: &str, placed_id: &str) -> FeatureTables {
@@ -97,18 +97,24 @@ pub fn dimension_with(
     seed: u64,
 ) -> (FillContext, Arc<[i32]>) {
     let registry = biome_registry();
-    let (terrain, material) = crate::support::material_router("overworld", seed, &registry);
+    let (terrain, material) = mcrs_minecraft_worldgen_corpus_fixtures::support::material_router(
+        "overworld",
+        seed,
+        &registry,
+    )
+    .unwrap();
     let terrain = Arc::new(terrain);
     let y_sections = dimension_y_sections(&terrain.router, -64, 24);
     let program = program(&registry);
     let source = Arc::new(BiomeSource::Fixed {
-        biome: crate::support::biome_id(&registry, biome),
+        biome: mcrs_minecraft_worldgen_corpus_fixtures::support::biome_id(&registry, biome)
+            .unwrap(),
     });
     let biomes = ColumnBiomes::new(Some(&source), None, None).unwrap();
     let ctx = FillContext {
         blocks: blocks().0.clone(),
         biome: Some(source),
-        predicates: heightmap_predicates(blocks(), block_tags()),
+        predicates: heightmap_predicates(blocks(), block_tags().unwrap()),
         program: ColumnProgram {
             generator: ColumnGenerator::Modern {
                 surface: Some((
@@ -116,7 +122,7 @@ pub fn dimension_with(
                     SurfaceStates::new(&blocks().0),
                 )),
                 carver_blocks: Arc::new(ModernCarverBlockIds::resolve(
-                    &crate::support::blocks().0,
+                    &mcrs_minecraft_worldgen_corpus_fixtures::support::blocks().0,
                     [],
                 )),
             },

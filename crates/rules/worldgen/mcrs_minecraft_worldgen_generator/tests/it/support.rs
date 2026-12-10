@@ -1,7 +1,7 @@
-use mcrs_minecraft_worldgen_generator_fixtures::support::corpus;
-use mcrs_minecraft_worldgen_generator_fixtures::support::material_biomes;
-use mcrs_minecraft_worldgen_generator_fixtures::support::router_blocks;
-use mcrs_minecraft_worldgen_generator_fixtures::support::test_registries;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::corpus;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::material_biomes;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::router_blocks;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::test_registries;
 
 use mcrs_minecraft_worldgen_fixtures::registry;
 
@@ -42,7 +42,7 @@ fn every_shipped_noise_settings_compiles_its_material_rules() {
             &noises,
             42,
             RouterBuild::default(),
-            router_blocks(corpus()),
+            router_blocks(corpus()).unwrap(),
             &inputs,
         )
         .unwrap_or_else(|e| panic!("{name}: {e}"));

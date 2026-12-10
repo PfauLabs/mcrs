@@ -61,10 +61,10 @@ pub(crate) mod tests {
     use crate::stages::dimension_y_sections;
     use glam::IVec3;
     use mcrs_minecraft_heightmap::heightmap_predicates;
-    use mcrs_minecraft_worldgen_density_router::NoiseTerrain;
-    use mcrs_minecraft_worldgen_generator_fixtures::support::{
+    use mcrs_minecraft_worldgen_corpus_fixtures::support::{
         block_tags, blocks, build_settings_router,
     };
+    use mcrs_minecraft_worldgen_density_router::NoiseTerrain;
     use mcrs_minecraft_worldgen_seed_map::{BiomeLookup, IndexInputs, StructureIndex};
     use mcrs_minecraft_worldgen_structure::frozen::DimensionStructureTables;
     use std::sync::{Arc, LazyLock};
@@ -78,7 +78,7 @@ pub(crate) mod tests {
     };
 
     pub(crate) static TERRAIN: LazyLock<Arc<NoiseTerrain>> =
-        LazyLock::new(|| Arc::new(build_settings_router("end", 7)));
+        LazyLock::new(|| Arc::new(build_settings_router("end", 7).unwrap()));
 
     fn end_index() -> StructureIndex {
         StructureIndex::new(IndexInputs {
@@ -89,7 +89,7 @@ pub(crate) mod tests {
             seed: 7,
             terrain: Arc::clone(&TERRAIN),
             biomes: BiomeLookup::TheEnd(IDS),
-            predicates: heightmap_predicates(blocks(), block_tags()),
+            predicates: heightmap_predicates(blocks(), block_tags().unwrap()),
             world: Arc::default(),
             climate: Arc::from([]),
             accessor_min_y: 0,

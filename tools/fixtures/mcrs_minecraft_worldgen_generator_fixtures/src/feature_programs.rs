@@ -1,11 +1,11 @@
 use crate::fill_contexts::parameter_lists;
 use crate::fill_contexts::world_states;
-use crate::support::biome_id;
-use crate::support::biomes_of;
-use crate::support::blocks;
-use crate::support::corpus_biomes;
-use crate::support::test_registries;
 use mcrs_minecraft_resource::ResourceLocationBuf;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::biome_id;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::biomes_of;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::blocks;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::corpus_biomes;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::test_registries;
 use std::collections::BTreeMap;
 use std::sync::{Arc, LazyLock};
 
@@ -130,7 +130,7 @@ pub fn try_build_program(
     structures: Option<&FrozenStructures>,
 ) -> Result<FeatureProgram, mcrs_minecraft_worldgen_feature::compile::FeatureCompileError> {
     let mut tables = tables.clone();
-    for (_, name, _) in biomes_of(registries).iter() {
+    for (_, name, _) in biomes_of(registries).unwrap().iter() {
         tables.climate.entry(name.clone()).or_insert(TEMPERATE);
     }
     FeatureProgram::build(
@@ -146,13 +146,13 @@ pub fn try_build_program(
 
 pub fn possible_biome_mask(source: &mcrs_minecraft_biome::source::BiomeSource) -> FixedBitSet {
     let registries = test_registries();
-    let mut mask = FixedBitSet::with_capacity(corpus_biomes().len());
+    let mut mask = FixedBitSet::with_capacity(corpus_biomes().unwrap().len());
     for name in mcrs_minecraft_worldgen_generator::features::possible_biomes(
         source,
         registries,
         parameter_lists(),
     ) {
-        mask.insert(biome_id(registries, name.as_str()).index());
+        mask.insert(biome_id(registries, name.as_str()).unwrap().index());
     }
     mask
 }
@@ -166,6 +166,7 @@ pub fn beta_populate_program(registries: &Registries, seed: i64) -> FeatureProgr
     let mut carried = FixedBitSet::with_capacity(1);
     carried.insert(0);
     let biome_order: Vec<ResourceLocationBuf> = biomes_of(registries)
+        .unwrap()
         .iter()
         .map(|(_, name, _)| name.clone())
         .collect();

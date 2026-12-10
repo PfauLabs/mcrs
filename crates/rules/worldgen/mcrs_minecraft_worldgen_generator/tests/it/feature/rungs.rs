@@ -13,10 +13,10 @@ use mcrs_voxel::ColumnPos;
 use mcrs_minecraft_worldgen_generator::features::FeatureTables;
 use mcrs_minecraft_worldgen_staging::FilledSnapshot;
 
+use mcrs_minecraft_worldgen_corpus_fixtures::support::blocks;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::corpus_state_of;
 use mcrs_minecraft_worldgen_generator::generate_area;
 use mcrs_minecraft_worldgen_generator_fixtures::feature_programs::TEMPERATE;
-use mcrs_minecraft_worldgen_generator_fixtures::support::blocks;
-use mcrs_minecraft_worldgen_generator_fixtures::support::corpus_state_of;
 
 const BIOME: &str = "minecraft:badlands";
 const SEED: u64 = 0x1a2e;
@@ -95,7 +95,7 @@ fn state_of(name: &str) -> VoxelId {
 fn named(state: VoxelId) -> &'static str {
     blocks()
         .0
-        .owner(corpus_state_of(state))
+        .owner(corpus_state_of(state).unwrap())
         .unwrap()
         .identifier
         .as_str()

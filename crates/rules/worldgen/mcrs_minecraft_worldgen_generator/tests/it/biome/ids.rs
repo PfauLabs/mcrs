@@ -2,12 +2,12 @@ use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_registries::{Declaration, Diagnostics, Registries};
 use mcrs_minecraft_registry_fixtures::{registries_declaring, test_registries};
 use mcrs_minecraft_resource::Registered;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::corpus_biomes;
 use mcrs_minecraft_worldgen_generator::SurfaceIds;
 use mcrs_minecraft_worldgen_generator::ids::FillIds;
-use mcrs_minecraft_worldgen_generator_fixtures::support::corpus_biomes;
 
 fn biomes_without(skipped: &str) -> Registries {
-    let biomes = corpus_biomes();
+    let biomes = corpus_biomes().unwrap();
     let names = biomes
         .iter()
         .map(|(_, name, _)| name)
@@ -58,6 +58,7 @@ fn a_block_tag_the_packs_leave_out_is_empty_rather_than_an_error() {
                 .location()
                 .into(),
             corpus_biomes()
+                .unwrap()
                 .iter()
                 .map(|(_, name, _)| name.clone())
                 .collect(),

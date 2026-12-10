@@ -24,11 +24,11 @@ use mcrs_minecraft_worldgen_generator::features::FeatureTables;
 
 use mcrs_minecraft_worldgen_generator::generate_area;
 
-use mcrs_minecraft_worldgen_generator_fixtures::support::blocks;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::blocks;
 
 pub(crate) fn tag_states(tag: &str) -> FixedBitSet {
     let mut mask = FixedBitSet::with_capacity(blocks().0.state_count());
-    let tags = mcrs_minecraft_worldgen_generator_fixtures::support::block_tags();
+    let tags = mcrs_minecraft_worldgen_corpus_fixtures::support::block_tags().unwrap();
     for id in tags.members(
         tags.id(&TagKeyBuf::from_location(
             ResourceLocationBuf::read(tag).unwrap(),

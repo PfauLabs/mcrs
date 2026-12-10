@@ -1,5 +1,5 @@
+use mcrs_minecraft_worldgen_corpus_fixtures::beta_surface::build_beta_biome_source;
 use mcrs_minecraft_worldgen_generator::ColumnBiomes;
-use mcrs_minecraft_worldgen_generator_fixtures::beta_surface::build_beta_biome_source;
 
 use mcrs_minecraft_worldgen_generator::ColumnCaches;
 
@@ -11,7 +11,7 @@ use mcrs_voxel::BlockPos;
 
 use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 
-use mcrs_minecraft_worldgen_generator_fixtures::support::build_beta_router;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::build_beta_router;
 
 use mcrs_minecraft_worldgen_generator::{apply_beta_surface, generate_column};
 
@@ -24,8 +24,8 @@ type GeneratedSections = Vec<
 
 #[test]
 fn beta_surface_bedrock_matches_back2beta_oracle() {
-    let router = build_beta_router();
-    let (biome_source, _) = build_beta_biome_source();
+    let router = build_beta_router().unwrap();
+    let (biome_source, _) = build_beta_biome_source().unwrap();
 
     let chunk_x = 0i32;
     let chunk_z = 0i32;
@@ -50,13 +50,13 @@ fn beta_surface_bedrock_matches_back2beta_oracle() {
         block_z,
         &router,
         &mcrs_minecraft_biome::source::build_beta_lookup_table(),
-        mcrs_minecraft_worldgen_generator_fixtures::support::corpus(),
+        mcrs_minecraft_worldgen_corpus_fixtures::support::corpus(),
         &mut rng,
     );
     column.write_back(&mut sections);
 
     let bedrock_id = VoxelId::from(
-        mcrs_minecraft_worldgen_generator_fixtures::support::corpus()
+        mcrs_minecraft_worldgen_corpus_fixtures::support::corpus()
             .default_state("minecraft:bedrock")
             .unwrap()
             .number(),
@@ -137,7 +137,7 @@ fn beta_terrain_height_matches_back2beta_oracle() {
     };
 
     let stone_id = VoxelId::from(
-        mcrs_minecraft_worldgen_generator_fixtures::support::corpus()
+        mcrs_minecraft_worldgen_corpus_fixtures::support::corpus()
             .default_state("minecraft:stone")
             .unwrap()
             .number(),
@@ -169,8 +169,8 @@ fn beta_terrain_height_matches_back2beta_oracle() {
         (24, -13),
     ];
 
-    let router = build_beta_router();
-    let (biome_source, _) = build_beta_biome_source();
+    let router = build_beta_router().unwrap();
+    let (biome_source, _) = build_beta_biome_source().unwrap();
     let y_sections: Vec<i32> = (0..8).collect();
 
     let corpus_map: std::collections::HashMap<(i32, i32), &[u8]> = corpus

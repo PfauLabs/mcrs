@@ -5,6 +5,8 @@ use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_heightmap::heightmap_predicates;
 use mcrs_voxel::ColumnPos;
 
+use mcrs_minecraft_worldgen_corpus_fixtures::support::block_tags;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::blocks;
 use mcrs_minecraft_worldgen_generator::generate_area;
 use mcrs_minecraft_worldgen_generator::modern_carvers::ModernCarverBlockIds;
 use mcrs_minecraft_worldgen_generator::stages::{
@@ -13,15 +15,13 @@ use mcrs_minecraft_worldgen_generator::stages::{
 use mcrs_minecraft_worldgen_generator::{ColumnBiomes, SurfaceStates};
 use mcrs_minecraft_worldgen_generator_fixtures::feature_programs::build_program;
 use mcrs_minecraft_worldgen_generator_fixtures::feature_programs::corpus_features;
-use mcrs_minecraft_worldgen_generator_fixtures::support::block_tags;
-use mcrs_minecraft_worldgen_generator_fixtures::support::blocks;
 use mcrs_minecraft_worldgen_generator_fixtures::trees::tree_tables;
 use mcrs_minecraft_worldgen_seed_map::EndBiomes;
 
 #[test]
 fn the_end_spikes_stand_around_the_origin() {
     let seed = 7;
-    let registry = mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::biome_registry(&[
+    let registry = mcrs_minecraft_worldgen_corpus_fixtures::support::biome_registry(&[
         "minecraft:badlands",
         "minecraft:eroded_badlands",
         "minecraft:frozen_ocean",
@@ -31,14 +31,15 @@ fn the_end_spikes_stand_around_the_origin() {
         "minecraft:end_midlands",
         "minecraft:small_end_islands",
         "minecraft:end_barrens",
-    ]);
+    ])
+    .unwrap();
     let end = EndBiomes::from_lookup(|key| {
         mcrs_minecraft_registries::Resolver::id(&registry, &key.into()).ok()
     })
     .expect("the registry holds the end biomes");
-    let (terrain, material) = mcrs_minecraft_worldgen_generator_fixtures::support::material_router(
-        "end", seed, &registry,
-    );
+    let (terrain, material) =
+        mcrs_minecraft_worldgen_corpus_fixtures::support::material_router("end", seed, &registry)
+            .unwrap();
     let terrain = Arc::new(terrain);
     let y_sections = dimension_y_sections(&terrain.router, 0, 16);
     let tables = tree_tables("minecraft:the_end", "minecraft:end_spike");
@@ -47,7 +48,7 @@ fn the_end_spikes_stand_around_the_origin() {
     let ctx = FillContext {
         blocks: blocks().0.clone(),
         biome: Some(Arc::new(source.clone())),
-        predicates: heightmap_predicates(blocks(), block_tags()),
+        predicates: heightmap_predicates(blocks(), block_tags().unwrap()),
         program: ColumnProgram {
             generator: ColumnGenerator::Modern {
                 surface: Some((
@@ -57,7 +58,7 @@ fn the_end_spikes_stand_around_the_origin() {
                     SurfaceStates::new(&blocks().0),
                 )),
                 carver_blocks: Arc::new(ModernCarverBlockIds::resolve(
-                    mcrs_minecraft_worldgen_generator_fixtures::support::corpus(),
+                    mcrs_minecraft_worldgen_corpus_fixtures::support::corpus(),
                     [],
                 )),
             },

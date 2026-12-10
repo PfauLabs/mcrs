@@ -15,7 +15,7 @@ use mcrs_voxel::LocalPos;
 use std::collections::BTreeMap;
 use std::io::Write;
 
-use mcrs_minecraft_worldgen_generator_fixtures::support::{build_settings_router, corpus};
+use mcrs_minecraft_worldgen_corpus_fixtures::support::{build_settings_router, corpus};
 
 fn dump_section(blocks: &BlockPalette, ids: &mut Vec<u8>, legend: &mut BTreeMap<u32, String>) {
     for y in 0..16 {
@@ -46,7 +46,7 @@ fn main() {
     });
 
     for label in ["overworld", "beta"] {
-        let terrain = build_settings_router(label, 845);
+        let terrain = build_settings_router(label, 845).unwrap();
         let mut ids = Vec::new();
         let mut legend = BTreeMap::new();
         for i in 0..64i32 {

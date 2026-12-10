@@ -633,9 +633,9 @@ mod tests {
     use crate::modern_carvers::{CarverBiomeTable, ModernCarverBlockIds, apply_modern_carvers};
     use mcrs_minecraft_biome::parameter_list::Preset;
     use mcrs_minecraft_resource_id::Id;
-    use mcrs_minecraft_worldgen_generator_fixtures::support::build_settings_router;
-    use mcrs_minecraft_worldgen_generator_fixtures::support::carvers_of;
-    use mcrs_minecraft_worldgen_generator_fixtures::support::corpus;
+    use mcrs_minecraft_worldgen_corpus_fixtures::support::build_settings_router;
+    use mcrs_minecraft_worldgen_corpus_fixtures::support::carvers_of;
+    use mcrs_minecraft_worldgen_corpus_fixtures::support::corpus;
     use mcrs_minecraft_worldgen_key::registry_keys::Biome;
     use mcrs_minecraft_worldgen_seed_map::climate_target_at;
     use mcrs_minecraft_worldgen_staging::ColumnBlocks;
@@ -685,8 +685,10 @@ mod tests {
 
     #[test]
     fn the_tiled_sources_match_point_sampling() {
-        let router = build_settings_router("overworld", 12345).router;
-        let table = CarverBiomeTable::from_climate(Preset::Overworld.parameter_list(), carvers_of);
+        let router = build_settings_router("overworld", 12345).unwrap().router;
+        let table = CarverBiomeTable::from_climate(Preset::Overworld.parameter_list(), |biome| {
+            carvers_of(biome).unwrap()
+        });
         let mut ws = Workspace::new();
         for (chunk_x, chunk_z) in [(0, 0), (-13, 7)] {
             for source_x in (chunk_x - 8)..=(chunk_x + 8) {
@@ -706,8 +708,10 @@ mod tests {
 
     #[test]
     fn carving_an_overworld_column_frees_space_and_spares_bedrock() {
-        let terrain = build_settings_router("overworld", 12345);
-        let table = CarverBiomeTable::from_climate(Preset::Overworld.parameter_list(), carvers_of);
+        let terrain = build_settings_router("overworld", 12345).unwrap();
+        let table = CarverBiomeTable::from_climate(Preset::Overworld.parameter_list(), |biome| {
+            carvers_of(biome).unwrap()
+        });
         let block_ids = ids();
         let sections = y_sections();
         let mut ws = Workspace::new();
@@ -784,14 +788,16 @@ mod tests {
     }
 
     fn carvers_by_biome() -> (
-        &'static mcrs_minecraft_worldgen_generator_fixtures::support::Biomes,
+        &'static mcrs_minecraft_worldgen_corpus_fixtures::support::Biomes,
         Vec<Arc<[CarverConfig]>>,
     ) {
-        let biomes = mcrs_minecraft_worldgen_generator_fixtures::support::corpus_biomes();
+        let biomes = mcrs_minecraft_worldgen_corpus_fixtures::support::corpus_biomes().unwrap();
         (
             biomes,
             (0..biomes.len())
-                .map(mcrs_minecraft_worldgen_generator_fixtures::support::carver_list)
+                .map(|biome| {
+                    mcrs_minecraft_worldgen_corpus_fixtures::support::carver_list(biome).unwrap()
+                })
                 .collect(),
         )
     }
@@ -839,10 +845,11 @@ mod tests {
                 weirdness: point,
                 offset: 0,
             },
-            mcrs_minecraft_worldgen_generator_fixtures::support::biome_id(
-                mcrs_minecraft_worldgen_generator_fixtures::support::test_registries(),
+            mcrs_minecraft_worldgen_corpus_fixtures::support::biome_id(
+                mcrs_minecraft_worldgen_corpus_fixtures::support::test_registries(),
                 "minecraft:plains",
-            ),
+            )
+            .unwrap(),
         )])
         .expect("an explicit list resolves");
         assert_eq!(explicit.entry_count(), 1);
@@ -857,10 +864,11 @@ mod tests {
                 weirdness: point,
                 offset: 0,
             },
-            mcrs_minecraft_worldgen_generator_fixtures::support::biome_id(
-                mcrs_minecraft_worldgen_generator_fixtures::support::test_registries(),
+            mcrs_minecraft_worldgen_corpus_fixtures::support::biome_id(
+                mcrs_minecraft_worldgen_corpus_fixtures::support::test_registries(),
                 "minecraft:the_end",
-            ),
+            )
+            .unwrap(),
         )])
         .unwrap();
         assert!(
@@ -879,10 +887,12 @@ mod tests {
         use mcrs_minecraft_noise::sample_grid::SampleGrid;
         use mcrs_minecraft_worldgen_density_function::{TEMPERATURE, VEGETATION};
 
-        let router =
-            mcrs_minecraft_worldgen_generator_fixtures::support::build_beta_router().router;
+        let router = mcrs_minecraft_worldgen_corpus_fixtures::support::build_beta_router()
+            .unwrap()
+            .router;
         let (source, _) =
-            mcrs_minecraft_worldgen_generator_fixtures::beta_surface::build_beta_biome_source();
+            mcrs_minecraft_worldgen_corpus_fixtures::beta_surface::build_beta_biome_source()
+                .unwrap();
         let BiomeSource::Beta { land_biomes, .. } = &source else {
             panic!("the helper builds a Beta source");
         };

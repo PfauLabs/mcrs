@@ -24,8 +24,8 @@ use mcrs_minecraft_worldgen_feature::template::resolve_palette_state;
 
 use mcrs_minecraft_worldgen_generator::structures::{StructureInputs, VariantInputs};
 
-use crate::support::corpus;
-use crate::support::test_registries;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::corpus;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::test_registries;
 
 use mcrs_minecraft_worldgen_structure::frozen::FrozenStructures;
 

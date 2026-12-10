@@ -17,14 +17,19 @@ pub fn corpus_over(ids: &HashMap<String, u16>) -> Registries {
     let mut named: Vec<(u16, &str)> = ids.iter().map(|(name, id)| (*id, name.as_str())).collect();
     named.sort_unstable();
     let names: Vec<&str> = named.into_iter().map(|(_, name)| name).collect();
-    crate::support::registries_over(&names)
+    mcrs_minecraft_worldgen_corpus_fixtures::support::registries_over(&names).unwrap()
 }
 
 pub fn overworld_material_router(
     seed: u64,
     ids: &HashMap<String, u16>,
 ) -> (NoiseTerrain, MaterialProgram) {
-    crate::support::material_router("overworld", seed, &corpus_over(ids))
+    mcrs_minecraft_worldgen_corpus_fixtures::support::material_router(
+        "overworld",
+        seed,
+        &corpus_over(ids),
+    )
+    .unwrap()
 }
 
 pub fn overworld_biome_registry() -> (Registries, HashMap<String, u16>) {
@@ -38,11 +43,13 @@ pub fn overworld_biome_registry() -> (Registries, HashMap<String, u16>) {
         }
     }
     names.sort_unstable();
-    let registry = crate::fill_contexts::biome_registry(&names);
+    let registry =
+        mcrs_minecraft_worldgen_corpus_fixtures::support::biome_registry(&names).unwrap();
     let ids = names
         .iter()
         .map(|name| {
-            let id = crate::support::biome_id(&registry, name);
+            let id = mcrs_minecraft_worldgen_corpus_fixtures::support::biome_id(&registry, name)
+                .unwrap();
             ((*name).to_owned(), id.number())
         })
         .collect();
@@ -57,7 +64,7 @@ pub fn fill_context(
 ) -> mcrs_minecraft_worldgen_generator::stages::FillContext {
     use mcrs_minecraft_biome::source::{BiomeSource, MultiNoiseBiomeSource};
 
-    use crate::support::blocks;
+    use mcrs_minecraft_worldgen_corpus_fixtures::support::blocks;
     let surface = (
         crate::fill_contexts::surface_ids_over(&registry),
         SurfaceStates::new(&blocks().0),
@@ -70,8 +77,12 @@ pub fn fill_context(
                         .get(list.index())
                         .expect("the source names a shipped list")
                         .preset;
-                    MultiNoiseBiomeTable::of_preset(preset, crate::support::biomes_of(&registry))
-                        .map(std::sync::Arc::new)
+                    MultiNoiseBiomeTable::of_preset(
+                        preset,
+                        mcrs_minecraft_worldgen_corpus_fixtures::support::biomes_of(&registry)
+                            .unwrap(),
+                    )
+                    .map(std::sync::Arc::new)
                 }
                 MultiNoiseBiomeSource::Biomes(_) => PresetBiomeTables::default().table_of(multi),
             };
@@ -88,7 +99,7 @@ pub fn fill_context(
             generator: mcrs_minecraft_worldgen_generator::stages::ColumnGenerator::Modern {
                 surface: Some(surface),
                 carver_blocks: std::sync::Arc::new(
-                    mcrs_minecraft_worldgen_generator::modern_carvers::ModernCarverBlockIds::resolve(&crate::support::blocks().0, []),
+                    mcrs_minecraft_worldgen_generator::modern_carvers::ModernCarverBlockIds::resolve(&mcrs_minecraft_worldgen_corpus_fixtures::support::blocks().0, []),
                 ),
             },
             biomes,

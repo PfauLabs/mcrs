@@ -22,9 +22,9 @@ use mcrs_minecraft_worldgen_generator::generator::{Generator, Nested, RunScratch
 
 use mcrs_minecraft_worldgen_feature::compile::LoadedFeatures;
 
+use mcrs_minecraft_worldgen_corpus_fixtures::support::biome_registry;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::blocks;
 use mcrs_minecraft_worldgen_generator_fixtures::feature_programs::build_program;
-use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::biome_registry;
-use mcrs_minecraft_worldgen_generator_fixtures::support::blocks;
 
 use mcrs_minecraft_worldgen_generator_fixtures::feature_programs::corpus_features;
 use mcrs_minecraft_worldgen_generator_fixtures::feature_programs::one_step;
@@ -54,7 +54,7 @@ fn corpus_tables() -> (FeatureTables, &'static LoadedFeatures) {
 fn corpus_program() -> &'static (FeatureTables, FeatureProgram) {
     static PROGRAM: LazyLock<(FeatureTables, FeatureProgram)> = LazyLock::new(|| {
         let (tables, corpus) = corpus_tables();
-        let program = build_program(&tables, corpus, &biome_registry(&[BIOME]), 0);
+        let program = build_program(&tables, corpus, &biome_registry(&[BIOME]).unwrap(), 0);
         (tables, program)
     });
     &PROGRAM
@@ -206,7 +206,12 @@ fn every_feature_type_the_corpus_uses_compiles_to_a_generator() {
         }
     }
     let tables = one_step(step, BIOME);
-    let program = build_program(&tables, corpus_features(), &biome_registry(&[BIOME]), 0);
+    let program = build_program(
+        &tables,
+        corpus_features(),
+        &biome_registry(&[BIOME]).unwrap(),
+        0,
+    );
     let covered: BTreeSet<&str> = tables.features.steps[0]
         .iter()
         .zip(&kinds)

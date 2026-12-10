@@ -9,14 +9,14 @@ use mcrs_minecraft_biome::parameter_list::Preset;
 
 use super::structures::preset;
 use mcrs_minecraft_heightmap::heightmap_predicates;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::block_tags;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::blocks;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::build_settings_router;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::corpus_biomes;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::corpus_climate;
 use mcrs_minecraft_worldgen_generator::structures::live_sets;
 use mcrs_minecraft_worldgen_generator_fixtures::ladder::structure_dimension;
 use mcrs_minecraft_worldgen_generator_fixtures::structures::frozen_shared;
-use mcrs_minecraft_worldgen_generator_fixtures::support::block_tags;
-use mcrs_minecraft_worldgen_generator_fixtures::support::blocks;
-use mcrs_minecraft_worldgen_generator_fixtures::support::build_settings_router;
-use mcrs_minecraft_worldgen_generator_fixtures::support::corpus_biomes;
-use mcrs_minecraft_worldgen_generator_fixtures::support::corpus_climate;
 use mcrs_minecraft_worldgen_seed_map::MultiNoiseBiomeTable;
 use mcrs_minecraft_worldgen_seed_map::{
     BiomeLookup, IndexInputs, MAX_STRUCTURE_DISTANCE, StartTile, StructureIndex,
@@ -37,15 +37,16 @@ fn overworld() -> StructureIndex {
         frozen: Arc::clone(frozen),
         live: live_sets(frozen, &mask),
     };
-    let biomes = MultiNoiseBiomeTable::of_preset(Preset::Overworld, corpus_biomes()).unwrap();
+    let biomes =
+        MultiNoiseBiomeTable::of_preset(Preset::Overworld, corpus_biomes().unwrap()).unwrap();
     StructureIndex::new(IndexInputs {
         tables: Arc::new(tables),
         seed: SEED as i64,
-        terrain: Arc::new(build_settings_router("overworld", SEED)),
+        terrain: Arc::new(build_settings_router("overworld", SEED).unwrap()),
         biomes: BiomeLookup::MultiNoise(Arc::new(biomes)),
-        predicates: heightmap_predicates(blocks(), block_tags()),
+        predicates: heightmap_predicates(blocks(), block_tags().unwrap()),
         world: Arc::default(),
-        climate: Arc::clone(corpus_climate()),
+        climate: Arc::clone(corpus_climate().unwrap()),
         accessor_min_y: -64,
         accessor_height: 384,
     })
@@ -55,11 +56,12 @@ fn overworld() -> StructureIndex {
 fn plains_villages() -> StructureIndex {
     let frozen = frozen_shared();
     let villages = set("minecraft:villages");
-    let plains = mcrs_minecraft_worldgen_generator_fixtures::support::biome_id(
-        mcrs_minecraft_worldgen_generator_fixtures::support::test_registries(),
+    let plains = mcrs_minecraft_worldgen_corpus_fixtures::support::biome_id(
+        mcrs_minecraft_worldgen_corpus_fixtures::support::test_registries(),
         "minecraft:plains",
-    );
-    let mut mask = FixedBitSet::with_capacity(corpus_biomes().len());
+    )
+    .unwrap();
+    let mut mask = FixedBitSet::with_capacity(corpus_biomes().unwrap().len());
     mask.insert(plains.index());
     let tables = DimensionStructureTables {
         frozen: Arc::clone(frozen),
@@ -71,11 +73,11 @@ fn plains_villages() -> StructureIndex {
     StructureIndex::new(IndexInputs {
         tables: Arc::new(tables),
         seed: SEED as i64,
-        terrain: Arc::new(build_settings_router("overworld", SEED)),
+        terrain: Arc::new(build_settings_router("overworld", SEED).unwrap()),
         biomes: BiomeLookup::Fixed(plains.number()),
-        predicates: heightmap_predicates(blocks(), block_tags()),
+        predicates: heightmap_predicates(blocks(), block_tags().unwrap()),
         world: Arc::default(),
-        climate: Arc::clone(corpus_climate()),
+        climate: Arc::clone(corpus_climate().unwrap()),
         accessor_min_y: -64,
         accessor_height: 384,
     })

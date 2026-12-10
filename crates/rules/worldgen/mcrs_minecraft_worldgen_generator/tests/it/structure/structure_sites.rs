@@ -11,12 +11,12 @@ use mcrs_minecraft_worldgen_fixtures::dump_string;
 
 use super::structures::preset;
 use mcrs_minecraft_heightmap::{HeightmapKinds, heightmap_predicates};
+use mcrs_minecraft_worldgen_corpus_fixtures::support::block_tags;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::blocks;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::build_settings_router;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::corpus_climate;
 use mcrs_minecraft_worldgen_generator::structures::live_sets;
 use mcrs_minecraft_worldgen_generator_fixtures::structures::frozen_shared;
-use mcrs_minecraft_worldgen_generator_fixtures::support::block_tags;
-use mcrs_minecraft_worldgen_generator_fixtures::support::blocks;
-use mcrs_minecraft_worldgen_generator_fixtures::support::build_settings_router;
-use mcrs_minecraft_worldgen_generator_fixtures::support::corpus_climate;
 use mcrs_minecraft_worldgen_seed_map::EndBiomes;
 use mcrs_minecraft_worldgen_seed_map::base_height;
 use mcrs_minecraft_worldgen_seed_map::{BiomeLookup, IndexInputs, StructureIndex};
@@ -191,10 +191,11 @@ pub(crate) fn build_index(dimension: &Dimension, seed: i64) -> StructureIndex {
         BiomeSource::TheEnd => BiomeLookup::TheEnd(
             EndBiomes::from_lookup(|key| {
                 Some(
-                    mcrs_minecraft_worldgen_generator_fixtures::support::biome_id(
-                        mcrs_minecraft_worldgen_generator_fixtures::support::test_registries(),
+                    mcrs_minecraft_worldgen_corpus_fixtures::support::biome_id(
+                        mcrs_minecraft_worldgen_corpus_fixtures::support::test_registries(),
                         &key.location().to_string(),
-                    ),
+                    )
+                    .unwrap(),
                 )
             })
             .unwrap(),
@@ -204,13 +205,13 @@ pub(crate) fn build_index(dimension: &Dimension, seed: i64) -> StructureIndex {
     StructureIndex::new(IndexInputs {
         tables: Arc::new(tables),
         seed: seed,
-        terrain: Arc::new(build_settings_router(dimension.settings, seed as u64)),
+        terrain: Arc::new(build_settings_router(dimension.settings, seed as u64).unwrap()),
         biomes: biomes,
-        predicates: heightmap_predicates(blocks(), block_tags()),
+        predicates: heightmap_predicates(blocks(), block_tags().unwrap()),
         world: Arc::clone(
             mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::world_states(),
         ),
-        climate: Arc::clone(corpus_climate()),
+        climate: Arc::clone(corpus_climate().unwrap()),
         accessor_min_y: dimension.accessor_min_y,
         accessor_height: dimension.accessor_height,
     })
@@ -225,12 +226,12 @@ const RING_DIVERGENCE_BUDGET: usize = if mcrs_minecraft_worldgen_density::FAST_P
 const RING_WINDOW_CHUNKS: i32 = 15;
 
 fn assert_base_heights_match_the_oracle(dump: &[DumpSeed], dimensions: usize) {
-    let predicates = heightmap_predicates(blocks(), block_tags());
+    let predicates = heightmap_predicates(blocks(), block_tags().unwrap());
     for entry in dump {
         assert_eq!(entry.heights.len(), 2);
         for (dimension_id, probes) in entry.heights.iter().take(dimensions) {
             let dimension = dimension(dimension_id);
-            let router = build_settings_router(dimension.settings, entry.seed as u64);
+            let router = build_settings_router(dimension.settings, entry.seed as u64).unwrap();
             let mut height_probe = HeightProbe::default();
             assert_eq!(probes.len(), 64);
             for probe in probes {

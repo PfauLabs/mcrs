@@ -1,13 +1,13 @@
 use mcrs_minecraft_worldgen_density::program::Workspace;
 
+use mcrs_minecraft_worldgen_corpus_fixtures::beta_surface::build_beta_biome_source;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::build_beta_router;
 use mcrs_minecraft_worldgen_generator::{ColumnBiomes, beta_biome_grid};
-use mcrs_minecraft_worldgen_generator_fixtures::beta_surface::build_beta_biome_source;
-use mcrs_minecraft_worldgen_generator_fixtures::support::build_beta_router;
 
 #[test]
 fn every_cell_is_the_biome_its_climate_answers_and_a_ring_cell_is_the_neighbour_s() {
-    let router = build_beta_router().router;
-    let (source, _) = build_beta_biome_source();
+    let router = build_beta_router().unwrap().router;
+    let (source, _) = build_beta_biome_source().unwrap();
     let ColumnBiomes::Beta(beta) = ColumnBiomes::new(Some(&source), None, None).unwrap() else {
         panic!("a Beta source narrows to Beta biomes");
     };

@@ -579,6 +579,11 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_probe`: Runs one scenario file with scripted clients over TCP against a server and records what each client observes
 - `mcrs_minecraft_probe_trace`: The scenario and the trace of a probe run, with the readers of the packets that a probe client observes
 
+### worldgen
+
+- `mcrs_minecraft_worldgen_corpus_fixtures`: The block corpus, the biome registries and the routers for the tests of the terrain and the column generator
+- `mcrs_minecraft_worldgen_generator_fixtures`: The feature programs, the fill contexts, the structures and the consumer ladder for the tests of the column generator
+
 ### Other
 
 - `mcrs_minecraft_block_entity_oracle`: The oracle artefacts and the shape table of the static block entities, for the parity test and the asset generator
@@ -591,5 +596,4 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_render_fixtures`: The WESL resolver over named shader packages and the GPU device that the tests of the render crates share
 - `mcrs_minecraft_reports`: The models of the stored reports: the registry report, the names report and the data pack listing
 - `mcrs_minecraft_update`: Regenerates the data pack corpus and the client jar descriptor from a Minecraft version
-- `mcrs_minecraft_worldgen_generator_fixtures`: The block corpus, the registries, the routers, the feature programs, the fill contexts and the consumer ladder for the tests of the column generator
 - `mcrs_test_alloc`: A global allocator that counts the allocations of the calling thread, for tests

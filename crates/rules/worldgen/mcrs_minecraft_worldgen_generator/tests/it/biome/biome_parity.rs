@@ -3,13 +3,13 @@ use mcrs_minecraft_biome::parameter_list::Preset;
 use mcrs_minecraft_biome::zoom::FiddleCache;
 use mcrs_minecraft_chunk::palette::BiomePalette;
 use mcrs_minecraft_fixtures::fixture;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::biomes_of;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::{preset_ids, registry_numbered_as};
 use mcrs_minecraft_worldgen_fixtures::dump_string;
-use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::{preset_ids, registry_numbered_as};
-use mcrs_minecraft_worldgen_generator_fixtures::support::biomes_of;
 use mcrs_minecraft_worldgen_seed_map::MultiNoiseBiomeTable;
 
+use mcrs_minecraft_worldgen_corpus_fixtures::support::build_settings_router;
 use mcrs_minecraft_worldgen_generator::multi_noise_palettes;
-use mcrs_minecraft_worldgen_generator_fixtures::support::build_settings_router;
 
 const MAGIC: &[u8; 8] = b"MCBIOME0";
 const BLOCKS: usize = 16 * 16 * 16;
@@ -100,7 +100,7 @@ mod exhaustive {
         let ids = preset_ids();
         let table = MultiNoiseBiomeTable::of_preset(
             Preset::Overworld,
-            biomes_of(&registry_numbered_as(&ids)),
+            biomes_of(&registry_numbered_as(&ids).unwrap()).unwrap(),
         )
         .expect("the overworld preset resolves");
         let mut names = vec![""; ids.len()];
@@ -111,7 +111,9 @@ mod exhaustive {
         let columns = read_dump();
         let mut checked = 0usize;
         for column in &columns {
-            let router = build_settings_router("overworld", column.seed).router;
+            let router = build_settings_router("overworld", column.seed)
+                .unwrap()
+                .router;
             let sections = column.section_ys();
             let containers = multi_noise_palettes(
                 &router,

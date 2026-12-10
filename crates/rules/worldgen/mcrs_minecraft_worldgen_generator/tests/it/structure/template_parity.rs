@@ -36,20 +36,20 @@ use mcrs_minecraft_worldgen_template_place::{
 use mcrs_voxel::{BlockPos, BoundingBox};
 
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::biome_registry;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::blocks;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::corpus;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::corpus_state_of;
 use mcrs_minecraft_worldgen_generator::feature_program::FeatureProgram;
 use mcrs_minecraft_worldgen_generator::generator::RunScratch;
 use mcrs_minecraft_worldgen_generator::structures::place::place_element;
 use mcrs_minecraft_worldgen_generator_fixtures::feature_programs::build_program_with;
 use mcrs_minecraft_worldgen_generator_fixtures::feature_programs::corpus_features;
 use mcrs_minecraft_worldgen_generator_fixtures::feature_programs::one_step;
-use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::biome_registry;
 use mcrs_minecraft_worldgen_generator_fixtures::structures::freeze;
 use mcrs_minecraft_worldgen_generator_fixtures::structures::frozen_shared;
 use mcrs_minecraft_worldgen_generator_fixtures::structures::parse_state;
 use mcrs_minecraft_worldgen_generator_fixtures::structures::resolve;
-use mcrs_minecraft_worldgen_generator_fixtures::support::blocks;
-use mcrs_minecraft_worldgen_generator_fixtures::support::corpus;
-use mcrs_minecraft_worldgen_generator_fixtures::support::corpus_state_of;
 use mcrs_minecraft_worldgen_structure::frozen::{ElementId, FrozenElement};
 
 const MAGIC: &[u8; 8] = b"MCTMPLP2";
@@ -230,7 +230,7 @@ pub(crate) fn program() -> &'static FeatureProgram {
         build_program_with(
             &one_step(vec![], BIOME),
             corpus_features(),
-            &biome_registry(&[BIOME]),
+            &biome_registry(&[BIOME]).unwrap(),
             WORLD_SEED,
             Some(&**frozen_shared()),
         )
@@ -244,7 +244,7 @@ pub(crate) fn state_named(id: VoxelId) -> String {
 
 fn block_name(id: VoxelId) -> &'static str {
     corpus()
-        .owner(corpus_state_of(id))
+        .owner(corpus_state_of(id).unwrap())
         .unwrap()
         .identifier
         .as_str()
@@ -606,7 +606,7 @@ pub(crate) fn feature_program(node: &Feature) -> FeatureProgram {
     build_program_with(
         &tables,
         corpus_features(),
-        &biome_registry(&[BIOME]),
+        &biome_registry(&[BIOME]).unwrap(),
         WORLD_SEED,
         None,
     )
@@ -942,7 +942,7 @@ mod exhaustive {
     #[test]
     fn every_ruined_portal_chain_places_as_the_reference_does() {
         let dump = dump();
-        let registries = biome_registry(&[BIOME]);
+        let registries = biome_registry(&[BIOME]).unwrap();
         let resolver = mcrs_minecraft_worldgen_generator::resolver::Resolver::new(
             &blocks().0,
             &registries,

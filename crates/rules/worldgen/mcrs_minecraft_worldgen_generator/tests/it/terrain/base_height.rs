@@ -9,9 +9,9 @@ use mcrs_minecraft_worldgen_generator::stages::build_terrain_heightmaps;
 use mcrs_minecraft_worldgen_seed_map::base_height;
 use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 
-use mcrs_minecraft_worldgen_generator_fixtures::support::block_tags;
-use mcrs_minecraft_worldgen_generator_fixtures::support::blocks;
-use mcrs_minecraft_worldgen_generator_fixtures::support::build_settings_router;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::block_tags;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::blocks;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::build_settings_router;
 
 const MIN_Y: i32 = -64;
 const HEIGHT: i32 = 384;
@@ -19,8 +19,8 @@ const COLUMNS: [(i32, i32); 6] = [(0, 0), (15, 15), (7, 8), (3, 12), (15, 0), (0
 
 #[test]
 fn base_height_matches_a_descent_of_the_raw_fill() {
-    let terrain = build_settings_router("overworld", 42);
-    let predicates = heightmap_predicates(blocks(), block_tags());
+    let terrain = build_settings_router("overworld", 42).unwrap();
+    let predicates = heightmap_predicates(blocks(), block_tags().unwrap());
     let y_sections: Vec<i32> = (-4..20).collect();
     let mut column = ColumnBlocks::new(&y_sections);
     let mut probe = HeightProbe::default();

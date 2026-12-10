@@ -17,23 +17,23 @@ use std::sync::Arc;
 
 use mcrs_minecraft_heightmap::heightmap_predicates;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
+use mcrs_minecraft_worldgen_corpus_fixtures::beta_surface::build_beta_biome_source;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::block_tags;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::blocks;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::build_beta_router;
 use mcrs_minecraft_worldgen_generator::feature_program::FeatureProgram;
-use mcrs_minecraft_worldgen_generator_fixtures::beta_surface::build_beta_biome_source;
 use mcrs_minecraft_worldgen_generator_fixtures::feature_programs::beta_populate_program;
 use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::bare_fill_context;
 use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::world_states;
-use mcrs_minecraft_worldgen_generator_fixtures::support::block_tags;
-use mcrs_minecraft_worldgen_generator_fixtures::support::blocks;
-use mcrs_minecraft_worldgen_generator_fixtures::support::build_beta_router;
 use mcrs_minecraft_worldgen_staging::StagingStore;
 
 fn idle_program() -> FeatureProgram {
-    let (_, registry) = build_beta_biome_source();
+    let (_, registry) = build_beta_biome_source().unwrap();
     beta_populate_program(&registry, 0)
 }
 
 fn predicates() -> HeightmapPredicates {
-    heightmap_predicates(blocks(), block_tags())
+    heightmap_predicates(blocks(), block_tags().unwrap())
 }
 
 fn flat_snapshot(col: ColumnPos, y_sections: &Arc<[i32]>, fill: VoxelId) -> FilledSnapshot {
@@ -58,7 +58,7 @@ fn the_writer_keeps_the_centre_and_routes_the_ring() {
     let snapshots = region_of(center, &y_sections, VoxelId(1));
     let mut column = ColumnBlocks::new(&y_sections);
     column.unpack(&snapshots[4].sections);
-    let ctx = bare_fill_context(build_beta_router());
+    let ctx = bare_fill_context(build_beta_router().unwrap());
     let mut cubes = mcrs_minecraft_worldgen_staging::RingCubes::default();
     let program = idle_program();
     let mut region = ColumnRegion::new(
@@ -115,7 +115,7 @@ fn an_entity_reaches_the_column_under_it_and_merges_in_once() {
     let snapshots = region_of(center, &y_sections, VoxelId(1));
     let mut column = ColumnBlocks::new(&y_sections);
     column.unpack(&snapshots[4].sections);
-    let ctx = bare_fill_context(build_beta_router());
+    let ctx = bare_fill_context(build_beta_router().unwrap());
     let mut cubes = mcrs_minecraft_worldgen_staging::RingCubes::default();
     let program = idle_program();
     let mut region = ColumnRegion::new(
@@ -287,15 +287,16 @@ mod exhaustive {
     fn the_terrain_maps_are_taken_after_the_carvers() {
         use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::beta_carver_table;
 
-        let terrain = Arc::new(build_beta_router());
+        let terrain = Arc::new(build_beta_router().unwrap());
         let (source, _) =
-            mcrs_minecraft_worldgen_generator_fixtures::beta_surface::build_beta_biome_source();
+            mcrs_minecraft_worldgen_corpus_fixtures::beta_surface::build_beta_biome_source()
+                .unwrap();
         let source = Arc::new(source);
         let carved = FillContext {
             y_sections: dimension_y_sections(&terrain.router, -64, 24),
             blocks: blocks().0.clone(),
             biome: Some(Arc::clone(&source)),
-            predicates: heightmap_predicates(blocks(), block_tags()),
+            predicates: heightmap_predicates(blocks(), block_tags().unwrap()),
             program: ColumnProgram {
                 generator: ColumnGenerator::Beta {
                     ids: Arc::new(BetaCaveBlockIds::resolve(&blocks().0)),

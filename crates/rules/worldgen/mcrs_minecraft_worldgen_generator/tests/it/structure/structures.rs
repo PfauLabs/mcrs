@@ -34,10 +34,10 @@ use mcrs_minecraft_worldgen_generator::structures::live_sets;
 
 use mcrs_minecraft_worldgen_generator::structures::{StructureInputs, VariantInputs, freeze};
 
-use mcrs_minecraft_worldgen_generator_fixtures::support::biome_id;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::biome_id;
 
-use mcrs_minecraft_worldgen_generator_fixtures::support::corpus;
-use mcrs_minecraft_worldgen_generator_fixtures::support::test_registries;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::corpus;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::test_registries;
 
 use mcrs_minecraft_worldgen_structure::frozen::FrozenStructures;
 
@@ -78,7 +78,9 @@ fn the_cat_variants_freeze_with_the_swamp_hut_in_their_structure_tag() {
     );
     let in_hut = SpawnContext {
         structure: Some(frozen.structure_ids[&rl!("minecraft:swamp_hut").to_buf()].0),
-        biome: biome_id(test_registries(), "minecraft:swamp").number(),
+        biome: biome_id(test_registries(), "minecraft:swamp")
+            .unwrap()
+            .number(),
         moon_brightness: 1.0,
     };
     let mut rng = WorldgenRandom::new(1);
@@ -101,7 +103,7 @@ fn the_cat_variants_freeze_with_the_swamp_hut_in_their_structure_tag() {
 }
 
 fn every_hardcoded_type_freezes_its_own_config() {
-    let biome = |name: &str| biome_id(test_registries(), name).index();
+    let biome = |name: &str| biome_id(test_registries(), name).unwrap().index();
     let StructureKind::Mineshaft {
         mineshaft_type,
         blocking,

@@ -16,12 +16,12 @@ use mcrs_minecraft_worldgen_generator::{
 };
 use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 
+use mcrs_minecraft_worldgen_corpus_fixtures::support::build_settings_router as build_router;
 use mcrs_minecraft_worldgen_generator_fixtures::ladder::structure_dimension;
-use mcrs_minecraft_worldgen_generator_fixtures::support::build_settings_router as build_router;
 
 #[test]
 fn cell_elimination_matches_the_block_by_block_fill() {
-    let terrain = build_router("overworld", 845);
+    let terrain = build_router("overworld", 845).unwrap();
     let y_sections: Vec<i32> = (-4..20).collect();
     let (section_x, section_z) = (3, -7);
     let mut column = ColumnBlocks::new(&y_sections);
@@ -212,7 +212,7 @@ fn bearded_columns_match_the_block_by_block_fill_of_the_summed_density(radius: i
 
 #[test]
 fn a_fill_group_sharing_its_aquifer_cells_fills_each_column_as_alone() {
-    let terrain = build_router("overworld", 845);
+    let terrain = build_router("overworld", 845).unwrap();
     let y_sections: Vec<i32> = (-4..20).collect();
     let group: Vec<ColumnPos> = (-8..-4)
         .flat_map(|z| (0..4).map(move |x| ColumnPos::new(x, z)))

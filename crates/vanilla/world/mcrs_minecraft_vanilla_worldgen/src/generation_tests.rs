@@ -10,6 +10,7 @@ use mcrs_minecraft_engine_session::ChunkTrackingView;
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_structure_piece::piece::SavedPiece;
 use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::corpus;
 use mcrs_minecraft_worldgen_generator::GenerationScratch;
 use mcrs_minecraft_worldgen_generator::generate_area;
 use mcrs_minecraft_worldgen_generator::stages::{fill_pooled, run_region};
@@ -17,7 +18,6 @@ use mcrs_minecraft_worldgen_generator_fixtures::column_plans::{plan_alone, start
 use mcrs_minecraft_worldgen_generator_fixtures::ladder::{
     Column, Consumer, Dimension, Region, decode, fill_context, region_columns,
 };
-use mcrs_minecraft_worldgen_generator_fixtures::support::corpus;
 use mcrs_minecraft_worldgen_generator_fixtures::surface::{
     fill_context as surface_fill_context, overworld_biome_registry, overworld_material_router,
 };
@@ -631,12 +631,12 @@ fn the_ladder_generates_the_column_the_fill_produced() {
 }
 
 fn the_ladder_generates_the_filled_column(placement: Placement) {
+    use mcrs_minecraft_worldgen_corpus_fixtures::support::build_beta_router;
     use mcrs_minecraft_worldgen_generator::stages::fill_pooled;
     use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::bare_fill_context;
-    use mcrs_minecraft_worldgen_generator_fixtures::support::build_beta_router;
 
     let col = ColumnPos::new(1, -2);
-    let ctx = bare_fill_context(Arc::new(build_beta_router()));
+    let ctx = bare_fill_context(Arc::new(build_beta_router().unwrap()));
     let y_sections = ctx.y_sections.clone();
     let rows = all_rows(&y_sections);
     let mut link = Link::new(
@@ -690,10 +690,10 @@ fn the_ladder_generates_the_filled_column(placement: Placement) {
 
 #[test]
 fn a_fill_on_a_busy_pool_takes_the_owed_columns_of_its_square() {
+    use mcrs_minecraft_worldgen_corpus_fixtures::support::build_beta_router;
     use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::bare_fill_context;
-    use mcrs_minecraft_worldgen_generator_fixtures::support::build_beta_router;
 
-    let ctx = bare_fill_context(Arc::new(build_beta_router()));
+    let ctx = bare_fill_context(Arc::new(build_beta_router().unwrap()));
     let square: Vec<ColumnPos> = (4..8)
         .flat_map(|x| (-8..-4).map(move |z| ColumnPos::new(x, z)))
         .collect();
@@ -764,10 +764,10 @@ fn a_column_that_left_every_view_is_abandoned() {
 
 #[test]
 fn a_column_wanted_outside_every_view_after_the_views_arrived_is_generated() {
+    use mcrs_minecraft_worldgen_corpus_fixtures::support::build_beta_router;
     use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::bare_fill_context;
-    use mcrs_minecraft_worldgen_generator_fixtures::support::build_beta_router;
 
-    let ctx = bare_fill_context(Arc::new(build_beta_router()));
+    let ctx = bare_fill_context(Arc::new(build_beta_router().unwrap()));
     let mut stage = GenerationStage::new(
         SchedulerConfig {
             max_in_flight: 64,
@@ -801,10 +801,10 @@ fn a_column_wanted_outside_every_view_after_the_views_arrived_is_generated() {
 
 #[test]
 fn a_fill_that_finishes_outside_every_view_is_not_staged() {
+    use mcrs_minecraft_worldgen_corpus_fixtures::support::build_beta_router;
     use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::bare_fill_context;
-    use mcrs_minecraft_worldgen_generator_fixtures::support::build_beta_router;
 
-    let ctx = bare_fill_context(Arc::new(build_beta_router()));
+    let ctx = bare_fill_context(Arc::new(build_beta_router().unwrap()));
     let mut stage = GenerationStage::new(
         SchedulerConfig {
             max_in_flight: 1,
@@ -914,10 +914,10 @@ fn a_column_pinned_by_a_ticket_is_generated_while_a_view_crosses_the_abandon_lin
 
 #[test]
 fn a_column_whose_generation_keeps_failing_is_answered_and_asked_again() {
+    use mcrs_minecraft_worldgen_corpus_fixtures::support::build_beta_router;
     use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::bare_fill_context;
-    use mcrs_minecraft_worldgen_generator_fixtures::support::build_beta_router;
 
-    let alone = bare_fill_context(Arc::new(build_beta_router()));
+    let alone = bare_fill_context(Arc::new(build_beta_router().unwrap()));
     let laddered = fill_context(Consumer::ModernOre).ctx;
     assert!(laddered.rungs() > 0, "the neighbours of the column feed it");
     for mut ctx in [alone, laddered] {

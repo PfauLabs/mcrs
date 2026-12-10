@@ -27,7 +27,7 @@ use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 use mcrs_minecraft_worldgen_surface::MaterialScratch;
 use mcrs_minecraft_worldgen_surface::compile::MaterialProgram;
 
-use mcrs_minecraft_worldgen_generator_fixtures::support::{
+use mcrs_minecraft_worldgen_corpus_fixtures::support::{
     biome_id, biomes_of, corpus, corpus_biomes, material_router, test_registries,
 };
 
@@ -48,6 +48,7 @@ const END: [&str; 5] = [
 
 fn corpus_biome_ids() -> Vec<String> {
     let names: Vec<String> = corpus_biomes()
+        .unwrap()
         .iter()
         .map(|(_, name, _)| name.path().to_owned())
         .collect();
@@ -92,7 +93,7 @@ fn surface_ids(registries: &Registries) -> Ids {
 
 fn fixed_source(registries: &Registries, name: &str) -> BiomeSource {
     BiomeSource::Fixed {
-        biome: biome_id(registries, &format!("minecraft:{name}")),
+        biome: biome_id(registries, &format!("minecraft:{name}")).unwrap(),
     }
 }
 
@@ -108,7 +109,7 @@ fn main() {
 
     let names = corpus_biome_ids();
     let registry = test_registries();
-    let (terrain, material) = material_router("overworld", seed, registry);
+    let (terrain, material) = material_router("overworld", seed, registry).unwrap();
     let ids = surface_ids(registry);
     let y_sections: Vec<i32> = (-4..20).collect();
 
@@ -255,7 +256,7 @@ fn natural(bench: &Bench, side: i32, offset: i32) {
     let overworld =
         ResourceKeyBuf::from_location(ResourceLocationBuf::read("minecraft:overworld").unwrap());
     let multi = MultiNoiseBiomeSource::Preset(Resolver::id(registry, &overworld).unwrap());
-    let table = MultiNoiseBiomeTable::of_preset(Preset::Overworld, biomes_of(registry))
+    let table = MultiNoiseBiomeTable::of_preset(Preset::Overworld, biomes_of(registry).unwrap())
         .expect("the overworld preset resolves");
     let natural_source = BiomeSource::MultiNoise(multi.clone());
     let natural = ColumnBiomes::new(Some(&natural_source), Some(Arc::new(table)), None).unwrap();

@@ -15,7 +15,7 @@ use mcrs_minecraft_worldgen_generator::features::FeatureTables;
 use crate::feature_programs::build_program;
 use crate::feature_programs::corpus_features;
 use crate::feature_programs::one_step;
-use crate::fill_contexts::biome_registry;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::biome_registry;
 
 const BIOME: &str = "minecraft:badlands";
 
@@ -54,6 +54,7 @@ pub fn one_biome_registry() -> Registries {
         "minecraft:frozen_ocean",
         "minecraft:deep_frozen_ocean",
     ])
+    .unwrap()
 }
 
 pub fn ore_program(tables: &FeatureTables) -> FeatureProgram {

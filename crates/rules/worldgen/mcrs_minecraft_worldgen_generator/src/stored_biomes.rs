@@ -73,10 +73,8 @@ mod tests {
     use mcrs_minecraft_biome::parameter_list::Preset;
     use mcrs_minecraft_biome::zoom::{FiddleCache, obfuscate_seed, quart_cell};
     use mcrs_minecraft_chunk::VoxelPalette;
-    use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::{
-        preset_ids, registry_numbered_as,
-    };
-    use mcrs_minecraft_worldgen_generator_fixtures::support::biomes_of;
+    use mcrs_minecraft_worldgen_corpus_fixtures::support::biomes_of;
+    use mcrs_minecraft_worldgen_corpus_fixtures::support::{preset_ids, registry_numbered_as};
     use mcrs_minecraft_worldgen_seed_map::MultiNoiseBiomeTable;
     use mcrs_voxel::{BlockPos, SectionPos};
 
@@ -84,7 +82,7 @@ mod tests {
     use crate::biome_upscale::upscale_biomes;
     use crate::multi_noise_grid;
     use crate::stored_biomes::{column_cell, present_biomes, stored_biome, stored_biomes_between};
-    use mcrs_minecraft_worldgen_generator_fixtures::support::build_settings_router;
+    use mcrs_minecraft_worldgen_corpus_fixtures::support::build_settings_router;
 
     type Container = VoxelPalette<u8, { SectionPos::SIZE }>;
 
@@ -97,11 +95,11 @@ mod tests {
     }
 
     fn real_column() -> RealColumn {
-        let router = build_settings_router("overworld", 2).router;
+        let router = build_settings_router("overworld", 2).unwrap().router;
         let ids = preset_ids();
         let table = MultiNoiseBiomeTable::of_preset(
             Preset::Overworld,
-            biomes_of(&registry_numbered_as(&ids)),
+            biomes_of(&registry_numbered_as(&ids).unwrap()).unwrap(),
         )
         .expect("the overworld preset resolves");
         let sections: Vec<i32> = (-4..20).collect();

@@ -1,7 +1,7 @@
 use mcrs_minecraft_biome::source::MultiNoiseBiomeEntry;
 use mcrs_minecraft_biome::zoom::FiddleCache;
-use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::{preset_ids, registry_numbered_as};
-use mcrs_minecraft_worldgen_generator_fixtures::support::biomes_of;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::biomes_of;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::{preset_ids, registry_numbered_as};
 use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
 
@@ -18,13 +18,13 @@ use mcrs_voxel::{BlockPos, ColumnPos};
 
 use glam::IVec3;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::build_settings_router;
 use mcrs_minecraft_worldgen_density_function::{
     CONTINENTS, DEPTH, EROSION, RIDGES, TEMPERATURE, VEGETATION,
 };
 use mcrs_minecraft_worldgen_generator::BiomeGrid;
 use mcrs_minecraft_worldgen_generator::preset_biome_tables::PresetBiomeTables;
 use mcrs_minecraft_worldgen_generator::{ClimateBox, multi_noise_grid, multi_noise_palettes};
-use mcrs_minecraft_worldgen_generator_fixtures::support::build_settings_router;
 use mcrs_minecraft_worldgen_key::registry_keys::Biome;
 use mcrs_minecraft_worldgen_seed_map::{
     BiomeNames, BiomeTableError, MultiNoiseBiomeTable, UnknownEntry, climate_target_at,
@@ -62,9 +62,11 @@ fn the_overworld_parameter_list_builds_the_overworld_table() {
     const STEPS: [f32; 5] = [-1.0, -0.5, 0.0, 0.5, 1.0];
     const DEPTHS: [f32; 5] = [-0.5, 0.0, 0.2, 0.55, 1.0];
     let ids = preset_ids();
-    let table =
-        MultiNoiseBiomeTable::of_preset(Preset::Overworld, biomes_of(&registry_numbered_as(&ids)))
-            .expect("the overworld preset resolves");
+    let table = MultiNoiseBiomeTable::of_preset(
+        Preset::Overworld,
+        biomes_of(&registry_numbered_as(&ids).unwrap()).unwrap(),
+    )
+    .expect("the overworld preset resolves");
     assert_eq!(table.len(), overworld_parameter_list().len());
 
     let mut digest = 0xcbf2_9ce4_8422_2325_u64;
@@ -200,10 +202,11 @@ fn table_of_picks_the_named_or_inline_table() {
         };
         MultiNoiseBiomeEntry {
             parameters,
-            biome: mcrs_minecraft_worldgen_generator_fixtures::support::biome_id(
-                mcrs_minecraft_worldgen_generator_fixtures::support::test_registries(),
+            biome: mcrs_minecraft_worldgen_corpus_fixtures::support::biome_id(
+                mcrs_minecraft_worldgen_corpus_fixtures::support::test_registries(),
                 name,
-            ),
+            )
+            .unwrap(),
         }
     };
     let inline = MultiNoiseBiomeSource::Biomes(vec![
@@ -217,7 +220,7 @@ fn table_of_picks_the_named_or_inline_table() {
 #[test]
 fn the_shipped_parameter_lists_resolve_into_preset_tables() {
     let tables = mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::preset_tables();
-    let lists = mcrs_minecraft_worldgen_generator_fixtures::support::test_registries()
+    let lists = mcrs_minecraft_worldgen_corpus_fixtures::support::test_registries()
         .registry::<MultiNoiseBiomeSourceParameterList>()
         .expect("the loaded registries hold the parameter lists");
     assert!(!lists.is_empty());
@@ -234,7 +237,7 @@ fn entries_naming_one_preset_share_one_table() {
     let mut diagnostics = Diagnostics::default();
     let shared = PresetBiomeTables::build(
         pair.iter().map(|name| (name, Preset::Overworld)),
-        mcrs_minecraft_worldgen_generator_fixtures::support::corpus_biomes(),
+        mcrs_minecraft_worldgen_corpus_fixtures::support::corpus_biomes().unwrap(),
         &mut diagnostics,
     )
     .unwrap_or_else(|| panic!("{diagnostics}"));
@@ -291,11 +294,13 @@ fn a_parameter_list_the_loader_does_not_hold_is_not_resolved() {
 
 #[test]
 fn the_grid_rings_the_column_by_one_quart_cell() {
-    let router = build_settings_router("overworld", 2).router;
+    let router = build_settings_router("overworld", 2).unwrap().router;
     let ids = preset_ids();
-    let table =
-        MultiNoiseBiomeTable::of_preset(Preset::Overworld, biomes_of(&registry_numbered_as(&ids)))
-            .expect("the overworld preset resolves");
+    let table = MultiNoiseBiomeTable::of_preset(
+        Preset::Overworld,
+        biomes_of(&registry_numbered_as(&ids).unwrap()).unwrap(),
+    )
+    .expect("the overworld preset resolves");
     a_column_carries_its_cave_biome_under_its_surface_biome(&router, &table, &ids);
     let sections = y_sections();
     let (chunk_x, chunk_z) = (26, 90);
@@ -404,9 +409,11 @@ fn column_quarts_sampled_alone(
 #[test]
 fn a_fill_group_lends_each_column_the_quarts_it_samples_alone() {
     let ids = preset_ids();
-    let table =
-        MultiNoiseBiomeTable::of_preset(Preset::Overworld, biomes_of(&registry_numbered_as(&ids)))
-            .expect("the overworld preset resolves");
+    let table = MultiNoiseBiomeTable::of_preset(
+        Preset::Overworld,
+        biomes_of(&registry_numbered_as(&ids).unwrap()).unwrap(),
+    )
+    .expect("the overworld preset resolves");
     let sections = y_sections();
     let full: Vec<ColumnPos> = (0..16)
         .map(|at| ColumnPos::new(-8 + at / 4, 4 + at % 4))
@@ -418,7 +425,7 @@ fn a_fill_group_lends_each_column_the_quarts_it_samples_alone() {
         ColumnPos::new(15, -4),
     ];
     for seed in [2, 845] {
-        let router = build_settings_router("overworld", seed).router;
+        let router = build_settings_router("overworld", seed).unwrap().router;
         for group in [&full[..], &partial[..]] {
             let climate =
                 ClimateBox::sample(&router, &table, group.iter().copied(), &sections).unwrap();
@@ -438,10 +445,12 @@ fn a_fill_group_lends_each_column_the_quarts_it_samples_alone() {
 #[test]
 fn a_climate_box_beyond_its_budget_or_the_coordinate_range_is_declined() {
     let ids = preset_ids();
-    let table =
-        MultiNoiseBiomeTable::of_preset(Preset::Overworld, biomes_of(&registry_numbered_as(&ids)))
-            .expect("the overworld preset resolves");
-    let router = build_settings_router("overworld", 0).router;
+    let table = MultiNoiseBiomeTable::of_preset(
+        Preset::Overworld,
+        biomes_of(&registry_numbered_as(&ids).unwrap()).unwrap(),
+    )
+    .expect("the overworld preset resolves");
+    let router = build_settings_router("overworld", 0).unwrap().router;
     let sections = y_sections();
     for columns in [
         [ColumnPos::new(0, 0), ColumnPos::new(256, 256)],
@@ -471,18 +480,19 @@ fn a_climate_tie_resolves_in_a_fill_group_as_in_the_column_alone() {
         weirdness: ParameterRange::Point(0.0),
         offset: 0.0,
     };
-    let registry = mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::biome_registry(&[
+    let registry = mcrs_minecraft_worldgen_corpus_fixtures::support::biome_registry(&[
         "minecraft:snowy_plains",
         "minecraft:desert",
-    ]);
-    let cold = mcrs_minecraft_worldgen_generator_fixtures::support::biome_id(
+    ])
+    .unwrap();
+    let cold = mcrs_minecraft_worldgen_corpus_fixtures::support::biome_id(
         &registry,
         "minecraft:snowy_plains",
-    );
-    let hot = mcrs_minecraft_worldgen_generator_fixtures::support::biome_id(
-        &registry,
-        "minecraft:desert",
-    );
+    )
+    .unwrap();
+    let hot =
+        mcrs_minecraft_worldgen_corpus_fixtures::support::biome_id(&registry, "minecraft:desert")
+            .unwrap();
     let table = MultiNoiseBiomeTable::from_entries(&[
         MultiNoiseBiomeEntry {
             parameters: at(-0.5),
@@ -518,9 +528,10 @@ fn a_climate_tie_resolves_in_a_fill_group_as_in_the_column_alone() {
     )
     .and_then(|builder| {
         builder.build(
-            mcrs_minecraft_worldgen_generator_fixtures::support::router_blocks(
-                mcrs_minecraft_worldgen_generator_fixtures::support::corpus(),
-            ),
+            mcrs_minecraft_worldgen_corpus_fixtures::support::router_blocks(
+                mcrs_minecraft_worldgen_corpus_fixtures::support::corpus(),
+            )
+            .unwrap(),
         )
     })
     .unwrap()

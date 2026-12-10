@@ -24,10 +24,10 @@ use mcrs_minecraft_worldgen_generator::stages::{ColumnRegion, FillContext, dimen
 
 use mcrs_minecraft_worldgen_staging::{FilledSnapshot, RegionSnapshots, region_column};
 
+use mcrs_minecraft_worldgen_corpus_fixtures::support::blocks;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::build_settings_router;
 use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::fill_context_with;
 use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::flat_snapshot;
-use mcrs_minecraft_worldgen_generator_fixtures::support::blocks;
-use mcrs_minecraft_worldgen_generator_fixtures::support::build_settings_router;
 
 #[derive(Clone, Copy, Debug)]
 enum Terrain {
@@ -170,7 +170,7 @@ fn the_corpus_ore_counts_stay_in_the_band_the_first_run_set() {
 
     let mut report: Vec<String> = Vec::new();
     for terrain in [Terrain::Overworld, Terrain::Nether] {
-        let noise = Arc::new(build_settings_router(terrain.settings(), 12345));
+        let noise = Arc::new(build_settings_router(terrain.settings(), 12345).unwrap());
         let y_sections = dimension_y_sections(&noise.router, -64, 24);
         let ctx = fill_context_with(noise, Some(Arc::clone(&program)));
 

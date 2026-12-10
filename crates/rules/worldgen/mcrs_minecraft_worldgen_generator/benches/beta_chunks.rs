@@ -29,7 +29,7 @@ use mcrs_minecraft_worldgen_seed_map::extent;
 use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 use mcrs_voxel::ColumnPos;
 
-use mcrs_minecraft_worldgen_generator_fixtures::support::{build_settings_router, corpus};
+use mcrs_minecraft_worldgen_corpus_fixtures::support::{build_settings_router, corpus};
 
 fn build_beta_biome_source() -> BiomeSource {
     let mut names: Vec<String> = (0..11)
@@ -172,7 +172,7 @@ fn generate_range(
     y_sections: &[i32],
     start: Option<&Barrier>,
 ) -> (Vec<f64>, Stages, f64) {
-    let terrain = build_settings_router("beta", seed);
+    let terrain = build_settings_router("beta", seed).unwrap();
     let biome_source = build_beta_biome_source();
     let carvers = beta_carvers(&biome_source);
     let mut times = Vec::with_capacity((to - from).max(0) as usize * side.max(0) as usize);
@@ -200,7 +200,7 @@ fn generate_range(
 }
 
 fn report_content(y_sections: &[i32], seed: u64) {
-    let terrain = build_settings_router("beta", seed);
+    let terrain = build_settings_router("beta", seed).unwrap();
     let biome_source = build_beta_biome_source();
     let mut column = ColumnBlocks::new(y_sections);
     let mut cells = AquiferCells::default();

@@ -70,6 +70,7 @@ mcrs_minecraft_worldgen_feature = { workspace = true, features = ["test-support"
 mcrs_minecraft_fixtures.workspace = true
 mcrs_minecraft_worldgen_fixtures.workspace = true
 mcrs_minecraft_worldgen_generator = { path = ".", default-features = false, features = ["bevy"] }
+mcrs_minecraft_worldgen_corpus_fixtures.workspace = true
 mcrs_minecraft_worldgen_generator_fixtures.workspace = true
 rand_xoshiro.workspace = true
 serde_json.workspace = true

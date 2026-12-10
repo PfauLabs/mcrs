@@ -12,9 +12,9 @@ use mcrs_voxel::BlockStateId;
 
 use mcrs_minecraft_worldgen_density::program::Workspace;
 
+use mcrs_minecraft_worldgen_corpus_fixtures::beta_surface::build_beta_biome_source;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::build_beta_router;
 use mcrs_minecraft_worldgen_generator::{apply_beta_surface, generate_column};
-use mcrs_minecraft_worldgen_generator_fixtures::beta_surface::build_beta_biome_source;
-use mcrs_minecraft_worldgen_generator_fixtures::support::build_beta_router;
 use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 
 #[derive(serde::Deserialize)]
@@ -51,35 +51,35 @@ pub(crate) fn load_corpus() -> BetaSurfaceCorpus {
 }
 
 fn beta_id_for(modern: BlockStateId) -> u8 {
-    let air = mcrs_minecraft_worldgen_generator_fixtures::support::corpus()
+    let air = mcrs_minecraft_worldgen_corpus_fixtures::support::corpus()
         .default_state("minecraft:air")
         .unwrap();
-    let stone = mcrs_minecraft_worldgen_generator_fixtures::support::corpus()
+    let stone = mcrs_minecraft_worldgen_corpus_fixtures::support::corpus()
         .default_state("minecraft:stone")
         .unwrap();
-    let grass = mcrs_minecraft_worldgen_generator_fixtures::support::corpus()
+    let grass = mcrs_minecraft_worldgen_corpus_fixtures::support::corpus()
         .default_state("minecraft:grass_block")
         .unwrap();
-    let dirt = mcrs_minecraft_worldgen_generator_fixtures::support::corpus()
+    let dirt = mcrs_minecraft_worldgen_corpus_fixtures::support::corpus()
         .default_state("minecraft:dirt")
         .unwrap();
-    let bedrock = mcrs_minecraft_worldgen_generator_fixtures::support::corpus()
+    let bedrock = mcrs_minecraft_worldgen_corpus_fixtures::support::corpus()
         .default_state("minecraft:bedrock")
         .unwrap();
-    let sand = mcrs_minecraft_worldgen_generator_fixtures::support::corpus()
+    let sand = mcrs_minecraft_worldgen_corpus_fixtures::support::corpus()
         .default_state("minecraft:sand")
         .unwrap();
-    let sandstone = mcrs_minecraft_worldgen_generator_fixtures::support::corpus()
+    let sandstone = mcrs_minecraft_worldgen_corpus_fixtures::support::corpus()
         .default_state("minecraft:sandstone")
         .unwrap();
-    let gravel = mcrs_minecraft_worldgen_generator_fixtures::support::corpus()
+    let gravel = mcrs_minecraft_worldgen_corpus_fixtures::support::corpus()
         .default_state("minecraft:gravel")
         .unwrap();
 
-    let water_source = mcrs_minecraft_worldgen_generator_fixtures::support::corpus()
+    let water_source = mcrs_minecraft_worldgen_corpus_fixtures::support::corpus()
         .default_state("minecraft:water")
         .unwrap();
-    let lava_source = mcrs_minecraft_worldgen_generator_fixtures::support::corpus()
+    let lava_source = mcrs_minecraft_worldgen_corpus_fixtures::support::corpus()
         .default_state("minecraft:lava")
         .unwrap();
 
@@ -113,7 +113,7 @@ fn beta_id_for(modern: BlockStateId) -> u8 {
     if modern == sandstone {
         return 24;
     }
-    let ice = mcrs_minecraft_worldgen_generator_fixtures::support::corpus()
+    let ice = mcrs_minecraft_worldgen_corpus_fixtures::support::corpus()
         .default_state("minecraft:ice")
         .unwrap();
     if modern == ice {
@@ -182,7 +182,7 @@ fn column_matches(
         .rev()
         .find(|&y| {
             generated_col[y as usize]
-                != mcrs_minecraft_worldgen_generator_fixtures::support::corpus()
+                != mcrs_minecraft_worldgen_corpus_fixtures::support::corpus()
                     .default_state("minecraft:air")
                     .unwrap()
         })
@@ -266,9 +266,10 @@ mod exhaustive {
                 let world_y = base_y + local_y;
                 if world_y < 128 {
                     generated[world_y as usize] =
-                        mcrs_minecraft_worldgen_generator_fixtures::support::corpus_state_of(
+                        mcrs_minecraft_worldgen_corpus_fixtures::support::corpus_state_of(
                             blocks.get(LocalPos::from(BlockPos::new(local_x, local_y, local_z))),
-                        );
+                        )
+                        .unwrap();
                 }
             }
         }
@@ -385,8 +386,8 @@ mod exhaustive {
     #[test]
     fn beta_surface_parity_gate() {
         let corpus = load_corpus();
-        let terrain = build_beta_router();
-        let (biome_source, _) = build_beta_biome_source();
+        let terrain = build_beta_router().unwrap();
+        let (biome_source, _) = build_beta_biome_source().unwrap();
         let biome_table = build_beta_lookup_table();
 
         let y_sections: Vec<i32> = (0..8).collect();
@@ -422,7 +423,7 @@ mod exhaustive {
                 block_z,
                 &terrain,
                 &mcrs_minecraft_biome::source::build_beta_lookup_table(),
-                mcrs_minecraft_worldgen_generator_fixtures::support::corpus(),
+                mcrs_minecraft_worldgen_corpus_fixtures::support::corpus(),
                 &mut rng,
             );
             column.write_back(&mut sections);
@@ -456,7 +457,7 @@ mod exhaustive {
 
     #[test]
     fn beta_climate_matches_back2beta_oracle() {
-        let terrain = build_beta_router();
+        let terrain = build_beta_router().unwrap();
 
         let oracle_cols: &[(i32, i32, u8)] = &[(31, -9, 7), (30, -11, 7), (0, 0, 7), (16, 16, 4)];
 
