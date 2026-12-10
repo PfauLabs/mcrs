@@ -25,6 +25,7 @@ pub struct StructureStart {
 pub enum DroppedStructure {
     StartId(String),
     StartWithoutPieces(ResourceLocationBuf),
+    UnknownStart(ResourceLocationBuf),
     ReferenceId(String),
     UnknownReference(ResourceLocationBuf),
     FarReference {
@@ -50,6 +51,13 @@ impl Structures<'_> {
     ) -> (ChunkStructures, Vec<DroppedStructure>) {
         let mut kept = self.kept.into_owned();
         let mut dropped = self.dropped;
+        kept.starts.retain(|structure, _| {
+            let known = is_structure(structure.into());
+            if !known {
+                dropped.push(DroppedStructure::UnknownStart(structure.clone()));
+            }
+            known
+        });
         kept.references.retain(|structure, _| {
             let known = is_structure(structure.into());
             if !known {

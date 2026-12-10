@@ -71,7 +71,7 @@ struct StructureCase {
 
 const STRUCTURE_CHUNK: ColumnPos = ColumnPos::new(2, -3);
 
-fn structure_cases() -> [StructureCase; 5] {
+fn structure_cases() -> [StructureCase; 6] {
     use DroppedStructure;
     use StructureCase as Case;
 
@@ -155,6 +155,21 @@ fn structure_cases() -> [StructureCase; 5] {
             kept_starts: &[],
             kept_references: &[("minecraft:shipwreck", &[(2, -3)])],
             dropped: vec![DroppedStructure::UnknownReference(rl("mymod:ghost"))],
+            written_as_read: false,
+        },
+        Case {
+            what: "a start of a structure the registry lacks, far from its column",
+            starts: vec![
+                ("mymod:ghost", structure_start(pos, piece())),
+                (
+                    "minecraft:shipwreck",
+                    structure_start(ColumnPos::new(40, 40), piece()),
+                ),
+            ],
+            references: Vec::new(),
+            kept_starts: &["minecraft:shipwreck"],
+            kept_references: &[],
+            dropped: vec![DroppedStructure::UnknownStart(rl("mymod:ghost"))],
             written_as_read: false,
         },
     ]
