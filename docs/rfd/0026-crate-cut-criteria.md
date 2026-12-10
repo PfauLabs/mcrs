@@ -87,6 +87,10 @@ Names in this RFD drop the prefix `mcrs_minecraft_`.
 - `pathfind` is a finished library with a specification, `docs/spec/pathfinding.md`. No crate
   uses it. Mobs move through `mcrs_engine_brain` and `mob_control` without a path search. It is
   not dead code; it is not wired yet.
+  Since the follower of `mob_control` reads a `Path`, the crate `mob_control` is a user of the
+  types `Node` and `Path`, and it needs no search and no classification. The files `node.rs` and
+  `path.rs` move to the crate `path`. The crate `path` is the witness of that cut: the tree of
+  `mob_control` holds `path` and not `pathfind`.
 - `bedrock_protocol` and `bedrock_protocol_game` have four specifications, `docs/spec/bedrock-*.md`.
   No crate uses them, and no crate uses `text_bedrock`. The maintainer plans no user for them
   now. `cargo tree -i <crate> -e normal,dev,build` lists only the crate itself for each of the
