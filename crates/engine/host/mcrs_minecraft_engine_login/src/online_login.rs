@@ -120,6 +120,8 @@ struct Release {
 #[derive(Component)]
 pub(crate) struct AwaitingOptionsApplied(Option<Release>);
 
+const KEY_EXCHANGE_FAILED: &str = "key exchange failed";
+
 fn internal_exception(detail: impl fmt::Display) -> Text {
     Text::translate(
         "disconnect.genericReason",
@@ -328,7 +330,7 @@ pub(crate) fn finish_key_tasks(
                     &mut commands,
                     connection,
                     &mut con,
-                    internal_exception(failure),
+                    internal_exception(KEY_EXCHANGE_FAILED),
                 );
                 continue;
             }
