@@ -324,12 +324,13 @@ fn read_shaped<L: NameLookup>(
         return read_undecoded(name, value);
     };
     let component = ComponentType(kind.id().number());
-    match read_saved_bytes(component, value, names)? {
-        Some(bytes) => Ok(PatchEntry::UndecodedWire(UndecodedWireValue::new(
-            component, None, bytes,
-        ))),
-        None => read_undecoded(name, value),
+    let mut bytes = Vec::new();
+    if read_saved_bytes(component, value, names, &mut bytes)?.is_none() {
+        return read_undecoded(name, value);
     }
+    Ok(PatchEntry::UndecodedWire(UndecodedWireValue::new(
+        component, None, bytes,
+    )))
 }
 
 #[inline(never)]

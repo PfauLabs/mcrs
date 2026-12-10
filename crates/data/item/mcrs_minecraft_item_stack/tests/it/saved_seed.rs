@@ -108,7 +108,9 @@ enum Parity {
 fn parity(source: &str, name: &str, tag: &NbtTag) -> Parity {
     let typed = read_saved_component(location(name), tag, names());
     let component = component(name);
-    let seed = read_saved_bytes(component, tag, names());
+    let mut bytes = Vec::new();
+    let seed =
+        read_saved_bytes(component, tag, names(), &mut bytes).map(|read| read.map(<[u8]>::to_vec));
     match (typed, seed) {
         (Ok(None), _) => Parity::NotTyped,
         (Err(_), Err(_)) => Parity::Same,

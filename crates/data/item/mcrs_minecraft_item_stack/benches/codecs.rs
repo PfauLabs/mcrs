@@ -29,6 +29,7 @@ use mcrs_test_alloc::CountingAllocator;
 use mcrs_test_alloc::allocations;
 
 const VALUE_LEVEL: u32 = 3;
+const SHAPED_CAPACITY: usize = 4096;
 
 #[global_allocator]
 static GLOBAL: CountingAllocator = CountingAllocator;
@@ -130,7 +131,7 @@ fn validate(cases: &[Recorded]) -> Result<(), BenchError> {
             return Err(failed("wire write by shape", &case.saved));
         }
         read_saved(&case.saved, &Names).map_err(|error| failed("saved read", error))?;
-        read_saved_bytes(case.component, &case.value, &Names)
+        read_saved_bytes(case.component, &case.value, &Names, &mut Vec::new())
             .map_err(|error| failed("saved read by shape", error))?
             .ok_or_else(|| failed("saved read by shape", case.component.0))?;
         write_saved(&case.stack, &Names).map_err(|error| failed("saved write", error))?;
@@ -156,6 +157,20 @@ fn sink<T, E>(result: Result<T, E>) {
     drop(black_box(result));
 }
 
+fn read_by_shape(case: &Recorded, bytes: &mut Vec<u8>) {
+    bytes.clear();
+    let Ok(Some(value)) = read_saved_bytes(case.component, &case.value, &Names, bytes) else {
+        return;
+    };
+    let mut stack = ItemTemplate::new(case.stack.kind, case.stack.count);
+    stack.put_entry(PatchEntry::UndecodedWire(UndecodedWireValue::new(
+        case.component,
+        None,
+        value.to_vec(),
+    )));
+    black_box(stack);
+}
+
 fn per_stack(cases: &[Recorded], mut operation: impl FnMut(&Recorded)) -> f64 {
     for case in cases {
         operation(case);
@@ -170,6 +185,7 @@ fn per_stack(cases: &[Recorded], mut operation: impl FnMut(&Recorded)) -> f64 {
 fn report(cases: &[Recorded]) {
     let mut output = Vec::new();
     let mut scratch = HashScratch::default();
+    let mut bytes = Vec::with_capacity(SHAPED_CAPACITY);
     let rows = [
         (
             "entry by shape",
@@ -227,8 +243,18 @@ fn report(cases: &[Recorded]) {
         ),
         (
             "saved read by shape",
+            per_stack(cases, |case| read_by_shape(case, &mut bytes)),
+        ),
+        (
+            "saved value by shape",
             per_stack(cases, |case| {
-                sink(read_saved_bytes(case.component, &case.value, &Names));
+                bytes.clear();
+                sink(read_saved_bytes(
+                    case.component,
+                    &case.value,
+                    &Names,
+                    &mut bytes,
+                ));
             }),
         ),
         (
@@ -277,9 +303,10 @@ fn codecs(criterion: &mut Criterion, cases: &[Recorded]) {
         });
     });
     group.bench_function("saved_read_by_shape", |bench| {
+        let mut bytes = Vec::with_capacity(SHAPED_CAPACITY);
         bench.iter(|| {
             for case in cases {
-                sink(read_saved_bytes(case.component, &case.value, &Names));
+                read_by_shape(case, &mut bytes);
             }
         });
     });

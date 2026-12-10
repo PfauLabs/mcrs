@@ -9,16 +9,19 @@ use serde::de::DeserializeSeed;
 
 use crate::SavedError;
 
-pub fn read_saved_bytes<L: NameLookup>(
+pub fn read_saved_bytes<'output, L: NameLookup>(
     component: ComponentType,
     value: &NbtTag,
     names: &L,
-) -> Result<Option<Vec<u8>>, SavedError> {
-    let mut bytes = Vec::new();
-    let Some(seed) = SHAPES.saved_seed(component, names, &mut bytes) else {
+    output: &'output mut Vec<u8>,
+) -> Result<Option<&'output [u8]>, SavedError> {
+    let start = output.len();
+    let Some(seed) = SHAPES.saved_seed(component, names, output) else {
         return Ok(None);
     };
-    seed.deserialize(TagDeserializer(value.clone()))
-        .map_err(|_| SavedError::BadShapedValue(component))?;
-    Ok(Some(bytes))
+    if seed.deserialize(TagDeserializer(value)).is_err() {
+        output.truncate(start);
+        return Err(SavedError::BadShapedValue(component));
+    }
+    Ok(output.get(start..))
 }

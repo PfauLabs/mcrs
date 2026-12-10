@@ -62,10 +62,17 @@ pub fn bake<'file, L: NameLookup>(
                     return Err(error(SavedError::UnknownComponentType));
                 };
                 let component_type = ComponentType(type_id);
-                let value = read_saved_bytes(component_type, value, &lookup)
+                let mut bytes = Vec::new();
+                if read_saved_bytes(component_type, value, &lookup, &mut bytes)
                     .map_err(error)?
-                    .ok_or_else(|| error(SavedError::WireValueOnly(component_type)))?;
-                opaque.push(OpaqueComponent { type_id, value });
+                    .is_none()
+                {
+                    return Err(error(SavedError::WireValueOnly(component_type)));
+                }
+                opaque.push(OpaqueComponent {
+                    type_id,
+                    value: bytes,
+                });
                 let count = skipped.entry(component.clone()).or_default();
                 *count = count.saturating_add(1);
             }
