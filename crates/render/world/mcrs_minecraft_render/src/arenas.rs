@@ -8,7 +8,7 @@ use super::Budget;
 use mcrs_minecraft_render_frame::RenderPath;
 use mcrs_minecraft_render_layout::{SECTION_BYTES, SectionDesc};
 
-use super::words::Words;
+use mcrs_minecraft_render_sprites::Words;
 
 pub(super) struct Grown {
     pub geometry: bool,

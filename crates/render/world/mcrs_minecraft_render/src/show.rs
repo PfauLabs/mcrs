@@ -5,11 +5,8 @@ use bevy::render::renderer::{RenderContext, RenderDevice};
 use bevy::render::view::ViewDepthStencilTexture;
 use bevy::shader::ShaderDefVal;
 
-use crate::color_attachment::loaded;
-use crate::gbuffer::nearest_sampler;
-use crate::hiz::Hiz;
-use crate::hiz_bindings::depth_pyramid;
 use crate::show_bindings::show;
+use mcrs_minecraft_render_deferred::{Hiz, loaded, nearest_sampler};
 use mcrs_minecraft_render_format::WORLD_IMAGE_FORMAT;
 use mcrs_minecraft_render_frame::descriptor;
 
@@ -113,7 +110,7 @@ pub(crate) fn init_depth_display(
     let depth = queue("show depth", layout.clone(), Vec::new());
     let pyramid = queue(
         "show depth pyramid",
-        depth_pyramid::layout(),
+        Hiz::pyramid_layout(),
         vec!["PYRAMID".into()],
     );
     commands.insert_resource(DepthDisplay {

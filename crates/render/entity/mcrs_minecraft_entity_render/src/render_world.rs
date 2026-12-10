@@ -6,7 +6,7 @@ use bevy::render::MainWorld;
 use bevy::render::renderer::{RenderContext, RenderDevice, RenderQueue, ViewQuery};
 use bevy::render::view::ViewDepthStencilTexture;
 use mcrs_minecraft_core::CardinalLight;
-use mcrs_minecraft_render::{DeferredFrame, Hiz, Lightmap, PyramidLevels};
+use mcrs_minecraft_render_deferred::{DeferredFrame, Hiz, Lightmap, PyramidLevels};
 use mcrs_minecraft_render_format::{DEPTH_COMPARE, GBUFFER_FORMATS};
 use mcrs_minecraft_render_frame::{PassSlot, PassTimestamps, TerrainShade, WorldFrameView};
 

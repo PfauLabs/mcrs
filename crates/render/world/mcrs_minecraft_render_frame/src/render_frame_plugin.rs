@@ -9,6 +9,7 @@ use mcrs_minecraft_render_format::{GBUFFER_ENCODE_WGSL, VISIBILITY_WGSL};
 
 use crate::brightness::Brightness;
 use crate::camera_origin::CameraOrigin;
+use crate::improved_transparency::ImprovedTransparency;
 use crate::render_path::RenderPath;
 use crate::terrain_shade::TerrainShade;
 use crate::timestamps::PassTimestamps;
@@ -40,9 +41,11 @@ impl Plugin for RenderFramePlugin {
         app.init_resource::<CameraOrigin>()
             .init_resource::<TerrainShade>()
             .init_resource::<Brightness>()
+            .init_resource::<ImprovedTransparency>()
             .add_plugins(ExtractResourcePlugin::<CameraOrigin>::default())
             .add_plugins(ExtractResourcePlugin::<TerrainShade>::default())
-            .add_plugins(ExtractResourcePlugin::<Brightness>::default());
+            .add_plugins(ExtractResourcePlugin::<Brightness>::default())
+            .add_plugins(ExtractResourcePlugin::<ImprovedTransparency>::default());
 
         let Some(render_app) = app.get_sub_app_mut(RenderApp) else {
             return;

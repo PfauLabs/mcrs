@@ -1,46 +1,27 @@
 #![recursion_limit = "256"]
 
 mod arenas;
-mod attachment;
 mod binds;
-mod color_attachment;
 mod cull;
 pub mod cull_bindings;
 mod draws;
 mod fit_deferred_frame;
-mod gbuffer;
-pub mod gbuffer_bindings;
-mod hiz;
-pub mod hiz_bindings;
-mod improved_transparency;
 mod layer;
-mod lightmap;
 mod model_depth_bias;
 pub mod name_tag;
-mod panorama;
 mod pass;
 mod pipeline;
 mod present;
-mod pyramid_levels;
-mod reconstruct;
 mod show;
 mod show_bindings;
 pub mod sky;
 mod sky_bindings;
-mod sprite_animations;
-mod sprites;
-mod staging;
 mod stats;
 mod terrain;
 pub mod terrain_bindings;
-mod texture;
-mod transparency_bindings;
-mod transparency_targets;
 mod upload;
 mod views;
-mod words;
 mod world_fog;
-mod world_image;
 pub mod world_text;
 pub mod world_text_bindings;
 
@@ -57,30 +38,22 @@ use bevy::render::renderer::{RenderAdapter, RenderDevice};
 use bevy::render::{Render, RenderApp, RenderStartup, RenderSystems};
 
 use mcrs_minecraft_mesh_format::DrawKind;
+use mcrs_minecraft_render_deferred::{DeferredFrameSystems, LightmapSystems, RenderDeferredPlugin};
 use mcrs_minecraft_render_frame::{
-    RenderFramePlugin, RenderPath, WorldFrameViewSystems, WorldLightSystems, WorldPass,
+    RenderFramePlugin, RenderPath, WorldFrameViewSystems, WorldPass,
 };
-use mcrs_minecraft_render_layout::{RenderLayoutPlugin, SpriteEntry};
+use mcrs_minecraft_render_layout::RenderLayoutPlugin;
+use mcrs_minecraft_render_sprites::{RenderSpritesPlugin, SpriteBudget, SpritesSystems};
 
 pub use arenas::Placement;
-pub use gbuffer::DeferredFrame;
-pub use hiz::Hiz;
-pub use improved_transparency::ImprovedTransparency;
 pub use layer::LayerGroup;
-pub use lightmap::Lightmap;
-pub use panorama::{
-    CUBE_FACES, PanoramaDraw, PanoramaImages, PanoramaPass, PanoramaPlugin, PanoramaView,
-};
 pub use pass::draw_layer_group;
-pub use pipeline::{TERRAIN_PIPELINES, terrain_slot, world_shader_defs};
-pub use pyramid_levels::PyramidLevels;
+pub use pipeline::{TERRAIN_PIPELINES, terrain_slot};
 pub use show::{DepthDisplay, DepthSource};
-pub use sprites::Sprites;
 pub use stats::{FrameCounts, VERTICES_PER_QUAD, args_reset};
 pub use terrain::Terrain;
 pub use upload::{Upload, Uploads};
 pub use views::{DebugView, DebugViews, SelectedView};
-pub use words::Words;
 pub use world_fog::WorldFog;
 
 const _: () = assert!(matches!(CORE_3D_DEPTH_FORMAT, TextureFormat::Depth32Float));
@@ -96,34 +69,8 @@ pub struct Budget {
     pub faces: usize,
     pub groups: usize,
     pub sections: usize,
-    pub upload: usize,
     pub upload_time: Duration,
-    pub tint_size: [u32; 2],
-}
-
-pub struct AtlasUpdate {
-    pub size: u32,
-    pub layers: u32,
-    pub first: u32,
-    pub mips: Vec<Vec<u8>>,
-}
-
-#[derive(Copy, Clone, Default, bytemuck::Pod, bytemuck::Zeroable)]
-#[repr(C)]
-pub struct Animation {
-    pub first_layer: u32,
-    pub count: u32,
-    pub frametime: u32,
-    pub interpolate: u32,
-}
-
-pub const STILL: u32 = u32::MAX;
-
-pub struct SpriteUpload {
-    pub atlases: Vec<AtlasUpdate>,
-    pub table_from: u32,
-    pub table: Vec<SpriteEntry>,
-    pub animations: Vec<Animation>,
+    pub sprites: SpriteBudget,
 }
 
 #[derive(Resource, Clone, Copy, ExtractResource)]
@@ -174,10 +121,6 @@ impl Default for RenderDistance {
     }
 }
 
-#[derive(Resource, Clone, Copy, ExtractResource)]
-#[extract_app(RenderApp)]
-pub struct PinnedTick(pub i64);
-
 #[derive(Resource, Deref)]
 struct TerrainBudget(Arc<Budget>);
 
@@ -188,7 +131,6 @@ fn embed_shaders(app: &mut App) {
     bevy::asset::embedded_asset!(app, "shaders/core/greedy.wesl");
     bevy::asset::embedded_asset!(app, "shaders/core/model.wesl");
     bevy::asset::embedded_asset!(app, "shaders/core/cull.wesl");
-    bevy::asset::embedded_asset!(app, "shaders/core/hiz.wesl");
     bevy::asset::embedded_asset!(app, "shaders/core/show.wesl");
     bevy::asset::embedded_asset!(app, "shaders/core/lighting_pass.wesl");
     bevy::asset::embedded_asset!(app, "shaders/core/gbuffer_views.wesl");
@@ -206,6 +148,14 @@ impl Plugin for TerrainPlugin {
             app.add_plugins(RenderFramePlugin);
         }
         embed_shaders(app);
+        if !app.is_plugin_added::<RenderDeferredPlugin>() {
+            app.add_plugins(RenderDeferredPlugin);
+        }
+        if !app.is_plugin_added::<RenderSpritesPlugin>() {
+            app.add_plugins(RenderSpritesPlugin {
+                budget: self.budget.sprites,
+            });
+        }
         app.add_plugins(world_text::WorldTextPlugin);
         app.add_plugins(name_tag::NameTagRenderPlugin);
 
@@ -213,7 +163,6 @@ impl Plugin for TerrainPlugin {
             .init_resource::<QuadCull>()
             .init_resource::<RenderDistance>()
             .init_resource::<WorldFog>()
-            .init_resource::<ImprovedTransparency>()
             .init_resource::<DrawMask>()
             .init_resource::<DebugViews>()
             .init_resource::<SelectedView>()
@@ -222,9 +171,7 @@ impl Plugin for TerrainPlugin {
             .add_plugins(ExtractResourcePlugin::<QuadCull>::default())
             .add_plugins(ExtractResourcePlugin::<RenderDistance>::default())
             .add_plugins(ExtractResourcePlugin::<WorldFog>::default())
-            .add_plugins(ExtractResourcePlugin::<ImprovedTransparency>::default())
-            .add_plugins(ExtractResourcePlugin::<DrawMask>::default())
-            .add_plugins(ExtractResourcePlugin::<PinnedTick>::default());
+            .add_plugins(ExtractResourcePlugin::<DrawMask>::default());
 
         let Some(render_app) = app.get_sub_app_mut(RenderApp) else {
             return;
@@ -237,8 +184,9 @@ impl Plugin for TerrainPlugin {
             .add_systems(
                 RenderStartup,
                 (
-                    terrain::init_terrain,
-                    hiz::init_hiz,
+                    terrain::init_terrain
+                        .after(SpritesSystems)
+                        .after(LightmapSystems),
                     pipeline::init_shaders,
                     show::init_depth_display,
                 ),
@@ -249,28 +197,19 @@ impl Plugin for TerrainPlugin {
                     pass::drop_unused_bins
                         .run_if(pass::has_unused_bins)
                         .in_set(RenderSystems::Prepare),
-                    lightmap::write_lightmap
-                        .in_set(RenderSystems::Prepare)
-                        .after(WorldLightSystems),
-                    terrain::write_animation_frames.in_set(RenderSystems::Prepare),
                     terrain::write_camera
                         .after(WorldFrameViewSystems)
                         .in_set(RenderSystems::Prepare),
                     pipeline::prepare_deferred_pipelines.in_set(RenderSystems::Prepare),
-                    (
-                        fit_deferred_frame::fit_deferred_frame,
-                        reconstruct::write_lighting_uniform,
-                    )
-                        .chain()
+                    fit_deferred_frame::fit_deferred_frame
+                        .in_set(DeferredFrameSystems)
                         .in_set(RenderSystems::PrepareBindGroups),
-                    staging::recall_staging.in_set(RenderSystems::Cleanup),
                 ),
             )
             .add_systems(
                 Core3d,
                 (
                     pass::upload_frame.in_set(WorldPass::Upload),
-                    hiz::fit_hiz.in_set(WorldPass::Upload),
                     terrain::write_pyramid_levels
                         .after(WorldPass::Upload)
                         .before(WorldPass::Cull),

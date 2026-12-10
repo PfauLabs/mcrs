@@ -26,6 +26,7 @@ use mcrs_minecraft_mesh_format::DrawKind;
 #[cfg(feature = "dev")]
 use mcrs_minecraft_render::sky::SkyEffects;
 use mcrs_minecraft_render::{Budget, FACE_BYTES, MODEL_BYTES, QUAD_BYTES, Uploads};
+use mcrs_minecraft_render_sprites::SpriteBudget;
 
 #[cfg(not(target_family = "wasm"))]
 const QUAD_MB_PER_FILE: usize = 192;
@@ -439,9 +440,11 @@ impl Knobs {
             faces: face_mb * limits.arena_scale * 1_000_000 / FACE_BYTES,
             groups: limits.groups,
             sections: limits.sections,
-            upload: self.upload_budget(),
             upload_time: UPLOAD_TIME,
-            tint_size: [limits.tint_span; 2],
+            sprites: SpriteBudget {
+                tint_size: [limits.tint_span; 2],
+                upload: self.upload_budget(),
+            },
         });
 
         bevy::log::info!(

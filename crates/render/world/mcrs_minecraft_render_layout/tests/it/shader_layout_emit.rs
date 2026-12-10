@@ -463,7 +463,7 @@ const IMPORT_GROUPS: &[&[ImportSource]] = &[
         },
     ],
     &[ImportSource {
-        path: "crate::words",
+        path: "mcrs_minecraft_render_sprites",
         symbols: &["Words"],
     }],
 ];
@@ -683,15 +683,15 @@ const BINDING_OWNERS: &[BindingOwner] = &[
         emit: emit_cull_bindings,
     },
     BindingOwner {
-        path: "../mcrs_minecraft_render/src/gbuffer_bindings.rs",
+        path: "../mcrs_minecraft_render_deferred/src/gbuffer_bindings.rs",
         emit: emit_gbuffer_bindings,
     },
     BindingOwner {
-        path: "../mcrs_minecraft_render/src/transparency_bindings.rs",
+        path: "../mcrs_minecraft_render_deferred/src/transparency_bindings.rs",
         emit: emit_transparency_bindings,
     },
     BindingOwner {
-        path: "../mcrs_minecraft_render/src/hiz_bindings.rs",
+        path: "../mcrs_minecraft_render_deferred/src/hiz_bindings.rs",
         emit: emit_hiz_owned_bindings,
     },
     BindingOwner {

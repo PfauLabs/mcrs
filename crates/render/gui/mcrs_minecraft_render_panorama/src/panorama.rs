@@ -152,7 +152,8 @@ fn init_panorama(
                 ),),
             ),
         ),
-        shader: asset_server.load("embedded://mcrs_minecraft_render/shaders/panorama.wesl"),
+        shader: asset_server
+            .load("embedded://mcrs_minecraft_render_panorama/shaders/panorama.wesl"),
         fullscreen: fullscreen.to_vertex_state(),
         ray: uniform_buffer("panorama", size_of::<Mat4>() as u64, &device),
         sampler: device.create_sampler(&SamplerDescriptor {

@@ -507,10 +507,13 @@ Use the crate that owns the item. Do not write a second copy.
 
 - `mcrs_minecraft_render`: Deferred terrain and sky renderer: a G-buffer, one fullscreen lighting pass and forward translucents, drawn in ordered world pass stages
 - `mcrs_minecraft_render_controller`: Render controllers of a client entity: the layers, their geometry, texture and visible bones in a frame
+- `mcrs_minecraft_render_deferred`: The targets of the deferred world frame, the depth pyramid and the lightmap that the world and entity passes read
 - `mcrs_minecraft_render_format`: What a pass without Bevy shares with the world frame: the frame view, the target formats, the depth pyramid entry and two shader texts
 - `mcrs_minecraft_render_frame`: The facts of one world frame that two or more render crates read: the render path, the pass order, the camera origin, the frame view, the light colours and the pass timestamps
 - `mcrs_minecraft_render_layout`: The generated GPU records of the world passes and the shader library that the world shaders import
+- `mcrs_minecraft_render_panorama`: The title screen panorama pass: the spinning cube map and its blur
 - `mcrs_minecraft_render_probe`: GPU pass timings, CPU stage timings, draw counters and GPU warm-up for the terrain renderer
+- `mcrs_minecraft_render_sprites`: The terrain sprite atlases, the tint map, the sprite animations, the GPU word array and the upload staging
 
 ### Other
 

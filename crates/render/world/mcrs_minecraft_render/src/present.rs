@@ -3,8 +3,8 @@ use bevy::render::render_resource::*;
 use bevy::render::renderer::{RenderContext, ViewQuery};
 use bevy::render::view::ViewTarget;
 
-use crate::gbuffer::DeferredFrame;
 use crate::pipeline::DeferredPipelines;
+use mcrs_minecraft_render_deferred::DeferredFrame;
 use mcrs_minecraft_render_frame::{PassSlot, PassTimestamps};
 
 pub(crate) fn present(

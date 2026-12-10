@@ -32,7 +32,8 @@ impl Hiz {
     ) -> Self {
         let from_depth_layout = hiz::from_depth_layout();
         let down_layout = hiz::down_layout();
-        let shader = asset_server.load("embedded://mcrs_minecraft_render/shaders/core/hiz.wesl");
+        let shader =
+            asset_server.load("embedded://mcrs_minecraft_render_deferred/shaders/hiz.wesl");
         let pipeline = |label: &str, layout: &BindGroupLayoutDescriptor, entry: &str| {
             pipeline_cache.queue_compute_pipeline(ComputePipelineDescriptor {
                 label: Some(label.to_owned().into()),
@@ -61,7 +62,7 @@ impl Hiz {
         }
     }
 
-    pub(crate) fn levels(&self) -> u32 {
+    pub fn levels(&self) -> u32 {
         self.levels.len() as u32
     }
 
@@ -113,6 +114,11 @@ impl Hiz {
     }
 
     #[must_use]
+    pub fn pyramid_layout() -> BindGroupLayoutDescriptor {
+        depth_pyramid::layout()
+    }
+
+    #[must_use]
     pub fn pyramid(&self) -> &wgpu::BindGroup {
         &self.group
     }
@@ -121,11 +127,11 @@ impl Hiz {
         pass.set_bind_group(index, &self.group, &[]);
     }
 
-    pub(crate) fn bind_render<'a>(&'a self, pass: &mut TrackedRenderPass<'a>, index: usize) {
+    pub fn bind_render<'a>(&'a self, pass: &mut TrackedRenderPass<'a>, index: usize) {
         pass.set_bind_group(index, &self.group, &[]);
     }
 
-    pub(crate) fn build(
+    pub fn build(
         &self,
         pipeline_cache: &PipelineCache,
         timestamps: Option<ComputePassTimestampWrites<'_>>,
@@ -216,4 +222,65 @@ fn pyramid(size: UVec2, device: &RenderDevice) -> (Texture, TextureView, Vec<Tex
         })
         .collect();
     (texture, view, levels)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    use mcrs_minecraft_render_fixtures::{ShaderPackage, ShaderSources};
+    use naga::valid::{Capabilities, ValidationFlags, Validator};
+    use wesl::CompileOptions;
+    use wesl::syntax::{ModulePath, PathOrigin};
+
+    use super::hiz;
+
+    #[test]
+    fn the_hiz_shader_compiles_with_the_bindings_of_its_layout() {
+        let packages = [
+            ShaderPackage {
+                name: "mcrs_minecraft_render_deferred",
+                directory: Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/src")),
+            },
+            ShaderPackage {
+                name: "mcrs_minecraft_render_layout",
+                directory: Path::new(concat!(
+                    env!("MCRS_WORKSPACE_ROOT"),
+                    "/crates/render/world/mcrs_minecraft_render_layout/src"
+                )),
+            },
+        ];
+        let sources = ShaderSources {
+            packages: &packages,
+            constants: String::new(),
+        };
+        let options = CompileOptions {
+            imports: true,
+            condcomp: true,
+            visibility: false,
+            ..CompileOptions::default()
+        };
+        let main = ModulePath {
+            origin: PathOrigin::Package("mcrs_minecraft_render_deferred".to_owned()),
+            components: vec!["shaders".to_owned(), "hiz".to_owned()],
+        };
+        let source = wesl::compile(&main, &options, &sources)
+            .unwrap_or_else(|error| panic!("hiz: {error}"))
+            .to_string();
+        let module =
+            naga::front::wgsl::parse_str(&source).unwrap_or_else(|error| panic!("hiz: {error}"));
+        Validator::new(ValidationFlags::all(), Capabilities::default())
+            .validate(&module)
+            .unwrap_or_else(|error| panic!("hiz: {error:?}"));
+        let mut bindings: Vec<(u32, u32)> = module
+            .global_variables
+            .iter()
+            .filter_map(|(_, var)| var.binding.map(|binding| (binding.group, binding.binding)))
+            .collect();
+        bindings.sort_unstable();
+        assert_eq!(
+            bindings,
+            [(0, hiz::DEPTH), (0, hiz::LEVEL_OUT), (0, hiz::LEVEL_IN)]
+        );
+    }
 }

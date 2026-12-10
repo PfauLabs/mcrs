@@ -71,11 +71,11 @@ impl<S: States> Plugin for StreamPlugin<S> {
             .init_resource::<ColumnTracing>()
             .add_message::<SectionDrawn>()
             .insert_resource(BlockCatalog::new())
-            .insert_resource(ColumnTints::new(self.budget.tint_size))
+            .insert_resource(ColumnTints::new(self.budget.sprites.tint_size))
             .insert_resource(self.uploads.clone())
             .insert_resource(self.pacing)
             .insert_resource(UploadBacklog {
-                limit: self.budget.upload.saturating_mul(BACKLOG_FRAMES),
+                limit: self.budget.sprites.upload.saturating_mul(BACKLOG_FRAMES),
             })
             .init_resource::<LightOptions>()
             .init_resource::<TerrainShade>()

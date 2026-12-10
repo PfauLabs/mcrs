@@ -1,11 +1,18 @@
+use bevy::prelude::*;
+use bevy::render::RenderApp;
+use bevy::render::extract_resource::ExtractResource;
 use bevy::render::renderer::RenderQueue;
 
-use super::Animation;
 use mcrs_minecraft_render_layout::AnimationFrame;
 
-use super::words::Words;
+use crate::sprite_upload::Animation;
+use crate::words::Words;
 
 pub(crate) const TICKS_PER_SECOND: f64 = 20.0;
+
+#[derive(Resource, Clone, Copy, ExtractResource)]
+#[extract_app(RenderApp)]
+pub struct PinnedTick(pub i64);
 
 const UNWRITTEN: AnimationFrame = AnimationFrame {
     layer: u32::MAX,
@@ -39,12 +46,12 @@ pub(crate) struct SpriteAnimations {
 }
 
 impl SpriteAnimations {
-    pub fn replace(&mut self, animations: &[Animation]) {
+    pub(crate) fn replace(&mut self, animations: &[Animation]) {
         self.animations = animations.to_vec();
         self.written = vec![UNWRITTEN; animations.len()];
     }
 
-    pub fn advance(&mut self, ticks: f64, frames: &Words, queue: &RenderQueue) {
+    pub(crate) fn advance(&mut self, ticks: f64, frames: &Words, queue: &RenderQueue) {
         let mut changed = false;
         for (animation, written) in self.animations.iter().zip(&mut self.written) {
             let frame = animation.at(ticks);

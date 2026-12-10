@@ -1,32 +1,41 @@
 use bevy::prelude::*;
 use bevy::render::render_resource::*;
-use bevy::render::renderer::RenderDevice;
+use bevy::render::renderer::{RenderDevice, RenderQueue};
 
-use super::SpriteUpload;
-use super::sprite_animations::SpriteAnimations;
-use super::texture::{
-    AtlasSlot, AtlasWriter, array_view, atlas_sampler, atlas_staging, blank_atlas, create_tints,
-};
 use mcrs_minecraft_mesh_format::pack::{MAX_SPRITE_ARRAYS, MAX_SPRITES};
 use mcrs_minecraft_render_frame::RenderPath;
 use mcrs_minecraft_render_layout::{AnimationFrame, SpriteEntry};
 
-use super::words::{Staged, Words};
+use crate::sprite_animations::{PinnedTick, SpriteAnimations, TICKS_PER_SECOND};
+use crate::sprite_upload::SpriteUpload;
+use crate::texture::{
+    AtlasSlot, AtlasWriter, array_view, atlas_sampler, atlas_staging, blank_atlas, create_tints,
+};
+use crate::words::{Staged, Words};
+
+#[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct SpritesSystems;
+
+#[derive(Resource, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SpriteBudget {
+    pub tint_size: [u32; 2],
+    pub upload: usize,
+}
 
 #[derive(Resource)]
 pub struct Sprites {
     pub atlases: [AtlasSlot; MAX_SPRITE_ARRAYS],
     pub atlas_sampler: Sampler,
-    pub(crate) tints: Texture,
-    pub(crate) tints_view: TextureView,
-    pub(crate) tint_sampler: Sampler,
+    pub tints: Texture,
+    pub tints_view: TextureView,
+    pub tint_sampler: Sampler,
     pub frames: Words,
     pub table: Words,
     pub(crate) animations: SpriteAnimations,
 }
 
 impl Sprites {
-    pub(crate) fn new(path: RenderPath, tint_size: [u32; 2], device: &RenderDevice) -> Self {
+    fn new(path: RenderPath, tint_size: [u32; 2], device: &RenderDevice) -> Self {
         let table = |label, row: usize| Words::new(path, label, (MAX_SPRITES * row) as u64, device);
         let (tints, tint_sampler) = create_tints(tint_size, device);
         Self {
@@ -41,7 +50,7 @@ impl Sprites {
         }
     }
 
-    pub(crate) fn update(
+    pub fn update(
         &mut self,
         upload: &SpriteUpload,
         device: &RenderDevice,
@@ -69,6 +78,7 @@ impl Sprites {
         let bytes: &[u8] = bytemuck::cast_slice(table);
         let offset = u64::from(*table_from) * size_of::<SpriteEntry>() as u64;
         self.table.stage(offset, bytes, staged);
+        self.animations.replace(animations);
         spent += bytes.len();
         info!(
             layers = ?atlases.iter().map(|u| (u.size, u.layers - u.first)).collect::<Vec<_>>(),
@@ -83,3 +93,28 @@ impl Sprites {
 }
 
 const FIRST_STAGING_BYTES: u64 = 1 << 20;
+
+pub(crate) fn init_sprites(
+    mut commands: Commands,
+    budget: Res<SpriteBudget>,
+    path: Res<RenderPath>,
+    device: Res<RenderDevice>,
+) {
+    commands.insert_resource(Sprites::new(*path, budget.tint_size, &device));
+}
+
+pub(crate) fn write_animation_frames(
+    If(mut sprites): If<ResMut<Sprites>>,
+    time: Res<Time>,
+    pinned: Option<Res<PinnedTick>>,
+    queue: Res<RenderQueue>,
+) {
+    let ticks = match pinned {
+        Some(pinned) => pinned.0 as f64,
+        None => time.elapsed_secs_f64() * TICKS_PER_SECOND,
+    };
+    let Sprites {
+        frames, animations, ..
+    } = &mut *sprites;
+    animations.advance(ticks, frames, &queue);
+}

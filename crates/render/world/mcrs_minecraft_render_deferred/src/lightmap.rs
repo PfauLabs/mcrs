@@ -6,6 +6,9 @@ use mcrs_minecraft_render_frame::{Brightness, WorldLight};
 
 const LIGHT_LEVELS: u32 = 16;
 
+#[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct LightmapSystems;
+
 #[derive(Resource)]
 pub struct Lightmap {
     texture: Texture,
@@ -15,7 +18,7 @@ pub struct Lightmap {
 
 impl Lightmap {
     #[must_use]
-    pub(crate) fn new(device: &RenderDevice) -> Self {
+    fn new(device: &RenderDevice) -> Self {
         let texture = device.create_texture(&TextureDescriptor {
             label: Some("terrain lightmap"),
             size: Extent3d {
@@ -44,6 +47,10 @@ impl Lightmap {
             sampler,
         }
     }
+}
+
+pub(crate) fn init_lightmap(mut commands: Commands, device: Res<RenderDevice>) {
+    commands.insert_resource(Lightmap::new(&device));
 }
 
 pub(crate) fn write_lightmap(

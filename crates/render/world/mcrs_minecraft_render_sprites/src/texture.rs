@@ -4,8 +4,8 @@ use bevy::render::renderer::RenderDevice;
 
 use mcrs_minecraft_mesh_format::tint::BIOME_TINTS;
 
-use super::AtlasUpdate;
-use super::words::Staged;
+use crate::sprite_upload::AtlasUpdate;
+use crate::words::Staged;
 
 const TINT_LAYERS: u32 = BIOME_TINTS.len() as u32;
 
@@ -40,7 +40,7 @@ fn atlas_texture(index: usize, size: u32, capacity: u32, device: &RenderDevice) 
 
 const BLANK_LAYERS: u32 = 2;
 
-pub(super) fn blank_atlas(index: usize, device: &RenderDevice) -> AtlasSlot {
+pub(crate) fn blank_atlas(index: usize, device: &RenderDevice) -> AtlasSlot {
     let texture = atlas_texture(index, 1, BLANK_LAYERS, device);
     AtlasSlot {
         view: array_view(&texture),
@@ -51,7 +51,7 @@ pub(super) fn blank_atlas(index: usize, device: &RenderDevice) -> AtlasSlot {
     }
 }
 
-pub(super) fn atlas_staging(bytes: u64, device: &RenderDevice) -> Buffer {
+pub(crate) fn atlas_staging(bytes: u64, device: &RenderDevice) -> Buffer {
     device.create_buffer(&BufferDescriptor {
         label: Some("terrain atlas staging"),
         size: bytes.max(u64::from(ROW_ALIGNMENT)),
@@ -73,7 +73,7 @@ fn staged_bytes(size: u32, levels: usize, layers: u32) -> u64 {
         .sum()
 }
 
-pub(super) struct AtlasWriter<'a> {
+pub(crate) struct AtlasWriter<'a> {
     pub device: &'a RenderDevice,
     pub encoder: &'a mut CommandEncoder,
     pub belt: &'a mut wgpu::util::StagingBelt,
@@ -203,14 +203,14 @@ impl AtlasWriter<'_> {
     }
 }
 
-pub(super) fn array_view(texture: &Texture) -> TextureView {
+pub(crate) fn array_view(texture: &Texture) -> TextureView {
     texture.create_view(&TextureViewDescriptor {
         dimension: Some(TextureViewDimension::D2Array),
         ..default()
     })
 }
 
-pub(super) fn atlas_sampler(device: &RenderDevice) -> Sampler {
+pub(crate) fn atlas_sampler(device: &RenderDevice) -> Sampler {
     device.create_sampler(&SamplerDescriptor {
         label: Some("terrain atlas"),
         address_mode_u: AddressMode::ClampToEdge,
@@ -222,7 +222,7 @@ pub(super) fn atlas_sampler(device: &RenderDevice) -> Sampler {
     })
 }
 
-pub(super) fn create_tints([width, height]: [u32; 2], device: &RenderDevice) -> (Texture, Sampler) {
+pub(crate) fn create_tints([width, height]: [u32; 2], device: &RenderDevice) -> (Texture, Sampler) {
     let texture = device.create_texture(&TextureDescriptor {
         label: Some("terrain tints"),
         size: Extent3d {
@@ -248,7 +248,7 @@ pub(super) fn create_tints([width, height]: [u32; 2], device: &RenderDevice) -> 
     (texture, sampler)
 }
 
-pub(super) fn stage_tint_square(
+pub fn stage_tint_square(
     tints: &Texture,
     origin: [u32; 2],
     size: u32,

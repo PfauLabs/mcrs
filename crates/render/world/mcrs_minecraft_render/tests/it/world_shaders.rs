@@ -2,11 +2,10 @@ use std::fmt::Write as _;
 use std::path::Path;
 
 use bevy::shader::ShaderDefVal;
-use mcrs_minecraft_render::hiz_bindings::hiz;
-use mcrs_minecraft_render::world_shader_defs;
 use mcrs_minecraft_render::world_text_bindings::{world_text_textures, world_text_view};
 use mcrs_minecraft_render_fixtures::{ShaderPackage, ShaderSources};
 use mcrs_minecraft_render_frame::RenderPath;
+use mcrs_minecraft_render_sprites::world_shader_defs;
 use naga::back::glsl;
 use naga::valid::{Capabilities, ValidationFlags, Validator};
 use wesl::CompileOptions;
@@ -193,41 +192,30 @@ fn fragment_textures(module: &naga::Module, info: &naga::valid::ModuleInfo) -> u
         .unwrap_or(0)
 }
 
-const OWN_SHADERS: [(&str, &[&str]); 2] = [
-    (
-        "sky",
-        &[
-            "vertex_occluder",
-            "fragment_occluder",
-            "vertex_disc",
-            "fragment_disc",
-            "fragment_clouds",
-            "fragment_cloud_image",
-        ],
-    ),
-    (
-        "panorama",
-        &["panorama", "blur_horizontal", "blur_vertical"],
-    ),
+const SKY_ENTRIES: [&str; 6] = [
+    "vertex_occluder",
+    "fragment_occluder",
+    "vertex_disc",
+    "fragment_disc",
+    "fragment_clouds",
+    "fragment_cloud_image",
 ];
 
 #[test]
-fn the_sky_and_panorama_shaders_compile_with_each_entry_point_for_webgl2() {
-    for (shader, entries) in OWN_SHADERS {
-        let source = wgsl_at(&["shaders", shader], Vec::new());
-        let module = naga::front::wgsl::parse_str(&source)
-            .unwrap_or_else(|error| panic!("{shader}: {error}"));
-        let info = Validator::new(ValidationFlags::all(), Capabilities::default())
-            .validate(&module)
-            .unwrap_or_else(|error| panic!("{shader}: {error:?}"));
-        for name in entries {
-            assert!(
-                module.entry_points.iter().any(|entry| entry.name == *name),
-                "the {shader} shader has no entry point {name}"
-            );
-        }
-        assert_writes_for_webgl2(shader, &module, &info);
+fn the_sky_shader_compiles_with_each_entry_point_for_webgl2() {
+    let source = wgsl_at(&["shaders", "sky"], Vec::new());
+    let module =
+        naga::front::wgsl::parse_str(&source).unwrap_or_else(|error| panic!("sky: {error}"));
+    let info = Validator::new(ValidationFlags::all(), Capabilities::default())
+        .validate(&module)
+        .unwrap_or_else(|error| panic!("sky: {error:?}"));
+    for name in SKY_ENTRIES {
+        assert!(
+            module.entry_points.iter().any(|entry| entry.name == name),
+            "the sky shader has no entry point {name}"
+        );
     }
+    assert_writes_for_webgl2("sky", &module, &info);
 }
 
 fn assert_writes_for_webgl2(label: &str, module: &naga::Module, info: &naga::valid::ModuleInfo) {
@@ -290,16 +278,7 @@ fn assert_bindings(module: &naga::Module, expected: &[(u32, u32)]) {
 }
 
 #[test]
-fn the_hiz_and_world_text_shaders_compile_and_gbuffer_views_drops_unread_groups() {
-    let hiz_module = compile("hiz", Vec::new());
-    Validator::new(ValidationFlags::all(), Capabilities::default())
-        .validate(&hiz_module)
-        .expect("hiz");
-    assert_bindings(
-        &hiz_module,
-        &[(0, hiz::DEPTH), (0, hiz::LEVEL_OUT), (0, hiz::LEVEL_IN)],
-    );
-
+fn the_world_text_shaders_compile_and_gbuffer_views_drops_unread_groups() {
     for (shader, path) in ["world_text", "name_tag"]
         .into_iter()
         .flat_map(|shader| BOTH.iter().map(move |path| (shader, path)))

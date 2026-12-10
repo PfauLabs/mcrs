@@ -3,6 +3,7 @@
 mod brightness;
 mod camera_origin;
 mod descriptor;
+mod improved_transparency;
 mod light_tint;
 mod render_frame_plugin;
 mod render_path;
@@ -16,6 +17,7 @@ mod world_pass;
 pub use brightness::Brightness;
 pub use camera_origin::{CameraOrigin, clip_from_relative};
 pub use descriptor::{common as pipeline_descriptor, descriptor};
+pub use improved_transparency::ImprovedTransparency;
 pub use light_tint::LightTint;
 pub use render_frame_plugin::RenderFramePlugin;
 pub use render_path::RenderPath;

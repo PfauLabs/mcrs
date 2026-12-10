@@ -7,10 +7,10 @@ use mcrs_minecraft_render_frame::{RenderPath, uniform_buffer};
 
 use super::arenas::Arenas;
 use super::draws::PARAMS_STRIDE;
-use super::lightmap::Lightmap;
-use super::sprites::Sprites;
 use super::terrain_bindings::{terrain_draw, terrain_view};
+use mcrs_minecraft_render_deferred::Lightmap;
 use mcrs_minecraft_render_layout::CAMERA_SIZE;
+use mcrs_minecraft_render_sprites::Sprites;
 
 const _: () = assert!(MAX_SPRITE_ARRAYS == 4);
 

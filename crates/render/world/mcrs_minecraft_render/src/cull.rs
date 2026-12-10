@@ -9,16 +9,15 @@ use super::arenas::Arenas;
 use super::binds::Bindings;
 use super::cull_bindings::cull as cull_bindings;
 use super::draws::{DrawList, PARAMS_STRIDE};
-use super::hiz::Hiz;
-use super::hiz_bindings::depth_pyramid;
 use super::layer::LayerGroup;
 use super::model_depth_bias::MODEL_DEPTH_BIAS;
 use super::stats::{DISPATCH_BYTES, DISPATCHES, args_reset, dispatch_offset};
 use super::{Budget, DrawMask, VISIBLE_BYTES};
+use mcrs_minecraft_render_deferred::Hiz;
 use mcrs_minecraft_render_frame::{PassSlot, PassTimestamps};
 use mcrs_minecraft_render_layout::DrawArgRow;
 
-use super::words::{HEADROOM, Words};
+use mcrs_minecraft_render_sprites::{HEADROOM, Words};
 
 const VISIBLE_STEP: usize = 1 << 20;
 
@@ -116,7 +115,7 @@ impl Pipelines {
     ) -> Self {
         let shader: Handle<Shader> =
             asset_server.load("embedded://mcrs_minecraft_render/shaders/core/cull.wesl");
-        let pyramid = depth_pyramid::layout();
+        let pyramid = Hiz::pyramid_layout();
         let ordered = vec![
             view_layout.clone(),
             layouts.ordered.clone(),

@@ -11,6 +11,7 @@ use crate::stream::{MeshPacing, StreamPlugin, refocus};
 use crate::streaming::Streaming;
 use mcrs_minecraft_chunk::PalettedContainer;
 use mcrs_minecraft_mesh_format::SectionDraw;
+use mcrs_minecraft_render_sprites::SpriteBudget;
 
 #[derive(States, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 enum PackState {
@@ -25,9 +26,11 @@ fn budget() -> Budget {
         faces: 1 << 16,
         groups: 1 << 12,
         sections: 1 << 8,
-        upload: 0,
         upload_time: Duration::ZERO,
-        tint_size: [512; 2],
+        sprites: SpriteBudget {
+            tint_size: [512; 2],
+            upload: 0,
+        },
     }
 }
 
@@ -303,9 +306,11 @@ fn buckets_growing_together_reach_every_record_the_arena_has_room_for() {
         faces: 1 << 14,
         groups: 1 << 13,
         sections: 1 << 10,
-        upload: 0,
         upload_time: Duration::ZERO,
-        tint_size: [512; 2],
+        sprites: SpriteBudget {
+            tint_size: [512; 2],
+            upload: 0,
+        },
     });
     let mut drawn = Messages::<SectionDrawn>::default();
 
@@ -455,9 +460,11 @@ fn relit_fixture(meshes: usize) -> (Loader, ColumnStore) {
         faces: 1 << 16,
         groups: 1 << 12,
         sections: 1 << 8,
-        upload: 0,
         upload_time: Duration::ZERO,
-        tint_size: [512; 2],
+        sprites: SpriteBudget {
+            tint_size: [512; 2],
+            upload: 0,
+        },
     });
     (loader, store)
 }
@@ -990,7 +997,10 @@ fn a_section_held_back_by_the_slots_or_the_pacing_is_admitted_in_the_frame_room_
 #[test]
 fn a_section_waits_while_the_upload_backlog_passes_four_frames_of_budget() {
     let budget = Budget {
-        upload: 16,
+        sprites: SpriteBudget {
+            upload: 16,
+            ..budget().sprites
+        },
         ..budget()
     };
     let mut app = stream_app(budget, ONE_AT_A_TIME);
@@ -1030,9 +1040,11 @@ mod exhaustive {
             faces: 1 << 16,
             groups: 1 << 12,
             sections: 1 << 13,
-            upload: 0,
             upload_time: Duration::ZERO,
-            tint_size: [512; 2],
+            sprites: SpriteBudget {
+                tint_size: [512; 2],
+                upload: 0,
+            },
         });
         let mut drawn = Messages::<SectionDrawn>::default();
 

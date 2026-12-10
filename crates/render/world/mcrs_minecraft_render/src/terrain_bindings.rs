@@ -11,7 +11,7 @@ use bevy::render::render_resource::{
 use mcrs_minecraft_render_frame::RenderPath;
 use mcrs_minecraft_render_layout::{CAMERA_SIZE, PARAMS_SIZE};
 
-use crate::words::Words;
+use mcrs_minecraft_render_sprites::Words;
 
 pub mod terrain_view {
     use super::{

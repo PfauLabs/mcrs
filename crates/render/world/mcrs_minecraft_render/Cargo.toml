@@ -14,9 +14,11 @@ workspace = true
 mcrs_minecraft_core.workspace = true
 mcrs_minecraft_fog.workspace = true
 mcrs_minecraft_mesh_format.workspace = true
+mcrs_minecraft_render_deferred.workspace = true
 mcrs_minecraft_render_format.workspace = true
 mcrs_minecraft_render_frame.workspace = true
 mcrs_minecraft_render_layout.workspace = true
+mcrs_minecraft_render_sprites.workspace = true
 bevy = { version = "0.20.1", default-features = false, features = [
     "std",
     "bevy_asset",

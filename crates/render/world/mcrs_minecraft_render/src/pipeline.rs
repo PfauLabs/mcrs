@@ -6,36 +6,27 @@ use bevy::platform::time::Instant;
 use bevy::prelude::*;
 use bevy::render::render_resource::*;
 use bevy::render::view::ExtractedView;
-use bevy::shader::{ShaderCacheError, ShaderDefVal};
+use bevy::shader::ShaderCacheError;
 
 use mcrs_minecraft_mesh_format::pass::Pass;
 use mcrs_minecraft_mesh_format::{DrawKind, Group, QuadFormat};
 
-use super::ImprovedTransparency;
 use super::binds::Bindings;
-use super::gbuffer::DeferredFrame;
-use super::gbuffer_bindings::{gbuffer, present};
 use super::layer::blend;
 use super::model_depth_bias::model_depth_bias;
 use super::terrain::Terrain;
-use super::transparency_bindings::{transparency, transparent_gbuffer};
 use super::views::Variant;
-use super::words::Words;
+use mcrs_minecraft_render_deferred::{DeferredFrame, TransparencyTargets};
 use mcrs_minecraft_render_format::{DEPTH_COMPARE, GBUFFER_FORMATS, WORLD_IMAGE_FORMAT};
-use mcrs_minecraft_render_frame::{LightTint, RenderPath, descriptor, pipeline_descriptor};
+use mcrs_minecraft_render_frame::{
+    ImprovedTransparency, LightTint, RenderPath, descriptor, pipeline_descriptor,
+};
+use mcrs_minecraft_render_sprites::world_shader_defs;
 
 pub const TERRAIN_PIPELINES: usize = DrawKind::COUNT * 2;
 
 pub const fn terrain_slot(kind: DrawKind, wireframe: bool) -> usize {
     kind.index() * 2 + wireframe as usize
-}
-
-#[must_use]
-pub fn world_shader_defs(path: RenderPath) -> Vec<ShaderDefVal> {
-    path.shader_def()
-        .into_iter()
-        .chain(Words::shader_def(path))
-        .collect()
 }
 
 #[derive(Resource)]
@@ -354,12 +345,15 @@ fn queue_lighting_and_views(
     let lighting_layout: Vec<_> = [
         terrain.view_layout().clone(),
         terrain.draw_layout().clone(),
-        gbuffer::layout(),
+        DeferredFrame::gbuffer_layout(),
     ]
     .into_iter()
     .chain(tint_layout.cloned())
     .collect();
-    let views_layout = vec![terrain.view_layout().clone(), gbuffer::layout()];
+    let views_layout = vec![
+        terrain.view_layout().clone(),
+        DeferredFrame::gbuffer_layout(),
+    ];
     let fullscreen_pipeline = |label: &str,
                                layout: Vec<BindGroupLayoutDescriptor>,
                                shader: &Handle<Shader>,
@@ -440,7 +434,7 @@ fn queue_pipelines(
         vertex: fullscreen.to_vertex_state(),
         ..pipeline_descriptor(
             "present".into(),
-            vec![present::layout()],
+            vec![DeferredFrame::present_layout()],
             &present,
             String::new(),
             "present".into(),
@@ -492,7 +486,7 @@ fn queue_transparency(
             groups
                 .iter()
                 .cloned()
-                .chain([transparent_gbuffer::layout()])
+                .chain([TransparencyTargets::gbuffer_layout()])
                 .chain(tint_layout.cloned())
                 .collect(),
             &lighting_shader,
@@ -513,7 +507,7 @@ fn queue_transparency(
         let kind = DrawKind::new(Pass::Translucent, format);
         let mut descriptor = terrain_descriptor(&terrain.binds, shaders, path, kind, false);
         descriptor.label = Some(format!("terrain translucent {} improved", format.label()).into());
-        descriptor.layout.push(transparency::layout());
+        descriptor.layout.push(TransparencyTargets::layout());
         if let Some(fragment) = descriptor.fragment.as_mut() {
             fragment.shader_defs.push("IMPROVED".into());
         }

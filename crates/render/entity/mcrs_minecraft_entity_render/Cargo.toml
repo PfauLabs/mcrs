@@ -23,7 +23,7 @@ mcrs_minecraft_core.workspace = true
 mcrs_minecraft_entity_gpu.workspace = true
 mcrs_minecraft_entity_library.workspace = true
 mcrs_minecraft_entity_view.workspace = true
-mcrs_minecraft_render.workspace = true
+mcrs_minecraft_render_deferred.workspace = true
 mcrs_minecraft_render_format.workspace = true
 mcrs_minecraft_render_frame.workspace = true
 wgpu = { version = "30", default-features = false }

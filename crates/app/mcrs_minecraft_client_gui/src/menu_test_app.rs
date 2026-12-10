@@ -11,7 +11,7 @@ use mcrs_minecraft_client_local_world::{ReadWorldList, Screen, WorldList};
 use mcrs_minecraft_client_options::ClientOptions;
 use mcrs_minecraft_client_session::Player;
 use mcrs_minecraft_client_widget::WidgetId;
-use mcrs_minecraft_render::PanoramaView;
+use mcrs_minecraft_render_panorama::PanoramaView;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_resource_set::resource_set::ResourceSet;
 use mcrs_minecraft_save::{ListedLevel, WorldSummary};

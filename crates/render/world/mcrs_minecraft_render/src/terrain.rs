@@ -13,15 +13,11 @@ use super::binds::Frame;
 use super::binds::{Bindings, DrawInputs};
 use super::cull::Cull;
 use super::draws::DrawList;
-use super::hiz::Hiz;
-use super::lightmap::Lightmap;
-use super::pyramid_levels::PyramidLevels;
-use super::sprite_animations::TICKS_PER_SECOND;
-use super::sprites::Sprites;
-use super::staging::Staging;
-use super::{Budget, Occlusion, PinnedTick, QuadCull, RenderDistance, TerrainBudget, WorldFog};
+use super::{Budget, Occlusion, QuadCull, RenderDistance, TerrainBudget, WorldFog};
+use mcrs_minecraft_render_deferred::{Hiz, Lightmap, PyramidLevels};
 use mcrs_minecraft_render_frame::{RenderPath, TerrainShade, WorldFrameView};
 use mcrs_minecraft_render_layout::CameraUniform;
+use mcrs_minecraft_render_sprites::Sprites;
 
 #[derive(Resource)]
 pub struct Terrain {
@@ -118,6 +114,8 @@ impl Terrain {
 pub(super) fn init_terrain(
     mut commands: Commands,
     budget: Res<TerrainBudget>,
+    sprites: Res<Sprites>,
+    lightmap: Res<Lightmap>,
     path: Res<RenderPath>,
     device: Res<RenderDevice>,
     asset_server: Res<AssetServer>,
@@ -127,8 +125,6 @@ pub(super) fn init_terrain(
     info!(?path, "terrain is drawn on this path");
     let arenas = Arenas::new(path, &budget, &device);
     let frame = Frame::new(&device);
-    let sprites = Sprites::new(path, budget.tint_size, &device);
-    let lightmap = Lightmap::new(&device);
     let cull = path.is_full().then(|| {
         Cull::new(
             &budget,
@@ -152,7 +148,6 @@ pub(super) fn init_terrain(
         &pipeline_cache,
     );
 
-    commands.insert_resource(Staging::new(&device, budget.upload));
     commands.insert_resource(Terrain {
         list: DrawList::new(),
         budget,
@@ -161,25 +156,6 @@ pub(super) fn init_terrain(
         binds,
         cull,
     });
-    commands.insert_resource(sprites);
-    commands.insert_resource(lightmap);
-    commands.insert_resource(PyramidLevels::default());
-}
-
-pub(super) fn write_animation_frames(
-    If(mut sprites): If<ResMut<Sprites>>,
-    time: Res<Time>,
-    pinned: Option<Res<PinnedTick>>,
-    queue: Res<RenderQueue>,
-) {
-    let ticks = match pinned {
-        Some(pinned) => pinned.0 as f64,
-        None => time.elapsed_secs_f64() * TICKS_PER_SECOND,
-    };
-    let Sprites {
-        frames, animations, ..
-    } = &mut *sprites;
-    animations.advance(ticks, frames, &queue);
 }
 
 pub(super) fn write_camera(
@@ -199,8 +175,10 @@ pub(super) fn write_camera(
     };
     let section = frame_view.camera_section;
     let tint_origin = [
-        -(section.x * SECTION_SIZE as i32).rem_euclid(terrain.budget.tint_size[0] as i32) as f32,
-        -(section.z * SECTION_SIZE as i32).rem_euclid(terrain.budget.tint_size[1] as i32) as f32,
+        -(section.x * SECTION_SIZE as i32).rem_euclid(terrain.budget.sprites.tint_size[0] as i32)
+            as f32,
+        -(section.z * SECTION_SIZE as i32).rem_euclid(terrain.budget.sprites.tint_size[1] as i32)
+            as f32,
     ];
     queue.write_buffer(
         &terrain.frame.camera,
@@ -212,8 +190,8 @@ pub(super) fn write_camera(
             offset: frame_view.camera_offset.to_array(),
             tint_origin,
             tint_scale: [
-                1.0 / terrain.budget.tint_size[0] as f32,
-                1.0 / terrain.budget.tint_size[1] as f32,
+                1.0 / terrain.budget.sprites.tint_size[0] as f32,
+                1.0 / terrain.budget.sprites.tint_size[1] as f32,
             ],
             hiz_levels: hiz.filter(|_| occlusion.0).map_or(0, |hiz| hiz.levels()),
             viewport: frame_view.viewport.to_array(),

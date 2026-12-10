@@ -8,26 +8,28 @@ use wgpu::RenderPassTimestampWrites;
 use crate::attachment::{attachment, depth_view};
 use crate::gbuffer_bindings::{gbuffer, present};
 use crate::transparency_targets::TransparencyTargets;
-use crate::world_image::world_image;
-use mcrs_minecraft_render_format::GBUFFER_FORMATS;
+use mcrs_minecraft_render_format::{GBUFFER_FORMATS, WORLD_IMAGE_FORMAT};
 use mcrs_minecraft_render_frame::uniform_buffer;
 use mcrs_minecraft_render_layout::RECONSTRUCTION_SIZE;
+
+#[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct DeferredFrameSystems;
 
 #[derive(Resource)]
 pub struct DeferredFrame {
     pub targets: [TextureView; 3],
-    pub(crate) world: TextureView,
-    pub(crate) present: BindGroup,
+    pub world: TextureView,
+    pub present: BindGroup,
     pub(crate) lighting: Buffer,
     nearest: Sampler,
-    pub(crate) bind_group: BindGroup,
-    pub(crate) transparency: Option<TransparencyTargets>,
+    pub bind_group: BindGroup,
+    pub transparency: Option<TransparencyTargets>,
     size: UVec2,
     depth: TextureId,
 }
 
 impl DeferredFrame {
-    pub(crate) fn new(
+    pub fn new(
         depth: &ViewDepthStencilTexture,
         device: &RenderDevice,
         cache: &PipelineCache,
@@ -52,7 +54,7 @@ impl DeferredFrame {
         }
     }
 
-    pub(crate) fn fit(
+    pub fn fit(
         &mut self,
         depth: &ViewDepthStencilTexture,
         improved: bool,
@@ -95,7 +97,7 @@ impl DeferredFrame {
         }
     }
 
-    pub(crate) fn gbuffer_pass<'a>(
+    pub fn gbuffer_pass<'a>(
         &self,
         ctx: &'a mut RenderContext,
         label: &'static str,
@@ -134,9 +136,23 @@ impl DeferredFrame {
             multiview_mask: None,
         })
     }
+
+    #[must_use]
+    pub fn gbuffer_layout() -> BindGroupLayoutDescriptor {
+        gbuffer::layout()
+    }
+
+    #[must_use]
+    pub fn present_layout() -> BindGroupLayoutDescriptor {
+        present::layout()
+    }
 }
 
-pub(crate) fn present_bind_group(
+fn world_image(size: UVec2, device: &RenderDevice) -> TextureView {
+    attachment("world image", size, WORLD_IMAGE_FORMAT, device).create_view(&default())
+}
+
+fn present_bind_group(
     world: &TextureView,
     device: &RenderDevice,
     cache: &PipelineCache,
@@ -157,7 +173,7 @@ fn targets(size: UVec2, device: &RenderDevice) -> [TextureView; 3] {
         .map(|format| attachment("gbuffer", size, format, device).create_view(&default()))
 }
 
-pub(crate) fn nearest_sampler(device: &RenderDevice) -> Sampler {
+pub fn nearest_sampler(device: &RenderDevice) -> Sampler {
     device.create_sampler(&SamplerDescriptor {
         label: Some("depth"),
         ..SamplerDescriptor::default()

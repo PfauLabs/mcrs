@@ -21,12 +21,12 @@ use bevy::render::{ExtractSchedule, Render, RenderApp, RenderStartup, RenderSyst
 use bevy::shader::Shader;
 use mcrs_minecraft_entity_gpu::FigureTargets;
 use mcrs_minecraft_entity_render::{FigureDraw, FigureSurface, FigureViewSystems};
-use mcrs_minecraft_render::{Sprites, Words, world_shader_defs};
 use mcrs_minecraft_render_format::DEPTH_COMPARE;
 use mcrs_minecraft_render_frame::{
     PassSlot, PassTimestamps, RenderPath, WorldPass, pipeline_descriptor, uniform_buffer,
 };
 use mcrs_minecraft_render_layout::RenderLayoutPlugin;
+use mcrs_minecraft_render_sprites::{Sprites, Words, world_shader_defs};
 
 use crate::glyph_uploads::{GlyphCell, GlyphUploads, glyphs_pending, queue_glyphs};
 use crate::gui_batch::{GuiBatch, GuiDraw, GuiDrawKind};
@@ -92,7 +92,7 @@ impl Plugin for GuiItemsPlugin {
                 Core3d,
                 draw_gui
                     .after(WorldPass::Forward)
-                    .after(mcrs_minecraft_render::PanoramaPass)
+                    .after(mcrs_minecraft_render_panorama::PanoramaPass)
                     .after(FigureViewSystems)
                     .before(main_transparent_pass_3d)
                     .in_set(Core3dSystems::MainPass),

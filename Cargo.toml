@@ -385,6 +385,9 @@ mcrs_minecraft_render = { path = "crates/render/world/mcrs_minecraft_render" }
 mcrs_minecraft_render_format = { path = "crates/render/world/mcrs_minecraft_render_format" }
 mcrs_minecraft_render_frame = { path = "crates/render/world/mcrs_minecraft_render_frame" }
 mcrs_minecraft_render_layout = { path = "crates/render/world/mcrs_minecraft_render_layout" }
+mcrs_minecraft_render_deferred = { path = "crates/render/world/mcrs_minecraft_render_deferred" }
+mcrs_minecraft_render_sprites = { path = "crates/render/world/mcrs_minecraft_render_sprites" }
+mcrs_minecraft_render_panorama = { path = "crates/render/gui/mcrs_minecraft_render_panorama" }
 mcrs_minecraft_render_fixtures = { path = "tools/fixtures/mcrs_minecraft_render_fixtures" }
 mcrs_minecraft_light_render = { path = "crates/render/shader/mcrs_minecraft_light_render" }
 mcrs_minecraft_render_probe = { path = "crates/render/world/mcrs_minecraft_render_probe" }

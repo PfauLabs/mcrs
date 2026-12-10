@@ -17,21 +17,20 @@ use mcrs_minecraft_mesh_format::{DrawKind, Group};
 use mcrs_minecraft_mesh_format::pack::GROUP_QUADS;
 use wgpu::RenderPassTimestampWrites;
 
-use super::color_attachment::{color_attachment, loaded};
 use super::cull::CullInputs;
 use super::draws::PARAMS_STRIDE;
-use super::gbuffer::DeferredFrame;
-use super::hiz::Hiz;
 use super::layer::LayerGroup;
 use super::pipeline::{DeferredPipelines, TransparencyPipelines, terrain_slot};
 use super::show::{DepthDisplay, DepthSource};
 use super::sky::SkyDraws;
 use super::stats::{FrameCounts, VERTICES_PER_QUAD};
 use super::terrain::Terrain;
-use super::transparency_targets::TransparencyTargets;
 use super::upload::{UploadParams, apply_uploads};
 use super::views::{DeferredViews, Display, Lighting, SelectedView};
 use super::{DrawMask, Occlusion, WorldFog};
+use mcrs_minecraft_render_deferred::{
+    DeferredFrame, Hiz, TransparencyTargets, color_attachment, loaded,
+};
 use mcrs_minecraft_render_frame::{LightTint, PassSlot, PassTimestamps};
 use mcrs_minecraft_render_layout::DrawArgRow;
 

@@ -8,15 +8,12 @@ use bevy::prelude::*;
 use bevy::render::render_resource::*;
 use bevy::render::renderer::{RenderDevice, RenderQueue};
 
+use super::TerrainBudget;
 use super::arenas::{Pending, Placement};
-use super::lightmap::Lightmap;
-use super::sprites::Sprites;
-use super::staging::Staging;
 use super::stats::FrameCounts;
 use super::terrain::Terrain;
-use super::texture::stage_tint_square;
-use super::words::Staged;
-use super::{SpriteUpload, TerrainBudget};
+use mcrs_minecraft_render_deferred::Lightmap;
+use mcrs_minecraft_render_sprites::{SpriteUpload, Sprites, Staged, Staging, stage_tint_square};
 
 pub enum Upload {
     Tints {
@@ -134,7 +131,7 @@ pub(super) fn apply_uploads(params: &mut UploadParams, encoder: &mut CommandEnco
         texels,
         device,
     };
-    let limit = budget.upload;
+    let limit = budget.sprites.upload;
     let deadline = Instant::now().checked_add(budget.upload_time);
     let late = || deadline.is_some_and(|deadline| Instant::now() >= deadline);
     let mut budget = limit;
@@ -153,7 +150,6 @@ pub(super) fn apply_uploads(params: &mut UploadParams, encoder: &mut CommandEnco
                 Some(Upload::Sprites(upload)) => {
                     let _adding = info_span!("upload sprites").entered();
                     let (spent, rebound) = sprites.update(&upload, device, &mut staged);
-                    sprites.animations.replace(&upload.animations);
                     if rebound {
                         terrain.rebuild_draw(sprites, lightmap, device, pipeline_cache);
                     }

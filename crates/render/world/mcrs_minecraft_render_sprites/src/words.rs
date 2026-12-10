@@ -8,6 +8,14 @@ use wgpu::util::StagingBelt;
 
 use mcrs_minecraft_render_frame::RenderPath;
 
+#[must_use]
+pub fn world_shader_defs(path: RenderPath) -> Vec<ShaderDefVal> {
+    path.shader_def()
+        .into_iter()
+        .chain(Words::shader_def(path))
+        .collect()
+}
+
 const WORD_ROW_BITS: u32 = 11;
 const ROW: u64 = 1 << WORD_ROW_BITS;
 const LAYER_ROWS: u64 = ROW / 2;
@@ -15,7 +23,7 @@ const FEWEST_LAYERS: u64 = 2;
 const WORD: u64 = size_of::<u32>() as u64;
 const ARENA_STEP: u64 = 16 << 20;
 
-pub(super) const HEADROOM: usize = 4;
+pub const HEADROOM: usize = 4;
 
 pub struct Words {
     array: Array,
@@ -33,7 +41,7 @@ struct WordTexture {
     view: TextureView,
 }
 
-pub(super) struct Staged<'a> {
+pub struct Staged<'a> {
     pub encoder: &'a mut CommandEncoder,
     pub belt: &'a mut StagingBelt,
     pub texels: &'a mut TexelStaging,
@@ -41,7 +49,7 @@ pub(super) struct Staged<'a> {
 }
 
 #[derive(Default)]
-pub(super) struct TexelStaging {
+pub struct TexelStaging {
     buffer: Option<Buffer>,
     used: u64,
 }
@@ -51,7 +59,7 @@ impl TexelStaging {
         self.used = 0;
     }
 
-    pub(super) fn place(&mut self, bytes: u64, device: &RenderDevice) -> (&Buffer, u64) {
+    pub(crate) fn place(&mut self, bytes: u64, device: &RenderDevice) -> (&Buffer, u64) {
         let end = self.used + bytes;
         if self
             .buffer
@@ -76,12 +84,7 @@ impl TexelStaging {
 }
 
 impl Words {
-    pub(super) fn new(
-        path: RenderPath,
-        label: &'static str,
-        bytes: u64,
-        device: &RenderDevice,
-    ) -> Self {
+    pub fn new(path: RenderPath, label: &'static str, bytes: u64, device: &RenderDevice) -> Self {
         Self {
             array: Array::new(path, label, bytes, device),
             label,
@@ -89,12 +92,7 @@ impl Words {
         }
     }
 
-    pub(super) fn arena(
-        path: RenderPath,
-        label: &'static str,
-        limit: u64,
-        device: &RenderDevice,
-    ) -> Self {
+    pub fn arena(path: RenderPath, label: &'static str, limit: u64, device: &RenderDevice) -> Self {
         Self {
             array: Array::new(path, label, ARENA_STEP.min(limit), device),
             label,
@@ -102,7 +100,7 @@ impl Words {
         }
     }
 
-    pub(super) fn record_arena(
+    pub fn record_arena(
         label: &'static str,
         limit: u64,
         usage: BufferUsages,
@@ -115,14 +113,14 @@ impl Words {
         }
     }
 
-    pub(super) fn buffer(&self) -> Option<&Buffer> {
+    pub fn buffer(&self) -> Option<&Buffer> {
         match &self.array {
             Array::Buffer(buffer) => Some(buffer),
             Array::Texture(_) => None,
         }
     }
 
-    pub(super) fn bytes(&self) -> u64 {
+    pub fn bytes(&self) -> u64 {
         match &self.array {
             Array::Buffer(buffer) => buffer.size(),
             Array::Texture(words) => {
@@ -137,12 +135,7 @@ impl Words {
         }
     }
 
-    pub(super) fn fit(
-        &mut self,
-        end: u64,
-        device: &RenderDevice,
-        encoder: &mut CommandEncoder,
-    ) -> bool {
+    pub fn fit(&mut self, end: u64, device: &RenderDevice, encoder: &mut CommandEncoder) -> bool {
         if end <= self.bytes() {
             return false;
         }
@@ -186,7 +179,7 @@ impl Words {
         }
     }
 
-    pub(super) fn stage(&self, offset: u64, data: &[u8], staged: &mut Staged) {
+    pub fn stage(&self, offset: u64, data: &[u8], staged: &mut Staged) {
         match &self.array {
             Array::Buffer(buffer) => {
                 if let Some(size) = BufferSize::new(data.len() as u64) {
@@ -208,7 +201,7 @@ impl Words {
         }
     }
 
-    pub(crate) fn shader_def(path: RenderPath) -> Option<ShaderDefVal> {
+    fn shader_def(path: RenderPath) -> Option<ShaderDefVal> {
         match path {
             RenderPath::Full => None,
             RenderPath::Minimal => Some(ShaderDefVal::UInt("WORD_ROW_BITS".into(), WORD_ROW_BITS)),

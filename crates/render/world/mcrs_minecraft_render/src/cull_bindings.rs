@@ -5,7 +5,7 @@ use bevy::render::render_resource::{
     BindGroupEntry, BindGroupLayoutDescriptor, Buffer, ShaderStages,
 };
 
-use crate::words::Words;
+use mcrs_minecraft_render_sprites::Words;
 
 pub mod cull {
     use super::{

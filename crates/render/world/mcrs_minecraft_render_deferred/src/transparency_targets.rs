@@ -8,7 +8,7 @@ use crate::attachment::{attachment, depth_view};
 use crate::transparency_bindings::{transparency, transparent_gbuffer};
 use mcrs_minecraft_render_format::{CLOUD_IMAGE_FORMAT, WORLD_IMAGE_FORMAT};
 
-pub(crate) struct TransparencyTargets {
+pub struct TransparencyTargets {
     pub sky: TextureView,
     pub clouds: TextureView,
     pub cloud_depth: TextureView,
@@ -67,5 +67,15 @@ impl TransparencyTargets {
             lighting,
             forward,
         }
+    }
+
+    #[must_use]
+    pub fn layout() -> BindGroupLayoutDescriptor {
+        transparency::layout()
+    }
+
+    #[must_use]
+    pub fn gbuffer_layout() -> BindGroupLayoutDescriptor {
+        transparent_gbuffer::layout()
     }
 }

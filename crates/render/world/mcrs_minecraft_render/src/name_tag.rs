@@ -12,11 +12,9 @@ use bevy::render::view::ViewDepthStencilTexture;
 use bevy::render::{Render, RenderApp, RenderStartup, RenderSystems};
 use bevy::shader::Shader;
 
-use crate::color_attachment::loaded;
-use crate::gbuffer::DeferredFrame;
-use crate::lightmap::Lightmap;
 use crate::world_text::draw_world_text;
 use crate::world_text_bindings::{world_text_textures, world_text_view};
+use mcrs_minecraft_render_deferred::{DeferredFrame, Lightmap, loaded};
 use mcrs_minecraft_render_format::{DEPTH_COMPARE, WORLD_IMAGE_FORMAT};
 use mcrs_minecraft_render_frame::{
     PassSlot, PassTimestamps, WorldFrameView, WorldFrameViewSystems, WorldPass, descriptor,
