@@ -296,7 +296,7 @@ state of the local player, and the chat. No witness separates them today, becaus
 
 **`client_local_player`.** The systems that drive the local player: the walk, the block
 breaking, the load of a level and the attributes. Its own dependencies are `player_tick`,
-`entity_tick` and `collision_query`. Only `client` takes it.
+`entity_tick` and `collision_query`. `client` and `client_headless` take it; `client_headless` adds `LocalPlayerPlugin`.
 
 ### The three changes of design
 
