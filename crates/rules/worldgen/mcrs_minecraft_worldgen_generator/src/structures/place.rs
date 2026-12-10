@@ -15,7 +15,6 @@ use mcrs_minecraft_worldgen_structure::frozen::{
     ElementId, FrozenStructure, FrozenStructures, StructureKind,
 };
 use mcrs_minecraft_worldgen_structure::piece::{DesertPyramidPiece, Piece, Start};
-use mcrs_minecraft_worldgen_structure_place::after_place;
 use mcrs_minecraft_worldgen_structure_place::buried_treasure::paint_buried_treasure;
 use mcrs_minecraft_worldgen_structure_place::canvas::PieceCanvas;
 use mcrs_minecraft_worldgen_structure_place::end_city::place_end_city_piece;
@@ -422,18 +421,12 @@ pub fn place_start<W: WorldGenVolume>(
                     continue;
                 };
                 let sink = desert_pyramid_sink(blocks.world_seed, piece, structure);
-                after_place::desert_pyramid(
-                    blocks,
-                    region,
-                    clip,
-                    sunk_bounds(piece, sink),
-                    piece.orientation,
-                );
+                blocks.after_place(region, clip, sunk_bounds(piece, sink), piece.orientation);
             }
         }
         Some(CompiledStructure::WoodlandMansion(blocks)) => {
             let piece_bounds: Vec<PieceBox> = start.pieces.iter().map(Piece::bounds).collect();
-            after_place::woodland_mansion(blocks, region, clip, &piece_bounds);
+            blocks.after_place(region, clip, &piece_bounds);
         }
         _ => {}
     }

@@ -1,7 +1,9 @@
 use glam::IVec3;
+use mcrs_minecraft_block_entity::GeneratedBlockEntity;
 use mcrs_minecraft_chunk::VoxelId;
-use mcrs_minecraft_random::Random;
+use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
+use mcrs_minecraft_random::{Random, shuffle};
 use mcrs_minecraft_worldgen_feature::compile::{BlockResolver, FeatureCompileError};
 use mcrs_minecraft_worldgen_feature::placer::{StateMask, WorldGenVolume, WorldStates};
 use mcrs_minecraft_worldgen_structure::PieceBox;
@@ -9,7 +11,7 @@ use mcrs_minecraft_worldgen_structure::orient::{Orientation, Oriented, world_pos
 use mcrs_minecraft_worldgen_structure::piece::DesertPyramidPiece;
 use mcrs_minecraft_worldgen_structure::spawn_condition::{SpawnContext, VariantTables};
 use mcrs_minecraft_worldgen_template_place::{cat, state, witch};
-use mcrs_voxel::BlockPos;
+use mcrs_voxel::{BlockPos, BoundingBox};
 
 use crate::canvas::{ChestStates, PieceCanvas, replaceable_by_structures};
 use mcrs_minecraft_block_key::block_keys::Block;
@@ -39,6 +41,55 @@ pub struct DesertPyramidBlocks {
 }
 
 impl DesertPyramidBlocks {
+    pub fn after_place<W: WorldGenVolume>(
+        &self,
+        volume: &mut W,
+        clip: BoundingBox,
+        bounds: PieceBox,
+        orientation: Orientation,
+    ) {
+        let suspicious = |volume: &mut W, pos: BlockPos| {
+            if !clip.is_inside(pos) {
+                return;
+            }
+            volume.set(pos, self.suspicious_sand);
+            volume.add_block_entity(GeneratedBlockEntity::BrushableBlock {
+                x: pos.x,
+                y: pos.y,
+                z: pos.z,
+                loot_table: Some(
+                    mcrs_minecraft_loot::loot_table_keys::ARCHAEOLOGY_DESERT_PYRAMID.to_string(),
+                ),
+                loot_table_seed: pos.as_long(),
+                item: None,
+                components: None,
+            });
+        };
+
+        suspicious(
+            volume,
+            collapsed_roof_pos(self.world_seed, bounds, orientation),
+        );
+
+        let mut placements: Vec<BlockPos> =
+            potential_suspicious_sand(bounds, orientation).collect();
+        placements.sort_by_key(|pos| (pos.y, pos.z, pos.x));
+        placements.dedup();
+        let mut rng =
+            LegacyRandom::new(self.world_seed as u64).fork_at(*bounds.block_box().center());
+        shuffle(&mut placements, &mut rng);
+        let mut to_place = placements.len().min(rng.next_i32_bound(3) as usize + 5);
+        let sand = self.sand.get(orientation);
+        for pos in placements {
+            if to_place > 0 {
+                to_place -= 1;
+                suspicious(volume, pos);
+            } else if clip.is_inside(pos) {
+                volume.set(pos, sand);
+            }
+        }
+    }
+
     pub fn compile(
         blocks: &impl BlockResolver,
         world: &WorldStates,
@@ -496,7 +547,7 @@ fn add_cellar_room<W: WorldGenVolume, R: Random>(
     c.place(chiseled, x, -2, z - 4);
 }
 
-pub fn collapsed_roof_pos(world_seed: i64, bounds: PieceBox, orientation: Orientation) -> BlockPos {
+fn collapsed_roof_pos(world_seed: i64, bounds: PieceBox, orientation: Orientation) -> BlockPos {
     let IVec3 { x, y, z } = CELLAR_CENTRE;
     let (x0, y0, z0, x1, z1) = (x - 2, y + 4, z - 2, x + 2, z + 2);
     let corner = world_pos(Some(orientation), bounds, IVec3::new(x0, y0, z0));
@@ -507,7 +558,7 @@ pub fn collapsed_roof_pos(world_seed: i64, bounds: PieceBox, orientation: Orient
     world_pos(Some(orientation), bounds, IVec3::new(roof_x, y0, roof_z))
 }
 
-pub fn potential_suspicious_sand(
+fn potential_suspicious_sand(
     bounds: PieceBox,
     orientation: Orientation,
 ) -> impl Iterator<Item = BlockPos> {
