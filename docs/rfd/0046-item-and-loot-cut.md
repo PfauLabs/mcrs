@@ -276,8 +276,9 @@ The loot kernel RFD (step 8 of RFD 44) starts when these four works are merged:
 
 After the four works, the two parts of `loot_table` hold 7 and 11 entries, and each is below
 the limit. The cut still needs a crate that rolls a table and does not bake it. No such crate
-exists, and none of the four works makes one. Open question 4 gives the direction: the loot
-kernel RFD designs a crate outside `server` that bakes the loot registries.
+exists, and none of the four works makes one. Open question 4 gives the direction: the witness
+is a crate outside `server` that rolls a table and does not bake it. That crate is
+`vanilla_block_drops`.
 
 `loot_condition` keeps the three-part candidate of RFD 44. Its second part holds 17 entries.
 Step 11 of RFD 30 changes `enchanted_bonus.rs` of that part, and the count after it is not
@@ -366,7 +367,7 @@ The checks of each step:
   design.
 - **`server` divided into a bake crate and a roll crate, as a witness for `loot_table`.** No
   such crate exists, and RFD 26 refuses an invented witness. Open question 4 gives the
-  direction: the loot kernel RFD designs the bake crate.
+  direction: `vanilla_block_drops` rolls and does not bake.
 - **A merge of the small request files.** RFD 26 refuses a merge for the count.
 
 ## Open questions
@@ -383,8 +384,11 @@ The checks of each step:
    No crate of their domain exists. Determination 24 of RFD 14 refuses a crate for one helper.
    Which existing crate takes each?
 4. **The loot kernel.** Closed. The lead decided it for the maintainer, and it answers open
-   question 1 of RFD 44. A crate outside `server` that bakes the loot registries is accepted as
-   the witness of both loot lines. The loot kernel RFD designs that crate.
+   question 1 of RFD 44. A crate outside `server` that rolls a table and does not bake it is
+   accepted as the witness of both loot lines. That crate is `vanilla_block_drops`. The first
+   text named a crate that bakes. A crate that bakes would hold the baker, and the witness of a
+   cut must read only the part that the cut leaves below it. The bake call stays in `server`,
+   and `server` passes the baked tables to `vanilla_block_drops` by value.
 5. **The crate names of `engine_item`.** Closed. The lead accepted `engine_slot_gate`,
    `engine_item_request` and `engine_item_commit`.
 6. **The slot writes of S as public items.** Closed. The lead decided it for the maintainer:
@@ -503,3 +507,16 @@ crate map:
   orders after `Drops`. No orderer is below the others, so the lead ruled: the set goes to the
   lowest crate that each orderer depends on directly. The three orderers depend directly on
   `engine_item_commit`.
+
+2026-12-10: the witness of the cut of `loot_table` changes. The lead decided it for the
+maintainer. Open question 4 named a crate that bakes the loot registries. The witness is now
+`vanilla_block_drops`, a crate that rolls a table and does not bake it.
+
+- `vanilla_block_drops` is in `crates/vanilla/world`. It holds `VanillaBlockDrops` and its
+  `BlockDrops` implementation, which left `vanilla_blocks.rs` of `server`.
+- `add_loot_rules` stays in `server`. It bakes `LootTables` and passes the tables, the item
+  count and the blocks to `VanillaBlockDrops::new` by value.
+- `crates/profiles.json` gets the row "Minigame server" for `vanilla_block_drops`. The row
+  refuses every other `vanilla_*` crate.
+- The cut of `loot_table` into a roll crate and a bake crate is still not done. It needs the
+  four works of the section "Proposal".
