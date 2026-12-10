@@ -24,7 +24,7 @@ const TITLE_TOP: i32 = 10;
     Backdrop = Backdrop::None,
     WorldPause = WorldPause::Pause
 )]
-pub(crate) struct PauseOverlay;
+pub struct PauseOverlay;
 
 pub(crate) fn pause_overlay(screen: GuiExtent, language: &ClientLanguage, font: &Font) -> Widget {
     let title = language.get("menu.paused");

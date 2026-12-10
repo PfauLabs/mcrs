@@ -10,7 +10,6 @@ use bevy::window::{CursorGrabMode, CursorOptions, PrimaryWindow};
 use mcrs_minecraft_client_local_world::{ReadWorldList, WorldList};
 use mcrs_minecraft_client_options::ClientOptions;
 use mcrs_minecraft_client_session::Player;
-use mcrs_minecraft_render_panorama::PanoramaView;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_resource_set::resource_set::ResourceSet;
 use mcrs_minecraft_save::{ListedLevel, WorldSummary};
@@ -18,11 +17,8 @@ use mcrs_minecraft_widget_kernel::WidgetId;
 use time::UtcOffset;
 
 use crate::create_world_screen::{CreateWorldParent, CreateWorldScreen};
-use crate::death_screen::DeathScreen;
 use crate::delete_world_screen::DeleteWorldScreen;
 use crate::menu_screens_plugin::MenuScreensPlugin;
-use crate::pause_overlay::PauseOverlay;
-use crate::pause_screen::PauseScreen;
 use crate::select_world_screen::SelectWorldScreen;
 use crate::world_list_error_screen::WorldListErrorScreen;
 use mcrs_minecraft_font::ClientLanguage;
@@ -30,17 +26,14 @@ use mcrs_minecraft_gui_atlas::GuiAtlasParts;
 use mcrs_minecraft_gui_atlas::StitchRequests;
 use mcrs_minecraft_gui_container::inventory_clicks::InventoryClicksPlugin;
 use mcrs_minecraft_gui_creative::creative_screen_plugin::CreativeScreenPlugin;
+use mcrs_minecraft_gui_in_world::{DeathScreen, PauseOverlay, PauseScreen};
 use mcrs_minecraft_gui_menu::Menu;
 use mcrs_minecraft_gui_menu::MenuPlugin;
 use mcrs_minecraft_gui_menu_draw::MenuDrawPlugin;
 use mcrs_minecraft_gui_options::{AccessibilitySettingsScreen, OptionsScreen, VideoSettingsScreen};
 use mcrs_minecraft_gui_primitives::gui_test_assets::{self, GUI, gui_atlas};
-use mcrs_minecraft_gui_render::{BackdropLayer, project_backdrop};
 use mcrs_minecraft_gui_scene::GuiConfig;
-use mcrs_minecraft_gui_scene::GuiLayer;
-use mcrs_minecraft_gui_scene::GuiPhase;
 use mcrs_minecraft_gui_scene::GuiPointer;
-use mcrs_minecraft_gui_scene::GuiQuad;
 use mcrs_minecraft_gui_scene::GuiSize;
 use mcrs_minecraft_gui_screen::GuiScreenPlugin;
 use mcrs_minecraft_gui_screen::ScreenStack;
@@ -99,22 +92,6 @@ pub(crate) fn game_app() -> App {
     app.insert_resource(WorldShown::Shown);
     app.update();
     app
-}
-
-pub(crate) fn add_backdrop(app: &mut App) {
-    app.init_resource::<PanoramaView>()
-        .add_systems(PostUpdate, project_backdrop.in_set(GuiPhase::Draw));
-}
-
-pub(crate) fn backdrop_quads(app: &mut App) -> Vec<GuiQuad> {
-    let top = app.world().resource::<ScreenStack>().top().unwrap();
-    let world = app.world_mut();
-    world
-        .query_filtered::<(&ChildOf, &GuiLayer), With<BackdropLayer>>()
-        .iter(world)
-        .filter(|(parent, _)| parent.parent() == top)
-        .flat_map(|(_, layer)| layer.quads().to_vec())
-        .collect()
 }
 
 pub(crate) fn tap_escape(app: &mut App) {

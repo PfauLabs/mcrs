@@ -4,7 +4,6 @@ use mcrs_minecraft_client_local_world::{
     WorldStoreFailed, WorldTypes,
 };
 use mcrs_minecraft_client_options::ClientOptions;
-use mcrs_minecraft_network::client::LeaveRequest;
 use time::UtcOffset;
 
 use crate::create_world_screen::{CreateWorldScreen, NewWorldForm};
@@ -17,13 +16,13 @@ use crate::follow_select_world::follow_select_world;
 use crate::follow_world_list_error::follow_world_list_error;
 use crate::lay_out_create_world::lay_out_create_world;
 use crate::lay_out_select_world::lay_out_select_world;
-use crate::pause_plugin::PausePlugin;
 use crate::select_world_screen::{SelectWorldScreen, open_world_list};
 use crate::world_entry::LocalOffset;
 use crate::world_list_error_screen::WorldListErrorScreen;
 use crate::world_rows::{PreselectedWorld, project_world_rows};
 use mcrs_minecraft_font::ClientLanguage;
 use mcrs_minecraft_gui_atlas::GuiAtlasLayout;
+use mcrs_minecraft_gui_in_world::PausePlugin;
 use mcrs_minecraft_gui_menu::Menu;
 use mcrs_minecraft_gui_menu::MenuEvent;
 use mcrs_minecraft_gui_menu::MenuInputSystems;
@@ -55,7 +54,6 @@ impl Plugin for MenuScreensPlugin {
             .init_resource::<WorldTypes>()
             .init_resource::<NewWorldForm>()
             .add_message::<OpenLocalWorld>()
-            .add_message::<LeaveRequest>()
             .add_message::<ReadWorldList>()
             .add_message::<PlayWorld>()
             .add_message::<DeleteWorld>()
@@ -160,8 +158,6 @@ mod tests {
         use bevy::input::{ButtonState, InputPlugin};
         use bevy::time::Real;
         use bevy::window::{CursorGrabMode, CursorOptions, PrimaryWindow};
-        use mcrs_minecraft_client_local_world::{LocalServer, LocalServerPhase, LocalWorldOrigin};
-        use mcrs_minecraft_gui_geometry::GuiRect;
         use mcrs_minecraft_resource_set::resource_set::ResourceSet;
         use time::UtcOffset;
 
@@ -169,17 +165,13 @@ mod tests {
 
         use super::super::*;
         use crate::menu_test_app::{
-            Stacked, caption, click, game_app, grab_mode, insert_gui_assets, shown_menu, stacked,
-            tap_escape,
+            Stacked, click, game_app, grab_mode, insert_gui_assets, shown_menu, stacked, tap_escape,
         };
-        use crate::pause_screen::pause_screen;
         use mcrs_minecraft_game_mode::GameMode;
         use mcrs_minecraft_gui_hud::GameModeSwitcher;
         use mcrs_minecraft_gui_menu::MenuPlugin;
         use mcrs_minecraft_gui_menu_draw::MenuDrawPlugin;
         use mcrs_minecraft_gui_primitives::gui_test_assets::GUI;
-        use mcrs_minecraft_gui_primitives::gui_test_assets::corpus_font;
-        use mcrs_minecraft_gui_primitives::gui_test_assets::corpus_language;
         use mcrs_minecraft_gui_scene::GuiConfig;
         use mcrs_minecraft_gui_scene::GuiPointer;
         use mcrs_minecraft_gui_scene::GuiSize;
@@ -313,43 +305,6 @@ mod tests {
             app.update();
             assert_eq!(stacked(&app), [Stacked::Message(saving)]);
             assert!(shown_menu(app.world()).is_some());
-        }
-
-        #[test]
-        fn the_last_button_of_a_local_world_leaves_the_session() {
-            let mut app = game_app();
-            app.insert_resource(LocalServer {
-                phase: LocalServerPhase::Running,
-                origin: LocalWorldOrigin::Opened,
-            });
-            tap_escape(&mut app);
-            assert_eq!(
-                caption(&app, crate::pause_screen::LAST),
-                "Save and Quit to Title"
-            );
-            click(&mut app, 150, 135);
-            assert_eq!(app.should_exit(), None);
-            assert!(!app.world().resource::<Messages<LeaveRequest>>().is_empty());
-            let menu = shown_menu(app.world()).unwrap();
-            assert!(!menu.widgets.get(crate::pause_screen::LAST).unwrap().active);
-        }
-
-        #[test]
-        fn the_pause_screen_places_its_widgets() {
-            let pause =
-                pause_screen(GUI, corpus_language(), corpus_font(), "menu.returnToMenu").unwrap();
-            let placed: Vec<(String, GuiRect)> = pause
-                .iter()
-                .map(|widget| (widget.caption.clone(), widget.rect()))
-                .collect();
-            let expected = [
-                ("Game Menu", GuiRect::new(187, 40, 52, 9)),
-                ("Back to Game", GuiRect::new(111, 80, 204, 20)),
-                ("Options...", GuiRect::new(111, 104, 98, 20)),
-                ("Save and Quit to Title", GuiRect::new(111, 128, 204, 20)),
-            ]
-            .map(|(caption, rect)| (caption.to_owned(), rect));
-            assert_eq!(placed, expected);
         }
 
         fn hold_key(app: &mut App, key_code: KeyCode, logical_key: Key) {

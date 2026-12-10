@@ -1,26 +1,32 @@
+use crate::pause_overlay::PauseOverlay;
+use crate::pause_screen::{self, PauseScreen};
 use bevy::input::common_conditions::input_just_pressed;
 use bevy::prelude::*;
+use bevy::window::{CursorOptions, PrimaryWindow};
+use mcrs_minecraft_client_local_world::LocalServer;
 use mcrs_minecraft_client_session::Player;
-use mcrs_minecraft_gui_scene::{DebugModifier, DebugOverlayToggle, GuiPhase, GuiPointerSystems};
-use mcrs_minecraft_gui_screen::InventoryClickSystems;
-use mcrs_minecraft_gui_screen::close_top_screen;
-use mcrs_minecraft_gui_screen::despawn_without_entry;
-
-use crate::follow_pause_overlay::follow_pause_overlay;
-use crate::follow_pause_screen::follow_pause_screen;
-use crate::open_pause_screen::open_pause_screen;
-use crate::pause_overlay::PauseOverlay;
-use crate::pause_screen::PauseScreen;
+use mcrs_minecraft_gui_menu::Menu;
 use mcrs_minecraft_gui_menu::MenuEvent;
+use mcrs_minecraft_gui_menu::MenuEventKind;
 use mcrs_minecraft_gui_menu::MenuInputSystems;
+use mcrs_minecraft_gui_menu::grab;
 use mcrs_minecraft_gui_menu::lay_out_widget_screen;
 use mcrs_minecraft_gui_menu::{lays_out, spawned_without_menu};
+use mcrs_minecraft_gui_options::OptionsScreen;
+use mcrs_minecraft_gui_scene::{DebugModifier, DebugOverlayToggle, GuiPhase, GuiPointerSystems};
+use mcrs_minecraft_gui_screen::InventoryClickSystems;
+use mcrs_minecraft_gui_screen::ScreenStack;
+use mcrs_minecraft_gui_screen::close_top_screen;
+use mcrs_minecraft_gui_screen::despawn_without_entry;
+use mcrs_minecraft_network::client::LeaveRequest;
+use mcrs_minecraft_widget_kernel::WidgetEvent;
 
-pub(crate) struct PausePlugin;
+pub struct PausePlugin;
 
 impl Plugin for PausePlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<DebugModifier>()
+            .add_message::<LeaveRequest>()
             .add_observer(despawn_without_entry::<PauseScreen>)
             .add_observer(despawn_without_entry::<PauseOverlay>)
             .add_systems(
@@ -60,6 +66,88 @@ impl Plugin for PausePlugin {
     }
 }
 
+pub(crate) fn follow_pause_screen(
+    mut events: MessageReader<MenuEvent>,
+    mut screens: Query<&mut Menu, With<PauseScreen>>,
+    mut buttons: ResMut<ButtonInput<MouseButton>>,
+    mut cursor: Single<&mut CursorOptions, With<PrimaryWindow>>,
+    mut leave: MessageWriter<LeaveRequest>,
+    mut commands: Commands,
+) {
+    for event in events.read() {
+        let Ok(mut menu) = screens.get_mut(event.screen) else {
+            continue;
+        };
+        let MenuEventKind::Widget(WidgetEvent::Activated { widget, .. }) = event.kind else {
+            if event.kind == MenuEventKind::CloseRequested {
+                grab(&mut cursor, true);
+                buttons.reset_all();
+            }
+            continue;
+        };
+        match widget {
+            pause_screen::BACK_TO_GAME => {
+                commands.entity(event.screen).try_despawn();
+                grab(&mut cursor, true);
+                buttons.reset_all();
+            }
+            pause_screen::OPTIONS => {
+                commands.spawn(OptionsScreen);
+            }
+            pause_screen::LAST => {
+                if let Some(last) = menu.widgets.get_mut(widget) {
+                    last.active = false;
+                }
+                leave.write(LeaveRequest);
+            }
+            _ => {}
+        }
+    }
+}
+
+pub(crate) fn follow_pause_overlay(
+    mut events: MessageReader<MenuEvent>,
+    screens: Query<(), With<PauseOverlay>>,
+    keys: Res<ButtonInput<KeyCode>>,
+    mut modifier: ResMut<DebugModifier>,
+    mut buttons: ResMut<ButtonInput<MouseButton>>,
+    mut cursor: Single<&mut CursorOptions, With<PrimaryWindow>>,
+) {
+    for event in events.read() {
+        if event.kind != MenuEventKind::CloseRequested || !screens.contains(event.screen) {
+            continue;
+        }
+        if keys.pressed(KeyCode::F3) {
+            modifier.set_if_neq(DebugModifier { used: true });
+        }
+        grab(&mut cursor, true);
+        buttons.reset_all();
+    }
+}
+
+pub(crate) fn open_pause_screen(
+    stack: Res<ScreenStack>,
+    keys: Res<ButtonInput<KeyCode>>,
+    local_server: Option<Res<LocalServer>>,
+    mut modifier: ResMut<DebugModifier>,
+    mut cursor: Single<&mut CursorOptions, With<PrimaryWindow>>,
+    mut commands: Commands,
+) {
+    if !stack.is_empty() {
+        return;
+    }
+    let chord = keys.pressed(KeyCode::F3);
+    if chord {
+        modifier.set_if_neq(DebugModifier { used: true });
+    }
+    if chord && local_server.is_some() {
+        commands.spawn(PauseOverlay);
+    } else {
+        commands.spawn(PauseScreen);
+    }
+    grab(&mut cursor, false);
+}
+
 #[cfg(test)]
 mod tests {
     mod jar {
@@ -72,10 +160,14 @@ mod tests {
         use mcrs_minecraft_gui_screen::ScreenStack;
 
         use super::super::*;
-        use crate::menu_test_app::{
-            Stacked, add_backdrop, backdrop_quads, game_app, grab_mode, shown_menu, stacked,
-            tap_escape,
+        use crate::in_world_test_app::{
+            Stacked, add_backdrop, backdrop_quads, in_world_app, stacked,
         };
+        use crate::pause_screen::{LAST, pause_screen};
+        use mcrs_minecraft_gui_primitives::gui_test_app::{
+            caption, click, grab_mode, shown_menu, tap_escape,
+        };
+        use mcrs_minecraft_gui_primitives::gui_test_assets::{GUI, corpus_font, corpus_language};
 
         fn hold_f3(app: &mut App) {
             app.world_mut().write_message(KeyboardInput {
@@ -108,7 +200,7 @@ mod tests {
         #[test]
         fn the_chord_pauses_a_local_world_with_no_menu_and_opens_the_menu_elsewhere() {
             for (local, kind) in [(true, Stacked::PauseOverlay), (false, Stacked::Pause)] {
-                let mut app = game_app();
+                let mut app = in_world_app();
                 add_backdrop(&mut app);
                 if local {
                     app.insert_resource(LocalServer {
@@ -153,6 +245,40 @@ mod tests {
                 assert!(modifier_used(&mut app));
                 assert_eq!(grab_mode(&mut app), CursorGrabMode::Locked);
             }
+        }
+
+        #[test]
+        fn the_last_button_of_a_local_world_leaves_the_session() {
+            let mut app = in_world_app();
+            app.insert_resource(LocalServer {
+                phase: LocalServerPhase::Running,
+                origin: LocalWorldOrigin::Opened,
+            });
+            tap_escape(&mut app);
+            assert_eq!(caption(&app, LAST), "Save and Quit to Title");
+            click(&mut app, 150, 135);
+            assert_eq!(app.should_exit(), None);
+            assert!(!app.world().resource::<Messages<LeaveRequest>>().is_empty());
+            let menu = shown_menu(app.world()).unwrap();
+            assert!(!menu.widgets.get(LAST).unwrap().active);
+        }
+
+        #[test]
+        fn the_pause_screen_places_its_widgets() {
+            let pause =
+                pause_screen(GUI, corpus_language(), corpus_font(), "menu.returnToMenu").unwrap();
+            let placed: Vec<(String, GuiRect)> = pause
+                .iter()
+                .map(|widget| (widget.caption.clone(), widget.rect()))
+                .collect();
+            let expected = [
+                ("Game Menu", GuiRect::new(187, 40, 52, 9)),
+                ("Back to Game", GuiRect::new(111, 80, 204, 20)),
+                ("Options...", GuiRect::new(111, 104, 98, 20)),
+                ("Save and Quit to Title", GuiRect::new(111, 128, 204, 20)),
+            ]
+            .map(|(caption, rect)| (caption.to_owned(), rect));
+            assert_eq!(placed, expected);
         }
     }
 }

@@ -26,7 +26,7 @@ const HALF_WIDTH: i32 = 98;
 
 #[derive(Component, Debug, Clone, Copy, Default, PartialEq, Eq)]
 #[require(ScreenEntry, MenuLayer, WorldPause = WorldPause::Pause)]
-pub(crate) struct PauseScreen;
+pub struct PauseScreen;
 
 pub(crate) fn pause_screen(
     screen: GuiExtent,

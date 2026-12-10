@@ -40,7 +40,7 @@ const GRADIENT_BOTTOM: u32 = 0xA080_3030;
     Backdrop = Backdrop::Gradient { top: GRADIENT_TOP, bottom: GRADIENT_BOTTOM },
     EscapeRule = EscapeRule::Refuse
 )]
-pub(crate) struct DeathScreen {
+pub struct DeathScreen {
     message: Text<Named>,
     ticks: u32,
 }

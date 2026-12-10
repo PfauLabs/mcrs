@@ -34,6 +34,7 @@ mcrs_minecraft_gui_screen.workspace = true
 mcrs_minecraft_gui_container.workspace = true
 mcrs_minecraft_gui_menu.workspace = true
 mcrs_minecraft_gui_menu_draw.workspace = true
+mcrs_minecraft_gui_in_world.workspace = true
 mcrs_minecraft_gui_options.workspace = true
 mcrs_minecraft_gui_session.workspace = true
 mcrs_minecraft_network = { workspace = true, features = ["bevy"] }
@@ -66,6 +67,4 @@ getrandom = { version = "0.4", features = ["wasm_js"] }
 mcrs_minecraft_gui_creative.workspace = true
 mcrs_minecraft_gui_hud.workspace = true
 mcrs_minecraft_gui_primitives = { workspace = true, features = ["test-support"] }
-mcrs_minecraft_gui_render.workspace = true
 mcrs_minecraft_resource_set = { workspace = true, features = ["test-support"] }
-mcrs_minecraft_render_panorama.workspace = true

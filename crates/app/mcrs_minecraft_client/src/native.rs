@@ -35,7 +35,6 @@ use mcrs_minecraft_client::{
 };
 use mcrs_minecraft_client_capture::{OFFSCREEN_FRAME, OffscreenPlugin, ScreenshotPlugin};
 use mcrs_minecraft_client_chat::ClientChatPlugin;
-use mcrs_minecraft_client_gui::death_screen_plugin;
 use mcrs_minecraft_client_gui::menu_screens_plugin::MenuScreensPlugin;
 use mcrs_minecraft_client_headless::ClientCorePlugins;
 use mcrs_minecraft_client_headless::HeadlessClientPlugin;
@@ -49,6 +48,7 @@ use mcrs_minecraft_client_sky::SkyPlugin;
 #[cfg(all(feature = "singleplayer", feature = "dev"))]
 use mcrs_minecraft_engine_column_lifecycle::ColumnTraceSink;
 use mcrs_minecraft_environment::WorldClock;
+use mcrs_minecraft_gui_in_world::DeathScreenPlugin;
 use mcrs_minecraft_gui_menu::MenuPlugin;
 use mcrs_minecraft_gui_menu_draw::MenuDrawPlugin;
 use mcrs_minecraft_mesh_format::pack::SECTION_SIZE;
@@ -331,16 +331,13 @@ pub fn run() -> AppExit {
     app.add_plugins(mcrs_minecraft_gui_hud::CrosshairPlugin);
     app.add_plugins(mcrs_minecraft_gui_hud::HealthHudPlugin);
     app.add_plugins(mcrs_minecraft_gui_hud::HotbarPlugin);
-    app.add_plugins(death_screen_plugin::DeathScreenPlugin);
+    app.add_plugins(DeathScreenPlugin);
     app.add_plugins(mcrs_minecraft_gui_container::inventory_clicks::InventoryClicksPlugin);
     if knobs.opens_inventory() {
         app.add_observer(mcrs_minecraft_gui_container::open_start_inventory::open_start_inventory);
     }
     if knobs.opens_pause() {
-        app.add_systems(
-            Startup,
-            mcrs_minecraft_client_gui::open_start_pause::open_start_pause,
-        );
+        app.add_systems(Startup, mcrs_minecraft_gui_in_world::open_start_pause);
     }
     if let Some(start) = knobs.start_option_screens() {
         app.insert_resource(start);

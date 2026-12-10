@@ -180,11 +180,9 @@ fn follow_death_screen_buttons(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::menu_test_app::{
-        Stacked, add_backdrop, backdrop_quads, caption, click, drained, game_app, stacked,
-        tap_escape,
-    };
+    use crate::in_world_test_app::{Stacked, add_backdrop, backdrop_quads, in_world_app, stacked};
     use crate::pause_screen::PauseScreen;
+    use mcrs_minecraft_gui_primitives::gui_test_app::{caption, click, drained, tap_escape};
     use mcrs_minecraft_gui_scene::GuiQuad;
     use mcrs_minecraft_gui_screen::{ScreenEntry, ScreenReplace};
 
@@ -192,7 +190,7 @@ mod tests {
 
     #[test]
     fn the_respawn_button_waits_twenty_ticks_and_the_screen_closes_when_the_player_lives() {
-        let mut app = game_app();
+        let mut app = in_world_app();
         app.add_plugins(DeathScreenPlugin);
         add_backdrop(&mut app);
         let player = app
@@ -254,7 +252,7 @@ mod tests {
 
     #[test]
     fn a_kill_and_a_living_player_in_one_frame_leave_no_death_screen() {
-        let mut app = game_app();
+        let mut app = in_world_app();
         app.add_plugins(DeathScreenPlugin);
         let player = app
             .world_mut()
@@ -276,7 +274,7 @@ mod tests {
 
     #[test]
     fn escape_in_the_frame_of_a_kill_opens_only_the_death_screen() {
-        let mut app = game_app();
+        let mut app = in_world_app();
         app.add_plugins(DeathScreenPlugin)
             .init_resource::<PausesOpened>()
             .add_observer(
@@ -315,7 +313,7 @@ mod tests {
     }
 
     fn dead_player_app(respawn_screen: RespawnScreen) -> App {
-        let mut app = game_app();
+        let mut app = in_world_app();
         app.add_plugins(DeathScreenPlugin);
         let player = app
             .world_mut()
