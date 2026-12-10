@@ -11,7 +11,6 @@ mod shape_error;
 mod shape_table;
 mod shapes;
 mod tape;
-mod tape_reader;
 mod value_reader;
 mod value_split;
 mod wire_check;
