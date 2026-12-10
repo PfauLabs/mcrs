@@ -1,5 +1,6 @@
 #![cfg(test)]
 mod accept_rate;
+mod key_exchange;
 mod move_guard_latency;
 mod pre_game_ingest;
 mod proxy_protocol;

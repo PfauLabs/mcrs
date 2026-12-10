@@ -1,5 +1,6 @@
 #[cfg(target_family = "wasm")]
 pub mod browser;
+mod cipher_keys;
 #[cfg(feature = "bevy")]
 pub mod client;
 #[cfg(all(feature = "bevy", not(target_family = "wasm")))]
@@ -14,6 +15,7 @@ pub mod inbound_rate;
 #[cfg(all(feature = "bevy", not(target_family = "wasm")))]
 mod intent;
 pub mod join;
+pub mod key_exchange;
 #[cfg(all(feature = "bevy", not(target_family = "wasm")))]
 pub mod lan;
 #[cfg(feature = "bevy")]
@@ -39,6 +41,7 @@ pub use std::time::Instant;
 #[cfg(target_family = "wasm")]
 pub use web_time::Instant;
 
+pub use crate::cipher_keys::CipherKeys;
 pub use crate::forwarding_secret::{
     EmptyForwardingSecret, FORWARDING_CHANNEL, ForwardedPlayer, ForwardingRefusal,
     ForwardingSecret, forwarding_query,
