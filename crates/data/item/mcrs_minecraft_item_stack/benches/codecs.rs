@@ -9,6 +9,7 @@ use mcrs_minecraft_item_component::ItemTemplate;
 use mcrs_minecraft_item_component::PatchEntry;
 use mcrs_minecraft_item_component::UndecodedWireValue;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
+use mcrs_minecraft_item_shape as item_shape;
 use mcrs_minecraft_item_shape::SHAPES;
 use mcrs_minecraft_item_stack::HashScratch;
 use mcrs_minecraft_item_stack::hash_stack;
@@ -104,9 +105,15 @@ fn shaped(stack: &ItemTemplate, component: ComponentType) -> Result<ItemTemplate
         .strip_prefix(head.as_slice())
         .ok_or_else(|| failed("frame head", component.0))?;
     let mut value = Vec::new();
-    SHAPES
-        .read_wire(component, &mut input, VALUE_LEVEL, &Names, &mut value)
-        .map_err(|error| failed("shape read", error))?;
+    item_shape::read_wire(
+        &SHAPES,
+        component,
+        &mut input,
+        VALUE_LEVEL,
+        &Names,
+        &mut value,
+    )
+    .map_err(|error| failed("shape read", error))?;
     let mut shaped = ItemTemplate::new(stack.kind, stack.count);
     shaped.put_entry(PatchEntry::UndecodedWire(UndecodedWireValue::new(
         component, None, value,
@@ -192,7 +199,14 @@ fn report(cases: &[Recorded]) {
             per_stack(cases, |case| {
                 let mut input = case.wire.get(5..).unwrap_or_default();
                 let mut value = Vec::new();
-                sink(SHAPES.read_wire(case.component, &mut input, VALUE_LEVEL, &Names, &mut value));
+                sink(item_shape::read_wire(
+                    &SHAPES,
+                    case.component,
+                    &mut input,
+                    VALUE_LEVEL,
+                    &Names,
+                    &mut value,
+                ));
                 let mut stack = ItemTemplate::new(case.stack.kind, case.stack.count);
                 stack.put_entry(PatchEntry::UndecodedWire(UndecodedWireValue::new(
                     case.component,

@@ -1,16 +1,10 @@
-use alloc::vec::Vec;
-
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 
-use crate::name_lookup::NameLookup;
 use crate::shape::NodeId;
 use crate::shape::Root;
 use crate::shape::Shape;
-use crate::shape::WireRead;
 use crate::shape_error::ShapeError;
-use crate::value_reader::ValueReader;
 use crate::wire_check::WireCheck;
-use crate::wire_writer::WireWriter;
 
 #[derive(Clone, Copy, Debug)]
 pub struct ShapeTable<'t> {
@@ -79,69 +73,6 @@ impl<'t> ShapeTable<'t> {
         .value(root, input, value_level)?;
         let used = start.len() - input.len();
         Ok(start.get(..used).unwrap_or_default())
-    }
-
-    pub fn read_wire<L: NameLookup>(
-        &self,
-        component: ComponentType,
-        input: &mut &[u8],
-        value_level: u32,
-        names: &L,
-        value: &mut Vec<u8>,
-    ) -> Result<(), ShapeError> {
-        let mut checked = self.check(component, input, value_level)?;
-        let root = self.root(component)?;
-        value
-            .try_reserve(checked.len())
-            .map_err(|_| ShapeError::Malformed)?;
-        let start = value.len();
-        let read = ValueReader::new(
-            self.nodes,
-            self.components,
-            self.predicates,
-            component,
-            names,
-        )
-        .value(root.node, &mut checked, value);
-        match read {
-            Ok(()) if checked.is_empty() => Ok(()),
-            Ok(()) => {
-                value.truncate(start);
-                Err(ShapeError::BadShape(component))
-            }
-            Err(error) => {
-                value.truncate(start);
-                Err(error)
-            }
-        }
-    }
-
-    pub fn write_wire<L: NameLookup>(
-        &self,
-        component: ComponentType,
-        value: &[u8],
-        names: &L,
-        output: &mut Vec<u8>,
-    ) -> Result<(), ShapeError> {
-        let root = self.root(component)?;
-        if root.wire == WireRead::Copy {
-            output.extend_from_slice(value);
-            return Ok(());
-        }
-        let start = output.len();
-        let mut input = value;
-        let written = WireWriter::new(*self, component, names).value(root.node, &mut input, output);
-        match written {
-            Ok(()) if input.is_empty() => Ok(()),
-            Ok(()) => {
-                output.truncate(start);
-                Err(ShapeError::BadShape(component))
-            }
-            Err(error) => {
-                output.truncate(start);
-                Err(error)
-            }
-        }
     }
 
     pub(crate) fn root(&self, component: ComponentType) -> Result<&'t Root, ShapeError> {

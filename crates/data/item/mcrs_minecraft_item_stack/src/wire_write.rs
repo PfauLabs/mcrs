@@ -71,6 +71,7 @@ use crate::wire_marker::WIRE_DISPLAY_OVERRIDE;
 use crate::wire_marker::WIRE_HOLDER_SET_TAG;
 use crate::wire_marker::WIRE_INLINE_VALUE;
 use crate::wire_text::write_text;
+use mcrs_minecraft_item_shape as item_shape;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_shape::SHAPES;
@@ -158,9 +159,10 @@ fn write_entry_value<L: NameLookup>(
 ) -> Result<(), WireError> {
     match entry {
         PatchEntry::Value(value) => write_value(value, names, depth, output),
-        PatchEntry::UndecodedWire(value) => SHAPES
-            .write_wire(value.component(), value.bytes(), names, output)
-            .map_err(WireError::of_shape),
+        PatchEntry::UndecodedWire(value) => {
+            item_shape::write_wire(&SHAPES, value.component(), value.bytes(), names, output)
+                .map_err(WireError::of_shape)
+        }
         _ => Ok(()),
     }
 }

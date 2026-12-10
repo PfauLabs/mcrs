@@ -10,6 +10,7 @@ use mcrs_minecraft_item_component::PatchEntry;
 use mcrs_minecraft_item_component::UndecodedWireValue;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
+use mcrs_minecraft_item_shape as item_shape;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_shape::SHAPES;
@@ -149,15 +150,15 @@ fn the_walk_writes_the_recorded_saved_form_and_hash_of_each_shaped_sample() {
         for sample in samples {
             let wire = unhex(&sample.wire);
             let mut value = Vec::new();
-            SHAPES
-                .read_wire(
-                    component,
-                    &mut wire.as_slice(),
-                    VALUE_LEVEL,
-                    names(),
-                    &mut value,
-                )
-                .unwrap_or_else(|error| panic!("{name} {}: {error:?}", sample.wire));
+            item_shape::read_wire(
+                &SHAPES,
+                component,
+                &mut wire.as_slice(),
+                VALUE_LEVEL,
+                names(),
+                &mut value,
+            )
+            .unwrap_or_else(|error| panic!("{name} {}: {error:?}", sample.wire));
             let Some(saved) = Saved::new(SHAPES, component, &value, names()) else {
                 refused.push(name.as_str());
                 continue;
@@ -306,9 +307,15 @@ fn value_bytes(stack: &ItemTemplate, component: ComponentType) -> Vec<u8> {
         .collect();
     assert_eq!(head[2..], [1, 0, i32::from(component.0)]);
     let mut value = Vec::new();
-    SHAPES
-        .read_wire(component, &mut input, VALUE_LEVEL, names(), &mut value)
-        .expect("the shape reads the typed wire value");
+    item_shape::read_wire(
+        &SHAPES,
+        component,
+        &mut input,
+        VALUE_LEVEL,
+        names(),
+        &mut value,
+    )
+    .expect("the shape reads the typed wire value");
     assert!(input.is_empty());
     value
 }

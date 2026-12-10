@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::{
     Equality, Field, FieldDefault, NameLookup, NameTable, NoNames, NodeId, OutOfRange, Root,
-    SHAPES, Shape, ShapeError, ShapeTable, WireRead,
+    SHAPES, Shape, ShapeError, ShapeTable, WireRead, read_wire, write_wire,
 };
 use mcrs_minecraft_item_stack_fixtures::{report_names, same, unhex};
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
@@ -28,7 +28,8 @@ struct Sample {
 fn read(kind: &str, wire: &[u8]) -> Result<Vec<u8>, ShapeError> {
     let mut value = Vec::new();
     let names = report_names().unwrap();
-    SHAPES.read_wire(
+    read_wire(
+        &SHAPES,
         component(kind),
         &mut &wire[..],
         VALUE_LEVEL,
@@ -40,7 +41,13 @@ fn read(kind: &str, wire: &[u8]) -> Result<Vec<u8>, ShapeError> {
 
 fn write(kind: &str, value: &[u8]) -> Result<Vec<u8>, ShapeError> {
     let mut wire = Vec::new();
-    SHAPES.write_wire(component(kind), value, report_names().unwrap(), &mut wire)?;
+    write_wire(
+        &SHAPES,
+        component(kind),
+        value,
+        report_names().unwrap(),
+        &mut wire,
+    )?;
     Ok(wire)
 }
 
@@ -293,7 +300,8 @@ fn the_wire_read_gives_the_value_form_of_each_rule() {
         let table = ShapeTable::new(case.nodes, &HAND_ROOT, &[]);
         let wire = unhex(case.wire).unwrap();
         let mut value = Vec::new();
-        let read = table.read_wire(
+        let read = read_wire(
+            &table,
             ComponentType(0),
             &mut &wire[..],
             VALUE_LEVEL,
@@ -301,8 +309,8 @@ fn the_wire_read_gives_the_value_form_of_each_rule() {
             &mut value,
         );
         let mut written = Vec::new();
-        let write =
-            read.and_then(|()| table.write_wire(ComponentType(0), &value, &NoNames, &mut written));
+        let write = read
+            .and_then(|()| write_wire(&table, ComponentType(0), &value, &NoNames, &mut written));
         if write.is_err()
             || value != unhex(case.value).unwrap()
             || written != unhex(case.written).unwrap()
@@ -333,9 +341,15 @@ fn the_wire_read_into_a_buffer_with_capacity_allocates_nothing() {
 
     let before = allocations();
     for (kind, wire) in &wires {
-        SHAPES
-            .read_wire(*kind, &mut &wire[..], VALUE_LEVEL, names, &mut value)
-            .unwrap();
+        read_wire(
+            &SHAPES,
+            *kind,
+            &mut &wire[..],
+            VALUE_LEVEL,
+            names,
+            &mut value,
+        )
+        .unwrap();
     }
 
     assert_eq!(allocations() - before, 0);

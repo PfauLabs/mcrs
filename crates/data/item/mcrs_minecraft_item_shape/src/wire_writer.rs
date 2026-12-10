@@ -14,6 +14,7 @@ use crate::shape::Number;
 use crate::shape::Roots;
 use crate::shape::Shape;
 use crate::shape::Tag;
+use crate::shape::WireRead;
 use crate::shape_error::ShapeError;
 use crate::shape_table::ShapeTable;
 use crate::tape;
@@ -21,6 +22,34 @@ use crate::tape::TextTape;
 use crate::value_ref::ValueSplit;
 use crate::value_ref::read_var_int;
 use crate::value_ref::split_nbt;
+
+pub fn write_wire<L: NameLookup>(
+    table: &ShapeTable<'_>,
+    component: ComponentType,
+    value: &[u8],
+    names: &L,
+    output: &mut Vec<u8>,
+) -> Result<(), ShapeError> {
+    let root = table.root(component)?;
+    if root.wire == WireRead::Copy {
+        output.extend_from_slice(value);
+        return Ok(());
+    }
+    let start = output.len();
+    let mut input = value;
+    let written = WireWriter::new(*table, component, names).value(root.node, &mut input, output);
+    match written {
+        Ok(()) if input.is_empty() => Ok(()),
+        Ok(()) => {
+            output.truncate(start);
+            Err(ShapeError::BadShape(component))
+        }
+        Err(error) => {
+            output.truncate(start);
+            Err(error)
+        }
+    }
+}
 
 const HORIZONTAL_MIN: i32 = -33_554_432;
 const HORIZONTAL_MAX: i32 = 33_554_431;

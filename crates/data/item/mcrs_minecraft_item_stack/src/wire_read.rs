@@ -123,6 +123,7 @@ use crate::wire_marker::WIRE_DISPLAY_OVERRIDE;
 use crate::wire_marker::WIRE_HOLDER_SET_TAG;
 use crate::wire_marker::WIRE_INLINE_VALUE;
 use crate::wire_text::read_text;
+use mcrs_minecraft_item_shape as item_shape;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_shape::SHAPES;
@@ -217,9 +218,15 @@ fn read_shaped_value<L: NameLookup>(
     depth: u32,
 ) -> Result<PatchEntry, WireError> {
     let mut value = Vec::new();
-    SHAPES
-        .read_wire(component, input, depth.saturating_add(2), names, &mut value)
-        .map_err(WireError::of_shape)?;
+    item_shape::read_wire(
+        &SHAPES,
+        component,
+        input,
+        depth.saturating_add(2),
+        names,
+        &mut value,
+    )
+    .map_err(WireError::of_shape)?;
     Ok(PatchEntry::UndecodedWire(UndecodedWireValue::new(
         component, None, value,
     )))

@@ -3,6 +3,7 @@ use std::collections::BTreeMap;
 use mcrs_minecraft_item_shape::SHAPES;
 use mcrs_minecraft_item_shape::Saved;
 use mcrs_minecraft_item_shape::SavedSeed;
+use mcrs_minecraft_item_shape::read_wire;
 use mcrs_minecraft_item_stack_fixtures::{report_names, same, unhex};
 use mcrs_minecraft_nbt::BinaryReadGuard;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
@@ -52,15 +53,15 @@ fn from_nbt(kind: &str, nbt: &str) -> Option<Result<Vec<u8>, String>> {
 fn wire_read(kind: &str, wire: &str) -> Vec<u8> {
     let wire = unhex(wire).expect("the sample is hex");
     let mut value = Vec::new();
-    SHAPES
-        .read_wire(
-            component(kind),
-            &mut &wire[..],
-            VALUE_LEVEL,
-            report_names().unwrap(),
-            &mut value,
-        )
-        .expect("the wire read takes each sample");
+    read_wire(
+        &SHAPES,
+        component(kind),
+        &mut &wire[..],
+        VALUE_LEVEL,
+        report_names().unwrap(),
+        &mut value,
+    )
+    .expect("the wire read takes each sample");
     value
 }
 

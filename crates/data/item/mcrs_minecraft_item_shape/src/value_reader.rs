@@ -16,7 +16,6 @@ use crate::shape::FieldDefault;
 use crate::shape::Held;
 use crate::shape::NodeId;
 use crate::shape::OutOfRange;
-use crate::shape::Root;
 use crate::shape::Roots;
 use crate::shape::Shape;
 use crate::shape::Tag;
@@ -30,10 +29,36 @@ use crate::value_ref::split_nbt;
 
 const BYTE_MAX: i32 = 255;
 
+pub fn read_wire<L: NameLookup>(
+    table: &ShapeTable<'_>,
+    component: ComponentType,
+    input: &mut &[u8],
+    value_level: u32,
+    names: &L,
+    value: &mut Vec<u8>,
+) -> Result<(), ShapeError> {
+    let mut checked = table.check(component, input, value_level)?;
+    let root = table.root(component)?;
+    value
+        .try_reserve(checked.len())
+        .map_err(|_| ShapeError::Malformed)?;
+    let start = value.len();
+    let read = ValueReader::new(*table, component, names).value(root.node, &mut checked, value);
+    match read {
+        Ok(()) if checked.is_empty() => Ok(()),
+        Ok(()) => {
+            value.truncate(start);
+            Err(ShapeError::BadShape(component))
+        }
+        Err(error) => {
+            value.truncate(start);
+            Err(error)
+        }
+    }
+}
+
 pub(crate) struct ValueReader<'t, L> {
-    nodes: &'t [Shape],
-    components: &'t [Root],
-    predicates: &'t [NodeId],
+    table: ShapeTable<'t>,
     component: ComponentType,
     names: &'t L,
 }
@@ -47,17 +72,9 @@ impl<L> Clone for ValueReader<'_, L> {
 impl<L> Copy for ValueReader<'_, L> {}
 
 impl<'t, L: NameLookup> ValueReader<'t, L> {
-    pub(crate) fn new(
-        nodes: &'t [Shape],
-        components: &'t [Root],
-        predicates: &'t [NodeId],
-        component: ComponentType,
-        names: &'t L,
-    ) -> Self {
+    fn new(table: ShapeTable<'t>, component: ComponentType, names: &'t L) -> Self {
         Self {
-            nodes,
-            components,
-            predicates,
+            table,
             component,
             names,
         }
@@ -72,19 +89,16 @@ impl<'t, L: NameLookup> ValueReader<'t, L> {
     }
 
     fn splitter(self) -> ValueSplit<'t> {
-        ValueSplit::new(
-            ShapeTable::new(self.nodes, self.components, self.predicates),
-            self.component,
-        )
+        ValueSplit::new(self.table, self.component)
     }
 
-    pub(crate) fn value(
+    fn value(
         self,
         node: NodeId,
         input: &mut &[u8],
         output: &mut Vec<u8>,
     ) -> Result<(), ShapeError> {
-        let shape = self.nodes.get(usize::from(node.0)).ok_or(self.bad())?;
+        let shape = self.table.node(node).ok_or(self.bad())?;
         match shape {
             Shape::Optional(item) => self.optional(*item, input, output),
             Shape::EntryOrInline {
@@ -305,7 +319,7 @@ impl<'t, L: NameLookup> ValueReader<'t, L> {
             return Ok(());
         }
         output.truncate(start);
-        match (field.default, self.nodes.get(usize::from(field.shape.0))) {
+        match (field.default, self.table.node(field.shape)) {
             (FieldDefault::Absent, Some(Shape::Optional(_))) => {
                 output.push(0);
                 Ok(())
@@ -451,10 +465,10 @@ impl<'t, L: NameLookup> ValueReader<'t, L> {
             .map(ComponentType)
             .ok_or(ShapeError::UnknownComponentType(raw))?;
         let root = self
-            .components
-            .get(usize::from(component.0))
+            .table
+            .component_root(component)
             .ok_or(ShapeError::UnknownComponentType(raw))?;
-        self.of(component).value(root.node, input, output)
+        self.of(component).value(root, input, output)
     }
 
     fn entry_set(
@@ -572,13 +586,7 @@ impl<'t, L: NameLookup> ValueReader<'t, L> {
         output: &mut Vec<u8>,
     ) -> Result<(), ShapeError> {
         let mut tag = split_nbt(input, self.bad())?;
-        let seed = SavedSeed::of_node(
-            ShapeTable::new(self.nodes, self.components, self.predicates),
-            self.component,
-            self.names,
-            item,
-            output,
-        );
+        let seed = SavedSeed::of_node(self.table, self.component, self.names, item, output);
         let read = mcrs_minecraft_nbt::without_nbt_budget(|| {
             mcrs_minecraft_nbt_serde::read_wire(&mut tag, |deserializer| {
                 Ok(seed.deserialize(deserializer))
