@@ -22,9 +22,8 @@ use mcrs_minecraft_gui_screen::EscapeRule;
 use mcrs_minecraft_gui_screen::ScreenEntry;
 use mcrs_minecraft_gui_screen::ScreenReplace;
 
-use crate::message_screen::{MessageLayer, PreparesWorldCreation};
-use crate::world_screen::WorldScreen;
 use mcrs_minecraft_gui_scene::WHITE;
+use mcrs_minecraft_gui_session::{MessageLayer, PreparesWorldCreation, WorldScreen};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum CreateWorldParent {

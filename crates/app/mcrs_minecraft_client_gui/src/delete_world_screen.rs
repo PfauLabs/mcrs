@@ -8,13 +8,13 @@ use mcrs_minecraft_gui_layout::{
 };
 use mcrs_minecraft_widget_kernel::WidgetId;
 
-use crate::world_screen::WorldScreen;
 use mcrs_minecraft_font::{ClientLanguage, Font, Span, Wrap, wrap};
 use mcrs_minecraft_gui_menu::WidgetScreen;
 use mcrs_minecraft_gui_menu_draw::MenuLayer;
 use mcrs_minecraft_gui_scene::WHITE;
 use mcrs_minecraft_gui_screen::EscapeRule;
 use mcrs_minecraft_gui_screen::ScreenEntry;
+use mcrs_minecraft_gui_session::WorldScreen;
 
 const TITLE: WidgetId = WidgetId(0);
 const MESSAGE: WidgetId = WidgetId(1);

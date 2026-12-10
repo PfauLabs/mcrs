@@ -9,13 +9,13 @@ use mcrs_minecraft_gui_layout::{
 use mcrs_minecraft_save::WorldSummary;
 use mcrs_minecraft_widget_kernel::{SelectionList, WidgetId};
 
-use crate::world_screen::WorldScreen;
 use mcrs_minecraft_font::{ClientLanguage, Font, Span};
 use mcrs_minecraft_gui_menu::WidgetHint;
 use mcrs_minecraft_gui_menu_draw::MenuLayer;
 use mcrs_minecraft_gui_screen::EscapeRule;
 use mcrs_minecraft_gui_screen::ScreenEntry;
 use mcrs_minecraft_gui_screen::ScreenReplace;
+use mcrs_minecraft_gui_session::WorldScreen;
 
 pub(crate) const TITLE: WidgetId = WidgetId(0);
 pub(crate) const SEARCH: WidgetId = WidgetId(1);

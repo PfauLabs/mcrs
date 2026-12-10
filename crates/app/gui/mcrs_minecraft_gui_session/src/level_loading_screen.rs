@@ -27,7 +27,7 @@ const TEXT_ABOVE_CENTRE: i32 = 50;
     HidesHud,
     EscapeRule = EscapeRule::Refuse
 )]
-pub(crate) struct LevelLoadingScreen;
+pub struct LevelLoadingScreen;
 
 pub(crate) fn level_loading_screen(
     screen: GuiExtent,

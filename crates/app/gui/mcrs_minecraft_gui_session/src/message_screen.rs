@@ -31,7 +31,7 @@ const OUTLINE: u32 = 0xFFA0_A0A0;
 pub struct MessageLayer;
 
 #[derive(Component, Debug, Clone, Copy, Default)]
-pub(crate) struct PreparesWorldCreation;
+pub struct PreparesWorldCreation;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ScreenMessage {
@@ -47,9 +47,9 @@ pub enum ScreenMessage {
     Backdrop = Backdrop::PanoramaOverWorld,
     MenuLayer
 )]
-pub(crate) struct MessageScreen(pub(crate) ScreenMessage);
+pub struct MessageScreen(pub ScreenMessage);
 
-pub(crate) fn spawn_message_screen(mut commands: Commands, message: ScreenMessage) {
+pub fn spawn_message_screen(mut commands: Commands, message: ScreenMessage) {
     commands.spawn((MessageScreen(message), children![MessageLayer]));
 }
 

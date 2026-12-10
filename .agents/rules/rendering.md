@@ -33,6 +33,7 @@ paths:
   - "crates/app/gui/mcrs_minecraft_gui_container/**"
   - "crates/app/gui/mcrs_minecraft_gui_creative/**"
   - "crates/app/gui/mcrs_minecraft_gui_options/**"
+  - "crates/app/gui/mcrs_minecraft_gui_session/**"
   - "crates/base/math/mcrs_molang_gpu/**"
 ---
 

@@ -1,31 +1,24 @@
-use bevy::input::InputSystems;
 use bevy::prelude::*;
 use mcrs_minecraft_client_local_world::{
-    CreateWorld, DeleteWorld, LocalServerStopped, OpenLocalWorld, PlayWorld, ReadWorldList,
-    WorldList, WorldStoreFailed, WorldTypes,
+    CreateWorld, DeleteWorld, OpenLocalWorld, PlayWorld, ReadWorldList, WorldList,
+    WorldStoreFailed, WorldTypes,
 };
 use mcrs_minecraft_client_options::ClientOptions;
-use mcrs_minecraft_network::client::{ConnectionEnded, LeaveRequest};
+use mcrs_minecraft_network::client::LeaveRequest;
 use time::UtcOffset;
 
 use crate::create_world_screen::{CreateWorldScreen, NewWorldForm};
 use crate::delete_world_screen::DeleteWorldScreen;
 use crate::follow_create_world::follow_create_world;
+use crate::follow_create_world::show_failed_start;
 use crate::follow_delete_world::follow_delete_world;
 use crate::follow_list_answer::follow_list_answer;
 use crate::follow_select_world::follow_select_world;
 use crate::follow_world_list_error::follow_world_list_error;
 use crate::lay_out_create_world::lay_out_create_world;
 use crate::lay_out_select_world::lay_out_select_world;
-use crate::message_screen::{MessageLayer, MessageScreen};
 use crate::pause_plugin::PausePlugin;
 use crate::select_world_screen::{SelectWorldScreen, open_world_list};
-use crate::session_screens::{DisconnectReason, follow_session, show_failed_start};
-use crate::session_screens_plugin::SessionScreensPlugin;
-use crate::show_title_screen::show_title_screen;
-use crate::title_draw::TitleLayer;
-use crate::title_plugin::TitlePlugin;
-use crate::title_screen::{SingleplayerEntry, TitleScreen};
 use crate::world_entry::LocalOffset;
 use crate::world_list_error_screen::WorldListErrorScreen;
 use crate::world_rows::{PreselectedWorld, project_world_rows};
@@ -36,16 +29,17 @@ use mcrs_minecraft_gui_menu::MenuEvent;
 use mcrs_minecraft_gui_menu::MenuInputSystems;
 use mcrs_minecraft_gui_menu::lay_out_widget_screen;
 use mcrs_minecraft_gui_menu::{lays_out, spawned_without_menu};
-use mcrs_minecraft_gui_menu_draw::MenuDrawSystems;
 use mcrs_minecraft_gui_options::OptionsPlugin;
 use mcrs_minecraft_gui_scene::GuiPhase;
 use mcrs_minecraft_gui_scene::GuiPointerSystems;
 use mcrs_minecraft_gui_scene::GuiSize;
-use mcrs_minecraft_gui_scene::layer_stale;
-use mcrs_minecraft_gui_screen::ScreenStack;
 use mcrs_minecraft_gui_screen::TopScreen;
 use mcrs_minecraft_gui_screen::WorldShown;
 use mcrs_minecraft_gui_screen::despawn_without_entry;
+use mcrs_minecraft_gui_session::{
+    MessageScreen, SessionScreensPlugin, SessionSystems, SingleplayerEntry, TitlePlugin,
+    show_title_screen,
+};
 
 pub struct MenuScreensPlugin {
     pub preselected_world: Option<String>,
@@ -60,11 +54,7 @@ impl Plugin for MenuScreensPlugin {
             .init_resource::<WorldList>()
             .init_resource::<WorldTypes>()
             .init_resource::<NewWorldForm>()
-            .init_resource::<mcrs_minecraft_gui_screen::GuiFade>()
-            .init_resource::<DisconnectReason>()
             .add_message::<OpenLocalWorld>()
-            .add_message::<LocalServerStopped>()
-            .add_message::<ConnectionEnded>()
             .add_message::<LeaveRequest>()
             .add_message::<ReadWorldList>()
             .add_message::<PlayWorld>()
@@ -80,13 +70,11 @@ impl Plugin for MenuScreensPlugin {
             .add_observer(despawn_without_entry::<SelectWorldScreen>)
             .add_observer(despawn_without_entry::<CreateWorldScreen>)
             .add_observer(despawn_without_entry::<DeleteWorldScreen>)
-            .add_observer(despawn_without_entry::<WorldListErrorScreen>)
-            .add_observer(despawn_without_entry::<MessageScreen>);
+            .add_observer(despawn_without_entry::<WorldListErrorScreen>);
         if self.singleplayer {
             app.insert_resource(SingleplayerEntry(open_world_list));
         }
         add_world_screens(app);
-        add_screen_draws(app);
     }
 }
 
@@ -108,17 +96,10 @@ fn add_world_screens(app: &mut App) {
     app.add_systems(
         PreUpdate,
         (
-            follow_session
-                .run_if(
-                    (|stack: Res<ScreenStack>| !stack.is_empty())
-                        .or_else(on_message::<ConnectionEnded>)
-                        .or_else(on_message::<LocalServerStopped>),
-                )
-                .after(InputSystems)
-                .before(MenuInputSystems),
             follow_list_answer
                 .run_if(any_match_filter::<(With<SelectWorldScreen>, With<TopScreen>)>)
-                .after(follow_session)
+                .after(SessionSystems)
+                .before(lay_out_widget_screen::<MessageScreen>)
                 .before(MenuInputSystems),
             (
                 lay_out_select_world.run_if(lays_out_world_form::<SelectWorldScreen>()),
@@ -126,10 +107,9 @@ fn add_world_screens(app: &mut App) {
                 lay_out_widget_screen::<DeleteWorldScreen>.run_if(lays_out::<DeleteWorldScreen>()),
                 lay_out_widget_screen::<WorldListErrorScreen>
                     .run_if(lays_out::<WorldListErrorScreen>()),
-                lay_out_widget_screen::<MessageScreen>.run_if(lays_out::<MessageScreen>()),
             )
                 .after(GuiPointerSystems)
-                .after(follow_session)
+                .after(SessionSystems)
                 .after(follow_list_answer)
                 .before(MenuInputSystems),
             (
@@ -166,35 +146,8 @@ fn add_world_screens(app: &mut App) {
                 .run_if(spawned_without_menu::<DeleteWorldScreen>()),
             lay_out_widget_screen::<WorldListErrorScreen>
                 .run_if(spawned_without_menu::<WorldListErrorScreen>()),
-            lay_out_widget_screen::<MessageScreen>.run_if(spawned_without_menu::<MessageScreen>()),
         )
             .before(GuiPhase::Draw),
-    );
-}
-
-fn add_screen_draws(app: &mut App) {
-    app.add_systems(
-        PostUpdate,
-        (
-            (
-                crate::message_screen::draw.run_if(
-                    layer_stale::<MessageLayer>()
-                        .or_else(resource_changed::<ScreenStack>)
-                        .or_else(resource_exists_and_changed::<WorldTypes>)
-                        .or_else(resource_exists_and_changed::<ClientLanguage>),
-                ),
-                crate::title_draw::draw.run_if(layer_stale::<TitleLayer>()),
-            )
-                .chain()
-                .after(MenuDrawSystems)
-                .in_set(GuiPhase::Draw),
-            crate::title_draw::project_title_fade
-                .in_set(GuiPhase::Draw)
-                .run_if(
-                    any_match_filter::<(With<TitleScreen>, With<TopScreen>, With<Menu>)>
-                        .or_else(resource_changed::<ScreenStack>),
-                ),
-        ),
     );
 }
 
@@ -219,7 +172,6 @@ mod tests {
             Stacked, caption, click, game_app, grab_mode, insert_gui_assets, shown_menu, stacked,
             tap_escape,
         };
-        use crate::message_screen::ScreenMessage;
         use crate::pause_screen::pause_screen;
         use mcrs_minecraft_game_mode::GameMode;
         use mcrs_minecraft_gui_hud::GameModeSwitcher;
@@ -232,6 +184,8 @@ mod tests {
         use mcrs_minecraft_gui_scene::GuiPointer;
         use mcrs_minecraft_gui_scene::GuiSize;
         use mcrs_minecraft_gui_screen::GuiScreenPlugin;
+        use mcrs_minecraft_gui_screen::ScreenStack;
+        use mcrs_minecraft_gui_session::{MessageLayer, ScreenMessage};
 
         #[test]
         fn escape_opens_the_pause_screen_and_back_to_game_takes_the_mouse_again() {

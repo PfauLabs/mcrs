@@ -29,7 +29,7 @@ const BUTTON_WIDTH: i32 = 200;
     MenuLayer,
     EscapeRule = EscapeRule::Refuse
 )]
-pub(crate) struct DisconnectedScreen;
+pub struct DisconnectedScreen;
 
 pub(crate) fn disconnected_screen(
     screen: GuiExtent,

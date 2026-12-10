@@ -14,11 +14,11 @@ use bevy::math::UVec2;
 use mcrs_minecraft_client_dev::Guard;
 #[cfg(feature = "dev")]
 use mcrs_minecraft_client_dev::{DevKnobs, Flight};
-use mcrs_minecraft_client_gui::open_start_options::StartOptions;
 use mcrs_minecraft_client_options::{ClientOptions, VIEW_DISTANCE_DEFAULT, VIEW_DISTANCE_RANGE};
 use mcrs_minecraft_client_terrain::cave::CaveCull;
 use mcrs_minecraft_gui_scene::GuiConfig;
 use mcrs_minecraft_gui_scene::GuiScenePlugin;
+use mcrs_minecraft_gui_session::StartOptions;
 #[cfg(all(feature = "dev", feature = "singleplayer", not(target_family = "wasm")))]
 use mcrs_minecraft_menu_key::menu_keys::MenuType;
 #[cfg(feature = "dev")]

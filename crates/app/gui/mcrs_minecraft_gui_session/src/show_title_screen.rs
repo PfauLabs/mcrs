@@ -5,7 +5,7 @@ use mcrs_minecraft_gui_screen::ScreenStack;
 use crate::title_draw::TitleLayer;
 use crate::title_screen::TitleScreen;
 
-pub(crate) fn show_title_screen(
+pub fn show_title_screen(
     stack: Res<ScreenStack>,
     players: Query<(), With<Player>>,
     titles: Query<(), With<TitleScreen>>,
@@ -24,6 +24,6 @@ pub(crate) fn show_title_screen(
     spawn_title_screen(commands, title);
 }
 
-pub(crate) fn spawn_title_screen(mut commands: Commands, title: TitleScreen) {
+pub fn spawn_title_screen(mut commands: Commands, title: TitleScreen) {
     commands.spawn((title, children![TitleLayer]));
 }

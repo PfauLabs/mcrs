@@ -1,12 +1,9 @@
 use bevy::prelude::*;
 use mcrs_minecraft_client_widget::{IconForm, TooltipDelay, Widget, WidgetKind};
 use mcrs_minecraft_core::VERSION;
-use mcrs_minecraft_gui_geometry::{BUTTON_HEIGHT, GuiExtent, GuiRect};
-use mcrs_minecraft_widget_kernel::WidgetId;
-
-use crate::title_screen_state::TitleScreenState;
 use mcrs_minecraft_font::{ClientLanguage, Font, Span};
 use mcrs_minecraft_gui_atlas::GuiSpriteId;
+use mcrs_minecraft_gui_geometry::{BUTTON_HEIGHT, GuiExtent, GuiRect};
 use mcrs_minecraft_gui_menu::{WidgetIcon, WidgetTooltip};
 use mcrs_minecraft_gui_menu_draw::MenuLayer;
 use mcrs_minecraft_gui_scene::WHITE;
@@ -14,11 +11,12 @@ use mcrs_minecraft_gui_screen::Backdrop;
 use mcrs_minecraft_gui_screen::EscapeRule;
 use mcrs_minecraft_gui_screen::ScreenEntry;
 use mcrs_minecraft_gui_screen::WorldPause;
+use mcrs_minecraft_widget_kernel::WidgetId;
 
-pub(crate) const SINGLEPLAYER: WidgetId = WidgetId(0);
-pub(crate) const ACCESSIBILITY: WidgetId = WidgetId(1);
-pub(crate) const OPTIONS: WidgetId = WidgetId(2);
-pub(crate) const QUIT: WidgetId = WidgetId(3);
+pub const SINGLEPLAYER: WidgetId = WidgetId(0);
+pub const ACCESSIBILITY: WidgetId = WidgetId(1);
+pub const OPTIONS: WidgetId = WidgetId(2);
+pub const QUIT: WidgetId = WidgetId(3);
 
 const ROW: i32 = 24;
 const FULL_WIDTH: i32 = 200;
@@ -52,7 +50,7 @@ const NOTICE: [&[&str]; 2] = [
 ];
 
 #[derive(Resource, Clone, Copy)]
-pub(crate) struct SingleplayerEntry(pub(crate) fn(Commands));
+pub struct SingleplayerEntry(pub fn(Commands));
 
 #[derive(Component, Debug, Clone, Copy, Default, PartialEq, Eq)]
 #[require(
@@ -62,7 +60,7 @@ pub(crate) struct SingleplayerEntry(pub(crate) fn(Commands));
     WorldPause = WorldPause::Pause,
     EscapeRule = EscapeRule::Refuse
 )]
-pub(crate) struct TitleScreen {
+pub struct TitleScreen {
     state: TitleScreenState,
     focus: Option<WidgetId>,
 }
@@ -79,7 +77,7 @@ impl TitleScreen {
     };
 
     #[must_use]
-    pub(crate) const fn focused(focus: WidgetId) -> Self {
+    pub const fn focused(focus: WidgetId) -> Self {
         Self {
             focus: Some(focus),
             ..Self::AGAIN
@@ -196,6 +194,40 @@ pub(crate) fn notice_lines(screen: GuiExtent, font: &Font) -> Vec<TitleText> {
             TitleText { text: line, at }
         })
         .collect()
+}
+
+const FADE_DELAY_MS: u64 = 1000;
+const FADE_MS: u64 = 1000;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum TitleScreenState {
+    #[default]
+    Waiting,
+    FadingSince(u64),
+    Shown,
+}
+
+impl TitleScreenState {
+    #[must_use]
+    pub(crate) fn at(self, now_ms: u64) -> Self {
+        match self {
+            Self::Waiting => Self::FadingSince(now_ms),
+            Self::FadingSince(start) if now_ms.saturating_sub(start) > FADE_DELAY_MS + FADE_MS => {
+                Self::Shown
+            }
+            Self::FadingSince(_) | Self::Shown => self,
+        }
+    }
+
+    #[must_use]
+    pub(crate) fn alpha(self, now_ms: u64) -> u32 {
+        let Self::FadingSince(start) = self else {
+            return 255;
+        };
+        let elapsed = now_ms.saturating_sub(start);
+        let shown = elapsed.saturating_sub(FADE_DELAY_MS).min(FADE_MS);
+        u32::try_from((shown * 255).div_ceil(FADE_MS)).unwrap_or(255)
+    }
 }
 
 #[cfg(test)]

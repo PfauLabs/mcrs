@@ -7,7 +7,7 @@ use bevy::window::{CursorOptions, PrimaryWindow};
 use mcrs_minecraft_client_column_cache::CameraSectionReady;
 use mcrs_minecraft_client_local_world::{
     LocalServer, LocalServerError, LocalServerPhase, LocalServerStopped, LocalWorldOrigin,
-    WorldStoreError, WorldStoreFailed,
+    WorldStoreError,
 };
 use mcrs_minecraft_client_session::{JoinedGame, LevelChunksLoadStarted};
 use mcrs_minecraft_client_widget::Widget;
@@ -28,11 +28,14 @@ use mcrs_minecraft_gui_screen::{ScreenEntry, ScreenStack, TopScreen};
 const LOADING_TIMEOUT: Duration = Duration::from_secs(30);
 const CREATED_WORLD_DELAY: Duration = Duration::from_millis(500);
 
+#[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct SessionSystems;
+
 #[derive(Resource, Default)]
-pub(crate) struct DisconnectReason(pub(crate) Option<Reason>);
+pub struct DisconnectReason(pub Option<Reason>);
 
 #[derive(Clone, Debug)]
-pub(crate) enum Reason {
+pub enum Reason {
     Connection(ConnectionEnd),
     LocalServer(LocalServerError),
     WorldStore(WorldStoreError),
@@ -282,21 +285,6 @@ fn level_loading_closes(session: &SessionState, loading: &mut LoadingTimes) -> b
     now.saturating_sub(ready_at) >= delay
 }
 
-pub(crate) fn show_failed_start(
-    mut failures: MessageReader<WorldStoreFailed>,
-    mut reason: ResMut<DisconnectReason>,
-    mut commands: Commands,
-) {
-    let failed = failures.read().find_map(|failure| match failure {
-        WorldStoreFailed::Create(error) | WorldStoreFailed::Play { error, .. } => Some(*error),
-        WorldStoreFailed::Delete { .. } => None,
-    });
-    if let Some(error) = failed {
-        reason.0 = Some(Reason::WorldStore(error));
-        commands.spawn(DisconnectedScreen);
-    }
-}
-
 impl WidgetScreen for DisconnectedScreen {
     type Source = Res<'static, DisconnectReason>;
 
@@ -331,11 +319,10 @@ mod tests {
         use super::super::*;
         use crate::disconnected_screen::{self, disconnected_screen};
         use crate::level_loading_screen::level_loading_screen;
-        use crate::menu_test_app::{
-            Stacked, advance, caption, click, game_app, grab_mode, stacked, tap_escape, top,
-        };
         use crate::message_screen;
+        use crate::session_test_app::{Stacked, session_app, stacked, top};
         use mcrs_minecraft_font::Span;
+        use mcrs_minecraft_gui_primitives::gui_test_app::{advance, caption, click, grab_mode};
         use mcrs_minecraft_gui_primitives::gui_test_assets::GUI;
         use mcrs_minecraft_gui_primitives::gui_test_assets::corpus_font;
         use mcrs_minecraft_gui_primitives::gui_test_assets::corpus_language;
@@ -371,7 +358,7 @@ mod tests {
 
         #[test]
         fn the_screens_follow_the_session_into_a_world_and_out_of_it() {
-            let mut app = game_app();
+            let mut app = session_app();
             let player = app
                 .world_mut()
                 .query_filtered::<Entity, With<Player>>()
@@ -474,7 +461,7 @@ mod tests {
 
         #[test]
         fn a_local_server_that_stops_during_play_leaves_the_end_of_the_connection_to_decide() {
-            let mut app = game_app();
+            let mut app = session_app();
             let session = join(&mut app);
             app.world_mut()
                 .write_message(LocalServerStopped(Err(LocalServerError::Panicked)));
@@ -495,11 +482,12 @@ mod tests {
 
         #[test]
         fn leaving_a_remote_world_closes_its_screens_and_shows_the_title() {
-            let mut app = game_app();
+            let mut app = session_app();
             let session = join(&mut app);
             app.update();
-            tap_escape(&mut app);
-            assert_eq!(stacked(&app), [Stacked::Pause]);
+            app.world_mut().spawn(ScreenEntry::default());
+            app.update();
+            assert_eq!(stacked(&app), [Stacked::Other]);
             end(&mut app, session, ConnectionEnd::Left);
             app.update();
             assert_eq!(stacked(&app), [Stacked::Title]);

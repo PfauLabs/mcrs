@@ -1,18 +1,18 @@
 use bevy::prelude::*;
 use bevy::time::Real;
-use mcrs_minecraft_client_local_world::{CreateWorld, ReadWorldList, WorldTypes};
+use mcrs_minecraft_client_local_world::{CreateWorld, ReadWorldList, WorldStoreFailed, WorldTypes};
 use mcrs_minecraft_widget_kernel::WidgetEvent;
 
 use crate::create_world_screen::{
     self, CreateWorldParent, CreateWorldScreen, NewWorldForm, edit_text, show_tab,
 };
-use crate::disconnected_screen::DisconnectedScreen;
-use crate::message_screen::{ScreenMessage, spawn_message_screen};
-use crate::session_screens::{DisconnectReason, Reason};
 use mcrs_minecraft_gui_menu::Menu;
 use mcrs_minecraft_gui_menu::MenuEvent;
 use mcrs_minecraft_gui_menu::MenuEventKind;
 use mcrs_minecraft_gui_screen::TopScreen;
+use mcrs_minecraft_gui_session::{
+    DisconnectReason, DisconnectedScreen, Reason, ScreenMessage, spawn_message_screen,
+};
 #[cfg_attr(
     mcrs_lint,
     expect(
@@ -95,6 +95,21 @@ pub(crate) fn follow_create_world(
     form.set_if_neq(next);
 }
 
+pub(crate) fn show_failed_start(
+    mut failures: MessageReader<WorldStoreFailed>,
+    mut reason: ResMut<DisconnectReason>,
+    mut commands: Commands,
+) {
+    let failed = failures.read().find_map(|failure| match failure {
+        WorldStoreFailed::Create(error) | WorldStoreFailed::Play { error, .. } => Some(*error),
+        WorldStoreFailed::Delete { .. } => None,
+    });
+    if let Some(error) = failed {
+        reason.0 = Some(Reason::WorldStore(error));
+        commands.spawn(DisconnectedScreen);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     mod jar {
@@ -104,8 +119,9 @@ mod tests {
         use mcrs_minecraft_resource::ResourceLocationBuf;
         use mcrs_minecraft_save::{NewWorld, NewWorldMode};
 
+        use mcrs_minecraft_widget_kernel::WidgetId;
+
         use super::super::*;
-        use crate::disconnected_screen;
         use crate::menu_test_app::{
             Stacked, caption, click, drained, read_like_the_store, stacked, tap_escape, title_app,
             top, type_text, world, world_types,
@@ -185,7 +201,7 @@ mod tests {
             app.update();
             app.update();
             assert_eq!(
-                (stacked(&app), caption(&app, disconnected_screen::TITLE)),
+                (stacked(&app), caption(&app, WidgetId(0))),
                 (
                     vec![Stacked::Disconnected],
                     "Failed to access world".to_owned()

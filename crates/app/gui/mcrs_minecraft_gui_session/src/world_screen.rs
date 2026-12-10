@@ -1,7 +1,7 @@
 use bevy::prelude::*;
 
 #[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum WorldScreen {
+pub enum WorldScreen {
     List,
     Dialog,
 }

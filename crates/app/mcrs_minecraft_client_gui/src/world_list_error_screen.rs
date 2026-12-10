@@ -5,7 +5,6 @@ use mcrs_minecraft_gui_geometry::{BUTTON_HEIGHT, GuiExtent, GuiRect, LINE_HEIGHT
 use mcrs_minecraft_gui_layout::text_lines_extent;
 use mcrs_minecraft_widget_kernel::WidgetId;
 
-use crate::world_screen::WorldScreen;
 use mcrs_minecraft_font::{ClientLanguage, Font, Span, Wrap, wrap};
 use mcrs_minecraft_gui_menu::WidgetScreen;
 use mcrs_minecraft_gui_menu_draw::MenuLayer;
@@ -14,6 +13,7 @@ use mcrs_minecraft_gui_screen::Backdrop;
 use mcrs_minecraft_gui_screen::EscapeRule;
 use mcrs_minecraft_gui_screen::ScreenEntry;
 use mcrs_minecraft_gui_screen::ScreenReplace;
+use mcrs_minecraft_gui_session::WorldScreen;
 
 const GRADIENT_TOP: u32 = 0xFF40_2020;
 const GRADIENT_BOTTOM: u32 = 0xFF50_1010;

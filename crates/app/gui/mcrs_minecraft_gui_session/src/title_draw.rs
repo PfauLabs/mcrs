@@ -135,7 +135,8 @@ mod tests {
         use super::super::*;
         use mcrs_minecraft_client_session::Player;
 
-        use crate::menu_test_app::{Stacked, advance, game_app, stacked};
+        use crate::session_test_app::{Stacked, session_app, stacked};
+        use mcrs_minecraft_gui_primitives::gui_test_app::advance;
 
         fn fade(app: &App) -> GuiFade {
             *app.world().resource::<GuiFade>()
@@ -143,7 +144,7 @@ mod tests {
 
         #[test]
         fn only_the_first_title_screen_of_a_run_fades_in_once_its_assets_load() {
-            let mut app = game_app();
+            let mut app = session_app();
             let atlas = app.world_mut().remove_resource::<GuiAtlasLayout>().unwrap();
             let player = app
                 .world_mut()

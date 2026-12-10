@@ -1,0 +1,39 @@
+[package]
+name = "mcrs_minecraft_gui_session"
+description = "The screens that follow the session of a Minecraft client: the title, the connection loss, the level loading and the message screens"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mcrs_minecraft_client_column_cache.workspace = true
+mcrs_minecraft_client_local_world.workspace = true
+mcrs_minecraft_client_session.workspace = true
+mcrs_minecraft_client_widget.workspace = true
+mcrs_minecraft_core = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_font = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_gui_atlas.workspace = true
+mcrs_minecraft_gui_geometry.workspace = true
+mcrs_minecraft_gui_layout.workspace = true
+mcrs_minecraft_gui_menu.workspace = true
+mcrs_minecraft_gui_menu_draw.workspace = true
+mcrs_minecraft_gui_options.workspace = true
+mcrs_minecraft_gui_primitives.workspace = true
+mcrs_minecraft_gui_scene.workspace = true
+mcrs_minecraft_gui_screen.workspace = true
+mcrs_minecraft_network = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_widget_kernel.workspace = true
+bevy = { version = "0.20.1", default-features = false, features = [
+    "std",
+    "bevy_window",
+    "keyboard",
+    "mouse",
+] }
+
+[dev-dependencies]
+mcrs_minecraft_gui_primitives = { workspace = true, features = ["test-support"] }

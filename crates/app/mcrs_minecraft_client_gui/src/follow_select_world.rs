@@ -6,10 +6,10 @@ use mcrs_minecraft_widget_kernel::WidgetEvent;
 
 use crate::create_world_screen::{CreateWorldParent, NewWorldForm, spawn_create_world_screen};
 use crate::delete_world_screen::DeleteWorldScreen;
-use crate::message_screen::{ScreenMessage, spawn_message_screen};
 use crate::select_world_screen::{self, SelectWorldScreen, selected_world, world_at};
-use crate::show_title_screen::spawn_title_screen;
-use crate::title_screen::{self, TitleScreen};
+use mcrs_minecraft_gui_session::{
+    SINGLEPLAYER, ScreenMessage, TitleScreen, spawn_message_screen, spawn_title_screen,
+};
 
 enum SelectAction {
     Play(usize),
@@ -90,10 +90,7 @@ pub(crate) fn follow_select_world(
             }
             SelectAction::Back => {
                 commands.entity(event.screen).try_despawn();
-                spawn_title_screen(
-                    commands.reborrow(),
-                    TitleScreen::focused(title_screen::SINGLEPLAYER),
-                );
+                spawn_title_screen(commands.reborrow(), TitleScreen::focused(SINGLEPLAYER));
                 left = true;
             }
         }
@@ -109,6 +106,8 @@ mod tests {
         use mcrs_minecraft_client_widget::{Widget, WidgetKind};
 
         use mcrs_minecraft_client_local_world::{DeleteWorld, ReadWorldList};
+
+        use mcrs_minecraft_gui_session::{ACCESSIBILITY, OPTIONS};
 
         use super::super::*;
         use crate::menu_test_app::{
@@ -145,14 +144,14 @@ mod tests {
                     (vec![title], None),
                     (vec![title], None),
                     (vec![title, Stacked::Options], None),
-                    (vec![title], Some(title_screen::OPTIONS)),
+                    (vec![title], Some(OPTIONS)),
                     (vec![title, Stacked::AccessibilitySettings], None),
-                    (vec![title], Some(title_screen::ACCESSIBILITY)),
+                    (vec![title], Some(ACCESSIBILITY)),
                     (
                         vec![Stacked::SelectWorld],
                         Some(select_world_screen::SEARCH)
                     ),
-                    (vec![title], Some(title_screen::SINGLEPLAYER)),
+                    (vec![title], Some(SINGLEPLAYER)),
                 ]
             );
             assert_eq!(grab_mode(&mut app), CursorGrabMode::None);
