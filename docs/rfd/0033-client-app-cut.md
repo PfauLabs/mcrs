@@ -219,7 +219,7 @@ point (open question 1).
 | Crate | Files | Entries |
 |---|---|---|
 | `menu_geometry` | `menu_geometry`, `entry_corner`, `entry_layout`, `grid`, `inventory_entries`, `menu_labels`, `title_position`, `background_part`, `texture_rect` | 10 |
-| `creative_geometry` (new, `crates/rules/ui`) | the 12 files `creative_*` and `visible_tabs` | 14 |
+| `creative_geometry` (new, `crates/rules/ui`) | the 11 files `creative_*` and `visible_tabs` | 13 |
 
 `creative_geometry` takes `menu_geometry`. The witness is `gui_container`: it builds with
 `menu_geometry` and without `creative_geometry`. The witness exists after the move of
@@ -365,7 +365,7 @@ test. Neither new crate gets a file `menu_test_app` and neither gets a directory
   inserts, and it reads `CreativeTabContent` no more. The answers of both click systems do not
   change.
   `Hover::Creative` still holds `CreativeHit` of `menu_geometry`. Open question 8 states the
-  cost for step 23.
+  cost for step 23, and step 23 closes it.
 - `pause_plugin` names `click_state`. The fact that it reads moves to `gui_screen`, or the
   pause reads the screen stack.
 - The screen stack gives the fact that the HUD is hidden. `HidesHud` is a marker component in
@@ -494,7 +494,7 @@ Thus steps 1, 2, 5, 6 and 8 to 12 can start now.
 | 20 | `gui_options`, `gui_session`, `gui_in_world` | Step 23 of RFD 5, with the pause and the death screens apart. | new 12, 11 and 7 | the tree of `gui_session` holds no `gui_in_world` | 13, 14 |
 | 21 | `gui_worlds`, `client`, workspace | The world screens; `client_gui` ends. | 126 to 0; new 10 | the tree of `gui_worlds` holds `gui_session` and no `gui_in_world` | 20 |
 | 22 | `client_entity_view` | `sign_text` of `client_gui` arrives. It can come at each point after step 11. | 8 to 9 | none | 11 |
-| 23 | `menu_geometry`, `creative_geometry`, `gui_creative` | The creative geometry. | 22 to 10; new 14 | the tree of `gui_container` holds `menu_geometry` and no `creative_geometry` | 19 |
+| 23 | `menu_geometry`, `creative_geometry`, `gui_creative` | The creative geometry. | 22 to 10; new 13 | the tree of `gui_container` holds `menu_geometry` and no `creative_geometry` | 19 |
 | 24 | `chat_client`, `chat_message`, `client_control` | The outgoing line. It follows the cut of `client_chat` out of `client_world`. | 17 to 11; new 7 | the tree of `client_control` holds `chat_message` and no `chat_client` | 7 |
 
 Steps 1 to 4 are the hub steps, and each goes alone. Steps 5, 6 and 7 are independent of each
@@ -544,11 +544,17 @@ three are: the widget cut, the client cut and the GUI cut.
    is `tab_bar`. The result is 15 entries. The commands of the three kernels keep the lint
    `shallow-module` quiet.
 
-8. Step 23 moves the files `creative_*` of `menu_geometry`. `Hover` of `gui_container` names
-   `CreativeHit` and `CreativeTab`, and it builds the click from them with a grid that it reads
-   through `GridStacks`. Either the two files stay in `menu_geometry`, or `Hover` takes a value
-   that holds no creative type. The author of step 23 decides, and the witness of step 23 waits
-   for the decision.
+8. Closed by step 23. `Hover` of `gui_container` holds no creative type. It is generic over a
+   part type `H`, and `ScreenInput` of `click_state` names it as `Part`. A screen builds
+   `Hover::Screen` with `ScreenHover`: its part, its optional `ScreenTarget`, its entry index
+   and the two gesture flags. `gui_creative` builds that value from `CreativeHit` in
+   `creative_hover`, and it reads its own part back through `creative_part`. `gui_container`
+   keeps `GridStacks` and reads the stack of a grid slot from it at the moment of the click.
+   Each fact has one owner. The meaning of a creative hit is in `gui_creative`, and the
+   resolved click is in `gui_container`. The files `creative_*` leave `menu_geometry`. `Grid`
+   becomes public there, because `creative_geometry` builds the creative grids with it. The
+   count of `creative_geometry` is 13: `lib`, 11 files `creative_*` and `visible_tabs`. The first
+   count of 14 took 12 files with the prefix.
 
 9. `loaded_creative_report` moves to `gui_creative` as it is. It ends when `creative_report` reads
    the embedded report and derives the resource with a `bevy` feature. That change is in a crate
