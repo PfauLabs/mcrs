@@ -942,9 +942,11 @@ pub struct NoComponents;
 - A typed value is a view. `Damage` holds an `i32`. A view of a list holds a cursor and gives an
   iterator. No read allocates.
 - A reader states its types: `stack: &'a (impl Holds<'a, MaxStackSize> + Holds<'a, Damage>)`.
-- A host of bytes implements `Values` and gets `Holds<T>` for each `T`. A host that stores `T`,
-  such as a row of `engine_item`, implements `Holds<T>` itself. `NoComponents` is the one empty
-  host.
+- `StackWithTable` is the one host of `Values`. It gets `Holds<T>` for each `T`.
+  `NoComponents` is the one empty host. No other type implements `Values` or `Holds`.
+- A value that nests in another value is not a component type. Its reader is a `pub(crate)`
+  inherent function that takes a `ValueRef`. It has no `Typed` implementation. `SwingAnimation`
+  inside `AttackAnimation` is an example.
 - `Values::value` gives the effective component of STK-PAT-002. The host with the prototype
   table is `StackWithTable` of `item_table`.
 - A write goes through `TypedWrite` and `SavedSeed`: the typed value gives its saved form, and
@@ -1105,7 +1107,7 @@ codec has one arm for each shape kind, and the compiler checks that `match`.
 
 | Typed view | Readers | Crate |
 |---|---|---|
-| `MaxStackSize`, `MaxDamage`, `Damage`, `Unbreakable` | `engine_item`, `engine_inventory_click` | `item_stack`: section 7 of `item-stack.md` |
+| `MaxStackSize`, `MaxDamage`, `Damage`, `Unbreakable` | `engine_inventory_click`, `vanilla_item_entity`, `vanilla_inventory`, `item_tooltip`, `item_model`, `loot_table` | `item_stack`: section 7 of `item-stack.md` |
 | `Equippable`, with `EquippableSlot` and `SlotGroup` | `inventory_menu`, `engine_inventory_click`, `player_holders` | `item_equipment`, a new crate |
 | `SwingAnimation`, `SwingKind`, `AttackAnimation`, `InteractAnimation`, `PiercingWeapon` | `vanilla_swing`, `vanilla_block_place` | `swing`, the kernel of `arm-swing.md` |
 | `Enchantments` | `vanilla_death`, `player_holders`, `loot_condition` | `enchantment`; each of the three holds it today |
@@ -1198,8 +1200,9 @@ How to read a witness:
   name only the wire stack and the hashed stack. After the cut it holds T, S and K.
 - `protocol_serverbound` names only `HashedStack` and `WireStackWithLength` today. After step 9
   it holds the frame crate and K, and it holds no S.
-- `swing` holds the views of the swing kernel. After step 6 of decision 8 of section "The
-  decisions of step 7" it holds S and K, and it holds no T, V, H or E.
+- `swing` holds the views of the swing kernel. After group G1 of decision 9 of section "The
+  decisions of step 7" it holds S and K, and it holds no T, V, H or E. The witness `swing` in the
+  column T and the row S is true from G1.
 - `inventory_file` holds `item_stack` and not `item_table` today. It reads and writes the
   save, so it holds V. Its `src/` names no hash item. Both facts are measured.
 
@@ -1448,15 +1451,20 @@ holds it as bytes, as it holds 78 types today.
    - Tests: the samples file, read in each saved form, gives the bytes of the sample. The
      rows of STK-NET-009 refuse a value out of range.
    - Stop: a saved form that the seed reads and the typed read refuses, or the reverse.
-7. **The cursor and the typed access.** Type `feat`, crate group `item`. Steps 0
-   to 6 of decision 8 of section "The decisions of step 7" on one branch, merged whole. Then one
-   series for each crate group moves its readers from `StackView::get` to a view (step 7 of that
-   decision). `item_equipment` starts here, and `swing` and `enchantment` get their views.
-8. The patch holds each value as bytes. `map_decorations` and `container_loot` read and write
-   the wire through the seed and the walk, as the 4 other roots with `SavedNbt` do from step 6.
-   `wire_read.rs`, `wire_write.rs`, `saved_form.rs`, the typed reads of `saved.rs`,
-   `StackView::get`, `Prototype::get`, `Builtin`, `BuiltinKey`, `for_each_builtin!`, `ItemComponent`, `ItemTemplate` and the six variants of
-   `PatchEntry` end. `item_component` ends.
+7. **The cursor, the host and the views.** Type `feat` and `refactor`, crate group `item`. One
+   commit for each line, in this order. Decision 8 of section "The decisions of step 7" gives
+   the content of each commit. Decision 9 gives each group and the rule that a view lands in
+   the commit where its type leaves the sum.
+   - E1: the entity of `engine_item` holds a kind, a count and one patch component.
+   - G0: the generator writes the constants of the fields and the cases.
+   - H1: `StackWithTable` is the one host of `Values`.
+   - G1 to G8: one commit for each group of component types. `item_equipment` starts in G4.
+     `swing` gets its views in G1 and `enchantment` in G5.
+8. **S8.** The patch holds each value as bytes. `wire_read.rs`, `wire_write.rs`,
+   `saved_form.rs`, the typed reads of `saved.rs`, `StackView::get`, `Prototype::get`,
+   `Builtin`, `BuiltinKey`, `for_each_builtin!`, `ItemComponent` and the six variants of
+   `PatchEntry` end. `Kind`, `Count`, the patch and the template move to `item_stack`.
+   `item_component` ends.
 9. Cut `item_stack` into `item_stack`, `item_stack_saved` and `item_stack_hash`.
 10. `predicate` and `model` read and compare by type id.
 11. `predicate`, `loot_condition` and `loot_table` read an item predicate as a value, through
@@ -1532,7 +1540,7 @@ newtype variant and an integer of 128 bits.
   form.
 - The view of `Lore` of step 7 rebuilds a `Text` from the tape of a line in the same way.
 
-`TextTape` becomes `pub` in step 5 of step 7, when the view of `Lore` reads it (decision 5 of
+`TextTape` becomes `pub` in group G6 of step 7, when the view of `Lore` reads it (decision 5 of
 section "The decisions of step 7"). Its encoding, its recorder and its split stay private to
 `item_shape`.
 
@@ -1664,8 +1672,8 @@ range and each rule of the canonical form, so the patch needs no second check. A
 such as the `Lore` of a plugin, takes the same path. It allocates and it uses string keys. It is
 not on a hot path.
 
-This path is unproven. No measure exists, and no write has run through it. Step 5 of decision 8
-tests the write of a scalar (`Damage`) and of a unit (`Unbreakable`) first. If one of them
+This path is unproven. No measure exists, and no write has run through it. Step H1 of decision 8
+tests the write of a scalar and of a unit through `StackWithTable` first. If one of them
 fails, the step goes to the maintainer.
 
 **4. The public surface.** One table gives what a user of `item_shape` sees.
@@ -1682,24 +1690,26 @@ fails, the step goes to the maintainer.
 `Saved::new` and `SavedSeed::new` replace the wrappers `ShapeTable::saved` and
 `ShapeTable::saved_seed`. A view of a component type uses `Holds`, `Typed`, `ValueRef::view`,
 `ValueView`, `Leaf` and `FieldRef::is_default`. A view that has a write adds `TypedWrite`. The
-author of a view has no second check to pass. `TextTape` becomes `pub` in step 5, when the first
+author of a view has no second check to pass. `TextTape` becomes `pub` in group G6, when the first
 view needs it.
 
-**5. The tape.** `TextTape<'a>` becomes `pub` in step 5. It implements `Serialize` and `Deserializer`, with the
+**5. The tape.** `TextTape<'a>` becomes `pub` in group G6. It implements `Serialize` and `Deserializer`, with the
 error `ShapeError`. The view of `Lore` needs both. `item_shape` depends on `serde` for it.
 `serde` adds no crate to its build, because `resource`, `wire` and `nbt` take it. The encoding,
 the recorder and the split of the tape stay private. The file `tape.rs`
 absorbs `tape_reader.rs`.
 
 **6. The traits.** `Values`, `Holds` and `NoComponents` keep their form, and `NoComponents`
-implements `Values`. `Typed<'a>` has `TYPE` and `read`. `TypedWrite<'a>: Typed<'a>` adds `write`.
-Step 7 implements `TypedWrite` for `Damage` and `MaxStackSize` only. Their callers are
-`modifier.rs` of `loot_table` and `work_stack.rs`. A type with no writer in production gets no
-`TypedWrite`. `read` matches `Ok(ValueView::Leaf(Leaf::Int(damage)))`.
+implements `Values`. `Typed<'a>` has `TYPE` and `read`. `TypedWrite<'a>: Typed<'a>` adds no method
+(decision 3). Step 7 implements `TypedWrite` for the types that production code writes:
+`Damage`, `MaxStackSize`, `Enchantments` and `AttributeModifiers`. Their callers are
+`modifier.rs`, `set_attribute.rs` and `work_stack.rs` of `loot_table`. A type with no writer in
+production gets no `TypedWrite`. `read` matches `Ok(ValueView::Leaf(Leaf::Int(damage)))`.
 
-A view names a field by a constant, and never by a number. The generator writes one `u8`
-constant for each record field and one `u32` constant for each case of a choice in `shapes.rs`.
-The name of a constant has the component type and the field or the case. Each crate with views
+A view names a field by a constant, and never by a number. The shape file names each record
+field and each case of a choice. Step G0 makes the generator write one `u8` constant for each
+record field and one `u32` constant for each case in `shapes.rs`. The shape names the constant:
+it has the component type and the field or the case. Each crate with views
 has one table test. The test reads each view from the samples file of its `TYPE`.
 
 **7. One crate, no split in step 7.** `item_shape` keeps the schema and the value engine. It has
@@ -1742,31 +1752,45 @@ one concept, such as the view and `EquippableSlot`.
 | 2 | Keep the cursor of C2, commit `2ee01fc46`: `ValueRef`, `ValueView` and `PartialEq`. If step 0 favours it, a follow-up commit returns `saved.rs` and `wire_writer.rs` to the split walk. This is not verified: the functions of the split walk now take a `ShapeTable`, not slices. |
 | 3 | The note of this RFD. It replaces decisions 1, 3, 4 and 7 and the tables of the crates and the pairs. |
 | 4 | Tidy `item_shape`. Move `Leaf` and `Bounds` into `value_ref.rs`. Delete `ShapeTable::saved` and `ShapeTable::saved_seed`, and make `Saved::new` and `SavedSeed::new` public. Behaviour does not change. |
-| 5 | `holds.rs`, the 4 views of `item_stack` (`max_stack_size`, `max_damage`, `damage`, `unbreakable`) and one reader. `TextTape` becomes `pub` if a view needs it. `item_stack` goes from 49 to 53 entries, and this stays allowed until step 9. Test the write of a scalar and of a unit through the seed before any code relies on it. |
-| 6 | The 5 views of `swing`, as the witness of the reader API. |
-| 7 | The reader series of decision 9, one crate group at a time, with the rows for `predicate` and `item_model`. Then the branch merges whole. |
-| 8 | Step 8 of the migration as written: delete `StackView::get`, `Prototype::get`, `Builtin`, `BuiltinKey`, `item_component` and the typed codecs. Compare the line count with 6986. |
+| 5 | Revert the bridge. The four view files of `item_stack` (`max_stack_size`, `max_damage`, `damage`, `unbreakable`) end, with their `Holds` use, the edit of `insert_stack.rs` in `vanilla_inventory`, its manifest line for `item_shape` and the test `typed_view.rs`. The only host of that test was a test type, and it is not a witness. `holds.rs` and its exports stay. |
+| E1 | `refactor(engine_item)`. The entity holds `Kind`, `Count` and one patch component. These files end: `row`, `row_mask`, `cells`, `column`, `item_columns`, `item_components`, `component_state`, `effective`, `removed`, `undecoded` and `stack_rows`. `Stacks` builds a `StackWithTable` for an entity from the kind, the count, the patch and the table. The raw readers of `vanilla_swing`, `vanilla_block_place`, `vanilla_death` and `player_holders`, and the readers of `Stacks::get` in `engine_inventory_click`, `vanilla_item_entity` and `client_gui`, move to it. `draw_gate` watches the patch component. The commit message gives the bench `sync_menus` of `vanilla_inventory_persistence` before and after. `engine_item` goes from 33 to about 23 entries. |
+| G0 | `feat(keys_generator)`. The generator writes one `u8` constant for each record field and one `u32` constant for each case in `shapes.rs`. The shape names them. The check `long-file` must pass. |
+| H1 | `feat(item_stack, predicate)`. `StackWithTable` implements `Values`: a patch entry, a removal and the bytes of the prototype. The normal form drops a byte entry that equals the prototype, through `PartialEq` of `ValueRef`. A byte removal is keyed by `ComponentType`. `set` for a `T: TypedWrite` goes through `SavedSeed` and gives a `Result`. `ExactComponent` of `predicate` holds the value bytes for a type outside the sum. `has` and `has_equal` go through `Values`. One table test reads the samples file through this host. Stop if `StackView::get` and `Values::value` disagree on the presence of a component. H1 follows E1 and the revert. |
+| G1 to G8 | One commit for each group of decision 9, in order. Run the tests of `item`, `predicate` and the reader crates after each one. |
+| S8 | Step 8 of the migration as written. Compare the line count with 6986. |
 
-Step 9 of the migration makes the cut between the frames and the value engine.
+Step 9 of the migration makes the cut between the frames and the value engine. E1, G0 and the
+text of this RFD are independent, and they run in parallel.
 
-**9. The reader series after step 6.** One series for each crate group moves its readers to a view.
+**9. The groups, and the rule of landing.** A view lands in the commit where its type leaves the
+sum. One commit of a group does four things for each of its types:
 
-| Crate group | Views |
-|---|---|
-| `engine_item`, `engine_inventory_click`, `inventory_*`, `vanilla_inventory`, `vanilla_item_entity`, `protocol_clientbound` | the 4 views of `item_stack` |
-| `item_equipment`, a new crate, for `inventory_menu`, `engine_inventory_click`, `player_holders` and `entity_view` | `Equippable` |
-| `enchantment`, for `vanilla_death`, `player_holders` and `loot_condition` | `Enchantments` |
-| `item_tooltip` | the views of the tooltip |
-| `item_icon` | `ItemModel` |
-| `item_model` | the views of `CustomModelData`, `Trim`, `BlockState`, `DyedColor`, `PotionContents` and `FireworkExplosion` |
-| `predicate` | the readers of `component_holder.rs`, and the equality of `ValueRef` |
-| `client_gui` | `AttackRange` |
-| `loot_condition` | `Tool` |
-| `loot_table` | the readers of the loot functions |
-| `registry_fixtures` | the fixtures that build a stack |
+- The name of the type leaves `for_each_builtin!`.
+- The view lands in the crate of its readers.
+- The readers move from `StackView::get` to the view.
+- The arms of the type leave `wire_read.rs`, `wire_write.rs`, `saved_form.rs`, `saved.rs` and
+  `component_holder.rs`, and its file leaves `item_component`.
 
-Step 8 deletes `StackView::get` and `Prototype::get` in the pull request that moves the last
-reader.
+No view lands before its commit, and no view waits after it. A view with no reader in its commit
+does not exist.
+
+| Group | Types | Views and their crate | Readers | Notes |
+|---|---|---|---|---|
+| G1 | `AttackAnimation`, `InteractAnimation`, `PiercingWeapon` | 5 files in `swing`: `attack_animation`, `interact_animation`, `piercing_weapon`, `swing_animation`, `swing_kind` | `vanilla_swing`, `vanilla_block_place` | `SwingAnimation` and `SwingKind` nest in the first two. A `pub(crate)` inherent function reads each from a `ValueRef`, with no `Typed`. No `TypedWrite`. The witness `cargo tree -p swing` shows `item_shape` and no `item_stack` and no `item_component`. |
+| G2 | `Damage`, `MaxDamage`, `Unbreakable` | 3 files of `item_stack` | `engine_inventory_click`, `vanilla_item_entity`, `vanilla_inventory`, `item_tooltip`, `item_model`, `loot_table` | `TypedWrite` for `Damage`. The commit runs the benches `codecs` and `sync_menus`. |
+| G3 | `MaxStackSize` | 1 file of `item_stack` | the readers of G2 and `Count::capacity` | `Count::capacity` takes the view. The 22 fixtures that call `ItemTable::leak` build the table through the bake. `item_stack` goes from 49 to 53 entries in G2 and G3, and this stays allowed until step 9. |
+| G4 | `Equippable`, with `EquippableSlot` and `SlotGroup` | `item_equipment`, a new crate | `inventory_menu`, `engine_inventory_click`, `player_holders`, `entity_view` | |
+| G5 | `Enchantments`, `StoredEnchantments` | `enchantment` | `vanilla_death`, `player_holders`, `loot_condition` | `TypedWrite` for `Enchantments`. `item_tooltip` reads the map through the cursor and needs no type of `enchantment`. |
+| G6 | `CustomName`, `ItemName`, `Lore`, `Rarity`, `TooltipDisplay`, the attribute lines, the painting line | private types of `item_tooltip` | `item_tooltip` | The maintainer decides the home of `AttributeModifiers` before G6. `TextTape` becomes `pub`. |
+| G7 | `ItemModel`; `CustomModelData`, `Trim`, `BlockState`, `DyedColor`, `PotionContents`, `FireworkExplosion`; `AttackRange` | private types of `item_icon`, `item_model` and `client_gui` | the same three crates | `AttackRange` stays private to `client_gui` until a kernel of `reach.md` reads it. |
+| G8 | `MapDecorations`, `ContainerLoot`; `Tool` | `map_decorations` and `container_loot` read and write through the seed and the walk, as the other roots with `SavedNbt` do. `Tool` is a private type of `loot_condition`. | `loot_condition` | A type with no reader gets no Rust type. |
+
+- A view with one reader is a private type of that reader. A view with two or more readers lives
+  in the existing crate of its domain. Only the equipment has no such crate.
+- `predicate` and `loot_table` read through `Values`, and they compare through `PartialEq` of
+  the cursor. Steps 10 and 11 of the migration finish this work.
+- `registry_fixtures` builds a stack through the bake, from G3.
+- Step 8 deletes `StackView::get` and `Prototype::get` in the commit that moves the last reader.
 
 ### The lines of `.deslop-please.allow` of the item chain
 
@@ -1775,14 +1799,14 @@ entries of today and the step that removes each line.
 
 | Directory | Entries | The step that removes the line |
 |---|---|---|
-| `item_component/src/` | 74 | Step 8 of this RFD: the crate ends |
-| `item_stack/src/` | 50 | Step 9 of this RFD: the cut into three crates of 14, 6 and 7 entries |
+| `item_component/src/` | 74 | Step 8 of this RFD (S8): the crate ends |
+| `item_stack/src/` | 49 | Step 9 of this RFD: the cut into three crates of 14, 6 and 7 entries. It has 53 entries after G3 and more after S8 |
 | `item/src/component/` | 27 | Step 11 of this RFD ends the decoder of the predicate types. No section gives the count after it |
 | `item/src/` | 17 | No step of this RFD states a count. RFD 46: step 5 of #1114 removes it, after step 11 of this RFD |
 | `predicate/src/` | 35 | Step 6 of RFD 44, after its steps 2, 3 and 5. Its step 5 waits for step 11 of this RFD |
 | `loot_condition/src/` | 41 | No design. Determination 7 of RFD 44. RFD 46 names the works that the loot kernel RFD waits for |
 | `loot_table/src/` | 18 | No design. Determination 7 of RFD 44. RFD 46 names the works that the loot kernel RFD waits for |
-| `engine_item/src/` | 59 | No step removes it. RFD 46 gives a cut into four crates, and the line stays after it |
+| `engine_item/src/` | 33 | E1 of this RFD takes it to about 23 entries, and the line stays. No other step removes it. RFD 46 gives a cut into four crates |
 
 Steps 4a and 4b are merged. The shortest path is 4c-0a and 4c-0c in parallel, then 4c-0b,
 then 4c, 5, 6, 7, 8, 9, 10 and 11, then steps 5 and 6 of RFD 44. Step 4c removes 2 lines for certain and the line of `item/src/component/` if step
