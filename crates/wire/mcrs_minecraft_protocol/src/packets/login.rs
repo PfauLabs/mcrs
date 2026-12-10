@@ -14,16 +14,18 @@ pub mod clientbound {
     }
 
     #[derive(Copy, Clone, Debug, Encode, Decode)]
-    pub struct ClientboundHello<'a> {
+    pub struct ClientboundKey<'a> {
+        pub salt: i64,
         pub server_id: Bounded<&'a str, 20>,
-        pub public_key: &'a [u8],
-        pub verify_token: &'a [u8],
+        pub server_key: Bounded<&'a [u8], 384>,
+        pub authenticate: bool,
     }
 
     #[derive(Clone, Debug, Encode, Decode)]
     pub struct ClientboundLoginFinished<'a> {
         pub profile: GameProfile<'a>,
         pub session_id: Uuid,
+        pub options: OptionFlags,
     }
 
     #[derive(Clone, Debug, Encode, Decode)]
@@ -81,8 +83,8 @@ pub mod serverbound {
 
     #[derive(Copy, Clone, Debug, Encode, Decode)]
     pub struct ServerboundKey<'a> {
-        pub shared_secret: &'a [u8],
-        pub verify_token: &'a [u8],
+        pub client_key: Bounded<&'a [u8], 384>,
+        pub signature: [u8; 32],
     }
 
     #[derive(Copy, Clone, Debug, Encode, Decode)]

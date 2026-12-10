@@ -19,10 +19,10 @@ use mcrs_minecraft_protocol::packets::configuration::serverbound::{
 };
 use mcrs_minecraft_protocol::packets::intent::serverbound::ServerboundHandshake;
 use mcrs_minecraft_protocol::packets::login::clientbound::{
-    ClientboundLoginDisconnect, ClientboundLoginFinished, ClientboundLoginFinishedWithOptions,
-    LoginCompression, OptionFlags,
+    ClientboundLoginDisconnect, ClientboundLoginFinishedWithOptions, LoginCompression, OptionFlags,
 };
 use mcrs_minecraft_protocol::packets::login::serverbound::ServerboundHello;
+use mcrs_minecraft_protocol::packets::login_26_3::clientbound::ClientboundLoginFinished;
 use mcrs_minecraft_protocol::resource_pack::KnownPack;
 use mcrs_minecraft_protocol::setting::{ChatMode, DisplayedSkinParts, MainArm, ParticleStatus};
 use mcrs_minecraft_protocol::uuid::Uuid;

@@ -14,9 +14,10 @@ use mcrs_minecraft_move_validate::{Verdict, check_serverbound};
 use mcrs_minecraft_protocol::packets::configuration::serverbound::ServerboundFinishConfiguration;
 use mcrs_minecraft_protocol::packets::game::serverbound::ServerboundConfigurationAcknowledged;
 use mcrs_minecraft_protocol::packets::login::clientbound::{
-    ClientboundLoginFinished, ClientboundLoginFinishedWithOptions, LoginCompression, OptionFlags,
+    ClientboundLoginFinishedWithOptions, LoginCompression, OptionFlags,
 };
 use mcrs_minecraft_protocol::packets::login::serverbound::ServerboundLoginAcknowledged;
+use mcrs_minecraft_protocol::packets::login_26_3::clientbound::ClientboundLoginFinished;
 use mcrs_minecraft_protocol::profile::GameProfile;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{

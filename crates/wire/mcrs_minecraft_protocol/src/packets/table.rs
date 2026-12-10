@@ -66,20 +66,20 @@ macro_rules! for_each_packet_table {
             }
             login_clientbound: ClientboundLoginPacket<'a>, Login, Clientbound in ($crate::packets::login::clientbound) {
                 "login_disconnect" => ClientboundLoginDisconnect<'a>,
-                "key" => ClientboundHello<'a>,
-                "login_finished" => ClientboundLoginFinished<'a>,
+                "key",
+                "login_finished",
                 "setup_compression" => LoginCompression,
                 "custom_query" => CustomQuery<'a>,
                 "cookie_request",
-                "apply_options" => ClientboundApplyOptions,
+                "apply_options",
             }
             login_serverbound: ServerboundLoginPacket<'a>, Login, Serverbound in ($crate::packets::login::serverbound) {
                 "hello" => ServerboundHello<'a>,
-                "key" => ServerboundKey<'a>,
+                "key",
                 "custom_query_answer" => ServerboundCustomQueryAnswer<'a>,
                 "login_acknowledged" => ServerboundLoginAcknowledged,
                 "cookie_response" => ServerboundCookieResponse<'a>,
-                "options_applied" => ServerboundOptionsApplied,
+                "options_applied",
             }
             configuration_clientbound: ClientboundConfigurationPacket<'a>, Configuration, Clientbound in ($crate::packets::configuration::clientbound) {
                 "cookie_request",
@@ -484,7 +484,7 @@ macro_rules! __impl_table_row {
 
 #[macro_export]
 macro_rules! extend_packet_table {
-    ($($table:ident: $enum:ident<'a> extends $($base:ident)::+ in ($($module:tt)*) {
+    ($($table:ident: $enum:ident<'a> extends $($base:ident)::+ $(<$base_lt:lifetime>)? in ($($module:tt)*) {
         $($name:literal => $ty:ident $(<$lt:lifetime>)?,)*
     })*) => {
         $(
@@ -547,7 +547,7 @@ macro_rules! extend_packet_table {
 
                 #[derive(Debug)]
                 pub enum $enum<'a> {
-                    Base(base::$enum),
+                    Base(base::$enum $(<$base_lt>)?),
                     $($ty(rows::$ty $(<$lt>)?),)*
                 }
 
@@ -594,4 +594,26 @@ macro_rules! extend_packet_table {
             }
         )*
     };
+}
+
+extend_packet_table! {
+    login_clientbound_26_3: ClientboundLoginPacket<'a> extends crate::packets::table::login_clientbound<'a> in (crate::packets::login_26_3::clientbound) {
+        "key" => ClientboundHello<'a>,
+        "login_finished" => ClientboundLoginFinished<'a>,
+    }
+    login_clientbound_26_4: ClientboundLoginPacket<'a> extends crate::packets::table::login_clientbound<'a> in (crate::packets::login::clientbound) {
+        "key" => ClientboundKey<'a>,
+        "login_finished" => ClientboundLoginFinished<'a>,
+        "apply_options" => ClientboundApplyOptions,
+    }
+}
+
+extend_packet_table! {
+    login_serverbound_26_3: ServerboundLoginPacket<'a> extends crate::packets::table::login_serverbound<'a> in (crate::packets::login_26_3::serverbound) {
+        "key" => ServerboundKey<'a>,
+    }
+    login_serverbound_26_4: ServerboundLoginPacket<'a> extends crate::packets::table::login_serverbound<'a> in (crate::packets::login::serverbound) {
+        "key" => ServerboundKey<'a>,
+        "options_applied" => ServerboundOptionsApplied,
+    }
 }

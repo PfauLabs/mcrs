@@ -9,7 +9,7 @@ use mcrs_minecraft_protocol::packets::login::clientbound::ClientboundLoginFinish
 use mcrs_minecraft_protocol::packets::login::serverbound::ServerboundLoginAcknowledged;
 use mcrs_minecraft_protocol::packets::table::{
     Decoded, Row, Table, configuration_clientbound, configuration_serverbound, game_clientbound,
-    game_serverbound, handshake_serverbound, login_clientbound, login_serverbound,
+    game_serverbound, handshake_serverbound, login_clientbound_26_4, login_serverbound_26_4,
     status_clientbound, status_serverbound,
 };
 use mcrs_minecraft_protocol::{ConnectionState, Packet, PacketKind, PacketSide};
@@ -229,7 +229,7 @@ impl PacketDispatcher {
             tables: counts!(
                 handshake_serverbound,
                 status_serverbound,
-                login_serverbound,
+                login_serverbound_26_4,
                 configuration_serverbound,
                 game_serverbound
             ),
@@ -242,7 +242,7 @@ impl PacketDispatcher {
             side: PacketSide::Clientbound,
             tables: counts!(
                 status_clientbound,
-                login_clientbound,
+                login_clientbound_26_4,
                 configuration_clientbound,
                 game_clientbound
             ),
