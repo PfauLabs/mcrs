@@ -26,6 +26,8 @@ mcrs_minecraft_nbt_serde.workspace = true
 serde.workspace = true
 thiserror.workspace = true
 mcrs_minecraft_environment_key.workspace = true
+mcrs_minecraft_snbt.workspace = true
+mcrs_minecraft_text_flatten.workspace = true
 
 [dev-dependencies]
 mcrs_minecraft_fixtures.workspace = true
