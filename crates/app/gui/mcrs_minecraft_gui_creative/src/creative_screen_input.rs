@@ -17,14 +17,14 @@ use mcrs_minecraft_gui_container::gesture_input::GestureInput;
 use mcrs_minecraft_gui_container::hover::Hover;
 
 use crate::creative_grid::creative_part;
+use mcrs_minecraft_creative_geometry::CreativeHit;
+use mcrs_minecraft_creative_geometry::{CreativeTab, CreativeTabKind};
 use mcrs_minecraft_gui_container::item_key_codes;
 use mcrs_minecraft_gui_menu::SearchInput;
 use mcrs_minecraft_gui_menu::gui_key;
 use mcrs_minecraft_gui_menu::{clipboard_text, copy_text, text_width};
 use mcrs_minecraft_gui_scene::GuiSize;
 use mcrs_minecraft_gui_scene::gui_clock;
-use mcrs_minecraft_menu_geometry::CreativeHit;
-use mcrs_minecraft_menu_geometry::{CreativeTab, CreativeTabKind};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum ScrollDrag {

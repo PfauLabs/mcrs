@@ -87,12 +87,12 @@ mod tests {
     use bevy::input::keyboard::KeyboardInput;
     use bevy::input::keyboard::NativeKey;
     use bevy::prelude::*;
+    use mcrs_minecraft_creative_geometry::CreativeGeometry;
+    use mcrs_minecraft_creative_geometry::CreativeTab;
+    use mcrs_minecraft_creative_geometry::VisibleTabs;
     use mcrs_minecraft_edit_box::{EditBoxFrame, EditBoxPart};
     use mcrs_minecraft_gui_geometry::GuiRect;
     use mcrs_minecraft_gui_menu::SearchInput;
-    use mcrs_minecraft_menu_geometry::CreativeGeometry;
-    use mcrs_minecraft_menu_geometry::CreativeTab;
-    use mcrs_minecraft_menu_geometry::VisibleTabs;
     use mcrs_minecraft_widget_kernel::KeyModifiers;
 
     use super::apply_search;

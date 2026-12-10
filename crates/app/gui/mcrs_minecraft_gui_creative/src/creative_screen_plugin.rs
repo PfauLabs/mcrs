@@ -16,6 +16,8 @@ use mcrs_minecraft_client_options::ClientOptions;
 use mcrs_minecraft_client_player::PermissionLevel;
 use mcrs_minecraft_client_session::Player;
 use mcrs_minecraft_creative_content::OperatorCondition;
+use mcrs_minecraft_creative_geometry::CreativeGeometry;
+use mcrs_minecraft_creative_geometry::CreativeTabKind;
 use mcrs_minecraft_creative_report::CreativeReport;
 use mcrs_minecraft_font::ClientLanguage;
 use mcrs_minecraft_game_mode::Abilities;
@@ -35,8 +37,6 @@ use mcrs_minecraft_gui_screen::TopScreen;
 use mcrs_minecraft_gui_slots::slot_view_changed;
 use mcrs_minecraft_inventory_client::CreativeScreen;
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_menu_geometry::CreativeGeometry;
-use mcrs_minecraft_menu_geometry::CreativeTabKind;
 use mcrs_minecraft_network::client::ClientNetworkSystems;
 use mcrs_minecraft_registries::CurrentRegistries;
 

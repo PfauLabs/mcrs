@@ -1,9 +1,8 @@
 use mcrs_minecraft_gui_geometry::GuiPoint;
+use mcrs_minecraft_menu_geometry::BackgroundPart;
+use mcrs_minecraft_menu_geometry::TextureRect;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource::rl;
-
-use crate::BackgroundPart;
-use crate::TextureRect;
 
 pub(crate) const WINDOW_WIDTH: i32 = 195;
 pub(crate) const WINDOW_HEIGHT: i32 = 136;

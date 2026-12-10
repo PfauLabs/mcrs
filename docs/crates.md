@@ -277,6 +277,7 @@ Use the crate that owns the item. Do not write a second copy.
 ### creative
 
 - `mcrs_minecraft_creative_content`: The tab lists and the search list of the creative screen, built from the creative report and the session
+- `mcrs_minecraft_creative_geometry`: The geometry of the creative inventory screen as data: the window, the tabs, the scroll bar and the entry under the pointer
 - `mcrs_minecraft_creative_report`: The creative report: the stacks of each items tab of the creative screen and the feature flags of each item
 
 ### entity

@@ -4711,6 +4711,7 @@ dependencies = [
  "mcrs_minecraft_client_world",
  "mcrs_minecraft_container_click",
  "mcrs_minecraft_core",
+ "mcrs_minecraft_creative_geometry",
  "mcrs_minecraft_datapack",
  "mcrs_minecraft_dimension",
  "mcrs_minecraft_dimension_environment",
@@ -5954,6 +5955,16 @@ dependencies = [
  "mcrs_minecraft_registry_fixtures",
  "mcrs_minecraft_resource",
  "serde_json",
+]
+
+[[package]]
+name = "mcrs_minecraft_creative_geometry"
+version = "0.5.8"
+dependencies = [
+ "mcrs_minecraft_gui_geometry",
+ "mcrs_minecraft_keys",
+ "mcrs_minecraft_menu_geometry",
+ "mcrs_minecraft_resource",
 ]
 
 [[package]]
@@ -7861,6 +7872,7 @@ dependencies = [
  "mcrs_minecraft_container_click",
  "mcrs_minecraft_container_gesture",
  "mcrs_minecraft_creative_content",
+ "mcrs_minecraft_creative_geometry",
  "mcrs_minecraft_creative_report",
  "mcrs_minecraft_edit_box",
  "mcrs_minecraft_engine_inventory_click",
@@ -7896,7 +7908,6 @@ dependencies = [
  "mcrs_minecraft_item_stack",
  "mcrs_minecraft_item_table",
  "mcrs_minecraft_item_tooltip",
- "mcrs_minecraft_menu_geometry",
  "mcrs_minecraft_network",
  "mcrs_minecraft_player_holders",
  "mcrs_minecraft_registries",
@@ -9010,7 +9021,6 @@ dependencies = [
  "mcrs_minecraft_container_click",
  "mcrs_minecraft_gui_geometry",
  "mcrs_minecraft_inventory_menu",
- "mcrs_minecraft_keys",
  "mcrs_minecraft_menu_key",
  "mcrs_minecraft_resource",
 ]

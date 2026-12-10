@@ -3,6 +3,11 @@ use bevy::math::IRect;
 use bevy::math::IVec2;
 use bevy::prelude::Resource;
 use mcrs_minecraft_creative_content::SearchQuery;
+use mcrs_minecraft_creative_geometry::CreativeGeometry;
+use mcrs_minecraft_creative_geometry::CreativeScroll;
+use mcrs_minecraft_creative_geometry::CreativeTab;
+use mcrs_minecraft_creative_geometry::CreativeTabKind;
+use mcrs_minecraft_creative_geometry::CreativeThumb;
 use mcrs_minecraft_edit_box::EditBox;
 use mcrs_minecraft_edit_box::EditBoxFrame;
 use mcrs_minecraft_edit_box::EditBoxLook;
@@ -11,11 +16,6 @@ use mcrs_minecraft_edit_box::LengthUnit;
 use mcrs_minecraft_gui_scene::GuiSize;
 use mcrs_minecraft_gui_screen::FigurePlacement;
 use mcrs_minecraft_item_stack::ItemStack;
-use mcrs_minecraft_menu_geometry::CreativeGeometry;
-use mcrs_minecraft_menu_geometry::CreativeScroll;
-use mcrs_minecraft_menu_geometry::CreativeTab;
-use mcrs_minecraft_menu_geometry::CreativeTabKind;
-use mcrs_minecraft_menu_geometry::CreativeThumb;
 
 const SEARCH_MAX_LENGTH: usize = 50;
 

@@ -1,7 +1,7 @@
 use mcrs_minecraft_gui_geometry::GuiPoint;
 
 use crate::CreativeTab;
-use crate::grid::Grid;
+use mcrs_minecraft_menu_geometry::Grid;
 
 pub(crate) const GRID_COLUMNS: u16 = 9;
 pub(crate) const GRID_ROWS: u16 = 5;
