@@ -1,3 +1,5 @@
+use crate::fault::Checked;
+use crate::fault::OrFault;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -36,25 +38,30 @@ const PLANTS: &str = r#"[
     "predicate": { "type": "minecraft:matching_block_tag", "tag": "minecraft:air" } }
 ]"#;
 
-fn tables() -> FeatureTables {
+fn tables() -> Checked<FeatureTables> {
     const LAKES: usize = 1;
     const VEGETAL: usize = 9;
     const STEPS: usize = 11;
 
-    let entry = |id: &str, placement: &str| {
-        Arc::new(CompiledPlacedFeature {
-            id: Some(ResourceLocationBuf::read(id).unwrap()),
+    let entry = |id: &str, placement: &str| -> Checked<Arc<CompiledPlacedFeature>> {
+        Ok(Arc::new(CompiledPlacedFeature {
+            id: Some(ResourceLocationBuf::read(id)?),
             placed: PlacedFeature {
-                feature: Holder::Reference(ResourceLocationBuf::read(id).unwrap()),
-                placement: serde_json::from_str::<Vec<PlacementModifier>>(placement)
-                    .expect("the placement parses"),
+                feature: Holder::Reference(ResourceLocationBuf::read(id)?),
+                placement: serde_json::from_str::<Vec<PlacementModifier>>(placement)?,
             },
-        })
+        }))
     };
 
     let mut steps: Vec<Vec<Arc<CompiledPlacedFeature>>> = vec![Vec::new(); STEPS];
-    steps[LAKES].push(entry("minecraft:lake_lava", LAKE));
-    steps[VEGETAL].push(entry("minecraft:dead_bush", PLANTS));
+    steps
+        .get_mut(LAKES)
+        .or_fault("the lakes step exists")?
+        .push(entry("minecraft:lake_lava", LAKE)?);
+    steps
+        .get_mut(VEGETAL)
+        .or_fault("the vegetal step exists")?
+        .push(entry("minecraft:dead_bush", PLANTS)?);
 
     let mut next_token = 0;
     let token: Vec<Vec<usize>> = steps
@@ -77,46 +84,56 @@ fn tables() -> FeatureTables {
         })
         .collect();
 
-    FeatureTables {
+    Ok(FeatureTables {
         features: FeatureSteps {
             steps,
             token,
             per_biome: vec![carried],
         },
-        biome_order: vec![ResourceLocationBuf::read(BIOME).unwrap()],
-        climate: BTreeMap::from([(ResourceLocationBuf::read(BIOME).unwrap(), TEMPERATE)]),
-    }
+        biome_order: vec![ResourceLocationBuf::read(BIOME)?],
+        climate: BTreeMap::from([(ResourceLocationBuf::read(BIOME)?, TEMPERATE)]),
+    })
 }
 
-fn state_of(name: &str) -> VoxelId {
-    VoxelId::from(blocks().0.default_state(name).unwrap().number())
-}
-
-fn named(state: VoxelId) -> &'static str {
-    blocks()
+fn state_of(name: &str) -> Checked<VoxelId> {
+    let state = blocks()
         .0
-        .owner(corpus_state_of(state).unwrap())
-        .unwrap()
-        .identifier
-        .as_str()
+        .default_state(name)
+        .or_fault(format!("the corpus holds {name}"))?;
+    Ok(VoxelId::from(state.number()))
 }
 
-fn block_at(column: &FilledSnapshot, x: usize, y: i32, z: usize) -> VoxelId {
+fn named(state: VoxelId) -> Checked<&'static str> {
+    let id = corpus_state_of(state).or_fault("a voxel of the region is a state of the corpus")?;
+    let block = blocks()
+        .0
+        .owner(id)
+        .or_fault("a state of the corpus has an owner")?;
+    Ok(block.identifier.as_str())
+}
+
+fn block_at(column: &FilledSnapshot, x: usize, y: i32, z: usize) -> Checked<VoxelId> {
     let Some(slot) = column.slot(y) else {
-        return VoxelId::default();
+        return Ok(VoxelId::default());
     };
-    column.sections[slot]
-        .as_ref()
-        .map_or(VoxelId::default(), |(palette, _)| {
-            palette.0.get(x, (y & 0xF) as usize, z).unwrap()
-        })
+    let section = column
+        .sections
+        .get(slot)
+        .or_fault("a slot names a section")?;
+    let Some((palette, _)) = section else {
+        return Ok(VoxelId::default());
+    };
+    palette
+        .0
+        .get(x, (y & 0xF) as usize, z)
+        .or_fault("the palette holds the cell")
 }
 
 #[test]
-fn a_plant_never_grows_on_a_lake_a_neighbour_dug() {
+fn a_plant_never_grows_on_a_lake_a_neighbour_dug() -> Checked {
     let (ctx, _) = mcrs_minecraft_worldgen_generator_fixtures::trees::dimension_over(
         BIOME,
-        Arc::new(tables()),
+        Arc::new(tables()?),
         SEED,
     );
     assert_eq!(
@@ -132,10 +149,10 @@ fn a_plant_never_grows_on_a_lake_a_neighbour_dug() {
         ColumnPos::new(-1, -1),
         ColumnPos::new(1, 1),
     );
-    let lava = state_of("minecraft:lava");
-    let plant = state_of("minecraft:dead_bush");
+    let lava = state_of("minecraft:lava")?;
+    let plant = state_of("minecraft:dead_bush")?;
 
-    let supports = super::trees::tag_states("minecraft:supports_dry_vegetation");
+    let supports = super::trees::tag_states("minecraft:supports_dry_vegetation")?;
     let (mut lakes, mut plants, mut unsupported) = (0usize, 0usize, Vec::new());
     for column in region.values() {
         let bottom = column.y_sections[0] * 16;
@@ -143,7 +160,7 @@ fn a_plant_never_grows_on_a_lake_a_neighbour_dug() {
         for y in bottom..top {
             for x in 0..16 {
                 for z in 0..16 {
-                    let state = block_at(column, x, y, z);
+                    let state = block_at(column, x, y, z)?;
                     if state == lava {
                         lakes += 1;
                     }
@@ -151,9 +168,9 @@ fn a_plant_never_grows_on_a_lake_a_neighbour_dug() {
                         continue;
                     }
                     plants += 1;
-                    let below = block_at(column, x, y - 1, z);
+                    let below = block_at(column, x, y - 1, z)?;
                     if !supports.contains(below.0 as usize) {
-                        unsupported.push((column.col, x, y, z, named(below)));
+                        unsupported.push((column.col, x, y, z, named(below)?));
                     }
                 }
             }
@@ -168,4 +185,5 @@ fn a_plant_never_grows_on_a_lake_a_neighbour_dug() {
         "{} of {plants} plants stand on nothing that holds them, e.g. {sample:?}",
         unsupported.len()
     );
+    Ok(())
 }

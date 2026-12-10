@@ -1,3 +1,5 @@
+use crate::fault::Checked;
+use crate::fault::OrFault;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_worldgen_generator_fixtures::trees::CHECKPOINT;
 use mcrs_minecraft_worldgen_generator_fixtures::trees::dimension_over;
@@ -26,22 +28,24 @@ use mcrs_minecraft_worldgen_generator::generate_area;
 
 use mcrs_minecraft_registry_fixtures::blocks;
 
-pub(crate) fn tag_states(tag: &str) -> FixedBitSet {
+pub(crate) fn tag_states(tag: &str) -> Checked<FixedBitSet> {
     let mut mask = FixedBitSet::with_capacity(blocks().0.state_count());
-    let tags = mcrs_minecraft_registry_fixtures::block_tags().unwrap();
-    for id in tags.members(
-        tags.id(&TagKeyBuf::from_location(
-            ResourceLocationBuf::read(tag).unwrap(),
-        ))
-        .unwrap_or_else(|| panic!("{tag} is not loaded")),
-    ) {
+    let tags = mcrs_minecraft_registry_fixtures::block_tags().or_fault("the block tags load")?;
+    let loaded = tags
+        .id(&TagKeyBuf::from_location(ResourceLocationBuf::read(tag)?))
+        .or_fault(format!("{tag} is not loaded"))?;
+    for id in tags.members(loaded) {
         let index = id.index();
-        let entry = &blocks().0.blocks()[index];
+        let entry = blocks()
+            .0
+            .blocks()
+            .get(index)
+            .or_fault(format!("block {index} of {tag} is in the corpus"))?;
         for state in (0..entry.state_count).filter_map(|offset| entry.state_at(offset)) {
             mask.insert(state.index());
         }
     }
-    mask
+    Ok(mask)
 }
 
 pub(crate) struct Census {
@@ -56,10 +60,10 @@ pub(crate) fn decorate_region(
     seed: u64,
     centre: ColumnPos,
     radius: i32,
-) -> BTreeMap<ColumnPos, Census> {
+) -> Checked<BTreeMap<ColumnPos, Census>> {
     let (ctx, y_sections) = tree_dimension(biome, placed_id, seed);
-    let logs = tag_states("minecraft:logs");
-    let leaves = tag_states("minecraft:leaves");
+    let logs = tag_states("minecraft:logs")?;
+    let leaves = tag_states("minecraft:leaves")?;
     let region = generate_area(
         &ctx.terrain,
         ctx.structures.as_deref(),
@@ -69,46 +73,57 @@ pub(crate) fn decorate_region(
     );
 
     let height = y_sections.len() * 16;
-    region
-        .into_iter()
-        .map(|(col, merged)| {
-            let mut column = vec![VoxelId::default(); height * 256];
-            for (slot, section) in merged.sections.iter().enumerate() {
-                let Some((palette, _)) = section else {
-                    continue;
-                };
-                for index in 0..4096 {
-                    let (x, y, z) = (index & 15, index >> 8, (index >> 4) & 15);
-                    column[(slot * 16 + y) * 256 + z * 16 + x] = palette.get_cell(x, y, z).unwrap();
-                }
-            }
-            let holds = |mask: &FixedBitSet, state: VoxelId| mask.contains(state.0 as usize);
-            let mut census = Census {
-                logs: 0,
-                leaves: 0,
-                trunks: 0,
+    let mut censuses = BTreeMap::new();
+    for (col, merged) in region {
+        let mut column = vec![VoxelId::default(); height * 256];
+        for (slot, section) in merged.sections.iter().enumerate() {
+            let Some((palette, _)) = section else {
+                continue;
             };
-            for y in 0..height {
-                for cell in 0..256 {
-                    let state = column[y * 256 + cell];
-                    if holds(&leaves, state) {
-                        census.leaves += 1;
-                    }
-                    if !holds(&logs, state) {
-                        continue;
-                    }
-                    census.logs += 1;
-                    let below = y
-                        .checked_sub(1)
-                        .is_some_and(|below| holds(&logs, column[below * 256 + cell]));
-                    if !below {
-                        census.trunks += 1;
-                    }
+            for index in 0..4096 {
+                let (x, y, z) = (index & 15, index >> 8, (index >> 4) & 15);
+                let cell = column
+                    .get_mut((slot * 16 + y) * 256 + z * 16 + x)
+                    .or_fault("the column holds the cell of a section")?;
+                *cell = palette
+                    .get_cell(x, y, z)
+                    .or_fault("the palette holds the cell")?;
+            }
+        }
+        let holds = |mask: &FixedBitSet, state: VoxelId| mask.contains(state.0 as usize);
+        let state_at = |index: usize| {
+            column
+                .get(index)
+                .copied()
+                .or_fault("the column holds the cell")
+        };
+        let mut census = Census {
+            logs: 0,
+            leaves: 0,
+            trunks: 0,
+        };
+        for y in 0..height {
+            for cell in 0..256 {
+                let state = state_at(y * 256 + cell)?;
+                if holds(&leaves, state) {
+                    census.leaves += 1;
+                }
+                if !holds(&logs, state) {
+                    continue;
+                }
+                census.logs += 1;
+                let below = match y.checked_sub(1) {
+                    Some(below) => holds(&logs, state_at(below * 256 + cell)?),
+                    None => false,
+                };
+                if !below {
+                    census.trunks += 1;
                 }
             }
-            (col, census)
-        })
-        .collect()
+        }
+        censuses.insert(col, census);
+    }
+    Ok(censuses)
 }
 
 const SEEDS: [u64; 4] = [4242, 7331, 0xC0FFEE, 987654321];
@@ -119,7 +134,7 @@ mod exhaustive {
     use super::*;
 
     #[test]
-    fn plains_forest_and_taiga_decorate_within_their_measured_band() {
+    fn plains_forest_and_taiga_decorate_within_their_measured_band() -> Checked {
         const BANDS: [(&str, usize, usize, usize); 3] = [
             ("minecraft:plains", 0, 40, 4),
             ("minecraft:forest", 20, 400, 200),
@@ -130,7 +145,7 @@ mod exhaustive {
             assert_eq!(*biome, named);
             let mut total = 0;
             for seed in SEEDS {
-                let region = decorate_region(biome, placed, seed, ColumnPos::new(0, 0), RADIUS);
+                let region = decorate_region(biome, placed, seed, ColumnPos::new(0, 0), RADIUS)?;
                 let trunks: usize = region.values().map(|census| census.trunks).sum();
                 let leaves: usize = region.values().map(|census| census.leaves).sum();
                 assert!(
@@ -150,10 +165,11 @@ mod exhaustive {
                 "{biome} decorated {total} trunks over the four seeds, under {least_total}"
             );
         }
+        Ok(())
     }
 }
 
-fn bee_tables() -> FeatureTables {
+fn bee_tables() -> Checked<FeatureTables> {
     let mut tables = tree_tables("minecraft:plains", "minecraft:fancy_oak_bees");
     let placement: Vec<mcrs_minecraft_worldgen_feature::placement::PlacementModifier> =
         serde_json::from_str(
@@ -161,21 +177,26 @@ fn bee_tables() -> FeatureTables {
                 {"type":"minecraft:block_predicate_filter",
                  "predicate":{"type":"minecraft:would_survive",
                               "state":"minecraft:oak_sapling"}}]"#,
-        )
-        .expect("the placement parses");
-    let feature = tables.features.steps[0][0].placed.feature.clone();
-    tables.features.steps[0][0] = Arc::new(CompiledPlacedFeature {
-        id: Some(ResourceLocationBuf::read("minecraft:fancy_oak_bees").unwrap()),
+        )?;
+    let slot = tables
+        .features
+        .steps
+        .get_mut(0)
+        .and_then(|step| step.get_mut(0))
+        .or_fault("the tree tables place one feature")?;
+    let feature = slot.placed.feature.clone();
+    *slot = Arc::new(CompiledPlacedFeature {
+        id: Some(ResourceLocationBuf::read("minecraft:fancy_oak_bees")?),
         placed: PlacedFeature { feature, placement },
     });
-    tables
+    Ok(tables)
 }
 
 #[test]
-fn a_generated_bee_nest_carries_its_occupants() {
+fn a_generated_bee_nest_carries_its_occupants() -> Checked {
     use mcrs_minecraft_block_entity::{BEE_MIN_TICKS_IN_HIVE, GeneratedBlockEntity};
 
-    let (ctx, _) = dimension_over("minecraft:plains", Arc::new(bee_tables()), 4242);
+    let (ctx, _) = dimension_over("minecraft:plains", Arc::new(bee_tables()?), 4242);
 
     let region = generate_area(
         &ctx.terrain,
@@ -206,15 +227,16 @@ fn a_generated_bee_nest_carries_its_occupants() {
             assert!((0..599).contains(&bee.ticks_in_hive));
         }
     }
+    Ok(())
 }
 
-fn states_of(name: &str) -> std::ops::Range<u16> {
+fn states_of(name: &str) -> Checked<std::ops::Range<u16>> {
     let entry = blocks()
         .0
         .block(name)
-        .unwrap_or_else(|| panic!("{name} is not a block"));
+        .or_fault(format!("{name} is not a block"))?;
     let base = entry.base_state_id.number();
-    base..base + entry.state_count
+    Ok(base..base + entry.state_count)
 }
 
 #[test]
@@ -239,7 +261,7 @@ fn the_pale_garden_grows_pale_oaks_and_their_moss() {
         "minecraft:short_grass",
         "minecraft:tall_grass",
     ]
-    .map(|name| (name, states_of(name)));
+    .map(|name| (name, states_of(name).expect("the corpus holds the block")));
     let mut counts = [0usize; 6];
     for merged in region.values() {
         for section in merged.sections.iter().flatten() {

@@ -1,3 +1,5 @@
+use crate::fault::Checked;
+use crate::fault::OrFault;
 use glam::IVec3;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
@@ -106,25 +108,32 @@ fn cell_elimination_matches_the_block_by_block_fill() {
 }
 
 #[test]
-fn a_bearded_column_matches_the_block_by_block_fill_of_the_summed_density() {
-    bearded_columns_match_the_block_by_block_fill_of_the_summed_density(0);
+fn a_bearded_column_matches_the_block_by_block_fill_of_the_summed_density() -> Checked {
+    bearded_columns_match_the_block_by_block_fill_of_the_summed_density(0)
 }
 
 mod exhaustive {
+    use crate::fault::Checked;
+
     #[test]
-    fn a_bearded_column_matches_the_block_by_block_fill_of_the_summed_density() {
-        super::bearded_columns_match_the_block_by_block_fill_of_the_summed_density(1);
+    fn a_bearded_column_matches_the_block_by_block_fill_of_the_summed_density() -> Checked {
+        super::bearded_columns_match_the_block_by_block_fill_of_the_summed_density(1)
     }
 }
 
-fn bearded_columns_match_the_block_by_block_fill_of_the_summed_density(radius: i32) {
+fn bearded_columns_match_the_block_by_block_fill_of_the_summed_density(radius: i32) -> Checked {
     let dim = structure_dimension("minecraft:village_plains", "minecraft:plains");
     let index = dim
         .ctx
         .structures
         .as_deref()
-        .expect("a structure dimension carries its index");
-    let terrain = dim.ctx.terrain.terrain.as_deref().expect("a noise context");
+        .or_fault("a structure dimension carries its index")?;
+    let terrain = dim
+        .ctx
+        .terrain
+        .terrain
+        .as_deref()
+        .or_fault("a noise context")?;
     let y_sections = &dim.ctx.terrain.y_sections[..];
     let stone = terrain.router.default_block_state;
     let (mut checked, mut raised, mut carved) = (0usize, 0usize, 0usize);
@@ -136,7 +145,7 @@ fn bearded_columns_match_the_block_by_block_fill_of_the_summed_density(radius: i
                 col,
                 index.starts_reaching(col).iter().map(|(_, start)| start),
             )
-            .unwrap_or_else(|| panic!("{col:?} beside the village carries no beard"));
+            .or_fault(format!("{col:?} beside the village carries no beard"))?;
         let fill = |beard: Option<&Beard>| {
             let mut column = ColumnBlocks::new(y_sections);
             let mut cells = AquiferCells::default();
@@ -182,17 +191,19 @@ fn bearded_columns_match_the_block_by_block_fill_of_the_summed_density(radius: i
                     for y in 0..16 {
                         let at =
                             IVec3::new(volume.block_x(x), volume.block_y(y), volume.block_z(z));
-                        let summed = density[volume.index_unchecked(x, y, z)]
+                        let summed = *density
+                            .get(volume.index_unchecked(x, y, z))
+                            .or_fault("the density holds the cell")?
                             + beard.sample(at.x, at.y, at.z);
                         let expected = oracle
                             .substance(at.x, at.y, at.z, f64::from(summed), &mut barrier)
                             .unwrap_or(stone);
-                        let got = bearded.get(x, at.y, z).expect("the section exists");
+                        let got = bearded.get(x, at.y, z).or_fault("the section exists")?;
                         assert_eq!(
                             got, expected,
                             "block at {at} differs from the block-by-block fill of the summed density"
                         );
-                        let without = bare.get(x, at.y, z).expect("the section exists");
+                        let without = bare.get(x, at.y, z).or_fault("the section exists")?;
                         raised += usize::from(without == VoxelId(0) && got == stone);
                         carved += usize::from(without == stone && got != stone);
                         checked += 1;
@@ -208,6 +219,7 @@ fn bearded_columns_match_the_block_by_block_fill_of_the_summed_density(radius: i
         "the beard raised no air to stone around the village"
     );
     assert!(carved > 0, "the beard carved no stone around the village");
+    Ok(())
 }
 
 #[test]

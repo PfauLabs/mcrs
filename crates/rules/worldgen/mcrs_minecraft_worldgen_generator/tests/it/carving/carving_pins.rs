@@ -14,6 +14,9 @@ use mcrs_minecraft_worldgen_density_router::NoiseRouter;
 use mcrs_voxel::ColumnPos;
 
 use super::carving_regions::planned_mask;
+use crate::fault::Checked;
+use crate::fault::Fault;
+use crate::fault::OrFault;
 use mcrs_minecraft_registry_fixtures::corpus;
 use mcrs_minecraft_registry_fixtures::corpus_state_of;
 use mcrs_minecraft_worldgen_corpus_fixtures::support::build_settings_router;
@@ -75,15 +78,14 @@ impl Dimension {
     }
 }
 
-fn world(dimension: Dimension, seed: u64) -> (NoiseRouter, CarverBiomeTable) {
-    (
-        build_settings_router(dimension.settings(), seed)
-            .unwrap()
-            .router,
-        CarverBiomeTable::from_climate(dimension.preset().parameter_list(), |biome| {
-            carvers_of(biome).unwrap()
-        }),
-    )
+fn world(dimension: Dimension, seed: u64) -> Checked<(NoiseRouter, CarverBiomeTable)> {
+    let router = build_settings_router(dimension.settings(), seed)?.router;
+    let list = dimension.preset().parameter_list();
+    for &biome in list.values() {
+        carvers_of(biome)?;
+    }
+    let table = CarverBiomeTable::from_climate(list, |biome| carvers_of(biome).unwrap_or_default());
+    Ok((router, table))
 }
 
 fn square(x: std::ops::Range<i32>, z: std::ops::Range<i32>) -> Vec<(i32, i32)> {
@@ -108,13 +110,15 @@ struct MaskSet {
 }
 
 impl MaskSet {
-    fn label(&self) -> String {
-        let (first, last) = (self.columns[0], self.columns[self.columns.len() - 1]);
-        format!(
+    fn label(&self) -> Checked<String> {
+        let (Some(first), Some(last)) = (self.columns.first(), self.columns.last()) else {
+            return Err(Fault::new("a mask set holds columns"));
+        };
+        Ok(format!(
             "{} seed {} columns {first:?}..{last:?}",
             self.dimension.settings(),
             self.seed
-        )
+        ))
     }
 }
 
@@ -147,29 +151,31 @@ const MASK_DIGESTS: [u64; 6] = [
     17836901075532815685,
 ];
 
-fn assert_masks_are_pinned(sets: &[MaskSet], pinned: &[u64]) {
-    let digests = sets
+fn assert_masks_are_pinned(sets: &[MaskSet], pinned: &[u64]) -> Checked {
+    let digests: Checked<Vec<_>> = sets
         .iter()
         .map(|set| {
-            let (router, table) = world(set.dimension, set.seed);
+            let (router, table) = world(set.dimension, set.seed)?;
             let height = extent(&router);
             let mut planner = GenerationPlanner::default();
-            let digest = set.columns.iter().fold(FNV_OFFSET, |hash, &column| {
-                let mask = planned_mask(&mut planner, &router, &table, height, column);
-                mix(hash, mask_digest(&mask))
-            });
-            (set.label(), digest)
+            let mut digest = FNV_OFFSET;
+            for &column in &set.columns {
+                let mask = planned_mask(&mut planner, &router, &table, height, column)?;
+                digest = mix(digest, mask_digest(&mask));
+            }
+            Ok((set.label()?, digest))
         })
         .collect();
-    assert_pinned(digests, pinned);
+    assert_pinned(digests?, pinned);
+    Ok(())
 }
 
 #[test]
-fn the_per_column_mask_is_what_it_was() {
-    assert_masks_are_pinned(&mask_sets()[..1], &MASK_DIGESTS[..1]);
+fn the_per_column_mask_is_what_it_was() -> Checked {
+    assert_masks_are_pinned(&mask_sets()[..1], &MASK_DIGESTS[..1])
 }
 
-fn biome_registry(dimension: Dimension) -> Registries {
+fn biome_registry(dimension: Dimension) -> Checked<Registries> {
     let mut names: Vec<&str> = Vec::new();
     let texts: Vec<String> = (dimension.biomes().values())
         .map(ToString::to_string)
@@ -186,50 +192,56 @@ fn biome_registry(dimension: Dimension) -> Registries {
         }
     }
     names.sort_unstable();
-    mcrs_minecraft_registry_fixtures::biome_registry(&names).unwrap()
+    Ok(mcrs_minecraft_registry_fixtures::biome_registry(&names)?)
 }
 
-fn carving_context(dimension: Dimension, seed: u64) -> DimensionContext {
-    let registry = biome_registry(dimension);
+fn carving_context(dimension: Dimension, seed: u64) -> Checked<DimensionContext> {
+    let registry = biome_registry(dimension)?;
     let (terrain, material) = mcrs_minecraft_worldgen_corpus_fixtures::support::material_router(
         dimension.settings(),
         seed,
         &registry,
-    )
-    .unwrap();
+    )?;
     let source = BiomeSource::MultiNoise(MultiNoiseBiomeSource::Preset(
         mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::parameter_list_id(
             dimension.preset().name(),
         ),
     ));
     let mut context = fill_context(terrain, material, registry, source);
-    let (_, table) = world(dimension, seed);
+    let (_, table) = world(dimension, seed)?;
     context.terrain.program.carvers = Some(Arc::new(table));
-    let bedrock = corpus().id_of("minecraft:bedrock").unwrap();
+    let bedrock = corpus()
+        .id_of("minecraft:bedrock")
+        .or_fault("the corpus holds bedrock")?;
     if let ColumnGenerator::Modern { carver_blocks, .. } = &mut context.terrain.program.generator {
         *carver_blocks = Arc::new(ModernCarverBlockIds::resolve(corpus(), [bedrock]));
     }
-    context
+    Ok(context)
 }
 
-fn block_key(keys: &mut HashMap<u16, u64>, state: VoxelId) -> u64 {
-    *keys.entry(state.0).or_insert_with(|| {
-        let id = corpus_state_of(state).unwrap();
-        let block = corpus().owner(id).unwrap();
-        let name = block
-            .identifier
-            .as_str()
-            .bytes()
-            .fold(FNV_OFFSET, |hash, byte| mix(hash, u64::from(byte)));
-        mix(name, u64::from(id.number() - block.base_state_id.number()))
-    })
+fn block_key(keys: &mut HashMap<u16, u64>, state: VoxelId) -> Checked<u64> {
+    if let Some(&key) = keys.get(&state.0) {
+        return Ok(key);
+    }
+    let id = corpus_state_of(state).or_fault("a voxel of the column is a state of the corpus")?;
+    let block = corpus()
+        .owner(id)
+        .or_fault("a state of the corpus has an owner")?;
+    let name = block
+        .identifier
+        .as_str()
+        .bytes()
+        .fold(FNV_OFFSET, |hash, byte| mix(hash, u64::from(byte)));
+    let key = mix(name, u64::from(id.number() - block.base_state_id.number()));
+    keys.insert(state.0, key);
+    Ok(key)
 }
 
 fn column_digest(
     context: &DimensionContext,
     column: (i32, i32),
     keys: &mut HashMap<u16, u64>,
-) -> u64 {
+) -> Checked<u64> {
     let mut scratch = TerrainScratch::default();
     let mut cells = AquiferCells::default();
     let col = ColumnPos::new(column.0, column.1);
@@ -242,19 +254,24 @@ fn column_digest(
         &mut cells,
         &mut scratch,
     )
-    .expect("the dimension has a noise router");
+    .or_fault("the dimension has a noise router")?;
     let mut hash = FNV_OFFSET;
+    let mut fault = None;
     for (index, section) in snapshot.sections.iter().enumerate() {
         hash = mix(hash, index as u64);
         let Some((blocks, _)) = section else {
             hash = mix(hash, u64::MAX);
             continue;
         };
-        blocks
-            .0
-            .for_each(|state| hash = mix(hash, block_key(keys, state)));
+        blocks.0.for_each(|state| match block_key(keys, state) {
+            Ok(key) => hash = mix(hash, key),
+            Err(error) => fault = fault.take().or(Some(error)),
+        });
     }
-    hash
+    match fault {
+        Some(error) => Err(error),
+        None => Ok(hash),
+    }
 }
 
 struct ColumnSet {
@@ -316,39 +333,41 @@ const COLUMN_DIGESTS: [u64; 6] = [
     11861930964516073630,
 ];
 
-fn assert_columns_are_pinned(sets: &[ColumnSet], pinned: &[u64]) {
+fn assert_columns_are_pinned(sets: &[ColumnSet], pinned: &[u64]) -> Checked {
     let mut keys = HashMap::new();
-    let digests = sets
+    let digests: Checked<Vec<_>> = sets
         .iter()
         .map(|set| {
-            let mut context = carving_context(set.dimension, set.seed);
+            let mut context = carving_context(set.dimension, set.seed)?;
             if !set.surfaced {
                 context.terrain.material = None;
             }
-            let digest = set.columns.iter().fold(FNV_OFFSET, |hash, &column| {
-                mix(hash, column_digest(&context, column, &mut keys))
-            });
-            (set.label(), digest)
+            let mut digest = FNV_OFFSET;
+            for &column in &set.columns {
+                digest = mix(digest, column_digest(&context, column, &mut keys)?);
+            }
+            Ok((set.label(), digest))
         })
         .collect();
-    assert_pinned(digests, pinned);
+    assert_pinned(digests?, pinned);
+    Ok(())
 }
 
 #[test]
-fn the_carved_column_is_what_it_was() {
-    assert_columns_are_pinned(&column_sets()[..2], &COLUMN_DIGESTS[..2]);
+fn the_carved_column_is_what_it_was() -> Checked {
+    assert_columns_are_pinned(&column_sets()[..2], &COLUMN_DIGESTS[..2])
 }
 
 mod exhaustive {
     use super::*;
 
     #[test]
-    fn the_per_column_mask_of_every_other_set_is_what_it_was() {
-        assert_masks_are_pinned(&mask_sets()[1..], &MASK_DIGESTS[1..]);
+    fn the_per_column_mask_of_every_other_set_is_what_it_was() -> Checked {
+        assert_masks_are_pinned(&mask_sets()[1..], &MASK_DIGESTS[1..])
     }
 
     #[test]
-    fn the_carved_ocean_and_nether_columns_are_what_they_were() {
-        assert_columns_are_pinned(&column_sets()[2..], &COLUMN_DIGESTS[2..]);
+    fn the_carved_ocean_and_nether_columns_are_what_they_were() -> Checked {
+        assert_columns_are_pinned(&column_sets()[2..], &COLUMN_DIGESTS[2..])
     }
 }

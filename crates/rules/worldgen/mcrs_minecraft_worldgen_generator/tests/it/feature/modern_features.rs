@@ -1,3 +1,5 @@
+use crate::fault::Checked;
+use crate::fault::OrFault;
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_worldgen_feature::compile::LoadedFeatures;
 use mcrs_minecraft_worldgen_generator::DecorationScratch;
@@ -55,70 +57,72 @@ const PLACEMENT: &str = r#"[
 
 const BIOME: &str = "minecraft:plains";
 
-fn tables() -> FeatureTables {
+fn tables() -> Checked<FeatureTables> {
     tables_of(ORE, PLACEMENT)
 }
 
-fn tables_of(feature_json: &str, placement_json: &str) -> FeatureTables {
-    let feature: Feature = serde_json::from_str(feature_json).expect("the feature parses");
-    let placement: Vec<PlacementModifier> =
-        serde_json::from_str(placement_json).expect("the placement parses");
-    one_step(vec![test_entry(feature, placement)], BIOME)
+fn tables_of(feature_json: &str, placement_json: &str) -> Checked<FeatureTables> {
+    let feature: Feature = serde_json::from_str(feature_json)?;
+    let placement: Vec<PlacementModifier> = serde_json::from_str(placement_json)?;
+    Ok(one_step(vec![test_entry(feature, placement)?], BIOME))
 }
 
-fn test_entry(feature: Feature, placement: Vec<PlacementModifier>) -> Arc<CompiledPlacedFeature> {
-    Arc::new(CompiledPlacedFeature {
-        id: Some(ResourceLocationBuf::read("minecraft:ore_coal_test").unwrap()),
+fn test_entry(
+    feature: Feature,
+    placement: Vec<PlacementModifier>,
+) -> Checked<Arc<CompiledPlacedFeature>> {
+    Ok(Arc::new(CompiledPlacedFeature {
+        id: Some(ResourceLocationBuf::read("minecraft:ore_coal_test")?),
         placed: PlacedFeature {
             feature: Holder::Inline(Box::new(feature)),
             placement,
         },
-    })
+    }))
 }
 
 fn program_of(tables: &FeatureTables, registry: &Registries) -> FeatureProgram {
     build_program(tables, &LoadedFeatures::default(), registry, 0)
 }
 
-fn stone() -> VoxelId {
-    VoxelId::from(
-        blocks()
-            .0
-            .default_state("minecraft:stone")
-            .unwrap()
-            .number(),
-    )
+fn stone() -> Checked<VoxelId> {
+    let state = blocks()
+        .0
+        .default_state("minecraft:stone")
+        .or_fault("the corpus holds stone")?;
+    Ok(VoxelId::from(state.number()))
 }
 
-fn coal_ore() -> VoxelId {
-    VoxelId::from(
-        blocks()
-            .0
-            .default_state("minecraft:coal_ore")
-            .unwrap()
-            .number(),
-    )
+fn coal_ore() -> Checked<VoxelId> {
+    let state = blocks()
+        .0
+        .default_state("minecraft:coal_ore")
+        .or_fault("the corpus holds coal ore")?;
+    Ok(VoxelId::from(state.number()))
 }
 
-fn region(center: ColumnPos, y_sections: &Arc<[i32]>) -> RegionSnapshots {
-    region_of(center, |col| {
-        flat_snapshot(col, y_sections, |_| Some(stone()), Some(100))
-    })
+fn region(center: ColumnPos, y_sections: &Arc<[i32]>) -> Checked<RegionSnapshots> {
+    let stone = stone()?;
+    Ok(region_of(center, |col| {
+        flat_snapshot(col, y_sections, |_| Some(stone), Some(100))
+    }))
 }
 
-fn run(center: ColumnPos) -> Vec<(ColumnPos, Vec<(u32, VoxelId)>)> {
-    run_tables(tables(), center)
+fn run(center: ColumnPos) -> Checked<Vec<(ColumnPos, Vec<(u32, VoxelId)>)>> {
+    run_tables(tables()?, center)
 }
 
-fn run_tables(tables: FeatureTables, center: ColumnPos) -> Vec<(ColumnPos, Vec<(u32, VoxelId)>)> {
-    let terrain = Arc::new(build_beta_router().unwrap());
+fn run_tables(
+    tables: FeatureTables,
+    center: ColumnPos,
+) -> Checked<Vec<(ColumnPos, Vec<(u32, VoxelId)>)>> {
+    let terrain = Arc::new(build_beta_router()?);
     let y_sections = dimension_y_sections(&terrain.router, -64, 24);
-    let registry = biome_registry(&[BIOME]).unwrap();
+    let registry = biome_registry(&[BIOME])?;
     let program = Arc::new(program_of(&tables, &registry));
     let ctx = bare_fill_context(terrain);
     let decoration = ctx.with_program(Arc::clone(&program));
 
-    let snapshots = region(center, &y_sections);
+    let snapshots = region(center, &y_sections)?;
     let mut column = ColumnBlocks::from_sections(&snapshots[4].sections, &y_sections);
     let mut cubes = mcrs_minecraft_worldgen_staging::RingCubes::default();
     let inputs = ctx.terrain.region_inputs();
@@ -131,35 +135,36 @@ fn run_tables(tables: FeatureTables, center: ColumnPos) -> Vec<(ColumnPos, Vec<(
         &mut cubes,
     );
     decoration.run(&mut region, 0, &[], &mut DecorationScratch::default());
-    region
+    Ok(region
         .finish()
         .into_iter()
         .map(|(col, delta)| (col, delta.writes))
-        .collect()
+        .collect())
 }
 
 #[test]
-fn a_modern_run_places_the_ore_the_window_biome_carries() {
-    let deltas = run(ColumnPos::new(3, -5));
+fn a_modern_run_places_the_ore_the_window_biome_carries() -> Checked {
+    let deltas = run(ColumnPos::new(3, -5))?;
     let written: usize = deltas.iter().map(|(_, writes)| writes.len()).sum();
     assert_eq!(written, 128, "the twenty veins of this column");
     assert!(
         deltas.len() > 1,
         "a vein seeded at the border reaches the neighbour"
     );
-    let ore = coal_ore();
+    let ore = coal_ore()?;
     for (col, writes) in &deltas {
         for (cell, state) in writes {
             assert_eq!(*state, ore, "{col:?} took a block that is not the ore");
             assert!(*cell < 24 * ColumnBlocks::SECTION_VOLUME as u32);
         }
     }
+    Ok(())
 }
 
 #[test]
-fn a_biome_the_source_cannot_answer_with_carries_no_features() {
-    let registry = biome_registry(&[BIOME]).unwrap();
-    let program = program_of(&tables(), &registry);
+fn a_biome_the_source_cannot_answer_with_carries_no_features() -> Checked {
+    let registry = biome_registry(&[BIOME])?;
+    let program = program_of(&tables()?, &registry);
     assert!(program.slot_of(0).is_some());
     assert!(program.slot_of(1).is_none());
     assert!(
@@ -169,16 +174,17 @@ fn a_biome_the_source_cannot_answer_with_carries_no_features() {
             .all(fixedbitset::FixedBitSet::is_clear)
     );
     assert!(!program.present(&[0])[0].is_clear());
+    Ok(())
 }
 
 #[test]
-fn a_missing_name_fails_the_build_and_an_unsupported_shape_only_skips() {
-    let registry = biome_registry(&[BIOME]).unwrap();
+fn a_missing_name_fails_the_build_and_an_unsupported_shape_only_skips() -> Checked {
+    let registry = biome_registry(&[BIOME])?;
     let selecting = tables_of(
         r#"{ "type": "minecraft:random_selector", "features": [],
              "default": "test:absent" }"#,
         "[]",
-    );
+    )?;
     let error = try_build_program(&selecting, &LoadedFeatures::default(), &registry, 0, None)
         .err()
         .expect("a missing name fails the build")
@@ -193,7 +199,7 @@ fn a_missing_name_fails_the_build_and_an_unsupported_shape_only_skips() {
         r#"[{ "type": "minecraft:block_predicate_filter",
               "predicate": { "type": "minecraft:would_survive",
                              "state": "minecraft:stone" } }]"#,
-    );
+    )?;
     let program = program_of(&surviving_stone, &registry);
     assert!(
         program.generator_at(0, 0).is_none(),
@@ -203,10 +209,11 @@ fn a_missing_name_fails_the_build_and_an_unsupported_shape_only_skips() {
         program.present(&[0])[0].contains(0),
         "the biome still carries it"
     );
+    Ok(())
 }
 
 #[test]
-fn a_nested_feature_without_a_generator_still_spends_its_chain() {
+fn a_nested_feature_without_a_generator_still_spends_its_chain() -> Checked {
     fn selector(nested_chain: &str) -> String {
         format!(
             r#"{{
@@ -232,10 +239,10 @@ fn a_nested_feature_without_a_generator_still_spends_its_chain() {
                 r#"[{ "type": "minecraft:count", "count": 8 }, { "type": "minecraft:in_square" }]"#,
             ),
             PLACEMENT,
-        ),
+        )?,
         center,
-    );
-    let bare = run_tables(tables_of(&selector("[]"), PLACEMENT), center);
+    )?;
+    let bare = run_tables(tables_of(&selector("[]"), PLACEMENT)?, center)?;
 
     assert!(
         !chained.is_empty() && !bare.is_empty(),
@@ -245,18 +252,19 @@ fn a_nested_feature_without_a_generator_still_spends_its_chain() {
         chained, bare,
         "the nested chain spent no draws on the parent's source"
     );
+    Ok(())
 }
 
 #[test]
-fn a_biome_carries_a_feature_it_names_at_any_step() {
+fn a_biome_carries_a_feature_it_names_at_any_step() -> Checked {
     const OTHER: &str = "minecraft:desert";
 
-    let registry = biome_registry(&[BIOME, OTHER]).unwrap();
+    let registry = biome_registry(&[BIOME, OTHER])?;
 
     let shared = test_entry(
-        serde_json::from_str::<Feature>(ORE).expect("the ore feature parses"),
-        serde_json::from_str::<Vec<PlacementModifier>>(PLACEMENT).expect("the placement parses"),
-    );
+        serde_json::from_str::<Feature>(ORE)?,
+        serde_json::from_str::<Vec<PlacementModifier>>(PLACEMENT)?,
+    )?;
     let bits = |set: bool| {
         let mut bits = fixedbitset::FixedBitSet::with_capacity(1);
         if set {
@@ -288,13 +296,14 @@ fn a_biome_carries_a_feature_it_names_at_any_step() {
         program.carries(other, 0, 0),
         "the biome names this placed feature at step 1, so the filter passes at step 0 too"
     );
+    Ok(())
 }
 
 #[test]
-fn the_empty_fluid_matches_every_state_that_holds_no_fluid() {
+fn the_empty_fluid_matches_every_state_that_holds_no_fluid() -> Checked {
     use mcrs_minecraft_worldgen_feature::compile::{BlockResolver, StateQuery};
 
-    let registries = biome_registry(&[BIOME]).unwrap();
+    let registries = biome_registry(&[BIOME])?;
     let resolver = mcrs_minecraft_worldgen_generator::resolver::Resolver::new(
         &blocks().0,
         &registries,
@@ -304,7 +313,7 @@ fn the_empty_fluid_matches_every_state_that_holds_no_fluid() {
             .block_state_providers,
     )
     .expect("the corpus resolves");
-    let set = fluid_set("minecraft:empty");
+    let set = fluid_set("minecraft:empty")?;
     let mask = resolver
         .states(StateQuery::Fluids(
             &set,
@@ -324,14 +333,15 @@ fn the_empty_fluid_matches_every_state_that_holds_no_fluid() {
         !mask.contains(water.number() as usize),
         "water is not the empty fluid"
     );
+    Ok(())
 }
 
 #[test]
-fn a_source_only_fluid_query_holds_sources_and_waterlogged_blocks() {
+fn a_source_only_fluid_query_holds_sources_and_waterlogged_blocks() -> Checked {
     use mcrs_minecraft_block_predicate::state_properties::StatePropertiesPredicate;
     use mcrs_minecraft_worldgen_feature::compile::{BlockResolver, StateQuery};
 
-    let registries = biome_registry(&[BIOME]).unwrap();
+    let registries = biome_registry(&[BIOME])?;
     let providers = std::collections::BTreeMap::new();
     let resolver = mcrs_minecraft_worldgen_generator::resolver::Resolver::new(
         &blocks().0,
@@ -342,9 +352,9 @@ fn a_source_only_fluid_query_holds_sources_and_waterlogged_blocks() {
     )
     .expect("the corpus resolves");
     let resolver = &resolver;
-    let sources: StatePropertiesPredicate = serde_json::from_str(r#"{"source": "true"}"#).unwrap();
+    let sources: StatePropertiesPredicate = serde_json::from_str(r#"{"source": "true"}"#)?;
     let mask = resolver
-        .states(StateQuery::Fluids(&fluid_set("minecraft:water"), &sources))
+        .states(StateQuery::Fluids(&fluid_set("minecraft:water")?, &sources))
         .expect("water resolves");
     for (name, properties, held) in [
         ("water", &[("level", "0")][..], true),
@@ -361,10 +371,11 @@ fn a_source_only_fluid_query_holds_sources_and_waterlogged_blocks() {
             "{name} {properties:?}"
         );
     }
+    Ok(())
 }
 
-fn fluid_set(name: &str) -> KeySet<Fluid> {
-    KeySet::List(Box::new([ResourceKeyBuf::from_location(
-        ResourceLocationBuf::read(name).unwrap(),
-    )]))
+fn fluid_set(name: &str) -> Checked<KeySet<Fluid>> {
+    Ok(KeySet::List(Box::new([ResourceKeyBuf::from_location(
+        ResourceLocationBuf::read(name)?,
+    )])))
 }
