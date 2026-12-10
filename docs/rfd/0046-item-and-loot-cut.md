@@ -539,5 +539,20 @@ maintainer. Open question 4 named a crate that bakes the loot registries. The wi
   count and the blocks to `VanillaBlockDrops::new` by value.
 - `crates/profiles.json` gets the row "Minigame server" for `vanilla_block_drops`. The row
   refuses every other `vanilla_*` crate.
-- The cut of `loot_table` into a roll crate and a bake crate is still not done. It needs the
-  four works of the section "Proposal".
+
+2026-12-10: the cut of `loot_table` is done. The witness `vanilla_block_drops` makes the four
+works of the section "Proposal" no condition of the cut.
+
+- `loot_table` keeps its name and holds the roll: 8 files and `lib.rs`, 9 entries.
+- `loot_table_bake` is a new crate in `crates/rules/inventory`. It holds the bake and the file
+  form: 11 files and `lib.rs`, 12 entries. It depends on `loot_table`.
+- `LootTables::bake` becomes the function `bake_loot_tables`, and `ItemRules::bake` becomes
+  `bake_item_rules`. `LootTables` gets the constructor `LootTables::new`.
+- The baker builds the nodes from outside their crate. The node types `Table`, `Pool`,
+  `Entry`, `EntryKind`, `Span`, `Modifier`, `ModifierOp`, `CountIncrease`, `SetLevel`,
+  `SetAttribute`, `ItemRules` and `EnchantmentRule` are public with public fields. A struct
+  literal is their constructor.
+- The tests that read JSON, bake it and roll it moved to `loot_table_bake`, which sees both
+  crates. The tree of `vanilla_block_drops` holds `loot_table` and not `loot_table_bake`.
+- The entry `wide-directory` of `loot_table` is removed from `.deslop-please.allow`.
+  `deslop-please` reports no new finding.
