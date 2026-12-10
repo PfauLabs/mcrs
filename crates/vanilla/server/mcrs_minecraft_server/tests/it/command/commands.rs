@@ -311,6 +311,7 @@ fn an_operator_sees_completes_and_runs_a_plugin_command_that_a_guest_cannot() {
             "damage",
             "data",
             "echo",
+            "environmentattribute",
             "execute",
             "fill",
             "forceload",
@@ -1878,7 +1879,8 @@ fn the_commands_packet_does_not_depend_on_the_order_of_the_command_plugins() {
             "forceload",
             "gamerule",
             "weather",
-            "tick"
+            "tick",
+            "environmentattribute"
         ]
     );
 }

@@ -1,6 +1,6 @@
 use core::fmt::{self, Display, Formatter, Write};
 
-use mcrs_minecraft_entity::spawn::{MobCategory, SpawnerData};
+use mcrs_minecraft_entity::spawn::SpawnerData;
 use mcrs_minecraft_registries::{Named, Ref};
 use mcrs_minecraft_snbt::{java_double, java_float};
 use mcrs_minecraft_text_flatten::{TextHost, plain_text};
