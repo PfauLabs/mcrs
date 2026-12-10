@@ -63,6 +63,18 @@ impl Registries {
                 static_table("minecraft:data_component_type"),
             ),
             (NameTable::SoundEvent, static_table("minecraft:sound_event")),
+            (
+                NameTable::ConsumeEffectType,
+                static_table("minecraft:consume_effect_type"),
+            ),
+            (NameTable::BlockTransformer, pack("block_transformer")),
+            (NameTable::ChickenVariant, pack("chicken_variant")),
+            (NameTable::DamageType, pack("damage_type")),
+            (
+                NameTable::DecoratedPotPattern,
+                pack("decorated_pot_pattern"),
+            ),
+            (NameTable::JukeboxSong, pack("jukebox_song")),
             (NameTable::EntityType, static_table("minecraft:entity_type")),
             (NameTable::MobEffect, static_table("minecraft:mob_effect")),
             (NameTable::Potion, static_table("minecraft:potion")),
@@ -72,6 +84,9 @@ impl Registries {
             (NameTable::TrimPattern, pack("trim_pattern")),
         ]);
         let tags = HashMap::from([
+            (NameTable::BannerPattern, pack("tags/banner_pattern")),
+            (NameTable::DamageType, pack("tags/damage_type")),
+            (NameTable::Item, pack("tags/item")),
             (NameTable::Block, pack("tags/block")),
             (NameTable::EntityType, pack("tags/entity_type")),
         ]);

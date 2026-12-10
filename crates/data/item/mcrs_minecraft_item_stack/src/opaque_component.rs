@@ -1,7 +1,7 @@
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use alloc::vec::Vec;
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OpaqueComponent {
     pub type_id: u16,
-    pub value: NbtTag,
+    pub value: Vec<u8>,
 }

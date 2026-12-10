@@ -96,6 +96,7 @@ use mcrs_minecraft_item_component::TrimMaterialId;
 use mcrs_minecraft_item_component::TrimPatternId;
 use mcrs_minecraft_item_component::Unbreakable;
 use mcrs_minecraft_item_component::UndecodedValue;
+use mcrs_minecraft_item_component::UndecodedWireValue;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
@@ -119,6 +120,7 @@ use crate::nbt_depth::check_nbt_depth;
 use crate::nbt_level::LIST_TEMPLATE_LEVELS;
 use crate::nbt_level::SLOT_TEMPLATE_LEVELS;
 use crate::nbt_level::STACK_LEVEL;
+use crate::saved_bytes::read_saved_bytes;
 use crate::saved_form::DISPLAY_DEFAULT;
 use crate::saved_form::DISPLAY_HIDDEN;
 use crate::saved_form::DISPLAY_OVERRIDE;
@@ -152,6 +154,9 @@ pub fn read_saved<L: NameLookup>(
     saved: &NbtCompound,
     names: &L,
 ) -> Result<ItemTemplate, SavedError> {
+    if saved.depth(MAX_DEPTH) > MAX_DEPTH {
+        return Err(SavedError::TooDeep);
+    }
     let stack = read_stack(saved, names, STACK_LEVEL)?;
     check_nbt_depth(stack.patch(), names).map_err(Fault::into_saved)?;
     Ok(stack)
@@ -200,7 +205,9 @@ fn read_stack<L: NameLookup>(
                 if key.is_repeated(patch.child_tags.get(..index).unwrap_or_default()) {
                     return Err(SavedError::RepeatedKey);
                 }
-                read_entry(key, value, names, depth).map(|entry| stack.put_entry(entry))?;
+                let entry = read_entry(key, value, names, depth)?;
+                stack.retain(|present| !same_byte_type(present, &entry));
+                stack.put_entry(entry);
             }
         }
         Some(_) => return Err(SavedError::BadPatch),
@@ -293,7 +300,35 @@ fn read_entry<L: NameLookup>(
         (KeyKind::Value, Some(component)) => {
             read_value_at(component, value, names, depth).map(PatchEntry::Value)
         }
-        (KeyKind::Value, None) => read_undecoded(name, value),
+        (KeyKind::Value, None) => read_shaped(name, value, names),
+    }
+}
+
+fn same_byte_type(left: &PatchEntry, right: &PatchEntry) -> bool {
+    let (value, name) = match (left, right) {
+        (PatchEntry::UndecodedWire(value), PatchEntry::UndecodedRemoval(name))
+        | (PatchEntry::UndecodedRemoval(name), PatchEntry::UndecodedWire(value)) => (value, name),
+        _ => return false,
+    };
+    DataComponentType::get(name.as_location())
+        .is_some_and(|kind| kind.id().number() == value.component().0)
+}
+
+#[inline(never)]
+fn read_shaped<L: NameLookup>(
+    name: ResourceLocation<'_>,
+    value: &NbtTag,
+    names: &L,
+) -> Result<PatchEntry, SavedError> {
+    let Some(kind) = DataComponentType::get(name) else {
+        return read_undecoded(name, value);
+    };
+    let component = ComponentType(kind.id().number());
+    match read_saved_bytes(component, value, names)? {
+        Some(bytes) => Ok(PatchEntry::UndecodedWire(UndecodedWireValue::new(
+            component, None, bytes,
+        ))),
+        None => read_undecoded(name, value),
     }
 }
 

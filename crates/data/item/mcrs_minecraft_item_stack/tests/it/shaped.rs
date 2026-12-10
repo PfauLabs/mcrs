@@ -15,7 +15,9 @@ use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_shape::SHAPES;
 use mcrs_minecraft_item_stack::HashScratch;
 use mcrs_minecraft_item_stack::HashedComponent;
+use mcrs_minecraft_item_stack::SavedError;
 use mcrs_minecraft_item_stack::hash_stack;
+use mcrs_minecraft_item_stack::read_saved;
 use mcrs_minecraft_item_stack::read_saved_component;
 use mcrs_minecraft_item_stack::write_saved;
 use mcrs_minecraft_item_stack::write_wire;
@@ -24,6 +26,7 @@ use mcrs_minecraft_item_stack_fixtures::ReportNames;
 use mcrs_minecraft_item_stack_fixtures::report_names;
 use mcrs_minecraft_item_stack_fixtures::same;
 use mcrs_minecraft_nbt::nbt_read_helper::NbtReadHelper;
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_serde::to_nbt_tag;
 use mcrs_minecraft_resource::ResourceLocation;
@@ -52,6 +55,7 @@ struct SampleFile {
 struct Sample {
     json: Option<String>,
     nbt: Option<String>,
+    saved_source: Option<String>,
     hash: Option<i32>,
     wire: String,
 }
@@ -185,6 +189,72 @@ fn the_walk_writes_the_recorded_saved_form_and_hash_of_each_shaped_sample() {
     refused.dedup();
     assert_eq!(refused, NO_SAVED_FORM);
     assert!(shaped >= 74, "each of the 74 types has a sample: {shaped}");
+}
+
+fn saved_stack(name: &str, value: NbtTag) -> NbtCompound {
+    let mut components = NbtCompound::new();
+    components.put(name, value);
+    let mut stack = NbtCompound::new();
+    stack.put("id", NbtTag::String(STONE.into()));
+    stack.put("components", NbtTag::Compound(components));
+    stack
+}
+
+#[test]
+fn the_saved_read_of_each_shaped_sample_writes_its_saved_form_back() {
+    let file: SampleFile = serde_json::from_str(
+        &fs::read_to_string(workspace("docs/spec/fixtures/item-component-samples.json"))
+            .expect("the fixture exists"),
+    )
+    .expect("the fixture has its schema");
+    let mut read = 0;
+    for (name, samples) in &file.samples {
+        let location = ResourceLocation::read(name).expect("the type name is valid");
+        if BuiltinKey::from_location(location).is_some() {
+            continue;
+        }
+        let component = component(name);
+        for sample in samples {
+            let (Some(json), Some(nbt)) = (sample.json.as_deref(), sample.nbt.as_deref()) else {
+                continue;
+            };
+            let recorded = network_nbt(nbt);
+            let json: Option<NbtTag> = sample
+                .saved_source
+                .is_none()
+                .then(|| serde_json::from_str(json).expect("the sample JSON parses"));
+            for saved in [Some(recorded.clone()), json].into_iter().flatten() {
+                let stack = read_saved(&saved_stack(name, saved), names())
+                    .unwrap_or_else(|error| panic!("{name} {}: {error:?}", sample.wire));
+                assert!(
+                    matches!(
+                        stack.patch(),
+                        [PatchEntry::UndecodedWire(value)] if value.component() == component
+                    ),
+                    "{name}: {:?}",
+                    stack.patch()
+                );
+                let written = saved_value(&stack, name);
+                assert!(
+                    same(&written, &recorded),
+                    "{name} {}: {written:?}",
+                    sample.wire
+                );
+                read += 1;
+            }
+        }
+    }
+    assert!(read >= 74, "each of the 74 types has a sample: {read}");
+}
+
+#[test]
+fn a_saved_value_that_breaks_its_shape_is_an_error_of_its_type() {
+    let name = "minecraft:damage_resistant";
+    let saved = saved_stack(name, NbtTag::Int(5));
+    assert_eq!(
+        read_saved(&saved, names()),
+        Err(SavedError::BadShapedValue(component(name)))
+    );
 }
 
 fn saved_sources() -> Vec<(String, String, NbtTag)> {

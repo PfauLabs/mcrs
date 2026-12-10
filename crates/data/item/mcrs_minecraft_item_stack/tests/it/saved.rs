@@ -37,6 +37,7 @@ use mcrs_minecraft_item_component::ToolRule;
 use mcrs_minecraft_item_component::TooltipDisplay;
 use mcrs_minecraft_item_component::Unbreakable;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
+use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_stack::SavedError;
 use mcrs_minecraft_item_stack::read_saved;
@@ -307,15 +308,18 @@ fn the_patch_keeps_one_order_whatever_the_order_of_the_saved_keys() {
     let stack = read_saved(&forward, &Names).expect("each key is valid");
     assert_eq!(read_saved(&backward, &Names).as_ref(), Ok(&stack));
 
-    let undecoded: Vec<&str> = stack
+    let undecoded: Vec<ComponentType> = stack
         .patch()
         .iter()
         .filter_map(|entry| match entry {
-            PatchEntry::Undecoded(value) => Some(value.name.as_str()),
+            PatchEntry::UndecodedWire(value) => Some(value.component()),
             _ => None,
         })
         .collect();
-    assert_eq!(undecoded, ["minecraft:entity_data"]);
+    assert_eq!(
+        undecoded,
+        [ComponentType(DataComponentType::EntityData.id().number())]
+    );
 
     let written = write_saved(&stack, &Names).expect("each entry has a saved form");
     let Some(NbtTag::Compound(patch)) = written.get("components") else {

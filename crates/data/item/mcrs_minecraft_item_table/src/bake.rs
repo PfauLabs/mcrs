@@ -3,11 +3,13 @@ use alloc::collections::BTreeMap;
 use alloc::vec::Vec;
 
 use mcrs_minecraft_item_component::Builtin;
+use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_stack::OpaqueComponent;
 use mcrs_minecraft_item_stack::Prototype;
 use mcrs_minecraft_item_stack::SavedError;
+use mcrs_minecraft_item_stack::read_saved_bytes;
 use mcrs_minecraft_item_stack::read_saved_component;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource::ResourceLocationBuf;
@@ -59,10 +61,11 @@ pub fn bake<'file, L: NameLookup>(
                 let Some(type_id) = lookup.id(NameTable::DataComponentType, location) else {
                     return Err(error(SavedError::UnknownComponentType));
                 };
-                opaque.push(OpaqueComponent {
-                    type_id,
-                    value: value.clone(),
-                });
+                let component_type = ComponentType(type_id);
+                let value = read_saved_bytes(component_type, value, &lookup)
+                    .map_err(error)?
+                    .ok_or_else(|| error(SavedError::WireValueOnly(component_type)))?;
+                opaque.push(OpaqueComponent { type_id, value });
                 let count = skipped.entry(component.clone()).or_default();
                 *count = count.saturating_add(1);
             }

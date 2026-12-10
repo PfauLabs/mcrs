@@ -83,6 +83,13 @@ impl Registries {
                 .map(|(name, entry)| (name, entry.protocol_id))
                 .collect()
         };
+        let pack = |directory: &str| {
+            pack_table(
+                &vanilla_dir()
+                    .expect("the vanilla data pack is installed")
+                    .join(directory),
+            )
+        };
         let tables = HashMap::from([
             (NameTable::Attribute, static_table("minecraft:attribute")),
             (NameTable::Block, static_table("minecraft:block")),
@@ -90,60 +97,33 @@ impl Registries {
                 NameTable::DataComponentType,
                 static_table("minecraft:data_component_type"),
             ),
-            (
-                NameTable::Enchantment,
-                pack_table(
-                    &vanilla_dir()
-                        .expect("the vanilla data pack is installed")
-                        .join("enchantment"),
-                ),
-            ),
+            (NameTable::Enchantment, pack("enchantment")),
             (NameTable::SoundEvent, static_table("minecraft:sound_event")),
+            (
+                NameTable::ConsumeEffectType,
+                static_table("minecraft:consume_effect_type"),
+            ),
+            (NameTable::BlockTransformer, pack("block_transformer")),
+            (NameTable::ChickenVariant, pack("chicken_variant")),
+            (NameTable::DamageType, pack("damage_type")),
+            (
+                NameTable::DecoratedPotPattern,
+                pack("decorated_pot_pattern"),
+            ),
+            (NameTable::JukeboxSong, pack("jukebox_song")),
             (NameTable::EntityType, static_table("minecraft:entity_type")),
             (NameTable::MobEffect, static_table("minecraft:mob_effect")),
             (NameTable::Potion, static_table("minecraft:potion")),
-            (
-                NameTable::Instrument,
-                pack_table(
-                    &vanilla_dir()
-                        .expect("the vanilla data pack is installed")
-                        .join("instrument"),
-                ),
-            ),
-            (
-                NameTable::TrimMaterial,
-                pack_table(
-                    &vanilla_dir()
-                        .expect("the vanilla data pack is installed")
-                        .join("trim_material"),
-                ),
-            ),
-            (
-                NameTable::TrimPattern,
-                pack_table(
-                    &vanilla_dir()
-                        .expect("the vanilla data pack is installed")
-                        .join("trim_pattern"),
-                ),
-            ),
+            (NameTable::Instrument, pack("instrument")),
+            (NameTable::TrimMaterial, pack("trim_material")),
+            (NameTable::TrimPattern, pack("trim_pattern")),
         ]);
         let tags = HashMap::from([
-            (
-                NameTable::Block,
-                pack_table(
-                    &vanilla_dir()
-                        .expect("the vanilla data pack is installed")
-                        .join("tags/block"),
-                ),
-            ),
-            (
-                NameTable::EntityType,
-                pack_table(
-                    &vanilla_dir()
-                        .expect("the vanilla data pack is installed")
-                        .join("tags/entity_type"),
-                ),
-            ),
+            (NameTable::BannerPattern, pack("tags/banner_pattern")),
+            (NameTable::DamageType, pack("tags/damage_type")),
+            (NameTable::Item, pack("tags/item")),
+            (NameTable::Block, pack("tags/block")),
+            (NameTable::EntityType, pack("tags/entity_type")),
         ]);
         Self { tables, tags }
     }

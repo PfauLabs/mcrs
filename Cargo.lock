@@ -8479,6 +8479,7 @@ dependencies = [
  "bevy_ecs",
  "mcrs_minecraft_client_jar",
  "mcrs_minecraft_item_component",
+ "mcrs_minecraft_item_component_key",
  "mcrs_minecraft_item_shape",
  "mcrs_minecraft_item_stack",
  "mcrs_minecraft_nbt",

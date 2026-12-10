@@ -32,6 +32,7 @@ pub enum SavedError {
     UnnamedId(NameTable),
     BadUndecodedBytes,
     WireValueOnly(ComponentType),
+    BadShapedValue(ComponentType),
     TooDeep,
 }
 
@@ -83,6 +84,11 @@ impl fmt::Display for SavedError {
             Self::WireValueOnly(component_type) => write!(
                 formatter,
                 "the component type {} has only an undecoded wire form",
+                component_type.0
+            ),
+            Self::BadShapedValue(component_type) => write!(
+                formatter,
+                "the value of the component type {} is not a valid saved form",
                 component_type.0
             ),
             Self::TooDeep => formatter.write_str("the saved form of the stack is nested too deep"),
