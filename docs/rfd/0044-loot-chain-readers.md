@@ -380,6 +380,12 @@ twelve concepts. One reader holds each phase, so no phase has a user of its own.
 is not known before the files exist. Step 8 starts from the three-part table and from the two
 parts of `loot_table`.
 
+**Replaced.** The RFD 46 note of 2026-12-10, "the cut of `loot_condition` has a design", replaces
+this section. It cuts `loot_condition` into the context, the nodes and the evaluation, and into
+the file forms and the bake. It answers the four reasons above: the lower part holds 15
+entries, the cut has two parts, `loot_table` is the crate that evaluates and does not bake,
+and the node types are public.
+
 ### The changes to RFD 40
 
 RFD 40 is in prediscussion. This RFD changes these texts, each with its reason.
@@ -574,3 +580,7 @@ The review pass of RFD 1 did not run. No objection is recorded.
 a cut into three crates. `location_predicate` has an admitted witness, and `item_predicate` is
 a candidate. `loot_condition` and `loot_table` get no design here: one candidate line is
 recorded, and it does not close them. No determination of the maintainer exists.
+
+2026-12-10: the section "The loot kernel: no cut closes it" is replaced by the RFD 46 note
+"the cut of `loot_condition` has a design". `loot_condition` gets a cut into two crates with a
+witness.

@@ -556,3 +556,47 @@ works of the section "Proposal" no condition of the cut.
   crates. The tree of `vanilla_block_drops` holds `loot_table` and not `loot_table_bake`.
 - The entry `wide-directory` of `loot_table` is removed from `.deslop-please.allow`.
   `deslop-please` reports no new finding.
+
+2026-12-10: the cut of `loot_condition` has a design. The lead accepted it for the maintainer. It
+replaces the part of RFD 44 that finds no cut. The witnesses are `vanilla_block_drops` and
+`loot_table`. Each rolls or evaluates a condition and never bakes one.
+
+- `loot_condition` keeps its name and holds the context, the nodes and the evaluation: 14 files
+  and `lib.rs`, 15 entries. It has no file form and no baker.
+- `loot_condition_bake` is a new crate in `crates/rules/inventory`. It holds the file forms and
+  the bake: 10 files and `lib.rs`, 11 entries. It depends on `loot_condition`. The tests of
+  `tests/it/` that read JSON, bake it and evaluate it move to it, because it sees both crates.
+- The tree of `vanilla_block_drops` holds `loot_condition` and not `loot_condition_bake`. The
+  tree of `loot_table` shows the same. `loot_table_bake` takes both crates. `loot_table` takes
+  `loot_condition_bake` as a dev-dependency only, for one inline test.
+- Placement runs first, on the 41 entries, and gives 30. Ruling R1 of the lead: placement
+  of step 1 of RFD 26 runs on a crate that a cut creates. Determination 17 of RFD 14 forbids
+  only a second pass on files that one pass made.
+- The three node enums are public. `Test` becomes `Condition`, `IntNode` becomes `IntProvider`,
+  and `FloatNode` becomes `FloatProvider`. Their variants and their fields are public. The three
+  wrapper files end, and `IntProvider::constant(value)` becomes `IntProvider::Constant(value)`.
+  This removes 3 entries and gives 27.
+- The evaluator is public and is named `ConditionEvaluation`. A caller writes
+  `ConditionEvaluation::new(inputs, random, scratch).test(&condition)`. The methods `read_int`
+  and `read_float` read a provider. A node never names the evaluator. `Named<N>` becomes
+  `NamedEntry<N>`.
+- `EntryKind` ends. `MemberKind` replaces it in the baker and in the dependency record.
+  `NamedEntries::reach` ends. The baker reads the public fields of `NamedEntries`, `NamedEntry`
+  and `Reach`.
+- The small types go to the file of their one namer, as determination 9 of RFD 14 says. The
+  parts of the file forms go to `condition_file.rs`. `BakeReport` and `NamedSource` go to
+  `condition_baker.rs`. `ScoreView` and `ScoreHolder` go to `loot_world.rs`. `ValueCheck`,
+  `WeightedEntry`, `ScoreTarget`, `EnvironmentRead` and `EnvironmentNumber` go to `node.rs`.
+  `equipment_slots` goes to `condition_baker.rs`.
+- No spare entry exists. The lower crate holds 15 entries, and the upper crate holds 11.
+- The four reasons of RFD 44 for the candidate have answers:
+  - The second part holds 15 entries, not 17. Placement removes the small files, and the
+    wrappers end.
+  - The cut has two parts. The context, the nodes and the evaluation stay together, so no
+    crate must build a context and not evaluate.
+  - The crate that evaluates and does not bake exists. It is `loot_table`, and the end user
+    is `vanilla_block_drops`.
+  - The baker builds the nodes from outside, so the node types are public. Each public type
+    is a node that a caller reads, and no constructor wraps a field. The lint counts of
+    `shallow-module` follow this note when the step is done.
+- The entry `wide-directory` of `loot_condition` is removed from `.deslop-please.allow`.
