@@ -24,6 +24,7 @@ pub use holds::TypedWrite;
 pub use holds::Values;
 pub use name_lookup::NameLookup;
 pub use name_lookup::NoNames;
+pub use name_lookup::is_air;
 pub use name_table::NameTable;
 pub use saved::Saved;
 pub use saved_seed::SavedSeed;

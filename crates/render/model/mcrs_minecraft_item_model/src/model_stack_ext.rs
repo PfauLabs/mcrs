@@ -1,16 +1,14 @@
 use mcrs_minecraft_enchantment::Enchantments;
 use mcrs_minecraft_item::data_component_type_keys::DataComponentType;
-use mcrs_minecraft_item_component::Bees;
 use mcrs_minecraft_item_component::Builtin;
 use mcrs_minecraft_item_component::BuiltinKey;
-use mcrs_minecraft_item_component::BundleContents;
-use mcrs_minecraft_item_component::ChargedProjectiles;
-use mcrs_minecraft_item_component::EnchantmentGlintOverride;
 use mcrs_minecraft_item_component::PatchEntry;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_key::item_keys::Item;
+use mcrs_minecraft_item_shape::Leaf;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
+use mcrs_minecraft_item_shape::ValueView;
 use mcrs_minecraft_item_shape::Values;
 use mcrs_minecraft_item_stack::Damage;
 use mcrs_minecraft_item_stack::MaxDamage;
@@ -116,8 +114,9 @@ impl ModelStackExt for TableView<'_> {
     }
 
     fn has_foil(&self) -> bool {
-        if let Some(EnchantmentGlintOverride(foil)) = self.get::<EnchantmentGlintOverride>() {
-            return *foil;
+        let glint = Values::value(self, component(DataComponentType::EnchantmentGlintOverride));
+        if let Some(Ok(ValueView::Leaf(Leaf::Bool(foil)))) = glint.map(ValueView::of) {
+            return foil;
         }
         if is_item(self, Item::Compass) && self.has(DataComponentType::LodestoneTracker) {
             return true;
@@ -127,16 +126,11 @@ impl ModelStackExt for TableView<'_> {
     }
 
     fn bundle_weight(&self) -> f32 {
-        let Some(BundleContents(contents)) = self.get::<BundleContents>() else {
-            return 0.0;
-        };
-        contents
-            .iter()
+        stacks(self, DataComponentType::BundleContents)
             .map(|child| {
-                let child = TableView::of_template(child, self.table());
                 let weight = if child.has(DataComponentType::BundleContents) {
                     child.bundle_weight() + 1.0 / 16.0
-                } else if child.get::<Bees>().is_some_and(|bees| !bees.0.is_empty()) {
+                } else if has_bees(&child) {
                     1.0
                 } else {
                     1.0 / child.max_stack_size()
@@ -147,21 +141,43 @@ impl ModelStackExt for TableView<'_> {
     }
 
     fn charge_type(&self) -> ChargeType {
-        let projectiles = self
-            .get::<ChargedProjectiles>()
-            .map_or(&[][..], |projectiles| &projectiles.0[..]);
-        if projectiles.is_empty() {
+        let mut projectiles = stacks(self, DataComponentType::ChargedProjectiles).peekable();
+        if projectiles.peek().is_none() {
             ChargeType::None
-        } else if projectiles.iter().any(|projectile| {
-            is_item(
-                &TableView::of_template(projectile, self.table()),
-                Item::FireworkRocket,
-            )
-        }) {
+        } else if projectiles.any(|projectile| is_item(&projectile, Item::FireworkRocket)) {
             ChargeType::Rocket
         } else {
             ChargeType::Arrow
         }
+    }
+}
+
+fn component(kind: DataComponentType) -> ComponentType {
+    ComponentType(kind.id().number())
+}
+
+fn stacks<'v>(
+    view: &'v TableView<'_>,
+    kind: DataComponentType,
+) -> impl Iterator<Item = TableView<'v>> + 'v {
+    let table = view.table();
+    let elements = match Values::value(view, component(kind)).map(ValueView::of) {
+        Some(Ok(ValueView::Elements(elements))) => Some(elements),
+        _ => None,
+    };
+    elements
+        .into_iter()
+        .flatten()
+        .filter_map(move |element| match ValueView::of(element.ok()?) {
+            Ok(ValueView::Stack(stack)) => TableView::of_stored(stack, table),
+            _ => None,
+        })
+}
+
+fn has_bees(view: &TableView<'_>) -> bool {
+    match Values::value(view, component(DataComponentType::Bees)).map(ValueView::of) {
+        Some(Ok(ValueView::Elements(bees))) => bees.len() > 0,
+        _ => false,
     }
 }
 

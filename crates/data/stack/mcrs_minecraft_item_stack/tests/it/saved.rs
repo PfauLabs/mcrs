@@ -669,18 +669,15 @@ struct PlainValue {
 struct PlainError {
     kind: String,
     input: String,
-    error: String,
 }
 
-const PLAIN_KINDS: [(&str, BuiltinKey); 2] = [
-    ("repair_cost", BuiltinKey::RepairCost),
+const PLAIN_KINDS: [(&str, BuiltinKey); 1] = [("repair_cost", BuiltinKey::RepairCost)];
+
+const SHAPED_PLAIN_KINDS: [(&str, DataComponentType); 14] = [
     (
         "enchantment_glint_override",
-        BuiltinKey::EnchantmentGlintOverride,
+        DataComponentType::EnchantmentGlintOverride,
     ),
-];
-
-const SHAPED_PLAIN_KINDS: [(&str, DataComponentType); 13] = [
     ("map_id", DataComponentType::MapId),
     ("profile", DataComponentType::Profile),
     ("map_decorations", DataComponentType::MapDecorations),
@@ -781,7 +778,6 @@ fn the_components_that_the_game_saved_decode_and_write_the_same_bytes() {
             continue;
         }
         let input = parse_tag(&error.input).expect("the rejected input is valid SNBT");
-        let message = error.error.as_str();
         let nbt = with_component(&error.kind, input);
         let component = match plain {
             Plain::Typed(component) => component,
@@ -797,16 +793,7 @@ fn the_components_that_the_game_saved_decode_and_write_the_same_bytes() {
                 continue;
             }
         };
-        let expected = match component {
-            BuiltinKey::RepairCost => SavedError::OutOfRange(component),
-            _ if message.contains("within range")
-                || message.contains("must be positive")
-                || message.contains("must be non-negative") =>
-            {
-                SavedError::OutOfRange(component)
-            }
-            _ => SavedError::BadValue(component),
-        };
+        let expected = SavedError::OutOfRange(component);
         assert_eq!(
             read_saved(&nbt, &Names),
             Err(expected),

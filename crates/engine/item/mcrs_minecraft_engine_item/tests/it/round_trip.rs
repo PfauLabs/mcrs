@@ -1,6 +1,5 @@
 use bevy_ecs::system::SystemState;
 use mcrs_minecraft_engine_item::Stacks;
-use mcrs_minecraft_item_component::EnchantmentGlintOverride;
 use mcrs_minecraft_item_component::RepairCost;
 use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_item_stack::Damage;
@@ -25,14 +24,9 @@ fn to_value_gives_back_the_spawned_stack() {
         ItemStack::new(SWORD, count(1))
             .set_typed(Damage(2), &NoNames, &*TABLE)
             .expect("a value in range")
-            .set(EnchantmentGlintOverride(true), &*TABLE),
-        ItemStack::new(SWORD, count(1))
-            .unset::<EnchantmentGlintOverride>(&*TABLE)
-            .unset::<RepairCost>(&*TABLE),
+            .set(RepairCost(9), &*TABLE),
         ItemStack::new(LORED, count(3)).unset::<RepairCost>(&*TABLE),
-        ItemStack::new(FOOD, count(7))
-            .set(EnchantmentGlintOverride(true), &*TABLE)
-            .set(RepairCost(4), &*TABLE),
+        ItemStack::new(FOOD, count(7)).set(RepairCost(4), &*TABLE),
         ItemStack::new(PLAIN, count(1)).set(Soulbound(7), &*TABLE),
         ItemStack::new(PLAIN, count(1)).set(Unregistered(9), &*TABLE),
     ];

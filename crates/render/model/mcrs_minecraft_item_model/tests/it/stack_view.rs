@@ -4,11 +4,7 @@ use std::sync::LazyLock;
 use mcrs_minecraft_enchantment::EnchantmentLevel;
 use mcrs_minecraft_enchantment::Enchantments;
 use mcrs_minecraft_fixtures::fixture;
-use mcrs_minecraft_item_component::BundleContents;
-use mcrs_minecraft_item_component::ChargedProjectiles;
 use mcrs_minecraft_item_component::Count;
-use mcrs_minecraft_item_component::EnchantmentGlintOverride;
-use mcrs_minecraft_item_component::ItemTemplate;
 use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_component::PatchEntry;
 use mcrs_minecraft_item_component::UndecodedValue;
@@ -97,8 +93,26 @@ pub(crate) fn one(kind: Kind) -> ItemStack {
     stack(kind, 1)
 }
 
-fn template(kind: Kind, count: u8) -> ItemTemplate {
-    ItemTemplate::new(kind, Count::new(count).unwrap())
+fn element(kind: Kind, count: u8, values: &[(DataComponentType, Vec<u8>)]) -> Vec<u8> {
+    let mut bytes = var_int(u8::try_from(kind.0).unwrap());
+    bytes.push(count);
+    bytes.push(u8::try_from(values.len()).unwrap());
+    bytes.push(0);
+    for (component, value) in values {
+        bytes.extend(var_int(u8::try_from(component.id().number()).unwrap()));
+        bytes.extend(value);
+    }
+    bytes
+}
+
+fn list(elements: &[Vec<u8>]) -> Vec<u8> {
+    let mut bytes = vec![u8::try_from(elements.len()).unwrap()];
+    bytes.extend(elements.concat());
+    bytes
+}
+
+fn holding(kind: Kind, component: DataComponentType, elements: &[Vec<u8>]) -> ItemStack {
+    with_wire(one(kind), component, &list(elements), &TABLE)
 }
 
 pub(crate) fn enchanted(kind: Kind) -> ItemStack {
@@ -116,7 +130,7 @@ fn lodestone(kind: Kind) -> ItemStack {
         one(kind),
         DataComponentType::LodestoneTracker,
         &[0, 1],
-        &*TABLE,
+        &TABLE,
     )
 }
 
@@ -260,7 +274,14 @@ fn a_stack_view_evaluates_the_item_model_properties() {
         let bytes = [vec![1], text("honey_level"), text(value)].concat();
         with_wire(stack, DataComponentType::BlockState, &bytes, &TABLE)
     };
-    let inner_bundle = template(BUNDLE, 1).set(BundleContents(vec![template(ARROW, 32)]));
+    let inner_bundle = element(
+        BUNDLE,
+        1,
+        &[(
+            DataComponentType::BundleContents,
+            list(&[element(ARROW, 32, &[])]),
+        )],
+    );
     let with_explosion = |stack: ItemStack, colors: &[i32]| {
         let mut bytes = vec![0, u8::try_from(colors.len()).unwrap()];
         for color in colors {
@@ -405,15 +426,20 @@ fn a_stack_view_evaluates_the_item_model_properties() {
         ),
         (
             "a crossbow with an arrow",
-            one(CROSSBOW).set(ChargedProjectiles(vec![template(ARROW, 1)]), &*TABLE),
+            holding(
+                CROSSBOW,
+                DataComponentType::ChargedProjectiles,
+                &[element(ARROW, 1, &[])],
+            ),
             &charge,
             Outcome::Select(Some(1)),
         ),
         (
             "a crossbow with a rocket",
-            one(CROSSBOW).set(
-                ChargedProjectiles(vec![template(ARROW, 1), template(ROCKET, 1)]),
-                &*TABLE,
+            holding(
+                CROSSBOW,
+                DataComponentType::ChargedProjectiles,
+                &[element(ARROW, 1, &[]), element(ROCKET, 1, &[])],
             ),
             &charge,
             Outcome::Select(Some(2)),
@@ -484,16 +510,17 @@ fn a_stack_view_evaluates_the_item_model_properties() {
         ),
         (
             "a bundle of arrows and a sword",
-            one(BUNDLE).set(
-                BundleContents(vec![template(ARROW, 16), template(SWORD, 1)]),
-                &*TABLE,
+            holding(
+                BUNDLE,
+                DataComponentType::BundleContents,
+                &[element(ARROW, 16, &[]), element(SWORD, 1, &[])],
             ),
             &fullness,
             Outcome::Range(1.25),
         ),
         (
             "a bundle in a bundle",
-            one(BUNDLE).set(BundleContents(vec![inner_bundle]), &*TABLE),
+            holding(BUNDLE, DataComponentType::BundleContents, &[inner_bundle]),
             &fullness,
             Outcome::Range(0.5625),
         ),
@@ -551,13 +578,23 @@ fn a_stack_view_evaluates_the_item_model_properties() {
         ),
         (
             "the glint override wins",
-            enchanted(SWORD).set(EnchantmentGlintOverride(false), &*TABLE),
+            with_wire(
+                enchanted(SWORD),
+                DataComponentType::EnchantmentGlintOverride,
+                &[0],
+                &TABLE,
+            ),
             "foil",
             Outcome::Foil(false),
         ),
         (
             "a forced glint",
-            one(ARROW).set(EnchantmentGlintOverride(true), &*TABLE),
+            with_wire(
+                one(ARROW),
+                DataComponentType::EnchantmentGlintOverride,
+                &[1],
+                &TABLE,
+            ),
             "foil",
             Outcome::Foil(true),
         ),

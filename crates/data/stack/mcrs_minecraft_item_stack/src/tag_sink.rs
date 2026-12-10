@@ -3,11 +3,9 @@ use alloc::string::String;
 use alloc::string::ToString;
 use alloc::vec::Vec;
 
-use mcrs_minecraft_item_component::EntityData;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_serde::to_nbt_tag;
-use mcrs_minecraft_resource::ResourceLocation;
 use serde::Serialize;
 
 use crate::fault::Fault;
@@ -26,16 +24,10 @@ impl SavedSink for TagSink {
 
     const WIRE_ONLY: WireOnly = WireOnly::Refuse;
 
-    fn leaf(&self, leaf: Leaf<'_>) -> NbtTag {
+    fn leaf(&self, leaf: Leaf) -> NbtTag {
         match leaf {
             Leaf::Int(value) => NbtTag::Int(value),
-            Leaf::Boolean(value) => NbtTag::Byte(i8::from(value)),
-            Leaf::Name(name) => NbtTag::String(name.to_string()),
         }
-    }
-
-    fn compound(&mut self, compound: &NbtCompound) -> Option<NbtTag> {
-        Some(NbtTag::Compound(compound.clone()))
     }
 
     fn shaped<T: Serialize>(&mut self, value: &T) -> Option<NbtTag> {
@@ -46,19 +38,6 @@ impl SavedSink for TagSink {
         Some(tag.clone())
     }
 
-    fn entity_data(
-        &mut self,
-        data: &NbtCompound,
-        entity_type: ResourceLocation<'_>,
-    ) -> Option<NbtTag> {
-        let mut compound = data.clone();
-        compound.put(
-            EntityData::TYPE_KEY,
-            NbtTag::String(entity_type.to_string()),
-        );
-        Some(NbtTag::Compound(compound))
-    }
-
     fn fields(&self, fields: impl IntoIterator<Item = Field<NbtTag>>) -> NbtTag {
         let mut map = NbtCompound::new();
         for field in fields {
@@ -67,19 +46,6 @@ impl SavedSink for TagSink {
             }
         }
         NbtTag::Compound(map)
-    }
-
-    fn list<T>(
-        &mut self,
-        items: impl IntoIterator<Item = T>,
-        mut element: impl FnMut(&mut Self, T) -> Result<NbtTag, Fault>,
-    ) -> Result<NbtTag, Fault> {
-        let items = items.into_iter();
-        let mut list: Vec<NbtTag> = Vec::with_capacity(items.size_hint().0);
-        for item in items {
-            list.push(element(self, item)?);
-        }
-        Ok(NbtTag::List(list))
     }
 
     fn keyed_map<'a, T>(

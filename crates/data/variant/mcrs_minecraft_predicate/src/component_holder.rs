@@ -1,8 +1,4 @@
-use mcrs_minecraft_item_component::Bees;
 use mcrs_minecraft_item_component::Builtin;
-use mcrs_minecraft_item_component::BundleContents;
-use mcrs_minecraft_item_component::ChargedProjectiles;
-use mcrs_minecraft_item_component::EnchantmentGlintOverride;
 use mcrs_minecraft_item_component::ItemComponent;
 use mcrs_minecraft_item_component::RepairCost;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
@@ -42,12 +38,6 @@ impl ComponentHolder<'_> {
     pub(crate) fn has(self, kind: DataComponentType) -> bool {
         match kind {
             DataComponentType::RepairCost => self.get::<RepairCost>().is_some(),
-            DataComponentType::EnchantmentGlintOverride => {
-                self.get::<EnchantmentGlintOverride>().is_some()
-            }
-            DataComponentType::Bees => self.get::<Bees>().is_some(),
-            DataComponentType::BundleContents => self.get::<BundleContents>().is_some(),
-            DataComponentType::ChargedProjectiles => self.get::<ChargedProjectiles>().is_some(),
             other => self.value(ComponentType(other.id().number())).is_some(),
         }
     }
@@ -64,10 +54,6 @@ impl ComponentHolder<'_> {
     pub(crate) fn has_equal(self, expected: &Builtin) -> bool {
         match expected {
             Builtin::RepairCost(value) => self.get() == Some(value),
-            Builtin::EnchantmentGlintOverride(value) => self.get() == Some(value),
-            Builtin::Bees(value) => self.get() == Some(value),
-            Builtin::BundleContents(value) => self.get() == Some(value),
-            Builtin::ChargedProjectiles(value) => self.get() == Some(value),
         }
     }
 }

@@ -3,11 +3,7 @@ use std::path::Path;
 use std::sync::LazyLock;
 
 use mcrs_minecraft_enchantment::Enchantments;
-use mcrs_minecraft_item_component::Bees;
-use mcrs_minecraft_item_component::BundleContents;
-use mcrs_minecraft_item_component::ChargedProjectiles;
 use mcrs_minecraft_item_component::Count;
-use mcrs_minecraft_item_component::EnchantmentGlintOverride;
 use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_component::Neutral;
 use mcrs_minecraft_item_component::RepairCost;
@@ -194,12 +190,6 @@ fn count_held(
         .count()
 }
 
-fn count(predicate: impl Fn(&Prototype) -> bool) -> usize {
-    prototypes()
-        .filter(|prototype| predicate(prototype))
-        .count()
-}
-
 #[test]
 fn the_item_ids_of_the_definitions_are_dense_and_name_each_item() {
     let table = CORPUS.baked.table;
@@ -324,7 +314,9 @@ fn the_prototypes_have_the_flat_values_of_the_specification() {
     let cases: [(&str, usize, usize); 12] = [
         (
             "STK-SHP-037 enchantment glint override",
-            count(|prototype| prototype.get() == Some(&EnchantmentGlintOverride(true))),
+            count_held(|_, view| {
+                holds_bytes(view, DataComponentType::EnchantmentGlintOverride, &[1])
+            }),
             7,
         ),
         (
@@ -348,12 +340,12 @@ fn the_prototypes_have_the_flat_values_of_the_specification() {
         ),
         (
             "STK-SHP-052 charged projectiles",
-            count(|prototype| prototype.get() == Some(&ChargedProjectiles(Vec::new()))),
+            count_held(|_, view| holds_bytes(view, DataComponentType::ChargedProjectiles, &[0])),
             1,
         ),
         (
             "STK-SHP-051 bundle contents",
-            count(|prototype| prototype.get() == Some(&BundleContents(Vec::new()))),
+            count_held(|_, view| holds_bytes(view, DataComponentType::BundleContents, &[0])),
             17,
         ),
         (
@@ -378,7 +370,7 @@ fn the_prototypes_have_the_flat_values_of_the_specification() {
         ),
         (
             "STK-SHP-056 bees",
-            count(|prototype| prototype.get() == Some(&Bees(Vec::new()))),
+            count_held(|_, view| holds_bytes(view, DataComponentType::Bees, &[0])),
             2,
         ),
         (

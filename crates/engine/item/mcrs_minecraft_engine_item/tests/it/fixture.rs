@@ -25,7 +25,7 @@ const DEFINITIONS: [(&str, &str); 4] = [
     ("minecraft:plain", r#"{"minecraft:max_stack_size": 64}"#),
     (
         "minecraft:sword",
-        r#"{"minecraft:max_stack_size": 1, "minecraft:max_damage": 3, "minecraft:damage": 0, "minecraft:enchantment_glint_override": false, "minecraft:repair_cost": 3, "minecraft:tool": {"rules": []}}"#,
+        r#"{"minecraft:max_stack_size": 1, "minecraft:max_damage": 3, "minecraft:damage": 0, "minecraft:repair_cost": 3, "minecraft:tool": {"rules": []}}"#,
     ),
     (
         "minecraft:food",

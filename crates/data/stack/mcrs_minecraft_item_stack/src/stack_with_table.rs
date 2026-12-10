@@ -4,6 +4,8 @@ use mcrs_minecraft_item_component::ItemTemplate;
 use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_component::PatchEntry;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
+use mcrs_minecraft_item_shape::EntryKey;
+use mcrs_minecraft_item_shape::StackRef;
 use mcrs_minecraft_item_shape::ValueRef;
 use mcrs_minecraft_item_shape::Values;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
@@ -17,6 +19,7 @@ pub struct StackWithTable<'a, P: ?Sized> {
     kind: Kind,
     count: Count,
     patch: &'a [PatchEntry],
+    stored: Option<StackRef<'a>>,
     table: &'a P,
 }
 
@@ -45,8 +48,20 @@ impl<'a, P: Prototypes + ?Sized> StackWithTable<'a, P> {
             kind,
             count,
             patch,
+            stored: None,
             table,
         }
+    }
+
+    #[must_use]
+    pub fn of_stored(stack: StackRef<'a>, table: &'a P) -> Option<Self> {
+        Some(Self {
+            kind: Kind(u16::try_from(stack.item()).ok()?),
+            count: u8::try_from(stack.count()).ok().and_then(Count::new)?,
+            patch: &[],
+            stored: Some(stack),
+            table,
+        })
     }
 
     #[must_use]
@@ -62,6 +77,23 @@ impl<'a, P: Prototypes + ?Sized> StackWithTable<'a, P> {
 
 impl<P: Prototypes + ?Sized> Values for StackWithTable<'_, P> {
     fn value(&self, component: ComponentType) -> Option<ValueRef<'_>> {
+        if let Some(stored) = self.stored {
+            let held = stored.values().flatten().find_map(|(key, value)| {
+                matches!(key, EntryKey::Component(held) if held == component).then_some(value)
+            });
+            if held.is_some() {
+                return held;
+            }
+            if stored
+                .removals()
+                .flatten()
+                .any(|removed| removed == i32::from(component.0))
+            {
+                return None;
+            }
+            let bytes = self.table.prototype(self.kind)?.opaque_value(component)?;
+            return ValueRef::new(&SHAPES, component, bytes);
+        }
         let entry = self.patch.iter().find(|entry| match entry {
             PatchEntry::UndecodedWire(value) => value.component() == component,
             PatchEntry::UndecodedRemoval(removed) => *removed == component,
@@ -86,6 +118,9 @@ impl<P: Prototypes + ?Sized> StackView for StackWithTable<'_, P> {
     }
 
     fn get<T: ItemComponent>(&self) -> Option<&T> {
+        if self.stored.is_some() {
+            return self.table.prototype(self.kind)?.get();
+        }
         match self.patch.iter().find(|entry| T::is_entry_of(entry)) {
             Some(PatchEntry::Value(value)) => T::from_builtin(value),
             Some(

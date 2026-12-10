@@ -1,6 +1,4 @@
 use mcrs_minecraft_item_component::Builtin;
-use mcrs_minecraft_item_component::EntityData;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_resource::ResourceLocation;
 use serde::Serialize;
@@ -9,7 +7,6 @@ use crate::HashError;
 use crate::HashScratch;
 use crate::fault::Fault;
 use crate::field_map::FieldMap;
-use crate::node_hash::ListHash;
 use crate::node_hash::MapEntry;
 use crate::node_hash::NodeHash;
 use crate::node_serializer::hash_of;
@@ -21,14 +18,12 @@ use crate::saved_sink::Leaf;
 use crate::saved_sink::MapKey;
 use crate::saved_sink::SavedSink;
 use crate::saved_sink::WireOnly;
-use mcrs_minecraft_item_shape::NameLookup;
 
-pub(crate) fn component_hash<L: NameLookup>(
+pub(crate) fn component_hash(
     value: &Builtin,
-    names: &L,
     scratch: &mut HashScratch,
 ) -> Result<NodeHash, HashError> {
-    saved_form(value, names, &mut HashSink { scratch }).map_err(Fault::into_hash)
+    saved_form(value, &HashSink { scratch }).map_err(Fault::into_hash)
 }
 
 fn identifier(location: ResourceLocation<'_>) -> NodeHash {
@@ -39,42 +34,15 @@ struct HashSink<'scratch> {
     scratch: &'scratch mut HashScratch,
 }
 
-impl HashSink<'_> {
-    fn entity_data_entries(
-        &mut self,
-        data: &NbtCompound,
-        entity_type: ResourceLocation<'_>,
-    ) -> Option<()> {
-        for (key, tag) in &data.child_tags {
-            let value = hash_of(tag, &mut self.scratch.entries).ok()?;
-            self.scratch.entries.push(MapEntry {
-                key: NodeHash::string(key),
-                value,
-            });
-        }
-        self.scratch.entries.push(MapEntry {
-            key: NodeHash::string(EntityData::TYPE_KEY),
-            value: identifier(entity_type),
-        });
-        Some(())
-    }
-}
-
 impl SavedSink for HashSink<'_> {
     type Node = NodeHash;
 
     const WIRE_ONLY: WireOnly = WireOnly::Refuse;
 
-    fn leaf(&self, leaf: Leaf<'_>) -> NodeHash {
+    fn leaf(&self, leaf: Leaf) -> NodeHash {
         match leaf {
             Leaf::Int(value) => NodeHash::int(value),
-            Leaf::Boolean(value) => NodeHash::boolean(value),
-            Leaf::Name(name) => identifier(name),
         }
-    }
-
-    fn compound(&mut self, compound: &NbtCompound) -> Option<NodeHash> {
-        hash_of(compound, &mut self.scratch.entries).ok()
     }
 
     fn shaped<T: Serialize>(&mut self, value: &T) -> Option<NodeHash> {
@@ -85,19 +53,6 @@ impl SavedSink for HashSink<'_> {
         hash_of(tag, &mut self.scratch.entries).ok()
     }
 
-    fn entity_data(
-        &mut self,
-        data: &NbtCompound,
-        entity_type: ResourceLocation<'_>,
-    ) -> Option<NodeHash> {
-        let start = self.scratch.entries.len();
-        let hash = self
-            .entity_data_entries(data, entity_type)
-            .map(|()| NodeHash::map(self.scratch.entries.get_mut(start..).unwrap_or_default()));
-        self.scratch.entries.truncate(start);
-        hash
-    }
-
     fn fields(&self, fields: impl IntoIterator<Item = Field<NodeHash>>) -> NodeHash {
         let mut map = FieldMap::new();
         for field in fields {
@@ -106,18 +61,6 @@ impl SavedSink for HashSink<'_> {
             }
         }
         map.finish()
-    }
-
-    fn list<T>(
-        &mut self,
-        items: impl IntoIterator<Item = T>,
-        mut element: impl FnMut(&mut Self, T) -> Result<NodeHash, Fault>,
-    ) -> Result<NodeHash, Fault> {
-        let mut list = ListHash::new();
-        for item in items {
-            list = list.push(element(self, item)?);
-        }
-        Ok(list.finish())
     }
 
     fn keyed_map<'a, T>(

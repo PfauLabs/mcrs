@@ -3,16 +3,9 @@ use alloc::string::ToString;
 use alloc::vec::Vec;
 use core::ops::RangeInclusive;
 
-use mcrs_minecraft_item_component::BeeOccupant;
-use mcrs_minecraft_item_component::Bees;
 use mcrs_minecraft_item_component::Builtin;
 use mcrs_minecraft_item_component::BuiltinKey;
-use mcrs_minecraft_item_component::BundleContents;
-use mcrs_minecraft_item_component::ChargedProjectiles;
 use mcrs_minecraft_item_component::Count;
-use mcrs_minecraft_item_component::EnchantmentGlintOverride;
-use mcrs_minecraft_item_component::EntityData;
-use mcrs_minecraft_item_component::EntityTypeId;
 use mcrs_minecraft_item_component::ItemTemplate;
 use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_component::PatchEntry;
@@ -25,18 +18,14 @@ use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_serde::to_nbt_tag;
 use mcrs_minecraft_resource::{DEFAULT_NAMESPACE, ResourceLocation};
-use mcrs_minecraft_snbt::parse_compound;
 
 use crate::SavedError;
 use crate::SlotStack;
 use crate::fault::Fault;
-use crate::is_air::is_air;
 use crate::nbt_bytes::decode;
 use crate::nbt_bytes::encode;
 use crate::nbt_depth::check_nbt_depth;
 use crate::nbt_depth::check_saved_depth;
-use crate::nbt_level::LIST_TEMPLATE_LEVELS;
-use crate::nbt_level::STACK_LEVEL;
 use crate::saved_bytes::read_saved_bytes;
 use crate::saved_form::saved_form;
 use crate::saved_key::KeyKind;
@@ -48,6 +37,7 @@ use crate::value_range::NOT_NEGATIVE;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_shape::Saved;
+use mcrs_minecraft_item_shape::is_air;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_nbt::MAX_DEPTH;
 
@@ -64,7 +54,7 @@ pub fn read_saved<L: NameLookup>(
     if saved.depth(MAX_DEPTH) > MAX_DEPTH {
         return Err(SavedError::TooDeep);
     }
-    let stack = read_stack(saved, names, STACK_LEVEL)?;
+    let stack = read_stack(saved, names)?;
     check_nbt_depth(stack.patch(), names).map_err(Fault::into_saved)?;
     Ok(stack)
 }
@@ -80,11 +70,7 @@ fn read_item<L: NameLookup>(id: &str, names: &L) -> Result<Kind, SavedError> {
         .ok_or(SavedError::UnknownItem)
 }
 
-fn read_stack<L: NameLookup>(
-    saved: &NbtCompound,
-    names: &L,
-    depth: u32,
-) -> Result<ItemTemplate, SavedError> {
+fn read_stack<L: NameLookup>(saved: &NbtCompound, names: &L) -> Result<ItemTemplate, SavedError> {
     let Some(NbtTag::String(id)) = saved.get(ID) else {
         return Err(SavedError::BadItemId);
     };
@@ -106,7 +92,7 @@ fn read_stack<L: NameLookup>(
                 if key.is_repeated(patch.child_tags.get(..index).unwrap_or_default()) {
                     return Err(SavedError::RepeatedKey);
                 }
-                let entry = read_entry(key, value, names, depth)?;
+                let entry = read_entry(key, value, names)?;
                 stack.put_entry(entry);
             }
         }
@@ -188,7 +174,6 @@ fn read_entry<L: NameLookup>(
     key: SavedKey<'_>,
     value: &NbtTag,
     names: &L,
-    depth: u32,
 ) -> Result<PatchEntry, SavedError> {
     let name = key.name;
     let builtin = BuiltinKey::from_location(name);
@@ -198,7 +183,7 @@ fn read_entry<L: NameLookup>(
     match (key.kind, builtin) {
         (KeyKind::Removal, _) => read_removal(builtin, name, value),
         (KeyKind::Value, Some(component)) => {
-            read_value_at(component, value, names, depth).map(PatchEntry::Value)
+            read_value(component, value, names).map(PatchEntry::Value)
         }
         (KeyKind::Value, None) => read_shaped(name, value, names),
     }
@@ -256,7 +241,7 @@ fn write_entry<L: NameLookup>(
     match entry {
         PatchEntry::Value(value) => {
             let key = format!("{DEFAULT_NAMESPACE}:{}", value.key().path());
-            patch.put(&key, write_value(value, names)?);
+            patch.put(&key, write_value(value)?);
         }
         PatchEntry::Removal(component) => {
             let key = format!("{REMOVAL_MARKER}{DEFAULT_NAMESPACE}:{}", component.path());
@@ -292,64 +277,21 @@ fn write_entry<L: NameLookup>(
 pub(crate) fn read_value<L: NameLookup>(
     component: BuiltinKey,
     tag: &NbtTag,
-    names: &L,
+    _names: &L,
 ) -> Result<Builtin, SavedError> {
-    read_value_at(component, tag, names, STACK_LEVEL)
-}
-
-fn read_value_at<L: NameLookup>(
-    component: BuiltinKey,
-    tag: &NbtTag,
-    names: &L,
-    depth: u32,
-) -> Result<Builtin, SavedError> {
-    let reader = Reader {
-        component,
-        names,
-        depth,
-    };
+    let reader = Reader { component };
     match component {
-        BuiltinKey::ChargedProjectiles => {
-            let list = reader.list(tag)?;
-            if list.len() > ChargedProjectiles::MAX_PROJECTILES {
-                return Err(SavedError::OutOfRange(component));
-            }
-            reader
-                .templates(list)
-                .map(|stacks| Builtin::ChargedProjectiles(ChargedProjectiles(stacks)))
-        }
-        BuiltinKey::BundleContents => reader
-            .templates(reader.list(tag)?)
-            .map(|stacks| Builtin::BundleContents(BundleContents(stacks))),
-        _ => read_flat_value(&reader, tag),
+        BuiltinKey::RepairCost => Ok(Builtin::RepairCost(RepairCost(
+            reader.int(tag, NOT_NEGATIVE)?,
+        ))),
     }
 }
 
-#[inline(never)]
-fn read_flat_value<L: NameLookup>(
-    reader: &Reader<'_, L>,
-    tag: &NbtTag,
-) -> Result<Builtin, SavedError> {
-    let component = reader.component;
-    Ok(match component {
-        BuiltinKey::RepairCost => Builtin::RepairCost(RepairCost(reader.int(tag, NOT_NEGATIVE)?)),
-        BuiltinKey::EnchantmentGlintOverride => {
-            Builtin::EnchantmentGlintOverride(EnchantmentGlintOverride(reader.boolean(tag)?))
-        }
-        BuiltinKey::ChargedProjectiles | BuiltinKey::BundleContents => {
-            return read_value_at(component, tag, reader.names, reader.depth);
-        }
-        BuiltinKey::Bees => Builtin::Bees(Bees(reader.each(reader.list(tag)?, Reader::bee)?)),
-    })
-}
-
-struct Reader<'names, L> {
+struct Reader {
     component: BuiltinKey,
-    names: &'names L,
-    depth: u32,
 }
 
-impl<L: NameLookup> Reader<'_, L> {
+impl Reader {
     fn bad(&self) -> SavedError {
         SavedError::BadValue(self.component)
     }
@@ -366,106 +308,8 @@ impl<L: NameLookup> Reader<'_, L> {
             Err(SavedError::OutOfRange(self.component))
         }
     }
-
-    fn boolean(&self, tag: &NbtTag) -> Result<bool, SavedError> {
-        Ok(self.number(tag)?.is_true())
-    }
-
-    fn string<'tag>(&self, tag: &'tag NbtTag) -> Result<&'tag str, SavedError> {
-        tag.extract_string().ok_or(self.bad())
-    }
-
-    fn map<'tag>(&self, tag: &'tag NbtTag) -> Result<&'tag NbtCompound, SavedError> {
-        tag.extract_compound().ok_or(self.bad())
-    }
-
-    fn list<'tag>(&self, tag: &'tag NbtTag) -> Result<&'tag [NbtTag], SavedError> {
-        tag.extract_list().ok_or(self.bad())
-    }
-
-    fn necessary<'tag>(
-        &self,
-        map: &'tag NbtCompound,
-        field: &str,
-    ) -> Result<&'tag NbtTag, SavedError> {
-        map.get(field).ok_or(self.bad())
-    }
-
-    fn location<'text>(&self, text: &'text str) -> Result<ResourceLocation<'text>, SavedError> {
-        ResourceLocation::read(text).map_err(|_| self.bad())
-    }
-
-    fn entry(&self, table: NameTable, name: ResourceLocation<'_>) -> Result<u16, SavedError> {
-        self.names.id(table, name).ok_or(SavedError::UnknownEntry {
-            component: self.component,
-            table,
-        })
-    }
-
-    fn entity_type(&self, text: &str) -> Result<EntityTypeId, SavedError> {
-        self.entry(NameTable::EntityType, self.location(text)?)
-            .map(EntityTypeId)
-    }
-
-    fn custom_data(&self, tag: &NbtTag) -> Result<NbtCompound, SavedError> {
-        match tag {
-            NbtTag::Compound(compound) => Ok(compound.clone()),
-            NbtTag::String(text) => parse_compound(text).map_err(|_| self.bad()),
-            _ => Err(self.bad()),
-        }
-    }
-
-    fn each<T>(
-        &self,
-        list: &[NbtTag],
-        mut read: impl FnMut(&Self, &NbtTag) -> Result<T, SavedError>,
-    ) -> Result<Vec<T>, SavedError> {
-        let mut values: Vec<T> = Vec::with_capacity(list.len());
-        for element in list {
-            values.push(read(self, element)?);
-        }
-        Ok(values)
-    }
-
-    fn templates(&self, list: &[NbtTag]) -> Result<Vec<ItemTemplate>, SavedError> {
-        let mut stacks: Vec<ItemTemplate> = Vec::new();
-        for element in list {
-            stacks.push(self.template(element, LIST_TEMPLATE_LEVELS)?);
-        }
-        Ok(stacks)
-    }
-
-    fn template(&self, tag: &NbtTag, levels: u32) -> Result<ItemTemplate, SavedError> {
-        let depth = self.depth.saturating_add(levels);
-        if depth > MAX_DEPTH {
-            return Err(SavedError::TooDeep);
-        }
-        match tag {
-            NbtTag::String(id) => Ok(ItemTemplate::new(read_item(id, self.names)?, Count::ONE)),
-            NbtTag::Compound(map) => read_stack(map, self.names, depth),
-            _ => Err(self.bad()),
-        }
-    }
-
-    fn entity_data(&self, tag: &NbtTag) -> Result<EntityData, SavedError> {
-        let data = self.custom_data(tag)?;
-        let entity_type = self.string(self.necessary(&data, EntityData::TYPE_KEY)?)?;
-        let entity_type = self.entity_type(entity_type)?;
-        Ok(EntityData::new(entity_type, data))
-    }
-
-    fn bee(&self, tag: &NbtTag) -> Result<BeeOccupant, SavedError> {
-        let map = self.map(tag)?;
-        Ok(BeeOccupant {
-            entity_data: self.entity_data(self.necessary(map, "entity_data")?)?,
-            ticks_in_hive: self.number(self.necessary(map, "ticks_in_hive")?)?.to_int(),
-            min_ticks_in_hive: self
-                .number(self.necessary(map, "min_ticks_in_hive")?)?
-                .to_int(),
-        })
-    }
 }
 
-fn write_value<L: NameLookup>(value: &Builtin, names: &L) -> Result<NbtTag, SavedError> {
-    saved_form(value, names, &mut TagSink).map_err(Fault::into_saved)
+fn write_value(value: &Builtin) -> Result<NbtTag, SavedError> {
+    saved_form(value, &TagSink).map_err(Fault::into_saved)
 }

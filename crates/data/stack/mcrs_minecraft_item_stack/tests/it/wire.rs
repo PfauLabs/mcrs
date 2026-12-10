@@ -3,8 +3,6 @@ use std::num::NonZeroU8;
 
 use mcrs_minecraft_enchantment::Enchantments;
 use mcrs_minecraft_fixtures::fixture;
-use mcrs_minecraft_item_component::Builtin;
-use mcrs_minecraft_item_component::BuiltinKey;
 use mcrs_minecraft_item_component::ItemTemplate;
 use mcrs_minecraft_item_component::PatchEntry;
 use mcrs_minecraft_item_component::RepairCost;
@@ -442,29 +440,26 @@ fn the_count_of_each_wire_form_follows_the_table_of_the_count_rules() {
 
 #[test]
 fn the_count_of_an_item_template_in_the_wire_form_is_1_to_99() {
-    let bad = Err(WireError::BadValue(BuiltinKey::BundleContents));
-    let cases: [(&str, Result<u8, WireError>); 8] = [
-        ("00", Err(WireError::EmptyStack)),
+    let bad = Err(WireError::BadShape(component(
+        DataComponentType::BundleContents,
+    )));
+    let cases: [(&str, Result<(), WireError>); 8] = [
+        ("00", bad),
         ("ffffffff0f", bad),
-        ("01", Ok(1)),
-        ("63", Ok(99)),
-        ("64", Err(WireError::CountOutOfRange)),
-        ("ff01", Err(WireError::CountOutOfRange)),
-        ("8002", Err(WireError::CountOutOfRange)),
-        ("ffffffff07", Err(WireError::CountOutOfRange)),
+        ("01", Ok(())),
+        ("63", Ok(())),
+        ("64", bad),
+        ("ff01", bad),
+        ("8002", bad),
+        ("ffffffff07", bad),
     ];
     for (count, expected) in cases {
         let value = [unhex("01 01"), unhex(count), unhex("00 00")].concat();
         let bytes = stone_with("bundle_contents", &value);
         let read = read_all(&bytes, read_wire).map(|stack| {
-            let stack = stack.expect("a stone");
-            let Some(PatchEntry::Value(Builtin::BundleContents(contents))) = stack.patch().first()
-            else {
-                panic!("the stone holds a bundle");
-            };
-            contents.0.first().map(|template| template.count.get())
+            assert!(stack.is_some(), "a stone");
         });
-        assert_eq!(read, expected.map(Some), "{count}");
+        assert_eq!(read, expected, "{count}");
     }
 }
 
@@ -1236,13 +1231,10 @@ const STORED_ENCHANTMENTS_KIND: &str = "stored_enchantments";
 
 const PAINTING_KIND: &str = "painting/variant";
 
-const TYPED_KINDS: [(&str, BuiltinKey); 3] = [
-    ("bees", BuiltinKey::Bees),
-    ("charged_projectiles", BuiltinKey::ChargedProjectiles),
-    ("bundle_contents", BuiltinKey::BundleContents),
-];
-
-const SHAPED_KINDS: [(&str, DataComponentType); 3] = [
+const SHAPED_KINDS: [(&str, DataComponentType); 6] = [
+    ("bees", DataComponentType::Bees),
+    ("charged_projectiles", DataComponentType::ChargedProjectiles),
+    ("bundle_contents", DataComponentType::BundleContents),
     ("profile", DataComponentType::Profile),
     ("container", DataComponentType::Container),
     ("fireworks", DataComponentType::Fireworks),
@@ -1250,13 +1242,6 @@ const SHAPED_KINDS: [(&str, DataComponentType); 3] = [
 
 fn shaped_kind(kind: &str) -> Option<DataComponentType> {
     SHAPED_KINDS
-        .iter()
-        .find(|(path, _)| *path == kind)
-        .map(|(_, key)| *key)
-}
-
-fn typed_kind(kind: &str) -> Option<BuiltinKey> {
-    TYPED_KINDS
         .iter()
         .find(|(path, _)| *path == kind)
         .map(|(_, key)| *key)
@@ -1292,8 +1277,7 @@ fn the_own_wire_forms_that_the_game_decoded_read_to_its_saved_form_and_write_bac
 
     let mut decoded = 0;
     for case in &golden.decodes {
-        if typed_kind(&case.kind).is_none()
-            && shaped_kind(&case.kind).is_none()
+        if shaped_kind(&case.kind).is_none()
             && case.kind != STORED_ENCHANTMENTS_KIND
             && case.kind != PAINTING_KIND
         {
@@ -1369,17 +1353,6 @@ fn the_own_wire_forms_that_the_game_decoded_read_to_its_saved_form_and_write_bac
             rejected += 1;
             continue;
         }
-        let Some(key) = typed_kind(&case.kind) else {
-            continue;
-        };
-        let expected = match key {
-            BuiltinKey::ChargedProjectiles => WireError::OutOfRange(key),
-            BuiltinKey::BundleContents => WireError::EmptyStack,
-            _ => WireError::BadValue(key),
-        };
-        let bare = with_one_component(&case.kind, &case.wire);
-        assert_eq!(read_all(&bare, read_wire), Err(expected), "{}", case.wire);
-        rejected += 1;
     }
     assert_eq!(rejected, 8);
 }

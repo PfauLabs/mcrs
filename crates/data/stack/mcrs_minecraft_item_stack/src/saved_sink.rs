@@ -1,4 +1,3 @@
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_resource::ResourceLocation;
 use serde::Serialize;
@@ -6,10 +5,8 @@ use serde::Serialize;
 use crate::fault::Fault;
 
 #[derive(Clone, Copy, Debug)]
-pub(crate) enum Leaf<'a> {
+pub(crate) enum Leaf {
     Int(i32),
-    Boolean(bool),
-    Name(ResourceLocation<'a>),
 }
 
 pub(crate) struct Field<N> {
@@ -18,13 +15,6 @@ pub(crate) struct Field<N> {
 }
 
 impl<N> Field<N> {
-    pub(crate) fn new(key: &'static str, value: N) -> Self {
-        Self {
-            key,
-            value: Some(value),
-        }
-    }
-
     pub(crate) fn optional(key: &'static str, value: Option<N>) -> Self {
         Self { key, value }
     }
@@ -52,9 +42,7 @@ pub(crate) trait SavedSink {
 
     const WIRE_ONLY: WireOnly;
 
-    fn leaf(&self, leaf: Leaf<'_>) -> Self::Node;
-
-    fn compound(&mut self, compound: &NbtCompound) -> Option<Self::Node>;
+    fn leaf(&self, leaf: Leaf) -> Self::Node;
 
     fn tag(&mut self, tag: &NbtTag) -> Option<Self::Node>;
 
@@ -62,19 +50,7 @@ pub(crate) trait SavedSink {
         None
     }
 
-    fn entity_data(
-        &mut self,
-        data: &NbtCompound,
-        entity_type: ResourceLocation<'_>,
-    ) -> Option<Self::Node>;
-
     fn fields(&self, fields: impl IntoIterator<Item = Field<Self::Node>>) -> Self::Node;
-
-    fn list<T>(
-        &mut self,
-        items: impl IntoIterator<Item = T>,
-        element: impl FnMut(&mut Self, T) -> Result<Self::Node, Fault>,
-    ) -> Result<Self::Node, Fault>;
 
     fn keyed_map<'a, T>(
         &mut self,

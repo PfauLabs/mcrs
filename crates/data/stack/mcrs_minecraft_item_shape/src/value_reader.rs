@@ -9,6 +9,7 @@ use mcrs_minecraft_wire::VarInt;
 use serde::de::DeserializeSeed;
 
 use crate::name_lookup::NameLookup;
+use crate::name_lookup::is_air;
 use crate::name_table::NameTable;
 use crate::saved_seed::SavedSeed;
 use crate::shape::Field;
@@ -61,6 +62,8 @@ pub fn read_wire<L: NameLookup>(
         }
     }
 }
+
+const STACK_COUNT_MAX: i32 = 99;
 
 pub(crate) struct ValueReader<'t, L> {
     table: ShapeTable<'t>,
@@ -504,8 +507,18 @@ impl<'t, L: NameLookup> ValueReader<'t, L> {
     }
 
     fn stack(self, input: &mut &[u8], output: &mut Vec<u8>) -> Result<(), ShapeError> {
-        self.entry(NameTable::Item, input, output)?;
-        self.var_int(input, output)?;
+        let item = self.var_int(input, output)?;
+        self.known(NameTable::Item, item)?;
+        let named = u16::try_from(item)
+            .ok()
+            .and_then(|item| self.names.name(NameTable::Item, item));
+        if named.is_some_and(is_air) {
+            return Err(self.bad());
+        }
+        let count = self.var_int(input, output)?;
+        if !(1..=STACK_COUNT_MAX).contains(&count) {
+            return Err(self.bad());
+        }
         let values = self.var_int(input, output)?;
         let removals = self.var_int(input, output)?;
         for _ in 0..values {

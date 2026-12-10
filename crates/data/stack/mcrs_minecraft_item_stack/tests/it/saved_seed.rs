@@ -35,19 +35,13 @@ impl Read {
     }
 }
 
-#[derive(Clone, Copy)]
-enum Expected {
-    Is(Read),
-    AsTyped,
-}
-
 struct Row {
     kind: String,
     saved: String,
-    expected: Expected,
+    expected: Read,
 }
 
-fn row(kind: &str, saved: &str, expected: Expected) -> Row {
+fn row(kind: &str, saved: &str, expected: Read) -> Row {
     Row {
         kind: kind.to_owned(),
         saved: saved.to_owned(),
@@ -165,162 +159,136 @@ mod exhaustive {
 }
 
 fn shaped_rows() -> Vec<Row> {
-    use Expected::Is;
     use Read::{Accepted, Refused};
     vec![
-        row(
-            "minecraft:block_state",
-            r#"{"a":"1","b":"2"}"#,
-            Is(Accepted),
-        ),
-        row(
-            "minecraft:block_state",
-            r#"{"b":"2","a":"1"}"#,
-            Is(Accepted),
-        ),
-        row(
-            "minecraft:block_state",
-            r#"{"a":"1","a":"2"}"#,
-            Is(Accepted),
-        ),
-        row("minecraft:block_state", r#"{"level":1}"#, Is(Refused)),
-        row("minecraft:block_state", r#"{"level":true}"#, Is(Refused)),
-        row("minecraft:block_state", r#"["a"]"#, Is(Refused)),
-        row("minecraft:custom_model_data", "{}", Is(Accepted)),
+        row("minecraft:block_state", r#"{"a":"1","b":"2"}"#, Accepted),
+        row("minecraft:block_state", r#"{"b":"2","a":"1"}"#, Accepted),
+        row("minecraft:block_state", r#"{"a":"1","a":"2"}"#, Accepted),
+        row("minecraft:block_state", r#"{"level":1}"#, Refused),
+        row("minecraft:block_state", r#"{"level":true}"#, Refused),
+        row("minecraft:block_state", r#"["a"]"#, Refused),
+        row("minecraft:custom_model_data", "{}", Accepted),
         row(
             "minecraft:custom_model_data",
             r#"{"floats":[1.5],"flags":[true],"strings":["a"],"colors":[16711680,[1.0,0.0,0.5]]}"#,
-            Is(Accepted),
+            Accepted,
         ),
         row(
             "minecraft:custom_model_data",
             r#"{"colors":[[1.0,0.0]]}"#,
-            Is(Refused),
+            Refused,
         ),
         row(
             "minecraft:custom_model_data",
             r#"{"floats":["a"]}"#,
-            Is(Refused),
+            Refused,
         ),
-        row(
-            "minecraft:custom_model_data",
-            r#"{"flags":[2]}"#,
-            Is(Accepted),
-        ),
+        row("minecraft:custom_model_data", r#"{"flags":[2]}"#, Accepted),
         row(
             "minecraft:firework_explosion",
             r#"{"shape":"star","colors":[1,2],"fade_colors":[3],"has_trail":true,"has_twinkle":false}"#,
-            Is(Accepted),
+            Accepted,
         ),
         row(
             "minecraft:firework_explosion",
             r#"{"shape":"small_ball"}"#,
-            Is(Accepted),
+            Accepted,
         ),
         row(
             "minecraft:firework_explosion",
             r#"{"shape":"no_such_shape"}"#,
-            Is(Refused),
+            Refused,
         ),
-        row("minecraft:firework_explosion", "{}", Is(Refused)),
+        row("minecraft:firework_explosion", "{}", Refused),
     ]
 }
 
 fn rows() -> Vec<Row> {
-    use Expected::{AsTyped, Is};
     use Read::{Accepted, Refused};
     let stone = |slot: usize| format!(r#"{{"slot":{slot},"item":"minecraft:stone"}}"#);
     let mut rows = vec![
-        row("minecraft:custom_data", "{}", Is(Accepted)),
-        row("minecraft:custom_data", r#""{a:1}""#, Is(Accepted)),
-        row("minecraft:custom_data", r#""[1,2]""#, Is(Refused)),
-        row("minecraft:custom_data", r#""{a:""#, Is(Refused)),
-        row("minecraft:custom_data", "[1,2]", Is(Refused)),
-        row("minecraft:custom_data", "3", Is(Refused)),
-        row("minecraft:max_stack_size", "0", Is(Refused)),
-        row("minecraft:max_stack_size", "1", Is(Accepted)),
-        row("minecraft:max_stack_size", "99", Is(Accepted)),
-        row("minecraft:max_stack_size", "100", Is(Refused)),
-        row("minecraft:max_stack_size", "64", Is(Accepted)),
-        row("minecraft:use_cooldown", r#"{"seconds":0.0}"#, Is(Refused)),
-        row("minecraft:use_cooldown", r#"{"seconds":0.5}"#, Is(Accepted)),
-        row("minecraft:can_place_on", "[]", Is(Refused)),
+        row("minecraft:custom_data", "{}", Accepted),
+        row("minecraft:custom_data", r#""{a:1}""#, Accepted),
+        row("minecraft:custom_data", r#""[1,2]""#, Refused),
+        row("minecraft:custom_data", r#""{a:""#, Refused),
+        row("minecraft:custom_data", "[1,2]", Refused),
+        row("minecraft:custom_data", "3", Refused),
+        row("minecraft:max_stack_size", "0", Refused),
+        row("minecraft:max_stack_size", "1", Accepted),
+        row("minecraft:max_stack_size", "99", Accepted),
+        row("minecraft:max_stack_size", "100", Refused),
+        row("minecraft:max_stack_size", "64", Accepted),
+        row("minecraft:use_cooldown", r#"{"seconds":0.0}"#, Refused),
+        row("minecraft:use_cooldown", r#"{"seconds":0.5}"#, Accepted),
+        row("minecraft:can_place_on", "[]", Refused),
         row(
             "minecraft:can_place_on",
             r#"[{"blocks":"minecraft:stone"}]"#,
-            Is(Accepted),
+            Accepted,
         ),
-        row("minecraft:profile", r#""a b""#, Is(Refused)),
-        row("minecraft:profile", r#""aaaaaaaaaaaaaaaaa""#, Is(Refused)),
-        row("minecraft:profile", r#""aaaaaaaaaaaaaaaa""#, Is(Accepted)),
-        row(
-            "minecraft:jukebox_playable",
-            r#""minecraft:cat""#,
-            Is(Accepted),
-        ),
-        row("minecraft:lore", r#"["a"]"#, Is(Accepted)),
+        row("minecraft:profile", r#""a b""#, Refused),
+        row("minecraft:profile", r#""aaaaaaaaaaaaaaaaa""#, Refused),
+        row("minecraft:profile", r#""aaaaaaaaaaaaaaaa""#, Accepted),
+        row("minecraft:jukebox_playable", r#""minecraft:cat""#, Accepted),
+        row("minecraft:lore", r#"["a"]"#, Accepted),
         row(
             "minecraft:lore",
             &format!("[{}]", vec![r#""a""#; 256].join(",")),
-            Is(Accepted),
+            Accepted,
         ),
         row(
             "minecraft:lore",
             &format!("[{}]", vec![r#""a""#; 257].join(",")),
-            Is(Refused),
+            Refused,
         ),
-        row(
-            "minecraft:container",
-            &format!("[{}]", stone(0)),
-            Is(Accepted),
-        ),
+        row("minecraft:container", &format!("[{}]", stone(0)), Accepted),
         row(
             "minecraft:profile",
             r#"{"properties":[{"name":"a","value":"1"}]}"#,
-            Is(Accepted),
+            Accepted,
         ),
         row(
             "minecraft:written_book_content",
             &format!(r#"{{"title":"{}","author":"A"}}"#, "a".repeat(32)),
-            Is(Accepted),
+            Accepted,
         ),
-        row("minecraft:enchantment_glint_override", "1", AsTyped),
+        row("minecraft:enchantment_glint_override", "1", Accepted),
         row(
             "minecraft:container",
             &format!("[{},{}]", stone(0), stone(0)),
-            Is(Accepted),
+            Accepted,
         ),
         row(
             "minecraft:tooltip_display",
             r#"{"hidden_components":["minecraft:lore","minecraft:lore"]}"#,
-            Is(Accepted),
+            Accepted,
         ),
         row(
             "minecraft:container",
             r#"[{"slot":0,"item":{"id":"minecraft:stone","components":{"minecraft:creative_slot_lock":{}}}}]"#,
-            Is(Accepted),
+            Accepted,
         ),
         row(
             "minecraft:container",
             &format!("[{}]", vec![stone(0); 257].join(",")),
-            Is(Refused),
+            Refused,
         ),
         row(
             "minecraft:lodestone_tracker",
             r#"{"target":{"dimension":"minecraft:overworld","pos":[1,64,-1]}}"#,
-            Is(Accepted),
+            Accepted,
         ),
         row(
             "minecraft:lodestone_tracker",
             r#"{"target":{"dimension":"minecraft:overworld","pos":[2147483647,-2147483648,40000000]}}"#,
-            Is(Accepted),
+            Accepted,
         ),
     ];
     rows.extend(shaped_rows());
     rows.extend(refused_fixture().into_iter().map(|refused| Row {
         kind: refused.kind,
         saved: refused.input,
-        expected: Is(Refused),
+        expected: Refused,
     }));
     rows
 }
@@ -336,10 +304,7 @@ fn the_saved_seed_accepts_and_refuses_what_the_typed_read_does() {
             Ok(None) => None,
             Err(_) => Some(Read::Refused),
         };
-        let expected = match row.expected {
-            Expected::Is(read) => read,
-            Expected::AsTyped => typed.unwrap_or_else(|| panic!("{} is a typed type", row.kind)),
-        };
+        let expected = row.expected;
         let json = seed(
             &row.kind,
             &mut serde_json::Deserializer::from_str(&row.saved),

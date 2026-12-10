@@ -1,3 +1,4 @@
+use mcrs_minecraft_resource::DEFAULT_NAMESPACE;
 use mcrs_minecraft_resource::ResourceLocation;
 
 use crate::name_table::NameTable;
@@ -26,4 +27,11 @@ impl NameLookup for NoNames {
     fn name(&self, _table: NameTable, _id: u16) -> Option<ResourceLocation<'_>> {
         None
     }
+}
+
+const AIR: &str = "air";
+
+#[must_use]
+pub fn is_air(item: ResourceLocation<'_>) -> bool {
+    item.namespace() == DEFAULT_NAMESPACE && item.path() == AIR
 }

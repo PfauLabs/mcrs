@@ -2,7 +2,6 @@ use std::sync::LazyLock;
 
 use mcrs_minecraft_item_component::Builtin;
 use mcrs_minecraft_item_component::Count;
-use mcrs_minecraft_item_component::EnchantmentGlintOverride;
 use mcrs_minecraft_item_component::ItemTemplate;
 use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_component::RepairCost;
@@ -20,9 +19,7 @@ use crate::common::without;
 static TABLE: LazyLock<[Prototype; 2]> = LazyLock::new(|| {
     [
         Prototype::with_opaque(
-            Box::new([Builtin::EnchantmentGlintOverride(EnchantmentGlintOverride(
-                false,
-            ))]),
+            Box::new([Builtin::RepairCost(RepairCost(0))]),
             Box::new([opaque(DataComponentType::Damage, &NbtTag::Int(0))]),
         ),
         Prototype::new(Box::new([])),
@@ -52,7 +49,7 @@ fn undamaged(stack: ItemStack, table: &[Prototype]) -> ItemStack {
 
 #[test]
 fn stk_eq_001_a_patch_that_restates_the_prototype_has_the_same_components_as_no_patch() {
-    let restated = ItemTemplate::new(Kind(0), count(1)).set(EnchantmentGlintOverride(false));
+    let restated = ItemTemplate::new(Kind(0), count(1)).set(RepairCost(0));
     let restated = ItemStack::normalize(restated, &TABLE[..]);
     assert!(restated.same_components(&stack(0, 1)));
 }
@@ -63,19 +60,19 @@ fn stacks_compare_by_item_then_components_then_count() {
     let cases: [(&str, ItemStack, ItemStack, [bool; 3]); 8] = [
         (
             "a set of the prototype value",
-            stack(0, 1).set(EnchantmentGlintOverride(false), table),
+            stack(0, 1).set(RepairCost(0), table),
             stack(0, 1),
             [true, true, true],
         ),
         (
             "a removal of a type that the prototype does not have",
-            stack(0, 1).unset::<RepairCost>(table),
-            stack(0, 1),
+            undamaged(stack(1, 1), table),
+            stack(1, 1),
             [true, true, true],
         ),
         (
             "a removal of a prototype component",
-            stack(0, 1).unset::<EnchantmentGlintOverride>(table),
+            stack(0, 1).unset::<RepairCost>(table),
             stack(0, 1),
             [true, false, false],
         ),

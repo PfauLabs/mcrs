@@ -1,13 +1,10 @@
 use mcrs_minecraft_item_component::PatchEntry;
 use mcrs_minecraft_nbt::MAX_DEPTH;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt::nbt_tag::deepest;
 use mcrs_minecraft_nbt_serde::depth_of;
-use mcrs_minecraft_resource::ResourceLocation;
 
 use crate::fault::Fault;
-use crate::nbt_level::STACK_LEVEL;
 use crate::saved_form::saved_patch;
 use crate::saved_sink::Field;
 use crate::saved_sink::KeyedEntry;
@@ -21,7 +18,7 @@ use mcrs_minecraft_item_shape::shapes::SHAPES;
 const SHALLOW_BYTES: usize = 2 * (MAX_DEPTH as usize - 32);
 
 pub(crate) fn nbt_depth<L: NameLookup>(patch: &[PatchEntry], names: &L) -> Result<u32, Fault> {
-    let components = saved_patch(patch, names, &mut DepthSink, STACK_LEVEL, Fault::TooDeep)?;
+    let components = saved_patch(patch, names, &mut DepthSink)?;
     Ok(DepthSink.fields([Field::optional("components", components)]))
 }
 
@@ -68,32 +65,16 @@ impl SavedSink for DepthSink {
 
     const WIRE_ONLY: WireOnly = WireOnly::Skip;
 
-    fn leaf(&self, _: Leaf<'_>) -> u32 {
+    fn leaf(&self, _: Leaf) -> u32 {
         0
-    }
-
-    fn compound(&mut self, compound: &NbtCompound) -> Option<u32> {
-        Some(compound.depth(MAX_DEPTH))
     }
 
     fn tag(&mut self, tag: &NbtTag) -> Option<u32> {
         Some(tag.depth(MAX_DEPTH))
     }
 
-    fn entity_data(&mut self, data: &NbtCompound, _: ResourceLocation<'_>) -> Option<u32> {
-        self.compound(data)
-    }
-
     fn fields(&self, fields: impl IntoIterator<Item = Field<u32>>) -> u32 {
         deepest(fields.into_iter().filter_map(|field| field.value))
-    }
-
-    fn list<T>(
-        &mut self,
-        items: impl IntoIterator<Item = T>,
-        mut element: impl FnMut(&mut Self, T) -> Result<u32, Fault>,
-    ) -> Result<u32, Fault> {
-        deepest_of(items.into_iter().map(|item| element(self, item)))
     }
 
     fn keyed_map<'a, T>(

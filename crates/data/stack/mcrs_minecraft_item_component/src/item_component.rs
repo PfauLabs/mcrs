@@ -92,10 +92,8 @@ macro_rules! builtin_item_component {
                 }
 
                 fn from_builtin(value: &Builtin) -> Option<&Self> {
-                    match value {
-                        Builtin::$name(value) => Some(value),
-                        _ => None,
-                    }
+                    let Builtin::$name(value) = value;
+                    Some(value)
                 }
 
                 fn neutral() -> Option<&'static Self> {

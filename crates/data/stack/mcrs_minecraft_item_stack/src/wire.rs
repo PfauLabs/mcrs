@@ -9,7 +9,6 @@ use crate::WireError;
 use crate::check_saved_form::check_saved_form;
 use crate::entries::Entries;
 use crate::fault::Fault;
-use crate::is_air::is_air;
 use crate::nbt_depth::check_nbt_depth;
 use crate::nbt_level::STACK_LEVEL;
 use crate::var_int::put_var_int;
@@ -18,6 +17,7 @@ use crate::wire_read::read_patch;
 use crate::wire_write::write_patch;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
+use mcrs_minecraft_item_shape::is_air;
 
 pub fn read_wire<L: NameLookup>(
     input: &mut &[u8],
@@ -132,5 +132,5 @@ fn write_present<L: NameLookup>(
     check_saved_form(stack.patch(), names)?;
     put_var_int(output, i32::from(stack.count.get()));
     put_var_int(output, i32::from(stack.kind.0));
-    write_patch(stack.patch(), names, entries, STACK_LEVEL, output)
+    write_patch(stack.patch(), names, entries, output)
 }

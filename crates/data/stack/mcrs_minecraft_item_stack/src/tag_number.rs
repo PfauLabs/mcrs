@@ -27,12 +27,4 @@ impl TagNumber {
             Self::Double(value) => value as i32,
         }
     }
-
-    pub(crate) fn is_true(self) -> bool {
-        match self {
-            Self::Integer(value) => value != 0,
-            Self::Float(value) => value != 0.0,
-            Self::Double(value) => value != 0.0,
-        }
-    }
 }

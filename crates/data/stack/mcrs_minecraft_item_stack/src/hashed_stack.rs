@@ -18,7 +18,6 @@ use crate::HashScratch;
 use crate::HashedComponent;
 use crate::WireError;
 use crate::component_hash::component_hash;
-use crate::is_air::is_air;
 use crate::node_serializer::hash_of;
 use crate::var_int::read_var_int;
 use crate::wire::present;
@@ -26,6 +25,7 @@ use crate::wire_frame::codec_error;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_shape::Saved;
+use mcrs_minecraft_item_shape::is_air;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -135,7 +135,7 @@ fn hashed_entry<L: NameLookup>(
     match entry {
         PatchEntry::Value(value) => Ok(HashedEntry::Value(HashedComponent {
             component: builtin_type(value.key(), names)?,
-            hash: component_hash(value, names, scratch)?.as_i32(),
+            hash: component_hash(value, scratch)?.as_i32(),
         })),
         PatchEntry::Removal(key) => Ok(HashedEntry::Removal(builtin_type(*key, names)?)),
         PatchEntry::UndecodedRemoval(component) => Ok(HashedEntry::Removal(*component)),
