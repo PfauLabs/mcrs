@@ -2,6 +2,7 @@ use std::fs;
 use std::path::PathBuf;
 
 use bevy::prelude::*;
+use mcrs_minecraft_client_chat::ClientChatPlugin;
 use mcrs_minecraft_client_column_cache::ColumnCachePlugin;
 use mcrs_minecraft_client_entity::ClientEntityPlugin;
 use mcrs_minecraft_client_gui::container_screen::ContainerScreen;
@@ -11,7 +12,6 @@ use mcrs_minecraft_client_local_server::test_support::{self, ServerAnswers};
 use mcrs_minecraft_client_player::{ClientPlayerPlugin, GameModePlugin};
 use mcrs_minecraft_client_session::{GAME_CLIENTBOUND, RequestedViewDistance};
 use mcrs_minecraft_client_world::GuiTickPlugin;
-use mcrs_minecraft_client_world::client_chat_plugin::ClientChatPlugin;
 use mcrs_minecraft_engine_inventory_menu::Menus;
 use mcrs_minecraft_engine_world::{DimensionBuild, DimensionBuilders};
 use mcrs_minecraft_game_mode::{Abilities, GameMode, PlayerGameMode};

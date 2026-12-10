@@ -338,6 +338,7 @@ mcrs_minecraft_engine_player_vitals = { path = "crates/engine/player/mcrs_minecr
 mcrs_minecraft_server = { path = "crates/vanilla/server/mcrs_minecraft_server" }
 mcrs_minecraft_client = { path = "crates/app/mcrs_minecraft_client", default-features = false }
 mcrs_minecraft_client_world = { path = "crates/engine/client/mcrs_minecraft_client_world" }
+mcrs_minecraft_client_chat = { path = "crates/engine/client/mcrs_minecraft_client_chat" }
 mcrs_minecraft_client_local_player = { path = "crates/engine/client/mcrs_minecraft_client_local_player" }
 mcrs_minecraft_client_session = { path = "crates/engine/client/mcrs_minecraft_client_session" }
 mcrs_minecraft_client_local_world = { path = "crates/engine/client/mcrs_minecraft_client_local_world" }

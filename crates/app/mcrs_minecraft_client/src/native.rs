@@ -34,6 +34,7 @@ use mcrs_minecraft_client::{
     vanilla, window_options,
 };
 use mcrs_minecraft_client_capture::{OFFSCREEN_FRAME, OffscreenPlugin, ScreenshotPlugin};
+use mcrs_minecraft_client_chat::ClientChatPlugin;
 use mcrs_minecraft_client_gui::menu_screens_plugin::MenuScreensPlugin;
 use mcrs_minecraft_client_gui::{chat_input, death_screen_plugin, game_mode_switcher, health_hud};
 use mcrs_minecraft_client_headless::ClientCorePlugins;
@@ -45,7 +46,6 @@ use mcrs_minecraft_client_player::{LookOverride, PositionOverride};
 use mcrs_minecraft_client_scene_capture::SceneCapturePlugin;
 use mcrs_minecraft_client_session::{ClientRegistriesPlugin, Player, asset_source};
 use mcrs_minecraft_client_sky::SkyPlugin;
-use mcrs_minecraft_client_world::client_chat_plugin::ClientChatPlugin;
 #[cfg(all(feature = "singleplayer", feature = "dev"))]
 use mcrs_minecraft_engine_column_lifecycle::ColumnTraceSink;
 use mcrs_minecraft_environment::WorldClock;

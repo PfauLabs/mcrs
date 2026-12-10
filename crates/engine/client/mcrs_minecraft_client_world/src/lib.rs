@@ -1,9 +1,5 @@
 pub mod attack_input;
 pub mod block_target;
-pub mod chat;
-pub mod chat_history;
-mod chat_packets;
-pub mod client_chat_plugin;
 pub mod client_world_plugin;
 pub mod frame_target;
 mod gui_tick;
@@ -11,4 +7,8 @@ pub mod hotbar_sync;
 pub mod player_killed;
 pub mod request_respawn;
 pub mod scripted_input;
+mod send_chat;
+mod server_text;
 pub use gui_tick::{GuiTick, GuiTickPlugin};
+pub use send_chat::SendChat;
+pub use server_text::server_text;

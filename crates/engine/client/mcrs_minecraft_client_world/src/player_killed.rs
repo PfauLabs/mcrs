@@ -5,8 +5,8 @@ use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundPlayerCombatKill;
 use mcrs_minecraft_registries::Named;
 
-use crate::chat_packets;
 use crate::request_respawn::RequestRespawn;
+use crate::server_text::server_text;
 use mcrs_minecraft_client_player::RespawnScreen;
 use mcrs_minecraft_client_session::{JoinedGame, Player};
 
@@ -39,7 +39,7 @@ pub(crate) fn on_player_combat_kill(
         vitals.death_time = Some(0);
     }
     let respawn_screen = screen.single().copied().unwrap_or_default();
-    let message = chat_packets::server_text(&packet.message).unwrap_or_else(|| Text::text(""));
+    let message = server_text(&packet.message).unwrap_or_else(|| Text::text(""));
     killed.write(PlayerKilled {
         message,
         respawn_screen,

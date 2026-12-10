@@ -20,11 +20,7 @@ mcrs_minecraft_protocol_field.workspace = true
 mcrs_minecraft_protocol_clientbound.workspace = true
 mcrs_minecraft_protocol_serverbound.workspace = true
 mcrs_minecraft_block = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_chat_client = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_command.workspace = true
-mcrs_minecraft_command_argument.workspace = true
-mcrs_minecraft_command_argument_vanilla.workspace = true
-mcrs_minecraft_command_registry.workspace = true
+mcrs_minecraft_chat_client.workspace = true
 mcrs_minecraft_core = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_damage = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_slots.workspace = true
@@ -33,10 +29,8 @@ mcrs_minecraft_entity_attribute = { workspace = true, features = ["bevy", "wire"
 mcrs_minecraft_engine_entity_visual.workspace = true
 mcrs_minecraft_entity_visual = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_game_registries.workspace = true
 mcrs_minecraft_inventory_input.workspace = true
 mcrs_minecraft_item = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_keys.workspace = true
 mcrs_minecraft_network = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_collision_shape.workspace = true
 mcrs_minecraft_protocol.workspace = true
@@ -52,9 +46,6 @@ bevy = { version = "0.20.1", default-features = false, features = [
     "bevy_asset",
     "bevy_log",
 ] }
-mcrs_minecraft_dimension_key.workspace = true
-mcrs_minecraft_environment_key.workspace = true
-mcrs_minecraft_worldgen_key.workspace = true
 mcrs_minecraft_engine_entity.workspace = true
 mcrs_minecraft_text.workspace = true
 

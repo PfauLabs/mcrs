@@ -1,15 +1,9 @@
-use std::collections::hash_map::RandomState;
-use std::hash::{BuildHasher, Hasher};
-#[cfg(not(target_family = "wasm"))]
-use std::time::{SystemTime, UNIX_EPOCH};
-
 use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block::definition::schema::BlockProperty;
 use mcrs_minecraft_chat_client::{
-    ChatAbilities, ChatLog, ChatScreen, Context, History, Outgoing, Overlay, RequestIds, Signing,
-    Tag,
+    ChatAbilities, ChatLog, ChatScreen, Context, History, Overlay, RequestIds, Tag,
 };
 use mcrs_minecraft_client_session::{CurrentDimension, JoinedGame, Player};
 use mcrs_minecraft_command::{CommandLevel, Lookup, Source};
@@ -21,20 +15,13 @@ use mcrs_minecraft_item::Text;
 use mcrs_minecraft_network::client::ClientConnection;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Bounded, VarInt, WritePacket};
-use mcrs_minecraft_protocol_field::player::MessageSignature;
-use mcrs_minecraft_protocol_serverbound::serverbound::{
-    ServerboundChat, ServerboundChatCommand, ServerboundChatCommandSigned,
-    ServerboundCommandSuggestion,
-};
+use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundCommandSuggestion;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocation};
 
-use crate::GuiTick;
 use mcrs_minecraft_client_player::PermissionLevel;
-
-#[derive(Message, Clone, Debug)]
-pub struct SendChat(pub Outgoing);
+use mcrs_minecraft_client_world::GuiTick;
 
 #[derive(Message, Clone, Debug)]
 pub struct ChatMessage {
@@ -270,49 +257,6 @@ pub fn log_messages(
     }
 }
 
-fn now_millis() -> u64 {
-    #[cfg(not(target_family = "wasm"))]
-    {
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map_or(0, |elapsed| elapsed.as_millis() as u64)
-    }
-    #[cfg(target_family = "wasm")]
-    {
-        0
-    }
-}
-
-fn salt() -> u64 {
-    RandomState::new().build_hasher().finish()
-}
-
-const NOTHING_SEEN: MessageSignature = MessageSignature {
-    offset: VarInt(0),
-    acknowledged: [0; 3],
-    checksum: 1,
-};
-
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::blocking_in_system,
-        reason = "the chat packet carries the wall-clock timestamp in milliseconds that the protocol requires"
-    )
-)]
-pub(crate) fn send_chat(
-    mut sent: MessageReader<SendChat>,
-    connection: Option<Single<&mut ClientConnection>>,
-) {
-    let Some(mut connection) = connection else {
-        sent.clear();
-        return;
-    };
-    for SendChat(outgoing) in sent.read() {
-        send(&mut connection, outgoing);
-    }
-}
-
 pub(crate) fn request_suggestions(
     mut screens: Query<&mut ChatScreen>,
     connection: Option<Single<&mut ClientConnection>>,
@@ -329,35 +273,5 @@ pub(crate) fn request_suggestions(
             id: VarInt(request.id),
             text: Bounded(screen.input().get(..request.end).unwrap_or_default()),
         });
-    }
-}
-
-fn send(connection: &mut ClientConnection, send: &Outgoing) {
-    match send {
-        Outgoing::Chat(message) => connection.write_packet(&ServerboundChat {
-            message: Bounded(message),
-            timestamp: now_millis(),
-            salt: salt(),
-            signature: None,
-            last_seen_messages: NOTHING_SEEN,
-        }),
-        Outgoing::Command {
-            line,
-            signing: Signing::Unsigned,
-        } => connection.write_packet(&ServerboundChatCommand {
-            command: Bounded(line),
-        }),
-        Outgoing::Command {
-            line,
-            signing: Signing::Signed,
-        } => {
-            connection.write_packet(&ServerboundChatCommandSigned {
-                command: Bounded(line),
-                timestamp: now_millis(),
-                salt: salt(),
-                argument_signatures: Vec::new(),
-                last_seen_messages: NOTHING_SEEN,
-            });
-        }
     }
 }

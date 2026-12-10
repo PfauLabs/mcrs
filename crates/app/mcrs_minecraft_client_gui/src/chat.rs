@@ -11,8 +11,8 @@ use crate::chat_view::{
     BOTTOM, CHAT_WIDTH, ChatFocus, GRAY, LINE, RED, input_bounds, per_page, text_origin, text_under,
 };
 use crate::hud_visibility::{HudVisibility, hud_hidden};
+use mcrs_minecraft_client_chat::Chat;
 use mcrs_minecraft_client_world::GuiTick;
-use mcrs_minecraft_client_world::chat::Chat;
 use mcrs_minecraft_font::{ClientLanguage, Font, Hover, Span, SpanEvents, Wrap, text_spans, wrap};
 use mcrs_minecraft_gui_atlas::GuiAtlasLayout;
 use mcrs_minecraft_gui_menu_draw::draw_edit_box_part;

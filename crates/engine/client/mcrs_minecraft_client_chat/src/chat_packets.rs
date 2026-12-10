@@ -1,10 +1,10 @@
-use crate::GuiTick;
 use bevy::prelude::*;
 use mcrs_minecraft_chat_client::ChatScreen;
 use mcrs_minecraft_chat_client::Tag;
+use mcrs_minecraft_client_world::{GuiTick, server_text};
 use mcrs_minecraft_command::Source;
 use mcrs_minecraft_game_registries::chat_type::{ChatParameter, ChatType};
-use mcrs_minecraft_item::{ItemHoverMap, Text};
+use mcrs_minecraft_item::Text;
 use mcrs_minecraft_network::client;
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_protocol_clientbound::chat::{CompletionAction, FilterMask};
@@ -16,7 +16,7 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_registries::{CurrentRegistries, Registries};
 use mcrs_minecraft_resource::ResourceLocation;
-use mcrs_minecraft_text::{Color, IntoText, RawText};
+use mcrs_minecraft_text::{Color, IntoText};
 
 use crate::chat::{
     Chat, ChatMessage, CommandTree, CommandWorld, MessageOrigin, OnlinePlayer, OnlinePlayers,
@@ -78,10 +78,6 @@ pub(crate) fn on_suggestions(
         &cx,
         &mut chat.request_ids,
     );
-}
-
-pub(crate) fn server_text(raw: &RawText<'_>) -> Option<Text<Named>> {
-    raw.to_text().ok()?.map(&ItemHoverMap).ok()
 }
 
 pub(crate) fn on_system_chat(
