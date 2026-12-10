@@ -43,7 +43,7 @@ pub struct Waterlogging {
     pub flooded: HashMap<u16, VoxelId>,
 }
 
-pub fn face_index(up: bool, west: bool, east: bool, north: bool, south: bool) -> usize {
+pub(crate) fn face_index(up: bool, west: bool, east: bool, north: bool, south: bool) -> usize {
     usize::from(up) << 4
         | usize::from(west) << 3
         | usize::from(east) << 2

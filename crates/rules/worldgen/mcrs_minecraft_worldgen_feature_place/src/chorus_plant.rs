@@ -17,7 +17,7 @@ pub struct CompiledChorusPlant {
     pub flower_age5: VoxelId,
 }
 
-pub fn connection_index(
+pub(crate) fn connection_index(
     down: bool,
     up: bool,
     north: bool,

@@ -334,7 +334,7 @@ fn place_spike<W: WorldGenVolume>(
     );
 }
 
-pub fn iron_bars_index(north: bool, south: bool, west: bool, east: bool) -> usize {
+pub(crate) fn iron_bars_index(north: bool, south: bool, west: bool, east: bool) -> usize {
     usize::from(north) << 3 | usize::from(south) << 2 | usize::from(west) << 1 | usize::from(east)
 }
 

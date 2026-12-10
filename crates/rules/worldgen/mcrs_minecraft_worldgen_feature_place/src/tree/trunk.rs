@@ -69,7 +69,7 @@ pub struct TreeContext<'a, W> {
 }
 
 impl<'a, W: WorldGenVolume> TreeContext<'a, W> {
-    pub fn new(
+    pub(crate) fn new(
         volume: &'a mut W,
         states: &'a TreeStates,
         trunk_provider: &'a StateProvider,
@@ -100,7 +100,7 @@ impl<'a, W: WorldGenVolume> TreeContext<'a, W> {
         min_y > extent.min_y && max_y <= extent.min_y + extent.depth
     }
 
-    pub fn get(&self, pos: BlockPos) -> VoxelId {
+    pub(crate) fn get(&self, pos: BlockPos) -> VoxelId {
         self.volume.get(pos)
     }
 
@@ -108,27 +108,27 @@ impl<'a, W: WorldGenVolume> TreeContext<'a, W> {
         self.volume.is_air(pos)
     }
 
-    pub fn holds(&self, mask: &StateMask, pos: BlockPos) -> bool {
+    pub(crate) fn holds(&self, mask: &StateMask, pos: BlockPos) -> bool {
         self.volume.holds(mask, pos)
     }
 
-    pub fn is_valid_tree_pos(&self, pos: BlockPos) -> bool {
+    pub(crate) fn is_valid_tree_pos(&self, pos: BlockPos) -> bool {
         self.holds(&self.states.valid_tree_pos, pos)
     }
 
-    pub fn is_air_or_leaves(&self, pos: BlockPos) -> bool {
+    pub(crate) fn is_air_or_leaves(&self, pos: BlockPos) -> bool {
         self.holds(&self.states.air_or_leaves, pos)
     }
 
-    pub fn is_free(&self, pos: BlockPos) -> bool {
+    pub(crate) fn is_free(&self, pos: BlockPos) -> bool {
         self.is_valid_tree_pos(pos) || self.holds(&self.states.logs, pos)
     }
 
-    pub fn is_persistent(&self, pos: BlockPos) -> bool {
+    pub(crate) fn is_persistent(&self, pos: BlockPos) -> bool {
         self.holds(&self.states.persistent, pos)
     }
 
-    pub fn is_water_source(&self, pos: BlockPos) -> bool {
+    pub(crate) fn is_water_source(&self, pos: BlockPos) -> bool {
         self.holds(&self.volume.world().water_source, pos)
     }
 
@@ -136,19 +136,19 @@ impl<'a, W: WorldGenVolume> TreeContext<'a, W> {
         self.volume.set(pos, state);
     }
 
-    pub fn set_log(&mut self, pos: BlockPos, state: VoxelId) {
+    pub(crate) fn set_log(&mut self, pos: BlockPos, state: VoxelId) {
         self.logs.push(pos);
         self.set(pos, state);
     }
 
-    pub fn set_leaf(&mut self, pos: BlockPos, state: VoxelId) {
+    pub(crate) fn set_leaf(&mut self, pos: BlockPos, state: VoxelId) {
         if self.leaf_set.insert(pos) {
             self.leaves.push(pos);
         }
         self.set(pos, state);
     }
 
-    pub fn is_leaf_set(&self, pos: BlockPos) -> bool {
+    pub(crate) fn is_leaf_set(&self, pos: BlockPos) -> bool {
         self.leaf_set.contains(&pos)
     }
 
@@ -204,7 +204,7 @@ impl<'a, W: WorldGenVolume> TreeContext<'a, W> {
         self.set(pos, state);
     }
 
-    pub fn place_below_trunk_block(&mut self, rng: &mut WorldgenRandom, pos: BlockPos) {
+    pub(crate) fn place_below_trunk_block(&mut self, rng: &mut WorldgenRandom, pos: BlockPos) {
         if let Some(state) = self
             .below_trunk_provider
             .optional_state(self.volume, rng, pos)
