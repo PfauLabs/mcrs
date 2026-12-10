@@ -1425,3 +1425,7 @@ log, a packet or a disconnect reason can reach other people. Kind: semantic. Con
   decided which text form of an IPv6 address the session server accepts in `ip`. The
   sources read for this document do not state it. An IPv4 address is four decimal numbers
   with dots.
+- **LQ-05: Failed secret decryption in 26.3** (LOGIN-ERR-005). The first row says that the
+  frame is encrypted when a decryption fails. The server has no shared secret when the
+  decryption of the secret fails or gives a wrong length. It is not stated which frame the
+  server sends then. The server sends a plain frame until this is answered.

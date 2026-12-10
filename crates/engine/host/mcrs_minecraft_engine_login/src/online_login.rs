@@ -43,7 +43,7 @@ pub(crate) fn session_has_joined_call(request: &HasJoinedRequest<'_>) -> HasJoin
     SessionCall::new().has_joined(request)
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug)]
 enum KeyFailure {
     Rsa(RsaLoginError),
     X25519(X25519LoginError),
@@ -326,6 +326,10 @@ pub(crate) fn finish_key_tasks(
             Ok(established) => established,
             Err(failure) => {
                 tracing::info!(%failure, "login refused: key exchange");
+                if let KeyFailure::Rsa(RsaLoginError::ChallengeMismatch { secret }) = &failure {
+                    let keys = CipherKeys::shared_secret(*secret.as_bytes());
+                    con.raw.switch_cipher_outbound(keys.outbound);
+                }
                 refuse_login(
                     &mut commands,
                     connection,

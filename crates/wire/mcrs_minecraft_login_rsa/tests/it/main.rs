@@ -32,27 +32,23 @@ fn hashes_as_a_signed_hexadecimal_number() {
         ("simon", "88e16a1019277b15d58faf0541e11910eb756f6"),
     ];
     for (name, expected) in cases {
-        assert_eq!(
-            server_hash(name, &[], &[]).as_deref(),
-            Ok(expected),
-            "{name}"
-        );
+        assert_eq!(server_hash(name, &[], &[]).unwrap(), expected, "{name}");
     }
 }
 
 #[test]
 fn hash_covers_the_server_id_secret_and_key_in_order() {
     let joined = server_hash("", b"secretkey", &[]).unwrap();
-    assert_eq!(server_hash("secret", b"key", &[]), Ok(joined.clone()));
-    assert_eq!(server_hash("", b"secret", b"key"), Ok(joined));
+    assert_eq!(server_hash("secret", b"key", &[]).unwrap(), joined);
+    assert_eq!(server_hash("", b"secret", b"key").unwrap(), joined);
 }
 
 #[test]
 fn rejects_a_server_id_outside_latin_1() {
-    assert_eq!(
+    assert!(matches!(
         server_hash("\u{0100}", &[], &[]),
         Err(RsaLoginError::ServerIdNotLatin1)
-    );
+    ));
 }
 
 #[test]
@@ -65,17 +61,21 @@ fn the_server_decrypts_what_the_client_encrypts() {
             .unwrap();
     assert_eq!(exchange.secret.len(), 128);
     assert_eq!(
-        exchange.decrypt(&key.private, &mut rand::rng(), &challenge),
-        Ok(secret)
+        exchange
+            .decrypt(&key.private, &mut rand::rng(), &challenge)
+            .unwrap(),
+        secret
     );
-    assert_eq!(
-        exchange.decrypt(&key.private, &mut rand::rng(), &[1, 2, 3, 5]),
-        Err(RsaLoginError::ChallengeMismatch)
-    );
+    let Err(RsaLoginError::ChallengeMismatch { secret: recovered }) =
+        exchange.decrypt(&key.private, &mut rand::rng(), &[1, 2, 3, 5])
+    else {
+        panic!("the challenge must not match");
+    };
+    assert_eq!(recovered.as_bytes(), &secret);
 }
 
 #[test]
 fn rejects_a_malformed_public_key() {
     let result = EncryptedKeyExchange::encrypt(&[1, 2, 3], &mut rand::rng(), &[0; 16], &[0; 4]);
-    assert_eq!(result, Err(RsaLoginError::InvalidPublicKey));
+    assert!(matches!(result, Err(RsaLoginError::InvalidPublicKey)));
 }

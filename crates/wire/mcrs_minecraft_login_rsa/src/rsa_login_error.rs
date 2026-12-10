@@ -1,14 +1,16 @@
 use core::error::Error;
 use core::fmt;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+use crate::SharedSecret;
+
+#[derive(Debug)]
 #[non_exhaustive]
 pub enum RsaLoginError {
     InvalidPublicKey,
     EncryptionFailed,
     DecryptionFailed,
     SecretLength { len: usize },
-    ChallengeMismatch,
+    ChallengeMismatch { secret: SharedSecret },
     ServerIdNotLatin1,
 }
 
@@ -21,7 +23,7 @@ impl fmt::Display for RsaLoginError {
             Self::SecretLength { len } => {
                 write!(formatter, "the shared secret has {len} bytes, not 16")
             }
-            Self::ChallengeMismatch => formatter.write_str("the challenge does not match"),
+            Self::ChallengeMismatch { .. } => formatter.write_str("the challenge does not match"),
             Self::ServerIdNotLatin1 => {
                 formatter.write_str("the server id has a character outside ISO 8859-1")
             }

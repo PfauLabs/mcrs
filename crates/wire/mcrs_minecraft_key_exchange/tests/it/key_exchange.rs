@@ -186,8 +186,10 @@ fn the_rsa_server_recovers_the_secret_and_refuses_a_wrong_challenge() {
     wrong[0] ^= 1;
     let encrypted =
         EncryptedKeyExchange::encrypt(key.public_der(), &mut rng, &secret, &wrong).unwrap();
-    assert_eq!(
-        exchange.finish(&key, &mut rng, &encrypted).unwrap_err(),
-        RsaLoginError::ChallengeMismatch
-    );
+    let Err(RsaLoginError::ChallengeMismatch { secret: recovered }) =
+        exchange.finish(&key, &mut rng, &encrypted)
+    else {
+        panic!("the challenge must not match");
+    };
+    assert_eq!(recovered.as_bytes(), &secret);
 }

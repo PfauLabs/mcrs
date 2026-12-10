@@ -4,7 +4,7 @@ use rsa::pkcs8::DecodePublicKey;
 use rsa::rand_core::TryCryptoRng;
 use rsa::{Pkcs1v15Encrypt, PrivateKey, PublicKey};
 
-use crate::RsaLoginError;
+use crate::{RsaLoginError, SharedSecret};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EncryptedKeyExchange {
@@ -44,12 +44,15 @@ impl EncryptedKeyExchange {
         let secret = private_key
             .pkcs1v15_decrypt_with_rng(rng, &self.secret)
             .map_err(|_| RsaLoginError::DecryptionFailed)?;
-        if challenge != expected_challenge {
-            return Err(RsaLoginError::ChallengeMismatch);
-        }
         let len = secret.len();
-        secret
+        let secret: [u8; 16] = secret
             .try_into()
-            .map_err(|_| RsaLoginError::SecretLength { len })
+            .map_err(|_| RsaLoginError::SecretLength { len })?;
+        if challenge != expected_challenge {
+            return Err(RsaLoginError::ChallengeMismatch {
+                secret: SharedSecret::new(secret),
+            });
+        }
+        Ok(secret)
     }
 }
