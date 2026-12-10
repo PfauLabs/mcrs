@@ -1550,6 +1550,45 @@ The spike measured the allocations per stack over the 21 recorded stacks of
 
 The wire bytes of the 21 stacks are equal to the typed wire bytes.
 
+### The decisions of step 6
+
+**1. A `Choice` with an entry tag reads a map in each key order.** The rule of section "The
+value" names the word tag and `None`. With an entry tag, two cases can give one key two shapes.
+`minecraft:consumable` has such a key: `effects` of `apply_effects` is a list of effect records,
+and `effects` of `remove_effects` is an entry set. The `SavedSeed` reads by this rule:
+
+- When the tag is known, the seed reads each key by the field of the case that the tag names.
+- Before the tag is known, the seed reads a key that has one shape in all the cases. This read
+  streams, as for a word tag.
+- Before the tag is known, a key with two shapes stops the stream. The seed reads that key and
+  each remaining key into an `NbtTag` through `mcrs_minecraft_nbt_serde`. It finds the tag in
+  these entries. Then it reads each buffered entry by the case of the tag, with
+  `TagDeserializer`.
+
+Reason: the typed read and the game read a map in each key order. A rule "the tag comes first"
+and a check of the generator that refuses the shape would both refuse valid data.
+
+Cost: the seed allocates only for a map that has a key with two shapes before its tag. A map with
+the tag first, and a map whose keys before the tag have one shape, do not allocate.
+
+**2. The saved read by shape accepts and refuses what the typed read accepts and refuses.** The
+seed follows the typed read in these cases:
+
+- A JSON number for a `bool`.
+- A string for an item template. The string is the item, with the count 1 and an empty patch
+  (STK-TPL-002).
+- A repeated slot in a container. The later map wins. Each map counts for the limit of the list.
+- A repeated element of a `Set`. The seed keeps one copy.
+- A component type that is not a saved type, in a nested patch.
+- A position has no range check.
+
+A test of `item_stack` reads each of these inputs with the typed read and with the seed, and
+compares the two results.
+
+**3. A `Text`, an `Nbt` or a `TypedNbt` behind a bare list or a case of a `Choice` is an
+error.** No shape of the shape file has such a node. The seed refuses the value with a
+`ShapeError` and does not panic. A shape that needs such a node changes the seed first.
+
 ### The lines of `.deslop-please.allow` of the item chain
 
 Eight lines of the file are `wide-directory` lines of the item chain. The table gives the
