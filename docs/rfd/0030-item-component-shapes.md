@@ -1618,8 +1618,9 @@ codec crate has no private copy of either.
 
 **2. The cursor.** `ValueRef<'a>` holds the bytes, the place, the table and the component type.
 
-- `ValueRef::new(table: ShapeTable<'a>, component: ComponentType, bytes: &'a [u8]) ->
-  Option<Self>` finds the root and reads no byte. A host of bytes calls it.
+- `ValueRef::new(table: &'a ShapeTable<'a>, component: ComponentType, bytes: &'a [u8]) ->
+  Option<Self>` finds the root and reads no byte. A host of bytes calls it. The cursor holds the
+  table by reference, so a step of the walk copies no table.
 - `view(&self) -> Result<ValueView<'a>, ShapeError>` reads one level.
 - `shape(&self) -> Option<&'a Shape>` is `None` for a slot and for a free NBT.
 - `bytes(&self) -> &'a [u8]` gives the bytes of the value.
@@ -1650,11 +1651,15 @@ shape. `Leaf` holds values only.
   optional stack.
 - `Entries` gives a pair of an `EntryKey` and a value. `EntryKey` is `Value(ValueRef)`,
   `Component(ComponentType)` or `Predicate(u16)`.
-- `Record` has `field(index: u8)`, `fields()` and `is_default(index: u8)`.
+- `Record` has `field(index: u8)` and `fields()`. `fields()` gives a `FieldRef` for each field.
+  `FieldRef` has `index()`, `value()` and `is_default()`. `is_default` compares the bytes of the
+  value with the bytes of the default of the field.
 - `EntryRef` is `Id(i32)` or `Inline(ValueRef)`. `EntrySet` is `Tag(i32)` or `Ids(Ids)`.
 - `StackRef` has `item()`, `count()`, `values()` and `removals()`.
 - Each iterator gives `Result<_, ShapeError>`. The cursor reads through `SavedNbt` and through
   an optional field with a default.
+- A `SavedNbt` node is only a component root. The generator must refuse a `SavedNbt` node below
+  a component root. The generator does not check this rule yet.
 
 **3. The writer.** `ValueWriter::new(table, component, output: &'w mut Vec<u8>)` borrows the
 buffer of the caller. A method that writes gives `Result<_, ShapeError>`, and `mark` gives a
@@ -1662,7 +1667,9 @@ buffer of the caller. A method that writes gives `Result<_, ShapeError>`, and `m
 
 - `leaf(&mut self, Leaf<'_>)` writes a value.
 - `header(&mut self, Header)` writes the tag of a node. `Header` is exhaustive. It is `Present`,
-  `Absent`, `Entry(i32)`, `Tag(i32)` or `Case(u32)`.
+  `Absent`, `Entry(i32)`, `Tag(i32)` or `Case(u32)`. For an entry or an inline value,
+  `Header::Present` and then the inline value write the inline form. `Header::Entry(id)` writes
+  `id + 1`.
 - `text<T: Serialize + ?Sized>(&mut self, &T)` writes a `Text` as its tape.
 - `nbt(&mut self, &[u8])` writes the bytes of a network NBT.
 - `finish(self) -> Result<(), ShapeError>` ends the value.
@@ -1682,12 +1689,12 @@ both parts. Each part is one `impl` block.
 
 | What the author of a view uses | Item |
 |---|---|
-| Read | `Holds`, `Typed`, `ValueRef::view`, `ValueView`, `Leaf` |
+| Read | `Holds`, `Typed`, `ValueRef::view`, `ValueView`, `Leaf`, `FieldRef::is_default` |
 | Write | `TypedWrite`, `ValueWriter::leaf`, `header`, `text`, `nbt`, `finish` |
 
 The codec part has the canonical-form closes `ValueWriter::mark` and `close` with `Close::Count`,
 `Distinct`, `Group`, `Default` and `Drop`. It has `ValueRef::bytes`, `ValueRef::shape`,
-`ShapeTable::root`, `Record::is_default` and `EntryKey::Predicate`. A view that skips a canonical
+`ShapeTable::root` and `EntryKey::Predicate`. A view that skips a canonical
 form gets an error from `finish`. Thus one model exists: the writer checks each value, and no
 second check exists for a view.
 
@@ -1712,19 +1719,22 @@ has one table test. The test reads each view from the samples file of its `TYPE`
 `wire_codec`, `wire_check`, `value_reader`, `wire_writer`, `saved` and `saved_seed`.
 
 - `WireCodec` has `check`, `read` and `write`. They replace `ShapeTable::check`,
-  `ShapeTable::read_wire` and `ShapeTable::write_wire`.
-- `Saved::new(ValueRef, names)` replaces `ShapeTable::saved`.
+  `ShapeTable::read_wire` and `ShapeTable::write_wire`. The write walks the value once. It does
+  not look for bytes after the value: the wire read, the seed and `ValueWriter::finish` are the
+  only producers of the value form, and each one writes the canonical form.
+- `Saved::new(ValueRef, component, names)` replaces `ShapeTable::saved`.
 - `SavedSeed::new` replaces `ShapeTable::saved_seed`.
 - The crate owns the dependencies `text`, `nbt_serde` and `snbt`. `swing` is its witness:
   `swing` takes `item_shape` and not the codec crate.
 
-`item_shape` has 15 entries after step 7: `lib`, `shape`, `shape_error`, `name_table`,
-`name_lookup`, `shape_table`, `shapes`, `value_ref`, `value_view`, `leaf`, `value_writer`,
-`tape`, `values`, `typed` and `holds`.
+`item_shape` has 14 entries after step 7: `lib`, `shape`, `shape_error`, `name_table`,
+`name_lookup`, `shape_table`, `shapes`, `value_ref`, `leaf`, `value_writer`, `tape`, `values`,
+`typed` and `holds`.
 
-- `value_ref.rs` holds `ValueRef` and its `PartialEq`. It absorbs `value_split.rs`.
-- `value_view.rs` holds `ValueView`, `Elements`, `Entries`, `EntryKey`, `Record`, `EntryRef`,
-  `EntrySet`, `Ids` and `StackRef`. They are the parts of one view.
+- `value_ref.rs` holds `ValueRef`, its `PartialEq` and `ValueView` with its parts: `Elements`,
+  `Entries`, `EntryKey`, `Record`, `Fields`, `FieldRef`, `EntryRef`, `EntrySet`, `Ids` and
+  `StackRef`. The cursor and the view refer to each other, so they are one module. It absorbs
+  `value_split.rs`.
 - `leaf.rs` holds `Leaf` and `Header`.
 - `value_writer.rs` holds `ValueWriter`, `Mark` and `Close`.
 - `tape.rs` holds `TextTape`.
@@ -1740,7 +1750,7 @@ and each reader imports it. `Key` is a `pub` type of `mcrs_minecraft_chat_client
 | Commit | Content |
 |---|---|
 | C1 | `tape` and `tape_reader` become `TextTape` in `tape.rs`, `pub(crate)`. |
-| C2 | `value_split` becomes `value_ref`. `value_view` and `leaf` are new. `wire_writer` and `saved` walk the cursor. The bench rows of `benches/codecs.rs` compare the walk with the commit before. |
+| C2 | `value_split` becomes `value_ref`, with `ValueView` and its parts. `leaf` is new. `wire_writer` and `saved` walk the cursor. The bench rows of `benches/codecs.rs` compare the walk with the commit before. |
 | C3 | `value_writer` is new. `value_reader` and `saved_seed` write through it. The scratch of the seed stores its own lengths. The bench rows compare again. |
 | C4 | `ShapeTable::root` and `TextTape` are `pub`. No codec imports an item that is `pub(crate)`. |
 | C5 | The crate `item_shape_codec` gets `lib`, `wire_codec`, `wire_check`, `value_reader`, `wire_writer`, `saved` and `saved_seed`. `ShapeTable` loses its 5 codec methods. |
@@ -2127,3 +2137,8 @@ writer, and a human-readable sink gets a `Text` that the tape deserializer rebui
 `item_shape_codec` have their names, the commits C1 to C7 and the reader series. The codecs move
 out of `ShapeTable`, `TextTape` is `pub`, and `item_shape` gets `serde`. The lead accepts the
 crate map.
+
+2026-12-10: decisions 2, 3, 4 and 7 of step 7 amended. `ValueView` and its parts move into
+`value_ref.rs`, and `item_shape` has 14 entries. `ValueRef::new` takes the table by reference.
+`FieldRef::is_default` replaces `Record::is_default`. `Saved::new` takes the component type. The
+wire write walks once. `Header::Entry(id)` writes `id + 1`.
