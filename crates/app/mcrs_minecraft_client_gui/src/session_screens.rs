@@ -14,14 +14,11 @@ use mcrs_minecraft_client_widget::Widget;
 use mcrs_minecraft_gui_geometry::GuiExtent;
 use mcrs_minecraft_network::client::{ConnectionEnd, ConnectionEnded};
 
-use crate::create_world_screen::CreateWorldScreen;
-use crate::delete_world_screen::DeleteWorldScreen;
 use crate::disconnected_screen::{DisconnectedScreen, disconnected_screen};
 use crate::level_loading_screen::LevelLoadingScreen;
 use crate::message_screen::{MessageScreen, ScreenMessage, spawn_message_screen};
-use crate::select_world_screen::SelectWorldScreen;
 use crate::title_screen::TitleScreen;
-use crate::world_list_error_screen::WorldListErrorScreen;
+use crate::world_screen::WorldScreen;
 use mcrs_minecraft_font::{ClientLanguage, Font, Span};
 use mcrs_minecraft_gui_menu::WidgetScreen;
 use mcrs_minecraft_gui_menu::grab;
@@ -96,8 +93,7 @@ pub(crate) struct SessionState<'w, 's> {
     level_loading: Query<'w, 's, (), With<LevelLoadingScreen>>,
     disconnected: Query<'w, 's, (), With<DisconnectedScreen>>,
     messages: Query<'w, 's, &'static MessageScreen>,
-    list_screens: Query<'w, 's, (), Or<(With<SelectWorldScreen>, With<CreateWorldScreen>)>>,
-    other_screens: Query<'w, 's, (), Or<(With<DeleteWorldScreen>, With<WorldListErrorScreen>)>>,
+    world_screens: Query<'w, 's, &'static WorldScreen>,
     time: Res<'w, Time<Real>>,
 }
 
@@ -108,9 +104,13 @@ fn shown_screen(session: &SessionState) -> SessionScreen {
         SessionScreen::Disconnected
     } else if let Ok(MessageScreen(message)) = session.messages.single() {
         SessionScreen::Message(*message)
-    } else if !session.list_screens.is_empty() {
+    } else if session
+        .world_screens
+        .iter()
+        .any(|screen| *screen == WorldScreen::List)
+    {
         SessionScreen::WorldList
-    } else if !session.other_screens.is_empty() {
+    } else if !session.world_screens.is_empty() {
         SessionScreen::OtherWorldScreen
     } else {
         NO_SCREEN

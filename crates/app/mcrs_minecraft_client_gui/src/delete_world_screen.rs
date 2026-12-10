@@ -8,6 +8,7 @@ use mcrs_minecraft_gui_layout::{
 };
 use mcrs_minecraft_widget_kernel::WidgetId;
 
+use crate::world_screen::WorldScreen;
 use mcrs_minecraft_font::{ClientLanguage, Font, Span, Wrap, wrap};
 use mcrs_minecraft_gui_menu::WidgetScreen;
 use mcrs_minecraft_gui_menu_draw::MenuLayer;
@@ -27,7 +28,12 @@ const MESSAGE_MARGIN: i32 = 50;
 const MESSAGE_ROWS: usize = 15;
 
 #[derive(Component, Debug, Clone, PartialEq, Eq)]
-#[require(ScreenEntry, EscapeRule = EscapeRule::Refuse, MenuLayer)]
+#[require(
+    ScreenEntry,
+    EscapeRule = EscapeRule::Refuse,
+    MenuLayer,
+    WorldScreen = WorldScreen::Dialog
+)]
 pub(crate) struct DeleteWorldScreen {
     pub(crate) folder_id: String,
 }

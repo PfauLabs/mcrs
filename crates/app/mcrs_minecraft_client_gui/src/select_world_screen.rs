@@ -9,6 +9,7 @@ use mcrs_minecraft_gui_layout::{
 use mcrs_minecraft_save::WorldSummary;
 use mcrs_minecraft_widget_kernel::{SelectionList, WidgetId};
 
+use crate::world_screen::WorldScreen;
 use mcrs_minecraft_font::{ClientLanguage, Font, Span};
 use mcrs_minecraft_gui_menu::WidgetHint;
 use mcrs_minecraft_gui_menu_draw::MenuLayer;
@@ -50,7 +51,8 @@ const ACROSS: LayoutCell = LayoutCell {
 #[require(
     ScreenEntry = ScreenEntry { replace: ScreenReplace::All },
     EscapeRule = EscapeRule::Refuse,
-    MenuLayer
+    MenuLayer,
+    WorldScreen = WorldScreen::List
 )]
 pub(crate) struct SelectWorldScreen;
 

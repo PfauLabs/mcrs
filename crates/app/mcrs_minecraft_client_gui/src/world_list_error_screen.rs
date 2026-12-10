@@ -5,6 +5,7 @@ use mcrs_minecraft_gui_geometry::{BUTTON_HEIGHT, GuiExtent, GuiRect, LINE_HEIGHT
 use mcrs_minecraft_gui_layout::text_lines_extent;
 use mcrs_minecraft_widget_kernel::WidgetId;
 
+use crate::world_screen::WorldScreen;
 use mcrs_minecraft_font::{ClientLanguage, Font, Span, Wrap, wrap};
 use mcrs_minecraft_gui_menu::WidgetScreen;
 use mcrs_minecraft_gui_menu_draw::MenuLayer;
@@ -32,7 +33,8 @@ const BUTTON_WIDTH: i32 = 200;
     ScreenEntry = ScreenEntry { replace: ScreenReplace::All },
     EscapeRule = EscapeRule::Refuse,
     Backdrop = Backdrop::Gradient { top: GRADIENT_TOP, bottom: GRADIENT_BOTTOM },
-    MenuLayer
+    MenuLayer,
+    WorldScreen = WorldScreen::Dialog
 )]
 pub(crate) struct WorldListErrorScreen;
 

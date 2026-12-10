@@ -23,6 +23,7 @@ use mcrs_minecraft_gui_screen::ScreenEntry;
 use mcrs_minecraft_gui_screen::ScreenReplace;
 
 use crate::message_screen::{MessageLayer, PreparesWorldCreation};
+use crate::world_screen::WorldScreen;
 use mcrs_minecraft_gui_scene::WHITE;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -32,7 +33,13 @@ pub(crate) enum CreateWorldParent {
 }
 
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
-#[require(ScreenEntry, EscapeRule = EscapeRule::Refuse, MenuLayer, PreparesWorldCreation)]
+#[require(
+    ScreenEntry,
+    EscapeRule = EscapeRule::Refuse,
+    MenuLayer,
+    PreparesWorldCreation,
+    WorldScreen = WorldScreen::List
+)]
 pub(crate) struct CreateWorldScreen {
     pub(crate) parent: CreateWorldParent,
 }
