@@ -935,8 +935,8 @@ fn error_reads() -> [(&'static str, Read, WireError); 16] {
         (
             "01 01 01 00 35 01 01 00 00 00",
             bare,
-            WireError::UnknownEntry {
-                component: BuiltinKey::PotionContents,
+            WireError::UnknownWireEntry {
+                component: component(DataComponentType::PotionContents),
                 table: NameTable::Potion,
             },
         ),
@@ -1061,7 +1061,33 @@ const DECODED_PLAIN: [&str; 32] = [
     "painting/variant",
 ];
 
+fn block_state_entries(bytes: &[u8]) -> Vec<(Vec<u8>, Vec<u8>)> {
+    let (count, mut rest) = bytes.split_first().expect("a block state has a count");
+    let mut take = || {
+        let (length, tail) = rest.split_first().expect("a string has a length");
+        let (text, tail) = tail.split_at(usize::from(*length));
+        rest = tail;
+        text.to_vec()
+    };
+    let mut entries: Vec<(Vec<u8>, Vec<u8>)> = (0..*count).map(|_| (take(), take())).collect();
+    assert!(
+        rest.is_empty(),
+        "the block state has no bytes after its entries"
+    );
+    entries.sort();
+    entries
+}
+
 fn assert_same_component(kind: &str, written: &[u8], expected: &[u8], header: usize) {
+    if kind == "block_state" {
+        assert_eq!(hex(&written[..header]), hex(&expected[..header]), "{kind}");
+        assert_eq!(
+            block_state_entries(&written[header..]),
+            block_state_entries(&expected[header..]),
+            "{kind}"
+        );
+        return;
+    }
     if kind != "map_decorations" {
         assert_eq!(hex(written), hex(expected), "{kind}");
         return;
@@ -1163,6 +1189,11 @@ fn the_wire_components_that_the_game_wrote_read_to_the_saved_value_and_write_bac
             continue;
         }
 
+        if value.kind == "block_state" {
+            assert_same_component(&value.kind, &wire(Some(&from_saved)), &bare, header.len());
+            decoded += 1;
+            continue;
+        }
         assert_eq!(
             read_all(&bare, read_wire),
             Ok(Some(from_saved.clone())),
@@ -1208,9 +1239,8 @@ const STORED_ENCHANTMENTS_KIND: &str = "stored_enchantments";
 
 const PAINTING_KIND: &str = "painting/variant";
 
-const TYPED_KINDS: [(&str, BuiltinKey); 7] = [
+const TYPED_KINDS: [(&str, BuiltinKey); 6] = [
     ("profile", BuiltinKey::Profile),
-    ("potion_contents", BuiltinKey::PotionContents),
     ("container", BuiltinKey::Container),
     ("bees", BuiltinKey::Bees),
     ("charged_projectiles", BuiltinKey::ChargedProjectiles),
@@ -1288,7 +1318,7 @@ fn the_own_wire_forms_that_the_game_decoded_read_to_its_saved_form_and_write_bac
         );
         decoded += 1;
     }
-    assert_eq!(decoded, 8);
+    assert_eq!(decoded, 7);
 
     let mut rejected = 0;
     for case in &golden.decode_errors {
@@ -1850,4 +1880,67 @@ fn a_shaped_entry_allocates_only_the_bytes_that_the_patch_holds() {
 
     assert_eq!((one_read, two_read), (true, true));
     assert_eq!(two_allocated - one_allocated, 1);
+}
+
+fn potion_with_hidden_effects(levels: usize) -> Vec<u8> {
+    let mut value = vec![0, 0, 1, 0];
+    for _ in 0..levels {
+        value.extend([0, 0, 0, 0, 0, 1]);
+    }
+    value.extend([0, 0, 0, 0, 0, 0, 0]);
+    stone_with("potion_contents", &value)
+}
+
+fn consumable_with_hidden_effects(levels: usize) -> Vec<u8> {
+    let mut value = vec![
+        0x3f, 0xcc, 0xcc, 0xcd, 1, 0, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 1,
+    ];
+    for _ in 0..levels {
+        value.extend([0, 0, 0, 0, 0, 1]);
+    }
+    value.extend([0, 0, 0, 0, 0, 0, 0x3f, 0x80, 0, 0]);
+    stone_with("consumable", &value)
+}
+
+#[test]
+fn stk_shp_034_a_hidden_effect_of_a_consumable_counts_toward_the_depth() {
+    let names = report_names().expect("the reports load");
+    let reads: Vec<Result<bool, WireError>> = [100, 1_000]
+        .into_iter()
+        .map(|levels| {
+            let bytes = consumable_with_hidden_effects(levels);
+            read_wire(&mut bytes.as_slice(), names).map(|read| read.is_some())
+        })
+        .collect();
+    assert_eq!(reads, vec![Ok(true), Err(WireError::TooDeep)]);
+}
+
+#[test]
+fn stk_shp_042_a_hidden_effect_of_a_potion_nests_to_any_depth() {
+    let reads: Vec<Result<bool, WireError>> = [0, 1, 63, 64, 65, 1_000, 10_000]
+        .into_iter()
+        .map(|levels| {
+            read_all(&potion_with_hidden_effects(levels), read_wire).map(|read| read.is_some())
+        })
+        .collect();
+    assert_eq!(reads, vec![Ok(true); 7]);
+}
+
+#[test]
+fn stk_shp_038_a_repeated_key_of_a_block_state_keeps_the_last_value() {
+    let bytes = stone_with("block_state", &[2, 1, b'a', 1, b'1', 1, b'a', 1, b'2']);
+    let read = read_all(&bytes, read_wire)
+        .expect("the wire form of a block state reads")
+        .expect("the stack is not empty");
+    let written = write_saved(&read, &IndexedNames).expect("the stack has a saved form");
+    let Some(NbtTag::Compound(components)) = written.get("components") else {
+        panic!("the stack has saved components");
+    };
+    let state = components
+        .get("minecraft:block_state")
+        .expect("the block state is saved");
+    assert!(
+        same(state, &NbtTag::Compound(saved(r#"{a:"2"}"#))),
+        "{state:?}"
+    );
 }

@@ -312,7 +312,12 @@ impl<'t, L: NameLookup> ValueReader<'t, L> {
         input: &mut &[u8],
         output: &mut Vec<u8>,
     ) -> Result<(), ShapeError> {
-        let start = output.len();
+        if field.held == Held::No {
+            let start = output.len();
+            self.skip(field.shape, input, output)?;
+            output.truncate(start);
+            return self.absent(fields, index, field, record, output);
+        }
         match self.splitter().defaulted_item(field) {
             Some(item) => {
                 if self.present(input)? {
@@ -323,10 +328,51 @@ impl<'t, L: NameLookup> ValueReader<'t, L> {
             }
             None => self.value(field.shape, input, output)?,
         }
-        if field.held == Held::Yes {
-            return Ok(());
+        Ok(())
+    }
+
+    fn skip(
+        self,
+        start: NodeId,
+        input: &mut &[u8],
+        output: &mut Vec<u8>,
+    ) -> Result<(), ShapeError> {
+        let mut node = start;
+        loop {
+            match self.table.node(node).ok_or(self.bad())? {
+                Shape::Optional(item) => {
+                    if !self.boolean(input, output)? {
+                        return Ok(());
+                    }
+                    node = *item;
+                }
+                Shape::Record { fields, .. } => {
+                    let Some((last, head)) = fields.split_last() else {
+                        return Ok(());
+                    };
+                    let record = output.len();
+                    for (index, field) in head.iter().enumerate() {
+                        self.field(fields, index, field, record, input, output)?;
+                    }
+                    let index = head.len();
+                    if last.shape != start {
+                        return self.field(fields, index, last, record, input, output);
+                    }
+                    node = start;
+                }
+                _ => return self.value(node, input, output),
+            }
         }
-        output.truncate(start);
+    }
+
+    fn absent(
+        self,
+        fields: &[Field],
+        index: usize,
+        field: &Field,
+        record: usize,
+        output: &mut Vec<u8>,
+    ) -> Result<(), ShapeError> {
         match (field.default, self.table.node(field.shape)) {
             (FieldDefault::Absent, Some(Shape::Optional(_))) => {
                 output.push(0);

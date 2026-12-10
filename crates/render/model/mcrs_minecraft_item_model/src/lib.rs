@@ -3,6 +3,7 @@
     expect(clippy::disallowed_types, reason = "test input is written as JSON")
 )]
 
+mod custom_model_data;
 pub mod item_model_asset;
 pub mod item_model_bake;
 pub mod item_model_context;
@@ -12,3 +13,4 @@ pub mod item_model_transform;
 pub mod item_quad;
 pub mod model_id;
 pub mod model_stack_ext;
+mod potion_contents;

@@ -8222,6 +8222,7 @@ dependencies = [
  "mcrs_minecraft_inventory_input",
  "mcrs_minecraft_inventory_menu",
  "mcrs_minecraft_item_component",
+ "mcrs_minecraft_item_component_key",
  "mcrs_minecraft_item_icon",
  "mcrs_minecraft_item_model",
  "mcrs_minecraft_item_shape",
@@ -8635,7 +8636,6 @@ dependencies = [
  "mcrs_minecraft_resource_id",
  "mcrs_minecraft_sound",
  "mcrs_minecraft_text",
- "mcrs_minecraft_trim",
  "mcrs_voxel",
 ]
 
@@ -8682,6 +8682,7 @@ dependencies = [
  "mcrs_minecraft_creative_report",
  "mcrs_minecraft_enchantment",
  "mcrs_minecraft_item_component",
+ "mcrs_minecraft_item_component_key",
  "mcrs_minecraft_item_model",
  "mcrs_minecraft_item_registries",
  "mcrs_minecraft_item_shape",
@@ -8795,7 +8796,6 @@ dependencies = [
  "mcrs_minecraft_snbt",
  "mcrs_minecraft_sound",
  "mcrs_minecraft_text",
- "mcrs_minecraft_trim",
  "mcrs_minecraft_wire",
  "mcrs_test_alloc",
  "mcrs_voxel",

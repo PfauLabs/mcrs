@@ -102,10 +102,10 @@ mod tests {
     use mcrs_minecraft_item_component::Count;
     use mcrs_minecraft_item_component::ItemModel;
     use mcrs_minecraft_item_component::Kind;
-    use mcrs_minecraft_item_component::RegistryValue;
-    use mcrs_minecraft_item_component::Trim;
-    use mcrs_minecraft_item_component::TrimMaterialId;
-    use mcrs_minecraft_item_component::TrimPatternId;
+    use mcrs_minecraft_item_component::PatchEntry;
+    use mcrs_minecraft_item_component::UndecodedWireValue;
+    use mcrs_minecraft_item_component_key::component_type::ComponentType;
+    use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
     use mcrs_minecraft_item_shape::NameLookup;
     use mcrs_minecraft_item_shape::NameTable;
     use mcrs_minecraft_item_stack::ItemStack;
@@ -127,6 +127,16 @@ mod tests {
         let location = ResourceLocation::read(&name).unwrap();
         let kind = Kind(TABLE.id(NameTable::Item, location).unwrap());
         ItemStack::new(kind, Count::new(count).unwrap())
+    }
+
+    fn with_wire(stack: ItemStack, kind: DataComponentType, bytes: Vec<u8>) -> ItemStack {
+        let mut template = stack.into_template();
+        template.put_entry(PatchEntry::UndecodedWire(UndecodedWireValue::new(
+            ComponentType(kind.id().number()),
+            None,
+            bytes,
+        )));
+        ItemStack::normalize(template, &*TABLE)
     }
 
     fn icon_app() -> App {
@@ -217,11 +227,11 @@ mod tests {
         #[test]
         fn new_registries_rebuild_the_icon_of_a_trimmed_armour_piece() {
             let mut app = icon_app();
-            let trim = Trim {
-                material: RegistryValue::Reference(TrimMaterialId(0)),
-                pattern: RegistryValue::Reference(TrimPatternId(0)),
-            };
-            let chestplate = stack("iron_chestplate", 1).set(trim, &*TABLE);
+            let chestplate = with_wire(
+                stack("iron_chestplate", 1),
+                DataComponentType::Trim,
+                vec![1, 1],
+            );
             let holder = load(&mut app, vec![Some(chestplate.clone())]);
             let projected = occupant(&app, holder, 0);
             let icon = |app: &App| app.world().get::<SlotIcon>(projected).unwrap().icon;

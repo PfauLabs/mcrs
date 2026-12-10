@@ -2,13 +2,10 @@ use std::sync::LazyLock;
 
 use mcrs_minecraft_item::RgbInt;
 use mcrs_minecraft_item::data_component_type_keys::DataComponentType;
-use mcrs_minecraft_item_component::ArgbColor;
 use mcrs_minecraft_item_component::Count;
-use mcrs_minecraft_item_component::DyedColor;
-use mcrs_minecraft_item_component::FireworkExplosion;
-use mcrs_minecraft_item_component::FireworkShape;
 use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_component::PatchEntry;
+use mcrs_minecraft_item_component::UndecodedWireValue;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_model::item_model_asset::{
     ConditionProperty, DisplayContext, RangeProperty, TintSource,
@@ -26,6 +23,9 @@ use mcrs_minecraft_registry_fixtures::test_item_table;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource_set::colormap::load_colormap;
 use mcrs_minecraft_resource_set::resource_set::ResourceSet;
+
+use crate::wire_value::argb;
+use crate::wire_value::with_wire;
 
 static TABLE: LazyLock<ItemTable> = LazyLock::new(test_item_table);
 
@@ -91,9 +91,12 @@ fn has_component_distinguishes_prototype_and_patch() {
     assert!(e.condition(&max_stack(false)));
     assert!(!e.condition(&max_stack(true)));
     assert!(!e.condition(&dyed(false)));
-    let mut template = stack("stone", 1)
-        .set(DyedColor(ArgbColor(0xFF0000)), &*TABLE)
-        .into_template();
+    let mut template = stack("stone", 1).into_template();
+    template.put_entry(PatchEntry::UndecodedWire(UndecodedWireValue::new(
+        ComponentType(DataComponentType::DyedColor.id().number()),
+        None,
+        argb(0xFF0000).to_vec(),
+    )));
     template.put_entry(PatchEntry::UndecodedRemoval(ComponentType(
         DataComponentType::MaxStackSize.id().number(),
     )));
@@ -105,14 +108,15 @@ fn has_component_distinguishes_prototype_and_patch() {
 }
 
 fn tints_follow_vanilla_colour_rules() {
-    let star = stack("firework_star", 1).set(
-        FireworkExplosion {
-            shape: FireworkShape::SmallBall,
-            colors: vec![0x112233, 0x445566, 0x778899],
-            fade_colors: Vec::new(),
-            has_trail: false,
-            has_twinkle: false,
-        },
+    let mut explosion = vec![0, 3];
+    for color in [0x112233, 0x445566, 0x778899] {
+        explosion.extend(argb(color));
+    }
+    explosion.extend([0, 0, 0]);
+    let star = with_wire(
+        stack("firework_star", 1),
+        DataComponentType::FireworkExplosion,
+        &explosion,
         &*TABLE,
     );
     let plain = stack("firework_star", 1);
@@ -120,7 +124,12 @@ fn tints_follow_vanilla_colour_rules() {
         default: RgbInt(-7697782),
     };
     let potion = stack("potion", 1);
-    let dyed = stack("leather_chestplate", 1).set(DyedColor(ArgbColor(0x123456)), &*TABLE);
+    let dyed = with_wire(
+        stack("leather_chestplate", 1),
+        DataComponentType::DyedColor,
+        &argb(0x123456),
+        &*TABLE,
+    );
     assert_eq!(eval(&star).tint(&firework), 0xFF44_5566);
     assert_eq!(eval(&plain).tint(&firework), (-7697782i32) as u32);
     assert_eq!(

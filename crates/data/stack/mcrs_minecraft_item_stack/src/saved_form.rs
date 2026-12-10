@@ -12,9 +12,6 @@ use mcrs_minecraft_item_component::ChargedProjectiles;
 use mcrs_minecraft_item_component::Container;
 use mcrs_minecraft_item_component::ContainerLoot;
 use mcrs_minecraft_item_component::CustomData;
-use mcrs_minecraft_item_component::CustomModelData;
-use mcrs_minecraft_item_component::DyedColor;
-use mcrs_minecraft_item_component::EffectInstance;
 use mcrs_minecraft_item_component::EnchantmentGlintOverride;
 use mcrs_minecraft_item_component::EntityData;
 use mcrs_minecraft_item_component::FireworkExplosion;
@@ -29,7 +26,6 @@ use mcrs_minecraft_item_component::MapDecorations;
 use mcrs_minecraft_item_component::MapId;
 use mcrs_minecraft_item_component::OminousBottleAmplifier;
 use mcrs_minecraft_item_component::PatchEntry;
-use mcrs_minecraft_item_component::PotionContents;
 use mcrs_minecraft_item_component::RegistryValue;
 use mcrs_minecraft_item_component::RepairCost;
 use mcrs_minecraft_item_component::SoundEventRef;
@@ -37,7 +33,6 @@ use mcrs_minecraft_item_component::StewEffect;
 use mcrs_minecraft_item_component::SuspiciousStewEffects;
 use mcrs_minecraft_item_component::Tool;
 use mcrs_minecraft_item_component::ToolRule;
-use mcrs_minecraft_item_component::Trim;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_text::Text;
@@ -117,20 +112,10 @@ fn flat_saved_form<S: SavedSink, L: NameLookup>(
         Builtin::Food(food) => walk.food(sink, food),
         Builtin::Tool(tool) => walk.tool(sink, tool),
         Builtin::AttackRange(range) => Ok(walk.attack_range(sink, range)),
-        Builtin::DyedColor(DyedColor(color)) => Ok(sink.leaf(Leaf::Int(color.0))),
-        Builtin::CustomModelData(data) => walk.custom_model_data(sink, data),
         Builtin::EnchantmentGlintOverride(EnchantmentGlintOverride(value)) => {
             Ok(sink.leaf(Leaf::Boolean(*value)))
         }
-        Builtin::BlockState(state) => sink.keyed_map(state.properties(), |sink, property| {
-            Ok(KeyedEntry {
-                key: MapKey::String(&property.name),
-                value: sink.leaf(Leaf::String(&property.value)),
-            })
-        }),
         Builtin::LodestoneTracker(tracker) => Ok(walk.lodestone_tracker(sink, tracker)),
-        Builtin::Trim(trim) => walk.trim(sink, trim),
-        Builtin::PotionContents(contents) => walk.potion_contents(sink, contents),
         Builtin::CustomData(CustomData(compound)) => sink
             .compound(compound)
             .ok_or(Fault::BadValue(walk.component)),
@@ -149,7 +134,6 @@ fn flat_saved_form<S: SavedSink, L: NameLookup>(
         Builtin::ChargedProjectiles(_) | Builtin::BundleContents(_) | Builtin::Container(_) => {
             saved_form_at(value, walk.names, sink, walk.depth)
         }
-        Builtin::FireworkExplosion(explosion) => walk.firework_explosion(sink, explosion),
         Builtin::Fireworks(fireworks) => walk.fireworks(sink, fireworks),
         Builtin::BannerPatterns(BannerPatterns(layers)) => {
             sink.list(layers.iter(), |sink, layer| walk.banner_layer(sink, layer))
@@ -332,29 +316,28 @@ impl<L: NameLookup> Walk<'_, L> {
         }
     }
 
-    fn custom_model_data<S: SavedSink>(
-        &self,
-        sink: &mut S,
-        data: &CustomModelData,
-    ) -> Result<S::Node, Fault> {
-        let floats = listed(sink, &data.floats, |sink, value| {
-            Ok(sink.leaf(Leaf::Float(*value)))
-        })?;
-        let flags = listed(sink, &data.flags, |sink, value| {
-            Ok(sink.leaf(Leaf::Boolean(*value)))
-        })?;
-        let strings = listed(sink, &data.strings, |sink, value| {
-            Ok(sink.leaf(Leaf::String(value)))
-        })?;
-        let colors = listed(sink, &data.colors, |sink, color| {
-            Ok(sink.leaf(Leaf::Int(color.0)))
-        })?;
-        Ok(sink.fields([
-            Field::optional("floats", floats),
-            Field::optional("flags", flags),
-            Field::optional("strings", strings),
-            Field::optional("colors", colors),
-        ]))
+    fn attack_range<S: SavedSink>(&self, sink: &S, range: &AttackRange) -> S::Node {
+        let default = AttackRange::DEFAULT;
+        let float = |value: f32, absent: f32| {
+            (value.to_bits() != absent.to_bits()).then(|| sink.leaf(Leaf::Float(value)))
+        };
+        sink.fields([
+            Field::optional("min_reach", float(range.min_reach, default.min_reach)),
+            Field::optional("max_reach", float(range.max_reach, default.max_reach)),
+            Field::optional(
+                "min_creative_reach",
+                float(range.min_creative_reach, default.min_creative_reach),
+            ),
+            Field::optional(
+                "max_creative_reach",
+                float(range.max_creative_reach, default.max_creative_reach),
+            ),
+            Field::optional(
+                "hitbox_margin",
+                float(range.hitbox_margin, default.hitbox_margin),
+            ),
+            Field::optional("mob_factor", float(range.mob_factor, default.mob_factor)),
+        ])
     }
 
     fn lodestone_tracker<S: SavedSink>(&self, sink: &S, tracker: &LodestoneTracker) -> S::Node {
@@ -370,83 +353,6 @@ impl<L: NameLookup> Walk<'_, L> {
             Field::optional("target", target),
             Field::optional("tracked", tracked),
         ])
-    }
-
-    fn trim<S: SavedSink>(&self, sink: &mut S, trim: &Trim) -> Result<S::Node, Fault> {
-        let material = match &trim.material {
-            RegistryValue::Reference(id) => self.entry(sink, NameTable::TrimMaterial, id.0)?,
-            RegistryValue::Inline(material) => {
-                let description = self.text(sink, &material.description)?;
-                sink.fields([
-                    Field::new(
-                        "palette_id",
-                        sink.leaf(Leaf::Name(material.palette_id.as_location())),
-                    ),
-                    Field::new("description", description),
-                ])
-            }
-        };
-        let pattern = match &trim.pattern {
-            RegistryValue::Reference(id) => self.entry(sink, NameTable::TrimPattern, id.0)?,
-            RegistryValue::Inline(pattern) => {
-                let description = self.text(sink, &pattern.description)?;
-                sink.fields([
-                    Field::new(
-                        "asset_id",
-                        sink.leaf(Leaf::Name(pattern.asset_id.as_location())),
-                    ),
-                    Field::new("description", description),
-                    Field::new("decal", sink.leaf(Leaf::Boolean(pattern.decal))),
-                ])
-            }
-        };
-        Ok(sink.fields([
-            Field::new("material", material),
-            Field::new("pattern", pattern),
-        ]))
-    }
-
-    fn potion_contents<S: SavedSink>(
-        &self,
-        sink: &mut S,
-        contents: &PotionContents,
-    ) -> Result<S::Node, Fault> {
-        let potion = (contents.potion)
-            .map(|potion| self.entry(sink, NameTable::Potion, potion.0))
-            .transpose()?;
-        let custom_effects = listed(sink, &contents.custom_effects, |sink, effect| {
-            self.effect_instance(sink, effect)
-        })?;
-        let custom_color = (contents.custom_color).map(|color| sink.leaf(Leaf::Int(color)));
-        let custom_name =
-            (contents.custom_name.as_deref()).map(|name| sink.leaf(Leaf::String(name)));
-        Ok(sink.fields([
-            Field::optional("potion", potion),
-            Field::optional("custom_color", custom_color),
-            Field::optional("custom_effects", custom_effects),
-            Field::optional("custom_name", custom_name),
-        ]))
-    }
-
-    fn effect_instance<S: SavedSink>(
-        &self,
-        sink: &S,
-        effect: &EffectInstance,
-    ) -> Result<S::Node, Fault> {
-        let id = self.entry(sink, NameTable::MobEffect, effect.effect.0)?;
-        let amplifier =
-            (effect.amplifier != 0).then(|| sink.leaf(Leaf::Byte(effect.amplifier.cast_signed())));
-        let duration = (effect.duration != 0).then(|| sink.leaf(Leaf::Int(effect.duration)));
-        let ambient = effect.ambient.then(|| sink.leaf(Leaf::Boolean(true)));
-        let show_particles = (!effect.show_particles).then(|| sink.leaf(Leaf::Boolean(false)));
-        Ok(sink.fields([
-            Field::new("id", id),
-            Field::optional("amplifier", amplifier),
-            Field::optional("duration", duration),
-            Field::optional("ambient", ambient),
-            Field::optional("show_particles", show_particles),
-            Field::new("show_icon", sink.leaf(Leaf::Boolean(effect.show_icon))),
-        ]))
     }
 
     fn instrument<S: SavedSink>(
@@ -603,30 +509,6 @@ impl<L: NameLookup> Walk<'_, L> {
             Field::new("pattern", pattern),
             Field::new("color", sink.leaf(Leaf::String(layer.color.name()))),
         ]))
-    }
-
-    fn attack_range<S: SavedSink>(&self, sink: &S, range: &AttackRange) -> S::Node {
-        let default = AttackRange::DEFAULT;
-        let float = |value: f32, absent: f32| {
-            (value.to_bits() != absent.to_bits()).then(|| sink.leaf(Leaf::Float(value)))
-        };
-        sink.fields([
-            Field::optional("min_reach", float(range.min_reach, default.min_reach)),
-            Field::optional("max_reach", float(range.max_reach, default.max_reach)),
-            Field::optional(
-                "min_creative_reach",
-                float(range.min_creative_reach, default.min_creative_reach),
-            ),
-            Field::optional(
-                "max_creative_reach",
-                float(range.max_creative_reach, default.max_creative_reach),
-            ),
-            Field::optional(
-                "hitbox_margin",
-                float(range.hitbox_margin, default.hitbox_margin),
-            ),
-            Field::optional("mob_factor", float(range.mob_factor, default.mob_factor)),
-        ])
     }
 }
 

@@ -8,9 +8,7 @@ use mcrs_minecraft_item_component::BuiltinKey;
 use mcrs_minecraft_item_component::ChargedProjectiles;
 use mcrs_minecraft_item_component::Container;
 use mcrs_minecraft_item_component::CustomData;
-use mcrs_minecraft_item_component::CustomModelData;
 use mcrs_minecraft_item_component::DyeColor;
-use mcrs_minecraft_item_component::DyedColor;
 use mcrs_minecraft_item_component::EnchantmentGlintOverride;
 use mcrs_minecraft_item_component::FireworkExplosion;
 use mcrs_minecraft_item_component::FireworkShape;
@@ -22,13 +20,11 @@ use mcrs_minecraft_item_component::ItemTemplate;
 use mcrs_minecraft_item_component::MapId;
 use mcrs_minecraft_item_component::OminousBottleAmplifier;
 use mcrs_minecraft_item_component::PatchEntry;
-use mcrs_minecraft_item_component::PotionContents;
 use mcrs_minecraft_item_component::RegistryValue;
 use mcrs_minecraft_item_component::RepairCost;
 use mcrs_minecraft_item_component::SoundEventRef;
 use mcrs_minecraft_item_component::SuspiciousStewEffects;
 use mcrs_minecraft_item_component::Tool;
-use mcrs_minecraft_item_component::Trim;
 use mcrs_minecraft_nbt::MAX_DEPTH;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_wire::Encode;
@@ -188,16 +184,8 @@ pub(crate) fn write_value<L: NameLookup>(
         Builtin::Profile(profile) => profile
             .encode(&mut *output)
             .map_err(|_| WireError::BadValue(writer.component))?,
-        Builtin::DyedColor(DyedColor(color)) => output.extend_from_slice(&color.0.to_be_bytes()),
-        Builtin::CustomModelData(data) => writer.custom_model_data(data, output)?,
         Builtin::EnchantmentGlintOverride(EnchantmentGlintOverride(value)) => {
             put_boolean(output, *value);
-        }
-        Builtin::BlockState(state) => {
-            writer.list(state.properties(), output, |writer, property, output| {
-                writer.string(&property.name, output)?;
-                writer.string(&property.value, output)
-            })?;
         }
         Builtin::LodestoneTracker(tracker) => {
             writer.optional(tracker.target.as_ref(), output, |writer, target, output| {
@@ -209,8 +197,6 @@ pub(crate) fn write_value<L: NameLookup>(
             })?;
             put_boolean(output, tracker.tracked);
         }
-        Builtin::Trim(trim) => writer.trim(trim, output)?,
-        Builtin::PotionContents(contents) => writer.potion_contents(contents, output)?,
         Builtin::CustomData(CustomData(compound)) => compound
             .encode(&mut *output)
             .map_err(|_| WireError::BadValue(writer.component))?,
@@ -227,7 +213,6 @@ pub(crate) fn write_value<L: NameLookup>(
         Builtin::Instrument(Instrument(instrument)) => writer.instrument(instrument, output)?,
         Builtin::ChargedProjectiles(value) => writer.charged_projectiles(value, output)?,
         Builtin::BundleContents(value) => writer.list(&value.0, output, Writer::list_template)?,
-        Builtin::FireworkExplosion(explosion) => writer.firework_explosion(explosion, output)?,
         Builtin::Fireworks(fireworks) => writer.fireworks(fireworks, output)?,
         Builtin::BannerPatterns(value) => writer.list(&value.0, output, Writer::banner_layer)?,
         Builtin::Container(container) => writer.container(container, output)?,
@@ -361,75 +346,6 @@ impl<L: NameLookup> Writer<'_, L> {
             write(self, value, output)?;
         }
         Ok(())
-    }
-
-    fn custom_model_data(
-        &self,
-        data: &CustomModelData,
-        output: &mut Vec<u8>,
-    ) -> Result<(), WireError> {
-        self.list(&data.floats, output, |_, value, output| {
-            output.extend_from_slice(&value.to_be_bytes());
-            Ok(())
-        })?;
-        self.list(&data.flags, output, |_, value, output| {
-            put_boolean(output, *value);
-            Ok(())
-        })?;
-        self.list(&data.strings, output, |writer, value, output| {
-            writer.string(value, output)
-        })?;
-        self.list(&data.colors, output, |_, color, output| {
-            output.extend_from_slice(&color.0.to_be_bytes());
-            Ok(())
-        })
-    }
-
-    fn trim(&self, trim: &Trim, output: &mut Vec<u8>) -> Result<(), WireError> {
-        match &trim.material {
-            RegistryValue::Reference(id) => write_registry_reference(output, id.0),
-            RegistryValue::Inline(material) => {
-                put_var_int(output, WIRE_INLINE_VALUE);
-                self.identifier(material.palette_id.as_location(), output)?;
-                write_text(&material.description, self.component, output)?;
-            }
-        }
-        match &trim.pattern {
-            RegistryValue::Reference(id) => write_registry_reference(output, id.0),
-            RegistryValue::Inline(pattern) => {
-                put_var_int(output, WIRE_INLINE_VALUE);
-                self.identifier(pattern.asset_id.as_location(), output)?;
-                write_text(&pattern.description, self.component, output)?;
-                put_boolean(output, pattern.decal);
-            }
-        }
-        Ok(())
-    }
-
-    fn potion_contents(
-        &self,
-        contents: &PotionContents,
-        output: &mut Vec<u8>,
-    ) -> Result<(), WireError> {
-        self.optional(contents.potion, output, |_, potion, output| {
-            put_var_int(output, i32::from(potion.0));
-            Ok(())
-        })?;
-        self.optional(contents.custom_color, output, |_, color, output| {
-            output.extend_from_slice(&color.to_be_bytes());
-            Ok(())
-        })?;
-        self.list(&contents.custom_effects, output, |_, effect, output| {
-            put_var_int(output, i32::from(effect.effect.0));
-            put_var_int(output, i32::from(effect.amplifier));
-            put_var_int(output, effect.duration);
-            put_boolean(output, effect.ambient);
-            put_boolean(output, effect.show_particles);
-            put_boolean(output, effect.show_icon);
-            put_boolean(output, false);
-            Ok(())
-        })?;
-        self.optional(contents.custom_name.as_deref(), output, Self::string)
     }
 
     fn instrument(

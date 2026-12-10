@@ -4,7 +4,6 @@ use alloc::vec::Vec;
 use core::mem;
 
 use mcrs_minecraft_banner_pattern::BannerPattern;
-use mcrs_minecraft_item_component::ArgbColor;
 use mcrs_minecraft_item_component::AttackRange;
 use mcrs_minecraft_item_component::BannerLayer;
 use mcrs_minecraft_item_component::BannerPatternId;
@@ -13,8 +12,6 @@ use mcrs_minecraft_item_component::BeeOccupant;
 use mcrs_minecraft_item_component::Bees;
 use mcrs_minecraft_item_component::BlockId;
 use mcrs_minecraft_item_component::BlockSet;
-use mcrs_minecraft_item_component::BlockState;
-use mcrs_minecraft_item_component::BlockStateProperty;
 use mcrs_minecraft_item_component::BlockTagId;
 use mcrs_minecraft_item_component::Builtin;
 use mcrs_minecraft_item_component::BuiltinKey;
@@ -23,11 +20,8 @@ use mcrs_minecraft_item_component::ChargedProjectiles;
 use mcrs_minecraft_item_component::Container;
 use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_item_component::CustomData;
-use mcrs_minecraft_item_component::CustomModelData;
 use mcrs_minecraft_item_component::DimensionPos;
 use mcrs_minecraft_item_component::DyeColor;
-use mcrs_minecraft_item_component::DyedColor;
-use mcrs_minecraft_item_component::EffectInstance;
 use mcrs_minecraft_item_component::EnchantmentGlintOverride;
 use mcrs_minecraft_item_component::EntityData;
 use mcrs_minecraft_item_component::EntityTypeId;
@@ -46,8 +40,6 @@ use mcrs_minecraft_item_component::MapId;
 use mcrs_minecraft_item_component::MobEffectId;
 use mcrs_minecraft_item_component::OminousBottleAmplifier;
 use mcrs_minecraft_item_component::PatchEntry;
-use mcrs_minecraft_item_component::PotionContents;
-use mcrs_minecraft_item_component::PotionId;
 use mcrs_minecraft_item_component::Profile;
 use mcrs_minecraft_item_component::RegistryValue;
 use mcrs_minecraft_item_component::RepairCost;
@@ -57,9 +49,6 @@ use mcrs_minecraft_item_component::StewEffect;
 use mcrs_minecraft_item_component::SuspiciousStewEffects;
 use mcrs_minecraft_item_component::Tool;
 use mcrs_minecraft_item_component::ToolRule;
-use mcrs_minecraft_item_component::Trim;
-use mcrs_minecraft_item_component::TrimMaterialId;
-use mcrs_minecraft_item_component::TrimPatternId;
 use mcrs_minecraft_item_component::UndecodedWireValue;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_nbt::MAX_DEPTH;
@@ -68,8 +57,6 @@ use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_sound::{SoundEventValue, SoundRange};
-use mcrs_minecraft_trim::TrimMaterial;
-use mcrs_minecraft_trim::TrimPattern;
 use mcrs_minecraft_wire::Decode;
 use mcrs_voxel::BlockPos;
 
@@ -250,25 +237,13 @@ fn read_flat_value<L: NameLookup>(
         }),
         BuiltinKey::Tool => Builtin::Tool(reader.tool(input)?),
         BuiltinKey::AttackRange => Builtin::AttackRange(reader.attack_range(input)?),
-        BuiltinKey::DyedColor => Builtin::DyedColor(DyedColor(reader.color(input)?)),
-        BuiltinKey::CustomModelData => Builtin::CustomModelData(CustomModelData {
-            floats: reader.list(input, |reader, input| {
-                Ok(f32::from_be_bytes(reader.bytes(input)?))
-            })?,
-            flags: reader.list(input, Reader::boolean)?,
-            strings: reader.list(input, Reader::string)?,
-            colors: reader.list(input, Reader::color)?,
-        }),
         BuiltinKey::EnchantmentGlintOverride => {
             Builtin::EnchantmentGlintOverride(EnchantmentGlintOverride(reader.boolean(input)?))
         }
-        BuiltinKey::BlockState => Builtin::BlockState(reader.block_state(input)?),
         BuiltinKey::LodestoneTracker => Builtin::LodestoneTracker(LodestoneTracker {
             target: reader.optional(input, Reader::global_pos)?,
             tracked: reader.boolean(input)?,
         }),
-        BuiltinKey::Trim => Builtin::Trim(reader.trim(input)?),
-        BuiltinKey::PotionContents => Builtin::PotionContents(reader.potion_contents(input)?),
         BuiltinKey::CustomData => Builtin::CustomData(CustomData(reader.custom_data(input)?)),
         BuiltinKey::SuspiciousStewEffects => Builtin::SuspiciousStewEffects(SuspiciousStewEffects(
             reader.list(input, |reader, input| {
@@ -284,9 +259,6 @@ fn read_flat_value<L: NameLookup>(
         BuiltinKey::Instrument => Builtin::Instrument(Instrument(reader.instrument(input)?)),
         BuiltinKey::ChargedProjectiles | BuiltinKey::BundleContents | BuiltinKey::Container => {
             return read_value_at(component, input, reader.names, reader.depth);
-        }
-        BuiltinKey::FireworkExplosion => {
-            Builtin::FireworkExplosion(reader.firework_explosion(input)?)
         }
         BuiltinKey::Fireworks => Builtin::Fireworks(Fireworks {
             flight_duration: u8::try_from(reader.var_int(input)?)
@@ -490,10 +462,6 @@ impl<L: NameLookup> Reader<'_, L> {
         Ok(SoundEventRef::Reference(SoundEventId(id)))
     }
 
-    fn color(&self, input: &mut &[u8]) -> Result<ArgbColor, WireError> {
-        Ok(ArgbColor(i32::from_be_bytes(self.bytes(input)?)))
-    }
-
     fn string(&self, input: &mut &[u8]) -> Result<String, WireError> {
         String::decode(input).map_err(|error| WireError::of_value(&error, self.component))
     }
@@ -617,16 +585,6 @@ impl<L: NameLookup> Reader<'_, L> {
         })
     }
 
-    fn block_state(&self, input: &mut &[u8]) -> Result<BlockState, WireError> {
-        let properties = self.list(input, |reader, input| {
-            Ok(BlockStateProperty {
-                name: reader.string(input)?,
-                value: reader.string(input)?,
-            })
-        })?;
-        Ok(BlockState::new(properties))
-    }
-
     fn global_pos(&self, input: &mut &[u8]) -> Result<DimensionPos, WireError> {
         let dimension = self.identifier_buf(input)?;
         let pos =
@@ -644,62 +602,6 @@ impl<L: NameLookup> Reader<'_, L> {
             .filter(|id| *id >= 0)
             .ok_or(self.bad())?;
         self.named_id(id, table).map(Some)
-    }
-
-    fn trim(&self, input: &mut &[u8]) -> Result<Trim, WireError> {
-        let material = match self.registry_form(input, NameTable::TrimMaterial)? {
-            Some(id) => RegistryValue::Reference(TrimMaterialId(id)),
-            None => RegistryValue::Inline(TrimMaterial {
-                palette_id: self.identifier_buf(input)?,
-                description: read_text(input, self.component)?,
-            }),
-        };
-        let pattern = match self.registry_form(input, NameTable::TrimPattern)? {
-            Some(id) => RegistryValue::Reference(TrimPatternId(id)),
-            None => RegistryValue::Inline(TrimPattern {
-                asset_id: self.identifier_buf(input)?,
-                description: read_text(input, self.component)?,
-                decal: self.boolean(input)?,
-            }),
-        };
-        Ok(Trim { material, pattern })
-    }
-
-    fn potion_contents(&self, input: &mut &[u8]) -> Result<PotionContents, WireError> {
-        Ok(PotionContents {
-            potion: self.optional(input, |reader, input| {
-                Ok(PotionId(reader.known_id(input, NameTable::Potion)?))
-            })?,
-            custom_color: self.optional(input, |reader, input| {
-                Ok(i32::from_be_bytes(reader.bytes(input)?))
-            })?,
-            custom_effects: self.list(input, Self::effect_instance)?,
-            custom_name: self.optional(input, Self::string)?,
-        })
-    }
-
-    fn effect_instance(&self, input: &mut &[u8]) -> Result<EffectInstance, WireError> {
-        let mut effect =
-            EffectInstance::new(MobEffectId(self.known_id(input, NameTable::MobEffect)?));
-        self.effect_details(input, &mut effect)?;
-        let mut hidden = EffectInstance::new(effect.effect);
-        while self.boolean(input)? {
-            self.effect_details(input, &mut hidden)?;
-        }
-        Ok(effect)
-    }
-
-    fn effect_details(
-        &self,
-        input: &mut &[u8],
-        effect: &mut EffectInstance,
-    ) -> Result<(), WireError> {
-        effect.amplifier = u8::try_from(self.var_int(input)?.clamp(0, 255)).unwrap_or(u8::MAX);
-        effect.duration = self.var_int(input)?;
-        effect.ambient = self.boolean(input)?;
-        effect.show_particles = self.boolean(input)?;
-        effect.show_icon = self.boolean(input)?;
-        Ok(())
     }
 
     fn custom_data(&self, input: &mut &[u8]) -> Result<NbtCompound, WireError> {

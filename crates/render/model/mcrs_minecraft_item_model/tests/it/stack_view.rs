@@ -4,25 +4,14 @@ use std::sync::LazyLock;
 use mcrs_minecraft_enchantment::EnchantmentLevel;
 use mcrs_minecraft_enchantment::Enchantments;
 use mcrs_minecraft_fixtures::fixture;
-use mcrs_minecraft_item_component::ArgbColor;
-use mcrs_minecraft_item_component::BlockState;
-use mcrs_minecraft_item_component::BlockStateProperty;
 use mcrs_minecraft_item_component::BundleContents;
 use mcrs_minecraft_item_component::ChargedProjectiles;
 use mcrs_minecraft_item_component::Count;
-use mcrs_minecraft_item_component::CustomModelData;
-use mcrs_minecraft_item_component::DyedColor;
-use mcrs_minecraft_item_component::EffectInstance;
 use mcrs_minecraft_item_component::EnchantmentGlintOverride;
-use mcrs_minecraft_item_component::FireworkExplosion;
-use mcrs_minecraft_item_component::FireworkShape;
 use mcrs_minecraft_item_component::ItemTemplate;
 use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_component::LodestoneTracker;
-use mcrs_minecraft_item_component::MobEffectId;
 use mcrs_minecraft_item_component::PatchEntry;
-use mcrs_minecraft_item_component::PotionContents;
-use mcrs_minecraft_item_component::PotionId;
 use mcrs_minecraft_item_component::UndecodedValue;
 use mcrs_minecraft_item_component::UndecodedWireValue;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
@@ -45,6 +34,11 @@ use mcrs_minecraft_potion::potion_keys::Potion;
 use mcrs_minecraft_resource::rl;
 use mcrs_minecraft_resource_id::Id;
 use serde::Deserialize;
+
+use crate::wire_value::argb;
+use crate::wire_value::text;
+use crate::wire_value::var_int;
+use crate::wire_value::with_wire;
 
 const ITEMS: [(&str, &str); 9] = [
     ("compass", r#""minecraft:max_stack_size": 64"#),
@@ -126,13 +120,14 @@ fn lodestone(kind: Kind) -> ItemStack {
     )
 }
 
-fn model_data() -> CustomModelData {
-    CustomModelData {
-        floats: vec![0.75],
-        flags: vec![false, true],
-        strings: vec!["b".to_owned()],
-        colors: vec![ArgbColor(0x0012_3456)],
-    }
+fn with_model_data(stack: ItemStack) -> ItemStack {
+    let mut bytes = vec![1];
+    bytes.extend(0.75_f32.to_be_bytes());
+    bytes.extend([2, 0, 1, 1]);
+    bytes.extend(text("b"));
+    bytes.push(1);
+    bytes.extend(argb(0x0012_3456));
+    with_wire(stack, DataComponentType::CustomModelData, &bytes, &*TABLE)
 }
 
 #[derive(Debug, PartialEq)]
@@ -260,19 +255,18 @@ fn a_stack_view_evaluates_the_item_model_properties() {
             bytes: Box::new([]),
         })
     };
-    let honey_level = |value: &str| {
-        BlockState::new([BlockStateProperty {
-            name: "honey_level".to_owned(),
-            value: value.to_owned(),
-        }])
+    let with_honey_level = |stack: ItemStack, value: &str| {
+        let bytes = [vec![1], text("honey_level"), text(value)].concat();
+        with_wire(stack, DataComponentType::BlockState, &bytes, &*TABLE)
     };
     let inner_bundle = template(BUNDLE, 1).set(BundleContents(vec![template(ARROW, 32)]));
-    let explosion = |colors: Vec<i32>| FireworkExplosion {
-        shape: FireworkShape::SmallBall,
-        colors,
-        fade_colors: Vec::new(),
-        has_trail: false,
-        has_twinkle: false,
+    let with_explosion = |stack: ItemStack, colors: &[i32]| {
+        let mut bytes = vec![0, u8::try_from(colors.len()).unwrap()];
+        for color in colors {
+            bytes.extend(argb(*color));
+        }
+        bytes.extend([0, 0, 0]);
+        with_wire(stack, DataComponentType::FireworkExplosion, &bytes, &*TABLE)
     };
 
     let cases: Vec<(&str, ItemStack, &str, Outcome)> = vec![
@@ -398,7 +392,7 @@ fn a_stack_view_evaluates_the_item_model_properties() {
         ),
         (
             "a custom model flag",
-            one(ARROW).set(model_data(), &*TABLE),
+            with_model_data(one(ARROW)),
             &model_flag,
             Outcome::Condition(true),
         ),
@@ -425,13 +419,13 @@ fn a_stack_view_evaluates_the_item_model_properties() {
         ),
         (
             "a block state case",
-            one(BEE_NEST).set(honey_level("5"), &*TABLE),
+            with_honey_level(one(BEE_NEST), "5"),
             &honey,
             Outcome::Select(Some(1)),
         ),
         (
             "a block state without a case",
-            one(BEE_NEST).set(honey_level("3"), &*TABLE),
+            with_honey_level(one(BEE_NEST), "3"),
             &honey,
             Outcome::Select(None),
         ),
@@ -443,7 +437,7 @@ fn a_stack_view_evaluates_the_item_model_properties() {
         ),
         (
             "a custom model string",
-            one(ARROW).set(model_data(), &*TABLE),
+            with_model_data(one(ARROW)),
             &model_string,
             Outcome::Select(Some(1)),
         ),
@@ -477,7 +471,7 @@ fn a_stack_view_evaluates_the_item_model_properties() {
         ),
         (
             "a custom model float",
-            one(ARROW).set(model_data(), &*TABLE),
+            with_model_data(one(ARROW)),
             &model_float,
             Outcome::Range(0.75),
         ),
@@ -504,7 +498,12 @@ fn a_stack_view_evaluates_the_item_model_properties() {
         ),
         (
             "a dyed helmet",
-            one(HELMET).set(DyedColor(ArgbColor(0x0012_3456)), &*TABLE),
+            with_wire(
+                one(HELMET),
+                DataComponentType::DyedColor,
+                &argb(0x0012_3456),
+                &*TABLE,
+            ),
             &dye,
             Outcome::Tint(0xFF12_3456),
         ),
@@ -516,11 +515,10 @@ fn a_stack_view_evaluates_the_item_model_properties() {
         ),
         (
             "a potion colour",
-            one(ARROW).set(
-                PotionContents {
-                    custom_color: Some(0x00FF00),
-                    ..PotionContents::default()
-                },
+            with_wire(
+                one(ARROW),
+                DataComponentType::PotionContents,
+                &[vec![0, 1], argb(0x00FF00).to_vec(), vec![0, 0]].concat(),
                 &*TABLE,
             ),
             &potion,
@@ -528,19 +526,19 @@ fn a_stack_view_evaluates_the_item_model_properties() {
         ),
         (
             "one firework colour",
-            one(STAR).set(explosion(vec![0x0011_2233]), &*TABLE),
+            with_explosion(one(STAR), &[0x0011_2233]),
             &firework,
             Outcome::Tint(0xFF11_2233),
         ),
         (
             "firework colours average",
-            one(STAR).set(explosion(vec![0x00FF_0000, 0x0000_00FF]), &*TABLE),
+            with_explosion(one(STAR), &[0x00FF_0000, 0x0000_00FF]),
             &firework,
             Outcome::Tint(0xFF7F_007F),
         ),
         (
             "a custom model colour",
-            one(ARROW).set(model_data(), &*TABLE),
+            with_model_data(one(ARROW)),
             &model_color,
             Outcome::Tint(0xFF12_3456),
         ),
@@ -615,23 +613,28 @@ fn a_potion_tint_matches_the_game() {
         observed.default
     ));
     for case in observed.cases {
-        let custom_effects = case
-            .custom_effects
-            .iter()
-            .map(|observed| {
-                let mut effect = EffectInstance::new(MobEffectId(observed.id.id().number()));
-                effect.amplifier = observed.amplifier;
-                effect.show_particles = observed.show_particles;
-                effect
-            })
-            .collect();
-        let stack = one(ARROW).set(
-            PotionContents {
-                potion: case.potion.map(|potion| PotionId(potion.id().number())),
-                custom_color: case.custom_color,
-                custom_effects,
-                ..PotionContents::default()
-            },
+        let mut bytes = match case.potion {
+            Some(potion) => vec![1, u8::try_from(potion.id().number()).unwrap()],
+            None => vec![0],
+        };
+        match case.custom_color {
+            Some(color) => {
+                bytes.push(1);
+                bytes.extend(argb(color));
+            }
+            None => bytes.push(0),
+        }
+        bytes.push(u8::try_from(case.custom_effects.len()).unwrap());
+        for observed in &case.custom_effects {
+            bytes.push(u8::try_from(observed.id.id().number()).unwrap());
+            bytes.extend(var_int(observed.amplifier));
+            bytes.extend([0, 0, u8::from(observed.show_particles), 0, 0]);
+        }
+        bytes.push(0);
+        let stack = with_wire(
+            one(ARROW),
+            DataComponentType::PotionContents,
+            &bytes,
             &*TABLE,
         );
         assert_eq!(

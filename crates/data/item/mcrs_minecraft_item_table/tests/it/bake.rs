@@ -5,8 +5,6 @@ use std::sync::LazyLock;
 use mcrs_minecraft_enchantment::Enchantments;
 use mcrs_minecraft_item_component::BannerPatterns;
 use mcrs_minecraft_item_component::Bees;
-use mcrs_minecraft_item_component::BlockState;
-use mcrs_minecraft_item_component::BlockStateProperty;
 use mcrs_minecraft_item_component::BundleContents;
 use mcrs_minecraft_item_component::ChargedProjectiles;
 use mcrs_minecraft_item_component::Container;
@@ -21,7 +19,6 @@ use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_component::MapDecorations;
 use mcrs_minecraft_item_component::Neutral;
 use mcrs_minecraft_item_component::OminousBottleAmplifier;
-use mcrs_minecraft_item_component::PotionContents;
 use mcrs_minecraft_item_component::RegistryValue;
 use mcrs_minecraft_item_component::RepairCost;
 use mcrs_minecraft_item_component::SuspiciousStewEffects;
@@ -39,6 +36,7 @@ use mcrs_minecraft_item_shape::Typed;
 use mcrs_minecraft_item_shape::ValueRef;
 use mcrs_minecraft_item_shape::ValueView;
 use mcrs_minecraft_item_shape::Values;
+use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_item_stack::Damage;
 use mcrs_minecraft_item_stack::MaxDamage;
 use mcrs_minecraft_item_stack::MaxStackSize;
@@ -116,6 +114,26 @@ fn raw<'a>(
 ) -> Option<ValueView<'a>> {
     let value = Values::value(view, ComponentType(component.id().number()))?;
     ValueView::of(value).ok()
+}
+
+fn holds_bytes(
+    view: &StackWithTable<'static, ItemTable>,
+    component: DataComponentType,
+    expected: &[u8],
+) -> bool {
+    let component = ComponentType(component.id().number());
+    match (
+        Values::value(view, component),
+        ValueRef::new(&SHAPES, component, expected),
+    ) {
+        (Some(held), Some(expected)) => ValueView::same(held, expected),
+        _ => false,
+    }
+}
+
+fn text_bytes(text: &str) -> Vec<u8> {
+    let length = u8::try_from(text.len()).expect("the test text is short");
+    [&[length][..], text.as_bytes()].concat()
 }
 
 fn rarity_id(view: &StackWithTable<'static, ItemTable>) -> Option<i32> {
@@ -306,7 +324,9 @@ fn the_prototypes_have_the_flat_values_of_the_specification() {
         ),
         (
             "STK-SHP-041 potion contents",
-            count(|prototype| prototype.get() == Some(&PotionContents::default())),
+            count_held(|_, view| {
+                holds_bytes(view, DataComponentType::PotionContents, &[0, 0, 0, 0])
+            }),
             4,
         ),
         (
@@ -377,27 +397,17 @@ fn the_prototypes_have_the_flat_values_of_the_specification() {
 
 #[test]
 fn the_flat_prototypes_name_their_block_state_properties_and_their_instrument() {
-    let property = |name: &str, value: &str| BlockStateProperty {
-        name: name.to_owned(),
-        value: value.to_owned(),
-    };
     let states = [
-        (property("copper_golem_pose", "standing"), 8),
-        (property("honey_level", "0"), 2),
-        (property("level", "15"), 1),
-        (property("mode", "start"), 1),
+        (("copper_golem_pose", "standing"), 8),
+        (("honey_level", "0"), 2),
+        (("level", "15"), 1),
+        (("mode", "start"), 1),
     ];
-    for (expected, items) in states {
-        let actual = count(|prototype| {
-            prototype
-                .get::<BlockState>()
-                .is_some_and(|state| state.properties() == [expected.clone()])
-        });
-        assert_eq!(
-            actual, items,
-            "STK-SHP-038 {}={}",
-            expected.name, expected.value
-        );
+    for ((name, value), items) in states {
+        let expected = [vec![1], text_bytes(name), text_bytes(value)].concat();
+        let actual =
+            count_held(|_, view| holds_bytes(view, DataComponentType::BlockState, &expected));
+        assert_eq!(actual, items, "STK-SHP-038 {name}={value}");
     }
 
     let ponder = names()

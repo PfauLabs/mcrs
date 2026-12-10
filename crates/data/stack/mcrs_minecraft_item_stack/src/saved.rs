@@ -5,7 +5,6 @@ use alloc::vec::Vec;
 use core::ops::RangeInclusive;
 
 use mcrs_minecraft_banner_pattern::BannerPattern;
-use mcrs_minecraft_item_component::ArgbColor;
 use mcrs_minecraft_item_component::AttackRange;
 use mcrs_minecraft_item_component::BannerLayer;
 use mcrs_minecraft_item_component::BannerPatternId;
@@ -14,8 +13,6 @@ use mcrs_minecraft_item_component::BeeOccupant;
 use mcrs_minecraft_item_component::Bees;
 use mcrs_minecraft_item_component::BlockId;
 use mcrs_minecraft_item_component::BlockSet;
-use mcrs_minecraft_item_component::BlockState;
-use mcrs_minecraft_item_component::BlockStateProperty;
 use mcrs_minecraft_item_component::BlockTagId;
 use mcrs_minecraft_item_component::Builtin;
 use mcrs_minecraft_item_component::BuiltinKey;
@@ -25,11 +22,8 @@ use mcrs_minecraft_item_component::Container;
 use mcrs_minecraft_item_component::ContainerLoot;
 use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_item_component::CustomData;
-use mcrs_minecraft_item_component::CustomModelData;
 use mcrs_minecraft_item_component::DimensionPos;
 use mcrs_minecraft_item_component::DyeColor;
-use mcrs_minecraft_item_component::DyedColor;
-use mcrs_minecraft_item_component::EffectInstance;
 use mcrs_minecraft_item_component::EnchantmentGlintOverride;
 use mcrs_minecraft_item_component::EntityData;
 use mcrs_minecraft_item_component::EntityTypeId;
@@ -51,8 +45,6 @@ use mcrs_minecraft_item_component::MapId;
 use mcrs_minecraft_item_component::MobEffectId;
 use mcrs_minecraft_item_component::OminousBottleAmplifier;
 use mcrs_minecraft_item_component::PatchEntry;
-use mcrs_minecraft_item_component::PotionContents;
-use mcrs_minecraft_item_component::PotionId;
 use mcrs_minecraft_item_component::Profile;
 use mcrs_minecraft_item_component::RegistryValue;
 use mcrs_minecraft_item_component::RepairCost;
@@ -62,9 +54,6 @@ use mcrs_minecraft_item_component::StewEffect;
 use mcrs_minecraft_item_component::SuspiciousStewEffects;
 use mcrs_minecraft_item_component::Tool;
 use mcrs_minecraft_item_component::ToolRule;
-use mcrs_minecraft_item_component::Trim;
-use mcrs_minecraft_item_component::TrimMaterialId;
-use mcrs_minecraft_item_component::TrimPatternId;
 use mcrs_minecraft_item_component::UndecodedValue;
 use mcrs_minecraft_item_component::UndecodedWireValue;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
@@ -76,8 +65,6 @@ use mcrs_minecraft_nbt_serde::to_nbt_tag;
 use mcrs_minecraft_resource::{DEFAULT_NAMESPACE, ResourceLocation};
 use mcrs_minecraft_snbt::parse_compound;
 use mcrs_minecraft_sound::{SoundEventValue, SoundRange};
-use mcrs_minecraft_trim::TrimMaterial;
-use mcrs_minecraft_trim::TrimPattern;
 use mcrs_voxel::BlockPos;
 
 use crate::SavedError;
@@ -113,6 +100,7 @@ const ID: &str = "id";
 const COUNT: &str = "count";
 const COMPONENTS: &str = "components";
 const SLOT: &str = "Slot";
+const SHAPED_CAPACITY: usize = 64;
 
 pub fn read_saved<L: NameLookup>(
     saved: &NbtCompound,
@@ -277,7 +265,7 @@ fn read_shaped<L: NameLookup>(
         return read_undecoded(name, value);
     };
     let component = ComponentType(kind.id().number());
-    let mut bytes = Vec::new();
+    let mut bytes = Vec::with_capacity(SHAPED_CAPACITY);
     if read_saved_bytes(component, value, names, &mut bytes)?.is_none() {
         return read_undecoded(name, value);
     }
@@ -406,15 +394,10 @@ fn read_flat_value<L: NameLookup>(
         BuiltinKey::Food => Builtin::Food(reader.food(tag)?),
         BuiltinKey::Tool => Builtin::Tool(reader.tool(tag)?),
         BuiltinKey::AttackRange => Builtin::AttackRange(reader.attack_range(tag)?),
-        BuiltinKey::DyedColor => Builtin::DyedColor(DyedColor(reader.color(tag)?)),
-        BuiltinKey::CustomModelData => Builtin::CustomModelData(reader.custom_model_data(tag)?),
         BuiltinKey::EnchantmentGlintOverride => {
             Builtin::EnchantmentGlintOverride(EnchantmentGlintOverride(reader.boolean(tag)?))
         }
-        BuiltinKey::BlockState => Builtin::BlockState(reader.block_state(tag)?),
         BuiltinKey::LodestoneTracker => Builtin::LodestoneTracker(reader.lodestone_tracker(tag)?),
-        BuiltinKey::Trim => Builtin::Trim(reader.trim(tag)?),
-        BuiltinKey::PotionContents => Builtin::PotionContents(reader.potion_contents(tag)?),
         BuiltinKey::CustomData => Builtin::CustomData(CustomData(reader.custom_data(tag)?)),
         BuiltinKey::SuspiciousStewEffects => {
             Builtin::SuspiciousStewEffects(reader.suspicious_stew_effects(tag)?)
@@ -425,9 +408,6 @@ fn read_flat_value<L: NameLookup>(
         BuiltinKey::Instrument => Builtin::Instrument(Instrument(reader.instrument(tag)?)),
         BuiltinKey::ChargedProjectiles | BuiltinKey::BundleContents | BuiltinKey::Container => {
             return read_value_at(component, tag, reader.names, reader.depth);
-        }
-        BuiltinKey::FireworkExplosion => {
-            Builtin::FireworkExplosion(reader.firework_explosion(tag)?)
         }
         BuiltinKey::Fireworks => Builtin::Fireworks(reader.fireworks(tag)?),
         BuiltinKey::BannerPatterns => Builtin::BannerPatterns(BannerPatterns(
@@ -706,32 +686,6 @@ impl<L: NameLookup> Reader<'_, L> {
             .map(EntityTypeId)
     }
 
-    fn color(&self, tag: &NbtTag) -> Result<ArgbColor, SavedError> {
-        if let Some(number) = TagNumber::of(tag) {
-            return Ok(ArgbColor(number.to_int()));
-        }
-        let [red, green, blue] = self.list(tag)? else {
-            return Err(self.bad());
-        };
-        Ok(ArgbColor::from_rgb_floats(
-            self.float(red)?,
-            self.float(green)?,
-            self.float(blue)?,
-        ))
-    }
-
-    fn custom_model_data(&self, tag: &NbtTag) -> Result<CustomModelData, SavedError> {
-        let map = self.map(tag)?;
-        Ok(CustomModelData {
-            floats: self.listed(map, "floats", Self::float)?,
-            flags: self.listed(map, "flags", Self::boolean)?,
-            strings: self.listed(map, "strings", |reader, tag| {
-                Ok(reader.string(tag)?.to_string())
-            })?,
-            colors: self.listed(map, "colors", Self::color)?,
-        })
-    }
-
     fn listed<T>(
         &self,
         map: &NbtCompound,
@@ -742,18 +696,6 @@ impl<L: NameLookup> Reader<'_, L> {
             return Ok(Vec::new());
         };
         self.each(self.list(tag)?, read)
-    }
-
-    fn block_state(&self, tag: &NbtTag) -> Result<BlockState, SavedError> {
-        let map = self.map(tag)?;
-        let mut properties: Vec<BlockStateProperty> = Vec::with_capacity(map.child_tags.len());
-        for (name, value) in &map.child_tags {
-            properties.push(BlockStateProperty {
-                name: name.clone(),
-                value: self.string(value)?.to_string(),
-            });
-        }
-        Ok(BlockState::new(properties))
     }
 
     fn lodestone_tracker(&self, tag: &NbtTag) -> Result<LodestoneTracker, SavedError> {
@@ -797,79 +739,9 @@ impl<L: NameLookup> Reader<'_, L> {
         }
     }
 
-    fn trim(&self, tag: &NbtTag) -> Result<Trim, SavedError> {
-        let map = self.map(tag)?;
-        let material = match self.necessary(map, "material")? {
-            NbtTag::Compound(material) => RegistryValue::Inline(TrimMaterial {
-                palette_id: self
-                    .identifier(self.necessary(material, "palette_id")?)?
-                    .to_buf(),
-                description: read_text(self.necessary(material, "description")?, self.component)?,
-            }),
-            material => RegistryValue::Reference(TrimMaterialId(
-                self.entry(NameTable::TrimMaterial, self.identifier(material)?)?,
-            )),
-        };
-        let pattern = match self.necessary(map, "pattern")? {
-            NbtTag::Compound(pattern) => RegistryValue::Inline(TrimPattern {
-                asset_id: self
-                    .identifier(self.necessary(pattern, "asset_id")?)?
-                    .to_buf(),
-                description: read_text(self.necessary(pattern, "description")?, self.component)?,
-                decal: self.flag(pattern, "decal", false)?,
-            }),
-            pattern => RegistryValue::Reference(TrimPatternId(
-                self.entry(NameTable::TrimPattern, self.identifier(pattern)?)?,
-            )),
-        };
-        Ok(Trim { material, pattern })
-    }
-
-    fn potion(&self, tag: &NbtTag) -> Result<PotionId, SavedError> {
-        self.entry(NameTable::Potion, self.identifier(tag)?)
-            .map(PotionId)
-    }
-
     fn mob_effect(&self, tag: &NbtTag) -> Result<MobEffectId, SavedError> {
         self.entry(NameTable::MobEffect, self.identifier(tag)?)
             .map(MobEffectId)
-    }
-
-    fn potion_contents(&self, tag: &NbtTag) -> Result<PotionContents, SavedError> {
-        let map = match tag {
-            NbtTag::String(_) => {
-                return Ok(PotionContents {
-                    potion: Some(self.potion(tag)?),
-                    ..PotionContents::default()
-                });
-            }
-            _ => self.map(tag)?,
-        };
-        Ok(PotionContents {
-            potion: self.optional(map, "potion", Self::potion)?,
-            custom_color: self.optional(map, "custom_color", |reader, tag| {
-                Ok(reader.number(tag)?.to_int())
-            })?,
-            custom_effects: self.listed(map, "custom_effects", Self::effect_instance)?,
-            custom_name: self.optional(map, "custom_name", |reader, tag| {
-                Ok(reader.string(tag)?.to_string())
-            })?,
-        })
-    }
-
-    fn effect_instance(&self, tag: &NbtTag) -> Result<EffectInstance, SavedError> {
-        let map = self.map(tag)?;
-        let mut effect = EffectInstance::new(self.mob_effect(self.necessary(map, "id")?)?);
-        if let Some(amplifier) = map.get("amplifier") {
-            effect.amplifier = self.number(amplifier)?.to_int() as u8;
-        }
-        if let Some(duration) = map.get("duration") {
-            effect.duration = self.number(duration)?.to_int();
-        }
-        effect.ambient = self.flag(map, "ambient", false)?;
-        effect.show_particles = self.flag(map, "show_particles", true)?;
-        effect.show_icon = self.flag(map, "show_icon", effect.show_particles)?;
-        Ok(effect)
     }
 
     fn custom_data(&self, tag: &NbtTag) -> Result<NbtCompound, SavedError> {

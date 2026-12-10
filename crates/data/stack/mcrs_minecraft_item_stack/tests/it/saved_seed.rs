@@ -162,6 +162,68 @@ mod exhaustive {
     }
 }
 
+fn shaped_rows() -> Vec<Row> {
+    use Expected::Is;
+    use Read::{Accepted, Refused};
+    vec![
+        row(
+            "minecraft:block_state",
+            r#"{"a":"1","b":"2"}"#,
+            Is(Accepted),
+        ),
+        row(
+            "minecraft:block_state",
+            r#"{"b":"2","a":"1"}"#,
+            Is(Accepted),
+        ),
+        row(
+            "minecraft:block_state",
+            r#"{"a":"1","a":"2"}"#,
+            Is(Accepted),
+        ),
+        row("minecraft:block_state", r#"{"level":1}"#, Is(Refused)),
+        row("minecraft:block_state", r#"{"level":true}"#, Is(Refused)),
+        row("minecraft:block_state", r#"["a"]"#, Is(Refused)),
+        row("minecraft:custom_model_data", "{}", Is(Accepted)),
+        row(
+            "minecraft:custom_model_data",
+            r#"{"floats":[1.5],"flags":[true],"strings":["a"],"colors":[16711680,[1.0,0.0,0.5]]}"#,
+            Is(Accepted),
+        ),
+        row(
+            "minecraft:custom_model_data",
+            r#"{"colors":[[1.0,0.0]]}"#,
+            Is(Refused),
+        ),
+        row(
+            "minecraft:custom_model_data",
+            r#"{"floats":["a"]}"#,
+            Is(Refused),
+        ),
+        row(
+            "minecraft:custom_model_data",
+            r#"{"flags":[2]}"#,
+            Is(Accepted),
+        ),
+        row(
+            "minecraft:firework_explosion",
+            r#"{"shape":"star","colors":[1,2],"fade_colors":[3],"has_trail":true,"has_twinkle":false}"#,
+            Is(Accepted),
+        ),
+        row(
+            "minecraft:firework_explosion",
+            r#"{"shape":"small_ball"}"#,
+            Is(Accepted),
+        ),
+        row(
+            "minecraft:firework_explosion",
+            r#"{"shape":"no_such_shape"}"#,
+            Is(Refused),
+        ),
+        row("minecraft:firework_explosion", "{}", Is(Refused)),
+    ]
+}
+
 fn rows() -> Vec<Row> {
     use Expected::{AsTyped, Is};
     use Read::{Accepted, Refused};
@@ -246,6 +308,7 @@ fn rows() -> Vec<Row> {
             Is(Accepted),
         ),
     ];
+    rows.extend(shaped_rows());
     rows.extend(refused_fixture().into_iter().map(|refused| Row {
         kind: refused.kind,
         saved: refused.input,

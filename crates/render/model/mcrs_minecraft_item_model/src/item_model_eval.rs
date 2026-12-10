@@ -2,17 +2,13 @@ use mcrs_minecraft_registries::Registries;
 
 use crate::item_model_asset::{Case, ConditionProperty, RangeProperty, SelectSwitch, TintSource};
 use mcrs_minecraft_item::RgbInt;
-use mcrs_minecraft_item_component::ArgbColor;
-use mcrs_minecraft_item_component::BlockState as StackBlockState;
-use mcrs_minecraft_item_component::CustomModelData as StackCustomModelData;
-use mcrs_minecraft_item_component::DyedColor as StackDyedColor;
-use mcrs_minecraft_item_component::FireworkExplosion as StackFireworkExplosion;
-use mcrs_minecraft_item_component::PotionContents as StackPotionContents;
-use mcrs_minecraft_item_component::RegistryValue;
-use mcrs_minecraft_item_component::Trim as StackTrim;
-use mcrs_minecraft_item_component::TrimMaterialId;
+use mcrs_minecraft_item::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::registry_keys::TRIM_MATERIAL;
+use mcrs_minecraft_item_shape::EntryKey;
+use mcrs_minecraft_item_shape::EntryRef;
+use mcrs_minecraft_item_shape::Holds;
+use mcrs_minecraft_item_shape::Leaf;
 use mcrs_minecraft_item_shape::ValueRef;
 use mcrs_minecraft_item_shape::ValueView;
 use mcrs_minecraft_item_shape::Values;
@@ -20,8 +16,10 @@ use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
 use mcrs_minecraft_potion::potion_keys::Potion;
 
+use crate::custom_model_data::CustomModelData;
 use crate::item_model_context::ItemModelContext;
 use crate::model_stack_ext::ModelStackExt;
+use crate::potion_contents::PotionContents;
 use mcrs_minecraft_item_stack::StackView;
 use mcrs_minecraft_item_stack::StackWithTable;
 use mcrs_minecraft_item_table::ItemTable;
@@ -60,29 +58,28 @@ fn weighted_mean(colors: impl Iterator<Item = (u32, u64)>) -> Option<u32> {
     Some(red? << 16 | green? << 8 | blue?)
 }
 
-fn firework(colors: &[i32], default: RgbInt) -> u32 {
-    weighted_mean(colors.iter().map(|color| (color.cast_unsigned(), 1)))
+fn firework(colors: impl Iterator<Item = i32>, default: RgbInt) -> u32 {
+    weighted_mean(colors.map(|color| (color.cast_unsigned(), 1)))
         .map_or(default.0 as u32, |rgb| 0xFF00_0000 | rgb)
 }
 
-fn potion(contents: &StackPotionContents, default: RgbInt) -> i32 {
-    if let Some(color) = contents.custom_color {
+fn potion(contents: PotionContents<'_>, default: RgbInt) -> i32 {
+    if let Some(color) = contents.custom_color() {
         return color;
     }
     let named = contents
-        .potion
-        .and_then(|id| Potion::from_protocol_id(id.0))
+        .potion()
+        .and_then(Potion::from_protocol_id)
         .map_or(&[][..], Potion::effects)
         .iter()
         .filter(|effect| effect.show_particles)
         .map(|effect| (effect.effect, effect.amplifier));
     let custom = contents
-        .custom_effects
-        .iter()
+        .custom_effects()
         .filter(|effect| effect.show_particles)
         .filter_map(|effect| {
             Some((
-                MobEffect::from_protocol_id(effect.effect.0)?,
+                MobEffect::from_protocol_id(effect.effect)?,
                 effect.amplifier,
             ))
         });
@@ -109,7 +106,79 @@ where
         .position(|case| case.when.iter().any(|when| when == value))
 }
 
+fn colors(value: ValueRef<'_>) -> impl Iterator<Item = i32> {
+    let elements = match ValueView::of(value) {
+        Ok(ValueView::Elements(elements)) => Some(elements),
+        _ => None,
+    };
+    elements
+        .into_iter()
+        .flatten()
+        .filter_map(|element| match ValueView::of(element.ok()?) {
+            Ok(ValueView::Leaf(Leaf::Int(color))) => Some(color),
+            _ => None,
+        })
+}
+
 impl Evaluator<'_> {
+    fn leaf(&self, kind: DataComponentType) -> Option<Leaf<'_>> {
+        let value = Values::value(&self.stack, ComponentType(kind.id().number()))?;
+        match ValueView::of(value) {
+            Ok(ValueView::Leaf(leaf)) => Some(leaf),
+            _ => None,
+        }
+    }
+
+    fn trim_material(&self) -> Option<i32> {
+        let value = Values::value(
+            &self.stack,
+            ComponentType(DataComponentType::Trim.id().number()),
+        )?;
+        let ValueView::Record(record) = ValueView::of(value).ok()? else {
+            return None;
+        };
+        match ValueView::of(record.field(0).ok()?) {
+            Ok(ValueView::Entry(EntryRef::Id(id))) => Some(id),
+            _ => None,
+        }
+    }
+
+    fn block_state_property(&self, name: &str) -> Option<&str> {
+        let value = Values::value(
+            &self.stack,
+            ComponentType(DataComponentType::BlockState.id().number()),
+        )?;
+        let ValueView::Entries(entries) = ValueView::of(value).ok()? else {
+            return None;
+        };
+        let mut found = None;
+        for entry in entries {
+            let (EntryKey::Value(key), value) = entry.ok()? else {
+                return None;
+            };
+            let (ValueView::Leaf(Leaf::String(key)), ValueView::Leaf(Leaf::String(value))) =
+                (ValueView::of(key).ok()?, ValueView::of(value).ok()?)
+            else {
+                return None;
+            };
+            if key == name {
+                found = Some(value);
+            }
+        }
+        found
+    }
+
+    fn firework_colors(&self) -> Option<impl Iterator<Item = i32>> {
+        let value = Values::value(
+            &self.stack,
+            ComponentType(DataComponentType::FireworkExplosion.id().number()),
+        )?;
+        let ValueView::Record(record) = ValueView::of(value).ok()? else {
+            return None;
+        };
+        Some(colors(record.field(1).ok()?))
+    }
+
     #[must_use]
     pub fn condition(&self, property: &ConditionProperty) -> bool {
         match property {
@@ -125,11 +194,10 @@ impl Evaluator<'_> {
                     self.stack.has(*component)
                 }
             }
-            ConditionProperty::CustomModelData { index } => self
-                .stack
-                .get::<StackCustomModelData>()
-                .and_then(|data| data.flags.get(*index as usize))
-                .is_some_and(|flag| *flag),
+            ConditionProperty::CustomModelData { index } => {
+                let data: Option<CustomModelData<'_>> = Holds::get(&self.stack);
+                data.and_then(|data| data.flag(*index)).unwrap_or(false)
+            }
             ConditionProperty::Component(_)
             | ConditionProperty::UsingItem
             | ConditionProperty::Selected
@@ -146,15 +214,9 @@ impl Evaluator<'_> {
     pub fn select(&self, switch: &SelectSwitch) -> Option<usize> {
         match switch {
             SelectSwitch::TrimMaterial { cases } => {
-                let StackTrim {
-                    material: RegistryValue::Reference(TrimMaterialId(id)),
-                    ..
-                } = self.stack.get::<StackTrim>()?
-                else {
-                    return None;
-                };
+                let id = self.trim_material()?;
                 let names = self.registries?.names_of(TRIM_MATERIAL.location())?;
-                let name = names.get(usize::from(*id))?;
+                let name = names.get(usize::try_from(id).ok()?)?;
                 cases
                     .iter()
                     .position(|case| case.when.iter().any(|key| key.location() == name))
@@ -163,21 +225,12 @@ impl Evaluator<'_> {
             SelectSwitch::BlockState {
                 block_state_property,
                 cases,
-            } => position(
-                cases,
-                self.stack
-                    .get::<StackBlockState>()?
-                    .get(block_state_property)?,
-            ),
+            } => position(cases, self.block_state_property(block_state_property)?),
             SelectSwitch::ChargeType { cases } => position(cases, &self.stack.charge_type()),
-            SelectSwitch::CustomModelData { index, cases } => position(
-                cases,
-                self.stack
-                    .get::<StackCustomModelData>()?
-                    .strings
-                    .get(*index as usize)?
-                    .as_str(),
-            ),
+            SelectSwitch::CustomModelData { index, cases } => {
+                let data: CustomModelData<'_> = Holds::get(&self.stack)?;
+                position(cases, data.string(*index)?)
+            }
             SelectSwitch::Component(switch) => {
                 if let Some(value) = self.stack.typed_value(switch.component) {
                     return switch.cases.iter().position(|case| {
@@ -217,11 +270,10 @@ impl Evaluator<'_> {
                 self.stack.count() as f32,
                 self.stack.max_stack_size(),
             ),
-            RangeProperty::CustomModelData { index } => self
-                .stack
-                .get::<StackCustomModelData>()
-                .and_then(|data| data.floats.get(*index as usize).copied())
-                .unwrap_or(0.0),
+            RangeProperty::CustomModelData { index } => {
+                let data: Option<CustomModelData<'_>> = Holds::get(&self.stack);
+                data.and_then(|data| data.float(*index)).unwrap_or(0.0)
+            }
             RangeProperty::BundleFullness => self.stack.bundle_weight(),
             RangeProperty::Cooldown
             | RangeProperty::CrossbowPull
@@ -236,33 +288,28 @@ impl Evaluator<'_> {
     pub fn tint(&self, source: &TintSource) -> u32 {
         match source {
             TintSource::Constant { value } => opaque(value.0),
-            TintSource::Dye { default } => self
-                .stack
-                .get::<StackDyedColor>()
-                .map_or(default.0 as u32, |StackDyedColor(ArgbColor(rgb))| {
-                    opaque(*rgb)
-                }),
-            TintSource::Potion { default } => opaque(
-                self.stack
-                    .get::<StackPotionContents>()
-                    .map_or(default.0, |contents| potion(contents, *default)),
-            ),
-            TintSource::Firework { default } => firework(
-                self.stack
-                    .get::<StackFireworkExplosion>()
-                    .map_or(&[][..], |explosion| &explosion.colors[..]),
-                *default,
-            ),
+            TintSource::Dye { default } => match self.leaf(DataComponentType::DyedColor) {
+                Some(Leaf::Int(rgb)) => opaque(rgb),
+                _ => default.0 as u32,
+            },
+            TintSource::Potion { default } => {
+                let contents: Option<PotionContents<'_>> = Holds::get(&self.stack);
+                opaque(contents.map_or(default.0, |contents| potion(contents, *default)))
+            }
+            TintSource::Firework { default } => {
+                firework(self.firework_colors().into_iter().flatten(), *default)
+            }
             TintSource::Grass {
                 temperature,
                 downfall,
             } => grass(self.grass_colormap, *temperature, *downfall),
-            TintSource::CustomModelData { index, default } => opaque(
-                self.stack
-                    .get::<StackCustomModelData>()
-                    .and_then(|data| data.colors.get(*index as usize))
-                    .map_or(default.0, |color| color.0),
-            ),
+            TintSource::CustomModelData { index, default } => {
+                let data: Option<CustomModelData<'_>> = Holds::get(&self.stack);
+                opaque(
+                    data.and_then(|data| data.color(*index))
+                        .unwrap_or(default.0),
+                )
+            }
             TintSource::Team { default } => opaque(default.0),
         }
     }

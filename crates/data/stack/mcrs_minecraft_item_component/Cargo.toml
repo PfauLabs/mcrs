@@ -20,7 +20,6 @@ mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_resource_id.workspace = true
 mcrs_minecraft_sound.workspace = true
 mcrs_minecraft_text.workspace = true
-mcrs_minecraft_trim.workspace = true
 mcrs_voxel.workspace = true
 
 [features]

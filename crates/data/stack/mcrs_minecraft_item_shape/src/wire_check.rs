@@ -7,6 +7,7 @@ use mcrs_minecraft_wire::VarInt;
 use crate::shape::ArrayForm;
 use crate::shape::Field;
 use crate::shape::FieldDefault;
+use crate::shape::Held;
 use crate::shape::NodeId;
 use crate::shape::OutOfRange;
 use crate::shape::Root;
@@ -210,12 +211,48 @@ impl<'t> WireCheck<'t> {
     fn record(self, fields: &[Field], input: &mut &[u8], level: u32) -> Result<(), ShapeError> {
         let inner = enter(level)?;
         for field in fields {
-            match self.omitted(field, input) {
-                Some(rest) => *input = rest,
-                None => self.value(field.shape, input, inner)?,
+            if field.held == Held::No {
+                self.skip(field.shape, input, inner)?;
+            } else {
+                self.field(field, input, inner)?;
             }
         }
         Ok(())
+    }
+
+    fn field(self, field: &Field, input: &mut &[u8], level: u32) -> Result<(), ShapeError> {
+        match self.omitted(field, input) {
+            Some(rest) => *input = rest,
+            None => self.value(field.shape, input, level)?,
+        }
+        Ok(())
+    }
+
+    fn skip(self, start: NodeId, input: &mut &[u8], level: u32) -> Result<(), ShapeError> {
+        let mut node = start;
+        loop {
+            match self.nodes.get(usize::from(node.0)).ok_or(self.bad())? {
+                Shape::Optional(item) => {
+                    if !self.boolean(input)? {
+                        return Ok(());
+                    }
+                    node = *item;
+                }
+                Shape::Record { fields, .. } => {
+                    let Some((last, head)) = fields.split_last() else {
+                        return Ok(());
+                    };
+                    for field in head {
+                        self.field(field, input, level)?;
+                    }
+                    if last.shape != start {
+                        return self.field(last, input, level);
+                    }
+                    node = start;
+                }
+                _ => return self.value(node, input, level),
+            }
+        }
     }
 
     fn omitted<'a>(self, field: &Field, input: &'a [u8]) -> Option<&'a [u8]> {

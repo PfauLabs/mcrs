@@ -1,17 +1,13 @@
 use mcrs_minecraft_item_component::AttackRange;
 use mcrs_minecraft_item_component::BannerPatterns;
 use mcrs_minecraft_item_component::Bees;
-use mcrs_minecraft_item_component::BlockState;
 use mcrs_minecraft_item_component::Builtin;
 use mcrs_minecraft_item_component::BundleContents;
 use mcrs_minecraft_item_component::ChargedProjectiles;
 use mcrs_minecraft_item_component::Container;
 use mcrs_minecraft_item_component::ContainerLoot;
 use mcrs_minecraft_item_component::CustomData;
-use mcrs_minecraft_item_component::CustomModelData;
-use mcrs_minecraft_item_component::DyedColor;
 use mcrs_minecraft_item_component::EnchantmentGlintOverride;
-use mcrs_minecraft_item_component::FireworkExplosion;
 use mcrs_minecraft_item_component::Fireworks;
 use mcrs_minecraft_item_component::Food;
 use mcrs_minecraft_item_component::Instrument;
@@ -21,12 +17,10 @@ use mcrs_minecraft_item_component::LodestoneTracker;
 use mcrs_minecraft_item_component::MapDecorations;
 use mcrs_minecraft_item_component::MapId;
 use mcrs_minecraft_item_component::OminousBottleAmplifier;
-use mcrs_minecraft_item_component::PotionContents;
 use mcrs_minecraft_item_component::Profile;
 use mcrs_minecraft_item_component::RepairCost;
 use mcrs_minecraft_item_component::SuspiciousStewEffects;
 use mcrs_minecraft_item_component::Tool;
-use mcrs_minecraft_item_component::Trim;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::ValueRef;
 use mcrs_minecraft_item_shape::ValueView;
@@ -70,15 +64,10 @@ impl ComponentHolder<'_> {
             DataComponentType::MapId => self.get::<MapId>().is_some(),
             DataComponentType::MapDecorations => self.get::<MapDecorations>().is_some(),
             DataComponentType::Profile => self.get::<Profile>().is_some(),
-            DataComponentType::DyedColor => self.get::<DyedColor>().is_some(),
-            DataComponentType::CustomModelData => self.get::<CustomModelData>().is_some(),
             DataComponentType::EnchantmentGlintOverride => {
                 self.get::<EnchantmentGlintOverride>().is_some()
             }
-            DataComponentType::BlockState => self.get::<BlockState>().is_some(),
             DataComponentType::LodestoneTracker => self.get::<LodestoneTracker>().is_some(),
-            DataComponentType::Trim => self.get::<Trim>().is_some(),
-            DataComponentType::PotionContents => self.get::<PotionContents>().is_some(),
             DataComponentType::CustomData => self.get::<CustomData>().is_some(),
             DataComponentType::SuspiciousStewEffects => {
                 self.get::<SuspiciousStewEffects>().is_some()
@@ -93,7 +82,6 @@ impl ComponentHolder<'_> {
             DataComponentType::ChargedProjectiles => self.get::<ChargedProjectiles>().is_some(),
             DataComponentType::Container => self.get::<Container>().is_some(),
             DataComponentType::ContainerLoot => self.get::<ContainerLoot>().is_some(),
-            DataComponentType::FireworkExplosion => self.get::<FireworkExplosion>().is_some(),
             DataComponentType::Fireworks => self.get::<Fireworks>().is_some(),
             DataComponentType::AttackRange => self.get::<AttackRange>().is_some(),
             other => self.value(ComponentType(other.id().number())).is_some(),
@@ -118,13 +106,8 @@ impl ComponentHolder<'_> {
             Builtin::MapId(value) => self.get() == Some(value),
             Builtin::MapDecorations(value) => self.get() == Some(value),
             Builtin::Profile(value) => self.get() == Some(value),
-            Builtin::DyedColor(value) => self.get() == Some(value),
-            Builtin::CustomModelData(value) => self.get() == Some(value),
             Builtin::EnchantmentGlintOverride(value) => self.get() == Some(value),
-            Builtin::BlockState(value) => self.get() == Some(value),
             Builtin::LodestoneTracker(value) => self.get() == Some(value),
-            Builtin::Trim(value) => self.get() == Some(value),
-            Builtin::PotionContents(value) => self.get() == Some(value),
             Builtin::CustomData(value) => self.get() == Some(value),
             Builtin::SuspiciousStewEffects(value) => self.get() == Some(value),
             Builtin::OminousBottleAmplifier(value) => self.get() == Some(value),
@@ -135,7 +118,6 @@ impl ComponentHolder<'_> {
             Builtin::ChargedProjectiles(value) => self.get() == Some(value),
             Builtin::Container(value) => self.get() == Some(value),
             Builtin::ContainerLoot(value) => self.get() == Some(value),
-            Builtin::FireworkExplosion(value) => self.get() == Some(value),
             Builtin::Fireworks(value) => self.get() == Some(value),
             Builtin::AttackRange(value) => self.get() == Some(value),
         }

@@ -1014,9 +1014,6 @@ mod tests {
 
     #[test]
     fn the_component_switch_reads_its_cases_with_the_components_codec() {
-        use mcrs_minecraft_item_component::ArgbColor;
-        use mcrs_minecraft_item_component::DyedColor;
-
         let item = model(&format!(
             r#"{{"type": "minecraft:select", "property": "minecraft:component", "component": "minecraft:dyed_color", "cases": [{{"when": [255, [1.0, 0.0, 0.0]], "model": {LEAF}}}]}}"#
         ))
@@ -1029,17 +1026,14 @@ mod tests {
             panic!("{:?}", item.model);
         };
         assert_eq!(switch.component, DataComponentType::DyedColor);
-        let values: Vec<Option<&Builtin>> = switch.cases[0]
+        let wires: Vec<Option<&[u8]>> = switch.cases[0]
             .when
             .iter()
-            .map(|case| case.value.as_ref())
+            .map(|case| case.wire.as_deref())
             .collect();
         assert_eq!(
-            values,
-            [
-                Some(&Builtin::DyedColor(DyedColor(ArgbColor(255)))),
-                Some(&Builtin::DyedColor(DyedColor(ArgbColor(-65536)))),
-            ]
+            wires,
+            [Some(&[0, 0, 0, 255][..]), Some(&[255, 255, 0, 0][..])]
         );
     }
 

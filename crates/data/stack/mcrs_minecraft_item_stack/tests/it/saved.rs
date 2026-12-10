@@ -688,21 +688,16 @@ struct PlainError {
     error: String,
 }
 
-const PLAIN_KINDS: [(&str, BuiltinKey); 15] = [
+const PLAIN_KINDS: [(&str, BuiltinKey); 10] = [
     ("repair_cost", BuiltinKey::RepairCost),
     ("map_id", BuiltinKey::MapId),
     ("map_decorations", BuiltinKey::MapDecorations),
     ("profile", BuiltinKey::Profile),
-    ("dyed_color", BuiltinKey::DyedColor),
-    ("custom_model_data", BuiltinKey::CustomModelData),
     (
         "enchantment_glint_override",
         BuiltinKey::EnchantmentGlintOverride,
     ),
-    ("block_state", BuiltinKey::BlockState),
     ("lodestone_tracker", BuiltinKey::LodestoneTracker),
-    ("trim", BuiltinKey::Trim),
-    ("potion_contents", BuiltinKey::PotionContents),
     ("custom_data", BuiltinKey::CustomData),
     ("suspicious_stew_effects", BuiltinKey::SuspiciousStewEffects),
     (
@@ -712,11 +707,31 @@ const PLAIN_KINDS: [(&str, BuiltinKey); 15] = [
     ("instrument", BuiltinKey::Instrument),
 ];
 
-fn plain_kind(kind: &str) -> Option<BuiltinKey> {
-    PLAIN_KINDS
+const SHAPED_PLAIN_KINDS: [(&str, DataComponentType); 5] = [
+    ("dyed_color", DataComponentType::DyedColor),
+    ("custom_model_data", DataComponentType::CustomModelData),
+    ("block_state", DataComponentType::BlockState),
+    ("trim", DataComponentType::Trim),
+    ("potion_contents", DataComponentType::PotionContents),
+];
+
+#[derive(Clone, Copy)]
+enum Plain {
+    Typed(BuiltinKey),
+    Shaped(DataComponentType),
+}
+
+fn plain_kind(kind: &str) -> Option<Plain> {
+    let typed = PLAIN_KINDS
         .iter()
         .find(|(name, _)| *name == kind)
-        .map(|(_, component)| *component)
+        .map(|(_, component)| Plain::Typed(*component));
+    typed.or_else(|| {
+        SHAPED_PLAIN_KINDS
+            .iter()
+            .find(|(name, _)| *name == kind)
+            .map(|(_, component)| Plain::Shaped(*component))
+    })
 }
 
 const JSON_ONLY_ERRORS: [(&str, &str); 2] = [
@@ -729,8 +744,6 @@ const JSON_ONLY_ERRORS: [(&str, &str); 2] = [
 
 fn registry_of(component: BuiltinKey) -> Option<NameTable> {
     match component {
-        BuiltinKey::Trim => Some(NameTable::TrimPattern),
-        BuiltinKey::PotionContents => Some(NameTable::Potion),
         BuiltinKey::Instrument => Some(NameTable::Instrument),
         _ => None,
     }
@@ -758,11 +771,11 @@ fn the_components_that_the_game_saved_decode_and_write_the_same_bytes() {
         let bytes = unhex(hex);
         let nbt = with_component(&value.kind, tag_of(&bytes));
         let read = read_saved(&nbt, &Names).expect("the game wrote a valid component");
-        assert!(
-            matches!(&read.patch()[..], [PatchEntry::Value(_)]),
-            "{} {hex} is not decoded",
-            value.kind
-        );
+        let held = match plain_kind(&value.kind) {
+            Some(Plain::Typed(_)) => matches!(&read.patch()[..], [PatchEntry::Value(_)]),
+            _ => matches!(&read.patch()[..], [PatchEntry::UndecodedWire(_)]),
+        };
+        assert!(held, "{} {hex} is not decoded", value.kind);
         let written = write_saved(&read, &Names).expect("the component has a saved form");
         let Some(NbtTag::Compound(patch)) = written.get("components") else {
             panic!("the writer wrote no patch for {}", value.kind);
@@ -781,7 +794,7 @@ fn the_components_that_the_game_saved_decode_and_write_the_same_bytes() {
 
     let mut rejected = 0;
     for error in &golden.errors {
-        let Some(component) = plain_kind(&error.kind) else {
+        let Some(plain) = plain_kind(&error.kind) else {
             continue;
         };
         if JSON_ONLY_ERRORS.contains(&(error.kind.as_str(), error.input.as_str())) {
@@ -789,6 +802,21 @@ fn the_components_that_the_game_saved_decode_and_write_the_same_bytes() {
         }
         let input = parse_tag(&error.input).expect("the rejected input is valid SNBT");
         let message = error.error.as_str();
+        let nbt = with_component(&error.kind, input);
+        let component = match plain {
+            Plain::Typed(component) => component,
+            Plain::Shaped(component) => {
+                assert_eq!(
+                    read_saved(&nbt, &Names),
+                    Err(SavedError::BadShapedValue(self::component(component))),
+                    "{} {}",
+                    error.kind,
+                    error.input
+                );
+                rejected += 1;
+                continue;
+            }
+        };
         let expected = match component {
             BuiltinKey::MapDecorations | BuiltinKey::Profile => SavedError::BadValue(component),
             BuiltinKey::RepairCost | BuiltinKey::MapId => SavedError::OutOfRange(component),
@@ -809,7 +837,6 @@ fn the_components_that_the_game_saved_decode_and_write_the_same_bytes() {
             }
             _ => SavedError::BadValue(component),
         };
-        let nbt = with_component(&error.kind, input);
         assert_eq!(
             read_saved(&nbt, &Names),
             Err(expected),

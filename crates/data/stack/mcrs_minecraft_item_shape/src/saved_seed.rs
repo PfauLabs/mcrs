@@ -265,6 +265,8 @@ impl Choosing {
     }
 }
 
+const ENTRY_LENGTH: usize = 4;
+
 struct Fields {
     scratch: usize,
     unknown: bool,
@@ -560,6 +562,7 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
             } => {
                 let (scratch, node) = self.bare(fields, *bare, out)?;
                 self.scalar(node, scalar, out)?;
+                self.seal(scratch.saturating_add(2), out)?;
                 self.finish_record(fields, scratch, out)
             }
             Shape::Choice {
@@ -630,6 +633,7 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
         let scratch = out.len();
         out.push(0);
         out.push(bare);
+        out.extend_from_slice(&[0; ENTRY_LENGTH]);
         Ok((scratch, self.value_node(field)))
     }
 
@@ -745,6 +749,7 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
             } => {
                 let (scratch, node) = self.bare(fields, *bare, out).map_err(fail)?;
                 self.seq(node, seq, out)?;
+                self.seal(scratch.saturating_add(2), out).map_err(fail)?;
                 self.finish_record(fields, scratch, out).map_err(fail)
             }
             Shape::Choice {
@@ -1018,9 +1023,12 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
                     let before = out.len();
                     out.push(slot);
                     out.push(field);
+                    let header = out.len();
+                    out.extend_from_slice(&[0; ENTRY_LENGTH]);
                     match read {
                         Read::Strict => {
                             map.next_value_seed(self.seed(node, out))?;
+                            self.seal(header, out).map_err(fail)?;
                         }
                         Read::Lenient => {
                             let value = map.next_value::<NbtTag>()?;
@@ -1030,6 +1038,8 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
                                 .is_err()
                             {
                                 out.truncate(before);
+                            } else {
+                                self.seal(header, out).map_err(fail)?;
                             }
                         }
                     }
@@ -1093,9 +1103,11 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
                     let before = out.len();
                     out.push(slot);
                     out.push(field);
+                    let header = out.len();
+                    out.extend_from_slice(&[0; ENTRY_LENGTH]);
                     let result = self.seed(node, out).deserialize(TagDeserializer(value));
                     match (result, read) {
-                        (Ok(()), _) => {}
+                        (Ok(()), _) => self.seal(header, out).map_err(fail)?,
                         (Err(_), Read::Lenient) => out.truncate(before),
                         (Err(error), Read::Strict) => return Err(E::custom(error)),
                     }
@@ -1103,6 +1115,17 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
                 Key::Unknown => read.unknown = true,
                 Key::Tag | Key::Known | Key::Buffer(_) => {}
             }
+        }
+        Ok(())
+    }
+
+    fn seal(self, header: usize, out: &mut [u8]) -> Result<(), ShapeError> {
+        let start = header.saturating_add(ENTRY_LENGTH);
+        let length = out.len().saturating_sub(start);
+        let length = u32::try_from(length).map_err(|_| self.bad())?;
+        let slot = out.get_mut(header..start).ok_or(self.bad())?;
+        for (target, byte) in slot.iter_mut().zip(length.to_le_bytes()) {
+            *target = byte;
         }
         Ok(())
     }
@@ -1118,10 +1141,13 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
         let index = usize::from(*out.get(at.saturating_add(1)).ok_or(bad)?);
         let case = self.case(cases, slot).ok_or(bad)?;
         let field = *case.fields.get(index).ok_or(bad)?;
-        let start = at.saturating_add(2);
-        let mut rest = out.get(start..).ok_or(bad)?;
-        let value = self.splitter().split(self.value_node(&field), &mut rest)?;
-        Ok((field, start..start.saturating_add(value.len())))
+        let header = at.saturating_add(2);
+        let start = header.saturating_add(ENTRY_LENGTH);
+        let length = out.get(header..start).ok_or(bad)?;
+        let length = u32::from_le_bytes(length.try_into().map_err(|_| bad)?);
+        let end = start.saturating_add(usize::try_from(length).map_err(|_| bad)?);
+        out.get(start..end).ok_or(bad)?;
+        Ok((field, start..end))
     }
 
     fn given(
