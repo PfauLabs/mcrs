@@ -4,6 +4,7 @@ use mcrs_minecraft_item_component::PatchEntry;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_shape::SHAPES;
+use mcrs_minecraft_item_shape::SavedSeed;
 use mcrs_minecraft_item_stack::read_saved_bytes;
 use mcrs_minecraft_item_stack::read_saved_component;
 use mcrs_minecraft_item_stack_fixtures::ReportNames;
@@ -73,8 +74,7 @@ fn component(kind: &str) -> ComponentType {
 
 fn seed<'de, D: Deserializer<'de>>(kind: &str, saved: D) -> Read {
     let mut value = Vec::new();
-    let seed = SHAPES
-        .saved_seed(component(kind), names(), &mut value)
+    let seed = SavedSeed::new(SHAPES, component(kind), names(), &mut value)
         .unwrap_or_else(|| panic!("{kind} has a saved seed"));
     Read::of(&seed.deserialize(saved))
 }

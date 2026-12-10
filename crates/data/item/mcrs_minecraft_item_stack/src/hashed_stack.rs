@@ -26,6 +26,7 @@ use crate::wire_frame::codec_error;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_shape::SHAPES;
+use mcrs_minecraft_item_shape::Saved;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct HashedStack {
@@ -146,8 +147,7 @@ fn hashed_entry<L: NameLookup>(
         )?)),
         PatchEntry::UndecodedWire(value) => {
             let component = value.component();
-            let hash = SHAPES
-                .saved(component, value.bytes(), names)
+            let hash = Saved::new(SHAPES, component, value.bytes(), names)
                 .and_then(|saved| hash_of(&saved, &mut scratch.entries).ok())
                 .ok_or(HashError::UndecodedComponent(component))?;
             Ok(HashedEntry::Value(HashedComponent {

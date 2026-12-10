@@ -85,6 +85,7 @@ use crate::value_range::STACK_SIZE;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_shape::SHAPES;
+use mcrs_minecraft_item_shape::Saved;
 use mcrs_minecraft_nbt::MAX_DEPTH;
 
 pub(crate) const DISPLAY_DEFAULT: &str = "default";
@@ -948,9 +949,7 @@ fn flat_patch_entry<'entry, S: SavedSink, L: NameLookup>(
             let kind = DataComponentType::ALL
                 .get(usize::from(component.0))
                 .ok_or(refused)?;
-            let saved = SHAPES
-                .saved(component, value.bytes(), names)
-                .ok_or(refused)?;
+            let saved = Saved::new(SHAPES, component, value.bytes(), names).ok_or(refused)?;
             KeyedEntry {
                 key: MapKey::Name(kind.location()),
                 value: sink.shaped(&saved).ok_or(refused)?,

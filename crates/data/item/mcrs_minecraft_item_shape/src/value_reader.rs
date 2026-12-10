@@ -573,9 +573,7 @@ impl<'t, L: NameLookup> ValueReader<'t, L> {
     ) -> Result<(), ShapeError> {
         let mut tag = split_nbt(input, self.bad())?;
         let seed = SavedSeed::of_node(
-            self.nodes,
-            self.components,
-            self.predicates,
+            ShapeTable::new(self.nodes, self.components, self.predicates),
             self.component,
             self.names,
             item,

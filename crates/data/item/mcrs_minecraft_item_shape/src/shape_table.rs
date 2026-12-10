@@ -3,8 +3,6 @@ use alloc::vec::Vec;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 
 use crate::name_lookup::NameLookup;
-use crate::saved::Saved;
-use crate::saved_seed::SavedSeed;
 use crate::shape::NodeId;
 use crate::shape::Root;
 use crate::shape::Shape;
@@ -46,6 +44,10 @@ impl<'t> ShapeTable<'t> {
     #[must_use]
     pub fn predicate_root(&self, predicate: u16) -> Option<NodeId> {
         self.predicates.get(usize::from(predicate)).copied()
+    }
+
+    pub(crate) fn node_count(&self) -> usize {
+        self.nodes.len()
     }
 
     #[must_use]
@@ -140,33 +142,6 @@ impl<'t> ShapeTable<'t> {
                 Err(error)
             }
         }
-    }
-
-    #[must_use]
-    pub fn saved<'a, L: NameLookup>(
-        &'a self,
-        component: ComponentType,
-        value: &'a [u8],
-        names: &'a L,
-    ) -> Option<Saved<'a, L>> {
-        Saved::new(*self, component, value, names)
-    }
-
-    #[must_use]
-    pub fn saved_seed<'a, L: NameLookup>(
-        &'a self,
-        component: ComponentType,
-        names: &'a L,
-        output: &'a mut Vec<u8>,
-    ) -> Option<SavedSeed<'a, L>> {
-        SavedSeed::new(
-            self.nodes,
-            self.components,
-            self.predicates,
-            component,
-            names,
-            output,
-        )
     }
 
     pub(crate) fn root(&self, component: ComponentType) -> Result<&'t Root, ShapeError> {

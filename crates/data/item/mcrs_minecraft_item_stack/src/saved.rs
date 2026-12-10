@@ -143,6 +143,7 @@ use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_shape::SHAPES;
+use mcrs_minecraft_item_shape::Saved;
 use mcrs_minecraft_nbt::MAX_DEPTH;
 
 const ID: &str = "id";
@@ -382,9 +383,7 @@ fn write_entry<L: NameLookup>(
                 .get(usize::from(component.0))
                 .ok_or(refused)?;
             if kind.is_persistent() {
-                let saved = SHAPES
-                    .saved(component, value.bytes(), names)
-                    .ok_or(refused)?;
+                let saved = Saved::new(SHAPES, component, value.bytes(), names).ok_or(refused)?;
                 patch.put(
                     kind.as_static_str(),
                     to_nbt_tag(&saved).map_err(|_| refused)?,

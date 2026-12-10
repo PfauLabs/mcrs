@@ -13,6 +13,7 @@ use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentTy
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_shape::SHAPES;
+use mcrs_minecraft_item_shape::Saved;
 use mcrs_minecraft_item_stack::HashScratch;
 use mcrs_minecraft_item_stack::HashedComponent;
 use mcrs_minecraft_item_stack::SavedError;
@@ -157,7 +158,7 @@ fn the_walk_writes_the_recorded_saved_form_and_hash_of_each_shaped_sample() {
                     &mut value,
                 )
                 .unwrap_or_else(|error| panic!("{name} {}: {error:?}", sample.wire));
-            let Some(saved) = SHAPES.saved(component, &value, names()) else {
+            let Some(saved) = Saved::new(SHAPES, component, &value, names()) else {
                 refused.push(name.as_str());
                 continue;
             };
@@ -364,9 +365,8 @@ fn the_walk_writes_the_json_of_a_text_that_the_typed_codec_writes() {
         let mut typed = stone();
         typed.put_entry(PatchEntry::Value(builtin));
         let bytes = value_bytes(&typed, component);
-        let saved = SHAPES
-            .saved(component, &bytes, names())
-            .expect("a text has a saved form");
+        let saved =
+            Saved::new(SHAPES, component, &bytes, names()).expect("a text has a saved form");
         let walked = serde_json::to_value(&saved).expect("the walk writes JSON");
         let expected = serde_json::to_value(&text).expect("the text writes JSON");
         assert_eq!(walked, expected, "{json}");

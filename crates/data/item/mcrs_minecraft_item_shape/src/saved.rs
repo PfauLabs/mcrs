@@ -53,7 +53,8 @@ pub struct Saved<'a, L> {
 }
 
 impl<'a, L: NameLookup> Saved<'a, L> {
-    pub(crate) fn new(
+    #[must_use]
+    pub fn new(
         table: ShapeTable<'a>,
         component: ComponentType,
         bytes: &'a [u8],

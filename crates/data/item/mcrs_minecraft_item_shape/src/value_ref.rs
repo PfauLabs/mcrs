@@ -6,8 +6,6 @@ use mcrs_minecraft_wire::Decode;
 use mcrs_minecraft_wire::ErrorKind;
 use mcrs_minecraft_wire::VarInt;
 
-use crate::leaf::Bounds;
-use crate::leaf::Leaf;
 use crate::shape::Equality;
 use crate::shape::Field;
 use crate::shape::FieldDefault;
@@ -16,6 +14,7 @@ use crate::shape::Number;
 use crate::shape::Roots;
 use crate::shape::Shape;
 use crate::shape::Tag;
+use crate::shape::Word;
 use crate::shape_error::ShapeError;
 use crate::shape_table::ShapeTable;
 use crate::tape;
@@ -376,6 +375,29 @@ impl<'a> ValueRef<'a> {
             Place::Slot | Place::Nbt => Equality::Walk,
         }
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Leaf<'a> {
+    Unit,
+    Bool(bool),
+    Byte(u8),
+    Int(i32),
+    Long(i64),
+    Float(f32),
+    Double(f64),
+    String(&'a str),
+    Name(&'a str),
+    Word(Word),
+    Position { x: i32, y: i32, z: i32 },
+    Bounds(Bounds),
+    Text(TextTape<'a>),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Bounds {
+    Int { min: Option<i32>, max: Option<i32> },
+    Double { min: Option<f64>, max: Option<f64> },
 }
 
 #[derive(Clone, Copy, Debug)]

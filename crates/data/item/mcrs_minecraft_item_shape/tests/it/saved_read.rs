@@ -1,6 +1,8 @@
 use std::collections::BTreeMap;
 
 use mcrs_minecraft_item_shape::SHAPES;
+use mcrs_minecraft_item_shape::Saved;
+use mcrs_minecraft_item_shape::SavedSeed;
 use mcrs_minecraft_item_stack_fixtures::{report_names, same, unhex};
 use mcrs_minecraft_nbt::BinaryReadGuard;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
@@ -28,7 +30,7 @@ struct Sample {
 
 fn saved_read<'de, D: Deserializer<'de>>(kind: &str, saved: D) -> Option<Result<Vec<u8>, String>> {
     let mut value = Vec::new();
-    let seed = SHAPES.saved_seed(component(kind), report_names().unwrap(), &mut value)?;
+    let seed = SavedSeed::new(SHAPES, component(kind), report_names().unwrap(), &mut value)?;
     Some(
         seed.deserialize(saved)
             .map_err(|error| error.to_string())
@@ -63,7 +65,7 @@ fn wire_read(kind: &str, wire: &str) -> Vec<u8> {
 }
 
 fn saved_tree(kind: &str, value: &[u8]) -> Option<NbtTag> {
-    let saved = SHAPES.saved(component(kind), value, report_names().unwrap())?;
+    let saved = Saved::new(SHAPES, component(kind), value, report_names().unwrap())?;
     to_nbt_tag(&saved).ok()
 }
 
