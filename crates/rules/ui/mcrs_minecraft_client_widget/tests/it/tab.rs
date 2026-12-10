@@ -1,8 +1,8 @@
-use mcrs_minecraft_client_widget::{GuiKey, KeyModifiers};
-use mcrs_minecraft_client_widget::{
-    PointerButton, Tab, TabBar, WidgetEvent, WidgetId, WidgetKind, Widgets,
-};
+use mcrs_minecraft_client_widget::GuiKey;
+use mcrs_minecraft_client_widget::{PointerButton, WidgetKind, Widgets};
 use mcrs_minecraft_gui_geometry::{GuiExtent, GuiPoint, GuiRect};
+use mcrs_minecraft_widget_kernel::KeyModifiers;
+use mcrs_minecraft_widget_kernel::{Tab, TabBar, TabInput, TabOutcome, WidgetEvent, WidgetId};
 
 use crate::screen::{SCREEN, button, key, press, screen_of, widget};
 
@@ -36,7 +36,9 @@ fn menu_tabs_share_the_bar_in_even_widths() {
     for (screen_width, lefts, width, right) in cases {
         let bar = tabs(&[true, true, true]);
         let rect = bar.menu_rect(screen_width);
-        let tab_rects: Vec<_> = (0..3).filter_map(|tab| bar.tab_rect(rect, tab)).collect();
+        let tab_rects: Vec<_> = (0..3)
+            .filter_map(|tab| bar.tab_frame(rect, tab, 0, 0).map(|frame| frame.bounds))
+            .collect();
         assert_eq!(
             tab_rects.iter().map(|tab| tab.x).collect::<Vec<_>>(),
             lefts,
@@ -57,20 +59,22 @@ fn current_tab_draws_its_background_line_and_label_higher() {
     let bar = tabs(&[true, true, true]);
     let rect = bar.menu_rect(427);
     let [left, right] = TabBar::separators(rect, 427);
+    let current = bar.tab_frame(rect, 0, 40, 0);
+    let long_label = bar.tab_frame(rect, 0, 200, 0);
     let cases = [
         (
             "background",
-            bar.current_background(rect),
+            current.and_then(|frame| frame.background),
             GuiRect::new(30, 2, 120, 22),
         ),
         (
             "line of a short label",
-            bar.current_line(rect, 40),
+            current.and_then(|frame| frame.line),
             GuiRect::new(70, 22, 40, 1),
         ),
         (
             "line of a long label",
-            bar.current_line(rect, 200),
+            long_label.and_then(|frame| frame.line),
             GuiRect::new(30, 22, 120, 1),
         ),
         (
@@ -100,16 +104,21 @@ fn current_tab_draws_its_background_line_and_label_higher() {
     let labels = [(0, GuiPoint::new(70, 8)), (1, GuiPoint::new(194, 10))];
     for (tab, expected) in labels {
         let origin = bar
-            .label_layout(rect, tab, 40, 0)
-            .map(|layout| layout.origin);
+            .tab_frame(rect, tab, 40, 0)
+            .map(|frame| frame.label.origin);
         assert_eq!(origin, Some(expected), "label of tab {tab}");
     }
 }
 
 fn tab_screen(active: &[bool], current: usize) -> Widgets {
     let mut bar = tabs(active);
-    bar.set_current(current);
     let rect = bar.menu_rect(427);
+    let digit = u8::try_from(current + 1).unwrap_or(u8::MAX);
+    assert_ne!(
+        bar.apply(rect, TabInput::Digit(digit)),
+        TabOutcome::Missed,
+        "the start tab is active"
+    );
     screen_of([
         widget(BAR.0, rect, WidgetKind::TabBar(bar)),
         button(2, 163, 100, 100, 20),

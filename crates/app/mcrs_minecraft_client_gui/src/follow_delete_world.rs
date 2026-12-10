@@ -1,7 +1,7 @@
 use bevy::prelude::*;
 use mcrs_minecraft_client_local_world::{DeleteWorld, ReadWorldList};
-use mcrs_minecraft_client_widget::WidgetEvent;
 use mcrs_minecraft_gui_menu::{MenuEvent, MenuEventKind};
+use mcrs_minecraft_widget_kernel::WidgetEvent;
 
 use crate::delete_world_screen::{self, DeleteWorldScreen};
 

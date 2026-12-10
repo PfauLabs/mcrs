@@ -1,8 +1,8 @@
-use mcrs_minecraft_client_widget::{GuiKey, KeyModifiers};
-use mcrs_minecraft_client_widget::{
-    PointerButton, TooltipAnchor, TooltipDelay, TooltipRequest, WidgetId,
-};
+use mcrs_minecraft_client_widget::GuiKey;
+use mcrs_minecraft_client_widget::{PointerButton, TooltipDelay};
 use mcrs_minecraft_gui_geometry::{GuiExtent, GuiPoint, GuiRect};
+use mcrs_minecraft_widget_kernel::KeyModifiers;
+use mcrs_minecraft_widget_kernel::{TooltipAnchor, TooltipRequest, WidgetId};
 
 use crate::screen::{SCREEN, button, key, press, screen_of};
 

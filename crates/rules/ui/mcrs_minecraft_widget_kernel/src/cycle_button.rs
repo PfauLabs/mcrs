@@ -27,7 +27,7 @@ impl CycleButton {
         self.index
     }
 
-    pub(crate) fn select_next(&mut self) {
+    pub fn select_next(&mut self) {
         self.index = self
             .index
             .checked_add(1)
@@ -35,7 +35,7 @@ impl CycleButton {
             .unwrap_or(0);
     }
 
-    pub(crate) fn select_previous(&mut self) {
+    pub fn select_previous(&mut self) {
         self.index = self
             .index
             .checked_sub(1)

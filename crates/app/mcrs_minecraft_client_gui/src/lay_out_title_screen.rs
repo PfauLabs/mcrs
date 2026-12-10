@@ -1,12 +1,13 @@
 use bevy::prelude::*;
 use bevy::time::Real;
-use mcrs_minecraft_client_widget::{GuiInput, WidgetEvent};
+use mcrs_minecraft_client_widget::GuiInput;
 use mcrs_minecraft_font::ClientLanguage;
 use mcrs_minecraft_gui_geometry::GuiExtent;
 use mcrs_minecraft_gui_scene::GuiPointer;
 use mcrs_minecraft_gui_scene::GuiSize;
 use mcrs_minecraft_gui_scene::gui_clock;
 use mcrs_minecraft_gui_screen::TopScreen;
+use mcrs_minecraft_widget_kernel::WidgetEvent;
 
 use crate::title_screen::{
     self, SingleplayerEntry, TitleScreen, accessibility_tooltip, title_screen,

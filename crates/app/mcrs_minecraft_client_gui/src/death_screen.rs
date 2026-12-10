@@ -2,11 +2,12 @@ use bevy::ecs::system::SystemParamItem;
 use bevy::prelude::{Component, Query, With};
 use mcrs_minecraft_client_player::HardcoreMode;
 use mcrs_minecraft_client_session::Player;
-use mcrs_minecraft_client_widget::{Overflow, Widget, WidgetId, WidgetKind};
+use mcrs_minecraft_client_widget::{Overflow, Widget, WidgetKind};
 use mcrs_minecraft_gui_geometry::{BUTTON_HEIGHT, GuiExtent, GuiRect};
 use mcrs_minecraft_gui_layout::text_line_extent;
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_registries::Named;
+use mcrs_minecraft_widget_kernel::WidgetId;
 
 use mcrs_minecraft_font::ClientLanguage;
 use mcrs_minecraft_font::Font;

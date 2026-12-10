@@ -1,12 +1,13 @@
 use bevy::ecs::system::StaticSystemParam;
 use bevy::prelude::*;
 use bevy::time::Real;
-use mcrs_minecraft_client_widget::{GuiInput, WidgetEvent};
+use mcrs_minecraft_client_widget::GuiInput;
 use mcrs_minecraft_font::{ClientLanguage, Font};
 use mcrs_minecraft_gui_geometry::GuiExtent;
 use mcrs_minecraft_gui_scene::GuiPointer;
 use mcrs_minecraft_gui_scene::GuiSize;
 use mcrs_minecraft_gui_scene::gui_clock;
+use mcrs_minecraft_widget_kernel::WidgetEvent;
 
 use crate::menu::Menu;
 use crate::widget_screen::WidgetScreen;

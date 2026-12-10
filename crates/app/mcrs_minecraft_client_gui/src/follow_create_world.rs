@@ -1,7 +1,7 @@
 use bevy::prelude::*;
 use bevy::time::Real;
 use mcrs_minecraft_client_local_world::{CreateWorld, ReadWorldList, WorldTypes};
-use mcrs_minecraft_client_widget::WidgetEvent;
+use mcrs_minecraft_widget_kernel::WidgetEvent;
 
 use crate::create_world_screen::{
     self, CreateWorldParent, CreateWorldScreen, NewWorldForm, edit_text, show_tab,

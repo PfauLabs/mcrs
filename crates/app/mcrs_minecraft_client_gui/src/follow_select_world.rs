@@ -1,8 +1,8 @@
 use bevy::prelude::*;
 use bevy::time::Real;
 use mcrs_minecraft_client_local_world::{PlayWorld, WorldList};
-use mcrs_minecraft_client_widget::WidgetEvent;
 use mcrs_minecraft_gui_menu::{Menu, MenuEvent, MenuEventKind};
+use mcrs_minecraft_widget_kernel::WidgetEvent;
 
 use crate::create_world_screen::{CreateWorldParent, NewWorldForm, spawn_create_world_screen};
 use crate::delete_world_screen::DeleteWorldScreen;

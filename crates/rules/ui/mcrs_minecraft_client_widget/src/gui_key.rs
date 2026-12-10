@@ -1,5 +1,5 @@
-use crate::key_modifiers::KeyModifiers;
 use mcrs_minecraft_edit_box::Edit;
+use mcrs_minecraft_widget_kernel::KeyModifiers;
 
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]

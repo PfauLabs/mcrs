@@ -1,9 +1,10 @@
 use bevy::prelude::*;
 use mcrs_minecraft_client_options::ClientOptions;
-use mcrs_minecraft_client_widget::{GuiInput, Slider, Widget, WidgetId, WidgetKind, WidgetValue};
+use mcrs_minecraft_client_widget::{GuiInput, Widget, WidgetKind, WidgetValue};
 use mcrs_minecraft_gui_geometry::{BUTTON_HEIGHT, DONE_BUTTON_WIDTH, GuiExtent, GuiRect};
 use mcrs_minecraft_gui_screen::ScreenEntry;
 use mcrs_minecraft_gui_screen::WorldPause;
+use mcrs_minecraft_widget_kernel::{Slider, WidgetId};
 
 use crate::option_screen::{OptionInput, OptionLayout, OptionScreen};
 use crate::option_sub_screen::{self, OptionList, option_sub_screen};

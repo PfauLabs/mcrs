@@ -1,7 +1,7 @@
 use bevy::prelude::*;
 use mcrs_minecraft_client_options::ClientOptions;
-use mcrs_minecraft_client_widget::WidgetEvent;
 use mcrs_minecraft_gui_scene::GuiSize;
+use mcrs_minecraft_widget_kernel::WidgetEvent;
 
 use crate::max_gui_scale::max_gui_scale;
 use crate::option_screen::{OptionInput, OptionScreen};

@@ -2,12 +2,13 @@ use bevy::prelude::*;
 use bevy::time::Real;
 use mcrs_minecraft_client_local_world::WorldTypes;
 use mcrs_minecraft_client_options::ClientOptions;
-use mcrs_minecraft_client_widget::{GuiInput, WidgetEvent, WidgetKind};
+use mcrs_minecraft_client_widget::{GuiInput, WidgetKind};
 use mcrs_minecraft_font::{ClientLanguage, Font};
 use mcrs_minecraft_gui_geometry::GuiExtent;
 use mcrs_minecraft_gui_menu::{Menu, widgets_of};
 use mcrs_minecraft_gui_scene::{GuiPointer, GuiSize, gui_clock};
 use mcrs_minecraft_gui_screen::{BackdropInset, TopScreen, WorldShown};
+use mcrs_minecraft_widget_kernel::WidgetEvent;
 
 use crate::create_world_screen::{self, CreateWorldScreen, NewWorldForm, create_world_menu};
 

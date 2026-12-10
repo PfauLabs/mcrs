@@ -160,10 +160,10 @@ fn draw_separators(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use mcrs_minecraft_client_widget::GuiKey;
     use mcrs_minecraft_client_widget::{
-        GuiInput, Overflow, Slider, TooltipDelay as Delay, WidgetId, WidgetKind, Widgets,
+        GuiInput, Overflow, TooltipDelay as Delay, WidgetKind, Widgets,
     };
-    use mcrs_minecraft_client_widget::{GuiKey, KeyModifiers};
     use mcrs_minecraft_edit_box::{EditBox, EditBoxLook};
     use mcrs_minecraft_font::Span;
     use mcrs_minecraft_gui_atlas::GuiSpriteId;
@@ -174,6 +174,8 @@ mod tests {
     use mcrs_minecraft_gui_primitives::shadow_color;
     use mcrs_minecraft_gui_scene::GuiQuad;
     use mcrs_minecraft_gui_scene::WHITE;
+    use mcrs_minecraft_widget_kernel::KeyModifiers;
+    use mcrs_minecraft_widget_kernel::{Slider, WidgetId};
 
     const GUI: GuiSize = GuiSize {
         width: 320,

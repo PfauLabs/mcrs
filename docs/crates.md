@@ -359,6 +359,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_pathfind`: Path type queries and ground node evaluation
 - `mcrs_minecraft_random_tick`: Random tick draw of a world, with the tick scalars and the block update flags that the world storage shares with the block simulation
 - `mcrs_minecraft_swing`: Pure arm-swing cooldown window and status-effect duration scaling
+- `mcrs_minecraft_widget_kernel`: The kernels of the client GUI widgets without rendering: sliders, tabs, lists, scrolling, captions, tooltip placement and key modifiers
 
 ## engine
 

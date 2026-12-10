@@ -1,8 +1,8 @@
 use bevy::math::IVec2;
 use bevy::prelude::Resource;
-use mcrs_minecraft_client_widget::WidgetId;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_save::{ListedLevel, WorldSummary};
+use mcrs_minecraft_widget_kernel::WidgetId;
 use time::{OffsetDateTime, UtcOffset};
 
 use mcrs_minecraft_font::{ClientLanguage, Font, Span};

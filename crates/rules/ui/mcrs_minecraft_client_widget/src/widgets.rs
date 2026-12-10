@@ -8,16 +8,8 @@ use crate::button_sprite::ButtonSprite;
 use crate::gui_input::GuiInput;
 use crate::gui_key::GuiKey;
 use crate::input_device::InputDevice;
-use crate::key_modifiers::KeyModifiers;
-use crate::navigation::{self, ArrowDirection, TabDirection, TabKey};
 use crate::pointer_button::PointerButton;
-use crate::scroll_area::ScrollArea;
-use crate::slider;
-use crate::slider::SliderStep;
-use crate::tooltip_request::{TooltipAnchor, TooltipRequest};
 use crate::widget::Widget;
-use crate::widget_event::WidgetEvent;
-use crate::widget_id::WidgetId;
 use crate::widget_kind::WidgetKind;
 use crate::widget_placement::WidgetPlacement;
 use crate::widget_sprite::WidgetSprite;
@@ -29,6 +21,22 @@ use mcrs_minecraft_edit_box::Edited;
 use mcrs_minecraft_gui_geometry::GuiExtent;
 use mcrs_minecraft_gui_geometry::GuiPoint;
 use mcrs_minecraft_gui_geometry::GuiRect;
+use mcrs_minecraft_widget_kernel::ArrowDirection;
+use mcrs_minecraft_widget_kernel::KeyModifiers;
+use mcrs_minecraft_widget_kernel::ScrollArea;
+use mcrs_minecraft_widget_kernel::ScrollMotion;
+use mcrs_minecraft_widget_kernel::SliderInput;
+use mcrs_minecraft_widget_kernel::SliderStep;
+use mcrs_minecraft_widget_kernel::TabDirection;
+use mcrs_minecraft_widget_kernel::TabInput;
+use mcrs_minecraft_widget_kernel::TabKey;
+use mcrs_minecraft_widget_kernel::TabOutcome;
+use mcrs_minecraft_widget_kernel::TooltipAnchor;
+use mcrs_minecraft_widget_kernel::TooltipRequest;
+use mcrs_minecraft_widget_kernel::WidgetEvent;
+use mcrs_minecraft_widget_kernel::WidgetId;
+use mcrs_minecraft_widget_kernel::arrow_target;
+use mcrs_minecraft_widget_kernel::tab_target;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum Drag {
@@ -183,7 +191,7 @@ impl Widgets {
         let Some(widget) = self.get_mut(id) else {
             return;
         };
-        widget.kind.scroll(widget.rect, |area| area.clamp(offset));
+        widget.kind.scroll(widget.rect, ScrollMotion::To(offset));
     }
 
     #[must_use]
@@ -193,11 +201,9 @@ impl Widgets {
 
     pub fn apply_deferred(&mut self, now_ms: u64, events: &mut Vec<WidgetEvent>) {
         for widget in &mut self.widgets {
-            let id = widget.id();
-            if let WidgetKind::Slider(slider) = &mut widget.kind
-                && slider.apply_due(now_ms)
-            {
-                events.push(WidgetEvent::ValueChanged { widget: id });
+            let (id, rect) = (widget.id(), widget.rect);
+            if let WidgetKind::Slider(slider) = &mut widget.kind {
+                events.extend(slider.apply(id, rect, SliderInput::Tick { now_ms }));
             }
         }
     }
@@ -298,7 +304,7 @@ impl Widgets {
 }
 
 fn refit(widget: &mut Widget) {
-    widget.kind.scroll(widget.rect, ScrollArea::offset);
+    widget.kind.scroll(widget.rect, ScrollMotion::Refit);
 }
 
 pub(crate) fn activate(
@@ -779,12 +785,6 @@ pub(crate) enum FocusEntry {
     Browse,
 }
 
-#[derive(Clone, Copy)]
-enum RevealTarget {
-    Row(GuiRect),
-    Widget(GuiRect),
-}
-
 impl Widgets {
     pub fn focus_initial(
         &mut self,
@@ -915,7 +915,7 @@ impl Widgets {
             .enumerate()
             .filter(|(index, widget)| self.is_tab_stop(*index, widget))
             .map(|(index, widget)| (self.tab_key(index, widget), index));
-        navigation::tab_target(stops, current, direction)
+        tab_target(stops, current, direction)
     }
 
     fn tab(&mut self, direction: TabDirection, events: &mut Vec<WidgetEvent>) {
@@ -974,15 +974,15 @@ impl Widgets {
                 Some(member) => self.focus(Some(member), events),
                 None => self.screen_arrow(Some(rect), Some(from), direction, events),
             },
-            WidgetKind::TabBar(bar) => {
+            WidgetKind::TabBar(_) => {
                 let side = match direction {
-                    ArrowDirection::Left => bar.beside(TabDirection::Backward),
-                    ArrowDirection::Right => bar.beside(TabDirection::Forward),
+                    ArrowDirection::Left => Some(TabDirection::Backward),
+                    ArrowDirection::Right => Some(TabDirection::Forward),
                     ArrowDirection::Up | ArrowDirection::Down => None,
                 };
-                match side {
-                    Some(tab) => self.set_tab(from, tab, events),
-                    None => self.screen_arrow(Some(rect), Some(from), direction, events),
+                let outcome = side.map(|side| self.set_tab(from, TabInput::Beside(side), events));
+                if outcome.is_none_or(|outcome| outcome == TabOutcome::Missed) {
+                    self.screen_arrow(Some(rect), Some(from), direction, events);
                 }
             }
             _ => self.screen_arrow(Some(rect), Some(from), direction, events),
@@ -1026,7 +1026,7 @@ impl Widgets {
                 .filter(move |index| *index != from)
                 .filter(accepts)
                 .filter_map(|index| Some((index, self.widgets.get(index)?.rect)));
-            navigation::arrow_target(candidates, Some(from_rect), self.screen, direction)
+            arrow_target(candidates, Some(from_rect), self.screen, direction)
         });
         if let Some(target) = target {
             self.focus(Some(target), events);
@@ -1097,7 +1097,7 @@ impl Widgets {
             .enumerate()
             .filter(move |(index, _)| Some(*index) != exclude)
             .filter_map(|(index, widget)| self.screen_candidate(index, widget, direction));
-        if let Some(target) = navigation::arrow_target(candidates, from, self.screen, direction) {
+        if let Some(target) = arrow_target(candidates, from, self.screen, direction) {
             self.enter(target, direction, events);
         }
     }
@@ -1153,21 +1153,25 @@ impl Widgets {
             return;
         };
         let target = match &member.widget.kind {
-            WidgetKind::WidgetList(list) => list
-                .row_rect(member.area.rect, member.row)
-                .map(RevealTarget::Row),
-            _ => Some(RevealTarget::Widget(widget.rect)),
+            WidgetKind::WidgetList(list) => {
+                list.row_rect(member.area.rect, member.row)
+                    .map(|row| ScrollMotion::RevealRow {
+                        top: row.y,
+                        bottom: row.bottom(),
+                        keyboard,
+                    })
+            }
+            _ => Some(ScrollMotion::RevealWidget {
+                top: widget.rect.y,
+                bottom: widget.rect.bottom(),
+                keyboard,
+            }),
         };
         let area = member.index;
         if let Some(target) = target
             && let Some(area) = self.widgets.get_mut(area)
         {
-            area.kind.scroll(area.rect, |scroll| match target {
-                RevealTarget::Row(row) => scroll.revealed_row(row.y, row.bottom(), keyboard),
-                RevealTarget::Widget(rect) => {
-                    scroll.revealed_widget(rect.y, rect.bottom(), keyboard)
-                }
-            });
+            area.kind.scroll(area.rect, target);
         }
     }
 
@@ -1202,40 +1206,41 @@ impl Widgets {
         if !modifiers.control {
             return false;
         }
-        let Some((index, bar)) =
-            self.widgets
-                .iter()
-                .enumerate()
-                .find_map(|(index, widget)| match &widget.kind {
-                    WidgetKind::TabBar(bar) if widget.visible => Some((index, bar)),
-                    _ => None,
-                })
+        let Some(index) = self
+            .widgets
+            .iter()
+            .position(|widget| matches!(widget.kind, WidgetKind::TabBar(_)) && widget.visible)
         else {
             return false;
         };
-        let target = match key {
-            GuiKey::Digit(digit) if digit <= 9 => bar.digit_target(digit),
-            GuiKey::Tab if modifiers.shift => bar.cycled(TabDirection::Backward),
-            GuiKey::Tab => bar.cycled(TabDirection::Forward),
+        let input = match key {
+            GuiKey::Digit(digit) if digit <= 9 => TabInput::Digit(digit),
+            GuiKey::Tab if modifiers.shift => TabInput::Cycle(TabDirection::Backward),
+            GuiKey::Tab => TabInput::Cycle(TabDirection::Forward),
             _ => return false,
         };
-        if let Some(tab) = target {
-            self.set_tab(index, tab, events);
-        }
+        self.set_tab(index, input, events);
         true
     }
 
-    pub(crate) fn set_tab(&mut self, index: usize, tab: usize, events: &mut Vec<WidgetEvent>) {
+    pub(crate) fn set_tab(
+        &mut self,
+        index: usize,
+        input: TabInput,
+        events: &mut Vec<WidgetEvent>,
+    ) -> TabOutcome {
         let Some(widget) = self.widgets.get_mut(index) else {
-            return;
+            return TabOutcome::Missed;
         };
-        let id = widget.id();
-        if let WidgetKind::TabBar(bar) = &mut widget.kind
-            && bar.current != tab
-        {
-            bar.current = tab;
+        let (id, rect) = (widget.id(), widget.rect);
+        let WidgetKind::TabBar(bar) = &mut widget.kind else {
+            return TabOutcome::Missed;
+        };
+        let outcome = bar.apply(rect, input);
+        if let TabOutcome::Changed(tab) = outcome {
             events.push(WidgetEvent::TabChanged { widget: id, tab });
         }
+        outcome
     }
 
     fn focused_widget_uses(
@@ -1273,7 +1278,7 @@ impl Widgets {
                 _ => return false,
             };
             if self.change_mode {
-                events.extend(slider.step(id, step, rect, now_ms));
+                events.extend(slider.apply(id, rect, SliderInput::Step { step, now_ms }));
             }
             return self.change_mode;
         }
@@ -1378,9 +1383,8 @@ impl Widgets {
         let Some(widget) = self.widgets.get(index) else {
             return;
         };
-        if let WidgetKind::TabBar(bar) = &widget.kind {
-            if let Some(tab) = bar.tab_at(widget.rect, x).filter(|tab| bar.is_active(*tab)) {
-                self.set_tab(index, tab, events);
+        if matches!(widget.kind, WidgetKind::TabBar(_)) {
+            if self.set_tab(index, TabInput::Press { x }, events) != TabOutcome::Missed {
                 self.focus(Some(index), events);
             }
             return;
@@ -1430,7 +1434,7 @@ impl Widgets {
                 let (id, rect) = (widget.id(), widget.rect);
                 match &mut widget.kind {
                     WidgetKind::Slider(slider) => {
-                        events.extend(slider.move_to(id, slider::position_at(rect, x), now_ms));
+                        events.extend(slider.apply(id, rect, SliderInput::Pointer { x, now_ms }));
                     }
                     WidgetKind::EditBox(edit) => edit.drag(rect, x, width),
                     _ => {}
@@ -1442,7 +1446,7 @@ impl Widgets {
                 if let Some(widget) = self.widgets.get_mut(area) {
                     widget
                         .kind
-                        .scroll(widget.rect, |scroll| scroll.dragged(y, y - last_y));
+                        .scroll(widget.rect, ScrollMotion::Drag { y, dy: y - last_y });
                 }
             }
         }
@@ -1454,10 +1458,11 @@ impl Widgets {
         }
         if self.drag == Drag::Widget
             && let Some(widget) = self.focused.and_then(|index| self.widgets.get_mut(index))
-            && let WidgetKind::Slider(slider) = &mut widget.kind
-            && !slider.is_deferred()
         {
-            slider.snap();
+            let (id, rect) = (widget.id(), widget.rect);
+            if let WidgetKind::Slider(slider) = &mut widget.kind {
+                slider.apply(id, rect, SliderInput::Release);
+            }
         }
         self.drag = Drag::None;
     }
@@ -1471,7 +1476,7 @@ impl Widgets {
             return;
         };
         if widget.kind.scroll_area(widget.rect).is_some() {
-            widget.kind.scroll(widget.rect, |scroll| scroll.wheel(down));
+            widget.kind.scroll(widget.rect, ScrollMotion::Wheel(down));
             return;
         }
         let id = widget.id();
@@ -1520,8 +1525,11 @@ impl Widgets {
         if let Some(widget) = self.widgets.get_mut(index) {
             let (id, rect) = (widget.id(), widget.rect);
             if let WidgetKind::Slider(slider) = &mut widget.kind {
-                let position = slider::position_at(rect, click.x);
-                events.extend(slider.move_to(id, position, click.now_ms));
+                let input = SliderInput::Pointer {
+                    x: click.x,
+                    now_ms: click.now_ms,
+                };
+                events.extend(slider.apply(id, rect, input));
             } else if let WidgetKind::EditBox(edit) = &mut widget.kind {
                 if click.double {
                     edit.select_word(rect, click.x, width);

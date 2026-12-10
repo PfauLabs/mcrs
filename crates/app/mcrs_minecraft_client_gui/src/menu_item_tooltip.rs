@@ -1,6 +1,5 @@
 use bevy::prelude::*;
 use bevy::time::Real;
-use mcrs_minecraft_client_widget::{TooltipAnchor, TooltipRequest, WidgetId};
 use mcrs_minecraft_container_click::Clicked;
 use mcrs_minecraft_engine_inventory_menu::{MenuParts, Menus};
 use mcrs_minecraft_engine_item::Stacks;
@@ -21,6 +20,7 @@ use mcrs_minecraft_menu_geometry::MenuGeometry;
 use mcrs_minecraft_player_holders::PlayerHolders;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_text::Text;
+use mcrs_minecraft_widget_kernel::{TooltipAnchor, TooltipRequest, WidgetId};
 
 use crate::container_draw::ContainerLayer;
 use crate::menu_screen_kind::MenuScreens;

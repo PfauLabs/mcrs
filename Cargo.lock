@@ -5186,6 +5186,7 @@ dependencies = [
  "mcrs_minecraft_save",
  "mcrs_minecraft_text",
  "mcrs_minecraft_volume",
+ "mcrs_minecraft_widget_kernel",
  "mcrs_test_alloc",
  "mcrs_voxel",
  "serde_json",
@@ -5626,9 +5627,9 @@ dependencies = [
 name = "mcrs_minecraft_client_widget"
 version = "0.5.8"
 dependencies = [
- "libm",
  "mcrs_minecraft_edit_box",
  "mcrs_minecraft_gui_geometry",
+ "mcrs_minecraft_widget_kernel",
 ]
 
 [[package]]
@@ -7923,6 +7924,7 @@ dependencies = [
  "mcrs_minecraft_gui_geometry",
  "mcrs_minecraft_gui_scene",
  "mcrs_minecraft_gui_screen",
+ "mcrs_minecraft_widget_kernel",
 ]
 
 [[package]]
@@ -7939,6 +7941,7 @@ dependencies = [
  "mcrs_minecraft_gui_primitives",
  "mcrs_minecraft_gui_scene",
  "mcrs_minecraft_gui_screen",
+ "mcrs_minecraft_widget_kernel",
 ]
 
 [[package]]
@@ -7946,7 +7949,6 @@ name = "mcrs_minecraft_gui_primitives"
 version = "0.5.8"
 dependencies = [
  "bevy",
- "mcrs_minecraft_client_widget",
  "mcrs_minecraft_font",
  "mcrs_minecraft_gui_atlas",
  "mcrs_minecraft_gui_geometry",
@@ -7956,6 +7958,7 @@ dependencies = [
  "mcrs_minecraft_item_table",
  "mcrs_minecraft_registry_fixtures",
  "mcrs_minecraft_resource_set",
+ "mcrs_minecraft_widget_kernel",
 ]
 
 [[package]]
@@ -11192,6 +11195,15 @@ dependencies = [
  "libm",
  "mcrs_minecraft_core",
  "tracing",
+]
+
+[[package]]
+name = "mcrs_minecraft_widget_kernel"
+version = "0.5.8"
+dependencies = [
+ "libm",
+ "mcrs_minecraft_edit_box",
+ "mcrs_minecraft_gui_geometry",
 ]
 
 [[package]]

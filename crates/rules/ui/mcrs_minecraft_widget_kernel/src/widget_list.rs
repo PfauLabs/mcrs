@@ -2,7 +2,7 @@ use alloc::vec::Vec;
 
 use crate::list_frame;
 use crate::saturate;
-use crate::scroll_area::ScrollArea;
+use crate::scroll_area::{ScrollArea, ScrollMotion};
 use mcrs_minecraft_gui_geometry::GuiExtent;
 use mcrs_minecraft_gui_geometry::GuiPoint;
 use mcrs_minecraft_gui_geometry::GuiRect;
@@ -112,7 +112,7 @@ impl WidgetList {
         ))
     }
 
-    pub(crate) fn scroll_area(&self, area: GuiRect) -> ScrollArea {
+    pub fn scroll_area(&self, area: GuiRect) -> ScrollArea {
         list_frame::scroll_area(
             area,
             self.row_width,
@@ -122,11 +122,11 @@ impl WidgetList {
         )
     }
 
-    pub(crate) fn scroll(&mut self, area: GuiRect, motion: impl FnOnce(ScrollArea) -> f64) {
-        self.offset = motion(self.scroll_area(area));
+    pub fn scroll(&mut self, area: GuiRect, motion: ScrollMotion) {
+        self.offset = self.scroll_area(area).moved(motion);
     }
 
-    pub(crate) fn row_under(&self, area: GuiRect, x: f64, y: f64) -> Option<usize> {
+    pub fn row_under(&self, area: GuiRect, x: f64, y: f64) -> Option<usize> {
         if !list_frame::in_rows(area, self.row_width, x, y) {
             return None;
         }

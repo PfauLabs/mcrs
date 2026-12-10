@@ -1,5 +1,6 @@
 use bevy::math::{IRect, IVec2};
-use mcrs_minecraft_client_widget::{TabBar, TabSprite, Widget, WidgetKind};
+use mcrs_minecraft_client_widget::{TabSprite, Widget, WidgetKind};
+use mcrs_minecraft_widget_kernel::TabBar;
 
 use mcrs_minecraft_font::Font;
 use mcrs_minecraft_gui_atlas::GuiAtlasLayout;
@@ -59,9 +60,11 @@ pub(crate) fn draw_tab_bar(
     }
     let mut scrolls = false;
     for (index, tab) in bar.tabs().iter().enumerate() {
-        let Some(bounds) = bar.tab_rect(widget.rect(), index) else {
+        let label_width = font.str_width(&tab.label);
+        let Some(frame) = bar.tab_frame(widget.rect(), index, label_width, now_ms) else {
             continue;
         };
+        let bounds = frame.bounds;
         if let Some(sprite) = menu.widgets.tab_sprite(widget, index) {
             draw_sprite(
                 &atlas.sprite(tab_sprite_id(sprite)),
@@ -69,36 +72,31 @@ pub(crate) fn draw_tab_bar(
                 out,
             );
         }
-        let label_width = font.str_width(&tab.label);
-        let color = tab.label_color();
-        if index == bar.current() {
-            if let Some(background) = bar.current_background(widget.rect()) {
-                let background = IRect::new(
-                    background.x,
-                    background.y,
-                    background.right(),
-                    background.bottom(),
-                );
-                let tile = IVec2::splat(BACKGROUND_TILE);
-                tile_texture(
-                    atlas,
-                    GuiTextureId::MenuBackground,
-                    background,
-                    background.min,
-                    tile,
-                    out,
-                );
-            }
-            if let Some(line) = bar.current_line(widget.rect(), label_width) {
-                out.push(GuiQuad::Fill {
-                    rect: IRect::new(line.x, line.y, line.right(), line.bottom()),
-                    color,
-                });
-            }
+        let color = frame.label_color;
+        if let Some(background) = frame.background {
+            let background = IRect::new(
+                background.x,
+                background.y,
+                background.right(),
+                background.bottom(),
+            );
+            let tile = IVec2::splat(BACKGROUND_TILE);
+            tile_texture(
+                atlas,
+                GuiTextureId::MenuBackground,
+                background,
+                background.min,
+                tile,
+                out,
+            );
         }
-        let Some(layout) = bar.label_layout(widget.rect(), index, label_width, now_ms) else {
-            continue;
-        };
+        if let Some(line) = frame.line {
+            out.push(GuiQuad::Fill {
+                rect: IRect::new(line.x, line.y, line.right(), line.bottom()),
+                color,
+            });
+        }
+        let layout = frame.label;
         scrolls |= layout.scrolls;
         if let Some(clip) = layout.clip {
             out.push(GuiQuad::Clip {
@@ -136,8 +134,10 @@ mod tests {
 
     mod jar {
 
-        use mcrs_minecraft_client_widget::{GuiInput, Tab, WidgetId, Widgets};
+        use mcrs_minecraft_client_widget::{GuiInput, Widgets};
+
         use mcrs_minecraft_gui_geometry::{GuiExtent, GuiPoint};
+        use mcrs_minecraft_widget_kernel::{Tab, WidgetId};
 
         use super::*;
         use crate::menu_draw::draw_menu;

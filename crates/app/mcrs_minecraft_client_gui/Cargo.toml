@@ -24,6 +24,7 @@ mcrs_minecraft_chat_client = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_chat_message.workspace = true
 mcrs_minecraft_client_options = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_client_widget.workspace = true
+mcrs_minecraft_widget_kernel.workspace = true
 mcrs_minecraft_edit_box.workspace = true
 mcrs_minecraft_gui_geometry.workspace = true
 mcrs_minecraft_gui_layout.workspace = true

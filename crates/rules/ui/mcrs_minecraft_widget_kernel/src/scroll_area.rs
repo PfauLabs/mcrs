@@ -1,5 +1,4 @@
 use crate::saturate;
-use crate::scrollbar::Scrollbar;
 use mcrs_minecraft_gui_geometry::GuiRect;
 
 pub(crate) const SCROLLBAR_WIDTH: i32 = 6;
@@ -7,15 +6,55 @@ const MIN_THUMB_HEIGHT: i64 = 32;
 const ROW_MARGIN: i64 = 2;
 
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct ScrollArea {
-    pub(crate) rect: GuiRect,
+pub struct ScrollArea {
+    pub rect: GuiRect,
     pub(crate) content_height: i32,
     pub(crate) wheel_step: i32,
     pub(crate) scrollbar_x: i32,
     pub(crate) stored: f64,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum ScrollMotion {
+    Refit,
+    To(f64),
+    Wheel(f64),
+    Drag {
+        y: f64,
+        dy: f64,
+    },
+    RevealRow {
+        top: i32,
+        bottom: i32,
+        keyboard: bool,
+    },
+    RevealWidget {
+        top: i32,
+        bottom: i32,
+        keyboard: bool,
+    },
+}
+
 impl ScrollArea {
+    pub(crate) fn moved(self, motion: ScrollMotion) -> f64 {
+        match motion {
+            ScrollMotion::Refit => self.offset(),
+            ScrollMotion::To(offset) => self.clamp(offset),
+            ScrollMotion::Wheel(down) => self.wheel(down),
+            ScrollMotion::Drag { y, dy } => self.dragged(y, dy),
+            ScrollMotion::RevealRow {
+                top,
+                bottom,
+                keyboard,
+            } => self.revealed_row(top, bottom, keyboard),
+            ScrollMotion::RevealWidget {
+                top,
+                bottom,
+                keyboard,
+            } => self.revealed_widget(top, bottom, keyboard),
+        }
+    }
+
     pub(crate) fn max_offset(self) -> f64 {
         (i64::from(self.content_height) - i64::from(self.rect.height)).max(0) as f64
     }
@@ -31,19 +70,19 @@ impl ScrollArea {
         }
     }
 
-    pub(crate) fn offset(self) -> f64 {
+    pub fn offset(self) -> f64 {
         self.clamp(self.stored)
     }
 
-    pub(crate) fn shift(self) -> i32 {
+    pub fn shift(self) -> i32 {
         libm::floor(self.offset()) as i32
     }
 
-    pub(crate) fn wheel(self, down: f64) -> f64 {
+    fn wheel(self, down: f64) -> f64 {
         self.clamp(self.stored - down * f64::from(self.wheel_step))
     }
 
-    pub(crate) fn scrollbar(self) -> Option<Scrollbar> {
+    pub fn scrollbar(self) -> Option<Scrollbar> {
         let max = self.max_offset() as i64;
         if max <= 0 {
             return None;
@@ -66,7 +105,7 @@ impl ScrollArea {
         })
     }
 
-    pub(crate) fn on_scrollbar(self, x: f64, y: f64) -> bool {
+    pub fn on_scrollbar(self, x: f64, y: f64) -> bool {
         let left = f64::from(self.scrollbar_x);
         let top = f64::from(self.rect.y);
         self.max_offset() > 0.0
@@ -76,7 +115,7 @@ impl ScrollArea {
             && y < top + f64::from(self.rect.height)
     }
 
-    pub(crate) fn dragged(self, y: f64, dy: f64) -> f64 {
+    fn dragged(self, y: f64, dy: f64) -> f64 {
         let top = f64::from(self.rect.y);
         let max = self.max_offset();
         if y < top {
@@ -110,7 +149,7 @@ impl ScrollArea {
         self.clamp(offset)
     }
 
-    pub(crate) fn revealed_widget(self, top: i32, bottom: i32, keyboard: bool) -> f64 {
+    fn revealed_widget(self, top: i32, bottom: i32, keyboard: bool) -> f64 {
         let shift = libm::floor(self.stored) as i64;
         let area_top = i64::from(self.rect.y);
         let area_bottom = area_top + i64::from(self.rect.height);
@@ -135,4 +174,11 @@ impl ScrollArea {
             .max(MIN_THUMB_HEIGHT)
             .min((height - 8).max(MIN_THUMB_HEIGHT))
     }
+}
+
+#[non_exhaustive]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Scrollbar {
+    pub track: GuiRect,
+    pub thumb: GuiRect,
 }

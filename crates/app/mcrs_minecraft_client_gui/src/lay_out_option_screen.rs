@@ -2,8 +2,9 @@ use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
 use bevy::time::Real;
 use mcrs_minecraft_client_options::ClientOptions;
-use mcrs_minecraft_client_widget::{GuiInput, WidgetEvent};
+use mcrs_minecraft_client_widget::GuiInput;
 use mcrs_minecraft_gui_geometry::GuiExtent;
+use mcrs_minecraft_widget_kernel::WidgetEvent;
 
 use crate::max_gui_scale::max_gui_scale;
 use crate::option_screen::{OptionLayout, OptionScreen};

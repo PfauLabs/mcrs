@@ -1,15 +1,16 @@
-use crate::cycle_button::CycleButton;
 use crate::icon_form::IconForm;
 use crate::overflow::Overflow;
-use crate::scroll_area::ScrollArea;
-use crate::scroll_panel::ScrollPanel;
-use crate::selection_list::SelectionList;
-use crate::slider::Slider;
-use crate::tab_bar::TabBar;
-use crate::widget_list::WidgetList;
 use mcrs_minecraft_edit_box::EditBox;
 use mcrs_minecraft_gui_geometry::GuiExtent;
 use mcrs_minecraft_gui_geometry::GuiRect;
+use mcrs_minecraft_widget_kernel::CycleButton;
+use mcrs_minecraft_widget_kernel::ScrollArea;
+use mcrs_minecraft_widget_kernel::ScrollMotion;
+use mcrs_minecraft_widget_kernel::ScrollPanel;
+use mcrs_minecraft_widget_kernel::SelectionList;
+use mcrs_minecraft_widget_kernel::Slider;
+use mcrs_minecraft_widget_kernel::TabBar;
+use mcrs_minecraft_widget_kernel::WidgetList;
 
 #[non_exhaustive]
 #[derive(Clone, Debug)]
@@ -63,7 +64,7 @@ impl WidgetKind {
         }
     }
 
-    pub(crate) fn scroll(&mut self, rect: GuiRect, motion: impl FnOnce(ScrollArea) -> f64) {
+    pub(crate) fn scroll(&mut self, rect: GuiRect, motion: ScrollMotion) {
         match self {
             Self::SelectionList(list) => list.scroll(rect, motion),
             Self::WidgetList(list) => list.scroll(rect, motion),

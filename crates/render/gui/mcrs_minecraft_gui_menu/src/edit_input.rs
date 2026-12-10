@@ -2,8 +2,8 @@ use bevy::clipboard::{Clipboard, ClipboardRead};
 use bevy::prelude::KeyCode;
 
 use mcrs_minecraft_chat_client::{Key, TabDirection};
-use mcrs_minecraft_client_widget::KeyModifiers;
 use mcrs_minecraft_edit_box::Edit;
+use mcrs_minecraft_widget_kernel::KeyModifiers;
 
 pub fn screen_key(code: KeyCode, modifiers: KeyModifiers) -> Option<Key> {
     let (step, anchor) = (modifiers.step(), modifiers.anchor());

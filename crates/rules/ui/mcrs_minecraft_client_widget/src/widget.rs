@@ -1,17 +1,18 @@
 use alloc::string::String;
 
-use crate::caption_layout::{self, CaptionLayout, INACTIVE_CAPTION, WHITE};
 use crate::icon_form::IconForm;
-use crate::list_frame::ListFrame;
 use crate::overflow::Overflow;
-use crate::saturate;
-use crate::scrollbar::Scrollbar;
-use crate::widget_id::WidgetId;
 use crate::widget_kind::WidgetKind;
 use crate::widget_value::WidgetValue;
 use mcrs_minecraft_gui_geometry::GuiPoint;
 use mcrs_minecraft_gui_geometry::GuiRect;
 use mcrs_minecraft_gui_geometry::{BUTTON_LABEL_MARGIN, LINE_HEIGHT};
+use mcrs_minecraft_widget_kernel::CaptionLayout;
+use mcrs_minecraft_widget_kernel::ListFrame;
+use mcrs_minecraft_widget_kernel::ScrollArea;
+use mcrs_minecraft_widget_kernel::Scrollbar;
+use mcrs_minecraft_widget_kernel::WidgetId;
+use mcrs_minecraft_widget_kernel::saturate;
 
 const SECTION_LABEL_TEXT_TOP: i32 = 4;
 
@@ -97,9 +98,9 @@ impl Widget {
     pub fn caption_color(&self) -> u32 {
         let greys = !matches!(self.kind, WidgetKind::Checkbox { .. }) && !self.kind.is_text();
         if greys && !self.active {
-            INACTIVE_CAPTION
+            CaptionLayout::INACTIVE
         } else {
-            WHITE
+            CaptionLayout::WHITE
         }
     }
 
@@ -110,7 +111,7 @@ impl Widget {
             WidgetKind::Button | WidgetKind::CycleButton(_) | WidgetKind::Slider(_) => {
                 let area = self.label_area(0);
                 let centre = area.x.saturating_add(area.width / 2);
-                Some(caption_layout::label(area, centre, text_width, now_ms))
+                Some(CaptionLayout::label(area, centre, text_width, now_ms))
             }
             WidgetKind::IconButton {
                 form: IconForm::IconOnly,
@@ -126,19 +127,15 @@ impl Widget {
             | WidgetKind::EditBox(_) => None,
             WidgetKind::SectionLabel => {
                 let left = i64::from(rect.x) + (i64::from(rect.width) - i64::from(text_width)) / 2;
-                Some(CaptionLayout {
-                    origin: GuiPoint::new(
-                        saturate::saturate(left),
-                        rect.y.saturating_add(SECTION_LABEL_TEXT_TOP),
-                    ),
-                    clip: None,
-                    scrolls: false,
-                })
+                Some(CaptionLayout::unclipped(GuiPoint::new(
+                    saturate(left),
+                    rect.y.saturating_add(SECTION_LABEL_TEXT_TOP),
+                )))
             }
             WidgetKind::IconButton { icon, .. } => {
                 let area = self.label_area(icon.width.saturating_add(BUTTON_LABEL_MARGIN));
                 let centre = rect.x.saturating_add(rect.width / 2);
-                Some(caption_layout::label(area, centre, text_width, now_ms))
+                Some(CaptionLayout::label(area, centre, text_width, now_ms))
             }
             WidgetKind::Text {
                 max_width,
@@ -146,7 +143,7 @@ impl Widget {
             } => {
                 let limit = max_width.unwrap_or(rect.width);
                 if overflow == Overflow::Scroll && text_width > limit {
-                    return Some(caption_layout::scrolled(
+                    return Some(CaptionLayout::scrolled(
                         self.label_area(0),
                         text_width,
                         now_ms,
@@ -155,11 +152,7 @@ impl Widget {
                 let top = rect
                     .y
                     .saturating_add(rect.height.saturating_sub(LINE_HEIGHT) / 2);
-                Some(CaptionLayout {
-                    origin: GuiPoint::new(rect.x, top),
-                    clip: None,
-                    scrolls: false,
-                })
+                Some(CaptionLayout::unclipped(GuiPoint::new(rect.x, top)))
             }
         }
     }
@@ -185,10 +178,7 @@ impl Widget {
             }
             IconForm::IconAfterText => right,
         };
-        Some(GuiPoint::new(
-            saturate::saturate(left),
-            saturate::saturate(top),
-        ))
+        Some(GuiPoint::new(saturate(left), saturate(top)))
     }
 
     #[must_use]
@@ -203,14 +193,12 @@ impl Widget {
             i64::from(rect.x)
         };
         let y = i64::from(rect.y) + i64::from(LINE_HEIGHT) * i64::from(line);
-        Some(GuiPoint::new(saturate::saturate(x), saturate::saturate(y)))
+        Some(GuiPoint::new(saturate(x), saturate(y)))
     }
 
     #[must_use]
     pub fn scroll_offset(&self) -> Option<f64> {
-        self.kind
-            .scroll_area(self.rect)
-            .map(super::scroll_area::ScrollArea::offset)
+        self.kind.scroll_area(self.rect).map(ScrollArea::offset)
     }
 
     #[must_use]

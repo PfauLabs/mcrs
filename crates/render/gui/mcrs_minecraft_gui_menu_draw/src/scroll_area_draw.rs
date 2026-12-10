@@ -1,5 +1,6 @@
 use bevy::math::{IRect, IVec2};
-use mcrs_minecraft_client_widget::{SelectionList, Widget, WidgetKind, WidgetPlacement};
+use mcrs_minecraft_client_widget::{Widget, WidgetKind, WidgetPlacement};
+use mcrs_minecraft_widget_kernel::SelectionList;
 
 use crate::leaf_draw::draw_leaf;
 use mcrs_minecraft_font::Font;
@@ -207,11 +208,13 @@ mod tests {
     mod jar {
 
         use mcrs_minecraft_client_widget::{
-            AreaSlot, GuiInput, PointerButton, PointerPress, WidgetId, WidgetList, Widgets,
+            AreaSlot, GuiInput, PointerButton, PointerPress, Widgets,
         };
 
-        use mcrs_minecraft_client_widget::KeyModifiers;
+        use mcrs_minecraft_widget_kernel::{WidgetId, WidgetList};
+
         use mcrs_minecraft_gui_geometry::{GuiExtent, GuiPoint, GuiRect};
+        use mcrs_minecraft_widget_kernel::KeyModifiers;
 
         use super::*;
         use crate::menu_draw::draw_menu;

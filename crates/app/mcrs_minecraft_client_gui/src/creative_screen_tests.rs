@@ -8,7 +8,6 @@ use bevy::prelude::*;
 use mcrs_minecraft_client_options::ClientOptions;
 use mcrs_minecraft_client_player::PermissionLevel;
 use mcrs_minecraft_client_session::Player;
-use mcrs_minecraft_client_widget::KeyModifiers;
 use mcrs_minecraft_creative_content::OperatorCondition;
 use mcrs_minecraft_creative_content::SearchQuery;
 use mcrs_minecraft_creative_report::CreativeReport;
@@ -33,6 +32,7 @@ use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_minecraft_resource::rl;
 use mcrs_minecraft_resource_set::resource_set::ResourceSet;
+use mcrs_minecraft_widget_kernel::KeyModifiers;
 
 use crate::creative_screen_plugin::CreativeScreenPlugin;
 use crate::creative_screen_state::CreativeScreenState;

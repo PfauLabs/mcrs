@@ -17,7 +17,7 @@ pub struct ListFrame {
 }
 
 impl ListFrame {
-    pub(crate) fn new(area: GuiRect, shift: i32) -> Self {
+    pub fn new(area: GuiRect, shift: i32) -> Self {
         let right = i64::from(area.x) + i64::from(area.width);
         let bottom = i64::from(area.y) + i64::from(area.height);
         Self {

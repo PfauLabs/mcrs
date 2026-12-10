@@ -1,7 +1,7 @@
 use bevy::prelude::*;
 use bevy::window::{CursorOptions, PrimaryWindow};
-use mcrs_minecraft_client_widget::WidgetEvent;
 use mcrs_minecraft_network::client::LeaveRequest;
+use mcrs_minecraft_widget_kernel::WidgetEvent;
 
 use crate::options_screen::OptionsScreen;
 use crate::pause_screen::{self, PauseScreen};

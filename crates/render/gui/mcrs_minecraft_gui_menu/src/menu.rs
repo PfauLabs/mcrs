@@ -1,6 +1,7 @@
 use bevy::math::IVec2;
 use bevy::prelude::Component;
-use mcrs_minecraft_client_widget::{WidgetId, Widgets};
+use mcrs_minecraft_client_widget::Widgets;
+use mcrs_minecraft_widget_kernel::WidgetId;
 
 use mcrs_minecraft_font::Span;
 use mcrs_minecraft_gui_atlas::GuiSpriteId;

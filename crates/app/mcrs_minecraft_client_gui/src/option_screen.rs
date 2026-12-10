@@ -1,8 +1,9 @@
 use bevy::prelude::*;
 use mcrs_minecraft_client_options::ClientOptions;
-use mcrs_minecraft_client_widget::KeyModifiers;
-use mcrs_minecraft_client_widget::{GuiInput, Widget, WidgetId};
+use mcrs_minecraft_client_widget::{GuiInput, Widget};
 use mcrs_minecraft_gui_geometry::GuiExtent;
+use mcrs_minecraft_widget_kernel::KeyModifiers;
+use mcrs_minecraft_widget_kernel::WidgetId;
 
 use mcrs_minecraft_font::{ClientLanguage, Font};
 use mcrs_minecraft_gui_menu::Menu;

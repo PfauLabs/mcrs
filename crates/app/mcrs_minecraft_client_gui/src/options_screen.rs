@@ -1,8 +1,6 @@
 use bevy::prelude::*;
 use mcrs_minecraft_client_options::{ClientOptions, FOV_RANGE};
-use mcrs_minecraft_client_widget::{
-    GuiInput, Overflow, Slider, Widget, WidgetId, WidgetKind, WidgetValue,
-};
+use mcrs_minecraft_client_widget::{GuiInput, Overflow, Widget, WidgetKind, WidgetValue};
 use mcrs_minecraft_gui_geometry::{
     Alignment, BUTTON_GAP, BUTTON_HEIGHT, BUTTON_WIDTH, DONE_BUTTON_WIDTH, GuiExtent,
 };
@@ -11,6 +9,7 @@ use mcrs_minecraft_gui_layout::{
 };
 use mcrs_minecraft_gui_screen::ScreenEntry;
 use mcrs_minecraft_gui_screen::WorldPause;
+use mcrs_minecraft_widget_kernel::{Slider, WidgetId};
 
 use crate::accessibility_settings_screen::AccessibilitySettingsScreen;
 use crate::controls_screen::ControlsScreen;

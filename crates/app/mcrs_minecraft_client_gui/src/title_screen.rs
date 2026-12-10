@@ -1,7 +1,8 @@
 use bevy::prelude::*;
-use mcrs_minecraft_client_widget::{IconForm, TooltipDelay, Widget, WidgetId, WidgetKind};
+use mcrs_minecraft_client_widget::{IconForm, TooltipDelay, Widget, WidgetKind};
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_gui_geometry::{BUTTON_HEIGHT, GuiExtent, GuiRect};
+use mcrs_minecraft_widget_kernel::WidgetId;
 
 use crate::title_screen_state::TitleScreenState;
 use mcrs_minecraft_font::{ClientLanguage, Font, Span};

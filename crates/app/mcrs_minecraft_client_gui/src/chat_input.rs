@@ -14,7 +14,6 @@ use mcrs_minecraft_chat_client::{
 };
 use mcrs_minecraft_chat_message::{Closed, HistoryChange};
 use mcrs_minecraft_client_widget::DOUBLE_CLICK_MS;
-use mcrs_minecraft_client_widget::KeyModifiers;
 use mcrs_minecraft_command::Source;
 use mcrs_minecraft_edit_box::{Anchor, Edit};
 use mcrs_minecraft_gui_geometry::GuiPoint;
@@ -27,6 +26,7 @@ use mcrs_minecraft_gui_screen::ScreenStack;
 use mcrs_minecraft_gui_screen::despawn_without_entry;
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_registries::Named;
+use mcrs_minecraft_widget_kernel::KeyModifiers;
 
 use crate::chat_suggestions;
 use crate::chat_view::{self, ChatFocus};

@@ -1,8 +1,9 @@
 use bevy::prelude::*;
-use mcrs_minecraft_client_widget::{GuiInput, Widget, WidgetId, WidgetKind};
+use mcrs_minecraft_client_widget::{GuiInput, Widget, WidgetKind};
 use mcrs_minecraft_gui_geometry::{BUTTON_HEIGHT, DONE_BUTTON_WIDTH, GuiExtent, GuiRect};
 use mcrs_minecraft_gui_screen::ScreenEntry;
 use mcrs_minecraft_gui_screen::WorldPause;
+use mcrs_minecraft_widget_kernel::WidgetId;
 
 use crate::mouse_settings_screen::MouseSettingsScreen;
 use crate::option_screen::{OptionLayout, OptionScreen};

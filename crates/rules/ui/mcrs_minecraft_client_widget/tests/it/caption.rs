@@ -1,7 +1,6 @@
-use mcrs_minecraft_client_widget::{
-    IconForm, Overflow, WidgetKind, checkbox_height, checkbox_label_origin, checkbox_width,
-};
+use mcrs_minecraft_client_widget::{IconForm, Overflow, WidgetKind};
 use mcrs_minecraft_gui_geometry::{GuiExtent, GuiPoint, GuiRect};
+use mcrs_minecraft_widget_kernel::{checkbox_height, checkbox_label_origin, checkbox_width};
 
 use crate::screen::widget;
 

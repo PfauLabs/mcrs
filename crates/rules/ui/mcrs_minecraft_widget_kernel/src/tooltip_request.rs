@@ -42,7 +42,7 @@ impl TooltipRequest {
                     let near = (y - edge).abs().min(bounds_height) as f64;
                     let rows = bounds_height as f64;
                     let first = (bounds_height - 3) as f64;
-                    saturate::round(first + near / rows * (5.0 - first))
+                    round(first + near / rows * (5.0 - first))
                 };
                 if top + 2 * bounds_height + height + 6 <= screen_height - 5 {
                     (x, y + offset(top))
@@ -64,4 +64,8 @@ impl TooltipRequest {
         };
         GuiPoint::new(saturate::saturate(x), saturate::saturate(y))
     }
+}
+
+fn round(value: f64) -> i64 {
+    libm::floor(value + 0.5) as i64
 }

@@ -1,8 +1,8 @@
 use mcrs_minecraft_client_widget::{
-    AreaSlot, GuiInput, PointerButton, ScrollPanel, SelectionList, Widget, WidgetEvent, WidgetId,
-    WidgetKind, WidgetList, WidgetPushError, Widgets,
+    AreaSlot, GuiInput, PointerButton, Widget, WidgetKind, WidgetPushError, Widgets,
 };
 use mcrs_minecraft_gui_geometry::{GuiPoint, GuiRect};
+use mcrs_minecraft_widget_kernel::{ScrollPanel, SelectionList, WidgetEvent, WidgetId, WidgetList};
 
 use crate::screen::{AWAY, button, mono, press, screen_of, screen_with_input, widget};
 

@@ -1,4 +1,4 @@
-use crate::scroll_area::{SCROLLBAR_WIDTH, ScrollArea};
+use crate::scroll_area::{SCROLLBAR_WIDTH, ScrollArea, ScrollMotion};
 use mcrs_minecraft_gui_geometry::GuiRect;
 
 const WHEEL_STEP: i32 = 10;
@@ -23,7 +23,7 @@ impl ScrollPanel {
         self.content_height
     }
 
-    pub(crate) fn scroll_area(&self, area: GuiRect) -> ScrollArea {
+    pub fn scroll_area(&self, area: GuiRect) -> ScrollArea {
         ScrollArea {
             rect: area,
             content_height: self.content_height,
@@ -36,7 +36,7 @@ impl ScrollPanel {
         }
     }
 
-    pub(crate) fn scroll(&mut self, area: GuiRect, motion: impl FnOnce(ScrollArea) -> f64) {
-        self.offset = motion(self.scroll_area(area));
+    pub fn scroll(&mut self, area: GuiRect, motion: ScrollMotion) {
+        self.offset = self.scroll_area(area).moved(motion);
     }
 }

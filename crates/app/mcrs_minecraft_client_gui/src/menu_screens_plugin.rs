@@ -215,7 +215,7 @@ mod tests {
         use time::UtcOffset;
 
         use mcrs_minecraft_client_session::Player;
-        use mcrs_minecraft_client_widget::WidgetId;
+        use mcrs_minecraft_widget_kernel::WidgetId;
 
         use super::super::*;
         use crate::accessibility_settings_screen::{self, accessibility_settings_screen};

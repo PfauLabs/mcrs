@@ -1,0 +1,17 @@
+[package]
+name = "mcrs_minecraft_widget_kernel"
+description = "The kernels of the client GUI widgets without rendering: sliders, tabs, lists, scrolling, captions, tooltip placement and key modifiers"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+test = false
+doctest = false
+
+[dependencies]
+libm.workspace = true
+mcrs_minecraft_edit_box.workspace = true
+mcrs_minecraft_gui_geometry.workspace = true
+
+[lints]
+workspace = true

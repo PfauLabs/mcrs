@@ -364,6 +364,7 @@ mcrs_minecraft_client_local_server = { path = "crates/app/client/mcrs_minecraft_
 mcrs_minecraft_client_options_file = { path = "crates/app/client/mcrs_minecraft_client_options_file" }
 mcrs_minecraft_client_options = { path = "crates/rules/ui/mcrs_minecraft_client_options" }
 mcrs_minecraft_client_widget = { path = "crates/rules/ui/mcrs_minecraft_client_widget" }
+mcrs_minecraft_widget_kernel = { path = "crates/rules/ui/mcrs_minecraft_widget_kernel" }
 mcrs_minecraft_edit_box = { path = "crates/rules/ui/mcrs_minecraft_edit_box" }
 mcrs_minecraft_gui_geometry = { path = "crates/rules/ui/mcrs_minecraft_gui_geometry" }
 mcrs_minecraft_gui_layout = { path = "crates/rules/ui/mcrs_minecraft_gui_layout" }

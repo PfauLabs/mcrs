@@ -1,8 +1,7 @@
 use bevy::math::{IRect, IVec2, Vec2};
-use mcrs_minecraft_client_widget::{
-    ButtonSprite, Overflow, Widget, WidgetKind, WidgetSprite, checkbox_label_origin,
-};
+use mcrs_minecraft_client_widget::{ButtonSprite, Overflow, Widget, WidgetKind, WidgetSprite};
 use mcrs_minecraft_gui_geometry::{CHECKBOX_SIZE, GuiRect, LINE_HEIGHT};
+use mcrs_minecraft_widget_kernel::checkbox_label_origin;
 
 use crate::edit_box_draw::draw_edit_box;
 use crate::tab_bar_draw::draw_tab_bar;

@@ -1,11 +1,11 @@
-use mcrs_minecraft_client_widget::{GuiKey, KeyModifiers};
-use mcrs_minecraft_client_widget::{
-    PointerButton, PointerPress, WidgetEvent, WidgetId, WidgetKind, Widgets,
-};
+use mcrs_minecraft_client_widget::GuiKey;
+use mcrs_minecraft_client_widget::{PointerButton, PointerPress, WidgetKind, Widgets};
 use mcrs_minecraft_edit_box::{
     Anchor, Edit, EditBox, EditBoxFrame, EditBoxLook, EditBoxPart, EditBoxRun, LengthUnit, Step,
 };
 use mcrs_minecraft_gui_geometry::{GuiPoint, GuiRect};
+use mcrs_minecraft_widget_kernel::KeyModifiers;
+use mcrs_minecraft_widget_kernel::{WidgetEvent, WidgetId};
 
 use crate::screen::{button, key, mono, press, screen_of, widget};
 

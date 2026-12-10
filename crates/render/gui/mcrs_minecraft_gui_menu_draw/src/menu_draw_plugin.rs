@@ -30,7 +30,7 @@ mod tests {
     use std::time::Duration;
 
     use bevy::time::Real;
-    use mcrs_minecraft_client_widget::{GuiInput, Widget, WidgetId, WidgetKind, Widgets};
+    use mcrs_minecraft_client_widget::{GuiInput, Widget, WidgetKind, Widgets};
     use mcrs_minecraft_edit_box::EditBox;
     use mcrs_minecraft_gui_geometry::{GuiPoint, GuiRect};
     use mcrs_minecraft_gui_primitives::gui_test_assets::{ATLAS, GUI, corpus_font};
@@ -40,6 +40,7 @@ mod tests {
     use mcrs_minecraft_gui_screen::GuiScreenPlugin;
     use mcrs_minecraft_gui_screen::ScreenEntry;
     use mcrs_minecraft_gui_screen::ScreenReplace;
+    use mcrs_minecraft_widget_kernel::WidgetId;
 
     use super::*;
 

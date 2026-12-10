@@ -1,6 +1,6 @@
 use bevy::input::keyboard::KeyboardInput;
-use mcrs_minecraft_client_widget::KeyModifiers;
 use mcrs_minecraft_edit_box::Anchor;
+use mcrs_minecraft_widget_kernel::KeyModifiers;
 
 #[derive(Clone, Debug)]
 pub enum SearchInput {

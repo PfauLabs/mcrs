@@ -1,9 +1,10 @@
-use mcrs_minecraft_client_widget::{GuiKey, KeyModifiers};
+use mcrs_minecraft_client_widget::GuiKey;
 use mcrs_minecraft_client_widget::{
-    PointerButton, PointerPress, PointerShape, Slider, WidgetEvent, WidgetId, WidgetKind,
-    WidgetSprite, Widgets,
+    PointerButton, PointerPress, PointerShape, WidgetKind, WidgetSprite, Widgets,
 };
 use mcrs_minecraft_gui_geometry::{GuiPoint, GuiRect};
+use mcrs_minecraft_widget_kernel::KeyModifiers;
+use mcrs_minecraft_widget_kernel::{Slider, WidgetEvent, WidgetId};
 
 use crate::screen::{button, mono, screen_of, widget};
 

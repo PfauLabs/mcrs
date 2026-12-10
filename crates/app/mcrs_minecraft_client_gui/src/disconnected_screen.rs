@@ -1,9 +1,10 @@
 use bevy::prelude::Component;
-use mcrs_minecraft_client_widget::{Overflow, Widget, WidgetId, WidgetKind};
+use mcrs_minecraft_client_widget::{Overflow, Widget, WidgetKind};
 use mcrs_minecraft_gui_geometry::{Alignment, BUTTON_HEIGHT, GuiExtent, GuiRect};
 use mcrs_minecraft_gui_layout::{
     Child, LayoutCell, Padding, Stack, text_line_extent, text_lines_extent,
 };
+use mcrs_minecraft_widget_kernel::WidgetId;
 
 use mcrs_minecraft_font::{ClientLanguage, Wrap, wrap};
 use mcrs_minecraft_font::{Font, Span};

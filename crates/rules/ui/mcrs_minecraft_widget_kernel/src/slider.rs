@@ -1,7 +1,7 @@
 use libm::floor;
 
+use crate::key_modifiers::KeyModifiers;
 use crate::saturate;
-use crate::widget_event::WidgetEvent;
 use crate::widget_id::WidgetId;
 use mcrs_minecraft_gui_geometry::GuiRect;
 use mcrs_minecraft_gui_geometry::SLIDER_HANDLE_WIDTH;
@@ -24,12 +24,26 @@ enum Scale {
     List { count: usize },
 }
 
-pub(crate) enum SliderStep {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SliderStep {
     Down,
     Up,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum SliderInput {
+    Pointer { x: f64, now_ms: u64 },
+    Step { step: SliderStep, now_ms: u64 },
+    Release,
+    Tick { now_ms: u64 },
+}
+
 impl Slider {
+    fn position_at(bounds: GuiRect, x: f64) -> f64 {
+        let half_handle = f64::from(SLIDER_HANDLE_WIDTH / 2);
+        (x - (f64::from(bounds.x) + half_handle)) / travel(bounds)
+    }
+
     #[must_use]
     pub fn continuous(position: f64) -> Self {
         Self::at(Scale::Continuous, position)
@@ -82,11 +96,7 @@ impl Slider {
         }
     }
 
-    pub(crate) const fn is_deferred(&self) -> bool {
-        self.deferred
-    }
-
-    pub(crate) fn handle(&self, bounds: GuiRect) -> GuiRect {
+    pub fn handle(&self, bounds: GuiRect) -> GuiRect {
         let travel = i64::from(bounds.width) - i64::from(SLIDER_HANDLE_WIDTH);
         let offset = (self.position * travel as f64) as i64;
         GuiRect::new(
@@ -97,12 +107,7 @@ impl Slider {
         )
     }
 
-    pub(crate) fn move_to(
-        &mut self,
-        widget: WidgetId,
-        position: f64,
-        now_ms: u64,
-    ) -> Option<WidgetEvent> {
+    fn move_to(&mut self, widget: WidgetId, position: f64, now_ms: u64) -> Option<WidgetEvent> {
         let position = clamp_unit(position);
         if position == self.position {
             return None;
@@ -116,7 +121,7 @@ impl Slider {
         }
     }
 
-    pub(crate) fn step(
+    fn step(
         &mut self,
         widget: WidgetId,
         step: SliderStep,
@@ -136,17 +141,40 @@ impl Slider {
         self.move_to(widget, target, now_ms)
     }
 
-    pub(crate) fn adopt(&mut self, built: &Self) {
+    pub fn apply(
+        &mut self,
+        widget: WidgetId,
+        bounds: GuiRect,
+        input: SliderInput,
+    ) -> Option<WidgetEvent> {
+        match input {
+            SliderInput::Pointer { x, now_ms } => {
+                self.move_to(widget, Self::position_at(bounds, x), now_ms)
+            }
+            SliderInput::Step { step, now_ms } => self.step(widget, step, bounds, now_ms),
+            SliderInput::Release => {
+                if !self.deferred {
+                    self.snap();
+                }
+                None
+            }
+            SliderInput::Tick { now_ms } => self
+                .apply_due(now_ms)
+                .then_some(WidgetEvent::ValueChanged { widget }),
+        }
+    }
+
+    pub fn adopt(&mut self, built: &Self) {
         if self.scale == built.scale && self.last_change_ms.is_none() {
             self.position = built.position;
         }
     }
 
-    pub(crate) fn snap(&mut self) {
+    fn snap(&mut self) {
         self.position = clamp_unit(self.scale.position_of(self.option_value()));
     }
 
-    pub(crate) fn apply_due(&mut self, now_ms: u64) -> bool {
+    fn apply_due(&mut self, now_ms: u64) -> bool {
         let Some(changed) = self.last_change_ms else {
             return false;
         };
@@ -202,11 +230,6 @@ impl Scale {
     }
 }
 
-pub(crate) fn position_at(bounds: GuiRect, x: f64) -> f64 {
-    let half_handle = f64::from(SLIDER_HANDLE_WIDTH / 2);
-    (x - (f64::from(bounds.x) + half_handle)) / travel(bounds)
-}
-
 fn travel(bounds: GuiRect) -> f64 {
     f64::from(bounds.width) - f64::from(SLIDER_HANDLE_WIDTH)
 }
@@ -217,4 +240,34 @@ fn clamp_unit(position: f64) -> f64 {
     } else {
         position.min(1.0)
     }
+}
+
+#[non_exhaustive]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WidgetEvent {
+    Activated {
+        widget: WidgetId,
+        modifiers: KeyModifiers,
+    },
+    ValueChanged {
+        widget: WidgetId,
+    },
+    ValuePending {
+        widget: WidgetId,
+    },
+    FocusChanged {
+        focused: Option<WidgetId>,
+    },
+    SelectionChanged {
+        widget: WidgetId,
+        row: Option<usize>,
+    },
+    RowActivated {
+        widget: WidgetId,
+        row: usize,
+    },
+    TabChanged {
+        widget: WidgetId,
+        tab: usize,
+    },
 }

@@ -325,8 +325,8 @@ mod tests {
     mod jar {
         use bevy::window::CursorGrabMode;
         use mcrs_minecraft_client_session::Player;
-        use mcrs_minecraft_client_widget::WidgetId;
         use mcrs_minecraft_gui_geometry::GuiRect;
+        use mcrs_minecraft_widget_kernel::WidgetId;
 
         use super::super::*;
         use crate::disconnected_screen::{self, disconnected_screen};

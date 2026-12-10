@@ -1,6 +1,6 @@
 use bevy::prelude::*;
-use mcrs_minecraft_client_widget::WidgetEvent;
 use mcrs_minecraft_gui_menu::{MenuEvent, MenuEventKind};
+use mcrs_minecraft_widget_kernel::WidgetEvent;
 
 use crate::world_list_error_screen::{self, WorldListErrorScreen};
 

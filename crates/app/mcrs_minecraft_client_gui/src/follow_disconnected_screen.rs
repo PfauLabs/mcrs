@@ -1,5 +1,5 @@
 use bevy::prelude::*;
-use mcrs_minecraft_client_widget::WidgetEvent;
+use mcrs_minecraft_widget_kernel::WidgetEvent;
 
 use crate::disconnected_screen::{self, DisconnectedScreen};
 use mcrs_minecraft_gui_menu::MenuEvent;

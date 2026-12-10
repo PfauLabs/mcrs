@@ -1,14 +1,13 @@
 use bevy::prelude::{Commands, Component};
 use mcrs_minecraft_client_local_world::{ReadWorldList, WorldList};
-use mcrs_minecraft_client_widget::{
-    Overflow, SelectionList, Widget, WidgetId, WidgetKind, WidgetValue, Widgets,
-};
+use mcrs_minecraft_client_widget::{Overflow, Widget, WidgetKind, WidgetValue, Widgets};
 use mcrs_minecraft_edit_box::EditBox;
 use mcrs_minecraft_gui_geometry::{Alignment, GuiExtent, GuiRect};
 use mcrs_minecraft_gui_layout::{
     Child, Grid, GridChild, HeaderContentFooter, LayoutCell, Padding, Stack, text_line_extent,
 };
 use mcrs_minecraft_save::WorldSummary;
+use mcrs_minecraft_widget_kernel::{SelectionList, WidgetId};
 
 use mcrs_minecraft_font::{ClientLanguage, Font, Span};
 use mcrs_minecraft_gui_menu::WidgetHint;
@@ -277,7 +276,10 @@ mod tests {
                 match widget.kind() {
                     WidgetKind::TabBar(bar) => {
                         placed.extend(bar.tabs().iter().enumerate().map(|(index, tab)| {
-                            (tab.label.clone(), bar.tab_rect(rect, index).unwrap())
+                            (
+                                tab.label.clone(),
+                                bar.tab_frame(rect, index, 0, 0).unwrap().bounds,
+                            )
                         }));
                     }
                     WidgetKind::Text { .. } => {

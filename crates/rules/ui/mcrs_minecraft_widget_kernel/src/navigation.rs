@@ -2,13 +2,13 @@ use mcrs_minecraft_gui_geometry::GuiExtent;
 use mcrs_minecraft_gui_geometry::GuiRect;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum TabDirection {
+pub enum TabDirection {
     Forward,
     Backward,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum ArrowDirection {
+pub enum ArrowDirection {
     Up,
     Down,
     Left,
@@ -16,11 +16,11 @@ pub(crate) enum ArrowDirection {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) struct TabKey {
-    pub(crate) group: i32,
-    pub(crate) owner: usize,
-    pub(crate) row: usize,
-    pub(crate) index: usize,
+pub struct TabKey {
+    pub group: i32,
+    pub owner: usize,
+    pub row: usize,
+    pub index: usize,
 }
 
 #[derive(Clone, Copy)]
@@ -66,7 +66,7 @@ impl From<GuiRect> for Bounds {
     }
 }
 
-pub(crate) fn tab_target(
+pub fn tab_target(
     stops: impl Iterator<Item = (TabKey, usize)> + Clone,
     current: Option<TabKey>,
     direction: TabDirection,
@@ -83,7 +83,7 @@ pub(crate) fn tab_target(
     target.map(|(_, index)| index)
 }
 
-pub(crate) fn arrow_target(
+pub fn arrow_target(
     candidates: impl Iterator<Item = (usize, GuiRect)> + Clone,
     from: Option<GuiRect>,
     screen: GuiExtent,

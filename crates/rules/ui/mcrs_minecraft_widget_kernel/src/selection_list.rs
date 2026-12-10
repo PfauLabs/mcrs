@@ -1,6 +1,6 @@
 use crate::list_frame;
 use crate::saturate;
-use crate::scroll_area::ScrollArea;
+use crate::scroll_area::{ScrollArea, ScrollMotion};
 use mcrs_minecraft_gui_geometry::GuiRect;
 
 const DEFAULT_ROW_WIDTH: i32 = 220;
@@ -61,7 +61,7 @@ impl SelectionList {
         ))
     }
 
-    pub(crate) fn scroll_area(&self, area: GuiRect) -> ScrollArea {
+    pub fn scroll_area(&self, area: GuiRect) -> ScrollArea {
         let rows = i64::try_from(self.rows).unwrap_or(i64::MAX);
         let rows_height = rows.saturating_mul(i64::from(self.row_height));
         list_frame::scroll_area(
@@ -73,11 +73,11 @@ impl SelectionList {
         )
     }
 
-    pub(crate) fn scroll(&mut self, area: GuiRect, motion: impl FnOnce(ScrollArea) -> f64) {
-        self.offset = motion(self.scroll_area(area));
+    pub fn scroll(&mut self, area: GuiRect, motion: ScrollMotion) {
+        self.offset = self.scroll_area(area).moved(motion);
     }
 
-    pub(crate) fn row_under(&self, area: GuiRect, x: f64, y: f64) -> Option<usize> {
+    pub fn row_under(&self, area: GuiRect, x: f64, y: f64) -> Option<usize> {
         if self.row_height <= 0 || !list_frame::in_rows(area, self.row_width, x, y) {
             return None;
         }
@@ -86,7 +86,7 @@ impl SelectionList {
         (row >= 0.0 && row < self.rows as f64).then_some(row as usize)
     }
 
-    pub(crate) fn insert_row(&mut self, area: GuiRect, index: usize) {
+    pub fn insert_row(&mut self, area: GuiRect, index: usize) {
         if index > self.rows {
             return;
         }
@@ -104,7 +104,7 @@ impl SelectionList {
         }
     }
 
-    pub(crate) fn remove_row(&mut self, area: GuiRect, index: usize) {
+    pub fn remove_row(&mut self, area: GuiRect, index: usize) {
         if index >= self.rows {
             return;
         }
@@ -125,13 +125,13 @@ impl SelectionList {
         self.offset = after.clamp(after.max_offset() - (before.max_offset() - before.offset()));
     }
 
-    pub(crate) fn set_rows(&mut self, area: GuiRect, rows: usize) {
+    pub fn set_rows(&mut self, area: GuiRect, rows: usize) {
         self.rows = rows;
         self.selected = None;
         self.offset = self.scroll_area(area).offset();
     }
 
-    pub(crate) fn select(&mut self, area: GuiRect, row: Option<usize>, keyboard: bool) -> bool {
+    pub fn select(&mut self, area: GuiRect, row: Option<usize>, keyboard: bool) -> bool {
         let changed = self.selected != row;
         self.selected = row;
         if let Some(row) = row {
@@ -140,7 +140,7 @@ impl SelectionList {
         changed
     }
 
-    pub(crate) fn reveal_selected(&mut self, area: GuiRect, keyboard: bool) {
+    pub fn reveal_selected(&mut self, area: GuiRect, keyboard: bool) {
         if let Some(row) = self.selected {
             self.reveal(area, row, keyboard);
         }

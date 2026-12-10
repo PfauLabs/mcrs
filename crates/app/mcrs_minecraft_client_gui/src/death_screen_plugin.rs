@@ -2,7 +2,6 @@ use bevy::prelude::*;
 use bevy::window::{CursorOptions, PrimaryWindow};
 use mcrs_minecraft_client_player::RespawnScreen;
 use mcrs_minecraft_client_session::Player;
-use mcrs_minecraft_client_widget::WidgetEvent;
 use mcrs_minecraft_client_world::player_killed::PlayerKilled;
 use mcrs_minecraft_client_world::request_respawn::RequestRespawn;
 use mcrs_minecraft_damage::Vitals;
@@ -12,6 +11,7 @@ use mcrs_minecraft_gui_screen::close_top_screen;
 use mcrs_minecraft_gui_screen::despawn_without_entry;
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_network::client::LeaveRequest;
+use mcrs_minecraft_widget_kernel::WidgetEvent;
 
 use crate::death_screen::{self, DeathScreen};
 use mcrs_minecraft_gui_menu::Menu;

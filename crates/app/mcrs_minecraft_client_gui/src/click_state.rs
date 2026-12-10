@@ -11,7 +11,6 @@ use bevy::math::DVec2;
 use bevy::prelude::*;
 use bevy::window::{CursorOptions, PrimaryWindow};
 use mcrs_minecraft_client_session::Player;
-use mcrs_minecraft_client_widget::KeyModifiers;
 use mcrs_minecraft_container_click::{Clicked, Gesture};
 use mcrs_minecraft_container_gesture::{
     DragPreview, GestureClick, GestureFrame, MenuGesture, Modifiers, PointerMotion,
@@ -25,6 +24,7 @@ use mcrs_minecraft_inventory_menu::MenuLayout;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_menu_geometry::MenuGeometry;
 use mcrs_minecraft_player_holders::PlayerHolders;
+use mcrs_minecraft_widget_kernel::KeyModifiers;
 
 use crate::gesture_input::{self, GestureInput, MenuStacksView};
 use crate::hover::Hover;

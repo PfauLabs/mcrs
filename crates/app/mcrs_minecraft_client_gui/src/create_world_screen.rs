@@ -3,8 +3,7 @@ use std::time::Duration;
 
 use bevy::prelude::{Commands, Component, Resource, children};
 use mcrs_minecraft_client_widget::{
-    CycleButton, GuiInput, Overflow, Tab, TabBar, TooltipDelay, Widget, WidgetEvent, WidgetId,
-    WidgetKind, WidgetValue, Widgets,
+    GuiInput, Overflow, TooltipDelay, Widget, WidgetKind, WidgetValue, Widgets,
 };
 use mcrs_minecraft_edit_box::{EditBox, EditBoxHint, LengthUnit};
 use mcrs_minecraft_gui_geometry::{Alignment, GuiExtent, GuiRect};
@@ -13,6 +12,7 @@ use mcrs_minecraft_gui_layout::{
 };
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_save::{NewWorld, NewWorldMode};
+use mcrs_minecraft_widget_kernel::{CycleButton, Tab, TabBar, WidgetEvent, WidgetId};
 
 use mcrs_minecraft_font::{ClientLanguage, Font, Span};
 use mcrs_minecraft_gui_menu::option_caption;
