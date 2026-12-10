@@ -1,17 +1,13 @@
-use crate::click_mode::ClickMode;
 use crate::closed::Closed;
 use crate::command_input::{CommandInput, Context, Highlight, Hint, MenuKey, Request, RequestIds};
 use crate::entries::Tooltip;
 use crate::history::{History, Recall};
 use crate::history_change::HistoryChange;
-use crate::input_style::InputStyle;
 use crate::key::Key;
 use crate::max_input::MAX_INPUT;
 use crate::normalize::normalize;
-use crate::outcome::Outcome;
 use crate::outgoing::Outgoing;
 use crate::signing::Signing;
-use crate::style_click::StyleClick;
 use mcrs_command_syntax::Span;
 use mcrs_minecraft_command_argument_vanilla::VanillaLookup;
 use mcrs_minecraft_edit_box::{
@@ -19,7 +15,7 @@ use mcrs_minecraft_edit_box::{
 };
 use mcrs_minecraft_gui_geometry::GuiRect;
 use mcrs_minecraft_protocol_field::CommandSuggestion;
-use mcrs_minecraft_text::{ClickEvent, TextTypes};
+use mcrs_minecraft_text::{ClickEvent, ItemHover, TextTypes};
 use mcrs_minecraft_wire::utf16_len;
 use std::ops::Range;
 
@@ -415,3 +411,49 @@ impl ChatScreen {
         })
     }
 }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ClickMode {
+    Plain,
+    Shift,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum InputStyle {
+    #[default]
+    Plain,
+    Draft,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Outcome {
+    Ignored,
+    Handled,
+    Closed(Closed),
+    Page(isize),
+    Copy(String),
+}
+
+#[derive(Debug, PartialEq)]
+pub struct StyleClick<'a, I: TextTypes = ItemHover> {
+    pub insertion: Option<&'a str>,
+    pub event: Option<&'a ClickEvent<I>>,
+}
+
+impl<I: TextTypes> Default for StyleClick<'_, I> {
+    fn default() -> Self {
+        Self {
+            insertion: None,
+            event: None,
+        }
+    }
+}
+
+impl<I: TextTypes> Clone for StyleClick<'_, I> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<I: TextTypes> Copy for StyleClick<'_, I> {}
