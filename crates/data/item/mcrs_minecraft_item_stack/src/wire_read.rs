@@ -59,7 +59,6 @@ use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_component::LodestoneTracker;
 use mcrs_minecraft_item_component::Lore;
 use mcrs_minecraft_item_component::MapId;
-use mcrs_minecraft_item_component::MaxStackSize;
 use mcrs_minecraft_item_component::MobEffectId;
 use mcrs_minecraft_item_component::ModifierDisplay;
 use mcrs_minecraft_item_component::OminousBottleAmplifier;
@@ -262,7 +261,6 @@ fn read_flat_value<L: NameLookup>(
 ) -> Result<Builtin, WireError> {
     let component = reader.component;
     Ok(match component {
-        BuiltinKey::MaxStackSize => Builtin::MaxStackSize(MaxStackSize(reader.var_int(input)?)),
         BuiltinKey::RepairCost => Builtin::RepairCost(RepairCost(reader.var_int(input)?)),
         BuiltinKey::MapId => Builtin::MapId(MapId(reader.var_int(input)?)),
         BuiltinKey::MapDecorations => reader.saved_form_as_nbt(input)?,

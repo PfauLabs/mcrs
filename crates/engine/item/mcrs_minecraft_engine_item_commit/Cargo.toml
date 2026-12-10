@@ -22,6 +22,6 @@ mcrs_minecraft_item_component = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_item_stack.workspace = true
 
 [dev-dependencies]
+mcrs_minecraft_item_stack_fixtures.workspace = true
 mcrs_minecraft_item_table = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_text.workspace = true
 mcrs_test_alloc.workspace = true

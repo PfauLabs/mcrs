@@ -20,6 +20,7 @@ use mcrs_minecraft_inventory_server_sync::InventorySyncPlugin;
 use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_stack::ItemStack;
+use mcrs_minecraft_item_stack_fixtures::report_names;
 use mcrs_minecraft_item_table::DefinitionFile;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_item_table::bake;
@@ -43,7 +44,7 @@ fn table() -> ItemTable {
             name: "bench",
             bytes: bytes.as_bytes(),
         }),
-        &ItemTable::leak([]),
+        report_names().expect("the report names load"),
     )
     .expect("the bench items bake")
     .table

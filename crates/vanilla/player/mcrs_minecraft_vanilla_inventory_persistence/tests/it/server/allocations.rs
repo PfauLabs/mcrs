@@ -9,8 +9,9 @@ use mcrs_minecraft_engine_item::StackCommandsExt;
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_engine_shared::PersistedSnapshot;
 use mcrs_minecraft_item_component::Count;
-use mcrs_minecraft_item_component::MaxStackSize;
+use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_item_stack::ItemStack;
+use mcrs_minecraft_item_stack::MaxStackSize;
 use mcrs_test_alloc::allocations;
 
 use crate::server::fixture::DIRT;
@@ -36,7 +37,9 @@ fn the_sync_of_unchanged_inventories_allocates_nothing() {
             let stack = if index % 2 == 0 {
                 ItemStack::new(STONE, count)
             } else {
-                ItemStack::new(DIRT, count).set(MaxStackSize(40), &*TABLE)
+                ItemStack::new(DIRT, count)
+                    .set_typed(MaxStackSize(40), &NoNames, &*TABLE)
+                    .expect("a size in range")
             };
             world
                 .commands()

@@ -19,6 +19,7 @@ use mcrs_minecraft_engine_registries::WorldClockPlugin;
 use mcrs_minecraft_engine_shared::InboundPlayerDespawn;
 use mcrs_minecraft_engine_tick::{GamePause, PauseRequest, PauseWish};
 use mcrs_minecraft_environment::AdvanceTime;
+use mcrs_minecraft_item_stack_fixtures::report_names;
 use mcrs_minecraft_item_table::{DefinitionFile, ItemTable, bake};
 use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::uuid::Uuid;
@@ -52,7 +53,7 @@ fn items() -> ItemTable {
             name: "test",
             bytes: bytes.as_bytes(),
         }),
-        &ItemTable::leak([]),
+        report_names().expect("the report names load"),
     )
     .expect("the test items bake")
     .table

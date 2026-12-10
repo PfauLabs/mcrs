@@ -29,7 +29,6 @@ use mcrs_minecraft_item_component::ItemName;
 use mcrs_minecraft_item_component::ItemTemplate;
 use mcrs_minecraft_item_component::Lore;
 use mcrs_minecraft_item_component::MapId;
-use mcrs_minecraft_item_component::MaxStackSize;
 use mcrs_minecraft_item_component::ModifierDisplay;
 use mcrs_minecraft_item_component::OminousBottleAmplifier;
 use mcrs_minecraft_item_component::PatchEntry;
@@ -193,9 +192,9 @@ pub(crate) fn write_value<L: NameLookup>(
         depth,
     };
     match value {
-        Builtin::MaxStackSize(MaxStackSize(number))
-        | Builtin::RepairCost(RepairCost(number))
-        | Builtin::MapId(MapId(number)) => put_var_int(output, *number),
+        Builtin::RepairCost(RepairCost(number)) | Builtin::MapId(MapId(number)) => {
+            put_var_int(output, *number);
+        }
         Builtin::ItemModel(model) => writer.identifier(model.get(), output)?,
         Builtin::Rarity(rarity) => writer.list_id(&Rarity::ALL, *rarity, output)?,
         Builtin::Enchantments(enchantments)

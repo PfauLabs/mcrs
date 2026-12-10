@@ -36,6 +36,7 @@ tracing.workspace = true
 mcrs_minecraft_engine_player_flow.workspace = true
 
 [dev-dependencies]
+mcrs_minecraft_item_stack_fixtures.workspace = true
 mcrs_minecraft_engine_item_commit.workspace = true
 mcrs_minecraft_engine_item_request.workspace = true
 mcrs_minecraft_engine_slot_gate.workspace = true

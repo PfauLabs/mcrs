@@ -1,7 +1,6 @@
 use core::num::NonZeroU8;
 
 use crate::ItemComponent;
-use crate::MaxStackSize;
 use crate::Patch;
 use crate::PatchEntry;
 
@@ -76,13 +75,6 @@ impl Count {
         NonZeroU8::new(count)
             .filter(|count| count.get() <= Self::MAX)
             .map(Self)
-    }
-
-    #[must_use]
-    pub fn capacity(max: Option<&MaxStackSize>) -> u8 {
-        max.map_or(1, |max| {
-            u8::try_from(max.0.clamp(1, i32::from(Self::MAX))).unwrap_or(1)
-        })
     }
 
     #[must_use]

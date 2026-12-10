@@ -1,10 +1,8 @@
 use mcrs_minecraft_inventory_player::Slot;
 use mcrs_minecraft_inventory_player::Stacking;
-use mcrs_minecraft_item_component::Count;
-use mcrs_minecraft_item_component::MaxStackSize;
 use mcrs_minecraft_item_stack::Damage;
 use mcrs_minecraft_item_stack::ItemStack;
-use mcrs_minecraft_item_stack::StackView;
+use mcrs_minecraft_item_stack::MaxStackSize;
 use mcrs_minecraft_item_stack::StackWithTable;
 use mcrs_minecraft_item_table::ItemTable;
 
@@ -73,7 +71,9 @@ pub(crate) fn insert_stack(
 }
 
 pub(crate) fn max_stack_size(stack: &ItemStack, table: &ItemTable) -> u8 {
-    Count::capacity(StackWithTable::new(stack, table).get::<MaxStackSize>())
+    let max: Option<MaxStackSize> =
+        mcrs_minecraft_item_shape::Holds::get(&StackWithTable::new(stack, table));
+    MaxStackSize::capacity(max)
 }
 
 fn slot(

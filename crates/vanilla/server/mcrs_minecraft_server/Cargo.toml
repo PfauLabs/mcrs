@@ -110,6 +110,7 @@ bevy_ecs = { workspace = true, features = ["multi_threaded"] }
 bevy_asset = { workspace = true, features = ["multi_threaded"] }
 
 [dev-dependencies]
+mcrs_minecraft_item_stack_fixtures.workspace = true
 mcrs_minecraft_engine_slots.workspace = true
 mcrs_minecraft_worldgen_staging.workspace = true
 mcrs_minecraft_chunk_key.workspace = true

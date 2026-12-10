@@ -23,7 +23,6 @@ use mcrs_minecraft_item_component::ItemName;
 use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_component::Lore;
 use mcrs_minecraft_item_component::MapDecorations;
-use mcrs_minecraft_item_component::MaxStackSize;
 use mcrs_minecraft_item_component::Neutral;
 use mcrs_minecraft_item_component::OminousBottleAmplifier;
 use mcrs_minecraft_item_component::PaintingVariant;
@@ -41,6 +40,7 @@ use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_shape::Typed;
 use mcrs_minecraft_item_stack::Damage;
 use mcrs_minecraft_item_stack::MaxDamage;
+use mcrs_minecraft_item_stack::MaxStackSize;
 use mcrs_minecraft_item_stack::Prototype;
 use mcrs_minecraft_item_stack::Prototypes;
 use mcrs_minecraft_item_stack::StackWithTable;
@@ -146,7 +146,8 @@ fn the_item_ids_of_the_definitions_are_dense_and_name_each_item() {
 
 #[test]
 fn the_prototypes_have_the_counts_of_the_specification() {
-    let stack_size = |size: i32| count(|prototype| prototype.get() == Some(&MaxStackSize(size)));
+    let stack_size =
+        |size: i32| count_held(|_, view| held::<MaxStackSize>(view) == Some(MaxStackSize(size)));
     let rarity = |rarity: Rarity| count(|prototype| prototype.get() == Some(&rarity));
     let has_max_damage =
         |view: &StackWithTable<'static, ItemTable>| held::<MaxDamage>(view).is_some();
@@ -158,7 +159,7 @@ fn the_prototypes_have_the_counts_of_the_specification() {
     let cases: [(&str, usize, usize); 20] = [
         (
             "STK-SHP-006 max stack size",
-            count(|prototype| prototype.get::<MaxStackSize>().is_some()),
+            count_held(|_, view| held::<MaxStackSize>(view).is_some()),
             1686,
         ),
         ("STK-SHP-006 size 64", stack_size(64), 1368),
@@ -176,10 +177,10 @@ fn the_prototypes_have_the_counts_of_the_specification() {
         ),
         (
             "STK-PRO-006 damage 0 and size 1 with max damage",
-            count_held(|prototype, view| {
+            count_held(|_, view| {
                 has_max_damage(view)
                     && held::<Damage>(view) == Some(Damage(0))
-                    && prototype.get() == Some(&MaxStackSize(1))
+                    && held::<MaxStackSize>(view) == Some(MaxStackSize(1))
             }),
             84,
         ),

@@ -20,12 +20,34 @@ use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_inventory_click::ClickPlayer;
 use mcrs_minecraft_inventory_menu::MenuLayout;
 use mcrs_minecraft_inventory_player::Holder;
-use mcrs_minecraft_item_component::Builtin;
 use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_item_component::Kind;
-use mcrs_minecraft_item_component::MaxStackSize;
 use mcrs_minecraft_item_stack::ItemStack;
+use mcrs_minecraft_item_stack_fixtures::report_names;
+use mcrs_minecraft_item_table::DefinitionFile;
 use mcrs_minecraft_item_table::ItemTable;
+use mcrs_minecraft_item_table::bake;
+
+fn table(components: &[&str]) -> ItemTable {
+    let sources: Vec<String> = (0u16..)
+        .zip(components)
+        .map(|(id, components)| {
+            format!(
+                r#"{{"minecraft:item": {{"description": {{"identifier": "minecraft:item_{id}", "protocol_id": {id}}}, "components": {components}}}}}"#
+            )
+        })
+        .collect();
+    let names = report_names().expect("the report names load");
+    bake(
+        sources.iter().map(|source| DefinitionFile {
+            name: "test",
+            bytes: source.as_bytes(),
+        }),
+        names,
+    )
+    .expect("the test items bake")
+    .table
+}
 
 fn drag(button: u8, clicked: Clicked) -> Click {
     Click {
@@ -38,7 +60,7 @@ fn drag(button: u8, clicked: Clicked) -> Click {
 #[test]
 fn two_drag_clicks_in_one_system_see_each_other() {
     let mut app = App::new();
-    let table = ItemTable::leak([vec![Builtin::MaxStackSize(MaxStackSize(64))]]);
+    let table = table(&[r#"{"minecraft:max_stack_size": 64}"#]);
     app.insert_resource(table)
         .add_plugins((ItemPlugin::default(), MenuPlugin, MenuClickPlugin));
     let source = app.allocate_request_source().unwrap();

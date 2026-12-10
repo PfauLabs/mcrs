@@ -3,7 +3,6 @@ use std::sync::LazyLock;
 use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_item_component::ItemComponent;
 use mcrs_minecraft_item_component::Kind;
-use mcrs_minecraft_item_component::MaxStackSize;
 use mcrs_minecraft_item_component::Neutral;
 use mcrs_minecraft_item_component::PatchEntry;
 use mcrs_minecraft_item_component::Rarity;
@@ -12,6 +11,7 @@ use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_item_shape::Typed;
 use mcrs_minecraft_item_stack::Damage;
 use mcrs_minecraft_item_stack::ItemStack;
+use mcrs_minecraft_item_stack::MaxStackSize;
 use mcrs_minecraft_item_stack::Prototypes;
 use mcrs_minecraft_item_stack::StackView;
 use mcrs_minecraft_item_stack::StackWithTable;
@@ -108,14 +108,14 @@ fn the_effective_value_is_the_patch_entry_or_else_the_prototype() {
 #[test]
 fn an_entry_of_another_type_leaves_the_prototype_value() {
     let stack = damaged(stack(STONE), 4).unset::<Rarity>(&*TABLE);
-    assert_eq!(get::<MaxStackSize>(&stack), Some(MaxStackSize(64)));
+    assert_eq!(held::<MaxStackSize>(&stack), Some(MaxStackSize(64)));
 }
 
 #[test]
 fn a_kind_out_of_range_has_no_prototype_and_no_effective_value() {
     let kind = Kind(3);
     assert!(TABLE.prototype(kind).is_none(), "the table has three kinds");
-    assert_eq!(get::<MaxStackSize>(&stack(kind)), None);
+    assert_eq!(held::<MaxStackSize>(&stack(kind)), None);
 }
 
 #[test]

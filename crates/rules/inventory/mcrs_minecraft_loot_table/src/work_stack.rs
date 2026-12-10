@@ -1,10 +1,11 @@
 use std::borrow::Cow;
 
-use mcrs_minecraft_item_component::{Count, ItemComponent, Kind, MaxStackSize};
+use mcrs_minecraft_item_component::{Count, ItemComponent, Kind};
+use mcrs_minecraft_item_shape::Holds;
 use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_item_shape::TypedWrite;
 use mcrs_minecraft_item_stack::ItemStack;
-use mcrs_minecraft_item_stack::StackView;
+use mcrs_minecraft_item_stack::MaxStackSize;
 use mcrs_minecraft_item_stack::StackWithTable;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_predicate::{BakedItemPredicate, ItemSubject};
@@ -98,7 +99,8 @@ impl<'a> WorkStack<'a> {
             .item
             .as_deref()
             .map(|stack| StackWithTable::new(stack, items));
-        Count::capacity(view.as_ref().and_then(StackWithTable::get::<MaxStackSize>))
+        let max: Option<MaxStackSize> = view.as_ref().and_then(Holds::get);
+        MaxStackSize::capacity(max)
     }
 
     pub(crate) fn divide(&self, items: &ItemTable, stacks: &mut Vec<Option<ItemStack>>) {
@@ -128,7 +130,7 @@ fn carrier<'a>(kind: Kind) -> Option<Cow<'a, ItemStack>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mcrs_minecraft_item_component::{ItemTemplate, PatchEntry, RepairCost};
+    use mcrs_minecraft_item_component::{ItemTemplate, PatchEntry, RepairCost, UndecodedWireValue};
     use mcrs_minecraft_item_component_key::component_type::ComponentType;
     use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
     use mcrs_minecraft_item_stack_fixtures::report_names;
@@ -160,7 +162,8 @@ mod tests {
             ComponentType(DataComponentType::Damage.id().number()),
         ));
         let stack = ItemStack::normalize(template, &items)
-            .set(MaxStackSize(16), &items)
+            .set_typed(MaxStackSize(16), &NoNames, &items)
+            .expect("a size in range")
             .set(RepairCost(2), &items);
         let mut work = WorkStack::copy(Some(&stack));
         work.set_kind(Kind(1), &items);
@@ -172,13 +175,20 @@ mod tests {
     fn stk_cnt_007_divide_places_every_item_for_a_maximum_stack_size_above_99() {
         let items = ItemTable::leak([Vec::new()]);
         let one = Count::new(1).expect("a count above 0");
-        for (size, total, expected) in [
-            (200, 150, vec![99, 51]),
-            (255, 99, vec![99]),
-            (16, 40, vec![16, 16, 8]),
-            (0, 3, vec![1, 1, 1]),
+        for (size, wire, total, expected) in [
+            (200, vec![0xC8, 0x01], 150, vec![99, 51]),
+            (255, vec![0xFF, 0x01], 99, vec![99]),
+            (16, vec![0x10], 40, vec![16, 16, 8]),
+            (0, vec![0x00], 3, vec![1, 1, 1]),
         ] {
-            let stack = ItemStack::new(Kind(0), one).set(MaxStackSize(size), &items);
+            let template = ItemTemplate::new(Kind(0), one).with_entry(PatchEntry::UndecodedWire(
+                UndecodedWireValue::new(
+                    ComponentType(DataComponentType::MaxStackSize.id().number()),
+                    None,
+                    wire,
+                ),
+            ));
+            let stack = ItemStack::normalize(template, &items);
             let mut work = WorkStack::copy(Some(&stack));
             work.count = total;
             let mut stacks = Vec::new();

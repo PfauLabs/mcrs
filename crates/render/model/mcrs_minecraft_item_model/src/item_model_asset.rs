@@ -9,9 +9,11 @@ use mcrs_minecraft_item::TrimMaterial;
 use mcrs_minecraft_item::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item::{ComponentPredicate, ComponentPredicateSeed, DyeColor, RgbInt};
 use mcrs_minecraft_item_component::Builtin;
+use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataComponentPredicateType;
 use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_item_stack::SavedError;
+use mcrs_minecraft_item_stack::read_saved_bytes;
 use mcrs_minecraft_item_stack::read_saved_component;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
@@ -613,6 +615,7 @@ impl<'de> Deserialize<'de> for ComponentSwitch {
 pub struct ComponentCase {
     pub saved: NbtTag,
     pub value: Option<Builtin>,
+    pub wire: Option<Vec<u8>>,
 }
 
 impl PartialEq for ComponentCase {
@@ -648,7 +651,31 @@ impl<'de> DeserializeSeed<'de> for ComponentCaseSeed {
             ) => None,
             Err(error) => return Err(D::Error::custom(error)),
         };
-        Ok(ComponentCase { saved, value })
+        let wire = match value {
+            Some(_) => None,
+            None => read_wire_case(self.0, &saved)?,
+        };
+        Ok(ComponentCase { saved, value, wire })
+    }
+}
+
+fn read_wire_case<E: serde::de::Error>(
+    component: DataComponentType,
+    saved: &NbtTag,
+) -> Result<Option<Vec<u8>>, E> {
+    let mut bytes = Vec::new();
+    let component = ComponentType(component.id().number());
+    match read_saved_bytes(component, saved, &NoNames, &mut bytes) {
+        Ok(Some(_)) => Ok(Some(bytes)),
+        Ok(None)
+        | Err(
+            SavedError::UnknownEntry { .. }
+            | SavedError::UnknownTag { .. }
+            | SavedError::UnnamedId(_)
+            | SavedError::UnknownItem
+            | SavedError::BadShapedValue(_),
+        ) => Ok(None),
+        Err(error) => Err(E::custom(error)),
     }
 }
 

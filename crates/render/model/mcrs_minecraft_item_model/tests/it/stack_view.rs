@@ -20,7 +20,6 @@ use mcrs_minecraft_item_component::FireworkShape;
 use mcrs_minecraft_item_component::ItemTemplate;
 use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_component::LodestoneTracker;
-use mcrs_minecraft_item_component::MaxStackSize;
 use mcrs_minecraft_item_component::MobEffectId;
 use mcrs_minecraft_item_component::PatchEntry;
 use mcrs_minecraft_item_component::PotionContents;
@@ -35,6 +34,7 @@ use mcrs_minecraft_item_model::item_model_context::ItemModelContext;
 use mcrs_minecraft_item_model::item_model_eval::Evaluator;
 use mcrs_minecraft_item_model::model_stack_ext::ModelStackExt;
 use mcrs_minecraft_item_shape::NoNames;
+use mcrs_minecraft_item_stack::MaxStackSize;
 use mcrs_minecraft_item_stack::StackWithTable;
 use mcrs_minecraft_item_stack::{Damage, ItemStack};
 use mcrs_minecraft_item_stack_fixtures::report_names;
@@ -362,7 +362,9 @@ fn a_stack_view_evaluates_the_item_model_properties() {
         ),
         (
             "a typed component whose patch value is in no case selects nothing",
-            one(ARROW).set(MaxStackSize(1), &*TABLE),
+            one(ARROW)
+                .set_typed(MaxStackSize(1), &NoNames, &*TABLE)
+                .expect("a value in range"),
             &stack_size,
             Outcome::Select(None),
         ),

@@ -16,6 +16,7 @@ use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::write_wire;
+use mcrs_minecraft_item_stack_fixtures::report_names;
 use mcrs_minecraft_item_table::DefinitionFile;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_item_table::bake;
@@ -46,7 +47,7 @@ static TABLE: LazyLock<ItemTable> = LazyLock::new(|| {
             name: "test",
             bytes: bytes.as_bytes(),
         }),
-        &ItemTable::leak([]),
+        report_names().expect("the report names load"),
     )
     .expect("the test items bake")
     .table

@@ -237,16 +237,13 @@ mod tests {
     use mcrs_minecraft_inventory_drag::DragSplit;
     use mcrs_minecraft_inventory_file::PlayerItems;
     use mcrs_minecraft_inventory_menu::MenuLayout;
-    use mcrs_minecraft_item_component::Builtin;
     use mcrs_minecraft_item_component::Count;
     use mcrs_minecraft_item_component::Kind;
-    use mcrs_minecraft_item_component::MaxStackSize;
     use mcrs_minecraft_item_icon::IconSources;
     use mcrs_minecraft_item_shape::NameLookup;
     use mcrs_minecraft_item_shape::NameTable;
     use mcrs_minecraft_item_stack::ItemStack;
     use mcrs_minecraft_item_stack::StackWithTable;
-    use mcrs_minecraft_item_table::ItemTable;
     use mcrs_minecraft_menu_key::menu_keys::MenuType;
     use mcrs_minecraft_player_holders::PlayerHolders;
     use mcrs_minecraft_player_holders::PlayerHoldersPlugin;
@@ -291,10 +288,8 @@ mod tests {
 
     fn stacks(container: Option<MenuType>, filled: &[Place]) -> MenuStacks {
         let mut app = App::new();
-        app.insert_resource(ItemTable::leak([vec![Builtin::MaxStackSize(
-            MaxStackSize(64),
-        )]]))
-        .add_plugins((ItemPlugin::default(), PlayerHoldersPlugin));
+        app.insert_resource(*TABLE)
+            .add_plugins((ItemPlugin::default(), PlayerHoldersPlugin));
         let world = app.world_mut();
         let player = world.spawn_empty().id();
         world

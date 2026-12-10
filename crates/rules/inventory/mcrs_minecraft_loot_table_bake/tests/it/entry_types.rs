@@ -1,5 +1,7 @@
-use mcrs_minecraft_item_component::{Count, MaxStackSize};
+use mcrs_minecraft_item_component::Count;
+use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_item_stack::ItemStack;
+use mcrs_minecraft_item_stack::MaxStackSize;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot_condition::{ContextParam, LootContext, ParamNotAllowed};
 use mcrs_minecraft_loot_table::LootScratch;
@@ -94,7 +96,10 @@ fn loot_evl_007_a_dynamic_entry_makes_the_stacks_of_the_context() {
     let sticks = ItemStack::new(item("minecraft:stick"), Count::new(3).expect("a count"));
     let given = [Some(enchanted), None, Some(sticks)];
     let large = ItemStack::new(item("minecraft:stick"), Count::new(99).expect("a count"));
-    let large = [Some(large.set(MaxStackSize(99), &test_item_table()))];
+    let large = large
+        .set_typed(MaxStackSize(99), &NoNames, &test_item_table())
+        .expect("a size in range");
+    let large = [Some(large)];
     for (table, contents, sherds, expected) in [
         ("t:dynamic", &given[..], &[][..], given.to_vec()),
         ("t:dynamic", &[][..], &given[..], vec![]),

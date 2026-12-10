@@ -3,7 +3,6 @@
 macro_rules! for_each_builtin {
     ($callback:ident) => {
         $callback! {
-            MaxStackSize => "max_stack_size",
             CustomName => "custom_name",
             ItemName => "item_name",
             ItemModel => "item_model",

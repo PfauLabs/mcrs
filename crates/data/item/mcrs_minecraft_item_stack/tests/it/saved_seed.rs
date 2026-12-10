@@ -168,6 +168,8 @@ fn rows() -> Vec<Row> {
     let stone = |slot: usize| format!(r#"{{"slot":{slot},"item":"minecraft:stone"}}"#);
     let mut rows = vec![
         row("minecraft:max_stack_size", "0", Is(Refused)),
+        row("minecraft:max_stack_size", "1", Is(Accepted)),
+        row("minecraft:max_stack_size", "99", Is(Accepted)),
         row("minecraft:max_stack_size", "100", Is(Refused)),
         row("minecraft:max_stack_size", "64", Is(Accepted)),
         row("minecraft:use_cooldown", r#"{"seconds":0.0}"#, Is(Refused)),

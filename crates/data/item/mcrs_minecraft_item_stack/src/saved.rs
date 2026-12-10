@@ -62,7 +62,6 @@ use mcrs_minecraft_item_component::MapDecoration;
 use mcrs_minecraft_item_component::MapDecorationTypeId;
 use mcrs_minecraft_item_component::MapDecorations;
 use mcrs_minecraft_item_component::MapId;
-use mcrs_minecraft_item_component::MaxStackSize;
 use mcrs_minecraft_item_component::MobEffectId;
 use mcrs_minecraft_item_component::ModifierDisplay;
 use mcrs_minecraft_item_component::OminousBottleAmplifier;
@@ -129,7 +128,6 @@ use crate::tag_number::TagNumber;
 use crate::tag_sink::TagSink;
 use crate::value_range::NOT_NEGATIVE;
 use crate::value_range::OMINOUS_AMPLIFIER;
-use crate::value_range::STACK_SIZE;
 use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
@@ -424,9 +422,6 @@ fn read_flat_value<L: NameLookup>(
 ) -> Result<Builtin, SavedError> {
     let component = reader.component;
     Ok(match component {
-        BuiltinKey::MaxStackSize => {
-            Builtin::MaxStackSize(MaxStackSize(reader.int(tag, STACK_SIZE)?))
-        }
         BuiltinKey::RepairCost => Builtin::RepairCost(RepairCost(reader.int(tag, NOT_NEGATIVE)?)),
         BuiltinKey::MapId => Builtin::MapId(MapId(reader.number(tag)?.to_int())),
         BuiltinKey::MapDecorations => Builtin::MapDecorations(reader.map_decorations(tag)?),

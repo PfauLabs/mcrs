@@ -25,7 +25,6 @@ use mcrs_minecraft_item_component::LodestoneTracker;
 use mcrs_minecraft_item_component::Lore;
 use mcrs_minecraft_item_component::MapDecorations;
 use mcrs_minecraft_item_component::MapId;
-use mcrs_minecraft_item_component::MaxStackSize;
 use mcrs_minecraft_item_component::OminousBottleAmplifier;
 use mcrs_minecraft_item_component::PaintingVariant;
 use mcrs_minecraft_item_component::PotionContents;
@@ -73,7 +72,6 @@ impl ComponentHolder<'_> {
 
     pub(crate) fn has(self, kind: DataComponentType) -> bool {
         match kind {
-            DataComponentType::MaxStackSize => self.get::<MaxStackSize>().is_some(),
             DataComponentType::CustomName => self.get::<CustomName>().is_some(),
             DataComponentType::ItemName => self.get::<ItemName>().is_some(),
             DataComponentType::ItemModel => self.get::<ItemModel>().is_some(),
@@ -131,7 +129,6 @@ impl ComponentHolder<'_> {
 
     pub(crate) fn has_equal(self, expected: &Builtin) -> bool {
         match expected {
-            Builtin::MaxStackSize(value) => self.get() == Some(value),
             Builtin::CustomName(value) => self.get() == Some(value),
             Builtin::ItemName(value) => self.get() == Some(value),
             Builtin::ItemModel(value) => self.get() == Some(value),

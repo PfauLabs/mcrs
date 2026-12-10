@@ -8,7 +8,8 @@ use mcrs_minecraft_item_component::DyedColor;
 use mcrs_minecraft_item_component::FireworkExplosion;
 use mcrs_minecraft_item_component::FireworkShape;
 use mcrs_minecraft_item_component::Kind;
-use mcrs_minecraft_item_component::MaxStackSize;
+use mcrs_minecraft_item_component::PatchEntry;
+use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_model::item_model_asset::{
     ConditionProperty, DisplayContext, RangeProperty, TintSource,
 };
@@ -90,9 +91,13 @@ fn has_component_distinguishes_prototype_and_patch() {
     assert!(e.condition(&max_stack(false)));
     assert!(!e.condition(&max_stack(true)));
     assert!(!e.condition(&dyed(false)));
-    let stone = stack("stone", 1)
+    let mut template = stack("stone", 1)
         .set(DyedColor(ArgbColor(0xFF0000)), &*TABLE)
-        .unset::<MaxStackSize>(&*TABLE);
+        .into_template();
+    template.put_entry(PatchEntry::UndecodedRemoval(ComponentType(
+        DataComponentType::MaxStackSize.id().number(),
+    )));
+    let stone = ItemStack::normalize(template, &*TABLE);
     let e = eval(&stone);
     assert!(e.condition(&dyed(false)));
     assert!(e.condition(&dyed(true)));

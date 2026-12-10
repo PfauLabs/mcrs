@@ -11,14 +11,15 @@ use mcrs_minecraft_engine_slot_gate::SlotPolicy;
 use mcrs_minecraft_engine_slots::SlotRef;
 use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_inventory_transaction::Filter;
-use mcrs_minecraft_item_component::Builtin;
 use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_item_component::Equippable;
 use mcrs_minecraft_item_component::EquippableSlot;
 use mcrs_minecraft_item_component::Kind;
-use mcrs_minecraft_item_component::MaxStackSize;
 use mcrs_minecraft_item_stack::ItemStack;
+use mcrs_minecraft_item_stack_fixtures::report_names;
+use mcrs_minecraft_item_table::DefinitionFile;
 use mcrs_minecraft_item_table::ItemTable;
+use mcrs_minecraft_item_table::bake;
 use mcrs_minecraft_player_holders::PlayerHolders;
 use mcrs_minecraft_player_holders::PlayerHoldersPlugin;
 use mcrs_minecraft_registries::CurrentRegistries;
@@ -28,8 +29,25 @@ const STONE: Kind = Kind(1);
 const FEET: u16 = 36;
 const HEAD: u16 = 39;
 
-static TABLE: LazyLock<ItemTable> =
-    LazyLock::new(|| ItemTable::leak(vec![vec![Builtin::MaxStackSize(MaxStackSize(64))]; 2]));
+static TABLE: LazyLock<ItemTable> = LazyLock::new(|| {
+    let sources: Vec<String> = (0u16..2)
+        .map(|id| {
+            format!(
+                r#"{{"minecraft:item": {{"description": {{"identifier": "minecraft:item_{id}", "protocol_id": {id}}}, "components": {{"minecraft:max_stack_size": 64}}}}}}"#
+            )
+        })
+        .collect();
+    let names = report_names().expect("the report names load");
+    bake(
+        sources.iter().map(|source| DefinitionFile {
+            name: "test",
+            bytes: source.as_bytes(),
+        }),
+        names,
+    )
+    .expect("the test items bake")
+    .table
+});
 
 struct PlaceRow {
     name: &'static str,

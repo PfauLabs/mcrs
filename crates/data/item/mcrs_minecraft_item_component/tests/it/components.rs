@@ -14,7 +14,6 @@ use mcrs_minecraft_item_component::Enchantments;
 use mcrs_minecraft_item_component::Food;
 use mcrs_minecraft_item_component::ItemModel;
 use mcrs_minecraft_item_component::Lore;
-use mcrs_minecraft_item_component::MaxStackSize;
 use mcrs_minecraft_item_component::RepairCost;
 use mcrs_minecraft_item_component::Tool;
 use mcrs_minecraft_item_component::ToolRule;
@@ -164,15 +163,7 @@ fn constructors_accept_only_the_ranges_of_the_saved_form() {
             .is_some()
     };
     let lore = |lines: usize| Lore::new(vec![Text::default(); lines]).is_some();
-    let cases: [(&str, bool, bool); 21] = [
-        ("max stack size 0", MaxStackSize::new(0).is_some(), false),
-        ("max stack size 1", MaxStackSize::new(1).is_some(), true),
-        ("max stack size 99", MaxStackSize::new(99).is_some(), true),
-        (
-            "max stack size 100",
-            MaxStackSize::new(100).is_some(),
-            false,
-        ),
+    let cases: [(&str, bool, bool); 17] = [
         ("repair cost -1", RepairCost::new(-1).is_some(), false),
         ("repair cost 0", RepairCost::new(0).is_some(), true),
         ("repair cost max", RepairCost::new(i32::MAX).is_some(), true),

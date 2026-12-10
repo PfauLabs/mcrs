@@ -36,7 +36,6 @@ use mcrs_minecraft_item_component::LodestoneTracker;
 use mcrs_minecraft_item_component::Lore;
 use mcrs_minecraft_item_component::MapDecorations;
 use mcrs_minecraft_item_component::MapId;
-use mcrs_minecraft_item_component::MaxStackSize;
 use mcrs_minecraft_item_component::ModifierDisplay;
 use mcrs_minecraft_item_component::OminousBottleAmplifier;
 use mcrs_minecraft_item_component::PaintingVariant;
@@ -73,7 +72,6 @@ use crate::saved_sink::SavedSink;
 use crate::saved_sink::WireOnly;
 use crate::value_range::NOT_NEGATIVE;
 use crate::value_range::OMINOUS_AMPLIFIER;
-use crate::value_range::STACK_SIZE;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_shape::Saved;
@@ -131,7 +129,6 @@ fn flat_saved_form<S: SavedSink, L: NameLookup>(
     sink: &mut S,
 ) -> Result<S::Node, Fault> {
     match value {
-        Builtin::MaxStackSize(MaxStackSize(size)) => walk.int(sink, *size, STACK_SIZE),
         Builtin::RepairCost(RepairCost(cost)) => walk.int(sink, *cost, NOT_NEGATIVE),
         Builtin::MapId(MapId(id)) => Ok(sink.leaf(Leaf::Int(*id))),
         Builtin::MapDecorations(decorations) => walk.map_decorations(sink, decorations),

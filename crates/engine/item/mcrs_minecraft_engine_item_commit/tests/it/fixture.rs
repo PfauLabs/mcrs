@@ -12,38 +12,52 @@ use mcrs_minecraft_engine_item_commit::CommitPlugin;
 use mcrs_minecraft_engine_item_request::RequestId;
 use mcrs_minecraft_engine_item_request::RequestSource;
 use mcrs_minecraft_engine_item_request::RequestSourceAppExt;
-use mcrs_minecraft_item_component::Builtin;
 use mcrs_minecraft_item_component::Count;
-use mcrs_minecraft_item_component::Food;
 use mcrs_minecraft_item_component::Kind;
-use mcrs_minecraft_item_component::Lore;
-use mcrs_minecraft_item_component::MaxStackSize;
-use mcrs_minecraft_item_component::Rarity;
-use mcrs_minecraft_item_component::Tool;
 use mcrs_minecraft_item_stack::ItemStack;
+use mcrs_minecraft_item_stack_fixtures::report_names;
+use mcrs_minecraft_item_table::DefinitionFile;
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_text::Text;
+use mcrs_minecraft_item_table::bake;
 
 pub const PLAIN: Kind = Kind(0);
 pub const LORED: Kind = Kind(3);
 
+const DEFINITIONS: [(&str, &str); 4] = [
+    ("minecraft:plain", r#"{"minecraft:max_stack_size": 64}"#),
+    (
+        "minecraft:sword",
+        r#"{"minecraft:max_stack_size": 1, "minecraft:rarity": "uncommon", "minecraft:tool": {"rules": []}}"#,
+    ),
+    (
+        "minecraft:food",
+        r#"{"minecraft:max_stack_size": 64, "minecraft:food": {"nutrition": 4, "saturation": 0.3}}"#,
+    ),
+    (
+        "minecraft:lored",
+        r#"{"minecraft:max_stack_size": 64, "minecraft:lore": ["old"]}"#,
+    ),
+];
+
 pub static TABLE: LazyLock<ItemTable> = LazyLock::new(|| {
-    ItemTable::leak([
-        vec![Builtin::MaxStackSize(MaxStackSize(64))],
-        vec![
-            Builtin::MaxStackSize(MaxStackSize(1)),
-            Builtin::Rarity(Rarity::Uncommon),
-            Builtin::Tool(Tool::new(Vec::new())),
-        ],
-        vec![
-            Builtin::MaxStackSize(MaxStackSize(64)),
-            Builtin::Food(Food::new(4, 0.3).unwrap()),
-        ],
-        vec![
-            Builtin::MaxStackSize(MaxStackSize(64)),
-            Builtin::Lore(Lore::new(vec![Text::text("old")]).unwrap()),
-        ],
-    ])
+    let sources: Vec<String> = (0u16..)
+        .zip(DEFINITIONS)
+        .map(|(id, (name, components))| {
+            format!(
+                r#"{{"minecraft:item": {{"description": {{"identifier": "{name}", "protocol_id": {id}}}, "components": {components}}}}}"#
+            )
+        })
+        .collect();
+    let names = report_names().expect("the report names load");
+    bake(
+        sources.iter().map(|source| DefinitionFile {
+            name: "test",
+            bytes: source.as_bytes(),
+        }),
+        names,
+    )
+    .expect("the test items bake")
+    .table
 });
 
 pub fn count(count: u8) -> Count {

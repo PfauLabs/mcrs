@@ -37,11 +37,11 @@ use mcrs_minecraft_inventory_menu::MenuLayout;
 use mcrs_minecraft_inventory_player::PlayerMode;
 use mcrs_minecraft_inventory_transaction::Op;
 use mcrs_minecraft_item_component::Count;
-use mcrs_minecraft_item_component::MaxStackSize;
 use mcrs_minecraft_item_component::PatchEntry;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
+use mcrs_minecraft_item_shape::Holds;
 use mcrs_minecraft_item_stack::ItemStack;
-use mcrs_minecraft_item_stack::StackView;
+use mcrs_minecraft_item_stack::MaxStackSize;
 use mcrs_minecraft_item_stack::StackWithTable;
 use mcrs_minecraft_item_stack::WireStackWithLength;
 use mcrs_minecraft_item_table::ItemTable;
@@ -477,7 +477,8 @@ fn slot_locked(stack: &ItemStack) -> bool {
 }
 
 fn capacity(table: &ItemTable, stack: &ItemStack) -> u8 {
-    Count::capacity(StackWithTable::new(stack, table).get::<MaxStackSize>())
+    let max: Option<MaxStackSize> = Holds::get(&StackWithTable::new(stack, table));
+    MaxStackSize::capacity(max)
 }
 
 fn with_count(stack: &ItemStack, count: u8) -> Option<ItemStack> {

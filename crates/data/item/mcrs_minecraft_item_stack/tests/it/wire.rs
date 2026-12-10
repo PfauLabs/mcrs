@@ -22,7 +22,6 @@ use mcrs_minecraft_item_component::ItemModel;
 use mcrs_minecraft_item_component::ItemTemplate;
 use mcrs_minecraft_item_component::Lore;
 use mcrs_minecraft_item_component::MapDecorations;
-use mcrs_minecraft_item_component::MaxStackSize;
 use mcrs_minecraft_item_component::ModifierDisplay;
 use mcrs_minecraft_item_component::PatchEntry;
 use mcrs_minecraft_item_component::Rarity;
@@ -80,6 +79,7 @@ use crate::common::var_int;
 use crate::common::with_damage;
 use crate::common::with_saved;
 use crate::common::with_unbreakable;
+use crate::common::without;
 use mcrs_minecraft_item_stack_fixtures::same;
 
 const AIR: u16 = 0;
@@ -186,7 +186,12 @@ fn one_entry_cases() -> Vec<(&'static str, ItemTemplate, &'static str, &'static 
     let stone = || stack(STONE, 1);
     let model = ResourceLocationBuf::read("minecraft:stone").expect("an identifier");
     vec![
-        ("max_stack_size", stone().set(MaxStackSize(16)), "01", "10"),
+        (
+            "max_stack_size",
+            with_saved(stone(), DataComponentType::MaxStackSize, &NbtTag::Int(16)),
+            "01",
+            "10",
+        ),
         (
             "max_damage",
             with_saved(stone(), DataComponentType::MaxDamage, &NbtTag::Int(1561)),
@@ -287,11 +292,12 @@ fn each_decoded_type_writes_the_bytes_of_the_specification_and_reads_back() {
 
 #[test]
 fn removals_follow_the_values_and_the_empty_stack_is_one_byte() {
-    let stack = with_damage(stack(STONE, 2), 7)
-        .unset::<RepairCost>()
-        .unset::<MaxStackSize>();
-    let bare = unhex("02 01 01 02 03 07 01 13");
-    let prefixed = unhex("02 01 01 02 03 01 07 01 13");
+    let stack = without(
+        with_damage(stack(STONE, 2), 7).unset::<RepairCost>(),
+        DataComponentType::MaxStackSize,
+    );
+    let bare = unhex("02 01 01 02 03 07 13 01");
+    let prefixed = unhex("02 01 01 02 03 01 07 13 01");
     assert_eq!(hex(&wire(Some(&stack))), hex(&bare));
     assert_eq!(hex(&wire_with_length(Some(&stack))), hex(&prefixed));
     assert_eq!(read_all(&bare, read_wire), Ok(Some(stack.clone())));
@@ -1642,11 +1648,11 @@ fn a_length_prefixed_frame_checks_the_range_of_a_decoded_value_only() {
     let cases = [
         (
             with_one_component("max_stack_size", "01 00"),
-            Err(WireError::OutOfRange(BuiltinKey::MaxStackSize)),
+            Ok(Some(with_wire_bytes(stack(STONE, 1), 1, vec![0]))),
         ),
         (
             with_one_component("max_stack_size", "01 64"),
-            Err(WireError::OutOfRange(BuiltinKey::MaxStackSize)),
+            Ok(Some(with_wire_bytes(stack(STONE, 1), 1, vec![0x64]))),
         ),
         (
             with_one_component("max_damage", "01 00"),

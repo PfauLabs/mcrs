@@ -23,7 +23,6 @@ use mcrs_minecraft_item_component::Food;
 use mcrs_minecraft_item_component::ItemModel;
 use mcrs_minecraft_item_component::ItemTemplate;
 use mcrs_minecraft_item_component::LodestoneTracker;
-use mcrs_minecraft_item_component::MaxStackSize;
 use mcrs_minecraft_item_component::ModifierDisplay;
 use mcrs_minecraft_item_component::PatchEntry;
 use mcrs_minecraft_item_component::Rarity;
@@ -178,7 +177,11 @@ fn a_saved_stack_with_each_decoded_type_reads_to_its_value_and_writes_back() {
     let model = ResourceLocationBuf::read("minecraft:diamond_sword").expect("an identifier");
     let expected = with_unbreakable(with_damage(
         with_saved(
-            stack(DIAMOND_SWORD, 2).set(MaxStackSize(16)),
+            with_saved(
+                stack(DIAMOND_SWORD, 2),
+                DataComponentType::MaxStackSize,
+                &NbtTag::Int(16),
+            ),
             DataComponentType::MaxDamage,
             &NbtTag::Int(1561),
         ),
@@ -597,13 +600,9 @@ fn the_writer_names_the_rule_that_a_stack_breaks() {
         level: NonZeroU8::MIN,
     }])
     .expect("one enchantment");
-    let cases: [(ItemTemplate, SavedError); 4] = [
+    let cases: [(ItemTemplate, SavedError); 3] = [
         (stack(999, 1), SavedError::UnnamedId(NameTable::Item)),
         (stack(AIR, 1), SavedError::AirItem),
-        (
-            stack(STONE, 1).set(MaxStackSize(100)),
-            SavedError::OutOfRange(BuiltinKey::MaxStackSize),
-        ),
         (
             stack(STONE, 1).set(unnamed_enchantment),
             SavedError::UnnamedId(NameTable::Enchantment),
@@ -670,7 +669,11 @@ fn a_stack_that_the_game_saved_reads_to_its_value_and_writes_back() {
     let read = read_saved(&nbt, &Names).expect("the game wrote a valid stack");
 
     let decoded = with_unbreakable(with_damage(
-        stack(DIAMOND_SWORD, 3).set(MaxStackSize(16)),
+        with_saved(
+            stack(DIAMOND_SWORD, 3),
+            DataComponentType::MaxStackSize,
+            &NbtTag::Int(16),
+        ),
         7,
     ))
     .set(CustomName(Text::text("named")))
@@ -700,8 +703,7 @@ struct PlainError {
     error: String,
 }
 
-const PLAIN_KINDS: [(&str, BuiltinKey); 17] = [
-    ("max_stack_size", BuiltinKey::MaxStackSize),
+const PLAIN_KINDS: [(&str, BuiltinKey); 16] = [
     ("rarity", BuiltinKey::Rarity),
     ("repair_cost", BuiltinKey::RepairCost),
     ("map_id", BuiltinKey::MapId),
@@ -807,9 +809,7 @@ fn the_components_that_the_game_saved_decode_and_write_the_same_bytes() {
             BuiltinKey::Rarity | BuiltinKey::MapDecorations | BuiltinKey::Profile => {
                 SavedError::BadValue(component)
             }
-            BuiltinKey::MaxStackSize | BuiltinKey::RepairCost | BuiltinKey::MapId => {
-                SavedError::OutOfRange(component)
-            }
+            BuiltinKey::RepairCost | BuiltinKey::MapId => SavedError::OutOfRange(component),
             _ if message.contains("Failed to get element")
                 || message.contains("Unknown registry key") =>
             {

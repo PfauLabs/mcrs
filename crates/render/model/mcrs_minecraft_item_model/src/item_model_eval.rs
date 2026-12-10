@@ -11,7 +11,12 @@ use mcrs_minecraft_item_component::PotionContents as StackPotionContents;
 use mcrs_minecraft_item_component::RegistryValue;
 use mcrs_minecraft_item_component::Trim as StackTrim;
 use mcrs_minecraft_item_component::TrimMaterialId;
+use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::registry_keys::TRIM_MATERIAL;
+use mcrs_minecraft_item_shape::ValueRef;
+use mcrs_minecraft_item_shape::ValueView;
+use mcrs_minecraft_item_shape::Values;
+use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
 use mcrs_minecraft_potion::potion_keys::Potion;
 
@@ -174,11 +179,22 @@ impl Evaluator<'_> {
                     .as_str(),
             ),
             SelectSwitch::Component(switch) => {
-                let value = self.stack.typed_value(switch.component)?;
+                if let Some(value) = self.stack.typed_value(switch.component) {
+                    return switch.cases.iter().position(|case| {
+                        case.when
+                            .iter()
+                            .any(|when| when.value.as_ref() == Some(value))
+                    });
+                }
+                let component = ComponentType(switch.component.id().number());
+                let value = Values::value(&self.stack, component)?;
                 switch.cases.iter().position(|case| {
-                    case.when
-                        .iter()
-                        .any(|when| when.value.as_ref() == Some(value))
+                    case.when.iter().any(|when| {
+                        when.wire
+                            .as_deref()
+                            .and_then(|bytes| ValueRef::new(&SHAPES, component, bytes))
+                            .is_some_and(|case| ValueView::same(case, value))
+                    })
                 })
             }
             SelectSwitch::MainHand { .. }

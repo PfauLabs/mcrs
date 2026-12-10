@@ -6,7 +6,6 @@ use mcrs_minecraft_item_component::BundleContents;
 use mcrs_minecraft_item_component::ChargedProjectiles;
 use mcrs_minecraft_item_component::EnchantmentGlintOverride;
 use mcrs_minecraft_item_component::Enchantments;
-use mcrs_minecraft_item_component::MaxStackSize;
 use mcrs_minecraft_item_component::PatchEntry;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_key::item_keys::Item;
@@ -15,6 +14,7 @@ use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_shape::Values;
 use mcrs_minecraft_item_stack::Damage;
 use mcrs_minecraft_item_stack::MaxDamage;
+use mcrs_minecraft_item_stack::MaxStackSize;
 use mcrs_minecraft_item_stack::Prototypes;
 use mcrs_minecraft_item_stack::StackView;
 use mcrs_minecraft_item_stack::StackWithTable;
@@ -92,7 +92,8 @@ impl ModelStackExt for TableView<'_> {
     }
 
     fn max_stack_size(&self) -> f32 {
-        self.get::<MaxStackSize>().map_or(1.0, |max| max.0 as f32)
+        let max: Option<MaxStackSize> = mcrs_minecraft_item_shape::Holds::get(self);
+        max.map_or(1.0, |max| max.0 as f32)
     }
 
     fn max_damage(&self) -> i32 {

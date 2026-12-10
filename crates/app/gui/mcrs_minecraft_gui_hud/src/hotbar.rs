@@ -140,11 +140,10 @@ mod tests {
     use mcrs_minecraft_gui_scene::{GuiQuad, GuiSize, SceneIcon, WHITE};
     use mcrs_minecraft_gui_slots::SlotIconPlugin;
     use mcrs_minecraft_inventory_file::PlayerItems;
-    use mcrs_minecraft_item_component::{Builtin, Count, Kind, MaxStackSize};
+    use mcrs_minecraft_item_component::{Count, Kind};
     use mcrs_minecraft_item_icon::IconSources;
     use mcrs_minecraft_item_shape::{NameLookup, NameTable};
     use mcrs_minecraft_item_stack::{ItemStack, StackWithTable};
-    use mcrs_minecraft_item_table::ItemTable;
     use mcrs_minecraft_player_holders::{PlayerHoldersPlugin, restore_holders};
     use mcrs_minecraft_resource::ResourceLocation;
 
@@ -173,10 +172,8 @@ mod tests {
 
     fn player_stacks(filled: &[u16]) -> MenuStacks {
         let mut app = App::new();
-        app.insert_resource(ItemTable::leak([vec![Builtin::MaxStackSize(
-            MaxStackSize(64),
-        )]]))
-        .add_plugins((ItemPlugin::default(), PlayerHoldersPlugin));
+        app.insert_resource(*TABLE)
+            .add_plugins((ItemPlugin::default(), PlayerHoldersPlugin));
         let world = app.world_mut();
         let player = world.spawn_empty().id();
         world
