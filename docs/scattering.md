@@ -599,7 +599,7 @@ dimension extent, the block tag registry
 the property-transition tables a tree needs to rewrite a leaf's `distance`
  — a state-to-state map per block, built at freeze
 from the block definitions, since `try_resolve_state` already moves a stated
-property (`crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/block_state.rs`, `try_resolve_state`).
+property (`crates/data/block/mcrs_minecraft_block_predicate/src/block_state.rs`, `try_resolve_state`).
 
 ---
 

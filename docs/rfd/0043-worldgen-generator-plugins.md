@@ -244,7 +244,7 @@ traits, as the section "Ownership, locks, dispatch and allocation" of `AGENTS.md
   starts and the terrain adaptation from it, as today. The decoration side does not read the
   index. It reads the structure tables and the starts.
 
-**The trait `Decoration`.** The trait is in `decoration.rs` of `worldgen_staging`. This is its
+**The trait `Decoration`.** The trait is in `column_region.rs` of `worldgen_staging`. This is its
 full list of items:
 
 ```rust
@@ -398,7 +398,7 @@ not close those two files at the level of items. Each step counts again and stop
 |---|---|---|
 | `worldgen_flat` (new) | 4 | `flat_layers` (today `flat.rs`), `flat_settings` (today `flat_world.rs`), `flat_column` (the flat branch of `stages.rs`), `lib` |
 | `worldgen_terrain` (new) | 14 | `beta_caves`, `biome_window`, `climate_box` (also `fill_group_climate`), `modern_carvers`, `surface`, `generation_planner`; from `lib.rs`: `chunk_lattice`, `column_fill`, `column_biomes`; from `stages.rs`: `terrain_column` (`fill_pooled`, `pack`, `build_terrain_heightmaps`, `terrain_maps`, `beta_surface_and_caves`, `TerrainScratch`); `terrain_plan` (`TerrainPlan`, `TerrainContext`, `ColumnProgram` without `features`, `ColumnGenerator`, `GeneratorSetup`, `dimension_y_sections`, the two functions of `routers.rs`); `terrain_tables` (`TerrainTables`, `MissingTerrainTable`, `WorldIds`, `PresetBiomeTables`, `FillIds`); `terrain_plan_error`; `lib`. The section "The column biomes and the terrain" gives the content of each file. |
-| `worldgen_staging` (new) | 8 | `staging` (also `merge_column` and `settle_block_entities`), `task`, `ring_cubes`, `stored_biomes`, `column_blocks`; from `stages.rs`: `column_region` (`ColumnRegion`, `RegionInputs`, `RegionScratch`, `run_region`, `filled_voxel`), `decoration` (the trait, `NoDecoration`, `WorldgenTemplates`); `lib` |
+| `worldgen_staging` (new) | 8 | `staging` (also `merge_column` and `settle_block_entities`), `task`, `ring_cubes`, `stored_biomes`, `column_blocks`; from `stages.rs`: `column_region` (`ColumnRegion`, `RegionInputs`, `RegionScratch`, `run_region`, `filled_voxel`, the trait, `NoDecoration`); `worldgen_templates` (`WorldgenTemplates`); `lib` |
 | `worldgen_decoration` (new) | 13 | `feature_compile`, `feature_program`, `features`, `generator`, `resolver`, `trees`, `beta_ores`, `decoration_scratch`, `template_names`; from `stages.rs`: `region_run`; `feature_plan` (the feature arm of `dimension_plan.rs` and the feature sources of `world_tables.rs`); `structure_stage` (the trait and `NoStructures`); `lib` |
 | `worldgen_structure_program` (new) | 6 | `compiled_structure` (from `feature_program.rs`), `structure_run` (today `structures/place.rs`), `structure_freeze` (today `structures/mod.rs`), `structure_plan` (the structure arm of `dimension_plan.rs` and of `world_tables.rs`), `vanilla_structures` (the host of the trait), `lib` |
 | `worldgen_generator` | 0 | The crate is deleted. `dimension_plan.rs` and `world_tables.rs` split by arm into the plan file of each rules crate, and each crate gets its own error type. `generate_area` and `generate_column` have users only in the example `worldgen_preview` and in benches; step 7 decides their place. |
@@ -1125,3 +1125,9 @@ dev-dependency cycle. The sections "The crate map" and "The column biomes and th
 - `TerrainPlan::carvers` gives the type `NoiseCarvers`. The plan calls `TerrainPlan::carvers`
   before the structure tables, and `TerrainPlan::build` consumes the `NoiseCarvers` after them.
 - The field of the climate table in `FeatureProgram` is private. `FeatureProgram::climate` gives it.
+
+2026-12-10, ruling of the lead on the module of the trait `Decoration`: the trait names
+`ColumnRegion` in the signature of `run`, and `ColumnRegion` names the trait in its type parameter.
+Two modules make a module cycle. Thus `column_region.rs` holds the trait, `NoDecoration` and
+`ColumnRegion`. `WorldgenTemplates` goes to `worldgen_templates.rs`, the file of its name.
+`worldgen_staging` has no `decoration.rs`.
