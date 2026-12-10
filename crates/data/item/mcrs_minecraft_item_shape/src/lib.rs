@@ -2,6 +2,7 @@
 
 extern crate alloc;
 
+mod holds;
 mod name_lookup;
 mod name_table;
 mod saved;
@@ -16,6 +17,11 @@ mod value_ref;
 mod wire_check;
 mod wire_writer;
 
+pub use holds::Holds;
+pub use holds::NoComponents;
+pub use holds::Typed;
+pub use holds::TypedWrite;
+pub use holds::Values;
 pub use name_lookup::NameLookup;
 pub use name_lookup::NoNames;
 pub use name_table::NameTable;

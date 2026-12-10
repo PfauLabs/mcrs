@@ -785,21 +785,15 @@ fn each_reader_refuses_a_stack_deeper_than_512_nbt_levels() {
     }
 
     for bundle_levels in [0, 1] {
-        let mut undecoded = saved(r#"{id:"minecraft:stone"}"#);
-        let mut components = NbtCompound::new();
-        components.put(
+        let mut undecoded = stone_with_component(
             "minecraft:entity_data",
             NbtTag::Compound(nested_compound(600)),
         );
-        undecoded.put("components", NbtTag::Compound(components));
         for _ in 0..bundle_levels {
-            let mut components = NbtCompound::new();
-            components.put(
+            undecoded = stone_with_component(
                 "minecraft:bundle_contents",
                 Nesting::Bundle.saved_list(undecoded),
             );
-            undecoded = saved(r#"{id:"minecraft:stone"}"#);
-            undecoded.put("components", NbtTag::Compound(components));
         }
         assert_eq!(
             read_saved(&undecoded, &IndexedNames),
@@ -811,10 +805,8 @@ fn each_reader_refuses_a_stack_deeper_than_512_nbt_levels() {
     for (levels, expected) in [(510, None), (511, Some(SavedError::TooDeep))] {
         let mut entity_data = nested_compound(levels);
         entity_data.put("id", NbtTag::String("minecraft:pig".into()));
-        let mut components = NbtCompound::new();
-        components.put("minecraft:entity_data", NbtTag::Compound(entity_data));
-        let mut saved_stack = saved(r#"{id:"minecraft:stone"}"#);
-        saved_stack.put("components", NbtTag::Compound(components));
+        let saved_stack =
+            stone_with_component("minecraft:entity_data", NbtTag::Compound(entity_data));
         assert_eq!(
             read_saved(&saved_stack, &IndexedNames).err(),
             expected,
@@ -827,6 +819,14 @@ fn each_reader_refuses_a_stack_deeper_than_512_nbt_levels() {
         write_saved(&custom_data, &IndexedNames),
         Err(SavedError::TooDeep)
     );
+}
+
+fn stone_with_component(name: &str, value: NbtTag) -> NbtCompound {
+    let mut components = NbtCompound::new();
+    components.put(name, value);
+    let mut stone = saved(r#"{id:"minecraft:stone"}"#);
+    stone.put("components", NbtTag::Compound(components));
+    stone
 }
 
 fn nested_compound(levels: usize) -> NbtCompound {
