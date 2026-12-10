@@ -1,6 +1,7 @@
 use bevy_ecs::prelude::*;
 use glam::DVec3;
 use mcrs_minecraft_client_column_cache::{ColumnChange, ColumnStore};
+use mcrs_minecraft_client_session::ClientPhysicsTables;
 use mcrs_minecraft_collision_table::BlockWorld;
 use mcrs_minecraft_engine_entity_motion::Crowding;
 use mcrs_minecraft_engine_entity_motion::MotionStep;
@@ -12,7 +13,6 @@ use mcrs_minecraft_entity_tick::Side;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{Age, ClientEntity};
 
-use crate::client_tables::ClientTables;
 use crate::motion_tick::MotionTick;
 use crate::ticked::ticked;
 
@@ -67,17 +67,17 @@ pub(crate) fn stir_changed_blocks(
 
 pub(crate) fn step_simulated_entities(
     columns: Res<ColumnStore>,
-    tables: Res<ClientTables>,
+    tables: Res<ClientPhysicsTables>,
     tick: Res<MotionTick>,
     mut step: MotionStep,
 ) {
     let world = BlockWorld {
         blocks: &*columns,
-        table: &tables.0.collision,
+        table: &tables.tables().collision,
     };
     step.run(
         &world,
-        &tables.0,
+        tables.tables(),
         Side::Viewer,
         tick.0,
         &Crowding::default(),

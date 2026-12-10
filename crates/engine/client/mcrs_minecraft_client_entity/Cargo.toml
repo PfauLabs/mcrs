@@ -35,7 +35,6 @@ mcrs_minecraft_entity_visual_frame = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_item.workspace = true
 mcrs_minecraft_network = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_trig.workspace = true
-mcrs_minecraft_collision_query.workspace = true
 mcrs_minecraft_entity_tick.workspace = true
 mcrs_minecraft_player_motion_state.workspace = true
 mcrs_minecraft_protocol_field.workspace = true
@@ -46,6 +45,7 @@ mcrs_voxel.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
+mcrs_minecraft_collision_query.workspace = true
 mcrs_minecraft_client_local_player.workspace = true
 mcrs_minecraft_pose.workspace = true
 mcrs_minecraft_fixtures.workspace = true

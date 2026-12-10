@@ -1,13 +1,13 @@
 use bevy_ecs::prelude::*;
 use mcrs_minecraft_client_column::Columns;
 use mcrs_minecraft_client_column_cache::ColumnStore;
+use mcrs_minecraft_client_session::ClientPhysicsTables;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::ClientEntity;
 use mcrs_voxel::{BlockStateId, SectionPos};
 
 use crate::add_entity_data::AddEntityData;
-use crate::client_tables::ClientTables;
 use crate::fuse::Fuse;
 use crate::item_entity_stack::ItemEntityStack;
 use crate::motion_tick::MotionTick;
@@ -19,7 +19,7 @@ pub(crate) fn remove_spent_entities(
     mut commands: Commands,
     mut network: ResMut<NetworkEntities>,
     tick: Res<MotionTick>,
-    tables: Res<ClientTables>,
+    tables: Res<ClientPhysicsTables>,
     columns: Res<ColumnStore>,
     entities: Query<(
         Entity,
@@ -45,7 +45,9 @@ pub(crate) fn remove_spent_entities(
             EntityType::FallingBlock => {
                 let state = data
                     .and_then(|data| u16::try_from(data.0).ok())
-                    .and_then(|number| BlockStateId::checked(number, tables.0.collision.len()));
+                    .and_then(|number| {
+                        BlockStateId::checked(number, tables.tables().collision.len())
+                    });
                 state.is_none_or(|state| state == BlockStateId::AIR)
             }
             EntityType::Tnt => fuse.is_some_and(|fuse| fuse.0 <= 0),

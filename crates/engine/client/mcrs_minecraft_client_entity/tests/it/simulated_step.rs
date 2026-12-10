@@ -1,7 +1,11 @@
 use glam::DVec3;
+use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_client_column::Column;
 use mcrs_minecraft_client_column_cache::{ColumnChange, ColumnStore};
 use mcrs_minecraft_client_entity::NetworkEntities;
+use mcrs_minecraft_client_session::ClientPhysicsTables;
+use mcrs_minecraft_collision_query::Tables;
+use mcrs_minecraft_collision_table::collision_table;
 use mcrs_minecraft_core::Look;
 use mcrs_minecraft_engine_entity_motion_state::MotionState;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
@@ -43,12 +47,17 @@ fn client_over_a_floor() -> Client {
     });
     store.insert(ColumnPos::new(0, 0), Column::unlit(-4, vec![None; 8]));
     store.set_block(FLOOR, state("minecraft:stone"));
+    let blocks = test_corpus().0.clone();
+    let registries = CurrentRegistries::new(test_registries().clone());
+    let tags = registries
+        .tags::<Block>()
+        .expect("the test registries declare block tags");
+    let tables = ClientPhysicsTables::new(Tables::new(collision_table(&blocks, &tags)));
     let mut client = Client::new();
     client.app.insert_resource(store);
-    client.app.insert_resource(test_corpus().0.clone());
-    client
-        .app
-        .insert_resource(CurrentRegistries::new(test_registries().clone()));
+    client.app.insert_resource(blocks);
+    client.app.insert_resource(registries);
+    client.app.insert_resource(tables);
     client
 }
 

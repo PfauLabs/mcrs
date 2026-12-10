@@ -3,7 +3,7 @@ use bevy_ecs::prelude::*;
 use bevy_ecs::schedule::SystemCondition;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_client_column_cache::{ColumnChange, ColumnStore};
-use mcrs_minecraft_client_session::{SessionSet, session_boundary};
+use mcrs_minecraft_client_session::{ClientPhysicsTables, SessionSet, session_boundary};
 use mcrs_minecraft_engine_entity_motion::MotionPassPlugin;
 use mcrs_minecraft_engine_entity_motion_state::MotionPass;
 use mcrs_minecraft_engine_entity_motion_state::MotionRelease;
@@ -14,7 +14,6 @@ use mcrs_minecraft_entity_visual_frame::EntityLightSystems;
 use mcrs_minecraft_network::client::ConnectionEnded;
 use mcrs_minecraft_registries::CurrentRegistries;
 
-use crate::client_tables::{ClientTables, build_client_tables, clear_client_tables};
 use crate::entity_damaged::EntityDamaged;
 use crate::entity_light::{resample_relit_entities, write_entity_light};
 use crate::fuse::burn_fuses;
@@ -56,12 +55,6 @@ impl Plugin for ClientEntityPlugin {
                         .after(ClientEntityTick)
                         .run_if(resource_exists::<ColumnStore>)
                         .run_if(resource_exists::<BedFacings>),
-                    build_client_tables
-                        .run_if(
-                            resource_exists::<Blocks>
-                                .and_then(resource_exists_and_changed::<CurrentRegistries>),
-                        )
-                        .before(MotionPass),
                     (
                         advance_motion_tick,
                         stir_changed_blocks
@@ -74,13 +67,13 @@ impl Plugin for ClientEntityPlugin {
                     hold_entities_that_do_not_step.in_set(MotionRelease),
                     step_simulated_entities
                         .run_if(resource_exists::<ColumnStore>)
-                        .run_if(resource_exists::<ClientTables>)
+                        .run_if(resource_exists::<ClientPhysicsTables>)
                         .in_set(MotionSteps),
                     (
                         burn_fuses,
                         remove_spent_entities
                             .run_if(resource_exists::<ColumnStore>)
-                            .run_if(resource_exists::<ClientTables>),
+                            .run_if(resource_exists::<ClientPhysicsTables>),
                     )
                         .chain()
                         .after(MotionPass),
@@ -100,11 +93,7 @@ impl Plugin for ClientEntityPlugin {
             )
             .add_systems(
                 Update,
-                (
-                    clear_network_entities,
-                    clear_client_tables,
-                    reset_server_ticking,
-                )
+                (clear_network_entities, reset_server_ticking)
                     .in_set(SessionSet::Clear)
                     .run_if(session_boundary),
             );

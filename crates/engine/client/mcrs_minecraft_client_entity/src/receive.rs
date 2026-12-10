@@ -3,15 +3,18 @@ use glam::DVec3;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_client_player::apply_entity_data;
 use mcrs_minecraft_client_session::{InSession, JoinedGame, Player};
+use mcrs_minecraft_engine_entity_motion_state::MotionKind;
 use mcrs_minecraft_engine_entity_motion_state::MotionState;
 use mcrs_minecraft_entity_attribute::{AttributeInstances, InstanceChange};
 use mcrs_minecraft_entity_key::{Cause, EntityUuid};
+use mcrs_minecraft_entity_tick::EntityState;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{
     Age, ClientEntity, Equipment, Living, Motion, Placement, PlayerPoseTicks, ServerTicking,
     SyncedData,
 };
 use mcrs_minecraft_entity_visual_frame::{SleepingBed, TickVelocity};
+use mcrs_minecraft_motion_state::{Body, MotionRow};
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundAddEntity, ClientboundDamageEvent, ClientboundEntityEvent, ClientboundHurtAnimation,
@@ -29,7 +32,6 @@ use crate::item_entity_stack::{ITEM_STACK_INDEX, ItemEntityStack};
 use crate::network_entities::NetworkEntities;
 use crate::orb_interpolation::OrbInterpolation;
 use crate::receive_movement;
-use crate::simulated_motion::simulated_motion;
 use crate::tracked_velocity::TrackedVelocity;
 
 pub const WORLD_LIMIT: f64 = 3.0e7;
@@ -388,5 +390,32 @@ fn on_ticking_step(event: On<Received<ClientboundTickingStep>>, ticking: ResMut<
         ticking
             .map_unchanged(|ticking| &mut ticking.steps)
             .set_if_neq(u32::try_from(packet.steps.0).unwrap_or(0));
+    }
+}
+
+fn simulated_motion(
+    client: &ClientEntity,
+    position: DVec3,
+    velocity: DVec3,
+) -> Option<(MotionState, MotionKind)> {
+    let row = motion_row(client.kind)?;
+    let key = EntityUuid(client.uuid);
+    let body = Body {
+        position,
+        velocity,
+        ..Body::default()
+    };
+    let mut state = EntityState::new(key, body, None);
+    state.phase = key.phase_offset();
+    Some((MotionState(state), MotionKind(row)))
+}
+
+fn motion_row(kind: EntityType) -> Option<MotionRow> {
+    match kind {
+        EntityType::Item => Some(MotionRow::item()),
+        EntityType::FallingBlock => Some(MotionRow::falling_block()),
+        EntityType::Tnt => Some(MotionRow::primed_tnt()),
+        EntityType::ExperienceOrb => Some(MotionRow::experience_orb()),
+        _ => None,
     }
 }

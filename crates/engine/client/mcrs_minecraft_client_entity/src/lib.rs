@@ -1,5 +1,4 @@
 mod add_entity_data;
-mod client_tables;
 pub mod delta;
 mod entity_damaged;
 mod entity_light;
@@ -14,7 +13,6 @@ mod project_simulated_positions;
 mod receive;
 mod receive_movement;
 mod remove_spent_entities;
-mod simulated_motion;
 mod simulated_step;
 mod sleeping_beds;
 mod ticked;
