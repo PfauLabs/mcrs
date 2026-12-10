@@ -14,12 +14,14 @@ use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_network::{
     ConnectionState, ForwardingRefusal, ForwardingSecret, ServerSideConnection, forwarding_query,
 };
+use mcrs_minecraft_network::{DEFAULT_HAS_JOINED_URL, DEFAULT_JOIN_URL};
 use mcrs_minecraft_protocol::packets::login::serverbound::{
     ServerboundCustomQueryAnswer, ServerboundHello, ServerboundLoginAcknowledged,
 };
 use mcrs_minecraft_protocol::{CompressionThreshold, WritePacket, uuid};
 use mcrs_minecraft_text::Text;
 use std::collections::HashMap;
+use std::fmt;
 use std::net::{IpAddr, SocketAddr};
 use std::time::Duration;
 
@@ -44,10 +46,76 @@ impl Default for NetworkCompressionThreshold {
     }
 }
 
-pub struct LoginPlugin;
+#[derive(Resource, Clone, Debug, PartialEq, Eq)]
+pub struct LoginSettings {
+    pub online_mode: bool,
+    pub prevent_proxy_connections: bool,
+    pub key_rotation_period: Duration,
+    pub join_url: String,
+    pub has_joined_url: String,
+    pub max_session_calls: usize,
+}
+
+impl Default for LoginSettings {
+    fn default() -> Self {
+        Self {
+            online_mode: true,
+            prevent_proxy_connections: false,
+            key_rotation_period: Duration::from_secs(60),
+            join_url: DEFAULT_JOIN_URL.to_owned(),
+            has_joined_url: DEFAULT_HAS_JOINED_URL.to_owned(),
+            max_session_calls: 4,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum LoginConfigError {
+    ForwardingWithOnlineMode,
+}
+
+impl fmt::Display for LoginConfigError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::ForwardingWithOnlineMode => {
+                formatter.write_str("proxy forwarding and online mode are both on")
+            }
+        }
+    }
+}
+
+impl core::error::Error for LoginConfigError {}
+
+impl LoginSettings {
+    pub fn check_forwarding(&self, forwarding_on: bool) -> Result<(), LoginConfigError> {
+        if forwarding_on && self.online_mode {
+            return Err(LoginConfigError::ForwardingWithOnlineMode);
+        }
+        Ok(())
+    }
+}
+
+#[derive(Default)]
+pub struct LoginPlugin {
+    pub settings: LoginSettings,
+}
+
+impl LoginPlugin {
+    #[must_use]
+    pub fn offline() -> Self {
+        Self {
+            settings: LoginSettings {
+                online_mode: false,
+                ..LoginSettings::default()
+            },
+        }
+    }
+}
 
 impl bevy_app::Plugin for LoginPlugin {
     fn build(&self, app: &mut bevy_app::App) {
+        app.insert_resource(self.settings.clone());
         app.insert_resource(ChatSessionId(uuid::Uuid::new_v4()));
         app.init_resource::<ServerTicks>();
         app.init_resource::<OpList>();
@@ -597,7 +665,19 @@ pub(crate) fn on_login_accepted(
 
 #[cfg(test)]
 mod tests {
-    use super::is_valid_player_name;
+    use super::{LoginConfigError, LoginPlugin, LoginSettings, is_valid_player_name};
+
+    #[test]
+    fn forwarding_and_online_mode_exclude_each_other() {
+        let online = LoginSettings::default();
+        let offline = LoginPlugin::offline().settings;
+        assert_eq!(
+            online.check_forwarding(true),
+            Err(LoginConfigError::ForwardingWithOnlineMode)
+        );
+        assert_eq!(online.check_forwarding(false), Ok(()));
+        assert_eq!(offline.check_forwarding(true), Ok(()));
+    }
 
     #[test]
     fn a_player_name_is_printable_ascii_other_than_space() {

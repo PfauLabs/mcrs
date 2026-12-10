@@ -53,7 +53,7 @@ const GUEST: Uuid = uuid!("404198aa-cc64-3021-9fdf-8766c0d0096c");
 
 fn server(host: Option<SingleplayerProfile>) -> App {
     let mut app = App::new();
-    app.add_plugins(LoginPlugin);
+    app.add_plugins(LoginPlugin::offline());
     app.add_plugins(AccessPlugin::default());
     app.init_resource::<mcrs_minecraft_network::metrics::BridgeTelemetry>();
     app.init_resource::<mcrs_minecraft_engine_session::PlayerSessionCounter>();

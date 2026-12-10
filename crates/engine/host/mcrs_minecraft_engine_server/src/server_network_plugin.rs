@@ -1,6 +1,6 @@
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, SocketAddrV4};
 
-use bevy_app::{App, Plugin};
+use bevy_app::{App, AppExit, Plugin};
 use mcrs_minecraft_engine_player_state::ClientInfoPlugin;
 use mcrs_minecraft_nbt::NbtBudget;
 use mcrs_minecraft_network::inbound_rate::InboundRateLimit;
@@ -32,6 +32,7 @@ pub struct ServerNetworkPlugin {
     pub rate_limit: InboundRateLimit,
     pub nbt_budget: NbtBudget,
     pub profile: ServerProfile,
+    pub login: LoginPlugin,
     pub forwarding: Option<ForwardingSecret>,
     pub proxy_upstreams: Vec<IpAddr>,
 }
@@ -65,6 +66,7 @@ impl Default for ServerNetworkPlugin {
             rate_limit: InboundRateLimit::default(),
             nbt_budget: NbtBudget::default(),
             profile: ServerProfile::default(),
+            login: LoginPlugin::offline(),
             forwarding: None,
             proxy_upstreams: Vec::new(),
         }
@@ -95,7 +97,17 @@ impl Plugin for ServerNetworkPlugin {
             proxy_upstreams: self.proxy_upstreams.clone(),
         });
         app.insert_resource(self.compression_threshold);
-        app.add_plugins(LoginPlugin);
+        if let Err(error) = self
+            .login
+            .settings
+            .check_forwarding(self.forwarding.is_some())
+        {
+            tracing::error!("{error}");
+            app.world_mut().write_message(AppExit::from_code(2));
+        }
+        app.add_plugins(LoginPlugin {
+            settings: self.login.settings.clone(),
+        });
         app.insert_resource(self.join_limits);
         app.add_plugins(ConfigurationStatePlugin);
         app.add_plugins(KeepAlivePlugin);

@@ -53,7 +53,7 @@ mod tests {
 
     fn server(profile: Option<ServerProfile>) -> App {
         let mut app = App::new();
-        app.add_plugins(LoginPlugin);
+        app.add_plugins(LoginPlugin::offline());
         app.init_resource::<PlayerSessionCounter>();
         if let Some(profile) = profile {
             app.insert_resource(profile);
