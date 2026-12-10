@@ -1,5 +1,6 @@
 use bevy::math::IRect;
-use mcrs_minecraft_client_widget::{EditBox, EditBoxFrame, EditBoxHighlight, EditBoxPart, Widget};
+use mcrs_minecraft_client_widget::Widget;
+use mcrs_minecraft_edit_box::{EditBox, EditBoxFrame, EditBoxHighlight, EditBoxPart};
 use mcrs_minecraft_gui_geometry::GuiPoint;
 
 use mcrs_minecraft_font::{Font, Span};

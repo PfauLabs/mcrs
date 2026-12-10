@@ -345,6 +345,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_chat_client`: The client chat screen without rendering: the input box, the history, client-side command suggestions, hint lines and the chat log
 - `mcrs_minecraft_container_gesture`: The gesture state machine of a container screen without Bevy: press, drag, release, quick move and the double click, with the drag preview
 - `mcrs_minecraft_damage`: The hit procedure of a living entity without Bevy: the damage cooldown, the reductions, the absorption, the health change, the start of the death, the hit record
+- `mcrs_minecraft_edit_box`: The edit box of the client GUI without rendering: text, cursor, selection, key input and the parts a renderer draws
 - `mcrs_minecraft_falling_block`: The rules of a falling block: which blocks fall, the start, the tick and the landing
 - `mcrs_minecraft_goals`: The goals of passive mobs for the AI stage: the goal selector, keyed random values, float, panic, random stroll, look at a player and look around, the random position searches, the goal list of the pig and the brain of each mob type with goals
 - `mcrs_minecraft_menu_geometry`: The geometry of a menu screen as data: the window area, the entry areas and the entry under the pointer

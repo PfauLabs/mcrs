@@ -1,6 +1,9 @@
+use mcrs_minecraft_client_widget::{GuiKey, KeyModifiers};
 use mcrs_minecraft_client_widget::{
-    Anchor, EditBox, EditBoxFrame, EditBoxLook, EditBoxPart, EditBoxRun, GuiKey, KeyModifiers,
-    LengthUnit, PointerButton, PointerPress, Step, WidgetEvent, WidgetId, WidgetKind, Widgets,
+    PointerButton, PointerPress, WidgetEvent, WidgetId, WidgetKind, Widgets,
+};
+use mcrs_minecraft_edit_box::{
+    Anchor, Edit, EditBox, EditBoxFrame, EditBoxLook, EditBoxPart, EditBoxRun, LengthUnit, Step,
 };
 use mcrs_minecraft_gui_geometry::{GuiPoint, GuiRect};
 
@@ -123,10 +126,16 @@ fn the_word_positions_skip_the_spaces_after_a_word() {
         let mut edit = EditBox::default();
         edit.set("foo  bar");
         edit.set_caret(from, Anchor::Move);
-        edit.right(Step::Word, Anchor::Move);
+        edit.apply(Edit::Right {
+            step: Step::Word,
+            anchor: Anchor::Move,
+        });
         assert_eq!(edit.caret(), forward, "forward from {from}");
         edit.set_caret(from, Anchor::Move);
-        edit.left(Step::Word, Anchor::Move);
+        edit.apply(Edit::Left {
+            step: Step::Word,
+            anchor: Anchor::Move,
+        });
         assert_eq!(edit.caret(), backward, "backward from {from}");
     }
 }

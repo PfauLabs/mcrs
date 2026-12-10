@@ -1,7 +1,7 @@
 use mcrs_minecraft_client_widget::{
-    CycleButton, GuiKey, KeyModifiers, PointerButton, PointerPress, WidgetEvent, WidgetId,
-    WidgetKind, Widgets,
+    CycleButton, PointerButton, PointerPress, WidgetEvent, WidgetId, WidgetKind, Widgets,
 };
+use mcrs_minecraft_client_widget::{GuiKey, KeyModifiers};
 use mcrs_minecraft_gui_geometry::GuiRect;
 
 use crate::screen::{mono, screen_of, widget};

@@ -4,9 +4,9 @@ use mcrs_minecraft_client_options::{
     ClientOptions, MAX_FRAMERATE_RANGE, MAX_FRAMERATE_STEP, VIEW_DISTANCE_DEFAULT,
     VIEW_DISTANCE_RANGE,
 };
+use mcrs_minecraft_client_widget::KeyModifiers;
 use mcrs_minecraft_client_widget::{
-    CycleButton, GuiInput, KeyModifiers, Slider, TooltipDelay, Widget, WidgetId, WidgetKind,
-    WidgetValue,
+    CycleButton, GuiInput, Slider, TooltipDelay, Widget, WidgetId, WidgetKind, WidgetValue,
 };
 use mcrs_minecraft_gui_geometry::{BUTTON_HEIGHT, DONE_BUTTON_WIDTH, GuiExtent, GuiRect};
 use mcrs_minecraft_gui_scene::GuiSize;

@@ -10,6 +10,7 @@ doctest = false
 
 [dependencies]
 libm.workspace = true
+mcrs_minecraft_edit_box.workspace = true
 mcrs_minecraft_gui_geometry.workspace = true
 
 [lints]

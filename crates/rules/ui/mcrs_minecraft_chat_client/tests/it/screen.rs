@@ -4,7 +4,7 @@ use mcrs_minecraft_chat_client::{
     ChatScreen, ClickMode, Closed, History, HistoryChange, InputStyle, Key, Outcome, Outgoing,
     RequestIds, Signing, StyleClick, UnsentDraft, keeps_draft,
 };
-use mcrs_minecraft_client_widget::{Anchor, EditBoxFrame, EditBoxPart, Step};
+use mcrs_minecraft_edit_box::{Anchor, Edit, EditBoxFrame, EditBoxPart, Step};
 use mcrs_minecraft_gui_geometry::GuiRect;
 use mcrs_minecraft_text::ClickEvent;
 
@@ -242,7 +242,7 @@ fn backspace_on_a_draft_clears_it() {
     let mut ids = RequestIds::default();
     screen.open("abc", InputStyle::Draft, 0, &cx, &mut ids);
     screen.key(
-        Key::Backspace { step: Step::Char },
+        Key::Edit(Edit::Backspace(Step::Char)),
         &mut history,
         &cx,
         &mut ids,
@@ -303,9 +303,7 @@ fn a_click_on_a_styled_line_inserts_or_suggests_by_modifier() {
         let mut ids = RequestIds::default();
         screen.open("ab", InputStyle::Plain, 0, &cx, &mut ids);
         screen.key(
-            Key::End {
-                anchor: Anchor::Move,
-            },
+            Key::Edit(Edit::End(Anchor::Move)),
             &mut History::default(),
             &cx,
             &mut ids,
@@ -337,17 +335,17 @@ fn copy_and_cut_reach_the_clipboard_only_with_a_selection() {
             input: "abc",
         },
         ClipboardRow {
-            keys: &[Key::Cut],
+            keys: &[Key::Edit(Edit::Cut)],
             copied: None,
             input: "abc",
         },
         ClipboardRow {
-            keys: &[Key::SelectAll, Key::Copy],
+            keys: &[Key::Edit(Edit::SelectAll), Key::Copy],
             copied: Some("abc"),
             input: "abc",
         },
         ClipboardRow {
-            keys: &[Key::SelectAll, Key::Cut],
+            keys: &[Key::Edit(Edit::SelectAll), Key::Edit(Edit::Cut)],
             copied: Some("abc"),
             input: "",
         },

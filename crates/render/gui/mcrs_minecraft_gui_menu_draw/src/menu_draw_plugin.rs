@@ -30,7 +30,8 @@ mod tests {
     use std::time::Duration;
 
     use bevy::time::Real;
-    use mcrs_minecraft_client_widget::{EditBox, GuiInput, Widget, WidgetId, WidgetKind, Widgets};
+    use mcrs_minecraft_client_widget::{GuiInput, Widget, WidgetId, WidgetKind, Widgets};
+    use mcrs_minecraft_edit_box::EditBox;
     use mcrs_minecraft_gui_geometry::{GuiPoint, GuiRect};
     use mcrs_minecraft_gui_primitives::gui_test_assets::{ATLAS, GUI, corpus_font};
     use mcrs_minecraft_gui_scene::GuiLayer;

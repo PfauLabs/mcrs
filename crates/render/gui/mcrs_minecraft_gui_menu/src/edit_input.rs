@@ -2,19 +2,11 @@ use bevy::clipboard::{Clipboard, ClipboardRead};
 use bevy::prelude::KeyCode;
 
 use mcrs_minecraft_chat_client::{Key, TabDirection};
-use mcrs_minecraft_client_widget::{Anchor, KeyModifiers, Step};
+use mcrs_minecraft_client_widget::KeyModifiers;
+use mcrs_minecraft_edit_box::Edit;
 
 pub fn screen_key(code: KeyCode, modifiers: KeyModifiers) -> Option<Key> {
-    let step = if modifiers.control {
-        Step::Word
-    } else {
-        Step::Char
-    };
-    let anchor = if modifiers.shift {
-        Anchor::Keep
-    } else {
-        Anchor::Move
-    };
+    let (step, anchor) = (modifiers.step(), modifiers.anchor());
     Some(match code {
         KeyCode::ArrowUp => Key::Up,
         KeyCode::ArrowDown => Key::Down,
@@ -27,17 +19,17 @@ pub fn screen_key(code: KeyCode, modifiers: KeyModifiers) -> Option<Key> {
         },
         KeyCode::Escape => Key::Escape,
         KeyCode::Enter | KeyCode::NumpadEnter => Key::Enter,
-        KeyCode::Backspace => Key::Backspace { step },
-        KeyCode::Delete => Key::Delete { step },
-        KeyCode::ArrowLeft => Key::Left { step, anchor },
-        KeyCode::ArrowRight => Key::Right { step, anchor },
-        KeyCode::Home => Key::Home { anchor },
-        KeyCode::End => Key::End { anchor },
+        KeyCode::Backspace => Key::Edit(Edit::Backspace(step)),
+        KeyCode::Delete => Key::Edit(Edit::Delete(step)),
+        KeyCode::ArrowLeft => Key::Edit(Edit::Left { step, anchor }),
+        KeyCode::ArrowRight => Key::Edit(Edit::Right { step, anchor }),
+        KeyCode::Home => Key::Edit(Edit::Home(anchor)),
+        KeyCode::End => Key::Edit(Edit::End(anchor)),
         KeyCode::PageUp => Key::PageUp,
         KeyCode::PageDown => Key::PageDown,
-        KeyCode::KeyA if modifiers.is_shortcut() => Key::SelectAll,
+        KeyCode::KeyA if modifiers.is_shortcut() => Key::Edit(Edit::SelectAll),
         KeyCode::KeyC if modifiers.is_shortcut() => Key::Copy,
-        KeyCode::KeyX if modifiers.is_shortcut() => Key::Cut,
+        KeyCode::KeyX if modifiers.is_shortcut() => Key::Edit(Edit::Cut),
         _ => return None,
     })
 }

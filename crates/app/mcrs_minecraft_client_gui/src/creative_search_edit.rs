@@ -1,6 +1,7 @@
 use bevy::input::keyboard::KeyboardInput;
 use mcrs_minecraft_chat_client::Key;
-use mcrs_minecraft_client_widget::{EditBox, KeyModifiers};
+use mcrs_minecraft_client_widget::KeyModifiers;
+use mcrs_minecraft_edit_box::{Edit, EditBox};
 use mcrs_minecraft_gui_geometry::GuiRect;
 use mcrs_minecraft_gui_menu::{pastes, screen_key};
 
@@ -17,7 +18,7 @@ pub(crate) fn apply_search(
     let copied = match input {
         SearchInput::Key { input, modifiers } => type_key(edit, input, *modifiers, paste),
         SearchInput::SelectAll => {
-            edit.select_all();
+            edit.apply(Edit::SelectAll);
             None
         }
         SearchInput::Click(anchor) => {
@@ -54,22 +55,14 @@ fn type_key(
         return None;
     };
     match key {
-        Key::Backspace { step } => {
-            edit.backspace(step);
-        }
-        Key::Delete { step } => {
-            edit.delete(step);
-        }
-        Key::Left { step, anchor } => edit.left(step, anchor),
-        Key::Right { step, anchor } => edit.right(step, anchor),
-        Key::Home { anchor } => edit.home(anchor),
-        Key::End { anchor } => edit.end(anchor),
-        Key::SelectAll => edit.select_all(),
         Key::Copy => return selected_text(edit),
-        Key::Cut => {
+        Key::Edit(Edit::Cut) => {
             let selected = selected_text(edit);
-            edit.cut();
+            edit.apply(Edit::Cut);
             return selected;
+        }
+        Key::Edit(command) => {
+            edit.apply(command);
         }
         Key::Up
         | Key::Down

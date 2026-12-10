@@ -1,7 +1,8 @@
 use mcrs_minecraft_client_widget::{
-    AreaSlot, GuiKey, KeyModifiers, PointerButton, PointerPress, SelectionList, Widget,
-    WidgetEvent, WidgetId, WidgetKind, WidgetList, Widgets,
+    AreaSlot, PointerButton, PointerPress, SelectionList, Widget, WidgetEvent, WidgetId,
+    WidgetKind, WidgetList, Widgets,
 };
+use mcrs_minecraft_client_widget::{GuiKey, KeyModifiers};
 use mcrs_minecraft_gui_geometry::GuiRect;
 
 use crate::screen::{button, key, mono, press, screen_of, widget};

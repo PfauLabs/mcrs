@@ -207,9 +207,10 @@ mod tests {
     mod jar {
 
         use mcrs_minecraft_client_widget::{
-            AreaSlot, GuiInput, KeyModifiers, PointerButton, PointerPress, WidgetId, WidgetList,
-            Widgets,
+            AreaSlot, GuiInput, PointerButton, PointerPress, WidgetId, WidgetList, Widgets,
         };
+
+        use mcrs_minecraft_client_widget::KeyModifiers;
         use mcrs_minecraft_gui_geometry::{GuiExtent, GuiPoint, GuiRect};
 
         use super::*;

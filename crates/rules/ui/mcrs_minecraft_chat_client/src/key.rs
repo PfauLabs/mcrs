@@ -1,5 +1,5 @@
 use crate::tab_direction::TabDirection;
-use mcrs_minecraft_client_widget::{Anchor, Step};
+use mcrs_minecraft_edit_box::Edit;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Key {
@@ -8,15 +8,8 @@ pub enum Key {
     Tab { direction: TabDirection },
     Escape,
     Enter,
-    Backspace { step: Step },
-    Delete { step: Step },
-    Left { step: Step, anchor: Anchor },
-    Right { step: Step, anchor: Anchor },
-    Home { anchor: Anchor },
-    End { anchor: Anchor },
     PageUp,
     PageDown,
-    SelectAll,
     Copy,
-    Cut,
+    Edit(Edit),
 }

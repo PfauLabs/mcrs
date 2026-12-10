@@ -161,9 +161,10 @@ fn draw_separators(
 mod tests {
     use super::*;
     use mcrs_minecraft_client_widget::{
-        EditBox, EditBoxLook, GuiInput, GuiKey, KeyModifiers, Overflow, Slider,
-        TooltipDelay as Delay, WidgetId, WidgetKind, Widgets,
+        GuiInput, Overflow, Slider, TooltipDelay as Delay, WidgetId, WidgetKind, Widgets,
     };
+    use mcrs_minecraft_client_widget::{GuiKey, KeyModifiers};
+    use mcrs_minecraft_edit_box::{EditBox, EditBoxLook};
     use mcrs_minecraft_font::Span;
     use mcrs_minecraft_gui_atlas::GuiSpriteId;
     use mcrs_minecraft_gui_geometry::{GuiExtent, GuiPoint, GuiRect};

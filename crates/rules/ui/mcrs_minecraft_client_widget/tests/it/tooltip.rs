@@ -1,5 +1,6 @@
+use mcrs_minecraft_client_widget::{GuiKey, KeyModifiers};
 use mcrs_minecraft_client_widget::{
-    GuiKey, KeyModifiers, PointerButton, TooltipAnchor, TooltipDelay, TooltipRequest, WidgetId,
+    PointerButton, TooltipAnchor, TooltipDelay, TooltipRequest, WidgetId,
 };
 use mcrs_minecraft_gui_geometry::{GuiExtent, GuiPoint, GuiRect};
 

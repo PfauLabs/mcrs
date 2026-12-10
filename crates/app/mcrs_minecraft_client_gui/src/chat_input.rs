@@ -12,8 +12,10 @@ use mcrs_minecraft_chat_client::{
     ChatScreen, ClickMode, Closed, Context, History, HistoryChange, InputStyle, Key, Outcome,
     RequestIds, StyleClick, Tag, UnsentDraft,
 };
-use mcrs_minecraft_client_widget::{Anchor, DOUBLE_CLICK_MS, KeyModifiers};
+use mcrs_minecraft_client_widget::DOUBLE_CLICK_MS;
+use mcrs_minecraft_client_widget::KeyModifiers;
 use mcrs_minecraft_command::Source;
+use mcrs_minecraft_edit_box::{Anchor, Edit};
 use mcrs_minecraft_gui_geometry::GuiPoint;
 use mcrs_minecraft_gui_menu::{modifiers, text_width};
 use mcrs_minecraft_gui_screen::Backdrop;
@@ -385,7 +387,7 @@ fn type_keys(
             outcome,
             Outcome::Ignored | Outcome::Copy(_) | Outcome::Page(_)
         ) {
-            typed.scroll = key != Some(Key::SelectAll);
+            typed.scroll = key != Some(Key::Edit(Edit::SelectAll));
         }
         match outcome {
             Outcome::Closed(how) => typed.closed = Some(how),
@@ -540,8 +542,8 @@ mod tests {
     use super::*;
     use mcrs_minecraft_client_local_world::ScreenMessage;
     use mcrs_minecraft_client_session::JoinedGame;
-    use mcrs_minecraft_client_widget::Step;
     use mcrs_minecraft_client_world::chat::{CommandTree, OnlinePlayers};
+    use mcrs_minecraft_edit_box::Step;
     use mcrs_minecraft_gui_screen::GuiScreenPlugin;
     use mcrs_minecraft_text::IntoText;
 
@@ -669,10 +671,13 @@ mod tests {
 
         keys.press(KeyCode::KeyA);
         let held = modifiers(&keys);
-        assert_eq!(screen_key(KeyCode::KeyA, held), Some(Key::SelectAll));
+        assert_eq!(
+            screen_key(KeyCode::KeyA, held),
+            Some(Key::Edit(Edit::SelectAll))
+        );
         assert_eq!(
             screen_key(KeyCode::Backspace, held),
-            Some(Key::Backspace { step: Step::Word })
+            Some(Key::Edit(Edit::Backspace(Step::Word)))
         );
         capture_keys(&mut keys);
         assert!(!keys.pressed(KeyCode::KeyA), "chat captures the typed key");
@@ -690,10 +695,10 @@ mod tests {
         capture_keys(&mut keys);
         assert_eq!(
             screen_key(KeyCode::ArrowLeft, modifiers(&keys)),
-            Some(Key::Left {
+            Some(Key::Edit(Edit::Left {
                 step: Step::Char,
                 anchor: Anchor::Keep
-            })
+            }))
         );
         keys.release(KeyCode::ShiftLeft);
         capture_keys(&mut keys);

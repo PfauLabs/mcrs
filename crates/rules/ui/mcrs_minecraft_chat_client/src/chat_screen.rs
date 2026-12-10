@@ -13,10 +13,10 @@ use crate::outgoing::Outgoing;
 use crate::signing::Signing;
 use crate::style_click::StyleClick;
 use mcrs_command_syntax::Span;
-use mcrs_minecraft_client_widget::{
-    Anchor, EditBox, EditBoxFrame, EditBoxLook, EditBoxPart, EditBoxRun, LengthUnit,
-};
 use mcrs_minecraft_command_argument_vanilla::VanillaLookup;
+use mcrs_minecraft_edit_box::{
+    Anchor, Edit, EditBox, EditBoxFrame, EditBoxLook, EditBoxPart, EditBoxRun, Edited, LengthUnit,
+};
 use mcrs_minecraft_gui_geometry::GuiRect;
 use mcrs_minecraft_protocol_field::CommandSuggestion;
 use mcrs_minecraft_text::{ClickEvent, TextTypes};
@@ -248,7 +248,11 @@ impl ChatScreen {
         cx: &Context<'_, L>,
         request_ids: &mut RequestIds,
     ) -> Outcome {
-        self.edited(|edit| edit.insert(text), cx, request_ids)
+        if self.edit.insert(text) {
+            self.changed(cx, request_ids)
+        } else {
+            Outcome::Ignored
+        }
     }
 
     pub fn click_style<L: VanillaLookup, I: TextTypes>(
@@ -320,53 +324,33 @@ impl ChatScreen {
                     Outcome::Ignored
                 }
             }
-            Key::Backspace { .. } if self.draft => {
+            Key::Edit(Edit::Backspace(_)) if self.draft => {
                 self.edit.set("");
                 self.changed(cx, request_ids)
             }
             Key::Escape => Outcome::Closed(Closed::Escape),
-            Key::Backspace { step } => self.edited(|edit| edit.backspace(step), cx, request_ids),
-            Key::Delete { step } => self.edited(|edit| edit.delete(step), cx, request_ids),
-            Key::Cut => {
+            Key::Edit(Edit::Cut) => {
                 let selected = self.edit.selected().to_owned();
-                if self.edit.cut() {
+                if self.edit.apply(Edit::Cut) == Edited::Text {
                     self.changed(cx, request_ids);
                     Outcome::Copy(selected)
                 } else {
                     Outcome::Ignored
                 }
             }
+            Key::Edit(edit) => match self.edit.apply(edit) {
+                Edited::Text => self.changed(cx, request_ids),
+                Edited::Caret => Outcome::Handled,
+                Edited::Nothing => Outcome::Ignored,
+            },
             Key::Copy if self.edit.selected().is_empty() => Outcome::Ignored,
             Key::Copy => Outcome::Copy(self.edit.selected().to_owned()),
-            Key::Left { step, anchor } => self.moved(|edit| edit.left(step, anchor)),
-            Key::Right { step, anchor } => self.moved(|edit| edit.right(step, anchor)),
-            Key::Home { anchor } => self.moved(|edit| edit.home(anchor)),
-            Key::End { anchor } => self.moved(|edit| edit.end(anchor)),
-            Key::SelectAll => self.moved(EditBox::select_all),
             Key::Enter => self.enter(history, cx),
             Key::PageUp => Outcome::Page(1),
             Key::PageDown => Outcome::Page(-1),
             Key::Up => self.recall(-1, history, cx, request_ids),
             Key::Down => self.recall(1, history, cx, request_ids),
         }
-    }
-
-    fn edited<L: VanillaLookup>(
-        &mut self,
-        edit: impl FnOnce(&mut EditBox) -> bool,
-        cx: &Context<'_, L>,
-        request_ids: &mut RequestIds,
-    ) -> Outcome {
-        if edit(&mut self.edit) {
-            self.changed(cx, request_ids)
-        } else {
-            Outcome::Ignored
-        }
-    }
-
-    fn moved(&mut self, edit: impl FnOnce(&mut EditBox)) -> Outcome {
-        edit(&mut self.edit);
-        Outcome::Handled
     }
 
     fn recall<L: VanillaLookup>(

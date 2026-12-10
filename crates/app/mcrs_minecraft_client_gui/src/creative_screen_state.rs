@@ -1,12 +1,12 @@
 use bevy::math::IRect;
 use bevy::math::IVec2;
 use bevy::prelude::Resource;
-use mcrs_minecraft_client_widget::EditBox;
-use mcrs_minecraft_client_widget::EditBoxFrame;
-use mcrs_minecraft_client_widget::EditBoxLook;
-use mcrs_minecraft_client_widget::EditBoxPart;
-use mcrs_minecraft_client_widget::LengthUnit;
 use mcrs_minecraft_creative_content::SearchQuery;
+use mcrs_minecraft_edit_box::EditBox;
+use mcrs_minecraft_edit_box::EditBoxFrame;
+use mcrs_minecraft_edit_box::EditBoxLook;
+use mcrs_minecraft_edit_box::EditBoxPart;
+use mcrs_minecraft_edit_box::LengthUnit;
 use mcrs_minecraft_gui_scene::GuiSize;
 use mcrs_minecraft_gui_screen::FigurePlacement;
 use mcrs_minecraft_item_stack::ItemStack;

@@ -1,0 +1,16 @@
+[package]
+name = "mcrs_minecraft_edit_box"
+description = "The edit box of the client GUI without rendering: text, cursor, selection, key input and the parts a renderer draws"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+test = false
+doctest = false
+
+[dependencies]
+libm.workspace = true
+mcrs_minecraft_gui_geometry.workspace = true
+
+[lints]
+workspace = true

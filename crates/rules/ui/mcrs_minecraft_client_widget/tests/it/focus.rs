@@ -1,6 +1,6 @@
+use mcrs_minecraft_client_widget::{GuiKey, KeyModifiers};
 use mcrs_minecraft_client_widget::{
-    GuiKey, KeyModifiers, Overflow, Widget, WidgetEvent, WidgetId, WidgetKind, WidgetPushError,
-    Widgets,
+    Overflow, Widget, WidgetEvent, WidgetId, WidgetKind, WidgetPushError, Widgets,
 };
 use mcrs_minecraft_gui_geometry::GuiRect;
 

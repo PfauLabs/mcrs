@@ -7,8 +7,6 @@ use crate::edit_box_highlight::EditBoxHighlight;
 use crate::edit_box_look::EditBoxLook;
 use crate::edit_box_part::EditBoxPart;
 use crate::edit_box_run::EditBoxRun;
-use crate::gui_key::GuiKey;
-use crate::key_modifiers::KeyModifiers;
 use crate::length_unit::LengthUnit;
 use crate::step::Step;
 use mcrs_minecraft_gui_geometry::GuiPoint;
@@ -22,6 +20,31 @@ const BLINK_MS: u64 = 300;
 
 fn is_allowed(c: char) -> bool {
     !matches!(c, '\0'..='\u{1f}' | '\u{7f}' | '\u{a7}')
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Edit {
+    Backspace(Step),
+    Delete(Step),
+    Left { step: Step, anchor: Anchor },
+    Right { step: Step, anchor: Anchor },
+    Home(Anchor),
+    End(Anchor),
+    SelectAll,
+    Cut,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Edited {
+    Nothing,
+    Caret,
+    Text,
+}
+
+impl Edited {
+    const fn text_if(changed: bool) -> Self {
+        if changed { Self::Text } else { Self::Nothing }
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -321,37 +344,42 @@ impl EditBox {
         }
     }
 
-    pub fn backspace(&mut self, step: Step) -> bool {
+    fn backspace(&mut self, step: Step) -> bool {
         self.editable && self.remove_to(self.previous(step))
     }
 
-    pub fn delete(&mut self, step: Step) -> bool {
+    fn delete(&mut self, step: Step) -> bool {
         self.editable && self.remove_to(self.next(step))
     }
 
-    pub fn left(&mut self, step: Step, anchor: Anchor) {
+    fn left(&mut self, step: Step, anchor: Anchor) -> Edited {
         self.set_caret(self.previous(step), anchor);
+        Edited::Caret
     }
 
-    pub fn right(&mut self, step: Step, anchor: Anchor) {
+    fn right(&mut self, step: Step, anchor: Anchor) -> Edited {
         self.set_caret(self.next(step), anchor);
+        Edited::Caret
     }
 
-    pub fn home(&mut self, anchor: Anchor) {
+    fn home(&mut self, anchor: Anchor) -> Edited {
         self.set_caret(0, anchor);
+        Edited::Caret
     }
 
-    pub fn end(&mut self, anchor: Anchor) {
+    fn end(&mut self, anchor: Anchor) -> Edited {
         self.set_caret(self.text.len(), anchor);
+        Edited::Caret
     }
 
-    pub fn select_all(&mut self) {
+    fn select_all(&mut self) -> Edited {
         self.anchor = 0;
         self.caret = self.text.len();
         self.first = 0;
+        Edited::Caret
     }
 
-    pub fn cut(&mut self) -> bool {
+    fn cut(&mut self) -> bool {
         self.editable && self.caret != self.anchor && self.remove_to(self.caret)
     }
 
@@ -487,31 +515,21 @@ impl EditBox {
         }
     }
 
-    pub(crate) fn key_press(&mut self, key: GuiKey, modifiers: KeyModifiers) -> Option<bool> {
-        if !self.editing {
-            self.editing = key.is_activation();
-            return self.editing.then_some(false);
+    pub fn begin_editing(&mut self) {
+        self.editing = true;
+    }
+
+    pub fn apply(&mut self, edit: Edit) -> Edited {
+        match edit {
+            Edit::Backspace(step) => Edited::text_if(self.backspace(step)),
+            Edit::Delete(step) => Edited::text_if(self.delete(step)),
+            Edit::Cut => Edited::text_if(self.cut()),
+            Edit::Left { step, anchor } => self.left(step, anchor),
+            Edit::Right { step, anchor } => self.right(step, anchor),
+            Edit::Home(anchor) => self.home(anchor),
+            Edit::End(anchor) => self.end(anchor),
+            Edit::SelectAll => self.select_all(),
         }
-        let step = if modifiers.control {
-            Step::Word
-        } else {
-            Step::Char
-        };
-        let anchor = if modifiers.shift {
-            Anchor::Keep
-        } else {
-            Anchor::Move
-        };
-        match key {
-            GuiKey::Backspace => return Some(self.backspace(step)),
-            GuiKey::Delete => return Some(self.delete(step)),
-            GuiKey::Left => self.left(step, anchor),
-            GuiKey::Right => self.right(step, anchor),
-            GuiKey::Home => self.home(anchor),
-            GuiKey::End => self.end(anchor),
-            _ => return None,
-        }
-        Some(false)
     }
 
     pub fn click(&mut self, rect: GuiRect, x: f64, anchor: Anchor, width: &impl Fn(&str) -> i32) {

@@ -6,9 +6,8 @@ use bevy::input::mouse::AccumulatedMouseScroll;
 use bevy::math::DVec2;
 use bevy::prelude::*;
 use bevy::time::Real;
-use mcrs_minecraft_client_widget::{
-    GuiKey, KeyModifiers, PointerButton, PointerPress, WidgetEvent, Widgets,
-};
+use mcrs_minecraft_client_widget::{GuiKey, KeyModifiers};
+use mcrs_minecraft_client_widget::{PointerButton, PointerPress, WidgetEvent, Widgets};
 use mcrs_minecraft_gui_geometry::GuiPoint;
 
 use crate::edit_input::clipboard_text;
@@ -304,9 +303,8 @@ pub fn gui_key(code: KeyCode) -> Option<GuiKey> {
 
 #[cfg(test)]
 mod tests {
-    use mcrs_minecraft_client_widget::{
-        EditBox, GuiInput, Widget, WidgetId, WidgetKind, WidgetValue,
-    };
+    use mcrs_minecraft_client_widget::{GuiInput, Widget, WidgetId, WidgetKind, WidgetValue};
+    use mcrs_minecraft_edit_box::EditBox;
     use mcrs_minecraft_gui_geometry::{GuiExtent, GuiPoint, GuiRect};
 
     use super::*;

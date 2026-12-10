@@ -1,5 +1,6 @@
+use mcrs_minecraft_client_widget::{GuiKey, KeyModifiers};
 use mcrs_minecraft_client_widget::{
-    GuiKey, KeyModifiers, PointerButton, Tab, TabBar, WidgetEvent, WidgetId, WidgetKind, Widgets,
+    PointerButton, Tab, TabBar, WidgetEvent, WidgetId, WidgetKind, Widgets,
 };
 use mcrs_minecraft_gui_geometry::{GuiExtent, GuiPoint, GuiRect};
 

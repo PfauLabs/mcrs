@@ -4,7 +4,7 @@ use bevy::time::Real;
 use mcrs_minecraft_chat_client::{
     ARGUMENT_COLOURS, ChatScreen, Highlight, Tag, Tooltip as SuggestionTooltip,
 };
-use mcrs_minecraft_client_widget::{EditBoxFrame, EditBoxRun};
+use mcrs_minecraft_edit_box::{EditBoxFrame, EditBoxRun};
 
 use crate::chat_suggestions;
 use crate::chat_view::{

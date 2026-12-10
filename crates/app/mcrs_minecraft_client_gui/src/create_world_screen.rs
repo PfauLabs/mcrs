@@ -3,9 +3,10 @@ use std::time::Duration;
 
 use bevy::prelude::Resource;
 use mcrs_minecraft_client_widget::{
-    CycleButton, EditBox, EditBoxHint, GuiInput, LengthUnit, Overflow, Tab, TabBar, TooltipDelay,
-    Widget, WidgetEvent, WidgetId, WidgetKind, WidgetValue, Widgets,
+    CycleButton, GuiInput, Overflow, Tab, TabBar, TooltipDelay, Widget, WidgetEvent, WidgetId,
+    WidgetKind, WidgetValue, Widgets,
 };
+use mcrs_minecraft_edit_box::{EditBox, EditBoxHint, LengthUnit};
 use mcrs_minecraft_gui_geometry::{Alignment, GuiExtent, GuiRect};
 use mcrs_minecraft_gui_layout::{
     Child, Grid, GridChild, LayoutCell, Padding, Stack, text_line_extent,

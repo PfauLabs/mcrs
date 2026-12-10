@@ -1,8 +1,11 @@
 use core::time::Duration;
 use mcrs_minecraft_gui_menu::gui_key;
 
-use mcrs_minecraft_client_widget::{Anchor, DOUBLE_CLICK_MS, GuiKey};
+use mcrs_minecraft_client_widget::DOUBLE_CLICK_MS;
+
+use mcrs_minecraft_client_widget::GuiKey;
 use mcrs_minecraft_container_gesture::Modifiers;
+use mcrs_minecraft_edit_box::Anchor;
 use mcrs_minecraft_menu_geometry::CreativeHit;
 
 use crate::gesture_input::GestureInput;

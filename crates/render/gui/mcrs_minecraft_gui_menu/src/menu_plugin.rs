@@ -79,10 +79,12 @@ mod tests {
     use bevy::input::mouse::AccumulatedMouseScroll;
     use bevy::time::Real;
     use bevy::window::PrimaryWindow;
+    use mcrs_minecraft_client_widget::KeyModifiers;
     use mcrs_minecraft_client_widget::{
-        AreaSlot, CycleButton, EditBox, GuiInput, KeyModifiers, Slider, Tab, TabBar, Widget,
-        WidgetEvent, WidgetId, WidgetKind, WidgetList, WidgetValue, Widgets,
+        AreaSlot, CycleButton, GuiInput, Slider, Tab, TabBar, Widget, WidgetEvent, WidgetId,
+        WidgetKind, WidgetList, WidgetValue, Widgets,
     };
+    use mcrs_minecraft_edit_box::EditBox;
     use mcrs_minecraft_gui_geometry::{GuiExtent, GuiPoint, GuiRect};
 
     use super::*;

@@ -1,3 +1,5 @@
+use mcrs_minecraft_edit_box::{Anchor, Step};
+
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct KeyModifiers {
@@ -26,5 +28,19 @@ impl KeyModifiers {
     #[must_use]
     pub const fn is_shortcut(self) -> bool {
         self.control && !self.shift && !self.alt
+    }
+
+    #[must_use]
+    pub const fn step(self) -> Step {
+        if self.control { Step::Word } else { Step::Char }
+    }
+
+    #[must_use]
+    pub const fn anchor(self) -> Anchor {
+        if self.shift {
+            Anchor::Keep
+        } else {
+            Anchor::Move
+        }
     }
 }

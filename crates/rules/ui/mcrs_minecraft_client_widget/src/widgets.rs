@@ -4,9 +4,7 @@ use alloc::vec::Vec;
 use core::error::Error;
 use core::fmt;
 
-use crate::anchor::Anchor;
 use crate::button_sprite::ButtonSprite;
-use crate::edit_box::EditBox;
 use crate::gui_input::GuiInput;
 use crate::gui_key::GuiKey;
 use crate::input_device::InputDevice;
@@ -24,6 +22,10 @@ use crate::widget_kind::WidgetKind;
 use crate::widget_placement::WidgetPlacement;
 use crate::widget_sprite::WidgetSprite;
 use crate::widget_value::WidgetValue;
+use mcrs_minecraft_edit_box::Anchor;
+use mcrs_minecraft_edit_box::Edit;
+use mcrs_minecraft_edit_box::EditBox;
+use mcrs_minecraft_edit_box::Edited;
 use mcrs_minecraft_gui_geometry::GuiExtent;
 use mcrs_minecraft_gui_geometry::GuiPoint;
 use mcrs_minecraft_gui_geometry::GuiRect;
@@ -703,7 +705,7 @@ impl Widgets {
             return None;
         }
         let selected = selected.to_owned();
-        if edit.cut() {
+        if edit.apply(Edit::Cut) == Edited::Text {
             events.push(WidgetEvent::ValueChanged { widget: id });
         }
         edit.scroll(rect, width);
@@ -712,7 +714,7 @@ impl Widgets {
 
     pub fn select_all(&mut self) {
         if let Some(target) = self.editing_box_mut() {
-            target.edit.select_all();
+            target.edit.apply(Edit::SelectAll);
         }
     }
 
@@ -1276,7 +1278,15 @@ impl Widgets {
             return self.change_mode;
         }
         if let WidgetKind::EditBox(edit) = &mut widget.kind {
-            let Some(changed) = edit.key_press(key, modifiers) else {
+            let changed = if edit.is_editing() {
+                let Some(command) = key.edit(modifiers) else {
+                    return false;
+                };
+                edit.apply(command) == Edited::Text
+            } else if key.is_activation() {
+                edit.begin_editing();
+                false
+            } else {
                 return false;
             };
             edit.scroll(rect, width);
