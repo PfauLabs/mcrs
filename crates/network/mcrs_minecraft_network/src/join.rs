@@ -1,6 +1,6 @@
+use crate::RawConnection;
 use crate::identity;
 use crate::packet_io::{ByteStream, Inbound, PacketIo, decode_body};
-use crate::{RawConnection, SwitchMode};
 use anyhow::bail;
 use bytes::Bytes;
 use mcrs_minecraft_core::VERSION;
@@ -27,6 +27,7 @@ use mcrs_minecraft_protocol::resource_pack::KnownPack;
 use mcrs_minecraft_protocol::setting::{ChatMode, DisplayedSkinParts, MainArm, ParticleStatus};
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Bounded, CompressionThreshold, Packet, VarInt, WritePacket};
+use mcrs_minecraft_protocol::{LoginVersion, SwitchMode};
 use std::net::SocketAddr;
 use tracing::info;
 
@@ -93,7 +94,8 @@ async fn log_in<S: ByteStream>(
     io: &mut PacketIo<S>,
     join: &Join,
 ) -> anyhow::Result<(ServerProfile, SwitchMode)> {
-    let Some(switch_mode) = SwitchMode::of(join.protocol_version) else {
+    let Some(switch_mode) = LoginVersion::of(join.protocol_version).map(LoginVersion::switch_mode)
+    else {
         bail!(
             "no login switch mode is known for protocol version {}",
             join.protocol_version

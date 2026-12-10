@@ -12,6 +12,7 @@ workspace = true
 bevy = ["dep:bevy_ecs"]
 
 [dependencies]
+mcrs_minecraft_core.workspace = true
 mcrs_minecraft_resource.workspace = true
 bevy_ecs = { workspace = true, optional = true }
 mcrs_minecraft_profile.workspace = true
@@ -29,6 +30,5 @@ derive_more = { workspace = true, features = ["from", "into", "deref", "deref_mu
 flate2.workspace = true
 
 [dev-dependencies]
-mcrs_minecraft_core.workspace = true
 mcrs_minecraft_fixtures.workspace = true
 rand.workspace = true

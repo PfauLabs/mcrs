@@ -8,7 +8,7 @@ use crate::shared_frames::{SharedAppend, SharedFrames};
 use crate::writer_signal::WriterSignal;
 #[cfg(not(target_family = "wasm"))]
 use crate::writer_wakes::WriterWakes;
-use crate::{Instant, ReceivedPacket, SwitchMode};
+use crate::{Instant, ReceivedPacket};
 use bytes::{Bytes, BytesMut};
 use mcrs_minecraft_move_validate::{Verdict, check_serverbound};
 use mcrs_minecraft_protocol::packets::configuration::serverbound::ServerboundFinishConfiguration;
@@ -22,6 +22,7 @@ use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{
     CompressionThreshold, Decode, Encode, Packet, PacketDecoder, PacketEncoder, VarInt, WritePacket,
 };
+use mcrs_minecraft_protocol::{LoginVersion, SwitchMode};
 use std::io;
 use std::io::ErrorKind;
 use std::net::SocketAddr;
@@ -483,7 +484,7 @@ impl RawConnection {
             outgoing: outgoing_tx,
             recv: InboundReceiver::from_packets(inbound_rx),
             remote_addr: addr,
-            switch_mode: SwitchMode::of_own_version(),
+            switch_mode: LoginVersion::OWN.switch_mode(),
             announced_compression: None,
             awaits_login_acknowledgement: false,
             signal: Arc::new(WriterSignal::default()),

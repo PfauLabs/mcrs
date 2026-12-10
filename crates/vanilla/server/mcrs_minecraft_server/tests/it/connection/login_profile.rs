@@ -20,7 +20,8 @@ use mcrs_minecraft_engine_shared::{
 use mcrs_minecraft_network::OutboundReceiver;
 use mcrs_minecraft_network::event::run_event_loop;
 use mcrs_minecraft_network::metrics::PacketDispatcher;
-use mcrs_minecraft_network::{ConnectionState, ReceivedPacket, ServerSideConnection, SwitchMode};
+use mcrs_minecraft_network::{ConnectionState, ReceivedPacket, ServerSideConnection};
+use mcrs_minecraft_protocol::SwitchMode;
 use mcrs_minecraft_protocol::decode::{PacketDecoder, PacketFrame};
 use mcrs_minecraft_protocol::packets::common::serverbound::ClientInformation;
 use mcrs_minecraft_protocol::packets::configuration;

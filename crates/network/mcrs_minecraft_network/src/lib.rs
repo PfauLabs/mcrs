@@ -78,28 +78,6 @@ pub struct ReceivedPacket {
     pub verdict: Option<Verdict>,
 }
 
-#[derive(Debug, PartialEq, Eq, Clone, Copy)]
-pub enum SwitchMode {
-    Immediate,
-    Acknowledged,
-}
-
-pub const PROTOCOL_26_3: i32 = 777;
-
-impl SwitchMode {
-    pub fn of_own_version() -> Self {
-        Self::of(mcrs_minecraft_core::VERSION.protocol_version).unwrap_or(Self::Immediate)
-    }
-
-    pub fn of(protocol_version: i32) -> Option<Self> {
-        match protocol_version {
-            PROTOCOL_26_3 => Some(Self::Immediate),
-            own if own == mcrs_minecraft_core::VERSION.protocol_version => Some(Self::Acknowledged),
-            _ => None,
-        }
-    }
-}
-
 pub fn certificate_hash_from_hex(hex: &str) -> anyhow::Result<[u8; 32]> {
     let hex = hex.trim();
     if hex.len() != 64 {

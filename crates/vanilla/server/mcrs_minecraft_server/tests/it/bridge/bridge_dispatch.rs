@@ -12,9 +12,9 @@ use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarge
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_network::OutboundReceiver;
 use mcrs_minecraft_network::ServerSideConnection;
-use mcrs_minecraft_network::SwitchMode;
 use mcrs_minecraft_network::metrics::BridgeTelemetry;
 use mcrs_minecraft_protocol::Packet;
+use mcrs_minecraft_protocol::SwitchMode;
 use mcrs_minecraft_protocol::packets::login::clientbound::LoginCompression;
 use mcrs_minecraft_protocol::{CompressionThreshold, Decode, PacketDecoder};
 use mcrs_minecraft_protocol_clientbound::chunk::{ChunkData, LightData};

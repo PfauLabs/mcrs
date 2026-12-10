@@ -1,7 +1,8 @@
 use bevy_app::{App, FixedPreUpdate};
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_network::packet_io::PacketIo;
-use mcrs_minecraft_network::{BoundAddress, NetworkPlugin, PROTOCOL_26_3, ServerSideConnection};
+use mcrs_minecraft_network::{BoundAddress, NetworkPlugin, ServerSideConnection};
+use mcrs_minecraft_protocol::PROTOCOL_26_3;
 use mcrs_minecraft_protocol::handshake::Intent;
 use mcrs_minecraft_protocol::packets::intent::serverbound::ServerboundHandshake;
 use mcrs_minecraft_protocol::packets::login::clientbound::ClientboundLoginDisconnect;
