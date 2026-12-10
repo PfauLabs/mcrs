@@ -19,7 +19,7 @@ use mcrs_minecraft_protocol::packets::login::serverbound::{
     ServerboundCustomQueryAnswer, ServerboundHello, ServerboundLoginAcknowledged,
 };
 use mcrs_minecraft_protocol::{CompressionThreshold, WritePacket, uuid};
-use mcrs_minecraft_session::{DEFAULT_HAS_JOINED_URL, DEFAULT_JOIN_URL, SessionCall};
+use mcrs_minecraft_session::{DEFAULT_HAS_JOINED_URL, SessionCall};
 use mcrs_minecraft_text::Text;
 use std::collections::HashMap;
 use std::fmt;
@@ -57,7 +57,6 @@ pub struct LoginSettings {
     pub online_mode: bool,
     pub prevent_proxy_connections: bool,
     pub key_rotation_period: Duration,
-    pub join_url: String,
     pub has_joined_url: String,
     pub max_session_calls: usize,
     pub has_joined_call: HasJoinedCall,
@@ -69,7 +68,6 @@ impl Default for LoginSettings {
             online_mode: true,
             prevent_proxy_connections: false,
             key_rotation_period: Duration::from_secs(60),
-            join_url: DEFAULT_JOIN_URL.to_owned(),
             has_joined_url: DEFAULT_HAS_JOINED_URL.to_owned(),
             max_session_calls: 4,
             has_joined_call: session_has_joined_call,
