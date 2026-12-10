@@ -135,7 +135,7 @@ fn internal_exception(detail: impl fmt::Display) -> Text {
 }
 
 pub(crate) fn refuse_login(
-    commands: &mut Commands,
+    mut commands: Commands,
     connection: Entity,
     con: &mut ServerSideConnection,
     reason: Text,
@@ -229,7 +229,7 @@ fn take_exchange(awaiting: Option<&mut AwaitingKey>) -> Option<(KeyExchange, Str
 }
 
 fn start_key_task(
-    commands: &mut Commands,
+    mut commands: Commands,
     connection: Entity,
     con: &mut ServerSideConnection,
     name: String,
@@ -247,7 +247,7 @@ fn start_key_task(
 }
 
 fn unexpected_packet(
-    commands: &mut Commands,
+    commands: Commands,
     connection: Entity,
     con: &mut ServerSideConnection,
     packet: &str,
@@ -269,7 +269,7 @@ pub(crate) fn handle_key_packet(
     };
     let Some((KeyExchange::X25519(exchange), name)) = take_exchange(awaiting.map(Mut::into_inner))
     else {
-        unexpected_packet(&mut commands, connection, &mut con, "key");
+        unexpected_packet(commands.reborrow(), connection, &mut con, "key");
         return;
     };
     let client_key = packet.client_key.0.to_vec();
@@ -279,7 +279,7 @@ pub(crate) fn handle_key_packet(
             .finish(&client_key, &signature)
             .map_err(KeyFailure::X25519)
     });
-    start_key_task(&mut commands, connection, &mut con, name, task);
+    start_key_task(commands.reborrow(), connection, &mut con, name, task);
 }
 
 pub(crate) fn handle_key_packet_26_3(
@@ -297,7 +297,7 @@ pub(crate) fn handle_key_packet_26_3(
     let (Some((KeyExchange::Rsa(exchange), name)), Some(rsa)) =
         (take_exchange(awaiting.map(Mut::into_inner)), rsa)
     else {
-        unexpected_packet(&mut commands, connection, &mut con, "key");
+        unexpected_packet(commands.reborrow(), connection, &mut con, "key");
         return;
     };
     let encrypted = EncryptedKeyExchange {
@@ -309,9 +309,24 @@ pub(crate) fn handle_key_packet_26_3(
             .finish(&rsa, &mut rand::rng(), &encrypted)
             .map_err(KeyFailure::Rsa)
     });
-    start_key_task(&mut commands, connection, &mut con, name, task);
+    start_key_task(commands.reborrow(), connection, &mut con, name, task);
 }
 
+#[cfg_attr(
+    mcrs_lint,
+    expect(
+        mcrs::alloc_in_tick,
+        reason = "the allocations happen only when a key exchange completes"
+    )
+)]
+#[cfg_attr(mcrs_lint, mcrs::alloc_sites(8))]
+#[cfg_attr(
+    mcrs_lint,
+    expect(
+        mcrs::blocking_in_system,
+        reason = "the disconnect of a connection stamps the wall clock of the packet handover"
+    )
+)]
 pub(crate) fn finish_key_tasks(
     mut logins: Query<(Entity, &mut KeyTask, Option<&mut ServerSideConnection>)>,
     settings: Res<LoginSettings>,
@@ -335,7 +350,7 @@ pub(crate) fn finish_key_tasks(
                     con.raw.switch_cipher_outbound(keys.outbound);
                 }
                 refuse_login(
-                    &mut commands,
+                    commands.reborrow(),
                     connection,
                     &mut con,
                     internal_exception(KEY_EXCHANGE_FAILED),
@@ -389,6 +404,21 @@ pub(crate) fn cancel_has_joined_call(
     }
 }
 
+#[cfg_attr(
+    mcrs_lint,
+    expect(
+        mcrs::alloc_in_tick,
+        reason = "the allocations happen only when a has-joined answer arrives"
+    )
+)]
+#[cfg_attr(mcrs_lint, mcrs::alloc_sites(7))]
+#[cfg_attr(
+    mcrs_lint,
+    expect(
+        mcrs::blocking_in_system,
+        reason = "the disconnect of a connection stamps the wall clock of the packet handover"
+    )
+)]
 pub(crate) fn finish_has_joined_calls(
     mut calls: Query<(&mut HasJoinedPending, Option<&mut ServerSideConnection>)>,
     mut link: ResMut<HasJoinedLink>,
@@ -414,7 +444,7 @@ pub(crate) fn finish_has_joined_calls(
             HasJoinedClass::Unavailable => {
                 tracing::info!(%name, "login refused: the session server is unavailable");
                 refuse_login(
-                    &mut commands,
+                    commands.reborrow(),
                     connection,
                     &mut con,
                     authservers_down_reason(),
@@ -423,12 +453,17 @@ pub(crate) fn finish_has_joined_calls(
             }
             HasJoinedClass::NotVerified => {
                 tracing::info!(%name, "login refused: the session server did not confirm the join");
-                refuse_login(&mut commands, connection, &mut con, unverified_reason());
+                refuse_login(
+                    commands.reborrow(),
+                    connection,
+                    &mut con,
+                    unverified_reason(),
+                );
                 continue;
             }
         };
         let Some(keys) = call.deferred_keys.take() else {
-            request_admission(&mut commands, connection, profile);
+            request_admission(commands.reborrow(), connection, profile);
             continue;
         };
         con.write_packet(&ClientboundApplyOptions {
@@ -456,14 +491,14 @@ pub(crate) fn handle_options_applied(
     };
     let Some(Release { profile, keys }) = awaiting.and_then(|mut awaiting| awaiting.0.take())
     else {
-        unexpected_packet(&mut commands, connection, &mut con, "options_applied");
+        unexpected_packet(commands.reborrow(), connection, &mut con, "options_applied");
         return;
     };
     con.raw.switch_cipher_outbound(keys.outbound);
     commands
         .entity(connection)
         .remove::<AwaitingOptionsApplied>();
-    request_admission(&mut commands, connection, profile);
+    request_admission(commands.reborrow(), connection, profile);
 }
 
 #[cfg(test)]

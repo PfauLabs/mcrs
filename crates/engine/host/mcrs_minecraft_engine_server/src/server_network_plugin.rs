@@ -8,7 +8,8 @@ use mcrs_minecraft_network::{ForwardingSecret, NetworkPlugin, default_favicon};
 
 use mcrs_minecraft_engine_login::configuration::{ConfigurationStatePlugin, KnownPackOffer};
 use mcrs_minecraft_engine_login::login::{
-    JoinLimits, LoginPlugin, NetworkCompressionThreshold, ProxyForwarding, SingleplayerProfile,
+    JoinLimits, LoginPlugin, LoginSettings, NetworkCompressionThreshold, ProxyForwarding,
+    SingleplayerProfile,
 };
 use mcrs_minecraft_engine_login::{KeepAlivePlugin, ServerProfile, ShutdownPlugin, StatusPlugin};
 
@@ -32,7 +33,7 @@ pub struct ServerNetworkPlugin {
     pub rate_limit: InboundRateLimit,
     pub nbt_budget: NbtBudget,
     pub profile: ServerProfile,
-    pub login: LoginPlugin,
+    pub login: LoginSettings,
     pub forwarding: Option<ForwardingSecret>,
     pub proxy_upstreams: Vec<IpAddr>,
 }
@@ -42,7 +43,10 @@ impl ServerNetworkPlugin {
         Self {
             bind_address: SocketAddrV4::new(Ipv4Addr::LOCALHOST, 0).into(),
             compression_threshold: NetworkCompressionThreshold(-1),
-            login: LoginPlugin::offline(),
+            login: LoginSettings {
+                online_mode: false,
+                ..LoginSettings::default()
+            },
             ..Default::default()
         }
     }
@@ -67,7 +71,7 @@ impl Default for ServerNetworkPlugin {
             rate_limit: InboundRateLimit::default(),
             nbt_budget: NbtBudget::default(),
             profile: ServerProfile::default(),
-            login: LoginPlugin::default(),
+            login: LoginSettings::default(),
             forwarding: None,
             proxy_upstreams: Vec::new(),
         }
@@ -77,6 +81,11 @@ impl Default for ServerNetworkPlugin {
 impl Plugin for ServerNetworkPlugin {
     fn build(&self, app: &mut App) {
         require::<Self, DimensionWorldsPlugin>(app);
+        if let Err(error) = self.login.check_forwarding(self.forwarding.is_some()) {
+            tracing::error!("{error}");
+            app.world_mut().write_message(AppExit::from_code(2));
+            return;
+        }
         app.insert_resource(KnownPackOffer(self.offer_known_packs));
         if let Some(host) = &self.singleplayer_profile {
             app.insert_resource(host.clone());
@@ -98,16 +107,8 @@ impl Plugin for ServerNetworkPlugin {
             proxy_upstreams: self.proxy_upstreams.clone(),
         });
         app.insert_resource(self.compression_threshold);
-        if let Err(error) = self
-            .login
-            .settings
-            .check_forwarding(self.forwarding.is_some())
-        {
-            tracing::error!("{error}");
-            app.world_mut().write_message(AppExit::from_code(2));
-        }
         app.add_plugins(LoginPlugin {
-            settings: self.login.settings.clone(),
+            settings: self.login.clone(),
         });
         app.insert_resource(self.join_limits);
         app.add_plugins(ConfigurationStatePlugin);

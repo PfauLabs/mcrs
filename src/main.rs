@@ -3,7 +3,6 @@
     reason = "the server binary reads its settings from the environment"
 )]
 
-use std::fmt;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -19,9 +18,7 @@ use mcrs_minecraft_console::{ConsolePlugin, log_console_answers};
 use mcrs_minecraft_engine_access::{BANLIST_FILE, BanList, WHITELIST_FILE, Whitelist};
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_login::ShutdownRequest;
-use mcrs_minecraft_engine_login::login::{
-    LoginConfigError, LoginPlugin, LoginSettings, NetworkCompressionThreshold,
-};
+use mcrs_minecraft_engine_login::login::{LoginSettings, NetworkCompressionThreshold};
 use mcrs_minecraft_engine_server::{
     DimensionWorldsPlugin, EmptyForwardingSecret, ForwardingSecret, ServerCorePlugin,
     ServerNetworkPlugin,
@@ -185,24 +182,6 @@ impl Plugin for LogInsteadOfPanicPlugin {
     }
 }
 
-#[derive(Debug)]
-enum NetworkSettingsError {
-    Secret(EmptyForwardingSecret),
-    Login(LoginConfigError),
-}
-
-impl fmt::Display for NetworkSettingsError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Secret(error) => error.fmt(formatter),
-            Self::Login(error) => write!(
-                formatter,
-                "{error}; set MCRS_ONLINE_MODE=off or MCRS_FORWARDING=off"
-            ),
-        }
-    }
-}
-
 fn login_settings(settings: &ServerSettings) -> LoginSettings {
     LoginSettings {
         online_mode: settings.online_mode,
@@ -212,7 +191,7 @@ fn login_settings(settings: &ServerSettings) -> LoginSettings {
     }
 }
 
-fn network(settings: &ServerSettings) -> Result<ServerNetworkPlugin, NetworkSettingsError> {
+fn network(settings: &ServerSettings) -> Result<ServerNetworkPlugin, EmptyForwardingSecret> {
     let defaults = ServerNetworkPlugin::default();
     let mut bind_address = defaults.bind_address;
     if let Some(port) = settings.port {
@@ -221,12 +200,7 @@ fn network(settings: &ServerSettings) -> Result<ServerNetworkPlugin, NetworkSett
     let forwarding = settings
         .forwarding
         .then(|| ForwardingSecret::new(&settings.forwarding_secret))
-        .transpose()
-        .map_err(NetworkSettingsError::Secret)?;
-    let login = login_settings(settings);
-    login
-        .check_forwarding(forwarding.is_some())
-        .map_err(NetworkSettingsError::Login)?;
+        .transpose()?;
     Ok(ServerNetworkPlugin {
         bind_address,
         announce_on_lan: settings.lan_announce,
@@ -237,7 +211,7 @@ fn network(settings: &ServerSettings) -> Result<ServerNetworkPlugin, NetworkSett
         accepts_transfers: settings.accept_transfers,
         hide_online_players: settings.hide_online_players,
         enable_status: settings.enable_status,
-        login: LoginPlugin { settings: login },
+        login: login_settings(settings),
         forwarding,
         proxy_upstreams: settings.proxy_upstreams.clone(),
         ..defaults

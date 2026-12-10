@@ -85,7 +85,9 @@ impl fmt::Display for LoginConfigError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::ForwardingWithOnlineMode => {
-                formatter.write_str("proxy forwarding and online mode are both on")
+                formatter.write_str(
+                    "proxy forwarding and online mode are both on; set MCRS_ONLINE_MODE=off or MCRS_FORWARDING=off",
+                )
             }
         }
     }
@@ -321,7 +323,7 @@ fn admit_awaiting_login(
     }
 }
 
-pub(crate) fn request_admission(commands: &mut Commands, connection: Entity, profile: GameProfile) {
+pub(crate) fn request_admission(mut commands: Commands, connection: Entity, profile: GameProfile) {
     commands
         .entity(connection)
         .insert(AwaitingAdmission(profile));
@@ -382,7 +384,7 @@ impl Admission<'_, '_> {
     }
 
     fn refuse(&mut self, connection: Entity, con: &mut ServerSideConnection, reason: Text) {
-        refuse_login(&mut self.commands, connection, con, reason);
+        refuse_login(self.commands.reborrow(), connection, con, reason);
     }
 
     fn await_forwarding(&mut self, connection: Entity) {
@@ -400,7 +402,7 @@ impl Admission<'_, '_> {
     }
 
     fn request_admission(&mut self, connection: Entity, profile: GameProfile) {
-        request_admission(&mut self.commands, connection, profile);
+        request_admission(self.commands.reborrow(), connection, profile);
     }
 
     fn end_awaiting(&mut self, connection: Entity) {

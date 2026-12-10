@@ -2,7 +2,7 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::Mutex;
 
 use mcrs_minecraft_core::VERSION;
-use mcrs_minecraft_engine_login::login::{LoginPlugin, LoginSettings, NetworkCompressionThreshold};
+use mcrs_minecraft_engine_login::login::{LoginSettings, NetworkCompressionThreshold};
 use mcrs_minecraft_engine_server::ServerNetworkPlugin;
 use mcrs_minecraft_key_exchange::StreamKeyPair;
 use mcrs_minecraft_login_rsa::EncryptedKeyExchange;
@@ -68,12 +68,10 @@ fn fake_has_joined(_session: &SessionCall, request: &HasJoinedRequest<'_>) -> Ha
 fn online_server() -> ServerNetworkPlugin {
     ServerNetworkPlugin {
         compression_threshold: NetworkCompressionThreshold(0),
-        login: LoginPlugin {
-            settings: LoginSettings {
-                prevent_proxy_connections: true,
-                has_joined_call: fake_has_joined,
-                ..LoginSettings::default()
-            },
+        login: LoginSettings {
+            prevent_proxy_connections: true,
+            has_joined_call: fake_has_joined,
+            ..LoginSettings::default()
         },
         ..ServerNetworkPlugin::embedded()
     }
