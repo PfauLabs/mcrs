@@ -4,7 +4,7 @@ use mcrs_minecraft_creative_report::CreativeReport;
 
 const CREATIVE_REPORT: &[u8] = include_bytes!(concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/../../../assets/mcrs/reports/creative_tabs.json"
+    "/../../../../assets/mcrs/reports/creative_tabs.json"
 ));
 
 #[derive(Resource, Debug)]

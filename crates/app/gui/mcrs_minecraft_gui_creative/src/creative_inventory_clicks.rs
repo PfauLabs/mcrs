@@ -13,8 +13,8 @@ use mcrs_minecraft_widget_kernel::KeyModifiers;
 
 use crate::creative_clicks::CreativeClicks;
 use crate::creative_grid::CreativeGrid;
-use crate::creative_pointer::CreativePointer;
-use crate::creative_screen_edit::CreativeScreenEdit;
+use crate::creative_screen_input::CreativePointer;
+use crate::creative_screen_input::CreativeScreenEdit;
 use crate::creative_screen_input::{self, ScrollDrag, SearchPress};
 use mcrs_minecraft_gui_container::click_state::{
     self, ClickOutputs, ClickState, FrameEnd, Gestures, InventoryClickSystems, LocalStacks,

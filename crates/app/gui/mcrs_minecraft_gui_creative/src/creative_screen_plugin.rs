@@ -1,42 +1,44 @@
-use bevy::ecs::system::SystemParam;
-use bevy::input::keyboard::KeyboardInput;
-use bevy::input::{ButtonState, InputSystems};
-use bevy::prelude::*;
-use mcrs_minecraft_client_options::ClientOptions;
-use mcrs_minecraft_client_player::PermissionLevel;
-use mcrs_minecraft_client_session::Player;
-use mcrs_minecraft_creative_content::OperatorCondition;
-use mcrs_minecraft_creative_report::CreativeReport;
-use mcrs_minecraft_game_mode::Abilities;
-use mcrs_minecraft_gui_menu::capture_key;
-use mcrs_minecraft_gui_screen::FigurePlacementSystems;
-use mcrs_minecraft_gui_screen::ShowsFigure;
-use mcrs_minecraft_gui_screen::TopScreen;
-use mcrs_minecraft_inventory_client::CreativeScreen;
-use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_menu_geometry::CreativeTabKind;
-use mcrs_minecraft_network::client::ClientNetworkSystems;
-use mcrs_minecraft_registries::CurrentRegistries;
-
 use crate::creative_inventory_clicks::CreativeInventoryClicksPlugin;
 use crate::creative_item_tooltip::request_creative_item_tooltip;
 use crate::creative_screen_draw::{
     CreativeLayer, CreativeTextTooltip, draw_creative_screen, rebuild_creative_text,
 };
-use crate::creative_screen_open::open_creative_screen;
 use crate::creative_screen_state::{CreativeScreenState, creative_figure};
-use crate::creative_stitch_requests::creative_stitch_requests;
 use crate::creative_tab_content::CreativeInputs;
 use crate::creative_tab_content::CreativeTabContent;
 use crate::loaded_creative_report::LoadedCreativeReport;
+use bevy::ecs::system::SystemParam;
+use bevy::input::keyboard::KeyboardInput;
+use bevy::input::{ButtonState, InputSystems};
+use bevy::prelude::*;
+use bevy::time::Real;
+use mcrs_minecraft_client_options::ClientOptions;
+use mcrs_minecraft_client_player::PermissionLevel;
+use mcrs_minecraft_client_session::Player;
+use mcrs_minecraft_creative_content::OperatorCondition;
+use mcrs_minecraft_creative_report::CreativeReport;
 use mcrs_minecraft_font::ClientLanguage;
+use mcrs_minecraft_game_mode::Abilities;
+use mcrs_minecraft_gui_atlas::StitchRequest;
 use mcrs_minecraft_gui_atlas::StitchRequests;
 use mcrs_minecraft_gui_container::click_state::InventoryClickSystems;
 use mcrs_minecraft_gui_container::container_screen::placed_at;
+use mcrs_minecraft_gui_container::menu_background::background_request;
+use mcrs_minecraft_gui_menu::capture_key;
 use mcrs_minecraft_gui_scene::GuiPhase;
 use mcrs_minecraft_gui_scene::GuiSize;
+use mcrs_minecraft_gui_scene::gui_clock;
 use mcrs_minecraft_gui_scene::layer_stale;
+use mcrs_minecraft_gui_screen::FigurePlacementSystems;
+use mcrs_minecraft_gui_screen::ShowsFigure;
+use mcrs_minecraft_gui_screen::TopScreen;
 use mcrs_minecraft_gui_slots::slot_view_changed;
+use mcrs_minecraft_inventory_client::CreativeScreen;
+use mcrs_minecraft_item_table::ItemTable;
+use mcrs_minecraft_menu_geometry::CreativeGeometry;
+use mcrs_minecraft_menu_geometry::CreativeTabKind;
+use mcrs_minecraft_network::client::ClientNetworkSystems;
+use mcrs_minecraft_registries::CurrentRegistries;
 
 #[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct CreativeContentSystems;
@@ -222,4 +224,22 @@ fn follow_creative_content(
     mut screen: ResMut<CreativeScreenState>,
 ) {
     screen.content_changed(&content);
+}
+
+pub(crate) fn creative_stitch_requests() -> impl Iterator<Item = StitchRequest> {
+    CreativeGeometry::sprites()
+        .map(StitchRequest::Sprite)
+        .chain(CreativeTabKind::backgrounds().filter_map(background_request))
+}
+
+pub(crate) fn open_creative_screen(
+    _: On<Add<CreativeScreen>>,
+    content: Res<CreativeTabContent>,
+    time: Option<Res<Time<Real>>>,
+    mut creative: ResMut<CreativeScreenState>,
+) {
+    creative.open(&content);
+    if let Some(time) = time {
+        creative.focus_search(gui_clock(&time));
+    }
 }

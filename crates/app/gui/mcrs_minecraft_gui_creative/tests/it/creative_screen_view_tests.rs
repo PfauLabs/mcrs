@@ -1,3 +1,4 @@
+use bevy::input::InputPlugin;
 use bevy::math::{IRect, Rect};
 use bevy::prelude::*;
 use bevy::time::Real;
@@ -24,19 +25,16 @@ use mcrs_minecraft_player_holders::{PlayerHolders, PlayerHoldersPlugin, restore_
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource_set::resource_set::ResourceSet;
 
-use crate::creative_screen_draw::{
-    CreativeLayer, CreativeTextTooltip, draw_creative_screen, rebuild_creative_text,
-};
-use crate::creative_screen_open::open_creative_screen;
-use crate::creative_screen_plugin::place_creative_figure;
-use crate::creative_screen_state::CreativeScreenState;
 use crate::creative_screen_tests::VANILLA;
-use crate::creative_tab_content::CreativeTabContent;
-use crate::menu_test_app::{ATLAS, insert_gui_assets};
+use crate::creative_test_app::{ATLAS, insert_gui_assets};
 use mcrs_minecraft_font::ClientLanguage;
 use mcrs_minecraft_gui_container::menu_screen_kind::MenuScreenKind;
+use mcrs_minecraft_gui_creative::creative_screen_plugin::CreativeScreenPlugin;
+use mcrs_minecraft_gui_creative::creative_screen_state::CreativeScreenState;
+use mcrs_minecraft_gui_creative::creative_tab_content::CreativeTabContent;
 use mcrs_minecraft_gui_primitives::Tooltip;
 use mcrs_minecraft_gui_primitives::gui_test_assets::{MODELS, TABLE};
+use mcrs_minecraft_gui_scene::GuiConfig;
 use mcrs_minecraft_gui_scene::GuiLayer;
 use mcrs_minecraft_gui_scene::GuiPointer;
 use mcrs_minecraft_gui_scene::GuiQuad;
@@ -47,6 +45,8 @@ use mcrs_minecraft_gui_screen::FigurePlacement;
 use mcrs_minecraft_gui_screen::ShowsFigure;
 use mcrs_minecraft_gui_slots::ShownDragPreview;
 use mcrs_minecraft_gui_slots::SlotIconPlugin;
+use mcrs_minecraft_registries::CurrentRegistries;
+use mcrs_minecraft_registry_fixtures::test_registries;
 
 const BUILDING_BLOCKS: usize = 0;
 const SEARCH: usize = 6;
@@ -156,7 +156,6 @@ pub(crate) fn creative_app() -> App {
             PlayerHoldersPlugin,
             SlotIconPlugin,
         ))
-        .init_resource::<ButtonInput<KeyCode>>()
         .insert_resource(MODELS.clone())
         .insert_resource(GuiSize {
             width: 427,
@@ -165,24 +164,19 @@ pub(crate) fn creative_app() -> App {
             framebuffer: UVec2::new(427, 240),
         })
         .insert_resource(GuiPointer::default())
+        .insert_resource(CurrentRegistries::new(test_registries().clone()))
+        .insert_resource(GuiConfig {
+            scale: 1,
+            cursor: None,
+            frozen_ticks: None,
+            advanced_tooltips: false,
+        })
         .insert_resource(ClientLanguage::load(ResourceSet::corpus().files()).unwrap())
+        .add_plugins((InputPlugin, CreativeScreenPlugin))
         .insert_resource(VANILLA.clone())
-        .init_resource::<CreativeScreenState>()
-        .init_resource::<Time<Real>>()
-        .init_resource::<CreativeTextTooltip>()
-        .add_observer(open_creative_screen)
-        .add_systems(
-            PostUpdate,
-            (
-                place_creative_figure,
-                rebuild_creative_text.run_if(resource_exists_and_changed::<ClientLanguage>),
-                draw_creative_screen.run_if(any_with_component::<CreativeScreen>),
-            )
-                .chain(),
-        );
+        .init_resource::<Time<Real>>();
     MenuScreenKind::require_screen_entries(&mut app);
     let world = app.world_mut();
-    world.spawn(CreativeLayer);
     let player = world.spawn_empty().id();
     world
         .run_system_cached_with(restore_holders, (player, PlayerItems::default()))
@@ -474,7 +468,6 @@ fn a_steady_frame_over_a_tab_draws_its_title_without_allocation() {
     world
         .resource_mut::<GuiPointer>()
         .set_if_neq(GuiPointer::new(colored_blocks.center().as_dvec2()));
-    let system = world.register_system(draw_creative_screen);
     let mut layers = world.query::<&mut GuiLayer>();
     let mut tooltips = world.query::<&mut Tooltip>();
     let mut frame = |world: &mut World| {
@@ -484,7 +477,7 @@ fn a_steady_frame_over_a_tab_draws_its_title_without_allocation() {
         for mut tooltip in tooltips.iter_mut(world) {
             tooltip.clear();
         }
-        world.run_system(system).unwrap();
+        world.run_schedule(PostUpdate);
     };
     frame(world);
     frame(world);

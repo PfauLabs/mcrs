@@ -346,7 +346,7 @@ pub fn run() -> AppExit {
         app.insert_resource(start);
     }
     app.add_plugins((
-        mcrs_minecraft_client_gui::creative_screen_plugin::CreativeScreenPlugin,
+        mcrs_minecraft_gui_creative::creative_screen_plugin::CreativeScreenPlugin,
         mcrs_minecraft_gui_figure::InventoryFigurePlugin,
     ));
     app.add_plugins(mcrs_minecraft_gui_hud::ChatScreenPlugin);

@@ -3,28 +3,6 @@
 mod accessibility_settings_screen;
 mod controls_screen;
 mod create_world_screen;
-mod creative_clicks;
-mod creative_grid;
-mod creative_inventory_clicks;
-mod creative_item_tooltip;
-#[cfg(test)]
-mod creative_item_tooltip_tests;
-mod creative_pointer;
-mod creative_screen_draw;
-mod creative_screen_edit;
-mod creative_screen_input;
-mod creative_screen_open;
-pub mod creative_screen_plugin;
-pub mod creative_screen_state;
-#[cfg(test)]
-mod creative_screen_tests;
-#[cfg(test)]
-mod creative_screen_view_tests;
-mod creative_search_edit;
-pub mod creative_search_index;
-mod creative_stitch_requests;
-pub mod creative_tab_content;
-pub mod creative_tab_view;
 mod death_screen;
 pub mod death_screen_plugin;
 mod delete_world_screen;
@@ -44,7 +22,6 @@ mod lay_out_option_screen;
 mod lay_out_select_world;
 mod lay_out_title_screen;
 mod level_loading_screen;
-pub mod loaded_creative_report;
 mod max_gui_scale;
 pub mod menu_options_systems;
 pub mod menu_screens_plugin;

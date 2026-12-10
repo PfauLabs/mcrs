@@ -4,15 +4,12 @@ use bevy::prelude::*;
 use bevy::time::Real;
 use mcrs_minecraft_client_session::Player;
 use mcrs_minecraft_engine_item::{ItemCommandsExt, StackCommandsExt};
-use mcrs_minecraft_inventory_client::CreativeScreen;
 use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_menu_geometry::{CreativeGeometry, CreativeHit, CreativeTab, VisibleTabs};
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registry_fixtures::test_registries;
 
-use crate::creative_item_tooltip::request_creative_item_tooltip;
-use crate::creative_screen_draw::draw_creative_screen;
 use crate::creative_screen_view_tests::{creative, creative_app, item, open_creative};
 use mcrs_minecraft_gui_primitives::Tooltip;
 use mcrs_minecraft_gui_scene::GuiConfig;
@@ -63,13 +60,7 @@ fn tooltip_app() -> App {
             cursor: None,
             frozen_ticks: None,
             advanced_tooltips: false,
-        })
-        .add_systems(
-            PostUpdate,
-            request_creative_item_tooltip
-                .after(draw_creative_screen)
-                .run_if(any_with_component::<CreativeScreen>),
-        );
+        });
     open_creative(app.world_mut());
     frame(&mut app);
     app

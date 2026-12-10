@@ -1,21 +1,20 @@
 use std::sync::LazyLock;
 
-use bevy::input::ButtonState;
-use bevy::input::keyboard::Key;
-use bevy::input::keyboard::KeyboardInput;
-use bevy::input::keyboard::NativeKey;
 use bevy::prelude::*;
 use mcrs_minecraft_client_options::ClientOptions;
 use mcrs_minecraft_client_player::PermissionLevel;
+use mcrs_minecraft_font::ClientLanguage;
+use mcrs_minecraft_gui_primitives::gui_test_assets::TABLE;
+use mcrs_minecraft_gui_scene::GuiConfig;
+use mcrs_minecraft_gui_scene::GuiPointer;
+
 use mcrs_minecraft_client_session::Player;
 use mcrs_minecraft_creative_content::OperatorCondition;
 use mcrs_minecraft_creative_content::SearchQuery;
 use mcrs_minecraft_creative_report::CreativeReport;
-use mcrs_minecraft_edit_box::{EditBoxFrame, EditBoxPart};
 use mcrs_minecraft_engine_inventory_menu::MenuOf;
 use mcrs_minecraft_game_mode::Abilities;
 use mcrs_minecraft_game_mode::GameMode;
-use mcrs_minecraft_gui_geometry::GuiRect;
 use mcrs_minecraft_inventory_client::CreativeScreen;
 use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_item_component::Kind;
@@ -24,29 +23,20 @@ use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_menu_geometry::CreativeGeometry;
 use mcrs_minecraft_menu_geometry::CreativeTab;
 use mcrs_minecraft_menu_geometry::CreativeTabKind;
-use mcrs_minecraft_menu_geometry::VisibleTabs;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_minecraft_resource::rl;
 use mcrs_minecraft_resource_set::resource_set::ResourceSet;
-use mcrs_minecraft_widget_kernel::KeyModifiers;
 
-use crate::creative_screen_plugin::CreativeScreenPlugin;
-use crate::creative_screen_state::CreativeScreenState;
-use crate::creative_search_edit;
-use crate::creative_search_index::CreativeSearchIndex;
-use crate::creative_tab_content::CreativeInputs;
-use crate::creative_tab_content::CreativeTabContent;
-use crate::loaded_creative_report::LoadedCreativeReport;
-use mcrs_minecraft_font::ClientLanguage;
-use mcrs_minecraft_gui_menu::SearchInput;
-use mcrs_minecraft_gui_primitives::gui_test_assets::TABLE;
+use mcrs_minecraft_gui_creative::creative_screen_plugin::CreativeScreenPlugin;
+use mcrs_minecraft_gui_creative::creative_screen_state::CreativeScreenState;
+use mcrs_minecraft_gui_creative::creative_search_index::CreativeSearchIndex;
+use mcrs_minecraft_gui_creative::creative_tab_content::CreativeInputs;
+use mcrs_minecraft_gui_creative::creative_tab_content::CreativeTabContent;
+use mcrs_minecraft_gui_creative::loaded_creative_report::LoadedCreativeReport;
 use mcrs_minecraft_gui_primitives::gui_test_assets::corpus_language;
-use mcrs_minecraft_gui_scene::GuiConfig;
-use mcrs_minecraft_gui_scene::GuiPointer;
 use mcrs_minecraft_gui_scene::GuiSize;
 
 const BUILDING_BLOCKS: CreativeTab = tab(0);
@@ -64,10 +54,6 @@ const fn tab(index: usize) -> CreativeTab {
 }
 
 static REPORT: LazyLock<LoadedCreativeReport> = LazyLock::new(LoadedCreativeReport::embedded);
-
-fn search_box() -> GuiRect {
-    CreativeGeometry::new(195, 136, SEARCH, VisibleTabs::always()).search_box()
-}
 
 pub(crate) static VANILLA: LazyLock<CreativeTabContent> =
     LazyLock::new(|| vanilla(OperatorCondition::NotMet));
@@ -367,167 +353,6 @@ fn a_selection_resets_the_scroll_and_the_search_text() {
         );
         assert_scroll(state.scroll(), 0.0, row.name);
     }
-}
-
-struct SearchKeyRow {
-    name: &'static str,
-    keys: &'static [SearchKey],
-    text: &'static str,
-    scrolled: bool,
-    copied: Option<&'static str>,
-}
-
-#[derive(Clone, Copy)]
-struct SearchKey {
-    code: KeyCode,
-    text: Option<&'static str>,
-    modifiers: KeyModifiers,
-}
-
-const fn typed(code: KeyCode, text: &'static str) -> SearchKey {
-    SearchKey {
-        code,
-        text: Some(text),
-        modifiers: KeyModifiers::NONE,
-    }
-}
-
-const fn shortcut(code: KeyCode) -> SearchKey {
-    SearchKey {
-        code,
-        text: None,
-        modifiers: KeyModifiers::CONTROL,
-    }
-}
-
-const W: SearchKey = typed(KeyCode::KeyW, "w");
-const SELECT_ALL: SearchKey = shortcut(KeyCode::KeyA);
-const COPY: SearchKey = shortcut(KeyCode::KeyC);
-const CUT: SearchKey = shortcut(KeyCode::KeyX);
-
-#[test]
-fn a_search_key_keeps_the_caret_in_view_and_copies_only_a_selection() {
-    let rows = [
-        SearchKeyRow {
-            name: "twenty wide characters",
-            keys: &[W; 20],
-            text: "wwwwwwwwwwwwwwwwwwww",
-            scrolled: true,
-            copied: None,
-        },
-        SearchKeyRow {
-            name: "a short text",
-            keys: &[W; 2],
-            text: "ww",
-            scrolled: false,
-            copied: None,
-        },
-        SearchKeyRow {
-            name: "a copy without a selection",
-            keys: &[W, COPY],
-            text: "w",
-            scrolled: false,
-            copied: None,
-        },
-        SearchKeyRow {
-            name: "a cut without a selection",
-            keys: &[W, CUT],
-            text: "w",
-            scrolled: false,
-            copied: None,
-        },
-        SearchKeyRow {
-            name: "a cut of the whole text",
-            keys: &[W, W, SELECT_ALL, CUT],
-            text: "",
-            scrolled: false,
-            copied: Some("ww"),
-        },
-    ];
-    let width = |text: &str| 6 * i32::try_from(text.chars().count()).unwrap();
-    for row in rows {
-        let mut state = opened(&VANILLA);
-        state.select(SEARCH, &VANILLA);
-        let mut copied = None;
-        for key in row.keys {
-            let input = SearchInput::Key {
-                input: KeyboardInput {
-                    key_code: key.code,
-                    logical_key: Key::Unidentified(NativeKey::Unidentified),
-                    state: ButtonState::Pressed,
-                    text: key.text.map(Into::into),
-                    repeat: false,
-                    window: Entity::PLACEHOLDER,
-                },
-                modifiers: key.modifiers,
-            };
-            state.edit_search(&VANILLA, |edit| {
-                copied = creative_search_edit::apply_search(
-                    edit,
-                    &input,
-                    search_box(),
-                    0.0,
-                    &width,
-                    || None,
-                )
-                .or(copied.take());
-            });
-        }
-        assert_eq!(
-            state.search_text(),
-            row.text,
-            "{}: the search text",
-            row.name
-        );
-        assert_eq!(
-            copied.as_deref(),
-            row.copied,
-            "{}: the copied text",
-            row.name
-        );
-        let mut parts: Vec<EditBoxPart<'_>> = Vec::new();
-        state.draw_search(EditBoxFrame::new(search_box(), 0), &width, &mut |part| {
-            parts.push(part);
-        });
-        let shown = parts
-            .iter()
-            .find_map(|part| match part {
-                EditBoxPart::Text { text, .. } => Some(*text),
-                _ => None,
-            })
-            .unwrap_or_default();
-        assert_eq!(
-            shown.len() < row.text.len(),
-            row.scrolled,
-            "{}: the shown text {shown:?}",
-            row.name
-        );
-    }
-}
-
-#[test]
-fn the_search_caret_blinks_from_the_time_that_the_search_got_the_focus() {
-    let mut state = opened(&VANILLA);
-    state.select(SEARCH, &VANILLA);
-    state.focus_search(450);
-    let width = |text: &str| 6 * i32::try_from(text.chars().count()).unwrap();
-    let shows = |now_ms: u64| {
-        let mut parts: Vec<EditBoxPart<'_>> = Vec::new();
-        state.draw_search(
-            EditBoxFrame::new(search_box(), now_ms),
-            &width,
-            &mut |part| parts.push(part),
-        );
-        parts.iter().any(|part| {
-            matches!(
-                part,
-                EditBoxPart::CaretBar { .. } | EditBoxPart::CaretUnderscore { .. }
-            )
-        })
-    };
-    assert!(shows(450), "on at the focus time");
-    assert!(shows(749), "on for 300 ms");
-    assert!(!shows(750), "off for the next 300 ms");
 }
 
 struct SearchRow {

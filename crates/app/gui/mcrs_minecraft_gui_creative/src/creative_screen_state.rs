@@ -1,3 +1,4 @@
+use crate::creative_tab_content::CreativeTabContent;
 use bevy::math::IRect;
 use bevy::math::IVec2;
 use bevy::prelude::Resource;
@@ -15,9 +16,6 @@ use mcrs_minecraft_menu_geometry::CreativeScroll;
 use mcrs_minecraft_menu_geometry::CreativeTab;
 use mcrs_minecraft_menu_geometry::CreativeTabKind;
 use mcrs_minecraft_menu_geometry::CreativeThumb;
-
-use crate::creative_tab_content::CreativeTabContent;
-use crate::creative_tab_view::CreativeTabView;
 
 const SEARCH_MAX_LENGTH: usize = 50;
 
@@ -228,5 +226,37 @@ impl CreativeScreenState {
         let query = SearchQuery::new(&self.searched);
         self.result.clear();
         self.result.extend(content.search_hits(&query));
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub enum CreativeTabView<'a> {
+    Stacks(&'a [ItemStack]),
+    Search {
+        content: &'a CreativeTabContent,
+        result: &'a [usize],
+    },
+}
+
+impl<'a> CreativeTabView<'a> {
+    #[must_use]
+    pub fn len(&self) -> usize {
+        match self {
+            Self::Stacks(stacks) => stacks.len(),
+            Self::Search { result, .. } => result.len(),
+        }
+    }
+
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
+    #[must_use]
+    pub fn get(&self, index: usize) -> Option<&'a ItemStack> {
+        match self {
+            Self::Stacks(stacks) => stacks.get(index),
+            Self::Search { content, result } => content.search_stack(*result.get(index)?),
+        }
     }
 }
