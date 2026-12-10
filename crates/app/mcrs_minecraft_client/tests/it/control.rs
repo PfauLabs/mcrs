@@ -136,12 +136,9 @@ fn send_command(app: &mut App, command: &str) -> Option<()> {
     Some(())
 }
 
-#[test]
-fn a_look_and_an_attack_through_the_control_socket_hit_the_pig_on_the_server() {
-    let address = std::env::temp_dir().join(format!("mcrs-control-{}.sock", std::process::id()));
-    let address = address.display().to_string();
-    let plugin_address = address.clone();
-    let mut world = LocalWorld::join(
+fn join_with_control(address: &str) -> LocalWorld {
+    let plugin_address = address.to_owned();
+    LocalWorld::join(
         "control-attack",
         |_| {},
         move |app| {
@@ -155,17 +152,12 @@ fn a_look_and_an_attack_through_the_control_socket_hit_the_pig_on_the_server() {
             .init_resource::<Damaged>()
             .add_systems(Update, record_damage);
         },
-    );
-    let mut closing = Controller::connect(&address);
-    closing.stream.write_all(b"ready\n").unwrap();
-    closing.stream.shutdown(std::net::Shutdown::Write).unwrap();
-    assert!(
-        matches!(closing.reply(&mut world.app, "ready"), Reply::Ready(_)),
-        "a request and the end of the stream in one read get their reply"
-    );
-    let mut control = Controller::connect(&address);
-    send_command(&mut world.app, "tp @s 0 0 0").unwrap();
-    test_support::update_until(&mut world.app, |app| {
+    )
+}
+
+fn build_pig_arena(app: &mut App) -> (Entity, i32) {
+    send_command(app, "tp @s 0 0 0").unwrap();
+    test_support::update_until(app, |app| {
         app.world()
             .resource::<ColumnStore>()
             .holds(ColumnPos::from(DVec3::ZERO))
@@ -175,15 +167,31 @@ fn a_look_and_an_attack_through_the_control_socket_hit_the_pig_on_the_server() {
         "fill -1 -1 -1 1 1 3 minecraft:air",
         "summon minecraft:pig 0.5 -1 2.5 {NoAI:1b}",
     ] {
-        send_command(&mut world.app, command).unwrap();
+        send_command(app, command).unwrap();
     }
     let mut target = None;
-    test_support::update_until(&mut world.app, |app| {
+    test_support::update_until(app, |app| {
         target = pig(app.world_mut());
         target.is_some()
     });
-    test_support::round_trip(&mut world.app).unwrap();
-    let (pig, network_id) = target.unwrap();
+    test_support::round_trip(app).unwrap();
+    target.unwrap()
+}
+
+#[test]
+fn a_look_and_an_attack_through_the_control_socket_hit_the_pig_on_the_server() {
+    let address = std::env::temp_dir().join(format!("mcrs-control-{}.sock", std::process::id()));
+    let address = address.display().to_string();
+    let mut world = join_with_control(&address);
+    let mut closing = Controller::connect(&address);
+    closing.stream.write_all(b"ready\n").unwrap();
+    closing.stream.shutdown(std::net::Shutdown::Write).unwrap();
+    assert!(
+        matches!(closing.reply(&mut world.app, "ready"), Reply::Ready(_)),
+        "a request and the end of the stream in one read get their reply"
+    );
+    let mut control = Controller::connect(&address);
+    let (pig, network_id) = build_pig_arena(&mut world.app);
     let Reply::Entities(nearby) = control.ask(&mut world.app, "entities 8") else {
         panic!("entities answers with the list");
     };
