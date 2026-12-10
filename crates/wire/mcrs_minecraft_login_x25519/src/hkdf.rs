@@ -19,6 +19,7 @@ pub(crate) fn extract(salt: &[u8; 32], input_key_material: &[u8; 32]) -> [u8; 32
 }
 
 pub(crate) fn expand<const LEN: usize>(pseudo_random_key: &[u8; 32], info: &[&[u8]]) -> [u8; LEN] {
+    const { assert!(LEN <= 32, "one HMAC block gives at most 32 bytes") };
     let mut expand = mac(pseudo_random_key);
     for part in info {
         expand.update(part);
