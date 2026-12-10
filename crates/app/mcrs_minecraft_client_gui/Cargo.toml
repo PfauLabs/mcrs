@@ -70,11 +70,11 @@ mcrs_minecraft_gui_item_icon.workspace = true
 mcrs_minecraft_gui_primitives.workspace = true
 mcrs_minecraft_gui_scene.workspace = true
 mcrs_minecraft_gui_screen.workspace = true
+mcrs_minecraft_gui_slots.workspace = true
 mcrs_minecraft_gui_menu.workspace = true
 mcrs_minecraft_gui_menu_draw.workspace = true
 mcrs_minecraft_menu_geometry.workspace = true
 mcrs_minecraft_item_model.workspace = true
-mcrs_minecraft_model_file.workspace = true
 mcrs_minecraft_network = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_protocol.workspace = true
 mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }

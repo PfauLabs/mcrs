@@ -31,7 +31,7 @@ type StackChanged = Or<(
     Changed<Patch>,
 )>;
 
-pub(crate) fn slot_view_changed() -> impl SystemCondition<()> {
+pub fn slot_view_changed() -> impl SystemCondition<()> {
     resource_changed::<GuiPointer>
         .or_else(resource_changed::<GuiConfig>)
         .or_else(resource_changed_or_removed::<ShownDragPreview>)
@@ -47,6 +47,6 @@ pub(crate) fn slot_view_changed() -> impl SystemCondition<()> {
         .or_else(ItemIcons::changed())
 }
 
-pub(crate) fn changed_or_removed<C: Component>() -> impl SystemCondition<()> {
+pub fn changed_or_removed<C: Component>() -> impl SystemCondition<()> {
     any_match_filter::<Changed<C>>.or_else(any_component_removed::<C>)
 }

@@ -34,8 +34,6 @@ use crate::creative_screen_tests::VANILLA;
 use crate::creative_tab_content::CreativeTabContent;
 use crate::menu_screen_kind::MenuScreenKind;
 use crate::menu_test_app::{ATLAS, insert_gui_assets};
-use crate::shown_drag_preview::ShownDragPreview;
-use crate::slot_icon_plugin::SlotIconPlugin;
 use mcrs_minecraft_font::ClientLanguage;
 use mcrs_minecraft_gui_primitives::Tooltip;
 use mcrs_minecraft_gui_primitives::gui_test_assets::{MODELS, TABLE};
@@ -47,6 +45,8 @@ use mcrs_minecraft_gui_scene::SceneIcon;
 use mcrs_minecraft_gui_scene::WHITE;
 use mcrs_minecraft_gui_screen::FigurePlacement;
 use mcrs_minecraft_gui_screen::ShowsFigure;
+use mcrs_minecraft_gui_slots::ShownDragPreview;
+use mcrs_minecraft_gui_slots::SlotIconPlugin;
 
 const BUILDING_BLOCKS: usize = 0;
 const SEARCH: usize = 6;

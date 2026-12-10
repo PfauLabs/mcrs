@@ -31,11 +31,11 @@ use crate::hover::Hover;
 use crate::item_key_codes;
 use crate::menu_screen;
 use crate::menu_screen_kind::{MenuScreenKind, MenuScreens};
-use crate::menu_stacks::MenuStacks;
-use crate::shown_drag_preview::ShownDragPreview;
 use crate::wheel_notches;
 use mcrs_minecraft_gui_scene::GuiPointer;
 use mcrs_minecraft_gui_scene::GuiSize;
+use mcrs_minecraft_gui_slots::MenuStacks;
+use mcrs_minecraft_gui_slots::ShownDragPreview;
 
 pub(crate) const INVENTORY: KeyCode = KeyCode::KeyE;
 

@@ -215,9 +215,7 @@ pub fn run() -> AppExit {
     .add_plugins({
         let plugins = ClientPlugins(knobs.clone())
             .build()
-            .add_before::<SkyPlugin<VanillaAssets>>(
-                mcrs_minecraft_client_gui::slot_icon_plugin::SlotIconPlugin,
-            )
+            .add_before::<SkyPlugin<VanillaAssets>>(mcrs_minecraft_gui_slots::SlotIconPlugin)
             .add_before::<SkyPlugin<VanillaAssets>>(knobs.gui())
             .add_before::<SkyPlugin<VanillaAssets>>(mcrs_minecraft_gui_screen::GuiScreenPlugin);
         if scene.is_none() {

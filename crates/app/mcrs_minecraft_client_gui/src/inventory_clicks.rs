@@ -20,13 +20,10 @@ use crate::click_state::{
 use crate::close_menu_screen::close_menu_screen;
 use crate::container_draw::{ContainerLayer, container_draw};
 use crate::container_screen::{ContainerScreen, place_container_figure};
-use crate::draw_gate::slot_view_changed;
 use crate::follow_open_menu::follow_open_menu;
 use crate::gesture_input::{GestureInput, MenuStacksView};
 use crate::menu_background::container_backgrounds;
 use crate::menu_screen_kind::{self, MenuScreenKind, MenuScreenMarkers, MenuScreens};
-use crate::menu_stacks::MenuStacks;
-use crate::shown_drag_preview::ShownDragPreview;
 use mcrs_minecraft_gui_atlas::StitchRequests;
 use mcrs_minecraft_gui_scene::GuiPhase;
 use mcrs_minecraft_gui_scene::GuiSize;
@@ -35,6 +32,9 @@ use mcrs_minecraft_gui_screen::FigurePlacementSystems;
 use mcrs_minecraft_gui_screen::ScreenStack;
 use mcrs_minecraft_gui_screen::ShowsFigure;
 use mcrs_minecraft_gui_screen::TopScreen;
+use mcrs_minecraft_gui_slots::MenuStacks;
+use mcrs_minecraft_gui_slots::ShownDragPreview;
+use mcrs_minecraft_gui_slots::slot_view_changed;
 
 pub struct InventoryClicksPlugin;
 

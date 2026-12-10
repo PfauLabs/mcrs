@@ -14,7 +14,7 @@ impl ShownDragPreview {
         &self.preview
     }
 
-    pub(crate) fn show(&mut self, preview: &mut DragPreview) {
+    pub fn show(&mut self, preview: &mut DragPreview) {
         mem::swap(&mut self.preview, preview);
     }
 }

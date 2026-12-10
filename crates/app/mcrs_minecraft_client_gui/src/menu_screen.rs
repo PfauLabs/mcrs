@@ -9,7 +9,6 @@ use mcrs_minecraft_item_icon::{Overlays, StackOverlay};
 use mcrs_minecraft_menu_geometry::{BackgroundPart, MenuGeometry};
 
 use crate::menu_label_text::MenuLabelText;
-use crate::menu_stacks::MenuStacks;
 use mcrs_minecraft_font::Font;
 use mcrs_minecraft_gui_atlas::GuiAtlasLayout;
 use mcrs_minecraft_gui_atlas::background_region;
@@ -20,6 +19,7 @@ use mcrs_minecraft_gui_scene::GuiSize;
 use mcrs_minecraft_gui_scene::QuadSink;
 use mcrs_minecraft_gui_scene::WHITE;
 use mcrs_minecraft_gui_scene::{GuiQuad, sprite};
+use mcrs_minecraft_gui_slots::MenuStacks;
 
 const RECIPE_BOOK_BUTTON: GuiRect = GuiRect::new(104, 61, 20, 18);
 const DRAG_FILL: u32 = 0x80FF_FFFF;

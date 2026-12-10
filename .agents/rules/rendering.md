@@ -28,6 +28,7 @@ paths:
   - "crates/app/mcrs_minecraft_client_gui/**"
   - "crates/render/gui/mcrs_minecraft_gui_menu/**"
   - "crates/render/gui/mcrs_minecraft_gui_menu_draw/**"
+  - "crates/app/gui/mcrs_minecraft_gui_slots/**"
   - "crates/base/math/mcrs_molang_gpu/**"
 ---
 

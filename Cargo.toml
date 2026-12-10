@@ -385,6 +385,7 @@ mcrs_minecraft_gui_primitives = { path = "crates/render/gui/mcrs_minecraft_gui_p
 mcrs_minecraft_gui_item_icon = { path = "crates/render/gui/mcrs_minecraft_gui_item_icon" }
 mcrs_minecraft_gui_render = { path = "crates/render/gui/mcrs_minecraft_gui_render" }
 mcrs_minecraft_gui_screen = { path = "crates/render/gui/mcrs_minecraft_gui_screen" }
+mcrs_minecraft_gui_slots = { path = "crates/app/gui/mcrs_minecraft_gui_slots" }
 mcrs_minecraft_gui_menu = { path = "crates/render/gui/mcrs_minecraft_gui_menu" }
 mcrs_minecraft_gui_menu_draw = { path = "crates/render/gui/mcrs_minecraft_gui_menu_draw" }
 mcrs_minecraft_block_entity_oracle = { path = "tools/mcrs_minecraft_block_entity_oracle" }

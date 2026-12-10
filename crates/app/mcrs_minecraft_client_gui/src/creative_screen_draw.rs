@@ -19,8 +19,6 @@ use crate::creative_tab_content::CreativeTabContent;
 use crate::menu_label_text::LABEL_COLOR;
 use crate::menu_screen;
 use crate::menu_screen_kind::{MenuScreenKind, MenuScreens};
-use crate::menu_stacks::MenuStacks;
-use crate::shown_drag_preview::ShownDragPreview;
 use mcrs_minecraft_font::{ClientLanguage, Font, Span};
 use mcrs_minecraft_gui_atlas::GuiAtlasLayout;
 use mcrs_minecraft_gui_item_icon::ItemIcons;
@@ -38,6 +36,8 @@ use mcrs_minecraft_gui_scene::QuadSink;
 use mcrs_minecraft_gui_scene::WHITE;
 use mcrs_minecraft_gui_scene::gui_clock;
 use mcrs_minecraft_gui_screen::{FigurePlacement, ShowsFigure};
+use mcrs_minecraft_gui_slots::MenuStacks;
+use mcrs_minecraft_gui_slots::ShownDragPreview;
 
 #[derive(Component, Default)]
 #[require(GuiLayer = GuiLayer::new(GuiBand::Screen, 4), Tooltip)]

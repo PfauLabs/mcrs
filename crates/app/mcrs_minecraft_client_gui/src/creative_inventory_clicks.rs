@@ -23,8 +23,8 @@ use crate::creative_screen_input::{self, ScrollDrag, SearchPress};
 use crate::gesture_input::{GestureInput, MenuStacksView};
 use crate::hover::Hover;
 use crate::menu_screen_kind::{self, MenuScreenKind};
-use crate::menu_stacks::MenuStacks;
 use mcrs_minecraft_gui_menu::SearchInput;
+use mcrs_minecraft_gui_slots::MenuStacks;
 
 pub(crate) struct CreativeInventoryClicksPlugin;
 

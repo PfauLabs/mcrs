@@ -15,7 +15,7 @@ use mcrs_minecraft_item_stack::ItemStack;
 use crate::creative_clicks;
 use crate::creative_grid::CreativeGrid;
 use crate::hover::Hover;
-use crate::menu_stacks::MenuStacks;
+use mcrs_minecraft_gui_slots::MenuStacks;
 
 pub(crate) fn gesture_button(button: MouseButton) -> Option<GestureButton> {
     let other = |number| GestureButton {

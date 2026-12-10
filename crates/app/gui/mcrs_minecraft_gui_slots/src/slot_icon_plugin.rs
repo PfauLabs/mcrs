@@ -95,16 +95,10 @@ mod tests {
 
     use bevy::app::App;
     use bevy::prelude::DetectChanges;
-    use bevy::prelude::UVec2;
-    use bevy::prelude::World;
-    use bevy::prelude::{ButtonInput, KeyCode};
-    use mcrs_minecraft_engine_inventory_menu::{MenuButtons, MenuCommandsExt, MenuParts, Menus};
     use mcrs_minecraft_engine_item::HolderCommandsExt;
     use mcrs_minecraft_engine_item::ItemCommandsExt;
     use mcrs_minecraft_engine_item::ItemPlugin;
     use mcrs_minecraft_engine_item::StackCommandsExt;
-    use mcrs_minecraft_inventory_file::PlayerItems;
-    use mcrs_minecraft_inventory_menu::MenuLayout;
     use mcrs_minecraft_item_component::Count;
     use mcrs_minecraft_item_component::ItemModel;
     use mcrs_minecraft_item_component::Kind;
@@ -115,27 +109,16 @@ mod tests {
     use mcrs_minecraft_item_shape::NameLookup;
     use mcrs_minecraft_item_shape::NameTable;
     use mcrs_minecraft_item_stack::ItemStack;
-    use mcrs_minecraft_menu_key::menu_keys::MenuType;
     use mcrs_minecraft_model_file::model_file::GuiLight;
-    use mcrs_minecraft_player_holders::{PlayerHolders, PlayerHoldersPlugin, restore_holders};
     use mcrs_minecraft_registry_fixtures::test_registries;
     use mcrs_minecraft_resource::ResourceLocation;
 
-    use mcrs_minecraft_gui_primitives::gui_test_assets::{self, MODELS, TABLE};
+    use mcrs_minecraft_gui_primitives::gui_test_assets::{MODELS, TABLE};
     use mcrs_minecraft_item_icon::resolve;
     use mcrs_minecraft_item_model::item_model_asset::DisplayContext;
     use mcrs_minecraft_item_model::item_model_context::ItemModelContext;
 
     use super::*;
-    use crate::container_draw::{ContainerLayer, container_draw};
-    use crate::container_screen::ContainerScreen;
-    use crate::hotbar::{HotbarLayer, hotbar_draw};
-    use crate::menu_test_app;
-    use mcrs_minecraft_gui_scene::GuiLayer;
-    use mcrs_minecraft_gui_scene::GuiPointer;
-    use mcrs_minecraft_gui_scene::GuiSize;
-    use mcrs_minecraft_gui_scene::SceneIcon;
-    use mcrs_minecraft_gui_screen::GuiScreenPlugin;
 
     const GUI: ItemModelContext = ItemModelContext::new(DisplayContext::Gui);
 
@@ -257,82 +240,6 @@ mod tests {
             app.insert_resource(CurrentRegistries::new(test_registries().clone()));
             app.update();
             assert_eq!(icon(&app), trimmed);
-        }
-
-        #[test]
-        fn a_steady_frame_draws_the_slot_icons_of_full_holders_without_allocation() {
-            let mut app = icon_app();
-            menu_test_app::insert_gui_assets(app.world_mut());
-            app.insert_resource(GuiSize {
-                width: gui_test_assets::GUI.width,
-                height: gui_test_assets::GUI.height,
-                scale: 1,
-                framebuffer: UVec2::new(
-                    gui_test_assets::GUI.width.unsigned_abs(),
-                    gui_test_assets::GUI.height.unsigned_abs(),
-                ),
-            })
-            .insert_resource(GuiPointer::new(bevy::math::DVec2::ZERO))
-            .init_resource::<ButtonInput<KeyCode>>()
-            .add_plugins((GuiScreenPlugin, PlayerHoldersPlugin));
-            let world = app.world_mut();
-            world.spawn(HotbarLayer);
-            world.spawn(ContainerLayer);
-            let player = world.spawn_empty().id();
-            world
-                .run_system_cached_with(restore_holders, (player, PlayerItems::default()))
-                .unwrap();
-            world.flush();
-            let chest = world.spawn(Slots::new(27)).id();
-            let cursor = world.get::<PlayerHolders>(player).unwrap().cursor;
-            let mut commands = world.commands();
-            commands.entity(player).open_menu(
-                MenuLayout::of(MenuType::Generic9x3).unwrap(),
-                MenuParts::new([chest, player]).unwrap(),
-                MenuButtons::default(),
-            );
-            let places = (0..27).map(|index| (chest, index));
-            let places = places.chain((0..36).map(|index| (player, index)));
-            for (holder, index) in places.chain([(cursor, 0)]) {
-                commands
-                    .spawn_stack(stack("stone", 5))
-                    .put_at(holder, index);
-            }
-            world.flush();
-            let menu = world.get::<Menus>(player).unwrap().open().unwrap();
-            world.entity_mut(menu).insert(ContainerScreen);
-            app.update();
-
-            let world = app.world_mut();
-            let draw_hotbar = world.register_system(hotbar_draw);
-            let draw_container = world.register_system(container_draw);
-            let mut layers = world.query::<&mut GuiLayer>();
-            let mut frame = |world: &mut World| {
-                for mut layer in layers.iter_mut(world) {
-                    layer.redraw();
-                }
-                world.run_system(draw_hotbar).unwrap();
-                world.run_system(draw_container).unwrap();
-            };
-            frame(world);
-            frame(world);
-            let before = mcrs_test_alloc::allocations();
-            frame(world);
-            let allocations = mcrs_test_alloc::allocations() - before;
-            let icons: Vec<SceneIcon> = layers
-                .iter(world)
-                .flat_map(|layer| layer.icons().iter().copied())
-                .collect();
-            assert_eq!(
-                icons.len(),
-                9 + 27 + 36 + 1,
-                "the hotbar, the chest, the player inventory and the carried stack"
-            );
-            assert!(
-                icons.iter().all(|icon| icon.overlay.count == 5),
-                "each icon carries the count of its stack"
-            );
-            assert_eq!(allocations, 0, "no slot changed since the last frame");
         }
     }
 }

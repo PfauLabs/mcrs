@@ -12,9 +12,7 @@ use mcrs_minecraft_item::slots;
 use mcrs_minecraft_item_icon::Overlays;
 use mcrs_minecraft_player_holders::PlayerHolders;
 
-use crate::draw_gate::changed_or_removed;
 use crate::hud_visibility::{HudVisibility, hud_hidden};
-use crate::menu_stacks::MenuStacks;
 use mcrs_minecraft_gui_item_icon::ItemIcons;
 use mcrs_minecraft_gui_item_icon::SlotIcon;
 use mcrs_minecraft_gui_scene::GuiBand;
@@ -23,6 +21,8 @@ use mcrs_minecraft_gui_scene::GuiPhase;
 use mcrs_minecraft_gui_scene::GuiSize;
 use mcrs_minecraft_gui_scene::layer_stale;
 use mcrs_minecraft_gui_scene::sprite;
+use mcrs_minecraft_gui_slots::MenuStacks;
+use mcrs_minecraft_gui_slots::changed_or_removed;
 
 pub fn hotbar(
     layer: &mut GuiLayer,
