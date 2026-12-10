@@ -354,8 +354,16 @@ test. Neither new crate gets a file `menu_test_app` and neither gets a directory
 
 **The edges that a step must remove before its move.** Each is a change of design, not a move.
 
-- `gesture_input`, `hover` and `menu_screen_kind` name creative files. Step 20 of RFD 5
-  removes these edges.
+- `gesture_input`, `hover`, `menu_screen_kind` and `creative_clicks` name each other. Step 19 removes
+  the edges in `client_gui`, before the move.
+  `GestureInput` takes a type parameter that implements `GridStacks`, and `NoGrid` is the one empty
+  host. `gui_creative` gives `CreativeGrid` as the parameter. The map from `CreativeHit` to
+  `GestureHit` moves from `creative_clicks` to `hover`, with `CreativeTarget`.
+  `MenuScreens` reads the resource `HandlesCreativeClicks`, which `CreativeInventoryClicksPlugin`
+  inserts, and it reads `CreativeTabContent` no more. The answers of both click systems do not
+  change.
+  `Hover::Creative` still holds `CreativeHit` of `menu_geometry`. Open question 8 states the
+  cost for step 23.
 - `pause_plugin` names `click_state`. The fact that it reads moves to `gui_screen`, or the
   pause reads the screen stack.
 - The screen stack gives the fact that the HUD is hidden. `HidesHud` is a marker component in
@@ -477,7 +485,7 @@ Thus steps 1, 2, 5, 6 and 8 to 12 can start now.
 | 13 | `client_gui`, `gui_screen`, `client_entity_view`, `client` | `HidesHud` to `gui_screen`; `close_top_screen` into `gui_screen_plugin`; `NameTagVisibility` for the name tag; the fact that `pause_plugin` reads; `open_start_options`. | 126 to 126; `gui_screen` 15; `client_entity_view` 12 to 13 | none | 1217, 17, 18 |
 | 14 | `client_gui`, `client_world`, `client` | Step 11 of RFD 5: the world screens as entities; the central modules end. | 125 to about 121 | none | 20, 21 |
 | 15 | `gui_menu`, `gui_menu_draw`, `client_gui`, `client` | Step 16 of RFD 5, as two crates. 14 files go to `gui_menu`, and `menu_cursor` goes into `menu_plugin`. Five draw files go to `gui_menu_draw`, with the new `menu_draw_plugin` and `menu_draw_systems`. `MenuScreensPlugin` loses the menu draw and orders the message and title draw after `MenuDrawSystems`. `native.rs` adds `MenuDrawPlugin`. The tests move as the section "The tests of the menu cut" says. The step edits one `use` line of `chat.rs`. | 20 files leave `client_gui`; new 15 and 8 | the tree of `gui_menu` holds no `gui_menu_draw` | each later GUI step; 8 to 12 by `native.rs`; 1217 by one line of `chat.rs` |
-| 16 | `client_widget`, `gui_layout`, `client_gui` | Move the layout and `arithmetic`. | 26 to 14; new 13 | the tree of `gui_menu` holds `client_widget` and no `gui_layout` | 15 |
+| 16 | `client_widget`, `gui_layout`, `client_gui` | Done: `gui_layout` has 13 entries, `client_widget` has 14, and the tree of `gui_menu` holds `client_widget` and no `gui_layout`. | 26 to 14; new 13 | the tree of `gui_menu` holds `client_widget` and no `gui_layout` | 15 |
 | 17 | `gui_slots` | The stacks of the open menu, the slot icons and their draw gate. The test of `slot_icon_plugin` that reads `hotbar` and `container_draw` goes to `container_draw`, the file that sees both. At step 19, `gui_container` takes `gui_hud` as a dev-dependency for it. | new 5 | none new | 18, 19 |
 | 18 | `gui_hud` | Step 18 of RFD 5, with the HUD. It moves the four files of the chat, `hotbar.rs` and `hud_visibility`. | new 13 | the tree of `gui_hud` holds `gui_slots` and no `gui_container` | 1217, 19 |
 | 19 | `gui_container`, then `gui_creative` | Steps 17, 20 and 21 of RFD 5. The creative tests leave `src/`. | new 14 and 12 | the tree of `gui_container` holds no `gui_creative` | 18, 23 |
@@ -533,6 +541,12 @@ three are: the widget cut, the client cut and the GUI cut.
    `slider`. `caption_layout` has two namers, `tab_bar` and `widget`, and the one in the kernels
    is `tab_bar`. The result is 15 entries. The commands of the three kernels keep the lint
    `shallow-module` quiet.
+
+8. Step 23 moves the files `creative_*` of `menu_geometry`. `Hover` of `gui_container` names
+   `CreativeHit` and `CreativeTab`, and it builds the click from them with a grid that it reads
+   through `GridStacks`. Either the two files stay in `menu_geometry`, or `Hover` takes a value
+   that holds no creative type. The author of step 23 decides, and the witness of step 23 waits
+   for the decision.
 
 ## What would reopen this
 
