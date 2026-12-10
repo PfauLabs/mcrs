@@ -242,7 +242,7 @@ This is a change of design, not a move of files.
 | `ClientEntityMotion` | `client_entity`, `plugin.rs` | New. A `SystemSet` and a schedule label, not a name space. In `FixedUpdate` it holds `tick_velocities` and the two runs of `project_simulated_positions`. In `PostUpdate` it holds the run of `project_simulated_positions`. |
 | `ticked` | `engine_entity_visual`, `tick.rs` | New public function. It leaves `client_entity`. |
 | `motion_path`, `sync_path` | `client_entity`, `receive_movement.rs` | The module `delta` ends. The two functions become private. They have no user outside the crate. |
-| `EntityDamaged` | `client_entity`, `receive.rs` | It keeps its path at the crate root, if open question 1 moves it. |
+| `EntityDamaged` | `client_entity`, `receive.rs` | It moves by open question 1 and keeps its path at the crate root. |
 | `AddEntityData` | `client_entity` | No change. Open question 2. |
 | the systems of `entity_light.rs` and `sleeping_beds.rs` | `client_entity_view` | `pub(crate)`. `ClientEntityRenderPlugin` adds them. |
 
@@ -256,20 +256,19 @@ holds `client_entity` today. Thus no user pays for a new crate.
 
 | Crate | Entries before | Entries after | Change |
 |---|---|---|---|
-| `client_entity` | 20 after step 9 of RFD 34 | 15, or 14 when open question 1 is accepted | `delta`, `moved_entity`, `entity_light`, `sleeping_beds` and `ticked` leave; `entity_damaged` leaves by open question 1 |
+| `client_entity` | 20 after step 9 of RFD 34 | 14 | `delta`, `moved_entity`, `entity_light`, `sleeping_beds` and `ticked` leave; `entity_damaged` leaves by open question 1 |
 | `client_entity_view` | 8, or 9 after step 22 of RFD 33 | 11, or 12 | `entity_light`, `sleeping_beds` and `advance_tick_velocities` arrive |
 | `engine_entity_visual` | 6 | 6 | `ticked` goes into `tick.rs` |
 
 No new crate. Thus no new witness of RFD 26 step 5 is necessary. The move between two crates
 still has one, in the next section.
 
-Without open question 1 the crate ends at 15 entries, with no margin. RFD 34 refused two options
-because they left no margin. Thus the author recommends open question 1.
+Open question 1 is accepted. Thus the crate ends at 14 entries, with a margin of one entry.
 
-The 15 entries of `client_entity` after step 2: `lib`, `plugin`, `receive`, `receive_movement`,
-`network_entities`, `add_entity_data`, `entity_damaged`, `item_entity_stack`, `fuse`,
-`tracked_velocity`, `orb_interpolation`, `motion_tick`, `simulated_step`,
-`project_simulated_positions`, `remove_spent_entities`.
+The 14 entries of `client_entity` after step 2: `lib`, `plugin`, `receive`, `receive_movement`,
+`network_entities`, `add_entity_data`, `item_entity_stack`, `fuse`, `tracked_velocity`,
+`orb_interpolation`, `motion_tick`, `simulated_step`, `project_simulated_positions`,
+`remove_spent_entities`.
 
 The new description of `client_entity`: "The client entities that the server adds: the packets
 that add, move and change an entity, the network id of each entity, and the local steps of the
@@ -295,6 +294,26 @@ The bot refuses no crate of `entity_visual_frame` in `crates/profiles.json`. Thu
 profile test, and no profile row guards it. Section "What would reopen this" names the event
 that breaks it.
 
+### The decision of open question 1
+
+**`EntityDamaged` goes into `receive.rs`.** The owner forbids a merge of files only to lower a
+count. Thus the move is accepted only when `receive.rs` is the one writer of the message in the
+crate, and each reader of the message is outside the crate. Then the file of the type is the file
+that makes it. The implementer measured the facts at commit `1209edf03`.
+
+- The writer: `receive.rs` takes `MessageWriter<EntityDamaged>` and writes the message in the
+  observer of the damage packet. No other file of `src/` writes it.
+- `plugin.rs` calls `add_message::<EntityDamaged>()` in a body. That is a registration, not a
+  write and not a read.
+- No file of `src/` reads the message.
+- The readers: the test `control.rs` of `client` takes `MessageReader<EntityDamaged>` as a
+  parameter.
+- The test `packets.rs` of `client_entity` names the message in a body, through the public path
+  at the crate root. An integration test is a crate of its own, so the author counts it as a
+  reader outside the crate.
+
+The condition holds. Step 1 moves the type.
+
 ### Two concepts stay
 
 After step 2 the crate holds two concepts: the packet side and the local simulation of four
@@ -319,10 +338,10 @@ runs after step 9 of RFD 34. A file path in this section is the path after RFD 3
    - `delta.rs` goes into `receive_movement.rs`, with its unit test. `pub mod delta` ends in
      `lib.rs`.
    - `moved_entity.rs` goes into `receive_movement.rs`: the type, its `impl` and `set_field`.
-   - When open question 1 is accepted: `EntityDamaged` goes into `receive.rs`, and
-     `pub use receive::EntityDamaged` replaces the old line. Update
+   - `EntityDamaged` goes into `receive.rs` by open question 1, and `pub use receive` names it
+     in place of the old line. Update
      `docs-site/src/content/docs/en/client/automation.mdx`, which names `entity_damaged.rs`.
-   - Entries: 20 to 18, or to 17 with open question 1.
+   - Entries: 20 to 17.
    - Tests: `cargo nextest run -p mcrs_minecraft_client_entity`, and the skill `run-client`. The
      unit test of `delta` moves without a change.
    - Lines: about 250 lines move, and about 10 lines change.
@@ -393,7 +412,8 @@ Stop rules. The implementer stops and reports to the author when one of these oc
 
 ## Open questions
 
-1. **`EntityDamaged` in `receive.rs`.** For the owner. Determinations 9 and 17 move it: `receive`
+1. **`EntityDamaged` in `receive.rs`.** Accepted. Section "The decision of open question 1"
+   gives the condition and the evidence. The text of the question stays below. Determinations 9 and 17 move it: `receive`
    is the one file that uses it as a parameter. It is a public message of 11 lines. Without it,
    `client_entity` ends at 15 entries and no margin. With the fallback of `ticked`, the move is
    necessary to reach 15. The author recommends the move in step 1.
@@ -447,3 +467,6 @@ skills `bevy-ecs` and `rust-style` before the design. The reviewer checks the ob
 
 2026-12-10: first text. The author measured the facts at commit `9c2614f7f`. No determination
 exists. Four questions are open.
+
+2026-12-10: open question 1 is accepted with a condition, and the condition holds. Three
+questions are open.
