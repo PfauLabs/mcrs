@@ -13,6 +13,8 @@ workspace = true
 
 [features]
 test-support = [
+    "dep:mcrs_minecraft_gui_menu",
+    "dep:mcrs_minecraft_gui_screen",
     "dep:mcrs_minecraft_item_table",
     "dep:mcrs_minecraft_registry_fixtures",
     "dep:mcrs_minecraft_item_model",
@@ -25,11 +27,13 @@ mcrs_minecraft_gui_geometry.workspace = true
 mcrs_minecraft_font = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_gui_atlas.workspace = true
 mcrs_minecraft_gui_scene.workspace = true
+mcrs_minecraft_gui_menu = { workspace = true, optional = true }
+mcrs_minecraft_gui_screen = { workspace = true, optional = true }
 mcrs_minecraft_item_table = { workspace = true, optional = true }
 mcrs_minecraft_item_model = { workspace = true, optional = true }
 mcrs_minecraft_registry_fixtures = { workspace = true, optional = true }
 mcrs_minecraft_resource_set = { workspace = true, optional = true }
-bevy = { version = "0.20.1", default-features = false, features = ["std"] }
+bevy = { version = "0.20.1", default-features = false, features = ["std", "bevy_window", "keyboard", "mouse"] }
 
 [dev-dependencies]
 mcrs_minecraft_gui_primitives = { workspace = true, features = ["test-support"] }
