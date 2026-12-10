@@ -30,6 +30,7 @@ pub enum Shape {
     Int {
         min: i32,
         max: i32,
+        wire: Wire,
     },
     FixedInt(IntForm),
     Long,
@@ -169,6 +170,12 @@ impl Word {
 pub enum Write {
     Default,
     Always,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Wire {
+    Unchecked,
+    Checked,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

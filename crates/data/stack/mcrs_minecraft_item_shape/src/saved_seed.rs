@@ -98,6 +98,7 @@ impl<'a, L: NameLookup> SavedSeed<'a, L> {
             table,
             component,
             names,
+            entries: EntryMode::Name,
         };
         Self {
             seed: NodeSeed {
@@ -110,7 +111,8 @@ impl<'a, L: NameLookup> SavedSeed<'a, L> {
 }
 
 impl<L: NameLookup> SavedSeed<'_, L> {
-    pub fn write<T: Serialize + ?Sized>(self, value: &T) -> Result<(), ShapeError> {
+    pub fn write<T: Serialize + ?Sized>(mut self, value: &T) -> Result<(), ShapeError> {
+        self.seed.reader.entries = EntryMode::Id;
         let mut recorded = Vec::new();
         tape::record(value, &mut recorded)?;
         self.deserialize(TextTape(&recorded))
@@ -136,10 +138,17 @@ fn fail<E: de::Error>(error: ShapeError) -> E {
     E::custom(error)
 }
 
+#[derive(Clone, Copy)]
+enum EntryMode {
+    Name,
+    Id,
+}
+
 struct SavedReader<'t, L> {
     table: ShapeTable<'t>,
     component: ComponentType,
     names: &'t L,
+    entries: EntryMode,
 }
 
 impl<L> Clone for SavedReader<'_, L> {
@@ -411,7 +420,7 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
                 let byte = scalar.int().ok_or(bad)? as u8;
                 self.var_int(i32::from(byte), out)?;
             }
-            Shape::Int { min, max } => {
+            Shape::Int { min, max, .. } => {
                 let int = scalar.int().ok_or(bad)?;
                 if !(*min..=*max).contains(&int) {
                     return Err(bad);
@@ -514,7 +523,15 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
                 Ok(())
             }
             Shape::Entry(table) => {
-                let id = self.entry_id(*table, scalar.text().ok_or(bad)?)?;
+                let id = match (self.entries, scalar) {
+                    (EntryMode::Name, scalar) => {
+                        self.entry_id(*table, scalar.text().ok_or(bad)?)?
+                    }
+                    (EntryMode::Id, Scalar::Int(number)) => {
+                        i32::from(u16::try_from(number).map_err(|_| bad)?)
+                    }
+                    (EntryMode::Id, _) => return Err(bad),
+                };
                 self.var_int(id, out)
             }
             Shape::Word(words) => {

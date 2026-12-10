@@ -85,3 +85,17 @@ pub(crate) fn with_unbreakable(template: ItemTemplate) -> ItemTemplate {
         &NbtTag::Compound(NbtCompound::default()),
     )
 }
+
+pub(crate) fn with_enchantments(mut template: ItemTemplate, levels: &[(u16, u8)]) -> ItemTemplate {
+    let mut bytes = var_int(levels.len());
+    for &(enchantment, level) in levels {
+        bytes.extend(var_int(usize::from(enchantment)));
+        bytes.extend(var_int(usize::from(level)));
+    }
+    template.put_entry(PatchEntry::UndecodedWire(UndecodedWireValue::new(
+        component(DataComponentType::Enchantments),
+        None,
+        bytes,
+    )));
+    template
+}

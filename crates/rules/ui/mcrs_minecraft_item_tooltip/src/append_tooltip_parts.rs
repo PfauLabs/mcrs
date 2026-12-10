@@ -4,7 +4,6 @@ use alloc::vec::Vec;
 use mcrs_minecraft_item_component::AttributeModifiers;
 use mcrs_minecraft_item_component::BuiltinKey;
 use mcrs_minecraft_item_component::CustomName;
-use mcrs_minecraft_item_component::Enchantments;
 use mcrs_minecraft_item_component::ItemName;
 use mcrs_minecraft_item_component::Lore;
 use mcrs_minecraft_item_component::MapId;
@@ -34,6 +33,7 @@ use crate::TooltipView;
 use crate::advanced_parts::advanced_parts;
 use crate::attribute_parts::attribute_parts;
 use crate::enchantment_parts::enchantment_parts;
+use crate::listed_enchantments::ListedEnchantments;
 use crate::map_parts::map_parts;
 use crate::visible::Visible;
 
@@ -63,8 +63,8 @@ pub fn append_tooltip_parts<N: NameLookup>(
     if let Some(map_id) = visible.component::<MapId>() {
         map_parts(&visible, *map_id, inputs, parts);
     }
-    if let Some(enchantments) = visible.component::<Enchantments>() {
-        enchantment_parts(enchantments.entries(), inputs, parts);
+    if let Some(enchantments) = visible.held::<ListedEnchantments>() {
+        enchantment_parts(&enchantments.levels(), inputs, parts);
     }
     if let Some(profile) = visible.component::<Profile>() {
         parts.extend(profile_part(profile));
@@ -130,9 +130,8 @@ pub(crate) fn name_part(stack: &ItemStack, items: &ItemTable) -> Text {
 
 fn rarity_color(view: StackWithTable<'_, ItemTable>) -> Color {
     let rarity = view.get::<Rarity>().copied().unwrap_or(Rarity::Common);
-    let enchanted = view
-        .get::<Enchantments>()
-        .is_some_and(|enchantments| !enchantments.entries().is_empty());
+    let held: Option<ListedEnchantments<'_>> = mcrs_minecraft_item_shape::Holds::get(&view);
+    let enchanted = held.is_some_and(|enchantments| !enchantments.is_empty());
     match (rarity, enchanted) {
         (Rarity::Common, false) => Color::WHITE,
         (Rarity::Uncommon, false) => Color::YELLOW,

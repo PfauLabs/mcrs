@@ -760,32 +760,63 @@ impl<'a> Entries<'a> {
     }
 
     fn same(self, other: Entries<'_>) -> Result<bool, ShapeError> {
-        if self.len() != other.len() {
+        if self.distinct()? != other.distinct()? {
             return Ok(false);
         }
-        for entry in self {
+        for (index, entry) in self.enumerate() {
             let (key, value) = entry?;
-            let mut found = false;
-            for candidate in other {
-                let (other_key, other_value) = candidate?;
-                let matched = match (key, other_key) {
-                    (EntryKey::Value(left), EntryKey::Value(right)) => {
-                        ValueView::walk(left, right)?
-                    }
-                    (EntryKey::Component(left), EntryKey::Component(right)) => left == right,
-                    (EntryKey::Predicate(left), EntryKey::Predicate(right)) => left == right,
-                    _ => false,
-                };
-                if matched {
-                    found = ValueView::walk(value, other_value)?;
-                    break;
-                }
+            if self.shadowed(index, key)? {
+                continue;
             }
-            if !found {
+            let Some(other_value) = other.last_of(key)? else {
+                return Ok(false);
+            };
+            if !ValueView::walk(value, other_value)? {
                 return Ok(false);
             }
         }
         Ok(true)
+    }
+
+    fn distinct(self) -> Result<usize, ShapeError> {
+        let mut count: usize = 0;
+        for (index, entry) in self.enumerate() {
+            let (key, _) = entry?;
+            if !self.shadowed(index, key)? {
+                count = count.saturating_add(1);
+            }
+        }
+        Ok(count)
+    }
+
+    fn shadowed(self, index: usize, key: EntryKey<'_>) -> Result<bool, ShapeError> {
+        for candidate in self.skip(index.saturating_add(1)) {
+            let (later, _) = candidate?;
+            if Self::same_key(key, later)? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    fn last_of(self, key: EntryKey<'_>) -> Result<Option<ValueRef<'a>>, ShapeError> {
+        let mut found = None;
+        for candidate in self {
+            let (other_key, value) = candidate?;
+            if Self::same_key(key, other_key)? {
+                found = Some(value);
+            }
+        }
+        Ok(found)
+    }
+
+    fn same_key(left: EntryKey<'_>, right: EntryKey<'_>) -> Result<bool, ShapeError> {
+        Ok(match (left, right) {
+            (EntryKey::Value(left), EntryKey::Value(right)) => ValueView::walk(left, right)?,
+            (EntryKey::Component(left), EntryKey::Component(right)) => left == right,
+            (EntryKey::Predicate(left), EntryKey::Predicate(right)) => left == right,
+            _ => false,
+        })
     }
 }
 

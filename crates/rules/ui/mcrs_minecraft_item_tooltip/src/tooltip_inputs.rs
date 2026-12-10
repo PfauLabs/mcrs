@@ -1,5 +1,6 @@
-use mcrs_minecraft_item_component::EnchantmentId;
+use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
 use mcrs_minecraft_item_component::MapId;
+use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_text::Text;
 
 use crate::AttackBases;
@@ -15,7 +16,7 @@ pub struct TooltipInputs<'a> {
     pub detail: TooltipDetail,
     pub availability: ItemAvailability,
     pub enchantments: &'a [EnchantmentEntry<'a>],
-    pub tooltip_order: &'a [EnchantmentId],
+    pub tooltip_order: &'a [Id<Enchantment>],
     pub maps: &'a [MapSummary],
     pub attack: AttackBases,
 }

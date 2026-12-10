@@ -1,6 +1,8 @@
 use std::num::NonZeroU8;
 use std::sync::LazyLock;
 
+use mcrs_minecraft_enchantment::EnchantmentLevel;
+use mcrs_minecraft_enchantment::Enchantments;
 use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_item_component::ArgbColor;
 use mcrs_minecraft_item_component::BlockState;
@@ -12,9 +14,6 @@ use mcrs_minecraft_item_component::CustomModelData;
 use mcrs_minecraft_item_component::DyedColor;
 use mcrs_minecraft_item_component::EffectInstance;
 use mcrs_minecraft_item_component::EnchantmentGlintOverride;
-use mcrs_minecraft_item_component::EnchantmentId;
-use mcrs_minecraft_item_component::EnchantmentLevel;
-use mcrs_minecraft_item_component::Enchantments;
 use mcrs_minecraft_item_component::FireworkExplosion;
 use mcrs_minecraft_item_component::FireworkShape;
 use mcrs_minecraft_item_component::ItemTemplate;
@@ -44,6 +43,7 @@ use mcrs_minecraft_item_table::bake;
 use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
 use mcrs_minecraft_potion::potion_keys::Potion;
 use mcrs_minecraft_resource::rl;
+use mcrs_minecraft_resource_id::Id;
 use serde::Deserialize;
 
 const ITEMS: [(&str, &str); 9] = [
@@ -107,11 +107,13 @@ fn template(kind: Kind, count: u8) -> ItemTemplate {
 }
 
 fn enchanted(kind: Kind) -> ItemStack {
-    let level = EnchantmentLevel {
-        enchantment: EnchantmentId(0),
+    let levels = [EnchantmentLevel {
+        enchantment: Id::checked(0, 1).unwrap(),
         level: NonZeroU8::MIN,
-    };
-    one(kind).set(Enchantments::new([level]).unwrap(), &*TABLE)
+    }];
+    one(kind)
+        .set_typed(Enchantments::new(&levels).unwrap(), &NoNames, &*TABLE)
+        .expect("a value in range")
 }
 
 fn lodestone(kind: Kind) -> ItemStack {
@@ -237,6 +239,10 @@ fn a_stack_view_evaluates_the_item_model_properties() {
     );
     let consumable_select = select(
         r#""property": "minecraft:component", "component": "minecraft:consumable""#,
+        &["{}"],
+    );
+    let enchantment_select = select(
+        r#""property": "minecraft:component", "component": "minecraft:enchantments""#,
         &["{}"],
     );
     let damage = range(r#""property": "minecraft:damage""#);
@@ -367,6 +373,14 @@ fn a_stack_view_evaluates_the_item_model_properties() {
                 .expect("a value in range"),
             &stack_size,
             Outcome::Select(None),
+        ),
+        (
+            "a typed component of dense ids matches its saved case",
+            one(SWORD)
+                .set_typed(Enchantments::new(&[]).unwrap(), &NoNames, &*TABLE)
+                .expect("a value in range"),
+            &enchantment_select,
+            Outcome::Select(Some(0)),
         ),
         (
             "an untyped component gives no value",

@@ -1,13 +1,13 @@
 use std::num::NonZeroU8;
 
 use mcrs_minecraft_attribute_key::ModifierOperation;
+use mcrs_minecraft_enchantment::EnchantmentLevel;
+use mcrs_minecraft_enchantment::Enchantments;
+use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
 use mcrs_minecraft_item_component::AttributeId;
 use mcrs_minecraft_item_component::AttributeModifier;
 use mcrs_minecraft_item_component::AttributeModifiers;
 use mcrs_minecraft_item_component::CustomName;
-use mcrs_minecraft_item_component::EnchantmentId;
-use mcrs_minecraft_item_component::EnchantmentLevel;
-use mcrs_minecraft_item_component::Enchantments;
 use mcrs_minecraft_item_component::Lore;
 use mcrs_minecraft_item_component::MapId;
 use mcrs_minecraft_item_component::ModifierDisplay;
@@ -33,6 +33,7 @@ use mcrs_minecraft_item_tooltip::TooltipView;
 use mcrs_minecraft_item_tooltip::append_tooltip_parts;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource::ResourceLocationBuf;
+use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_text::Color;
 use mcrs_minecraft_text::IntoText;
 use mcrs_minecraft_text::Text;
@@ -44,9 +45,9 @@ const PLAYER: AttackBases = AttackBases {
     attack_damage: 1.0,
     attack_speed: 4.0,
 };
-const SHARPNESS: EnchantmentId = EnchantmentId(0);
-const MENDING: EnchantmentId = EnchantmentId(1);
-const VANISHING: EnchantmentId = EnchantmentId(2);
+const SHARPNESS: Id<Enchantment> = Id::checked(0, 3).unwrap();
+const MENDING: Id<Enchantment> = Id::checked(1, 3).unwrap();
+const VANISHING: Id<Enchantment> = Id::checked(2, 3).unwrap();
 const MAP: MapSummary = MapSummary {
     id: MapId(3),
     locked: true,
@@ -343,10 +344,14 @@ fn tool_cases() -> Vec<Case> {
             level: level(1),
         },
     ];
-    enchanted.stack = enchanted.stack.set(
-        Enchantments::new(levels).expect("distinct enchantments"),
-        &CORPUS.items,
-    );
+    enchanted.stack = enchanted
+        .stack
+        .set_typed(
+            Enchantments::new(&levels).expect("distinct enchantments"),
+            &NoNames,
+            &CORPUS.items,
+        )
+        .expect("a value in range");
     let mut damaged = case(
         "damaged sword, advanced",
         "minecraft:iron_sword",

@@ -19,6 +19,7 @@ use crate::shape::OutOfRange;
 use crate::shape::Roots;
 use crate::shape::Shape;
 use crate::shape::Tag;
+use crate::shape::Wire;
 use crate::shape_error::ShapeError;
 use crate::shape_table::ShapeTable;
 use crate::tape;
@@ -152,7 +153,14 @@ impl<'t, L: NameLookup> ValueReader<'t, L> {
             Shape::Unit => Ok(()),
             Shape::Bool => self.boolean(input, output).map(drop),
             Shape::Byte(form) => self.byte(*form, input, output),
-            Shape::Int { .. } | Shape::Word(_) => self.var_int(input, output).map(drop),
+            Shape::Int { min, max, wire } => {
+                let int = self.var_int(input, output)?;
+                match wire {
+                    Wire::Checked if !(*min..=*max).contains(&int) => Err(self.bad()),
+                    Wire::Checked | Wire::Unchecked => Ok(()),
+                }
+            }
+            Shape::Word(_) => self.var_int(input, output).map(drop),
             Shape::Entry(table) => self.entry(*table, input, output),
             Shape::FixedInt(_) | Shape::Float(_) => self.bytes(input, 4, output),
             Shape::Long | Shape::Double => self.bytes(input, 8, output),

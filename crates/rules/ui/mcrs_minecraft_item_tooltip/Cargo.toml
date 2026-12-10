@@ -12,6 +12,7 @@ workspace = true
 
 [dependencies]
 mcrs_minecraft_attribute_key.workspace = true
+mcrs_minecraft_enchantment_key.workspace = true
 mcrs_minecraft_entity_attribute.workspace = true
 mcrs_minecraft_item_component.workspace = true
 mcrs_minecraft_item_component_key.workspace = true
@@ -21,7 +22,9 @@ mcrs_minecraft_item_stack.workspace = true
 mcrs_minecraft_item_table.workspace = true
 mcrs_minecraft_profile.workspace = true
 mcrs_minecraft_resource.workspace = true
+mcrs_minecraft_resource_id.workspace = true
 mcrs_minecraft_text.workspace = true
 
 [dev-dependencies]
+mcrs_minecraft_enchantment.workspace = true
 mcrs_minecraft_item_stack_fixtures.workspace = true

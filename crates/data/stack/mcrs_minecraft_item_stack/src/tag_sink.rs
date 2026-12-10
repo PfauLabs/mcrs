@@ -18,7 +18,6 @@ use crate::saved_sink::Field;
 use crate::saved_sink::KeyedEntry;
 use crate::saved_sink::Leaf;
 use crate::saved_sink::MapKey;
-use crate::saved_sink::NamedEntry;
 use crate::saved_sink::SavedSink;
 use crate::saved_sink::TAG_MARKER;
 use crate::saved_sink::WireOnly;
@@ -86,18 +85,6 @@ impl SavedSink for TagSink {
             }
         }
         NbtTag::Compound(map)
-    }
-
-    fn named_map<'a>(
-        &mut self,
-        entries: impl IntoIterator<Item = Result<NamedEntry<'a>, Fault>>,
-    ) -> Result<NbtTag, Fault> {
-        let mut map = NbtCompound::new();
-        for entry in entries {
-            let entry = entry?;
-            map.put(&entry.name.to_string(), self.leaf(entry.value));
-        }
-        Ok(NbtTag::Compound(map))
     }
 
     fn list<T>(

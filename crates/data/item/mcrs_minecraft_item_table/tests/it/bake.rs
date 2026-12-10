@@ -2,6 +2,7 @@ use std::fs;
 use std::path::Path;
 use std::sync::LazyLock;
 
+use mcrs_minecraft_enchantment::Enchantments;
 use mcrs_minecraft_item_component::AttributeModifiers;
 use mcrs_minecraft_item_component::BannerPatterns;
 use mcrs_minecraft_item_component::Bees;
@@ -12,7 +13,6 @@ use mcrs_minecraft_item_component::ChargedProjectiles;
 use mcrs_minecraft_item_component::Container;
 use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_item_component::EnchantmentGlintOverride;
-use mcrs_minecraft_item_component::Enchantments;
 use mcrs_minecraft_item_component::Fireworks;
 use mcrs_minecraft_item_component::Food;
 use mcrs_minecraft_item_component::Instrument;
@@ -29,15 +29,19 @@ use mcrs_minecraft_item_component::PotionContents;
 use mcrs_minecraft_item_component::Rarity;
 use mcrs_minecraft_item_component::RegistryValue;
 use mcrs_minecraft_item_component::RepairCost;
-use mcrs_minecraft_item_component::StoredEnchantments;
 use mcrs_minecraft_item_component::SuspiciousStewEffects;
 use mcrs_minecraft_item_component::Tool;
 use mcrs_minecraft_item_component::TooltipDisplay;
+use mcrs_minecraft_item_component_key::component_type::ComponentType;
+use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_equipment::Equippable;
+use mcrs_minecraft_item_shape::Entries;
 use mcrs_minecraft_item_shape::Holds;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_shape::Typed;
+use mcrs_minecraft_item_shape::ValueRef;
+use mcrs_minecraft_item_shape::ValueView;
 use mcrs_minecraft_item_stack::Damage;
 use mcrs_minecraft_item_stack::MaxDamage;
 use mcrs_minecraft_item_stack::MaxStackSize;
@@ -105,8 +109,21 @@ fn prototypes() -> impl Iterator<Item = &'static Prototype> {
     })
 }
 
-fn held<T: for<'a> Typed<'a>>(view: &StackWithTable<'static, ItemTable>) -> Option<T> {
+fn held<'a, T: Typed<'a>>(view: &'a StackWithTable<'static, ItemTable>) -> Option<T> {
     Holds::get(view)
+}
+
+struct StoredEnchantments<'a>(Entries<'a>);
+
+impl<'a> Typed<'a> for StoredEnchantments<'a> {
+    const TYPE: ComponentType = ComponentType(DataComponentType::StoredEnchantments.id().number());
+
+    fn read(value: ValueRef<'a>) -> Option<Self> {
+        match ValueView::of(value) {
+            Ok(ValueView::Entries(entries)) => Some(Self(entries)),
+            _ => None,
+        }
+    }
 }
 
 fn has_equippable(view: &StackWithTable<'static, ItemTable>) -> bool {
@@ -315,10 +332,8 @@ fn the_prototypes_have_the_flat_values_of_the_specification() {
         ),
         (
             "STK-SHP-060 stored enchantments",
-            count(|prototype| {
-                prototype
-                    .get::<StoredEnchantments>()
-                    .is_some_and(|stored| stored.0.entries().is_empty())
+            count_held(|_, view| {
+                held::<StoredEnchantments>(view).is_some_and(|stored| stored.0.len() == 0)
             }),
             1,
         ),
@@ -373,7 +388,9 @@ fn the_flat_prototypes_name_their_block_state_properties_and_their_instrument() 
 
 #[test]
 fn each_prototype_has_the_neutral_value_of_each_neutral_type() {
-    for (prototype, identifier) in prototypes().zip(&CORPUS.identifiers) {
+    let one = Count::new(1).expect("one is a count");
+    for ((prototype, identifier), id) in prototypes().zip(&CORPUS.identifiers).zip(0..ITEMS) {
+        let view = StackWithTable::from_parts(Kind(id), one, &[], &CORPUS.baked.table);
         assert!(
             prototype.get::<Rarity>().is_some(),
             "STK-SHP-014: {identifier}"
@@ -391,7 +408,7 @@ fn each_prototype_has_the_neutral_value_of_each_neutral_type() {
             "STK-SHP-013: {identifier}"
         );
         assert!(
-            prototype.get::<Enchantments>() == Some(Enchantments::NEUTRAL),
+            held::<Enchantments>(&view).is_some_and(|enchantments| enchantments.is_empty()),
             "STK-SHP-015: {identifier}"
         );
         assert!(

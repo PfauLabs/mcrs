@@ -7,7 +7,7 @@ use mcrs_minecraft_enchantment::file::EnchantmentFile;
 use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
 use mcrs_minecraft_item::component::common::EquipmentSlotGroup;
 use mcrs_minecraft_item::component::predicate::ItemPredicate;
-use mcrs_minecraft_item_component::{AttributeId, EnchantmentId, Kind};
+use mcrs_minecraft_item_component::{AttributeId, Kind};
 use mcrs_minecraft_item_equipment::SlotGroup;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
@@ -662,10 +662,7 @@ impl Baker<'_, '_> {
                     .filter_map(|entry| {
                         let level = self.held_int(&entry.value);
                         let enchantment = self.enchantment(entry.key.as_location(), path)?;
-                        Some(SetLevel {
-                            enchantment: enchantment_id(enchantment)?,
-                            level,
-                        })
+                        Some(SetLevel { enchantment, level })
                     })
                     .collect();
                 ModifierOp::SetEnchantments { levels, add: *add }
@@ -796,14 +793,14 @@ impl Baker<'_, '_> {
         &mut self,
         options: &SetFile<ResourceLocationBuf>,
         path: &str,
-    ) -> Box<[EnchantmentId]> {
+    ) -> Box<[Id<Enchantment>]> {
         let path = format!("{path}.options");
         match options {
             SetFile::Tag(TagName(name)) => {
                 let tags = self.registries.tags::<Enchantment>();
-                let members: Option<Box<[EnchantmentId]>> = tags.as_ref().and_then(|tags| {
+                let members: Option<Box<[Id<Enchantment>]>> = tags.as_ref().and_then(|tags| {
                     let tag = tags.id(TagKey::new(name.as_location()))?;
-                    Some(tags.members(tag).filter_map(enchantment_id).collect())
+                    Some(tags.members(tag).collect())
                 });
                 members.unwrap_or_else(|| {
                     self.problems
@@ -814,11 +811,9 @@ impl Baker<'_, '_> {
             SetFile::Many(names) => names
                 .iter()
                 .filter_map(|name| self.enchantment(name.as_location(), &path))
-                .filter_map(enchantment_id)
                 .collect(),
             SetFile::One(name) => self
                 .enchantment(name.as_location(), &path)
-                .and_then(enchantment_id)
                 .into_iter()
                 .collect(),
         }
@@ -880,10 +875,6 @@ fn slot_group(group: EquipmentSlotGroup) -> SlotGroup {
 
 fn is_air(item: &ResourceLocationBuf) -> bool {
     item.namespace() == "minecraft" && item.path() == "air"
-}
-
-fn enchantment_id(id: Id<Enchantment>) -> Option<EnchantmentId> {
-    u16::try_from(id.index()).ok().map(EnchantmentId)
 }
 
 fn index_of(len: usize) -> u32 {

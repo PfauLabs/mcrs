@@ -1,16 +1,12 @@
 use std::hash::DefaultHasher;
 use std::hash::Hash;
 use std::hash::Hasher;
-use std::num::NonZeroU8;
 
 use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_item_component::AttributeId;
 use mcrs_minecraft_item_component::AttributeModifier;
 use mcrs_minecraft_item_component::BlockSet;
 use mcrs_minecraft_item_component::BlockTagId;
-use mcrs_minecraft_item_component::EnchantmentId;
-use mcrs_minecraft_item_component::EnchantmentLevel;
-use mcrs_minecraft_item_component::Enchantments;
 use mcrs_minecraft_item_component::Food;
 use mcrs_minecraft_item_component::ItemModel;
 use mcrs_minecraft_item_component::Lore;
@@ -106,34 +102,6 @@ fn floats_are_equal_by_bit_pattern_with_one_nan() {
 fn a_nan_keeps_its_stored_bits() {
     let saturation = food(f32::from_bits(NEGATIVE_NAN_WITH_PAYLOAD)).saturation;
     assert_eq!(saturation.to_bits(), NEGATIVE_NAN_WITH_PAYLOAD);
-}
-
-fn level(enchantment: u16, level: u8) -> EnchantmentLevel {
-    EnchantmentLevel {
-        enchantment: EnchantmentId(enchantment),
-        level: NonZeroU8::new(level).expect("the test levels are not zero"),
-    }
-}
-
-#[test]
-fn enchantments_ignore_the_order_and_reject_a_repeated_enchantment() {
-    let ascending = Enchantments::new([level(1, 2), level(5, 1), level(9, 3)]);
-    let mixed = Enchantments::new([level(9, 3), level(1, 2), level(5, 1)]);
-    assert!(
-        ascending.is_some(),
-        "three different enchantments are a valid map"
-    );
-    assert_eq!(ascending, mixed);
-    assert_eq!(hash_of(&ascending), hash_of(&mixed));
-    assert_ne!(
-        ascending,
-        Enchantments::new([level(1, 2), level(5, 1), level(9, 4)])
-    );
-
-    assert_eq!(
-        Enchantments::new([level(1, 2), level(5, 1), level(1, 3)]),
-        None
-    );
 }
 
 #[test]

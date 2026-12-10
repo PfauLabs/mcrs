@@ -1,13 +1,14 @@
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::{
     Equality, Field, FieldDefault, FloatRange, NbtForm, NodeId, Root, Shape, ShapeTable, Single,
-    ValueRef, ValueView, WireRead,
+    ValueRef, ValueView, Wire, WireRead,
 };
 use mcrs_minecraft_item_stack_fixtures::unhex;
 
 const INT: Shape = Shape::Int {
     min: i32::MIN,
     max: i32::MAX,
+    wire: Wire::Unchecked,
 };
 
 const PAIR: [Field; 2] = [

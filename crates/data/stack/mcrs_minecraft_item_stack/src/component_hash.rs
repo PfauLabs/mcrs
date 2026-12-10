@@ -21,7 +21,6 @@ use crate::saved_sink::Field;
 use crate::saved_sink::KeyedEntry;
 use crate::saved_sink::Leaf;
 use crate::saved_sink::MapKey;
-use crate::saved_sink::NamedEntry;
 use crate::saved_sink::SavedSink;
 use crate::saved_sink::TAG_MARKER;
 use crate::saved_sink::WireOnly;
@@ -127,30 +126,6 @@ impl SavedSink for HashSink<'_> {
             }
         }
         map.finish()
-    }
-
-    fn named_map<'a>(
-        &mut self,
-        entries: impl IntoIterator<Item = Result<NamedEntry<'a>, Fault>>,
-    ) -> Result<NodeHash, Fault> {
-        let start = self.scratch.entries.len();
-        for entry in entries {
-            let entry = match entry {
-                Ok(entry) => entry,
-                Err(fault) => {
-                    self.scratch.entries.truncate(start);
-                    return Err(fault);
-                }
-            };
-            let value = self.leaf(entry.value);
-            self.scratch.entries.push(MapEntry {
-                key: identifier(entry.name),
-                value,
-            });
-        }
-        let hash = NodeHash::map(self.scratch.entries.get_mut(start..).unwrap_or_default());
-        self.scratch.entries.truncate(start);
-        Ok(hash)
     }
 
     fn list<T>(

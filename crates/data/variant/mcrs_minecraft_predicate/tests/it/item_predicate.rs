@@ -1,11 +1,10 @@
 use std::num::NonZeroU8;
 use std::sync::LazyLock;
 
+use mcrs_minecraft_enchantment::EnchantmentLevel;
+use mcrs_minecraft_enchantment::Enchantments;
 use mcrs_minecraft_item::component::predicate::ItemPredicate;
 use mcrs_minecraft_item_component::Count;
-use mcrs_minecraft_item_component::EnchantmentId;
-use mcrs_minecraft_item_component::EnchantmentLevel;
-use mcrs_minecraft_item_component::Enchantments;
 use mcrs_minecraft_item_component::ItemTemplate;
 use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_component::PatchEntry;
@@ -26,6 +25,7 @@ use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_registries::Resolve;
 use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_snbt::parse_compound;
 
 fn registries() -> &'static Registries {
@@ -68,7 +68,8 @@ fn item(name: &str) -> Kind {
 
 pub(crate) fn enchantment(name: &str, level: u8) -> EnchantmentLevel {
     EnchantmentLevel {
-        enchantment: EnchantmentId(id("minecraft:enchantment", name)),
+        enchantment: Id::checked(id("minecraft:enchantment", name), 1 << 16)
+            .expect("an id in range"),
         level: NonZeroU8::new(level).expect("a level above zero"),
     }
 }
@@ -343,10 +344,16 @@ fn the_data_component_predicates_test_their_component_pred_itm_010_to_014() {
             .set_typed(Damage(2000), &NoNames, &*TABLE)
             .expect("a value in range"),
     );
-    let enchanted = Held::Stack(sword().set(
-        Enchantments::new([enchantment("minecraft:sharpness", 2)]).expect("one sharpness"),
-        &*TABLE,
-    ));
+    let sharpness = [enchantment("minecraft:sharpness", 2)];
+    let enchanted = Held::Stack(
+        sword()
+            .set_typed(
+                Enchantments::new(&sharpness).expect("one sharpness"),
+                &NoNames,
+                &*TABLE,
+            )
+            .expect("a value in range"),
+    );
     let stick = Held::Stack(stack("minecraft:stick", 1));
     check(&[
         (

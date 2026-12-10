@@ -19,7 +19,6 @@ use mcrs_minecraft_item_component::CustomName;
 use mcrs_minecraft_item_component::DyedColor;
 use mcrs_minecraft_item_component::EffectInstance;
 use mcrs_minecraft_item_component::EnchantmentGlintOverride;
-use mcrs_minecraft_item_component::Enchantments;
 use mcrs_minecraft_item_component::EntityData;
 use mcrs_minecraft_item_component::FireworkExplosion;
 use mcrs_minecraft_item_component::Fireworks;
@@ -43,7 +42,6 @@ use mcrs_minecraft_item_component::RegistryValue;
 use mcrs_minecraft_item_component::RepairCost;
 use mcrs_minecraft_item_component::SoundEventRef;
 use mcrs_minecraft_item_component::StewEffect;
-use mcrs_minecraft_item_component::StoredEnchantments;
 use mcrs_minecraft_item_component::SuspiciousStewEffects;
 use mcrs_minecraft_item_component::Tool;
 use mcrs_minecraft_item_component::ToolRule;
@@ -64,7 +62,6 @@ use crate::saved_sink::Field;
 use crate::saved_sink::KeyedEntry;
 use crate::saved_sink::Leaf;
 use crate::saved_sink::MapKey;
-use crate::saved_sink::NamedEntry;
 use crate::saved_sink::SavedSink;
 use crate::saved_sink::WireOnly;
 use crate::value_range::NOT_NEGATIVE;
@@ -132,10 +129,6 @@ fn flat_saved_form<S: SavedSink, L: NameLookup>(
         Builtin::Profile(profile) => sink.profile(profile).ok_or(Fault::BadValue(walk.component)),
         Builtin::ItemModel(model) => Ok(sink.leaf(Leaf::Name(model.get()))),
         Builtin::Rarity(rarity) => Ok(sink.leaf(Leaf::String(rarity.name()))),
-        Builtin::Enchantments(enchantments)
-        | Builtin::StoredEnchantments(StoredEnchantments(enchantments)) => {
-            walk.enchantments(sink, enchantments)
-        }
         Builtin::PaintingVariant(PaintingVariant(PaintingVariantId(id))) => {
             walk.entry(sink, NameTable::PaintingVariant, *id)
         }
@@ -269,19 +262,6 @@ impl<L: NameLookup> Walk<'_, L> {
             return Err(Fault::OutOfRange(self.component));
         }
         sink.list(lore.lines.iter(), |sink, line| self.text(sink, line))
-    }
-
-    fn enchantments<S: SavedSink>(
-        &self,
-        sink: &mut S,
-        enchantments: &Enchantments,
-    ) -> Result<S::Node, Fault> {
-        sink.named_map(enchantments.entries().iter().map(|entry| {
-            Ok(NamedEntry {
-                name: self.name(NameTable::Enchantment, entry.enchantment.0)?,
-                value: Leaf::Int(i32::from(entry.level.get())),
-            })
-        }))
     }
 
     fn attribute_modifiers<S: SavedSink>(

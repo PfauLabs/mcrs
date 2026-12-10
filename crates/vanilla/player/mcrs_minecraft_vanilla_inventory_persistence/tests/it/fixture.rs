@@ -10,6 +10,8 @@ use bevy_ecs::system::RunSystemOnce;
 use bevy_ecs::world::Mut;
 use bevy_ecs::world::World;
 use mcrs_minecraft_dimension_key::dimension_keys::THE_NETHER;
+use mcrs_minecraft_enchantment::EnchantmentLevel;
+use mcrs_minecraft_enchantment::Enchantments;
 use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, Player, Transform};
 use mcrs_minecraft_engine_item::Dropped;
 use mcrs_minecraft_engine_item::ItemCommandsExt;
@@ -28,11 +30,9 @@ use mcrs_minecraft_game_mode::PlayerGameMode;
 use mcrs_minecraft_item::ItemStackValue;
 use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_item_component::CustomName;
-use mcrs_minecraft_item_component::EnchantmentId;
-use mcrs_minecraft_item_component::EnchantmentLevel;
-use mcrs_minecraft_item_component::Enchantments;
 use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_entity::ItemEntity;
+use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack_fixtures::report_names;
 use mcrs_minecraft_item_table::DefinitionFile;
@@ -46,6 +46,7 @@ use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_minecraft_resource::ResourceKeyBuf;
+use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_vanilla_inventory::VanillaInventoryPlugin;
 use mcrs_minecraft_vanilla_inventory_persistence::InventoryPersistencePlugin;
@@ -179,16 +180,18 @@ pub fn stacks(world: &World, holder: Entity) -> Vec<(usize, Kind, u8)> {
 }
 
 pub fn patched_stone() -> ItemStack {
-    let enchantment = EnchantmentLevel {
-        enchantment: EnchantmentId(0),
+    let levels = [EnchantmentLevel {
+        enchantment: Id::checked(0, 1).expect("an id"),
         level: NonZeroU8::new(2).expect("a level above 0"),
-    };
+    }];
     ItemStack::new(STONE, Count::new(3).expect("a count above 0"))
         .set(CustomName(Text::text("Rock")), &*TABLE)
-        .set(
-            Enchantments::new([enchantment]).expect("one enchantment"),
+        .set_typed(
+            Enchantments::new(&levels).expect("one enchantment"),
+            &NoNames,
             &*TABLE,
         )
+        .expect("a value in range")
 }
 
 pub fn slot_stack(world: &mut World, holder: Entity, index: usize) -> Option<ItemStack> {

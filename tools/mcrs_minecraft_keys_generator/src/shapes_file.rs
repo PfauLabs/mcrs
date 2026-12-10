@@ -91,7 +91,7 @@ fn render(nodes: &[String], components: &[usize], predicates: &[usize], fields: 
          use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;\n\n\
          use crate::name_table::NameTable;\n\
          use crate::shape::{ArrayForm, CharRange, Equality, Field, FieldDefault, FloatRange, InlineForm, \
-         IntForm, NbtForm, NodeId, Number, OutOfRange, Root, Roots, Shape, Single, Tag, WireRead, Word};\n\
+         IntForm, NbtForm, NodeId, Number, OutOfRange, Root, Roots, Shape, Single, Tag, Wire, WireRead, Word};\n\
          use crate::shape_table::ShapeTable;\n\n",
     );
     out.push_str(fields);
@@ -170,9 +170,13 @@ impl<'f> Lowering<'f> {
             Node::Bool => "Shape::Bool".to_owned(),
             Node::Byte(form) => format!("Shape::Byte(OutOfRange::{})", out_of_range(*form)),
             Node::Int(range) => format!(
-                "Shape::Int {{ min: {}, max: {} }}",
+                "Shape::Int {{ min: {}, max: {}, wire: Wire::{} }}",
                 range.min.unwrap_or(i32::MIN),
-                range.max.unwrap_or(i32::MAX)
+                range.max.unwrap_or(i32::MAX),
+                match range.wire {
+                    shape_file::Wire::Unchecked => "Unchecked",
+                    shape_file::Wire::Checked => "Checked",
+                }
             ),
             Node::FixedInt(form) => format!("Shape::FixedInt(IntForm::{})", int_form(*form)),
             Node::Long => "Shape::Long".to_owned(),

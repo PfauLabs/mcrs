@@ -3,13 +3,15 @@ use std::sync::LazyLock;
 
 use glam::DVec3;
 use mcrs_minecraft_block::definition::BlockDefinitions;
+use mcrs_minecraft_enchantment::{EnchantmentLevel, Enchantments};
 use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
 use mcrs_minecraft_environment_attribute::AttributeValue;
 use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute;
 use mcrs_minecraft_environment_key::registry_keys::WorldClock;
 use mcrs_minecraft_item::component::equippable::EquipmentSlot;
-use mcrs_minecraft_item_component::{Count, EnchantmentId, EnchantmentLevel, Enchantments, Kind};
+use mcrs_minecraft_item_component::{Count, Kind};
 use mcrs_minecraft_item_key::item_keys::Item;
+use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_location_predicate::LocationView;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
@@ -66,12 +68,11 @@ pub fn item(name: &str) -> Kind {
     Kind(id.number())
 }
 
-fn enchantment(name: &str) -> EnchantmentId {
-    let id: Id<Enchantment> = loot_registries()
+fn enchantment(name: &str) -> Id<Enchantment> {
+    loot_registries()
         .entries::<Enchantment>()
         .and_then(|enchantments| enchantments.by_name(ResourceLocation::read(name).ok()?))
-        .expect("a vanilla enchantment");
-    EnchantmentId(id.number())
+        .expect("a vanilla enchantment")
 }
 
 pub fn tool(name: &str, enchantments: &[(&str, u8)]) -> ItemStack {
@@ -79,14 +80,21 @@ pub fn tool(name: &str, enchantments: &[(&str, u8)]) -> ItemStack {
     if enchantments.is_empty() {
         return stack;
     }
-    let levels = enchantments.iter().map(|&(name, level)| EnchantmentLevel {
-        enchantment: enchantment(name),
-        level: NonZeroU8::new(level).expect("a level above 0"),
-    });
-    stack.set(
-        Enchantments::new(levels).expect("distinct enchantments"),
-        &test_item_table(),
-    )
+    let mut levels: Vec<EnchantmentLevel> = enchantments
+        .iter()
+        .map(|&(name, level)| EnchantmentLevel {
+            enchantment: enchantment(name),
+            level: NonZeroU8::new(level).expect("a level above 0"),
+        })
+        .collect();
+    levels.sort_by_key(|level| level.enchantment);
+    stack
+        .set_typed(
+            Enchantments::new(&levels).expect("distinct enchantments"),
+            &NoNames,
+            &test_item_table(),
+        )
+        .expect("a value in range")
 }
 
 pub fn context(state: BlockStateId, tool: Option<&ItemStack>) -> LootContext<'_, ()> {

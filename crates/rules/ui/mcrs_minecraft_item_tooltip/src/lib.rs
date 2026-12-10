@@ -9,6 +9,7 @@ mod attribute_parts;
 mod enchantment_class;
 mod enchantment_parts;
 mod item_availability;
+mod listed_enchantments;
 mod map_parts;
 mod tooltip_detail;
 mod tooltip_inputs;

@@ -14,7 +14,6 @@ use crate::saved_form::saved_patch;
 use crate::saved_sink::Field;
 use crate::saved_sink::KeyedEntry;
 use crate::saved_sink::Leaf;
-use crate::saved_sink::NamedEntry;
 use crate::saved_sink::SavedSink;
 use crate::saved_sink::WireOnly;
 use mcrs_minecraft_item_shape::NameLookup;
@@ -72,16 +71,6 @@ impl SavedSink for DepthSink {
 
     fn fields(&self, fields: impl IntoIterator<Item = Field<u32>>) -> u32 {
         deepest(fields.into_iter().filter_map(|field| field.value))
-    }
-
-    fn named_map<'a>(
-        &mut self,
-        entries: impl IntoIterator<Item = Result<NamedEntry<'a>, Fault>>,
-    ) -> Result<u32, Fault> {
-        for entry in entries {
-            entry?;
-        }
-        Ok(1)
     }
 
     fn list<T>(

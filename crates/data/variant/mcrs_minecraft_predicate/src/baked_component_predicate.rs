@@ -1,5 +1,5 @@
+use mcrs_minecraft_enchantment::Enchantments;
 use mcrs_minecraft_item_component::AttributeModifiers;
-use mcrs_minecraft_item_component::Enchantments;
 use mcrs_minecraft_item_shape::Holds;
 use mcrs_minecraft_item_stack::Damage;
 use mcrs_minecraft_item_stack::MaxDamage;
@@ -85,9 +85,12 @@ impl BakedComponentPredicate {
                     bounds.matches(durability) && predicate.damage.matches(damage.0)
                 })
             }
-            Self::Enchantments(elements) => holder
-                .get::<Enchantments>()
-                .is_some_and(|component| elements.iter().all(|element| element.matches(component))),
+            Self::Enchantments(elements) => {
+                let held: Option<Enchantments<'_>> = Holds::get(&holder);
+                held.is_some_and(|component| {
+                    elements.iter().all(|element| element.matches(&component))
+                })
+            }
             Self::AttributeModifiers(modifiers) => {
                 holder.get::<AttributeModifiers>().is_some_and(|component| {
                     modifiers.as_ref().is_none_or(|collection| {

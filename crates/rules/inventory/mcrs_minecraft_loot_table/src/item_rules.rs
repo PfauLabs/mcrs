@@ -1,5 +1,7 @@
-use mcrs_minecraft_item_component::{EnchantmentId, Kind};
+use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
+use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_table::ItemTable;
+use mcrs_minecraft_resource_id::Id;
 
 #[derive(Debug, Clone)]
 pub struct ItemRules {
@@ -11,7 +13,7 @@ pub struct ItemRules {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EnchantmentRule {
-    pub id: EnchantmentId,
+    pub id: Id<Enchantment>,
     pub max_level: u32,
     pub supported: Box<[Kind]>,
 }
@@ -23,7 +25,7 @@ impl EnchantmentRule {
 }
 
 impl ItemRules {
-    pub(crate) fn enchantment(&self, id: EnchantmentId) -> Option<&EnchantmentRule> {
-        self.enchantments.get(usize::from(id.0))
+    pub(crate) fn enchantment(&self, id: Id<Enchantment>) -> Option<&EnchantmentRule> {
+        self.enchantments.get(id.index())
     }
 }

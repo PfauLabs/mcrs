@@ -2,7 +2,6 @@ use alloc::borrow::Cow;
 use alloc::string::String;
 use alloc::vec::Vec;
 use core::mem;
-use core::num::NonZeroU8;
 
 use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_banner_pattern::BannerPattern;
@@ -35,9 +34,6 @@ use mcrs_minecraft_item_component::DyeColor;
 use mcrs_minecraft_item_component::DyedColor;
 use mcrs_minecraft_item_component::EffectInstance;
 use mcrs_minecraft_item_component::EnchantmentGlintOverride;
-use mcrs_minecraft_item_component::EnchantmentId;
-use mcrs_minecraft_item_component::EnchantmentLevel;
-use mcrs_minecraft_item_component::Enchantments;
 use mcrs_minecraft_item_component::EntityData;
 use mcrs_minecraft_item_component::EntityTypeId;
 use mcrs_minecraft_item_component::FireworkExplosion;
@@ -69,7 +65,6 @@ use mcrs_minecraft_item_component::RepairCost;
 use mcrs_minecraft_item_component::SoundEventId;
 use mcrs_minecraft_item_component::SoundEventRef;
 use mcrs_minecraft_item_component::StewEffect;
-use mcrs_minecraft_item_component::StoredEnchantments;
 use mcrs_minecraft_item_component::SuspiciousStewEffects;
 use mcrs_minecraft_item_component::Tool;
 use mcrs_minecraft_item_component::ToolRule;
@@ -266,10 +261,6 @@ fn read_flat_value<L: NameLookup>(
             Builtin::ItemModel(ItemModel::new(reader.identifier(input)?.to_buf()))
         }
         BuiltinKey::Rarity => Builtin::Rarity(reader.list_entry(input, &Rarity::ALL)?),
-        BuiltinKey::Enchantments => Builtin::Enchantments(reader.enchantments(input)?),
-        BuiltinKey::StoredEnchantments => {
-            Builtin::StoredEnchantments(StoredEnchantments(reader.enchantments(input)?))
-        }
         BuiltinKey::PaintingVariant => Builtin::PaintingVariant(reader.painting_variant(input)?),
         BuiltinKey::AttributeModifiers => {
             Builtin::AttributeModifiers(reader.attribute_modifiers(input)?)
@@ -426,24 +417,6 @@ impl<L: NameLookup> Reader<'_, L> {
             })
         })?;
         Container::new(slots).ok_or(WireError::OutOfRange(self.component))
-    }
-
-    fn enchantments(&self, input: &mut &[u8]) -> Result<Enchantments, WireError> {
-        let count = self.length(input)?;
-        let mut entries: Vec<EnchantmentLevel> = Vec::with_capacity(count.min(input.len()));
-        for _ in 0..count {
-            let enchantment = EnchantmentId(self.known_id(input, NameTable::Enchantment)?);
-            let level = u8::try_from(self.var_int(input)?).map_err(|_| self.bad())?;
-            let level = NonZeroU8::new(level).ok_or(WireError::OutOfRange(self.component))?;
-            match entries
-                .iter_mut()
-                .find(|entry| entry.enchantment == enchantment)
-            {
-                Some(entry) => entry.level = level,
-                None => entries.push(EnchantmentLevel { enchantment, level }),
-            }
-        }
-        Enchantments::new(entries).ok_or(self.bad())
     }
 
     fn lore(&self, input: &mut &[u8]) -> Result<Lore, WireError> {

@@ -2,7 +2,6 @@ use alloc::borrow::Cow;
 use alloc::format;
 use alloc::string::ToString;
 use alloc::vec::Vec;
-use core::num::NonZeroU8;
 use core::ops::RangeInclusive;
 
 use mcrs_minecraft_banner_pattern::BannerPattern;
@@ -36,9 +35,6 @@ use mcrs_minecraft_item_component::DyeColor;
 use mcrs_minecraft_item_component::DyedColor;
 use mcrs_minecraft_item_component::EffectInstance;
 use mcrs_minecraft_item_component::EnchantmentGlintOverride;
-use mcrs_minecraft_item_component::EnchantmentId;
-use mcrs_minecraft_item_component::EnchantmentLevel;
-use mcrs_minecraft_item_component::Enchantments;
 use mcrs_minecraft_item_component::EntityData;
 use mcrs_minecraft_item_component::EntityTypeId;
 use mcrs_minecraft_item_component::FireworkExplosion;
@@ -72,7 +68,6 @@ use mcrs_minecraft_item_component::RepairCost;
 use mcrs_minecraft_item_component::SoundEventId;
 use mcrs_minecraft_item_component::SoundEventRef;
 use mcrs_minecraft_item_component::StewEffect;
-use mcrs_minecraft_item_component::StoredEnchantments;
 use mcrs_minecraft_item_component::SuspiciousStewEffects;
 use mcrs_minecraft_item_component::Tool;
 use mcrs_minecraft_item_component::ToolRule;
@@ -429,10 +424,6 @@ fn read_flat_value<L: NameLookup>(
                 named(&Rarity::ALL, Rarity::name, reader.string(tag)?).ok_or(reader.bad())?;
             Builtin::Rarity(rarity)
         }
-        BuiltinKey::Enchantments => Builtin::Enchantments(reader.enchantments(tag)?),
-        BuiltinKey::StoredEnchantments => {
-            Builtin::StoredEnchantments(StoredEnchantments(reader.enchantments(tag)?))
-        }
         BuiltinKey::PaintingVariant => Builtin::PaintingVariant(PaintingVariant(
             PaintingVariantId(reader.entry(NameTable::PaintingVariant, reader.identifier(tag)?)?),
         )),
@@ -612,23 +603,6 @@ impl<L: NameLookup> Reader<'_, L> {
                 component: self.component,
                 table,
             })
-    }
-
-    fn enchantments(&self, tag: &NbtTag) -> Result<Enchantments, SavedError> {
-        let map = self.map(tag)?;
-        let mut entries: Vec<EnchantmentLevel> = Vec::with_capacity(map.child_tags.len());
-        for (name, level) in &map.child_tags {
-            let enchantment = self.entry(NameTable::Enchantment, self.location(name)?)?;
-            let level = u8::try_from(self.int(level, 1..=255)?)
-                .ok()
-                .and_then(NonZeroU8::new)
-                .ok_or(SavedError::OutOfRange(self.component))?;
-            entries.push(EnchantmentLevel {
-                enchantment: EnchantmentId(enchantment),
-                level,
-            });
-        }
-        Enchantments::new(entries).ok_or(self.bad())
     }
 
     fn attribute_modifiers(&self, tag: &NbtTag) -> Result<AttributeModifiers, SavedError> {

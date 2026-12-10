@@ -1,3 +1,4 @@
+use mcrs_minecraft_enchantment::Enchantments;
 use mcrs_minecraft_item::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_component::Bees;
 use mcrs_minecraft_item_component::Builtin;
@@ -5,7 +6,6 @@ use mcrs_minecraft_item_component::BuiltinKey;
 use mcrs_minecraft_item_component::BundleContents;
 use mcrs_minecraft_item_component::ChargedProjectiles;
 use mcrs_minecraft_item_component::EnchantmentGlintOverride;
-use mcrs_minecraft_item_component::Enchantments;
 use mcrs_minecraft_item_component::PatchEntry;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_key::item_keys::Item;
@@ -122,8 +122,8 @@ impl ModelStackExt for TableView<'_> {
         if is_item(self, Item::Compass) && self.has(DataComponentType::LodestoneTracker) {
             return true;
         }
-        self.get::<Enchantments>()
-            .is_some_and(|enchantments| !enchantments.entries().is_empty())
+        let held: Option<Enchantments<'_>> = mcrs_minecraft_item_shape::Holds::get(self);
+        held.is_some_and(|enchantments| !enchantments.is_empty())
     }
 
     fn bundle_weight(&self) -> f32 {

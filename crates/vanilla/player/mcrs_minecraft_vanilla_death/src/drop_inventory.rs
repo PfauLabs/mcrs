@@ -3,6 +3,7 @@ use bevy_ecs::query::With;
 use bevy_ecs::system::Commands;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
+use mcrs_minecraft_enchantment::Enchantments;
 use mcrs_minecraft_enchantment_key::enchantment_effect_component_type_keys::EnchantmentEffectComponentType;
 use mcrs_minecraft_engine_damage::Died;
 use mcrs_minecraft_engine_dimension::GameRules;
@@ -18,12 +19,10 @@ use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_inventory_player::ArmourSlot;
 use mcrs_minecraft_inventory_player::MAIN;
 use mcrs_minecraft_inventory_player::OFF_HAND;
-use mcrs_minecraft_item_component::Enchantments;
 use mcrs_minecraft_item_entity::Cause;
 use mcrs_minecraft_item_entity::HandVelocity;
 use mcrs_minecraft_item_entity::ItemEntity;
-use mcrs_minecraft_item_stack::StackView;
-use mcrs_minecraft_item_stack::StackWithTable;
+use mcrs_minecraft_item_shape::Holds;
 use mcrs_minecraft_player_holders::EnchantmentEffects;
 use mcrs_minecraft_vanilla_item_launch::Form;
 use mcrs_minecraft_vanilla_item_launch::ItemEntityCommandsExt;
@@ -77,15 +76,13 @@ pub(crate) fn drop_inventory(
         let order = MAIN.chain(EQUIPMENT_ORDER);
         for stack in order.filter_map(|index| slots.get(usize::from(index))) {
             let view = stacks.view(stack);
-            let vanishes = view
-                .as_ref()
-                .and_then(StackWithTable::get::<Enchantments>)
-                .is_some_and(|enchantments| {
-                    effects.any_has(
-                        enchantments,
-                        EnchantmentEffectComponentType::PreventEquipmentDrop,
-                    )
-                });
+            let held: Option<Enchantments<'_>> = view.as_ref().and_then(Holds::get);
+            let vanishes = held.is_some_and(|enchantments| {
+                effects.any_has(
+                    &enchantments,
+                    EnchantmentEffectComponentType::PreventEquipmentDrop,
+                )
+            });
             if vanishes {
                 commands.entity(stack).despawn();
             } else {

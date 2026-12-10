@@ -41,11 +41,6 @@ impl<N> Field<N> {
     }
 }
 
-pub(crate) struct NamedEntry<'a> {
-    pub(crate) name: ResourceLocation<'a>,
-    pub(crate) value: Leaf<'a>,
-}
-
 #[derive(Clone, Copy)]
 pub(crate) enum MapKey<'a> {
     String(&'a str),
@@ -90,11 +85,6 @@ pub(crate) trait SavedSink {
     ) -> Option<Self::Node>;
 
     fn fields(&self, fields: impl IntoIterator<Item = Field<Self::Node>>) -> Self::Node;
-
-    fn named_map<'a>(
-        &mut self,
-        entries: impl IntoIterator<Item = Result<NamedEntry<'a>, Fault>>,
-    ) -> Result<Self::Node, Fault>;
 
     fn list<T>(
         &mut self,

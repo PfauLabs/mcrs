@@ -14,7 +14,6 @@ use mcrs_minecraft_item_component::CustomName;
 use mcrs_minecraft_item_component::DyeColor;
 use mcrs_minecraft_item_component::DyedColor;
 use mcrs_minecraft_item_component::EnchantmentGlintOverride;
-use mcrs_minecraft_item_component::Enchantments;
 use mcrs_minecraft_item_component::FireworkExplosion;
 use mcrs_minecraft_item_component::FireworkShape;
 use mcrs_minecraft_item_component::Fireworks;
@@ -33,7 +32,6 @@ use mcrs_minecraft_item_component::Rarity;
 use mcrs_minecraft_item_component::RegistryValue;
 use mcrs_minecraft_item_component::RepairCost;
 use mcrs_minecraft_item_component::SoundEventRef;
-use mcrs_minecraft_item_component::StoredEnchantments;
 use mcrs_minecraft_item_component::SuspiciousStewEffects;
 use mcrs_minecraft_item_component::Tool;
 use mcrs_minecraft_item_component::Trim;
@@ -62,15 +60,6 @@ use mcrs_minecraft_item_shape as item_shape;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
-
-fn write_enchantments(enchantments: &Enchantments, output: &mut Vec<u8>) -> Result<(), WireError> {
-    put_length(output, enchantments.entries().len())?;
-    for entry in enchantments.entries() {
-        put_var_int(output, i32::from(entry.enchantment.0));
-        put_var_int(output, i32::from(entry.level.get()));
-    }
-    Ok(())
-}
 
 fn write_registry_reference(output: &mut Vec<u8>, id: u16) {
     put_var_int(output, i32::from(id) + 1);
@@ -172,10 +161,6 @@ fn write_prefixed_value<L: NameLookup>(
     Ok(())
 }
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "one dispatch arm per component wire form"
-)]
 pub(crate) fn write_value<L: NameLookup>(
     value: &Builtin,
     names: &L,
@@ -193,10 +178,6 @@ pub(crate) fn write_value<L: NameLookup>(
         }
         Builtin::ItemModel(model) => writer.identifier(model.get(), output)?,
         Builtin::Rarity(rarity) => writer.list_id(&Rarity::ALL, *rarity, output)?,
-        Builtin::Enchantments(enchantments)
-        | Builtin::StoredEnchantments(StoredEnchantments(enchantments)) => {
-            write_enchantments(enchantments, output)?;
-        }
         Builtin::AttributeModifiers(modifiers) => writer.attribute_modifiers(modifiers, output)?,
         Builtin::TooltipDisplay(display) => {
             put_boolean(output, display.hide_tooltip);

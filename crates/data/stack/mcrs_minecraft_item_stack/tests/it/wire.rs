@@ -2,6 +2,7 @@ use std::io::Cursor;
 use std::num::NonZeroU8;
 
 use mcrs_minecraft_attribute_key::ModifierOperation;
+use mcrs_minecraft_enchantment::Enchantments;
 use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_item_component::AttributeId;
 use mcrs_minecraft_item_component::AttributeModifier;
@@ -14,9 +15,6 @@ use mcrs_minecraft_item_component::BuiltinKey;
 use mcrs_minecraft_item_component::Container;
 use mcrs_minecraft_item_component::CustomData;
 use mcrs_minecraft_item_component::CustomName;
-use mcrs_minecraft_item_component::EnchantmentId;
-use mcrs_minecraft_item_component::EnchantmentLevel;
-use mcrs_minecraft_item_component::Enchantments;
 use mcrs_minecraft_item_component::Food;
 use mcrs_minecraft_item_component::ItemModel;
 use mcrs_minecraft_item_component::ItemTemplate;
@@ -34,12 +32,19 @@ use mcrs_minecraft_item_component::UndecodedWireValue;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_equipment::SlotGroup;
+use mcrs_minecraft_item_shape::Holds;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
+use mcrs_minecraft_item_shape::Typed;
+use mcrs_minecraft_item_shape::ValueRef;
+use mcrs_minecraft_item_shape::ValueView;
 use mcrs_minecraft_item_stack::HashError;
 use mcrs_minecraft_item_stack::HashScratch;
 use mcrs_minecraft_item_stack::HashedStack;
+use mcrs_minecraft_item_stack::ItemStack;
+use mcrs_minecraft_item_stack::Prototype;
 use mcrs_minecraft_item_stack::SavedError;
+use mcrs_minecraft_item_stack::StackWithTable;
 use mcrs_minecraft_item_stack::WireError;
 use mcrs_minecraft_item_stack::WireStack;
 use mcrs_minecraft_item_stack::WireStackWithLength;
@@ -63,6 +68,7 @@ use mcrs_minecraft_nbt::with_nbt_budget;
 use mcrs_minecraft_nbt::write_adaptor::WriteAdaptor;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource::ResourceLocationBuf;
+use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_snbt::parse_compound;
 use mcrs_minecraft_text::Color;
 use mcrs_minecraft_text::IntoText;
@@ -72,16 +78,19 @@ use mcrs_minecraft_wire::ErrorKind;
 use mcrs_test_alloc::allocations;
 use serde::Deserialize;
 
+use crate::common::component;
 use crate::common::golden_cases;
 use crate::common::stack;
 use crate::common::unhex;
 use crate::common::var_int;
 use crate::common::with_damage;
+use crate::common::with_enchantments;
 use crate::common::with_saved;
 use crate::common::with_unbreakable;
 use crate::common::without;
 use mcrs_minecraft_item_stack_fixtures::same;
 
+const NO_PROTOTYPES: &[Prototype] = &[];
 const AIR: u16 = 0;
 const STONE: u16 = 1;
 
@@ -148,13 +157,6 @@ fn read_all<T>(
     Ok(value)
 }
 
-fn level(enchantment: u16, level: u8) -> EnchantmentLevel {
-    EnchantmentLevel {
-        enchantment: EnchantmentId(enchantment),
-        level: NonZeroU8::new(level).expect("the test levels are not zero"),
-    }
-}
-
 fn modifiers() -> AttributeModifiers {
     let id = ResourceLocationBuf::read("minecraft:base").expect("an identifier");
     let mut modifier = AttributeModifier::new(AttributeId(0), id, 6.0, ModifierOperation::AddValue);
@@ -209,7 +211,7 @@ fn one_entry_cases() -> Vec<(&'static str, ItemTemplate, &'static str, &'static 
         ("rarity", stone().set(Rarity::Epic), "0c", "03"),
         (
             "enchantments",
-            stone().set(Enchantments::new([level(33, 5), level(40, 255)]).expect("two types")),
+            with_enchantments(stone(), &[(33, 5), (40, 255)]),
             "0d",
             "02 21 05 28 ff01",
         ),
@@ -329,13 +331,60 @@ fn a_repeated_enchantment_on_the_wire_keeps_the_last_level() {
         ("01 01 01 00 0d 02 21 01 21 03", read_wire),
         ("01 01 01 00 0d 05 02 21 01 21 03", read_wire_with_length),
     ];
-    let expected = stack(STONE, 1).set(Enchantments::new([level(33, 3)]).expect("one type"));
+    let single = ItemStack::normalize(
+        with_enchantments(stack(STONE, 1), &[(33, 3)]),
+        NO_PROTOTYPES,
+    );
+    let reordered = ItemStack::normalize(
+        with_enchantments(stack(STONE, 1), &[(40, 2), (33, 3)]),
+        NO_PROTOTYPES,
+    );
+    let swapped = ItemStack::normalize(
+        with_enchantments(stack(STONE, 1), &[(33, 3), (40, 2)]),
+        NO_PROTOTYPES,
+    );
+    let single_view = StackWithTable::new(&single, NO_PROTOTYPES);
+    let single_held: Enchantments<'_> = Holds::get(&single_view).expect("an enchantments value");
     for (bytes, read) in cases {
-        assert_eq!(
-            read_all(&unhex(bytes), read),
-            Ok(Some(expected.clone())),
-            "{bytes}"
+        let template = read_all(&unhex(bytes), read)
+            .expect("the repeated id reads")
+            .expect("a stone");
+        let stack = ItemStack::normalize(template, NO_PROTOTYPES);
+        let view = StackWithTable::new(&stack, NO_PROTOTYPES);
+        let held: Enchantments<'_> = Holds::get(&view).expect("an enchantments value");
+        let sharpness = Id::checked(33, 1 << 16).expect("an id in range");
+        assert_eq!(held.level(sharpness), NonZeroU8::new(3), "{bytes}");
+        assert!(
+            same_value(&view, &single_view),
+            "{bytes}: equal to the single entry"
         );
+        assert_eq!(held.iter().count(), single_held.iter().count(), "{bytes}");
+    }
+    let reordered_view = StackWithTable::new(&reordered, NO_PROTOTYPES);
+    let swapped_view = StackWithTable::new(&swapped, NO_PROTOTYPES);
+    assert!(
+        same_value(&reordered_view, &swapped_view),
+        "equality ignores the order of the entries"
+    );
+}
+
+fn same_value(
+    left: &StackWithTable<'_, [Prototype]>,
+    right: &StackWithTable<'_, [Prototype]>,
+) -> bool {
+    let left: Option<Raw<'_>> = Holds::get(left);
+    let right: Option<Raw<'_>> = Holds::get(right);
+    left.zip(right)
+        .is_some_and(|(left, right)| ValueView::same(left.0, right.0))
+}
+
+struct Raw<'a>(ValueRef<'a>);
+
+impl<'a> Typed<'a> for Raw<'a> {
+    const TYPE: ComponentType = ComponentType(DataComponentType::Enchantments.id().number());
+
+    fn read(value: ValueRef<'a>) -> Option<Self> {
+        Some(Self(value))
     }
 }
 
@@ -894,7 +943,7 @@ fn error_reads() -> [(&'static str, Read, WireError); 16] {
         (
             "01 01 01 00 0d 01 21 00",
             bare,
-            WireError::OutOfRange(BuiltinKey::Enchantments),
+            WireError::BadShape(component(DataComponentType::Enchantments)),
         ),
         (
             "01 01 01 00 35 01 01 00 00 00",
@@ -915,8 +964,8 @@ fn error_reads() -> [(&'static str, Read, WireError); 16] {
         (
             "01 01 01 00 0d 03 01 09 01",
             prefixed,
-            WireError::UnknownEntry {
-                component: BuiltinKey::Enchantments,
+            WireError::UnknownWireEntry {
+                component: component(DataComponentType::Enchantments),
                 table: NameTable::Enchantment,
             },
         ),
@@ -1168,7 +1217,9 @@ fn with_one_component(kind: &str, component: &str) -> Vec<u8> {
     [unhex("01 01 01 00"), vec![type_id], unhex(component)].concat()
 }
 
-const TYPED_KINDS: [(&str, BuiltinKey); 9] = [
+const STORED_ENCHANTMENTS_KIND: &str = "stored_enchantments";
+
+const TYPED_KINDS: [(&str, BuiltinKey); 8] = [
     ("profile", BuiltinKey::Profile),
     ("potion_contents", BuiltinKey::PotionContents),
     ("container", BuiltinKey::Container),
@@ -1176,7 +1227,6 @@ const TYPED_KINDS: [(&str, BuiltinKey); 9] = [
     ("charged_projectiles", BuiltinKey::ChargedProjectiles),
     ("fireworks", BuiltinKey::Fireworks),
     ("bundle_contents", BuiltinKey::BundleContents),
-    ("stored_enchantments", BuiltinKey::StoredEnchantments),
     ("painting/variant", BuiltinKey::PaintingVariant),
 ];
 
@@ -1217,7 +1267,7 @@ fn the_own_wire_forms_that_the_game_decoded_read_to_its_saved_form_and_write_bac
 
     let mut decoded = 0;
     for case in &golden.decodes {
-        if typed_kind(&case.kind).is_none() {
+        if typed_kind(&case.kind).is_none() && case.kind != STORED_ENCHANTMENTS_KIND {
             continue;
         }
         let bare = with_one_component(&case.kind, &case.wire);
@@ -1251,6 +1301,20 @@ fn the_own_wire_forms_that_the_game_decoded_read_to_its_saved_form_and_write_bac
 
     let mut rejected = 0;
     for case in &golden.decode_errors {
+        if case.kind == STORED_ENCHANTMENTS_KIND {
+            let bare = with_one_component(&case.kind, &case.wire);
+            assert_eq!(
+                read_all(&bare, read_wire),
+                Err(WireError::UnknownWireEntry {
+                    component: component(DataComponentType::StoredEnchantments),
+                    table: NameTable::Enchantment,
+                }),
+                "{}",
+                case.wire
+            );
+            rejected += 1;
+            continue;
+        }
         let Some(key) = typed_kind(&case.kind) else {
             continue;
         };
@@ -1259,10 +1323,6 @@ fn the_own_wire_forms_that_the_game_decoded_read_to_its_saved_form_and_write_bac
                 WireError::OutOfRange(key)
             }
             BuiltinKey::BundleContents => WireError::EmptyStack,
-            BuiltinKey::StoredEnchantments => WireError::UnknownEntry {
-                component: key,
-                table: NameTable::Enchantment,
-            },
             BuiltinKey::PaintingVariant => WireError::UnknownEntry {
                 component: key,
                 table: NameTable::PaintingVariant,

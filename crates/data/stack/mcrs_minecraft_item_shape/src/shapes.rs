@@ -4,7 +4,7 @@ use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentTy
 use crate::name_table::NameTable;
 use crate::shape::{
     ArrayForm, CharRange, Equality, Field, FieldDefault, FloatRange, InlineForm, IntForm, NbtForm,
-    NodeId, Number, OutOfRange, Root, Roots, Shape, Single, Tag, WireRead, Word,
+    NodeId, Number, OutOfRange, Root, Roots, Shape, Single, Tag, Wire, WireRead, Word,
 };
 use crate::shape_table::ShapeTable;
 
@@ -607,11 +607,16 @@ static NODES: [Shape; 306] = [
     Shape::Int {
         min: -2147483648,
         max: 2147483647,
+        wire: Wire::Unchecked,
     },
     Shape::Optional(NodeId(11)),
     Shape::Entry(NameTable::MobEffect),
     Shape::Entry(NameTable::Enchantment),
-    Shape::Int { min: 1, max: 255 },
+    Shape::Int {
+        min: 1,
+        max: 255,
+        wire: Wire::Checked,
+    },
     Shape::EntrySet(NameTable::Enchantment),
     Shape::Optional(NodeId(104)),
     Shape::String {
@@ -638,6 +643,7 @@ static NODES: [Shape; 306] = [
     Shape::Int {
         min: 0,
         max: 2147483647,
+        wire: Wire::Unchecked,
     },
     Shape::Float(FloatRange::Any),
     Shape::Record {
@@ -680,10 +686,15 @@ static NODES: [Shape; 306] = [
         bare: None,
     },
     Shape::Nbt(NbtForm::Network),
-    Shape::Int { min: 1, max: 99 },
+    Shape::Int {
+        min: 1,
+        max: 99,
+        wire: Wire::Unchecked,
+    },
     Shape::Int {
         min: 1,
         max: 2147483647,
+        wire: Wire::Unchecked,
     },
     Shape::Unit,
     Shape::Record {
@@ -1177,7 +1188,11 @@ static NODES: [Shape; 306] = [
         ],
         bare: Some(0),
     },
-    Shape::Int { min: 0, max: 3 },
+    Shape::Int {
+        min: 0,
+        max: 3,
+        wire: Wire::Unchecked,
+    },
     Shape::List {
         item: NodeId(16),
         min: 0,
@@ -1246,8 +1261,16 @@ static NODES: [Shape; 306] = [
         inline: Some(NodeId(215)),
         saved: InlineForm::Both,
     },
-    Shape::Int { min: 0, max: 4 },
-    Shape::Int { min: 0, max: 15 },
+    Shape::Int {
+        min: 0,
+        max: 4,
+        wire: Wire::Unchecked,
+    },
+    Shape::Int {
+        min: 0,
+        max: 15,
+        wire: Wire::Unchecked,
+    },
     Shape::Record {
         fields: &[
             Field::new("sound_event", NodeId(32), FieldDefault::Absent),

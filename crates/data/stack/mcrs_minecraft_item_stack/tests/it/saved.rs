@@ -1,5 +1,4 @@
 use std::io::Cursor;
-use std::num::NonZeroU8;
 
 use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_fixtures::fixture;
@@ -12,9 +11,6 @@ use mcrs_minecraft_item_component::BlockTagId;
 use mcrs_minecraft_item_component::BuiltinKey;
 use mcrs_minecraft_item_component::CustomName;
 use mcrs_minecraft_item_component::DimensionPos;
-use mcrs_minecraft_item_component::EnchantmentId;
-use mcrs_minecraft_item_component::EnchantmentLevel;
-use mcrs_minecraft_item_component::Enchantments;
 use mcrs_minecraft_item_component::Food;
 use mcrs_minecraft_item_component::ItemModel;
 use mcrs_minecraft_item_component::ItemTemplate;
@@ -59,6 +55,7 @@ use crate::common::component;
 use crate::common::stack;
 use crate::common::unhex;
 use crate::common::with_damage;
+use crate::common::with_enchantments;
 use crate::common::with_saved;
 use crate::common::with_unbreakable;
 use mcrs_minecraft_item_stack_fixtures::same;
@@ -137,10 +134,6 @@ fn a_saved_stack_with_each_decoded_type_reads_to_its_value_and_writes_back() {
         }}"##,
     );
 
-    let level = |enchantment: u16, level: u8| EnchantmentLevel {
-        enchantment: EnchantmentId(enchantment),
-        level: NonZeroU8::new(level).expect("the test levels are not zero"),
-    };
     let mut base = modifier(
         "minecraft:base_attack_damage",
         6.0,
@@ -183,19 +176,19 @@ fn a_saved_stack_with_each_decoded_type_reads_to_its_value_and_writes_back() {
         7,
     ))
     .set(ItemModel::new(model))
-    .set(Rarity::Epic)
-    .set(Enchantments::new([level(SHARPNESS, 5), level(UNBREAKING, 255)]).expect("two types"))
-    .set(AttributeModifiers {
-        modifiers: vec![base, hidden].into(),
-    })
-    .set(tooltip)
-    .set(RepairCost(3))
-    .set(Food {
-        nutrition: 4,
-        saturation: 1.800_000_1,
-        can_always_eat: true,
-    })
-    .set(tool);
+    .set(Rarity::Epic);
+    let expected = with_enchantments(expected, &[(SHARPNESS, 5), (UNBREAKING, 255)])
+        .set(AttributeModifiers {
+            modifiers: vec![base, hidden].into(),
+        })
+        .set(tooltip)
+        .set(RepairCost(3))
+        .set(Food {
+            nutrition: 4,
+            saturation: 1.800_000_1,
+            can_always_eat: true,
+        })
+        .set(tool);
 
     assert_eq!(read_saved(&nbt, &Names), Ok(expected.clone()));
     let written = write_saved(&expected, &Names).expect("each value is in range");
@@ -448,11 +441,11 @@ fn the_reader_names_the_rule_that_a_saved_stack_breaks() {
         ),
         (
             r#""minecraft:enchantments":{"minecraft:sharpness":0}"#,
-            SavedError::OutOfRange(BuiltinKey::Enchantments),
+            SavedError::BadShapedValue(component(DataComponentType::Enchantments)),
         ),
         (
             r#""minecraft:enchantments":{"minecraft:sharpness":256}"#,
-            SavedError::OutOfRange(BuiltinKey::Enchantments),
+            SavedError::BadShapedValue(component(DataComponentType::Enchantments)),
         ),
         (
             r#""minecraft:food":{nutrition:-1,saturation:0.0f}"#,
@@ -464,7 +457,7 @@ fn the_reader_names_the_rule_that_a_saved_stack_breaks() {
         ),
         (
             r#""minecraft:enchantments":{"minecraft:mending":1}"#,
-            unknown(BuiltinKey::Enchantments, NameTable::Enchantment),
+            SavedError::BadShapedValue(component(DataComponentType::Enchantments)),
         ),
         (
             r##""minecraft:tool":{rules:[{blocks:"#minecraft:no_such_tag"}]}"##,
@@ -601,17 +594,13 @@ fn the_map_form_of_the_properties_holds_at_most_16_properties_in_total() {
 
 #[test]
 fn the_writer_names_the_rule_that_a_stack_breaks() {
-    let unnamed_enchantment = Enchantments::new([EnchantmentLevel {
-        enchantment: EnchantmentId(9),
-        level: NonZeroU8::MIN,
-    }])
-    .expect("one enchantment");
+    let unnamed_enchantment = with_enchantments(stack(STONE, 1), &[(9, 1)]);
     let cases: [(ItemTemplate, SavedError); 3] = [
         (stack(999, 1), SavedError::UnnamedId(NameTable::Item)),
         (stack(AIR, 1), SavedError::AirItem),
         (
-            stack(STONE, 1).set(unnamed_enchantment),
-            SavedError::UnnamedId(NameTable::Enchantment),
+            unnamed_enchantment,
+            SavedError::WireValueOnly(component(DataComponentType::Enchantments)),
         ),
     ];
     for (stack, expected) in cases {

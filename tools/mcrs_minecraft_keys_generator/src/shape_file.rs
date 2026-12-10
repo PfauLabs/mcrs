@@ -280,6 +280,17 @@ struct BytePayload {
 pub struct IntRange {
     pub min: Option<i32>,
     pub max: Option<i32>,
+    #[serde(default)]
+    pub wire: Wire,
+}
+
+#[derive(Clone, Copy, PartialEq, Default, Deserialize)]
+pub enum Wire {
+    #[default]
+    #[serde(skip)]
+    Unchecked,
+    #[serde(rename = "checked")]
+    Checked,
 }
 
 #[derive(Clone, Copy, PartialEq, Default, Deserialize)]

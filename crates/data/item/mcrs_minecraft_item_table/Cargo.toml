@@ -23,6 +23,7 @@ serde.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
+mcrs_minecraft_enchantment.workspace = true
 mcrs_minecraft_item_equipment.workspace = true
 mcrs_minecraft_item_stack_fixtures.workspace = true
 

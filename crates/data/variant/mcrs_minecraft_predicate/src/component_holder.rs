@@ -13,7 +13,6 @@ use mcrs_minecraft_item_component::CustomModelData;
 use mcrs_minecraft_item_component::CustomName;
 use mcrs_minecraft_item_component::DyedColor;
 use mcrs_minecraft_item_component::EnchantmentGlintOverride;
-use mcrs_minecraft_item_component::Enchantments;
 use mcrs_minecraft_item_component::FireworkExplosion;
 use mcrs_minecraft_item_component::Fireworks;
 use mcrs_minecraft_item_component::Food;
@@ -31,7 +30,6 @@ use mcrs_minecraft_item_component::PotionContents;
 use mcrs_minecraft_item_component::Profile;
 use mcrs_minecraft_item_component::Rarity;
 use mcrs_minecraft_item_component::RepairCost;
-use mcrs_minecraft_item_component::StoredEnchantments;
 use mcrs_minecraft_item_component::SuspiciousStewEffects;
 use mcrs_minecraft_item_component::Tool;
 use mcrs_minecraft_item_component::TooltipDisplay;
@@ -77,7 +75,6 @@ impl ComponentHolder<'_> {
             DataComponentType::ItemModel => self.get::<ItemModel>().is_some(),
             DataComponentType::Lore => self.get::<Lore>().is_some(),
             DataComponentType::Rarity => self.get::<Rarity>().is_some(),
-            DataComponentType::Enchantments => self.get::<Enchantments>().is_some(),
             DataComponentType::AttributeModifiers => self.get::<AttributeModifiers>().is_some(),
             DataComponentType::TooltipDisplay => self.get::<TooltipDisplay>().is_some(),
             DataComponentType::RepairCost => self.get::<RepairCost>().is_some(),
@@ -111,7 +108,6 @@ impl ComponentHolder<'_> {
             DataComponentType::ContainerLoot => self.get::<ContainerLoot>().is_some(),
             DataComponentType::FireworkExplosion => self.get::<FireworkExplosion>().is_some(),
             DataComponentType::Fireworks => self.get::<Fireworks>().is_some(),
-            DataComponentType::StoredEnchantments => self.get::<StoredEnchantments>().is_some(),
             DataComponentType::PaintingVariant => self.get::<PaintingVariant>().is_some(),
             DataComponentType::AttackRange => self.get::<AttackRange>().is_some(),
             other => self.value(ComponentType(other.id().number())).is_some(),
@@ -134,7 +130,6 @@ impl ComponentHolder<'_> {
             Builtin::ItemModel(value) => self.get() == Some(value),
             Builtin::Lore(value) => self.get() == Some(value),
             Builtin::Rarity(value) => self.get() == Some(value),
-            Builtin::Enchantments(value) => self.get() == Some(value),
             Builtin::AttributeModifiers(value) => self.get() == Some(value),
             Builtin::TooltipDisplay(value) => self.get() == Some(value),
             Builtin::RepairCost(value) => self.get() == Some(value),
@@ -162,7 +157,6 @@ impl ComponentHolder<'_> {
             Builtin::ContainerLoot(value) => self.get() == Some(value),
             Builtin::FireworkExplosion(value) => self.get() == Some(value),
             Builtin::Fireworks(value) => self.get() == Some(value),
-            Builtin::StoredEnchantments(value) => self.get() == Some(value),
             Builtin::PaintingVariant(value) => self.get() == Some(value),
             Builtin::AttackRange(value) => self.get() == Some(value),
         }

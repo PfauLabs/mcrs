@@ -4,8 +4,8 @@ use std::cell::Cell;
 use glam::DVec3;
 use mcrs_minecraft_block::definition::FluidState;
 use mcrs_minecraft_block_key::fluid_keys::Fluid;
+use mcrs_minecraft_enchantment::Enchantments;
 use mcrs_minecraft_item::component::equippable::EquipmentSlot;
-use mcrs_minecraft_item_component::Enchantments;
 use mcrs_minecraft_location_predicate::{BakedLocationPredicate, LocationPredicate};
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_predicate::ItemSubject;
@@ -123,11 +123,12 @@ fn an_item_match_allocates_nothing() {
             }
         }"##,
     );
-    let sharpness = Enchantments::new([enchantment("minecraft:sharpness", 2)]).unwrap();
+    let levels = [enchantment("minecraft:sharpness", 2)];
     let worn = sword()
         .set_typed(Damage(100), &NoNames, &*TABLE)
         .expect("a value in range")
-        .set(sharpness, &*TABLE);
+        .set_typed(Enchantments::new(&levels).unwrap(), &NoNames, &*TABLE)
+        .expect("a value in range");
     let subject = ItemSubject::Stack(&worn);
     assert!(
         predicate.matches(subject, &TABLE),

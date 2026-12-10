@@ -8,6 +8,8 @@ use mcrs_minecraft_container_click::Click;
 use mcrs_minecraft_container_click::ClickKind;
 use mcrs_minecraft_container_click::Clicked;
 use mcrs_minecraft_damage::Vitals;
+use mcrs_minecraft_enchantment::EnchantmentLevel;
+use mcrs_minecraft_enchantment::Enchantments;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload};
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_item::HolderCommandsExt;
@@ -22,9 +24,6 @@ use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_item::{ItemStackWithSlot, ProtoStack};
 use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_item_component::CustomName;
-use mcrs_minecraft_item_component::EnchantmentId;
-use mcrs_minecraft_item_component::EnchantmentLevel;
-use mcrs_minecraft_item_component::Enchantments;
 use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_shape::NoNames;
@@ -38,6 +37,7 @@ use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundContainerClick;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registries::Wire;
 use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_wire::Encode;
 use mcrs_minecraft_wire::VarInt;
@@ -576,19 +576,21 @@ fn inv_slt_004_a_locked_armour_stack_leaves_the_head_slot_only_in_creative_mode(
                 ResourceLocation::read(case.enchantment).expect("an enchantment name"),
             )
             .expect("the data pack has the enchantment");
-        let enchantment = EnchantmentLevel {
-            enchantment: EnchantmentId(id),
+        let levels = [EnchantmentLevel {
+            enchantment: Id::checked(id, 1 << 16).expect("an id in range"),
             level: NonZeroU8::MIN,
-        };
+        }];
         let helmet = wearing(
             ItemStack::new(STONE, Count::new(1).expect("a count above 0")),
             &equippable("head"),
             &NoNames,
         )
-        .set(
-            Enchantments::new([enchantment]).expect("one enchantment"),
+        .set_typed(
+            Enchantments::new(&levels).expect("one enchantment"),
+            &NoNames,
             &*TABLE,
-        );
+        )
+        .expect("a value in range");
         world.commands().spawn_stack(helmet).put_at(player, HEAD);
         world.flush();
         world.run_schedule(FixedUpdate);

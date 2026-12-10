@@ -1,5 +1,5 @@
 use fixedbitset::FixedBitSet;
-use mcrs_minecraft_item_component::Enchantments;
+use mcrs_minecraft_enchantment::Enchantments;
 use mcrs_minecraft_registries::Registries;
 
 use crate::predicate_issue::PredicateIssue;
@@ -31,11 +31,11 @@ impl BakedEnchantmentPredicate {
         })
     }
 
-    pub(crate) fn matches(&self, component: &Enchantments) -> bool {
-        component.entries().iter().any(|entry| {
+    pub(crate) fn matches(&self, component: &Enchantments<'_>) -> bool {
+        component.iter().any(|entry| {
             self.enchantments
                 .as_ref()
-                .is_none_or(|bits| bits.contains(usize::from(entry.enchantment.0)))
+                .is_none_or(|bits| bits.contains(entry.enchantment.index()))
                 && self.levels.matches(i32::from(entry.level.get()))
         })
     }

@@ -8,8 +8,6 @@ macro_rules! for_each_builtin {
             ItemModel => "item_model",
             Lore => "lore",
             Rarity => "rarity",
-            Enchantments => "enchantments",
-            StoredEnchantments => "stored_enchantments",
             AttributeModifiers => "attribute_modifiers",
             TooltipDisplay => "tooltip_display",
             RepairCost => "repair_cost",

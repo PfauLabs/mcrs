@@ -309,7 +309,7 @@
       ]
     },
     "enchantment_levels": {
-      "map": {"key": {"entry": "enchantment"}, "value": {"int": {"min": 1, "max": 255}}}
+      "map": {"key": {"entry": "enchantment"}, "value": {"int": {"min": 1, "max": 255, "wire": "checked"}}}
     },
     "filterable_string_1024": {
       "record": [
