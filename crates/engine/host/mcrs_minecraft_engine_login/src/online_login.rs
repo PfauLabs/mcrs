@@ -14,11 +14,11 @@ use bevy_tasks::futures::check_ready;
 use bevy_tasks::{AsyncComputeTaskPool, IoTaskPool, Task};
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_engine_shared::GameProfile;
-use mcrs_minecraft_login_rsa::{EncryptedKeyExchange, RsaLoginError};
+use mcrs_minecraft_login_rsa::{EncryptedKeyExchange, RsaLoginError, RsaServerKey};
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_network::key_exchange::{
-    EstablishedKeys, RSA_SERVER_ID, RotatingKeyPair, RsaExchange, RsaServerKey, X25519_SERVER_ID,
-    X25519Exchange, X25519LoginError,
+    EstablishedKeys, RSA_SERVER_ID, RotatingKeyPair, RsaExchange, X25519_SERVER_ID, X25519Exchange,
+    X25519LoginError,
 };
 use mcrs_minecraft_network::{
     CipherKeys, ConnectionState, HasJoinedClass, HasJoinedRequest, ServerSideConnection,
@@ -71,7 +71,7 @@ impl OnlineKeys {
         let mut rng = rand::rng();
         Self {
             rotating: RotatingKeyPair::new(&mut rng, Duration::ZERO),
-            rsa: RsaServerKey::generate(&mut rng),
+            rsa: RsaServerKey::generate(&mut rng).ok(),
         }
     }
 }

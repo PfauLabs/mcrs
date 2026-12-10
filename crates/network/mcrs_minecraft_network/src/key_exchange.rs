@@ -1,19 +1,16 @@
 use crate::cipher_keys::CipherKeys;
-use mcrs_minecraft_login_rsa::{EncryptedKeyExchange, RsaLoginError, server_hash};
+use mcrs_minecraft_login_rsa::{EncryptedKeyExchange, RsaLoginError, RsaServerKey, server_hash};
 use mcrs_minecraft_login_x25519::{
     AgreedSecret, AgreementError, KeyDecodeError, KeySet, LoginParameters, PublicKey,
     SignatureMismatch,
 };
 use rand::CryptoRng;
-use rsa::PrivateKey;
-use rsa::pkcs8::EncodePublicKey;
 use std::error::Error;
 use std::fmt;
 use std::time::Duration;
 
 pub const X25519_SERVER_ID: &str = "server";
 pub const RSA_SERVER_ID: &str = "";
-const RSA_KEY_BITS: usize = 1024;
 
 #[derive(Clone)]
 pub struct X25519KeyPair {
@@ -181,37 +178,6 @@ impl X25519Exchange {
     }
 }
 
-#[derive(Clone)]
-pub struct RsaServerKey {
-    private: PrivateKey,
-    public_der: Vec<u8>,
-}
-
-impl fmt::Debug for RsaServerKey {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter
-            .debug_struct("RsaServerKey")
-            .finish_non_exhaustive()
-    }
-}
-
-impl RsaServerKey {
-    #[must_use]
-    pub fn generate<R: CryptoRng + ?Sized>(rng: &mut R) -> Option<Self> {
-        let private = PrivateKey::new(rng, RSA_KEY_BITS).ok()?;
-        let public_der = private.to_public_key().to_public_key_der().ok()?.into_vec();
-        Some(Self {
-            private,
-            public_der,
-        })
-    }
-
-    #[must_use]
-    pub fn public_der(&self) -> &[u8] {
-        &self.public_der
-    }
-}
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RsaKeyData {
     pub challenge: [u8; 4],
@@ -242,8 +208,8 @@ impl RsaExchange {
         rng: &mut R,
         encrypted: &EncryptedKeyExchange,
     ) -> Result<EstablishedKeys, RsaLoginError> {
-        let secret = encrypted.decrypt(&key.private, rng, &self.challenge)?;
-        let server_hash = server_hash(RSA_SERVER_ID, &secret, &key.public_der)?;
+        let secret = encrypted.decrypt(key.private(), rng, &self.challenge)?;
+        let server_hash = server_hash(RSA_SERVER_ID, &secret, key.public_der())?;
         Ok(EstablishedKeys {
             keys: CipherKeys::shared_secret(secret),
             server_hash,

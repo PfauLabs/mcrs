@@ -17,7 +17,6 @@ mcrs_minecraft_login_rsa.workspace = true
 mcrs_minecraft_login_x25519.workspace = true
 mcrs_minecraft_resource.workspace = true
 rand.workspace = true
-rsa = { workspace = true, features = ["encoding", "pkcs1v15"] }
 serde.workspace = true
 anyhow.workspace = true
 bevy_app = { workspace = true, optional = true }
