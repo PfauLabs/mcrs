@@ -1,6 +1,6 @@
-use crate::block_state::try_resolve_state;
 use crate::plan_error::PlanError;
 use mcrs_minecraft_block::definition::BlockDefinitions;
+use mcrs_minecraft_block_predicate::block_state::try_resolve_state;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_worldgen::beard::BeardifierPlacement;

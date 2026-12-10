@@ -42,7 +42,7 @@ use mcrs_voxel::BlockStateId;
 
 use crate::resolver::{
     FaceSupport, Resolver, empty_mask, face_support, missing, set, state_of, union_masks,
-    with_property,
+    voxel_state, with_property,
 };
 
 type Compiled<T> = Result<T, FeatureCompileError>;
@@ -135,7 +135,7 @@ fn property_table<const N: usize>(
 ) -> HashMap<u16, [VoxelId; N]> {
     with_property(blocks, property)
         .filter_map(|(state, _)| {
-            let id = crate::block_state::state_of(blocks, state)?;
+            let id = voxel_state(blocks, state)?;
             let entry = blocks.owner(id)?;
             Some((
                 state.0,

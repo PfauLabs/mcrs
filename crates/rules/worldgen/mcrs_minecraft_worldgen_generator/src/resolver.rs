@@ -6,7 +6,7 @@ use mcrs_minecraft_block::definition::{
 };
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_key::fluid_keys::Fluid;
-use mcrs_minecraft_block_predicate::block_state::BlockState;
+use mcrs_minecraft_block_predicate::block_state::{BlockState, try_resolve_state};
 use mcrs_minecraft_block_predicate::fluid_state::FluidState;
 use mcrs_minecraft_block_predicate::provider::DirectBlockStateProvider;
 use mcrs_minecraft_block_predicate::state_properties::StatePropertiesPredicate;
@@ -152,7 +152,7 @@ fn double_plant_table(blocks: &BlockDefinitions) -> FxHashMap<u16, DoublePlant> 
         if !value.renders_to("lower") {
             continue;
         }
-        let Some(id) = crate::block_state::state_of(blocks, state) else {
+        let Some(id) = voxel_state(blocks, state) else {
             continue;
         };
         let Some(entry) = blocks.owner(id) else {
@@ -180,7 +180,7 @@ fn double_plant_table(blocks: &BlockDefinitions) -> FxHashMap<u16, DoublePlant> 
 fn snowy_table(blocks: &BlockDefinitions) -> FxHashMap<VoxelId, VoxelId> {
     with_property(blocks, "snowy")
         .filter_map(|(state, _)| {
-            let id = crate::block_state::state_of(blocks, state)?;
+            let id = voxel_state(blocks, state)?;
             let snowy = blocks.owner(id)?.with_text(id, "snowy", "true")?;
             Some((state, VoxelId::from(snowy.number())))
         })
@@ -191,7 +191,7 @@ fn waterlogging(blocks: &BlockDefinitions, water: VoxelId) -> Waterlogging {
     let flooded = with_property(blocks, "waterlogged")
         .filter(|(_, value)| !value.renders_to("true"))
         .filter_map(|(state, _)| {
-            let id = crate::block_state::state_of(blocks, state)?;
+            let id = voxel_state(blocks, state)?;
             let flooded = blocks.owner(id)?.with_text(id, "waterlogged", "true")?;
             Some((state.0, VoxelId::from(flooded.number())))
         })
@@ -233,7 +233,7 @@ pub(crate) fn multiface_states(blocks: &BlockDefinitions, block: &str) -> Option
             let id = with_bits(entry, &faces_high_first, faces)?;
             let id = entry
                 .with_text(
-                    crate::block_state::state_of(blocks, id)?,
+                    voxel_state(blocks, id)?,
                     "waterlogged",
                     if waterlogged == 1 { "true" } else { "false" },
                 )
@@ -411,7 +411,7 @@ impl<'a> Resolver<'a> {
             fluid.level = mcrs_minecraft_block::definition::FluidState::FULL;
         }
         let name = Fluid::from_id(fluid.fluid)?.location().to_buf();
-        let default = crate::block_state::try_resolve_state(self.blocks, &BlockState::bare(name))?;
+        let default = try_resolve_state(self.blocks, &BlockState::bare(name))?;
         let entry = self.blocks.owner(default)?;
         (0..entry.state_count)
             .filter_map(|offset| entry.state_at(offset))
@@ -433,18 +433,14 @@ impl<'a> Resolver<'a> {
             state_of(self.blocks, block.id(), properties),
             block.as_static_str(),
         )?;
-        let dry_id = missing(
-            crate::block_state::state_of(self.blocks, dry),
-            block.as_static_str(),
-        )?;
+        let dry_id = missing(voxel_state(self.blocks, dry), block.as_static_str())?;
         let owner = missing(self.blocks.owner(dry_id), block.as_static_str())?;
         let wet = set(owner, dry_id, "waterlogged", "true")?;
         Ok([dry, VoxelId::from(wet.number())])
     }
 
     pub(crate) fn block_of_state(&self, state: VoxelId) -> Option<Id<Block>> {
-        self.blocks
-            .block_index(crate::block_state::state_of(self.blocks, state)?)
+        self.blocks.block_index(voxel_state(self.blocks, state)?)
     }
 
     pub(crate) fn block_named(&self, name: &str) -> Option<Id<Block>> {
@@ -694,8 +690,7 @@ impl<'a> Resolver<'a> {
 
 impl BlockResolver for Resolver<'_> {
     fn state(&self, state: &BlockState) -> Option<VoxelId> {
-        crate::block_state::try_resolve_state(self.blocks, state)
-            .map(|id| VoxelId::from(id.number()))
+        try_resolve_state(self.blocks, state).map(|id| VoxelId::from(id.number()))
     }
 
     fn states(&self, query: StateQuery<'_>) -> Option<StateMask> {
@@ -875,4 +870,8 @@ mod tests {
             );
         }
     }
+}
+
+pub(crate) fn voxel_state(blocks: &BlockDefinitions, voxel: VoxelId) -> Option<BlockStateId> {
+    BlockStateId::checked(voxel.0, blocks.state_count())
 }

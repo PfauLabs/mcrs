@@ -30,6 +30,7 @@ mod structure {
     mod structure_pieces;
     mod structure_sites;
     mod structures;
+    mod template_manifests;
     mod template_parity;
     mod template_pins;
 }

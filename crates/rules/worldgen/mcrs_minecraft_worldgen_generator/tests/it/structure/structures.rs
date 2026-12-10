@@ -28,7 +28,7 @@ use mcrs_minecraft_worldgen_structure::{MineshaftType, OceanTemperature};
 
 use mcrs_minecraft_worldgen_structure::{Structure, StructureSet};
 
-use mcrs_minecraft_worldgen_generator::block_state::resolve_palette_state;
+use mcrs_minecraft_worldgen_feature::template::resolve_palette_state;
 
 use mcrs_minecraft_worldgen_generator::structures::live_sets;
 

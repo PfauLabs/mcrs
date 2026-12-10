@@ -4517,6 +4517,7 @@ dependencies = [
  "mcrs_minecraft_value_provider",
  "mcrs_minecraft_wire",
  "mcrs_minecraft_worldgen_key",
+ "mcrs_voxel",
  "serde",
  "serde_json",
 ]
@@ -11301,6 +11302,7 @@ dependencies = [
  "fixedbitset",
  "glam",
  "mcrs_minecraft_biome",
+ "mcrs_minecraft_block",
  "mcrs_minecraft_block_entity",
  "mcrs_minecraft_block_key",
  "mcrs_minecraft_block_predicate",

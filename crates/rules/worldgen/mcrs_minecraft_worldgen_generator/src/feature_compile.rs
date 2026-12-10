@@ -1,5 +1,4 @@
 use crate::beta_ores::BetaOreBlockIds;
-use crate::block_state::resolve_palette_state;
 use crate::generator::{BetaPopulate, CompiledFossil, CompiledTemplateFeature, Generator, Nested};
 use crate::resolver::{
     Compiled, Resolver, horizontal_facings, missing, multiface_states, set, union_masks, with_bits,
@@ -23,6 +22,7 @@ use mcrs_minecraft_worldgen_feature::proto::{
     StructureProcessor, WeightedPlacedFeature, processor_list,
 };
 use mcrs_minecraft_worldgen_feature::template::FrozenTemplate;
+use mcrs_minecraft_worldgen_feature::template::resolve_palette_state;
 use mcrs_minecraft_worldgen_feature_place::bamboo::CompiledBamboo;
 use mcrs_minecraft_worldgen_feature_place::blob::{
     CompiledBlockBlob, CompiledDelta, CompiledReplaceBlobs,

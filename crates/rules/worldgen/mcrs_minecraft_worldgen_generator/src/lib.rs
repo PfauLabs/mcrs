@@ -1146,7 +1146,6 @@ fn beta_surface_blocks(
     }
 }
 
-pub mod block_state;
 pub mod dimension_plan;
 mod end_biome_grid;
 pub mod plan_error;

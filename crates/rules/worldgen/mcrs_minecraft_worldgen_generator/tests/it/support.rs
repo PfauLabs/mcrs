@@ -18,7 +18,7 @@ fn every_shipped_noise_settings_compiles_its_material_rules() {
         MaterialConditionHolder, MaterialInputs, MaterialRuleHolder,
     };
 
-    use mcrs_minecraft_worldgen_generator::block_state::try_resolve_state;
+    use mcrs_minecraft_block_predicate::block_state::try_resolve_state;
 
     let rules: BTreeMap<ResourceLocationBuf, MaterialRuleHolder> = registry("material_rule");
     let conditions: BTreeMap<ResourceLocationBuf, MaterialConditionHolder> =

@@ -1,5 +1,7 @@
+use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_resource::{InvalidResourceLocation, ResourceLocationBuf};
+use mcrs_voxel::BlockStateId;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -115,4 +117,13 @@ mod tests {
             serde_json::from_str(json).unwrap();
         assert_eq!(serde_json::to_string(&provider).unwrap(), json);
     }
+}
+
+pub fn try_resolve_state(blocks: &BlockDefinitions, state: &BlockState) -> Option<BlockStateId> {
+    let block = blocks.block(state.name.as_str())?;
+    let mut id = block.default_state_id;
+    for (property, value) in state.properties.iter().flatten() {
+        id = block.with_text(id, property, value)?;
+    }
+    Some(id)
 }
