@@ -214,6 +214,20 @@ has the key below.
 |-----|-----------|------|
 | `argument.resource.not_found` | identifier, `minecraft:environment_attribute` | CMD-ENVATTR-001 |
 
-## 2. Unresolved
+## 2. Intentional deviations
+
+- **CMD-ENVATTR-DEV-001: no `<pos>`.** The server holds no `Biome` layer (ENVA-LAYER-003) and no
+  `Time-based` layer (ENVA-LAYER-005). No row of the trace depends on a position. The command
+  has no node `<pos>`, and `p` of CMD-ENVATTR-002 is not used. The command `get <pos>` fails
+  with a parser error. Rule: CMD-ENVATTR-001, CMD-ENVATTR-002.
+- **CMD-ENVATTR-DEV-002: no `Biome` row.** The trace has no row of the kind `Biome`. A value
+  that a biome entry sets is not part of the final value. Rule: CMD-ENVATTR-003.
+- **CMD-ENVATTR-DEV-003: no `Time-based` row.** The trace has no row of the weather layer, and
+  the rain and thunder of the world do not change the final value. Rule: CMD-ENVATTR-003.
+- **CMD-ENVATTR-DEV-004: no `Constant` row.** Each dimension entry precedes all other layers,
+  so the base value includes it. This is the rule of ENVA-LAYER-009, item 1. No row of the kind
+  `Constant` occurs.
+
+## 3. Unresolved
 
 None.

@@ -3,7 +3,6 @@ use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
 use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
 use mcrs_minecraft_command_argument::ResourceArgument;
 use mcrs_minecraft_command_context::{CommandFailure, CommandResult};
-use mcrs_minecraft_command_coordinate::Vec3Argument;
 use mcrs_minecraft_command_effects::{Call, CommandOutput, CommandRegistrar, Feedback};
 use mcrs_minecraft_dimension_environment::attribute_trace::{AttributeTrace, TraceRow};
 use mcrs_minecraft_dimension_environment::environment::{DimensionAttributes, EnvironmentContext};
@@ -41,12 +40,8 @@ pub(crate) fn build(
             },
         )
         .id()?;
-    let get = registrar
-        .literal(attribute.node(), "get")
-        .runs(Branch::Get)
-        .id()?;
     registrar
-        .arg(get, "pos", Vec3Argument::CENTERED)
+        .literal(attribute.node(), "get")
         .runs(Branch::Get)
         .id()?;
     Ok(EnvironmentAttributeCommand { attribute })

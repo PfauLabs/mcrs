@@ -27,10 +27,8 @@ fn environment_attribute_get_lists_the_base_value_and_each_layer() {
         "  Base value -> idle",
         "  0. Timeline override(work) -> work",
     ];
-    for line in [
-        "environmentattribute minecraft:gameplay/villager_activity get",
-        "environmentattribute minecraft:gameplay/villager_activity get 10 64 10",
-    ] {
-        assert_eq!(lines(line), villagers, "{line}");
-    }
+    assert_eq!(
+        lines("environmentattribute minecraft:gameplay/villager_activity get"),
+        villagers
+    );
 }
