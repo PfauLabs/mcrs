@@ -1,17 +1,12 @@
-use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
-use mcrs_minecraft_worldgen_feature::placer::{Rule, WorldGenVolume};
+use mcrs_minecraft_worldgen_feature::placer::WorldGenVolume;
 use mcrs_voxel::BlockPos;
 
-#[derive(Clone, Debug)]
-pub struct Replacement {
-    pub target: Rule,
-    pub state: VoxelId,
-}
+use crate::ore_modern::OreReplacement;
 
 #[derive(Clone, Debug)]
 pub struct CompiledReplaceSingleBlock {
-    pub targets: Vec<Replacement>,
+    pub targets: Vec<OreReplacement>,
 }
 
 pub fn place_replace_single_block<W: WorldGenVolume>(
@@ -33,8 +28,9 @@ pub fn place_replace_single_block<W: WorldGenVolume>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use mcrs_minecraft_chunk::VoxelId;
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
-    use mcrs_minecraft_worldgen_feature::placer::{BoxRegion, WorldStates, mask_of};
+    use mcrs_minecraft_worldgen_feature::placer::{BoxRegion, Rule, WorldStates, mask_of};
 
     const STONE: VoxelId = VoxelId(1);
     const DEEPSLATE: VoxelId = VoxelId(2);
@@ -50,11 +46,11 @@ mod tests {
     fn config() -> CompiledReplaceSingleBlock {
         CompiledReplaceSingleBlock {
             targets: vec![
-                Replacement {
+                OreReplacement {
                     target: Rule::MatchingStates(mask_of([STONE])),
                     state: GOLD,
                 },
-                Replacement {
+                OreReplacement {
                     target: Rule::MatchingStates(mask_of([DEEPSLATE])),
                     state: IRON,
                 },

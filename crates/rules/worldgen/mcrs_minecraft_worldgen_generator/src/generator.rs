@@ -60,7 +60,6 @@ use mcrs_minecraft_worldgen_feature_place::room::{
     CompiledBonusChest, CompiledMonsterRoom, place_bonus_chest, place_monster_room,
 };
 use mcrs_minecraft_worldgen_feature_place::root_system::{CompiledRootSystem, place_root_system};
-use mcrs_minecraft_worldgen_feature_place::scattered_ore::place_scattered_ore;
 use mcrs_minecraft_worldgen_feature_place::sculk_patch::{CompiledSculkPatch, place_sculk_patch};
 use mcrs_minecraft_worldgen_feature_place::simple_block::{
     CompiledSimpleBlock, place_simple_block,
@@ -337,7 +336,7 @@ impl Generator {
             Generator::Sequence(features) => features
                 .iter()
                 .all(|nested| nested.place(run, region, rng, at, carries)),
-            Generator::ScatteredOre(ore) => place_scattered_ore(ore, region, rng, at),
+            Generator::ScatteredOre(ore) => ore.place_scattered(region, rng, at),
             Generator::VegetationPatch { config, feature } => {
                 place_vegetation_patch(config, region, rng, at, |region, rng, pos| {
                     feature.place(run, region, rng, pos, carries)

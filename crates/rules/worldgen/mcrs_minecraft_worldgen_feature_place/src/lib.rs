@@ -23,7 +23,6 @@ pub mod projected_patchy_square;
 pub mod replace_single_block;
 pub mod room;
 pub mod root_system;
-pub mod scattered_ore;
 pub mod sculk_patch;
 pub mod simple_block;
 pub mod single_block_pillar;

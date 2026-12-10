@@ -49,9 +49,7 @@ use mcrs_minecraft_worldgen_feature_place::neighbor_spread::CompiledNeighborSpre
 use mcrs_minecraft_worldgen_feature_place::ore_modern::{CompiledOre, OreReplacement};
 use mcrs_minecraft_worldgen_feature_place::patch::CompiledVegetationPatch;
 use mcrs_minecraft_worldgen_feature_place::projected_patchy_square::CompiledProjectedPatchySquare;
-use mcrs_minecraft_worldgen_feature_place::replace_single_block::{
-    CompiledReplaceSingleBlock, Replacement,
-};
+use mcrs_minecraft_worldgen_feature_place::replace_single_block::CompiledReplaceSingleBlock;
 use mcrs_minecraft_worldgen_feature_place::room::{CompiledBonusChest, CompiledMonsterRoom};
 use mcrs_minecraft_worldgen_feature_place::root_system::CompiledRootSystem;
 use mcrs_minecraft_worldgen_feature_place::sculk_patch::CompiledSculkPatch;
@@ -913,7 +911,7 @@ pub(crate) fn compile_generator(
                 targets: targets
                     .iter()
                     .map(|entry| {
-                        Ok(Replacement {
+                        Ok(OreReplacement {
                             target: compile_rule(&entry.target, resolver)?,
                             state: resolver.resolve(&entry.state)?,
                         })

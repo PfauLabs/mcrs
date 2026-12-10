@@ -1,3 +1,4 @@
+use glam::IVec3;
 use mcrs_minecraft_block_predicate::predicate::HeightmapName;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_core::Direction;
@@ -7,6 +8,8 @@ use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_trig::Sine;
 use mcrs_minecraft_worldgen_feature::placer::{Rule, WorldGenVolume};
 use mcrs_voxel::BlockPos;
+
+const MAX_DIST_FROM_ORIGIN: i32 = 7;
 
 #[derive(Clone, Debug)]
 pub struct OreReplacement {
@@ -19,6 +22,39 @@ pub struct CompiledOre {
     pub targets: Vec<OreReplacement>,
     pub size: i32,
     pub discard_chance_on_air_exposure: f32,
+}
+
+impl CompiledOre {
+    pub fn place_scattered<W: WorldGenVolume>(
+        &self,
+        volume: &mut W,
+        rng: &mut WorldgenRandom,
+        origin: BlockPos,
+    ) -> bool {
+        let tries = rng.next_i32_bound(self.size + 1);
+        for try_index in 0..tries {
+            let spread = try_index.min(MAX_DIST_FROM_ORIGIN);
+            let offset = IVec3::new(
+                axis_offset(rng, spread),
+                axis_offset(rng, spread),
+                axis_offset(rng, spread),
+            );
+            let at = origin + offset;
+            let state = volume.get(at);
+            for target in &self.targets {
+                if can_place_ore(self, volume, rng, target, state, at) {
+                    volume.set(at, target.state);
+                    break;
+                }
+            }
+        }
+        true
+    }
+}
+
+fn axis_offset(rng: &mut WorldgenRandom, max: i32) -> i32 {
+    let drift = (rng.next_f32() - rng.next_f32()) * max as f32;
+    (f64::from(drift) + 0.5).floor() as i32
 }
 
 #[derive(Default)]
@@ -232,7 +268,7 @@ fn drop_nested_spheres(spheres: &mut [[f64; 4]], step_distance: f64, largest_rad
     }
 }
 
-pub(crate) fn can_place_ore<W: WorldGenVolume>(
+fn can_place_ore<W: WorldGenVolume>(
     cfg: &CompiledOre,
     volume: &W,
     rng: &mut WorldgenRandom,
@@ -263,4 +299,92 @@ fn is_adjacent_to_air<W: WorldGenVolume>(volume: &W, pos: BlockPos) -> bool {
     Direction::ALL
         .into_iter()
         .any(|direction| volume.is_air(pos + direction.normal()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use mcrs_minecraft_worldgen_feature::placer::{BoxRegion, single_state};
+
+    const STONE: VoxelId = VoxelId(1);
+    const DEBRIS: VoxelId = VoxelId(2);
+    const ORIGIN: BlockPos = BlockPos::new(0, 40, 0);
+    const SEED: u64 = 0x5ca7_7e6d;
+
+    fn rock() -> BoxRegion {
+        BoxRegion::columns(2, -64, 319, STONE)
+    }
+
+    fn config(discard_chance_on_air_exposure: f32) -> CompiledOre {
+        CompiledOre {
+            targets: vec![OreReplacement {
+                target: Rule::MatchingStates(single_state(STONE)),
+                state: DEBRIS,
+            }],
+            size: 3,
+            discard_chance_on_air_exposure,
+        }
+    }
+
+    #[test]
+    fn every_try_costs_six_floats_and_lands_within_its_own_radius() {
+        let config = config(1.0);
+        let mut volume = rock();
+        let mut rng = WorldgenRandom::new(SEED);
+        assert!(config.place_scattered(&mut volume, &mut rng, ORIGIN));
+
+        let mut replay = WorldgenRandom::new(SEED);
+        let tries = replay.next_i32_bound(config.size + 1);
+        for try_index in 0..tries {
+            let spread = try_index.min(MAX_DIST_FROM_ORIGIN);
+            for _ in 0..3 {
+                let drift = (replay.next_f32() - replay.next_f32()) * spread as f32;
+                assert!((f64::from(drift) + 0.5).floor().abs() as i32 <= spread);
+            }
+        }
+        assert_eq!(rng, replay, "{tries} tries of six floats each");
+        assert_eq!(volume.writes.len(), tries as usize);
+        assert!(volume.writes.iter().all(|(_, state)| *state == DEBRIS));
+    }
+
+    #[test]
+    fn the_first_try_sits_on_the_origin() {
+        let config = config(1.0);
+        let mut volume = rock();
+        let mut rng = WorldgenRandom::new(SEED);
+        config.place_scattered(&mut volume, &mut rng, ORIGIN);
+        assert_eq!(volume.writes.first().map(|(at, _)| *at), Some(ORIGIN));
+    }
+
+    #[test]
+    fn a_fractional_discard_chance_draws_once_per_candidate() {
+        let config = config(0.5);
+        let mut volume = rock();
+        let mut rng = WorldgenRandom::new(SEED);
+        config.place_scattered(&mut volume, &mut rng, ORIGIN);
+
+        let mut replay = WorldgenRandom::new(SEED);
+        let tries = replay.next_i32_bound(config.size + 1);
+        for _ in 0..tries {
+            for _ in 0..6 {
+                replay.next_f32();
+            }
+            replay.next_f32();
+        }
+        assert_eq!(rng, replay);
+    }
+
+    #[test]
+    fn a_zero_size_vein_draws_once_and_places_nothing() {
+        let mut config = config(1.0);
+        config.size = 0;
+        let mut volume = rock();
+        let mut rng = WorldgenRandom::new(SEED);
+        assert!(config.place_scattered(&mut volume, &mut rng, ORIGIN));
+
+        let mut replay = WorldgenRandom::new(SEED);
+        replay.next_i32_bound(1);
+        assert_eq!(rng, replay);
+        assert!(volume.writes.is_empty());
+    }
 }
