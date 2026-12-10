@@ -1,16 +1,19 @@
 #!/usr/bin/env python3
-"""Record the fixtures of experiments E32, E33, E37, E38 and E39.
+"""Record the fixtures of experiments E32, E33, E37, E38, E39 and E42.
 
 Runs the golden item_plain of tools/vanilla-oracle on each input file of this directory and
 writes docs/spec/fixtures/item-component-samples.json and
-docs/spec/fixtures/item-component-wire-reads.json from the output. Every recorded byte, hash and
-JSON text comes from the game. The script only chooses the place of a row.
+docs/spec/fixtures/item-component-wire-reads.json from the output, and
+docs/spec/fixtures/item-unknown-names.json from the output for unknown-names.json. Every recorded
+byte, hash and JSON text comes from the game. The script only chooses the place of a row and writes
+each registry key of an error as the identifier of its registry.
 
 Usage: record.py [--keep DIR]
 """
 
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -19,7 +22,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 ORACLE = os.path.join(ROOT, "tools", "vanilla-oracle")
 FIXTURES = os.path.join(ROOT, "docs", "spec", "fixtures")
-INPUTS = ["cases", "defaults", "read-samples", "limits", "wire-reads"]
+INPUTS = ["cases", "defaults", "read-samples", "limits", "wire-reads", "unknown-names"]
+REGISTRY_KEY = re.compile(r"ResourceKey\[[^/\]]*/ ([^\]]*)\]")
 
 
 def oracle(path, out):
@@ -178,6 +182,19 @@ def build_wire_reads(out):
     return {"decodes": decodes}
 
 
+def build_unknown_names(out):
+    names = {}
+    for group, rows in out["unknown-names"].items():
+        names[group] = [
+            {
+                key: REGISTRY_KEY.sub(r"\1", value) if key == "error" else value
+                for key, value in row.items()
+            }
+            for row in rows
+        ]
+    return names
+
+
 def main():
     keep = None
     if len(sys.argv) == 3 and sys.argv[1] == "--keep":
@@ -189,6 +206,7 @@ def main():
         samples = build_samples(out, shapes, base)
     write("item-component-samples.json", samples)
     write("item-component-wire-reads.json", build_wire_reads(out))
+    write("item-unknown-names.json", build_unknown_names(out))
 
 
 if __name__ == "__main__":
