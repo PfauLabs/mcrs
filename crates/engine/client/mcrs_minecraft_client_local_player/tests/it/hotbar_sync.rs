@@ -11,19 +11,19 @@ use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundClientTickEnd, ServerboundSetCarriedItem,
 };
 
-fn carried_items(server: &mut Server, ticks: usize) -> Vec<Vec<u16>> {
+fn carried_items(server: &mut Server, ticks: usize) -> Option<Vec<Vec<u16>>> {
     let mut sent = vec![Vec::new()];
     while sent.len() <= ticks {
-        let frame = server.next_frame().unwrap();
+        let frame = server.next_frame().ok()?;
         if frame.id == ServerboundSetCarriedItem::ID {
-            let packet = ServerboundSetCarriedItem::decode(&mut &frame.body[..]).unwrap();
-            sent.last_mut().unwrap().push(packet.slot);
+            let packet = ServerboundSetCarriedItem::decode(&mut &frame.body[..]).ok()?;
+            sent.last_mut()?.push(packet.slot);
         } else if frame.id == ServerboundClientTickEnd::ID {
             sent.push(Vec::new());
         }
     }
     sent.pop();
-    sent
+    Some(sent)
 }
 
 #[test]
@@ -45,5 +45,5 @@ fn a_slot_from_the_server_goes_back_once() {
         app.world_mut().run_schedule(FixedUpdate);
     }
     app.update();
-    assert_eq!(carried_items(&mut server, 2), [vec![4], vec![]]);
+    assert_eq!(carried_items(&mut server, 2).unwrap(), [vec![4], vec![]]);
 }

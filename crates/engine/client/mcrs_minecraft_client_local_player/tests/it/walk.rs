@@ -14,11 +14,11 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundPlayerAbilities, ClientboundSetHealth, ClientboundUpdateAttributes,
 };
 
-fn logged_in(position: DVec3, game_mode: GameMode) -> TestSession {
+fn logged_in(position: DVec3, game_mode: GameMode) -> Option<TestSession> {
     let mut session = session(position);
-    session.receive(login(game_mode).unwrap()).unwrap();
+    session.receive(login(game_mode).ok()?).ok()?;
     session.insert(PlayerLoad::Loaded);
-    session
+    Some(session)
 }
 
 const FORWARD: MovementInput = MovementInput {
@@ -26,8 +26,8 @@ const FORWARD: MovementInput = MovementInput {
     ..MovementInput::EMPTY
 };
 
-fn walked(input: MovementInput, base: f64) -> f64 {
-    let mut session = logged_in(DVec3::new(8.5, FLOOR_TOP, 2.5), GameMode::Survival);
+fn walked(input: MovementInput, base: f64) -> Option<f64> {
+    let mut session = logged_in(DVec3::new(8.5, FLOOR_TOP, 2.5), GameMode::Survival)?;
     session
         .receive(ClientboundUpdateAttributes {
             entity_id: VarInt(OWN_PLAYER),
@@ -37,37 +37,32 @@ fn walked(input: MovementInput, base: f64) -> f64 {
                 modifiers: Vec::new(),
             }],
         })
-        .unwrap();
+        .ok()?;
     session.ticks(MovementInput::EMPTY, 3);
     assert!(
-        session
-            .component::<LocalMotion>()
-            .unwrap()
-            .0
-            .body
-            .flags
-            .on_ground,
+        session.component::<LocalMotion>()?.0.body.flags.on_ground,
         "the player stands"
     );
-    let start = session.position().unwrap();
+    let start = session.position()?;
     session.ticks(input, 20);
-    let end = session.position().unwrap();
+    let end = session.position()?;
     assert_eq!(end.y, FLOOR_TOP, "the player stays on the floor");
-    end.z - start.z
+    Some(end.z - start.z)
 }
 
 #[test]
 fn the_speed_entry_and_the_sprint_key_lengthen_a_walk() {
     let base = f64::from(0.1_f32);
-    let walking = walked(FORWARD, base);
-    let faster = walked(FORWARD, 0.2);
+    let walking = walked(FORWARD, base).unwrap();
+    let faster = walked(FORWARD, 0.2).unwrap();
     let sprinting = walked(
         MovementInput {
             sprint: true,
             ..FORWARD
         },
         base,
-    );
+    )
+    .unwrap();
     assert!(walking > 0.0, "{walking}");
     assert!(faster > walking, "{faster} > {walking}");
     assert!(sprinting > walking, "{sprinting} > {walking}");
@@ -75,7 +70,7 @@ fn the_speed_entry_and_the_sprint_key_lengthen_a_walk() {
 
 #[test]
 fn the_first_step_on_stone_adds_the_input_times_the_movement_speed() {
-    let mut session = logged_in(DVec3::new(8.5, FLOOR_TOP, 2.5), GameMode::Survival);
+    let mut session = logged_in(DVec3::new(8.5, FLOOR_TOP, 2.5), GameMode::Survival).unwrap();
     session.ticks(MovementInput::EMPTY, 3);
     let start = session.position().unwrap();
     session.ticks(FORWARD, 1);
@@ -86,7 +81,7 @@ fn the_first_step_on_stone_adds_the_input_times_the_movement_speed() {
 
 #[test]
 fn a_player_with_no_health_ignores_the_move_and_jump_keys_until_it_heals() {
-    let mut session = logged_in(DVec3::new(8.5, FLOOR_TOP, 2.5), GameMode::Survival);
+    let mut session = logged_in(DVec3::new(8.5, FLOOR_TOP, 2.5), GameMode::Survival).unwrap();
     session.ticks(MovementInput::EMPTY, 3);
     let health = |health| ClientboundSetHealth {
         health,
@@ -117,7 +112,7 @@ fn a_player_with_no_health_ignores_the_move_and_jump_keys_until_it_heals() {
 
 #[test]
 fn a_player_without_vitals_walks() {
-    let mut session = logged_in(DVec3::new(8.5, FLOOR_TOP, 2.5), GameMode::Survival);
+    let mut session = logged_in(DVec3::new(8.5, FLOOR_TOP, 2.5), GameMode::Survival).unwrap();
     session.ticks(MovementInput::EMPTY, 3);
     session
         .app
@@ -137,7 +132,7 @@ fn a_player_without_vitals_walks() {
 #[test]
 fn a_flying_creative_player_holds_its_height_where_a_survival_player_falls() {
     let above = DVec3::new(8.5, FLOOR_TOP + 4.0, 8.5);
-    let mut creative = logged_in(above, GameMode::Creative);
+    let mut creative = logged_in(above, GameMode::Creative).unwrap();
     creative
         .receive(ClientboundPlayerAbilities {
             invulnerable: true,
@@ -152,7 +147,7 @@ fn a_flying_creative_player_holds_its_height_where_a_survival_player_falls() {
     assert_eq!(creative.position().unwrap(), above);
     assert!(creative.component::<LocalMotion>().unwrap().0.flight0);
 
-    let mut survival = logged_in(above, GameMode::Survival);
+    let mut survival = logged_in(above, GameMode::Survival).unwrap();
     survival.ticks(MovementInput::EMPTY, 10);
     assert!(
         survival.position().unwrap().y < above.y,
@@ -192,11 +187,15 @@ mod wire {
         body: Vec<u8>,
     }
 
-    fn frames_before_tick_ends(server: &mut Server, tick_ends: u8, ids: &[i32]) -> Vec<SentFrame> {
+    fn frames_before_tick_ends(
+        server: &mut Server,
+        tick_ends: u8,
+        ids: &[i32],
+    ) -> Option<Vec<SentFrame>> {
         let mut sent = Vec::new();
         let mut tick_end = 0;
         while tick_end < tick_ends {
-            let frame = server.next_frame().unwrap();
+            let frame = server.next_frame().ok()?;
             if frame.id == ServerboundClientTickEnd::ID {
                 tick_end += 1;
             } else if ids.contains(&frame.id) {
@@ -207,7 +206,7 @@ mod wire {
                 });
             }
         }
-        sent
+        Some(sent)
     }
 
     #[test]
@@ -233,7 +232,7 @@ mod wire {
         assert_eq!(pose, Pose::Crouching);
 
         assert_eq!(
-            frames_before_tick_ends(&mut server, 3, &[ServerboundPlayerInput::ID]),
+            frames_before_tick_ends(&mut server, 3, &[ServerboundPlayerInput::ID]).unwrap(),
             vec![SentFrame {
                 tick_end: 0,
                 id: ServerboundPlayerInput::ID,
@@ -272,7 +271,8 @@ mod wire {
                 &mut server,
                 3,
                 &[ServerboundPlayerLoaded::ID, ServerboundPlayerInput::ID],
-            ),
+            )
+            .unwrap(),
             vec![
                 SentFrame {
                     tick_end: 2,

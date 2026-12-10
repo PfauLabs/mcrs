@@ -81,9 +81,9 @@ fn after_two_ticks(
     entries: &[AttributeSnapshot<'static>],
     abilities: Option<ClientboundPlayerAbilities>,
     respawn: Option<ClientboundRespawn>,
-) -> PlayerState {
+) -> Option<PlayerState> {
     let mut session = session(DVec3::new(8.5, FLOOR_TOP + 4.0, 8.5));
-    session.receive(login(GameMode::Survival).unwrap()).unwrap();
+    session.receive(login(GameMode::Survival).ok()?).ok()?;
     session.insert(PlayerLoad::Loaded);
     session.ticks(input, 1);
     session
@@ -91,16 +91,16 @@ fn after_two_ticks(
             entity_id: VarInt(OWN_PLAYER),
             attributes: entries.to_vec(),
         })
-        .unwrap();
+        .ok()?;
     if let Some(abilities) = abilities {
-        session.receive(abilities).unwrap();
+        session.receive(abilities).ok()?;
     }
     if let Some(respawn) = respawn {
-        session.receive(respawn).unwrap();
+        session.receive(respawn).ok()?;
         session.insert(PlayerLoad::Loaded);
     }
     session.ticks(input, 1);
-    session.component::<LocalMotion>().unwrap().0
+    Some(session.component::<LocalMotion>()?.0)
 }
 
 struct Case {
@@ -116,7 +116,7 @@ struct Case {
     flight0: bool,
 }
 
-fn cases() -> [Case; 6] {
+fn cases() -> Option<[Case; 6]> {
     let walking = f64::from(0.1_f32);
     let with_sprint = |speed: f64| speed * (1.0 + f64::from(0.3_f32));
     let sprinting = MovementInput {
@@ -140,7 +140,7 @@ fn cases() -> [Case; 6] {
         flight_speed: 0.05_f32,
         flight0: false,
     };
-    [
+    Some([
         Case {
             name: "an entry drops the modifier of a sprinting player",
             input: sprinting,
@@ -201,20 +201,21 @@ fn cases() -> [Case; 6] {
             name: "a base of 0.2 before a respawn",
             entries: vec![movement_speed(0.2, false)],
             respawn: Some(ClientboundRespawn {
-                player_spawn_info: spawn_info(GameMode::Survival).unwrap(),
+                player_spawn_info: spawn_info(GameMode::Survival).ok()?,
                 data_to_keep: 0,
             }),
             attributes: attributes(0.2),
             sprint_speed: with_sprint(0.2),
             ..base()
         },
-    ]
+    ])
 }
 
 #[test]
 fn attribute_entries_the_sprint_state_and_abilities_reach_the_kernel_state() {
-    for case in cases() {
-        let state = after_two_ticks(case.input, &case.entries, case.abilities, case.respawn);
+    for case in cases().unwrap() {
+        let state =
+            after_two_ticks(case.input, &case.entries, case.abilities, case.respawn).unwrap();
         let name = case.name;
         assert_eq!(state.attributes, case.attributes, "{name}");
         assert_eq!(
