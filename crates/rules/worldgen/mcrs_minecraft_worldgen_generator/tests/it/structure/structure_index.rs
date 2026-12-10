@@ -7,6 +7,9 @@ use fixedbitset::FixedBitSet;
 use glam::IVec3;
 use mcrs_minecraft_biome::parameter_list::Preset;
 
+use super::super::fault::Checked;
+use super::super::fault::Fault;
+use super::super::fault::OrFault;
 use super::structures::preset;
 use mcrs_minecraft_heightmap::heightmap_predicates;
 use mcrs_minecraft_registry_fixtures::block_tags;
@@ -21,14 +24,14 @@ use mcrs_minecraft_worldgen_seed_map::MultiNoiseBiomeTable;
 use mcrs_minecraft_worldgen_seed_map::{
     BiomeLookup, IndexInputs, MAX_STRUCTURE_DISTANCE, StartTile, StructureIndex,
 };
-use mcrs_minecraft_worldgen_structure::frozen::{DimensionStructureTables, SetId};
+use mcrs_minecraft_worldgen_structure::frozen::{DimensionStructureTables, SetId, StructureId};
 use mcrs_minecraft_worldgen_structure::locate::locate_pos;
 use mcrs_minecraft_worldgen_structure::piece::Start;
 use mcrs_minecraft_worldgen_structure::site::Stub;
 
 const SEED: u64 = 12345;
 
-fn overworld() -> StructureIndex {
+fn overworld() -> Checked<StructureIndex> {
     let frozen = frozen_shared();
     let source = preset("minecraft:overworld");
     let mask =
@@ -37,31 +40,32 @@ fn overworld() -> StructureIndex {
         frozen: Arc::clone(frozen),
         live: live_sets(frozen, &mask),
     };
-    let biomes =
-        MultiNoiseBiomeTable::of_preset(Preset::Overworld, corpus_biomes().unwrap()).unwrap();
+    let biomes = MultiNoiseBiomeTable::of_preset(
+        Preset::Overworld,
+        corpus_biomes().or_fault("the corpus biomes")?,
+    )?;
     StructureIndex::new(IndexInputs {
         tables: Arc::new(tables),
         seed: SEED as i64,
-        terrain: Arc::new(build_settings_router("overworld", SEED).unwrap()),
+        terrain: Arc::new(build_settings_router("overworld", SEED)?),
         biomes: BiomeLookup::MultiNoise(Arc::new(biomes)),
-        predicates: heightmap_predicates(blocks(), block_tags().unwrap()),
+        predicates: heightmap_predicates(blocks(), block_tags().or_fault("the block tags")?),
         world: Arc::default(),
-        climate: Arc::clone(corpus_climate().unwrap()),
+        climate: Arc::clone(corpus_climate().or_fault("the corpus climate")?),
         accessor_min_y: -64,
         accessor_height: 384,
     })
-    .expect("the corpus places no set at the origin")
+    .map_err(|error| Fault::new(format!("the corpus places no set at the origin: {error}")))
 }
 
-fn plains_villages() -> StructureIndex {
+fn plains_villages() -> Checked<StructureIndex> {
     let frozen = frozen_shared();
-    let villages = set("minecraft:villages");
+    let villages = set("minecraft:villages")?;
     let plains = mcrs_minecraft_registry_fixtures::biome_id(
         mcrs_minecraft_registry_fixtures::test_registries(),
         "minecraft:plains",
-    )
-    .unwrap();
-    let mut mask = FixedBitSet::with_capacity(corpus_biomes().unwrap().len());
+    )?;
+    let mut mask = FixedBitSet::with_capacity(corpus_biomes().or_fault("the corpus biomes")?.len());
     mask.insert(plains.index());
     let tables = DimensionStructureTables {
         frozen: Arc::clone(frozen),
@@ -73,19 +77,33 @@ fn plains_villages() -> StructureIndex {
     StructureIndex::new(IndexInputs {
         tables: Arc::new(tables),
         seed: SEED as i64,
-        terrain: Arc::new(build_settings_router("overworld", SEED).unwrap()),
+        terrain: Arc::new(build_settings_router("overworld", SEED)?),
         biomes: BiomeLookup::Fixed(plains.number()),
-        predicates: heightmap_predicates(blocks(), block_tags().unwrap()),
+        predicates: heightmap_predicates(blocks(), block_tags().or_fault("the block tags")?),
         world: Arc::default(),
-        climate: Arc::clone(corpus_climate().unwrap()),
+        climate: Arc::clone(corpus_climate().or_fault("the corpus climate")?),
         accessor_min_y: -64,
         accessor_height: 384,
     })
-    .expect("the corpus places no set at the origin")
+    .map_err(|error| Fault::new(format!("the corpus places no set at the origin: {error}")))
 }
 
-fn set(id: &str) -> SetId {
-    frozen_shared().set_ids[&ResourceLocationBuf::read(id).unwrap()]
+fn set(id: &str) -> Checked<SetId> {
+    let location = ResourceLocationBuf::read(id)?;
+    frozen_shared()
+        .set_ids
+        .get(&location)
+        .copied()
+        .or_fault(format!("no set {id}"))
+}
+
+fn structure(id: &str) -> Checked<StructureId> {
+    let location = ResourceLocationBuf::read(id)?;
+    frozen_shared()
+        .structure_ids
+        .get(&location)
+        .copied()
+        .or_fault(format!("no structure {id}"))
 }
 
 fn outward() -> impl Iterator<Item = (i32, i32)> {
@@ -99,16 +117,19 @@ fn outward() -> impl Iterator<Item = (i32, i32)> {
 }
 
 #[test]
-fn the_index_finds_the_nearest_village_and_stronghold() {
-    let index = overworld();
-    the_nearest_village_cell_yields_a_start(&index);
-    locate_answers_the_nearest_stronghold_ring_position(&index);
+fn the_index_finds_the_nearest_village_and_stronghold() -> Checked {
+    let index = overworld()?;
+    the_nearest_village_cell_yields_a_start(&index)?;
+    locate_answers_the_nearest_stronghold_ring_position(&index)
 }
 
-fn the_nearest_village_cell_yields_a_start(index: &StructureIndex) {
-    let villages = set("minecraft:villages");
+fn the_nearest_village_cell_yields_a_start(index: &StructureIndex) -> Checked {
+    let villages = set("minecraft:villages")?;
     let frozen = frozen_shared();
-    let entries: Vec<_> = frozen.sets[usize::from(villages.0)]
+    let entries: Vec<_> = frozen
+        .sets
+        .get(usize::from(villages.0))
+        .or_fault("the villages set")?
         .entries
         .iter()
         .map(|(structure, _)| *structure)
@@ -118,32 +139,35 @@ fn the_nearest_village_cell_yields_a_start(index: &StructureIndex) {
         .map(ColumnPos::from)
         .filter(|&chunk| index.gate(villages, chunk))
         .find_map(|chunk| Some((chunk, index.selected(villages, chunk)?)))
-        .expect("a village within 128 chunks of the origin");
+        .or_fault("a village within 128 chunks of the origin")?;
     assert!(entries.contains(&structure));
     assert_eq!(index.selected(villages, chunk), Some(structure));
 
-    let site = index.site(chunk, structure).unwrap();
+    let site = index.site(chunk, structure).or_fault("the village site")?;
     assert!(site.biome_ok);
-    assert_eq!(index.site(chunk, structure).unwrap(), site);
+    assert_eq!(
+        index.site(chunk, structure).or_fault("the village site")?,
+        site
+    );
     let corner = chunk.min_block(0);
     assert!((site.position.x - corner.x).abs() <= 16);
     assert!((site.position.z - corner.z).abs() <= 16);
     let Stub::Jigsaw { centre, .. } = &site.stub else {
-        panic!("a village site is a jigsaw site");
+        return Err(Fault::new("a village site is a jigsaw site"));
     };
     assert!(centre.bounds.min.y < site.position.y && site.position.y < centre.bounds.max.y);
     assert_eq!(centre.ground_level_delta, 1);
+    Ok(())
 }
 
-fn locate_answers_the_nearest_stronghold_ring_position(index: &StructureIndex) {
+fn locate_answers_the_nearest_stronghold_ring_position(index: &StructureIndex) -> Checked {
     let frozen = frozen_shared();
-    let strongholds = set("minecraft:strongholds");
-    let stronghold =
-        frozen.structure_ids[&ResourceLocationBuf::read("minecraft:stronghold").unwrap()];
+    let strongholds = set("minecraft:strongholds")?;
+    let stronghold = structure("minecraft:stronghold")?;
     let origin = IVec3::new(0, 64, 0);
     let (found, structure) = index
         .locate(origin, &[stronghold])
-        .expect("a stronghold ring position passes its biome test");
+        .or_fault("a stronghold ring position passes its biome test")?;
     assert_eq!(structure, stronghold);
 
     let distance = |chunk: &ColumnPos| {
@@ -152,7 +176,7 @@ fn locate_answers_the_nearest_stronghold_ring_position(index: &StructureIndex) {
     };
     let expected = index
         .rings(strongholds)
-        .unwrap()
+        .or_fault("the stronghold rings")?
         .iter()
         .filter(|&&chunk| {
             index
@@ -161,17 +185,23 @@ fn locate_answers_the_nearest_stronghold_ring_position(index: &StructureIndex) {
         })
         .min_by(|a, b| distance(a).total_cmp(&distance(b)))
         .copied()
-        .unwrap();
-    assert_eq!(
-        found,
-        locate_pos(&frozen.sets[usize::from(strongholds.0)].placement, expected)
-    );
+        .or_fault("a stronghold ring position passes its biome test")?;
+    let placement = &frozen
+        .sets
+        .get(usize::from(strongholds.0))
+        .or_fault("the strongholds set")?
+        .placement;
+    assert_eq!(found, locate_pos(placement, expected));
     assert!(index.gate(strongholds, expected));
     assert_eq!(index.selected(strongholds, expected), Some(stronghold));
     assert_eq!(
-        index.site(expected, stronghold).unwrap().position,
+        index
+            .site(expected, stronghold)
+            .or_fault("the stronghold site")?
+            .position,
         expected.min_block(0).as_ivec3()
     );
+    Ok(())
 }
 
 #[test]
@@ -230,7 +260,9 @@ fn assert_tiles_agree(index: &StructureIndex, centre: ColumnPos) -> (usize, usiz
     let (mut crowded, mut crossing, mut found) = (0, 0, 0);
     let expected = index.starts_reaching_each(&columns);
     for (column, expected) in columns.into_iter().zip(expected) {
-        let new = index.reaching(column, |tile| tiles[&tile].as_slice());
+        let new = index.reaching(column, |tile| {
+            tiles.get(&tile).map_or(&[][..], Vec::as_slice)
+        });
         assert_eq!(new, expected, "{column:?}");
         assert_eq!(
             index.beard_from(column, new.iter().map(|(_, start)| start)),
@@ -252,8 +284,8 @@ fn assert_tiles_agree(index: &StructureIndex, centre: ColumnPos) -> (usize, usiz
 fn reaching_over_tiles_lists_the_starts_the_memo_lists_in_its_order() {
     let village = structure_dimension("minecraft:village_plains", "minecraft:plains");
     let fixed = assert_tiles_agree(village.ctx.structures.as_deref().unwrap(), village.centre);
-    let index = overworld();
-    let villages = set("minecraft:villages");
+    let index = overworld().expect("the overworld index");
+    let villages = set("minecraft:villages").expect("the villages set");
     let centre = outward()
         .map(ColumnPos::from)
         .find(|&chunk| index.gate(villages, chunk) && index.selected(villages, chunk).is_some())
@@ -275,7 +307,7 @@ fn reaching_over_tiles_lists_the_starts_the_memo_lists_in_its_order() {
 
 #[test]
 fn reaching_leaves_out_a_start_more_than_eight_chunks_away() {
-    let index = plains_villages();
+    let index = plains_villages().expect("the plains villages index");
     let column = ColumnPos::new(-31, 72);
     let structure = frozen_shared().structure_ids
         [&ResourceLocationBuf::read("minecraft:village_plains").unwrap()];
@@ -318,7 +350,7 @@ mod exhaustive {
     #[test]
     fn every_column_a_village_crosses_finds_its_start() {
         let frozen = frozen_shared();
-        let index = plains_villages();
+        let index = plains_villages().expect("the plains villages index");
         let village =
             frozen.structure_ids[&ResourceLocationBuf::read("minecraft:village_plains").unwrap()];
         let chunk = ColumnPos::new(-31, 72);

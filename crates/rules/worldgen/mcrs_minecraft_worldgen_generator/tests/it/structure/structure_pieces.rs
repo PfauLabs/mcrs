@@ -116,7 +116,13 @@ mod exhaustive {
             );
             let index = indices
                 .entry((case.seed, case.dimension.clone()))
-                .or_insert_with(|| build_index(&dimension(&case.dimension), case.seed));
+                .or_insert_with(|| {
+                    build_index(
+                        &dimension(&case.dimension).expect("a known dimension"),
+                        case.seed,
+                    )
+                    .expect("the structure index")
+                });
             let ours = index.start_of(case.chunk, id);
             let Some((bounds, expected)) = &case.start else {
                 assert!(

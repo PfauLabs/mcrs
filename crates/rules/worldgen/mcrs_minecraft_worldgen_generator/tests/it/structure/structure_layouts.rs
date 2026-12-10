@@ -2,6 +2,9 @@ use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_voxel::{BoundingBox, ColumnPos};
 use std::collections::HashMap;
 
+use super::super::fault::Checked;
+use super::super::fault::Fault;
+use super::super::fault::OrFault;
 use bytes::Buf;
 use glam::IVec3;
 use mcrs_minecraft_block_predicate::provider::Holder;
@@ -50,11 +53,11 @@ struct DumpSeed {
     dimensions: Vec<(String, Vec<DumpStructure>)>,
 }
 
-fn read_projection(r: &mut impl Buf) -> Projection {
+fn read_projection(r: &mut impl Buf) -> Checked<Projection> {
     match r.get_u8() {
-        0 => Projection::Rigid,
-        1 => Projection::TerrainMatching,
-        other => panic!("unknown projection {other}"),
+        0 => Ok(Projection::Rigid),
+        1 => Ok(Projection::TerrainMatching),
+        other => Err(Fault::new(format!("unknown projection {other}"))),
     }
 }
 
@@ -67,92 +70,123 @@ fn read_box(r: &mut impl Buf) -> BoundingBox {
     }
 }
 
-fn read_piece(r: &mut impl Buf) -> DumpPiece {
-    DumpPiece {
-        element: dump_string(r),
-        projection: read_projection(r),
-        position: IVec3::new(r.get_i32_le(), r.get_i32_le(), r.get_i32_le()),
-        rotation: Rotation::ALL[r.get_u8() as usize],
-        bounds: read_box(r),
-        ground_level_delta: r.get_i32_le(),
-        junctions: (0..r.get_u32_le())
-            .map(|_| Junction {
-                source_x: r.get_i32_le(),
-                source_ground_y: r.get_i32_le(),
-                source_z: r.get_i32_le(),
-                delta_y: r.get_i32_le(),
-                dest_projection: read_projection(r),
-            })
-            .collect(),
+fn read_all<B: Buf, T>(r: &mut B, mut read: impl FnMut(&mut B) -> Checked<T>) -> Checked<Vec<T>> {
+    let count = r.get_u32_le();
+    let mut items = Vec::new();
+    for _ in 0..count {
+        items.push(read(r)?);
     }
+    Ok(items)
 }
 
-fn read_dump() -> Vec<DumpSeed> {
+fn read_junction(r: &mut impl Buf) -> Checked<Junction> {
+    Ok(Junction {
+        source_x: r.get_i32_le(),
+        source_ground_y: r.get_i32_le(),
+        source_z: r.get_i32_le(),
+        delta_y: r.get_i32_le(),
+        dest_projection: read_projection(r)?,
+    })
+}
+
+fn read_piece(r: &mut impl Buf) -> Checked<DumpPiece> {
+    let element = dump_string(r);
+    let projection = read_projection(r)?;
+    let position = IVec3::new(r.get_i32_le(), r.get_i32_le(), r.get_i32_le());
+    let rotation = Rotation::ALL
+        .get(r.get_u8() as usize)
+        .copied()
+        .or_fault("the dump names an unknown rotation")?;
+    let bounds = read_box(r);
+    let ground_level_delta = r.get_i32_le();
+    let junctions = read_all(r, read_junction)?;
+    Ok(DumpPiece {
+        element,
+        projection,
+        position,
+        rotation,
+        bounds,
+        ground_level_delta,
+        junctions,
+    })
+}
+
+fn read_case(r: &mut bytes::Bytes) -> Checked<DumpCase> {
+    let chunk = ColumnPos::new(r.get_i32_le(), r.get_i32_le());
+    let start = if r.get_u8() == 1 {
+        let bounds = read_box(r);
+        let pieces = read_all(r, read_piece)?;
+        Some(DumpStart { bounds, pieces })
+    } else {
+        None
+    };
+    Ok(DumpCase { chunk, start })
+}
+
+fn read_structure(r: &mut bytes::Bytes) -> Checked<DumpStructure> {
+    let id = dump_string(r);
+    let _set = dump_string(r);
+    let cases = read_all(r, read_case)?;
+    Ok(DumpStructure { id, cases })
+}
+
+fn read_dimension(r: &mut bytes::Bytes) -> Checked<(String, Vec<DumpStructure>)> {
+    let dimension = dump_string(r);
+    let structures = read_all(r, read_structure)?;
+    Ok((dimension, structures))
+}
+
+fn read_seed(r: &mut bytes::Bytes) -> Checked<DumpSeed> {
+    let seed = r.get_i64_le();
+    let dimensions = read_all(r, read_dimension)?;
+    Ok(DumpSeed { seed, dimensions })
+}
+
+fn read_dump() -> Checked<Vec<DumpSeed>> {
     let source = fixture("structure_layouts");
     let mut r = bytes::Bytes::from(source.dump(MAGIC));
-    let seeds = (0..r.get_u32_le())
-        .map(|_| DumpSeed {
-            seed: r.get_i64_le(),
-            dimensions: (0..r.get_u32_le())
-                .map(|_| {
-                    let dimension = dump_string(&mut r);
-                    let structures = (0..r.get_u32_le())
-                        .map(|_| {
-                            let id = dump_string(&mut r);
-                            let _set = dump_string(&mut r);
-                            let cases = (0..r.get_u32_le())
-                                .map(|_| {
-                                    let chunk = ColumnPos::new(r.get_i32_le(), r.get_i32_le());
-                                    let start = (r.get_u8() == 1).then(|| {
-                                        let bounds = read_box(&mut r);
-                                        let pieces = (0..r.get_u32_le())
-                                            .map(|_| read_piece(&mut r))
-                                            .collect();
-                                        DumpStart { bounds, pieces }
-                                    });
-                                    DumpCase { chunk, start }
-                                })
-                                .collect();
-                            DumpStructure { id, cases }
-                        })
-                        .collect();
-                    (dimension, structures)
-                })
-                .collect(),
-        })
-        .collect();
+    let seeds = read_all(&mut r, read_seed)?;
     assert!(!r.has_remaining(), "trailing bytes in {}", source.name());
-    seeds
+    Ok(seeds)
 }
 
 fn render(
     frozen: &FrozenStructures,
     template_names: &HashMap<TemplateId, &ResourceLocationBuf>,
     element: ElementId,
-) -> String {
-    match &frozen.elements[element.0 as usize] {
+) -> Checked<String> {
+    let element = frozen
+        .elements
+        .get(element.0 as usize)
+        .or_fault("a frozen element")?;
+    match element {
         FrozenElement::Single {
             template, legacy, ..
         } => {
-            let location = template_names[template];
-            format!("{}:{location}", if *legacy { "legacy" } else { "single" })
+            let location = template_names.get(template).or_fault("a template name")?;
+            Ok(format!(
+                "{}:{location}",
+                if *legacy { "legacy" } else { "single" }
+            ))
         }
         FrozenElement::List { elements, .. } => {
-            let inner: Vec<String> = elements
-                .iter()
-                .map(|e| render(frozen, template_names, *e))
-                .collect();
-            format!("list[{}]", inner.join(","))
+            let mut inner = Vec::new();
+            for element in elements {
+                inner.push(render(frozen, template_names, *element)?);
+            }
+            Ok(format!("list[{}]", inner.join(",")))
         }
         FrozenElement::Feature {
             feature: Holder::Reference(id),
             ..
-        } => format!("feature:{id}"),
+        } => Ok(format!("feature:{id}")),
         FrozenElement::Feature {
             feature: Holder::Inline(_),
             ..
-        } => panic!("the oracle renders a feature by its registry key"),
-        FrozenElement::Empty => "empty".to_string(),
+        } => Err(Fault::new(
+            "the oracle renders a feature by its registry key",
+        )),
+        FrozenElement::Empty => Ok("empty".to_string()),
     }
 }
 
@@ -166,13 +200,15 @@ mod exhaustive {
         piece_index: usize,
         piece: &Piece,
         want: &DumpPiece,
-    ) {
+    ) -> Checked {
         let Piece::Jigsaw(piece) = piece else {
-            panic!("{label} piece #{piece_index}: not a jigsaw piece");
+            return Err(Fault::new(format!(
+                "{label} piece #{piece_index}: not a jigsaw piece"
+            )));
         };
         let label = format!("{label} piece #{piece_index} {}", want.element);
         assert_eq!(
-            render(frozen, template_names, piece.element),
+            render(frozen, template_names, piece.element)?,
             want.element,
             "{label}: element"
         );
@@ -185,6 +221,7 @@ mod exhaustive {
             "{label}: ground_level_delta"
         );
         assert_eq!(piece.junctions, want.junctions, "{label}: junctions");
+        Ok(())
     }
 
     fn check_start(
@@ -192,9 +229,9 @@ mod exhaustive {
         template_names: &HashMap<TemplateId, &ResourceLocationBuf>,
         label: &str,
         pair: Option<(&Start, &DumpStart)>,
-    ) -> usize {
+    ) -> Checked<usize> {
         let Some((start, expected)) = pair else {
-            return 0;
+            return Ok(0);
         };
         assert_eq!(start.bounds, expected.bounds, "{label}: start box");
         assert_eq!(
@@ -203,14 +240,14 @@ mod exhaustive {
             "{label}: piece count"
         );
         for (i, (piece, want)) in start.pieces.iter().zip(&expected.pieces).enumerate() {
-            check_piece(frozen, template_names, label, i, piece, want);
+            check_piece(frozen, template_names, label, i, piece, want)?;
         }
-        start.pieces.len()
+        Ok(start.pieces.len())
     }
 
     #[test]
     fn structure_layouts_match_the_oracle() {
-        let dump = read_dump();
+        let dump = read_dump().expect("the layouts dump");
         assert_eq!(dump.len(), 5, "the dump lost seeds");
         let frozen = frozen_shared();
         let template_names: HashMap<TemplateId, &ResourceLocationBuf> = frozen
@@ -225,7 +262,8 @@ mod exhaustive {
             let seed = entry.seed;
             assert_eq!(entry.dimensions.len(), 2);
             for (dimension_id, structures) in &entry.dimensions {
-                let index = build_index(&dimension(dimension_id), seed);
+                let index = build_index(&dimension(dimension_id).expect("a known dimension"), seed)
+                    .expect("the structure index");
                 for structure in structures {
                     let id =
                         frozen.structure_ids[&ResourceLocationBuf::read(&structure.id).unwrap()];
@@ -238,7 +276,7 @@ mod exhaustive {
                         assert_eq!(ours.is_some(), case.start.is_some(), "{label}: present");
                         let pair = ours.as_ref().zip(case.start.as_ref());
                         present += usize::from(pair.is_some());
-                        pieces += check_start(frozen, &template_names, &label, pair);
+                        pieces += check_start(frozen, &template_names, &label, pair).expect(&label);
                     }
                 }
             }

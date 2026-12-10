@@ -1,3 +1,6 @@
+use super::super::fault::Checked;
+use super::super::fault::Fault;
+use super::super::fault::OrFault;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_worldgen_generator_fixtures::structures::corpus_registries;
 use mcrs_minecraft_worldgen_generator_fixtures::structures::frozen_shared;
@@ -47,28 +50,40 @@ pub(crate) fn frozen() -> &'static FrozenStructures {
     frozen_shared()
 }
 
-fn structure(id: &str) -> &'static mcrs_minecraft_worldgen_structure::frozen::FrozenStructure {
+fn structure(
+    name: &str,
+) -> Checked<&'static mcrs_minecraft_worldgen_structure::frozen::FrozenStructure> {
     let frozen = frozen();
-    let id = ResourceLocationBuf::read(id).unwrap();
-    &frozen.structures[usize::from(frozen.structure_ids[&id].0)]
+    let id = ResourceLocationBuf::read(name)?;
+    let index = frozen
+        .structure_ids
+        .get(&id)
+        .or_fault(format!("no structure {name}"))?;
+    frozen
+        .structures
+        .get(usize::from(index.0))
+        .or_fault(format!("no frozen structure {name}"))
 }
 
 #[test]
-fn the_corpus_freezes() {
-    the_cat_variants_freeze_with_the_swamp_hut_in_their_structure_tag();
-    every_hardcoded_type_freezes_its_own_config();
-    every_template_a_structure_names_is_loaded_and_the_pools_expand();
-    each_dimension_source_keeps_the_sets_its_biomes_admit();
+fn the_corpus_freezes() -> Checked {
+    the_cat_variants_freeze_with_the_swamp_hut_in_their_structure_tag()?;
+    every_hardcoded_type_freezes_its_own_config()?;
+    every_template_a_structure_names_is_loaded_and_the_pools_expand()?;
+    each_dimension_source_keeps_the_sets_its_biomes_admit()
 }
 
-fn the_cat_variants_freeze_with_the_swamp_hut_in_their_structure_tag() {
+fn the_cat_variants_freeze_with_the_swamp_hut_in_their_structure_tag() -> Checked {
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
     use mcrs_minecraft_worldgen_structure::spawn_condition::SpawnContext;
 
     let frozen = frozen();
     let variants = &frozen.variants;
     assert_eq!(variants.cats.ids.len(), 11);
-    assert_eq!(variants.cats.ids[0], rl!("minecraft:all_black").to_buf());
+    assert_eq!(
+        variants.cats.ids.first(),
+        Some(&rl!("minecraft:all_black").to_buf())
+    );
     assert_eq!(
         variants.cat_sounds,
         vec![
@@ -77,10 +92,14 @@ fn the_cat_variants_freeze_with_the_swamp_hut_in_their_structure_tag() {
         ]
     );
     let in_hut = SpawnContext {
-        structure: Some(frozen.structure_ids[&rl!("minecraft:swamp_hut").to_buf()].0),
-        biome: biome_id(test_registries(), "minecraft:swamp")
-            .unwrap()
-            .number(),
+        structure: Some(
+            frozen
+                .structure_ids
+                .get(&rl!("minecraft:swamp_hut").to_buf())
+                .or_fault("the swamp hut")?
+                .0,
+        ),
+        biome: biome_id(test_registries(), "minecraft:swamp")?.number(),
         moon_brightness: 1.0,
     };
     let mut rng = WorldgenRandom::new(1);
@@ -91,39 +110,52 @@ fn the_cat_variants_freeze_with_the_swamp_hut_in_their_structure_tag() {
         );
     }
     let elsewhere = SpawnContext {
-        structure: Some(frozen.structure_ids[&rl!("minecraft:igloo").to_buf()].0),
+        structure: Some(
+            frozen
+                .structure_ids
+                .get(&rl!("minecraft:igloo").to_buf())
+                .or_fault("the igloo")?
+                .0,
+        ),
         moon_brightness: 0.0,
         ..in_hut
     };
-    let picked: BTreeSet<_> = (0..200)
-        .map(|_| variants.cats.pick(&elsewhere, &mut rng).unwrap().clone())
-        .collect();
+    let mut picked = BTreeSet::new();
+    for _ in 0..200 {
+        let cat = variants
+            .cats
+            .pick(&elsewhere, &mut rng)
+            .or_fault("a cat variant")?;
+        picked.insert(cat.clone());
+    }
     assert_eq!(picked.len(), 10);
     assert!(!picked.contains(&rl!("minecraft:all_black").to_buf()));
+    Ok(())
 }
 
-fn every_hardcoded_type_freezes_its_own_config() {
-    let biome = |name: &str| biome_id(test_registries(), name).unwrap().index();
+fn every_hardcoded_type_freezes_its_own_config() -> Checked {
+    let biome = |name: &str| -> Checked<usize> { Ok(biome_id(test_registries(), name)?.index()) };
     let StructureKind::Mineshaft {
         mineshaft_type,
         blocking,
-    } = &structure("minecraft:mineshaft_mesa").kind
+    } = &structure("minecraft:mineshaft_mesa")?.kind
     else {
-        panic!("not a mineshaft");
+        return Err(Fault::new("not a mineshaft"));
     };
     assert_eq!(*mineshaft_type, MineshaftType::Mesa);
-    assert!(blocking.contains(biome("minecraft:deep_dark")));
-    assert!(!blocking.contains(biome("minecraft:plains")));
+    assert!(blocking.contains(biome("minecraft:deep_dark")?));
+    assert!(!blocking.contains(biome("minecraft:plains")?));
 
-    let StructureKind::OceanMonument { surrounding } = &structure("minecraft:monument").kind else {
-        panic!("not a monument");
+    let StructureKind::OceanMonument { surrounding } = &structure("minecraft:monument")?.kind
+    else {
+        return Err(Fault::new("not a monument"));
     };
-    assert!(surrounding.contains(biome("minecraft:deep_ocean")));
-    assert!(surrounding.contains(biome("minecraft:river")));
-    assert!(!surrounding.contains(biome("minecraft:plains")));
+    assert!(surrounding.contains(biome("minecraft:deep_ocean")?));
+    assert!(surrounding.contains(biome("minecraft:river")?));
+    assert!(!surrounding.contains(biome("minecraft:plains")?));
 
-    let StructureKind::OceanRuin(config) = &structure("minecraft:ocean_ruin_warm").kind else {
-        panic!("not an ocean ruin");
+    let StructureKind::OceanRuin(config) = &structure("minecraft:ocean_ruin_warm")?.kind else {
+        return Err(Fault::new("not an ocean ruin"));
     };
     assert_eq!(config.biome_temp, OceanTemperature::Warm);
     assert_eq!(
@@ -135,50 +167,66 @@ fn every_hardcoded_type_freezes_its_own_config() {
         setups,
         portals,
         giant_portals,
-    } = &structure("minecraft:ruined_portal").kind
+    } = &structure("minecraft:ruined_portal")?.kind
     else {
-        panic!("not a ruined portal");
+        return Err(Fault::new("not a ruined portal"));
     };
     assert_eq!(setups.len(), 2);
-    assert!(setups[0].can_be_cold && !setups[0].replace_with_blackstone);
+    let first_setup = setups.first().or_fault("a ruined portal setup")?;
+    assert!(first_setup.can_be_cold && !first_setup.replace_with_blackstone);
     assert_eq!((portals.len(), giant_portals.len()), (10, 3));
-    let portal_sizes: Vec<[u16; 3]> = portals
-        .iter()
-        .map(|id| frozen().manifests[id.0 as usize].size)
-        .collect();
+    let mut portal_sizes: Vec<[u16; 3]> = Vec::new();
+    for id in portals {
+        let manifest = frozen()
+            .manifests
+            .get(id.0 as usize)
+            .or_fault("a portal manifest")?;
+        portal_sizes.push(manifest.size);
+    }
     assert!(portal_sizes.iter().all(|size| *size != [0; 3]));
 
     let StructureKind::Shipwreck {
         is_beached,
         templates,
-    } = &structure("minecraft:shipwreck_beached").kind
+    } = &structure("minecraft:shipwreck_beached")?.kind
     else {
-        panic!("not a shipwreck");
+        return Err(Fault::new("not a shipwreck"));
     };
     assert!(is_beached);
     assert_eq!(templates.len(), 11);
-    let StructureKind::Shipwreck { templates, .. } = &structure("minecraft:shipwreck").kind else {
-        panic!("not a shipwreck");
+    let StructureKind::Shipwreck { templates, .. } = &structure("minecraft:shipwreck")?.kind else {
+        return Err(Fault::new("not a shipwreck"));
     };
     assert_eq!(templates.len(), 20);
     assert!(matches!(
-        structure("minecraft:nether_fossil").kind,
+        structure("minecraft:nether_fossil")?.kind,
         StructureKind::NetherFossil { .. }
     ));
+    Ok(())
 }
 
-fn every_template_a_structure_names_is_loaded_and_the_pools_expand() {
+fn every_template_a_structure_names_is_loaded_and_the_pools_expand() -> Checked {
     let frozen = frozen();
     for structure in corpus_registries().structures.values() {
         for path in structure.templates() {
-            let id = frozen.template_ids[path];
-            assert_ne!(frozen.templates[id.0 as usize].size, [0; 3], "{path}");
+            let id = frozen.template_ids.get(path).or_fault(format!("{path}"))?;
+            let template = frozen
+                .templates
+                .get(id.0 as usize)
+                .or_fault(format!("{path}"))?;
+            assert_ne!(template.size, [0; 3], "{path}");
         }
     }
     let missing =
-        ResourceLocationBuf::read("minecraft:ancient_city/walls/intact_horizontal_wall_stairs_5")
-            .unwrap();
-    let substitute = &frozen.templates[frozen.template_ids[&missing].0 as usize];
+        ResourceLocationBuf::read("minecraft:ancient_city/walls/intact_horizontal_wall_stairs_5")?;
+    let substitute_id = frozen
+        .template_ids
+        .get(&missing)
+        .or_fault("the substitute template")?;
+    let substitute = frozen
+        .templates
+        .get(substitute_id.0 as usize)
+        .or_fault("the substitute template")?;
     assert_eq!(substitute.size, [0; 3]);
     assert!(substitute.palettes.is_empty());
     assert_eq!(
@@ -190,16 +238,28 @@ fn every_template_a_structure_names_is_loaded_and_the_pools_expand() {
         1
     );
 
-    assert_eq!(structure("minecraft:village_plains").step_index, 40);
-    assert_eq!(structure("minecraft:ancient_city").step_index, 0);
+    assert_eq!(structure("minecraft:village_plains")?.step_index, 40);
+    assert_eq!(structure("minecraft:ancient_city")?.step_index, 0);
 
-    let empty = frozen.pool_ids[&rl!("minecraft:empty").to_buf()];
-    let empty_pool = &frozen.pools[usize::from(empty.0)];
+    let empty = *frozen
+        .pool_ids
+        .get(&rl!("minecraft:empty").to_buf())
+        .or_fault("the empty pool")?;
+    let empty_pool = frozen
+        .pools
+        .get(usize::from(empty.0))
+        .or_fault("the empty pool")?;
     assert_eq!(empty_pool.fallback, empty);
     assert!(empty_pool.expanded.is_empty());
     assert_eq!(empty_pool.max_size, 0);
-    let houses = &frozen.pools
-        [usize::from(frozen.pool_ids[&rl!("minecraft:village/plains/houses").to_buf()].0)];
+    let houses_id = frozen
+        .pool_ids
+        .get(&rl!("minecraft:village/plains/houses").to_buf())
+        .or_fault("the houses pool")?;
+    let houses = frozen
+        .pools
+        .get(usize::from(houses_id.0))
+        .or_fault("the houses pool")?;
     assert!(
         houses.expanded.len()
             > houses
@@ -209,16 +269,21 @@ fn every_template_a_structure_names_is_loaded_and_the_pools_expand() {
                 .len()
     );
     assert!(houses.max_size > 1);
+    Ok(())
 }
 
-fn live_set_names(source: &BiomeSource) -> Vec<String> {
+fn live_set_names(source: &BiomeSource) -> Checked<Vec<String>> {
     let frozen = frozen();
     let mask =
         mcrs_minecraft_worldgen_generator_fixtures::feature_programs::possible_biome_mask(source);
-    live_sets(frozen, &mask)
+    let names: Checked<Vec<String>> = live_sets(frozen, &mask)
         .into_iter()
-        .map(|(set, _)| frozen.sets[usize::from(set.0)].id.to_string())
-        .collect()
+        .map(|(set, _)| {
+            let set = frozen.sets.get(usize::from(set.0)).or_fault("a live set")?;
+            Ok(set.id.to_string())
+        })
+        .collect();
+    names
 }
 
 pub(crate) fn preset(name: &str) -> BiomeSource {
@@ -227,7 +292,7 @@ pub(crate) fn preset(name: &str) -> BiomeSource {
     ))
 }
 
-fn each_dimension_source_keeps_the_sets_its_biomes_admit() {
+fn each_dimension_source_keeps_the_sets_its_biomes_admit() -> Checked {
     let every: Vec<String> = frozen().sets.iter().map(|set| set.id.to_string()).collect();
     let overworld: Vec<String> = every
         .iter()
@@ -239,9 +304,9 @@ fn each_dimension_source_keeps_the_sets_its_biomes_admit() {
         })
         .cloned()
         .collect();
-    assert_eq!(live_set_names(&preset("minecraft:overworld")), overworld);
+    assert_eq!(live_set_names(&preset("minecraft:overworld"))?, overworld);
     assert_eq!(
-        live_set_names(&preset("minecraft:nether")),
+        live_set_names(&preset("minecraft:nether"))?,
         [
             "minecraft:nether_complexes",
             "minecraft:nether_fossils",
@@ -249,30 +314,28 @@ fn each_dimension_source_keeps_the_sets_its_biomes_admit() {
         ]
     );
     assert_eq!(
-        live_set_names(&BiomeSource::TheEnd),
+        live_set_names(&BiomeSource::TheEnd)?,
         ["minecraft:end_cities"]
     );
+    Ok(())
 }
 
 fn parse<T: serde::de::DeserializeOwned>(
     entries: &[(&str, &str)],
-) -> BTreeMap<ResourceLocationBuf, T> {
-    entries
-        .iter()
-        .map(|(id, json)| {
-            (
-                ResourceLocationBuf::read(id).unwrap(),
-                serde_json::from_str(json).unwrap_or_else(|e| panic!("{id}: {e}")),
-            )
-        })
-        .collect()
+) -> Checked<BTreeMap<ResourceLocationBuf, T>> {
+    let mut parsed = BTreeMap::new();
+    for (id, json) in entries {
+        let value = serde_json::from_str(json).map_err(|e| Fault::new(format!("{id}: {e}")))?;
+        parsed.insert(ResourceLocationBuf::read(id)?, value);
+    }
+    Ok(parsed)
 }
 
 fn try_freeze(
     sets: &[(&str, &str)],
     structures: &[(&str, &str)],
     pools: &[(&str, &str)],
-) -> Result<FrozenStructures, String> {
+) -> Checked<Result<FrozenStructures, String>> {
     try_freeze_with(sets, structures, pools, |_| None, &|_| None)
 }
 
@@ -282,12 +345,12 @@ fn try_freeze_with(
     pools: &[(&str, &str)],
     template: impl Fn(&ResourceLocationBuf) -> Option<Template>,
     resolve: &dyn Fn(&PaletteState) -> Option<ResolvedState>,
-) -> Result<FrozenStructures, String> {
-    let sets = parse::<StructureSet>(sets);
-    let structures = parse::<Structure>(structures);
-    let pools = parse::<TemplatePool>(pools);
+) -> Checked<Result<FrozenStructures, String>> {
+    let sets = parse::<StructureSet>(sets)?;
+    let structures = parse::<Structure>(structures)?;
+    let pools = parse::<TemplatePool>(pools)?;
     let template = |id: &ResourceLocationBuf| template(id).map(Cow::Owned);
-    freeze(&StructureInputs {
+    Ok(freeze(&StructureInputs {
         sets: &sets,
         structures: &structures,
         pools: &pools,
@@ -295,13 +358,17 @@ fn try_freeze_with(
         resolve: &resolve,
         registries: test_registries(),
         variants: &VariantInputs::default(),
-    })
+    }))
 }
 
-fn check(sets: &[(&str, &str)], structures: &[(&str, &str)], pools: &[(&str, &str)]) -> String {
-    try_freeze(sets, structures, pools)
+fn check(
+    sets: &[(&str, &str)],
+    structures: &[(&str, &str)],
+    pools: &[(&str, &str)],
+) -> Checked<String> {
+    try_freeze(sets, structures, pools)?
         .err()
-        .expect("the check fires")
+        .or_fault("the check fires")
 }
 
 const EMPTY_POOL: &str = r#"{"elements": [], "fallback": "minecraft:empty"}"#;
@@ -326,7 +393,7 @@ fn spread(extra: &str) -> String {
 }
 
 #[test]
-fn the_jigsaw_range_plus_its_terrain_margin_stays_within_128() {
+fn the_jigsaw_range_plus_its_terrain_margin_stays_within_128() -> Checked {
     let adapted = r#", "terrain_adaptation": "beard_thin""#;
     let at_the_bound = jigsaw_reaching(116, adapted);
     assert!(
@@ -334,7 +401,7 @@ fn the_jigsaw_range_plus_its_terrain_margin_stays_within_128() {
             &[],
             &[("minecraft:s", &at_the_bound)],
             &[("minecraft:empty", EMPTY_POOL)]
-        )
+        )?
         .is_ok()
     );
     assert_eq!(
@@ -342,27 +409,28 @@ fn the_jigsaw_range_plus_its_terrain_margin_stays_within_128() {
             &[],
             &[("minecraft:s", &jigsaw_reaching(117, adapted))],
             &[("minecraft:empty", EMPTY_POOL)]
-        ),
+        )?,
         "minecraft:s: max_distance_from_center 117 plus the terrain adaptation margin 12 exceeds 128"
     );
+    Ok(())
 }
 
 #[test]
-fn every_dangling_id_is_named() {
+fn every_dangling_id_is_named() -> Checked {
     assert_eq!(
         check(
             &[("minecraft:a", &spread(""))],
             &[],
             &[("minecraft:empty", EMPTY_POOL)]
-        ),
+        )?,
         "minecraft:a: names the structure minecraft:s, which is not loaded"
     );
     assert_eq!(
-        check(&[], &[("minecraft:s", &jigsaw(""))], &[]),
+        check(&[], &[("minecraft:s", &jigsaw(""))], &[])?,
         "minecraft:s: names the template pool minecraft:empty, which is not loaded"
     );
     assert_eq!(
-        check(&[], &[], &[("minecraft:p", EMPTY_POOL)]),
+        check(&[], &[], &[("minecraft:p", EMPTY_POOL)])?,
         "minecraft:p: names the template pool minecraft:empty, which is not loaded"
     );
     let alias = r#", "pool_aliases": [{"type": "minecraft:direct", "alias": "minecraft:x", "target": "minecraft:gone"}]"#;
@@ -371,7 +439,7 @@ fn every_dangling_id_is_named() {
             &[],
             &[("minecraft:s", &jigsaw(alias))],
             &[("minecraft:empty", EMPTY_POOL)]
-        ),
+        )?,
         "minecraft:s: names the template pool minecraft:gone, which is not loaded"
     );
     let zone = spread(r#", "exclusion_zone": {"other_set": "minecraft:gone", "chunk_count": 1}"#);
@@ -380,7 +448,7 @@ fn every_dangling_id_is_named() {
             &[("minecraft:a", &zone)],
             &[("minecraft:s", &jigsaw(""))],
             &[("minecraft:empty", EMPTY_POOL)]
-        ),
+        )?,
         "minecraft:a: names the structure set minecraft:gone, which is not loaded"
     );
     let tagged = jigsaw("").replace(
@@ -391,7 +459,7 @@ fn every_dangling_id_is_named() {
         &[],
         &[("minecraft:s", &tagged)],
         &[("minecraft:empty", EMPTY_POOL)],
-    );
+    )?;
     assert!(
         error.contains("minecraft:has_structure/gone")
             && error.contains("minecraft:worldgen/biome"),
@@ -399,9 +467,10 @@ fn every_dangling_id_is_named() {
     );
     let igloo = r#"{"type": "minecraft:igloo", "biomes": [], "spawn_overrides": {}, "step": "surface_structures"}"#;
     assert_eq!(
-        check(&[], &[("minecraft:s", igloo)], &[]),
+        check(&[], &[("minecraft:s", igloo)], &[])?,
         "minecraft:s: names the template minecraft:igloo/top, which is not loaded"
     );
+    Ok(())
 }
 
 #[test]
@@ -409,7 +478,9 @@ fn a_pool_naming_no_loaded_template_places_an_empty_one() {
     let pool = r#"{"fallback": "minecraft:p", "elements": [{"weight": 2, "element": {
         "element_type": "minecraft:single_pool_element", "location": "minecraft:gone",
         "processors": "minecraft:empty", "projection": "rigid"}}]}"#;
-    let frozen = try_freeze(&[], &[], &[("minecraft:p", pool)]).unwrap();
+    let frozen = try_freeze(&[], &[], &[("minecraft:p", pool)])
+        .expect("the pool parses")
+        .unwrap();
     assert_eq!(frozen.templates.len(), 1);
     assert_eq!(frozen.pools[0].expanded.len(), 2);
     assert_eq!(frozen.pools[0].max_size, 2);
@@ -421,7 +492,9 @@ fn a_list_imposes_its_projection_on_every_member() {
         "element_type": "minecraft:list_pool_element", "projection": "terrain_matching", "elements": [{
             "element_type": "minecraft:single_pool_element", "location": "minecraft:gone",
             "processors": "minecraft:empty", "projection": "rigid"}]}}]}"#;
-    let frozen = try_freeze(&[], &[], &[("minecraft:p", pool)]).unwrap();
+    let frozen = try_freeze(&[], &[], &[("minecraft:p", pool)])
+        .expect("the pool parses")
+        .unwrap();
     let FrozenElement::List { elements, .. } =
         &frozen.elements[frozen.pools[0].expanded[0].0 as usize]
     else {
@@ -458,7 +531,7 @@ fn template_with_a_jigsaw_to(pool: &str) -> Template {
 }
 
 #[test]
-fn a_jigsaw_names_a_loaded_pool_or_an_alias_of_its_structure() {
+fn a_jigsaw_names_a_loaded_pool_or_an_alias_of_its_structure() -> Checked {
     let pool = r#"{"fallback": "minecraft:empty", "elements": [{"weight": 1, "element": {
         "element_type": "minecraft:single_pool_element", "location": "minecraft:t",
         "processors": "minecraft:empty", "projection": "rigid"}}]}"#;
@@ -470,7 +543,7 @@ fn a_jigsaw_names_a_loaded_pool_or_an_alias_of_its_structure() {
         r#""start_pool": "minecraft:p""#,
     );
     assert_eq!(
-        try_freeze_with(&[], &[("minecraft:s", &start)], &pools, template, &resolve)
+        try_freeze_with(&[], &[("minecraft:s", &start)], &pools, template, &resolve)?
             .err()
             .expect("the check fires"),
         "minecraft:s: the jigsaw at [0, 0, 0] in minecraft:t names the template pool minecraft:gone, which is neither loaded nor aliased"
@@ -486,7 +559,8 @@ fn a_jigsaw_names_a_loaded_pool_or_an_alias_of_its_structure() {
             &pools,
             template,
             &resolve
-        )
+        )?
         .is_ok()
     );
+    Ok(())
 }

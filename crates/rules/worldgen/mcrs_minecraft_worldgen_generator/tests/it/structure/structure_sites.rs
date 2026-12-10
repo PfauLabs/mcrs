@@ -1,3 +1,6 @@
+use super::super::fault::Checked;
+use super::super::fault::Fault;
+use super::super::fault::OrFault;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_worldgen_seed_map::HeightProbe;
 use mcrs_voxel::ColumnPos;
@@ -149,8 +152,8 @@ pub(crate) struct Dimension {
     pub(crate) accessor_height: i32,
 }
 
-pub(crate) fn dimension(id: &str) -> Dimension {
-    match id {
+pub(crate) fn dimension(id: &str) -> Checked<Dimension> {
+    let dimension = match id {
         "minecraft:overworld" => Dimension {
             settings: "overworld",
             source: preset("minecraft:overworld"),
@@ -169,11 +172,16 @@ pub(crate) fn dimension(id: &str) -> Dimension {
             accessor_min_y: 0,
             accessor_height: 256,
         },
-        other => panic!("the dump names an unexpected dimension {other}"),
-    }
+        other => {
+            return Err(Fault::new(format!(
+                "the dump names an unexpected dimension {other}"
+            )));
+        }
+    };
+    Ok(dimension)
 }
 
-pub(crate) fn build_index(dimension: &Dimension, seed: i64) -> StructureIndex {
+pub(crate) fn build_index(dimension: &Dimension, seed: i64) -> Checked<StructureIndex> {
     let frozen = frozen_shared();
     let source = &dimension.source;
     let mask =
@@ -185,37 +193,34 @@ pub(crate) fn build_index(dimension: &Dimension, seed: i64) -> StructureIndex {
     let biomes = match source {
         BiomeSource::MultiNoise(multi) => BiomeLookup::MultiNoise(
             mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::preset_tables()
-                .table_of(multi)
-                .unwrap(),
+                .table_of(multi)?,
         ),
         BiomeSource::TheEnd => BiomeLookup::TheEnd(
             EndBiomes::from_lookup(|key| {
-                Some(
-                    mcrs_minecraft_registry_fixtures::biome_id(
-                        mcrs_minecraft_registry_fixtures::test_registries(),
-                        &key.location().to_string(),
-                    )
-                    .unwrap(),
+                mcrs_minecraft_registry_fixtures::biome_id(
+                    mcrs_minecraft_registry_fixtures::test_registries(),
+                    &key.location().to_string(),
                 )
+                .ok()
             })
-            .unwrap(),
+            .or_fault("the end biomes")?,
         ),
-        _ => panic!(),
+        _ => return Err(Fault::new("the dimension has no structure biome lookup")),
     };
     StructureIndex::new(IndexInputs {
         tables: Arc::new(tables),
-        seed: seed,
-        terrain: Arc::new(build_settings_router(dimension.settings, seed as u64).unwrap()),
-        biomes: biomes,
-        predicates: heightmap_predicates(blocks(), block_tags().unwrap()),
+        seed,
+        terrain: Arc::new(build_settings_router(dimension.settings, seed as u64)?),
+        biomes,
+        predicates: heightmap_predicates(blocks(), block_tags().or_fault("the block tags")?),
         world: Arc::clone(
             mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::world_states(),
         ),
-        climate: Arc::clone(corpus_climate().unwrap()),
+        climate: Arc::clone(corpus_climate().or_fault("the corpus climate")?),
         accessor_min_y: dimension.accessor_min_y,
         accessor_height: dimension.accessor_height,
     })
-    .expect("the corpus places no set at the origin")
+    .map_err(|error| Fault::new(format!("the corpus places no set at the origin: {error}")))
 }
 
 const RING_DIVERGENCE_BUDGET: usize = if mcrs_minecraft_worldgen_density::FAST_PROFILE {
@@ -225,13 +230,13 @@ const RING_DIVERGENCE_BUDGET: usize = if mcrs_minecraft_worldgen_density::FAST_P
 };
 const RING_WINDOW_CHUNKS: i32 = 15;
 
-fn assert_base_heights_match_the_oracle(dump: &[DumpSeed], dimensions: usize) {
-    let predicates = heightmap_predicates(blocks(), block_tags().unwrap());
+fn assert_base_heights_match_the_oracle(dump: &[DumpSeed], dimensions: usize) -> Checked {
+    let predicates = heightmap_predicates(blocks(), block_tags().or_fault("the block tags")?);
     for entry in dump {
         assert_eq!(entry.heights.len(), 2);
         for (dimension_id, probes) in entry.heights.iter().take(dimensions) {
-            let dimension = dimension(dimension_id);
-            let router = build_settings_router(dimension.settings, entry.seed as u64).unwrap();
+            let dimension = dimension(dimension_id)?;
+            let router = build_settings_router(dimension.settings, entry.seed as u64)?;
             let mut height_probe = HeightProbe::default();
             assert_eq!(probes.len(), 64);
             for probe in probes {
@@ -263,19 +268,20 @@ fn assert_base_heights_match_the_oracle(dump: &[DumpSeed], dimensions: usize) {
             }
         }
     }
+    Ok(())
 }
 
 #[test]
-fn base_heights_match_the_oracle() {
-    assert_base_heights_match_the_oracle(&read_dump()[..1], 1);
+fn base_heights_match_the_oracle() -> Checked {
+    assert_base_heights_match_the_oracle(&read_dump()[..1], 1)
 }
 
 mod exhaustive {
     use super::*;
 
     #[test]
-    fn base_heights_match_the_oracle_at_every_seed_and_dimension() {
-        assert_base_heights_match_the_oracle(&read_dump(), 2);
+    fn base_heights_match_the_oracle_at_every_seed_and_dimension() -> Checked {
+        assert_base_heights_match_the_oracle(&read_dump(), 2)
     }
 
     #[test]
@@ -284,7 +290,11 @@ mod exhaustive {
         let frozen = frozen_shared();
         let mut diverged = Vec::new();
         for entry in &dump {
-            let index = build_index(&dimension("minecraft:overworld"), entry.seed);
+            let index = build_index(
+                &dimension("minecraft:overworld").expect("a known dimension"),
+                entry.seed,
+            )
+            .expect("the structure index");
             assert_eq!(entry.rings.len(), 1);
             for (set_id, positions) in &entry.rings {
                 let set = frozen.set_ids[&ResourceLocationBuf::read(set_id).unwrap()];
@@ -335,7 +345,8 @@ mod exhaustive {
             let seed = entry.seed;
             assert_eq!(entry.sites.len(), 2);
             for (dimension_id, structures) in &entry.sites {
-                let index = build_index(&dimension(dimension_id), seed);
+                let index = build_index(&dimension(dimension_id).expect("a known dimension"), seed)
+                    .expect("the structure index");
                 for structure in structures {
                     let set = frozen.set_ids[&ResourceLocationBuf::read(&structure.set).unwrap()];
                     let id =
@@ -369,7 +380,8 @@ mod exhaustive {
             let seed = entry.seed;
             assert_eq!(entry.hardcoded.len(), 2);
             for (dimension_id, structures) in &entry.hardcoded {
-                let index = build_index(&dimension(dimension_id), seed);
+                let index = build_index(&dimension(dimension_id).expect("a known dimension"), seed)
+                    .expect("the structure index");
                 for structure in structures {
                     let id =
                         frozen.structure_ids[&ResourceLocationBuf::read(&structure.id).unwrap()];
@@ -404,7 +416,8 @@ mod exhaustive {
             let seed = entry.seed;
             assert_eq!(entry.selection.len(), 2);
             for (dimension_id, sets) in &entry.selection {
-                let index = build_index(&dimension(dimension_id), seed);
+                let index = build_index(&dimension(dimension_id).expect("a known dimension"), seed)
+                    .expect("the structure index");
                 for dumped in sets {
                     let set = frozen.set_ids[&ResourceLocationBuf::read(&dumped.set).unwrap()];
                     assert_eq!(dumped.cases.len(), 16, "{}: cases", dumped.set);
@@ -430,9 +443,10 @@ mod exhaustive {
         let frozen = frozen_shared();
         for entry in &dump {
             for (dimension_id, structures) in &entry.sites {
-                let dimension = dimension(dimension_id);
-                let index = build_index(&dimension, entry.seed);
-                let flipped = build_index(&dimension, entry.seed ^ (0xFFFF << 48));
+                let dimension = dimension(dimension_id).expect("a known dimension");
+                let index = build_index(&dimension, entry.seed).expect("the structure index");
+                let flipped = build_index(&dimension, entry.seed ^ (0xFFFF << 48))
+                    .expect("the structure index");
                 let mut checked = 0;
                 let hardcoded = entry
                     .hardcoded
