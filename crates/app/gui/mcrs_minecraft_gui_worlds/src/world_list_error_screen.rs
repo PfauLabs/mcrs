@@ -1,19 +1,15 @@
 use bevy::ecs::system::SystemParamItem;
-use bevy::prelude::Component;
+use bevy::prelude::{Component, *};
 use mcrs_minecraft_client_widget::{Overflow, Widget, WidgetKind};
+use mcrs_minecraft_font::{ClientLanguage, Font, Span, Wrap, wrap};
 use mcrs_minecraft_gui_geometry::{BUTTON_HEIGHT, GuiExtent, GuiRect, LINE_HEIGHT};
 use mcrs_minecraft_gui_layout::text_lines_extent;
-use mcrs_minecraft_widget_kernel::WidgetId;
-
-use mcrs_minecraft_font::{ClientLanguage, Font, Span, Wrap, wrap};
-use mcrs_minecraft_gui_menu::WidgetScreen;
+use mcrs_minecraft_gui_menu::{MenuEvent, MenuEventKind, WidgetScreen};
 use mcrs_minecraft_gui_menu_draw::MenuLayer;
 use mcrs_minecraft_gui_scene::WHITE;
-use mcrs_minecraft_gui_screen::Backdrop;
-use mcrs_minecraft_gui_screen::EscapeRule;
-use mcrs_minecraft_gui_screen::ScreenEntry;
-use mcrs_minecraft_gui_screen::ScreenReplace;
+use mcrs_minecraft_gui_screen::{Backdrop, EscapeRule, ScreenEntry, ScreenReplace};
 use mcrs_minecraft_gui_session::WorldScreen;
+use mcrs_minecraft_widget_kernel::{WidgetEvent, WidgetId};
 
 const GRADIENT_TOP: u32 = 0xFF40_2020;
 const GRADIENT_BOTTOM: u32 = 0xFF50_1010;
@@ -107,4 +103,18 @@ pub(crate) fn world_list_error_screen(
             WidgetKind::Button,
         ),
     ]
+}
+
+pub(crate) fn follow_world_list_error(
+    mut events: MessageReader<MenuEvent>,
+    screens: Query<(), With<WorldListErrorScreen>>,
+    mut commands: Commands,
+) {
+    for event in events.read() {
+        if screens.contains(event.screen)
+            && let MenuEventKind::Widget(WidgetEvent::Activated { widget: CANCEL, .. }) = event.kind
+        {
+            commands.entity(event.screen).try_despawn();
+        }
+    }
 }

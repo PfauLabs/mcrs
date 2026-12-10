@@ -25,7 +25,6 @@ paths:
   - "crates/app/client/mcrs_minecraft_client_dev/**"
   - "crates/app/client/mcrs_minecraft_client_entity_view/**"
   - "crates/app/client/mcrs_minecraft_client_scene_capture/**"
-  - "crates/app/mcrs_minecraft_client_gui/**"
   - "crates/render/gui/mcrs_minecraft_gui_menu/**"
   - "crates/render/gui/mcrs_minecraft_gui_menu_draw/**"
   - "crates/app/gui/mcrs_minecraft_gui_slots/**"
@@ -35,6 +34,7 @@ paths:
   - "crates/app/gui/mcrs_minecraft_gui_in_world/**"
   - "crates/app/gui/mcrs_minecraft_gui_options/**"
   - "crates/app/gui/mcrs_minecraft_gui_session/**"
+  - "crates/app/gui/mcrs_minecraft_gui_worlds/**"
   - "crates/base/math/mcrs_molang_gpu/**"
 ---
 

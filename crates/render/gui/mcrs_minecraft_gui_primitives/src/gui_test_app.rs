@@ -21,8 +21,14 @@ use mcrs_minecraft_widget_kernel::WidgetId;
 
 use crate::gui_test_assets::{self, ATLAS, GUI};
 
-#[must_use]
 pub fn menu_app() -> App {
+    let mut app = menu_app_without_assets();
+    app.insert_resource(ClientLanguage::load(ResourceSet::corpus().files()).unwrap());
+    gui_test_assets::insert_gui_assets(app.world_mut(), &ATLAS);
+    app
+}
+
+pub fn menu_app_without_assets() -> App {
     let mut app = App::new();
     app.add_plugins((InputPlugin, GuiScreenPlugin, MenuPlugin))
         .insert_resource(GuiConfig {
@@ -38,10 +44,8 @@ pub fn menu_app() -> App {
             framebuffer: UVec2::new(1280, 720),
         })
         .insert_resource(GuiPointer::default())
-        .insert_resource(ClientLanguage::load(ResourceSet::corpus().files()).unwrap())
         .insert_resource(WorldShown::Shown)
         .init_resource::<Time<Real>>();
-    gui_test_assets::insert_gui_assets(app.world_mut(), &ATLAS);
     app.world_mut().spawn((Window::default(), PrimaryWindow));
     app
 }

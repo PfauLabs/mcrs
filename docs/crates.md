@@ -550,7 +550,6 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_client_control`: A local socket that reads the state of a Minecraft client and drives its input, one text line in and one JSON line out
 - `mcrs_minecraft_client_dev`: The development tools of a Minecraft client: guards, census, traces, raster scale, scripted flight and frame captures
 - `mcrs_minecraft_client_entity_view`: The entity and name view of a Minecraft client: entity models, the local player body, player skins, name tags and sign text, and the light, the bed and the tick velocity of each drawn entity
-- `mcrs_minecraft_client_gui`: The GUI of a Minecraft client: hotbar, inventory and chat screens, game mode switcher and slot item models
 - `mcrs_minecraft_client_headless`: The core plugins of a Minecraft client without a window or a renderer, and the headless client that runs them
 - `mcrs_minecraft_client_light`: The coloured light of a Minecraft client: the light colour tables and the light volume fed from the loaded columns
 - `mcrs_minecraft_client_local_server`: The local server of a Minecraft client: the integrated server thread for a singleplayer world and the world list on disk
@@ -570,6 +569,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_gui_options`: The options screens of a Minecraft client: the options, video, accessibility, controls and mouse settings
 - `mcrs_minecraft_gui_session`: The screens that follow the session of a Minecraft client: the title, the connection loss, the level loading and the message screens
 - `mcrs_minecraft_gui_slots`: The stacks of the open menu, the slot icons and their draw gate of a client GUI
+- `mcrs_minecraft_gui_worlds`: The world screens of a Minecraft client: the world list, the world creation, the deletion confirmation and the list error
 
 ### Other
 

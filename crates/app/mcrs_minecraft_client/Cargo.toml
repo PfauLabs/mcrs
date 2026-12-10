@@ -63,10 +63,10 @@ mcrs_minecraft_entity_view.workspace = true
 mcrs_minecraft_item = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_protocol_clientbound.workspace = true
 mcrs_minecraft_protocol_serverbound.workspace = true
-mcrs_minecraft_client_gui.workspace = true
 mcrs_minecraft_gui_in_world.workspace = true
 mcrs_minecraft_gui_options.workspace = true
 mcrs_minecraft_gui_session.workspace = true
+mcrs_minecraft_gui_worlds.workspace = true
 mcrs_minecraft_font = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_gui_atlas.workspace = true
 mcrs_minecraft_gui_debug.workspace = true
@@ -158,6 +158,7 @@ control = ["dep:mcrs_minecraft_client_control"]
 test-support = ["mcrs_minecraft_client_local_server?/test-support"]
 
 [dev-dependencies]
+mcrs_minecraft_gui_primitives = { workspace = true, features = ["test-support"] }
 mcrs_minecraft_protocol_field.workspace = true
 mcrs_minecraft_client = { workspace = true, features = ["test-support"] }
 mcrs_minecraft_client_control.workspace = true

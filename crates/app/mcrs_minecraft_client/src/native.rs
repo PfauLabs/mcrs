@@ -35,7 +35,6 @@ use mcrs_minecraft_client::{
 };
 use mcrs_minecraft_client_capture::{OFFSCREEN_FRAME, OffscreenPlugin, ScreenshotPlugin};
 use mcrs_minecraft_client_chat::ClientChatPlugin;
-use mcrs_minecraft_client_gui::menu_screens_plugin::MenuScreensPlugin;
 use mcrs_minecraft_client_headless::ClientCorePlugins;
 use mcrs_minecraft_client_headless::HeadlessClientPlugin;
 #[cfg(feature = "singleplayer")]
@@ -48,9 +47,12 @@ use mcrs_minecraft_client_sky::SkyPlugin;
 #[cfg(all(feature = "singleplayer", feature = "dev"))]
 use mcrs_minecraft_engine_column_lifecycle::ColumnTraceSink;
 use mcrs_minecraft_environment::WorldClock;
-use mcrs_minecraft_gui_in_world::DeathScreenPlugin;
+use mcrs_minecraft_gui_in_world::{DeathScreenPlugin, PausePlugin};
 use mcrs_minecraft_gui_menu::MenuPlugin;
 use mcrs_minecraft_gui_menu_draw::MenuDrawPlugin;
+use mcrs_minecraft_gui_options::OptionsPlugin;
+use mcrs_minecraft_gui_session::{SessionScreensPlugin, TitlePlugin};
+use mcrs_minecraft_gui_worlds::WorldsPlugin;
 use mcrs_minecraft_mesh_format::pack::SECTION_SIZE;
 use mcrs_minecraft_network::client::JoinRequest;
 
@@ -355,7 +357,11 @@ pub fn run() -> AppExit {
     app.add_plugins((
         MenuPlugin,
         MenuDrawPlugin,
-        MenuScreensPlugin {
+        OptionsPlugin,
+        PausePlugin,
+        TitlePlugin,
+        SessionScreensPlugin,
+        WorldsPlugin {
             preselected_world: preselected.clone(),
             utc_offset,
             singleplayer: cfg!(feature = "singleplayer"),

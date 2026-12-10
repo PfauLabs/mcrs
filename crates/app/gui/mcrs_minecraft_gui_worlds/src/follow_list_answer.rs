@@ -30,13 +30,13 @@ mod tests {
         use mcrs_minecraft_client_widget::WidgetKind;
 
         use super::super::*;
-        use crate::menu_test_app::{
-            Stacked, click, read_like_the_store, shown_menu, stacked, tap_escape, title_app, top,
-            world,
-        };
         use crate::select_world_screen;
         use crate::world_list_error_screen::WorldListErrorScreen;
+        use crate::worlds_test_app::{
+            Stacked, read_like_the_store, stacked, title_app, top, world,
+        };
         use mcrs_minecraft_client_widget::Widget;
+        use mcrs_minecraft_gui_primitives::gui_test_app::{click, shown_menu, tap_escape};
         use mcrs_minecraft_gui_screen::Backdrop;
 
         #[test]

@@ -1,7 +1,6 @@
 {
   "mcrs_minecraft_inventory_bot_click": [
     "mcrs_minecraft_client",
-    "mcrs_minecraft_client_gui*",
     "mcrs_minecraft_render*",
     "mcrs_minecraft_block_model*",
     "mcrs_minecraft_item_model",

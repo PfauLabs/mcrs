@@ -350,7 +350,6 @@ mcrs_minecraft_client_column_cache = { path = "crates/engine/client/mcrs_minecra
 mcrs_minecraft_client_player = { path = "crates/engine/client/mcrs_minecraft_client_player" }
 mcrs_minecraft_client_control = { path = "crates/app/mcrs_minecraft_client_control" }
 mcrs_minecraft_client_entity = { path = "crates/engine/client/mcrs_minecraft_client_entity" }
-mcrs_minecraft_client_gui = { path = "crates/app/mcrs_minecraft_client_gui" }
 mcrs_minecraft_gui_debug = { path = "crates/app/gui/mcrs_minecraft_gui_debug" }
 mcrs_minecraft_gui_figure = { path = "crates/app/gui/mcrs_minecraft_gui_figure" }
 mcrs_minecraft_client_headless = { path = "crates/app/client/mcrs_minecraft_client_headless" }
@@ -387,6 +386,7 @@ mcrs_minecraft_gui_primitives = { path = "crates/render/gui/mcrs_minecraft_gui_p
 mcrs_minecraft_gui_in_world = { path = "crates/app/gui/mcrs_minecraft_gui_in_world" }
 mcrs_minecraft_gui_options = { path = "crates/app/gui/mcrs_minecraft_gui_options" }
 mcrs_minecraft_gui_session = { path = "crates/app/gui/mcrs_minecraft_gui_session" }
+mcrs_minecraft_gui_worlds = { path = "crates/app/gui/mcrs_minecraft_gui_worlds" }
 mcrs_minecraft_gui_container = { path = "crates/app/gui/mcrs_minecraft_gui_container" }
 mcrs_minecraft_gui_creative = { path = "crates/app/gui/mcrs_minecraft_gui_creative" }
 mcrs_minecraft_gui_hud = { path = "crates/app/gui/mcrs_minecraft_gui_hud" }

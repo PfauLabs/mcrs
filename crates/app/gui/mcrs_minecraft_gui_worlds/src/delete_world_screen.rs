@@ -1,20 +1,18 @@
 use bevy::ecs::system::SystemParamItem;
-use bevy::prelude::{Component, Res};
-use mcrs_minecraft_client_local_world::WorldList;
+use bevy::prelude::{Component, Res, *};
+use mcrs_minecraft_client_local_world::{DeleteWorld, ReadWorldList, WorldList};
 use mcrs_minecraft_client_widget::{Overflow, Widget, WidgetKind};
+use mcrs_minecraft_font::{ClientLanguage, Font, Span, Wrap, wrap};
 use mcrs_minecraft_gui_geometry::{Alignment, BUTTON_HEIGHT, BUTTON_WIDTH, GuiExtent, GuiRect};
 use mcrs_minecraft_gui_layout::{
     Child, LayoutCell, Padding, Stack, text_line_extent, text_lines_extent,
 };
-use mcrs_minecraft_widget_kernel::WidgetId;
-
-use mcrs_minecraft_font::{ClientLanguage, Font, Span, Wrap, wrap};
-use mcrs_minecraft_gui_menu::WidgetScreen;
+use mcrs_minecraft_gui_menu::{MenuEvent, MenuEventKind, WidgetScreen};
 use mcrs_minecraft_gui_menu_draw::MenuLayer;
 use mcrs_minecraft_gui_scene::WHITE;
-use mcrs_minecraft_gui_screen::EscapeRule;
-use mcrs_minecraft_gui_screen::ScreenEntry;
+use mcrs_minecraft_gui_screen::{EscapeRule, ScreenEntry};
 use mcrs_minecraft_gui_session::WorldScreen;
+use mcrs_minecraft_widget_kernel::{WidgetEvent, WidgetId};
 
 const TITLE: WidgetId = WidgetId(0);
 const MESSAGE: WidgetId = WidgetId(1);
@@ -139,4 +137,31 @@ pub(crate) fn delete_world_screen(
             WidgetKind::Button,
         ),
     ])
+}
+
+pub(crate) fn follow_delete_world(
+    mut events: MessageReader<MenuEvent>,
+    screens: Query<&DeleteWorldScreen>,
+    mut deletes: MessageWriter<DeleteWorld>,
+    mut reads: MessageWriter<ReadWorldList>,
+    mut commands: Commands,
+) {
+    for event in events.read() {
+        let Ok(screen) = screens.get(event.screen) else {
+            continue;
+        };
+        match event.kind {
+            MenuEventKind::Widget(WidgetEvent::Activated { widget: DELETE, .. }) => {
+                deletes.write(DeleteWorld {
+                    folder_id: screen.folder_id.clone(),
+                });
+            }
+            MenuEventKind::Widget(WidgetEvent::Activated { widget: CANCEL, .. })
+            | MenuEventKind::CloseRequested => {
+                reads.write(ReadWorldList);
+            }
+            _ => continue,
+        }
+        commands.entity(event.screen).try_despawn();
+    }
 }

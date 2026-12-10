@@ -150,7 +150,7 @@ environment. The fixture `inventory_e17` copies the recordings to
 
 ## Fonts
 
-`dumpFont` writes `font.json` to `crates/app/mcrs_minecraft_client_gui/tests/fixtures/vanilla`. It loads
+`dumpFont` writes `font.json` to `crates/render/gui/mcrs_minecraft_font/tests/fixtures/vanilla`. It loads
 the font definitions without a window, from the jar and from the asset index. It fetches the font
 objects into `build/font-assets` and checks each SHA-1 against the index. For each font
 configuration the file lists the providers in search order and, for a set of code points, the

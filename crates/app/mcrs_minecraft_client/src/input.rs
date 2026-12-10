@@ -9,7 +9,6 @@ use mcrs_minecraft_game_mode::PlayerGameMode;
 use mcrs_minecraft_item::LAST_HOTBAR_SLOT;
 
 use mcrs_minecraft_client_camera::CursorFocus;
-use mcrs_minecraft_client_gui::menu_screens_plugin::MenuScreensPlugin;
 use mcrs_minecraft_client_options::ClientOptions;
 use mcrs_minecraft_client_player::{LocalPlayerTick, MovementInput};
 use mcrs_minecraft_client_session::Player;
@@ -17,6 +16,7 @@ use mcrs_minecraft_client_world::attack_input::AttackInput;
 use mcrs_minecraft_game_mode::Abilities;
 use mcrs_minecraft_gui_container::click_state::notches_per_unit;
 use mcrs_minecraft_gui_container::item_key_codes;
+use mcrs_minecraft_gui_in_world::PausePlugin;
 use mcrs_minecraft_gui_screen::ScreenStack;
 
 const FLY_SPEED_PER_NOTCH: f32 = 0.005;
@@ -57,7 +57,7 @@ impl Plugin for ClientInputPlugin {
     }
 
     fn finish(&self, app: &mut App) {
-        if !app.is_plugin_added::<MenuScreensPlugin>() {
+        if !app.is_plugin_added::<PausePlugin>() {
             app.add_systems(Update, release_cursor_on_escape.before(apply_mouse_look));
         }
     }

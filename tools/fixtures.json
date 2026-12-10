@@ -521,7 +521,7 @@
     "outputs": [
       {
         "file": "font.json",
-        "to": "crates/app/mcrs_minecraft_client_gui/tests/fixtures/vanilla"
+        "to": "crates/render/gui/mcrs_minecraft_font/tests/fixtures/vanilla"
       }
     ]
   },
