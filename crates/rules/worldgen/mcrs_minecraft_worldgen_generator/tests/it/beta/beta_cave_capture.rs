@@ -21,8 +21,12 @@ use mcrs_voxel::BlockStateId;
 use mcrs_voxel::ColumnPos;
 
 use super::beta_surface_capture::ColumnFixture;
+use super::beta_surface_capture::beta_id_for;
 use super::beta_surface_capture::load_corpus;
+use super::beta_surface_capture::named_state;
 use super::counting_rng::CountingRng;
+use crate::fault::Checked;
+use crate::fault::OrFault;
 use mcrs_minecraft_worldgen_corpus_fixtures::beta_surface::build_beta_biome_source;
 use mcrs_minecraft_worldgen_corpus_fixtures::support::build_beta_router;
 use mcrs_minecraft_worldgen_seed_map::extent;
@@ -32,113 +36,20 @@ use mcrs_minecraft_worldgen_terrain::{
     BetaCaveBlockIds, apply_beta_carvers, apply_beta_surface, generate_column,
 };
 
-fn modern_id_for_beta(beta_id: u8) -> BlockStateId {
-    match beta_id {
-        0 => mcrs_minecraft_registry_fixtures::corpus()
-            .default_state("minecraft:air")
-            .unwrap(),
-        1 => mcrs_minecraft_registry_fixtures::corpus()
-            .default_state("minecraft:stone")
-            .unwrap(),
-        2 => mcrs_minecraft_registry_fixtures::corpus()
-            .default_state("minecraft:grass_block")
-            .unwrap(),
-        3 => mcrs_minecraft_registry_fixtures::corpus()
-            .default_state("minecraft:dirt")
-            .unwrap(),
-        7 => mcrs_minecraft_registry_fixtures::corpus()
-            .default_state("minecraft:bedrock")
-            .unwrap(),
-        9 => mcrs_minecraft_registry_fixtures::corpus()
-            .default_state("minecraft:water")
-            .unwrap(),
-        12 => mcrs_minecraft_registry_fixtures::corpus()
-            .default_state("minecraft:sand")
-            .unwrap(),
-        13 => mcrs_minecraft_registry_fixtures::corpus()
-            .default_state("minecraft:gravel")
-            .unwrap(),
-        24 => mcrs_minecraft_registry_fixtures::corpus()
-            .default_state("minecraft:sandstone")
-            .unwrap(),
-        79 => mcrs_minecraft_registry_fixtures::corpus()
-            .default_state("minecraft:ice")
-            .unwrap(),
-        _ => mcrs_minecraft_registry_fixtures::corpus()
-            .default_state("minecraft:air")
-            .unwrap(),
-    }
-}
-
-fn beta_id_for_modern(modern: BlockStateId) -> u8 {
-    let air = mcrs_minecraft_registry_fixtures::corpus()
-        .default_state("minecraft:air")
-        .unwrap();
-    let stone = mcrs_minecraft_registry_fixtures::corpus()
-        .default_state("minecraft:stone")
-        .unwrap();
-    let grass = mcrs_minecraft_registry_fixtures::corpus()
-        .default_state("minecraft:grass_block")
-        .unwrap();
-    let dirt = mcrs_minecraft_registry_fixtures::corpus()
-        .default_state("minecraft:dirt")
-        .unwrap();
-    let bedrock = mcrs_minecraft_registry_fixtures::corpus()
-        .default_state("minecraft:bedrock")
-        .unwrap();
-    let sand = mcrs_minecraft_registry_fixtures::corpus()
-        .default_state("minecraft:sand")
-        .unwrap();
-    let gravel = mcrs_minecraft_registry_fixtures::corpus()
-        .default_state("minecraft:gravel")
-        .unwrap();
-    let sandstone = mcrs_minecraft_registry_fixtures::corpus()
-        .default_state("minecraft:sandstone")
-        .unwrap();
-    let water = mcrs_minecraft_registry_fixtures::corpus()
-        .default_state("minecraft:water")
-        .unwrap();
-    let lava = mcrs_minecraft_registry_fixtures::corpus()
-        .default_state("minecraft:lava")
-        .unwrap();
-    let ice = mcrs_minecraft_registry_fixtures::corpus()
-        .default_state("minecraft:ice")
-        .unwrap();
-
-    if modern == air {
-        return 0;
-    }
-    if modern == stone {
-        return 1;
-    }
-    if modern == grass {
-        return 2;
-    }
-    if modern == dirt {
-        return 3;
-    }
-    if modern == bedrock {
-        return 7;
-    }
-    if modern == water {
-        return 9;
-    }
-    if modern == lava {
-        return 10;
-    }
-    if modern == sand {
-        return 12;
-    }
-    if modern == gravel {
-        return 13;
-    }
-    if modern == sandstone {
-        return 24;
-    }
-    if modern == ice {
-        return 79;
-    }
-    0
+fn modern_id_for_beta(beta_id: u8) -> Checked<BlockStateId> {
+    let name = match beta_id {
+        1 => "minecraft:stone",
+        2 => "minecraft:grass_block",
+        3 => "minecraft:dirt",
+        7 => "minecraft:bedrock",
+        9 => "minecraft:water",
+        12 => "minecraft:sand",
+        13 => "minecraft:gravel",
+        24 => "minecraft:sandstone",
+        79 => "minecraft:ice",
+        _ => "minecraft:air",
+    };
+    named_state(name)
 }
 
 fn window_of(
@@ -238,29 +149,29 @@ mod exhaustive {
     }
 
     impl BetaPipeline {
-        fn new() -> Self {
-            let (biome_source, _) = build_beta_biome_source().unwrap();
-            Self {
-                terrain: build_beta_router().unwrap(),
+        fn new() -> Checked<Self> {
+            let (biome_source, _) = build_beta_biome_source()?;
+            Ok(Self {
+                terrain: build_beta_router()?,
                 table: mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::beta_carver_table(
                     &biome_source,
                 ),
                 biome_source,
                 y_sections: (0..8).collect(),
-            }
+            })
         }
 
         fn carved_column(
             &self,
             chunk_x: i32,
             chunk_z: i32,
-        ) -> Vec<Option<(BlockPalette, BiomePalette)>> {
+        ) -> Checked<Vec<Option<(BlockPalette, BiomePalette)>>> {
             let mut sections = generate_column(
                 chunk_x,
                 chunk_z,
                 &self.y_sections,
                 &self.terrain,
-                &ColumnBiomes::new(Some(&self.biome_source), None, None).unwrap(),
+                &ColumnBiomes::new(Some(&self.biome_source), None, None)?,
                 &mut ColumnCaches::default(),
             );
             let mut rng = mcrs_minecraft_worldgen_terrain::beta_surface_rng(chunk_x, chunk_z);
@@ -285,7 +196,7 @@ mod exhaustive {
                 &self.table,
             );
             column.write_back(&mut sections);
-            sections
+            Ok(sections)
         }
     }
 
@@ -297,7 +208,7 @@ mod exhaustive {
         fix_col: &ColumnFixture,
         local_x: i32,
         local_z: i32,
-    ) {
+    ) -> Checked {
         for (si, &sy) in y_sections.iter().enumerate() {
             let base_y = sy * 16;
             let Some(Some((palette, _))) = sections.get_mut(si) else {
@@ -306,14 +217,18 @@ mod exhaustive {
             for local_y in 0..16i32 {
                 let world_y = base_y + local_y;
                 if world_y < 128 {
-                    let beta_id = fix_col.pre_cave[world_y as usize];
+                    let beta_id = *fix_col
+                        .pre_cave
+                        .get(world_y as usize)
+                        .or_fault(format!("fixture column has no Y {world_y}"))?;
                     palette.set(
                         LocalPos::from(BlockPos::new(local_x, local_y, local_z)),
-                        modern_id_for_beta(beta_id).number().into(),
+                        modern_id_for_beta(beta_id)?.number().into(),
                     );
                 }
             }
         }
+        Ok(())
     }
 
     fn post_cave_mismatches(
@@ -322,7 +237,7 @@ mod exhaustive {
         fix_col: &ColumnFixture,
         local_x: i32,
         local_z: i32,
-    ) -> ColumnMismatches {
+    ) -> Checked<ColumnMismatches> {
         let mut col_mismatches = ColumnMismatches::new();
         for (si, &sy) in y_sections.iter().enumerate() {
             let Some(Some((palette, _))) = sections.get(si) else {
@@ -334,21 +249,25 @@ mod exhaustive {
                 if world_y < 128 {
                     let state =
                         palette.get(LocalPos::from(BlockPos::new(local_x, local_y, local_z)));
-                    let got = beta_id_for_modern(
-                        mcrs_minecraft_registry_fixtures::corpus_state_of(state).unwrap(),
-                    );
-                    let want = fix_col.post_cave[world_y as usize];
+                    let got = beta_id_for(
+                        mcrs_minecraft_registry_fixtures::corpus_state_of(state)
+                            .or_fault("section holds a voxel outside the corpus")?,
+                    )?;
+                    let want = *fix_col
+                        .post_cave
+                        .get(world_y as usize)
+                        .or_fault(format!("fixture column has no Y {world_y}"))?;
                     if got != want {
                         col_mismatches.push((world_y, got, want));
                     }
                 }
             }
         }
-        col_mismatches
+        Ok(col_mismatches)
     }
 
     #[test]
-    fn beta_cave_parity_gate() {
+    fn beta_cave_parity_gate() -> Checked {
         let corpus = load_corpus();
         let router = build_beta_router().unwrap();
         let (source, _) = build_beta_biome_source().unwrap();
@@ -378,7 +297,7 @@ mod exhaustive {
 
             for fix_col in fixture_cols {
                 let (local_x, local_z) = (fix_col.wx - block_x, fix_col.wz - block_z);
-                write_pre_cave(&mut sections, &y_sections, fix_col, local_x, local_z);
+                write_pre_cave(&mut sections, &y_sections, fix_col, local_x, local_z)?;
             }
 
             let mut column = ColumnBlocks::from_sections(&sections, &y_sections);
@@ -391,7 +310,7 @@ mod exhaustive {
                 let local_z = fix_col.wz - block_z;
 
                 let col_mismatches =
-                    post_cave_mismatches(&sections, &y_sections, fix_col, local_x, local_z);
+                    post_cave_mismatches(&sections, &y_sections, fix_col, local_x, local_z)?;
                 if !col_mismatches.is_empty() {
                     mismatches.push((fix_col.wx, fix_col.wz, col_mismatches));
                 }
@@ -434,6 +353,7 @@ mod exhaustive {
             mismatches.len(),
             total_columns
         );
+        Ok(())
     }
 
     #[test]
@@ -465,8 +385,7 @@ mod exhaustive {
         local_x: i32,
         local_z: i32,
     ) -> i32 {
-        for si in (0..y_sections.len()).rev() {
-            let sy = y_sections[si];
+        for (si, &sy) in y_sections.iter().enumerate().rev() {
             let Some(Some((blocks, _))) = sections.get(si) else {
                 continue;
             };
@@ -531,11 +450,11 @@ mod exhaustive {
     }
 
     #[test]
-    fn generate_column_beta_has_caves() {
-        let pipeline = BetaPipeline::new();
+    fn generate_column_beta_has_caves() -> Checked {
+        let pipeline = BetaPipeline::new()?;
         let y_sections = &pipeline.y_sections;
         let ids = BetaCaveBlockIds::resolve(mcrs_minecraft_registry_fixtures::corpus());
-        let sections = pipeline.carved_column(0, 0);
+        let sections = pipeline.carved_column(0, 0)?;
 
         let air = ids.air;
         let lava = ids.lava;
@@ -561,11 +480,12 @@ mod exhaustive {
             found_lava_below_10,
             "chunk (0,0) at seed 12345 must contain lava at/below Y 10 from cave carving"
         );
+        Ok(())
     }
 
     #[test]
-    fn beta_real_pipeline_has_cave_air_below_y32() {
-        let pipeline = BetaPipeline::new();
+    fn beta_real_pipeline_has_cave_air_below_y32() -> Checked {
+        let pipeline = BetaPipeline::new()?;
         let y_sections = &pipeline.y_sections;
         let air = BetaCaveBlockIds::resolve(mcrs_minecraft_registry_fixtures::corpus()).air;
 
@@ -574,7 +494,7 @@ mod exhaustive {
 
         for chunk_x in 0..8i32 {
             for chunk_z in 0..8i32 {
-                let sections = pipeline.carved_column(chunk_x, chunk_z);
+                let sections = pipeline.carved_column(chunk_x, chunk_z)?;
 
                 let mut air_below_32 = 0usize;
                 for (si, &sy) in y_sections.iter().enumerate() {
@@ -603,5 +523,6 @@ mod exhaustive {
             chunks_with_air >= 1,
             "real Beta generation pipeline must produce at least 1 chunk with air below Y 32"
         );
+        Ok(())
     }
 }

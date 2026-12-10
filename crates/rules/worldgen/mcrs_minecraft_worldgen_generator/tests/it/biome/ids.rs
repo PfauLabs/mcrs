@@ -6,20 +6,23 @@ use mcrs_minecraft_resource::Registered;
 use mcrs_minecraft_worldgen_terrain::FillIds;
 use mcrs_minecraft_worldgen_terrain::SurfaceIds;
 
-fn biomes_without(skipped: &str) -> Registries {
-    let biomes = corpus_biomes().unwrap();
+use crate::fault::Checked;
+use crate::fault::OrFault;
+
+fn biomes_without(skipped: &str) -> Checked<Registries> {
+    let biomes = corpus_biomes().or_fault("the corpus biomes")?;
     let names = biomes
         .iter()
         .map(|(_, name, _)| name)
         .filter(|name| name.as_str() != skipped)
         .cloned()
         .collect();
-    registries_declaring(vec![Declaration::fixed(
+    Ok(registries_declaring(vec![Declaration::fixed(
         mcrs_minecraft_worldgen_key::registry_keys::BIOME
             .location()
             .into(),
         names,
-    )])
+    )]))
 }
 
 #[test]
@@ -38,14 +41,15 @@ fn the_corpus_holds_every_name_the_generator_resolves() {
 }
 
 #[test]
-fn a_biome_the_surface_names_and_the_registry_lacks_is_the_only_line_reported() {
-    let registries = biomes_without("minecraft:eroded_badlands");
+fn a_biome_the_surface_names_and_the_registry_lacks_is_the_only_line_reported() -> Checked {
+    let registries = biomes_without("minecraft:eroded_badlands")?;
     let mut diagnostics = Diagnostics::default();
     assert!(SurfaceIds::resolve(&registries, &mut diagnostics).is_none());
     let text = diagnostics.to_string();
     assert_eq!(text.lines().count(), 1, "{text}");
     assert!(text.contains("minecraft:worldgen/biome"), "{text}");
     assert!(text.contains("minecraft:eroded_badlands"), "{text}");
+    Ok(())
 }
 
 #[test]

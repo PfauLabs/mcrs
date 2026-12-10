@@ -17,6 +17,9 @@ use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_voxel::{BlockPos, ColumnPos};
 
 use glam::IVec3;
+
+use crate::fault::Checked;
+use crate::fault::OrFault;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
 use mcrs_minecraft_worldgen_corpus_fixtures::support::build_settings_router;
 use mcrs_minecraft_worldgen_density_function::{
@@ -90,7 +93,7 @@ fn a_column_carries_its_cave_biome_under_its_surface_biome(
     router: &mcrs_minecraft_worldgen_density_router::NoiseRouter,
     table: &MultiNoiseBiomeTable,
     ids: &HashMap<String, u8>,
-) {
+) -> Checked {
     let sections = y_sections();
 
     let palettes = multi_noise_palettes(
@@ -103,8 +106,8 @@ fn a_column_carries_its_cave_biome_under_its_surface_biome(
         &mut FiddleCache::default(),
     );
     let grid = multi_noise_grid(router, table, None, 0, 0, &sections)
-        .expect("the multi-noise path builds a grid");
-    let first = sections[0];
+        .or_fault("the multi-noise path builds a grid")?;
+    let first = *sections.first().or_fault("the column has sections")?;
     let column: Vec<u8> = sections
         .iter()
         .map(|&section_y| grid.get(1, (section_y - first) * 4, 1))
@@ -117,22 +120,21 @@ fn a_column_carries_its_cave_biome_under_its_surface_biome(
         });
     }
 
-    let name_of = |biome: &str| *ids.get(biome).expect("the preset names it");
+    let name_of = |biome: &str| ids.get(biome).copied().or_fault("the preset names it");
+    let forest = name_of("minecraft:forest")?;
+    let dripstone_caves = name_of("minecraft:dripstone_caves")?;
     assert_eq!(
         distinct,
-        [
-            name_of("minecraft:forest"),
-            name_of("minecraft:dripstone_caves")
-        ]
-        .into_iter()
-        .collect::<std::collections::BTreeSet<u8>>(),
+        [forest, dripstone_caves]
+            .into_iter()
+            .collect::<std::collections::BTreeSet<u8>>(),
         "the column should hold a surface biome over a cave biome"
     );
     assert!(
-        stored.contains(&name_of("minecraft:forest"))
-            && stored.contains(&name_of("minecraft:dripstone_caves")),
+        stored.contains(&forest) && stored.contains(&dripstone_caves),
         "the stored column should hold both: {stored:?}"
     );
+    Ok(())
 }
 
 #[test]
@@ -293,7 +295,7 @@ fn a_parameter_list_the_loader_does_not_hold_is_not_resolved() {
 }
 
 #[test]
-fn the_grid_rings_the_column_by_one_quart_cell() {
+fn the_grid_rings_the_column_by_one_quart_cell() -> Checked {
     let router = build_settings_router("overworld", 2).unwrap().router;
     let ids = preset_ids();
     let table = MultiNoiseBiomeTable::of_preset(
@@ -301,7 +303,7 @@ fn the_grid_rings_the_column_by_one_quart_cell() {
         biomes_of(&registry_numbered_as(&ids).unwrap()).unwrap(),
     )
     .expect("the overworld preset resolves");
-    a_column_carries_its_cave_biome_under_its_surface_biome(&router, &table, &ids);
+    a_column_carries_its_cave_biome_under_its_surface_biome(&router, &table, &ids)?;
     let sections = y_sections();
     let (chunk_x, chunk_z) = (26, 90);
     let first = sections[0];
@@ -377,6 +379,7 @@ fn the_grid_rings_the_column_by_one_quart_cell() {
             "grid cell {gx},{gy},{gz}"
         );
     }
+    Ok(())
 }
 
 fn column_quarts_sampled_alone(
@@ -384,11 +387,15 @@ fn column_quarts_sampled_alone(
     table: &MultiNoiseBiomeTable,
     col: ColumnPos,
     sections: &[i32],
-) -> (SampleGrid, Vec<u8>) {
-    let height = (sections[sections.len() - 1] - sections[0] + 1) * 4;
+) -> Checked<(SampleGrid, Vec<u8>)> {
+    let (&first, &last) = sections
+        .first()
+        .zip(sections.last())
+        .or_fault("the column has sections")?;
+    let height = (last - first + 1) * 4;
     let volume = SampleGrid::new(
         IVec3::new(6, height, 6),
-        IVec3::new(col.x * 16 - 4, sections[0] * 16, col.z * 16 - 4),
+        IVec3::new(col.x * 16 - 4, first * 16, col.z * 16 - 4),
         IVec3::splat(4),
     );
     let roots = [TEMPERATURE, VEGETATION, CONTINENTS, EROSION, DEPTH, RIDGES];
@@ -396,18 +403,26 @@ fn column_quarts_sampled_alone(
     let mut values = vec![0.0f32; roots.len() * points];
     router.fill_roots(&mut Workspace::new(), &volume, &roots, &mut values);
     let mut cursor = table.cursor();
-    let ids = (0..points)
+    let ids: Checked<Vec<u8>> = (0..points)
         .map(|at| {
-            let root = |k: usize| values[k * points + at];
-            let target = TargetPoint::new(root(0), root(1), root(2), root(3), root(4), root(5));
-            *cursor.find_value(target).unwrap()
+            let root = |k: usize| {
+                values
+                    .get(k * points + at)
+                    .copied()
+                    .or_fault("the root values hold the point")
+            };
+            let target =
+                TargetPoint::new(root(0)?, root(1)?, root(2)?, root(3)?, root(4)?, root(5)?);
+            Ok(*cursor
+                .find_value(target)
+                .or_fault("the table holds a biome for the target")?)
         })
         .collect();
-    (volume, ids)
+    Ok((volume, ids?))
 }
 
 #[test]
-fn a_fill_group_lends_each_column_the_quarts_it_samples_alone() {
+fn a_fill_group_lends_each_column_the_quarts_it_samples_alone() -> Checked {
     let ids = preset_ids();
     let table = MultiNoiseBiomeTable::of_preset(
         Preset::Overworld,
@@ -431,7 +446,7 @@ fn a_fill_group_lends_each_column_the_quarts_it_samples_alone() {
                 ClimateBox::sample(&router, &table, group.iter().copied(), &sections).unwrap();
             for &col in group {
                 let grid = BiomeGrid::from_window(climate.window(col).unwrap());
-                let (volume, ids) = column_quarts_sampled_alone(&router, &table, col, &sections);
+                let (volume, ids) = column_quarts_sampled_alone(&router, &table, col, &sections)?;
                 assert_eq!(grid.volume, volume, "seed {seed} column {col:?}");
                 assert!(
                     grid.ids == ids,
@@ -440,6 +455,7 @@ fn a_fill_group_lends_each_column_the_quarts_it_samples_alone() {
             }
         }
     }
+    Ok(())
 }
 
 #[test]

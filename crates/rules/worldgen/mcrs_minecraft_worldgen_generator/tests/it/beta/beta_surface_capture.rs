@@ -12,6 +12,9 @@ use mcrs_voxel::BlockStateId;
 
 use mcrs_minecraft_worldgen_density::program::Workspace;
 
+use crate::fault::Checked;
+use crate::fault::Fault;
+use crate::fault::OrFault;
 use mcrs_minecraft_worldgen_corpus_fixtures::beta_surface::build_beta_biome_source;
 use mcrs_minecraft_worldgen_corpus_fixtures::support::build_beta_router;
 use mcrs_minecraft_worldgen_staging::ColumnBlocks;
@@ -50,77 +53,33 @@ pub(crate) fn load_corpus() -> BetaSurfaceCorpus {
         .expect("valid corpus JSON")
 }
 
-fn beta_id_for(modern: BlockStateId) -> u8 {
-    let air = mcrs_minecraft_registry_fixtures::corpus()
-        .default_state("minecraft:air")
-        .unwrap();
-    let stone = mcrs_minecraft_registry_fixtures::corpus()
-        .default_state("minecraft:stone")
-        .unwrap();
-    let grass = mcrs_minecraft_registry_fixtures::corpus()
-        .default_state("minecraft:grass_block")
-        .unwrap();
-    let dirt = mcrs_minecraft_registry_fixtures::corpus()
-        .default_state("minecraft:dirt")
-        .unwrap();
-    let bedrock = mcrs_minecraft_registry_fixtures::corpus()
-        .default_state("minecraft:bedrock")
-        .unwrap();
-    let sand = mcrs_minecraft_registry_fixtures::corpus()
-        .default_state("minecraft:sand")
-        .unwrap();
-    let sandstone = mcrs_minecraft_registry_fixtures::corpus()
-        .default_state("minecraft:sandstone")
-        .unwrap();
-    let gravel = mcrs_minecraft_registry_fixtures::corpus()
-        .default_state("minecraft:gravel")
-        .unwrap();
+pub(crate) fn named_state(name: &str) -> Checked<BlockStateId> {
+    mcrs_minecraft_registry_fixtures::corpus()
+        .default_state(name)
+        .or_fault(format!("corpus block {name}"))
+}
 
-    let water_source = mcrs_minecraft_registry_fixtures::corpus()
-        .default_state("minecraft:water")
-        .unwrap();
-    let lava_source = mcrs_minecraft_registry_fixtures::corpus()
-        .default_state("minecraft:lava")
-        .unwrap();
+pub(crate) const BETA_BLOCKS: [(&str, u8); 11] = [
+    ("minecraft:air", 0),
+    ("minecraft:stone", 1),
+    ("minecraft:grass_block", 2),
+    ("minecraft:dirt", 3),
+    ("minecraft:bedrock", 7),
+    ("minecraft:water", 9),
+    ("minecraft:lava", 10),
+    ("minecraft:sand", 12),
+    ("minecraft:gravel", 13),
+    ("minecraft:sandstone", 24),
+    ("minecraft:ice", 79),
+];
 
-    if modern == air {
-        return 0;
+pub(crate) fn beta_id_for(modern: BlockStateId) -> Checked<u8> {
+    for (name, beta_id) in BETA_BLOCKS {
+        if modern == named_state(name)? {
+            return Ok(beta_id);
+        }
     }
-    if modern == stone {
-        return 1;
-    }
-    if modern == grass {
-        return 2;
-    }
-    if modern == dirt {
-        return 3;
-    }
-    if modern == bedrock {
-        return 7;
-    }
-    if modern == water_source {
-        return 9;
-    }
-    if modern == lava_source {
-        return 10;
-    }
-    if modern == sand {
-        return 12;
-    }
-    if modern == gravel {
-        return 13;
-    }
-    if modern == sandstone {
-        return 24;
-    }
-    let ice = mcrs_minecraft_registry_fixtures::corpus()
-        .default_state("minecraft:ice")
-        .unwrap();
-    if modern == ice {
-        return 79;
-    }
-
-    0
+    Ok(0)
 }
 
 fn beta_land_biome_to_back2beta_id(b: BetaLandBiome) -> u8 {
@@ -170,22 +129,33 @@ impl std::fmt::Display for MismatchBand {
     }
 }
 
+fn mismatch_at(
+    generated_col: &[BlockStateId; 128],
+    pre_cave: &[u8],
+    y: i32,
+) -> Checked<Option<(i32, u8, u8)>> {
+    let generated = generated_col
+        .get(y as usize)
+        .or_fault(format!("generated column has no Y {y}"))?;
+    let gen_id = beta_id_for(*generated)?;
+    let fix_id = *pre_cave
+        .get(y as usize)
+        .or_fault(format!("fixture column has no Y {y}"))?;
+    Ok((gen_id != fix_id).then_some((y, gen_id, fix_id)))
+}
+
 fn column_matches(
     generated_col: &[BlockStateId; 128],
     fixture: &ColumnFixture,
     router: &mcrs_minecraft_worldgen_density_router::NoiseRouter,
     table: &[[BetaLandBiome; 64]; 64],
-) -> ColumnMatchResult {
+) -> Checked<ColumnMatchResult> {
     let pre_cave = &fixture.pre_cave;
 
+    let air = named_state("minecraft:air")?;
     let surface_y: i32 = (0..128i32)
         .rev()
-        .find(|&y| {
-            generated_col[y as usize]
-                != mcrs_minecraft_registry_fixtures::corpus()
-                    .default_state("minecraft:air")
-                    .unwrap()
-        })
+        .find(|&y| generated_col.get(y as usize) != Some(&air))
         .unwrap_or(0);
 
     let surface_lo = (surface_y - SURFACE_BAND_HALF).max(0);
@@ -197,9 +167,7 @@ fn column_matches(
     let mut block_mismatches: Vec<(i32, u8, u8, MismatchBand)> = Vec::new();
 
     for y in surface_lo..=surface_hi {
-        let gen_id = beta_id_for(generated_col[y as usize]);
-        let fix_id = pre_cave[y as usize];
-        if gen_id != fix_id {
+        if let Some((y, gen_id, fix_id)) = mismatch_at(generated_col, pre_cave, y)? {
             block_mismatches.push((y, gen_id, fix_id, MismatchBand::Surface));
         }
     }
@@ -209,18 +177,14 @@ fn column_matches(
             if y >= surface_lo && y <= surface_hi {
                 continue;
             }
-            let gen_id = beta_id_for(generated_col[y as usize]);
-            let fix_id = pre_cave[y as usize];
-            if gen_id != fix_id {
+            if let Some((y, gen_id, fix_id)) = mismatch_at(generated_col, pre_cave, y)? {
                 block_mismatches.push((y, gen_id, fix_id, MismatchBand::Surface));
             }
         }
     }
 
     for y in 0i32..=4 {
-        let gen_id = beta_id_for(generated_col[y as usize]);
-        let fix_id = pre_cave[y as usize];
-        if gen_id != fix_id {
+        if let Some((y, gen_id, fix_id)) = mismatch_at(generated_col, pre_cave, y)? {
             block_mismatches.push((y, gen_id, fix_id, MismatchBand::Bedrock));
         }
     }
@@ -235,7 +199,7 @@ fn column_matches(
         None
     };
 
-    if block_mismatches.is_empty() && biome_mismatch.is_none() {
+    Ok(if block_mismatches.is_empty() && biome_mismatch.is_none() {
         ColumnMatchResult::Match
     } else {
         ColumnMatchResult::Mismatch(ColumnMismatch {
@@ -244,7 +208,7 @@ fn column_matches(
             block_mismatches,
             biome_mismatch,
         })
-    }
+    })
 }
 
 mod exhaustive {
@@ -255,7 +219,7 @@ mod exhaustive {
         y_sections: &[i32],
         local_x: i32,
         local_z: i32,
-    ) -> [BlockStateId; 128] {
+    ) -> Checked<[BlockStateId; 128]> {
         let mut generated = [BlockStateId::AIR; 128];
         for (si, sy) in y_sections.iter().enumerate() {
             let Some(Some((blocks, _))) = sections.get(si) else {
@@ -265,15 +229,17 @@ mod exhaustive {
             for local_y in 0..16i32 {
                 let world_y = base_y + local_y;
                 if world_y < 128 {
-                    generated[world_y as usize] =
-                        mcrs_minecraft_registry_fixtures::corpus_state_of(
-                            blocks.get(LocalPos::from(BlockPos::new(local_x, local_y, local_z))),
-                        )
-                        .unwrap();
+                    let slot = generated
+                        .get_mut(world_y as usize)
+                        .or_fault(format!("generated column has no Y {world_y}"))?;
+                    *slot = mcrs_minecraft_registry_fixtures::corpus_state_of(
+                        blocks.get(LocalPos::from(BlockPos::new(local_x, local_y, local_z))),
+                    )
+                    .or_fault("section holds a voxel outside the corpus")?;
                 }
             }
         }
-        generated
+        Ok(generated)
     }
 
     fn worst_offenders(all_mismatches: &[ColumnMismatch]) -> Vec<String> {
@@ -304,7 +270,7 @@ mod exhaustive {
             .collect()
     }
 
-    fn report_failure(all_mismatches: &[ColumnMismatch], total_columns: u64) {
+    fn failure_report(all_mismatches: &[ColumnMismatch], total_columns: u64) -> Fault {
         let mismatched = all_mismatches.len() as u64;
         let bedrock_count = all_mismatches
             .iter()
@@ -350,7 +316,7 @@ mod exhaustive {
             )
         };
 
-        panic!(
+        Fault::new(format!(
             "\n\
          ╔══════════════════════════════════════════════════════════════╗\n\
          ║          BETA SURFACE PARITY GATE FAILED                    ║\n\
@@ -380,11 +346,11 @@ mod exhaustive {
             biome_count,
             cause_note,
             worst.join("\n"),
-        );
+        ))
     }
 
     #[test]
-    fn beta_surface_parity_gate() {
+    fn beta_surface_parity_gate() -> Checked {
         let corpus = load_corpus();
         let terrain = build_beta_router().unwrap();
         let (biome_source, _) = build_beta_biome_source().unwrap();
@@ -434,9 +400,9 @@ mod exhaustive {
                 let local_x = fix_col.wx - block_x;
                 let local_z = fix_col.wz - block_z;
 
-                let generated = generated_column(&sections, &y_sections, local_x, local_z);
+                let generated = generated_column(&sections, &y_sections, local_x, local_z)?;
 
-                match column_matches(&generated, fix_col, &terrain.router, &biome_table) {
+                match column_matches(&generated, fix_col, &terrain.router, &biome_table)? {
                     ColumnMatchResult::Match => {}
                     ColumnMatchResult::Mismatch(m) => all_mismatches.push(m),
                 }
@@ -446,13 +412,14 @@ mod exhaustive {
         let mismatched = all_mismatches.len() as u64;
 
         if mismatched * 1280 > total_columns {
-            report_failure(&all_mismatches, total_columns);
+            return Err(failure_report(&all_mismatches, total_columns));
         }
 
         assert!(
             mismatched * 1280 <= total_columns,
             "parity gate: {mismatched} mismatches / {total_columns} columns exceeds 1-per-1280 threshold"
         );
+        Ok(())
     }
 
     #[test]

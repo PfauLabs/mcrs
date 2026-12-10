@@ -1,3 +1,6 @@
+use crate::fault::Checked;
+use crate::fault::Fault;
+use crate::fault::OrFault;
 use mcrs_minecraft_worldgen_generator_fixtures::corpus_ores::ore_program;
 use mcrs_minecraft_worldgen_generator_fixtures::corpus_ores::ore_tables;
 use mcrs_voxel::BlockPos;
@@ -62,15 +65,39 @@ impl Terrain {
     }
 }
 
-fn state(name: &str) -> VoxelId {
-    VoxelId::from(blocks().0.default_state(name).unwrap().number())
+const FILLERS: [&str; 3] = [
+    "minecraft:deepslate",
+    "minecraft:stone",
+    "minecraft:netherrack",
+];
+
+fn fillers() -> Checked<BTreeMap<&'static str, VoxelId>> {
+    FILLERS
+        .into_iter()
+        .map(|name| {
+            let state = blocks()
+                .0
+                .default_state(name)
+                .or_fault(format!("corpus block {name}"))?;
+            Ok((name, VoxelId::from(state.number())))
+        })
+        .collect()
 }
 
-fn snapshot(col: ColumnPos, y_sections: &Arc<[i32]>, terrain: Terrain) -> FilledSnapshot {
+fn snapshot(
+    col: ColumnPos,
+    y_sections: &Arc<[i32]>,
+    terrain: Terrain,
+    fillers: &BTreeMap<&str, VoxelId>,
+) -> FilledSnapshot {
     flat_snapshot(
         col,
         y_sections,
-        |section_y| terrain.section(section_y).map(state),
+        |section_y| {
+            terrain
+                .section(section_y)
+                .and_then(|name| fillers.get(name).copied())
+        },
         Some(terrain.top()),
     )
 }
@@ -82,9 +109,15 @@ fn veins_of(
     y_sections: &Arc<[i32]>,
     col: ColumnPos,
     terrain: Terrain,
-) -> (BTreeMap<String, usize>, usize) {
+) -> Checked<(BTreeMap<String, usize>, usize)> {
+    let fillers = fillers()?;
     let snapshots: RegionSnapshots = std::array::from_fn(|slot| {
-        Arc::new(snapshot(region_column(col, slot), y_sections, terrain))
+        Arc::new(snapshot(
+            region_column(col, slot),
+            y_sections,
+            terrain,
+            &fillers,
+        ))
     });
     let mut column = ColumnBlocks::from_sections(&snapshots[4].sections, y_sections);
     let mut cubes = mcrs_minecraft_worldgen_staging::RingCubes::default();
@@ -98,28 +131,11 @@ fn veins_of(
         &mut cubes,
     );
 
-    let origin = BlockPos::new(
-        col.x * 16,
-        ctx.terrain
-            .terrain
-            .as_deref()
-            .expect("a noise context")
-            .router
-            .noise
-            .min_y,
-        col.z * 16,
-    );
-    let seed = decoration_seed(
-        ctx.terrain
-            .terrain
-            .as_deref()
-            .expect("a noise context")
-            .router
-            .world_seed as i64,
-        origin.x,
-        origin.z,
-    );
+    let noise = ctx.terrain.terrain.as_deref().or_fault("a noise context")?;
+    let origin = BlockPos::new(col.x * 16, noise.router.noise.min_y, col.z * 16);
+    let seed = decoration_seed(noise.router.world_seed as i64, origin.x, origin.z);
     let mut counts: BTreeMap<String, usize> = BTreeMap::new();
+    let mut unnamed: Option<usize> = None;
     let mut scratch = PlacerScratch::default();
     let mut ore_scratch = OreScratch::default();
     decorate(
@@ -137,7 +153,10 @@ fn veins_of(
             };
             let placed = place_modern_ore(ore, region, rng, at, &mut ore_scratch);
             if placed {
-                *counts.entry(named[index].clone()).or_default() += 1;
+                match named.get(index) {
+                    Some(feature) => *counts.entry(feature.clone()).or_default() += 1,
+                    None => unnamed = Some(index),
+                }
             }
             placed
         },
@@ -148,7 +167,10 @@ fn veins_of(
         .iter()
         .map(|(_, delta)| delta.writes.len())
         .sum();
-    (counts, written)
+    if let Some(index) = unnamed {
+        return Err(Fault::new(format!("feature {index} has no name")));
+    }
+    Ok((counts, written))
 }
 
 const UNITS: [ColumnPos; 9] = [
@@ -164,7 +186,7 @@ const UNITS: [ColumnPos; 9] = [
 ];
 
 #[test]
-fn the_corpus_ore_counts_stay_in_the_band_the_first_run_set() {
+fn the_corpus_ore_counts_stay_in_the_band_the_first_run_set() -> Checked {
     let (tables, named) = ore_tables();
     let program = Arc::new(ore_program(&tables));
     assert_eq!(
@@ -182,7 +204,7 @@ fn the_corpus_ore_counts_stay_in_the_band_the_first_run_set() {
         let mut bands: BTreeMap<String, (usize, usize)> = BTreeMap::new();
         let mut blocks_band = (usize::MAX, 0usize);
         for col in UNITS {
-            let (counts, written) = veins_of(&program, &named, &ctx, &y_sections, col, terrain);
+            let (counts, written) = veins_of(&program, &named, &ctx, &y_sections, col, terrain)?;
             for feature in &named {
                 let veins = counts.get(feature).copied().unwrap_or(0);
                 let band = bands.entry(feature.clone()).or_insert((usize::MAX, 0));
@@ -207,6 +229,7 @@ fn the_corpus_ore_counts_stay_in_the_band_the_first_run_set() {
         "the ore counts left the band the first run set — a regression guard, \
          not a parity claim: re-record only with the reason for the move"
     );
+    Ok(())
 }
 
 const RECORDED: &str = include_str!("../fixtures/corpus_ore_bands.txt");

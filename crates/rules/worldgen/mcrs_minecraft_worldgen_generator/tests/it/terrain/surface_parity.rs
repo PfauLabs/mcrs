@@ -5,6 +5,8 @@ use std::collections::BTreeMap;
 
 use mcrs_minecraft_chunk::VoxelId;
 
+use crate::fault::Checked;
+use crate::fault::OrFault;
 use crate::surface::biome_ids;
 use crate::surface::surfaced_column;
 use mcrs_minecraft_registry_fixtures::corpus;
@@ -35,12 +37,12 @@ pub(crate) struct Dump {
 }
 
 impl Dump {
-    fn at(&self, x: i32, y: i32, z: i32) -> &str {
+    fn at(&self, x: i32, y: i32, z: i32) -> Option<&str> {
         let index = ((z * 16 + x) * self.height + (y - self.min_y)) as usize;
-        self.palette[self.cells[index] as usize]
+        self.palette
+            .get(*self.cells.get(index)? as usize)?
             .split('[')
             .next()
-            .unwrap()
     }
 }
 
@@ -72,15 +74,11 @@ pub(crate) fn read_dump(name: &str) -> Dump {
     }
 }
 
-fn name_of(state: VoxelId) -> &'static str {
-    corpus()
-        .owner(corpus_state_of(state).unwrap())
-        .unwrap()
-        .identifier
-        .as_str()
+fn name_of(state: VoxelId) -> Option<&'static str> {
+    Some(corpus().owner(corpus_state_of(state)?)?.identifier.as_str())
 }
 
-fn assert_surfaced_columns_match_the_vanilla_chunks(dumps: &[&str]) {
+fn assert_surfaced_columns_match_the_vanilla_chunks(dumps: &[&str]) -> Checked {
     let ids = biome_ids();
     let mut differ: BTreeMap<(String, &str), usize> = BTreeMap::new();
     let mut first: Option<String> = None;
@@ -103,12 +101,15 @@ fn assert_surfaced_columns_match_the_vanilla_chunks(dumps: &[&str]) {
         for z in 0..16 {
             for x in 0..16 {
                 for y in dump.min_y..dump.min_y + dump.height {
-                    let want = dump.at(x, y, z);
+                    let want = dump
+                        .at(x, y, z)
+                        .or_fault(format!("{name} holds no cell {x},{y},{z}"))?;
                     let got = name_of(
                         surfaced
                             .get(x, y, z)
-                            .expect("the column carries every section"),
-                    );
+                            .or_fault("the column carries every section")?,
+                    )
+                    .or_fault("the surfaced block is in the corpus")?;
                     checked += 1;
                     if got == want {
                         continue;
@@ -132,19 +133,20 @@ fn assert_surfaced_columns_match_the_vanilla_chunks(dumps: &[&str]) {
         "{} of {checked} blocks differ from vanilla: {differ:?}\nfirst {first:?}",
         differ.values().sum::<usize>()
     );
+    Ok(())
 }
 
 #[test]
-fn a_surfaced_column_matches_the_vanilla_chunk() {
-    assert_surfaced_columns_match_the_vanilla_chunks(&["surface_s2_c3_-7.bin"]);
+fn a_surfaced_column_matches_the_vanilla_chunk() -> Checked {
+    assert_surfaced_columns_match_the_vanilla_chunks(&["surface_s2_c3_-7.bin"])
 }
 
 mod exhaustive {
     use super::*;
 
     #[test]
-    fn every_surfaced_column_matches_the_vanilla_chunk() {
-        assert_surfaced_columns_match_the_vanilla_chunks(&DUMPS);
+    fn every_surfaced_column_matches_the_vanilla_chunk() -> Checked {
+        assert_surfaced_columns_match_the_vanilla_chunks(&DUMPS)
     }
 
     #[test]
@@ -161,7 +163,9 @@ mod exhaustive {
                 .map(|(x, z)| {
                     (dump.min_y..dump.min_y + dump.height)
                         .rev()
-                        .find(|&y| dump.at(x, y, z) != "minecraft:air")
+                        .find(|&y| {
+                            dump.at(x, y, z).expect("the dump holds the cell") != "minecraft:air"
+                        })
                         .unwrap_or(dump.min_y)
                 })
                 .collect();

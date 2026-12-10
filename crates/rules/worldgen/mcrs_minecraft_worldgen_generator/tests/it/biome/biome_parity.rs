@@ -11,6 +11,9 @@ use mcrs_minecraft_worldgen_seed_map::MultiNoiseBiomeTable;
 use mcrs_minecraft_worldgen_corpus_fixtures::support::build_settings_router;
 use mcrs_minecraft_worldgen_terrain::multi_noise_palettes;
 
+use crate::fault::Checked;
+use crate::fault::OrFault;
+
 const MAGIC: &[u8; 8] = b"MCBIOME0";
 const BLOCKS: usize = 16 * 16 * 16;
 
@@ -28,8 +31,9 @@ impl Column {
         (self.min_section..self.min_section + self.sections.len() as i32).collect()
     }
 
-    fn at(&self, section: usize, x: usize, y: usize, z: usize) -> &str {
-        &self.palette[self.sections[section][(y * 16 + z) * 16 + x] as usize]
+    fn at(&self, section: usize, x: usize, y: usize, z: usize) -> Option<&str> {
+        let id = *self.sections.get(section)?.get((y * 16 + z) * 16 + x)?;
+        self.palette.get(id as usize).map(String::as_str)
     }
 }
 
@@ -76,13 +80,20 @@ mod exhaustive {
         section_y: i32,
         container: &BiomePalette,
         names: &[&str],
-    ) -> usize {
+    ) -> Checked<usize> {
         let mut checked = 0;
         for y in 0..16 {
             for z in 0..16 {
                 for x in 0..16 {
-                    let want = column.at(index, x, y, z);
-                    let got = names[container.get_cell(x, y, z).unwrap() as usize];
+                    let want = column
+                        .at(index, x, y, z)
+                        .or_fault(format!("dump has no block {x},{y},{z} in section {index}"))?;
+                    let cell = container
+                        .get_cell(x, y, z)
+                        .or_fault(format!("container has no cell {x},{y},{z}"))?;
+                    let got = *names
+                        .get(cell as usize)
+                        .or_fault(format!("container names no biome {cell}"))?;
                     assert_eq!(
                         got, want,
                         "seed {} chunk {},{} section {section_y} block {x},{y},{z}",
@@ -92,11 +103,11 @@ mod exhaustive {
                 }
             }
         }
-        checked
+        Ok(checked)
     }
 
     #[test]
-    fn the_stored_biomes_match_the_reference_block_for_block() {
+    fn the_stored_biomes_match_the_reference_block_for_block() -> Checked {
         let ids = preset_ids();
         let table = MultiNoiseBiomeTable::of_preset(
             Preset::Overworld,
@@ -127,7 +138,7 @@ mod exhaustive {
             assert_eq!(containers.len(), sections.len());
 
             for (index, container) in containers.iter().enumerate() {
-                checked += compare_section(column, index, sections[index], container, &names);
+                checked += compare_section(column, index, sections[index], container, &names)?;
             }
         }
         assert_eq!(
@@ -138,6 +149,7 @@ mod exhaustive {
                 .sum::<usize>(),
             "a block went uncompared"
         );
+        Ok(())
     }
 
     #[test]

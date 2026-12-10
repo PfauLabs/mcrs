@@ -32,13 +32,19 @@ use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::{
 };
 use mcrs_minecraft_worldgen_staging::StagingStore;
 
-fn idle_program() -> FeatureProgram {
-    let (_, registry) = build_beta_biome_source().unwrap();
-    beta_populate_program(&registry, 0)
+use crate::fault::Checked;
+use crate::fault::OrFault;
+
+fn idle_program() -> Checked<FeatureProgram> {
+    let (_, registry) = build_beta_biome_source()?;
+    Ok(beta_populate_program(&registry, 0))
 }
 
-fn predicates() -> HeightmapPredicates {
-    heightmap_predicates(blocks(), block_tags().unwrap())
+fn predicates() -> Checked<HeightmapPredicates> {
+    Ok(heightmap_predicates(
+        blocks(),
+        block_tags().or_fault("the corpus block tags")?,
+    ))
 }
 
 fn flat_snapshot(col: ColumnPos, y_sections: &Arc<[i32]>, fill: VoxelId) -> FilledSnapshot {
@@ -57,7 +63,7 @@ fn region_of(center: ColumnPos, y_sections: &Arc<[i32]>, fill: VoxelId) -> Regio
 }
 
 #[test]
-fn the_writer_keeps_the_centre_and_routes_the_ring() {
+fn the_writer_keeps_the_centre_and_routes_the_ring() -> Checked {
     let y_sections: Arc<[i32]> = Arc::from(vec![0i32, 1]);
     let center = ColumnPos::new(-1, 2);
     let snapshots = region_of(center, &y_sections, VoxelId(1));
@@ -66,7 +72,7 @@ fn the_writer_keeps_the_centre_and_routes_the_ring() {
     let ctx = bare_fill_context(build_beta_router().unwrap());
     let mut cubes = mcrs_minecraft_worldgen_staging::RingCubes::default();
     let inputs = ctx.terrain.region_inputs();
-    let decoration = ctx.with_program(Arc::new(idle_program()));
+    let decoration = ctx.with_program(Arc::new(idle_program()?));
     let mut region = ColumnRegion::new(
         &snapshots,
         &mut column,
@@ -110,10 +116,11 @@ fn the_writer_keeps_the_centre_and_routes_the_ring() {
         assert_eq!(delta.writes.len(), 1, "{target:?} took one write");
     }
     assert!(deltas.iter().any(|(target, _)| *target == center));
+    Ok(())
 }
 
 #[test]
-fn an_entity_reaches_the_column_under_it_and_merges_in_once() {
+fn an_entity_reaches_the_column_under_it_and_merges_in_once() -> Checked {
     use mcrs_minecraft_worldgen_template_place::witch;
 
     let y_sections: Arc<[i32]> = Arc::from(vec![0i32, 1]);
@@ -124,7 +131,7 @@ fn an_entity_reaches_the_column_under_it_and_merges_in_once() {
     let ctx = bare_fill_context(build_beta_router().unwrap());
     let mut cubes = mcrs_minecraft_worldgen_staging::RingCubes::default();
     let inputs = ctx.terrain.region_inputs();
-    let decoration = ctx.with_program(Arc::new(idle_program()));
+    let decoration = ctx.with_program(Arc::new(idle_program()?));
     let mut region = ColumnRegion::new(
         &snapshots,
         &mut column,
@@ -163,14 +170,15 @@ fn an_entity_reaches_the_column_under_it_and_merges_in_once() {
             entities: of(west).entities.clone(),
             ticks: Vec::new(),
         })],
-        &predicates(),
+        &predicates()?,
         None,
     );
     assert_eq!(merged.entities, vec![neighbour]);
+    Ok(())
 }
 
 #[test]
-fn a_merge_applies_deltas_in_ascending_rank() {
+fn a_merge_applies_deltas_in_ascending_rank() -> Checked {
     let y_sections: Arc<[i32]> = Arc::from(vec![0i32]);
     let col = ColumnPos::new(0, 0);
     let snapshot = flat_snapshot(col, &y_sections, VoxelId(1));
@@ -195,7 +203,12 @@ fn a_merge_applies_deltas_in_ascending_rank() {
             },
         );
     }
-    let merged = merge_column(snapshot.clone(), &store.deltas(col, 0), &predicates(), None);
+    let merged = merge_column(
+        snapshot.clone(),
+        &store.deltas(col, 0),
+        &predicates()?,
+        None,
+    );
     let (palette, _) = merged.sections[0].as_ref().expect("the section survives");
     assert_eq!(
         palette.0.get(5, 6, 7),
@@ -207,14 +220,15 @@ fn a_merge_applies_deltas_in_ascending_rank() {
         Some(VoxelId(1)),
         "the fill is untouched"
     );
+    Ok(())
 }
 
 #[test]
-fn a_merge_repairs_the_heightmaps_of_the_columns_it_wrote_and_keeps_the_rest() {
+fn a_merge_repairs_the_heightmaps_of_the_columns_it_wrote_and_keeps_the_rest() -> Checked {
     let y_sections: Arc<[i32]> = Arc::from(vec![0i32, 1]);
     let col = ColumnPos::new(0, 0);
     let mut snapshot = flat_snapshot(col, &y_sections, VoxelId(1));
-    snapshot.maps = build_column_heightmaps(&snapshot.sections, &y_sections, &predicates());
+    snapshot.maps = build_column_heightmaps(&snapshot.sections, &y_sections, &predicates()?);
     let air = VoxelId(0);
     let writes = vec![
         (cell_index(1, LocalPos::new(5, 15, 7)), air),
@@ -229,8 +243,8 @@ fn a_merge_repairs_the_heightmaps_of_the_columns_it_wrote_and_keeps_the_rest() {
         entities: Vec::new(),
         ticks: Vec::new(),
     });
-    let merged = merge_column(snapshot, std::slice::from_ref(&delta), &predicates(), None);
-    let rebuilt = build_column_heightmaps(&merged.sections, &y_sections, &predicates())
+    let merged = merge_column(snapshot, std::slice::from_ref(&delta), &predicates()?, None);
+    let rebuilt = build_column_heightmaps(&merged.sections, &y_sections, &predicates()?)
         .expect("the column has sections");
     let kept = merged.maps.expect("the column keeps its maps");
     assert_eq!(kept.surface.0.get(5, 7), 30);
@@ -242,10 +256,11 @@ fn a_merge_repairs_the_heightmaps_of_the_columns_it_wrote_and_keeps_the_rest() {
     ] {
         assert_eq!(kept.raw_longs(), rebuilt.raw_longs());
     }
+    Ok(())
 }
 
 #[test]
-fn a_merge_carries_the_block_entities_the_snapshot_arrived_with() {
+fn a_merge_carries_the_block_entities_the_snapshot_arrived_with() -> Checked {
     let y_sections: Arc<[i32]> = Arc::from(vec![0i32]);
     let col = ColumnPos::new(1, -1);
     let mut snapshot = flat_snapshot(col, &y_sections, VoxelId(1));
@@ -257,7 +272,7 @@ fn a_merge_carries_the_block_entities_the_snapshot_arrived_with() {
         bees: Vec::new(),
     }];
 
-    let merged = merge_column(snapshot.clone(), &[], &predicates(), None);
+    let merged = merge_column(snapshot.clone(), &[], &predicates()?, None);
     assert_eq!(
         merged.block_entities, snapshot.block_entities,
         "a saved column's block entities reach its delivery"
@@ -277,7 +292,7 @@ fn a_merge_carries_the_block_entities_the_snapshot_arrived_with() {
     let merged = merge_column(
         snapshot.clone(),
         std::slice::from_ref(&delta),
-        &predicates(),
+        &predicates()?,
         None,
     );
     assert_eq!(
@@ -285,6 +300,7 @@ fn a_merge_carries_the_block_entities_the_snapshot_arrived_with() {
         2,
         "and the ones a neighbour's run grew join them"
     );
+    Ok(())
 }
 
 mod exhaustive {
@@ -375,7 +391,7 @@ mod exhaustive {
 }
 
 #[test]
-fn a_merge_drops_the_block_entity_of_an_overwritten_block() {
+fn a_merge_drops_the_block_entity_of_an_overwritten_block() -> Checked {
     let y_sections: Arc<[i32]> = Arc::from(vec![4i32]);
     let col = ColumnPos::new(0, 0);
     let (stone, chest) = (VoxelId(1), VoxelId(2));
@@ -396,7 +412,7 @@ fn a_merge_drops_the_block_entity_of_an_overwritten_block() {
     let merged = merge_column(
         snapshot.clone(),
         std::slice::from_ref(&placed),
-        &predicates(),
+        &predicates()?,
         Some(&has_block_entity),
     );
     assert_eq!(merged.block_entities, vec![entity(1)], "the chest stands");
@@ -411,7 +427,7 @@ fn a_merge_drops_the_block_entity_of_an_overwritten_block() {
     let merged = merge_column(
         snapshot.clone(),
         &[Arc::clone(&placed), replaced],
-        &predicates(),
+        &predicates()?,
         Some(&has_block_entity),
     );
     assert_eq!(
@@ -430,13 +446,14 @@ fn a_merge_drops_the_block_entity_of_an_overwritten_block() {
     let merged = merge_column(
         snapshot.clone(),
         &[placed, buried],
-        &predicates(),
+        &predicates()?,
         Some(&has_block_entity),
     );
     assert!(
         merged.block_entities.is_empty(),
         "a block without an entity buries the one written before it"
     );
+    Ok(())
 }
 
 #[test]
