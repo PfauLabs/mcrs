@@ -15,7 +15,7 @@ use mcrs_minecraft_engine_block_update::{BlockSetRequest, remove_block};
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, to};
 use mcrs_minecraft_engine_dimension::InDimension;
 use mcrs_minecraft_engine_entity::{Player, Transform};
-use mcrs_minecraft_engine_item::{Selected, Slots, StackCommandsExt};
+use mcrs_minecraft_engine_item::{Selected, Slots, StackCommandsExt, Stacks};
 use mcrs_minecraft_engine_player_state::PlayerBody;
 use mcrs_minecraft_engine_player_state::TeleportState;
 use mcrs_minecraft_engine_player_swing::SwingPlayer;
@@ -27,7 +27,8 @@ use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_inventory_player::OFF_HAND;
 use mcrs_minecraft_item::Items;
 use mcrs_minecraft_item::component::SwingAnimationKind;
-use mcrs_minecraft_item_component::{Count, InteractAnimation, Kind, SwingAnimation, SwingKind};
+use mcrs_minecraft_item_component::{InteractAnimation, SwingAnimation, SwingKind};
+use mcrs_minecraft_item_stack::StackView;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_pose::Dimensions;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
@@ -90,7 +91,7 @@ fn place_blocks(
     mut requests: MessageReader<UseItemOnRequest>,
     placers: Query<PlacerItem>,
     bodies: Query<(&Transform, &PlayerGameMode, PlayerBody), With<Player>>,
-    stacks: Query<(&Kind, &Count, Option<&InteractAnimation>)>,
+    stacks: Stacks,
     world: WorldView,
     definitions: Option<Res<Blocks>>,
     support: Option<Res<BlockSupport>>,
@@ -327,15 +328,17 @@ fn placement_swing(player: Entity, hand: Hand, animation: Option<SwingAnimation>
 fn block_item(
     definitions: &BlockDefinitions,
     items: &Items,
-    stacks: &Query<(&Kind, &Count, Option<&InteractAnimation>)>,
+    stacks: &Stacks,
     stack: Entity,
 ) -> Option<BlockItem> {
-    let (kind, count, interact) = stacks.get(stack).ok()?;
-    let state = items.get(Id::checked(kind.0, items.len())?)?.block_placer?;
+    let view = stacks.view(stack)?;
+    let state = items
+        .get(Id::checked(view.kind().0, items.len())?)?
+        .block_placer?;
     Some(BlockItem {
         block: definitions.block_index(state)?,
-        count: count.get(),
-        interact: interact.map(|animation| animation.0),
+        count: stacks.count(stack)?.get(),
+        interact: view.get::<InteractAnimation>().map(|animation| animation.0),
     })
 }
 

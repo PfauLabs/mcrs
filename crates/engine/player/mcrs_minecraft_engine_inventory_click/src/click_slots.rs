@@ -23,6 +23,7 @@ use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_item_component::Damage;
 use mcrs_minecraft_item_component::Equippable;
 use mcrs_minecraft_item_component::MaxStackSize;
+use mcrs_minecraft_item_stack::StackView;
 
 const CAPACITY: usize = MenuLayout::MAX_LEN as usize + 42;
 
@@ -214,20 +215,18 @@ fn planned(
     entity: Entity,
     position: usize,
     known: &[KnownSlot],
-    stacks: &mut Stacks,
+    stacks: &Stacks,
 ) -> Option<Planned<StackHandle>> {
     let kind = stacks.kind(entity)?;
     let count = stacks.count(entity)?;
-    let max = Count::capacity(stacks.get::<MaxStackSize>(entity));
-    let stacking = if stacks
-        .get::<Damage>(entity)
-        .is_some_and(|damage| damage.0 > 0)
-    {
+    let view = stacks.view(entity)?;
+    let max = Count::capacity(view.get::<MaxStackSize>());
+    let stacking = if view.get::<Damage>().is_some_and(|damage| damage.0 > 0) {
         Stacking::Alone
     } else {
         Stacking::Stacks
     };
-    let worn = (stacks.get::<Equippable>(entity)).and_then(|equippable| worn_slot(equippable.slot));
+    let worn = (view.get::<Equippable>()).and_then(|equippable| worn_slot(equippable.slot));
     let alike = (known.iter())
         .filter_map(|known| match known.state {
             SlotState::Holds {

@@ -1,10 +1,10 @@
 use bevy::prelude::*;
 use mcrs_minecraft_engine_inventory_menu::{MenuParts, MenuTitle, Menus};
-use mcrs_minecraft_engine_item::{Removed, SlotChanged, Slots};
+use mcrs_minecraft_engine_item::{SlotChanged, Slots};
 use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_game_mode::Abilities;
 use mcrs_minecraft_inventory_menu::MenuLayout;
-use mcrs_minecraft_item_component::{Count, Kind};
+use mcrs_minecraft_item_component::{Count, Kind, Patch};
 use mcrs_minecraft_player_holders::PlayerHolders;
 
 use crate::shown_drag_preview::ShownDragPreview;
@@ -28,7 +28,7 @@ type StackChanged = Or<(
     Changed<SlotIcon>,
     Changed<Kind>,
     Changed<Count>,
-    Changed<Removed>,
+    Changed<Patch>,
 )>;
 
 pub(crate) fn slot_view_changed() -> impl SystemCondition<()> {

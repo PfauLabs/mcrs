@@ -162,7 +162,7 @@ fn on_result(result: On<RequestResult>) {          // app.add_observer(on_result
 Custom component, and the value form without Bevy:
 
 ```rust
-#[derive(Component, Clone, PartialEq, Hash)]
+#[derive(Clone, PartialEq, Hash)]
 struct Soulbound(u64);
 
 impl CustomComponent for Soulbound {
@@ -171,7 +171,7 @@ impl CustomComponent for Soulbound {
     fn decode(bytes: &[u8]) -> Option<Self> { Some(Self(u64::from_le_bytes(bytes.try_into().ok()?))) }
 }
 
-app.insert_resource(table).add_plugins(ItemPlugin::default()).register_item_component::<Soulbound>()?;
+app.insert_resource(table).add_plugins(ItemPlugin::default());
 
 let stack = ItemStack::new(kind, count).set(CustomName("Sting".into())).unset::<Lore>();
 let frame = WireStack::write(Some(&stack), &names)?;  // section 8.1
@@ -179,32 +179,22 @@ let frame = WireStack::write(Some(&stack), &names)?;  // section 8.1
 
 # 6. Storage-class contract and the write rule
 
-A stack entity stores each effective component (STK-PAT-002) as an ECS component, with two
-exceptions:
-
-1. A component whose value is the neutral value of its type is not stored.
-2. A component that a patch removed is not stored. If its type has a neutral value, the removal
-   is one bit in the component `Removed`.
-
-Only a stack that has such a removal has `Removed`. That case is rare.
-
-Types that can be absent because of exception 1, in the first batch: `Rarity`, `RepairCost`,
-`TooltipDisplay`, `Lore`, `Enchantments`, `AttributeModifiers`. Each of these types implements
-`Neutral`. The list for all 122 types (STK-TYP-001) comes from the game data and is an open point.
-The list is part of the public contract: a type does not move in or out of it without a notice to
-users.
+A stack entity holds `Kind`, `Count` and one component, `Patch`. The patch is in normal form
+(STK-PAT-005): it is sorted by key, it has no entry equal to the prototype, and it has a removal
+only where the prototype holds the component. No per-type ECS component exists for an item
+component.
 
 Consequences that the user must know:
 
-- `Query<&T>` and `Changed<T>` do not match a stack that has the neutral value of `T`.
-- `Effective<T>`, `Stacks::get` and `effective` give the neutral value for such a stack.
-- A stored value that is equal to the neutral value is legal. The merge check and the row hash
-  treat it the same as an absent value.
+- A reader gets a typed value through `Stacks::view`, which gives a `StackWithTable`. The value is
+  the patch entry, else the prototype value. A component that both lack is absent.
+- `Changed<Patch>` is the only change signal of a stack component. It does not tell which type
+  changed.
+- The merge check and the value form compare the patch as a slice. They need no row hash.
 
-**The write rule.** Write in place (`Query<&mut T>`) when the stack stores `T`. Use the command
-`set` when the stack possibly does not store `T`. The two writes give the same result for the merge
-check, the row hash and the value form. `set` on a stack that does not store `T` moves the entity
-to a different archetype; this is the rare case.
+**The write rule.** Write through the commands `set`, `unset` and `reset`. Each command keeps the
+patch in normal form and marks `Patch` as changed only when the patch changes. No system writes a
+component in place.
 
 Borrowed data. A heavy component holds `Cow<'static, _>`. A value that comes from the prototype
 borrows from the prototype table. A value that a system writes is owned. The bake leaks the table,

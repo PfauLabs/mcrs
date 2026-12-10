@@ -230,7 +230,7 @@ fn the_saved_read_of_each_shaped_sample_writes_its_saved_form_back() {
                     .unwrap_or_else(|error| panic!("{name} {}: {error:?}", sample.wire));
                 assert!(
                     matches!(
-                        stack.patch(),
+                        &stack.patch()[..],
                         [PatchEntry::UndecodedWire(value)] if value.component() == component
                     ),
                     "{name}: {:?}",

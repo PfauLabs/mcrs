@@ -2,7 +2,7 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::system::SystemState;
 use bevy_ecs::world::World;
 use mcrs_minecraft_engine_item::ItemCommandsExt;
-use mcrs_minecraft_engine_item::StackRows;
+use mcrs_minecraft_engine_item::Stacks;
 use mcrs_test_alloc::allocations;
 
 use crate::fixture::LORED;
@@ -19,7 +19,7 @@ fn spawn_item(world: &mut World) -> Entity {
 fn an_unpatched_spawn_and_a_merge_check_allocate_nothing() {
     let mut world = World::new();
     world.insert_resource(*TABLE);
-    let mut state = SystemState::<StackRows>::new(&mut world);
+    let mut state = SystemState::<Stacks>::new(&mut world);
     let sword = world.commands().spawn_item(SWORD).id();
     world.flush();
     for _ in 0..8 {

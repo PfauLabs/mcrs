@@ -23,9 +23,9 @@ mcrs_minecraft_protocol_serverbound.workspace = true
 mcrs_minecraft_engine_session.workspace = true
 mcrs_minecraft_engine_player_swing.workspace = true
 mcrs_minecraft_item.workspace = true
+mcrs_minecraft_item_stack.workspace = true
 
 [dev-dependencies]
-mcrs_minecraft_item_stack.workspace = true
 bevy_time.workspace = true
 bytes.workspace = true
 mcrs_minecraft_core.workspace = true

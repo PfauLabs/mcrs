@@ -131,8 +131,8 @@ layer and one contract line for each name.
 
 ## 4.1 `mcrs_minecraft_engine_item` (layer 5), changes
 
-The player item file leaves this crate. `ItemPersistencePlugin` stays. It initializes the item
-resources of a world that loads stacks without `ItemPlugin`. It registers no codec.
+The player item file leaves this crate. `ItemPersistencePlugin` ends: a stack needs no item
+resource besides `ItemTable`, so a world that loads stacks without `ItemPlugin` needs no plugin.
 
 `ItemPlugin` takes no item table **(decided)**. `ItemPlugin::default()` registers the messages, the
 sets and the observers. `ItemTable` is a resource. It is present exactly while the app can create

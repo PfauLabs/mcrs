@@ -123,9 +123,9 @@ fn merge_into(
     mut changes: Option<ResMut<Messages<SlotChanged>>>,
 ) -> Option<Merged> {
     let slots = holders.get(offer.holder).ok()?;
-    let mut reader = stacks.p0();
+    let reader = stacks.p0();
     let mut rest = reader.count(offer.stack)?.get();
-    let capacity = capacity(&mut reader, offer.stack);
+    let capacity = capacity(&reader, offer.stack);
     let mut first = None;
     for target in slots.occupied() {
         if rest == 0 {
@@ -134,7 +134,7 @@ fn merge_into(
         if target == offer.stack {
             continue;
         }
-        let mut reader = stacks.p0();
+        let reader = stacks.p0();
         let Some(count) = reader.count(target) else {
             continue;
         };

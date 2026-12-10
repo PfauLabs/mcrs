@@ -1,12 +1,10 @@
 use std::sync::LazyLock;
 
 use bevy_app::App;
-use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::SystemState;
 use bevy_ecs::world::World;
-use mcrs_minecraft_engine_item::ItemAppExt;
 use mcrs_minecraft_engine_item::ItemCommandsExt;
 use mcrs_minecraft_engine_item::ItemPlugin;
 use mcrs_minecraft_engine_item::Stacks;
@@ -16,7 +14,6 @@ use mcrs_minecraft_engine_item_request::RequestSource;
 use mcrs_minecraft_engine_item_request::RequestSourceAppExt;
 use mcrs_minecraft_item_component::Builtin;
 use mcrs_minecraft_item_component::Count;
-use mcrs_minecraft_item_component::CustomComponent;
 use mcrs_minecraft_item_component::Damage;
 use mcrs_minecraft_item_component::Food;
 use mcrs_minecraft_item_component::Kind;
@@ -53,21 +50,6 @@ pub static TABLE: LazyLock<ItemTable> = LazyLock::new(|| {
     ])
 });
 
-#[derive(Component, Clone, Debug, PartialEq, Hash)]
-struct Soulbound(u64);
-
-impl CustomComponent for Soulbound {
-    const KEY: &'static str = "example:soulbound";
-
-    fn encode(&self, bytes: &mut Vec<u8>) {
-        bytes.extend(self.0.to_le_bytes());
-    }
-
-    fn decode(bytes: &[u8]) -> Option<Self> {
-        Some(Self(u64::from_le_bytes(bytes.try_into().ok()?)))
-    }
-}
-
 pub fn count(count: u8) -> Count {
     Count::new(count).unwrap()
 }
@@ -75,9 +57,7 @@ pub fn count(count: u8) -> Count {
 pub fn app() -> App {
     let mut app = App::new();
     app.insert_resource(*TABLE)
-        .add_plugins((ItemPlugin::default(), CommitPlugin))
-        .register_item_component::<Soulbound>()
-        .unwrap();
+        .add_plugins((ItemPlugin::default(), CommitPlugin));
     let source = app.allocate_request_source().unwrap();
     app.insert_resource(TestSource(source));
     app

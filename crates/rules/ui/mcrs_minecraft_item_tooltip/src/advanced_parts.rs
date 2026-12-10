@@ -60,8 +60,7 @@ fn effective_components(view: StackWithTable<'_, ItemTable>) -> usize {
     let prototype = view.table().prototype(view.kind());
     let in_prototype = |key: BuiltinKey| prototype.is_some_and(|prototype| prototype.contains(key));
     let prototype_components = prototype.map_or(0, Prototype::len);
-    view.template()
-        .patch()
+    view.patch()
         .iter()
         .fold(prototype_components, |count, entry| {
             let typed_in_prototype = entry.builtin_key().map(in_prototype);

@@ -1,11 +1,9 @@
 use std::sync::LazyLock;
 
 use bevy_app::App;
-use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::system::SystemState;
 use bevy_ecs::world::World;
-use mcrs_minecraft_engine_item::ItemAppExt;
 use mcrs_minecraft_engine_item::ItemCommandsExt;
 use mcrs_minecraft_engine_item::ItemPlugin;
 use mcrs_minecraft_engine_item::Stacks;
@@ -50,7 +48,7 @@ pub static TABLE: LazyLock<ItemTable> = LazyLock::new(|| {
     ])
 });
 
-#[derive(Component, Clone, Debug, PartialEq, Hash)]
+#[derive(Clone, Debug, PartialEq, Hash)]
 pub struct Soulbound(pub u64);
 
 impl CustomComponent for Soulbound {
@@ -100,9 +98,7 @@ pub fn count(count: u8) -> Count {
 pub fn app() -> App {
     let mut app = App::new();
     app.insert_resource(*TABLE)
-        .add_plugins(ItemPlugin::default())
-        .register_item_component::<Soulbound>()
-        .unwrap();
+        .add_plugins(ItemPlugin::default());
     app
 }
 

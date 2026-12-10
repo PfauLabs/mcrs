@@ -25,7 +25,6 @@ use crate::ItemSet;
 use crate::Selected;
 use crate::SlotChanged;
 use crate::Slots;
-use crate::item_components::ItemComponents;
 
 pub struct ItemPlugin {
     schedule: InternedScheduleLabel,
@@ -47,20 +46,10 @@ impl ItemPlugin {
     }
 }
 
-#[derive(Clone, Copy, Default)]
-pub struct ItemPersistencePlugin;
-
-impl Plugin for ItemPersistencePlugin {
-    fn build(&self, app: &mut App) {
-        app.init_resource::<ItemComponents>();
-    }
-}
-
 impl Plugin for ItemPlugin {
     fn build(&self, app: &mut App) {
         let changed = common_conditions::any_match_filter::<HolderChanged>;
-        app.init_resource::<ItemComponents>()
-            .add_message::<Given>()
+        app.add_message::<Given>()
             .add_message::<SlotChanged>()
             .add_systems(
                 self.schedule,

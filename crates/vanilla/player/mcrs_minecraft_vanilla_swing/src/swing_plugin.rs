@@ -6,12 +6,13 @@ use bevy_ecs::query::With;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::common_conditions::on_message;
 use bevy_ecs::system::Query;
-use mcrs_minecraft_engine_item::{Selected, Slots};
+use mcrs_minecraft_engine_item::{Selected, Slots, Stacks};
 use mcrs_minecraft_engine_player_state::UnloadedClient;
 use mcrs_minecraft_engine_player_swing::{SwingPlayer, SwingSimulateSet};
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_item::component::SwingAnimationKind;
 use mcrs_minecraft_item_component::{AttackAnimation, PiercingWeapon, SwingAnimation, SwingKind};
+use mcrs_minecraft_item_stack::StackView;
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_protocol_field::Hand;
 use mcrs_minecraft_protocol_field::player::PlayerAction;
@@ -98,7 +99,7 @@ fn swing_for_animation(player: Entity, animation: Option<SwingAnimation>) -> Swi
 fn process_swing_inputs(
     mut inputs: MessageReader<PendingSwingInput>,
     players: Query<(Option<&UnloadedClient>, Option<&Slots>, Option<&Selected>), With<Owner>>,
-    stacks: Query<(Option<&AttackAnimation>, Option<&PiercingWeapon>)>,
+    stacks: Stacks,
     mut swings: MessageWriter<SwingPlayer>,
 ) {
     for input in inputs.read() {
@@ -112,19 +113,19 @@ fn process_swing_inputs(
             slots.and_then(|slots| slots.get(usize::from(selected.map_or(0, |slot| slot.0))));
         let animation = match input.kind {
             SwingInputKind::Punch => main_stack
-                .and_then(|stack| stacks.get(stack).ok())
-                .and_then(|(attack, _)| attack.map(|animation| animation.0)),
+                .and_then(|stack| stacks.view(stack))
+                .and_then(|view| view.get::<AttackAnimation>().map(|animation| animation.0)),
             SwingInputKind::Stab => {
                 let Some(stack) = main_stack else {
                     continue;
                 };
-                let Ok((attack, piercing)) = stacks.get(stack) else {
+                let Some(view) = stacks.view(stack) else {
                     continue;
                 };
-                if piercing.is_none() {
+                if view.get::<PiercingWeapon>().is_none() {
                     continue;
                 }
-                attack.map(|animation| animation.0)
+                view.get::<AttackAnimation>().map(|animation| animation.0)
             }
         };
         swings.write(swing_for_animation(input.player, animation));

@@ -5,6 +5,7 @@ use mcrs_minecraft_container_click::Click;
 use mcrs_minecraft_container_click::ClickKind;
 use mcrs_minecraft_container_click::Clicked;
 use mcrs_minecraft_engine_item::Slots;
+use mcrs_minecraft_engine_item::Stacks;
 use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_item_component::EnchantmentId;
 use mcrs_minecraft_item_component::EnchantmentLevel;
@@ -15,6 +16,7 @@ use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_stack::ItemStack;
+use mcrs_minecraft_item_stack::StackView;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_player_holders::PlayerHolders;
 use mcrs_minecraft_registries::CurrentRegistries;
@@ -122,18 +124,19 @@ pub(crate) fn item_of(world: &World, found: Kind) -> Item {
 }
 
 pub(crate) fn stack_at(world: &World, holder: Entity, index: u16) -> Option<Stack> {
-    let stack = world.entity(world.get::<Slots>(holder)?.get(usize::from(index))?);
-    let item = item_of(world, *stack.get::<Kind>()?);
+    let stack = world.get::<Slots>(holder)?.get(usize::from(index))?;
+    let view = Stacks::view_in(world, stack)?;
+    let item = item_of(world, view.kind());
     if item == Item::EnchantedBook {
         assert_eq!(
-            stack.get::<StoredEnchantments>(),
+            view.get::<StoredEnchantments>(),
             Some(&stored_sharpness(world)),
             "the book keeps its stored enchantments"
         );
     }
     Some(Stack {
         item,
-        count: stack.get::<Count>()?.get(),
+        count: world.get::<Count>(stack)?.get(),
     })
 }
 

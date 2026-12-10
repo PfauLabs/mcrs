@@ -18,7 +18,6 @@ use mcrs_minecraft_engine_item::Placement;
 use mcrs_minecraft_engine_item::SlotChanged;
 use mcrs_minecraft_engine_item::SlotRef;
 use mcrs_minecraft_engine_item::Slots;
-use mcrs_minecraft_engine_item::StackRows;
 use mcrs_minecraft_engine_item::Stacks;
 use mcrs_minecraft_engine_item::capacity;
 use mcrs_minecraft_engine_item::spawn_stack;
@@ -172,14 +171,13 @@ fn plan_request(
     (InRef(request), In(actor), InMut(settlement)): (InRef<Request>, In<Entity>, InMut<Settlement>),
     world: &World,
     holders: Query<(&Slots, Option<&SlotPolicy>)>,
-    mut stacks: Stacks,
-    mut rows: StackRows,
+    stacks: Stacks,
     mut buffers: Local<PlanBuffers>,
 ) -> Result<(), Rejected> {
     let buffers = &mut *buffers;
     buffers.ops.clear();
     for op in request.ops() {
-        buffers.ops.push(resolve(op, &mut stacks));
+        buffers.ops.push(resolve(op, &stacks));
     }
     let load = |slot: SlotRef| {
         let (slots, policy) = holders.get(slot.holder).ok()?;
@@ -187,7 +185,7 @@ fn plan_request(
         if index >= slots.len() {
             return None;
         }
-        let stack = (slots.get(index)).and_then(|stack| planned(&mut stacks, stack));
+        let stack = (slots.get(index)).and_then(|stack| planned(&stacks, stack));
         let access = access(policy, slot);
         let take = match (access.take, stack) {
             _ if request.kind() == RequestKind::Close => Filter::Permits,
@@ -215,7 +213,7 @@ fn plan_request(
         let query = GateQuery { slot, actor, stack };
         access.place.answer(world, &query)
     };
-    let equal = |left, right| rows.mergeable(left, right);
+    let equal = |left, right| stacks.mergeable(left, right);
     let outcome = plan(
         buffers.ops.iter().copied(),
         &mut buffers.plan,
@@ -234,7 +232,7 @@ fn access(policy: Option<&SlotPolicy>, slot: SlotRef) -> SlotAccess {
     policy.map_or(SlotAccess::OPEN, |policy| policy.access(slot.index))
 }
 
-fn resolve(op: Op<SlotRef, Entity>, stacks: &mut Stacks) -> Op<SlotRef, Planned<Entity>> {
+fn resolve(op: Op<SlotRef, Entity>, stacks: &Stacks) -> Op<SlotRef, Planned<Entity>> {
     match op {
         Op::Split { from, to, count } => Op::Split { from, to, count },
         Op::Merge { from, to } => Op::Merge { from, to },
@@ -248,7 +246,7 @@ fn resolve(op: Op<SlotRef, Entity>, stacks: &mut Stacks) -> Op<SlotRef, Planned<
     }
 }
 
-fn planned(stacks: &mut Stacks, stack: Entity) -> Option<Planned<Entity>> {
+fn planned(stacks: &Stacks, stack: Entity) -> Option<Planned<Entity>> {
     let kind = stacks.kind(stack)?;
     let count = stacks.count(stack)?;
     Some(Planned {

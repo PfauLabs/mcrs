@@ -1,15 +1,12 @@
 use bevy_ecs::change_detection::DetectChanges;
-use bevy_ecs::system::Query;
-use bevy_ecs::system::Res;
 use bevy_ecs::system::SystemState;
-use mcrs_minecraft_engine_item::ComponentState;
-use mcrs_minecraft_engine_item::Effective;
 use mcrs_minecraft_engine_item::StackCommandsExt;
 use mcrs_minecraft_engine_item::Stacks;
 use mcrs_minecraft_item_component::MaxDamage;
+use mcrs_minecraft_item_component::Patch;
 use mcrs_minecraft_item_component::Rarity;
 use mcrs_minecraft_item_stack::ItemStack;
-use mcrs_minecraft_item_table::ItemTable;
+use mcrs_minecraft_item_stack::StackView;
 
 use crate::fixture::PLAIN;
 use crate::fixture::SWORD;
@@ -20,49 +17,39 @@ use crate::fixture::spawn;
 use crate::fixture::value;
 
 #[test]
-fn effective_state_follows_the_prototype_and_the_patch() {
+fn the_view_follows_the_prototype_and_the_patch() {
     let cases = [
         (
             ItemStack::new(SWORD, count(1)),
-            ComponentState::Default(&Rarity::Uncommon),
-            ComponentState::Default(&MaxDamage(3)),
+            Some(Rarity::Uncommon),
+            Some(MaxDamage(3)),
         ),
         (
             ItemStack::new(SWORD, count(1))
                 .set(Rarity::Epic, &*TABLE)
                 .set(MaxDamage(5), &*TABLE),
-            ComponentState::Overridden(&Rarity::Epic),
-            ComponentState::Overridden(&MaxDamage(5)),
+            Some(Rarity::Epic),
+            Some(MaxDamage(5)),
         ),
         (
             ItemStack::new(SWORD, count(1))
                 .unset::<Rarity>(&*TABLE)
                 .unset::<MaxDamage>(&*TABLE),
-            ComponentState::Removed,
-            ComponentState::Removed,
+            None,
+            None,
         ),
-        (
-            ItemStack::new(PLAIN, count(1)),
-            ComponentState::Default(&Rarity::Common),
-            ComponentState::Absent,
-        ),
+        (ItemStack::new(PLAIN, count(1)), None, None),
     ];
     let mut app = app();
     for (stack, rarity, max_damage) in cases {
         let world = app.world_mut();
         let entity = spawn(world, stack.clone());
-        let mut state = SystemState::<(
-            Query<(Effective<Rarity>, Effective<MaxDamage>)>,
-            Res<ItemTable>,
-            Stacks,
-        )>::new(world);
-        let (query, table, mut stacks) = state.get_mut(world).unwrap();
-        let (effective_rarity, effective_max) = query.get(entity).unwrap();
+        let mut state = SystemState::<Stacks>::new(world);
+        let stacks = state.get_mut(world).unwrap();
+        let view = stacks.view(entity).unwrap();
 
-        assert_eq!(effective_rarity.state(&table), rarity, "{stack:?}");
-        assert_eq!(effective_max.state(&table), max_damage, "{stack:?}");
-        assert_eq!(stacks.state::<Rarity>(entity), rarity, "{stack:?}");
-        assert_eq!(stacks.state::<MaxDamage>(entity), max_damage, "{stack:?}");
+        assert_eq!(view.get::<Rarity>(), rarity.as_ref(), "{stack:?}");
+        assert_eq!(view.get::<MaxDamage>(), max_damage.as_ref(), "{stack:?}");
     }
 }
 
@@ -98,6 +85,6 @@ fn set_of_the_stored_value_leaves_it_unchanged() {
     world.commands().entity(entity).set(MaxDamage(5));
     world.flush();
 
-    let max_damage = world.entity(entity).get_ref::<MaxDamage>().unwrap();
-    assert!(!max_damage.is_changed());
+    let patch = world.entity(entity).get_ref::<Patch>().unwrap();
+    assert!(!patch.is_changed());
 }

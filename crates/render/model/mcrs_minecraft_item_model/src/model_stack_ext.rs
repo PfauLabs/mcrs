@@ -168,7 +168,7 @@ fn is_damageable(view: &TableView<'_>) -> bool {
 
 fn patch_entry<'a>(view: &TableView<'a>, kind: DataComponentType) -> Option<&'a PatchEntry> {
     let builtin = BuiltinKey::from_location(kind.location());
-    view.template().patch().iter().find(|entry| {
+    view.patch().iter().find(|entry| {
         let by_name = match entry {
             PatchEntry::Undecoded(value) => value.name.as_location() == kind.location(),
             PatchEntry::UndecodedRemoval(name) => name.as_location() == kind.location(),

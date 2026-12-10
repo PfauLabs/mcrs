@@ -1,4 +1,4 @@
-use bevy_ecs::component::Component;
+use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::system::EntityCommands;
 use bevy_ecs::world::EntityWorldMut;
@@ -6,12 +6,12 @@ use bevy_math::DVec3;
 use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_item_component::ItemComponent;
 use mcrs_minecraft_item_component::Kind;
+use mcrs_minecraft_item_component::Patch;
 use mcrs_minecraft_item_stack::Prototype;
 use mcrs_minecraft_item_stack::Prototypes;
 use mcrs_minecraft_item_table::ItemTable;
 
 use crate::Dropped;
-use crate::Removed;
 use crate::give::Overflow;
 use crate::give::put_in;
 use crate::in_slot::touch;
@@ -20,11 +20,11 @@ use crate::placement::put_at;
 use crate::placement::swap;
 
 pub trait StackCommandsExt {
-    fn set<T: ItemComponent + Component>(&mut self, value: T) -> &mut Self;
+    fn set<T: ItemComponent + Send + 'static>(&mut self, value: T) -> &mut Self;
 
-    fn unset<T: ItemComponent + Component>(&mut self) -> &mut Self;
+    fn unset<T: ItemComponent>(&mut self) -> &mut Self;
 
-    fn reset<T: ItemComponent + Component>(&mut self) -> &mut Self;
+    fn reset<T: ItemComponent>(&mut self) -> &mut Self;
 
     fn consume(&mut self, count: u8) -> &mut Self;
 
@@ -40,16 +40,22 @@ pub trait StackCommandsExt {
 }
 
 impl StackCommandsExt for EntityCommands<'_> {
-    fn set<T: ItemComponent + Component>(&mut self, value: T) -> &mut Self {
-        self.queue_silenced(move |entity: EntityWorldMut| store(entity, Target::Value(value)))
+    fn set<T: ItemComponent + Send + 'static>(&mut self, value: T) -> &mut Self {
+        self.queue_silenced(move |entity: EntityWorldMut| {
+            store(entity, |patch, base| patch.set(value, base));
+        })
     }
 
-    fn unset<T: ItemComponent + Component>(&mut self) -> &mut Self {
-        self.queue_silenced(|entity: EntityWorldMut| store::<T>(entity, Target::Removed))
+    fn unset<T: ItemComponent>(&mut self) -> &mut Self {
+        self.queue_silenced(|entity: EntityWorldMut| {
+            store::<T>(entity, Patch::unset);
+        })
     }
 
-    fn reset<T: ItemComponent + Component>(&mut self) -> &mut Self {
-        self.queue_silenced(|entity: EntityWorldMut| store::<T>(entity, Target::Prototype))
+    fn reset<T: ItemComponent>(&mut self) -> &mut Self {
+        self.queue_silenced(|entity: EntityWorldMut| {
+            store::<T>(entity, |patch, _| patch.unset::<T>(None));
+        })
     }
 
     fn consume(&mut self, count: u8) -> &mut Self {
@@ -89,59 +95,21 @@ impl StackCommandsExt for EntityCommands<'_> {
     }
 }
 
-enum Target<T> {
-    Value(T),
-    Removed,
-    Prototype,
-}
-
-fn store<T: ItemComponent + Component>(mut entity: EntityWorldMut, target: Target<T>) {
+fn store<T: ItemComponent>(
+    mut entity: EntityWorldMut,
+    write: impl FnOnce(&mut Patch, Option<&T>) -> bool,
+) {
     let Some(&kind) = entity.get::<Kind>() else {
         return;
     };
-    let prototype = (entity.world().get_resource::<ItemTable>())
-        .and_then(|table| table.prototypes().prototype(kind));
-    let base = prototype.and_then(Prototype::get::<T>);
-    let removal = matches!(target, Target::Removed) && base.is_some();
-    let value = match target {
-        Target::Value(value) => Some(value),
-        Target::Removed => None,
-        Target::Prototype => base.map(T::borrow_static),
+    let base = (entity.world().get_resource::<ItemTable>())
+        .and_then(|table| table.prototypes().prototype(kind))
+        .and_then(Prototype::get::<T>);
+    let Some(mut patch) = entity.get_mut::<Patch>() else {
+        return;
     };
-    let mut changed = false;
-    match value {
-        Some(value) if Some(&value) != T::neutral() => {
-            if entity.get::<T>() != Some(&value) {
-                entity.insert(value);
-                changed = true;
-            }
-        }
-        Some(_) | None => {
-            if entity.contains::<T>() {
-                entity.remove::<T>();
-                changed = true;
-            }
-        }
-    }
-    if let Some(key) = T::builtin_key().filter(|_| T::neutral().is_some()) {
-        let removed = entity.get::<Removed>().copied();
-        let current = removed.unwrap_or(Removed::EMPTY);
-        let next = if removal {
-            current.with(key)
-        } else {
-            current.without(key)
-        };
-        if next.rows().is_empty() {
-            if removed.is_some() {
-                entity.remove::<Removed>();
-                changed = true;
-            }
-        } else if next != current {
-            entity.insert(next);
-            changed = true;
-        }
-    }
-    if changed {
+    if write(patch.bypass_change_detection(), base) {
+        patch.set_changed();
         touch(&mut entity);
     }
 }

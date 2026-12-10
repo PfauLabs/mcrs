@@ -1,13 +1,12 @@
 use alloc::boxed::Box;
 use alloc::vec;
+use core::iter;
 use core::mem;
 
 use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::lifecycle::HookContext;
 use bevy_ecs::world::DeferredWorld;
-
-use crate::row_mask::RowMask;
 
 const WORD: usize = u64::BITS as usize;
 
@@ -53,12 +52,8 @@ impl Slots {
 
     #[must_use]
     pub fn first_free(&self) -> Option<u16> {
-        let index = (self.occupied.iter().enumerate()).find_map(|(word, &bits)| {
-            RowMask::from_word(!bits)
-                .iter()
-                .next()
-                .map(|bit| word * WORD + bit)
-        })?;
+        let index = (self.occupied.iter().enumerate())
+            .find_map(|(word, &bits)| set_bits(!bits).next().map(|bit| word * WORD + bit))?;
         if index >= self.len() {
             return None;
         }
@@ -89,12 +84,20 @@ impl Slots {
     }
 
     fn occupied_indices(&self) -> impl Iterator<Item = usize> + '_ {
-        (self.occupied.iter().enumerate()).flat_map(|(word, &bits)| {
-            RowMask::from_word(bits)
-                .iter()
-                .map(move |bit| word * WORD + bit)
-        })
+        (self.occupied.iter().enumerate())
+            .flat_map(|(word, &bits)| set_bits(bits).map(move |bit| word * WORD + bit))
     }
+}
+
+fn set_bits(mut word: u64) -> impl Iterator<Item = usize> {
+    iter::from_fn(move || {
+        if word == 0 {
+            return None;
+        }
+        let bit = usize::try_from(word.trailing_zeros()).ok()?;
+        word &= word - 1;
+        Some(bit)
+    })
 }
 
 fn despawn_stacks(mut world: DeferredWorld, context: HookContext) {

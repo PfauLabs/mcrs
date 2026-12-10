@@ -19,7 +19,6 @@ use mcrs_minecraft_datapack::REPOSITORY_PACKS;
 use mcrs_minecraft_engine_brain::MobBrainPlugin;
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_generation::GenerationPlugin;
-use mcrs_minecraft_engine_item::ItemPersistencePlugin;
 use mcrs_minecraft_engine_mob_attributes::MobAttributesPlugin;
 use mcrs_minecraft_engine_player::PlayerAttributesPlugin;
 use mcrs_minecraft_engine_player_vitals::PlayerVitalsPlugin;
@@ -213,8 +212,7 @@ pub struct VanillaItemPlugin;
 
 impl Plugin for VanillaItemPlugin {
     fn build(&self, app: &mut App) {
-        app.add_persistence_plugin(ItemPersistencePlugin)
-            .add_persistence_plugin(InventoryPersistencePlugin);
+        app.add_persistence_plugin(InventoryPersistencePlugin);
     }
 }
 

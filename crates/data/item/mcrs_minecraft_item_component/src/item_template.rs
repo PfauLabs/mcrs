@@ -1,15 +1,15 @@
-use alloc::vec::Vec;
 use core::num::NonZeroU8;
 
 use crate::ItemComponent;
 use crate::MaxStackSize;
+use crate::Patch;
 use crate::PatchEntry;
 
 #[derive(Clone, Debug, PartialEq, Hash)]
 pub struct ItemTemplate {
     pub kind: Kind,
     pub count: Count,
-    pub(crate) patch: Vec<PatchEntry>,
+    patch: Patch,
 }
 
 impl ItemTemplate {
@@ -18,25 +18,32 @@ impl ItemTemplate {
         Self {
             kind,
             count,
-            patch: Vec::new(),
+            patch: Patch::default(),
         }
     }
 
     #[must_use]
     pub fn set<T: ItemComponent>(mut self, value: T) -> Self {
-        set(&mut self.patch, value);
+        self.patch.put_entry(value.into_entry());
         self
     }
 
     #[must_use]
     pub fn unset<T: ItemComponent>(mut self) -> Self {
-        unset::<T>(&mut self.patch);
+        match T::builtin_key() {
+            Some(key) => self.patch.put_entry(PatchEntry::Removal(key)),
+            None => self.patch.remove::<T>(),
+        };
         self
     }
 
     #[must_use]
-    pub fn patch(&self) -> &[PatchEntry] {
+    pub fn patch(&self) -> &Patch {
         &self.patch
+    }
+
+    pub fn patch_mut(&mut self) -> &mut Patch {
+        &mut self.patch
     }
 
     #[doc(hidden)]
@@ -47,7 +54,7 @@ impl ItemTemplate {
     }
 
     pub fn put_entry(&mut self, entry: PatchEntry) {
-        put_entry(&mut self.patch, entry);
+        self.patch.put_entry(entry);
     }
 
     pub fn retain(&mut self, keep: impl FnMut(&PatchEntry) -> bool) {
@@ -87,29 +94,3 @@ impl Count {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
 pub struct Kind(pub u16);
-
-fn set<T: ItemComponent>(patch: &mut Vec<PatchEntry>, value: T) {
-    put_entry(patch, value.into_entry());
-}
-
-fn unset<T: ItemComponent>(patch: &mut Vec<PatchEntry>) {
-    if let Some(key) = T::builtin_key() {
-        put_entry(patch, PatchEntry::Removal(key));
-    } else {
-        let key = T::patch_key();
-        if let Ok(index) = patch.binary_search_by(|present| present.key().cmp(&key)) {
-            patch.remove(index);
-        }
-    }
-}
-
-fn put_entry(patch: &mut Vec<PatchEntry>, entry: PatchEntry) {
-    match patch.binary_search_by(|present| present.key().cmp(&entry.key())) {
-        Ok(index) => {
-            if let Some(present) = patch.get_mut(index) {
-                *present = entry;
-            }
-        }
-        Err(index) => patch.insert(index, entry),
-    }
-}

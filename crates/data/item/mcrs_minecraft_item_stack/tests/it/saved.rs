@@ -778,7 +778,7 @@ fn the_components_that_the_game_saved_decode_and_write_the_same_bytes() {
         let nbt = with_component(&value.kind, tag_of(&bytes));
         let read = read_saved(&nbt, &Names).expect("the game wrote a valid component");
         assert!(
-            matches!(read.patch(), [PatchEntry::Value(_)]),
+            matches!(&read.patch()[..], [PatchEntry::Value(_)]),
             "{} {hex} is not decoded",
             value.kind
         );

@@ -17,6 +17,8 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{ClientEntity, Living, Motion, SyncedData};
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_item_component::AttackRange;
+use mcrs_minecraft_item_stack::StackView;
+use mcrs_minecraft_item_stack::StackWithTable;
 use mcrs_minecraft_volume::BlockVolume;
 use mcrs_voxel::{BlockPos, BlockStateId};
 
@@ -135,7 +137,7 @@ fn aim_crosshair(
     >,
     entities: Query<(&ClientEntity, &SyncedData, Has<Living>)>,
     cats: Query<(&ClientEntity, &SyncedData, &Motion)>,
-    mut stacks: Option<Stacks>,
+    stacks: Option<Stacks>,
     blocks: Option<Res<Blocks>>,
     store: Option<Res<ColumnStore>>,
     table: Res<SpectatorBlocks>,
@@ -157,7 +159,8 @@ fn aim_crosshair(
                 .zip(selected)
                 .filter(|_| *mode != GameMode::Spectator)
                 .and_then(|(slots, selected)| slots.get(usize::from(selected.0)));
-            let range = held.and_then(|stack| stacks.as_mut()?.get::<AttackRange>(stack));
+            let view = held.and_then(|stack| stacks.as_ref()?.view(stack));
+            let range = view.as_ref().and_then(StackWithTable::get::<AttackRange>);
             let eye = transform.translation + DVec3::Y * f64::from(eye_height(motion));
             in_attack_reach(range, *mode, eye.distance(hit.point))
         }

@@ -1,3 +1,4 @@
+use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_item_component::ItemComponent;
 use mcrs_minecraft_item_component::ItemTemplate;
 use mcrs_minecraft_item_component::Kind;
@@ -9,7 +10,9 @@ use crate::StackView;
 
 #[derive(Debug)]
 pub struct StackWithTable<'a, P: ?Sized> {
-    template: &'a ItemTemplate,
+    kind: Kind,
+    count: Count,
+    patch: &'a [PatchEntry],
     table: &'a P,
 }
 
@@ -29,12 +32,22 @@ impl<'a, P: Prototypes + ?Sized> StackWithTable<'a, P> {
 
     #[must_use]
     pub fn of_template(template: &'a ItemTemplate, table: &'a P) -> Self {
-        Self { template, table }
+        Self::from_parts(template.kind, template.count, template.patch(), table)
     }
 
     #[must_use]
-    pub fn template(&self) -> &'a ItemTemplate {
-        self.template
+    pub fn from_parts(kind: Kind, count: Count, patch: &'a [PatchEntry], table: &'a P) -> Self {
+        Self {
+            kind,
+            count,
+            patch,
+            table,
+        }
+    }
+
+    #[must_use]
+    pub fn patch(&self) -> &'a [PatchEntry] {
+        self.patch
     }
 
     #[must_use]
@@ -45,20 +58,15 @@ impl<'a, P: Prototypes + ?Sized> StackWithTable<'a, P> {
 
 impl<P: Prototypes + ?Sized> StackView for StackWithTable<'_, P> {
     fn kind(&self) -> Kind {
-        self.template.kind
+        self.kind
     }
 
     fn count(&self) -> u32 {
-        u32::from(self.template.count.get())
+        u32::from(self.count.get())
     }
 
     fn get<T: ItemComponent>(&self) -> Option<&T> {
-        match self
-            .template
-            .patch()
-            .iter()
-            .find(|entry| T::is_entry_of(entry))
-        {
+        match self.patch.iter().find(|entry| T::is_entry_of(entry)) {
             Some(PatchEntry::Value(value)) => T::from_builtin(value),
             Some(
                 PatchEntry::Removal(_)
@@ -67,7 +75,7 @@ impl<P: Prototypes + ?Sized> StackView for StackWithTable<'_, P> {
                 | PatchEntry::UndecodedWire(_)
                 | PatchEntry::Custom(_),
             ) => None,
-            None => self.table.prototype(self.template.kind)?.get(),
+            None => self.table.prototype(self.kind)?.get(),
         }
     }
 }

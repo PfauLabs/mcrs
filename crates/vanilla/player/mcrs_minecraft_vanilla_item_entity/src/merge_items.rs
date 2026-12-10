@@ -76,14 +76,14 @@ fn merge_pair(
         return;
     };
     let (first, second) = (*first, *second);
-    let mut reader = stacks.p0();
+    let reader = stacks.p0();
     let (Some(first_count), Some(second_count)) =
         (reader.count(pair.first), reader.count(pair.second))
     else {
         return;
     };
     let (first_count, second_count) = (first_count.get(), second_count.get());
-    let max = max_count(&mut reader, pair.first);
+    let max = max_count(&reader, pair.first);
     let total = u16::from(first_count) + u16::from(second_count);
     let merges = first_owner == second_owner
         && first.can_merge(first_count, max)

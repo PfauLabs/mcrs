@@ -6737,7 +6737,6 @@ dependencies = [
  "mcrs_minecraft_item_table",
  "mcrs_minecraft_text",
  "mcrs_test_alloc",
- "rustc-hash 2.1.1",
 ]
 
 [[package]]
@@ -10410,6 +10409,7 @@ dependencies = [
  "mcrs_minecraft_inventory_player",
  "mcrs_minecraft_item",
  "mcrs_minecraft_item_component",
+ "mcrs_minecraft_item_stack",
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_pose",
  "mcrs_minecraft_protocol_clientbound",
@@ -10548,6 +10548,7 @@ dependencies = [
  "mcrs_minecraft_inventory_player",
  "mcrs_minecraft_item_component",
  "mcrs_minecraft_item_entity",
+ "mcrs_minecraft_item_stack",
  "mcrs_minecraft_player_holders",
  "mcrs_minecraft_protocol_clientbound",
  "mcrs_minecraft_registries",
