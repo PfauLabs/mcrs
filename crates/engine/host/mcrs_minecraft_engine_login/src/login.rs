@@ -26,6 +26,11 @@ use std::net::{IpAddr, SocketAddr};
 use std::time::Duration;
 
 use crate::loopback_ops::{ServerProfile, grant_loopback_ops};
+use crate::online_login::{
+    HasJoinedCall, HasJoinedQueue, OnlineKeys, OnlineLogin, OnlineStart, finish_has_joined_calls,
+    finish_key_tasks, handle_key_packet, handle_key_packet_26_3, handle_options_applied,
+    refuse_login, session_has_joined_call, start_has_joined_calls,
+};
 use crate::session_state::{
     LoginState, SessionsById, client_protocol, disconnect, duplicate_login_reason,
 };
@@ -46,7 +51,7 @@ impl Default for NetworkCompressionThreshold {
     }
 }
 
-#[derive(Resource, Clone, Debug, PartialEq, Eq)]
+#[derive(Resource, Clone, Debug)]
 pub struct LoginSettings {
     pub online_mode: bool,
     pub prevent_proxy_connections: bool,
@@ -54,6 +59,7 @@ pub struct LoginSettings {
     pub join_url: String,
     pub has_joined_url: String,
     pub max_session_calls: usize,
+    pub has_joined_call: HasJoinedCall,
 }
 
 impl Default for LoginSettings {
@@ -65,6 +71,7 @@ impl Default for LoginSettings {
             join_url: DEFAULT_JOIN_URL.to_owned(),
             has_joined_url: DEFAULT_HAS_JOINED_URL.to_owned(),
             max_session_calls: 4,
+            has_joined_call: session_has_joined_call,
         }
     }
 }
@@ -123,6 +130,10 @@ impl bevy_app::Plugin for LoginPlugin {
         app.init_resource::<NetworkCompressionThreshold>();
         app.init_resource::<JoinLimits>();
         app.init_resource::<JoinBuckets>();
+        app.init_resource::<HasJoinedQueue>();
+        if self.settings.online_mode {
+            app.insert_resource(OnlineKeys::generate());
+        }
         app.add_systems(
             bevy_app::First,
             advance_server_ticks.after(bevy_ecs::message::MessageUpdateSystems),
@@ -130,13 +141,22 @@ impl bevy_app::Plugin for LoginPlugin {
         app.add_observer(start_login_clock);
         app.add_observer(handle_hello_packet);
         app.add_observer(handle_custom_query_answer);
+        app.add_observer(handle_key_packet);
+        app.add_observer(handle_key_packet_26_3);
+        app.add_observer(handle_options_applied);
         app.add_observer(handle_login_acknowledged);
         app.add_observer(admit_awaiting_login);
         app.add_observer(on_login_accepted);
         app.add_observer(grant_loopback_ops);
         app.add_systems(
             bevy_app::Update,
-            (end_slow_logins, finish_awaiting_logins)
+            (
+                finish_key_tasks,
+                start_has_joined_calls,
+                finish_has_joined_calls,
+                end_slow_logins,
+                finish_awaiting_logins,
+            )
                 .chain()
                 .after(mcrs_minecraft_network::event::run_event_loop)
                 .before(crate::configuration::request_initial_player_spawn)
@@ -149,7 +169,13 @@ impl bevy_app::Plugin for LoginPlugin {
 const MAX_TICKS_BEFORE_LOGIN: u64 = 600;
 
 #[derive(Resource, Default, Debug, Clone, Copy)]
-struct ServerTicks(u64);
+pub(crate) struct ServerTicks(u64);
+
+impl ServerTicks {
+    pub(crate) fn elapsed(self) -> Duration {
+        Duration::from_millis(self.0.saturating_mul(50))
+    }
+}
 
 #[derive(Component, Debug, Clone, Copy)]
 struct LoginStarted(u64);
@@ -183,7 +209,7 @@ pub struct SingleplayerProfile {
     pub id: uuid::Uuid,
 }
 
-fn hello_profile(username: &str, host: Option<&SingleplayerProfile>) -> GameProfile {
+pub(crate) fn hello_profile(username: &str, host: Option<&SingleplayerProfile>) -> GameProfile {
     let (id, username) = match host {
         Some(host) if host.name.eq_ignore_ascii_case(username) => (host.id, host.name.clone()),
         _ => (offline_player_uuid(username), username.to_owned()),
@@ -293,6 +319,14 @@ fn admit_awaiting_login(
     }
 }
 
+pub(crate) fn request_admission(commands: &mut Commands, connection: Entity, profile: GameProfile) {
+    commands
+        .entity(connection)
+        .insert(AwaitingAdmission(profile));
+    commands.trigger(LoginGate { connection });
+    commands.trigger(AdmissionDue { connection });
+}
+
 #[derive(SystemParam)]
 pub struct LoginReplies<'w> {
     session_id: Res<'w, ChatSessionId>,
@@ -346,8 +380,7 @@ impl Admission<'_, '_> {
     }
 
     fn refuse(&mut self, connection: Entity, con: &mut ServerSideConnection, reason: Text) {
-        disconnect(con, ConnectionState::Login, reason);
-        self.end_connection(connection);
+        refuse_login(&mut self.commands, connection, con, reason);
     }
 
     fn await_forwarding(&mut self, connection: Entity) {
@@ -365,11 +398,7 @@ impl Admission<'_, '_> {
     }
 
     fn request_admission(&mut self, connection: Entity, profile: GameProfile) {
-        self.commands
-            .entity(connection)
-            .insert(AwaitingAdmission(profile));
-        self.commands.trigger(LoginGate { connection });
-        self.commands.trigger(AdmissionDue { connection });
+        request_admission(&mut self.commands, connection, profile);
     }
 
     fn end_awaiting(&mut self, connection: Entity) {
@@ -470,8 +499,16 @@ impl Admission<'_, '_> {
 
 pub(crate) fn handle_hello_packet(
     event: On<Received<ServerboundHello<'static>>>,
-    mut query: Query<&mut ServerSideConnection, (Without<LoginState>, Without<AwaitingForwarding>)>,
+    mut query: Query<
+        &mut ServerSideConnection,
+        (
+            Without<LoginState>,
+            Without<AwaitingForwarding>,
+            Without<OnlineLogin>,
+        ),
+    >,
     forwarding: Option<Res<ProxyForwarding>>,
+    mut online: OnlineStart,
     mut admission: Admission,
 ) {
     let (Ok(mut con), Some(pkt)) = (query.get_mut(event.entity), event.packet()) else {
@@ -485,6 +522,15 @@ pub(crate) fn handle_hello_packet(
     if forwarding.is_some() {
         con.write_packet(&forwarding_query());
         admission.await_forwarding(event.entity);
+        return;
+    }
+    if online.required(admission.host.as_deref(), &pkt.username) {
+        match online.begin(&mut con, &pkt.username) {
+            Ok(started) => {
+                admission.commands.entity(event.entity).insert(started);
+            }
+            Err(reason) => admission.refuse(event.entity, &mut con, reason),
+        }
         return;
     }
     let profile = admission.hello_profile(&pkt.username);

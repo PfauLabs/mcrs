@@ -181,6 +181,7 @@ impl X25519Exchange {
     }
 }
 
+#[derive(Clone)]
 pub struct RsaServerKey {
     private: PrivateKey,
     public_der: Vec<u8>,
