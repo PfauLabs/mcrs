@@ -9,8 +9,8 @@ use mcrs_minecraft_item_stack::StackView;
 use mcrs_minecraft_item_stack::StackWithTable;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_loot_condition::{
-    Condition, ContextParam, ContextParams, FloatProvider, IntProvider, LootInputs, LootWorld,
-    Tool, between, binomial, bounded, equipment_level,
+    Condition, ConditionEvaluation, ContextParam, ContextParams, FloatProvider, IntProvider,
+    LootInputs, LootWorld, Tool, between, binomial, bounded, equipment_level,
 };
 use mcrs_minecraft_predicate::{BakedItemPredicate, PredicateScratch};
 use mcrs_minecraft_random::Random;
@@ -145,7 +145,8 @@ impl CountIncrease {
                 equipment_level(inputs.world, attacker, enchantment, &self.slots)
             });
         if level > 0 {
-            let per_level = self.count.read(inputs, random, scratch);
+            let per_level =
+                ConditionEvaluation::new(inputs, random, scratch).read_float(&self.count);
             stack.count = count_increase(stack.count(), level, per_level, self.limit);
         }
     }
@@ -221,7 +222,7 @@ pub(crate) fn set_damage<E: Copy, W: LootWorld<E>, R: Random>(
     else {
         return;
     };
-    let value = damage.read(inputs, random, scratch);
+    let value = ConditionEvaluation::new(inputs, random, scratch).read_float(damage);
     let (max_f32, current_f32) = (max as f32, current.clamp(0, max) as f32);
     let base = if add {
         1.0 - current_f32 / max_f32
@@ -341,7 +342,7 @@ pub(crate) fn set_enchantments<E: Copy, W: LootWorld<E>, R: Random>(
         return;
     };
     for entry in levels {
-        let value = entry.level.read(inputs, random, scratch);
+        let value = ConditionEvaluation::new(inputs, random, scratch).read_int(&entry.level);
         let current = i32::from(level_of(&enchantments, entry.enchantment));
         let new = if add {
             current.saturating_add(value)

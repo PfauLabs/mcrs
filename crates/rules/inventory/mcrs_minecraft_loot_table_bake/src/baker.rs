@@ -237,7 +237,7 @@ impl Baker<'_, '_> {
             bonus_rolls: pool
                 .bonus_rolls
                 .as_ref()
-                .map_or(FloatProvider::constant(0.0), |bonus_rolls| {
+                .map_or(FloatProvider::Constant(0.0), |bonus_rolls| {
                     self.float_provider(bonus_rolls, &format!("{path}.bonus_rolls"))
                 }),
             entries: self.entries(&pool.entries, None, &format!("{path}.entries")),
@@ -604,7 +604,7 @@ impl Baker<'_, '_> {
             ModifierKind::LimitCount {
                 limit: LimitFile::Exact(value),
             } => {
-                let value = IntProvider::constant(*value);
+                let value = IntProvider::Constant(*value);
                 ModifierOp::Limit {
                     min: Some(value.clone()),
                     max: Some(value),

@@ -4,14 +4,14 @@ use serde::de::Error;
 use serde::{Deserialize, Deserializer};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub(crate) struct EnvironmentRead<T> {
-    pub(crate) attribute: EnvironmentAttribute,
-    pub(crate) positional: bool,
-    pub(crate) default: T,
+pub struct EnvironmentRead<T> {
+    pub attribute: EnvironmentAttribute,
+    pub positional: bool,
+    pub default: T,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub(crate) enum EnvironmentNumber {
+pub enum EnvironmentNumber {
     Int(i32),
     Float(f32),
 }

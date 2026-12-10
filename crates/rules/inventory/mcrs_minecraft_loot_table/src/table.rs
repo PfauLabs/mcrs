@@ -1,8 +1,8 @@
 use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_loot_condition::{
-    Condition, DynamicName, FloatProvider, IntProvider, LootContext, LootInputs, LootWorld,
-    NamedEntries, bounded,
+    Condition, ConditionEvaluation, DynamicName, FloatProvider, IntProvider, LootContext,
+    LootInputs, LootWorld, NamedEntries, bounded,
 };
 use mcrs_minecraft_predicate::PredicateScratch;
 use mcrs_minecraft_random::Random;
@@ -145,12 +145,10 @@ impl<'e, 'c, E: Copy, W: LootWorld<E>> Evaluation<'e, 'c, E, W> {
         if !self.passes(pool.condition.as_ref(), random, &mut scratch.predicates) {
             return;
         }
-        let rolls = pool
-            .rolls
-            .read(self.inputs(), random, &mut scratch.predicates);
-        let bonus_rolls = pool
-            .bonus_rolls
-            .read(self.inputs(), random, &mut scratch.predicates);
+        let mut evaluation =
+            ConditionEvaluation::new(self.inputs(), random, &mut scratch.predicates);
+        let rolls = evaluation.read_int(&pool.rolls);
+        let bonus_rolls = evaluation.read_float(&pool.bonus_rolls);
         let bonus = (bonus_rolls * self.context.luck).floor() as i32;
         for _ in 0..rolls.saturating_add(bonus) {
             scratch.candidates.clear();
@@ -359,7 +357,7 @@ impl<'e, 'c, E: Copy, W: LootWorld<E>> Evaluation<'e, 'c, E, W> {
         match &modifier.op {
             ModifierOp::Unresolved | ModifierOp::Pending => {}
             ModifierOp::SetCount { count: value, add } => {
-                let value = value.read(inputs, random, scratch);
+                let value = ConditionEvaluation::new(inputs, random, scratch).read_int(value);
                 stack.count = if *add {
                     count.saturating_add(value)
                 } else {
@@ -375,8 +373,12 @@ impl<'e, 'c, E: Copy, W: LootWorld<E>> Evaluation<'e, 'c, E, W> {
                 }
             }
             ModifierOp::Limit { min, max } => {
-                let floor = min.as_ref().map(|min| min.read(inputs, random, scratch));
-                let ceiling = max.as_ref().map(|max| max.read(inputs, random, scratch));
+                let floor = min
+                    .as_ref()
+                    .map(|min| ConditionEvaluation::new(inputs, random, scratch).read_int(min));
+                let ceiling = max
+                    .as_ref()
+                    .map(|max| ConditionEvaluation::new(inputs, random, scratch).read_int(max));
                 stack.count = match (floor, ceiling) {
                     (None, None) => count,
                     (None, Some(ceiling)) => count.min(ceiling),
@@ -454,7 +456,9 @@ impl<'e, 'c, E: Copy, W: LootWorld<E>> Evaluation<'e, 'c, E, W> {
         random: &mut R,
         scratch: &mut PredicateScratch,
     ) -> bool {
-        condition.is_none_or(|condition| condition.test(self.inputs(), random, scratch))
+        condition.is_none_or(|condition| {
+            ConditionEvaluation::new(self.inputs(), random, scratch).test(condition)
+        })
     }
 }
 

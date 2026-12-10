@@ -8,15 +8,15 @@ use mcrs_minecraft_resource_id::Id;
 use crate::tool::Tool;
 
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) struct EnchantedBonus {
-    pub(crate) enchantment: Option<Id<Enchantment>>,
-    pub(crate) slots: Box<[EquipmentSlot]>,
-    pub(crate) unenchanted_chance: f32,
-    pub(crate) enchanted_chance: LevelBasedValue,
+pub struct EnchantedBonus {
+    pub enchantment: Option<Id<Enchantment>>,
+    pub slots: Box<[EquipmentSlot]>,
+    pub unenchanted_chance: f32,
+    pub enchanted_chance: LevelBasedValue,
 }
 
 impl EnchantedBonus {
-    pub(crate) fn chance<W: EntityView>(&self, world: &W, attacker: Option<W::Entity>) -> f32 {
+    pub fn chance<W: EntityView>(&self, world: &W, attacker: Option<W::Entity>) -> f32 {
         let level = attacker
             .zip(self.enchantment)
             .map_or(0, |(entity, enchantment)| {

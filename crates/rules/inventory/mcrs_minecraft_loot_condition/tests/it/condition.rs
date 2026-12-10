@@ -11,8 +11,8 @@ use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot_condition::{
-    Condition, ConditionBaker, ConditionFile, ContextParam, LootContext, LootInputs,
-    ParamNotAllowed, Tool,
+    Condition, ConditionBaker, ConditionEvaluation, ConditionFile, ContextParam, LootContext,
+    LootInputs, ParamNotAllowed, Tool,
 };
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
@@ -42,11 +42,12 @@ pub fn empty_context<'a>() -> LootContext<'a, ()> {
 }
 
 fn passes(condition: &Condition, context: &LootContext<'_, ()>) -> bool {
-    condition.test(
+    ConditionEvaluation::new(
         inputs(&VANILLA, context, &BlockHost::none()),
         &mut XoroshiroRandom::new(42),
         &mut PredicateScratch::default(),
     )
+    .test(condition)
 }
 
 pub fn item(name: &str) -> Kind {
@@ -149,11 +150,12 @@ fn loot_cnd_a_condition_without_its_parameter() {
     let context = empty_context();
     for (rule, json, passes, after) in cases {
         let mut random = fresh();
-        let result = condition(json).test(
+        let result = ConditionEvaluation::new(
             inputs(&VANILLA, &context, &BlockHost::none()),
             &mut random,
             &mut PredicateScratch::default(),
-        );
+        )
+        .test(&condition(json));
         assert_eq!(result, passes, "{rule}: {json}");
         assert_eq!(random, after, "{rule}: the draws of {json}");
     }
@@ -325,7 +327,8 @@ fn mob_test(
         context,
         world: host,
     };
-    let passed = condition.test(inputs, &mut random, &mut PredicateScratch::default());
+    let passed = ConditionEvaluation::new(inputs, &mut random, &mut PredicateScratch::default())
+        .test(condition);
     (passed, random)
 }
 

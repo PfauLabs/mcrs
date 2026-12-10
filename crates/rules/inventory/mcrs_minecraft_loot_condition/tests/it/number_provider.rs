@@ -2,9 +2,9 @@ use std::sync::LazyLock;
 
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot_condition::{
-    ConditionBaker, ConditionProblem, ContextParam, FloatProvider, FloatProviderFile, IntProvider,
-    IntProviderFile, LootContext, LootInputs, MemberKind, NamedEntries, NamedIssue, Reported,
-    add_loot_conditions, bake_named_entries, bounded,
+    ConditionBaker, ConditionEvaluation, ConditionProblem, ContextParam, FloatProvider,
+    FloatProviderFile, IntProvider, IntProviderFile, LootContext, LootInputs, MemberKind,
+    NamedEntries, NamedIssue, Reported, add_loot_conditions, bake_named_entries, bounded,
 };
 use mcrs_minecraft_predicate::{BlockHost, PredicateScratch};
 use mcrs_minecraft_random::Random;
@@ -73,19 +73,21 @@ fn float(json: &str) -> FloatProvider {
 }
 
 fn read_int(json: &str, context: &LootContext<'_, ()>, random: &mut XoroshiroRandom) -> i32 {
-    int(json).read(
+    ConditionEvaluation::new(
         inputs(&VANILLA, context, &BlockHost::none()),
         random,
         &mut PredicateScratch::default(),
     )
+    .read_int(&int(json))
 }
 
 fn read_float(json: &str, context: &LootContext<'_, ()>, random: &mut XoroshiroRandom) -> f32 {
-    float(json).read(
+    ConditionEvaluation::new(
         inputs(&VANILLA, context, &BlockHost::none()),
         random,
         &mut PredicateScratch::default(),
     )
+    .read_float(&float(json))
 }
 
 const PASSES: &str = r#"{"type": "minecraft:survives_explosion"}"#;
@@ -414,11 +416,12 @@ fn int_problems(
         baker.int_provider(&serde_json::from_str(json).expect("an int provider"))
     });
     assert_eq!(
-        provider.read(
+        ConditionEvaluation::new(
             inputs(providers, &empty_context(), &BlockHost::none()),
             &mut fresh(),
             &mut PredicateScratch::default()
-        ),
+        )
+        .read_int(&provider),
         0
     );
     problems
@@ -543,11 +546,12 @@ fn loot_ctx_014_a_cycle_and_a_missing_key_are_faults() {
             baker.condition(&serde_json::from_str(json).expect("a condition"))
         });
         let context = empty_context();
-        let passed = condition.test(
+        let passed = ConditionEvaluation::new(
             inputs(providers, &context, &BlockHost::none()),
             &mut fresh(),
             &mut PredicateScratch::default(),
-        );
+        )
+        .test(&condition);
         assert!(!passed, "{key}");
     }
     let cases: [(&str, ConditionProblem); 2] = [
@@ -608,11 +612,12 @@ fn loot_ctx_017_a_key_refers_to_one_baked_entry() {
         });
         assert_eq!(problems, [], "{json}");
         let context = empty_context();
-        let read = provider.read(
+        let read = ConditionEvaluation::new(
             inputs(providers, &context, &BlockHost::none()),
             &mut fresh(),
             &mut PredicateScratch::default(),
-        );
+        )
+        .read_int(&provider);
         assert_eq!(read, value, "{json}");
     }
 }

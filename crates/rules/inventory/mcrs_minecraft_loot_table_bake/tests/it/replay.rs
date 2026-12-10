@@ -10,8 +10,9 @@ use mcrs_minecraft_item_stack::read_saved;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot_condition::{
-    Condition, ConditionBaker, ConditionFile, FloatProvider, FloatProviderFile, IntProvider,
-    IntProviderFile, LootContext, LootInputs, NamedEntries, Reported, Tool, bake_named_entries,
+    Condition, ConditionBaker, ConditionEvaluation, ConditionFile, FloatProvider,
+    FloatProviderFile, IntProvider, IntProviderFile, LootContext, LootInputs, NamedEntries,
+    Reported, Tool, bake_named_entries,
 };
 use mcrs_minecraft_loot_table::{LootScratch, LootTables};
 use mcrs_minecraft_loot_table_bake::{LootIssue, LootTableFile, add_loot_tables, bake_loot_tables};
@@ -581,25 +582,28 @@ fn differences(index: usize, case: &Case, replay: &Replay) -> Result<(), String>
         }
         Outcome::Tests(expected) => {
             let condition = condition(case)?;
+            let mut evaluation = ConditionEvaluation::new(inputs, &mut random, &mut scratch);
             let tests: Vec<bool> = expected
                 .iter()
-                .map(|_| condition.test(inputs, &mut random, &mut scratch))
+                .map(|_| evaluation.test(&condition))
                 .collect();
             (&tests != expected).then(|| format!("tests {tests:?}, expected {expected:?}"))
         }
         Outcome::Ints(expected) => {
             let provider = int_provider(case)?;
+            let mut evaluation = ConditionEvaluation::new(inputs, &mut random, &mut scratch);
             let ints: Vec<i32> = expected
                 .iter()
-                .map(|_| provider.read(inputs, &mut random, &mut scratch))
+                .map(|_| evaluation.read_int(&provider))
                 .collect();
             (&ints != expected).then(|| format!("ints {ints:?}, expected {expected:?}"))
         }
         Outcome::Floats(expected) => {
             let provider = float_provider(case)?;
+            let mut evaluation = ConditionEvaluation::new(inputs, &mut random, &mut scratch);
             let floats: Vec<u32> = expected
                 .iter()
-                .map(|_| provider.read(inputs, &mut random, &mut scratch).to_bits())
+                .map(|_| evaluation.read_float(&provider).to_bits())
                 .collect();
             let expected: Vec<u32> = expected.iter().map(|value| value.to_bits()).collect();
             (floats != expected).then(|| format!("float bits {floats:?}, expected {expected:?}"))

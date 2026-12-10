@@ -7,7 +7,9 @@ use mcrs_minecraft_item_component::{
 use mcrs_minecraft_item_stack::StackView;
 use mcrs_minecraft_item_stack::StackWithTable;
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_loot_condition::{FloatProvider, LootInputs, LootWorld, bounded};
+use mcrs_minecraft_loot_condition::{
+    ConditionEvaluation, FloatProvider, LootInputs, LootWorld, bounded,
+};
 use mcrs_minecraft_predicate::PredicateScratch;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_resource::ResourceLocationBuf;
@@ -45,7 +47,7 @@ pub(crate) fn set_attributes<E: Copy, W: LootWorld<E>, R: Random>(
             .and_then(|index| usize::try_from(index).ok())
             .and_then(|index| element.slots.get(index).copied())
             .unwrap_or_default();
-        let amount = element.amount.read(inputs, random, scratch);
+        let amount = ConditionEvaluation::new(inputs, random, scratch).read_float(&element.amount);
         list.retain(|modifier| {
             modifier.attribute != element.attribute || modifier.id() != element.id.as_location()
         });

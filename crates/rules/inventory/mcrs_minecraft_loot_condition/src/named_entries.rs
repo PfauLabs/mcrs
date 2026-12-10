@@ -3,19 +3,19 @@ use mcrs_minecraft_predicate::{PredicateIssue, SmokeTable};
 
 use crate::context_params::ContextParams;
 use crate::member_kind::MemberKind;
-use crate::node::{FloatNode, IntNode, Test};
+use crate::node::{Condition, FloatProvider, IntProvider};
 
 #[derive(Debug, Clone)]
 pub struct NamedEntries {
-    pub(crate) ints: Box<[Named<IntNode>]>,
-    pub(crate) floats: Box<[Named<FloatNode>]>,
-    pub(crate) predicates: Box<[Named<Test>]>,
+    pub(crate) ints: Box<[NamedEntry<IntProvider>]>,
+    pub(crate) floats: Box<[NamedEntry<FloatProvider>]>,
+    pub(crate) predicates: Box<[NamedEntry<Condition>]>,
     pub(crate) smoke: Result<SmokeTable, PredicateIssue>,
     pub(crate) items: ItemTable,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) struct Named<N> {
+pub(crate) struct NamedEntry<N> {
     pub(crate) node: N,
     pub(crate) reach: Reach,
 }

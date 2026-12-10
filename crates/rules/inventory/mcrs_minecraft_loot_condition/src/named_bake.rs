@@ -11,8 +11,8 @@ use crate::context_params::ContextParams;
 use crate::dependency::Dependency;
 use crate::loot_registries_missing::LootRegistriesMissing;
 use crate::member_kind::MemberKind;
-use crate::named_entries::{Named, NamedEntries, Reach};
-use crate::node::{FloatNode, IntNode, Test};
+use crate::named_entries::{NamedEntries, NamedEntry, Reach};
+use crate::node::{Condition, FloatProvider, IntProvider};
 
 struct Link<'r> {
     name: &'r ResourceLocationBuf,
@@ -72,7 +72,7 @@ pub fn bake_named_entries(
     let mut ints = Vec::new();
     for (_, name, file) in int_files.iter() {
         let baked = baker.int_provider(file);
-        let node = baked.value.0;
+        let node = baked.value;
         links.push(link(
             &mut baker,
             name,
@@ -86,7 +86,7 @@ pub fn bake_named_entries(
     let mut floats = Vec::new();
     for (_, name, file) in float_files.iter() {
         let baked = baker.float_provider(file);
-        let node = baked.value.0;
+        let node = baked.value;
         links.push(link(
             &mut baker,
             name,
@@ -100,7 +100,7 @@ pub fn bake_named_entries(
     let mut predicates = Vec::new();
     for (_, name, file) in predicate_files.iter() {
         let baked = baker.condition(file);
-        let node = baked.value.0;
+        let node = baked.value;
         links.push(link(
             &mut baker,
             name,
@@ -119,9 +119,9 @@ pub fn bake_named_entries(
     let (int_reaches, rest) = reaches.split_at(offsets.floats.min(reaches.len()));
     let (float_reaches, predicate_reaches) = rest.split_at(floats.len().min(rest.len()));
     let entries = NamedEntries {
-        ints: named(ints, int_reaches, || IntNode::Fault),
-        floats: named(floats, float_reaches, || FloatNode::Fault),
-        predicates: named(predicates, predicate_reaches, || Test::Never),
+        ints: named(ints, int_reaches, || IntProvider::Fault),
+        floats: named(floats, float_reaches, || FloatProvider::Fault),
+        predicates: named(predicates, predicate_reaches, || Condition::Never),
         smoke,
         items,
     };
@@ -152,11 +152,11 @@ fn link<'r>(
     }
 }
 
-fn named<N>(nodes: Vec<N>, outcomes: &[Outcome], fault: fn() -> N) -> Box<[Named<N>]> {
+fn named<N>(nodes: Vec<N>, outcomes: &[Outcome], fault: fn() -> N) -> Box<[NamedEntry<N>]> {
     nodes
         .into_iter()
         .zip(outcomes)
-        .map(|(node, outcome)| Named {
+        .map(|(node, outcome)| NamedEntry {
             node: match outcome {
                 Outcome::Sound(_) => node,
                 Outcome::Faulty { .. } => fault(),

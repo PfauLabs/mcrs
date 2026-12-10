@@ -12,21 +12,21 @@ use crate::environment_read::{EnvironmentNumber, EnvironmentRead};
 use crate::loot_inputs::LootInputs;
 use crate::loot_world::{LootWorld, ScoreHolder};
 use crate::node::{
-    DispatchCase, FloatAggregate, FloatBinary, FloatNode, FloatUnary, IntAggregate, IntBinary,
-    IntNode, IntUnary, ObjectiveTest, Test, TimeCheck, ValueCheck,
+    Condition, DispatchCase, FloatAggregate, FloatBinary, FloatProvider, FloatUnary, IntAggregate,
+    IntBinary, IntProvider, IntUnary, ObjectiveTest, TimeCheck, ValueCheck,
 };
 use crate::score_target::ScoreTarget;
 use crate::weather_view::WeatherView;
 use crate::weighted_entry::WeightedEntry;
 
-pub(crate) struct Evaluation<'e, 'i, 'c, E, W, R> {
+pub struct ConditionEvaluation<'e, 'i, 'c, E, W, R> {
     inputs: LootInputs<'i, 'c, E, W>,
     random: &'e mut R,
     scratch: &'e mut PredicateScratch,
 }
 
-impl<'e, 'i, 'c, E: Copy, W: LootWorld<E>, R: Random> Evaluation<'e, 'i, 'c, E, W, R> {
-    pub(crate) fn new(
+impl<'e, 'i, 'c, E: Copy, W: LootWorld<E>, R: Random> ConditionEvaluation<'e, 'i, 'c, E, W, R> {
+    pub fn new(
         inputs: LootInputs<'i, 'c, E, W>,
         random: &'e mut R,
         scratch: &'e mut PredicateScratch,
@@ -38,29 +38,29 @@ impl<'e, 'i, 'c, E: Copy, W: LootWorld<E>, R: Random> Evaluation<'e, 'i, 'c, E, 
         }
     }
 
-    pub(crate) fn test(&mut self, test: &Test) -> bool {
+    pub fn test(&mut self, test: &Condition) -> bool {
         let LootInputs {
             named,
             context,
             world,
         } = self.inputs;
         match test {
-            Test::Never => false,
-            Test::Named { index, .. } => named
+            Condition::Never => false,
+            Condition::Named { index, .. } => named
                 .predicates
                 .get(*index)
                 .is_some_and(|entry| self.test(&entry.node)),
-            Test::Inverted(term) => !self.test(term),
-            Test::AnyOf(terms) => terms.iter().any(|term| self.test(term)),
-            Test::AllOf(terms) => terms.iter().all(|term| self.test(term)),
-            Test::SurvivesExplosion => context
+            Condition::Inverted(term) => !self.test(term),
+            Condition::AnyOf(terms) => terms.iter().any(|term| self.test(term)),
+            Condition::AllOf(terms) => terms.iter().all(|term| self.test(term)),
+            Condition::SurvivesExplosion => context
                 .explosion_radius
                 .is_none_or(|radius| self.random.next_f32() <= 1.0 / radius),
-            Test::RandomChance(chance) => {
+            Condition::RandomChance(chance) => {
                 let chance = self.read_float(chance);
                 self.random.next_f32() < chance
             }
-            Test::TableBonus {
+            Condition::TableBonus {
                 enchantment,
                 chances,
             } => {
@@ -74,23 +74,25 @@ impl<'e, 'i, 'c, E: Copy, W: LootWorld<E>, R: Random> Evaluation<'e, 'i, 'c, E, 
                     .get(level.min(last))
                     .is_some_and(|&chance| self.random.next_f32() < chance)
             }
-            Test::MatchBlock { predicate, .. } => context
+            Condition::MatchBlock { predicate, .. } => context
                 .block_state
                 .is_some_and(|state| predicate.matches_state(Some(state), context.block_entity)),
-            Test::MatchTool(predicate) => context.tool.is_some_and(|tool| {
+            Condition::MatchTool(predicate) => context.tool.is_some_and(|tool| {
                 predicate.as_ref().is_none_or(|predicate| {
                     predicate.matches(ItemSubject::from(tool), &named.items)
                 })
             }),
-            Test::LocationCheck { offset, predicate } => context.origin.is_some_and(|origin| {
-                let Some(predicate) = predicate else {
-                    return true;
-                };
-                named.smoke.as_ref().is_ok_and(|smoke| {
-                    predicate.matches(world, origin + *offset, smoke, self.scratch)
+            Condition::LocationCheck { offset, predicate } => {
+                context.origin.is_some_and(|origin| {
+                    let Some(predicate) = predicate else {
+                        return true;
+                    };
+                    named.smoke.as_ref().is_ok_and(|smoke| {
+                        predicate.matches(world, origin + *offset, smoke, self.scratch)
+                    })
                 })
-            }),
-            Test::EntityProperties { target, predicate } => {
+            }
+            Condition::EntityProperties { target, predicate } => {
                 let Some(predicate) = predicate else {
                     return true;
                 };
@@ -100,32 +102,34 @@ impl<'e, 'i, 'c, E: Copy, W: LootWorld<E>, R: Random> Evaluation<'e, 'i, 'c, E, 
                     predicate.matches(world, context.origin, entity, tables, self.scratch)
                 })
             }
-            Test::EnchantedBonus(bonus) => {
+            Condition::EnchantedBonus(bonus) => {
                 let chance = bonus.chance(world, context.attacking_entity);
                 self.random.next_f32() < chance
             }
-            Test::KilledByPlayer => context.last_damage_player.is_some(),
-            Test::EntityScores { target, scores } => self.entity_scores(*target, scores),
-            Test::DamageSourceProperties(predicate) => {
+            Condition::KilledByPlayer => context.last_damage_player.is_some(),
+            Condition::EntityScores { target, scores } => self.entity_scores(*target, scores),
+            Condition::DamageSourceProperties(predicate) => {
                 self.damage_source_properties(predicate.as_deref())
             }
-            Test::WeatherCheck {
+            Condition::WeatherCheck {
                 raining,
                 thundering,
             } => weather_check(*raining, *thundering, world),
-            Test::TimeCheck(time) => self.time_check(time),
-            Test::IntValueCheck(check) => self.value_check(check, Self::read_int),
-            Test::FloatValueCheck(check) => self.value_check(check, Self::read_float),
-            Test::EnchantmentActiveCheck { active } => context.enchantment_active == Some(*active),
-            Test::EnvironmentAttributeCheck(check) => check.matches(world, context.origin),
+            Condition::TimeCheck(time) => self.time_check(time),
+            Condition::IntValueCheck(check) => self.value_check(check, Self::read_int),
+            Condition::FloatValueCheck(check) => self.value_check(check, Self::read_float),
+            Condition::EnchantmentActiveCheck { active } => {
+                context.enchantment_active == Some(*active)
+            }
+            Condition::EnvironmentAttributeCheck(check) => check.matches(world, context.origin),
         }
     }
 
-    pub(crate) fn read_int(&mut self, node: &IntNode) -> i32 {
+    pub fn read_int(&mut self, node: &IntProvider) -> i32 {
         self.int(node).unwrap_or(0)
     }
 
-    pub(crate) fn read_float(&mut self, node: &FloatNode) -> f32 {
+    pub fn read_float(&mut self, node: &FloatProvider) -> f32 {
         self.float(node)
             .filter(|value| value.is_finite())
             .unwrap_or(0.0)
@@ -186,34 +190,34 @@ impl<'e, 'i, 'c, E: Copy, W: LootWorld<E>, R: Random> Evaluation<'e, 'i, 'c, E, 
         check.test.contains(value, |bound| read(self, bound))
     }
 
-    fn int(&mut self, node: &IntNode) -> Option<i32> {
+    fn int(&mut self, node: &IntProvider) -> Option<i32> {
         match node {
-            IntNode::Fault => None,
-            IntNode::Constant(value) => Some(*value),
-            IntNode::Named { index, .. } => {
+            IntProvider::Fault => None,
+            IntProvider::Constant(value) => Some(*value),
+            IntProvider::Named { index, .. } => {
                 let named = self.inputs.named;
                 self.int(&named.ints.get(*index)?.node)
             }
-            IntNode::Unary(IntUnary::Abs, input) => self.int(input)?.checked_abs(),
-            IntNode::Unary(IntUnary::Negate, input) => self.int(input)?.checked_neg(),
-            IntNode::FromFloat(input) => from_float(self.float(input)?),
-            IntNode::Binary(op, left, right) => {
+            IntProvider::Unary(IntUnary::Abs, input) => self.int(input)?.checked_abs(),
+            IntProvider::Unary(IntUnary::Negate, input) => self.int(input)?.checked_neg(),
+            IntProvider::FromFloat(input) => from_float(self.float(input)?),
+            IntProvider::Binary(op, left, right) => {
                 let a = self.int(left)?;
                 let b = self.int(right)?;
                 int_binary(*op, a, b)
             }
-            IntNode::Pow(base, exponent) => {
+            IntProvider::Pow(base, exponent) => {
                 let a = self.int(base)?;
                 let b = self.int(exponent)?;
                 int_pow(a, b)
             }
-            IntNode::Uniform(min, max) => {
+            IntProvider::Uniform(min, max) => {
                 let a = self.int(min)?;
                 let b = self.int(max)?;
                 between(self.random, a, b)
             }
-            IntNode::Aggregate(op, inputs) => self.int_aggregate(*op, inputs),
-            IntNode::Conditional {
+            IntProvider::Aggregate(op, inputs) => self.int_aggregate(*op, inputs),
+            IntProvider::Conditional {
                 condition,
                 on_true,
                 on_false,
@@ -221,16 +225,16 @@ impl<'e, 'i, 'c, E: Copy, W: LootWorld<E>, R: Random> Evaluation<'e, 'i, 'c, E, 
                 let selected = self.conditional(condition, on_true, on_false);
                 self.int(selected)
             }
-            IntNode::Dispatcher { cases, default } => {
+            IntProvider::Dispatcher { cases, default } => {
                 let selected = self.dispatch(cases, default);
                 self.int(selected)
             }
-            IntNode::WeightedList { total, entries } => {
+            IntProvider::WeightedList { total, entries } => {
                 let selected = self.weighted(*total, entries)?;
                 self.int(selected)
             }
-            IntNode::Environment(read) => Some(self.environment_int(read)),
-            IntNode::Storage {
+            IntProvider::Environment(read) => Some(self.environment_int(read)),
+            IntProvider::Storage {
                 storage,
                 path,
                 fallback,
@@ -242,14 +246,14 @@ impl<'e, 'i, 'c, E: Copy, W: LootWorld<E>, R: Random> Evaluation<'e, 'i, 'c, E, 
                 Some(number) => Some(number.to_i32()),
                 None => self.int(fallback),
             },
-            IntNode::Binomial(n, p) => {
+            IntProvider::Binomial(n, p) => {
                 let trials = self.int(n)?;
                 let chance = self.float(p)?;
                 chance
                     .is_finite()
                     .then(|| binomial(self.random, trials, chance))
             }
-            IntNode::Score {
+            IntProvider::Score {
                 target,
                 objective,
                 fallback,
@@ -260,24 +264,24 @@ impl<'e, 'i, 'c, E: Copy, W: LootWorld<E>, R: Random> Evaluation<'e, 'i, 'c, E, 
         }
     }
 
-    fn float(&mut self, node: &FloatNode) -> Option<f32> {
+    fn float(&mut self, node: &FloatProvider) -> Option<f32> {
         match node {
-            FloatNode::Fault => None,
-            FloatNode::Constant(value) => Some(*value),
-            FloatNode::Named { index, .. } => {
+            FloatProvider::Fault => None,
+            FloatProvider::Constant(value) => Some(*value),
+            FloatProvider::Named { index, .. } => {
                 let named = self.inputs.named;
                 self.float(&named.floats.get(*index)?.node)
             }
-            FloatNode::Unary(op, input) => self.float(input).map(|a| float_unary(*op, a)),
-            FloatNode::FromInt(input) => self.int(input).map(|a| a as f32),
-            FloatNode::Mod(left, right) => {
+            FloatProvider::Unary(op, input) => self.float(input).map(|a| float_unary(*op, a)),
+            FloatProvider::FromInt(input) => self.int(input).map(|a| a as f32),
+            FloatProvider::Mod(left, right) => {
                 let b = self.float(right)?;
                 if b == 0.0 {
                     return Some(f32::NAN);
                 }
                 Some(self.float(left)? % b)
             }
-            FloatNode::Binary(op, left, right) => {
+            FloatProvider::Binary(op, left, right) => {
                 let a = self.float(left)?;
                 let b = self.float(right)?;
                 Some(match op {
@@ -285,7 +289,7 @@ impl<'e, 'i, 'c, E: Copy, W: LootWorld<E>, R: Random> Evaluation<'e, 'i, 'c, E, 
                     FloatBinary::Div => a / b,
                 })
             }
-            FloatNode::Pow(base, exponent) => {
+            FloatProvider::Pow(base, exponent) => {
                 let a = self.float(base)?;
                 let b = self.float(exponent)?;
                 Some(if a == 0.0 && b == 0.0 {
@@ -294,7 +298,7 @@ impl<'e, 'i, 'c, E: Copy, W: LootWorld<E>, R: Random> Evaluation<'e, 'i, 'c, E, 
                     pow_f32(a, b)
                 })
             }
-            FloatNode::Uniform(min, max) => {
+            FloatProvider::Uniform(min, max) => {
                 let a = self.float(min)?;
                 let b = self.float(max)?;
                 Some(if a >= b {
@@ -303,8 +307,8 @@ impl<'e, 'i, 'c, E: Copy, W: LootWorld<E>, R: Random> Evaluation<'e, 'i, 'c, E, 
                     self.random.next_f32() * (b - a) + a
                 })
             }
-            FloatNode::Aggregate(op, inputs) => self.float_aggregate(*op, inputs),
-            FloatNode::Conditional {
+            FloatProvider::Aggregate(op, inputs) => self.float_aggregate(*op, inputs),
+            FloatProvider::Conditional {
                 condition,
                 on_true,
                 on_false,
@@ -312,16 +316,16 @@ impl<'e, 'i, 'c, E: Copy, W: LootWorld<E>, R: Random> Evaluation<'e, 'i, 'c, E, 
                 let selected = self.conditional(condition, on_true, on_false);
                 self.float(selected)
             }
-            FloatNode::Dispatcher { cases, default } => {
+            FloatProvider::Dispatcher { cases, default } => {
                 let selected = self.dispatch(cases, default);
                 self.float(selected)
             }
-            FloatNode::WeightedList { total, entries } => {
+            FloatProvider::WeightedList { total, entries } => {
                 let selected = self.weighted(*total, entries)?;
                 self.float(selected)
             }
-            FloatNode::Environment(read) => Some(self.environment_float(read)),
-            FloatNode::Storage {
+            FloatProvider::Environment(read) => Some(self.environment_float(read)),
+            FloatProvider::Storage {
                 storage,
                 path,
                 fallback,
@@ -333,13 +337,13 @@ impl<'e, 'i, 'c, E: Copy, W: LootWorld<E>, R: Random> Evaluation<'e, 'i, 'c, E, 
                 Some(number) => Some(number.to_f32()),
                 None => self.float(fallback),
             },
-            FloatNode::EnchantmentLevel(amount) => {
+            FloatProvider::EnchantmentLevel(amount) => {
                 Some(amount.calculate(self.inputs.context.enchantment_level.unwrap_or(0)))
             }
         }
     }
 
-    fn int_aggregate(&mut self, op: IntAggregate, inputs: &[IntNode]) -> Option<i32> {
+    fn int_aggregate(&mut self, op: IntAggregate, inputs: &[IntProvider]) -> Option<i32> {
         let mut sum: i64 = 0;
         let mut product: i64 = 1;
         let mut min = i32::MAX;
@@ -365,7 +369,7 @@ impl<'e, 'i, 'c, E: Copy, W: LootWorld<E>, R: Random> Evaluation<'e, 'i, 'c, E, 
         }
     }
 
-    fn float_aggregate(&mut self, op: FloatAggregate, inputs: &[FloatNode]) -> Option<f32> {
+    fn float_aggregate(&mut self, op: FloatAggregate, inputs: &[FloatProvider]) -> Option<f32> {
         let mut value = match op {
             FloatAggregate::Add | FloatAggregate::Avg | FloatAggregate::Length => 0.0,
             FloatAggregate::Mul => 1.0,
@@ -392,7 +396,12 @@ impl<'e, 'i, 'c, E: Copy, W: LootWorld<E>, R: Random> Evaluation<'e, 'i, 'c, E, 
         })
     }
 
-    fn conditional<'n, N>(&mut self, condition: &Test, on_true: &'n N, on_false: &'n N) -> &'n N {
+    fn conditional<'n, N>(
+        &mut self,
+        condition: &Condition,
+        on_true: &'n N,
+        on_false: &'n N,
+    ) -> &'n N {
         if self.test(condition) {
             on_true
         } else {

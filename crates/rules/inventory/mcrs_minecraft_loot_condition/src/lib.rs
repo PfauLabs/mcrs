@@ -1,6 +1,5 @@
 mod add_loot_conditions;
 mod attribute_check;
-mod condition;
 mod condition_baker;
 mod condition_file;
 mod condition_problem;
@@ -12,8 +11,6 @@ mod entity_target;
 mod environment_read;
 mod environment_view;
 mod evaluation;
-mod float_provider;
-mod int_provider;
 mod loot_context;
 mod loot_inputs;
 mod loot_registries_missing;
@@ -30,7 +27,7 @@ mod weather_view;
 mod weighted_entry;
 
 pub use add_loot_conditions::add_loot_conditions;
-pub use condition::Condition;
+pub use attribute_check::AttributeCheck;
 pub use condition_baker::{BakeReport, ConditionBaker, Reported};
 pub use condition_file::{
     ConditionFile, FloatProviderFile, IntProviderFile, KeyedEntry, KeyedFile, SetFile, TagName,
@@ -38,11 +35,10 @@ pub use condition_file::{
 pub use condition_problem::ConditionProblem;
 pub use context_param::ContextParam;
 pub use context_params::{ContextParams, ParamNotAllowed};
-pub use enchanted_bonus::{equipment_level, equipment_slots};
+pub use enchanted_bonus::{EnchantedBonus, equipment_level, equipment_slots};
+pub use environment_read::{EnvironmentNumber, EnvironmentRead};
 pub use environment_view::EnvironmentView;
-pub use evaluation::{between, binomial, bounded};
-pub use float_provider::FloatProvider;
-pub use int_provider::IntProvider;
+pub use evaluation::{ConditionEvaluation, between, binomial, bounded};
 pub use loot_context::{DynamicName, LootContext};
 pub use loot_inputs::LootInputs;
 pub use loot_registries_missing::LootRegistriesMissing;
@@ -50,5 +46,12 @@ pub use loot_world::{ClockView, LootWorld, NbtNumber, ScoreHolder, ScoreView, St
 pub use member_kind::MemberKind;
 pub use named_bake::{NamedIssue, bake_named_entries};
 pub use named_entries::NamedEntries;
+pub use node::{
+    Condition, DispatchCase, FloatAggregate, FloatBinary, FloatProvider, FloatUnary, IntAggregate,
+    IntBinary, IntProvider, IntUnary, ObjectiveTest, TimeCheck, ValueCheck,
+};
+pub use number_range::NumberRange;
+pub use score_target::ScoreTarget;
 pub use tool::Tool;
 pub use weather_view::WeatherView;
+pub use weighted_entry::WeightedEntry;
