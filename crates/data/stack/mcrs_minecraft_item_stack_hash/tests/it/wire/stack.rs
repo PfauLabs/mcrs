@@ -212,7 +212,7 @@ fn one_entry_cases() -> Vec<(&'static str, ItemTemplate, &'static str, &'static 
             "10",
             "01 00 0e 6d696e6563726166743a62617365 4018000000000000 00 01 01",
         ),
-        ("tooltip_display", tooltip(stone()), "12", "01 02 03 01"),
+        ("tooltip_display", tooltip(stone()), "12", "01 01 02 03 01"),
         (
             "repair_cost",
             with_saved(stone(), DataComponentType::RepairCost, &NbtTag::Int(3)),
@@ -1481,7 +1481,7 @@ fn read_component(kind: &str, value: Vec<u8>) -> ItemTemplate {
 fn a_shaped_entry_allocates_only_the_bytes_that_the_patch_holds() {
     let names = report_names().expect("the reports load");
     let one = unhex("01 01 01 00 01 40");
-    let two = unhex("01 01 02 00 01 40 3c 0b 0a00");
+    let two = unhex("01 01 02 00 01 40 3d 0b 0a00");
     let count = |bytes: &[u8]| {
         let before = allocations();
         let read = read_wire(&mut &bytes[..], names);
