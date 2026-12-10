@@ -408,6 +408,7 @@ fn nbt_form(form: NbtForm) -> &'static str {
     match form {
         NbtForm::Network => "Network",
         NbtForm::Snbt => "Snbt",
+        NbtForm::Compound => "Compound",
     }
 }
 

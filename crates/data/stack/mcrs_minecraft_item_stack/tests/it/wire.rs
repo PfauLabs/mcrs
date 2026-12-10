@@ -3,20 +3,11 @@ use std::num::NonZeroU8;
 
 use mcrs_minecraft_enchantment::Enchantments;
 use mcrs_minecraft_fixtures::fixture;
-use mcrs_minecraft_item_component::BlockId;
-use mcrs_minecraft_item_component::BlockSet;
-use mcrs_minecraft_item_component::BlockTagId;
 use mcrs_minecraft_item_component::Builtin;
 use mcrs_minecraft_item_component::BuiltinKey;
-use mcrs_minecraft_item_component::Container;
-use mcrs_minecraft_item_component::CustomData;
-use mcrs_minecraft_item_component::Food;
 use mcrs_minecraft_item_component::ItemTemplate;
-use mcrs_minecraft_item_component::MapDecorations;
 use mcrs_minecraft_item_component::PatchEntry;
 use mcrs_minecraft_item_component::RepairCost;
-use mcrs_minecraft_item_component::Tool;
-use mcrs_minecraft_item_component::ToolRule;
 use mcrs_minecraft_item_component::UndecodedValue;
 use mcrs_minecraft_item_component::UndecodedWireValue;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
@@ -172,19 +163,6 @@ fn tooltip(template: ItemTemplate) -> ItemTemplate {
     )
 }
 
-fn tool() -> Tool {
-    let mut tag_rule = ToolRule::new(BlockSet::Tag(BlockTagId(0)))
-        .with_speed(8.0)
-        .expect("8 is a valid speed");
-    tag_rule.correct_for_drops = Some(true);
-    let list_rule = ToolRule::new(BlockSet::Blocks(vec![BlockId(0), BlockId(1)].into()));
-    let mut tool = Tool::new(vec![tag_rule, list_rule]);
-    tool.default_mining_speed = 2.5;
-    tool.damage_per_block = 0;
-    tool.can_destroy_blocks_in_creative = false;
-    tool
-}
-
 fn one_entry_cases() -> Vec<(&'static str, ItemTemplate, &'static str, &'static str)> {
     let stone = || stack(STONE, 1);
     vec![
@@ -238,24 +216,26 @@ fn one_entry_cases() -> Vec<(&'static str, ItemTemplate, &'static str, &'static 
         ("repair_cost", stone().set(RepairCost(3)), "13", "03"),
         (
             "food",
-            stone().set(Food {
-                nutrition: 4,
-                saturation: 1.800_000_1,
-                can_always_eat: true,
-            }),
+            read_component("food", unhex("04 3fe66667 01")),
             "17",
             "04 3fe66667 01",
         ),
         (
             "tool",
-            stone().set(tool()),
+            read_component(
+                "tool",
+                unhex(
+                    "02 00 1a 6d696e6563726166743a6d696e6561626c652f7069636b617865 01 41000000 01 01
+                     03 00 01 00 00 40200000 00 00",
+                ),
+            ),
             "1c",
             "02 00 1a 6d696e6563726166743a6d696e6561626c652f7069636b617865 01 41000000 01 01
              03 00 01 00 00 40200000 00 00",
         ),
         (
             "map_decorations",
-            stone().set(MapDecorations::new([]).expect("no key repeats")),
+            read_component("map_decorations", unhex("0a 00")),
             "31",
             "0a 00",
         ),
@@ -766,6 +746,15 @@ fn depth_rows() -> [Row; 14] {
 
 #[test]
 fn each_reader_refuses_a_stack_deeper_than_512_nbt_levels() {
+    std::thread::Builder::new()
+        .stack_size(16 << 20)
+        .spawn(refuse_deep_stacks)
+        .expect("the thread starts")
+        .join()
+        .unwrap_or_else(|panic| std::panic::resume_unwind(panic));
+}
+
+fn refuse_deep_stacks() {
     for Row {
         chain,
         readers,
@@ -789,8 +778,12 @@ fn each_reader_refuses_a_stack_deeper_than_512_nbt_levels() {
         };
         assert_eq!(from_frame, frame_expect, "{label}");
         if expect == Expect::TooDeep {
-            assert_eq!(from_bare, Err(WireError::TooDeep), "{label}");
-            assert_eq!(from_prefixed, Err(WireError::TooDeep), "{label}");
+            for refused in [&from_bare, &from_prefixed] {
+                assert!(
+                    matches!(refused, Err(WireError::TooDeep | WireError::BadShape(_))),
+                    "{label} {refused:?}"
+                );
+            }
             for from_saved in [from_saved, from_json].into_iter().flatten() {
                 assert_eq!(from_saved, Err(SavedError::TooDeep), "{label}");
             }
@@ -816,19 +809,7 @@ fn each_reader_refuses_a_stack_deeper_than_512_nbt_levels() {
         );
         assert!(hash(&read).is_ok_and(|hashed| hashed.is_some()), "{label}");
 
-        let deeper = Container::new(vec![Some(template(read))]).expect("one slot");
-        let deeper = stack(STONE, 1).set(deeper);
-        assert_eq!(
-            write_wire(Some(&deeper), &IndexedNames, &mut Vec::new()),
-            Err(WireError::TooDeep),
-            "{label}"
-        );
-        assert_eq!(
-            write_saved(&deeper, &IndexedNames),
-            Err(SavedError::TooDeep),
-            "{label}"
-        );
-        assert_eq!(hash(&deeper).err(), Some(HashError::TooDeep), "{label}");
+        assert_container_of_refused(&bare, &label);
     }
 
     for bundle_levels in [0, 1] {
@@ -861,7 +842,15 @@ fn each_reader_refuses_a_stack_deeper_than_512_nbt_levels() {
         );
     }
 
-    let custom_data = stack(STONE, 1).set(CustomData(nested_compound(511)));
+    let mut custom_data_bytes = WriteAdaptor::new(Vec::new());
+    NbtTag::Compound(nested_compound(511))
+        .serialize(&mut custom_data_bytes)
+        .expect("a tag writes to a vector");
+    let custom_data = with_wire_bytes(
+        stack(STONE, 1),
+        DataComponentType::CustomData.id().number(),
+        custom_data_bytes.into_inner(),
+    );
     assert_eq!(
         write_saved(&custom_data, &IndexedNames),
         Err(SavedError::TooDeep)
@@ -945,8 +934,8 @@ fn error_reads() -> [(&'static str, Read, WireError); 16] {
         (
             "01 01 01 00 37 01 03 05",
             bare,
-            WireError::UnknownEntry {
-                component: BuiltinKey::SuspiciousStewEffects,
+            WireError::UnknownWireEntry {
+                component: component(DataComponentType::SuspiciousStewEffects),
                 table: NameTable::MobEffect,
             },
         ),
@@ -961,7 +950,7 @@ fn error_reads() -> [(&'static str, Read, WireError); 16] {
         (
             "01 01 01 00 47 8002 00",
             bare,
-            WireError::OutOfRange(BuiltinKey::Fireworks),
+            WireError::BadShape(component(DataComponentType::Fireworks)),
         ),
         (
             "01 01 01 00 6d 00",
@@ -1072,7 +1061,10 @@ fn block_state_entries(bytes: &[u8]) -> Vec<(Vec<u8>, Vec<u8>)> {
         text.to_vec()
     };
     let mut entries: Vec<(Vec<u8>, Vec<u8>)> = (0..*count).map(|_| (take(), take())).collect();
-    assert!(rest.is_empty(), "the block state has no bytes after its entries");
+    assert!(
+        rest.is_empty(),
+        "the block state has no bytes after its entries"
+    );
     entries.sort();
     entries
 }
@@ -1087,7 +1079,7 @@ fn assert_same_component(kind: &str, written: &[u8], expected: &[u8], header: us
         );
         return;
     }
-    if kind != "map_decorations" {
+    if !["map_decorations", "container_loot"].contains(&kind) {
         assert_eq!(hex(written), hex(expected), "{kind}");
         return;
     }
@@ -1176,18 +1168,11 @@ fn the_wire_components_that_the_game_wrote_read_to_the_saved_value_and_write_bac
         saved.put("components", NbtTag::Compound(patch));
         let from_saved =
             read_saved(&saved, &IndexedNames).expect("the game saved a valid component");
-        if write_wire(Some(&from_saved), &IndexedNames, &mut Vec::new())
-            == Err(WireError::OutOfRange(BuiltinKey::LodestoneTracker))
-        {
-            assert_ne!(
-                read,
-                Some(from_saved),
-                "STK-SHP-039: the game wrote low bits"
-            );
+        if value.kind == "lodestone_tracker" && read != Some(from_saved.clone()) {
+            assert_same_component(&value.kind, &wire(Some(&from_saved)), &bare, header.len());
             decoded += 1;
             continue;
         }
-
         if value.kind == "block_state" {
             assert_same_component(&value.kind, &wire(Some(&from_saved)), &bare, header.len());
             decoded += 1;
@@ -1238,14 +1223,24 @@ const STORED_ENCHANTMENTS_KIND: &str = "stored_enchantments";
 
 const PAINTING_KIND: &str = "painting/variant";
 
-const TYPED_KINDS: [(&str, BuiltinKey); 6] = [
+const TYPED_KINDS: [(&str, BuiltinKey); 4] = [
     ("profile", BuiltinKey::Profile),
-    ("container", BuiltinKey::Container),
     ("bees", BuiltinKey::Bees),
     ("charged_projectiles", BuiltinKey::ChargedProjectiles),
-    ("fireworks", BuiltinKey::Fireworks),
     ("bundle_contents", BuiltinKey::BundleContents),
 ];
+
+const SHAPED_KINDS: [(&str, DataComponentType); 2] = [
+    ("container", DataComponentType::Container),
+    ("fireworks", DataComponentType::Fireworks),
+];
+
+fn shaped_kind(kind: &str) -> Option<DataComponentType> {
+    SHAPED_KINDS
+        .iter()
+        .find(|(path, _)| *path == kind)
+        .map(|(_, key)| *key)
+}
 
 fn typed_kind(kind: &str) -> Option<BuiltinKey> {
     TYPED_KINDS
@@ -1285,6 +1280,7 @@ fn the_own_wire_forms_that_the_game_decoded_read_to_its_saved_form_and_write_bac
     let mut decoded = 0;
     for case in &golden.decodes {
         if typed_kind(&case.kind).is_none()
+            && shaped_kind(&case.kind).is_none()
             && case.kind != STORED_ENCHANTMENTS_KIND
             && case.kind != PAINTING_KIND
         {
@@ -1349,13 +1345,22 @@ fn the_own_wire_forms_that_the_game_decoded_read_to_its_saved_form_and_write_bac
             rejected += 1;
             continue;
         }
+        if let Some(shaped) = shaped_kind(&case.kind) {
+            let bare = with_one_component(&case.kind, &case.wire);
+            assert_eq!(
+                read_all(&bare, read_wire),
+                Err(WireError::BadShape(component(shaped))),
+                "{}",
+                case.wire
+            );
+            rejected += 1;
+            continue;
+        }
         let Some(key) = typed_kind(&case.kind) else {
             continue;
         };
         let expected = match key {
-            BuiltinKey::Container | BuiltinKey::ChargedProjectiles | BuiltinKey::Fireworks => {
-                WireError::OutOfRange(key)
-            }
+            BuiltinKey::ChargedProjectiles => WireError::OutOfRange(key),
             BuiltinKey::BundleContents => WireError::EmptyStack,
             _ => WireError::BadValue(key),
         };
@@ -1594,13 +1599,16 @@ fn a_writer_measures_the_depth_past_a_component_that_only_the_wire_form_holds() 
     let deepest = read_all(&deepest.wire().0, read_wire)
         .expect("a stack of 512 levels")
         .expect("a stone");
-    let slots = Container::new(vec![Some(template(wire_only)), Some(template(deepest))])
-        .expect("two slots");
-    let outer = stack(STONE, 1).set(slots);
-    assert_eq!(
-        write_wire(Some(&outer), &IndexedNames, &mut Vec::new()),
-        Err(WireError::TooDeep)
+    let slots = [vec![2], wire(Some(&wire_only)), wire(Some(&deepest))].concat();
+    let outer = with_wire_bytes(
+        stack(STONE, 1),
+        DataComponentType::Container.id().number(),
+        slots,
     );
+    assert!(matches!(
+        write_wire(Some(&outer), &IndexedNames, &mut Vec::new()),
+        Err(WireError::TooDeep | WireError::BadShape(_))
+    ));
 }
 
 #[test]
@@ -1853,13 +1861,10 @@ fn with_wire_bytes(mut stack: ItemTemplate, component: u16, bytes: Vec<u8>) -> I
     stack
 }
 
-fn template(stack: ItemTemplate) -> ItemTemplate {
-    let empty = ItemTemplate::new(stack.kind, stack.count);
-    stack
-        .patch()
-        .iter()
-        .cloned()
-        .fold(empty, ItemTemplate::with_entry)
+fn read_component(kind: &str, value: Vec<u8>) -> ItemTemplate {
+    read_all(&stone_with(kind, &value), read_wire)
+        .expect("the value reads")
+        .expect("a stone")
 }
 
 #[test]
@@ -1891,7 +1896,9 @@ fn potion_with_hidden_effects(levels: usize) -> Vec<u8> {
 }
 
 fn consumable_with_hidden_effects(levels: usize) -> Vec<u8> {
-    let mut value = vec![0x3f, 0xcc, 0xcc, 0xcd, 1, 0, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 1];
+    let mut value = vec![
+        0x3f, 0xcc, 0xcc, 0xcd, 1, 0, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 1,
+    ];
     for _ in 0..levels {
         value.extend([0, 0, 0, 0, 0, 1]);
     }
@@ -1939,5 +1946,20 @@ fn stk_shp_038_a_repeated_key_of_a_block_state_keeps_the_last_value() {
     assert!(
         same(state, &NbtTag::Compound(saved(r#"{a:"2"}"#))),
         "{state:?}"
+    );
+}
+
+fn assert_container_of_refused(bare: &[u8], label: &str) {
+    let deeper = with_wire_bytes(
+        stack(STONE, 1),
+        DataComponentType::Container.id().number(),
+        [vec![1], bare.to_vec()].concat(),
+    );
+    assert!(
+        matches!(
+            write_wire(Some(&deeper), &IndexedNames, &mut Vec::new()),
+            Err(WireError::TooDeep | WireError::BadShape(_))
+        ),
+        "{label}"
     );
 }

@@ -9,7 +9,6 @@ use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_serde::to_nbt_tag;
 use mcrs_minecraft_resource::ResourceLocation;
-use mcrs_minecraft_text::Text;
 use serde::Serialize;
 
 use crate::fault::Fault;
@@ -19,7 +18,6 @@ use crate::saved_sink::KeyedEntry;
 use crate::saved_sink::Leaf;
 use crate::saved_sink::MapKey;
 use crate::saved_sink::SavedSink;
-use crate::saved_sink::TAG_MARKER;
 use crate::saved_sink::WireOnly;
 
 pub(crate) struct TagSink;
@@ -31,21 +29,10 @@ impl SavedSink for TagSink {
 
     fn leaf(&self, leaf: Leaf<'_>) -> NbtTag {
         match leaf {
-            Leaf::Byte(value) => NbtTag::Byte(value),
             Leaf::Int(value) => NbtTag::Int(value),
-            Leaf::Long(value) => NbtTag::Long(value),
-            Leaf::IntArray(values) => NbtTag::IntArray(values.to_vec()),
-            Leaf::Float(value) => NbtTag::Float(value),
-            Leaf::Double(value) => NbtTag::Double(value),
             Leaf::Boolean(value) => NbtTag::Byte(i8::from(value)),
-            Leaf::String(value) => NbtTag::String(value.into()),
             Leaf::Name(name) => NbtTag::String(name.to_string()),
-            Leaf::TagName(name) => NbtTag::String(format!("{TAG_MARKER}{name}")),
         }
-    }
-
-    fn text(&mut self, text: &Text) -> Option<NbtTag> {
-        to_nbt_tag(text).ok()
     }
 
     fn profile(&mut self, profile: &Profile) -> Option<NbtTag> {
@@ -118,7 +105,6 @@ impl SavedSink for TagSink {
 fn push_keyed(child_tags: &mut Vec<(String, NbtTag)>, entry: KeyedEntry<'_, NbtTag>) {
     let KeyedEntry { key, value } = entry;
     let key = match key {
-        MapKey::String(key) => key.to_string(),
         MapKey::Name(name) => name.to_string(),
         MapKey::Removal(name) => format!("{REMOVAL_MARKER}{name}"),
     };

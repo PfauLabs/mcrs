@@ -2,8 +2,7 @@ use core::hash::Hash;
 use core::hash::Hasher;
 
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-
-use crate::custom_data::compounds_equal;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 
 #[derive(Clone, Debug)]
 pub struct EntityData {
@@ -43,3 +42,32 @@ impl Hash for EntityData {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct EntityTypeId(pub u16);
+
+fn compounds_equal(left: &NbtCompound, right: &NbtCompound) -> bool {
+    left.child_tags.len() == right.child_tags.len()
+        && contains_each_entry(left, right)
+        && contains_each_entry(right, left)
+}
+
+fn contains_each_entry(entries: &NbtCompound, within: &NbtCompound) -> bool {
+    entries.child_tags.iter().all(|(key, value)| {
+        within
+            .child_tags
+            .iter()
+            .any(|(other_key, other)| key == other_key && tags_equal(value, other))
+    })
+}
+
+fn tags_equal(left: &NbtTag, right: &NbtTag) -> bool {
+    match (left, right) {
+        (NbtTag::Compound(left), NbtTag::Compound(right)) => compounds_equal(left, right),
+        (NbtTag::List(left), NbtTag::List(right)) => {
+            left.len() == right.len()
+                && left
+                    .iter()
+                    .zip(right)
+                    .all(|(left, right)| tags_equal(left, right))
+        }
+        (left, right) => left == right,
+    }
+}

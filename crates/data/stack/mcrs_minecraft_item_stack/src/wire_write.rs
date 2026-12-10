@@ -1,55 +1,27 @@
 use alloc::vec::Vec;
 
-use mcrs_minecraft_item_component::BannerLayer;
 use mcrs_minecraft_item_component::BeeOccupant;
-use mcrs_minecraft_item_component::BlockSet;
 use mcrs_minecraft_item_component::Builtin;
 use mcrs_minecraft_item_component::BuiltinKey;
 use mcrs_minecraft_item_component::ChargedProjectiles;
-use mcrs_minecraft_item_component::Container;
-use mcrs_minecraft_item_component::CustomData;
-use mcrs_minecraft_item_component::DyeColor;
 use mcrs_minecraft_item_component::EnchantmentGlintOverride;
-use mcrs_minecraft_item_component::FireworkExplosion;
-use mcrs_minecraft_item_component::FireworkShape;
-use mcrs_minecraft_item_component::Fireworks;
-use mcrs_minecraft_item_component::InlineInstrument;
-use mcrs_minecraft_item_component::Instrument;
-use mcrs_minecraft_item_component::InstrumentId;
 use mcrs_minecraft_item_component::ItemTemplate;
 use mcrs_minecraft_item_component::MapId;
-use mcrs_minecraft_item_component::OminousBottleAmplifier;
 use mcrs_minecraft_item_component::PatchEntry;
-use mcrs_minecraft_item_component::RegistryValue;
 use mcrs_minecraft_item_component::RepairCost;
-use mcrs_minecraft_item_component::SoundEventRef;
-use mcrs_minecraft_item_component::SuspiciousStewEffects;
-use mcrs_minecraft_item_component::Tool;
 use mcrs_minecraft_nbt::MAX_DEPTH;
-use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_wire::Encode;
 
 use crate::WireError;
 use crate::entries::Entries;
-use crate::fault::Fault;
 use crate::is_air::is_air;
 use crate::nbt_level::LIST_TEMPLATE_LEVELS;
-use crate::nbt_level::SLOT_TEMPLATE_LEVELS;
-use crate::saved_form::saved_form;
-use crate::tag_sink::TagSink;
 use crate::var_int::put_length;
 use crate::var_int::put_var_int;
-use crate::wire_marker::WIRE_HOLDER_SET_TAG;
-use crate::wire_marker::WIRE_INLINE_VALUE;
-use crate::wire_text::write_text;
 use mcrs_minecraft_item_shape as item_shape;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
-
-fn write_registry_reference(output: &mut Vec<u8>, id: u16) {
-    put_var_int(output, i32::from(id) + 1);
-}
 
 pub(crate) fn write_patch<L: NameLookup>(
     patch: &[PatchEntry],
@@ -162,50 +134,15 @@ pub(crate) fn write_value<L: NameLookup>(
         Builtin::RepairCost(RepairCost(number)) | Builtin::MapId(MapId(number)) => {
             put_var_int(output, *number);
         }
-        Builtin::Food(food) => {
-            put_var_int(output, food.nutrition);
-            output.extend_from_slice(&food.saturation.to_be_bytes());
-            put_boolean(output, food.can_always_eat);
-        }
-        Builtin::Tool(tool) => writer.tool(tool, output)?,
-        Builtin::MapDecorations(_) => writer.saved_form_as_nbt(value, output)?,
         Builtin::Profile(profile) => profile
             .encode(&mut *output)
             .map_err(|_| WireError::BadValue(writer.component))?,
         Builtin::EnchantmentGlintOverride(EnchantmentGlintOverride(value)) => {
             put_boolean(output, *value);
         }
-        Builtin::LodestoneTracker(tracker) => {
-            writer.optional(tracker.target.as_ref(), output, |writer, target, output| {
-                writer.identifier(target.dimension(), output)?;
-                target
-                    .pos
-                    .encode(&mut *output)
-                    .map_err(|_| WireError::OutOfRange(writer.component))
-            })?;
-            put_boolean(output, tracker.tracked);
-        }
-        Builtin::CustomData(CustomData(compound)) => compound
-            .encode(&mut *output)
-            .map_err(|_| WireError::BadValue(writer.component))?,
-        Builtin::SuspiciousStewEffects(SuspiciousStewEffects(effects)) => {
-            writer.list(effects, output, |_, effect, output| {
-                put_var_int(output, i32::from(effect.effect.0));
-                put_var_int(output, effect.duration);
-                Ok(())
-            })?;
-        }
-        Builtin::OminousBottleAmplifier(OminousBottleAmplifier(amplifier)) => {
-            put_var_int(output, *amplifier);
-        }
-        Builtin::Instrument(Instrument(instrument)) => writer.instrument(instrument, output)?,
         Builtin::ChargedProjectiles(value) => writer.charged_projectiles(value, output)?,
         Builtin::BundleContents(value) => writer.list(&value.0, output, Writer::list_template)?,
-        Builtin::Fireworks(fireworks) => writer.fireworks(fireworks, output)?,
-        Builtin::BannerPatterns(value) => writer.list(&value.0, output, Writer::banner_layer)?,
-        Builtin::Container(container) => writer.container(container, output)?,
         Builtin::Bees(value) => writer.list(&value.0, output, Writer::bee)?,
-        Builtin::ContainerLoot(_) => writer.saved_form_as_nbt(value, output)?,
     }
     Ok(())
 }
@@ -221,108 +158,6 @@ struct Writer<'names, L> {
 }
 
 impl<L: NameLookup> Writer<'_, L> {
-    fn identifier(
-        &self,
-        location: ResourceLocation<'_>,
-        output: &mut Vec<u8>,
-    ) -> Result<(), WireError> {
-        location
-            .encode(&mut *output)
-            .map_err(|_| WireError::OutOfRange(self.component))
-    }
-
-    fn saved_form_as_nbt(&self, value: &Builtin, output: &mut Vec<u8>) -> Result<(), WireError> {
-        let tag = saved_form(value, self.names, &mut TagSink).map_err(Fault::into_wire)?;
-        tag.encode(&mut *output)
-            .map_err(|_| WireError::BadValue(self.component))
-    }
-
-    fn list_id<T: PartialEq>(
-        &self,
-        list: &[T],
-        value: T,
-        output: &mut Vec<u8>,
-    ) -> Result<(), WireError> {
-        let index = list
-            .iter()
-            .position(|entry| *entry == value)
-            .ok_or(WireError::BadValue(self.component))?;
-        put_length(output, index)
-    }
-
-    fn tool(&self, tool: &Tool, output: &mut Vec<u8>) -> Result<(), WireError> {
-        put_length(output, tool.rules.len())?;
-        for rule in tool.rules.iter() {
-            self.block_set(&rule.blocks, output)?;
-            put_boolean(output, rule.speed().is_some());
-            if let Some(speed) = rule.speed() {
-                output.extend_from_slice(&speed.to_be_bytes());
-            }
-            put_boolean(output, rule.correct_for_drops.is_some());
-            if let Some(correct_for_drops) = rule.correct_for_drops {
-                put_boolean(output, correct_for_drops);
-            }
-        }
-        output.extend_from_slice(&tool.default_mining_speed.to_be_bytes());
-        put_var_int(output, tool.damage_per_block);
-        put_boolean(output, tool.can_destroy_blocks_in_creative);
-        Ok(())
-    }
-
-    fn block_set(&self, blocks: &BlockSet, output: &mut Vec<u8>) -> Result<(), WireError> {
-        match blocks {
-            BlockSet::Tag(block_tag) => {
-                let name = self
-                    .names
-                    .tag_name(NameTable::Block, block_tag.0)
-                    .ok_or(WireError::UnnamedId(NameTable::Block))?;
-                put_var_int(output, WIRE_HOLDER_SET_TAG);
-                self.identifier(name, output)
-            }
-            BlockSet::Blocks(blocks) => {
-                let form = blocks.len().checked_add(1).ok_or(WireError::TooLong)?;
-                put_length(output, form)?;
-                for block in blocks.iter() {
-                    put_var_int(output, i32::from(block.0));
-                }
-                Ok(())
-            }
-        }
-    }
-
-    fn optional<T>(
-        &self,
-        value: Option<T>,
-        output: &mut Vec<u8>,
-        write: impl FnOnce(&Self, T, &mut Vec<u8>) -> Result<(), WireError>,
-    ) -> Result<(), WireError> {
-        put_boolean(output, value.is_some());
-        value.map_or(Ok(()), |value| write(self, value, output))
-    }
-
-    fn sound_event(&self, sound: &SoundEventRef, output: &mut Vec<u8>) -> Result<(), WireError> {
-        match sound {
-            SoundEventRef::Reference(id) => {
-                write_registry_reference(output, id.0);
-                Ok(())
-            }
-            SoundEventRef::Inline(inline) => {
-                put_var_int(output, WIRE_INLINE_VALUE);
-                self.identifier(inline.sound_id.as_location(), output)?;
-                self.optional(inline.range.0, output, |_, range, output| {
-                    output.extend_from_slice(&range.to_be_bytes());
-                    Ok(())
-                })
-            }
-        }
-    }
-
-    fn string(&self, value: &str, output: &mut Vec<u8>) -> Result<(), WireError> {
-        value
-            .encode(&mut *output)
-            .map_err(|_| WireError::OutOfRange(self.component))
-    }
-
     fn list<T>(
         &self,
         values: &[T],
@@ -334,27 +169,6 @@ impl<L: NameLookup> Writer<'_, L> {
             write(self, value, output)?;
         }
         Ok(())
-    }
-
-    fn instrument(
-        &self,
-        instrument: &RegistryValue<InstrumentId, InlineInstrument>,
-        output: &mut Vec<u8>,
-    ) -> Result<(), WireError> {
-        match instrument {
-            RegistryValue::Reference(id) => {
-                write_registry_reference(output, id.0);
-                Ok(())
-            }
-            RegistryValue::Inline(inline) => {
-                put_var_int(output, WIRE_INLINE_VALUE);
-                self.sound_event(&inline.sound_event, output)?;
-                output.extend_from_slice(&inline.use_duration.to_be_bytes());
-                output.extend_from_slice(&inline.range.to_be_bytes());
-                put_var_int(output, inline.durability_damage);
-                write_text(&inline.description, self.component, output)
-            }
-        }
     }
 
     fn list_template(&self, stack: &ItemTemplate, output: &mut Vec<u8>) -> Result<(), WireError> {
@@ -396,14 +210,6 @@ impl<L: NameLookup> Writer<'_, L> {
         )
     }
 
-    fn container(&self, container: &Container, output: &mut Vec<u8>) -> Result<(), WireError> {
-        self.list(container.slots(), output, |writer, slot, output| {
-            writer.optional(slot.as_ref(), output, |writer, stack, output| {
-                writer.template(stack, output, SLOT_TEMPLATE_LEVELS)
-            })
-        })
-    }
-
     fn limited_list<T>(
         &self,
         values: &[T],
@@ -417,16 +223,6 @@ impl<L: NameLookup> Writer<'_, L> {
         self.list(values, output, write)
     }
 
-    fn fireworks(&self, fireworks: &Fireworks, output: &mut Vec<u8>) -> Result<(), WireError> {
-        put_var_int(output, i32::from(fireworks.flight_duration));
-        self.limited_list(
-            &fireworks.explosions,
-            Fireworks::MAX_EXPLOSIONS,
-            output,
-            Self::firework_explosion,
-        )
-    }
-
     fn bee(&self, occupant: &BeeOccupant, output: &mut Vec<u8>) -> Result<(), WireError> {
         put_var_int(output, i32::from(occupant.entity_data.entity_type.0));
         occupant
@@ -437,34 +233,5 @@ impl<L: NameLookup> Writer<'_, L> {
         put_var_int(output, occupant.ticks_in_hive);
         put_var_int(output, occupant.min_ticks_in_hive);
         Ok(())
-    }
-
-    fn firework_explosion(
-        &self,
-        explosion: &FireworkExplosion,
-        output: &mut Vec<u8>,
-    ) -> Result<(), WireError> {
-        self.list_id(&FireworkShape::ALL, explosion.shape, output)?;
-        for colors in [&explosion.colors, &explosion.fade_colors] {
-            self.list(colors, output, |_, color, output| {
-                output.extend_from_slice(&color.to_be_bytes());
-                Ok(())
-            })?;
-        }
-        put_boolean(output, explosion.has_trail);
-        put_boolean(output, explosion.has_twinkle);
-        Ok(())
-    }
-
-    fn banner_layer(&self, layer: &BannerLayer, output: &mut Vec<u8>) -> Result<(), WireError> {
-        match &layer.pattern {
-            RegistryValue::Reference(id) => write_registry_reference(output, id.0),
-            RegistryValue::Inline(pattern) => {
-                put_var_int(output, WIRE_INLINE_VALUE);
-                self.identifier(pattern.asset_id.as_location(), output)?;
-                self.string(&pattern.translation_key, output)?;
-            }
-        }
-        self.list_id(&DyeColor::ALL, layer.color, output)
     }
 }

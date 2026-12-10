@@ -1,77 +1,37 @@
-use alloc::borrow::Cow;
-use alloc::string::String;
 use alloc::vec::Vec;
 use core::mem;
 
-use mcrs_minecraft_banner_pattern::BannerPattern;
-use mcrs_minecraft_item_component::BannerLayer;
-use mcrs_minecraft_item_component::BannerPatternId;
-use mcrs_minecraft_item_component::BannerPatterns;
 use mcrs_minecraft_item_component::BeeOccupant;
 use mcrs_minecraft_item_component::Bees;
-use mcrs_minecraft_item_component::BlockId;
-use mcrs_minecraft_item_component::BlockSet;
-use mcrs_minecraft_item_component::BlockTagId;
 use mcrs_minecraft_item_component::Builtin;
 use mcrs_minecraft_item_component::BuiltinKey;
 use mcrs_minecraft_item_component::BundleContents;
 use mcrs_minecraft_item_component::ChargedProjectiles;
-use mcrs_minecraft_item_component::Container;
 use mcrs_minecraft_item_component::Count;
-use mcrs_minecraft_item_component::CustomData;
-use mcrs_minecraft_item_component::DimensionPos;
-use mcrs_minecraft_item_component::DyeColor;
 use mcrs_minecraft_item_component::EnchantmentGlintOverride;
 use mcrs_minecraft_item_component::EntityData;
 use mcrs_minecraft_item_component::EntityTypeId;
-use mcrs_minecraft_item_component::FireworkExplosion;
-use mcrs_minecraft_item_component::FireworkShape;
-use mcrs_minecraft_item_component::Fireworks;
-use mcrs_minecraft_item_component::Food;
-use mcrs_minecraft_item_component::InlineInstrument;
-use mcrs_minecraft_item_component::Instrument;
-use mcrs_minecraft_item_component::InstrumentId;
 use mcrs_minecraft_item_component::ItemTemplate;
 use mcrs_minecraft_item_component::Kind;
-use mcrs_minecraft_item_component::LodestoneTracker;
 use mcrs_minecraft_item_component::MapId;
-use mcrs_minecraft_item_component::MobEffectId;
-use mcrs_minecraft_item_component::OminousBottleAmplifier;
 use mcrs_minecraft_item_component::PatchEntry;
 use mcrs_minecraft_item_component::Profile;
-use mcrs_minecraft_item_component::RegistryValue;
 use mcrs_minecraft_item_component::RepairCost;
-use mcrs_minecraft_item_component::SoundEventId;
-use mcrs_minecraft_item_component::SoundEventRef;
-use mcrs_minecraft_item_component::StewEffect;
-use mcrs_minecraft_item_component::SuspiciousStewEffects;
-use mcrs_minecraft_item_component::Tool;
-use mcrs_minecraft_item_component::ToolRule;
 use mcrs_minecraft_item_component::UndecodedWireValue;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_nbt::MAX_DEPTH;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_resource::ResourceLocation;
-use mcrs_minecraft_resource::ResourceLocationBuf;
-use mcrs_minecraft_sound::{SoundEventValue, SoundRange};
 use mcrs_minecraft_wire::Decode;
-use mcrs_voxel::BlockPos;
 
 use crate::WireError;
 use crate::entries::Entries;
 use crate::is_air::is_air;
 use crate::nbt_level::LIST_TEMPLATE_LEVELS;
-use crate::nbt_level::SLOT_TEMPLATE_LEVELS;
 use crate::nbt_level::STACK_LEVEL;
 use crate::prefixed_value::prefixed_value;
-use crate::saved;
-use crate::split_nbt::split_nbt;
 use crate::var_int::length;
 use crate::var_int::read_var_int;
-use crate::wire_marker::WIRE_HOLDER_SET_TAG;
-use crate::wire_marker::WIRE_INLINE_VALUE;
-use crate::wire_text::read_text;
 use mcrs_minecraft_item_shape as item_shape;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
@@ -207,7 +167,6 @@ pub(crate) fn read_value_at<L: NameLookup>(
         BuiltinKey::BundleContents => reader
             .list_templates(input, usize::MAX)
             .map(|stacks| Builtin::BundleContents(BundleContents(stacks))),
-        BuiltinKey::Container => reader.container(input).map(Builtin::Container),
         _ => read_flat_value(&reader, input),
     }
 }
@@ -221,53 +180,16 @@ fn read_flat_value<L: NameLookup>(
     Ok(match component {
         BuiltinKey::RepairCost => Builtin::RepairCost(RepairCost(reader.var_int(input)?)),
         BuiltinKey::MapId => Builtin::MapId(MapId(reader.var_int(input)?)),
-        BuiltinKey::MapDecorations => reader.saved_form_as_nbt(input)?,
         BuiltinKey::Profile => Builtin::Profile(
             Profile::decode(input).map_err(|error| WireError::of_value(&error, component))?,
         ),
-        BuiltinKey::Food => Builtin::Food(Food {
-            nutrition: reader.var_int(input)?,
-            saturation: f32::from_be_bytes(reader.bytes(input)?),
-            can_always_eat: reader.boolean(input)?,
-        }),
-        BuiltinKey::Tool => Builtin::Tool(reader.tool(input)?),
         BuiltinKey::EnchantmentGlintOverride => {
             Builtin::EnchantmentGlintOverride(EnchantmentGlintOverride(reader.boolean(input)?))
         }
-        BuiltinKey::LodestoneTracker => Builtin::LodestoneTracker(LodestoneTracker {
-            target: reader.optional(input, Reader::global_pos)?,
-            tracked: reader.boolean(input)?,
-        }),
-        BuiltinKey::CustomData => Builtin::CustomData(CustomData(reader.custom_data(input)?)),
-        BuiltinKey::SuspiciousStewEffects => Builtin::SuspiciousStewEffects(SuspiciousStewEffects(
-            reader.list(input, |reader, input| {
-                Ok(StewEffect {
-                    effect: MobEffectId(reader.known_id(input, NameTable::MobEffect)?),
-                    duration: reader.var_int(input)?,
-                })
-            })?,
-        )),
-        BuiltinKey::OminousBottleAmplifier => {
-            Builtin::OminousBottleAmplifier(OminousBottleAmplifier(reader.var_int(input)?))
-        }
-        BuiltinKey::Instrument => Builtin::Instrument(Instrument(reader.instrument(input)?)),
-        BuiltinKey::ChargedProjectiles | BuiltinKey::BundleContents | BuiltinKey::Container => {
+        BuiltinKey::ChargedProjectiles | BuiltinKey::BundleContents => {
             return read_value_at(component, input, reader.names, reader.depth);
         }
-        BuiltinKey::Fireworks => Builtin::Fireworks(Fireworks {
-            flight_duration: u8::try_from(reader.var_int(input)?)
-                .map_err(|_| WireError::OutOfRange(component))?,
-            explosions: reader.limited_list(
-                input,
-                Fireworks::MAX_EXPLOSIONS,
-                Reader::firework_explosion,
-            )?,
-        }),
-        BuiltinKey::BannerPatterns => {
-            Builtin::BannerPatterns(BannerPatterns(reader.list(input, Reader::banner_layer)?))
-        }
         BuiltinKey::Bees => Builtin::Bees(Bees(reader.list(input, Reader::bee)?)),
-        BuiltinKey::ContainerLoot => reader.saved_form_as_nbt(input)?,
     })
 }
 
@@ -290,24 +212,9 @@ impl<L: NameLookup> Reader<'_, L> {
         usize::try_from(self.var_int(input)?).map_err(|_| self.bad())
     }
 
-    fn id(&self, input: &mut &[u8], table: NameTable) -> Result<u16, WireError> {
-        u16::try_from(self.var_int(input)?).map_err(|_| WireError::UnknownEntry {
-            component: self.component,
-            table,
-        })
-    }
-
     fn known_id(&self, input: &mut &[u8], table: NameTable) -> Result<u16, WireError> {
         let id = self.var_int(input)?;
         self.named_id(id, table)
-    }
-
-    fn list_entry<T: Copy>(&self, input: &mut &[u8], list: &[T]) -> Result<T, WireError> {
-        let id = self.var_int(input)?;
-        usize::try_from(id)
-            .ok()
-            .and_then(|index| list.get(index).copied())
-            .ok_or(self.bad())
     }
 
     fn bytes<const N: usize>(&self, input: &mut &[u8]) -> Result<[u8; N], WireError> {
@@ -326,97 +233,6 @@ impl<L: NameLookup> Reader<'_, L> {
         }
     }
 
-    fn identifier<'input>(
-        &self,
-        input: &mut &'input [u8],
-    ) -> Result<ResourceLocation<'input>, WireError> {
-        ResourceLocation::decode(input).map_err(|error| WireError::of_value(&error, self.component))
-    }
-
-    fn saved_form_as_nbt(&self, input: &mut &[u8]) -> Result<Builtin, WireError> {
-        let mut bytes = split_nbt(input, self.component)?;
-        let tag = mcrs_minecraft_nbt::without_nbt_budget(|| NbtTag::decode(&mut bytes))
-            .map_err(|error| WireError::of_value(&error, self.component))?;
-        saved::read_value(self.component, &tag, self.names)
-            .map_err(|error| WireError::of_saved(error, self.component))
-    }
-
-    fn container(&self, input: &mut &[u8]) -> Result<Container, WireError> {
-        let slots = self.templates(input, Container::MAX_SLOTS, |reader, input| {
-            reader.optional(input, |reader, input| {
-                reader.template(input, SLOT_TEMPLATE_LEVELS)
-            })
-        })?;
-        Container::new(slots).ok_or(WireError::OutOfRange(self.component))
-    }
-
-    fn tool(&self, input: &mut &[u8]) -> Result<Tool, WireError> {
-        let count = self.length(input)?;
-        let mut rules: Vec<ToolRule> = Vec::with_capacity(count.min(input.len()));
-        for _ in 0..count {
-            rules.push(self.tool_rule(input)?);
-        }
-        Ok(Tool {
-            rules: Cow::Owned(rules),
-            default_mining_speed: f32::from_be_bytes(self.bytes(input)?),
-            damage_per_block: self.var_int(input)?,
-            can_destroy_blocks_in_creative: self.boolean(input)?,
-        })
-    }
-
-    fn tool_rule(&self, input: &mut &[u8]) -> Result<ToolRule, WireError> {
-        let mut rule = ToolRule::new(self.block_set(input)?);
-        if self.boolean(input)? {
-            rule = rule
-                .with_speed(f32::from_be_bytes(self.bytes(input)?))
-                .ok_or(WireError::OutOfRange(self.component))?;
-        }
-        if self.boolean(input)? {
-            rule.correct_for_drops = Some(self.boolean(input)?);
-        }
-        Ok(rule)
-    }
-
-    fn block_set(&self, input: &mut &[u8]) -> Result<BlockSet, WireError> {
-        let form = self.var_int(input)?;
-        if form == WIRE_HOLDER_SET_TAG {
-            let name = self.identifier(input)?;
-            let block_tag =
-                self.names
-                    .tag_id(NameTable::Block, name)
-                    .ok_or(WireError::UnknownTag {
-                        component: self.component,
-                        table: NameTable::Block,
-                    })?;
-            return Ok(BlockSet::Tag(BlockTagId(block_tag)));
-        }
-        let count = usize::try_from(form)
-            .ok()
-            .and_then(|form| form.checked_sub(1))
-            .ok_or(self.bad())?;
-        let mut blocks: Vec<BlockId> = Vec::with_capacity(count.min(input.len()));
-        for _ in 0..count {
-            blocks.push(BlockId(self.id(input, NameTable::Block)?));
-        }
-        Ok(BlockSet::Blocks(Cow::Owned(blocks)))
-    }
-
-    fn optional<T>(
-        &self,
-        input: &mut &[u8],
-        read: impl FnOnce(&Self, &mut &[u8]) -> Result<T, WireError>,
-    ) -> Result<Option<T>, WireError> {
-        if self.boolean(input)? {
-            read(self, input).map(Some)
-        } else {
-            Ok(None)
-        }
-    }
-
-    fn identifier_buf(&self, input: &mut &[u8]) -> Result<ResourceLocationBuf, WireError> {
-        Ok(self.identifier(input)?.to_buf())
-    }
-
     fn named_id(&self, id: i32, table: NameTable) -> Result<u16, WireError> {
         u16::try_from(id)
             .ok()
@@ -425,24 +241,6 @@ impl<L: NameLookup> Reader<'_, L> {
                 component: self.component,
                 table,
             })
-    }
-
-    fn sound_event(&self, input: &mut &[u8]) -> Result<SoundEventRef, WireError> {
-        let Some(id) = self.registry_form(input, NameTable::SoundEvent)? else {
-            let sound_id = self.identifier_buf(input)?;
-            let range = self.optional(input, |reader, input| {
-                Ok(f32::from_be_bytes(reader.bytes(input)?))
-            })?;
-            return Ok(SoundEventRef::Inline(SoundEventValue {
-                sound_id,
-                range: SoundRange(range),
-            }));
-        };
-        Ok(SoundEventRef::Reference(SoundEventId(id)))
-    }
-
-    fn string(&self, input: &mut &[u8]) -> Result<String, WireError> {
-        String::decode(input).map_err(|error| WireError::of_value(&error, self.component))
     }
 
     fn list<T>(
@@ -481,19 +279,6 @@ impl<L: NameLookup> Reader<'_, L> {
         Ok(values)
     }
 
-    fn limited_list<T>(
-        &self,
-        input: &mut &[u8],
-        max: usize,
-        read: impl FnMut(&Self, &mut &[u8]) -> Result<T, WireError>,
-    ) -> Result<Vec<T>, WireError> {
-        let mut peek = *input;
-        if self.length(&mut peek)? > max {
-            return Err(WireError::OutOfRange(self.component));
-        }
-        self.list(input, read)
-    }
-
     fn list_templates(
         &self,
         input: &mut &[u8],
@@ -530,59 +315,6 @@ impl<L: NameLookup> Reader<'_, L> {
         Ok(stack)
     }
 
-    fn firework_explosion(&self, input: &mut &[u8]) -> Result<FireworkExplosion, WireError> {
-        let int = |reader: &Self, input: &mut &[u8]| Ok(i32::from_be_bytes(reader.bytes(input)?));
-        Ok(FireworkExplosion {
-            shape: self.list_entry(input, &FireworkShape::ALL)?,
-            colors: self.list(input, int)?,
-            fade_colors: self.list(input, int)?,
-            has_trail: self.boolean(input)?,
-            has_twinkle: self.boolean(input)?,
-        })
-    }
-
-    fn banner_layer(&self, input: &mut &[u8]) -> Result<BannerLayer, WireError> {
-        let pattern = match self.registry_form(input, NameTable::BannerPattern)? {
-            Some(id) => RegistryValue::Reference(BannerPatternId(id)),
-            None => RegistryValue::Inline(BannerPattern {
-                asset_id: self.identifier_buf(input)?,
-                translation_key: self.string(input)?,
-            }),
-        };
-        Ok(BannerLayer {
-            pattern,
-            color: self.list_entry(input, &DyeColor::ALL)?,
-        })
-    }
-
-    fn bee(&self, input: &mut &[u8]) -> Result<BeeOccupant, WireError> {
-        let entity_type = EntityTypeId(self.known_id(input, NameTable::EntityType)?);
-        Ok(BeeOccupant {
-            entity_data: EntityData::new(entity_type, self.custom_data(input)?),
-            ticks_in_hive: self.var_int(input)?,
-            min_ticks_in_hive: self.var_int(input)?,
-        })
-    }
-
-    fn global_pos(&self, input: &mut &[u8]) -> Result<DimensionPos, WireError> {
-        let dimension = self.identifier_buf(input)?;
-        let pos =
-            BlockPos::decode(input).map_err(|error| WireError::of_value(&error, self.component))?;
-        Ok(DimensionPos::new(dimension, pos))
-    }
-
-    fn registry_form(&self, input: &mut &[u8], table: NameTable) -> Result<Option<u16>, WireError> {
-        let form = self.var_int(input)?;
-        if form == WIRE_INLINE_VALUE {
-            return Ok(None);
-        }
-        let id = form
-            .checked_sub(1)
-            .filter(|id| *id >= 0)
-            .ok_or(self.bad())?;
-        self.named_id(id, table).map(Some)
-    }
-
     fn custom_data(&self, input: &mut &[u8]) -> Result<NbtCompound, WireError> {
         let mut bytes = mcrs_minecraft_nbt::split_wire(input)
             .map_err(|error| WireError::of_value(&error, self.component))?;
@@ -593,19 +325,12 @@ impl<L: NameLookup> Reader<'_, L> {
         }
     }
 
-    fn instrument(
-        &self,
-        input: &mut &[u8],
-    ) -> Result<RegistryValue<InstrumentId, InlineInstrument>, WireError> {
-        if let Some(id) = self.registry_form(input, NameTable::Instrument)? {
-            return Ok(RegistryValue::Reference(InstrumentId(id)));
-        }
-        Ok(RegistryValue::Inline(InlineInstrument {
-            sound_event: self.sound_event(input)?,
-            use_duration: f32::from_be_bytes(self.bytes(input)?),
-            range: f32::from_be_bytes(self.bytes(input)?),
-            durability_damage: self.var_int(input)?,
-            description: read_text(input, self.component)?,
-        }))
+    fn bee(&self, input: &mut &[u8]) -> Result<BeeOccupant, WireError> {
+        let entity_type = EntityTypeId(self.known_id(input, NameTable::EntityType)?);
+        Ok(BeeOccupant {
+            entity_data: EntityData::new(entity_type, self.custom_data(input)?),
+            ticks_in_hive: self.var_int(input)?,
+            min_ticks_in_hive: self.var_int(input)?,
+        })
     }
 }

@@ -12,15 +12,10 @@ workspace = true
 
 [dependencies]
 bevy_ecs = { workspace = true, optional = true }
-mcrs_minecraft_banner_pattern.workspace = true
 mcrs_minecraft_item_component_key.workspace = true
 mcrs_minecraft_nbt.workspace = true
 mcrs_minecraft_profile.workspace = true
 mcrs_minecraft_resource.workspace = true
-mcrs_minecraft_resource_id.workspace = true
-mcrs_minecraft_sound.workspace = true
-mcrs_minecraft_text.workspace = true
-mcrs_voxel.workspace = true
 
 [features]
 default = []

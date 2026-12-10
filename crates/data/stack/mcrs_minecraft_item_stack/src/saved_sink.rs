@@ -2,25 +2,15 @@ use mcrs_minecraft_item_component::Profile;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_resource::ResourceLocation;
-use mcrs_minecraft_text::Text;
 use serde::Serialize;
 
 use crate::fault::Fault;
 
-pub(crate) const TAG_MARKER: &str = "#";
-
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum Leaf<'a> {
-    Byte(i8),
     Int(i32),
-    Long(i64),
-    IntArray(&'a [i32]),
-    Float(f32),
-    Double(f64),
     Boolean(bool),
-    String(&'a str),
     Name(ResourceLocation<'a>),
-    TagName(ResourceLocation<'a>),
 }
 
 pub(crate) struct Field<N> {
@@ -43,7 +33,6 @@ impl<N> Field<N> {
 
 #[derive(Clone, Copy)]
 pub(crate) enum MapKey<'a> {
-    String(&'a str),
     Name(ResourceLocation<'a>),
     Removal(ResourceLocation<'a>),
 }
@@ -65,8 +54,6 @@ pub(crate) trait SavedSink {
     const WIRE_ONLY: WireOnly;
 
     fn leaf(&self, leaf: Leaf<'_>) -> Self::Node;
-
-    fn text(&mut self, text: &Text) -> Option<Self::Node>;
 
     fn profile(&mut self, profile: &Profile) -> Option<Self::Node>;
 

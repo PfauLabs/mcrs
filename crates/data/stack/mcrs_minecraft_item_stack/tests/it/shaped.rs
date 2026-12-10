@@ -4,6 +4,7 @@ use std::io::Cursor;
 use std::path::Path;
 use std::str::FromStr;
 
+use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_item_component::BuiltinKey;
 use mcrs_minecraft_item_component::ItemTemplate;
 use mcrs_minecraft_item_component::PatchEntry;
@@ -269,6 +270,32 @@ pub(crate) fn golden_sources() -> Vec<(String, String, NbtTag)> {
                 format!("minecraft:{}", golden.kind),
                 network_nbt(&golden.nbt),
             )
+        })
+        .collect()
+}
+
+pub(crate) fn plain_sources() -> Vec<(String, String, NbtTag)> {
+    #[derive(Deserialize)]
+    struct Plain {
+        values: Vec<PlainValue>,
+    }
+    #[derive(Deserialize)]
+    struct PlainValue {
+        kind: String,
+        nbt: Option<String>,
+    }
+    let plain: Plain =
+        serde_json::from_str(&fixture("item_plain").text()).expect("the plain golden is JSON");
+    plain
+        .values
+        .into_iter()
+        .filter_map(|value| {
+            let nbt = network_nbt(&value.nbt?);
+            Some((
+                "item_plain".to_owned(),
+                format!("minecraft:{}", value.kind),
+                nbt,
+            ))
         })
         .collect()
 }

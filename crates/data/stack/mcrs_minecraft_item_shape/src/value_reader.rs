@@ -14,6 +14,7 @@ use crate::saved_seed::SavedSeed;
 use crate::shape::Field;
 use crate::shape::FieldDefault;
 use crate::shape::Held;
+use crate::shape::NbtForm;
 use crate::shape::NodeId;
 use crate::shape::OutOfRange;
 use crate::shape::Roots;
@@ -26,6 +27,7 @@ use crate::tape;
 use crate::value_ref::Earlier;
 use crate::value_ref::ValueSplit;
 use crate::value_ref::read_var_int;
+use crate::value_ref::split_compound;
 use crate::value_ref::split_nbt;
 
 const BYTE_MAX: i32 = 255;
@@ -44,7 +46,9 @@ pub fn read_wire<L: NameLookup>(
         .try_reserve(checked.len())
         .map_err(|_| ShapeError::Malformed)?;
     let start = value.len();
-    let read = ValueReader::new(*table, component, names).value(root.node, &mut checked, value);
+    let read = mcrs_minecraft_nbt::without_nbt_budget(|| {
+        ValueReader::new(*table, component, names).value(root.node, &mut checked, value)
+    });
     match read {
         Ok(()) if checked.is_empty() => Ok(()),
         Ok(()) => {
@@ -166,6 +170,7 @@ impl<'t, L: NameLookup> ValueReader<'t, L> {
             Shape::Long | Shape::Double => self.bytes(input, 8, output),
             Shape::String { .. } | Shape::Name => self.string(input, output).map(drop),
             Shape::Text => self.text(input, output),
+            Shape::Nbt(NbtForm::Compound) => self.compound(input, output),
             Shape::Nbt(_) => self.nbt(input, output),
             Shape::SavedNbt(item) => self.saved_nbt(*item, input, output),
             Shape::TypedNbt(table) => {
@@ -650,6 +655,11 @@ impl<'t, L: NameLookup> ValueReader<'t, L> {
             Ok(Ok(())) if tag.is_empty() => Ok(()),
             _ => Err(self.bad()),
         }
+    }
+
+    fn compound(self, input: &mut &[u8], output: &mut Vec<u8>) -> Result<(), ShapeError> {
+        output.extend_from_slice(split_compound(input, self.bad())?);
+        Ok(())
     }
 
     fn nbt(self, input: &mut &[u8], output: &mut Vec<u8>) -> Result<(), ShapeError> {

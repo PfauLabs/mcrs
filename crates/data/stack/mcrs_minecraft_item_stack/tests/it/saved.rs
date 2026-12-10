@@ -1,18 +1,10 @@
 use std::io::Cursor;
 
 use mcrs_minecraft_fixtures::fixture;
-use mcrs_minecraft_item_component::BlockId;
-use mcrs_minecraft_item_component::BlockSet;
-use mcrs_minecraft_item_component::BlockTagId;
 use mcrs_minecraft_item_component::BuiltinKey;
-use mcrs_minecraft_item_component::DimensionPos;
-use mcrs_minecraft_item_component::Food;
 use mcrs_minecraft_item_component::ItemTemplate;
-use mcrs_minecraft_item_component::LodestoneTracker;
 use mcrs_minecraft_item_component::PatchEntry;
 use mcrs_minecraft_item_component::RepairCost;
-use mcrs_minecraft_item_component::Tool;
-use mcrs_minecraft_item_component::ToolRule;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_shape::NameTable;
@@ -33,11 +25,9 @@ use mcrs_minecraft_profile::Profile;
 use mcrs_minecraft_profile::ProfileIdentity;
 use mcrs_minecraft_profile::Property;
 use mcrs_minecraft_profile::SkinPatch;
-use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_snbt::parse_compound;
 use mcrs_minecraft_snbt::parse_tag;
 use mcrs_minecraft_snbt::write_compound;
-use mcrs_voxel::BlockPos;
 use serde::Deserialize;
 
 use crate::common::component;
@@ -59,9 +49,11 @@ const UNBREAKING: u16 = 1;
 const MODIFIERS: &str = r#"[
     {type:"minecraft:attack_damage",id:"minecraft:base_attack_damage",amount:6.0d,operation:"add_value",slot:"mainhand"},
     {type:"minecraft:attack_damage",id:"test:hidden",amount:-2.5d,operation:"add_multiplied_total",display:{type:"hidden"}}]"#;
-const STONE_BLOCK: u16 = 0;
-const DIRT_BLOCK: u16 = 1;
-const MINEABLE_PICKAXE: u16 = 0;
+const TOOL: &str = r##"{rules:[
+    {blocks:"#minecraft:mineable/pickaxe",speed:8.0f,correct_for_drops:1b},
+    {blocks:["minecraft:stone","minecraft:dirt"]},
+    {blocks:"minecraft:dirt",correct_for_drops:0b}],
+    default_mining_speed:2.5f,damage_per_block:0,can_destroy_blocks_in_creative:0b}"##;
 
 fn saved(snbt: &str) -> NbtCompound {
     parse_compound(snbt).expect("the test input is valid SNBT")
@@ -119,19 +111,6 @@ fn a_saved_stack_with_each_decoded_type_reads_to_its_value_and_writes_back() {
         }}"##,
     );
 
-    let mut tag_rule = ToolRule::new(BlockSet::Tag(BlockTagId(MINEABLE_PICKAXE)))
-        .with_speed(8.0)
-        .expect("8 is a valid speed");
-    tag_rule.correct_for_drops = Some(true);
-    let list_rule = ToolRule::new(BlockSet::Blocks(
-        vec![BlockId(STONE_BLOCK), BlockId(DIRT_BLOCK)].into(),
-    ));
-    let mut block_rule = ToolRule::new(BlockSet::Blocks(vec![BlockId(DIRT_BLOCK)].into()));
-    block_rule.correct_for_drops = Some(false);
-    let mut tool = Tool::new(vec![tag_rule, list_rule, block_rule]);
-    tool.default_mining_speed = 2.5;
-    tool.damage_per_block = 0;
-    tool.can_destroy_blocks_in_creative = false;
     let expected = with_unbreakable(with_damage(
         with_saved(
             with_saved(
@@ -168,13 +147,20 @@ fn a_saved_stack_with_each_decoded_type_reads_to_its_value_and_writes_back() {
             .expect("the test input is valid SNBT"),
         &Names,
     )
-    .set(RepairCost(3))
-    .set(Food {
-        nutrition: 4,
-        saturation: 1.800_000_1,
-        can_always_eat: true,
-    })
-    .set(tool);
+    .set(RepairCost(3));
+    let expected = with_saved_named(
+        expected,
+        DataComponentType::Food,
+        &parse_tag("{nutrition:4,saturation:1.8000001f,can_always_eat:1b}")
+            .expect("the test input is valid SNBT"),
+        &Names,
+    );
+    let expected = with_saved_named(
+        expected,
+        DataComponentType::Tool,
+        &parse_tag(TOOL).expect("the test input is valid SNBT"),
+        &Names,
+    );
 
     assert_eq!(read_saved(&nbt, &Names), Ok(expected.clone()));
     let written = write_saved(&expected, &Names).expect("each value is in range");
@@ -376,9 +362,6 @@ fn the_reader_names_the_rule_that_a_saved_stack_breaks() {
         assert_eq!(read_saved(&saved(input), &Names), Err(expected), "{input}");
     }
 
-    let unknown =
-        |component: BuiltinKey, table: NameTable| SavedError::UnknownEntry { component, table };
-    let unknown_tag = |component, table| SavedError::UnknownTag { component, table };
     let patches: [(&str, SavedError); 23] = [
         (r#""Bad Key":1"#, SavedError::BadKey),
         (r#""!Bad Key":{}"#, SavedError::BadKey),
@@ -418,7 +401,7 @@ fn the_reader_names_the_rule_that_a_saved_stack_breaks() {
         ),
         (
             r#""minecraft:food":{nutrition:1}"#,
-            SavedError::BadValue(BuiltinKey::Food),
+            SavedError::BadShapedValue(component(DataComponentType::Food)),
         ),
         (
             r#""minecraft:tooltip_display":{hide_tooltip:"true"}"#,
@@ -438,11 +421,11 @@ fn the_reader_names_the_rule_that_a_saved_stack_breaks() {
         ),
         (
             r#""minecraft:food":{nutrition:-1,saturation:0.0f}"#,
-            SavedError::OutOfRange(BuiltinKey::Food),
+            SavedError::BadShapedValue(component(DataComponentType::Food)),
         ),
         (
             r#""minecraft:tool":{rules:[{blocks:"stone",speed:0.0f}]}"#,
-            SavedError::OutOfRange(BuiltinKey::Tool),
+            SavedError::BadShapedValue(component(DataComponentType::Tool)),
         ),
         (
             r#""minecraft:enchantments":{"minecraft:mending":1}"#,
@@ -450,11 +433,11 @@ fn the_reader_names_the_rule_that_a_saved_stack_breaks() {
         ),
         (
             r##""minecraft:tool":{rules:[{blocks:"#minecraft:no_such_tag"}]}"##,
-            unknown_tag(BuiltinKey::Tool, NameTable::Block),
+            SavedError::BadShapedValue(component(DataComponentType::Tool)),
         ),
         (
             r#""minecraft:tool":{rules:[{blocks:["stone","bedrock"]}]}"#,
-            unknown(BuiltinKey::Tool, NameTable::Block),
+            SavedError::BadShapedValue(component(DataComponentType::Tool)),
         ),
         (
             r#""minecraft:tooltip_display":{hidden_components:["minecraft:no_such_type"]}"#,
@@ -469,52 +452,48 @@ fn the_reader_names_the_rule_that_a_saved_stack_breaks() {
 
 #[test]
 fn a_lodestone_target_reads_from_each_array_form_and_a_long_keeps_its_low_32_bits() {
-    let target = |x: i32, y: i32, z: i32| LodestoneTracker {
-        target: Some(DimensionPos::new(
-            ResourceLocationBuf::new("minecraft", "overworld").expect("a valid dimension"),
-            BlockPos::new(x, y, z),
-        )),
-        tracked: true,
+    let read = |pos: &str| {
+        read_saved(
+            &with_components(&format!(
+                r#""minecraft:lodestone_tracker":{{target:{{dimension:"minecraft:overworld",pos:{pos}}}}}"#
+            )),
+            &Names,
+        )
     };
-    let cases: [(&str, Result<LodestoneTracker, SavedError>); 6] = [
-        ("[I;1,-2,3]", Ok(target(1, -2, 3))),
-        ("[B;1b,-2b,3b]", Ok(target(1, -2, 3))),
-        ("[L;1L,-2L,3L]", Ok(target(1, -2, 3))),
-        (
-            "[L;4294967297L,2147483649L,-1L]",
-            Ok(target(1, -2147483647, -1)),
-        ),
-        ("[1,-2,3]", Ok(target(1, -2, 3))),
-        (
-            "[1,2]",
-            Err(SavedError::BadValue(BuiltinKey::LodestoneTracker)),
-        ),
+    let cases = [
+        ("[I;1,-2,3]", "[I;1,-2,3]"),
+        ("[B;1b,-2b,3b]", "[I;1,-2,3]"),
+        ("[L;1L,-2L,3L]", "[I;1,-2,3]"),
+        ("[L;4294967297L,2147483649L,-1L]", "[I;1,-2147483647,-1]"),
+        ("[1,-2,3]", "[I;1,-2,3]"),
     ];
-    for (pos, expected) in cases {
-        let nbt = with_components(&format!(
-            r#""minecraft:lodestone_tracker":{{target:{{dimension:"minecraft:overworld",pos:{pos}}}}}"#
-        ));
-        let expected = expected.map(|tracker| stack(STONE, 1).set(tracker));
-        assert_eq!(read_saved(&nbt, &Names), expected, "{pos}");
+    for (pos, canonical) in cases {
+        assert!(read(pos).is_ok(), "{pos}");
+        assert_eq!(read(pos), read(canonical), "{pos}");
     }
+    assert_eq!(
+        read("[1,2]"),
+        Err(SavedError::BadShapedValue(component(
+            DataComponentType::LodestoneTracker
+        )))
+    );
 }
 
 #[test]
 fn a_map_decoration_needs_a_map_with_each_field_and_a_known_type() {
-    let bad_value = SavedError::BadValue(BuiltinKey::MapDecorations);
-    let cases: [(&str, SavedError); 2] = [
-        (r#"{"+":1b}"#, bad_value),
-        (
-            r#"{"+":{type:"no_such_type",x:1,z:2,rotation:0}}"#,
-            SavedError::UnknownEntry {
-                component: BuiltinKey::MapDecorations,
-                table: NameTable::MapDecorationType,
-            },
-        ),
+    let cases = [
+        r#"{"+":1b}"#,
+        r#"{"+":{type:"no_such_type",x:1,z:2,rotation:0}}"#,
     ];
-    for (decorations, expected) in cases {
+    for decorations in cases {
         let nbt = with_components(&format!(r#""minecraft:map_decorations":{decorations}"#));
-        assert_eq!(read_saved(&nbt, &Names), Err(expected), "{decorations}");
+        assert_eq!(
+            read_saved(&nbt, &Names),
+            Err(SavedError::BadShapedValue(component(
+                DataComponentType::MapDecorations
+            ))),
+            "{decorations}"
+        );
     }
 }
 
@@ -690,26 +669,29 @@ struct PlainError {
     error: String,
 }
 
-const PLAIN_KINDS: [(&str, BuiltinKey); 10] = [
+const PLAIN_KINDS: [(&str, BuiltinKey); 4] = [
     ("repair_cost", BuiltinKey::RepairCost),
     ("map_id", BuiltinKey::MapId),
-    ("map_decorations", BuiltinKey::MapDecorations),
     ("profile", BuiltinKey::Profile),
     (
         "enchantment_glint_override",
         BuiltinKey::EnchantmentGlintOverride,
     ),
-    ("lodestone_tracker", BuiltinKey::LodestoneTracker),
-    ("custom_data", BuiltinKey::CustomData),
-    ("suspicious_stew_effects", BuiltinKey::SuspiciousStewEffects),
-    (
-        "ominous_bottle_amplifier",
-        BuiltinKey::OminousBottleAmplifier,
-    ),
-    ("instrument", BuiltinKey::Instrument),
 ];
 
-const SHAPED_PLAIN_KINDS: [(&str, DataComponentType); 5] = [
+const SHAPED_PLAIN_KINDS: [(&str, DataComponentType); 11] = [
+    ("map_decorations", DataComponentType::MapDecorations),
+    ("lodestone_tracker", DataComponentType::LodestoneTracker),
+    ("custom_data", DataComponentType::CustomData),
+    (
+        "suspicious_stew_effects",
+        DataComponentType::SuspiciousStewEffects,
+    ),
+    (
+        "ominous_bottle_amplifier",
+        DataComponentType::OminousBottleAmplifier,
+    ),
+    ("instrument", DataComponentType::Instrument),
     ("dyed_color", DataComponentType::DyedColor),
     ("custom_model_data", DataComponentType::CustomModelData),
     ("block_state", DataComponentType::BlockState),
@@ -743,13 +725,6 @@ const JSON_ONLY_ERRORS: [(&str, &str); 2] = [
         r#"{"sound_event":"minecraft:entity.item.break","use_duration":-0.0,"range":1.0,"description":"x"}"#,
     ),
 ];
-
-fn registry_of(component: BuiltinKey) -> Option<NameTable> {
-    match component {
-        BuiltinKey::Instrument => Some(NameTable::Instrument),
-        _ => None,
-    }
-}
 
 fn with_component(kind: &str, value: NbtTag) -> NbtCompound {
     let mut patch = NbtCompound::new();
@@ -785,7 +760,7 @@ fn the_components_that_the_game_saved_decode_and_write_the_same_bytes() {
         let key = format!("minecraft:{}", value.kind);
         let written = patch.get(&key).expect("the writer wrote the component");
         let expected = tag_of(&bytes);
-        if let NbtTag::Compound(_) = expected {
+        if matches!(expected, NbtTag::Compound(_) | NbtTag::List(_)) {
             assert!(same(written, &expected), "{} {hex}", value.kind);
         } else {
             assert_eq!(bytes_of(written), bytes, "{} {hex}", value.kind);
@@ -820,17 +795,8 @@ fn the_components_that_the_game_saved_decode_and_write_the_same_bytes() {
             }
         };
         let expected = match component {
-            BuiltinKey::MapDecorations | BuiltinKey::Profile => SavedError::BadValue(component),
+            BuiltinKey::Profile => SavedError::BadValue(component),
             BuiltinKey::RepairCost | BuiltinKey::MapId => SavedError::OutOfRange(component),
-            _ if message.contains("Failed to get element")
-                || message.contains("Unknown registry key") =>
-            {
-                SavedError::UnknownEntry {
-                    component,
-                    table: registry_of(component)
-                        .expect("only a registry component has an unknown entry"),
-                }
-            }
             _ if message.contains("within range")
                 || message.contains("must be positive")
                 || message.contains("must be non-negative") =>
@@ -864,6 +830,8 @@ fn an_inline_instrument_with_a_negative_zero_use_duration_is_out_of_range() {
     let nbt = with_component("instrument", NbtTag::Compound(instrument));
     assert_eq!(
         read_saved(&nbt, &Names),
-        Err(SavedError::OutOfRange(BuiltinKey::Instrument))
+        Err(SavedError::BadShapedValue(component(
+            DataComponentType::Instrument
+        )))
     );
 }

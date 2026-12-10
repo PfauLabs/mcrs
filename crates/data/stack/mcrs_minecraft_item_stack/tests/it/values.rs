@@ -21,17 +21,21 @@ use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::OpaqueComponent;
 use mcrs_minecraft_item_stack::Prototype;
 use mcrs_minecraft_item_stack::StackWithTable;
+use mcrs_minecraft_item_stack::read_saved_bytes;
 use mcrs_minecraft_resource::ResourceLocation;
 use serde::Serialize;
 use serde::Serializer;
 use serde::ser::SerializeMap;
 
 use crate::common::unhex;
+use crate::common::with_saved_named;
 use crate::shaped::SampleFile;
 use crate::shaped::VALUE_LEVEL;
 use crate::shaped::component;
 use crate::shaped::names;
 use crate::shaped::workspace;
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 
 fn count() -> Count {
     Count::new(1).expect("one is a count")
@@ -167,6 +171,8 @@ fn normalize_drops_a_byte_entry_that_equals_the_prototype_and_keeps_the_others()
     }
 }
 
+const QUIET_NAN: u32 = 0x7fc0_0000;
+const NEGATIVE_NAN_WITH_PAYLOAD: u32 = 0xffc0_1234;
 const SCALE: ComponentType = ComponentType(DataComponentType::PotionDurationScale.id().number());
 const GLIDER: ComponentType = ComponentType(DataComponentType::Glider.id().number());
 
@@ -243,4 +249,124 @@ fn set_of_the_prototype_value_leaves_no_patch_entry() {
         .set_typed(DurationScale(1.5), names(), &table[..])
         .expect("a scalar has a saved form");
     assert!(stack.patch().is_empty());
+}
+
+fn compared(left: ItemTemplate, right: ItemTemplate) -> [bool; 2] {
+    let table = [Prototype::new(Box::new([]))];
+    let left = ItemStack::normalize(left, &table[..]);
+    let right = ItemStack::normalize(right, &table[..]);
+    [left.same_components(&right), left.exact(&right)]
+}
+
+fn compound(entries: &[(&str, NbtTag)]) -> NbtTag {
+    let mut compound = NbtCompound::new();
+    for (key, value) in entries {
+        compound.put(key, value.clone());
+    }
+    NbtTag::Compound(compound)
+}
+
+#[test]
+fn stk_eq_005_and_006_compare_by_the_value_of_the_shape() {
+    let food = |saturation: u32| {
+        let mut bytes = unhex("04");
+        bytes.extend(saturation.to_be_bytes());
+        bytes.push(1);
+        shaped_stack(component("minecraft:food"), bytes)
+    };
+    let custom_data = |entries: [(&str, i32); 2]| {
+        let inner = compound(&entries.map(|(key, value)| (key, NbtTag::Int(value))));
+        with_saved_named(
+            ItemTemplate::new(Kind(0), count()),
+            DataComponentType::CustomData,
+            &compound(&[("x", inner), ("y", NbtTag::Byte(1))]),
+            names(),
+        )
+    };
+    let instrument = |description: NbtTag| {
+        with_saved_named(
+            ItemTemplate::new(Kind(0), count()),
+            DataComponentType::Instrument,
+            &compound(&[
+                (
+                    "sound_event",
+                    NbtTag::String("minecraft:item.shears.snip".into()),
+                ),
+                ("use_duration", NbtTag::Float(1.0)),
+                ("range", NbtTag::Float(2.0)),
+                ("description", description),
+            ]),
+            names(),
+        )
+    };
+    let plain = || NbtTag::String("horn".into());
+    let cases = [
+        (
+            "two NaNs with other bits",
+            food(QUIET_NAN),
+            food(NEGATIVE_NAN_WITH_PAYLOAD),
+            [true, true],
+        ),
+        (
+            "a NaN and a number",
+            food(QUIET_NAN),
+            food(1.5_f32.to_bits()),
+            [false, false],
+        ),
+        (
+            "custom data in another key order",
+            custom_data([("a", 1), ("b", 2)]),
+            custom_data([("b", 2), ("a", 1)]),
+            [true, true],
+        ),
+        (
+            "custom data of other keys",
+            custom_data([("a", 1), ("b", 2)]),
+            custom_data([("a", 1), ("c", 2)]),
+            [false, false],
+        ),
+        (
+            "an instrument with its text in two forms",
+            instrument(plain()),
+            instrument(compound(&[("text", plain())])),
+            [true, true],
+        ),
+    ];
+    for (name, left, right, expected) in cases {
+        assert_eq!(compared(left, right), expected, "{name}");
+    }
+}
+
+#[test]
+fn a_tool_rule_takes_a_speed_above_zero_and_below_infinity_and_a_food_takes_a_nan() {
+    let read = |component: &str, saved: &NbtTag| {
+        read_saved_bytes(self::component(component), saved, names(), &mut Vec::new())
+            .is_ok_and(|read| read.is_some())
+    };
+    let tool = |speed: f32| {
+        let rule = compound(&[
+            ("blocks", NbtTag::String("minecraft:stone".into())),
+            ("speed", NbtTag::Float(speed)),
+        ]);
+        compound(&[("rules", NbtTag::List(vec![rule]))])
+    };
+    let cases = [
+        ("speed 0", 0.0, false),
+        ("speed -0", -0.0, false),
+        ("speed -1", -1.0, false),
+        ("speed NaN", f32::NAN, false),
+        ("speed infinity", f32::INFINITY, false),
+        ("speed -infinity", f32::NEG_INFINITY, false),
+        ("the smallest speed", f32::from_bits(1), true),
+        ("the largest speed", f32::MAX, true),
+        ("speed 1.5", 1.5, true),
+    ];
+    for (name, speed, accepted) in cases {
+        assert_eq!(read("minecraft:tool", &tool(speed)), accepted, "{name}");
+    }
+    let food = compound(&[
+        ("nutrition", NbtTag::Int(0)),
+        ("saturation", NbtTag::Float(f32::NAN)),
+    ]);
+    assert!(read("minecraft:food", &food));
 }

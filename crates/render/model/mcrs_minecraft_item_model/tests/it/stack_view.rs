@@ -10,7 +10,6 @@ use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_item_component::EnchantmentGlintOverride;
 use mcrs_minecraft_item_component::ItemTemplate;
 use mcrs_minecraft_item_component::Kind;
-use mcrs_minecraft_item_component::LodestoneTracker;
 use mcrs_minecraft_item_component::PatchEntry;
 use mcrs_minecraft_item_component::UndecodedValue;
 use mcrs_minecraft_item_component::UndecodedWireValue;
@@ -113,11 +112,10 @@ pub(crate) fn enchanted(kind: Kind) -> ItemStack {
 }
 
 fn lodestone(kind: Kind) -> ItemStack {
-    one(kind).set(
-        LodestoneTracker {
-            target: None,
-            tracked: true,
-        },
+    with_wire(
+        one(kind),
+        DataComponentType::LodestoneTracker,
+        &[0, 1],
         &*TABLE,
     )
 }

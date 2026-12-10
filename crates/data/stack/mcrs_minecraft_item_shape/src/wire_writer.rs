@@ -9,6 +9,7 @@ use crate::name_table::NameTable;
 use crate::saved::Saved;
 use crate::shape::Field;
 use crate::shape::FieldDefault;
+use crate::shape::NbtForm;
 use crate::shape::NodeId;
 use crate::shape::Number;
 use crate::shape::Roots;
@@ -21,6 +22,7 @@ use crate::tape;
 use crate::tape::TextTape;
 use crate::value_ref::ValueSplit;
 use crate::value_ref::read_var_int;
+use crate::value_ref::split_compound;
 use crate::value_ref::split_nbt;
 
 pub fn write_wire<L: NameLookup>(
@@ -50,11 +52,6 @@ pub fn write_wire<L: NameLookup>(
         }
     }
 }
-
-const HORIZONTAL_MIN: i32 = -33_554_432;
-const HORIZONTAL_MAX: i32 = 33_554_431;
-const VERTICAL_MIN: i32 = -2048;
-const VERTICAL_MAX: i32 = 2047;
 
 pub(crate) struct WireWriter<'t, L> {
     table: ShapeTable<'t>,
@@ -153,6 +150,7 @@ impl<'t, L: NameLookup> WireWriter<'t, L> {
             Shape::Long | Shape::Double => self.bytes(input, 8, output),
             Shape::String { .. } | Shape::Name => self.string(input, output),
             Shape::Text => self.text(input, output),
+            Shape::Nbt(NbtForm::Compound) => self.compound(input, output),
             Shape::Nbt(_) => self.nbt(input, output),
             Shape::SavedNbt(item) => self.saved_nbt(*item, input, output),
             Shape::TypedNbt(_) => {
@@ -439,12 +437,6 @@ impl<'t, L: NameLookup> WireWriter<'t, L> {
         let x = read_var_int(input, self.bad())?;
         let y = read_var_int(input, self.bad())?;
         let z = read_var_int(input, self.bad())?;
-        if !(HORIZONTAL_MIN..=HORIZONTAL_MAX).contains(&x)
-            || !(HORIZONTAL_MIN..=HORIZONTAL_MAX).contains(&z)
-            || !(VERTICAL_MIN..=VERTICAL_MAX).contains(&y)
-        {
-            return Err(self.bad());
-        }
         let packed = ((i64::from(x) & 0x03ff_ffff) << 38)
             | ((i64::from(z) & 0x03ff_ffff) << 12)
             | (i64::from(y) & 0x0fff);
@@ -487,6 +479,11 @@ impl<'t, L: NameLookup> WireWriter<'t, L> {
         let value = self.splitter().split(item, input)?;
         let saved = Saved::of_node(self.table, self.component, self.names, item, value);
         mcrs_minecraft_nbt_serde::encode_wire_bytes(&saved, output).map_err(|_| self.bad())
+    }
+
+    fn compound(self, input: &mut &[u8], output: &mut Vec<u8>) -> Result<(), ShapeError> {
+        output.extend_from_slice(split_compound(input, self.bad())?);
+        Ok(())
     }
 
     fn nbt(self, input: &mut &[u8], output: &mut Vec<u8>) -> Result<(), ShapeError> {

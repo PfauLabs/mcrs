@@ -2,7 +2,6 @@ use mcrs_minecraft_item_component::BeeOccupant;
 use mcrs_minecraft_item_component::Bees;
 use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_item_component::CustomComponent;
-use mcrs_minecraft_item_component::CustomData;
 use mcrs_minecraft_item_component::EntityData;
 use mcrs_minecraft_item_component::EntityTypeId;
 use mcrs_minecraft_item_component::ItemTemplate;
@@ -75,7 +74,7 @@ fn templates_are_equal_when_item_count_and_patch_entries_are_equal() {
     let half = NbtTag::Float(0.5);
     let xy = NbtTag::Compound(compound(&[("x", one.clone()), ("y", half.clone())]));
     let yx = NbtTag::Compound(compound(&[("y", half), ("x", one.clone())]));
-    let cases: [(&str, ItemTemplate, ItemTemplate, bool); 14] = [
+    let cases: [(&str, ItemTemplate, ItemTemplate, bool); 13] = [
         (
             "the order of two built-in values has no effect",
             plain().set(RepairCost(12)).set(MapId(2)),
@@ -110,18 +109,6 @@ fn templates_are_equal_when_item_count_and_patch_entries_are_equal() {
             "the removal of a custom component leaves no entry",
             plain().set(Owner(3)).unset::<Owner>(),
             plain(),
-            true,
-        ),
-        (
-            "the key order of custom data has no effect at any depth",
-            plain().set(CustomData(compound(&[
-                ("a", one.clone()),
-                ("b", xy.clone()),
-            ]))),
-            plain().set(CustomData(compound(&[
-                ("b", yx.clone()),
-                ("a", one.clone()),
-            ]))),
             true,
         ),
         (

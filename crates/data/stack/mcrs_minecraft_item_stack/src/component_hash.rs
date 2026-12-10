@@ -4,7 +4,6 @@ use mcrs_minecraft_item_component::Profile;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_resource::ResourceLocation;
-use mcrs_minecraft_text::Text;
 use serde::Serialize;
 
 use crate::HashError;
@@ -22,7 +21,6 @@ use crate::saved_sink::KeyedEntry;
 use crate::saved_sink::Leaf;
 use crate::saved_sink::MapKey;
 use crate::saved_sink::SavedSink;
-use crate::saved_sink::TAG_MARKER;
 use crate::saved_sink::WireOnly;
 use mcrs_minecraft_item_shape::NameLookup;
 
@@ -70,23 +68,10 @@ impl SavedSink for HashSink<'_> {
 
     fn leaf(&self, leaf: Leaf<'_>) -> NodeHash {
         match leaf {
-            Leaf::Byte(value) => NodeHash::byte(value),
             Leaf::Int(value) => NodeHash::int(value),
-            Leaf::Long(value) => NodeHash::long(value),
-            Leaf::IntArray(values) => NodeHash::int_array(values),
-            Leaf::Float(value) => NodeHash::float(value),
-            Leaf::Double(value) => NodeHash::double(value),
             Leaf::Boolean(value) => NodeHash::boolean(value),
-            Leaf::String(value) => NodeHash::string(value),
             Leaf::Name(name) => identifier(name),
-            Leaf::TagName(name) => {
-                NodeHash::string_of_parts(&[TAG_MARKER, name.namespace(), ":", name.path()])
-            }
         }
-    }
-
-    fn text(&mut self, text: &Text) -> Option<NodeHash> {
-        hash_of(text, &mut self.scratch.entries).ok()
     }
 
     fn profile(&mut self, profile: &Profile) -> Option<NodeHash> {
@@ -155,7 +140,6 @@ impl SavedSink for HashSink<'_> {
                 }
             };
             let key = match key {
-                MapKey::String(key) => NodeHash::string(key),
                 MapKey::Name(name) => identifier(name),
                 MapKey::Removal(name) => {
                     NodeHash::string_of_parts(&[REMOVAL_MARKER, name.namespace(), ":", name.path()])

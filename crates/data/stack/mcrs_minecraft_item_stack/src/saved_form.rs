@@ -1,46 +1,23 @@
 use core::ops::RangeInclusive;
 
-use mcrs_minecraft_item_component::BannerLayer;
-use mcrs_minecraft_item_component::BannerPatterns;
 use mcrs_minecraft_item_component::Bees;
-use mcrs_minecraft_item_component::BlockSet;
 use mcrs_minecraft_item_component::Builtin;
 use mcrs_minecraft_item_component::BuiltinKey;
 use mcrs_minecraft_item_component::BundleContents;
 use mcrs_minecraft_item_component::ChargedProjectiles;
-use mcrs_minecraft_item_component::Container;
-use mcrs_minecraft_item_component::ContainerLoot;
-use mcrs_minecraft_item_component::CustomData;
 use mcrs_minecraft_item_component::EnchantmentGlintOverride;
 use mcrs_minecraft_item_component::EntityData;
-use mcrs_minecraft_item_component::FireworkExplosion;
-use mcrs_minecraft_item_component::Fireworks;
-use mcrs_minecraft_item_component::Food;
-use mcrs_minecraft_item_component::InlineInstrument;
-use mcrs_minecraft_item_component::Instrument;
-use mcrs_minecraft_item_component::InstrumentId;
 use mcrs_minecraft_item_component::ItemTemplate;
-use mcrs_minecraft_item_component::LodestoneTracker;
-use mcrs_minecraft_item_component::MapDecorations;
 use mcrs_minecraft_item_component::MapId;
-use mcrs_minecraft_item_component::OminousBottleAmplifier;
 use mcrs_minecraft_item_component::PatchEntry;
-use mcrs_minecraft_item_component::RegistryValue;
 use mcrs_minecraft_item_component::RepairCost;
-use mcrs_minecraft_item_component::SoundEventRef;
-use mcrs_minecraft_item_component::StewEffect;
-use mcrs_minecraft_item_component::SuspiciousStewEffects;
-use mcrs_minecraft_item_component::Tool;
-use mcrs_minecraft_item_component::ToolRule;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_resource::ResourceLocation;
-use mcrs_minecraft_text::Text;
 
 use crate::fault::Fault;
 use crate::is_air::is_air;
 use crate::nbt_bytes::decode;
 use crate::nbt_level::LIST_TEMPLATE_LEVELS;
-use crate::nbt_level::SLOT_TEMPLATE_LEVELS;
 use crate::nbt_level::STACK_LEVEL;
 use crate::saved_sink::Field;
 use crate::saved_sink::KeyedEntry;
@@ -49,15 +26,11 @@ use crate::saved_sink::MapKey;
 use crate::saved_sink::SavedSink;
 use crate::saved_sink::WireOnly;
 use crate::value_range::NOT_NEGATIVE;
-use crate::value_range::OMINOUS_AMPLIFIER;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_shape::Saved;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_nbt::MAX_DEPTH;
-
-const DEFAULT_MINING_SPEED: f32 = 1.0;
-const DEFAULT_DAMAGE_PER_BLOCK: i32 = 1;
 
 pub(crate) fn saved_form<S: SavedSink, L: NameLookup>(
     value: &Builtin,
@@ -91,7 +64,6 @@ fn saved_form_at<S: SavedSink, L: NameLookup>(
             .list(stacks.iter(), |sink, stack| {
                 walk.template(sink, stack, LIST_TEMPLATE_LEVELS)
             }),
-        Builtin::Container(container) => walk.container(sink, container),
         _ => flat_saved_form(&walk, value, sink),
     }
 }
@@ -105,35 +77,12 @@ fn flat_saved_form<S: SavedSink, L: NameLookup>(
     match value {
         Builtin::RepairCost(RepairCost(cost)) => walk.int(sink, *cost, NOT_NEGATIVE),
         Builtin::MapId(MapId(id)) => Ok(sink.leaf(Leaf::Int(*id))),
-        Builtin::MapDecorations(decorations) => walk.map_decorations(sink, decorations),
         Builtin::Profile(profile) => sink.profile(profile).ok_or(Fault::BadValue(walk.component)),
-        Builtin::Food(food) => walk.food(sink, food),
-        Builtin::Tool(tool) => walk.tool(sink, tool),
         Builtin::EnchantmentGlintOverride(EnchantmentGlintOverride(value)) => {
             Ok(sink.leaf(Leaf::Boolean(*value)))
         }
-        Builtin::LodestoneTracker(tracker) => Ok(walk.lodestone_tracker(sink, tracker)),
-        Builtin::CustomData(CustomData(compound)) => sink
-            .compound(compound)
-            .ok_or(Fault::BadValue(walk.component)),
-        Builtin::SuspiciousStewEffects(SuspiciousStewEffects(effects)) => {
-            sink.list(effects.iter(), |sink, effect| {
-                let id = walk.entry(sink, NameTable::MobEffect, effect.effect.0)?;
-                let duration = (effect.duration != StewEffect::DEFAULT_DURATION)
-                    .then(|| sink.leaf(Leaf::Int(effect.duration)));
-                Ok(sink.fields([Field::optional("duration", duration), Field::new("id", id)]))
-            })
-        }
-        Builtin::OminousBottleAmplifier(OminousBottleAmplifier(amplifier)) => {
-            walk.int(sink, *amplifier, OMINOUS_AMPLIFIER)
-        }
-        Builtin::Instrument(Instrument(instrument)) => walk.instrument(sink, instrument),
-        Builtin::ChargedProjectiles(_) | Builtin::BundleContents(_) | Builtin::Container(_) => {
+        Builtin::ChargedProjectiles(_) | Builtin::BundleContents(_) => {
             saved_form_at(value, walk.names, sink, walk.depth)
-        }
-        Builtin::Fireworks(fireworks) => walk.fireworks(sink, fireworks),
-        Builtin::BannerPatterns(BannerPatterns(layers)) => {
-            sink.list(layers.iter(), |sink, layer| walk.banner_layer(sink, layer))
         }
         Builtin::Bees(Bees(occupants)) => sink.list(occupants.iter(), |sink, occupant| {
             let entity_data = walk.entity_data(sink, &occupant.entity_data)?;
@@ -149,27 +98,7 @@ fn flat_saved_form<S: SavedSink, L: NameLookup>(
                 ),
             ]))
         }),
-        Builtin::ContainerLoot(loot) => Ok(walk.container_loot(sink, loot)),
     }
-}
-
-pub(crate) fn is_use_duration(value: f32) -> bool {
-    value.total_cmp(&0.0).is_ge() && value <= f32::MAX
-}
-
-pub(crate) fn is_instrument_range(value: f32) -> bool {
-    value.total_cmp(&0.0).is_gt() && value <= f32::MAX
-}
-
-fn listed<S: SavedSink, T>(
-    sink: &mut S,
-    items: &[T],
-    element: impl FnMut(&mut S, &T) -> Result<S::Node, Fault>,
-) -> Result<Option<S::Node>, Fault> {
-    if items.is_empty() {
-        return Ok(None);
-    }
-    sink.list(items.iter(), element).map(Some)
 }
 
 struct Walk<'names, L> {
@@ -199,165 +128,6 @@ impl<L: NameLookup> Walk<'_, L> {
         })
     }
 
-    fn tag_name(&self, table: NameTable, id: u16) -> Result<ResourceLocation<'_>, Fault> {
-        self.names.tag_name(table, id).ok_or(Fault::UnnamedId {
-            component: self.component,
-            table,
-        })
-    }
-
-    fn entry<S: SavedSink>(&self, sink: &S, table: NameTable, id: u16) -> Result<S::Node, Fault> {
-        Ok(sink.leaf(Leaf::Name(self.name(table, id)?)))
-    }
-
-    fn text<S: SavedSink>(&self, sink: &mut S, text: &Text) -> Result<S::Node, Fault> {
-        sink.text(text).ok_or(Fault::BadValue(self.component))
-    }
-
-    fn food<S: SavedSink>(&self, sink: &S, food: &Food) -> Result<S::Node, Fault> {
-        let nutrition = self.int(sink, food.nutrition, NOT_NEGATIVE)?;
-        let can_always_eat = food.can_always_eat.then(|| sink.leaf(Leaf::Boolean(true)));
-        Ok(sink.fields([
-            Field::new("nutrition", nutrition),
-            Field::new("saturation", sink.leaf(Leaf::Float(food.saturation))),
-            Field::optional("can_always_eat", can_always_eat),
-        ]))
-    }
-
-    fn tool<S: SavedSink>(&self, sink: &mut S, tool: &Tool) -> Result<S::Node, Fault> {
-        let rules = sink.list(tool.rules.iter(), |sink, rule| self.tool_rule(sink, rule))?;
-        let default_mining_speed = (tool.default_mining_speed.to_bits()
-            != DEFAULT_MINING_SPEED.to_bits())
-        .then(|| sink.leaf(Leaf::Float(tool.default_mining_speed)));
-        let damage_per_block = if tool.damage_per_block == DEFAULT_DAMAGE_PER_BLOCK {
-            None
-        } else {
-            Some(self.int(sink, tool.damage_per_block, NOT_NEGATIVE)?)
-        };
-        let can_destroy_blocks_in_creative =
-            (!tool.can_destroy_blocks_in_creative).then(|| sink.leaf(Leaf::Boolean(false)));
-        Ok(sink.fields([
-            Field::new("rules", rules),
-            Field::optional("default_mining_speed", default_mining_speed),
-            Field::optional("damage_per_block", damage_per_block),
-            Field::optional(
-                "can_destroy_blocks_in_creative",
-                can_destroy_blocks_in_creative,
-            ),
-        ]))
-    }
-
-    fn tool_rule<S: SavedSink>(&self, sink: &mut S, rule: &ToolRule) -> Result<S::Node, Fault> {
-        let blocks = self.block_set(sink, &rule.blocks)?;
-        let speed = rule.speed().map(|speed| sink.leaf(Leaf::Float(speed)));
-        let correct_for_drops = rule
-            .correct_for_drops
-            .map(|correct_for_drops| sink.leaf(Leaf::Boolean(correct_for_drops)));
-        Ok(sink.fields([
-            Field::new("blocks", blocks),
-            Field::optional("speed", speed),
-            Field::optional("correct_for_drops", correct_for_drops),
-        ]))
-    }
-
-    fn map_decorations<S: SavedSink>(
-        &self,
-        sink: &mut S,
-        decorations: &MapDecorations,
-    ) -> Result<S::Node, Fault> {
-        sink.keyed_map(decorations.decorations(), |sink, decoration| {
-            let kind = self.entry(sink, NameTable::MapDecorationType, decoration.kind.0)?;
-            let value = sink.fields([
-                Field::new("type", kind),
-                Field::new("x", sink.leaf(Leaf::Double(decoration.x))),
-                Field::new("z", sink.leaf(Leaf::Double(decoration.z))),
-                Field::new("rotation", sink.leaf(Leaf::Float(decoration.rotation))),
-            ]);
-            Ok(KeyedEntry {
-                key: MapKey::String(&decoration.key),
-                value,
-            })
-        })
-    }
-
-    fn block_set<S: SavedSink>(&self, sink: &mut S, blocks: &BlockSet) -> Result<S::Node, Fault> {
-        match blocks {
-            BlockSet::Tag(block_tag) => {
-                let name = self.tag_name(NameTable::Block, block_tag.0)?;
-                Ok(sink.leaf(Leaf::TagName(name)))
-            }
-            BlockSet::Blocks(blocks) => {
-                if let [block] = blocks.as_ref() {
-                    return self.entry(sink, NameTable::Block, block.0);
-                }
-                sink.list(blocks.iter(), |sink, block| {
-                    self.entry(sink, NameTable::Block, block.0)
-                })
-            }
-        }
-    }
-
-    fn sound_event<S: SavedSink>(&self, sink: &S, sound: &SoundEventRef) -> Result<S::Node, Fault> {
-        match sound {
-            SoundEventRef::Reference(id) => self.entry(sink, NameTable::SoundEvent, id.0),
-            SoundEventRef::Inline(inline) => {
-                let range = inline.range.0.map(|range| sink.leaf(Leaf::Float(range)));
-                Ok(sink.fields([
-                    Field::new(
-                        "sound_id",
-                        sink.leaf(Leaf::Name(inline.sound_id.as_location())),
-                    ),
-                    Field::optional("range", range),
-                ]))
-            }
-        }
-    }
-
-    fn lodestone_tracker<S: SavedSink>(&self, sink: &S, tracker: &LodestoneTracker) -> S::Node {
-        let target = tracker.target.as_ref().map(|target| {
-            let pos = [target.pos.x, target.pos.y, target.pos.z];
-            sink.fields([
-                Field::new("dimension", sink.leaf(Leaf::Name(target.dimension()))),
-                Field::new("pos", sink.leaf(Leaf::IntArray(&pos))),
-            ])
-        });
-        let tracked = (!tracker.tracked).then(|| sink.leaf(Leaf::Boolean(false)));
-        sink.fields([
-            Field::optional("target", target),
-            Field::optional("tracked", tracked),
-        ])
-    }
-
-    fn instrument<S: SavedSink>(
-        &self,
-        sink: &mut S,
-        instrument: &RegistryValue<InstrumentId, InlineInstrument>,
-    ) -> Result<S::Node, Fault> {
-        let inline = match instrument {
-            RegistryValue::Reference(id) => {
-                return self.entry(sink, NameTable::Instrument, id.0);
-            }
-            RegistryValue::Inline(inline) => inline,
-        };
-        if !is_use_duration(inline.use_duration)
-            || !is_instrument_range(inline.range)
-            || inline.durability_damage < 0
-        {
-            return Err(Fault::OutOfRange(self.component));
-        }
-        let description = self.text(sink, &inline.description)?;
-        let sound_event = self.sound_event(sink, &inline.sound_event)?;
-        let durability_damage =
-            (inline.durability_damage != 0).then(|| sink.leaf(Leaf::Int(inline.durability_damage)));
-        Ok(sink.fields([
-            Field::new("sound_event", sound_event),
-            Field::new("use_duration", sink.leaf(Leaf::Float(inline.use_duration))),
-            Field::new("range", sink.leaf(Leaf::Float(inline.range))),
-            Field::optional("durability_damage", durability_damage),
-            Field::new("description", description),
-        ]))
-    }
-
     fn template<S: SavedSink>(
         &self,
         sink: &mut S,
@@ -383,107 +153,11 @@ impl<L: NameLookup> Walk<'_, L> {
         .map(|components| template_fields(sink, item, count, components))
     }
 
-    fn container<S: SavedSink>(
-        &self,
-        sink: &mut S,
-        container: &Container,
-    ) -> Result<S::Node, Fault> {
-        let slots = container.slots().iter().enumerate();
-        let filled = slots.filter_map(|(slot, stack)| Some((slot, stack.as_ref()?)));
-        sink.list(filled, |sink, (slot, stack)| {
-            let slot = i32::try_from(slot).map_err(|_| Fault::OutOfRange(self.component))?;
-            let item = self.template(sink, stack, SLOT_TEMPLATE_LEVELS)?;
-            Ok(sink.fields([
-                Field::new("slot", sink.leaf(Leaf::Int(slot))),
-                Field::new("item", item),
-            ]))
-        })
-    }
-
-    fn container_loot<S: SavedSink>(&self, sink: &S, loot: &ContainerLoot) -> S::Node {
-        let seed = (loot.seed != 0).then(|| sink.leaf(Leaf::Long(loot.seed)));
-        sink.fields([
-            Field::optional("seed", seed),
-            Field::new(
-                "loot_table",
-                sink.leaf(Leaf::Name(loot.loot_table.as_location())),
-            ),
-        ])
-    }
-
     fn entity_data<S: SavedSink>(&self, sink: &mut S, data: &EntityData) -> Result<S::Node, Fault> {
         let entity_type = self.name(NameTable::EntityType, data.entity_type.0)?;
         sink.entity_data(data.data(), entity_type)
             .ok_or(Fault::BadValue(self.component))
     }
-
-    fn firework_explosion<S: SavedSink>(
-        &self,
-        sink: &mut S,
-        explosion: &FireworkExplosion,
-    ) -> Result<S::Node, Fault> {
-        let colors = listed(sink, &explosion.colors, |sink, color| {
-            Ok(sink.leaf(Leaf::Int(*color)))
-        })?;
-        let fade_colors = listed(sink, &explosion.fade_colors, |sink, color| {
-            Ok(sink.leaf(Leaf::Int(*color)))
-        })?;
-        let has_trail = explosion.has_trail.then(|| sink.leaf(Leaf::Boolean(true)));
-        let has_twinkle = explosion
-            .has_twinkle
-            .then(|| sink.leaf(Leaf::Boolean(true)));
-        Ok(sink.fields([
-            Field::new("shape", sink.leaf(Leaf::String(explosion.shape.name()))),
-            Field::optional("colors", colors),
-            Field::optional("fade_colors", fade_colors),
-            Field::optional("has_trail", has_trail),
-            Field::optional("has_twinkle", has_twinkle),
-        ]))
-    }
-
-    fn fireworks<S: SavedSink>(
-        &self,
-        sink: &mut S,
-        fireworks: &Fireworks,
-    ) -> Result<S::Node, Fault> {
-        if fireworks.explosions.len() > Fireworks::MAX_EXPLOSIONS {
-            return Err(Fault::OutOfRange(self.component));
-        }
-        let flight_duration = (fireworks.flight_duration != 0)
-            .then(|| sink.leaf(Leaf::Byte(fireworks.flight_duration.cast_signed())));
-        let explosions = listed(sink, &fireworks.explosions, |sink, explosion| {
-            self.firework_explosion(sink, explosion)
-        })?;
-        Ok(sink.fields([
-            Field::optional("flight_duration", flight_duration),
-            Field::optional("explosions", explosions),
-        ]))
-    }
-
-    fn banner_layer<S: SavedSink>(
-        &self,
-        sink: &mut S,
-        layer: &BannerLayer,
-    ) -> Result<S::Node, Fault> {
-        let pattern = match &layer.pattern {
-            RegistryValue::Reference(id) => self.entry(sink, NameTable::BannerPattern, id.0)?,
-            RegistryValue::Inline(pattern) => sink.fields([
-                Field::new(
-                    "asset_id",
-                    sink.leaf(Leaf::Name(pattern.asset_id.as_location())),
-                ),
-                Field::new(
-                    "translation_key",
-                    sink.leaf(Leaf::String(&pattern.translation_key)),
-                ),
-            ]),
-        };
-        Ok(sink.fields([
-            Field::new("pattern", pattern),
-            Field::new("color", sink.leaf(Leaf::String(layer.color.name()))),
-        ]))
-    }
-
 }
 
 pub(crate) fn saved_patch<S: SavedSink, L: NameLookup>(

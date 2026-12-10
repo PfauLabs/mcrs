@@ -452,7 +452,9 @@ impl<'a, L: NameLookup> Value<'a, L> {
                 text.serialize(serializer)
             }
             Shape::Text => TextTape(bytes).serialize(serializer),
-            Shape::Nbt(NbtForm::Network) => NetworkNbt(bytes).serialize(serializer),
+            Shape::Nbt(NbtForm::Network | NbtForm::Compound) => {
+                NetworkNbt(bytes).serialize(serializer)
+            }
             Shape::Nbt(NbtForm::Snbt) => {
                 let tag = nbt(bytes).map_err(S::Error::custom)?;
                 serializer.serialize_str(&mcrs_minecraft_snbt::write(&tag))

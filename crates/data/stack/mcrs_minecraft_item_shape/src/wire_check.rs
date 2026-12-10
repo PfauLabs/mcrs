@@ -8,6 +8,7 @@ use crate::shape::ArrayForm;
 use crate::shape::Field;
 use crate::shape::FieldDefault;
 use crate::shape::Held;
+use crate::shape::NbtForm;
 use crate::shape::NodeId;
 use crate::shape::OutOfRange;
 use crate::shape::Root;
@@ -134,6 +135,7 @@ impl<'t> WireCheck<'t> {
                 }
             }
             Shape::Text | Shape::SavedNbt(_) => self.nbt(input, level.saturating_sub(1)),
+            Shape::Nbt(NbtForm::Compound) if input.first() != Some(&10) => Err(self.bad()),
             Shape::Nbt(_) => self.nbt(input, level.saturating_sub(1)),
             Shape::TypedNbt(_) => {
                 self.count(input)?;

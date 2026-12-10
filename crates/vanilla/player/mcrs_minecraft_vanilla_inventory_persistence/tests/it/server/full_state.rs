@@ -15,15 +15,14 @@ use mcrs_minecraft_inventory_client_view::SlotView;
 use mcrs_minecraft_inventory_client_view::ViewSlot;
 use mcrs_minecraft_item::ItemStackWithSlot;
 use mcrs_minecraft_item::kind::ItemComponentValue;
-use mcrs_minecraft_item_component::BlockSet;
-use mcrs_minecraft_item_component::BlockTagId;
 use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_item_component::Kind;
-use mcrs_minecraft_item_component::Tool;
-use mcrs_minecraft_item_component::ToolRule;
+use mcrs_minecraft_item_component::PatchEntry;
+use mcrs_minecraft_item_component::UndecodedValue;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundSetCarriedItem;
+use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_wire::Encode;
 
 use crate::server::fixture::DIRT;
@@ -333,14 +332,17 @@ fn a_stack_without_a_wire_form_is_sent_once_per_change() {
     apply(world, player, &PersistedSnapshot::new());
     world.run_schedule(FixedUpdate);
     sent(world);
-    let unnamed_tag = Tool::new(vec![ToolRule::new(BlockSet::Tag(BlockTagId(u16::MAX)))]);
-    world
-        .commands()
-        .spawn_stack(
-            ItemStack::new(STONE, Count::new(1).expect("a count above 0"))
-                .set(unnamed_tag, &*TABLE),
-        )
-        .put_at(player, 9);
+    let saved_only = ItemStack::normalize(
+        ItemStack::new(STONE, Count::new(1).expect("a count above 0"))
+            .into_template()
+            .with_entry(PatchEntry::Undecoded(UndecodedValue {
+                name: ResourceLocationBuf::minecraft("writable_book_content")
+                    .expect("a valid name"),
+                bytes: Box::new([]),
+            })),
+        &*TABLE,
+    );
+    world.commands().spawn_stack(saved_only).put_at(player, 9);
     world.flush();
 
     let mut slots = Vec::new();

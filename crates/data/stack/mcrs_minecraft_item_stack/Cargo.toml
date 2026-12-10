@@ -11,7 +11,6 @@ doctest = false
 workspace = true
 
 [dependencies]
-mcrs_minecraft_banner_pattern.workspace = true
 mcrs_minecraft_item_component.workspace = true
 mcrs_minecraft_item_component_key.workspace = true
 mcrs_minecraft_item_shape.workspace = true
@@ -19,10 +18,7 @@ mcrs_minecraft_nbt.workspace = true
 mcrs_minecraft_nbt_serde.workspace = true
 mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_snbt.workspace = true
-mcrs_minecraft_sound.workspace = true
-mcrs_minecraft_text.workspace = true
 mcrs_minecraft_wire = { workspace = true, features = ["resource", "voxel"] }
-mcrs_voxel.workspace = true
 serde.workspace = true
 
 [dev-dependencies]
@@ -31,6 +27,7 @@ mcrs_minecraft_enchantment.workspace = true
 mcrs_minecraft_fixtures.workspace = true
 mcrs_minecraft_item_stack_fixtures.workspace = true
 mcrs_minecraft_resource_id.workspace = true
+mcrs_minecraft_text.workspace = true
 mcrs_minecraft_profile.workspace = true
 mcrs_test_alloc.workspace = true
 serde_json = { workspace = true, features = ["unbounded_depth"] }

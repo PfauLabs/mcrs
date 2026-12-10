@@ -6,7 +6,6 @@ use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt::nbt_tag::deepest;
 use mcrs_minecraft_nbt_serde::depth_of;
 use mcrs_minecraft_resource::ResourceLocation;
-use mcrs_minecraft_text::Text;
 
 use crate::fault::Fault;
 use crate::nbt_level::STACK_LEVEL;
@@ -17,10 +16,35 @@ use crate::saved_sink::Leaf;
 use crate::saved_sink::SavedSink;
 use crate::saved_sink::WireOnly;
 use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape::Saved;
+use mcrs_minecraft_item_shape::shapes::SHAPES;
+
+const SHALLOW_BYTES: usize = 2 * (MAX_DEPTH as usize - 32);
 
 pub(crate) fn nbt_depth<L: NameLookup>(patch: &[PatchEntry], names: &L) -> Result<u32, Fault> {
     let components = saved_patch(patch, names, &mut DepthSink, STACK_LEVEL, Fault::TooDeep)?;
     Ok(DepthSink.fields([Field::optional("components", components)]))
+}
+
+pub(crate) fn check_saved_depth<L: NameLookup>(
+    patch: &[PatchEntry],
+    names: &L,
+) -> Result<(), Fault> {
+    let held = nbt_depth(patch, names)?;
+    let deepest = patch
+        .iter()
+        .filter_map(|entry| match entry {
+            PatchEntry::UndecodedWire(value) if value.bytes().len() >= SHALLOW_BYTES => {
+                Saved::new(SHAPES, value.component(), value.bytes(), names)
+            }
+            _ => None,
+        })
+        .map(|saved| depth_of(&saved, MAX_DEPTH).unwrap_or(0).saturating_add(2))
+        .fold(held, u32::max);
+    if deepest > MAX_DEPTH {
+        return Err(Fault::TooDeep);
+    }
+    Ok(())
 }
 
 pub(crate) fn check_nbt_depth<L: NameLookup>(patch: &[PatchEntry], names: &L) -> Result<(), Fault> {
@@ -47,10 +71,6 @@ impl SavedSink for DepthSink {
 
     fn leaf(&self, _: Leaf<'_>) -> u32 {
         0
-    }
-
-    fn text(&mut self, text: &Text) -> Option<u32> {
-        depth_of(text, MAX_DEPTH)
     }
 
     fn profile(&mut self, profile: &Profile) -> Option<u32> {

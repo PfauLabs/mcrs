@@ -3,25 +3,14 @@ use std::path::Path;
 use std::sync::LazyLock;
 
 use mcrs_minecraft_enchantment::Enchantments;
-use mcrs_minecraft_item_component::BannerPatterns;
 use mcrs_minecraft_item_component::Bees;
 use mcrs_minecraft_item_component::BundleContents;
 use mcrs_minecraft_item_component::ChargedProjectiles;
-use mcrs_minecraft_item_component::Container;
 use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_item_component::EnchantmentGlintOverride;
-use mcrs_minecraft_item_component::Fireworks;
-use mcrs_minecraft_item_component::Food;
-use mcrs_minecraft_item_component::Instrument;
-use mcrs_minecraft_item_component::InstrumentId;
 use mcrs_minecraft_item_component::Kind;
-use mcrs_minecraft_item_component::MapDecorations;
 use mcrs_minecraft_item_component::Neutral;
-use mcrs_minecraft_item_component::OminousBottleAmplifier;
-use mcrs_minecraft_item_component::RegistryValue;
 use mcrs_minecraft_item_component::RepairCost;
-use mcrs_minecraft_item_component::SuspiciousStewEffects;
-use mcrs_minecraft_item_component::Tool;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_equipment::AttributeModifiers;
@@ -140,6 +129,21 @@ fn rarity_id(view: &StackWithTable<'static, ItemTable>) -> Option<i32> {
         ValueView::Leaf(Leaf::Word(word)) => Some(word.id),
         _ => None,
     }
+}
+
+fn field<'a>(
+    view: &'a StackWithTable<'static, ItemTable>,
+    component: DataComponentType,
+    index: u8,
+) -> Option<ValueView<'a>> {
+    let Some(ValueView::Record(record)) = raw(view, component) else {
+        return None;
+    };
+    ValueView::of(record.field(index).ok()?).ok()
+}
+
+fn has(view: &StackWithTable<'static, ItemTable>, component: DataComponentType) -> bool {
+    raw(view, component).is_some()
 }
 
 fn is_empty_list(view: Option<ValueView<'_>>) -> bool {
@@ -276,29 +280,31 @@ fn the_prototypes_have_the_counts_of_the_specification() {
         ),
         (
             "STK-SHP-019 food",
-            count(|prototype| prototype.get::<Food>().is_some()),
+            count_held(|_, view| has(view, DataComponentType::Food)),
             44,
         ),
         (
             "STK-SHP-019 can always eat",
-            count(|prototype| {
-                prototype
-                    .get::<Food>()
-                    .is_some_and(|food| food.can_always_eat)
+            count_held(|_, view| {
+                matches!(
+                    field(view, DataComponentType::Food, 2),
+                    Some(ValueView::Leaf(Leaf::Bool(true)))
+                )
             }),
             5,
         ),
         (
             "STK-SHP-020 tool",
-            count(|prototype| prototype.get::<Tool>().is_some()),
+            count_held(|_, view| has(view, DataComponentType::Tool)),
             38,
         ),
         (
             "STK-PRO-002 the maps have no added decoration",
-            count(|prototype| {
-                prototype
-                    .get::<MapDecorations>()
-                    .is_some_and(|decorations| decorations.decorations().is_empty())
+            count_held(|_, view| {
+                matches!(
+                    raw(view, DataComponentType::MapDecorations),
+                    Some(ValueView::Entries(entries)) if entries.len() == 0
+                )
             }),
             17,
         ),
@@ -330,12 +336,14 @@ fn the_prototypes_have_the_flat_values_of_the_specification() {
         ),
         (
             "STK-SHP-044 suspicious stew effects",
-            count(|prototype| prototype.get() == Some(&SuspiciousStewEffects(Vec::new()))),
+            count_held(|_, view| holds_bytes(view, DataComponentType::SuspiciousStewEffects, &[0])),
             1,
         ),
         (
             "STK-SHP-045 ominous bottle amplifier",
-            count(|prototype| prototype.get() == Some(&OminousBottleAmplifier(0))),
+            count_held(|_, view| {
+                holds_bytes(view, DataComponentType::OminousBottleAmplifier, &[0])
+            }),
             1,
         ),
         (
@@ -350,25 +358,22 @@ fn the_prototypes_have_the_flat_values_of_the_specification() {
         ),
         (
             "STK-SHP-058 fireworks",
-            count(|prototype| {
-                prototype.get::<Fireworks>().is_some_and(|fireworks| {
-                    fireworks.flight_duration == 1 && fireworks.explosions.is_empty()
-                })
+            count_held(|_, view| {
+                matches!(
+                    field(view, DataComponentType::Fireworks, 0),
+                    Some(ValueView::Leaf(Leaf::Byte(1)))
+                ) && is_empty_list(field(view, DataComponentType::Fireworks, 1))
             }),
             1,
         ),
         (
             "STK-SHP-059 banner patterns",
-            count(|prototype| prototype.get() == Some(&BannerPatterns(Vec::new()))),
+            count_held(|_, view| holds_bytes(view, DataComponentType::BannerPatterns, &[0])),
             17,
         ),
         (
             "STK-SHP-053 container",
-            count(|prototype| {
-                prototype
-                    .get::<Container>()
-                    .is_some_and(|container| container.slots().is_empty())
-            }),
+            count_held(|_, view| holds_bytes(view, DataComponentType::Container, &[0])),
             45,
         ),
         (
@@ -415,10 +420,8 @@ fn the_flat_prototypes_name_their_block_state_properties_and_their_instrument() 
             ResourceLocation::new("minecraft", "ponder_goat_horn").expect("a valid name"),
         )
         .expect("the pack has the instrument");
-    let horns = count(|prototype| {
-        prototype.get::<Instrument>()
-            == Some(&Instrument(RegistryValue::Reference(InstrumentId(ponder))))
-    });
+    let expected = [u8::try_from(ponder + 1).expect("a small id")];
+    let horns = count_held(|_, view| holds_bytes(view, DataComponentType::Instrument, &expected));
     assert_eq!(horns, 1, "STK-SHP-046");
 }
 

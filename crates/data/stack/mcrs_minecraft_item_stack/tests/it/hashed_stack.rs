@@ -3,7 +3,6 @@ use std::collections::BTreeMap;
 use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_item_component::ItemTemplate;
 use mcrs_minecraft_item_component::Kind;
-use mcrs_minecraft_item_component::MapDecorations;
 use mcrs_minecraft_item_component::RepairCost;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
@@ -18,6 +17,7 @@ use mcrs_minecraft_item_stack::matches_hashed;
 use mcrs_minecraft_item_stack_fixtures::COMPONENT_TYPES;
 use mcrs_minecraft_item_stack_fixtures::GoldenSet;
 use mcrs_minecraft_item_stack_fixtures::Names;
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_snbt::parse_tag;
 use mcrs_minecraft_wire::Decode;
@@ -270,7 +270,11 @@ fn a_component_has_the_hash_that_the_game_recorded() {
 fn the_map_decorations_of_a_map_prototype_hash_as_the_empty_map() {
     let recorded: BTreeMap<String, i32> = serde_json::from_str(&fixture("hash_ops").text())
         .expect("the fixture is a map of case names to hashes");
-    let stack = stack(STONE, 1).set(MapDecorations::new([]).expect("no key repeats"));
+    let stack = with_saved(
+        stack(STONE, 1),
+        DataComponentType::MapDecorations,
+        &NbtTag::Compound(NbtCompound::default()),
+    );
     let hashed = hashed(Some(&stack)).expect("the stack is not empty");
     assert_eq!(
         hashed.values,

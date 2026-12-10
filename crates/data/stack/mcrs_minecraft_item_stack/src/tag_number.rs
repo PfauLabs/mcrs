@@ -28,30 +28,6 @@ impl TagNumber {
         }
     }
 
-    pub(crate) fn to_long(self) -> i64 {
-        match self {
-            Self::Integer(value) => value,
-            Self::Float(value) => value as i64,
-            Self::Double(value) => value as i64,
-        }
-    }
-
-    pub(crate) fn to_float(self) -> f32 {
-        match self {
-            Self::Integer(value) => value as f32,
-            Self::Float(value) => value,
-            Self::Double(value) => value as f32,
-        }
-    }
-
-    pub(crate) fn to_double(self) -> f64 {
-        match self {
-            Self::Integer(value) => value as f64,
-            Self::Float(value) => f64::from(value),
-            Self::Double(value) => value,
-        }
-    }
-
     pub(crate) fn is_true(self) -> bool {
         match self {
             Self::Integer(value) => value != 0,

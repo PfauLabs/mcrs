@@ -2,7 +2,6 @@ use bevy_ecs::system::SystemState;
 use mcrs_minecraft_engine_item::Stacks;
 use mcrs_minecraft_item_component::MapId;
 use mcrs_minecraft_item_component::RepairCost;
-use mcrs_minecraft_item_component::Tool;
 use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_item_stack::Damage;
 use mcrs_minecraft_item_stack::ItemStack;
@@ -29,7 +28,7 @@ fn to_value_gives_back_the_spawned_stack() {
             .set(MapId(5), &*TABLE),
         ItemStack::new(SWORD, count(1))
             .unset::<MapId>(&*TABLE)
-            .unset::<Tool>(&*TABLE),
+            .unset::<RepairCost>(&*TABLE),
         ItemStack::new(LORED, count(3)).unset::<RepairCost>(&*TABLE),
         ItemStack::new(FOOD, count(7))
             .set(MapId(6), &*TABLE)

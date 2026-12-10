@@ -219,6 +219,7 @@ pub struct CharRange {
 pub enum NbtForm {
     Network,
     Snbt,
+    Compound,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -148,7 +148,9 @@ fn differences(sources: Vec<(String, String, NbtTag)>) -> Vec<String> {
 
 #[test]
 fn the_seed_reads_each_recorded_typed_value_as_the_typed_read_does() {
-    let differences = differences(shaped::golden_sources());
+    let mut sources = shaped::golden_sources();
+    sources.extend(shaped::plain_sources());
+    let differences = differences(sources);
     assert!(differences.is_empty(), "{differences:#?}");
 }
 
@@ -229,6 +231,12 @@ fn rows() -> Vec<Row> {
     use Read::{Accepted, Refused};
     let stone = |slot: usize| format!(r#"{{"slot":{slot},"item":"minecraft:stone"}}"#);
     let mut rows = vec![
+        row("minecraft:custom_data", "{}", Is(Accepted)),
+        row("minecraft:custom_data", r#""{a:1}""#, Is(Accepted)),
+        row("minecraft:custom_data", r#""[1,2]""#, Is(Refused)),
+        row("minecraft:custom_data", r#""{a:""#, Is(Refused)),
+        row("minecraft:custom_data", "[1,2]", Is(Refused)),
+        row("minecraft:custom_data", "3", Is(Refused)),
         row("minecraft:max_stack_size", "0", Is(Refused)),
         row("minecraft:max_stack_size", "1", Is(Accepted)),
         row("minecraft:max_stack_size", "99", Is(Accepted)),
@@ -280,7 +288,7 @@ fn rows() -> Vec<Row> {
         row(
             "minecraft:container",
             &format!("[{},{}]", stone(0), stone(0)),
-            AsTyped,
+            Is(Accepted),
         ),
         row(
             "minecraft:tooltip_display",
@@ -290,12 +298,12 @@ fn rows() -> Vec<Row> {
         row(
             "minecraft:container",
             r#"[{"slot":0,"item":{"id":"minecraft:stone","components":{"minecraft:creative_slot_lock":{}}}}]"#,
-            AsTyped,
+            Is(Accepted),
         ),
         row(
             "minecraft:container",
             &format!("[{}]", vec![stone(0); 257].join(",")),
-            AsTyped,
+            Is(Refused),
         ),
         row(
             "minecraft:lodestone_tracker",

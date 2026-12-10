@@ -1,24 +1,12 @@
-use mcrs_minecraft_item_component::BannerPatterns;
 use mcrs_minecraft_item_component::Bees;
 use mcrs_minecraft_item_component::Builtin;
 use mcrs_minecraft_item_component::BundleContents;
 use mcrs_minecraft_item_component::ChargedProjectiles;
-use mcrs_minecraft_item_component::Container;
-use mcrs_minecraft_item_component::ContainerLoot;
-use mcrs_minecraft_item_component::CustomData;
 use mcrs_minecraft_item_component::EnchantmentGlintOverride;
-use mcrs_minecraft_item_component::Fireworks;
-use mcrs_minecraft_item_component::Food;
-use mcrs_minecraft_item_component::Instrument;
 use mcrs_minecraft_item_component::ItemComponent;
-use mcrs_minecraft_item_component::LodestoneTracker;
-use mcrs_minecraft_item_component::MapDecorations;
 use mcrs_minecraft_item_component::MapId;
-use mcrs_minecraft_item_component::OminousBottleAmplifier;
 use mcrs_minecraft_item_component::Profile;
 use mcrs_minecraft_item_component::RepairCost;
-use mcrs_minecraft_item_component::SuspiciousStewEffects;
-use mcrs_minecraft_item_component::Tool;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::ValueRef;
 use mcrs_minecraft_item_shape::ValueView;
@@ -56,30 +44,14 @@ impl ComponentHolder<'_> {
     pub(crate) fn has(self, kind: DataComponentType) -> bool {
         match kind {
             DataComponentType::RepairCost => self.get::<RepairCost>().is_some(),
-            DataComponentType::Food => self.get::<Food>().is_some(),
-            DataComponentType::Tool => self.get::<Tool>().is_some(),
             DataComponentType::MapId => self.get::<MapId>().is_some(),
-            DataComponentType::MapDecorations => self.get::<MapDecorations>().is_some(),
             DataComponentType::Profile => self.get::<Profile>().is_some(),
             DataComponentType::EnchantmentGlintOverride => {
                 self.get::<EnchantmentGlintOverride>().is_some()
             }
-            DataComponentType::LodestoneTracker => self.get::<LodestoneTracker>().is_some(),
-            DataComponentType::CustomData => self.get::<CustomData>().is_some(),
-            DataComponentType::SuspiciousStewEffects => {
-                self.get::<SuspiciousStewEffects>().is_some()
-            }
-            DataComponentType::OminousBottleAmplifier => {
-                self.get::<OminousBottleAmplifier>().is_some()
-            }
-            DataComponentType::Instrument => self.get::<Instrument>().is_some(),
-            DataComponentType::BannerPatterns => self.get::<BannerPatterns>().is_some(),
             DataComponentType::Bees => self.get::<Bees>().is_some(),
             DataComponentType::BundleContents => self.get::<BundleContents>().is_some(),
             DataComponentType::ChargedProjectiles => self.get::<ChargedProjectiles>().is_some(),
-            DataComponentType::Container => self.get::<Container>().is_some(),
-            DataComponentType::ContainerLoot => self.get::<ContainerLoot>().is_some(),
-            DataComponentType::Fireworks => self.get::<Fireworks>().is_some(),
             other => self.value(ComponentType(other.id().number())).is_some(),
         }
     }
@@ -96,24 +68,12 @@ impl ComponentHolder<'_> {
     pub(crate) fn has_equal(self, expected: &Builtin) -> bool {
         match expected {
             Builtin::RepairCost(value) => self.get() == Some(value),
-            Builtin::Food(value) => self.get() == Some(value),
-            Builtin::Tool(value) => self.get() == Some(value),
             Builtin::MapId(value) => self.get() == Some(value),
-            Builtin::MapDecorations(value) => self.get() == Some(value),
             Builtin::Profile(value) => self.get() == Some(value),
             Builtin::EnchantmentGlintOverride(value) => self.get() == Some(value),
-            Builtin::LodestoneTracker(value) => self.get() == Some(value),
-            Builtin::CustomData(value) => self.get() == Some(value),
-            Builtin::SuspiciousStewEffects(value) => self.get() == Some(value),
-            Builtin::OminousBottleAmplifier(value) => self.get() == Some(value),
-            Builtin::Instrument(value) => self.get() == Some(value),
-            Builtin::BannerPatterns(value) => self.get() == Some(value),
             Builtin::Bees(value) => self.get() == Some(value),
             Builtin::BundleContents(value) => self.get() == Some(value),
             Builtin::ChargedProjectiles(value) => self.get() == Some(value),
-            Builtin::Container(value) => self.get() == Some(value),
-            Builtin::ContainerLoot(value) => self.get() == Some(value),
-            Builtin::Fireworks(value) => self.get() == Some(value),
         }
     }
 }

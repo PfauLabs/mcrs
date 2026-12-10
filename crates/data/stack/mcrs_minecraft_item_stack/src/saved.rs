@@ -1,57 +1,24 @@
-use alloc::borrow::Cow;
 use alloc::format;
 use alloc::string::ToString;
 use alloc::vec::Vec;
 use core::ops::RangeInclusive;
 
-use mcrs_minecraft_banner_pattern::BannerPattern;
-use mcrs_minecraft_item_component::BannerLayer;
-use mcrs_minecraft_item_component::BannerPatternId;
-use mcrs_minecraft_item_component::BannerPatterns;
 use mcrs_minecraft_item_component::BeeOccupant;
 use mcrs_minecraft_item_component::Bees;
-use mcrs_minecraft_item_component::BlockId;
-use mcrs_minecraft_item_component::BlockSet;
-use mcrs_minecraft_item_component::BlockTagId;
 use mcrs_minecraft_item_component::Builtin;
 use mcrs_minecraft_item_component::BuiltinKey;
 use mcrs_minecraft_item_component::BundleContents;
 use mcrs_minecraft_item_component::ChargedProjectiles;
-use mcrs_minecraft_item_component::Container;
-use mcrs_minecraft_item_component::ContainerLoot;
 use mcrs_minecraft_item_component::Count;
-use mcrs_minecraft_item_component::CustomData;
-use mcrs_minecraft_item_component::DimensionPos;
-use mcrs_minecraft_item_component::DyeColor;
 use mcrs_minecraft_item_component::EnchantmentGlintOverride;
 use mcrs_minecraft_item_component::EntityData;
 use mcrs_minecraft_item_component::EntityTypeId;
-use mcrs_minecraft_item_component::FireworkExplosion;
-use mcrs_minecraft_item_component::FireworkShape;
-use mcrs_minecraft_item_component::Fireworks;
-use mcrs_minecraft_item_component::Food;
-use mcrs_minecraft_item_component::InlineInstrument;
-use mcrs_minecraft_item_component::Instrument;
-use mcrs_minecraft_item_component::InstrumentId;
 use mcrs_minecraft_item_component::ItemTemplate;
 use mcrs_minecraft_item_component::Kind;
-use mcrs_minecraft_item_component::LodestoneTracker;
-use mcrs_minecraft_item_component::MapDecoration;
-use mcrs_minecraft_item_component::MapDecorationTypeId;
-use mcrs_minecraft_item_component::MapDecorations;
 use mcrs_minecraft_item_component::MapId;
-use mcrs_minecraft_item_component::MobEffectId;
-use mcrs_minecraft_item_component::OminousBottleAmplifier;
 use mcrs_minecraft_item_component::PatchEntry;
 use mcrs_minecraft_item_component::Profile;
-use mcrs_minecraft_item_component::RegistryValue;
 use mcrs_minecraft_item_component::RepairCost;
-use mcrs_minecraft_item_component::SoundEventId;
-use mcrs_minecraft_item_component::SoundEventRef;
-use mcrs_minecraft_item_component::StewEffect;
-use mcrs_minecraft_item_component::SuspiciousStewEffects;
-use mcrs_minecraft_item_component::Tool;
-use mcrs_minecraft_item_component::ToolRule;
 use mcrs_minecraft_item_component::UndecodedValue;
 use mcrs_minecraft_item_component::UndecodedWireValue;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
@@ -62,8 +29,6 @@ use mcrs_minecraft_nbt_serde::from_tag;
 use mcrs_minecraft_nbt_serde::to_nbt_tag;
 use mcrs_minecraft_resource::{DEFAULT_NAMESPACE, ResourceLocation};
 use mcrs_minecraft_snbt::parse_compound;
-use mcrs_minecraft_sound::{SoundEventValue, SoundRange};
-use mcrs_voxel::BlockPos;
 
 use crate::SavedError;
 use crate::SlotStack;
@@ -72,22 +37,17 @@ use crate::is_air::is_air;
 use crate::nbt_bytes::decode;
 use crate::nbt_bytes::encode;
 use crate::nbt_depth::check_nbt_depth;
+use crate::nbt_depth::check_saved_depth;
 use crate::nbt_level::LIST_TEMPLATE_LEVELS;
-use crate::nbt_level::SLOT_TEMPLATE_LEVELS;
 use crate::nbt_level::STACK_LEVEL;
 use crate::saved_bytes::read_saved_bytes;
-use crate::saved_form::is_instrument_range;
-use crate::saved_form::is_use_duration;
 use crate::saved_form::saved_form;
 use crate::saved_key::KeyKind;
 use crate::saved_key::REMOVAL_MARKER;
 use crate::saved_key::SavedKey;
-use crate::saved_sink::TAG_MARKER;
-use crate::saved_text::read_text;
 use crate::tag_number::TagNumber;
 use crate::tag_sink::TagSink;
 use crate::value_range::NOT_NEGATIVE;
-use crate::value_range::OMINOUS_AMPLIFIER;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_shape::Saved;
@@ -110,12 +70,6 @@ pub fn read_saved<L: NameLookup>(
     let stack = read_stack(saved, names, STACK_LEVEL)?;
     check_nbt_depth(stack.patch(), names).map_err(Fault::into_saved)?;
     Ok(stack)
-}
-
-fn named<T: Copy>(all: &[T], name: fn(T) -> &'static str, text: &str) -> Option<T> {
-    all.iter()
-        .copied()
-        .find(|candidate| name(*candidate) == text)
 }
 
 fn read_item<L: NameLookup>(id: &str, names: &L) -> Result<Kind, SavedError> {
@@ -175,7 +129,7 @@ pub fn write_saved<L: NameLookup>(
         return Err(SavedError::AirItem);
     }
     let count = stack.count.get();
-    check_nbt_depth(stack.patch(), names).map_err(Fault::into_saved)?;
+    check_saved_depth(stack.patch(), names).map_err(Fault::into_saved)?;
     let mut saved = NbtCompound::new();
     saved.put(ID, NbtTag::String(item.to_string()));
     saved.put(COUNT, NbtTag::Int(i32::from(count)));
@@ -370,7 +324,6 @@ fn read_value_at<L: NameLookup>(
         BuiltinKey::BundleContents => reader
             .templates(reader.list(tag)?)
             .map(|stacks| Builtin::BundleContents(BundleContents(stacks))),
-        BuiltinKey::Container => reader.container(tag).map(Builtin::Container),
         _ => read_flat_value(&reader, tag),
     }
 }
@@ -384,41 +337,14 @@ fn read_flat_value<L: NameLookup>(
     Ok(match component {
         BuiltinKey::RepairCost => Builtin::RepairCost(RepairCost(reader.int(tag, NOT_NEGATIVE)?)),
         BuiltinKey::MapId => Builtin::MapId(MapId(reader.number(tag)?.to_int())),
-        BuiltinKey::MapDecorations => Builtin::MapDecorations(reader.map_decorations(tag)?),
         BuiltinKey::Profile => Builtin::Profile(reader.profile(tag)?),
-        BuiltinKey::Food => Builtin::Food(reader.food(tag)?),
-        BuiltinKey::Tool => Builtin::Tool(reader.tool(tag)?),
         BuiltinKey::EnchantmentGlintOverride => {
             Builtin::EnchantmentGlintOverride(EnchantmentGlintOverride(reader.boolean(tag)?))
         }
-        BuiltinKey::LodestoneTracker => Builtin::LodestoneTracker(reader.lodestone_tracker(tag)?),
-        BuiltinKey::CustomData => Builtin::CustomData(CustomData(reader.custom_data(tag)?)),
-        BuiltinKey::SuspiciousStewEffects => {
-            Builtin::SuspiciousStewEffects(reader.suspicious_stew_effects(tag)?)
-        }
-        BuiltinKey::OminousBottleAmplifier => Builtin::OminousBottleAmplifier(
-            OminousBottleAmplifier(reader.int(tag, OMINOUS_AMPLIFIER)?),
-        ),
-        BuiltinKey::Instrument => Builtin::Instrument(Instrument(reader.instrument(tag)?)),
-        BuiltinKey::ChargedProjectiles | BuiltinKey::BundleContents | BuiltinKey::Container => {
+        BuiltinKey::ChargedProjectiles | BuiltinKey::BundleContents => {
             return read_value_at(component, tag, reader.names, reader.depth);
         }
-        BuiltinKey::Fireworks => Builtin::Fireworks(reader.fireworks(tag)?),
-        BuiltinKey::BannerPatterns => Builtin::BannerPatterns(BannerPatterns(
-            reader.each(reader.list(tag)?, Reader::banner_layer)?,
-        )),
         BuiltinKey::Bees => Builtin::Bees(Bees(reader.each(reader.list(tag)?, Reader::bee)?)),
-        BuiltinKey::ContainerLoot => {
-            let map = reader.map(tag)?;
-            Builtin::ContainerLoot(ContainerLoot {
-                loot_table: reader
-                    .identifier(reader.necessary(map, "loot_table")?)?
-                    .to_buf(),
-                seed: (reader
-                    .optional(map, "seed", |reader, tag| Ok(reader.number(tag)?.to_long()))?)
-                .unwrap_or_default(),
-            })
-        }
     })
 }
 
@@ -444,10 +370,6 @@ impl<L: NameLookup> Reader<'_, L> {
         } else {
             Err(SavedError::OutOfRange(self.component))
         }
-    }
-
-    fn float(&self, tag: &NbtTag) -> Result<f32, SavedError> {
-        Ok(self.number(tag)?.to_float())
     }
 
     fn boolean(&self, tag: &NbtTag) -> Result<bool, SavedError> {
@@ -478,10 +400,6 @@ impl<L: NameLookup> Reader<'_, L> {
         ResourceLocation::read(text).map_err(|_| self.bad())
     }
 
-    fn identifier<'tag>(&self, tag: &'tag NbtTag) -> Result<ResourceLocation<'tag>, SavedError> {
-        self.location(self.string(tag)?)
-    }
-
     fn entry(&self, table: NameTable, name: ResourceLocation<'_>) -> Result<u16, SavedError> {
         self.names.id(table, name).ok_or(SavedError::UnknownEntry {
             component: self.component,
@@ -489,203 +407,13 @@ impl<L: NameLookup> Reader<'_, L> {
         })
     }
 
-    fn tag(&self, table: NameTable, name: ResourceLocation<'_>) -> Result<u16, SavedError> {
-        self.names
-            .tag_id(table, name)
-            .ok_or(SavedError::UnknownTag {
-                component: self.component,
-                table,
-            })
-    }
-
-    fn food(&self, tag: &NbtTag) -> Result<Food, SavedError> {
-        let map = self.map(tag)?;
-        let mut food = Food {
-            nutrition: self.int(self.necessary(map, "nutrition")?, NOT_NEGATIVE)?,
-            saturation: self.float(self.necessary(map, "saturation")?)?,
-            can_always_eat: false,
-        };
-        if let Some(can_always_eat) = map.get("can_always_eat") {
-            food.can_always_eat = self.boolean(can_always_eat)?;
-        }
-        Ok(food)
-    }
-
-    fn tool(&self, tag: &NbtTag) -> Result<Tool, SavedError> {
-        let map = self.map(tag)?;
-        let list = self.list(self.necessary(map, "rules")?)?;
-        let mut rules: Vec<ToolRule> = Vec::with_capacity(list.len());
-        for rule in list {
-            rules.push(self.tool_rule(rule)?);
-        }
-        let mut tool = Tool::new(rules);
-        if let Some(speed) = map.get("default_mining_speed") {
-            tool.default_mining_speed = self.float(speed)?;
-        }
-        if let Some(damage) = map.get("damage_per_block") {
-            tool.damage_per_block = self.int(damage, NOT_NEGATIVE)?;
-        }
-        if let Some(can_destroy) = map.get("can_destroy_blocks_in_creative") {
-            tool.can_destroy_blocks_in_creative = self.boolean(can_destroy)?;
-        }
-        Ok(tool)
-    }
-
-    fn tool_rule(&self, tag: &NbtTag) -> Result<ToolRule, SavedError> {
-        let map = self.map(tag)?;
-        let mut rule = ToolRule::new(self.block_set(self.necessary(map, "blocks")?)?);
-        if let Some(speed) = map.get("speed") {
-            rule = rule
-                .with_speed(self.float(speed)?)
-                .ok_or(SavedError::OutOfRange(self.component))?;
-        }
-        if let Some(correct_for_drops) = map.get("correct_for_drops") {
-            rule.correct_for_drops = Some(self.boolean(correct_for_drops)?);
-        }
-        Ok(rule)
-    }
-
-    fn map_decorations(&self, tag: &NbtTag) -> Result<MapDecorations, SavedError> {
-        let map = self.map(tag)?;
-        let mut decorations: Vec<MapDecoration> = Vec::with_capacity(map.child_tags.len());
-        for (key, decoration) in &map.child_tags {
-            let decoration = self.map(decoration)?;
-            let kind = self.identifier(self.necessary(decoration, "type")?)?;
-            decorations.push(MapDecoration {
-                key: key.as_str().into(),
-                kind: MapDecorationTypeId(self.entry(NameTable::MapDecorationType, kind)?),
-                x: self.number(self.necessary(decoration, "x")?)?.to_double(),
-                z: self.number(self.necessary(decoration, "z")?)?.to_double(),
-                rotation: self.float(self.necessary(decoration, "rotation")?)?,
-            });
-        }
-        MapDecorations::new(decorations).ok_or(self.bad())
-    }
-
     fn profile(&self, tag: &NbtTag) -> Result<Profile, SavedError> {
         from_tag(tag.clone()).map_err(|_| self.bad())
-    }
-
-    fn block_set(&self, tag: &NbtTag) -> Result<BlockSet, SavedError> {
-        let mut blocks: Vec<BlockId> = Vec::new();
-        match tag {
-            NbtTag::String(text) => {
-                if let Some(block_tag) = text.strip_prefix(TAG_MARKER) {
-                    let block_tag = self.tag(NameTable::Block, self.location(block_tag)?)?;
-                    return Ok(BlockSet::Tag(BlockTagId(block_tag)));
-                }
-                blocks.push(self.block(text)?);
-            }
-            NbtTag::List(list) => {
-                for element in list {
-                    blocks.push(self.block(self.string(element)?)?);
-                }
-            }
-            _ => return Err(self.bad()),
-        }
-        Ok(BlockSet::Blocks(Cow::Owned(blocks)))
-    }
-
-    fn block(&self, text: &str) -> Result<BlockId, SavedError> {
-        self.entry(NameTable::Block, self.location(text)?)
-            .map(BlockId)
-    }
-
-    fn optional<T>(
-        &self,
-        map: &NbtCompound,
-        field: &str,
-        read: impl FnOnce(&Self, &NbtTag) -> Result<T, SavedError>,
-    ) -> Result<Option<T>, SavedError> {
-        map.get(field).map(|tag| read(self, tag)).transpose()
-    }
-
-    fn flag(&self, map: &NbtCompound, field: &str, absent: bool) -> Result<bool, SavedError> {
-        map.get(field).map_or(Ok(absent), |tag| self.boolean(tag))
-    }
-
-    fn sound_event(&self, tag: &NbtTag) -> Result<SoundEventRef, SavedError> {
-        match tag {
-            NbtTag::String(name) => {
-                let id = self.entry(NameTable::SoundEvent, self.location(name)?)?;
-                Ok(SoundEventRef::Reference(SoundEventId(id)))
-            }
-            NbtTag::Compound(map) => {
-                let sound_id = self.identifier(self.necessary(map, "sound_id")?)?;
-                let range = map
-                    .get("range")
-                    .and_then(TagNumber::of)
-                    .map(TagNumber::to_float);
-                Ok(SoundEventRef::Inline(SoundEventValue {
-                    sound_id: sound_id.to_buf(),
-                    range: SoundRange(range),
-                }))
-            }
-            _ => Err(self.bad()),
-        }
     }
 
     fn entity_type(&self, text: &str) -> Result<EntityTypeId, SavedError> {
         self.entry(NameTable::EntityType, self.location(text)?)
             .map(EntityTypeId)
-    }
-
-    fn listed<T>(
-        &self,
-        map: &NbtCompound,
-        field: &str,
-        read: impl FnMut(&Self, &NbtTag) -> Result<T, SavedError>,
-    ) -> Result<Vec<T>, SavedError> {
-        let Some(tag) = map.get(field) else {
-            return Ok(Vec::new());
-        };
-        self.each(self.list(tag)?, read)
-    }
-
-    fn lodestone_tracker(&self, tag: &NbtTag) -> Result<LodestoneTracker, SavedError> {
-        let map = self.map(tag)?;
-        Ok(LodestoneTracker {
-            target: self.optional(map, "target", Self::global_pos)?,
-            tracked: self.flag(map, "tracked", true)?,
-        })
-    }
-
-    fn global_pos(&self, tag: &NbtTag) -> Result<DimensionPos, SavedError> {
-        let map = self.map(tag)?;
-        let dimension = self.identifier(self.necessary(map, "dimension")?)?.to_buf();
-        let [x, y, z] = self.position(self.necessary(map, "pos")?)?;
-        Ok(DimensionPos::new(dimension, BlockPos::new(x, y, z)))
-    }
-
-    fn position(&self, tag: &NbtTag) -> Result<[i32; 3], SavedError> {
-        match tag {
-            NbtTag::IntArray(values) => match values.as_slice() {
-                [x, y, z] => Ok([*x, *y, *z]),
-                _ => Err(self.bad()),
-            },
-            NbtTag::ByteArray(values) => match values.as_ref() {
-                [x, y, z] => Ok([x, y, z].map(|value| i32::from(value.cast_signed()))),
-                _ => Err(self.bad()),
-            },
-            NbtTag::LongArray(values) => match values.as_slice() {
-                [x, y, z] => Ok([x, y, z].map(|value| TagNumber::Integer(*value).to_int())),
-                _ => Err(self.bad()),
-            },
-            NbtTag::List(values) => match values.as_slice() {
-                [x, y, z] => Ok([
-                    self.number(x)?.to_int(),
-                    self.number(y)?.to_int(),
-                    self.number(z)?.to_int(),
-                ]),
-                _ => Err(self.bad()),
-            },
-            _ => Err(self.bad()),
-        }
-    }
-
-    fn mob_effect(&self, tag: &NbtTag) -> Result<MobEffectId, SavedError> {
-        self.entry(NameTable::MobEffect, self.identifier(tag)?)
-            .map(MobEffectId)
     }
 
     fn custom_data(&self, tag: &NbtTag) -> Result<NbtCompound, SavedError> {
@@ -694,21 +422,6 @@ impl<L: NameLookup> Reader<'_, L> {
             NbtTag::String(text) => parse_compound(text).map_err(|_| self.bad()),
             _ => Err(self.bad()),
         }
-    }
-
-    fn suspicious_stew_effects(&self, tag: &NbtTag) -> Result<SuspiciousStewEffects, SavedError> {
-        let list = self.list(tag)?;
-        let mut effects: Vec<StewEffect> = Vec::with_capacity(list.len());
-        for element in list {
-            let map = self.map(element)?;
-            effects.push(StewEffect {
-                effect: self.mob_effect(self.necessary(map, "id")?)?,
-                duration: (map.get("duration"))
-                    .and_then(TagNumber::of)
-                    .map_or(StewEffect::DEFAULT_DURATION, TagNumber::to_int),
-            });
-        }
-        Ok(SuspiciousStewEffects(effects))
     }
 
     fn each<T>(
@@ -743,27 +456,6 @@ impl<L: NameLookup> Reader<'_, L> {
         }
     }
 
-    fn container(&self, tag: &NbtTag) -> Result<Container, SavedError> {
-        let list = self.list(tag)?;
-        if list.len() > Container::MAX_SLOTS {
-            return Err(SavedError::OutOfRange(self.component));
-        }
-        let mut slots: Vec<Option<ItemTemplate>> = Vec::new();
-        for element in list {
-            let map = self.map(element)?;
-            let slot = self.int(self.necessary(map, "slot")?, 0..=255)?;
-            let slot = usize::try_from(slot).map_err(|_| SavedError::OutOfRange(self.component))?;
-            let item = self.template(self.necessary(map, "item")?, SLOT_TEMPLATE_LEVELS)?;
-            if slots.len() <= slot {
-                slots.resize(slot.saturating_add(1), None);
-            }
-            if let Some(present) = slots.get_mut(slot) {
-                *present = Some(item);
-            }
-        }
-        Container::new(slots).ok_or(SavedError::OutOfRange(self.component))
-    }
-
     fn entity_data(&self, tag: &NbtTag) -> Result<EntityData, SavedError> {
         let data = self.custom_data(tag)?;
         let entity_type = self.string(self.necessary(&data, EntityData::TYPE_KEY)?)?;
@@ -780,89 +472,6 @@ impl<L: NameLookup> Reader<'_, L> {
                 .number(self.necessary(map, "min_ticks_in_hive")?)?
                 .to_int(),
         })
-    }
-
-    fn firework_explosion(&self, tag: &NbtTag) -> Result<FireworkExplosion, SavedError> {
-        let map = self.map(tag)?;
-        let shape = self.string(self.necessary(map, "shape")?)?;
-        let int = |reader: &Self, tag: &NbtTag| Ok(reader.number(tag)?.to_int());
-        Ok(FireworkExplosion {
-            shape: named(&FireworkShape::ALL, FireworkShape::name, shape).ok_or(self.bad())?,
-            colors: self.listed(map, "colors", int)?,
-            fade_colors: self.listed(map, "fade_colors", int)?,
-            has_trail: self.flag(map, "has_trail", false)?,
-            has_twinkle: self.flag(map, "has_twinkle", false)?,
-        })
-    }
-
-    fn fireworks(&self, tag: &NbtTag) -> Result<Fireworks, SavedError> {
-        let map = self.map(tag)?;
-        let explosions = match map.get("explosions") {
-            Some(tag) => {
-                let list = self.list(tag)?;
-                if list.len() > Fireworks::MAX_EXPLOSIONS {
-                    return Err(SavedError::OutOfRange(self.component));
-                }
-                self.each(list, Self::firework_explosion)?
-            }
-            None => Vec::new(),
-        };
-        let flight_duration = self.optional(map, "flight_duration", |reader, tag| {
-            Ok(reader.number(tag)?.to_int() as u8)
-        })?;
-        Ok(Fireworks {
-            flight_duration: flight_duration.unwrap_or_default(),
-            explosions,
-        })
-    }
-
-    fn banner_layer(&self, tag: &NbtTag) -> Result<BannerLayer, SavedError> {
-        let map = self.map(tag)?;
-        let pattern = match self.necessary(map, "pattern")? {
-            NbtTag::Compound(pattern) => RegistryValue::Inline(BannerPattern {
-                asset_id: self
-                    .identifier(self.necessary(pattern, "asset_id")?)?
-                    .to_buf(),
-                translation_key: self
-                    .string(self.necessary(pattern, "translation_key")?)?
-                    .to_string(),
-            }),
-            pattern => RegistryValue::Reference(BannerPatternId(
-                self.entry(NameTable::BannerPattern, self.identifier(pattern)?)?,
-            )),
-        };
-        let color = self.string(self.necessary(map, "color")?)?;
-        Ok(BannerLayer {
-            pattern,
-            color: named(&DyeColor::ALL, DyeColor::name, color).ok_or(self.bad())?,
-        })
-    }
-
-    fn instrument(
-        &self,
-        tag: &NbtTag,
-    ) -> Result<RegistryValue<InstrumentId, InlineInstrument>, SavedError> {
-        let map = if let NbtTag::Compound(map) = tag {
-            map
-        } else {
-            let id = self.entry(NameTable::Instrument, self.identifier(tag)?)?;
-            return Ok(RegistryValue::Reference(InstrumentId(id)));
-        };
-        let use_duration = self.float(self.necessary(map, "use_duration")?)?;
-        let range = self.float(self.necessary(map, "range")?)?;
-        if !is_use_duration(use_duration) || !is_instrument_range(range) {
-            return Err(SavedError::OutOfRange(self.component));
-        }
-        Ok(RegistryValue::Inline(InlineInstrument {
-            sound_event: self.sound_event(self.necessary(map, "sound_event")?)?,
-            use_duration,
-            range,
-            durability_damage: (self.optional(map, "durability_damage", |reader, tag| {
-                reader.int(tag, NOT_NEGATIVE)
-            })?)
-            .unwrap_or_default(),
-            description: read_text(self.necessary(map, "description")?, self.component)?,
-        }))
     }
 }
 

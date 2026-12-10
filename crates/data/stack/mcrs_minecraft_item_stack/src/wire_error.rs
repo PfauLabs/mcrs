@@ -6,7 +6,6 @@ use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::ShapeError;
 use mcrs_minecraft_wire::ErrorKind;
 
-use crate::SavedError;
 use mcrs_minecraft_item_shape::NameTable;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -75,18 +74,6 @@ impl WireError {
     pub(crate) fn of_value(error: &mcrs_minecraft_wire::Error, component: BuiltinKey) -> Self {
         match error.kind() {
             ErrorKind::UnexpectedEnd => Self::UnexpectedEnd,
-            _ => Self::BadValue(component),
-        }
-    }
-
-    pub(crate) fn of_saved(error: SavedError, component: BuiltinKey) -> Self {
-        match error {
-            SavedError::OutOfRange(component) => Self::OutOfRange(component),
-            SavedError::TooDeep => Self::TooDeep,
-            SavedError::UnknownEntry { component, table } => {
-                Self::UnknownEntry { component, table }
-            }
-            SavedError::UnknownTag { component, table } => Self::UnknownTag { component, table },
             _ => Self::BadValue(component),
         }
     }

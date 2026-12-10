@@ -1639,6 +1639,19 @@ impl<'t> ValueSplit<'t> {
     }
 }
 
+pub(crate) fn split_compound<'a>(
+    input: &mut &'a [u8],
+    bad: ShapeError,
+) -> Result<&'a [u8], ShapeError> {
+    match input.first() {
+        Some(&COMPOUND_TAG) => split_nbt(input, bad),
+        Some(_) => Err(bad),
+        None => Err(ShapeError::UnexpectedEnd),
+    }
+}
+
+const COMPOUND_TAG: u8 = 10;
+
 pub(crate) fn split_nbt<'a>(input: &mut &'a [u8], bad: ShapeError) -> Result<&'a [u8], ShapeError> {
     mcrs_minecraft_nbt::split_wire(input).map_err(|error| match error.kind() {
         ErrorKind::UnexpectedEnd => ShapeError::UnexpectedEnd,

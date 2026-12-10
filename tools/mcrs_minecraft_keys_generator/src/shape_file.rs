@@ -338,6 +338,8 @@ pub enum NbtForm {
     Network,
     #[serde(rename = "snbt")]
     Snbt,
+    #[serde(rename = "compound")]
+    Compound,
 }
 
 #[derive(Deserialize)]
