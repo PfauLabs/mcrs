@@ -1,3 +1,4 @@
+use crate::cipher_keys::CipherKeys;
 use crate::inbound;
 use crate::inbound::InboundReceiver;
 use crate::inbound::InboundSender;
@@ -10,7 +11,7 @@ use crate::writer_signal::WriterSignal;
 use crate::writer_wakes::WriterWakes;
 use crate::{Instant, ReceivedPacket};
 use bytes::{Bytes, BytesMut};
-use mcrs_minecraft_cipher::{StreamDecryptor, StreamKey};
+use mcrs_minecraft_cipher::{StreamDecryptor, StreamEncryptor, StreamKey};
 use mcrs_minecraft_move_validate::{Verdict, check_serverbound};
 use mcrs_minecraft_protocol::packets::configuration::serverbound::ServerboundFinishConfiguration;
 use mcrs_minecraft_protocol::packets::game::serverbound::ServerboundConfigurationAcknowledged;
@@ -72,6 +73,8 @@ pub struct PacketIo<S> {
     inbound: CompressionThreshold,
     outbound: CompressionThreshold,
     announced: CompressionThreshold,
+    inbound_cipher: Option<StreamDecryptor>,
+    outbound_cipher: Option<StreamEncryptor>,
 }
 
 const READ_BUF_SIZE: usize = 4096;
@@ -119,7 +122,29 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
             inbound: CompressionThreshold::default(),
             outbound: CompressionThreshold::default(),
             announced: CompressionThreshold(0),
+            inbound_cipher: None,
+            outbound_cipher: None,
         }
+    }
+
+    pub fn switch_cipher_inbound(&mut self, key: &StreamKey) {
+        self.inbound_cipher
+            .get_or_insert_with(|| StreamDecryptor::new(key));
+    }
+
+    pub fn switch_cipher_outbound(&mut self, key: &StreamKey) {
+        self.outbound_cipher
+            .get_or_insert_with(|| StreamEncryptor::new(key));
+    }
+
+    pub fn switch_cipher(&mut self, keys: &CipherKeys) {
+        self.switch_cipher_inbound(&keys.inbound);
+        self.switch_cipher_outbound(&keys.outbound);
+    }
+
+    #[must_use]
+    pub fn cipher_inbound_is_on(&self) -> bool {
+        self.inbound_cipher.is_some()
     }
 
     pub fn compression_announced(
@@ -137,11 +162,40 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
     }
 
     pub async fn acknowledge_login(&mut self, options: OptionFlags) -> anyhow::Result<()> {
+        self.apply_options(options, &ServerboundLoginAcknowledged, None)
+            .await
+    }
+
+    pub async fn apply_options<P>(
+        &mut self,
+        options: OptionFlags,
+        acknowledgement: &P,
+        keys: Option<&CipherKeys>,
+    ) -> anyhow::Result<()>
+    where
+        P: Packet + Encode,
+    {
+        let cipher = if options.cipher() {
+            anyhow::ensure!(
+                !self.cipher_inbound_is_on(),
+                "the server asked for encryption that is already on"
+            );
+            let keys = keys.ok_or_else(|| {
+                anyhow::anyhow!("the server asked for encryption before a key exchange")
+            })?;
+            self.switch_cipher_inbound(&keys.inbound);
+            Some(keys)
+        } else {
+            None
+        };
         let compression = options.compression().then_some(self.announced);
         if let Some(threshold) = compression {
             self.inbound = threshold;
         }
-        self.send_packet(&ServerboundLoginAcknowledged).await?;
+        self.send_packet(acknowledgement).await?;
+        if let Some(keys) = cipher {
+            self.switch_cipher_outbound(&keys.outbound);
+        }
         if let Some(threshold) = compression {
             self.outbound = threshold;
         }
@@ -158,6 +212,9 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
             let mut buf = self.dec.take_capacity();
             if self.stream.read_buf(&mut buf).await? == 0 {
                 return Err(io::Error::from(ErrorKind::UnexpectedEof).into());
+            }
+            if let Some(cipher) = &mut self.inbound_cipher {
+                cipher.decrypt(&mut buf);
             }
             self.dec.queue_bytes(buf);
         }
@@ -184,7 +241,10 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
     }
 
     pub async fn flush(&mut self) -> anyhow::Result<()> {
-        let bytes = self.enc.take();
+        let mut bytes = self.enc.take();
+        if let Some(cipher) = &mut self.outbound_cipher {
+            cipher.encrypt(&mut bytes);
+        }
         self.stream.write_all(&bytes).await?;
         Ok(())
     }
@@ -222,10 +282,13 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
         let queue = WriterQueue::new(self.outbound);
         let (reader, writer) = self.stream.split_stream();
         let (inbound_switch, switches) = mpsc::unbounded_channel();
+        if let Some(cipher) = self.inbound_cipher {
+            let _ = inbound_switch.send(InboundSwitch::Resume(Box::new(cipher)));
+        }
         let writer = writer_loop(
             outgoing_receiver,
             writer,
-            FrameWriter::new(self.enc, self.outbound),
+            FrameWriter::new(self.enc, self.outbound).with_cipher(self.outbound_cipher),
             Arc::clone(&signal),
         );
 
@@ -446,6 +509,7 @@ impl InboundState {
             } => self.compression_after = Some((packet_id, threshold)),
             InboundSwitch::CheckPlay => self.play = PlayChecks::AfterConfiguration,
             InboundSwitch::Cipher(key) => self.start_cipher(&key, raw),
+            InboundSwitch::Resume(cipher) => self.cipher = Some(*cipher),
             InboundSwitch::CipherAfter { packet_id, key } => {
                 self.cipher_after = Some((packet_id, key));
             }
@@ -549,6 +613,7 @@ enum InboundSwitch {
     },
     CheckPlay,
     Cipher(StreamKey),
+    Resume(Box<StreamDecryptor>),
     CipherAfter {
         packet_id: i32,
         key: StreamKey,

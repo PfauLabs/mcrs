@@ -43,6 +43,7 @@ pub async fn connect(address: SocketAddr, username: String) -> anyhow::Result<Ra
             protocol_version: VERSION.protocol_version,
             view_distance: VIEW_DISTANCE,
             holds_vanilla_pack: false,
+            online: mcrs_minecraft_network::join::OnlineLogin::default(),
         },
     )
     .await?;

@@ -1,9 +1,16 @@
 use crate::RawConnection;
+#[cfg(not(target_family = "wasm"))]
+use crate::SessionCall;
+use crate::cipher_keys::CipherKeys;
 use crate::identity;
+use crate::key_exchange::X25519KeyPair;
 use crate::packet_io::{ByteStream, Inbound, PacketIo, decode_body};
-use anyhow::bail;
+use crate::session::{DEFAULT_JOIN_URL, JoinFailure, JoinRequest};
+use anyhow::{anyhow, bail, ensure};
 use bytes::Bytes;
 use mcrs_minecraft_core::VERSION;
+use mcrs_minecraft_login_rsa::{EncryptedKeyExchange, server_hash};
+use mcrs_minecraft_login_x25519::{KeySet, LoginParameters, PublicKey};
 use mcrs_minecraft_protocol::handshake::Intent;
 use mcrs_minecraft_protocol::packets::common::Brand;
 use mcrs_minecraft_protocol::packets::common::serverbound::{
@@ -19,17 +26,69 @@ use mcrs_minecraft_protocol::packets::configuration::serverbound::{
 };
 use mcrs_minecraft_protocol::packets::intent::serverbound::ServerboundHandshake;
 use mcrs_minecraft_protocol::packets::login::clientbound::{
-    ClientboundLoginDisconnect, ClientboundLoginFinished, LoginCompression, OptionFlags,
+    ClientboundApplyOptions, ClientboundKey, ClientboundLoginDisconnect, ClientboundLoginFinished,
+    LoginCompression, OptionFlags,
 };
-use mcrs_minecraft_protocol::packets::login::serverbound::ServerboundHello;
+use mcrs_minecraft_protocol::packets::login::serverbound::{
+    ServerboundHello, ServerboundKey, ServerboundLoginAcknowledged, ServerboundOptionsApplied,
+};
 use mcrs_minecraft_protocol::packets::login_26_3;
 use mcrs_minecraft_protocol::resource_pack::KnownPack;
 use mcrs_minecraft_protocol::setting::{ChatMode, DisplayedSkinParts, MainArm, ParticleStatus};
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Bounded, CompressionThreshold, Packet, VarInt, WritePacket};
-use mcrs_minecraft_protocol::{LoginVersion, SwitchMode};
+use mcrs_minecraft_protocol::{KeyForm, LoginVersion, SwitchMode};
+use rand::Rng;
+use std::fmt;
 use std::net::SocketAddr;
-use tracing::info;
+use tracing::{info, warn};
+
+#[derive(Clone, PartialEq, Eq)]
+pub struct AccessToken(String);
+
+impl AccessToken {
+    #[must_use]
+    pub fn new(token: impl Into<String>) -> Self {
+        Self(token.into())
+    }
+}
+
+impl fmt::Debug for AccessToken {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("AccessToken(..)")
+    }
+}
+
+pub type JoinCall = fn(&JoinRequest<'_>) -> Result<(), JoinFailure>;
+
+#[cfg(not(target_family = "wasm"))]
+fn session_join_call(request: &JoinRequest<'_>) -> Result<(), JoinFailure> {
+    SessionCall::new().join(request)
+}
+
+#[cfg(target_family = "wasm")]
+fn session_join_call(_request: &JoinRequest<'_>) -> Result<(), JoinFailure> {
+    classify_join(Err(NotCompleted))
+}
+
+#[derive(Clone, Debug)]
+pub struct OnlineLogin {
+    pub access_token: Option<AccessToken>,
+    pub join_url: String,
+    pub join_call: JoinCall,
+    pub lan_world: bool,
+}
+
+impl Default for OnlineLogin {
+    fn default() -> Self {
+        Self {
+            access_token: None,
+            join_url: DEFAULT_JOIN_URL.to_owned(),
+            join_call: session_join_call,
+            lan_world: false,
+        }
+    }
+}
 
 #[derive(Clone, Debug)]
 pub struct Join {
@@ -41,6 +100,7 @@ pub struct Join {
     pub protocol_version: i32,
     pub view_distance: u8,
     pub holds_vanilla_pack: bool,
+    pub online: OnlineLogin,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -114,11 +174,27 @@ async fn log_in<S: ByteStream>(
     })
     .await?;
 
-    let (profile, options) = loop {
+    let mut keys: Option<CipherKeys> = None;
+    let profile = loop {
         let (id, body) = io.recv_frame().await?;
         if id == ClientboundLoginDisconnect::ID {
             let packet = decode_body::<ClientboundLoginDisconnect>(&body)?;
             bail!("server refused the login: {}", packet.reason.0);
+        } else if id == ClientboundKey::ID {
+            ensure!(
+                !io.cipher_inbound_is_on() && keys.is_none(),
+                "a second key exchange"
+            );
+            match login_version.key_form() {
+                KeyForm::Rsa => rsa_key_exchange(io, join, &body).await?,
+                KeyForm::X25519 => {
+                    keys = Some(x25519_key_exchange(io, join, login_version, &body).await?);
+                }
+            }
+        } else if id == ClientboundApplyOptions::ID && switch_mode == SwitchMode::Acknowledged {
+            let options = decode_body::<ClientboundApplyOptions>(&body)?.options;
+            io.apply_options(options, &ServerboundOptionsApplied, keys.as_ref())
+                .await?;
         } else if id == LoginCompression::ID {
             let threshold =
                 CompressionThreshold(decode_body::<LoginCompression>(&body)?.threshold.0);
@@ -135,23 +211,137 @@ async fn log_in<S: ByteStream>(
                     (packet.profile, packet.options)
                 }
             };
-            break (
-                ServerProfile {
-                    id: profile.id,
-                    username: profile.username.0.to_owned(),
-                },
-                options,
-            );
+            let profile = ServerProfile {
+                id: profile.id,
+                username: profile.username.0.to_owned(),
+            };
+            io.apply_options(options, &ServerboundLoginAcknowledged, keys.as_ref())
+                .await?;
+            break profile;
         } else {
-            bail!("unexpected login packet {id:#04x}; only offline login is supported");
+            bail!("unexpected login packet {id:#04x}");
         }
     };
-
-    if options.cipher() {
-        bail!("the server asked for encryption; only offline login is supported");
-    }
-    io.acknowledge_login(options).await?;
     Ok((profile, login_version))
+}
+
+async fn rsa_key_exchange<S: ByteStream>(
+    io: &mut PacketIo<S>,
+    join: &Join,
+    body: &[u8],
+) -> anyhow::Result<()> {
+    let hello = decode_body::<login_26_3::clientbound::ClientboundHello>(body)?;
+    let challenge: [u8; 4] = hello.verify_token.try_into().map_err(|_| {
+        anyhow!(
+            "the challenge has {} bytes, not 4",
+            hello.verify_token.len()
+        )
+    })?;
+    let mut secret = [0u8; 16];
+    let encrypted = {
+        let mut rng = rand::rng();
+        rng.fill_bytes(&mut secret);
+        EncryptedKeyExchange::encrypt(hello.public_key, &mut rng, &secret, &challenge)?
+    };
+    if hello.authenticate {
+        let hash = server_hash(hello.server_id.0, &secret, hello.public_key)?;
+        join_session_server(join, &hash).await?;
+    }
+    io.send_packet(&login_26_3::serverbound::ServerboundKey {
+        shared_secret: &encrypted.secret,
+        verify_token: &encrypted.challenge,
+    })
+    .await?;
+    io.switch_cipher(&CipherKeys::shared_secret(secret));
+    Ok(())
+}
+
+async fn x25519_key_exchange<S: ByteStream>(
+    io: &mut PacketIo<S>,
+    join: &Join,
+    login_version: LoginVersion,
+    body: &[u8],
+) -> anyhow::Result<CipherKeys> {
+    let key = decode_body::<ClientboundKey>(body)?;
+    let server_key = PublicKey::decode(key.server_key.0)?;
+    let pair = X25519KeyPair::generate(&mut rand::rng());
+    let secret = pair.agree(&server_key)?;
+    let parameters = LoginParameters {
+        protocol_version: u32::try_from(login_version.protocol_version())?,
+        salt: key.salt,
+        authenticate: key.authenticate,
+        name_a: key.server_id.0,
+        key_a: &server_key,
+        name_b: &join.username,
+        key_b: pair.public(),
+    };
+    let key_set = KeySet::derive(&secret, &parameters);
+    let signature = key_set.signature(&parameters);
+    if key.authenticate {
+        let digest = key_set.authentication_digest(&parameters);
+        join_session_server(join, &digest).await?;
+    }
+    io.send_packet(&ServerboundKey {
+        client_key: Bounded(&pair.public().encode()),
+        signature,
+    })
+    .await?;
+    let stream = key_set.stream_keys(&signature);
+    Ok(CipherKeys {
+        inbound: stream.server_to_client,
+        outbound: stream.client_to_server,
+    })
+}
+
+async fn join_session_server(join: &Join, server_hash: &str) -> anyhow::Result<()> {
+    let result = match &join.online.access_token {
+        Some(token) => run_join_call(join, token, server_hash).await,
+        None => Err(JoinFailure::InvalidSession),
+    };
+    match result {
+        Ok(()) => Ok(()),
+        Err(failure) if join.online.lan_world => {
+            warn!(
+                "the session server did not confirm the join: {}",
+                failure.argument()
+            );
+            Ok(())
+        }
+        Err(failure) => bail!("disconnect.loginFailedInfo: {}", failure.argument()),
+    }
+}
+
+#[cfg(not(target_family = "wasm"))]
+async fn run_join_call(
+    join: &Join,
+    token: &AccessToken,
+    server_hash: &str,
+) -> Result<(), JoinFailure> {
+    let call = join.online.join_call;
+    let url = join.online.join_url.clone();
+    let access_token = token.0.clone();
+    let server_hash = server_hash.to_owned();
+    let profile_id = join.profile_id;
+    tokio::task::spawn_blocking(move || {
+        call(&JoinRequest {
+            url: &url,
+            client_version: VERSION.id,
+            access_token: &access_token,
+            profile_id,
+            server_hash: &server_hash,
+        })
+    })
+    .await
+    .unwrap_or(Err(JoinFailure::ServersUnavailable))
+}
+
+#[cfg(target_family = "wasm")]
+async fn run_join_call(
+    _join: &Join,
+    _token: &AccessToken,
+    _server_hash: &str,
+) -> Result<(), JoinFailure> {
+    classify_join(Err(NotCompleted))
 }
 
 pub(crate) fn write_first_configuration_packets(out: &mut impl WritePacket, view_distance: u8) {
@@ -359,6 +549,7 @@ mod tests {
                     protocol_version: mcrs_minecraft_core::VERSION.protocol_version,
                     view_distance: 8,
                     holds_vanilla_pack: false,
+                    online: OnlineLogin::default(),
                 },
             )
             .await

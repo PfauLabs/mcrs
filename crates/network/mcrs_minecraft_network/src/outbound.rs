@@ -199,6 +199,11 @@ impl FrameWriter {
         }
     }
 
+    pub(crate) fn with_cipher(mut self, cipher: Option<StreamEncryptor>) -> Self {
+        self.cipher = cipher;
+        self
+    }
+
     pub(crate) fn frame_into(&mut self, batch: OutboundBatch, chunks: &mut Vec<Bytes>) {
         for part in batch.parts {
             match part {

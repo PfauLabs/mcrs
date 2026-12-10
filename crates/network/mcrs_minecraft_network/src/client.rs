@@ -308,6 +308,7 @@ fn start_joins(
             protocol_version: VERSION.protocol_version,
             view_distance: request.view_distance,
             holds_vanilla_pack: holds_vanilla.is_some(),
+            online: crate::join::OnlineLogin::default(),
         };
         let (send, joined) = oneshot::channel();
         let joining = async move {

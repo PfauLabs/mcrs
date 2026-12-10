@@ -38,6 +38,7 @@ async fn join_from(
             protocol_version: VERSION.protocol_version,
             view_distance: 2,
             holds_vanilla_pack: false,
+            online: mcrs_minecraft_network::join::OnlineLogin::default(),
         },
     )
     .await;
