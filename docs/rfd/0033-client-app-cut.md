@@ -138,11 +138,19 @@ the others.
 | `gui_geometry` (new) | `gui_point`, `gui_rect`, `gui_extent`, `axis`, `alignment`, `standard_sizes`; `lerp`, a new file cut from `arithmetic` | 8 |
 | `edit_box` (new) | `edit_box`, `edit_box_frame`, `edit_box_highlight`, `edit_box_hint`, `edit_box_look`, `edit_box_part`, `edit_box_run`, `length_unit`, `step`, `anchor` | 11 |
 | `gui_layout` (new) | `child`, `layout_cell`, `padding`, `equal_gaps`, `frame`, `grid`, `grid_child`, `header_content_footer`, `row_fill`, `stack`, `text_extent`, `arithmetic` | 13 |
-| `widget_kernel` (new) | `caption_layout`, `checkbox`, `cycle_button`, `slider`, `tab_bar`, `navigation`, `widget_id`, `widget_event`, `key_modifiers`, `tooltip_request`, `scroll_area`, `scroll_panel`, `selection_list`, `list_frame`, `widget_list`, `saturate`; `tab` to `tab_bar`; `scrollbar` to `scroll_area` after the cut, because `widget` names it today | 17, see open question 7 |
+| `widget_kernel` (new) | `checkbox`, `cycle_button`, `slider`, `tab_bar`, `navigation`, `widget_id`, `key_modifiers`, `tooltip_request`, `scroll_area`, `scroll_panel`, `selection_list`, `list_frame`, `widget_list`, `saturate`; `tab` to `tab_bar`; `caption_layout` to `tab_bar`; `widget_event` to `slider`; `round` of `saturate` to `tooltip_request`; `scrollbar` to `scroll_area` after the cut, because `widget` names it today | 15 |
 | `client_widget` (the widget set) | `widget`, `widget_kind`, `widgets`, `gui_key`, `widget_value`, `widget_placement`, `widget_sprite`, `button_sprite`, `icon_form`, `overflow`, `gui_input`, `input_device`, `pointer_button`; the five `widgets_*` files to `widgets`; `area_slot` and `tooltip_delay` to `widget`; `widget_push_error`, `pointer_press`, `tab_sprite` and `pointer_shape` to `widgets` | 14 |
 
 `EditBox` takes one command, `Edit`, and returns `Edited`. The eight edit methods are private, so
 the crate `edit_box` shows few functions. `gui_key` and `key_modifiers` map a key to an `Edit`.
+
+Three kernels of `widget_kernel` take one command each. `ScrollArea` takes `ScrollMotion`, `Slider`
+takes `SliderInput`, and `TabBar` takes `TabInput` and returns `TabOutcome`. `TabBar` also gives
+one `TabFrame` for each tab, so a renderer reads one value. The motions and the single-step
+methods are private. The lint `shallow-module` passes because the crate hides more functions than
+it shows: 59 hidden and 56 shown by hand. A new shown function needs a design first. The pass
+holds only while `navigation` stays in the kernel, because `widgets` is its one reader and the
+crate then hides its helpers.
 
 The 70 files of today have one home each: 6, 12, 12, 17 and 23. The five crates are in
 `crates/rules/ui`, in layer 4. Each has no Bevy. `gui_geometry` keeps `glam` for
@@ -457,7 +465,7 @@ Thus steps 1, 2, 5, 6 and 8 to 12 can start now.
 | 1 | `client_widget` | Placement: the five `widgets_*` files, the six small types of the widget set, and `tab`. No other crate changes. | 71 to 59 | none | 2, 3, 4, 16 |
 | 2 | `client_widget`, `gui_geometry`, the `use` lines of 9 crates, and 28 call sites of `client_gui` | Move the geometry: six files, and `lerp` cut from `arithmetic`. `arithmetic` and `saturate` stay. `GuiRect::min` and `GuiRect::max` go; their 28 callers in `client_gui` use the four edges. The hub step; it goes alone. | 59 to 53; new 8 | `cargo tree -i mcrs_minecraft_client_widget` does not list `gui_scene` and `menu_geometry` | each step that edits a GUI file |
 | 3 | `client_widget`, `edit_box`, `chat_client`, `client_gui` | Move the edit box. It edits the `use` lines of `chat.rs`. | 53 to 43; new 11 | the tree of `chat_client` holds `edit_box` and no `client_widget` | 2, 4, 1217 |
-| 4 | `client_widget`, `widget_kernel`, `gui_primitives`, `client_gui` | Move the kernels and `saturate`. `scrollbar` goes into `scroll_area`. The step needs the answer to open question 7. | 43 to 26; new 17 | the tree of `gui_primitives` holds `widget_kernel` and no `client_widget` | 2, 3 |
+| 4 | `client_widget`, `widget_kernel`, `gui_primitives`, `client_gui` | Move the kernels and `saturate`. `scrollbar` goes into `scroll_area`. `ScrollArea`, `Slider` and `TabBar` take one command each. The step needs the answer to open question 7. | 31 to 14; new 15 | the tree of `gui_primitives` holds `widget_kernel` and no `client_widget` | 2, 3 |
 | 5 | `font` | The test leaves `src/`; two placements. | 19 to 15 | none | none |
 | 6 | `item_tooltip` | Placement. | 20 to 13 | none | none |
 | 7 | `chat_client` | Placement. | 22 to 17 | none | 3 |
@@ -507,6 +515,7 @@ three are: the widget cut, the client cut and the GUI cut.
 1. `Widgets` in one file of about 1,570 lines, by reading C of RFD 14: is that the design?
    The other design makes each interaction a kernel that takes a view of the set, and it has
    no witness today.
+   The three kernels with a command in `widget_kernel` are a first part of that design.
 2. Is leaf rule 1 enough for `client_light`, `client_camera` and `client_capture`, which RFD
    26 does not name? Without them the program has 22 entries.
 3. The names: `edit_box`, `widget_kernel`, `gui_geometry`, `gui_layout`, `gui_in_world`,
@@ -519,9 +528,11 @@ three are: the widget cut, the client cut and the GUI cut.
 6. `title.rs` of the client is in `client_terrain`, because it names `block_catalog`. RFD 26
    moves the panorama of `render` to `gui_render`. The RFD of `render` decides the home of
    this file.
-7. `widget_kernel` has 16 entries with `saturate`. `saturate` has 9 reader files: 8 kernel
-   files and `widget`. Step 4 needs one placement in `widget_kernel`, or a different cut of
-   the kernels. The author did not measure a placement.
+7. `widget_kernel` has 17 entries when it takes the 16 files of the kernels. `round` has one
+   caller, `tooltip_request`, and `widget_event` has one namer that takes it as a result,
+   `slider`. `caption_layout` has two namers, `tab_bar` and `widget`, and the one in the kernels
+   is `tab_bar`. The result is 15 entries. The commands of the three kernels keep the lint
+   `shallow-module` quiet.
 
 ## What would reopen this
 
