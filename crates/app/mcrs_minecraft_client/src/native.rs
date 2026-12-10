@@ -332,9 +332,9 @@ pub fn run() -> AppExit {
     app.add_plugins(mcrs_minecraft_gui_hud::HealthHudPlugin);
     app.add_plugins(mcrs_minecraft_gui_hud::HotbarPlugin);
     app.add_plugins(death_screen_plugin::DeathScreenPlugin);
-    app.add_plugins(mcrs_minecraft_client_gui::inventory_clicks::InventoryClicksPlugin);
+    app.add_plugins(mcrs_minecraft_gui_container::inventory_clicks::InventoryClicksPlugin);
     if knobs.opens_inventory() {
-        app.add_observer(mcrs_minecraft_client_gui::open_start_inventory::open_start_inventory);
+        app.add_observer(mcrs_minecraft_gui_container::open_start_inventory::open_start_inventory);
     }
     if knobs.opens_pause() {
         app.add_systems(

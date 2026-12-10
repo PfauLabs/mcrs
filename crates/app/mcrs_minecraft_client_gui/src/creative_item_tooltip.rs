@@ -22,12 +22,12 @@ use mcrs_minecraft_text::{Color, IntoText, Text};
 use crate::creative_screen_draw::{CreativeLayer, ENTRY_SIZE};
 use crate::creative_screen_state::CreativeScreenState;
 use crate::creative_tab_content::CreativeTabContent;
-use crate::menu_item_tooltip::{
-    self, HoveredItem, HoveredStack, LineSources, MenuItemTooltip, TooltipSlot, TooltipStyle,
-};
-use crate::menu_screen_kind::{MenuScreenKind, MenuScreens};
 use mcrs_minecraft_font::{ClientLanguage, Font};
 use mcrs_minecraft_gui_atlas::GuiAtlasLayout;
+use mcrs_minecraft_gui_container::menu_item_tooltip::{
+    self, HoveredItem, HoveredStack, LineSources, MenuItemTooltip, TooltipSlot, TooltipStyle,
+};
+use mcrs_minecraft_gui_container::menu_screen_kind::{MenuScreenKind, MenuScreens};
 use mcrs_minecraft_gui_primitives::Tooltip;
 use mcrs_minecraft_gui_scene::GuiConfig;
 use mcrs_minecraft_gui_scene::GuiLayer;

@@ -24,7 +24,7 @@ use mcrs_minecraft_gui_slots::MenuStacks;
 const RECIPE_BOOK_BUTTON: GuiRect = GuiRect::new(104, 61, 20, 18);
 const DRAG_FILL: u32 = 0x80FF_FFFF;
 
-pub(crate) fn empty_icon(menu: u16) -> Option<&'static str> {
+pub fn empty_icon(menu: u16) -> Option<&'static str> {
     match menu {
         slots::ARMOR_HEAD => Some("container/slot/helmet"),
         slots::ARMOR_CHEST => Some("container/slot/chestplate"),
@@ -45,7 +45,7 @@ pub(crate) fn recipe_book_button(corner: GuiPoint) -> GuiRect {
 }
 
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct MenuContents<'a> {
+pub struct MenuContents<'a> {
     pub stacks: &'a MenuStacks,
     pub drag: &'a DragPreview,
     pub size: GuiSize,
@@ -53,7 +53,7 @@ pub(crate) struct MenuContents<'a> {
     pub figure: Option<IRect>,
 }
 
-pub(crate) fn menu_screen(
+pub fn menu_screen(
     layer: &mut GuiLayer,
     geometry: MenuGeometry,
     contents: MenuContents,
@@ -133,7 +133,7 @@ pub(crate) fn menu_screen(
     draw_carried(layer, carried, drag, cursor);
 }
 
-pub(crate) fn draw_previewed_entry(
+pub fn draw_previewed_entry(
     layer: &mut GuiLayer,
     at: IVec2,
     preview: EntryPreview,
@@ -156,7 +156,7 @@ pub(crate) fn draw_previewed_entry(
     }
 }
 
-pub(crate) fn draw_carried(
+pub fn draw_carried(
     layer: &mut GuiLayer,
     carried: Option<SlotIcon>,
     drag: &DragPreview,
@@ -189,7 +189,7 @@ fn recipe_book(out: &mut impl QuadSink, corner: GuiPoint, pointer: GuiPoint) {
     ));
 }
 
-pub(crate) fn background(
+pub fn background(
     atlas: &GuiAtlasLayout,
     top_left: IVec2,
     part: BackgroundPart,
@@ -220,7 +220,7 @@ pub(crate) fn background(
 mod tests {
     use std::sync::LazyLock;
 
-    use crate::menu_test_app::ATLAS;
+    use crate::container_test_app::ATLAS;
     use bevy::app::App;
     use bevy::math::{UVec2, Vec2};
     use mcrs_minecraft_engine_inventory_menu::MenuParts;

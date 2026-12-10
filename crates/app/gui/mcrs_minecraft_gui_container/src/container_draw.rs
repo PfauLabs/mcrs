@@ -103,7 +103,7 @@ pub(crate) fn container_draw(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::container_screen::ContainerScreen;
+    use crate::menu_screen_kind::ContainerScreen;
     use bevy::prelude::{ButtonInput, KeyCode, UVec2};
     use mcrs_minecraft_engine_inventory_menu::{MenuButtons, MenuCommandsExt};
     use mcrs_minecraft_engine_item::{ItemCommandsExt, ItemPlugin, StackCommandsExt};
@@ -141,7 +141,7 @@ mod tests {
     #[test]
     fn a_steady_frame_draws_the_slot_icons_of_full_holders_without_allocation() {
         let mut app = icon_app();
-        crate::menu_test_app::insert_gui_assets(app.world_mut());
+        crate::container_test_app::insert_gui_assets(app.world_mut());
         app.insert_resource(GuiSize {
             width: gui_test_assets::GUI.width,
             height: gui_test_assets::GUI.height,

@@ -5,6 +5,8 @@
 
 use std::sync::LazyLock;
 
+use bevy::prelude::World;
+
 use mcrs_minecraft_font::{ClientLanguage, Font, FontOptions};
 use mcrs_minecraft_gui_atlas::StitchRequests;
 use mcrs_minecraft_gui_atlas::inflate_zip;
@@ -49,4 +51,9 @@ pub fn corpus_language() -> &'static ClientLanguage {
     static LANGUAGE: LazyLock<ClientLanguage> =
         LazyLock::new(|| ClientLanguage::load(ResourceSet::corpus().files()).unwrap());
     &LANGUAGE
+}
+
+pub fn insert_gui_assets(world: &mut World, atlas: &GuiAtlasParts) {
+    world.insert_resource(atlas.layout.clone());
+    world.insert_resource(corpus_font().clone());
 }

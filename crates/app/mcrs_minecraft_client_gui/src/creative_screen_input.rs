@@ -9,9 +9,9 @@ use mcrs_minecraft_edit_box::Anchor;
 use mcrs_minecraft_menu_geometry::CreativeHit;
 
 use crate::creative_grid::CreativeGrid;
-use crate::gesture_input::GestureInput;
-use crate::hover::Hover;
-use crate::item_key_codes;
+use mcrs_minecraft_gui_container::gesture_input::GestureInput;
+use mcrs_minecraft_gui_container::hover::Hover;
+use mcrs_minecraft_gui_container::item_key_codes;
 use mcrs_minecraft_gui_menu::SearchInput;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

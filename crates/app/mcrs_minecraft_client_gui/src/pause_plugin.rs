@@ -5,12 +5,12 @@ use mcrs_minecraft_gui_scene::{DebugModifier, DebugOverlayToggle, GuiPhase, GuiP
 use mcrs_minecraft_gui_screen::close_top_screen;
 use mcrs_minecraft_gui_screen::despawn_without_entry;
 
-use crate::click_state::InventoryClickSystems;
 use crate::follow_pause_overlay::follow_pause_overlay;
 use crate::follow_pause_screen::follow_pause_screen;
 use crate::open_pause_screen::open_pause_screen;
 use crate::pause_overlay::PauseOverlay;
 use crate::pause_screen::PauseScreen;
+use mcrs_minecraft_gui_container::click_state::InventoryClickSystems;
 use mcrs_minecraft_gui_menu::MenuEvent;
 use mcrs_minecraft_gui_menu::MenuInputSystems;
 use mcrs_minecraft_gui_menu::lay_out_widget_screen;

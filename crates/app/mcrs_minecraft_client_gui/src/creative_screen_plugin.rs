@@ -18,8 +18,6 @@ use mcrs_minecraft_menu_geometry::CreativeTabKind;
 use mcrs_minecraft_network::client::ClientNetworkSystems;
 use mcrs_minecraft_registries::CurrentRegistries;
 
-use crate::click_state::InventoryClickSystems;
-use crate::container_screen::placed_at;
 use crate::creative_inventory_clicks::CreativeInventoryClicksPlugin;
 use crate::creative_item_tooltip::request_creative_item_tooltip;
 use crate::creative_screen_draw::{
@@ -33,6 +31,8 @@ use crate::creative_tab_content::CreativeTabContent;
 use crate::loaded_creative_report::LoadedCreativeReport;
 use mcrs_minecraft_font::ClientLanguage;
 use mcrs_minecraft_gui_atlas::StitchRequests;
+use mcrs_minecraft_gui_container::click_state::InventoryClickSystems;
+use mcrs_minecraft_gui_container::container_screen::placed_at;
 use mcrs_minecraft_gui_scene::GuiPhase;
 use mcrs_minecraft_gui_scene::GuiSize;
 use mcrs_minecraft_gui_scene::layer_stale;

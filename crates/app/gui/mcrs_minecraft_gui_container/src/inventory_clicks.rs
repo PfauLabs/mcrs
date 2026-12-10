@@ -17,12 +17,12 @@ use crate::click_state::{
     ClickOutputs, ClickState, FrameEnd, Gestures, INVENTORY, InventoryClickSystems, LocalStacks,
     OpenMenu, PendingInput, ScreenEvent, ScreenPointer, key_event, play_screen_event,
 };
-use crate::close_menu_screen::close_menu_screen;
 use crate::container_draw::{ContainerLayer, container_draw};
-use crate::container_screen::{ContainerScreen, place_container_figure};
-use crate::follow_open_menu::follow_open_menu;
-use crate::gesture_input::{GestureInput, MenuStacksView, NoGrid};
+use crate::container_screen::{close_menu_screen, follow_open_menu, place_container_figure};
+use crate::gesture_input::{GestureInput, MenuStacksView};
+use crate::hover::NoGrid;
 use crate::menu_background::container_backgrounds;
+use crate::menu_screen_kind::ContainerScreen;
 use crate::menu_screen_kind::{self, MenuScreenKind, MenuScreenMarkers, MenuScreens};
 use mcrs_minecraft_gui_atlas::StitchRequests;
 use mcrs_minecraft_gui_scene::GuiPhase;

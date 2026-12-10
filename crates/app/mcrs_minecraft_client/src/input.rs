@@ -9,14 +9,14 @@ use mcrs_minecraft_game_mode::PlayerGameMode;
 use mcrs_minecraft_item::LAST_HOTBAR_SLOT;
 
 use mcrs_minecraft_client_camera::CursorFocus;
-use mcrs_minecraft_client_gui::item_key_codes;
 use mcrs_minecraft_client_gui::menu_screens_plugin::MenuScreensPlugin;
-use mcrs_minecraft_client_gui::wheel_notches;
 use mcrs_minecraft_client_options::ClientOptions;
 use mcrs_minecraft_client_player::{LocalPlayerTick, MovementInput};
 use mcrs_minecraft_client_session::Player;
 use mcrs_minecraft_client_world::attack_input::AttackInput;
 use mcrs_minecraft_game_mode::Abilities;
+use mcrs_minecraft_gui_container::click_state::notches_per_unit;
+use mcrs_minecraft_gui_container::item_key_codes;
 use mcrs_minecraft_gui_screen::ScreenStack;
 
 const FLY_SPEED_PER_NOTCH: f32 = 0.005;
@@ -170,7 +170,7 @@ fn read_wheel(
     let mut speed = abilities.flying_speed;
     let mut slot = selected.0;
     for event in wheel.read() {
-        let per_unit = wheel_notches::notches_per_unit(event.unit, window.scale_factor());
+        let per_unit = notches_per_unit(event.unit, window.scale_factor());
         let notches = sums.add(f64::from(event.x) * per_unit, f64::from(event.y) * per_unit);
         if notches.horizontal == 0 && notches.vertical == 0 {
             continue;

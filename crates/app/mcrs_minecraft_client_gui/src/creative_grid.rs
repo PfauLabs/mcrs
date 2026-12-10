@@ -4,7 +4,7 @@ use mcrs_minecraft_menu_geometry::{CreativeGeometry, CreativeHit, CreativeTabKin
 
 use crate::creative_screen_state::CreativeScreenState;
 use crate::creative_tab_content::CreativeTabContent;
-use crate::gesture_input::GridStacks;
+use mcrs_minecraft_gui_container::hover::GridStacks;
 
 #[derive(Clone, Copy)]
 pub(crate) struct CreativeGrid<'a> {

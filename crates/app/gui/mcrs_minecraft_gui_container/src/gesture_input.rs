@@ -12,7 +12,7 @@ use mcrs_minecraft_inventory_drag::{DragEntry, DragKind, DragSplit};
 use mcrs_minecraft_inventory_input::{CreativeClick, MenuAction, MenuInput};
 use mcrs_minecraft_item_stack::ItemStack;
 
-use crate::hover::{self, Hover};
+use crate::hover::{self, GridStacks, Hover, NoGrid};
 use mcrs_minecraft_gui_slots::MenuStacks;
 
 pub(crate) fn gesture_button(button: MouseButton) -> Option<GestureButton> {
@@ -37,14 +37,14 @@ fn presence(stack: Option<Entity>) -> StackPresence {
     }
 }
 
-pub(crate) struct MenuStacksView<'a, 'w, 's> {
-    pub(crate) stacks: &'a MenuStacks,
-    pub(crate) targets: Option<&'a MenuTargetView<'a>>,
-    pub(crate) items: Option<&'a mut Stacks<'w, 's>>,
+pub struct MenuStacksView<'a, 'w, 's> {
+    pub stacks: &'a MenuStacks,
+    pub targets: Option<&'a MenuTargetView<'a>>,
+    pub items: Option<&'a mut Stacks<'w, 's>>,
 }
 
 impl MenuStacksView<'_, '_, '_> {
-    pub(crate) fn viewer(self, instant_build: bool) -> Viewer<Self> {
+    pub fn viewer(self, instant_build: bool) -> Viewer<Self> {
         Viewer {
             menu: self,
             creative: instant_build,
@@ -111,19 +111,6 @@ impl MenuView for MenuStacksView<'_, '_, '_> {
     }
 }
 
-pub trait GridStacks {
-    fn stack(&self, slot: u16) -> Option<&ItemStack>;
-}
-
-#[derive(Clone, Copy, Debug, Default)]
-pub struct NoGrid;
-
-impl GridStacks for NoGrid {
-    fn stack(&self, _slot: u16) -> Option<&ItemStack> {
-        None
-    }
-}
-
 pub struct GestureInput<'a, 'w, 's, G: GridStacks = NoGrid> {
     pub frame: GestureFrame<'a, MenuStacksView<'a, 'w, 's>>,
     pub viewer: Entity,
@@ -156,13 +143,13 @@ impl<G: GridStacks> GestureInput<'_, '_, '_, G> {
         }
     }
 
-    pub(crate) fn click(&mut self, hover: Hover, gesture: Gesture, modifiers: Modifiers) -> bool {
+    pub fn click(&mut self, hover: Hover, gesture: Gesture, modifiers: Modifiers) -> bool {
         let clicked = (self.frame).click(hover.hit(self.grid.as_ref()), gesture, modifiers);
         self.wrap(hover);
         clicked
     }
 
-    pub(crate) fn follow_pointer(
+    pub fn follow_pointer(
         &mut self,
         hover: Hover,
         motion: PointerMotion,
@@ -175,17 +162,11 @@ impl<G: GridStacks> GestureInput<'_, '_, '_, G> {
         self.frame.project_preview(preview);
     }
 
-    pub(crate) fn skip_release(&mut self) {
+    pub fn skip_release(&mut self) {
         self.frame.gesture.skip_release();
     }
 
-    pub(crate) fn press(
-        &mut self,
-        button: MouseButton,
-        at: Duration,
-        hover: Hover,
-        modifiers: Modifiers,
-    ) {
+    pub fn press(&mut self, button: MouseButton, at: Duration, hover: Hover, modifiers: Modifiers) {
         let Some(button) = gesture_button(button) else {
             return;
         };
@@ -193,7 +174,7 @@ impl<G: GridStacks> GestureInput<'_, '_, '_, G> {
         self.wrap(hover);
     }
 
-    pub(crate) fn release(&mut self, button: MouseButton, hover: Hover, modifiers: Modifiers) {
+    pub fn release(&mut self, button: MouseButton, hover: Hover, modifiers: Modifiers) {
         let Some(button) = gesture_button(button) else {
             return;
         };

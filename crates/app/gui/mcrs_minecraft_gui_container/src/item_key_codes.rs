@@ -17,7 +17,7 @@ pub const HOTBAR: [KeyCode; 9] = [
     KeyCode::Digit9,
 ];
 
-pub(crate) fn key_gesture(key: KeyCode) -> Option<Gesture> {
+pub fn key_gesture(key: KeyCode) -> Option<Gesture> {
     match key {
         SWAP_OFFHAND => Some(Gesture::OffhandKey),
         DROP => Some(Gesture::DropKey),

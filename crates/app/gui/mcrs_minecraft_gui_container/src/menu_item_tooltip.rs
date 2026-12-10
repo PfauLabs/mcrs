@@ -37,7 +37,7 @@ use mcrs_minecraft_gui_scene::gui_clock;
 const GRID_WIDGETS: u32 = 1 << 16;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum TooltipSlot {
+pub enum TooltipSlot {
     Entry(u16),
     Grid(u16),
 }
@@ -52,24 +52,24 @@ impl TooltipSlot {
 }
 
 #[derive(Clone, Copy, Debug)]
-pub(crate) enum HoveredStack<'a> {
+pub enum HoveredStack<'a> {
     Entity(Entity),
     Value(&'a ItemStack),
 }
 
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct HoveredItem<'a> {
-    pub(crate) menu: Entity,
-    pub(crate) slot: TooltipSlot,
-    pub(crate) stack: HoveredStack<'a>,
-    pub(crate) bounds: GuiRect,
+pub struct HoveredItem<'a> {
+    pub menu: Entity,
+    pub slot: TooltipSlot,
+    pub stack: HoveredStack<'a>,
+    pub bounds: GuiRect,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) struct TooltipStyle {
-    pub(crate) view: TooltipView,
-    pub(crate) detail: TooltipDetail,
-    pub(crate) attack: AttackBases,
+pub struct TooltipStyle {
+    pub view: TooltipView,
+    pub detail: TooltipDetail,
+    pub attack: AttackBases,
 }
 
 #[derive(Clone, Debug)]
@@ -89,7 +89,7 @@ struct HoverStart {
 }
 
 #[derive(Default)]
-pub(crate) struct MenuItemTooltip {
+pub struct MenuItemTooltip {
     shown: Option<ShownStack>,
     start: Option<HoverStart>,
     parts: Vec<Text>,
@@ -98,23 +98,23 @@ pub(crate) struct MenuItemTooltip {
     lines: Vec<Vec<Span>>,
 }
 
-pub(crate) struct LineSources<'a> {
-    pub(crate) items: &'a ItemTable,
-    pub(crate) registries: &'a CurrentRegistries,
-    pub(crate) language: &'a ClientLanguage,
-    pub(crate) font: &'a Font,
+pub struct LineSources<'a> {
+    pub items: &'a ItemTable,
+    pub registries: &'a CurrentRegistries,
+    pub language: &'a ClientLanguage,
+    pub font: &'a Font,
 }
 
 impl MenuItemTooltip {
-    pub(crate) fn forget(&mut self) {
+    pub fn forget(&mut self) {
         self.shown = None;
     }
 
-    pub(crate) fn leave(&mut self) {
+    pub fn leave(&mut self) {
         self.start = None;
     }
 
-    pub(crate) fn follow(
+    pub fn follow(
         &mut self,
         hovered: HoveredItem,
         style: TooltipStyle,
@@ -197,7 +197,7 @@ impl MenuItemTooltip {
         );
     }
 
-    pub(crate) fn request(
+    pub fn request(
         &mut self,
         hovered: HoveredItem,
         now_ms: u64,
@@ -236,7 +236,7 @@ impl MenuItemTooltip {
     }
 }
 
-pub(crate) fn tooltip_detail(config: &GuiConfig) -> TooltipDetail {
+pub fn tooltip_detail(config: &GuiConfig) -> TooltipDetail {
     if config.advanced_tooltips {
         TooltipDetail::Advanced
     } else {
@@ -371,8 +371,8 @@ mod tests {
     use mcrs_test_alloc::CountingAllocator;
 
     use super::*;
-    use crate::container_screen::ContainerScreen;
-    use crate::menu_test_app::insert_gui_assets;
+    use crate::container_test_app::insert_gui_assets;
+    use crate::menu_screen_kind::ContainerScreen;
     use mcrs_minecraft_gui_primitives::gui_test_assets::GUI;
     use mcrs_minecraft_gui_screen::GuiScreenPlugin;
 

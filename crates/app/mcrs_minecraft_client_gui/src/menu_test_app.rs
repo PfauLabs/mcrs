@@ -24,7 +24,6 @@ use crate::creative_screen_plugin::CreativeScreenPlugin;
 use crate::death_screen::DeathScreen;
 use crate::delete_world_screen::DeleteWorldScreen;
 use crate::disconnected_screen::DisconnectedScreen;
-use crate::inventory_clicks::InventoryClicksPlugin;
 use crate::level_loading_screen::LevelLoadingScreen;
 use crate::menu_screens_plugin::MenuScreensPlugin;
 use crate::message_screen::{MessageScreen, ScreenMessage};
@@ -39,10 +38,11 @@ use crate::world_list_error_screen::WorldListErrorScreen;
 use mcrs_minecraft_font::ClientLanguage;
 use mcrs_minecraft_gui_atlas::GuiAtlasParts;
 use mcrs_minecraft_gui_atlas::StitchRequests;
+use mcrs_minecraft_gui_container::inventory_clicks::InventoryClicksPlugin;
 use mcrs_minecraft_gui_menu::Menu;
 use mcrs_minecraft_gui_menu::MenuPlugin;
 use mcrs_minecraft_gui_menu_draw::MenuDrawPlugin;
-use mcrs_minecraft_gui_primitives::gui_test_assets::{GUI, corpus_font, gui_atlas};
+use mcrs_minecraft_gui_primitives::gui_test_assets::{self, GUI, gui_atlas};
 use mcrs_minecraft_gui_render::{BackdropLayer, project_backdrop};
 use mcrs_minecraft_gui_scene::GuiConfig;
 use mcrs_minecraft_gui_scene::GuiLayer;
@@ -66,8 +66,7 @@ pub(crate) fn stitch_requests() -> StitchRequests {
 }
 
 pub(crate) fn insert_gui_assets(world: &mut World) {
-    world.insert_resource(ATLAS.layout.clone());
-    world.insert_resource(corpus_font().clone());
+    gui_test_assets::insert_gui_assets(world, &ATLAS);
 }
 
 pub(crate) fn game_app() -> App {
@@ -321,5 +320,67 @@ pub(crate) fn read_like_the_store(
 ) {
     if reads.read().count() > 0 {
         list.set_if_neq(WorldList::Reading);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use bevy::math::IVec2;
+    use mcrs_minecraft_gui_atlas::StitchRequest;
+    use mcrs_minecraft_gui_atlas::{BLANK, GUI_TEXTURES, GuiAtlasParts};
+
+    use super::{ATLAS, stitch_requests};
+    use mcrs_minecraft_gui_primitives::gui_test_assets::corpus_font;
+
+    #[test]
+    fn the_gui_atlas_holds_every_region_and_the_digit_widths() {
+        let GuiAtlasParts {
+            layout: atlas,
+            atlas: image,
+            glint,
+        } = &*ATLAS;
+        for name in GUI_TEXTURES
+            .iter()
+            .filter(|n| **n != "misc/enchanted_glint_item")
+        {
+            assert!(atlas.find_region(name).is_some(), "{name}");
+        }
+        for request in stitch_requests().iter() {
+            let region = request.region();
+            assert!(atlas.find_region(region).is_some(), "{region}");
+            if let StitchRequest::Background { extent, .. } = request {
+                assert_eq!(atlas.region(region).size().as_uvec2(), extent, "{region}");
+            }
+        }
+        assert_eq!(
+            atlas.region("container/generic_54").size(),
+            IVec2::new(176, 222)
+        );
+        assert_eq!(
+            atlas
+                .region("container/creative_inventory/tab_items")
+                .size(),
+            IVec2::new(195, 136)
+        );
+        assert_eq!(atlas.region("hud/hotbar").size(), IVec2::new(182, 22));
+        assert_eq!(
+            atlas.region("container/inventory").size(),
+            IVec2::new(176, 166)
+        );
+        assert_eq!(
+            atlas.region("container/gamemode_switcher").size(),
+            IVec2::new(125, 75)
+        );
+        assert_eq!(
+            atlas.region("gamemode_switcher/slot").size(),
+            IVec2::new(26, 26)
+        );
+        assert_eq!(corpus_font().advance('7', false), 6.0);
+        assert_eq!(glint.width(), 128);
+        assert!(image.height() <= 2048);
+        let blank = atlas.region(BLANK);
+        let start = (blank.min.y as usize * image.width() as usize + blank.min.x as usize) * 4;
+        let pixels = image.data.as_deref().unwrap();
+        assert_eq!(&pixels[start..start + 4], &[255, 255, 255, 255]);
     }
 }

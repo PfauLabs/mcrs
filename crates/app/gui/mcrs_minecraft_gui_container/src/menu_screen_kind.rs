@@ -12,7 +12,14 @@ use mcrs_minecraft_gui_screen::TopScreen;
 use mcrs_minecraft_inventory_client::CreativeScreen;
 use mcrs_minecraft_inventory_client::shows_inventory_menu;
 
-use crate::container_screen::ContainerScreen;
+#[derive(Component, Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[require(
+    ScreenEntry = ScreenEntry { replace: ScreenReplace::All },
+    EscapeRule = EscapeRule::Refuse,
+    Backdrop = Backdrop::InGameGradient,
+    ShowsFigure
+)]
+pub struct ContainerScreen;
 
 #[derive(Resource, Debug, Default)]
 pub struct HandlesCreativeClicks;
@@ -53,7 +60,7 @@ impl MenuScreenKind {
         menu.try_remove::<MenuScreenMarkers>();
     }
 
-    pub(crate) fn require_screen_entries(app: &mut App) {
+    pub fn require_screen_entries(app: &mut App) {
         if let Err(error) = app
             .try_register_required_components_with::<CreativeScreen, ScreenEntry>(|| ScreenEntry {
                 replace: ScreenReplace::All,
@@ -98,23 +105,23 @@ type ScreenKinds = (
 type AnyKind = Or<(With<ContainerScreen>, With<CreativeScreen>)>;
 
 #[derive(SystemParam)]
-pub(crate) struct MenuScreens<'w, 's> {
+pub struct MenuScreens<'w, 's> {
     screens: Query<'w, 's, ScreenKinds, AnyKind>,
     creative_clicks: Option<Res<'w, HandlesCreativeClicks>>,
 }
 
 impl MenuScreens<'_, '_> {
-    pub(crate) fn shown(&self, menus: &Menus) -> Option<MenuScreenKind> {
+    pub fn shown(&self, menus: &Menus) -> Option<MenuScreenKind> {
         let (_, _, creative, _) = self.screens.get(menus.open()?).ok()?;
         Some(kind_of(creative))
     }
 
-    pub(crate) fn on_top(&self, menus: &Menus) -> Option<MenuScreenKind> {
+    pub fn on_top(&self, menus: &Menus) -> Option<MenuScreenKind> {
         let (_, _, creative, top) = self.screens.get(menus.open()?).ok()?;
         top.then(|| kind_of(creative))
     }
 
-    pub(crate) fn clicked(&self, menus: &Menus) -> Option<MenuScreenKind> {
+    pub fn clicked(&self, menus: &Menus) -> Option<MenuScreenKind> {
         match self.on_top(menus)? {
             MenuScreenKind::Creative if self.creative_clicks.is_some() => {
                 Some(MenuScreenKind::Creative)
@@ -123,7 +130,7 @@ impl MenuScreens<'_, '_> {
         }
     }
 
-    pub(crate) fn swaps(&self, screen: Entity) -> bool {
+    pub fn swaps(&self, screen: Entity) -> bool {
         matches!(self.screens.get(screen), Ok((_, true, true, _)))
     }
 
@@ -136,15 +143,15 @@ impl MenuScreens<'_, '_> {
             })
     }
 
-    pub(crate) fn contains(&self, screen: Entity) -> bool {
+    pub fn contains(&self, screen: Entity) -> bool {
         self.screens.contains(screen)
     }
 
-    pub(crate) fn is_empty(&self) -> bool {
+    pub fn is_empty(&self) -> bool {
         self.screens.is_empty()
     }
 
-    pub(crate) fn iter(&self) -> impl Iterator<Item = Entity> + '_ {
+    pub fn iter(&self) -> impl Iterator<Item = Entity> + '_ {
         self.screens.iter().map(|(screen, ..)| screen)
     }
 }
@@ -175,6 +182,6 @@ pub(crate) fn lose_kind_with_entry(
     }
 }
 
-pub(crate) fn any_menu_screen(screens: MenuScreens) -> bool {
+pub fn any_menu_screen(screens: MenuScreens) -> bool {
     !screens.is_empty()
 }

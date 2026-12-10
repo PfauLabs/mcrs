@@ -1,6 +1,6 @@
 use bevy::prelude::*;
-use mcrs_minecraft_client_gui::item_key_codes;
 use mcrs_minecraft_client_session::Player;
+use mcrs_minecraft_gui_container::item_key_codes;
 use mcrs_minecraft_inventory_input::HandInput;
 use mcrs_minecraft_player_holders::HandAction;
 

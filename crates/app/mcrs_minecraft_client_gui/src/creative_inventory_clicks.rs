@@ -11,19 +11,19 @@ use mcrs_minecraft_inventory_input::InventoryClientSet;
 use mcrs_minecraft_menu_geometry::{CreativeHit, CreativeTab};
 use mcrs_minecraft_widget_kernel::KeyModifiers;
 
-use crate::click_state::{
-    self, ClickOutputs, ClickState, FrameEnd, Gestures, InventoryClickSystems, LocalStacks,
-    PendingInput, ScreenEvent, ScreenInput, ScreenPointer,
-};
 use crate::creative_clicks::CreativeClicks;
 use crate::creative_grid::CreativeGrid;
 use crate::creative_pointer::CreativePointer;
 use crate::creative_screen_edit::CreativeScreenEdit;
 use crate::creative_screen_input::{self, ScrollDrag, SearchPress};
-use crate::gesture_input::{GestureInput, MenuStacksView};
-use crate::hover::Hover;
-use crate::menu_screen_kind::HandlesCreativeClicks;
-use crate::menu_screen_kind::{self, MenuScreenKind};
+use mcrs_minecraft_gui_container::click_state::{
+    self, ClickOutputs, ClickState, FrameEnd, Gestures, InventoryClickSystems, LocalStacks,
+    PendingInput, ScreenEvent, ScreenInput, ScreenPointer,
+};
+use mcrs_minecraft_gui_container::gesture_input::{GestureInput, MenuStacksView};
+use mcrs_minecraft_gui_container::hover::Hover;
+use mcrs_minecraft_gui_container::menu_screen_kind::HandlesCreativeClicks;
+use mcrs_minecraft_gui_container::menu_screen_kind::{self, MenuScreenKind};
 use mcrs_minecraft_gui_menu::SearchInput;
 use mcrs_minecraft_gui_slots::MenuStacks;
 

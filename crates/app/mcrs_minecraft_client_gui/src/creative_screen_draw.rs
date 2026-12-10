@@ -16,11 +16,11 @@ use mcrs_minecraft_player_holders::PlayerHolders;
 
 use crate::creative_screen_state::CreativeScreenState;
 use crate::creative_tab_content::CreativeTabContent;
-use crate::menu_label_text::LABEL_COLOR;
-use crate::menu_screen;
-use crate::menu_screen_kind::{MenuScreenKind, MenuScreens};
 use mcrs_minecraft_font::{ClientLanguage, Font, Span};
 use mcrs_minecraft_gui_atlas::GuiAtlasLayout;
+use mcrs_minecraft_gui_container::menu_label_text::LABEL_COLOR;
+use mcrs_minecraft_gui_container::menu_screen;
+use mcrs_minecraft_gui_container::menu_screen_kind::{MenuScreenKind, MenuScreens};
 use mcrs_minecraft_gui_item_icon::ItemIcons;
 use mcrs_minecraft_gui_item_icon::SlotIcon;
 use mcrs_minecraft_gui_menu_draw::draw_edit_box_part;

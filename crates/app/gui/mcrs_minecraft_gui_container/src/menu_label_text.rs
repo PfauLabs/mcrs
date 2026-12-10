@@ -9,7 +9,7 @@ use mcrs_minecraft_gui_primitives::Shadow;
 use mcrs_minecraft_gui_primitives::draw_text;
 use mcrs_minecraft_gui_scene::QuadSink;
 
-pub(crate) const LABEL_COLOR: u32 = 0xFF40_4040;
+pub const LABEL_COLOR: u32 = 0xFF40_4040;
 const INVENTORY_LABEL: &str = "container.inventory";
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -39,7 +39,7 @@ impl MenuLabelText {
         self.write(title.as_deref(), &language);
     }
 
-    pub(crate) fn write(&mut self, title: Option<&MenuTitle>, language: &ClientLanguage) {
+    pub fn write(&mut self, title: Option<&MenuTitle>, language: &ClientLanguage) {
         self.title = title.map_or_else(Vec::new, |title| match title.0.map(&ItemHoverMap) {
             Ok(text) => text_spans(&text, language, LABEL_COLOR),
             Err(_) => vec![Span::new(language.plain_text(&title.0), LABEL_COLOR)],
@@ -47,7 +47,7 @@ impl MenuLabelText {
         self.inventory = language.translate(INVENTORY_LABEL, LABEL_COLOR, &[]);
     }
 
-    pub(crate) fn draw(
+    pub fn draw(
         &self,
         font: &Font,
         top_left: IVec2,

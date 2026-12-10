@@ -3,7 +3,20 @@ use mcrs_minecraft_container_gesture::GestureHit;
 use mcrs_minecraft_inventory_input::{CreativeArea, CreativeClick, MenuAction};
 use mcrs_minecraft_menu_geometry::{CreativeHit, CreativeTab};
 
-use crate::gesture_input::GridStacks;
+use mcrs_minecraft_item_stack::ItemStack;
+
+pub trait GridStacks {
+    fn stack(&self, slot: u16) -> Option<&ItemStack>;
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+pub struct NoGrid;
+
+impl GridStacks for NoGrid {
+    fn stack(&self, _slot: u16) -> Option<&ItemStack> {
+        None
+    }
+}
 
 const DESTROY_SLOT_ENTRY: u16 = 46;
 
