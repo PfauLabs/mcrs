@@ -17,9 +17,9 @@ bevy_ecs = { workspace = true, optional = true }
 mcrs_minecraft_protocol_field.workspace = true
 mcrs_minecraft_edit_box.workspace = true
 mcrs_minecraft_gui_geometry.workspace = true
+mcrs_minecraft_chat_message.workspace = true
 mcrs_command.workspace = true
 mcrs_command_graph.workspace = true
-mcrs_command_reader.workspace = true
 mcrs_command_syntax.workspace = true
 mcrs_minecraft_command.workspace = true
 mcrs_minecraft_command_argument_vanilla.workspace = true

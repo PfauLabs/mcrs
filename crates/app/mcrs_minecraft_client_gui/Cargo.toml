@@ -21,6 +21,7 @@ mcrs_minecraft_protocol_serverbound.workspace = true
 mcrs_minecraft_block = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_block_key.workspace = true
 mcrs_minecraft_chat_client = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_chat_message.workspace = true
 mcrs_minecraft_client_options = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_client_widget.workspace = true
 mcrs_minecraft_edit_box.workspace = true

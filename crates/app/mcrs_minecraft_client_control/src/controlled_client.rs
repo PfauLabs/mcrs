@@ -11,9 +11,9 @@ use bevy_window::CursorOptions;
 use bevy_window::PrimaryWindow;
 use bevy_window::Window;
 use mcrs_minecraft_block::definition::Blocks;
-use mcrs_minecraft_chat_client::MAX_INPUT;
-use mcrs_minecraft_chat_client::Outgoing;
-use mcrs_minecraft_chat_client::Signing;
+use mcrs_minecraft_chat_message::MAX_INPUT;
+use mcrs_minecraft_chat_message::Outgoing;
+use mcrs_minecraft_chat_message::Signing;
 use mcrs_minecraft_client_column_cache::ColumnStore;
 use mcrs_minecraft_client_player::{FoodLevel, LocalMotion, MovementInput, PlayerLoad, eye_height};
 use mcrs_minecraft_client_session::{JoinedGame, Player};
@@ -356,7 +356,7 @@ impl ControlledClient<'_, '_> {
     pub(crate) fn send(&mut self, text: &str, kind: Chat) -> Result<(), Missing> {
         let chat = self.chat.as_mut().ok_or(Missing::Chat)?;
         let mut line = String::new();
-        mcrs_minecraft_chat_client::normalize(text, &mut line);
+        mcrs_minecraft_chat_message::normalize(text, &mut line);
         if line.is_empty() {
             return Err(Missing::EmptyMessage);
         }

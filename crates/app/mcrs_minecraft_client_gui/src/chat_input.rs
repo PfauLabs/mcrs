@@ -9,9 +9,10 @@ use bevy::prelude::*;
 use bevy::time::Real;
 use bevy::window::{CursorOptions, PrimaryWindow};
 use mcrs_minecraft_chat_client::{
-    ChatScreen, ClickMode, Closed, Context, History, HistoryChange, InputStyle, Key, Outcome,
-    RequestIds, StyleClick, Tag, UnsentDraft,
+    ChatScreen, ClickMode, Context, History, InputStyle, Key, Outcome, RequestIds, StyleClick, Tag,
+    UnsentDraft,
 };
+use mcrs_minecraft_chat_message::{Closed, HistoryChange};
 use mcrs_minecraft_client_widget::DOUBLE_CLICK_MS;
 use mcrs_minecraft_client_widget::KeyModifiers;
 use mcrs_minecraft_command::Source;

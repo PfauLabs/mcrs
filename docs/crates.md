@@ -245,6 +245,11 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_brain`: What a host gives a mob brain for one turn, without Bevy: the brain trait, the turn with its cadence, seed and player rows, and the read of the world by a goal
 - `mcrs_minecraft_brain_stage`: The AI stage of mobs without Bevy: the snapshot replica, the issue and the late application of decisions and the wake schedule of the brains of a tile
 
+### chat
+
+- `mcrs_minecraft_chat_client`: The client chat screen without rendering: the input box, the history, client-side command suggestions, hint lines and the chat log
+- `mcrs_minecraft_chat_message`: The outgoing line of a Minecraft chat without a screen: the limit, the normal form, the signing and the way a chat screen closes
+
 ### client
 
 - `mcrs_minecraft_client_options`: The options a user sets on the client, with their ranges and their JSON form
@@ -342,7 +347,6 @@ Use the crate that owns the item. Do not write a second copy.
 
 - `mcrs_minecraft_attack_cooldown`: The attack counter of a player and the charge it gives, shared by the server attack and the client
 - `mcrs_minecraft_body_grid`: The grid of the bodies of a dimension and the push between entities
-- `mcrs_minecraft_chat_client`: The client chat screen without rendering: the input box, the history, client-side command suggestions, hint lines and the chat log
 - `mcrs_minecraft_container_gesture`: The gesture state machine of a container screen without Bevy: press, drag, release, quick move and the double click, with the drag preview
 - `mcrs_minecraft_damage`: The hit procedure of a living entity without Bevy: the damage cooldown, the reductions, the absorption, the health change, the start of the death, the hit record
 - `mcrs_minecraft_edit_box`: The edit box of the client GUI without rendering: text, cursor, selection, key input and the parts a renderer draws

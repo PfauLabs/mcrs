@@ -1,14 +1,9 @@
-use crate::closed::Closed;
 use crate::command_input::{CommandInput, Context, Highlight, Hint, MenuKey, Request, RequestIds};
 use crate::entries::Tooltip;
 use crate::history::{History, Recall};
-use crate::history_change::HistoryChange;
 use crate::key::Key;
-use crate::max_input::MAX_INPUT;
-use crate::normalize::normalize;
-use crate::outgoing::Outgoing;
-use crate::signing::Signing;
 use mcrs_command_syntax::Span;
+use mcrs_minecraft_chat_message::{Closed, HistoryChange, MAX_INPUT, Outgoing, Signing, normalize};
 use mcrs_minecraft_command_argument_vanilla::VanillaLookup;
 use mcrs_minecraft_edit_box::{
     Anchor, Edit, EditBox, EditBoxFrame, EditBoxLook, EditBoxPart, EditBoxRun, Edited, LengthUnit,

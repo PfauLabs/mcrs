@@ -202,6 +202,7 @@ mcrs_minecraft_command_registry = { path = "crates/rules/command/mcrs_minecraft_
 mcrs_minecraft_command_tree = { path = "crates/data/protocol/mcrs_minecraft_command_tree" }
 mcrs_minecraft_chat_server = { path = "crates/engine/core/mcrs_minecraft_chat_server" }
 mcrs_minecraft_chat_client = { path = "crates/rules/ui/mcrs_minecraft_chat_client" }
+mcrs_minecraft_chat_message = { path = "crates/rules/ui/mcrs_minecraft_chat_message" }
 mcrs_minecraft_keys = { path = "crates/data/registry/mcrs_minecraft_keys", default-features = false }
 mcrs_minecraft_game_mode = { path = "crates/data/entity/mcrs_minecraft_game_mode" }
 mcrs_minecraft_vanilla_command = { path = "crates/vanilla/command/mcrs_minecraft_vanilla_command" }

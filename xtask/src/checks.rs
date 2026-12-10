@@ -69,7 +69,7 @@ const NO_STD_PACKAGES: [&str; 33] = [
     "mcrs_voxel",
 ];
 
-const NO_BEVY_PACKAGES: [&str; 223] = [
+const NO_BEVY_PACKAGES: [&str; 224] = [
     "mcrs_atomic_file",
     "mcrs_command",
     "mcrs_command_graph",
@@ -95,6 +95,7 @@ const NO_BEVY_PACKAGES: [&str; 223] = [
     "mcrs_minecraft_brain",
     "mcrs_minecraft_brain_stage",
     "mcrs_minecraft_chat_client",
+    "mcrs_minecraft_chat_message",
     "mcrs_minecraft_chunk",
     "mcrs_minecraft_chunk_key",
     "mcrs_minecraft_container_click",
