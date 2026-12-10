@@ -14,14 +14,13 @@ use mcrs_minecraft_entity_visual_frame::EntityLightSystems;
 use mcrs_minecraft_network::client::ConnectionEnded;
 use mcrs_minecraft_registries::CurrentRegistries;
 
-use crate::entity_damaged::EntityDamaged;
 use crate::entity_light::{resample_relit_entities, write_entity_light};
 use crate::fuse::burn_fuses;
 use crate::motion_tick::{MotionTick, advance_motion_tick};
 use crate::network_entities::{NetworkEntities, clear_network_entities};
 use crate::orb_interpolation::step_orb_interpolations;
 use crate::project_simulated_positions::project_simulated_positions;
-use crate::receive;
+use crate::receive::{self, EntityDamaged};
 use crate::remove_spent_entities::remove_spent_entities;
 use crate::simulated_step::{
     hold_entities_that_do_not_step, step_simulated_entities, stir_changed_blocks, tiles_stirred,

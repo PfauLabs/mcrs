@@ -1,11 +1,8 @@
 mod add_entity_data;
-pub mod delta;
-mod entity_damaged;
 mod entity_light;
 mod fuse;
 mod item_entity_stack;
 mod motion_tick;
-mod moved_entity;
 mod network_entities;
 mod orb_interpolation;
 mod plugin;
@@ -19,11 +16,10 @@ mod ticked;
 mod tracked_velocity;
 
 pub use add_entity_data::*;
-pub use entity_damaged::EntityDamaged;
 pub use fuse::Fuse;
 pub use item_entity_stack::ItemEntityStack;
 pub use network_entities::*;
 pub use orb_interpolation::OrbInterpolation;
 pub use plugin::*;
-pub use receive::{DEATH_EVENT, WORLD_LIMIT};
+pub use receive::{DEATH_EVENT, EntityDamaged, WORLD_LIMIT};
 pub use tracked_velocity::TrackedVelocity;

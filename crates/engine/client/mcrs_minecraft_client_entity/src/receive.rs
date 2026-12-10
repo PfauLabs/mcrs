@@ -26,7 +26,6 @@ use mcrs_minecraft_protocol_field::entity::MetaDataValue;
 use mcrs_minecraft_protocol_field::entity_data_index;
 
 use crate::add_entity_data::AddEntityData;
-use crate::entity_damaged::EntityDamaged;
 use crate::fuse::{FUSE_INDEX, Fuse};
 use crate::item_entity_stack::{ITEM_STACK_INDEX, ItemEntityStack};
 use crate::network_entities::NetworkEntities;
@@ -36,6 +35,14 @@ use crate::tracked_velocity::TrackedVelocity;
 
 pub const WORLD_LIMIT: f64 = 3.0e7;
 pub const DEATH_EVENT: i8 = ClientboundEntityEvent::DIED;
+
+#[derive(Message, Clone, Copy, Debug, PartialEq)]
+pub struct EntityDamaged {
+    pub entity: Entity,
+    pub damage_type: u32,
+    pub cause: Cause,
+    pub source_position: Option<DVec3>,
+}
 
 pub(crate) fn add_observers(app: &mut bevy_app::App) {
     app.add_observer(on_add_entity)
