@@ -13,7 +13,6 @@ use mcrs_minecraft_item_component::Container;
 use mcrs_minecraft_item_component::ContainerLoot;
 use mcrs_minecraft_item_component::CustomData;
 use mcrs_minecraft_item_component::CustomModelData;
-use mcrs_minecraft_item_component::CustomName;
 use mcrs_minecraft_item_component::DyedColor;
 use mcrs_minecraft_item_component::EffectInstance;
 use mcrs_minecraft_item_component::EnchantmentGlintOverride;
@@ -24,15 +23,11 @@ use mcrs_minecraft_item_component::Food;
 use mcrs_minecraft_item_component::InlineInstrument;
 use mcrs_minecraft_item_component::Instrument;
 use mcrs_minecraft_item_component::InstrumentId;
-use mcrs_minecraft_item_component::ItemName;
 use mcrs_minecraft_item_component::ItemTemplate;
 use mcrs_minecraft_item_component::LodestoneTracker;
-use mcrs_minecraft_item_component::Lore;
 use mcrs_minecraft_item_component::MapDecorations;
 use mcrs_minecraft_item_component::MapId;
 use mcrs_minecraft_item_component::OminousBottleAmplifier;
-use mcrs_minecraft_item_component::PaintingVariant;
-use mcrs_minecraft_item_component::PaintingVariantId;
 use mcrs_minecraft_item_component::PatchEntry;
 use mcrs_minecraft_item_component::PotionContents;
 use mcrs_minecraft_item_component::RegistryValue;
@@ -42,7 +37,6 @@ use mcrs_minecraft_item_component::StewEffect;
 use mcrs_minecraft_item_component::SuspiciousStewEffects;
 use mcrs_minecraft_item_component::Tool;
 use mcrs_minecraft_item_component::ToolRule;
-use mcrs_minecraft_item_component::TooltipDisplay;
 use mcrs_minecraft_item_component::Trim;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_resource::ResourceLocation;
@@ -120,18 +114,9 @@ fn flat_saved_form<S: SavedSink, L: NameLookup>(
         Builtin::MapDecorations(decorations) => walk.map_decorations(sink, decorations),
         Builtin::Profile(profile) => sink.profile(profile).ok_or(Fault::BadValue(walk.component)),
         Builtin::ItemModel(model) => Ok(sink.leaf(Leaf::Name(model.get()))),
-        Builtin::Rarity(rarity) => Ok(sink.leaf(Leaf::String(rarity.name()))),
-        Builtin::PaintingVariant(PaintingVariant(PaintingVariantId(id))) => {
-            walk.entry(sink, NameTable::PaintingVariant, *id)
-        }
-        Builtin::TooltipDisplay(display) => walk.tooltip_display(sink, display),
         Builtin::Food(food) => walk.food(sink, food),
         Builtin::Tool(tool) => walk.tool(sink, tool),
         Builtin::AttackRange(range) => Ok(walk.attack_range(sink, range)),
-        Builtin::CustomName(CustomName(text)) | Builtin::ItemName(ItemName(text)) => {
-            walk.text(sink, text)
-        }
-        Builtin::Lore(lore) => walk.lore(sink, lore),
         Builtin::DyedColor(DyedColor(color)) => Ok(sink.leaf(Leaf::Int(color.0))),
         Builtin::CustomModelData(data) => walk.custom_model_data(sink, data),
         Builtin::EnchantmentGlintOverride(EnchantmentGlintOverride(value)) => {
@@ -246,33 +231,6 @@ impl<L: NameLookup> Walk<'_, L> {
 
     fn text<S: SavedSink>(&self, sink: &mut S, text: &Text) -> Result<S::Node, Fault> {
         sink.text(text).ok_or(Fault::BadValue(self.component))
-    }
-
-    fn lore<S: SavedSink>(&self, sink: &mut S, lore: &Lore) -> Result<S::Node, Fault> {
-        if lore.lines.len() > Lore::MAX_LINES {
-            return Err(Fault::OutOfRange(self.component));
-        }
-        sink.list(lore.lines.iter(), |sink, line| self.text(sink, line))
-    }
-
-    fn tooltip_display<S: SavedSink>(
-        &self,
-        sink: &mut S,
-        display: &TooltipDisplay,
-    ) -> Result<S::Node, Fault> {
-        let hide_tooltip = display.hide_tooltip.then(|| sink.leaf(Leaf::Boolean(true)));
-        let hidden = display.hidden_components();
-        let hidden_components = if hidden.is_empty() {
-            None
-        } else {
-            Some(sink.list(hidden, |sink, component_type| {
-                self.entry(sink, NameTable::DataComponentType, component_type.0)
-            })?)
-        };
-        Ok(sink.fields([
-            Field::optional("hide_tooltip", hide_tooltip),
-            Field::optional("hidden_components", hidden_components),
-        ]))
     }
 
     fn food<S: SavedSink>(&self, sink: &S, food: &Food) -> Result<S::Node, Fault> {

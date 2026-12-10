@@ -17,31 +17,28 @@ use mcrs_minecraft_item_component::Food;
 use mcrs_minecraft_item_component::Instrument;
 use mcrs_minecraft_item_component::InstrumentId;
 use mcrs_minecraft_item_component::ItemModel;
-use mcrs_minecraft_item_component::ItemName;
 use mcrs_minecraft_item_component::Kind;
-use mcrs_minecraft_item_component::Lore;
 use mcrs_minecraft_item_component::MapDecorations;
 use mcrs_minecraft_item_component::Neutral;
 use mcrs_minecraft_item_component::OminousBottleAmplifier;
-use mcrs_minecraft_item_component::PaintingVariant;
 use mcrs_minecraft_item_component::PotionContents;
-use mcrs_minecraft_item_component::Rarity;
 use mcrs_minecraft_item_component::RegistryValue;
 use mcrs_minecraft_item_component::RepairCost;
 use mcrs_minecraft_item_component::SuspiciousStewEffects;
 use mcrs_minecraft_item_component::Tool;
-use mcrs_minecraft_item_component::TooltipDisplay;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_equipment::AttributeModifiers;
 use mcrs_minecraft_item_equipment::Equippable;
 use mcrs_minecraft_item_shape::Entries;
 use mcrs_minecraft_item_shape::Holds;
+use mcrs_minecraft_item_shape::Leaf;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_shape::Typed;
 use mcrs_minecraft_item_shape::ValueRef;
 use mcrs_minecraft_item_shape::ValueView;
+use mcrs_minecraft_item_shape::Values;
 use mcrs_minecraft_item_stack::Damage;
 use mcrs_minecraft_item_stack::MaxDamage;
 use mcrs_minecraft_item_stack::MaxStackSize;
@@ -113,6 +110,38 @@ fn held<'a, T: Typed<'a>>(view: &'a StackWithTable<'static, ItemTable>) -> Optio
     Holds::get(view)
 }
 
+fn raw<'a>(
+    view: &'a StackWithTable<'static, ItemTable>,
+    component: DataComponentType,
+) -> Option<ValueView<'a>> {
+    let value = Values::value(view, ComponentType(component.id().number()))?;
+    ValueView::of(value).ok()
+}
+
+fn rarity_id(view: &StackWithTable<'static, ItemTable>) -> Option<i32> {
+    match raw(view, DataComponentType::Rarity)? {
+        ValueView::Leaf(Leaf::Word(word)) => Some(word.id),
+        _ => None,
+    }
+}
+
+fn is_empty_list(view: Option<ValueView<'_>>) -> bool {
+    matches!(view, Some(ValueView::Elements(elements)) if elements.len() == 0)
+}
+
+fn is_neutral_tooltip_display(view: &StackWithTable<'static, ItemTable>) -> bool {
+    let Some(ValueView::Record(record)) = raw(view, DataComponentType::TooltipDisplay) else {
+        return false;
+    };
+    let field = |index: u8| {
+        record
+            .field(index)
+            .ok()
+            .and_then(|value| ValueView::of(value).ok())
+    };
+    matches!(field(0), Some(ValueView::Leaf(Leaf::Bool(false)))) && is_empty_list(field(1))
+}
+
 struct StoredEnchantments<'a>(Entries<'a>);
 
 impl<'a> Typed<'a> for StoredEnchantments<'a> {
@@ -170,7 +199,7 @@ fn the_item_ids_of_the_definitions_are_dense_and_name_each_item() {
 fn the_prototypes_have_the_counts_of_the_specification() {
     let stack_size =
         |size: i32| count_held(|_, view| held::<MaxStackSize>(view) == Some(MaxStackSize(size)));
-    let rarity = |rarity: Rarity| count(|prototype| prototype.get() == Some(&rarity));
+    let rarity = |id: i32| count_held(|_, view| rarity_id(view) == Some(id));
     let has_max_damage =
         |view: &StackWithTable<'static, ItemTable>| held::<MaxDamage>(view).is_some();
     let modifiers = |view: &StackWithTable<'static, ItemTable>| {
@@ -211,13 +240,13 @@ fn the_prototypes_have_the_counts_of_the_specification() {
         ),
         (
             "STK-SHP-011 item name",
-            count(|prototype| prototype.get::<ItemName>().is_some()),
+            count_held(|_, view| raw(view, DataComponentType::ItemName).is_some()),
             1686,
         ),
-        ("STK-SHP-014 common", rarity(Rarity::Common), 1570),
-        ("STK-SHP-014 uncommon", rarity(Rarity::Uncommon), 79),
-        ("STK-SHP-014 rare", rarity(Rarity::Rare), 18),
-        ("STK-SHP-014 epic", rarity(Rarity::Epic), 19),
+        ("STK-SHP-014 common", rarity(0), 1570),
+        ("STK-SHP-014 uncommon", rarity(1), 79),
+        ("STK-SHP-014 rare", rarity(2), 18),
+        ("STK-SHP-014 epic", rarity(3), 19),
         (
             "STK-SHP-016 no modifier",
             count_held(|_, view| modifiers(view) == 0),
@@ -337,7 +366,7 @@ fn the_prototypes_have_the_flat_values_of_the_specification() {
         ),
         (
             "STK-SHP-061 painting variant",
-            count(|prototype| prototype.get::<PaintingVariant>().is_some()),
+            count_held(|_, view| raw(view, DataComponentType::PaintingVariant).is_some()),
             0,
         ),
     ];
@@ -389,10 +418,7 @@ fn each_prototype_has_the_neutral_value_of_each_neutral_type() {
     let one = Count::new(1).expect("one is a count");
     for ((prototype, identifier), id) in prototypes().zip(&CORPUS.identifiers).zip(0..ITEMS) {
         let view = StackWithTable::from_parts(Kind(id), one, &[], &CORPUS.baked.table);
-        assert!(
-            prototype.get::<Rarity>().is_some(),
-            "STK-SHP-014: {identifier}"
-        );
+        assert!(rarity_id(&view).is_some(), "STK-SHP-014: {identifier}");
         assert!(
             held::<AttributeModifiers<'_>>(&view).is_some(),
             "STK-SHP-016: {identifier}"
@@ -402,7 +428,7 @@ fn each_prototype_has_the_neutral_value_of_each_neutral_type() {
             "STK-SHP-018: {identifier}"
         );
         assert!(
-            prototype.get::<Lore>() == Some(Lore::NEUTRAL),
+            is_empty_list(raw(&view, DataComponentType::Lore)),
             "STK-SHP-013: {identifier}"
         );
         assert!(
@@ -410,7 +436,7 @@ fn each_prototype_has_the_neutral_value_of_each_neutral_type() {
             "STK-SHP-015: {identifier}"
         );
         assert!(
-            prototype.get::<TooltipDisplay>() == Some(TooltipDisplay::NEUTRAL),
+            is_neutral_tooltip_display(&view),
             "STK-SHP-017: {identifier}"
         );
         let model = prototype

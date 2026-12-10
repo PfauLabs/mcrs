@@ -18,14 +18,12 @@ use mcrs_minecraft_item::kind::ItemComponentValue;
 use mcrs_minecraft_item_component::BlockSet;
 use mcrs_minecraft_item_component::BlockTagId;
 use mcrs_minecraft_item_component::Count;
-use mcrs_minecraft_item_component::CustomName;
 use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_component::Tool;
 use mcrs_minecraft_item_component::ToolRule;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundSetCarriedItem;
-use mcrs_minecraft_text::Text;
 use mcrs_minecraft_wire::Encode;
 
 use crate::server::fixture::DIRT;
@@ -34,6 +32,7 @@ use crate::server::fixture::TABLE;
 use crate::server::fixture::app;
 use crate::server::fixture::apply;
 use crate::server::fixture::first_menu_sync;
+use crate::server::fixture::named_stone;
 use crate::server::fixture::restore;
 use crate::server::fixture::saved;
 
@@ -366,8 +365,7 @@ fn inv_syn_003_a_stack_with_a_patch_is_sent_with_its_patch() {
     apply(world, player, &PersistedSnapshot::new());
     world.run_schedule(FixedUpdate);
     sent(world);
-    let named = ItemStack::new(STONE, Count::new(3).expect("a count above 0"))
-        .set(CustomName(Text::text("Rock")), &*TABLE);
+    let named = named_stone();
     world.commands().spawn_stack(named).put_at(player, 9);
     world.flush();
 

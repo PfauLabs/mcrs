@@ -12,6 +12,7 @@ mod item_availability;
 mod listed_enchantments;
 mod map_parts;
 mod tooltip_detail;
+mod tooltip_display;
 mod tooltip_inputs;
 mod tooltip_view;
 mod visible;

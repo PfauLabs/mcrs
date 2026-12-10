@@ -1,19 +1,17 @@
 use alloc::vec;
 use alloc::vec::Vec;
 
-use mcrs_minecraft_item_component::BuiltinKey;
-use mcrs_minecraft_item_component::CustomName;
-use mcrs_minecraft_item_component::ItemName;
-use mcrs_minecraft_item_component::Lore;
 use mcrs_minecraft_item_component::MapId;
-use mcrs_minecraft_item_component::Neutral;
-use mcrs_minecraft_item_component::PaintingVariant;
 use mcrs_minecraft_item_component::Profile;
-use mcrs_minecraft_item_component::Rarity;
-use mcrs_minecraft_item_component::TooltipDisplay;
+use mcrs_minecraft_item_component_key::component_type::ComponentType;
+use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_equipment::AttributeModifiers;
+use mcrs_minecraft_item_shape::Leaf;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
+use mcrs_minecraft_item_shape::ValueRef;
+use mcrs_minecraft_item_shape::ValueView;
+use mcrs_minecraft_item_shape::Values;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::StackView;
 use mcrs_minecraft_item_stack::StackWithTable;
@@ -25,6 +23,7 @@ use mcrs_minecraft_resource::rl;
 use mcrs_minecraft_text::Color;
 use mcrs_minecraft_text::IntoText;
 use mcrs_minecraft_text::Text;
+use serde::Deserialize;
 
 use crate::ItemAvailability;
 use crate::TooltipDetail;
@@ -35,6 +34,7 @@ use crate::attribute_parts::attribute_parts;
 use crate::enchantment_parts::enchantment_parts;
 use crate::listed_enchantments::ListedEnchantments;
 use crate::map_parts::map_parts;
+use crate::tooltip_display::TooltipDisplay;
 use crate::visible::Visible;
 
 pub fn append_tooltip_parts<N: NameLookup>(
@@ -45,10 +45,9 @@ pub fn append_tooltip_parts<N: NameLookup>(
     parts: &mut Vec<Text>,
 ) {
     let view = StackWithTable::new(stack, items);
-    let display = view
-        .get::<TooltipDisplay>()
-        .unwrap_or(<TooltipDisplay as Neutral>::NEUTRAL);
-    if display.hide_tooltip && inputs.view != TooltipView::Creative {
+    let display: Option<TooltipDisplay<'_>> = mcrs_minecraft_item_shape::Holds::get(&view);
+    let hidden = display.is_some_and(|display| display.hide_tooltip);
+    if hidden && inputs.view != TooltipView::Creative {
         return;
     }
     let visible = Visible {
@@ -69,14 +68,13 @@ pub fn append_tooltip_parts<N: NameLookup>(
     if let Some(profile) = visible.component::<Profile>() {
         parts.extend(profile_part(profile));
     }
-    if let Some(lore) = visible.component::<Lore>() {
-        let lines = lore.lines.iter().map(|line| {
+    if visible.shows(LORE) {
+        parts.extend(lore_lines(&visible.view).map(|line| {
             Text::default()
                 .color(Color::DARK_PURPLE)
                 .italic()
-                .add_child(line.clone())
-        });
-        parts.extend(lines);
+                .add_child(line)
+        }));
     }
     if let Some(modifiers) = visible.held::<AttributeModifiers<'_>>() {
         attribute_parts(modifiers, inputs.attack, parts);
@@ -93,13 +91,37 @@ pub fn append_tooltip_parts<N: NameLookup>(
     }
 }
 
+const CUSTOM_NAME: ComponentType = ComponentType(DataComponentType::CustomName.id().number());
+const ITEM_NAME: ComponentType = ComponentType(DataComponentType::ItemName.id().number());
+const LORE: ComponentType = ComponentType(DataComponentType::Lore.id().number());
+const RARITY: ComponentType = ComponentType(DataComponentType::Rarity.id().number());
+
+fn text_of(value: ValueRef<'_>) -> Option<Text> {
+    match ValueView::of(value) {
+        Ok(ValueView::Leaf(Leaf::Text(tape))) => Text::deserialize(tape).ok(),
+        _ => None,
+    }
+}
+
+fn lore_lines<'a>(view: &'a StackWithTable<'_, ItemTable>) -> impl Iterator<Item = Text> + 'a {
+    let elements = match view.value(LORE).map(ValueView::of) {
+        Some(Ok(ValueView::Elements(elements))) => Some(elements),
+        _ => None,
+    };
+    elements
+        .into_iter()
+        .flatten()
+        .map_while(Result::ok)
+        .filter_map(text_of)
+}
+
 #[must_use]
 pub fn item_name(stack: &ItemStack, items: &ItemTable) -> Option<Text> {
     let view = StackWithTable::new(stack, items);
-    if let Some(CustomName(name)) = view.get::<CustomName>() {
-        return Some(name.clone());
+    if let Some(name) = view.value(CUSTOM_NAME).and_then(text_of) {
+        return Some(name);
     }
-    head_name(view).or_else(|| view.get::<ItemName>().map(|ItemName(name)| name.clone()))
+    head_name(view).or_else(|| view.value(ITEM_NAME).and_then(text_of))
 }
 
 fn head_name(view: StackWithTable<'_, ItemTable>) -> Option<Text> {
@@ -122,21 +144,24 @@ pub(crate) fn name_part(stack: &ItemStack, items: &ItemTable) -> Text {
     let part = Text::default()
         .color(rarity_color(view))
         .add_child(item_name(stack, items).unwrap_or_default());
-    match view.get::<CustomName>() {
+    match view.value(CUSTOM_NAME) {
         Some(_) => part.italic(),
         None => part,
     }
 }
 
 fn rarity_color(view: StackWithTable<'_, ItemTable>) -> Color {
-    let rarity = view.get::<Rarity>().copied().unwrap_or(Rarity::Common);
+    let rarity = match view.value(RARITY).map(ValueView::of) {
+        Some(Ok(ValueView::Leaf(Leaf::Word(word)))) => word.id,
+        _ => 0,
+    };
     let held: Option<ListedEnchantments<'_>> = mcrs_minecraft_item_shape::Holds::get(&view);
     let enchanted = held.is_some_and(|enchantments| !enchantments.is_empty());
     match (rarity, enchanted) {
-        (Rarity::Common, false) => Color::WHITE,
-        (Rarity::Uncommon, false) => Color::YELLOW,
-        (Rarity::Rare, false) | (Rarity::Common | Rarity::Uncommon, true) => Color::AQUA,
-        (Rarity::Epic, _) | (Rarity::Rare, true) => Color::LIGHT_PURPLE,
+        (0, false) => Color::WHITE,
+        (1, false) => Color::YELLOW,
+        (2, false) | (0 | 1, true) => Color::AQUA,
+        _ => Color::LIGHT_PURPLE,
     }
 }
 
@@ -158,7 +183,9 @@ const PAINTING: ResourceLocation<'static> = rl!("minecraft:painting");
 pub(crate) fn random_painting_part<N: NameLookup>(visible: &Visible<'_, N>) -> Option<Text> {
     let painting = visible.view.table().id(NameTable::Item, PAINTING)?;
     let random = visible.view.kind().0 == painting
-        && visible.view.get::<PaintingVariant>().is_none()
-        && visible.shown(BuiltinKey::PaintingVariant);
+        && !visible.holds(DataComponentType::PaintingVariant)
+        && visible.shows(ComponentType(
+            DataComponentType::PaintingVariant.id().number(),
+        ));
     random.then(|| Text::translate("painting.random", Vec::new()).color(Color::GRAY))
 }

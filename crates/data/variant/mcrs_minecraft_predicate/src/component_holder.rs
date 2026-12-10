@@ -9,7 +9,6 @@ use mcrs_minecraft_item_component::Container;
 use mcrs_minecraft_item_component::ContainerLoot;
 use mcrs_minecraft_item_component::CustomData;
 use mcrs_minecraft_item_component::CustomModelData;
-use mcrs_minecraft_item_component::CustomName;
 use mcrs_minecraft_item_component::DyedColor;
 use mcrs_minecraft_item_component::EnchantmentGlintOverride;
 use mcrs_minecraft_item_component::FireworkExplosion;
@@ -18,20 +17,15 @@ use mcrs_minecraft_item_component::Food;
 use mcrs_minecraft_item_component::Instrument;
 use mcrs_minecraft_item_component::ItemComponent;
 use mcrs_minecraft_item_component::ItemModel;
-use mcrs_minecraft_item_component::ItemName;
 use mcrs_minecraft_item_component::LodestoneTracker;
-use mcrs_minecraft_item_component::Lore;
 use mcrs_minecraft_item_component::MapDecorations;
 use mcrs_minecraft_item_component::MapId;
 use mcrs_minecraft_item_component::OminousBottleAmplifier;
-use mcrs_minecraft_item_component::PaintingVariant;
 use mcrs_minecraft_item_component::PotionContents;
 use mcrs_minecraft_item_component::Profile;
-use mcrs_minecraft_item_component::Rarity;
 use mcrs_minecraft_item_component::RepairCost;
 use mcrs_minecraft_item_component::SuspiciousStewEffects;
 use mcrs_minecraft_item_component::Tool;
-use mcrs_minecraft_item_component::TooltipDisplay;
 use mcrs_minecraft_item_component::Trim;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::ValueRef;
@@ -69,12 +63,7 @@ impl ComponentHolder<'_> {
 
     pub(crate) fn has(self, kind: DataComponentType) -> bool {
         match kind {
-            DataComponentType::CustomName => self.get::<CustomName>().is_some(),
-            DataComponentType::ItemName => self.get::<ItemName>().is_some(),
             DataComponentType::ItemModel => self.get::<ItemModel>().is_some(),
-            DataComponentType::Lore => self.get::<Lore>().is_some(),
-            DataComponentType::Rarity => self.get::<Rarity>().is_some(),
-            DataComponentType::TooltipDisplay => self.get::<TooltipDisplay>().is_some(),
             DataComponentType::RepairCost => self.get::<RepairCost>().is_some(),
             DataComponentType::Food => self.get::<Food>().is_some(),
             DataComponentType::Tool => self.get::<Tool>().is_some(),
@@ -106,7 +95,6 @@ impl ComponentHolder<'_> {
             DataComponentType::ContainerLoot => self.get::<ContainerLoot>().is_some(),
             DataComponentType::FireworkExplosion => self.get::<FireworkExplosion>().is_some(),
             DataComponentType::Fireworks => self.get::<Fireworks>().is_some(),
-            DataComponentType::PaintingVariant => self.get::<PaintingVariant>().is_some(),
             DataComponentType::AttackRange => self.get::<AttackRange>().is_some(),
             other => self.value(ComponentType(other.id().number())).is_some(),
         }
@@ -123,12 +111,7 @@ impl ComponentHolder<'_> {
 
     pub(crate) fn has_equal(self, expected: &Builtin) -> bool {
         match expected {
-            Builtin::CustomName(value) => self.get() == Some(value),
-            Builtin::ItemName(value) => self.get() == Some(value),
             Builtin::ItemModel(value) => self.get() == Some(value),
-            Builtin::Lore(value) => self.get() == Some(value),
-            Builtin::Rarity(value) => self.get() == Some(value),
-            Builtin::TooltipDisplay(value) => self.get() == Some(value),
             Builtin::RepairCost(value) => self.get() == Some(value),
             Builtin::Food(value) => self.get() == Some(value),
             Builtin::Tool(value) => self.get() == Some(value),
@@ -154,7 +137,6 @@ impl ComponentHolder<'_> {
             Builtin::ContainerLoot(value) => self.get() == Some(value),
             Builtin::FireworkExplosion(value) => self.get() == Some(value),
             Builtin::Fireworks(value) => self.get() == Some(value),
-            Builtin::PaintingVariant(value) => self.get() == Some(value),
             Builtin::AttackRange(value) => self.get() == Some(value),
         }
     }

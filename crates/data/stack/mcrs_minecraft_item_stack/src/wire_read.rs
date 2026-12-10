@@ -24,7 +24,6 @@ use mcrs_minecraft_item_component::Container;
 use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_item_component::CustomData;
 use mcrs_minecraft_item_component::CustomModelData;
-use mcrs_minecraft_item_component::CustomName;
 use mcrs_minecraft_item_component::DimensionPos;
 use mcrs_minecraft_item_component::DyeColor;
 use mcrs_minecraft_item_component::DyedColor;
@@ -40,21 +39,16 @@ use mcrs_minecraft_item_component::InlineInstrument;
 use mcrs_minecraft_item_component::Instrument;
 use mcrs_minecraft_item_component::InstrumentId;
 use mcrs_minecraft_item_component::ItemModel;
-use mcrs_minecraft_item_component::ItemName;
 use mcrs_minecraft_item_component::ItemTemplate;
 use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_component::LodestoneTracker;
-use mcrs_minecraft_item_component::Lore;
 use mcrs_minecraft_item_component::MapId;
 use mcrs_minecraft_item_component::MobEffectId;
 use mcrs_minecraft_item_component::OminousBottleAmplifier;
-use mcrs_minecraft_item_component::PaintingVariant;
-use mcrs_minecraft_item_component::PaintingVariantId;
 use mcrs_minecraft_item_component::PatchEntry;
 use mcrs_minecraft_item_component::PotionContents;
 use mcrs_minecraft_item_component::PotionId;
 use mcrs_minecraft_item_component::Profile;
-use mcrs_minecraft_item_component::Rarity;
 use mcrs_minecraft_item_component::RegistryValue;
 use mcrs_minecraft_item_component::RepairCost;
 use mcrs_minecraft_item_component::SoundEventId;
@@ -63,7 +57,6 @@ use mcrs_minecraft_item_component::StewEffect;
 use mcrs_minecraft_item_component::SuspiciousStewEffects;
 use mcrs_minecraft_item_component::Tool;
 use mcrs_minecraft_item_component::ToolRule;
-use mcrs_minecraft_item_component::TooltipDisplay;
 use mcrs_minecraft_item_component::Trim;
 use mcrs_minecraft_item_component::TrimMaterialId;
 use mcrs_minecraft_item_component::TrimPatternId;
@@ -75,7 +68,6 @@ use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_sound::{SoundEventValue, SoundRange};
-use mcrs_minecraft_text::Text;
 use mcrs_minecraft_trim::TrimMaterial;
 use mcrs_minecraft_trim::TrimPattern;
 use mcrs_minecraft_wire::Decode;
@@ -251,9 +243,6 @@ fn read_flat_value<L: NameLookup>(
         BuiltinKey::ItemModel => {
             Builtin::ItemModel(ItemModel::new(reader.identifier(input)?.to_buf()))
         }
-        BuiltinKey::Rarity => Builtin::Rarity(reader.list_entry(input, &Rarity::ALL)?),
-        BuiltinKey::PaintingVariant => Builtin::PaintingVariant(reader.painting_variant(input)?),
-        BuiltinKey::TooltipDisplay => Builtin::TooltipDisplay(reader.tooltip_display(input)?),
         BuiltinKey::Food => Builtin::Food(Food {
             nutrition: reader.var_int(input)?,
             saturation: f32::from_be_bytes(reader.bytes(input)?),
@@ -261,9 +250,6 @@ fn read_flat_value<L: NameLookup>(
         }),
         BuiltinKey::Tool => Builtin::Tool(reader.tool(input)?),
         BuiltinKey::AttackRange => Builtin::AttackRange(reader.attack_range(input)?),
-        BuiltinKey::CustomName => Builtin::CustomName(CustomName(read_text(input, component)?)),
-        BuiltinKey::ItemName => Builtin::ItemName(ItemName(read_text(input, component)?)),
-        BuiltinKey::Lore => Builtin::Lore(reader.lore(input)?),
         BuiltinKey::DyedColor => Builtin::DyedColor(DyedColor(reader.color(input)?)),
         BuiltinKey::CustomModelData => Builtin::CustomModelData(CustomModelData {
             floats: reader.list(input, |reader, input| {
@@ -393,11 +379,6 @@ impl<L: NameLookup> Reader<'_, L> {
             .map_err(|error| WireError::of_saved(error, self.component))
     }
 
-    fn painting_variant(&self, input: &mut &[u8]) -> Result<PaintingVariant, WireError> {
-        let id = self.registry_form(input, NameTable::PaintingVariant)?;
-        Ok(PaintingVariant(PaintingVariantId(id.ok_or(self.bad())?)))
-    }
-
     fn container(&self, input: &mut &[u8]) -> Result<Container, WireError> {
         let slots = self.templates(input, Container::MAX_SLOTS, |reader, input| {
             reader.optional(input, |reader, input| {
@@ -405,30 +386,6 @@ impl<L: NameLookup> Reader<'_, L> {
             })
         })?;
         Container::new(slots).ok_or(WireError::OutOfRange(self.component))
-    }
-
-    fn lore(&self, input: &mut &[u8]) -> Result<Lore, WireError> {
-        let count = self.length(input)?;
-        if count > Lore::MAX_LINES {
-            return Err(WireError::OutOfRange(self.component));
-        }
-        let mut lines: Vec<Text> = Vec::with_capacity(count);
-        for _ in 0..count {
-            lines.push(read_text(input, self.component)?);
-        }
-        Ok(Lore {
-            lines: Cow::Owned(lines),
-        })
-    }
-
-    fn tooltip_display(&self, input: &mut &[u8]) -> Result<TooltipDisplay, WireError> {
-        let hide_tooltip = self.boolean(input)?;
-        let count = self.length(input)?;
-        let mut hidden: Vec<ComponentType> = Vec::with_capacity(count.min(input.len()));
-        for _ in 0..count {
-            hidden.push(ComponentType(self.id(input, NameTable::DataComponentType)?));
-        }
-        Ok(TooltipDisplay::new(hide_tooltip, hidden))
     }
 
     fn tool(&self, input: &mut &[u8]) -> Result<Tool, WireError> {

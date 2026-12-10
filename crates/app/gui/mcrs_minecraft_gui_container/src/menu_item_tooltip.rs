@@ -360,9 +360,10 @@ mod tests {
     use mcrs_minecraft_engine_item::{ItemCommandsExt, ItemPlugin, StackCommandsExt};
     use mcrs_minecraft_entity_attribute::InstanceEdit;
     use mcrs_minecraft_inventory_file::PlayerItems;
-    use mcrs_minecraft_item_component::{Count, CustomName, Kind};
+    use mcrs_minecraft_item_component::{Count, Kind};
     use mcrs_minecraft_item_shape::NameLookup;
     use mcrs_minecraft_item_shape::NameTable;
+    use mcrs_minecraft_item_stack::read_wire;
     use mcrs_minecraft_menu_key::menu_keys::MenuType;
     use mcrs_minecraft_player_holders::{PlayerHoldersPlugin, restore_holders};
     use mcrs_minecraft_registry_fixtures::{test_item_table, test_registries};
@@ -382,9 +383,32 @@ mod tests {
         ItemStack::new(kind, Count::new(1).unwrap())
     }
 
+    fn renamed_stone(items: &ItemTable) -> ItemStack {
+        const CUSTOM_NAME: u8 = 6;
+        let kind = stack(items, "minecraft:stone").kind();
+        let kind = u8::try_from(kind.0).unwrap();
+        let wire = [
+            1,
+            kind,
+            1,
+            0,
+            CUSTOM_NAME,
+            0x08,
+            0,
+            4,
+            b'R',
+            b'o',
+            b'c',
+            b'k',
+        ];
+        let names = RegistryNames::new(test_registries(), items);
+        let template = read_wire(&mut wire.as_slice(), &names).unwrap().unwrap();
+        ItemStack::normalize(template, items)
+    }
+
     fn chest_app() -> (App, Entity) {
         let items = test_item_table();
-        let renamed = stack(&items, "minecraft:stone").set(CustomName(Text::text("Rock")), &items);
+        let renamed = renamed_stone(&items);
         let plain = stack(&items, "minecraft:stone");
         let mut app = App::new();
         insert_gui_assets(app.world_mut());

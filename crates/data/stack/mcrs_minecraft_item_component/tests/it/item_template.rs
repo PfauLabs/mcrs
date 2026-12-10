@@ -7,7 +7,7 @@ use mcrs_minecraft_item_component::EntityData;
 use mcrs_minecraft_item_component::EntityTypeId;
 use mcrs_minecraft_item_component::ItemTemplate;
 use mcrs_minecraft_item_component::Kind;
-use mcrs_minecraft_item_component::Rarity;
+use mcrs_minecraft_item_component::MapId;
 use mcrs_minecraft_item_component::RepairCost;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
@@ -78,14 +78,14 @@ fn templates_are_equal_when_item_count_and_patch_entries_are_equal() {
     let cases: [(&str, ItemTemplate, ItemTemplate, bool); 14] = [
         (
             "the order of two built-in values has no effect",
-            plain().set(RepairCost(12)).set(Rarity::Epic),
-            plain().set(Rarity::Epic).set(RepairCost(12)),
+            plain().set(RepairCost(12)).set(MapId(2)),
+            plain().set(MapId(2)).set(RepairCost(12)),
             true,
         ),
         (
             "the order of a value and a removal has no effect",
-            plain().unset::<Rarity>().set(RepairCost(1)),
-            plain().set(RepairCost(1)).unset::<Rarity>(),
+            plain().unset::<MapId>().set(RepairCost(1)),
+            plain().set(RepairCost(1)).unset::<MapId>(),
             true,
         ),
         (

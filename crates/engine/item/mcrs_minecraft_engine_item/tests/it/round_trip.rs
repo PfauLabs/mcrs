@@ -1,7 +1,6 @@
 use bevy_ecs::system::SystemState;
 use mcrs_minecraft_engine_item::Stacks;
-use mcrs_minecraft_item_component::Lore;
-use mcrs_minecraft_item_component::Rarity;
+use mcrs_minecraft_item_component::MapId;
 use mcrs_minecraft_item_component::RepairCost;
 use mcrs_minecraft_item_component::Tool;
 use mcrs_minecraft_item_shape::NoNames;
@@ -17,7 +16,6 @@ use crate::fixture::TABLE;
 use crate::fixture::Unregistered;
 use crate::fixture::app;
 use crate::fixture::count;
-use crate::fixture::lore;
 use crate::fixture::spawn;
 use crate::fixture::value;
 
@@ -28,13 +26,13 @@ fn to_value_gives_back_the_spawned_stack() {
         ItemStack::new(SWORD, count(1))
             .set_typed(Damage(2), &NoNames, &*TABLE)
             .expect("a value in range")
-            .set(Rarity::Epic, &*TABLE),
+            .set(MapId(5), &*TABLE),
         ItemStack::new(SWORD, count(1))
-            .unset::<Rarity>(&*TABLE)
+            .unset::<MapId>(&*TABLE)
             .unset::<Tool>(&*TABLE),
-        ItemStack::new(LORED, count(3)).unset::<Lore>(&*TABLE),
+        ItemStack::new(LORED, count(3)).unset::<RepairCost>(&*TABLE),
         ItemStack::new(FOOD, count(7))
-            .set(lore(&["new"]), &*TABLE)
+            .set(MapId(6), &*TABLE)
             .set(RepairCost(4), &*TABLE),
         ItemStack::new(PLAIN, count(1)).set(Soulbound(7), &*TABLE),
         ItemStack::new(PLAIN, count(1)).set(Unregistered(9), &*TABLE),
@@ -67,7 +65,7 @@ fn equals_value_holds_for_the_value_of_the_stack_and_fails_for_a_changed_entry()
                 .expect("a value in range"),
         ),
         (
-            ItemStack::new(LORED, count(3)).unset::<Lore>(&*TABLE),
+            ItemStack::new(LORED, count(3)).unset::<RepairCost>(&*TABLE),
             ItemStack::new(LORED, count(3)),
         ),
         (

@@ -23,7 +23,6 @@ use mcrs_minecraft_engine_slot_gate::SlotPolicy;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_item::{ItemStackWithSlot, ProtoStack};
 use mcrs_minecraft_item_component::Count;
-use mcrs_minecraft_item_component::CustomName;
 use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_shape::NoNames;
@@ -38,7 +37,6 @@ use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registries::Wire;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource_id::Id;
-use mcrs_minecraft_text::Text;
 use mcrs_minecraft_wire::Encode;
 use mcrs_minecraft_wire::VarInt;
 
@@ -50,6 +48,7 @@ use crate::server::fixture::dropped;
 use crate::server::fixture::equippable;
 use crate::server::fixture::first_menu_sync;
 use crate::server::fixture::holders;
+use crate::server::fixture::named_stone;
 use crate::server::fixture::saved;
 use crate::server::fixture::stacks;
 use crate::server::fixture::wearing;
@@ -233,8 +232,7 @@ fn itx_jav_004_a_matching_claim_of_a_stack_with_a_patch_sends_nothing() {
     let mut app = app();
     let world = app.world_mut();
     let player = joined(world);
-    let named = ItemStack::new(STONE, Count::new(3).expect("a count above 0"))
-        .set(CustomName(Text::text("Rock")), &*TABLE);
+    let named = named_stone();
     let named_claim = claim_of(world, &named);
     world.commands().spawn_stack(named).put_at(player, 9);
     world.flush();

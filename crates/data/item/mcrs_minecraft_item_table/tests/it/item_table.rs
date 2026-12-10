@@ -5,7 +5,6 @@ use mcrs_minecraft_item_component::ItemComponent;
 use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_component::Neutral;
 use mcrs_minecraft_item_component::PatchEntry;
-use mcrs_minecraft_item_component::Rarity;
 use mcrs_minecraft_item_component::RepairCost;
 use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_item_shape::Typed;
@@ -27,13 +26,13 @@ const STICK: Kind = Kind(2);
 const DEFINITIONS: [(&str, &str); 3] = [
     (
         "minecraft:stone",
-        r#"{"minecraft:max_stack_size": 64, "minecraft:rarity": "common"}"#,
+        r#"{"minecraft:max_stack_size": 64, "minecraft:repair_cost": 0}"#,
     ),
     (
         "minecraft:sword",
         r#"{"minecraft:max_stack_size": 1, "minecraft:max_damage": 250, "minecraft:damage": 0}"#,
     ),
-    ("minecraft:stick", r#"{"minecraft:rarity": "rare"}"#),
+    ("minecraft:stick", r#"{"minecraft:repair_cost": 7}"#),
 ];
 
 static TABLE: LazyLock<ItemTable> = LazyLock::new(|| {
@@ -99,7 +98,7 @@ fn the_effective_value_is_the_patch_entry_or_else_the_prototype() {
         assert_eq!(held::<Damage>(&stack), expected, "{name}");
     }
     assert_eq!(
-        get::<RepairCost>(&stack(STICK)),
+        get::<RepairCost>(&stack(SWORD)),
         None,
         "a neutral type the prototype lacks"
     );
@@ -107,7 +106,7 @@ fn the_effective_value_is_the_patch_entry_or_else_the_prototype() {
 
 #[test]
 fn an_entry_of_another_type_leaves_the_prototype_value() {
-    let stack = damaged(stack(STONE), 4).unset::<Rarity>(&*TABLE);
+    let stack = damaged(stack(STONE), 4).unset::<RepairCost>(&*TABLE);
     assert_eq!(held::<MaxStackSize>(&stack), Some(MaxStackSize(64)));
 }
 
@@ -124,7 +123,7 @@ fn a_prototype_value_is_neutral_only_when_it_equals_the_neutral_value() {
     for (kind, expected) in cases {
         let prototype = TABLE.prototype(kind).expect("the kind is in the table");
         assert_eq!(
-            prototype.get::<Rarity>() == Some(Rarity::NEUTRAL),
+            prototype.get::<RepairCost>() == Some(RepairCost::NEUTRAL),
             expected,
             "{kind:?}"
         );

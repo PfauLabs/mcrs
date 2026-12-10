@@ -4,7 +4,7 @@ use mcrs_minecraft_item_component::Builtin;
 use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_item_component::ItemTemplate;
 use mcrs_minecraft_item_component::Kind;
-use mcrs_minecraft_item_component::Rarity;
+use mcrs_minecraft_item_component::MapId;
 use mcrs_minecraft_item_component::RepairCost;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_shape::NoNames;
@@ -20,7 +20,7 @@ use crate::common::without;
 static TABLE: LazyLock<[Prototype; 2]> = LazyLock::new(|| {
     [
         Prototype::with_opaque(
-            Box::new([Builtin::Rarity(Rarity::Rare)]),
+            Box::new([Builtin::MapId(MapId(2))]),
             Box::new([opaque(DataComponentType::Damage, &NbtTag::Int(0))]),
         ),
         Prototype::new(Box::new([])),
@@ -50,7 +50,7 @@ fn undamaged(stack: ItemStack, table: &[Prototype]) -> ItemStack {
 
 #[test]
 fn stk_eq_001_a_patch_that_restates_the_prototype_has_the_same_components_as_no_patch() {
-    let restated = ItemTemplate::new(Kind(0), count(1)).set(Rarity::Rare);
+    let restated = ItemTemplate::new(Kind(0), count(1)).set(MapId(2));
     let restated = ItemStack::normalize(restated, &TABLE[..]);
     assert!(restated.same_components(&stack(0, 1)));
 }
@@ -61,7 +61,7 @@ fn stacks_compare_by_item_then_components_then_count() {
     let cases: [(&str, ItemStack, ItemStack, [bool; 3]); 8] = [
         (
             "a set of the prototype value",
-            stack(0, 1).set(Rarity::Rare, table),
+            stack(0, 1).set(MapId(2), table),
             stack(0, 1),
             [true, true, true],
         ),
@@ -73,7 +73,7 @@ fn stacks_compare_by_item_then_components_then_count() {
         ),
         (
             "a removal of a prototype component",
-            stack(0, 1).unset::<Rarity>(table),
+            stack(0, 1).unset::<MapId>(table),
             stack(0, 1),
             [true, false, false],
         ),

@@ -27,7 +27,7 @@ const DEFINITIONS: [(&str, &str); 4] = [
     ("minecraft:plain", r#"{"minecraft:max_stack_size": 64}"#),
     (
         "minecraft:sword",
-        r#"{"minecraft:max_stack_size": 1, "minecraft:rarity": "uncommon", "minecraft:tool": {"rules": []}}"#,
+        r#"{"minecraft:max_stack_size": 1, "minecraft:map_id": 1, "minecraft:tool": {"rules": []}}"#,
     ),
     (
         "minecraft:food",
@@ -35,7 +35,7 @@ const DEFINITIONS: [(&str, &str); 4] = [
     ),
     (
         "minecraft:lored",
-        r#"{"minecraft:max_stack_size": 64, "minecraft:lore": ["old"]}"#,
+        r#"{"minecraft:max_stack_size": 64, "minecraft:repair_cost": 1}"#,
     ),
 ];
 

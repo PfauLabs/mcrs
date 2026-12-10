@@ -20,6 +20,7 @@ use mcrs_minecraft_item_stack::HashedComponent;
 use mcrs_minecraft_item_stack::SavedError;
 use mcrs_minecraft_item_stack::hash_stack;
 use mcrs_minecraft_item_stack::read_saved;
+use mcrs_minecraft_item_stack::read_saved_bytes;
 use mcrs_minecraft_item_stack::read_saved_component;
 use mcrs_minecraft_item_stack::write_saved;
 use mcrs_minecraft_item_stack::write_wire;
@@ -361,17 +362,14 @@ const TEXTS: [&str; 2] = [
 #[test]
 fn the_walk_writes_the_json_of_a_text_that_the_typed_codec_writes() {
     let name = "minecraft:custom_name";
-    let location = ResourceLocation::read(name).expect("the type name is valid");
     let component = component(name);
     for json in TEXTS {
         let text: Text = Text::from_str(json).expect("the text parses");
         let tag = to_nbt_tag(&text).expect("the text has an NBT form");
-        let builtin = read_saved_component(location, &tag, names())
+        let mut bytes = Vec::new();
+        read_saved_bytes(component, &tag, names(), &mut bytes)
             .expect("the saved text reads")
-            .expect("the custom name is a builtin type");
-        let mut typed = stone();
-        typed.put_entry(PatchEntry::Value(builtin));
-        let bytes = value_bytes(&typed, component);
+            .expect("the custom name has a saved seed");
         let saved =
             Saved::new(SHAPES, component, &bytes, names()).expect("a text has a saved form");
         let walked = serde_json::to_value(&saved).expect("the walk writes JSON");

@@ -10,13 +10,11 @@ use mcrs_minecraft_engine_item::Stacks;
 use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_item_component::CustomComponent;
 use mcrs_minecraft_item_component::Kind;
-use mcrs_minecraft_item_component::Lore;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack_fixtures::report_names;
 use mcrs_minecraft_item_table::DefinitionFile;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_item_table::bake;
-use mcrs_minecraft_text::Text;
 
 pub const PLAIN: Kind = Kind(0);
 pub const SWORD: Kind = Kind(1);
@@ -27,7 +25,7 @@ const DEFINITIONS: [(&str, &str); 4] = [
     ("minecraft:plain", r#"{"minecraft:max_stack_size": 64}"#),
     (
         "minecraft:sword",
-        r#"{"minecraft:max_stack_size": 1, "minecraft:max_damage": 3, "minecraft:damage": 0, "minecraft:rarity": "uncommon", "minecraft:repair_cost": 3, "minecraft:tool": {"rules": []}}"#,
+        r#"{"minecraft:max_stack_size": 1, "minecraft:max_damage": 3, "minecraft:damage": 0, "minecraft:map_id": 1, "minecraft:repair_cost": 3, "minecraft:tool": {"rules": []}}"#,
     ),
     (
         "minecraft:food",
@@ -35,7 +33,7 @@ const DEFINITIONS: [(&str, &str); 4] = [
     ),
     (
         "minecraft:lored",
-        r#"{"minecraft:max_stack_size": 64, "minecraft:lore": ["old"]}"#,
+        r#"{"minecraft:max_stack_size": 64, "minecraft:repair_cost": 1}"#,
     ),
 ];
 
@@ -91,16 +89,6 @@ impl CustomComponent for Unregistered {
             _ => None,
         }
     }
-}
-
-pub fn lore(lines: &[&'static str]) -> Lore {
-    Lore::new(
-        lines
-            .iter()
-            .map(|line| Text::text(*line))
-            .collect::<Vec<_>>(),
-    )
-    .unwrap()
 }
 
 pub fn count(count: u8) -> Count {

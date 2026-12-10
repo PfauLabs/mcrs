@@ -10,18 +10,14 @@ use mcrs_minecraft_item_component::Builtin;
 use mcrs_minecraft_item_component::BuiltinKey;
 use mcrs_minecraft_item_component::Container;
 use mcrs_minecraft_item_component::CustomData;
-use mcrs_minecraft_item_component::CustomName;
 use mcrs_minecraft_item_component::Food;
 use mcrs_minecraft_item_component::ItemModel;
 use mcrs_minecraft_item_component::ItemTemplate;
-use mcrs_minecraft_item_component::Lore;
 use mcrs_minecraft_item_component::MapDecorations;
 use mcrs_minecraft_item_component::PatchEntry;
-use mcrs_minecraft_item_component::Rarity;
 use mcrs_minecraft_item_component::RepairCost;
 use mcrs_minecraft_item_component::Tool;
 use mcrs_minecraft_item_component::ToolRule;
-use mcrs_minecraft_item_component::TooltipDisplay;
 use mcrs_minecraft_item_component::UndecodedValue;
 use mcrs_minecraft_item_component::UndecodedWireValue;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
@@ -32,6 +28,7 @@ use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_shape::Typed;
 use mcrs_minecraft_item_shape::ValueRef;
 use mcrs_minecraft_item_shape::ValueView;
+use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_item_stack::HashError;
 use mcrs_minecraft_item_stack::HashScratch;
 use mcrs_minecraft_item_stack::HashedStack;
@@ -65,9 +62,6 @@ use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_snbt::parse_compound;
 use mcrs_minecraft_snbt::parse_tag;
-use mcrs_minecraft_text::Color;
-use mcrs_minecraft_text::IntoText;
-use mcrs_minecraft_text::Text;
 use mcrs_minecraft_wire::Decode;
 use mcrs_minecraft_wire::ErrorKind;
 use mcrs_test_alloc::allocations;
@@ -166,8 +160,17 @@ fn modifiers(template: ItemTemplate) -> ItemTemplate {
     )
 }
 
-fn tooltip() -> TooltipDisplay {
-    TooltipDisplay::new(true, [ComponentType(3), ComponentType(1)])
+fn tooltip(template: ItemTemplate) -> ItemTemplate {
+    let saved = parse_tag(
+        r#"{hide_tooltip:1b,hidden_components:["minecraft:damage","minecraft:max_stack_size"]}"#,
+    )
+    .expect("the test input is valid SNBT");
+    with_saved_named(
+        template,
+        DataComponentType::TooltipDisplay,
+        &saved,
+        &IndexedNames,
+    )
 }
 
 fn tool() -> Tool {
@@ -207,7 +210,16 @@ fn one_entry_cases() -> Vec<(&'static str, ItemTemplate, &'static str, &'static 
             "0a",
             "0f 6d696e6563726166743a73746f6e65",
         ),
-        ("rarity", stone().set(Rarity::Epic), "0c", "03"),
+        (
+            "rarity",
+            with_saved(
+                stone(),
+                DataComponentType::Rarity,
+                &NbtTag::String("epic".into()),
+            ),
+            "0c",
+            "03",
+        ),
         (
             "enchantments",
             with_enchantments(stone(), &[(33, 5), (40, 255)]),
@@ -220,12 +232,7 @@ fn one_entry_cases() -> Vec<(&'static str, ItemTemplate, &'static str, &'static 
             "10",
             "01 00 0e 6d696e6563726166743a62617365 4018000000000000 00 01 01",
         ),
-        (
-            "tooltip_display",
-            stone().set(tooltip()),
-            "12",
-            "01 02 03 01",
-        ),
+        ("tooltip_display", tooltip(stone()), "12", "01 02 03 01"),
         ("repair_cost", stone().set(RepairCost(3)), "13", "03"),
         (
             "food",
@@ -530,19 +537,11 @@ enum Readers {
     WireOnly,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Levels {
-    Shape,
-    Nbt,
-    Text,
-}
-
 #[derive(Clone, Copy, Debug)]
 struct Component {
     kind: &'static str,
     wire: &'static str,
     saved: &'static str,
-    levels: Levels,
 }
 
 #[derive(Debug)]
@@ -630,56 +629,48 @@ fn read_json(json: &str) -> Result<ItemTemplate, SavedError> {
 const TEXT_WITH_LIST: Component = Component {
     kind: "custom_name",
     wire: "0a 08 0004 74657874 0001 63 09 0005 6578747261 08 00000001 0001 64 00",
-    levels: Levels::Text,
     saved: r#"{"text":"c","extra":["d"]}"#,
 };
 
 const TEXT_WITH_WRAPPER: Component = Component {
     kind: "custom_name",
     wire: "0a 08 0004 74657874 0001 61 09 0005 6578747261 0a 00000002 08 0000 0001 62 00 08 0004 74657874 0001 63 01 0004 626f6c64 01 00 00",
-    levels: Levels::Text,
     saved: r#"{"text":"a","extra":["b",{"text":"c","bold":true}]}"#,
 };
 
 const MAX_STACK_SIZE: Component = Component {
     kind: "max_stack_size",
     wire: "40",
-    levels: Levels::Shape,
     saved: "64",
 };
 
 const UNBREAKABLE: Component = Component {
     kind: "unbreakable",
     wire: "",
-    levels: Levels::Shape,
     saved: "{}",
 };
 
 const LORE: Component = Component {
     kind: "lore",
     wire: "00",
-    levels: Levels::Shape,
     saved: "[]",
 };
 
 const CUSTOM_DATA: Component = Component {
     kind: "custom_data",
     wire: "0a 0a 0001 61 00 00",
-    levels: Levels::Nbt,
     saved: r#"{"a":{}}"#,
 };
 
 const ENTITY_DATA: Component = Component {
     kind: "entity_data",
     wire: "0b 0a 0a 0001 61 0a 0001 62 00 00 00",
-    levels: Levels::Nbt,
     saved: "",
 };
 
 const MIXED_LIST: Component = Component {
     kind: "custom_data",
     wire: "0a 09 0001 61 0a 00000002 03 0000 000186a0 00 08 0000 0001 78 00 00",
-    levels: Levels::Nbt,
     saved: r#"{"a":[100000,"x"]}"#,
 };
 
@@ -789,10 +780,7 @@ fn each_reader_refuses_a_stack_deeper_than_512_nbt_levels() {
         let from_saved =
             (readers == Readers::All).then(|| read_saved(&chain.saved(), &IndexedNames));
         let from_json = (readers == Readers::All).then(|| read_json(&chain.json()));
-        let counted_by_the_frame = chain
-            .innermost
-            .is_none_or(|component| component.levels != Levels::Text);
-        let frame_expect = if expect == Expect::TooDeep && counted_by_the_frame {
+        let frame_expect = if expect == Expect::TooDeep {
             Err(WireError::TooDeep)
         } else {
             Ok(())
@@ -922,7 +910,7 @@ fn error_reads() -> [(&'static str, Read, WireError); 16] {
         (
             "01 01 01 00 06 63",
             bare,
-            WireError::BadValue(BuiltinKey::CustomName),
+            WireError::BadShape(component(DataComponentType::CustomName)),
         ),
         (
             "01 01 02 00 03 07 03 08",
@@ -937,7 +925,7 @@ fn error_reads() -> [(&'static str, Read, WireError); 16] {
         (
             "01 01 01 00 0c 04",
             bare,
-            WireError::BadValue(BuiltinKey::Rarity),
+            WireError::BadShape(component(DataComponentType::Rarity)),
         ),
         (
             "01 01 01 00 0d 01 21 00",
@@ -976,7 +964,7 @@ fn error_reads() -> [(&'static str, Read, WireError); 16] {
         (
             "01 01 01 00 6d 00",
             bare,
-            WireError::BadValue(BuiltinKey::PaintingVariant),
+            WireError::BadShape(component(DataComponentType::PaintingVariant)),
         ),
     ]
 }
@@ -1218,7 +1206,9 @@ fn with_one_component(kind: &str, component: &str) -> Vec<u8> {
 
 const STORED_ENCHANTMENTS_KIND: &str = "stored_enchantments";
 
-const TYPED_KINDS: [(&str, BuiltinKey); 8] = [
+const PAINTING_KIND: &str = "painting/variant";
+
+const TYPED_KINDS: [(&str, BuiltinKey); 7] = [
     ("profile", BuiltinKey::Profile),
     ("potion_contents", BuiltinKey::PotionContents),
     ("container", BuiltinKey::Container),
@@ -1226,7 +1216,6 @@ const TYPED_KINDS: [(&str, BuiltinKey); 8] = [
     ("charged_projectiles", BuiltinKey::ChargedProjectiles),
     ("fireworks", BuiltinKey::Fireworks),
     ("bundle_contents", BuiltinKey::BundleContents),
-    ("painting/variant", BuiltinKey::PaintingVariant),
 ];
 
 fn typed_kind(kind: &str) -> Option<BuiltinKey> {
@@ -1266,7 +1255,10 @@ fn the_own_wire_forms_that_the_game_decoded_read_to_its_saved_form_and_write_bac
 
     let mut decoded = 0;
     for case in &golden.decodes {
-        if typed_kind(&case.kind).is_none() && case.kind != STORED_ENCHANTMENTS_KIND {
+        if typed_kind(&case.kind).is_none()
+            && case.kind != STORED_ENCHANTMENTS_KIND
+            && case.kind != PAINTING_KIND
+        {
             continue;
         }
         let bare = with_one_component(&case.kind, &case.wire);
@@ -1314,6 +1306,20 @@ fn the_own_wire_forms_that_the_game_decoded_read_to_its_saved_form_and_write_bac
             rejected += 1;
             continue;
         }
+        if case.kind == PAINTING_KIND {
+            let bare = with_one_component(&case.kind, &case.wire);
+            assert_eq!(
+                read_all(&bare, read_wire),
+                Err(WireError::UnknownWireEntry {
+                    component: component(DataComponentType::PaintingVariant),
+                    table: NameTable::PaintingVariant,
+                }),
+                "{}",
+                case.wire
+            );
+            rejected += 1;
+            continue;
+        }
         let Some(key) = typed_kind(&case.kind) else {
             continue;
         };
@@ -1322,10 +1328,6 @@ fn the_own_wire_forms_that_the_game_decoded_read_to_its_saved_form_and_write_bac
                 WireError::OutOfRange(key)
             }
             BuiltinKey::BundleContents => WireError::EmptyStack,
-            BuiltinKey::PaintingVariant => WireError::UnknownEntry {
-                component: key,
-                table: NameTable::PaintingVariant,
-            },
             _ => WireError::BadValue(key),
         };
         let bare = with_one_component(&case.kind, &case.wire);
@@ -1503,10 +1505,10 @@ fn the_stacks_of_the_inventory_packets_read_and_write_back() {
                 }
             };
             let named = stack.as_ref().is_some_and(|stack| {
-                stack
-                    .patch()
-                    .iter()
-                    .any(|entry| matches!(entry, PatchEntry::Value(Builtin::CustomName(_))))
+                stack.patch().iter().any(|entry| {
+                    matches!(entry, PatchEntry::UndecodedWire(value)
+                        if value.component() == component(DataComponentType::CustomName))
+                })
             });
             if name == "set_creative_mode_slot" || named {
                 assert_eq!(written.len(), consumed, "{name}");
@@ -1527,9 +1529,6 @@ fn hash(stack: &ItemTemplate) -> Result<Option<HashedStack>, HashError> {
 #[test]
 fn a_lore_has_at_most_256_lines_in_each_form() {
     for (count, length) in [(256, "8002"), (257, "8102")] {
-        let stack = stack(STONE, 1).set(Lore {
-            lines: vec![Text::text("a"); count].into(),
-        });
         let lines = vec![r#""a""#; count].join(",");
         let saved = saved(&format!(
             r#"{{id:"stone",components:{{"minecraft:lore":[{lines}]}}}}"#
@@ -1540,23 +1539,16 @@ fn a_lore_has_at_most_256_lines_in_each_form() {
         }
 
         let fits = count <= 256;
-        let saved_error = (!fits).then_some(SavedError::OutOfRange(BuiltinKey::Lore));
-        let wire_error = (!fits).then_some(WireError::OutOfRange(BuiltinKey::Lore));
-        let hash_error = (!fits).then_some(HashError::OutOfRange(BuiltinKey::Lore));
-        assert_eq!(
-            read_saved(&saved, &IndexedNames).err(),
-            saved_error,
-            "{count}"
-        );
-        assert_eq!(
-            write_saved(&stack, &IndexedNames).err(),
-            saved_error,
-            "{count}"
-        );
-        assert_eq!(read_all(&wire, read_wire).err(), wire_error, "{count}");
-        let written = write_wire(Some(&stack), &IndexedNames, &mut Vec::new());
-        assert_eq!(written.err(), wire_error, "{count}");
-        assert_eq!(hash(&stack).err(), hash_error, "{count}");
+        let from_saved = read_saved(&saved, &IndexedNames);
+        let from_wire = read_all(&wire, read_wire);
+        assert_eq!(from_saved.is_ok(), fits, "{count}");
+        assert_eq!(from_wire.is_ok(), fits, "{count}");
+        if let (Ok(from_saved), Ok(from_wire)) = (from_saved, from_wire) {
+            assert_eq!(Some(&from_saved), from_wire.as_ref());
+            assert!(write_saved(&from_saved, &IndexedNames).is_ok());
+            assert!(write_wire(Some(&from_saved), &IndexedNames, &mut Vec::new()).is_ok());
+            assert!(hash(&from_saved).is_ok());
+        }
     }
 }
 
@@ -1584,11 +1576,27 @@ fn a_writer_measures_the_depth_past_a_component_that_only_the_wire_form_holds() 
 
 #[test]
 fn a_named_colour_equals_its_rgb_value_and_keeps_its_spelling() {
-    let named = stack(STONE, 1).set(CustomName(Text::text("x").color(Color::RED)));
-    let rgb = Text::text("x").color(Color::rgb(0xff, 0x55, 0x55));
-    let rgb = stack(STONE, 1).set(CustomName(rgb));
-    assert_eq!(named, rgb);
+    let named_with = |color: &str| {
+        read_saved(
+            &saved(&format!(
+                r#"{{id:"stone",components:{{"minecraft:custom_name":{{text:"x",color:"{color}"}}}}}}"#
+            )),
+            &IndexedNames,
+        )
+        .expect("the name reads")
+    };
+    let named = named_with("red");
+    let rgb = named_with("#FF5555");
+    fn value(bytes: &[u8]) -> ValueRef<'_> {
+        ValueRef::new(&SHAPES, component(DataComponentType::CustomName), bytes)
+            .expect("the custom name has a shape")
+    }
+    let (named_bytes, rgb_bytes) = (shaped_bytes(&named), shaped_bytes(&rgb));
+    assert!(ValueView::same(value(&named_bytes), value(&rgb_bytes)));
     assert_ne!(hash(&named), hash(&rgb));
+    let merged_named = ItemStack::normalize(named.clone(), NO_PROTOTYPES);
+    let merged_rgb = ItemStack::normalize(rgb.clone(), NO_PROTOTYPES);
+    assert!(merged_named.same_components(&merged_rgb));
 
     for (stack, spelling) in [(&named, "red"), (&rgb, "#FF5555")] {
         let written = write_saved(stack, &IndexedNames).expect("the name has a saved form");
@@ -1608,6 +1616,43 @@ fn a_named_colour_equals_its_rgb_value_and_keeps_its_spelling() {
         assert_eq!(hash(&from_saved), hash(stack), "{spelling}");
         assert_eq!(hash(&from_wire), hash(stack), "{spelling}");
     }
+}
+
+fn shaped_bytes(template: &ItemTemplate) -> Vec<u8> {
+    template
+        .patch()
+        .iter()
+        .find_map(|entry| match entry {
+            PatchEntry::UndecodedWire(value) => Some(value.bytes().to_vec()),
+            _ => None,
+        })
+        .expect("the value is held as a shaped value")
+}
+
+#[test]
+fn the_hidden_components_of_a_tooltip_display_are_a_set() {
+    let hiding = |hidden: &str| {
+        let saved = parse_tag(&format!("{{hidden_components:[{hidden}]}}"))
+            .expect("the test input is valid SNBT");
+        shaped_bytes(&with_saved_named(
+            stack(STONE, 1),
+            DataComponentType::TooltipDisplay,
+            &saved,
+            &IndexedNames,
+        ))
+    };
+    fn value(bytes: &[u8]) -> ValueRef<'_> {
+        ValueRef::new(&SHAPES, component(DataComponentType::TooltipDisplay), bytes)
+            .expect("the tooltip display has a shape")
+    }
+    let (forward, backward, other) = (
+        hiding(r#""minecraft:damage","minecraft:lore""#),
+        hiding(r#""minecraft:lore","minecraft:damage""#),
+        hiding(r#""minecraft:damage""#),
+    );
+    assert_ne!(forward, backward);
+    assert!(ValueView::same(value(&forward), value(&backward)));
+    assert!(!ValueView::same(value(&forward), value(&other)));
 }
 
 fn stone_with(kind: &str, value: &[u8]) -> Vec<u8> {

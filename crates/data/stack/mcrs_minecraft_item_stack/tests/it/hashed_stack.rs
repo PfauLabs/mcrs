@@ -1,12 +1,12 @@
 use std::collections::BTreeMap;
 
 use mcrs_minecraft_fixtures::fixture;
-use mcrs_minecraft_item_component::CustomName;
 use mcrs_minecraft_item_component::ItemTemplate;
 use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_component::MapDecorations;
 use mcrs_minecraft_item_component::RepairCost;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
+use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_stack::HashError;
 use mcrs_minecraft_item_stack::HashScratch;
 use mcrs_minecraft_item_stack::HashedComponent;
@@ -18,7 +18,8 @@ use mcrs_minecraft_item_stack::matches_hashed;
 use mcrs_minecraft_item_stack_fixtures::COMPONENT_TYPES;
 use mcrs_minecraft_item_stack_fixtures::GoldenSet;
 use mcrs_minecraft_item_stack_fixtures::Names;
-use mcrs_minecraft_text::Text;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_snbt::parse_tag;
 use mcrs_minecraft_wire::Decode;
 use mcrs_minecraft_wire::Encode;
 use mcrs_minecraft_wire::ErrorKind;
@@ -30,6 +31,7 @@ use crate::common::stack;
 use crate::common::unhex;
 use crate::common::var_int;
 use crate::common::with_damage;
+use crate::common::with_saved;
 use crate::common::with_unbreakable;
 
 const AIR: u16 = 0;
@@ -341,7 +343,11 @@ fn the_click_that_the_game_wrote_holds_the_hashes_of_the_stack() {
         .map(|value| value.component)
         .collect();
     assert_eq!(types, [DAMAGE_TYPE, UNBREAKABLE_TYPE]);
-    let named = without_name.set(CustomName(Text::text("named")));
+    let named = with_saved(
+        without_name,
+        DataComponentType::CustomName,
+        &NbtTag::String("named".into()),
+    );
     assert_eq!(
         matches_hashed(Some(sword), Some(&named), &Names, &mut scratch),
         Ok(true)
@@ -357,7 +363,11 @@ fn a_hashed_stack_matches_a_stack_by_the_rule_of_the_specification() {
         change(&mut claimed);
         Some(claimed)
     };
-    let named = held.clone().set(CustomName(Text::text("named")));
+    let named = with_saved(
+        held.clone(),
+        DataComponentType::CustomName,
+        &NbtTag::String("named".into()),
+    );
     let named_claim = hashed(Some(&named));
     let air_claim = |count: i32| {
         Some(HashedStack {
@@ -518,11 +528,15 @@ fn the_reader_refuses_what_the_wire_form_does_not_allow() {
 
 #[test]
 fn a_match_of_a_name_with_an_entity_hover_allocates_nothing_after_the_warm_up() {
-    let name: Text = serde_json::from_str(
-        r#"{"text":"named","hover_event":{"action":"show_entity","id":"minecraft:pig","uuid":[1,-2,3,-4]}}"#,
+    let name = parse_tag(
+        r#"{text:"named",hover_event:{action:"show_entity",id:"minecraft:pig",uuid:[I;1,-2,3,-4]}}"#,
     )
-    .expect("the name is a valid text");
-    let held = stack(DIAMOND_SWORD, 1).set(CustomName(name));
+    .expect("the name is valid SNBT");
+    let held = with_saved(
+        stack(DIAMOND_SWORD, 1),
+        DataComponentType::CustomName,
+        &name,
+    );
     let claimed = hashed(Some(&held));
     let mut scratch = HashScratch::default();
     let check =

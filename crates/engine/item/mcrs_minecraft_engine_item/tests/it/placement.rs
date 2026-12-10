@@ -10,6 +10,7 @@ use mcrs_minecraft_engine_slots::InSlot;
 use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_item_component::Kind;
+use mcrs_minecraft_item_component::RepairCost;
 use mcrs_minecraft_item_stack::ItemStack;
 
 use crate::fixture::LORED;
@@ -18,7 +19,6 @@ use crate::fixture::SWORD;
 use crate::fixture::TABLE;
 use crate::fixture::app;
 use crate::fixture::count;
-use crate::fixture::lore;
 use crate::fixture::spawn;
 use crate::fixture::value;
 
@@ -333,7 +333,7 @@ fn load_inventory_spawns_the_values_in_their_slots_and_replaces_the_old_stacks()
     let old = plain(world, 1);
     put_at(world, old, player, 1);
     let values = vec![
-        Some(ItemStack::new(LORED, count(5)).set(lore(&["new"]), &*TABLE)),
+        Some(ItemStack::new(LORED, count(5)).set(RepairCost(7), &*TABLE)),
         None,
         Some(ItemStack::new(SWORD, count(1))),
         Some(ItemStack::new(Kind(999), count(1))),

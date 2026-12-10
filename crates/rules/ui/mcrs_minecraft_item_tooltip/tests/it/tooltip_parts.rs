@@ -3,17 +3,12 @@ use std::num::NonZeroU8;
 use mcrs_minecraft_enchantment::EnchantmentLevel;
 use mcrs_minecraft_enchantment::Enchantments;
 use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
-use mcrs_minecraft_item_component::CustomName;
-use mcrs_minecraft_item_component::Lore;
 use mcrs_minecraft_item_component::MapId;
 use mcrs_minecraft_item_component::PatchEntry;
 use mcrs_minecraft_item_component::Profile;
-use mcrs_minecraft_item_component::TooltipDisplay;
 use mcrs_minecraft_item_component::UndecodedWireValue;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
-use mcrs_minecraft_item_shape::NameLookup;
-use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_item_stack::Damage;
 use mcrs_minecraft_item_stack::ItemStack;
@@ -27,7 +22,6 @@ use mcrs_minecraft_item_tooltip::TooltipDetail;
 use mcrs_minecraft_item_tooltip::TooltipInputs;
 use mcrs_minecraft_item_tooltip::TooltipView;
 use mcrs_minecraft_item_tooltip::append_tooltip_parts;
-use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_snbt::parse_compound;
 use mcrs_minecraft_text::Color;
@@ -111,16 +105,6 @@ fn sword_lines(damage: &str) -> Vec<Text> {
         base(damage, "attack_damage"),
         base("1.6", "attack_speed"),
     ]
-}
-
-fn component_type(path: &str) -> ComponentType {
-    let name = ResourceLocation::new("minecraft", path).expect("a component name");
-    ComponentType(
-        CORPUS
-            .names
-            .id(NameTable::DataComponentType, name)
-            .expect("the component type is registered"),
-    )
 }
 
 fn modified_stone(
@@ -215,12 +199,15 @@ fn iron_sword_name() -> Text {
     named(Color::WHITE, key("item.minecraft.iron_sword"))
 }
 
-fn lore() -> Lore {
-    Lore::new(vec![
-        Text::text("first"),
-        Text::text("second").color(Color::GOLD),
-    ])
-    .expect("two lines are within the limit")
+const LORE: &str = r#""minecraft:lore":["first",{text:"second",color:"gold"}]"#;
+
+fn stone_with(components: &str) -> ItemStack {
+    let saved = parse_compound(&format!(
+        r#"{{id:"minecraft:stone",count:1,components:{{{components}}}}}"#
+    ))
+    .expect("the test input is valid SNBT");
+    let template = read_saved(&saved, CORPUS.names).expect("the components are saved values");
+    ItemStack::normalize(template, &CORPUS.items)
 }
 
 fn plain_cases() -> Vec<Case> {
@@ -235,14 +222,14 @@ fn plain_cases() -> Vec<Case> {
     );
     advanced_stone.detail = TooltipDetail::Advanced;
     let mut hidden = case("hide_tooltip", "minecraft:stone", Vec::new());
-    let display = TooltipDisplay::new(true, []);
-    hidden.stack = hidden.stack.set(display.clone(), &CORPUS.items);
+    let display = r#""minecraft:tooltip_display":{hide_tooltip:1b}"#;
+    hidden.stack = stone_with(display);
     let mut creative = case(
         "hide_tooltip, creative",
         "minecraft:stone",
         vec![stone_name()],
     );
-    creative.stack = creative.stack.set(display, &CORPUS.items);
+    creative.stack = stone_with(display);
     creative.view = TooltipView::Creative;
     let mut disabled = case(
         "disabled item",
@@ -255,9 +242,7 @@ fn plain_cases() -> Vec<Case> {
         "minecraft:stone",
         vec![named(Color::WHITE, Text::text("Rock")).italic()],
     );
-    renamed.stack = renamed
-        .stack
-        .set(CustomName(Text::text("Rock")), &CORPUS.items);
+    renamed.stack = stone_with(r#""minecraft:custom_name":"Rock""#);
     let mut with_lore = case(
         "lore",
         "minecraft:stone",
@@ -273,12 +258,11 @@ fn plain_cases() -> Vec<Case> {
                 .add_child(Text::text("second").color(Color::GOLD)),
         ],
     );
-    with_lore.stack = with_lore.stack.set(lore(), &CORPUS.items);
+    with_lore.stack = stone_with(LORE);
     let mut hidden_lore = case("hidden lore", "minecraft:stone", vec![stone_name()]);
-    hidden_lore.stack = hidden_lore.stack.set(lore(), &CORPUS.items).set(
-        TooltipDisplay::new(false, [component_type("lore")]),
-        &CORPUS.items,
-    );
+    hidden_lore.stack = stone_with(&format!(
+        r#"{LORE},"minecraft:tooltip_display":{{hidden_components:["minecraft:lore"]}}"#
+    ));
     vec![
         case("stone", "minecraft:stone", vec![stone_name()]),
         advanced_stone,

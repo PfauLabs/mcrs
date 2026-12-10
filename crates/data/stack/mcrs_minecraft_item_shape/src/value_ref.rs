@@ -2,9 +2,11 @@ use alloc::vec::Vec;
 use core::ops::Range;
 
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
+use mcrs_minecraft_text::Text;
 use mcrs_minecraft_wire::Decode;
 use mcrs_minecraft_wire::ErrorKind;
 use mcrs_minecraft_wire::VarInt;
+use serde::Deserialize;
 
 use crate::shape::Equality;
 use crate::shape::Field;
@@ -251,6 +253,13 @@ impl Leaf<'_> {
             ) => {
                 min.map(Self::double_key) == other_min.map(Self::double_key)
                     && max.map(Self::double_key) == other_max.map(Self::double_key)
+            }
+            (Leaf::Text(left), Leaf::Text(right)) => {
+                left == right
+                    || matches!(
+                        (<Text>::deserialize(left), <Text>::deserialize(right)),
+                        (Ok(left), Ok(right)) if left == right
+                    )
             }
             (left, right) => left == right,
         }

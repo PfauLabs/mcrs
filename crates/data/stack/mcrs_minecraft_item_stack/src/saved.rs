@@ -26,7 +26,6 @@ use mcrs_minecraft_item_component::ContainerLoot;
 use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_item_component::CustomData;
 use mcrs_minecraft_item_component::CustomModelData;
-use mcrs_minecraft_item_component::CustomName;
 use mcrs_minecraft_item_component::DimensionPos;
 use mcrs_minecraft_item_component::DyeColor;
 use mcrs_minecraft_item_component::DyedColor;
@@ -42,7 +41,6 @@ use mcrs_minecraft_item_component::InlineInstrument;
 use mcrs_minecraft_item_component::Instrument;
 use mcrs_minecraft_item_component::InstrumentId;
 use mcrs_minecraft_item_component::ItemModel;
-use mcrs_minecraft_item_component::ItemName;
 use mcrs_minecraft_item_component::ItemTemplate;
 use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_component::LodestoneTracker;
@@ -52,13 +50,10 @@ use mcrs_minecraft_item_component::MapDecorations;
 use mcrs_minecraft_item_component::MapId;
 use mcrs_minecraft_item_component::MobEffectId;
 use mcrs_minecraft_item_component::OminousBottleAmplifier;
-use mcrs_minecraft_item_component::PaintingVariant;
-use mcrs_minecraft_item_component::PaintingVariantId;
 use mcrs_minecraft_item_component::PatchEntry;
 use mcrs_minecraft_item_component::PotionContents;
 use mcrs_minecraft_item_component::PotionId;
 use mcrs_minecraft_item_component::Profile;
-use mcrs_minecraft_item_component::Rarity;
 use mcrs_minecraft_item_component::RegistryValue;
 use mcrs_minecraft_item_component::RepairCost;
 use mcrs_minecraft_item_component::SoundEventId;
@@ -67,7 +62,6 @@ use mcrs_minecraft_item_component::StewEffect;
 use mcrs_minecraft_item_component::SuspiciousStewEffects;
 use mcrs_minecraft_item_component::Tool;
 use mcrs_minecraft_item_component::ToolRule;
-use mcrs_minecraft_item_component::TooltipDisplay;
 use mcrs_minecraft_item_component::Trim;
 use mcrs_minecraft_item_component::TrimMaterialId;
 use mcrs_minecraft_item_component::TrimPatternId;
@@ -104,7 +98,6 @@ use crate::saved_key::KeyKind;
 use crate::saved_key::REMOVAL_MARKER;
 use crate::saved_key::SavedKey;
 use crate::saved_sink::TAG_MARKER;
-use crate::saved_text::read_lore;
 use crate::saved_text::read_text;
 use crate::tag_number::TagNumber;
 use crate::tag_sink::TagSink;
@@ -410,21 +403,9 @@ fn read_flat_value<L: NameLookup>(
         BuiltinKey::ItemModel => {
             Builtin::ItemModel(ItemModel::new(reader.identifier(tag)?.to_buf()))
         }
-        BuiltinKey::Rarity => {
-            let rarity =
-                named(&Rarity::ALL, Rarity::name, reader.string(tag)?).ok_or(reader.bad())?;
-            Builtin::Rarity(rarity)
-        }
-        BuiltinKey::PaintingVariant => Builtin::PaintingVariant(PaintingVariant(
-            PaintingVariantId(reader.entry(NameTable::PaintingVariant, reader.identifier(tag)?)?),
-        )),
-        BuiltinKey::TooltipDisplay => Builtin::TooltipDisplay(reader.tooltip_display(tag)?),
         BuiltinKey::Food => Builtin::Food(reader.food(tag)?),
         BuiltinKey::Tool => Builtin::Tool(reader.tool(tag)?),
         BuiltinKey::AttackRange => Builtin::AttackRange(reader.attack_range(tag)?),
-        BuiltinKey::CustomName => Builtin::CustomName(CustomName(read_text(tag, component)?)),
-        BuiltinKey::ItemName => Builtin::ItemName(ItemName(read_text(tag, component)?)),
-        BuiltinKey::Lore => Builtin::Lore(read_lore(tag)?),
         BuiltinKey::DyedColor => Builtin::DyedColor(DyedColor(reader.color(tag)?)),
         BuiltinKey::CustomModelData => Builtin::CustomModelData(reader.custom_model_data(tag)?),
         BuiltinKey::EnchantmentGlintOverride => {
@@ -591,24 +572,6 @@ impl<L: NameLookup> Reader<'_, L> {
                 component: self.component,
                 table,
             })
-    }
-
-    fn tooltip_display(&self, tag: &NbtTag) -> Result<TooltipDisplay, SavedError> {
-        let map = self.map(tag)?;
-        let mut hidden: Vec<ComponentType> = Vec::new();
-        if let Some(list) = map.get("hidden_components") {
-            for element in self.list(list)? {
-                let name = self.identifier(element)?;
-                hidden.push(ComponentType(
-                    self.entry(NameTable::DataComponentType, name)?,
-                ));
-            }
-        }
-        let hide_tooltip = match map.get("hide_tooltip") {
-            Some(tag) => self.boolean(tag)?,
-            None => false,
-        };
-        Ok(TooltipDisplay::new(hide_tooltip, hidden))
     }
 
     fn food(&self, tag: &NbtTag) -> Result<Food, SavedError> {

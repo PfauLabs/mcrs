@@ -22,7 +22,9 @@ use mcrs_minecraft_item_stack::HashedStack;
 use mcrs_minecraft_item_stack::WireStackWithLength;
 use mcrs_minecraft_item_stack::hash_stack;
 use mcrs_minecraft_item_stack::matches_hashed;
+use mcrs_minecraft_item_stack::read_saved_bytes;
 use mcrs_minecraft_menu_key::menu_keys::MenuType;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt::{NbtBudget, NbtQuotaExceeded};
 use mcrs_minecraft_protocol::{Bounded, Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::*;
@@ -105,11 +107,19 @@ fn one(fixture: &Fixture, path: &str) -> ItemTemplate {
     ItemTemplate::new(Kind(item(fixture, path).number()), count)
 }
 
-fn sword_stack(fixture: &Fixture) -> ItemTemplate {
-    let mut template = one(fixture, "diamond_sword").set(
-        mcrs_minecraft_item_component::CustomName(mcrs_minecraft_text::Text::text("named")),
-    );
+fn sword_stack(fixture: &Fixture, names: &RegistryNames<'_>) -> ItemTemplate {
+    let mut template = one(fixture, "diamond_sword");
+    let mut name = Vec::new();
+    read_saved_bytes(
+        ComponentType(DataComponentType::CustomName.id().number()),
+        &NbtTag::String("named".into()),
+        names,
+        &mut name,
+    )
+    .expect("a string is a saved text")
+    .expect("the custom name has a saved seed");
     for (component, bytes) in [
+        (DataComponentType::CustomName, name),
         (DataComponentType::Damage, vec![7]),
         (DataComponentType::Unbreakable, Vec::new()),
     ] {
@@ -247,7 +257,7 @@ fn serverbound_container_packets_are_the_games_bytes() {
     let (packet, bytes) = decode::<ServerboundSetCreativeModeSlot>(f, "set_creative_mode_slot");
     assert_eq!(encoded(&packet), bytes);
     assert_eq!(packet.slot, 36);
-    assert_eq!(packet.item.read(&names), Ok(Some(sword_stack(f))));
+    assert_eq!(packet.item.read(&names), Ok(Some(sword_stack(f, &names))));
     check(
         f,
         "set_creative_mode_slot_empty",
@@ -451,7 +461,7 @@ fn container_click_carries_hashed_slots() {
     let items = test_item_table();
     let names = RegistryNames::new(test_registries(), &items);
     let mut scratch = HashScratch::default();
-    let sword = sword_stack(f);
+    let sword = sword_stack(f, &names);
     assert_eq!(
         matches_hashed(Some(changed), Some(&sword), &names, &mut scratch),
         Ok(true)

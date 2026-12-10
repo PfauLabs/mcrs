@@ -190,6 +190,16 @@ fn rows() -> Vec<Row> {
         ),
         row("minecraft:lore", r#"["a"]"#, Is(Accepted)),
         row(
+            "minecraft:lore",
+            &format!("[{}]", vec![r#""a""#; 256].join(",")),
+            Is(Accepted),
+        ),
+        row(
+            "minecraft:lore",
+            &format!("[{}]", vec![r#""a""#; 257].join(",")),
+            Is(Refused),
+        ),
+        row(
             "minecraft:container",
             &format!("[{}]", stone(0)),
             Is(Accepted),
@@ -213,7 +223,7 @@ fn rows() -> Vec<Row> {
         row(
             "minecraft:tooltip_display",
             r#"{"hidden_components":["minecraft:lore","minecraft:lore"]}"#,
-            AsTyped,
+            Is(Accepted),
         ),
         row(
             "minecraft:container",

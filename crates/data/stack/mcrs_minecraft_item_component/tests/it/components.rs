@@ -6,16 +6,12 @@ use mcrs_minecraft_item_component::BlockSet;
 use mcrs_minecraft_item_component::BlockTagId;
 use mcrs_minecraft_item_component::Food;
 use mcrs_minecraft_item_component::ItemModel;
-use mcrs_minecraft_item_component::Lore;
 use mcrs_minecraft_item_component::RepairCost;
 use mcrs_minecraft_item_component::Tool;
 use mcrs_minecraft_item_component::ToolRule;
-use mcrs_minecraft_item_component::TooltipDisplay;
-use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_sound::{SoundEventValue, SoundRange};
-use mcrs_minecraft_text::Text;
 
 const QUIET_NAN: u32 = 0x7fc0_0000;
 const NEGATIVE_NAN_WITH_PAYLOAD: u32 = 0xffc0_1234;
@@ -91,41 +87,18 @@ fn a_nan_keeps_its_stored_bits() {
 }
 
 #[test]
-fn tooltip_display_compares_its_hidden_components_as_a_set() {
-    let hidden =
-        |types: &[u16]| TooltipDisplay::new(false, types.iter().copied().map(ComponentType));
-    assert_eq!(
-        hidden(&[11, 13, 3, 13, 11]).hidden_components(),
-        [ComponentType(11), ComponentType(13), ComponentType(3)]
-    );
-    assert_eq!(hidden(&[13, 3, 11]), hidden(&[11, 13, 3, 13]));
-    assert_eq!(
-        hash_of(&hidden(&[13, 3, 11])),
-        hash_of(&hidden(&[11, 13, 3, 13]))
-    );
-    assert_ne!(hidden(&[13, 3]), hidden(&[13, 3, 11]));
-
-    let hides_all = TooltipDisplay::new(true, [ComponentType(13)]);
-    assert_ne!(hides_all, hidden(&[13]));
-}
-
-#[test]
 fn constructors_accept_only_the_ranges_of_the_saved_form() {
     let rule = |speed: f32| {
         ToolRule::new(BlockSet::Tag(BlockTagId(0)))
             .with_speed(speed)
             .is_some()
     };
-    let lore = |lines: usize| Lore::new(vec![Text::default(); lines]).is_some();
-    let cases: [(&str, bool, bool); 17] = [
+    let cases: [(&str, bool, bool); 14] = [
         ("repair cost -1", RepairCost::new(-1).is_some(), false),
         ("repair cost 0", RepairCost::new(0).is_some(), true),
         ("repair cost max", RepairCost::new(i32::MAX).is_some(), true),
         ("nutrition -1", Food::new(-1, 0.0).is_some(), false),
         ("nutrition 0", Food::new(0, f32::NAN).is_some(), true),
-        ("lore of 0 lines", lore(0), true),
-        ("lore of 256 lines", lore(256), true),
-        ("lore of 257 lines", lore(257), false),
         ("speed 0", rule(0.0), false),
         ("speed -0", rule(-0.0), false),
         ("speed -1", rule(-1.0), false),

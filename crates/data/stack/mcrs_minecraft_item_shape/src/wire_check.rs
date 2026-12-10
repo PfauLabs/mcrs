@@ -132,7 +132,7 @@ impl<'t> WireCheck<'t> {
                     Err(self.bad())
                 }
             }
-            Shape::Text | Shape::SavedNbt(_) => self.nbt(input, 0),
+            Shape::Text | Shape::SavedNbt(_) => self.nbt(input, level.saturating_sub(1)),
             Shape::Nbt(_) => self.nbt(input, level.saturating_sub(1)),
             Shape::TypedNbt(_) => {
                 self.count(input)?;

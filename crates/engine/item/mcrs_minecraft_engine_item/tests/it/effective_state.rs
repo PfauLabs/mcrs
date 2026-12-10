@@ -2,8 +2,8 @@ use bevy_ecs::change_detection::DetectChanges;
 use bevy_ecs::system::SystemState;
 use mcrs_minecraft_engine_item::StackCommandsExt;
 use mcrs_minecraft_engine_item::Stacks;
+use mcrs_minecraft_item_component::MapId;
 use mcrs_minecraft_item_component::Patch;
-use mcrs_minecraft_item_component::Rarity;
 use mcrs_minecraft_item_component::RepairCost;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::StackView;
@@ -21,19 +21,19 @@ fn the_view_follows_the_prototype_and_the_patch() {
     let cases = [
         (
             ItemStack::new(SWORD, count(1)),
-            Some(Rarity::Uncommon),
+            Some(MapId(1)),
             Some(RepairCost(3)),
         ),
         (
             ItemStack::new(SWORD, count(1))
-                .set(Rarity::Epic, &*TABLE)
+                .set(MapId(5), &*TABLE)
                 .set(RepairCost(5), &*TABLE),
-            Some(Rarity::Epic),
+            Some(MapId(5)),
             Some(RepairCost(5)),
         ),
         (
             ItemStack::new(SWORD, count(1))
-                .unset::<Rarity>(&*TABLE)
+                .unset::<MapId>(&*TABLE)
                 .unset::<RepairCost>(&*TABLE),
             None,
             None,
@@ -48,7 +48,7 @@ fn the_view_follows_the_prototype_and_the_patch() {
         let stacks = state.get_mut(world).unwrap();
         let view = stacks.view(entity).unwrap();
 
-        assert_eq!(view.get::<Rarity>(), rarity.as_ref(), "{stack:?}");
+        assert_eq!(view.get::<MapId>(), rarity.as_ref(), "{stack:?}");
         assert_eq!(view.get::<RepairCost>(), repair_cost.as_ref(), "{stack:?}");
     }
 }
@@ -58,13 +58,13 @@ fn reset_gives_back_the_prototype_components() {
     let mut app = app();
     let world = app.world_mut();
     let patched = ItemStack::new(SWORD, count(1))
-        .unset::<Rarity>(&*TABLE)
+        .unset::<MapId>(&*TABLE)
         .set(RepairCost(5), &*TABLE);
     let entity = spawn(world, patched);
     world
         .commands()
         .entity(entity)
-        .reset::<Rarity>()
+        .reset::<MapId>()
         .reset::<RepairCost>();
     world.flush();
 

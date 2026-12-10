@@ -5,18 +5,15 @@ use mcrs_minecraft_item_component::BlockId;
 use mcrs_minecraft_item_component::BlockSet;
 use mcrs_minecraft_item_component::BlockTagId;
 use mcrs_minecraft_item_component::BuiltinKey;
-use mcrs_minecraft_item_component::CustomName;
 use mcrs_minecraft_item_component::DimensionPos;
 use mcrs_minecraft_item_component::Food;
 use mcrs_minecraft_item_component::ItemModel;
 use mcrs_minecraft_item_component::ItemTemplate;
 use mcrs_minecraft_item_component::LodestoneTracker;
 use mcrs_minecraft_item_component::PatchEntry;
-use mcrs_minecraft_item_component::Rarity;
 use mcrs_minecraft_item_component::RepairCost;
 use mcrs_minecraft_item_component::Tool;
 use mcrs_minecraft_item_component::ToolRule;
-use mcrs_minecraft_item_component::TooltipDisplay;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_shape::NameTable;
@@ -41,7 +38,6 @@ use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_snbt::parse_compound;
 use mcrs_minecraft_snbt::parse_tag;
 use mcrs_minecraft_snbt::write_compound;
-use mcrs_minecraft_text::Text;
 use mcrs_voxel::BlockPos;
 use serde::Deserialize;
 
@@ -67,8 +63,6 @@ const MODIFIERS: &str = r#"[
 const STONE_BLOCK: u16 = 0;
 const DIRT_BLOCK: u16 = 1;
 const MINEABLE_PICKAXE: u16 = 0;
-const MAX_STACK_SIZE_TYPE: u16 = 0;
-const DAMAGE_TYPE: u16 = 1;
 
 fn saved(snbt: &str) -> NbtCompound {
     parse_compound(snbt).expect("the test input is valid SNBT")
@@ -126,13 +120,6 @@ fn a_saved_stack_with_each_decoded_type_reads_to_its_value_and_writes_back() {
         }}"##,
     );
 
-    let tooltip = TooltipDisplay::new(
-        true,
-        [
-            ComponentType(DAMAGE_TYPE),
-            ComponentType(MAX_STACK_SIZE_TYPE),
-        ],
-    );
     let mut tag_rule = ToolRule::new(BlockSet::Tag(BlockTagId(MINEABLE_PICKAXE)))
         .with_speed(8.0)
         .expect("8 is a valid speed");
@@ -159,15 +146,26 @@ fn a_saved_stack_with_each_decoded_type_reads_to_its_value_and_writes_back() {
         ),
         7,
     ))
-    .set(ItemModel::new(model))
-    .set(Rarity::Epic);
+    .set(ItemModel::new(model));
+    let expected = with_saved_named(
+        expected,
+        DataComponentType::Rarity,
+        &NbtTag::String("epic".into()),
+        &Names,
+    );
     let expected = with_saved_named(
         with_enchantments(expected, &[(SHARPNESS, 5), (UNBREAKING, 255)]),
         DataComponentType::AttributeModifiers,
         &parse_tag(MODIFIERS).expect("the test input is valid SNBT"),
         &Names,
+    );
+    let expected = with_saved_named(
+        expected,
+        DataComponentType::TooltipDisplay,
+        &parse_tag(r#"{hide_tooltip:1b,hidden_components:["minecraft:damage","minecraft:max_stack_size"]}"#)
+            .expect("the test input is valid SNBT"),
+        &Names,
     )
-    .set(tooltip)
     .set(RepairCost(3))
     .set(Food {
         nutrition: 4,
@@ -310,7 +308,10 @@ fn the_patch_keeps_one_order_whatever_the_order_of_the_saved_keys() {
         .collect();
     assert_eq!(
         undecoded,
-        [ComponentType(DataComponentType::EntityData.id().number())]
+        [
+            ComponentType(DataComponentType::CustomName.id().number()),
+            ComponentType(DataComponentType::EntityData.id().number()),
+        ]
     );
 
     let written = write_saved(&stack, &Names).expect("each entry has a saved form");
@@ -325,9 +326,9 @@ fn the_patch_keeps_one_order_whatever_the_order_of_the_saved_keys() {
     assert_eq!(
         keys,
         [
-            "minecraft:custom_name",
             "minecraft:repair_cost",
             "!minecraft:damage",
+            "minecraft:custom_name",
             "minecraft:entity_data",
             "!minecraft:block_entity_data",
         ]
@@ -407,7 +408,7 @@ fn the_reader_names_the_rule_that_a_saved_stack_breaks() {
         ),
         (
             r#""minecraft:rarity":"legendary""#,
-            SavedError::BadValue(BuiltinKey::Rarity),
+            SavedError::BadShapedValue(component(DataComponentType::Rarity)),
         ),
         (
             r#""minecraft:item_model":"Not An Id""#,
@@ -419,7 +420,7 @@ fn the_reader_names_the_rule_that_a_saved_stack_breaks() {
         ),
         (
             r#""minecraft:tooltip_display":{hide_tooltip:"true"}"#,
-            SavedError::BadValue(BuiltinKey::TooltipDisplay),
+            SavedError::BadShapedValue(component(DataComponentType::TooltipDisplay)),
         ),
         (
             r#""minecraft:attribute_modifiers":[{type:"attack_damage",id:"base",amount:1.0d,operation:"add_value",display:{type:"override"}}]"#,
@@ -455,7 +456,7 @@ fn the_reader_names_the_rule_that_a_saved_stack_breaks() {
         ),
         (
             r#""minecraft:tooltip_display":{hidden_components:["minecraft:no_such_type"]}"#,
-            unknown(BuiltinKey::TooltipDisplay, NameTable::DataComponentType),
+            SavedError::BadShapedValue(component(DataComponentType::TooltipDisplay)),
         ),
     ];
     for (components, expected) in patches {
@@ -649,15 +650,18 @@ fn a_stack_that_the_game_saved_reads_to_its_value_and_writes_back() {
 
     let read = read_saved(&nbt, &Names).expect("the game wrote a valid stack");
 
-    let decoded = with_unbreakable(with_damage(
-        with_saved(
-            stack(DIAMOND_SWORD, 3),
-            DataComponentType::MaxStackSize,
-            &NbtTag::Int(16),
-        ),
-        7,
-    ))
-    .set(CustomName(Text::text("named")))
+    let decoded = with_saved(
+        with_unbreakable(with_damage(
+            with_saved(
+                stack(DIAMOND_SWORD, 3),
+                DataComponentType::MaxStackSize,
+                &NbtTag::Int(16),
+            ),
+            7,
+        )),
+        DataComponentType::CustomName,
+        &NbtTag::String("named".into()),
+    )
     .unset::<RepairCost>();
     assert_eq!(read, decoded);
 
@@ -684,8 +688,7 @@ struct PlainError {
     error: String,
 }
 
-const PLAIN_KINDS: [(&str, BuiltinKey); 16] = [
-    ("rarity", BuiltinKey::Rarity),
+const PLAIN_KINDS: [(&str, BuiltinKey); 15] = [
     ("repair_cost", BuiltinKey::RepairCost),
     ("map_id", BuiltinKey::MapId),
     ("map_decorations", BuiltinKey::MapDecorations),
@@ -787,9 +790,7 @@ fn the_components_that_the_game_saved_decode_and_write_the_same_bytes() {
         let input = parse_tag(&error.input).expect("the rejected input is valid SNBT");
         let message = error.error.as_str();
         let expected = match component {
-            BuiltinKey::Rarity | BuiltinKey::MapDecorations | BuiltinKey::Profile => {
-                SavedError::BadValue(component)
-            }
+            BuiltinKey::MapDecorations | BuiltinKey::Profile => SavedError::BadValue(component),
             BuiltinKey::RepairCost | BuiltinKey::MapId => SavedError::OutOfRange(component),
             _ if message.contains("Failed to get element")
                 || message.contains("Unknown registry key") =>

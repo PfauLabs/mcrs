@@ -29,11 +29,11 @@ use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_game_mode::PlayerGameMode;
 use mcrs_minecraft_item::ItemStackValue;
 use mcrs_minecraft_item_component::Count;
-use mcrs_minecraft_item_component::CustomName;
 use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_entity::ItemEntity;
 use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_item_stack::ItemStack;
+use mcrs_minecraft_item_stack::read_saved;
 use mcrs_minecraft_item_stack_fixtures::report_names;
 use mcrs_minecraft_item_table::DefinitionFile;
 use mcrs_minecraft_item_table::ItemTable;
@@ -47,7 +47,7 @@ use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_resource_id::Id;
-use mcrs_minecraft_text::Text;
+use mcrs_minecraft_snbt::parse_compound;
 use mcrs_minecraft_vanilla_inventory::VanillaInventoryPlugin;
 use mcrs_minecraft_vanilla_inventory_persistence::InventoryPersistencePlugin;
 
@@ -179,13 +179,22 @@ pub fn stacks(world: &World, holder: Entity) -> Vec<(usize, Kind, u8)> {
         .collect()
 }
 
+pub fn named_stone() -> ItemStack {
+    let saved = parse_compound(
+        r#"{id:"minecraft:stone",count:3,components:{"minecraft:custom_name":"Rock"}}"#,
+    )
+    .expect("the test input is valid SNBT");
+    let names = report_names().expect("the report names load");
+    let template = read_saved(&saved, names).expect("the named stone reads");
+    ItemStack::normalize(template, &*TABLE)
+}
+
 pub fn patched_stone() -> ItemStack {
     let levels = [EnchantmentLevel {
         enchantment: Id::checked(0, 1).expect("an id"),
         level: NonZeroU8::new(2).expect("a level above 0"),
     }];
-    ItemStack::new(STONE, Count::new(3).expect("a count above 0"))
-        .set(CustomName(Text::text("Rock")), &*TABLE)
+    named_stone()
         .set_typed(
             Enchantments::new(&levels).expect("one enchantment"),
             &NoNames,

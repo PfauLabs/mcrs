@@ -9,7 +9,6 @@ use mcrs_minecraft_item_component::ChargedProjectiles;
 use mcrs_minecraft_item_component::Container;
 use mcrs_minecraft_item_component::CustomData;
 use mcrs_minecraft_item_component::CustomModelData;
-use mcrs_minecraft_item_component::CustomName;
 use mcrs_minecraft_item_component::DyeColor;
 use mcrs_minecraft_item_component::DyedColor;
 use mcrs_minecraft_item_component::EnchantmentGlintOverride;
@@ -19,14 +18,11 @@ use mcrs_minecraft_item_component::Fireworks;
 use mcrs_minecraft_item_component::InlineInstrument;
 use mcrs_minecraft_item_component::Instrument;
 use mcrs_minecraft_item_component::InstrumentId;
-use mcrs_minecraft_item_component::ItemName;
 use mcrs_minecraft_item_component::ItemTemplate;
-use mcrs_minecraft_item_component::Lore;
 use mcrs_minecraft_item_component::MapId;
 use mcrs_minecraft_item_component::OminousBottleAmplifier;
 use mcrs_minecraft_item_component::PatchEntry;
 use mcrs_minecraft_item_component::PotionContents;
-use mcrs_minecraft_item_component::Rarity;
 use mcrs_minecraft_item_component::RegistryValue;
 use mcrs_minecraft_item_component::RepairCost;
 use mcrs_minecraft_item_component::SoundEventRef;
@@ -171,14 +167,6 @@ pub(crate) fn write_value<L: NameLookup>(
             put_var_int(output, *number);
         }
         Builtin::ItemModel(model) => writer.identifier(model.get(), output)?,
-        Builtin::Rarity(rarity) => writer.list_id(&Rarity::ALL, *rarity, output)?,
-        Builtin::TooltipDisplay(display) => {
-            put_boolean(output, display.hide_tooltip);
-            put_length(output, display.hidden_components().len())?;
-            for component_type in display.hidden_components() {
-                put_var_int(output, i32::from(component_type.0));
-            }
-        }
         Builtin::Food(food) => {
             put_var_int(output, food.nutrition);
             output.extend_from_slice(&food.saturation.to_be_bytes());
@@ -200,18 +188,6 @@ pub(crate) fn write_value<L: NameLookup>(
         Builtin::Profile(profile) => profile
             .encode(&mut *output)
             .map_err(|_| WireError::BadValue(writer.component))?,
-        Builtin::CustomName(CustomName(text)) | Builtin::ItemName(ItemName(text)) => {
-            write_text(text, writer.component, output)?;
-        }
-        Builtin::Lore(lore) => {
-            if lore.lines.len() > Lore::MAX_LINES {
-                return Err(WireError::OutOfRange(writer.component));
-            }
-            put_length(output, lore.lines.len())?;
-            for line in lore.lines.iter() {
-                write_text(line, writer.component, output)?;
-            }
-        }
         Builtin::DyedColor(DyedColor(color)) => output.extend_from_slice(&color.0.to_be_bytes()),
         Builtin::CustomModelData(data) => writer.custom_model_data(data, output)?,
         Builtin::EnchantmentGlintOverride(EnchantmentGlintOverride(value)) => {
@@ -248,7 +224,6 @@ pub(crate) fn write_value<L: NameLookup>(
         Builtin::OminousBottleAmplifier(OminousBottleAmplifier(amplifier)) => {
             put_var_int(output, *amplifier);
         }
-        Builtin::PaintingVariant(variant) => write_registry_reference(output, variant.0.0),
         Builtin::Instrument(Instrument(instrument)) => writer.instrument(instrument, output)?,
         Builtin::ChargedProjectiles(value) => writer.charged_projectiles(value, output)?,
         Builtin::BundleContents(value) => writer.list(&value.0, output, Writer::list_template)?,

@@ -12,8 +12,8 @@ use mcrs_minecraft_engine_item::StackCommandsExt;
 use mcrs_minecraft_engine_item::Stacks;
 use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_item_component::Kind;
-use mcrs_minecraft_item_component::Lore;
 use mcrs_minecraft_item_component::Patch;
+use mcrs_minecraft_item_component::RepairCost;
 use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_item_stack::Damage;
 use mcrs_minecraft_item_stack::ItemStack;
@@ -28,7 +28,6 @@ use crate::fixture::SWORD;
 use crate::fixture::TABLE;
 use crate::fixture::app;
 use crate::fixture::count;
-use crate::fixture::lore;
 use crate::fixture::spawn;
 use crate::fixture::value;
 
@@ -66,14 +65,11 @@ fn wear(
 
 fn sign(mut commands: Commands, stacks: Stacks, held: Query<Entity, With<Held>>) {
     for stack in &held {
-        let mut lines = stacks
+        let signs = stacks
             .view(stack)
-            .and_then(|view| view.get::<Lore>().map(|lore| lore.lines.to_vec()))
+            .and_then(|view| view.get::<RepairCost>().map(|cost| cost.0))
             .unwrap_or_default();
-        lines.push("signed".into());
-        commands.entity(stack).set(Lore {
-            lines: lines.into(),
-        });
+        commands.entity(stack).set(RepairCost(signs + 1));
     }
 }
 
@@ -117,7 +113,7 @@ fn consume_lowers_the_count_and_despawns_at_zero() {
 }
 
 #[test]
-fn sign_appends_to_the_lore_or_sets_one() {
+fn sign_raises_the_repair_cost_or_sets_one() {
     let mut app = app();
     app.add_systems(Update, sign);
     let lored = spawn(app.world_mut(), ItemStack::new(LORED, count(1)));
@@ -129,10 +125,10 @@ fn sign_appends_to_the_lore_or_sets_one() {
 
     let world = app.world_mut();
     assert!(value(world, lored).is_some_and(|stack| {
-        stack.exact(&ItemStack::new(LORED, count(1)).set(lore(&["old", "signed"]), &*TABLE))
+        stack.exact(&ItemStack::new(LORED, count(1)).set(RepairCost(2), &*TABLE))
     }));
     assert!(value(world, plain).is_some_and(|stack| {
-        stack.exact(&ItemStack::new(PLAIN, count(1)).set(lore(&["signed"]), &*TABLE))
+        stack.exact(&ItemStack::new(PLAIN, count(1)).set(RepairCost(1), &*TABLE))
     }));
 }
 
