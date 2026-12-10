@@ -19,7 +19,7 @@ use mcrs_minecraft_protocol::packets::login::serverbound::{
     ServerboundCustomQueryAnswer, ServerboundHello, ServerboundLoginAcknowledged,
 };
 use mcrs_minecraft_protocol::{CompressionThreshold, WritePacket, uuid};
-use mcrs_minecraft_session::{DEFAULT_HAS_JOINED_URL, DEFAULT_JOIN_URL};
+use mcrs_minecraft_session::{DEFAULT_HAS_JOINED_URL, DEFAULT_JOIN_URL, SessionCall};
 use mcrs_minecraft_text::Text;
 use std::collections::HashMap;
 use std::fmt;
@@ -133,7 +133,10 @@ impl bevy_app::Plugin for LoginPlugin {
         app.init_resource::<JoinBuckets>();
         if self.settings.online_mode {
             app.insert_resource(OnlineKeys::generate());
-            app.insert_resource(HasJoinedLink::new(self.settings.max_session_calls));
+            app.insert_resource(HasJoinedLink::new(
+                self.settings.max_session_calls,
+                SessionCall::new(),
+            ));
         }
         app.add_systems(
             bevy_app::First,

@@ -19,7 +19,7 @@ use mcrs_minecraft_protocol::packets::login_26_3;
 use mcrs_minecraft_protocol::profile::GameProfile;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Bounded, PROTOCOL_26_3, Packet};
-use mcrs_minecraft_session::{DEFAULT_JOIN_URL, JoinFailure, JoinRequest};
+use mcrs_minecraft_session::{DEFAULT_JOIN_URL, JoinFailure, JoinRequest, SessionCall};
 use std::borrow::Cow;
 use std::net::SocketAddr;
 use std::sync::Mutex;
@@ -36,7 +36,7 @@ struct Recorded {
 
 static RECORDED: Mutex<Vec<Recorded>> = Mutex::new(Vec::new());
 
-fn record_join(request: &JoinRequest<'_>) -> Result<(), JoinFailure> {
+fn record_join(_session: &SessionCall, request: &JoinRequest<'_>) -> Result<(), JoinFailure> {
     RECORDED.lock().unwrap().push(Recorded {
         server_hash: request.server_hash.to_owned(),
         access_token: request.access_token.to_owned(),
@@ -45,7 +45,7 @@ fn record_join(request: &JoinRequest<'_>) -> Result<(), JoinFailure> {
     Ok(())
 }
 
-fn refuse_join(_request: &JoinRequest<'_>) -> Result<(), JoinFailure> {
+fn refuse_join(_session: &SessionCall, _request: &JoinRequest<'_>) -> Result<(), JoinFailure> {
     Err(JoinFailure::UserBanned)
 }
 

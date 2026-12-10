@@ -5,7 +5,7 @@ use std::thread;
 use bevy_ecs::entity::Entity;
 use mcrs_engine_link::{InFlight, Stage, Step, TaskOutcome};
 use mcrs_minecraft_core::VERSION;
-use mcrs_minecraft_session::{HasJoinedClass, HasJoinedRequest};
+use mcrs_minecraft_session::{HasJoinedClass, HasJoinedRequest, SessionCall};
 
 use crate::online_login::HasJoinedCall;
 
@@ -30,15 +30,17 @@ pub(crate) struct HasJoinedAnswer {
 
 pub(crate) struct HasJoinedStage {
     limit: usize,
+    session: SessionCall,
     waiting: VecDeque<HasJoinedJob>,
     running: InFlight<Entity, ()>,
     done: Vec<HasJoinedAnswer>,
 }
 
 impl HasJoinedStage {
-    pub(crate) fn new(limit: usize) -> Self {
+    pub(crate) fn new(limit: usize, session: SessionCall) -> Self {
         Self {
             limit,
+            session,
             waiting: VecDeque::new(),
             running: InFlight::default(),
             done: Vec::new(),
@@ -85,16 +87,20 @@ impl Stage for HasJoinedStage {
             let end = step.begin_task();
             let id = end.id();
             let connection = job.connection;
+            let session = self.session.clone();
             let spawned = thread::Builder::new()
                 .name(Self::NAME.to_owned())
                 .spawn(move || {
-                    let class = (job.call)(&HasJoinedRequest {
-                        url: &job.url,
-                        client_version: VERSION.id,
-                        username: &job.name,
-                        server_hash: &job.server_hash,
-                        client_ip: job.client_ip,
-                    });
+                    let class = (job.call)(
+                        &session,
+                        &HasJoinedRequest {
+                            url: &job.url,
+                            client_version: VERSION.id,
+                            username: &job.name,
+                            server_hash: &job.server_hash,
+                            client_ip: job.client_ip,
+                        },
+                    );
                     end.finish(class);
                 });
             if let Err(error) = spawned {

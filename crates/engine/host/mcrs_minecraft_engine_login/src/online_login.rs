@@ -39,10 +39,13 @@ use crate::login::{
 };
 use crate::session_state::disconnect;
 
-pub type HasJoinedCall = fn(&HasJoinedRequest<'_>) -> HasJoinedClass;
+pub type HasJoinedCall = fn(&SessionCall, &HasJoinedRequest<'_>) -> HasJoinedClass;
 
-pub(crate) fn session_has_joined_call(request: &HasJoinedRequest<'_>) -> HasJoinedClass {
-    SessionCall::shared().has_joined(request)
+pub(crate) fn session_has_joined_call(
+    session: &SessionCall,
+    request: &HasJoinedRequest<'_>,
+) -> HasJoinedClass {
+    session.has_joined(request)
 }
 
 #[derive(Debug)]
@@ -80,8 +83,11 @@ impl OnlineKeys {
 pub(crate) struct HasJoinedLink(Link<HasJoinedStage>);
 
 impl HasJoinedLink {
-    pub(crate) fn new(limit: usize) -> Self {
-        Self(Link::new(HasJoinedStage::new(limit), Placement::Thread))
+    pub(crate) fn new(limit: usize, session: SessionCall) -> Self {
+        Self(Link::new(
+            HasJoinedStage::new(limit, session),
+            Placement::Thread,
+        ))
     }
 }
 
@@ -484,7 +490,7 @@ mod tests {
         })
     }
 
-    fn slow_verified(_request: &HasJoinedRequest<'_>) -> HasJoinedClass {
+    fn slow_verified(_session: &SessionCall, _request: &HasJoinedRequest<'_>) -> HasJoinedClass {
         let now = RUNNING.fetch_add(1, Ordering::SeqCst) + 1;
         HIGHEST.fetch_max(now, Ordering::SeqCst);
         thread::sleep(Duration::from_millis(40));
@@ -492,12 +498,12 @@ mod tests {
         verified()
     }
 
-    fn slow_unrecorded(_request: &HasJoinedRequest<'_>) -> HasJoinedClass {
+    fn slow_unrecorded(_session: &SessionCall, _request: &HasJoinedRequest<'_>) -> HasJoinedClass {
         thread::sleep(Duration::from_millis(40));
         verified()
     }
 
-    fn instant_verified(_request: &HasJoinedRequest<'_>) -> HasJoinedClass {
+    fn instant_verified(_session: &SessionCall, _request: &HasJoinedRequest<'_>) -> HasJoinedClass {
         verified()
     }
 
@@ -524,7 +530,7 @@ mod tests {
 
     #[test]
     fn running_calls_never_exceed_the_cap() {
-        let mut link = HasJoinedLink::new(2);
+        let mut link = HasJoinedLink::new(2, SessionCall::new());
         for index in 0..6 {
             link.0.send(HasJoinedInput::Start(job(
                 Entity::from_raw_u32(index).unwrap(),
@@ -537,7 +543,7 @@ mod tests {
 
     #[test]
     fn a_cancelled_waiting_job_never_starts() {
-        let mut link = HasJoinedLink::new(1);
+        let mut link = HasJoinedLink::new(1, SessionCall::new());
         let running = Entity::from_raw_u32(1).unwrap();
         let cancelled = Entity::from_raw_u32(2).unwrap();
         link.0
@@ -553,7 +559,7 @@ mod tests {
     #[test]
     fn an_answer_for_a_closed_connection_has_no_effect() {
         let mut app = App::new();
-        app.insert_resource(HasJoinedLink::new(1));
+        app.insert_resource(HasJoinedLink::new(1, SessionCall::new()));
         app.add_systems(Update, finish_has_joined_calls);
         let timed_out = app
             .world_mut()

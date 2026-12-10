@@ -16,7 +16,7 @@ use mcrs_minecraft_protocol::packets::login_26_3;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Bounded, PROTOCOL_26_3, VarInt};
 use mcrs_minecraft_session::{
-    HasJoinedClass, HasJoinedRequest, JoinFailure, JoinRequest, VerifiedProfile,
+    HasJoinedClass, HasJoinedRequest, JoinFailure, JoinRequest, SessionCall, VerifiedProfile,
 };
 
 use crate::connection_limits::with_server;
@@ -33,7 +33,7 @@ struct Asked {
 static JOINED_HASHES: Mutex<Vec<String>> = Mutex::new(Vec::new());
 static ASKED: Mutex<Vec<Asked>> = Mutex::new(Vec::new());
 
-fn record_join(request: &JoinRequest<'_>) -> Result<(), JoinFailure> {
+fn record_join(_session: &SessionCall, request: &JoinRequest<'_>) -> Result<(), JoinFailure> {
     JOINED_HASHES
         .lock()
         .unwrap()
@@ -41,11 +41,11 @@ fn record_join(request: &JoinRequest<'_>) -> Result<(), JoinFailure> {
     Ok(())
 }
 
-fn skip_join(_request: &JoinRequest<'_>) -> Result<(), JoinFailure> {
+fn skip_join(_session: &SessionCall, _request: &JoinRequest<'_>) -> Result<(), JoinFailure> {
     Ok(())
 }
 
-fn fake_has_joined(request: &HasJoinedRequest<'_>) -> HasJoinedClass {
+fn fake_has_joined(_session: &SessionCall, request: &HasJoinedRequest<'_>) -> HasJoinedClass {
     ASKED.lock().unwrap().push(Asked {
         name: request.username.to_owned(),
         client_ip: request.client_ip,
@@ -82,7 +82,7 @@ fn online_server() -> ServerNetworkPlugin {
 async fn join_as(
     address: SocketAddr,
     protocol_version: i32,
-    join_call: fn(&JoinRequest<'_>) -> Result<(), JoinFailure>,
+    join_call: fn(&SessionCall, &JoinRequest<'_>) -> Result<(), JoinFailure>,
 ) -> Result<Joined, String> {
     let io = PacketIo::connect(address).await.unwrap();
     join(

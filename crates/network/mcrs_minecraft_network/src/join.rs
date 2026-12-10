@@ -60,22 +60,21 @@ impl fmt::Debug for AccessToken {
     }
 }
 
-pub type JoinCall = fn(&JoinRequest<'_>) -> Result<(), JoinFailure>;
+#[cfg(not(target_family = "wasm"))]
+pub type JoinCall = fn(&SessionCall, &JoinRequest<'_>) -> Result<(), JoinFailure>;
 
 #[cfg(not(target_family = "wasm"))]
-fn session_join_call(request: &JoinRequest<'_>) -> Result<(), JoinFailure> {
-    SessionCall::shared().join(request)
-}
-
-#[cfg(target_family = "wasm")]
-fn session_join_call(_request: &JoinRequest<'_>) -> Result<(), JoinFailure> {
-    classify_join(Err(NotCompleted))
+fn session_join_call(session: &SessionCall, request: &JoinRequest<'_>) -> Result<(), JoinFailure> {
+    session.join(request)
 }
 
 #[derive(Clone, Debug)]
 pub struct OnlineLogin {
     pub access_token: Option<AccessToken>,
     pub join_url: String,
+    #[cfg(not(target_family = "wasm"))]
+    pub session: SessionCall,
+    #[cfg(not(target_family = "wasm"))]
     pub join_call: JoinCall,
     pub lan_world: bool,
 }
@@ -85,6 +84,9 @@ impl Default for OnlineLogin {
         Self {
             access_token: None,
             join_url: DEFAULT_JOIN_URL.to_owned(),
+            #[cfg(not(target_family = "wasm"))]
+            session: SessionCall::new(),
+            #[cfg(not(target_family = "wasm"))]
             join_call: session_join_call,
             lan_world: false,
         }
@@ -319,18 +321,22 @@ async fn run_join_call(
     server_hash: &str,
 ) -> Result<(), JoinFailure> {
     let call = join.online.join_call;
+    let session = join.online.session.clone();
     let url = join.online.join_url.clone();
     let access_token = token.0.clone();
     let server_hash = server_hash.to_owned();
     let profile_id = join.profile_id;
     tokio::task::spawn_blocking(move || {
-        call(&JoinRequest {
-            url: &url,
-            client_version: VERSION.id,
-            access_token: &access_token,
-            profile_id,
-            server_hash: &server_hash,
-        })
+        call(
+            &session,
+            &JoinRequest {
+                url: &url,
+                client_version: VERSION.id,
+                access_token: &access_token,
+                profile_id,
+                server_hash: &server_hash,
+            },
+        )
     })
     .await
     .unwrap_or(Err(JoinFailure::ServersUnavailable))
