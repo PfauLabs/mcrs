@@ -341,6 +341,25 @@ behaviour. No step leaves a re-export of a moved item. Each step updates `docs/c
    of RFD 8. Its first part is done: the stack entity holds `Kind`, `Count` and one `Patch`
    component, and no per-type ECS component remains. The 11 row files end with it. The form of a
    stack in a holder, entity or value, stays open.
+9. **`engine_slots`.** Type `refactor`. It waits for nothing. `engine_item` holds 21 entries
+   after the first part of step 8, and the line `wide-directory` stays.
+   - Placement first: `Equipped` has one namer, `item_plugin.rs`, and moves into it. The
+     one-namer rule does not move `ItemSet`: the plugin uses it only in a body.
+   - Files: `slots`, `slot_ref`, `slot_changed`, `selected` and `in_slot`, with `lib.rs`. The
+     crate has `bevy_ecs` only and holds the slot table, the position of a slot, the message of
+     a change and the relation that fills a slot. `in_slot.rs` moves with them because its
+     hooks are the only writer of `Slots`. The writer stays `pub(crate)` that way, and the
+     table cannot lose its link to the stacks.
+   - Visibility: `touch` and `InSlot::slot_ref` become `pub`. Production code of
+     `engine_item` calls both.
+   - Entries: `engine_item` 21 to 15; `engine_slots` 6. The line `wide-directory` of
+     `engine_item` goes away.
+   - Witness: the tree of `engine_inventory_menu` holds `engine_slots` and not
+     `engine_item`. Before the step it held `engine_item`. The crates `client_control`,
+     `client_world`, `client_player` and `inventory_server` name only items of `engine_slots`.
+   - Not closed: `RegisterError` and `SLOT_LIMIT` have no reader in `engine_item`. Their
+     readers are `engine_slot_gate` and `engine_item_request`, and those two still pay for
+     `engine_item`. This step does not move them.
 
 Step 1 is done. Steps 2 to 4 can run. Step 5 waits for step 11 of RFD
 30 and steps 3 and 4 of #1114.
