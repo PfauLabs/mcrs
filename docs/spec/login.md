@@ -1382,8 +1382,13 @@ answer for a closed connection must not have an effect. Kind: semantic. Confiden
   - the name is the name of `hello` (LOGIN-SEQ-001) and the name of side B (LOGIN-KEY-003);
   - the profile id is the profile id of `hello`;
   - the profile id and the access token are in the join request (LOGIN-SES-003).
-- **Behavior:** the client does not read an account from an environment variable. It does not
-  read one from a file in the working directory or from the network.
+- **Behavior:** the client library does not read an account from an environment variable. It does
+  not read one from a file in the working directory or from the network. A process that sets
+  such a variable or file, and gives the client no account, gives the client no account.
+- **Behavior:** an embedder that is an application can read the account from its own
+  configuration, for example from an environment variable or a file. The application then gives
+  the values to the client as the inputs of this rule. The client cannot see the source of the
+  values.
 - **Behavior:** the client does not sign in. It does not renew the access token.
 - **Behavior:** the client does not check the form of the access token. A token that the session
   server does not accept gives the failure of LOGIN-SES-004.
@@ -1399,7 +1404,9 @@ answer for a closed connection must not have an effect. Kind: semantic. Confiden
 
 Provenance: `source_suggested` for the use of the fields, `design` for the other lines. Reason
 for the design: the game gets its account from a launcher, and a library has no launcher. The
-embedder is the only source that the client can trust. Kind: semantic. Confidence: medium.
+embedder is the only source that the client can trust. A library that reads the environment has
+a hidden input that a second embedder in the same process cannot change. Kind: semantic.
+Confidence: medium.
 
 ### LOGIN-SES-011: Secrecy of the access token
 
