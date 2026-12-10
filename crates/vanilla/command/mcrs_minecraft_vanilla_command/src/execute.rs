@@ -125,7 +125,7 @@ impl ExecuteCommand {
 pub(crate) struct ExecuteView<'w, 's> {
     pub(crate) context: VanillaContext<'w, 's>,
     pub(crate) dimension: DimensionView<'w, 's>,
-    random: ResMut<'w, LevelRandom>,
+    random: Option<ResMut<'w, LevelRandom>>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -213,8 +213,9 @@ impl ExecuteView<'_, '_> {
                         context.targets().players.get(session)?.entity
                     });
                 let host = CommandLootHost::new(&self.dimension, context.lookup());
+                let random = self.random.as_mut().ok_or_else(CommandFailure::failed)?;
                 checker
-                    .test_predicate(value, &loot, &host, &mut self.random.0)
+                    .test_predicate(value, &loot, &host, &mut random.0)
                     .map(Outcome::Boolean)
                     .map_err(|_| CommandFailure::failed())
             }
