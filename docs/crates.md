@@ -55,6 +55,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_codec`: Serde helpers for the data pack and NBT: bounded numbers, compact lists, colours, flags, lenient readers and the default checks
 - `mcrs_minecraft_core`: Directions and axes, rotation and mirror, heightmap names, codec helpers such as is_default, and the game version
 - `mcrs_minecraft_fixtures`: Oracle fixtures by name, checked against the corpus version
+- `mcrs_minecraft_key_exchange`: The login key exchange of both forms on the server and the client side: the key pairs, the exchanges and the cipher keys they establish
 - `mcrs_minecraft_lang`: A language file of the game: translation patterns by key, and the strict parser of their placeholders
 - `mcrs_minecraft_move_report`: The movement that a client reports: the values of the serverbound movement packets
 - `mcrs_minecraft_profile`: Game profiles, their properties and the resolvable profile of a player head
@@ -69,6 +70,7 @@ Use the crate that owns the item. Do not write a second copy.
 
 - `mcrs_minecraft_move_validate`: The movement checks without a world: one serverbound packet, and the stream of one connection
 - `mcrs_minecraft_network`: Protocol library for Minecraft: Java Edition
+- `mcrs_minecraft_session`: The two calls to the session server of the online login: the requests, the classification of the answers and the blocking call
 
 ## data
 

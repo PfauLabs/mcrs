@@ -1,12 +1,11 @@
 use mcrs_minecraft_core::VERSION;
+use mcrs_minecraft_key_exchange::{
+    RSA_SERVER_ID, RotatingKeyPair, RsaExchange, X25519_SERVER_ID, X25519Exchange,
+};
 use mcrs_minecraft_login_rsa::EncryptedKeyExchange;
 use mcrs_minecraft_login_rsa::RsaServerKey;
 use mcrs_minecraft_network::join::{AccessToken, Join, OnlineLogin, join};
-use mcrs_minecraft_network::key_exchange::{
-    RSA_SERVER_ID, RotatingKeyPair, RsaExchange, X25519_SERVER_ID, X25519Exchange,
-};
 use mcrs_minecraft_network::packet_io::PacketIo;
-use mcrs_minecraft_network::{DEFAULT_JOIN_URL, JoinFailure, JoinRequest};
 use mcrs_minecraft_protocol::packets::configuration::clientbound::ClientboundFinishConfiguration;
 use mcrs_minecraft_protocol::packets::configuration::serverbound::ServerboundFinishConfiguration;
 use mcrs_minecraft_protocol::packets::intent::serverbound::ServerboundHandshake;
@@ -20,6 +19,7 @@ use mcrs_minecraft_protocol::packets::login_26_3;
 use mcrs_minecraft_protocol::profile::GameProfile;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Bounded, PROTOCOL_26_3, Packet};
+use mcrs_minecraft_session::{DEFAULT_JOIN_URL, JoinFailure, JoinRequest};
 use std::borrow::Cow;
 use std::net::SocketAddr;
 use std::sync::Mutex;

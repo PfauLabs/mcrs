@@ -1,0 +1,18 @@
+[package]
+name = "mcrs_minecraft_key_exchange"
+description = "The login key exchange of both forms on the server and the client side: the key pairs, the exchanges and the cipher keys they establish"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mcrs_minecraft_cipher.workspace = true
+mcrs_minecraft_login_rsa.workspace = true
+mcrs_minecraft_login_x25519.workspace = true
+rand.workspace = true

@@ -1,9 +1,8 @@
-use mcrs_minecraft_login_rsa::RsaServerKey;
-use mcrs_minecraft_login_rsa::{EncryptedKeyExchange, RsaLoginError};
-use mcrs_minecraft_login_x25519::{KeySet, LoginParameters, PublicKey};
-use mcrs_minecraft_network::key_exchange::{
+use mcrs_minecraft_key_exchange::{
     RotatingKeyPair, RsaExchange, X25519_SERVER_ID, X25519Exchange, X25519KeyPair, X25519LoginError,
 };
+use mcrs_minecraft_login_rsa::{EncryptedKeyExchange, RsaLoginError, RsaServerKey};
+use mcrs_minecraft_login_x25519::{KeySet, LoginParameters, PublicKey};
 use rand::SeedableRng;
 use rand::rngs::StdRng;
 use std::time::Duration;
@@ -68,6 +67,10 @@ struct Client {
     signature: [u8; 32],
 }
 
+#[expect(
+    clippy::unwrap_used,
+    reason = "a test helper with a broken setup stops"
+)]
 fn client_answer(rng: &mut StdRng, exchange: &X25519Exchange, name: &str) -> Client {
     let data = exchange.key_data();
     let server_key = PublicKey::decode(&data.server_key).unwrap();

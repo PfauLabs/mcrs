@@ -14,16 +14,13 @@ use bevy_tasks::futures::check_ready;
 use bevy_tasks::{AsyncComputeTaskPool, IoTaskPool, Task};
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_engine_shared::GameProfile;
+use mcrs_minecraft_key_exchange::{
+    CipherKeys, EstablishedKeys, RSA_SERVER_ID, RotatingKeyPair, RsaExchange, X25519_SERVER_ID,
+    X25519Exchange, X25519LoginError,
+};
 use mcrs_minecraft_login_rsa::{EncryptedKeyExchange, RsaLoginError, RsaServerKey};
 use mcrs_minecraft_network::event::Received;
-use mcrs_minecraft_network::key_exchange::{
-    EstablishedKeys, RSA_SERVER_ID, RotatingKeyPair, RsaExchange, X25519_SERVER_ID, X25519Exchange,
-    X25519LoginError,
-};
-use mcrs_minecraft_network::{
-    CipherKeys, ConnectionState, HasJoinedClass, HasJoinedRequest, ServerSideConnection,
-    SessionCall,
-};
+use mcrs_minecraft_network::{ConnectionState, ServerSideConnection};
 use mcrs_minecraft_protocol::packets::login::clientbound::{
     ClientboundApplyOptions, ClientboundKey, OptionFlags,
 };
@@ -32,6 +29,7 @@ use mcrs_minecraft_protocol::packets::login::serverbound::{
 };
 use mcrs_minecraft_protocol::packets::login_26_3;
 use mcrs_minecraft_protocol::{Bounded, KeyForm, Packet, SwitchMode, WritePacket};
+use mcrs_minecraft_session::{HasJoinedClass, HasJoinedRequest, SessionCall};
 use mcrs_minecraft_text::Text;
 
 use crate::login::{

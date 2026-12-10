@@ -14,11 +14,11 @@ use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_network::{
     ConnectionState, ForwardingRefusal, ForwardingSecret, ServerSideConnection, forwarding_query,
 };
-use mcrs_minecraft_network::{DEFAULT_HAS_JOINED_URL, DEFAULT_JOIN_URL};
 use mcrs_minecraft_protocol::packets::login::serverbound::{
     ServerboundCustomQueryAnswer, ServerboundHello, ServerboundLoginAcknowledged,
 };
 use mcrs_minecraft_protocol::{CompressionThreshold, WritePacket, uuid};
+use mcrs_minecraft_session::{DEFAULT_HAS_JOINED_URL, DEFAULT_JOIN_URL};
 use mcrs_minecraft_text::Text;
 use std::collections::HashMap;
 use std::fmt;

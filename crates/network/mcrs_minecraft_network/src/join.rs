@@ -1,14 +1,10 @@
 use crate::RawConnection;
-#[cfg(not(target_family = "wasm"))]
-use crate::SessionCall;
-use crate::cipher_keys::CipherKeys;
 use crate::identity;
-use crate::key_exchange::X25519KeyPair;
 use crate::packet_io::{ByteStream, Inbound, PacketIo, decode_body};
-use crate::session::{DEFAULT_JOIN_URL, JoinFailure, JoinRequest};
 use anyhow::{anyhow, bail, ensure};
 use bytes::Bytes;
 use mcrs_minecraft_core::VERSION;
+use mcrs_minecraft_key_exchange::{CipherKeys, X25519KeyPair};
 use mcrs_minecraft_login_rsa::{EncryptedKeyExchange, server_hash};
 use mcrs_minecraft_login_x25519::{KeySet, LoginParameters, PublicKey};
 use mcrs_minecraft_protocol::handshake::Intent;
@@ -38,6 +34,9 @@ use mcrs_minecraft_protocol::setting::{ChatMode, DisplayedSkinParts, MainArm, Pa
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Bounded, CompressionThreshold, Packet, VarInt, WritePacket};
 use mcrs_minecraft_protocol::{KeyForm, LoginVersion, SwitchMode};
+#[cfg(not(target_family = "wasm"))]
+use mcrs_minecraft_session::SessionCall;
+use mcrs_minecraft_session::{DEFAULT_JOIN_URL, JoinFailure, JoinRequest};
 use rand::Rng;
 use std::fmt;
 use std::net::SocketAddr;

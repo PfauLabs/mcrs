@@ -90,6 +90,20 @@ The reasons for each cut:
 - The crates hold no packet struct. The packets stay in `protocol`, with bytes in their fields.
   The three crates give meaning to those bytes.
 
+### Two crates beside the three
+
+The `network` crate would hold too many entries with the key exchange and the session call. So
+two more crates take them out of `network`.
+
+| Crate | Layer | Content | Dependencies |
+|---|---|---|---|
+| `mcrs_minecraft_key_exchange` | Wire | The exchanges of both forms for the server and the client, and the cipher keys that they establish. It is `no_std` with `alloc`. | `cipher`, `login_x25519`, `login_rsa`, `rand` |
+| `mcrs_minecraft_session` | Network | The requests of the two session calls, the classification of the answers, and the blocking call outside wasm. | `protocol`, `serde`, `serde_json`, `ureq` |
+
+`key_exchange` has its own users, an engine that runs the server side and a client that runs the
+other side. `session` owns `ureq`, so `network` does not take it. A user that only relays frames
+takes neither crate.
+
 ### Dependencies that the proposal does not add
 
 - No `hkdf`. LOGIN-KEY-003 uses a salt of fixed length and four outputs of at most 32 bytes. Each
@@ -132,7 +146,7 @@ in the rules:
   seconds, so the system passes the time of the tick to the call, and `login_x25519` reads no
   clock.
 
-The `network` crate gives the pieces and no sequence:
+The crates `network`, `key_exchange` and `session` give the pieces and no sequence:
 
 - the state of one key exchange, as a value that the engine owns for each connection;
 - the request of LOGIN-SES-003 or LOGIN-SES-005 as a value, and a function that classifies
@@ -189,7 +203,7 @@ type that a caller can match on.
 
 The proposal makes the call with `ureq`, on the task pool. Its default TLS is `rustls`, so the
 call needs no C library. `ureq` is a workspace dependency, but the maintainer did not approve it
-for `network`. This is open question 1.
+for `mcrs_minecraft_session`. This is open question 1.
 
 On wasm the library has no session call. A client for wasm treats the join as a request that did
 not complete. Then the reason is `disconnect.loginFailedInfo.serversUnavailable` (LOGIN-SES-004,
@@ -265,7 +279,7 @@ At most three migrations are open at once. This one adds code and deletes the ol
 
 ## Questions for the maintainer
 
-1. Does `ureq` enter `network`, for the session call outside wasm? The other option is `reqwest`.
+1. Does `ureq` enter `mcrs_minecraft_session`, for the session call outside wasm? The other option is `reqwest`.
 2. Does mcrs read the discovery document of LOGIN-SES-001? The other choice is the two default
    URLs. The proposal uses the defaults, with a setting to replace each.
 3. What is the default of the online mode in the plugin? LOGIN-CFG-002 says true for the server

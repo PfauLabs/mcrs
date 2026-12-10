@@ -1,6 +1,5 @@
 #[cfg(target_family = "wasm")]
 pub mod browser;
-mod cipher_keys;
 #[cfg(feature = "bevy")]
 pub mod client;
 #[cfg(all(feature = "bevy", not(target_family = "wasm")))]
@@ -15,7 +14,6 @@ pub mod inbound_rate;
 #[cfg(all(feature = "bevy", not(target_family = "wasm")))]
 mod intent;
 pub mod join;
-pub mod key_exchange;
 #[cfg(all(feature = "bevy", not(target_family = "wasm")))]
 pub mod lan;
 #[cfg(feature = "bevy")]
@@ -26,9 +24,6 @@ mod ping_limits;
 mod play_pings;
 #[cfg(all(feature = "bevy", not(target_family = "wasm")))]
 mod proxy_header;
-mod session;
-#[cfg(not(target_family = "wasm"))]
-mod session_call;
 mod shared_frames;
 #[cfg(all(feature = "bevy", not(target_family = "wasm")))]
 pub mod webtransport;
@@ -41,7 +36,6 @@ pub use std::time::Instant;
 #[cfg(target_family = "wasm")]
 pub use web_time::Instant;
 
-pub use crate::cipher_keys::CipherKeys;
 pub use crate::forwarding_secret::{
     EmptyForwardingSecret, FORWARDING_CHANNEL, ForwardedPlayer, ForwardingRefusal,
     ForwardingSecret, forwarding_query,
@@ -52,13 +46,6 @@ pub use crate::outbound::OutboundReceiver;
 pub use crate::packet_io::{Inbound, RawConnection};
 pub use crate::ping_limits::PingLimits;
 pub use crate::play_pings::PlayPings;
-pub use crate::session::{
-    CLIENT_VERSION_HEADER, DEFAULT_HAS_JOINED_URL, DEFAULT_JOIN_URL, HasJoinedClass,
-    HasJoinedRequest, JOIN_CONTENT_TYPE, JoinFailure, JoinRequest, NotCompleted, SessionAnswer,
-    VerifiedProfile, classify_has_joined, classify_join,
-};
-#[cfg(not(target_family = "wasm"))]
-pub use crate::session_call::SessionCall;
 pub use crate::shared_frames::{SharedAppend, SharedFrames};
 #[cfg(not(target_family = "wasm"))]
 pub use crate::writer_wakes::WriterWakes;

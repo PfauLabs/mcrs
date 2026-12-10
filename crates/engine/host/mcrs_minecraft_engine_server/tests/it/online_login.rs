@@ -6,11 +6,11 @@ use mcrs_minecraft_engine_login::login::{LoginPlugin, LoginSettings, NetworkComp
 use mcrs_minecraft_engine_server::ServerNetworkPlugin;
 use mcrs_minecraft_network::join::{AccessToken, Join, Joined, OnlineLogin, join};
 use mcrs_minecraft_network::packet_io::PacketIo;
-use mcrs_minecraft_network::{
-    HasJoinedClass, HasJoinedRequest, JoinFailure, JoinRequest, VerifiedProfile,
-};
 use mcrs_minecraft_protocol::PROTOCOL_26_3;
 use mcrs_minecraft_protocol::uuid::Uuid;
+use mcrs_minecraft_session::{
+    HasJoinedClass, HasJoinedRequest, JoinFailure, JoinRequest, VerifiedProfile,
+};
 
 use crate::connection_limits::with_server;
 

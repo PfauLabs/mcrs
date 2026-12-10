@@ -13,9 +13,11 @@ workspace = true
 
 [dependencies]
 mcrs_minecraft_cipher.workspace = true
+mcrs_minecraft_key_exchange.workspace = true
 mcrs_minecraft_login_rsa.workspace = true
 mcrs_minecraft_login_x25519.workspace = true
 mcrs_minecraft_resource.workspace = true
+mcrs_minecraft_session.workspace = true
 rand.workspace = true
 serde.workspace = true
 anyhow.workspace = true
@@ -40,7 +42,6 @@ tracing.workspace = true
 socket2.workspace = true
 base64.workspace = true
 tokio.workspace = true
-ureq.workspace = true
 wtransport.workspace = true
 
 [target.'cfg(target_family = "wasm")'.dependencies]

@@ -1,13 +1,15 @@
 use crate::cipher_keys::CipherKeys;
+use alloc::borrow::ToOwned;
+use alloc::string::String;
+use core::error::Error;
+use core::fmt;
+use core::time::Duration;
 use mcrs_minecraft_login_rsa::{EncryptedKeyExchange, RsaLoginError, RsaServerKey, server_hash};
 use mcrs_minecraft_login_x25519::{
     AgreedSecret, AgreementError, KeyDecodeError, KeySet, LoginParameters, PublicKey,
     SignatureMismatch,
 };
 use rand::CryptoRng;
-use std::error::Error;
-use std::fmt;
-use std::time::Duration;
 
 pub const X25519_SERVER_ID: &str = "server";
 pub const RSA_SERVER_ID: &str = "";

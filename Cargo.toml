@@ -107,9 +107,11 @@ mcrs_minecraft_nbt = { path = "crates/wire/mcrs_minecraft_nbt" }
 mcrs_minecraft_nbt_serde = { path = "crates/wire/mcrs_minecraft_nbt_serde" }
 mcrs_minecraft_snbt = { path = "crates/wire/mcrs_minecraft_snbt" }
 mcrs_minecraft_cipher = { path = "crates/wire/mcrs_minecraft_cipher" }
+mcrs_minecraft_key_exchange = { path = "crates/wire/mcrs_minecraft_key_exchange" }
 mcrs_minecraft_login_rsa = { path = "crates/wire/mcrs_minecraft_login_rsa" }
 mcrs_minecraft_login_x25519 = { path = "crates/wire/mcrs_minecraft_login_x25519" }
 mcrs_minecraft_nbt_path = { path = "crates/wire/mcrs_minecraft_nbt_path" }
+mcrs_minecraft_session = { path = "crates/network/mcrs_minecraft_session" }
 mcrs_minecraft_network = { path = "crates/network/mcrs_minecraft_network", default-features = false }
 mcrs_minecraft_engine_world = { path = "crates/engine/world/mcrs_minecraft_engine_world" }
 mcrs_minecraft_engine_tick = { path = "crates/engine/world/mcrs_minecraft_engine_tick" }

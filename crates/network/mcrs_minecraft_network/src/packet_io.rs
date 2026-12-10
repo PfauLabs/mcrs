@@ -1,4 +1,3 @@
-use crate::cipher_keys::CipherKeys;
 use crate::inbound;
 use crate::inbound::InboundReceiver;
 use crate::inbound::InboundSender;
@@ -12,6 +11,7 @@ use crate::writer_wakes::WriterWakes;
 use crate::{Instant, ReceivedPacket};
 use bytes::{Bytes, BytesMut};
 use mcrs_minecraft_cipher::{StreamDecryptor, StreamEncryptor, StreamKey};
+use mcrs_minecraft_key_exchange::CipherKeys;
 use mcrs_minecraft_move_validate::{Verdict, check_serverbound};
 use mcrs_minecraft_protocol::packets::configuration::serverbound::ServerboundFinishConfiguration;
 use mcrs_minecraft_protocol::packets::game::serverbound::ServerboundConfigurationAcknowledged;
