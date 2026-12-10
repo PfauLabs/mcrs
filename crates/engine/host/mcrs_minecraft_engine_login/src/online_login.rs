@@ -466,11 +466,13 @@ mod tests {
     use std::thread;
     use std::time::{Duration, Instant};
 
+    use bevy_app::{App, Update};
     use bevy_ecs::entity::Entity;
     use mcrs_minecraft_protocol::uuid::Uuid;
     use mcrs_minecraft_session::VerifiedProfile;
 
     use super::*;
+    use crate::login::AwaitingAdmission;
 
     static RUNNING: AtomicUsize = AtomicUsize::new(0);
     static HIGHEST: AtomicUsize = AtomicUsize::new(0);
@@ -492,6 +494,10 @@ mod tests {
 
     fn slow_unrecorded(_request: &HasJoinedRequest<'_>) -> HasJoinedClass {
         thread::sleep(Duration::from_millis(40));
+        verified()
+    }
+
+    fn instant_verified(_request: &HasJoinedRequest<'_>) -> HasJoinedClass {
         verified()
     }
 
@@ -542,5 +548,39 @@ mod tests {
         assert_eq!(wait_for_answers(&mut link, 1), 1);
         thread::sleep(Duration::from_millis(150));
         assert_eq!(link.0.outputs().count(), 0);
+    }
+
+    #[test]
+    fn an_answer_for_a_closed_connection_has_no_effect() {
+        let mut app = App::new();
+        app.insert_resource(HasJoinedLink::new(1));
+        app.add_systems(Update, finish_has_joined_calls);
+        let timed_out = app
+            .world_mut()
+            .spawn(HasJoinedPending {
+                name: "Steve".to_owned(),
+                deferred_keys: None,
+            })
+            .id();
+        let despawned = app.world_mut().spawn_empty().id();
+        app.world_mut().despawn(despawned);
+        {
+            let mut link = app.world_mut().resource_mut::<HasJoinedLink>();
+            link.0
+                .send(HasJoinedInput::Start(job(timed_out, instant_verified)));
+            link.0
+                .send(HasJoinedInput::Start(job(despawned, instant_verified)));
+        }
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while app.world().entity(timed_out).contains::<HasJoinedPending>()
+            && Instant::now() < deadline
+        {
+            app.update();
+            thread::sleep(Duration::from_millis(2));
+        }
+        app.update();
+        let mut admissions = app.world_mut().query::<&AwaitingAdmission>();
+        assert_eq!(admissions.iter(app.world()).count(), 0);
+        assert!(!app.world().entity(timed_out).contains::<HasJoinedPending>());
     }
 }
