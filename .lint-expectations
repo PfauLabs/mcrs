@@ -5,11 +5,11 @@ clippy::disallowed_macros 11
 clippy::disallowed_methods 25
 clippy::disallowed_types 22
 clippy::excessive_nesting 13
-clippy::expect_used 27
-clippy::indexing_slicing 20
+clippy::expect_used 24
+clippy::indexing_slicing 17
 clippy::large_enum_variant 3
 clippy::len_without_is_empty 2
-clippy::panic 17
+clippy::panic 14
 clippy::self_named_constructors 1
 clippy::should_implement_trait 1
 clippy::too_many_lines 71

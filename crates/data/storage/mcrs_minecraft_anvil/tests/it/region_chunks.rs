@@ -1,12 +1,7 @@
-#![expect(
-    clippy::expect_used,
-    clippy::indexing_slicing,
-    reason = "a generator of benchmark and test input has no caller to return an error to"
-)]
-
 use mcrs_minecraft_chunk::SectionKind;
 use mcrs_minecraft_chunk::section::Biomes;
 use mcrs_minecraft_core::VERSION;
+use mcrs_minecraft_nbt::Error as NbtError;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 
@@ -15,7 +10,7 @@ use mcrs_minecraft_anvil::LIGHT_BYTES;
 pub(crate) const CHUNKS: usize = 1024;
 pub(crate) const SECTIONS_PER_CHUNK: usize = 24;
 
-pub(crate) fn region_chunks() -> impl Iterator<Item = Vec<u8>> {
+pub(crate) fn region_chunks() -> impl Iterator<Item = Result<Vec<u8>, NbtError>> {
     let mut rng = Rng(0x2545_f491_4f6c_dd1d);
     (0..CHUNKS).map(move |i| chunk(i as i32 % 32, i as i32 / 32, &mut rng))
 }
@@ -49,7 +44,7 @@ fn block_palette_len(rng: &mut Rng) -> usize {
     }
 }
 
-fn chunk(x: i32, z: i32, rng: &mut Rng) -> Vec<u8> {
+fn chunk(x: i32, z: i32, rng: &mut Rng) -> Result<Vec<u8>, NbtError> {
     let sections = (0..SECTIONS_PER_CHUNK)
         .map(|y| NbtTag::Compound(section(y as i8 - 4, rng)))
         .collect();
@@ -69,8 +64,7 @@ fn chunk(x: i32, z: i32, rng: &mut Rng) -> Vec<u8> {
 
     mcrs_minecraft_nbt::Nbt::new(String::new(), root)
         .write()
-        .expect("a generated fixture fits the NBT length limits")
-        .to_vec()
+        .map(|bytes| bytes.to_vec())
 }
 
 fn section(y: i8, rng: &mut Rng) -> NbtCompound {
@@ -121,21 +115,21 @@ fn container(
 }
 
 fn block_entry(index: usize) -> NbtTag {
-    const NAMES: [&str; 8] = [
-        "minecraft:air",
-        "minecraft:stone",
-        "minecraft:deepslate",
-        "minecraft:water",
-        "minecraft:dirt",
-        "minecraft:grass_block",
-        "minecraft:oak_log",
-        "minecraft:andesite",
-    ];
+    let name = match index % 8 {
+        0 => "minecraft:air",
+        1 => "minecraft:stone",
+        2 => "minecraft:deepslate",
+        3 => "minecraft:water",
+        4 => "minecraft:dirt",
+        5 => "minecraft:grass_block",
+        6 => "minecraft:oak_log",
+        _ => "minecraft:andesite",
+    };
     let mut entry = NbtCompound::new();
-    entry.put_string("id", NAMES[index % NAMES.len()].to_string());
+    entry.put_string("id", name.to_string());
     if index.is_multiple_of(3) {
         let mut props = NbtCompound::new();
-        props.put_string("axis", ["x", "y", "z"][index % 3].to_string());
+        props.put_string("axis", "x".to_string());
         props.put_string("waterlogged", "false".to_string());
         entry.put_component("properties", props);
     }
@@ -143,13 +137,13 @@ fn block_entry(index: usize) -> NbtTag {
 }
 
 fn biome_entry(index: usize) -> NbtTag {
-    const NAMES: [&str; 4] = [
-        "minecraft:plains",
-        "minecraft:ocean",
-        "minecraft:forest",
-        "minecraft:the_void",
-    ];
-    NbtTag::String(NAMES[index % NAMES.len()].to_string())
+    let name = match index % 4 {
+        0 => "minecraft:plains",
+        1 => "minecraft:ocean",
+        2 => "minecraft:forest",
+        _ => "minecraft:the_void",
+    };
+    NbtTag::String(name.to_string())
 }
 
 fn light(rng: &mut Rng) -> Box<[u8]> {

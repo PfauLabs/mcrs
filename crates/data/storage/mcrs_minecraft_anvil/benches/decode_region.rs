@@ -38,7 +38,8 @@ impl PaletteLookup<u8> for Names {
     reason = "the workspace fixture must parse; a broken fixture invalidates every measurement"
 )]
 fn bench_decode(c: &mut Criterion) {
-    let chunks: Vec<_> = region_chunks::region_chunks().collect();
+    let chunks: Result<Vec<_>, _> = region_chunks::region_chunks().collect();
+    let chunks = chunks.expect("the workspace fixture must encode");
 
     let mut group = c.benchmark_group("anvil_decode");
     group.throughput(Throughput::Elements(

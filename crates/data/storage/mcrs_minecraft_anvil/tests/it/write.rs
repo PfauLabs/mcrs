@@ -47,6 +47,7 @@ fn fixture_region(fixture: &Fixture, chunks: usize) -> RegionFile {
         .take(chunks)
         .enumerate()
         .map(|(i, nbt)| {
+            let nbt = nbt.unwrap();
             let version = [GZIP, ZLIB, NONE, LZ4][i % 4];
             (
                 i as i32 % 32,
