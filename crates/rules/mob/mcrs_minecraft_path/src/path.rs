@@ -1,5 +1,5 @@
 use crate::Node;
-use crate::NodeId;
+use alloc::vec::Vec;
 use mcrs_voxel::BlockPos;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -38,14 +38,4 @@ impl Path {
         self.next = 0;
         self.reach = 0;
     }
-}
-
-pub(crate) fn node_count(nodes: &[Node], mut id: NodeId) -> Option<usize> {
-    for count in 1..=nodes.len() {
-        match nodes.get(id.0)?.previous {
-            Some(previous) => id = previous,
-            None => return Some(count),
-        }
-    }
-    None
 }

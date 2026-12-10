@@ -141,6 +141,7 @@ mcrs_minecraft_body_grid = { path = "crates/rules/physics/mcrs_minecraft_body_gr
 mcrs_minecraft_player_motion_state = { path = "crates/rules/physics/mcrs_minecraft_player_motion_state" }
 mcrs_minecraft_player_tick = { path = "crates/rules/physics/mcrs_minecraft_player_tick" }
 mcrs_minecraft_physics_fixtures = { path = "tools/fixtures/mcrs_minecraft_physics_fixtures" }
+mcrs_minecraft_path = { path = "crates/rules/mob/mcrs_minecraft_path" }
 mcrs_minecraft_pathfind = { path = "crates/rules/mob/mcrs_minecraft_pathfind" }
 mcrs_minecraft_pose = { path = "crates/data/entity/mcrs_minecraft_pose" }
 mcrs_minecraft_swing = { path = "crates/rules/entity/mcrs_minecraft_swing" }

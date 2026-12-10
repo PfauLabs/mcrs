@@ -9173,7 +9173,7 @@ dependencies = [
  "mcrs_minecraft_collision_shape",
  "mcrs_minecraft_entity",
  "mcrs_minecraft_mob_view",
- "mcrs_minecraft_pathfind",
+ "mcrs_minecraft_path",
  "mcrs_minecraft_trig",
  "mcrs_test_alloc",
  "mcrs_voxel",
@@ -9398,6 +9398,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "mcrs_minecraft_path"
+version = "0.5.8"
+dependencies = [
+ "mcrs_minecraft_collision_shape",
+ "mcrs_voxel",
+]
+
+[[package]]
 name = "mcrs_minecraft_pathfind"
 version = "0.5.8"
 dependencies = [
@@ -9406,6 +9414,7 @@ dependencies = [
  "mcrs_minecraft_collision_query",
  "mcrs_minecraft_collision_shape",
  "mcrs_minecraft_collision_world",
+ "mcrs_minecraft_path",
  "mcrs_minecraft_physics_fixtures",
  "mcrs_minecraft_random",
  "mcrs_test_alloc",

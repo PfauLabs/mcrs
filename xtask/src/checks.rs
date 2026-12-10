@@ -33,7 +33,7 @@ const WASM32_PACKAGES: [&str; 16] = [
     "mcrs_minecraft_biome_file",
 ];
 
-const NO_STD_PACKAGES: [&str; 33] = [
+const NO_STD_PACKAGES: [&str; 34] = [
     "mcrs_command",
     "mcrs_command_graph",
     "mcrs_command_reader",
@@ -60,6 +60,7 @@ const NO_STD_PACKAGES: [&str; 33] = [
     "mcrs_minecraft_inventory_transaction",
     "mcrs_minecraft_mob_view",
     "mcrs_minecraft_motion_state",
+    "mcrs_minecraft_path",
     "mcrs_minecraft_move_report",
     "mcrs_minecraft_pose",
     "mcrs_minecraft_swing",
@@ -69,7 +70,7 @@ const NO_STD_PACKAGES: [&str; 33] = [
     "mcrs_voxel",
 ];
 
-const NO_BEVY_PACKAGES: [&str; 227] = [
+const NO_BEVY_PACKAGES: [&str; 228] = [
     "mcrs_atomic_file",
     "mcrs_command",
     "mcrs_command_graph",
@@ -211,6 +212,7 @@ const NO_BEVY_PACKAGES: [&str; 227] = [
     "mcrs_minecraft_pack_file",
     "mcrs_minecraft_numeric",
     "mcrs_minecraft_particle",
+    "mcrs_minecraft_path",
     "mcrs_minecraft_pathfind",
     "mcrs_minecraft_physics_fixtures",
     "mcrs_minecraft_player_tick",

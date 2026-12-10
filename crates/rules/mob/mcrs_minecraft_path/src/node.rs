@@ -2,7 +2,19 @@ use mcrs_minecraft_collision_shape::PathType;
 use mcrs_voxel::BlockPos;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct NodeId(pub(crate) usize);
+pub struct NodeId(usize);
+
+impl NodeId {
+    #[must_use]
+    pub const fn new(index: usize) -> Self {
+        Self(index)
+    }
+
+    #[must_use]
+    pub const fn index(self) -> usize {
+        self.0
+    }
+}
 
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]

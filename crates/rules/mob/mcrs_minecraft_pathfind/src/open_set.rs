@@ -1,4 +1,5 @@
-use crate::{Node, NodeId};
+use mcrs_minecraft_path::Node;
+use mcrs_minecraft_path::NodeId;
 
 #[derive(Default)]
 pub(crate) struct OpenSet(Vec<NodeId>);
@@ -13,7 +14,7 @@ impl OpenSet {
     }
 
     pub(crate) fn insert(&mut self, nodes: &mut [Node], id: NodeId) {
-        if let Some(node) = nodes.get_mut(id.0) {
+        if let Some(node) = nodes.get_mut(id.index()) {
             let index = self.0.len();
             node.heap_index = Some(index);
             self.0.push(id);
@@ -24,7 +25,7 @@ impl OpenSet {
     pub(crate) fn pop(&mut self, nodes: &mut [Node]) -> Option<NodeId> {
         let first = self.0.first().copied()?;
         let last = self.0.pop()?;
-        nodes.get_mut(first.0)?.heap_index = None;
+        nodes.get_mut(first.index())?.heap_index = None;
         if !self.0.is_empty() {
             self.put(nodes, 0, last);
             self.down(nodes, 0);
@@ -33,7 +34,7 @@ impl OpenSet {
     }
 
     pub(crate) fn change_key(&mut self, nodes: &mut [Node], id: NodeId, key: f32) {
-        let Some(node) = nodes.get_mut(id.0) else {
+        let Some(node) = nodes.get_mut(id.index()) else {
             return;
         };
         let old = node.f;
@@ -51,7 +52,7 @@ impl OpenSet {
         if let Some(slot) = self.0.get_mut(index) {
             *slot = id;
         }
-        if let Some(node) = nodes.get_mut(id.0) {
+        if let Some(node) = nodes.get_mut(id.index()) {
             node.heap_index = Some(index);
         }
     }
@@ -59,7 +60,7 @@ impl OpenSet {
     fn key(&self, nodes: &[Node], index: usize) -> f32 {
         self.0
             .get(index)
-            .and_then(|id| nodes.get(id.0))
+            .and_then(|id| nodes.get(id.index()))
             .map_or(f32::INFINITY, |node| node.f)
     }
 
@@ -155,16 +156,16 @@ mod tests {
                 .collect();
             let mut heap = OpenSet::default();
             for index in 0..nodes.len() {
-                heap.insert(&mut nodes, NodeId(index));
+                heap.insert(&mut nodes, NodeId::new(index));
             }
             for &(index, key) in case.changes {
-                heap.change_key(&mut nodes, NodeId(index), key);
+                heap.change_key(&mut nodes, NodeId::new(index), key);
             }
             for &expected in case.expected {
-                assert_eq!(heap.pop(&mut nodes), Some(NodeId(expected)));
+                assert_eq!(heap.pop(&mut nodes), Some(NodeId::new(expected)));
                 assert_eq!(nodes[expected].heap_index, None);
                 for (index, id) in heap.0.iter().enumerate() {
-                    assert_eq!(nodes[id.0].heap_index, Some(index));
+                    assert_eq!(nodes[id.index()].heap_index, Some(index));
                 }
             }
             assert_eq!(heap.pop(&mut nodes), None);

@@ -1,7 +1,9 @@
+use crate::PathScratch;
 use crate::open_set::OpenSet;
 use crate::targets::Targets;
-use crate::{Node, NodeId, PathScratch};
 use mcrs_minecraft_collision_query::EntityCollider;
+use mcrs_minecraft_path::Node;
+use mcrs_minecraft_path::NodeId;
 use mcrs_voxel::BlockPos;
 use rustc_hash::FxHashMap;
 
@@ -39,10 +41,10 @@ impl<S> SearchScratch<S> {
     }
     #[must_use]
     pub fn node(&self, id: NodeId) -> Option<&Node> {
-        self.nodes.get(id.0)
+        self.nodes.get(id.index())
     }
     pub fn node_mut(&mut self, id: NodeId) -> Option<&mut Node> {
-        self.nodes.get_mut(id.0)
+        self.nodes.get_mut(id.index())
     }
     #[must_use]
     pub fn nodes(&self) -> &[Node] {
@@ -50,7 +52,7 @@ impl<S> SearchScratch<S> {
     }
     pub(crate) fn at(&mut self, position: BlockPos) -> NodeId {
         *self.positions.entry(position).or_insert_with(|| {
-            let id = NodeId(self.nodes.len());
+            let id = NodeId::new(self.nodes.len());
             self.nodes.push(Node::new(position));
             id
         })

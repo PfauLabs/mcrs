@@ -1,13 +1,13 @@
 use crate::path_type_table::PathState;
 use crate::region_world::RegionWorld;
 use crate::{
-    MobFlags, NodeId, PathInputs, PathQueries, PathTypeTable, SearchRegion, SearchScratch,
-    StateFlags,
+    MobFlags, PathInputs, PathQueries, PathTypeTable, SearchRegion, SearchScratch, StateFlags,
 };
 use glam::DVec3;
 use mcrs_minecraft_collision_query::{NoBodies, Tables, View};
 use mcrs_minecraft_collision_shape::{Aabb, PathType};
 use mcrs_minecraft_collision_world::{CollisionWorld, QueryEntity};
+use mcrs_minecraft_path::NodeId;
 use mcrs_voxel::{BlockPos, SectionPos};
 
 pub struct GroundEvaluator<'a, 'w, W: CollisionWorld + 'w> {
