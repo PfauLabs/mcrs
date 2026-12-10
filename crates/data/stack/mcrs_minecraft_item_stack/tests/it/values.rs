@@ -283,6 +283,21 @@ fn stk_eq_005_and_006_compare_by_the_value_of_the_shape() {
             names(),
         )
     };
+    let bee = |data: &[(&str, NbtTag)]| {
+        let mut entity_data = vec![("id", NbtTag::String("minecraft:pig".into()))];
+        entity_data.extend_from_slice(data);
+        let occupant = compound(&[
+            ("entity_data", compound(&entity_data)),
+            ("ticks_in_hive", NbtTag::Int(0)),
+            ("min_ticks_in_hive", NbtTag::Int(0)),
+        ]);
+        with_saved_named(
+            ItemTemplate::new(Kind(0), count()),
+            DataComponentType::Bees,
+            &NbtTag::List(vec![occupant]),
+            names(),
+        )
+    };
     let instrument = |description: NbtTag| {
         with_saved_named(
             ItemTemplate::new(Kind(0), count()),
@@ -317,6 +332,24 @@ fn stk_eq_005_and_006_compare_by_the_value_of_the_shape() {
             "custom data in another key order",
             custom_data([("a", 1), ("b", 2)]),
             custom_data([("b", 2), ("a", 1)]),
+            [true, true],
+        ),
+        (
+            "bee entity data in another key order at any depth",
+            bee(&[
+                ("a", NbtTag::Int(1)),
+                (
+                    "b",
+                    compound(&[("x", NbtTag::Int(1)), ("y", NbtTag::Float(0.5))]),
+                ),
+            ]),
+            bee(&[
+                (
+                    "b",
+                    compound(&[("y", NbtTag::Float(0.5)), ("x", NbtTag::Int(1))]),
+                ),
+                ("a", NbtTag::Int(1)),
+            ]),
             [true, true],
         ),
         (
