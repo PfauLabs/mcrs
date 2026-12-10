@@ -127,7 +127,7 @@ fn beta_surface_bedrock_matches_back2beta_oracle() {
 
 #[test]
 fn beta_terrain_height_matches_back2beta_oracle() {
-    let corpus = super::beta_surface_capture::load_corpus();
+    let corpus = super::beta_surface_capture::load_corpus().expect("valid corpus JSON");
 
     let corpus_terrain_top_y = |pre_cave: &[u8]| -> Option<i32> {
         (0..128i32).rev().find(|&y| {

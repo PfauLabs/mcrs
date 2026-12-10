@@ -79,7 +79,7 @@ fn name_of(state: VoxelId) -> Option<&'static str> {
 }
 
 fn assert_surfaced_columns_match_the_vanilla_chunks(dumps: &[&str]) -> Checked {
-    let ids = biome_ids();
+    let ids = biome_ids()?;
     let mut differ: BTreeMap<(String, &str), usize> = BTreeMap::new();
     let mut first: Option<String> = None;
     let mut checked = 0usize;
@@ -96,7 +96,7 @@ fn assert_surfaced_columns_match_the_vanilla_chunks(dumps: &[&str]) -> Checked {
             dump.chunk_z,
             &y_sections,
             false,
-        );
+        )?;
 
         for z in 0..16 {
             for x in 0..16 {

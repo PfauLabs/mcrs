@@ -88,95 +88,104 @@ struct Dump {
     cases: Vec<DumpCase>,
 }
 
-fn read_dump() -> Dump {
-    let source = fixture("structure_geometry");
-    let mut r = bytes::Bytes::from(source.dump(MAGIC));
-    let vec3 = |r: &mut bytes::Bytes| [r.get_i32_le(), r.get_i32_le(), r.get_i32_le()];
-    let palette = (0..r.get_u32_le()).map(|_| dump_string(&mut r)).collect();
-    let cases = (0..r.get_u32_le())
-        .map(|_| {
-            let structure = dump_string(&mut r);
-            let dimension = dump_string(&mut r);
-            let biome = dump_string(&mut r);
-            let base = r.get_u8();
-            let seed = r.get_i64_le();
-            let chunk = ColumnPos::new(r.get_i32_le(), r.get_i32_le());
-            let start = (r.get_u8() == 1).then(|| {
-                let bounds = read_box(&mut r);
-                let pieces = r.get_u32_le();
-                let step = r.get_u8();
-                let index = r.get_u32_le();
-                let chunks = (0..r.get_u32_le())
-                    .map(|_| {
-                        let chunk = ColumnPos::new(r.get_i32_le(), r.get_i32_le());
-                        let stream_seed = r.get_i64_le();
-                        let count = r.get_u32_le();
-                        let hash = r.get_u64_le();
-                        let full = (r.get_u8() == 1).then(|| {
-                            (0..count)
-                                .map(|_| {
-                                    let pos = vec3(&mut r);
-                                    (pos, r.get_u32_le())
-                                })
-                                .collect()
-                        });
-                        let block_entities = (0..r.get_u32_le())
-                            .map(|_| {
-                                let pos = vec3(&mut r);
-                                let type_id = dump_string(&mut r);
-                                let nbt =
-                                    read_nbt(&mut r, &format!("{structure} {type_id} at {pos:?}"));
-                                (pos, type_id, nbt)
-                            })
-                            .collect();
-                        let entities = (0..r.get_u32_le())
-                            .map(|_| {
-                                let type_id = dump_string(&mut r);
-                                let nbt = read_nbt(&mut r, &format!("{structure} {type_id}"));
-                                let len = r.get_u32_le() as usize;
-                                r.advance(len);
-                                DumpEntity { type_id, nbt }
-                            })
-                            .collect();
-                        let rng = [r.get_i64_le(), r.get_i64_le()];
-                        DumpChunk {
-                            chunk,
-                            stream_seed,
-                            count,
-                            hash,
-                            full,
-                            block_entities,
-                            entities,
-                            rng,
-                        }
-                    })
-                    .collect();
-                DumpStart {
-                    bounds,
-                    pieces,
-                    step,
-                    index,
-                    chunks,
-                }
-            });
-            DumpCase {
-                structure,
-                dimension,
-                biome,
-                base,
-                seed,
-                chunk,
-                start,
-            }
-        })
-        .collect();
-    assert!(!r.has_remaining(), "trailing bytes in {}", source.name());
-    Dump { palette, cases }
+fn vec3(r: &mut bytes::Bytes) -> [i32; 3] {
+    [r.get_i32_le(), r.get_i32_le(), r.get_i32_le()]
 }
 
-fn dump() -> &'static Dump {
-    static DUMP: LazyLock<Dump> = LazyLock::new(read_dump);
-    &DUMP
+fn read_chunk(r: &mut bytes::Bytes, structure: &str) -> Checked<DumpChunk> {
+    let chunk = ColumnPos::new(r.get_i32_le(), r.get_i32_le());
+    let stream_seed = r.get_i64_le();
+    let count = r.get_u32_le();
+    let hash = r.get_u64_le();
+    let full = (r.get_u8() == 1).then(|| {
+        (0..count)
+            .map(|_| {
+                let pos = vec3(r);
+                (pos, r.get_u32_le())
+            })
+            .collect()
+    });
+    let mut block_entities = Vec::new();
+    for _ in 0..r.get_u32_le() {
+        let pos = vec3(r);
+        let type_id = dump_string(r);
+        let nbt = read_nbt(r, &format!("{structure} {type_id} at {pos:?}"))?;
+        block_entities.push((pos, type_id, nbt));
+    }
+    let mut entities = Vec::new();
+    for _ in 0..r.get_u32_le() {
+        let type_id = dump_string(r);
+        let nbt = read_nbt(r, &format!("{structure} {type_id}"))?;
+        let len = r.get_u32_le() as usize;
+        r.advance(len);
+        entities.push(DumpEntity { type_id, nbt });
+    }
+    let rng = [r.get_i64_le(), r.get_i64_le()];
+    Ok(DumpChunk {
+        chunk,
+        stream_seed,
+        count,
+        hash,
+        full,
+        block_entities,
+        entities,
+        rng,
+    })
+}
+
+fn read_start(r: &mut bytes::Bytes, structure: &str) -> Checked<DumpStart> {
+    let bounds = read_box(r);
+    let pieces = r.get_u32_le();
+    let step = r.get_u8();
+    let index = r.get_u32_le();
+    let mut chunks = Vec::new();
+    for _ in 0..r.get_u32_le() {
+        chunks.push(read_chunk(r, structure)?);
+    }
+    Ok(DumpStart {
+        bounds,
+        pieces,
+        step,
+        index,
+        chunks,
+    })
+}
+
+fn read_dump() -> Checked<Dump> {
+    let source = fixture("structure_geometry");
+    let mut r = bytes::Bytes::from(source.dump(MAGIC));
+    let palette = (0..r.get_u32_le()).map(|_| dump_string(&mut r)).collect();
+    let mut cases = Vec::new();
+    for _ in 0..r.get_u32_le() {
+        let structure = dump_string(&mut r);
+        let dimension = dump_string(&mut r);
+        let biome = dump_string(&mut r);
+        let base = r.get_u8();
+        let seed = r.get_i64_le();
+        let chunk = ColumnPos::new(r.get_i32_le(), r.get_i32_le());
+        let start = if r.get_u8() == 1 {
+            Some(read_start(&mut r, &structure)?)
+        } else {
+            None
+        };
+        cases.push(DumpCase {
+            structure,
+            dimension,
+            biome,
+            base,
+            seed,
+            chunk,
+            start,
+        });
+    }
+    assert!(!r.has_remaining(), "trailing bytes in {}", source.name());
+    Ok(Dump { palette, cases })
+}
+
+fn dump() -> Checked<&'static Dump> {
+    static DUMP: LazyLock<Checked<Dump>> = LazyLock::new(read_dump);
+    DUMP.as_ref()
+        .map_err(|fault| Fault::new(format!("{fault:?}")))
 }
 
 fn predicates() -> Checked<&'static HeightmapPredicates> {
@@ -387,22 +396,24 @@ fn region(case: &DumpCase, bounds: BoundingBox) -> Checked<BoxRegion> {
     )
 }
 
-fn palette_index() -> &'static HashMap<VoxelId, u32> {
-    static INDEX: LazyLock<HashMap<VoxelId, u32>> = LazyLock::new(|| {
-        dump()
-            .palette
-            .iter()
-            .enumerate()
-            .map(|(index, text)| (resolve(&parse_state(text)), index as u32))
-            .collect()
+fn palette_index() -> Checked<&'static HashMap<VoxelId, u32>> {
+    static INDEX: LazyLock<Option<HashMap<VoxelId, u32>>> = LazyLock::new(|| {
+        let dump = dump().ok()?;
+        Some(
+            dump.palette
+                .iter()
+                .enumerate()
+                .map(|(index, text)| (resolve(&parse_state(text)), index as u32))
+                .collect(),
+        )
     });
-    &INDEX
+    INDEX.as_ref().or_fault("the dump reads")
 }
 
 fn palette_name(index: u32) -> &'static str {
     dump()
-        .palette
-        .get(index as usize)
+        .ok()
+        .and_then(|dump| dump.palette.get(index as usize))
         .map_or("an unknown state", String::as_str)
 }
 
@@ -540,11 +551,11 @@ fn compare_chunk(
     block_entities: &[GeneratedBlockEntity],
     spawns: &[GeneratedEntity],
     rng: [i64; 2],
-) -> Vec<String> {
+) -> Checked<Vec<String>> {
     let mut faults = Vec::new();
     let fault = |faults: &mut Vec<String>, what: String| faults.push(format!("{label}: {what}"));
     let written = written(writes);
-    let palette = palette_index();
+    let palette = palette_index()?;
     let mut entries = Vec::with_capacity(written.len());
     for (pos, state) in &written {
         match palette.get(state) {
@@ -602,7 +613,7 @@ fn compare_chunk(
             ),
         );
     }
-    faults
+    Ok(faults)
 }
 
 mod exhaustive {
@@ -610,7 +621,7 @@ mod exhaustive {
 
     #[test]
     fn structure_geometry_matches_the_oracle_chunk_by_chunk() -> Checked {
-        let dump = dump();
+        let dump = dump()?;
         let frozen = frozen_shared();
         let program = program()?;
         let mut faults = Vec::new();
@@ -672,7 +683,7 @@ mod exhaustive {
                     &by_position(&block_entities),
                     &spawns,
                     [rng.next_java_long(), rng.next_java_long()],
-                ));
+                )?);
                 chunks += 1;
             }
             placed += 1;

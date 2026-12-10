@@ -211,7 +211,7 @@ fn the_populate_feature_is_the_populate_step() {
     let ids = BetaOreBlockIds::resolve(mcrs_minecraft_registry_fixtures::corpus());
     let through_program = writes(&|region| {
         ctx.decoration
-            .run(region, 0, &[], &mut DecorationScratch::default())
+            .run(region, 0, &[], &mut DecorationScratch::default());
     });
     let direct = writes(&|region| apply_beta_ores_in(region, center.x, center.z, seed, &ids));
 

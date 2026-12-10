@@ -268,7 +268,7 @@ mod exhaustive {
 
     #[test]
     fn beta_cave_parity_gate() -> Checked {
-        let corpus = load_corpus();
+        let corpus = load_corpus()?;
         let router = build_beta_router().unwrap();
         let (source, _) = build_beta_biome_source().unwrap();
         let table =

@@ -2,6 +2,8 @@ use mcrs_minecraft_resource::ResourceLocationBuf;
 use std::collections::HashMap;
 use std::io::Cursor;
 
+use crate::fault::{Checked, Fault};
+
 use bytes::Buf;
 use glam::IVec3;
 use mcrs_minecraft_fixtures::fixture;
@@ -39,12 +41,12 @@ pub(crate) struct DumpCase {
     pub start: Option<(BoundingBox, Vec<NbtCompound>)>,
 }
 
-pub(crate) fn read_nbt(r: &mut bytes::Bytes, label: &str) -> NbtCompound {
+pub(crate) fn read_nbt(r: &mut bytes::Bytes, label: &str) -> Checked<NbtCompound> {
     let len = r.get_u32_le() as usize;
     let bytes = r.copy_to_bytes(len);
-    Nbt::read(&mut NbtReadHelper::new(Cursor::new(&bytes[..])))
-        .unwrap_or_else(|e| panic!("{label}: {e}"))
-        .root_tag
+    let nbt = Nbt::read(&mut NbtReadHelper::new(Cursor::new(&bytes[..])))
+        .map_err(|e| Fault::new(format!("{label}: {e}")))?;
+    Ok(nbt.root_tag)
 }
 
 pub(crate) fn read_box(r: &mut impl Buf) -> BoundingBox {
@@ -56,33 +58,41 @@ pub(crate) fn read_box(r: &mut impl Buf) -> BoundingBox {
     }
 }
 
-fn read_dump() -> Vec<DumpCase> {
+fn read_start(r: &mut bytes::Bytes, structure: &str) -> Checked<(BoundingBox, Vec<NbtCompound>)> {
+    let bounds = read_box(r);
+    let count = r.get_u32_le();
+    let mut pieces = Vec::new();
+    for i in 0..count {
+        pieces.push(read_nbt(r, &format!("{structure} piece #{i}"))?);
+    }
+    Ok((bounds, pieces))
+}
+
+fn read_dump() -> Checked<Vec<DumpCase>> {
     let source = fixture("structure_pieces");
     let mut r = bytes::Bytes::from(source.dump(MAGIC));
-    let cases = (0..r.get_u32_le())
-        .map(|_| {
-            let seed = r.get_i64_le();
-            let dimension = dump_string(&mut r);
-            let structure = dump_string(&mut r);
-            let chunk = ColumnPos::new(r.get_i32_le(), r.get_i32_le());
-            let start = (r.get_u8() == 1).then(|| {
-                let bounds = read_box(&mut r);
-                let pieces = (0..r.get_u32_le())
-                    .map(|i| read_nbt(&mut r, &format!("{structure} piece #{i}")))
-                    .collect();
-                (bounds, pieces)
-            });
-            DumpCase {
-                seed,
-                dimension,
-                structure,
-                chunk,
-                start,
-            }
-        })
-        .collect();
+    let count = r.get_u32_le();
+    let mut cases = Vec::new();
+    for _ in 0..count {
+        let seed = r.get_i64_le();
+        let dimension = dump_string(&mut r);
+        let structure = dump_string(&mut r);
+        let chunk = ColumnPos::new(r.get_i32_le(), r.get_i32_le());
+        let start = if r.get_u8() == 1 {
+            Some(read_start(&mut r, &structure)?)
+        } else {
+            None
+        };
+        cases.push(DumpCase {
+            seed,
+            dimension,
+            structure,
+            chunk,
+            start,
+        });
+    }
     assert!(!r.has_remaining(), "trailing bytes in {}", source.name());
-    cases
+    Ok(cases)
 }
 
 pub(crate) fn comparable(piece: &NbtCompound) -> NbtCompound {
@@ -102,8 +112,8 @@ mod exhaustive {
     use super::*;
 
     #[test]
-    fn structure_pieces_serialise_as_the_reference_writes_them() {
-        let dump = read_dump();
+    fn structure_pieces_serialise_as_the_reference_writes_them() -> Checked {
+        let dump = read_dump()?;
         let frozen = frozen_shared();
         let mut indices: HashMap<(i64, String), StructureIndex> = HashMap::new();
         let mut compared = 0;
@@ -152,5 +162,6 @@ mod exhaustive {
             compared += 1;
         }
         assert_eq!((compared, pieces), (592, 40906));
+        Ok(())
     }
 }

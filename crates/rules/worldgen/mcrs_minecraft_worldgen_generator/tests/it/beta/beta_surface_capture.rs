@@ -48,9 +48,10 @@ mod serde_base64 {
     }
 }
 
-pub(crate) fn load_corpus() -> BetaSurfaceCorpus {
-    serde_json::from_str(include_str!("../../fixtures/beta_surface_corpus.json"))
-        .expect("valid corpus JSON")
+pub(crate) fn load_corpus() -> Checked<BetaSurfaceCorpus> {
+    Ok(serde_json::from_str(include_str!(
+        "../../fixtures/beta_surface_corpus.json"
+    ))?)
 }
 
 pub(crate) fn named_state(name: &str) -> Checked<BlockStateId> {
@@ -351,7 +352,7 @@ mod exhaustive {
 
     #[test]
     fn beta_surface_parity_gate() -> Checked {
-        let corpus = load_corpus();
+        let corpus = load_corpus()?;
         let terrain = build_beta_router().unwrap();
         let (biome_source, _) = build_beta_biome_source().unwrap();
         let biome_table = build_beta_lookup_table();
