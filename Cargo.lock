@@ -9651,6 +9651,7 @@ dependencies = [
  "socket2",
  "tokio",
  "tracing",
+ "ureq",
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",

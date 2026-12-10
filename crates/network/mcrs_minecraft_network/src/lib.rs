@@ -25,6 +25,8 @@ mod play_pings;
 #[cfg(all(feature = "bevy", not(target_family = "wasm")))]
 mod proxy_header;
 mod session;
+#[cfg(not(target_family = "wasm"))]
+mod session_call;
 mod shared_frames;
 #[cfg(all(feature = "bevy", not(target_family = "wasm")))]
 pub mod webtransport;
@@ -52,6 +54,8 @@ pub use crate::session::{
     HasJoinedRequest, JOIN_CONTENT_TYPE, JoinFailure, JoinRequest, NotCompleted, SessionAnswer,
     VerifiedProfile, classify_has_joined, classify_join,
 };
+#[cfg(not(target_family = "wasm"))]
+pub use crate::session_call::SessionCall;
 pub use crate::shared_frames::{SharedAppend, SharedFrames};
 #[cfg(not(target_family = "wasm"))]
 pub use crate::writer_wakes::WriterWakes;
