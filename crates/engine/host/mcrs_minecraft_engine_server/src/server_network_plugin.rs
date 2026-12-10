@@ -42,6 +42,7 @@ impl ServerNetworkPlugin {
         Self {
             bind_address: SocketAddrV4::new(Ipv4Addr::LOCALHOST, 0).into(),
             compression_threshold: NetworkCompressionThreshold(-1),
+            login: LoginPlugin::offline(),
             ..Default::default()
         }
     }
@@ -66,7 +67,7 @@ impl Default for ServerNetworkPlugin {
             rate_limit: InboundRateLimit::default(),
             nbt_budget: NbtBudget::default(),
             profile: ServerProfile::default(),
-            login: LoginPlugin::offline(),
+            login: LoginPlugin::default(),
             forwarding: None,
             proxy_upstreams: Vec::new(),
         }
