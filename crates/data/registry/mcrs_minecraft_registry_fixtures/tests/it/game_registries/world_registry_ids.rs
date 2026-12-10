@@ -24,15 +24,14 @@ fn recorded_by_registry(text: &str) -> BTreeMap<String, Vec<String>> {
     registries
 }
 
-#[test]
-fn the_loader_orders_every_loaded_world_registry_as_the_game_does() {
+fn loader_orders_as_the_game_does(include: impl Fn(&str) -> bool) {
     let set = test_registries();
     let loaded_registries = declared_registries(false);
     let recorded = recorded_by_registry(&fixture("world_registry_ids").text());
 
     let mut compared = 0;
     for (registry, recorded) in recorded {
-        if !loaded_registries.contains(&registry) {
+        if !loaded_registries.contains(&registry) || !include(&registry) {
             continue;
         }
         let known: BTreeSet<&str> = recorded.iter().map(String::as_str).collect();
@@ -47,6 +46,23 @@ fn the_loader_orders_every_loaded_world_registry_as_the_game_does() {
         compared += 1;
     }
     assert!(compared > 0, "no world registry was compared");
+}
+
+#[test]
+fn the_loader_orders_a_few_world_registries_as_the_game_does() {
+    loader_orders_as_the_game_does(|registry| {
+        matches!(
+            registry,
+            "minecraft:worldgen/biome" | "minecraft:dimension_type" | "minecraft:timeline"
+        )
+    });
+}
+
+mod exhaustive {
+    #[test]
+    fn the_loader_orders_every_loaded_world_registry_as_the_game_does() {
+        super::loader_orders_as_the_game_does(|_| true);
+    }
 }
 
 #[test]
