@@ -9,7 +9,7 @@ use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::ResourceLocationBuf;
-use mcrs_minecraft_worldgen_feature::placer::{WorldStates, decorate};
+use mcrs_minecraft_worldgen_feature::placer::{PlacerScratch, WorldStates, decorate};
 use mcrs_minecraft_worldgen_feature::template::Template;
 use mcrs_minecraft_worldgen_staging::{ColumnRegion, Decoration};
 use mcrs_minecraft_worldgen_structure::frozen::DimensionStructureTables;
@@ -17,14 +17,19 @@ use mcrs_minecraft_worldgen_structure::piece::Start;
 use mcrs_voxel::{BlockPos, ColumnPos};
 use tracing::{error, warn};
 
-use crate::DecorationScratch;
 use crate::dimension_plan::{PlanInputs, feature_program, structure_tables};
 use crate::feature_program::FeatureProgram;
-use crate::generator::decoration_seed;
+use crate::generator::{RunScratch, decoration_seed};
 use crate::plan_error::PlanError;
 use crate::resolver::world_states;
 use crate::structures::place::{column_clip, place_structures};
 use crate::world_tables::{MissingTable, WorldTables, WorldgenInputs};
+
+#[derive(Default)]
+pub struct DecorationScratch {
+    pub(crate) placer: PlacerScratch,
+    pub(crate) pool: RunScratch,
+}
 
 #[derive(Clone)]
 pub struct FeatureDecoration {

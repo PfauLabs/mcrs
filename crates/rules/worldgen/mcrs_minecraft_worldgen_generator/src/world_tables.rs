@@ -22,8 +22,16 @@ use mcrs_minecraft_worldgen_structure::frozen::FrozenStructures;
 use mcrs_minecraft_worldgen_structure::{Structure, StructureSet};
 
 use crate::structures::{StructureInputs, VariantInputs, freeze};
-use crate::world_tables_error::WorldTablesError;
 use mcrs_minecraft_worldgen_feature::template::resolve_palette_state;
+
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
+pub enum WorldTablesError {
+    #[error("the loaded registries cannot list their spawn conditions: {0}")]
+    SpawnConditions(String),
+    #[error("the structure registries do not resolve: {0}")]
+    StructureFreeze(String),
+}
 
 pub struct WorldgenInputs<'a> {
     pub registries: &'a Registries,

@@ -1,7 +1,7 @@
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_worldgen_feature::compile::FeatureCompileError;
 
-use crate::world_tables_error::WorldTablesError;
+use crate::world_tables::WorldTablesError;
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[non_exhaustive]
