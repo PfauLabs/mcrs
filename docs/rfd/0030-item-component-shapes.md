@@ -1031,9 +1031,9 @@ count and the damage. A system reads it with `stack.get()`.
 The wire form of a text is a network NBT. The value holds the tape of the text (decision 1 of
 section "The decisions of step 5"). The saved write replays that tape into the serializer. The
 saved read takes a text in each form that `text-component.md` accepts and writes the tape. The
-tooltip is the one reader. Its view of `Lore` gives each line as one tape, and the tooltip gets
-a `Text` from a line when the hovered stack changes. That view is a private type
-of `item_tooltip`.
+tooltip is the one reader. It reads each line of `Lore` as one tape, and it gets a `Text` from a
+line when the hovered stack changes. The tooltip does this through private functions over
+`ValueRef`. `Lore` has no Rust type.
 
 ### The irregular types
 
@@ -1112,13 +1112,24 @@ codec has one arm for each shape kind, and the compiler checks that `match`.
 | `Equippable`, with `EquippableSlot` and `SlotGroup` | `inventory_menu`, `engine_inventory_click`, `player_holders` | `item_equipment`, a new crate |
 | `SwingAnimation`, `SwingKind`, `AttackAnimation`, `InteractAnimation`, `PiercingWeapon` | `vanilla_swing`, `vanilla_block_place` | `swing`, the kernel of `arm-swing.md` |
 | `Enchantments` | `vanilla_death`, `player_holders`, `loot_condition` | `enchantment`; each of the three holds it today |
-| `CustomName`, `ItemName`, `Lore`, `Rarity`, `TooltipDisplay`, the attribute lines, the painting line | `item_tooltip` | private types of `item_tooltip` |
+| `AttributeModifiers`, `AttributeModifier`, `ModifierDisplay` | `item_tooltip`, `predicate`, `loot_table` | `item_equipment`, beside `SlotGroup` |
+| `TooltipDisplay` | `item_tooltip` | a private type of `item_tooltip` |
+| `CustomName`, `ItemName`, `Lore`, `Rarity`, the painting line | `item_tooltip` | no type: private functions over `ValueRef` in `item_tooltip` |
 | `ItemModel` | `item_icon` | a private type of `item_icon` |
 | `CustomModelData`, `Trim`, `BlockState`, `DyedColor`, `PotionContents`, `FireworkExplosion` | `item_model` | private types of `item_model` |
 | `AttackRange` | `client_gui` | a private type of `client_gui`, until a kernel of `reach.md` reads it |
 | `Tool` | `loot_condition` | a private type of `loot_condition`, until a block breaking kernel reads it |
 
 - A view with one reader is a private type of that reader. It needs no crate and no witness.
+- A value that a reader only tests for presence or reads as one scalar or one text gets no type.
+  The reader calls a private function over `ValueRef`.
+- `AttributeModifiers` has three readers: `item_tooltip`, `predicate` and `loot_table`. It lives in
+  `item_equipment`, because its `slot` is a `SlotGroup`. The view is `Copy` and borrows the bytes
+  of the stack. It holds no heap. Its entry holds `Id<Attribute>`, a `ResourceLocation<'a>`, an
+  `f64`, a `ModifierOperation`, a `SlotGroup` and a display that holds a `TextTape<'a>`.
+- `AttributeId(u16)` of `item_component` ends and `Id<Attribute>` replaces it. The
+  `AttributeId(i32)` of `attribute_key` stays.
+- `loot_table` is the one writer of `AttributeModifiers`. It writes through `TypedWrite`.
 - A view with two or more readers lives in the existing crate of its domain. Only the
   equipment has no such crate.
 - `item_tooltip` reads the enchantment map through the cursor. It prints a name for each dense
@@ -1137,7 +1148,8 @@ codec has one arm for each shape kind, and the compiler checks that `match`.
 | `item_stack` | 4 | 10 | `lib`, `item_stack`, `count`, `patch`, `stack_view`, `stack_error`, `max_stack_size`, `max_damage`, `damage`, `unbreakable` | `item_shape` |
 | `item_stack_saved` | 4 | 6 | `lib`, `saved`, `saved_seed`, `saved_text`, `nbt_depth`, `saved_error` | `item_stack`, `item_shape`, `serde`, `text` |
 | `item_stack_hash` | 4 | 7 | `lib`, `hash_stack`, `node_hash`, `node_serializer`, `array_serializer`, `hash_scratch`, `hash_error` | `item_stack_saved` |
-| `item_equipment` | 4 | 4 | `lib`, `equippable_slot`, `slot_group`, `equippable` | `item_shape` |
+| `item_equipment` | 4 | 7 | `lib`, `equippable_slot`, `slot_group`, `equippable`, `attribute_modifiers`, `attribute_modifier`, `modifier_display` | `item_shape`, `item_component_key`, `attribute_key`, `resource`, `resource_id`, `serde` |
+| `item_tooltip` | 4 | 15 | the 14 of today and `tooltip_display` | as today |
 | `item_table` | 4 | 8 to 11 | the 8 of today, and `prototype`, `prototypes`, `stack_with_table` of `item_stack` | `item_stack_saved` |
 | `swing` | 4 | 8 | the 3 of today and 5 views | `item_shape` |
 | `enchantment` | 4 | 5 | the 4 of today and `enchantments` | `item_shape`, a new line of its manifest |
@@ -1169,7 +1181,7 @@ it hides no more functions than it shows.
 | `item_stack` | about 20 | about 6 | `Patch`, at most 7 | it passes only because no list is longer than 7 |
 | `item_stack_saved` | 2 | about 25 | 1 | it passes |
 | `item_stack_hash` | 3 | about 30 | 1 | it passes |
-| `item_equipment` | 4 | 0 | 2 | it passes |
+| `item_equipment` | 6 | 0 | 2 | it passes |
 
 The hash of a value is an implementation of `Hash`, and its equality is `ValueView::same`. A function
 in a trait implementation is not in the count, and an iterator of the cursor is a trait
@@ -1539,10 +1551,10 @@ newtype variant and an integer of 128 bits.
   rebuilds a `Text` from a tape. For a human-readable sink, the walk rebuilds the `Text` and
   serializes that `Text` into the sink. This path allocates, and no tick writes a human-readable
   form.
-- The view of `Lore` of step 7 rebuilds a `Text` from the tape of a line in the same way.
+- The tooltip of step 7 rebuilds a `Text` from the tape of a line of `Lore` in the same way.
 
-`TextTape` becomes `pub` in group G6 of step 7, when the view of `Lore` reads it (decision 5 of
-section "The decisions of step 7"). Its encoding, its recorder and its split stay private to
+`TextTape` becomes `pub` in group G6 of step 7, when the display of an attribute modifier holds it
+(decision 5 of section "The decisions of step 7"). Its encoding, its recorder and its split stay private to
 `item_shape`.
 
 Effects:
@@ -1703,7 +1715,7 @@ author of a view has no second check to pass. `TextTape` becomes `pub` in group 
 view needs it.
 
 **5. The tape.** `TextTape<'a>` becomes `pub` in group G6. It implements `Serialize` and `Deserializer`, with the
-error `ShapeError`. The view of `Lore` needs both. `item_shape` depends on `serde` for it.
+error `ShapeError`. The display of an attribute modifier and the tooltip need both. `item_shape` depends on `serde` for it.
 `serde` adds no crate to its build, because `resource`, `wire` and `nbt` take it. The encoding,
 the recorder and the split of the tape stay private. The file `tape.rs`
 absorbs `tape_reader.rs`.
@@ -1793,7 +1805,7 @@ does not exist.
 | G3 | `MaxStackSize` | 1 file of `item_stack` | the readers of G2 and `Count::capacity` | `Count::capacity` takes the view. The 22 fixtures that call `ItemTable::leak` build the table through the bake. `item_stack` goes from 49 to 53 entries in G2 and G3, and this stays allowed until step 9. |
 | G4 | `Equippable`, with `EquippableSlot` and `SlotGroup` | `item_equipment`, a new crate | `inventory_menu`, `engine_inventory_click`, `player_holders`, `entity_view` | |
 | G5 | `Enchantments`, `StoredEnchantments` | `Enchantments` and `EnchantmentLevel` in `enchantment` | `vanilla_death`, `player_holders`, `loot_condition`, `loot_table`, `predicate`, `item_model` | `TypedWrite` for `Enchantments`, written by id. `Enchantments` loses `Component` and `EntityForm`. `EnchantmentId` ends and `Id<Enchantment>` replaces it. `StoredEnchantments` has no type, because no reader exists. `item_tooltip` reads the map through the cursor and needs no type of `enchantment`. |
-| G6 | `CustomName`, `ItemName`, `Lore`, `Rarity`, `TooltipDisplay`, the attribute lines, the painting line | private types of `item_tooltip` | `item_tooltip` | The maintainer decides the home of `AttributeModifiers` before G6. `TextTape` becomes `pub`. |
+| G6 | `AttributeModifiers` with `AttributeModifier` and `ModifierDisplay`; then `CustomName`, `ItemName`, `Lore`, `Rarity`, `TooltipDisplay`, the painting line | the first three in `item_equipment`; `TooltipDisplay` a private type of `item_tooltip`; the others no type | `item_tooltip`, `predicate`, `loot_table` | G6a moves the attribute types. G6b moves the text and display types. `TextTape` becomes `pub`. `AttributeId(u16)` ends. `loot_table` writes `AttributeModifiers` through `TypedWrite`. The view holds no heap, and the allocation test of `predicate` still passes. |
 | G7 | `ItemModel`; `CustomModelData`, `Trim`, `BlockState`, `DyedColor`, `PotionContents`, `FireworkExplosion`; `AttackRange` | private types of `item_icon`, `item_model` and `client_gui` | the same three crates | `AttackRange` stays private to `client_gui` until a kernel of `reach.md` reads it. |
 | G8 | `MapDecorations`, `ContainerLoot`; `Tool` | `map_decorations` and `container_loot` read and write through the seed and the walk, as the other roots with `SavedNbt` do. `Tool` is a private type of `loot_condition`. | `loot_condition` | A type with no reader gets no Rust type. |
 
@@ -1802,6 +1814,17 @@ does not exist.
 - `predicate` and `loot_table` read through `Values`, and they compare through `ValueView::same`. Steps 10 and 11 of the migration finish this work.
 - `registry_fixtures` builds a stack through the bake, from G3.
 - Step 8 deletes `StackView::get` and `Prototype::get` in the commit that moves the last reader.
+- G6 changes tests by these rulings:
+  - A row of `item_stack` that expects a typed error variant for `CustomName`, `Rarity`,
+    `PaintingVariant` or `Lore` expects the error of the shape path. The row must still fail.
+  - The test of a list of 257 lines of `Lore` keeps its write and hash halves. A route of the
+    public API must refuse the list. The node has the maximum 256 (STK-SHP-013).
+  - A test of `engine_inventory_click` that sets `Rarity` or `Lore` sets a type that stays in the
+    sum.
+  - An unknown attribute id in `type` and an unknown component id in `hidden_components` are
+    decode errors, as STK-SHP-016 and the registry table of `item-stack.md` state.
+  - The saved form of `hidden_components` drops a repeated element. A display with `type` `default`
+    and a `value` is accepted, because `value` is not read for the other types (STK-SHP-016).
 
 ### The lines of `.deslop-please.allow` of the item chain
 
