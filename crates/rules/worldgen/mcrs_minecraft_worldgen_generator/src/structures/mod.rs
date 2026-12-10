@@ -17,11 +17,11 @@ use mcrs_minecraft_worldgen_structure::frozen::{
     ElementId, FrozenElement, FrozenPool, FrozenSet, FrozenStructure, FrozenStructures,
     OceanRuinConfig, PoolId, SetId, StructureId, StructureKind, TemplateId,
 };
-use mcrs_minecraft_worldgen_structure::hardcoded::{nether_fossil, ruined_portal, shipwreck};
 use mcrs_minecraft_worldgen_structure::piece::TERRAIN_MARGIN;
 use mcrs_minecraft_worldgen_structure::spawn_condition::{
     IdSet, SpawnSelector, VariantTable, VariantTables,
 };
+use mcrs_minecraft_worldgen_structure::structure_templates;
 use mcrs_minecraft_worldgen_structure::{
     JigsawConfig, PoolAlias, Structure, StructurePlacement, StructureSet, TerrainAdaptation,
 };
@@ -438,7 +438,7 @@ where
             },
             Structure::NetherFossil { height, .. } => StructureKind::NetherFossil {
                 height: *height,
-                templates: templates(nether_fossil::TEMPLATES),
+                templates: templates(structure_templates::NETHER_FOSSIL),
             },
             Structure::OceanMonument { .. } => StructureKind::OceanMonument {
                 surrounding: biome_tag_mask(
@@ -463,8 +463,8 @@ where
                 )?,
             }),
             Structure::RuinedPortal { setups, .. } => {
-                let portals = templates(ruined_portal::PORTALS);
-                let giant_portals = templates(ruined_portal::GIANT_PORTALS);
+                let portals = templates(structure_templates::PORTALS);
+                let giant_portals = templates(structure_templates::GIANT_PORTALS);
                 StructureKind::RuinedPortal {
                     setups: setups.0.clone(),
                     portals,
@@ -474,9 +474,9 @@ where
             Structure::Shipwreck { is_beached, .. } => StructureKind::Shipwreck {
                 is_beached: *is_beached,
                 templates: templates(if *is_beached {
-                    shipwreck::BEACHED
+                    structure_templates::SHIPWRECK_BEACHED
                 } else {
-                    shipwreck::OCEAN
+                    structure_templates::SHIPWRECK_OCEAN
                 }),
             },
             Structure::Stronghold { .. } => StructureKind::Stronghold,

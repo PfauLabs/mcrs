@@ -3,7 +3,7 @@ use mcrs_minecraft_block_predicate::predicate::HeightmapName;
 use mcrs_minecraft_core::{Mirror, Rotation};
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::legacy::LegacyRandom;
-use mcrs_minecraft_resource::{ResourceLocation, rl};
+use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_worldgen_feature::template::{bounding_box, transform};
 use mcrs_voxel::BoundingBox;
 
@@ -14,57 +14,7 @@ use crate::orient::random_rotation;
 use crate::piece::{OceanRuinPiece, Piece};
 use crate::piece_box::PieceBox;
 use crate::site::{Context, Site, SiteWorld, Stub};
-
-pub const TEMPLATES: &[ResourceLocation<'static>] = &[
-    rl!("minecraft:underwater_ruin/warm_1"),
-    rl!("minecraft:underwater_ruin/warm_2"),
-    rl!("minecraft:underwater_ruin/warm_3"),
-    rl!("minecraft:underwater_ruin/warm_4"),
-    rl!("minecraft:underwater_ruin/warm_5"),
-    rl!("minecraft:underwater_ruin/warm_6"),
-    rl!("minecraft:underwater_ruin/warm_7"),
-    rl!("minecraft:underwater_ruin/warm_8"),
-    rl!("minecraft:underwater_ruin/brick_1"),
-    rl!("minecraft:underwater_ruin/brick_2"),
-    rl!("minecraft:underwater_ruin/brick_3"),
-    rl!("minecraft:underwater_ruin/brick_4"),
-    rl!("minecraft:underwater_ruin/brick_5"),
-    rl!("minecraft:underwater_ruin/brick_6"),
-    rl!("minecraft:underwater_ruin/brick_7"),
-    rl!("minecraft:underwater_ruin/brick_8"),
-    rl!("minecraft:underwater_ruin/cracked_1"),
-    rl!("minecraft:underwater_ruin/cracked_2"),
-    rl!("minecraft:underwater_ruin/cracked_3"),
-    rl!("minecraft:underwater_ruin/cracked_4"),
-    rl!("minecraft:underwater_ruin/cracked_5"),
-    rl!("minecraft:underwater_ruin/cracked_6"),
-    rl!("minecraft:underwater_ruin/cracked_7"),
-    rl!("minecraft:underwater_ruin/cracked_8"),
-    rl!("minecraft:underwater_ruin/mossy_1"),
-    rl!("minecraft:underwater_ruin/mossy_2"),
-    rl!("minecraft:underwater_ruin/mossy_3"),
-    rl!("minecraft:underwater_ruin/mossy_4"),
-    rl!("minecraft:underwater_ruin/mossy_5"),
-    rl!("minecraft:underwater_ruin/mossy_6"),
-    rl!("minecraft:underwater_ruin/mossy_7"),
-    rl!("minecraft:underwater_ruin/mossy_8"),
-    rl!("minecraft:underwater_ruin/big_brick_1"),
-    rl!("minecraft:underwater_ruin/big_brick_2"),
-    rl!("minecraft:underwater_ruin/big_brick_3"),
-    rl!("minecraft:underwater_ruin/big_brick_8"),
-    rl!("minecraft:underwater_ruin/big_mossy_1"),
-    rl!("minecraft:underwater_ruin/big_mossy_2"),
-    rl!("minecraft:underwater_ruin/big_mossy_3"),
-    rl!("minecraft:underwater_ruin/big_mossy_8"),
-    rl!("minecraft:underwater_ruin/big_cracked_1"),
-    rl!("minecraft:underwater_ruin/big_cracked_2"),
-    rl!("minecraft:underwater_ruin/big_cracked_3"),
-    rl!("minecraft:underwater_ruin/big_cracked_8"),
-    rl!("minecraft:underwater_ruin/big_warm_4"),
-    rl!("minecraft:underwater_ruin/big_warm_5"),
-    rl!("minecraft:underwater_ruin/big_warm_6"),
-    rl!("minecraft:underwater_ruin/big_warm_7"),
-];
+use crate::structure_templates::OCEAN_RUIN;
 
 const WARM: &[ResourceLocation<'static>] = family(0, 8);
 const BRICK: &[ResourceLocation<'static>] = family(8, 8);
@@ -76,7 +26,7 @@ const BIG_CRACKED: &[ResourceLocation<'static>] = family(40, 4);
 const BIG_WARM: &[ResourceLocation<'static>] = family(44, 4);
 
 const fn family(start: usize, len: usize) -> &'static [ResourceLocation<'static>] {
-    TEMPLATES.split_at(start).1.split_at(len).0
+    OCEAN_RUIN.split_at(start).1.split_at(len).0
 }
 
 pub fn site(

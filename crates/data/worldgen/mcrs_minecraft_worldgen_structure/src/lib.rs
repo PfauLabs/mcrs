@@ -12,6 +12,7 @@ pub mod placement;
 pub mod plan;
 pub mod site;
 pub mod spawn_condition;
+pub mod structure_templates;
 
 pub use mcrs_minecraft_structure_piece::piece::{OceanTemperature, PortalPlacement};
 pub use piece_box::PieceBox;
@@ -224,11 +225,11 @@ impl Structure {
         match self {
             Structure::EndCity { .. } => hardcoded::end_city::TEMPLATES,
             Structure::Igloo { .. } => hardcoded::igloo::TEMPLATES,
-            Structure::NetherFossil { .. } => hardcoded::nether_fossil::TEMPLATES,
-            Structure::OceanRuin { .. } => hardcoded::ocean_ruin::TEMPLATES,
-            Structure::RuinedPortal { .. } => hardcoded::ruined_portal::TEMPLATES,
-            Structure::Shipwreck { .. } => hardcoded::shipwreck::TEMPLATES,
-            Structure::WoodlandMansion { .. } => hardcoded::woodland_mansion::TEMPLATES,
+            Structure::NetherFossil { .. } => structure_templates::NETHER_FOSSIL,
+            Structure::OceanRuin { .. } => structure_templates::OCEAN_RUIN,
+            Structure::RuinedPortal { .. } => structure_templates::RUINED_PORTAL,
+            Structure::Shipwreck { .. } => structure_templates::SHIPWRECK_OCEAN,
+            Structure::WoodlandMansion { .. } => structure_templates::WOODLAND_MANSION,
             _ => &[],
         }
     }

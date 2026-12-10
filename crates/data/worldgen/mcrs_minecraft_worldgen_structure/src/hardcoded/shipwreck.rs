@@ -3,7 +3,6 @@ use mcrs_minecraft_block_predicate::predicate::HeightmapName;
 use mcrs_minecraft_core::Mirror;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::legacy::LegacyRandom;
-use mcrs_minecraft_resource::{ResourceLocation, rl};
 use mcrs_minecraft_worldgen_feature::template::bounding_box;
 
 use super::{corner_heights, lowest_y, on_top_of_chunk_centre};
@@ -12,45 +11,6 @@ use crate::orient::random_rotation;
 use crate::piece::{Piece, ShipwreckPiece};
 use crate::piece_box::PieceBox;
 use crate::site::{Context, Site, SiteWorld, Stub};
-
-pub const BEACHED: &[ResourceLocation<'static>] = &[
-    rl!("minecraft:shipwreck/with_mast"),
-    rl!("minecraft:shipwreck/sideways_full"),
-    rl!("minecraft:shipwreck/sideways_fronthalf"),
-    rl!("minecraft:shipwreck/sideways_backhalf"),
-    rl!("minecraft:shipwreck/rightsideup_full"),
-    rl!("minecraft:shipwreck/rightsideup_fronthalf"),
-    rl!("minecraft:shipwreck/rightsideup_backhalf"),
-    rl!("minecraft:shipwreck/with_mast_degraded"),
-    rl!("minecraft:shipwreck/rightsideup_full_degraded"),
-    rl!("minecraft:shipwreck/rightsideup_fronthalf_degraded"),
-    rl!("minecraft:shipwreck/rightsideup_backhalf_degraded"),
-];
-
-pub const OCEAN: &[ResourceLocation<'static>] = &[
-    rl!("minecraft:shipwreck/with_mast"),
-    rl!("minecraft:shipwreck/upsidedown_full"),
-    rl!("minecraft:shipwreck/upsidedown_fronthalf"),
-    rl!("minecraft:shipwreck/upsidedown_backhalf"),
-    rl!("minecraft:shipwreck/sideways_full"),
-    rl!("minecraft:shipwreck/sideways_fronthalf"),
-    rl!("minecraft:shipwreck/sideways_backhalf"),
-    rl!("minecraft:shipwreck/rightsideup_full"),
-    rl!("minecraft:shipwreck/rightsideup_fronthalf"),
-    rl!("minecraft:shipwreck/rightsideup_backhalf"),
-    rl!("minecraft:shipwreck/with_mast_degraded"),
-    rl!("minecraft:shipwreck/upsidedown_full_degraded"),
-    rl!("minecraft:shipwreck/upsidedown_fronthalf_degraded"),
-    rl!("minecraft:shipwreck/upsidedown_backhalf_degraded"),
-    rl!("minecraft:shipwreck/sideways_full_degraded"),
-    rl!("minecraft:shipwreck/sideways_fronthalf_degraded"),
-    rl!("minecraft:shipwreck/sideways_backhalf_degraded"),
-    rl!("minecraft:shipwreck/rightsideup_full_degraded"),
-    rl!("minecraft:shipwreck/rightsideup_fronthalf_degraded"),
-    rl!("minecraft:shipwreck/rightsideup_backhalf_degraded"),
-];
-
-pub const TEMPLATES: &[ResourceLocation<'static>] = OCEAN;
 
 const REGION_FIT: i32 = 32;
 

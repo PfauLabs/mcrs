@@ -5,7 +5,6 @@ use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_random::{Random, block_pos_seed};
 use mcrs_minecraft_worldgen_feature::placer::WorldGenVolume;
 use mcrs_minecraft_worldgen_feature::pool::LiquidSettings;
-use mcrs_minecraft_worldgen_structure::hardcoded::mineshaft::decorates_first;
 use mcrs_minecraft_worldgen_template_place::{Placement, SettingsRandom, place_template};
 use mcrs_voxel::{BlockPos, BoundingBox, ColumnPos, SectionPos};
 
@@ -96,7 +95,7 @@ fn desert_pyramid_sink(
     let PieceBox { min, max } = piece.bounds;
     let host = (min.x >> 4..=max.x >> 4)
         .flat_map(|x| (min.z >> 4..=max.z >> 4).map(move |z| ColumnPos::new(x, z)))
-        .min_by(|a, b| decorates_first(*a, *b))
+        .min_by(|a, b| a.decoration_order(*b))
         .expect("a box meets at least one column");
     let seed = decoration_seed(world_seed, host.x * 16, host.z * 16)
         .wrapping_add(i64::from(structure.step_index))

@@ -2,7 +2,6 @@ use glam::IVec3;
 use mcrs_minecraft_core::Mirror;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::legacy::LegacyRandom;
-use mcrs_minecraft_resource::{ResourceLocation, rl};
 use mcrs_minecraft_value_provider::HeightProvider;
 use mcrs_minecraft_worldgen_feature::template::bounding_box;
 
@@ -11,23 +10,6 @@ use crate::orient::random_rotation;
 use crate::piece::{NetherFossilPiece, Piece};
 use crate::piece_box::PieceBox;
 use crate::site::{Context, Site, SiteWorld, Stub};
-
-pub const TEMPLATES: &[ResourceLocation<'static>] = &[
-    rl!("minecraft:nether_fossils/fossil_1"),
-    rl!("minecraft:nether_fossils/fossil_2"),
-    rl!("minecraft:nether_fossils/fossil_3"),
-    rl!("minecraft:nether_fossils/fossil_4"),
-    rl!("minecraft:nether_fossils/fossil_5"),
-    rl!("minecraft:nether_fossils/fossil_6"),
-    rl!("minecraft:nether_fossils/fossil_7"),
-    rl!("minecraft:nether_fossils/fossil_8"),
-    rl!("minecraft:nether_fossils/fossil_9"),
-    rl!("minecraft:nether_fossils/fossil_10"),
-    rl!("minecraft:nether_fossils/fossil_11"),
-    rl!("minecraft:nether_fossils/fossil_12"),
-    rl!("minecraft:nether_fossils/fossil_13"),
-    rl!("minecraft:nether_fossils/fossil_14"),
-];
 
 pub fn site(
     height: &HeightProvider,

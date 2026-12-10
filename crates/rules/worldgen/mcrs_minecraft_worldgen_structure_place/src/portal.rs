@@ -13,7 +13,6 @@ use mcrs_minecraft_worldgen_feature::proto::{ProcessorRule, StructureProcessor};
 use mcrs_minecraft_worldgen_feature::rule_test::RuleTest;
 use mcrs_minecraft_worldgen_feature::template::FrozenTemplate;
 use mcrs_minecraft_worldgen_structure::RuinedPortalSetup;
-use mcrs_minecraft_worldgen_structure::hardcoded::ruined_portal::heightmap;
 use mcrs_minecraft_worldgen_structure::piece::{PortalProperties, RuinedPortalPiece};
 use mcrs_minecraft_worldgen_structure::{PortalPlacement, PortalPlacement::OnOceanFloor};
 use mcrs_minecraft_worldgen_template_place::GeneratedEntity;
@@ -294,7 +293,7 @@ impl<W: WorldGenVolume> Portal<'_, W> {
                 if self.rng.next_f64() >= f64::from(chance) {
                     continue;
                 }
-                let surface_y = self.volume.height(heightmap(placement), x, z) - 1;
+                let surface_y = self.volume.height(placement.heightmap(), x, z) - 1;
                 let y = if follows_ground {
                     surface_y
                 } else {

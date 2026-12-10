@@ -12,7 +12,6 @@ use mcrs_minecraft_worldgen_feature::compile::{
 use mcrs_minecraft_worldgen_feature::placer::{BiomeMask, StateMask, WorldGenVolume, WorldStates};
 use mcrs_minecraft_worldgen_structure::MineshaftType;
 use mcrs_minecraft_worldgen_structure::PieceBox;
-use mcrs_minecraft_worldgen_structure::hardcoded::mineshaft::decorates_first;
 use mcrs_minecraft_worldgen_structure::piece::{MineshaftKind, MineshaftPiece};
 use mcrs_minecraft_worldgen_template_place::{GeneratedEntity, chest_minecart};
 use mcrs_voxel::{BlockPos, BoundingBox, ColumnPos};
@@ -321,7 +320,7 @@ fn corridor<W: WorldGenVolume>(
     let length = num_sections * 5 - 1;
     let column = ColumnPos::new(c.clip.min.x >> 4, c.clip.min.z >> 4);
     let draws_spawner = spider_corridor
-        && spawner_host.is_none_or(|host| decorates_first(column, host) != Ordering::Greater);
+        && spawner_host.is_none_or(|host| column.decoration_order(host) != Ordering::Greater);
     let hosts_spawner = spawner_host == Some(column);
     air(b, c, [0, 0, 0], [2, 1, length]);
     c.generate_maybe_box(

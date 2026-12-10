@@ -4,7 +4,6 @@ use mcrs_minecraft_block_predicate::predicate::HeightmapName;
 use mcrs_minecraft_core::{Mirror, Rotation};
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::legacy::LegacyRandom;
-use mcrs_minecraft_resource::{ResourceLocation, rl};
 use mcrs_minecraft_worldgen_feature::template::bounding_box;
 
 use crate::frozen::TemplateId;
@@ -13,34 +12,8 @@ use crate::piece::{Piece, PortalProperties, RuinedPortalPiece};
 use crate::site::{Context, Site, SiteWorld, Stub};
 use crate::{PortalPlacement, RuinedPortalSetup};
 
-pub const TEMPLATES: &[ResourceLocation<'static>] = &[
-    rl!("minecraft:ruined_portal/portal_1"),
-    rl!("minecraft:ruined_portal/portal_2"),
-    rl!("minecraft:ruined_portal/portal_3"),
-    rl!("minecraft:ruined_portal/portal_4"),
-    rl!("minecraft:ruined_portal/portal_5"),
-    rl!("minecraft:ruined_portal/portal_6"),
-    rl!("minecraft:ruined_portal/portal_7"),
-    rl!("minecraft:ruined_portal/portal_8"),
-    rl!("minecraft:ruined_portal/portal_9"),
-    rl!("minecraft:ruined_portal/portal_10"),
-    rl!("minecraft:ruined_portal/giant_portal_1"),
-    rl!("minecraft:ruined_portal/giant_portal_2"),
-    rl!("minecraft:ruined_portal/giant_portal_3"),
-];
-
-pub const PORTALS: &[ResourceLocation<'static>] = TEMPLATES.split_at(10).0;
-pub const GIANT_PORTALS: &[ResourceLocation<'static>] = TEMPLATES.split_at(10).1;
-
 const GIANT_PORTAL_PROBABILITY: f32 = 0.05;
 const MIN_Y_INDEX: i32 = 15;
-
-pub fn heightmap(placement: PortalPlacement) -> HeightmapName {
-    match placement {
-        PortalPlacement::OnOceanFloor => HeightmapName::OceanFloorWg,
-        _ => HeightmapName::WorldSurfaceWg,
-    }
-}
 
 pub fn site(
     setups: &[RuinedPortalSetup],
@@ -78,7 +51,7 @@ pub fn site(
     let centre = bounds.block_box().center();
     let surface_y = ctx
         .world
-        .free_height(centre.x, centre.z, heightmap(chosen.placement))
+        .free_height(centre.x, centre.z, chosen.placement.heightmap())
         - 1;
     let min_y = ctx.accessor_min_y + MIN_Y_INDEX;
     let y_span = bounds.max.y - bounds.min.y + 1;
