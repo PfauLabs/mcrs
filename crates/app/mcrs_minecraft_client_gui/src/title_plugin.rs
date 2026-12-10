@@ -1,11 +1,12 @@
 use bevy::prelude::*;
 use mcrs_minecraft_client_session::Player;
 use mcrs_minecraft_gui_scene::{GuiPhase, GuiPointerSystems};
-use mcrs_minecraft_gui_screen::ScreenStack;
 use mcrs_minecraft_gui_screen::despawn_without_entry;
+use mcrs_minecraft_gui_screen::{ScreenStack, TopScreen};
 
 use crate::follow_title_screen::follow_title_screen;
 use crate::lay_out_title_screen::lay_out_title_screen;
+use crate::open_start_options::{StartOptions, open_start_options};
 use crate::show_title_screen::show_title_screen;
 use crate::title_screen::TitleScreen;
 use mcrs_minecraft_gui_menu::MenuEvent;
@@ -40,6 +41,12 @@ impl Plugin for TitlePlugin {
                 lay_out_title_screen
                     .run_if(spawned_without_menu::<TitleScreen>())
                     .before(GuiPhase::Draw),
+            )
+            .add_systems(
+                Update,
+                open_start_options.run_if(
+                    resource_exists::<StartOptions>.and_then(any_match_filter::<Added<TopScreen>>),
+                ),
             );
     }
 }

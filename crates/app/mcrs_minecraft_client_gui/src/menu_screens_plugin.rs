@@ -18,7 +18,6 @@ use crate::follow_world_list_error::follow_world_list_error;
 use crate::lay_out_create_world::lay_out_create_world;
 use crate::lay_out_select_world::lay_out_select_world;
 use crate::message_screen::{MessageLayer, MessageScreen};
-use crate::options_plugin::OptionsPlugin;
 use crate::pause_plugin::PausePlugin;
 use crate::select_world_screen::{SelectWorldScreen, open_world_list};
 use crate::session_screens::{DisconnectReason, follow_session, show_failed_start};
@@ -38,6 +37,7 @@ use mcrs_minecraft_gui_menu::MenuInputSystems;
 use mcrs_minecraft_gui_menu::lay_out_widget_screen;
 use mcrs_minecraft_gui_menu::{lays_out, spawned_without_menu};
 use mcrs_minecraft_gui_menu_draw::MenuDrawSystems;
+use mcrs_minecraft_gui_options::OptionsPlugin;
 use mcrs_minecraft_gui_scene::GuiPhase;
 use mcrs_minecraft_gui_scene::GuiPointerSystems;
 use mcrs_minecraft_gui_scene::GuiSize;
@@ -203,33 +203,24 @@ mod tests {
     mod jar {
 
         use bevy::input::keyboard::{Key, KeyboardInput};
-        use bevy::input::mouse::{MouseButtonInput, MouseScrollUnit, MouseWheel};
-        use bevy::input::touch::TouchPhase;
+        use bevy::input::mouse::MouseButtonInput;
         use bevy::input::{ButtonState, InputPlugin};
         use bevy::time::Real;
         use bevy::window::{CursorGrabMode, CursorOptions, PrimaryWindow};
         use mcrs_minecraft_client_local_world::{LocalServer, LocalServerPhase, LocalWorldOrigin};
-        use mcrs_minecraft_client_widget::{Widget, WidgetValue};
         use mcrs_minecraft_gui_geometry::GuiRect;
         use mcrs_minecraft_resource_set::resource_set::ResourceSet;
         use time::UtcOffset;
 
         use mcrs_minecraft_client_session::Player;
-        use mcrs_minecraft_widget_kernel::WidgetId;
 
         use super::super::*;
-        use crate::accessibility_settings_screen::{self, accessibility_settings_screen};
-        use crate::controls_screen::controls_screen;
         use crate::menu_test_app::{
             Stacked, caption, click, game_app, grab_mode, insert_gui_assets, shown_menu, stacked,
             tap_escape,
         };
         use crate::message_screen::ScreenMessage;
-        use crate::mouse_settings_screen::{self, mouse_settings_screen};
-        use crate::option_sub_screen;
-        use crate::options_screen::{self, options_screen};
         use crate::pause_screen::pause_screen;
-        use crate::video_settings_screen::{self, video_settings_screen};
         use mcrs_minecraft_game_mode::GameMode;
         use mcrs_minecraft_gui_hud::GameModeSwitcher;
         use mcrs_minecraft_gui_menu::MenuPlugin;
@@ -371,18 +362,6 @@ mod tests {
         }
 
         #[test]
-        fn the_fov_slider_writes_the_options_and_its_caption_follows() {
-            let mut app = game_app();
-            tap_escape(&mut app);
-            click(&mut app, 150, 110);
-            assert_eq!(caption(&app, options_screen::FOV), "FOV: Normal");
-
-            click(&mut app, 287, 39);
-            assert_eq!(app.world().resource::<ClientOptions>().fov, 110);
-            assert_eq!(caption(&app, options_screen::FOV), "FOV: Quake Pro");
-        }
-
-        #[test]
         fn the_last_button_of_a_local_world_leaves_the_session() {
             let mut app = game_app();
             app.insert_resource(LocalServer {
@@ -402,24 +381,11 @@ mod tests {
         }
 
         #[test]
-        fn the_widgets_sit_where_the_screens_place_them() {
-            let language = corpus_language();
-            let font = corpus_font();
-            let pause = pause_screen(GUI, language, font, "menu.returnToMenu").unwrap();
-            let options = options_screen(GUI, language, font, 70).unwrap();
-            let defaults = ClientOptions::default();
-            let video = video_settings_screen(GUI, language, font, &defaults, 2).unwrap();
-            let accessibility =
-                accessibility_settings_screen(GUI, language, font, &defaults).unwrap();
-            let controls = controls_screen(GUI, language, font).unwrap();
-            let mouse_settings = mouse_settings_screen(GUI, language, font, &defaults).unwrap();
+        fn the_pause_screen_places_its_widgets() {
+            let pause =
+                pause_screen(GUI, corpus_language(), corpus_font(), "menu.returnToMenu").unwrap();
             let placed: Vec<(String, GuiRect)> = pause
                 .iter()
-                .chain(&options[1..])
-                .chain(&video[1..])
-                .chain(&accessibility[1..])
-                .chain(&controls)
-                .chain(&mouse_settings)
                 .map(|widget| (widget.caption.clone(), widget.rect()))
                 .collect();
             let expected = [
@@ -427,55 +393,9 @@ mod tests {
                 ("Back to Game", GuiRect::new(111, 80, 204, 20)),
                 ("Options...", GuiRect::new(111, 104, 98, 20)),
                 ("Save and Quit to Title", GuiRect::new(111, 128, 204, 20)),
-                ("FOV: Normal", GuiRect::new(138, 29, 150, 20)),
-                ("Video Settings...", GuiRect::new(59, 91, 150, 20)),
-                ("Controls...", GuiRect::new(217, 91, 150, 20)),
-                ("Accessibility Settings...", GuiRect::new(59, 115, 150, 20)),
-                ("Done", GuiRect::new(113, 214, 200, 20)),
-                ("", GuiRect::new(0, 33, 427, 174)),
-                ("Display", GuiRect::new(192, 37, 43, 17)),
-                ("Max Framerate: 120 FPS", GuiRect::new(58, 55, 150, 20)),
-                ("VSync: OFF", GuiRect::new(218, 55, 150, 20)),
-                ("GUI Scale: Auto", GuiRect::new(58, 80, 150, 20)),
-                ("Fullscreen: OFF", GuiRect::new(218, 80, 150, 20)),
-                ("Brightness: Default", GuiRect::new(58, 105, 150, 20)),
-                ("Quality & Performance", GuiRect::new(153, 148, 120, 17)),
-                ("Render Distance: 32 Chunks", GuiRect::new(58, 166, 150, 20)),
-                ("Smooth Lighting: ON", GuiRect::new(58, 191, 150, 20)),
-                ("Clouds: Fancy", GuiRect::new(218, 191, 150, 20)),
-                ("Improved Transparency: OFF", GuiRect::new(58, 216, 150, 20)),
-                ("Done", GuiRect::new(113, 214, 200, 20)),
-                ("", GuiRect::new(0, 33, 427, 174)),
-                ("Controls...", GuiRect::new(58, 37, 150, 20)),
-                ("FOV Effects: 100%", GuiRect::new(58, 62, 150, 20)),
-                ("Done", GuiRect::new(138, 214, 150, 20)),
-                ("Controls", GuiRect::new(192, 12, 43, 9)),
-                ("", GuiRect::new(0, 33, 427, 174)),
-                ("Mouse Settings...", GuiRect::new(58, 37, 150, 20)),
-                ("Done", GuiRect::new(113, 214, 200, 20)),
-                ("Mouse Settings", GuiRect::new(176, 12, 74, 9)),
-                ("", GuiRect::new(0, 33, 427, 174)),
-                ("Sensitivity: 100%", GuiRect::new(58, 37, 150, 20)),
-                ("Done", GuiRect::new(113, 214, 200, 20)),
             ]
             .map(|(caption, rect)| (caption.to_owned(), rect));
             assert_eq!(placed, expected);
-            let video_thumb = video[1].scrollbar().map(|scrollbar| scrollbar.thumb);
-            assert_eq!(video_thumb, Some(GuiRect::new(376, 33, 6, 145)));
-        }
-
-        const VIDEO_BUTTON: (i32, i32) = (100, 100);
-        const CONTROLS_BUTTON: (i32, i32) = (250, 100);
-        const ACCESSIBILITY_BUTTON: (i32, i32) = (100, 120);
-        const FIRST_ROW_BUTTON: (i32, i32) = (100, 40);
-        const DONE_BUTTON: (i32, i32) = (200, 220);
-
-        fn open_sub_screen(app: &mut App, path: &[(i32, i32)]) {
-            tap_escape(app);
-            click(app, 150, 110);
-            for &(x, y) in path {
-                click(app, x, y);
-            }
         }
 
         fn hold_key(app: &mut App, key_code: KeyCode, logical_key: Key) {
@@ -489,394 +409,14 @@ mod tests {
             });
         }
 
-        fn ctrl_wheel(app: &mut App, y: f32) {
-            hold_key(app, KeyCode::ControlLeft, Key::Control);
-            wheel(app, y);
-        }
+        const CONTROLS_BUTTON: (i32, i32) = (250, 100);
 
-        fn wheel(app: &mut App, y: f32) {
-            app.world_mut().write_message(MouseWheel {
-                unit: MouseScrollUnit::Line,
-                x: 0.0,
-                y,
-                window: Entity::PLACEHOLDER,
-                phase: TouchPhase::Moved,
-            });
-            app.update();
-        }
-
-        fn resize_window(app: &mut App, width: u32, height: u32) {
-            app.world_mut()
-                .query_filtered::<&mut Window, With<PrimaryWindow>>()
-                .single_mut(app.world_mut())
-                .unwrap()
-                .resolution
-                .set_physical_resolution(width, height);
-            app.world_mut()
-                .resource_mut::<GuiSize>()
-                .map_unchanged(|size| &mut size.framebuffer)
-                .set_if_neq(UVec2::new(width, height));
-        }
-
-        fn gui_scale(app: &App) -> (u32, String) {
-            (
-                app.world().resource::<ClientOptions>().gui_scale,
-                caption(app, video_settings_screen::GUI_SCALE),
-            )
-        }
-
-        const VIDEO: &[(i32, i32)] = &[VIDEO_BUTTON];
-        const ACCESSIBILITY: &[(i32, i32)] = &[ACCESSIBILITY_BUTTON];
-        const MOUSE_SETTINGS: &[(i32, i32)] = &[CONTROLS_BUTTON, FIRST_ROW_BUTTON];
-
-        type OptionChange = (
-            &'static [(i32, i32)],
-            &'static [(i32, i32)],
-            fn(&mut ClientOptions),
-            WidgetId,
-            &'static str,
-        );
-
-        const OPTION_CHANGES: [OptionChange; 17] = [
-            (
-                VIDEO,
-                &[(58, 60)],
-                |o| o.max_framerate = 10,
-                video_settings_screen::MAX_FRAMERATE,
-                "Max Framerate: 10 FPS",
-            ),
-            (
-                VIDEO,
-                &[(207, 60)],
-                |o| o.max_framerate = 260,
-                video_settings_screen::MAX_FRAMERATE,
-                "Max Framerate: Unlimited",
-            ),
-            (
-                VIDEO,
-                &[(58, 171)],
-                |o| o.view_distance = Some(2),
-                video_settings_screen::RENDER_DISTANCE,
-                "Render Distance: 2 Chunks",
-            ),
-            (
-                VIDEO,
-                &[(58, 171), (207, 171)],
-                |o| o.view_distance = Some(96),
-                video_settings_screen::RENDER_DISTANCE,
-                "Render Distance: 96 Chunks",
-            ),
-            (
-                VIDEO,
-                &[(260, 60)],
-                |o| o.vsync = true,
-                video_settings_screen::VSYNC,
-                "VSync: ON",
-            ),
-            (
-                VIDEO,
-                &[(260, 85)],
-                |o| o.fullscreen = true,
-                video_settings_screen::FULLSCREEN,
-                "Fullscreen: ON",
-            ),
-            (
-                VIDEO,
-                &[(58, 110)],
-                |o| o.brightness = 0.0,
-                video_settings_screen::BRIGHTNESS,
-                "Brightness: Moody",
-            ),
-            (
-                VIDEO,
-                &[(207, 110)],
-                |o| o.brightness = 1.0,
-                video_settings_screen::BRIGHTNESS,
-                "Brightness: Bright",
-            ),
-            (
-                VIDEO,
-                &[(100, 85)],
-                |o| o.gui_scale = 1,
-                video_settings_screen::GUI_SCALE,
-                "GUI Scale: 1",
-            ),
-            (
-                VIDEO,
-                &[(100, 195)],
-                |o| o.smooth_light = false,
-                video_settings_screen::SMOOTH_LIGHTING,
-                "Smooth Lighting: OFF",
-            ),
-            (
-                VIDEO,
-                &[(260, 195)],
-                |o| o.clouds = false,
-                video_settings_screen::CLOUDS,
-                "Clouds: OFF",
-            ),
-            (
-                ACCESSIBILITY,
-                &[(58, 65)],
-                |o| o.fov_effect_scale = 0.0,
-                accessibility_settings_screen::FOV_EFFECTS,
-                "FOV Effects: OFF",
-            ),
-            (
-                ACCESSIBILITY,
-                &[(133, 65)],
-                |o| o.fov_effect_scale = 0.25,
-                accessibility_settings_screen::FOV_EFFECTS,
-                "FOV Effects: 25%",
-            ),
-            (
-                ACCESSIBILITY,
-                &[(58, 65), (207, 65)],
-                |_| {},
-                accessibility_settings_screen::FOV_EFFECTS,
-                "FOV Effects: 100%",
-            ),
-            (
-                MOUSE_SETTINGS,
-                &[(58, 40)],
-                |o| o.sensitivity = 0.0,
-                mouse_settings_screen::SENSITIVITY,
-                "Sensitivity: *yawn*",
-            ),
-            (
-                MOUSE_SETTINGS,
-                &[(207, 40)],
-                |o| o.sensitivity = 1.0,
-                mouse_settings_screen::SENSITIVITY,
-                "Sensitivity: HYPERSPEED!!!",
-            ),
-            (
-                MOUSE_SETTINGS,
-                &[(63, 40)],
-                |o| o.sensitivity = (1.0 / 142.0_f64) as f32,
-                mouse_settings_screen::SENSITIVITY,
-                "Sensitivity: 1%",
-            ),
-        ];
-
-        #[test]
-        fn each_option_widget_writes_its_option_and_shows_the_new_value() {
-            for (sub_screen, clicks, change, widget, shown) in OPTION_CHANGES {
-                let mut app = game_app();
-                open_sub_screen(&mut app, sub_screen);
-                for &(x, y) in clicks {
-                    click(&mut app, x, y);
-                }
-                let mut expected = ClientOptions::default();
-                change(&mut expected);
-                let options = *app.world().resource::<ClientOptions>();
-                assert_eq!((options, caption(&app, widget).as_str()), (expected, shown));
+        fn open_sub_screen(app: &mut App, path: &[(i32, i32)]) {
+            tap_escape(app);
+            click(app, 150, 110);
+            for &(x, y) in path {
+                click(app, x, y);
             }
-        }
-
-        #[test]
-        fn improved_transparency_shows_after_the_list_scrolls_and_a_press_turns_it_on() {
-            let mut app = game_app();
-            open_sub_screen(&mut app, VIDEO);
-            wheel(&mut app, -10.0);
-            click(&mut app, 100, 190);
-            assert_eq!(
-                (
-                    app.world()
-                        .resource::<ClientOptions>()
-                        .improved_transparency,
-                    caption(&app, video_settings_screen::IMPROVED_TRANSPARENCY).as_str(),
-                ),
-                (true, "Improved Transparency: ON")
-            );
-        }
-
-        #[test]
-        fn the_gui_scale_values_follow_the_window_of_each_change() {
-            let mut app = game_app();
-            open_sub_screen(&mut app, &[VIDEO_BUTTON]);
-            resize_window(&mut app, 854, 480);
-            let activations = [(); 3].map(|()| {
-                click(&mut app, 100, 85);
-                gui_scale(&app)
-            });
-            assert_eq!(
-                activations,
-                [
-                    (1, "GUI Scale: 1"),
-                    (2, "GUI Scale: 2"),
-                    (0, "GUI Scale: Auto")
-                ]
-                .map(|(value, text)| (value, text.to_owned()))
-            );
-
-            resize_window(&mut app, 1920, 1080);
-            let framebuffer = app.world().resource::<GuiSize>().framebuffer;
-            app.world_mut()
-                .resource_mut::<GuiSize>()
-                .set_if_neq(GuiSize {
-                    width: GUI.width,
-                    height: 150,
-                    scale: 1,
-                    framebuffer,
-                });
-            let list_offset = |app: &App| {
-                let menu = shown_menu(app.world()).unwrap();
-                menu.widgets
-                    .get(option_sub_screen::LIST)
-                    .and_then(Widget::scroll_offset)
-            };
-            wheel(&mut app, -1.0);
-            assert!(list_offset(&app).is_some_and(|offset| offset > 0.0));
-            ctrl_wheel(&mut app, -1.0);
-            assert_eq!(list_offset(&app), Some(0.0));
-            ctrl_wheel(&mut app, 1.0);
-            assert_eq!(gui_scale(&app), (4, "GUI Scale: 4".to_owned()));
-            hold_key(&mut app, KeyCode::ShiftLeft, Key::Shift);
-            click(&mut app, 100, 85);
-            assert_eq!(gui_scale(&app), (3, "GUI Scale: 3".to_owned()));
-        }
-
-        #[test]
-        fn a_framebuffer_that_lowers_the_auto_scale_caps_the_shown_gui_scale() {
-            let mut app = game_app();
-            app.world_mut().resource_mut::<ClientOptions>().gui_scale = 3;
-            open_sub_screen(&mut app, &[VIDEO_BUTTON]);
-            fn shown_choice(app: &App) -> Option<WidgetValue<'_>> {
-                shown_menu(app.world())
-                    .unwrap()
-                    .widgets
-                    .value(video_settings_screen::GUI_SCALE)
-            }
-            assert_eq!(shown_choice(&app), Some(WidgetValue::Choice(3)));
-            resize_window(&mut app, 959, 720);
-            app.update();
-            assert_eq!(shown_choice(&app), Some(WidgetValue::Choice(2)));
-        }
-
-        #[test]
-        fn a_wheel_scale_change_updates_the_open_cycle_button() {
-            let mut app = game_app();
-            open_sub_screen(&mut app, &[VIDEO_BUTTON]);
-            resize_window(&mut app, 1920, 1080);
-            ctrl_wheel(&mut app, -1.0);
-            let stored = app.world().resource::<ClientOptions>().gui_scale;
-            assert_ne!(stored, 0, "the wheel moved the scale off Auto");
-            let menu = shown_menu(app.world()).unwrap();
-            assert_eq!(
-                menu.widgets.value(video_settings_screen::GUI_SCALE),
-                Some(WidgetValue::Choice(stored as usize))
-            );
-        }
-
-        #[test]
-        fn a_new_gui_size_moves_the_widgets_and_keeps_the_focus() {
-            let mut app = game_app();
-            open_sub_screen(&mut app, &[VIDEO_BUTTON]);
-            click(&mut app, 100, 85);
-            let framebuffer = app.world().resource::<GuiSize>().framebuffer;
-            app.world_mut()
-                .resource_mut::<GuiSize>()
-                .set_if_neq(GuiSize {
-                    width: 854,
-                    height: 480,
-                    scale: 1,
-                    framebuffer,
-                });
-            app.update();
-            let menu = shown_menu(app.world()).unwrap();
-            let gui_scale = menu.widgets.get(video_settings_screen::GUI_SCALE).unwrap();
-            assert_eq!(
-                (
-                    menu.widgets.focused(),
-                    gui_scale.rect(),
-                    gui_scale.caption.as_str()
-                ),
-                (
-                    Some(video_settings_screen::GUI_SCALE),
-                    GuiRect::new(272, 80, 150, 20),
-                    "GUI Scale: 1"
-                )
-            );
-        }
-
-        #[test]
-        fn controls_and_mouse_settings_close_to_the_screen_that_opened_them() {
-            type Step = fn(&mut App);
-            let open_mouse_settings: Step =
-                |app| click(app, FIRST_ROW_BUTTON.0, FIRST_ROW_BUTTON.1);
-            let done: Step = |app| click(app, DONE_BUTTON.0, DONE_BUTTON.1);
-            let cases: [(&[(i32, i32)], &[Stacked], _, Step); 2] = [
-                (
-                    &[CONTROLS_BUTTON],
-                    &[Stacked::Pause, Stacked::Options],
-                    options_screen::CONTROLS,
-                    tap_escape,
-                ),
-                (
-                    &[ACCESSIBILITY_BUTTON, FIRST_ROW_BUTTON],
-                    &[
-                        Stacked::Pause,
-                        Stacked::Options,
-                        Stacked::AccessibilitySettings,
-                    ],
-                    accessibility_settings_screen::CONTROLS,
-                    done,
-                ),
-            ];
-            for (path, opener, opener_button, close_controls) in cases {
-                let mut app = game_app();
-                open_sub_screen(&mut app, path);
-                let shown = |app: &App| {
-                    let menu = shown_menu(app.world()).unwrap();
-                    (stacked(app), menu.widgets.focused())
-                };
-                let mut seen = vec![shown(&app)];
-                for step in [
-                    open_mouse_settings,
-                    tap_escape,
-                    open_mouse_settings,
-                    done,
-                    close_controls,
-                ] {
-                    step(&mut app);
-                    seen.push(shown(&app));
-                }
-                let mouse_settings = Some(crate::controls_screen::MOUSE_SETTINGS);
-                let with = |kinds: &[Stacked]| [opener, kinds].concat();
-                assert_eq!(
-                    seen,
-                    [
-                        (with(&[Stacked::Controls]), None),
-                        (with(&[Stacked::Controls, Stacked::MouseSettings]), None),
-                        (with(&[Stacked::Controls]), mouse_settings),
-                        (with(&[Stacked::Controls, Stacked::MouseSettings]), None),
-                        (with(&[Stacked::Controls]), mouse_settings),
-                        (opener.to_vec(), Some(opener_button)),
-                    ]
-                );
-            }
-        }
-
-        #[test]
-        fn the_fullscreen_button_shows_a_change_from_the_key_and_inverts_the_stored_value() {
-            let mut app = game_app();
-            open_sub_screen(&mut app, &[VIDEO_BUTTON]);
-            app.world_mut()
-                .resource_mut::<ClientOptions>()
-                .map_unchanged(|resource| &mut resource.fullscreen)
-                .set_if_neq(true);
-            app.update();
-            let shown = caption(&app, video_settings_screen::FULLSCREEN);
-            click(&mut app, 260, 85);
-            assert_eq!(
-                (
-                    shown.as_str(),
-                    app.world().resource::<ClientOptions>().fullscreen,
-                    caption(&app, video_settings_screen::FULLSCREEN).as_str()
-                ),
-                ("Fullscreen: ON", false, "Fullscreen: OFF")
-            );
         }
     }
 }

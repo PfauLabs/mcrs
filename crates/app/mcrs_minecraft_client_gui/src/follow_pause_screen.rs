@@ -3,12 +3,12 @@ use bevy::window::{CursorOptions, PrimaryWindow};
 use mcrs_minecraft_network::client::LeaveRequest;
 use mcrs_minecraft_widget_kernel::WidgetEvent;
 
-use crate::options_screen::OptionsScreen;
 use crate::pause_screen::{self, PauseScreen};
 use mcrs_minecraft_gui_menu::Menu;
 use mcrs_minecraft_gui_menu::MenuEvent;
 use mcrs_minecraft_gui_menu::MenuEventKind;
 use mcrs_minecraft_gui_menu::grab;
+use mcrs_minecraft_gui_options::OptionsScreen;
 
 pub(crate) fn follow_pause_screen(
     mut events: MessageReader<MenuEvent>,

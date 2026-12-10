@@ -1,11 +1,10 @@
 use bevy::prelude::*;
 use mcrs_minecraft_widget_kernel::WidgetEvent;
 
-use crate::accessibility_settings_screen::AccessibilitySettingsScreen;
-use crate::options_screen::OptionsScreen;
 use crate::title_screen::{self, SingleplayerEntry, TitleScreen};
 use mcrs_minecraft_gui_menu::MenuEvent;
 use mcrs_minecraft_gui_menu::MenuEventKind;
+use mcrs_minecraft_gui_options::{AccessibilitySettingsScreen, OptionsScreen};
 
 pub(crate) fn follow_title_screen(
     mut events: MessageReader<MenuEvent>,

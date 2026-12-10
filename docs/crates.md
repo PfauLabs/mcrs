@@ -566,6 +566,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_gui_debug`: The F3 debug screen of a Minecraft client, its overlay toggle, the chunk map and the light levels view
 - `mcrs_minecraft_gui_figure`: The player figure of a Minecraft inventory screen: its entity, its pose and its projection into the GUI
 - `mcrs_minecraft_gui_hud`: The HUD of a Minecraft client over a world: hotbar, crosshair, health, game mode switcher and chat
+- `mcrs_minecraft_gui_options`: The options screens of a Minecraft client: the options, video, accessibility, controls and mouse settings
 - `mcrs_minecraft_gui_slots`: The stacks of the open menu, the slot icons and their draw gate of a client GUI
 
 ### Other

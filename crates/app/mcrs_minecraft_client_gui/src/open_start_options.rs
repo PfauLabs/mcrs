@@ -1,10 +1,8 @@
 use bevy::prelude::*;
 use mcrs_minecraft_gui_screen::TopScreen;
 
-use crate::accessibility_settings_screen::AccessibilitySettingsScreen;
-use crate::options_screen::OptionsScreen;
 use crate::title_screen::TitleScreen;
-use crate::video_settings_screen::VideoSettingsScreen;
+use mcrs_minecraft_gui_options::{AccessibilitySettingsScreen, OptionsScreen, VideoSettingsScreen};
 
 #[derive(Resource, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StartOptions {

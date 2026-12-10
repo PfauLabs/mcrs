@@ -22,7 +22,7 @@ pub(crate) const CONTROLS: WidgetId = WidgetId(4);
 
 #[derive(Component, Debug, Clone, Copy, Default, PartialEq, Eq)]
 #[require(ScreenEntry, MenuLayer, WorldPause = WorldPause::Pause)]
-pub(crate) struct AccessibilitySettingsScreen;
+pub struct AccessibilitySettingsScreen;
 
 pub(crate) fn accessibility_settings_screen(
     screen: GuiExtent,

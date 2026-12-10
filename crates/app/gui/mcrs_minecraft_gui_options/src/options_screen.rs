@@ -33,7 +33,7 @@ const NORMAL_FOV: u8 = 70;
 
 #[derive(Component, Debug, Clone, Copy, Default, PartialEq, Eq)]
 #[require(ScreenEntry, MenuLayer, WorldPause = WorldPause::Pause)]
-pub(crate) struct OptionsScreen;
+pub struct OptionsScreen;
 
 pub(crate) fn options_screen(
     screen: GuiExtent,

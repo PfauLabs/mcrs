@@ -39,7 +39,7 @@ pub(crate) const IMPROVED_TRANSPARENCY: WidgetId = WidgetId(13);
 
 #[derive(Component, Debug, Clone, Copy, Default, PartialEq, Eq)]
 #[require(ScreenEntry, MenuLayer, WorldPause = WorldPause::Pause)]
-pub(crate) struct VideoSettingsScreen;
+pub struct VideoSettingsScreen;
 
 pub(crate) fn video_settings_screen(
     screen: GuiExtent,

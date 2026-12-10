@@ -17,8 +17,6 @@ use mcrs_minecraft_save::{ListedLevel, WorldSummary};
 use mcrs_minecraft_widget_kernel::WidgetId;
 use time::UtcOffset;
 
-use crate::accessibility_settings_screen::AccessibilitySettingsScreen;
-use crate::controls_screen::ControlsScreen;
 use crate::create_world_screen::{CreateWorldParent, CreateWorldScreen};
 use crate::death_screen::DeathScreen;
 use crate::delete_world_screen::DeleteWorldScreen;
@@ -26,13 +24,10 @@ use crate::disconnected_screen::DisconnectedScreen;
 use crate::level_loading_screen::LevelLoadingScreen;
 use crate::menu_screens_plugin::MenuScreensPlugin;
 use crate::message_screen::{MessageScreen, ScreenMessage};
-use crate::mouse_settings_screen::MouseSettingsScreen;
-use crate::options_screen::OptionsScreen;
 use crate::pause_overlay::PauseOverlay;
 use crate::pause_screen::PauseScreen;
 use crate::select_world_screen::SelectWorldScreen;
 use crate::title_screen::TitleScreen;
-use crate::video_settings_screen::VideoSettingsScreen;
 use crate::world_list_error_screen::WorldListErrorScreen;
 use mcrs_minecraft_font::ClientLanguage;
 use mcrs_minecraft_gui_atlas::GuiAtlasParts;
@@ -42,6 +37,7 @@ use mcrs_minecraft_gui_creative::creative_screen_plugin::CreativeScreenPlugin;
 use mcrs_minecraft_gui_menu::Menu;
 use mcrs_minecraft_gui_menu::MenuPlugin;
 use mcrs_minecraft_gui_menu_draw::MenuDrawPlugin;
+use mcrs_minecraft_gui_options::{AccessibilitySettingsScreen, OptionsScreen, VideoSettingsScreen};
 use mcrs_minecraft_gui_primitives::gui_test_assets::{self, GUI, gui_atlas};
 use mcrs_minecraft_gui_render::{BackdropLayer, project_backdrop};
 use mcrs_minecraft_gui_scene::GuiConfig;
@@ -170,8 +166,6 @@ pub(crate) enum Stacked {
     Options,
     VideoSettings,
     AccessibilitySettings,
-    Controls,
-    MouseSettings,
     Other,
 }
 
@@ -207,10 +201,6 @@ pub(crate) fn stacked(app: &App) -> Vec<Stacked> {
             Stacked::VideoSettings
         } else if entity.contains::<AccessibilitySettingsScreen>() {
             Stacked::AccessibilitySettings
-        } else if entity.contains::<ControlsScreen>() {
-            Stacked::Controls
-        } else if entity.contains::<MouseSettingsScreen>() {
-            Stacked::MouseSettings
         } else {
             Stacked::Other
         }
