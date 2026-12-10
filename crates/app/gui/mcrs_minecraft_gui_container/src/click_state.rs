@@ -41,9 +41,6 @@ pub const INVENTORY: KeyCode = KeyCode::KeyE;
 
 const NOTCHES_PER_LOGICAL_PIXEL: f64 = 0.1;
 
-#[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct InventoryClickSystems;
-
 #[derive(Clone, Copy, Debug)]
 pub enum ScreenEvent {
     Press(MouseButton),

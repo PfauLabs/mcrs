@@ -14,8 +14,8 @@ use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_network::client::ClientNetworkSystems;
 
 use crate::click_state::{
-    ClickOutputs, ClickState, FrameEnd, Gestures, INVENTORY, InventoryClickSystems, LocalStacks,
-    OpenMenu, PendingInput, ScreenEvent, ScreenPointer, key_event, play_screen_event,
+    ClickOutputs, ClickState, FrameEnd, Gestures, INVENTORY, LocalStacks, OpenMenu, PendingInput,
+    ScreenEvent, ScreenPointer, key_event, play_screen_event,
 };
 use crate::container_draw::{ContainerLayer, container_draw};
 use crate::container_screen::{close_menu_screen, follow_open_menu, place_container_figure};
@@ -29,6 +29,7 @@ use mcrs_minecraft_gui_scene::GuiPhase;
 use mcrs_minecraft_gui_scene::GuiSize;
 use mcrs_minecraft_gui_scene::layer_stale;
 use mcrs_minecraft_gui_screen::FigurePlacementSystems;
+use mcrs_minecraft_gui_screen::InventoryClickSystems;
 use mcrs_minecraft_gui_screen::ScreenStack;
 use mcrs_minecraft_gui_screen::ShowsFigure;
 use mcrs_minecraft_gui_screen::TopScreen;
