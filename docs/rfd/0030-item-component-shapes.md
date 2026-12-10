@@ -1119,7 +1119,10 @@ codec has one arm for each shape kind, and the compiler checks that `match`.
 | `DyedColor`, `Trim`, `BlockState`, `FireworkExplosion` | `item_model` | no type: private functions over `ValueRef` in `item_model` |
 | `CustomModelData`, `PotionContents` | `item_model` | private views of `item_model` |
 | `AttackRange` | `gui_hud` | a private type of `gui_hud`, until a kernel of `reach.md` reads it |
-| `Tool` | `loot_condition` | a private type of `loot_condition`, until a block breaking kernel reads it |
+| `MapDecorations`, `ContainerLoot`, `Tool`, `Food`, `LodestoneTracker`, `CustomData`, `SuspiciousStewEffects`, `OminousBottleAmplifier`, `Instrument`, `Fireworks`, `BannerPatterns`, `Container` | none | no type: a reader that appears later adds its own view |
+| `MapId` | `item_tooltip` | a newtype beside `MapSummary` in `item_tooltip`, read by a private function over `ValueRef` |
+| `Profile` | `item_tooltip` | no builtin arm: private functions of `item_tooltip` read the shaped value |
+| `EnchantmentGlintOverride`, `BundleContents`, `ChargedProjectiles`, `Bees` | `item_model` | no type: private functions of `item_model` over `ValueRef` |
 
 - A view with one reader is a private type of that reader. It needs no crate and no witness.
 - A value that a reader only tests for presence or reads as one scalar or one text gets no type.
@@ -1808,7 +1811,7 @@ does not exist.
 | G5 | `Enchantments`, `StoredEnchantments` | `Enchantments` and `EnchantmentLevel` in `enchantment` | `vanilla_death`, `player_holders`, `loot_condition`, `loot_table`, `predicate`, `item_model` | `TypedWrite` for `Enchantments`, written by id. `Enchantments` loses `Component` and `EntityForm`. `EnchantmentId` ends and `Id<Enchantment>` replaces it. `StoredEnchantments` has no type, because no reader exists. `item_tooltip` reads the map through the cursor and needs no type of `enchantment`. |
 | G6 | `AttributeModifiers` with `AttributeModifier` and `ModifierDisplay`; then `CustomName`, `ItemName`, `Lore`, `Rarity`, `TooltipDisplay`, the painting line | the first three in `item_equipment`; `TooltipDisplay` a private type of `item_tooltip`; the others no type | `item_tooltip`, `predicate`, `loot_table` | G6a moves the attribute types. G6b moves the text and display types. `TextTape` becomes `pub`. `AttributeId(u16)` ends. `loot_table` writes `AttributeModifiers` through `TypedWrite`. The view holds no heap, and the allocation test of `predicate` still passes. |
 | G7 | `ItemModel`; `CustomModelData`, `Trim`, `BlockState`, `DyedColor`, `PotionContents`, `FireworkExplosion`; `AttackRange` | `ItemModel`, `DyedColor`, `Trim`, `BlockState` and `FireworkExplosion`: no type. `CustomModelData` and `PotionContents`: private views of `item_model`. `AttackRange`: a private type of `gui_hud`. | `item_icon`, `item_model`, `gui_hud` | G7a moves the six types of `item_model`. G7b moves `ItemModel` into `item_icon` and `AttackRange` into `gui_hud`. `FireworkExplosion` stays in the nesting of `Fireworks`. The reader of `AttackRange` is the crosshair, and it stays private to `gui_hud` until a kernel of `reach.md` reads it. |
-| G8 | `MapDecorations`, `ContainerLoot`; `Tool` | `map_decorations` and `container_loot` read and write through the seed and the walk, as the other roots with `SavedNbt` do. `Tool` is a private type of `loot_condition`. | `loot_condition` | A type with no reader gets no Rust type. |
+| G8 | G8a: `MapDecorations`, `ContainerLoot`, `Tool`, `Food`, `LodestoneTracker`, `CustomData`, `SuspiciousStewEffects`, `OminousBottleAmplifier`, `Instrument`, `Fireworks`, `BannerPatterns`, `Container`. G8b: `MapId`, `Profile`. G8c: `EnchantmentGlintOverride`, `BundleContents`, `ChargedProjectiles`, `Bees`. `RepairCost` stays until step 8. | G8a: no type. G8b: `MapId` is a newtype beside `MapSummary` in `item_tooltip`, and `Profile` is read by private functions of `item_tooltip`. G8c: private functions and views of `item_model`. | `item_tooltip`, `item_model` | A type with no reader gets no Rust type. `Tool` has no reader, because the `Tool` of `loot_condition` is the tool stack of a loot context. `map_decorations` and `container_loot` read and write through the seed and the walk, as the other roots with `SavedNbt` do. `item_model` walks the child stacks of `BundleContents` and `ChargedProjectiles` through a second source of `StackWithTable` in `item_stack`. G8c deletes the line of `item_component` in `.deslop-please.allow` when `src/` holds at most 15 entries. |
 
 - A view with one reader is a private type of that reader. A view with two or more readers lives
   in the existing crate of its domain. Only the equipment has no such crate.
@@ -1826,6 +1829,13 @@ does not exist.
     decode errors, as STK-SHP-016 and the registry table of `item-stack.md` state.
   - The saved form of `hidden_components` drops a repeated element. A display with `type` `default`
     and a `value` is accepted, because `value` is not read for the other types (STK-SHP-016).
+- G8 changes tests by these rulings:
+  - A row of `item_stack` that expects a typed error variant for one of the 18 types expects the
+    error of the shape path. The row must still fail.
+  - Rows of the wire range, of the depth, of the list limits, of `same_components` and of the
+    recorded bytes and hashes of `map_decorations` and `container_loot` keep their results.
+  - The patch of a stack orders its entries by component type id. The wire bytes of a stack with
+    two entries may change their order, and the test checks the length and a reread.
 - G7 changes tests by these rulings:
   - A row of `item_stack` that expects a typed error variant for one of the eight types expects the
     error of the shape path. The row must still fail.
