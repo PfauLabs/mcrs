@@ -1,7 +1,7 @@
 # RFD 50: The crates of the online login and the table of login packets
 
 - Authors: andreypfau
-- State: prediscussion
+- State: published
 - Labels: crate, protocol, network
 
 This RFD proposes the crates, the dependencies and the packet table that an online login needs
@@ -13,9 +13,10 @@ cases:
 - before you add a dependency to a wire crate;
 - before you add a protocol version to the LOGIN state.
 
-The maintainer approved one fact: the dependencies `x25519-dalek`, `aes`, `cfb8`, `rsa` and `sha1`
-can enter the workspace, and `hmac` and `sha2` stay. Everything else in this RFD is a
-proposal of the author. The section "Determination" is empty. Names of the crates that exist today drop the
+The maintainer approved the dependencies `x25519-dalek`, `aes`, `cfb8`, `rsa` and `sha1`, which
+can enter the workspace, and `hmac` and `sha2`, which stay. The maintainer also approved the
+design of this RFD and answered its four questions. The section "Determination" lists the
+decisions. Names of the crates that exist today drop the
 prefix `mcrs_minecraft_`. The three new crates have their full names.
 
 ## Problem
@@ -130,8 +131,10 @@ because `x25519-dalek` 2 and `rsa` 0.9 bring `rand_core` 0.6 as a second copy. A
 of LOGIN-KEY-001, the key pairs and the shared secret of the client come from it.
 `x25519-dalek` has the feature `getrandom`, and the proposal leaves it off.
 
-The server key pair of LOGIN-KEY-007 serves many logins. So `login_x25519` uses the reusable
-secret type of `x25519-dalek`, with its feature `reusable_secrets`, and not the one-use type.
+The server key pair of LOGIN-KEY-007 serves many logins. So `login_x25519` uses the static
+secret type of `x25519-dalek`, with its feature `static_secrets`, and not the one-use type.
+Only the static type can be built from fixed bytes, so the known-answer vectors run through the
+same agreement as a login.
 The client generates the same key pair type and uses it for one login. The one-use type would
 need a second key pair type for no gain.
 
@@ -193,7 +196,7 @@ The login settings enter through the plugin (LOGIN-CFG-002, LOGIN-CFG-004, LOGIN
 - the online mode, with the default of LOGIN-CFG-002;
 - the property `prevent-proxy-connections`;
 - the key rotation period (LOGIN-CFG-004);
-- the two URLs of the session server.
+- the has-joined URL of the session server; the join URL is a setting of the client join.
 
 The plugin does not read an environment variable or a file. The server binary maps three
 properties of `server.properties` to these settings. A configuration that turns on both
@@ -203,8 +206,8 @@ type that a caller can match on.
 ### The session call and the web client
 
 The proposal makes the call with `ureq`, on the task pool. Its default TLS is `rustls`, so the
-call needs no C library. `ureq` is a workspace dependency, but the maintainer did not approve it
-for `mcrs_minecraft_session`. This is open question 1.
+call needs no C library. `ureq` is a workspace dependency. The maintainer approved it for
+`mcrs_minecraft_session` (determination 1).
 
 On wasm the library has no session call. A client for wasm treats the join as a request that did
 not complete. Then the reason is `disconnect.loginFailedInfo.serversUnavailable` (LOGIN-SES-004,
@@ -281,14 +284,20 @@ At most three migrations are open at once. This one adds code and deletes the ol
 ## Questions for the maintainer
 
 1. Does `ureq` enter `mcrs_minecraft_session`, for the session call outside wasm? The other option is `reqwest`.
+   Answer: `ureq` enters the crate (determination 1).
 2. Does mcrs read the discovery document of LOGIN-SES-001? The other choice is the two default
    URLs. The proposal uses the defaults, with a setting to replace each.
+   Answer: two constant URLs, each with a setting (determination 2).
 3. What is the default of the online mode in the plugin? LOGIN-CFG-002 says true for the server
    property. A test or an example then needs the session service, unless it turns the mode off.
    The proposal gives the plugin the default of the property and lets the fixtures set false.
+   Answer: online mode is on by default, and `LoginPlugin::offline()` turns it off
+   (determination 3).
 4. Does a login flood need a cap on open session calls? Each open call holds a pool thread for
    up to about ten seconds (LOGIN-SES-007). The proposal adds a cap as a setting of the plugin.
    No measurement exists.
+   Answer: the plugin has a cap with the default 4, and the has-joined stage enforces it
+   (determination 4).
 
 ## What would reopen this
 
@@ -314,7 +323,25 @@ author. Each one stands.
 
 ## Determination
 
-None. The maintainer decides.
+The maintainer approved the dependencies and the design in conversation, and decided these
+points.
+
+1. **`ureq` is the HTTP client of `mcrs_minecraft_session`.** The crate uses it outside wasm.
+   `reqwest` stays ruled out.
+2. **The session server has two constant URLs.** They are the join URL and the has-joined URL.
+   The client holds the join URL in its join input. The server holds the has-joined URL in its
+   login settings. Each has a setting that replaces it. mcrs does not read the discovery
+   document.
+3. **Online mode is on by default.** The plugin takes the default of the server property.
+   `LoginPlugin::offline()` turns it off, and the fixtures and embedded servers use it.
+4. **The cap on open session calls is 4 by default.** The has-joined stage enforces the cap.
+   A call above the cap waits in the stage. The call runs on its own thread, not on the task
+   pool, so a stalled call does not starve the pool.
+5. **The caller owns the HTTP agent.** The server stage and the client join input hold the agent
+   of the session calls. The library has no global agent.
+
+The second-agent pass of RFD 1 did not run before this determination. The maintainer decided
+without it.
 
 ## References
 
