@@ -18,11 +18,20 @@ use std::sync::Arc;
 
 use mcrs_minecraft_heightmap::heightmap_predicates;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
+use mcrs_minecraft_worldgen_generator::feature_program::FeatureProgram;
 use mcrs_minecraft_worldgen_generator::staging::StagingStore;
+use mcrs_minecraft_worldgen_generator_fixtures::beta_surface::build_beta_biome_source;
+use mcrs_minecraft_worldgen_generator_fixtures::feature_programs::beta_populate_program;
 use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::bare_fill_context;
+use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::world_states;
 use mcrs_minecraft_worldgen_generator_fixtures::support::block_tags;
 use mcrs_minecraft_worldgen_generator_fixtures::support::blocks;
 use mcrs_minecraft_worldgen_generator_fixtures::support::build_beta_router;
+
+fn idle_program() -> FeatureProgram {
+    let (_, registry) = build_beta_biome_source();
+    beta_populate_program(&registry, 0)
+}
 
 fn predicates() -> HeightmapPredicates {
     heightmap_predicates(blocks(), block_tags())
@@ -52,7 +61,15 @@ fn the_writer_keeps_the_centre_and_routes_the_ring() {
     column.unpack(&snapshots[4].sections);
     let ctx = bare_fill_context(build_beta_router());
     let mut cubes = mcrs_minecraft_worldgen_generator::RingCubes::default();
-    let mut region = ColumnRegion::new(&snapshots, &mut column, &ctx, &mut cubes);
+    let program = idle_program();
+    let mut region = ColumnRegion::new(
+        &snapshots,
+        &mut column,
+        &ctx,
+        &program,
+        world_states(),
+        &mut cubes,
+    );
 
     let (cx, cz) = (center.x * 16 + 3, center.z * 16 + 4);
     region.set(BlockPos::new(cx, 20, cz), VoxelId(7));
@@ -101,7 +118,15 @@ fn an_entity_reaches_the_column_under_it_and_merges_in_once() {
     column.unpack(&snapshots[4].sections);
     let ctx = bare_fill_context(build_beta_router());
     let mut cubes = mcrs_minecraft_worldgen_generator::RingCubes::default();
-    let mut region = ColumnRegion::new(&snapshots, &mut column, &ctx, &mut cubes);
+    let program = idle_program();
+    let mut region = ColumnRegion::new(
+        &snapshots,
+        &mut column,
+        &ctx,
+        &program,
+        world_states(),
+        &mut cubes,
+    );
     let mut rng = WorldgenRandom::new(3);
     let own = witch(
         BlockPos::new(center.x * 16 + 3, 20, center.z * 16 + 4),
@@ -273,7 +298,10 @@ mod exhaustive {
             biome: Some(Arc::clone(&source)),
             predicates: heightmap_predicates(blocks(), block_tags()),
             program: ColumnProgram {
-                generator: ColumnGenerator::Beta(Arc::new(BetaCaveBlockIds::resolve(&blocks().0))),
+                generator: ColumnGenerator::Beta {
+                    ids: Arc::new(BetaCaveBlockIds::resolve(&blocks().0)),
+                    land: Arc::new(mcrs_minecraft_biome::source::build_beta_lookup_table()),
+                },
                 biomes: ColumnBiomes::new(Some(&source), None, None).unwrap(),
                 carvers: Some(Arc::new(beta_carver_table(&source))),
                 features: None,

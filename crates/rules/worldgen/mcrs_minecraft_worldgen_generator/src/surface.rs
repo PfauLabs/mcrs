@@ -66,10 +66,11 @@ impl SurfaceStates {
 pub fn spans_dimension(y_sections: &[i32], min_y: i32, height: i32) -> bool {
     let bottom = min_y >> 4;
     let top = bottom + (height >> 4);
-    let contiguous = y_sections
-        .iter()
-        .enumerate()
-        .all(|(index, &section_y)| section_y == y_sections[0] + index as i32);
+    let contiguous = (y_sections.iter().enumerate()).all(|(index, &section_y)| {
+        y_sections
+            .first()
+            .is_some_and(|&first| section_y == first + index as i32)
+    });
     contiguous
         && y_sections.first().is_some_and(|&first| first <= bottom)
         && y_sections.last().is_some_and(|&last| last + 1 >= top)
@@ -209,14 +210,15 @@ pub fn apply_material_surface(
                         depth_below,
                         water_level,
                     } => {
-                        while run < settled.len() && y < settled[run].0 {
+                        while settled.get(run).is_some_and(|&(from, _, _)| y < from) {
                             run += 1;
                         }
                         let mut span = None;
-                        let mut state = if run < settled.len() && y <= settled[run].1 {
-                            let (entry, entry_bottom) = match settled[run].2 {
+                        let current = settled.get(run).filter(|&&(_, to, _)| y <= to);
+                        let mut state = if let Some(&(from, _, entry)) = current {
+                            let (entry, entry_bottom) = match entry {
                                 SettledState::Gradient(id) => (eval.draw_gradient(id, y), y),
-                                entry => (entry, settled[run].0),
+                                entry => (entry, from),
                             };
                             match entry {
                                 SettledState::Block(state) => {
@@ -467,7 +469,7 @@ fn write_span(
 }
 
 fn height_of(tops: &[i32; 256], x: i32, z: i32, min_y: i32) -> i32 {
-    match tops[(z * 16 + x) as usize] {
+    match tops.get((z * 16 + x) as usize).copied().unwrap_or(NO_TOP) {
         NO_TOP => min_y - 1,
         top => top,
     }
@@ -487,7 +489,9 @@ pub(crate) fn set_block(
     }
     column.set(x, y, z, state);
     let air = VoxelId::default();
-    let top = &mut tops[(z * 16 + x) as usize];
+    let Some(top) = tops.get_mut((z * 16 + x) as usize) else {
+        return;
+    };
     if state != air {
         *top = (*top).max(y);
     } else if *top == y {

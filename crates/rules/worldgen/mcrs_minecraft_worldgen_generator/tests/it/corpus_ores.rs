@@ -86,7 +86,14 @@ fn veins_of(
     });
     let mut column = ColumnBlocks::from_sections(&snapshots[4].sections, y_sections);
     let mut cubes = mcrs_minecraft_worldgen_generator::RingCubes::default();
-    let mut region = ColumnRegion::new(&snapshots, &mut column, ctx, &mut cubes);
+    let mut region = ColumnRegion::new(
+        &snapshots,
+        &mut column,
+        ctx,
+        program,
+        mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::world_states(),
+        &mut cubes,
+    );
 
     let origin = BlockPos::new(
         col.x * 16,

@@ -176,11 +176,11 @@ struct ColumnEntry {
 }
 
 impl ColumnEntry {
-    fn slot_mut<T: Default>(row: &mut Vec<T>, index: usize) -> &mut T {
+    fn slot_mut<T: Default>(row: &mut Vec<T>, index: usize) -> Option<&mut T> {
         if row.len() <= index {
             row.resize_with(index + 1, T::default);
         }
-        &mut row[index]
+        row.get_mut(index)
     }
 
     fn top(&self) -> Option<&Arc<FilledSnapshot>> {
@@ -232,7 +232,9 @@ impl StagingStore {
 
     pub fn insert_staged(&mut self, col: ColumnPos, rung: usize, staged: Arc<FilledSnapshot>) {
         let entry = self.columns.entry(col).or_default();
-        *ColumnEntry::slot_mut(&mut entry.staged, rung) = Some(staged);
+        if let Some(held) = ColumnEntry::slot_mut(&mut entry.staged, rung) {
+            *held = Some(staged);
+        }
     }
 
     pub fn base(&self, col: ColumnPos, rung: usize) -> Option<&Arc<FilledSnapshot>> {
@@ -316,7 +318,11 @@ impl StagingStore {
             return;
         };
         let entry = self.columns.entry(source).or_default();
-        ColumnEntry::slot_mut(&mut entry.out, rung)[slot] = Some(Arc::new(delta));
+        if let Some(held) =
+            ColumnEntry::slot_mut(&mut entry.out, rung).and_then(|row| row.get_mut(slot))
+        {
+            *held = Some(Arc::new(delta));
+        }
     }
 
     pub fn deltas(&self, col: ColumnPos, rung: usize) -> Vec<Arc<ColumnDelta>> {
@@ -329,11 +335,13 @@ impl StagingStore {
             let Some(delta) = entry
                 .out
                 .get(rung)
-                .and_then(|row| row[region_slot(source, col)?].clone())
+                .and_then(|row| row.get(region_slot(source, col)?)?.clone())
             else {
                 continue;
             };
-            by_rank[rank(source) as usize] = Some(delta);
+            if let Some(held) = by_rank.get_mut(usize::from(rank(source))) {
+                *held = Some(delta);
+            }
         }
         by_rank.into_iter().flatten().collect()
     }

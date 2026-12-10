@@ -65,7 +65,9 @@ impl SourceBiomes {
             SourceBiomes::Climate(table) => table
                 .value(usize::from(slot))
                 .map_or(&[], |carvers| &carvers[..]),
-            SourceBiomes::Beta { land, .. } => &land[usize::from(slot)],
+            SourceBiomes::Beta { land, .. } => land
+                .get(usize::from(slot))
+                .map_or(&[], |carvers| &carvers[..]),
         }
     }
 
@@ -79,6 +81,10 @@ impl SourceBiomes {
 }
 
 const TILE: i32 = 16;
+
+fn root_at(values: &[f32], index: usize) -> f32 {
+    values.get(index).copied().unwrap_or_default()
+}
 
 const TILE_SLOTS: usize = (TILE * TILE) as usize;
 
@@ -322,18 +328,14 @@ impl CarverBiomeTable {
                 for dx in 0..TILE {
                     for dz in 0..TILE {
                         let at = volume.index_unchecked(dx, 0, dz);
-                        let target = TargetPoint::new(
-                            values[at],
-                            values[points + at],
-                            values[2 * points + at],
-                            values[3 * points + at],
-                            values[4 * points + at],
-                            values[5 * points + at],
-                        );
+                        let root = |index: usize| root_at(&values, index * points + at);
+                        let target =
+                            TargetPoint::new(root(0), root(1), root(2), root(3), root(4), root(5));
                         if let Some(slot) = cursor.find_slot(target)
                             && let Ok(slot) = u16::try_from(slot)
+                            && let Some(cell) = slots.get_mut((dx * TILE + dz) as usize)
                         {
-                            slots[(dx * TILE + dz) as usize] = slot;
+                            *cell = slot;
                         }
                     }
                 }
@@ -345,9 +347,12 @@ impl CarverBiomeTable {
                 for dx in 0..TILE {
                     for dz in 0..TILE {
                         let at = volume.index_unchecked(dx, 0, dz);
-                        let biome =
-                            beta_biome_from_climate(lookup, values[at], values[points + at]);
-                        slots[(dx * TILE + dz) as usize] = biome as u16;
+                        let (temperature, rain) =
+                            (root_at(&values, at), root_at(&values, points + at));
+                        let biome = beta_biome_from_climate(lookup, temperature, rain);
+                        if let Some(cell) = slots.get_mut((dx * TILE + dz) as usize) {
+                            *cell = biome as u16;
+                        }
                     }
                 }
             }
@@ -900,15 +905,18 @@ mod tests {
         let BiomeSource::Beta { land_biomes, .. } = &source else {
             panic!("the helper builds a Beta source");
         };
-        let cave: serde_json::Value = serde_json::from_slice(
+        let cave: CarverConfig = serde_json::from_slice(
             &std::fs::read(worldgen_dir().join("carver/cave.json")).unwrap(),
         )
         .unwrap();
         let table = CarverBiomeTable::beta(&source, |biome| {
             let index = land_biomes.iter().position(|id| *id == biome).unwrap();
             let mut config = cave.clone();
-            config["probability"] = serde_json::json!(index as f32 / 16.0);
-            Arc::from([serde_json::from_value::<CarverConfig>(config).unwrap()])
+            let CarverConfig::Cave { probability, .. } = &mut config else {
+                panic!("cave.json holds a cave carver");
+            };
+            *probability = index as f32 / 16.0;
+            Arc::from([config])
         })
         .unwrap();
 

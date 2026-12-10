@@ -24,7 +24,8 @@ impl BiomeGrid {
 
     #[inline]
     pub fn get(&self, x: i32, y: i32, z: i32) -> u8 {
-        self.ids[self.volume.index_unchecked(x, y, z)]
+        let index = self.volume.index_unchecked(x, y, z);
+        self.ids.get(index).copied().unwrap_or_default()
     }
 
     #[must_use]

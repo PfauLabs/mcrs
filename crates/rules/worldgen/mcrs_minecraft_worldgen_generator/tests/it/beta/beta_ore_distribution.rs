@@ -117,7 +117,20 @@ fn the_region_takes_the_veins_the_box_takes() {
     let mut column = ColumnBlocks::new(&ctx.y_sections);
     column.unpack(&snapshots[4].sections);
     let mut cubes = mcrs_minecraft_worldgen_generator::RingCubes::default();
-    let mut region = ColumnRegion::new(&snapshots, &mut column, &ctx, &mut cubes);
+    let (_, registry) =
+        mcrs_minecraft_worldgen_generator_fixtures::beta_surface::build_beta_biome_source();
+    let program =
+        mcrs_minecraft_worldgen_generator_fixtures::feature_programs::beta_populate_program(
+            &registry, 12345,
+        );
+    let mut region = ColumnRegion::new(
+        &snapshots,
+        &mut column,
+        &ctx,
+        &program,
+        mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::world_states(),
+        &mut cubes,
+    );
     apply_beta_ores_in(&mut region, center.x, center.z, 12345, &ids);
 
     let mut counts = (0, 0);
@@ -174,7 +187,14 @@ fn the_populate_feature_is_the_populate_step() {
         let mut column = ColumnBlocks::new(&ctx.y_sections);
         column.unpack(&snapshots[4].sections);
         let mut cubes = mcrs_minecraft_worldgen_generator::RingCubes::default();
-        let mut region = ColumnRegion::new(&snapshots, &mut column, &ctx, &mut cubes);
+        let mut region = ColumnRegion::new(
+            &snapshots,
+            &mut column,
+            &ctx,
+            ctx.features().unwrap(),
+            ctx.world.as_deref().unwrap(),
+            &mut cubes,
+        );
         populate(&mut region);
         region
             .finish()

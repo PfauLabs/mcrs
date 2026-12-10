@@ -421,7 +421,7 @@ mod exhaustive {
                 block_x,
                 block_z,
                 &terrain,
-                &biome_source,
+                &mcrs_minecraft_biome::source::build_beta_lookup_table(),
                 mcrs_minecraft_worldgen_generator_fixtures::support::corpus(),
                 &mut rng,
             );

@@ -272,7 +272,7 @@ mod exhaustive {
                 chunk_x * 16,
                 chunk_z * 16,
                 &self.terrain,
-                &self.biome_source,
+                &mcrs_minecraft_biome::source::build_beta_lookup_table(),
                 mcrs_minecraft_worldgen_generator_fixtures::support::corpus(),
                 &mut rng,
             );

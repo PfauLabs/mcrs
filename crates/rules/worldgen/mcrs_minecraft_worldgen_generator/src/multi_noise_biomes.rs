@@ -148,7 +148,10 @@ impl PresetBiomeTables {
                 ));
                 built.len() - 1
             };
-            match &built[slot].1 {
+            let Some((_, table)) = built.get(slot) else {
+                continue;
+            };
+            match table {
                 Ok(table) => tables.push(Arc::clone(table)),
                 Err(error) => {
                     refused = true;

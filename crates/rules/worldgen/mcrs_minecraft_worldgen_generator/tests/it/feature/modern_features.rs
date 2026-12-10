@@ -113,10 +113,10 @@ fn run_tables(tables: FeatureTables, center: ColumnPos) -> Vec<(ColumnPos, Vec<(
     let terrain = Arc::new(build_beta_router());
     let y_sections = dimension_y_sections(&terrain.router, -64, 24);
     let registry = biome_registry(&[BIOME]);
-    let program = program_of(&tables, &registry);
+    let program = Arc::new(program_of(&tables, &registry));
     let ctx = FillContext {
         program: mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::modern_program(Some(
-            Arc::new(program),
+            Arc::clone(&program),
         )),
         world: Some(Arc::clone(
             mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::world_states(),
@@ -127,7 +127,14 @@ fn run_tables(tables: FeatureTables, center: ColumnPos) -> Vec<(ColumnPos, Vec<(
     let snapshots = region(center, &y_sections);
     let mut column = ColumnBlocks::from_sections(&snapshots[4].sections, &y_sections);
     let mut cubes = mcrs_minecraft_worldgen_generator::RingCubes::default();
-    let mut region = ColumnRegion::new(&snapshots, &mut column, &ctx, &mut cubes);
+    let mut region = ColumnRegion::new(
+        &snapshots,
+        &mut column,
+        &ctx,
+        &program,
+        mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::world_states(),
+        &mut cubes,
+    );
     region.run(0, &[], &mut DecorationScratch::default());
     region
         .finish()

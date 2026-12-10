@@ -173,7 +173,10 @@ pub fn fill_context(consumer: Consumer) -> Dimension {
     let y_sections = dimension_y_sections(&terrain.router, -64, 24);
     let program = match consumer {
         Consumer::BetaOre => ColumnProgram {
-            generator: ColumnGenerator::Beta(Arc::new(BetaCaveBlockIds::resolve(&blocks().0))),
+            generator: ColumnGenerator::Beta {
+                ids: Arc::new(BetaCaveBlockIds::resolve(&blocks().0)),
+                land: Arc::new(mcrs_minecraft_biome::source::build_beta_lookup_table()),
+            },
             biomes: ColumnBiomes::new(source.as_deref(), None, None).unwrap(),
             carvers: source
                 .as_deref()

@@ -106,6 +106,9 @@ fn generate_chunk(
     carvers: &CarverBiomeTable,
 ) -> (f64, Stages) {
     let world_seed = terrain.router.world_seed as i64;
+    let BiomeSource::Beta { lookup: land, .. } = biome_source else {
+        panic!("the benchmark builds a Beta biome source");
+    };
     let mut stages = Stages::default();
     let started = Instant::now();
 
@@ -133,7 +136,7 @@ fn generate_chunk(
         chunk_x * 16,
         chunk_z * 16,
         terrain,
-        biome_source,
+        land,
         corpus(),
         &mut rng,
     );
@@ -219,7 +222,7 @@ fn report_content(y_sections: &[i32], seed: u64) {
         0,
         0,
         &terrain,
-        &biome_source,
+        &build_beta_lookup_table(),
         corpus(),
         &mut rng,
     );

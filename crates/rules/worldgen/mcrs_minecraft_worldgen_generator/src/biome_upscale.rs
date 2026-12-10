@@ -127,7 +127,10 @@ fn fill_nearest(
                     origin.y + y as i32,
                     origin.z + z as i32,
                 );
-                cells[(y * EDGE + z) * EDGE + x] = terms.nearest(corners, pos);
+                let nearest = terms.nearest(corners, pos);
+                if let Some(cell) = cells.get_mut((y * EDGE + z) * EDGE + x) {
+                    *cell = nearest;
+                }
             }
         }
     }

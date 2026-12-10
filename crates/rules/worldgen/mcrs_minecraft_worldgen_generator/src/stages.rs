@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use crate::stored_biomes::column_cell;
 use fixedbitset::FixedBitSet;
-use mcrs_minecraft_biome::source::BiomeSource;
+use mcrs_minecraft_biome::source::{BetaLandBiome, BiomeSource};
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
 use mcrs_minecraft_block_predicate::predicate::HeightmapName;
@@ -79,7 +79,10 @@ pub struct ColumnProgram {
 
 #[derive(Clone)]
 pub enum ColumnGenerator {
-    Beta(Arc<BetaCaveBlockIds>),
+    Beta {
+        ids: Arc<BetaCaveBlockIds>,
+        land: Arc<[[BetaLandBiome; 64]; 64]>,
+    },
     Modern {
         surface: Option<(Arc<SurfaceIds>, SurfaceStates)>,
         carver_blocks: Arc<ModernCarverBlockIds>,
@@ -150,10 +153,11 @@ impl FillContext {
                 accessor_height: height,
             })
         });
-        let generator = match &biome {
-            Some(source) if matches!(source.as_ref(), BiomeSource::Beta { .. }) => {
-                ColumnGenerator::Beta(Arc::new(BetaCaveBlockIds::resolve(&blocks)))
-            }
+        let generator = match biome.as_deref() {
+            Some(BiomeSource::Beta { lookup, .. }) => ColumnGenerator::Beta {
+                ids: Arc::new(BetaCaveBlockIds::resolve(&blocks)),
+                land: Arc::clone(lookup),
+            },
             _ => ColumnGenerator::Modern {
                 surface: biome
                     .as_ref()
@@ -210,7 +214,7 @@ impl FillContext {
         let router = &self.terrain.as_deref()?.router;
         let carving = match (&self.program.generator, self.program.carvers.as_deref()) {
             (ColumnGenerator::Modern { .. }, Some(table)) => PlanCarving::Regions(table),
-            (ColumnGenerator::Beta(_), Some(table)) => PlanCarving::Windows(table),
+            (ColumnGenerator::Beta { .. }, Some(table)) => PlanCarving::Windows(table),
             _ => PlanCarving::None,
         };
         Some(PlanInputs {
@@ -229,10 +233,6 @@ impl FillContext {
             .as_deref()?
             .places_in(&steps)
             .then_some(steps)
-    }
-
-    fn biome_source(&self) -> Option<&BiomeSource> {
-        self.biome.as_deref()
     }
 
     pub fn features(&self) -> Option<&FeatureProgram> {
@@ -268,24 +268,22 @@ fn beta_surface_and_caves(
     column: &mut ColumnBlocks,
     terrain: &NoiseTerrain,
     carving: &ColumnCarving,
-    height: HeightContext,
     ids: &BetaCaveBlockIds,
+    land: &[[BetaLandBiome; 64]; 64],
 ) {
-    let src = ctx
-        .biome_source()
-        .expect("a beta program has a biome source");
     let mut rng = beta_surface_rng(col.x, col.z);
     apply_beta_surface(
         column,
         col.x * 16,
         col.z * 16,
         terrain,
-        src,
+        land,
         &ctx.blocks,
         &mut rng,
     );
     if let (Some(carvers), ColumnCarving::Window(window)) = (&ctx.program.carvers, carving) {
         let world_seed = terrain.router.world_seed as i64;
+        let height = extent(&terrain.router);
         apply_beta_carvers(
             column, col.x, col.z, world_seed, carvers, window, height, ids,
         );
@@ -339,15 +337,14 @@ pub fn fill_pooled(
     };
 
     let router = &terrain.router;
-    let height = extent(router);
     let modern_mask = match (&ctx.program.generator, &plan.carving) {
         (ColumnGenerator::Modern { .. }, ColumnCarving::Mask(mask)) => Some(mask),
         _ => None,
     };
 
     match &ctx.program.generator {
-        ColumnGenerator::Beta(ids) => {
-            beta_surface_and_caves(ctx, col, column, terrain, &plan.carving, height, ids);
+        ColumnGenerator::Beta { ids, land } => {
+            beta_surface_and_caves(ctx, col, column, terrain, &plan.carving, ids, land);
         }
         ColumnGenerator::Modern {
             surface,
@@ -432,6 +429,8 @@ pub struct ColumnRegion<'a> {
     snapshots: &'a RegionSnapshots,
     blocks: &'a mut ColumnBlocks,
     ctx: &'a FillContext,
+    program: &'a FeatureProgram,
+    world: &'a WorldStates,
     state_count: usize,
     maps: Option<ColumnHeightmapSet>,
     own: Vec<(u32, VoxelId)>,
@@ -446,6 +445,8 @@ impl<'a> ColumnRegion<'a> {
         snapshots: &'a RegionSnapshots,
         blocks: &'a mut ColumnBlocks,
         ctx: &'a FillContext,
+        program: &'a FeatureProgram,
+        world: &'a WorldStates,
         cubes: &'a mut RingCubes,
     ) -> Self {
         let y_sections = &snapshots[4].y_sections;
@@ -460,6 +461,8 @@ impl<'a> ColumnRegion<'a> {
             snapshots,
             blocks,
             ctx,
+            program,
+            world,
             state_count: ctx.blocks.state_count(),
             maps: snapshots[4].maps.clone(),
             own: Vec::new(),
@@ -498,7 +501,7 @@ impl<'a> ColumnRegion<'a> {
 
     pub fn map_height(&self, kind: HeightmapName, x: i32, z: i32) -> Option<i32> {
         let (slot, lx, lz) = self.locate(BlockPos::new(x, 0, z))?;
-        let snapshot = &self.snapshots[slot];
+        let snapshot = self.snapshots.get(slot)?;
         let maps = || {
             if slot == 4 {
                 self.maps.as_ref()
@@ -523,7 +526,7 @@ impl<'a> ColumnRegion<'a> {
             ColumnPos::new(p.x.div_euclid(16), p.z.div_euclid(16)),
         )
         .ok_or(Unavailable::Outside)?;
-        let snapshot = &self.snapshots[slot];
+        let snapshot = self.snapshots.get(slot).ok_or(Unavailable::Outside)?;
         let &first = snapshot.y_sections.first().ok_or(Unavailable::Unloaded)?;
         let (section, y) = column_cell(first, snapshot.y_sections.len(), p.y);
         let (_, biomes) = snapshot
@@ -548,8 +551,8 @@ impl<'a> ColumnRegion<'a> {
         for entity in self.block_entities {
             let at = entity.position();
             let col = ColumnPos::new(at.x.div_euclid(16), at.z.div_euclid(16));
-            match region_slot(self.center, col) {
-                Some(slot) => block_entities[slot].push(entity),
+            match region_slot(self.center, col).and_then(|slot| block_entities.get_mut(slot)) {
+                Some(held) => held.push(entity),
                 None => debug_assert!(
                     false,
                     "a block entity at {at} left the region of {:?}",
@@ -559,8 +562,9 @@ impl<'a> ColumnRegion<'a> {
         }
         let mut entities: [Vec<GeneratedEntity>; 9] = Default::default();
         for entity in self.entities {
-            match region_slot(self.center, entity.column()) {
-                Some(slot) => entities[slot].push(entity),
+            match region_slot(self.center, entity.column()).and_then(|slot| entities.get_mut(slot))
+            {
+                Some(held) => held.push(entity),
                 None => debug_assert!(
                     false,
                     "an entity at {:?} left the region of {:?}",
@@ -572,8 +576,8 @@ impl<'a> ColumnRegion<'a> {
         for tick in self.ticks {
             let at = tick.pos();
             let col = ColumnPos::new(at.x.div_euclid(16), at.z.div_euclid(16));
-            if let Some(slot) = region_slot(self.center, col) {
-                ticks[slot].push(tick);
+            if let Some(held) = region_slot(self.center, col).and_then(|slot| ticks.get_mut(slot)) {
+                held.push(tick);
             }
         }
         writes
@@ -626,7 +630,10 @@ impl Volume for ColumnRegion<'_> {
         if !self.layout.contains_section_y(section.y) {
             return Access::Outside;
         }
-        match self.snapshots[slot].slot(section.y * 16) {
+        let Some(snapshot) = self.snapshots.get(slot) else {
+            return Access::Outside;
+        };
+        match snapshot.slot(section.y * 16) {
             Some(_) => Access::Write,
             None => Access::Unloaded,
         }
@@ -638,8 +645,10 @@ impl Volume for ColumnRegion<'_> {
 }
 
 fn filled_voxel(snapshot: &FilledSnapshot, section: usize, local: LocalPos) -> VoxelId {
-    snapshot.sections[section]
-        .as_ref()
+    snapshot
+        .sections
+        .get(section)
+        .and_then(Option::as_ref)
         .map_or(VoxelId::default(), |(blocks, _)| blocks.0.get_local(local))
 }
 
@@ -659,7 +668,9 @@ impl VoxelStore for ColumnRegion<'_> {
             let state = self.blocks.get(lx as i32, p.y, lz as i32);
             return self.state(state.unwrap_or_default());
         }
-        let snapshot = &self.snapshots[slot];
+        let Some(snapshot) = self.snapshots.get(slot) else {
+            return BlockStateId::AIR;
+        };
         let Some(section) = snapshot.slot(p.y) else {
             return BlockStateId::AIR;
         };
@@ -679,7 +690,9 @@ impl VoxelStoreMut for ColumnRegion<'_> {
             debug_assert!(false, "a write at {p} left the region of {:?}", self.center);
             return BlockStateId::AIR;
         };
-        let snapshot = &self.snapshots[slot];
+        let Some(snapshot) = self.snapshots.get(slot) else {
+            return BlockStateId::AIR;
+        };
         let Some(section) = snapshot.slot(p.y) else {
             return BlockStateId::AIR;
         };
@@ -741,7 +754,8 @@ impl BlockEntityVolume for ColumnRegion<'_> {
         }
         let column = ColumnPos::new(at.x.div_euclid(16), at.z.div_euclid(16));
         Ok(region_slot(self.center, column).and_then(|slot| {
-            self.snapshots[slot]
+            self.snapshots
+                .get(slot)?
                 .block_entities
                 .iter()
                 .find(|held| held.position() == at)
@@ -782,10 +796,7 @@ impl ScheduleTicks<GenerationKinds> for ColumnRegion<'_> {
 
 impl WorldGenVolume for ColumnRegion<'_> {
     fn world(&self) -> &WorldStates {
-        self.ctx
-            .world
-            .as_deref()
-            .expect("a region asked for the world states without a feature program")
+        self.world
     }
 
     fn get(&self, p: BlockPos) -> VoxelId {
@@ -806,7 +817,7 @@ impl WorldGenVolume for ColumnRegion<'_> {
         for chunk_z in zs.start.div_euclid(16)..=(zs.end - 1).div_euclid(16) {
             for chunk_x in xs.start.div_euclid(16)..=(xs.end - 1).div_euclid(16) {
                 let terrain = region_slot(self.center, ColumnPos::new(chunk_x, chunk_z))
-                    .and_then(|slot| self.snapshots[slot].terrain.as_ref());
+                    .and_then(|slot| self.snapshots.get(slot)?.terrain.as_ref());
                 let Some(terrain) = terrain else {
                     if outside_reaches {
                         return true;
@@ -836,11 +847,8 @@ impl WorldGenVolume for ColumnRegion<'_> {
     }
 
     fn would_survive(&self, state: VoxelId, p: BlockPos) -> bool {
-        let program = self
-            .ctx
-            .features()
-            .expect("a region tested survival without a feature program");
-        program.would_survive(self.world(), state, p, |q| self.get(q))
+        self.program
+            .would_survive(self.world, state, p, |q| self.get(q))
     }
 }
 
@@ -852,11 +860,9 @@ impl ColumnRegion<'_> {
         decoration: &mut DecorationScratch,
     ) {
         let ctx = self.ctx;
+        let program = self.program;
         let region = self;
         let col = region.center();
-        let Some(program) = ctx.features() else {
-            return;
-        };
         let Some(steps) = program.rung_steps(rung) else {
             return;
         };
@@ -945,7 +951,11 @@ pub fn merge_column(
                 local.z() as usize,
                 state,
             );
-            touched[local.z() as usize * SectionPos::SIZE + local.x() as usize] = true;
+            if let Some(column) =
+                touched.get_mut(local.z() as usize * SectionPos::SIZE + local.x() as usize)
+            {
+                *column = true;
+            }
             any_touched = true;
         }
     }
@@ -1001,7 +1011,7 @@ fn settle_block_entities<'a>(
             let local = LocalPos::from(at);
             merged
                 .slot(at.y)
-                .and_then(|slot| merged.sections[slot].as_ref())
+                .and_then(|slot| merged.sections.get(slot)?.as_ref())
                 .is_some_and(|(blocks, _)| mask.contains(blocks.0.get_local(local).0 as usize))
         });
     }
@@ -1031,6 +1041,9 @@ pub fn run_region(
     starts: &[(ColumnPos, Start)],
     scratch: &mut GenerationScratch,
 ) -> Vec<(ColumnPos, ColumnDelta)> {
+    let (Some(program), Some(world)) = (ctx.features(), ctx.world.as_deref()) else {
+        return Vec::new();
+    };
     let centre = &snapshots[4];
     let _span = info_span!("world::column_run").entered();
     let GenerationScratch {
@@ -1041,7 +1054,7 @@ pub fn run_region(
     } = scratch;
     column.reset(&centre.y_sections);
     column.unpack(&centre.sections);
-    let mut region = ColumnRegion::new(snapshots, column, ctx, cubes);
+    let mut region = ColumnRegion::new(snapshots, column, ctx, program, world, cubes);
     region.run(rung, starts, decoration);
     region.finish()
 }

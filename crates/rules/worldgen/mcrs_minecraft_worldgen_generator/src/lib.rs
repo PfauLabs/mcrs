@@ -6,11 +6,7 @@
 )]
 #![cfg_attr(
     test,
-    expect(
-        clippy::disallowed_macros,
-        clippy::disallowed_types,
-        reason = "test input is written as JSON"
-    )
+    expect(clippy::disallowed_types, reason = "test input is written as JSON")
 )]
 
 use crate::biome_upscale::upscale_biomes;
@@ -541,9 +537,14 @@ fn fill_column_dense(
 fn record_tops(tops: &mut [i32; 256], base: IVec3, cell: IVec3, top: i32) {
     for z in base.z..base.z + cell.z {
         for x in base.x..base.x + cell.x {
-            let slot = &mut tops[(z * 16 + x) as usize];
-            *slot = (*slot).max(top);
+            raise_top(tops, x, z, top);
         }
+    }
+}
+
+fn raise_top(tops: &mut [i32; 256], x: i32, z: i32, top: i32) {
+    if let Some(slot) = tops.get_mut((z * 16 + x) as usize) {
+        *slot = (*slot).max(top);
     }
 }
 
@@ -605,7 +606,9 @@ fn fill_blocks(
     for z in 0..volume.size().z {
         for x in 0..volume.size().x {
             for y in (0..volume.size().y).rev() {
-                let value = density[volume.index_unchecked(x, y, z)];
+                let Some(&value) = density.get(volume.index_unchecked(x, y, z)) else {
+                    continue;
+                };
                 let (px, py, pz) = (origin.x + x, origin.y + y, origin.z + z);
                 let world = IVec3::new(volume.block_x(x), volume.block_y(y), volume.block_z(z));
                 let state = match settled {
@@ -622,8 +625,7 @@ fn fill_blocks(
                 };
                 if state != VoxelId(0) {
                     column.set_in_section(index, px, py, pz, state);
-                    let slot = &mut tops[(pz * 16 + px) as usize];
-                    *slot = (*slot).max(world.y);
+                    raise_top(tops, px, pz, world.y);
                 }
             }
         }
@@ -779,7 +781,8 @@ pub struct BetaBiomes {
 impl BetaBiomes {
     #[inline]
     pub fn biome_at(&self, temperature: f32, rain: f32) -> u8 {
-        self.land[beta_biome_from_climate(&self.lookup, temperature, rain) as usize]
+        let biome = beta_biome_from_climate(&self.lookup, temperature, rain);
+        self.land.get(biome as usize).copied().unwrap_or_default()
     }
 }
 
@@ -964,8 +967,9 @@ pub fn beta_biome_grid(
         &[TEMPERATURE, VEGETATION],
         &mut values,
     );
-    let ids = (0..points)
-        .map(|at| beta.biome_at(values[at], values[points + at]))
+    let (temperatures, rains) = values.split_at_checked(points).unwrap_or_default();
+    let ids = (temperatures.iter().zip(rains))
+        .map(|(&temperature, &rain)| beta.biome_at(temperature, rain))
         .collect();
     BiomeGrid { volume, ids }
 }
@@ -1134,7 +1138,7 @@ pub fn apply_beta_surface(
     block_x: i32,
     block_z: i32,
     terrain: &NoiseTerrain,
-    biome_source: &BiomeSource,
+    land: &[[BetaLandBiome; 64]; 64],
     blocks: &BlockDefinitions,
     rng: &mut LegacyRandom,
 ) {
@@ -1142,14 +1146,6 @@ pub fn apply_beta_surface(
         return;
     };
     let noise_router = &terrain.router;
-
-    let BiomeSource::Beta {
-        lookup: beta_lookup,
-        ..
-    } = biome_source
-    else {
-        panic!("the Beta surface reads a Beta biome source");
-    };
 
     let sea_level = noise_router.sea_level;
     let default_fluid = noise_router.default_fluid_state;
@@ -1173,7 +1169,9 @@ pub fn apply_beta_surface(
     for x in 0..16i32 {
         for z in 0..16i32 {
             let (wx, wz) = (f64::from(block_x + x), f64::from(block_z + z));
-            s[(x * 16 + z) as usize] = beta.beach_flat.get(wx * D0, 0.0, wz * D0);
+            if let Some(cell) = s.get_mut((x * 16 + z) as usize) {
+                *cell = beta.beach_flat.get(wx * D0, 0.0, wz * D0);
+            }
         }
     }
 
@@ -1185,12 +1183,12 @@ pub fn apply_beta_surface(
         for x_local in 0..16i32 {
             let idx = (x_local * 16 + z_local) as usize;
 
-            let flag = f64::from(r[idx]) + rng.next_f64() * 0.2 > 0.0;
-            let flag1 = f64::from(s[idx]) + rng.next_f64() * 0.2 > 3.0;
-            let i1 = (f64::from(t[idx]) / 3.0 + 3.0 + rng.next_f64() * 0.25) as i32;
+            let flag = f64::from(grid_at(&r, idx)) + rng.next_f64() * 0.2 > 0.0;
+            let flag1 = f64::from(grid_at(&s, idx)) + rng.next_f64() * 0.2 > 3.0;
+            let i1 = (f64::from(grid_at(&t, idx)) / 3.0 + 3.0 + rng.next_f64() * 0.25) as i32;
 
-            let (temp, humidity) = (temperatures[idx], humidities[idx]);
-            let biome_land: BetaLandBiome = beta_biome_from_climate(beta_lookup, temp, humidity);
+            let (temp, humidity) = (grid_at(&temperatures, idx), grid_at(&humidities, idx));
+            let biome_land: BetaLandBiome = beta_biome_from_climate(land, temp, humidity);
             let (top_block, filler_block) = beta_surface_blocks(biome_land, blocks);
             let (top_block, filler_block) = (
                 VoxelId::from(top_block.number()),
@@ -1264,6 +1262,10 @@ pub fn apply_beta_surface(
             }
         }
     }
+}
+
+fn grid_at(grid: &[f32; 256], index: usize) -> f32 {
+    grid.get(index).copied().unwrap_or_default()
 }
 
 fn beta_surface_blocks(
