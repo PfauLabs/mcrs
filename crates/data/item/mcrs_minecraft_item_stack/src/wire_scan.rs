@@ -1,5 +1,5 @@
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
-use mcrs_minecraft_item_shape::SHAPES;
+use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_nbt::NbtBudget;
 
 use crate::WireError;

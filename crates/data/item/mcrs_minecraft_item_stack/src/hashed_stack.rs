@@ -25,8 +25,8 @@ use crate::wire::present;
 use crate::wire_frame::codec_error;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
-use mcrs_minecraft_item_shape::SHAPES;
 use mcrs_minecraft_item_shape::Saved;
+use mcrs_minecraft_item_shape::shapes::SHAPES;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct HashedStack {

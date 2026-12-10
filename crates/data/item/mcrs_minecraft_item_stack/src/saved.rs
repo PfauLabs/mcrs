@@ -142,8 +142,8 @@ use crate::value_range::STACK_SIZE;
 use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
-use mcrs_minecraft_item_shape::SHAPES;
 use mcrs_minecraft_item_shape::Saved;
+use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_nbt::MAX_DEPTH;
 
 const ID: &str = "id";

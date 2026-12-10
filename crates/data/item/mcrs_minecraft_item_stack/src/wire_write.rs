@@ -74,7 +74,7 @@ use crate::wire_text::write_text;
 use mcrs_minecraft_item_shape as item_shape;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
-use mcrs_minecraft_item_shape::SHAPES;
+use mcrs_minecraft_item_shape::shapes::SHAPES;
 
 fn write_enchantments(enchantments: &Enchantments, output: &mut Vec<u8>) -> Result<(), WireError> {
     put_length(output, enchantments.entries().len())?;

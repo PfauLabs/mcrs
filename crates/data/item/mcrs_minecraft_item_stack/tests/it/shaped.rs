@@ -13,8 +13,8 @@ use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentTy
 use mcrs_minecraft_item_shape as item_shape;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
-use mcrs_minecraft_item_shape::SHAPES;
 use mcrs_minecraft_item_shape::Saved;
+use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_item_stack::HashScratch;
 use mcrs_minecraft_item_stack::HashedComponent;
 use mcrs_minecraft_item_stack::SavedError;

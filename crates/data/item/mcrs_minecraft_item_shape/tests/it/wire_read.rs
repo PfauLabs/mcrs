@@ -1,9 +1,10 @@
 use std::collections::BTreeMap;
 
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
+use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_item_shape::{
-    Equality, Field, FieldDefault, NameLookup, NameTable, NoNames, NodeId, OutOfRange, Root,
-    SHAPES, Shape, ShapeError, ShapeTable, WireRead, read_wire, write_wire,
+    Equality, Field, FieldDefault, NameLookup, NameTable, NoNames, NodeId, OutOfRange, Root, Shape,
+    ShapeError, ShapeTable, WireRead, read_wire, write_wire,
 };
 use mcrs_minecraft_item_stack_fixtures::{report_names, same, unhex};
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;

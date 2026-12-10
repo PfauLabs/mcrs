@@ -1,9 +1,9 @@
 use std::collections::BTreeMap;
 
-use mcrs_minecraft_item_shape::SHAPES;
 use mcrs_minecraft_item_shape::Saved;
 use mcrs_minecraft_item_shape::SavedSeed;
 use mcrs_minecraft_item_shape::read_wire;
+use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_item_stack_fixtures::{report_names, same, unhex};
 use mcrs_minecraft_nbt::BinaryReadGuard;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;

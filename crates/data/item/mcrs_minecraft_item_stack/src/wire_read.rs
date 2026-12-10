@@ -126,7 +126,7 @@ use crate::wire_text::read_text;
 use mcrs_minecraft_item_shape as item_shape;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
-use mcrs_minecraft_item_shape::SHAPES;
+use mcrs_minecraft_item_shape::shapes::SHAPES;
 
 pub(crate) fn read_patch<L: NameLookup>(
     input: &mut &[u8],

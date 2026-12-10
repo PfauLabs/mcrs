@@ -59,10 +59,33 @@ pub fn shapes_file(file: &ShapeFile, registries: &Report) -> Result<String, Stri
             .map_err(|error| format!("{SHAPES}: predicates: {name}: {error}"))?;
         predicates.push(id);
     }
-    Ok(render(&lowering.nodes, &components, &predicates))
+    let fields = field_constants(file)?;
+    Ok(render(&lowering.nodes, &components, &predicates, &fields))
 }
 
-fn render(nodes: &[String], components: &[usize], predicates: &[usize]) -> String {
+fn field_constants(file: &ShapeFile) -> Result<String, String> {
+    let mut seen = BTreeSet::new();
+    let mut out = String::new();
+    for (name, id) in file.named_nodes() {
+        let Node::Record { fields, .. } = file.node(id)? else {
+            continue;
+        };
+        for (index, field) in fields.iter().enumerate() {
+            let constant = format!("{name}_{}", field.name).to_ascii_uppercase();
+            let index = u8::try_from(index)
+                .map_err(|_| format!("{SHAPES}: nodes: {name}: more than 256 fields"))?;
+            if !seen.insert(constant.clone()) {
+                return Err(format!(
+                    "{SHAPES}: nodes: two fields give the constant {constant}"
+                ));
+            }
+            let _ = writeln!(out, "pub const {constant}: u8 = {index};");
+        }
+    }
+    Ok(out)
+}
+
+fn render(nodes: &[String], components: &[usize], predicates: &[usize], fields: &str) -> String {
     let mut out = String::from(
         "use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataComponentPredicateType;\n\
          use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;\n\n\
@@ -71,6 +94,8 @@ fn render(nodes: &[String], components: &[usize], predicates: &[usize]) -> Strin
          IntForm, NbtForm, NodeId, Number, OutOfRange, Root, Roots, Shape, Single, Tag, WireRead, Word};\n\
          use crate::shape_table::ShapeTable;\n\n",
     );
+    out.push_str(fields);
+    out.push('\n');
     let _ = writeln!(out, "static NODES: [Shape; {}] = [", nodes.len());
     for node in nodes {
         let _ = writeln!(out, "    {node},");

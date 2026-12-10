@@ -1456,7 +1456,7 @@ holds it as bytes, as it holds 78 types today.
    the content of each commit. Decision 9 gives each group and the rule that a view lands in
    the commit where its type leaves the sum.
    - E1: the entity of `engine_item` holds a kind, a count and one patch component.
-   - G0: the generator writes the constants of the fields and the cases.
+   - G0: the generator writes the constants of the fields of the named records.
    - H1: `StackWithTable` is the one host of `Values`.
    - G1 to G8: one commit for each group of component types. `item_equipment` starts in G4.
      `swing` gets its views in G1 and `enchantment` in G5.
@@ -1707,9 +1707,11 @@ implements `Values`. `Typed<'a>` has `TYPE` and `read`. `TypedWrite<'a>: Typed<'
 production gets no `TypedWrite`. `read` matches `Ok(ValueView::Leaf(Leaf::Int(damage)))`.
 
 A view names a field by a constant, and never by a number. The shape file names each record
-field and each case of a choice. Step G0 makes the generator write one `u8` constant for each
-record field and one `u32` constant for each case in `shapes.rs`. The shape names the constant:
-it has the component type and the field or the case. Each crate with views
+field. Step G0 makes the generator write one `u8` constant for each field of
+each named record in `shapes.rs`. The name of the constant is the name of the shared shape and the
+name of the field, such as `SWING_ANIMATION_TYPE`. The shape file does not name the cases of a
+choice. A `u32` constant for a case lands in the group commit that first needs it, and that commit
+settles its name. Each crate with views
 has one table test. The test reads each view from the samples file of its `TYPE`.
 
 **7. One crate, no split in step 7.** `item_shape` keeps the schema and the value engine. It has
@@ -1754,7 +1756,7 @@ one concept, such as the view and `EquippableSlot`.
 | 4 | Tidy `item_shape`. Move `Leaf` and `Bounds` into `value_ref.rs`. Delete `ShapeTable::saved` and `ShapeTable::saved_seed`, and make `Saved::new` and `SavedSeed::new` public. Behaviour does not change. |
 | 5 | Revert the bridge. The four view files of `item_stack` (`max_stack_size`, `max_damage`, `damage`, `unbreakable`) end, with their `Holds` use, the edit of `insert_stack.rs` in `vanilla_inventory`, its manifest line for `item_shape` and the test `typed_view.rs`. The only host of that test was a test type, and it is not a witness. `holds.rs` and its exports stay. |
 | E1 | `refactor(engine_item)`. The entity holds `Kind`, `Count` and one patch component. These files end: `row`, `row_mask`, `cells`, `column`, `item_columns`, `item_components`, `component_state`, `effective`, `removed`, `undecoded` and `stack_rows`. `Stacks` builds a `StackWithTable` for an entity from the kind, the count, the patch and the table. The raw readers of `vanilla_swing`, `vanilla_block_place`, `vanilla_death` and `player_holders`, and the readers of `Stacks::get` in `engine_inventory_click`, `vanilla_item_entity` and `client_gui`, move to it. `draw_gate` watches the patch component. The commit message gives the bench `sync_menus` of `vanilla_inventory_persistence` before and after. `engine_item` goes from 33 to about 23 entries. |
-| G0 | `feat(keys_generator)`. The generator writes one `u8` constant for each record field and one `u32` constant for each case in `shapes.rs`. The shape names them. The check `long-file` must pass. |
+| G0 | `feat(keys_generator)`. The generator writes one `u8` constant for each field of each named record in `shapes.rs`. The shared shape and the field name it. The cases of a choice get no constant in G0. The check `long-file` must pass. |
 | H1 | `feat(item_stack, predicate)`. `StackWithTable` implements `Values`: a patch entry, a removal and the bytes of the prototype. The normal form drops a byte entry that equals the prototype, through `PartialEq` of `ValueRef`. A byte removal is keyed by `ComponentType`. `set` for a `T: TypedWrite` goes through `SavedSeed` and gives a `Result`. `ExactComponent` of `predicate` holds the value bytes for a type outside the sum. `has` and `has_equal` go through `Values`. One table test reads the samples file through this host. Stop if `StackView::get` and `Values::value` disagree on the presence of a component. H1 follows E1 and the revert. |
 | G1 to G8 | One commit for each group of decision 9, in order. Run the tests of `item`, `predicate` and the reader crates after each one. |
 | S8 | Step 8 of the migration as written. Compare the line count with 6986. |
