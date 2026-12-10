@@ -4,21 +4,19 @@ use mcrs_minecraft_predicate::SmokeTable;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 
-use crate::bake_report::BakeReport;
-use crate::condition_baker::{CHAIN_LIMIT, ConditionBaker};
+use crate::condition_baker::{BakeReport, CHAIN_LIMIT, ConditionBaker};
 use crate::condition_file::{ConditionFile, FloatProviderFile, IntProviderFile};
 use crate::condition_problem::ConditionProblem;
 use crate::context_params::ContextParams;
-use crate::entry_kind::EntryKind;
+use crate::dependency::Dependency;
 use crate::loot_registries_missing::LootRegistriesMissing;
 use crate::member_kind::MemberKind;
 use crate::named_entries::{Named, NamedEntries, Reach};
-use crate::named_source::Dependency;
 use crate::node::{FloatNode, IntNode, Test};
 
 struct Link<'r> {
     name: &'r ResourceLocationBuf,
-    kind: EntryKind,
+    kind: MemberKind,
     reach: Reach,
     dependencies: Vec<Dependency>,
 }
@@ -78,7 +76,7 @@ pub fn bake_named_entries(
         links.push(link(
             &mut baker,
             name,
-            EntryKind::Int,
+            MemberKind::IntProvider,
             node.reads(),
             baked.report,
             &mut issues,
@@ -92,7 +90,7 @@ pub fn bake_named_entries(
         links.push(link(
             &mut baker,
             name,
-            EntryKind::Float,
+            MemberKind::FloatProvider,
             node.reads(),
             baked.report,
             &mut issues,
@@ -106,7 +104,7 @@ pub fn bake_named_entries(
         links.push(link(
             &mut baker,
             name,
-            EntryKind::Predicate,
+            MemberKind::Predicate,
             node.reads(),
             baked.report,
             &mut issues,
@@ -133,14 +131,14 @@ pub fn bake_named_entries(
 fn link<'r>(
     baker: &mut ConditionBaker<'_>,
     name: &'r ResourceLocationBuf,
-    kind: EntryKind,
+    kind: MemberKind,
     reads: ContextParams,
     report: BakeReport,
     issues: &mut Vec<NamedIssue>,
 ) -> Link<'r> {
     issues.extend(report.problems.into_iter().map(|problem| NamedIssue {
         entry: name.clone(),
-        kind: kind.member(),
+        kind,
         problem,
     }));
     Link {
@@ -250,7 +248,7 @@ fn cut_cycle(
             .collect();
         issues.push(NamedIssue {
             entry: link.name.clone(),
-            kind: link.kind.member(),
+            kind: link.kind,
             problem: ConditionProblem::Cycle(path.join(" > ")),
         });
     }
@@ -274,7 +272,7 @@ fn limit(link: &Link<'_>, reach: Reach, issues: &mut Vec<NamedIssue>) -> Outcome
     if reach.below >= CHAIN_LIMIT {
         issues.push(NamedIssue {
             entry: link.name.clone(),
-            kind: link.kind.member(),
+            kind: link.kind,
             problem: ConditionProblem::ChainTooLong(link.name.to_string()),
         });
         return Outcome::Faulty { below: reach.below };
@@ -284,9 +282,9 @@ fn limit(link: &Link<'_>, reach: Reach, issues: &mut Vec<NamedIssue>) -> Outcome
 
 fn graph_index(dependency: &Dependency, offsets: Offsets) -> usize {
     match dependency.kind {
-        EntryKind::Int => dependency.index,
-        EntryKind::Float => offsets.floats.saturating_add(dependency.index),
-        EntryKind::Predicate => offsets.predicates.saturating_add(dependency.index),
+        MemberKind::IntProvider => dependency.index,
+        MemberKind::FloatProvider => offsets.floats.saturating_add(dependency.index),
+        MemberKind::Predicate => offsets.predicates.saturating_add(dependency.index),
     }
 }
 

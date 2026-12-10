@@ -10,14 +10,12 @@ use mcrs_minecraft_trig::Sine;
 use crate::context_param::ContextParam;
 use crate::environment_read::{EnvironmentNumber, EnvironmentRead};
 use crate::loot_inputs::LootInputs;
-use crate::loot_world::LootWorld;
+use crate::loot_world::{LootWorld, ScoreHolder};
 use crate::node::{
     DispatchCase, FloatAggregate, FloatBinary, FloatNode, FloatUnary, IntAggregate, IntBinary,
-    IntNode, IntUnary, ObjectiveTest, Test, TimeCheck,
+    IntNode, IntUnary, ObjectiveTest, Test, TimeCheck, ValueCheck,
 };
 use crate::score_target::ScoreTarget;
-use crate::score_view::ScoreHolder;
-use crate::value_check::ValueCheck;
 use crate::weather_view::WeatherView;
 use crate::weighted_entry::WeightedEntry;
 

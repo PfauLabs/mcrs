@@ -5,7 +5,6 @@ use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource_id::Id;
 
 use crate::environment_view::EnvironmentView;
-use crate::score_view::ScoreView;
 use crate::weather_view::WeatherView;
 
 pub trait LootWorld<E>:
@@ -84,5 +83,21 @@ impl NbtNumber {
             NbtNumber::Float(value) => value,
             NbtNumber::Double(value) => value as f32,
         }
+    }
+}
+
+pub trait ScoreView<E> {
+    fn score(&self, holder: ScoreHolder<'_, E>, objective: &str) -> Option<i32>;
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ScoreHolder<'a, E> {
+    Entity(&'a E),
+    Name(&'a str),
+}
+
+impl<F, E> ScoreView<E> for BlockHost<F, E> {
+    fn score(&self, _: ScoreHolder<'_, E>, _: &str) -> Option<i32> {
+        None
     }
 }

@@ -1,3 +1,5 @@
+use core::fmt;
+use core::marker::PhantomData;
 use core::num::NonZeroI64;
 
 use mcrs_minecraft_codec::NonEmpty;
@@ -7,20 +9,15 @@ use mcrs_minecraft_nbt_path::NbtPath;
 use mcrs_minecraft_predicate::{DamageSourcePredicate, EntityPredicate, LocationPredicate};
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_resource::ResourceLocationBuf;
-use serde::de::Error;
+use serde::de::{Error, MapAccess, Visitor};
 use serde::{Deserialize, Deserializer};
 
 use crate::attribute_check::AttributeCheck;
-use crate::distribution_file::DistributionFile;
 use crate::entity_target::EntityTarget;
 use crate::environment_read::{
     EnvironmentNumber, EnvironmentRead, float_environment, int_environment,
 };
-use crate::keyed_file::KeyedFile;
 use crate::provider_form::{NumberValue, ProviderForm};
-use crate::range_file::RangeFile;
-use crate::score_target_file::ScoreTargetFile;
-use crate::set_file::SetFile;
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(transparent)]
@@ -361,4 +358,155 @@ fn well_formed(value: &LevelBasedValue) -> bool {
 fn nbt_path<'de, D: Deserializer<'de>>(deserializer: D) -> Result<NbtPath, D::Error> {
     let text = String::deserialize(deserializer)?;
     text.parse().map_err(D::Error::custom)
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(from = "RangeShape<P>")]
+pub(crate) enum RangeFile<P> {
+    Point(P),
+    Bounds { min: Option<P>, max: Option<P> },
+}
+
+#[derive(Deserialize)]
+#[serde(
+    untagged,
+    expecting = "a provider, or an object with optional `min` and `max`"
+)]
+enum RangeShape<P> {
+    Bounds {
+        min: Option<P>,
+        max: Option<P>,
+        #[serde(rename = "type", default, deserialize_with = "provider_type")]
+        provider_type: (),
+    },
+    Point(P),
+}
+
+impl<P> From<RangeShape<P>> for RangeFile<P> {
+    fn from(shape: RangeShape<P>) -> Self {
+        match shape {
+            RangeShape::Bounds {
+                min,
+                max,
+                provider_type: (),
+            } => RangeFile::Bounds { min, max },
+            RangeShape::Point(point) => RangeFile::Point(point),
+        }
+    }
+}
+
+fn provider_type<'de, D: Deserializer<'de>>(_: D) -> Result<(), D::Error> {
+    Err(D::Error::custom("an object with `type` is a provider"))
+}
+
+#[derive(Debug, Clone)]
+pub(crate) struct DistributionFile<P> {
+    pub(crate) total: i32,
+    pub(crate) entries: Vec<WeightedFile<P>>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub(crate) struct WeightedFile<P> {
+    pub(crate) data: P,
+    pub(crate) weight: i32,
+}
+
+impl<'de, P: Deserialize<'de>> Deserialize<'de> for DistributionFile<P> {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let entries = Vec::<WeightedFile<P>>::deserialize(deserializer)?;
+        if entries.iter().any(|entry| entry.weight < 0) {
+            return Err(D::Error::custom("a negative weight"));
+        }
+        let total: i64 = entries.iter().map(|entry| i64::from(entry.weight)).sum();
+        let total = i32::try_from(total)
+            .ok()
+            .filter(|&total| total >= 1)
+            .ok_or_else(|| D::Error::custom("the sum of the weights is outside 1..=2147483647"))?;
+        Ok(Self { total, entries })
+    }
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(untagged)]
+pub(crate) enum ScoreTargetFile {
+    Bare(EntityTarget),
+    Typed(TypedScoreTarget),
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(tag = "type")]
+pub(crate) enum TypedScoreTarget {
+    #[serde(rename = "minecraft:fixed", alias = "fixed")]
+    Fixed { name: String },
+    #[serde(rename = "minecraft:context", alias = "context")]
+    Context { target: EntityTarget },
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(untagged)]
+pub enum SetFile<T> {
+    Tag(TagName),
+    Many(Vec<T>),
+    One(T),
+}
+
+#[derive(Debug, Clone)]
+pub struct KeyedFile<K, V>(pub Vec<KeyedEntry<K, V>>);
+
+#[derive(Debug, Clone)]
+pub struct KeyedEntry<K, V> {
+    pub key: K,
+    pub value: V,
+}
+
+impl<K, V> Default for KeyedFile<K, V> {
+    fn default() -> Self {
+        Self(Vec::new())
+    }
+}
+
+struct Entries<K, V>(PhantomData<KeyedFile<K, V>>);
+
+impl<'de, K: Deserialize<'de> + PartialEq, V: Deserialize<'de>> Visitor<'de> for Entries<K, V> {
+    type Value = KeyedFile<K, V>;
+
+    fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("a map of keys to values")
+    }
+
+    fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<KeyedFile<K, V>, A::Error> {
+        let mut entries: Vec<KeyedEntry<K, V>> = Vec::new();
+        while let Some((key, value)) = map.next_entry::<K, V>()? {
+            match entries.iter_mut().find(|entry| entry.key == key) {
+                Some(entry) => entry.value = value,
+                None => entries.push(KeyedEntry { key, value }),
+            }
+        }
+        Ok(KeyedFile(entries))
+    }
+}
+
+impl<'de, K: Deserialize<'de> + PartialEq, V: Deserialize<'de>> Deserialize<'de>
+    for KeyedFile<K, V>
+{
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        deserializer.deserialize_map(Entries(PhantomData))
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(try_from = "String")]
+pub struct TagName(pub ResourceLocationBuf);
+
+impl TryFrom<String> for TagName {
+    type Error = String;
+
+    fn try_from(text: String) -> Result<Self, Self::Error> {
+        let Some(name) = text.strip_prefix('#') else {
+            return Err(format!("{text} is not a tag"));
+        };
+        ResourceLocationBuf::read(name)
+            .map(TagName)
+            .map_err(|error| error.to_string())
+    }
 }

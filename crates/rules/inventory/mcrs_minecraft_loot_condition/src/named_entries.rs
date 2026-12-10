@@ -2,7 +2,7 @@ use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_predicate::{PredicateIssue, SmokeTable};
 
 use crate::context_params::ContextParams;
-use crate::entry_kind::EntryKind;
+use crate::member_kind::MemberKind;
 use crate::node::{FloatNode, IntNode, Test};
 
 #[derive(Debug, Clone)]
@@ -27,11 +27,11 @@ pub(crate) struct Reach {
 }
 
 impl NamedEntries {
-    pub(crate) fn reach(&self, kind: EntryKind, index: usize) -> Option<Reach> {
+    pub(crate) fn reach(&self, kind: MemberKind, index: usize) -> Option<Reach> {
         match kind {
-            EntryKind::Int => self.ints.get(index).map(|named| named.reach),
-            EntryKind::Float => self.floats.get(index).map(|named| named.reach),
-            EntryKind::Predicate => self.predicates.get(index).map(|named| named.reach),
+            MemberKind::IntProvider => self.ints.get(index).map(|named| named.reach),
+            MemberKind::FloatProvider => self.floats.get(index).map(|named| named.reach),
+            MemberKind::Predicate => self.predicates.get(index).map(|named| named.reach),
         }
     }
 }

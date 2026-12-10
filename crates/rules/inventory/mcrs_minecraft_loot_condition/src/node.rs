@@ -1,3 +1,4 @@
+use core::iter;
 use core::num::NonZeroI64;
 
 use glam::DVec3;
@@ -19,7 +20,6 @@ use crate::enchanted_bonus::EnchantedBonus;
 use crate::environment_read::{EnvironmentNumber, EnvironmentRead};
 use crate::number_range::NumberRange;
 use crate::score_target::ScoreTarget;
-use crate::value_check::ValueCheck;
 use crate::weighted_entry::WeightedEntry;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -82,6 +82,18 @@ pub(crate) struct TimeCheck {
     pub(crate) clock: Option<Id<WorldClock>>,
     pub(crate) period: Option<NonZeroI64>,
     pub(crate) value: NumberRange<IntNode>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct ValueCheck<P> {
+    pub(crate) value: P,
+    pub(crate) test: NumberRange<P>,
+}
+
+impl<P> ValueCheck<P> {
+    pub(crate) fn providers(&self) -> impl Iterator<Item = &P> {
+        self.test.providers().chain(iter::once(&self.value))
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]

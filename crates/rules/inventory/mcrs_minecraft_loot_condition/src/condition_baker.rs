@@ -20,37 +20,30 @@ use mcrs_minecraft_resource::{
 };
 use mcrs_minecraft_resource_id::Id;
 
-use crate::bake_report::BakeReport;
 use crate::condition::Condition;
 use crate::condition_file::{
-    ConditionFile, ConditionShape, DispatchCaseFile, FloatProviderFile, IntProviderFile,
-    TypedFloat, TypedInt,
+    ConditionFile, ConditionShape, DispatchCaseFile, DistributionFile, FloatProviderFile,
+    IntProviderFile, KeyedFile, RangeFile, ScoreTargetFile, SetFile, TagName, TypedFloat, TypedInt,
+    TypedScoreTarget,
 };
 use crate::condition_problem::ConditionProblem;
 use crate::context_param::ContextParam;
 use crate::context_params::ContextParams;
-use crate::distribution_file::DistributionFile;
+use crate::dependency::Dependency;
 use crate::enchanted_bonus::{EnchantedBonus, equipment_slots};
 use crate::entity_target::EntityTarget;
-use crate::entry_kind::EntryKind;
 use crate::float_provider::FloatProvider;
 use crate::int_provider::IntProvider;
-use crate::keyed_file::KeyedFile;
 use crate::loot_registries_missing::LootRegistriesMissing;
+use crate::member_kind::MemberKind;
 use crate::named_entries::NamedEntries;
-use crate::named_source::{Dependency, NamedSource};
 use crate::node::{
     DispatchCase, FloatAggregate, FloatBinary, FloatNode, FloatUnary, IntAggregate, IntBinary,
-    IntNode, IntUnary, ObjectiveTest, Test, TimeCheck,
+    IntNode, IntUnary, ObjectiveTest, Test, TimeCheck, ValueCheck,
 };
 use crate::number_range::NumberRange;
 use crate::provider_form::ProviderForm;
-use crate::range_file::RangeFile;
 use crate::score_target::ScoreTarget;
-use crate::score_target_file::{ScoreTargetFile, TypedScoreTarget};
-use crate::set_file::SetFile;
-use crate::tag_name::TagName;
-use crate::value_check::ValueCheck;
 use crate::weighted_entry::WeightedEntry;
 
 pub(crate) const CHAIN_LIMIT: usize = 64;
@@ -67,6 +60,18 @@ pub struct ConditionBaker<'a> {
     chain: Vec<String>,
     scope: ProviderScope,
     named: NamedSource<'a>,
+}
+
+#[derive(Debug)]
+enum NamedSource<'a> {
+    Baked(&'a NamedEntries),
+    Recording(Vec<Dependency>),
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct BakeReport {
+    pub problems: Vec<ConditionProblem>,
+    pub longest_chain: usize,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -239,7 +244,7 @@ impl<'a> ConditionBaker<'a> {
 
     fn predicate(&mut self, key: &ResourceLocationBuf) -> Test {
         let registry = self.predicates;
-        self.named(key, registry, EntryKind::Predicate, |index, reads| {
+        self.named(key, registry, MemberKind::Predicate, |index, reads| {
             Test::Named { index, reads }
         })
         .unwrap_or(Test::Never)
@@ -543,7 +548,7 @@ impl<'a> ConditionBaker<'a> {
 
     fn named_int(&mut self, key: &ResourceLocationBuf) -> IntNode {
         let registry = self.int_providers;
-        self.named(key, registry, EntryKind::Int, |index, reads| {
+        self.named(key, registry, MemberKind::IntProvider, |index, reads| {
             IntNode::Named { index, reads }
         })
         .unwrap_or(IntNode::Fault)
@@ -551,7 +556,7 @@ impl<'a> ConditionBaker<'a> {
 
     fn named_float(&mut self, key: &ResourceLocationBuf) -> FloatNode {
         let registry = self.float_providers;
-        self.named(key, registry, EntryKind::Float, |index, reads| {
+        self.named(key, registry, MemberKind::FloatProvider, |index, reads| {
             FloatNode::Named { index, reads }
         })
         .unwrap_or(FloatNode::Fault)
@@ -834,7 +839,7 @@ impl<'a> ConditionBaker<'a> {
         &mut self,
         key: &ResourceLocationBuf,
         registry: &'a Registry<F>,
-        kind: EntryKind,
+        kind: MemberKind,
         reference: fn(usize, ContextParams) -> N,
     ) -> Option<N> {
         let index = registry.by_name(key.as_location());
@@ -861,8 +866,10 @@ impl<'a> ConditionBaker<'a> {
         };
         let Some((index, reads)) = index.zip(reads) else {
             let unknown = match kind {
-                EntryKind::Predicate => ConditionProblem::UnknownPredicate,
-                EntryKind::Int | EntryKind::Float => ConditionProblem::UnknownProvider,
+                MemberKind::Predicate => ConditionProblem::UnknownPredicate,
+                MemberKind::IntProvider | MemberKind::FloatProvider => {
+                    ConditionProblem::UnknownProvider
+                }
             };
             self.report.problems.push(unknown(key.to_string()));
             return None;
