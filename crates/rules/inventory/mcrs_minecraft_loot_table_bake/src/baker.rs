@@ -16,24 +16,24 @@ use mcrs_minecraft_loot_condition::{
     FloatProvider, FloatProviderFile, IntProvider, IntProviderFile, LootRegistriesMissing,
     NamedEntries, Reported, SetFile, TagName, equipment_slots,
 };
+use mcrs_minecraft_loot_table::{
+    CountIncrease, Entry, EntryKind, Modifier, ModifierOp, Pool, SetAttribute, SetLevel, Span,
+    Table, name_key,
+};
 use mcrs_minecraft_registries::{Named, Registries, Registry};
 use mcrs_minecraft_resource::{Registered, ResourceLocation, ResourceLocationBuf, TagKey};
 use mcrs_minecraft_resource_id::Id;
 
 use crate::element_file::ElementFile;
 use crate::issue_owner::IssueOwner;
-use crate::keyed_seed;
 use crate::loot_issue::{LootIssue, LootProblem};
 use crate::loot_table_file::{
     EntryFile, EntryKind as EntryKindFile, LootTableFile, ModifierFile, ModifierKind,
     ModifierObject, PoolFile,
 };
-use crate::modifier::{CountIncrease, Modifier, ModifierOp, SetLevel};
 use crate::modifier_parts::{
     AttributeFile, AttributeOperation, BonusFormula, LimitFile, SlotsFile,
 };
-use crate::set_attribute::SetAttribute;
-use crate::table::{Entry, EntryKind, Pool, Span, Table};
 use crate::table_links::{self, ChainPlace, Edge, TableLinks};
 
 pub(crate) fn bake(
@@ -68,7 +68,7 @@ pub(crate) fn bake(
     for (id, name, file) in files.iter() {
         let mut baker = load.baker(file.key_set, id.index(), IssueOwner::Table, &mut inline)?;
         let mut baked = baker.table(file, "");
-        baked.table.name_key = keyed_seed::name_key(name.as_str());
+        baked.table.name_key = name_key(name.as_str());
         graph.push(baker, baked, name, issues);
     }
     for (id, name, file) in load.modifier_files.iter() {

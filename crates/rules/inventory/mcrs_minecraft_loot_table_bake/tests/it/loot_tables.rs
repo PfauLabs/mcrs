@@ -2,8 +2,9 @@ use std::sync::LazyLock;
 
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot_condition::{ContextParam, LootContext, ParamNotAllowed};
-use mcrs_minecraft_loot_table::{
-    LootIssue, LootProblem, LootScratch, LootTableFile, LootTables, RollError, add_loot_tables,
+use mcrs_minecraft_loot_table::{LootScratch, LootTables, RollError};
+use mcrs_minecraft_loot_table_bake::{
+    LootIssue, LootProblem, LootTableFile, add_loot_tables, bake_loot_tables,
 };
 use mcrs_minecraft_predicate::BlockHost;
 use mcrs_minecraft_random::Random;
@@ -392,7 +393,7 @@ pub static ADDED: LazyLock<(Registries, LootTables, Vec<LootIssue>)> = LazyLock:
     }
     additions.embedded_packs.push("t".to_owned());
     let (registries, _) = load_registries(&test_packs(), additions).expect("the pack loads");
-    let (loot, issues) = LootTables::bake(blocks(), &registries, &test_item_table())
+    let (loot, issues) = bake_loot_tables(blocks(), &registries, &test_item_table())
         .expect("the loot registries are declared");
     (registries, loot, issues)
 });
@@ -645,7 +646,7 @@ fn a_roll_of_a_block_table_allocates_nothing_after_warm_up() {
 
 #[test]
 fn undeclared_loot_registries_fail_the_bake() {
-    let error = LootTables::bake(blocks(), test_registries(), &test_item_table())
+    let error = bake_loot_tables(blocks(), test_registries(), &test_item_table())
         .map(|_| ())
         .expect_err("the loot registries are not declared");
     assert_eq!(error.registry.to_string(), "minecraft:loot_table");

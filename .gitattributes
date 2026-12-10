@@ -28,7 +28,7 @@ crates/rules/worldgen/mcrs_minecraft_worldgen_feature_place/tests/fixtures/vanil
 crates/rules/worldgen/mcrs_minecraft_worldgen_feature_place/tests/fixtures/vanilla/tree_geometry.bin linguist-generated
 crates/data/worldgen/mcrs_minecraft_worldgen_structure/tests/fixtures/vanilla/structure_cells.bin linguist-generated
 crates/rules/worldgen/mcrs_minecraft_worldgen/tests/fixtures/vanilla/beard.bin linguist-generated
-crates/rules/inventory/mcrs_minecraft_loot_table/tests/fixtures/vanilla/loot.bin linguist-generated
+crates/rules/inventory/mcrs_minecraft_loot_table_bake/tests/fixtures/vanilla/loot.bin linguist-generated
 crates/data/registry/mcrs_minecraft_registry_fixtures/tests/fixtures/registry_census.bin linguist-generated
 crates/data/storage/mcrs_minecraft_anvil/tests/fixtures/vanilla/chunk_full.nbt linguist-generated
 crates/data/storage/mcrs_minecraft_anvil/tests/fixtures/vanilla/chunk_terrain.nbt linguist-generated

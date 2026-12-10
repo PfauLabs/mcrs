@@ -15,12 +15,12 @@ use mcrs_minecraft_resource::ResourceLocationBuf;
 use crate::work_stack::WorkStack;
 
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) struct SetAttribute {
-    pub(crate) attribute: AttributeId,
-    pub(crate) id: ResourceLocationBuf,
-    pub(crate) amount: FloatProvider,
-    pub(crate) operation: ModifierOperation,
-    pub(crate) slots: Box<[SlotGroup]>,
+pub struct SetAttribute {
+    pub attribute: AttributeId,
+    pub id: ResourceLocationBuf,
+    pub amount: FloatProvider,
+    pub operation: ModifierOperation,
+    pub slots: Box<[SlotGroup]>,
 }
 
 pub(crate) fn set_attributes<E: Copy, W: LootWorld<E>, R: Random>(

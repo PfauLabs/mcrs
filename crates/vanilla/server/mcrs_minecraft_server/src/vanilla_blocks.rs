@@ -6,7 +6,7 @@ use mcrs_minecraft_engine_block::{
 };
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_loot_table::{LootTables, add_loot_tables};
+use mcrs_minecraft_loot_table_bake::{add_loot_tables, bake_loot_tables};
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registry_load::RegistryAdditions;
 use mcrs_minecraft_simulation::{ChainLimit, KernelConfig};
@@ -47,7 +47,7 @@ fn add_loot_rules(sub_app: &mut SubApp) {
         sub_app.add_plugins(BlockSimulationPlugin::new(InertBlocks, InertBlocks));
         return;
     };
-    let (loot, issues) = match LootTables::bake(blocks, registries, items) {
+    let (loot, issues) = match bake_loot_tables(blocks, registries, items) {
         Ok(baked) => baked,
         Err(error) => {
             tracing::error!("{error}; the blocks drop nothing");

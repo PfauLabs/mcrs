@@ -15,8 +15,9 @@ use mcrs_minecraft_loot::registry_keys::LootTable;
 use mcrs_minecraft_loot_condition::{
     ContextParam, LootContext, LootWorld, ParamNotAllowed, between, bounded,
 };
-use mcrs_minecraft_loot_table::{
-    IssueOwner, LootIssue, LootProblem, LootScratch, LootTableFile, LootTables, add_loot_tables,
+use mcrs_minecraft_loot_table::{LootScratch, LootTables};
+use mcrs_minecraft_loot_table_bake::{
+    IssueOwner, LootIssue, LootProblem, LootTableFile, add_loot_tables, bake_loot_tables,
 };
 use mcrs_minecraft_predicate::{BlockHost, DamageSource};
 use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
@@ -308,7 +309,7 @@ static NAMED: LazyLock<(Registries, LootTables, Vec<LootIssue>)> = LazyLock::new
     }
     additions.embedded_packs.push("n".to_owned());
     let (registries, _) = load_registries(&test_packs(), additions).expect("the pack loads");
-    let (loot, issues) = LootTables::bake(blocks(), &registries, &test_item_table())
+    let (loot, issues) = bake_loot_tables(blocks(), &registries, &test_item_table())
         .expect("the loot registries are declared");
     (registries, loot, issues)
 });

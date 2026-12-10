@@ -561,7 +561,7 @@
     "outputs": [
       {
         "file": "loot.bin",
-        "to": "crates/rules/inventory/mcrs_minecraft_loot_table/tests/fixtures/vanilla"
+        "to": "crates/rules/inventory/mcrs_minecraft_loot_table_bake/tests/fixtures/vanilla"
       }
     ]
   },

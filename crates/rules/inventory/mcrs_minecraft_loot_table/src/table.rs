@@ -14,36 +14,36 @@ use crate::set_attribute;
 use crate::work_stack::WorkStack;
 
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) struct Table {
-    pub(crate) name_key: u64,
-    pub(crate) pools: Box<[Pool]>,
-    pub(crate) entries: Box<[Entry]>,
-    pub(crate) items: Box<[Kind]>,
-    pub(crate) nested: Box<[Option<u32>]>,
-    pub(crate) modifiers: Box<[Modifier]>,
+pub struct Table {
+    pub name_key: u64,
+    pub pools: Box<[Pool]>,
+    pub entries: Box<[Entry]>,
+    pub items: Box<[Kind]>,
+    pub nested: Box<[Option<u32>]>,
+    pub modifiers: Box<[Modifier]>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) struct Pool {
-    pub(crate) condition: Option<Condition>,
-    pub(crate) rolls: IntProvider,
-    pub(crate) bonus_rolls: FloatProvider,
-    pub(crate) entries: Span,
-    pub(crate) modifiers: Box<[Modifier]>,
+pub struct Pool {
+    pub condition: Option<Condition>,
+    pub rolls: IntProvider,
+    pub bonus_rolls: FloatProvider,
+    pub entries: Span,
+    pub modifiers: Box<[Modifier]>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) struct Entry {
-    pub(crate) condition: Option<Condition>,
-    pub(crate) kind: EntryKind,
-    pub(crate) modifiers: Box<[Modifier]>,
-    pub(crate) weight: i32,
-    pub(crate) quality: i32,
-    pub(crate) parent: Option<u32>,
+pub struct Entry {
+    pub condition: Option<Condition>,
+    pub kind: EntryKind,
+    pub modifiers: Box<[Modifier]>,
+    pub weight: i32,
+    pub quality: i32,
+    pub parent: Option<u32>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) enum EntryKind {
+pub enum EntryKind {
     Item(Kind),
     Empty,
     Tag(Span),
@@ -57,9 +57,9 @@ pub(crate) enum EntryKind {
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub(crate) struct Span {
-    pub(crate) start: u32,
-    pub(crate) end: u32,
+pub struct Span {
+    pub start: u32,
+    pub end: u32,
 }
 
 impl Span {
@@ -479,10 +479,10 @@ fn choose<R: Random>(candidates: &mut Vec<Candidate>, random: &mut R) -> Option<
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::add_loot_tables::add_loot_tables;
     use mcrs_minecraft_item_component::Builtin;
     use mcrs_minecraft_item_table::ItemTable;
     use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
+    use mcrs_minecraft_loot_condition::add_loot_conditions;
     use mcrs_minecraft_loot_condition::bake_named_entries;
     use mcrs_minecraft_predicate::BlockHost;
     use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
@@ -498,7 +498,7 @@ mod tests {
             enchanted_book: None,
         };
         let context = LootContext::<()>::try_new(ContextKeySet::Empty).expect("a source key set");
-        let registries = test_registries_with(add_loot_tables);
+        let registries = test_registries_with(add_loot_conditions);
         let (named, _) = bake_named_entries(&test_corpus().0.0, &registries, test_item_table())
             .expect("the loot registries are declared");
         let evaluation = Evaluation {

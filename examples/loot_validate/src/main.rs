@@ -10,7 +10,7 @@ use mcrs_minecraft_datapack::{DirectoryPacks, Level, PackDiagnostic, PackSource}
 use mcrs_minecraft_game_registries::packs::{DATAPACK_REPORT, REGISTRY_REPORT, Reports};
 use mcrs_minecraft_game_registries::registries::declarations;
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_loot_table::{LootIssue, LootTables, add_loot_tables};
+use mcrs_minecraft_loot_table_bake::{LootIssue, add_loot_tables, bake_loot_tables};
 use mcrs_minecraft_registries::{Diagnostic, RegistriesBuilder};
 use mcrs_minecraft_registry_load::{Loaded, RegistryAdditions, load_packs};
 
@@ -101,7 +101,7 @@ fn run() -> anyhow::Result<Findings> {
         }
     }
     let blocks = block_definitions(&assets)?;
-    let (_, issues) = LootTables::bake(&blocks, &registries, &ItemTable::leak(Vec::new()))?;
+    let (_, issues) = bake_loot_tables(&blocks, &registries, &ItemTable::leak(Vec::new()))?;
     Ok(Findings {
         diagnostics: reported,
         issues,

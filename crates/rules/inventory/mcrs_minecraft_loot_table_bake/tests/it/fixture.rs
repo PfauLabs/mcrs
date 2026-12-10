@@ -17,7 +17,8 @@ use mcrs_minecraft_loot_condition::{
     ClockView, EnvironmentView, LootContext, NbtNumber, ScoreHolder, ScoreView, StorageView, Tool,
     WeatherView,
 };
-use mcrs_minecraft_loot_table::{KeyedSeed, LootIssue, LootTables, add_loot_tables};
+use mcrs_minecraft_loot_table::{KeyedSeed, LootTables};
+use mcrs_minecraft_loot_table_bake::{LootIssue, add_loot_tables, bake_loot_tables};
 use mcrs_minecraft_nbt_path::NbtPath;
 use mcrs_minecraft_predicate::{EntityView, ItemSubject, LocationView};
 use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
@@ -35,7 +36,7 @@ pub fn loot_registries() -> &'static Registries {
 }
 
 pub static LOOT: LazyLock<(LootTables, Vec<LootIssue>)> = LazyLock::new(|| {
-    LootTables::bake(blocks(), loot_registries(), &test_item_table())
+    bake_loot_tables(blocks(), loot_registries(), &test_item_table())
         .expect("the loot registries are declared")
 });
 

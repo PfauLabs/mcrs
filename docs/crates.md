@@ -313,7 +313,8 @@ Use the crate that owns the item. Do not write a second copy.
 ### loot
 
 - `mcrs_minecraft_loot_condition`: The loot context, the loot conditions and the context number providers, baked and evaluated
-- `mcrs_minecraft_loot_table`: Loot tables as a data pack writes them, baked by id and evaluated
+- `mcrs_minecraft_loot_table`: Loot table nodes and their evaluation into item stacks
+- `mcrs_minecraft_loot_table_bake`: Bakes the loot tables of a data pack into the loot table nodes
 
 ### mob
 

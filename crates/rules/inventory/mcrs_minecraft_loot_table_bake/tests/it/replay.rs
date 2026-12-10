@@ -13,9 +13,8 @@ use mcrs_minecraft_loot_condition::{
     Condition, ConditionBaker, ConditionFile, FloatProvider, FloatProviderFile, IntProvider,
     IntProviderFile, LootContext, LootInputs, NamedEntries, Reported, Tool, bake_named_entries,
 };
-use mcrs_minecraft_loot_table::{
-    LootIssue, LootScratch, LootTableFile, LootTables, add_loot_tables,
-};
+use mcrs_minecraft_loot_table::{LootScratch, LootTables};
+use mcrs_minecraft_loot_table_bake::{LootIssue, LootTableFile, add_loot_tables, bake_loot_tables};
 use mcrs_minecraft_predicate::{BlockHost, PredicateScratch};
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_registries::Registries;
@@ -276,7 +275,7 @@ static REPLAY: LazyLock<Replay> = LazyLock::new(|| {
     let (registries, _) = load_registries(&test_packs(), additions).expect("the pack loads");
     let items = test_item_table();
     let (loot, issues) =
-        LootTables::bake(blocks(), &registries, &items).expect("the loot registries are declared");
+        bake_loot_tables(blocks(), &registries, &items).expect("the loot registries are declared");
     Replay {
         registries,
         loot,

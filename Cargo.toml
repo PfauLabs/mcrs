@@ -213,6 +213,7 @@ mcrs_minecraft_console = { path = "crates/app/mcrs_minecraft_console" }
 mcrs_minecraft_loot = { path = "crates/data/variant/mcrs_minecraft_loot" }
 mcrs_minecraft_loot_condition = { path = "crates/rules/inventory/mcrs_minecraft_loot_condition" }
 mcrs_minecraft_loot_table = { path = "crates/rules/inventory/mcrs_minecraft_loot_table" }
+mcrs_minecraft_loot_table_bake = { path = "crates/rules/inventory/mcrs_minecraft_loot_table_bake" }
 mcrs_minecraft_item_key = { path = "crates/data/item/mcrs_minecraft_item_key" }
 mcrs_minecraft_menu_key = { path = "crates/data/item/mcrs_minecraft_menu_key" }
 mcrs_minecraft_potion = { path = "crates/data/item/mcrs_minecraft_potion" }

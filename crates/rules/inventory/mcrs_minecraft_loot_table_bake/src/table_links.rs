@@ -4,7 +4,7 @@ use mcrs_minecraft_resource::ResourceLocationBuf;
 
 use crate::issue_owner::IssueOwner;
 use crate::loot_issue::{LootIssue, LootProblem};
-use crate::table::Table;
+use mcrs_minecraft_loot_table::Table;
 
 #[derive(Debug, Clone)]
 pub(crate) struct TableLinks {

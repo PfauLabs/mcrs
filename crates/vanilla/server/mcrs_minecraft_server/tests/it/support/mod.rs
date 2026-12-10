@@ -12,7 +12,7 @@ use mcrs_minecraft_engine_dimension::DimensionList;
 use mcrs_minecraft_engine_player_state::ClientInfo;
 use mcrs_minecraft_engine_registries::{KnownPacks, install_registries};
 use mcrs_minecraft_item::{ItemHoverMap, Items, Text};
-use mcrs_minecraft_loot_table::add_loot_tables;
+use mcrs_minecraft_loot_table_bake::add_loot_tables;
 use mcrs_minecraft_protocol::setting::ChatMode;
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_registries::{Registries, Resolver};

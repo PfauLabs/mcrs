@@ -1,25 +1,18 @@
 use core::fmt;
 
-use mcrs_minecraft_block::definition::{BlockDefinitions, LootId};
+use mcrs_minecraft_block::definition::LootId;
 use mcrs_minecraft_item_stack::ItemStack;
-use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_loot::registry_keys::LootTable;
 use mcrs_minecraft_loot_condition::{
-    ContextParam, ContextParams, LootContext, LootRegistriesMissing, LootWorld, NamedEntries,
-    bake_named_entries,
+    ContextParam, ContextParams, LootContext, LootWorld, NamedEntries,
 };
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
-use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource_id::Id;
 
-use crate::baker;
-use crate::issue_owner::IssueOwner;
 use crate::item_rules::ItemRules;
 use crate::keyed_seed::{self, KeyedSeed};
-use crate::loot_issue::{LootIssue, LootProblem};
 use crate::loot_scratch::LootScratch;
-use crate::loot_table_file::LootTableFile;
 use crate::table::{Evaluation, Table};
 
 #[derive(Debug, Clone)]
@@ -32,49 +25,21 @@ pub struct LootTables {
 }
 
 impl LootTables {
-    pub fn bake(
-        definitions: &BlockDefinitions,
-        registries: &Registries,
-        items: &ItemTable,
-    ) -> Result<(Self, Vec<LootIssue>), LootRegistriesMissing> {
-        let mut issues = Vec::new();
-        let files = LootRegistriesMissing::require::<LootTableFile>(registries)?;
-        let rules = ItemRules::bake(registries, items);
-        let (entries, entry_issues) = bake_named_entries(definitions, registries, *items)?;
-        issues.extend(entry_issues.into_iter().map(|issue| LootIssue {
-            name: issue.entry,
-            owner: IssueOwner::Named(issue.kind),
-            path: String::new(),
-            problem: LootProblem::Condition(issue.problem),
-        }));
-        let tables =
-            baker::bake(definitions, registries, &entries, &mut issues)?.into_boxed_slice();
-        let named = files.len();
-        let by_block = (0..definitions.loot_table_count())
-            .map(|number| {
-                let name = u16::try_from(number)
-                    .ok()
-                    .and_then(|number| definitions.loot_table(LootId(number)))?;
-                let id = files.by_name(name.as_location());
-                if id.is_none() {
-                    issues.push(LootIssue {
-                        name: name.clone(),
-                        owner: IssueOwner::Table,
-                        path: String::new(),
-                        problem: LootProblem::MissingTable,
-                    });
-                }
-                id
-            })
-            .collect();
-        let loot = Self {
+    #[must_use]
+    pub fn new(
+        tables: Box<[Table]>,
+        named: usize,
+        entries: NamedEntries,
+        by_block: Box<[Option<Id<LootTable>>]>,
+        rules: ItemRules,
+    ) -> Self {
+        Self {
             tables,
             named,
             entries,
             by_block,
             rules,
-        };
-        Ok((loot, issues))
+        }
     }
 
     #[must_use]

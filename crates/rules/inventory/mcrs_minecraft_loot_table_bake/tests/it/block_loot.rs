@@ -2,7 +2,8 @@ use std::collections::BTreeMap;
 
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_loot_condition::ConditionProblem;
-use mcrs_minecraft_loot_table::{LootProblem, LootScratch, LootTables, add_loot_tables};
+use mcrs_minecraft_loot_table::LootScratch;
+use mcrs_minecraft_loot_table_bake::{LootProblem, add_loot_tables, bake_loot_tables};
 use mcrs_minecraft_predicate::BlockHost;
 use mcrs_minecraft_registry_fixtures::{
     load_registries, test_additions, test_item_table, test_packs,
@@ -297,7 +298,7 @@ fn reg_fld_701_the_terms_of_any_of_and_all_of_may_be_a_predicate_tag() {
     }
     additions.embedded_packs.push("tags".to_owned());
     let (registries, _) = load_registries(&test_packs(), additions).expect("the pack loads");
-    let (loot, issues) = LootTables::bake(blocks(), &registries, &test_item_table())
+    let (loot, issues) = bake_loot_tables(blocks(), &registries, &test_item_table())
         .expect("the loot registries are declared");
 
     let (looped, issues): (Vec<_>, Vec<_>) = issues

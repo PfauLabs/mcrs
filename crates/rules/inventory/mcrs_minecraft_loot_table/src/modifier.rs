@@ -21,13 +21,13 @@ use crate::set_attribute::SetAttribute;
 use crate::work_stack::WorkStack;
 
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) struct Modifier {
-    pub(crate) condition: Option<Condition>,
-    pub(crate) op: ModifierOp,
+pub struct Modifier {
+    pub condition: Option<Condition>,
+    pub op: ModifierOp,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) enum ModifierOp {
+pub enum ModifierOp {
     Unresolved,
     Pending,
     SetCount {
@@ -78,21 +78,21 @@ pub(crate) enum ModifierOp {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) struct CountIncrease {
-    pub(crate) enchantment: Option<Id<Enchantment>>,
-    pub(crate) slots: Box<[EquipmentSlot]>,
-    pub(crate) count: FloatProvider,
-    pub(crate) limit: i32,
+pub struct CountIncrease {
+    pub enchantment: Option<Id<Enchantment>>,
+    pub slots: Box<[EquipmentSlot]>,
+    pub count: FloatProvider,
+    pub limit: i32,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) struct SetLevel {
-    pub(crate) enchantment: EnchantmentId,
-    pub(crate) level: IntProvider,
+pub struct SetLevel {
+    pub enchantment: EnchantmentId,
+    pub level: IntProvider,
 }
 
 impl ModifierOp {
-    pub(crate) fn reads(&self) -> ContextParams {
+    pub fn reads(&self) -> ContextParams {
         fn providers<'a>(providers: impl Iterator<Item = &'a IntProvider>) -> ContextParams {
             providers.fold(ContextParams::EMPTY, |reads, provider| {
                 reads.union(provider.reads())

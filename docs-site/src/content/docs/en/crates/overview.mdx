@@ -151,6 +151,7 @@ sources:
   - crates/data/variant/mcrs_minecraft_loot/Cargo.toml
   - crates/rules/inventory/mcrs_minecraft_loot_condition/Cargo.toml
   - crates/rules/inventory/mcrs_minecraft_loot_table/Cargo.toml
+  - crates/rules/inventory/mcrs_minecraft_loot_table_bake/Cargo.toml
   - crates/data/variant/mcrs_minecraft_map_decoration/Cargo.toml
   - crates/rules/ui/mcrs_minecraft_menu_geometry/Cargo.toml
   - crates/render/mesh/mcrs_minecraft_mesh/Cargo.toml
@@ -459,7 +460,8 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 | `mcrs_minecraft_light_engine` | Block and sky light propagation over sections, without Bevy | yes | - | - |
 | `mcrs_minecraft_loot` | The keys of the loot registries | yes | - | yes |
 | `mcrs_minecraft_loot_condition` | The loot context, the loot conditions and the context number providers, baked and evaluated | yes | - | - |
-| `mcrs_minecraft_loot_table` | Loot tables as a data pack writes them, baked by id and evaluated | - | - | - |
+| `mcrs_minecraft_loot_table` | Loot table nodes and their evaluation into item stacks | - | - | - |
+| `mcrs_minecraft_loot_table_bake` | Bakes the loot tables of a data pack into the loot table nodes | - | - | - |
 | `mcrs_minecraft_map_decoration` | The keys of the map decoration type registry | yes | - | - |
 | `mcrs_minecraft_menu_geometry` | The geometry of a menu screen as data: the window area, the entry areas and the entry under the pointer | yes | - | - |
 | `mcrs_minecraft_menu_key` | The keys of the menu registry | yes | - | - |
