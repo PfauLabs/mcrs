@@ -10,6 +10,7 @@ mod shape_error;
 mod shape_table;
 mod shapes;
 mod tape;
+mod tape_reader;
 mod value_reader;
 mod wire_check;
 mod wire_writer;

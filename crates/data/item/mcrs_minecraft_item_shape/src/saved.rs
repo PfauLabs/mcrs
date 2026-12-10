@@ -6,7 +6,9 @@ use mcrs_minecraft_nbt::NBT_INT_ARRAY_TAG;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt::without_nbt_budget;
 use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_text::Text;
 use mcrs_minecraft_wire::Decode;
+use serde::Deserialize;
 use serde::Serialize;
 use serde::Serializer;
 use serde::ser::Error;
@@ -30,6 +32,7 @@ use crate::shape::Tag;
 use crate::shape::Write;
 use crate::shape_error::ShapeError;
 use crate::tape::Tape;
+use crate::tape_reader::TapeReader;
 use crate::wire_writer::WireWriter;
 use crate::wire_writer::read_var_int;
 
@@ -406,6 +409,11 @@ impl<'a, L: NameLookup> Value<'a, L> {
                     .find(|word| word.id == id)
                     .ok_or_else(|| S::Error::custom(walk.bad()))?;
                 serializer.serialize_str(word.name)
+            }
+            Shape::Text if serializer.is_human_readable() => {
+                let text = <Text>::deserialize(TapeReader(bytes))
+                    .map_err(|_| S::Error::custom(walk.bad()))?;
+                text.serialize(serializer)
             }
             Shape::Text => Tape(bytes).serialize(serializer),
             Shape::Nbt(NbtForm::Network) => NetworkNbt(bytes).serialize(serializer),

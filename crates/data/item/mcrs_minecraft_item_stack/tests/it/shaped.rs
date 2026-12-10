@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::io::Cursor;
 use std::path::Path;
+use std::str::FromStr;
 
 use mcrs_minecraft_item_component::BuiltinKey;
 use mcrs_minecraft_item_component::ItemTemplate;
@@ -23,7 +24,9 @@ use mcrs_minecraft_item_stack_fixtures::ReportNames;
 use mcrs_minecraft_item_stack_fixtures::report_names;
 use mcrs_minecraft_nbt::nbt_read_helper::NbtReadHelper;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt_serde::to_nbt_tag;
 use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_text::Text;
 use mcrs_minecraft_wire::Decode;
 use mcrs_minecraft_wire::VarInt;
 use serde::Deserialize;
@@ -278,4 +281,32 @@ fn the_walk_and_the_typed_writer_give_the_same_saved_form_and_hash() {
         compared += 1;
     }
     assert!(compared > 0, "the sources hold typed values");
+}
+
+const TEXTS: [&str; 2] = [
+    r#"{"text":"a","hover_event":{"action":"show_entity","id":"minecraft:pig","uuid":[1,-2,3,-4]}}"#,
+    r#"{"text":"a","color":"red","bold":true,"extra":["b",{"text":"c","italic":false}]}"#,
+];
+
+#[test]
+fn the_walk_writes_the_json_of_a_text_that_the_typed_codec_writes() {
+    let name = "minecraft:custom_name";
+    let location = ResourceLocation::read(name).expect("the type name is valid");
+    let component = component(name);
+    for json in TEXTS {
+        let text: Text = Text::from_str(json).expect("the text parses");
+        let tag = to_nbt_tag(&text).expect("the text has an NBT form");
+        let builtin = read_saved_component(location, &tag, names())
+            .expect("the saved text reads")
+            .expect("the custom name is a builtin type");
+        let mut typed = stone();
+        typed.put_entry(PatchEntry::Value(builtin));
+        let bytes = value_bytes(&typed, component);
+        let saved = SHAPES
+            .saved(component, &bytes, names())
+            .expect("a text has a saved form");
+        let walked = serde_json::to_value(&saved).expect("the walk writes JSON");
+        let expected = serde_json::to_value(&text).expect("the text writes JSON");
+        assert_eq!(walked, expected, "{json}");
+    }
 }

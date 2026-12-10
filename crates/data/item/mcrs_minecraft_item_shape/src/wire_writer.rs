@@ -484,7 +484,7 @@ impl<'t, L: NameLookup> WireWriter<'t, L> {
     fn text(self, input: &mut &[u8], sink: &mut WireSink<'_>) -> Result<(), ShapeError> {
         let value = tape::split(input).ok_or(self.bad())?;
         if let WireSink::Bytes(output) = sink {
-            mcrs_minecraft_nbt_serde::encode_wire(&Tape(value), &mut **output)
+            mcrs_minecraft_nbt_serde::encode_wire_bytes(&Tape(value), output)
                 .map_err(|_| self.bad())?;
         }
         Ok(())

@@ -8,35 +8,36 @@ use mcrs_minecraft_nbt::NBT_INT_ARRAY_TAG;
 use mcrs_minecraft_nbt::NBT_LONG_ARRAY_TAG;
 use serde::Serialize;
 use serde::Serializer;
+use serde::de;
 use serde::ser;
 use serde::ser::Impossible;
 use serde::ser::SerializeMap;
 use serde::ser::SerializeSeq;
 
-const BOOL: u8 = 0;
-const I8: u8 = 1;
-const I16: u8 = 2;
-const I32: u8 = 3;
-const I64: u8 = 4;
-const U8: u8 = 5;
-const U16: u8 = 6;
-const U32: u8 = 7;
-const U64: u8 = 8;
-const F32: u8 = 9;
-const F64: u8 = 10;
-const STR: u8 = 11;
-const BYTES: u8 = 12;
-const NONE: u8 = 13;
-const SOME: u8 = 14;
-const UNIT: u8 = 15;
-const SEQ: u8 = 16;
-const MAP: u8 = 17;
-const ARRAY: u8 = 18;
+pub(crate) const BOOL: u8 = 0;
+pub(crate) const I8: u8 = 1;
+pub(crate) const I16: u8 = 2;
+pub(crate) const I32: u8 = 3;
+pub(crate) const I64: u8 = 4;
+pub(crate) const U8: u8 = 5;
+pub(crate) const U16: u8 = 6;
+pub(crate) const U32: u8 = 7;
+pub(crate) const U64: u8 = 8;
+pub(crate) const F32: u8 = 9;
+pub(crate) const F64: u8 = 10;
+pub(crate) const STR: u8 = 11;
+pub(crate) const BYTES: u8 = 12;
+pub(crate) const NONE: u8 = 13;
+pub(crate) const SOME: u8 = 14;
+pub(crate) const UNIT: u8 = 15;
+pub(crate) const SEQ: u8 = 16;
+pub(crate) const MAP: u8 = 17;
+pub(crate) const ARRAY: u8 = 18;
 
 const HEAD: usize = 2 * U32_BYTES;
-const U32_BYTES: usize = 4;
+pub(crate) const U32_BYTES: usize = 4;
 
-const ARRAYS: [&str; 3] = [NBT_BYTE_ARRAY_TAG, NBT_INT_ARRAY_TAG, NBT_LONG_ARRAY_TAG];
+pub(crate) const ARRAYS: [&str; 3] = [NBT_BYTE_ARRAY_TAG, NBT_INT_ARRAY_TAG, NBT_LONG_ARRAY_TAG];
 const BAD_TAPE: &str = "the tape is malformed";
 
 #[derive(Clone, Copy, Debug)]
@@ -51,6 +52,12 @@ impl Display for TapeFault {
 impl core::error::Error for TapeFault {}
 
 impl ser::Error for TapeFault {
+    fn custom<T: Display>(_message: T) -> Self {
+        Self
+    }
+}
+
+impl de::Error for TapeFault {
     fn custom<T: Display>(_message: T) -> Self {
         Self
     }
@@ -397,13 +404,13 @@ impl ser::SerializeStruct for Open<'_> {
     }
 }
 
-fn take<'a>(input: &mut &'a [u8], length: usize) -> Option<&'a [u8]> {
+pub(crate) fn take<'a>(input: &mut &'a [u8], length: usize) -> Option<&'a [u8]> {
     let (head, rest) = input.split_at_checked(length)?;
     *input = rest;
     Some(head)
 }
 
-fn take_u32(input: &mut &[u8]) -> Option<usize> {
+pub(crate) fn take_u32(input: &mut &[u8]) -> Option<usize> {
     let (head, rest) = input.split_first_chunk::<4>()?;
     *input = rest;
     usize::try_from(u32::from_le_bytes(*head)).ok()
@@ -513,7 +520,7 @@ impl Serialize for Tape<'_> {
     }
 }
 
-fn chunk<const N: usize>(input: &mut &[u8]) -> Option<[u8; N]> {
+pub(crate) fn chunk<const N: usize>(input: &mut &[u8]) -> Option<[u8; N]> {
     let (head, rest) = input.split_first_chunk::<N>()?;
     *input = rest;
     Some(*head)
