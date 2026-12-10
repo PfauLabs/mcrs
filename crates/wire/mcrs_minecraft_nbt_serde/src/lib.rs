@@ -1,5 +1,7 @@
+mod array_writer;
 mod depth_serializer;
 pub mod deserializer;
+mod key_writer;
 mod nbt_array;
 pub mod nbt_compress;
 mod nbt_flag;
@@ -8,6 +10,8 @@ pub mod serializer;
 pub mod tag_deserializer;
 pub mod tag_serializer;
 mod wire;
+mod wire_bytes;
+mod wire_bytes_error;
 
 pub use depth_serializer::depth_of;
 pub use deserializer::{from_bytes, from_bytes_unnamed, from_bytes_unnamed_with, from_bytes_with};
@@ -23,3 +27,5 @@ pub use serializer::{
 pub use tag_deserializer::from_tag;
 pub use tag_serializer::{to_nbt_compound, to_nbt_tag};
 pub use wire::{WireDeserializer, decode_wire, encode_wire, read_wire};
+pub use wire_bytes::encode_wire_bytes;
+pub use wire_bytes_error::WireBytesError;
