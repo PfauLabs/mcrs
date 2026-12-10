@@ -7,13 +7,13 @@ use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_component::PatchEntry;
 use mcrs_minecraft_item_component::UndecodedWireValue;
 use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape::SavedSeed;
 use mcrs_minecraft_item_shape::TypedWrite;
-use mcrs_minecraft_nbt_serde::to_nbt_tag;
+use mcrs_minecraft_item_shape::shapes::SHAPES;
 
 use crate::Prototype;
 use crate::Prototypes;
 use crate::SavedError;
-use crate::read_saved_bytes;
 
 #[derive(Clone, Debug, Hash)]
 pub struct ItemStack {
@@ -85,10 +85,11 @@ impl ItemStack {
         names: &L,
         prototypes: &(impl Prototypes + ?Sized),
     ) -> Result<Self, SavedError> {
-        let saved = to_nbt_tag(&value).map_err(|_| SavedError::BadShapedValue(T::TYPE))?;
         let mut bytes = Vec::new();
-        read_saved_bytes(T::TYPE, &saved, names, &mut bytes)?
-            .ok_or(SavedError::UnknownComponentType)?;
+        SavedSeed::new(SHAPES, T::TYPE, names, &mut bytes)
+            .ok_or(SavedError::UnknownComponentType)?
+            .write(&value)
+            .map_err(|_| SavedError::BadShapedValue(T::TYPE))?;
         let unchanged = prototypes
             .prototype(self.kind())
             .is_some_and(|prototype| prototype.opaque_same(T::TYPE, &bytes));

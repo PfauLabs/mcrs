@@ -14,6 +14,7 @@ use mcrs_minecraft_wire::Encode;
 use mcrs_minecraft_wire::VarInt;
 use serde::Deserialize;
 use serde::Deserializer;
+use serde::Serialize;
 use serde::de;
 use serde::de::DeserializeSeed;
 use serde::de::IgnoredAny;
@@ -41,6 +42,7 @@ use crate::shape::Tag;
 use crate::shape_error::ShapeError;
 use crate::shape_table::ShapeTable;
 use crate::tape;
+use crate::tape::TextTape;
 use crate::value_ref::Earlier;
 use crate::value_ref::ValueSplit;
 use crate::value_ref::read_var_int;
@@ -104,6 +106,15 @@ impl<'a, L: NameLookup> SavedSeed<'a, L> {
                 out: output,
             },
         }
+    }
+}
+
+impl<L: NameLookup> SavedSeed<'_, L> {
+    pub fn write<T: Serialize + ?Sized>(self, value: &T) -> Result<(), ShapeError> {
+        let mut recorded = Vec::new();
+        tape::record(value, &mut recorded)?;
+        self.deserialize(TextTape(&recorded))
+            .map_err(|_| ShapeError::Malformed)
     }
 }
 
