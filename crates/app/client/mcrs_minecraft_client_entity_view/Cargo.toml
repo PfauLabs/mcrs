@@ -17,7 +17,6 @@ mcrs_minecraft_block = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_block_entity.workspace = true
 mcrs_minecraft_block_key.workspace = true
 mcrs_minecraft_client_camera.workspace = true
-mcrs_minecraft_client_gui.workspace = true
 mcrs_minecraft_client_terrain.workspace = true
 mcrs_minecraft_client_player.workspace = true
 mcrs_minecraft_client_column_cache.workspace = true

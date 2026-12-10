@@ -6,7 +6,10 @@ use mcrs_minecraft_client_terrain::terrain_debug_entry::TerrainDebugEntryPlugin;
 
 use crate::config;
 use crate::vanilla::VanillaAssets;
-use mcrs_minecraft_client_entity_view::{ClientEntityRenderPlugin, NameTagPlugin, SignTextPlugin};
+use mcrs_minecraft_client_entity_view::{
+    ClientEntityRenderPlugin, NameTagPlugin, NameTagVisibility, SignTextPlugin,
+};
+use mcrs_minecraft_client_gui::hud_visibility::HudVisibility;
 
 pub struct ClientTerrainPlugin(pub config::TerrainLimits);
 
@@ -26,6 +29,10 @@ impl Plugin for ClientTerrainPlugin {
         .add_plugins(ClientEntityRenderPlugin)
         .add_plugins(SignTextPlugin)
         .add_plugins(NameTagPlugin)
+        .add_systems(
+            Update,
+            show_name_tags.run_if(resource_exists_and_changed::<HudVisibility>),
+        )
         .insert_resource(mcrs_minecraft_render_terrain::Occlusion(knobs.occlusion()))
         .add_plugins(stream::StreamPlugin::new(
             budget,
@@ -54,6 +61,13 @@ impl Plugin for ClientTerrainPlugin {
             app.insert_resource(mcrs_minecraft_render_sprites::PinnedTick(tick));
         }
     }
+}
+
+fn show_name_tags(hud: Res<HudVisibility>, mut tags: ResMut<NameTagVisibility>) {
+    tags.set_if_neq(match *hud {
+        HudVisibility::Shown => NameTagVisibility::Shown,
+        HudVisibility::Hidden => NameTagVisibility::Hidden,
+    });
 }
 
 fn step_debug_view(

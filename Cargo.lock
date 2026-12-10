@@ -5013,7 +5013,6 @@ dependencies = [
  "mcrs_minecraft_client_column",
  "mcrs_minecraft_client_column_cache",
  "mcrs_minecraft_client_entity",
- "mcrs_minecraft_client_gui",
  "mcrs_minecraft_client_player",
  "mcrs_minecraft_client_session",
  "mcrs_minecraft_client_terrain",

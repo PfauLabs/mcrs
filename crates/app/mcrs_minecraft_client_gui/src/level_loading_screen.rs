@@ -8,6 +8,7 @@ use mcrs_minecraft_font::ClientLanguage;
 use mcrs_minecraft_font::Font;
 use mcrs_minecraft_gui_screen::Backdrop;
 use mcrs_minecraft_gui_screen::EscapeRule;
+use mcrs_minecraft_gui_screen::HidesHud;
 use mcrs_minecraft_gui_screen::ScreenEntry;
 use mcrs_minecraft_gui_screen::ScreenReplace;
 
@@ -22,6 +23,7 @@ const TEXT_ABOVE_CENTRE: i32 = 50;
     ScreenEntry = ScreenEntry { replace: ScreenReplace::All },
     MenuLayer,
     Backdrop = Backdrop::PanoramaOverWorld,
+    HidesHud,
     EscapeRule = EscapeRule::Refuse
 )]
 pub(crate) struct LevelLoadingScreen;

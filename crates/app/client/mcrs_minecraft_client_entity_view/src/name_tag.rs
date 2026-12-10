@@ -4,7 +4,6 @@ use crate::sign_text_layout::{SignQuad, span_quads};
 use bevy::math::{DMat4, DQuat, DVec3, Rect, Vec2, Vec3};
 use bevy::prelude::*;
 use bevy::transform::TransformSystems;
-use mcrs_minecraft_client_gui::hud_visibility::HudVisibility;
 use mcrs_minecraft_engine_entity_visual::CameraEntity;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_view::{EntityClock, EntitySlotSystems, EntityViews};
@@ -14,6 +13,7 @@ use mcrs_minecraft_font::text_spans;
 use mcrs_minecraft_render::name_tag::{NameTagVertex, NameTags, SOLID_UV};
 
 use crate::glyph_page::{GlyphPage, TextAssets, ensure_loaded, linear};
+use crate::name_tag_visibility::NameTagVisibility;
 use crate::player_skins::ProfileSkins;
 
 pub const SCALE: f32 = 0.025;
@@ -175,7 +175,7 @@ pub struct NameTagPlugin;
 impl Plugin for NameTagPlugin {
     fn build(&self, app: &mut App) {
         ensure_loaded(app);
-        app.add_systems(
+        app.init_resource::<NameTagVisibility>().add_systems(
             PostUpdate,
             sync_name_tags
                 .run_if(resource_exists::<TextAssets>)
@@ -229,7 +229,7 @@ fn sync_name_tags(
     camera: Query<&GlobalTransform, With<Camera3d>>,
     clock: Option<Res<EntityClock>>,
     skins: Option<Res<ProfileSkins>>,
-    hud: Option<Res<HudVisibility>>,
+    visibility: Res<NameTagVisibility>,
     entities: Query<(
         &ClientEntity,
         &Motion,
@@ -248,7 +248,7 @@ fn sync_name_tags(
     };
     let eye = camera.translation().as_dvec3();
     let partial_tick = clock.map_or(0.0, |clock| clock.partial_tick);
-    let hud_hidden = hud.as_deref() == Some(&HudVisibility::Hidden);
+    let hud_hidden = *visibility == NameTagVisibility::Hidden;
     let matrix = tag_matrix(camera.rotation().as_dquat());
     let assets = &mut *assets;
     let Scratch {
@@ -571,8 +571,7 @@ mod tests {
     }
 
     #[test]
-    fn ceren_name_001_the_hidden_hud_hides_each_name_tag() {
-        use mcrs_minecraft_client_gui::hud_visibility::HudVisibilityPlugin;
+    fn ceren_name_001_hidden_name_tags_hide_each_name_tag() {
         use mcrs_minecraft_entity_visual::{NameText, Placement};
         use mcrs_minecraft_font::{ClientLanguage, Font};
         use mcrs_minecraft_protocol::uuid::Uuid;
@@ -580,8 +579,7 @@ mod tests {
         let font = Font::default();
         let (page, _, _) = GlyphPage::new(&font);
         let mut app = App::new();
-        app.add_plugins((NameTagPlugin, HudVisibilityPlugin))
-            .init_resource::<ButtonInput<KeyCode>>()
+        app.add_plugins(NameTagPlugin)
             .init_resource::<Assets<Image>>()
             .init_resource::<NameTags>()
             .insert_resource(TextAssets {
@@ -611,17 +609,12 @@ mod tests {
             app.update();
             app.world().resource::<NameTags>().vertices.len()
         };
-        let press_f1 = |app: &mut App| {
-            app.world_mut()
-                .resource_mut::<ButtonInput<KeyCode>>()
-                .press(KeyCode::F1);
-        };
         assert_ne!(
             drawn(&mut app),
             0,
             "a named pig near the camera shows its tag"
         );
-        press_f1(&mut app);
-        assert_eq!(drawn(&mut app), 0, "the hidden HUD hides the tag");
+        app.insert_resource(NameTagVisibility::Hidden);
+        assert_eq!(drawn(&mut app), 0, "hidden name tags draw nothing");
     }
 }

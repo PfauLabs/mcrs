@@ -17,7 +17,7 @@ use mcrs_minecraft_gui_scene::layer_stale;
 use mcrs_minecraft_gui_scene::sprite;
 
 use crate::hud_visibility::{HudVisibility, hud_hidden};
-use crate::level_loading_screen::LevelLoadingScreen;
+use mcrs_minecraft_gui_screen::HidesHud;
 
 const ICON: IVec2 = IVec2::splat(9);
 const HALF_HOTBAR_WIDTH: i32 = 91;
@@ -39,8 +39,8 @@ impl Plugin for HealthHudPlugin {
             draw_health_hud
                 .run_if(
                     layer_stale::<HealthLayer>()
-                        .or_else(any_match_filter::<Added<LevelLoadingScreen>>)
-                        .or_else(any_component_removed::<LevelLoadingScreen>)
+                        .or_else(any_match_filter::<Added<HidesHud>>)
+                        .or_else(any_component_removed::<HidesHud>)
                         .or_else(resource_exists_and_changed::<HudVisibility>)
                         .or_else(resource_changed::<GuiTick>.and_then(hearts_shaking))
                         .or_else(
@@ -108,7 +108,7 @@ fn draw_health_hud(
         ),
         With<Player>,
     >,
-    level_loading: Query<(), With<LevelLoadingScreen>>,
+    hides_hud: Query<(), With<HidesHud>>,
     hud: Option<Res<HudVisibility>>,
     ticks: Res<GuiTick>,
     size: Res<GuiSize>,
@@ -119,7 +119,7 @@ fn draw_health_hud(
         return;
     };
     if !matches!(mode.0, GameMode::Survival | GameMode::Adventure)
-        || !level_loading.is_empty()
+        || !hides_hud.is_empty()
         || hud_hidden(hud.as_deref())
     {
         return;

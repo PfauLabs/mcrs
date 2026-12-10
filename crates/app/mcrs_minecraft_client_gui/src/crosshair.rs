@@ -38,8 +38,8 @@ use crate::attack_indicator::{
     Indicator, attack_indicator, charging,
 };
 use crate::hud_visibility::{HudVisibility, hud_hidden};
-use crate::level_loading_screen::LevelLoadingScreen;
 use crate::spectator_blocks::SpectatorBlocks;
+use mcrs_minecraft_gui_screen::HidesHud;
 
 const CROSSHAIR: IVec2 = IVec2::splat(15);
 
@@ -70,8 +70,8 @@ impl Plugin for CrosshairPlugin {
                 draw_crosshair
                     .run_if(
                         layer_stale::<CrosshairLayer>()
-                            .or_else(any_match_filter::<Added<LevelLoadingScreen>>)
-                            .or_else(any_component_removed::<LevelLoadingScreen>)
+                            .or_else(any_match_filter::<Added<HidesHud>>)
+                            .or_else(any_component_removed::<HidesHud>)
                             .or_else(resource_exists_and_changed::<DebugOverlay>)
                             .or_else(resource_exists_and_changed::<HudVisibility>)
                             .or_else(resource_exists_and_changed::<CameraMode>)
@@ -105,7 +105,7 @@ pub struct CrosshairLayer;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct CrosshairView {
-    level_loading: bool,
+    hides_hud: bool,
     hud_hidden: bool,
     first_person: bool,
     game_mode: GameMode,
@@ -223,7 +223,7 @@ fn carries_chest(kind: EntityType) -> bool {
 }
 
 fn crosshair_shows(view: CrosshairView) -> bool {
-    !view.level_loading
+    !view.hides_hud
         && !view.hud_hidden
         && view.first_person
         && (view.game_mode != GameMode::Spectator || view.spectator_target)
@@ -279,7 +279,7 @@ fn draw_crosshair(
     >,
     tick: Option<Res<GuiTick>>,
     aim: Res<CrosshairAim>,
-    level_loading: Query<(), With<LevelLoadingScreen>>,
+    hides_hud: Query<(), With<HidesHud>>,
     overlay: Option<Res<DebugOverlay>>,
     hud: Option<Res<HudVisibility>>,
     mode: Option<Res<CameraMode>>,
@@ -291,7 +291,7 @@ fn draw_crosshair(
         return;
     };
     let view = CrosshairView {
-        level_loading: !level_loading.is_empty(),
+        hides_hud: !hides_hud.is_empty(),
         hud_hidden: hud_hidden(hud.as_deref()),
         first_person: mode.is_none_or(|mode| mode.is_first_person()),
         game_mode: *game_mode,
@@ -321,7 +321,7 @@ mod tests {
     use crate::hud_visibility::HudVisibilityPlugin;
 
     const SHOWN: CrosshairView = CrosshairView {
-        level_loading: false,
+        hides_hud: false,
         hud_hidden: false,
         first_person: true,
         game_mode: GameMode::Survival,
@@ -336,7 +336,7 @@ mod tests {
             (
                 "the level loading screen",
                 CrosshairView {
-                    level_loading: true,
+                    hides_hud: true,
                     ..SHOWN
                 },
                 false,
