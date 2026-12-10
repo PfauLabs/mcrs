@@ -38,7 +38,7 @@ const NBT_INT_ARRAY: u8 = 11;
 const NBT_LONG_ARRAY: u8 = 12;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Place {
+enum Place {
     Node(NodeId),
     Slot,
     Stack,
@@ -86,8 +86,7 @@ impl<'a> ValueRef<'a> {
         }
     }
 
-    #[must_use]
-    pub fn shape(&self) -> Option<&'a Shape> {
+    pub(crate) fn shape(&self) -> Option<&'a Shape> {
         match self.place {
             Place::Node(node) => self.table.node(node),
             Place::Stack => Some(&STACK),
@@ -95,12 +94,11 @@ impl<'a> ValueRef<'a> {
         }
     }
 
-    #[must_use]
-    pub fn bytes(&self) -> &'a [u8] {
+    pub(crate) fn bytes(&self) -> &'a [u8] {
         self.bytes
     }
 
-    pub(crate) fn bad(&self) -> ShapeError {
+    fn bad(&self) -> ShapeError {
         ShapeError::BadShape(self.component)
     }
 
@@ -123,20 +121,20 @@ impl<'a> ValueRef<'a> {
         }
     }
 
-    pub(crate) fn child(&self, place: Place, input: &mut &'a [u8]) -> Result<Self, ShapeError> {
+    fn child(&self, place: Place, input: &mut &'a [u8]) -> Result<Self, ShapeError> {
         let bytes = self.splitter().split_place(place, input)?;
         Ok(self.at(place, bytes))
     }
 
-    pub(crate) fn field_place(&self, field: &Field) -> Place {
+    fn field_place(&self, field: &Field) -> Place {
         Place::Node(self.splitter().value_node(field))
     }
 
-    pub(crate) fn var_int(&self, input: &mut &[u8]) -> Result<i32, ShapeError> {
+    fn var_int(&self, input: &mut &[u8]) -> Result<i32, ShapeError> {
         read_var_int(input, self.bad())
     }
 
-    pub(crate) fn entry(
+    fn entry(
         &self,
         kind: EntryKind,
         input: &mut &'a [u8],
@@ -429,7 +427,7 @@ pub struct Elements<'a> {
 }
 
 impl<'a> Elements<'a> {
-    pub(crate) fn items(parent: ValueRef<'a>, item: Place, count: u32, rest: &'a [u8]) -> Self {
+    fn items(parent: ValueRef<'a>, item: Place, count: u32, rest: &'a [u8]) -> Self {
         Self {
             parent,
             element: Element::Same(item),
@@ -477,7 +475,7 @@ impl<'a> Iterator for Elements<'a> {
 impl ExactSizeIterator for Elements<'_> {}
 
 #[derive(Clone, Copy, Debug)]
-pub(crate) enum EntryKind {
+enum EntryKind {
     Map { key: NodeId, value: NodeId },
     Components,
     Predicates,
@@ -492,7 +490,7 @@ pub struct Entries<'a> {
 }
 
 impl<'a> Entries<'a> {
-    pub(crate) fn new(parent: ValueRef<'a>, kind: EntryKind, count: u32, rest: &'a [u8]) -> Self {
+    fn new(parent: ValueRef<'a>, kind: EntryKind, count: u32, rest: &'a [u8]) -> Self {
         Self {
             parent,
             kind,
@@ -537,7 +535,7 @@ pub struct Ids<'a> {
 }
 
 impl<'a> Ids<'a> {
-    pub(crate) fn new(parent: ValueRef<'a>, remaining: u32, rest: &'a [u8]) -> Self {
+    fn new(parent: ValueRef<'a>, remaining: u32, rest: &'a [u8]) -> Self {
         Self {
             parent,
             remaining,

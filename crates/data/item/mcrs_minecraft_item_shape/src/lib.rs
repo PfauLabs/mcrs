@@ -18,7 +18,6 @@ mod wire_check;
 mod wire_writer;
 
 pub use leaf::Bounds;
-pub use leaf::Header;
 pub use leaf::Leaf;
 pub use name_lookup::NameLookup;
 pub use name_lookup::NoNames;
