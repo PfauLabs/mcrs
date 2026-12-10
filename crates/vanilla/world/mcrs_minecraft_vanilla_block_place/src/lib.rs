@@ -1,4 +1,6 @@
+mod adventure_rules;
 mod block_place_plugin;
+mod can_place_on;
 mod click;
 mod placed_state;
 mod replaceable;

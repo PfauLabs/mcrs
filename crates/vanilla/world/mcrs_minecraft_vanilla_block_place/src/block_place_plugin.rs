@@ -42,6 +42,7 @@ use mcrs_minecraft_volume::{BlockVolume, Unavailable, Volume};
 use mcrs_voxel::{BlockPos, BlockStateId};
 use rustc_hash::FxHashMap;
 
+use crate::adventure_rules::{AdventureRules, Clicked};
 use crate::{Click, Spot, placed_state, replaceable};
 
 #[derive(Clone)]
@@ -97,6 +98,7 @@ fn place_blocks(
     definitions: Option<Res<Blocks>>,
     support: Option<Res<BlockSupport>>,
     items: Option<Res<Items>>,
+    adventure: AdventureRules,
     mut packets: MessageWriter<OutboundPlayerPacket>,
     mut blocks: MessageWriter<BlockSetRequest>,
     mut swings: MessageWriter<SwingPlayer>,
@@ -178,6 +180,18 @@ fn place_blocks(
                 op_level: op_level.map_or(0, |level| level.clamped()),
                 held: held_item.block,
                 body: body_of(transform, dimensions),
+                can_place_on: mode.0 != GameMode::Adventure
+                    || adventure.allows(
+                        &stacks,
+                        held_item.stack,
+                        &definitions,
+                        Clicked {
+                            dimension: dimension.0,
+                            pos: clicked,
+                            state: clicked_state,
+                            entity_current: !placed.contains_key(&clicked),
+                        },
+                    ),
             };
             let click = Click {
                 face: request.face,
@@ -234,6 +248,7 @@ struct Placer {
     op_level: u8,
     held: Id<Block>,
     body: Aabb,
+    can_place_on: bool,
 }
 
 fn body_of(transform: &Transform, dimensions: Dimensions) -> Aabb {
@@ -249,8 +264,10 @@ fn place(
     mut others: impl Iterator<Item = Aabb>,
     (lowest, highest): (i32, i32),
 ) -> Option<(BlockPos, BlockStateId)> {
-    if matches!(placer.mode, GameMode::Spectator | GameMode::Adventure) {
-        return None;
+    match placer.mode {
+        GameMode::Spectator => return None,
+        GameMode::Adventure if !placer.can_place_on => return None,
+        _ => {}
     }
     let (target, replaced) = if replaceable(definitions, clicked.1, placer.held, Spot::Clicked) {
         clicked
@@ -371,4 +388,66 @@ fn block_update(pos: BlockPos, state: BlockStateId) -> PacketPayload {
         block_pos: pos,
         block_state_id: BlockStateNumber(state.number()),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use glam::DVec3;
+    use mcrs_minecraft_registry_fixtures::test_corpus;
+
+    fn placed_in(mode: GameMode, can_place_on: bool) -> bool {
+        let definitions: &BlockDefinitions = &test_corpus().0;
+        let state = |name: &str| {
+            definitions
+                .default_state(&format!("minecraft:{name}"))
+                .expect("the block exists")
+        };
+        let dirt = definitions.block_index(state("dirt")).expect("a block");
+        let placer = Placer {
+            mode,
+            op_level: 0,
+            held: dirt,
+            body: Aabb::of_body(DVec3::splat(100.0), 0.6, 1.8),
+            can_place_on,
+        };
+        let click = Click {
+            face: Direction::Up,
+            cursor_y: 1.0,
+            yaw: 0.0,
+            pitch: 0.0,
+        };
+        let spots = (
+            (BlockPos::new(0, 0, 0), state("stone")),
+            (BlockPos::new(0, 1, 0), Some(BlockStateId::AIR)),
+        );
+        place(
+            definitions,
+            &placer,
+            &click,
+            spots,
+            |_, _| true,
+            std::iter::empty(),
+            (-64, 320),
+        )
+        .is_some()
+    }
+
+    #[test]
+    fn only_adventure_mode_reads_the_can_place_on_test_plc_inv_003_010() {
+        let cases = [
+            (GameMode::Survival, false, true),
+            (GameMode::Creative, false, true),
+            (GameMode::Adventure, true, true),
+            (GameMode::Adventure, false, false),
+            (GameMode::Spectator, true, false),
+        ];
+        for (mode, can_place_on, placed) in cases {
+            assert_eq!(
+                placed_in(mode, can_place_on),
+                placed,
+                "{mode:?} {can_place_on}"
+            );
+        }
+    }
 }

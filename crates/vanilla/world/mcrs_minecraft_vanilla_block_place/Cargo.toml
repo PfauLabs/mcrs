@@ -5,7 +5,6 @@ version.workspace = true
 edition.workspace = true
 
 [lib]
-test = false
 doctest = false
 
 [lints]
@@ -16,6 +15,7 @@ bevy_app.workspace = true
 bevy_ecs.workspace = true
 mcrs_minecraft_block = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_block_key.workspace = true
+mcrs_minecraft_block_predicate.workspace = true
 mcrs_minecraft_block_support = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_core = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_block.workspace = true
@@ -27,8 +27,13 @@ mcrs_minecraft_engine_slots.workspace = true
 mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_inventory_player.workspace = true
 mcrs_minecraft_item = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_item_component_key.workspace = true
 mcrs_minecraft_item_shape.workspace = true
 mcrs_minecraft_nbt.workspace = true
+mcrs_minecraft_nbt_serde.workspace = true
+mcrs_minecraft_predicate.workspace = true
+mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_wire.workspace = true
 mcrs_minecraft_collision_shape.workspace = true
 mcrs_minecraft_pose = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_protocol_field.workspace = true
@@ -48,4 +53,9 @@ mcrs_minecraft_engine_section.workspace = true
 mcrs_minecraft_engine_player_swing.workspace = true
 
 [dev-dependencies]
+glam.workspace = true
+mcrs_minecraft_item_registries.workspace = true
+mcrs_minecraft_item_stack.workspace = true
+mcrs_minecraft_item_table.workspace = true
 mcrs_minecraft_registry_fixtures.workspace = true
+mcrs_minecraft_snbt.workspace = true
