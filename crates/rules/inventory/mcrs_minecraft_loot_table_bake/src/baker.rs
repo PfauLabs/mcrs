@@ -7,7 +7,7 @@ use mcrs_minecraft_enchantment::file::EnchantmentFile;
 use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
 use mcrs_minecraft_item::component::common::EquipmentSlotGroup;
 use mcrs_minecraft_item::component::predicate::ItemPredicate;
-use mcrs_minecraft_item_component::{AttributeId, Kind};
+use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_equipment::SlotGroup;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
@@ -741,10 +741,7 @@ impl Baker<'_, '_> {
 
     fn set_attribute(&mut self, file: &AttributeFile, path: &str) -> Option<SetAttribute> {
         let amount = self.held_float(&file.amount);
-        let attribute = self
-            .lookup::<Attribute>(file.attribute.as_location())
-            .and_then(|attribute| u16::try_from(attribute.index()).ok());
-        let Some(attribute) = attribute else {
+        let Some(attribute) = self.lookup::<Attribute>(file.attribute.as_location()) else {
             let name = file.attribute.to_string();
             self.problems
                 .push((path.to_owned(), LootProblem::UnknownAttribute(name)));
@@ -755,7 +752,7 @@ impl Baker<'_, '_> {
             SlotsFile::One(group) => Box::new([slot_group(*group)]),
         };
         Some(SetAttribute {
-            attribute: AttributeId(attribute),
+            attribute,
             id: file.id.clone(),
             amount,
             operation: match file.operation {

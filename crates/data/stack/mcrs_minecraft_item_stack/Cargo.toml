@@ -11,11 +11,9 @@ doctest = false
 workspace = true
 
 [dependencies]
-mcrs_minecraft_attribute_key.workspace = true
 mcrs_minecraft_banner_pattern.workspace = true
 mcrs_minecraft_item_component.workspace = true
 mcrs_minecraft_item_component_key.workspace = true
-mcrs_minecraft_item_equipment.workspace = true
 mcrs_minecraft_item_shape.workspace = true
 mcrs_minecraft_nbt.workspace = true
 mcrs_minecraft_nbt_serde.workspace = true

@@ -22,6 +22,7 @@ impl DenseNames {
                 "max_damage",
                 "unbreakable",
                 "enchantments",
+                "attribute_modifiers",
             ],
             NameTable::MapDecorationType => &["player", "red_x", "target_x", "banner_red"],
             NameTable::SoundEvent => &["item.armor.equip_iron", "entity.item.break"],

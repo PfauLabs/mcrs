@@ -1,7 +1,6 @@
 use alloc::vec;
 use alloc::vec::Vec;
 
-use mcrs_minecraft_item_component::AttributeModifiers;
 use mcrs_minecraft_item_component::BuiltinKey;
 use mcrs_minecraft_item_component::CustomName;
 use mcrs_minecraft_item_component::ItemName;
@@ -12,6 +11,7 @@ use mcrs_minecraft_item_component::PaintingVariant;
 use mcrs_minecraft_item_component::Profile;
 use mcrs_minecraft_item_component::Rarity;
 use mcrs_minecraft_item_component::TooltipDisplay;
+use mcrs_minecraft_item_equipment::AttributeModifiers;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_stack::ItemStack;
@@ -78,8 +78,8 @@ pub fn append_tooltip_parts<N: NameLookup>(
         });
         parts.extend(lines);
     }
-    if let Some(modifiers) = visible.component::<AttributeModifiers>() {
-        attribute_parts(&modifiers.modifiers, inputs.attack, parts);
+    if let Some(modifiers) = visible.held::<AttributeModifiers<'_>>() {
+        attribute_parts(modifiers, inputs.attack, parts);
     }
     let unbreakable: Option<Unbreakable> = visible.held();
     if unbreakable.is_some() {

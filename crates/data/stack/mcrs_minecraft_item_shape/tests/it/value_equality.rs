@@ -52,11 +52,12 @@ const MULTIMAP: &[Shape] = &[
     INT,
 ];
 const FLOAT: &[Shape] = &[Shape::Float(FloatRange::Any)];
+const DOUBLE: &[Shape] = &[Shape::Double];
 const NBT: &[Shape] = &[Shape::Nbt(NbtForm::Network)];
 
 #[test]
 fn two_values_are_equal_by_the_equality_of_their_shape() {
-    let cases: [(&str, &[Shape], &str, &str, bool); 11] = [
+    let cases: [(&str, &[Shape], &str, &str, bool); 12] = [
         ("set order", SET, "020102", "020201", true),
         ("set elements", SET, "020102", "020103", false),
         ("list order", LIST, "020102", "020201", false),
@@ -77,6 +78,13 @@ fn two_values_are_equal_by_the_equality_of_their_shape() {
             false,
         ),
         ("two NaN", FLOAT, "7fc00000", "7fc00001", true),
+        (
+            "two double NaN",
+            DOUBLE,
+            "7ff8000000000000",
+            "fff8000000001234",
+            true,
+        ),
         (
             "zero and negative zero",
             FLOAT,

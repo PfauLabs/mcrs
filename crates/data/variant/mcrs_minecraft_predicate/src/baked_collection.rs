@@ -43,15 +43,20 @@ impl<P> BakedCollection<P> {
         })
     }
 
-    pub(crate) fn matches<V>(&self, elements: &[V], test: impl Fn(&P, &V) -> bool) -> bool {
-        self.size.matches(saturating_count(elements.len()))
+    pub(crate) fn matches<V>(
+        &self,
+        elements: impl Iterator<Item = V> + Clone,
+        test: impl Fn(&P, &V) -> bool,
+    ) -> bool {
+        self.size
+            .matches(saturating_count(elements.clone().count()))
             && self
                 .contains
                 .iter()
-                .all(|predicate| elements.iter().any(|element| test(predicate, element)))
+                .all(|predicate| elements.clone().any(|element| test(predicate, &element)))
             && self.count.iter().all(|entry| {
                 let passing = elements
-                    .iter()
+                    .clone()
                     .filter(|element| test(&entry.test, element))
                     .count();
                 entry.count.matches(saturating_count(passing))

@@ -1,10 +1,6 @@
 use std::io::Cursor;
 
-use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_fixtures::fixture;
-use mcrs_minecraft_item_component::AttributeId;
-use mcrs_minecraft_item_component::AttributeModifier;
-use mcrs_minecraft_item_component::AttributeModifiers;
 use mcrs_minecraft_item_component::BlockId;
 use mcrs_minecraft_item_component::BlockSet;
 use mcrs_minecraft_item_component::BlockTagId;
@@ -15,7 +11,6 @@ use mcrs_minecraft_item_component::Food;
 use mcrs_minecraft_item_component::ItemModel;
 use mcrs_minecraft_item_component::ItemTemplate;
 use mcrs_minecraft_item_component::LodestoneTracker;
-use mcrs_minecraft_item_component::ModifierDisplay;
 use mcrs_minecraft_item_component::PatchEntry;
 use mcrs_minecraft_item_component::Rarity;
 use mcrs_minecraft_item_component::RepairCost;
@@ -24,7 +19,6 @@ use mcrs_minecraft_item_component::ToolRule;
 use mcrs_minecraft_item_component::TooltipDisplay;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
-use mcrs_minecraft_item_equipment::SlotGroup;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_stack::SavedError;
 use mcrs_minecraft_item_stack::read_saved;
@@ -57,6 +51,7 @@ use crate::common::unhex;
 use crate::common::with_damage;
 use crate::common::with_enchantments;
 use crate::common::with_saved;
+use crate::common::with_saved_named;
 use crate::common::with_unbreakable;
 use mcrs_minecraft_item_stack_fixtures::same;
 use mcrs_minecraft_item_stack_fixtures::same_map;
@@ -66,7 +61,9 @@ const STONE: u16 = 1;
 const DIAMOND_SWORD: u16 = 2;
 const SHARPNESS: u16 = 0;
 const UNBREAKING: u16 = 1;
-const ATTACK_DAMAGE: u16 = 0;
+const MODIFIERS: &str = r#"[
+    {type:"minecraft:attack_damage",id:"minecraft:base_attack_damage",amount:6.0d,operation:"add_value",slot:"mainhand"},
+    {type:"minecraft:attack_damage",id:"test:hidden",amount:-2.5d,operation:"add_multiplied_total",display:{type:"hidden"}}]"#;
 const STONE_BLOCK: u16 = 0;
 const DIRT_BLOCK: u16 = 1;
 const MINEABLE_PICKAXE: u16 = 0;
@@ -104,11 +101,6 @@ fn bytes_of(tag: &NbtTag) -> Vec<u8> {
     writer.into_inner()
 }
 
-fn modifier(id: &str, amount: f64, operation: ModifierOperation) -> AttributeModifier {
-    let id = ResourceLocationBuf::read(id).expect("the test id is an identifier");
-    AttributeModifier::new(AttributeId(ATTACK_DAMAGE), id, amount, operation)
-}
-
 #[test]
 fn a_saved_stack_with_each_decoded_type_reads_to_its_value_and_writes_back() {
     let nbt = saved(
@@ -134,14 +126,6 @@ fn a_saved_stack_with_each_decoded_type_reads_to_its_value_and_writes_back() {
         }}"##,
     );
 
-    let mut base = modifier(
-        "minecraft:base_attack_damage",
-        6.0,
-        ModifierOperation::AddValue,
-    );
-    base.slot = SlotGroup::Mainhand;
-    let mut hidden = modifier("test:hidden", -2.5, ModifierOperation::AddMultipliedTotal);
-    hidden.display = ModifierDisplay::Hidden;
     let tooltip = TooltipDisplay::new(
         true,
         [
@@ -177,18 +161,20 @@ fn a_saved_stack_with_each_decoded_type_reads_to_its_value_and_writes_back() {
     ))
     .set(ItemModel::new(model))
     .set(Rarity::Epic);
-    let expected = with_enchantments(expected, &[(SHARPNESS, 5), (UNBREAKING, 255)])
-        .set(AttributeModifiers {
-            modifiers: vec![base, hidden].into(),
-        })
-        .set(tooltip)
-        .set(RepairCost(3))
-        .set(Food {
-            nutrition: 4,
-            saturation: 1.800_000_1,
-            can_always_eat: true,
-        })
-        .set(tool);
+    let expected = with_saved_named(
+        with_enchantments(expected, &[(SHARPNESS, 5), (UNBREAKING, 255)]),
+        DataComponentType::AttributeModifiers,
+        &parse_tag(MODIFIERS).expect("the test input is valid SNBT"),
+        &Names,
+    )
+    .set(tooltip)
+    .set(RepairCost(3))
+    .set(Food {
+        nutrition: 4,
+        saturation: 1.800_000_1,
+        can_always_eat: true,
+    })
+    .set(tool);
 
     assert_eq!(read_saved(&nbt, &Names), Ok(expected.clone()));
     let written = write_saved(&expected, &Names).expect("each value is in range");
@@ -437,7 +423,7 @@ fn the_reader_names_the_rule_that_a_saved_stack_breaks() {
         ),
         (
             r#""minecraft:attribute_modifiers":[{type:"attack_damage",id:"base",amount:1.0d,operation:"add_value",display:{type:"override"}}]"#,
-            SavedError::BadValue(BuiltinKey::AttributeModifiers),
+            SavedError::BadShapedValue(component(DataComponentType::AttributeModifiers)),
         ),
         (
             r#""minecraft:enchantments":{"minecraft:sharpness":0}"#,

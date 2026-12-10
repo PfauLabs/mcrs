@@ -3,7 +3,6 @@ use std::path::Path;
 use std::sync::LazyLock;
 
 use mcrs_minecraft_enchantment::Enchantments;
-use mcrs_minecraft_item_component::AttributeModifiers;
 use mcrs_minecraft_item_component::BannerPatterns;
 use mcrs_minecraft_item_component::Bees;
 use mcrs_minecraft_item_component::BlockState;
@@ -34,6 +33,7 @@ use mcrs_minecraft_item_component::Tool;
 use mcrs_minecraft_item_component::TooltipDisplay;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
+use mcrs_minecraft_item_equipment::AttributeModifiers;
 use mcrs_minecraft_item_equipment::Equippable;
 use mcrs_minecraft_item_shape::Entries;
 use mcrs_minecraft_item_shape::Holds;
@@ -173,10 +173,8 @@ fn the_prototypes_have_the_counts_of_the_specification() {
     let rarity = |rarity: Rarity| count(|prototype| prototype.get() == Some(&rarity));
     let has_max_damage =
         |view: &StackWithTable<'static, ItemTable>| held::<MaxDamage>(view).is_some();
-    let modifiers = |prototype: &Prototype| {
-        prototype
-            .get::<AttributeModifiers>()
-            .map_or(0, |modifiers| modifiers.modifiers.len())
+    let modifiers = |view: &StackWithTable<'static, ItemTable>| {
+        held::<AttributeModifiers<'_>>(view).map_or(0, |modifiers| modifiers.iter().count())
     };
     let cases: [(&str, usize, usize); 20] = [
         (
@@ -222,12 +220,12 @@ fn the_prototypes_have_the_counts_of_the_specification() {
         ("STK-SHP-014 epic", rarity(Rarity::Epic), 19),
         (
             "STK-SHP-016 no modifier",
-            count(|prototype| modifiers(prototype) == 0),
+            count_held(|_, view| modifiers(view) == 0),
             1593,
         ),
         (
             "STK-SHP-016 1 to 3 modifiers",
-            count(|prototype| (1..=3).contains(&modifiers(prototype))),
+            count_held(|_, view| (1..=3).contains(&modifiers(view))),
             93,
         ),
         (
@@ -396,7 +394,7 @@ fn each_prototype_has_the_neutral_value_of_each_neutral_type() {
             "STK-SHP-014: {identifier}"
         );
         assert!(
-            prototype.get::<AttributeModifiers>().is_some(),
+            held::<AttributeModifiers<'_>>(&view).is_some(),
             "STK-SHP-016: {identifier}"
         );
         assert!(

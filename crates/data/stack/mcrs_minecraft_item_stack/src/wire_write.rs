@@ -1,6 +1,5 @@
 use alloc::vec::Vec;
 
-use mcrs_minecraft_item_component::AttributeModifiers;
 use mcrs_minecraft_item_component::BannerLayer;
 use mcrs_minecraft_item_component::BeeOccupant;
 use mcrs_minecraft_item_component::BlockSet;
@@ -24,7 +23,6 @@ use mcrs_minecraft_item_component::ItemName;
 use mcrs_minecraft_item_component::ItemTemplate;
 use mcrs_minecraft_item_component::Lore;
 use mcrs_minecraft_item_component::MapId;
-use mcrs_minecraft_item_component::ModifierDisplay;
 use mcrs_minecraft_item_component::OminousBottleAmplifier;
 use mcrs_minecraft_item_component::PatchEntry;
 use mcrs_minecraft_item_component::PotionContents;
@@ -35,7 +33,6 @@ use mcrs_minecraft_item_component::SoundEventRef;
 use mcrs_minecraft_item_component::SuspiciousStewEffects;
 use mcrs_minecraft_item_component::Tool;
 use mcrs_minecraft_item_component::Trim;
-use mcrs_minecraft_item_equipment::SlotGroup;
 use mcrs_minecraft_nbt::MAX_DEPTH;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_wire::Encode;
@@ -50,9 +47,6 @@ use crate::saved_form::saved_form;
 use crate::tag_sink::TagSink;
 use crate::var_int::put_length;
 use crate::var_int::put_var_int;
-use crate::wire_marker::WIRE_DISPLAY_DEFAULT;
-use crate::wire_marker::WIRE_DISPLAY_HIDDEN;
-use crate::wire_marker::WIRE_DISPLAY_OVERRIDE;
 use crate::wire_marker::WIRE_HOLDER_SET_TAG;
 use crate::wire_marker::WIRE_INLINE_VALUE;
 use crate::wire_text::write_text;
@@ -178,7 +172,6 @@ pub(crate) fn write_value<L: NameLookup>(
         }
         Builtin::ItemModel(model) => writer.identifier(model.get(), output)?,
         Builtin::Rarity(rarity) => writer.list_id(&Rarity::ALL, *rarity, output)?,
-        Builtin::AttributeModifiers(modifiers) => writer.attribute_modifiers(modifiers, output)?,
         Builtin::TooltipDisplay(display) => {
             put_boolean(output, display.hide_tooltip);
             put_length(output, display.hidden_components().len())?;
@@ -307,30 +300,6 @@ impl<L: NameLookup> Writer<'_, L> {
             .position(|entry| *entry == value)
             .ok_or(WireError::BadValue(self.component))?;
         put_length(output, index)
-    }
-
-    fn attribute_modifiers(
-        &self,
-        modifiers: &AttributeModifiers,
-        output: &mut Vec<u8>,
-    ) -> Result<(), WireError> {
-        put_length(output, modifiers.modifiers.len())?;
-        for modifier in modifiers.modifiers.iter() {
-            put_var_int(output, i32::from(modifier.attribute.0));
-            self.identifier(modifier.id(), output)?;
-            output.extend_from_slice(&modifier.amount.to_be_bytes());
-            put_var_int(output, i32::from(u8::from(modifier.operation)));
-            self.list_id(&SlotGroup::ALL, modifier.slot, output)?;
-            match &modifier.display {
-                ModifierDisplay::Default => put_var_int(output, WIRE_DISPLAY_DEFAULT),
-                ModifierDisplay::Hidden => put_var_int(output, WIRE_DISPLAY_HIDDEN),
-                ModifierDisplay::Override(text) => {
-                    put_var_int(output, WIRE_DISPLAY_OVERRIDE);
-                    write_text(text, self.component, output)?;
-                }
-            }
-        }
-        Ok(())
     }
 
     fn tool(&self, tool: &Tool, output: &mut Vec<u8>) -> Result<(), WireError> {

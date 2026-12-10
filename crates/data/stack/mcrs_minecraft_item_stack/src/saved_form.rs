@@ -1,8 +1,6 @@
 use core::ops::RangeInclusive;
 
 use mcrs_minecraft_item_component::AttackRange;
-use mcrs_minecraft_item_component::AttributeModifier;
-use mcrs_minecraft_item_component::AttributeModifiers;
 use mcrs_minecraft_item_component::BannerLayer;
 use mcrs_minecraft_item_component::BannerPatterns;
 use mcrs_minecraft_item_component::Bees;
@@ -32,7 +30,6 @@ use mcrs_minecraft_item_component::LodestoneTracker;
 use mcrs_minecraft_item_component::Lore;
 use mcrs_minecraft_item_component::MapDecorations;
 use mcrs_minecraft_item_component::MapId;
-use mcrs_minecraft_item_component::ModifierDisplay;
 use mcrs_minecraft_item_component::OminousBottleAmplifier;
 use mcrs_minecraft_item_component::PaintingVariant;
 use mcrs_minecraft_item_component::PaintingVariantId;
@@ -48,7 +45,6 @@ use mcrs_minecraft_item_component::ToolRule;
 use mcrs_minecraft_item_component::TooltipDisplay;
 use mcrs_minecraft_item_component::Trim;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
-use mcrs_minecraft_item_equipment::SlotGroup;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_text::Text;
 
@@ -71,10 +67,6 @@ use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_shape::Saved;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_nbt::MAX_DEPTH;
-
-pub(crate) const DISPLAY_DEFAULT: &str = "default";
-pub(crate) const DISPLAY_HIDDEN: &str = "hidden";
-pub(crate) const DISPLAY_OVERRIDE: &str = "override";
 
 const DEFAULT_MINING_SPEED: f32 = 1.0;
 const DEFAULT_DAMAGE_PER_BLOCK: i32 = 1;
@@ -132,7 +124,6 @@ fn flat_saved_form<S: SavedSink, L: NameLookup>(
         Builtin::PaintingVariant(PaintingVariant(PaintingVariantId(id))) => {
             walk.entry(sink, NameTable::PaintingVariant, *id)
         }
-        Builtin::AttributeModifiers(modifiers) => walk.attribute_modifiers(sink, modifiers),
         Builtin::TooltipDisplay(display) => walk.tooltip_display(sink, display),
         Builtin::Food(food) => walk.food(sink, food),
         Builtin::Tool(tool) => walk.tool(sink, tool),
@@ -262,49 +253,6 @@ impl<L: NameLookup> Walk<'_, L> {
             return Err(Fault::OutOfRange(self.component));
         }
         sink.list(lore.lines.iter(), |sink, line| self.text(sink, line))
-    }
-
-    fn attribute_modifiers<S: SavedSink>(
-        &self,
-        sink: &mut S,
-        modifiers: &AttributeModifiers,
-    ) -> Result<S::Node, Fault> {
-        sink.list(modifiers.modifiers.iter(), |sink, modifier| {
-            self.attribute_modifier(sink, modifier)
-        })
-    }
-
-    fn attribute_modifier<S: SavedSink>(
-        &self,
-        sink: &mut S,
-        modifier: &AttributeModifier,
-    ) -> Result<S::Node, Fault> {
-        let attribute = self.entry(sink, NameTable::Attribute, modifier.attribute.0)?;
-        let display = match &modifier.display {
-            ModifierDisplay::Default => None,
-            ModifierDisplay::Hidden => {
-                let kind = sink.leaf(Leaf::String(DISPLAY_HIDDEN));
-                Some(sink.fields([Field::new("type", kind)]))
-            }
-            ModifierDisplay::Override(text) => {
-                let kind = sink.leaf(Leaf::String(DISPLAY_OVERRIDE));
-                let value = self.text(sink, text)?;
-                Some(sink.fields([Field::new("type", kind), Field::new("value", value)]))
-            }
-        };
-        let slot = (modifier.slot != SlotGroup::Any)
-            .then(|| sink.leaf(Leaf::String(modifier.slot.name())));
-        Ok(sink.fields([
-            Field::new("type", attribute),
-            Field::new("id", sink.leaf(Leaf::Name(modifier.id()))),
-            Field::new("amount", sink.leaf(Leaf::Double(modifier.amount))),
-            Field::new(
-                "operation",
-                sink.leaf(Leaf::String(modifier.operation.as_str())),
-            ),
-            Field::optional("slot", slot),
-            Field::optional("display", display),
-        ]))
     }
 
     fn tooltip_display<S: SavedSink>(

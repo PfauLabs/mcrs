@@ -1,14 +1,15 @@
-use std::borrow::Cow;
 use std::iter;
 use std::sync::LazyLock;
 
 use glam::DVec3;
 use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
-use mcrs_minecraft_item_component::{AttributeId, AttributeModifier, AttributeModifiers, Count};
-use mcrs_minecraft_item_equipment::SlotGroup;
-use mcrs_minecraft_item_shape::NoNames;
-use mcrs_minecraft_item_stack::Prototypes;
+use mcrs_minecraft_item_component::Count;
+use mcrs_minecraft_item_equipment::{
+    AttributeModifier, AttributeModifiers, ModifierDisplay, SlotGroup,
+};
+use mcrs_minecraft_item_shape::{Holds, NoNames};
+use mcrs_minecraft_item_stack::StackWithTable;
 use mcrs_minecraft_item_stack::{Damage, ItemStack};
 use mcrs_minecraft_location_predicate::BlockHost;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
@@ -513,55 +514,46 @@ fn loot_mod_026_set_attributes_draws_the_slot_of_each_element() {
     let armor_slot =
         [SlotGroup::Head, SlotGroup::Chest][usize::try_from(armor_slot).expect("an index")];
     let attribute = |name: &str| {
-        let id = loot_registries()
+        loot_registries()
             .entries::<Attribute>()
             .and_then(|attributes| attributes.by_name(ResourceLocation::read(name).ok()?))
-            .expect("a vanilla attribute");
-        AttributeId(u16::try_from(id.index()).expect("a small id"))
+            .expect("a vanilla attribute")
     };
-    let sword = item("minecraft:iron_sword");
-    let mut modifiers: Vec<AttributeModifier> = test_item_table()
-        .prototypes()
-        .prototype(sword)
-        .and_then(|prototype| prototype.get::<AttributeModifiers>())
-        .expect("the attribute modifiers of a sword")
-        .modifiers
+    let items = test_item_table();
+    let sword = stack("minecraft:iron_sword", 1);
+    let view = StackWithTable::new(&sword, &items);
+    let held: AttributeModifiers<'_> =
+        Holds::get(&view).expect("the attribute modifiers of a sword");
+    let mut modifiers: Vec<AttributeModifier<'_>> = held
         .iter()
-        .filter(|modifier| modifier.id().path() != "base_attack_damage")
-        .cloned()
+        .filter(|modifier| modifier.id.path() != "base_attack_damage")
         .collect();
-    let name = |name: &str| ResourceLocationBuf::read(name).expect("a name");
-    let mut armor = AttributeModifier::new(
-        attribute("minecraft:armor"),
-        name("n:armor"),
-        2.0,
-        ModifierOperation::AddValue,
-    );
-    armor.slot = armor_slot;
-    let mut damage = AttributeModifier::new(
-        attribute("minecraft:attack_damage"),
-        name("minecraft:base_attack_damage"),
-        9.0,
-        ModifierOperation::AddMultipliedTotal,
-    );
-    damage.slot = SlotGroup::Mainhand;
-    modifiers.extend([armor, damage]);
-    let modifiers = AttributeModifiers {
-        modifiers: Cow::Owned(modifiers),
-    };
+    let name = |name: &'static str| ResourceLocation::read(name).expect("a name");
+    modifiers.push(AttributeModifier {
+        attribute: attribute("minecraft:armor"),
+        id: name("n:armor"),
+        amount: 2.0,
+        operation: ModifierOperation::AddValue,
+        slot: armor_slot,
+        display: ModifierDisplay::Default,
+    });
+    modifiers.push(AttributeModifier {
+        attribute: attribute("minecraft:attack_damage"),
+        id: name("minecraft:base_attack_damage"),
+        amount: 9.0,
+        operation: ModifierOperation::AddMultipliedTotal,
+        slot: SlotGroup::Mainhand,
+        display: ModifierDisplay::Default,
+    });
+    let expected_sword = sword
+        .clone()
+        .set_typed(AttributeModifiers::new(&modifiers), &NoNames, &items)
+        .expect("the modifiers are a value of the type");
     let (stacks, random) = roll_named(
         "n:attributes",
         &context(state("minecraft:stone", &[]), None),
         &BlockHost::none(),
     );
     assert_eq!(random, expected);
-    assert!(
-        exact_stacks(
-            &stacks,
-            &[Some(
-                stack("minecraft:iron_sword", 1).set(modifiers, &test_item_table())
-            )]
-        ),
-        "{stacks:?}"
-    );
+    assert!(exact_stacks(&stacks, &[Some(expected_sword)]), "{stacks:?}");
 }

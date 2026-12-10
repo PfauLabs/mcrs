@@ -1,5 +1,4 @@
 use mcrs_minecraft_item_component::AttackRange;
-use mcrs_minecraft_item_component::AttributeModifiers;
 use mcrs_minecraft_item_component::BannerPatterns;
 use mcrs_minecraft_item_component::Bees;
 use mcrs_minecraft_item_component::BlockState;
@@ -75,7 +74,6 @@ impl ComponentHolder<'_> {
             DataComponentType::ItemModel => self.get::<ItemModel>().is_some(),
             DataComponentType::Lore => self.get::<Lore>().is_some(),
             DataComponentType::Rarity => self.get::<Rarity>().is_some(),
-            DataComponentType::AttributeModifiers => self.get::<AttributeModifiers>().is_some(),
             DataComponentType::TooltipDisplay => self.get::<TooltipDisplay>().is_some(),
             DataComponentType::RepairCost => self.get::<RepairCost>().is_some(),
             DataComponentType::Food => self.get::<Food>().is_some(),
@@ -130,7 +128,6 @@ impl ComponentHolder<'_> {
             Builtin::ItemModel(value) => self.get() == Some(value),
             Builtin::Lore(value) => self.get() == Some(value),
             Builtin::Rarity(value) => self.get() == Some(value),
-            Builtin::AttributeModifiers(value) => self.get() == Some(value),
             Builtin::TooltipDisplay(value) => self.get() == Some(value),
             Builtin::RepairCost(value) => self.get() == Some(value),
             Builtin::Food(value) => self.get() == Some(value),

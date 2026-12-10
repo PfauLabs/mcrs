@@ -1,3 +1,7 @@
+use mcrs_minecraft_item_shape::Leaf;
+use mcrs_minecraft_item_shape::ValueRef;
+use mcrs_minecraft_item_shape::ValueView;
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum SlotGroup {
     #[default]
@@ -43,6 +47,17 @@ impl SlotGroup {
             Self::Armor => "armor",
             Self::Body => "body",
             Self::Saddle => "saddle",
+        }
+    }
+}
+
+impl SlotGroup {
+    pub(crate) fn read(value: ValueRef<'_>) -> Option<Self> {
+        match ValueView::of(value) {
+            Ok(ValueView::Leaf(Leaf::Word(word))) => {
+                Self::ALL.get(usize::try_from(word.id).ok()?).copied()
+            }
+            _ => None,
         }
     }
 }

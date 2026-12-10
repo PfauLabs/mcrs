@@ -7,9 +7,6 @@ use core::ops::RangeInclusive;
 use mcrs_minecraft_banner_pattern::BannerPattern;
 use mcrs_minecraft_item_component::ArgbColor;
 use mcrs_minecraft_item_component::AttackRange;
-use mcrs_minecraft_item_component::AttributeId;
-use mcrs_minecraft_item_component::AttributeModifier;
-use mcrs_minecraft_item_component::AttributeModifiers;
 use mcrs_minecraft_item_component::BannerLayer;
 use mcrs_minecraft_item_component::BannerPatternId;
 use mcrs_minecraft_item_component::BannerPatterns;
@@ -54,7 +51,6 @@ use mcrs_minecraft_item_component::MapDecorationTypeId;
 use mcrs_minecraft_item_component::MapDecorations;
 use mcrs_minecraft_item_component::MapId;
 use mcrs_minecraft_item_component::MobEffectId;
-use mcrs_minecraft_item_component::ModifierDisplay;
 use mcrs_minecraft_item_component::OminousBottleAmplifier;
 use mcrs_minecraft_item_component::PaintingVariant;
 use mcrs_minecraft_item_component::PaintingVariantId;
@@ -79,7 +75,6 @@ use mcrs_minecraft_item_component::UndecodedValue;
 use mcrs_minecraft_item_component::UndecodedWireValue;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
-use mcrs_minecraft_item_equipment::SlotGroup;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_serde::from_tag;
@@ -102,9 +97,6 @@ use crate::nbt_level::LIST_TEMPLATE_LEVELS;
 use crate::nbt_level::SLOT_TEMPLATE_LEVELS;
 use crate::nbt_level::STACK_LEVEL;
 use crate::saved_bytes::read_saved_bytes;
-use crate::saved_form::DISPLAY_DEFAULT;
-use crate::saved_form::DISPLAY_HIDDEN;
-use crate::saved_form::DISPLAY_OVERRIDE;
 use crate::saved_form::is_instrument_range;
 use crate::saved_form::is_use_duration;
 use crate::saved_form::saved_form;
@@ -118,7 +110,6 @@ use crate::tag_number::TagNumber;
 use crate::tag_sink::TagSink;
 use crate::value_range::NOT_NEGATIVE;
 use crate::value_range::OMINOUS_AMPLIFIER;
-use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_shape::Saved;
@@ -427,9 +418,6 @@ fn read_flat_value<L: NameLookup>(
         BuiltinKey::PaintingVariant => Builtin::PaintingVariant(PaintingVariant(
             PaintingVariantId(reader.entry(NameTable::PaintingVariant, reader.identifier(tag)?)?),
         )),
-        BuiltinKey::AttributeModifiers => {
-            Builtin::AttributeModifiers(reader.attribute_modifiers(tag)?)
-        }
         BuiltinKey::TooltipDisplay => Builtin::TooltipDisplay(reader.tooltip_display(tag)?),
         BuiltinKey::Food => Builtin::Food(reader.food(tag)?),
         BuiltinKey::Tool => Builtin::Tool(reader.tool(tag)?),
@@ -603,41 +591,6 @@ impl<L: NameLookup> Reader<'_, L> {
                 component: self.component,
                 table,
             })
-    }
-
-    fn attribute_modifiers(&self, tag: &NbtTag) -> Result<AttributeModifiers, SavedError> {
-        let list = self.list(tag)?;
-        let mut modifiers: Vec<AttributeModifier> = Vec::with_capacity(list.len());
-        for entry in list {
-            let entry = self.map(entry)?;
-            let attribute = self.identifier(self.necessary(entry, "type")?)?;
-            let attribute = AttributeId(self.entry(NameTable::Attribute, attribute)?);
-            let id = self.identifier(self.necessary(entry, "id")?)?.to_buf();
-            let amount = self.number(self.necessary(entry, "amount")?)?.to_double();
-            let operation = self.string(self.necessary(entry, "operation")?)?;
-            let operation: ModifierOperation = operation.parse().map_err(|_| self.bad())?;
-            let mut modifier = AttributeModifier::new(attribute, id, amount, operation);
-            if let Some(slot) = entry.get("slot") {
-                modifier.slot = named(&SlotGroup::ALL, SlotGroup::name, self.string(slot)?)
-                    .ok_or(self.bad())?;
-            }
-            if let Some(display) = entry.get("display") {
-                let display = self.map(display)?;
-                match self.string(self.necessary(display, "type")?)? {
-                    DISPLAY_DEFAULT => {}
-                    DISPLAY_HIDDEN => modifier.display = ModifierDisplay::Hidden,
-                    DISPLAY_OVERRIDE => {
-                        let text = read_text(self.necessary(display, "value")?, self.component)?;
-                        modifier.display = ModifierDisplay::Override(text);
-                    }
-                    _ => return Err(self.bad()),
-                }
-            }
-            modifiers.push(modifier);
-        }
-        Ok(AttributeModifiers {
-            modifiers: Cow::Owned(modifiers),
-        })
     }
 
     fn tooltip_display(&self, tag: &NbtTag) -> Result<TooltipDisplay, SavedError> {

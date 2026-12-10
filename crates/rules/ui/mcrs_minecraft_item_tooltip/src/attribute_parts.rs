@@ -5,13 +5,15 @@ use alloc::vec::Vec;
 
 use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
-use mcrs_minecraft_item_component::AttributeModifier;
-use mcrs_minecraft_item_component::ModifierDisplay;
+use mcrs_minecraft_item_equipment::AttributeModifier;
+use mcrs_minecraft_item_equipment::AttributeModifiers;
+use mcrs_minecraft_item_equipment::ModifierDisplay;
 use mcrs_minecraft_item_equipment::SlotGroup;
 use mcrs_minecraft_text::Color;
 use mcrs_minecraft_text::IntoText;
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_text::TranslateArg;
+use serde::Deserialize;
 
 use crate::AttackBases;
 
@@ -22,7 +24,7 @@ enum Change {
 }
 
 pub(crate) fn attribute_parts(
-    modifiers: &[AttributeModifier],
+    modifiers: AttributeModifiers<'_>,
     attack: AttackBases,
     parts: &mut Vec<Text>,
 ) {
@@ -38,17 +40,17 @@ pub(crate) fn attribute_parts(
             parts.push(Text::translate(header, Vec::new()).color(Color::GRAY));
         }
         for modifier in shown {
-            if let ModifierDisplay::Override(text) = &modifier.display {
-                parts.push(text.clone());
+            if let ModifierDisplay::Override(tape) = modifier.display {
+                parts.extend(Text::deserialize(tape).ok());
             } else {
-                parts.extend(default_part(modifier, attack));
+                parts.extend(default_part(&modifier, attack));
             }
         }
     }
 }
 
-fn default_part(modifier: &AttributeModifier, attack: AttackBases) -> Option<Text> {
-    let attribute = Attribute::from_protocol_id(modifier.attribute.0)?;
+fn default_part(modifier: &AttributeModifier<'_>, attack: AttackBases) -> Option<Text> {
+    let attribute = Attribute::from_protocol_id(modifier.attribute.number())?;
     let base = base_value(modifier, attack);
     let value = modifier.amount + base.unwrap_or(0.0);
     let shown = shown_number(value, modifier.operation, attribute);
@@ -81,8 +83,8 @@ fn line(kind: &str, operation: u8, number: f64, name: Text) -> Text {
     )
 }
 
-fn base_value(modifier: &AttributeModifier, attack: AttackBases) -> Option<f64> {
-    let id = modifier.id();
+fn base_value(modifier: &AttributeModifier<'_>, attack: AttackBases) -> Option<f64> {
+    let id = modifier.id;
     if id.namespace() != "minecraft" {
         return None;
     }

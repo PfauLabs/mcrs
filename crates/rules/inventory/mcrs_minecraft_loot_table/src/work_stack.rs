@@ -1,6 +1,6 @@
 use std::borrow::Cow;
 
-use mcrs_minecraft_item_component::{Count, ItemComponent, Kind};
+use mcrs_minecraft_item_component::{Count, Kind};
 use mcrs_minecraft_item_shape::Holds;
 use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_item_shape::TypedWrite;
@@ -57,13 +57,6 @@ impl<'a> WorkStack<'a> {
             Some(stack) => filter.matches_count(stack, self.count, items),
             None => filter.matches(ItemSubject::Empty, items),
         }
-    }
-
-    pub(crate) fn set<T: ItemComponent + 'static>(&mut self, value: T, items: &ItemTable) {
-        let Some(stack) = self.item.take() else {
-            return;
-        };
-        self.item = Some(Cow::Owned(stack.into_owned().set(value, items)));
     }
 
     pub(crate) fn set_typed<'v, T: TypedWrite<'v>>(&mut self, value: T, items: &ItemTable) {

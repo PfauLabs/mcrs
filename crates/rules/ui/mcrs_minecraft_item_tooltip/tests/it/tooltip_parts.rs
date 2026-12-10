@@ -1,16 +1,11 @@
 use std::num::NonZeroU8;
 
-use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_enchantment::EnchantmentLevel;
 use mcrs_minecraft_enchantment::Enchantments;
 use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
-use mcrs_minecraft_item_component::AttributeId;
-use mcrs_minecraft_item_component::AttributeModifier;
-use mcrs_minecraft_item_component::AttributeModifiers;
 use mcrs_minecraft_item_component::CustomName;
 use mcrs_minecraft_item_component::Lore;
 use mcrs_minecraft_item_component::MapId;
-use mcrs_minecraft_item_component::ModifierDisplay;
 use mcrs_minecraft_item_component::PatchEntry;
 use mcrs_minecraft_item_component::Profile;
 use mcrs_minecraft_item_component::TooltipDisplay;
@@ -22,6 +17,7 @@ use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_item_stack::Damage;
 use mcrs_minecraft_item_stack::ItemStack;
+use mcrs_minecraft_item_stack::read_saved;
 use mcrs_minecraft_item_tooltip::AttackBases;
 use mcrs_minecraft_item_tooltip::EnchantmentClass;
 use mcrs_minecraft_item_tooltip::EnchantmentEntry;
@@ -32,8 +28,8 @@ use mcrs_minecraft_item_tooltip::TooltipInputs;
 use mcrs_minecraft_item_tooltip::TooltipView;
 use mcrs_minecraft_item_tooltip::append_tooltip_parts;
 use mcrs_minecraft_resource::ResourceLocation;
-use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_resource_id::Id;
+use mcrs_minecraft_snbt::parse_compound;
 use mcrs_minecraft_text::Color;
 use mcrs_minecraft_text::IntoText;
 use mcrs_minecraft_text::Text;
@@ -127,24 +123,11 @@ fn component_type(path: &str) -> ComponentType {
     )
 }
 
-fn modifier(
-    attribute: &str,
-    amount: f64,
-    operation: ModifierOperation,
-    display: ModifierDisplay,
-) -> AttributeModifier {
-    let name = ResourceLocation::new("minecraft", attribute).expect("an attribute name");
-    let id = CORPUS
-        .names
-        .id(NameTable::Attribute, name)
-        .expect("the attribute is registered");
-    let key = ResourceLocationBuf::new("example", "modifier").expect("a modifier id");
-    let mut modifier = AttributeModifier::new(AttributeId(id), key, amount, operation);
-    modifier.display = display;
-    modifier
-}
-
-fn modified_stone(name: &'static str, modifier: AttributeModifier, parts: Vec<Text>) -> Case {
+fn modified_stone(
+    name: &'static str,
+    (attribute, amount, operation, display): (&str, f64, &str, &str),
+    parts: Vec<Text>,
+) -> Case {
     let header = if parts.is_empty() {
         Vec::new()
     } else {
@@ -158,12 +141,13 @@ fn modified_stone(name: &'static str, modifier: AttributeModifier, parts: Vec<Te
         "minecraft:stone",
         [vec![stone_name()], header, parts].concat(),
     );
-    row.stack = row.stack.set(
-        AttributeModifiers {
-            modifiers: vec![modifier].into(),
-        },
-        &CORPUS.items,
-    );
+    let saved = parse_compound(&format!(
+        r#"{{id:"minecraft:stone",count:1,components:{{"minecraft:attribute_modifiers":[
+            {{type:"minecraft:{attribute}",id:"example:modifier",amount:{amount:?}d,operation:"{operation}",display:{display}}}]}}}}"#
+    ))
+    .expect("the test input is valid SNBT");
+    let template = read_saved(&saved, CORPUS.names).expect("the modifier is a saved value");
+    row.stack = ItemStack::normalize(template, &CORPUS.items);
     row
 }
 
@@ -171,21 +155,21 @@ fn modifier_cases() -> Vec<Case> {
     vec![
         modified_stone(
             "negative multiplied modifier",
-            modifier(
+            (
                 "movement_speed",
                 -0.15,
-                ModifierOperation::AddMultipliedBase,
-                ModifierDisplay::Default,
+                "add_multiplied_base",
+                r#"{type:"default"}"#,
             ),
             vec![attribute("attribute.modifier.take.1", "15", "movement_speed").color(Color::RED)],
         ),
         modified_stone(
             "knockback resistance added",
-            modifier(
+            (
                 "knockback_resistance",
                 0.1,
-                ModifierOperation::AddValue,
-                ModifierDisplay::Default,
+                "add_value",
+                r#"{type:"default"}"#,
             ),
             vec![
                 attribute("attribute.modifier.plus.0", "1", "knockback_resistance")
@@ -194,11 +178,11 @@ fn modifier_cases() -> Vec<Case> {
         ),
         modified_stone(
             "fall damage increase",
-            modifier(
+            (
                 "fall_damage_multiplier",
                 0.25,
-                ModifierOperation::AddMultipliedTotal,
-                ModifierDisplay::Default,
+                "add_multiplied_total",
+                r#"{type:"default"}"#,
             ),
             vec![
                 attribute("attribute.modifier.plus.2", "25", "fall_damage_multiplier")
@@ -207,21 +191,16 @@ fn modifier_cases() -> Vec<Case> {
         ),
         modified_stone(
             "hidden modifier",
-            modifier(
-                "armor",
-                2.0,
-                ModifierOperation::AddValue,
-                ModifierDisplay::Hidden,
-            ),
+            ("armor", 2.0, "add_value", r#"{type:"hidden"}"#),
             Vec::new(),
         ),
         modified_stone(
             "override modifier",
-            modifier(
+            (
                 "armor",
                 2.0,
-                ModifierOperation::AddValue,
-                ModifierDisplay::Override(Text::text("Sturdy")),
+                "add_value",
+                r#"{type:"override",value:"Sturdy"}"#,
             ),
             vec![Text::text("Sturdy")],
         ),

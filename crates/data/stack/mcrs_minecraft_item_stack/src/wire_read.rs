@@ -3,13 +3,9 @@ use alloc::string::String;
 use alloc::vec::Vec;
 use core::mem;
 
-use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_banner_pattern::BannerPattern;
 use mcrs_minecraft_item_component::ArgbColor;
 use mcrs_minecraft_item_component::AttackRange;
-use mcrs_minecraft_item_component::AttributeId;
-use mcrs_minecraft_item_component::AttributeModifier;
-use mcrs_minecraft_item_component::AttributeModifiers;
 use mcrs_minecraft_item_component::BannerLayer;
 use mcrs_minecraft_item_component::BannerPatternId;
 use mcrs_minecraft_item_component::BannerPatterns;
@@ -51,7 +47,6 @@ use mcrs_minecraft_item_component::LodestoneTracker;
 use mcrs_minecraft_item_component::Lore;
 use mcrs_minecraft_item_component::MapId;
 use mcrs_minecraft_item_component::MobEffectId;
-use mcrs_minecraft_item_component::ModifierDisplay;
 use mcrs_minecraft_item_component::OminousBottleAmplifier;
 use mcrs_minecraft_item_component::PaintingVariant;
 use mcrs_minecraft_item_component::PaintingVariantId;
@@ -74,7 +69,6 @@ use mcrs_minecraft_item_component::TrimMaterialId;
 use mcrs_minecraft_item_component::TrimPatternId;
 use mcrs_minecraft_item_component::UndecodedWireValue;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
-use mcrs_minecraft_item_equipment::SlotGroup;
 use mcrs_minecraft_nbt::MAX_DEPTH;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
@@ -98,9 +92,6 @@ use crate::saved;
 use crate::split_nbt::split_nbt;
 use crate::var_int::length;
 use crate::var_int::read_var_int;
-use crate::wire_marker::WIRE_DISPLAY_DEFAULT;
-use crate::wire_marker::WIRE_DISPLAY_HIDDEN;
-use crate::wire_marker::WIRE_DISPLAY_OVERRIDE;
 use crate::wire_marker::WIRE_HOLDER_SET_TAG;
 use crate::wire_marker::WIRE_INLINE_VALUE;
 use crate::wire_text::read_text;
@@ -262,9 +253,6 @@ fn read_flat_value<L: NameLookup>(
         }
         BuiltinKey::Rarity => Builtin::Rarity(reader.list_entry(input, &Rarity::ALL)?),
         BuiltinKey::PaintingVariant => Builtin::PaintingVariant(reader.painting_variant(input)?),
-        BuiltinKey::AttributeModifiers => {
-            Builtin::AttributeModifiers(reader.attribute_modifiers(input)?)
-        }
         BuiltinKey::TooltipDisplay => Builtin::TooltipDisplay(reader.tooltip_display(input)?),
         BuiltinKey::Food => Builtin::Food(Food {
             nutrition: reader.var_int(input)?,
@@ -430,34 +418,6 @@ impl<L: NameLookup> Reader<'_, L> {
         }
         Ok(Lore {
             lines: Cow::Owned(lines),
-        })
-    }
-
-    fn attribute_modifiers(&self, input: &mut &[u8]) -> Result<AttributeModifiers, WireError> {
-        let count = self.length(input)?;
-        let mut modifiers: Vec<AttributeModifier> = Vec::with_capacity(count.min(input.len()));
-        for _ in 0..count {
-            let attribute = AttributeId(self.id(input, NameTable::Attribute)?);
-            let id = self.identifier(input)?.to_buf();
-            let amount = f64::from_be_bytes(self.bytes(input)?);
-            let operation = u8::try_from(self.var_int(input)?)
-                .ok()
-                .and_then(|operation| ModifierOperation::try_from(operation).ok())
-                .ok_or(self.bad())?;
-            let mut modifier = AttributeModifier::new(attribute, id, amount, operation);
-            modifier.slot = self.list_entry(input, &SlotGroup::ALL)?;
-            modifier.display = match self.var_int(input)? {
-                WIRE_DISPLAY_DEFAULT => ModifierDisplay::Default,
-                WIRE_DISPLAY_HIDDEN => ModifierDisplay::Hidden,
-                WIRE_DISPLAY_OVERRIDE => {
-                    ModifierDisplay::Override(read_text(input, self.component)?)
-                }
-                _ => return Err(self.bad()),
-            };
-            modifiers.push(modifier);
-        }
-        Ok(AttributeModifiers {
-            modifiers: Cow::Owned(modifiers),
         })
     }
 

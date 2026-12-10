@@ -1,12 +1,8 @@
 use std::io::Cursor;
 use std::num::NonZeroU8;
 
-use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_enchantment::Enchantments;
 use mcrs_minecraft_fixtures::fixture;
-use mcrs_minecraft_item_component::AttributeId;
-use mcrs_minecraft_item_component::AttributeModifier;
-use mcrs_minecraft_item_component::AttributeModifiers;
 use mcrs_minecraft_item_component::BlockId;
 use mcrs_minecraft_item_component::BlockSet;
 use mcrs_minecraft_item_component::BlockTagId;
@@ -20,7 +16,6 @@ use mcrs_minecraft_item_component::ItemModel;
 use mcrs_minecraft_item_component::ItemTemplate;
 use mcrs_minecraft_item_component::Lore;
 use mcrs_minecraft_item_component::MapDecorations;
-use mcrs_minecraft_item_component::ModifierDisplay;
 use mcrs_minecraft_item_component::PatchEntry;
 use mcrs_minecraft_item_component::Rarity;
 use mcrs_minecraft_item_component::RepairCost;
@@ -31,7 +26,6 @@ use mcrs_minecraft_item_component::UndecodedValue;
 use mcrs_minecraft_item_component::UndecodedWireValue;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
-use mcrs_minecraft_item_equipment::SlotGroup;
 use mcrs_minecraft_item_shape::Holds;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
@@ -70,6 +64,7 @@ use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_snbt::parse_compound;
+use mcrs_minecraft_snbt::parse_tag;
 use mcrs_minecraft_text::Color;
 use mcrs_minecraft_text::IntoText;
 use mcrs_minecraft_text::Text;
@@ -86,6 +81,7 @@ use crate::common::var_int;
 use crate::common::with_damage;
 use crate::common::with_enchantments;
 use crate::common::with_saved;
+use crate::common::with_saved_named;
 use crate::common::with_unbreakable;
 use crate::common::without;
 use mcrs_minecraft_item_stack_fixtures::same;
@@ -157,14 +153,17 @@ fn read_all<T>(
     Ok(value)
 }
 
-fn modifiers() -> AttributeModifiers {
-    let id = ResourceLocationBuf::read("minecraft:base").expect("an identifier");
-    let mut modifier = AttributeModifier::new(AttributeId(0), id, 6.0, ModifierOperation::AddValue);
-    modifier.slot = SlotGroup::Mainhand;
-    modifier.display = ModifierDisplay::Hidden;
-    AttributeModifiers {
-        modifiers: vec![modifier].into(),
-    }
+fn modifiers(template: ItemTemplate) -> ItemTemplate {
+    let saved = parse_tag(
+        r#"[{type:"minecraft:attack_damage",id:"minecraft:base",amount:6.0d,operation:"add_value",slot:"mainhand",display:{type:"hidden"}}]"#,
+    )
+    .expect("the test input is valid SNBT");
+    with_saved_named(
+        template,
+        DataComponentType::AttributeModifiers,
+        &saved,
+        &IndexedNames,
+    )
 }
 
 fn tooltip() -> TooltipDisplay {
@@ -217,7 +216,7 @@ fn one_entry_cases() -> Vec<(&'static str, ItemTemplate, &'static str, &'static 
         ),
         (
             "attribute_modifiers",
-            stone().set(modifiers()),
+            modifiers(stone()),
             "10",
             "01 00 0e 6d696e6563726166743a62617365 4018000000000000 00 01 01",
         ),

@@ -1,6 +1,6 @@
 use fixedbitset::FixedBitSet;
 use mcrs_minecraft_attribute_key::ModifierOperation;
-use mcrs_minecraft_item_component::AttributeModifier;
+use mcrs_minecraft_item_equipment::AttributeModifier;
 use mcrs_minecraft_item_equipment::SlotGroup;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::ResourceLocationBuf;
@@ -41,14 +41,14 @@ impl BakedModifierPredicate {
         })
     }
 
-    pub(crate) fn matches(&self, modifier: &AttributeModifier) -> bool {
+    pub(crate) fn matches(&self, modifier: &AttributeModifier<'_>) -> bool {
         self.attribute
             .as_ref()
-            .is_none_or(|bits| bits.contains(usize::from(modifier.attribute.0)))
+            .is_none_or(|bits| bits.contains(modifier.attribute.index()))
             && self
                 .id
                 .as_ref()
-                .is_none_or(|id| id.as_location() == modifier.id())
+                .is_none_or(|id| id.as_location() == modifier.id)
             && self.amount.matches(modifier.amount)
             && self
                 .operation

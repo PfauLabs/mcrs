@@ -2,9 +2,6 @@ use std::hash::DefaultHasher;
 use std::hash::Hash;
 use std::hash::Hasher;
 
-use mcrs_minecraft_attribute_key::ModifierOperation;
-use mcrs_minecraft_item_component::AttributeId;
-use mcrs_minecraft_item_component::AttributeModifier;
 use mcrs_minecraft_item_component::BlockSet;
 use mcrs_minecraft_item_component::BlockTagId;
 use mcrs_minecraft_item_component::Food;
@@ -38,11 +35,6 @@ fn assert_relation<T: PartialEq + Hash>(name: &str, left: &T, right: &T, equal: 
 
 fn food(saturation: f32) -> Food {
     Food::new(4, saturation).expect("the nutrition is not negative")
-}
-
-fn modifier(amount: f64) -> AttributeModifier {
-    let id = ResourceLocationBuf::read("test:bonus").expect("a valid identifier");
-    AttributeModifier::new(AttributeId(3), id, amount, ModifierOperation::AddValue)
 }
 
 fn sound(range: f32) -> SoundEventValue {
@@ -83,12 +75,6 @@ fn floats_are_equal_by_bit_pattern_with_one_nan() {
         let right = f32::from_bits(right);
         assert_relation(&format!("food: {name}"), &food(left), &food(right), equal);
         assert_relation(&format!("tool: {name}"), &tool(left), &tool(right), equal);
-        assert_relation(
-            &format!("modifier: {name}"),
-            &modifier(f64::from(left)),
-            &modifier(f64::from(right)),
-            equal,
-        );
         assert_relation(
             &format!("sound range: {name}"),
             &sound(left),

@@ -1,5 +1,5 @@
 use mcrs_minecraft_enchantment::Enchantments;
-use mcrs_minecraft_item_component::AttributeModifiers;
+use mcrs_minecraft_item_equipment::AttributeModifiers;
 use mcrs_minecraft_item_shape::Holds;
 use mcrs_minecraft_item_stack::Damage;
 use mcrs_minecraft_item_stack::MaxDamage;
@@ -92,9 +92,10 @@ impl BakedComponentPredicate {
                 })
             }
             Self::AttributeModifiers(modifiers) => {
-                holder.get::<AttributeModifiers>().is_some_and(|component| {
+                let held: Option<AttributeModifiers<'_>> = Holds::get(&holder);
+                held.is_some_and(|component| {
                     modifiers.as_ref().is_none_or(|collection| {
-                        collection.matches(&component.modifiers, BakedModifierPredicate::matches)
+                        collection.matches(component.iter(), BakedModifierPredicate::matches)
                     })
                 })
             }
