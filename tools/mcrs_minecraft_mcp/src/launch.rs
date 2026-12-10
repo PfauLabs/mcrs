@@ -82,6 +82,7 @@ pub fn server(
     let mut env = vec![
         asset_root(workdir),
         ("MCRS_PORT".to_owned(), port.to_string()),
+        ("MCRS_ONLINE_MODE".to_owned(), "off".to_owned()),
     ];
     env.extend(
         options
