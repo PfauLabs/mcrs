@@ -27,12 +27,12 @@ use super::beta_surface_capture::load_corpus;
 use super::counting_rng::CountingRng;
 use mcrs_minecraft_worldgen_generator::ColumnBlocks;
 use mcrs_minecraft_worldgen_generator::modern_carvers::CarverBiomeTable;
-use mcrs_minecraft_worldgen_generator::routers::extent;
 use mcrs_minecraft_worldgen_generator::{
     BetaCaveBlockIds, apply_beta_carvers, apply_beta_surface, generate_column,
 };
 use mcrs_minecraft_worldgen_generator_fixtures::beta_surface::build_beta_biome_source;
 use mcrs_minecraft_worldgen_generator_fixtures::support::build_beta_router;
+use mcrs_minecraft_worldgen_seed_map::extent;
 
 fn modern_id_for_beta(beta_id: u8) -> BlockStateId {
     match beta_id {

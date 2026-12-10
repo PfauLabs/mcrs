@@ -16,7 +16,6 @@ use mcrs_voxel::ColumnPos;
 use super::carving_regions::planned_mask;
 use mcrs_minecraft_worldgen_generator::generation_planner::GenerationPlanner;
 use mcrs_minecraft_worldgen_generator::modern_carvers::{CarverBiomeTable, ModernCarverBlockIds};
-use mcrs_minecraft_worldgen_generator::routers::extent;
 use mcrs_minecraft_worldgen_generator::stages::{ColumnGenerator, FillContext, fill_pooled};
 use mcrs_minecraft_worldgen_generator_fixtures::column_plans::plan_alone;
 use mcrs_minecraft_worldgen_generator_fixtures::support::build_settings_router;
@@ -24,6 +23,7 @@ use mcrs_minecraft_worldgen_generator_fixtures::support::carvers_of;
 use mcrs_minecraft_worldgen_generator_fixtures::support::corpus;
 use mcrs_minecraft_worldgen_generator_fixtures::support::corpus_state_of;
 use mcrs_minecraft_worldgen_generator_fixtures::surface::fill_context;
+use mcrs_minecraft_worldgen_seed_map::extent;
 
 const FNV_OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
 const FNV_PRIME: u64 = 0x100_0000_01b3;

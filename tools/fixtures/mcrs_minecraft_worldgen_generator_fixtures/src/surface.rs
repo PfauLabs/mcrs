@@ -1,5 +1,5 @@
-use mcrs_minecraft_worldgen_generator::multi_noise_biomes::MultiNoiseBiomeTable;
-use mcrs_minecraft_worldgen_generator::multi_noise_biomes::PresetBiomeTables;
+use mcrs_minecraft_worldgen_generator::preset_biome_tables::PresetBiomeTables;
+use mcrs_minecraft_worldgen_seed_map::MultiNoiseBiomeTable;
 
 use mcrs_minecraft_worldgen_generator::SurfaceStates;
 

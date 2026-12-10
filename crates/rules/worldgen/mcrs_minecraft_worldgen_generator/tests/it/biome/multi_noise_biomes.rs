@@ -22,13 +22,13 @@ use mcrs_minecraft_worldgen_density_function::{
     CONTINENTS, DEPTH, EROSION, RIDGES, TEMPERATURE, VEGETATION,
 };
 use mcrs_minecraft_worldgen_generator::BiomeGrid;
-use mcrs_minecraft_worldgen_generator::modern_carvers::climate_target_at;
-use mcrs_minecraft_worldgen_generator::multi_noise_biomes::{
-    BiomeNames, BiomeTableError, MultiNoiseBiomeTable, PresetBiomeTables, UnknownEntry,
-};
+use mcrs_minecraft_worldgen_generator::preset_biome_tables::PresetBiomeTables;
 use mcrs_minecraft_worldgen_generator::{ClimateBox, multi_noise_grid, multi_noise_palettes};
 use mcrs_minecraft_worldgen_generator_fixtures::support::build_settings_router;
 use mcrs_minecraft_worldgen_key::registry_keys::Biome;
+use mcrs_minecraft_worldgen_seed_map::{
+    BiomeNames, BiomeTableError, MultiNoiseBiomeTable, UnknownEntry, climate_target_at,
+};
 
 struct NameList(Vec<String>);
 
@@ -453,4 +453,86 @@ fn a_climate_box_beyond_its_budget_or_the_coordinate_range_is_declined() {
             "{columns:?}"
         );
     }
+}
+
+#[test]
+fn a_climate_tie_resolves_in_a_fill_group_as_in_the_column_alone() {
+    use mcrs_minecraft_biome::climate::ParameterRange;
+    use mcrs_minecraft_worldgen_density_function::DensityFunctionHolder;
+    use mcrs_minecraft_worldgen_density_function::{NoiseGeneratorSettings, RouterFunctions};
+    use mcrs_minecraft_worldgen_density_router::RouterBuild;
+
+    let at = |temperature: f64| ClimateParameters {
+        temperature: ParameterRange::Point(temperature),
+        humidity: ParameterRange::Point(0.0),
+        continentalness: ParameterRange::Point(0.0),
+        erosion: ParameterRange::Point(0.0),
+        depth: ParameterRange::Point(0.0),
+        weirdness: ParameterRange::Point(0.0),
+        offset: 0.0,
+    };
+    let registry = mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::biome_registry(&[
+        "minecraft:snowy_plains",
+        "minecraft:desert",
+    ]);
+    let cold = mcrs_minecraft_worldgen_generator_fixtures::support::biome_id(
+        &registry,
+        "minecraft:snowy_plains",
+    );
+    let hot = mcrs_minecraft_worldgen_generator_fixtures::support::biome_id(
+        &registry,
+        "minecraft:desert",
+    );
+    let table = MultiNoiseBiomeTable::from_entries(&[
+        MultiNoiseBiomeEntry {
+            parameters: at(-0.5),
+            biome: cold,
+        },
+        MultiNoiseBiomeEntry {
+            parameters: at(0.5001),
+            biome: hot,
+        },
+    ])
+    .expect("an explicit list resolves");
+    let tie = TargetPoint::new(0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+    let warm = if table.biome_at(tie) == cold.narrow::<u8>().ok() {
+        0.5
+    } else {
+        -0.5
+    };
+
+    let mut settings: NoiseGeneratorSettings = mcrs_minecraft_worldgen_fixtures::read(
+        "noise_settings",
+        &ResourceLocationBuf::minecraft("overworld").unwrap(),
+    );
+    settings.noise_router = RouterFunctions {
+        temperature: DensityFunctionHolder::y_gradient(-64, 0, 0.0, warm),
+        ..RouterFunctions::of_density(DensityFunctionHolder::ZERO)
+    };
+    let router = mcrs_minecraft_worldgen_density_router::RouterBuilder::new(
+        &settings,
+        &mcrs_minecraft_worldgen_fixtures::registry("density_function"),
+        &mcrs_minecraft_worldgen_fixtures::registry("noise"),
+        0,
+        RouterBuild::default(),
+    )
+    .and_then(|builder| {
+        builder.build(
+            mcrs_minecraft_worldgen_generator_fixtures::support::router_blocks(
+                mcrs_minecraft_worldgen_generator_fixtures::support::corpus(),
+            ),
+        )
+    })
+    .unwrap()
+    .router;
+    let sections: Vec<i32> = (-4..20).collect();
+    let left = ColumnPos::new(0, 0);
+    let right = ColumnPos::new(1, 0);
+    let group = ClimateBox::sample(&router, &table, [left, right], &sections).unwrap();
+    let alone = ClimateBox::sample(&router, &table, [right], &sections).unwrap();
+    assert!(
+        BiomeGrid::from_window(group.window(right).unwrap()).ids
+            == BiomeGrid::from_window(alone.window(right).unwrap()).ids,
+        "the right column reads a tie through the history of the left one"
+    );
 }

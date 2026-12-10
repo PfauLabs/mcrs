@@ -22,11 +22,11 @@ use mcrs_minecraft_worldgen_generator::generation_planner::{
     ColumnCarving, GenerationPlanner, PlanCarving, PlanInputs,
 };
 use mcrs_minecraft_worldgen_generator::modern_carvers::{CarverBiomeTable, SourceWindow};
-use mcrs_minecraft_worldgen_generator::routers::extent;
 use mcrs_minecraft_worldgen_generator::{
     BetaCaveBlockIds, apply_beta_carvers, apply_beta_surface, beta_surface_rng,
     fill_column_dense_any,
 };
+use mcrs_minecraft_worldgen_seed_map::extent;
 use mcrs_voxel::ColumnPos;
 
 use mcrs_minecraft_worldgen_generator_fixtures::support::{build_settings_router, corpus};

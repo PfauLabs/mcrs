@@ -89,12 +89,12 @@ pub fn parameter_lists() -> &'static mcrs_minecraft_biome::parameter_list::Param
 }
 
 pub fn preset_tables()
--> &'static mcrs_minecraft_worldgen_generator::multi_noise_biomes::PresetBiomeTables {
+-> &'static mcrs_minecraft_worldgen_generator::preset_biome_tables::PresetBiomeTables {
     static TABLES: LazyLock<
-        mcrs_minecraft_worldgen_generator::multi_noise_biomes::PresetBiomeTables,
+        mcrs_minecraft_worldgen_generator::preset_biome_tables::PresetBiomeTables,
     > = LazyLock::new(|| {
         let mut diagnostics = mcrs_minecraft_registries::Diagnostics::default();
-        mcrs_minecraft_worldgen_generator::multi_noise_biomes::PresetBiomeTables::resolve(
+        mcrs_minecraft_worldgen_generator::preset_biome_tables::PresetBiomeTables::resolve(
             test_registries(),
             &mut diagnostics,
         )

@@ -13,10 +13,9 @@ use mcrs_minecraft_keys::POINT_OF_INTEREST_TYPE;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_text::{Color, IntoText, Text};
 use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
-use mcrs_minecraft_worldgen_generator::stages::FillContext;
-use mcrs_minecraft_worldgen_generator::structures::nearest_biome;
 use mcrs_minecraft_worldgen_key::registry_keys::BIOME;
 use mcrs_minecraft_worldgen_key::registry_keys::STRUCTURE;
+use mcrs_minecraft_worldgen_seed_map::{SeedMap, nearest_biome};
 use mcrs_minecraft_worldgen_structure::frozen::StructureId;
 
 pub struct LocateCommandPlugin;
@@ -152,13 +151,13 @@ fn not_found(key: &'static str, value: ResourceOrTag<'_>) -> CommandFailure {
 }
 
 fn structure(
-    fill: Option<&FillContext>,
+    seed_map: Option<&SeedMap>,
     context: &VanillaContext,
     value: ResourceOrTag<'_>,
     origin: IVec3,
 ) -> Result<(Text, i32), CommandFailure> {
     let invalid = || not_found("commands.locate.structure.invalid", value);
-    let index = fill.and_then(|fill| fill.structures.as_deref());
+    let index = seed_map.map(SeedMap::index);
     let id_of = |name: &ResourceLocationBuf| index?.structure_named(name);
     let lookup = context.lookup().registry_lookup();
     let structures: Vec<StructureId> = lookup
@@ -190,7 +189,7 @@ fn structure(
 pub(crate) fn run(
     In(call): In<Call<Branch, LocateCommand>>,
     context: VanillaContext,
-    fill: Option<Res<FillContext>>,
+    seed_map: Option<Res<SeedMap>>,
     dimension: Query<&DimensionTypeConfig, With<Dimension>>,
     mut feedback: CommandOutput,
 ) -> CommandResult {
@@ -199,7 +198,7 @@ pub(crate) fn run(
     let (message, distance) = match call.branch {
         Branch::Structure => {
             let value = context.arg(&call.invocation, command.structure)?;
-            structure(fill.as_deref(), &context, value, origin)?
+            structure(seed_map.as_deref(), &context, value, origin)?
         }
         Branch::Biome => {
             let value = context.arg(&call.invocation, command.biome)?;
@@ -209,13 +208,13 @@ pub(crate) fn run(
                 .registry_lookup()
                 .ids(BIOME.location(), value)
                 .ok_or_else(not_found)?;
-            let index = fill
+            let index = seed_map
                 .as_deref()
-                .and_then(|fill| fill.structures.as_deref())
+                .map(SeedMap::index)
                 .ok_or_else(not_found)?;
             let config = dimension.iter().next().ok_or_else(not_found)?;
             let height = i32::try_from(config.height).unwrap_or(i32::MAX);
-            let (at, biome) = nearest_biome::nearest_biome(
+            let (at, biome) = nearest_biome(
                 index.noise_biomes(),
                 wanted.as_slice(),
                 origin,

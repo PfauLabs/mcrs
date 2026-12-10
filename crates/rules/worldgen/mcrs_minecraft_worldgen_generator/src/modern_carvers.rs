@@ -1,4 +1,4 @@
-use crate::{ColumnBlocks, beta_chunk_seed};
+use crate::ColumnBlocks;
 use glam::IVec3;
 use mcrs_minecraft_biome::climate::{ParameterList, ParameterPoint, TargetPoint};
 use mcrs_minecraft_biome::source::{BetaLandBiome, BiomeSource, beta_biome_from_climate};
@@ -26,25 +26,6 @@ use std::collections::HashMap;
 use std::hash::Hash;
 use std::num::NonZeroUsize;
 use std::sync::Arc;
-
-pub fn climate_target_at(
-    router: &NoiseRouter,
-    ws: &mut Workspace,
-    quart_x: i32,
-    quart_y: i32,
-    quart_z: i32,
-) -> TargetPoint {
-    let volume = SampleGrid::new(
-        IVec3::ONE,
-        IVec3::new(quart_x * 4, quart_y * 4, quart_z * 4),
-        IVec3::ONE,
-    );
-    let mut values = [0.0f32; 6];
-    router.fill_climate(ws, &volume, &mut values);
-    TargetPoint::new(
-        values[0], values[1], values[2], values[3], values[4], values[5],
-    )
-}
 
 pub struct CarverBiomeTable {
     biomes: SourceBiomes,
@@ -444,7 +425,7 @@ pub fn carve_sources(
             let carvers = biomes.carvers_of_source(window, source_x, source_z);
             for (index, config) in carvers.iter().enumerate() {
                 if matches!(config, CarverConfig::BetaCave) {
-                    let seed = beta_chunk_seed(world_seed, source_x, source_z);
+                    let seed = LegacyRandom::beta_chunk_seed(world_seed, source_x, source_z);
                     carve_beta_caves(
                         chunk_x,
                         chunk_z,
@@ -648,9 +629,7 @@ mod tests {
     use mcrs_minecraft_worldgen_carver::config::CarverConfig;
     use mcrs_minecraft_worldgen_density::program::Workspace;
 
-    use crate::modern_carvers::{
-        CarverBiomeTable, ModernCarverBlockIds, apply_modern_carvers, climate_target_at,
-    };
+    use crate::modern_carvers::{CarverBiomeTable, ModernCarverBlockIds, apply_modern_carvers};
     use crate::{ColumnBlocks, column_fluid_field};
     use mcrs_minecraft_biome::parameter_list::Preset;
     use mcrs_minecraft_resource_id::Id;
@@ -658,6 +637,7 @@ mod tests {
     use mcrs_minecraft_worldgen_generator_fixtures::support::carvers_of;
     use mcrs_minecraft_worldgen_generator_fixtures::support::corpus;
     use mcrs_minecraft_worldgen_key::registry_keys::Biome;
+    use mcrs_minecraft_worldgen_seed_map::climate_target_at;
 
     fn overworld_height() -> HeightContext {
         HeightContext {
@@ -817,8 +797,8 @@ mod tests {
 
     #[test]
     fn the_freeze_resolution_builds_the_dimension_tables() {
-        use crate::multi_noise_biomes::MultiNoiseBiomeTable;
         use mcrs_minecraft_biome::climate::{Parameter, ParameterPoint};
+        use mcrs_minecraft_worldgen_seed_map::MultiNoiseBiomeTable;
 
         let (biomes, carvers) = carvers_by_biome();
         let of_climate = |table: &MultiNoiseBiomeTable| {

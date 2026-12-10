@@ -12,7 +12,7 @@ use mcrs_minecraft_worldgen_generator::GenerationScratch;
 
 use mcrs_minecraft_worldgen_generator::modern_carvers::{ModernCarverBlockIds, TerrainCarving};
 
-use mcrs_minecraft_worldgen_generator::multi_noise_biomes::MultiNoiseBiomeTable;
+use mcrs_minecraft_worldgen_seed_map::MultiNoiseBiomeTable;
 
 use mcrs_minecraft_worldgen_generator::{ColumnBlocks, SurfaceStates};
 

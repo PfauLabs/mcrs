@@ -5,7 +5,6 @@ use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_heightmap::heightmap_predicates;
 use mcrs_voxel::ColumnPos;
 
-use mcrs_minecraft_worldgen_generator::EndBiomes;
 use mcrs_minecraft_worldgen_generator::generate_area;
 use mcrs_minecraft_worldgen_generator::modern_carvers::ModernCarverBlockIds;
 use mcrs_minecraft_worldgen_generator::stages::{
@@ -17,6 +16,7 @@ use mcrs_minecraft_worldgen_generator_fixtures::feature_programs::corpus_feature
 use mcrs_minecraft_worldgen_generator_fixtures::support::block_tags;
 use mcrs_minecraft_worldgen_generator_fixtures::support::blocks;
 use mcrs_minecraft_worldgen_generator_fixtures::trees::tree_tables;
+use mcrs_minecraft_worldgen_seed_map::EndBiomes;
 
 #[test]
 fn the_end_spikes_stand_around_the_origin() {

@@ -13,7 +13,7 @@ use crate::modern_carvers::{
     CarverBiomeTable, CarverRegionPos, ColumnSpan, SourceTile, SourceTileKey, SourceWindow,
     carve_region, carving_mask,
 };
-use crate::structures::index::{MAX_STRUCTURE_DISTANCE, StartTile, StructureIndex};
+use mcrs_minecraft_worldgen_seed_map::{MAX_STRUCTURE_DISTANCE, StartTile, StructureIndex};
 
 #[derive(Clone, Copy)]
 pub enum PlanCarving<'a> {

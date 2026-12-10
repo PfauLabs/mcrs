@@ -27,7 +27,7 @@ use mcrs_minecraft_worldgen_structure::{Structure, StructureSet};
 use crate::SurfaceIds;
 use crate::block_state::resolve_palette_state;
 use crate::ids::FillIds;
-use crate::multi_noise_biomes::PresetBiomeTables;
+use crate::preset_biome_tables::PresetBiomeTables;
 use crate::structures::{StructureInputs, VariantInputs, freeze};
 use crate::world_tables_error::WorldTablesError;
 

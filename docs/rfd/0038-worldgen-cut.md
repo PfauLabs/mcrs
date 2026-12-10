@@ -445,8 +445,11 @@ around `Arc<StructureIndex>`, with the derive of `Resource` behind the feature `
 - `insert_fill_context` is the only place that inserts a `FillContext` as a resource.
 - `locate.rs` reads `Option<Res<SeedMap>>` and names no item of the generator.
 - The index does not change after the plan, and the two resources hold one value. No system
-  copies it. `FillContext` holds the index in an `Arc` today, so this step adds no new shared
-  owner. Its removal belongs to the direction of #566 and to RFD 43.
+  copies it. The step adds one shared owner: `SeedMap` holds a second handle of the `Arc`
+  that `FillContext` holds. The generation tasks on the task pool read the index through
+  `FillContext`, and the main world reads it through `SeedMap`. Step 5c of RFD 43 deletes
+  `FillContext`, and `SeedMap` is then the one holder. The removal of the `Arc` belongs to the
+  direction of #566.
 - The new crate cannot be `no_std`: the index uses `rayon` and the `HashMap` of `std`. The
   commit message says so.
 

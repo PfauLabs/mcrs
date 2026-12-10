@@ -11,7 +11,7 @@ use mcrs_voxel::{BlockPos, BoundingBox, ColumnPos, SectionPos};
 
 use crate::feature_program::{CompiledElement, CompiledStructure, FeatureProgram};
 use crate::generator::{Run, decoration_seed};
-use crate::structures::index::StructureIndex;
+use mcrs_minecraft_worldgen_seed_map::StructureIndex;
 use mcrs_minecraft_worldgen_structure::PieceBox;
 use mcrs_minecraft_worldgen_structure::frozen::{
     ElementId, FrozenStructure, FrozenStructures, StructureKind,

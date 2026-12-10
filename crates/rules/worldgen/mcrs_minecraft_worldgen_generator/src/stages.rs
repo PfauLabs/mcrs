@@ -34,14 +34,12 @@ use crate::ids::FillIds;
 use crate::modern_carvers::{
     CarverBiomeTable, ModernCarverBlockIds, TerrainCarving, carve_unsurfaced,
 };
-use crate::multi_noise_biomes::PresetBiomeTables;
+use crate::preset_biome_tables::PresetBiomeTables;
 use crate::ring_cubes::RingCubes;
-use crate::routers::extent;
 use crate::staging::{
     ColumnDelta, FilledSnapshot, RegionSnapshots, TerrainHeightmaps, cell_index, rank,
     region_column, region_slot,
 };
-use crate::structures::index::{BiomeLookup, IndexInputs, StructureIndex};
 use crate::structures::place::{column_clip, place_structures};
 use crate::task::ColumnSource;
 use crate::{
@@ -53,6 +51,7 @@ use mcrs_minecraft_heightmap::{
     ColumnHeightmapSet, HeightmapKinds, HeightmapPredicates, build_column_heightmaps,
     build_dense_heightmaps, rebuild_column_heightmaps,
 };
+use mcrs_minecraft_worldgen_seed_map::{BiomeLookup, IndexInputs, StructureIndex, extent};
 use mcrs_minecraft_worldgen_structure::frozen::DimensionStructureTables;
 
 #[derive(Clone)]
@@ -1079,7 +1078,7 @@ fn structure_index(inputs: IndexInputs) -> Option<Arc<StructureIndex>> {
 }
 
 fn structure_biomes(
-    multi_noise: Option<&Arc<crate::multi_noise_biomes::MultiNoiseBiomeTable>>,
+    multi_noise: Option<&Arc<mcrs_minecraft_worldgen_seed_map::MultiNoiseBiomeTable>>,
     biome: Option<&BiomeSource>,
     fill_ids: &FillIds,
 ) -> BiomeLookup {

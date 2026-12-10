@@ -10,16 +10,13 @@
 )]
 
 use crate::biome_upscale::upscale_biomes;
-use crate::multi_noise_biomes::MultiNoiseBiomeTable;
 use glam::IVec3;
 use mcrs_minecraft_biome::source::{BetaLandBiome, BiomeSource, beta_biome_from_climate};
 use mcrs_minecraft_biome::zoom::{FiddleCache, obfuscate_seed};
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_block_key::block_keys::Block;
-use mcrs_minecraft_block_predicate::predicate::HeightmapName;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_chunk::palette::{BiomePalette, BlockPalette};
-use mcrs_minecraft_heightmap::HeightmapKinds;
 use mcrs_minecraft_noise::interval::Interval;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
 use mcrs_minecraft_random::Random;
@@ -31,13 +28,16 @@ use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
 use mcrs_minecraft_worldgen_aquifer::aquifer_memory::AquiferMemory;
 use mcrs_minecraft_worldgen_aquifer::fluid_status::FluidStatus;
 use mcrs_minecraft_worldgen_density::program::Workspace;
-use mcrs_minecraft_worldgen_density_function::{FINAL_DENSITY, TEMPERATURE, VEGETATION};
+use mcrs_minecraft_worldgen_density_function::{TEMPERATURE, VEGETATION};
 use mcrs_minecraft_worldgen_density_router::ColumnSeeds;
 use mcrs_minecraft_worldgen_density_router::NoiseRouter;
 use mcrs_minecraft_worldgen_density_router::NoiseTerrain;
 use mcrs_minecraft_worldgen_density_router::RouterKey;
 use mcrs_minecraft_worldgen_density_router::{CELL_BOUNDS_SLACK, CellLattice};
 use mcrs_minecraft_worldgen_key::registry_keys::BIOME;
+use mcrs_minecraft_worldgen_seed_map::{
+    EndBiomes, MultiNoiseBiomeTable, column_block, volume_barrier,
+};
 use mcrs_voxel::{BlockStateId, ColumnPos};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -632,136 +632,6 @@ fn fill_blocks(
     }
 }
 
-fn volume_barrier<'a>(
-    terrain: &'a NoiseTerrain,
-    ws: &'a mut Workspace,
-    volume: &'a SampleGrid,
-    barrier: &'a mut Vec<f32>,
-) -> impl FnMut(i32, i32, i32) -> f64 + 'a {
-    barrier.clear();
-    let barrier_root = terrain.aquifer.as_ref().map(|aquifer| aquifer.barrier);
-    move |bx: i32, by: i32, bz: i32| {
-        let Some(root) = barrier_root else {
-            return 0.0;
-        };
-        if barrier.is_empty() {
-            barrier.resize(volume.len(), 0.0);
-            terrain.router.fill_roots(ws, volume, &[root], barrier);
-        }
-        volume
-            .index_of_block(bx, by, bz)
-            .and_then(|at| barrier.get(at))
-            .map_or(0.0, |&value| f64::from(value))
-    }
-}
-
-fn column_block(
-    default_block: VoxelId,
-    density: f32,
-    fluid: &mut FluidField<'_>,
-    x: i32,
-    y: i32,
-    z: i32,
-    barrier: &mut impl FnMut(i32, i32, i32) -> f64,
-) -> VoxelId {
-    if density > 0.0 {
-        return default_block;
-    }
-    fluid
-        .substance_settled(x, y, z, f64::from(density), barrier)
-        .unwrap_or(default_block)
-}
-
-pub fn heightmap_kind(name: HeightmapName) -> HeightmapKinds {
-    match name {
-        HeightmapName::WorldSurfaceWg | HeightmapName::WorldSurface => HeightmapKinds::SURFACE,
-        HeightmapName::OceanFloorWg | HeightmapName::OceanFloor => HeightmapKinds::SOLID,
-        HeightmapName::MotionBlocking => HeightmapKinds::MOTION,
-        HeightmapName::MotionBlockingNoLeaves => HeightmapKinds::NO_LEAVES,
-    }
-}
-
-pub fn first_free_kind(name: HeightmapName) -> HeightmapKinds {
-    match name {
-        HeightmapName::WorldSurfaceWg | HeightmapName::WorldSurface => HeightmapKinds::SURFACE,
-        _ => HeightmapKinds::SOLID,
-    }
-}
-
-pub fn base_height(
-    terrain: &NoiseTerrain,
-    probe: &mut HeightProbe,
-    opaque: impl Fn(VoxelId) -> bool,
-    x: i32,
-    z: i32,
-    accessor_min_y: i32,
-    accessor_height: i32,
-) -> i32 {
-    let ColumnStates { min_y, states } =
-        base_column(terrain, probe, x, z, accessor_min_y, accessor_height);
-    states
-        .iter()
-        .rposition(|state| opaque(*state))
-        .map_or(min_y, |index| min_y + index as i32 + 1)
-}
-
-pub struct ColumnStates {
-    pub min_y: i32,
-    pub states: Vec<VoxelId>,
-}
-
-pub fn base_column(
-    terrain: &NoiseTerrain,
-    probe: &mut HeightProbe,
-    x: i32,
-    z: i32,
-    accessor_min_y: i32,
-    accessor_height: i32,
-) -> ColumnStates {
-    let HeightProbe {
-        ws,
-        lattice,
-        aquifer: memory,
-    } = probe;
-    let router = &terrain.router;
-    let min_y = router.noise.min_y.max(accessor_min_y);
-    let height = (router.noise.min_y + router.noise.height.get() as i32)
-        .min(accessor_min_y + accessor_height)
-        - min_y;
-    if height <= 0 {
-        return ColumnStates {
-            min_y,
-            states: Vec::new(),
-        };
-    }
-    let volume = SampleGrid::dense(IVec3::new(1, height, 1), IVec3::new(x, min_y, z));
-    let mut density = vec![0.0f32; volume.len()];
-    lattice.pin(router, ws, x, z);
-    router.fill_roots(ws, &volume, &[FINAL_DENSITY], &mut density);
-    let (min, max) = (
-        IVec3::new(x, min_y, z),
-        IVec3::new(x, min_y + height - 1, z),
-    );
-    let mut cells = AquiferCells::default();
-    let mut fluid = FluidField::new(terrain, memory, &mut cells, min, max);
-    let mut barrier_buffer = Vec::new();
-    let mut barrier_at = volume_barrier(terrain, ws, &volume, &mut barrier_buffer);
-    let mut states = vec![VoxelId(0); height as usize];
-    for (y, (state, &value)) in states.iter_mut().zip(&density).enumerate().rev() {
-        *state = column_block(
-            router.default_block_state,
-            value,
-            &mut fluid,
-            x,
-            volume.block_y(y as i32),
-            z,
-            &mut barrier_at,
-        );
-    }
-    fluid.keep_memory(memory);
-    ColumnStates { min_y, states }
-}
-
 #[derive(Clone, Default)]
 pub enum ColumnBiomes {
     #[default]
@@ -972,16 +842,6 @@ pub fn beta_biome_grid(
         .map(|(&temperature, &rain)| beta.biome_at(temperature, rain))
         .collect();
     BiomeGrid { volume, ids }
-}
-
-pub fn beta_chunk_seed(world_seed: i64, chunk_x: i32, chunk_z: i32) -> i64 {
-    let mut rng = LegacyRandom::new(world_seed as u64);
-    let x_multiplier = rng.next_java_long() / 2 * 2 + 1;
-    let z_multiplier = rng.next_java_long() / 2 * 2 + 1;
-    i64::from(chunk_x)
-        .wrapping_mul(x_multiplier)
-        .wrapping_add(i64::from(chunk_z).wrapping_mul(z_multiplier))
-        ^ world_seed
 }
 
 #[cfg_attr(
@@ -1288,7 +1148,6 @@ fn beta_surface_blocks(
 pub mod block_state;
 pub mod dimension_plan;
 mod end_biome_grid;
-pub use end_biome_grid::EndBiomes;
 pub mod plan_error;
 pub mod world_tables;
 pub mod world_tables_error;
@@ -1320,13 +1179,10 @@ pub mod feature_program;
 pub mod features;
 pub mod generation_planner;
 pub mod generator;
-mod height_probe;
 pub mod ids;
 pub mod modern_carvers;
-pub mod multi_noise_biomes;
-pub mod probe_lattice;
+pub mod preset_biome_tables;
 pub mod resolver;
-pub use height_probe::HeightProbe;
 pub mod routers;
 pub mod stages;
 pub mod staging;
@@ -1339,7 +1195,7 @@ pub use surface::{SurfaceIds, SurfaceStates, apply_material_surface, spans_dimen
 
 #[cfg(test)]
 mod tests {
-    use crate::end_biome_grid::tests::{IDS, ROUTER};
+    use crate::end_biome_grid::tests::{IDS, TERRAIN};
     use crate::stages::dimension_y_sections;
     use crate::{ColumnBiomes, column_biome_palettes};
     use mcrs_minecraft_biome::source::BiomeSource;
@@ -1349,9 +1205,9 @@ mod tests {
     #[test]
     fn an_end_column_near_the_origin_stores_the_end_alone() {
         let biomes = ColumnBiomes::new(Some(&BiomeSource::TheEnd), None, Some(IDS)).unwrap();
-        let y_sections = dimension_y_sections(&ROUTER, 0, 16);
+        let y_sections = dimension_y_sections(&TERRAIN.router, 0, 16);
         let (palettes, _) = column_biome_palettes(
-            &ROUTER,
+            &TERRAIN.router,
             &biomes,
             None,
             0,

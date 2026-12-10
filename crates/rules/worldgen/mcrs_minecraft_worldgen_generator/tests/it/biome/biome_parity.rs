@@ -4,9 +4,9 @@ use mcrs_minecraft_biome::zoom::FiddleCache;
 use mcrs_minecraft_chunk::palette::BiomePalette;
 use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_worldgen_fixtures::dump_string;
-use mcrs_minecraft_worldgen_generator::multi_noise_biomes::MultiNoiseBiomeTable;
 use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::{preset_ids, registry_numbered_as};
 use mcrs_minecraft_worldgen_generator_fixtures::support::biomes_of;
+use mcrs_minecraft_worldgen_seed_map::MultiNoiseBiomeTable;
 
 use mcrs_minecraft_worldgen_generator::multi_noise_palettes;
 use mcrs_minecraft_worldgen_generator_fixtures::support::build_settings_router;

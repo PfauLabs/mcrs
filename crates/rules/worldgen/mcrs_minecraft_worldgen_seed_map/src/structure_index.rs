@@ -27,13 +27,13 @@ use mcrs_minecraft_worldgen_structure::placement::{
 use mcrs_minecraft_worldgen_structure::{StructurePlacement, TerrainAdaptation};
 use rayon::prelude::*;
 
-use crate::end_biome_grid::EndBiomes;
-use crate::modern_carvers::climate_target_at;
-use crate::multi_noise_biomes::MultiNoiseBiomeTable;
+use crate::base_height::{base_column, base_height, extent, heightmap_kind};
+use crate::end_biomes::EndBiomes;
+use crate::height_probe::HeightProbe;
+use crate::multi_noise_biomes::{MultiNoiseBiomeTable, climate_target_at};
 use crate::probe_lattice::ProbeLattice;
-use crate::routers::extent;
-use crate::{HeightProbe, base_column, base_height, first_free_kind, heightmap_kind};
 use mcrs_minecraft_biome::DecorationStep;
+use mcrs_minecraft_heightmap::HeightmapKinds;
 use mcrs_minecraft_heightmap::HeightmapPredicates;
 use mcrs_minecraft_worldgen_structure::frozen::{
     DimensionStructureTables, FrozenSet, FrozenStructure, FrozenStructures, SetId, StructureId,
@@ -166,6 +166,13 @@ pub fn origin_needs_spawn(
     }
 }
 
+fn first_free_kind(name: HeightmapName) -> HeightmapKinds {
+    match name {
+        HeightmapName::WorldSurfaceWg | HeightmapName::WorldSurface => HeightmapKinds::SURFACE,
+        _ => HeightmapKinds::SOLID,
+    }
+}
+
 fn frozen_set(frozen: &FrozenStructures, set: SetId) -> Option<&FrozenSet> {
     frozen.sets.get(usize::from(set.0))
 }
@@ -210,7 +217,7 @@ impl StructureIndex {
         }
     }
 
-    pub(super) fn frozen(&self) -> &FrozenStructures {
+    pub fn frozen(&self) -> &FrozenStructures {
         &self.inputs.tables.frozen
     }
 

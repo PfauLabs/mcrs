@@ -34,7 +34,6 @@ use super::template_parity::written;
 use mcrs_minecraft_biome::biome_climate::{RAIN_TEMPERATURE, temperature};
 use mcrs_minecraft_heightmap::{HeightmapPredicates, heightmap_predicates};
 use mcrs_minecraft_worldgen_generator::generator::RunScratch;
-use mcrs_minecraft_worldgen_generator::heightmap_kind;
 use mcrs_minecraft_worldgen_generator::structures::place::{column_clip, place_start};
 use mcrs_minecraft_worldgen_generator_fixtures::structures::frozen_shared;
 use mcrs_minecraft_worldgen_generator_fixtures::structures::parse_state;
@@ -44,6 +43,7 @@ use mcrs_minecraft_worldgen_generator_fixtures::support::blocks;
 use mcrs_minecraft_worldgen_generator_fixtures::support::corpus;
 use mcrs_minecraft_worldgen_generator_fixtures::support::corpus_climate;
 use mcrs_minecraft_worldgen_generator_fixtures::support::corpus_state_of;
+use mcrs_minecraft_worldgen_seed_map::heightmap_kind;
 
 const MAGIC: &[u8; 8] = b"MCSTRGE0";
 

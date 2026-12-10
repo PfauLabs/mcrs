@@ -1,5 +1,4 @@
 use crate::biome_window::BiomeWindow;
-use crate::multi_noise_biomes::MultiNoiseBiomeTable;
 use core::ops::Range;
 use glam::IVec3;
 use mcrs_minecraft_biome::climate::TargetPoint;
@@ -7,6 +6,7 @@ use mcrs_minecraft_noise::sample_grid::SampleGrid;
 use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density_function::CLIMATE_ROOTS;
 use mcrs_minecraft_worldgen_density_router::NoiseRouter;
+use mcrs_minecraft_worldgen_seed_map::MultiNoiseBiomeTable;
 use mcrs_voxel::ColumnPos;
 
 const QUARTS_PER_COLUMN: i32 = 4;

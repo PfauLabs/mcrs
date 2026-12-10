@@ -21,9 +21,7 @@ use mcrs_minecraft_worldgen_generator::stages::{
 
 use mcrs_minecraft_worldgen_generator::staging::SectionData;
 
-use mcrs_minecraft_worldgen_generator::structures::index::{
-    BiomeLookup, IndexInputs, StructureIndex,
-};
+use mcrs_minecraft_worldgen_seed_map::{BiomeLookup, IndexInputs, StructureIndex};
 
 use mcrs_minecraft_worldgen_generator::structures::live_sets;
 

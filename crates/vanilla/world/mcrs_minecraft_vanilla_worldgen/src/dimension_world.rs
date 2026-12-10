@@ -7,6 +7,8 @@ use mcrs_minecraft_engine_column_lifecycle::OwnedColumns;
 use mcrs_minecraft_engine_columns::{PendingColumnFacts, StoredColumnLandSet};
 use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_engine_world::DimensionBuild;
+use mcrs_minecraft_worldgen_seed_map::SeedMap;
+use std::sync::Arc;
 use tracing::warn;
 
 use crate::dimension_plans::DimensionPlans;
@@ -46,6 +48,9 @@ fn insert_fill_context(host: &World, build: &DimensionBuild<'_>, sub_app: &mut S
     let fill = plan.fill_context(build.type_config.min_y, build.type_config.section_count);
     if fill.terrain.is_some() && fill.program.features.is_none() {
         warn!(%dimension, "no feature program for this dimension; it will place no features");
+    }
+    if let Some(index) = &fill.structures {
+        sub_app.insert_resource(SeedMap::new(Arc::clone(index)));
     }
     sub_app.insert_resource(fill);
 }

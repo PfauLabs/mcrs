@@ -16,8 +16,8 @@ use mcrs_voxel::{BoundingBox, ColumnPos};
 use super::structure_sites::build_index;
 use super::structure_sites::dimension;
 use super::template_parity::canonical;
-use mcrs_minecraft_worldgen_generator::structures::index::StructureIndex;
 use mcrs_minecraft_worldgen_generator_fixtures::structures::frozen_shared;
+use mcrs_minecraft_worldgen_seed_map::StructureIndex;
 
 const MAGIC: &[u8; 8] = b"MCSTRPC0";
 

@@ -1,5 +1,5 @@
 use mcrs_minecraft_resource::ResourceLocationBuf;
-use mcrs_minecraft_worldgen_generator::HeightProbe;
+use mcrs_minecraft_worldgen_seed_map::HeightProbe;
 use mcrs_voxel::ColumnPos;
 use std::sync::Arc;
 
@@ -11,17 +11,15 @@ use mcrs_minecraft_worldgen_fixtures::dump_string;
 
 use super::structures::preset;
 use mcrs_minecraft_heightmap::{HeightmapKinds, heightmap_predicates};
-use mcrs_minecraft_worldgen_generator::EndBiomes;
-use mcrs_minecraft_worldgen_generator::base_height;
-use mcrs_minecraft_worldgen_generator::structures::index::{
-    BiomeLookup, IndexInputs, StructureIndex,
-};
 use mcrs_minecraft_worldgen_generator::structures::live_sets;
 use mcrs_minecraft_worldgen_generator_fixtures::structures::frozen_shared;
 use mcrs_minecraft_worldgen_generator_fixtures::support::block_tags;
 use mcrs_minecraft_worldgen_generator_fixtures::support::blocks;
 use mcrs_minecraft_worldgen_generator_fixtures::support::build_settings_router;
 use mcrs_minecraft_worldgen_generator_fixtures::support::corpus_climate;
+use mcrs_minecraft_worldgen_seed_map::EndBiomes;
+use mcrs_minecraft_worldgen_seed_map::base_height;
+use mcrs_minecraft_worldgen_seed_map::{BiomeLookup, IndexInputs, StructureIndex};
 use mcrs_minecraft_worldgen_structure::frozen::{DimensionStructureTables, StructureKind};
 use mcrs_minecraft_worldgen_structure::site::Site;
 

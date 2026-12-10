@@ -26,14 +26,14 @@ use crate::feature_program::FeatureProgram;
 use crate::features::{FeatureTables, possible_biomes};
 use crate::ids::FillIds;
 use crate::modern_carvers::{CarverBiomeTable, whole_climate_space};
-use crate::multi_noise_biomes::PresetBiomeTables;
 use crate::plan_error::PlanError;
+use crate::preset_biome_tables::PresetBiomeTables;
 use crate::resolver::world_states;
 use crate::routers::{build_router, refuse_misplaced_beardifier};
 use crate::stages::{FillContext, GeneratorSetup, dimension_y_sections};
-use crate::structures::index::origin_needs_spawn;
 use crate::structures::live_sets;
 use crate::world_tables::{FeatureSources, WorldIds, WorldTables};
+use mcrs_minecraft_worldgen_seed_map::origin_needs_spawn;
 
 pub struct DimensionPlan {
     terrain: Arc<NoiseTerrain>,

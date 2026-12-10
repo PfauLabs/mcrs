@@ -30,9 +30,6 @@ use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-pub mod index;
-pub mod nearest_biome;
-
 pub mod place;
 
 pub struct StructureInputs<'a, T, R> {

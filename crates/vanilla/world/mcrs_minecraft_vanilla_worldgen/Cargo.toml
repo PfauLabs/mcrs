@@ -38,6 +38,7 @@ mcrs_minecraft_worldgen_density_router.workspace = true
 mcrs_minecraft_worldgen_density_function = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_worldgen_feature.workspace = true
 mcrs_minecraft_worldgen_generator = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_worldgen_seed_map = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_worldgen_structure.workspace = true
 bevy_app.workspace = true
 bevy_asset.workspace = true

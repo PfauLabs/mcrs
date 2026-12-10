@@ -1,11 +1,12 @@
 use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
 use mcrs_minecraft_worldgen_generator::ColumnBiomes;
 use mcrs_minecraft_worldgen_generator::ColumnCaches;
-use mcrs_minecraft_worldgen_generator::HeightProbe;
+use mcrs_minecraft_worldgen_seed_map::HeightProbe;
 
 use mcrs_minecraft_heightmap::{HeightmapKinds, heightmap_predicates};
 use mcrs_minecraft_worldgen_generator::stages::build_terrain_heightmaps;
-use mcrs_minecraft_worldgen_generator::{ColumnBlocks, base_height, fill_column_dense_any};
+use mcrs_minecraft_worldgen_generator::{ColumnBlocks, fill_column_dense_any};
+use mcrs_minecraft_worldgen_seed_map::base_height;
 
 use mcrs_minecraft_worldgen_generator_fixtures::support::block_tags;
 use mcrs_minecraft_worldgen_generator_fixtures::support::blocks;

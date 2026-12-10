@@ -21,7 +21,6 @@ use mcrs_minecraft_worldgen_generator::generation_planner::{
 use mcrs_minecraft_worldgen_generator::modern_carvers::{
     CarverBiomeTable, ColumnSpan, ModernCarverBlockIds, carve_sources, whole_climate_space,
 };
-use mcrs_minecraft_worldgen_generator::routers::extent;
 use mcrs_minecraft_worldgen_generator::stages::{ColumnGenerator, FillContext, fill_pooled};
 use mcrs_minecraft_worldgen_generator_fixtures::beta_surface::build_beta_biome_source;
 use mcrs_minecraft_worldgen_generator_fixtures::column_plans::plan_alone;
@@ -31,6 +30,7 @@ use mcrs_minecraft_worldgen_generator_fixtures::support::corpus;
 use mcrs_minecraft_worldgen_generator_fixtures::surface::fill_context;
 use mcrs_minecraft_worldgen_generator_fixtures::surface::overworld_biome_registry;
 use mcrs_minecraft_worldgen_generator_fixtures::surface::overworld_material_router;
+use mcrs_minecraft_worldgen_seed_map::extent;
 
 fn table(preset: Preset, width: i32) -> CarverBiomeTable {
     CarverBiomeTable::from_climate(preset.parameter_list(), carvers_of)

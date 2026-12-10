@@ -70,7 +70,6 @@ pub fn present_biomes(sections: &[Container]) -> Vec<u16> {
 
 #[cfg(test)]
 mod tests {
-    use crate::multi_noise_biomes::MultiNoiseBiomeTable;
     use mcrs_minecraft_biome::parameter_list::Preset;
     use mcrs_minecraft_biome::zoom::{FiddleCache, obfuscate_seed, quart_cell};
     use mcrs_minecraft_chunk::VoxelPalette;
@@ -78,6 +77,7 @@ mod tests {
         preset_ids, registry_numbered_as,
     };
     use mcrs_minecraft_worldgen_generator_fixtures::support::biomes_of;
+    use mcrs_minecraft_worldgen_seed_map::MultiNoiseBiomeTable;
     use mcrs_voxel::{BlockPos, SectionPos};
 
     use crate::biome_grid::BiomeGrid;

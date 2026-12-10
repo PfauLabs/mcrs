@@ -1,9 +1,9 @@
-use crate::end_biome_grid::EndBiomes;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_key::block_tag_keys;
 use mcrs_minecraft_registries::{Diagnostic, Diagnostics, Registries, Registry, Resolver, Tags};
 use mcrs_minecraft_resource::{Registered, RegistryValue, ResourceKey};
 use mcrs_minecraft_resource_id::{Id, TagId};
+use mcrs_minecraft_worldgen_seed_map::EndBiomes;
 
 #[derive(Clone)]
 pub struct FillIds {

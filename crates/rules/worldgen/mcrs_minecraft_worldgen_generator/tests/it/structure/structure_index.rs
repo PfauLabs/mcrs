@@ -9,10 +9,6 @@ use mcrs_minecraft_biome::parameter_list::Preset;
 
 use super::structures::preset;
 use mcrs_minecraft_heightmap::heightmap_predicates;
-use mcrs_minecraft_worldgen_generator::multi_noise_biomes::MultiNoiseBiomeTable;
-use mcrs_minecraft_worldgen_generator::structures::index::{
-    BiomeLookup, IndexInputs, MAX_STRUCTURE_DISTANCE, StartTile, StructureIndex,
-};
 use mcrs_minecraft_worldgen_generator::structures::live_sets;
 use mcrs_minecraft_worldgen_generator_fixtures::ladder::structure_dimension;
 use mcrs_minecraft_worldgen_generator_fixtures::structures::frozen_shared;
@@ -21,6 +17,10 @@ use mcrs_minecraft_worldgen_generator_fixtures::support::blocks;
 use mcrs_minecraft_worldgen_generator_fixtures::support::build_settings_router;
 use mcrs_minecraft_worldgen_generator_fixtures::support::corpus_biomes;
 use mcrs_minecraft_worldgen_generator_fixtures::support::corpus_climate;
+use mcrs_minecraft_worldgen_seed_map::MultiNoiseBiomeTable;
+use mcrs_minecraft_worldgen_seed_map::{
+    BiomeLookup, IndexInputs, MAX_STRUCTURE_DISTANCE, StartTile, StructureIndex,
+};
 use mcrs_minecraft_worldgen_structure::frozen::{DimensionStructureTables, SetId};
 use mcrs_minecraft_worldgen_structure::locate::locate_pos;
 use mcrs_minecraft_worldgen_structure::piece::Start;
