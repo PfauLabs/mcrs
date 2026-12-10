@@ -833,7 +833,7 @@ after step 10). Modules: `atlas_quad`, `gui_batch`, `gui_batch_build`, `gui_item
 **`mcrs_minecraft_gui_screen`** (11 files, new). Modules: `screen_entry`, `screen_stack`,
 `top_screen`, `escape_rule`, `world_pause`, `backdrop`, `world_shown`, `shows_figure`,
 `close_top_screen`, `gui_fade` (determination 25), `gui_screen_plugin`,
-`figure_placement_systems` (step 19).
+`screen_systems` (step 19).
 
 - Items: the table "The shared parts" of section "The screen model", and `FigurePlacement`: a
   rect and a scale. The set `FigurePlacementSystems` holds the systems that write `ShowsFigure`. Its creative placement goes to `gui_creative`, and its feet and eye points
@@ -883,9 +883,9 @@ projection of `slot_icon`), `item_key_codes`, `wheel_notches`, `menu_background`
   `creative_pointer`, `creative_screen_edit`, `creative_screen_input`, `creative_screen_plugin`,
   `creative_screen_shown`, `mark_creative_screen`) and `chat_input::CHAT`. Step 9 splits it. The
   creative half goes to `creative_inventory_clicks` of `gui_creative` and orders itself against
-  the public set `InventoryClickSystems`. The check of the chat key ends, because the chat key
+  the public set `InventoryClickSystems` of `gui_screen`. The check of the chat key ends, because the chat key
   opens nothing over a screen. So `gui_container` has no edge to `gui_creative` or `gui_chat`.
-- Public names: `ContainerScreen`, `InventoryClicksPlugin`, `InventoryClickSystems`,
+- Public names: `ContainerScreen`, `InventoryClicksPlugin`,
   `HotbarPlugin`, `SlotIconPlugin`, `MenuStacks`, `ShownDragPreview`, `item_key_codes`,
   `wheel_notches`.
 - Dependencies: `container_gesture`, `menu`, `primitives`, `scene`, `atlas`, `font`,

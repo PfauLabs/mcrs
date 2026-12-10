@@ -279,12 +279,12 @@ today. The crates of layer 7 are in `crates/app/gui`. `gui_menu` and `gui_menu_d
 | `gui_creative` | `creative_clicks`, `creative_grid`, `creative_inventory_clicks`, `creative_item_tooltip`, `creative_screen_draw`, `creative_screen_input`, `creative_screen_plugin`, `creative_screen_state`, `creative_search_edit`, `creative_search_index`, `creative_tab_content`, `loaded_creative_report`; `creative_screen_edit` and `creative_pointer` to `creative_screen_input`; `creative_tab_view` to `creative_screen_state`; `creative_stitch_requests` and `creative_screen_open` to `creative_screen_plugin` | 13 |
 | `gui_hud` | `health_hud`, `game_mode_switcher`, `crosshair`, `attack_indicator`, `aim`, `spectator_blocks`, `hotbar`, `chat`, `chat_input`, `chat_suggestions`, `chat_view`, `hud_visibility` | 13 |
 | `gui_options` | `options_screen`, `option_screen`, `option_sub_screen`, `accessibility_settings_screen`, `controls_screen`, `mouse_settings_screen`, `video_settings_screen`, `options_plugin`, `follow_option_screen`, `lay_out_option_screen`, `max_gui_scale`; `menu_options_systems` to `options_plugin` | 12 |
-| `gui_session` | `title_screen`, `title_draw`, `title_plugin`, `show_title_screen`, `disconnected_screen`, `level_loading_screen`, `message_screen`, `session_screens`, `session_screens_plugin`, `open_start_options`; `title_screen_state` to `title_screen`; `follow_title_screen` and `lay_out_title_screen` to `title_plugin`; `follow_disconnected_screen` to `session_screens_plugin` | 11 |
-| `gui_in_world` (new in this RFD) | `pause_screen`, `pause_overlay`, `pause_plugin`, `death_screen`, `death_screen_plugin`, `open_start_pause`; `follow_pause_screen`, `follow_pause_overlay` and `open_pause_screen` to `pause_plugin` | 7 |
-| `gui_worlds` | `select_world_screen`, `create_world_screen`, `delete_world_screen`, `world_entry`, `world_rows`, `world_list_error_screen`, `follow_create_world`, `follow_list_answer`, and `worlds_plugin` from `menu_screens_plugin` | 10 |
+| `gui_session` | `title_screen`, `title_draw`, `title_plugin`, `show_title_screen`, `disconnected_screen`, `level_loading_screen`, `message_screen`, `session_screens`, `session_screens_plugin`, `open_start_options`; `title_screen_state` to `title_screen`; `follow_title_screen` and `lay_out_title_screen` to `title_plugin`; `follow_disconnected_screen` to `session_screens_plugin`; `world_screen` (the marker `WorldScreen`) and the test module `session_test_app` | 13 |
+| `gui_in_world` (new in this RFD) | `pause_screen`, `pause_overlay`, `pause_plugin`, `death_screen`, `death_screen_plugin`, `open_start_pause`; `follow_pause_screen`, `follow_pause_overlay` and `open_pause_screen` to `pause_plugin`; the test module `in_world_test_app` | 8 |
+| `gui_worlds` | `select_world_screen`, `create_world_screen`, `delete_world_screen`, `world_entry`, `world_rows`, `world_list_error_screen`, `follow_list_answer`, and `worlds_plugin` from `menu_screens_plugin`; `follow_select_world` and `lay_out_select_world` to `select_world_screen`; `follow_create_world` and `lay_out_create_world` to `create_world_screen`; `follow_delete_world` to `delete_world_screen`; `follow_world_list_error` to `world_list_error_screen`; the test module `worlds_test_app` | 10 |
 | `client_entity_view` (see `client`) | `sign_text` | |
 | tests of `gui_creative` | `creative_screen_tests`, `creative_screen_view_tests`, `creative_item_tooltip_tests`, and `creative_test_app` in `tests/it` | not in `src/` |
-| end | `next_screen`, `follow_menu_events`, `project_menu`, `screen_bridge`, `menu_screens_plugin` (step 11 of RFD 5); `menu_test_app` (each crate gets the builder that its tests use); `inflate_zip`; `lib` | |
+| end | `next_screen`, `follow_menu_events`, `project_menu`, `screen_bridge`, `menu_screens_plugin` (step 11 of RFD 5); `menu_test_app` (each crate gets the builder that its tests use; the tests of the whole stack go to `tests/it/menus` of `client`); `inflate_zip`; `lib` | |
 
 `crates/app/gui` then holds 10 crates, and `crates/render/gui` holds 10.
 
@@ -341,10 +341,27 @@ test. Neither new crate gets a file `menu_test_app` and neither gets a directory
   `ScreenEntry`, `MenuLayer` and a `Menu` with one edit box, and it sets the focus with
   `Widgets::focus_initial`. Then it steps the clock by 300 ms two times and compares the quads
   of the layer, as today. It names no `title_app`, no `Screen` and no item of `client_world`.
-- **The builders of `client_gui`.** `menu_test_app` of `client_gui` stays whole: `ATLAS` with
-  the stitch requests of the container and creative plugins, `game_app`, `title_app`,
-  `shown_menu` and the rest. The tests that stay in `client_gui` use them. `shown_menu` reads
-  only public items of `gui_menu`, so it needs no wider interface.
+- **The builders of `client_gui`.** Until step 20, `menu_test_app` of `client_gui` stays whole.
+  Step 20 gives the shared steps of the builder to `gui_test_app` in `gui_primitives`:
+  `menu_app`, `menu_app_without_assets`, `tap_escape`, `click`, `press`, `type_text`,
+  `advance`, `grab_mode`, `shown_menu`, `caption` and `drained`. Each new crate has a test
+  module with its own app on `menu_app`: `session_test_app`, `in_world_test_app` and
+  `worlds_test_app`. The atlas test and the six tests of the whole stack move to `tests/it/menus`
+  of `client`, which builds the same plugins as `native.rs`. `shown_menu` reads only public
+  items of `gui_menu`, so it needs no wider interface.
+- **The order of the session systems.** `gui_session` has a public set `SessionSystems` for
+  `follow_session`. `gui_worlds` orders its systems after that set, because `follow_session`
+  takes private parameter types and its name stays `pub(crate)`.
+- **The kind of a world screen.** `gui_session` holds the component `WorldScreen`, with the
+  kinds `List` and `Dialog`. The world screens of `gui_worlds` carry it, and the session flow
+  reads it. The session flow names no world screen, so the edge from `gui_session` to
+  `gui_worlds` does not exist.
+- **The inventory clicks set.** `InventoryClickSystems` moves from `gui_container` to
+  `screen_systems` of `gui_screen`, with `FigurePlacementSystems`. `gui_screen` has 15 entries.
+  The pause screen orders itself against that set without an edge to `gui_container`.
+- **The orphan fixtures.** `font.json` goes to `tests/fixtures/vanilla` of `font`, and
+  `sign_sides` goes to `tests/fixtures/vanilla` of `client_entity_view`. The dump task and the
+  two specifications name the new paths.
 - **No dev-dependency cycle.** `gui_menu` has no dev-dependency of its own. `gui_menu_draw`
   has one, `gui_primitives` with `test-support`, and `gui_primitives` is below both crates.
 - **The interface.** The five draw files name only `Menu` of `gui_menu`, and each field of
@@ -491,7 +508,7 @@ Thus steps 1, 2, 5, 6 and 8 to 12 can start now.
 | 17 | `gui_slots` | The stacks of the open menu, the slot icons and their draw gate. The test of `slot_icon_plugin` that reads `hotbar` and `container_draw` goes to `container_draw`, the file that sees both. At step 19, `gui_container` takes `gui_hud` as a dev-dependency for it. | new 5 | none new | 18, 19 |
 | 18 | `gui_hud` | Step 18 of RFD 5, with the HUD. It moves the four files of the chat, `hotbar.rs` and `hud_visibility`. | new 13 | the tree of `gui_hud` holds `gui_slots` and no `gui_container` | 1217, 19 |
 | 19 | `gui_container`, then `gui_creative` | Steps 17, 20 and 21 of RFD 5. The creative tests leave `src/`. | new 14 and 13 | the tree of `gui_container` holds no `gui_creative` | 18, 23 |
-| 20 | `gui_options`, `gui_session`, `gui_in_world` | Step 23 of RFD 5, with the pause and the death screens apart. | new 12, 11 and 7 | the tree of `gui_session` holds no `gui_in_world` | 13, 14 |
+| 20 | `gui_options`, `gui_session`, `gui_in_world` | Step 23 of RFD 5, with the pause and the death screens apart. | new 12, 13 and 8 | the tree of `gui_session` holds no `gui_in_world` | 13, 14 |
 | 21 | `gui_worlds`, `client`, workspace | The world screens; `client_gui` ends. | 126 to 0; new 10 | the tree of `gui_worlds` holds `gui_session` and no `gui_in_world` | 20 |
 | 22 | `client_entity_view` | `sign_text` of `client_gui` arrives. It can come at each point after step 11. | 8 to 9 | none | 11 |
 | 23 | `menu_geometry`, `creative_geometry`, `gui_creative` | The creative geometry. | 22 to 10; new 13 | the tree of `gui_container` holds `menu_geometry` and no `creative_geometry` | 19 |
