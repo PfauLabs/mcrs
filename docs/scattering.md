@@ -595,7 +595,7 @@ world-absolute coordinates, the same shape the ore port already takes
 (`crates/data/feature/mcrs_minecraft_worldgen_feature/src/placer/mod.rs`, `WorldGenVolume`). Beyond blocks a
 generator needs: the six maps of Wn3, the block-resolution biome (Wn4), the
 dimension extent, the block tag registry
-(`crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/ids.rs`, `block_tags`, which reaches the actor in the fill context) resolved to masks at freeze, and
+(`crates/rules/worldgen/mcrs_minecraft_worldgen_terrain/src/terrain_tables.rs`, `block_tags`, which reaches the actor in the fill context) resolved to masks at freeze, and
 the property-transition tables a tree needs to rewrite a leaf's `distance`
  — a state-to-state map per block, built at freeze
 from the block definitions, since `try_resolve_state` already moves a stated

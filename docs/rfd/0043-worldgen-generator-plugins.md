@@ -1114,3 +1114,14 @@ dev-dependency cycle. The sections "The crate map" and "The column biomes and th
   The unit tests of `beta_ores`, `features`, `resolver` and `trees` use `feature_programs` and
   `fill_contexts` of that crate. Step 6 moves these tests and ends the cycle. This is a known state.
   Step 5c adds no new cycle.
+
+2026-12-10, note on part B2 of step 5c: the cut of the terrain differs from the text in five points.
+
+- `fill_group_climate` stays in `terrain_column.rs`. In `climate_box.rs` it makes a cycle of six
+  modules.
+- `GeneratorSetup` is deleted. It has no user.
+- `ColumnGenerator::Beta` does not hold the land lookup. The fill borrows the lookup from the Beta
+  biome source of the context.
+- `TerrainPlan::carvers` gives the type `NoiseCarvers`. The plan calls `TerrainPlan::carvers`
+  before the structure tables, and `TerrainPlan::build` consumes the `NoiseCarvers` after them.
+- The field of the climate table in `FeatureProgram` is private. `FeatureProgram::climate` gives it.
