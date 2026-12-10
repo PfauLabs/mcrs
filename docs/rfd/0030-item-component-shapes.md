@@ -1508,16 +1508,27 @@ newtype variant and an integer of 128 bits.
 - A struct is a map with string keys.
 - A unit variant is a string.
 - A newtype variant is recorded only for an NBT array tag.
-- A tape is replayed only into a sink that is not human-readable. The recorder records with
-  `is_human_readable` false, so a type that reads that flag records its binary form.
+- The recorder records with `is_human_readable` false, so a type that reads that flag records
+  its binary form. Thus a replay of the tape gives the binary form also to a human-readable
+  sink.
+- The tape is also a `Deserializer`. It replays its events to a visitor, so `Text::deserialize`
+  rebuilds a `Text` from a tape. For a human-readable sink, the walk rebuilds the `Text` and
+  serializes that `Text` into the sink. This path allocates, and no tick writes a human-readable
+  form.
+- The view of `Lore` of step 7 rebuilds a `Text` from the tape of a line in the same way.
 
-The tape is private to `item_shape`. Its recorder, its replay and its split are `pub(crate)`.
+The tape is private to `item_shape`. Its recorder, its replay, its reader and its split are
+`pub(crate)`.
 The walk is the only user of the tape, so no item of the tape is `pub`.
 
 Effects:
 
-- The wire write replays the tape into the NBT serializer of `mcrs_minecraft_nbt_serde`. Thus a
-  read and a write give the order of the `Serialize` of `Text`, as the typed codec does.
+- The wire write replays the tape into the NBT byte writer of `mcrs_minecraft_nbt_serde`. The
+  byte writer writes the network NBT from the events into the output buffer, with no tag tree,
+  so the wire write does not allocate. Its bytes are the bytes of the tag tree writer
+  `encode_wire`, except for a map with a duplicate key. The tag tree keeps one entry for that
+  key, and the byte writer writes each entry. The `Serialize` of `Text` writes no duplicate key.
+  Thus a read and a write give the order of the `Serialize` of `Text`, as the typed codec does.
   `item_shape` gets the dependency `mcrs_minecraft_nbt_serde`.
 - The entry decodes a `Text`, and the decode allocates. Thus a read of a value with a `Text`
   into a buffer with capacity allocates. The allocation row of decision 5 of section "The
@@ -1533,6 +1544,7 @@ The spike measured the allocations per stack over the 21 recorded stacks of
 | Row | By shape | Typed |
 |---|---|---|
 | Entry and wire read | 4.33 | 4.38 |
+| Wire write | 0.00 | 0.43 |
 | Saved write | 14.43 | 16.38 |
 | Hash | 1.00 | 1.00 |
 
@@ -1893,3 +1905,6 @@ the names of the new errors are accepted. Each root keeps `WireRead::Walk` and
 2026-12-10: section "The decisions of step 5" added. The lead accepts the tape as the stored
 form of the kind `Text`, and section "Options not chosen" gives the three options that the lead
 refused.
+
+2026-12-10: decision 1 of step 5 amended. The wire write replays the tape into the NBT byte
+writer, and a human-readable sink gets a `Text` that the tape deserializer rebuilds.
