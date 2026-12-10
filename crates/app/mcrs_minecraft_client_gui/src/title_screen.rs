@@ -50,6 +50,9 @@ const NOTICE: [&[&str]; 2] = [
     ],
 ];
 
+#[derive(Resource, Clone, Copy)]
+pub(crate) struct SingleplayerEntry(pub(crate) fn(Commands));
+
 #[derive(Component, Debug, Clone, Copy, Default, PartialEq, Eq)]
 #[require(
     ScreenEntry,

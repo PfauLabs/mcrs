@@ -9,7 +9,6 @@ use mcrs_minecraft_client::hand_keys_plugin::HandKeysPlugin;
 use mcrs_minecraft_client_gui::inventory_clicks::InventoryClicksPlugin;
 use mcrs_minecraft_client_gui::menu_screen_kind::MenuScreenKind;
 use mcrs_minecraft_client_local_server::test_support::{self, ServerAnswers};
-use mcrs_minecraft_client_local_world::Screen;
 use mcrs_minecraft_container_click::{Click, ClickKind, Clicked};
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_gui_scene::{GuiConfig, GuiPointerPlugin};
@@ -689,7 +688,6 @@ fn add_input(app: &mut App) {
     }
     app.add_plugins((InventoryClicksPlugin, HandKeysPlugin, GuiPointerPlugin))
         .add_plugins(GuiScreenPlugin)
-        .init_resource::<Screen>()
         .insert_resource(GuiConfig {
             scale: GUI_SCALE,
             cursor: None,

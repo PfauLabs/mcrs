@@ -328,7 +328,6 @@ pub fn run() -> AppExit {
         }
         app.add_plugins(server);
     }
-    app.init_resource::<mcrs_minecraft_client_local_world::Screen>();
     app.add_plugins(game_mode_switcher::GameModeSwitcherPlugin);
     app.add_plugins(mcrs_minecraft_client_gui::hud_visibility::HudVisibilityPlugin);
     app.add_plugins(mcrs_minecraft_client_gui::crosshair::CrosshairPlugin);

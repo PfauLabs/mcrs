@@ -1,6 +1,5 @@
 use bevy::prelude::*;
 use bevy::window::{CursorOptions, PrimaryWindow};
-use mcrs_minecraft_client_local_world::Screen;
 use mcrs_minecraft_client_player::RespawnScreen;
 use mcrs_minecraft_client_session::Player;
 use mcrs_minecraft_client_widget::WidgetEvent;
@@ -74,7 +73,6 @@ impl Plugin for DeathScreenPlugin {
 
 fn open_death_screen(
     mut kills: MessageReader<PlayerKilled>,
-    mut screen: ResMut<Screen>,
     cursor: Option<Single<&mut CursorOptions, With<PrimaryWindow>>>,
     mut commands: Commands,
 ) {
@@ -85,7 +83,6 @@ fn open_death_screen(
         return;
     }
     commands.spawn(DeathScreen::new(killed.message.clone()));
-    screen.set_if_neq(Screen::None);
     if let Some(mut cursor) = cursor {
         grab(&mut cursor, false);
     }
@@ -94,7 +91,6 @@ fn open_death_screen(
 fn open_death_screen_for_dead_player(
     player: Query<(&Vitals, Option<&RespawnScreen>), With<Player>>,
     stack: Res<ScreenStack>,
-    mut screen: ResMut<Screen>,
     cursor: Option<Single<&mut CursorOptions, With<PrimaryWindow>>>,
     mut respawn: MessageWriter<RequestRespawn>,
     mut commands: Commands,
@@ -113,7 +109,6 @@ fn open_death_screen_for_dead_player(
         return;
     }
     commands.spawn(DeathScreen::new(Text::text("")));
-    screen.set_if_neq(Screen::None);
     if let Some(mut cursor) = cursor {
         grab(&mut cursor, false);
     }

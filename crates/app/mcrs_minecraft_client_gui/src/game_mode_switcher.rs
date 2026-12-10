@@ -18,7 +18,6 @@ use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_text::{Color, IntoText};
 
 use mcrs_minecraft_client_chat::ChatMessage;
-use mcrs_minecraft_client_local_world::Screen;
 use mcrs_minecraft_client_player::PermissionLevel;
 use mcrs_minecraft_client_session::Player;
 use mcrs_minecraft_font::{ClientLanguage, Font, Span};
@@ -129,28 +128,22 @@ impl Plugin for GameModeSwitcherPlugin {
             )
             .add_systems(
                 PostUpdate,
-                (
-                    close_under_another_screen.before(GuiPhase::Draw).run_if(
-                        any_with_component::<GameModeSwitcher>
-                            .and_then(not(resource_equals(Screen::None))),
-                    ),
-                    (
-                        rebuild_switcher_text
-                            .before(draw)
-                            .run_if(resource_exists_and_changed::<ClientLanguage>),
-                        draw,
-                    )
-                        .chain()
-                        .in_set(GuiPhase::Draw)
-                        .run_if(
-                            layer_stale::<GameModeSwitcher>()
-                                .or_else(any_match_filter::<Changed<GameModeSwitcher>>)
-                                .or_else(any_match_filter::<Added<TopScreen>>)
-                                .or_else(resource_exists_and_changed::<ClientLanguage>)
-                                .or_else(ItemIcons::changed())
-                                .or_else(resource_changed::<SwitcherText>),
-                        ),
-                ),
+                ((
+                    rebuild_switcher_text
+                        .before(draw)
+                        .run_if(resource_exists_and_changed::<ClientLanguage>),
+                    draw,
+                )
+                    .chain()
+                    .in_set(GuiPhase::Draw)
+                    .run_if(
+                        layer_stale::<GameModeSwitcher>()
+                            .or_else(any_match_filter::<Changed<GameModeSwitcher>>)
+                            .or_else(any_match_filter::<Added<TopScreen>>)
+                            .or_else(resource_exists_and_changed::<ClientLanguage>)
+                            .or_else(ItemIcons::changed())
+                            .or_else(resource_changed::<SwitcherText>),
+                    ),),
             );
     }
 }
@@ -165,7 +158,6 @@ impl Plugin for GameModeSwitcherPlugin {
 #[cfg_attr(mcrs_lint, mcrs::alloc_sites(5))]
 fn switch_game_mode(
     keys: Res<ButtonInput<KeyCode>>,
-    screen: Res<Screen>,
     stack: Res<ScreenStack>,
     mut modifier: ResMut<DebugModifier>,
     player: Query<
@@ -201,11 +193,7 @@ fn switch_game_mode(
         }
         return;
     }
-    if *screen != Screen::None
-        || !stack.is_empty()
-        || !keys.pressed(MODIFIER)
-        || !keys.just_pressed(SWITCH)
-        || mode.is_none()
+    if !stack.is_empty() || !keys.pressed(MODIFIER) || !keys.just_pressed(SWITCH) || mode.is_none()
     {
         return;
     }
@@ -218,15 +206,6 @@ fn switch_game_mode(
         None => {
             chat.write(ChatMessage::system(debug_feedback("debug.gamemodes.error")));
         }
-    }
-}
-
-fn close_under_another_screen(
-    switchers: Query<Entity, With<GameModeSwitcher>>,
-    mut commands: Commands,
-) {
-    for switcher in &switchers {
-        commands.entity(switcher).try_despawn();
     }
 }
 
@@ -335,7 +314,6 @@ mod tests {
         let mut app = App::new();
         app.add_plugins((GuiScreenPlugin, GameModeSwitcherPlugin, DebugOverlayPlugin))
             .init_resource::<ButtonInput<KeyCode>>()
-            .init_resource::<Screen>()
             .init_resource::<GuiSize>()
             .init_resource::<Time<Real>>();
         app.world_mut().spawn((

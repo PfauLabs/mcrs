@@ -4,7 +4,6 @@ use mcrs_minecraft_gui_menu::grab;
 use bevy::input::common_conditions::input_just_pressed;
 use bevy::prelude::*;
 use bevy::window::{CursorOptions, PrimaryWindow};
-use mcrs_minecraft_client_local_world::Screen;
 use mcrs_minecraft_client_session::{JoinedGame, Player};
 use mcrs_minecraft_engine_inventory_click::MenuTargets;
 use mcrs_minecraft_engine_inventory_menu::{MenuTitle, Menus};
@@ -78,10 +77,6 @@ impl Plugin for InventoryClicksPlugin {
                                     .or_else(resource_changed::<GuiSize>),
                             ),
                         ),
-                    close_under_another_screen.before(GuiPhase::Draw).run_if(
-                        menu_screen_kind::any_menu_screen
-                            .and_then(not(resource_equals(Screen::None))),
-                    ),
                     (
                         container_draw,
                         crate::menu_item_tooltip::request_menu_item_tooltip
@@ -139,14 +134,13 @@ fn restart_when_covered(
 }
 
 fn open_inventory(
-    screen: Res<Screen>,
     stack: Res<ScreenStack>,
     joined: Query<(), With<JoinedGame>>,
     player: Query<(&Menus, Option<&Abilities>), With<Player>>,
     mut cursor: Single<&mut CursorOptions, With<PrimaryWindow>>,
     mut commands: Commands,
 ) {
-    if *screen != Screen::None || !stack.is_empty() || joined.is_empty() {
+    if !stack.is_empty() || joined.is_empty() {
         return;
     }
     let Ok((menus, abilities)) = player.single() else {
@@ -172,12 +166,6 @@ fn follow_game_mode(
         if shown != wanted {
             wanted.swap_to(commands.entity(menu));
         }
-    }
-}
-
-fn close_under_another_screen(screens: MenuScreens, mut commands: Commands) {
-    for screen in screens.iter() {
-        MenuScreenKind::close(commands.entity(screen));
     }
 }
 
@@ -259,7 +247,6 @@ mod tests {
     fn key_app() -> App {
         let mut app = App::new();
         app.init_resource::<ButtonInput<KeyCode>>()
-            .init_resource::<Screen>()
             .add_plugins(GuiScreenPlugin)
             .add_systems(Update, (open_inventory, follow_game_mode).chain());
         app.world_mut().spawn(JoinedGame {

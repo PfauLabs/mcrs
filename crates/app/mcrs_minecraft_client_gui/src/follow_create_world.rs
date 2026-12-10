@@ -1,19 +1,18 @@
 use bevy::prelude::*;
 use bevy::time::Real;
-use mcrs_minecraft_client_local_world::{CreateWorld, Screen, ScreenMessage, WorldTypes};
+use mcrs_minecraft_client_local_world::{CreateWorld, ReadWorldList, WorldTypes};
 use mcrs_minecraft_client_widget::WidgetEvent;
 
-use crate::create_world_screen::{self, NewWorldForm, edit_text, show_tab};
+use crate::create_world_screen::{
+    self, CreateWorldParent, CreateWorldScreen, NewWorldForm, edit_text, show_tab,
+};
 use crate::disconnected_screen::DisconnectedScreen;
+use crate::message_screen::{ScreenMessage, spawn_message_screen};
 use crate::session_screens::{DisconnectReason, Reason};
 use mcrs_minecraft_gui_menu::Menu;
 use mcrs_minecraft_gui_menu::MenuEvent;
 use mcrs_minecraft_gui_menu::MenuEventKind;
 use mcrs_minecraft_gui_screen::TopScreen;
-pub(crate) fn on_create_world(screen: Res<Screen>) -> bool {
-    matches!(*screen, Screen::CreateWorld(_))
-}
-
 #[cfg_attr(
     mcrs_lint,
     expect(
@@ -24,11 +23,11 @@ pub(crate) fn on_create_world(screen: Res<Screen>) -> bool {
 #[cfg_attr(mcrs_lint, mcrs::alloc_sites(2))]
 pub(crate) fn follow_create_world(
     mut events: MessageReader<MenuEvent>,
-    (mut screen, mut reason): (ResMut<Screen>, ResMut<DisconnectReason>),
-    mut menu: Single<&mut Menu, With<TopScreen>>,
+    mut reason: ResMut<DisconnectReason>,
+    screen: Single<(Entity, &CreateWorldScreen, &mut Menu), With<TopScreen>>,
     mut form: ResMut<NewWorldForm>,
     (types, time): (Res<WorldTypes>, Res<Time<Real>>),
-    mut creates: MessageWriter<CreateWorld>,
+    (mut creates, mut reads): (MessageWriter<CreateWorld>, MessageWriter<ReadWorldList>),
     mut changes: Local<Vec<WidgetEvent>>,
     mut commands: Commands,
 ) {
@@ -37,13 +36,17 @@ pub(crate) fn follow_create_world(
         WorldTypes::Loading => &[],
         WorldTypes::Failed(error) => {
             reason.0 = Some(Reason::WorldStore(*error));
-            screen.set_if_neq(Screen::None);
             commands.spawn(DisconnectedScreen);
             return;
         }
     };
+    let (screen, kind, mut menu) = screen.into_inner();
     let mut next = *form;
+    let mut left = false;
     for event in events.read() {
+        if left || event.screen != screen {
+            continue;
+        }
         match event.kind {
             MenuEventKind::Widget(WidgetEvent::ValueChanged {
                 widget: create_world_screen::SEED,
@@ -65,12 +68,25 @@ pub(crate) fn follow_create_world(
                 ..
             })
             | MenuEventKind::Confirmed => {
-                if matches!(*screen, Screen::CreateWorld(_))
-                    && let Some(world) = next.new_world(&menu.widgets, types)
-                {
+                if let Some(world) = next.new_world(&menu.widgets, types) {
                     creates.write(CreateWorld(world));
-                    screen.set_if_neq(Screen::Message(ScreenMessage::PreparingWorldCreation));
+                    spawn_message_screen(
+                        commands.reborrow(),
+                        ScreenMessage::PreparingWorldCreation,
+                    );
+                    left = true;
                 }
+            }
+            MenuEventKind::Widget(WidgetEvent::Activated {
+                widget: create_world_screen::CANCEL,
+                ..
+            })
+            | MenuEventKind::CloseRequested => {
+                if kind.parent == CreateWorldParent::SelectWorld {
+                    reads.write(ReadWorldList);
+                }
+                commands.entity(screen).try_despawn();
+                left = true;
             }
             _ => {}
         }
@@ -83,7 +99,7 @@ pub(crate) fn follow_create_world(
 mod tests {
     mod jar {
         use mcrs_minecraft_client_local_world::{
-            CreateWorldParent, ReadWorldList, WorldList, WorldStoreError, WorldStoreFailed,
+            ReadWorldList, WorldList, WorldStoreError, WorldStoreFailed,
         };
         use mcrs_minecraft_resource::ResourceLocationBuf;
         use mcrs_minecraft_save::{NewWorld, NewWorldMode};
@@ -91,8 +107,8 @@ mod tests {
         use super::super::*;
         use crate::disconnected_screen;
         use crate::menu_test_app::{
-            Stacked, caption, click, drained, read_like_the_store, screen, stacked, tap_escape,
-            title_app, type_text, world, world_types,
+            Stacked, caption, click, drained, read_like_the_store, stacked, tap_escape, title_app,
+            top, type_text, world, world_types,
         };
 
         #[test]
@@ -107,7 +123,7 @@ mod tests {
             click(&mut app, 292, 198);
             drained::<ReadWorldList>(&mut app);
             click(&mut app, 292, 224);
-            assert_eq!(screen(&app), Screen::SelectWorld);
+            assert_eq!(top(&app), Stacked::SelectWorld);
             assert_eq!(drained::<ReadWorldList>(&mut app), [ReadWorldList]);
 
             tap_escape(&mut app);
@@ -118,7 +134,7 @@ mod tests {
             click(&mut app, 213, 118);
             app.insert_resource(WorldList::Ready(Vec::new()));
             app.update();
-            assert_eq!(screen(&app), Screen::CreateWorld(CreateWorldParent::Title));
+            assert_eq!(top(&app), Stacked::CreateWorld(CreateWorldParent::Title));
             tap_escape(&mut app);
             assert_eq!(stacked(&app), [Stacked::Title]);
 
@@ -142,11 +158,11 @@ mod tests {
             drained::<CreateWorld>(&mut app);
             let create = |app: &mut App| {
                 click(app, 134, 224);
-                (screen(app), drained::<CreateWorld>(app))
+                (top(app), drained::<CreateWorld>(app))
             };
             let first = create(&mut app);
             let random_seed = app.world().resource::<NewWorldForm>().random_seed;
-            let preparing = Screen::Message(ScreenMessage::PreparingWorldCreation);
+            let preparing = Stacked::Message(ScreenMessage::PreparingWorldCreation);
             assert_eq!(
                 [first, create(&mut app)],
                 [

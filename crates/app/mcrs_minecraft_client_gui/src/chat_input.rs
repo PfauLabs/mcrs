@@ -31,7 +31,6 @@ use mcrs_minecraft_registries::Named;
 use crate::chat_suggestions;
 use crate::chat_view::{self, ChatFocus};
 use mcrs_minecraft_client_chat::{Chat, ClientLookup, CommandHistoryFile, CommandWorld};
-use mcrs_minecraft_client_local_world::Screen;
 use mcrs_minecraft_client_world::SendChat;
 use mcrs_minecraft_font::{
     ClientLanguage, Font, Span, SpanEvents, Wrap, text_spans_with_events, wrap,
@@ -39,7 +38,6 @@ use mcrs_minecraft_font::{
 use mcrs_minecraft_gui_atlas::GuiAtlasLayout;
 use mcrs_minecraft_gui_menu::grab;
 use mcrs_minecraft_gui_menu::{clipboard_text, copy_text, pastes, screen_key};
-use mcrs_minecraft_gui_scene::GuiPhase;
 use mcrs_minecraft_gui_scene::GuiPointer;
 use mcrs_minecraft_gui_scene::GuiSize;
 use mcrs_minecraft_gui_scene::WHITE;
@@ -72,12 +70,6 @@ impl Plugin for ChatScreenPlugin {
             .add_observer(despawn_without_entry::<ChatScreen>)
             .add_systems(PreUpdate, chat_keys.after(InputSystems))
             .add_systems(
-                PostUpdate,
-                close_under_another_screen.before(GuiPhase::Draw).run_if(
-                    any_with_component::<ChatScreen>.and_then(not(resource_equals(Screen::None))),
-                ),
-            )
-            .add_systems(
                 Update,
                 project_lines
                     .after(mcrs_minecraft_client_chat::log_messages)
@@ -87,26 +79,6 @@ impl Plugin for ChatScreenPlugin {
                             .or_else(resource_exists_and_changed::<GuiAtlasLayout>),
                     ),
             );
-    }
-}
-
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::alloc_in_tick,
-        reason = "the kept draft copies the typed text once, when another screen covers the chat"
-    )
-)]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(1))]
-fn close_under_another_screen(
-    screens: Query<(Entity, &ChatScreen)>,
-    mut chat: ResMut<Chat>,
-    mut lines: ResMut<ChatLines>,
-    mut commands: Commands,
-) {
-    for (entity, screen) in &screens {
-        leave_draft(&mut chat, screen, None, &mut lines);
-        commands.entity(entity).try_despawn();
     }
 }
 
@@ -197,7 +169,6 @@ struct ChatKeys<'w, 's> {
 
 #[derive(SystemParam)]
 struct ChatState<'w, 's> {
-    screen: Res<'w, Screen>,
     chat: ResMut<'w, Chat>,
     screens: Query<'w, 's, (Entity, &'static mut ChatScreen)>,
     commands: Commands<'w, 's>,
@@ -208,12 +179,11 @@ struct ChatState<'w, 's> {
 
 fn opening(
     keys: &ButtonInput<KeyCode>,
-    screen: Screen,
     stack: &ScreenStack,
     joined: bool,
     chat: &mut Chat,
 ) -> Option<(String, InputStyle)> {
-    if screen != Screen::None || !stack.is_empty() || !joined {
+    if !stack.is_empty() || !joined {
         return None;
     }
     if keys.just_pressed(CHAT_KEY) {
@@ -258,13 +228,7 @@ fn chat_keys(
     let open = state.screens.single_mut().ok();
     let opened = if open.is_some() {
         None
-    } else if let opened @ Some(_) = opening(
-        &keys.keys,
-        *state.screen,
-        &state.stack,
-        world.has_joined(),
-        chat,
-    ) {
+    } else if let opened @ Some(_) = opening(&keys.keys, &state.stack, world.has_joined(), chat) {
         opened
     } else {
         return;
@@ -542,10 +506,10 @@ fn mouse(
 mod tests {
     use super::*;
     use mcrs_minecraft_client_chat::{CommandTree, OnlinePlayers};
-    use mcrs_minecraft_client_local_world::ScreenMessage;
     use mcrs_minecraft_client_session::JoinedGame;
     use mcrs_minecraft_edit_box::Step;
     use mcrs_minecraft_gui_screen::GuiScreenPlugin;
+    use mcrs_minecraft_gui_screen::ScreenReplace;
     use mcrs_minecraft_text::IntoText;
 
     #[test]
@@ -602,7 +566,6 @@ mod tests {
             .init_resource::<GuiSize>()
             .init_resource::<GuiPointer>()
             .init_resource::<Time<Real>>()
-            .init_resource::<Screen>()
             .init_resource::<Chat>()
             .init_resource::<CommandTree>()
             .init_resource::<OnlinePlayers>()
@@ -658,10 +621,15 @@ mod tests {
 
         open_chat(&mut app);
         assert_eq!(chat_screens(&mut app).len(), 1);
-        *app.world_mut().resource_mut::<Screen>() = Screen::Message(ScreenMessage::SavingWorld);
+        let covering = app
+            .world_mut()
+            .spawn(ScreenEntry {
+                replace: ScreenReplace::All,
+            })
+            .id();
         app.update();
         assert!(chat_screens(&mut app).is_empty());
-        assert!(app.world().resource::<ScreenStack>().is_empty());
+        assert_eq!(app.world().resource::<ScreenStack>().top(), Some(covering));
     }
 
     #[test]

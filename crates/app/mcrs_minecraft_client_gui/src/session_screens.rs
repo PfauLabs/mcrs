@@ -6,17 +6,22 @@ use bevy::time::Real;
 use bevy::window::{CursorOptions, PrimaryWindow};
 use mcrs_minecraft_client_column_cache::CameraSectionReady;
 use mcrs_minecraft_client_local_world::{
-    LocalServer, LocalServerError, LocalServerPhase, LocalServerStopped, LocalWorldOrigin, Screen,
-    ScreenMessage, WorldStoreError, WorldStoreFailed,
+    LocalServer, LocalServerError, LocalServerPhase, LocalServerStopped, LocalWorldOrigin,
+    WorldStoreError, WorldStoreFailed,
 };
 use mcrs_minecraft_client_session::{JoinedGame, LevelChunksLoadStarted};
 use mcrs_minecraft_client_widget::Widget;
 use mcrs_minecraft_gui_geometry::GuiExtent;
 use mcrs_minecraft_network::client::{ConnectionEnd, ConnectionEnded};
 
+use crate::create_world_screen::CreateWorldScreen;
+use crate::delete_world_screen::DeleteWorldScreen;
 use crate::disconnected_screen::{DisconnectedScreen, disconnected_screen};
 use crate::level_loading_screen::LevelLoadingScreen;
+use crate::message_screen::{MessageScreen, ScreenMessage, spawn_message_screen};
+use crate::select_world_screen::SelectWorldScreen;
 use crate::title_screen::TitleScreen;
+use crate::world_list_error_screen::WorldListErrorScreen;
 use mcrs_minecraft_font::{ClientLanguage, Font, Span};
 use mcrs_minecraft_gui_menu::WidgetScreen;
 use mcrs_minecraft_gui_menu::grab;
@@ -63,12 +68,15 @@ impl Reason {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum SessionScreen {
-    Bridge(Screen),
+    NoWorldScreen,
+    WorldList,
+    OtherWorldScreen,
+    Message(ScreenMessage),
     LevelLoading,
     Disconnected,
 }
 
-const NO_SCREEN: SessionScreen = SessionScreen::Bridge(Screen::None);
+const NO_SCREEN: SessionScreen = SessionScreen::NoWorldScreen;
 
 #[derive(Default)]
 pub(crate) struct LoadingTimes {
@@ -87,32 +95,39 @@ pub(crate) struct SessionState<'w, 's> {
     titles: Query<'w, 's, (), With<TitleScreen>>,
     level_loading: Query<'w, 's, (), With<LevelLoadingScreen>>,
     disconnected: Query<'w, 's, (), With<DisconnectedScreen>>,
+    messages: Query<'w, 's, &'static MessageScreen>,
+    list_screens: Query<'w, 's, (), Or<(With<SelectWorldScreen>, With<CreateWorldScreen>)>>,
+    other_screens: Query<'w, 's, (), Or<(With<DeleteWorldScreen>, With<WorldListErrorScreen>)>>,
     time: Res<'w, Time<Real>>,
 }
 
-fn shown_screen(session: &SessionState, screen: Screen) -> SessionScreen {
+fn shown_screen(session: &SessionState) -> SessionScreen {
     if !session.level_loading.is_empty() {
         SessionScreen::LevelLoading
     } else if !session.disconnected.is_empty() {
         SessionScreen::Disconnected
+    } else if let Ok(MessageScreen(message)) = session.messages.single() {
+        SessionScreen::Message(*message)
+    } else if !session.list_screens.is_empty() {
+        SessionScreen::WorldList
+    } else if !session.other_screens.is_empty() {
+        SessionScreen::OtherWorldScreen
     } else {
-        SessionScreen::Bridge(screen)
+        NO_SCREEN
     }
 }
 
 pub(crate) fn follow_session(
-    mut screen: ResMut<Screen>,
     mut session: SessionState,
     mut reason: ResMut<DisconnectReason>,
     cursor: Option<Single<&mut CursorOptions, With<PrimaryWindow>>>,
     mut loading: Local<LoadingTimes>,
     mut commands: Commands,
 ) {
-    let shown = shown_screen(&session, *screen);
+    let shown = shown_screen(&session);
     if !matches!(
         shown,
-        SessionScreen::Disconnected
-            | SessionScreen::Bridge(Screen::Message(ScreenMessage::SavingWorld))
+        SessionScreen::Disconnected | SessionScreen::Message(ScreenMessage::SavingWorld)
     ) {
         reason.0 = None;
     }
@@ -138,19 +153,22 @@ pub(crate) fn follow_session(
             grab(&mut cursor, false);
         }
     }
+    if next == shown {
+        return;
+    }
     match next {
-        SessionScreen::Bridge(next) => {
-            screen.set_if_neq(next);
+        SessionScreen::Message(message) => {
+            spawn_message_screen(commands.reborrow(), message);
         }
-        _ if next == shown => {}
         SessionScreen::LevelLoading => {
-            screen.set_if_neq(Screen::None);
             commands.spawn(LevelLoadingScreen);
         }
         SessionScreen::Disconnected => {
-            screen.set_if_neq(Screen::None);
             commands.spawn(DisconnectedScreen);
         }
+        SessionScreen::NoWorldScreen
+        | SessionScreen::WorldList
+        | SessionScreen::OtherWorldScreen => {}
     }
 }
 
@@ -171,7 +189,7 @@ fn ended_screen(
             reason.0 = Some(Reason::Connection(ended.reason.clone()));
         }
         next = Some(if session.local.is_some() {
-            SessionScreen::Bridge(Screen::Message(ScreenMessage::SavingWorld))
+            SessionScreen::Message(ScreenMessage::SavingWorld)
         } else {
             after_session(reason)
         });
@@ -214,15 +232,13 @@ fn entry_screen(
 ) -> Option<SessionScreen> {
     let local = session.local.as_deref();
     match shown {
-        SessionScreen::Bridge(Screen::SelectWorld | Screen::CreateWorld(_)) => {
+        SessionScreen::WorldList => entered_screen(session, loading),
+        SessionScreen::NoWorldScreen if !session.titles.is_empty() => {
             entered_screen(session, loading)
         }
-        SessionScreen::Bridge(Screen::None) if !session.titles.is_empty() => {
-            entered_screen(session, loading)
-        }
-        SessionScreen::Bridge(Screen::Message(
+        SessionScreen::Message(
             ScreenMessage::ReadingWorldData | ScreenMessage::PreparingWorldCreation,
-        )) => local
+        ) => local
             .is_some_and(|local| local.phase == LocalServerPhase::Running)
             .then_some(SessionScreen::LevelLoading),
         SessionScreen::LevelLoading => level_loading_closes(session, loading).then_some(NO_SCREEN),
@@ -233,10 +249,10 @@ fn entry_screen(
 fn entered_screen(session: &SessionState, loading: &mut LoadingTimes) -> Option<SessionScreen> {
     match session.local.as_deref() {
         Some(local) if local.phase != LocalServerPhase::Stopping => {
-            Some(SessionScreen::Bridge(Screen::Message(match local.origin {
+            Some(SessionScreen::Message(match local.origin {
                 LocalWorldOrigin::Opened => ScreenMessage::ReadingWorldData,
                 LocalWorldOrigin::Created => ScreenMessage::PreparingWorldCreation,
-            })))
+            }))
         }
         None if !session.joined.is_empty() => {
             loading.joined_at = Some(session.time.elapsed());
@@ -268,7 +284,6 @@ fn level_loading_closes(session: &SessionState, loading: &mut LoadingTimes) -> b
 
 pub(crate) fn show_failed_start(
     mut failures: MessageReader<WorldStoreFailed>,
-    mut screen: ResMut<Screen>,
     mut reason: ResMut<DisconnectReason>,
     mut commands: Commands,
 ) {
@@ -278,7 +293,6 @@ pub(crate) fn show_failed_start(
     });
     if let Some(error) = failed {
         reason.0 = Some(Reason::WorldStore(error));
-        screen.set_if_neq(Screen::None);
         commands.spawn(DisconnectedScreen);
     }
 }
@@ -318,7 +332,7 @@ mod tests {
         use crate::disconnected_screen::{self, disconnected_screen};
         use crate::level_loading_screen::level_loading_screen;
         use crate::menu_test_app::{
-            Stacked, advance, caption, click, game_app, grab_mode, screen, stacked, tap_escape,
+            Stacked, advance, caption, click, game_app, grab_mode, stacked, tap_escape, top,
         };
         use crate::message_screen;
         use mcrs_minecraft_font::Span;
@@ -374,8 +388,8 @@ mod tests {
                 origin: LocalWorldOrigin::Created,
             });
             app.update();
-            let preparing = Screen::Message(ScreenMessage::PreparingWorldCreation);
-            assert_eq!(screen(&app), preparing);
+            let preparing = Stacked::Message(ScreenMessage::PreparingWorldCreation);
+            assert_eq!(top(&app), preparing);
             app.world_mut()
                 .resource_mut::<LocalServer>()
                 .map_unchanged(|resource| &mut resource.phase)
@@ -395,7 +409,7 @@ mod tests {
             assert_eq!(grab_mode(&mut app), CursorGrabMode::Locked);
 
             end(&mut app, session, ConnectionEnd::Left);
-            assert_eq!(screen(&app), Screen::Message(ScreenMessage::SavingWorld));
+            assert_eq!(top(&app), Stacked::Message(ScreenMessage::SavingWorld));
             assert_eq!(grab_mode(&mut app), CursorGrabMode::None);
             app.world_mut().remove_resource::<LocalServer>();
             app.world_mut().write_message(LocalServerStopped(Ok(())));
@@ -461,7 +475,6 @@ mod tests {
         #[test]
         fn a_local_server_that_stops_during_play_leaves_the_end_of_the_connection_to_decide() {
             let mut app = game_app();
-            app.insert_resource(Screen::None);
             let session = join(&mut app);
             app.world_mut()
                 .write_message(LocalServerStopped(Err(LocalServerError::Panicked)));
@@ -483,7 +496,6 @@ mod tests {
         #[test]
         fn leaving_a_remote_world_closes_its_screens_and_shows_the_title() {
             let mut app = game_app();
-            app.insert_resource(Screen::None);
             let session = join(&mut app);
             app.update();
             tap_escape(&mut app);

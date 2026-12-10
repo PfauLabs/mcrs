@@ -1,7 +1,7 @@
 use std::hash::{BuildHasher, Hasher, RandomState};
 use std::time::Duration;
 
-use bevy::prelude::Resource;
+use bevy::prelude::{Commands, Component, Resource, children};
 use mcrs_minecraft_client_widget::{
     CycleButton, GuiInput, Overflow, Tab, TabBar, TooltipDelay, Widget, WidgetEvent, WidgetId,
     WidgetKind, WidgetValue, Widgets,
@@ -17,7 +17,37 @@ use mcrs_minecraft_save::{NewWorld, NewWorldMode};
 use mcrs_minecraft_font::{ClientLanguage, Font, Span};
 use mcrs_minecraft_gui_menu::option_caption;
 use mcrs_minecraft_gui_menu::{Menu, MenuSeparators, WidgetHint, WidgetTooltip};
+use mcrs_minecraft_gui_menu_draw::MenuLayer;
+use mcrs_minecraft_gui_screen::EscapeRule;
+use mcrs_minecraft_gui_screen::ScreenEntry;
+use mcrs_minecraft_gui_screen::ScreenReplace;
+
+use crate::message_screen::{MessageLayer, PreparesWorldCreation};
 use mcrs_minecraft_gui_scene::WHITE;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum CreateWorldParent {
+    SelectWorld,
+    Title,
+}
+
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
+#[require(ScreenEntry, EscapeRule = EscapeRule::Refuse, MenuLayer, PreparesWorldCreation)]
+pub(crate) struct CreateWorldScreen {
+    pub(crate) parent: CreateWorldParent,
+}
+
+pub(crate) fn spawn_create_world_screen(mut commands: Commands, parent: CreateWorldParent) {
+    let replace = match parent {
+        CreateWorldParent::SelectWorld => ScreenReplace::None,
+        CreateWorldParent::Title => ScreenReplace::All,
+    };
+    commands.spawn((
+        CreateWorldScreen { parent },
+        ScreenEntry { replace },
+        children![MessageLayer],
+    ));
+}
 
 pub(crate) const TABS: WidgetId = WidgetId(0);
 pub(crate) const NAME_LABEL: WidgetId = WidgetId(1);

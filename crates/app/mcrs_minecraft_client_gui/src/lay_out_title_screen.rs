@@ -8,8 +8,9 @@ use mcrs_minecraft_gui_scene::GuiSize;
 use mcrs_minecraft_gui_scene::gui_clock;
 use mcrs_minecraft_gui_screen::TopScreen;
 
-use crate::project_menu::SingleplayerActive;
-use crate::title_screen::{self, TitleScreen, accessibility_tooltip, title_screen};
+use crate::title_screen::{
+    self, SingleplayerEntry, TitleScreen, accessibility_tooltip, title_screen,
+};
 use mcrs_minecraft_gui_menu::Menu;
 use mcrs_minecraft_gui_menu::widgets_of;
 
@@ -18,7 +19,7 @@ pub(crate) fn lay_out_title_screen(
     screens: Query<(Entity, &TitleScreen, Option<&Menu>, Option<Ref<TopScreen>>)>,
     (size, pointer, time): (Res<GuiSize>, Res<GuiPointer>, Res<Time<Real>>),
     language: Res<ClientLanguage>,
-    singleplayer: Res<SingleplayerActive>,
+    singleplayer: Option<Res<SingleplayerEntry>>,
     mut commands: Commands,
     mut events: Local<Vec<WidgetEvent>>,
 ) {
@@ -35,7 +36,7 @@ pub(crate) fn lay_out_title_screen(
         let mut widgets = title_screen(extent, &language);
         for widget in &mut widgets {
             if widget.id() == title_screen::SINGLEPLAYER {
-                widget.active = singleplayer.0;
+                widget.active = singleplayer.is_some();
             }
         }
         let Some(widgets) = widgets_of(extent, input, widgets) else {

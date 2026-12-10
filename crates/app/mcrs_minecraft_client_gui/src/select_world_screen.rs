@@ -1,4 +1,5 @@
-use mcrs_minecraft_client_local_world::WorldList;
+use bevy::prelude::{Commands, Component};
+use mcrs_minecraft_client_local_world::{ReadWorldList, WorldList};
 use mcrs_minecraft_client_widget::{
     Overflow, SelectionList, Widget, WidgetId, WidgetKind, WidgetValue, Widgets,
 };
@@ -11,6 +12,10 @@ use mcrs_minecraft_save::WorldSummary;
 
 use mcrs_minecraft_font::{ClientLanguage, Font, Span};
 use mcrs_minecraft_gui_menu::WidgetHint;
+use mcrs_minecraft_gui_menu_draw::MenuLayer;
+use mcrs_minecraft_gui_screen::EscapeRule;
+use mcrs_minecraft_gui_screen::ScreenEntry;
+use mcrs_minecraft_gui_screen::ScreenReplace;
 
 pub(crate) const TITLE: WidgetId = WidgetId(0);
 pub(crate) const SEARCH: WidgetId = WidgetId(1);
@@ -41,6 +46,19 @@ const ACROSS: LayoutCell = LayoutCell {
     },
     alignment: Alignment { x: 0.5, y: 0.0 },
 };
+
+#[derive(Component, Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[require(
+    ScreenEntry = ScreenEntry { replace: ScreenReplace::All },
+    EscapeRule = EscapeRule::Refuse,
+    MenuLayer
+)]
+pub(crate) struct SelectWorldScreen;
+
+pub(crate) fn open_world_list(mut commands: Commands) {
+    commands.write_message(ReadWorldList);
+    commands.spawn(SelectWorldScreen);
+}
 
 pub(crate) fn select_world_screen(
     screen: GuiExtent,

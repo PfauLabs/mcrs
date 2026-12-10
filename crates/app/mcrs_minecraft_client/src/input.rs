@@ -12,7 +12,6 @@ use mcrs_minecraft_client_camera::CursorFocus;
 use mcrs_minecraft_client_gui::item_key_codes;
 use mcrs_minecraft_client_gui::menu_screens_plugin::MenuScreensPlugin;
 use mcrs_minecraft_client_gui::wheel_notches;
-use mcrs_minecraft_client_local_world::Screen;
 use mcrs_minecraft_client_options::ClientOptions;
 use mcrs_minecraft_client_player::{LocalPlayerTick, MovementInput};
 use mcrs_minecraft_client_session::Player;
@@ -241,16 +240,12 @@ fn release_cursor_on_escape(
 
 #[derive(SystemParam)]
 pub(crate) struct OpenScreens<'w> {
-    screen: Option<Res<'w, Screen>>,
     stack: Option<Res<'w, ScreenStack>>,
 }
 
 impl OpenScreens<'_> {
     fn none(&self) -> bool {
-        self.screen
-            .as_deref()
-            .is_none_or(|screen| *screen == Screen::None)
-            && self.stack.as_deref().is_none_or(ScreenStack::is_empty)
+        self.stack.as_deref().is_none_or(ScreenStack::is_empty)
     }
 }
 
@@ -304,6 +299,8 @@ pub(crate) fn apply_mouse_look(
 
 #[cfg(test)]
 mod tests {
+    use mcrs_minecraft_gui_screen::{GuiScreenPlugin, ScreenEntry};
+
     use super::*;
 
     #[test]
@@ -361,7 +358,8 @@ mod tests {
     #[test]
     fn the_cursor_focus_is_on_the_world_while_the_cursor_is_grabbed_without_a_screen() {
         let mut app = App::new();
-        app.init_resource::<CursorFocus>()
+        app.add_plugins((bevy::input::InputPlugin, GuiScreenPlugin))
+            .init_resource::<CursorFocus>()
             .add_systems(Update, track_cursor_focus);
         let window = app
             .world_mut()
@@ -376,10 +374,10 @@ mod tests {
         let focus = |app: &App| *app.world().resource::<CursorFocus>();
         app.update();
         assert_eq!(focus(&app), CursorFocus::World);
-        app.insert_resource(Screen::SelectWorld);
+        let screen = app.world_mut().spawn(ScreenEntry::default()).id();
         app.update();
         assert_eq!(focus(&app), CursorFocus::Interface, "a screen is open");
-        app.insert_resource(Screen::None);
+        app.world_mut().despawn(screen);
         app.update();
         assert_eq!(focus(&app), CursorFocus::World);
         app.world_mut()

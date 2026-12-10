@@ -1,18 +1,16 @@
 use bevy::prelude::*;
-use mcrs_minecraft_client_local_world::{ReadWorldList, Screen};
 use mcrs_minecraft_client_widget::WidgetEvent;
 
 use crate::accessibility_settings_screen::AccessibilitySettingsScreen;
 use crate::options_screen::OptionsScreen;
-use crate::title_screen::{self, TitleScreen};
+use crate::title_screen::{self, SingleplayerEntry, TitleScreen};
 use mcrs_minecraft_gui_menu::MenuEvent;
 use mcrs_minecraft_gui_menu::MenuEventKind;
 
 pub(crate) fn follow_title_screen(
     mut events: MessageReader<MenuEvent>,
     titles: Query<(), With<TitleScreen>>,
-    mut screen: ResMut<Screen>,
-    mut reads: MessageWriter<ReadWorldList>,
+    singleplayer: Option<Res<SingleplayerEntry>>,
     mut exit: MessageWriter<AppExit>,
     mut commands: Commands,
 ) {
@@ -34,8 +32,9 @@ pub(crate) fn follow_title_screen(
                 exit.write(AppExit::Success);
             }
             title_screen::SINGLEPLAYER => {
-                reads.write(ReadWorldList);
-                screen.set_if_neq(Screen::SelectWorld);
+                if let Some(entry) = &singleplayer {
+                    (entry.0)(commands.reborrow());
+                }
             }
             _ => {}
         }

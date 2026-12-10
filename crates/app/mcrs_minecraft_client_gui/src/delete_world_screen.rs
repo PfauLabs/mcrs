@@ -1,3 +1,6 @@
+use bevy::ecs::system::SystemParamItem;
+use bevy::prelude::{Component, Res};
+use mcrs_minecraft_client_local_world::WorldList;
 use mcrs_minecraft_client_widget::{Overflow, Widget, WidgetId, WidgetKind};
 use mcrs_minecraft_gui_geometry::{Alignment, BUTTON_HEIGHT, BUTTON_WIDTH, GuiExtent, GuiRect};
 use mcrs_minecraft_gui_layout::{
@@ -5,7 +8,11 @@ use mcrs_minecraft_gui_layout::{
 };
 
 use mcrs_minecraft_font::{ClientLanguage, Font, Span, Wrap, wrap};
+use mcrs_minecraft_gui_menu::WidgetScreen;
+use mcrs_minecraft_gui_menu_draw::MenuLayer;
 use mcrs_minecraft_gui_scene::WHITE;
+use mcrs_minecraft_gui_screen::EscapeRule;
+use mcrs_minecraft_gui_screen::ScreenEntry;
 
 const TITLE: WidgetId = WidgetId(0);
 const MESSAGE: WidgetId = WidgetId(1);
@@ -17,6 +24,34 @@ const BUTTON_GAP: i32 = 4;
 const BUTTON_PADDING_TOP: i32 = 16;
 const MESSAGE_MARGIN: i32 = 50;
 const MESSAGE_ROWS: usize = 15;
+
+#[derive(Component, Debug, Clone, PartialEq, Eq)]
+#[require(ScreenEntry, EscapeRule = EscapeRule::Refuse, MenuLayer)]
+pub(crate) struct DeleteWorldScreen {
+    pub(crate) folder_id: String,
+}
+
+impl WidgetScreen for DeleteWorldScreen {
+    type Source = Res<'static, WorldList>;
+
+    fn build_widgets(
+        &self,
+        extent: GuiExtent,
+        language: &ClientLanguage,
+        font: &Font,
+        source: &SystemParamItem<'_, '_, Self::Source>,
+    ) -> Option<impl IntoIterator<Item = Widget>> {
+        let worlds = match &**source {
+            WorldList::Ready(worlds) => worlds.as_slice(),
+            WorldList::Reading | WorldList::Unavailable(_) => &[],
+        };
+        let name = worlds
+            .iter()
+            .find(|world| world.folder_id == self.folder_id)
+            .map_or(self.folder_id.as_str(), |world| world.name());
+        delete_world_screen(extent, language, font, name)
+    }
+}
 
 pub(crate) fn delete_world_screen(
     screen: GuiExtent,

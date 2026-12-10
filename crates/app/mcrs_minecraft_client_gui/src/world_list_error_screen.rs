@@ -1,9 +1,20 @@
+use bevy::ecs::system::SystemParamItem;
+use bevy::prelude::Component;
 use mcrs_minecraft_client_widget::{Overflow, Widget, WidgetId, WidgetKind};
 use mcrs_minecraft_gui_geometry::{BUTTON_HEIGHT, GuiExtent, GuiRect, LINE_HEIGHT};
 use mcrs_minecraft_gui_layout::text_lines_extent;
 
 use mcrs_minecraft_font::{ClientLanguage, Font, Span, Wrap, wrap};
+use mcrs_minecraft_gui_menu::WidgetScreen;
+use mcrs_minecraft_gui_menu_draw::MenuLayer;
 use mcrs_minecraft_gui_scene::WHITE;
+use mcrs_minecraft_gui_screen::Backdrop;
+use mcrs_minecraft_gui_screen::EscapeRule;
+use mcrs_minecraft_gui_screen::ScreenEntry;
+use mcrs_minecraft_gui_screen::ScreenReplace;
+
+const GRADIENT_TOP: u32 = 0xFF40_2020;
+const GRADIENT_BOTTOM: u32 = 0xFF50_1010;
 
 const TITLE: WidgetId = WidgetId(0);
 const REASON: WidgetId = WidgetId(1);
@@ -14,6 +25,29 @@ const REASON_Y: i32 = 110;
 const REASON_MARGIN: i32 = 50;
 const BUTTON_Y: i32 = 140;
 const BUTTON_WIDTH: i32 = 200;
+
+#[derive(Component, Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[require(
+    ScreenEntry = ScreenEntry { replace: ScreenReplace::All },
+    EscapeRule = EscapeRule::Refuse,
+    Backdrop = Backdrop::Gradient { top: GRADIENT_TOP, bottom: GRADIENT_BOTTOM },
+    MenuLayer
+)]
+pub(crate) struct WorldListErrorScreen;
+
+impl WidgetScreen for WorldListErrorScreen {
+    type Source = ();
+
+    fn build_widgets(
+        &self,
+        extent: GuiExtent,
+        language: &ClientLanguage,
+        font: &Font,
+        _source: &SystemParamItem<'_, '_, Self::Source>,
+    ) -> Option<impl IntoIterator<Item = Widget>> {
+        Some(world_list_error_screen(extent, language, font))
+    }
+}
 
 pub(crate) fn world_list_error_screen(
     screen: GuiExtent,

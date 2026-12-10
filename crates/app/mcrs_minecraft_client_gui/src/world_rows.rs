@@ -5,7 +5,9 @@ use mcrs_minecraft_client_local_world::WorldList;
 use mcrs_minecraft_client_widget::{Widget, WidgetKind, Widgets};
 use mcrs_minecraft_save::WorldSummary;
 
-use crate::select_world_screen::{DELETE, LIST, PLAY, search_query, shown_worlds};
+use crate::select_world_screen::{
+    DELETE, LIST, PLAY, SelectWorldScreen, search_query, shown_worlds,
+};
 use crate::world_entry::{DOTS_FRAME_MS, LocalOffset, loading_entry, world_entry};
 use mcrs_minecraft_font::{ClientLanguage, Font};
 use mcrs_minecraft_gui_menu::{Menu, RowContent};
@@ -33,7 +35,7 @@ pub(crate) struct ShownRows {
 )]
 #[cfg_attr(mcrs_lint, mcrs::alloc_sites(26))]
 pub(crate) fn project_world_rows(
-    mut menu: Single<&mut Menu, With<TopScreen>>,
+    mut menu: Single<&mut Menu, (With<SelectWorldScreen>, With<TopScreen>)>,
     worlds: Res<WorldList>,
     language: Res<ClientLanguage>,
     font: Res<Font>,

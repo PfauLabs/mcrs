@@ -7,7 +7,7 @@ use bevy::input::{ButtonState, InputPlugin};
 use bevy::prelude::*;
 use bevy::time::Real;
 use bevy::window::{CursorGrabMode, CursorOptions, PrimaryWindow};
-use mcrs_minecraft_client_local_world::{ReadWorldList, Screen, WorldList};
+use mcrs_minecraft_client_local_world::{ReadWorldList, WorldList};
 use mcrs_minecraft_client_options::ClientOptions;
 use mcrs_minecraft_client_session::Player;
 use mcrs_minecraft_client_widget::WidgetId;
@@ -19,19 +19,23 @@ use time::UtcOffset;
 
 use crate::accessibility_settings_screen::AccessibilitySettingsScreen;
 use crate::controls_screen::ControlsScreen;
+use crate::create_world_screen::{CreateWorldParent, CreateWorldScreen};
 use crate::creative_screen_plugin::CreativeScreenPlugin;
 use crate::death_screen::DeathScreen;
+use crate::delete_world_screen::DeleteWorldScreen;
 use crate::disconnected_screen::DisconnectedScreen;
 use crate::inventory_clicks::InventoryClicksPlugin;
 use crate::level_loading_screen::LevelLoadingScreen;
 use crate::menu_screens_plugin::MenuScreensPlugin;
+use crate::message_screen::{MessageScreen, ScreenMessage};
 use crate::mouse_settings_screen::MouseSettingsScreen;
 use crate::options_screen::OptionsScreen;
 use crate::pause_overlay::PauseOverlay;
 use crate::pause_screen::PauseScreen;
-use crate::screen_bridge::ScreenBridge;
+use crate::select_world_screen::SelectWorldScreen;
 use crate::title_screen::TitleScreen;
 use crate::video_settings_screen::VideoSettingsScreen;
+use crate::world_list_error_screen::WorldListErrorScreen;
 use mcrs_minecraft_font::ClientLanguage;
 use mcrs_minecraft_gui_atlas::GuiAtlasParts;
 use mcrs_minecraft_gui_atlas::StitchRequests;
@@ -94,7 +98,6 @@ pub(crate) fn game_app() -> App {
     .insert_resource(GuiPointer::default())
     .insert_resource(ClientLanguage::load(ResourceSet::corpus().files()).unwrap())
     .init_resource::<ClientOptions>()
-    .init_resource::<Screen>()
     .init_resource::<Time<Real>>();
     insert_gui_assets(app.world_mut());
     app.world_mut().spawn((Window::default(), PrimaryWindow));
@@ -148,13 +151,17 @@ pub(crate) fn click(app: &mut App, x: i32, y: i32) {
     }
 }
 
-pub(crate) fn screen(app: &App) -> Screen {
-    *app.world().resource::<Screen>()
+pub(crate) fn top(app: &App) -> Stacked {
+    stacked(app).last().copied().unwrap_or(Stacked::Other)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Stacked {
-    Bridge(Screen),
+    SelectWorld,
+    DeleteWorld,
+    CreateWorld(CreateWorldParent),
+    WorldListError,
+    Message(ScreenMessage),
     Title,
     LevelLoading,
     Disconnected,
@@ -173,8 +180,16 @@ pub(crate) fn stacked(app: &App) -> Vec<Stacked> {
     let world = app.world();
     let screen = |entity: Entity| {
         let entity = world.entity(entity);
-        if entity.contains::<ScreenBridge>() {
-            Stacked::Bridge(*world.resource::<Screen>())
+        if entity.contains::<SelectWorldScreen>() {
+            Stacked::SelectWorld
+        } else if entity.contains::<DeleteWorldScreen>() {
+            Stacked::DeleteWorld
+        } else if let Some(screen) = entity.get::<CreateWorldScreen>() {
+            Stacked::CreateWorld(screen.parent)
+        } else if entity.contains::<WorldListErrorScreen>() {
+            Stacked::WorldListError
+        } else if let Some(MessageScreen(message)) = entity.get::<MessageScreen>() {
+            Stacked::Message(*message)
         } else if entity.contains::<TitleScreen>() {
             Stacked::Title
         } else if entity.contains::<LevelLoadingScreen>() {

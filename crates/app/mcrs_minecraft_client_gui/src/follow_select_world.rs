@@ -1,139 +1,101 @@
-use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
 use bevy::time::Real;
-use mcrs_minecraft_client_local_world::{
-    CreateWorldParent, DeleteWorld, PlayWorld, ReadWorldList, Screen, ScreenMessage, WorldList,
-};
-use mcrs_minecraft_client_widget::{WidgetEvent, Widgets};
+use mcrs_minecraft_client_local_world::{PlayWorld, WorldList};
+use mcrs_minecraft_client_widget::WidgetEvent;
+use mcrs_minecraft_gui_menu::{Menu, MenuEvent, MenuEventKind};
 
-use crate::create_world_screen::NewWorldForm;
-use crate::delete_world_screen;
-use crate::next_screen::next_screen;
-use crate::screen_bridge::ScreenBridge;
-use crate::select_world_screen::{self, selected_row, selected_world, world_at};
+use crate::create_world_screen::{CreateWorldParent, NewWorldForm, spawn_create_world_screen};
+use crate::delete_world_screen::DeleteWorldScreen;
+use crate::message_screen::{ScreenMessage, spawn_message_screen};
+use crate::select_world_screen::{self, SelectWorldScreen, selected_world, world_at};
 use crate::show_title_screen::spawn_title_screen;
 use crate::title_screen::{self, TitleScreen};
-use mcrs_minecraft_gui_menu::Menu;
-use mcrs_minecraft_gui_menu::MenuEvent;
-use mcrs_minecraft_gui_menu::MenuEventKind;
-#[derive(Resource, Default, PartialEq)]
-pub(crate) struct DeleteTarget(pub(crate) Option<String>);
 
-#[derive(SystemParam)]
-pub(crate) struct TitleActions<'w> {
-    worlds: Res<'w, WorldList>,
-    delete_target: ResMut<'w, DeleteTarget>,
-    form: ResMut<'w, NewWorldForm>,
-    time: Res<'w, Time<Real>>,
-    reads: MessageWriter<'w, ReadWorldList>,
-    plays: MessageWriter<'w, PlayWorld>,
-    deletes: MessageWriter<'w, DeleteWorld>,
+enum SelectAction {
+    Play(usize),
+    PlaySelected,
+    Delete,
+    Create,
+    Back,
 }
 
-impl TitleActions<'_> {
-    fn play(&mut self, widgets: &Widgets, row: Option<usize>, screen: &mut Screen) {
-        if let Some(world) = row.and_then(|row| world_at(widgets, &self.worlds, row))
-            && !world.is_disabled()
-        {
-            self.plays.write(PlayWorld {
-                folder_id: world.folder_id.clone(),
-            });
-            *screen = Screen::Message(ScreenMessage::ReadingWorldData);
-        }
-    }
-
-    fn read_list(&mut self) {
-        self.reads.write(ReadWorldList);
-    }
-
-    fn mark_selected(&mut self, widgets: &Widgets) {
-        self.delete_target.set_if_neq(DeleteTarget(
-            selected_world(widgets, &self.worlds).map(|world| world.folder_id.clone()),
-        ));
-    }
-
-    fn open_form(&mut self) {
-        self.form
-            .set_if_neq(NewWorldForm::opened(self.time.elapsed()));
-    }
-
-    fn delete_marked(&mut self) {
-        if let Some(folder_id) = self.delete_target.0.take() {
-            self.deletes.write(DeleteWorld { folder_id });
-        }
+fn action(kind: MenuEventKind) -> Option<SelectAction> {
+    match kind {
+        MenuEventKind::Widget(WidgetEvent::Activated { widget, .. }) => match widget {
+            select_world_screen::PLAY => Some(SelectAction::PlaySelected),
+            select_world_screen::DELETE => Some(SelectAction::Delete),
+            select_world_screen::CREATE => Some(SelectAction::Create),
+            select_world_screen::BACK => Some(SelectAction::Back),
+            _ => None,
+        },
+        MenuEventKind::Widget(WidgetEvent::RowActivated {
+            widget: select_world_screen::LIST,
+            row,
+        }) => Some(SelectAction::Play(row)),
+        MenuEventKind::CloseRequested => Some(SelectAction::Back),
+        _ => None,
     }
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::alloc_in_tick,
-        reason = "allocates a world folder id only when the player plays or deletes a world"
-    )
-)]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(5))]
-pub(crate) fn follow_menu_events(
+pub(crate) fn follow_select_world(
     mut events: MessageReader<MenuEvent>,
-    mut screen: ResMut<Screen>,
-    bridge: Single<(Entity, &Menu), With<ScreenBridge>>,
+    screens: Query<&Menu, With<SelectWorldScreen>>,
+    worlds: Res<WorldList>,
+    time: Res<Time<Real>>,
+    mut form: ResMut<NewWorldForm>,
+    mut plays: MessageWriter<PlayWorld>,
     mut commands: Commands,
-    mut title: TitleActions,
 ) {
-    let shown = *screen;
-    let (bridge, menu) = bridge.into_inner();
+    let mut left = false;
     for event in events.read() {
-        if *screen != shown || event.screen != bridge {
+        if left {
             continue;
         }
-        if let MenuEventKind::Widget(WidgetEvent::Activated { widget, .. }) = event.kind {
-            match (shown, widget) {
-                (Screen::SelectWorld, select_world_screen::PLAY) => {
-                    title.play(&menu.widgets, selected_row(&menu.widgets), &mut screen);
-                }
-                (Screen::SelectWorld, select_world_screen::DELETE) => {
-                    title.mark_selected(&menu.widgets);
-                }
-                (Screen::SelectWorld, select_world_screen::CREATE) => {
-                    title.open_form();
-                }
-                (Screen::DeleteWorldConfirmation, delete_world_screen::DELETE) => {
-                    title.delete_marked();
-                }
-                (Screen::DeleteWorldConfirmation, delete_world_screen::CANCEL) => {
-                    title.read_list();
-                }
-                _ => {}
-            }
-        }
-        match (shown, event.kind) {
-            (
-                Screen::SelectWorld,
-                MenuEventKind::Widget(WidgetEvent::RowActivated {
-                    widget: select_world_screen::LIST,
-                    row,
-                }),
-            ) => {
-                title.play(&menu.widgets, Some(row), &mut screen);
-            }
-            (Screen::DeleteWorldConfirmation, MenuEventKind::CloseRequested) => {
-                title.read_list();
-            }
-            (Screen::CreateWorld(CreateWorldParent::SelectWorld), kind)
-                if next_screen(shown, kind) == Some(Screen::SelectWorld) =>
-            {
-                title.read_list();
-            }
-            _ => {}
-        }
-        let Some(next) = next_screen(shown, event.kind) else {
+        let Ok(menu) = screens.get(event.screen) else {
             continue;
         };
-        screen.set_if_neq(next);
-        if next == Screen::None && shown == Screen::SelectWorld {
-            spawn_title_screen(
-                commands.reborrow(),
-                TitleScreen::focused(title_screen::SINGLEPLAYER),
-            );
+        let Some(action) = action(event.kind) else {
+            continue;
+        };
+        let row = match action {
+            SelectAction::Play(row) => Some(Some(row)),
+            SelectAction::PlaySelected => Some(select_world_screen::selected_row(&menu.widgets)),
+            SelectAction::Delete | SelectAction::Create | SelectAction::Back => None,
+        };
+        if let Some(row) = row {
+            if let Some(world) = row
+                .and_then(|row| world_at(&menu.widgets, &worlds, row))
+                .filter(|world| !world.is_disabled())
+            {
+                plays.write(PlayWorld {
+                    folder_id: world.folder_id.clone(),
+                });
+                spawn_message_screen(commands.reborrow(), ScreenMessage::ReadingWorldData);
+                left = true;
+            }
+            continue;
+        }
+        match action {
+            SelectAction::Play(_) | SelectAction::PlaySelected => {}
+            SelectAction::Delete => {
+                if let Some(world) = selected_world(&menu.widgets, &worlds) {
+                    commands.spawn(DeleteWorldScreen {
+                        folder_id: world.folder_id.clone(),
+                    });
+                }
+            }
+            SelectAction::Create => {
+                form.set_if_neq(NewWorldForm::opened(time.elapsed()));
+                spawn_create_world_screen(commands.reborrow(), CreateWorldParent::SelectWorld);
+            }
+            SelectAction::Back => {
+                commands.entity(event.screen).try_despawn();
+                spawn_title_screen(
+                    commands.reborrow(),
+                    TitleScreen::focused(title_screen::SINGLEPLAYER),
+                );
+                left = true;
+            }
         }
     }
 }
@@ -146,10 +108,12 @@ mod tests {
         use bevy::window::CursorGrabMode;
         use mcrs_minecraft_client_widget::{Widget, WidgetKind};
 
+        use mcrs_minecraft_client_local_world::{DeleteWorld, ReadWorldList};
+
         use super::super::*;
         use crate::menu_test_app::{
-            Stacked, advance, click, drained, grab_mode, press, screen, shown_menu, stacked,
-            tap_escape, title_app, type_text, world,
+            Stacked, advance, click, drained, grab_mode, press, shown_menu, stacked, tap_escape,
+            title_app, top, type_text, world,
         };
 
         #[test]
@@ -185,7 +149,7 @@ mod tests {
                     (vec![title, Stacked::AccessibilitySettings], None),
                     (vec![title], Some(title_screen::ACCESSIBILITY)),
                     (
-                        vec![Stacked::Bridge(Screen::SelectWorld)],
+                        vec![Stacked::SelectWorld],
                         Some(select_world_screen::SEARCH)
                     ),
                     (vec![title], Some(title_screen::SINGLEPLAYER)),
@@ -223,7 +187,7 @@ mod tests {
                 };
                 let active = |id| menu.widgets.get(id).unwrap().active;
                 (
-                    screen(app),
+                    top(app),
                     list.rows(),
                     list.selected(),
                     active(select_world_screen::PLAY),
@@ -231,7 +195,7 @@ mod tests {
                 )
             };
             let shown =
-                |rows, selected, play, delete| (Screen::SelectWorld, rows, selected, play, delete);
+                |rows, selected, play, delete| (Stacked::SelectWorld, rows, selected, play, delete);
             type Step = fn(&mut App);
             let steps: [(Step, _); 7] = [
                 (|_| {}, shown(3, None, false, false)),
@@ -268,18 +232,18 @@ mod tests {
             };
             select_alpha(&mut app);
             click(&mut app, 173, 222);
-            assert_eq!(screen(&app), Screen::DeleteWorldConfirmation);
+            assert_eq!(top(&app), Stacked::DeleteWorld);
             click(&mut app, 290, 145);
             assert_eq!(state(&app), shown(3, None, false, false));
             assert_eq!(drained::<ReadWorldList>(&mut app), [ReadWorldList]);
             select_alpha(&mut app);
             click(&mut app, 173, 222);
             tap_escape(&mut app);
-            assert_eq!(screen(&app), Screen::SelectWorld);
+            assert_eq!(top(&app), Stacked::SelectWorld);
             select_alpha(&mut app);
             click(&mut app, 173, 222);
             click(&mut app, 136, 145);
-            assert_eq!(screen(&app), Screen::SelectWorld);
+            assert_eq!(top(&app), Stacked::SelectWorld);
             assert_eq!(
                 drained::<DeleteWorld>(&mut app),
                 [DeleteWorld { folder_id: alpha() }]
@@ -287,11 +251,11 @@ mod tests {
 
             click(&mut app, 292, 198);
             assert_eq!(
-                screen(&app),
-                Screen::CreateWorld(CreateWorldParent::SelectWorld)
+                top(&app),
+                Stacked::CreateWorld(CreateWorldParent::SelectWorld)
             );
             tap_escape(&mut app);
-            assert_eq!(screen(&app), Screen::SelectWorld);
+            assert_eq!(top(&app), Stacked::SelectWorld);
             assert_eq!(drained::<ReadWorldList>(&mut app), [ReadWorldList]);
 
             tap_escape(&mut app);
@@ -301,7 +265,7 @@ mod tests {
             select_alpha(&mut app);
             let play = |app: &mut App| {
                 press(app, KeyCode::Enter, Key::Enter, None);
-                (screen(app), drained::<PlayWorld>(app))
+                (top(app), drained::<PlayWorld>(app))
             };
             let play_then_move_down = |app: &mut App| {
                 for (key_code, logical_key) in [
@@ -318,9 +282,9 @@ mod tests {
                     });
                 }
                 app.update();
-                (screen(app), drained::<PlayWorld>(app))
+                (top(app), drained::<PlayWorld>(app))
             };
-            let reading = Screen::Message(ScreenMessage::ReadingWorldData);
+            let reading = Stacked::Message(ScreenMessage::ReadingWorldData);
             assert_eq!(
                 [play_then_move_down(&mut app), play(&mut app)],
                 [
