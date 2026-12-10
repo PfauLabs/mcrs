@@ -22,32 +22,29 @@ fn corpus() -> &'static Blocks {
     &mcrs_minecraft_registry_fixtures::test_corpus().0
 }
 
-fn block_tags() -> &'static mcrs_minecraft_registries::Tags<Block> {
-    static TAGS: OnceLock<mcrs_minecraft_registries::Tags<Block>> = OnceLock::new();
-    TAGS.get_or_init(|| {
-        mcrs_minecraft_registry_fixtures::test_registries()
-            .tags::<Block>()
-            .expect("the loaded registries hold the block tags")
-    })
+fn block_tags() -> Option<&'static mcrs_minecraft_registries::Tags<Block>> {
+    static TAGS: OnceLock<Option<mcrs_minecraft_registries::Tags<Block>>> = OnceLock::new();
+    TAGS.get_or_init(|| mcrs_minecraft_registry_fixtures::test_registries().tags::<Block>())
+        .as_ref()
 }
 
-fn predicates() -> &'static HeightmapPredicates {
-    static TABLE: OnceLock<HeightmapPredicates> = OnceLock::new();
-    TABLE.get_or_init(|| heightmap_predicates(corpus(), block_tags()))
+fn predicates() -> Option<&'static HeightmapPredicates> {
+    static TABLE: OnceLock<Option<HeightmapPredicates>> = OnceLock::new();
+    TABLE
+        .get_or_init(|| Some(heightmap_predicates(corpus(), block_tags()?)))
+        .as_ref()
 }
 
-fn state_of(block: &str) -> VoxelId {
+fn state_of(block: &str) -> Option<VoxelId> {
     corpus()
         .block(block)
-        .unwrap_or_else(|| panic!("the corpus declares {block}"))
-        .default_state_id
-        .number()
-        .into()
+        .map(|block| block.default_state_id.number().into())
 }
 
+#[test]
 fn air_never_blocks_motion() {
     let blocks = corpus();
-    let table = predicates();
+    let table = predicates().unwrap();
     for state in blocks.states() {
         let id = VoxelId(state.number());
         if blocks.state(state).flags.contains(BlockStateFlags::IS_AIR) {
@@ -61,34 +58,35 @@ fn air_never_blocks_motion() {
     }
 }
 
+#[test]
 fn water_and_leaves_land_where_the_lattice_says() {
-    let table = predicates();
-    let water = table.get(state_of("minecraft:water"));
+    let table = predicates().unwrap();
+    let water = table.get(state_of("minecraft:water").unwrap());
     assert_eq!(
         water,
         HeightmapKinds::SURFACE | HeightmapKinds::MOTION | HeightmapKinds::NO_LEAVES
     );
 
-    let leaves = table.get(state_of("minecraft:oak_leaves"));
+    let leaves = table.get(state_of("minecraft:oak_leaves").unwrap());
     assert_eq!(
         leaves,
         HeightmapKinds::SURFACE | HeightmapKinds::SOLID | HeightmapKinds::MOTION
     );
 
     assert_eq!(
-        table.get(state_of("minecraft:stone")),
+        table.get(state_of("minecraft:stone").unwrap()),
         HeightmapKinds::all()
     );
     assert_eq!(
-        table.get(state_of("minecraft:glass")),
+        table.get(state_of("minecraft:glass").unwrap()),
         HeightmapKinds::all()
     );
     assert_eq!(
-        table.get(state_of("minecraft:air")),
+        table.get(state_of("minecraft:air").unwrap()),
         HeightmapKinds::empty()
     );
     assert_eq!(
-        table.get(state_of("minecraft:short_grass")),
+        table.get(state_of("minecraft:short_grass").unwrap()),
         HeightmapKinds::SURFACE
     );
 }
@@ -97,9 +95,9 @@ fn naive_heightmaps(
     sections: &[Option<(BlockPalette, BiomePalette)>],
     y_sections: &[i32],
     table: &HeightmapPredicates,
-) -> ColumnHeightmapSet {
-    let first = *y_sections.first().unwrap();
-    let last = *y_sections.last().unwrap();
+) -> Option<ColumnHeightmapSet> {
+    let first = *y_sections.first()?;
+    let last = *y_sections.last()?;
     let min_y = first * 16;
     let mut set = ColumnHeightmapSet::new(((last - first + 1) * 16) as u32, min_y);
     for kind in [
@@ -113,10 +111,10 @@ fn naive_heightmaps(
                 let mut found = min_y;
                 for y in (min_y..(last + 1) * 16).rev() {
                     let index = (y.div_euclid(16) - first) as usize;
-                    let Some((blocks, _)) = sections[index].as_ref() else {
+                    let Some((blocks, _)) = sections.get(index)?.as_ref() else {
                         continue;
                     };
-                    let id = blocks.0.get(x, y.rem_euclid(16) as usize, z).unwrap();
+                    let id = blocks.0.get(x, y.rem_euclid(16) as usize, z)?;
                     if table.get(id).contains(kind) {
                         found = y + 1;
                         break;
@@ -126,7 +124,7 @@ fn naive_heightmaps(
             }
         }
     }
-    set
+    Some(set)
 }
 
 fn assert_same(built: &ColumnHeightmapSet, expected: &ColumnHeightmapSet, what: &str) {
@@ -144,76 +142,79 @@ fn assert_same(built: &ColumnHeightmapSet, expected: &ColumnHeightmapSet, what: 
     }
 }
 
-fn sample_column() -> (Vec<Option<(BlockPalette, BiomePalette)>>, Vec<i32>) {
+fn sample_column() -> Option<(Vec<Option<(BlockPalette, BiomePalette)>>, Vec<i32>)> {
     let y_sections = vec![0, 1, 2, 3];
     let mut sections: Vec<Option<(BlockPalette, BiomePalette)>> =
         vec![Some((BlockPalette::default(), BiomePalette::default())); 4];
 
-    let stone = state_of("minecraft:stone");
-    let sand = state_of("minecraft:sand");
-    let water = state_of("minecraft:water");
-    let log = state_of("minecraft:oak_log");
-    let leaves = state_of("minecraft:oak_leaves");
-    let glass = state_of("minecraft:glass");
-    let grass = state_of("minecraft:short_grass");
+    let stone = state_of("minecraft:stone")?;
+    let sand = state_of("minecraft:sand")?;
+    let water = state_of("minecraft:water")?;
+    let log = state_of("minecraft:oak_log")?;
+    let leaves = state_of("minecraft:oak_leaves")?;
+    let glass = state_of("minecraft:glass")?;
+    let grass = state_of("minecraft:short_grass")?;
 
     let put = |sections: &mut Vec<Option<(BlockPalette, BiomePalette)>>,
                x: usize,
                y: i32,
                z: usize,
-               id: VoxelId| {
-        let (blocks, _) = sections[(y / 16) as usize].as_mut().unwrap();
+               id: VoxelId|
+     -> Option<()> {
+        let (blocks, _) = sections.get_mut((y / 16) as usize)?.as_mut()?;
         blocks.set_cell(x, (y % 16) as usize, z, id);
+        Some(())
     };
 
     for z in 0..16usize {
         for x in 0..16usize {
             for y in 0..20 {
-                put(&mut sections, x, y, z, stone);
+                put(&mut sections, x, y, z, stone)?;
             }
         }
     }
 
     for z in 0..16usize {
-        put(&mut sections, 0, 20, z, sand);
+        put(&mut sections, 0, 20, z, sand)?;
         for y in 21..40 {
-            put(&mut sections, 0, y, z, water);
+            put(&mut sections, 0, y, z, water)?;
         }
     }
     for z in 0..16usize {
         for y in 20..28 {
-            put(&mut sections, 1, y, z, log);
+            put(&mut sections, 1, y, z, log)?;
         }
         for y in 28..33 {
-            put(&mut sections, 1, y, z, leaves);
+            put(&mut sections, 1, y, z, leaves)?;
         }
     }
     for z in 0..16usize {
-        put(&mut sections, 2, 20, z, glass);
+        put(&mut sections, 2, 20, z, glass)?;
     }
     for z in 0..16usize {
-        put(&mut sections, 3, 20, z, grass);
+        put(&mut sections, 3, 20, z, grass)?;
     }
     for z in 0..16usize {
         for y in 0..20 {
-            put(&mut sections, 4, y, z, stone);
+            put(&mut sections, 4, y, z, stone)?;
         }
-        put(&mut sections, 4, 63, z, stone);
+        put(&mut sections, 4, 63, z, stone)?;
     }
     for z in 0..16usize {
         for y in 0..20 {
-            put(&mut sections, 5, y, z, VoxelId::default());
+            put(&mut sections, 5, y, z, VoxelId::default())?;
         }
     }
 
-    (sections, y_sections)
+    Some((sections, y_sections))
 }
 
+#[test]
 fn the_fused_pass_matches_the_naive_scan() {
-    let table = predicates();
-    let (sections, y_sections) = sample_column();
+    let table = predicates().unwrap();
+    let (sections, y_sections) = sample_column().unwrap();
     let built = build_column_heightmaps(&sections, &y_sections, table).expect("a built column");
-    let expected = naive_heightmaps(&sections, &y_sections, table);
+    let expected = naive_heightmaps(&sections, &y_sections, table).unwrap();
     assert_same(&built, &expected, "sample column");
 
     assert_eq!(built.surface.0.get(0, 0), 40);
@@ -234,8 +235,9 @@ fn the_fused_pass_matches_the_naive_scan() {
     assert_eq!(built.solid.0.get(5, 0), 0);
 }
 
+#[test]
 fn an_empty_column_reports_its_floor() {
-    let table = predicates();
+    let table = predicates().unwrap();
     let y_sections = vec![-4, -3];
     let sections: Vec<Option<(BlockPalette, BiomePalette)>> =
         vec![Some((BlockPalette::default(), BiomePalette::default())); 2];
@@ -247,19 +249,19 @@ fn an_empty_column_reports_its_floor() {
 fn spawn_column(
     sections: &[Option<(BlockPalette, BiomePalette)>],
     y_sections: &[i32],
-) -> (App, Entity, Vec<Entity>) {
+) -> Option<(App, Entity, Vec<Entity>)> {
     use mcrs_minecraft_engine_section::{ColumnIndex, ColumnSections, ColumnSlot, SectionIndex};
 
     let mut app = App::new();
     app.add_message::<BlockPlaced>();
-    app.insert_resource(BlockHeightmapPredicates(predicates().clone()));
+    app.insert_resource(BlockHeightmapPredicates(predicates()?.clone()));
     app.add_systems(
         bevy_app::Update,
         update_column_heightmaps.run_if(resource_exists::<BlockHeightmapPredicates>),
     );
 
-    let first = *y_sections.first().unwrap();
-    let height = ((*y_sections.last().unwrap() - first + 1) * 16) as u32;
+    let first = *y_sections.first()?;
+    let height = ((*y_sections.last()? - first + 1) * 16) as u32;
     let min_y = first * 16;
     let slot = |entity| ColumnSlot {
         entity,
@@ -311,30 +313,31 @@ fn spawn_column(
         .entity_mut(dim)
         .insert((index, section_index));
 
-    (app, column, section_entities)
+    Some((app, column, section_entities))
 }
 
 fn write_maps(app: &mut App, column: Entity, built: &ColumnHeightmapSet) {
     app.world_mut().entity_mut(column).insert(built.clone());
 }
 
-fn read_maps(app: &App, column: Entity) -> ColumnHeightmapSet {
+fn read_maps(app: &App, column: Entity) -> Option<ColumnHeightmapSet> {
     let entity = app.world().entity(column);
-    ColumnHeightmapSet {
-        surface: entity.get::<SurfaceHeightmap>().unwrap().clone(),
-        solid: entity.get::<SolidHeightmap>().unwrap().clone(),
-        motion: entity.get::<MotionHeightmap>().unwrap().clone(),
-        no_leaves: entity.get::<NoLeavesHeightmap>().unwrap().clone(),
-    }
+    Some(ColumnHeightmapSet {
+        surface: entity.get::<SurfaceHeightmap>().cloned()?,
+        solid: entity.get::<SolidHeightmap>().cloned()?,
+        motion: entity.get::<MotionHeightmap>().cloned()?,
+        no_leaves: entity.get::<NoLeavesHeightmap>().cloned()?,
+    })
 }
 
+#[test]
 fn a_series_of_edits_stays_bit_for_bit_equal_to_a_rebuild() {
     use mcrs_minecraft_engine_section::SectionIndex;
     use mcrs_minecraft_random_tick::BlockUpdateFlags;
 
-    let table = predicates();
-    let (mut sections, y_sections) = sample_column();
-    let (mut app, column, section_entities) = spawn_column(&sections, &y_sections);
+    let table = predicates().unwrap();
+    let (mut sections, y_sections) = sample_column().unwrap();
+    let (mut app, column, section_entities) = spawn_column(&sections, &y_sections).unwrap();
     write_maps(
         &mut app,
         column,
@@ -348,11 +351,11 @@ fn a_series_of_edits_stays_bit_for_bit_equal_to_a_rebuild() {
         (1, 32, 0, air),
         (1, 31, 0, air),
         (2, 20, 0, air),
-        (5, 41, 0, state_of("minecraft:stone")),
-        (3, 21, 0, state_of("minecraft:short_grass")),
+        (5, 41, 0, state_of("minecraft:stone").unwrap()),
+        (3, 21, 0, state_of("minecraft:short_grass").unwrap()),
         (4, 5, 0, air),
-        (0, 20, 0, state_of("minecraft:water")),
-        (4, 63, 0, state_of("minecraft:oak_leaves")),
+        (0, 20, 0, state_of("minecraft:water").unwrap()),
+        (4, 63, 0, state_of("minecraft:oak_leaves").unwrap()),
         (4, 63, 0, air),
     ];
 
@@ -384,7 +387,7 @@ fn a_series_of_edits_stays_bit_for_bit_equal_to_a_rebuild() {
 
         let rebuilt = build_column_heightmaps(&sections, &y_sections, table).unwrap();
         assert_same(
-            &read_maps(&app, column),
+            &read_maps(&app, column).unwrap(),
             &rebuilt,
             &format!("after ({x}, {y}, {z})"),
         );
@@ -462,6 +465,7 @@ fn priming_merges_partial_ranges_with_max() {
     );
 }
 
+#[test]
 fn heightmap_set_get_round_trip() {
     let mut h = ColumnHeights::new(384, -64);
     for z in 0..SectionPos::SIZE {
@@ -478,6 +482,7 @@ fn heightmap_set_get_round_trip() {
     }
 }
 
+#[test]
 fn heightmap_packs_entries_lowest_index_in_lowest_bits() {
     let mut h = ColumnHeights::new(384, 0);
     h.set(0, 0, 5);
@@ -491,28 +496,13 @@ fn heightmap_packs_entries_lowest_index_in_lowest_bits() {
     );
 }
 
-#[test]
-fn the_predicate_table_feeds_the_fused_pass_and_its_incremental_upkeep() {
-    air_never_blocks_motion();
-    water_and_leaves_land_where_the_lattice_says();
-    the_fused_pass_matches_the_naive_scan();
-    an_empty_column_reports_its_floor();
-    a_series_of_edits_stays_bit_for_bit_equal_to_a_rebuild();
-}
-
-#[test]
-fn heightmap_storage_packs_and_round_trips() {
-    heightmap_set_get_round_trip();
-    heightmap_packs_entries_lowest_index_in_lowest_bits();
-}
-
 mod exhaustive {
     use super::*;
 
     #[test]
     fn the_tag_predicates_are_the_same_for_every_state_of_a_block() {
         let blocks = corpus();
-        let table = predicates();
+        let table = predicates().unwrap();
         for block in blocks.blocks() {
             let solid = table.get(VoxelId(block.base_state_id.number())) & HeightmapKinds::SOLID;
             let dry = |state: BlockStateId| blocks.state(state).fluid.is_none();
