@@ -1115,9 +1115,10 @@ codec has one arm for each shape kind, and the compiler checks that `match`.
 | `AttributeModifiers`, `AttributeModifier`, `ModifierDisplay` | `item_tooltip`, `predicate`, `loot_table` | `item_equipment`, beside `SlotGroup` |
 | `TooltipDisplay` | `item_tooltip` | a private type of `item_tooltip` |
 | `CustomName`, `ItemName`, `Lore`, `Rarity`, the painting line | `item_tooltip` | no type: private functions over `ValueRef` in `item_tooltip` |
-| `ItemModel` | `item_icon` | a private type of `item_icon` |
-| `CustomModelData`, `Trim`, `BlockState`, `DyedColor`, `PotionContents`, `FireworkExplosion` | `item_model` | private types of `item_model` |
-| `AttackRange` | `client_gui` | a private type of `client_gui`, until a kernel of `reach.md` reads it |
+| `ItemModel` | `item_icon` | no type: a private function over `ValueRef` in `item_icon` |
+| `DyedColor`, `Trim`, `BlockState`, `FireworkExplosion` | `item_model` | no type: private functions over `ValueRef` in `item_model` |
+| `CustomModelData`, `PotionContents` | `item_model` | private views of `item_model` |
+| `AttackRange` | `gui_hud` | a private type of `gui_hud`, until a kernel of `reach.md` reads it |
 | `Tool` | `loot_condition` | a private type of `loot_condition`, until a block breaking kernel reads it |
 
 - A view with one reader is a private type of that reader. It needs no crate and no witness.
@@ -1806,7 +1807,7 @@ does not exist.
 | G4 | `Equippable`, with `EquippableSlot` and `SlotGroup` | `item_equipment`, a new crate | `inventory_menu`, `engine_inventory_click`, `player_holders`, `entity_view` | |
 | G5 | `Enchantments`, `StoredEnchantments` | `Enchantments` and `EnchantmentLevel` in `enchantment` | `vanilla_death`, `player_holders`, `loot_condition`, `loot_table`, `predicate`, `item_model` | `TypedWrite` for `Enchantments`, written by id. `Enchantments` loses `Component` and `EntityForm`. `EnchantmentId` ends and `Id<Enchantment>` replaces it. `StoredEnchantments` has no type, because no reader exists. `item_tooltip` reads the map through the cursor and needs no type of `enchantment`. |
 | G6 | `AttributeModifiers` with `AttributeModifier` and `ModifierDisplay`; then `CustomName`, `ItemName`, `Lore`, `Rarity`, `TooltipDisplay`, the painting line | the first three in `item_equipment`; `TooltipDisplay` a private type of `item_tooltip`; the others no type | `item_tooltip`, `predicate`, `loot_table` | G6a moves the attribute types. G6b moves the text and display types. `TextTape` becomes `pub`. `AttributeId(u16)` ends. `loot_table` writes `AttributeModifiers` through `TypedWrite`. The view holds no heap, and the allocation test of `predicate` still passes. |
-| G7 | `ItemModel`; `CustomModelData`, `Trim`, `BlockState`, `DyedColor`, `PotionContents`, `FireworkExplosion`; `AttackRange` | private types of `item_icon`, `item_model` and `client_gui` | the same three crates | `AttackRange` stays private to `client_gui` until a kernel of `reach.md` reads it. |
+| G7 | `ItemModel`; `CustomModelData`, `Trim`, `BlockState`, `DyedColor`, `PotionContents`, `FireworkExplosion`; `AttackRange` | `ItemModel`, `DyedColor`, `Trim`, `BlockState` and `FireworkExplosion`: no type. `CustomModelData` and `PotionContents`: private views of `item_model`. `AttackRange`: a private type of `gui_hud`. | `item_icon`, `item_model`, `gui_hud` | G7a moves the six types of `item_model`. G7b moves `ItemModel` into `item_icon` and `AttackRange` into `gui_hud`. `FireworkExplosion` stays in the nesting of `Fireworks`. The reader of `AttackRange` is the crosshair, and it stays private to `gui_hud` until a kernel of `reach.md` reads it. |
 | G8 | `MapDecorations`, `ContainerLoot`; `Tool` | `map_decorations` and `container_loot` read and write through the seed and the walk, as the other roots with `SavedNbt` do. `Tool` is a private type of `loot_condition`. | `loot_condition` | A type with no reader gets no Rust type. |
 
 - A view with one reader is a private type of that reader. A view with two or more readers lives
@@ -1825,6 +1826,12 @@ does not exist.
     decode errors, as STK-SHP-016 and the registry table of `item-stack.md` state.
   - The saved form of `hidden_components` drops a repeated element. A display with `type` `default`
     and a `value` is accepted, because `value` is not read for the other types (STK-SHP-016).
+- G7 changes tests by these rulings:
+  - A row of `item_stack` that expects a typed error variant for one of the eight types expects the
+    error of the shape path. The row must still fail.
+  - A test that holds an `Identifier` through `ItemModel` holds it through a type that stays in the sum.
+  - A row of the shape tables pins `BlockState`, `CustomModelData`, `FireworkExplosion` and the depth of a
+    hidden effect of `PotionContents` before the move, and keeps its result after it.
 
 ### The lines of `.deslop-please.allow` of the item chain
 
