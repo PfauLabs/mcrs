@@ -655,7 +655,7 @@ item below is `pub` after its step, and each has a reader in a production crate 
 |---|---|---|
 | `render_layout` | the records `AnimationFrame`, `Reconstruction`, `TextFrame`; the `_pad_` fields of each record that has them, because `render` makes these records with a struct literal or `..default()`, and both need each field visible; the size constants and `SECTION_BYTES`; `DrawArgRow::byte_len` | `render` in step 10; then `render_sprites`, `render_deferred`, `render_terrain`, `render` |
 | `render_frame` | `RenderPath::shader_def`, `descriptor` | each crate that makes a pipeline |
-| `render_deferred` | `color_attachment`, `loaded`, `nearest_sampler`; the fields, `new`, `fit`, `gbuffer_pass`, `gbuffer_layout` and `present_layout` of `DeferredFrame`; `TransparencyTargets` with its fields, `layout` and `gbuffer_layout`; `Hiz` with `levels`, `bind`, `bind_render` and `pyramid_layout`; `Lightmap`, `PyramidLevels`; `DeferredFrameSystems`, `LightmapSystems`, `RenderDeferredPlugin` | `render`, `render_terrain`, `entity_render` |
+| `render_deferred` | `color_attachment`, `loaded`, `nearest_sampler`; the fields, `new`, `fit`, `gbuffer_pass`, `gbuffer_layout` and `present_layout` of `DeferredFrame`; `TransparencyTargets` with its fields, `layout` and `gbuffer_layout`; `Hiz` with `levels`, `bind`, `bind_render`, `build` and `pyramid_layout`; `Lightmap`, `PyramidLevels`; `DeferredFrameSystems`, `LightmapSystems`, `RenderDeferredPlugin` | `render`, `render_terrain`, `entity_render` |
 | `render_sprites` | the fields and `update` of `Sprites`; `stage_tint_square`; the methods of `Words` that are `pub(super)` today, `HEADROOM`, `Staged`, `TexelStaging`, `Staging` and its fields; `SpritesSystems`, `SpriteBudget`, `RenderSpritesPlugin` | `render_terrain`, `render`, `gui_render` |
 | `render_terrain` | `MODEL_DEPTH_BIAS`; the accessors of `Terrain` | `render` |
 
@@ -1090,3 +1090,13 @@ groups give the 5 shared layouts.
   the one source of the two values.
 - The two test changes of section "The generator" are in the scope of step 11.
 - `attachment`, `depth_view` and `Sprites::new` are not public.
+
+2026-12-10: the lead ruled on three facts that the implementer of step 11 found.
+
+- `upload.rs` stays in `render` and replaces the animations of `Sprites` after each sprite
+  upload. The replacement moves into `Sprites::update`, which reads the same upload. The field
+  `animations` stays private, and the behaviour does not change.
+- `Hiz::build` is public. `cull.rs` and `pass.rs` of `render` call it.
+- The panorama tests and the unit test of `hiz.rs` compile their WESL text with `wesl::compile`
+  and `ShaderSources` in each test, without shader definitions. No test helper is shared, and
+  no item becomes public for a test.
