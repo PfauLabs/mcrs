@@ -1154,6 +1154,12 @@ the start touches the area of the column. The start column is at most 8 columns 
 the start into its own column and the reference into each column that it touches. The start column
 holds a reference to itself when the box touches it.
 
+When the game reads a column, it keeps a `starts` entry only when two conditions are true. The
+key is a valid resource location, and the structure registry holds that structure. The game
+discards each other entry of `starts` and keeps the other starts of the column. The game does not
+check the start column of a kept start against a distance. The check of unknown structure ids thus
+applies to `starts` and to `References`.
+
 When the game reads a column, it keeps a `References` entry only when two conditions are true. The
 key is a valid resource location of a structure that the registry holds, and the value is a long
 array. The game discards each other entry, and it logs a warning for a key that is not a resource

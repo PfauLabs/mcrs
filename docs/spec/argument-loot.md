@@ -299,9 +299,10 @@ the end of `{}`.
     named entry and for an inline definition. A player or the console sees the error even when
     the command line would stop earlier at runtime, for example when a condition of `execute`
     stops the chain.
-  - A function that holds such a command line is checked when the function loads. The load
-    collects the values of the whole function, then checks them. A function with a validation
-    problem fails to load (`command-execute.md`, CMD-EX-060).
+  - Function loader only: a function file that holds such a command line is checked when the
+    function loads. The load collects the values of the whole function, then checks them. A
+    function with a validation problem fails to load (`command-execute.md`, CMD-EX-060). A
+    command parser has no part in this load.
   - The client does not run the check (ARG-LOOT-004).
 - **Edge cases:** `item modify block 0 0 0 container.0 {type:"minecraft:copy_name",source:"attacker"}`
   fails. The key set `command_modifier` has no attacking entity. With `source:"this"` the

@@ -471,7 +471,9 @@ Provenance: `source_suggested`. Confidence: medium.
   form of the same key (LOGIN-KEY-004, LOGIN-KEY-005). A vanilla side never sends the
   longer form, so a server can reject it.
 - **Behavior:** the key of the algorithm X448 passes the decode checks. It fails the
-  curve check of LOGIN-KEY-002.
+  curve check of LOGIN-KEY-002. The server sends the same disconnect for a decode error and for
+  a curve check failure (LOGIN-ERR-005). The step that rejects an X448 key is thus not
+  observable, and a server can reject it at the decode or at the curve check.
 - **Behavior:** the digests use the bytes of `u` as the sender wrote them, with bit 7 of
   the last byte unchanged. The key agreement ignores that bit (RFC 7748).
 - **Edge cases:**

@@ -982,12 +982,32 @@ passes. `execute unless score C o = A o` passes, because `C` has no score.
 
 ### CMD-EX-060: `predicate <predicate>`
 
-The condition is true when the loot predicate passes. The loot context has the source position
-as `origin` and the source entity, if any, as `this`. Its parameter set is `minecraft:command_predicate`.
-When the loot predicate has a problem for that parameter set, the command fails with
-`argument.resource.validation_failed`, with no position and no arguments. The check runs when the
-parser reads the argument (`argument-loot.md`, ARG-LOOT-005), before the chain runs. A function
-that names such a predicate fails to load when the check finds an error.
+The condition is true when the loot predicate passes. The loot context has these values:
+
+- `origin` is the position of the source.
+- `this` is the entity of the source, if the source has one. When a player runs the command,
+  `this` is the player entity of that player. A source with no entity, for example the console,
+  gives the context no `this`. `execute as` changes `this`. `execute at` and `execute positioned`
+  change `origin` and never change `this`.
+- The random source is the random generator of the level of the source. The context has no named
+  random sequence and no fixed seed.
+
+Its parameter set is `minecraft:command_predicate`. When the loot predicate has a problem for
+that parameter set, the command fails with `argument.resource.validation_failed`, with no
+position and no arguments. The check runs when the parser reads the argument (`argument-loot.md`,
+ARG-LOOT-005), before the chain runs.
+
+The position, the world seed and the predicate do not seed that generator. Each evaluation takes
+the next value of the one stream of that level. A condition `minecraft:random_chance`
+with the chance 0.5 thus passes about half of the evaluations. Two evaluations at the same
+position are independent, and a restart of the server does not repeat the values. The command
+does not create an entry in the named random sequences of the world, and it does not advance one.
+A parity test must compare the rate of a random condition and must not compare a sequence.
+
+Function loader only: a function file that holds a command line with such a predicate fails to
+load when the check finds an error (`argument-loot.md`, ARG-LOOT-005). A command parser has no
+part in this load. The sentence does not apply to a command that a player, the console or a
+command block runs.
 
 Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: with a predicate
 `t:p` of the condition `minecraft:random_chance` with the chance 1, run
