@@ -9,7 +9,7 @@ clippy::expect_used 24
 clippy::indexing_slicing 17
 clippy::large_enum_variant 3
 clippy::len_without_is_empty 2
-clippy::panic 14
+clippy::panic 13
 clippy::self_named_constructors 1
 clippy::should_implement_trait 1
 clippy::too_many_lines 71
