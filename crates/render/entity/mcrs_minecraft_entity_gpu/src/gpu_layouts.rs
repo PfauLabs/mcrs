@@ -1,5 +1,4 @@
-use alloc::vec::Vec;
-use core::num::NonZeroU64;
+use std::num::NonZeroU64;
 
 use mcrs_minecraft_render_format::depth_pyramid::{ENTRY, PYRAMID};
 use wgpu::{

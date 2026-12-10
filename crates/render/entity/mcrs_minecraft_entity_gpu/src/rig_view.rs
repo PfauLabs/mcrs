@@ -1,4 +1,3 @@
-use alloc::vec::Vec;
 use wgpu::{
     BindGroup, BindGroupEntry, BindGroupLayout, BindingResource, Buffer, BufferDescriptor,
     BufferUsages, CommandEncoder, ComputePassDescriptor, ComputePassTimestampWrites, Device, Queue,

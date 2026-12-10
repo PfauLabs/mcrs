@@ -32,8 +32,7 @@ impl HeightThreshold {
     pub fn update(&mut self, full_rigs: u32, cap: u32) {
         let (count, cap) = (full_rigs as f32, cap.max(1) as f32);
         if count > cap || count < HEADROOM * cap {
-            self.pixels =
-                (self.pixels * libm::sqrtf(count / cap)).clamp(FULL_RIG_HEIGHT, MAX_HEIGHT);
+            self.pixels = (self.pixels * (count / cap).sqrt()).clamp(FULL_RIG_HEIGHT, MAX_HEIGHT);
         }
     }
 }

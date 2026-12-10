@@ -1061,9 +1061,9 @@ answer, and question 6 is new. One pair of the 28 has only a part of the cut as 
 direct dependency of `gui_render` on `entity_gpu`. `Hiz::pyramid` is a new accessor of `render`
 for the kernel. `FULL_RIG_CAP` moved to `entity_gpu`, because its example reads it.
 
-`entity_gpu` is `#![no_std]` with `alloc`. No dependency forbids it: `wgpu` 30 is `no_std` without
-its `std` feature. `hashbrown` replaces `HashSet`, `libm` replaces the float `round` and `sqrt`,
-and the `std::` paths are `core::` and `alloc::` paths. This open point is resolved.
+`entity_gpu` is not `#![no_std]`. Its dependency `mcrs_minecraft_core` pulls `serde` and `flate2`
+with `std`, and `entity_library`, `entity_model`, `mesh_format` and `render_format` depend on it.
+The crate builds for `wasm32v1-none` only when `mcrs_minecraft_core` does. This is an open point.
 
 2026-12-10: step 10 has a new design. The first build of step 10 moved the 8 binding files and
 `words.rs` to `render_layout`. The lint refused it: "`mcrs_minecraft_render_layout` is

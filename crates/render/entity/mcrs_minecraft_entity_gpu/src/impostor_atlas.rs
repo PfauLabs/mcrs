@@ -1,8 +1,5 @@
-use alloc::string::ToString;
-use alloc::vec;
-use alloc::vec::Vec;
-use core::ops::Range;
-use hashbrown::HashSet;
+use std::collections::HashSet;
+use std::ops::Range;
 use wgpu::PipelineCompilationOptions;
 use wgpu::TextureViewDescriptor;
 
@@ -243,7 +240,7 @@ impl ImpostorAtlas {
         encoder: &mut CommandEncoder,
         resources: &BakeResources<'_>,
     ) {
-        for pair in core::mem::take(&mut self.noted) {
+        for pair in std::mem::take(&mut self.noted) {
             self.bake(device, queue, encoder, resources, pair);
         }
     }

@@ -1,8 +1,7 @@
-use alloc::sync::Arc;
-use alloc::vec::Vec;
 use core::error::Error;
 use core::fmt;
-use core::sync::atomic::{AtomicU8, Ordering};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU8, Ordering};
 
 use wgpu::{Buffer, BufferUsages, CommandEncoder, Device, MapRangeError};
 

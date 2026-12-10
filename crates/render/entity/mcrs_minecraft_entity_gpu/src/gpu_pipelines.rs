@@ -1,8 +1,3 @@
-use alloc::borrow::ToOwned;
-use alloc::format;
-use alloc::string::String;
-use alloc::string::ToString;
-use alloc::vec::Vec;
 use mcrs_minecraft_render_format::{GBUFFER_ENCODE_WGSL, VISIBILITY_WGSL};
 use wgpu::DepthBiasState;
 use wgpu::PipelineCompilationOptions;
@@ -527,7 +522,6 @@ pub(crate) fn texture_arrays(
 
 #[cfg(test)]
 mod tests {
-    use alloc::vec;
     use mcrs_minecraft_core::CardinalLight;
     use mcrs_minecraft_entity_model::{BONE_NEVER_RENDER, BoneRecord, ModelRecord, NO_PARENT};
     use mcrs_minecraft_entity_visual::HURT_TICKS;

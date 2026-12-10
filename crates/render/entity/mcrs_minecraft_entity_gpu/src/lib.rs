@@ -1,7 +1,3 @@
-#![no_std]
-
-extern crate alloc;
-
 mod counts_readback;
 mod draw_tables;
 mod draw_targets;
