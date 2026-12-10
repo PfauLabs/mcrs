@@ -337,7 +337,9 @@ behaviour. No step leaves a re-export of a moved item. Each step updates `docs/c
 7. **The loot kernel.** Step 8 of RFD 44, after the four works of section "`loot_condition`
    and `loot_table`: the gates of the loot kernel". Open question 4 gives its direction.
 8. **The stack store of `engine_item`.** Its own RFD, after step 8 of RFD 30 and open question 1
-   of RFD 8.
+   of RFD 8. Its first part is done: the stack entity holds `Kind`, `Count` and one `Patch`
+   component, and no per-type ECS component remains. The 11 row files end with it. The form of a
+   stack in a holder, entity or value, stays open.
 
 Step 1 is done. Steps 2 to 4 can run. Step 5 waits for step 11 of RFD
 30 and steps 3 and 4 of #1114.

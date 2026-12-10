@@ -1862,9 +1862,11 @@ An implementer does not make them.
 The walk also needs three invented cases, which the implementer of step 4 writes: a root with
 `saved: none`, a `Byte` with `Clamp`, and an optional field with a default.
 
-This RFD does not cut `engine_item`; RFD 46 does. Its rows become the typed views that a plugin registers,
-and one component holds the patch. That is the work of its own RFD, with open question 1 of
-RFD 8.
+This RFD does not cut `engine_item` into crates; RFD 46 does. The first step of that work is
+done before the typed views: the stack entity holds `Kind`, `Count` and one `Patch` component, and
+the per-type row store ends. No per-type ECS component exists for an item component. A reader
+gets a typed view through `StackWithTable`. Whether a live stack in a holder is an entity or a
+value stays open (open question 1 of RFD 8).
 
 ## The changes to RFD 8
 
