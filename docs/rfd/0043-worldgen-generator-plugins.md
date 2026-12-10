@@ -397,7 +397,7 @@ not close those two files at the level of items. Each step counts again and stop
 | Crate | Entries | Files |
 |---|---|---|
 | `worldgen_flat` (new) | 4 | `flat_layers` (today `flat.rs`), `flat_settings` (today `flat_world.rs`), `flat_column` (the flat branch of `stages.rs`), `lib` |
-| `worldgen_terrain` (new) | 14 | `beta_caves`, `biome_window`, `climate_box` (also `fill_group_climate`), `modern_carvers`, `surface`, `generation_planner`; from `lib.rs`: `chunk_lattice`, `column_fill`, `column_biomes`; from `stages.rs`: `terrain_column` (`fill_pooled`, `pack`, `build_terrain_heightmaps`, `terrain_maps`, `beta_surface_and_caves`); `terrain_scratch`; `terrain_plan` (`TerrainPlan`, `TerrainContext`, `ColumnProgram` without `features`, `ColumnGenerator`, `GeneratorSetup`, `dimension_y_sections`); `terrain_plan_error`; `lib`. The section "The column biomes and the terrain" gives the content of each file. |
+| `worldgen_terrain` (new) | 14 | `beta_caves`, `biome_window`, `climate_box` (also `fill_group_climate`), `modern_carvers`, `surface`, `generation_planner`; from `lib.rs`: `chunk_lattice`, `column_fill`, `column_biomes`; from `stages.rs`: `terrain_column` (`fill_pooled`, `pack`, `build_terrain_heightmaps`, `terrain_maps`, `beta_surface_and_caves`, `TerrainScratch`); `terrain_plan` (`TerrainPlan`, `TerrainContext`, `ColumnProgram` without `features`, `ColumnGenerator`, `GeneratorSetup`, `dimension_y_sections`, the two functions of `routers.rs`); `terrain_tables` (`TerrainTables`, `MissingTerrainTable`, `WorldIds`, `PresetBiomeTables`, `FillIds`); `terrain_plan_error`; `lib`. The section "The column biomes and the terrain" gives the content of each file. |
 | `worldgen_staging` (new) | 8 | `staging` (also `merge_column` and `settle_block_entities`), `task`, `ring_cubes`, `stored_biomes`, `column_blocks`; from `stages.rs`: `column_region` (`ColumnRegion`, `RegionInputs`, `RegionScratch`, `run_region`, `filled_voxel`), `decoration` (the trait, `NoDecoration`, `WorldgenTemplates`); `lib` |
 | `worldgen_decoration` (new) | 13 | `feature_compile`, `feature_program`, `features`, `generator`, `resolver`, `trees`, `beta_ores`, `decoration_scratch`, `template_names`; from `stages.rs`: `region_run`; `feature_plan` (the feature arm of `dimension_plan.rs` and the feature sources of `world_tables.rs`); `structure_stage` (the trait and `NoStructures`); `lib` |
 | `worldgen_structure_program` (new) | 6 | `compiled_structure` (from `feature_program.rs`), `structure_run` (today `structures/place.rs`), `structure_freeze` (today `structures/mod.rs`), `structure_plan` (the structure arm of `dimension_plan.rs` and of `world_tables.rs`), `vanilla_structures` (the host of the trait), `lib` |
@@ -411,6 +411,10 @@ because `routers.rs` goes to the terrain in step 5c and reads `try_resolve_state
 cannot name an item of the generator. `GenerationScratch` is split, because its decoration part
 names `generator.rs`. If the count of step 5c gives 16 or more for a new crate, the step stops:
 the legacy pass and the modern pass have no witness apart.
+
+In `resolver.rs` the function gets the name `voxel_state`, because `resolver.rs` already has a
+`state_of` with three parameters. `voxel_state` changes a `VoxelId` to a `BlockStateId`, as
+`corpus_state_of` does. Its readers are `resolver.rs` and `trees.rs`.
 
 **The column biomes and the terrain.** The author measured at commit `3d36659a3`. The column
 biomes get no crate of their own. Each production reader of `BiomeWindow`, `BiomeGrid`,
@@ -432,22 +436,107 @@ The column biome files go into `worldgen_terrain` by the placement rule of RFD 1
 | `BiomeGrid` | `column_biomes` only, as a result | `column_biomes` |
 | `upscale_biomes` and its private items | called by `column_biomes` only | `column_biomes` |
 | the function `end_biome_grid` | called by `column_biomes` only; `EndBiomes` goes to `worldgen_seed_map` | `column_biomes` |
-| `PresetBiomeTables`, `require_registry` | `terrain_plan` only | `terrain_plan` |
-| `FillIds`, `require_tags` | `terrain_plan` only | `terrain_plan` |
+| `PresetBiomeTables`, `require_registry` | `terrain_tables` (the resolve) and `terrain_plan` (the carver table and the climate table) | `terrain_tables` |
+| `FillIds`, `require_tags` | `terrain_tables` (the resolve) and `terrain_plan` (the context and the index inputs) | `terrain_tables` |
 | `require_id` | called by `surface` only | `surface` |
 | `ColumnCaches` | `column_fill` only, as a parameter of `fill_column_dense_any` and `generate_column` | `column_fill` |
 | `apply_beta_surface`, `beta_surface_rng` | called by `terrain_column` only | `terrain_column` |
 
 `terrain_plan` holds `TerrainPlan` and `TerrainContext`. `TerrainPlan` is the noise arm of
-`DimensionPlan` and the terrain arm of `world_tables.rs`. It also holds the carver table and the
-two functions of `routers.rs`. `TerrainContext` is the terrain part of `FillContext`.
-`TerrainPlan::context` replaces `DimensionPlan::fill_context`. `PresetBiomeTables` and
-`FillIds` have their only reader in this file. `routers.rs` names `PlanError`, so the terrain
-gets its own error type, `TerrainPlanError`, in `terrain_plan_error.rs`. It holds the variants
-of the terrain: the noise settings, the router compile, the missing names, the carver source,
-the two beardifier errors and `OriginNeedsSpawn`. `is_invalid_data_pack` moves with them.
+`DimensionPlan`. It also holds the carver table and the two functions of `routers.rs`.
+`TerrainPlan::context` replaces `DimensionPlan::fill_context`.
 
-`FillContext` is deleted in step 5c. Its fields go to four owners:
+`terrain_tables` holds `TerrainTables`, the terrain arm of `WorldTables`. The plan system builds it
+one time for all dimensions. `TerrainPlan` reads it one time for each dimension. These two lifetimes
+are different, so the two arms get two files. `TerrainScratch` goes into `terrain_column`, because
+`fill_pooled` is its only reader in the terrain. Thus the terrain keeps 14 entries.
+
+`TerrainTables::build(registries, predicates)` returns `Self` and cannot fail. It holds these fields
+of `WorldTables`: the carvers, the preset tables, the ids (`WorldIds`) and the heightmap predicates.
+It also records a missing noise settings registry. The generator keeps `parameter_lists`, the frozen
+structures and the feature sources, because only the structure arm and the feature arm read them.
+
+`MissingTable` splits into two types:
+
+- `MissingTerrainTable` in `terrain_tables` holds `Carvers`, `PresetTables(Diagnostics)` and
+  `NoiseSettings`. `TerrainTables::missing` returns them.
+- `MissingTable` in the generator keeps `Structures` and `Features`.
+
+`log_missing` of `vanilla_worldgen` and `game_data.rs` of the example `worldgen_preview` read the
+two lists. They log the terrain lines first. The lead accepted this new order.
+
+`routers.rs` names `PlanError`, so the terrain gets its own error type, `TerrainPlanError`, in
+`terrain_plan_error.rs`. It holds these variants:
+
+- `NoColumnGenerator`, because `TerrainPlan::carvers` checks the generator;
+- `NoNoiseSettingsRegistry` and `UnknownNoiseSettings`;
+- `RouterCompile` and `MissingNames`;
+- `BetaCaveOutsideBetaSource`;
+- `BeardifierMisplaced` and `BeardifierMissing`;
+- `OriginNeedsSpawn`.
+
+`is_invalid_data_pack` moves with these variants.
+
+`PlanError` of the generator keeps `UnloadedBiome`, `FeatureSteps` and `FeatureProgram`. It also
+gets the variant `Terrain(TerrainPlanError)` with `#[error(transparent)]` and `#[from]`. For that
+variant, `PlanError::is_invalid_data_pack` returns the result of
+`TerrainPlanError::is_invalid_data_pack`. `log_unplanned` matches `PlanError::Terrain` for the
+missing names, the noise settings and the router compile. `DimensionPlan::build` calls
+`TerrainPlan::carvers`, then the feature arm, then `TerrainPlan::build`. Thus the errors keep the
+order of today. When `FillContext` goes, the variant `Terrain` also goes. Then the plan system reads
+`TerrainPlanError` and `D::Error` separately.
+
+`FillContext` is deleted in step 5c. Until that commit, it has this shape:
+
+```rust
+#[derive(Clone)]
+#[cfg_attr(feature = "bevy", derive(bevy_ecs::resource::Resource))]
+pub struct FillContext {
+    pub terrain: TerrainContext,
+    pub structures: Option<Arc<StructureIndex>>,
+    pub world: Option<Arc<WorldStates>>,
+    pub features: Option<Arc<FeatureProgram>>,
+}
+```
+
+`TerrainContext` is `Clone`. It holds the terrain fields of `FillContext` today: `terrain`,
+`material`, `blocks`, `y_sections`, `biome`, `predicates`, and `program: ColumnProgram` without
+`features`. `TerrainContext` has the methods `height_context` and
+`plan_inputs(&self, index: Option<&StructureIndex>)`. `FillContext` keeps `structure_steps` and
+`rungs`, because they read the features and the index. It has no method that only forwards a call to
+`TerrainContext`.
+
+The terrain functions take `&TerrainContext` and no `FillContext`:
+
+```rust
+pub fn fill_pooled(
+    ctx: &TerrainContext,
+    index: Option<&StructureIndex>,
+    col: ColumnPos,
+    plan: ColumnPlan,
+    climate: Option<&ClimateBox>,
+    cells: &mut AquiferCells,
+    scratch: &mut TerrainScratch,
+) -> Option<FilledSnapshot>;
+fn pack(ctx: &TerrainContext, col: ColumnPos, column: &ColumnBlocks,
+        biomes: &[BiomePalette], terrain: Option<TerrainHeightmaps>) -> FilledSnapshot;
+pub fn fill_group_climate<I>(ctx: &TerrainContext, columns: I) -> Option<ClimateBox>;
+```
+
+`fill_pooled` has seven parameters, so it needs no expectation. `TerrainScratch` holds the column,
+the caches and the material scratch, and it has the method `warm_columns`. `GenerationScratch` keeps
+its own column, `DecorationScratch` and the ring cubes. `vanilla_worldgen` already keeps a pool for
+the fills and a pool for the runs, so the memory does not change.
+
+`DimensionPlan` holds a `TerrainPlan`, the structure tables, the world states and the feature
+program. `DimensionPlan::fill_context` calls `TerrainPlan::context` and `TerrainPlan::index_inputs`,
+and then `StructureIndex::new`. It then writes the struct literal of `FillContext`.
+`FillContext::build` and its expectation `too_many_arguments` are deleted.
+
+The callers change in `generation_dispatch.rs`, `generation_stage.rs` and `generation_tests.rs` of
+`vanilla_worldgen`, and in `fill_contexts.rs` of the fixtures.
+
+When `FillContext` is deleted, its fields go to four owners:
 
 - the terrain part goes to `TerrainContext`;
 - the region part goes to `RegionInputs`;
@@ -455,9 +544,10 @@ the two beardifier errors and `OriginNeedsSpawn`. `is_invalid_data_pack` moves w
 - the feature program and the world states go to the host of `Decoration`.
 
 `structure_biomes` becomes the constructor `BiomeLookup::new` in `structure_index.rs` of
-`worldgen_seed_map`. It names only items of the seed map and of `biome`. `terrain_scratch` holds
-the scratch of a fill: the column, the caches and the material scratch. `RegionScratch<S>` holds
-the scratch of a run: the column, the ring cubes and `S`, the scratch of the host.
+`worldgen_seed_map`. It names only items of the seed map and of `biome`. `TerrainScratch` in
+`terrain_column` holds the scratch of a fill: the column, the caches and the material scratch.
+`RegionScratch<S>` holds the scratch of a run: the column, the ring cubes and `S`, the scratch of
+the host.
 
 `beta_chunk_seed` has two readers with no edge between them: `modern_carvers` of the terrain and
 `beta_ores` of the feature program. It becomes the associated function
@@ -493,9 +583,34 @@ reads a private item goes into a test module of the file that holds the item.
 **`tools/fixtures/`.** The sub-group holds `engine_physics_fixtures`, `item_stack_fixtures`,
 `mob_fixtures`, `physics_fixtures`, `mcrs_molang_fixtures`, and the crate
 `worldgen_generator_fixtures` of step A4. `worldgen_fixtures` and `fixtures` stay in `crates/`:
-each is a normal dependency of a library crate. After this RFD the fixtures of step A4 follow
-the crate that holds the items they build, and the crate gets the name
-`worldgen_terrain_fixtures`.
+each is a normal dependency of a library crate.
+
+Step 5c splits the fixtures of step A4. The new crate `worldgen_corpus_fixtures` in
+`tools/fixtures/` holds `support.rs` and `beta_surface.rs`. It also takes `biome_registry`,
+`preset_ids` and `registry_numbered_as` from `fill_contexts.rs`, into `support.rs`. These items name
+only public items of lower crates. No crate in its tree holds the terrain or the generator.
+
+The terrain takes the new crate as a dev-dependency, so the terrain has no dev-dependency cycle.
+`worldgen_generator_fixtures` keeps the files that name items of the terrain or of the generator. It
+takes the new crate as a normal dependency. No crate re-exports an item of the new crate. Each
+importer changes its path: about 45 files in the tests, the benches and the example of the
+generator, in `generation_tests.rs`, and in the fixtures.
+
+The unit tests of the terrain have these homes. The table gives each fixture, each private item, and
+the home of each test:
+
+| Test module today | Fixtures it uses | Terrain items it reads | Its home |
+|---|---|---|---|
+| `beta_caves.rs` | `corpus` | `apply_cave_substance` (private) | the test module of `beta_caves` |
+| `end_biome_grid.rs` | `blocks`, `block_tags`, `build_settings_router` | the function `end_biome_grid` (crate-private), `dimension_y_sections` | the test module of `column_biomes`, with `IDS` and `TERRAIN` |
+| `lib.rs`, the test of the end column | `build_settings_router` (through `TERRAIN`) | `column_biome_palettes` (private), `ColumnBiomes` | the test module of `column_biomes` |
+| `lib.rs`, the three lattice tests | `build_settings_router` | `ChunkLattice`, `chunk_cells`, `cell_nodes`, `FillBuffers`, `LatticePlanes`, `CellFill`, `column_fluid_field` | the test module of `chunk_lattice` |
+| `modern_carvers.rs` | `support`, `build_beta_biome_source`, `worldgen_dir` | `apply_modern_carvers` (test item), `CarverBiomeTable`, `column_fluid_field`, the planner | the test module of `modern_carvers` |
+| `stored_biomes.rs`, the two tests of `real_column` | `preset_ids`, `registry_numbered_as`, `biomes_of`, `build_settings_router` | `upscale_biomes` (crate-private), `multi_noise_grid`, `BiomeGrid` | the test module of `column_biomes` |
+| `stored_biomes.rs`, the other three tests | none | the items of `stored_biomes` only | the test module of `stored_biomes` in the staging |
+
+No test needs a fixture that names a terrain item. Thus no test moves to a crate above the terrain.
+Each test keeps its cases and its expectations.
 
 ### The witness of each boundary
 
@@ -725,8 +840,9 @@ are merged. Step 5b holds the cut of job 3.
    - `block_state`, whose items go to `block_predicate`, `worldgen_feature` and `resolver.rs`.
 
    `generation_scratch.rs` keeps only `DecorationScratch`. New crates: `worldgen_staging` 8,
-   `worldgen_terrain` 14, `vanilla_worldgen_noise` 10. `block_predicate` and `worldgen_feature`
-   get no new entry.
+   `worldgen_terrain` 14, `vanilla_worldgen_noise` 10, `worldgen_corpus_fixtures` 3 (`lib`,
+   `support`, `beta_surface`). `worldgen_generator_fixtures` goes from 12 to 10 entries.
+   `block_predicate` and `worldgen_feature` get no new entry.
 
    Witness pair: the tree of `vanilla_worldgen_noise` holds `worldgen_seed_map` and no
    `worldgen_feature_place`. The seed map has two more pairs. The pair with the staging gets
@@ -968,7 +1084,33 @@ at commit `77cceb3c7`.
   `SeedMap` is the one owner. A task holds its clone of the handle only for the life of the task.
 - The plan system logs the missing tables in a new order. `D::Tables` is opaque to the noise
   plugin, so each host logs its own lines. The refactor accepts this change of order.
-- `stored_biomes.rs` goes to the staging after the terrain crate exists. Its test reads items of
-  the terrain and the generator fixtures. Thus the test goes to the crate that sees both.
+- `stored_biomes.rs` goes to the staging after the terrain crate exists. Its test module splits by
+  the items that each test reads. The two tests of `real_column` read `upscale_biomes` and
+  `multi_noise_grid`. They go to the test module of `column_biomes` in the terrain. The terrain sees
+  the staging and `worldgen_corpus_fixtures`. One of the two tests calls `column_cell` to find the
+  section of a height. In the terrain it writes `((y - lowest) / 16) as usize` in its place. The
+  loop clamps `y` to the column, so the expectations stay the same. The three other tests stay in
+  `stored_biomes.rs`. `column_cell` stays public only while `stages.rs` of the generator reads it.
+  When `ColumnRegion` moves to the staging, `column_cell` becomes `pub(crate)`.
 - Step 5a added an `Arc` to `ColumnGenerator::Beta { land }`. Step 5c removes it when
   `ColumnGenerator` goes to the terrain.
+
+2026-12-10, note on the fixtures and the transitional types of step 5c: the terrain cannot take
+`worldgen_generator_fixtures` as a dev-dependency. That crate depends on the generator, and the
+generator depends on the terrain. Five test modules go to the terrain and use only fixtures that
+name lower crates. Thus `worldgen_corpus_fixtures` takes those fixtures, and the terrain gets no
+dev-dependency cycle. The sections "The crate map" and "The column biomes and the terrain" and step
+5c give the homes of the tests. They also give the transitional `FillContext`, the split of
+`WorldTables`, `MissingTable` and `PlanError`, and the name `voxel_state`.
+
+2026-12-10, rulings of the lead on the questions of the fixtures of step 5c:
+
+- `worldgen_corpus_fixtures` gets no crate-level expectation. A copy of the expectation is a new
+  use. Each fixture function of the crate returns `Option` or `Result`. A function that needs
+  context returns `anyhow::Result`, as `client_fixtures` and `client_session_fixtures` do. Each test
+  call site adds `.unwrap()` or `?`. This is the ruling for the fixtures of the client session.
+- The name `worldgen_corpus_fixtures` is accepted.
+- The generator keeps its dev-dependency cycle through `worldgen_generator_fixtures` until step 6.
+  The unit tests of `beta_ores`, `features`, `resolver` and `trees` use `feature_programs` and
+  `fill_contexts` of that crate. Step 6 moves these tests and ends the cycle. This is a known state.
+  Step 5c adds no new cycle.
