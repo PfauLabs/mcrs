@@ -1,14 +1,9 @@
+use crate::support::session_with;
 use bevy::math::DVec3;
 use bevy::prelude::*;
 use mcrs_minecraft_client_fixtures::Server;
-use mcrs_minecraft_client_local_player::local_player_plugin::LocalPlayerPlugin;
-use mcrs_minecraft_client_player::{ClientPlayerPlugin, FoodLevel, GameModePlugin, player_at};
-use mcrs_minecraft_client_session_fixtures::{
-    Joined, TestSession, joined, login, receive, stone_floor,
-};
-use mcrs_minecraft_client_world::client_world_plugin::ClientWorldPlugin;
+use mcrs_minecraft_client_session_fixtures::{Joined, joined, login, receive};
 use mcrs_minecraft_client_world::hotbar_sync::HotbarSyncPlugin;
-use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_protocol::{Decode, Packet, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetHeldSlot;
@@ -33,24 +28,7 @@ fn carried_items(server: &mut Server, ticks: usize) -> Vec<Vec<u16>> {
 
 #[test]
 fn a_slot_from_the_server_goes_back_once() {
-    let mut session = TestSession::new(
-        (
-            GameModePlugin,
-            ClientPlayerPlugin,
-            LocalPlayerPlugin,
-            ClientWorldPlugin,
-            HotbarSyncPlugin,
-        ),
-        (
-            player_at(DVec3::ZERO, 0.0, 0.0),
-            Vitals::new(20.0),
-            FoodLevel {
-                food: 20,
-                saturation: 5.0,
-            },
-        ),
-    );
-    stone_floor(&mut session.app);
+    let session = session_with(DVec3::ZERO, HotbarSyncPlugin);
     let Joined {
         mut app,
         mut server,
