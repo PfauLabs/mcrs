@@ -452,6 +452,7 @@ Use the crate that owns the item. Do not write a second copy.
 
 - `mcrs_minecraft_vanilla_access`: The access lists of a dedicated server: the ban list and whitelist gate at login, their enforcement and files, and the commands ban, pardon, banlist, whitelist, op and deop
 - `mcrs_minecraft_vanilla_attributes`: Vanilla sources of attribute modifiers on the players of a dimension world: the sprint state and creative mode
+- `mcrs_minecraft_vanilla_block_drops`: Vanilla block drops: the loot table of a broken block rolls into item stacks
 - `mcrs_minecraft_vanilla_block_place`: Vanilla block placing in the dimension worlds: a block item used on a block face places its block
 - `mcrs_minecraft_vanilla_command`: The vanilla commands execute, gamemode, teleport, summon, kill, damage, attribute, data, fill and forceload, and the command effects they write
 - `mcrs_minecraft_vanilla_command_set`: The vanilla command set and the views of the registries, the mobs and the blocks of a dimension that a vanilla command reads

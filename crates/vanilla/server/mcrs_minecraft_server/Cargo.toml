@@ -17,12 +17,12 @@ mcrs_minecraft_entity_type_key.workspace = true
 mcrs_minecraft_item_component = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_item_stack.workspace = true
 mcrs_minecraft_pose = { workspace = true, features = ["bevy"] }
-glam.workspace = true
 mcrs_minecraft_chat_server.workspace = true
 mcrs_minecraft_collision_table.workspace = true
 mcrs_minecraft_command_context.workspace = true
 mcrs_minecraft_command_effects.workspace = true
 mcrs_minecraft_command_engine.workspace = true
+mcrs_minecraft_vanilla_block_drops.workspace = true
 mcrs_minecraft_vanilla_command.workspace = true
 mcrs_minecraft_vanilla_command_set.workspace = true
 mcrs_minecraft_vanilla_server_state.workspace = true
@@ -57,10 +57,7 @@ mcrs_minecraft_item_key.workspace = true
 mcrs_minecraft_item_table = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_block = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_block_key.workspace = true
-mcrs_minecraft_loot.workspace = true
-mcrs_minecraft_loot_condition.workspace = true
 mcrs_minecraft_loot_table.workspace = true
-mcrs_minecraft_predicate.workspace = true
 mcrs_minecraft_block_support = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_core.workspace = true
 mcrs_minecraft_nbt.workspace = true

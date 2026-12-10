@@ -9961,7 +9961,6 @@ dependencies = [
  "bytes",
  "criterion",
  "flume",
- "glam",
  "libc",
  "mcrs_command",
  "mcrs_command_graph",
@@ -10061,8 +10060,6 @@ dependencies = [
  "mcrs_minecraft_item_table",
  "mcrs_minecraft_lang",
  "mcrs_minecraft_light_engine",
- "mcrs_minecraft_loot",
- "mcrs_minecraft_loot_condition",
  "mcrs_minecraft_loot_table",
  "mcrs_minecraft_menu_key",
  "mcrs_minecraft_move_validate",
@@ -10074,7 +10071,6 @@ dependencies = [
  "mcrs_minecraft_player_motion_state",
  "mcrs_minecraft_player_tick",
  "mcrs_minecraft_pose",
- "mcrs_minecraft_predicate",
  "mcrs_minecraft_probe",
  "mcrs_minecraft_probe_trace",
  "mcrs_minecraft_protocol",
@@ -10101,6 +10097,7 @@ dependencies = [
  "mcrs_minecraft_text_flatten",
  "mcrs_minecraft_vanilla_access",
  "mcrs_minecraft_vanilla_attributes",
+ "mcrs_minecraft_vanilla_block_drops",
  "mcrs_minecraft_vanilla_block_place",
  "mcrs_minecraft_vanilla_command",
  "mcrs_minecraft_vanilla_command_set",
@@ -10379,6 +10376,25 @@ dependencies = [
  "mcrs_minecraft_entity_attribute",
  "mcrs_minecraft_game_mode",
  "mcrs_minecraft_resource",
+]
+
+[[package]]
+name = "mcrs_minecraft_vanilla_block_drops"
+version = "0.5.8"
+dependencies = [
+ "bevy_ecs",
+ "glam",
+ "mcrs_minecraft_block",
+ "mcrs_minecraft_engine_block_update",
+ "mcrs_minecraft_item_key",
+ "mcrs_minecraft_item_stack",
+ "mcrs_minecraft_loot",
+ "mcrs_minecraft_loot_condition",
+ "mcrs_minecraft_loot_table",
+ "mcrs_minecraft_predicate",
+ "mcrs_minecraft_resource_id",
+ "mcrs_voxel",
+ "tracing",
 ]
 
 [[package]]
