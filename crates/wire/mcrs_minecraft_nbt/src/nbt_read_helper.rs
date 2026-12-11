@@ -130,12 +130,12 @@ impl<R: Read + Seek, E: NbtEncoding> NbtReadHelper<R, E> {
 
     #[inline]
     pub fn get_f32(&mut self) -> Result<f32, Error> {
-        E::read_f32(&mut self.reader)
+        E::read_f32(&mut self.reader).map(|value| if value == 0.0 { 0.0 } else { value })
     }
 
     #[inline]
     pub fn get_f64(&mut self) -> Result<f64, Error> {
-        E::read_f64(&mut self.reader)
+        E::read_f64(&mut self.reader).map(|value| if value == 0.0 { 0.0 } else { value })
     }
 
     pub fn read_into(&mut self, buf: &mut Vec<u8>, count: usize) -> Result<(), Error> {

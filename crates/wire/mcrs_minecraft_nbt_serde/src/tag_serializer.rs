@@ -85,11 +85,11 @@ impl serde::ser::Serializer for TagSerializer {
     }
 
     fn serialize_f32(self, v: f32) -> Result<Self::Ok, Self::Error> {
-        Ok(NbtTag::Float(v + 0.0))
+        Ok(NbtTag::float(v))
     }
 
     fn serialize_f64(self, v: f64) -> Result<Self::Ok, Self::Error> {
-        Ok(NbtTag::Double(v + 0.0))
+        Ok(NbtTag::double(v))
     }
 
     fn serialize_char(self, _v: char) -> Result<Self::Ok, Self::Error> {

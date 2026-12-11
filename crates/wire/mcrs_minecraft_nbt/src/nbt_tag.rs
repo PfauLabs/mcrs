@@ -102,6 +102,16 @@ impl Hash for NbtTag {
 
 impl NbtTag {
     #[must_use]
+    pub fn float(value: f32) -> Self {
+        NbtTag::Float(if value == 0.0 { 0.0 } else { value })
+    }
+
+    #[must_use]
+    pub fn double(value: f64) -> Self {
+        NbtTag::Double(if value == 0.0 { 0.0 } else { value })
+    }
+
+    #[must_use]
     pub fn depth(&self, budget: u32) -> u32 {
         match self {
             NbtTag::Compound(compound) => compound.depth(budget),
@@ -307,11 +317,11 @@ impl NbtTag {
             }
             FLOAT_ID => {
                 let float = reader.get_f32()?;
-                Ok(NbtTag::Float(float))
+                Ok(NbtTag::float(float))
             }
             DOUBLE_ID => {
                 let double = reader.get_f64()?;
-                Ok(NbtTag::Double(double))
+                Ok(NbtTag::double(double))
             }
             BYTE_ARRAY_ID => {
                 let len = reader.read_array_length(BYTE_ID)?;
@@ -580,13 +590,13 @@ impl From<&str> for NbtTag {
 
 impl From<f32> for NbtTag {
     fn from(value: f32) -> Self {
-        NbtTag::Float(value)
+        NbtTag::float(value)
     }
 }
 
 impl From<f64> for NbtTag {
     fn from(value: f64) -> Self {
-        NbtTag::Double(value)
+        NbtTag::double(value)
     }
 }
 
@@ -656,15 +666,15 @@ impl<'de> Deserialize<'de> for NbtTag {
 
             fn float(&self, v: f64) -> NbtTag {
                 if !self.json_numbers {
-                    return NbtTag::Double(v);
+                    return NbtTag::double(v);
                 }
                 if v.fract() == 0.0 && (-9223372036854775808.0..9223372036854775808.0).contains(&v)
                 {
                     self.integer(v as i64)
                 } else if f64::from(v as f32) == v {
-                    NbtTag::Float(v as f32)
+                    NbtTag::float(v as f32)
                 } else {
-                    NbtTag::Double(v)
+                    NbtTag::double(v)
                 }
             }
         }
@@ -705,7 +715,7 @@ impl<'de> Deserialize<'de> for NbtTag {
             }
 
             fn visit_f32<E>(self, v: f32) -> Result<Self::Value, E> {
-                Ok(NbtTag::Float(v))
+                Ok(NbtTag::float(v))
             }
 
             fn visit_f64<E>(self, v: f64) -> Result<Self::Value, E> {
@@ -936,11 +946,11 @@ impl NbtCompound {
     }
 
     pub fn put_float(&mut self, name: &str, value: f32) {
-        self.put(name, NbtTag::Float(value));
+        self.put(name, NbtTag::float(value));
     }
 
     pub fn put_double(&mut self, name: &str, value: f64) {
-        self.put(name, NbtTag::Double(value));
+        self.put(name, NbtTag::double(value));
     }
 
     pub fn put_component(&mut self, name: &str, value: NbtCompound) {
