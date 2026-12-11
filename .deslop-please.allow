@@ -1,4 +1,3 @@
 wide-directory crates/data/item/mcrs_minecraft_item/src/
 wide-directory crates/data/item/mcrs_minecraft_item/src/component/
 wide-directory crates/data/variant/mcrs_minecraft_predicate/src/
-wide-directory crates/rules/worldgen/mcrs_minecraft_worldgen_feature_place/src/

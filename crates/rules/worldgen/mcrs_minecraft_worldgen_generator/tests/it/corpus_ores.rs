@@ -13,7 +13,7 @@ use mcrs_minecraft_chunk::VoxelId;
 
 use mcrs_minecraft_worldgen_feature::placer::{PlacerScratch, decorate};
 
-use mcrs_minecraft_worldgen_feature_place::ore_modern::{OreScratch, place_modern_ore};
+use mcrs_minecraft_worldgen_underground_place::ore_modern::{OreScratch, place_modern_ore};
 
 use mcrs_voxel::ColumnPos;
 

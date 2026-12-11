@@ -198,7 +198,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_worldgen_density_jit`: The JIT kernels of the density evaluator: the cell kernel, the block kernel and their scratch
 - `mcrs_minecraft_worldgen_density_jit_emit`: The Cranelift lowering of the density evaluator: the emitter that turns a program into machine code
 - `mcrs_minecraft_worldgen_density_router`: The noise router: its build from the noise settings, the cell bounds, the cell lattice and the column bound
-- `mcrs_minecraft_worldgen_feature`: Configured and placed features: placement modifiers, tree placers, rule tests, template pools and structure templates; the generators are in worldgen_feature_place
+- `mcrs_minecraft_worldgen_feature`: Configured and placed features: placement modifiers, tree placers, rule tests, template pools and structure templates; the generators are in worldgen_feature_place, worldgen_tree_place, worldgen_underground_place and worldgen_vegetation_place
 - `mcrs_minecraft_worldgen_fixtures`: The shipped asset corpus and the oracle dumps, read for tests
 - `mcrs_minecraft_worldgen_key`: The keys of the biome, carver, placed feature, structure and noise settings registries
 - `mcrs_minecraft_worldgen_structure`: Structures, structure sets, template pools, jigsaw assembly and structure placement
@@ -341,7 +341,7 @@ Use the crate that owns the item. Do not write a second copy.
 
 - `mcrs_minecraft_worldgen`: The world generator: the worldgen registries, their loaders and the beardifier
 - `mcrs_minecraft_worldgen_aquifer`: The aquifer: the fluid level and the fluid of a point, and the caches that serve a column
-- `mcrs_minecraft_worldgen_feature_place`: The feature generators: trees, ores, geodes and the rest of what a placed feature writes
+- `mcrs_minecraft_worldgen_feature_place`: The feature generators of the early decoration steps and of the feature types that no decoration step holds: lakes, geodes, spikes, icebergs and dungeons
 - `mcrs_minecraft_worldgen_flat`: The flat generator: its settings and the column of its layers
 - `mcrs_minecraft_worldgen_generator`: The column pipeline of the noise chunk generator: fill, surface, carvers, features, structures and the read out of the save
 - `mcrs_minecraft_worldgen_seed_map`: What a world seed decides before a block exists: the biome at a position, the base height and the structure starts
@@ -349,6 +349,9 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_worldgen_structure_place`: What the hardcoded structure pieces write: the piece canvas, the per-family painters and the after-place hooks
 - `mcrs_minecraft_worldgen_template_place`: The placement of a structure template and of the entities that a template makes
 - `mcrs_minecraft_worldgen_terrain`: The terrain of a noise column: the fill, the column biomes, the surface, the carvers and the plan that compiles them
+- `mcrs_minecraft_worldgen_tree_place`: The tree generator and the block state providers, tables and helpers that the feature generators share
+- `mcrs_minecraft_worldgen_underground_place`: The feature generators of the underground decoration steps: ores, speleothems, springs, crevasses and terrain skins
+- `mcrs_minecraft_worldgen_vegetation_place`: The feature generators of the vegetal decoration step: plants, patches, mushrooms, fungi, corals and growths
 
 ### Other
 

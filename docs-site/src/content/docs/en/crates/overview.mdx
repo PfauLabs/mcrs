@@ -233,6 +233,9 @@ sources:
   - crates/data/density/mcrs_minecraft_worldgen_density_router/Cargo.toml
   - crates/data/feature/mcrs_minecraft_worldgen_feature/Cargo.toml
   - crates/rules/worldgen/mcrs_minecraft_worldgen_feature_place/Cargo.toml
+  - crates/rules/worldgen/mcrs_minecraft_worldgen_tree_place/Cargo.toml
+  - crates/rules/worldgen/mcrs_minecraft_worldgen_underground_place/Cargo.toml
+  - crates/rules/worldgen/mcrs_minecraft_worldgen_vegetation_place/Cargo.toml
   - crates/rules/worldgen/mcrs_minecraft_worldgen_generator/Cargo.toml
   - crates/data/worldgen/mcrs_minecraft_worldgen_structure/Cargo.toml
   - crates/rules/worldgen/mcrs_minecraft_worldgen_structure_place/Cargo.toml
@@ -506,8 +509,11 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 | `mcrs_minecraft_worldgen_density_jit` | The JIT kernels of the density evaluator: the cell kernel, the block kernel and their scratch | yes | - | - |
 | `mcrs_minecraft_worldgen_density_jit_emit` | The Cranelift lowering of the density evaluator: the emitter that turns a program into machine code | yes | - | - |
 | `mcrs_minecraft_worldgen_density_router` | The noise router: its build from the noise settings, the cell bounds, the cell lattice and the column bound | yes | - | - |
-| `mcrs_minecraft_worldgen_feature` | Configured and placed features: placement modifiers, tree placers, rule tests, template pools and structure templates; the generators are in worldgen_feature_place | yes | - | - |
-| `mcrs_minecraft_worldgen_feature_place` | The feature generators: trees, ores, geodes and the rest of what a placed feature writes | yes | - | - |
+| `mcrs_minecraft_worldgen_feature` | Configured and placed features: placement modifiers, tree placers, rule tests, template pools and structure templates; the generators are in worldgen_feature_place, worldgen_tree_place, worldgen_underground_place and worldgen_vegetation_place | yes | - | - |
+| `mcrs_minecraft_worldgen_feature_place` | The feature generators of the early decoration steps and of the feature types that no decoration step holds: lakes, geodes, spikes, icebergs and dungeons | yes | - | - |
+| `mcrs_minecraft_worldgen_tree_place` | The tree generator and the block state providers, tables and helpers that the feature generators share | yes | - | - |
+| `mcrs_minecraft_worldgen_underground_place` | The feature generators of the underground decoration steps: ores, speleothems, springs, crevasses and terrain skins | yes | - | - |
+| `mcrs_minecraft_worldgen_vegetation_place` | The feature generators of the vegetal decoration step: plants, patches, mushrooms, fungi, corals and growths | yes | - | - |
 | `mcrs_minecraft_worldgen_generator` | The column pipeline of the noise chunk generator: fill, surface, carvers, features, structures and the read out of the save | yes | - | - |
 | `mcrs_minecraft_worldgen_structure` | Structures, structure sets, template pools, jigsaw assembly and structure placement | yes | - | - |
 | `mcrs_minecraft_worldgen_structure_place` | What the hardcoded structure pieces write: the piece canvas, the per-family painters and the after-place hooks | yes | - | - |

@@ -71,7 +71,7 @@ const NO_STD_PACKAGES: [&str; 34] = [
     "mcrs_voxel",
 ];
 
-const NO_BEVY_PACKAGES: [&str; 232] = [
+const NO_BEVY_PACKAGES: [&str; 235] = [
     "mcrs_atomic_file",
     "mcrs_command",
     "mcrs_command_graph",
@@ -287,6 +287,9 @@ const NO_BEVY_PACKAGES: [&str; 232] = [
     "mcrs_minecraft_worldgen_density_router",
     "mcrs_minecraft_worldgen_feature",
     "mcrs_minecraft_worldgen_feature_place",
+    "mcrs_minecraft_worldgen_tree_place",
+    "mcrs_minecraft_worldgen_underground_place",
+    "mcrs_minecraft_worldgen_vegetation_place",
     "mcrs_minecraft_worldgen_generator",
     "mcrs_minecraft_worldgen_flat",
     "mcrs_minecraft_worldgen_seed_map",

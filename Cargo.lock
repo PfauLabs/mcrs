@@ -11912,36 +11912,24 @@ dependencies = [
 name = "mcrs_minecraft_worldgen_feature_place"
 version = "0.5.8"
 dependencies = [
- "bytes",
  "fixedbitset",
  "glam",
- "mcrs_minecraft_biome",
  "mcrs_minecraft_block_entity",
- "mcrs_minecraft_block_key",
  "mcrs_minecraft_block_predicate",
  "mcrs_minecraft_chunk",
- "mcrs_minecraft_codec",
  "mcrs_minecraft_core",
  "mcrs_minecraft_entity_type_key",
- "mcrs_minecraft_fixtures",
  "mcrs_minecraft_loot",
  "mcrs_minecraft_noise",
- "mcrs_minecraft_numeric",
  "mcrs_minecraft_random",
- "mcrs_minecraft_registries",
- "mcrs_minecraft_resource_id",
- "mcrs_minecraft_scheduled_tick",
  "mcrs_minecraft_trig",
  "mcrs_minecraft_value_provider",
  "mcrs_minecraft_volume",
  "mcrs_minecraft_worldgen_feature",
- "mcrs_minecraft_worldgen_feature_place",
  "mcrs_minecraft_worldgen_fixtures",
- "mcrs_minecraft_worldgen_surface",
  "mcrs_minecraft_worldgen_template_place",
+ "mcrs_minecraft_worldgen_tree_place",
  "mcrs_voxel",
- "rustc-hash 2.1.1",
- "serde_json",
 ]
 
 [[package]]
@@ -12047,6 +12035,9 @@ dependencies = [
  "mcrs_minecraft_worldgen_surface",
  "mcrs_minecraft_worldgen_template_place",
  "mcrs_minecraft_worldgen_terrain",
+ "mcrs_minecraft_worldgen_tree_place",
+ "mcrs_minecraft_worldgen_underground_place",
+ "mcrs_minecraft_worldgen_vegetation_place",
  "mcrs_voxel",
  "rand_xoshiro",
  "rustc-hash 2.1.1",
@@ -12345,6 +12336,80 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.18",
  "tracing",
+]
+
+[[package]]
+name = "mcrs_minecraft_worldgen_tree_place"
+version = "0.5.8"
+dependencies = [
+ "bytes",
+ "fixedbitset",
+ "glam",
+ "mcrs_minecraft_block_entity",
+ "mcrs_minecraft_block_key",
+ "mcrs_minecraft_block_predicate",
+ "mcrs_minecraft_chunk",
+ "mcrs_minecraft_codec",
+ "mcrs_minecraft_core",
+ "mcrs_minecraft_fixtures",
+ "mcrs_minecraft_noise",
+ "mcrs_minecraft_numeric",
+ "mcrs_minecraft_random",
+ "mcrs_minecraft_registries",
+ "mcrs_minecraft_resource_id",
+ "mcrs_minecraft_trig",
+ "mcrs_minecraft_value_provider",
+ "mcrs_minecraft_volume",
+ "mcrs_minecraft_worldgen_feature",
+ "mcrs_minecraft_worldgen_fixtures",
+ "mcrs_minecraft_worldgen_tree_place",
+ "mcrs_voxel",
+ "rustc-hash 2.1.1",
+ "serde_json",
+]
+
+[[package]]
+name = "mcrs_minecraft_worldgen_underground_place"
+version = "0.5.8"
+dependencies = [
+ "bytes",
+ "glam",
+ "mcrs_minecraft_biome",
+ "mcrs_minecraft_block_key",
+ "mcrs_minecraft_block_predicate",
+ "mcrs_minecraft_chunk",
+ "mcrs_minecraft_core",
+ "mcrs_minecraft_fixtures",
+ "mcrs_minecraft_numeric",
+ "mcrs_minecraft_random",
+ "mcrs_minecraft_scheduled_tick",
+ "mcrs_minecraft_trig",
+ "mcrs_minecraft_value_provider",
+ "mcrs_minecraft_worldgen_feature",
+ "mcrs_minecraft_worldgen_fixtures",
+ "mcrs_minecraft_worldgen_tree_place",
+ "mcrs_voxel",
+ "rustc-hash 2.1.1",
+]
+
+[[package]]
+name = "mcrs_minecraft_worldgen_vegetation_place"
+version = "0.5.8"
+dependencies = [
+ "glam",
+ "mcrs_minecraft_block_key",
+ "mcrs_minecraft_block_predicate",
+ "mcrs_minecraft_chunk",
+ "mcrs_minecraft_core",
+ "mcrs_minecraft_random",
+ "mcrs_minecraft_scheduled_tick",
+ "mcrs_minecraft_value_provider",
+ "mcrs_minecraft_worldgen_feature",
+ "mcrs_minecraft_worldgen_fixtures",
+ "mcrs_minecraft_worldgen_surface",
+ "mcrs_minecraft_worldgen_tree_place",
+ "mcrs_voxel",
+ "rustc-hash 2.1.1",
 ]
 
 [[package]]

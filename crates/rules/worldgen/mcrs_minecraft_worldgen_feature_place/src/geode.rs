@@ -9,7 +9,7 @@ use mcrs_minecraft_worldgen_feature::compile::BlockResolver;
 use mcrs_minecraft_worldgen_feature::placer::{StateMask, WorldGenVolume};
 use mcrs_voxel::BlockPos;
 
-use crate::tree::provider::{SharedNoise, StateProvider};
+use mcrs_minecraft_worldgen_tree_place::provider::{SharedNoise, StateProvider};
 
 #[derive(Clone, Debug)]
 pub struct GeodeCrystal {

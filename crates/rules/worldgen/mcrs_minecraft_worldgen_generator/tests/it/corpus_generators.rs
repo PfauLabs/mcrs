@@ -262,7 +262,7 @@ fn the_pale_garden_carpet_compiles_to_a_shape_table() -> Checked {
         .or_fault("the corpus holds pale_moss_carpet")?;
     assert_eq!(
         carpet.by_state.len(),
-        mcrs_minecraft_worldgen_feature_place::mossy_carpet::SHAPE_COUNT,
+        mcrs_minecraft_worldgen_tree_place::mossy_carpet::SHAPE_COUNT,
         "every state of the block has a shape"
     );
     let moss_block = blocks()

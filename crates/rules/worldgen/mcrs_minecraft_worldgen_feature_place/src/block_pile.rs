@@ -4,7 +4,7 @@ use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_worldgen_feature::placer::{StateMask, WorldGenVolume};
 use mcrs_voxel::BlockPos;
 
-use crate::tree::provider::StateProvider;
+use mcrs_minecraft_worldgen_tree_place::provider::StateProvider;
 
 #[derive(Clone, Debug)]
 pub struct CompiledBlockPile {

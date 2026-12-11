@@ -25,16 +25,16 @@ use mcrs_minecraft_worldgen_feature::compile::{
 use mcrs_minecraft_worldgen_feature::placer::{
     BiomeMask, BlockLayout, PropertyLayout, StateCount, StateMask, WorldStates,
 };
-use mcrs_minecraft_worldgen_feature_place::mossy_carpet::{
-    CarpetShape, MossyCarpetStates, SHAPE_COUNT, WallSide,
-};
-use mcrs_minecraft_worldgen_feature_place::multiface_growth::MultifaceStates;
-use mcrs_minecraft_worldgen_feature_place::tables::{
-    BlockTables, DoublePlant, MushroomFaces, Waterlogging,
-};
-use mcrs_minecraft_worldgen_feature_place::tree::TreeTables;
 use mcrs_minecraft_worldgen_key::registry_keys::Biome;
 use mcrs_minecraft_worldgen_template_place::block_mask;
+use mcrs_minecraft_worldgen_tree_place::mossy_carpet::{
+    CarpetShape, MossyCarpetStates, SHAPE_COUNT, WallSide,
+};
+use mcrs_minecraft_worldgen_tree_place::tables::{
+    BlockTables, DoublePlant, MushroomFaces, Waterlogging,
+};
+use mcrs_minecraft_worldgen_tree_place::tree_tables::TreeTables;
+use mcrs_minecraft_worldgen_vegetation_place::multiface_growth::MultifaceStates;
 use mcrs_voxel::BlockStateId;
 use rustc_hash::FxHashMap;
 use std::collections::BTreeMap;

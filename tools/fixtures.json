@@ -45,7 +45,7 @@
     "outputs": [
       {
         "file": "ore_vein.bin",
-        "to": "crates/rules/worldgen/mcrs_minecraft_worldgen_feature_place/tests/fixtures/vanilla"
+        "to": "crates/rules/worldgen/mcrs_minecraft_worldgen_underground_place/tests/fixtures/vanilla"
       }
     ]
   },
@@ -55,7 +55,7 @@
     "outputs": [
       {
         "file": "tree_geometry.bin",
-        "to": "crates/rules/worldgen/mcrs_minecraft_worldgen_feature_place/tests/fixtures/vanilla"
+        "to": "crates/rules/worldgen/mcrs_minecraft_worldgen_tree_place/tests/fixtures/vanilla"
       }
     ]
   },

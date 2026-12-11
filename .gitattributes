@@ -24,8 +24,8 @@ crates/rules/worldgen/mcrs_minecraft_worldgen_generator/tests/fixtures/template_
 crates/rules/worldgen/mcrs_minecraft_worldgen_generator/tests/fixtures/structure_pieces.bin linguist-generated
 crates/rules/worldgen/mcrs_minecraft_worldgen_generator/tests/fixtures/structure_geometry.bin linguist-generated
 crates/data/feature/mcrs_minecraft_worldgen_feature/tests/fixtures/vanilla/feature_steps.bin linguist-generated
-crates/rules/worldgen/mcrs_minecraft_worldgen_feature_place/tests/fixtures/vanilla/ore_vein.bin linguist-generated
-crates/rules/worldgen/mcrs_minecraft_worldgen_feature_place/tests/fixtures/vanilla/tree_geometry.bin linguist-generated
+crates/rules/worldgen/mcrs_minecraft_worldgen_underground_place/tests/fixtures/vanilla/ore_vein.bin linguist-generated
+crates/rules/worldgen/mcrs_minecraft_worldgen_tree_place/tests/fixtures/vanilla/tree_geometry.bin linguist-generated
 crates/data/worldgen/mcrs_minecraft_worldgen_structure/tests/fixtures/vanilla/structure_cells.bin linguist-generated
 crates/rules/worldgen/mcrs_minecraft_worldgen/tests/fixtures/vanilla/beard.bin linguist-generated
 crates/rules/inventory/mcrs_minecraft_loot_table_bake/tests/fixtures/vanilla/loot.bin linguist-generated

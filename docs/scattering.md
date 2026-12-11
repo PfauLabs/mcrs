@@ -708,9 +708,9 @@ world — each fixture is a dump from `tools/vanilla-oracle` and carries
 - the sort, per shipped biome source
   (`crates/data/feature/mcrs_minecraft_worldgen_feature/tests/it/feature_sort.rs`);
 - ore geometry over a flat all-stone array
-  (`crates/rules/worldgen/mcrs_minecraft_worldgen_feature_place/tests/it/ore_vein_parity.rs`);
+  (`crates/rules/worldgen/mcrs_minecraft_worldgen_underground_place/tests/it/ore_vein_parity.rs`);
 - tree geometry, through the oracle's stub level
-  (`crates/rules/worldgen/mcrs_minecraft_worldgen_feature_place/tests/it/tree_geometry_parity.rs`).
+  (`crates/rules/worldgen/mcrs_minecraft_worldgen_tree_place/tests/it/tree_geometry_parity.rs`).
 
 Decorated chunks of a real world are not attainable (§15 of `worldgen.md`,
 S3): a dump taken from a running server is a dump of one route.

@@ -4,7 +4,7 @@ use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_value_provider::IntProvider;
 use mcrs_minecraft_worldgen_feature::placer::{Predicate, StateMask, WorldGenVolume};
 
-use crate::tree::provider::StateProvider;
+use mcrs_minecraft_worldgen_tree_place::provider::StateProvider;
 use mcrs_voxel::BlockPos;
 
 #[derive(Clone, Debug)]

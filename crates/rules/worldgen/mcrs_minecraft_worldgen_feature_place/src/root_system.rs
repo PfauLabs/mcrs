@@ -5,8 +5,8 @@ use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_worldgen_feature::placer::{Predicate, StateMask, WorldGenVolume};
 use mcrs_voxel::BlockPos;
 
-use crate::tree::provider::StateProvider;
-use crate::tree::survive::SurviveRule;
+use mcrs_minecraft_worldgen_tree_place::provider::StateProvider;
+use mcrs_minecraft_worldgen_tree_place::survive::SurviveRule;
 
 const BY_2D: [IVec3; 4] = [
     IVec3::new(0, 0, 1),

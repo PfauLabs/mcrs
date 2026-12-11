@@ -429,6 +429,9 @@ mcrs_minecraft_worldgen_surface = { path = "crates/data/worldgen/mcrs_minecraft_
 mcrs_minecraft_block_entity = { path = "crates/data/block/mcrs_minecraft_block_entity" }
 mcrs_minecraft_worldgen_feature = { path = "crates/data/feature/mcrs_minecraft_worldgen_feature", default-features = false }
 mcrs_minecraft_worldgen_feature_place = { path = "crates/rules/worldgen/mcrs_minecraft_worldgen_feature_place", default-features = false }
+mcrs_minecraft_worldgen_tree_place = { path = "crates/rules/worldgen/mcrs_minecraft_worldgen_tree_place", default-features = false }
+mcrs_minecraft_worldgen_underground_place = { path = "crates/rules/worldgen/mcrs_minecraft_worldgen_underground_place", default-features = false }
+mcrs_minecraft_worldgen_vegetation_place = { path = "crates/rules/worldgen/mcrs_minecraft_worldgen_vegetation_place", default-features = false }
 mcrs_minecraft_worldgen_generator = { path = "crates/rules/worldgen/mcrs_minecraft_worldgen_generator", default-features = false }
 mcrs_minecraft_worldgen_flat = { path = "crates/rules/worldgen/mcrs_minecraft_worldgen_flat" }
 mcrs_minecraft_worldgen_seed_map = { path = "crates/rules/worldgen/mcrs_minecraft_worldgen_seed_map" }
@@ -659,6 +662,18 @@ opt-level = 3
 codegen-backend = "llvm"
 
 [profile.dev.package."mcrs_minecraft_worldgen_feature_place"]
+opt-level = 3
+codegen-backend = "llvm"
+
+[profile.dev.package."mcrs_minecraft_worldgen_tree_place"]
+opt-level = 3
+codegen-backend = "llvm"
+
+[profile.dev.package."mcrs_minecraft_worldgen_underground_place"]
+opt-level = 3
+codegen-backend = "llvm"
+
+[profile.dev.package."mcrs_minecraft_worldgen_vegetation_place"]
 opt-level = 3
 codegen-backend = "llvm"
 

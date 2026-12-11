@@ -5,7 +5,7 @@ use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_worldgen_feature::placer::{BiomeMask, Predicate, WorldGenVolume};
 use mcrs_voxel::BlockPos;
 
-use crate::tree::provider::StateProvider;
+use mcrs_minecraft_worldgen_tree_place::provider::StateProvider;
 
 const WIDTH: usize = 16;
 const DEPTH: usize = 8;

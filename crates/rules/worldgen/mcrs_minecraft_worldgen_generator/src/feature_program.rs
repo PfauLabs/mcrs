@@ -15,7 +15,6 @@ use mcrs_minecraft_worldgen_feature::placer::{Modifier, WorldStates};
 use mcrs_minecraft_worldgen_feature::pool::LiquidSettings;
 use mcrs_minecraft_worldgen_feature::proto::{ProcessorList, processor_list};
 use mcrs_minecraft_worldgen_feature::template::{FrozenTemplate, TemplateManifest};
-use mcrs_minecraft_worldgen_feature_place::tree::TreeTables;
 use mcrs_minecraft_worldgen_structure::frozen::{
     ElementId, FrozenElement, FrozenStructure, FrozenStructures, StructureId, StructureKind,
 };
@@ -35,6 +34,7 @@ use mcrs_minecraft_worldgen_structure_place::template_piece::{
 };
 use mcrs_minecraft_worldgen_structure_place::woodland_mansion::WoodlandMansionBlocks;
 use mcrs_minecraft_worldgen_template_place::{ChainKind, CompiledChain, compile_chain};
+use mcrs_minecraft_worldgen_tree_place::tree_tables::TreeTables;
 use mcrs_voxel::BlockPos;
 use std::ops::Range;
 use std::sync::Arc;
