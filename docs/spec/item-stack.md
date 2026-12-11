@@ -2968,6 +2968,15 @@ a number to the nearest limit, as for the amplifier (STK-SHP-034). Two samples o
 `wire` with the value `checked` in an `int` shape states a check of the range on the wire
 (STK-SHP-080).
 
+The key `read` with the value `lenient` beside the shape of a field changes the reader of the saved
+form. A value of the field that is not valid for its shape gives an absent field. The reader then
+takes the default of the field, or keeps no value when the field has no default. The map stays
+valid. This is an exception to STK-SHP-001. The key does not change the writer or the wire form.
+Two fields have this key:
+
+- `range` of an inline sound event, with no default (STK-SHP-029);
+- `duration` of an entry of `minecraft:suspicious_stew_effects`, with the default 160 (STK-SHP-044).
+
 **STK-SHP-066** (`source_suggested_black_box_confirmed`, wire). Some values have two cases, and a
 boolean byte selects the case on the wire. The saved form has no tag for the case. The reader of
 the saved form tries the cases in a fixed order and takes the first case that accepts the value.
