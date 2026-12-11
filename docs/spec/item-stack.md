@@ -1487,7 +1487,8 @@ component of section 8 with a value out of the range of its saved form. Reason: 
 save or hash that component.
 
 No vanilla writer writes an id that is not in a list of names. The reader of the wire form must give
-a decode error for such an id. This applies to each list of names of section 8. The provenance of
+a decode error for such an id. A negative id and an id in a gap of a list with gaps, for example
+the id 6 of `minecraft:rabbit/variant`, are such ids. This applies to each list of names of section 8. The provenance of
 this paragraph is `design`. Deviation D16 records the reference behaviour, and experiment E33 shows
 it. Each case of the fixture `docs/spec/fixtures/item-component-wire-reads.json` has the expected
 outcome `decode_error`. A case with the field `json` is a case of this paragraph, and that field
@@ -3594,7 +3595,9 @@ The wire form `7F` of `minecraft:wolf/variant` is a decode error, because the re
   |------|--------------------------------|
   | `llama/variant`, `parrot/variant`, `salmon/size`, `mooshroom/variant` | the name with the nearest id: the id 0 for a negative id, the largest id for a larger id |
   | `horse/variant` | the name with the id `i` mod 7, where the result is in `0..6` |
-  | each other list | the name with the id 0 |
+  | each other list, also for an id in a gap of `rabbit/variant` or `tropical_fish/pattern` | the name with the id 0 |
+
+  The reference reader gives no decode error for such an id.
 
 - **mcrs**: the reader of the wire form gives a decode error for such an id. Reason: a strict reader
   refuses input that no conforming writer produces.
@@ -4158,8 +4161,10 @@ Steps:
 2. Give each wire form of the kind "decode" to the reader. Read the JSON of the result.
 3. Put the results into `docs/spec/fixtures/item-component-wire-reads.json`.
 
-Each case has an id one larger than the largest id of its list, or the id -1. The horse list has
-one more case with the id 8. The cases cover these lists:
+Each case has the id -1 or an id that is not in its list. For a list without gaps, that id is
+one larger than the largest id. The rabbit list has the id 6, in the gap below the id 99. The
+tropical fish pattern has the id 2, which is not a packed id of a pattern. The horse list has one
+more case with the id 8. The cases cover these lists:
 
 - the rarity, the dye colour, the swing type and the use animation;
 - the variants of llama, horse, parrot, mooshroom, fox, axolotl and rabbit;
@@ -4173,6 +4178,7 @@ Results:
 - The horse list gives the id 0 for the id 7, the id 1 for the id 8, and the id 6 for -1.
 - Each other list gives the name with the id 0 for each case. For the rabbit and the tropical fish
   pattern, that name is also the default name of the list.
+- No case of a list of names gives a decode error.
 
 **E34.** Rule: STK-SHP-069.
 
