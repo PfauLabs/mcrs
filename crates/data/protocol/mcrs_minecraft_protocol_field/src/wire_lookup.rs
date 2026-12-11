@@ -1,6 +1,8 @@
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_registries::{BlockStates, Namer, Registries, ResolveError, Resolver};
-use mcrs_minecraft_resource::{Registered, ResourceKeyBuf, ResourceLocationBuf, TagKeyBuf};
+use mcrs_minecraft_resource::{
+    Registered, ResourceKeyBuf, ResourceLocation, ResourceLocationBuf, TagKeyBuf,
+};
 use mcrs_minecraft_resource_id::{Id, TagId};
 
 #[derive(Clone, Copy)]
@@ -31,6 +33,18 @@ impl Resolver for WireLookup<'_> {
     fn tag<R: Registered>(&self, tag: &TagKeyBuf<R>) -> Result<TagId<R>, ResolveError> {
         self.registries.tag(tag)
     }
+
+    fn number_in(&self, registry: ResourceLocation<'_>, name: ResourceLocation<'_>) -> Option<u16> {
+        self.registries.number_in(registry, name)
+    }
+
+    fn tag_number_in(
+        &self,
+        registry: ResourceLocation<'_>,
+        name: ResourceLocation<'_>,
+    ) -> Option<u16> {
+        self.registries.tag_number_in(registry, name)
+    }
 }
 
 impl Namer for WireLookup<'_> {
@@ -40,6 +54,18 @@ impl Namer for WireLookup<'_> {
 
     fn tag_name<R: Registered>(&self, tag: TagId<R>) -> Option<&ResourceLocationBuf> {
         self.registries.tag_name(tag)
+    }
+
+    fn name_in(&self, registry: ResourceLocation<'_>, number: u16) -> Option<ResourceLocation<'_>> {
+        self.registries.name_in(registry, number)
+    }
+
+    fn tag_name_in(
+        &self,
+        registry: ResourceLocation<'_>,
+        number: u16,
+    ) -> Option<ResourceLocation<'_>> {
+        self.registries.tag_name_in(registry, number)
     }
 }
 

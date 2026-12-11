@@ -10,7 +10,9 @@ use core::fmt;
 use core::hash::{Hash, Hasher};
 use core::marker::PhantomData;
 
-use mcrs_minecraft_resource::{Registered, ResourceKeyBuf, ResourceLocationBuf, TagKeyBuf};
+use mcrs_minecraft_resource::{
+    Registered, ResourceKeyBuf, ResourceLocation, ResourceLocationBuf, TagKeyBuf,
+};
 
 use crate::ResolveError;
 
@@ -125,12 +127,28 @@ pub trait Resolver {
     fn id<R: Registered>(&self, key: &ResourceKeyBuf<R>) -> Result<Id<R>, ResolveError>;
 
     fn tag<R: Registered>(&self, tag: &TagKeyBuf<R>) -> Result<TagId<R>, ResolveError>;
+
+    fn number_in(&self, registry: ResourceLocation<'_>, name: ResourceLocation<'_>) -> Option<u16>;
+
+    fn tag_number_in(
+        &self,
+        registry: ResourceLocation<'_>,
+        name: ResourceLocation<'_>,
+    ) -> Option<u16>;
 }
 
 pub trait Namer {
     fn name<R: Registered>(&self, id: Id<R>) -> Option<&ResourceLocationBuf>;
 
     fn tag_name<R: Registered>(&self, tag: TagId<R>) -> Option<&ResourceLocationBuf>;
+
+    fn name_in(&self, registry: ResourceLocation<'_>, number: u16) -> Option<ResourceLocation<'_>>;
+
+    fn tag_name_in(
+        &self,
+        registry: ResourceLocation<'_>,
+        number: u16,
+    ) -> Option<ResourceLocation<'_>>;
 }
 
 pub trait Resolve: Sized {

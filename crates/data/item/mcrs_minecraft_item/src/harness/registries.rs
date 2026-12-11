@@ -1,6 +1,6 @@
 use mcrs_minecraft_registries::{IdSet, Namer, Resolver};
 use mcrs_minecraft_resource::{
-    Registered, RegistryKey, ResourceKeyBuf, ResourceLocationBuf, TagKeyBuf,
+    Registered, RegistryKey, ResourceKeyBuf, ResourceLocation, ResourceLocationBuf, TagKeyBuf,
 };
 use mcrs_minecraft_resource_id::{Id, TagId};
 use serde::Deserialize;
@@ -10,6 +10,7 @@ use std::fs;
 use std::sync::LazyLock;
 
 struct SampleRegistry {
+    key: ResourceLocation<'static>,
     names: Vec<ResourceLocationBuf>,
     tags: Vec<(ResourceLocationBuf, Vec<u16>)>,
 }
@@ -39,7 +40,11 @@ impl SampleRegistries {
                 (name, members.iter().map(|member| number(member)).collect())
             })
             .collect();
-        let registry = SampleRegistry { names, tags };
+        let registry = SampleRegistry {
+            key: key.location(),
+            names,
+            tags,
+        };
         self.0.insert(TypeId::of::<R>(), registry);
         self
     }
@@ -48,6 +53,10 @@ impl SampleRegistries {
         self.0
             .get(&TypeId::of::<R>())
             .ok_or_else(|| format!("the samples hold no {}", std::any::type_name::<R>()))
+    }
+
+    fn registry_in(&self, registry: ResourceLocation<'_>) -> Option<&SampleRegistry> {
+        self.0.values().find(|entry| entry.key == registry)
     }
 }
 
@@ -77,6 +86,28 @@ impl Resolver for SampleRegistries {
             .and_then(|at| TagId::checked(u16::try_from(at).ok()?, registry.tags.len()))
             .ok_or_else(|| format!("the samples hold no tag #{}", tag.location()).into())
     }
+
+    fn number_in(&self, registry: ResourceLocation<'_>, name: ResourceLocation<'_>) -> Option<u16> {
+        let at = self
+            .registry_in(registry)?
+            .names
+            .iter()
+            .position(|entry| *entry == name)?;
+        u16::try_from(at).ok()
+    }
+
+    fn tag_number_in(
+        &self,
+        registry: ResourceLocation<'_>,
+        name: ResourceLocation<'_>,
+    ) -> Option<u16> {
+        let at = self
+            .registry_in(registry)?
+            .tags
+            .iter()
+            .position(|(entry, _)| *entry == name)?;
+        u16::try_from(at).ok()
+    }
 }
 
 impl Namer for SampleRegistries {
@@ -87,6 +118,22 @@ impl Namer for SampleRegistries {
     fn tag_name<R: Registered>(&self, tag: TagId<R>) -> Option<&ResourceLocationBuf> {
         let (name, _) = self.registry::<R>().ok()?.tags.get(tag.index())?;
         Some(name)
+    }
+
+    fn name_in(&self, registry: ResourceLocation<'_>, number: u16) -> Option<ResourceLocation<'_>> {
+        self.registry_in(registry)?
+            .names
+            .get(usize::from(number))
+            .map(ResourceLocationBuf::as_location)
+    }
+
+    fn tag_name_in(
+        &self,
+        registry: ResourceLocation<'_>,
+        number: u16,
+    ) -> Option<ResourceLocation<'_>> {
+        let (name, _) = self.registry_in(registry)?.tags.get(usize::from(number))?;
+        Some(name.as_location())
     }
 }
 
