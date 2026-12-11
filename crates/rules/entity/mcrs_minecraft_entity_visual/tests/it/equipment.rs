@@ -1,6 +1,6 @@
 use mcrs_minecraft_entity_visual::Equipment;
 use mcrs_minecraft_entity_visual::EquippableAsset;
-use mcrs_minecraft_item::component::equippable::EquipmentSlot;
+use mcrs_minecraft_item_equipment::EquipmentSlot;
 use mcrs_minecraft_item_equipment::Equippable;
 use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_item_shape::Typed;

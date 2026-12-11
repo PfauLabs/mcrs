@@ -8,7 +8,7 @@ use mcrs_minecraft_enchantment::level_based_value::LevelBasedValue;
 use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
 use mcrs_minecraft_environment_key::registry_keys::WorldClock;
 use mcrs_minecraft_item::component::EquipmentSlotGroup;
-use mcrs_minecraft_item::component::equippable::EquipmentSlot;
+use mcrs_minecraft_item_equipment::EquipmentSlot;
 use mcrs_minecraft_item_predicate::BakedItemPredicate;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_location_predicate::{

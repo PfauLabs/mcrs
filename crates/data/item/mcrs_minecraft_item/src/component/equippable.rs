@@ -1,5 +1,6 @@
 use mcrs_minecraft_codec::{default_true, is_true};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_item_equipment::EquipmentSlot;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 
 use mcrs_minecraft_registries::{Refs, Resolved, registry_value};
@@ -10,99 +11,6 @@ use crate::component::registry_ref::null_as_default;
 use mcrs_minecraft_registries::Wire;
 use mcrs_minecraft_wire::{Decode, Encode, Result, VarInt};
 use std::io::Write;
-
-#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-#[repr(u8)]
-pub enum EquipmentSlot {
-    MainHand,
-    OffHand,
-    Feet,
-    Legs,
-    Chest,
-    Head,
-    Body,
-    Saddle,
-}
-
-impl EquipmentSlot {
-    pub const ALL: [Self; 8] = [
-        Self::MainHand,
-        Self::OffHand,
-        Self::Feet,
-        Self::Legs,
-        Self::Chest,
-        Self::Head,
-        Self::Body,
-        Self::Saddle,
-    ];
-
-    pub fn from_id(id: u8) -> Option<Self> {
-        Self::ALL.get(id as usize).copied()
-    }
-
-    pub const fn equippable_id(self) -> u8 {
-        match self {
-            Self::MainHand => 0,
-            Self::Feet => 1,
-            Self::Legs => 2,
-            Self::Chest => 3,
-            Self::Head => 4,
-            Self::OffHand => 5,
-            Self::Body => 6,
-            Self::Saddle => 7,
-        }
-    }
-
-    #[must_use]
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::MainHand => "mainhand",
-            Self::OffHand => "offhand",
-            Self::Feet => "feet",
-            Self::Legs => "legs",
-            Self::Chest => "chest",
-            Self::Head => "head",
-            Self::Body => "body",
-            Self::Saddle => "saddle",
-        }
-    }
-
-    pub const fn from_equippable_id(id: u8) -> Self {
-        match id {
-            1 => Self::Feet,
-            2 => Self::Legs,
-            3 => Self::Chest,
-            4 => Self::Head,
-            5 => Self::OffHand,
-            6 => Self::Body,
-            7 => Self::Saddle,
-            _ => Self::MainHand,
-        }
-    }
-}
-
-impl std::str::FromStr for EquipmentSlot {
-    type Err = UnknownEquipmentSlot;
-
-    fn from_str(name: &str) -> std::result::Result<Self, Self::Err> {
-        Self::ALL
-            .into_iter()
-            .find(|slot| slot.name() == name)
-            .ok_or(UnknownEquipmentSlot)
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct UnknownEquipmentSlot;
-
-impl std::fmt::Display for UnknownEquipmentSlot {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.write_str("unknown equipment slot")
-    }
-}
-
-impl std::error::Error for UnknownEquipmentSlot {}
 
 #[registry_value]
 #[derive(mcrs_minecraft_registries::FromWire, Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -206,22 +114,5 @@ impl Decode<'_> for Equippable<Wire> {
             can_be_sheared: bool::decode(r)?,
             shearing_sound: Option::decode(r)?,
         })
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn each_slot_name_is_its_serde_name_and_parses_back() {
-        for slot in EquipmentSlot::ALL {
-            assert_eq!(
-                serde_json::to_string(&slot).ok(),
-                Some(format!("\"{}\"", slot.name()))
-            );
-            assert_eq!(slot.name().parse(), Ok(slot));
-        }
-        assert_eq!("tail".parse::<EquipmentSlot>(), Err(UnknownEquipmentSlot));
     }
 }

@@ -9,8 +9,8 @@ use mcrs_minecraft_entity_view::{RecordedClip, RecordedClips};
 use mcrs_minecraft_entity_visual::{
     Age, ClientEntity, Equipment, Living, Motion, Placement, SyncedData, VariantId,
 };
-use mcrs_minecraft_item::component::equippable::EquipmentSlot;
 use mcrs_minecraft_item::definition::Items;
+use mcrs_minecraft_item_equipment::EquipmentSlot;
 use mcrs_minecraft_item_stack::{Count, ItemTemplate, Kind};
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_registries::CurrentRegistries;

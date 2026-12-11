@@ -1,0 +1,1 @@
+mod equipment_slot;

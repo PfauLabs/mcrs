@@ -1,4 +1,4 @@
-use mcrs_minecraft_item::component::equippable::EquipmentSlot;
+use mcrs_minecraft_item_equipment::EquipmentSlot;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;

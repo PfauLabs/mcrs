@@ -20,7 +20,6 @@ mcrs_minecraft_entity_library.workspace = true
 mcrs_minecraft_entity_type_key.workspace = true
 mcrs_minecraft_entity_visual = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_entity_visual_frame = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_item = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_item_equipment.workspace = true
 mcrs_minecraft_item_shape.workspace = true
 mcrs_minecraft_item_stack.workspace = true
