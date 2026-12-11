@@ -7,6 +7,7 @@ mod entity_tags_predicate;
 mod entity_view;
 mod equipment_predicate;
 mod movement_predicate;
+mod nbt_predicate;
 mod predicate_issue;
 mod predicate_scratch;
 mod predicate_tables;

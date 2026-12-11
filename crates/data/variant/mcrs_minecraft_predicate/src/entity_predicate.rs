@@ -7,7 +7,7 @@ use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::GameMode;
-use mcrs_minecraft_item::component::common::NbtPredicate;
+
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_shape::shapes::{
     ENTITY_COMPONENTS_ROOT, ENTITY_PREDICATES_ROOT, MOB_EFFECTS_PREDICATE_ROOT, SHAPES,
@@ -31,6 +31,7 @@ use crate::entity_flags_predicate::EntityFlagsPredicate;
 use crate::entity_tags_predicate::EntityTagsPredicate;
 use crate::equipment_predicate::EquipmentPredicate;
 use crate::movement_predicate::MovementPredicate;
+use crate::nbt_predicate::NbtPredicate;
 use crate::predicate_issue::PredicateIssue;
 use crate::slots_predicate::SlotsPredicate;
 use mcrs_minecraft_location_predicate::BakedLocationPredicate;
