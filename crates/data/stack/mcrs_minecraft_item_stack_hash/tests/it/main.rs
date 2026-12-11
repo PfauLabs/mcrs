@@ -5,6 +5,7 @@ mod hashed_stack;
 mod item_stack;
 mod plain_golden;
 mod predicate_golden;
+mod random_round_trip;
 mod saved;
 mod saved_seed;
 mod shaped;

@@ -8856,6 +8856,7 @@ dependencies = [
  "mcrs_minecraft_text",
  "mcrs_minecraft_wire",
  "mcrs_test_alloc",
+ "rand 0.10.0",
  "serde",
  "serde_json",
 ]

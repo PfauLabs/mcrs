@@ -17,6 +17,5 @@ mod reference {
 mod stack {
     mod recipe_packets;
     mod scaffold;
-    mod symmetry;
     mod wire_frame;
 }
