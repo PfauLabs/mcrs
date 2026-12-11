@@ -9,15 +9,17 @@ use mcrs_minecraft_engine_item::ItemPlugin;
 use mcrs_minecraft_engine_item::Stacks;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
+use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_item_stack::PatchEntry;
 use mcrs_minecraft_item_stack::UndecodedWireValue;
-use mcrs_minecraft_item_stack_fixtures::report_names;
 use mcrs_minecraft_item_table::DefinitionFile;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_item_table::bake;
+use mcrs_minecraft_resource::ResourceLocation;
 
 pub const PLAIN: Kind = Kind(0);
 pub const SWORD: Kind = Kind(1);
@@ -40,6 +42,27 @@ const DEFINITIONS: [(&str, &str); 4] = [
     ),
 ];
 
+struct ComponentNames;
+
+impl NameLookup for ComponentNames {
+    fn id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
+        if table != NameTable::DataComponentType {
+            return None;
+        }
+        let index = DataComponentType::ENTRIES
+            .iter()
+            .position(|known| *known == name)?;
+        u16::try_from(index).ok()
+    }
+
+    fn name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {
+        if table != NameTable::DataComponentType {
+            return None;
+        }
+        DataComponentType::ENTRIES.get(usize::from(id)).copied()
+    }
+}
+
 pub static TABLE: LazyLock<ItemTable> = LazyLock::new(|| {
     let sources: Vec<String> = (0u16..)
         .zip(DEFINITIONS)
@@ -49,13 +72,12 @@ pub static TABLE: LazyLock<ItemTable> = LazyLock::new(|| {
             )
         })
         .collect();
-    let names = report_names().expect("the report names load");
     bake(
         sources.iter().map(|source| DefinitionFile {
             name: "test",
             bytes: source.as_bytes(),
         }),
-        names,
+        &ComponentNames,
     )
     .expect("the test items bake")
     .table
