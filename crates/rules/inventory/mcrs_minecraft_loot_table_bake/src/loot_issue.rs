@@ -1,5 +1,6 @@
 use core::fmt;
 
+use mcrs_minecraft_item_stack::SavedError;
 use mcrs_minecraft_loot_condition::ParamNotAllowed;
 use mcrs_minecraft_loot_condition_bake::ConditionProblem;
 use mcrs_minecraft_resource::ResourceLocationBuf;
@@ -32,6 +33,7 @@ pub enum LootProblem {
     ChainTooLong,
     NoChildren,
     AlternativeWithoutCondition,
+    BadComponentValue(SavedError),
 }
 
 impl fmt::Display for LootIssue {
@@ -78,6 +80,7 @@ impl fmt::Display for LootIssue {
             LootProblem::AlternativeWithoutCondition => {
                 f.write_str("a child of an alternatives entry other than the last has no condition")
             }
+            LootProblem::BadComponentValue(error) => write!(f, "{error}"),
         }
     }
 }

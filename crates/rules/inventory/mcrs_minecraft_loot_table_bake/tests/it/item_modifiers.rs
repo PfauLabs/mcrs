@@ -4,11 +4,14 @@ use std::sync::LazyLock;
 use glam::DVec3;
 use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
+use mcrs_minecraft_item_component_key::component_type::ComponentType;
+use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_equipment::{
     AttributeModifier, AttributeModifiers, ModifierDisplay, SlotGroup,
 };
 use mcrs_minecraft_item_shape::{Holds, NoNames};
 use mcrs_minecraft_item_stack::Count;
+use mcrs_minecraft_item_stack::SavedError;
 use mcrs_minecraft_item_stack::{Damage, ItemStack};
 use mcrs_minecraft_item_table::StackWithTable;
 use mcrs_minecraft_location_predicate::BlockHost;
@@ -327,6 +330,39 @@ fn modifier_chain(chain: &str, modifiers: usize) -> Vec<(String, String)> {
         .collect()
 }
 
+const COMPONENT_VALUES: [(&str, &str); 6] = [
+    (
+        "known_pattern",
+        r#"{"type": "minecraft:set_banner_pattern", "append": true,
+         "patterns": [{"pattern": "minecraft:stripe_bottom", "color": "red"}]}"#,
+    ),
+    (
+        "unknown_pattern",
+        r#"{"type": "minecraft:set_banner_pattern", "append": true,
+         "patterns": [{"pattern": "minecraft:no_such_pattern", "color": "red"}]}"#,
+    ),
+    (
+        "bad_colour",
+        r#"{"type": "minecraft:set_banner_pattern", "append": false,
+         "patterns": [{"pattern": "minecraft:stripe_bottom", "color": "no_such_colour"}]}"#,
+    ),
+    (
+        "valid_patch",
+        r#"{"type": "minecraft:set_components",
+         "components": {"minecraft:damage": 2, "!minecraft:lore": {}}}"#,
+    ),
+    (
+        "unknown_enchantment",
+        r#"{"type": "minecraft:set_components",
+         "components": {"minecraft:enchantments": {"minecraft:no_such_enchantment": 1}}}"#,
+    ),
+    (
+        "repeated_key",
+        r#"{"type": "minecraft:set_components",
+         "components": {"minecraft:damage": 1, "damage": 2}}"#,
+    ),
+];
+
 static NAMED: LazyLock<(Registries, LootTables, Vec<LootIssue>)> = LazyLock::new(|| {
     let mut additions = test_additions();
     add_loot_tables(&mut additions);
@@ -342,7 +378,11 @@ static NAMED: LazyLock<(Registries, LootTables, Vec<LootIssue>)> = LazyLock::new
         .map(|(path, text)| (format!("data/n/{path}.json"), text))
         .chain(tables.map(|(name, text)| (format!("data/n/loot_table/{name}.json"), text)))
         .chain(modifier_chain("fit", 63))
-        .chain(modifier_chain("over", 64));
+        .chain(modifier_chain("over", 64))
+        .chain(
+            COMPONENT_VALUES
+                .map(|(name, text)| (format!("data/v/item_modifier/{name}.json"), text.to_owned())),
+        );
     for (path, text) in files {
         additions.files.insert("n", path, text);
     }
@@ -589,4 +629,38 @@ fn loot_mod_026_set_attributes_draws_the_slot_of_each_element() {
     );
     assert_eq!(random, expected);
     assert!(exact_stacks(&stacks, &[Some(expected_sword)]), "{stacks:?}");
+}
+
+#[test]
+fn reg_fld_749_a_component_value_that_does_not_read_is_an_issue_of_its_modifier() {
+    let mut issues: Vec<_> = NAMED
+        .2
+        .iter()
+        .filter(|issue| issue.name.namespace() == "v")
+        .map(|issue| {
+            let place = (issue.name.as_str(), issue.owner, issue.path.as_str());
+            (place, issue.problem.clone())
+        })
+        .collect();
+    issues.sort_by(|left, right| left.0.0.cmp(right.0.0));
+    let banner = ComponentType(DataComponentType::BannerPatterns.id().number());
+    let enchantments = ComponentType(DataComponentType::Enchantments.id().number());
+    let bad = |name, error| {
+        (
+            (name, IssueOwner::ItemModifier, ""),
+            LootProblem::BadComponentValue(error),
+        )
+    };
+    assert_eq!(
+        issues,
+        [
+            bad("v:bad_colour", SavedError::BadShapedValue(banner)),
+            bad("v:repeated_key", SavedError::RepeatedKey),
+            bad(
+                "v:unknown_enchantment",
+                SavedError::BadShapedValue(enchantments)
+            ),
+            bad("v:unknown_pattern", SavedError::BadShapedValue(banner)),
+        ]
+    );
 }

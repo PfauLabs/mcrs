@@ -6,10 +6,14 @@ use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_enchantment::file::EnchantmentFile;
 use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
 use mcrs_minecraft_item::component::common::EquipmentSlotGroup;
+use mcrs_minecraft_item_component_key::component_type::ComponentType;
+use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_equipment::SlotGroup;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_stack::Kind;
+use mcrs_minecraft_item_stack::SavedError;
+use mcrs_minecraft_item_stack_saved::{read_saved_bytes, read_saved_patch};
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot::registry_keys::{LootTable, NamedItemModifier};
 use mcrs_minecraft_loot_condition::{
@@ -23,7 +27,7 @@ use mcrs_minecraft_loot_table::{
     CountIncrease, Entry, EntryKind, Modifier, ModifierOp, Pool, SetAttribute, SetLevel, Span,
     Table, name_key,
 };
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_registries::{Registries, Registry};
 use mcrs_minecraft_resource::{Registered, ResourceLocation, ResourceLocationBuf, TagKey};
 use mcrs_minecraft_resource_id::Id;
@@ -119,6 +123,7 @@ impl<'a> Load<'a> {
             files: self.files,
             modifier_files: self.modifier_files,
             first_modifier: self.first_modifier,
+            names: self.names,
             conditions: ConditionBaker::new(
                 self.definitions,
                 self.registries,
@@ -216,6 +221,7 @@ pub(crate) struct Baker<'a, 'i> {
     files: &'a Registry<LootTableFile>,
     pub(crate) modifier_files: &'a Registry<ModifierFile>,
     pub(crate) first_modifier: usize,
+    names: &'a RegistryNames<'a>,
     conditions: ConditionBaker<'a, RegistryNames<'a>>,
     held: BakeReport,
     key_set: ContextKeySet,
@@ -679,6 +685,8 @@ impl Baker<'_, '_> {
             ModifierKind::Sequence { functions } => {
                 ModifierOp::Sequence(self.modifiers(Some(functions), &format!("{path}.functions")))
             }
+            ModifierKind::SetBannerPattern { patterns, .. } => self.banner_patterns(patterns, path),
+            ModifierKind::SetComponents { components } => self.set_components(components, path),
             kind => self.pending(kind, path),
         };
         self.take_problems(path);
@@ -700,6 +708,28 @@ impl Baker<'_, '_> {
             _ => {}
         }
         ModifierOp::Pending
+    }
+
+    fn banner_patterns(&mut self, patterns: &NbtTag, path: &str) -> ModifierOp {
+        let component = ComponentType(DataComponentType::BannerPatterns.id().number());
+        let read = read_saved_bytes(component, patterns, self.names, &mut Vec::new()).map(|_| ());
+        self.saved_value(read, path)
+    }
+
+    fn set_components(&mut self, components: &NbtCompound, path: &str) -> ModifierOp {
+        let read = read_saved_patch(components, self.names).map(|_| ());
+        self.saved_value(read, path)
+    }
+
+    fn saved_value(&mut self, read: Result<(), SavedError>, path: &str) -> ModifierOp {
+        match read {
+            Ok(()) => ModifierOp::Pending,
+            Err(error) => {
+                self.problems
+                    .push((path.to_owned(), LootProblem::BadComponentValue(error)));
+                ModifierOp::Unresolved
+            }
+        }
     }
 
     fn set_item(&mut self, item: &ResourceLocationBuf, path: &str) -> ModifierOp {

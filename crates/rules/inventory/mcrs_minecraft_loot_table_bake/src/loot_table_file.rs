@@ -1,12 +1,10 @@
 use mcrs_minecraft_item::Text;
-use mcrs_minecraft_item::component::banner::BannerPatterns;
-use mcrs_minecraft_item::patch::ComponentPatch;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot::slot_source_type_keys::SlotSourceType;
 use mcrs_minecraft_loot_condition_bake::{
     ConditionFile, FloatProviderFile, IntProviderFile, KeyedFile, SetFile,
 };
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use serde::Deserialize;
@@ -175,7 +173,7 @@ pub enum ModifierKind {
     #[serde(rename = "minecraft:set_custom_data", alias = "set_custom_data")]
     SetCustomData { tag: CustomDataFile },
     #[serde(rename = "minecraft:set_components", alias = "set_components")]
-    SetComponents { components: ComponentPatch<Named> },
+    SetComponents { components: NbtCompound },
     #[serde(rename = "minecraft:furnace_smelt", alias = "furnace_smelt")]
     FurnaceSmelt {
         #[serde(default = "yes")]
@@ -283,10 +281,7 @@ pub enum ModifierKind {
         properties: Vec<String>,
     },
     #[serde(rename = "minecraft:set_banner_pattern", alias = "set_banner_pattern")]
-    SetBannerPattern {
-        patterns: BannerPatterns<Named>,
-        append: bool,
-    },
+    SetBannerPattern { patterns: NbtTag, append: bool },
     #[serde(rename = "minecraft:set_potion", alias = "set_potion")]
     SetPotion { id: ResourceLocationBuf },
     #[serde(rename = "minecraft:set_random_dyes", alias = "set_random_dyes")]
