@@ -16,6 +16,7 @@ sources:
   - xtask/src/parity/mod.rs
   - xtask/src/parity/rules.rs
   - xtask/src/parity/claims.rs
+  - xtask/src/rule_coverage.rs
   - xtask/src/crate_map.rs
   - xtask/src/keys.rs
   - xtask/src/dependency_tree.rs
@@ -55,7 +56,7 @@ Each trigger runs a fixed set of checks. Run `scripts/hooks/run-checks` with no 
 |---|---|
 | `commit` | `comments`, `parity`, `fmt` |
 | `push` | `comments`, `parity`, `fmt`, `ecs-lint` |
-| `lint` | `comments`, `parity`, `fmt`, `keys`, `crate-map`, `ecs-lint` |
+| `lint` | `comments`, `rule-coverage`, `parity`, `fmt`, `keys`, `crate-map`, `ecs-lint` |
 | `clippy` | `clippy` |
 | `test` | The tests of changed crates and their dependents, plus doctests when core, resource or voxel is selected. |
 | `portability` | `no-bevy`, `layers`, `example-dependencies`, `wasm32`, `no-std` |
@@ -68,6 +69,7 @@ Each trigger runs a fixed set of checks. Run `scripts/hooks/run-checks` with no 
 |---|---|
 | `comments` | No comments in checked source and config files outside `examples/`, except `// SAFETY:` notes around Rust `unsafe` code. Files on the generated-file exemption list are skipped. `cargo run -p xtask -- strip-comments` removes prohibited comments. |
 | `parity` | Tests in parity files must load game fixtures; literal expectations fail the check. Vanilla claims against literals outside parity files give warnings when they load no fixture. [Specs and parity](/docs/en/contributing/specs-and-parity/) explains parity tests. |
+| `rule-coverage` | A report that never fails. For each file under `docs/spec/`, it lists the rule IDs that no test names. It also lists the IDs that a test names and no specification defines. A heading, a bold line or a table row that starts with an ID defines the rule. A test names a rule when its ID appears in a Rust file under a `tests` directory, in a file named `tests.rs`, `*_tests.rs` or `*_test.rs`, or in a file that holds `#[test]` or `#[cfg(test)]`. |
 | `crate-map` | `docs/crates.md` must match the descriptions in all manifests under `crates/`. This is the package map to read before adding a helper or a type. |
 | `ecs-lint` | Build the rustc driver in `lints/`, check its fixture, then check all workspace targets with warnings denied and the driver selected explicitly. |
 | `keys` | When generator inputs or outputs change, the generated registry key sources must match what the generator writes from the stored reports. Never edit a generated file by hand. |

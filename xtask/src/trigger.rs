@@ -2,6 +2,7 @@
 pub enum Check {
     Comments,
     RegistryModel,
+    RuleCoverage,
     Parity,
     Fmt,
     Clippy,
@@ -24,6 +25,7 @@ impl Check {
         match self {
             Check::Comments => "comments",
             Check::RegistryModel => "registry-model",
+            Check::RuleCoverage => "rule-coverage",
             Check::Parity => "parity",
             Check::Fmt => "fmt",
             Check::Clippy => "clippy",
@@ -56,7 +58,10 @@ impl Check {
 
     #[cfg(test)]
     pub const fn is_git_only(self) -> bool {
-        matches!(self, Check::Comments | Check::RegistryModel | Check::Parity)
+        matches!(
+            self,
+            Check::Comments | Check::RegistryModel | Check::RuleCoverage | Check::Parity
+        )
     }
 }
 
@@ -110,7 +115,7 @@ impl Trigger {
                 "before a push: the commit checks and the ECS lints of the workspace; ci runs clippy, the tests and the builds"
             }
             Trigger::Lint => {
-                "in CI on every pull request and every push to main: the commit checks over the whole branch, the crate map, the key sources regenerated when an input of the generator changed, then the ECS lints of the workspace, then the lint baseline: no more expectations of clippy and the ECS lints and no more deslop-please findings than on the base"
+                "in CI on every pull request and every push to main: the commit checks over the whole branch, the report of the specification rules that no test names, the crate map, the key sources regenerated when an input of the generator changed, then the ECS lints of the workspace, then the lint baseline: no more expectations of clippy and the ECS lints and no more deslop-please findings than on the base"
             }
             Trigger::Clippy => "in CI on every pull request and every push to main: clippy",
             Trigger::Test => {
@@ -152,7 +157,8 @@ impl Trigger {
 pub const fn checks(trigger: Trigger) -> &'static [Check] {
     use Check::{
         Clippy, Comments, CrateMap, Debt, EcsLint, ExampleDependencies, Fmt, Keys,
-        LayerDependencies, Layers, NoBevy, NoStd, Parity, Profiles, RegistryModel, Test, Wasm32,
+        LayerDependencies, Layers, NoBevy, NoStd, Parity, Profiles, RegistryModel, RuleCoverage,
+        Test, Wasm32,
     };
     match trigger {
         Trigger::Edit => &[Fmt],
@@ -161,6 +167,7 @@ pub const fn checks(trigger: Trigger) -> &'static [Check] {
         Trigger::Lint => &[
             Comments,
             RegistryModel,
+            RuleCoverage,
             Parity,
             Fmt,
             Keys,

@@ -560,6 +560,7 @@ impl Context {
             Check::Comments => crate::comments::check(&self.root, &self.head),
             Check::RegistryModel => self.registry_model(),
             Check::Parity => self.parity_check(),
+            Check::RuleCoverage => crate::rule_coverage::check(&self.root, &self.head),
             Check::Fmt => self.fmt(),
             Check::Keys => keys::check(
                 &self.root,
