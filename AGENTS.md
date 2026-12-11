@@ -292,8 +292,12 @@ this file wins.
 
 **Load `efficient-testing` before you add, change or review a test.** Do not write tests by default.
 
-- Run `cargo nextest run -p <crate>` for the crates you touched. Never use `cargo test`.
+- Run `cargo nextest run -p <crate>` for the crates you touched. Use `cargo test` only for doctests: `cargo test -p <crate> --doc`.
 - Run `cargo nextest run --workspace` once, before a push.
+- While you iterate, scope `cargo check`, `cargo clippy` and `cargo nextest` with `-p <crate>`.
+  `--workspace` is for the pre-push gate only.
+- Do not run `cargo check` before `cargo clippy` on the same scope. Clippy includes check.
+- Run clippy as `cargo clippy -p <crate> -- -D warnings`. The xtask gate uses `--workspace --all-targets --locked -- -D warnings`, and other clippy arguments rebuild units.
 - Sweeps live in a `mod exhaustive`; the default profile skips `exhaustive::` and `--profile full` runs it.
 - One integration-test binary per crate: `tests/it/main.rs` plus modules.
 - Every sweep keeps a small case in the default tier.
