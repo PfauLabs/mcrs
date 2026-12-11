@@ -132,31 +132,27 @@ jobs:
         with:
           test-tools: true
 
-      - name: run clippy, the tests and the portability builds at once
+      - name: build the xtask driver and lint the driver
+        timeout-minutes: 15
         run: |
           CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER= cargo build --locked --quiet -p xtask --target-dir "${CARGO_TARGET_DIR:-target}/xtask"
           "${CARGO_TARGET_DIR:-target}/xtask/debug/xtask" lint-driver
-          for trigger in clippy test portability; do
-            "${CARGO_TARGET_DIR:-target}/xtask/debug/xtask" "${trigger}" > "${RUNNER_TEMP}/${trigger}.log" 2>&1 &
-            echo "$!" > "${RUNNER_TEMP}/${trigger}.pid"
-          done
-          failed=
-          for trigger in clippy test portability; do
-            if wait "$(cat "${RUNNER_TEMP}/${trigger}.pid")"; then
-              echo "::group::${trigger}: passed"
-              cat "${RUNNER_TEMP}/${trigger}.log"
-              echo "::endgroup::"
-            else
-              echo "::error::${trigger} failed"
-              cat "${RUNNER_TEMP}/${trigger}.log"
-              failed=1
-            fi
-          done
-          test -z "${failed}"
+
+      - name: run clippy
+        timeout-minutes: 15
+        run: '"${CARGO_TARGET_DIR:-target}/xtask/debug/xtask" clippy'
+
+      - name: run the tests
+        timeout-minutes: 15
+        run: '"${CARGO_TARGET_DIR:-target}/xtask/debug/xtask" test'
+
+      - name: run the portability builds
+        timeout-minutes: 15
+        run: '"${CARGO_TARGET_DIR:-target}/xtask/debug/xtask" portability'
 
   clippy:
     needs: changes
-    if: needs.changes.outputs.code == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository)
+    if: needs.changes.outputs.code == 'true' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
@@ -173,7 +169,7 @@ jobs:
 
   test:
     needs: changes
-    if: needs.changes.outputs.code == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository)
+    if: needs.changes.outputs.code == 'true' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
@@ -210,7 +206,7 @@ jobs:
 
   portability:
     needs: changes
-    if: needs.changes.outputs.code == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository)
+    if: needs.changes.outputs.code == 'true' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
@@ -273,7 +269,7 @@ jobs:
         env:
           CODE: ${{ needs.changes.outputs.code }}
           OWN: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
-          FORK: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository }}
+          FORK: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
           LINT: ${{ needs.lint.result }}
           SELF_HOSTED: ${{ needs.self-hosted.result }}
           HOSTED: ${{ needs.clippy.result }} ${{ needs.test.result }} ${{ needs.portability.result }}
