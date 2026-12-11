@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_codec::{ArgbInt, Int, PositiveInt, RgbInt};
 use mcrs_minecraft_core::BlockStateNumber;
-use mcrs_minecraft_item::Template;
+use mcrs_minecraft_item::ItemValue;
 use mcrs_minecraft_registries::{
     FromWire, Namer, Refs, Resolve, ResolveError, Resolved, Resolver, WireNames, dispatch,
     registry_value,
@@ -378,7 +378,7 @@ pub struct ShriekParticle {
 )]
 #[serde(deny_unknown_fields)]
 pub struct ItemParticle<M: Refs = Resolved> {
-    pub item: Template<M>,
+    pub item: ItemValue<M>,
 }
 
 #[derive(Clone, Debug, PartialEq)]

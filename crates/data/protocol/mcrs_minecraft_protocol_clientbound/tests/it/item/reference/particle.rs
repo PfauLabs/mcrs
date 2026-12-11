@@ -1,12 +1,12 @@
 use crate::item::harness::WireCodec;
 use mcrs_minecraft_fixtures::fixture;
-use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf, TagKeyBuf};
+use mcrs_minecraft_resource::ResourceKeyBuf;
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
 
 use glam::DVec3;
 use mcrs_minecraft_codec::{ArgbInt, Bounded, RgbInt};
-use mcrs_minecraft_item::{ComponentPatch, Template};
+use mcrs_minecraft_item::ItemValue;
 use mcrs_minecraft_particle::{
     BlockParticle, BlockStateValue, ColorParticle, DustParticle, ItemParticle, ParticleOptions,
     ParticleScale, PositionSource, SpellParticle, TrailParticle, VibrationParticle,
@@ -165,10 +165,8 @@ fn golden_values_decode_to_the_expected_fields() {
     assert_eq!(
         check("item_stack"),
         ParticleOptions::Item(ItemParticle {
-            item: Template::new(
-                mcrs_minecraft_item_key::item_keys::Item::DiamondSword.id(),
-                3,
-                read_json::<ComponentPatch>(r#"{"max_stack_size":16}"#).unwrap(),
+            item: read_json::<ItemValue>(
+                r#"{"id":"minecraft:diamond_sword","count":3,"components":{"max_stack_size":16}}"#,
             )
             .unwrap(),
         })
@@ -321,50 +319,34 @@ fn block_states_read_from_data_resolve_like_vanilla() {
 #[test]
 fn a_wire_value_that_names_no_known_entry_is_rejected_by_the_check() {
     use mcrs_minecraft_core::BlockStateNumber;
-    use mcrs_minecraft_item::component::CompactList;
-    use mcrs_minecraft_item::component::{AdventureModePredicate, BlockPredicate, CanPlaceOn};
-    use mcrs_minecraft_item::kind::ItemComponentValue;
-    use mcrs_minecraft_item::stack::ItemStackValue;
-    use mcrs_minecraft_item_key::item_keys::Item;
-    use mcrs_minecraft_registries::{WireId, WireSet};
 
-    let item = |id: u16, components: ComponentPatch<Wire>| {
-        ParticleOptions::<Wire>::Item(ItemParticle {
-            item: Template(ItemStackValue {
-                item: WireId::new(id),
-                count: Bounded(1),
-                components,
-            }),
+    let unknown_block_state = {
+        let mut bytes = Vec::new();
+        ParticleOptions::<Wire>::Block(BlockParticle {
+            block_state: BlockStateNumber(u16::MAX),
         })
+        .encode(&mut bytes)
+        .unwrap();
+        bytes
     };
-    let mut unknown_tag = ComponentPatch::<Wire>::default();
-    unknown_tag.set_value(ItemComponentValue::CanPlaceOn(CanPlaceOn(
-        AdventureModePredicate(CompactList(vec![BlockPredicate {
-            blocks: Some(WireSet::Tag(TagKeyBuf::from_location(
-                ResourceLocationBuf::read("mcrs:nope").unwrap(),
-            ))),
-            ..BlockPredicate::default()
-        }])),
-    )));
-    let stone = Item::Stone.id().number();
     let cases = [
         (
             "unknown item id",
-            item(u16::MAX, ComponentPatch::default()),
-            "has no id 65535",
+            hex("3affff03010000"),
+            "the item id names no item",
         ),
-        ("unknown tag", item(stone, unknown_tag), "mcrs:nope"),
+        (
+            "unknown tag",
+            hex("3a010101000e010100096d6372733a6e6f706500000000"),
+            "names an unknown tag of Block",
+        ),
         (
             "unknown block state",
-            ParticleOptions::Block(BlockParticle {
-                block_state: BlockStateNumber(u16::MAX),
-            }),
+            unknown_block_state,
             "no block state has id 65535",
         ),
     ];
-    for (label, wire, message) in cases {
-        let mut bytes = Vec::new();
-        wire.encode(&mut bytes).unwrap();
+    for (label, bytes, message) in cases {
         let decoded = ParticleOptions::<Wire>::decode(&mut &bytes[..])
             .unwrap_or_else(|e| panic!("{label}: the wire form reads without registries: {e}"));
         let error = ParticleOptions::from_wire(decoded, &block_lookup()).unwrap_err();
