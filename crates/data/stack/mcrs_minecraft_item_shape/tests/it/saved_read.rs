@@ -1,5 +1,7 @@
 use std::collections::BTreeMap;
 
+use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_item_shape::RootId;
 use mcrs_minecraft_item_shape::Saved;
 use mcrs_minecraft_item_shape::SavedSeed;
@@ -242,5 +244,31 @@ fn stk_shp_065_a_root_reads_the_same_value_from_json_and_from_its_nbt_tag() {
         let from_tag = root_read(root, TagDeserializer(tag));
         assert_eq!(from_json.is_some(), accepted, "{json}");
         assert_eq!(from_tag, from_json, "{json}");
+    }
+}
+
+fn page_read<L: NameLookup>(names: &L, page: &str) -> Option<Vec<u8>> {
+    let json = format!(r#"{{"title":"t","author":"a","pages":[{page}]}}"#);
+    let mut value = Vec::new();
+    let seed = SavedSeed::new(SHAPES, component("minecraft:written_book_content"), names, &mut value)?;
+    seed.deserialize(&mut serde_json::Deserializer::from_str(&json))
+        .ok()
+        .map(|()| value)
+}
+
+#[test]
+fn stk_shp_072_a_written_page_reads_a_bare_text_as_its_raw_value() {
+    let hover = r#"{"text":"a","hover_event":{"action":"show_text","value":"b"}}"#;
+    let cases = [
+        (r#""a""#.to_owned(), r#"{"raw":"a"}"#.to_owned()),
+        (hover.to_owned(), format!(r#"{{"raw":{hover}}}"#)),
+        (r#"["a","b"]"#.to_owned(), r#"{"raw":["a","b"]}"#.to_owned()),
+    ];
+    for (bare, map) in cases {
+        let named = page_read(report_names().unwrap(), &bare);
+        assert!(named.is_some(), "{bare}");
+        assert_eq!(named, page_read(report_names().unwrap(), &map), "{bare}");
+        assert_eq!(page_read(&NoNames, &bare), named, "{bare}");
+        assert_eq!(page_read(&NoNames, &map), named, "{map}");
     }
 }

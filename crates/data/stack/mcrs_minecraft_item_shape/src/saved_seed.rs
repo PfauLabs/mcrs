@@ -650,6 +650,40 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
         Ok((scratch, self.value_node(field)))
     }
 
+    fn bare_text(self, fields: &[Field], bare: u8) -> bool {
+        fields
+            .get(usize::from(bare))
+            .is_some_and(|field| matches!(self.peel(self.value_node(field)), Ok((_, Shape::Text))))
+    }
+
+    fn filterable_text(
+        self,
+        node: NodeId,
+        fields: &'t [Field],
+        bare: u8,
+        tag: &NbtTag,
+        out: &mut Vec<u8>,
+    ) -> Result<(), ShapeError> {
+        let start = out.len();
+        if let NbtTag::Compound(_) = tag {
+            let visitor = NodeVisitor {
+                reader: self,
+                node,
+                out: &mut *out,
+            };
+            if TagDeserializer(tag).deserialize_any(visitor).is_ok() {
+                return Ok(());
+            }
+            out.truncate(start);
+        }
+        let (scratch, text) = self.bare(fields, bare, out)?;
+        self.seed(text, out)
+            .deserialize(TagDeserializer(tag))
+            .map_err(|_| self.bad())?;
+        self.seal(scratch.saturating_add(2), out)?;
+        self.finish_record(fields, scratch, out)
+    }
+
     fn scalar_choice(
         self,
         order: Option<&'t [u8]>,
@@ -1768,6 +1802,15 @@ impl<'de, L: NameLookup> DeserializeSeed<'de> for NodeSeed<'_, '_, L> {
                 reader.typed_nbt(*table, tag, out).map_err(fail)
             }
             Shape::SavedNbt(item) => reader.seed(*item, out).deserialize(deserializer),
+            Shape::Record {
+                fields,
+                bare: Some(bare),
+            } if reader.bare_text(fields, *bare) => {
+                let tag = <NbtTag as Deserialize>::deserialize(deserializer)?;
+                reader
+                    .filterable_text(node, fields, *bare, &tag, out)
+                    .map_err(fail)
+            }
             _ => deserializer.deserialize_any(NodeVisitor { reader, node, out }),
         }
     }
