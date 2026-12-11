@@ -741,7 +741,14 @@ fn loot_cnd_019_environment_attribute_check_reads_by_position() {
             ("probability".to_owned(), probability.into()),
         ]);
         let list = NbtTag::List(vec![entry.into()]);
-        AttributeValue::read(AttributeType::AmbientParticles, &list).expect("an ambient particle")
+        let mut value = AttributeValue::read(AttributeType::AmbientParticles, &list)
+            .expect("an ambient particle");
+        if let AttributeValue::AmbientParticles(particles) = &mut value {
+            for particle in particles {
+                particle.probability = probability;
+            }
+        }
+        value
     };
     let ash_negative_zero = [(at, ash(-0.0))];
     let particles = check(
