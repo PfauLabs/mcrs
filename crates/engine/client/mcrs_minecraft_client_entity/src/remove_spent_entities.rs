@@ -5,6 +5,7 @@ use mcrs_minecraft_client_session::ClientPhysicsTables;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::ClientEntity;
+use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_voxel::{BlockStateId, SectionPos};
 
 use crate::add_entity_data::AddEntityData;
@@ -40,7 +41,9 @@ pub(crate) fn remove_spent_entities(
         }
         let spent = match client.kind {
             EntityType::Item => {
-                stack.is_none_or(|stack| stack.0.is_empty()) || below_world(outcome)
+                stack.is_none_or(|stack| {
+                    (stack.0.kind()).is_none_or(|kind| kind.0 == Item::Air.id().number())
+                }) || below_world(outcome)
             }
             EntityType::FallingBlock => {
                 let state = data

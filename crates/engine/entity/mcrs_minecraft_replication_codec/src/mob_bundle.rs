@@ -8,9 +8,8 @@ use mcrs_minecraft_protocol_field::entity_data_index::{
 };
 
 use crate::subject_attributes::SubjectAttributes;
-use mcrs_minecraft_item::ProtoStack;
+use mcrs_minecraft_item_stack_wire::WireStack;
 use mcrs_minecraft_protocol_field::entity::MobLooks;
-use mcrs_minecraft_registries::Wire;
 use mcrs_minecraft_replication::{MobState, record};
 use mcrs_voxel::BlockPos;
 
@@ -44,7 +43,7 @@ impl PartialEq for LivingEntries {
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Entries {
     Living(LivingEntries),
-    Item(ProtoStack<Wire>),
+    Item(WireStack),
     FallingBlock(BlockPos),
     Custom(Vec<MetadataEntry<'static>>),
 }
@@ -147,7 +146,7 @@ pub(crate) fn health_entry(health: f32) -> MetadataEntry<'static> {
     }
 }
 
-fn item_entry(stack: &ProtoStack<Wire>) -> MetadataEntry<'static> {
+fn item_entry(stack: &WireStack) -> MetadataEntry<'static> {
     MetadataEntry {
         index: ITEM_STACK,
         value: MetaDataValue::Slot(stack.clone()),

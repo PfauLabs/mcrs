@@ -1,43 +1,17 @@
 use std::io::Write;
 
-use mcrs_minecraft_item::ProtoStack;
 use mcrs_minecraft_item_key::item_keys::Item;
+use mcrs_minecraft_item_stack_wire::WireItemCost;
+use mcrs_minecraft_item_stack_wire::WireStack;
 use mcrs_minecraft_protocol::wire::ensure;
-use mcrs_minecraft_registries::{FromWire, Refs, Resolved, Wire};
 
-use mcrs_minecraft_item::patch::ComponentMap;
-use mcrs_minecraft_protocol::{Decode, Encode, Result, VarInt};
+use mcrs_minecraft_protocol::{Decode, Encode, Result};
 
-#[derive(Clone, Debug, PartialEq, FromWire)]
-pub struct ItemCost<M: Refs = Resolved> {
-    pub item: M::Id<Item>,
-    pub count: i32,
-    pub components: ComponentMap<M>,
-}
-
-impl Encode for ItemCost<Wire> {
-    fn encode(&self, mut w: impl Write) -> Result<()> {
-        self.item.encode(&mut w)?;
-        VarInt(self.count).encode(&mut w)?;
-        self.components.encode(w)
-    }
-}
-
-impl Decode<'_> for ItemCost<Wire> {
-    fn decode(r: &mut &[u8]) -> Result<Self> {
-        Ok(Self {
-            item: Decode::decode(r)?,
-            count: VarInt::decode(r)?.0,
-            components: ComponentMap::decode(r)?,
-        })
-    }
-}
-
-#[derive(Clone, Debug, PartialEq, FromWire)]
-pub struct MerchantOffer<M: Refs = Resolved> {
-    pub cost_a: ItemCost<M>,
-    pub result: ProtoStack<M>,
-    pub cost_b: Option<ItemCost<M>>,
+#[derive(Clone, Debug, PartialEq)]
+pub struct MerchantOffer {
+    pub cost_a: WireItemCost,
+    pub result: WireStack,
+    pub cost_b: Option<WireItemCost>,
     pub uses: i32,
     pub max_uses: i32,
     pub xp: i32,
@@ -46,15 +20,25 @@ pub struct MerchantOffer<M: Refs = Resolved> {
     pub demand: i32,
 }
 
-impl<M: Refs> MerchantOffer<M> {
+impl MerchantOffer {
     pub fn is_out_of_stock(&self) -> bool {
         self.uses >= self.max_uses
     }
 }
 
-impl Encode for MerchantOffer<Wire> {
+fn sells_a_stack(result: &WireStack) -> bool {
+    result
+        .kind()
+        .is_some_and(|kind| kind.0 != Item::Air.id().number())
+}
+
+fn costs_an_item(cost: &WireItemCost) -> bool {
+    cost.kind().0 != Item::Air.id().number()
+}
+
+impl Encode for MerchantOffer {
     fn encode(&self, mut w: impl Write) -> Result<()> {
-        ensure!(!self.result.is_empty(), "Empty ItemStack not allowed");
+        ensure!(sells_a_stack(&self.result), "Empty ItemStack not allowed");
         self.cost_a.encode(&mut w)?;
         self.result.encode(&mut w)?;
         self.cost_b.encode(&mut w)?;
@@ -68,12 +52,17 @@ impl Encode for MerchantOffer<Wire> {
     }
 }
 
-impl Decode<'_> for MerchantOffer<Wire> {
+impl Decode<'_> for MerchantOffer {
     fn decode(r: &mut &[u8]) -> Result<Self> {
-        let cost_a = ItemCost::decode(r)?;
-        let result = ProtoStack::decode(r)?;
-        ensure!(!result.is_empty(), "Empty ItemStack not allowed");
-        let cost_b = Option::decode(r)?;
+        let cost_a = WireItemCost::decode(r)?;
+        ensure!(costs_an_item(&cost_a), "An item cost of air is not allowed");
+        let result = WireStack::decode(r)?;
+        ensure!(sells_a_stack(&result), "Empty ItemStack not allowed");
+        let cost_b: Option<WireItemCost> = Option::decode(r)?;
+        ensure!(
+            cost_b.as_ref().is_none_or(costs_an_item),
+            "An item cost of air is not allowed"
+        );
         let out_of_stock = bool::decode(r)?;
         let uses = i32::decode(r)?;
         let max_uses = i32::decode(r)?;

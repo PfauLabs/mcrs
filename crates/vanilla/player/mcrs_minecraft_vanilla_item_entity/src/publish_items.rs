@@ -92,12 +92,11 @@ pub(crate) fn publish_takes(
 pub(crate) fn correct_spawn_counts(
     mut spawning: Populated<(&Count, &mut Appearance), Added<MotionId>>,
 ) {
-    for (count, mut appearance) in &mut spawning {
-        let count = i32::from(count.get());
+    for (&count, mut appearance) in &mut spawning {
         if let SpawnLook::Item(stack) = &mut appearance.bypass_change_detection().look
-            && stack.count != count
+            && stack.count() != i32::from(count.get())
+            && stack.set_count(count).is_ok()
         {
-            stack.count = count;
             appearance.set_changed();
         }
     }

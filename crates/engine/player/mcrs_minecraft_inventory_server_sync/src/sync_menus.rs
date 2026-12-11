@@ -22,7 +22,7 @@ use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetCursorItem;
 use mcrs_minecraft_wire::VarInt;
 
 use crate::menu_content::menu_content;
-use crate::sent_stack::SentStack;
+use crate::menu_content::wire_stack;
 use crate::slot_stack::slot_stack;
 use crate::wire_names::WireNames;
 use mcrs_minecraft_inventory_server::MenuQueue;
@@ -40,10 +40,10 @@ pub(crate) struct SyncScratch {
     mcrs_lint,
     expect(
         mcrs::alloc_in_tick,
-        reason = "the slot list of a full content send moves into the outbound packet, and the wire form of each stack is written to a buffer"
+        reason = "the slot list of a full content send moves into the outbound packet, and the packet owns its stack frames, so a patched stack whose frame does not fit inline is copied once out of the reused buffer"
     )
 )]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(14))]
+#[cfg_attr(mcrs_lint, mcrs::alloc_sites(15))]
 pub(crate) fn sync_menus(
     mut queue: ResMut<MenuQueue>,
     mut menus: Query<(Entity, &MenuOf, &MenuLayout, &MenuParts, &mut MenuSync)>,
@@ -103,7 +103,7 @@ pub(crate) fn sync_menus(
                 }
                 Check::Differs(value) => value,
             };
-            let sent = SentStack::of(send, &names, bytes);
+            let wire = wire_stack(send.as_ref(), &names, bytes);
             let payload = match entry {
                 ViewSlot::Menu(index) => {
                     let Ok(slot) = i16::try_from(index) else {
@@ -114,15 +114,15 @@ pub(crate) fn sync_menus(
                         container_id: VarInt(i32::from(sync.container_id())),
                         state_seqno: VarInt(i32::from(state_id.get())),
                         slot,
-                        item: sent.wire,
+                        item: wire,
                     })
                 }
-                ViewSlot::Cursor => PacketPayload::SetCursorItem(ClientboundSetCursorItem {
-                    contents: sent.wire,
-                }),
+                ViewSlot::Cursor => {
+                    PacketPayload::SetCursorItem(ClientboundSetCursorItem { contents: wire })
+                }
             };
             if let Some(view) = sync.view_mut().entry_mut(entry) {
-                *view = SlotView::Stack(sent.stack);
+                *view = SlotView::Stack(send);
             }
             packets.write(to(session, payload));
         }

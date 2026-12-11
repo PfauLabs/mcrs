@@ -6,12 +6,13 @@ use mcrs_minecraft_engine_shared::TileEvents;
 use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_entity_key::{BirthSource, EntityId, EntityUuid, TileKey};
 use mcrs_minecraft_entity_tick::Rest;
-use mcrs_minecraft_item::ItemComponentValue;
+
 use mcrs_minecraft_item_entity::Cause;
 use mcrs_minecraft_item_entity::HandVelocity;
 use mcrs_minecraft_item_entity::ItemEntity;
 use mcrs_minecraft_item_entity::Start;
 use mcrs_minecraft_item_shape::NoNames;
+use mcrs_minecraft_item_shape::Typed;
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::Damage;
 use mcrs_minecraft_item_stack::ItemStack;
@@ -105,7 +106,7 @@ fn ien_net_001_003_004_the_spawns_the_merged_stack_and_the_take_before_the_remov
             EntityEvent::Spawn(ReplicationData::Mob(MobReport::Spawn(spawn))) => {
                 assert_eq!(spawn.kind, &EntityTypeData::ITEM);
                 match &spawn.look {
-                    SpawnLook::Item(stack) => Some(stack.count),
+                    SpawnLook::Item(stack) => Some(stack.count()),
                     _ => None,
                 }
             }
@@ -123,7 +124,7 @@ fn ien_net_001_003_004_the_spawns_the_merged_stack_and_the_take_before_the_remov
         .iter()
         .filter_map(|(subject, event)| match event {
             EntityEvent::Data(ReplicationData::Mob(MobReport::Stack(stack))) => {
-                Some((*subject, stack.count))
+                Some((*subject, stack.count()))
             }
             _ => None,
         })
@@ -204,7 +205,7 @@ fn ien_pck_005_a_partial_pickup_sends_the_take_of_the_part_before_the_new_stack(
                 amount,
             }))) => Some(format!("take {amount} by {}", collector.0)),
             EntityEvent::Data(ReplicationData::Mob(MobReport::Stack(stack))) => {
-                Some(format!("stack {}", stack.count))
+                Some(format!("stack {}", stack.count()))
             }
             EntityEvent::Despawn => Some("despawn".to_owned()),
             _ => None,
@@ -378,12 +379,9 @@ fn the_spawn_of_a_stack_with_a_typed_patch_entry_carries_the_entry() {
     let [SpawnLook::Item(wire)] = looks.as_slice() else {
         panic!("one item spawn, got {looks:?}");
     };
-    assert!(
-        matches!(
-            wire.components.added.as_slice(),
-            [ItemComponentValue::Damage(_)]
-        ),
-        "the wire stack carries the damage entry: {:?}",
-        wire.components
+    assert_eq!(
+        wire.added_types(),
+        Ok(vec![Damage::TYPE]),
+        "the wire stack carries the damage entry"
     );
 }

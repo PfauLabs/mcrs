@@ -16,8 +16,7 @@ use crate::delta_base::all_or_nothing;
 use crate::mob_bundle::{self, Entries, LivingEntries};
 use crate::move_choice::{Due, MOVED, MoveChoice, POSITION_REFRESH, Resync, UPDATES_PER_SYNC};
 use crate::subject_attributes::SubjectAttributes;
-use mcrs_minecraft_item::ProtoStack;
-use mcrs_minecraft_registries::Wire;
+use mcrs_minecraft_item_stack_wire::WireStack;
 use mcrs_minecraft_replication::MobState;
 
 const VELOCITY_CHANGE: f64 = 1.0e-7;
@@ -98,7 +97,7 @@ impl MobTracker {
         }
     }
 
-    pub(crate) fn record_stack(&mut self, stack: ProtoStack<Wire>) {
+    pub(crate) fn record_stack(&mut self, stack: WireStack) {
         if let Entries::Item(item) = &mut self.entries {
             *item = stack;
         }
@@ -884,8 +883,8 @@ mod tests {
         );
     }
 
-    fn stack(count: u8) -> ProtoStack<Wire> {
-        ProtoStack::decode(&mut &[count, 1, 0, 0][..]).unwrap()
+    fn stack(count: u8) -> WireStack {
+        WireStack::decode(&mut &[count, 1, 0, 0][..]).unwrap()
     }
 
     #[test]

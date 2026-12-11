@@ -39,14 +39,12 @@ mcrs_minecraft_entity_tick.workspace = true
 mcrs_minecraft_item_registries.workspace = true
 mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_replication.workspace = true
-mcrs_minecraft_wire.workspace = true
 rustc-hash.workspace = true
 tracing.workspace = true
 mcrs_minecraft_engine_tick.workspace = true
 mcrs_minecraft_engine_dimension.workspace = true
 mcrs_minecraft_engine_block_update.workspace = true
 mcrs_minecraft_vanilla_item_launch.workspace = true
-mcrs_minecraft_item.workspace = true
 
 [dev-dependencies]
 mcrs_minecraft_item_stack_fixtures.workspace = true

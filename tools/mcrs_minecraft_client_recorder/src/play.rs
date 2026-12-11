@@ -183,7 +183,7 @@ fn container_event(name: &str, r: &mut &[u8]) -> anyhow::Result<Option<Event>> {
                 container: packet.container_id.0,
                 state: packet.state_seqno.0,
                 slot: packet.slot,
-                stack: sent_stack_text(&packet.item),
+                stack: sent_stack_text(&packet.item)?,
             })
         }
         "container_set_content" => {
@@ -191,13 +191,15 @@ fn container_event(name: &str, r: &mut &[u8]) -> anyhow::Result<Option<Event>> {
             Event::Content(Content {
                 container: packet.container_id.0,
                 state: packet.state_seqno.0,
-                cursor: sent_stack_text(&packet.carried_item),
-                slots: packet.slot_data.iter().map(sent_stack_text).collect(),
+                cursor: sent_stack_text(&packet.carried_item)?,
+                slots: (packet.slot_data.iter())
+                    .map(sent_stack_text)
+                    .collect::<Result<_, _>>()?,
             })
         }
         "set_cursor_item" => Event::Cursor(sent_stack_text(
             &ClientboundSetCursorItem::decode(r)?.contents,
-        )),
+        )?),
         _ => return Ok(None),
     }))
 }

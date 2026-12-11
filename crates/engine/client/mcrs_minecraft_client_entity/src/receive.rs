@@ -13,6 +13,8 @@ use mcrs_minecraft_entity_visual::{
     Age, ClientEntity, Equipment, Living, Motion, Placement, PlayerPoseTicks, ServerTicking,
     SyncedData,
 };
+use mcrs_minecraft_item_registries::registry_names::RegistryNames;
+use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_motion_state::{Body, MotionRow};
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
@@ -23,6 +25,7 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
 };
 use mcrs_minecraft_protocol_field::entity::MetaDataValue;
 use mcrs_minecraft_protocol_field::entity_data_index;
+use mcrs_minecraft_registries::CurrentRegistries;
 
 use crate::add_entity_data::AddEntityData;
 use crate::fuse::{FUSE_INDEX, Fuse};
@@ -246,14 +249,22 @@ fn on_set_entity_data(
 fn on_set_equipment(
     event: On<Received<ClientboundSetEquipment>>,
     entities: Res<NetworkEntities>,
+    table: Option<Res<ItemTable>>,
+    registries: Option<Res<CurrentRegistries>>,
     mut equipment: Query<&mut Equipment>,
 ) {
     if let Some(packet) = event.packet()
+        && let (Some(table), Some(registries)) = (table, registries)
         && let Some(entity) = entities.get(packet.entity_id.0)
         && let Ok(mut equipment) = equipment.get_mut(entity)
     {
+        let names = RegistryNames::new(&registries, &table);
         for (slot, stack) in packet.slots {
-            equipment.set(slot, stack);
+            let held = stack.read(&names).unwrap_or_else(|error| {
+                tracing::warn!("an equipment stack does not read: {error}");
+                None
+            });
+            equipment.set(slot, held);
         }
     }
 }

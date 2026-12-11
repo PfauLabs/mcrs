@@ -21,7 +21,8 @@ use mcrs_minecraft_engine_slot_gate::Gate;
 use mcrs_minecraft_engine_slot_gate::SlotAccess;
 use mcrs_minecraft_engine_slot_gate::SlotPolicy;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
-use mcrs_minecraft_item::{ItemStackWithSlot, ProtoStack};
+use mcrs_minecraft_item::ItemStackWithSlot;
+use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_item_stack::Count;
@@ -30,11 +31,11 @@ use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_item_stack_hash::HashScratch;
 use mcrs_minecraft_item_stack_hash::hash_stack;
 use mcrs_minecraft_item_stack_wire::HashedStack;
+use mcrs_minecraft_item_stack_wire::WireStack;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundContainerClick;
 use mcrs_minecraft_registries::CurrentRegistries;
-use mcrs_minecraft_registries::Wire;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_wire::Encode;
@@ -168,11 +169,22 @@ pub(crate) fn click(world: &mut World, player: Entity, packet: Packet) {
     world.flush();
 }
 
-pub(crate) fn summary(stack: &ProtoStack<Wire>) -> String {
-    if stack.is_empty() {
+pub(crate) fn is_empty(stack: &WireStack) -> bool {
+    stack
+        .kind()
+        .is_none_or(|kind| kind.0 == Item::Air.id().number())
+}
+
+pub(crate) fn head(stack: &WireStack) -> (u16, i32) {
+    (stack.kind().map_or(0, |kind| kind.0), stack.count())
+}
+
+pub(crate) fn summary(stack: &WireStack) -> String {
+    if is_empty(stack) {
         "empty".to_owned()
     } else {
-        format!("{}x{}", stack.id.number(), stack.count)
+        let (item, count) = head(stack);
+        format!("{item}x{count}")
     }
 }
 

@@ -13,8 +13,8 @@ use mcrs_minecraft_core::LookAnchor;
 use mcrs_minecraft_core::{BlockStateNumber, Look};
 use mcrs_minecraft_entity_attribute::AttributeSnapshot;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_item::ProtoStack;
 use mcrs_minecraft_item::component::equippable::EquipmentSlot;
+use mcrs_minecraft_item_stack_wire::WireStack;
 use mcrs_minecraft_menu_key::menu_keys::MenuType;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_particle::ParticleOptions;
@@ -118,8 +118,8 @@ pub struct ClientboundContainerClose {
 pub struct ClientboundContainerSetContent {
     pub container_id: VarInt,
     pub state_seqno: VarInt,
-    pub slot_data: Vec<ProtoStack<Wire>>,
-    pub carried_item: ProtoStack<Wire>,
+    pub slot_data: Vec<WireStack>,
+    pub carried_item: WireStack,
 }
 
 #[derive(Clone, Debug, PartialEq, Encode, Decode)]
@@ -134,7 +134,7 @@ pub struct ClientboundContainerSetSlot {
     pub container_id: VarInt,
     pub state_seqno: VarInt,
     pub slot: i16,
-    pub item: ProtoStack<Wire>,
+    pub item: WireStack,
 }
 
 #[derive(Clone, Debug, PartialEq, Encode, Decode)]
@@ -447,7 +447,7 @@ impl mcrs_minecraft_protocol::Decode<'_> for ClientboundMoveEntityPosRot {
 #[derive(Clone, Debug, PartialEq, Encode, Decode)]
 pub struct ClientboundMerchantOffers {
     pub container_id: VarInt,
-    pub offers: Vec<MerchantOffer<Wire>>,
+    pub offers: Vec<MerchantOffer>,
     pub villager_level: VarInt,
     pub villager_xp: VarInt,
     pub show_progress: bool,
@@ -596,7 +596,7 @@ pub struct ClientboundSectionBlocksUpdate<'a> {
 
 #[derive(Clone, Debug, PartialEq, Encode, Decode)]
 pub struct ClientboundSetCursorItem {
-    pub contents: ProtoStack<Wire>,
+    pub contents: WireStack,
 }
 
 #[derive(Clone, Debug, PartialEq, Encode, Decode)]
@@ -614,7 +614,7 @@ pub struct ClientboundSetEntityData<'a> {
 #[derive(Clone, Debug, PartialEq)]
 pub struct ClientboundSetEquipment {
     pub entity_id: VarInt,
-    pub slots: Vec<(EquipmentSlot, ProtoStack<Wire>)>,
+    pub slots: Vec<(EquipmentSlot, WireStack)>,
 }
 
 impl mcrs_minecraft_protocol::Encode for ClientboundSetEquipment {
@@ -647,7 +647,7 @@ impl mcrs_minecraft_protocol::Decode<'_> for ClientboundSetEquipment {
                         byte & 0x7F
                     ))
                 })?,
-                ProtoStack::<Wire>::decode(r)?,
+                WireStack::decode(r)?,
             ));
             if byte & 0x80 == 0 {
                 return Ok(Self { entity_id, slots });
@@ -677,7 +677,7 @@ pub struct ClientboundSetPassengers {
 #[derive(Clone, Debug, PartialEq, Encode, Decode)]
 pub struct ClientboundSetPlayerInventory {
     pub slot: VarInt,
-    pub contents: ProtoStack<Wire>,
+    pub contents: WireStack,
 }
 
 #[derive(Clone, Debug, PartialEq, Encode, Decode)]

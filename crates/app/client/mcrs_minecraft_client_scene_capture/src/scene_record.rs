@@ -9,11 +9,11 @@ use mcrs_minecraft_entity_view::{RecordedClip, RecordedClips};
 use mcrs_minecraft_entity_visual::{
     Age, ClientEntity, Equipment, Living, Motion, Placement, SyncedData, VariantId,
 };
-use mcrs_minecraft_item::ProtoStack;
 use mcrs_minecraft_item::component::equippable::EquipmentSlot;
 use mcrs_minecraft_item::definition::Items;
+use mcrs_minecraft_item_stack::{Count, ItemTemplate, Kind};
 use mcrs_minecraft_pose::Pose;
-use mcrs_minecraft_registries::{CurrentRegistries, Wire, WireId};
+use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_variant_file::variant::{FrogVariantFile, PigVariantFile};
@@ -161,11 +161,7 @@ pub fn place_recorded_entities(
         {
             equipment.set(
                 EquipmentSlot::Saddle,
-                ProtoStack::<Wire> {
-                    id: WireId::from(saddle),
-                    count: 1,
-                    ..ProtoStack::default()
-                },
+                Some(ItemTemplate::new(Kind(saddle.number()), Count::ONE)),
             );
         }
         let clips: Vec<RecordedClip> = [("croak", &row.croak), ("tongue", &row.tongue)]

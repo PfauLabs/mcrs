@@ -14,7 +14,8 @@ use mcrs_minecraft_engine_slots::Selected;
 use mcrs_minecraft_inventory_client_view::SlotView;
 use mcrs_minecraft_inventory_client_view::ViewSlot;
 use mcrs_minecraft_item::ItemStackWithSlot;
-use mcrs_minecraft_item::kind::ItemComponentValue;
+use mcrs_minecraft_item_component_key::component_type::ComponentType;
+use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::Kind;
@@ -25,6 +26,8 @@ use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundSetCarriedItem;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_wire::Encode;
 
+use crate::server::click::head;
+use crate::server::click::is_empty;
 use crate::server::fixture::DIRT;
 use crate::server::fixture::STONE;
 use crate::server::fixture::TABLE;
@@ -222,8 +225,8 @@ fn inv_syn_005_a_joined_player_gets_its_full_state_and_a_later_restore_sends_onl
         .slot_data
         .iter()
         .enumerate()
-        .filter(|(_, stack)| !stack.is_empty())
-        .map(|(index, stack)| (index, stack.id.number(), stack.count))
+        .filter(|(_, stack)| !is_empty(stack))
+        .map(|(index, stack)| (index, head(stack).0, stack.count()))
         .collect();
     assert_eq!(
         content.slot_data.len(),
@@ -235,7 +238,7 @@ fn inv_syn_005_a_joined_player_gets_its_full_state_and_a_later_restore_sends_onl
         [(5, 1, 1), (9, 2, 2), (36, 1, 5)],
         "the head, P[9] and P[0] at their menu indices"
     );
-    assert!(content.carried_item.is_empty(), "the file has no cursor");
+    assert!(is_empty(&content.carried_item), "the file has no cursor");
 
     let sync = first_menu_sync(world, player);
     assert_eq!(sync.state_id().get(), 1);
@@ -273,7 +276,8 @@ fn inv_syn_005_a_joined_player_gets_its_full_state_and_a_later_restore_sends_onl
         match packet {
             PacketPayload::SetHeldSlot(packet) => held.push(packet.slot.0),
             PacketPayload::ContainerSetSlot(set) => {
-                slots.push((set.slot, set.item.id.number(), set.item.count));
+                let (item, count) = head(&set.item);
+                slots.push((set.slot, item, count));
             }
             other => panic!("only set_held_slot and container_set_slot, not {other:?}"),
         }
@@ -296,7 +300,8 @@ fn inv_syn_004_a_command_write_of_a_slot_reaches_the_client_in_the_same_tick() {
             .iter()
             .map(|packet| match packet {
                 PacketPayload::ContainerSetSlot(set) => {
-                    (set.slot, set.item.id.number(), set.item.count)
+                    let (item, count) = head(&set.item);
+                    (set.slot, item, count)
                 }
                 other => panic!("only container_set_slot packets, not {other:?}"),
             })
@@ -352,7 +357,7 @@ fn a_stack_without_a_wire_form_is_sent_once_per_change() {
             let PacketPayload::ContainerSetSlot(set) = packet else {
                 panic!("only container_set_slot packets, not {packet:?}");
             };
-            slots.push((set.slot, set.item.is_empty()));
+            slots.push((set.slot, is_empty(&set.item)));
         }
     }
 
@@ -377,21 +382,22 @@ fn inv_syn_003_a_stack_with_a_patch_is_sent_with_its_patch() {
     let [PacketPayload::ContainerSetSlot(set)] = packets.as_slice() else {
         panic!("one container_set_slot packet, not {packets:?}");
     };
+    let (item, count) = head(&set.item);
     assert_eq!(
-        (set.slot, set.item.id.number(), set.item.count),
+        (set.slot, item, count),
         (9, 1, 3),
         "the named stone in P[9]"
     );
-    assert!(
-        matches!(
-            set.item.components.added.as_slice(),
-            [ItemComponentValue::CustomName(_)]
-        ),
-        "the patch holds the custom name, not {:?}",
-        set.item.components
+    assert_eq!(
+        set.item.added_types(),
+        Ok(vec![ComponentType(
+            DataComponentType::CustomName.id().number()
+        )]),
+        "the patch holds the custom name"
     );
-    assert!(
-        set.item.components.removed.is_empty(),
+    assert_eq!(
+        set.item.removed_types(),
+        Ok(vec![]),
         "the patch removes nothing"
     );
 }

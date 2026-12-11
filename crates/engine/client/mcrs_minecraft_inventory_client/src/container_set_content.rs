@@ -11,7 +11,6 @@ pub(crate) fn container_set_content(
     received: On<Received<ClientboundContainerSetContent>>,
     mut inventory: LocalInventory,
     names: StackNames,
-    mut bytes: Local<Vec<u8>>,
     mut entries: Local<Vec<Option<SlotRef>>>,
 ) {
     let (Some(packet), Some(names)) = (received.packet(), names.names()) else {
@@ -27,15 +26,14 @@ pub(crate) fn container_set_content(
         let Some(slot) = *slot else {
             continue;
         };
-        if let Err(error) = inventory.set(slot, wire, &names, &mut bytes) {
+        if let Err(error) = inventory.set(slot, wire, &names) {
             first_error.get_or_insert(error);
             failed = failed.saturating_add(1);
         }
     }
     inventory.set_state_id(menu, packet.state_seqno.0);
     if inventory.is_open(menu)
-        && let Err(error) =
-            inventory.set(inventory.cursor(), &packet.carried_item, &names, &mut bytes)
+        && let Err(error) = inventory.set(inventory.cursor(), &packet.carried_item, &names)
     {
         first_error.get_or_insert(error);
         failed = failed.saturating_add(1);

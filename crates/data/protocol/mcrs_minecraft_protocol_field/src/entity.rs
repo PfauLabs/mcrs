@@ -7,13 +7,15 @@ use mcrs_minecraft_entity_data_key::registry_keys::{
     CatSoundVariant, CatVariant, ChickenSoundVariant, ChickenVariant, CowSoundVariant, CowVariant,
     FrogVariant, PigSoundVariant, PigVariant, WolfSoundVariant, WolfVariant, ZombieNautilusVariant,
 };
+use mcrs_minecraft_item::Text;
 use mcrs_minecraft_item::component::GlobalPos;
 use mcrs_minecraft_item::component::enums::DyeColor;
-use mcrs_minecraft_item::{ProtoStack, Text};
 use mcrs_minecraft_item_component_key::registry_keys::PaintingVariantValue;
+use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_stack_wire::WireStack;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_protocol::{Result, VarInt, VarLong};
-use mcrs_minecraft_registries::{FromWire, ResolveError, Wire, WireId};
+use mcrs_minecraft_registries::{FromWire, ResolveError, WireId};
 use mcrs_minecraft_registries::{Named, Registries};
 use mcrs_minecraft_registries::{decode_registry_id, encode_registry_id};
 use mcrs_minecraft_resource::Registered;
@@ -87,13 +89,20 @@ impl<'a> mcrs_minecraft_protocol::Decode<'a> for Metadata<'a> {
 }
 
 impl Metadata<'_> {
-    pub fn check(self, registries: &Registries) -> Result<(), ResolveError> {
+    pub fn check<L: NameLookup>(
+        self,
+        registries: &Registries,
+        names: &L,
+    ) -> Result<(), ResolveError> {
         fn named<R: Registered>(lookup: &WireLookup<'_>, id: Id<R>) -> Result<(), ResolveError> {
             Id::<R>::from_wire(WireId::new(id.number()), lookup).map(drop)
         }
         let lookup = WireLookup::new(registries);
         self.0.into_iter().try_for_each(|entry| match entry.value {
-            MetaDataValue::Slot(stack) => ProtoStack::from_wire(stack, &lookup).map(drop),
+            MetaDataValue::Slot(stack) => stack
+                .read(names)
+                .map(drop)
+                .map_err(|error| ResolveError::new(error.to_string())),
             MetaDataValue::CatVariant(id) => named(&lookup, id),
             MetaDataValue::CatSoundVariant(id) => named(&lookup, id),
             MetaDataValue::CowVariant(id) => named(&lookup, id),
@@ -121,7 +130,7 @@ pub enum MetaDataValue<'a> {
     String(&'a str),
     Text(Text<Named>),
     OptionalText(Option<Text<Named>>),
-    Slot(ProtoStack<Wire>),
+    Slot(WireStack),
     Boolean(bool),
     Rotations(Vec3),
     BlockPos(BlockPos),

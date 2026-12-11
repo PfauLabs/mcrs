@@ -1,7 +1,8 @@
 use anyhow::Context;
-use mcrs_minecraft_item::ProtoStack;
 use mcrs_minecraft_item::data_component_type_keys::DataComponentType;
+use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_key::item_keys::Item;
+use mcrs_minecraft_item_stack_wire::WireStack;
 use mcrs_minecraft_menu_key::menu_keys::MenuType;
 use mcrs_minecraft_protocol::{Decode, Packet};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
@@ -9,7 +10,6 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundContainerSetSlot, ClientboundOpenScreen, ClientboundSetCursorItem,
     ClientboundSetHeldSlot, ClientboundSetPlayerInventory,
 };
-use mcrs_minecraft_registries::Wire;
 use mcrs_minecraft_text::Text;
 use serde::{Deserialize, Serialize};
 
@@ -138,27 +138,35 @@ impl MenuPacket {
 }
 
 impl SlotStack {
-    fn from_wire(stack: &ProtoStack<Wire>) -> anyhow::Result<Option<Self>> {
-        if stack.is_empty() {
+    fn from_wire(stack: &WireStack) -> anyhow::Result<Option<Self>> {
+        let Some(kind) = stack
+            .kind()
+            .filter(|kind| kind.0 != Item::Air.id().number())
+        else {
             return Ok(None);
-        }
-        let number = stack.id.number();
-        let item = Item::from_protocol_id(number)
-            .with_context(|| format!("the item {number} is not in the item registry"))?;
+        };
+        let item = Item::from_protocol_id(kind.0)
+            .with_context(|| format!("the item {} is not in the item registry", kind.0))?;
         Ok(Some(SlotStack {
             item,
-            count: stack.count,
+            count: stack.count(),
             components: PatchNames {
-                added: stack
-                    .components
-                    .added
-                    .iter()
-                    .map(mcrs_minecraft_item::ItemComponentValue::kind)
-                    .collect(),
-                removed: stack.components.removed.clone(),
+                added: component_names(stack.added_types()?)?,
+                removed: component_names(stack.removed_types()?)?,
             },
         }))
     }
+}
+
+fn component_names(types: Vec<ComponentType>) -> anyhow::Result<Vec<DataComponentType>> {
+    types
+        .into_iter()
+        .map(|component| {
+            DataComponentType::from_protocol_id(component.0).with_context(|| {
+                format!("the component type {} is not in the registry", component.0)
+            })
+        })
+        .collect()
 }
 
 fn decode<'a, P: Decode<'a>>(mut body: &'a [u8]) -> anyhow::Result<P> {

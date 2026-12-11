@@ -1,4 +1,3 @@
-use crate::item::harness::wire_form;
 use glam::DVec3;
 use mcrs_minecraft_attribute_key::AttributeModifier;
 use mcrs_minecraft_attribute_key::ModifierOperation;
@@ -14,9 +13,11 @@ use mcrs_minecraft_entity_data_key::villager_type_keys::VillagerType;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_item::component::enums::DyeColor;
 use mcrs_minecraft_item::component::equippable::EquipmentSlot;
-use mcrs_minecraft_item::{ComponentPatch, ProtoStack};
 use mcrs_minecraft_item_component_key::registry_keys::PaintingVariantValue;
 use mcrs_minecraft_item_key::item_keys::Item;
+use mcrs_minecraft_item_registries::registry_names::RegistryNames;
+use mcrs_minecraft_item_stack::{Count, ItemTemplate, Kind};
+use mcrs_minecraft_item_stack_wire::WireStack;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
@@ -27,6 +28,7 @@ use mcrs_minecraft_protocol_field::entity::{
     MetaDataValue, Metadata, MetadataEntry, OptionalBlockState, OptionalUnsignedInt,
 };
 use mcrs_minecraft_protocol_field::{ByteAngle, LpVec3};
+use mcrs_minecraft_registry_fixtures::{test_item_table, test_registries};
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource_id::Id;
 use uuid::Uuid;
@@ -74,15 +76,7 @@ fn entity_data_uses_the_registered_serializer_ids() {
         (2, MetaDataValue::Float(1.5), 3),
         (3, MetaDataValue::String("mcrs"), 4),
         (4, MetaDataValue::OptionalText(None), 6),
-        (
-            5,
-            MetaDataValue::Slot(wire_form(&ProtoStack::new(
-                Item::PhantomMembrane.id(),
-                1,
-                ComponentPatch::default(),
-            ))),
-            7,
-        ),
+        (5, MetaDataValue::Slot(plain(Item::PhantomMembrane, 1)), 7),
         (6, MetaDataValue::Boolean(true), 8),
         (
             7,
@@ -184,23 +178,9 @@ fn equipment_chains_slots_with_the_continuation_bit() {
     let packet = ClientboundSetEquipment {
         entity_id: VarInt(9),
         slots: vec![
-            (
-                EquipmentSlot::MainHand,
-                wire_form(&ProtoStack::new(
-                    Item::MusicDiscPrecipice.id(),
-                    1,
-                    ComponentPatch::default(),
-                )),
-            ),
-            (EquipmentSlot::OffHand, ProtoStack::default()),
-            (
-                EquipmentSlot::Head,
-                wire_form(&ProtoStack::new(
-                    Item::Stone.id(),
-                    3,
-                    ComponentPatch::default(),
-                )),
-            ),
+            (EquipmentSlot::MainHand, plain(Item::MusicDiscPrecipice, 1)),
+            (EquipmentSlot::OffHand, WireStack::EMPTY),
+            (EquipmentSlot::Head, plain(Item::Stone, 3)),
         ],
     };
     let mut buf = Vec::new();
@@ -212,7 +192,7 @@ fn equipment_chains_slots_with_the_continuation_bit() {
 
     let single = ClientboundSetEquipment {
         entity_id: VarInt(1),
-        slots: vec![(EquipmentSlot::Saddle, ProtoStack::default())],
+        slots: vec![(EquipmentSlot::Saddle, WireStack::EMPTY)],
     };
     let mut buf = Vec::new();
     assert_eq!(round_trip(&single, &mut buf), [1, 7, 0]);
@@ -367,4 +347,17 @@ fn animate_and_swing_animation_packets_match_wire_layout_and_table_ids() {
             }
         }
     }
+}
+
+fn plain(item: Item, count: u8) -> WireStack {
+    let items = test_item_table();
+    let template = ItemTemplate::new(
+        Kind(item.id().number()),
+        Count::new(count).expect("a count"),
+    );
+    WireStack::write(
+        Some(&template),
+        &RegistryNames::new(test_registries(), &items),
+    )
+    .expect("a plain stack has a wire form")
 }

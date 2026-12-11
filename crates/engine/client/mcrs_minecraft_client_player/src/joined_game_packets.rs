@@ -23,6 +23,9 @@ use mcrs_minecraft_client_session::{CurrentDimension, InSession, JoinedGame, Pla
 use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_visual::SyncedData;
 use mcrs_minecraft_inventory_file::PlayerItems;
+use mcrs_minecraft_item_registries::registry_names::RegistryNames;
+use mcrs_minecraft_item_shape::NoNames;
+use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_player_holders::restore_holders;
 
 pub(crate) fn add_observers(app: &mut App) {
@@ -145,17 +148,23 @@ fn on_respawn(
 fn on_set_entity_data(
     event: On<Received<ClientboundSetEntityData<'static>>>,
     registries: Option<Res<CurrentRegistries>>,
+    table: Option<Res<ItemTable>>,
     mut commands: Commands,
 ) {
     let Some(data) = event.packet() else {
         return;
     };
-    let checked = match registries.as_deref() {
-        Some(registries) => anyhow::Context::context(
-            data.metadata.check(registries),
+    let checked = match (registries.as_deref(), table.as_deref()) {
+        (Some(registries), Some(table)) => anyhow::Context::context(
+            data.metadata
+                .check(registries, &RegistryNames::new(registries, table)),
             "an id is not an entry of the session registries",
         ),
-        None => Err(anyhow::anyhow!(
+        (Some(registries), None) => anyhow::Context::context(
+            data.metadata.check(registries, &NoNames),
+            "an id is not an entry of the session registries",
+        ),
+        (None, _) => Err(anyhow::anyhow!(
             "an id is not an entry of the session registries"
         )),
     };

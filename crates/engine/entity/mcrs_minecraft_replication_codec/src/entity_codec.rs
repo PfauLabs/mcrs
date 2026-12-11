@@ -793,14 +793,13 @@ mod tests {
     use mcrs_minecraft_core::Look;
     use mcrs_minecraft_entity::EntityTypeData;
     use mcrs_minecraft_entity_key::TileKey;
-    use mcrs_minecraft_item::ProtoStack;
+    use mcrs_minecraft_item_stack_wire::WireStack;
     use mcrs_minecraft_protocol_clientbound::clientbound::{
         ClientboundSetEntityData, ClientboundTakeItemEntity,
     };
     use mcrs_minecraft_protocol_field::ByteAngle;
     use mcrs_minecraft_protocol_field::entity::MobLooks;
     use mcrs_minecraft_protocol_field::entity::{MetaDataValue, Metadata, MetadataEntry};
-    use mcrs_minecraft_registries::Wire;
     use mcrs_minecraft_wire::Decode;
 
     use super::*;
@@ -810,8 +809,8 @@ mod tests {
     const PLAYER: EntityId = EntityId(3);
     const VIEWER: ViewerId = ViewerId(1);
 
-    fn stack(count: u8) -> ProtoStack<Wire> {
-        ProtoStack::decode(&mut &[count, 1, 0, 0][..]).unwrap()
+    fn stack(count: u8) -> WireStack {
+        WireStack::decode(&mut &[count, 1, 0, 0][..]).unwrap()
     }
 
     fn apply(codec: &mut EntityCodec, tick: u64, events: Vec<EntityEvent<ReplicationData>>) {

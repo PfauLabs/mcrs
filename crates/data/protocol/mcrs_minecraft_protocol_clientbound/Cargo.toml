@@ -26,6 +26,7 @@ mcrs_minecraft_profile.workspace = true
 mcrs_minecraft_text.workspace = true
 mcrs_minecraft_item.workspace = true
 mcrs_minecraft_item_key.workspace = true
+mcrs_minecraft_item_stack_wire.workspace = true
 mcrs_minecraft_menu_key.workspace = true
 mcrs_minecraft_recipe.workspace = true
 mcrs_minecraft_recipe_key.workspace = true
@@ -43,7 +44,6 @@ mcrs_minecraft_dimension_key.workspace = true
 [dev-dependencies]
 mcrs_minecraft_item_stack_hash.workspace = true
 mcrs_minecraft_item_stack_saved.workspace = true
-mcrs_minecraft_item_stack_wire.workspace = true
 mcrs_minecraft_protocol_serverbound.workspace = true
 mcrs_minecraft_entity.workspace = true
 mcrs_minecraft_entity_data_key.workspace = true
@@ -61,6 +61,7 @@ mcrs_minecraft_snbt.workspace = true
 mcrs_minecraft_sound = { workspace = true, features = ["registry"] }
 mcrs_minecraft_sound_key.workspace = true
 mcrs_minecraft_item_registries.workspace = true
+mcrs_minecraft_item_table.workspace = true
 mcrs_minecraft_registry_fixtures.workspace = true
 criterion = { workspace = true }
 rand.workspace = true

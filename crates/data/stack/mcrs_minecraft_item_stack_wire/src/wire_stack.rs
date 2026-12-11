@@ -3,6 +3,7 @@ use std::io::Write;
 use alloc::vec::Vec;
 
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
+use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::ItemTemplate;
 use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_wire::Decode;
@@ -31,6 +32,20 @@ impl WireStack {
         let mut bytes = Vec::new();
         write_wire(stack, names, &mut bytes)?;
         WireFrame::written(bytes).map(Self)
+    }
+
+    pub fn write_into<L: NameLookup>(
+        stack: Option<&ItemTemplate>,
+        names: &L,
+        scratch: &mut Vec<u8>,
+    ) -> Result<Self, WireError> {
+        scratch.clear();
+        write_wire(stack, names, scratch)?;
+        WireFrame::copied(scratch).map(Self)
+    }
+
+    pub fn set_count(&mut self, count: Count) -> Result<(), WireError> {
+        self.0.set_count(count)
     }
 
     pub fn read<L: NameLookup>(&self, names: &L) -> Result<Option<ItemTemplate>, WireError> {

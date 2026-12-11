@@ -17,9 +17,8 @@ use crate::mob_bundle::{Entries, LivingEntries};
 use crate::mob_tracker::MobTracker;
 use crate::player_input::Backlog;
 use crate::subject_attributes::SubjectAttributes;
-use mcrs_minecraft_item::ProtoStack;
+use mcrs_minecraft_item_stack_wire::WireStack;
 use mcrs_minecraft_protocol_field::entity::{MetadataEntry, MobLooks};
-use mcrs_minecraft_registries::Wire;
 use mcrs_minecraft_replication::{
     AttributeState, MobSignal, MobSpawn, MobState, SpawnLook, record, wire_id,
 };
@@ -161,7 +160,7 @@ impl MobTrackers {
         }
     }
 
-    pub(crate) fn record_stack(&mut self, subject: EntityId, stack: &ProtoStack<Wire>) {
+    pub(crate) fn record_stack(&mut self, subject: EntityId, stack: &WireStack) {
         if let Some(mob) = self.mobs.get_mut(&subject) {
             mob.tracker.record_stack(stack.clone());
         }

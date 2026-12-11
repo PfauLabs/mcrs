@@ -19,14 +19,11 @@ mcrs_minecraft_core = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_datapack.workspace = true
 mcrs_minecraft_environment = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_item = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_item_stack.workspace = true
-mcrs_minecraft_item_stack_wire.workspace = true
 mcrs_minecraft_item_table = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_registry_load = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_resource_id.workspace = true
 mcrs_minecraft_sound = { workspace = true, features = ["registry"] }
-mcrs_minecraft_wire.workspace = true
 mcrs_minecraft_game_registries.workspace = true
 mcrs_minecraft_item_registries.workspace = true
 bevy_app.workspace = true

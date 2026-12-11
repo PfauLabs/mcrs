@@ -2,12 +2,8 @@ use crate::common::encoded;
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
-use mcrs_minecraft_codec::Bounded as Range;
 use mcrs_minecraft_container_click::{Click, ClickKind, Clicked};
-use mcrs_minecraft_item::{
-    ComponentMap, ComponentPatch, CustomName, Damage, MaxStackSize, ProtoStack, Text as ItemText,
-    Unbreakable,
-};
+use mcrs_minecraft_item::{ProtoStack, Text as ItemText};
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_key::item_keys::Item;
@@ -22,21 +18,23 @@ use mcrs_minecraft_item_stack_hash::hash_stack;
 use mcrs_minecraft_item_stack_hash::matches_hashed;
 use mcrs_minecraft_item_stack_saved::read_saved_bytes;
 use mcrs_minecraft_item_stack_wire::HashedStack;
+use mcrs_minecraft_item_stack_wire::WireItemCost;
+use mcrs_minecraft_item_stack_wire::WireStack;
 use mcrs_minecraft_item_stack_wire::WireStackWithLength;
+use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_menu_key::menu_keys::MenuType;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt::{NbtBudget, NbtQuotaExceeded};
 use mcrs_minecraft_protocol::{Bounded, Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::*;
-use mcrs_minecraft_protocol_clientbound::trade::{ItemCost, MerchantOffer};
+use mcrs_minecraft_protocol_clientbound::trade::MerchantOffer;
 use mcrs_minecraft_protocol_serverbound::serverbound::*;
 use mcrs_minecraft_registry_fixtures::{test_item_table, test_registries};
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_text::RawText;
 use mcrs_voxel::BlockPos;
 
-use crate::item::harness::{WireCodec, lookup, wire_form};
-use mcrs_minecraft_registries::{FromWire, Wire};
+static ITEMS: LazyLock<ItemTable> = LazyLock::new(test_item_table);
 
 static GOLDEN: LazyLock<String> =
     LazyLock::new(|| mcrs_minecraft_fixtures::fixture("inventory_packets").text());
@@ -94,12 +92,8 @@ fn check<'a, P: Encode + Decode<'a> + PartialEq + std::fmt::Debug>(
     assert_eq!(encoded(&expected), bytes, "{name}");
 }
 
-fn sword(fixture: &Fixture) -> ProtoStack {
-    let mut patch = ComponentPatch::EMPTY;
-    patch.set(Damage(Range(7)));
-    patch.set(CustomName(ItemText::text("named")));
-    patch.set(Unbreakable);
-    ProtoStack::new(item(fixture, "diamond_sword"), 1, patch)
+fn names() -> RegistryNames<'static> {
+    RegistryNames::new(test_registries(), &ITEMS)
 }
 
 fn one(fixture: &Fixture, path: &str) -> ItemTemplate {
@@ -131,8 +125,44 @@ fn sword_stack(fixture: &Fixture, names: &RegistryNames<'_>) -> ItemTemplate {
     template
 }
 
-fn plain(f: &Fixture, path: &str, n: i32) -> ProtoStack<Wire> {
-    wire_form(&ProtoStack::new(item(f, path), n, ComponentPatch::EMPTY))
+fn stack(f: &Fixture, path: &str, n: u8) -> ItemTemplate {
+    ItemTemplate::new(
+        Kind(item(f, path).number()),
+        Count::new(n).expect("a count"),
+    )
+}
+
+fn plain(f: &Fixture, path: &str, n: u8) -> WireStack {
+    WireStack::write(Some(&stack(f, path, n)), &names()).expect("a plain stack has a wire form")
+}
+
+fn sword(f: &Fixture) -> WireStack {
+    let names = names();
+    let template = sword_stack(f, &names);
+    let bare = ItemTemplate::new(template.kind, template.count);
+    let written = |stack: &ItemTemplate| {
+        WireStack::write(Some(stack), &names)
+            .expect("the sword has a wire form")
+            .bytes()
+            .to_vec()
+    };
+    let bare = written(&bare);
+    let head = &bare[..bare.len() - 2];
+    let mut frame = head.to_vec();
+    frame.extend_from_slice(&[3, 0]);
+    for component in [
+        DataComponentType::Damage,
+        DataComponentType::CustomName,
+        DataComponentType::Unbreakable,
+    ] {
+        let component = ComponentType(component.id().number());
+        let mut single = template.clone();
+        single.retain(
+            |entry| matches!(entry, PatchEntry::Value(value) if value.component() == component),
+        );
+        frame.extend_from_slice(&written(&single)[head.len() + 2..]);
+    }
+    WireStack::decode(&mut frame.as_slice()).expect("the sword frame decodes")
 }
 
 #[test]
@@ -145,7 +175,7 @@ fn clientbound_container_packets_are_the_games_bytes() {
             container_id: VarInt(3),
             state_seqno: VarInt(7),
             slot: 5,
-            item: wire_form(&sword(f)),
+            item: sword(f),
         },
     );
     check(
@@ -155,12 +185,12 @@ fn clientbound_container_packets_are_the_games_bytes() {
             container_id: VarInt(0),
             state_seqno: VarInt(1),
             slot: -1,
-            item: ProtoStack::default(),
+            item: WireStack::EMPTY,
         },
     );
-    let mut player = vec![ProtoStack::default(); 46];
+    let mut player = vec![WireStack::EMPTY; 46];
     player[9] = plain(f, "apple", 3);
-    player[36] = wire_form(&sword(f));
+    player[36] = sword(f);
     player[45] = plain(f, "stone", 16);
     check(
         f,
@@ -172,7 +202,7 @@ fn clientbound_container_packets_are_the_games_bytes() {
             carried_item: plain(f, "stone", 64),
         },
     );
-    let mut chest = vec![ProtoStack::default(); 63];
+    let mut chest = vec![WireStack::EMPTY; 63];
     chest[0] = plain(f, "diamond", 5);
     chest[26] = plain(f, "emerald", 1);
     chest[27] = plain(f, "apple", 2);
@@ -184,7 +214,7 @@ fn clientbound_container_packets_are_the_games_bytes() {
             container_id: VarInt(1),
             state_seqno: VarInt(2),
             slot_data: chest,
-            carried_item: ProtoStack::default(),
+            carried_item: WireStack::EMPTY,
         },
     );
     check(
@@ -335,17 +365,51 @@ fn serverbound_container_packets_are_the_games_bytes() {
     );
 }
 
+fn with_value(
+    mut template: ItemTemplate,
+    component: DataComponentType,
+    bytes: Vec<u8>,
+) -> ItemTemplate {
+    template.put_entry(PatchEntry::Value(UndecodedWireValue::new(
+        ComponentType(component.id().number()),
+        bytes,
+    )));
+    template
+}
+
+fn cost(template: &ItemTemplate) -> WireItemCost {
+    WireItemCost::write(template, &names()).expect("an item cost has a wire form")
+}
+
 fn offers(f: &Fixture) -> Vec<MerchantOffer> {
-    let mut sell_patch = ComponentPatch::EMPTY;
-    sell_patch.set(Damage(Range(3)));
+    let names = names();
+    let mut x = Vec::new();
+    read_saved_bytes(
+        ComponentType(DataComponentType::CustomName.id().number()),
+        &NbtTag::String("x".into()),
+        &names,
+        &mut x,
+    )
+    .expect("a string is a saved text")
+    .expect("the custom name has a saved seed");
+    let diamond = with_value(
+        with_value(
+            stack(f, "diamond", 1),
+            DataComponentType::MaxStackSize,
+            vec![16],
+        ),
+        DataComponentType::CustomName,
+        x,
+    );
+    let sword = with_value(
+        stack(f, "diamond_sword", 1),
+        DataComponentType::Damage,
+        vec![3],
+    );
     vec![
         MerchantOffer {
-            cost_a: ItemCost {
-                item: item(f, "emerald"),
-                count: 3,
-                components: ComponentMap::default(),
-            },
-            result: ProtoStack::new(item(f, "apple"), 2, ComponentPatch::EMPTY),
+            cost_a: cost(&stack(f, "emerald", 3)),
+            result: plain(f, "apple", 2),
             cost_b: None,
             uses: 1,
             max_uses: 12,
@@ -355,20 +419,9 @@ fn offers(f: &Fixture) -> Vec<MerchantOffer> {
             demand: 2,
         },
         MerchantOffer {
-            cost_a: ItemCost {
-                item: item(f, "diamond"),
-                count: 1,
-                components: ComponentMap(vec![
-                    MaxStackSize(Range(16)).into(),
-                    CustomName(ItemText::text("x")).into(),
-                ]),
-            },
-            result: ProtoStack::new(item(f, "diamond_sword"), 1, sell_patch),
-            cost_b: Some(ItemCost {
-                item: item(f, "stone"),
-                count: 4,
-                components: ComponentMap::default(),
-            }),
+            cost_a: cost(&diamond),
+            result: WireStack::write(Some(&sword), &names).expect("the sword has a wire form"),
+            cost_b: Some(cost(&stack(f, "stone", 4))),
             uses: 4,
             max_uses: 4,
             xp: 0,
@@ -388,10 +441,7 @@ fn merchant_offers() {
         "merchant_offers",
         ClientboundMerchantOffers {
             container_id: VarInt(5),
-            offers: offers
-                .iter()
-                .map(|offer| offer.to_wire(&lookup()).unwrap())
-                .collect(),
+            offers: offers.clone(),
             villager_level: VarInt(2),
             villager_xp: VarInt(15),
             show_progress: true,
@@ -399,11 +449,7 @@ fn merchant_offers() {
         },
     );
     let (packet, _) = decode::<ClientboundMerchantOffers>(f, "merchant_offers");
-    let resolved: Vec<MerchantOffer> = packet
-        .offers
-        .into_iter()
-        .map(|wire| MerchantOffer::from_wire(wire, &lookup()).unwrap())
-        .collect();
+    let resolved = packet.offers;
     assert_eq!(resolved, offers);
     assert!(!resolved[0].is_out_of_stock());
     assert!(resolved[1].is_out_of_stock());
@@ -425,10 +471,8 @@ fn merchant_offers() {
 fn an_offer_never_sells_an_empty_stack() {
     let f = &fixture();
     let mut offer = offers(f).remove(0);
-    offer.result = ProtoStack::EMPTY;
-    let error = offer
-        .encode_checked(&lookup(), &mut Vec::new())
-        .unwrap_err();
+    offer.result = WireStack::EMPTY;
+    let error = offer.encode(&mut Vec::new()).unwrap_err();
     assert!(error.to_string().contains("Empty ItemStack not allowed"));
     let mut bytes = f.packets["merchant_offers"].clone();
     let result_count = 6;
@@ -437,6 +481,52 @@ fn an_offer_never_sells_an_empty_stack() {
     let mut r = &bytes[..];
     let error = ClientboundMerchantOffers::decode(&mut r).unwrap_err();
     assert!(format!("{error:#}").contains("Empty ItemStack not allowed"));
+}
+
+#[test]
+fn an_item_cost_refuses_air_a_count_out_of_range_and_a_repeated_type() {
+    let names = names();
+    for (case, hex) in [
+        ("count 0", "8C080000"),
+        ("count 100", "8C086400"),
+        ("max_stack_size two times", "8B08010201100110"),
+    ] {
+        let bytes = crate::common::hex(hex);
+        let refused = WireItemCost::decode(&mut bytes.as_slice())
+            .map_err(drop)
+            .and_then(|cost| cost.read(&names).map(drop).map_err(drop));
+        assert!(refused.is_err(), "{case}");
+    }
+
+    let f = &fixture();
+    let mut offer = offers(f).remove(0);
+    offer.cost_b = None;
+    let air = crate::common::hex("000100");
+    let whole = encoded(&offer);
+    let cost_a = encoded(&offer.cost_a).len();
+    let result = encoded(&offer.result).len();
+    let (head, after_result) = whole.split_at(cost_a + result);
+    let [0, rest @ ..] = after_result else {
+        panic!("the offer has no second cost");
+    };
+    for (case, wire) in [
+        (
+            "air as the first cost",
+            [&air[..], &whole[cost_a..]].concat(),
+        ),
+        (
+            "air as the second cost",
+            [head, &[1], &air[..], rest].concat(),
+        ),
+    ] {
+        let error = MerchantOffer::decode(&mut wire.as_slice()).unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .contains("An item cost of air is not allowed"),
+            "{case}: {error}"
+        );
+    }
 }
 
 #[test]

@@ -10,13 +10,12 @@ use mcrs_minecraft_inventory_client::InventoryClientPlugin;
 use mcrs_minecraft_inventory_client::RemoteMenu;
 use mcrs_minecraft_inventory_file::PlayerItems;
 use mcrs_minecraft_inventory_predict::InventoryPredictPlugin;
-use mcrs_minecraft_item::ProtoStack;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_item_stack_fixtures::report_names;
-use mcrs_minecraft_item_stack_wire::write_wire;
+use mcrs_minecraft_item_stack_wire::WireStack;
 use mcrs_minecraft_item_table::DefinitionFile;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_item_table::bake;
@@ -24,9 +23,7 @@ use mcrs_minecraft_player_holders::PlayerHolders;
 use mcrs_minecraft_player_holders::PlayerHoldersPlugin;
 use mcrs_minecraft_player_holders::restore_holders;
 use mcrs_minecraft_registries::CurrentRegistries;
-use mcrs_minecraft_registries::Wire;
 use mcrs_minecraft_registry_fixtures::test_registries;
-use mcrs_minecraft_wire::Decode;
 use mcrs_minecraft_wire::Encode;
 
 pub(crate) const STONE: Kind = Kind(1);
@@ -94,15 +91,12 @@ pub(crate) fn stack(kind: Kind, count: u8) -> ItemStack {
     ItemStack::new(kind, Count::new(count).expect("a count above 0"))
 }
 
-pub(crate) fn wire(world: &World, stack: Option<&ItemStack>) -> ProtoStack<Wire> {
+pub(crate) fn wire(world: &World, stack: Option<&ItemStack>) -> WireStack {
     let names = RegistryNames::new(
         world.resource::<CurrentRegistries>(),
         world.resource::<ItemTable>(),
     );
-    let mut bytes = Vec::new();
-    write_wire(stack.map(ItemStack::as_template), &names, &mut bytes)
-        .expect("the stack has a wire form");
-    ProtoStack::decode(&mut bytes.as_slice()).expect("the wire form decodes")
+    WireStack::write(stack.map(ItemStack::as_template), &names).expect("the stack has a wire form")
 }
 
 fn stack_in(world: &World, holder: Entity, index: u16) -> Option<(Kind, u8)> {

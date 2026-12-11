@@ -10,14 +10,14 @@ use mcrs_minecraft_core::Look;
 use mcrs_minecraft_engine_entity_motion_state::MotionState;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::Age;
-use mcrs_minecraft_item::ProtoStack;
+use mcrs_minecraft_item_stack_wire::WireStack;
 use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundEntityPositionSync, ClientboundSetEntityData, PositionPath,
 };
 use mcrs_minecraft_protocol_field::LpVec3;
 use mcrs_minecraft_protocol_field::entity::{MetaDataValue, Metadata, MetadataEntry};
-use mcrs_minecraft_registries::{CurrentRegistries, Wire};
+use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registry_fixtures::{test_corpus, test_registries};
 use mcrs_minecraft_volume::ColumnLayout;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos};
@@ -61,8 +61,8 @@ fn client_over_a_floor() -> Client {
     client
 }
 
-fn stack(count: u8) -> ProtoStack<Wire> {
-    ProtoStack::decode(&mut &[count, 1, 0, 0][..]).expect("the stack decodes")
+fn stack(count: u8) -> WireStack {
+    WireStack::decode(&mut &[count, 1, 0, 0][..]).expect("the stack decodes")
 }
 
 fn set_type_entry(client: &mut Client, id: i32, value: MetaDataValue<'static>) {

@@ -1,9 +1,12 @@
-use mcrs_minecraft_item::ProtoStack;
 use mcrs_minecraft_item::component::equippable::EquipmentSlot;
-use mcrs_minecraft_item::data_component_type_keys::DataComponentType;
-use mcrs_minecraft_item::kind::ItemComponentValue;
+use mcrs_minecraft_item_equipment::Equippable;
 use mcrs_minecraft_item_key::item_keys::Item;
-use mcrs_minecraft_registries::{Wire, WireId};
+use mcrs_minecraft_item_shape::Typed;
+use mcrs_minecraft_item_shape::ValueRef;
+use mcrs_minecraft_item_shape::shapes::SHAPES;
+use mcrs_minecraft_item_stack::ItemTemplate;
+use mcrs_minecraft_item_stack::PatchEntry;
+use mcrs_minecraft_registries::WireId;
 use mcrs_minecraft_resource::ResourceLocation;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -16,18 +19,18 @@ pub enum EquippableAsset<'a> {
 #[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Equipment {
-    slots: [Option<ProtoStack<Wire>>; EquipmentSlot::ALL.len()],
+    slots: [Option<ItemTemplate>; EquipmentSlot::ALL.len()],
 }
 
 impl Equipment {
-    pub fn set(&mut self, slot: EquipmentSlot, stack: ProtoStack<Wire>) {
+    pub fn set(&mut self, slot: EquipmentSlot, stack: Option<ItemTemplate>) {
         if let Some(held) = self.slots.get_mut(slot as usize) {
-            *held = (!stack.is_empty()).then_some(stack);
+            *held = stack;
         }
     }
 
     #[must_use]
-    pub fn get(&self, slot: EquipmentSlot) -> Option<&ProtoStack<Wire>> {
+    pub fn get(&self, slot: EquipmentSlot) -> Option<&ItemTemplate> {
         self.slots.get(slot as usize).and_then(Option::as_ref)
     }
 
@@ -41,17 +44,20 @@ impl Equipment {
         let Some(stack) = self.get(slot) else {
             return EquippableAsset::None;
         };
-        if stack.components.is_removed(DataComponentType::Equippable) {
-            return EquippableAsset::None;
-        }
-        match stack.components.get_value(DataComponentType::Equippable) {
-            Some(ItemComponentValue::Equippable(equippable)) => equippable
-                .asset_id
-                .as_ref()
-                .map_or(EquippableAsset::None, |asset| {
-                    EquippableAsset::Patched(asset.as_location())
-                }),
-            _ => EquippableAsset::ItemDefault(stack.id),
+        let entry = stack.patch().iter().find(|entry| match entry {
+            PatchEntry::Value(value) => value.component() == Equippable::TYPE,
+            PatchEntry::Removal(component) => *component == Equippable::TYPE,
+            PatchEntry::Unknown(_) => false,
+        });
+        match entry {
+            Some(PatchEntry::Value(value)) => {
+                ValueRef::new(&SHAPES, Equippable::TYPE, value.bytes())
+                    .and_then(Equippable::read)
+                    .and_then(|equippable| equippable.asset_id)
+                    .map_or(EquippableAsset::None, EquippableAsset::Patched)
+            }
+            Some(_) => EquippableAsset::None,
+            None => EquippableAsset::ItemDefault(WireId::new(stack.kind.0)),
         }
     }
 }

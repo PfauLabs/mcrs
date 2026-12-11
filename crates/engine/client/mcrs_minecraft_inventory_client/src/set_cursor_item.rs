@@ -1,6 +1,5 @@
 use bevy_ecs::observer::On;
 use bevy_ecs::query::With;
-use bevy_ecs::system::Local;
 use bevy_ecs::system::Query;
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetCursorItem;
@@ -14,7 +13,6 @@ pub(crate) fn set_cursor_item(
     mut inventory: LocalInventory,
     names: StackNames,
     creative: Query<(), With<CreativeScreen>>,
-    mut bytes: Local<Vec<u8>>,
 ) {
     if (inventory.inventory_menu()).is_some_and(|menu| creative.contains(menu)) {
         return;
@@ -22,7 +20,7 @@ pub(crate) fn set_cursor_item(
     let (Some(packet), Some(names)) = (received.packet(), names.names()) else {
         return;
     };
-    if let Err(error) = inventory.set(inventory.cursor(), &packet.contents, &names, &mut bytes) {
+    if let Err(error) = inventory.set(inventory.cursor(), &packet.contents, &names) {
         tracing::warn!(%error, "a stack from the server has no value");
     }
 }

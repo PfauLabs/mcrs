@@ -18,16 +18,15 @@ use mcrs_minecraft_gui_creative::creative_tab_content::CreativeTabContent;
 use mcrs_minecraft_gui_scene::{GuiConfig, GuiPointerPlugin};
 use mcrs_minecraft_gui_screen::GuiScreenPlugin;
 use mcrs_minecraft_inventory_input::{CreativeArea, CreativeClick, MenuAction, MenuInput};
-use mcrs_minecraft_item::ProtoStack;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::Kind;
-use mcrs_minecraft_item_stack_wire::write_wire;
+use mcrs_minecraft_item_stack_wire::WireStack;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_network::event::Received;
-use mcrs_minecraft_protocol::{Decode, Encode};
+use mcrs_minecraft_protocol::Encode;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetCursorItem;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource_set::resource_set::ResourceSet;
@@ -825,14 +824,7 @@ fn send_server_cursor(world: &mut LocalWorld, stack: Option<Stack>) {
         app_world.resource::<CurrentRegistries>(),
         app_world.resource::<ItemTable>(),
     );
-    let mut bytes = Vec::new();
-    write_wire(
-        value.as_ref().map(ItemStack::as_template),
-        &names,
-        &mut bytes,
-    )
-    .unwrap();
-    let contents = ProtoStack::decode(&mut bytes.as_slice()).unwrap();
+    let contents = WireStack::write(value.as_ref().map(ItemStack::as_template), &names).unwrap();
     let mut body = Vec::new();
     ClientboundSetCursorItem { contents }
         .encode(&mut body)

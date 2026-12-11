@@ -18,6 +18,9 @@ bevy_ecs = { workspace = true, optional = true }
 glam = { workspace = true, features = ["std"] }
 mcrs_minecraft_entity.workspace = true
 mcrs_minecraft_item.workspace = true
+mcrs_minecraft_item_equipment.workspace = true
+mcrs_minecraft_item_shape.workspace = true
+mcrs_minecraft_item_stack.workspace = true
 mcrs_minecraft_item_key.workspace = true
 mcrs_minecraft_numeric.workspace = true
 mcrs_minecraft_trig.workspace = true
@@ -26,6 +29,10 @@ mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_resource_id.workspace = true
 mcrs_voxel.workspace = true
 uuid.workspace = true
+
+[dev-dependencies]
+mcrs_minecraft_item_stack_saved.workspace = true
+mcrs_minecraft_nbt.workspace = true
 
 [features]
 default = []

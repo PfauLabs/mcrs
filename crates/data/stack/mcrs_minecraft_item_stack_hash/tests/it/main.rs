@@ -9,6 +9,7 @@ mod shaped;
 mod values;
 mod views;
 mod wire;
+mod wire_frame;
 
 use mcrs_test_alloc::CountingAllocator;
 
