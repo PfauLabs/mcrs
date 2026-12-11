@@ -132,23 +132,28 @@ jobs:
         with:
           test-tools: true
 
-      - name: run clippy, the tests and the portability builds at once
+      - name: build the xtask driver and lint the driver
+        timeout-minutes: 15
         run: |
           CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER= cargo build --locked --quiet -p xtask --target-dir "${CARGO_TARGET_DIR:-target}/xtask"
           "${CARGO_TARGET_DIR:-target}/xtask/debug/xtask" lint-driver
+
+      - name: run clippy, the tests and the portability builds at once, each in its own target directory
+        timeout-minutes: 15
+        run: |
+          set -o pipefail
+          root="${CARGO_TARGET_DIR:-target}"
           for trigger in clippy test portability; do
-            "${CARGO_TARGET_DIR:-target}/xtask/debug/xtask" "${trigger}" > "${RUNNER_TEMP}/${trigger}.log" 2>&1 &
+            (
+              export CARGO_TARGET_DIR="${root}/${trigger}"
+              "${root}/xtask/debug/xtask" "${trigger}" 2>&1 | sed -u "s/^/[${trigger}] /"
+            ) &
             echo "$!" > "${RUNNER_TEMP}/${trigger}.pid"
           done
           failed=
           for trigger in clippy test portability; do
-            if wait "$(cat "${RUNNER_TEMP}/${trigger}.pid")"; then
-              echo "::group::${trigger}: passed"
-              cat "${RUNNER_TEMP}/${trigger}.log"
-              echo "::endgroup::"
-            else
+            if ! wait "$(cat "${RUNNER_TEMP}/${trigger}.pid")"; then
               echo "::error::${trigger} failed"
-              cat "${RUNNER_TEMP}/${trigger}.log"
               failed=1
             fi
           done
@@ -156,7 +161,7 @@ jobs:
 
   clippy:
     needs: changes
-    if: needs.changes.outputs.code == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository)
+    if: needs.changes.outputs.code == 'true' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
@@ -173,7 +178,7 @@ jobs:
 
   test:
     needs: changes
-    if: needs.changes.outputs.code == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository)
+    if: needs.changes.outputs.code == 'true' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
@@ -201,16 +206,9 @@ jobs:
           (while sleep 60; do free -m | awk 'NR > 1'; done) &
           scripts/hooks/run-checks test
 
-      - name: save the client jar
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          path: ~/.minecraft/versions
-          key: client-jars-${{ hashFiles('crates/data/registry/mcrs_minecraft_client_jar/src/release.json') }}
-
   portability:
     needs: changes
-    if: needs.changes.outputs.code == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository)
+    if: needs.changes.outputs.code == 'true' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
@@ -263,6 +261,44 @@ jobs:
           scripts/hooks/run-checks lint-driver
           cargo nextest run --profile full --locked --no-tests=pass "$@" -E "${filter}"
 
+  client-jar-cache:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      RELEASE: crates/data/registry/mcrs_minecraft_client_jar/src/release.json
+    steps:
+      - name: check out the commit under test
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          sparse-checkout: crates/data/registry/mcrs_minecraft_client_jar/src/release.json
+          sparse-checkout-cone-mode: false
+
+      - name: look for the client jar cache
+        id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ~/.minecraft/versions
+          key: client-jars-${{ hashFiles('crates/data/registry/mcrs_minecraft_client_jar/src/release.json') }}
+
+      - name: download the client jar and its version file
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          id=$(jq -r .id "${RELEASE}")
+          dir="${HOME}/.minecraft/versions/${id}"
+          mkdir -p "${dir}"
+          for part in jar json; do
+            curl --fail --silent --show-error --location --retry 3 --output "${dir}/${id}.${part}" "$(jq -r ".${part}.url" "${RELEASE}")"
+            echo "$(jq -r ".${part}.sha1" "${RELEASE}")  ${dir}/${id}.${part}" | sha1sum --check -
+          done
+
+      - name: save the client jar
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ~/.minecraft/versions
+          key: client-jars-${{ hashFiles('crates/data/registry/mcrs_minecraft_client_jar/src/release.json') }}
+
   checks:
     name: checks
     needs: [changes, issue-link, lint, self-hosted, clippy, test, portability, worldgen-full]
@@ -273,7 +309,7 @@ jobs:
         env:
           CODE: ${{ needs.changes.outputs.code }}
           OWN: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
-          FORK: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository }}
+          FORK: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
           LINT: ${{ needs.lint.result }}
           SELF_HOSTED: ${{ needs.self-hosted.result }}
           HOSTED: ${{ needs.clippy.result }} ${{ needs.test.result }} ${{ needs.portability.result }}
