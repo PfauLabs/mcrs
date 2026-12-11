@@ -42,6 +42,9 @@ jobs:
           worldgen=
           docs=false
           miri=false
+          if [ "${GITHUB_EVENT_NAME}" = workflow_dispatch ]; then
+            miri=true
+          fi
           if [ -n "${PR}" ]; then
             gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls/${PR}/files" \
               --jq '.[] | .filename, (.previous_filename // empty)' > "${RUNNER_TEMP}/files"
@@ -50,7 +53,7 @@ jobs:
               code=false
             fi
             worldgen=$(grep -E '^(crates|tools)/' "${RUNNER_TEMP}/files" | tr '/' '\n' | grep -xE "${GENERATION_CRATES}" | sort -u | tr '\n' ' ')
-            if grep -qE '^(docs-site/|crates/|tools/|assets/minecraft/version\.json$)' "${RUNNER_TEMP}/files"; then
+            if grep -qE '^(docs-site/|docs/|\.agents/|\.github/|crates/|tools/|assets/minecraft/version\.json$)' "${RUNNER_TEMP}/files"; then
               docs=true
             fi
             if grep -qE '^(crates/engine/item/mcrs_minecraft_engine_item/|rust-toolchain\.toml$|\.config/nextest\.toml$)' "${RUNNER_TEMP}/files"; then
