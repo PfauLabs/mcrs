@@ -5,7 +5,7 @@ use mcrs_minecraft_item_shape::ValueRef;
 use mcrs_minecraft_item_shape::ValueView;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_item_stack::SavedError;
-use mcrs_minecraft_item_stack::read_saved_bytes;
+use mcrs_minecraft_item_stack_saved::read_saved_bytes;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use serde::de::DeserializeSeed;
 use serde::de::Error as _;

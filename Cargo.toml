@@ -332,6 +332,7 @@ mcrs_minecraft_item_equipment = { path = "crates/data/stack/mcrs_minecraft_item_
 mcrs_minecraft_item_shape = { path = "crates/data/stack/mcrs_minecraft_item_shape" }
 mcrs_minecraft_item_stack = { path = "crates/data/stack/mcrs_minecraft_item_stack" }
 mcrs_minecraft_item_stack_hash = { path = "crates/data/stack/mcrs_minecraft_item_stack_hash" }
+mcrs_minecraft_item_stack_saved = { path = "crates/data/stack/mcrs_minecraft_item_stack_saved" }
 mcrs_minecraft_item_stack_wire = { path = "crates/data/stack/mcrs_minecraft_item_stack_wire" }
 mcrs_minecraft_item_table = { path = "crates/data/item/mcrs_minecraft_item_table" }
 mcrs_minecraft_item_tooltip = { path = "crates/rules/ui/mcrs_minecraft_item_tooltip" }

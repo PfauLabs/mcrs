@@ -6,7 +6,7 @@ use mcrs_minecraft_nbt::nbt_read_helper::NbtReadHelper;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt::write_adaptor::WriteAdaptor;
 
-use crate::SavedError;
+use mcrs_minecraft_item_stack::SavedError;
 
 pub(crate) fn encode(tag: &NbtTag) -> Result<Box<[u8]>, SavedError> {
     let mut writer = WriteAdaptor::new(Vec::new());

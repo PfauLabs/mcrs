@@ -1,0 +1,20 @@
+[package]
+name = "mcrs_minecraft_item_stack_saved"
+description = "The saved form of an item stack and of each item component"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mcrs_minecraft_item_component_key.workspace = true
+mcrs_minecraft_item_shape.workspace = true
+mcrs_minecraft_item_stack.workspace = true
+mcrs_minecraft_nbt.workspace = true
+mcrs_minecraft_nbt_serde.workspace = true
+mcrs_minecraft_resource.workspace = true
+serde.workspace = true

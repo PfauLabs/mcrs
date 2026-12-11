@@ -1,13 +1,13 @@
-use crate::PatchEntry;
+use mcrs_minecraft_item_stack::PatchEntry;
 use mcrs_minecraft_nbt::MAX_DEPTH;
 use mcrs_minecraft_nbt::nbt_tag::deepest;
 use mcrs_minecraft_nbt_serde::depth_of;
 
-use crate::SavedError;
 use crate::nbt_bytes::decode;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::Saved;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
+use mcrs_minecraft_item_stack::SavedError;
 
 const SHALLOW_BYTES: usize = 2 * (MAX_DEPTH as usize - 32);
 

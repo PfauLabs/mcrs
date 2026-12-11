@@ -56,6 +56,7 @@ mcrs_minecraft_engine_player_swing.workspace = true
 glam.workspace = true
 mcrs_minecraft_item_registries.workspace = true
 mcrs_minecraft_item_stack.workspace = true
+mcrs_minecraft_item_stack_saved.workspace = true
 mcrs_minecraft_item_table.workspace = true
 mcrs_minecraft_registry_fixtures.workspace = true
 mcrs_minecraft_snbt.workspace = true

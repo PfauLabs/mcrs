@@ -19,7 +19,7 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_type_key::registry_keys::ENTITY_TYPE;
 use mcrs_minecraft_item_entity::ItemEntity;
 use mcrs_minecraft_item_stack::ItemStack;
-use mcrs_minecraft_item_stack::read_saved;
+use mcrs_minecraft_item_stack_saved::read_saved;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;

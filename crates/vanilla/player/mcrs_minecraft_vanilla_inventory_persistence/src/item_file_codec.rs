@@ -5,7 +5,7 @@ use bevy_ecs::world::World;
 use mcrs_minecraft_engine_shared::{CaptureCause, PersistScope, PersistedAppExt, PersistedError};
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_stack::ItemStack;
-use mcrs_minecraft_item_stack::SlotStack;
+use mcrs_minecraft_item_stack_saved::SlotStack;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 
 use crate::EnderItems;

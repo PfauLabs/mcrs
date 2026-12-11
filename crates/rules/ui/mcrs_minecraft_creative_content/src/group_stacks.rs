@@ -11,7 +11,7 @@ use mcrs_minecraft_item_component_key::painting_variant_tag_keys;
 use mcrs_minecraft_item_component_key::registry_keys;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_stack::ItemStack;
-use mcrs_minecraft_item_stack::read_saved;
+use mcrs_minecraft_item_stack_saved::read_saved;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;

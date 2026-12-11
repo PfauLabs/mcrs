@@ -1,6 +1,6 @@
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::NameLookup;
-use mcrs_minecraft_item_stack::read_saved_bytes;
+use mcrs_minecraft_item_stack_saved::read_saved_bytes;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_serde::to_nbt_tag;
 use mcrs_minecraft_registries::Registries;

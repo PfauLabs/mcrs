@@ -3,7 +3,7 @@ use alloc::string::String;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_resource::ResourceLocation;
 
-use crate::SavedError;
+use mcrs_minecraft_item_stack::SavedError;
 
 pub(crate) const REMOVAL_MARKER: &str = "!";
 

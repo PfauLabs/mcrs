@@ -14,5 +14,6 @@ workspace = true
 mcrs_minecraft_item_component_key.workspace = true
 mcrs_minecraft_item_shape.workspace = true
 mcrs_minecraft_item_stack.workspace = true
+mcrs_minecraft_item_stack_saved.workspace = true
 mcrs_minecraft_nbt.workspace = true
 mcrs_minecraft_wire = { workspace = true, features = ["resource", "voxel"] }

@@ -16,7 +16,7 @@ use mcrs_minecraft_item_stack::ItemTemplate;
 use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_item_stack::PatchEntry;
 use mcrs_minecraft_item_stack::UndecodedWireValue;
-use mcrs_minecraft_item_stack::read_saved;
+use mcrs_minecraft_item_stack_saved::read_saved;
 use mcrs_minecraft_item_table::DefinitionFile;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_predicate::BakedItemPredicate;

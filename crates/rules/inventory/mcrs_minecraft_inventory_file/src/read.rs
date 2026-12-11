@@ -3,8 +3,8 @@ use mcrs_minecraft_inventory_player::MAIN;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::Prototypes;
-use mcrs_minecraft_item_stack::read_saved;
-use mcrs_minecraft_item_stack::read_saved_with_slot;
+use mcrs_minecraft_item_stack_saved::read_saved;
+use mcrs_minecraft_item_stack_saved::read_saved_with_slot;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 

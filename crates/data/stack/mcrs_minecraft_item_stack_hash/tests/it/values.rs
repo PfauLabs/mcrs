@@ -20,7 +20,7 @@ use mcrs_minecraft_item_stack::PatchEntry;
 use mcrs_minecraft_item_stack::Prototype;
 use mcrs_minecraft_item_stack::StackWithTable;
 use mcrs_minecraft_item_stack::UndecodedWireValue;
-use mcrs_minecraft_item_stack::read_saved_bytes;
+use mcrs_minecraft_item_stack_saved::read_saved_bytes;
 use serde::Serialize;
 use serde::Serializer;
 use serde::ser::SerializeMap;

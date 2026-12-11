@@ -7,7 +7,7 @@ use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_stack::OpaqueComponent;
 use mcrs_minecraft_item_stack::Prototype;
 use mcrs_minecraft_item_stack::SavedError;
-use mcrs_minecraft_item_stack::read_saved_bytes;
+use mcrs_minecraft_item_stack_saved::read_saved_bytes;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 

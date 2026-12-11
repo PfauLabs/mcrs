@@ -8,7 +8,7 @@ use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
 use serde::de::DeserializeSeed;
 
-use crate::SavedError;
+use mcrs_minecraft_item_stack::SavedError;
 
 pub fn read_saved_bytes<'output, L: NameLookup>(
     component: ComponentType,

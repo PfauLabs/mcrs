@@ -178,7 +178,7 @@ mod tests {
     use super::*;
     use mcrs_minecraft_item_registries::registry_names::RegistryNames;
     use mcrs_minecraft_item_shape::shapes::SHAPES;
-    use mcrs_minecraft_item_stack::read_saved_bytes;
+    use mcrs_minecraft_item_stack_saved::read_saved_bytes;
     use mcrs_minecraft_item_table::ItemTable;
     use mcrs_minecraft_registry_fixtures::{test_corpus, test_registries};
 

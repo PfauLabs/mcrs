@@ -2,20 +2,19 @@ use alloc::format;
 use alloc::string::ToString;
 use alloc::vec::Vec;
 
-use crate::Count;
-use crate::ItemTemplate;
-use crate::Kind;
-use crate::PatchEntry;
-use crate::UndecodedValue;
-use crate::UndecodedWireValue;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
+use mcrs_minecraft_item_stack::Count;
+use mcrs_minecraft_item_stack::ItemTemplate;
+use mcrs_minecraft_item_stack::Kind;
+use mcrs_minecraft_item_stack::PatchEntry;
+use mcrs_minecraft_item_stack::UndecodedValue;
+use mcrs_minecraft_item_stack::UndecodedWireValue;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_serde::to_nbt_tag;
 use mcrs_minecraft_resource::ResourceLocation;
 
-use crate::SavedError;
 use crate::SlotStack;
 use crate::nbt_bytes::decode;
 use crate::nbt_bytes::encode;
@@ -31,6 +30,7 @@ use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_shape::Saved;
 use mcrs_minecraft_item_shape::is_air;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
+use mcrs_minecraft_item_stack::SavedError;
 use mcrs_minecraft_nbt::MAX_DEPTH;
 
 const ID: &str = "id";

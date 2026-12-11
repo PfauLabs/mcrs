@@ -31,6 +31,7 @@ serde.workspace = true
 mcrs_minecraft_enchantment_key.workspace = true
 
 [dev-dependencies]
+mcrs_minecraft_item_stack_saved.workspace = true
 mcrs_minecraft_pose.workspace = true
 glam.workspace = true
 mcrs_minecraft_environment_attribute.workspace = true
