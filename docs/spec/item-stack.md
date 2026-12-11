@@ -9,7 +9,7 @@ type of this game version.
 Sections 8.1 to 8.9 state the shape of 48 component types. For
 each other component type that section 7 does not state, this document gives only the row of
 section 8. The shape file of STK-SHP-065 states the shape of each component type as data. It also
-states the shape of five values that are not components (standalone roots).
+states the shape of eight values that are not components (standalone roots).
 
 ## 0. Conventions
 
@@ -2867,7 +2867,7 @@ of this section. Experiment E32 gives the samples of this section.
 
 **STK-SHP-065** (`source_suggested_black_box_confirmed`, wire). The fixture
 `docs/spec/fixtures/item-component-shapes.json` is the shape file. It states as data the shape of
-each of the 122 component types, each of the 15 predicate types and each of the 5 standalone roots.
+each of the 122 component types, each of the 15 predicate types and each of the 8 standalone roots.
 The rules of section 8 and of `predicates.md`, section 3.3, state the same shapes in text. When the
 file and a rule differ, the rule applies, and the difference is a defect of the file.
 
@@ -2881,6 +2881,9 @@ with the shape of its root, in the saved form:
 | `mob_effects_predicate` | one mob effects predicate | the node `mob_effects_predicate` | REG-FLD-622 |
 | `entity_predicates` | the field `predicates` of an entity predicate | the keyed map of `predicates` of an item predicate, with no `max` | REG-FLD-638, PRED-ENT-021 |
 | `entity_components` | the field `components` of an entity predicate | the keyed map of `components` of an item predicate | REG-FLD-637, PRED-ENT-021 |
+| `book_title` | the field `title` of the item modifier `set_book_cover` | the node `filterable_string_32`, which is also the shape of `title` of `minecraft:written_book_content` | REG-FLD-784 |
+| `writable_book_page` | one element of `pages` of the item modifier `set_writable_book_pages` | the node `filterable_string_1024`, which is also the shape of a page of `minecraft:writable_book_content` | REG-FLD-786 |
+| `written_book_page` | one element of `pages` of the item modifier `set_written_book_pages` | the node `filterable_text`, which is also the shape of a page of `minecraft:written_book_content` | REG-FLD-785 |
 
 These statements apply to each standalone root:
 
@@ -3298,6 +3301,10 @@ limit of a wire form applies to it. The reader of a root applies these limits:
    the node `block_predicate`, with no `max`. Thus the reader accepts each number of entries of
    `predicates` and each length of a string of `state`. The limits 64 and 32767 of STK-SHP-067 and
    STK-SHP-073 apply only to a block predicate in a component.
+5. The roots `book_title`, `writable_book_page` and `written_book_page` are each a part of the
+   value of a book component. Statement 1 applies to each of them, and statement 2 does not apply.
+   Thus a title has at most 32 code units, and a page of a writable book has at most 1024 code
+   units (REG-FLD-784, REG-FLD-786). A longer string fails the decode of the item modifier.
 4. `entity_predicates`, `entity_components`, the maps of the root `item_predicate` and the root
    `mob_effects_predicate` have no `max` on the number of entries. The keys of a map are different,
    so the number of entries is at most the number of keys that REG-FLD-006 accepts.

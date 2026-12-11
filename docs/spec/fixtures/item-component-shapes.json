@@ -364,6 +364,13 @@
       ],
       "bare": "raw"
     },
+    "filterable_string_32": {
+      "record": [
+        {"name": "raw", "shape": {"string": {"max": 32}}},
+        {"name": "filtered", "shape": {"optional": {"string": {"max": 32}}}}
+      ],
+      "bare": "raw"
+    },
     "filterable_text": {
       "record": [
         {"name": "raw", "shape": "text"},
@@ -526,7 +533,10 @@
     "entity_predicates": {
       "keyed_map": {"keys": ["data_component_type", "data_component_predicate_type"], "value": "predicate"}
     },
-    "entity_components": {"keyed_map": {"keys": ["data_component_type"], "value": "own"}}
+    "entity_components": {"keyed_map": {"keys": ["data_component_type"], "value": "own"}},
+    "book_title": {"use": "filterable_string_32"},
+    "writable_book_page": {"use": "filterable_string_1024"},
+    "written_book_page": {"use": "filterable_text"}
   },
   "types": {
     "minecraft:custom_data": {"nbt": {"saved": "compound"}},
@@ -880,13 +890,7 @@
       "record": [
         {
           "name": "title",
-          "shape": {
-            "record": [
-              {"name": "raw", "shape": {"string": {"max": 32}}},
-              {"name": "filtered", "shape": {"optional": {"string": {"max": 32}}}}
-            ],
-            "bare": "raw"
-          },
+          "shape": {"use": "filterable_string_32"},
           "write": "always"
         },
         {"name": "author", "shape": {"string": {"max": 32767}}, "write": "always"},
