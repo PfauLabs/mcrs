@@ -3,8 +3,6 @@ use std::path::Path;
 use std::sync::LazyLock;
 
 use mcrs_minecraft_enchantment::Enchantments;
-use mcrs_minecraft_item_component::Count;
-use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_equipment::AttributeModifiers;
@@ -19,7 +17,9 @@ use mcrs_minecraft_item_shape::ValueRef;
 use mcrs_minecraft_item_shape::ValueView;
 use mcrs_minecraft_item_shape::Values;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
+use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::Damage;
+use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_item_stack::MaxDamage;
 use mcrs_minecraft_item_stack::MaxStackSize;
 use mcrs_minecraft_item_stack::Prototype;

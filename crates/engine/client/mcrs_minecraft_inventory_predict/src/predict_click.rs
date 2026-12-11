@@ -30,13 +30,13 @@ use mcrs_minecraft_inventory_client::StackNames;
 use mcrs_minecraft_inventory_menu::MenuLayout;
 use mcrs_minecraft_inventory_player::PlayerMode;
 use mcrs_minecraft_inventory_transaction::Op;
-use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_stack::HashScratch;
 use mcrs_minecraft_item_stack::HashedStack;
 use mcrs_minecraft_item_stack::ItemStack;
+use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_item_stack::hash_stack;
 use mcrs_minecraft_player_holders::PlayerHolders;
 use mcrs_minecraft_protocol::Bounded;
@@ -259,7 +259,7 @@ fn claim(
 
 #[cfg(test)]
 mod tests {
-    use mcrs_minecraft_item_component::Count;
+    use mcrs_minecraft_item_stack::Count;
     use mcrs_minecraft_registry_fixtures::{test_item_table, test_registries};
 
     use super::*;

@@ -37,7 +37,6 @@ time.workspace = true
 mcrs_minecraft_engine_item = { workspace = true, optional = true }
 mcrs_minecraft_engine_slots = { workspace = true, optional = true }
 mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"], optional = true }
-mcrs_minecraft_item_component = { workspace = true, optional = true }
 mcrs_minecraft_item_registries = { workspace = true, optional = true }
 mcrs_minecraft_item_shape = { workspace = true, optional = true }
 mcrs_minecraft_item_stack = { workspace = true, optional = true }
@@ -59,7 +58,6 @@ test-support = [
     "dep:mcrs_minecraft_engine_item",
     "dep:mcrs_minecraft_engine_slots",
     "dep:mcrs_minecraft_game_mode",
-    "dep:mcrs_minecraft_item_component",
     "dep:mcrs_minecraft_item_registries",
     "dep:mcrs_minecraft_item_shape",
     "dep:mcrs_minecraft_item_stack",

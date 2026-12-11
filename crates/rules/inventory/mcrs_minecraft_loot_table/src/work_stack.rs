@@ -1,12 +1,12 @@
 use std::borrow::Cow;
 
-use mcrs_minecraft_item_component::{Count, Kind};
 use mcrs_minecraft_item_shape::Holds;
 use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_item_shape::TypedWrite;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::MaxStackSize;
 use mcrs_minecraft_item_stack::StackWithTable;
+use mcrs_minecraft_item_stack::{Count, Kind};
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_predicate::{BakedItemPredicate, ItemSubject};
 
@@ -123,9 +123,9 @@ fn carrier<'a>(kind: Kind) -> Option<Cow<'a, ItemStack>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mcrs_minecraft_item_component::{ItemTemplate, PatchEntry, UndecodedWireValue};
     use mcrs_minecraft_item_component_key::component_type::ComponentType;
     use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
+    use mcrs_minecraft_item_stack::{ItemTemplate, PatchEntry, UndecodedWireValue};
     use mcrs_minecraft_item_stack_fixtures::report_names;
     use mcrs_minecraft_item_table::{DefinitionFile, bake};
 

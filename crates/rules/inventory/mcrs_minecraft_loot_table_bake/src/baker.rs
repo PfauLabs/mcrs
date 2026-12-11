@@ -7,9 +7,9 @@ use mcrs_minecraft_enchantment::file::EnchantmentFile;
 use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
 use mcrs_minecraft_item::component::common::EquipmentSlotGroup;
 use mcrs_minecraft_item::component::predicate::ItemPredicate;
-use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_equipment::SlotGroup;
 use mcrs_minecraft_item_key::item_keys::Item;
+use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot::registry_keys::{LootTable, NamedItemModifier};
 use mcrs_minecraft_loot_condition::{

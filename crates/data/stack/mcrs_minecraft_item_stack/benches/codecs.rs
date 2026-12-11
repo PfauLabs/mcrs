@@ -5,13 +5,13 @@ use std::hint::black_box;
 use std::io::Cursor;
 
 use criterion::Criterion;
-use mcrs_minecraft_item_component::ItemTemplate;
-use mcrs_minecraft_item_component::PatchEntry;
-use mcrs_minecraft_item_component::UndecodedWireValue;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape as item_shape;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_item_stack::HashScratch;
+use mcrs_minecraft_item_stack::ItemTemplate;
+use mcrs_minecraft_item_stack::PatchEntry;
+use mcrs_minecraft_item_stack::UndecodedWireValue;
 use mcrs_minecraft_item_stack::hash_stack;
 use mcrs_minecraft_item_stack::read_saved;
 use mcrs_minecraft_item_stack::read_saved_bytes;

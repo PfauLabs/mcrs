@@ -1,5 +1,5 @@
-use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_item_shape::NoNames;
+use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::MaxStackSize;
 use mcrs_minecraft_location_predicate::BlockHost;

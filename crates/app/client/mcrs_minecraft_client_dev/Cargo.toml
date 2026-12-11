@@ -49,7 +49,6 @@ mcrs_minecraft_engine_item.workspace = true
 mcrs_minecraft_engine_slots.workspace = true
 mcrs_minecraft_engine_world.workspace = true
 mcrs_minecraft_inventory_menu.workspace = true
-mcrs_minecraft_item_component.workspace = true
 mcrs_minecraft_item_shape.workspace = true
 mcrs_minecraft_item_stack.workspace = true
 mcrs_minecraft_item_table.workspace = true

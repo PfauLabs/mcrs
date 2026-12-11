@@ -2,10 +2,6 @@ use std::sync::LazyLock;
 
 use mcrs_minecraft_item::RgbInt;
 use mcrs_minecraft_item::data_component_type_keys::DataComponentType;
-use mcrs_minecraft_item_component::Count;
-use mcrs_minecraft_item_component::Kind;
-use mcrs_minecraft_item_component::PatchEntry;
-use mcrs_minecraft_item_component::UndecodedWireValue;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_model::item_model_asset::{
     ConditionProperty, DisplayContext, RangeProperty, TintSource,
@@ -15,9 +11,13 @@ use mcrs_minecraft_item_model::item_model_eval::Evaluator;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_shape::NoNames;
+use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::Damage;
 use mcrs_minecraft_item_stack::ItemStack;
+use mcrs_minecraft_item_stack::Kind;
+use mcrs_minecraft_item_stack::PatchEntry;
 use mcrs_minecraft_item_stack::StackWithTable;
+use mcrs_minecraft_item_stack::UndecodedWireValue;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_registry_fixtures::test_item_table;
 use mcrs_minecraft_resource::ResourceLocation;

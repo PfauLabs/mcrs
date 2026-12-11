@@ -3,11 +3,11 @@ use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::SystemParam;
 use bevy_ecs::world::World;
-use mcrs_minecraft_item_component::Count;
-use mcrs_minecraft_item_component::ItemTemplate;
-use mcrs_minecraft_item_component::Kind;
-use mcrs_minecraft_item_component::Patch;
+use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::ItemStack;
+use mcrs_minecraft_item_stack::ItemTemplate;
+use mcrs_minecraft_item_stack::Kind;
+use mcrs_minecraft_item_stack::Patch;
 use mcrs_minecraft_item_stack::StackWithTable;
 use mcrs_minecraft_item_table::ItemTable;
 

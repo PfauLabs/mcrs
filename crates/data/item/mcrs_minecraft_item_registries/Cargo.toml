@@ -13,7 +13,6 @@ workspace = true
 [dependencies]
 mcrs_minecraft_block.workspace = true
 mcrs_minecraft_item.workspace = true
-mcrs_minecraft_item_component.workspace = true
 mcrs_minecraft_item_key.workspace = true
 mcrs_minecraft_item_shape.workspace = true
 mcrs_minecraft_item_stack.workspace = true

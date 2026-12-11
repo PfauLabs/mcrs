@@ -1,11 +1,11 @@
-use mcrs_minecraft_item_component::PatchEntry;
-use mcrs_minecraft_item_component::UndecodedWireValue;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_icon::{Durability, StackOverlay};
 use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_item_stack::Damage;
 use mcrs_minecraft_item_stack::ItemStack;
+use mcrs_minecraft_item_stack::PatchEntry;
+use mcrs_minecraft_item_stack::UndecodedWireValue;
 
 use crate::corpus::TABLE;
 use crate::corpus::{icon, stack, view};

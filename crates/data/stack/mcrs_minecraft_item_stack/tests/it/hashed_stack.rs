@@ -1,14 +1,14 @@
 use std::collections::BTreeMap;
 
 use mcrs_minecraft_fixtures::fixture;
-use mcrs_minecraft_item_component::ItemTemplate;
-use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_stack::HashError;
 use mcrs_minecraft_item_stack::HashScratch;
 use mcrs_minecraft_item_stack::HashedComponent;
 use mcrs_minecraft_item_stack::HashedStack;
+use mcrs_minecraft_item_stack::ItemTemplate;
+use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_item_stack::WireError;
 use mcrs_minecraft_item_stack::WireStackWithLength;
 use mcrs_minecraft_item_stack::hash_stack;

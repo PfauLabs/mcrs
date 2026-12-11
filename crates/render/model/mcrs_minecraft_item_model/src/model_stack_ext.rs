@@ -1,6 +1,5 @@
 use mcrs_minecraft_enchantment::Enchantments;
 use mcrs_minecraft_item::data_component_type_keys::DataComponentType;
-use mcrs_minecraft_item_component::PatchEntry;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_shape::Leaf;
@@ -11,6 +10,7 @@ use mcrs_minecraft_item_shape::Values;
 use mcrs_minecraft_item_stack::Damage;
 use mcrs_minecraft_item_stack::MaxDamage;
 use mcrs_minecraft_item_stack::MaxStackSize;
+use mcrs_minecraft_item_stack::PatchEntry;
 use mcrs_minecraft_item_stack::StackView;
 use mcrs_minecraft_item_stack::StackWithTable;
 use mcrs_minecraft_item_stack::Unbreakable;

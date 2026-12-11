@@ -1,8 +1,8 @@
 use glam::DVec3;
 use mcrs_minecraft_item::component::equippable::EquipmentSlot;
-use mcrs_minecraft_item_component::{Count, Kind};
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_stack::ItemStack;
+use mcrs_minecraft_item_stack::{Count, Kind};
 use mcrs_minecraft_location_predicate::{BlockHost, LocationView};
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_pose::Pose;

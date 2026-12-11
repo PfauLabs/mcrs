@@ -1,5 +1,5 @@
 use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
-use mcrs_minecraft_item_component::Kind;
+use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_resource_id::Id;
 

@@ -112,9 +112,9 @@ mod tests {
     use mcrs_minecraft_gui_screen::GuiScreenPlugin;
     use mcrs_minecraft_gui_slots::SlotIconPlugin;
     use mcrs_minecraft_inventory_file::PlayerItems;
-    use mcrs_minecraft_item_component::{Count, Kind};
     use mcrs_minecraft_item_shape::{NameLookup, NameTable};
     use mcrs_minecraft_item_stack::ItemStack;
+    use mcrs_minecraft_item_stack::{Count, Kind};
     use mcrs_minecraft_menu_key::menu_keys::MenuType;
     use mcrs_minecraft_player_holders::{PlayerHoldersPlugin, restore_holders};
     use mcrs_minecraft_resource::ResourceLocation;

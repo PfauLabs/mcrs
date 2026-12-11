@@ -327,7 +327,6 @@ mcrs_minecraft_inventory_click = { path = "crates/rules/inventory/mcrs_minecraft
 mcrs_minecraft_inventory_drag = { path = "crates/rules/inventory/mcrs_minecraft_inventory_drag" }
 mcrs_minecraft_creative_report = { path = "crates/rules/ui/mcrs_minecraft_creative_report" }
 mcrs_minecraft_creative_content = { path = "crates/rules/ui/mcrs_minecraft_creative_content" }
-mcrs_minecraft_item_component = { path = "crates/data/stack/mcrs_minecraft_item_component" }
 mcrs_minecraft_item_component_key = { path = "crates/data/stack/mcrs_minecraft_item_component_key" }
 mcrs_minecraft_item_equipment = { path = "crates/data/stack/mcrs_minecraft_item_equipment" }
 mcrs_minecraft_item_shape = { path = "crates/data/stack/mcrs_minecraft_item_shape" }

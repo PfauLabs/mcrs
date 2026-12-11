@@ -5,7 +5,7 @@ use bevy::time::Real;
 use mcrs_minecraft_client_session::Player;
 use mcrs_minecraft_creative_geometry::{CreativeGeometry, CreativeHit, CreativeTab, VisibleTabs};
 use mcrs_minecraft_engine_item::{ItemCommandsExt, StackCommandsExt};
-use mcrs_minecraft_item_component::Count;
+use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registry_fixtures::test_registries;

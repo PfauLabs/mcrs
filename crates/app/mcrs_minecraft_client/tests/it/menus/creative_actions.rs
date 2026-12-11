@@ -12,9 +12,9 @@ use mcrs_minecraft_inventory_input::CreativeArea;
 use mcrs_minecraft_inventory_input::CreativeClick;
 use mcrs_minecraft_inventory_input::MenuAction;
 use mcrs_minecraft_inventory_input::MenuInput;
-use mcrs_minecraft_item_component::PatchEntry;
-use mcrs_minecraft_item_component::UndecodedValue;
 use mcrs_minecraft_item_stack::ItemStack;
+use mcrs_minecraft_item_stack::PatchEntry;
+use mcrs_minecraft_item_stack::UndecodedValue;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 

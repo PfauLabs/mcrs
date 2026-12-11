@@ -140,9 +140,9 @@ mod tests {
     use mcrs_minecraft_gui_scene::{GuiQuad, GuiSize, SceneIcon, WHITE};
     use mcrs_minecraft_gui_slots::SlotIconPlugin;
     use mcrs_minecraft_inventory_file::PlayerItems;
-    use mcrs_minecraft_item_component::{Count, Kind};
     use mcrs_minecraft_item_icon::IconSources;
     use mcrs_minecraft_item_shape::{NameLookup, NameTable};
+    use mcrs_minecraft_item_stack::{Count, Kind};
     use mcrs_minecraft_item_stack::{ItemStack, StackWithTable};
     use mcrs_minecraft_player_holders::{PlayerHoldersPlugin, restore_holders};
     use mcrs_minecraft_resource::ResourceLocation;

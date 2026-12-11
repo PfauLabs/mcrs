@@ -16,7 +16,7 @@ use mcrs_minecraft_engine_shared::{CaptureCause, PersistedSnapshot};
 use mcrs_minecraft_engine_slot_gate::Gate;
 use mcrs_minecraft_engine_slot_gate::SlotAccess;
 use mcrs_minecraft_engine_slot_gate::SlotPolicy;
-use mcrs_minecraft_item_component::Kind;
+use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_player_holders::HandAction;
 use mcrs_minecraft_vanilla_inventory::PlayerInventoryCommandsExt;
 use mcrs_minecraft_vanilla_inventory_persistence::InventoryPersistencePlugin;

@@ -36,7 +36,7 @@ use mcrs_minecraft_inventory_transaction::Plan;
 use mcrs_minecraft_inventory_transaction::Planned;
 use mcrs_minecraft_inventory_transaction::Rejected;
 use mcrs_minecraft_inventory_transaction::plan;
-use mcrs_minecraft_item_component::Count;
+use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::ItemStack;
 
 use crate::Denial;

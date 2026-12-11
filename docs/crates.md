@@ -129,13 +129,12 @@ Use the crate that owns the item. Do not write a second copy.
 ### item
 
 - `mcrs_minecraft_item`: Item definitions and the item table, data components, ComponentPatch, wire and hashed stack forms, and the ItemStack of an item id and a count
-- `mcrs_minecraft_item_component`: Every item component value type, the builtin value enum, and the kind, count and typed patch of an item stack
 - `mcrs_minecraft_item_component_key`: The keys of the dialog, consume effect, instrument, painting variant, trim and component predicate registries
 - `mcrs_minecraft_item_equipment`: The slot of a worn item and the view of its equippable component
 - `mcrs_minecraft_item_key`: The keys of the item registry and of its tags
 - `mcrs_minecraft_item_registries`: The item table load from the registries: item definition files, the registry names an item names and the loaded item table
 - `mcrs_minecraft_item_shape`: The shape of each item component type as data, and the check of a wire value by its shape
-- `mcrs_minecraft_item_stack`: The saved, wire and hashed forms of an item stack and of each item component
+- `mcrs_minecraft_item_stack`: The kind, count and patch of an item stack, and the saved, wire and hashed forms of a stack and of each item component
 - `mcrs_minecraft_item_table`: The prototype of each item kind and the effective components of an item stack
 
 ### particle

@@ -17,10 +17,10 @@ use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_inventory_transaction::Op;
 use mcrs_minecraft_inventory_transaction::Reason;
 use mcrs_minecraft_inventory_transaction::Rejected;
-use mcrs_minecraft_item_component::Count;
-use mcrs_minecraft_item_component::Kind;
+use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::Damage;
 use mcrs_minecraft_item_stack::ItemStack;
+use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_item_stack_fixtures::report_names;
 
 use crate::fixture::LORED;

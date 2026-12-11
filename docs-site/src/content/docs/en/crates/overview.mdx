@@ -290,7 +290,6 @@ sources:
   - crates/render/gui/mcrs_minecraft_gui_render/src/gui_items.rs
   - crates/render/gui/mcrs_minecraft_gui_scene/Cargo.toml
   - crates/render/gui/mcrs_minecraft_gui_screen/Cargo.toml
-  - crates/data/stack/mcrs_minecraft_item_component/Cargo.toml
   - crates/rules/mob/mcrs_minecraft_pathfind/Cargo.toml
   - crates/data/registry/mcrs_minecraft_resource_pack/Cargo.toml
   - crates/vanilla/player/mcrs_minecraft_vanilla_player_attack/Cargo.toml
@@ -303,8 +302,7 @@ sources:
   - crates/wire/mcrs_minecraft_text_flatten/src/lib.rs
   - crates/wire/mcrs_minecraft_text_flatten/src/flatten.rs
   - crates/wire/mcrs_minecraft_text_flatten/src/plain_text.rs
-  - crates/data/stack/mcrs_minecraft_item_component/src/lib.rs
-  - crates/data/stack/mcrs_minecraft_item_component/src/for_each_builtin.rs
+  - crates/data/stack/mcrs_minecraft_item_stack/src/lib.rs
   - crates/data/item/mcrs_minecraft_item/src/component/consume.rs
   - crates/data/item/mcrs_minecraft_item_table/src/item_table.rs
   - crates/data/stack/mcrs_minecraft_item_stack/src/stack_with_table.rs
@@ -451,11 +449,10 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 | `mcrs_minecraft_inventory_player` | The slots of a player: their indices, slot limits and filters, and the insert rule | yes | yes | - |
 | `mcrs_minecraft_inventory_transaction` | The planner of an atomic inventory request: split, merge, swap and drop over slots, applied in full or rejected with a reason | yes | yes | - |
 | `mcrs_minecraft_item` | Item definitions and the item table, first-model components and ComponentPatch, ProtoStack and inventory values | yes | - | - |
-| `mcrs_minecraft_item_component` | The component vocabulary of the new stack model: modeled values, the builtin enum, kind, count and typed patch | yes | - | - |
 | `mcrs_minecraft_item_entity` | The rules of an item entity: its counters, its start values, its pickup and its merge | yes | - | - |
 | `mcrs_minecraft_item_key` | The keys of the item registry and of its tags | yes | - | - |
 | `mcrs_minecraft_item_shape` | The shape of each item component type as data, and the check of a wire value by its shape | yes | - | - |
-| `mcrs_minecraft_item_stack` | The saved, wire and hashed forms of an item stack and of each item component | yes | - | - |
+| `mcrs_minecraft_item_stack` | The kind, count and patch of an item stack, and the saved, wire and hashed forms of a stack and of each item component | yes | - | - |
 | `mcrs_minecraft_item_table` | Item prototype tables, baking and item-name lookup | yes | - | - |
 | `mcrs_minecraft_item_tooltip` | The parts of an item tooltip as text values, from an item stack, the item table and the inputs the caller fills | yes | - | - |
 | `mcrs_minecraft_lang` | A language file of the game: translation patterns by key, and the strict parser of their placeholders | yes | - | - |

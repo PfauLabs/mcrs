@@ -4,11 +4,11 @@ use std::sync::LazyLock;
 use glam::DVec3;
 use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
-use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_item_equipment::{
     AttributeModifier, AttributeModifiers, ModifierDisplay, SlotGroup,
 };
 use mcrs_minecraft_item_shape::{Holds, NoNames};
+use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::StackWithTable;
 use mcrs_minecraft_item_stack::{Damage, ItemStack};
 use mcrs_minecraft_location_predicate::BlockHost;

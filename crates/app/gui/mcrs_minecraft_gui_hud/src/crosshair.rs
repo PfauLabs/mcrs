@@ -515,9 +515,9 @@ mod tests {
         use Indicator::*;
         use mcrs_minecraft_engine_item::{HolderCommandsExt, ItemPlugin};
         use mcrs_minecraft_item::data_component_type_keys::DataComponentType;
-        use mcrs_minecraft_item_component::{Count, Kind, PatchEntry, UndecodedWireValue};
         use mcrs_minecraft_item_component_key::component_type::ComponentType;
         use mcrs_minecraft_item_stack::ItemStack;
+        use mcrs_minecraft_item_stack::{Count, Kind, PatchEntry, UndecodedWireValue};
         use mcrs_minecraft_registry_fixtures::test_item_table;
 
         let spear = Some(SPEAR);

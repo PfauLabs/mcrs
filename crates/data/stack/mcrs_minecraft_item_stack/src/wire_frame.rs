@@ -1,7 +1,7 @@
 use alloc::borrow::Cow;
 use alloc::vec::Vec;
 
-use mcrs_minecraft_item_component::Kind;
+use crate::Kind;
 use mcrs_minecraft_wire::ErrorKind;
 
 use crate::WireError;

@@ -1,14 +1,13 @@
-use mcrs_minecraft_item_component::Count;
-use mcrs_minecraft_item_component::ItemTemplate;
-use mcrs_minecraft_item_component::Kind;
-use mcrs_minecraft_item_component::PatchEntry;
+use crate::Count;
+use crate::ItemTemplate;
+use crate::Kind;
+use crate::PatchEntry;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::TypedWrite;
 use mcrs_minecraft_item_shape::ValueRef;
 use mcrs_minecraft_item_shape::ValueView;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
 
-use crate::PatchExt;
 use crate::Prototype;
 use crate::Prototypes;
 use crate::SavedError;

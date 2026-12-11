@@ -1,10 +1,5 @@
 use std::fs;
 
-use mcrs_minecraft_item_component::Count;
-use mcrs_minecraft_item_component::ItemTemplate;
-use mcrs_minecraft_item_component::Kind;
-use mcrs_minecraft_item_component::PatchEntry;
-use mcrs_minecraft_item_component::UndecodedWireValue;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_shape as item_shape;
@@ -16,10 +11,15 @@ use mcrs_minecraft_item_shape::ValueRef;
 use mcrs_minecraft_item_shape::ValueView;
 use mcrs_minecraft_item_shape::Values;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
+use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::ItemStack;
+use mcrs_minecraft_item_stack::ItemTemplate;
+use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_item_stack::OpaqueComponent;
+use mcrs_minecraft_item_stack::PatchEntry;
 use mcrs_minecraft_item_stack::Prototype;
 use mcrs_minecraft_item_stack::StackWithTable;
+use mcrs_minecraft_item_stack::UndecodedWireValue;
 use mcrs_minecraft_item_stack::read_saved_bytes;
 use serde::Serialize;
 use serde::Serializer;

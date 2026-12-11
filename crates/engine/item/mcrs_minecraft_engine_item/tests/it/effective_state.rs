@@ -2,13 +2,13 @@ use bevy_ecs::change_detection::DetectChanges;
 use bevy_ecs::system::SystemState;
 use mcrs_minecraft_engine_item::StackCommandsExt;
 use mcrs_minecraft_engine_item::Stacks;
-use mcrs_minecraft_item_component::Patch;
 use mcrs_minecraft_item_shape::Leaf;
 use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_item_shape::ValueView;
 use mcrs_minecraft_item_shape::Values;
 use mcrs_minecraft_item_stack::Damage;
 use mcrs_minecraft_item_stack::ItemStack;
+use mcrs_minecraft_item_stack::Patch;
 
 use crate::fixture::PLAIN;
 use crate::fixture::SWORD;

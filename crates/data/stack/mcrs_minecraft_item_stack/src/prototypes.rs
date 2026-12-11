@@ -1,4 +1,4 @@
-use mcrs_minecraft_item_component::Kind;
+use crate::Kind;
 
 use crate::Prototype;
 

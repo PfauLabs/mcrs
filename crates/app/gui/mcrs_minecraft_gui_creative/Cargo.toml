@@ -14,7 +14,6 @@ workspace = true
 [dependencies]
 mcrs_minecraft_client_session.workspace = true
 mcrs_minecraft_entity_type_key.workspace = true
-mcrs_minecraft_item_component = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_item_shape.workspace = true
 mcrs_minecraft_chat_client = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_client_options = { workspace = true, features = ["bevy"] }
@@ -41,7 +40,7 @@ mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_inventory_menu = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_item_icon = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_item_key.workspace = true
-mcrs_minecraft_item_stack.workspace = true
+mcrs_minecraft_item_stack = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_item_table = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_item_tooltip.workspace = true
 mcrs_minecraft_font = { workspace = true, features = ["bevy"] }

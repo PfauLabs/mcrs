@@ -1,6 +1,6 @@
 use mcrs_minecraft_enchantment::file::EnchantmentFile;
-use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_key::item_keys::Item;
+use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_loot_table::{EnchantmentRule, ItemRules};
 use mcrs_minecraft_registries::Registries;

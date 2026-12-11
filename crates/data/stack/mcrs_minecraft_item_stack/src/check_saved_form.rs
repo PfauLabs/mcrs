@@ -1,4 +1,4 @@
-use mcrs_minecraft_item_component::PatchEntry;
+use crate::PatchEntry;
 
 use crate::WireError;
 use crate::fault::Fault;

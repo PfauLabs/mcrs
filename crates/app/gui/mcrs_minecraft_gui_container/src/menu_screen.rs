@@ -237,12 +237,12 @@ mod tests {
     use mcrs_minecraft_inventory_drag::DragSplit;
     use mcrs_minecraft_inventory_file::PlayerItems;
     use mcrs_minecraft_inventory_menu::MenuLayout;
-    use mcrs_minecraft_item_component::Count;
-    use mcrs_minecraft_item_component::Kind;
     use mcrs_minecraft_item_icon::IconSources;
     use mcrs_minecraft_item_shape::NameLookup;
     use mcrs_minecraft_item_shape::NameTable;
+    use mcrs_minecraft_item_stack::Count;
     use mcrs_minecraft_item_stack::ItemStack;
+    use mcrs_minecraft_item_stack::Kind;
     use mcrs_minecraft_item_stack::StackWithTable;
     use mcrs_minecraft_menu_key::menu_keys::MenuType;
     use mcrs_minecraft_player_holders::PlayerHolders;

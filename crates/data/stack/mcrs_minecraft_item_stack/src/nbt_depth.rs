@@ -1,4 +1,4 @@
-use mcrs_minecraft_item_component::PatchEntry;
+use crate::PatchEntry;
 use mcrs_minecraft_nbt::MAX_DEPTH;
 use mcrs_minecraft_nbt::nbt_tag::deepest;
 use mcrs_minecraft_nbt_serde::depth_of;

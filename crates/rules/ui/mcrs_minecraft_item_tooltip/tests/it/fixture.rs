@@ -2,11 +2,11 @@ use std::fs;
 use std::path::Path;
 use std::sync::LazyLock;
 
-use mcrs_minecraft_item_component::Count;
-use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
+use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::ItemStack;
+use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_item_stack_fixtures::ReportNames;
 use mcrs_minecraft_item_stack_fixtures::report_names;
 use mcrs_minecraft_item_table::DefinitionFile;

@@ -2,9 +2,9 @@ use std::io::Write;
 
 use alloc::vec::Vec;
 
-use mcrs_minecraft_item_component::ItemTemplate;
-use mcrs_minecraft_item_component::Kind;
-use mcrs_minecraft_item_component::PatchEntry;
+use crate::ItemTemplate;
+use crate::Kind;
+use crate::PatchEntry;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_resource::ResourceLocation;

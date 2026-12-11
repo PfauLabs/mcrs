@@ -1,8 +1,5 @@
 use std::sync::LazyLock;
 
-use mcrs_minecraft_item_component::Count;
-use mcrs_minecraft_item_component::Kind;
-use mcrs_minecraft_item_component::PatchEntry;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_shape::Leaf;
@@ -10,9 +7,12 @@ use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_item_shape::Typed;
 use mcrs_minecraft_item_shape::ValueView;
 use mcrs_minecraft_item_shape::Values;
+use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::Damage;
 use mcrs_minecraft_item_stack::ItemStack;
+use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_item_stack::MaxStackSize;
+use mcrs_minecraft_item_stack::PatchEntry;
 use mcrs_minecraft_item_stack::Prototypes;
 use mcrs_minecraft_item_stack::StackWithTable;
 use mcrs_minecraft_item_stack_fixtures::report_names;

@@ -1,5 +1,5 @@
-use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_stack::ItemStack;
+use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_loot_condition::{
     Condition, ConditionEvaluation, DynamicName, FloatProvider, IntProvider, LootContext,
     LootInputs, LootWorld, NamedEntries, bounded,

@@ -1,7 +1,7 @@
-use mcrs_minecraft_item_component::Count;
-use mcrs_minecraft_item_component::ItemTemplate;
-use mcrs_minecraft_item_component::Kind;
-use mcrs_minecraft_item_component::PatchEntry;
+use crate::Count;
+use crate::ItemTemplate;
+use crate::Kind;
+use crate::PatchEntry;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::EntryKey;
 use mcrs_minecraft_item_shape::StackRef;

@@ -375,8 +375,8 @@ mod tests {
     use bevy::ecs::system::RunSystemOnce;
     use bevy::prelude::*;
     use mcrs_minecraft_block::definition::Blocks;
-    use mcrs_minecraft_item_component::Kind;
     use mcrs_minecraft_item_registries::registry_names::RegistryNames;
+    use mcrs_minecraft_item_stack::Kind;
     use mcrs_minecraft_item_stack::Prototype;
     use mcrs_minecraft_item_stack::Prototypes;
     use mcrs_minecraft_item_stack_fixtures::report_names;

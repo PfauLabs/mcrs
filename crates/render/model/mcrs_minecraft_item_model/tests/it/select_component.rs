@@ -1,6 +1,5 @@
 use std::sync::LazyLock;
 
-use mcrs_minecraft_item_component::PatchEntry;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_model::item_model_asset::ClientItem;
@@ -13,6 +12,7 @@ use mcrs_minecraft_item_model::item_model_eval::Evaluator;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_stack::ItemStack;
+use mcrs_minecraft_item_stack::PatchEntry;
 use mcrs_minecraft_item_stack::StackWithTable;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource_set::atlas::SpriteRegistry;

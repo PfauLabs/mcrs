@@ -441,7 +441,6 @@ mod tests {
     use super::*;
     use bevy::ecs::system::RunSystemOnce;
     use mcrs_minecraft_gui_scene::{inverted_sprite, sprite};
-    use mcrs_minecraft_item_component::{Count, Kind};
     use mcrs_minecraft_item_icon::{IconSources, resolve};
     use mcrs_minecraft_item_model::item_model_asset::DisplayContext;
     use mcrs_minecraft_item_model::item_model_context::ItemModelContext;
@@ -449,6 +448,7 @@ mod tests {
     use mcrs_minecraft_item_shape::NameTable;
     use mcrs_minecraft_item_stack::ItemStack;
     use mcrs_minecraft_item_stack::StackWithTable;
+    use mcrs_minecraft_item_stack::{Count, Kind};
     use mcrs_minecraft_resource::ResourceLocation;
     use std::ops::Range;
 
