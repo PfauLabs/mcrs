@@ -8,9 +8,9 @@ use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::component::common;
 use crate::component::consume::{
-    checked_float, float_default, is_one, is_zero, non_negative_float, one, positive_float,
-    unit_float, zero,
+    checked_float, float_default, is_one, is_zero, non_negative_float, one, unit_float, zero,
 };
+use crate::dialog::positive_float;
 use mcrs_minecraft_codec::RgbInt;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_wire::{Decode, Encode, Result, VarInt};

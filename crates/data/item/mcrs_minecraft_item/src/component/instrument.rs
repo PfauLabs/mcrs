@@ -5,7 +5,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::Text;
 use crate::component::common::WireRef;
-use crate::component::consume::{non_negative_float, positive_float};
+use crate::component::consume::non_negative_float;
+use crate::dialog::positive_float;
 use mcrs_minecraft_registries::Wire;
 use mcrs_minecraft_sound::Sound;
 use mcrs_minecraft_wire::{Decode, Encode, Result, VarInt};

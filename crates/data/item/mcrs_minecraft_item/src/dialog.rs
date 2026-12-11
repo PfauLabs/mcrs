@@ -1,7 +1,6 @@
 use mcrs_minecraft_resource::{RegistryValue, ResourceLocationBuf};
 use std::fmt;
 
-use crate::component::consume::positive_float;
 use crate::{Template, Text};
 use mcrs_minecraft_codec::validated;
 use mcrs_minecraft_codec::{
@@ -177,6 +176,18 @@ pub struct NumberRangeInput<M: Refs = Resolved> {
 
 fn positive_step<'de, D: Deserializer<'de>>(d: D) -> Result<Option<f32>, D::Error> {
     positive_float(d).map(Some)
+}
+
+pub(crate) fn positive_float<'de, D: Deserializer<'de>>(d: D) -> Result<f32, D::Error> {
+    let value = f32::deserialize(d)?;
+    if value.total_cmp(&0.0).is_gt() && value.total_cmp(&f32::MAX).is_le() {
+        Ok(value)
+    } else {
+        let value = mcrs_minecraft_snbt::java_float(value);
+        Err(D::Error::custom(format_args!(
+            "Value must be positive: {value}"
+        )))
+    }
 }
 
 impl<M: Refs> Validate for NumberRangeInput<M> {

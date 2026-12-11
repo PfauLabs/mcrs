@@ -5,9 +5,8 @@ use mcrs_minecraft_registries::{Refs, Resolved, registry_value};
 use mcrs_minecraft_sound::Sound;
 use serde::{Deserialize, Serialize};
 
-use crate::component::consume::{
-    float_default, is_one, is_zero, non_negative_float, one, positive_float, zero,
-};
+use crate::component::consume::{float_default, is_one, is_zero, non_negative_float, one, zero};
+use crate::dialog::positive_float;
 use mcrs_minecraft_registries::Wire;
 use mcrs_minecraft_wire::{Decode, Encode, Result, VarInt};
 use std::io::Write;

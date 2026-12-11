@@ -5,6 +5,7 @@ use mcrs_minecraft_registries::{Refs, Resolved, dispatch, registry_value};
 use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::component::common::{ItemUseAnimation, MobEffectInstance};
+use crate::dialog::positive_float;
 use mcrs_minecraft_item_component_key::consume_effect_type_keys::ConsumeEffectType;
 use mcrs_minecraft_registries::Wire;
 use mcrs_minecraft_registries::{decode_registry_id, encode_registry_id};
@@ -28,7 +29,6 @@ macro_rules! checked_float {
 pub(crate) use checked_float;
 
 checked_float! {
-    pub positive_float: v in 0.0 is_gt f32::MAX => "Value must be positive: {v}",
     pub non_negative_float: v in 0.0 is_ge f32::MAX => "Value must be non-negative: {v}",
     pub unit_float: v in 0.0 is_ge 1.0 => "Value {v} outside of range [0.0:1.0]",
 }
