@@ -170,16 +170,13 @@ jobs:
               set -o pipefail
               "${root}/xtask/debug/xtask" "${trigger}" 2>&1 | sed -u "s/^/[${trigger}] /"
             ) &
-            echo "$!" > "${RUNNER_TEMP}/${trigger}.pid"
           done
-          failed=
-          for trigger in lint clippy portability; do
-            if ! wait "$(cat "${RUNNER_TEMP}/${trigger}.pid")"; then
-              echo "::error::${trigger} failed"
-              failed=1
+          for _ in lint clippy portability; do
+            if ! wait -n; then
+              echo "::error::a check failed; see the prefixed log above"
+              exit 1
             fi
           done
-          test -z "${failed}"
 
       - name: cancel the run so that checks reports at once
         if: failure()
