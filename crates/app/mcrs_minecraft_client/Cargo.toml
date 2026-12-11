@@ -158,6 +158,7 @@ control = ["dep:mcrs_minecraft_client_control"]
 test-support = ["mcrs_minecraft_client_local_server?/test-support"]
 
 [dev-dependencies]
+mcrs_minecraft_game_registries.workspace = true
 mcrs_minecraft_gui_primitives = { workspace = true, features = ["test-support"] }
 mcrs_minecraft_item_stack_saved.workspace = true
 mcrs_minecraft_item_stack_wire.workspace = true

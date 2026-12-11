@@ -3,6 +3,7 @@ use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
 use std::collections::BTreeMap;
 
 use crate::chat_type::ChatType;
+use crate::jukebox_song::JukeboxSong;
 use crate::sulfur_cube_archetype::SulfurCubeArchetype;
 use crate::test_types::{TestEnvironment, TestInstance};
 use mcrs_minecraft_banner_pattern::BannerPattern;
@@ -24,8 +25,8 @@ use mcrs_minecraft_entity::variant::{
 use mcrs_minecraft_environment::WorldClock;
 use mcrs_minecraft_environment::{NetworkTimeline, Timeline};
 use mcrs_minecraft_instrument::InstrumentValue;
+use mcrs_minecraft_item::PaintingVariantValue;
 use mcrs_minecraft_item::dialog::Dialog;
-use mcrs_minecraft_item::{JukeboxSong, PaintingVariantValue};
 use mcrs_minecraft_registries::{Declaration, DeclarationSources, Stage};
 use mcrs_minecraft_sound::BlockSoundSet;
 use mcrs_minecraft_trim::{TrimMaterial, TrimPattern};
