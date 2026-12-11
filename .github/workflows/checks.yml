@@ -176,18 +176,11 @@ jobs:
             ) &
             pids+=("$!")
           done
-          while [ "${#pids[@]}" -gt 0 ]; do
-            status=0
-            wait -n -p done_pid "${pids[@]}" || status=$?
-            if [ "${status}" -ne 0 ]; then
+          for pid in "${pids[@]}"; do
+            if ! wait "${pid}"; then
               echo "::error::a check failed; see the prefixed log above"
               exit 1
             fi
-            remaining=()
-            for pid in "${pids[@]}"; do
-              [ "${pid}" = "${done_pid}" ] || remaining+=("${pid}")
-            done
-            pids=("${remaining[@]}")
           done
 
       - name: cancel the run so that checks reports at once
