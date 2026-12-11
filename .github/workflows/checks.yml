@@ -206,13 +206,6 @@ jobs:
           (while sleep 60; do free -m | awk 'NR > 1'; done) &
           scripts/hooks/run-checks test
 
-      - name: save the client jar
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          path: ~/.minecraft/versions
-          key: client-jars-${{ hashFiles('crates/data/registry/mcrs_minecraft_client_jar/src/release.json') }}
-
   portability:
     needs: changes
     if: needs.changes.outputs.code == 'true' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
@@ -267,6 +260,44 @@ jobs:
           fi
           scripts/hooks/run-checks lint-driver
           cargo nextest run --profile full --locked --no-tests=pass "$@" -E "${filter}"
+
+  client-jar-cache:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      RELEASE: crates/data/registry/mcrs_minecraft_client_jar/src/release.json
+    steps:
+      - name: check out the commit under test
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          sparse-checkout: crates/data/registry/mcrs_minecraft_client_jar/src/release.json
+          sparse-checkout-cone-mode: false
+
+      - name: look for the client jar cache
+        id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ~/.minecraft/versions
+          key: client-jars-${{ hashFiles('crates/data/registry/mcrs_minecraft_client_jar/src/release.json') }}
+
+      - name: download the client jar and its version file
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          id=$(jq -r .id "${RELEASE}")
+          dir="${HOME}/.minecraft/versions/${id}"
+          mkdir -p "${dir}"
+          for part in jar json; do
+            curl --fail --silent --show-error --location --retry 3 --output "${dir}/${id}.${part}" "$(jq -r ".${part}.url" "${RELEASE}")"
+            echo "$(jq -r ".${part}.sha1" "${RELEASE}")  ${dir}/${id}.${part}" | sha1sum --check -
+          done
+
+      - name: save the client jar
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ~/.minecraft/versions
+          key: client-jars-${{ hashFiles('crates/data/registry/mcrs_minecraft_client_jar/src/release.json') }}
 
   checks:
     name: checks
