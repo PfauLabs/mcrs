@@ -77,8 +77,10 @@ step 5 of #1114.
 | `MinMaxBounds` | `predicate`, `worldgen_structure` | `value_provider`. `item` only re-exports it today |
 | `InstrumentValue`, `JukeboxSong` | `game_registries`, `registry_fixtures`, `client` | `instrument` |
 | `TrimMaterial`, `TrimPattern`, `TrimPatternRef` | `game_registries`, `item_model`, `protocol_clientbound` | `trim` |
-| `PaintingVariantValue` | `game_registries`, `registry_fixtures`, `creative_content` | open question 3 |
-| `DyeColor`, `RgbInt`, `ArgbInt`, `GlobalPos` | `protocol_clientbound`, `protocol_field`, `item_model`, `particle` | open question 3 |
+| `PaintingVariantValue` | `game_registries`, `registry_fixtures`, `creative_content` | `item`, as the flat file `painting_variant_value.rs` |
+| `DyeColor` | `protocol_clientbound`, `protocol_field`, `item_model` | `item`, as the flat file `dye_color.rs` |
+| `RgbInt`, `ArgbInt` | `protocol_clientbound`, `item_model`, `particle`, `loot_table_bake` | `codec`. `item` only re-exports them today |
+| `GlobalPos` | `protocol_clientbound`, `protocol_field` | open question 3 |
 
 ### `engine_item` is four groups
 
@@ -403,7 +405,11 @@ The checks of each step:
    packet hold the wire id and `swing` give the meaning?
 3. **The owners of `PaintingVariantValue`, `DyeColor`, `RgbInt`, `ArgbInt` and `GlobalPos`.**
    No crate of their domain exists. Determination 24 of RFD 14 refuses a crate for one helper.
-   Which existing crate takes each?
+   Which existing crate takes each? Partly closed. The lead gives `PaintingVariantValue` and
+   `DyeColor` to `item`, each in a flat file, and `RgbInt` and `ArgbInt` to `codec`. The lead
+   gives `GlobalPos` and `SwingAnimationKind` to `protocol_field`. That move waits for step 6:
+   `LodestoneTracker` and `SwingAnimation` of `item` hold the two types, and `protocol_field`
+   depends on `item`.
 4. **The loot kernel.** Closed. The lead decided it for the maintainer, and it answers open
    question 1 of RFD 44. A crate outside `server` that rolls a table and does not bake it is
    accepted as the witness of both loot lines. That crate is `vanilla_block_drops`. The first
