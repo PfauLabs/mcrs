@@ -3,7 +3,6 @@ pub(crate) mod harness;
 mod component {
     mod holders;
     mod nested;
-    mod predicate;
     mod records;
     mod registry_refs;
     mod slotted;

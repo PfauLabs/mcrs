@@ -126,11 +126,11 @@ fn golden() -> Golden {
     serde_json::from_str(&fixture("item_plain").text()).expect("the golden is JSON")
 }
 
-fn type_of(kind: &str) -> ComponentType {
+pub(crate) fn type_of(kind: &str) -> ComponentType {
     component(&format!("minecraft:{kind}"))
 }
 
-fn read_saved_value<'de, D: Deserializer<'de>>(
+pub(crate) fn read_saved_value<'de, D: Deserializer<'de>>(
     component: ComponentType,
     saved: D,
 ) -> Result<Vec<u8>, D::Error> {
@@ -141,16 +141,19 @@ fn read_saved_value<'de, D: Deserializer<'de>>(
     Ok(value)
 }
 
-fn read_json(component: ComponentType, json: &str) -> Result<Vec<u8>, serde_json::Error> {
+pub(crate) fn read_json(
+    component: ComponentType,
+    json: &str,
+) -> Result<Vec<u8>, serde_json::Error> {
     read_saved_value(component, &mut serde_json::Deserializer::from_str(json))
 }
 
-fn json_of(component: ComponentType, value: &[u8]) -> String {
+pub(crate) fn json_of(component: ComponentType, value: &[u8]) -> String {
     let saved = Saved::new(SHAPES, component, value, names()).expect("the type is persistent");
     serde_json::to_string(&saved).expect("the walk writes JSON")
 }
 
-fn wire_read(component: ComponentType, wire: &[u8]) -> Result<Vec<u8>, ShapeError> {
+pub(crate) fn wire_read(component: ComponentType, wire: &[u8]) -> Result<Vec<u8>, ShapeError> {
     let mut value = Vec::new();
     let mut input = wire;
     read_wire(
@@ -165,13 +168,13 @@ fn wire_read(component: ComponentType, wire: &[u8]) -> Result<Vec<u8>, ShapeErro
     Ok(value)
 }
 
-fn wire_write(component: ComponentType, value: &[u8]) -> Result<Vec<u8>, ShapeError> {
+pub(crate) fn wire_write(component: ComponentType, value: &[u8]) -> Result<Vec<u8>, ShapeError> {
     let mut wire = Vec::new();
     write_wire(&SHAPES, component, value, names(), &mut wire)?;
     Ok(wire)
 }
 
-fn same_value(component: ComponentType, left: &[u8], right: &[u8]) -> bool {
+pub(crate) fn same_value(component: ComponentType, left: &[u8], right: &[u8]) -> bool {
     match (
         ValueRef::new(&SHAPES, component, left),
         ValueRef::new(&SHAPES, component, right),
@@ -202,11 +205,11 @@ fn json(text: &str) -> NbtTag {
     serde_json::from_str(text).expect("the text is JSON")
 }
 
-fn same_json(left: &str, right: &str) -> bool {
+pub(crate) fn same_json(left: &str, right: &str) -> bool {
     same(&json(left), &json(right))
 }
 
-fn hash_of(component: ComponentType, value: Vec<u8>, scratch: &mut HashScratch) -> i32 {
+pub(crate) fn hash_of(component: ComponentType, value: Vec<u8>, scratch: &mut HashScratch) -> i32 {
     let stack = shaped_stack(component, value);
     let hashed = hash_stack(Some(&stack), names(), scratch)
         .expect("the stack has a hash")
