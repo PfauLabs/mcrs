@@ -1,0 +1,59 @@
+name: cache-warm
+
+on:
+  schedule:
+    - cron: "0 3 * * 1"
+  push:
+    branches: [main]
+    paths:
+      - Cargo.lock
+      - rust-toolchain.toml
+      - .github/workflows/cache-warm.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cache-warm
+  cancel-in-progress: true
+
+env:
+  CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: 0
+
+jobs:
+  warm:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [clippy, test, portability]
+    steps:
+      - name: check out main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          filter: blob:none
+
+      - uses: ./.github/actions/rust
+        with:
+          test-tools: ${{ matrix.check == 'test' }}
+          cache-key: fork-${{ matrix.check }}
+          cache-save: true
+
+      - name: add swap
+        if: matrix.check == 'test'
+        run: |
+          sudo fallocate -l 16G /swapfile-ci
+          sudo chmod 600 /swapfile-ci
+          sudo mkswap /swapfile-ci
+          sudo swapon /swapfile-ci
+
+      - name: build the dependencies of the check
+        run: |
+          if [ "${{ matrix.check }}" = test ]; then
+            CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER='' cargo nextest run --workspace --no-run --locked --profile ci-hosted
+          else
+            scripts/hooks/run-checks "${{ matrix.check }}"
+          fi
