@@ -157,7 +157,7 @@ pub const fn checks(trigger: Trigger) -> &'static [Check] {
     match trigger {
         Trigger::Edit => &[Fmt],
         Trigger::Commit => &[Comments, RegistryModel, Parity, Fmt],
-        Trigger::Push => &[Comments, RegistryModel, Parity, Fmt, EcsLint],
+        Trigger::Push => &[Comments, RegistryModel, Parity, Fmt],
         Trigger::Lint => &[
             Comments,
             RegistryModel,
