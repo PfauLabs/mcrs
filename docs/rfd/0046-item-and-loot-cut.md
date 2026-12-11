@@ -399,6 +399,22 @@ The checks of each step:
    crates. `Template` (first model) and `ItemTemplate` (`item_component`) both end. Which type
    holds the item of a hover event and the item body of a dialog: a view over the bytes of
    `item_stack`, or a type of `item_stack`?
+   Closed. The lead decides one generic type `ItemValue<M>` in `item`. It holds the item of a
+   hover event, the item body of a dialog, the item of a particle, the icon of an advancement
+   and the item of a recipe display. Each mode of `Refs` has its own form:
+   - Named: `SavedItem` holds the id, the count and the components as NBT. Its serde checks
+     that the item is not air and that the count is in `1..=99`. It does not read the
+     components, because that needs the names of the registries.
+   - Resolved: a newtype over `ItemTemplate` of `item_stack`. `Resolve::resolve` reads the
+     components through `read_saved_patch`, so the load checks each component value
+     (REG-FLD-442). `Resolve::name` writes them through `write_saved`.
+   - Wire: `WireTemplate` of `item_stack_wire` holds the bytes of a template in the order id,
+     count, patch (STK-TPL-003). The packet decode scans the frame and keeps the bytes.
+   The codecs of `item_stack_saved` and `item_stack_wire` need a `NameLookup`. Thus `Resolver`
+   gains `number_in` and `tag_number_in`, and `Namer` gains `name_in` and `tag_name_in`. Each
+   takes the key of a registry and has no default body. Two private adapters in `item` give a
+   `NameLookup` over a `Resolver` and over a `Namer`. `ItemHoverMap` moves fields between
+   `ItemHover` of `text` and `SavedItem` and needs no context.
 2. **The owner of `SwingAnimationKind`.** RFD 30 puts `SwingKind` in `swing`, a rules crate.
    `protocol_clientbound` names the type in a packet field, and a data crate must not depend on
    a rules crate. Does the word come from the generated table of `item_shape`, or does the
@@ -611,3 +627,9 @@ replaces the part of RFD 44 that finds no cut. The witnesses are `vanilla_block_
   `field-leak`, `tangle` and `module-cycle` count zero on both. The second part holds 11
   entries, not 15, because `named_source` became `dependency` and `EntryKind` ended. The
   workspace baseline drops from 10 findings to 9.
+
+2026-12-11: open question 1 is closed (section "Open questions"). Step 5 of #1114 adds the
+type family `ItemValue<M>` in `item`, adds `WireTemplate` to `item_stack_wire` and the four
+dynamic lookups to `Resolver` and `Namer`. Then it moves the surviving types to their owners and
+deletes the first model. `item/src` holds 12 entries after the step, and the two lines of
+`item` leave `.deslop-please.allow`.
