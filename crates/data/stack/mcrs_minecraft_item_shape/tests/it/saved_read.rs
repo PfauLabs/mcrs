@@ -219,6 +219,16 @@ fn stk_shp_065_a_root_reads_the_same_value_from_json_and_from_its_nbt_tag() {
         ),
         (ENTITY_COMPONENTS_ROOT, r#"{"minecraft:damage": 3}"#, true),
         (ENTITY_COMPONENTS_ROOT, r#"{"zzz:no_such_type": 3}"#, false),
+        (
+            ENTITY_COMPONENTS_ROOT,
+            r#"{"minecraft:additional_trade_cost": 1}"#,
+            false,
+        ),
+        (
+            ITEM_PREDICATE_ROOT,
+            r#"{"components": {"minecraft:creative_slot_lock": {}}}"#,
+            false,
+        ),
     ];
     for (root, json, accepted) in cases {
         let from_json = root_read(root, &mut serde_json::Deserializer::from_str(json));

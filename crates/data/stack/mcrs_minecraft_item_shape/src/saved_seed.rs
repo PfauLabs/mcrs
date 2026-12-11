@@ -1324,6 +1324,12 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
         match roots {
             Roots::Component => {
                 let (component, root) = self.component_key(name)?;
+                let persistent = DataComponentType::ALL
+                    .get(usize::from(component.0))
+                    .is_some_and(|kind| kind.is_persistent());
+                if !persistent {
+                    return Err(self.bad());
+                }
                 Ok(Keyed::Component(component, root))
             }
             Roots::Predicate => {
