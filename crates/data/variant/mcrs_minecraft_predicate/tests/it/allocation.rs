@@ -9,9 +9,7 @@ use mcrs_minecraft_item::component::equippable::EquipmentSlot;
 use mcrs_minecraft_location_predicate::{BakedLocationPredicate, LocationPredicate};
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_predicate::ItemSubject;
-use mcrs_minecraft_predicate::{
-    ActiveEffect, DamageEvent, DamagePredicate, DamageSource, EntityPredicate, PredicateScratch,
-};
+use mcrs_minecraft_predicate::{ActiveEffect, EntityPredicate, PredicateScratch};
 use mcrs_minecraft_registries::Resolve;
 use mcrs_minecraft_registry_fixtures::{block_state, corpus, registry_id, test_registries};
 use mcrs_voxel::BlockPos;
@@ -211,39 +209,4 @@ fn an_entity_match_that_reads_no_saved_data_allocates_nothing_after_warm_up() {
 
     assert!(passes, "the crowd meets each test");
     assert_eq!(allocations, 0, "a match allocated after warm-up");
-
-    let json = r##"{
-        "source_entity": {"vehicle": {"entity_type": "minecraft:pig"}},
-        "type": {
-            "tags": [{"id": "#minecraft:is_projectile", "expected": false}],
-            "direct_entity": {"passenger": {"entity_tags": {"all_of": ["red"]}}},
-            "is_direct": true
-        }
-    }"##;
-    let named = serde_json::from_str(json).unwrap();
-    let damage = DamagePredicate::resolve(named, test_registries())
-        .unwrap()
-        .bake(test_registries(), corpus(), &*TABLE)
-        .unwrap();
-    let event = DamageEvent {
-        player: 2,
-        source: DamageSource {
-            damage_type: registry_id("minecraft:damage_type", "minecraft:mob_attack"),
-            direct_entity: Some(0),
-            causing_entity: Some(0),
-        },
-        dealt: 1.0,
-        taken: 1.0,
-        blocked: false,
-    };
-    assert!(
-        damage.matches(&world, &event, tables(), &mut scratch),
-        "the event meets each test"
-    );
-
-    let (passes, allocations) =
-        allocations_during(|| damage.matches(&world, &event, tables(), &mut scratch));
-
-    assert!(passes, "the event meets each test");
-    assert_eq!(allocations, 0, "a damage match allocated after warm-up");
 }

@@ -1,13 +1,10 @@
 mod baked_collection;
 mod baked_component_predicate;
-mod baked_damage_source_predicate;
 mod baked_enchantment_predicate;
 mod baked_entity_predicate;
 mod baked_item_predicate;
 mod baked_modifier_predicate;
 mod component_holder;
-mod damage_predicate;
-mod damage_source;
 mod damage_source_predicate;
 mod distance_predicate;
 mod entity_flags_predicate;
@@ -23,12 +20,11 @@ mod predicate_scratch;
 mod predicate_tables;
 mod slots_predicate;
 
-pub use baked_damage_source_predicate::BakedDamageSourcePredicate;
 pub use baked_entity_predicate::BakedEntityPredicate;
 pub use baked_item_predicate::BakedItemPredicate;
-pub use damage_predicate::{BakedDamagePredicate, DamageEvent, DamagePredicate};
-pub use damage_source::DamageSource;
-pub use damage_source_predicate::DamageSourcePredicate;
+pub use damage_source_predicate::{
+    BakedDamageSourcePredicate, DamageSource, DamageSourcePredicate,
+};
 pub use distance_predicate::DistancePredicate;
 pub use entity_predicate::EntityPredicate;
 pub use entity_view::{ActiveEffect, EntityView};
