@@ -264,9 +264,9 @@ reads use `unsafe`. Each block states its condition.
 
 # 8. Removal of the first model
 
-`mcrs_minecraft_item` still holds a first item stack model. It has the types `ItemStackValue`,
-`ItemStackWithSlot`, `ProtoStack`, `ComponentPatch` and the component types. Issue #1114 removes it
-in these steps. Each step is one pull request and ends with the old path deleted.
+`mcrs_minecraft_item` held a first item stack model: a stack value, a stack with a slot, a
+prototype stack, a component patch and the component types. Issue #1114 removes it in these
+steps. Each step is one pull request and ends with the old path deleted.
 
 1. Delete the old two-field `ItemStack` and its three users. Make `Count` hold 1 to 99.
 2. Done, except the instrument. Make `mcrs_minecraft_item_stack` depend on the registry value
@@ -289,7 +289,7 @@ in these steps. Each step is one pull request and ends with the old path deleted
    - **3g.** Remove the component type table from `NameLookup`.
 4. Move `mcrs_minecraft_block_entity`, `mcrs_minecraft_vanilla_inventory` and the loot tables off
    `ItemStackValue`, `ItemStackWithSlot` and `ComponentPatch`.
-5. Delete the component types, the patch and the stack of `mcrs_minecraft_item`.
+5. Done. Delete the component types, the patch and the stack of `mcrs_minecraft_item`.
 6. Correct this note and the two inventory notes. Replace the private `ItemStack` of world
    generation.
 

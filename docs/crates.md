@@ -128,7 +128,7 @@ Use the crate that owns the item. Do not write a second copy.
 
 ### item
 
-- `mcrs_minecraft_item`: Item definitions and the item table, data components, ComponentPatch, wire and hashed stack forms, and the ItemStack of an item id and a count
+- `mcrs_minecraft_item`: Item definitions and the item table, and the item values that text, dialogs and hover events carry
 - `mcrs_minecraft_item_component_key`: The keys of the dialog, consume effect, instrument, painting variant, trim and component predicate registries
 - `mcrs_minecraft_item_equipment`: The slot of a worn item and the view of its equippable component
 - `mcrs_minecraft_item_key`: The keys of the item registry and of its tags
@@ -215,7 +215,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_container_click`: The content of a container click as a plain value: the click kind, the button and the clicked menu entry, with its wire codec
 - `mcrs_minecraft_datapack`: The data pack stack: pack selection, pack.mcmeta, overlays, filters and the files each pack contributes
 - `mcrs_minecraft_heightmap`: The four column heightmaps, the block state predicates they test, and the descent that builds them
-- `mcrs_minecraft_instrument`: The Instrument value of the instrument registry: its sound event, use duration, range, description and durability damage.
+- `mcrs_minecraft_instrument`: The value of the instrument registry: its sound event, use duration, range, description and durability damage.
 - `mcrs_minecraft_keys`: Names of the vanilla registries no crate keys by a type, and the entries of those with a typed reader
 - `mcrs_minecraft_location_predicate`: The location, block, fluid and light predicates, the world view that they read, and the smoke table
 - `mcrs_minecraft_loot`: The identities and the keys of the loot registries, and the context key set

@@ -633,3 +633,8 @@ type family `ItemValue<M>` in `item`, adds `WireTemplate` to `item_stack_wire` a
 dynamic lookups to `Resolver` and `Namer`. Then it moves the surviving types to their owners and
 deletes the first model. `item/src` holds 12 entries after the step, and the two lines of
 `item` leave `.deslop-please.allow`.
+
+2026-12-11: step 6 is done. The first model, its helpers and its test support are deleted.
+`item/src` holds 13 entries: 12 plus `lib.rs`. The two lines of `item` leave
+`.deslop-please.allow`. The vector `hash_ops.json` moves to the tests of `item_stack_hash`,
+its only reader. The tests of `protocol_clientbound` read the stack model of `item_stack`.
