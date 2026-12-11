@@ -84,13 +84,14 @@ fn wear_breaks_the_tool_at_its_max_damage() {
     let sword = spawn(app.world_mut(), ItemStack::new(SWORD, count(1)));
 
     app.update();
-    assert!(value(app.world_mut(), sword).is_some_and(|stack| {
-        stack.exact(
-            &ItemStack::new(SWORD, count(1))
+    assert_eq!(
+        value(app.world_mut(), sword),
+        Some(
+            ItemStack::new(SWORD, count(1))
                 .set_typed(Damage(1), &NoNames, &*TABLE)
-                .expect("a value in range"),
+                .expect("a value in range")
         )
-    }));
+    );
     app.update();
     app.update();
     assert!(app.world().get_entity(sword).is_err());
@@ -127,20 +128,22 @@ fn sign_raises_the_damage_or_sets_one() {
     app.update();
 
     let world = app.world_mut();
-    assert!(value(world, lored).is_some_and(|stack| {
-        stack.exact(
-            &ItemStack::new(LORED, count(1))
+    assert_eq!(
+        value(world, lored),
+        Some(
+            ItemStack::new(LORED, count(1))
                 .set_typed(Damage(2), &NoNames, &*TABLE)
-                .expect("a value in range"),
+                .expect("a value in range")
         )
-    }));
-    assert!(value(world, plain).is_some_and(|stack| {
-        stack.exact(
-            &ItemStack::new(PLAIN, count(1))
+    );
+    assert_eq!(
+        value(world, plain),
+        Some(
+            ItemStack::new(PLAIN, count(1))
                 .set_typed(Damage(1), &NoNames, &*TABLE)
-                .expect("a value in range"),
+                .expect("a value in range")
         )
-    }));
+    );
 }
 
 #[test]
@@ -160,10 +163,5 @@ fn send_slots_sends_the_value_of_each_changed_count() {
         ItemStack::new(PLAIN, count(1)),
     ];
     assert_eq!(sent.len(), expected.len(), "{sent:?}");
-    assert!(
-        sent.iter()
-            .zip(&expected)
-            .all(|(sent, expected)| sent.exact(expected)),
-        "{sent:?}"
-    );
+    assert_eq!(sent[..], expected, "{sent:?}");
 }

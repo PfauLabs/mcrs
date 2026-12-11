@@ -110,7 +110,7 @@ fn stacks_compare_by_item_then_components_then_count() {
         let compared = [
             left.same_item(&right),
             left.same_components(&right),
-            left.exact(&right),
+            left == right,
         ];
         assert_eq!(compared, expected, "{name}");
     }
@@ -122,6 +122,6 @@ fn a_copy_of_a_stack_with_an_empty_patch_allocates_nothing() {
     let before = allocations();
     let copy = held.clone();
     let allocated = allocations() - before;
-    assert!(copy.exact(&held), "a copy is the same stack");
+    assert_eq!(copy, held, "a copy is the same stack");
     assert_eq!(allocated, 0);
 }

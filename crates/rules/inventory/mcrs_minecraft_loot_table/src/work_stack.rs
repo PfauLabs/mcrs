@@ -171,7 +171,7 @@ mod tests {
             ItemTemplate::new(Kind(1), one).with_entry(repair_cost()),
             &items,
         );
-        assert!(work.read().is_some_and(|stack| stack.exact(&expected)));
+        assert_eq!(work.read(), Some(&expected));
     }
 
     #[test]

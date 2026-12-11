@@ -412,7 +412,7 @@ fn plan_grid(
         }
         ClickKind::PickUp | ClickKind::QuickMove => {
             let next = grid_cursor(shown, cursor.as_ref(), click, table);
-            let unchanged = ItemStack::exact_option(next.as_ref(), cursor.as_ref());
+            let unchanged = next.as_ref() == cursor.as_ref();
             if !unchanged {
                 scratch.writes.push(SlotWrite {
                     slot: cursor_slot,

@@ -452,8 +452,8 @@ fn the_tab_lists_and_the_search_list_come_from_the_report_and_the_session() {
         let expected = expected_stacks(row.expected, &names);
         assert_eq!(built.len(), expected.len(), "{}: the length", row.name);
         for (index, (built, expected)) in built.iter().zip(&expected).enumerate() {
-            assert!(
-                built.exact(expected),
+            assert_eq!(
+                built, expected,
                 "{}: stack {index}: {built:?}, expected {expected:?}",
                 row.name
             );

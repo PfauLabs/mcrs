@@ -248,7 +248,7 @@ fn compared(left: ItemTemplate, right: ItemTemplate) -> [bool; 2] {
     let table = [Prototype::new(Box::new([]))];
     let left = ItemStack::normalize(left, &table[..]);
     let right = ItemStack::normalize(right, &table[..]);
-    [left.same_components(&right), left.exact(&right)]
+    [left.same_components(&right), left == right]
 }
 
 fn compound(entries: &[(&str, NbtTag)]) -> NbtTag {

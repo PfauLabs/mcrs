@@ -1286,7 +1286,7 @@ mod exhaustive {
         let note_block =
             ItemStack::new(Kind(Item::NoteBlock.id().number()), Count::new(1).unwrap());
         assert!(
-            matches!(&seen[..], [drop] if drop.at == pos && drop.stack.exact(&note_block)),
+            matches!(&seen[..], [drop] if drop.at == pos && drop.stack == note_block),
             "{seen:?}"
         );
         assert_eq!(block_at(&mut app, label, pos), Some(BlockStateId::AIR));

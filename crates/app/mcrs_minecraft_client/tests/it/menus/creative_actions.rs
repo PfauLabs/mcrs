@@ -447,10 +447,7 @@ fn stack_of(world: &World, stack: Option<&ItemStack>) -> Option<Stack> {
         item: item_of(world, stack.kind()),
         count: stack.count().get(),
     };
-    assert!(
-        value(world, Some(read)).is_some_and(|value| value.exact(stack)),
-        "{read:?}"
-    );
+    assert_eq!(value(world, Some(read)).as_ref(), Some(stack), "{read:?}");
     Some(read)
 }
 

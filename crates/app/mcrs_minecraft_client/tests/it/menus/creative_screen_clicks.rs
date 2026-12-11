@@ -915,8 +915,8 @@ fn assert_scroll_and_search(world: &World, row: &Row) {
         Scroll::FirstShown(first) => {
             let shown = screen.grid_stack(0, content);
             let expected = screen.content(content).get(first);
-            assert!(
-                ItemStack::exact_option(shown, expected),
+            assert_eq!(
+                shown, expected,
                 "{}: the first grid slot shows {shown:?}, expected {expected:?}",
                 row.name
             );

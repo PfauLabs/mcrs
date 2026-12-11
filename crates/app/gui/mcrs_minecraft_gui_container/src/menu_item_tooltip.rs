@@ -130,7 +130,7 @@ impl MenuItemTooltip {
                     HoveredStack::Entity(stack) => {
                         shown.stack == Some(stack) && stacks.equals_value(stack, &shown.value)
                     }
-                    HoveredStack::Value(value) => shown.stack.is_none() && shown.value.exact(value),
+                    HoveredStack::Value(value) => shown.stack.is_none() && &shown.value == value,
                 }
         });
         if current {

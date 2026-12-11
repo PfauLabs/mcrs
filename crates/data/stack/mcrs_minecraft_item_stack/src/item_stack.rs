@@ -12,7 +12,7 @@ use crate::Prototype;
 use crate::Prototypes;
 use crate::SavedError;
 
-#[derive(Clone, Debug, Hash)]
+#[derive(Clone, Debug)]
 pub struct ItemStack {
     template: ItemTemplate,
 }
@@ -89,19 +89,11 @@ impl ItemStack {
                 .zip(other.patch())
                 .all(|(left, right)| same_entry(left, right))
     }
+}
 
-    #[must_use]
-    pub fn exact(&self, other: &Self) -> bool {
+impl PartialEq for ItemStack {
+    fn eq(&self, other: &Self) -> bool {
         self.same_components(other) && self.count() == other.count()
-    }
-
-    #[must_use]
-    pub fn exact_option(left: Option<&Self>, right: Option<&Self>) -> bool {
-        match (left, right) {
-            (Some(left), Some(right)) => left.exact(right),
-            (None, None) => true,
-            (Some(_), None) | (None, Some(_)) => false,
-        }
     }
 }
 

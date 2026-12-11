@@ -349,8 +349,7 @@ fn load_inventory_spawns_the_values_in_their_slots_and_replaces_the_old_stacks()
         .collect();
     assert!(
         matches!(&loaded[..], [Some(first), None, Some(third), None]
-            if values[0].as_ref().is_some_and(|value| value.exact(first))
-                && values[2].as_ref().is_some_and(|value| value.exact(third))),
+            if values[0].as_ref() == Some(first) && values[2].as_ref() == Some(third)),
         "{loaded:?}"
     );
 }

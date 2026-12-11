@@ -22,7 +22,7 @@ impl SlotView {
     ) -> bool {
         match self {
             Self::Unknown => false,
-            Self::Stack(sent) => ItemStack::exact_option(sent.as_ref(), stack),
+            Self::Stack(sent) => sent.as_ref() == stack,
             Self::Hashed(hashed) => matches_hashed(
                 hashed.as_ref(),
                 stack.map(ItemStack::as_template),

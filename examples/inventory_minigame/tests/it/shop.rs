@@ -53,11 +53,7 @@ fn pressing_the_offer_in_the_shop_gives_the_player_the_offered_stack() {
         .unwrap();
     let offered = ItemStack::new(Kind(3), Count::new(1).unwrap());
     assert!(
-        items
-            .slots
-            .iter()
-            .flatten()
-            .any(|held| held.exact(&offered)),
+        items.slots.iter().flatten().any(|held| *held == offered),
         "the player holds the offered stack"
     );
 

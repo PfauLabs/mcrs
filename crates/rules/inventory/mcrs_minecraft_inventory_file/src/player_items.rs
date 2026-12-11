@@ -23,7 +23,7 @@ impl PlayerItems {
     #[must_use]
     pub fn exact(&self, other: &Self) -> bool {
         self.selected == other.selected
-            && ItemStack::exact_option(self.cursor.as_ref(), other.cursor.as_ref())
+            && self.cursor == other.cursor
             && exact_slots(&self.slots, &other.slots)
             && exact_slots(&self.craft_grid, &other.craft_grid)
     }
@@ -35,6 +35,5 @@ impl PlayerItems {
 }
 
 fn exact_slots(left: &[Option<ItemStack>], right: &[Option<ItemStack>]) -> bool {
-    (left.iter().zip(right))
-        .all(|(left, right)| ItemStack::exact_option(left.as_ref(), right.as_ref()))
+    (left.iter().zip(right)).all(|(left, right)| left == right)
 }

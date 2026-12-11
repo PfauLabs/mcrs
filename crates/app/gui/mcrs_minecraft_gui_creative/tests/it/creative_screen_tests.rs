@@ -194,7 +194,7 @@ fn the_wheel_scrolls_by_rows_only_when_the_content_exceeds_the_grid() {
         for (slot, index) in row.slots {
             let expected = index.and_then(|index| list.get(index));
             let shown = state.grid_stack(*slot, &content);
-            let same = ItemStack::exact_option(shown, expected);
+            let same = shown == expected;
             assert!(
                 same,
                 "{case}: grid slot {slot}: {shown:?}, expected {expected:?}"
@@ -257,8 +257,8 @@ fn a_change_of_the_content_keeps_the_first_visible_row() {
         );
         let shown = state.grid_stack(0, &after);
         let expected = after.tab_list(BUILDING_BLOCKS).get(row.first_shown);
-        assert!(
-            ItemStack::exact_option(shown, expected),
+        assert_eq!(
+            shown, expected,
             "{case}: the first grid slot shows {shown:?}, expected {expected:?}"
         );
         assert_scroll(state.scroll(), row.scroll, &case);

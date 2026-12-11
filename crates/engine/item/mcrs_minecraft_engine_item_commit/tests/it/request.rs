@@ -355,8 +355,9 @@ fn an_applied_request_moves_merges_splits_and_swaps_and_keeps_the_entities() {
     assert_eq!(items(world, source), Some(5));
     assert_eq!(items(world, full), Some(64));
     assert_eq!(items(world, lored), Some(5));
-    assert!(
-        value(world, split).is_some_and(|stack| stack.exact(&rare(4))),
+    assert_eq!(
+        value(world, split),
+        Some(rare(4)),
         "a split copies the components"
     );
     assert_eq!(
@@ -436,9 +437,9 @@ fn set_places_or_copies_a_stack_and_ends_the_stacks_it_replaces() {
     };
     assert_eq!((first, kept), (unplaced, held));
     assert_ne!(copy, held, "a stack in a slot is copied");
-    assert!(value(world, copy).is_some_and(|stack| stack.exact(&ItemStack::new(LORED, count(64)))));
-    assert!(value(world, held).is_some_and(|stack| stack.exact(&ItemStack::new(LORED, count(5)))));
-    assert!(value(world, first).is_some_and(|stack| stack.exact(&rare(12))));
+    assert_eq!(value(world, copy), Some(ItemStack::new(LORED, count(64))));
+    assert_eq!(value(world, held), Some(ItemStack::new(LORED, count(5))));
+    assert_eq!(value(world, first), Some(rare(12)));
     assert!(world.get_entity(replaced).is_err(), "a replaced stack ends");
     assert!(world.get_entity(emptied).is_err(), "an emptied stack ends");
     assert_eq!(world.query::<&Kind>().iter(world).count(), 3);
@@ -505,8 +506,9 @@ fn a_drop_takes_its_items_out_of_the_slot_as_one_stack_without_placement() {
             DroppedEntity::New
         };
         assert_eq!(entity, case.entity, "{}", case.count);
-        assert!(
-            value(world, drop.stack).is_some_and(|stack| stack.exact(&rare(case.count))),
+        assert_eq!(
+            value(world, drop.stack),
+            Some(rare(case.count)),
             "{}",
             case.count
         );
@@ -553,7 +555,7 @@ fn a_set_then_a_full_drop_of_an_unplaced_stack_drops_that_stack() {
         panic!("drops: {drops:?}");
     };
     assert_eq!(drop.stack, unplaced, "the unplaced stack itself drops");
-    assert!(value(world, unplaced).is_some_and(|stack| stack.exact(&rare(12))));
+    assert_eq!(value(world, unplaced), Some(rare(12)));
     assert_eq!(slots(world, player), [None]);
     assert_eq!(
         world.query::<&Kind>().iter(world).count(),

@@ -244,7 +244,7 @@ fn inv_syn_005_a_joined_player_gets_its_full_state_and_a_later_restore_sends_onl
     for (entry, expected) in entries.chain([ViewSlot::Cursor]).zip(&expected) {
         let view = sync.view().entry(entry);
         let sent = match (view, expected) {
-            (Some(SlotView::Stack(Some(held))), Some(expected)) => held.exact(expected),
+            (Some(SlotView::Stack(Some(held))), Some(expected)) => held == expected,
             (Some(SlotView::Stack(None)), None) => true,
             _ => false,
         };

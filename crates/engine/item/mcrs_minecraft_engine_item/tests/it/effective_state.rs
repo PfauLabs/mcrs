@@ -60,9 +60,7 @@ fn reset_gives_back_the_prototype_components() {
     world.commands().entity(entity).reset::<Damage>();
     world.flush();
 
-    assert!(
-        value(world, entity).is_some_and(|stack| stack.exact(&ItemStack::new(SWORD, count(1))))
-    );
+    assert_eq!(value(world, entity), Some(ItemStack::new(SWORD, count(1))));
 }
 
 #[test]
