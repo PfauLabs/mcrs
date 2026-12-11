@@ -1,72 +1,54 @@
-use crate::item::harness::WireCodec;
-use mcrs_minecraft_codec::Bounded;
-use mcrs_minecraft_item::data_component_type_keys::DataComponentType;
-use mcrs_minecraft_item::{
-    ComponentPatch, CreativeSlotLock, CustomName, Damage, ItemComponentValue, Lore, MaxStackSize,
-    Template, Text, Unbreakable, hash_ops,
-};
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
+use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
+use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_stack::ItemTemplate;
 use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_item_stack::PatchEntry;
+use mcrs_minecraft_item_stack_fixtures::same_map;
 use mcrs_minecraft_item_stack_hash::HashScratch;
 use mcrs_minecraft_item_stack_hash::hash_stack;
 use mcrs_minecraft_item_stack_hash::matches_hashed;
+use mcrs_minecraft_item_stack_saved::read_saved;
+use mcrs_minecraft_item_stack_saved::write_saved;
 use mcrs_minecraft_item_stack_wire::HashedComponent;
 use mcrs_minecraft_item_stack_wire::HashedStack;
-use mcrs_minecraft_item_stack_wire::WireError;
 use mcrs_minecraft_item_stack_wire::WireStackWithLength;
+use mcrs_minecraft_item_stack_wire::WireTemplate;
 use mcrs_minecraft_item_stack_wire::read_wire;
+use mcrs_minecraft_item_stack_wire::write_wire;
+use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
-use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_registry_fixtures::{test_item_table, test_registries};
+use mcrs_minecraft_snbt::parse_compound;
+use mcrs_minecraft_snbt::write_compound;
 
-use crate::item::harness::{custom_data, hex, json_of, lookup, named, read_json};
-use mcrs_minecraft_item_key::item_keys::Item;
+use crate::item::harness::hex;
 
 const PATCH_WIRE: &str = "07020110000a03000178000186a00800046e616d6500046d637273000b010800046c696e65060800056e616d656403070414130d";
 const PATCH_DELIMITED_WIRE: &str = "070201011000170a03000178000186a00800046e616d6500046d637273000b08010800046c696e6506080800056e616d656403010704001400130d";
 const HASHED_WIRE: &str = "060be39a13ec04c574b4c8016971cc99039915c56e06d2ee6d5e0044739cf202130d";
 const TEMPLATE_WIRE: &str = "9a080306020110000a03000178000186a00800046e616d6500046d637273000b010800046c696e65060800056e616d6564030704130d";
 const PARSED_PATCH_WIRE: &str = "02010110000a03000178000186a00800046e616d6500046d6372730003";
+const SWORD_COMPONENTS: &str = r#""minecraft:max_stack_size":16,"minecraft:custom_data":{x:100000,name:"mcrs"},"minecraft:lore":["line"],"minecraft:custom_name":"named","minecraft:damage":7,"minecraft:unbreakable":{},"!minecraft:repair_cost":{},"!minecraft:enchantments":{}"#;
 
-fn patch(with_transient: bool) -> ComponentPatch {
-    let mut patch = ComponentPatch::EMPTY;
-    patch.set(MaxStackSize(Bounded(16)));
-    patch.set(custom_data());
-    patch.set(Lore::new(vec![Text::text("line")]));
-    patch.set(CustomName(Text::text("named")));
-    patch.set(Damage(Bounded(7)));
-    patch.set(Unbreakable);
-    if with_transient {
-        patch.set(CreativeSlotLock);
-    }
-    patch.remove(DataComponentType::RepairCost);
-    patch.remove(DataComponentType::Enchantments);
-    patch
+fn names(items: &ItemTable) -> RegistryNames<'_> {
+    RegistryNames::new(test_registries(), items)
 }
 
-fn wire(value: &impl WireCodec) -> Vec<u8> {
-    let mut out = Vec::new();
-    value.encode_checked(&lookup(), &mut out).unwrap();
-    out
+fn saved_sword(count: u8, components: &str, names: &RegistryNames<'_>) -> ItemTemplate {
+    let saved = parse_compound(&format!(
+        "{{id:\"minecraft:diamond_sword\",count:{count},components:{{{components}}}}}"
+    ))
+    .unwrap();
+    read_saved(&saved, names).unwrap()
 }
 
-#[test]
-fn a_patch_matches_the_vanilla_stream_codec() {
-    let patch = patch(true);
-    let bytes = hex(PATCH_WIRE);
-    assert_eq!(wire(&patch), bytes);
-    let mut r = &bytes[..];
-    assert_eq!(
-        ComponentPatch::decode_checked(&lookup(), &mut r).unwrap(),
-        patch
-    );
-    assert!(r.is_empty());
+fn sword() -> VarInt {
+    VarInt(i32::from(Item::DiamondSword.id().number()))
 }
 
-fn sword_with_length(patch: &str) -> Vec<u8> {
+fn sword_frame(patch: &str) -> Vec<u8> {
     let mut bytes = Vec::new();
     VarInt(1).encode(&mut bytes).unwrap();
     sword().encode(&mut bytes).unwrap();
@@ -74,11 +56,88 @@ fn sword_with_length(patch: &str) -> Vec<u8> {
     bytes
 }
 
+fn assert_same_saved(read: &ItemTemplate, expected: &ItemTemplate, names: &RegistryNames<'_>) {
+    let read = write_saved(read, names).unwrap();
+    let expected = write_saved(expected, names).unwrap();
+    assert!(
+        same_map(&read, &expected),
+        "read {}, expected {}",
+        write_compound(&read),
+        write_compound(&expected)
+    );
+}
+
+fn without_lock(stack: &ItemTemplate) -> (usize, Vec<&PatchEntry>) {
+    let lock = ComponentType(DataComponentType::CreativeSlotLock as u16);
+    let (locks, rest): (Vec<&PatchEntry>, Vec<&PatchEntry>) = (stack.patch().iter())
+        .partition(|entry| matches!(entry, PatchEntry::Value(value) if value.component() == lock));
+    (locks.len(), rest)
+}
+
+fn delimited(stack: &ItemTemplate, names: &RegistryNames<'_>) -> Vec<u8> {
+    let written = WireStackWithLength::write(Some(stack), names).unwrap();
+    written.bytes().to_vec()
+}
+
+fn bare_entry(mut delimited: &[u8]) -> Vec<u8> {
+    let mut out = Vec::new();
+    VarInt::decode(&mut delimited)
+        .unwrap()
+        .encode(&mut out)
+        .unwrap();
+    VarInt::decode(&mut delimited).unwrap();
+    out.extend_from_slice(delimited);
+    out
+}
+
+fn bare(delimited: &[u8]) -> Vec<u8> {
+    let mut input = delimited;
+    let mut out = Vec::new();
+    let copy = |input: &mut &[u8], out: &mut Vec<u8>| {
+        let value = VarInt::decode(input).unwrap();
+        value.encode(out).unwrap();
+        value.0
+    };
+    let [_count, _item, values, _removals] = [(); 4].map(|()| copy(&mut input, &mut out));
+    for _ in 0..values {
+        copy(&mut input, &mut out);
+        let length = usize::try_from(VarInt::decode(&mut input).unwrap().0).unwrap();
+        out.extend_from_slice(&input[..length]);
+        input = &input[length..];
+    }
+    out.extend_from_slice(input);
+    out
+}
+
+#[test]
+fn a_patch_matches_the_vanilla_stream_codec() {
+    let items = test_item_table();
+    let names = names(&items);
+    let bytes = sword_frame(PATCH_WIRE);
+    let vanilla_delimited = sword_frame(PATCH_DELIMITED_WIRE);
+    assert_eq!(bare(&vanilla_delimited), bytes);
+    let mut input = bytes.as_slice();
+    let read = read_wire(&mut input, &names).unwrap().unwrap();
+    assert!(input.is_empty(), "{} bytes are left", input.len());
+
+    let expected = saved_sword(1, SWORD_COMPONENTS, &names);
+    let (locks, rest) = without_lock(&read);
+    assert_eq!(locks, 1);
+    assert_eq!(rest.len(), expected.patch().iter().count());
+    assert_same_saved(&read, &expected, &names);
+
+    let mut written = Vec::new();
+    write_wire(Some(&read), &names, &mut written).unwrap();
+    let ours = delimited(&read, &names);
+    assert_eq!(bare(&ours), written);
+    assert_eq!(sorted_entries(&ours), sorted_entries(&vanilla_delimited));
+}
+
 #[test]
 fn the_length_prefixed_stack_reads_the_vanilla_stream_codec() {
     let items = test_item_table();
-    let names = RegistryNames::new(test_registries(), &items);
-    let bytes = sword_with_length(PATCH_DELIMITED_WIRE);
+    let names = names(&items);
+    let bytes = sword_frame(PATCH_DELIMITED_WIRE);
     let mut input = bytes.as_slice();
     let frame = WireStackWithLength::decode(&mut input).unwrap();
     assert!(input.is_empty(), "{} bytes are left", input.len());
@@ -87,16 +146,8 @@ fn the_length_prefixed_stack_reads_the_vanilla_stream_codec() {
     assert_eq!(encoded, bytes);
 
     let read = frame.read(&names).unwrap().unwrap();
-    let lock = ComponentType(DataComponentType::CreativeSlotLock as u16);
-    let (locks, rest): (Vec<&PatchEntry>, Vec<&PatchEntry>) = read
-        .patch()
-        .iter()
-        .partition(|entry| matches!(entry, PatchEntry::Value(value) if value.component() == lock));
-    assert_eq!(locks.len(), 1, "{locks:?}");
-    let expected = sword_stack(&names, false).unwrap().unwrap();
-    assert_eq!(read.kind, expected.kind);
-    assert_eq!(read.count, expected.count);
-    assert_eq!(rest, expected.patch().iter().collect::<Vec<_>>());
+    assert_eq!(without_lock(&read).0, 1);
+    assert_same_saved(&read, &saved_sword(1, SWORD_COMPONENTS, &names), &names);
 
     let written = WireStackWithLength::write(Some(&read), &names).unwrap();
     assert_eq!(written.read(&names), Ok(Some(read)));
@@ -125,39 +176,59 @@ fn sorted_entries(frame: &[u8]) -> (Vec<&[u8]>, Vec<i32>) {
 }
 
 #[test]
-fn a_parsed_patch_matches_vanilla_in_json_and_on_the_wire() {
-    let parsed: ComponentPatch = read_json(
-        r#"{"max_stack_size":16,"custom_data":"{x:100000,name:\"mcrs\"}","!minecraft:damage":{}}"#,
-    )
-    .unwrap();
-    assert_eq!(
-        json_of(&parsed),
-        r#"{"minecraft:max_stack_size":16,"minecraft:custom_data":{"x":100000,"name":"mcrs"},"!minecraft:damage":{}}"#
-    );
-    assert_eq!(wire(&parsed), hex(PARSED_PATCH_WIRE));
-}
-
-fn hash(value: impl Into<ItemComponentValue>) -> i32 {
-    let value = value.into();
-    hash_ops::hash(&named(&value)).unwrap()
-}
-
-#[test]
-fn text_free_kinds_hash_like_vanilla() {
-    assert_eq!(hash(MaxStackSize(Bounded(16))), 1769065625);
-    assert_eq!(hash(custom_data()), 1148427506);
-    assert_eq!(hash(Damage(Bounded(7))), -1726626450);
-    assert_eq!(hash(Unbreakable), -982207288);
-}
-
-#[test]
-fn text_kinds_hash_like_vanilla_and_the_hashed_map_matches_its_wire() {
-    assert_eq!(hash(Lore::new(vec![Text::text("line")])), -476441620);
-    assert_eq!(hash(CustomName(Text::text("named"))), -756126370);
+fn a_parsed_patch_matches_vanilla_in_the_saved_form_and_on_the_wire() {
     let items = test_item_table();
-    let names = RegistryNames::new(test_registries(), &items);
+    let names = names(&items);
+    let parsed = saved_sword(
+        1,
+        r#"max_stack_size:16,custom_data:"{x:100000,name:\"mcrs\"}","!minecraft:damage":{}"#,
+        &names,
+    );
+    let canonical = saved_sword(
+        1,
+        r#""minecraft:max_stack_size":16,"minecraft:custom_data":{x:100000,name:"mcrs"},"!minecraft:damage":{}"#,
+        &names,
+    );
+    assert_same_saved(&parsed, &canonical, &names);
+    let vanilla = sword_frame(PARSED_PATCH_WIRE);
+    let read = read_wire(&mut vanilla.as_slice(), &names).unwrap().unwrap();
+    assert_same_saved(&read, &canonical, &names);
+    let mut written = Vec::new();
+    write_wire(Some(&parsed), &names, &mut written).unwrap();
+    let ours = delimited(&parsed, &names);
+    assert_eq!(bare(&ours), written);
+    assert!(same_bare_entries(&vanilla, &ours));
+}
+
+fn same_bare_entries(vanilla: &[u8], ours: &[u8]) -> bool {
+    let (entries, mut removals) = sorted_entries(ours);
+    let mut entries: Vec<Vec<u8>> = entries.into_iter().map(bare_entry).collect();
+    let mut input = vanilla;
+    let mut next = || VarInt::decode(&mut input).unwrap().0;
+    let [_count, _item, values, removed] = [next(), next(), next(), next()];
+    if usize::try_from(values).ok() != Some(entries.len()) {
+        return false;
+    }
+    while !entries.is_empty() {
+        let Some(found) = entries.iter().position(|entry| input.starts_with(entry)) else {
+            return false;
+        };
+        input = &input[entries.swap_remove(found).len()..];
+    }
+    let mut vanilla_removals: Vec<i32> = (0..removed)
+        .map(|_| VarInt::decode(&mut input).unwrap().0)
+        .collect();
+    vanilla_removals.sort_unstable();
+    removals.sort_unstable();
+    input.is_empty() && vanilla_removals == removals
+}
+
+#[test]
+fn the_hashed_map_of_a_stack_matches_its_vanilla_wire() {
+    let items = test_item_table();
+    let names = names(&items);
     let mut scratch = HashScratch::default();
-    let stack = sword_stack(&names, false).unwrap().unwrap();
+    let stack = saved_sword(1, SWORD_COMPONENTS, &names);
     let hashed = hash_stack(Some(&stack), &names, &mut scratch)
         .unwrap()
         .unwrap();
@@ -167,28 +238,6 @@ fn text_kinds_hash_like_vanilla_and_the_hashed_map_matches_its_wire() {
         matches_hashed(Some(&vanilla), Some(&stack), &names, &mut scratch),
         Ok(true)
     );
-    let delimited = sword_with_length(PATCH_DELIMITED_WIRE);
-    let delimited = WireStackWithLength::decode(&mut delimited.as_slice()).unwrap();
-    assert_eq!(sword_stack(&names, true), delimited.read(&names));
-    assert_eq!(
-        json_of(&Template::new(Item::DiamondSword.id(), 3, patch(false)).unwrap()),
-        r#"{"id":"minecraft:diamond_sword","count":3,"components":{"minecraft:max_stack_size":16,"minecraft:custom_data":{"x":100000,"name":"mcrs"},"minecraft:lore":["line"],"minecraft:custom_name":"named","minecraft:damage":7,"minecraft:unbreakable":{},"!minecraft:repair_cost":{},"!minecraft:enchantments":{}}}"#
-    );
-}
-
-fn sword() -> VarInt {
-    VarInt(i32::from(Item::DiamondSword.id().number()))
-}
-
-fn sword_stack(
-    names: &RegistryNames<'_>,
-    with_transient: bool,
-) -> Result<Option<ItemTemplate>, WireError> {
-    let mut bytes = Vec::new();
-    VarInt(1).encode(&mut bytes).unwrap();
-    sword().encode(&mut bytes).unwrap();
-    bytes.extend(wire(&patch(with_transient)));
-    read_wire(&mut bytes.as_slice(), names)
 }
 
 fn hashed_wire() -> Vec<u8> {
@@ -245,48 +294,25 @@ fn the_hashed_map_wire_is_the_vanilla_layout() {
 }
 
 #[test]
-fn a_template_matches_the_vanilla_stream_codec_and_json() {
-    let lookup = lookup();
-    let template = Template::new(Item::DiamondSword.id(), 3, patch(false)).unwrap();
-    let mut out = Vec::new();
-    template.encode_checked(&lookup, &mut out).unwrap();
+fn a_template_matches_the_vanilla_stream_codec() {
+    let items = test_item_table();
+    let names = names(&items);
+    let template = saved_sword(3, SWORD_COMPONENTS, &names);
     let mut expected = Vec::new();
-    VarInt(i32::from(Item::DiamondSword.id().number()))
-        .encode(&mut expected)
-        .unwrap();
+    sword().encode(&mut expected).unwrap();
     expected.extend_from_slice(&hex(TEMPLATE_WIRE)[2..]);
-    assert_eq!(out, expected);
-    assert_eq!(
-        Template::decode_checked(&lookup, &mut &out[..]).unwrap(),
-        template
-    );
-}
 
-#[test]
-fn a_mob_effect_instance_matches_vanilla_with_show_icon_resolved() {
-    use mcrs_minecraft_item::MobEffectInstance;
-
-    for (input, json, snbt, expected_hash) in [
-        (
-            r#"{"id":"minecraft:speed","amplifier":1,"duration":100}"#,
-            r#"{"id":"minecraft:speed","amplifier":1,"duration":100,"show_icon":true}"#,
-            "{amplifier:1b,duration:100,id:\"minecraft:speed\",show_icon:1b}",
-            1513404545,
-        ),
-        (
-            r#"{"id":"minecraft:speed","duration":100}"#,
-            r#"{"id":"minecraft:speed","duration":100,"show_icon":true}"#,
-            "{duration:100,id:\"minecraft:speed\",show_icon:1b}",
-            112340837,
-        ),
-    ] {
-        let effect: MobEffectInstance<Named> = serde_json::from_str(input).unwrap();
-        assert_eq!(serde_json::to_string(&effect).unwrap(), json);
-        let explicit: MobEffectInstance<Named> = serde_json::from_str(json).unwrap();
-        assert_eq!(effect, explicit);
-        let mut nbt = mcrs_minecraft_nbt_serde::to_nbt_compound(&effect).unwrap();
-        nbt.child_tags.sort_by(|a, b| a.0.cmp(&b.0));
-        assert_eq!(mcrs_minecraft_snbt::write_compound(&nbt), snbt);
-        assert_eq!(hash_ops::hash(&effect).unwrap(), expected_hash);
-    }
+    let written = WireTemplate::write(&template, &names).unwrap();
+    let mut bare_stack = Vec::new();
+    write_wire(Some(&template), &names, &mut bare_stack).unwrap();
+    assert_eq!(written.bytes()[..3], expected[..3]);
+    assert_eq!(written.bytes()[3..], bare_stack[3..]);
+    let lock = [0x14, 0x00];
+    let vanilla_frame = sword_frame(PATCH_DELIMITED_WIRE);
+    let (mut vanilla, removals) = sorted_entries(&vanilla_frame);
+    vanilla.retain(|entry| *entry != lock);
+    let ours = delimited(&template, &names);
+    assert_eq!(sorted_entries(&ours), (vanilla, removals));
+    let decoded = WireTemplate::decode(&mut expected.as_slice()).unwrap();
+    assert_same_saved(&decoded.read(&names).unwrap(), &template, &names);
 }

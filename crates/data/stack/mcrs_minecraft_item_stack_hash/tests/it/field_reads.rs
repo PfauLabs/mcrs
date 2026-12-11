@@ -246,3 +246,25 @@ fn a_wire_value_reads_to_its_saved_form() {
         assert_eq!(json_of(component, &value), json, "{kind} {wire}");
     }
 }
+
+#[test]
+fn a_wire_amplifier_out_of_a_byte_takes_the_nearest_limit() {
+    let potion = type_of("potion_contents");
+    for (amplifier, saved) in [("ac02", 255), ("f9ffffff0f", 0), ("c801", 200)] {
+        let wire = unhex(&format!("000001 00 {amplifier} 64 00 01 01 00 00").replace(' ', ""));
+        let read =
+            wire_read(potion, &wire).unwrap_or_else(|error| panic!("{amplifier}: {error:?}"));
+        let expected = read_json(
+            potion,
+            &format!(
+                r#"{{"custom_effects":[{{"id":"minecraft:speed","amplifier":{saved},"duration":100}}]}}"#
+            ),
+        )
+        .expect("the saved form reads");
+        assert!(
+            same_value(potion, &read, &expected),
+            "{amplifier}: {}",
+            json_of(potion, &read)
+        );
+    }
+}

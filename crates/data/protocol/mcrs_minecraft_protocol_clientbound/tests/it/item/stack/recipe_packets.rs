@@ -3,8 +3,8 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, LazyLock};
 
 use mcrs_minecraft_codec::Validate;
-use mcrs_minecraft_item::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item::{ItemValue, Text};
+use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_protocol::wire::MAX_NESTING;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
