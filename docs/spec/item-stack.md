@@ -157,13 +157,22 @@ prototype. A data pack cannot change a prototype in this game version.
 
 **STK-PRO-002** (`black_box_confirmed`, semantic). The file
 `assets/mcrs/item_definition/<path>.json` gives the prototype of the item `minecraft:<path>`. The
-file has these keys under `minecraft:item`:
+root object has the key `format_version` and the object `minecraft:item`. The value of
+`format_version` is the string `1.21.130` in each file. The object `minecraft:item` has these keys:
 
 | Key | Value |
 |-----|-------|
 | `description.identifier` | the identifier of the item |
 | `description.protocol_id` | the item id |
 | `components` | the prototype: a map from the identifier of a component type to the saved form of the component, as JSON |
+| `block_placer` | optional: the identifier of the block that the item places |
+| `crafting_remainder` | optional: the item template that stays in the crafting grid after a craft, in the saved form of STK-TPL-002 |
+
+In the item definitions, 1166 of 1686 files have `block_placer`. Five files have
+`crafting_remainder`: `honey_bottle` and `dragon_breath` give `minecraft:glass_bottle`, and
+`water_bucket`, `lava_bucket` and `milk_bucket` give `minecraft:bucket`. Each of the five uses the
+map form with only the key `id`. A reader of `crafting_remainder` accepts each form of
+STK-TPL-002, the string form too.
 
 **STK-PRO-003** (`source_suggested_black_box_confirmed`, semantic). A component of a prototype can
 refer to an entry or a tag of a registry by its identifier. An implementation must read the
