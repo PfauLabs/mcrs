@@ -49,7 +49,6 @@ use mcrs_minecraft_worldgen_feature_place::neighbor_spread::CompiledNeighborSpre
 use mcrs_minecraft_worldgen_feature_place::ore_modern::{CompiledOre, OreReplacement};
 use mcrs_minecraft_worldgen_feature_place::patch::CompiledVegetationPatch;
 use mcrs_minecraft_worldgen_feature_place::projected_patchy_square::CompiledProjectedPatchySquare;
-use mcrs_minecraft_worldgen_feature_place::replace_single_block::CompiledReplaceSingleBlock;
 use mcrs_minecraft_worldgen_feature_place::room::{CompiledBonusChest, CompiledMonsterRoom};
 use mcrs_minecraft_worldgen_feature_place::root_system::CompiledRootSystem;
 use mcrs_minecraft_worldgen_feature_place::sculk_patch::CompiledSculkPatch;
@@ -907,8 +906,8 @@ pub(crate) fn compile_generator(
             state: resolver.resolve(state)?,
         }),
         Feature::ReplaceSingleBlock { targets } => {
-            Generator::ReplaceSingleBlock(CompiledReplaceSingleBlock {
-                targets: targets
+            Generator::ReplaceSingleBlock(CompiledOre::replace_single_block(
+                targets
                     .iter()
                     .map(|entry| {
                         Ok(OreReplacement {
@@ -917,7 +916,7 @@ pub(crate) fn compile_generator(
                         })
                     })
                     .collect::<Compiled<_>>()?,
-            })
+            ))
         }
         Feature::Fossil {
             fossil_structures,

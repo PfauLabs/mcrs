@@ -53,9 +53,6 @@ use mcrs_minecraft_worldgen_feature_place::patch::{
 use mcrs_minecraft_worldgen_feature_place::projected_patchy_square::{
     CompiledProjectedPatchySquare, place_projected_random_patchy_square,
 };
-use mcrs_minecraft_worldgen_feature_place::replace_single_block::{
-    CompiledReplaceSingleBlock, place_replace_single_block,
-};
 use mcrs_minecraft_worldgen_feature_place::room::{
     CompiledBonusChest, CompiledMonsterRoom, place_bonus_chest, place_monster_room,
 };
@@ -162,7 +159,7 @@ pub enum Generator {
     EndIsland(CompiledEndIsland),
     EndSpikes(Box<CompiledEndSpikes>),
     FillLayer(CompiledFillLayer),
-    ReplaceSingleBlock(CompiledReplaceSingleBlock),
+    ReplaceSingleBlock(CompiledOre),
     BetaPopulate(Box<BetaPopulate>),
     Template(Box<CompiledTemplateFeature>),
     Fossil(Box<CompiledFossil>),
@@ -407,9 +404,7 @@ impl Generator {
                 );
                 true
             }
-            Generator::ReplaceSingleBlock(config) => {
-                place_replace_single_block(config, region, rng, at)
-            }
+            Generator::ReplaceSingleBlock(config) => config.place_single(region, rng, at),
             Generator::Template(config) => {
                 let Some((_, template, rotations)) =
                     pick_weighted_by(&config.entries, |(weight, _, _)| *weight, rng)

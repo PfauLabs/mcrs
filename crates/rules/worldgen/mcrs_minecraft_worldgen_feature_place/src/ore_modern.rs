@@ -25,6 +25,26 @@ pub struct CompiledOre {
 }
 
 impl CompiledOre {
+    #[must_use]
+    pub fn replace_single_block(targets: Vec<OreReplacement>) -> Self {
+        CompiledOre {
+            targets,
+            size: 0,
+            discard_chance_on_air_exposure: 0.0,
+        }
+    }
+
+    pub fn place_single<W: WorldGenVolume>(
+        &self,
+        volume: &mut W,
+        rng: &mut WorldgenRandom,
+        at: BlockPos,
+    ) -> bool {
+        let here = volume.get(at);
+        self.replace_first_target(volume, rng, here, at);
+        true
+    }
+
     pub fn place_scattered<W: WorldGenVolume>(
         &self,
         volume: &mut W,
@@ -41,14 +61,25 @@ impl CompiledOre {
             );
             let at = origin + offset;
             let state = volume.get(at);
-            for target in &self.targets {
-                if can_place_ore(self, volume, rng, target, state, at) {
-                    volume.set(at, target.state);
-                    break;
-                }
-            }
+            self.replace_first_target(volume, rng, state, at);
         }
         true
+    }
+
+    fn replace_first_target<W: WorldGenVolume>(
+        &self,
+        volume: &mut W,
+        rng: &mut WorldgenRandom,
+        state: VoxelId,
+        at: BlockPos,
+    ) -> bool {
+        for target in &self.targets {
+            if can_place_ore(self, volume, rng, target, state, at) {
+                volume.set(at, target.state);
+                return true;
+            }
+        }
+        false
     }
 }
 
@@ -200,12 +231,8 @@ fn do_place<W: WorldGenVolume>(
             for y in y_min..y_max + 1 {
                 let pos = BlockPos::new(x, y, z);
                 let current = volume.get(pos);
-                for target in &cfg.targets {
-                    if can_place_ore(cfg, volume, rng, target, current, pos) {
-                        volume.set(pos, target.state);
-                        placed += 1;
-                        break;
-                    }
+                if cfg.replace_first_target(volume, rng, current, pos) {
+                    placed += 1;
                 }
             }
         }
@@ -386,5 +413,45 @@ mod tests {
         replay.next_i32_bound(1);
         assert_eq!(rng, replay);
         assert!(volume.writes.is_empty());
+    }
+}
+
+#[cfg(test)]
+mod replace_single_block_tests {
+    use super::*;
+    use mcrs_minecraft_chunk::VoxelId;
+    use mcrs_minecraft_random::worldgen::WorldgenRandom;
+    use mcrs_minecraft_worldgen_feature::placer::{BoxRegion, Rule, WorldStates, mask_of};
+
+    const STONE: VoxelId = VoxelId(1);
+    const DEEPSLATE: VoxelId = VoxelId(2);
+    const GOLD: VoxelId = VoxelId(3);
+    const IRON: VoxelId = VoxelId(4);
+
+    fn volume(fill: VoxelId) -> BoxRegion {
+        let mut volume = BoxRegion::new(BlockPos::new(0, 0, 0), BlockPos::new(3, 3, 3), fill);
+        volume.world = WorldStates::default();
+        volume
+    }
+
+    fn config() -> CompiledOre {
+        CompiledOre::replace_single_block(vec![
+            OreReplacement {
+                target: Rule::MatchingStates(mask_of([STONE])),
+                state: GOLD,
+            },
+            OreReplacement {
+                target: Rule::MatchingStates(mask_of([DEEPSLATE])),
+                state: IRON,
+            },
+        ])
+    }
+
+    #[test]
+    fn the_first_matching_rule_writes_and_the_rest_are_not_tested() {
+        let mut volume = volume(STONE);
+        let mut rng = WorldgenRandom::new(1);
+        assert!(config().place_single(&mut volume, &mut rng, BlockPos::new(1, 1, 1)));
+        assert_eq!(volume.get(BlockPos::new(1, 1, 1)), GOLD);
     }
 }

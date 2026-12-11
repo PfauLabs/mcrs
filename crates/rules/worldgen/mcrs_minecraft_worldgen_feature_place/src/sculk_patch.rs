@@ -1,4 +1,3 @@
-use crate::face_bit;
 use glam::IVec3;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_core::Direction;
@@ -6,7 +5,7 @@ use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_worldgen_feature::placer::{StateMask, WorldGenVolume};
 
-use crate::multiface_growth::{MultifaceStates, spread_positions};
+use crate::multiface_growth::{MultifaceStates, face_bit, spread_positions};
 use crate::tree::trunk::all_shuffled;
 use mcrs_voxel::BlockPos;
 

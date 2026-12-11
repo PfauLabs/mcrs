@@ -1,4 +1,3 @@
-use crate::face_bit;
 use mcrs_minecraft_random::{shuffle, shuffled};
 use rustc_hash::FxHashMap as HashMap;
 
@@ -10,6 +9,10 @@ use mcrs_minecraft_worldgen_feature::placer::{StateMask, WorldGenVolume};
 use mcrs_voxel::BlockPos;
 
 use crate::tree::trunk::all_shuffled;
+
+pub(crate) fn face_bit(direction: Direction) -> u8 {
+    1 << direction as u8
+}
 
 #[derive(Clone, Debug)]
 pub struct MultifaceStates {

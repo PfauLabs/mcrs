@@ -20,7 +20,6 @@ pub mod ore_beta;
 pub mod ore_modern;
 pub mod patch;
 pub mod projected_patchy_square;
-pub mod replace_single_block;
 pub mod room;
 pub mod root_system;
 pub mod sculk_patch;
@@ -45,8 +44,4 @@ pub fn random_direction(rng: &mut WorldgenRandom) -> Direction {
         .get(rng.next_i32_bound(6) as usize)
         .copied()
         .unwrap_or(Direction::Down)
-}
-
-pub fn face_bit(direction: Direction) -> u8 {
-    1 << direction as u8
 }
