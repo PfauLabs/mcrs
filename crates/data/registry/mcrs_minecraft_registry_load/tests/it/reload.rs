@@ -154,3 +154,24 @@ fn an_entry_origin_follows_the_stack_of_its_stage_when_a_reload_shifts_the_stack
     let pack = after.origin(get::<LootTable>(&after, "t:l")).unwrap();
     assert_eq!(pack.id(), "file/b");
 }
+
+#[test]
+fn a_tag_is_found_by_the_key_of_its_registry_and_a_removed_tag_keeps_its_name() {
+    let (before, _) = startup().load(declarations()).unwrap();
+    let (after, _) = reloaded("{}").reload(&before).unwrap();
+    let cases = [
+        (&before, "item", "t:i", Some(0), 0, Some("t:i")),
+        (&before, "damage_type", "t:t", Some(0), 0, Some("t:t")),
+        (&after, "item", "t:i", None, 0, Some("t:i")),
+        (&after, "item", "t:j", Some(1), 1, Some("t:j")),
+        (&after, "nope", "t:i", None, 0, None),
+    ];
+    for (registries, key, name, id, number, named) in cases {
+        let key = rl(key);
+        assert_eq!(registries.tag_id_of(&key, &rl(name)), id, "{key} {name}");
+        let found = registries
+            .tag_name_of(&key, number)
+            .map(ToString::to_string);
+        assert_eq!(found.as_deref(), named, "{key} {number}");
+    }
+}

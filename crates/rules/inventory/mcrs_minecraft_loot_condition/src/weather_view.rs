@@ -1,4 +1,4 @@
-use mcrs_minecraft_predicate::BlockHost;
+use mcrs_minecraft_location_predicate::BlockHost;
 
 pub trait WeatherView {
     fn rain_strength(&self) -> Option<f32>;

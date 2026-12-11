@@ -1,0 +1,62 @@
+[package]
+name = "mcrs_minecraft_engine_player_flow"
+description = "How a player enters, leaves and changes a dimension world, with the persistence of its file and the saved snapshot that the transfer carries"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+bevy_app.workspace = true
+bevy_ecs.workspace = true
+bevy_math.workspace = true
+mcrs_engine_tile_delta.workspace = true
+mcrs_minecraft_attribute_key.workspace = true
+mcrs_minecraft_core = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_damage = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_dimension_key.workspace = true
+mcrs_minecraft_engine_bus.workspace = true
+mcrs_minecraft_engine_column_lifecycle.workspace = true
+mcrs_minecraft_engine_column_streams.workspace = true
+mcrs_minecraft_engine_columns.workspace = true
+mcrs_minecraft_engine_dimension.workspace = true
+mcrs_minecraft_engine_entity.workspace = true
+mcrs_minecraft_engine_player_state.workspace = true
+mcrs_minecraft_engine_player_swing.workspace = true
+mcrs_minecraft_engine_session.workspace = true
+mcrs_minecraft_engine_shared.workspace = true
+mcrs_minecraft_engine_tick.workspace = true
+mcrs_minecraft_entity.workspace = true
+mcrs_minecraft_entity_attribute = { workspace = true, features = ["bevy", "serde", "wire"] }
+mcrs_minecraft_entity_key = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_entity_type_key.workspace = true
+mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_game_rule_key.workspace = true
+mcrs_minecraft_nbt.workspace = true
+mcrs_minecraft_nbt_serde.workspace = true
+mcrs_minecraft_network = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_protocol.workspace = true
+mcrs_minecraft_protocol_field.workspace = true
+mcrs_minecraft_protocol_clientbound.workspace = true
+mcrs_minecraft_protocol_serverbound.workspace = true
+mcrs_minecraft_replication.workspace = true
+mcrs_minecraft_resource.workspace = true
+mcrs_minecraft_save.workspace = true
+mcrs_voxel.workspace = true
+rustc-hash.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+time.workspace = true
+tracing.workspace = true
+mcrs_minecraft_item.workspace = true
+
+[dev-dependencies]
+bevy_tasks.workspace = true
+mcrs_engine_cell.workspace = true
+mcrs_minecraft_engine_shared = { workspace = true, features = ["test-support"] }
+mcrs_minecraft_player_file_fixtures.workspace = true
+mcrs_minecraft_swing.workspace = true

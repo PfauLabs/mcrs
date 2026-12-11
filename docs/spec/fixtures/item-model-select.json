@@ -1,0 +1,3748 @@
+{
+  "transient_components": [
+    "minecraft:creative_slot_lock",
+    "minecraft:additional_trade_cost",
+    "minecraft:map_post_processing"
+  ],
+  "stacks": [
+    {
+      "name": "sword",
+      "item": "minecraft:diamond_sword",
+      "patch": {},
+      "exists_in": [
+        "A",
+        "B"
+      ]
+    },
+    {
+      "name": "sword_sharp1",
+      "item": "minecraft:diamond_sword",
+      "patch": {
+        "minecraft:enchantments": {
+          "minecraft:sharpness": 1
+        }
+      },
+      "exists_in": [
+        "A",
+        "B"
+      ]
+    },
+    {
+      "name": "sword_sharp3",
+      "item": "minecraft:diamond_sword",
+      "patch": {
+        "minecraft:enchantments": {
+          "minecraft:sharpness": 3
+        }
+      },
+      "exists_in": [
+        "A",
+        "B"
+      ]
+    },
+    {
+      "name": "sword_sharp1_fire1",
+      "item": "minecraft:diamond_sword",
+      "patch": {
+        "minecraft:enchantments": {
+          "minecraft:fire_aspect": 1,
+          "minecraft:sharpness": 1
+        }
+      },
+      "exists_in": [
+        "A",
+        "B"
+      ]
+    },
+    {
+      "name": "sword_custom1",
+      "item": "minecraft:diamond_sword",
+      "patch": {
+        "minecraft:enchantments": {
+          "mcrs:custom": 1
+        }
+      },
+      "exists_in": [
+        "B"
+      ]
+    },
+    {
+      "name": "sword_custom1_sharp1",
+      "item": "minecraft:diamond_sword",
+      "patch": {
+        "minecraft:enchantments": {
+          "mcrs:custom": 1,
+          "minecraft:sharpness": 1
+        }
+      },
+      "exists_in": [
+        "B"
+      ]
+    },
+    {
+      "name": "sword_no_enchantments",
+      "item": "minecraft:diamond_sword",
+      "patch": {
+        "!minecraft:enchantments": {}
+      },
+      "exists_in": [
+        "A",
+        "B"
+      ]
+    },
+    {
+      "name": "sword_unbreakable",
+      "item": "minecraft:diamond_sword",
+      "patch": {
+        "minecraft:unbreakable": {}
+      },
+      "exists_in": [
+        "A",
+        "B"
+      ]
+    },
+    {
+      "name": "sword_worn",
+      "item": "minecraft:diamond_sword",
+      "patch": {
+        "minecraft:damage": 1555
+      },
+      "exists_in": [
+        "A",
+        "B"
+      ]
+    },
+    {
+      "name": "sword_no_damage",
+      "item": "minecraft:diamond_sword",
+      "patch": {
+        "!minecraft:damage": {}
+      },
+      "exists_in": [
+        "A",
+        "B"
+      ]
+    },
+    {
+      "name": "sword_name_red",
+      "item": "minecraft:diamond_sword",
+      "patch": {
+        "minecraft:custom_name": {
+          "text": "x",
+          "color": "red"
+        }
+      },
+      "exists_in": [
+        "A",
+        "B"
+      ]
+    },
+    {
+      "name": "sword_name_rgb",
+      "item": "minecraft:diamond_sword",
+      "patch": {
+        "minecraft:custom_name": {
+          "text": "x",
+          "color": "#FF5555"
+        }
+      },
+      "exists_in": [
+        "A",
+        "B"
+      ]
+    },
+    {
+      "name": "sword_name_string",
+      "item": "minecraft:diamond_sword",
+      "patch": {
+        "minecraft:custom_name": "x"
+      },
+      "exists_in": [
+        "A",
+        "B"
+      ]
+    },
+    {
+      "name": "sword_lore_ab",
+      "item": "minecraft:diamond_sword",
+      "patch": {
+        "minecraft:lore": [
+          "a",
+          "b"
+        ]
+      },
+      "exists_in": [
+        "A",
+        "B"
+      ]
+    },
+    {
+      "name": "sword_lore_a",
+      "item": "minecraft:diamond_sword",
+      "patch": {
+        "minecraft:lore": [
+          "a"
+        ]
+      },
+      "exists_in": [
+        "A",
+        "B"
+      ]
+    },
+    {
+      "name": "sword_lore_b",
+      "item": "minecraft:diamond_sword",
+      "patch": {
+        "minecraft:lore": [
+          "b"
+        ]
+      },
+      "exists_in": [
+        "A",
+        "B"
+      ]
+    },
+    {
+      "name": "sword_flag_byte",
+      "item": "minecraft:diamond_sword",
+      "patch": {
+        "minecraft:custom_data": "{flag:1b}"
+      },
+      "exists_in": [
+        "A",
+        "B"
+      ]
+    },
+    {
+      "name": "sword_flag_int",
+      "item": "minecraft:diamond_sword",
+      "patch": {
+        "minecraft:custom_data": "{flag:1}"
+      },
+      "exists_in": [
+        "A",
+        "B"
+      ]
+    },
+    {
+      "name": "potion_plain",
+      "item": "minecraft:potion",
+      "patch": {},
+      "exists_in": [
+        "A",
+        "B"
+      ]
+    },
+    {
+      "name": "potion_healing",
+      "item": "minecraft:potion",
+      "patch": {
+        "minecraft:potion_contents": {
+          "potion": "minecraft:healing"
+        }
+      },
+      "exists_in": [
+        "A",
+        "B"
+      ]
+    },
+    {
+      "name": "potion_no_contents",
+      "item": "minecraft:potion",
+      "patch": {
+        "!minecraft:potion_contents": {}
+      },
+      "exists_in": [
+        "A",
+        "B"
+      ]
+    },
+    {
+      "name": "netherite_sword",
+      "item": "minecraft:netherite_sword",
+      "patch": {},
+      "exists_in": [
+        "A"
+      ]
+    },
+    {
+      "name": "stick",
+      "item": "minecraft:stick",
+      "patch": {},
+      "exists_in": [
+        "A",
+        "B"
+      ]
+    }
+  ],
+  "files": [
+    {
+      "name": "ench_known",
+      "fields": {
+        "component": "minecraft:enchantments",
+        "cases": [
+          {
+            "when": {
+              "minecraft:sharpness": 1
+            },
+            "model": {
+              "type": "minecraft:empty"
+            }
+          },
+          {
+            "when": {
+              "minecraft:sharpness": 3
+            },
+            "model": {
+              "type": "minecraft:empty"
+            }
+          }
+        ]
+      },
+      "fallback": true,
+      "load_at_start": "ok",
+      "load_after_tags": "ok",
+      "has_swapper": true,
+      "kept": {
+        "A": [
+          "case:0 kept",
+          "case:1 kept"
+        ],
+        "B": [
+          "case:0 kept",
+          "case:1 kept"
+        ]
+      },
+      "results": {
+        "A": {
+          "sword": "fallback",
+          "sword_sharp1": "case:0",
+          "sword_sharp3": "case:1",
+          "sword_sharp1_fire1": "fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "fallback",
+          "sword_worn": "fallback",
+          "sword_no_damage": "fallback",
+          "sword_name_red": "fallback",
+          "sword_name_rgb": "fallback",
+          "sword_name_string": "fallback",
+          "sword_lore_ab": "fallback",
+          "sword_lore_a": "fallback",
+          "sword_lore_b": "fallback",
+          "sword_flag_byte": "fallback",
+          "sword_flag_int": "fallback",
+          "potion_plain": "fallback",
+          "potion_healing": "fallback",
+          "potion_no_contents": "fallback",
+          "netherite_sword": "fallback",
+          "stick": "fallback"
+        },
+        "B": {
+          "sword": "fallback",
+          "sword_sharp1": "case:0",
+          "sword_sharp3": "case:1",
+          "sword_sharp1_fire1": "fallback",
+          "sword_custom1": "fallback",
+          "sword_custom1_sharp1": "fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "fallback",
+          "sword_worn": "fallback",
+          "sword_no_damage": "fallback",
+          "sword_name_red": "fallback",
+          "sword_name_rgb": "fallback",
+          "sword_name_string": "fallback",
+          "sword_lore_ab": "fallback",
+          "sword_lore_a": "fallback",
+          "sword_lore_b": "fallback",
+          "sword_flag_byte": "fallback",
+          "sword_flag_int": "fallback",
+          "potion_plain": "fallback",
+          "potion_healing": "fallback",
+          "potion_no_contents": "fallback",
+          "stick": "fallback"
+        },
+        "A_again": {
+          "sword": "fallback",
+          "sword_sharp1": "case:0",
+          "sword_sharp3": "case:1",
+          "sword_sharp1_fire1": "fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "fallback",
+          "sword_worn": "fallback",
+          "sword_no_damage": "fallback",
+          "sword_name_red": "fallback",
+          "sword_name_rgb": "fallback",
+          "sword_name_string": "fallback",
+          "sword_lore_ab": "fallback",
+          "sword_lore_a": "fallback",
+          "sword_lore_b": "fallback",
+          "sword_flag_byte": "fallback",
+          "sword_flag_int": "fallback",
+          "potion_plain": "fallback",
+          "potion_healing": "fallback",
+          "potion_no_contents": "fallback",
+          "netherite_sword": "fallback",
+          "stick": "fallback"
+        },
+        "no_world": {
+          "sword": "fallback",
+          "sword_sharp1": "fallback",
+          "sword_sharp3": "fallback",
+          "sword_sharp1_fire1": "fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "fallback",
+          "sword_worn": "fallback",
+          "sword_no_damage": "fallback",
+          "sword_name_red": "fallback",
+          "sword_name_rgb": "fallback",
+          "sword_name_string": "fallback",
+          "sword_lore_ab": "fallback",
+          "sword_lore_a": "fallback",
+          "sword_lore_b": "fallback",
+          "sword_flag_byte": "fallback",
+          "sword_flag_int": "fallback",
+          "potion_plain": "fallback",
+          "potion_healing": "fallback",
+          "potion_no_contents": "fallback",
+          "netherite_sword": "fallback",
+          "stick": "fallback"
+        }
+      }
+    },
+    {
+      "name": "ench_unknown_first",
+      "fields": {
+        "component": "minecraft:enchantments",
+        "cases": [
+          {
+            "when": {
+              "mcrs:custom": 1
+            },
+            "model": {
+              "type": "minecraft:empty"
+            }
+          },
+          {
+            "when": {
+              "minecraft:sharpness": 1
+            },
+            "model": {
+              "type": "minecraft:empty"
+            }
+          }
+        ]
+      },
+      "fallback": true,
+      "load_at_start": "ok",
+      "load_after_tags": "ok",
+      "has_swapper": true,
+      "kept": {
+        "A": [
+          "case:0 dropped",
+          "case:1 kept"
+        ],
+        "B": [
+          "case:0 kept",
+          "case:1 kept"
+        ]
+      },
+      "results": {
+        "A": {
+          "sword": "fallback",
+          "sword_sharp1": "case:1",
+          "sword_sharp3": "fallback",
+          "sword_sharp1_fire1": "fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "fallback",
+          "sword_worn": "fallback",
+          "sword_no_damage": "fallback",
+          "sword_name_red": "fallback",
+          "sword_name_rgb": "fallback",
+          "sword_name_string": "fallback",
+          "sword_lore_ab": "fallback",
+          "sword_lore_a": "fallback",
+          "sword_lore_b": "fallback",
+          "sword_flag_byte": "fallback",
+          "sword_flag_int": "fallback",
+          "potion_plain": "fallback",
+          "potion_healing": "fallback",
+          "potion_no_contents": "fallback",
+          "netherite_sword": "fallback",
+          "stick": "fallback"
+        },
+        "B": {
+          "sword": "fallback",
+          "sword_sharp1": "case:1",
+          "sword_sharp3": "fallback",
+          "sword_sharp1_fire1": "fallback",
+          "sword_custom1": "case:0",
+          "sword_custom1_sharp1": "fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "fallback",
+          "sword_worn": "fallback",
+          "sword_no_damage": "fallback",
+          "sword_name_red": "fallback",
+          "sword_name_rgb": "fallback",
+          "sword_name_string": "fallback",
+          "sword_lore_ab": "fallback",
+          "sword_lore_a": "fallback",
+          "sword_lore_b": "fallback",
+          "sword_flag_byte": "fallback",
+          "sword_flag_int": "fallback",
+          "potion_plain": "fallback",
+          "potion_healing": "fallback",
+          "potion_no_contents": "fallback",
+          "stick": "fallback"
+        },
+        "A_again": {
+          "sword": "fallback",
+          "sword_sharp1": "case:1",
+          "sword_sharp3": "fallback",
+          "sword_sharp1_fire1": "fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "fallback",
+          "sword_worn": "fallback",
+          "sword_no_damage": "fallback",
+          "sword_name_red": "fallback",
+          "sword_name_rgb": "fallback",
+          "sword_name_string": "fallback",
+          "sword_lore_ab": "fallback",
+          "sword_lore_a": "fallback",
+          "sword_lore_b": "fallback",
+          "sword_flag_byte": "fallback",
+          "sword_flag_int": "fallback",
+          "potion_plain": "fallback",
+          "potion_healing": "fallback",
+          "potion_no_contents": "fallback",
+          "netherite_sword": "fallback",
+          "stick": "fallback"
+        },
+        "no_world": {
+          "sword": "fallback",
+          "sword_sharp1": "fallback",
+          "sword_sharp3": "fallback",
+          "sword_sharp1_fire1": "fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "fallback",
+          "sword_worn": "fallback",
+          "sword_no_damage": "fallback",
+          "sword_name_red": "fallback",
+          "sword_name_rgb": "fallback",
+          "sword_name_string": "fallback",
+          "sword_lore_ab": "fallback",
+          "sword_lore_a": "fallback",
+          "sword_lore_b": "fallback",
+          "sword_flag_byte": "fallback",
+          "sword_flag_int": "fallback",
+          "potion_plain": "fallback",
+          "potion_healing": "fallback",
+          "potion_no_contents": "fallback",
+          "netherite_sword": "fallback",
+          "stick": "fallback"
+        }
+      }
+    },
+    {
+      "name": "ench_unknown_only",
+      "fields": {
+        "component": "minecraft:enchantments",
+        "cases": [
+          {
+            "when": {
+              "mcrs:custom": 1
+            },
+            "model": {
+              "type": "minecraft:empty"
+            }
+          }
+        ]
+      },
+      "fallback": true,
+      "load_at_start": "ok",
+      "load_after_tags": "ok",
+      "has_swapper": true,
+      "kept": {
+        "A": [
+          "case:0 dropped"
+        ],
+        "B": [
+          "case:0 kept"
+        ]
+      },
+      "results": {
+        "A": {
+          "sword": "fallback",
+          "sword_sharp1": "fallback",
+          "sword_sharp3": "fallback",
+          "sword_sharp1_fire1": "fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "fallback",
+          "sword_worn": "fallback",
+          "sword_no_damage": "fallback",
+          "sword_name_red": "fallback",
+          "sword_name_rgb": "fallback",
+          "sword_name_string": "fallback",
+          "sword_lore_ab": "fallback",
+          "sword_lore_a": "fallback",
+          "sword_lore_b": "fallback",
+          "sword_flag_byte": "fallback",
+          "sword_flag_int": "fallback",
+          "potion_plain": "fallback",
+          "potion_healing": "fallback",
+          "potion_no_contents": "fallback",
+          "netherite_sword": "fallback",
+          "stick": "fallback"
+        },
+        "B": {
+          "sword": "fallback",
+          "sword_sharp1": "fallback",
+          "sword_sharp3": "fallback",
+          "sword_sharp1_fire1": "fallback",
+          "sword_custom1": "case:0",
+          "sword_custom1_sharp1": "fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "fallback",
+          "sword_worn": "fallback",
+          "sword_no_damage": "fallback",
+          "sword_name_red": "fallback",
+          "sword_name_rgb": "fallback",
+          "sword_name_string": "fallback",
+          "sword_lore_ab": "fallback",
+          "sword_lore_a": "fallback",
+          "sword_lore_b": "fallback",
+          "sword_flag_byte": "fallback",
+          "sword_flag_int": "fallback",
+          "potion_plain": "fallback",
+          "potion_healing": "fallback",
+          "potion_no_contents": "fallback",
+          "stick": "fallback"
+        },
+        "A_again": {
+          "sword": "fallback",
+          "sword_sharp1": "fallback",
+          "sword_sharp3": "fallback",
+          "sword_sharp1_fire1": "fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "fallback",
+          "sword_worn": "fallback",
+          "sword_no_damage": "fallback",
+          "sword_name_red": "fallback",
+          "sword_name_rgb": "fallback",
+          "sword_name_string": "fallback",
+          "sword_lore_ab": "fallback",
+          "sword_lore_a": "fallback",
+          "sword_lore_b": "fallback",
+          "sword_flag_byte": "fallback",
+          "sword_flag_int": "fallback",
+          "potion_plain": "fallback",
+          "potion_healing": "fallback",
+          "potion_no_contents": "fallback",
+          "netherite_sword": "fallback",
+          "stick": "fallback"
+        },
+        "no_world": {
+          "sword": "fallback",
+          "sword_sharp1": "fallback",
+          "sword_sharp3": "fallback",
+          "sword_sharp1_fire1": "fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "fallback",
+          "sword_worn": "fallback",
+          "sword_no_damage": "fallback",
+          "sword_name_red": "fallback",
+          "sword_name_rgb": "fallback",
+          "sword_name_string": "fallback",
+          "sword_lore_ab": "fallback",
+          "sword_lore_a": "fallback",
+          "sword_lore_b": "fallback",
+          "sword_flag_byte": "fallback",
+          "sword_flag_int": "fallback",
+          "potion_plain": "fallback",
+          "potion_healing": "fallback",
+          "potion_no_contents": "fallback",
+          "netherite_sword": "fallback",
+          "stick": "fallback"
+        }
+      }
+    },
+    {
+      "name": "ench_list_when",
+      "fields": {
+        "component": "minecraft:enchantments",
+        "cases": [
+          {
+            "when": [
+              {
+                "minecraft:sharpness": 1
+              },
+              {
+                "mcrs:custom": 1
+              }
+            ],
+            "model": {
+              "type": "minecraft:empty"
+            }
+          }
+        ]
+      },
+      "fallback": true,
+      "load_at_start": "ok",
+      "load_after_tags": "ok",
+      "has_swapper": true,
+      "kept": {
+        "A": [
+          "case:0 kept",
+          "case:0 dropped"
+        ],
+        "B": [
+          "case:0 kept",
+          "case:0 kept"
+        ]
+      },
+      "results": {
+        "A": {
+          "sword": "fallback",
+          "sword_sharp1": "case:0",
+          "sword_sharp3": "fallback",
+          "sword_sharp1_fire1": "fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "fallback",
+          "sword_worn": "fallback",
+          "sword_no_damage": "fallback",
+          "sword_name_red": "fallback",
+          "sword_name_rgb": "fallback",
+          "sword_name_string": "fallback",
+          "sword_lore_ab": "fallback",
+          "sword_lore_a": "fallback",
+          "sword_lore_b": "fallback",
+          "sword_flag_byte": "fallback",
+          "sword_flag_int": "fallback",
+          "potion_plain": "fallback",
+          "potion_healing": "fallback",
+          "potion_no_contents": "fallback",
+          "netherite_sword": "fallback",
+          "stick": "fallback"
+        },
+        "B": {
+          "sword": "fallback",
+          "sword_sharp1": "case:0",
+          "sword_sharp3": "fallback",
+          "sword_sharp1_fire1": "fallback",
+          "sword_custom1": "case:0",
+          "sword_custom1_sharp1": "fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "fallback",
+          "sword_worn": "fallback",
+          "sword_no_damage": "fallback",
+          "sword_name_red": "fallback",
+          "sword_name_rgb": "fallback",
+          "sword_name_string": "fallback",
+          "sword_lore_ab": "fallback",
+          "sword_lore_a": "fallback",
+          "sword_lore_b": "fallback",
+          "sword_flag_byte": "fallback",
+          "sword_flag_int": "fallback",
+          "potion_plain": "fallback",
+          "potion_healing": "fallback",
+          "potion_no_contents": "fallback",
+          "stick": "fallback"
+        },
+        "A_again": {
+          "sword": "fallback",
+          "sword_sharp1": "case:0",
+          "sword_sharp3": "fallback",
+          "sword_sharp1_fire1": "fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "fallback",
+          "sword_worn": "fallback",
+          "sword_no_damage": "fallback",
+          "sword_name_red": "fallback",
+          "sword_name_rgb": "fallback",
+          "sword_name_string": "fallback",
+          "sword_lore_ab": "fallback",
+          "sword_lore_a": "fallback",
+          "sword_lore_b": "fallback",
+          "sword_flag_byte": "fallback",
+          "sword_flag_int": "fallback",
+          "potion_plain": "fallback",
+          "potion_healing": "fallback",
+          "potion_no_contents": "fallback",
+          "netherite_sword": "fallback",
+          "stick": "fallback"
+        },
+        "no_world": {
+          "sword": "fallback",
+          "sword_sharp1": "fallback",
+          "sword_sharp3": "fallback",
+          "sword_sharp1_fire1": "fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "fallback",
+          "sword_worn": "fallback",
+          "sword_no_damage": "fallback",
+          "sword_name_red": "fallback",
+          "sword_name_rgb": "fallback",
+          "sword_name_string": "fallback",
+          "sword_lore_ab": "fallback",
+          "sword_lore_a": "fallback",
+          "sword_lore_b": "fallback",
+          "sword_flag_byte": "fallback",
+          "sword_flag_int": "fallback",
+          "potion_plain": "fallback",
+          "potion_healing": "fallback",
+          "potion_no_contents": "fallback",
+          "netherite_sword": "fallback",
+          "stick": "fallback"
+        }
+      }
+    },
+    {
+      "name": "ench_mixed_map",
+      "fields": {
+        "component": "minecraft:enchantments",
+        "cases": [
+          {
+            "when": {
+              "mcrs:custom": 1,
+              "minecraft:sharpness": 1
+            },
+            "model": {
+              "type": "minecraft:empty"
+            }
+          }
+        ]
+      },
+      "fallback": true,
+      "load_at_start": "ok",
+      "load_after_tags": "ok",
+      "has_swapper": true,
+      "kept": {
+        "A": [
+          "case:0 dropped"
+        ],
+        "B": [
+          "case:0 kept"
+        ]
+      },
+      "results": {
+        "A": {
+          "sword": "fallback",
+          "sword_sharp1": "fallback",
+          "sword_sharp3": "fallback",
+          "sword_sharp1_fire1": "fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "fallback",
+          "sword_worn": "fallback",
+          "sword_no_damage": "fallback",
+          "sword_name_red": "fallback",
+          "sword_name_rgb": "fallback",
+          "sword_name_string": "fallback",
+          "sword_lore_ab": "fallback",
+          "sword_lore_a": "fallback",
+          "sword_lore_b": "fallback",
+          "sword_flag_byte": "fallback",
+          "sword_flag_int": "fallback",
+          "potion_plain": "fallback",
+          "potion_healing": "fallback",
+          "potion_no_contents": "fallback",
+          "netherite_sword": "fallback",
+          "stick": "fallback"
+        },
+        "B": {
+          "sword": "fallback",
+          "sword_sharp1": "fallback",
+          "sword_sharp3": "fallback",
+          "sword_sharp1_fire1": "fallback",
+          "sword_custom1": "fallback",
+          "sword_custom1_sharp1": "case:0",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "fallback",
+          "sword_worn": "fallback",
+          "sword_no_damage": "fallback",
+          "sword_name_red": "fallback",
+          "sword_name_rgb": "fallback",
+          "sword_name_string": "fallback",
+          "sword_lore_ab": "fallback",
+          "sword_lore_a": "fallback",
+          "sword_lore_b": "fallback",
+          "sword_flag_byte": "fallback",
+          "sword_flag_int": "fallback",
+          "potion_plain": "fallback",
+          "potion_healing": "fallback",
+          "potion_no_contents": "fallback",
+          "stick": "fallback"
+        },
+        "A_again": {
+          "sword": "fallback",
+          "sword_sharp1": "fallback",
+          "sword_sharp3": "fallback",
+          "sword_sharp1_fire1": "fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "fallback",
+          "sword_worn": "fallback",
+          "sword_no_damage": "fallback",
+          "sword_name_red": "fallback",
+          "sword_name_rgb": "fallback",
+          "sword_name_string": "fallback",
+          "sword_lore_ab": "fallback",
+          "sword_lore_a": "fallback",
+          "sword_lore_b": "fallback",
+          "sword_flag_byte": "fallback",
+          "sword_flag_int": "fallback",
+          "potion_plain": "fallback",
+          "potion_healing": "fallback",
+          "potion_no_contents": "fallback",
+          "netherite_sword": "fallback",
+          "stick": "fallback"
+        },
+        "no_world": {
+          "sword": "fallback",
+          "sword_sharp1": "fallback",
+          "sword_sharp3": "fallback",
+          "sword_sharp1_fire1": "fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "fallback",
+          "sword_worn": "fallback",
+          "sword_no_damage": "fallback",
+          "sword_name_red": "fallback",
+          "sword_name_rgb": "fallback",
+          "sword_name_string": "fallback",
+          "sword_lore_ab": "fallback",
+          "sword_lore_a": "fallback",
+          "sword_lore_b": "fallback",
+          "sword_flag_byte": "fallback",
+          "sword_flag_int": "fallback",
+          "potion_plain": "fallback",
+          "potion_healing": "fallback",
+          "potion_no_contents": "fallback",
+          "netherite_sword": "fallback",
+          "stick": "fallback"
+        }
+      }
+    },
+    {
+      "name": "ench_two",
+      "fields": {
+        "component": "minecraft:enchantments",
+        "cases": [
+          {
+            "when": {
+              "minecraft:sharpness": 1,
+              "minecraft:fire_aspect": 1
+            },
+            "model": {
+              "type": "minecraft:empty"
+            }
+          }
+        ]
+      },
+      "fallback": true,
+      "load_at_start": "ok",
+      "load_after_tags": "ok",
+      "has_swapper": true,
+      "kept": {
+        "A": [
+          "case:0 kept"
+        ],
+        "B": [
+          "case:0 kept"
+        ]
+      },
+      "results": {
+        "A": {
+          "sword": "fallback",
+          "sword_sharp1": "fallback",
+          "sword_sharp3": "fallback",
+          "sword_sharp1_fire1": "case:0",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "fallback",
+          "sword_worn": "fallback",
+          "sword_no_damage": "fallback",
+          "sword_name_red": "fallback",
+          "sword_name_rgb": "fallback",
+          "sword_name_string": "fallback",
+          "sword_lore_ab": "fallback",
+          "sword_lore_a": "fallback",
+          "sword_lore_b": "fallback",
+          "sword_flag_byte": "fallback",
+          "sword_flag_int": "fallback",
+          "potion_plain": "fallback",
+          "potion_healing": "fallback",
+          "potion_no_contents": "fallback",
+          "netherite_sword": "fallback",
+          "stick": "fallback"
+        },
+        "B": {
+          "sword": "fallback",
+          "sword_sharp1": "fallback",
+          "sword_sharp3": "fallback",
+          "sword_sharp1_fire1": "case:0",
+          "sword_custom1": "fallback",
+          "sword_custom1_sharp1": "fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "fallback",
+          "sword_worn": "fallback",
+          "sword_no_damage": "fallback",
+          "sword_name_red": "fallback",
+          "sword_name_rgb": "fallback",
+          "sword_name_string": "fallback",
+          "sword_lore_ab": "fallback",
+          "sword_lore_a": "fallback",
+          "sword_lore_b": "fallback",
+          "sword_flag_byte": "fallback",
+          "sword_flag_int": "fallback",
+          "potion_plain": "fallback",
+          "potion_healing": "fallback",
+          "potion_no_contents": "fallback",
+          "stick": "fallback"
+        },
+        "A_again": {
+          "sword": "fallback",
+          "sword_sharp1": "fallback",
+          "sword_sharp3": "fallback",
+          "sword_sharp1_fire1": "case:0",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "fallback",
+          "sword_worn": "fallback",
+          "sword_no_damage": "fallback",
+          "sword_name_red": "fallback",
+          "sword_name_rgb": "fallback",
+          "sword_name_string": "fallback",
+          "sword_lore_ab": "fallback",
+          "sword_lore_a": "fallback",
+          "sword_lore_b": "fallback",
+          "sword_flag_byte": "fallback",
+          "sword_flag_int": "fallback",
+          "potion_plain": "fallback",
+          "potion_healing": "fallback",
+          "potion_no_contents": "fallback",
+          "netherite_sword": "fallback",
+          "stick": "fallback"
+        },
+        "no_world": {
+          "sword": "fallback",
+          "sword_sharp1": "fallback",
+          "sword_sharp3": "fallback",
+          "sword_sharp1_fire1": "fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "fallback",
+          "sword_worn": "fallback",
+          "sword_no_damage": "fallback",
+          "sword_name_red": "fallback",
+          "sword_name_rgb": "fallback",
+          "sword_name_string": "fallback",
+          "sword_lore_ab": "fallback",
+          "sword_lore_a": "fallback",
+          "sword_lore_b": "fallback",
+          "sword_flag_byte": "fallback",
+          "sword_flag_int": "fallback",
+          "potion_plain": "fallback",
+          "potion_healing": "fallback",
+          "potion_no_contents": "fallback",
+          "netherite_sword": "fallback",
+          "stick": "fallback"
+        }
+      }
+    },
+    {
+      "name": "ench_empty_map",
+      "fields": {
+        "component": "minecraft:enchantments",
+        "cases": [
+          {
+            "when": {},
+            "model": {
+              "type": "minecraft:empty"
+            }
+          }
+        ]
+      },
+      "fallback": true,
+      "load_at_start": "ok",
+      "load_after_tags": "ok",
+      "has_swapper": false,
+      "kept": {
+        "A": [
+          "case:0 kept"
+        ],
+        "B": [
+          "case:0 kept"
+        ]
+      },
+      "results": {
+        "A": {
+          "sword": "case:0",
+          "sword_sharp1": "fallback",
+          "sword_sharp3": "fallback",
+          "sword_sharp1_fire1": "fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "case:0",
+          "sword_worn": "case:0",
+          "sword_no_damage": "case:0",
+          "sword_name_red": "case:0",
+          "sword_name_rgb": "case:0",
+          "sword_name_string": "case:0",
+          "sword_lore_ab": "case:0",
+          "sword_lore_a": "case:0",
+          "sword_lore_b": "case:0",
+          "sword_flag_byte": "case:0",
+          "sword_flag_int": "case:0",
+          "potion_plain": "case:0",
+          "potion_healing": "case:0",
+          "potion_no_contents": "case:0",
+          "netherite_sword": "case:0",
+          "stick": "case:0"
+        },
+        "B": {
+          "sword": "case:0",
+          "sword_sharp1": "fallback",
+          "sword_sharp3": "fallback",
+          "sword_sharp1_fire1": "fallback",
+          "sword_custom1": "fallback",
+          "sword_custom1_sharp1": "fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "case:0",
+          "sword_worn": "case:0",
+          "sword_no_damage": "case:0",
+          "sword_name_red": "case:0",
+          "sword_name_rgb": "case:0",
+          "sword_name_string": "case:0",
+          "sword_lore_ab": "case:0",
+          "sword_lore_a": "case:0",
+          "sword_lore_b": "case:0",
+          "sword_flag_byte": "case:0",
+          "sword_flag_int": "case:0",
+          "potion_plain": "case:0",
+          "potion_healing": "case:0",
+          "potion_no_contents": "case:0",
+          "stick": "case:0"
+        },
+        "A_again": {
+          "sword": "case:0",
+          "sword_sharp1": "fallback",
+          "sword_sharp3": "fallback",
+          "sword_sharp1_fire1": "fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "case:0",
+          "sword_worn": "case:0",
+          "sword_no_damage": "case:0",
+          "sword_name_red": "case:0",
+          "sword_name_rgb": "case:0",
+          "sword_name_string": "case:0",
+          "sword_lore_ab": "case:0",
+          "sword_lore_a": "case:0",
+          "sword_lore_b": "case:0",
+          "sword_flag_byte": "case:0",
+          "sword_flag_int": "case:0",
+          "potion_plain": "case:0",
+          "potion_healing": "case:0",
+          "potion_no_contents": "case:0",
+          "netherite_sword": "case:0",
+          "stick": "case:0"
+        },
+        "no_world": {
+          "sword": "case:0",
+          "sword_sharp1": "fallback",
+          "sword_sharp3": "fallback",
+          "sword_sharp1_fire1": "fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "case:0",
+          "sword_worn": "case:0",
+          "sword_no_damage": "case:0",
+          "sword_name_red": "case:0",
+          "sword_name_rgb": "case:0",
+          "sword_name_string": "case:0",
+          "sword_lore_ab": "case:0",
+          "sword_lore_a": "case:0",
+          "sword_lore_b": "case:0",
+          "sword_flag_byte": "case:0",
+          "sword_flag_int": "case:0",
+          "potion_plain": "case:0",
+          "potion_healing": "case:0",
+          "potion_no_contents": "case:0",
+          "netherite_sword": "case:0",
+          "stick": "case:0"
+        }
+      }
+    },
+    {
+      "name": "ench_empty_and_unknown",
+      "fields": {
+        "component": "minecraft:enchantments",
+        "cases": [
+          {
+            "when": {},
+            "model": {
+              "type": "minecraft:empty"
+            }
+          },
+          {
+            "when": {
+              "mcrs:custom": 1
+            },
+            "model": {
+              "type": "minecraft:empty"
+            }
+          }
+        ]
+      },
+      "fallback": true,
+      "load_at_start": "ok",
+      "load_after_tags": "ok",
+      "has_swapper": true,
+      "kept": {
+        "A": [
+          "case:0 kept",
+          "case:1 dropped"
+        ],
+        "B": [
+          "case:0 kept",
+          "case:1 kept"
+        ]
+      },
+      "results": {
+        "A": {
+          "sword": "case:0",
+          "sword_sharp1": "fallback",
+          "sword_sharp3": "fallback",
+          "sword_sharp1_fire1": "fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "case:0",
+          "sword_worn": "case:0",
+          "sword_no_damage": "case:0",
+          "sword_name_red": "case:0",
+          "sword_name_rgb": "case:0",
+          "sword_name_string": "case:0",
+          "sword_lore_ab": "case:0",
+          "sword_lore_a": "case:0",
+          "sword_lore_b": "case:0",
+          "sword_flag_byte": "case:0",
+          "sword_flag_int": "case:0",
+          "potion_plain": "case:0",
+          "potion_healing": "case:0",
+          "potion_no_contents": "case:0",
+          "netherite_sword": "case:0",
+          "stick": "case:0"
+        },
+        "B": {
+          "sword": "case:0",
+          "sword_sharp1": "fallback",
+          "sword_sharp3": "fallback",
+          "sword_sharp1_fire1": "fallback",
+          "sword_custom1": "case:1",
+          "sword_custom1_sharp1": "fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "case:0",
+          "sword_worn": "case:0",
+          "sword_no_damage": "case:0",
+          "sword_name_red": "case:0",
+          "sword_name_rgb": "case:0",
+          "sword_name_string": "case:0",
+          "sword_lore_ab": "case:0",
+          "sword_lore_a": "case:0",
+          "sword_lore_b": "case:0",
+          "sword_flag_byte": "case:0",
+          "sword_flag_int": "case:0",
+          "potion_plain": "case:0",
+          "potion_healing": "case:0",
+          "potion_no_contents": "case:0",
+          "stick": "case:0"
+        },
+        "A_again": {
+          "sword": "case:0",
+          "sword_sharp1": "fallback",
+          "sword_sharp3": "fallback",
+          "sword_sharp1_fire1": "fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "case:0",
+          "sword_worn": "case:0",
+          "sword_no_damage": "case:0",
+          "sword_name_red": "case:0",
+          "sword_name_rgb": "case:0",
+          "sword_name_string": "case:0",
+          "sword_lore_ab": "case:0",
+          "sword_lore_a": "case:0",
+          "sword_lore_b": "case:0",
+          "sword_flag_byte": "case:0",
+          "sword_flag_int": "case:0",
+          "potion_plain": "case:0",
+          "potion_healing": "case:0",
+          "potion_no_contents": "case:0",
+          "netherite_sword": "case:0",
+          "stick": "case:0"
+        },
+        "no_world": {
+          "sword": "case:0",
+          "sword_sharp1": "fallback",
+          "sword_sharp3": "fallback",
+          "sword_sharp1_fire1": "fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "case:0",
+          "sword_worn": "case:0",
+          "sword_no_damage": "case:0",
+          "sword_name_red": "case:0",
+          "sword_name_rgb": "case:0",
+          "sword_name_string": "case:0",
+          "sword_lore_ab": "case:0",
+          "sword_lore_a": "case:0",
+          "sword_lore_b": "case:0",
+          "sword_flag_byte": "case:0",
+          "sword_flag_int": "case:0",
+          "potion_plain": "case:0",
+          "potion_healing": "case:0",
+          "potion_no_contents": "case:0",
+          "netherite_sword": "case:0",
+          "stick": "case:0"
+        }
+      }
+    },
+    {
+      "name": "ench_no_fallback",
+      "fields": {
+        "component": "minecraft:enchantments",
+        "cases": [
+          {
+            "when": {
+              "minecraft:sharpness": 1
+            },
+            "model": {
+              "type": "minecraft:empty"
+            }
+          }
+        ]
+      },
+      "fallback": false,
+      "load_at_start": "ok",
+      "load_after_tags": "ok",
+      "has_swapper": true,
+      "kept": {
+        "A": [
+          "case:0 kept"
+        ],
+        "B": [
+          "case:0 kept"
+        ]
+      },
+      "results": {
+        "A": {
+          "sword": "missing_model",
+          "sword_sharp1": "case:0",
+          "sword_sharp3": "missing_model",
+          "sword_sharp1_fire1": "missing_model",
+          "sword_no_enchantments": "absent:missing_model",
+          "sword_unbreakable": "missing_model",
+          "sword_worn": "missing_model",
+          "sword_no_damage": "missing_model",
+          "sword_name_red": "missing_model",
+          "sword_name_rgb": "missing_model",
+          "sword_name_string": "missing_model",
+          "sword_lore_ab": "missing_model",
+          "sword_lore_a": "missing_model",
+          "sword_lore_b": "missing_model",
+          "sword_flag_byte": "missing_model",
+          "sword_flag_int": "missing_model",
+          "potion_plain": "missing_model",
+          "potion_healing": "missing_model",
+          "potion_no_contents": "missing_model",
+          "netherite_sword": "missing_model",
+          "stick": "missing_model"
+        },
+        "B": {
+          "sword": "missing_model",
+          "sword_sharp1": "case:0",
+          "sword_sharp3": "missing_model",
+          "sword_sharp1_fire1": "missing_model",
+          "sword_custom1": "missing_model",
+          "sword_custom1_sharp1": "missing_model",
+          "sword_no_enchantments": "absent:missing_model",
+          "sword_unbreakable": "missing_model",
+          "sword_worn": "missing_model",
+          "sword_no_damage": "missing_model",
+          "sword_name_red": "missing_model",
+          "sword_name_rgb": "missing_model",
+          "sword_name_string": "missing_model",
+          "sword_lore_ab": "missing_model",
+          "sword_lore_a": "missing_model",
+          "sword_lore_b": "missing_model",
+          "sword_flag_byte": "missing_model",
+          "sword_flag_int": "missing_model",
+          "potion_plain": "missing_model",
+          "potion_healing": "missing_model",
+          "potion_no_contents": "missing_model",
+          "stick": "missing_model"
+        },
+        "A_again": {
+          "sword": "missing_model",
+          "sword_sharp1": "case:0",
+          "sword_sharp3": "missing_model",
+          "sword_sharp1_fire1": "missing_model",
+          "sword_no_enchantments": "absent:missing_model",
+          "sword_unbreakable": "missing_model",
+          "sword_worn": "missing_model",
+          "sword_no_damage": "missing_model",
+          "sword_name_red": "missing_model",
+          "sword_name_rgb": "missing_model",
+          "sword_name_string": "missing_model",
+          "sword_lore_ab": "missing_model",
+          "sword_lore_a": "missing_model",
+          "sword_lore_b": "missing_model",
+          "sword_flag_byte": "missing_model",
+          "sword_flag_int": "missing_model",
+          "potion_plain": "missing_model",
+          "potion_healing": "missing_model",
+          "potion_no_contents": "missing_model",
+          "netherite_sword": "missing_model",
+          "stick": "missing_model"
+        },
+        "no_world": {
+          "sword": "missing_model",
+          "sword_sharp1": "missing_model",
+          "sword_sharp3": "missing_model",
+          "sword_sharp1_fire1": "missing_model",
+          "sword_no_enchantments": "absent:missing_model",
+          "sword_unbreakable": "missing_model",
+          "sword_worn": "missing_model",
+          "sword_no_damage": "missing_model",
+          "sword_name_red": "missing_model",
+          "sword_name_rgb": "missing_model",
+          "sword_name_string": "missing_model",
+          "sword_lore_ab": "missing_model",
+          "sword_lore_a": "missing_model",
+          "sword_lore_b": "missing_model",
+          "sword_flag_byte": "missing_model",
+          "sword_flag_int": "missing_model",
+          "potion_plain": "missing_model",
+          "potion_healing": "missing_model",
+          "potion_no_contents": "missing_model",
+          "netherite_sword": "missing_model",
+          "stick": "missing_model"
+        }
+      }
+    },
+    {
+      "name": "bare_component_name",
+      "fields": {
+        "component": "enchantments",
+        "cases": [
+          {
+            "when": {
+              "minecraft:sharpness": 1
+            },
+            "model": {
+              "type": "minecraft:empty"
+            }
+          }
+        ]
+      },
+      "fallback": true,
+      "load_at_start": "ok",
+      "load_after_tags": "ok",
+      "has_swapper": true,
+      "kept": {
+        "A": [
+          "case:0 kept"
+        ],
+        "B": [
+          "case:0 kept"
+        ]
+      },
+      "results": {
+        "A": {
+          "sword": "fallback",
+          "sword_sharp1": "case:0",
+          "sword_sharp3": "fallback",
+          "sword_sharp1_fire1": "fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "fallback",
+          "sword_worn": "fallback",
+          "sword_no_damage": "fallback",
+          "sword_name_red": "fallback",
+          "sword_name_rgb": "fallback",
+          "sword_name_string": "fallback",
+          "sword_lore_ab": "fallback",
+          "sword_lore_a": "fallback",
+          "sword_lore_b": "fallback",
+          "sword_flag_byte": "fallback",
+          "sword_flag_int": "fallback",
+          "potion_plain": "fallback",
+          "potion_healing": "fallback",
+          "potion_no_contents": "fallback",
+          "netherite_sword": "fallback",
+          "stick": "fallback"
+        },
+        "B": {
+          "sword": "fallback",
+          "sword_sharp1": "case:0",
+          "sword_sharp3": "fallback",
+          "sword_sharp1_fire1": "fallback",
+          "sword_custom1": "fallback",
+          "sword_custom1_sharp1": "fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "fallback",
+          "sword_worn": "fallback",
+          "sword_no_damage": "fallback",
+          "sword_name_red": "fallback",
+          "sword_name_rgb": "fallback",
+          "sword_name_string": "fallback",
+          "sword_lore_ab": "fallback",
+          "sword_lore_a": "fallback",
+          "sword_lore_b": "fallback",
+          "sword_flag_byte": "fallback",
+          "sword_flag_int": "fallback",
+          "potion_plain": "fallback",
+          "potion_healing": "fallback",
+          "potion_no_contents": "fallback",
+          "stick": "fallback"
+        },
+        "A_again": {
+          "sword": "fallback",
+          "sword_sharp1": "case:0",
+          "sword_sharp3": "fallback",
+          "sword_sharp1_fire1": "fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "fallback",
+          "sword_worn": "fallback",
+          "sword_no_damage": "fallback",
+          "sword_name_red": "fallback",
+          "sword_name_rgb": "fallback",
+          "sword_name_string": "fallback",
+          "sword_lore_ab": "fallback",
+          "sword_lore_a": "fallback",
+          "sword_lore_b": "fallback",
+          "sword_flag_byte": "fallback",
+          "sword_flag_int": "fallback",
+          "potion_plain": "fallback",
+          "potion_healing": "fallback",
+          "potion_no_contents": "fallback",
+          "netherite_sword": "fallback",
+          "stick": "fallback"
+        },
+        "no_world": {
+          "sword": "fallback",
+          "sword_sharp1": "fallback",
+          "sword_sharp3": "fallback",
+          "sword_sharp1_fire1": "fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "fallback",
+          "sword_worn": "fallback",
+          "sword_no_damage": "fallback",
+          "sword_name_red": "fallback",
+          "sword_name_rgb": "fallback",
+          "sword_name_string": "fallback",
+          "sword_lore_ab": "fallback",
+          "sword_lore_a": "fallback",
+          "sword_lore_b": "fallback",
+          "sword_flag_byte": "fallback",
+          "sword_flag_int": "fallback",
+          "potion_plain": "fallback",
+          "potion_healing": "fallback",
+          "potion_no_contents": "fallback",
+          "netherite_sword": "fallback",
+          "stick": "fallback"
+        }
+      }
+    },
+    {
+      "name": "potion_healing",
+      "fields": {
+        "component": "minecraft:potion_contents",
+        "cases": [
+          {
+            "when": {
+              "potion": "minecraft:healing"
+            },
+            "model": {
+              "type": "minecraft:empty"
+            }
+          }
+        ]
+      },
+      "fallback": true,
+      "load_at_start": "ok",
+      "load_after_tags": "ok",
+      "has_swapper": false,
+      "kept": {
+        "A": [
+          "case:0 kept"
+        ],
+        "B": [
+          "case:0 kept"
+        ]
+      },
+      "results": {
+        "A": {
+          "sword": "absent:fallback",
+          "sword_sharp1": "absent:fallback",
+          "sword_sharp3": "absent:fallback",
+          "sword_sharp1_fire1": "absent:fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "absent:fallback",
+          "sword_worn": "absent:fallback",
+          "sword_no_damage": "absent:fallback",
+          "sword_name_red": "absent:fallback",
+          "sword_name_rgb": "absent:fallback",
+          "sword_name_string": "absent:fallback",
+          "sword_lore_ab": "absent:fallback",
+          "sword_lore_a": "absent:fallback",
+          "sword_lore_b": "absent:fallback",
+          "sword_flag_byte": "absent:fallback",
+          "sword_flag_int": "absent:fallback",
+          "potion_plain": "fallback",
+          "potion_healing": "case:0",
+          "potion_no_contents": "absent:fallback",
+          "netherite_sword": "absent:fallback",
+          "stick": "absent:fallback"
+        },
+        "B": {
+          "sword": "absent:fallback",
+          "sword_sharp1": "absent:fallback",
+          "sword_sharp3": "absent:fallback",
+          "sword_sharp1_fire1": "absent:fallback",
+          "sword_custom1": "absent:fallback",
+          "sword_custom1_sharp1": "absent:fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "absent:fallback",
+          "sword_worn": "absent:fallback",
+          "sword_no_damage": "absent:fallback",
+          "sword_name_red": "absent:fallback",
+          "sword_name_rgb": "absent:fallback",
+          "sword_name_string": "absent:fallback",
+          "sword_lore_ab": "absent:fallback",
+          "sword_lore_a": "absent:fallback",
+          "sword_lore_b": "absent:fallback",
+          "sword_flag_byte": "absent:fallback",
+          "sword_flag_int": "absent:fallback",
+          "potion_plain": "fallback",
+          "potion_healing": "case:0",
+          "potion_no_contents": "absent:fallback",
+          "stick": "absent:fallback"
+        },
+        "A_again": {
+          "sword": "absent:fallback",
+          "sword_sharp1": "absent:fallback",
+          "sword_sharp3": "absent:fallback",
+          "sword_sharp1_fire1": "absent:fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "absent:fallback",
+          "sword_worn": "absent:fallback",
+          "sword_no_damage": "absent:fallback",
+          "sword_name_red": "absent:fallback",
+          "sword_name_rgb": "absent:fallback",
+          "sword_name_string": "absent:fallback",
+          "sword_lore_ab": "absent:fallback",
+          "sword_lore_a": "absent:fallback",
+          "sword_lore_b": "absent:fallback",
+          "sword_flag_byte": "absent:fallback",
+          "sword_flag_int": "absent:fallback",
+          "potion_plain": "fallback",
+          "potion_healing": "case:0",
+          "potion_no_contents": "absent:fallback",
+          "netherite_sword": "absent:fallback",
+          "stick": "absent:fallback"
+        },
+        "no_world": {
+          "sword": "absent:fallback",
+          "sword_sharp1": "absent:fallback",
+          "sword_sharp3": "absent:fallback",
+          "sword_sharp1_fire1": "absent:fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "absent:fallback",
+          "sword_worn": "absent:fallback",
+          "sword_no_damage": "absent:fallback",
+          "sword_name_red": "absent:fallback",
+          "sword_name_rgb": "absent:fallback",
+          "sword_name_string": "absent:fallback",
+          "sword_lore_ab": "absent:fallback",
+          "sword_lore_a": "absent:fallback",
+          "sword_lore_b": "absent:fallback",
+          "sword_flag_byte": "absent:fallback",
+          "sword_flag_int": "absent:fallback",
+          "potion_plain": "fallback",
+          "potion_healing": "case:0",
+          "potion_no_contents": "absent:fallback",
+          "netherite_sword": "absent:fallback",
+          "stick": "absent:fallback"
+        }
+      }
+    },
+    {
+      "name": "repairable_tag",
+      "fields": {
+        "component": "minecraft:repairable",
+        "cases": [
+          {
+            "when": {
+              "items": "#minecraft:diamond_tool_materials"
+            },
+            "model": {
+              "type": "minecraft:empty"
+            }
+          }
+        ]
+      },
+      "fallback": true,
+      "load_at_start": "ok",
+      "load_after_tags": "ok",
+      "has_swapper": false,
+      "kept": {
+        "A": [
+          "case:0 kept"
+        ],
+        "B": [
+          "case:0 kept"
+        ]
+      },
+      "results": {
+        "A": {
+          "sword": "case:0",
+          "sword_sharp1": "case:0",
+          "sword_sharp3": "case:0",
+          "sword_sharp1_fire1": "case:0",
+          "sword_no_enchantments": "case:0",
+          "sword_unbreakable": "case:0",
+          "sword_worn": "case:0",
+          "sword_no_damage": "case:0",
+          "sword_name_red": "case:0",
+          "sword_name_rgb": "case:0",
+          "sword_name_string": "case:0",
+          "sword_lore_ab": "case:0",
+          "sword_lore_a": "case:0",
+          "sword_lore_b": "case:0",
+          "sword_flag_byte": "case:0",
+          "sword_flag_int": "case:0",
+          "potion_plain": "absent:fallback",
+          "potion_healing": "absent:fallback",
+          "potion_no_contents": "absent:fallback",
+          "netherite_sword": "fallback",
+          "stick": "absent:fallback"
+        },
+        "B": {
+          "sword": "case:0",
+          "sword_sharp1": "case:0",
+          "sword_sharp3": "case:0",
+          "sword_sharp1_fire1": "case:0",
+          "sword_custom1": "case:0",
+          "sword_custom1_sharp1": "case:0",
+          "sword_no_enchantments": "case:0",
+          "sword_unbreakable": "case:0",
+          "sword_worn": "case:0",
+          "sword_no_damage": "case:0",
+          "sword_name_red": "case:0",
+          "sword_name_rgb": "case:0",
+          "sword_name_string": "case:0",
+          "sword_lore_ab": "case:0",
+          "sword_lore_a": "case:0",
+          "sword_lore_b": "case:0",
+          "sword_flag_byte": "case:0",
+          "sword_flag_int": "case:0",
+          "potion_plain": "absent:fallback",
+          "potion_healing": "absent:fallback",
+          "potion_no_contents": "absent:fallback",
+          "stick": "absent:fallback"
+        },
+        "A_again": {
+          "sword": "case:0",
+          "sword_sharp1": "case:0",
+          "sword_sharp3": "case:0",
+          "sword_sharp1_fire1": "case:0",
+          "sword_no_enchantments": "case:0",
+          "sword_unbreakable": "case:0",
+          "sword_worn": "case:0",
+          "sword_no_damage": "case:0",
+          "sword_name_red": "case:0",
+          "sword_name_rgb": "case:0",
+          "sword_name_string": "case:0",
+          "sword_lore_ab": "case:0",
+          "sword_lore_a": "case:0",
+          "sword_lore_b": "case:0",
+          "sword_flag_byte": "case:0",
+          "sword_flag_int": "case:0",
+          "potion_plain": "absent:fallback",
+          "potion_healing": "absent:fallback",
+          "potion_no_contents": "absent:fallback",
+          "netherite_sword": "fallback",
+          "stick": "absent:fallback"
+        },
+        "no_world": {
+          "sword": "case:0",
+          "sword_sharp1": "case:0",
+          "sword_sharp3": "case:0",
+          "sword_sharp1_fire1": "case:0",
+          "sword_no_enchantments": "case:0",
+          "sword_unbreakable": "case:0",
+          "sword_worn": "case:0",
+          "sword_no_damage": "case:0",
+          "sword_name_red": "case:0",
+          "sword_name_rgb": "case:0",
+          "sword_name_string": "case:0",
+          "sword_lore_ab": "case:0",
+          "sword_lore_a": "case:0",
+          "sword_lore_b": "case:0",
+          "sword_flag_byte": "case:0",
+          "sword_flag_int": "case:0",
+          "potion_plain": "absent:fallback",
+          "potion_healing": "absent:fallback",
+          "potion_no_contents": "absent:fallback",
+          "netherite_sword": "fallback",
+          "stick": "absent:fallback"
+        }
+      }
+    },
+    {
+      "name": "repairable_tag_unknown",
+      "fields": {
+        "component": "minecraft:repairable",
+        "cases": [
+          {
+            "when": {
+              "items": "#mcrs:unknown"
+            },
+            "model": {
+              "type": "minecraft:empty"
+            }
+          }
+        ]
+      },
+      "fallback": true,
+      "load_at_start": "error",
+      "load_after_tags": "error"
+    },
+    {
+      "name": "resistant_tag",
+      "fields": {
+        "component": "minecraft:damage_resistant",
+        "cases": [
+          {
+            "when": {
+              "types": "#minecraft:is_fire"
+            },
+            "model": {
+              "type": "minecraft:empty"
+            }
+          }
+        ]
+      },
+      "fallback": true,
+      "load_at_start": "ok",
+      "load_after_tags": "ok",
+      "has_swapper": true,
+      "kept": {
+        "A": [
+          "case:0 kept"
+        ],
+        "B": [
+          "case:0 kept"
+        ]
+      },
+      "results": {
+        "A": {
+          "sword": "absent:fallback",
+          "sword_sharp1": "absent:fallback",
+          "sword_sharp3": "absent:fallback",
+          "sword_sharp1_fire1": "absent:fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "absent:fallback",
+          "sword_worn": "absent:fallback",
+          "sword_no_damage": "absent:fallback",
+          "sword_name_red": "absent:fallback",
+          "sword_name_rgb": "absent:fallback",
+          "sword_name_string": "absent:fallback",
+          "sword_lore_ab": "absent:fallback",
+          "sword_lore_a": "absent:fallback",
+          "sword_lore_b": "absent:fallback",
+          "sword_flag_byte": "absent:fallback",
+          "sword_flag_int": "absent:fallback",
+          "potion_plain": "absent:fallback",
+          "potion_healing": "absent:fallback",
+          "potion_no_contents": "absent:fallback",
+          "netherite_sword": "case:0",
+          "stick": "absent:fallback"
+        },
+        "B": {
+          "sword": "absent:fallback",
+          "sword_sharp1": "absent:fallback",
+          "sword_sharp3": "absent:fallback",
+          "sword_sharp1_fire1": "absent:fallback",
+          "sword_custom1": "absent:fallback",
+          "sword_custom1_sharp1": "absent:fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "absent:fallback",
+          "sword_worn": "absent:fallback",
+          "sword_no_damage": "absent:fallback",
+          "sword_name_red": "absent:fallback",
+          "sword_name_rgb": "absent:fallback",
+          "sword_name_string": "absent:fallback",
+          "sword_lore_ab": "absent:fallback",
+          "sword_lore_a": "absent:fallback",
+          "sword_lore_b": "absent:fallback",
+          "sword_flag_byte": "absent:fallback",
+          "sword_flag_int": "absent:fallback",
+          "potion_plain": "absent:fallback",
+          "potion_healing": "absent:fallback",
+          "potion_no_contents": "absent:fallback",
+          "stick": "absent:fallback"
+        },
+        "A_again": {
+          "sword": "absent:fallback",
+          "sword_sharp1": "absent:fallback",
+          "sword_sharp3": "absent:fallback",
+          "sword_sharp1_fire1": "absent:fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "absent:fallback",
+          "sword_worn": "absent:fallback",
+          "sword_no_damage": "absent:fallback",
+          "sword_name_red": "absent:fallback",
+          "sword_name_rgb": "absent:fallback",
+          "sword_name_string": "absent:fallback",
+          "sword_lore_ab": "absent:fallback",
+          "sword_lore_a": "absent:fallback",
+          "sword_lore_b": "absent:fallback",
+          "sword_flag_byte": "absent:fallback",
+          "sword_flag_int": "absent:fallback",
+          "potion_plain": "absent:fallback",
+          "potion_healing": "absent:fallback",
+          "potion_no_contents": "absent:fallback",
+          "netherite_sword": "case:0",
+          "stick": "absent:fallback"
+        },
+        "no_world": {
+          "sword": "absent:fallback",
+          "sword_sharp1": "absent:fallback",
+          "sword_sharp3": "absent:fallback",
+          "sword_sharp1_fire1": "absent:fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "absent:fallback",
+          "sword_worn": "absent:fallback",
+          "sword_no_damage": "absent:fallback",
+          "sword_name_red": "absent:fallback",
+          "sword_name_rgb": "absent:fallback",
+          "sword_name_string": "absent:fallback",
+          "sword_lore_ab": "absent:fallback",
+          "sword_lore_a": "absent:fallback",
+          "sword_lore_b": "absent:fallback",
+          "sword_flag_byte": "absent:fallback",
+          "sword_flag_int": "absent:fallback",
+          "potion_plain": "absent:fallback",
+          "potion_healing": "absent:fallback",
+          "potion_no_contents": "absent:fallback",
+          "netherite_sword": "fallback",
+          "stick": "absent:fallback"
+        }
+      }
+    },
+    {
+      "name": "resistant_tag_unknown",
+      "fields": {
+        "component": "minecraft:damage_resistant",
+        "cases": [
+          {
+            "when": {
+              "types": "#mcrs:unknown"
+            },
+            "model": {
+              "type": "minecraft:empty"
+            }
+          }
+        ]
+      },
+      "fallback": true,
+      "load_at_start": "ok",
+      "load_after_tags": "ok",
+      "has_swapper": true,
+      "kept": {
+        "A": [
+          "case:0 dropped"
+        ],
+        "B": [
+          "case:0 dropped"
+        ]
+      },
+      "results": {
+        "A": {
+          "sword": "absent:fallback",
+          "sword_sharp1": "absent:fallback",
+          "sword_sharp3": "absent:fallback",
+          "sword_sharp1_fire1": "absent:fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "absent:fallback",
+          "sword_worn": "absent:fallback",
+          "sword_no_damage": "absent:fallback",
+          "sword_name_red": "absent:fallback",
+          "sword_name_rgb": "absent:fallback",
+          "sword_name_string": "absent:fallback",
+          "sword_lore_ab": "absent:fallback",
+          "sword_lore_a": "absent:fallback",
+          "sword_lore_b": "absent:fallback",
+          "sword_flag_byte": "absent:fallback",
+          "sword_flag_int": "absent:fallback",
+          "potion_plain": "absent:fallback",
+          "potion_healing": "absent:fallback",
+          "potion_no_contents": "absent:fallback",
+          "netherite_sword": "fallback",
+          "stick": "absent:fallback"
+        },
+        "B": {
+          "sword": "absent:fallback",
+          "sword_sharp1": "absent:fallback",
+          "sword_sharp3": "absent:fallback",
+          "sword_sharp1_fire1": "absent:fallback",
+          "sword_custom1": "absent:fallback",
+          "sword_custom1_sharp1": "absent:fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "absent:fallback",
+          "sword_worn": "absent:fallback",
+          "sword_no_damage": "absent:fallback",
+          "sword_name_red": "absent:fallback",
+          "sword_name_rgb": "absent:fallback",
+          "sword_name_string": "absent:fallback",
+          "sword_lore_ab": "absent:fallback",
+          "sword_lore_a": "absent:fallback",
+          "sword_lore_b": "absent:fallback",
+          "sword_flag_byte": "absent:fallback",
+          "sword_flag_int": "absent:fallback",
+          "potion_plain": "absent:fallback",
+          "potion_healing": "absent:fallback",
+          "potion_no_contents": "absent:fallback",
+          "stick": "absent:fallback"
+        },
+        "A_again": {
+          "sword": "absent:fallback",
+          "sword_sharp1": "absent:fallback",
+          "sword_sharp3": "absent:fallback",
+          "sword_sharp1_fire1": "absent:fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "absent:fallback",
+          "sword_worn": "absent:fallback",
+          "sword_no_damage": "absent:fallback",
+          "sword_name_red": "absent:fallback",
+          "sword_name_rgb": "absent:fallback",
+          "sword_name_string": "absent:fallback",
+          "sword_lore_ab": "absent:fallback",
+          "sword_lore_a": "absent:fallback",
+          "sword_lore_b": "absent:fallback",
+          "sword_flag_byte": "absent:fallback",
+          "sword_flag_int": "absent:fallback",
+          "potion_plain": "absent:fallback",
+          "potion_healing": "absent:fallback",
+          "potion_no_contents": "absent:fallback",
+          "netherite_sword": "fallback",
+          "stick": "absent:fallback"
+        },
+        "no_world": {
+          "sword": "absent:fallback",
+          "sword_sharp1": "absent:fallback",
+          "sword_sharp3": "absent:fallback",
+          "sword_sharp1_fire1": "absent:fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "absent:fallback",
+          "sword_worn": "absent:fallback",
+          "sword_no_damage": "absent:fallback",
+          "sword_name_red": "absent:fallback",
+          "sword_name_rgb": "absent:fallback",
+          "sword_name_string": "absent:fallback",
+          "sword_lore_ab": "absent:fallback",
+          "sword_lore_a": "absent:fallback",
+          "sword_lore_b": "absent:fallback",
+          "sword_flag_byte": "absent:fallback",
+          "sword_flag_int": "absent:fallback",
+          "potion_plain": "absent:fallback",
+          "potion_healing": "absent:fallback",
+          "potion_no_contents": "absent:fallback",
+          "netherite_sword": "fallback",
+          "stick": "absent:fallback"
+        }
+      }
+    },
+    {
+      "name": "resistant_tag_list_when",
+      "fields": {
+        "component": "minecraft:damage_resistant",
+        "cases": [
+          {
+            "when": [
+              {
+                "types": "#mcrs:unknown"
+              },
+              {
+                "types": "#minecraft:is_fire"
+              }
+            ],
+            "model": {
+              "type": "minecraft:empty"
+            }
+          }
+        ]
+      },
+      "fallback": true,
+      "load_at_start": "ok",
+      "load_after_tags": "ok",
+      "has_swapper": true,
+      "kept": {
+        "A": [
+          "case:0 dropped",
+          "case:0 kept"
+        ],
+        "B": [
+          "case:0 dropped",
+          "case:0 kept"
+        ]
+      },
+      "results": {
+        "A": {
+          "sword": "absent:fallback",
+          "sword_sharp1": "absent:fallback",
+          "sword_sharp3": "absent:fallback",
+          "sword_sharp1_fire1": "absent:fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "absent:fallback",
+          "sword_worn": "absent:fallback",
+          "sword_no_damage": "absent:fallback",
+          "sword_name_red": "absent:fallback",
+          "sword_name_rgb": "absent:fallback",
+          "sword_name_string": "absent:fallback",
+          "sword_lore_ab": "absent:fallback",
+          "sword_lore_a": "absent:fallback",
+          "sword_lore_b": "absent:fallback",
+          "sword_flag_byte": "absent:fallback",
+          "sword_flag_int": "absent:fallback",
+          "potion_plain": "absent:fallback",
+          "potion_healing": "absent:fallback",
+          "potion_no_contents": "absent:fallback",
+          "netherite_sword": "case:0",
+          "stick": "absent:fallback"
+        },
+        "B": {
+          "sword": "absent:fallback",
+          "sword_sharp1": "absent:fallback",
+          "sword_sharp3": "absent:fallback",
+          "sword_sharp1_fire1": "absent:fallback",
+          "sword_custom1": "absent:fallback",
+          "sword_custom1_sharp1": "absent:fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "absent:fallback",
+          "sword_worn": "absent:fallback",
+          "sword_no_damage": "absent:fallback",
+          "sword_name_red": "absent:fallback",
+          "sword_name_rgb": "absent:fallback",
+          "sword_name_string": "absent:fallback",
+          "sword_lore_ab": "absent:fallback",
+          "sword_lore_a": "absent:fallback",
+          "sword_lore_b": "absent:fallback",
+          "sword_flag_byte": "absent:fallback",
+          "sword_flag_int": "absent:fallback",
+          "potion_plain": "absent:fallback",
+          "potion_healing": "absent:fallback",
+          "potion_no_contents": "absent:fallback",
+          "stick": "absent:fallback"
+        },
+        "A_again": {
+          "sword": "absent:fallback",
+          "sword_sharp1": "absent:fallback",
+          "sword_sharp3": "absent:fallback",
+          "sword_sharp1_fire1": "absent:fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "absent:fallback",
+          "sword_worn": "absent:fallback",
+          "sword_no_damage": "absent:fallback",
+          "sword_name_red": "absent:fallback",
+          "sword_name_rgb": "absent:fallback",
+          "sword_name_string": "absent:fallback",
+          "sword_lore_ab": "absent:fallback",
+          "sword_lore_a": "absent:fallback",
+          "sword_lore_b": "absent:fallback",
+          "sword_flag_byte": "absent:fallback",
+          "sword_flag_int": "absent:fallback",
+          "potion_plain": "absent:fallback",
+          "potion_healing": "absent:fallback",
+          "potion_no_contents": "absent:fallback",
+          "netherite_sword": "case:0",
+          "stick": "absent:fallback"
+        },
+        "no_world": {
+          "sword": "absent:fallback",
+          "sword_sharp1": "absent:fallback",
+          "sword_sharp3": "absent:fallback",
+          "sword_sharp1_fire1": "absent:fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "absent:fallback",
+          "sword_worn": "absent:fallback",
+          "sword_no_damage": "absent:fallback",
+          "sword_name_red": "absent:fallback",
+          "sword_name_rgb": "absent:fallback",
+          "sword_name_string": "absent:fallback",
+          "sword_lore_ab": "absent:fallback",
+          "sword_lore_a": "absent:fallback",
+          "sword_lore_b": "absent:fallback",
+          "sword_flag_byte": "absent:fallback",
+          "sword_flag_int": "absent:fallback",
+          "potion_plain": "absent:fallback",
+          "potion_healing": "absent:fallback",
+          "potion_no_contents": "absent:fallback",
+          "netherite_sword": "fallback",
+          "stick": "absent:fallback"
+        }
+      }
+    },
+    {
+      "name": "damage_int",
+      "fields": {
+        "component": "minecraft:damage",
+        "cases": [
+          {
+            "when": 0,
+            "model": {
+              "type": "minecraft:empty"
+            }
+          },
+          {
+            "when": 1555,
+            "model": {
+              "type": "minecraft:empty"
+            }
+          }
+        ]
+      },
+      "fallback": true,
+      "load_at_start": "ok",
+      "load_after_tags": "ok",
+      "has_swapper": false,
+      "kept": {
+        "A": [
+          "case:0 kept",
+          "case:1 kept"
+        ],
+        "B": [
+          "case:0 kept",
+          "case:1 kept"
+        ]
+      },
+      "results": {
+        "A": {
+          "sword": "case:0",
+          "sword_sharp1": "case:0",
+          "sword_sharp3": "case:0",
+          "sword_sharp1_fire1": "case:0",
+          "sword_no_enchantments": "case:0",
+          "sword_unbreakable": "case:0",
+          "sword_worn": "case:1",
+          "sword_no_damage": "absent:fallback",
+          "sword_name_red": "case:0",
+          "sword_name_rgb": "case:0",
+          "sword_name_string": "case:0",
+          "sword_lore_ab": "case:0",
+          "sword_lore_a": "case:0",
+          "sword_lore_b": "case:0",
+          "sword_flag_byte": "case:0",
+          "sword_flag_int": "case:0",
+          "potion_plain": "absent:fallback",
+          "potion_healing": "absent:fallback",
+          "potion_no_contents": "absent:fallback",
+          "netherite_sword": "case:0",
+          "stick": "absent:fallback"
+        },
+        "B": {
+          "sword": "case:0",
+          "sword_sharp1": "case:0",
+          "sword_sharp3": "case:0",
+          "sword_sharp1_fire1": "case:0",
+          "sword_custom1": "case:0",
+          "sword_custom1_sharp1": "case:0",
+          "sword_no_enchantments": "case:0",
+          "sword_unbreakable": "case:0",
+          "sword_worn": "case:1",
+          "sword_no_damage": "absent:fallback",
+          "sword_name_red": "case:0",
+          "sword_name_rgb": "case:0",
+          "sword_name_string": "case:0",
+          "sword_lore_ab": "case:0",
+          "sword_lore_a": "case:0",
+          "sword_lore_b": "case:0",
+          "sword_flag_byte": "case:0",
+          "sword_flag_int": "case:0",
+          "potion_plain": "absent:fallback",
+          "potion_healing": "absent:fallback",
+          "potion_no_contents": "absent:fallback",
+          "stick": "absent:fallback"
+        },
+        "A_again": {
+          "sword": "case:0",
+          "sword_sharp1": "case:0",
+          "sword_sharp3": "case:0",
+          "sword_sharp1_fire1": "case:0",
+          "sword_no_enchantments": "case:0",
+          "sword_unbreakable": "case:0",
+          "sword_worn": "case:1",
+          "sword_no_damage": "absent:fallback",
+          "sword_name_red": "case:0",
+          "sword_name_rgb": "case:0",
+          "sword_name_string": "case:0",
+          "sword_lore_ab": "case:0",
+          "sword_lore_a": "case:0",
+          "sword_lore_b": "case:0",
+          "sword_flag_byte": "case:0",
+          "sword_flag_int": "case:0",
+          "potion_plain": "absent:fallback",
+          "potion_healing": "absent:fallback",
+          "potion_no_contents": "absent:fallback",
+          "netherite_sword": "case:0",
+          "stick": "absent:fallback"
+        },
+        "no_world": {
+          "sword": "case:0",
+          "sword_sharp1": "case:0",
+          "sword_sharp3": "case:0",
+          "sword_sharp1_fire1": "case:0",
+          "sword_no_enchantments": "case:0",
+          "sword_unbreakable": "case:0",
+          "sword_worn": "case:1",
+          "sword_no_damage": "absent:fallback",
+          "sword_name_red": "case:0",
+          "sword_name_rgb": "case:0",
+          "sword_name_string": "case:0",
+          "sword_lore_ab": "case:0",
+          "sword_lore_a": "case:0",
+          "sword_lore_b": "case:0",
+          "sword_flag_byte": "case:0",
+          "sword_flag_int": "case:0",
+          "potion_plain": "absent:fallback",
+          "potion_healing": "absent:fallback",
+          "potion_no_contents": "absent:fallback",
+          "netherite_sword": "case:0",
+          "stick": "absent:fallback"
+        }
+      }
+    },
+    {
+      "name": "unbreakable_unit",
+      "fields": {
+        "component": "minecraft:unbreakable",
+        "cases": [
+          {
+            "when": {},
+            "model": {
+              "type": "minecraft:empty"
+            }
+          }
+        ]
+      },
+      "fallback": true,
+      "load_at_start": "ok",
+      "load_after_tags": "ok",
+      "has_swapper": false,
+      "kept": {
+        "A": [
+          "case:0 kept"
+        ],
+        "B": [
+          "case:0 kept"
+        ]
+      },
+      "results": {
+        "A": {
+          "sword": "absent:fallback",
+          "sword_sharp1": "absent:fallback",
+          "sword_sharp3": "absent:fallback",
+          "sword_sharp1_fire1": "absent:fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "case:0",
+          "sword_worn": "absent:fallback",
+          "sword_no_damage": "absent:fallback",
+          "sword_name_red": "absent:fallback",
+          "sword_name_rgb": "absent:fallback",
+          "sword_name_string": "absent:fallback",
+          "sword_lore_ab": "absent:fallback",
+          "sword_lore_a": "absent:fallback",
+          "sword_lore_b": "absent:fallback",
+          "sword_flag_byte": "absent:fallback",
+          "sword_flag_int": "absent:fallback",
+          "potion_plain": "absent:fallback",
+          "potion_healing": "absent:fallback",
+          "potion_no_contents": "absent:fallback",
+          "netherite_sword": "absent:fallback",
+          "stick": "absent:fallback"
+        },
+        "B": {
+          "sword": "absent:fallback",
+          "sword_sharp1": "absent:fallback",
+          "sword_sharp3": "absent:fallback",
+          "sword_sharp1_fire1": "absent:fallback",
+          "sword_custom1": "absent:fallback",
+          "sword_custom1_sharp1": "absent:fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "case:0",
+          "sword_worn": "absent:fallback",
+          "sword_no_damage": "absent:fallback",
+          "sword_name_red": "absent:fallback",
+          "sword_name_rgb": "absent:fallback",
+          "sword_name_string": "absent:fallback",
+          "sword_lore_ab": "absent:fallback",
+          "sword_lore_a": "absent:fallback",
+          "sword_lore_b": "absent:fallback",
+          "sword_flag_byte": "absent:fallback",
+          "sword_flag_int": "absent:fallback",
+          "potion_plain": "absent:fallback",
+          "potion_healing": "absent:fallback",
+          "potion_no_contents": "absent:fallback",
+          "stick": "absent:fallback"
+        },
+        "A_again": {
+          "sword": "absent:fallback",
+          "sword_sharp1": "absent:fallback",
+          "sword_sharp3": "absent:fallback",
+          "sword_sharp1_fire1": "absent:fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "case:0",
+          "sword_worn": "absent:fallback",
+          "sword_no_damage": "absent:fallback",
+          "sword_name_red": "absent:fallback",
+          "sword_name_rgb": "absent:fallback",
+          "sword_name_string": "absent:fallback",
+          "sword_lore_ab": "absent:fallback",
+          "sword_lore_a": "absent:fallback",
+          "sword_lore_b": "absent:fallback",
+          "sword_flag_byte": "absent:fallback",
+          "sword_flag_int": "absent:fallback",
+          "potion_plain": "absent:fallback",
+          "potion_healing": "absent:fallback",
+          "potion_no_contents": "absent:fallback",
+          "netherite_sword": "absent:fallback",
+          "stick": "absent:fallback"
+        },
+        "no_world": {
+          "sword": "absent:fallback",
+          "sword_sharp1": "absent:fallback",
+          "sword_sharp3": "absent:fallback",
+          "sword_sharp1_fire1": "absent:fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "case:0",
+          "sword_worn": "absent:fallback",
+          "sword_no_damage": "absent:fallback",
+          "sword_name_red": "absent:fallback",
+          "sword_name_rgb": "absent:fallback",
+          "sword_name_string": "absent:fallback",
+          "sword_lore_ab": "absent:fallback",
+          "sword_lore_a": "absent:fallback",
+          "sword_lore_b": "absent:fallback",
+          "sword_flag_byte": "absent:fallback",
+          "sword_flag_int": "absent:fallback",
+          "potion_plain": "absent:fallback",
+          "potion_healing": "absent:fallback",
+          "potion_no_contents": "absent:fallback",
+          "netherite_sword": "absent:fallback",
+          "stick": "absent:fallback"
+        }
+      }
+    },
+    {
+      "name": "custom_data_flag",
+      "fields": {
+        "component": "minecraft:custom_data",
+        "cases": [
+          {
+            "when": "{flag:1b}",
+            "model": {
+              "type": "minecraft:empty"
+            }
+          }
+        ]
+      },
+      "fallback": true,
+      "load_at_start": "ok",
+      "load_after_tags": "ok",
+      "has_swapper": false,
+      "kept": {
+        "A": [
+          "case:0 kept"
+        ],
+        "B": [
+          "case:0 kept"
+        ]
+      },
+      "results": {
+        "A": {
+          "sword": "absent:fallback",
+          "sword_sharp1": "absent:fallback",
+          "sword_sharp3": "absent:fallback",
+          "sword_sharp1_fire1": "absent:fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "absent:fallback",
+          "sword_worn": "absent:fallback",
+          "sword_no_damage": "absent:fallback",
+          "sword_name_red": "absent:fallback",
+          "sword_name_rgb": "absent:fallback",
+          "sword_name_string": "absent:fallback",
+          "sword_lore_ab": "absent:fallback",
+          "sword_lore_a": "absent:fallback",
+          "sword_lore_b": "absent:fallback",
+          "sword_flag_byte": "case:0",
+          "sword_flag_int": "fallback",
+          "potion_plain": "absent:fallback",
+          "potion_healing": "absent:fallback",
+          "potion_no_contents": "absent:fallback",
+          "netherite_sword": "absent:fallback",
+          "stick": "absent:fallback"
+        },
+        "B": {
+          "sword": "absent:fallback",
+          "sword_sharp1": "absent:fallback",
+          "sword_sharp3": "absent:fallback",
+          "sword_sharp1_fire1": "absent:fallback",
+          "sword_custom1": "absent:fallback",
+          "sword_custom1_sharp1": "absent:fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "absent:fallback",
+          "sword_worn": "absent:fallback",
+          "sword_no_damage": "absent:fallback",
+          "sword_name_red": "absent:fallback",
+          "sword_name_rgb": "absent:fallback",
+          "sword_name_string": "absent:fallback",
+          "sword_lore_ab": "absent:fallback",
+          "sword_lore_a": "absent:fallback",
+          "sword_lore_b": "absent:fallback",
+          "sword_flag_byte": "case:0",
+          "sword_flag_int": "fallback",
+          "potion_plain": "absent:fallback",
+          "potion_healing": "absent:fallback",
+          "potion_no_contents": "absent:fallback",
+          "stick": "absent:fallback"
+        },
+        "A_again": {
+          "sword": "absent:fallback",
+          "sword_sharp1": "absent:fallback",
+          "sword_sharp3": "absent:fallback",
+          "sword_sharp1_fire1": "absent:fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "absent:fallback",
+          "sword_worn": "absent:fallback",
+          "sword_no_damage": "absent:fallback",
+          "sword_name_red": "absent:fallback",
+          "sword_name_rgb": "absent:fallback",
+          "sword_name_string": "absent:fallback",
+          "sword_lore_ab": "absent:fallback",
+          "sword_lore_a": "absent:fallback",
+          "sword_lore_b": "absent:fallback",
+          "sword_flag_byte": "case:0",
+          "sword_flag_int": "fallback",
+          "potion_plain": "absent:fallback",
+          "potion_healing": "absent:fallback",
+          "potion_no_contents": "absent:fallback",
+          "netherite_sword": "absent:fallback",
+          "stick": "absent:fallback"
+        },
+        "no_world": {
+          "sword": "absent:fallback",
+          "sword_sharp1": "absent:fallback",
+          "sword_sharp3": "absent:fallback",
+          "sword_sharp1_fire1": "absent:fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "absent:fallback",
+          "sword_worn": "absent:fallback",
+          "sword_no_damage": "absent:fallback",
+          "sword_name_red": "absent:fallback",
+          "sword_name_rgb": "absent:fallback",
+          "sword_name_string": "absent:fallback",
+          "sword_lore_ab": "absent:fallback",
+          "sword_lore_a": "absent:fallback",
+          "sword_lore_b": "absent:fallback",
+          "sword_flag_byte": "case:0",
+          "sword_flag_int": "fallback",
+          "potion_plain": "absent:fallback",
+          "potion_healing": "absent:fallback",
+          "potion_no_contents": "absent:fallback",
+          "netherite_sword": "absent:fallback",
+          "stick": "absent:fallback"
+        }
+      }
+    },
+    {
+      "name": "name_red",
+      "fields": {
+        "component": "minecraft:custom_name",
+        "cases": [
+          {
+            "when": {
+              "text": "x",
+              "color": "red"
+            },
+            "model": {
+              "type": "minecraft:empty"
+            }
+          }
+        ]
+      },
+      "fallback": true,
+      "load_at_start": "ok",
+      "load_after_tags": "ok",
+      "has_swapper": false,
+      "kept": {
+        "A": [
+          "case:0 kept"
+        ],
+        "B": [
+          "case:0 kept"
+        ]
+      },
+      "results": {
+        "A": {
+          "sword": "absent:fallback",
+          "sword_sharp1": "absent:fallback",
+          "sword_sharp3": "absent:fallback",
+          "sword_sharp1_fire1": "absent:fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "absent:fallback",
+          "sword_worn": "absent:fallback",
+          "sword_no_damage": "absent:fallback",
+          "sword_name_red": "case:0",
+          "sword_name_rgb": "fallback",
+          "sword_name_string": "fallback",
+          "sword_lore_ab": "absent:fallback",
+          "sword_lore_a": "absent:fallback",
+          "sword_lore_b": "absent:fallback",
+          "sword_flag_byte": "absent:fallback",
+          "sword_flag_int": "absent:fallback",
+          "potion_plain": "absent:fallback",
+          "potion_healing": "absent:fallback",
+          "potion_no_contents": "absent:fallback",
+          "netherite_sword": "absent:fallback",
+          "stick": "absent:fallback"
+        },
+        "B": {
+          "sword": "absent:fallback",
+          "sword_sharp1": "absent:fallback",
+          "sword_sharp3": "absent:fallback",
+          "sword_sharp1_fire1": "absent:fallback",
+          "sword_custom1": "absent:fallback",
+          "sword_custom1_sharp1": "absent:fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "absent:fallback",
+          "sword_worn": "absent:fallback",
+          "sword_no_damage": "absent:fallback",
+          "sword_name_red": "case:0",
+          "sword_name_rgb": "fallback",
+          "sword_name_string": "fallback",
+          "sword_lore_ab": "absent:fallback",
+          "sword_lore_a": "absent:fallback",
+          "sword_lore_b": "absent:fallback",
+          "sword_flag_byte": "absent:fallback",
+          "sword_flag_int": "absent:fallback",
+          "potion_plain": "absent:fallback",
+          "potion_healing": "absent:fallback",
+          "potion_no_contents": "absent:fallback",
+          "stick": "absent:fallback"
+        },
+        "A_again": {
+          "sword": "absent:fallback",
+          "sword_sharp1": "absent:fallback",
+          "sword_sharp3": "absent:fallback",
+          "sword_sharp1_fire1": "absent:fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "absent:fallback",
+          "sword_worn": "absent:fallback",
+          "sword_no_damage": "absent:fallback",
+          "sword_name_red": "case:0",
+          "sword_name_rgb": "fallback",
+          "sword_name_string": "fallback",
+          "sword_lore_ab": "absent:fallback",
+          "sword_lore_a": "absent:fallback",
+          "sword_lore_b": "absent:fallback",
+          "sword_flag_byte": "absent:fallback",
+          "sword_flag_int": "absent:fallback",
+          "potion_plain": "absent:fallback",
+          "potion_healing": "absent:fallback",
+          "potion_no_contents": "absent:fallback",
+          "netherite_sword": "absent:fallback",
+          "stick": "absent:fallback"
+        },
+        "no_world": {
+          "sword": "absent:fallback",
+          "sword_sharp1": "absent:fallback",
+          "sword_sharp3": "absent:fallback",
+          "sword_sharp1_fire1": "absent:fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "absent:fallback",
+          "sword_worn": "absent:fallback",
+          "sword_no_damage": "absent:fallback",
+          "sword_name_red": "case:0",
+          "sword_name_rgb": "fallback",
+          "sword_name_string": "fallback",
+          "sword_lore_ab": "absent:fallback",
+          "sword_lore_a": "absent:fallback",
+          "sword_lore_b": "absent:fallback",
+          "sword_flag_byte": "absent:fallback",
+          "sword_flag_int": "absent:fallback",
+          "potion_plain": "absent:fallback",
+          "potion_healing": "absent:fallback",
+          "potion_no_contents": "absent:fallback",
+          "netherite_sword": "absent:fallback",
+          "stick": "absent:fallback"
+        }
+      }
+    },
+    {
+      "name": "name_rgb",
+      "fields": {
+        "component": "minecraft:custom_name",
+        "cases": [
+          {
+            "when": {
+              "text": "x",
+              "color": "#FF5555"
+            },
+            "model": {
+              "type": "minecraft:empty"
+            }
+          }
+        ]
+      },
+      "fallback": true,
+      "load_at_start": "ok",
+      "load_after_tags": "ok",
+      "has_swapper": false,
+      "kept": {
+        "A": [
+          "case:0 kept"
+        ],
+        "B": [
+          "case:0 kept"
+        ]
+      },
+      "results": {
+        "A": {
+          "sword": "absent:fallback",
+          "sword_sharp1": "absent:fallback",
+          "sword_sharp3": "absent:fallback",
+          "sword_sharp1_fire1": "absent:fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "absent:fallback",
+          "sword_worn": "absent:fallback",
+          "sword_no_damage": "absent:fallback",
+          "sword_name_red": "fallback",
+          "sword_name_rgb": "case:0",
+          "sword_name_string": "fallback",
+          "sword_lore_ab": "absent:fallback",
+          "sword_lore_a": "absent:fallback",
+          "sword_lore_b": "absent:fallback",
+          "sword_flag_byte": "absent:fallback",
+          "sword_flag_int": "absent:fallback",
+          "potion_plain": "absent:fallback",
+          "potion_healing": "absent:fallback",
+          "potion_no_contents": "absent:fallback",
+          "netherite_sword": "absent:fallback",
+          "stick": "absent:fallback"
+        },
+        "B": {
+          "sword": "absent:fallback",
+          "sword_sharp1": "absent:fallback",
+          "sword_sharp3": "absent:fallback",
+          "sword_sharp1_fire1": "absent:fallback",
+          "sword_custom1": "absent:fallback",
+          "sword_custom1_sharp1": "absent:fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "absent:fallback",
+          "sword_worn": "absent:fallback",
+          "sword_no_damage": "absent:fallback",
+          "sword_name_red": "fallback",
+          "sword_name_rgb": "case:0",
+          "sword_name_string": "fallback",
+          "sword_lore_ab": "absent:fallback",
+          "sword_lore_a": "absent:fallback",
+          "sword_lore_b": "absent:fallback",
+          "sword_flag_byte": "absent:fallback",
+          "sword_flag_int": "absent:fallback",
+          "potion_plain": "absent:fallback",
+          "potion_healing": "absent:fallback",
+          "potion_no_contents": "absent:fallback",
+          "stick": "absent:fallback"
+        },
+        "A_again": {
+          "sword": "absent:fallback",
+          "sword_sharp1": "absent:fallback",
+          "sword_sharp3": "absent:fallback",
+          "sword_sharp1_fire1": "absent:fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "absent:fallback",
+          "sword_worn": "absent:fallback",
+          "sword_no_damage": "absent:fallback",
+          "sword_name_red": "fallback",
+          "sword_name_rgb": "case:0",
+          "sword_name_string": "fallback",
+          "sword_lore_ab": "absent:fallback",
+          "sword_lore_a": "absent:fallback",
+          "sword_lore_b": "absent:fallback",
+          "sword_flag_byte": "absent:fallback",
+          "sword_flag_int": "absent:fallback",
+          "potion_plain": "absent:fallback",
+          "potion_healing": "absent:fallback",
+          "potion_no_contents": "absent:fallback",
+          "netherite_sword": "absent:fallback",
+          "stick": "absent:fallback"
+        },
+        "no_world": {
+          "sword": "absent:fallback",
+          "sword_sharp1": "absent:fallback",
+          "sword_sharp3": "absent:fallback",
+          "sword_sharp1_fire1": "absent:fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "absent:fallback",
+          "sword_worn": "absent:fallback",
+          "sword_no_damage": "absent:fallback",
+          "sword_name_red": "fallback",
+          "sword_name_rgb": "case:0",
+          "sword_name_string": "fallback",
+          "sword_lore_ab": "absent:fallback",
+          "sword_lore_a": "absent:fallback",
+          "sword_lore_b": "absent:fallback",
+          "sword_flag_byte": "absent:fallback",
+          "sword_flag_int": "absent:fallback",
+          "potion_plain": "absent:fallback",
+          "potion_healing": "absent:fallback",
+          "potion_no_contents": "absent:fallback",
+          "netherite_sword": "absent:fallback",
+          "stick": "absent:fallback"
+        }
+      }
+    },
+    {
+      "name": "name_text_object",
+      "fields": {
+        "component": "minecraft:custom_name",
+        "cases": [
+          {
+            "when": {
+              "text": "x"
+            },
+            "model": {
+              "type": "minecraft:empty"
+            }
+          }
+        ]
+      },
+      "fallback": true,
+      "load_at_start": "ok",
+      "load_after_tags": "ok",
+      "has_swapper": false,
+      "kept": {
+        "A": [
+          "case:0 kept"
+        ],
+        "B": [
+          "case:0 kept"
+        ]
+      },
+      "results": {
+        "A": {
+          "sword": "absent:fallback",
+          "sword_sharp1": "absent:fallback",
+          "sword_sharp3": "absent:fallback",
+          "sword_sharp1_fire1": "absent:fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "absent:fallback",
+          "sword_worn": "absent:fallback",
+          "sword_no_damage": "absent:fallback",
+          "sword_name_red": "fallback",
+          "sword_name_rgb": "fallback",
+          "sword_name_string": "case:0",
+          "sword_lore_ab": "absent:fallback",
+          "sword_lore_a": "absent:fallback",
+          "sword_lore_b": "absent:fallback",
+          "sword_flag_byte": "absent:fallback",
+          "sword_flag_int": "absent:fallback",
+          "potion_plain": "absent:fallback",
+          "potion_healing": "absent:fallback",
+          "potion_no_contents": "absent:fallback",
+          "netherite_sword": "absent:fallback",
+          "stick": "absent:fallback"
+        },
+        "B": {
+          "sword": "absent:fallback",
+          "sword_sharp1": "absent:fallback",
+          "sword_sharp3": "absent:fallback",
+          "sword_sharp1_fire1": "absent:fallback",
+          "sword_custom1": "absent:fallback",
+          "sword_custom1_sharp1": "absent:fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "absent:fallback",
+          "sword_worn": "absent:fallback",
+          "sword_no_damage": "absent:fallback",
+          "sword_name_red": "fallback",
+          "sword_name_rgb": "fallback",
+          "sword_name_string": "case:0",
+          "sword_lore_ab": "absent:fallback",
+          "sword_lore_a": "absent:fallback",
+          "sword_lore_b": "absent:fallback",
+          "sword_flag_byte": "absent:fallback",
+          "sword_flag_int": "absent:fallback",
+          "potion_plain": "absent:fallback",
+          "potion_healing": "absent:fallback",
+          "potion_no_contents": "absent:fallback",
+          "stick": "absent:fallback"
+        },
+        "A_again": {
+          "sword": "absent:fallback",
+          "sword_sharp1": "absent:fallback",
+          "sword_sharp3": "absent:fallback",
+          "sword_sharp1_fire1": "absent:fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "absent:fallback",
+          "sword_worn": "absent:fallback",
+          "sword_no_damage": "absent:fallback",
+          "sword_name_red": "fallback",
+          "sword_name_rgb": "fallback",
+          "sword_name_string": "case:0",
+          "sword_lore_ab": "absent:fallback",
+          "sword_lore_a": "absent:fallback",
+          "sword_lore_b": "absent:fallback",
+          "sword_flag_byte": "absent:fallback",
+          "sword_flag_int": "absent:fallback",
+          "potion_plain": "absent:fallback",
+          "potion_healing": "absent:fallback",
+          "potion_no_contents": "absent:fallback",
+          "netherite_sword": "absent:fallback",
+          "stick": "absent:fallback"
+        },
+        "no_world": {
+          "sword": "absent:fallback",
+          "sword_sharp1": "absent:fallback",
+          "sword_sharp3": "absent:fallback",
+          "sword_sharp1_fire1": "absent:fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "absent:fallback",
+          "sword_worn": "absent:fallback",
+          "sword_no_damage": "absent:fallback",
+          "sword_name_red": "fallback",
+          "sword_name_rgb": "fallback",
+          "sword_name_string": "case:0",
+          "sword_lore_ab": "absent:fallback",
+          "sword_lore_a": "absent:fallback",
+          "sword_lore_b": "absent:fallback",
+          "sword_flag_byte": "absent:fallback",
+          "sword_flag_int": "absent:fallback",
+          "potion_plain": "absent:fallback",
+          "potion_healing": "absent:fallback",
+          "potion_no_contents": "absent:fallback",
+          "netherite_sword": "absent:fallback",
+          "stick": "absent:fallback"
+        }
+      }
+    },
+    {
+      "name": "name_string",
+      "fields": {
+        "component": "minecraft:custom_name",
+        "cases": [
+          {
+            "when": "x",
+            "model": {
+              "type": "minecraft:empty"
+            }
+          }
+        ]
+      },
+      "fallback": true,
+      "load_at_start": "ok",
+      "load_after_tags": "ok",
+      "has_swapper": false,
+      "kept": {
+        "A": [
+          "case:0 kept"
+        ],
+        "B": [
+          "case:0 kept"
+        ]
+      },
+      "results": {
+        "A": {
+          "sword": "absent:fallback",
+          "sword_sharp1": "absent:fallback",
+          "sword_sharp3": "absent:fallback",
+          "sword_sharp1_fire1": "absent:fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "absent:fallback",
+          "sword_worn": "absent:fallback",
+          "sword_no_damage": "absent:fallback",
+          "sword_name_red": "fallback",
+          "sword_name_rgb": "fallback",
+          "sword_name_string": "case:0",
+          "sword_lore_ab": "absent:fallback",
+          "sword_lore_a": "absent:fallback",
+          "sword_lore_b": "absent:fallback",
+          "sword_flag_byte": "absent:fallback",
+          "sword_flag_int": "absent:fallback",
+          "potion_plain": "absent:fallback",
+          "potion_healing": "absent:fallback",
+          "potion_no_contents": "absent:fallback",
+          "netherite_sword": "absent:fallback",
+          "stick": "absent:fallback"
+        },
+        "B": {
+          "sword": "absent:fallback",
+          "sword_sharp1": "absent:fallback",
+          "sword_sharp3": "absent:fallback",
+          "sword_sharp1_fire1": "absent:fallback",
+          "sword_custom1": "absent:fallback",
+          "sword_custom1_sharp1": "absent:fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "absent:fallback",
+          "sword_worn": "absent:fallback",
+          "sword_no_damage": "absent:fallback",
+          "sword_name_red": "fallback",
+          "sword_name_rgb": "fallback",
+          "sword_name_string": "case:0",
+          "sword_lore_ab": "absent:fallback",
+          "sword_lore_a": "absent:fallback",
+          "sword_lore_b": "absent:fallback",
+          "sword_flag_byte": "absent:fallback",
+          "sword_flag_int": "absent:fallback",
+          "potion_plain": "absent:fallback",
+          "potion_healing": "absent:fallback",
+          "potion_no_contents": "absent:fallback",
+          "stick": "absent:fallback"
+        },
+        "A_again": {
+          "sword": "absent:fallback",
+          "sword_sharp1": "absent:fallback",
+          "sword_sharp3": "absent:fallback",
+          "sword_sharp1_fire1": "absent:fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "absent:fallback",
+          "sword_worn": "absent:fallback",
+          "sword_no_damage": "absent:fallback",
+          "sword_name_red": "fallback",
+          "sword_name_rgb": "fallback",
+          "sword_name_string": "case:0",
+          "sword_lore_ab": "absent:fallback",
+          "sword_lore_a": "absent:fallback",
+          "sword_lore_b": "absent:fallback",
+          "sword_flag_byte": "absent:fallback",
+          "sword_flag_int": "absent:fallback",
+          "potion_plain": "absent:fallback",
+          "potion_healing": "absent:fallback",
+          "potion_no_contents": "absent:fallback",
+          "netherite_sword": "absent:fallback",
+          "stick": "absent:fallback"
+        },
+        "no_world": {
+          "sword": "absent:fallback",
+          "sword_sharp1": "absent:fallback",
+          "sword_sharp3": "absent:fallback",
+          "sword_sharp1_fire1": "absent:fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "absent:fallback",
+          "sword_worn": "absent:fallback",
+          "sword_no_damage": "absent:fallback",
+          "sword_name_red": "fallback",
+          "sword_name_rgb": "fallback",
+          "sword_name_string": "case:0",
+          "sword_lore_ab": "absent:fallback",
+          "sword_lore_a": "absent:fallback",
+          "sword_lore_b": "absent:fallback",
+          "sword_flag_byte": "absent:fallback",
+          "sword_flag_int": "absent:fallback",
+          "potion_plain": "absent:fallback",
+          "potion_healing": "absent:fallback",
+          "potion_no_contents": "absent:fallback",
+          "netherite_sword": "absent:fallback",
+          "stick": "absent:fallback"
+        }
+      }
+    },
+    {
+      "name": "name_red_and_rgb",
+      "fields": {
+        "component": "minecraft:custom_name",
+        "cases": [
+          {
+            "when": {
+              "text": "x",
+              "color": "red"
+            },
+            "model": {
+              "type": "minecraft:empty"
+            }
+          },
+          {
+            "when": {
+              "text": "x",
+              "color": "#FF5555"
+            },
+            "model": {
+              "type": "minecraft:empty"
+            }
+          }
+        ]
+      },
+      "fallback": true,
+      "load_at_start": "ok",
+      "load_after_tags": "ok",
+      "has_swapper": false,
+      "kept": {
+        "A": [
+          "case:0 kept",
+          "case:1 kept"
+        ],
+        "B": [
+          "case:0 kept",
+          "case:1 kept"
+        ]
+      },
+      "results": {
+        "A": {
+          "sword": "absent:fallback",
+          "sword_sharp1": "absent:fallback",
+          "sword_sharp3": "absent:fallback",
+          "sword_sharp1_fire1": "absent:fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "absent:fallback",
+          "sword_worn": "absent:fallback",
+          "sword_no_damage": "absent:fallback",
+          "sword_name_red": "case:0",
+          "sword_name_rgb": "case:1",
+          "sword_name_string": "fallback",
+          "sword_lore_ab": "absent:fallback",
+          "sword_lore_a": "absent:fallback",
+          "sword_lore_b": "absent:fallback",
+          "sword_flag_byte": "absent:fallback",
+          "sword_flag_int": "absent:fallback",
+          "potion_plain": "absent:fallback",
+          "potion_healing": "absent:fallback",
+          "potion_no_contents": "absent:fallback",
+          "netherite_sword": "absent:fallback",
+          "stick": "absent:fallback"
+        },
+        "B": {
+          "sword": "absent:fallback",
+          "sword_sharp1": "absent:fallback",
+          "sword_sharp3": "absent:fallback",
+          "sword_sharp1_fire1": "absent:fallback",
+          "sword_custom1": "absent:fallback",
+          "sword_custom1_sharp1": "absent:fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "absent:fallback",
+          "sword_worn": "absent:fallback",
+          "sword_no_damage": "absent:fallback",
+          "sword_name_red": "case:0",
+          "sword_name_rgb": "case:1",
+          "sword_name_string": "fallback",
+          "sword_lore_ab": "absent:fallback",
+          "sword_lore_a": "absent:fallback",
+          "sword_lore_b": "absent:fallback",
+          "sword_flag_byte": "absent:fallback",
+          "sword_flag_int": "absent:fallback",
+          "potion_plain": "absent:fallback",
+          "potion_healing": "absent:fallback",
+          "potion_no_contents": "absent:fallback",
+          "stick": "absent:fallback"
+        },
+        "A_again": {
+          "sword": "absent:fallback",
+          "sword_sharp1": "absent:fallback",
+          "sword_sharp3": "absent:fallback",
+          "sword_sharp1_fire1": "absent:fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "absent:fallback",
+          "sword_worn": "absent:fallback",
+          "sword_no_damage": "absent:fallback",
+          "sword_name_red": "case:0",
+          "sword_name_rgb": "case:1",
+          "sword_name_string": "fallback",
+          "sword_lore_ab": "absent:fallback",
+          "sword_lore_a": "absent:fallback",
+          "sword_lore_b": "absent:fallback",
+          "sword_flag_byte": "absent:fallback",
+          "sword_flag_int": "absent:fallback",
+          "potion_plain": "absent:fallback",
+          "potion_healing": "absent:fallback",
+          "potion_no_contents": "absent:fallback",
+          "netherite_sword": "absent:fallback",
+          "stick": "absent:fallback"
+        },
+        "no_world": {
+          "sword": "absent:fallback",
+          "sword_sharp1": "absent:fallback",
+          "sword_sharp3": "absent:fallback",
+          "sword_sharp1_fire1": "absent:fallback",
+          "sword_no_enchantments": "absent:fallback",
+          "sword_unbreakable": "absent:fallback",
+          "sword_worn": "absent:fallback",
+          "sword_no_damage": "absent:fallback",
+          "sword_name_red": "case:0",
+          "sword_name_rgb": "case:1",
+          "sword_name_string": "fallback",
+          "sword_lore_ab": "absent:fallback",
+          "sword_lore_a": "absent:fallback",
+          "sword_lore_b": "absent:fallback",
+          "sword_flag_byte": "absent:fallback",
+          "sword_flag_int": "absent:fallback",
+          "potion_plain": "absent:fallback",
+          "potion_healing": "absent:fallback",
+          "potion_no_contents": "absent:fallback",
+          "netherite_sword": "absent:fallback",
+          "stick": "absent:fallback"
+        }
+      }
+    },
+    {
+      "name": "lore_one_value",
+      "fields": {
+        "component": "minecraft:lore",
+        "cases": [
+          {
+            "when": [
+              "a",
+              "b"
+            ],
+            "model": {
+              "type": "minecraft:empty"
+            }
+          }
+        ]
+      },
+      "fallback": true,
+      "load_at_start": "ok",
+      "load_after_tags": "ok",
+      "has_swapper": false,
+      "kept": {
+        "A": [
+          "case:0 kept"
+        ],
+        "B": [
+          "case:0 kept"
+        ]
+      },
+      "results": {
+        "A": {
+          "sword": "fallback",
+          "sword_sharp1": "fallback",
+          "sword_sharp3": "fallback",
+          "sword_sharp1_fire1": "fallback",
+          "sword_no_enchantments": "fallback",
+          "sword_unbreakable": "fallback",
+          "sword_worn": "fallback",
+          "sword_no_damage": "fallback",
+          "sword_name_red": "fallback",
+          "sword_name_rgb": "fallback",
+          "sword_name_string": "fallback",
+          "sword_lore_ab": "case:0",
+          "sword_lore_a": "fallback",
+          "sword_lore_b": "fallback",
+          "sword_flag_byte": "fallback",
+          "sword_flag_int": "fallback",
+          "potion_plain": "fallback",
+          "potion_healing": "fallback",
+          "potion_no_contents": "fallback",
+          "netherite_sword": "fallback",
+          "stick": "fallback"
+        },
+        "B": {
+          "sword": "fallback",
+          "sword_sharp1": "fallback",
+          "sword_sharp3": "fallback",
+          "sword_sharp1_fire1": "fallback",
+          "sword_custom1": "fallback",
+          "sword_custom1_sharp1": "fallback",
+          "sword_no_enchantments": "fallback",
+          "sword_unbreakable": "fallback",
+          "sword_worn": "fallback",
+          "sword_no_damage": "fallback",
+          "sword_name_red": "fallback",
+          "sword_name_rgb": "fallback",
+          "sword_name_string": "fallback",
+          "sword_lore_ab": "case:0",
+          "sword_lore_a": "fallback",
+          "sword_lore_b": "fallback",
+          "sword_flag_byte": "fallback",
+          "sword_flag_int": "fallback",
+          "potion_plain": "fallback",
+          "potion_healing": "fallback",
+          "potion_no_contents": "fallback",
+          "stick": "fallback"
+        },
+        "A_again": {
+          "sword": "fallback",
+          "sword_sharp1": "fallback",
+          "sword_sharp3": "fallback",
+          "sword_sharp1_fire1": "fallback",
+          "sword_no_enchantments": "fallback",
+          "sword_unbreakable": "fallback",
+          "sword_worn": "fallback",
+          "sword_no_damage": "fallback",
+          "sword_name_red": "fallback",
+          "sword_name_rgb": "fallback",
+          "sword_name_string": "fallback",
+          "sword_lore_ab": "case:0",
+          "sword_lore_a": "fallback",
+          "sword_lore_b": "fallback",
+          "sword_flag_byte": "fallback",
+          "sword_flag_int": "fallback",
+          "potion_plain": "fallback",
+          "potion_healing": "fallback",
+          "potion_no_contents": "fallback",
+          "netherite_sword": "fallback",
+          "stick": "fallback"
+        },
+        "no_world": {
+          "sword": "fallback",
+          "sword_sharp1": "fallback",
+          "sword_sharp3": "fallback",
+          "sword_sharp1_fire1": "fallback",
+          "sword_no_enchantments": "fallback",
+          "sword_unbreakable": "fallback",
+          "sword_worn": "fallback",
+          "sword_no_damage": "fallback",
+          "sword_name_red": "fallback",
+          "sword_name_rgb": "fallback",
+          "sword_name_string": "fallback",
+          "sword_lore_ab": "case:0",
+          "sword_lore_a": "fallback",
+          "sword_lore_b": "fallback",
+          "sword_flag_byte": "fallback",
+          "sword_flag_int": "fallback",
+          "potion_plain": "fallback",
+          "potion_healing": "fallback",
+          "potion_no_contents": "fallback",
+          "netherite_sword": "fallback",
+          "stick": "fallback"
+        }
+      }
+    },
+    {
+      "name": "lore_two_values",
+      "fields": {
+        "component": "minecraft:lore",
+        "cases": [
+          {
+            "when": [
+              [
+                "a"
+              ],
+              [
+                "b"
+              ]
+            ],
+            "model": {
+              "type": "minecraft:empty"
+            }
+          }
+        ]
+      },
+      "fallback": true,
+      "load_at_start": "ok",
+      "load_after_tags": "ok",
+      "has_swapper": false,
+      "kept": {
+        "A": [
+          "case:0 kept",
+          "case:0 kept"
+        ],
+        "B": [
+          "case:0 kept",
+          "case:0 kept"
+        ]
+      },
+      "results": {
+        "A": {
+          "sword": "fallback",
+          "sword_sharp1": "fallback",
+          "sword_sharp3": "fallback",
+          "sword_sharp1_fire1": "fallback",
+          "sword_no_enchantments": "fallback",
+          "sword_unbreakable": "fallback",
+          "sword_worn": "fallback",
+          "sword_no_damage": "fallback",
+          "sword_name_red": "fallback",
+          "sword_name_rgb": "fallback",
+          "sword_name_string": "fallback",
+          "sword_lore_ab": "fallback",
+          "sword_lore_a": "case:0",
+          "sword_lore_b": "case:0",
+          "sword_flag_byte": "fallback",
+          "sword_flag_int": "fallback",
+          "potion_plain": "fallback",
+          "potion_healing": "fallback",
+          "potion_no_contents": "fallback",
+          "netherite_sword": "fallback",
+          "stick": "fallback"
+        },
+        "B": {
+          "sword": "fallback",
+          "sword_sharp1": "fallback",
+          "sword_sharp3": "fallback",
+          "sword_sharp1_fire1": "fallback",
+          "sword_custom1": "fallback",
+          "sword_custom1_sharp1": "fallback",
+          "sword_no_enchantments": "fallback",
+          "sword_unbreakable": "fallback",
+          "sword_worn": "fallback",
+          "sword_no_damage": "fallback",
+          "sword_name_red": "fallback",
+          "sword_name_rgb": "fallback",
+          "sword_name_string": "fallback",
+          "sword_lore_ab": "fallback",
+          "sword_lore_a": "case:0",
+          "sword_lore_b": "case:0",
+          "sword_flag_byte": "fallback",
+          "sword_flag_int": "fallback",
+          "potion_plain": "fallback",
+          "potion_healing": "fallback",
+          "potion_no_contents": "fallback",
+          "stick": "fallback"
+        },
+        "A_again": {
+          "sword": "fallback",
+          "sword_sharp1": "fallback",
+          "sword_sharp3": "fallback",
+          "sword_sharp1_fire1": "fallback",
+          "sword_no_enchantments": "fallback",
+          "sword_unbreakable": "fallback",
+          "sword_worn": "fallback",
+          "sword_no_damage": "fallback",
+          "sword_name_red": "fallback",
+          "sword_name_rgb": "fallback",
+          "sword_name_string": "fallback",
+          "sword_lore_ab": "fallback",
+          "sword_lore_a": "case:0",
+          "sword_lore_b": "case:0",
+          "sword_flag_byte": "fallback",
+          "sword_flag_int": "fallback",
+          "potion_plain": "fallback",
+          "potion_healing": "fallback",
+          "potion_no_contents": "fallback",
+          "netherite_sword": "fallback",
+          "stick": "fallback"
+        },
+        "no_world": {
+          "sword": "fallback",
+          "sword_sharp1": "fallback",
+          "sword_sharp3": "fallback",
+          "sword_sharp1_fire1": "fallback",
+          "sword_no_enchantments": "fallback",
+          "sword_unbreakable": "fallback",
+          "sword_worn": "fallback",
+          "sword_no_damage": "fallback",
+          "sword_name_red": "fallback",
+          "sword_name_rgb": "fallback",
+          "sword_name_string": "fallback",
+          "sword_lore_ab": "fallback",
+          "sword_lore_a": "case:0",
+          "sword_lore_b": "case:0",
+          "sword_flag_byte": "fallback",
+          "sword_flag_int": "fallback",
+          "potion_plain": "fallback",
+          "potion_healing": "fallback",
+          "potion_no_contents": "fallback",
+          "netherite_sword": "fallback",
+          "stick": "fallback"
+        }
+      }
+    },
+    {
+      "name": "error_level_zero",
+      "fields": {
+        "component": "minecraft:enchantments",
+        "cases": [
+          {
+            "when": {
+              "minecraft:sharpness": 0
+            },
+            "model": {
+              "type": "minecraft:empty"
+            }
+          }
+        ]
+      },
+      "fallback": true,
+      "load_at_start": "error",
+      "load_after_tags": "error"
+    },
+    {
+      "name": "error_value_string",
+      "fields": {
+        "component": "minecraft:enchantments",
+        "cases": [
+          {
+            "when": "x",
+            "model": {
+              "type": "minecraft:empty"
+            }
+          }
+        ]
+      },
+      "fallback": true,
+      "load_at_start": "error",
+      "load_after_tags": "error"
+    },
+    {
+      "name": "error_one_bad_case",
+      "fields": {
+        "component": "minecraft:enchantments",
+        "cases": [
+          {
+            "when": {
+              "minecraft:sharpness": 1
+            },
+            "model": {
+              "type": "minecraft:empty"
+            }
+          },
+          {
+            "when": {
+              "minecraft:sharpness": 0
+            },
+            "model": {
+              "type": "minecraft:empty"
+            }
+          }
+        ]
+      },
+      "fallback": true,
+      "load_at_start": "error",
+      "load_after_tags": "error"
+    },
+    {
+      "name": "error_unknown_component",
+      "fields": {
+        "component": "mcrs:unknown",
+        "cases": [
+          {
+            "when": {},
+            "model": {
+              "type": "minecraft:empty"
+            }
+          }
+        ]
+      },
+      "fallback": true,
+      "load_at_start": "error",
+      "load_after_tags": "error"
+    },
+    {
+      "name": "error_no_cases",
+      "fields": {
+        "component": "minecraft:enchantments",
+        "cases": []
+      },
+      "fallback": true,
+      "load_at_start": "error",
+      "load_after_tags": "error"
+    },
+    {
+      "name": "error_missing_component",
+      "fields": {
+        "cases": [
+          {
+            "when": {},
+            "model": {
+              "type": "minecraft:empty"
+            }
+          }
+        ]
+      },
+      "fallback": true,
+      "load_at_start": "error",
+      "load_after_tags": "error"
+    },
+    {
+      "name": "error_missing_cases",
+      "fields": {
+        "component": "minecraft:enchantments"
+      },
+      "fallback": true,
+      "load_at_start": "error",
+      "load_after_tags": "error"
+    },
+    {
+      "name": "error_case_without_model",
+      "fields": {
+        "component": "minecraft:enchantments",
+        "cases": [
+          {
+            "when": {}
+          }
+        ]
+      },
+      "fallback": true,
+      "load_at_start": "error",
+      "load_after_tags": "error"
+    },
+    {
+      "name": "error_case_without_when",
+      "fields": {
+        "component": "minecraft:enchantments",
+        "cases": [
+          {
+            "model": {
+              "type": "minecraft:empty"
+            }
+          }
+        ]
+      },
+      "fallback": true,
+      "load_at_start": "error",
+      "load_after_tags": "error"
+    },
+    {
+      "name": "error_empty_when",
+      "fields": {
+        "component": "minecraft:enchantments",
+        "cases": [
+          {
+            "when": [],
+            "model": {
+              "type": "minecraft:empty"
+            }
+          }
+        ]
+      },
+      "fallback": true,
+      "load_at_start": "error",
+      "load_after_tags": "error"
+    },
+    {
+      "name": "error_duplicate",
+      "fields": {
+        "component": "minecraft:enchantments",
+        "cases": [
+          {
+            "when": {
+              "minecraft:sharpness": 1
+            },
+            "model": {
+              "type": "minecraft:empty"
+            }
+          },
+          {
+            "when": {
+              "minecraft:sharpness": 1
+            },
+            "model": {
+              "type": "minecraft:empty"
+            }
+          }
+        ]
+      },
+      "fallback": true,
+      "load_at_start": "error",
+      "load_after_tags": "error"
+    },
+    {
+      "name": "error_duplicate_in_list",
+      "fields": {
+        "component": "minecraft:enchantments",
+        "cases": [
+          {
+            "when": [
+              {
+                "minecraft:sharpness": 1
+              },
+              {
+                "minecraft:sharpness": 1
+              }
+            ],
+            "model": {
+              "type": "minecraft:empty"
+            }
+          }
+        ]
+      },
+      "fallback": true,
+      "load_at_start": "error",
+      "load_after_tags": "error"
+    },
+    {
+      "name": "error_duplicate_unknown",
+      "fields": {
+        "component": "minecraft:enchantments",
+        "cases": [
+          {
+            "when": {
+              "mcrs:custom": 1
+            },
+            "model": {
+              "type": "minecraft:empty"
+            }
+          },
+          {
+            "when": {
+              "mcrs:custom": 1
+            },
+            "model": {
+              "type": "minecraft:empty"
+            }
+          }
+        ]
+      },
+      "fallback": true,
+      "load_at_start": "error",
+      "load_after_tags": "error"
+    },
+    {
+      "name": "error_unknown_potion",
+      "fields": {
+        "component": "minecraft:potion_contents",
+        "cases": [
+          {
+            "when": {
+              "potion": "mcrs:unknown"
+            },
+            "model": {
+              "type": "minecraft:empty"
+            }
+          }
+        ]
+      },
+      "fallback": true,
+      "load_at_start": "error",
+      "load_after_tags": "error"
+    },
+    {
+      "name": "error_transient minecraft:creative_slot_lock",
+      "fields": {
+        "component": "minecraft:creative_slot_lock",
+        "cases": [
+          {
+            "when": {},
+            "model": {
+              "type": "minecraft:empty"
+            }
+          }
+        ]
+      },
+      "fallback": true,
+      "load_at_start": "error",
+      "load_after_tags": "error"
+    },
+    {
+      "name": "error_transient minecraft:additional_trade_cost",
+      "fields": {
+        "component": "minecraft:additional_trade_cost",
+        "cases": [
+          {
+            "when": {},
+            "model": {
+              "type": "minecraft:empty"
+            }
+          }
+        ]
+      },
+      "fallback": true,
+      "load_at_start": "error",
+      "load_after_tags": "error"
+    },
+    {
+      "name": "error_transient minecraft:map_post_processing",
+      "fields": {
+        "component": "minecraft:map_post_processing",
+        "cases": [
+          {
+            "when": {},
+            "model": {
+              "type": "minecraft:empty"
+            }
+          }
+        ]
+      },
+      "fallback": true,
+      "load_at_start": "error",
+      "load_after_tags": "error"
+    }
+  ]
+}

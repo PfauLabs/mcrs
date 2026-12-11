@@ -6,26 +6,25 @@ use mcrs_minecraft_attack_cooldown::AttackCounter;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_damage::{Defence, Vitals};
+use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
 use mcrs_minecraft_engine_damage::{DamageSet, PendingHits};
-use mcrs_minecraft_engine_entity_motion::MotionState;
+use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, GameRules};
+use mcrs_minecraft_engine_entity::Transform;
+use mcrs_minecraft_engine_entity_motion_state::MotionState;
 use mcrs_minecraft_engine_host::BirthClockPlugin;
-use mcrs_minecraft_engine_player::PlayerSprinting;
-use mcrs_minecraft_engine_player::player_network_id;
-use mcrs_minecraft_engine_shared::{OutboundPlayerPacket, PacketPayload, PacketTarget};
-use mcrs_minecraft_engine_world::birth_clock::BirthClock;
-use mcrs_minecraft_engine_world::entity::physics::Transform;
-use mcrs_minecraft_engine_world::game_rules::GameRules;
-use mcrs_minecraft_engine_world::world::sub_app::AddDimensionPlugins;
+use mcrs_minecraft_engine_player_state::PlayerSprinting;
+use mcrs_minecraft_engine_player_state::player_network_id;
+use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_entity_attribute::{AttributeInstances, InstanceEdit};
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_network::Instant;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Bounded, Decode, Packet, VarInt};
-use mcrs_minecraft_protocol_game::clientbound::{
+use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundDamageEvent, ClientboundSetEntityMotion,
 };
-use mcrs_minecraft_protocol_game::serverbound::{
+use mcrs_minecraft_protocol_serverbound::serverbound::{
     PlayerCommandAction, ServerboundAttack, ServerboundChatCommand, ServerboundPlayerCommand,
     ServerboundPlayerLoaded,
 };

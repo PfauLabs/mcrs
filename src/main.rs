@@ -14,21 +14,23 @@ use bevy_ecs::system::{Res, ResMut};
 use bevy_log::{Level, LogPlugin, tracing_subscriber};
 use mcrs_minecraft_client_jar::{Directory, Progress, RELEASE, candidates, locate};
 use mcrs_minecraft_console::{ConsolePlugin, log_console_answers};
+use mcrs_minecraft_engine_access::{BANLIST_FILE, BanList, WHITELIST_FILE, Whitelist};
+use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
+use mcrs_minecraft_engine_login::ShutdownRequest;
+use mcrs_minecraft_engine_login::login::NetworkCompressionThreshold;
 use mcrs_minecraft_engine_server::{
-    DimensionWorldsPlugin, EmptyForwardingSecret, ForwardingSecret, NetworkCompressionThreshold,
-    ServerCorePlugin, ServerNetworkPlugin, ShutdownRequest,
+    DimensionWorldsPlugin, EmptyForwardingSecret, ForwardingSecret, ServerCorePlugin,
+    ServerNetworkPlugin,
 };
-use mcrs_minecraft_engine_shared::{
-    BANLIST_FILE, BanList, OPS_FILE, OpList, WHITELIST_FILE, Whitelist,
-};
-use mcrs_minecraft_engine_world::world::sub_app::AddDimensionPlugins;
+use mcrs_minecraft_engine_shared::{OPS_FILE, OpList};
 use mcrs_minecraft_lang::{EN_US, Language};
 use mcrs_minecraft_server::{MinecraftServerPlugins, VanillaMobBrainPlugin};
 use mcrs_minecraft_server_settings::ServerSettings;
+use mcrs_minecraft_vanilla_access::{AccessCommandsPlugin, AccessPlugin};
 use mcrs_minecraft_vanilla_light::LightingPlugin;
 use mcrs_minecraft_vanilla_worldgen::WorldGenPlugin;
 
-const LOG_FILTER: &str = "mcrs_minecraft_server=debug,mcrs_minecraft_engine=debug,mcrs_minecraft_engine_edge::column_views=trace,mcrs_minecraft_engine_world::entity::player::chunk_view=trace,mcrs_minecraft_network=debug";
+const LOG_FILTER: &str = "mcrs_minecraft_server=debug,mcrs_minecraft_engine=debug,mcrs_minecraft_engine_edge::column_views=trace,mcrs_minecraft_engine_session::chunk_view=trace,mcrs_minecraft_network=debug";
 
 fn main() -> AppExit {
     let runtime = match tokio::runtime::Runtime::new() {
@@ -122,6 +124,11 @@ fn serve() -> AppExit {
     }
     app.add_plugins((
         server,
+        AccessPlugin {
+            whitelist: Whitelist::read(Path::new(WHITELIST_FILE)),
+            banlist: BanList::read(Path::new(BANLIST_FILE)),
+        },
+        AccessCommandsPlugin,
         ConsolePlugin {
             language: english(),
         },
@@ -194,8 +201,6 @@ fn network(settings: &ServerSettings) -> Result<ServerNetworkPlugin, EmptyForwar
         accepts_transfers: settings.accept_transfers,
         hide_online_players: settings.hide_online_players,
         enable_status: settings.enable_status,
-        whitelist: Whitelist::read(Path::new(WHITELIST_FILE)),
-        banlist: BanList::read(Path::new(BANLIST_FILE)),
         forwarding,
         proxy_upstreams: settings.proxy_upstreams.clone(),
         ..defaults

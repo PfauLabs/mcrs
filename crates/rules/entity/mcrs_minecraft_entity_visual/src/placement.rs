@@ -1,7 +1,6 @@
 use glam::DVec3;
 use mcrs_minecraft_numeric as numeric;
-
-use crate::angle;
+use mcrs_minecraft_trig as trig;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Placement {
@@ -24,7 +23,7 @@ impl Placement {
     pub fn towards(&self, to: &Placement, t: f32) -> Placement {
         Placement {
             position: self.position.lerp(to.position, f64::from(t)),
-            yaw: angle::alerp(t, self.yaw, to.yaw),
+            yaw: trig::alerp(t, self.yaw, to.yaw),
             pitch: numeric::lerp(t, self.pitch, to.pitch),
         }
     }

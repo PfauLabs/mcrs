@@ -1,0 +1,186 @@
+use crate::call::{Call, to_call};
+use crate::command_tree_builder::CommandTreeBuilder;
+use crate::effect_queue::EffectPlugin;
+use crate::handlers::{HandlerKey, Handlers};
+use crate::registrar::{CommandRegistrar, Modifiers, Registration, RegistrationError};
+use crate::worlds::Worlds;
+use bevy_app::{App, Plugin};
+use bevy_ecs::prelude::*;
+use mcrs_command_graph::BuildError;
+use mcrs_minecraft_command_context::{CommandResult, CommandSet, ModifyResult};
+use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
+use std::marker::PhantomData;
+
+pub trait AppCommandsExt {
+    fn add_command<A, B, C, S, M>(
+        &mut self,
+        build: impl FnOnce(&mut CommandRegistrar<'_, A, B>) -> Result<C, BuildError>,
+        handler: S,
+    ) -> Result<&mut Self, RegistrationError>
+    where
+        A: CommandSet,
+        B: Copy + PartialEq + Send + Sync + 'static,
+        C: Copy + Send + Sync + 'static,
+        S: IntoSystem<In<Call<B, C>>, CommandResult, M> + Clone + Send + Sync + 'static,
+        M: 'static;
+
+    fn add_modifying_command<A, B, C, S, M, D, N>(
+        &mut self,
+        build: impl FnOnce(&mut CommandRegistrar<'_, A, B>) -> Result<C, BuildError>,
+        handler: S,
+        modify: D,
+    ) -> Result<&mut Self, RegistrationError>
+    where
+        A: CommandSet,
+        B: Copy + PartialEq + Send + Sync + 'static,
+        C: Copy + Send + Sync + 'static,
+        S: IntoSystem<In<Call<B, C>>, CommandResult, M> + Clone + Send + Sync + 'static,
+        M: 'static,
+        D: IntoSystem<In<Call<B, C>>, ModifyResult, N> + Clone + Send + Sync + 'static,
+        N: 'static;
+
+    fn add_command_effect<E: Send + Sync + 'static>(
+        &mut self,
+        apply: fn(&mut Worlds<'_>, E),
+    ) -> &mut Self;
+}
+
+fn register<A, B, C>(
+    app: &mut App,
+    modifiers: Modifiers,
+    build: impl FnOnce(&mut CommandRegistrar<'_, A, B>) -> Result<C, BuildError>,
+) -> Result<Option<Registration<B, C>>, RegistrationError>
+where
+    A: CommandSet,
+    B: Copy + PartialEq,
+{
+    app.world_mut()
+        .get_resource_mut::<CommandTreeBuilder<A>>()
+        .ok_or(RegistrationError::NoTree)?
+        .register(modifiers, build)
+}
+
+impl AppCommandsExt for App {
+    fn add_command<A, B, C, S, M>(
+        &mut self,
+        build: impl FnOnce(&mut CommandRegistrar<'_, A, B>) -> Result<C, BuildError>,
+        handler: S,
+    ) -> Result<&mut Self, RegistrationError>
+    where
+        A: CommandSet,
+        B: Copy + PartialEq + Send + Sync + 'static,
+        C: Copy + Send + Sync + 'static,
+        S: IntoSystem<In<Call<B, C>>, CommandResult, M> + Clone + Send + Sync + 'static,
+        M: 'static,
+    {
+        let Some(Registration {
+            handles, key, runs, ..
+        }) = register(self, Modifiers::Unhandled, build)?
+        else {
+            return Ok(self);
+        };
+        Ok(self.add_dimension_plugin(HandlerPlugin {
+            handles,
+            key,
+            branches: runs,
+            system: handler,
+            marker: PhantomData::<fn() -> (M, CommandResult)>,
+        }))
+    }
+
+    fn add_modifying_command<A, B, C, S, M, D, N>(
+        &mut self,
+        build: impl FnOnce(&mut CommandRegistrar<'_, A, B>) -> Result<C, BuildError>,
+        handler: S,
+        modify: D,
+    ) -> Result<&mut Self, RegistrationError>
+    where
+        A: CommandSet,
+        B: Copy + PartialEq + Send + Sync + 'static,
+        C: Copy + Send + Sync + 'static,
+        S: IntoSystem<In<Call<B, C>>, CommandResult, M> + Clone + Send + Sync + 'static,
+        M: 'static,
+        D: IntoSystem<In<Call<B, C>>, ModifyResult, N> + Clone + Send + Sync + 'static,
+        N: 'static,
+    {
+        let Some(Registration {
+            handles,
+            key,
+            runs,
+            modifies,
+        }) = register(self, Modifiers::Handled, build)?
+        else {
+            return Ok(self);
+        };
+        self.add_dimension_plugin(HandlerPlugin {
+            handles,
+            key,
+            branches: runs,
+            system: handler,
+            marker: PhantomData::<fn() -> (M, CommandResult)>,
+        });
+        Ok(self.add_dimension_plugin(HandlerPlugin {
+            handles,
+            key,
+            branches: modifies,
+            system: modify,
+            marker: PhantomData::<fn() -> (N, ModifyResult)>,
+        }))
+    }
+
+    fn add_command_effect<E: Send + Sync + 'static>(
+        &mut self,
+        apply: fn(&mut Worlds<'_>, E),
+    ) -> &mut Self {
+        self.add_dimension_plugin(EffectPlugin { apply })
+    }
+}
+
+struct HandlerPlugin<B, C, S, M> {
+    handles: C,
+    key: HandlerKey,
+    branches: Vec<Option<B>>,
+    system: S,
+    marker: PhantomData<fn() -> M>,
+}
+
+impl<B: Clone, C: Clone, S: Clone, M> Clone for HandlerPlugin<B, C, S, M> {
+    fn clone(&self) -> Self {
+        Self {
+            handles: self.handles.clone(),
+            key: self.key,
+            branches: self.branches.clone(),
+            system: self.system.clone(),
+            marker: PhantomData,
+        }
+    }
+}
+
+impl<B, C, S, M, O> Plugin for HandlerPlugin<B, C, S, (M, O)>
+where
+    B: Copy + PartialEq + Send + Sync + 'static,
+    C: Copy + Send + Sync + 'static,
+    S: IntoSystem<In<Call<B, C>>, O, M> + Clone + Send + Sync + 'static,
+    M: 'static,
+    O: Send + Sync + 'static,
+{
+    fn build(&self, app: &mut App) {
+        let ids: Vec<_> = self
+            .branches
+            .iter()
+            .map(|branch| {
+                branch.map(|branch| {
+                    app.world_mut()
+                        .register_system(to_call(branch, self.handles).pipe(self.system.clone()))
+                })
+            })
+            .collect();
+        app.world_mut()
+            .get_resource_or_init::<Handlers<O>>()
+            .insert(self.key, ids);
+    }
+
+    fn is_unique(&self) -> bool {
+        false
+    }
+}

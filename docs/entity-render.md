@@ -95,7 +95,7 @@ Limits per model: 128 bones, a depth of 16 and 2048 cuboids (EGEO-LIM-001). The 
 model over a limit with a diagnostic.
 
 The entity textures go into `texture_2d_array` layers. The model crate already pads entity
-textures to square layers (`crates/render/world/mcrs_minecraft_model/src/atlas.rs`). The layer count of one
+textures to square layers (`crates/render/model/mcrs_minecraft_resource_set/src/atlas.rs`). The layer count of one
 array comes from the adapter: `min(2048, max_texture_array_layers)`. WebGL2 guarantees only 256.
 Thus the constant `ARRAY_LAYERS = 2048` of `atlas.rs` becomes a value that the renderer gives
 at startup, and the entity textures split across several arrays when one array is full. A

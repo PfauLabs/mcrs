@@ -1,6 +1,8 @@
+use crate::GroundEvaluator;
 use crate::targets;
-use crate::{GroundEvaluator, Path, PathStatus, SearchLimits};
 use mcrs_minecraft_collision_world::CollisionWorld;
+use mcrs_minecraft_path::Path;
+use mcrs_minecraft_path::PathStatus;
 use mcrs_voxel::BlockPos;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -98,7 +100,7 @@ impl<'e, 'a, 'w, W: CollisionWorld> PathSearch<'e, 'a, 'w, W> {
         self.evaluator.neighbours(id, &mut neighbours);
         for neighbour in neighbours.into_iter().flatten() {
             let scratch = &mut self.evaluator.scratch;
-            let Some(node) = scratch.nodes.get_mut(neighbour.0) else {
+            let Some(node) = scratch.nodes.get_mut(neighbour.index()) else {
                 continue;
             };
             let distance = targets::distance(at, node.position);
@@ -158,4 +160,10 @@ pub fn find_path<'p, W: CollisionWorld>(
     let mut search = PathSearch::new(evaluator, targets, reach, limits)?;
     search.advance(usize::MAX);
     search.write_path(path)
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct SearchLimits {
+    pub length: f32,
+    pub budget: usize,
 }

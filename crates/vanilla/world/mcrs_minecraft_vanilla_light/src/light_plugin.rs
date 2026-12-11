@@ -7,7 +7,7 @@ use mcrs_engine_link::{Link, Placement};
 use rustc_hash::FxHashMap;
 
 use mcrs_minecraft_chunk::{BlockLight, SkyLight};
-use mcrs_minecraft_engine_world::world::light_gate::{ColumnLightSettled, SectionRelit};
+use mcrs_minecraft_engine_column_lifecycle::{ColumnLightSettled, SectionRelit};
 use mcrs_minecraft_light_engine::block::LightRegistry;
 use mcrs_minecraft_light_engine::epoch::PublishedLight;
 use mcrs_minecraft_light_engine::level::LightBounds;

@@ -13,7 +13,7 @@ use mcrs_minecraft_gui_screen::Backdrop;
 use mcrs_minecraft_gui_screen::BackdropInset;
 use mcrs_minecraft_gui_screen::TopScreen;
 use mcrs_minecraft_gui_screen::WorldShown;
-use mcrs_minecraft_render::{PanoramaDraw, PanoramaView};
+use mcrs_minecraft_render_panorama::{PanoramaDraw, PanoramaView};
 
 const BACKGROUND_TILE: i32 = 32;
 

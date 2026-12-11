@@ -2,11 +2,12 @@ use bevy_ecs::entity::Entity;
 use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_entity_tick::EntityState;
 use mcrs_minecraft_motion_state::CORPSE_REMOVAL_TICKS;
-use mcrs_minecraft_protocol_game::{Hand, SwingAnimationKind};
+use mcrs_minecraft_protocol_field::Hand;
+use mcrs_minecraft_protocol_field::SwingAnimationKind;
 use mcrs_minecraft_swing::SwingModifiers;
 
-use crate::mob_changes::{MobChanges, Swung};
-use crate::mob_swing::MobSwing;
+use mcrs_minecraft_engine_mob::MobChanges;
+use mcrs_minecraft_engine_mob::MobSwing;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
@@ -65,12 +66,7 @@ pub fn swing_mob(
     {
         return false;
     }
-    changes.swings.push(Swung {
-        entity,
-        hand: spec.hand,
-        animation: spec.animation,
-        duration: base_duration,
-    });
+    changes.push_swing(entity, spec.hand, spec.animation, base_duration);
     true
 }
 
@@ -203,21 +199,16 @@ mod tests {
             ),
             "CMD-SWG-006: D=7 unlocks at T+4"
         );
+        let swings: Vec<_> = changes
+            .swings()
+            .iter()
+            .map(|swung| (swung.entity, swung.hand, swung.animation, swung.duration))
+            .collect();
         assert_eq!(
-            changes.swings(),
+            swings,
             [
-                Swung {
-                    entity,
-                    hand: Hand::Off,
-                    animation: SwingAnimationKind::Stab,
-                    duration: 10,
-                },
-                Swung {
-                    entity,
-                    hand: Hand::Main,
-                    animation: SwingAnimationKind::Whack,
-                    duration: 6,
-                },
+                (entity, Hand::Off, SwingAnimationKind::Stab, 10),
+                (entity, Hand::Main, SwingAnimationKind::Whack, 6),
             ],
             "wire duration stays unscaled"
         );

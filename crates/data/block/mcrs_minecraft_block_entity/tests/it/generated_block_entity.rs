@@ -1,11 +1,9 @@
 use std::collections::BTreeMap;
 
-use mcrs_minecraft_codec::Bounded;
-use mcrs_minecraft_item::{ComponentPatch, ItemStackValue, ItemStackWithSlot};
+use mcrs_minecraft_nbt::Nbt;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_nbt::{from_tag, to_nbt_compound};
-use mcrs_minecraft_resource::{ResourceKeyBuf, rl};
+use mcrs_minecraft_nbt_serde::{from_tag, to_nbt_compound};
 use mcrs_voxel::BlockPos;
 
 use mcrs_minecraft_block_entity::{
@@ -29,17 +27,18 @@ fn container(loot: Option<&str>) -> ContainerData {
         z: 3,
         loot_table: loot.map(str::to_owned),
         loot_table_seed: 0,
-        items: vec![ItemStackWithSlot {
-            slot: 4,
-            stack: ItemStackValue {
-                item: ResourceKeyBuf::from_location(rl!("minecraft:bread").to_buf()),
-                count: Bounded(2),
-                components: ComponentPatch::EMPTY,
-            },
-        }],
+        items: vec![bread()],
         custom_name: Some(Text::Plain("box".to_owned())),
         components: None,
     }
+}
+
+fn bread() -> NbtCompound {
+    let mut item = NbtCompound::new();
+    item.put_byte("Slot", 4);
+    item.put_string("id", "minecraft:bread".to_owned());
+    item.put_int("count", 2);
+    item
 }
 
 fn furnace() -> FurnaceData {
@@ -639,4 +638,32 @@ fn fresh_listener() -> NbtCompound {
     listener.put_component("selector", selector);
     listener.put_int("event_delay", 0);
     listener
+}
+
+#[test]
+fn a_saved_item_list_is_kept_as_written() {
+    let mut item = NbtCompound::new();
+    item.put_byte("Slot", 7);
+    item.put_string("id", "minecraft:bread".to_owned());
+    item.put_int("count", 100);
+    item.put_string("unknown", "kept".to_owned());
+    let items = NbtTag::List(vec![NbtTag::Compound(item)]);
+    let mut chest = NbtCompound::new();
+    chest.put_string("id", "minecraft:chest".to_owned());
+    for (axis, value) in [("x", 1), ("y", -2), ("z", 3)] {
+        chest.put_int(axis, value);
+    }
+    chest.put("Items", items.clone());
+    let read = GeneratedBlockEntity::from_compound(&chest).unwrap();
+    let written = to_nbt_compound(&read).unwrap();
+    let only_items = |tag: Option<&NbtTag>| {
+        let mut compound = NbtCompound::new();
+        compound.put("Items", tag.unwrap().clone());
+        Nbt::new(String::new(), compound).write_unnamed().unwrap()
+    };
+    assert_eq!(
+        only_items(written.get("Items")),
+        only_items(Some(&items)),
+        "the reader keeps the slot first, the unknown key and the count 100"
+    );
 }

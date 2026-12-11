@@ -8,7 +8,7 @@ use std::{fmt, ops};
 use mcrs_minecraft_codec::{ArgbInt, NonEmpty};
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_nbt::{from_tag, optional_flag};
+use mcrs_minecraft_nbt_serde::{from_tag, optional_flag};
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_resource_id::{Namer, Resolve, ResolveError, Resolver};
 use mcrs_minecraft_wire::{Decode, Encode, Result, wire_as_named};
@@ -422,12 +422,12 @@ impl<I: TextTypes, T: PartialEq> TextNode<I, T> {
 
 impl<I: TextSerde> Encode for Text<I> {
     fn encode(&self, w: impl Write) -> Result<()> {
-        mcrs_minecraft_nbt::encode_wire(self, w)
+        mcrs_minecraft_nbt_serde::encode_wire(self, w)
     }
 }
 
 impl<I: TextSerde> Decode<'_> for Text<I> {
     fn decode(r: &mut &[u8]) -> Result<Self> {
-        mcrs_minecraft_nbt::decode_wire(r)
+        mcrs_minecraft_nbt_serde::decode_wire(r)
     }
 }

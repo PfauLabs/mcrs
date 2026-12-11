@@ -3,7 +3,7 @@ use core::fmt;
 use bevy_input::mouse::MouseButton;
 use bevy_math::DVec2;
 use bevy_math::DVec3;
-use mcrs_minecraft_client_world::movement_input::MovementInput;
+use mcrs_minecraft_client_player::MovementInput;
 use mcrs_voxel::BlockPos;
 
 use crate::chord::Chord;

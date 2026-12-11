@@ -1,0 +1,72 @@
+[package]
+name = "mcrs_minecraft_vanilla_worldgen_noise"
+description = "The noise chunk generator wired into the dimension worlds: the plans of each dimension, the column scheduler, the structure index and the locate command"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+bevy_app.workspace = true
+bevy_ecs.workspace = true
+bevy_math.workspace = true
+bevy_state.workspace = true
+bevy_tasks.workspace = true
+mcrs_command_graph.workspace = true
+mcrs_engine_cell.workspace = true
+mcrs_engine_link.workspace = true
+mcrs_minecraft_anvil.workspace = true
+mcrs_minecraft_assets.workspace = true
+mcrs_minecraft_block = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_chunk.workspace = true
+mcrs_minecraft_command.workspace = true
+mcrs_minecraft_command_argument.workspace = true
+mcrs_minecraft_command_context.workspace = true
+mcrs_minecraft_command_effects.workspace = true
+mcrs_minecraft_engine_cells.workspace = true
+mcrs_minecraft_engine_column_lifecycle.workspace = true
+mcrs_minecraft_engine_columns.workspace = true
+mcrs_minecraft_engine_dimension.workspace = true
+mcrs_minecraft_engine_dimensions.workspace = true
+mcrs_minecraft_engine_generation.workspace = true
+mcrs_minecraft_engine_section.workspace = true
+mcrs_minecraft_engine_session.workspace = true
+mcrs_minecraft_engine_world.workspace = true
+mcrs_minecraft_keys.workspace = true
+mcrs_minecraft_nbt.workspace = true
+mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_resource.workspace = true
+mcrs_minecraft_scheduled_tick.workspace = true
+mcrs_minecraft_text.workspace = true
+mcrs_minecraft_vanilla_command_set.workspace = true
+mcrs_minecraft_world_preset.workspace = true
+mcrs_minecraft_worldgen_aquifer.workspace = true
+mcrs_minecraft_worldgen_density.workspace = true
+mcrs_minecraft_worldgen_density_router.workspace = true
+mcrs_minecraft_worldgen_feature.workspace = true
+mcrs_minecraft_worldgen_key.workspace = true
+mcrs_minecraft_worldgen_seed_map = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_worldgen_staging = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_worldgen_structure.workspace = true
+mcrs_minecraft_worldgen_terrain.workspace = true
+mcrs_voxel.workspace = true
+rustc-hash.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+mcrs_minecraft_biome.workspace = true
+mcrs_minecraft_block_entity.workspace = true
+mcrs_minecraft_registry_fixtures.workspace = true
+mcrs_minecraft_worldgen_corpus_fixtures.workspace = true
+mcrs_minecraft_worldgen_generator = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_worldgen_generator_fixtures.workspace = true
+serde_json.workspace = true
+
+[features]
+default = ["jit"]
+jit = ["mcrs_minecraft_worldgen_terrain/jit"]
+telemetry-tracy = ["mcrs_minecraft_worldgen_terrain/telemetry-tracy"]

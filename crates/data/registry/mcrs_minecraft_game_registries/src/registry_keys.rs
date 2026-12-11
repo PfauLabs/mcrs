@@ -44,14 +44,6 @@ impl Registered for crate::test_instance_type_keys::TestInstanceType {
     const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:test_instance_type"));
 }
 
-pub enum WorldPreset {}
-
-pub const WORLD_PRESET: RegistryKey<crate::registry_keys::WorldPreset> =
-    <crate::registry_keys::WorldPreset as Registered>::REGISTRY;
-impl Registered for crate::registry_keys::WorldPreset {
-    const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:worldgen/world_preset"));
-}
-
 pub const STATIC_REGISTRIES: &[(ResourceLocation<'static>, &[ResourceLocation<'static>])] = &[
     (
         TEST_ENVIRONMENT_DEFINITION_TYPE.location(),

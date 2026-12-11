@@ -1,12 +1,13 @@
 use bevy_ecs::prelude::{Query, With};
-use mcrs_minecraft_engine_world::owned_columns::{self, OwnedColumns};
-use mcrs_minecraft_engine_world::world::lifecycle::simulation::BlockTicking;
-use mcrs_minecraft_engine_world::world::storage::view::DimensionViewMut;
-use mcrs_minecraft_simulation::{SectionProperties, SimulatedSections, TickingSectionMut};
+use mcrs_minecraft_engine_column_lifecycle as column_lifecycle;
+use mcrs_minecraft_engine_column_lifecycle::{BlockTicking, OwnedColumns};
+use mcrs_minecraft_engine_section::DimensionViewMut;
+use mcrs_minecraft_random_tick::TickingSectionMut;
+use mcrs_minecraft_simulation::{SectionProperties, SimulatedSections};
 use mcrs_minecraft_volume::{
-    Access, BlockVolume, BlockVolumeMut, ColumnLayout, Denied, PalettedSection, PalettedSectionMut,
-    Unavailable, Volume,
+    Access, BlockVolume, BlockVolumeMut, ColumnLayout, Denied, Unavailable, Volume,
 };
+use mcrs_minecraft_volume_paletted::{PalettedSection, PalettedSectionMut};
 use mcrs_voxel::{BoundingBox, ColumnPos, SectionPos};
 
 pub struct CellVolume<'v, 'a> {
@@ -19,7 +20,7 @@ pub(crate) type TickingSections<'w, 's> = Query<'w, 's, (), With<BlockTicking>>;
 
 impl CellVolume<'_, '_> {
     fn owns(&self, section: SectionPos) -> bool {
-        owned_columns::owns(self.owned, ColumnPos::from(section))
+        column_lifecycle::owns(self.owned, ColumnPos::from(section))
     }
 }
 

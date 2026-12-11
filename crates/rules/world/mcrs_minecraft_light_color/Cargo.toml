@@ -35,7 +35,7 @@ bevy = ["dep:bevy_ecs"]
 
 [dev-dependencies]
 mcrs_minecraft_volume.workspace = true
-mcrs_minecraft_game_registries = { workspace = true, features = ["test-support"] }
+mcrs_minecraft_registry_fixtures.workspace = true
 glam = { workspace = true, features = ["std"] }
 mcrs_minecraft_voxel_shape.workspace = true
 proptest = "1.11.0"

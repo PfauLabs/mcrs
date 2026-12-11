@@ -1,16 +1,17 @@
 use bevy_app::App;
+use bevy_ecs::query::With;
 use bevy_state::state::State;
 use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
-use mcrs_minecraft_engine_host::DimCells;
+use mcrs_minecraft_engine_cells::DimCells;
+use mcrs_minecraft_engine_dimension::DimensionList;
+use mcrs_minecraft_engine_dimensions::DimensionGenerators;
 use mcrs_minecraft_engine_server::drain_dim_spawn_queue;
-use mcrs_minecraft_engine_shared::DimensionGenerators;
-use mcrs_minecraft_engine_world::world::dimension_list::DimensionList;
-use mcrs_minecraft_game_registries::chunk_generator::ChunkGenerator;
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_server::MinecraftServerPlugins;
-use mcrs_minecraft_vanilla_worldgen::DimensionPlans;
-use mcrs_minecraft_worldgen_generator::stages::FillContext;
+use mcrs_minecraft_vanilla_worldgen_noise::{DimensionPlans, WorldGeneration};
+use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
+use mcrs_minecraft_worldgen_generator::stages::FeatureDecoration;
 use std::time::Duration;
 
 #[test]
@@ -31,7 +32,10 @@ fn every_noise_dimension_reaches_its_sub_app_with_a_router() {
     }
     assert!(reached_playing, "the server never reached Playing");
 
-    let plans = &app.world().resource::<DimensionPlans>().0;
+    let plans = &app
+        .world()
+        .resource::<DimensionPlans<FeatureDecoration>>()
+        .0;
     for dimension in [
         "minecraft:overworld",
         "minecraft:the_nether",
@@ -39,14 +43,14 @@ fn every_noise_dimension_reaches_its_sub_app_with_a_router() {
     ] {
         let id = ResourceLocationBuf::read(dimension).unwrap();
         assert!(
-            plans.get(&id).is_some_and(|plan| plan.router().is_some()),
+            plans.contains_key(&id),
             "no router compiled for {dimension}; have {:?}",
             plans.keys().collect::<Vec<_>>()
         );
     }
     let block_of = |name: &str| {
         let id = ResourceLocationBuf::read(name).unwrap();
-        let router = plans[&id].router().unwrap();
+        let router = plans[&id].terrain.router();
         (router.default_block_state, router.default_fluid_state)
     };
     assert_ne!(
@@ -68,54 +72,46 @@ fn every_noise_dimension_reaches_its_sub_app_with_a_router() {
             _ => None,
         })
         .collect();
-    let expected = plans
-        .values()
-        .filter(|plan| plan.router().is_some())
-        .count();
+    let expected = plans.len();
     drain_dim_spawn_queue(&mut app);
 
-    let mut sub_apps: Vec<_> = app
+    assert!(
+        app.world().resource::<DimCells>().labels().next().is_some(),
+        "the preset spawned no dimension"
+    );
+    let generated: Vec<ResourceLocationBuf> = app
         .world_mut()
-        .resource_mut::<DimCells>()
-        .into_inner()
-        .sub_apps_mut()
+        .query_filtered::<&ResourceKeyBuf<Dimension>, With<WorldGeneration<FeatureDecoration>>>()
+        .iter(app.world())
+        .map(|key| key.location().clone())
         .collect();
-    assert!(!sub_apps.is_empty(), "the preset spawned no dimension");
-    let with_router = sub_apps
-        .iter()
-        .filter(|sub_app| sub_app.world().get_resource::<FillContext>().is_some())
-        .count();
     assert_eq!(
-        with_router,
+        generated.len(),
         expected,
-        "{with_router} of {} sub-apps got a router",
-        sub_apps.len()
+        "{} of {expected} noise dimensions got a generation link",
+        generated.len()
     );
 
-    let mut checked = 0;
-    for sub_app in &mut sub_apps {
-        let world = sub_app.world_mut();
-        let dimension = world
-            .query::<&ResourceKeyBuf<Dimension>>()
-            .single(world)
-            .expect("a sub-app holds one dimension")
-            .location()
-            .clone();
-        let Some(context) = world.get_resource::<FillContext>() else {
-            continue;
-        };
+    let plans = &app
+        .world()
+        .resource::<DimensionPlans<FeatureDecoration>>()
+        .0;
+    for dimension in &generated {
+        let context = plans
+            .get(dimension)
+            .unwrap_or_else(|| panic!("{dimension} generates with no plan"))
+            .terrain
+            .context(0, 16);
         let held = context
             .biome
             .as_ref()
-            .unwrap_or_else(|| panic!("{dimension} reached its sub-app with no biome source"));
-        let Some((_, expected_source)) = sources.iter().find(|(key, _)| *key == dimension) else {
+            .unwrap_or_else(|| panic!("{dimension} reached its generation with no biome source"));
+        let Some((_, expected_source)) = sources.iter().find(|(key, _)| key == dimension) else {
             panic!("{dimension} has no noise generator in the list");
         };
         assert!(
             **held == *expected_source,
             "{dimension} was given another dimension's biome source"
         );
-        checked += 1;
     }
-    assert_eq!(checked, expected, "a dimension went unchecked");
 }

@@ -1,6 +1,6 @@
 use bevy_app::App;
-use mcrs_minecraft_game_registries::registry_load::{declared_registries, loaded_names, sent_by};
 use mcrs_minecraft_registries::CurrentRegistries;
+use mcrs_minecraft_registry_fixtures::{declared_registries, loaded_names, sent_by};
 
 pub fn the_running_app_numbers_world_registries_as_the_loader_does(app: &App) {
     let set = app.world().resource::<CurrentRegistries>();

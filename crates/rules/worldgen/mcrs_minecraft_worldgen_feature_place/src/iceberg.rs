@@ -1,4 +1,3 @@
-use crate::holds;
 use glam::IVec3;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_random::Random;
@@ -201,7 +200,9 @@ fn carve<W: WorldGenVolume>(
             }
             let pos = BlockPos::new(origin.x + xo, origin.y + y_off, origin.z + zo);
             let state = volume.get(pos);
-            if !holds(&cfg.iceberg_mask, state) && !holds(&cfg.snow_block_mask, state) {
+            if !cfg.iceberg_mask.contains(state.0 as usize)
+                && !cfg.snow_block_mask.contains(state.0 as usize)
+            {
                 continue;
             }
             if under_water {
@@ -209,7 +210,7 @@ fn carve<W: WorldGenVolume>(
             } else {
                 volume.set(pos, volume.world().air);
                 let above = volume.get(pos + IVec3::Y);
-                if holds(&cfg.snow_layer_mask, above) {
+                if cfg.snow_layer_mask.contains(above.0 as usize) {
                     volume.set(pos + IVec3::Y, volume.world().air);
                 }
             }
@@ -313,12 +314,12 @@ fn smooth<W: WorldGenVolume>(cfg: &CompiledIceberg, volume: &mut W, berg: &Icebe
             for y_off in 0..=height {
                 let pos = BlockPos::new(origin.x + x, origin.y + y_off, origin.z + z);
                 let state = volume.get(pos);
-                let iceberg = holds(&cfg.iceberg_mask, state);
-                if !iceberg && !holds(&cfg.snow_layer_mask, state) {
+                let iceberg = cfg.iceberg_mask.contains(state.0 as usize);
+                if !iceberg && !cfg.snow_layer_mask.contains(state.0 as usize) {
                     continue;
                 }
                 let below = volume.get(pos - IVec3::Y);
-                if holds(&volume.world().air_states, below) {
+                if volume.world().air_states.contains(below.0 as usize) {
                     volume.set(pos, volume.world().air);
                     volume.set(pos + IVec3::Y, volume.world().air);
                 } else if iceberg {
@@ -330,7 +331,7 @@ fn smooth<W: WorldGenVolume>(cfg: &CompiledIceberg, volume: &mut W, berg: &Icebe
                     ];
                     let exposed = sides
                         .iter()
-                        .filter(|&&side| !holds(&cfg.iceberg_mask, side))
+                        .filter(|&&side| !cfg.iceberg_mask.contains(side.0 as usize))
                         .count();
                     if exposed >= 3 {
                         volume.set(pos, volume.world().air);
@@ -394,7 +395,7 @@ mod tests {
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
 
     use super::*;
-    use crate::tree::provider::fake::FakeVolume;
+    use mcrs_minecraft_worldgen_fixtures::FakeVolume;
 
     const PACKED_ICE: VoxelId = VoxelId(1);
     const BLUE_ICE: VoxelId = VoxelId(2);

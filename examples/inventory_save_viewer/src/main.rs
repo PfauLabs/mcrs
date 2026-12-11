@@ -7,12 +7,12 @@ use std::path::Path;
 
 use anyhow::Context;
 use mcrs_minecraft_inventory_file::read;
-use mcrs_minecraft_item_stack::NameLookup;
-use mcrs_minecraft_item_stack::NameTable;
+use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_table::DefinitionFile;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_item_table::bake;
-use mcrs_minecraft_nbt::nbt_compress::read_gzip_compound_tag;
+use mcrs_minecraft_nbt_serde::nbt_compress::read_gzip_compound_tag;
 use serde::Deserialize;
 use serde::Serialize;
 

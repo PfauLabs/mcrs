@@ -1,23 +1,24 @@
 use mcrs_command::Limits;
 use mcrs_minecraft_command_tree::CommandNodeKind;
-use mcrs_minecraft_engine_shared::{GameTime, PacketPayload, PacketTarget};
-use mcrs_minecraft_engine_world::session::PlayerSession;
+use mcrs_minecraft_engine_bus::{GameTime, PacketPayload, PacketTarget};
+use mcrs_minecraft_engine_session::PlayerSession;
+use mcrs_minecraft_item::Text;
 use mcrs_minecraft_protocol::{Bounded, VarInt};
-use mcrs_minecraft_protocol_game::serverbound::ServerboundChatCommand;
-use mcrs_minecraft_protocol_game::text::Text;
+use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
+use mcrs_minecraft_registries::Named;
 
 use mcrs_minecraft_command_tree::{CommandNode, NumberRange, ParserProperties};
 use mcrs_minecraft_environment::{ClockTime, WorldClock, WorldClocks};
 use mcrs_minecraft_environment_key::registry_keys::WorldClock as WorldClockKey;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::VarLong;
-use mcrs_minecraft_protocol_game::clientbound::{
+use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundCommands, ClientboundSetTime, ClockUpdate,
 };
-use mcrs_minecraft_protocol_game::text::{TextContent, TranslateArg};
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource_id::Id;
+use mcrs_minecraft_text::{TextContent, TranslateArg};
 
 use crate::host_app::{self, PlayServer};
 use crate::support::chats;
@@ -93,7 +94,7 @@ fn without_game_time(mut set_times: Vec<ClientboundSetTime>) -> Vec<ClientboundS
     set_times
 }
 
-fn time_set_cases() -> Vec<(&'static str, Text, i64, bool)> {
+fn time_set_cases() -> Vec<(&'static str, Text<Named>, i64, bool)> {
     let ow = || name(OVERWORLD_CLOCK);
     vec![
         (
@@ -171,7 +172,7 @@ fn time_set_cases() -> Vec<(&'static str, Text, i64, bool)> {
     ]
 }
 
-fn time_query_and_add_cases() -> Vec<(&'static str, Text, i64, bool)> {
+fn time_query_and_add_cases() -> Vec<(&'static str, Text<Named>, i64, bool)> {
     let ow = || name(OVERWORLD_CLOCK);
     vec![
         (
@@ -216,7 +217,7 @@ fn time_query_and_add_cases() -> Vec<(&'static str, Text, i64, bool)> {
     ]
 }
 
-fn time_pause_and_rate_cases() -> Vec<(&'static str, Text, i64, bool)> {
+fn time_pause_and_rate_cases() -> Vec<(&'static str, Text<Named>, i64, bool)> {
     let ow = || name(OVERWORLD_CLOCK);
     vec![
         (
@@ -261,7 +262,7 @@ fn time_pause_and_rate_cases() -> Vec<(&'static str, Text, i64, bool)> {
     ]
 }
 
-fn time_target_and_limit_cases() -> Vec<(&'static str, Text, i64, bool)> {
+fn time_target_and_limit_cases() -> Vec<(&'static str, Text<Named>, i64, bool)> {
     let ow = || name(OVERWORLD_CLOCK);
     vec![
         (
@@ -495,7 +496,7 @@ fn the_time_tree_and_its_server_suggestions_follow_the_clock() {
 }
 
 fn seen_by(
-    packets: &[mcrs_minecraft_engine_shared::OutboundPlayerPacket],
+    packets: &[mcrs_minecraft_engine_bus::OutboundPlayerPacket],
     session: PlayerSession,
 ) -> Vec<PacketPayload> {
     packets

@@ -1,0 +1,19 @@
+[package]
+name = "mcrs_minecraft_engine_entity"
+description = "The components that the server and the client both hold for an entity: transform, rotation, velocity, the player marker and the dimension change request"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+bevy_derive.workspace = true
+bevy_ecs.workspace = true
+bevy_math.workspace = true
+mcrs_minecraft_core.workspace = true
+mcrs_minecraft_dimension_key.workspace = true
+mcrs_minecraft_resource.workspace = true

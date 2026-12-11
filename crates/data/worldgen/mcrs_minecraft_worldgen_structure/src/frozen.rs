@@ -1,6 +1,7 @@
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
 use mcrs_minecraft_worldgen_feature::placement::DecorationStep;
 use std::collections::BTreeMap;
+use std::ops::Range;
 use std::sync::Arc;
 
 use super::{
@@ -169,12 +170,24 @@ impl FrozenStructures {
     }
 }
 
+#[derive(Clone)]
 pub struct DimensionStructureTables {
     pub frozen: Arc<FrozenStructures>,
     pub live: Vec<(SetId, Vec<StructureId>)>,
 }
 
 impl DimensionStructureTables {
+    #[must_use]
+    pub fn places_in(&self, steps: &Range<usize>) -> bool {
+        self.live.iter().any(|(_, structures)| {
+            structures.iter().any(|id| {
+                self.frozen
+                    .structure(*id)
+                    .is_some_and(|structure| steps.contains(&(structure.step as usize)))
+            })
+        })
+    }
+
     pub fn adapted(&self) -> impl Iterator<Item = &FrozenStructure> {
         self.live
             .iter()

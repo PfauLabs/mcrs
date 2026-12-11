@@ -1,15 +1,16 @@
 use crate::SimulationVolume;
 use crate::access::{PartitionKind, SimulatedSections};
-use crate::behaviour::{BlockBehaviour, BlockFacts};
 use crate::cx::{Cx, Lane, bump};
-use crate::event_queue::{BlockEvent, Drained};
 use crate::message::{Message, MessageBody};
 use crate::output::{StepError, StepOutput};
-use crate::policy::OrderingPolicy;
-use crate::sequence::TickKey;
-use crate::shard::{BlockShard, Env, Phase, PhaseInput, StepAt};
-use crate::tick_queue::Collected;
-use mcrs_minecraft_volume::{Access, Kinds, Volume};
+use crate::shard::{Env, Phase, PhaseInput, StepAt, StepState};
+use mcrs_minecraft_block_behaviour::{BlockBehaviour, BlockFacts};
+use mcrs_minecraft_random_tick::TickKey;
+use mcrs_minecraft_scheduled_tick::Kinds;
+use mcrs_minecraft_simulation_queue::Collected;
+use mcrs_minecraft_simulation_queue::OrderingPolicy;
+use mcrs_minecraft_simulation_queue::{BlockEvent, Drained};
+use mcrs_minecraft_volume::{Access, Volume};
 use mcrs_voxel::SectionPos;
 use rustc_hash::FxHashMap;
 use std::mem::take;
@@ -50,7 +51,7 @@ fn validate<K: Kinds, V: Volume>(
 }
 
 pub fn step<K, V, F, B, P>(
-    shard: &mut BlockShard<K>,
+    state: StepState<'_, K>,
     at: StepAt,
     volume: &mut V,
     env: &Env<'_, F, B, P>,
@@ -64,9 +65,9 @@ where
     B: BlockBehaviour<K>,
     P: OrderingPolicy,
 {
-    shard.chain.reset();
+    state.shard.chain.reset();
     validate(&*volume, env.kind, input.inbound)?;
-    let mut cx = Cx::new(shard, volume, out, env, at.now);
+    let mut cx = Cx::new(state, volume, out, env, at.now);
     ingress(&mut cx, input);
     match at.phase {
         Phase::Ingress => {}
@@ -129,7 +130,7 @@ where
     let mut collected = take(&mut cx.shard.collected_blocks);
     let volume = &*cx.volume;
     policy.collect_due(
-        &mut cx.shard.block_ticks,
+        cx.block_ticks,
         cx.now,
         cx.config.tick_budget,
         |section| runs_ticks(volume, section),
@@ -159,7 +160,7 @@ where
     let mut collected = take(&mut cx.shard.collected_fluids);
     let volume = &*cx.volume;
     policy.collect_due(
-        &mut cx.shard.fluid_ticks,
+        cx.fluid_ticks,
         cx.now,
         cx.config.tick_budget,
         |section| runs_ticks(volume, section),

@@ -1,0 +1,394 @@
+use std::collections::{BTreeMap, BTreeSet};
+
+use mcrs_minecraft_reports::{Datapack, Names, registries};
+
+use crate::constant_name;
+use crate::crate_dirs::CrateDirs;
+use crate::key_module;
+use crate::owner::{Constants, Crates, Owner, ValueType};
+use crate::target::{self, CATALOG_CRATE, KEYS_CRATE, REGISTRY_KEYS, Target};
+
+pub type Files = BTreeMap<String, String>;
+
+const NO_CONSTANTS: [&str; 2] = ["minecraft:recipe", "minecraft:advancement"];
+
+const ENUM_MACRO: &str = "mcrs_minecraft_registries::static_registry!";
+
+const KEY_CRATE_ENUM_MACRO: &str = "mcrs_minecraft_static_registry::static_registry!";
+
+const UNNAMED_ENTRIES: [(&str, &str); 2] = [
+    ("minecraft:loot_table", "minecraft:blocks/"),
+    ("minecraft:loot_table", "minecraft:entities/"),
+];
+
+const NO_STD_ENUM_MACRO: &str = "#[cfg(feature = \"std\")]\n\
+     use mcrs_minecraft_static_registry::static_registry;\n\
+     #[cfg(not(feature = \"std\"))]\n\
+     use mcrs_minecraft_static_registry::static_registry_core as static_registry;\n\
+     \n\
+     static_registry!";
+
+#[expect(
+    clippy::too_many_lines,
+    reason = "checks the owners, then builds every registry's key module and the owning crates' files in one pass, so each error reads against its check"
+)]
+pub fn generate(
+    registries: &registries::Report,
+    datapack: &Datapack,
+    names: &Names,
+    owners: &[Owner],
+    crates: &Crates,
+    dirs: &CrateDirs,
+) -> Result<Files, String> {
+    let named = registries
+        .keys()
+        .chain(names.entries.keys())
+        .chain(names.tags.keys())
+        .map(String::as_str)
+        .chain(owners.iter().map(|owner| owner.registry));
+    for registry in named {
+        if !datapack.registries.contains_key(registry) {
+            return Err(format!("{registry}: not a registry of datapack.json"));
+        }
+    }
+    let mut owner_of: BTreeMap<&str, &Owner> = BTreeMap::new();
+    for owner in owners {
+        if owner.krate == KEYS_CRATE || owner.krate == CATALOG_CRATE {
+            return Err(format!(
+                "{}: {} cannot own a registry",
+                owner.registry, owner.krate
+            ));
+        }
+        if owner_of.insert(owner.registry, owner).is_some() {
+            return Err(format!("{}: owned twice", owner.registry));
+        }
+    }
+
+    let mut files = Files::new();
+    let mut targets: BTreeMap<String, Target> = BTreeMap::new();
+    targets.insert(KEYS_CRATE.to_owned(), Target::new(KEYS_CRATE, false));
+    let mut statics: Vec<(u16, String)> = Vec::new();
+    let mut lists: Vec<String> = Vec::new();
+    let mut static_owners: BTreeSet<String> = BTreeSet::new();
+    let mut claimed: BTreeMap<String, &str> = ["registry", "lib", "keys"]
+        .into_iter()
+        .map(|name| (name.to_owned(), "src"))
+        .collect();
+    for (registry, flags) in &datapack.registries {
+        let module = constant_name::identity(registry)?;
+        let tags = names.tags.get(registry).filter(|tags| !tags.is_empty());
+        let tag_claims = tags.map(|_| [format!("{module}_tag"), format!("{module}_tags")]);
+        for claim in std::iter::once(&module).chain(tag_claims.iter().flatten()) {
+            if let Some(other) = claimed.insert(claim.clone(), registry) {
+                return Err(format!("{other} and {registry} are both named {claim}"));
+            }
+        }
+
+        let report = registries.get(registry);
+        let entries = names.entries.get(registry);
+        if report.is_some() && entries.is_some() {
+            return Err(format!(
+                "{registry}: a registry of registries.json also has entries in names.json"
+            ));
+        }
+        if flags.elements && report.is_none() && entries.is_none() {
+            return Err(format!("{registry}: names.json lists no entries for it"));
+        }
+
+        let owner = owner_of.get(registry.as_str());
+        let krate = owner.map_or(KEYS_CRATE, |owner| owner.krate);
+        let key_crate = crates.key_crates.contains(krate);
+        let enum_macro = if key_crate {
+            KEY_CRATE_ENUM_MACRO
+        } else {
+            ENUM_MACRO
+        };
+        let static_entries = report.is_some_and(|report| !report.entries.is_empty());
+        let wanted = match owner {
+            Some(owner) => owner.constants,
+            None if report.is_some() && key_module::has_typed_reader(registry) => Constants::Keys,
+            None => Constants::None,
+        };
+        let enumerated = match owner.map(|owner| &owner.value) {
+            Some(ValueType::Enum(_) | ValueType::NoStdEnum(_)) if !wanted.keys() => {
+                return Err(format!(
+                    "{registry}: an enum is the identity of a static registry, so its row needs the keys"
+                ));
+            }
+            Some(ValueType::Enum(name)) if static_entries => Some((*name, enum_macro)),
+            Some(ValueType::NoStdEnum(name)) if static_entries => Some((*name, NO_STD_ENUM_MACRO)),
+            Some(ValueType::Enum(_) | ValueType::NoStdEnum(_)) => {
+                return Err(format!(
+                    "{registry}: only a static registry with entries is keyed by an enum of them"
+                ));
+            }
+            Some(ValueType::Reported(_)) if !static_entries => {
+                return Err(format!(
+                    "{registry}: only a static registry with entries reads its names from the registry report"
+                ));
+            }
+            Some(ValueType::Marker(_)) if static_entries => {
+                return Err(format!(
+                    "{registry}: a static registry with entries is keyed by an enum of them"
+                ));
+            }
+            _ => None,
+        };
+        let value = owner.map(|owner| match owner.value {
+            ValueType::Enum(name) | ValueType::NoStdEnum(name) => {
+                format!("crate::{module}_keys::{name}")
+            }
+            ValueType::Marker(name) | ValueType::Reported(name) => {
+                format!("crate::{REGISTRY_KEYS}::{name}")
+            }
+        });
+        let value = value.as_deref();
+        let marker = owner.and_then(|owner| match owner.value {
+            ValueType::Marker(name) | ValueType::Reported(name) => Some(name),
+            _ => None,
+        });
+        let reported = matches!(
+            owner.map(|owner| &owner.value),
+            Some(ValueType::Reported(_))
+        );
+        let target = targets
+            .entry(krate.to_owned())
+            .or_insert_with(|| Target::new(krate, key_crate));
+        let key = module.to_ascii_uppercase();
+        if owner.is_some() || report.is_some() {
+            definition_text(&mut target.definitions, registry, &key, value, marker);
+        }
+
+        let text = match (report, entries, value) {
+            (Some(report), _, Some(value)) if reported && wanted.keys() => {
+                key_module::reported_keys(registry, value, report)?
+            }
+            (Some(_), _, _) if reported => None,
+            (Some(report), _, _) if !report.entries.is_empty() && wanted.keys() => {
+                if let Some((name, invocation)) = enumerated {
+                    Some(key_module::enum_module(registry, invocation, name, report)?)
+                } else {
+                    Some(key_module::static_names_module(registry, report)?)
+                }
+            }
+            (None, Some(entries), Some(value))
+                if wanted.keys() && !NO_CONSTANTS.contains(&registry.as_str()) =>
+            {
+                let named = nameable(registry, entries);
+                if named.is_empty() {
+                    None
+                } else {
+                    Some(key_module::named_constants(
+                        registry,
+                        value,
+                        "ResourceKey",
+                        &named,
+                    )?)
+                }
+            }
+            _ => None,
+        };
+        if let Some(report) = report {
+            if crates.above_catalog.contains(krate) && !crates.own_lists.contains(krate) {
+                return Err(format!(
+                    "{registry}: {krate} owns this static registry and depends on {CATALOG_CRATE}, \
+                     so the catalog cannot list it"
+                ));
+            }
+            let entries_module = target.entries_module(&module);
+            if reported && crates.own_lists.contains(krate) {
+                return Err(format!(
+                    "{registry}: {krate} lists its own static registries, so the catalog cannot read \
+                     the names of this registry from the registry report"
+                ));
+            }
+            let entries = match enumerated {
+                _ if report.entries.is_empty() => None,
+                Some((name, _)) => Some(format!("{entries_module}::{name}::ENTRIES")),
+                None if wanted.keys() || reported => Some(format!("{entries_module}::ENTRIES")),
+                None => None,
+            };
+            if crates.own_lists.contains(krate) {
+                let entries =
+                    entries.map_or_else(|| "&[]".to_owned(), |entries| format!("crate::{entries}"));
+                target.statics.push((
+                    report.protocol_id,
+                    format!("    ({key}.location(), {entries}),\n"),
+                ));
+            } else {
+                let entries = match entries {
+                    Some(entries) => target.path(&entries),
+                    None if report.entries.is_empty() => "&[]".to_owned(),
+                    None => {
+                        let list = format!("{key}_ENTRIES");
+                        lists.push(key_module::name_list(registry, &list, report)?);
+                        list
+                    }
+                };
+                let names = self::names(reported, &entries);
+                let location = if target.owned() {
+                    format!("{}.location()", target.key_path(&key))
+                } else {
+                    target.key_path(&key)
+                };
+                statics.push((report.protocol_id, format!("    ({location}, {names}),\n")));
+                static_owners.insert(krate.to_owned());
+            }
+        }
+        if let Some(text) = text {
+            let entries_module = target.entries_module(&module);
+            files.insert(target.source(&entries_module, dirs)?, text);
+            target.modules.push(entries_module);
+        }
+        if let (Some(tags), Some(value)) = (tags.filter(|_| wanted.tags()), value) {
+            let tags_module = format!("{module}_tag_keys");
+            files.insert(
+                target.source(&tags_module, dirs)?,
+                key_module::named_constants(registry, value, "TagKey", tags)?,
+            );
+            target.modules.push(tags_module);
+        }
+    }
+
+    for target in targets.values_mut() {
+        target.modules.sort();
+        if target.key_crate {
+            target.modules.push(REGISTRY_KEYS.to_owned());
+            target.modules.sort();
+            files.insert(
+                target.source("lib", dirs)?,
+                target::key_crate_lib_file(&target.modules),
+            );
+            files.insert(
+                target.source(REGISTRY_KEYS, dirs)?,
+                target::registry_keys_file(target),
+            );
+        } else if target.owned() {
+            files.insert(
+                target.source(REGISTRY_KEYS, dirs)?,
+                target::registry_keys_file(target),
+            );
+        } else {
+            files.insert(
+                target.source("registry", dirs)?,
+                target::registry_file(target),
+            );
+            target.modules.push("registry".to_owned());
+            target.modules.sort();
+            files.insert(
+                target.source("lib", dirs)?,
+                target::lib_file(&target.modules),
+            );
+        }
+    }
+    statics.sort_by_key(|&(protocol_id, _)| protocol_id);
+    let statics: Vec<String> = statics.into_iter().map(|(_, line)| line).collect();
+    files.insert(
+        dirs.source(CATALOG_CRATE, "lib")?,
+        catalog_file(&statics, &lists),
+    );
+    files.insert(
+        dirs.file(CATALOG_CRATE, "Cargo.toml")?,
+        catalog_manifest(&static_owners),
+    );
+    Ok(files)
+}
+
+fn definition_text(
+    out: &mut String,
+    registry: &str,
+    key: &str,
+    value: Option<&str>,
+    marker: Option<&str>,
+) {
+    if let Some(value) = value {
+        if !out.is_empty() {
+            out.push('\n');
+        }
+        if let Some(marker) = marker {
+            out.push_str(&format!("pub enum {marker} {{}}\n\n"));
+        }
+        out.push_str(&format!(
+            "pub const {key}: RegistryKey<{value}> = <{value} as Registered>::REGISTRY;\n\
+             impl Registered for {value} {{\n    \
+                 const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!(\"{registry}\"));\n\
+             }}\n"
+        ));
+    } else {
+        out.push_str(&format!(
+            "pub const {key}: ResourceLocation<'static> = rl!(\"{registry}\");\n"
+        ));
+    }
+}
+
+fn nameable(registry: &str, entries: &BTreeSet<String>) -> BTreeSet<String> {
+    entries
+        .iter()
+        .filter(|name| {
+            !UNNAMED_ENTRIES
+                .iter()
+                .any(|&(unnamed, prefix)| unnamed == registry && name.starts_with(prefix))
+        })
+        .cloned()
+        .collect()
+}
+
+fn names(reported: bool, entries: &str) -> String {
+    if reported {
+        "Names::Reported".to_owned()
+    } else {
+        format!("Names::Listed({entries})")
+    }
+}
+
+fn catalog_file(statics: &[String], lists: &[String]) -> String {
+    let imports = if lists.is_empty() {
+        "ResourceLocation"
+    } else {
+        "{ResourceLocation, rl}"
+    };
+    let mut out = format!(
+        "use mcrs_minecraft_resource::{imports};\n\
+         \n\
+         #[derive(Clone, Copy, Debug)]\n\
+         pub enum Names {{\n    \
+             Listed(&'static [ResourceLocation<'static>]),\n    \
+             Reported,\n\
+         }}\n\
+         \n\
+         pub const STATIC_REGISTRIES: &[(ResourceLocation<'static>, Names)] = &[\n",
+    );
+    for line in statics {
+        out.push_str(line);
+    }
+    out.push_str("];\n");
+    for list in lists {
+        out.push('\n');
+        out.push_str(list);
+    }
+    out
+}
+
+fn catalog_manifest(static_owners: &BTreeSet<String>) -> String {
+    let mut out = format!(
+        "[package]\n\
+         name = \"{CATALOG_CRATE}\"\n\
+         description = \"The STATIC_REGISTRIES table: the entry locations of every static registry\"\n\
+         version.workspace = true\n\
+         edition.workspace = true\n\
+         \n\
+         [lib]\n\
+         test = false\n\
+         doctest = false\n\
+         \n\
+         [lints]\n\
+         workspace = true\n\
+         \n\
+         [dependencies]\n\
+         mcrs_minecraft_resource.workspace = true\n"
+    );
+    for krate in static_owners {
+        out.push_str(&format!("{krate}.workspace = true\n"));
+    }
+    out
+}

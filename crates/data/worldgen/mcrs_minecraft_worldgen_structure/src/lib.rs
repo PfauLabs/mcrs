@@ -1,14 +1,5 @@
 use std::collections::BTreeMap;
 
-#[rustfmt::skip]
-pub mod pool_alias_binding_keys;
-#[rustfmt::skip]
-pub mod registry_keys;
-#[rustfmt::skip]
-pub mod structure_placement_keys;
-#[rustfmt::skip]
-pub mod structure_type_keys;
-pub mod blueprint;
 pub mod frozen;
 pub mod hardcoded;
 pub mod jigsaw;
@@ -19,8 +10,10 @@ pub mod piece_box;
 pub mod piece_nbt;
 pub mod placement;
 pub mod plan;
+mod scattered;
 pub mod site;
 pub mod spawn_condition;
+pub mod structure_templates;
 
 pub use mcrs_minecraft_structure_piece::piece::{OceanTemperature, PortalPlacement};
 pub use piece_box::PieceBox;
@@ -50,7 +43,7 @@ pub struct StructureSet {
 }
 
 impl mcrs_minecraft_resource::RegistryValue for StructureSet {
-    type Registry = crate::registry_keys::StructureSet;
+    type Registry = mcrs_minecraft_worldgen_key::registry_keys::StructureSet;
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -60,7 +53,7 @@ pub struct StructureSelectionEntry {
     pub weight: PositiveInt,
 }
 
-#[dispatch(registry = crate::structure_placement_keys::StructurePlacementType)]
+#[dispatch(registry = mcrs_minecraft_worldgen_key::structure_placement_keys::StructurePlacementType)]
 #[derive(Debug, Clone, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub enum StructurePlacement {
@@ -124,7 +117,7 @@ pub enum SpreadType {
     Triangular,
 }
 
-#[dispatch(registry = crate::structure_type_keys::StructureType)]
+#[dispatch(registry = mcrs_minecraft_worldgen_key::structure_type_keys::StructureType)]
 #[derive(Debug, Clone, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub enum Structure {
@@ -233,11 +226,11 @@ impl Structure {
         match self {
             Structure::EndCity { .. } => hardcoded::end_city::TEMPLATES,
             Structure::Igloo { .. } => hardcoded::igloo::TEMPLATES,
-            Structure::NetherFossil { .. } => hardcoded::nether_fossil::TEMPLATES,
-            Structure::OceanRuin { .. } => hardcoded::ocean_ruin::TEMPLATES,
-            Structure::RuinedPortal { .. } => hardcoded::ruined_portal::TEMPLATES,
-            Structure::Shipwreck { .. } => hardcoded::shipwreck::TEMPLATES,
-            Structure::WoodlandMansion { .. } => hardcoded::woodland_mansion::TEMPLATES,
+            Structure::NetherFossil { .. } => structure_templates::NETHER_FOSSIL,
+            Structure::OceanRuin { .. } => structure_templates::OCEAN_RUIN,
+            Structure::RuinedPortal { .. } => structure_templates::RUINED_PORTAL,
+            Structure::Shipwreck { .. } => structure_templates::SHIPWRECK_OCEAN,
+            Structure::WoodlandMansion { .. } => structure_templates::WOODLAND_MANSION,
             _ => &[],
         }
     }
@@ -389,7 +382,7 @@ fn is_unit_1_0(value: &UnitFloat) -> bool {
     *value == UnitFloat(1.0)
 }
 
-#[dispatch(registry = crate::pool_alias_binding_keys::PoolAliasBindingType)]
+#[dispatch(registry = mcrs_minecraft_worldgen_key::pool_alias_binding_keys::PoolAliasBindingType)]
 #[derive(Debug, Clone, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub enum PoolAlias {

@@ -3,12 +3,12 @@ thread_local! {
 }
 
 #[derive(Debug)]
-pub(crate) struct BinaryReadGuard;
+pub struct BinaryReadGuard(());
 
 impl BinaryReadGuard {
-    pub(crate) fn new() -> Self {
+    pub fn enter() -> Self {
         BINARY_READS.with(|reads| reads.set(reads.get() + 1));
-        BinaryReadGuard
+        BinaryReadGuard(())
     }
 }
 

@@ -46,7 +46,7 @@ cull face and the data that the lighting step uses.
 The labels of `registry.md`, section 0.3, apply. The kinds of rule are those of `README.md`,
 section "Semantics, not accidents". 
 The **face artefact** is the file
-`crates/render/world/mcrs_minecraft_model/tests/fixtures/vanilla/block_faces.json`. The task
+`crates/render/model/mcrs_minecraft_block_model/tests/fixtures/vanilla/block_faces.json`. The task
 `dumpBlockFaces` of `tools/vanilla-oracle` writes it. The game bakes the geometry of each
 distinct variant transform of each model file that holds elements, and the task writes the
 baked faces. Each texture reference of the artefact maps to one whole sprite, so the `uv` values

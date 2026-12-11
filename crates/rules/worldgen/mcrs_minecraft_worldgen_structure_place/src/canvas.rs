@@ -7,13 +7,11 @@ use mcrs_minecraft_random::Random;
 use mcrs_minecraft_resource::ResourceKey;
 use mcrs_minecraft_worldgen_feature::compile::{BlockResolver, FeatureCompileError};
 use mcrs_minecraft_worldgen_feature::placer::{StateMask, WorldGenVolume, WorldStates};
-use mcrs_minecraft_worldgen_feature_place::entity::GeneratedEntity;
-use mcrs_minecraft_worldgen_feature_place::room::reorient;
 use mcrs_minecraft_worldgen_structure::PieceBox;
-use mcrs_minecraft_worldgen_structure::orient::{Orientation, world_pos};
+use mcrs_minecraft_worldgen_structure::orient::{Orientation, Oriented, world_pos};
+use mcrs_minecraft_worldgen_template_place::{GeneratedEntity, block_mask, reorient, state};
 use mcrs_voxel::{BlockPos, BoundingBox};
 
-use crate::{Oriented, block_mask, state};
 use mcrs_minecraft_block_key::block_keys::Block;
 
 #[derive(Clone, Debug)]

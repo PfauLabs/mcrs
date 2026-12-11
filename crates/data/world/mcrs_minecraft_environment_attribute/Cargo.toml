@@ -1,0 +1,32 @@
+[package]
+name = "mcrs_minecraft_environment_attribute"
+description = "Environment attributes, their values and their modifiers"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mcrs_minecraft_resource.workspace = true
+mcrs_minecraft_registries.workspace = true
+mcrs_minecraft_value_provider.workspace = true
+mcrs_minecraft_sound = { workspace = true, features = ["registry"] }
+mcrs_minecraft_item.workspace = true
+mcrs_minecraft_particle.workspace = true
+mcrs_minecraft_entity.workspace = true
+mcrs_minecraft_codec.workspace = true
+mcrs_minecraft_numeric.workspace = true
+mcrs_minecraft_trig.workspace = true
+mcrs_minecraft_nbt.workspace = true
+mcrs_minecraft_nbt_serde.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+mcrs_minecraft_environment_key.workspace = true
+
+[dev-dependencies]
+mcrs_minecraft_fixtures.workspace = true
+serde_json.workspace = true

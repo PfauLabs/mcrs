@@ -6,42 +6,45 @@ use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
 use mcrs_command_reader::IntegerArgument;
 use mcrs_command_syntax::{ErrorKind, LibraryError};
 use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
-use mcrs_minecraft_command_engine::{
-    AppCommandsExt, Call, CommandEvent, CommandLimits, CommandOutput, CommandPlugin,
-    CommandRegistrar, CommandResult, CommandTargets, EffectQueue, Feedback, Worlds,
+use mcrs_minecraft_command_context::{CommandResult, CommandTargets};
+use mcrs_minecraft_command_effects::{
+    AppCommandsExt, Call, CommandOutput, CommandRegistrar, EffectQueue, Feedback, Worlds,
 };
+use mcrs_minecraft_command_engine::{CommandEvent, CommandLimits, CommandPlugin};
 use mcrs_minecraft_command_tree::CommandNodeKind;
 use mcrs_minecraft_core::LookAnchor;
-use mcrs_minecraft_engine_shared::{PacketPayload, PacketTarget};
-use mcrs_minecraft_engine_world::entity::physics::Transform;
-use mcrs_minecraft_engine_world::session::PlayerSession;
-use mcrs_minecraft_engine_world::world::sub_app::AddDimensionPlugins;
+use mcrs_minecraft_engine_bus::{PacketPayload, PacketTarget};
+use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
+use mcrs_minecraft_engine_entity::Transform;
+use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_game_mode::GameMode;
-use mcrs_minecraft_item::ItemHoverMap;
+use mcrs_minecraft_item::{ItemHoverMap, Text};
 use mcrs_minecraft_lang::Language;
+use mcrs_minecraft_player_motion_state::RelativeRotation;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Bounded, VarInt};
-use mcrs_minecraft_protocol_game::serverbound::{
+use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundChatCommand, ServerboundCommandSuggestion,
 };
-use mcrs_minecraft_protocol_game::text::{IntoText, Text};
+use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_server::operator_broadcast::OperatorBroadcastPlugin;
-use mcrs_minecraft_vanilla_command::RelativeRotation;
-use mcrs_minecraft_vanilla_command::{
-    Teleport, TeleportPlayer, VanillaCommandsPlugin, WorldCommandsPlugin,
-};
+use mcrs_minecraft_vanilla_access::AccessCommandsPlugin;
+use mcrs_minecraft_vanilla_command::{Teleport, TeleportPlayer, VanillaCommandsPlugin};
 use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
+use mcrs_minecraft_vanilla_server_state::ServerStateCommandsPlugin;
+use mcrs_minecraft_vanilla_worldgen_noise::LocateCommandPlugin;
 
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
 use mcrs_minecraft_engine_host::WorldClockHostPlugin;
-use mcrs_minecraft_engine_world::world::storage::block_entity::BlockEntity;
-use mcrs_minecraft_environment::{AdvanceTime, WorldClockPlugin};
+use mcrs_minecraft_engine_registries::WorldClockPlugin;
+use mcrs_minecraft_engine_section::BlockEntity;
+use mcrs_minecraft_environment::AdvanceTime;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::{Decode, Packet};
-use mcrs_minecraft_protocol_game::clientbound::{
+use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundCommands, ClientboundPlayerInfoRemove, ClientboundPlayerInfoUpdate,
 };
-use mcrs_minecraft_protocol_game::text::{TextContent, TranslateArg};
+use mcrs_minecraft_text::{IntoText, TextContent, TranslateArg};
 
 use crate::host_app::{self, PlayServer};
 use crate::support::chats;
@@ -113,6 +116,8 @@ fn command_host(limits: Limits) -> bevy_app::App {
     app.add_plugins(CommandPlugin::<VanillaCommands>::new());
     app.add_dimension_plugin(OperatorBroadcastPlugin);
     app.add_plugins(VanillaCommandsPlugin);
+    app.add_plugins(ServerStateCommandsPlugin);
+    app.add_plugins(LocateCommandPlugin);
     app.add_command(echo_at("echo"), run_echo).unwrap();
     app.add_command(echo_at("shout"), run_echo).unwrap();
     app
@@ -154,17 +159,15 @@ pub(crate) fn load_stone_column(server: &mut PlayServer) {
 }
 
 pub(crate) fn load_stone_column_at(server: &mut PlayServer, column_x: i32, column_z: i32) {
-    use mcrs_minecraft_engine_world::palette::{ChunkBlocks, SectionStates};
-    use mcrs_minecraft_engine_world::world::dimension::{Dimension, DimensionTypeConfig};
-    use mcrs_minecraft_engine_world::world::storage::column::{
-        ColumnIndex, ColumnPos, ColumnSections, ColumnSlot,
+    use mcrs_minecraft_chunk::ChunkBlocks;
+    use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig};
+    use mcrs_minecraft_engine_section::{
+        ColumnIndex, ColumnSections, ColumnSlot, SectionIndex, SectionStage, SectionStates,
     };
-    use mcrs_minecraft_engine_world::world::storage::section::SectionIndex;
-    use mcrs_minecraft_engine_world::world::storage::section_stage::SectionStage;
     use mcrs_minecraft_heightmap::{
         MotionHeightmap, NoLeavesHeightmap, SolidHeightmap, SurfaceHeightmap,
     };
-    use mcrs_voxel::SectionPos;
+    use mcrs_voxel::{ColumnPos, SectionPos};
     let stone = crate::support::standalone_corpus()
         .0
         .default_state("minecraft:stone")
@@ -221,8 +224,7 @@ pub(crate) fn load_stone_column_at(server: &mut PlayServer, column_x: i32, colum
 }
 
 fn place_block_entity(server: &mut PlayServer, entry: GeneratedBlockEntity) {
-    use mcrs_minecraft_engine_world::world::storage::block_entity::{BlockEntityPos, InSection};
-    use mcrs_minecraft_engine_world::world::storage::column::{ColumnSections, SectionLookup};
+    use mcrs_minecraft_engine_section::{BlockEntityPos, ColumnSections, InSection, SectionLookup};
     let pos = entry.position();
     let world = server.world();
     let section = world
@@ -287,7 +289,7 @@ fn replies(packets: &[PacketPayload]) -> Vec<(i32, Vec<String>)> {
         .collect()
 }
 
-fn plain(messages: &[Text]) -> Vec<String> {
+fn plain(messages: &[Text<Named>]) -> Vec<String> {
     messages
         .iter()
         .map(|message| mcrs_minecraft_text_flatten::plain_text(&Language::default(), message))
@@ -308,7 +310,10 @@ fn an_operator_sees_completes_and_runs_a_plugin_command_that_a_guest_cannot() {
             "data",
             "echo",
             "execute",
+            "fill",
+            "forceload",
             "gamemode",
+            "gamerule",
             "kill",
             "list",
             "locate",
@@ -316,7 +321,8 @@ fn an_operator_sees_completes_and_runs_a_plugin_command_that_a_guest_cannot() {
             "summon",
             "teleport",
             "time",
-            "tp"
+            "tp",
+            "weather"
         ]
     );
     let (guest, packets) = server.join(GUEST, "Guest");
@@ -351,14 +357,14 @@ fn an_operator_sees_completes_and_runs_a_plugin_command_that_a_guest_cannot() {
                 TranslateArg::Number(NbtTag::Int(0))
             ],
         )
-        .color(mcrs_minecraft_protocol_game::text::Color::RED),
+        .color(mcrs_minecraft_text::Color::RED),
         "the minimum, then the value, as numbers"
     );
     assert_eq!(context, error_context("echo ", "0", "echo 0"));
 }
 
-fn error_context(before: &str, rest: &str, line: &str) -> Text {
-    use mcrs_minecraft_protocol_game::text::Color;
+fn error_context(before: &str, rest: &str, line: &str) -> Text<Named> {
+    use mcrs_minecraft_text::Color;
     let mut context = before.to_owned().into_text();
     if !rest.is_empty() {
         context = context.add_child(rest.to_owned().color(Color::RED).underlined());
@@ -450,9 +456,9 @@ fn an_admin_message_reaches_only_the_other_listed_operators_of_every_dimension()
             ),
         ],
     )
-    .color(mcrs_minecraft_protocol_game::text::Color::GRAY)
+    .color(mcrs_minecraft_text::Color::GRAY)
     .italic();
-    let admin_to = |session: PlayerSession| -> Vec<Text> {
+    let admin_to = |session: PlayerSession| -> Vec<Text<Named>> {
         packets
             .iter()
             .filter(|packet| {
@@ -527,7 +533,7 @@ fn a_command_whose_nodes_clash_is_not_registered_at_all() {
     assert!(
         matches!(
             clash,
-            Err(mcrs_minecraft_command_engine::RegistrationError::Tree(
+            Err(mcrs_minecraft_command_effects::RegistrationError::Tree(
                 mcrs_command_graph::BuildError::Conflict { .. }
             ))
         ),
@@ -538,7 +544,7 @@ fn a_command_whose_nodes_clash_is_not_registered_at_all() {
     let tree = server
         .app
         .world()
-        .resource::<mcrs_minecraft_command_engine::CommandTree<VanillaCommands>>()
+        .resource::<mcrs_minecraft_command_context::CommandTree<VanillaCommands>>()
         .graph();
     let names: Vec<&str> = tree
         .node(NodeId::ROOT)
@@ -550,20 +556,17 @@ fn a_command_whose_nodes_clash_is_not_registered_at_all() {
     assert_eq!(names, ["echo"]);
 }
 
-pub(crate) fn translated(key: &'static str, with: &[&str]) -> Text {
+pub(crate) fn translated(key: &'static str, with: &[&str]) -> Text<Named> {
     Text::translate(
         key,
         with.iter()
             .map(|&text| text.to_owned().into_text())
-            .collect::<Vec<Text>>(),
+            .collect::<Vec<Text<Named>>>(),
     )
 }
 
-pub(crate) fn red(text: Text) -> Text {
-    mcrs_minecraft_protocol_game::text::IntoText::color(
-        text,
-        mcrs_minecraft_protocol_game::text::Color::RED,
-    )
+pub(crate) fn red(text: Text<Named>) -> Text<Named> {
+    mcrs_minecraft_text::IntoText::color(text, mcrs_minecraft_text::Color::RED)
 }
 
 #[test]
@@ -997,9 +1000,9 @@ fn a_forked_chain_keeps_its_fork_and_its_cost_in_the_dimension_it_moves_to() {
     );
 }
 
-type MessageArg = mcrs_minecraft_protocol_game::text::TranslateArg<Text>;
+type MessageArg = mcrs_minecraft_text::TranslateArg<Text<Named>>;
 
-pub(crate) fn said(key: &'static str, with: Vec<MessageArg>) -> Text {
+pub(crate) fn said(key: &'static str, with: Vec<MessageArg>) -> Text<Named> {
     Text::translate_args(key, with)
 }
 
@@ -1070,7 +1073,7 @@ fn game_mode_set_before_dimension_change_reaches_own_entry() {
 
 #[test]
 fn execute_in_moves_the_source_player_to_another_dimension() {
-    use mcrs_minecraft_protocol_game::{PositionFlag as F, PositionFlags};
+    use mcrs_minecraft_protocol_clientbound::{PositionFlag as F, PositionFlags};
     let mut server = start_in(
         &[
             ("minecraft:overworld", "minecraft:overworld"),
@@ -1147,9 +1150,9 @@ fn mode_in(server: &mut PlayServer, dim: Entity, anchor: Entity) -> GameMode {
 }
 
 fn told(
-    packets: &[mcrs_minecraft_engine_shared::OutboundPlayerPacket],
+    packets: &[mcrs_minecraft_engine_bus::OutboundPlayerPacket],
     session: PlayerSession,
-) -> Vec<Text> {
+) -> Vec<Text<Named>> {
     packets
         .iter()
         .filter(|packet| matches!(packet.target, PacketTarget::SinglePlayer(target) if target == session))
@@ -1313,7 +1316,7 @@ struct Mark(PlayerSession);
 struct Marks(Vec<(usize, DVec3)>);
 
 fn mark(worlds: &mut Worlds, Mark(player): Mark) {
-    let Some(entry) = worlds.targets().player(player) else {
+    let Some(entry) = worlds.targets().players.get(player) else {
         return;
     };
     let (dimension, held) = (entry.dimension, entry.transform);
@@ -1334,7 +1337,7 @@ fn bounce(
     let player = call.invocation.source.player.unwrap();
     let labels: Vec<Entity> = context
         .targets()
-        .dimensions()
+        .dimensions
         .iter()
         .map(|d| d.label)
         .collect();
@@ -1483,7 +1486,8 @@ fn an_observer_that_cancels_a_command_reads_the_targets_of_the_pass() {
     ) {
         let event = event.event_mut();
         event.cancelled = targets
-            .players()
+            .players
+            .iter()
             .any(|player| player.entity == Some(event.player()));
     }
     let mut server = start();
@@ -1493,7 +1497,7 @@ fn an_observer_that_cancels_a_command_reads_the_targets_of_the_pass() {
 
     assert_eq!(
         chats(&command(&mut server, op, "echo 3")),
-        Vec::<Text>::new()
+        Vec::<Text<Named>>::new()
     );
 }
 
@@ -1692,9 +1696,9 @@ fn data_get_block_reads_the_saved_data_of_a_block_entity() {
 
 #[test]
 fn list_names_every_player_in_join_order_with_the_configured_limit() {
-    use mcrs_minecraft_engine_server::login::JoinLimits;
-    use mcrs_minecraft_protocol_game::text::{Color, HoverEvent};
+    use mcrs_minecraft_engine_login::login::JoinLimits;
     use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
+    use mcrs_minecraft_text::{Color, HoverEvent};
     let mut app = command_host(Limits::default());
     app.insert_resource(JoinLimits {
         max_players: 7,
@@ -1728,7 +1732,7 @@ fn list_names_every_player_in_join_order_with_the_configured_limit() {
         text
     };
     let id = |player: &str, uuid: &str| translated("commands.list.nameAndId", &[player, uuid]);
-    let players = |list: Text| {
+    let players = |list: Text<Named>| {
         Text::translate_args(
             "commands.list.players",
             vec![
@@ -1778,12 +1782,22 @@ fn operator_tree(add_command_plugins: fn(&mut bevy_app::App)) -> Vec<u8> {
 #[test]
 fn the_commands_packet_does_not_depend_on_the_order_of_the_command_plugins() {
     let vanilla_first = operator_tree(|app| {
-        app.add_plugins((VanillaCommandsPlugin, WorldCommandsPlugin));
+        app.add_plugins((
+            VanillaCommandsPlugin,
+            ServerStateCommandsPlugin,
+            AccessCommandsPlugin,
+            LocateCommandPlugin,
+        ));
     });
-    let world_first = operator_tree(|app| {
-        app.add_plugins((WorldCommandsPlugin, VanillaCommandsPlugin));
+    let locate_first = operator_tree(|app| {
+        app.add_plugins((
+            LocateCommandPlugin,
+            AccessCommandsPlugin,
+            ServerStateCommandsPlugin,
+            VanillaCommandsPlugin,
+        ));
     });
-    assert_eq!(vanilla_first, world_first);
+    assert_eq!(vanilla_first, locate_first);
     let packets = [PacketPayload::Commands(vanilla_first.into())];
     assert_eq!(
         root_literals(&packets),

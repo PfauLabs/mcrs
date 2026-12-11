@@ -11,18 +11,18 @@ sources:
   - src/main.rs
   - docs/spec/proxy-forwarding.md
   - docs/spec/proxy-protocol.md
-  - crates/app/mcrs_minecraft_client/src/dev_knobs.rs
+  - crates/app/client/mcrs_minecraft_client_dev/src/dev_knobs.rs
   - crates/app/mcrs_minecraft_client/src/native.rs
   - crates/data/registry/mcrs_minecraft_client_jar/src/native.rs
-  - crates/engine/client/mcrs_minecraft_client_world/src/registries.rs
-  - crates/engine/core/mcrs_minecraft_engine_server/src/server_network_plugin.rs
-  - crates/engine/core/mcrs_minecraft_engine_shared/src/whitelist.rs
-  - crates/engine/core/mcrs_minecraft_engine_shared/src/banlist.rs
-  - crates/render/world/mcrs_minecraft_mesh/src/pack.rs
-  - crates/render/world/mcrs_minecraft_render/src/shader_layout_emit.rs
-  - crates/render/entity/mcrs_minecraft_entity_model/tests/it/mob_assets.rs
+  - crates/engine/client/mcrs_minecraft_client_session/src/registries.rs
+  - crates/engine/host/mcrs_minecraft_engine_server/src/server_network_plugin.rs
+  - crates/engine/core/mcrs_minecraft_engine_access/src/whitelist.rs
+  - crates/engine/core/mcrs_minecraft_engine_access/src/banlist.rs
+  - crates/render/mesh/mcrs_minecraft_mesh_format/src/pack.rs
+  - crates/render/world/mcrs_minecraft_render_layout/tests/it/shader_layout_emit.rs
+  - crates/render/entity/mcrs_minecraft_entity_geometry/tests/it/mob_assets.rs
   - crates/render/entity/mcrs_minecraft_entity_animation/tests/it/mob_assets.rs
-  - crates/render/entity/mcrs_minecraft_entity_render/tests/it/gpu/impostor_flip.rs
+  - crates/render/entity/mcrs_minecraft_entity_gpu/tests/it/gpu/impostor_flip.rs
   - crates/app/mcrs_minecraft_client/tests/scene_frames/main.rs
   - crates/app/mcrs_minecraft_client/tests/scene_frames/run.rs
   - crates/app/mcrs_minecraft_client/tests/scene_frames/client.rs
@@ -31,15 +31,15 @@ sources:
   - crates/vanilla/server/mcrs_minecraft_server/benches/random_ticks_save.rs
   - tools/mob-bench/run.sh
   - tools/vanilla-server/run.sh
-  - crates/render/entity/mcrs_minecraft_entity_render/examples/stress_field.rs
+  - crates/render/entity/mcrs_minecraft_entity_gpu/examples/stress_field.rs
   - crates/network/mcrs_minecraft_network/src/identity.rs
   - tests/it/vanilla_server.rs
   - issue:82
-  - crates/app/mcrs_minecraft_client/src/local_server.rs
+  - crates/app/client/mcrs_minecraft_client_local_server/src/local_server.rs
   - crates/vanilla/server/mcrs_minecraft_server/src/lib.rs
   - crates/data/registry/mcrs_minecraft_datapack/src/root.rs
-  - crates/engine/core/mcrs_minecraft_engine_server/src/configuration.rs
-  - crates/engine/player/mcrs_minecraft_engine_player/src/consume_inbound_player_spawn.rs
+  - crates/engine/host/mcrs_minecraft_engine_login/src/configuration.rs
+  - crates/engine/player/mcrs_minecraft_engine_player_flow/src/consume_inbound_player_spawn.rs
   - tools/mcrs_minecraft_mcp/README.md
   - tools/mcrs_minecraft_mcp/src/main.rs
   - tools/mcrs_minecraft_mcp/src/handle.rs

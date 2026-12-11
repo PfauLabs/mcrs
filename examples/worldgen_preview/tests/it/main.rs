@@ -5,10 +5,12 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use mcrs_minecraft_anvil::{ChunkStatus, PaletteNames, RegionFile};
+use mcrs_minecraft_anvil::{PaletteNames, parse_chunk_in_slot};
 use mcrs_minecraft_chunk::VoxelId;
+use mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus;
 use mcrs_minecraft_client_jar::vanilla_dir;
 use mcrs_minecraft_core::VERSION;
+use mcrs_minecraft_region_file::RegionFile;
 use mcrs_voxel::ColumnPos;
 use serde::Deserialize;
 
@@ -108,14 +110,17 @@ fn the_world_flag_writes_the_area_as_a_region_file() {
     let region = RegionFile::open(world.join("region/r.0.0.mca")).expect("the region file");
     assert_eq!(region.present().count(), 1);
     let chunk = region
-        .read_chunk(
-            ColumnPos::new(0, 0),
-            &PaletteNames::<VoxelId>::new(),
-            &PaletteNames::<u8>::new(),
-        )
+        .read_record(ColumnPos::new(0, 0), |nbt| {
+            parse_chunk_in_slot(
+                ColumnPos::new(0, 0),
+                nbt,
+                &PaletteNames::<VoxelId>::new(),
+                &PaletteNames::<u8>::new(),
+            )
+        })
         .expect("the chunk decodes")
         .expect("the chunk is stored")
-        .chunk;
+        .value;
     assert!(matches!(chunk.status, ChunkStatus::Full));
     assert_eq!(chunk.sections.len(), 24);
     assert!(chunk.heightmaps.world_surface.is_some());

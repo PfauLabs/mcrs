@@ -1,21 +1,18 @@
 use crate::Message;
 use crate::access::PartitionKind;
 use crate::chain::{Chain, ChainLimit};
-use crate::event_queue::EventQueue;
 use crate::output::ChainLedger;
-use crate::policy::CollectScratch;
-use crate::precipitation::PrecipitationHit;
-use crate::scalar::{GameTick, ShardId};
-use crate::sequence::SequenceClock;
-use crate::tick_queue::{Collected, TickQueue};
-use mcrs_minecraft_volume::{Kinds, PaletteBuffer};
+use mcrs_minecraft_random_tick::{GameTick, PrecipitationHit, SequenceClock, ShardId};
+use mcrs_minecraft_scheduled_tick::Kinds;
+use mcrs_minecraft_simulation_queue::CollectScratch;
+use mcrs_minecraft_simulation_queue::EventQueue;
+use mcrs_minecraft_simulation_queue::{Collected, TickQueue};
+use mcrs_minecraft_volume::PaletteBuffer;
 use mcrs_voxel::BlockPos;
 use rustc_hash::FxHashSet;
 
 pub struct BlockShard<K: Kinds> {
     pub(crate) clock: SequenceClock,
-    pub(crate) block_ticks: TickQueue<K::Block>,
-    pub(crate) fluid_ticks: TickQueue<K::Fluid>,
     pub(crate) events: EventQueue<K::Block>,
     pub(crate) scratch: CollectScratch,
     pub(crate) collected_blocks: Vec<Collected<K::Block>>,
@@ -30,30 +27,12 @@ impl<K: Kinds> BlockShard<K> {
     pub fn new() -> Self {
         Self::default()
     }
-
-    pub fn block_ticks(&self) -> &TickQueue<K::Block> {
-        &self.block_ticks
-    }
-
-    pub fn fluid_ticks(&self) -> &TickQueue<K::Fluid> {
-        &self.fluid_ticks
-    }
-
-    pub fn block_ticks_mut(&mut self) -> &mut TickQueue<K::Block> {
-        &mut self.block_ticks
-    }
-
-    pub fn fluid_ticks_mut(&mut self) -> &mut TickQueue<K::Fluid> {
-        &mut self.fluid_ticks
-    }
 }
 
 impl<K: Kinds> Default for BlockShard<K> {
     fn default() -> Self {
         Self {
             clock: SequenceClock::new(),
-            block_ticks: TickQueue::new(),
-            fluid_ticks: TickQueue::new(),
             events: EventQueue::new(),
             scratch: CollectScratch::default(),
             collected_blocks: Vec::new(),
@@ -62,6 +41,22 @@ impl<K: Kinds> Default for BlockShard<K> {
             palette: PaletteBuffer::default(),
             chain: Chain::default(),
             rain_hits: Vec::new(),
+        }
+    }
+}
+
+pub struct StepState<'a, K: Kinds> {
+    pub shard: &'a mut BlockShard<K>,
+    pub block_ticks: &'a mut TickQueue<K::Block>,
+    pub fluid_ticks: &'a mut TickQueue<K::Fluid>,
+}
+
+impl<K: Kinds> StepState<'_, K> {
+    pub(crate) fn reborrow(&mut self) -> StepState<'_, K> {
+        StepState {
+            shard: self.shard,
+            block_ticks: self.block_ticks,
+            fluid_ticks: self.fluid_ticks,
         }
     }
 }

@@ -1,5 +1,5 @@
-use mcrs_minecraft_model::item_model_bake::ItemModels;
-use mcrs_minecraft_model::model_id::ModelId;
+use mcrs_minecraft_item_model::item_model_bake::ItemModels;
+use mcrs_minecraft_item_model::model_id::ModelId;
 
 use crate::icon_quad::{IconQuad, icon_quads};
 

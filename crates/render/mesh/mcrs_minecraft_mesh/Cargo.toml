@@ -1,0 +1,24 @@
+[package]
+name = "mcrs_minecraft_mesh"
+description = "Section meshing: greedy cube faces, fluids, block models and the buffer arena"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mcrs_voxel.workspace = true
+mcrs_minecraft_mesh_block.workspace = true
+mcrs_minecraft_mesh_format.workspace = true
+glam = { workspace = true, features = ["std"] }
+mcrs_minecraft_core.workspace = true
+mcrs_minecraft_volume.workspace = true
+
+[dev-dependencies]
+mcrs_minecraft_fixtures.workspace = true
+serde.workspace = true
+serde_json.workspace = true

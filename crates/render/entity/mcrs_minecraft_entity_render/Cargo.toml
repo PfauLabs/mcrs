@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_entity_render"
-description = "GPU-driven entity rendering: persistent slots, the entity cull, the pose and expand passes and the gbuffer draw of the face records"
+description = "The render world side of the entity renderer: the extract, the prepare and the passes that drive the entity GPU kernel, and the figure draw"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -12,8 +12,6 @@ doctest = false
 workspace = true
 
 [dependencies]
-mcrs_minecraft_entity_type_key.workspace = true
-mcrs_minecraft_pose.workspace = true
 bevy = { version = "0.20.1", default-features = false, features = [
     "std",
     "bevy_asset",
@@ -21,43 +19,11 @@ bevy = { version = "0.20.1", default-features = false, features = [
     "bevy_render",
     "bevy_core_pipeline",
 ] }
-bytemuck = { version = "1", features = ["derive"] }
-glam = { workspace = true, features = ["std"] }
-half = "2"
 mcrs_minecraft_core.workspace = true
-mcrs_minecraft_entity.workspace = true
-mcrs_minecraft_entity_animation.workspace = true
-mcrs_minecraft_entity_visual = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_game_registries.workspace = true
-mcrs_minecraft_item = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_mesh.workspace = true
-mcrs_minecraft_model.workspace = true
-mcrs_minecraft_registries.workspace = true
-mcrs_minecraft_render.workspace = true
-mcrs_minecraft_resource.workspace = true
-mcrs_minecraft_resource_id.workspace = true
-mcrs_minecraft_resource_pack.workspace = true
-mcrs_minecraft_entity_model.workspace = true
-mcrs_minecraft_pack_file.workspace = true
-mcrs_minecraft_render_controller.workspace = true
-mcrs_molang.workspace = true
-mcrs_molang_gpu.workspace = true
-mcrs_molang_vm.workspace = true
-serde.workspace = true
-serde_json.workspace = true
-wgpu = { version = "30", default-features = false, features = ["wgsl"] }
-
-[dev-dependencies]
-naga = { workspace = true, features = ["wgsl-in"] }
-criterion = { workspace = true }
-mcrs_minecraft_fixtures.workspace = true
-futures-lite = "2"
-image = { version = "0.25", default-features = false, features = ["png"] }
-mcrs_minecraft_client_jar.workspace = true
-nv-flip = "0.1.2"
-wgpu = { version = "30", features = ["metal", "wgsl"] }
-wgsl-parse.workspace = true
-
-[[bench]]
-name = "layers"
-harness = false
+mcrs_minecraft_entity_gpu.workspace = true
+mcrs_minecraft_entity_library.workspace = true
+mcrs_minecraft_entity_view.workspace = true
+mcrs_minecraft_render_deferred.workspace = true
+mcrs_minecraft_render_format.workspace = true
+mcrs_minecraft_render_frame.workspace = true
+wgpu = { version = "30", default-features = false }

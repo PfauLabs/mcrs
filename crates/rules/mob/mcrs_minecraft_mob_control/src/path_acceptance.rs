@@ -1,5 +1,5 @@
-use mcrs_minecraft_pathfind::Node;
-use mcrs_minecraft_pathfind::Path;
+use mcrs_minecraft_path::Node;
+use mcrs_minecraft_path::Path;
 
 use crate::PathResult;
 

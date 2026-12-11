@@ -1,0 +1,590 @@
+{
+  "target": {
+    "operators": [
+      "adventureplacer1"
+    ]
+  },
+  "observe": {
+    "swing": true
+  },
+  "steps": [
+    {
+      "id": "join",
+      "join": "adventureplacer1"
+    },
+    {
+      "id": "prepare",
+      "console": {
+        "lines": [
+          "difficulty peaceful",
+          "gamerule spawn_mobs false",
+          "kill @e[type=!minecraft:player]",
+          "fill -5 -60 -5 5 -55 8 minecraft:air",
+          "fill -5 -61 -5 5 -61 8 minecraft:stone",
+          "tp adventureplacer1 0.5 -60 0.5 0 0"
+        ]
+      }
+    },
+    {
+      "id": "sync",
+      "sync_position": "adventureplacer1"
+    },
+    {
+      "id": "setup_survival_no_component",
+      "console": {
+        "lines": [
+          "gamemode survival adventureplacer1",
+          "clear adventureplacer1",
+          "item replace entity adventureplacer1 weapon.mainhand with minecraft:dirt",
+          "setblock -4 -60 2 minecraft:stone",
+          "setblock -4 -59 2 minecraft:air"
+        ]
+      }
+    },
+    {
+      "id": "place_survival_no_component",
+      "use_item_on": {
+        "client": "adventureplacer1",
+        "hand": "main",
+        "position": [
+          -4,
+          -60,
+          2
+        ],
+        "face": "up",
+        "sequence": 1
+      }
+    },
+    {
+      "id": "read_survival_no_component",
+      "console": {
+        "lines": [
+          "execute if block -4 -59 2 minecraft:dirt"
+        ]
+      }
+    },
+    {
+      "id": "setup_adventure_no_component",
+      "console": {
+        "lines": [
+          "gamemode adventure adventureplacer1",
+          "clear adventureplacer1",
+          "item replace entity adventureplacer1 weapon.mainhand with minecraft:dirt",
+          "setblock -3 -60 2 minecraft:stone",
+          "setblock -3 -59 2 minecraft:air"
+        ]
+      }
+    },
+    {
+      "id": "place_adventure_no_component",
+      "use_item_on": {
+        "client": "adventureplacer1",
+        "hand": "main",
+        "position": [
+          -3,
+          -60,
+          2
+        ],
+        "face": "up",
+        "sequence": 2
+      }
+    },
+    {
+      "id": "read_adventure_no_component",
+      "console": {
+        "lines": [
+          "execute if block -3 -59 2 minecraft:dirt"
+        ]
+      }
+    },
+    {
+      "id": "setup_adventure_stone",
+      "console": {
+        "lines": [
+          "gamemode adventure adventureplacer1",
+          "clear adventureplacer1",
+          "item replace entity adventureplacer1 weapon.mainhand with minecraft:dirt[can_place_on={blocks:\"minecraft:stone\"}]",
+          "setblock -2 -60 2 minecraft:stone",
+          "setblock -2 -59 2 minecraft:air"
+        ]
+      }
+    },
+    {
+      "id": "place_adventure_stone",
+      "use_item_on": {
+        "client": "adventureplacer1",
+        "hand": "main",
+        "position": [
+          -2,
+          -60,
+          2
+        ],
+        "face": "up",
+        "sequence": 3
+      }
+    },
+    {
+      "id": "read_adventure_stone",
+      "console": {
+        "lines": [
+          "execute if block -2 -59 2 minecraft:dirt"
+        ]
+      }
+    },
+    {
+      "id": "setup_adventure_air_on_stone",
+      "console": {
+        "lines": [
+          "gamemode adventure adventureplacer1",
+          "clear adventureplacer1",
+          "item replace entity adventureplacer1 weapon.mainhand with minecraft:dirt[can_place_on={blocks:\"minecraft:air\"}]",
+          "setblock -1 -60 2 minecraft:stone",
+          "setblock -1 -59 2 minecraft:air"
+        ]
+      }
+    },
+    {
+      "id": "place_adventure_air_on_stone",
+      "use_item_on": {
+        "client": "adventureplacer1",
+        "hand": "main",
+        "position": [
+          -1,
+          -60,
+          2
+        ],
+        "face": "up",
+        "sequence": 4
+      }
+    },
+    {
+      "id": "read_adventure_air_on_stone",
+      "console": {
+        "lines": [
+          "execute if block -1 -59 2 minecraft:dirt"
+        ]
+      }
+    },
+    {
+      "id": "setup_adventure_dirt_on_grass",
+      "console": {
+        "lines": [
+          "gamemode adventure adventureplacer1",
+          "clear adventureplacer1",
+          "item replace entity adventureplacer1 weapon.mainhand with minecraft:dirt[can_place_on={blocks:\"minecraft:dirt\"}]",
+          "setblock 0 -61 2 minecraft:dirt",
+          "setblock 0 -60 2 minecraft:short_grass",
+          "setblock 0 -59 2 minecraft:air"
+        ]
+      }
+    },
+    {
+      "id": "place_adventure_dirt_on_grass",
+      "use_item_on": {
+        "client": "adventureplacer1",
+        "hand": "main",
+        "position": [
+          0,
+          -60,
+          2
+        ],
+        "face": "up",
+        "sequence": 5
+      }
+    },
+    {
+      "id": "read_adventure_dirt_on_grass",
+      "console": {
+        "lines": [
+          "execute if block 0 -60 2 minecraft:dirt",
+          "execute if block 0 -60 2 minecraft:short_grass"
+        ]
+      }
+    },
+    {
+      "id": "setup_adventure_grass_on_grass",
+      "console": {
+        "lines": [
+          "gamemode adventure adventureplacer1",
+          "clear adventureplacer1",
+          "item replace entity adventureplacer1 weapon.mainhand with minecraft:dirt[can_place_on={blocks:\"minecraft:short_grass\"}]",
+          "setblock 1 -61 2 minecraft:dirt",
+          "setblock 1 -60 2 minecraft:short_grass",
+          "setblock 1 -59 2 minecraft:air"
+        ]
+      }
+    },
+    {
+      "id": "place_adventure_grass_on_grass",
+      "use_item_on": {
+        "client": "adventureplacer1",
+        "hand": "main",
+        "position": [
+          1,
+          -60,
+          2
+        ],
+        "face": "up",
+        "sequence": 6
+      }
+    },
+    {
+      "id": "read_adventure_grass_on_grass",
+      "console": {
+        "lines": [
+          "execute if block 1 -60 2 minecraft:dirt",
+          "execute if block 1 -60 2 minecraft:short_grass"
+        ]
+      }
+    },
+    {
+      "id": "setup_adventure_bad_property",
+      "console": {
+        "lines": [
+          "gamemode adventure adventureplacer1",
+          "clear adventureplacer1",
+          "item replace entity adventureplacer1 weapon.mainhand with minecraft:dirt[can_place_on={blocks:\"minecraft:stone\",state:{foo:\"bar\"}}]",
+          "setblock 2 -60 2 minecraft:stone",
+          "setblock 2 -59 2 minecraft:air"
+        ]
+      }
+    },
+    {
+      "id": "place_adventure_bad_property",
+      "use_item_on": {
+        "client": "adventureplacer1",
+        "hand": "main",
+        "position": [
+          2,
+          -60,
+          2
+        ],
+        "face": "up",
+        "sequence": 7
+      }
+    },
+    {
+      "id": "read_adventure_bad_property",
+      "console": {
+        "lines": [
+          "execute if block 2 -59 2 minecraft:dirt"
+        ]
+      }
+    },
+    {
+      "id": "setup_adventure_bad_value",
+      "console": {
+        "lines": [
+          "gamemode adventure adventureplacer1",
+          "clear adventureplacer1",
+          "item replace entity adventureplacer1 weapon.mainhand with minecraft:dirt[can_place_on={blocks:\"minecraft:oak_log\",state:{axis:\"w\"}}]",
+          "setblock 3 -60 3 minecraft:oak_log",
+          "setblock 3 -59 3 minecraft:air"
+        ]
+      }
+    },
+    {
+      "id": "place_adventure_bad_value",
+      "use_item_on": {
+        "client": "adventureplacer1",
+        "hand": "main",
+        "position": [
+          3,
+          -60,
+          3
+        ],
+        "face": "up",
+        "sequence": 8
+      }
+    },
+    {
+      "id": "read_adventure_bad_value",
+      "console": {
+        "lines": [
+          "execute if block 3 -59 3 minecraft:dirt"
+        ]
+      }
+    },
+    {
+      "id": "setup_adventure_bad_then_good",
+      "console": {
+        "lines": [
+          "gamemode adventure adventureplacer1",
+          "clear adventureplacer1",
+          "item replace entity adventureplacer1 weapon.mainhand with minecraft:dirt[can_place_on=[{blocks:\"minecraft:stone\",state:{foo:\"bar\"}},{blocks:\"minecraft:stone\"}]]",
+          "setblock 3 -60 2 minecraft:stone",
+          "setblock 3 -59 2 minecraft:air"
+        ]
+      }
+    },
+    {
+      "id": "place_adventure_bad_then_good",
+      "use_item_on": {
+        "client": "adventureplacer1",
+        "hand": "main",
+        "position": [
+          3,
+          -60,
+          2
+        ],
+        "face": "up",
+        "sequence": 9
+      }
+    },
+    {
+      "id": "read_adventure_bad_then_good",
+      "console": {
+        "lines": [
+          "execute if block 3 -59 2 minecraft:dirt"
+        ]
+      }
+    },
+    {
+      "id": "setup_adventure_nbt_no_block_entity",
+      "console": {
+        "lines": [
+          "gamemode adventure adventureplacer1",
+          "clear adventureplacer1",
+          "item replace entity adventureplacer1 weapon.mainhand with minecraft:dirt[can_place_on={blocks:\"minecraft:stone\",nbt:{}}]",
+          "setblock 4 -60 2 minecraft:stone",
+          "setblock 4 -59 2 minecraft:air"
+        ]
+      }
+    },
+    {
+      "id": "place_adventure_nbt_no_block_entity",
+      "use_item_on": {
+        "client": "adventureplacer1",
+        "hand": "main",
+        "position": [
+          4,
+          -60,
+          2
+        ],
+        "face": "up",
+        "sequence": 10
+      }
+    },
+    {
+      "id": "read_adventure_nbt_no_block_entity",
+      "console": {
+        "lines": [
+          "execute if block 4 -59 2 minecraft:dirt"
+        ]
+      }
+    },
+    {
+      "id": "setup_adventure_nbt_banner_match",
+      "console": {
+        "lines": [
+          "gamemode adventure adventureplacer1",
+          "clear adventureplacer1",
+          "item replace entity adventureplacer1 weapon.mainhand with minecraft:dirt[can_place_on={blocks:\"minecraft:white_banner\",nbt:{id:\"minecraft:banner\"}}]",
+          "setblock -4 -60 4 minecraft:white_banner",
+          "setblock -4 -59 4 minecraft:air"
+        ]
+      }
+    },
+    {
+      "id": "place_adventure_nbt_banner_match",
+      "use_item_on": {
+        "client": "adventureplacer1",
+        "hand": "main",
+        "position": [
+          -4,
+          -60,
+          4
+        ],
+        "face": "up",
+        "sequence": 11
+      }
+    },
+    {
+      "id": "read_adventure_nbt_banner_match",
+      "console": {
+        "lines": [
+          "execute if block -4 -59 4 minecraft:dirt"
+        ]
+      }
+    },
+    {
+      "id": "setup_adventure_nbt_banner_no_match",
+      "console": {
+        "lines": [
+          "gamemode adventure adventureplacer1",
+          "clear adventureplacer1",
+          "item replace entity adventureplacer1 weapon.mainhand with minecraft:dirt[can_place_on={blocks:\"minecraft:white_banner\",nbt:{id:\"minecraft:chest\"}}]",
+          "setblock -3 -60 4 minecraft:white_banner",
+          "setblock -3 -59 4 minecraft:air"
+        ]
+      }
+    },
+    {
+      "id": "place_adventure_nbt_banner_no_match",
+      "use_item_on": {
+        "client": "adventureplacer1",
+        "hand": "main",
+        "position": [
+          -3,
+          -60,
+          4
+        ],
+        "face": "up",
+        "sequence": 12
+      }
+    },
+    {
+      "id": "read_adventure_nbt_banner_no_match",
+      "console": {
+        "lines": [
+          "execute if block -3 -59 4 minecraft:dirt"
+        ]
+      }
+    },
+    {
+      "id": "setup_adventure_components_ignored",
+      "console": {
+        "lines": [
+          "gamemode adventure adventureplacer1",
+          "clear adventureplacer1",
+          "item replace entity adventureplacer1 weapon.mainhand with minecraft:dirt[can_place_on={blocks:\"minecraft:white_banner\",components:{\"minecraft:custom_name\":\"x\"}}]",
+          "setblock -2 -60 4 minecraft:white_banner",
+          "setblock -2 -59 4 minecraft:air"
+        ]
+      }
+    },
+    {
+      "id": "place_adventure_components_ignored",
+      "use_item_on": {
+        "client": "adventureplacer1",
+        "hand": "main",
+        "position": [
+          -2,
+          -60,
+          4
+        ],
+        "face": "up",
+        "sequence": 13
+      }
+    },
+    {
+      "id": "read_adventure_components_ignored",
+      "console": {
+        "lines": [
+          "execute if block -2 -59 4 minecraft:dirt"
+        ]
+      }
+    },
+    {
+      "id": "setup_stale_first_unnamed",
+      "console": {
+        "lines": [
+          "gamemode adventure adventureplacer1",
+          "clear adventureplacer1",
+          "item replace entity adventureplacer1 weapon.mainhand with minecraft:dirt[can_place_on={blocks:\"minecraft:white_banner\",nbt:{CustomName:\"a\"}}] 16",
+          "setblock -1 -60 4 minecraft:white_banner",
+          "setblock -1 -59 4 minecraft:air"
+        ]
+      }
+    },
+    {
+      "id": "place_stale_first_unnamed",
+      "use_item_on": {
+        "client": "adventureplacer1",
+        "hand": "main",
+        "position": [
+          -1,
+          -60,
+          4
+        ],
+        "face": "up",
+        "sequence": 14
+      }
+    },
+    {
+      "id": "read_stale_first_unnamed",
+      "console": {
+        "lines": [
+          "execute if block -1 -59 4 minecraft:dirt"
+        ]
+      }
+    },
+    {
+      "id": "setup_stale_second",
+      "console": {
+        "lines": [
+          "setblock 0 -60 4 minecraft:white_banner{CustomName:\"a\"}",
+          "setblock 0 -59 4 minecraft:air",
+          "data get block 0 -60 4"
+        ]
+      }
+    },
+    {
+      "id": "place_stale_second",
+      "use_item_on": {
+        "client": "adventureplacer1",
+        "hand": "main",
+        "position": [
+          0,
+          -60,
+          4
+        ],
+        "face": "up",
+        "sequence": 15
+      }
+    },
+    {
+      "id": "read_stale_second",
+      "console": {
+        "lines": [
+          "execute if block 0 -59 4 minecraft:dirt"
+        ]
+      }
+    },
+    {
+      "id": "setup_fresh_named",
+      "console": {
+        "lines": [
+          "gamemode adventure adventureplacer1",
+          "clear adventureplacer1",
+          "item replace entity adventureplacer1 weapon.mainhand with minecraft:dirt[can_place_on={blocks:\"minecraft:white_banner\",nbt:{CustomName:\"a\"}}]",
+          "setblock 1 -60 4 minecraft:white_banner{CustomName:\"a\"}",
+          "setblock 1 -59 4 minecraft:air"
+        ]
+      }
+    },
+    {
+      "id": "place_fresh_named",
+      "use_item_on": {
+        "client": "adventureplacer1",
+        "hand": "main",
+        "position": [
+          1,
+          -60,
+          4
+        ],
+        "face": "up",
+        "sequence": 16
+      }
+    },
+    {
+      "id": "read_fresh_named",
+      "console": {
+        "lines": [
+          "execute if block 1 -59 4 minecraft:dirt"
+        ]
+      }
+    },
+    {
+      "id": "decode_errors",
+      "console": {
+        "lines": [
+          "item replace entity adventureplacer1 weapon.mainhand with minecraft:dirt[can_place_on={blocks:\"minecraft:no_such_block\"}]",
+          "item replace entity adventureplacer1 weapon.mainhand with minecraft:dirt[can_place_on={blocks:\"#minecraft:no_such_tag\"}]",
+          "item replace entity adventureplacer1 weapon.mainhand with minecraft:dirt[can_place_on=[]]",
+          "item replace entity adventureplacer1 weapon.mainhand with minecraft:dirt[can_place_on={blocks:\"minecraft:stone\",state:{foo:\"bar\"}}]"
+        ]
+      }
+    }
+  ]
+}

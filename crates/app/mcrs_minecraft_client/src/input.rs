@@ -2,22 +2,21 @@ use bevy::ecs::system::SystemParam;
 use bevy::input::mouse::{AccumulatedMouseMotion, MouseWheel};
 use bevy::prelude::*;
 use bevy::window::{CursorGrabMode, CursorOptions, PrimaryWindow};
-use mcrs_minecraft_engine_item::Selected;
-use mcrs_minecraft_engine_world::entity::physics::Transform as PhysicsTransform;
+use mcrs_minecraft_engine_entity::Transform as PhysicsTransform;
+use mcrs_minecraft_engine_slots::Selected;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_game_mode::PlayerGameMode;
 use mcrs_minecraft_item::LAST_HOTBAR_SLOT;
 
-use mcrs_minecraft_client_gui::item_key_codes;
-use mcrs_minecraft_client_gui::menu_screens_plugin::MenuScreensPlugin;
-use mcrs_minecraft_client_gui::wheel_notches;
+use mcrs_minecraft_client_camera::CursorFocus;
 use mcrs_minecraft_client_options::ClientOptions;
+use mcrs_minecraft_client_player::{LocalPlayerTick, MovementInput};
+use mcrs_minecraft_client_session::Player;
 use mcrs_minecraft_client_world::attack_input::AttackInput;
-use mcrs_minecraft_client_world::local_player::LocalPlayerTick;
-use mcrs_minecraft_client_world::movement_input::MovementInput;
-use mcrs_minecraft_client_world::player::Player;
-use mcrs_minecraft_client_world::screen::Screen;
 use mcrs_minecraft_game_mode::Abilities;
+use mcrs_minecraft_gui_container::click_state::notches_per_unit;
+use mcrs_minecraft_gui_container::item_key_codes;
+use mcrs_minecraft_gui_in_world::PausePlugin;
 use mcrs_minecraft_gui_screen::ScreenStack;
 
 const FLY_SPEED_PER_NOTCH: f32 = 0.005;
@@ -32,8 +31,12 @@ pub struct ClientInputPlugin;
 
 impl Plugin for ClientInputPlugin {
     fn build(&self, app: &mut App) {
+        let read_movement = read_movement_keys.before(LocalPlayerTick);
+        #[cfg(feature = "dev")]
+        let read_movement = read_movement.before(mcrs_minecraft_client_dev::ScriptedFlightSystems);
         app.init_resource::<AttackInput>()
-            .add_systems(FixedUpdate, read_movement_keys.before(LocalPlayerTick))
+            .add_systems(PreUpdate, track_cursor_focus)
+            .add_systems(FixedUpdate, read_movement)
             .add_systems(
                 RunFixedMainLoop,
                 (
@@ -54,13 +57,13 @@ impl Plugin for ClientInputPlugin {
     }
 
     fn finish(&self, app: &mut App) {
-        if !app.is_plugin_added::<MenuScreensPlugin>() {
+        if !app.is_plugin_added::<PausePlugin>() {
             app.add_systems(Update, release_cursor_on_escape.before(apply_mouse_look));
         }
     }
 }
 
-pub(crate) fn read_movement_keys(
+fn read_movement_keys(
     keys: Res<ButtonInput<KeyCode>>,
     cursor: Single<&CursorOptions, With<PrimaryWindow>>,
     mut input: ResMut<MovementInput>,
@@ -167,7 +170,7 @@ fn read_wheel(
     let mut speed = abilities.flying_speed;
     let mut slot = selected.0;
     for event in wheel.read() {
-        let per_unit = wheel_notches::notches_per_unit(event.unit, window.scale_factor());
+        let per_unit = notches_per_unit(event.unit, window.scale_factor());
         let notches = sums.add(f64::from(event.x) * per_unit, f64::from(event.y) * per_unit);
         if notches.horizontal == 0 && notches.vertical == 0 {
             continue;
@@ -237,16 +240,12 @@ fn release_cursor_on_escape(
 
 #[derive(SystemParam)]
 pub(crate) struct OpenScreens<'w> {
-    screen: Option<Res<'w, Screen>>,
     stack: Option<Res<'w, ScreenStack>>,
 }
 
 impl OpenScreens<'_> {
     fn none(&self) -> bool {
-        self.screen
-            .as_deref()
-            .is_none_or(|screen| *screen == Screen::None)
-            && self.stack.as_deref().is_none_or(ScreenStack::is_empty)
+        self.stack.as_deref().is_none_or(ScreenStack::is_empty)
     }
 }
 
@@ -255,6 +254,18 @@ pub(crate) fn cursor_grabbed_without_screen(
     cursor: Single<&CursorOptions, With<PrimaryWindow>>,
 ) -> bool {
     cursor.grab_mode != CursorGrabMode::None && screens.none()
+}
+
+fn track_cursor_focus(
+    screens: OpenScreens,
+    cursor: Single<&CursorOptions, With<PrimaryWindow>>,
+    mut focus: ResMut<CursorFocus>,
+) {
+    focus.set_if_neq(if cursor_grabbed_without_screen(screens, cursor) {
+        CursorFocus::World
+    } else {
+        CursorFocus::Interface
+    });
 }
 
 #[cfg(not(target_family = "wasm"))]
@@ -288,6 +299,8 @@ pub(crate) fn apply_mouse_look(
 
 #[cfg(test)]
 mod tests {
+    use mcrs_minecraft_gui_screen::{GuiScreenPlugin, ScreenEntry};
+
     use super::*;
 
     #[test]
@@ -340,6 +353,39 @@ mod tests {
         ] {
             assert_eq!(slot_after(slot, wheel), after, "slot {slot}, wheel {wheel}");
         }
+    }
+
+    #[test]
+    fn the_cursor_focus_is_on_the_world_while_the_cursor_is_grabbed_without_a_screen() {
+        let mut app = App::new();
+        app.add_plugins((bevy::input::InputPlugin, GuiScreenPlugin))
+            .init_resource::<CursorFocus>()
+            .add_systems(Update, track_cursor_focus);
+        let window = app
+            .world_mut()
+            .spawn((
+                PrimaryWindow,
+                CursorOptions {
+                    grab_mode: CursorGrabMode::Locked,
+                    ..default()
+                },
+            ))
+            .id();
+        let focus = |app: &App| *app.world().resource::<CursorFocus>();
+        app.update();
+        assert_eq!(focus(&app), CursorFocus::World);
+        let screen = app.world_mut().spawn(ScreenEntry::default()).id();
+        app.update();
+        assert_eq!(focus(&app), CursorFocus::Interface, "a screen is open");
+        app.world_mut().despawn(screen);
+        app.update();
+        assert_eq!(focus(&app), CursorFocus::World);
+        app.world_mut()
+            .get_mut::<CursorOptions>(window)
+            .unwrap()
+            .grab_mode = CursorGrabMode::None;
+        app.update();
+        assert_eq!(focus(&app), CursorFocus::Interface, "the cursor is free");
     }
 
     #[test]

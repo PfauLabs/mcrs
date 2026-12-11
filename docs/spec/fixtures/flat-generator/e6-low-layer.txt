@@ -1,0 +1,27 @@
+# Experiment FLAT-E6 of docs/spec/flat-generator.md, section "Experiments".
+# Run E: a new world with the seed 42, level-type minecraft:normal, and the pack valid/ enabled.
+# The first box of fgen:feattorch is full before the second box is forced.
+# Lines that start with "# " are notes. A line that starts with "> " is a console command,
+# and the indented lines after it are its feedback. Each fill removes the blocks that it counts.
+#
+> execute in fgen:feattorch run forceload add -32 -32 47 47
+  Marked 25 chunks in fgen:feattorch from [-2, -2] to [2, 2] to be force loaded
+> execute in fgen:feat run forceload add -32 -32 47 47
+  Marked 25 chunks in fgen:feat from [-2, -2] to [2, 2] to be force loaded
+> execute in fgen:feattorch run forceload add 1968 1968 2047 2047
+  Marked 25 chunks in fgen:feattorch from [123, 123] to [127, 127] to be force loaded
+> execute in fgen:feat run fill -16 -52 -16 31 -52 31 minecraft:air replace minecraft:short_grass
+  Successfully filled 562 block(s)
+> execute in fgen:feattorch run fill -16 -59 -16 31 -59 31 minecraft:air replace minecraft:short_grass
+  Successfully filled 489 block(s)
+> execute in fgen:feattorch run fill -16 -59 -16 31 -59 31 minecraft:air replace minecraft:torch
+  Successfully filled 1779 block(s)
+> execute in fgen:feattorch run fill -16 -58 -16 31 -58 31 minecraft:air replace minecraft:short_grass
+  No blocks were filled
+> execute in fgen:feattorch run fill 1984 -59 1984 2031 -59 2031 minecraft:air replace minecraft:short_grass
+  Successfully filled 526 block(s)
+> execute in fgen:feattorch run fill 1984 -59 1984 2031 -59 2031 minecraft:air replace minecraft:torch
+  Successfully filled 1745 block(s)
+> execute in fgen:feattorch run fill 1984 -58 1984 2031 -58 2031 minecraft:air replace minecraft:short_grass
+  No blocks were filled
+  Stopping the server

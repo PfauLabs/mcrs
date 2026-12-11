@@ -1,21 +1,62 @@
 [
   {
     "profile": "proxy",
-    "crate": "mcrs_minecraft_bedrock_protocol",
-    "refuses": [
-      "bevy*",
-      "mcrs_minecraft_registries",
-      "mcrs_minecraft_bedrock_protocol_game"
-    ]
-  },
-  {
-    "profile": "proxy",
-    "crate": "mcrs_minecraft_protocol_game",
+    "crate": "mcrs_minecraft_protocol_field",
     "refuses": [
       "mcrs_minecraft_inventory_click",
       "mcrs_minecraft_inventory_menu",
       "mcrs_minecraft_inventory_player",
       "mcrs_minecraft_inventory_transaction"
+    ]
+  },
+  {
+    "profile": "proxy",
+    "crate": "mcrs_minecraft_protocol_clientbound",
+    "refuses": [
+      "mcrs_minecraft_inventory_click",
+      "mcrs_minecraft_inventory_menu",
+      "mcrs_minecraft_inventory_player",
+      "mcrs_minecraft_inventory_transaction"
+    ]
+  },
+  {
+    "profile": "proxy",
+    "crate": "mcrs_minecraft_protocol_serverbound",
+    "refuses": [
+      "mcrs_minecraft_inventory_click",
+      "mcrs_minecraft_inventory_menu",
+      "mcrs_minecraft_inventory_player",
+      "mcrs_minecraft_inventory_transaction"
+    ]
+  },
+  {
+    "profile": "bot",
+    "crate": "mcrs_minecraft_client_headless",
+    "refuses": [
+      "wgpu",
+      "bevy_render",
+      "bevy_window",
+      "winit"
+    ]
+  },
+  {
+    "profile": "bot",
+    "crate": "mcrs_minecraft_entity_view",
+    "refuses": [
+      "wgpu",
+      "bevy_render",
+      "bevy_window",
+      "winit"
+    ]
+  },
+  {
+    "profile": "bot",
+    "crate": "mcrs_minecraft_client_options_file",
+    "refuses": [
+      "wgpu",
+      "bevy_render",
+      "bevy_window",
+      "winit"
     ]
   },
   {
@@ -25,6 +66,115 @@
       "mcrs_minecraft_vanilla_*",
       "mcrs_minecraft_worldgen*",
       "!mcrs_minecraft_worldgen_key"
+    ]
+  },
+  {
+    "profile": "minigame-server",
+    "crate": "mcrs_minecraft_vanilla_command",
+    "refuses": [
+      "mcrs_minecraft_vanilla_access",
+      "mcrs_minecraft_vanilla_server_state",
+      "mcrs_minecraft_worldgen*",
+      "!mcrs_minecraft_worldgen_key"
+      ]
+    },
+  {
+    "profile": "minigame-server",
+    "crate": "mcrs_minecraft_inventory_minigame",
+    "refuses": [
+      "mcrs_minecraft_vanilla_inventory_persistence"
+    ]
+  },
+    {
+    "profile": "kernel-caller",
+    "crate": "mcrs_minecraft_entity_library",
+    "refuses": [
+      "bevy*",
+      "wgpu",
+      "tokio"
+    ]
+  },
+  {
+    "profile": "kernel-caller",
+    "crate": "mcrs_minecraft_entity_gpu",
+    "refuses": [
+      "bevy*",
+      "tokio"
+    ]
+  },
+  {
+    "profile": "kernel-caller",
+    "crate": "mcrs_minecraft_replication",
+    "refuses": [
+      "bevy*",
+      "tokio"
+    ]
+  },
+  {
+    "profile": "kernel-caller",
+    "crate": "mcrs_minecraft_replication_codec",
+    "refuses": [
+      "bevy*",
+      "tokio"
+    ]
+  },
+  {
+    "profile": "kernel-caller",
+    "crate": "mcrs_minecraft_render_format",
+    "refuses": [
+      "bevy*",
+      "tokio"
+    ]
+  },
+  {
+    "profile": "anti-cheat",
+    "crate": "mcrs_minecraft_inventory_server",
+    "refuses": [
+      "mcrs_minecraft_inventory_server_decode"
+    ]
+  },
+  {
+    "profile": "anti-cheat",
+    "crate": "mcrs_minecraft_inventory_server_sync",
+    "refuses": [
+      "mcrs_minecraft_inventory_server_decode"
+    ]
+  },
+  {
+    "profile": "model-and-structure-viewer",
+    "crate": "mcrs_minecraft_block_model",
+    "refuses": [
+      "mcrs_minecraft_network",
+      "tokio",
+      "wgpu"
+    ]
+  },
+  {
+    "profile": "online-world-map",
+    "crate": "mcrs_minecraft_client_column",
+    "refuses": [
+      "bevy*",
+      "tokio",
+      "mcrs_minecraft_network",
+      "mcrs_minecraft_client_world"
+    ]
+  },
+  {
+    "profile": "minigame-server",
+    "crate": "mcrs_minecraft_vanilla_worldgen_flat",
+    "refuses": [
+      "mcrs_minecraft_vanilla_*",
+      "mcrs_minecraft_worldgen*",
+      "!mcrs_minecraft_worldgen_key",
+      "!mcrs_minecraft_worldgen_flat"
+    ]
+  },
+  {
+    "profile": "minigame-server",
+    "crate": "mcrs_minecraft_vanilla_block_drops",
+    "refuses": [
+      "mcrs_minecraft_vanilla_*",
+      "!mcrs_minecraft_vanilla_block_drops"
     ]
   }
 ]

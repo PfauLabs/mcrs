@@ -2,13 +2,14 @@ use bevy_ecs::prelude::*;
 use bevy_math::DVec3;
 use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_engine_item::Dropped;
-use mcrs_minecraft_item_component::Count;
+use mcrs_minecraft_item_stack::Count;
+use mcrs_minecraft_item_stack_fixtures::report_names;
 use mcrs_minecraft_item_table::{DefinitionFile, ItemTable, bake};
 use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol_game::serverbound::ServerboundChatCommand;
-use mcrs_minecraft_protocol_game::text::TextContent;
+use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
 use mcrs_minecraft_server::{VanillaEntityPhysicsPlugin, VanillaItemEntityPlugin};
+use mcrs_minecraft_text::TextContent;
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
 
@@ -33,7 +34,7 @@ fn table() -> ItemTable {
             name: "test",
             bytes: bytes.as_bytes(),
         }),
-        &ItemTable::leak([]),
+        report_names().expect("the report names load"),
     )
     .expect("the test items bake")
     .table

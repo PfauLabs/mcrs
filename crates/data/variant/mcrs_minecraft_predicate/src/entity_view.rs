@@ -2,15 +2,15 @@ use core::iter;
 
 use glam::DVec3;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_item::component::equippable::EquipmentSlot;
+use mcrs_minecraft_item_equipment::EquipmentSlot;
+use mcrs_minecraft_location_predicate::BlockHost;
 use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_voxel::BlockPos;
 
-use crate::active_effect::ActiveEffect;
-use crate::item_subject::ItemSubject;
+use mcrs_minecraft_item_predicate::ItemSubject;
 
 pub trait EntityView {
     type Entity: Copy + PartialEq;
@@ -118,4 +118,16 @@ pub trait EntityView {
     fn has_scoreboard_tag(&self, _entity: Self::Entity, _tag: &str) -> Option<bool> {
         None
     }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ActiveEffect {
+    pub amplifier: i32,
+    pub duration: i32,
+    pub ambient: bool,
+    pub visible: bool,
+}
+
+impl<F, E: Copy + PartialEq> EntityView for BlockHost<F, E> {
+    type Entity = E;
 }

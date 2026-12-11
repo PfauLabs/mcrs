@@ -281,5 +281,5 @@ pub fn client_tree(
             builder.redirect(id, target, None)?;
         }
     }
-    Ok(builder.freeze()?)
+    Ok(builder.freeze(&[])?)
 }

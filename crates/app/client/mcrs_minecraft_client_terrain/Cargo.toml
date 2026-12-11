@@ -1,0 +1,63 @@
+[package]
+name = "mcrs_minecraft_client_terrain"
+description = "The terrain stream of a Minecraft client: the block catalog, the section loader and its arena, the mesh queue, the biome tints, the cave culling and the title panorama"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+
+[dependencies]
+mcrs_minecraft_client_session.workspace = true
+mcrs_minecraft_biome.workspace = true
+mcrs_minecraft_biome_file.workspace = true
+mcrs_minecraft_block = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_block_model.workspace = true
+mcrs_minecraft_client_column_cache.workspace = true
+mcrs_minecraft_client_column.workspace = true
+mcrs_minecraft_codec.workspace = true
+mcrs_minecraft_dimension.workspace = true
+mcrs_minecraft_dimension_environment = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_engine_column_lifecycle.workspace = true
+mcrs_minecraft_font = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_gui_atlas.workspace = true
+mcrs_minecraft_gui_debug.workspace = true
+mcrs_minecraft_item_model.workspace = true
+mcrs_minecraft_mesh.workspace = true
+mcrs_minecraft_mesh_block.workspace = true
+mcrs_minecraft_mesh_format.workspace = true
+mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_render.workspace = true
+mcrs_minecraft_render_terrain.workspace = true
+mcrs_minecraft_render_frame.workspace = true
+mcrs_minecraft_render_layout.workspace = true
+mcrs_minecraft_render_panorama.workspace = true
+mcrs_minecraft_render_sprites.workspace = true
+mcrs_minecraft_resource.workspace = true
+mcrs_minecraft_resource_id.workspace = true
+mcrs_minecraft_resource_set.workspace = true
+mcrs_minecraft_volume.workspace = true
+mcrs_voxel.workspace = true
+bevy = { version = "0.20.1", default-features = false, features = [
+    "std",
+    "bevy_asset",
+    "bevy_state",
+    "bevy_render",
+    "bevy_image",
+] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-metal = { version = "0.3", default-features = false, features = ["std", "MTLCaptureManager", "MTLDevice"] }
+
+[dev-dependencies]
+mcrs_minecraft_chunk = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_network = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_registry_fixtures.workspace = true
+mcrs_minecraft_registry_receive.workspace = true
+mcrs_minecraft_resource_set = { workspace = true, features = ["test-support"] }

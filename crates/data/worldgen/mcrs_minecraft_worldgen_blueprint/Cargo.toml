@@ -1,0 +1,19 @@
+[package]
+name = "mcrs_minecraft_worldgen_blueprint"
+description = "The notation that writes a structure template in code"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+glam = { workspace = true, features = ["std"] }
+mcrs_minecraft_block_key.workspace = true
+mcrs_minecraft_core.workspace = true
+mcrs_minecraft_nbt.workspace = true
+mcrs_minecraft_resource.workspace = true
+mcrs_minecraft_worldgen_feature.workspace = true

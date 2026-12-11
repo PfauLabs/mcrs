@@ -1,9 +1,9 @@
 use bevy::prelude::*;
-use mcrs_minecraft_client::test_support::ServerAnswers;
-use mcrs_minecraft_client::test_support::connection;
-use mcrs_minecraft_client::test_support::player_slot;
-use mcrs_minecraft_client::test_support::round_trip;
-use mcrs_minecraft_client::test_support::update_until;
+use mcrs_minecraft_client_local_server::test_support::ServerAnswers;
+use mcrs_minecraft_client_local_server::test_support::connection;
+use mcrs_minecraft_client_local_server::test_support::player_slot;
+use mcrs_minecraft_client_local_server::test_support::round_trip;
+use mcrs_minecraft_client_local_server::test_support::update_until;
 use mcrs_minecraft_container_click::Click;
 use mcrs_minecraft_container_click::ClickKind;
 use mcrs_minecraft_engine_inventory_menu::MenuButtons;
@@ -12,25 +12,24 @@ use mcrs_minecraft_engine_inventory_menu::MenuParts;
 use mcrs_minecraft_engine_inventory_menu::MenuTitle;
 use mcrs_minecraft_engine_inventory_menu::Menus;
 use mcrs_minecraft_engine_item::ItemCommandsExt;
-use mcrs_minecraft_engine_item::Slots;
 use mcrs_minecraft_engine_item::StackCommandsExt;
-use mcrs_minecraft_engine_world::world::dimension_builders::DimensionBuild;
-use mcrs_minecraft_engine_world::world::dimension_builders::DimensionBuilders;
-use mcrs_minecraft_inventory_client::MenuAction;
-use mcrs_minecraft_inventory_client::MenuInput;
+use mcrs_minecraft_engine_slots::Slots;
+use mcrs_minecraft_engine_world::{DimensionBuild, DimensionBuilders};
 use mcrs_minecraft_inventory_client::RemoteMenu;
+use mcrs_minecraft_inventory_input::MenuAction;
+use mcrs_minecraft_inventory_input::MenuInput;
 use mcrs_minecraft_inventory_menu::MenuLayout;
-use mcrs_minecraft_item_component::Count;
-use mcrs_minecraft_item_component::Kind;
+use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape::NameTable;
+use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::ItemStack;
-use mcrs_minecraft_item_stack::NameLookup;
-use mcrs_minecraft_item_stack::NameTable;
+use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_menu_key::menu_keys::MenuType;
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::WritePacket;
-use mcrs_minecraft_protocol_game::serverbound::ServerboundChatCommand;
+use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_text::Text;
 
@@ -125,7 +124,7 @@ fn a_server_container_menu_is_held_clicked_and_closed_by_the_client() {
     let viewer = local_world.viewer;
     local_world.give(&[holding(GIVEN_ENTRY, Some(GIVEN))]);
     let app = &mut local_world.app;
-    round_trip(app);
+    round_trip(app).unwrap();
 
     let menu = open_chest(app, viewer, 1);
     let world = app.world();
@@ -158,7 +157,7 @@ fn a_server_container_menu_is_held_clicked_and_closed_by_the_client() {
             action: MenuAction::Click(row.click),
         });
         app.update();
-        round_trip(app);
+        round_trip(app).unwrap();
 
         assert_eq!(
             *app.world().resource::<ServerAnswers>(),
@@ -194,7 +193,7 @@ fn close_with_a_cursor_stack(app: &mut App, viewer: Entity) {
         action: MenuAction::Close,
     });
     app.update();
-    round_trip(app);
+    round_trip(app).unwrap();
     let world = app.world();
     let menus: Vec<Option<i32>> = world
         .get::<Menus>(viewer)
@@ -212,7 +211,7 @@ fn close_with_a_cursor_stack(app: &mut App, viewer: Entity) {
         })
         .collect();
     let held_after_close: Vec<Option<Stack>> = (9..=45)
-        .map(|entry| stack_at(world, viewer, player_slot(entry)))
+        .map(|entry| stack_at(world, viewer, player_slot(entry).unwrap()))
         .collect();
     assert_eq!(
         held_after_close, inventory,
@@ -248,13 +247,15 @@ fn replace_the_open_menu(app: &mut App, viewer: Entity) {
 }
 
 pub(crate) fn open_chest(app: &mut App, viewer: Entity, container_id: i32) -> Entity {
-    connection(app.world_mut()).write_packet(&ServerboundChatCommand {
-        command: Bounded(OPEN_CHEST),
-    });
+    connection(app.world_mut())
+        .unwrap()
+        .write_packet(&ServerboundChatCommand {
+            command: Bounded(OPEN_CHEST),
+        });
     update_until(app, |app| {
         open_container_id(app.world(), viewer) == Some(container_id)
     });
-    round_trip(app);
+    round_trip(app).unwrap();
     let menu = app
         .world()
         .get::<Menus>(viewer)
@@ -336,7 +337,9 @@ fn open_chest_for_player(
 }
 
 pub(crate) fn close_on_server(app: &mut App) {
-    connection(app.world_mut()).write_packet(&ServerboundChatCommand {
-        command: Bounded(CLOSE_MENU),
-    });
+    connection(app.world_mut())
+        .unwrap()
+        .write_packet(&ServerboundChatCommand {
+            command: Bounded(CLOSE_MENU),
+        });
 }

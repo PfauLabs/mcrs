@@ -60,7 +60,7 @@ impl<S: SectionBlocks> CollisionSection for BlockSection<S> {
 mod tests {
     use mcrs_minecraft_physics_fixtures::TestBlocks;
     use mcrs_minecraft_volume::BlockVolumeMut;
-    use mcrs_minecraft_volume::SparseVolume;
+    use mcrs_minecraft_volume_paletted::SparseVolume;
     use mcrs_voxel::BlockPos;
 
     use super::*;

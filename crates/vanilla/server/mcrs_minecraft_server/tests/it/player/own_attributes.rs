@@ -9,16 +9,16 @@ use bevy_ecs::world::World;
 use bevy_math::DVec3;
 use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
-use mcrs_minecraft_engine_host::ToDim;
-use mcrs_minecraft_engine_player::PlayerSprinting;
-use mcrs_minecraft_engine_player::player_network_id;
+use mcrs_minecraft_engine_bus::PacketPayload;
+use mcrs_minecraft_engine_channel::ToDim;
+use mcrs_minecraft_engine_dimension::WorldSave;
+use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, Transform};
+use mcrs_minecraft_engine_player_state::PlayerSprinting;
+use mcrs_minecraft_engine_player_state::player_network_id;
+use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_engine_shared::{
-    DefaultGameMode, InboundPlayerDespawn, PacketPayload, PersistedRegistry, PersistedSnapshot,
+    DefaultGameMode, InboundPlayerDespawn, PersistedRegistry, PersistedSnapshot,
 };
-use mcrs_minecraft_engine_world::entity::physics::Transform;
-use mcrs_minecraft_engine_world::entity::player::ChangeDimensionRequest;
-use mcrs_minecraft_engine_world::session::PlayerSession;
-use mcrs_minecraft_engine_world::world::world_save::WorldSave;
 use mcrs_minecraft_entity_attribute::{
     AttributeInstances, InstanceEdit, InstanceModifier, ModifierKind,
 };
@@ -27,10 +27,12 @@ use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::packets::game::clientbound::ClientboundBundleDelimiter;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Decode, Packet, VarInt};
-use mcrs_minecraft_protocol_game::clientbound::{
+use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundAddEntity, ClientboundSetEntityData, ClientboundUpdateAttributes,
 };
-use mcrs_minecraft_protocol_game::serverbound::{PlayerCommandAction, ServerboundPlayerCommand};
+use mcrs_minecraft_protocol_serverbound::serverbound::{
+    PlayerCommandAction, ServerboundPlayerCommand,
+};
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_save::{PlayerDat, read_player_dat};
 use mcrs_minecraft_server::{

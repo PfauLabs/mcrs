@@ -3,41 +3,48 @@ use std::collections::BTreeMap;
 use bevy::input::ButtonInput;
 use bevy::prelude::*;
 use bytes::Bytes;
-use mcrs_minecraft_client::camera::PlayerCamera;
-use mcrs_minecraft_client::sky::{SkyEnvironment, SkyPlugin};
-use mcrs_minecraft_client_world::column::Column;
-use mcrs_minecraft_client_world::column_cache_plugin::ColumnCachePlugin;
-use mcrs_minecraft_client_world::column_store::ColumnStore;
-use mcrs_minecraft_client_world::columns::Columns;
-use mcrs_minecraft_client_world::dimension::Dimension;
-use mcrs_minecraft_client_world::extent::Extent;
-use mcrs_minecraft_client_world::joined_game::CurrentDimension;
-use mcrs_minecraft_client_world::player::Player;
+use mcrs_minecraft_client::vanilla::VanillaAssets;
+use mcrs_minecraft_client_camera::PlayerCamera;
+use mcrs_minecraft_client_column::{Column, Columns, Dimension};
+use mcrs_minecraft_client_column_cache::{ColumnCachePlugin, ColumnStore};
+use mcrs_minecraft_client_session::{CurrentDimension, Player};
+use mcrs_minecraft_client_sky::{SkyEnvironment, SkyPlugin};
 use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
 use mcrs_minecraft_dimension_environment::environment::WeatherLevel;
 use mcrs_minecraft_dimension_key::registry_keys::DimensionType;
 use mcrs_minecraft_environment::{ClockTimeMarkers, WorldClock, WorldClocks};
 use mcrs_minecraft_game_mode::GameMode;
-use mcrs_minecraft_item::{Items, JukeboxPlayable, JukeboxSong};
-use mcrs_minecraft_item_component_key::registry_keys;
+use mcrs_minecraft_game_registries::jukebox_song::JukeboxSong;
+use mcrs_minecraft_item::Items;
+use mcrs_minecraft_item_component_key::component_type::ComponentType;
+use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
+use mcrs_minecraft_item_shape::{EntryRef, NameLookup, NameTable, ValueView, Values};
+use mcrs_minecraft_item_stack::{Count, ItemTemplate, Kind};
+use mcrs_minecraft_item_table::{ItemTable, StackWithTable};
 use mcrs_minecraft_network::ConnectionState;
 use mcrs_minecraft_network::event;
 use mcrs_minecraft_protocol::Encode;
-use mcrs_minecraft_protocol_game::clientbound::ClientboundRespawn;
-use mcrs_minecraft_protocol_game::player::PlayerSpawnInfo;
-use mcrs_minecraft_registries::{CurrentRegistries, Ref};
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundRespawn;
+use mcrs_minecraft_protocol_field::player::PlayerSpawnInfo;
+use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registry_receive::Received;
-use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
+use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf, rl};
 use mcrs_minecraft_resource_id::Id;
+use mcrs_minecraft_volume::ColumnLayout;
 
 use crate::boot::{boot, receive_registries, received_id};
 
 fn play_app() -> App {
     boot(|app| {
-        app.add_plugins((ColumnCachePlugin::default(), SkyPlugin))
-            .init_resource::<ButtonInput<KeyCode>>()
-            .init_resource::<ClearColor>()
-            .insert_resource(WeatherLevel::default());
+        app.add_plugins((
+            ColumnCachePlugin::default(),
+            SkyPlugin {
+                ready: VanillaAssets::Ready,
+            },
+        ))
+        .init_resource::<ButtonInput<KeyCode>>()
+        .init_resource::<ClearColor>()
+        .insert_resource(WeatherLevel::default());
     })
 }
 
@@ -53,18 +60,21 @@ fn reversed(registry: &'static str) -> impl FnOnce(&mut Received) {
     }
 }
 
-fn disc_song(items: &Items) -> Id<registry_keys::JukeboxSong> {
-    let disc = items
-        .id_of("minecraft:music_disc_13")
+fn disc_song(table: &ItemTable) -> u16 {
+    let disc = table
+        .id(NameTable::Item, rl!("minecraft:music_disc_13"))
         .expect("the item corpus holds the first music disc");
-    let song = items
-        .get(disc)
-        .and_then(|entry| entry.prototype.get::<JukeboxPlayable>())
+    let template = ItemTemplate::new(Kind(disc), Count::ONE);
+    let stack = StackWithTable::of_template(&template, table);
+    let song = stack
+        .value(ComponentType(
+            DataComponentType::JukeboxPlayable.id().number(),
+        ))
         .expect("a music disc names its song");
-    let Ref::Id(song) = &song.0.0 else {
+    let Ok(ValueView::Entry(EntryRef::Id(song))) = ValueView::of(song) else {
         panic!("the corpus names the song by reference");
     };
-    *song
+    u16::try_from(song).expect("a song id is a registry id")
 }
 
 fn dimension_type(app: &App, name: &str) -> Id<DimensionType> {
@@ -131,11 +141,11 @@ fn receive_respawn(
     app.update();
 }
 
-fn column(extent: Extent) -> Column {
-    Column::unlit(extent.min_section_y, vec![None; extent.sections])
+fn column(extent: ColumnLayout) -> Column {
+    Column::unlit(extent.min_section_y, vec![None; extent.sections as usize])
 }
 
-const OVERWORLD_EXTENT: Extent = Extent {
+const OVERWORLD_EXTENT: ColumnLayout = ColumnLayout {
     min_section_y: -4,
     sections: 24,
 };
@@ -178,7 +188,7 @@ fn in_play() -> Play {
     Play { app, connection }
 }
 
-use mcrs_minecraft_protocol_game::ColumnPos;
+use mcrs_voxel::ColumnPos;
 
 #[test]
 fn entering_configuration_clears_the_play_world() {
@@ -188,7 +198,7 @@ fn entering_configuration_clears_the_play_world() {
     } = in_play();
     let before = (
         app.world().resource::<Items>().len(),
-        disc_song(app.world().resource::<Items>()),
+        disc_song(app.world().resource::<ItemTable>()),
         markers_by_clock(&app),
         app.world().resource::<WorldClocks>().len(),
         sky_key(&app).expect("the sky is built in play"),
@@ -229,7 +239,7 @@ fn entering_configuration_clears_the_play_world() {
     join(&mut app, connection);
     let after = (
         app.world().resource::<Items>().len(),
-        disc_song(app.world().resource::<Items>()),
+        disc_song(app.world().resource::<ItemTable>()),
         markers_by_clock(&app),
         app.world().resource::<WorldClocks>().len(),
         sky_key(&app).expect("the login names the dimension again"),
@@ -271,7 +281,7 @@ fn a_respawn_into_another_dimension_replaces_the_client_world() {
 
     app.world_mut().resource_mut::<ColumnStore>().insert(
         ColumnPos::new(3, 3),
-        column(Extent {
+        column(ColumnLayout {
             min_section_y: 0,
             sections: 16,
         }),
@@ -295,15 +305,18 @@ fn the_session_registries_rebuild_the_item_table() {
     app.update();
     let song = |app: &App| received_id::<JukeboxSong>(app, "minecraft:13");
     let thirteen = song(&app);
-    assert_eq!(disc_song(app.world().resource::<Items>()), thirteen);
+    assert_eq!(
+        disc_song(app.world().resource::<ItemTable>()),
+        thirteen.number()
+    );
 
     receive_registries(&mut app, connection, reversed("minecraft:jukebox_song"));
     app.update();
     let moved = song(&app);
     assert_ne!(moved, thirteen, "the reordered set numbers the song anew");
     assert_eq!(
-        disc_song(app.world().resource::<Items>()),
-        moved,
+        disc_song(app.world().resource::<ItemTable>()),
+        moved.number(),
         "the item table follows the set that replaced the first"
     );
 }

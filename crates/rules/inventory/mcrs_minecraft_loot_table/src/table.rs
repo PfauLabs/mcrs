@@ -1,8 +1,8 @@
-use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_stack::ItemStack;
+use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_loot_condition::{
-    Condition, DynamicName, FloatProvider, IntProvider, LootContext, LootInputs, LootWorld,
-    NamedEntries, bounded,
+    Condition, ConditionEvaluation, DynamicName, FloatProvider, IntProvider, LootContext,
+    LootInputs, LootWorld, NamedEntries, bounded,
 };
 use mcrs_minecraft_predicate::PredicateScratch;
 use mcrs_minecraft_random::Random;
@@ -14,36 +14,36 @@ use crate::set_attribute;
 use crate::work_stack::WorkStack;
 
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) struct Table {
-    pub(crate) name_key: u64,
-    pub(crate) pools: Box<[Pool]>,
-    pub(crate) entries: Box<[Entry]>,
-    pub(crate) items: Box<[Kind]>,
-    pub(crate) nested: Box<[Option<u32>]>,
-    pub(crate) modifiers: Box<[Modifier]>,
+pub struct Table {
+    pub name_key: u64,
+    pub pools: Box<[Pool]>,
+    pub entries: Box<[Entry]>,
+    pub items: Box<[Kind]>,
+    pub nested: Box<[Option<u32>]>,
+    pub modifiers: Box<[Modifier]>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) struct Pool {
-    pub(crate) condition: Option<Condition>,
-    pub(crate) rolls: IntProvider,
-    pub(crate) bonus_rolls: FloatProvider,
-    pub(crate) entries: Span,
-    pub(crate) modifiers: Box<[Modifier]>,
+pub struct Pool {
+    pub condition: Option<Condition>,
+    pub rolls: IntProvider,
+    pub bonus_rolls: FloatProvider,
+    pub entries: Span,
+    pub modifiers: Box<[Modifier]>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) struct Entry {
-    pub(crate) condition: Option<Condition>,
-    pub(crate) kind: EntryKind,
-    pub(crate) modifiers: Box<[Modifier]>,
-    pub(crate) weight: i32,
-    pub(crate) quality: i32,
-    pub(crate) parent: Option<u32>,
+pub struct Entry {
+    pub condition: Option<Condition>,
+    pub kind: EntryKind,
+    pub modifiers: Box<[Modifier]>,
+    pub weight: i32,
+    pub quality: i32,
+    pub parent: Option<u32>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) enum EntryKind {
+pub enum EntryKind {
     Item(Kind),
     Empty,
     Tag(Span),
@@ -57,9 +57,9 @@ pub(crate) enum EntryKind {
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub(crate) struct Span {
-    pub(crate) start: u32,
-    pub(crate) end: u32,
+pub struct Span {
+    pub start: u32,
+    pub end: u32,
 }
 
 impl Span {
@@ -145,12 +145,10 @@ impl<'e, 'c, E: Copy, W: LootWorld<E>> Evaluation<'e, 'c, E, W> {
         if !self.passes(pool.condition.as_ref(), random, &mut scratch.predicates) {
             return;
         }
-        let rolls = pool
-            .rolls
-            .read(self.inputs(), random, &mut scratch.predicates);
-        let bonus_rolls = pool
-            .bonus_rolls
-            .read(self.inputs(), random, &mut scratch.predicates);
+        let mut evaluation =
+            ConditionEvaluation::new(self.inputs(), random, &mut scratch.predicates);
+        let rolls = evaluation.read_int(&pool.rolls);
+        let bonus_rolls = evaluation.read_float(&pool.bonus_rolls);
         let bonus = (bonus_rolls * self.context.luck).floor() as i32;
         for _ in 0..rolls.saturating_add(bonus) {
             scratch.candidates.clear();
@@ -359,7 +357,7 @@ impl<'e, 'c, E: Copy, W: LootWorld<E>> Evaluation<'e, 'c, E, W> {
         match &modifier.op {
             ModifierOp::Unresolved | ModifierOp::Pending => {}
             ModifierOp::SetCount { count: value, add } => {
-                let value = value.read(inputs, random, scratch);
+                let value = ConditionEvaluation::new(inputs, random, scratch).read_int(value);
                 stack.count = if *add {
                     count.saturating_add(value)
                 } else {
@@ -375,8 +373,12 @@ impl<'e, 'c, E: Copy, W: LootWorld<E>> Evaluation<'e, 'c, E, W> {
                 }
             }
             ModifierOp::Limit { min, max } => {
-                let floor = min.as_ref().map(|min| min.read(inputs, random, scratch));
-                let ceiling = max.as_ref().map(|max| max.read(inputs, random, scratch));
+                let floor = min
+                    .as_ref()
+                    .map(|min| ConditionEvaluation::new(inputs, random, scratch).read_int(min));
+                let ceiling = max
+                    .as_ref()
+                    .map(|max| ConditionEvaluation::new(inputs, random, scratch).read_int(max));
                 stack.count = match (floor, ceiling) {
                     (None, None) => count,
                     (None, Some(ceiling)) => count.min(ceiling),
@@ -454,7 +456,9 @@ impl<'e, 'c, E: Copy, W: LootWorld<E>> Evaluation<'e, 'c, E, W> {
         random: &mut R,
         scratch: &mut PredicateScratch,
     ) -> bool {
-        condition.is_none_or(|condition| condition.test(self.inputs(), random, scratch))
+        condition.is_none_or(|condition| {
+            ConditionEvaluation::new(self.inputs(), random, scratch).test(condition)
+        })
     }
 }
 
@@ -479,27 +483,25 @@ fn choose<R: Random>(candidates: &mut Vec<Candidate>, random: &mut R) -> Option<
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::add_loot_tables::add_loot_tables;
-    use mcrs_minecraft_game_registries::registry_load::test_registries_with;
-    use mcrs_minecraft_game_registries::test_corpus::{test_corpus, test_item_table};
-    use mcrs_minecraft_item_component::Builtin;
     use mcrs_minecraft_item_table::ItemTable;
+    use mcrs_minecraft_location_predicate::BlockHost;
     use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
-    use mcrs_minecraft_loot_condition::bake_named_entries;
-    use mcrs_minecraft_predicate::BlockHost;
+    use mcrs_minecraft_loot_condition_bake::add_loot_conditions;
+    use mcrs_minecraft_loot_condition_bake::bake_named_entries;
     use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
+    use mcrs_minecraft_registry_fixtures::{test_corpus, test_item_table, test_registries_with};
     use mcrs_minecraft_resource_id::Id;
 
     #[test]
     fn loot_mod_004_apply_bonus_without_a_tool_keeps_the_count_and_the_generator() {
         let rules = ItemRules {
-            items: ItemTable::leak([Vec::<Builtin>::new()]),
+            items: ItemTable::leak([Vec::new()]),
             enchantments: Box::new([]),
             book: None,
             enchanted_book: None,
         };
         let context = LootContext::<()>::try_new(ContextKeySet::Empty).expect("a source key set");
-        let registries = test_registries_with(add_loot_tables);
+        let registries = test_registries_with(add_loot_conditions);
         let (named, _) = bake_named_entries(&test_corpus().0.0, &registries, test_item_table())
             .expect("the loot registries are declared");
         let evaluation = Evaluation {

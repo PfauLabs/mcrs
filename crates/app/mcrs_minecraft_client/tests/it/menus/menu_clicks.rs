@@ -1,10 +1,10 @@
-use mcrs_minecraft_client::test_support::ServerAnswers;
+use mcrs_minecraft_client_local_server::test_support::ServerAnswers;
 use mcrs_minecraft_container_click::Click;
 use mcrs_minecraft_container_click::ClickKind;
 use mcrs_minecraft_container_click::Clicked;
 use mcrs_minecraft_game_mode::GameMode;
-use mcrs_minecraft_inventory_client::MenuAction;
-use mcrs_minecraft_inventory_client::MenuInput;
+use mcrs_minecraft_inventory_input::MenuAction;
+use mcrs_minecraft_inventory_input::MenuInput;
 
 use crate::local_world::{self, LocalWorld};
 use crate::stacks::AGREED;

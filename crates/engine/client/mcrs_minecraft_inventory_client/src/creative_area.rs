@@ -1,9 +1,0 @@
-use mcrs_minecraft_item_stack::ItemStack;
-
-#[derive(Clone, Debug)]
-pub enum CreativeArea {
-    Grid(Option<ItemStack>),
-    Hotbar,
-    Inventory,
-    Destroy,
-}

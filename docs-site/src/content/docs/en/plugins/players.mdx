@@ -11,11 +11,11 @@ sources:
   - crates/engine/core/mcrs_minecraft_engine_shared/src/ability.rs
   - crates/data/entity/mcrs_minecraft_game_mode/src/player_game_mode.rs
   - crates/engine/core/mcrs_minecraft_engine_shared/src/game_profile.rs
-  - crates/engine/world/mcrs_minecraft_engine_world/src/entity/player/mod.rs
-  - crates/engine/world/mcrs_minecraft_engine_world/src/session/sessions.rs
+  - crates/engine/entity/mcrs_minecraft_engine_entity/src/player.rs
+  - crates/engine/world/mcrs_minecraft_engine_session/src/sessions.rs
   - crates/vanilla/server/mcrs_minecraft_server/tests/it/host_app/mod.rs
-  - crates/engine/player/mcrs_minecraft_engine_player/src/network_id.rs
-  - crates/engine/world/mcrs_minecraft_engine_world/src/entity_ids.rs
+  - crates/engine/player/mcrs_minecraft_engine_player_state/src/network_id.rs
+  - crates/engine/world/mcrs_minecraft_engine_dimension/src/entity_ids.rs
   - crates/vanilla/server/mcrs_minecraft_server/tests/it/mob/entity_ids.rs
   - crates/engine/core/mcrs_minecraft_engine_shared/src/persisted_registry.rs
   - crates/data/entity/mcrs_minecraft_entity_attribute/src/attribute_instances.rs
@@ -25,8 +25,8 @@ sources:
   - crates/vanilla/player/mcrs_minecraft_vanilla_attributes/src/sprint_attribute_plugin.rs
   - crates/vanilla/player/mcrs_minecraft_vanilla_attributes/src/creative_range_plugin.rs
   - crates/engine/player/mcrs_minecraft_engine_player/src/send_own_attributes.rs
-  - crates/engine/player/mcrs_minecraft_engine_player/src/persistence.rs
-  - crates/engine/player/mcrs_minecraft_engine_player/src/carried_attributes.rs
+  - crates/engine/player/mcrs_minecraft_engine_player_flow/src/persistence.rs
+  - crates/engine/player/mcrs_minecraft_engine_player_flow/src/carried_attributes.rs
   - crates/vanilla/server/mcrs_minecraft_server/src/lib.rs
   - crates/vanilla/server/mcrs_minecraft_server/tests/it/player/own_attributes.rs
   - issue:158
@@ -53,11 +53,11 @@ sources:
   - pr:1078
   - pr:1082
   - pr:1084
-  - crates/engine/player/mcrs_minecraft_engine_player/src/swing.rs
+  - crates/engine/player/mcrs_minecraft_engine_player_swing/src/swing.rs
   - crates/engine/player/mcrs_minecraft_engine_player/src/lib.rs
-  - crates/engine/entity/mcrs_minecraft_engine_physics/src/mob_swing.rs
+  - crates/engine/entity/mcrs_minecraft_engine_mob/src/mob_swing.rs
   - crates/engine/entity/mcrs_minecraft_engine_physics/src/swing_mob.rs
-  - crates/engine/entity/mcrs_minecraft_replication/src/entity_codec.rs
+  - crates/engine/entity/mcrs_minecraft_replication_codec/src/entity_codec.rs
   - crates/engine/entity/mcrs_minecraft_engine_physics/src/lib.rs
   - crates/vanilla/server/mcrs_minecraft_server/tests/it/player/player_attack.rs
   - crates/vanilla/player/mcrs_minecraft_vanilla_player_attack/src/player_attack_plugin.rs
@@ -65,13 +65,13 @@ sources:
   - pr:1106
   - crates/vanilla/server/mcrs_minecraft_server/tests/it/player/swing.rs
   - pr:1064
-  - crates/engine/player/mcrs_minecraft_engine_player/src/consume_inbound_player_spawn.rs
+  - crates/engine/player/mcrs_minecraft_engine_player_flow/src/consume_inbound_player_spawn.rs
   - crates/engine/player/mcrs_minecraft_engine_player_vitals/src/player_invulnerability.rs
   - crates/rules/entity/mcrs_minecraft_damage/src/hurt.rs
   - crates/engine/player/mcrs_minecraft_engine_player_vitals/src/signal_hits.rs
   - crates/engine/client/mcrs_minecraft_client_entity/src/receive.rs
-  - crates/engine/core/mcrs_minecraft_command_engine/src/plugin.rs
-  - crates/engine/core/mcrs_minecraft_command_engine/src/executor.rs
+  - crates/engine/command/mcrs_minecraft_command_engine/src/plugin.rs
+  - crates/engine/command/mcrs_minecraft_command_engine/src/executor.rs
   - crates/vanilla/command/mcrs_minecraft_vanilla_command/src/mob_hit.rs
 verified:
   snapshot: 26.4-snapshot-7
@@ -106,7 +106,7 @@ The game mode is in the crate `mcrs_minecraft_game_mode`, so a server and a clie
 
 The flight state and the operator level are in the engine:
 
-<Example file="crates/engine/core/mcrs_minecraft_engine_shared/src/ability.rs" from={"use mcrs_minecraft_engine_world::session::PlayerSession;\n\n#[derive("} to="pub struct PlayerFlying" title="PlayerFlying" />
+<Example file="crates/engine/core/mcrs_minecraft_engine_shared/src/ability.rs" from={"use mcrs_minecraft_engine_session::PlayerSession;\n\n#[derive("} to="pub struct PlayerFlying" title="PlayerFlying" />
 
 `PlayerOpLevel` in the same file holds the operator level, which goes from 0 for a player who is not an operator up to 4. The test harness reads a game mode like this:
 
@@ -122,7 +122,7 @@ You cannot use one of these ids in place of another.
 | `PlayerSession` | component `Owner` of the player in a dimension world; also on the host | the name of one connection. The host never hands out a value twice, and a change of dimension keeps it |
 | `Entity` | the entity of the player inside one dimension world | a Bevy id that exists in one world only. The host also has an anchor entity for the same player, and it is a different entity |
 
-<Example file="crates/engine/world/mcrs_minecraft_engine_world/src/session/sessions.rs" from={"#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]\npub struct PlayerSession"} title="PlayerSession" />
+<Example file="crates/engine/world/mcrs_minecraft_engine_session/src/sessions.rs" from={"#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]\npub struct PlayerSession"} title="PlayerSession" />
 
 Use the session to address a player across worlds and to send packets. Use the UUID for anything that must survive a reconnect.
 
@@ -146,7 +146,7 @@ The sprint modifier and the extra reach in creative mode (0.5 for blocks, 2.0 fo
 
 ## Send an arm swing
 
-Use `mcrs_minecraft_engine_player::SwingPlayer` in the player's world. `SwingPlayer::new(player, hand, animation, duration)` sends to current tracking observers, and `default_main(player)` chooses a six-tick main-hand whack. These constructors reject spectators and dead players. `VanillaSwingPlugin` supplies punch and piercing-weapon stab inputs, and placement and inventory plugins supply their own triggers.[^pr1064]
+Use `mcrs_minecraft_engine_player_swing::SwingPlayer` in the player's world. `SwingPlayer::new(player, hand, animation, duration)` sends to current tracking observers, and `default_main(player)` chooses a six-tick main-hand whack. These constructors reject spectators and dead players. `VanillaSwingPlugin` supplies punch and piercing-weapon stab inputs, and placement and inventory plugins supply their own triggers.[^pr1064]
 
 `SwingPlayer::command(player, hand, animation, duration)` includes the actor exactly once, even with no observers, and accepts spectators and dead players until corpse removal. Both paths share one cooldown across both hands, suppress delivery when the player disappears in the same tick and replay nothing to a later viewer. A swing request deals no damage. Mobs have a separate ECS path through `swing_mob` in `mcrs_minecraft_engine_physics`; it replicates a swing even when the mob stands still. The `/swing` command is not registered yet.[^pr1079]
 

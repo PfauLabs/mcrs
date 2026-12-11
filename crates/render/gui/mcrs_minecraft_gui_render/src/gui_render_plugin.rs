@@ -25,8 +25,8 @@ use mcrs_minecraft_gui_screen::ScreenStack;
 use mcrs_minecraft_gui_screen::TopScreen;
 use mcrs_minecraft_gui_screen::WorldShown;
 use mcrs_minecraft_item_icon::IconMeshes;
-use mcrs_minecraft_model::item_model_bake::ItemModels;
-use mcrs_minecraft_render::PanoramaView;
+use mcrs_minecraft_item_model::item_model_bake::ItemModels;
+use mcrs_minecraft_render_panorama::PanoramaView;
 
 pub struct GuiRenderPlugin;
 

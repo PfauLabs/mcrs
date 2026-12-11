@@ -4,13 +4,13 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::system::Query;
 use bevy_ecs::world::World;
 use mcrs_minecraft_engine_inventory_menu::MenuParts;
-use mcrs_minecraft_engine_item::Gate;
-use mcrs_minecraft_engine_item::GateQuery;
-use mcrs_minecraft_engine_item::SlotAccess;
-use mcrs_minecraft_engine_item::SlotPolicy;
-use mcrs_minecraft_engine_item::SlotRef;
-use mcrs_minecraft_engine_item::Slots;
 use mcrs_minecraft_engine_item::Stacks;
+use mcrs_minecraft_engine_slot_gate::Gate;
+use mcrs_minecraft_engine_slot_gate::GateQuery;
+use mcrs_minecraft_engine_slot_gate::SlotAccess;
+use mcrs_minecraft_engine_slot_gate::SlotPolicy;
+use mcrs_minecraft_engine_slots::SlotRef;
+use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_inventory_menu::MenuLayout;
 use mcrs_minecraft_inventory_menu::worn_slot;
 use mcrs_minecraft_inventory_player::EquipSlot;
@@ -19,10 +19,10 @@ use mcrs_minecraft_inventory_player::Stacking;
 use mcrs_minecraft_inventory_transaction::Filter;
 use mcrs_minecraft_inventory_transaction::Loaded;
 use mcrs_minecraft_inventory_transaction::Planned;
-use mcrs_minecraft_item_component::Count;
-use mcrs_minecraft_item_component::Damage;
-use mcrs_minecraft_item_component::Equippable;
-use mcrs_minecraft_item_component::MaxStackSize;
+use mcrs_minecraft_item_equipment::Equippable;
+use mcrs_minecraft_item_shape::Holds;
+use mcrs_minecraft_item_stack::Damage;
+use mcrs_minecraft_item_stack::MaxStackSize;
 
 const CAPACITY: usize = MenuLayout::MAX_LEN as usize + 42;
 
@@ -214,20 +214,21 @@ fn planned(
     entity: Entity,
     position: usize,
     known: &[KnownSlot],
-    stacks: &mut Stacks,
+    stacks: &Stacks,
 ) -> Option<Planned<StackHandle>> {
     let kind = stacks.kind(entity)?;
     let count = stacks.count(entity)?;
-    let max = Count::capacity(stacks.get::<MaxStackSize>(entity));
-    let stacking = if stacks
-        .get::<Damage>(entity)
-        .is_some_and(|damage| damage.0 > 0)
-    {
+    let view = stacks.view(entity)?;
+    let max: Option<MaxStackSize> = mcrs_minecraft_item_shape::Holds::get(&view);
+    let max = MaxStackSize::capacity(max);
+    let damage: Option<Damage> = mcrs_minecraft_item_shape::Holds::get(&view);
+    let stacking = if damage.is_some_and(|damage| damage.0 > 0) {
         Stacking::Alone
     } else {
         Stacking::Stacks
     };
-    let worn = (stacks.get::<Equippable>(entity)).and_then(|equippable| worn_slot(equippable.slot));
+    let equippable: Option<Equippable> = Holds::get(&view);
+    let worn = equippable.and_then(|equippable| worn_slot(equippable.slot));
     let alike = (known.iter())
         .filter_map(|known| match known.state {
             SlotState::Holds {

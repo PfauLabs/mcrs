@@ -9,7 +9,7 @@ use mcrs_minecraft_command_argument::GameModeArgument;
 use mcrs_minecraft_command_argument_vanilla::{EntityArgument, VanillaArgument, VanillaGraph};
 use mcrs_minecraft_command_tree::{CommandNode, CommandNodeKind, ParserProperties};
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
-use mcrs_minecraft_protocol_game::clientbound::ClientboundCommands;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundCommands;
 
 fn graph() -> VanillaGraph<u32> {
     let op = PermissionCheck::Require(CommandLevel::Gamemasters);
@@ -28,7 +28,7 @@ fn graph() -> VanillaGraph<u32> {
     b.redirect(tp, gamemode, None).unwrap();
     let help = b.literal(NodeId::ROOT, "help", open).unwrap();
     b.executes(help, 1).unwrap();
-    b.freeze().unwrap()
+    b.freeze(&[]).unwrap()
 }
 
 fn wire(tree: PlayerTree<'_>) -> ClientboundCommands<'_> {
@@ -141,7 +141,7 @@ fn a_reply_counts_utf16_code_units_from_the_slash() {
     b.executes(go, 0).unwrap();
     let faces = b.literal(NodeId::ROOT, "\u{1f600}x", open).unwrap();
     b.executes(faces, 0).unwrap();
-    let faces = b.freeze().unwrap();
+    let faces = b.freeze(&[]).unwrap();
 
     let cases = [
         (&graph(), "/gamem", (1, 5, vec!["gamemode"])),

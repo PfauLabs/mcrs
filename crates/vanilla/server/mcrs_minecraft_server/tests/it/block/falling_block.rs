@@ -1,12 +1,12 @@
 use bevy_ecs::message::Messages;
 use bevy_ecs::prelude::*;
 use bevy_math::DVec3;
-use mcrs_minecraft_engine_edge::{OutboundQueue, dispatch_encode};
-use mcrs_minecraft_engine_shared::{PacketPayload, to};
-use mcrs_minecraft_engine_world::block_update::BlockSetRequest;
-use mcrs_minecraft_engine_world::session::PlayerSession;
-use mcrs_minecraft_engine_world::world::dimension::Dimension;
-use mcrs_minecraft_engine_world::world::storage::section::SectionIndex;
+use mcrs_minecraft_engine_block_update::BlockSetRequest;
+use mcrs_minecraft_engine_bridge::{OutboundQueue, dispatch_encode};
+use mcrs_minecraft_engine_bus::{PacketPayload, to};
+use mcrs_minecraft_engine_dimension::Dimension;
+use mcrs_minecraft_engine_section::SectionIndex;
+use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_network::metrics::BridgeTelemetry;
 use mcrs_minecraft_network::{OutboundReceiver, ServerSideConnection};
@@ -14,10 +14,10 @@ use mcrs_minecraft_protocol::packets::table::Decoded;
 use mcrs_minecraft_protocol::packets::table::game_clientbound::ClientboundGamePacket as BasePacket;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Decode, VarInt};
-use mcrs_minecraft_protocol_game::clientbound::{PositionPath, VecDelta};
-use mcrs_minecraft_protocol_game::table::game_clientbound::{self, ClientboundGamePacket};
+use mcrs_minecraft_protocol_clientbound::clientbound::{PositionPath, VecDelta};
+use mcrs_minecraft_protocol_clientbound::table::game_clientbound::{self, ClientboundGamePacket};
+use mcrs_minecraft_random_tick::BlockUpdateFlags;
 use mcrs_minecraft_server::{VanillaEntityPhysicsPlugin, VanillaFallingBlockPlugin};
-use mcrs_minecraft_simulation::BlockUpdateFlags;
 use mcrs_minecraft_vanilla_falling_block::FallRequest;
 use mcrs_voxel::{BlockPos, BlockStateId, LocalPos, SectionPos};
 
@@ -77,7 +77,7 @@ impl Viewer {
     fn new() -> Self {
         let mut world = World::new();
         world.init_resource::<BridgeTelemetry>();
-        world.init_resource::<mcrs_minecraft_engine_edge::PendingConnections>();
+        world.init_resource::<mcrs_minecraft_engine_bridge::PendingConnections>();
         let (raw, frames) = mock_connection::make_mock_raw_connection();
         let connection = world
             .spawn((

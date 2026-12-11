@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_simulation"
-description = "Block simulation kernels: the step and update chain over a volume, their queues and ordering policies"
+description = "Block simulation kernels: the step and update chain over a volume"
 version.workspace = true
 edition.workspace = true
 
@@ -16,8 +16,13 @@ bitflags = "2.10.0"
 mcrs_minecraft_core.workspace = true
 mcrs_minecraft_random.workspace = true
 mcrs_minecraft_volume.workspace = true
+mcrs_minecraft_volume_paletted.workspace = true
+mcrs_minecraft_scheduled_tick.workspace = true
 rustc-hash.workspace = true
 thiserror.workspace = true
+mcrs_minecraft_random_tick.workspace = true
+mcrs_minecraft_block_behaviour.workspace = true
+mcrs_minecraft_simulation_queue.workspace = true
 
 [dev-dependencies]
 proptest = "1.11.0"

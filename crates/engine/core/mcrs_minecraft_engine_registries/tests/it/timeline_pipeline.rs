@@ -9,7 +9,7 @@ use mcrs_minecraft_registries::{CurrentRegistries, Resolve, Resolver};
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_resource_id::Id;
 
-use mcrs_minecraft_game_registries::registry_load::tag_members;
+use mcrs_minecraft_registry_fixtures::tag_members;
 
 const OVERWORLD_CLOCK: &str = "minecraft:overworld";
 

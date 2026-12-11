@@ -1,4 +1,4 @@
-use mcrs_minecraft_nbt::{nbt_flag, nbt_int_array};
+use mcrs_minecraft_nbt_serde::{nbt_flag, nbt_int_array};
 use serde::{Deserialize, Serialize, Serializer};
 
 fn exit_portal_array<S: Serializer>(

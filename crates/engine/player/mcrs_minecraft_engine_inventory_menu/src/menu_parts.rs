@@ -1,6 +1,6 @@
 use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
-use mcrs_minecraft_engine_item::SlotRef;
+use mcrs_minecraft_engine_slots::SlotRef;
 use mcrs_minecraft_inventory_menu::MenuEntry;
 
 pub const MAX_PARTS: usize = 4;

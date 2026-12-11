@@ -9,7 +9,7 @@ use mcrs_minecraft_worldgen_feature::compile::BlockResolver;
 use mcrs_minecraft_worldgen_feature::placer::{StateMask, WorldGenVolume};
 use mcrs_voxel::BlockPos;
 
-use crate::tree::provider::{SharedNoise, StateProvider};
+use mcrs_minecraft_worldgen_tree_place::provider::{SharedNoise, StateProvider};
 
 #[derive(Clone, Debug)]
 pub struct GeodeCrystal {
@@ -253,7 +253,7 @@ mod tests {
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
 
     use super::*;
-    use crate::tree::provider::fake::{AIR, FakeVolume};
+    use mcrs_minecraft_worldgen_fixtures::{AIR, FakeVolume};
 
     const STONE: VoxelId = VoxelId(1);
     const CALCITE: VoxelId = VoxelId(2);

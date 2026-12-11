@@ -1,0 +1,21 @@
+[package]
+name = "mcrs_minecraft_world_preset"
+description = "The world presets and the dimension list: dimension entries, chunk generators and the world preset keys"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mcrs_minecraft_biome.workspace = true
+mcrs_minecraft_dimension.workspace = true
+mcrs_minecraft_dimension_key.workspace = true
+mcrs_minecraft_nbt.workspace = true
+mcrs_minecraft_registries.workspace = true
+mcrs_minecraft_resource.workspace = true
+mcrs_minecraft_worldgen_key.workspace = true
+serde.workspace = true

@@ -14,12 +14,12 @@ use bevy::render::{Render, RenderApp, RenderStartup, RenderSystems};
 use bevy::shader::Shader;
 use bitflags::bitflags;
 
-use crate::descriptor::descriptor;
-use crate::shared_types::SKY_SIZE;
 use crate::sky_bindings::{sky_textures, sky_view};
-use crate::transparency_targets::CLOUD_IMAGE_FORMAT;
-use crate::world_image::WORLD_IMAGE_FORMAT;
-use crate::{DEPTH_COMPARE, FrameCounts, ImprovedTransparency, SkyUniform, uniform_buffer};
+use mcrs_minecraft_render_format::{CLOUD_IMAGE_FORMAT, DEPTH_COMPARE, WORLD_IMAGE_FORMAT};
+use mcrs_minecraft_render_frame::ImprovedTransparency;
+use mcrs_minecraft_render_frame::{WorldLight, WorldLightSystems, descriptor, uniform_buffer};
+use mcrs_minecraft_render_layout::{SKY_SIZE, SkyUniform};
+use mcrs_minecraft_render_terrain::FrameCounts;
 
 bitflags! {
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -153,6 +153,10 @@ impl Plugin for SkyRenderPlugin {
                     .in_set(RenderSystems::Prepare)
                     .run_if(resource_exists::<Sky>)
                     .run_if(resource_exists::<ExtractedSky>),
+                write_world_light
+                    .in_set(RenderSystems::Prepare)
+                    .in_set(WorldLightSystems)
+                    .run_if(resource_exists::<ExtractedSky>.or_else(resource_exists::<WorldLight>)),
                 prepare_sky_bind_groups
                     .in_set(RenderSystems::PrepareBindGroups)
                     .run_if(resource_exists::<Sky>)
@@ -186,6 +190,26 @@ pub struct ExtractedSky {
     pub effects: SkyEffects,
     pub celestials: AssetId<Image>,
     pub clouds: AssetId<Image>,
+}
+
+fn write_world_light(
+    mut commands: Commands,
+    sky: Option<Res<ExtractedSky>>,
+    light: Option<ResMut<WorldLight>>,
+) {
+    let next = sky.map(|sky| WorldLight {
+        ambient: sky.uniform.ambient,
+        sky_light: sky.uniform.sky_light,
+        block_light: sky.uniform.block_light,
+    });
+    match (next, light) {
+        (Some(next), Some(mut light)) => {
+            light.set_if_neq(next);
+        }
+        (Some(next), None) => commands.insert_resource(next),
+        (None, Some(_)) => commands.remove_resource::<WorldLight>(),
+        (None, None) => {}
+    }
 }
 
 #[derive(Resource, PartialEq)]

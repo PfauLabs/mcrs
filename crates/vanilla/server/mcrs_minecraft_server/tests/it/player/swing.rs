@@ -4,44 +4,44 @@ use bevy_time::TimeUpdateStrategy;
 use bytes::Bytes;
 use mcrs_command::Limits;
 use mcrs_minecraft_command_engine::{CommandLimits, CommandPlugin};
-use mcrs_minecraft_core::Look;
+use mcrs_minecraft_core::{Direction, Look};
+use mcrs_minecraft_engine_bus::{ColumnVersion, PacketPayload};
+use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
+use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_host::{BirthClockPlugin, WorldClockHostPlugin};
 use mcrs_minecraft_engine_item::{ItemCommandsExt, StackCommandsExt};
-use mcrs_minecraft_engine_player::TeleportState;
-use mcrs_minecraft_engine_player::{Effect, PlayerFileState};
-use mcrs_minecraft_engine_registries::install_item_table;
-use mcrs_minecraft_engine_shared::{ColumnVersion, PacketPayload};
-use mcrs_minecraft_engine_world::entity::physics::Transform;
-use mcrs_minecraft_engine_world::world::storage::column::ColumnPos;
-use mcrs_minecraft_engine_world::world::sub_app::AddDimensionPlugins;
-use mcrs_minecraft_environment::{AdvanceTime, WorldClockPlugin};
+use mcrs_minecraft_engine_player_state::TeleportState;
+use mcrs_minecraft_engine_player_state::{Effect, PlayerFileState};
+use mcrs_minecraft_engine_registries::{WorldClockPlugin, install_item_table};
+use mcrs_minecraft_environment::AdvanceTime;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
-use mcrs_minecraft_game_registries::test_corpus::test_item_table;
-use mcrs_minecraft_item_component::{
-    AttackAnimation, Count, InteractAnimation, Kind, PiercingWeapon, SwingAnimation, SwingKind,
-};
-use mcrs_minecraft_item_key::item_keys::Item;
+use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_stack::ItemStack;
+use mcrs_minecraft_item_stack_saved::read_saved;
+use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_protocol::packets::common::serverbound::ClientInformation;
 use mcrs_minecraft_protocol::setting::{ChatMode, DisplayedSkinParts, MainArm, ParticleStatus};
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Bounded, Decode, Packet, VarInt};
-use mcrs_minecraft_protocol_game::clientbound::ClientboundSwingAnimation;
-use mcrs_minecraft_protocol_game::player::PlayerAction;
-use mcrs_minecraft_protocol_game::serverbound::{
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSwingAnimation;
+use mcrs_minecraft_protocol_field::Hand;
+use mcrs_minecraft_protocol_field::SwingAnimationKind;
+use mcrs_minecraft_protocol_field::player::PlayerAction;
+use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundAcceptTeleportation, ServerboundChatCommand, ServerboundChunkBatchReceived,
     ServerboundClientInformation, ServerboundPlayerAction, ServerboundPlayerLoaded,
     ServerboundPunch, ServerboundSetCarriedItem, ServerboundUseItemOn,
 };
-use mcrs_minecraft_protocol_game::{Direction, Hand, SwingAnimationKind};
+use mcrs_minecraft_registry_fixtures::{test_item_table, test_registries};
 use mcrs_minecraft_server::operator_broadcast::OperatorBroadcastPlugin;
 use mcrs_minecraft_server::{
     VanillaBlockPlacePlugin, VanillaBlocksPlugin, VanillaEntityPhysicsPlugin,
     VanillaItemEntityPlugin, VanillaItemPlugin, VanillaSwingPlugin,
 };
+use mcrs_minecraft_snbt::parse_compound;
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
-use mcrs_voxel::BlockPos;
+use mcrs_voxel::{BlockPos, ColumnPos};
 
 use crate::command::commands::load_stone_column;
 use crate::host_app::{self, PlayServer, label_of, replicated, sent_to};
@@ -271,39 +271,34 @@ fn swg_loaded_client_punch_fallback_and_main_arm_invariance() {
     );
 }
 
+fn saved_stack(table: &ItemTable, saved: &str) -> ItemStack {
+    let saved = parse_compound(saved).unwrap();
+    let names = RegistryNames::new(test_registries(), table);
+    ItemStack::normalize(read_saved(&saved, &names).unwrap(), table)
+}
+
 fn equip_test_items(server: &mut PlayServer, player: Entity) {
-    let stick = Kind(Item::Stick.id().number());
+    let table = test_item_table();
     let items = [
         (
             0,
-            ItemStack::new(stick, Count::new(1).unwrap()).set(
-                AttackAnimation(SwingAnimation {
-                    kind: SwingKind::None,
-                    duration: 10,
-                }),
-                &test_item_table(),
+            saved_stack(
+                &table,
+                r#"{id:"minecraft:stick",components:{"minecraft:attack_animation":{type:"none",duration:10}}}"#,
             ),
         ),
         (
             1,
-            ItemStack::new(stick, Count::new(3).unwrap())
-                .set(PiercingWeapon::new(), &test_item_table())
-                .set(
-                    AttackAnimation(SwingAnimation {
-                        kind: SwingKind::Stab,
-                        duration: 12,
-                    }),
-                    &test_item_table(),
-                ),
+            saved_stack(
+                &table,
+                r#"{id:"minecraft:stick",count:3,components:{"minecraft:piercing_weapon":{},"minecraft:attack_animation":{type:"stab",duration:12}}}"#,
+            ),
         ),
         (
             2,
-            ItemStack::new(stick, Count::new(1).unwrap()).set(
-                AttackAnimation(SwingAnimation {
-                    kind: SwingKind::Whack,
-                    duration: 0,
-                }),
-                &test_item_table(),
+            saved_stack(
+                &table,
+                r#"{id:"minecraft:stick",components:{"minecraft:attack_animation":{type:"whack",duration:0}}}"#,
             ),
         ),
     ];
@@ -515,13 +510,9 @@ fn plc_block_place_swing_precedes_block_update_and_ignores_refusal() {
     });
     let _ = server.ticks_all(3);
 
-    let stone = Kind(Item::Stone.id().number());
-    let off_stack = ItemStack::new(stone, Count::new(16).unwrap()).set(
-        InteractAnimation(SwingAnimation {
-            kind: SwingKind::Stab,
-            duration: 8,
-        }),
+    let off_stack = saved_stack(
         &test_item_table(),
+        r#"{id:"minecraft:stone",count:16,components:{"minecraft:interact_animation":{type:"stab",duration:8}}}"#,
     );
     let world = server.world();
     world

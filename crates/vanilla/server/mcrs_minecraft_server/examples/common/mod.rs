@@ -6,9 +6,9 @@ use std::time::Duration;
 use bevy_app::{App, Plugin};
 use bevy_math::DVec3;
 use mcrs_minecraft_core::VERSION;
+use mcrs_minecraft_engine_column_lifecycle::SimulationDistance;
+use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_server::{GameMode, ServerNetworkPlugin};
-use mcrs_minecraft_engine_world::world::lifecycle::simulation::SimulationDistance;
-use mcrs_minecraft_engine_world::world::sub_app::AddDimensionPlugins;
 use mcrs_minecraft_network::join::{Join, Joined, join};
 use mcrs_minecraft_network::packet_io::PacketIo;
 use mcrs_minecraft_network::{RawConnection, ReceivedPacket};
@@ -18,10 +18,10 @@ use mcrs_minecraft_protocol::packets::game::clientbound::ClientboundKeepAlive;
 use mcrs_minecraft_protocol::packets::game::serverbound::ServerboundKeepAlive;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Decode, Packet, WritePacket};
-use mcrs_minecraft_protocol_game::clientbound::{
+use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundChunkBatchFinished, ClientboundPlayerPosition,
 };
-use mcrs_minecraft_protocol_game::serverbound::{
+use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundAcceptTeleportation, ServerboundChunkBatchReceived,
 };
 use mcrs_minecraft_server::MinecraftServerPlugins;

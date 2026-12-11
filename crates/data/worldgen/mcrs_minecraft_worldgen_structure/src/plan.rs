@@ -1,9 +1,11 @@
+use mcrs_minecraft_block_predicate::predicate::HeightmapName;
 use mcrs_minecraft_random::legacy::LegacyRandom;
 
 use crate::frozen::StructureKind;
 use crate::hardcoded;
 use crate::jigsaw;
-use crate::piece::Piece;
+use crate::piece::{BuriedTreasurePiece, Piece};
+use crate::scattered;
 use crate::site::{Context, Site, SiteWorld};
 
 pub fn site(ctx: &mut Context<'_, impl SiteWorld>) -> Option<Site> {
@@ -13,12 +15,12 @@ pub fn site(ctx: &mut Context<'_, impl SiteWorld>) -> Option<Site> {
         StructureKind::Jigsaw { start_pool, config } => {
             jigsaw::jigsaw_site(ctx, *start_pool, config, &mut rng)?
         }
-        StructureKind::BuriedTreasure => hardcoded::buried_treasure::site(ctx, &mut rng)?,
-        StructureKind::DesertPyramid => hardcoded::desert_pyramid::site(ctx, &mut rng)?,
+        StructureKind::BuriedTreasure => ctx.on_top_of_chunk_centre(HeightmapName::OceanFloorWg)?,
+        StructureKind::DesertPyramid => scattered::DESERT_PYRAMID.site(ctx)?,
         StructureKind::EndCity => hardcoded::end_city::site(ctx, &mut rng)?,
         StructureKind::Fortress => hardcoded::fortress::site(ctx, &mut rng)?,
         StructureKind::Igloo => hardcoded::igloo::site(ctx, &mut rng)?,
-        StructureKind::JungleTemple => hardcoded::jungle_temple::site(ctx, &mut rng)?,
+        StructureKind::JungleTemple => scattered::JUNGLE_TEMPLE.site(ctx)?,
         StructureKind::Mineshaft { mineshaft_type, .. } => {
             hardcoded::mineshaft::site(*mineshaft_type, ctx, &mut rng)?
         }
@@ -38,7 +40,7 @@ pub fn site(ctx: &mut Context<'_, impl SiteWorld>) -> Option<Site> {
             hardcoded::shipwreck::site(*is_beached, ctx, &mut rng)?
         }
         StructureKind::Stronghold => hardcoded::stronghold::site(ctx, &mut rng)?,
-        StructureKind::SwampHut => hardcoded::swamp_hut::site(ctx, &mut rng)?,
+        StructureKind::SwampHut => scattered::SWAMP_HUT.site(ctx)?,
         StructureKind::WoodlandMansion => hardcoded::woodland_mansion::site(ctx, &mut rng)?,
     };
     let biome_ok = ctx
@@ -60,12 +62,14 @@ pub fn layout(ctx: &mut Context<'_, impl SiteWorld>, site: Site) -> Vec<Piece> {
             .into_iter()
             .map(Piece::Jigsaw)
             .collect(),
-        StructureKind::BuriedTreasure => hardcoded::buried_treasure::layout(ctx, site),
-        StructureKind::DesertPyramid => hardcoded::desert_pyramid::layout(ctx, site),
+        StructureKind::BuriedTreasure => vec![Piece::BuriedTreasure(
+            BuriedTreasurePiece::in_chunk(ctx.chunk),
+        )],
+        StructureKind::DesertPyramid => scattered::DESERT_PYRAMID.layout(ctx, site),
         StructureKind::EndCity => hardcoded::end_city::layout(ctx, site),
         StructureKind::Fortress => hardcoded::fortress::layout(ctx, site),
         StructureKind::Igloo => hardcoded::igloo::layout(ctx, site),
-        StructureKind::JungleTemple => hardcoded::jungle_temple::layout(ctx, site),
+        StructureKind::JungleTemple => scattered::JUNGLE_TEMPLE.layout(ctx, site),
         StructureKind::Mineshaft { mineshaft_type, .. } => {
             hardcoded::mineshaft::layout(*mineshaft_type, ctx, site)
         }
@@ -82,7 +86,7 @@ pub fn layout(ctx: &mut Context<'_, impl SiteWorld>, site: Site) -> Vec<Piece> {
             templates,
         } => hardcoded::shipwreck::layout(*is_beached, templates, ctx, site),
         StructureKind::Stronghold => hardcoded::stronghold::layout(ctx, site),
-        StructureKind::SwampHut => hardcoded::swamp_hut::layout(ctx, site),
+        StructureKind::SwampHut => scattered::SWAMP_HUT.layout(ctx, site),
         StructureKind::WoodlandMansion => hardcoded::woodland_mansion::layout(ctx, site),
     }
 }

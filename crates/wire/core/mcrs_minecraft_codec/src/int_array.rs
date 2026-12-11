@@ -1,4 +1,4 @@
-use mcrs_minecraft_nbt::nbt_int_array;
+use mcrs_minecraft_nbt_serde::nbt_int_array;
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 

@@ -3,11 +3,11 @@ use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_worldgen_feature::compile::{BlockResolver, FeatureCompileError};
 use mcrs_minecraft_worldgen_feature::placer::{WorldGenVolume, WorldStates};
-use mcrs_minecraft_worldgen_structure::orient::Orientation;
+use mcrs_minecraft_worldgen_structure::orient::{Orientation, Oriented};
 use mcrs_minecraft_worldgen_structure::piece::{SmallDoor, StrongholdKind};
+use mcrs_minecraft_worldgen_template_place::state;
 
 use crate::canvas::{ChestStates, PieceCanvas};
-use crate::{Oriented, state};
 use mcrs_minecraft_block_key::block_keys::Block;
 
 #[derive(Clone, Debug)]
@@ -69,7 +69,7 @@ impl StrongholdBlocks {
         world: &WorldStates,
     ) -> Result<Self, FeatureCompileError> {
         let of = |block: Block, properties: &[(&str, &str)]| {
-            Oriented::named(world, blocks, block, properties)
+            state(blocks, block, properties).map(|state| Oriented::of(world, state))
         };
         let plain = |block: Block| of(block, &[]);
         let sides = |block: Block, on: &[&str]| {

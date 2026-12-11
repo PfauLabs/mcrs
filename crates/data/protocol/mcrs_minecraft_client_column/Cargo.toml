@@ -1,0 +1,21 @@
+[package]
+name = "mcrs_minecraft_client_column"
+description = "The column of a Minecraft client: the decode of a chunk packet into sections, light and signs, and the changes that later packets apply"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+glam.workspace = true
+mcrs_minecraft_block_entity.workspace = true
+mcrs_minecraft_block_key.workspace = true
+mcrs_minecraft_chunk.workspace = true
+mcrs_minecraft_protocol.workspace = true
+mcrs_minecraft_protocol_clientbound.workspace = true
+mcrs_minecraft_volume.workspace = true
+mcrs_voxel.workspace = true

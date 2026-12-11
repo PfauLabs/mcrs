@@ -11,9 +11,10 @@ use mcrs_minecraft_command::{Source, text_matches};
 use mcrs_minecraft_command_argument_vanilla::{
     ArgumentError, ClientGraph, CommandSyntaxError, VanillaLookup,
 };
-use mcrs_minecraft_item::ItemHoverMap;
-use mcrs_minecraft_protocol_game::CommandSuggestion;
-use mcrs_minecraft_protocol_game::text::{RawText, Text};
+use mcrs_minecraft_item::{ItemHoverMap, Text};
+use mcrs_minecraft_protocol_field::CommandSuggestion;
+use mcrs_minecraft_registries::Named;
+use mcrs_minecraft_text::RawText;
 use mcrs_minecraft_wire::utf16_byte_offset;
 use std::mem;
 use std::ops::Range;
@@ -112,14 +113,14 @@ fn has_message<E: Copy>(tree: &ClientGraph, parse: &ParseResult<'_, '_, E>) -> b
         })
 }
 
-fn server_text(raw: &RawText<'_>) -> Option<Text> {
+fn server_text(raw: &RawText<'_>) -> Option<Text<Named>> {
     raw.to_text().ok()?.map(&ItemHoverMap).ok()
 }
 
 #[derive(PartialEq)]
 enum TooltipRef<'a> {
     Key(&'static str),
-    Text(&'a Text),
+    Text(&'a Text<Named>),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -478,7 +479,7 @@ impl CommandInput {
         let truncated = self.input.get(..self.caret).unwrap_or_default();
         let start = utf16_byte_offset(truncated, start);
         let end = start + utf16_byte_offset(truncated.get(start..).unwrap_or_default(), length);
-        let tooltips: Vec<Option<Text>> = suggestions
+        let tooltips: Vec<Option<Text<Named>>> = suggestions
             .iter()
             .map(|suggestion| suggestion.tooltip.as_ref().and_then(server_text))
             .collect();

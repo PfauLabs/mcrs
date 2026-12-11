@@ -20,12 +20,12 @@ fn unhex(hex: &str) -> Vec<u8> {
 
 fn hex(tag: &NbtTag) -> String {
     let mut bytes = Vec::new();
-    mcrs_minecraft_nbt::to_bytes_unnamed(tag, &mut bytes).unwrap();
+    mcrs_minecraft_nbt_serde::to_bytes_unnamed(tag, &mut bytes).unwrap();
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
 fn decode(bytes: &[u8]) -> NbtTag {
-    mcrs_minecraft_nbt::from_bytes_unnamed(Cursor::new(bytes)).unwrap()
+    mcrs_minecraft_nbt_serde::from_bytes_unnamed(Cursor::new(bytes)).unwrap()
 }
 
 fn no_compound_has_two_keys(tag: &NbtTag) -> bool {

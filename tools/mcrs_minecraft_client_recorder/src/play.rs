@@ -17,35 +17,35 @@ use mcrs_minecraft_client_ticks::SlotChange;
 use mcrs_minecraft_client_ticks::Teleport;
 use mcrs_minecraft_container_click::ClickKind;
 use mcrs_minecraft_core::Look;
+use mcrs_minecraft_entity_attribute::AttributeSnapshot;
 use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::packets::table::game_clientbound;
 use mcrs_minecraft_protocol::packets::table::game_serverbound;
-use mcrs_minecraft_protocol_game::LpVec3;
-use mcrs_minecraft_protocol_game::MoveFlags;
-use mcrs_minecraft_protocol_game::Position;
-use mcrs_minecraft_protocol_game::clientbound::AttributeSnapshot;
-use mcrs_minecraft_protocol_game::clientbound::ClientboundBlockUpdate;
-use mcrs_minecraft_protocol_game::clientbound::ClientboundContainerSetContent;
-use mcrs_minecraft_protocol_game::clientbound::ClientboundContainerSetSlot;
-use mcrs_minecraft_protocol_game::clientbound::ClientboundForgetLevelChunk;
-use mcrs_minecraft_protocol_game::clientbound::ClientboundPlayerAbilities;
-use mcrs_minecraft_protocol_game::clientbound::ClientboundSectionBlocksUpdate;
-use mcrs_minecraft_protocol_game::clientbound::ClientboundSetCursorItem;
-use mcrs_minecraft_protocol_game::clientbound::ClientboundUpdateAttributes;
-use mcrs_minecraft_protocol_game::entity::MetaDataValue;
-use mcrs_minecraft_protocol_game::player::PlayerAction;
-use mcrs_minecraft_protocol_game::serverbound::PlayerCommandAction;
-use mcrs_minecraft_protocol_game::serverbound::ServerboundContainerClick;
-use mcrs_minecraft_protocol_game::serverbound::ServerboundInteract;
-use mcrs_minecraft_protocol_game::serverbound::ServerboundMovePlayerPos;
-use mcrs_minecraft_protocol_game::serverbound::ServerboundMovePlayerPosRot;
-use mcrs_minecraft_protocol_game::serverbound::ServerboundMovePlayerRot;
-use mcrs_minecraft_protocol_game::serverbound::ServerboundMovePlayerStatusOnly;
-use mcrs_minecraft_protocol_game::serverbound::ServerboundPlayerAction;
-use mcrs_minecraft_protocol_game::serverbound::ServerboundPlayerCommand;
-use mcrs_minecraft_protocol_game::serverbound::ServerboundPlayerInput;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundBlockUpdate;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundContainerSetContent;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundContainerSetSlot;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundForgetLevelChunk;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundPlayerAbilities;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSectionBlocksUpdate;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetCursorItem;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundUpdateAttributes;
+use mcrs_minecraft_protocol_field::LpVec3;
+use mcrs_minecraft_protocol_field::entity::MetaDataValue;
+use mcrs_minecraft_protocol_field::player::PlayerAction;
+use mcrs_minecraft_protocol_serverbound::MoveFlags;
+use mcrs_minecraft_protocol_serverbound::Position;
+use mcrs_minecraft_protocol_serverbound::serverbound::PlayerCommandAction;
+use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundContainerClick;
+use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundInteract;
+use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundMovePlayerPos;
+use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundMovePlayerPosRot;
+use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundMovePlayerRot;
+use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundMovePlayerStatusOnly;
+use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundPlayerAction;
+use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundPlayerCommand;
+use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundPlayerInput;
 
 use crate::names::Names;
 use crate::stack_text::hashed_stack_text;
@@ -183,7 +183,7 @@ fn container_event(name: &str, r: &mut &[u8]) -> anyhow::Result<Option<Event>> {
                 container: packet.container_id.0,
                 state: packet.state_seqno.0,
                 slot: packet.slot,
-                stack: sent_stack_text(&packet.item),
+                stack: sent_stack_text(&packet.item)?,
             })
         }
         "container_set_content" => {
@@ -191,13 +191,15 @@ fn container_event(name: &str, r: &mut &[u8]) -> anyhow::Result<Option<Event>> {
             Event::Content(Content {
                 container: packet.container_id.0,
                 state: packet.state_seqno.0,
-                cursor: sent_stack_text(&packet.carried_item),
-                slots: packet.slot_data.iter().map(sent_stack_text).collect(),
+                cursor: sent_stack_text(&packet.carried_item)?,
+                slots: (packet.slot_data.iter())
+                    .map(sent_stack_text)
+                    .collect::<Result<_, _>>()?,
             })
         }
         "set_cursor_item" => Event::Cursor(sent_stack_text(
             &ClientboundSetCursorItem::decode(r)?.contents,
-        )),
+        )?),
         _ => return Ok(None),
     }))
 }

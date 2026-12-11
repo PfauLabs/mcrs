@@ -5,13 +5,10 @@ use bevy::render::renderer::{RenderContext, RenderDevice};
 use bevy::render::view::ViewDepthStencilTexture;
 use bevy::shader::ShaderDefVal;
 
-use crate::color_attachment::loaded;
-use crate::descriptor::descriptor;
-use crate::gbuffer::nearest_sampler;
-use crate::hiz_bindings::depth_pyramid;
 use crate::show_bindings::show;
-use crate::terrain::Terrain;
-use crate::world_image::WORLD_IMAGE_FORMAT;
+use mcrs_minecraft_render_deferred::{Hiz, loaded, nearest_sampler};
+use mcrs_minecraft_render_format::WORLD_IMAGE_FORMAT;
+use mcrs_minecraft_render_frame::descriptor;
 
 #[derive(Resource)]
 pub struct DepthDisplay {
@@ -23,7 +20,7 @@ pub struct DepthDisplay {
 
 pub enum DepthSource<'a> {
     Depth(&'a ViewDepthStencilTexture),
-    Pyramid(&'a Terrain),
+    Pyramid(&'a Hiz),
 }
 
 impl DepthDisplay {
@@ -68,7 +65,10 @@ impl DepthDisplay {
         });
         pass.set_render_pipeline(pipeline);
         let bound = match source {
-            DepthSource::Pyramid(terrain) => terrain.bind_depth_pyramid_render(&mut pass, 0),
+            DepthSource::Pyramid(hiz) => {
+                hiz.bind_render(&mut pass, 0);
+                true
+            }
             DepthSource::Depth(_) => depth_group
                 .as_ref()
                 .map(|group| pass.set_bind_group(0, group, &[]))
@@ -110,7 +110,7 @@ pub(crate) fn init_depth_display(
     let depth = queue("show depth", layout.clone(), Vec::new());
     let pyramid = queue(
         "show depth pyramid",
-        depth_pyramid::layout(),
+        Hiz::pyramid_layout(),
         vec!["PYRAMID".into()],
     );
     commands.insert_resource(DepthDisplay {

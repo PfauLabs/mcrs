@@ -1,11 +1,12 @@
 use bytes::Bytes;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_protocol::{Result, VarInt};
-use mcrs_minecraft_protocol_game::clientbound::{
+use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundDamageEvent, ClientboundEntityEvent, ClientboundSwingAnimation,
     ClientboundTakeItemEntity,
 };
-use mcrs_minecraft_protocol_game::{Hand, SwingAnimationKind};
+use mcrs_minecraft_protocol_field::Hand;
+use mcrs_minecraft_protocol_field::SwingAnimationKind;
 
 use crate::encode::record;
 use crate::wire_id::wire_id;
@@ -30,7 +31,7 @@ pub enum MobSignal {
 }
 
 impl MobSignal {
-    pub(crate) fn encode(self, subject: EntityId) -> Result<Option<Bytes>> {
+    pub fn encode(self, subject: EntityId) -> Result<Option<Bytes>> {
         let entity_id = wire_id(subject);
         let event = |entity_status| {
             record(&ClientboundEntityEvent {

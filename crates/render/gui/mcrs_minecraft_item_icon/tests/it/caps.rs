@@ -1,6 +1,6 @@
 use mcrs_minecraft_item_icon::models_over_caps;
-use mcrs_minecraft_model::item_model_asset::{ConditionProperty, TintSource};
-use mcrs_minecraft_model::item_model_bake::BakedNode;
+use mcrs_minecraft_item_model::item_model_asset::{ConditionProperty, TintSource};
+use mcrs_minecraft_item_model::item_model_bake::BakedNode;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 
 use crate::corpus::MODELS;

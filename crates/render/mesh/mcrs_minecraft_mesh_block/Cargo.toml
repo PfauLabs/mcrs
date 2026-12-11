@@ -1,0 +1,22 @@
+[package]
+name = "mcrs_minecraft_mesh_block"
+description = "The tables of a block state that a model baker fills and the section mesher reads, and the light of a vertex"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mcrs_minecraft_mesh_format.workspace = true
+glam = { workspace = true, features = ["std"] }
+mcrs_minecraft_core.workspace = true
+mcrs_minecraft_random.workspace = true
+
+[dev-dependencies]
+mcrs_minecraft_fixtures.workspace = true
+serde.workspace = true
+serde_json.workspace = true

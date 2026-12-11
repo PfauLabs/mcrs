@@ -9,12 +9,12 @@ use mcrs_minecraft_assets::packs::{PackLayers, layered_file_source, layered_read
 use mcrs_minecraft_biome_file::BiomeFile;
 use mcrs_minecraft_datapack::VANILLA_PACK;
 use mcrs_minecraft_engine_registries::{KnownPacks, SyncedRegistries};
-use mcrs_minecraft_game_registries::registry_load::{
+use mcrs_minecraft_noise::proto::NoiseParam;
+use mcrs_minecraft_registries::{CurrentRegistries, Declaration, NetworkSnapshot, Registries};
+use mcrs_minecraft_registry_fixtures::{
     every_registry, from_pack, key_of, loaded_names, tag_members, test_known_packs, test_network,
     test_registries,
 };
-use mcrs_minecraft_noise::proto::NoiseParam;
-use mcrs_minecraft_registries::{CurrentRegistries, Declaration, NetworkSnapshot, Registries};
 use mcrs_minecraft_registry_load::{RegistryAdditions, insert_entry};
 use mcrs_minecraft_resource::{Registered, RegistryKey, RegistryValue, ResourceLocationBuf, rl};
 use mcrs_minecraft_worldgen_carver::config::CarverConfig;

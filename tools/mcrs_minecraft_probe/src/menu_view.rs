@@ -1,4 +1,4 @@
-use crate::MenuPacket;
+use mcrs_minecraft_probe_trace::MenuPacket;
 
 const INVENTORY_MENU: i32 = 0;
 

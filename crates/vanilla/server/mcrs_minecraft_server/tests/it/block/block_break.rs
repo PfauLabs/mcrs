@@ -10,44 +10,40 @@ use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_block::definition::{BlockStateData, Blocks};
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
 use mcrs_minecraft_core::Direction;
-use mcrs_minecraft_engine_columns::ColumnStreams;
-use mcrs_minecraft_engine_edge::SessionConnection;
-use mcrs_minecraft_engine_item::Dropped;
-use mcrs_minecraft_engine_player::ClientOnGround;
-use mcrs_minecraft_engine_player::player_network_id;
-use mcrs_minecraft_engine_registries::install_item_table;
-use mcrs_minecraft_engine_shared::{
+use mcrs_minecraft_engine_block_update::BlockSetRequest;
+use mcrs_minecraft_engine_bridge::SessionConnection;
+use mcrs_minecraft_engine_bus::{
     BlockActionAck, ColumnChange, OutboundPlayerPacket, PacketPayload, PacketTarget,
 };
-use mcrs_minecraft_engine_world::block_update::BlockSetRequest;
-use mcrs_minecraft_engine_world::entity::physics::Transform;
-use mcrs_minecraft_engine_world::game_rules::GameRules;
-use mcrs_minecraft_engine_world::palette::air_section;
-use mcrs_minecraft_engine_world::session::PlayerSession;
-use mcrs_minecraft_engine_world::world::dimension::{DimensionTypeConfig, InDimension};
-use mcrs_minecraft_engine_world::world::storage::block_entity::{
-    BlockEntity, BlockEntityPos, InSection,
+use mcrs_minecraft_engine_column_streams::ColumnStreams;
+use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, GameRules, InDimension};
+use mcrs_minecraft_engine_entity::Transform;
+use mcrs_minecraft_engine_item::Dropped;
+use mcrs_minecraft_engine_player_state::ClientOnGround;
+use mcrs_minecraft_engine_player_state::player_network_id;
+use mcrs_minecraft_engine_registries::install_item_table;
+use mcrs_minecraft_engine_section::{
+    BlockEntity, BlockEntityPos, InSection, RandomTickIndex, SectionIndex, air_section,
 };
-use mcrs_minecraft_engine_world::world::storage::random_ticks::RandomTickIndex;
-use mcrs_minecraft_engine_world::world::storage::section::SectionIndex;
+use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_entity_attribute::{
     AttributeInstances, InstanceEdit, InstanceModifier, ModifierKind,
 };
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
-use mcrs_minecraft_game_registries::test_corpus::test_item_table;
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
-use mcrs_minecraft_item_component::{Count, Kind};
 use mcrs_minecraft_item_key::item_keys::Item;
+use mcrs_minecraft_item_stack::{Count, Kind};
 use mcrs_minecraft_network::ServerSideConnection;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol_game::player::PlayerAction;
-use mcrs_minecraft_protocol_game::serverbound::ServerboundPlayerAction;
+use mcrs_minecraft_protocol_field::player::PlayerAction;
+use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundPlayerAction;
+use mcrs_minecraft_random_tick::BlockUpdateFlags;
+use mcrs_minecraft_registry_fixtures::test_item_table;
 use mcrs_minecraft_server::{
     VanillaBlocksPlugin, VanillaCreativeRangePlugin, VanillaEntityAttributesPlugin,
     VanillaEntityPhysicsPlugin, VanillaItemEntityPlugin,
 };
-use mcrs_minecraft_simulation::BlockUpdateFlags;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, LocalPos, SectionPos};
 
 use crate::host_app::{self, PlayServer};
@@ -244,7 +240,7 @@ fn section_entry(update: &PacketPayload, pos: BlockPos) -> Option<u16> {
         .find(|entry| {
             (entry.off_x(), entry.off_y(), entry.off_z()) == (local.x(), local.y(), local.z())
         })
-        .map(mcrs_minecraft_protocol_game::chunk::ChunkBlockUpdateEntry::block_state)
+        .map(mcrs_minecraft_protocol_clientbound::chunk::ChunkBlockUpdateEntry::block_state)
 }
 
 fn describe(payload: &PacketPayload, pos: BlockPos) -> Option<String> {

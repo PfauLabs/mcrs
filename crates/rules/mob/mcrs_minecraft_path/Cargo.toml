@@ -1,0 +1,16 @@
+[package]
+name = "mcrs_minecraft_path"
+description = "The node and the path that a mob follows"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mcrs_minecraft_collision_shape.workspace = true
+mcrs_voxel.workspace = true

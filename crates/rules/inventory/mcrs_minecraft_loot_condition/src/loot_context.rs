@@ -3,11 +3,11 @@ use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_predicate::DamageSource;
+use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_voxel::BlockStateId;
 
 use crate::context_param::ContextParam;
 use crate::context_params::ContextParams;
-use crate::dynamic_name::DynamicName;
 use crate::tool::Tool;
 
 #[derive(Clone, Copy, Debug)]
@@ -137,5 +137,26 @@ impl<'a, E> LootContext<'a, E> {
     #[must_use]
     pub const fn key_set(&self) -> ContextKeySet {
         self.key_set
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum DynamicName {
+    Sherds,
+    Contents,
+}
+
+impl DynamicName {
+    #[must_use]
+    pub fn from_location(name: ResourceLocation<'_>) -> Option<Self> {
+        if name.namespace() != "minecraft" {
+            return None;
+        }
+        match name.path() {
+            "sherds" => Some(Self::Sherds),
+            "contents" => Some(Self::Contents),
+            _ => None,
+        }
     }
 }

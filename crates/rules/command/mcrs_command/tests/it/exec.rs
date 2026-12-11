@@ -29,7 +29,7 @@ fn graph() -> TestGraph {
         let node = b.literal(NodeId::ROOT, name, OPEN).unwrap();
         b.executes(node, command).unwrap();
     }
-    b.freeze().unwrap()
+    b.freeze(&[]).unwrap()
 }
 
 #[derive(Default)]

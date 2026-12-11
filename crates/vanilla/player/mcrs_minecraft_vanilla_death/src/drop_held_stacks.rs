@@ -9,23 +9,22 @@ use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_engine_damage::RespawnRequest;
-use mcrs_minecraft_engine_item::Slots;
+use mcrs_minecraft_engine_entity::{Player, Transform};
 use mcrs_minecraft_engine_player::HiddenPlayer;
-use mcrs_minecraft_engine_player::PlayerBody;
-use mcrs_minecraft_engine_player::PlayerBodyItem;
+use mcrs_minecraft_engine_player_state::PlayerBody;
+use mcrs_minecraft_engine_player_state::PlayerBodyItem;
+use mcrs_minecraft_engine_session::DimPlayerIndex;
 use mcrs_minecraft_engine_shared::InboundPlayerDespawn;
-use mcrs_minecraft_engine_world::entity::physics::Transform;
-use mcrs_minecraft_engine_world::entity::player::Player;
-use mcrs_minecraft_engine_world::session::DimPlayerIndex;
+use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_entity_key::BirthSource;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_item_entity::Cause;
 use mcrs_minecraft_item_entity::HandVelocity;
 use mcrs_minecraft_item_entity::ItemEntity;
 use mcrs_minecraft_player_holders::PlayerHolders;
-use mcrs_minecraft_vanilla_item_entity::Form;
-use mcrs_minecraft_vanilla_item_entity::ItemEntityCommandsExt;
-use mcrs_minecraft_vanilla_item_entity::Launch;
+use mcrs_minecraft_vanilla_item_launch::Form;
+use mcrs_minecraft_vanilla_item_launch::ItemEntityCommandsExt;
+use mcrs_minecraft_vanilla_item_launch::Launch;
 
 type DeadPlayer<'a> = (
     &'a Vitals,

@@ -1,15 +1,22 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 use crate::probe::{AIR, Host, ProbeBlock, ProbeFacts, ProbeFluid, ProbeKinds, STATES, section};
+use mcrs_minecraft_block_behaviour::{
+    BlockBehaviour, BlockFacts, StepBlocks, StepSchedule, StepUpdates, StepWrites,
+};
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_random::{Random, shuffle};
-use mcrs_minecraft_simulation::{
-    BlockBehaviour, BlockEvent, BlockFacts, BlockShard, BlockUpdateFlags, BlockWrite, Env,
-    Footprints, GameTick, KernelConfig, PartitionKind, Phase, PhaseInput, RandomPicks,
-    RandomTickTable, RandomTicks, SemanticOrder, Serial, ShardId, Spread, StepAt, StepBlocks,
-    StepOutput, StepSchedule, StepUpdates, StepWrites, StreamSeed, TileRun, TileScratch, step,
+use mcrs_minecraft_random_tick::{
+    BlockUpdateFlags, Footprints, GameTick, RandomPicks, RandomTickTable, RandomTicks, Serial,
+    ShardId, Spread, StreamSeed,
 };
-use mcrs_minecraft_volume::{BlockVolume, PaletteBuffer, SectionBlocks, TickUrgency};
+use mcrs_minecraft_scheduled_tick::TickUrgency;
+use mcrs_minecraft_simulation::{
+    BlockShard, BlockWrite, Env, KernelConfig, PartitionKind, Phase, PhaseInput, StepAt,
+    StepOutput, StepState, TileRun, TileScratch, step,
+};
+use mcrs_minecraft_simulation_queue::{BlockEvent, SemanticOrder, TickQueue};
+use mcrs_minecraft_volume::{BlockVolume, PaletteBuffer, SectionBlocks};
 use mcrs_voxel::{BlockPos, BlockStateId, LocalPos, SectionPos};
 use proptest::prelude::*;
 
@@ -249,7 +256,7 @@ fn world(blobs: &[Blob], table: &RandomTickTable) -> Host {
     }
     for blob in blobs {
         let mut random = LegacyRandom::new(blob.seed);
-        for index in 0..SectionPos::VOLUME {
+        for index in 0..LocalPos::COUNT {
             if random.next_u32_bound(64) < blob.density {
                 host.put(
                     block_at(section(blob.sx, 0, blob.sz), index),
@@ -348,6 +355,8 @@ fn kernel<S: Spread>(case: &Case, mut host: Host, spread: &S) -> Outcome {
         config: &config,
     };
     let mut shard = BlockShard::new();
+    let mut block_queue = TickQueue::new();
+    let mut fluid_queue = TickQueue::new();
     let mut tiles = TileScratch::new();
     let mut out = StepOutput::default();
     for now in 0..case.steps {
@@ -362,7 +371,11 @@ fn kernel<S: Spread>(case: &Case, mut host: Host, spread: &S) -> Outcome {
             seed: seed(),
         };
         mcrs_minecraft_simulation::random_step(
-            &mut shard,
+            StepState {
+                shard: &mut shard,
+                block_ticks: &mut block_queue,
+                fluid_ticks: &mut fluid_queue,
+            },
             GameTick(now),
             &mut host,
             &env,
@@ -375,7 +388,7 @@ fn kernel<S: Spread>(case: &Case, mut host: Host, spread: &S) -> Outcome {
         );
     }
     let mut block_ticks: Vec<_> = {
-        let queue = &*shard.block_ticks_mut();
+        let queue = &block_queue;
         queue
             .sections()
             .filter_map(|section| queue.section_ticks(section))
@@ -384,7 +397,7 @@ fn kernel<S: Spread>(case: &Case, mut host: Host, spread: &S) -> Outcome {
     };
     block_ticks.sort_by_key(|tick| tick.key);
     let mut fluid_ticks: Vec<_> = {
-        let queue = &*shard.fluid_ticks_mut();
+        let queue = &fluid_queue;
         queue
             .sections()
             .filter_map(|section| queue.section_ticks(section))
@@ -394,7 +407,11 @@ fn kernel<S: Spread>(case: &Case, mut host: Host, spread: &S) -> Outcome {
     fluid_ticks.sort_by_key(|tick| tick.key);
     let mut delivered = StepOutput::default();
     step(
-        &mut shard,
+        StepState {
+            shard: &mut shard,
+            block_ticks: &mut block_queue,
+            fluid_ticks: &mut fluid_queue,
+        },
         StepAt {
             now: GameTick(case.steps),
             phase: Phase::BlockEvents,
@@ -633,7 +650,7 @@ fn reference(case: &Case, host: Host) -> Outcome {
         if lists.contains_key(&at) {
             continue;
         }
-        let list = (0..SectionPos::VOLUME)
+        let list = (0..LocalPos::COUNT)
             .filter(|&index| table.ticks(host.state(block_at(at, index))))
             .map(|index| index as u16)
             .collect();

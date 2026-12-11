@@ -15,38 +15,33 @@ use bevy_tasks::TaskPool;
 use glam::DVec3;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_key::block_keys::Block;
+use mcrs_minecraft_chunk::ChunkBlocks;
 use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_collision_table::collision_table;
 use mcrs_minecraft_engine_block::BlockSimulationPlugin;
 use mcrs_minecraft_engine_block::InertBlocks;
-use mcrs_minecraft_engine_entity_motion::MotionState;
+use mcrs_minecraft_engine_bus::{ColumnChange, GameTime, PacketPayload};
+use mcrs_minecraft_engine_dimension::{
+    CellEntityIds, Dimension, DimensionTypeConfig, EntityIdRange,
+};
 use mcrs_minecraft_engine_entity_motion_replication::EntityMotionReplicationPlugin;
+use mcrs_minecraft_engine_entity_motion_state::MotionState;
 use mcrs_minecraft_engine_item::ItemPlugin;
 use mcrs_minecraft_engine_item::ItemSet;
+use mcrs_minecraft_engine_mob::MobPublish;
+use mcrs_minecraft_engine_mob::PhysicsTables;
 use mcrs_minecraft_engine_physics::EntityMotionPlugin;
-use mcrs_minecraft_engine_physics::MobPublish;
-use mcrs_minecraft_engine_physics::PhysicsTables;
-use mcrs_minecraft_engine_shared::{ColumnChange, GameTime, PacketPayload};
-use mcrs_minecraft_engine_world::birth_clock::BirthClock;
-use mcrs_minecraft_engine_world::entity_ids::CellEntityIds;
-use mcrs_minecraft_engine_world::entity_ids::EntityIdRange;
-use mcrs_minecraft_engine_world::palette::ChunkBlocks;
-use mcrs_minecraft_engine_world::palette::SectionStates;
-use mcrs_minecraft_engine_world::tick::TickSet;
-use mcrs_minecraft_engine_world::world::dimension::Dimension;
-use mcrs_minecraft_engine_world::world::dimension::DimensionTypeConfig;
-use mcrs_minecraft_engine_world::world::storage::section::SectionIndex;
+use mcrs_minecraft_engine_section::{SectionIndex, SectionStates};
+use mcrs_minecraft_engine_tick::{BirthClock, TickSet};
 use mcrs_minecraft_falling_block::CONCRETE_PAIRS_PATH;
 use mcrs_minecraft_falling_block::ConcretePairsFile;
 use mcrs_minecraft_falling_block::PackConcretePairs;
 use mcrs_minecraft_falling_block::Settings;
-use mcrs_minecraft_game_registries::registry_load::test_registries;
-use mcrs_minecraft_game_registries::test_corpus::test_corpus;
-use mcrs_minecraft_game_registries::test_corpus::test_item_table;
-use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_entity::ItemEntity;
-use mcrs_minecraft_protocol_game::clientbound::ClientboundLevelEvent;
+use mcrs_minecraft_item_stack::Kind;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLevelEvent;
 use mcrs_minecraft_registries::CurrentRegistries;
+use mcrs_minecraft_registry_fixtures::{test_corpus, test_item_table, test_registries};
 use mcrs_minecraft_vanilla_falling_block::FallRequest;
 use mcrs_minecraft_vanilla_falling_block::Falling;
 use mcrs_minecraft_vanilla_falling_block::FallingBlockPlugin;
@@ -54,10 +49,7 @@ use mcrs_minecraft_vanilla_item_entity::ItemEntityPlugin;
 use mcrs_minecraft_vanilla_item_entity::ItemEntitySet;
 use mcrs_minecraft_volume::SectionBlocks;
 use mcrs_minecraft_volume::SectionBlocksMut;
-use mcrs_voxel::BlockPos;
-use mcrs_voxel::BlockStateId;
-use mcrs_voxel::LocalPos;
-use mcrs_voxel::SectionPos;
+use mcrs_voxel::{BlockPos, BlockStateId, LocalPos, SectionPos};
 
 static PAIRS: LazyLock<ConcretePairsFile> = LazyLock::new(|| {
     let path = format!(
@@ -136,7 +128,7 @@ pub fn app(settings: Settings) -> App {
         EntityMotionPlugin,
         EntityMotionReplicationPlugin,
         ItemEntityPlugin,
-        BlockSimulationPlugin::new(InertBlocks),
+        BlockSimulationPlugin::new(InertBlocks, InertBlocks),
         FallingBlockPlugin {
             settings,
             concrete_pairs: vec![PackConcretePairs {

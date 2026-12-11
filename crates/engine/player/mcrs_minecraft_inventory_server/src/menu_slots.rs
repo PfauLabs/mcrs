@@ -1,11 +1,11 @@
 use mcrs_minecraft_engine_inventory_menu::MenuParts;
-use mcrs_minecraft_engine_item::SlotRef;
+use mcrs_minecraft_engine_slots::SlotRef;
 use mcrs_minecraft_inventory_menu::MenuLayout;
 
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct MenuSlots<'menu> {
-    pub(crate) layout: &'menu MenuLayout,
-    pub(crate) parts: &'menu MenuParts,
+pub struct MenuSlots<'menu> {
+    pub layout: &'menu MenuLayout,
+    pub parts: &'menu MenuParts,
 }
 
 impl MenuSlots<'_> {
@@ -13,7 +13,8 @@ impl MenuSlots<'_> {
         self.layout.len()
     }
 
-    pub(crate) fn slot(&self, index: u16) -> Option<SlotRef> {
+    #[must_use]
+    pub fn slot(&self, index: u16) -> Option<SlotRef> {
         self.parts.slot(self.layout.entry(index)?)
     }
 }

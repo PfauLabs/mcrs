@@ -3,7 +3,7 @@ use bevy::render::render_resource::binding_types::storage_buffer_sized;
 use bevy::render::render_resource::*;
 use bevy::render::renderer::RenderDevice;
 use bevy::shader::ShaderDefVal;
-use mcrs_minecraft_render::Terrain;
+use mcrs_minecraft_render_terrain::Terrain;
 use wgpu::ComputePassTimestampWrites;
 
 const HEAT_THREADS: u32 = 256;

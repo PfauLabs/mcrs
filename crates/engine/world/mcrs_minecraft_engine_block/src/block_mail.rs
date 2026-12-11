@@ -1,5 +1,5 @@
 use bevy_ecs::resource::Resource;
-use mcrs_minecraft_engine_world::voxel_update::CellBlockWrite;
+use mcrs_minecraft_engine_block_update::CellBlockWrite;
 use mcrs_minecraft_simulation::{ChainLedger, Message};
 
 use crate::world_kinds::WorldKinds;

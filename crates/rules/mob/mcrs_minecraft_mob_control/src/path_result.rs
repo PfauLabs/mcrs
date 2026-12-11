@@ -1,4 +1,4 @@
-use mcrs_minecraft_pathfind::Path;
+use mcrs_minecraft_path::Path;
 use mcrs_voxel::BlockPos;
 
 #[derive(Clone, Debug, PartialEq)]

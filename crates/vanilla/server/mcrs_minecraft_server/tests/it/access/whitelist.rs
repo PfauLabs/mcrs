@@ -3,14 +3,16 @@ use std::path::PathBuf;
 
 use bevy_ecs::entity::Entity;
 use mcrs_minecraft_command_engine::{CommandLimits, CommandPlugin};
-use mcrs_minecraft_engine_host::WhitelistHostPlugin;
-use mcrs_minecraft_engine_shared::{Whitelist, WhitelistEntry};
-use mcrs_minecraft_engine_world::world::sub_app::AddDimensionPlugins;
+use mcrs_minecraft_engine_access::{Whitelist, WhitelistEntry};
+use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
+use mcrs_minecraft_item::Text;
 use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol_game::serverbound::ServerboundChatCommand;
-use mcrs_minecraft_protocol_game::text::{Color, IntoText, Text};
+use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
+use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_server::operator_broadcast::OperatorBroadcastPlugin;
+use mcrs_minecraft_text::{Color, IntoText};
+use mcrs_minecraft_vanilla_access::{AccessCommandsPlugin, AccessPlugin};
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
 
@@ -26,8 +28,11 @@ fn start(whitelist: Whitelist) -> PlayServer {
     app.add_plugins(CommandPlugin::<VanillaCommands>::new());
     app.add_dimension_plugin(OperatorBroadcastPlugin);
     app.add_plugins(VanillaCommandsPlugin);
-    app.add_plugins(WhitelistHostPlugin);
-    app.insert_resource(whitelist);
+    app.add_plugins(AccessCommandsPlugin);
+    app.add_plugins(AccessPlugin {
+        whitelist,
+        ..Default::default()
+    });
     PlayServer::start_in(
         app,
         &[("minecraft:overworld", "minecraft:overworld")],
@@ -36,7 +41,7 @@ fn start(whitelist: Whitelist) -> PlayServer {
     )
 }
 
-fn replies(server: &mut PlayServer, anchor: Entity, line: &str) -> Vec<Text> {
+fn replies(server: &mut PlayServer, anchor: Entity, line: &str) -> Vec<Text<Named>> {
     let packets = server.send(
         anchor,
         &ServerboundChatCommand {
@@ -46,8 +51,8 @@ fn replies(server: &mut PlayServer, anchor: Entity, line: &str) -> Vec<Text> {
     chats(&packets)
 }
 
-fn none() -> Text {
-    Text::translate("commands.whitelist.none", Vec::<Text>::new())
+fn none() -> Text<Named> {
+    Text::translate("commands.whitelist.none", Vec::<Text<Named>>::new())
 }
 
 #[test]
@@ -204,12 +209,12 @@ fn temp_file(test: &str) -> PathBuf {
     path
 }
 
-fn success(key: &'static str, name: &str) -> Text {
+fn success(key: &'static str, name: &str) -> Text<Named> {
     Text::translate(key, vec![name.to_owned().into_text()])
 }
 
-fn failed(key: &'static str) -> Text {
-    Text::translate(key, Vec::<Text>::new()).color(Color::RED)
+fn failed(key: &'static str) -> Text<Named> {
+    Text::translate(key, Vec::<Text<Named>>::new()).color(Color::RED)
 }
 
 #[test]

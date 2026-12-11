@@ -1,0 +1,489 @@
+use alloc::vec::Vec;
+
+use mcrs_minecraft_item_component_key::component_type::ComponentType;
+use mcrs_minecraft_wire::Encode;
+use mcrs_minecraft_wire::VarInt;
+
+use crate::saved::Saved;
+use mcrs_minecraft_item_shape::Field;
+use mcrs_minecraft_item_shape::FieldDefault;
+use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape::NameTable;
+use mcrs_minecraft_item_shape::NbtForm;
+use mcrs_minecraft_item_shape::NodeId;
+use mcrs_minecraft_item_shape::Number;
+use mcrs_minecraft_item_shape::RootId;
+use mcrs_minecraft_item_shape::Roots;
+use mcrs_minecraft_item_shape::Shape;
+use mcrs_minecraft_item_shape::ShapeError;
+use mcrs_minecraft_item_shape::ShapeTable;
+use mcrs_minecraft_item_shape::Tag;
+use mcrs_minecraft_item_shape::TextTape;
+use mcrs_minecraft_item_shape::ValueSplit;
+use mcrs_minecraft_item_shape::WireRead;
+
+pub fn write_wire<L: NameLookup>(
+    table: &ShapeTable<'_>,
+    component: ComponentType,
+    value: &[u8],
+    names: &L,
+    output: &mut Vec<u8>,
+) -> Result<(), ShapeError> {
+    let root = table.root(component)?;
+    if root.wire == WireRead::Copy {
+        output.extend_from_slice(value);
+        return Ok(());
+    }
+    let start = output.len();
+    let mut input = value;
+    let written = WireWriter::new(*table, component, names).value(root.node, &mut input, output);
+    match written {
+        Ok(()) if input.is_empty() => Ok(()),
+        Ok(()) => {
+            output.truncate(start);
+            Err(ShapeError::BadShape(component))
+        }
+        Err(error) => {
+            output.truncate(start);
+            Err(error)
+        }
+    }
+}
+
+pub(crate) struct WireWriter<'t, L> {
+    table: ShapeTable<'t>,
+    root: RootId,
+    names: &'t L,
+}
+
+impl<L> Clone for WireWriter<'_, L> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<L> Copy for WireWriter<'_, L> {}
+
+impl<'t, L: NameLookup> WireWriter<'t, L> {
+    pub(crate) fn new(table: ShapeTable<'t>, component: ComponentType, names: &'t L) -> Self {
+        Self {
+            table,
+            root: RootId::Component(component),
+            names,
+        }
+    }
+
+    fn splitter(self) -> ValueSplit<'t> {
+        ValueSplit::new(self.table, self.root)
+    }
+
+    fn of(self, component: ComponentType) -> Self {
+        Self {
+            root: RootId::Component(component),
+            ..self
+        }
+    }
+
+    fn bad(self) -> ShapeError {
+        ShapeError::bad_shape(self.root)
+    }
+
+    pub(crate) fn value(
+        self,
+        node: NodeId,
+        input: &mut &[u8],
+        output: &mut Vec<u8>,
+    ) -> Result<(), ShapeError> {
+        let shape = self.table.node(node).ok_or(self.bad())?;
+        match shape {
+            Shape::Optional(item) => self.optional(*item, input, output),
+            Shape::EntryOrInline { inline, .. } => self.entry_or_inline(*inline, input, output),
+            Shape::Choice { tag, cases, .. } => self.choice(*tag, cases, input, output),
+            Shape::Stack => self.stack(input, output),
+            Shape::List { item, .. } | Shape::Set { item } | Shape::Multimap { item, .. } => {
+                let count = self.var_int(input, output)?;
+                self.repeat(*item, count, input, output)
+            }
+            Shape::Repeat { item, count, .. } => {
+                let count = i32::try_from(*count).map_err(|_| self.bad())?;
+                self.repeat(*item, count, input, output)
+            }
+            Shape::Record { fields, .. } => self.record(fields, input, output),
+            Shape::Map { key, value } => self.map(*key, *value, input, output),
+            Shape::KeyedMap { roots, .. } => self.keyed_map(*roots, input, output),
+            Shape::Slots { .. } => self.slots(input, output),
+            Shape::Unit
+            | Shape::Bool
+            | Shape::Byte(_)
+            | Shape::Int { .. }
+            | Shape::FixedInt(_)
+            | Shape::Long
+            | Shape::Float(_)
+            | Shape::Double
+            | Shape::String { .. }
+            | Shape::Name
+            | Shape::Entry(_)
+            | Shape::Word(_)
+            | Shape::Text
+            | Shape::Nbt(_)
+            | Shape::Position
+            | Shape::Bounds(_)
+            | Shape::EntrySet(_)
+            | Shape::TypedNbt(_)
+            | Shape::SavedNbt(_) => self.leaf(shape, input, output),
+        }
+    }
+
+    fn leaf(
+        self,
+        shape: &Shape,
+        input: &mut &[u8],
+        output: &mut Vec<u8>,
+    ) -> Result<(), ShapeError> {
+        match shape {
+            Shape::Unit => Ok(()),
+            Shape::Bool => self.boolean(input, output).map(drop),
+            Shape::Byte(_) | Shape::Int { .. } | Shape::Entry(_) | Shape::Word(_) => {
+                self.var_int(input, output).map(drop)
+            }
+            Shape::FixedInt(_) | Shape::Float(_) => self.bytes(input, 4, output),
+            Shape::Long | Shape::Double => self.bytes(input, 8, output),
+            Shape::String { .. } | Shape::Name => self.string(input, output),
+            Shape::Text => self.text(input, output),
+            Shape::Nbt(NbtForm::Compound) => self.compound(input, output),
+            Shape::Nbt(_) => self.nbt(input, output),
+            Shape::SavedNbt(item) => self.saved_nbt(*item, input, output),
+            Shape::TypedNbt(_) => {
+                self.var_int(input, output)?;
+                self.nbt(input, output)
+            }
+            Shape::EntrySet(table) => self.entry_set(*table, input, output),
+            Shape::Position => self.position(input, output),
+            Shape::Bounds(number) => {
+                self.bound(*number, input, output)?;
+                self.bound(*number, input, output)
+            }
+            Shape::Optional(_)
+            | Shape::List { .. }
+            | Shape::Repeat { .. }
+            | Shape::Record { .. }
+            | Shape::Set { .. }
+            | Shape::Map { .. }
+            | Shape::Multimap { .. }
+            | Shape::KeyedMap { .. }
+            | Shape::EntryOrInline { .. }
+            | Shape::Choice { .. }
+            | Shape::Stack
+            | Shape::Slots { .. } => Err(self.bad()),
+        }
+    }
+
+    fn optional(
+        self,
+        item: NodeId,
+        input: &mut &[u8],
+        output: &mut Vec<u8>,
+    ) -> Result<(), ShapeError> {
+        if self.boolean(input, output)? {
+            self.value(item, input, output)?;
+        }
+        Ok(())
+    }
+
+    fn entry_or_inline(
+        self,
+        inline: Option<NodeId>,
+        input: &mut &[u8],
+        output: &mut Vec<u8>,
+    ) -> Result<(), ShapeError> {
+        match (self.var_int(input, output)?, inline) {
+            (0, Some(inline)) => self.value(inline, input, output),
+            (id, _) if id > 0 => Ok(()),
+            _ => Err(self.bad()),
+        }
+    }
+
+    fn choice(
+        self,
+        tag: Tag,
+        cases: &[NodeId],
+        input: &mut &[u8],
+        output: &mut Vec<u8>,
+    ) -> Result<(), ShapeError> {
+        let index = match tag {
+            Tag::Bool => usize::from(self.boolean(input, output)?),
+            Tag::Entry { .. } | Tag::Word { .. } => {
+                usize::try_from(self.var_int(input, output)?).map_err(|_| self.bad())?
+            }
+        };
+        let case = cases.get(index).ok_or(self.bad())?;
+        self.value(*case, input, output)
+    }
+
+    fn repeat(
+        self,
+        item: NodeId,
+        count: i32,
+        input: &mut &[u8],
+        output: &mut Vec<u8>,
+    ) -> Result<(), ShapeError> {
+        for _ in 0..count {
+            self.value(item, input, output)?;
+        }
+        Ok(())
+    }
+
+    fn record(
+        self,
+        fields: &[Field],
+        input: &mut &[u8],
+        output: &mut Vec<u8>,
+    ) -> Result<(), ShapeError> {
+        let record = *input;
+        for (index, field) in fields.iter().enumerate() {
+            match self.splitter().defaulted_item(field) {
+                Some(item) => self.defaulted(fields, index, item, record, input, output)?,
+                None => self.value(field.shape, input, output)?,
+            }
+        }
+        Ok(())
+    }
+
+    fn defaulted(
+        self,
+        fields: &[Field],
+        index: usize,
+        item: NodeId,
+        record: &[u8],
+        input: &mut &[u8],
+        output: &mut Vec<u8>,
+    ) -> Result<(), ShapeError> {
+        let value = self.splitter().split(item, input)?;
+        let default = match fields.get(index).map(|field| field.default) {
+            Some(FieldDefault::Constant(bytes)) => bytes,
+            Some(FieldDefault::Field(other)) if usize::from(other) < index => {
+                let range = self
+                    .splitter()
+                    .field_range(fields, usize::from(other), record)?;
+                record.get(range).ok_or(self.bad())?
+            }
+            _ => return Err(self.bad()),
+        };
+        if value == default {
+            output.push(0);
+            return Ok(());
+        }
+        output.push(1);
+        self.value(item, &mut &value[..], output)
+    }
+
+    fn map(
+        self,
+        key: NodeId,
+        value: NodeId,
+        input: &mut &[u8],
+        output: &mut Vec<u8>,
+    ) -> Result<(), ShapeError> {
+        for _ in 0..self.var_int(input, output)? {
+            self.value(key, input, output)?;
+            self.value(value, input, output)?;
+        }
+        Ok(())
+    }
+
+    fn keyed_map(
+        self,
+        roots: Roots,
+        input: &mut &[u8],
+        output: &mut Vec<u8>,
+    ) -> Result<(), ShapeError> {
+        for _ in 0..self.var_int(input, output)? {
+            match roots {
+                Roots::Component => self.component_value(input, output)?,
+                Roots::Predicate => {
+                    let predicate = self.boolean(input, output)?;
+                    let id = self.var_int(input, output)?;
+                    if predicate {
+                        let root = self.splitter().predicate_root(id)?;
+                        self.saved_nbt(root, input, output)?;
+                    } else {
+                        self.nbt(input, output)?;
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn slots(self, input: &mut &[u8], output: &mut Vec<u8>) -> Result<(), ShapeError> {
+        for _ in 0..self.var_int(input, output)? {
+            if self.boolean(input, output)? {
+                self.stack(input, output)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn stack(self, input: &mut &[u8], output: &mut Vec<u8>) -> Result<(), ShapeError> {
+        self.var_int(input, output)?;
+        self.var_int(input, output)?;
+        let values = self.var_int(input, output)?;
+        let removals = self.var_int(input, output)?;
+        for _ in 0..values {
+            self.component_value(input, output)?;
+        }
+        for _ in 0..removals {
+            self.var_int(input, output)?;
+        }
+        Ok(())
+    }
+
+    fn component_value(self, input: &mut &[u8], output: &mut Vec<u8>) -> Result<(), ShapeError> {
+        let raw = self.var_int(input, output)?;
+        let component = u16::try_from(raw)
+            .ok()
+            .map(ComponentType)
+            .ok_or(ShapeError::UnknownComponentType(raw))?;
+        let root = self
+            .table
+            .component_root(component)
+            .ok_or(ShapeError::UnknownComponentType(raw))?;
+        self.of(component).value(root, input, output)
+    }
+
+    fn entry_set(
+        self,
+        table: NameTable,
+        input: &mut &[u8],
+        output: &mut Vec<u8>,
+    ) -> Result<(), ShapeError> {
+        match self.var_int(input, output)? {
+            0 => self.tag(table, input, output),
+            size if size > 0 => {
+                for _ in 1..size {
+                    self.var_int(input, output)?;
+                }
+                Ok(())
+            }
+            _ => Err(self.bad()),
+        }
+    }
+
+    fn tag(
+        self,
+        table: NameTable,
+        input: &mut &[u8],
+        output: &mut Vec<u8>,
+    ) -> Result<(), ShapeError> {
+        let id = self.splitter().var_int(input)?;
+        let unknown = ShapeError::unknown_tag(self.root, table);
+        let name = u16::try_from(id)
+            .ok()
+            .and_then(|id| self.names.tag_name(table, id))
+            .ok_or(unknown)?;
+        let length = name
+            .namespace()
+            .len()
+            .saturating_add(1)
+            .saturating_add(name.path().len());
+        let length = i32::try_from(length).map_err(|_| self.bad())?;
+        VarInt(length)
+            .encode(&mut *output)
+            .map_err(|_| self.bad())?;
+        output.extend_from_slice(name.namespace().as_bytes());
+        output.push(b':');
+        output.extend_from_slice(name.path().as_bytes());
+        Ok(())
+    }
+
+    fn var_int(self, input: &mut &[u8], output: &mut Vec<u8>) -> Result<i32, ShapeError> {
+        let value = self.splitter().var_int(input)?;
+        VarInt(value)
+            .encode(&mut *output)
+            .map_err(|_| ShapeError::Malformed)?;
+        Ok(value)
+    }
+
+    fn boolean(self, input: &mut &[u8], output: &mut Vec<u8>) -> Result<bool, ShapeError> {
+        let (byte, rest) = input.split_first().ok_or(ShapeError::UnexpectedEnd)?;
+        *input = rest;
+        output.push(*byte);
+        match byte {
+            0 => Ok(false),
+            1 => Ok(true),
+            _ => Err(self.bad()),
+        }
+    }
+
+    fn bound(
+        self,
+        number: Number,
+        input: &mut &[u8],
+        output: &mut Vec<u8>,
+    ) -> Result<(), ShapeError> {
+        if !self.boolean(input, output)? {
+            return Ok(());
+        }
+        match number {
+            Number::Int => self.var_int(input, output).map(drop),
+            Number::Double => self.bytes(input, 8, output),
+        }
+    }
+
+    fn position(self, input: &mut &[u8], output: &mut Vec<u8>) -> Result<(), ShapeError> {
+        let x = self.splitter().var_int(input)?;
+        let y = self.splitter().var_int(input)?;
+        let z = self.splitter().var_int(input)?;
+        let packed = ((i64::from(x) & 0x03ff_ffff) << 38)
+            | ((i64::from(z) & 0x03ff_ffff) << 12)
+            | (i64::from(y) & 0x0fff);
+        output.extend_from_slice(&packed.to_be_bytes());
+        Ok(())
+    }
+
+    fn bytes(
+        self,
+        input: &mut &[u8],
+        count: usize,
+        output: &mut Vec<u8>,
+    ) -> Result<(), ShapeError> {
+        let (bytes, rest) = input
+            .split_at_checked(count)
+            .ok_or(ShapeError::UnexpectedEnd)?;
+        *input = rest;
+        output.extend_from_slice(bytes);
+        Ok(())
+    }
+
+    fn string(self, input: &mut &[u8], output: &mut Vec<u8>) -> Result<(), ShapeError> {
+        let length = self.var_int(input, output)?;
+        let length = usize::try_from(length).map_err(|_| self.bad())?;
+        self.bytes(input, length, output)
+    }
+
+    fn text(self, input: &mut &[u8], output: &mut Vec<u8>) -> Result<(), ShapeError> {
+        let value = TextTape::split(input).ok_or(self.bad())?;
+        mcrs_minecraft_nbt_serde::encode_wire_bytes(&value, output).map_err(|_| self.bad())
+    }
+
+    fn saved_nbt(
+        self,
+        item: NodeId,
+        input: &mut &[u8],
+        output: &mut Vec<u8>,
+    ) -> Result<(), ShapeError> {
+        let value = self.splitter().split(item, input)?;
+        let saved = Saved::of_node(self.table, self.root, self.names, item, value);
+        mcrs_minecraft_nbt_serde::encode_wire_bytes(&saved, output).map_err(|_| self.bad())
+    }
+
+    fn compound(self, input: &mut &[u8], output: &mut Vec<u8>) -> Result<(), ShapeError> {
+        output.extend_from_slice(self.splitter().split_compound(input)?);
+        Ok(())
+    }
+
+    fn nbt(self, input: &mut &[u8], output: &mut Vec<u8>) -> Result<(), ShapeError> {
+        output.extend_from_slice(self.splitter().split_nbt(input)?);
+        Ok(())
+    }
+}

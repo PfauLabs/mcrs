@@ -1,6 +1,6 @@
-use crate::Host;
 use crate::frozen_ticks::console_before;
 use anyhow::Context;
+use mcrs_minecraft_probe_trace::Host;
 use std::time::Duration;
 use tokio::time;
 

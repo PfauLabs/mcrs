@@ -121,6 +121,22 @@ impl Registries {
         self.table(key.into())?.names.number_of(name.into())
     }
 
+    pub fn tag_id_of<'k, 'n>(
+        &self,
+        key: impl Into<ResourceLocation<'k>>,
+        name: impl Into<ResourceLocation<'n>>,
+    ) -> Option<u16> {
+        self.table(key.into())?.tags.number_of(name.into())
+    }
+
+    pub fn tag_name_of<'k>(
+        &self,
+        key: impl Into<ResourceLocation<'k>>,
+        id: u16,
+    ) -> Option<&ResourceLocationBuf> {
+        self.table(key.into())?.tags.name(usize::from(id))
+    }
+
     pub fn tags_of<'s>(
         &'s self,
         key: ResourceLocation<'_>,
@@ -185,6 +201,21 @@ impl Namer for Registries {
     fn tag_name<R: Registered>(&self, tag: TagId<R>) -> Option<&ResourceLocationBuf> {
         self.table(key_of::<R>())?.tags.name(tag.index())
     }
+
+    fn name_in(&self, registry: ResourceLocation<'_>, number: u16) -> Option<ResourceLocation<'_>> {
+        self.names_of(registry)?
+            .get(usize::from(number))
+            .map(ResourceLocationBuf::as_location)
+    }
+
+    fn tag_name_in(
+        &self,
+        registry: ResourceLocation<'_>,
+        number: u16,
+    ) -> Option<ResourceLocation<'_>> {
+        self.tag_name_of(registry, number)
+            .map(ResourceLocationBuf::as_location)
+    }
 }
 
 impl Resolver for Registries {
@@ -204,6 +235,18 @@ impl Resolver for Registries {
             let message = format!("unknown tag #{name} of {}", table.key);
             miss(table, name, true, message)
         })
+    }
+
+    fn number_in(&self, registry: ResourceLocation<'_>, name: ResourceLocation<'_>) -> Option<u16> {
+        self.id_of(registry, name)
+    }
+
+    fn tag_number_in(
+        &self,
+        registry: ResourceLocation<'_>,
+        name: ResourceLocation<'_>,
+    ) -> Option<u16> {
+        self.tag_id_of(registry, name)
     }
 }
 

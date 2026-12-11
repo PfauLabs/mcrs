@@ -1,4 +1,3 @@
-use crate::holds;
 use glam::IVec3;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_random::Random;
@@ -74,7 +73,7 @@ pub fn place_spike<W: WorldGenVolume>(
             };
             while cursor.y > ROOT_FLOOR {
                 let state = volume.get(cursor);
-                if !holds(&volume.world().air_states, state)
+                if !volume.world().air_states.contains(state.0 as usize)
                     && !cfg.can_replace.test(volume, cursor)
                     && state != cfg.state
                 {
@@ -106,7 +105,7 @@ mod tests {
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
 
     use super::*;
-    use crate::tree::provider::fake::FakeVolume;
+    use mcrs_minecraft_worldgen_fixtures::FakeVolume;
 
     const SNOW: VoxelId = VoxelId(1);
     const PACKED_ICE: VoxelId = VoxelId(2);

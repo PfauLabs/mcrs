@@ -1,4 +1,4 @@
-use mcrs_minecraft_probe::{
+use mcrs_minecraft_probe_trace::{
     Observed, PacketKind, PacketObserved, ProbeHand, Scenario, StepTrace, SwingAnimationKind,
     SwingObserved,
 };

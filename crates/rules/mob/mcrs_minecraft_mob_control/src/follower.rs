@@ -6,8 +6,8 @@ use mcrs_minecraft_mob_view::Applied;
 use mcrs_minecraft_mob_view::PathIntent;
 use mcrs_minecraft_mob_view::Progress;
 use mcrs_minecraft_mob_view::Ticket;
-use mcrs_minecraft_pathfind::Node;
-use mcrs_minecraft_pathfind::Path;
+use mcrs_minecraft_path::Node;
+use mcrs_minecraft_path::Path;
 use mcrs_voxel::BlockPos;
 
 use crate::BodyFlags;

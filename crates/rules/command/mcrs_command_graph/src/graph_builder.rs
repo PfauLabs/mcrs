@@ -89,7 +89,8 @@ impl<A: PartialEq, R: PartialEq + Default, H> GraphBuilder<A, R, H> {
         Ok(())
     }
 
-    pub fn freeze(self) -> Result<Graph<A, R, H>, BuildError> {
+    pub fn freeze(mut self, root_order: &[&str]) -> Result<Graph<A, R, H>, BuildError> {
+        self.order_root(root_order)?;
         for (index, node) in self.nodes.iter().enumerate() {
             let id = NodeId(index as u32);
             let mut hops = 0;
@@ -134,18 +135,6 @@ impl<A: PartialEq, R: PartialEq + Default, H> GraphBuilder<A, R, H> {
         Ok(())
     }
 
-    pub fn order_children(&mut self, node: NodeId, names: &[&str]) -> Result<(), BuildError> {
-        let mut children = core::mem::take(&mut self.node_mut(node)?.children);
-        children.sort_by_key(|child| {
-            self.nodes
-                .get(child.index())
-                .and_then(|child| names.iter().position(|&name| name == child.kind.name()))
-                .unwrap_or(names.len())
-        });
-        self.node_mut(node)?.children = children;
-        Ok(())
-    }
-
     fn child_named(
         &self,
         parent: NodeId,
@@ -162,6 +151,18 @@ impl<A: PartialEq, R: PartialEq + Default, H> GraphBuilder<A, R, H> {
             let node = self.nodes.get(child.index())?;
             (node.kind.name() == name).then_some((child, node))
         }))
+    }
+
+    fn order_root(&mut self, names: &[&str]) -> Result<(), BuildError> {
+        let mut children = core::mem::take(&mut self.node_mut(NodeId::ROOT)?.children);
+        children.sort_by_key(|child| {
+            self.nodes
+                .get(child.index())
+                .and_then(|child| names.iter().position(|&name| name == child.kind.name()))
+                .unwrap_or(names.len())
+        });
+        self.node_mut(NodeId::ROOT)?.children = children;
+        Ok(())
     }
 
     fn node_mut(&mut self, node: NodeId) -> Result<&mut Node<A, R, H>, BuildError> {

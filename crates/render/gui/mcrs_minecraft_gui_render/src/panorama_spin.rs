@@ -1,6 +1,6 @@
 use bevy::prelude::*;
 use bevy::time::Real;
-use mcrs_minecraft_render::{PanoramaDraw, PanoramaView};
+use mcrs_minecraft_render_panorama::{PanoramaDraw, PanoramaView};
 
 const FRAME_MS: f32 = 50.0;
 const LONG_FRAME: f32 = 7.0;

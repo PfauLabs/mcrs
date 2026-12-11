@@ -33,6 +33,11 @@ impl<R: Read + Seek, E: NbtEncoding> NbtReadHelper<R, E> {
         }
     }
 
+    pub(crate) fn below_level(mut self, level: u32) -> Self {
+        self.depth = level;
+        self
+    }
+
     pub fn push_depth(&mut self) -> Result<(), Error> {
         if self.depth >= MAX_DEPTH {
             return Err(Error::TooDeep);
@@ -67,13 +72,13 @@ impl<R: Read + Seek, E: NbtEncoding> NbtReadHelper<R, E> {
         Ok(buf[0])
     }
 
-    pub(crate) fn read_root_kind(&mut self) -> Result<u8, Error> {
+    pub fn read_root_kind(&mut self) -> Result<u8, Error> {
         let kind = self.get_u8()?;
         budget::charge(value_charge(kind), 1)?;
         Ok(kind)
     }
 
-    pub(crate) fn read_entry_kind(&mut self) -> Result<u8, Error> {
+    pub fn read_entry_kind(&mut self) -> Result<u8, Error> {
         let kind = self.get_u8()?;
         if kind == END_ID {
             budget::charge(1, 0)?;
@@ -83,15 +88,15 @@ impl<R: Read + Seek, E: NbtEncoding> NbtReadHelper<R, E> {
         Ok(kind)
     }
 
-    pub(crate) fn read_string_length(&mut self) -> Result<usize, Error> {
+    pub fn read_string_length(&mut self) -> Result<usize, Error> {
         let len = E::read_string_length(&mut self.reader)?;
         budget::charge(2 * len as u64, 0)?;
         Ok(len)
     }
 
-    pub(crate) fn read_array_length(&mut self, width: u64) -> Result<usize, Error> {
+    pub fn read_array_length(&mut self, element_kind: u8) -> Result<usize, Error> {
         let len = E::read_collection_length(&mut self.reader)?;
-        budget::charge(width.saturating_mul(len as u64), 0)?;
+        budget::charge(value_charge(element_kind).saturating_mul(len as u64), 0)?;
         Ok(len)
     }
 
@@ -125,12 +130,12 @@ impl<R: Read + Seek, E: NbtEncoding> NbtReadHelper<R, E> {
 
     #[inline]
     pub fn get_f32(&mut self) -> Result<f32, Error> {
-        E::read_f32(&mut self.reader)
+        E::read_f32(&mut self.reader).map(|value| if value == 0.0 { 0.0 } else { value })
     }
 
     #[inline]
     pub fn get_f64(&mut self) -> Result<f64, Error> {
-        E::read_f64(&mut self.reader)
+        E::read_f64(&mut self.reader).map(|value| if value == 0.0 { 0.0 } else { value })
     }
 
     pub fn read_into(&mut self, buf: &mut Vec<u8>, count: usize) -> Result<(), Error> {

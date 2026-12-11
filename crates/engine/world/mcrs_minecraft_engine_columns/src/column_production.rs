@@ -3,21 +3,20 @@ use std::vec;
 
 use bevy_ecs::prelude::Resource;
 use mcrs_engine_store::{ChunkVersion, VersionedChunk};
-use mcrs_minecraft_engine_world::entity::player::chunk_view::ChunkTrackingView;
-use mcrs_minecraft_engine_world::voxel_update::BlockChange;
-use mcrs_minecraft_engine_world::world::dimension::DimensionTypeConfig;
-use mcrs_minecraft_engine_world::world::lifecycle::column_loading::ColumnLoading;
-use mcrs_minecraft_engine_world::world::storage::column::ColumnIndex;
-use mcrs_voxel::{ColumnPos, SectionPos};
+use mcrs_minecraft_chunk::ChunkBlocks;
+use mcrs_minecraft_engine_block_update::BlockChange;
+use mcrs_minecraft_engine_column_lifecycle::ColumnLoading;
+use mcrs_minecraft_engine_dimension::DimensionTypeConfig;
+use mcrs_minecraft_engine_section::ColumnIndex;
+use mcrs_minecraft_engine_session::ChunkTrackingView;
+use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, SectionPos};
 use rustc_hash::{FxHashMap, FxHashSet};
 
-use crate::cold_light_edit::ColdLightEdit;
 use crate::column_asks::ColumnOrigin;
 use crate::column_light::ColumnLight;
 use crate::column_snapshot::ColumnSnapshots;
 use crate::column_store::{ColumnStoreLink, Delivery, FetchedAnswer};
-use crate::wanted_column::{Ask, Changed, Content, Source, Wanted};
-use mcrs_minecraft_region_disk::stored_column::StoredColumn;
+use mcrs_minecraft_anvil::StoredColumn;
 
 #[derive(Resource, Default)]
 pub struct ColumnProduction {
@@ -79,7 +78,7 @@ impl ColumnProduction {
         self.halo_changes.extend(changes);
     }
 
-    pub(crate) fn want(&mut self, column: ColumnPos, store: &ColumnStoreLink) {
+    pub fn want(&mut self, column: ColumnPos, store: &ColumnStoreLink) {
         self.failed.remove(&column);
         self.wanted
             .entry(column)
@@ -131,11 +130,11 @@ impl ColumnProduction {
         }
     }
 
-    pub(crate) fn has_dropped(&self) -> bool {
+    pub fn has_dropped(&self) -> bool {
         !self.dropped.is_empty()
     }
 
-    pub(crate) fn release_dropped(&mut self, mut released: impl FnMut(ColumnPos) -> bool) {
+    pub fn release_dropped(&mut self, mut released: impl FnMut(ColumnPos) -> bool) {
         let wanted = &self.wanted;
         self.dropped
             .retain(|column| wanted.contains_key(column) || !released(*column));
@@ -546,6 +545,67 @@ fn visit_left_columns(
         }
         if inner_zs.max < zs.max {
             left(inner_xs.min, inner_xs.max, inner_zs.max + 1, zs.max);
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+pub enum ColdLightEdit {
+    Load {
+        pos: SectionPos,
+        blocks: ChunkBlocks,
+    },
+    Unload {
+        pos: SectionPos,
+    },
+    SetBlock {
+        pos: BlockPos,
+        state: BlockStateId,
+    },
+}
+
+struct Wanted {
+    delivery: Delivery,
+    content: Option<Content>,
+    light: Ask,
+    written: Option<ChunkVersion>,
+    changed: Changed,
+    ring_changed: Changed,
+}
+
+struct Content {
+    stored: StoredColumn,
+    source: Source,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Source {
+    Dimension,
+    DataLayer(ChunkVersion),
+    Generation,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Ask {
+    NotAsked,
+    Asked,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Changed {
+    No,
+    Yes,
+}
+
+impl Wanted {
+    fn new(delivery: Delivery, written: Option<ChunkVersion>) -> Self {
+        Self {
+            delivery,
+            content: None,
+            light: Ask::NotAsked,
+            written,
+            changed: Changed::No,
+            ring_changed: Changed::No,
         }
     }
 }

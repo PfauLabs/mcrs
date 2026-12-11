@@ -8,14 +8,14 @@ use glam::DVec3;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_network::RawConnection;
 use mcrs_minecraft_protocol::{Decode, Packet, WritePacket};
-use mcrs_minecraft_protocol_game::MoveFlags;
-use mcrs_minecraft_protocol_game::clientbound::{
+use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundAddEntity, ClientboundEntityPositionSync, ClientboundGameEvent, ClientboundLogin,
     ClientboundMoveEntityPos, ClientboundMoveEntityPosRot, ClientboundRemoveEntities,
     ClientboundSetTime, ClientboundTeleportEntity, PositionPath, VecDelta,
 };
-use mcrs_minecraft_protocol_game::game_event::GameEventKind;
-use mcrs_minecraft_protocol_game::serverbound::{
+use mcrs_minecraft_protocol_clientbound::game_event::GameEventKind;
+use mcrs_minecraft_protocol_serverbound::MoveFlags;
+use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundClientTickEnd, ServerboundMovePlayerPos,
 };
 use tokio::sync::{mpsc, oneshot};

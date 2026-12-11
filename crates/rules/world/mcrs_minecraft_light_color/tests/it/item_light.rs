@@ -10,12 +10,11 @@ use mcrs_minecraft_light_color::item::{
 use mcrs_minecraft_resource_id::Id;
 use mcrs_voxel::BlockStateId;
 
-use mcrs_minecraft_game_registries::registry_load::test_registries;
+use mcrs_minecraft_registry_fixtures::{read_json_directory, test_registries};
 use mcrs_minecraft_worldgen_fixtures::assets_dir;
 use proptest::prelude::*;
 
 use crate::corpus::{blocks, items};
-use mcrs_minecraft_game_registries::test_corpus::read_json_directory;
 
 fn colours() -> &'static LightColors {
     static COLOURS: OnceLock<LightColors> = OnceLock::new();

@@ -1,6 +1,6 @@
-use mcrs_minecraft_nbt::from_tag;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt_serde::from_tag;
 use serde::{Deserialize, Deserializer, de};
 
 pub(crate) fn tagged_compound<'de, D: Deserializer<'de>>(

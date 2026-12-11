@@ -4,14 +4,14 @@ on:
   pull_request:
     branches: [main]
     paths:
-      - crates/engine/player/mcrs_minecraft_engine_item/**
+      - crates/engine/item/mcrs_minecraft_engine_item/**
       - rust-toolchain.toml
       - .config/nextest.toml
       - .github/workflows/miri.yml
   push:
     branches: [main]
     paths:
-      - crates/engine/player/mcrs_minecraft_engine_item/**
+      - crates/engine/item/mcrs_minecraft_engine_item/**
       - rust-toolchain.toml
       - .config/nextest.toml
       - .github/workflows/miri.yml

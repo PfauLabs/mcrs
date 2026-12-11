@@ -1,8 +1,6 @@
 use mcrs_minecraft_pose::Pose;
-use mcrs_minecraft_protocol_game::entity::{MetaDataValue, MetadataEntry};
-use mcrs_minecraft_protocol_game::entity_data_index::{POSE, SHARED_FLAGS};
-
-use crate::mob_bundle::health_entry;
+use mcrs_minecraft_protocol_field::entity::{MetaDataValue, MetadataEntry};
+use mcrs_minecraft_protocol_field::entity_data_index::{HEALTH, POSE, SHARED_FLAGS};
 
 const DEFAULT_HEALTH: f32 = 1.0;
 
@@ -48,7 +46,10 @@ impl PlayerEntries {
             });
         }
         if self.health.to_bits() != sent.health.to_bits() {
-            entries.push(health_entry(self.health));
+            entries.push(MetadataEntry {
+                index: HEALTH,
+                value: MetaDataValue::Float(self.health),
+            });
         }
         entries
     }
