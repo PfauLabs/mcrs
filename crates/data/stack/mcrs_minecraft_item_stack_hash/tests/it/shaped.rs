@@ -76,7 +76,7 @@ pub(crate) fn component(name: &str) -> ComponentType {
     ComponentType(kind.id().number())
 }
 
-fn network_nbt(hex: &str) -> NbtTag {
+pub(crate) fn network_nbt(hex: &str) -> NbtTag {
     NbtTag::deserialize(&mut NbtReadHelper::new(Cursor::new(unhex(hex))))
         .expect("the sample holds network NBT")
 }

@@ -366,7 +366,14 @@ fn the_reader_names_the_rule_that_a_saved_stack_breaks() {
         assert_eq!(read_saved(&saved(input), &Names), Err(expected), "{input}");
     }
 
-    let patches: [(&str, SavedError); 25] = [
+    for (components, expected) in broken_patches() {
+        let nbt = with_components(components);
+        assert_eq!(read_saved(&nbt, &Names), Err(expected), "{components}");
+    }
+}
+
+fn broken_patches() -> [(&'static str, SavedError); 25] {
+    [
         (r#""Bad Key":1"#, SavedError::BadKey),
         (
             r#""minecraft:creative_slot_lock":{}"#,
@@ -455,11 +462,7 @@ fn the_reader_names_the_rule_that_a_saved_stack_breaks() {
             r#""minecraft:tooltip_display":{hidden_components:["minecraft:no_such_type"]}"#,
             SavedError::BadShapedValue(component(DataComponentType::TooltipDisplay)),
         ),
-    ];
-    for (components, expected) in patches {
-        let nbt = with_components(components);
-        assert_eq!(read_saved(&nbt, &Names), Err(expected), "{components}");
-    }
+    ]
 }
 
 #[test]

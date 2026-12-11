@@ -3,6 +3,7 @@
 mod common;
 mod hashed_stack;
 mod item_stack;
+mod plain_golden;
 mod saved;
 mod saved_seed;
 mod shaped;
