@@ -53,6 +53,53 @@ const RECORD_KINDS: [(&str, &str); 25] = [
     ("note_block_sound", "note_block_sound"),
 ];
 
+const RECORD_INPUTS: [(&str, &str); 17] = [
+    (
+        "use_effects_default",
+        r#"{"can_sprint":false,"interact_vibrations":true,"speed_multiplier":0.2}"#,
+    ),
+    (
+        "cmd_full",
+        r#"{"floats":[1.5,-2.0],"flags":[true,false],"strings":["a","b"],"colors":[16711680,[0.0,1.0,0.0]]}"#,
+    ),
+    (
+        "tooltip_full",
+        r#"{"hide_tooltip":true,"hidden_components":["minecraft:enchantments","lore","minecraft:enchantments","creative_slot_lock"]}"#,
+    ),
+    ("note_block_sound", r#""block.bell.use""#),
+    (
+        "writable_full",
+        r#"{"pages":["hello",{"raw":"raw","filtered":"filtered"}]}"#,
+    ),
+    ("written_min", r#"{"title":"T","author":"me"}"#),
+    ("profile_name", r#""Notch""#),
+    (
+        "profile_partial_props",
+        r#"{"name":"Steve","properties":{"textures":["v1","v2"]},"model":"wide"}"#,
+    ),
+    (
+        "profile_interleaved",
+        r#"{"id":[1,2,3,4],"name":"Steve","properties":[{"name":"x","value":"1"},{"name":"textures","value":"t"},{"name":"x","value":"2"}]}"#,
+    ),
+    (
+        "profile_partial_interleaved",
+        r#"{"name":"Steve","properties":[{"name":"x","value":"1"},{"name":"textures","value":"t","signature":"s"},{"name":"x","value":"2"}]}"#,
+    ),
+    ("lodestone_default", r#"{"tracked":true}"#),
+    (
+        "explosion_float_colors",
+        r#"{"shape":"star","colors":[1.5,-2.7],"fade_colors":[3.9]}"#,
+    ),
+    ("fireworks_big", r#"{"flight_duration":300}"#),
+    ("recipes_two", r#"["minecraft:stone","oak_planks"]"#),
+    (
+        "loot_min",
+        r#"{"loot_table":"minecraft:chests/simple_dungeon","seed":0}"#,
+    ),
+    ("loot_float_seed", r#"{"loot_table":"chests/x","seed":1.5}"#),
+    ("compostable_const", r#"{"layers":3}"#),
+];
+
 struct Recorded {
     case: String,
     kind: String,
@@ -135,7 +182,14 @@ fn record_kind(case: &str) -> &'static str {
 fn records() -> (Vec<Recorded>, Vec<String>) {
     let mut values = Vec::new();
     let mut errors = Vec::new();
-    for (case, fields) in labelled(&fixture("item_records").text(), " = ") {
+    let cases = labelled(&fixture("item_records").text(), " = ");
+    for (case, input) in RECORD_INPUTS {
+        let fields = cases
+            .get(case)
+            .unwrap_or_else(|| panic!("{case} is recorded"));
+        values.push(recorded(case, record_kind(case), Some(input), fields));
+    }
+    for (case, fields) in cases {
         if case.starts_with("sign_") {
             continue;
         }
@@ -191,26 +245,39 @@ struct NestedCase {
     hash: i32,
 }
 
+const SPARSE_CONTAINER: &str = r#"[{"slot":3,"item":"minecraft:apple"},{"slot":0,"item":{"id":"minecraft:stone","count":64}},{"slot":3,"item":{"id":"minecraft:diamond_sword","count":3,"components":{"max_stack_size":16,"damage":7,"custom_name":"named","unbreakable":{},"!repair_cost":{}}}}]"#;
+
 fn nested() -> Vec<Recorded> {
     let golden: NestedGolden =
         serde_json::from_str(&fixture("item_nested").text()).expect("the golden is JSON");
     golden
         .cases
         .into_iter()
-        .map(|case| Recorded {
-            kind: case
-                .kind
-                .strip_prefix("minecraft:")
-                .expect("a kind has the namespace")
-                .to_owned(),
-            input: Some(case.json.clone()),
-            case: case.name,
-            json: case.json,
-            nbt: case.nbt,
-            hash: case.hash,
-            wire: case.wire,
+        .flat_map(|case| {
+            let sparse = (case.name == "container_sparse").then(|| Recorded {
+                input: Some(SPARSE_CONTAINER.to_owned()),
+                ..recorded_case(&case)
+            });
+            [Some(recorded_case(&case)), sparse]
         })
+        .flatten()
         .collect()
+}
+
+fn recorded_case(case: &NestedCase) -> Recorded {
+    Recorded {
+        kind: case
+            .kind
+            .strip_prefix("minecraft:")
+            .expect("a kind has the namespace")
+            .to_owned(),
+        input: Some(case.json.clone()),
+        case: case.name.clone(),
+        json: case.json.clone(),
+        nbt: case.nbt.clone(),
+        hash: case.hash,
+        wire: case.wire.clone(),
+    }
 }
 
 fn ensure(holds: bool, failure: impl FnOnce() -> String) -> Result<(), String> {
@@ -297,7 +364,7 @@ fn every_recorded_holder_matches_vanilla_in_json_nbt_hash_and_wire() {
 #[test]
 fn every_recorded_record_matches_vanilla_in_json_nbt_hash_and_wire() {
     let (rows, errors) = records();
-    assert_eq!((rows.len(), errors.len()), (59, 10));
+    assert_eq!((rows.len(), errors.len()), (76, 10));
     let failures = check_all(&rows);
     assert!(failures.is_empty(), "{failures:#?}");
 }
@@ -319,7 +386,7 @@ fn every_recorded_registry_reference_matches_vanilla_in_json_nbt_hash_and_wire()
 #[test]
 fn every_recorded_nested_stack_matches_vanilla_in_json_nbt_hash_and_wire() {
     let rows = nested();
-    assert_eq!(rows.len(), 13);
+    assert_eq!(rows.len(), 14);
     let failures = check_all(&rows);
     assert!(failures.is_empty(), "{failures:#?}");
 }

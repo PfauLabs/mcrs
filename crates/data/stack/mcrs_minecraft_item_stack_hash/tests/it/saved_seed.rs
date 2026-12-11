@@ -183,6 +183,122 @@ fn number_rows() -> Vec<Row> {
     ]
 }
 
+fn negative_zero(kind: &str, saved: &str) -> Row {
+    Row {
+        json: Read::Refused,
+        ..row(kind, saved, Read::Accepted)
+    }
+}
+
+fn stones_in_257_slots(slot: impl Fn(usize) -> usize) -> String {
+    let entries: Vec<String> = (0..257)
+        .map(|index| format!(r#"{{"slot":{},"item":"minecraft:stone"}}"#, slot(index)))
+        .collect();
+    format!("[{}]", entries.join(","))
+}
+
+fn record_rows() -> Vec<Row> {
+    use Read::{Accepted, Refused};
+    vec![
+        row(
+            "minecraft:use_effects",
+            r#"{"speed_multiplier":1.5}"#,
+            Refused,
+        ),
+        negative_zero("minecraft:use_effects", r#"{"speed_multiplier":-0.0}"#),
+        row(
+            "minecraft:food",
+            r#"{"nutrition":-1,"saturation":0.6}"#,
+            Refused,
+        ),
+        row(
+            "minecraft:weapon",
+            r#"{"item_damage_per_attack":-1}"#,
+            Refused,
+        ),
+        negative_zero(
+            "minecraft:weapon",
+            r#"{"disable_blocking_for_seconds":-0.0}"#,
+        ),
+        row(
+            "minecraft:weapon",
+            r#"{"disable_blocking_for_seconds":1e40}"#,
+            Refused,
+        ),
+        row(
+            "minecraft:tooltip_display",
+            r#"{"hidden_components":["minecraft:nope"]}"#,
+            Refused,
+        ),
+        row(
+            "minecraft:tooltip_display",
+            r#"{"hidden_components":["nope"]}"#,
+            Refused,
+        ),
+        row("minecraft:use_cooldown", r#"{"seconds":-0.0}"#, Refused),
+        row("minecraft:attack_range", r#"{"mob_factor":2.5}"#, Refused),
+        row("minecraft:attack_range", r#"{"min_reach":65}"#, Refused),
+        negative_zero("minecraft:attack_range", r#"{"min_reach":-0.0}"#),
+        negative_zero("minecraft:attack_range", r#"{"mob_factor":-0.0}"#),
+        row(
+            "minecraft:written_book_content",
+            r#"{"title":"T","author":"me","generation":4}"#,
+            Refused,
+        ),
+        row("minecraft:profile", r#"{"name":"has space"}"#, Refused),
+        row(
+            "minecraft:profile",
+            &format!(
+                r#"{{"name":"Notch","properties":[{{"name":"{}","value":"b"}}]}}"#,
+                "n".repeat(65)
+            ),
+            Refused,
+        ),
+        row(
+            "minecraft:lodestone_tracker",
+            r#"{"target":{"dimension":"minecraft:overworld","pos":[1,2]}}"#,
+            Refused,
+        ),
+        row(
+            "minecraft:container",
+            r#"[{"slot":256,"item":"minecraft:stone"}]"#,
+            Refused,
+        ),
+        row(
+            "minecraft:container",
+            r#"[{"slot":1,"item":"minecraft:air"}]"#,
+            Refused,
+        ),
+        row("minecraft:container", r#"[{"slot":1}]"#, Refused),
+        row(
+            "minecraft:container",
+            &stones_in_257_slots(|index| index % 256),
+            Refused,
+        ),
+        row(
+            "minecraft:container",
+            &stones_in_257_slots(|index| if index == 5 { 300 } else { index % 256 }),
+            Refused,
+        ),
+        row(
+            "minecraft:charged_projectiles",
+            &format!("[{}]", vec![r#""minecraft:arrow""#; 1025].join(",")),
+            Refused,
+        ),
+        row(
+            "minecraft:bundle_contents",
+            r#"[{"id":"minecraft:stone","count":0}]"#,
+            Refused,
+        ),
+        row(
+            "minecraft:pot_decorations",
+            r#"{"top":"minecraft:stone"}"#,
+            Accepted,
+        ),
+        row("minecraft:use_remainder", r#""minecraft:stone""#, Accepted),
+    ]
+}
+
 fn holder_rows() -> Vec<Row> {
     use Read::{Accepted, Refused};
     let death_effect = |effect: &str| format!(r#"{{"death_effects":[{effect}]}}"#);
@@ -362,6 +478,7 @@ fn rows() -> Vec<Row> {
     rows.extend(number_rows());
     rows.extend(shaped_rows());
     rows.extend(holder_rows());
+    rows.extend(record_rows());
     rows.extend(
         refused_fixture()
             .into_iter()

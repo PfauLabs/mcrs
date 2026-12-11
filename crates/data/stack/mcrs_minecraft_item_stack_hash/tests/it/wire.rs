@@ -1968,6 +1968,35 @@ fn stk_shp_042_a_hidden_effect_of_a_potion_nests_to_any_depth() {
     assert_eq!(reads, vec![Ok(true); 7]);
 }
 
+fn can_break_in_its_own_predicate(levels: usize) -> Vec<u8> {
+    let can_break = COMPONENT_TYPES
+        .iter()
+        .position(|path| *path == "can_break")
+        .and_then(|id| u8::try_from(id).ok())
+        .expect("can_break has a one-byte id");
+    let mut value = Vec::new();
+    for _ in 0..levels {
+        value.extend([1, 0, 0, 0, 1, can_break]);
+    }
+    value.extend([1, 0, 0, 0, 0, 0]);
+    value.extend(std::iter::repeat_n(0, levels));
+    stone_with("can_break", &value)
+}
+
+#[test]
+fn a_block_predicate_inside_its_own_component_stops_at_the_depth_limit() {
+    let reads: Vec<Result<bool, WireError>> = [0, 1, 10, 10_000]
+        .into_iter()
+        .map(|levels| {
+            read_all(&can_break_in_its_own_predicate(levels), read_wire).map(|read| read.is_some())
+        })
+        .collect();
+    assert_eq!(
+        reads,
+        vec![Ok(true), Ok(true), Ok(true), Err(WireError::TooDeep)]
+    );
+}
+
 #[test]
 fn stk_shp_038_a_repeated_key_of_a_block_state_keeps_the_last_value() {
     let bytes = stone_with("block_state", &[2, 1, b'a', 1, b'1', 1, b'a', 1, b'2']);

@@ -493,10 +493,17 @@ fn a_wire_number_out_of_the_saved_range_reads_but_does_not_write() {
         ("minimum_attack_charge", "7fc00000"),
         ("potion_duration_scale", "bf800000"),
         ("mob_visibility", "029c0180000000"),
+        ("written_book_content", "015400026d65050000"),
+        ("written_book_content", "015400026d65ffffffff0f0000"),
     ] {
         let component = type_of(kind);
         let value = wire_read(component, &unhex(wire))
             .unwrap_or_else(|error| panic!("{kind} {wire}: {error:?}"));
+        assert_eq!(
+            wire_write(component, &value).ok(),
+            Some(unhex(wire)),
+            "{kind} {wire} to the wire"
+        );
         let saved = Saved::new(SHAPES, component, &value, names()).expect("the type is persistent");
         assert!(
             serde_json::to_string(&saved).is_err(),

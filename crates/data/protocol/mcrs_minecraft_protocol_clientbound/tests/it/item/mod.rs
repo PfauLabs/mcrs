@@ -1,10 +1,5 @@
 pub(crate) mod harness;
 
-mod component {
-    mod nested;
-    mod records;
-    mod slotted;
-}
 mod reference {
     mod advancement;
     mod corpus;

@@ -19,7 +19,7 @@ use mcrs_minecraft_registry_fixtures::{test_corpus, test_registries};
 use mcrs_minecraft_resource::{Registered, ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_resource_id::Id;
 
-pub use crate::common::{hex, nbt_tree};
+pub use crate::common::hex;
 
 pub trait WireCodec: FromWire<Wire: Encode> {
     fn encode_checked(
@@ -43,13 +43,6 @@ impl<T: FromWire<Wire: Encode>> WireCodec for T {}
 
 pub fn wire_form<T: FromWire>(value: &T) -> T::Wire {
     value.to_wire(&block_lookup()).unwrap()
-}
-
-pub fn wire_kind(error: &anyhow::Error) -> &mcrs_minecraft_protocol::ErrorKind {
-    match error.downcast_ref::<mcrs_minecraft_protocol::Error>() {
-        Some(error) => error.kind(),
-        None => panic!("not a codec error: {error:#}"),
-    }
 }
 
 pub fn decode_component(
