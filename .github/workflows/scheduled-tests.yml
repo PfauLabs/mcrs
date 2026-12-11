@@ -21,45 +21,42 @@ jobs:
         with:
           filter: blob:none
 
-
-      - name: install the pinned toolchain
-        run: rustup toolchain install --profile minimal
-
-      - name: restore the build cache
-        if: runner.environment == 'github-hosted'
-        uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6
+      - uses: ./.github/actions/rust
         with:
-          cache-on-failure: true
-
-      - name: read the test runner version
-        id: nextest
-        run: echo "version=$(sed -n 's/^nextest-version = "\(.*\)"/\1/p' .config/nextest.toml)" >> "$GITHUB_OUTPUT"
-
-      - name: install the test runner
-        uses: taiki-e/install-action@f7e5d7c961414b23f5b25b2da9294395d08513ad
-        with:
-          tool: nextest@${{ steps.nextest.outputs.version }}
-
-      - name: locate the client jar
-        id: jar
-        run: echo "dir=$HOME/.minecraft/versions/$(jq -r .id crates/data/registry/mcrs_minecraft_client_jar/src/release.json)" >> "$GITHUB_OUTPUT"
-
-      - name: restore the client jar
-        id: jar-cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          path: ${{ steps.jar.outputs.dir }}
-          key: client-jar-${{ hashFiles('crates/data/registry/mcrs_minecraft_client_jar/src/release.json') }}
+          test-tools: true
 
       - name: run the full test tier
         run: scripts/hooks/run-checks full
 
       - name: build and test a tree exported from git
+        if: always()
         run: scripts/check-exported-build.sh
 
       - name: save the client jar
-        if: github.ref == 'refs/heads/main' && steps.jar-cache.outputs.cache-hit != 'true'
+        if: github.ref == 'refs/heads/main'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
-          path: ${{ steps.jar.outputs.dir }}
-          key: client-jar-${{ hashFiles('crates/data/registry/mcrs_minecraft_client_jar/src/release.json') }}
+          path: ~/.minecraft/versions
+          key: client-jars-${{ hashFiles('crates/data/registry/mcrs_minecraft_client_jar/src/release.json') }}
+
+  report:
+    needs: full
+    if: failure()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: open or update the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: nightly full tests fail
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          body="The scheduled full test tier failed on ${GITHUB_REF_NAME} at ${GITHUB_SHA}: ${RUN_URL}"
+          number=$(gh issue list --repo "${GITHUB_REPOSITORY}" --state open --search "\"${TITLE}\" in:title" --json number,title --jq "map(select(.title == \"${TITLE}\"))[0].number // empty")
+          if [ -n "${number}" ]; then
+            gh issue comment "${number}" --repo "${GITHUB_REPOSITORY}" --body "${body}"
+          else
+            gh issue create --repo "${GITHUB_REPOSITORY}" --title "${TITLE}" --body "${body}"
+          fi
