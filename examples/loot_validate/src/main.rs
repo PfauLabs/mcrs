@@ -9,7 +9,8 @@ use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_datapack::{DirectoryPacks, Level, PackDiagnostic, PackSource};
 use mcrs_minecraft_game_registries::packs::{DATAPACK_REPORT, REGISTRY_REPORT, Reports};
 use mcrs_minecraft_game_registries::registries::declarations;
-use mcrs_minecraft_item_table::ItemTable;
+use mcrs_minecraft_item::definition::CORPUS_DIRECTORY as ITEM_CORPUS_DIRECTORY;
+use mcrs_minecraft_item_registries::loaded_items::items_from_files;
 use mcrs_minecraft_loot_table_bake::{LootIssue, add_loot_tables, bake_loot_tables};
 use mcrs_minecraft_registries::{Diagnostic, RegistriesBuilder};
 use mcrs_minecraft_registry_load::{Loaded, RegistryAdditions, load_packs};
@@ -101,7 +102,12 @@ fn run() -> anyhow::Result<Findings> {
         }
     }
     let blocks = block_definitions(&assets)?;
-    let (_, issues) = bake_loot_tables(&blocks, &registries, &ItemTable::leak(Vec::new()))?;
+    let items = items_from_files(
+        corpus_files(&assets.join(ITEM_CORPUS_DIRECTORY))?,
+        &registries,
+        &blocks,
+    )?;
+    let (_, issues) = bake_loot_tables(&blocks, &registries, &items.table)?;
     Ok(Findings {
         diagnostics: reported,
         issues,
@@ -130,10 +136,9 @@ fn named_pack(diagnostic: &Diagnostic) -> Option<&str> {
     }
 }
 
-fn block_definitions(assets: &Path) -> anyhow::Result<BlockDefinitions> {
-    let directory = assets.join(CORPUS_DIRECTORY);
+fn corpus_files(directory: &Path) -> anyhow::Result<Vec<(String, Vec<u8>)>> {
     let mut files = Vec::new();
-    for entry in fs::read_dir(&directory).with_context(|| directory.display().to_string())? {
+    for entry in fs::read_dir(directory).with_context(|| directory.display().to_string())? {
         let path = entry?.path();
         if path
             .extension()
@@ -143,6 +148,11 @@ fn block_definitions(assets: &Path) -> anyhow::Result<BlockDefinitions> {
             files.push((path.display().to_string(), bytes));
         }
     }
+    Ok(files)
+}
+
+fn block_definitions(assets: &Path) -> anyhow::Result<BlockDefinitions> {
+    let files = corpus_files(&assets.join(CORPUS_DIRECTORY))?;
     let names: Vec<&str> = Block::ALL
         .iter()
         .map(|block| block.as_static_str())
