@@ -17,7 +17,7 @@ for part in re.split(r"&&|\|\||[;|&\n()]", cmd):
         continue
     if len(words) >= 2 and words[0] == "cargo":
         rest = [w for w in words[1:] if not w.startswith("+")]
-        if rest and rest[0] in ("test", "t"):
+        if rest and rest[0] in ("test", "t") and "--doc" not in rest:
             sys.stderr.write("Use cargo nextest run -p <crate>; cargo test is not used in this repository.\n")
             sys.exit(2)
 '
