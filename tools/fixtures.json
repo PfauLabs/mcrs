@@ -181,7 +181,7 @@
     "outputs": [
       {
         "file": "hash_ops.json",
-        "to": "crates/data/item/mcrs_minecraft_item/src/fixtures"
+        "to": "crates/data/stack/mcrs_minecraft_item_stack_hash/tests/fixtures"
       }
     ]
   },

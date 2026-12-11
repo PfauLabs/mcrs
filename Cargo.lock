@@ -2690,15 +2690,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d1f395483422e6a1961f5e07cc8e200391f3766a5b33b240303c65b301df857c"
 
 [[package]]
-name = "crc32c"
-version = "0.6.8"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3a47af21622d091a8f0fb295b88bc886ac74efcc613efc19f5d0b21de5c89e47"
-dependencies = [
- "rustc_version",
-]
-
-[[package]]
 name = "crc32fast"
 version = "1.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -8596,50 +8587,27 @@ version = "0.5.8"
 name = "mcrs_minecraft_item"
 version = "0.5.8"
 dependencies = [
- "anyhow",
  "bevy_ecs",
- "crc32c",
  "hashbrown 0.16.1",
- "mcrs_minecraft_attribute_key",
- "mcrs_minecraft_banner_pattern",
- "mcrs_minecraft_block_key",
- "mcrs_minecraft_block_predicate",
  "mcrs_minecraft_codec",
- "mcrs_minecraft_decorated_pot_pattern_key",
- "mcrs_minecraft_dimension_key",
- "mcrs_minecraft_enchantment_key",
- "mcrs_minecraft_entity_data_key",
  "mcrs_minecraft_entity_type_key",
- "mcrs_minecraft_fixtures",
  "mcrs_minecraft_item_component_key",
- "mcrs_minecraft_item_equipment",
  "mcrs_minecraft_item_key",
  "mcrs_minecraft_item_shape",
  "mcrs_minecraft_item_stack",
  "mcrs_minecraft_item_stack_saved",
  "mcrs_minecraft_item_stack_wire",
- "mcrs_minecraft_loot",
- "mcrs_minecraft_map_decoration",
- "mcrs_minecraft_mob_effect_key",
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_nbt_serde",
- "mcrs_minecraft_potion",
- "mcrs_minecraft_profile",
- "mcrs_minecraft_recipe_key",
  "mcrs_minecraft_registries",
  "mcrs_minecraft_registry_catalog",
  "mcrs_minecraft_resource",
  "mcrs_minecraft_resource_id",
  "mcrs_minecraft_snbt",
- "mcrs_minecraft_sound",
- "mcrs_minecraft_sound_key",
  "mcrs_minecraft_text",
- "mcrs_minecraft_value_provider",
  "mcrs_minecraft_wire",
- "mcrs_minecraft_worldgen_fixtures",
  "mcrs_voxel",
  "serde",
- "serde_json",
  "thiserror 2.0.18",
 ]
 
