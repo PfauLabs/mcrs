@@ -1,0 +1,36 @@
+[package]
+name = "mcrs_minecraft_engine_bridge"
+description = "The session side of the network edge: the bridge between the connections and the host, sessions, disconnects, dimension inputs, latency and the online count"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+bevy_app.workspace = true
+bevy_ecs.workspace = true
+bytes.workspace = true
+mcrs_minecraft_engine_bus.workspace = true
+mcrs_minecraft_engine_cells.workspace = true
+mcrs_minecraft_engine_channel.workspace = true
+mcrs_minecraft_engine_dimension.workspace = true
+mcrs_minecraft_engine_host.workspace = true
+mcrs_minecraft_engine_session.workspace = true
+mcrs_minecraft_engine_shared.workspace = true
+mcrs_minecraft_move_report.workspace = true
+mcrs_minecraft_move_validate.workspace = true
+mcrs_minecraft_network = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_protocol.workspace = true
+mcrs_minecraft_protocol_clientbound.workspace = true
+mcrs_minecraft_text.workspace = true
+rustc-hash.workspace = true
+smallvec.workspace = true
+time.workspace = true
+tracing.workspace = true
+
+[features]
+telemetry-tracy = []

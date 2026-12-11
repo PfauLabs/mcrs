@@ -1,26 +1,25 @@
 use bevy_ecs::change_detection::DetectChanges;
 use bevy_ecs::entity::Entity;
-use bevy_ecs::message::{MessageReader, MessageWriter, Messages};
+use bevy_ecs::message::MessageReader;
 use bevy_ecs::prelude::{Commands, Component, Has, Populated, Query, Ref, Res, ResMut, With};
 use bevy_ecs::resource::Resource;
-use mcrs_minecraft_engine_world::block_update::BlockPlaced;
-use mcrs_minecraft_engine_world::owned_columns::{self, OwnedColumns};
-use mcrs_minecraft_engine_world::world::lifecycle::column_loading::ColumnLoading;
-use mcrs_minecraft_engine_world::world::light_gate::{ColumnLightSettled, LightGated};
-use mcrs_minecraft_engine_world::world::storage::block_entity::{BlockEntity, InSection};
-use mcrs_minecraft_engine_world::world::storage::column::{
-    ColumnIndex, ColumnSections, SectionLookup,
+use mcrs_minecraft_engine_block_update::BlockPlaced;
+use mcrs_minecraft_engine_column_lifecycle as column_lifecycle;
+use mcrs_minecraft_engine_column_lifecycle::{
+    ColumnLightSettled, ColumnLoading, LightGated, OwnedColumns,
 };
-use mcrs_minecraft_engine_world::world::storage::section_stage::SectionStage;
+use mcrs_minecraft_engine_section::{
+    BlockEntity, ColumnIndex, ColumnSections, InSection, SectionLookup, SectionStage,
+};
 
 use crate::column_asks::{ColumnHold, Hold};
 use crate::column_snapshot::{ColumnSnapshots, section_rows};
 use crate::column_store::ColumnStoreLink;
-use crate::column_ticks_answer::ColumnTicksAnswer;
-use crate::column_ticks_ask::{ColumnTicksAsk, TickHandoff};
+use crate::scheduled_ticks::{HandedTicks, ScheduledTicks};
 use crate::stored_columns_landing::TakenFromStore;
-use mcrs_minecraft_engine_shared::GameTime;
-use mcrs_minecraft_simulation::GameTick;
+use mcrs_minecraft_anvil::StoredColumn;
+use mcrs_minecraft_engine_bus::GameTime;
+use mcrs_minecraft_random_tick::GameTick;
 
 #[derive(Resource, Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SaveRequest {
@@ -94,69 +93,23 @@ pub fn columns_cooling(dims: Query<&ColumnLoading>) -> bool {
     dims.iter().any(|loading| !loading.cooling().is_empty())
 }
 
-pub(crate) fn ask_cold_column_ticks(
-    dims: Query<(&ColumnLoading, &ColumnIndex)>,
-    columns: Query<&ColumnSections>,
+pub(crate) fn report_cold_columns(
+    dims: Query<&ColumnLoading>,
     owned: Option<Res<OwnedColumns>>,
     mut store: ResMut<ColumnStoreLink>,
-    mut asks: MessageWriter<ColumnTicksAsk>,
 ) {
-    for (loading, index) in &dims {
+    for loading in &dims {
         for &column in loading.cooling() {
             if loading.is_column_loaded(column) {
                 continue;
             }
             store.check_interest(column);
-            if !owned_columns::owns(owned.as_deref(), column) {
+            if !column_lifecycle::owns(owned.as_deref(), column) {
                 continue;
             }
             store.report(ColumnHold {
                 column,
                 hold: Hold::Cold,
-            });
-            let Some(slot) = index.get(&column) else {
-                continue;
-            };
-            let Some(rows) = columns.get(slot.entity).ok().and_then(section_rows) else {
-                continue;
-            };
-            asks.write(ColumnTicksAsk {
-                column,
-                entity: slot.entity,
-                rows,
-                handoff: TickHandoff::Take,
-            });
-        }
-    }
-}
-
-pub(crate) fn ask_saved_column_ticks(
-    dims: Query<(&ColumnLoading, &ColumnIndex)>,
-    columns: Query<&ColumnSections>,
-    owned: Option<Res<OwnedColumns>>,
-    request: Res<SaveRequest>,
-    mut asks: MessageWriter<ColumnTicksAsk>,
-) {
-    let handoff = match *request {
-        SaveRequest::Dirty => TickHandoff::Copy,
-        SaveRequest::All => TickHandoff::Take,
-    };
-    for (loading, index) in &dims {
-        for column in loading.loaded_columns() {
-            if !owned_columns::owns(owned.as_deref(), column) {
-                continue;
-            }
-            let Some(slot) = index.get(&column) else {
-                continue;
-            };
-            let Some(rows) = columns.get(slot.entity).ok().and_then(section_rows) else {
-                continue;
-            };
-            asks.write(ColumnTicksAsk {
-                column,
-                entity: slot.entity,
-                rows,
-                handoff,
             });
         }
     }
@@ -169,42 +122,60 @@ pub(crate) fn ask_saved_column_ticks(
         reason = "each snapshot is built only for a column that cools in this tick, and it moves into the column store"
     )
 )]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(3))]
+#[cfg_attr(mcrs_lint, mcrs::alloc_sites(8))]
 pub(crate) fn write_cold_columns(
+    dims: Query<(&ColumnLoading, &ColumnIndex)>,
+    owned: Option<Res<OwnedColumns>>,
     columns: Query<ColumnMarks>,
     marks: Query<SectionMarks>,
     snapshots: ColumnSnapshots,
     light_gated: Option<Res<LightGated>>,
     mut store: ResMut<ColumnStoreLink>,
-    mut asks: ResMut<Messages<ColumnTicksAsk>>,
-    mut answers: ResMut<Messages<ColumnTicksAnswer>>,
+    mut scheduled: Option<ResMut<ScheduledTicks>>,
     time: Res<GameTime>,
 ) {
     let now = GameTick(time.0);
-    let mut answers = answers.drain().peekable();
-    for ask in asks.drain() {
-        let taken = answers.next_if(|answer| answer.entity == ask.entity);
-        let Ok((column_sections, light_final)) = columns.get(ask.entity) else {
-            continue;
-        };
-        let Some(origin) = origin(column_sections, &marks) else {
-            continue;
-        };
-        let unlit = light_gated.is_some() && !light_final;
-        let ticks_changed = taken.as_ref().is_some_and(|taken| taken.changed);
-        match origin {
-            Origin::Unchanged if !ticks_changed => continue,
-            Origin::Generated if unlit && !ticks_changed => continue,
-            Origin::Unchanged | Origin::Generated | Origin::Kept => {}
-        }
-        if let Some(mut stored) = snapshots.take_unlit(ask.entity) {
-            stored.last_update = now.0;
-            if let Some(taken) = taken {
-                stored.ticks = taken.ticks;
+    for (loading, index) in &dims {
+        for &column in loading.cooling() {
+            if loading.is_column_loaded(column) || !column_lifecycle::owns(owned.as_deref(), column)
+            {
+                continue;
             }
-            store.put(ask.column, stored);
+            let Some(slot) = index.get(&column) else {
+                continue;
+            };
+            let Ok((column_sections, light_final)) = columns.get(slot.entity) else {
+                continue;
+            };
+            let Some(rows) = section_rows(column_sections) else {
+                continue;
+            };
+            let taken = scheduled
+                .as_deref_mut()
+                .map(|scheduled| scheduled.take_column(column, rows, now));
+            let Some(origin) = origin(column_sections, &marks) else {
+                continue;
+            };
+            let unlit = light_gated.is_some() && !light_final;
+            let ticks_changed = taken.as_ref().is_some_and(|taken| taken.changed);
+            match origin {
+                Origin::Unchanged if !ticks_changed => continue,
+                Origin::Generated if unlit && !ticks_changed => continue,
+                Origin::Unchanged | Origin::Generated | Origin::Kept => {}
+            }
+            if let Some(stored) = snapshots.take_unlit(slot.entity) {
+                store.put(column, restamp(stored, taken, now));
+            }
         }
     }
+}
+
+fn restamp(mut stored: StoredColumn, ticks: Option<HandedTicks>, now: GameTick) -> StoredColumn {
+    stored.last_update = now.0;
+    if let Some(ticks) = ticks {
+        stored.ticks = ticks.ticks;
+    }
+    stored
 }
 
 #[cfg_attr(
@@ -214,14 +185,15 @@ pub(crate) fn write_cold_columns(
         reason = "runs only on a save request, and each snapshot moves into the column store"
     )
 )]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(4))]
+#[cfg_attr(mcrs_lint, mcrs::alloc_sites(9))]
 pub(crate) fn save_dirty_loaded_columns(
+    dims: Query<(&ColumnLoading, &ColumnIndex)>,
+    owned: Option<Res<OwnedColumns>>,
     columns: Query<ColumnMarks>,
     marks: Query<SectionMarks>,
     snapshots: ColumnSnapshots,
     mut store: ResMut<ColumnStoreLink>,
-    mut asks: ResMut<Messages<ColumnTicksAsk>>,
-    mut answers: ResMut<Messages<ColumnTicksAnswer>>,
+    scheduled: Option<Res<ScheduledTicks>>,
     time: Res<GameTime>,
     mut commands: Commands,
     request: Option<Res<SaveRequest>>,
@@ -230,27 +202,35 @@ pub(crate) fn save_dirty_loaded_columns(
         return;
     }
     let now = GameTick(time.0);
-    let mut answers = answers.drain().peekable();
-    for ask in asks.drain() {
-        let copied = answers.next_if(|answer| answer.entity == ask.entity);
-        let Ok((column_sections, _)) = columns.get(ask.entity) else {
-            continue;
-        };
-        let dirty = dirty_sections(column_sections, &marks);
-        let ticks_changed = copied.as_ref().is_some_and(|copied| copied.changed);
-        if dirty.is_empty() && !ticks_changed {
-            continue;
-        }
-        let Some(mut stored) = snapshots.take_unlit(ask.entity) else {
-            continue;
-        };
-        stored.last_update = now.0;
-        if let Some(copied) = copied {
-            stored.ticks = copied.ticks;
-        }
-        store.put(ask.column, stored);
-        for section in dirty {
-            commands.entity(section).remove::<SectionChanged>();
+    for (loading, index) in &dims {
+        for column in loading.loaded_columns() {
+            if !column_lifecycle::owns(owned.as_deref(), column) {
+                continue;
+            }
+            let Some(slot) = index.get(&column) else {
+                continue;
+            };
+            let Ok((column_sections, _)) = columns.get(slot.entity) else {
+                continue;
+            };
+            let Some(rows) = section_rows(column_sections) else {
+                continue;
+            };
+            let copied = scheduled
+                .as_deref()
+                .map(|scheduled| scheduled.copy_column(column, rows, now));
+            let dirty = dirty_sections(column_sections, &marks);
+            let ticks_changed = copied.as_ref().is_some_and(|copied| copied.changed);
+            if dirty.is_empty() && !ticks_changed {
+                continue;
+            }
+            let Some(stored) = snapshots.take_unlit(slot.entity) else {
+                continue;
+            };
+            store.put(column, restamp(stored, copied, now));
+            for section in dirty {
+                commands.entity(section).remove::<SectionChanged>();
+            }
         }
     }
     commands.remove_resource::<SaveRequest>();
@@ -277,12 +257,14 @@ fn dirty_sections(column: &ColumnSections, marks: &Query<SectionMarks>) -> Vec<E
         reason = "runs only on a save request, and each snapshot moves into the column store"
     )
 )]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(3))]
+#[cfg_attr(mcrs_lint, mcrs::alloc_sites(8))]
 pub(crate) fn save_all_loaded_columns(
+    dims: Query<(&ColumnLoading, &ColumnIndex)>,
+    owned: Option<Res<OwnedColumns>>,
+    columns: Query<&ColumnSections>,
     snapshots: ColumnSnapshots,
     mut store: ResMut<ColumnStoreLink>,
-    mut asks: ResMut<Messages<ColumnTicksAsk>>,
-    mut answers: ResMut<Messages<ColumnTicksAnswer>>,
+    mut scheduled: Option<ResMut<ScheduledTicks>>,
     time: Res<GameTime>,
     mut commands: Commands,
     request: Option<Res<SaveRequest>>,
@@ -292,15 +274,23 @@ pub(crate) fn save_all_loaded_columns(
         return;
     }
     let now = GameTick(time.0);
-    let mut answers = answers.drain().peekable();
-    for ask in asks.drain() {
-        let taken = answers.next_if(|answer| answer.entity == ask.entity);
-        if let Some(mut stored) = snapshots.take_unlit(ask.entity) {
-            stored.last_update = now.0;
-            if let Some(taken) = taken {
-                stored.ticks = taken.ticks;
+    for (loading, index) in &dims {
+        for column in loading.loaded_columns() {
+            if !column_lifecycle::owns(owned.as_deref(), column) {
+                continue;
             }
-            store.put(ask.column, stored);
+            let Some(slot) = index.get(&column) else {
+                continue;
+            };
+            let Some(rows) = columns.get(slot.entity).ok().and_then(section_rows) else {
+                continue;
+            };
+            let taken = scheduled
+                .as_deref_mut()
+                .map(|scheduled| scheduled.take_column(column, rows, now));
+            if let Some(stored) = snapshots.take_unlit(slot.entity) {
+                store.put(column, restamp(stored, taken, now));
+            }
         }
     }
     for section in &changed_sections {
@@ -342,8 +332,12 @@ mod tests {
     use mcrs_engine_cell::CellIndex;
     use mcrs_engine_store::StoreInput;
     use mcrs_minecraft_block_entity::{ContainerData, GeneratedBlockEntity};
-    use mcrs_minecraft_engine_world::owned_columns::region_partition;
-    use mcrs_minecraft_engine_world::world::storage::column::ColumnSlot;
+    use mcrs_minecraft_block_key::block_keys::Block;
+    use mcrs_minecraft_engine_column_lifecycle::region_partition;
+    use mcrs_minecraft_engine_section::ColumnSlot;
+    use mcrs_minecraft_random_tick::{SubTick, TickKey};
+    use mcrs_minecraft_scheduled_tick::TickUrgency;
+    use mcrs_minecraft_simulation_queue::PositionedTick;
     use mcrs_voxel::{BlockPos, ColumnPos};
     use std::num::NonZeroU32;
 
@@ -412,14 +406,28 @@ mod tests {
 
     #[test]
     fn a_dirty_save_copies_ticks_and_a_full_save_takes_them() {
-        for (request, expected) in [
-            (SaveRequest::Dirty, TickHandoff::Copy),
-            (SaveRequest::All, TickHandoff::Take),
-        ] {
+        let pos = BlockPos::new(1, 2, 3);
+        let kind = Block::Stone.id();
+        for (request, kept) in [(SaveRequest::Dirty, true), (SaveRequest::All, false)] {
+            let mut scheduled = ScheduledTicks::default();
+            scheduled.block_ticks.schedule(PositionedTick {
+                pos,
+                kind,
+                key: TickKey {
+                    due: GameTick(10),
+                    priority: TickUrgency::Normal,
+                    sequence: SubTick::runtime(GameTick(1), 1),
+                },
+            });
             let mut app = App::new();
-            app.add_message::<ColumnTicksAsk>();
             app.insert_resource(request);
-            app.add_systems(bevy_app::Update, ask_saved_column_ticks);
+            app.insert_resource(scheduled);
+            app.insert_resource(GameTime(1));
+            app.insert_resource(ColumnStoreLink::new(None));
+            app.add_systems(
+                bevy_app::Update,
+                (save_dirty_loaded_columns, save_all_loaded_columns),
+            );
             let column = ColumnPos::new(0, 0);
             let entity = app.world_mut().spawn(ColumnSections::new(0, 1)).id();
             let mut loading = ColumnLoading::bounded(0..=0);
@@ -435,13 +443,12 @@ mod tests {
             app.world_mut().spawn((loading, index));
             app.update();
 
-            let handoffs: Vec<TickHandoff> = app
-                .world_mut()
-                .resource_mut::<Messages<ColumnTicksAsk>>()
-                .drain()
-                .map(|ask| ask.handoff)
-                .collect();
-            assert_eq!(handoffs, [expected], "{request:?} asks the wrong handoff");
+            let scheduled = app.world().resource::<ScheduledTicks>();
+            assert_eq!(
+                scheduled.block_ticks.contains(pos, kind),
+                kept,
+                "{request:?} handles the tick of a loaded column the wrong way"
+            );
         }
     }
 
@@ -457,10 +464,9 @@ mod tests {
         store.hold_provisional(column);
         store.release_provisional(|_| true);
         let mut app = App::new();
-        app.add_message::<ColumnTicksAsk>();
         app.insert_resource(owned);
         app.insert_resource(store);
-        app.add_systems(bevy_app::Update, ask_cold_column_ticks);
+        app.add_systems(bevy_app::Update, report_cold_columns);
         let mut loading = ColumnLoading::bounded(0..=0);
         loading.add_ticket(column);
         loading.remove_ticket(column);

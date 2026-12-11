@@ -8,13 +8,12 @@ use bevy_ecs::resource::Resource;
 use bevy_ecs::system::{IntoSystem, RunSystemOnce, System};
 use bevy_ecs::world::World;
 use bytes::BytesMut;
-use mcrs_minecraft_engine_edge::{
+use mcrs_minecraft_engine_bridge::{
     DimInputs, HostAnchorRef, OutboundQueue, SessionBundle, bridge_inbound,
 };
-use mcrs_minecraft_engine_shared::{InboundPlayerPacket, OutboundPlayerPacket};
-use mcrs_minecraft_engine_world::session::{
-    Place, PlayerSessionCounter, Session, SessionPlacement,
-};
+use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
+use mcrs_minecraft_engine_session::{Place, PlayerSessionCounter, Session, SessionPlacement};
+use mcrs_minecraft_engine_shared::InboundPlayerPacket;
 use mcrs_minecraft_nbt::NbtBudget;
 use mcrs_minecraft_network::event::{Received, run_event_loop};
 use mcrs_minecraft_network::inbound_rate::{InboundPacketRate, InboundRateLimit};
@@ -32,10 +31,10 @@ use mcrs_minecraft_protocol::packets::table::{
 };
 use mcrs_minecraft_protocol::packets::{configuration, game};
 use mcrs_minecraft_protocol::{CompressionThreshold, Encode, VarInt};
-use mcrs_minecraft_protocol_game::serverbound::{
+use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundEditBook, ServerboundSetCreativeModeSlot,
 };
-use mcrs_minecraft_protocol_game::table::game_serverbound;
+use mcrs_minecraft_protocol_serverbound::table::game_serverbound;
 
 use std::net::{Ipv4Addr, SocketAddrV4};
 
@@ -197,7 +196,7 @@ fn a_rate_above_the_limit_ends_the_connection() {
 
 #[test]
 fn a_new_connection_has_an_outbound_queue_at_once() {
-    use mcrs_minecraft_engine_edge::attach_outbound_queue;
+    use mcrs_minecraft_engine_bridge::attach_outbound_queue;
 
     let mut world = World::new();
     world.add_observer(attach_outbound_queue);
@@ -211,7 +210,7 @@ fn a_new_connection_has_an_outbound_queue_at_once() {
 
 #[test]
 fn disconnect_clears_pending() {
-    use mcrs_minecraft_engine_edge::{LeavingSessions, process_disconnect};
+    use mcrs_minecraft_engine_bridge::{LeavingSessions, process_disconnect};
 
     let mut world = World::new();
     world.init_resource::<PlayerSessionCounter>();
@@ -650,7 +649,7 @@ fn a_packet_past_the_nbt_budget_of_the_plugin_disconnects_and_is_not_delivered()
 
 #[test]
 fn a_packet_carries_the_tick_acknowledged_at_its_arrival_and_no_pong_reaches_the_game() {
-    use mcrs_minecraft_engine_edge::{PendingInbound, Probes};
+    use mcrs_minecraft_engine_bridge::{PendingInbound, Probes};
 
     let mut world = build_inbound_world();
     let dim = Entity::from_raw_u32(10).expect("nonzero");

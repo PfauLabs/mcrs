@@ -5,6 +5,7 @@ use crate::load_registries::load_registries;
 use crate::loading_state::{check_registry_assets_ready, start_loading_data_pack};
 use crate::log_diagnostics::log_diagnostics;
 use crate::registry_snapshot::{install_item_table, install_registries};
+use crate::world_clock_plugin::WorldClockPlugin;
 use bevy_app::{App, AppExit, Plugin, PostStartup, Update};
 use bevy_asset::AssetServer;
 use bevy_ecs::prelude::*;
@@ -21,7 +22,7 @@ pub struct RegistryLoadPlugin;
 
 impl Plugin for RegistryLoadPlugin {
     fn build(&self, app: &mut App) {
-        app.add_plugins(mcrs_minecraft_environment::WorldClockPlugin);
+        app.add_plugins(WorldClockPlugin);
         app.init_resource::<LoadedRegistryAssets>();
 
         app.add_systems(PostStartup, start_loading_data_pack)

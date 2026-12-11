@@ -7,13 +7,15 @@ use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_worldgen_feature::compile::{BlockResolver, FeatureCompileError};
 use mcrs_minecraft_worldgen_feature::placer::WorldGenVolume;
 use mcrs_minecraft_worldgen_feature::template::{FrozenTemplate, TemplateManifest, data_markers};
-use mcrs_minecraft_worldgen_feature_place::entity::{GeneratedEntity, allays, evoker, vindicator};
-use mcrs_minecraft_worldgen_feature_place::template::CompiledChain;
+use mcrs_minecraft_worldgen_structure::PieceBox;
 use mcrs_minecraft_worldgen_structure::piece::WoodlandMansionPiece;
+use mcrs_minecraft_worldgen_template_place::{
+    CompiledChain, GeneratedEntity, allays, evoker, ignore_blocks, place_positional, state,
+    vindicator,
+};
 use mcrs_voxel::{BlockPos, BoundingBox};
 
 use crate::canvas::ChestStates;
-use crate::{ignore_blocks, place_positional, state};
 use mcrs_minecraft_block_key::block_keys::Block;
 
 #[derive(Clone)]
@@ -24,6 +26,53 @@ pub struct WoodlandMansionBlocks {
 }
 
 impl WoodlandMansionBlocks {
+    pub fn after_place<W: WorldGenVolume>(
+        &self,
+        volume: &mut W,
+        clip: BoundingBox,
+        piece_bounds: &[PieceBox],
+    ) {
+        let Some(bounds) = piece_bounds
+            .iter()
+            .map(|piece| piece.block_box())
+            .reduce(BoundingBox::union)
+        else {
+            return;
+        };
+        let min_y = volume.extent().min_y;
+        let floor = bounds.min.y;
+        let world = volume.world();
+        let (air, water, lava) = (
+            world.air_states.clone(),
+            world.water_states.clone(),
+            world.lava_states.clone(),
+        );
+        let empty = |state: VoxelId| air.contains(state.0 as usize);
+        let liquid =
+            |state: VoxelId| water.contains(state.0 as usize) || lava.contains(state.0 as usize);
+        for x in clip.min.x..=clip.max.x {
+            for z in clip.min.z..=clip.max.z {
+                let pos = BlockPos::new(x, floor, z);
+                if empty(volume.get(pos))
+                    || !bounds.is_inside(pos)
+                    || !piece_bounds
+                        .iter()
+                        .any(|piece| piece.block_box().is_inside(pos))
+                {
+                    continue;
+                }
+                for y in (min_y + 1..floor).rev() {
+                    let pos = BlockPos::new(x, y, z);
+                    let state = volume.get(pos);
+                    if !empty(state) && !liquid(state) {
+                        break;
+                    }
+                    volume.set(pos, self.cobblestone);
+                }
+            }
+        }
+    }
+
     pub fn compile(blocks: &impl BlockResolver) -> Result<Self, FeatureCompileError> {
         Ok(WoodlandMansionBlocks {
             chain: ignore_blocks(blocks, &[Block::StructureBlock])?,

@@ -137,18 +137,6 @@ impl Unihex {
             .iter()
             .fold(0, |bits, byte| (bits << 8) | u32::from(*byte))
     }
-
-    #[cfg(test)]
-    pub(crate) fn widths(&self) -> impl Iterator<Item = (u32, i32)> + '_ {
-        self.entries
-            .iter()
-            .map(|entry| (entry.code_point, entry.right - entry.left + 1))
-    }
-
-    #[cfg(test)]
-    pub(crate) fn len(&self) -> usize {
-        self.entries.len()
-    }
 }
 
 fn read_lines(

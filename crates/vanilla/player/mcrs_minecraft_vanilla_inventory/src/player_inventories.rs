@@ -1,9 +1,9 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::SystemParam;
-use mcrs_minecraft_engine_item::Selected;
-use mcrs_minecraft_engine_item::Slots;
 use mcrs_minecraft_engine_item::Stacks;
+use mcrs_minecraft_engine_slots::Selected;
+use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_inventory_file::PlayerItems;
 use mcrs_minecraft_player_holders::PlayerHolders;
 

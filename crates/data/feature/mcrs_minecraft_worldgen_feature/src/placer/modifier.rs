@@ -1,26 +1,16 @@
-use std::sync::LazyLock;
-
 use glam::IVec3;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_random::Random;
-use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_voxel::BlockPos;
 
 use crate::placement::{PlacementModifier, VerticalDirection};
+use mcrs_minecraft_biome::biome_climate::biome_info_noise;
 use mcrs_minecraft_block_predicate::predicate::HeightmapName;
-use mcrs_minecraft_noise::simplex::SimplexNoise;
 use mcrs_minecraft_value_provider::BoundedIntProvider;
 
 use super::{Predicate, WorldGenVolume};
 
-static BIOME_INFO_NOISE: LazyLock<SimplexNoise> =
-    LazyLock::new(|| SimplexNoise::from_random_at_origin(&mut LegacyRandom::new(2345)));
-
 pub type Modifier = PlacementModifier<Predicate>;
-
-pub fn biome_info_noise(x: f64, z: f64) -> f64 {
-    f64::from(BIOME_INFO_NOISE.sample_2d(x, z, 1.0, 1.0) as f32)
-}
 
 impl PlacementModifier<Predicate> {
     pub(super) fn apply<W: WorldGenVolume, R: Random>(

@@ -57,6 +57,14 @@ impl BlockPos {
             f64::from(self.0.z) + 0.5,
         )
     }
+
+    pub const fn as_long(self) -> i64 {
+        const HORIZONTAL_MASK: i64 = (1 << 26) - 1;
+        const Y_MASK: i64 = (1 << 12) - 1;
+        ((self.0.x as i64 & HORIZONTAL_MASK) << 38)
+            | ((self.0.z as i64 & HORIZONTAL_MASK) << 12)
+            | (self.0.y as i64 & Y_MASK)
+    }
 }
 
 impl Add<IVec3> for BlockPos {
@@ -137,5 +145,18 @@ impl From<[i32; 3]> for BlockPos {
 impl From<BlockPos> for [i32; 3] {
     fn from(pos: BlockPos) -> Self {
         [pos.x, pos.y, pos.z]
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn as_long_packs_like_the_reference() {
+        assert_eq!(BlockPos::new(0, 0, 0).as_long(), 0);
+        assert_eq!(BlockPos::new(1, 2, 3).as_long(), (1 << 38) | (3 << 12) | 2);
+        assert_eq!(BlockPos::new(-1, -1, -1).as_long(), -1);
+        assert_eq!(BlockPos::new(-16, 62, 25).as_long(), -4398046408642);
     }
 }

@@ -11,7 +11,8 @@ use wgpu::{
     QUERY_RESOLVE_BUFFER_ALIGNMENT, QuerySet, QuerySetDescriptor, QueryType,
 };
 
-use mcrs_minecraft_render::{PassSlot, PassTimestamps, Terrain};
+use mcrs_minecraft_render_frame::{PassSlot, PassTimestamps};
+use mcrs_minecraft_render_terrain::Terrain;
 
 use crate::counts::{ArgsReadback, DrawnTriangles, copy_args};
 use crate::heat::Heat;
@@ -261,8 +262,8 @@ pub struct Spread {
 }
 
 impl CpuTimings {
-    pub fn median(&self, slot: usize) -> Option<f32> {
-        let recent = self.0.starts.lock().ok()?.recent(Instant::now());
+    pub fn median(&self, slot: usize, now: Instant) -> Option<f32> {
+        let recent = self.0.starts.lock().ok()?.recent(now);
         self.0
             .samples
             .lock()
@@ -279,8 +280,8 @@ impl CpuTimings {
             .percentiles(slot, last, &[0.5, 0.95])
     }
 
-    pub fn spread(&self, slot: usize) -> Option<Spread> {
-        let recent = self.0.starts.lock().ok()?.recent(Instant::now());
+    pub fn spread(&self, slot: usize, now: Instant) -> Option<Spread> {
+        let recent = self.0.starts.lock().ok()?.recent(now);
         let samples = self.0.samples.lock().ok()?;
         let [median, p99, max] = samples.percentiles(slot, recent, &[0.5, 0.99, 1.0])?;
         Some(Spread {

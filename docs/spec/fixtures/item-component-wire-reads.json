@@ -221,6 +221,31 @@
       "wire": "40200000ffffffff0f0100086d6372733a73697001410000000006000200016400010100010014010000010005000101010200000101003f0000000103000101021202034100000000048e05",
       "expected": "decode_error",
       "json": "{\"consume_seconds\":2.5,\"animation\":\"none\",\"sound\":{\"sound_id\":\"mcrs:sip\",\"range\":8.0},\"has_consume_particles\":false,\"on_consume_effects\":[{\"effects\":[{\"id\":\"minecraft:speed\",\"amplifier\":1,\"duration\":100,\"show_icon\":true},{\"id\":\"minecraft:slowness\",\"duration\":20,\"ambient\":true,\"show_particles\":false,\"show_icon\":false,\"hidden_effect\":{\"duration\":5,\"show_icon\":true,\"hidden_effect\":{\"amplifier\":2,\"show_icon\":true}}}],\"probability\":0.5,\"type\":\"minecraft:apply_effects\"},{\"effects\":[\"minecraft:speed\",\"minecraft:slowness\"],\"type\":\"minecraft:remove_effects\"},{\"effects\":\"minecraft:poison\",\"type\":\"minecraft:remove_effects\"},{\"type\":\"minecraft:clear_all_effects\"},{\"diameter\":8.0,\"directional_particles\":false,\"type\":\"minecraft:teleport_randomly\"},{\"sound\":\"minecraft:entity.item.break\",\"type\":\"minecraft:play_sound\"}]}"
+    },
+    {
+      "type": "minecraft:lore",
+      "wire": "8102",
+      "expected": "decode_error"
+    },
+    {
+      "type": "minecraft:container",
+      "wire": "8102",
+      "expected": "decode_error"
+    },
+    {
+      "type": "minecraft:profile",
+      "wire": "00000011",
+      "expected": "decode_error"
+    },
+    {
+      "type": "minecraft:can_break",
+      "wire": "010000000041",
+      "expected": "decode_error"
+    },
+    {
+      "type": "minecraft:written_book_content",
+      "wire": "2161616161616161616161616161616161616161616161616161616161616161616100",
+      "expected": "decode_error"
     }
   ]
 }

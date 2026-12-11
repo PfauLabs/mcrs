@@ -1,5 +1,6 @@
 mod entity_motion;
 mod falling_blocks;
+mod generator_order;
 mod item_entities;
 pub mod operator_broadcast;
 mod player_pose;
@@ -16,28 +17,32 @@ use mcrs_minecraft_chat_server::ChatPlugin;
 use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_datapack::REPOSITORY_PACKS;
 use mcrs_minecraft_engine_brain::MobBrainPlugin;
-use mcrs_minecraft_engine_item::ItemPersistencePlugin;
+use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
+use mcrs_minecraft_engine_generation::GenerationPlugin;
 use mcrs_minecraft_engine_mob_attributes::MobAttributesPlugin;
 use mcrs_minecraft_engine_player::PlayerAttributesPlugin;
 use mcrs_minecraft_engine_player_vitals::PlayerVitalsPlugin;
 use mcrs_minecraft_engine_server::{DimensionWorldsPlugin, ServerCorePlugin, ServerNetworkPlugin};
 use mcrs_minecraft_engine_shared::PersistedAppExt;
-use mcrs_minecraft_engine_world::world::dimension_builders::DimensionBuilders;
-use mcrs_minecraft_engine_world::world::sub_app::AddDimensionPlugins;
+use mcrs_minecraft_engine_world::DimensionBuilders;
 use mcrs_minecraft_entity_data_key::damage_type_tag_keys::PANIC_CAUSES;
 use mcrs_minecraft_vanilla_attributes::{CreativeRangePlugin, SprintAttributePlugin};
 use mcrs_minecraft_vanilla_block_place::BlockPlacePlugin;
-use mcrs_minecraft_vanilla_command::{VanillaCommandsPlugin, WorldCommandsPlugin};
+use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
-use mcrs_minecraft_vanilla_inventory::InventoryPersistencePlugin;
+use mcrs_minecraft_vanilla_inventory_persistence::InventoryPersistencePlugin;
 use mcrs_minecraft_vanilla_light::LightingPlugin;
 use mcrs_minecraft_vanilla_player_attack::PlayerAttackPlugin;
 use mcrs_minecraft_vanilla_respawn::RespawnPlugin;
+use mcrs_minecraft_vanilla_server_state::{ServerStateCommandsPlugin, ServerStatePlugin};
 
 pub use falling_blocks::VanillaFallingBlockPlugin;
+pub use generator_order::GeneratorOrderPlugin;
 pub use item_entities::VanillaItemEntityPlugin;
 use mcrs_minecraft_vanilla_worldgen::{WorldGenPlugin, WorldgenRegistriesPlugin};
-pub use vanilla_blocks::{VanillaBlocks, VanillaBlocksPlugin};
+use mcrs_minecraft_vanilla_worldgen_flat::FlatWorldgenPlugin;
+use mcrs_minecraft_vanilla_worldgen_noise::LocateCommandPlugin;
+pub use vanilla_blocks::VanillaBlocksPlugin;
 pub use vanilla_death_drops::VanillaDeathDropsPlugin;
 pub use vanilla_death_messages::VanillaDeathMessagesPlugin;
 pub use vanilla_swing::VanillaSwingPlugin;
@@ -110,7 +115,9 @@ impl PluginGroup for MinecraftServerPlugins {
             .add(WorldgenRegistriesPlugin)
             .add(CommandPlugin::<VanillaCommands>::new())
             .add(VanillaCommandsPlugin)
-            .add(WorldCommandsPlugin)
+            .add(ServerStatePlugin)
+            .add(ServerStateCommandsPlugin)
+            .add(LocateCommandPlugin)
             .add(self.worlds)
             .add(VanillaChatPlugin)
             .add(VanillaEntityPhysicsPlugin)
@@ -129,7 +136,10 @@ impl PluginGroup for MinecraftServerPlugins {
             .add(VanillaBlockPlacePlugin)
             .add(VanillaSwingPlugin)
             .add(VanillaPlayerAttackPlugin)
+            .add(GenerationPlugin)
             .add(self.world_gen)
+            .add(FlatWorldgenPlugin)
+            .add(GeneratorOrderPlugin)
             .add(self.lighting)
             .add(self.network)
     }
@@ -202,8 +212,7 @@ pub struct VanillaItemPlugin;
 
 impl Plugin for VanillaItemPlugin {
     fn build(&self, app: &mut App) {
-        app.add_persistence_plugin(ItemPersistencePlugin)
-            .add_persistence_plugin(InventoryPersistencePlugin);
+        app.add_persistence_plugin(InventoryPersistencePlugin);
     }
 }
 

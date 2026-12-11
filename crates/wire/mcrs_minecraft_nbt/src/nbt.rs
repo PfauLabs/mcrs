@@ -34,10 +34,11 @@ impl Nbt {
             return Err(Error::NoRootCompound(tag_type_id));
         }
 
-        Ok(Nbt {
-            name: get_nbt_string(reader)?,
-            root_tag: NbtCompound::deserialize_content(reader)?,
-        })
+        let name = get_nbt_string(reader)?;
+        reader.push_depth()?;
+        let root_tag = NbtCompound::deserialize_content(reader)?;
+        reader.pop_depth();
+        Ok(Nbt { name, root_tag })
     }
 
     pub fn read_unnamed<R: Read + Seek>(

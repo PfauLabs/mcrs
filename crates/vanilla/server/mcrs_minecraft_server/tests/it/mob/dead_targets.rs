@@ -1,16 +1,17 @@
 use bevy_ecs::entity::Entity;
 use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_damage::Vitals;
-use mcrs_minecraft_engine_world::entity::physics::Transform;
+use mcrs_minecraft_engine_entity::Transform;
+use mcrs_minecraft_item::Text;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol_game::serverbound::ServerboundChatCommand;
-use mcrs_minecraft_protocol_game::text::{Color, IntoText, Text};
+use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
+use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_server::{
     VanillaEntityAttributesPlugin, VanillaEntityPhysicsPlugin, VanillaRespawnPlugin,
 };
-use mcrs_minecraft_text::TranslateArg;
+use mcrs_minecraft_text::{Color, IntoText, TranslateArg};
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
 
@@ -31,7 +32,7 @@ enum Runner {
 struct Case {
     line: &'static str,
     runner: Runner,
-    reply: fn() -> Text,
+    reply: fn() -> Text<Named>,
     dead_moves: bool,
     live_moves: bool,
 }
@@ -88,7 +89,7 @@ impl Fixture {
         world
     }
 
-    fn run(&mut self, anchor: Entity, line: &str) -> Vec<Text> {
+    fn run(&mut self, anchor: Entity, line: &str) -> Vec<Text<Named>> {
         chats(&self.server.send(
             anchor,
             &ServerboundChatCommand {
@@ -103,7 +104,7 @@ impl Fixture {
     }
 }
 
-fn not_found(key: &'static str) -> Text {
+fn not_found(key: &'static str) -> Text<Named> {
     Text::translate(key, vec![]).color(Color::RED)
 }
 

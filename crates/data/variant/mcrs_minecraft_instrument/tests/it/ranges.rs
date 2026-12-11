@@ -1,12 +1,11 @@
-use mcrs_minecraft_instrument::Instrument;
+use mcrs_minecraft_instrument::InstrumentValue;
 use mcrs_minecraft_registries::Named;
-use mcrs_minecraft_text::ItemHover;
 
 fn read(use_duration: &str, range: &str, durability_damage: &str) -> serde_json::Result<()> {
     let entry = format!(
         r#"{{"sound_event":"minecraft:item.goat_horn.sound.0","use_duration":{use_duration},"range":{range},"description":"x","durability_damage":{durability_damage}}}"#
     );
-    serde_json::from_str::<Instrument<ItemHover, Named>>(&entry).map(|_| ())
+    serde_json::from_str::<InstrumentValue<Named>>(&entry).map(|_| ())
 }
 
 #[test]

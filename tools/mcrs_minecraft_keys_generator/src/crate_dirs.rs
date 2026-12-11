@@ -1,0 +1,102 @@
+use std::collections::BTreeMap;
+use std::path::Path;
+use std::process::Command;
+
+use serde::Deserialize;
+
+pub struct CrateDirs(BTreeMap<String, String>);
+
+#[derive(Deserialize)]
+struct Metadata {
+    workspace_root: String,
+    packages: Vec<Package>,
+}
+
+#[derive(Deserialize)]
+struct Package {
+    name: String,
+    manifest_path: String,
+}
+
+impl CrateDirs {
+    pub fn read(root: &Path) -> Result<Self, String> {
+        let output = Command::new("cargo")
+            .args(["metadata", "--format-version", "1", "--no-deps"])
+            .current_dir(root)
+            .output()
+            .map_err(|error| format!("cargo metadata: {error}"))?;
+        if !output.status.success() {
+            return Err(format!(
+                "cargo metadata failed: {}",
+                String::from_utf8_lossy(&output.stderr)
+            ));
+        }
+        let metadata: Metadata = serde_json::from_slice(&output.stdout)
+            .map_err(|error| format!("cargo metadata: {error}"))?;
+        let workspace = Path::new(&metadata.workspace_root);
+        metadata
+            .packages
+            .into_iter()
+            .map(|package| {
+                let manifest = Path::new(&package.manifest_path);
+                let dir = manifest
+                    .parent()
+                    .and_then(|dir| dir.strip_prefix(workspace).ok())
+                    .ok_or_else(|| {
+                        format!(
+                            "{}: the manifest is outside the workspace",
+                            manifest.display()
+                        )
+                    })?;
+                let dir = dir
+                    .to_string_lossy()
+                    .replace(std::path::MAIN_SEPARATOR, "/");
+                Ok((package.name, dir))
+            })
+            .collect()
+    }
+
+    pub fn dir(&self, krate: &str) -> Result<&str, String> {
+        self.0
+            .get(krate)
+            .map(String::as_str)
+            .ok_or_else(|| format!("{krate}: not a workspace member"))
+    }
+
+    pub fn file(&self, krate: &str, file: &str) -> Result<String, String> {
+        Ok(below(self.dir(krate)?, file))
+    }
+
+    pub fn source(&self, krate: &str, module: &str) -> Result<String, String> {
+        self.file(krate, &format!("src/{module}.rs"))
+    }
+
+    pub fn sources(&self) -> impl Iterator<Item = String> {
+        self.0.values().map(|dir| below(dir, "src"))
+    }
+
+    pub fn owner_of<'a>(&'a self, path: &'a str) -> Option<(&'a str, &'a str)> {
+        self.0.iter().find_map(|(krate, dir)| {
+            let file = if dir.is_empty() {
+                path.strip_prefix("src/")
+            } else {
+                path.strip_prefix(dir.as_str())?.strip_prefix("/src/")
+            }?;
+            Some((krate.as_str(), file))
+        })
+    }
+}
+
+impl FromIterator<(String, String)> for CrateDirs {
+    fn from_iter<I: IntoIterator<Item = (String, String)>>(pairs: I) -> Self {
+        CrateDirs(pairs.into_iter().collect())
+    }
+}
+
+fn below(dir: &str, path: &str) -> String {
+    if dir.is_empty() {
+        path.to_owned()
+    } else {
+        format!("{dir}/{path}")
+    }
+}

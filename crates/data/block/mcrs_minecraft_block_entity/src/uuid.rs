@@ -1,4 +1,4 @@
-use mcrs_minecraft_nbt::nbt_int_array;
+use mcrs_minecraft_nbt_serde::nbt_int_array;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

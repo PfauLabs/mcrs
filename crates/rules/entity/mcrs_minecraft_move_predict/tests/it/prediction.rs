@@ -13,7 +13,7 @@ use mcrs_minecraft_move_predict::Mode;
 use mcrs_minecraft_move_predict::Outcome;
 use mcrs_minecraft_move_predict::Prediction;
 use mcrs_minecraft_move_predict::Pusher;
-use mcrs_minecraft_move_validate::Move;
+use mcrs_minecraft_move_report::Move;
 use mcrs_minecraft_physics_fixtures::TestFixture;
 use mcrs_minecraft_physics_fixtures::TestWorld;
 use mcrs_minecraft_player_motion_state::PlayerState;

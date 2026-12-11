@@ -11,7 +11,6 @@ use syn::{Attribute, Meta, Token};
 
 pub const DESLOP_PLEASE_VERSION: &str = "0.2.0";
 const DESLOP_PLEASE_TARGET: &str = "x86_64-unknown-linux-gnu";
-const FINDINGS_PATH: &str = ".deslop-please.allow";
 const EXPECTATIONS_PATH: &str = ".lint-expectations";
 const COMMAND: &str = "cargo run -p xtask -- lint-baseline";
 const GROWTH_VARIABLE: &str = "CHECKS_DEBT_GROWTH";
@@ -22,11 +21,10 @@ const LISTED: usize = 20;
 #[derive(Default, PartialEq, Eq, Debug)]
 struct Debt {
     expectations: BTreeMap<String, usize>,
-    findings: BTreeSet<String>,
 }
 
 impl Debt {
-    fn parse(expectations: &str, findings: &str) -> Result<Debt, String> {
+    fn parse(expectations: &str) -> Result<Debt, String> {
         let expectations = lines(expectations)
             .map(|line| {
                 line.split_once(' ')
@@ -34,11 +32,7 @@ impl Debt {
                     .ok_or_else(|| format!("{EXPECTATIONS_PATH}: {line:?} is not `<lint> <count>`"))
             })
             .collect::<Result<_, String>>()?;
-        let findings = lines(findings).map(str::to_owned).collect();
-        Ok(Debt {
-            expectations,
-            findings,
-        })
+        Ok(Debt { expectations })
     }
 
     fn render_expectations(&self) -> String {
@@ -48,27 +42,10 @@ impl Debt {
             .collect()
     }
 
-    fn render_findings(&self) -> String {
-        self.findings
-            .iter()
-            .map(|line| format!("{line}\n"))
-            .collect()
-    }
-
-    fn finding_kinds(&self) -> BTreeMap<&str, usize> {
-        let mut kinds = BTreeMap::new();
-        for finding in &self.findings {
-            let kind = finding.split(' ').next().unwrap_or_default();
-            *kinds.entry(kind).or_default() += 1;
-        }
-        kinds
-    }
-
     fn summary(&self) -> String {
         format!(
-            "{} lint expectations, {} deslop-please findings",
-            self.expectations.values().sum::<usize>(),
-            self.findings.len()
+            "{} lint expectations, 0 deslop-please findings",
+            self.expectations.values().sum::<usize>()
         )
     }
 }
@@ -80,23 +57,21 @@ fn lines(text: &str) -> impl Iterator<Item = &str> {
 }
 
 pub fn write(root: &Path) -> Result<String, String> {
+    require_no_findings(root)?;
     let debt = measure(root, &Head::Worktree)?;
-    for (path, text) in [
-        (EXPECTATIONS_PATH, debt.render_expectations()),
-        (FINDINGS_PATH, debt.render_findings()),
-    ] {
-        fs::write(root.join(path), text).map_err(|e| format!("{path}: {e}"))?;
-    }
+    fs::write(root.join(EXPECTATIONS_PATH), debt.render_expectations())
+        .map_err(|e| format!("{EXPECTATIONS_PATH}: {e}"))?;
     Ok(debt.summary())
 }
 
 pub fn check(root: &Path, head: &Head, base: &str) -> Result<String, String> {
+    require_no_findings(root)?;
     let measured = measure(root, head)?;
     let committed = read(root, head)?.unwrap_or_default();
     let drift = drift(&committed, &measured);
     if !drift.is_empty() {
         return Err(format!(
-            "the lint baseline differs from the code: {}; run {COMMAND} and commit {EXPECTATIONS_PATH} and {FINDINGS_PATH}",
+            "the lint baseline differs from the code: {}; run {COMMAND} and commit {EXPECTATIONS_PATH}",
             drift.join("; ")
         ));
     }
@@ -114,23 +89,23 @@ pub fn check(root: &Path, head: &Head, base: &str) -> Result<String, String> {
 }
 
 fn read(root: &Path, head: &Head) -> Result<Option<Debt>, String> {
-    let paths = [EXPECTATIONS_PATH.to_owned(), FINDINGS_PATH.to_owned()];
-    let present: Vec<String> = source::files(root, head)?
+    let present = source::files(root, head)?
         .into_iter()
-        .filter(|path| paths.contains(path))
-        .collect();
-    if present.len() < paths.len() {
+        .any(|path| path == EXPECTATIONS_PATH);
+    if !present {
         return Ok(None);
     }
-    let files = source::read_files(root, head, &present)?;
-    let text = |path: &str| files.get(path).map(String::as_str).unwrap_or_default();
-    Debt::parse(text(EXPECTATIONS_PATH), text(FINDINGS_PATH)).map(Some)
+    let files = source::read_files(root, head, &[EXPECTATIONS_PATH.to_owned()])?;
+    let text = files
+        .get(EXPECTATIONS_PATH)
+        .map(String::as_str)
+        .unwrap_or_default();
+    Debt::parse(text).map(Some)
 }
 
 fn measure(root: &Path, head: &Head) -> Result<Debt, String> {
     Ok(Debt {
         expectations: expectations(root, head)?,
-        findings: findings(root)?,
     })
 }
 
@@ -197,7 +172,7 @@ impl<'ast> Visit<'ast> for Expectations {
     }
 }
 
-fn findings(root: &Path) -> Result<BTreeSet<String>, String> {
+fn require_no_findings(root: &Path) -> Result<(), String> {
     let version = Command::new("deslop-please")
         .arg("--version")
         .output()
@@ -212,7 +187,7 @@ fn findings(root: &Path) -> Result<BTreeSet<String>, String> {
         .any(|word| word == DESLOP_PLEASE_VERSION)
     {
         return Err(format!(
-            "deslop-please reports {:?}, the baseline needs {DESLOP_PLEASE_VERSION}; run cargo install deslop-please --locked --version {DESLOP_PLEASE_VERSION}",
+            "deslop-please reports {:?}, the check needs {DESLOP_PLEASE_VERSION}; run cargo install deslop-please --locked --version {DESLOP_PLEASE_VERSION}",
             version.trim()
         ));
     }
@@ -235,7 +210,20 @@ fn findings(root: &Path) -> Result<BTreeSet<String>, String> {
         return Err(format!("deslop-please failed: {status}"));
     }
     let text = text.map_err(|e| format!("deslop-please wrote no findings: {e}"))?;
-    Ok(lines(&text).map(str::to_owned).collect())
+    reject_findings(&text)
+}
+
+fn reject_findings(text: &str) -> Result<(), String> {
+    let found: Vec<&str> = lines(text).collect();
+    if found.is_empty() {
+        return Ok(());
+    }
+    let listed: Vec<&str> = found.iter().take(LISTED).copied().collect();
+    Err(format!(
+        "deslop-please reports {} findings and none is allowed: {}",
+        found.len(),
+        listed.join("; ")
+    ))
 }
 
 fn drift(committed: &Debt, measured: &Debt) -> Vec<String> {
@@ -252,14 +240,6 @@ fn drift(committed: &Debt, measured: &Debt) -> Vec<String> {
             problems.push(format!("{lint}: {listed} listed, {found} found"));
         }
     }
-    let new = measured.findings.difference(&committed.findings);
-    let fixed = committed.findings.difference(&measured.findings);
-    problems.extend(new.take(LISTED).map(|line| format!("new finding {line}")));
-    problems.extend(
-        fixed
-            .take(LISTED)
-            .map(|line| format!("fixed finding {line}")),
-    );
     problems
 }
 
@@ -271,13 +251,6 @@ fn growth(before: &Debt, after: &Debt) -> Vec<String> {
             problems.push(format!("{lint} expectations {was} -> {count}"));
         }
     }
-    let was = before.finding_kinds();
-    for (kind, count) in after.finding_kinds() {
-        let was = was.get(kind).copied().unwrap_or_default();
-        if count > was {
-            problems.push(format!("{kind} findings {was} -> {count}"));
-        }
-    }
     problems
 }
 
@@ -285,8 +258,8 @@ fn growth(before: &Debt, after: &Debt) -> Vec<String> {
 mod tests {
     use super::*;
 
-    fn debt(expectations: &str, findings: &str) -> Debt {
-        Debt::parse(expectations, findings).expect("test baselines are well formed")
+    fn debt(expectations: &str) -> Debt {
+        Debt::parse(expectations).expect("test baselines are well formed")
     }
 
     #[test]
@@ -316,24 +289,33 @@ mod tests {
     }
 
     #[test]
-    fn growth_is_judged_per_lint_and_per_finding_kind() {
-        let before = debt(
-            "clippy::a 2\nmcrs::b 1\n",
-            "field-leak x::A::f\nmodule-cycle x::a,x::b\n",
-        );
-        let shrunk = debt("clippy::a 1\n", "field-leak x::B::g\n");
+    fn growth_is_judged_per_lint() {
+        let before = debt("clippy::a 2\nmcrs::b 1\n");
+        let shrunk = debt("clippy::a 1\n");
         assert!(growth(&before, &shrunk).is_empty());
-        let grown = debt(
-            "clippy::a 1\nmcrs::b 2\nclippy::c 1\n",
-            "field-leak x::A::f\nfield-leak x::B::g\n",
-        );
+        let grown = debt("clippy::a 1\nmcrs::b 2\nclippy::c 1\n");
         assert_eq!(
             growth(&before, &grown),
             [
                 "clippy::c expectations 0 -> 1",
-                "mcrs::b expectations 1 -> 2",
-                "field-leak findings 1 -> 2",
+                "mcrs::b expectations 1 -> 2"
             ]
+        );
+    }
+
+    #[test]
+    fn any_finding_is_rejected_and_the_list_is_capped() {
+        assert_eq!(reject_findings("# header\n\n"), Ok(()));
+        let one = reject_findings("field-leak x::A::f\n").expect_err("one finding fails");
+        assert!(one.contains("1 findings") && one.contains("field-leak x::A::f"));
+        let many: String = (0..LISTED + 5)
+            .map(|n| format!("long-file f{n}\n"))
+            .collect();
+        let capped = reject_findings(&many).expect_err("many findings fail");
+        assert!(capped.contains(&format!("{} findings", LISTED + 5)));
+        assert!(
+            capped.contains(&format!("f{}", LISTED - 1))
+                && !capped.contains(&format!("f{LISTED};"))
         );
     }
 }

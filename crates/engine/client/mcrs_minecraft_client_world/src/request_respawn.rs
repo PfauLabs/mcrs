@@ -1,7 +1,9 @@
 use bevy::prelude::*;
 use mcrs_minecraft_network::client::ClientConnection;
 use mcrs_minecraft_protocol::WritePacket;
-use mcrs_minecraft_protocol_game::serverbound::{ClientCommandAction, ServerboundClientCommand};
+use mcrs_minecraft_protocol_serverbound::serverbound::{
+    ClientCommandAction, ServerboundClientCommand,
+};
 
 #[derive(Message, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct RequestRespawn;

@@ -4,11 +4,12 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageRegistry;
 use bevy_ecs::message::Messages;
 use bevy_ecs::world::World;
-use mcrs_minecraft_engine_edge::{OutboundQueue, bridge_outbound};
+use mcrs_minecraft_engine_bridge::{OutboundQueue, bridge_outbound};
+use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
+use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_player::despawn_inbound_player;
-use mcrs_minecraft_engine_shared::{InboundPlayerDespawn, OutboundPlayerPacket};
-use mcrs_minecraft_engine_world::entity::player::Player;
-use mcrs_minecraft_engine_world::session::{DimPlayerIndex, Owner, PlayerSession, Session};
+use mcrs_minecraft_engine_session::{DimPlayerIndex, Owner, PlayerSession, Session};
+use mcrs_minecraft_engine_shared::InboundPlayerDespawn;
 
 use mock_connection::{
     drain_queue, register_session, run_system, spawn_connection, write_packet_stamped,
@@ -19,7 +20,7 @@ fn cross_player_isolation() {
     let mut world = World::new();
     MessageRegistry::register_message::<OutboundPlayerPacket>(&mut world);
     world.init_resource::<mcrs_minecraft_network::metrics::BridgeTelemetry>();
-    world.init_resource::<mcrs_minecraft_engine_edge::PendingConnections>();
+    world.init_resource::<mcrs_minecraft_engine_bridge::PendingConnections>();
 
     let session_a = PlayerSession(1);
     let socket_a = spawn_connection(&mut world);

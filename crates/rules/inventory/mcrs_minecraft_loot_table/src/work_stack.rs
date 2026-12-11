@@ -1,11 +1,14 @@
 use std::borrow::Cow;
 
-use mcrs_minecraft_item_component::{Count, ItemComponent, Kind, MaxStackSize};
+use mcrs_minecraft_item_predicate::{BakedItemPredicate, ItemSubject};
+use mcrs_minecraft_item_shape::Holds;
+use mcrs_minecraft_item_shape::NoNames;
+use mcrs_minecraft_item_shape::TypedWrite;
 use mcrs_minecraft_item_stack::ItemStack;
-use mcrs_minecraft_item_stack::StackView;
-use mcrs_minecraft_item_stack::StackWithTable;
+use mcrs_minecraft_item_stack::MaxStackSize;
+use mcrs_minecraft_item_stack::{Count, Kind};
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_predicate::{BakedItemPredicate, ItemSubject};
+use mcrs_minecraft_item_table::StackWithTable;
 
 #[derive(Debug, Clone)]
 pub(crate) struct WorkStack<'a> {
@@ -56,11 +59,13 @@ impl<'a> WorkStack<'a> {
         }
     }
 
-    pub(crate) fn set<T: ItemComponent + 'static>(&mut self, value: T, items: &ItemTable) {
-        let Some(stack) = self.item.take() else {
+    pub(crate) fn set_typed<'v, T: TypedWrite<'v>>(&mut self, value: T, items: &ItemTable) {
+        let Some(stack) = self.item.as_deref() else {
             return;
         };
-        self.item = Some(Cow::Owned(stack.into_owned().set(value, items)));
+        if let Ok(written) = stack.clone().set_typed(value, &NoNames, items) {
+            self.item = Some(Cow::Owned(written));
+        }
     }
 
     pub(crate) fn set_kind(&mut self, kind: Kind, items: &ItemTable) {
@@ -87,7 +92,8 @@ impl<'a> WorkStack<'a> {
             .item
             .as_deref()
             .map(|stack| StackWithTable::new(stack, items));
-        Count::capacity(view.as_ref().and_then(StackWithTable::get::<MaxStackSize>))
+        let max: Option<MaxStackSize> = view.as_ref().and_then(Holds::get);
+        MaxStackSize::capacity(max)
     }
 
     pub(crate) fn divide(&self, items: &ItemTable, stacks: &mut Vec<Option<ItemStack>>) {
@@ -117,36 +123,74 @@ fn carrier<'a>(kind: Kind) -> Option<Cow<'a, ItemStack>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mcrs_minecraft_item_component::{Builtin, Damage, RepairCost};
+    use mcrs_minecraft_item_component_key::component_type::ComponentType;
+    use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
+    use mcrs_minecraft_item_stack::{ItemTemplate, PatchEntry, UndecodedWireValue};
+    use mcrs_minecraft_item_stack_fixtures::report_names;
+    use mcrs_minecraft_item_table::{DefinitionFile, bake};
 
     #[test]
     fn stk_pat_004_set_kind_normalizes_the_patch_against_the_new_prototype() {
-        let items = ItemTable::leak([
-            vec![Builtin::Damage(Damage(0))],
-            vec![Builtin::MaxStackSize(MaxStackSize(16))],
-        ]);
+        let definitions = [
+            (0, "minecraft:worn", r#"{"minecraft:damage": 0}"#),
+            (1, "minecraft:small", r#"{"minecraft:max_stack_size": 16}"#),
+        ]
+        .map(|(id, name, components)| {
+            format!(
+                r#"{{"minecraft:item": {{"description": {{"identifier": "{name}", "protocol_id": {id}}}, "components": {components}}}}}"#
+            )
+        });
+        let names = report_names().expect("the report names load");
+        let items = bake(
+            definitions.iter().map(|source| DefinitionFile {
+                name: "test",
+                bytes: source.as_bytes(),
+            }),
+            names,
+        )
+        .expect("the test items bake")
+        .table;
         let one = Count::new(1).expect("a count above 0");
-        let stack = ItemStack::new(Kind(0), one)
-            .set(MaxStackSize(16), &items)
-            .unset::<Damage>(&items)
-            .set(RepairCost(2), &items);
+        let repair_cost = || {
+            PatchEntry::Value(UndecodedWireValue::new(
+                ComponentType(DataComponentType::RepairCost.id().number()),
+                vec![2],
+            ))
+        };
+        let template = ItemTemplate::new(Kind(0), one)
+            .with_entry(PatchEntry::Removal(ComponentType(
+                DataComponentType::Damage.id().number(),
+            )))
+            .with_entry(repair_cost());
+        let stack = ItemStack::normalize(template, &items)
+            .set_typed(MaxStackSize(16), &NoNames, &items)
+            .expect("a size in range");
         let mut work = WorkStack::copy(Some(&stack));
         work.set_kind(Kind(1), &items);
-        let expected = ItemStack::new(Kind(1), one).set(RepairCost(2), &items);
-        assert!(work.read().is_some_and(|stack| stack.exact(&expected)));
+        let expected = ItemStack::normalize(
+            ItemTemplate::new(Kind(1), one).with_entry(repair_cost()),
+            &items,
+        );
+        assert_eq!(work.read(), Some(&expected));
     }
 
     #[test]
     fn stk_cnt_007_divide_places_every_item_for_a_maximum_stack_size_above_99() {
         let items = ItemTable::leak([Vec::new()]);
         let one = Count::new(1).expect("a count above 0");
-        for (size, total, expected) in [
-            (200, 150, vec![99, 51]),
-            (255, 99, vec![99]),
-            (16, 40, vec![16, 16, 8]),
-            (0, 3, vec![1, 1, 1]),
+        for (size, wire, total, expected) in [
+            (200, vec![0xC8, 0x01], 150, vec![99, 51]),
+            (255, vec![0xFF, 0x01], 99, vec![99]),
+            (16, vec![0x10], 40, vec![16, 16, 8]),
+            (0, vec![0x00], 3, vec![1, 1, 1]),
         ] {
-            let stack = ItemStack::new(Kind(0), one).set(MaxStackSize(size), &items);
+            let template = ItemTemplate::new(Kind(0), one).with_entry(PatchEntry::Value(
+                UndecodedWireValue::new(
+                    ComponentType(DataComponentType::MaxStackSize.id().number()),
+                    wire,
+                ),
+            ));
+            let stack = ItemStack::normalize(template, &items);
             let mut work = WorkStack::copy(Some(&stack));
             work.count = total;
             let mut stacks = Vec::new();

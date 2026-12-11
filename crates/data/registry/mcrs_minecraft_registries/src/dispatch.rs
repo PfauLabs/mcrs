@@ -3,7 +3,8 @@ use std::fmt;
 use std::marker::PhantomData;
 use std::vec;
 
-use mcrs_minecraft_nbt::{ArrayKind, NBT_ARRAY_TAG};
+use mcrs_minecraft_nbt::NBT_ARRAY_TAG;
+use mcrs_minecraft_nbt_serde::ArrayKind;
 use serde::de::{
     self, DeserializeSeed, EnumAccess, Error as _, IntoDeserializer, MapAccess, SeqAccess,
     Unexpected, VariantAccess, Visitor,
@@ -1067,7 +1068,7 @@ impl<S: Serializer> Serializer for Payload<S> {
 mod tests {
     use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
     use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-    use mcrs_minecraft_nbt::{
+    use mcrs_minecraft_nbt_serde::{
         from_bytes, from_tag, nbt_int_array, nbt_long_array, to_bytes, to_nbt_compound,
     };
     use mcrs_minecraft_resource::Registered;

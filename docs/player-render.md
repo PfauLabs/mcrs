@@ -15,7 +15,9 @@ play-state packets. A skin viewer takes the renderer and the crates below it, an
 | `mcrs_minecraft_profile` | 3 | no | owns `PlayerModelType`, a value of a profile |
 | `mcrs_minecraft_skin_textures` | 3 | no | owns `SkinTextures`, read from the textures property of a profile; depends on `mcrs_minecraft_profile` |
 | `mcrs_minecraft_entity_visual` (new) | 4 | `bevy_ecs`, `bevy_app` | `mcrs_minecraft_entity`, `mcrs_minecraft_item`, `mcrs_minecraft_item_key`, `mcrs_minecraft_registries`, `mcrs_minecraft_resource`, `mcrs_minecraft_numeric`, `mcrs_voxel` |
-| `mcrs_minecraft_entity_render` | 6 | yes | `mcrs_minecraft_entity_visual`, `mcrs_minecraft_entity`, `mcrs_minecraft_render`, the model and animation crates |
+| `mcrs_minecraft_entity_view` | 6 | yes | `mcrs_minecraft_entity_visual`, `mcrs_minecraft_entity`, `mcrs_minecraft_entity_library`, the model and animation crates |
+| `mcrs_minecraft_entity_gpu` | 6 | no | `mcrs_minecraft_entity_library`, the model crates, `wgpu` |
+| `mcrs_minecraft_entity_render` | 6 | yes | `mcrs_minecraft_entity_view`, `mcrs_minecraft_entity_gpu`, `mcrs_minecraft_render` |
 | `mcrs_minecraft_client_world` | 7 | yes | `mcrs_minecraft_entity_visual` (the ticking area), the network |
 | `mcrs_minecraft_client_entity` | 7 | yes | `mcrs_minecraft_entity_visual`, `mcrs_minecraft_client_world`, `mcrs_minecraft_network`, `mcrs_minecraft_protocol_game` |
 | `mcrs_minecraft_client` | 7 | yes | all of the above |
@@ -64,9 +66,9 @@ Each input has one writer for one entity. The renderer reads and never writes.
 | equipment | `Equipment` | `entity_visual` | the packet side, or a host |
 | light at the eye | `EntityLight` | `entity_visual` | the client, from its columns, for each entity; an application with no column store sets the value |
 | tick rate | `ServerTicking` | `entity_visual` | the packet side, or a host |
-| arm model | `PlayerModel` | `entity_render` | the client, from the profile; or a host |
-| skin image | `PlayerSkin` | `entity_render` | the client, from the download; or a host |
-| client tick and partial tick | `EntityClock` | `entity_render` | the renderer |
+| arm model | `PlayerModel` | `entity_view` | the client, from the profile; or a host |
+| skin image | `PlayerSkin` | `entity_view` | the client, from the download; or a host |
+| client tick and partial tick | `EntityClock` | `entity_view` | the renderer |
 
 `FrameValues` is derived state. `RenderInputs::frame` computes it on each read, and no
 component stores it. An entity with no `EntityLight` has full sky light and no block light.

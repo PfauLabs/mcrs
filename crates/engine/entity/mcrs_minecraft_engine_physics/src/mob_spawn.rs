@@ -7,28 +7,27 @@ use bevy_ecs::system::Commands;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
 use mcrs_minecraft_damage::HitRecord;
-use mcrs_minecraft_engine_entity_motion::MobIntent;
-use mcrs_minecraft_engine_entity_motion::MotionId;
-use mcrs_minecraft_engine_entity_motion::MotionKind;
-use mcrs_minecraft_engine_entity_motion::MotionState;
-use mcrs_minecraft_engine_world::birth_clock::BirthClock;
-use mcrs_minecraft_engine_world::entity_ids::CellEntityIds;
+use mcrs_minecraft_engine_dimension::CellEntityIds;
+use mcrs_minecraft_engine_entity_motion_state::MobIntent;
+use mcrs_minecraft_engine_entity_motion_state::MotionId;
+use mcrs_minecraft_engine_entity_motion_state::MotionKind;
+use mcrs_minecraft_engine_entity_motion_state::MotionState;
+use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::KeyedStream;
 use mcrs_minecraft_motion_state::Travel;
-use mcrs_minecraft_protocol_game::entity::MobLooks;
+use mcrs_minecraft_protocol_field::entity::MobLooks;
 use mcrs_minecraft_registries::CurrentRegistries;
 
 use crate::first_looks::first_looks;
 use crate::mob_body::mob_body;
-use crate::mob_changes::MobChanges;
-use crate::mob_changes::Spawned;
-use crate::mob_index::MobIndex;
 use crate::mob_row::mob_row;
-use crate::mob_spawn_request::MobSpawnRequest;
-use crate::mob_spawn_request::SpawnSetup;
 use crate::mob_vitals::mob_vitals;
-use crate::mobs::Mob;
+use mcrs_minecraft_engine_mob::Mob;
+use mcrs_minecraft_engine_mob::MobChanges;
+use mcrs_minecraft_engine_mob::MobIndex;
+use mcrs_minecraft_engine_mob::MobSpawnRequest;
+use mcrs_minecraft_engine_mob::SpawnSetup;
 
 #[derive(Resource, Debug, Default)]
 pub(crate) struct WaitingSpawns(VecDeque<MobSpawnRequest>);
@@ -115,12 +114,7 @@ pub(crate) fn spawn_mob_entities(
                 mob,
             ))
             .id();
-        changes.spawned.push(Spawned {
-            entity,
-            id,
-            start: state,
-            vitals,
-        });
+        changes.push_spawned(entity, id, state, vitals);
     }
 }
 

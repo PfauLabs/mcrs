@@ -1,5 +1,4 @@
 use std::borrow::Cow;
-use std::path::Path;
 use wgpu::CommandEncoderDescriptor;
 use wgpu::DepthBiasState;
 use wgpu::MultisampleState;
@@ -7,10 +6,12 @@ use wgpu::PrimitiveState;
 use wgpu::StencilState;
 use wgpu::TextureViewDescriptor;
 
+use crate::world_shaders::packages;
 use bevy::math::{DMat4, DVec3, DVec4, Mat4, Vec3, proj};
 use bevy::prelude::Transform;
 use bevy::tasks::block_on;
-use mcrs_minecraft_render::CameraUniform;
+use mcrs_minecraft_render_fixtures::ShaderSources;
+use mcrs_minecraft_render_layout::CameraUniform;
 use wesl::error::ResolveError;
 use wesl::syntax::{ModulePath, PathOrigin};
 use wesl::{CompileOptions, Resolver};
@@ -31,8 +32,8 @@ const HEIGHT: u32 = 256;
 const BACKGROUND: [u8; 4] = [0, 0, 0, 255];
 
 const SHADER: &str = r"
-import mcrs_minecraft_render::shaders::include::quad::{GREEDY_EDGE_OVERLAP, model_quad_uv, expanded_quad_uv};
-import mcrs_minecraft_render::shaders::include::quad_coverage::{quad_projection, quad_uv_at, quad_contains};
+import mcrs_minecraft_render_layout::shaders::include::quad::{GREEDY_EDGE_OVERLAP, model_quad_uv, expanded_quad_uv};
+import mcrs_minecraft_render_layout::shaders::include::quad_coverage::{quad_projection, quad_uv_at, quad_contains};
 import mcrs_minecraft_render::shaders::core::greedy::{GreedyOut, greedy_coverage};
 import mcrs_minecraft_render::shaders::core::model::{ModelOut, model_coverage};
 
@@ -115,20 +116,14 @@ fn fragment(in: Vertex) -> @location(0) vec4<f32> {
 }
 ";
 
-struct Sources;
+struct Sources<'a>(ShaderSources<'a>);
 
-impl Resolver for Sources {
+impl Resolver for Sources<'_> {
     fn resolve_source<'a>(&'a self, path: &ModulePath) -> Result<Cow<'a, str>, ResolveError> {
         if path.origin == PathOrigin::Absolute && path.components == ["terrain_seams"] {
             return Ok(Cow::Borrowed(SHADER));
         }
-        let file = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("src")
-            .join(path.components.join("/"))
-            .with_extension("wesl");
-        std::fs::read_to_string(file)
-            .map(Cow::Owned)
-            .map_err(|error| ResolveError::ModuleNotFound(path.clone(), error.to_string()))
+        self.0.resolve_source(path)
     }
 }
 
@@ -248,7 +243,10 @@ impl Renderer {
                 components: vec!["terrain_seams".to_owned()],
             },
             &options,
-            &Sources,
+            &Sources(ShaderSources {
+                packages: &packages(),
+                constants: String::new(),
+            }),
         )
         .unwrap()
         .to_string();
@@ -343,9 +341,11 @@ impl Renderer {
         } else {
             1.0
         };
-        let mut camera = CameraUniform::default();
-        camera.viewport = [WIDTH as f32 * camera_scale, HEIGHT as f32 * camera_scale];
-        camera.raster_viewport = [WIDTH as f32, HEIGHT as f32];
+        let camera = CameraUniform {
+            viewport: [WIDTH as f32 * camera_scale, HEIGHT as f32 * camera_scale],
+            raster_viewport: [WIDTH as f32, HEIGHT as f32],
+            ..CameraUniform::default()
+        };
         let uniform = self.device.create_buffer_init(&BufferInitDescriptor {
             label: None,
             contents: bytemuck::bytes_of(&camera),

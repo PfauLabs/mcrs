@@ -40,6 +40,7 @@ not a block item.
 - **Refusal**: the server does not change a block.
 - **Replaceable block**: a block that a placement can overwrite (PLC-TGT-002).
 - **Operator**: a player in the operator list of the server. Its permission level is 4 by default.
+- **Block predicate**: as `predicates.md`, section 5.1, defines it (REG-FLD-614).
 
 ### 0.2 Provenance
 
@@ -48,6 +49,8 @@ not a block item.
   experiment on a vanilla server.
 - `source_suggested`: taken from the reference implementation, with no experiment result. Section 12
   attaches an experiment.
+- `design`: an mcrs choice where the reference states nothing, or where mcrs selects a different
+  behaviour. The rule states the reason.
 - `unresolved`: not decided. Section 11 collects these items, with an experiment for each item.
 
 All the results come from one vanilla server and scripted clients on one machine. A rule that rests on
@@ -305,7 +308,7 @@ and then one acknowledgement. An observer gets nothing.
 | The hand is empty, or the held item is not a block item and does not act on the clicked block (section 6) |
 | The target position does not hold a replaceable block (PLC-TGT-001) |
 | The player is in spectator mode |
-| The player is in adventure mode, and PLC-INV-003 does not allow the placement |
+| The player is in adventure mode, and the `minecraft:can_place_on` component is absent (PLC-INV-010) or does not pass (PLC-INV-003) |
 | The block needs support, and the position does not give it (PLC-SUP-001) |
 | The placed block would overlap an entity (PLC-ENT-001) |
 | The block is one of PLC-REF-002, and the player is not in creative mode with permission level 2 or more |
@@ -361,7 +364,8 @@ order. The first check that refuses the request sets the result.
 6. The open teleport (PLC-TEL-001) and the world border (PLC-BRD-001).
 7. The use of the clicked block (section 5). A clicked block that the enabled features do not enable
    refuses the request here.
-8. The held item: an empty hand, or an item with a cooldown, refuses the request.
+8. The held item: an empty hand, or an item with a cooldown, refuses the request. Then, in
+   adventure mode, the tests of PLC-INV-003 and PLC-INV-010 apply.
 9. An item that is not a block item, or a block that the enabled features do not enable.
 10. The target position (PLC-TGT-001).
 11. The operator blocks (PLC-REF-002).
@@ -418,8 +422,66 @@ hotbar slot, and 45 is the off hand. A later request uses the new item. An empty
 slot gives PLC-REF-001.
 
 **PLC-INV-003** (`black_box_confirmed`, semantic). In adventure mode, the `minecraft:can_place_on`
-component must match the block at the clicked position, or the placement is refused. Creative mode
-ignores this component.
+component must pass for the block at the clicked position, or the placement is refused. Creative mode
+and survival mode ignore this component. Experiment E48.
+
+**PLC-INV-010** (`source_suggested_black_box_confirmed`, semantic). In adventure mode, a held item without the
+`minecraft:can_place_on` component is refused, as PLC-REF-001 states. The tested item is dirt with no
+components. The same item in survival mode places the block. Experiment E48.
+
+**PLC-INV-011** (`source_suggested_black_box_confirmed`, semantic). The test of PLC-INV-003 always reads
+the block at the clicked position. This is also true when that block is replaceable, and the clicked
+position is the target position. The test does not read the adjacent position or another block.
+Experiment E48 gives these results with dirt in hand and the face up:
+
+| `can_place_on` | Clicked block | Result |
+|----------------|---------------|--------|
+| `minecraft:stone` | stone | dirt at the adjacent position |
+| `minecraft:air` | stone, with air at the adjacent position | refused |
+| `minecraft:short_grass` | short grass over dirt | dirt at the clicked position, in place of the short grass |
+| `minecraft:dirt` | short grass over dirt | refused |
+
+**PLC-INV-012** (`source_suggested_black_box_confirmed`, semantic). The component is a list of block
+predicates (STK-SHP-067). The component passes when at least one block predicate passes. Each block
+predicate has the held-block form of PRED-BLK-005. Thus it tests `blocks`, `state` and `nbt`, and it
+ignores `components` and `predicates`. Experiment E48 gives these results with dirt in hand:
+
+| `can_place_on` | Clicked block | Result |
+|----------------|---------------|--------|
+| `{blocks: "minecraft:stone", state: {foo: "bar"}}` | stone | refused |
+| `{blocks: "minecraft:oak_log", state: {axis: "w"}}` | oak log | refused |
+| the block predicate of the first row, then `{blocks: "minecraft:stone"}` | stone | placed |
+| `{blocks: "minecraft:white_banner", components: {"minecraft:custom_name": "x"}}` | white banner with no name | placed |
+
+**PLC-INV-013** (`source_suggested_black_box_confirmed`, semantic). The reader of the component finds
+an error in a block predicate at decode, not at use. STK-SHP-077 and STK-SHP-067 state these errors:
+
+- a block id that the registry does not have;
+- a tag that the registry does not have;
+- an empty list.
+
+The reader refuses the whole component and keeps no part of it. Thus, when the reader reads the
+component, a held item cannot get such a block predicate. Section 11 (U14) states a tag that a later
+reload removes. In experiment E48, the `item` command
+gives a syntax error for each of the three values. A property name or a property value that the block
+does not have is not a decode error. The block predicate decodes, and it fails at use (PRED-BLK-006,
+PRED-BLK-007, PLC-INV-012).
+
+**PLC-INV-014** (`source_suggested_black_box_confirmed`, semantic). The test `nbt` of a block
+predicate reads the block entity at the clicked position. The subject tag is the saved data of that
+block entity, with the keys of PRED-BLK-003. When the clicked position has no block entity, the block
+predicate fails, also with `nbt: {}`. Experiment E48 gives these results with dirt in hand:
+
+| `can_place_on` | Clicked block | Result |
+|----------------|---------------|--------|
+| `{blocks: "minecraft:stone", nbt: {}}` | stone | refused |
+| `{blocks: "minecraft:white_banner", nbt: {id: "minecraft:banner"}}` | white banner | placed |
+| `{blocks: "minecraft:white_banner", nbt: {id: "minecraft:chest"}}` | white banner | refused |
+
+**PLC-INV-015** (`design`, deviation). Each request tests the current block state and the current
+block entity at the clicked position. The result of an earlier request has no effect on a later
+request. Reason: the result must depend only on the held item and the clicked block. Section 10
+(DEV-4) states a difference of the reference.
 
 **PLC-INV-004** (`black_box_confirmed`, semantic). The `minecraft:block_state` component sets the named
 properties of the placed state. A value that the block does not have is ignored, and the placement uses
@@ -445,7 +507,7 @@ E44.
 
 **PLC-INV-009** (`source_suggested`, semantic). When a placement is refused and the held block item has
 the `minecraft:consumable` component, the server starts the use of the item, as the use of the item in
-the air does. Experiment E56.
+the air does. The refusal of PLC-INV-003 or PLC-INV-010 does not start this use. Experiment E56.
 
 An item such as a flint and steel, an armor stand, a spawn egg or a painting also acts through this
 packet. It is not a block item, and this document does not state it.
@@ -595,6 +657,17 @@ checks the sequence, so BRK-SEQ-005 breaks the block. Experiment E46.
   `swing_animation` packet on the first placement and `0` on the repeat on `mcrs`, and `2` then `2`
   on vanilla.
 
+**DEV-4.**
+
+- **Rule**: PLC-INV-015.
+- **Reference**: a value of the component keeps the result of its last test, with the block state of
+  that test. A later test of the same block state gives the same result again. After a result that
+  fails, the reference does not compare the block entity. Thus a stack that fails on a banner with no
+  name also fails on a banner with a name that its `nbt` allows. Experiment E48 shows this one case.
+- **Visible to the client**: yes. The reference refuses a placement that the component allows.
+- **Bug reference**: none.
+- **Test**: a differential test gives a new stack before each request of PLC-INV-003.
+
 ## 11. Unresolved
 
 Each item names the experiment that decides it.
@@ -615,9 +688,10 @@ Each item names the experiment that decides it.
   tests only the slots 36 and 45, and a stack with no components.
 - **U9**: the box of a player that sneaks, swims or has another pose. All experiments used a player that
   stands. Experiment E47.
-- **U10**: can_place_on when the clicked block is replaceable. Only stone is tested. Experiment
-  E48.
 - **U11**: a request at a position in reach in a chunk that is not loaded.
+- **U14**: a held item has `can_place_on` with a tag, and a later reload removes that tag. The
+  reference suggests that the block predicate keeps the members of the tag from before the reload.
+  The behaviour that mcrs must have is not decided. Experiment E58.
 - **U12**: a `moving_piston` at the clicked position changes to air in the one tested case. This looks
   like an accident, and this document does not state it.
 - **U13**: an experiment places a block on an armor stand, a minecart, a boat, an end crystal and a falling
@@ -644,7 +718,7 @@ A mob that `kill` removes stays a blocker for about one second. Use a new positi
 | E45 | Send a request above the height limit in the area of spawn protection. Hold a stick on a position with an entity. Place a block with no support on a block that is not replaceable. | PLC-ORD-001 |
 | E46 | Send the sequence -1 for a break and for a placement, three times each, with a clean area each time. Read the block. | PLC-SEQ-006 |
 | E47 | Set each pose. Send a request whose block overlaps the box of the player. | U9 |
-| E48 | In adventure mode, hold an item with `can_place_on` for dirt. Send a request on short grass over dirt, and on stone next to dirt. | U10 |
+| E48 | In adventure mode, run `item replace` with dirt before each request. Use each `can_place_on` value of PLC-INV-011, PLC-INV-012 and PLC-INV-014, and no component. Send each request with face up. Read the block with `execute if block`. Repeat with no component in survival mode. Give one stack with `nbt: {CustomName: "a"}`. Send a request on a white banner with no name. Send a request with the same stack on a white banner with the name `a`. Run `item replace` with an unknown block id, an unknown tag and an empty list. The scenario is `tools/mcrs_minecraft_probe/scenarios/can_place_on.json`, and the trace is `tools/mcrs_minecraft_probe/traces/can_place_on.json`. | PLC-INV-003, PLC-INV-010 to PLC-INV-014, DEV-4 |
 | E49 | Start a world without the experimental features. Hold an item of such a feature with `item replace`. Send a request. | PLC-REQ-006 |
 | E50 | Load a data pack that removes `short_grass` from the tag `minecraft:replaceable` and adds `dandelion`. Send a request on both. | PLC-TGT-002 |
 | E51 | Hold a fern on a fern, short grass on short grass, glow lichen on glow lichen with one face, and stone on sculk vein. | PLC-TGT-006, PLC-TGT-007 |
@@ -652,5 +726,6 @@ A mob that `kill` removes stays a blocker for about one second. Use a new positi
 | E53 | At `y=319`, send a request with face up and a pig at the target. Send it with face north. Send it with a stick. | PLC-HGT-004 |
 | E54 | Sneak with an empty main hand and dirt in the off hand. Send hand 0 on a chest. Without sneak, send hand 1 with dirt on a chest. | PLC-INT-002, PLC-INT-006 |
 | E55 | In spectator mode, send a request on a nether portal and on an end portal. | PLC-INT-005 |
-| E56 | Hold glow berries. Send a request on stone with no space above. | PLC-INV-009 |
+| E56 | Hold glow berries. Send a request on stone with no space above. In adventure mode, send a request on stone with glow berries that have no `can_place_on`. | PLC-INV-009 |
 | E57 | Put each entity at the centre of the target position, and send a request. Read the entity position with `data get entity` before the request. | U13, PLC-ENT-001 |
+| E58 | Load a data pack with the block tag `test:base` that holds stone. Give a stack with `can_place_on` for `#test:base`. Remove the tag, and run `reload`. In adventure mode, send a request on stone. | U14 |

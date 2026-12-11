@@ -1,21 +1,19 @@
 use alloc::borrow::ToOwned;
-use alloc::collections::BTreeMap;
 use alloc::vec::Vec;
 
-use mcrs_minecraft_item_component::Builtin;
-use mcrs_minecraft_item_stack::NameLookup;
-use mcrs_minecraft_item_stack::NameTable;
+use mcrs_minecraft_item_component_key::component_type::ComponentType;
+use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_stack::OpaqueComponent;
 use mcrs_minecraft_item_stack::Prototype;
 use mcrs_minecraft_item_stack::SavedError;
-use mcrs_minecraft_item_stack::read_saved_component;
+use mcrs_minecraft_item_stack_saved::read_saved_bytes;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 
 use crate::BakeError;
 use crate::DefinitionFile;
 use crate::ItemTable;
-use crate::SkippedType;
 use crate::item_definition::DefinedItem;
 use crate::item_definition::ItemDefinition;
 use crate::item_names::ItemNames;
@@ -24,7 +22,6 @@ use crate::item_names::ItemNames;
 #[non_exhaustive]
 pub struct BakedItems {
     pub table: ItemTable,
-    pub skipped: Vec<SkippedType>,
 }
 
 pub fn bake<'file, L: NameLookup>(
@@ -41,11 +38,9 @@ pub fn bake<'file, L: NameLookup>(
         items: ItemNames::new(&names, &by_name),
         registries,
     };
-    let mut skipped: BTreeMap<ResourceLocationBuf, usize> = BTreeMap::new();
     let mut prototypes: Vec<Prototype> = Vec::with_capacity(definitions.len());
     for definition in definitions {
-        let mut components: Vec<Builtin> = Vec::with_capacity(definition.components.len());
-        let mut opaque: Vec<OpaqueComponent> = Vec::new();
+        let mut opaque: Vec<OpaqueComponent> = Vec::with_capacity(definition.components.len());
         for (component, value) in &definition.components {
             let error = |cause: SavedError| BakeError::Component {
                 item: definition.description.identifier.clone(),
@@ -53,34 +48,26 @@ pub fn bake<'file, L: NameLookup>(
                 cause,
             };
             let location = component.as_location();
-            if let Some(builtin) = read_saved_component(location, value, &lookup).map_err(error)? {
-                components.push(builtin);
-            } else {
-                let Some(type_id) = lookup.id(NameTable::ComponentType, location) else {
-                    return Err(error(SavedError::UnknownComponentType));
-                };
-                opaque.push(OpaqueComponent {
-                    type_id,
-                    value: value.clone(),
-                });
-                let count = skipped.entry(component.clone()).or_default();
-                *count = count.saturating_add(1);
+            let Some(type_id) = lookup.id(NameTable::DataComponentType, location) else {
+                return Err(error(SavedError::UnknownComponentType));
+            };
+            let component_type = ComponentType(type_id);
+            let mut bytes = Vec::new();
+            if read_saved_bytes(component_type, value, &lookup, &mut bytes)
+                .map_err(error)?
+                .is_none()
+            {
+                return Err(error(SavedError::WireValueOnly(component_type)));
             }
+            opaque.push(OpaqueComponent {
+                type_id,
+                value: bytes,
+            });
         }
-        prototypes.push(Prototype::with_opaque(
-            components.into_boxed_slice(),
-            opaque.into_boxed_slice(),
-        ));
+        prototypes.push(Prototype::new(opaque.into_boxed_slice()));
     }
     Ok(BakedItems {
         table: ItemTable::leak_named(prototypes, names, by_name),
-        skipped: skipped
-            .into_iter()
-            .map(|(component, prototypes)| SkippedType {
-                component,
-                prototypes,
-            })
-            .collect(),
     })
 }
 
@@ -137,5 +124,13 @@ impl<L: NameLookup> NameLookup for BakeLookup<'_, L> {
             NameTable::Item => self.items.name(id),
             _ => self.registries.name(table, id),
         }
+    }
+
+    fn tag_id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
+        self.registries.tag_id(table, name)
+    }
+
+    fn tag_name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {
+        self.registries.tag_name(table, id)
     }
 }

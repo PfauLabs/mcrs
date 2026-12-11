@@ -57,6 +57,52 @@
       ]
     },
     "block_predicates": {"list": {"item": {"use": "block_predicate"}, "min": 1, "single": "bare"}},
+    "data_pack_block_predicate": {
+      "record": [
+        {"name": "blocks", "shape": {"optional": {"entry_set": "block"}}},
+        {
+          "name": "state",
+          "shape": {
+            "optional": {
+              "map": {
+                "key": {"string": {}},
+                "value": {
+                  "choice": {
+                    "tag": "bool",
+                    "saved": {"order": [1, 0]},
+                    "cases": [
+                      {
+                        "record": [
+                          {"name": "min", "shape": {"optional": {"string": {}}}},
+                          {"name": "max", "shape": {"optional": {"string": {}}}}
+                        ]
+                      },
+                      {"string": {}}
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        {"name": "nbt", "shape": {"optional": {"nbt": {"saved": "snbt"}}}},
+        {
+          "name": "components",
+          "shape": {"keyed_map": {"keys": ["data_component_type"], "value": "own"}},
+          "default": {}
+        },
+        {
+          "name": "predicates",
+          "shape": {
+            "keyed_map": {
+              "keys": ["data_component_type", "data_component_predicate_type"],
+              "value": "predicate"
+            }
+          },
+          "default": {}
+        }
+      ]
+    },
     "collection_attribute_modifiers": {
       "record": [
         {"name": "contains", "shape": {"optional": {"list": {"item": {"use": "attribute_modifier_predicate"}}}}},
@@ -277,8 +323,7 @@
           "shape": {
             "keyed_map": {
               "keys": ["data_component_type", "data_component_predicate_type"],
-              "value": "predicate",
-              "max": 64
+              "value": "predicate"
             }
           },
           "default": {}
@@ -310,12 +355,19 @@
       ]
     },
     "enchantment_levels": {
-      "map": {"key": {"entry": "enchantment"}, "value": {"int": {"min": 1, "max": 255}}}
+      "map": {"key": {"entry": "enchantment"}, "value": {"int": {"min": 1, "max": 255, "wire": "checked"}}}
     },
     "filterable_string_1024": {
       "record": [
         {"name": "raw", "shape": {"string": {"max": 1024}}},
         {"name": "filtered", "shape": {"optional": {"string": {"max": 1024}}}}
+      ],
+      "bare": "raw"
+    },
+    "filterable_string_32": {
+      "record": [
+        {"name": "raw", "shape": {"string": {"max": 32}}},
+        {"name": "filtered", "shape": {"optional": {"string": {"max": 32}}}}
       ],
       "bare": "raw"
     },
@@ -393,7 +445,7 @@
         "inline": {
           "record": [
             {"name": "sound_id", "shape": "name"},
-            {"name": "range", "shape": {"optional": {"float": "any"}}}
+            {"name": "range", "shape": {"optional": {"float": "any"}}, "read": "lenient"}
           ]
         }
       }
@@ -474,11 +526,23 @@
     },
     "minecraft:villager/variant": {"entry_set": "villager_type"}
   },
+  "roots": {
+    "item_predicate": {"use": "item_predicate"},
+    "block_predicate": {"use": "data_pack_block_predicate"},
+    "mob_effects_predicate": {"use": "mob_effects_predicate"},
+    "entity_predicates": {
+      "keyed_map": {"keys": ["data_component_type", "data_component_predicate_type"], "value": "predicate"}
+    },
+    "entity_components": {"keyed_map": {"keys": ["data_component_type"], "value": "own"}},
+    "book_title": {"use": "filterable_string_32"},
+    "writable_book_page": {"use": "filterable_string_1024"},
+    "written_book_page": {"use": "filterable_text"}
+  },
   "types": {
-    "minecraft:custom_data": "nbt",
+    "minecraft:custom_data": {"nbt": {"saved": "compound"}},
     "minecraft:max_stack_size": {"int": {"min": 1, "max": 99}},
     "minecraft:max_damage": {"int": {"min": 1}},
-    "minecraft:damage": {"int": {"min": 0}},
+    "minecraft:damage": {"int": {"min": 0}, "swap_animation": "ignore"},
     "minecraft:unbreakable": "unit",
     "minecraft:use_effects": {
       "record": [
@@ -658,7 +722,7 @@
         {"name": "mob_factor", "shape": {"float": {"min": 0.0, "max": 2.0}}, "default": 1.0}
       ]
     },
-    "minecraft:enchantable": {"record": [{"name": "value", "shape": {"int": {"min": 1}}}]},
+    "minecraft:enchantable": {"record": [{"name": "value", "shape": {"int": {"min": 1, "wire": "checked"}}}]},
     "minecraft:equippable": {
       "record": [
         {
@@ -808,7 +872,7 @@
         "item": {
           "record": [
             {"name": "id", "shape": {"entry": "mob_effect"}},
-            {"name": "duration", "shape": {"int": {}}, "default": 160}
+            {"name": "duration", "shape": {"int": {}}, "default": 160, "read": "lenient"}
           ]
         }
       }
@@ -826,17 +890,11 @@
       "record": [
         {
           "name": "title",
-          "shape": {
-            "record": [
-              {"name": "raw", "shape": {"string": {"max": 32}}},
-              {"name": "filtered", "shape": {"optional": {"string": {"max": 32}}}}
-            ],
-            "bare": "raw"
-          },
+          "shape": {"use": "filterable_string_32"},
           "write": "always"
         },
         {"name": "author", "shape": {"string": {"max": 32767}}, "write": "always"},
-        {"name": "generation", "shape": {"int": {"min": 0, "max": 3}}, "default": 0},
+        {"name": "generation", "shape": {"int": {"min": 0, "max": 3, "wire": "checked"}}, "default": 0},
         {
           "name": "pages",
           "shape": {"list": {"item": {"use": "filterable_text"}, "max": 2147483647}},
@@ -879,10 +937,10 @@
       ]
     },
     "minecraft:debug_stick_state": {
-      "saved_nbt": {"map": {"key": {"entry": "block"}, "value": {"string": {"max": 32767}}}}
+      "saved_nbt": {"map": {"key": {"entry": "block"}, "value": {"string": {}}}}
     },
     "minecraft:entity_data": {"typed_nbt": "entity_type"},
-    "minecraft:bucket_entity_data": "nbt",
+    "minecraft:bucket_entity_data": {"nbt": {"saved": "compound"}},
     "minecraft:block_entity_data": {"typed_nbt": "block_entity_type"},
     "minecraft:instrument": {
       "entry_or_inline": {

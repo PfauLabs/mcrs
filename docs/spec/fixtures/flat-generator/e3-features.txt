@@ -1,0 +1,83 @@
+# Experiment FLAT-E3 of docs/spec/flat-generator.md, section "Experiments".
+# Run A. Each fill replaces the named block and reports the count. The commands run in this order, so a later count sees the result of an earlier fill. A fill over 32768 blocks fails and has a later retry with a smaller box.
+# Lines that start with "# " are notes. A line that starts with "> " is a console command,
+# and the indented lines after it are its feedback.
+#
+> execute in fgen:torch run forceload add 112 144 191 223
+  Marked 25 chunks in fgen:torch from [7, 9] to [11, 13] to be force loaded
+> execute in fgen:glass run forceload add 112 144 191 223
+  Marked 25 chunks in fgen:glass from [7, 9] to [11, 13] to be force loaded
+> execute in fgen:feat run fill -16 -52 -16 31 -41 31 minecraft:air replace minecraft:oak_log
+  Successfully filled 6 block(s)
+> execute in fgen:feat run fill -16 -52 -16 31 -52 31 minecraft:air replace minecraft:short_grass
+  Successfully filled 562 block(s)
+> execute in fgen:nofeat run fill -16 -52 -16 31 -41 31 minecraft:air replace minecraft:oak_log
+  No blocks were filled
+> execute in fgen:nofeat run fill -16 -52 -16 31 -52 31 minecraft:air replace minecraft:short_grass
+  No blocks were filled
+> execute in fgen:nofeat run fill -16 -52 -16 31 -41 31 minecraft:stone replace minecraft:air
+  Successfully filled 27648 block(s)
+> execute in fgen:feattorch run fill -16 -59 -16 31 -59 31 minecraft:air replace minecraft:torch
+  Successfully filled 2129 block(s)
+> execute in fgen:feattorch run fill -16 -59 -16 31 -50 31 minecraft:air replace minecraft:oak_log
+  Successfully filled 6 block(s)
+> execute in fgen:void run fill -16 -64 -16 31 -50 31 minecraft:stone replace minecraft:air
+  Too many blocks in the specified area (maximum 32768, but specified 34560)
+> execute in fgen:voidnofeat run fill -24 -64 -24 39 -55 39 minecraft:air replace minecraft:stone
+  Too many blocks in the specified area (maximum 32768, but specified 40960)
+> execute in fgen:voidnofeat run fill -24 -64 -24 39 -55 39 minecraft:air replace minecraft:cobblestone
+  Too many blocks in the specified area (maximum 32768, but specified 40960)
+> execute in fgen:voidbiome run fill -24 -64 -24 39 -55 39 minecraft:air replace minecraft:stone
+  Too many blocks in the specified area (maximum 32768, but specified 40960)
+> execute in fgen:voidbiome run fill -24 -64 -24 39 -55 39 minecraft:air replace minecraft:cobblestone
+  Too many blocks in the specified area (maximum 32768, but specified 40960)
+> execute in fgen:feattorch run fill -16 -59 -16 31 -59 31 minecraft:air replace minecraft:air
+  No blocks were filled
+> execute in fgen:feattorch run fill -16 -59 -16 31 -59 31 minecraft:air replace #minecraft:flowers
+  No blocks were filled
+> execute in fgen:feattorch run fill -16 -59 -16 31 -59 31 minecraft:air replace minecraft:short_grass
+  Successfully filled 162 block(s)
+> execute in fgen:feattorch run fill -16 -59 -16 31 -59 31 minecraft:air replace minecraft:tall_grass
+  No blocks were filled
+> execute in fgen:feattorch run fill -16 -59 -16 31 -59 31 minecraft:air replace minecraft:bush
+  Successfully filled 12 block(s)
+> execute in fgen:feattorch run fill -16 -60 -16 31 -60 31 minecraft:air replace minecraft:grass_block
+  Successfully filled 2303 block(s)
+> execute in fgen:feattorch run fill -16 -58 -16 31 -58 31 minecraft:air replace minecraft:tall_grass
+  No blocks were filled
+> execute in fgen:feat run fill -16 -53 -16 31 -53 31 minecraft:air replace minecraft:grass_block
+  Successfully filled 2303 block(s)
+> execute in fgen:torch run fill 112 -59 144 191 -59 223 minecraft:torch replace minecraft:air
+  No blocks were filled
+> execute in fgen:torch run fill 112 -60 144 191 -60 223 minecraft:grass_block replace minecraft:air
+  No blocks were filled
+> execute in fgen:torch run fill 112 -60 144 191 -60 223 minecraft:dirt_path replace minecraft:dirt_path
+  No blocks were filled
+> execute in fgen:torch run fill 112 -60 144 191 -60 223 minecraft:air replace minecraft:dirt_path
+  Successfully filled 581 block(s)
+> execute in fgen:torch run fill 112 -59 144 191 -59 223 minecraft:air replace minecraft:dirt_path
+  No blocks were filled
+> execute in fgen:torch run fill 112 -59 144 191 -59 223 minecraft:air replace minecraft:torch
+  Successfully filled 5220 block(s)
+> execute in fgen:glass run fill 112 -59 144 191 -59 223 minecraft:air replace minecraft:glass
+  Successfully filled 5506 block(s)
+> execute in fgen:glass run fill 112 -59 144 191 -59 223 minecraft:air replace minecraft:dirt_path
+  Successfully filled 590 block(s)
+> execute in fgen:glass run fill 112 -58 144 191 -58 223 minecraft:air replace minecraft:dirt_path
+  No blocks were filled
+> execute in fgen:void run fill -16 -64 -16 31 -51 31 minecraft:stone replace minecraft:air
+  Successfully filled 32256 block(s)
+> execute in fgen:voidnofeat run fill -24 -64 -24 39 -57 39 minecraft:air replace #minecraft:base_stone_overworld
+  No blocks were filled
+> execute in fgen:voidnofeat run fill -24 -64 -24 39 -57 39 minecraft:air replace minecraft:cobblestone
+  No blocks were filled
+> execute in fgen:voidbiome run fill -24 -64 -24 39 -57 39 minecraft:air replace minecraft:stone
+  Successfully filled 1088 block(s)
+> execute in fgen:voidbiome run fill -24 -64 -24 39 -57 39 minecraft:air replace minecraft:cobblestone
+  Successfully filled 1 block(s)
+# Counts of a script that read the region files of run A after save-all flush and stop.
+# The script counts the blocks of each chunk at the status minecraft:full. The forced area is chunks -6 to 5 on x and z. Columns: dimension, full chunks, block counts.
+geo 256 {'minecraft:dead_bush': 507, 'minecraft:amethyst_block': 5862, 'minecraft:cactus': 119, 'minecraft:lava': 1490, 'minecraft:coal_ore': 29}
+geolakes 256 {'minecraft:dead_bush': 507, 'minecraft:amethyst_block': 5862, 'minecraft:cactus': 119, 'minecraft:lava': 1490, 'minecraft:coal_ore': 26}
+lakes 256 {'minecraft:lava': 1491}
+noisedesert 256 {'minecraft:coal_ore': 14790, 'minecraft:dead_bush': 285, 'minecraft:amethyst_block': 6094, 'minecraft:lava': 5747, 'minecraft:cactus': 58, 'minecraft:bone_block': 257}

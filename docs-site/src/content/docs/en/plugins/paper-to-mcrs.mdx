@@ -10,18 +10,19 @@ tracking: [82, 154, 162, 163, 266, 281, 283, 285, 296, 321, 537, 546, 912, 916, 
 sources:
   - src/main.rs
   - crates/vanilla/server/mcrs_minecraft_server/src/lib.rs
-  - crates/engine/world/mcrs_minecraft_engine_world/src/world/sub_app.rs
-  - crates/engine/core/mcrs_minecraft_engine_server/src/shutdown.rs
-  - crates/engine/core/mcrs_minecraft_engine_server/src/server_thread.rs
-  - crates/engine/core/mcrs_minecraft_engine_server/src/server_network_plugin.rs
-  - crates/engine/core/mcrs_minecraft_engine_server/src/runner.rs
+  - crates/engine/world/mcrs_minecraft_engine_dimension/src/sub_app.rs
+  - crates/engine/host/mcrs_minecraft_engine_login/src/shutdown.rs
+  - crates/engine/host/mcrs_minecraft_engine_server/src/server_thread.rs
+  - crates/engine/host/mcrs_minecraft_engine_server/src/server_network_plugin.rs
+  - crates/engine/host/mcrs_minecraft_engine_server/src/runner.rs
   - crates/engine/core/mcrs_minecraft_engine_shared/src/persisted_registry.rs
   - crates/vanilla/server/mcrs_minecraft_server/tests/it/world/persistence.rs
-  - crates/engine/core/mcrs_minecraft_command_engine/src/command_event.rs
-  - crates/engine/core/mcrs_minecraft_engine_shared/src/bus.rs
+  - crates/engine/command/mcrs_minecraft_command_engine/src/command_event.rs
+  - crates/engine/core/mcrs_minecraft_engine_shared/src/inbound.rs
+  - crates/engine/core/mcrs_minecraft_engine_bus/src/outbound.rs
   - crates/engine/core/mcrs_minecraft_engine_shared/src/ability.rs
   - crates/data/entity/mcrs_minecraft_game_mode/src/player_game_mode.rs
-  - crates/engine/core/mcrs_minecraft_command_engine/src/app_commands.rs
+  - crates/engine/command/mcrs_minecraft_command_effects/src/app_commands.rs
   - crates/rules/command/mcrs_minecraft_command/src/permission.rs
   - crates/rules/command/mcrs_minecraft_command/src/command_level.rs
   - crates/engine/core/mcrs_minecraft_chat_server/src/chat_plugin.rs
@@ -45,7 +46,7 @@ sources:
   - pr:1078
   - pr:1082
   - pr:1084
-  - crates/engine/player/mcrs_minecraft_engine_item/src/request_check.rs
+  - crates/engine/item/mcrs_minecraft_engine_item_commit/src/commit.rs
   - crates/engine/player/mcrs_minecraft_engine_inventory_menu/src/menu_commands_ext.rs
   - crates/app/mcrs_minecraft_server_settings/src/server_settings.rs
   - issue:279
@@ -75,7 +76,7 @@ sources:
   - issue:82
   - issue:537
   - issue:266
-  - crates/engine/core/mcrs_minecraft_engine_host/src/sub_app_builder.rs
+  - crates/engine/host/mcrs_minecraft_engine_cells/src/sub_app_builder.rs
   - crates/engine/world/mcrs_minecraft_engine_world/src/server_loop.rs
 verified:
   snapshot: 26.4-snapshot-7
@@ -97,7 +98,7 @@ No row is a drop-in replacement, because mcrs has no Bukkit-like API, as [This i
 | JVM | mcrs | State | Notes |
 |---|---|---|---|
 | `JavaPlugin`, `onEnable` | `impl Plugin for X` with `fn build(&self, app: &mut App)` | <Status issue={279} /> | As in Minestom, you write your own `main`, see [src/main.rs](https://github.com/PfauLabs/mcrs/blob/main/src/main.rs). There is no `plugin.yml` and no separate jar |
-| `onDisable` | No hook. Shutdown goes through a `ShutdownRequest` message | <Status state="partial" doc="crates/engine/core/mcrs_minecraft_engine_server/src/shutdown.rs" /> | The embedder writes the request, or calls `request_shutdown` on a `ServerThread`. The plugin installs no signal handler |
+| `onDisable` | No hook. Shutdown goes through a `ShutdownRequest` message | <Status state="partial" doc="crates/engine/host/mcrs_minecraft_engine_login/src/shutdown.rs" /> | The embedder writes the request, or calls `request_shutdown` on a `ServerThread`. The plugin installs no signal handler |
 | `depend:` and `softdepend:` | A plugin group: a member that needs another fails in `build` and names the missing one | <Status issue={279} /> | See `MinecraftServerPlugins` in [lib.rs](https://github.com/PfauLabs/mcrs/blob/main/crates/vanilla/server/mcrs_minecraft_server/src/lib.rs) |
 | Disabling a bundled feature | `server.disable::<SomePlugin>()` on the plugin group | <Status issue={282} /> | Used in [`main.rs`](https://github.com/PfauLabs/mcrs/blob/main/src/main.rs) to switch the mob brain off |
 | `/reload`, PlugMan | None. Code is not reloaded | <Status issue={316} /> | Only data pack reload is planned |
@@ -127,7 +128,7 @@ No row is a drop-in replacement, because mcrs has no Bukkit-like API, as [This i
 
 | JVM | mcrs | State | Notes |
 |---|---|---|---|
-| `runTaskTimer` | A system in `FixedUpdate`, 20 ticks per second by default (`DEFAULT_TPS`) | <Status state="works" doc="crates/engine/core/mcrs_minecraft_engine_server/src/runner.rs" /> | Keep state in a resource or `Local<T>`. Bevy does the scheduling, and mcrs has no scheduler of its own |
+| `runTaskTimer` | A system in `FixedUpdate`, 20 ticks per second by default (`DEFAULT_TPS`) | <Status state="works" doc="crates/engine/host/mcrs_minecraft_engine_server/src/runner.rs" /> | Keep state in a resource or `Local<T>`. Bevy does the scheduling, and mcrs has no scheduler of its own |
 | `runTaskLater` | A tick counter or `GameTime` in a dimension; `Res<Time<Fixed>>` in the host app | <Status state="works" /> | You write it by hand, there are no helpers |
 | `runTask` to return to the main thread | Not needed. There is no main thread in the Bukkit sense | <Status issue={357} /> | See [From objects to data](/docs/en/plugins/mental-model/) |
 | `runTaskAsynchronously` | Bevy task pools exist, but there is no documented pattern for plugins | <Status state="partial" /> | There is no issue. Parallelism comes from the scheduler |
@@ -137,7 +138,7 @@ No row is a drop-in replacement, because mcrs has no Bukkit-like API, as [This i
 | JVM | mcrs | State | Notes |
 |---|---|---|---|
 | `Player`, `Entity` as objects | An `Entity` id plus components `Player`, `GameProfile`, `PlayerGameMode`, `Transform` and `Vitals`; mobs are entities too | <Status pr={1082} state="works" /> | `Entity` is local to one world, `PlayerSession` survives dimension travel, the profile UUID survives reconnects, and packets use a separate network id (<Status issue={158} />) |
-| `player.sendMessage(Component)` | An `OutboundPlayerPacket` message, built with `mcrs_minecraft_engine_shared::to` and the `system_chat` helper | <Status state="partial" /> | This is low level, and there is no `player.send()` |
+| `player.sendMessage(Component)` | An `OutboundPlayerPacket` message, built with `mcrs_minecraft_engine_bus::to` and the `system_chat` helper | <Status state="partial" /> | This is low level, and there is no `player.send()` |
 | `Bukkit.getOnlinePlayers()` | `Query<&GameProfile, With<Player>>` inside a dimension | <Status state="partial" /> | Players live in dimension worlds, and there is no global collection (<Status issue={154} />) |
 | `world.getBlockAt(..).setType(..)` | The `BlockSetRequest` message and the `WorldView` volume API | <Status state="partial" /> | Works inside one dimension. One API for world access is <Status issue={486} /> |
 | `World` and `createWorld` for mini games | Dimension worlds are fixed at start | <Status issue={546} /> | Creating and removing a world at run time is planned |

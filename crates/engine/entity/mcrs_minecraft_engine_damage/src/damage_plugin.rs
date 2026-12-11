@@ -5,8 +5,8 @@ use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::common_conditions::resource_exists_and_changed;
 use bevy_ecs::system::IntoSystem;
 use mcrs_minecraft_damage::DamageTypeRules;
-use mcrs_minecraft_engine_entity_motion::MotionPass;
-use mcrs_minecraft_engine_world::tick::{GameTickSystems, TickSet};
+use mcrs_minecraft_engine_entity_motion_state::MotionPass;
+use mcrs_minecraft_engine_tick::{GameTickSystems, TickSet};
 use mcrs_minecraft_registries::CurrentRegistries;
 
 use crate::DamageSet;

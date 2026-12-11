@@ -3,48 +3,67 @@ use std::sync::LazyLock;
 use bevy_app::App;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
-use mcrs_minecraft_engine_item::GateQuery;
+use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_item::ItemCommandsExt;
 use mcrs_minecraft_engine_item::ItemPlugin;
-use mcrs_minecraft_engine_item::SlotPolicy;
-use mcrs_minecraft_engine_item::SlotRef;
-use mcrs_minecraft_engine_item::Slots;
-use mcrs_minecraft_engine_world::entity::player::Player;
-use mcrs_minecraft_game_registries::registry_load::test_registries;
+use mcrs_minecraft_engine_slot_gate::GateQuery;
+use mcrs_minecraft_engine_slot_gate::SlotPolicy;
+use mcrs_minecraft_engine_slots::SlotRef;
+use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_inventory_transaction::Filter;
-use mcrs_minecraft_item_component::Builtin;
-use mcrs_minecraft_item_component::Count;
-use mcrs_minecraft_item_component::Equippable;
-use mcrs_minecraft_item_component::EquippableSlot;
-use mcrs_minecraft_item_component::Kind;
-use mcrs_minecraft_item_component::MaxStackSize;
+use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::ItemStack;
+use mcrs_minecraft_item_stack::Kind;
+use mcrs_minecraft_item_stack_fixtures::report_names;
+use mcrs_minecraft_item_table::DefinitionFile;
 use mcrs_minecraft_item_table::ItemTable;
+use mcrs_minecraft_item_table::bake;
 use mcrs_minecraft_player_holders::PlayerHolders;
 use mcrs_minecraft_player_holders::PlayerHoldersPlugin;
 use mcrs_minecraft_registries::CurrentRegistries;
+use mcrs_minecraft_registry_fixtures::test_registries;
 
 const STONE: Kind = Kind(1);
+const BOOTS: Kind = Kind(2);
 const FEET: u16 = 36;
 const HEAD: u16 = 39;
 
-static TABLE: LazyLock<ItemTable> =
-    LazyLock::new(|| ItemTable::leak(vec![vec![Builtin::MaxStackSize(MaxStackSize(64))]; 2]));
+static TABLE: LazyLock<ItemTable> = LazyLock::new(|| {
+    let sources: Vec<String> = (0u16..3)
+        .map(|id| {
+            let worn = if id == BOOTS.0 {
+                r#", "minecraft:equippable": {"slot": "feet"}"#
+            } else {
+                ""
+            };
+            format!(
+                r#"{{"minecraft:item": {{"description": {{"identifier": "minecraft:item_{id}", "protocol_id": {id}}}, "components": {{"minecraft:max_stack_size": 64{worn}}}}}}}"#
+            )
+        })
+        .collect();
+    let names = report_names().expect("the report names load");
+    bake(
+        sources.iter().map(|source| DefinitionFile {
+            name: "test",
+            bytes: source.as_bytes(),
+        }),
+        names,
+    )
+    .expect("the test items bake")
+    .table
+});
 
 struct PlaceRow {
     name: &'static str,
     holder: Entity,
     index: u16,
-    wear: Option<EquippableSlot>,
+    kind: Kind,
     expected: Filter,
 }
 
 fn place_answer(world: &mut World, row: &PlaceRow, player: Entity) -> Filter {
     let holder = row.holder;
-    let mut stack = ItemStack::new(STONE, Count::new(1).expect("a count above 0"));
-    if let Some(slot) = row.wear {
-        stack = stack.set(Equippable::new(slot), &*TABLE);
-    }
+    let stack = ItemStack::new(row.kind, Count::new(1).expect("a count above 0"));
     let stack = world.commands().spawn_stack(stack).id();
     world.flush();
     let place = world
@@ -94,28 +113,28 @@ fn inv_slt_001_002_003_a_new_player_holds_four_holders_and_the_slot_policy_gates
             name: "stone into the craft result",
             holder: holders.craft_result,
             index: 0,
-            wear: None,
+            kind: STONE,
             expected: Filter::Refuses,
         },
         PlaceRow {
             name: "stone into the head slot",
             holder: player,
             index: HEAD,
-            wear: None,
+            kind: STONE,
             expected: Filter::Refuses,
         },
         PlaceRow {
             name: "a feet stack into the head slot",
             holder: player,
             index: HEAD,
-            wear: Some(EquippableSlot::Feet),
+            kind: BOOTS,
             expected: Filter::Refuses,
         },
         PlaceRow {
             name: "a feet stack into the feet slot",
             holder: player,
             index: FEET,
-            wear: Some(EquippableSlot::Feet),
+            kind: BOOTS,
             expected: Filter::Permits,
         },
     ];

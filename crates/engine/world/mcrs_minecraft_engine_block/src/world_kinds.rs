@@ -1,11 +1,11 @@
 use mcrs_minecraft_block::definition::schema::PropertyValue;
 use mcrs_minecraft_block::definition::{BlockDefinitions, BlockEntry, BlockStateFlags};
+use mcrs_minecraft_block_behaviour::BlockFacts;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_resource_id::Id;
-use mcrs_minecraft_simulation::BlockFacts;
-use mcrs_minecraft_volume::Kinds;
+use mcrs_minecraft_scheduled_tick::Kinds;
 use mcrs_voxel::BlockStateId;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -189,7 +189,7 @@ impl BlockFacts<WorldKinds> for WorldFacts<'_> {
 
 #[cfg(test)]
 mod tests {
-    use mcrs_minecraft_game_registries::test_corpus::test_corpus;
+    use mcrs_minecraft_registry_fixtures::test_corpus;
 
     use super::*;
 

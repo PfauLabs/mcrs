@@ -1,0 +1,23 @@
+{
+ "values": [],
+ "errors": [],
+ "decodes": [
+  {
+   "kind": "minimum_attack_charge",
+   "wire": "80000000"
+  },
+  {
+   "kind": "minimum_attack_charge",
+   "wire": "3fc00000"
+  },
+  {
+   "kind": "minimum_attack_charge",
+   "wire": "7fc00000"
+  },
+  {
+   "kind": "potion_duration_scale",
+   "wire": "bf800000"
+  }
+ ],
+ "decode_errors": []
+}

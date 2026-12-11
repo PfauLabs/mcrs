@@ -1,0 +1,72 @@
+[package]
+name = "mcrs_minecraft_engine_server"
+description = "The server assembly of the engine without vanilla behaviour: the core, the dimension worlds, the network plugin and the server loop"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mcrs_minecraft_region_file.workspace = true
+mcrs_minecraft_nbt.workspace = true
+mcrs_engine_link.workspace = true
+mcrs_minecraft_save.workspace = true
+mcrs_minecraft_core.workspace = true
+mcrs_minecraft_engine_registries.workspace = true
+mcrs_minecraft_resource.workspace = true
+mcrs_minecraft_assets.workspace = true
+mcrs_minecraft_client_jar = { workspace = true, optional = true }
+mcrs_minecraft_engine_bridge.workspace = true
+mcrs_minecraft_engine_edge.workspace = true
+mcrs_minecraft_engine_login.workspace = true
+mcrs_minecraft_engine_host.workspace = true
+mcrs_minecraft_engine_cells.workspace = true
+mcrs_minecraft_region_disk.workspace = true
+mcrs_minecraft_engine_player_state.workspace = true
+mcrs_minecraft_engine_columns.workspace = true
+mcrs_minecraft_engine_shared.workspace = true
+mcrs_minecraft_engine_dimensions.workspace = true
+mcrs_minecraft_game_mode.workspace = true
+mcrs_minecraft_network = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_protocol.workspace = true
+mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_registry_load = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_world_preset.workspace = true
+bevy_app.workspace = true
+bevy_asset.workspace = true
+bevy_ecs.workspace = true
+bevy_math.workspace = true
+thiserror.workspace = true
+tokio = { version = "1.48.0", default-features = false, features = ["sync"] }
+tracing.workspace = true
+mcrs_minecraft_dimension_key.workspace = true
+mcrs_minecraft_engine_tick.workspace = true
+mcrs_minecraft_engine_dimension.workspace = true
+mcrs_minecraft_engine_column_lifecycle.workspace = true
+mcrs_minecraft_engine_world.workspace = true
+mcrs_minecraft_engine_player.workspace = true
+mcrs_minecraft_engine_player_flow.workspace = true
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+bevy_ecs = { workspace = true, features = ["multi_threaded"] }
+bevy_asset = { workspace = true, features = ["multi_threaded"] }
+
+[dev-dependencies]
+mcrs_minecraft_registry_fixtures.workspace = true
+mcrs_minecraft_core = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_protocol_clientbound.workspace = true
+mcrs_minecraft_protocol_serverbound.workspace = true
+mcrs_minecraft_client_jar = { workspace = true, features = ["test-support"] }
+tokio.workspace = true
+bevy_tasks.workspace = true
+mcrs_minecraft_nbt_serde.workspace = true
+
+[features]
+default = ["client-jar"]
+client-jar = ["dep:mcrs_minecraft_client_jar"]
+world-access = ["mcrs_minecraft_engine_cells/world-access", "mcrs_minecraft_engine_edge/world-access"]
+telemetry-tracy = ["bevy_ecs/trace", "mcrs_minecraft_network/telemetry-tracy", "mcrs_minecraft_engine_world/telemetry-tracy", "mcrs_minecraft_engine_player/telemetry-tracy", "mcrs_minecraft_engine_bridge/telemetry-tracy"]

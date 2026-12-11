@@ -48,7 +48,7 @@ fn a_warm_parse_run_and_suggestion_pass_allocate_nothing() {
     let fork = b.literal(NodeId::ROOT, "f", OPEN).unwrap();
     b.redirect(fork, NodeId::ROOT, Some((1, ForkMode::Fork)))
         .unwrap();
-    let graph = b.freeze().unwrap();
+    let graph = b.freeze(&[]).unwrap();
 
     let inputs = [
         "c 12 t",

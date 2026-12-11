@@ -1,9 +1,11 @@
-use crate::{BlockPos, SectionPos};
+use crate::BlockPos;
 
 #[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
 pub struct LocalPos(u16);
 
 impl LocalPos {
+    pub const COUNT: usize = 4096;
+
     pub const fn new(x: u8, y: u8, z: u8) -> Self {
         Self((x as u16 & 15) | ((z as u16 & 15) << 4) | ((y as u16 & 15) << 8))
     }
@@ -29,7 +31,7 @@ impl LocalPos {
     }
 
     pub fn all() -> impl Iterator<Item = LocalPos> {
-        (0..SectionPos::VOLUME).map(LocalPos::from_index)
+        (0..Self::COUNT).map(LocalPos::from_index)
     }
 }
 

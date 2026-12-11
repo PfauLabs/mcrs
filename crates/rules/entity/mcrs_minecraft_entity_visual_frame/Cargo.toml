@@ -1,0 +1,24 @@
+[package]
+name = "mcrs_minecraft_entity_visual_frame"
+description = "The values of one frame of an entity and the state that only a drawing host holds: light, bed, tick velocity and name tag"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+bevy_ecs = { workspace = true, optional = true }
+glam = { workspace = true, features = ["std"] }
+mcrs_minecraft_core.workspace = true
+mcrs_minecraft_entity_visual.workspace = true
+mcrs_minecraft_numeric.workspace = true
+mcrs_minecraft_pose.workspace = true
+mcrs_minecraft_trig.workspace = true
+
+[features]
+default = []
+bevy = ["dep:bevy_ecs", "mcrs_minecraft_entity_visual/bevy"]

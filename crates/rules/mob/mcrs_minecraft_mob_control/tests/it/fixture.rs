@@ -10,8 +10,8 @@ use mcrs_minecraft_mob_control::LookDefaults;
 use mcrs_minecraft_mob_control::PathResult;
 use mcrs_minecraft_mob_control::Rotations;
 use mcrs_minecraft_mob_view::Ticket;
-use mcrs_minecraft_pathfind::Node;
-use mcrs_minecraft_pathfind::Path;
+use mcrs_minecraft_path::Node;
+use mcrs_minecraft_path::Path;
 use mcrs_voxel::BlockPos;
 
 pub(super) const PIG_LOOK: LookDefaults = LookDefaults {

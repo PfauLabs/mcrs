@@ -1,23 +1,25 @@
 use glam::DVec3;
+use mcrs_minecraft_block_key::block_keys::Block;
+use mcrs_minecraft_client_column::Column;
+use mcrs_minecraft_client_column_cache::{ColumnChange, ColumnStore};
 use mcrs_minecraft_client_entity::NetworkEntities;
-use mcrs_minecraft_client_world::column::Column;
-use mcrs_minecraft_client_world::column_change::ColumnChange;
-use mcrs_minecraft_client_world::column_store::ColumnStore;
-use mcrs_minecraft_client_world::extent::Extent;
+use mcrs_minecraft_client_session::ClientPhysicsTables;
+use mcrs_minecraft_collision_query::Tables;
+use mcrs_minecraft_collision_table::collision_table;
 use mcrs_minecraft_core::Look;
-use mcrs_minecraft_engine_entity_motion::MotionState;
+use mcrs_minecraft_engine_entity_motion_state::MotionState;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::Age;
-use mcrs_minecraft_game_registries::registry_load::test_registries;
-use mcrs_minecraft_game_registries::test_corpus::test_corpus;
-use mcrs_minecraft_item::ProtoStack;
+use mcrs_minecraft_item_stack_wire::WireStack;
 use mcrs_minecraft_protocol::{Decode, VarInt};
-use mcrs_minecraft_protocol_game::LpVec3;
-use mcrs_minecraft_protocol_game::clientbound::{
+use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundEntityPositionSync, ClientboundSetEntityData, PositionPath,
 };
-use mcrs_minecraft_protocol_game::entity::{MetaDataValue, Metadata, MetadataEntry};
-use mcrs_minecraft_registries::{CurrentRegistries, Wire};
+use mcrs_minecraft_protocol_field::LpVec3;
+use mcrs_minecraft_protocol_field::entity::{MetaDataValue, Metadata, MetadataEntry};
+use mcrs_minecraft_registries::CurrentRegistries;
+use mcrs_minecraft_registry_fixtures::{test_corpus, test_registries};
+use mcrs_minecraft_volume::ColumnLayout;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos};
 
 use crate::{Client, add_entity};
@@ -39,23 +41,28 @@ fn state(name: &str) -> BlockStateId {
 
 fn client_over_a_floor() -> Client {
     let mut store = ColumnStore::default();
-    store.enter(Extent {
+    store.enter(ColumnLayout {
         min_section_y: -4,
         sections: 8,
     });
     store.insert(ColumnPos::new(0, 0), Column::unlit(-4, vec![None; 8]));
     store.set_block(FLOOR, state("minecraft:stone"));
+    let blocks = test_corpus().0.clone();
+    let registries = CurrentRegistries::new(test_registries().clone());
+    let tags = registries
+        .tags::<Block>()
+        .expect("the test registries declare block tags");
+    let tables = ClientPhysicsTables::new(Tables::new(collision_table(&blocks, &tags)));
     let mut client = Client::new();
     client.app.insert_resource(store);
-    client.app.insert_resource(test_corpus().0.clone());
-    client
-        .app
-        .insert_resource(CurrentRegistries::new(test_registries().clone()));
+    client.app.insert_resource(blocks);
+    client.app.insert_resource(registries);
+    client.app.insert_resource(tables);
     client
 }
 
-fn stack(count: u8) -> ProtoStack<Wire> {
-    ProtoStack::decode(&mut &[count, 1, 0, 0][..]).expect("the stack decodes")
+fn stack(count: u8) -> WireStack {
+    WireStack::decode(&mut &[count, 1, 0, 0][..]).expect("the stack decodes")
 }
 
 fn set_type_entry(client: &mut Client, id: i32, value: MetaDataValue<'static>) {

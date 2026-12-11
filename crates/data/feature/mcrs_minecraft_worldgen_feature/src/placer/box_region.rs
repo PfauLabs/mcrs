@@ -4,9 +4,10 @@
 )]
 
 use mcrs_minecraft_chunk::VoxelId;
+use mcrs_minecraft_scheduled_tick::{PendingTick, ScheduleTicks};
 use mcrs_minecraft_volume::{
     Access, BiomeVolume, BlockEntityVolume, BlockEntityVolumeMut, BoxVolume, Denied, HeightVolume,
-    PendingTick, ScheduleTicks, Unavailable, Volume, VoxelStore, VoxelStoreMut,
+    Unavailable, Volume, VoxelStore, VoxelStoreMut,
 };
 use mcrs_voxel::{BlockPos, BlockStateId, BoundingBox, SectionPos};
 

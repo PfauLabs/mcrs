@@ -1,7 +1,11 @@
-use mcrs_minecraft_item_component::Damage;
-use mcrs_minecraft_item_component::FireworkExplosion;
-use mcrs_minecraft_item_component::FireworkShape;
+use mcrs_minecraft_item_component_key::component_type::ComponentType;
+use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_icon::{Durability, StackOverlay};
+use mcrs_minecraft_item_shape::NoNames;
+use mcrs_minecraft_item_stack::Damage;
+use mcrs_minecraft_item_stack::ItemStack;
+use mcrs_minecraft_item_stack::PatchEntry;
+use mcrs_minecraft_item_stack::UndecodedWireValue;
 
 use crate::corpus::TABLE;
 use crate::corpus::{icon, stack, view};
@@ -14,7 +18,9 @@ fn item_stacks_resolve_against_the_corpus() {
 }
 
 fn an_overlay_carries_the_count_and_the_durability() {
-    let pick = stack("diamond_pickaxe", 1).set(Damage(100), &*TABLE);
+    let pick = stack("diamond_pickaxe", 1)
+        .set_typed(Damage(100), &NoNames, &*TABLE)
+        .expect("a value in range");
     assert_eq!(
         StackOverlay::of(view(&pick)),
         StackOverlay {
@@ -35,16 +41,17 @@ fn an_overlay_carries_the_count_and_the_durability() {
 }
 
 fn a_firework_star_tints_only_its_overlay() {
-    let star = stack("firework_star", 1).set(
-        FireworkExplosion {
-            shape: FireworkShape::SmallBall,
-            colors: vec![0x112233, 0x445566, 0x778899],
-            fade_colors: Vec::new(),
-            has_trail: false,
-            has_twinkle: false,
-        },
-        &*TABLE,
-    );
+    let mut explosion = vec![0, 3];
+    for color in [0x112233_i32, 0x445566, 0x778899] {
+        explosion.extend(color.to_be_bytes());
+    }
+    explosion.extend([0, 0, 0]);
+    let mut template = stack("firework_star", 1).into_template();
+    template.put_entry(PatchEntry::Value(UndecodedWireValue::new(
+        ComponentType(DataComponentType::FireworkExplosion.id().number()),
+        explosion,
+    )));
+    let star = ItemStack::normalize(template, &*TABLE);
     let tints: Vec<[u32; 4]> = icon(&star).layers().map(|layer| layer.tints).collect();
     assert_eq!(
         tints,

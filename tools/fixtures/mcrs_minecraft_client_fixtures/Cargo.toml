@@ -1,0 +1,19 @@
+[package]
+name = "mcrs_minecraft_client_fixtures"
+description = "A scripted game server on a TCP socket that the client tests join and read packets from"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[lib]
+test = false
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow.workspace = true
+bytes.workspace = true
+mcrs_minecraft_protocol.workspace = true
+mcrs_minecraft_protocol_serverbound.workspace = true

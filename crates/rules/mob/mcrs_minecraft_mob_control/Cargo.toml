@@ -16,7 +16,7 @@ mcrs_voxel.workspace = true
 glam = { workspace = true, features = ["std"] }
 mcrs_minecraft_mob_view.workspace = true
 mcrs_minecraft_trig.workspace = true
-mcrs_minecraft_pathfind.workspace = true
+mcrs_minecraft_path.workspace = true
 mcrs_minecraft_collision_shape.workspace = true
 
 [dev-dependencies]

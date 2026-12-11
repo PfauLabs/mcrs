@@ -1,7 +1,7 @@
 use bevy_app::App;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
+use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_player::PlayerAttributesPlugin;
-use mcrs_minecraft_engine_world::entity::player::Player;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
 
 #[test]

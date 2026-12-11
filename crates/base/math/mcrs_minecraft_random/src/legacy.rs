@@ -38,6 +38,16 @@ impl LegacyRandom {
             ^ world_seed
     }
 
+    pub fn beta_chunk_seed(world_seed: i64, chunk_x: i32, chunk_z: i32) -> i64 {
+        let mut rng = LegacyRandom::new(world_seed as u64);
+        let x_multiplier = rng.next_java_long() / 2 * 2 + 1;
+        let z_multiplier = rng.next_java_long() / 2 * 2 + 1;
+        i64::from(chunk_x)
+            .wrapping_mul(x_multiplier)
+            .wrapping_add(i64::from(chunk_z).wrapping_mul(z_multiplier))
+            ^ world_seed
+    }
+
     pub fn large_feature(world_seed: i64, chunk_x: i32, chunk_z: i32) -> Self {
         LegacyRandom::new(Self::large_feature_seed(world_seed, chunk_x, chunk_z) as u64)
     }

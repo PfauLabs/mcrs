@@ -87,6 +87,10 @@ Names in this RFD drop the prefix `mcrs_minecraft_`.
 - `pathfind` is a finished library with a specification, `docs/spec/pathfinding.md`. No crate
   uses it. Mobs move through `mcrs_engine_brain` and `mob_control` without a path search. It is
   not dead code; it is not wired yet.
+  Since the follower of `mob_control` reads a `Path`, the crate `mob_control` is a user of the
+  types `Node` and `Path`, and it needs no search and no classification. The files `node.rs` and
+  `path.rs` move to the crate `path`. The crate `path` is the witness of that cut: the tree of
+  `mob_control` holds `path` and not `pathfind`.
 - `bedrock_protocol` and `bedrock_protocol_game` have four specifications, `docs/spec/bedrock-*.md`.
   No crate uses them, and no crate uses `text_bedrock`. The maintainer plans no user for them
   now. `cargo tree -i <crate> -e normal,dev,build` lists only the crate itself for each of the
@@ -273,10 +277,11 @@ that it refuses.
 |---|---|---|
 | Proxy | layers 1 to 3 | Bevy, `registries`, each crate of layer 4 and higher |
 | Bot | the client without rendering | `wgpu`, `bevy_render`, `bevy_window`, `winit` |
-| Minigame server | the engine with its own rules and the vanilla plugins that it names | each crate `vanilla_*` that it does not name, the worldgen crates |
+| Minigame server | the engine with its own rules, the flat generator, and the vanilla plugins that it names | each crate `vanilla_*` that it does not name; the noise generator, the features and the structures of world generation |
 | Online world map | world data and meshing | `network`, `tokio`, each crate of layer 5 and higher |
 | Model and structure viewer | layers 1, 2, 4 and 7 | `network`, `tokio`, each crate of layer 5 and 6 |
 | Kernel caller | one kernel as a library call | Bevy, `tokio` |
+| Anti-cheat | a server whose plugin reads the packets of a client, checks them, and writes the input messages itself | the stock decode crate of each packet that the plugin checks |
 
 The profile "Kernel caller" is not in the list of users of `AGENTS.md`. It comes from the rule
 that a rules crate is usable without the engine (determination 2).
@@ -341,8 +346,12 @@ A leaf crate is one of three kinds. Each kind has one rule.
      refuses no cost, no profile cut exists, and steps 5 and 6 apply.
    - The library has no specification and no intended user. It is speculative code, and it is
      removed.
+   - A library that has a specification, no user and no planned user leaves the workspace; its
+     specification stays.
+     The Bedrock crates and `mcrs_raknet` left the workspace by this case; their code stays on the
+     branch `archive/bedrock`, the base for a later return to Bedrock.
 
-The Bedrock crates are in the second case (determination 6). `pathfind` is in the first case.
+The Bedrock crates are in the fourth case. `pathfind` is in the first case.
 
 For `pathfind`, the intended user is the navigation of the brain.
 
@@ -422,7 +431,7 @@ part must have at most 15 entries; the RFD of the crate shows the exact lists.
 | `menu_geometry` | After the cut of `client_gui`: the container geometry below, the creative geometry above. The witness is the container screen crate of RFD 5. | Step 5; RFD 14 | 1 |
 | `vanilla_command` | The directory `world/` becomes a crate; it has its own plugin and no edge to the parent. Then the administration commands apart from the entity commands, which hold `vanilla_item_entity`, `damage` and `engine_physics`. A shared crate holds the selector and the entity views. | Plugin rule; step 4, profile "Minigame server" | 3 |
 | `inventory_server` | Placement gives about 24. The cut of the packet side from the rules side has no witness: the profile "Second edge" is refused. The rules side uses Bevy, so step 3 and the profile "Kernel caller" give no part. Its one user, `mcrs_minecraft_server`, is not in the baseline, so step 5 gives no witness. The crate gets a new design in its own RFD. | Step 1; step 6 | 0 in this RFD |
-| `worldgen_structure_place` | No cut passes today. Placement does not help. Wait for the cut of `worldgen_generator`, which is also in the baseline (determination 5). Candidate: the template placement apart from the hand-built pieces. | Step 5 | 1, not settled |
+| `worldgen_structure_place` | RFD 48 replaces determination 5 for this crate. The crate is a part of a set that one static registry selects, so the cut needs no witness (determination 26 of RFD 14). Step 4 of RFD 48 moves the template placement and the template families to `worldgen_template_family_place`; the crate keeps the painters of the eight other families and `canvas`. | RFD 48; determination 26 of RFD 14 | 1 |
 
 ### Very large crates
 
@@ -567,3 +576,26 @@ Determinations 1 to 8 record the answers. The state is published. The first text
 `bedrock_wire`, which the baseline holds with 18 entries; this text adds it. Measurement 9 shows
 that the profile "Proxy" gives no cut of a Bedrock crate. Thus the three Bedrock crates and
 `inventory_server` go to step 6. The totals change from 49 to 46 new crates.
+
+2026-12-09, note from RFD 34: the row of `client_world` and item 5 of section "The order" change.
+`gui_debug` and `gui_figure` exist and are witnesses, so the cut of `client_world` does not wait
+for the cut of `client_gui`. `column.rs` uses no Bevy derive now, so the column model passes the
+layer test. `inventory_client` was not in the list of this RFD; RFD 34 gives its cut.
+
+2026-12-09, note from RFD 43: the row "Minigame server" of step 4 changes. The profile builds the
+flat generator, and it refuses the noise generator, the features and the structures. RFD 2 says
+that a developer takes a world generator whole or writes another one, and the flat generator is a
+generator that a lobby takes whole. The old row made each worldgen crate a cost, so no row was
+able to be the witness of a generator plugin. The row of `crates/profiles.json` with the root
+`vanilla_command_set` does not change. RFD 43 adds a row with the root `vanilla_worldgen_flat`.
+
+2026-12-09, note from RFD 37: the table of step 4 gets the row "Anti-cheat". RFD 2 names the
+anti-cheat as a user, and the first text of this RFD gave it no row. An anti-cheat must be the
+one writer of an input message, because a message has no cancel. Thus it refuses the stock
+decode crate of each packet that it checks. The row is the witness of the cut of
+`inventory_server` into the input side and `inventory_server_decode`. The row of
+`inventory_server` in section "Crates with one user" changes: the crate gets its cut in RFD 37.
+The type `Profile` of the profile check gets the variant `anti-cheat` in the same step.
+
+2026-12-11, note from RFD 48: the row of `worldgen_structure_place` changes. Determination 26 of
+RFD 14 replaces determination 5 for this crate, and step 4 of RFD 48 gives the cut.

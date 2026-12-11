@@ -1,0 +1,41 @@
+[package]
+name = "mcrs_minecraft_client_scene_capture"
+description = "The scene capture of a Minecraft client: scene frames on request from a file, and the entities of a scene record"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mcrs_minecraft_client_camera.workspace = true
+mcrs_minecraft_client_capture.workspace = true
+mcrs_minecraft_client_light.workspace = true
+mcrs_minecraft_client_terrain.workspace = true
+mcrs_minecraft_entity_data_key.workspace = true
+mcrs_minecraft_entity_library.workspace = true
+mcrs_minecraft_entity_type_key.workspace = true
+mcrs_minecraft_entity_view.workspace = true
+mcrs_minecraft_entity_visual = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_item = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_item_equipment.workspace = true
+mcrs_minecraft_item_stack.workspace = true
+mcrs_minecraft_pose.workspace = true
+mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_resource.workspace = true
+mcrs_minecraft_resource_id.workspace = true
+mcrs_minecraft_variant_file.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+uuid = { workspace = true, features = ["serde"] }
+bevy = { version = "0.20.1", default-features = false, features = [
+    "std",
+    "bevy_asset",
+    "bevy_render",
+    "bevy_image",
+    "png",
+] }

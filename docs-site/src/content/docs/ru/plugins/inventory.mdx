@@ -13,7 +13,7 @@ import Example from '~/components/Example.astro';
 
 ## Каждый пакет инвентаря становится одним InventoryInput
 
-Пакетная граница инвентаря - это плагин `InventoryServerPlugin`. У него по одному наблюдателю (observer) на каждый из пяти пакетов инвентаря от клиента: клик, закрытие, действие рукой, установка слота в творческом режиме и смена слота хотбара. Каждый наблюдатель пишет одно сообщение `InventoryInput`.[^pr767]
+Стандартное декодирование пакетов инвентаря - это плагин `InventoryDecodePlugin`. У него по одному наблюдателю (observer) на каждый из пяти пакетов инвентаря от клиента: клик, закрытие, действие рукой, установка слота в творческом режиме и смена слота хотбара. Каждый наблюдатель пишет одно сообщение `InventoryInput`.[^pr767]
 
 <Example file="crates/engine/player/mcrs_minecraft_inventory_server/src/inventory_input.rs" from="pub enum InventoryInput" title="InventoryInput" />
 
@@ -25,7 +25,7 @@ import Example from '~/components/Example.astro';
 
 ### Стеки на пакетной границе
 
-Запросы используют `ItemStack` из `mcrs_minecraft_item_stack`. `Count` из `mcrs_minecraft_item_component` хранит количество от 1 до 99; пустой слот - это `None`. `ItemTemplate` хранит предмет, количество и патч, а `ItemStack::normalize(template, prototypes)` убирает записи патча, которые не меняют прототип. Действующие компоненты читайте через `StackWithTable`: он реализует `StackView` над стеком и таблицей предметов. Если компонента нет ни в патче, ни в прототипе, предикат наличия его не найдет.[^pr1186] Крейт компонентов также хранит `Kind`, значения компонентов и id их типов. Старая модель `ProtoStack` пока остается в `mcrs_minecraft_item`; оставшаяся миграция описана в [RFD 8](https://github.com/PfauLabs/mcrs/blob/main/docs/rfd/0008-item-stack-model.md).
+Запросы используют `ItemStack` из `mcrs_minecraft_item_stack`. `Count` из того же крейта хранит количество от 1 до 99; пустой слот - это `None`. `ItemTemplate` хранит предмет, количество и патч, а `ItemStack::normalize(template, prototypes)` убирает записи патча, которые не меняют прототип. Действующие компоненты читайте через `StackWithTable`: он реализует `StackView` над стеком и таблицей предметов. Если компонента нет ни в патче, ни в прототипе, предикат наличия его не найдет.[^pr1186] Этот крейт также хранит `Kind` и патч, который держит значение каждого компонента как байты по id его типа. Первой модели стека в `mcrs_minecraft_item` больше нет; `ItemStack` - единственная модель стека.
 
 `WireStack` и `WireStackWithLength` находят границы байтов стека без реестров; их методы `read` принимают имена и возвращают `Result<Option<ItemTemplate>, WireError>`. Пакет творческого слота использует `WireStackWithLength` и проверяет объявленную длину каждого компонента. Ошибка декодирования закрывает соединение, а отказ при чтении значения, например количество 100, отбрасывает этот запрос творческого режима.[^pr1137] Клики контейнера несут значения `HashedStack`, которым не нужны реестры. Неизвестный id предмета в таком клике доходит до сравнения стеков и вызывает синхронизацию слота вместо отказа при декодировании пакета.[^pr1135]
 
@@ -41,7 +41,7 @@ import Example from '~/components/Example.astro';
 
 `lock_slot` наблюдает `EnterGame`, событие самого примера. Он сохраняет старый доступ в `UnlockedAccess`, а `unlock_slot` возвращает его при `LeaveGame`.
 
-Чтобы решать по каждому стеку, зарегистрируйте функцию через `register_slot_gate` из `ItemAppExt` и положите полученный id в `Gate::Ask(id)`. Тип функции - `fn(&World, &GateQuery) -> Filter`, где `Filter` берется из `mcrs_minecraft_inventory_transaction`. Функция читает мир, но не меняет его, а `GateQuery` называет слот, действующего игрока и стек. Гейт взятия спрашивают, только когда в слоте лежит стек, а неизвестный id запрещает. Так устроен гейт взятия брони в `armour_take.rs`: он не дает взять стек с зачарованием, которое закрепляет броню, если игрок не в творческом режиме.[^pr988]
+Чтобы решать по каждому стеку, зарегистрируйте функцию через `register_slot_gate` из `SlotGateAppExt` и положите полученный id в `Gate::Ask(id)`. Тип функции - `fn(&World, &GateQuery) -> Filter`, где `Filter` берется из `mcrs_minecraft_inventory_transaction`. Функция читает мир, но не меняет его, а `GateQuery` называет слот, действующего игрока и стек. Гейт взятия спрашивают, только когда в слоте лежит стек, а неизвестный id запрещает. Так устроен гейт взятия брони в `armour_take.rs`: он не дает взять стек с зачарованием, которое закрепляет броню, если игрок не в творческом режиме.[^pr988]
 
 Политика охраняет только запросы. `give` и `give_or_drop` из `HolderCommandsExt` запросов не делают, поэтому политику не читают и могут положить стек в заблокированный слот.
 
@@ -51,7 +51,7 @@ import Example from '~/components/Example.astro';
 
 <Example file="examples/inventory_minigame/src/arena_rules_plugin.rs" from="fn veto_frozen(" to={"    }\n}"} title="Отказ на каждый запрос замороженного игрока" />
 
-В `Denial` есть `code`, который выбирает плагин, и `source` плагина. Источник запросов - непрозрачное значение, которое мир выдает каждому плагину, который его попросит, и получить его можно только через `app.allocate_request_source()` из `ItemAppExt`. Когда источников не осталось, вызов возвращает ошибку `RegisterError::SourcesExhausted`. Плагин кладет свой источник в каждый `Denial` и в `RequestId { source, serial }` каждого своего запроса, поэтому тот, кто читает `RequestResult`, отличает его результаты от чужих. Ванильный плагин хранит свой источник в `VanillaInventoryRequests` и выбрасывает предметы из запроса, только когда у запроса этот источник.[^pr988]
+В `Denial` есть `code`, который выбирает плагин, и `source` плагина. Источник запросов - непрозрачное значение, которое мир выдает каждому плагину, который его попросит, и получить его можно только через `app.allocate_request_source()` из `RequestSourceAppExt`. Когда источников не осталось, вызов возвращает ошибку `RegisterError::SourcesExhausted`. Плагин кладет свой источник в каждый `Denial` и в `RequestId { source, serial }` каждого своего запроса, поэтому тот, кто читает `RequestResult`, отличает его результаты от чужих. Ванильный плагин хранит свой источник в `VanillaInventoryRequests` и выбрасывает предметы из запроса, только когда у запроса этот источник.[^pr988]
 
 <Example file="examples/inventory_minigame/src/arena_rules_plugin.rs" from="impl Plugin for ArenaRulesPlugin" title="Источник выделяется в build, затем добавляются наблюдатели" />
 
@@ -71,7 +71,7 @@ import Example from '~/components/Example.astro';
 
 ## Пример работает в одном мире, сервер - во многих
 
-`examples/inventory_minigame` - одно приложение без окна. Его `main.rs` добавляет `ItemPlugin`, `VanillaInventoryPlugin`, `KitPlugin`, `ArenaRulesPlugin` и `ShopPlugin` в один `App` через `add_plugins`. Пакетную границу крейт не линкует, поэтому нет ни клиента, ни пакетов. Их заменяет интеграционный тест: он создает `Player`, вызывает `EnterGame` и `OpenShop`, отправляет запросы через `HolderCommandsExt::request` и пишет `EntryPressed` вручную.
+`examples/inventory_minigame` - одно приложение без окна. Его `main.rs` добавляет `ItemPlugin`, `VanillaInventoryPlugin`, `KitPlugin`, `ArenaRulesPlugin` и `ShopPlugin` в один `App` через `add_plugins`. Пакетную границу крейт не линкует, поэтому нет ни клиента, ни пакетов. Их заменяет интеграционный тест: он создает `Player`, вызывает `EnterGame` и `OpenShop`, отправляет запросы через `RequestCommandsExt::request` и пишет `EntryPressed` вручную.
 
 Взятие из заблокированного слота отклоняется с причиной `Reason::TakeDenied`, а взятие из слота 10 проходит. Замороженный игрок получает `Refusal::Denied` с источником плагина арены, и этот источник отличается от источника ванильного плагина. Нажатие на предложение выдает стек, а держатель магазина исчезает вместе с меню магазина. Команды, которые запускают приложение и тест, перечислены в [README примера](https://github.com/PfauLabs/mcrs/blob/main/examples/inventory_minigame/README.md).
 

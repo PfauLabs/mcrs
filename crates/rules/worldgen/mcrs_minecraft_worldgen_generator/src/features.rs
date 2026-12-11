@@ -1,9 +1,9 @@
+use mcrs_minecraft_biome::biome_climate::BiomeClimate;
 use mcrs_minecraft_biome::parameter_list::ParameterLists;
 use mcrs_minecraft_biome::source::{BiomeSource, MultiNoiseBiomeSource};
 use mcrs_minecraft_registries::{Namer, Registries};
 use mcrs_minecraft_resource::{ResourceKey, ResourceLocation, ResourceLocationBuf};
 use mcrs_minecraft_worldgen_feature::compile::FeatureSteps;
-use mcrs_minecraft_worldgen_feature_place::terrain_skin::BiomeClimate;
 use std::collections::BTreeMap;
 
 const END_BIOMES: [ResourceKey<'static, mcrs_minecraft_worldgen_key::registry_keys::Biome>; 5] = [
@@ -97,8 +97,8 @@ mod tests {
     fn order(source: &BiomeSource) -> Vec<String> {
         possible_biomes(
             source,
-            crate::tests::test_registries(),
-            crate::tests::parameter_lists(),
+            mcrs_minecraft_registry_fixtures::test_registries(),
+            mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::parameter_lists(),
         )
         .iter()
         .map(|id| id.as_str().to_owned())
@@ -107,7 +107,7 @@ mod tests {
 
     fn preset(name: &str) -> BiomeSource {
         BiomeSource::MultiNoise(MultiNoiseBiomeSource::Preset(
-            crate::tests::parameter_list_id(name),
+            mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::parameter_list_id(name),
         ))
     }
 

@@ -1,8 +1,8 @@
 use bevy_app::App;
 use bevy_app::Plugin;
 use mcrs_minecraft_engine_inventory_menu::MenuPlugin;
-use mcrs_minecraft_engine_item::Gate;
-use mcrs_minecraft_engine_item::ItemAppExt;
+use mcrs_minecraft_engine_slot_gate::Gate;
+use mcrs_minecraft_engine_slot_gate::SlotGateAppExt;
 
 use crate::PlayerInventoryAction;
 use crate::armour_gates::ArmourGates;

@@ -1,5 +1,5 @@
-use crate::path;
-use crate::{Node, NodeId};
+use mcrs_minecraft_path::Node;
+use mcrs_minecraft_path::NodeId;
 use mcrs_voxel::BlockPos;
 
 pub(crate) struct Target {
@@ -67,10 +67,10 @@ impl Targets {
             let Some(id) = target.best else {
                 continue;
             };
-            let Some(node) = nodes.get(id.0) else {
+            let Some(node) = nodes.get(id.index()) else {
                 continue;
             };
-            let Some(count) = path::node_count(nodes, id) else {
+            let Some(count) = node_count(nodes, id) else {
                 continue;
             };
             let distance = if reached {
@@ -100,6 +100,16 @@ pub(crate) fn manhattan(from: BlockPos, to: BlockPos) -> u64 {
         + u64::from(from.z.abs_diff(to.z))
 }
 
+fn node_count(nodes: &[Node], mut id: NodeId) -> Option<usize> {
+    for count in 1..=nodes.len() {
+        match nodes.get(id.index())?.previous {
+            Some(previous) => id = previous,
+            None => return Some(count),
+        }
+    }
+    None
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -111,8 +121,8 @@ mod tests {
             Node::new(BlockPos::new(1, 1, 0)),
             Node::new(BlockPos::new(2, 1, 0)),
         ];
-        nodes[1].previous = Some(NodeId(0));
-        nodes[2].previous = Some(NodeId(1));
+        nodes[1].previous = Some(NodeId::new(0));
+        nodes[2].previous = Some(NodeId::new(1));
         let mut targets = Targets::default();
         targets.set(&[BlockPos::new(3, 1, 0), BlockPos::new(-3, 1, 0)]);
         targets.0[0].reached = true;
@@ -134,8 +144,8 @@ mod tests {
                 expected_x: -3,
             },
         ] {
-            targets.0[0].best = Some(NodeId(case.first));
-            targets.0[1].best = Some(NodeId(case.second));
+            targets.0[0].best = Some(NodeId::new(case.first));
+            targets.0[1].best = Some(NodeId::new(case.second));
             assert_eq!(
                 targets.select(&nodes).expect("reached target").position.x,
                 case.expected_x
@@ -147,9 +157,9 @@ mod tests {
     fn a_later_node_at_an_equal_distance_does_not_replace_the_best_node() {
         let mut targets = Targets::default();
         targets.set(&[BlockPos::new(4, 1, 0)]);
-        targets.heuristic(BlockPos::new(1, 1, -1), NodeId(0));
-        targets.heuristic(BlockPos::new(1, 1, 1), NodeId(1));
-        assert_eq!(targets.0[0].best, Some(NodeId(0)));
+        targets.heuristic(BlockPos::new(1, 1, -1), NodeId::new(0));
+        targets.heuristic(BlockPos::new(1, 1, 1), NodeId::new(1));
+        assert_eq!(targets.0[0].best, Some(NodeId::new(0)));
     }
 
     #[test]

@@ -9,7 +9,7 @@ use bevy::render::render_resource::{
 };
 use bevy::render::view::ViewUniform;
 
-use crate::shared_types::SKY_SIZE;
+use mcrs_minecraft_render_layout::SKY_SIZE;
 
 pub(crate) mod sky_view {
     use super::{

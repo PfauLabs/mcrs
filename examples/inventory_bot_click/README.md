@@ -3,7 +3,8 @@
 A headless bot that joins a server and clicks in its inventory menu. It links no window,
 no render crate, no GUI crate and no model crate. The inventory comes from
 `ClientRegistriesPlugin`, which adds the holders of the local player and the inventory
-edge of the client (`mcrs_minecraft_inventory_client`).
+packets of the client (`mcrs_minecraft_inventory_client`). `InventoryPredictPlugin`
+(`mcrs_minecraft_inventory_predict`) predicts and sends the clicks.
 
 - `HeadlessClientPlugin`: the connection, the session registries, the game mode and the
   abilities.

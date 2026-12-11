@@ -21,6 +21,7 @@ pub mod decode;
 pub mod encode;
 pub mod frame;
 pub mod handshake;
+mod packet_kind;
 pub mod packets;
 pub mod profile;
 mod raw;
@@ -37,6 +38,7 @@ pub use encode::{PacketEncoder, WritePacket};
 pub use mcrs_minecraft_wire::{
     Bounded, Context, Decode, Encode, Error, ErrorKind, RawBytes, Result, VarInt, VarLong,
 };
+pub use packet_kind::PacketKind;
 pub use raw::EncodedBody;
 pub use record::{RECORD_LENGTH_BYTES, write_record};
 use serde::{Deserialize, Serialize};

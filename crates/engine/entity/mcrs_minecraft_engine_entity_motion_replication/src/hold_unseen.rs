@@ -3,8 +3,8 @@ use bevy_ecs::observer::On;
 use bevy_ecs::query::With;
 use bevy_ecs::system::Commands;
 use bevy_ecs::system::Query;
-use mcrs_minecraft_engine_entity_motion::MotionHold;
-use mcrs_minecraft_engine_entity_motion::MotionState;
+use mcrs_minecraft_engine_entity_motion_state::MotionHold;
+use mcrs_minecraft_engine_entity_motion_state::MotionState;
 
 use crate::MotionId;
 use crate::PublishedTile;

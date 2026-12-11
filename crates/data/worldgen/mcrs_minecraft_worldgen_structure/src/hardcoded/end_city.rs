@@ -5,7 +5,6 @@ use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_resource::{ResourceLocation, rl};
 use mcrs_minecraft_worldgen_feature::template::{bounding_box, transform};
 
-use super::lowest_corner_site;
 use crate::frozen::FrozenStructures;
 use crate::piece::{EndCityPiece, Piece};
 use crate::piece_box::PieceBox;
@@ -75,7 +74,7 @@ pub fn site(
     ctx: &mut Context<'_, impl SiteWorld>,
     rng: &mut LegacyRandom,
 ) -> Option<(IVec3, Stub)> {
-    lowest_corner_site(ctx, rng)
+    ctx.lowest_corner_site(rng)
 }
 
 pub fn layout(ctx: &mut Context<'_, impl SiteWorld>, site: Site) -> Vec<Piece> {

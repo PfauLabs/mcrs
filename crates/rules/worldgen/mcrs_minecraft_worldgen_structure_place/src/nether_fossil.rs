@@ -7,14 +7,14 @@ use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_worldgen_feature::compile::{BlockResolver, FeatureCompileError};
 use mcrs_minecraft_worldgen_feature::placer::WorldGenVolume;
 use mcrs_minecraft_worldgen_feature::template::FrozenTemplate;
-use mcrs_minecraft_worldgen_feature_place::entity::GeneratedEntity;
-use mcrs_minecraft_worldgen_feature_place::template::{CompiledChain, rotate_state};
 use mcrs_minecraft_worldgen_structure::PieceBox;
 use mcrs_minecraft_worldgen_structure::orient::random_rotation;
 use mcrs_minecraft_worldgen_structure::piece::NetherFossilPiece;
+use mcrs_minecraft_worldgen_template_place::{
+    CompiledChain, GeneratedEntity, ignore_blocks, place_positional, state,
+};
 use mcrs_voxel::{BlockPos, BoundingBox};
 
-use crate::{ignore_blocks, place_positional, state};
 use mcrs_minecraft_block_key::block_keys::Block;
 
 #[derive(Clone, Debug)]
@@ -95,7 +95,7 @@ fn place_dried_ghast<W: WorldGenVolume>(
         .contains(volume.get(pos).0 as usize);
     if air && clip.is_inside(pos) {
         let rotation = random_rotation(&mut rng);
-        let state = rotate_state(volume.world(), b.dried_ghast, rotation);
+        let state = volume.world().rotate_state(b.dried_ghast, rotation);
         volume.set(pos, state);
     }
 }

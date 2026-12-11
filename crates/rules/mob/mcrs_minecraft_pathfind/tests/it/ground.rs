@@ -6,9 +6,9 @@ use mcrs_minecraft_collision_shape::{Aabb, PathType};
 use mcrs_minecraft_collision_world::{
     CollisionSection, CollisionWorld, SectionLookup, SectionMasks, WorldBorder,
 };
+use mcrs_minecraft_path::Node;
 use mcrs_minecraft_pathfind::{
-    GroundEvaluator, MalusTable, MobFlags, MobInputs, Node, PathTypeTable, SearchRegion,
-    SearchScratch,
+    GroundEvaluator, MalusTable, MobFlags, MobInputs, PathTypeTable, SearchRegion, SearchScratch,
 };
 use mcrs_minecraft_physics_fixtures::{TestFixture, TestWorld};
 use mcrs_voxel::{BlockPos, BlockStateId, LocalPos, SectionPos};

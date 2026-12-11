@@ -1,8 +1,6 @@
 use glam::DVec2;
 use mcrs_minecraft_trig as trig;
 
-use crate::angle;
-
 pub const MOVING_DISTANCE_SQUARED: f64 = 2.5e-7;
 pub const HEAD_TURN_DEGREES: f32 = 15.0;
 pub const BODY_REST_TICKS: u32 = 10;
@@ -38,11 +36,11 @@ impl BodyTurn {
         let turn = if movement.length_squared() > MOVING_DISTANCE_SQUARED {
             Turn {
                 body_yaw: yaw,
-                head_yaw: angle::stay_within(head_yaw, yaw, head_limit),
+                head_yaw: stay_within(head_yaw, yaw, head_limit),
             }
         } else if (head_yaw - self.turn_head_yaw).abs() > HEAD_TURN_DEGREES {
             Turn {
-                body_yaw: angle::stay_within(body_yaw, head_yaw, head_limit),
+                body_yaw: stay_within(body_yaw, head_yaw, head_limit),
                 head_yaw,
             }
         } else {
@@ -50,7 +48,7 @@ impl BodyTurn {
             let body_yaw = match self.ticks_since_turn.checked_sub(BODY_REST_TICKS) {
                 Some(late) if late > 0 => {
                     let closed = (late as f32 / BODY_CATCH_UP_TICKS as f32).min(1.0);
-                    angle::stay_within(body_yaw, head_yaw, head_limit * (1.0 - closed))
+                    stay_within(body_yaw, head_yaw, head_limit * (1.0 - closed))
                 }
                 _ => body_yaw,
             };
@@ -82,11 +80,28 @@ pub fn follow_movement(yaw: f32, body_yaw: f32, movement: DVec2) -> f32 {
     body_yaw
 }
 
+fn stay_within(angle: f32, target: f32, limit: f32) -> f32 {
+    let offset = trig::wrap_degrees(target - angle);
+    if offset.abs() <= limit {
+        angle
+    } else {
+        target - limit.copysign(offset)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     const LIMIT: f32 = 75.0;
+
+    #[test]
+    fn stay_within_stops_on_the_side_of_the_angle() {
+        assert_eq!(stay_within(10.0, 0.0, 75.0), 10.0);
+        assert_eq!(stay_within(100.0, 0.0, 75.0), 75.0);
+        assert_eq!(stay_within(-100.0, 0.0, 75.0), -75.0);
+        assert_eq!(stay_within(200.0, 0.0, 75.0), -75.0);
+    }
 
     #[test]
     fn a_moving_mob_faces_its_yaw_and_holds_the_head_within_the_limit() {

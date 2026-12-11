@@ -1,5 +1,5 @@
-use crate::gui_point::GuiPoint;
 use crate::input_device::InputDevice;
+use mcrs_minecraft_gui_geometry::GuiPoint;
 
 const MOUSE_TAKEOVER_DISTANCE: i64 = 7;
 

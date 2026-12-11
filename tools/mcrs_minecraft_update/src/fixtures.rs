@@ -186,7 +186,7 @@ mod tests {
     use mcrs_minecraft_fixtures::{entry, table};
 
     const GENERATOR_FIXTURES: &str =
-        "crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/tests/fixtures";
+        "crates/rules/worldgen/mcrs_minecraft_worldgen_generator/tests/fixtures";
 
     fn repository() -> PathBuf {
         PathBuf::from(env!("MCRS_WORKSPACE_ROOT"))

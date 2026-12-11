@@ -33,7 +33,7 @@ import Example from '~/components/Example.astro';
 
 Состояние полета и уровень оператора лежат в движке:
 
-<Example file="crates/engine/core/mcrs_minecraft_engine_shared/src/ability.rs" from={"use mcrs_minecraft_engine_world::session::PlayerSession;\n\n#[derive("} to="pub struct PlayerFlying" title="PlayerFlying" />
+<Example file="crates/engine/core/mcrs_minecraft_engine_shared/src/ability.rs" from={"use mcrs_minecraft_engine_session::PlayerSession;\n\n#[derive("} to="pub struct PlayerFlying" title="PlayerFlying" />
 
 `PlayerOpLevel` в том же файле хранит уровень оператора, от 0 для игрока без прав оператора до 4. Тестовое окружение читает режим игры так:
 
@@ -49,7 +49,7 @@ import Example from '~/components/Example.astro';
 | `PlayerSession` | компонент `Owner` игрока в мире измерения, а также на хосте | имя одного соединения. Хост не выдает одно значение дважды, а при смене измерения оно сохраняется |
 | `Entity` | сущность игрока внутри одного мира измерения | идентификатор Bevy, который существует только в одном мире. У хоста для того же игрока есть еще якорная сущность, и это другая сущность |
 
-<Example file="crates/engine/world/mcrs_minecraft_engine_world/src/session/sessions.rs" from={"#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]\npub struct PlayerSession"} title="PlayerSession" />
+<Example file="crates/engine/world/mcrs_minecraft_engine_session/src/sessions.rs" from={"#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]\npub struct PlayerSession"} title="PlayerSession" />
 
 По сессии адресуйте игрока между мирами и отправляйте ему пакеты. UUID берите для всего, что должно пережить переподключение.
 
@@ -73,7 +73,7 @@ import Example from '~/components/Example.astro';
 
 ## Взмах рукой
 
-Используйте `mcrs_minecraft_engine_player::SwingPlayer` в мире игрока. `SwingPlayer::new(player, hand, animation, duration)` отправляет взмах тем, кто сейчас отслеживает игрока, а `default_main(player)` выбирает обычный взмах основной рукой на шесть тиков. Эти конструкторы отклоняют запросы игроков в режиме наблюдателя и умерших игроков. `VanillaSwingPlugin` обрабатывает ввод удара рукой и укола проникающим оружием, а плагины установки блоков и инвентаря выпускают свои запросы.[^pr1064]
+Используйте `mcrs_minecraft_engine_player_swing::SwingPlayer` в мире игрока. `SwingPlayer::new(player, hand, animation, duration)` отправляет взмах тем, кто сейчас отслеживает игрока, а `default_main(player)` выбирает обычный взмах основной рукой на шесть тиков. Эти конструкторы отклоняют запросы игроков в режиме наблюдателя и умерших игроков. `VanillaSwingPlugin` обрабатывает ввод удара рукой и укола проникающим оружием, а плагины установки блоков и инвентаря выпускают свои запросы.[^pr1064]
 
 `SwingPlayer::command(player, hand, animation, duration)` отправляет взмах самому игроку ровно один раз, даже если игрока никто не отслеживает, и допускает режим наблюдателя и умерших игроков до удаления тела. Оба пути используют общую задержку для двух рук, не отправляют взмах при исчезновении игрока в том же тике и не повторяют его тем, кто начал отслеживать игрока позже. Запрос взмаха не наносит урон. У мобов отдельный путь ECS через `swing_mob` из `mcrs_minecraft_engine_physics`: он передает взмах и без движения моба. Команда `/swing` пока не зарегистрирована.[^pr1079]
 

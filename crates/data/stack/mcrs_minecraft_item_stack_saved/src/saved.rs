@@ -1,0 +1,280 @@
+use alloc::format;
+use alloc::string::ToString;
+use alloc::vec::Vec;
+
+use mcrs_minecraft_item_component_key::component_type::ComponentType;
+use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
+use mcrs_minecraft_item_stack::Count;
+use mcrs_minecraft_item_stack::ItemTemplate;
+use mcrs_minecraft_item_stack::Kind;
+use mcrs_minecraft_item_stack::Patch;
+use mcrs_minecraft_item_stack::PatchEntry;
+use mcrs_minecraft_item_stack::UndecodedValue;
+use mcrs_minecraft_item_stack::UndecodedWireValue;
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt_serde::to_nbt_tag;
+use mcrs_minecraft_resource::ResourceLocation;
+
+use crate::SlotStack;
+use crate::nbt_bytes::decode;
+use crate::nbt_bytes::encode;
+use crate::nbt_depth::check_nbt_depth;
+use crate::nbt_depth::check_saved_depth;
+use crate::saved_bytes::read_saved_bytes;
+use crate::saved_key::KeyKind;
+use crate::saved_key::REMOVAL_MARKER;
+use crate::saved_key::SavedKey;
+use crate::tag_number::TagNumber;
+use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape::NameTable;
+use mcrs_minecraft_item_shape::is_air;
+use mcrs_minecraft_item_shape::shapes::SHAPES;
+use mcrs_minecraft_item_shape_codec::Saved;
+use mcrs_minecraft_item_stack::SavedError;
+use mcrs_minecraft_nbt::MAX_DEPTH;
+
+const ID: &str = "id";
+const COUNT: &str = "count";
+const COMPONENTS: &str = "components";
+const SLOT: &str = "Slot";
+const SHAPED_CAPACITY: usize = 64;
+
+pub fn read_saved<L: NameLookup>(
+    saved: &NbtCompound,
+    names: &L,
+) -> Result<ItemTemplate, SavedError> {
+    if saved.depth(MAX_DEPTH) > MAX_DEPTH {
+        return Err(SavedError::TooDeep);
+    }
+    let stack = read_stack(saved, names)?;
+    check_nbt_depth(stack.patch())?;
+    Ok(stack)
+}
+
+fn read_item<L: NameLookup>(id: &str, names: &L) -> Result<Kind, SavedError> {
+    let item = ResourceLocation::read(id).map_err(|_| SavedError::BadItemId)?;
+    if is_air(item) {
+        return Err(SavedError::AirItem);
+    }
+    names
+        .id(NameTable::Item, item)
+        .map(Kind)
+        .ok_or(SavedError::UnknownItem)
+}
+
+fn read_stack<L: NameLookup>(saved: &NbtCompound, names: &L) -> Result<ItemTemplate, SavedError> {
+    let Some(NbtTag::String(id)) = saved.get(ID) else {
+        return Err(SavedError::BadItemId);
+    };
+    let kind = read_item(id, names)?;
+    let count = match saved.get(COUNT) {
+        None => 1,
+        Some(count) => TagNumber::of(count).ok_or(SavedError::BadCount)?.to_int(),
+    };
+    let count = u8::try_from(count)
+        .ok()
+        .and_then(Count::new)
+        .ok_or(SavedError::BadCount)?;
+    let mut stack = ItemTemplate::new(kind, count);
+    match saved.get(COMPONENTS) {
+        None => {}
+        Some(NbtTag::Compound(patch)) => read_entries(patch, names, stack.patch_mut())?,
+        Some(_) => return Err(SavedError::BadPatch),
+    }
+    Ok(stack)
+}
+
+pub fn read_saved_patch<L: NameLookup>(
+    saved: &NbtCompound,
+    names: &L,
+) -> Result<Patch, SavedError> {
+    if saved.depth(MAX_DEPTH) > MAX_DEPTH {
+        return Err(SavedError::TooDeep);
+    }
+    let mut patch = Patch::default();
+    read_entries(saved, names, &mut patch)?;
+    check_nbt_depth(&patch)?;
+    Ok(patch)
+}
+
+fn read_entries<L: NameLookup>(
+    saved: &NbtCompound,
+    names: &L,
+    patch: &mut Patch,
+) -> Result<(), SavedError> {
+    for (index, (key, value)) in saved.child_tags.iter().enumerate() {
+        let key = SavedKey::read(key)?;
+        if key.is_repeated(saved.child_tags.get(..index).unwrap_or_default()) {
+            return Err(SavedError::RepeatedKey);
+        }
+        patch.put_entry(read_entry(key, value, names)?);
+    }
+    Ok(())
+}
+
+pub fn write_saved<L: NameLookup>(
+    stack: &ItemTemplate,
+    names: &L,
+) -> Result<NbtCompound, SavedError> {
+    let item = names
+        .name(NameTable::Item, stack.kind.0)
+        .ok_or(SavedError::UnnamedId(NameTable::Item))?;
+    if is_air(item) {
+        return Err(SavedError::AirItem);
+    }
+    let count = stack.count.get();
+    check_saved_depth(stack.patch(), names)?;
+    let mut saved = NbtCompound::new();
+    saved.put(ID, NbtTag::String(item.to_string()));
+    saved.put(COUNT, NbtTag::Int(i32::from(count)));
+    let mut patch = NbtCompound::new();
+    for entry in stack.patch() {
+        write_entry(entry, names, &mut patch)?;
+    }
+    if !patch.is_empty() {
+        saved.put(COMPONENTS, NbtTag::Compound(patch));
+    }
+    Ok(saved)
+}
+
+pub fn read_saved_template<L: NameLookup>(
+    saved: &NbtTag,
+    names: &L,
+) -> Result<ItemTemplate, SavedError> {
+    match saved {
+        NbtTag::String(id) => Ok(ItemTemplate::new(read_item(id, names)?, Count::ONE)),
+        NbtTag::Compound(saved) => read_saved(saved, names),
+        _ => Err(SavedError::BadItemId),
+    }
+}
+
+pub fn read_saved_optional<L: NameLookup>(
+    saved: &NbtCompound,
+    names: &L,
+) -> Result<Option<ItemTemplate>, SavedError> {
+    if saved.is_empty() {
+        Ok(None)
+    } else {
+        read_saved(saved, names).map(Some)
+    }
+}
+
+pub fn write_saved_optional<L: NameLookup>(
+    stack: Option<&ItemTemplate>,
+    names: &L,
+) -> Result<NbtCompound, SavedError> {
+    match stack {
+        Some(stack) => write_saved(stack, names),
+        None => Ok(NbtCompound::new()),
+    }
+}
+
+pub fn read_saved_with_slot<L: NameLookup>(
+    saved: &NbtCompound,
+    names: &L,
+) -> Result<SlotStack<ItemTemplate>, SavedError> {
+    let slot = match saved.get(SLOT) {
+        None => 0,
+        Some(NbtTag::Byte(slot)) => slot.cast_unsigned(),
+        Some(_) => return Err(SavedError::BadSlot),
+    };
+    let stack = read_saved(saved, names)?;
+    Ok(SlotStack { slot, stack })
+}
+
+pub fn write_saved_with_slot<L: NameLookup>(
+    slot: u8,
+    stack: &ItemTemplate,
+    names: &L,
+) -> Result<NbtCompound, SavedError> {
+    let mut saved = write_saved(stack, names)?;
+    saved.put(SLOT, NbtTag::Byte(slot.cast_signed()));
+    Ok(saved)
+}
+
+fn read_entry<L: NameLookup>(
+    key: SavedKey<'_>,
+    value: &NbtTag,
+    names: &L,
+) -> Result<PatchEntry, SavedError> {
+    let name = key.name;
+    let kind = DataComponentType::get(name);
+    if kind.is_none() && names.id(NameTable::DataComponentType, name).is_none() {
+        return Err(SavedError::UnknownComponentType);
+    }
+    if let Some(kind) = kind.filter(|kind| !kind.is_persistent()) {
+        return Err(SavedError::WireValueOnly(ComponentType(kind.id().number())));
+    }
+    match key.kind {
+        KeyKind::Removal => read_removal(kind, value),
+        KeyKind::Value => read_shaped(name, kind, value, names),
+    }
+}
+
+#[inline(never)]
+fn read_shaped<L: NameLookup>(
+    name: ResourceLocation<'_>,
+    kind: Option<DataComponentType>,
+    value: &NbtTag,
+    names: &L,
+) -> Result<PatchEntry, SavedError> {
+    let Some(kind) = kind else {
+        return read_undecoded(name, value);
+    };
+    let component = ComponentType(kind.id().number());
+    let mut bytes = Vec::with_capacity(SHAPED_CAPACITY);
+    if read_saved_bytes(component, value, names, &mut bytes)?.is_none() {
+        return read_undecoded(name, value);
+    }
+    Ok(PatchEntry::Value(UndecodedWireValue::new(component, bytes)))
+}
+
+#[inline(never)]
+fn read_removal(kind: Option<DataComponentType>, value: &NbtTag) -> Result<PatchEntry, SavedError> {
+    if !matches!(value, NbtTag::Compound(_)) {
+        return Err(SavedError::BadRemovalValue);
+    }
+    kind.map(|kind| PatchEntry::Removal(ComponentType(kind.id().number())))
+        .ok_or(SavedError::UnknownComponentType)
+}
+
+#[inline(never)]
+fn read_undecoded(name: ResourceLocation<'_>, value: &NbtTag) -> Result<PatchEntry, SavedError> {
+    Ok(PatchEntry::Unknown(UndecodedValue {
+        name: name.to_buf(),
+        bytes: encode(value)?,
+    }))
+}
+
+fn write_entry<L: NameLookup>(
+    entry: &PatchEntry,
+    names: &L,
+    patch: &mut NbtCompound,
+) -> Result<(), SavedError> {
+    match entry {
+        PatchEntry::Unknown(value) => patch.put(value.name.as_str(), decode(&value.bytes)?),
+        PatchEntry::Removal(component) => {
+            let kind = DataComponentType::ALL
+                .get(usize::from(component.0))
+                .ok_or(SavedError::UnknownComponentType)?;
+            let key = format!("{REMOVAL_MARKER}{}", kind.location());
+            patch.put(&key, NbtTag::Compound(NbtCompound::new()));
+        }
+        PatchEntry::Value(value) => {
+            let component = value.component();
+            let refused = SavedError::WireValueOnly(component);
+            let kind = DataComponentType::ALL
+                .get(usize::from(component.0))
+                .ok_or(refused)?;
+            if kind.is_persistent() {
+                let saved = Saved::new(SHAPES, component, value.bytes(), names).ok_or(refused)?;
+                patch.put(
+                    kind.as_static_str(),
+                    to_nbt_tag(&saved).map_err(|_| refused)?,
+                );
+            }
+        }
+    }
+    Ok(())
+}

@@ -3,10 +3,10 @@ use alloc::vec::Vec;
 use mcrs_minecraft_creative_report::CreativeReport;
 use mcrs_minecraft_creative_report::ItemsTab;
 use mcrs_minecraft_creative_report::ListKind;
+use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_stack::ItemStack;
-use mcrs_minecraft_item_stack::NameLookup;
-use mcrs_minecraft_item_stack::NameTable;
-use mcrs_minecraft_item_stack::read_saved;
+use mcrs_minecraft_item_stack_saved::read_saved;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 

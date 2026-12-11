@@ -111,8 +111,8 @@ impl Build for Tags {
             Scalar::Short(v) => NbtTag::Short(v),
             Scalar::Int(v) => NbtTag::Int(v),
             Scalar::Long(v) => NbtTag::Long(v),
-            Scalar::Float(v) => NbtTag::Float(v),
-            Scalar::Double(v) => NbtTag::Double(v),
+            Scalar::Float(v) => NbtTag::float(v),
+            Scalar::Double(v) => NbtTag::double(v),
         }
     }
 

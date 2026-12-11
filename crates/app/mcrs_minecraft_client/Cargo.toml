@@ -12,52 +12,61 @@ test = false
 workspace = true
 
 [dependencies]
-mcrs_minecraft_attribute_key.workspace = true
+mcrs_minecraft_client_session.workspace = true
 mcrs_minecraft_entity_data_key.workspace = true
 mcrs_minecraft_entity_type_key.workspace = true
 mcrs_minecraft_pose.workspace = true
 mcrs_minecraft_resource.workspace = true
-mcrs_minecraft_voxel_shape.workspace = true
 mcrs_minecraft_resource_id.workspace = true
 mcrs_voxel.workspace = true
-mcrs_minecraft_engine_entity_visual.workspace = true
 mcrs_minecraft_entity_visual = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_entity_attribute.workspace = true
 mcrs_minecraft_dimension.workspace = true
-mcrs_minecraft_mesh.workspace = true
-mcrs_minecraft_model.workspace = true
+mcrs_minecraft_mesh_block.workspace = true
+mcrs_minecraft_mesh_format.workspace = true
+mcrs_minecraft_block_model.workspace = true
+mcrs_minecraft_resource_set.workspace = true
 mcrs_minecraft_model_file.workspace = true
 mcrs_minecraft_volume.workspace = true
 mcrs_minecraft_render.workspace = true
+mcrs_minecraft_render_terrain.workspace = true
+mcrs_minecraft_render_frame.workspace = true
 mcrs_minecraft_fog.workspace = true
 mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_light_render.workspace = true
 mcrs_minecraft_render_probe.workspace = true
-mcrs_minecraft_random.workspace = true
-mcrs_minecraft_noise.workspace = true
+mcrs_minecraft_render_sprites.workspace = true
 mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_registry_load.workspace = true
-mcrs_minecraft_biome.workspace = true
 mcrs_minecraft_biome_file.workspace = true
 mcrs_minecraft_dimension_environment = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_block = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_block_key.workspace = true
 mcrs_minecraft_environment = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_assets.workspace = true
 mcrs_minecraft_datapack.workspace = true
-mcrs_minecraft_light_engine.workspace = true
-mcrs_minecraft_light_color = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_client_jar.workspace = true
+mcrs_minecraft_client_player.workspace = true
 mcrs_minecraft_client_world.workspace = true
+mcrs_minecraft_client_chat.workspace = true
+mcrs_minecraft_client_local_player.workspace = true
+mcrs_minecraft_client_column_cache.workspace = true
+mcrs_minecraft_client_local_world.workspace = true
+mcrs_minecraft_client_column.workspace = true
+mcrs_minecraft_client_terrain.workspace = true
 mcrs_minecraft_engine_registries.workspace = true
 mcrs_minecraft_client_entity.workspace = true
-mcrs_minecraft_entity_render.workspace = true
-mcrs_minecraft_profile.workspace = true
-mcrs_minecraft_skin_textures.workspace = true
+mcrs_minecraft_client_headless.workspace = true
+mcrs_minecraft_client_camera.workspace = true
+mcrs_minecraft_client_light.workspace = true
+mcrs_minecraft_client_sky.workspace = true
+mcrs_minecraft_client_entity_view.workspace = true
+mcrs_minecraft_entity_library.workspace = true
+mcrs_minecraft_entity_view.workspace = true
 mcrs_minecraft_item = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_protocol_game.workspace = true
-uuid = { workspace = true, optional = true }
-mcrs_minecraft_client_gui.workspace = true
+mcrs_minecraft_protocol_clientbound.workspace = true
+mcrs_minecraft_protocol_serverbound.workspace = true
+mcrs_minecraft_gui_in_world.workspace = true
+mcrs_minecraft_gui_options.workspace = true
+mcrs_minecraft_gui_session.workspace = true
+mcrs_minecraft_gui_worlds.workspace = true
 mcrs_minecraft_font = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_gui_atlas.workspace = true
 mcrs_minecraft_gui_debug.workspace = true
@@ -66,6 +75,12 @@ mcrs_minecraft_gui_primitives.workspace = true
 mcrs_minecraft_gui_render.workspace = true
 mcrs_minecraft_gui_scene.workspace = true
 mcrs_minecraft_gui_screen.workspace = true
+mcrs_minecraft_gui_container.workspace = true
+mcrs_minecraft_gui_creative.workspace = true
+mcrs_minecraft_gui_hud.workspace = true
+mcrs_minecraft_gui_slots.workspace = true
+mcrs_minecraft_gui_menu.workspace = true
+mcrs_minecraft_gui_menu_draw.workspace = true
 mcrs_minecraft_client_options = { workspace = true, features = ["bevy"] }
 bevy = { version = "0.20.1", default-features = false, features = [
     "std",
@@ -89,37 +104,32 @@ bevy = { version = "0.20.1", default-features = false, features = [
 flate2.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-mcrs_minecraft_codec.workspace = true
 mcrs_minecraft_core = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_network = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_protocol.workspace = true
-mcrs_minecraft_game_registries.workspace = true
-mcrs_minecraft_chunk = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_item_registries.workspace = true
+mcrs_minecraft_variant_file.workspace = true
+mcrs_minecraft_engine_column_lifecycle.workspace = true
 mcrs_minecraft_engine_world.workspace = true
 mcrs_minecraft_engine_item.workspace = true
-mcrs_minecraft_item_component = { workspace = true, optional = true }
-mcrs_minecraft_item_stack = { workspace = true, optional = true }
-mcrs_minecraft_item_table = { workspace = true, optional = true }
+mcrs_minecraft_engine_slots.workspace = true
 mcrs_minecraft_player_holders.workspace = true
-mcrs_minecraft_inventory_client.workspace = true
+mcrs_minecraft_inventory_input.workspace = true
 mcrs_minecraft_client_control = { workspace = true, optional = true }
-mcrs_minecraft_environment_key.workspace = true
+mcrs_minecraft_client_dev = { workspace = true, optional = true }
+mcrs_minecraft_engine_tick.workspace = true
+mcrs_minecraft_engine_entity.workspace = true
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
+mcrs_minecraft_client_options_file.workspace = true
 mcrs_minecraft_save.workspace = true
+mcrs_minecraft_client_capture.workspace = true
+mcrs_minecraft_client_scene_capture = { workspace = true, optional = true }
 time.workspace = true
-ureq.workspace = true
 bevy = { version = "0.20.1", default-features = false, features = ["file_watcher", "clipboard_image", "multi_threaded"] }
-mcrs_minecraft_server = { workspace = true, optional = true }
-mcrs_minecraft_engine_server = { workspace = true, optional = true }
-mcrs_minecraft_engine_shared = { workspace = true, optional = true }
+mcrs_minecraft_client_local_server = { workspace = true, optional = true }
 mcrs_minecraft_server_settings = { workspace = true, optional = true }
-mcrs_minecraft_vanilla_worldgen = { workspace = true, optional = true }
-mcrs_minecraft_worldgen_builtin = { workspace = true, optional = true }
-mcrs_minecraft_engine_inventory_menu = { workspace = true, optional = true }
-mcrs_minecraft_inventory_menu = { workspace = true, optional = true }
 mcrs_minecraft_menu_key = { workspace = true, optional = true }
-mcrs_minecraft_text = { workspace = true, optional = true }
 tracing-tracy = { version = "0.12", optional = true }
 
 [target.'cfg(target_os = "linux")'.dependencies]
@@ -130,53 +140,65 @@ bevy = { version = "0.20.1", default-features = false, features = ["web", "bevy_
 console_error_panic_hook = "0.1"
 wasm-bindgen-futures = "0.4"
 futures-lite.workspace = true
+mcrs_minecraft_inventory_predict.workspace = true
 getrandom = { version = "0.4", features = ["wasm_js"] }
 web-sys = { version = "0.3", features = ["Window", "Location", "UrlSearchParams"] }
 
 [features]
 default = ["singleplayer"]
 pbr = ["bevy/bevy_pbr"]
-singleplayer = ["dep:mcrs_minecraft_server", "dep:mcrs_minecraft_engine_server", "dep:mcrs_minecraft_engine_shared", "dep:mcrs_minecraft_server_settings", "dep:mcrs_minecraft_vanilla_worldgen", "dep:mcrs_minecraft_worldgen_builtin"]
-dev = ["dep:mcrs_minecraft_engine_inventory_menu", "dep:mcrs_minecraft_inventory_menu", "dep:mcrs_minecraft_menu_key", "dep:mcrs_minecraft_text", "dep:mcrs_minecraft_item_component", "dep:mcrs_minecraft_item_stack", "dep:mcrs_minecraft_item_table"]
+singleplayer = ["dep:mcrs_minecraft_client_local_server", "dep:mcrs_minecraft_server_settings"]
+dev = ["dep:mcrs_minecraft_client_dev", "dep:mcrs_minecraft_menu_key"]
 webgpu = ["bevy/webgpu"]
 webgl2 = ["bevy/webgl2"]
-scene = ["dep:uuid"]
+scene = ["dep:mcrs_minecraft_client_scene_capture"]
 dynamic_linking = ["bevy/dynamic_linking"]
-telemetry-tracy = ["bevy/trace", "dep:tracing-tracy", "mcrs_minecraft_server?/telemetry-tracy"]
+telemetry-tracy = ["bevy/trace", "dep:tracing-tracy", "mcrs_minecraft_client_local_server?/telemetry-tracy", "mcrs_minecraft_client_dev?/telemetry-tracy"]
 control = ["dep:mcrs_minecraft_client_control"]
-test-support = ["dep:mcrs_minecraft_item_component", "dep:mcrs_minecraft_item_stack", "dep:mcrs_minecraft_item_table"]
+test-support = ["mcrs_minecraft_client_local_server?/test-support"]
 
 [dev-dependencies]
+mcrs_minecraft_game_registries.workspace = true
+mcrs_minecraft_gui_primitives = { workspace = true, features = ["test-support"] }
+mcrs_minecraft_item_stack_saved.workspace = true
+mcrs_minecraft_item_stack_wire.workspace = true
+mcrs_minecraft_protocol_field.workspace = true
 mcrs_minecraft_client = { workspace = true, features = ["test-support"] }
 mcrs_minecraft_client_control.workspace = true
 mcrs_minecraft_container_click.workspace = true
 mcrs_minecraft_engine_inventory_menu.workspace = true
+mcrs_minecraft_inventory_client.workspace = true
 mcrs_minecraft_inventory_menu.workspace = true
+mcrs_minecraft_inventory_predict.workspace = true
 mcrs_minecraft_item_entity = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_item_component.workspace = true
+mcrs_minecraft_item_shape.workspace = true
+mcrs_minecraft_snbt.workspace = true
 mcrs_minecraft_item_stack.workspace = true
+mcrs_minecraft_item_table.workspace = true
 mcrs_minecraft_menu_geometry.workspace = true
+mcrs_minecraft_creative_geometry.workspace = true
 mcrs_minecraft_menu_key.workspace = true
 mcrs_minecraft_text.workspace = true
 mcrs_minecraft_lang.workspace = true
-mcrs_minecraft_model = { workspace = true, features = ["test-support"] }
+mcrs_minecraft_resource_set = { workspace = true, features = ["test-support"] }
 mcrs_minecraft_resource_pack.workspace = true
-mcrs_minecraft_game_registries = { workspace = true, features = ["test-support"] }
+mcrs_minecraft_registry_fixtures.workspace = true
 mcrs_minecraft_registry_receive.workspace = true
 bytes.workspace = true
 mcrs_minecraft_fixtures.workspace = true
 mcrs_minecraft_client_jar = { workspace = true, features = ["test-support"] }
-mcrs_minecraft_player_motion_state.workspace = true
 nv-flip = "0.1.2"
 image = { version = "0.25", default-features = false, features = ["png"] }
 mcrs_minecraft_item_component_key.workspace = true
 mcrs_minecraft_dimension_key.workspace = true
+mcrs_minecraft_engine_section.workspace = true
+mcrs_minecraft_engine_bus.workspace = true
+mcrs_minecraft_render_layout.workspace = true
 
 [build-dependencies]
 flate2.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
-objc2-metal = { version = "0.3", default-features = false, features = ["std", "MTLCaptureManager", "MTLDevice"] }
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString", "NSURL", "NSError", "NSProcessInfo"] }
 
 [[example]]

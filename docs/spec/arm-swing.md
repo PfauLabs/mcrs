@@ -45,7 +45,8 @@ Out of scope:
 Rule tags follow `registry.md` and `docs/spec/README.md` (`black_box_confirmed` or `design`; kind
 `wire`, `semantic`, or `deviation`; confidence `high`). Rules rely on experiments against a
 vanilla server of the version in `assets/minecraft/version.json` and on
-`tools/mcrs_minecraft_probe/traces/arm_swing.json`.
+`tools/mcrs_minecraft_probe/traces/arm_swing.json`. In that trace, the exception class names
+and the packet class name of one disconnect text are replaced with `<decode error>`.
 
 ### 0.3 ID prefixes
 

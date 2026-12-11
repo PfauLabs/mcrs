@@ -1,4 +1,4 @@
-use mcrs_voxel::{BoundingBox, ColumnPos, SectionPos};
+use mcrs_voxel::{BoundingBox, ColumnPos, LocalPos};
 use std::collections::BTreeSet;
 
 use rustc_hash::{FxHashMap, FxHashSet};
@@ -234,7 +234,7 @@ fn reach(seed_field: FieldArea, budget_cells: u64) -> i32 {
     let stack = seed_field
         .height()
         .max(1)
-        .saturating_mul(SectionPos::VOLUME as u64);
+        .saturating_mul(LocalPos::COUNT as u64);
     ((budget_cells / stack.max(1)).isqrt() as i32 / 2).max(1)
 }
 

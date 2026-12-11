@@ -6,10 +6,9 @@
     reason = "a benchmark has no caller to return an error to"
 )]
 
-mod common;
 use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
-use mcrs_minecraft_worldgen_generator::ColumnBiomes;
-use mcrs_minecraft_worldgen_generator::ColumnCaches;
+use mcrs_minecraft_worldgen_terrain::ColumnBiomes;
+use mcrs_minecraft_worldgen_terrain::ColumnCaches;
 use std::sync::{Arc, Barrier};
 use std::time::Instant;
 
@@ -18,19 +17,18 @@ use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_worldgen_carver::config::CarverConfig;
 use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density_router::NoiseTerrain;
-use mcrs_minecraft_worldgen_generator::ColumnBlocks;
-use mcrs_minecraft_worldgen_generator::generation_planner::{
-    ColumnCarving, GenerationPlanner, PlanCarving, PlanInputs,
-};
-use mcrs_minecraft_worldgen_generator::modern_carvers::{CarverBiomeTable, SourceWindow};
-use mcrs_minecraft_worldgen_generator::routers::extent;
-use mcrs_minecraft_worldgen_generator::{
+use mcrs_minecraft_worldgen_seed_map::extent;
+use mcrs_minecraft_worldgen_staging::ColumnBlocks;
+use mcrs_minecraft_worldgen_terrain::{
     BetaCaveBlockIds, apply_beta_carvers, apply_beta_surface, beta_surface_rng,
     fill_column_dense_any,
 };
+use mcrs_minecraft_worldgen_terrain::{CarverBiomeTable, SourceWindow};
+use mcrs_minecraft_worldgen_terrain::{ColumnCarving, GenerationPlanner, PlanCarving, PlanInputs};
 use mcrs_voxel::ColumnPos;
 
-use common::support::{build_settings_router, corpus};
+use mcrs_minecraft_registry_fixtures::corpus;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::build_settings_router;
 
 fn build_beta_biome_source() -> BiomeSource {
     let mut names: Vec<String> = (0..11)
@@ -107,6 +105,9 @@ fn generate_chunk(
     carvers: &CarverBiomeTable,
 ) -> (f64, Stages) {
     let world_seed = terrain.router.world_seed as i64;
+    let BiomeSource::Beta { lookup: land, .. } = biome_source else {
+        panic!("the benchmark builds a Beta biome source");
+    };
     let mut stages = Stages::default();
     let started = Instant::now();
 
@@ -134,7 +135,7 @@ fn generate_chunk(
         chunk_x * 16,
         chunk_z * 16,
         terrain,
-        biome_source,
+        land,
         corpus(),
         &mut rng,
     );
@@ -170,7 +171,7 @@ fn generate_range(
     y_sections: &[i32],
     start: Option<&Barrier>,
 ) -> (Vec<f64>, Stages, f64) {
-    let terrain = build_settings_router("beta", seed);
+    let terrain = build_settings_router("beta", seed).unwrap();
     let biome_source = build_beta_biome_source();
     let carvers = beta_carvers(&biome_source);
     let mut times = Vec::with_capacity((to - from).max(0) as usize * side.max(0) as usize);
@@ -198,7 +199,7 @@ fn generate_range(
 }
 
 fn report_content(y_sections: &[i32], seed: u64) {
-    let terrain = build_settings_router("beta", seed);
+    let terrain = build_settings_router("beta", seed).unwrap();
     let biome_source = build_beta_biome_source();
     let mut column = ColumnBlocks::new(y_sections);
     let mut cells = AquiferCells::default();
@@ -220,7 +221,7 @@ fn report_content(y_sections: &[i32], seed: u64) {
         0,
         0,
         &terrain,
-        &biome_source,
+        &build_beta_lookup_table(),
         corpus(),
         &mut rng,
     );

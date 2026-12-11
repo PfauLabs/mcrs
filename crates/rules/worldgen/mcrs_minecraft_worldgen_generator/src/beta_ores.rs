@@ -1,6 +1,5 @@
 use mcrs_voxel::{BlockPos, BlockStateId};
 
-use crate::beta_chunk_seed;
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_random::Random;
@@ -103,7 +102,8 @@ pub fn apply_beta_ores_in<V: BlockVolumeMut>(
     world_seed: i64,
     ids: &BetaOreBlockIds,
 ) {
-    let mut rng = LegacyRandom::new(beta_chunk_seed(world_seed, chunk_x, chunk_z) as u64);
+    let mut rng =
+        LegacyRandom::new(LegacyRandom::beta_chunk_seed(world_seed, chunk_x, chunk_z) as u64);
     place_all_ores(volume, chunk_x, chunk_z, &mut rng, ids);
 }
 
@@ -157,8 +157,8 @@ pub fn place_all_ores<V: BlockVolumeMut, R: Random>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::tests::corpus;
     use mcrs_minecraft_random::legacy::LegacyRandom;
+    use mcrs_minecraft_registry_fixtures::corpus;
     use mcrs_minecraft_volume::BoxVolume;
     use mcrs_voxel::BoundingBox;
 

@@ -1,7 +1,7 @@
 use glam::DVec2;
 use mcrs_minecraft_entity::Life;
+use mcrs_minecraft_trig as trig;
 
-use crate::angle;
 use crate::body_turn;
 use crate::client_entity::ClientEntity;
 use crate::living::Living;
@@ -31,7 +31,7 @@ pub fn tick_entity(
     if let Some(living) = living {
         tick_living(entity, motion, living, data);
     }
-    motion.previous.yaw = angle::unwrap_towards(motion.previous.yaw, motion.current.yaw);
+    motion.previous.yaw = unwrap_towards(motion.previous.yaw, motion.current.yaw);
 }
 
 fn tick_living(entity: &ClientEntity, motion: &Motion, living: &mut Living, data: &SyncedData) {
@@ -76,6 +76,10 @@ fn tick_living(entity: &ClientEntity, motion: &Motion, living: &mut Living, data
         _ => {}
     }
 
-    living.previous_head_yaw = angle::unwrap_towards(living.previous_head_yaw, living.head_yaw);
-    living.previous_body_yaw = angle::unwrap_towards(living.previous_body_yaw, living.body_yaw);
+    living.previous_head_yaw = unwrap_towards(living.previous_head_yaw, living.head_yaw);
+    living.previous_body_yaw = unwrap_towards(living.previous_body_yaw, living.body_yaw);
+}
+
+fn unwrap_towards(angle: f32, reference: f32) -> f32 {
+    reference - trig::wrap_degrees(reference - angle)
 }

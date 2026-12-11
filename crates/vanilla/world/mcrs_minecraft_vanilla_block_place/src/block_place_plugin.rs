@@ -9,37 +9,41 @@ use mcrs_minecraft_block::definition::{BlockDefinitions, Blocks};
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_support::BlockSupport;
 use mcrs_minecraft_collision_shape::Aabb;
-use mcrs_minecraft_core::Direction;
+use mcrs_minecraft_core::{BlockStateNumber, Direction};
 use mcrs_minecraft_engine_block::{BlockBreakSet, UseItemOnRequest, eye_position, in_reach, reach};
-use mcrs_minecraft_engine_item::{Selected, Slots, StackCommandsExt};
-use mcrs_minecraft_engine_player::PlayerBody;
-use mcrs_minecraft_engine_player::SwingPlayer;
-use mcrs_minecraft_engine_player::TeleportState;
-use mcrs_minecraft_engine_shared::{OutboundPlayerPacket, PacketPayload, PlayerOpLevel, to};
-use mcrs_minecraft_engine_world::block_update::{BlockSetRequest, remove_block};
-use mcrs_minecraft_engine_world::entity::physics::Transform;
-use mcrs_minecraft_engine_world::entity::player::Player;
-use mcrs_minecraft_engine_world::session::{Owner, PlayerSession};
-use mcrs_minecraft_engine_world::tick::TickSet;
-use mcrs_minecraft_engine_world::world::dimension::InDimension;
-use mcrs_minecraft_engine_world::world::storage::view::WorldView;
+use mcrs_minecraft_engine_block_update::{BlockSetRequest, remove_block};
+use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, to};
+use mcrs_minecraft_engine_dimension::InDimension;
+use mcrs_minecraft_engine_entity::{Player, Transform};
+use mcrs_minecraft_engine_item::{StackCommandsExt, Stacks};
+use mcrs_minecraft_engine_player_state::PlayerBody;
+use mcrs_minecraft_engine_player_state::TeleportState;
+use mcrs_minecraft_engine_player_swing::SwingPlayer;
+use mcrs_minecraft_engine_section::WorldView;
+use mcrs_minecraft_engine_session::{Owner, PlayerSession};
+use mcrs_minecraft_engine_shared::PlayerOpLevel;
+use mcrs_minecraft_engine_slots::{Selected, Slots};
+use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_inventory_player::OFF_HAND;
 use mcrs_minecraft_item::Items;
-use mcrs_minecraft_item_component::{Count, InteractAnimation, Kind, SwingAnimation, SwingKind};
+use mcrs_minecraft_item_shape::Holds;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_pose::Dimensions;
-use mcrs_minecraft_protocol_game::block::BlockStateNumber;
-use mcrs_minecraft_protocol_game::clientbound::{
+use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundBlockUpdate, ClientboundSystemChatPacket,
 };
-use mcrs_minecraft_protocol_game::{Hand, SwingAnimationKind};
+use mcrs_minecraft_protocol_field::Hand;
+use mcrs_minecraft_protocol_field::SwingAnimationKind;
 use mcrs_minecraft_resource_id::Id;
+use mcrs_minecraft_swing::{SwingAnimation, SwingKind};
 use mcrs_minecraft_text::{Color, IntoText, RawText, Text, TranslateArg};
+use mcrs_minecraft_vanilla_swing::InteractAnimation;
 use mcrs_minecraft_volume::{BlockVolume, Unavailable, Volume};
 use mcrs_voxel::{BlockPos, BlockStateId};
 use rustc_hash::FxHashMap;
 
+use crate::adventure_rules::{AdventureRules, Clicked};
 use crate::{Click, Spot, placed_state, replaceable};
 
 #[derive(Clone)]
@@ -90,11 +94,12 @@ fn place_blocks(
     mut requests: MessageReader<UseItemOnRequest>,
     placers: Query<PlacerItem>,
     bodies: Query<(&Transform, &PlayerGameMode, PlayerBody), With<Player>>,
-    stacks: Query<(&Kind, &Count, Option<&InteractAnimation>)>,
+    stacks: Stacks,
     world: WorldView,
     definitions: Option<Res<Blocks>>,
     support: Option<Res<BlockSupport>>,
     items: Option<Res<Items>>,
+    adventure: AdventureRules,
     mut packets: MessageWriter<OutboundPlayerPacket>,
     mut blocks: MessageWriter<BlockSetRequest>,
     mut swings: MessageWriter<SwingPlayer>,
@@ -176,6 +181,18 @@ fn place_blocks(
                 op_level: op_level.map_or(0, |level| level.clamped()),
                 held: held_item.block,
                 body: body_of(transform, dimensions),
+                can_place_on: mode.0 != GameMode::Adventure
+                    || adventure.allows(
+                        &stacks,
+                        held_item.stack,
+                        &definitions,
+                        Clicked {
+                            dimension: dimension.0,
+                            pos: clicked,
+                            state: clicked_state,
+                            entity_current: !placed.contains_key(&clicked),
+                        },
+                    ),
             };
             let click = Click {
                 face: request.face,
@@ -232,6 +249,7 @@ struct Placer {
     op_level: u8,
     held: Id<Block>,
     body: Aabb,
+    can_place_on: bool,
 }
 
 fn body_of(transform: &Transform, dimensions: Dimensions) -> Aabb {
@@ -247,8 +265,10 @@ fn place(
     mut others: impl Iterator<Item = Aabb>,
     (lowest, highest): (i32, i32),
 ) -> Option<(BlockPos, BlockStateId)> {
-    if matches!(placer.mode, GameMode::Spectator | GameMode::Adventure) {
-        return None;
+    match placer.mode {
+        GameMode::Spectator => return None,
+        GameMode::Adventure if !placer.can_place_on => return None,
+        _ => {}
     }
     let (target, replaced) = if replaceable(definitions, clicked.1, placer.held, Spot::Clicked) {
         clicked
@@ -327,14 +347,17 @@ fn placement_swing(player: Entity, hand: Hand, animation: Option<SwingAnimation>
 fn block_item(
     definitions: &BlockDefinitions,
     items: &Items,
-    stacks: &Query<(&Kind, &Count, Option<&InteractAnimation>)>,
+    stacks: &Stacks,
     stack: Entity,
 ) -> Option<BlockItem> {
-    let (kind, count, interact) = stacks.get(stack).ok()?;
-    let state = items.get(Id::checked(kind.0, items.len())?)?.block_placer?;
+    let view = stacks.view(stack)?;
+    let state = items
+        .get(Id::checked(stacks.kind(stack)?.0, items.len())?)?
+        .block_placer?;
+    let interact: Option<InteractAnimation> = view.get();
     Some(BlockItem {
         block: definitions.block_index(state)?,
-        count: count.get(),
+        count: stacks.count(stack)?.get(),
         interact: interact.map(|animation| animation.0),
     })
 }
@@ -366,4 +389,66 @@ fn block_update(pos: BlockPos, state: BlockStateId) -> PacketPayload {
         block_pos: pos,
         block_state_id: BlockStateNumber(state.number()),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use glam::DVec3;
+    use mcrs_minecraft_registry_fixtures::test_corpus;
+
+    fn placed_in(mode: GameMode, can_place_on: bool) -> bool {
+        let definitions: &BlockDefinitions = &test_corpus().0;
+        let state = |name: &str| {
+            definitions
+                .default_state(&format!("minecraft:{name}"))
+                .expect("the block exists")
+        };
+        let dirt = definitions.block_index(state("dirt")).expect("a block");
+        let placer = Placer {
+            mode,
+            op_level: 0,
+            held: dirt,
+            body: Aabb::of_body(DVec3::splat(100.0), 0.6, 1.8),
+            can_place_on,
+        };
+        let click = Click {
+            face: Direction::Up,
+            cursor_y: 1.0,
+            yaw: 0.0,
+            pitch: 0.0,
+        };
+        let spots = (
+            (BlockPos::new(0, 0, 0), state("stone")),
+            (BlockPos::new(0, 1, 0), Some(BlockStateId::AIR)),
+        );
+        place(
+            definitions,
+            &placer,
+            &click,
+            spots,
+            |_, _| true,
+            std::iter::empty(),
+            (-64, 320),
+        )
+        .is_some()
+    }
+
+    #[test]
+    fn only_adventure_mode_reads_the_can_place_on_test_plc_inv_003_010() {
+        let cases = [
+            (GameMode::Survival, false, true),
+            (GameMode::Creative, false, true),
+            (GameMode::Adventure, true, true),
+            (GameMode::Adventure, false, false),
+            (GameMode::Spectator, true, false),
+        ];
+        for (mode, can_place_on, placed) in cases {
+            assert_eq!(
+                placed_in(mode, can_place_on),
+                placed,
+                "{mode:?} {can_place_on}"
+            );
+        }
+    }
 }

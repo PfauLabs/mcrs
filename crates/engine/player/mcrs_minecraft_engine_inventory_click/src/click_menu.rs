@@ -1,6 +1,6 @@
 use mcrs_minecraft_engine_inventory_menu::MenuButtons;
 use mcrs_minecraft_engine_inventory_menu::MenuParts;
-use mcrs_minecraft_engine_item::SlotRef;
+use mcrs_minecraft_engine_slots::SlotRef;
 use mcrs_minecraft_inventory_click::Menu;
 use mcrs_minecraft_inventory_menu::MenuLayout;
 

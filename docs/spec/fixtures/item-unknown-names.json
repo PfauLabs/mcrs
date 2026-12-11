@@ -1,0 +1,1020 @@
+{
+  "values": [
+    {
+      "kind": "tool",
+      "input": "{\"rules\":[{\"blocks\":\"#minecraft:logs\"}]}",
+      "json": "{\"rules\":[{\"blocks\":\"#minecraft:logs\"}]}",
+      "nbt": "0a09000572756c65730a00000001080006626c6f636b73000f236d696e6563726166743a6c6f67730000",
+      "hash": -1786399822,
+      "wire": "01000e6d696e6563726166743a6c6f677300003f8000000101"
+    },
+    {
+      "kind": "equippable",
+      "input": "{\"slot\":\"head\",\"allowed_entities\":\"#minecraft:skeletons\"}",
+      "json": "{\"slot\":\"head\",\"allowed_entities\":\"#minecraft:skeletons\"}",
+      "nbt": "0a080010616c6c6f7765645f656e7469746965730014236d696e6563726166743a736b656c65746f6e73080004736c6f7400046865616400",
+      "hash": 870847394,
+      "wire": "040000000100136d696e6563726166743a736b656c65746f6e73010101000000"
+    },
+    {
+      "kind": "damage_resistant",
+      "input": "{\"types\":\"#minecraft:is_fire\"}",
+      "json": "{\"types\":\"#minecraft:is_fire\"}",
+      "nbt": "0a08000574797065730012236d696e6563726166743a69735f6669726500",
+      "hash": 1644159004,
+      "wire": "00116d696e6563726166743a69735f66697265"
+    },
+    {
+      "kind": "repairable",
+      "input": "{\"items\":\"#minecraft:planks\"}",
+      "json": "{\"items\":\"#minecraft:planks\"}",
+      "nbt": "0a0800056974656d730011236d696e6563726166743a706c616e6b7300",
+      "hash": -1036843399,
+      "wire": "00106d696e6563726166743a706c616e6b73"
+    },
+    {
+      "kind": "provides_banner_patterns",
+      "input": "\"#minecraft:pattern_item/creeper\"",
+      "json": "\"#minecraft:pattern_item/creeper\"",
+      "nbt": "08001f236d696e6563726166743a7061747465726e5f6974656d2f63726565706572",
+      "hash": -512904750,
+      "wire": "001e6d696e6563726166743a7061747465726e5f6974656d2f63726565706572"
+    },
+    {
+      "kind": "death_protection",
+      "input": "{\"death_effects\":[{\"type\":\"minecraft:remove_effects\",\"effects\":[\"minecraft:speed\"]}]}",
+      "json": "{\"death_effects\":[{\"effects\":\"minecraft:speed\",\"type\":\"minecraft:remove_effects\"}]}",
+      "nbt": "0a09000d64656174685f656666656374730a0000000108000765666665637473000f6d696e6563726166743a73706565640800047479706500186d696e6563726166743a72656d6f76655f656666656374730000",
+      "hash": -1416830089,
+      "wire": "01010200"
+    },
+    {
+      "kind": "lock",
+      "input": "{\"predicates\":{\"minecraft:potion_contents\":{\"potions\":\"#minecraft:douses_fire\"}}}",
+      "json": "{\"predicates\":{\"minecraft:potion_contents\":{\"potions\":\"#minecraft:douses_fire\"}}}",
+      "nbt": "0a0a000a707265646963617465730a00196d696e6563726166743a706f74696f6e5f636f6e74656e7473080007706f74696f6e730016236d696e6563726166743a646f757365735f66697265000000",
+      "hash": 1501722313,
+      "wire": "0a0a000a707265646963617465730a00196d696e6563726166743a706f74696f6e5f636f6e74656e7473080007706f74696f6e730016236d696e6563726166743a646f757365735f66697265000000"
+    },
+    {
+      "kind": "lock",
+      "input": "{\"predicates\":{\"minecraft:attribute_modifiers\":{\"modifiers\":{\"contains\":[{\"attribute\":\"minecraft:armor\"}]}}}}",
+      "json": "{\"predicates\":{\"minecraft:attribute_modifiers\":{\"modifiers\":{\"contains\":[{\"attribute\":\"minecraft:armor\"}]}}}}",
+      "nbt": "0a0a000a707265646963617465730a001d6d696e6563726166743a6174747269627574655f6d6f646966696572730a00096d6f64696669657273090008636f6e7461696e730a00000001080009617474726962757465000f6d696e6563726166743a61726d6f720000000000",
+      "hash": -121653216,
+      "wire": "0a0a000a707265646963617465730a001d6d696e6563726166743a6174747269627574655f6d6f646966696572730a00096d6f64696669657273090008636f6e7461696e730a00000001080009617474726962757465000f6d696e6563726166743a61726d6f720000000000"
+    },
+    {
+      "kind": "lock",
+      "input": "{\"predicates\":{\"minecraft:enchantments\":[{\"enchantments\":\"#minecraft:curse\"}]}}",
+      "json": "{\"predicates\":{\"minecraft:enchantments\":[{\"enchantments\":\"#minecraft:curse\"}]}}",
+      "nbt": "0a0a000a707265646963617465730900166d696e6563726166743a656e6368616e746d656e74730a0000000108000c656e6368616e746d656e74730010236d696e6563726166743a6375727365000000",
+      "hash": -1247206882,
+      "wire": "0a0a000a707265646963617465730900166d696e6563726166743a656e6368616e746d656e74730a0000000108000c656e6368616e746d656e74730010236d696e6563726166743a6375727365000000"
+    },
+    {
+      "kind": "lock",
+      "input": "{\"predicates\":{\"minecraft:jukebox_playable\":{\"song\":\"minecraft:pigstep\"}}}",
+      "json": "{\"predicates\":{\"minecraft:jukebox_playable\":{\"song\":\"minecraft:pigstep\"}}}",
+      "nbt": "0a0a000a707265646963617465730a001a6d696e6563726166743a6a756b65626f785f706c617961626c65080004736f6e6700116d696e6563726166743a70696773746570000000",
+      "hash": 637279290,
+      "wire": "0a0a000a707265646963617465730a001a6d696e6563726166743a6a756b65626f785f706c617961626c65080004736f6e6700116d696e6563726166743a70696773746570000000"
+    },
+    {
+      "kind": "lock",
+      "input": "{\"predicates\":{\"minecraft:trim\":{\"material\":\"minecraft:iron\"}}}",
+      "json": "{\"predicates\":{\"minecraft:trim\":{\"material\":\"minecraft:iron\"}}}",
+      "nbt": "0a0a000a707265646963617465730a000e6d696e6563726166743a7472696d0800086d6174657269616c000e6d696e6563726166743a69726f6e000000",
+      "hash": -306190558,
+      "wire": "0a0a000a707265646963617465730a000e6d696e6563726166743a7472696d0800086d6174657269616c000e6d696e6563726166743a69726f6e000000"
+    },
+    {
+      "kind": "lock",
+      "input": "{\"predicates\":{\"minecraft:trim\":{\"pattern\":\"minecraft:coast\"}}}",
+      "json": "{\"predicates\":{\"minecraft:trim\":{\"pattern\":\"minecraft:coast\"}}}",
+      "nbt": "0a0a000a707265646963617465730a000e6d696e6563726166743a7472696d0800077061747465726e000f6d696e6563726166743a636f617374000000",
+      "hash": 1713929034,
+      "wire": "0a0a000a707265646963617465730a000e6d696e6563726166743a7472696d0800077061747465726e000f6d696e6563726166743a636f617374000000"
+    },
+    {
+      "kind": "lock",
+      "input": "{\"predicates\":{\"minecraft:villager/variant\":\"minecraft:plains\"}}",
+      "json": "{\"predicates\":{\"minecraft:villager/variant\":\"minecraft:plains\"}}",
+      "nbt": "0a0a000a7072656469636174657308001a6d696e6563726166743a76696c6c616765722f76617269616e7400106d696e6563726166743a706c61696e730000",
+      "hash": -752816164,
+      "wire": "0a0a000a7072656469636174657308001a6d696e6563726166743a76696c6c616765722f76617269616e7400106d696e6563726166743a706c61696e730000"
+    },
+    {
+      "kind": "lock",
+      "input": "{\"items\":\"#minecraft:planks\"}",
+      "json": "{\"items\":\"#minecraft:planks\"}",
+      "nbt": "0a0800056974656d730011236d696e6563726166743a706c616e6b7300",
+      "hash": -1036843399,
+      "wire": "0a0800056974656d730011236d696e6563726166743a706c616e6b7300"
+    },
+    {
+      "kind": "attribute_modifiers",
+      "input": "[{\"type\":\"minecraft:armor\",\"id\":\"mcrs:c\",\"amount\":-1.5,\"operation\":\"add_multiplied_total\"}]",
+      "json": "[{\"type\":\"minecraft:armor\",\"id\":\"mcrs:c\",\"amount\":-1.5,\"operation\":\"add_multiplied_total\"}]",
+      "nbt": "090a00000001060006616d6f756e74bff8000000000000080002696400066d6372733a6308000474797065000f6d696e6563726166743a61726d6f720800096f7065726174696f6e00146164645f6d756c7469706c6965645f746f74616c00",
+      "hash": 1438469014,
+      "wire": "0101066d6372733a63bff8000000000000020000"
+    },
+    {
+      "kind": "debug_stick_state",
+      "input": "{\"minecraft:oak_log\":\"axis\"}",
+      "json": "{\"minecraft:oak_log\":\"axis\"}",
+      "nbt": "0a0800116d696e6563726166743a6f616b5f6c6f6700046178697300",
+      "hash": -292554263,
+      "wire": "0a0800116d696e6563726166743a6f616b5f6c6f6700046178697300"
+    },
+    {
+      "kind": "tool",
+      "input": "{\"rules\":[{\"blocks\":[\"minecraft:stone\"]}]}",
+      "json": "{\"rules\":[{\"blocks\":\"minecraft:stone\"}]}",
+      "nbt": "0a09000572756c65730a00000001080006626c6f636b73000f6d696e6563726166743a73746f6e650000",
+      "hash": 1350194957,
+      "wire": "01020100003f8000000101"
+    },
+    {
+      "kind": "block_transformer",
+      "input": "\"minecraft:hoe\"",
+      "json": "\"minecraft:hoe\"",
+      "nbt": "08000d6d696e6563726166743a686f65",
+      "hash": 217335778,
+      "wire": "01"
+    },
+    {
+      "kind": "cat/variant",
+      "input": "\"minecraft:black\"",
+      "json": "\"minecraft:black\"",
+      "nbt": "08000f6d696e6563726166743a626c61636b",
+      "hash": 1542049708,
+      "wire": "01"
+    },
+    {
+      "kind": "cat/sound_variant",
+      "input": "\"minecraft:royal\"",
+      "json": "\"minecraft:royal\"",
+      "nbt": "08000f6d696e6563726166743a726f79616c",
+      "hash": 1746426940,
+      "wire": "01"
+    },
+    {
+      "kind": "chicken/variant",
+      "input": "\"minecraft:warm\"",
+      "json": "\"minecraft:warm\"",
+      "nbt": "08000e6d696e6563726166743a7761726d",
+      "hash": -74576610,
+      "wire": "02"
+    },
+    {
+      "kind": "chicken/sound_variant",
+      "input": "\"minecraft:picky\"",
+      "json": "\"minecraft:picky\"",
+      "nbt": "08000f6d696e6563726166743a7069636b79",
+      "hash": 410346763,
+      "wire": "01"
+    },
+    {
+      "kind": "cow/variant",
+      "input": "\"minecraft:warm\"",
+      "json": "\"minecraft:warm\"",
+      "nbt": "08000e6d696e6563726166743a7761726d",
+      "hash": -74576610,
+      "wire": "02"
+    },
+    {
+      "kind": "cow/sound_variant",
+      "input": "\"minecraft:moody\"",
+      "json": "\"minecraft:moody\"",
+      "nbt": "08000f6d696e6563726166743a6d6f6f6479",
+      "hash": -1242310052,
+      "wire": "01"
+    },
+    {
+      "kind": "frog/variant",
+      "input": "\"minecraft:warm\"",
+      "json": "\"minecraft:warm\"",
+      "nbt": "08000e6d696e6563726166743a7761726d",
+      "hash": -74576610,
+      "wire": "02"
+    },
+    {
+      "kind": "pig/variant",
+      "input": "\"minecraft:warm\"",
+      "json": "\"minecraft:warm\"",
+      "nbt": "08000e6d696e6563726166743a7761726d",
+      "hash": -74576610,
+      "wire": "02"
+    },
+    {
+      "kind": "pig/sound_variant",
+      "input": "\"minecraft:mini\"",
+      "json": "\"minecraft:mini\"",
+      "nbt": "08000e6d696e6563726166743a6d696e69",
+      "hash": -449486635,
+      "wire": "02"
+    },
+    {
+      "kind": "wolf/variant",
+      "input": "\"minecraft:pale\"",
+      "json": "\"minecraft:pale\"",
+      "nbt": "08000e6d696e6563726166743a70616c65",
+      "hash": 1202064139,
+      "wire": "03"
+    },
+    {
+      "kind": "wolf/sound_variant",
+      "input": "\"minecraft:cute\"",
+      "json": "\"minecraft:cute\"",
+      "nbt": "08000e6d696e6563726166743a63757465",
+      "hash": 1968001092,
+      "wire": "03"
+    },
+    {
+      "kind": "zombie_nautilus/variant",
+      "input": "\"minecraft:warm\"",
+      "json": "\"minecraft:warm\"",
+      "nbt": "08000e6d696e6563726166743a7761726d",
+      "hash": -74576610,
+      "wire": "01"
+    },
+    {
+      "kind": "death_protection",
+      "input": "{\"death_effects\":[{\"type\":\"minecraft:clear_all_effects\"}]}",
+      "json": "{\"death_effects\":[{\"type\":\"minecraft:clear_all_effects\"}]}",
+      "nbt": "0a09000d64656174685f656666656374730a0000000108000474797065001b6d696e6563726166743a636c6561725f616c6c5f656666656374730000",
+      "hash": 1103435691,
+      "wire": "0102"
+    },
+    {
+      "kind": "damage_type",
+      "input": "\"minecraft:lava\"",
+      "json": "\"minecraft:lava\"",
+      "nbt": "08000e6d696e6563726166743a6c617661",
+      "hash": 1312494734,
+      "wire": "18"
+    },
+    {
+      "kind": "tooltip_display",
+      "input": "{\"hidden_components\":[\"minecraft:lore\"]}",
+      "json": "{\"hidden_components\":[\"minecraft:lore\"]}",
+      "nbt": "0a09001168696464656e5f636f6d706f6e656e74730800000001000e6d696e6563726166743a6c6f726500",
+      "hash": -1310295653,
+      "wire": "00010b"
+    },
+    {
+      "kind": "lock",
+      "input": "{\"components\":{\"minecraft:max_stack_size\":16}}",
+      "json": "{\"components\":{\"minecraft:max_stack_size\":16}}",
+      "nbt": "0a0a000a636f6d706f6e656e74730300186d696e6563726166743a6d61785f737461636b5f73697a65000000100000",
+      "hash": 56791924,
+      "wire": "0a0a000a636f6d706f6e656e74730300186d696e6563726166743a6d61785f737461636b5f73697a65000000100000"
+    },
+    {
+      "kind": "can_break",
+      "input": "{\"components\":{\"minecraft:max_stack_size\":16}}",
+      "json": "{\"components\":{\"minecraft:max_stack_size\":16}}",
+      "nbt": "0a0a000a636f6d706f6e656e74730300186d696e6563726166743a6d61785f737461636b5f73697a65000000100000",
+      "hash": 56791924,
+      "wire": "0100000001011000"
+    },
+    {
+      "kind": "lock",
+      "input": "{\"predicates\":{\"minecraft:damage\":{}}}",
+      "json": "{\"predicates\":{\"minecraft:damage\":{}}}",
+      "nbt": "0a0a000a707265646963617465730a00106d696e6563726166743a64616d616765000000",
+      "hash": 357172252,
+      "wire": "0a0a000a707265646963617465730a00106d696e6563726166743a64616d616765000000"
+    },
+    {
+      "kind": "can_break",
+      "input": "{\"predicates\":{\"minecraft:damage\":{}}}",
+      "json": "{\"predicates\":{\"minecraft:damage\":{}}}",
+      "nbt": "0a0a000a707265646963617465730a00106d696e6563726166743a64616d616765000000",
+      "hash": 357172252,
+      "wire": "01000000000101000a00"
+    },
+    {
+      "kind": "provides_pottery_pattern",
+      "input": "\"minecraft:skull\"",
+      "json": "\"minecraft:skull\"",
+      "nbt": "08000f6d696e6563726166743a736b756c6c",
+      "hash": 8614449,
+      "wire": "15"
+    },
+    {
+      "kind": "enchantments",
+      "input": "{\"minecraft:sharpness\":5}",
+      "json": "{\"minecraft:sharpness\":5}",
+      "nbt": "0a0300136d696e6563726166743a73686172706e6573730000000500",
+      "hash": 1722377199,
+      "wire": "012105"
+    },
+    {
+      "kind": "map_decorations",
+      "input": "{\"a\":{\"type\":\"minecraft:target_x\",\"x\":0.0,\"z\":0.0,\"rotation\":0.0}}",
+      "json": "{\"a\":{\"type\":\"minecraft:target_x\",\"x\":0.0,\"z\":0.0,\"rotation\":0.0}}",
+      "nbt": "0a0a000161050008726f746174696f6e000000000600017800000000000000000600017a00000000000000000800047479706500126d696e6563726166743a7461726765745f780000",
+      "hash": 1036791019,
+      "wire": "0a0a000161050008726f746174696f6e000000000600017800000000000000000600017a00000000000000000800047479706500126d696e6563726166743a7461726765745f780000"
+    },
+    {
+      "kind": "suspicious_stew_effects",
+      "input": "[{\"id\":\"minecraft:speed\"}]",
+      "json": "[{\"id\":\"minecraft:speed\"}]",
+      "nbt": "090a000000010800026964000f6d696e6563726166743a737065656400",
+      "hash": -748833595,
+      "wire": "0100a001"
+    },
+    {
+      "kind": "potion_contents",
+      "input": "\"minecraft:swiftness\"",
+      "json": "{\"potion\":\"minecraft:swiftness\"}",
+      "nbt": "0a080006706f74696f6e00136d696e6563726166743a73776966746e65737300",
+      "hash": -1164789092,
+      "wire": "010d000000"
+    },
+    {
+      "kind": "villager/variant",
+      "input": "\"minecraft:plains\"",
+      "json": "\"minecraft:plains\"",
+      "nbt": "0800106d696e6563726166743a706c61696e73",
+      "hash": -459207864,
+      "wire": "02"
+    },
+    {
+      "kind": "banner_patterns",
+      "input": "[{\"pattern\":\"minecraft:creeper\",\"color\":\"red\"}]",
+      "json": "[{\"pattern\":\"minecraft:creeper\",\"color\":\"red\"}]",
+      "nbt": "090a00000001080005636f6c6f7200037265640800077061747465726e00116d696e6563726166743a6372656570657200",
+      "hash": -449385823,
+      "wire": "01050e"
+    },
+    {
+      "kind": "instrument",
+      "input": "\"minecraft:ponder_goat_horn\"",
+      "json": "\"minecraft:ponder_goat_horn\"",
+      "nbt": "08001a6d696e6563726166743a706f6e6465725f676f61745f686f726e",
+      "hash": -1123313158,
+      "wire": "05"
+    },
+    {
+      "kind": "jukebox_playable",
+      "input": "\"minecraft:pigstep\"",
+      "json": "\"minecraft:pigstep\"",
+      "nbt": "0800116d696e6563726166743a70696773746570",
+      "hash": -1338710766,
+      "wire": "10"
+    },
+    {
+      "kind": "painting/variant",
+      "input": "\"minecraft:kebab\"",
+      "json": "\"minecraft:kebab\"",
+      "nbt": "08000f6d696e6563726166743a6b65626162",
+      "hash": -670067346,
+      "wire": "19"
+    },
+    {
+      "kind": "instrument",
+      "input": "{\"sound_event\":\"minecraft:entity.item.break\",\"use_duration\":7.0,\"range\":256.0,\"description\":\"Horn\"}",
+      "json": "{\"sound_event\":\"minecraft:entity.item.break\",\"use_duration\":7.0,\"range\":256.0,\"description\":\"Horn\"}",
+      "nbt": "0a08000b736f756e645f6576656e74001b6d696e6563726166743a656e746974792e6974656d2e627265616b05000572616e67654380000008000b6465736372697074696f6e0004486f726e05000c7573655f6475726174696f6e40e0000000",
+      "hash": -23971197,
+      "wire": "008e0540e000004380000000080004486f726e"
+    },
+    {
+      "kind": "trim",
+      "input": "{\"material\":\"minecraft:iron\",\"pattern\":\"minecraft:coast\"}",
+      "json": "{\"material\":\"minecraft:iron\",\"pattern\":\"minecraft:coast\"}",
+      "nbt": "0a0800086d6174657269616c000e6d696e6563726166743a69726f6e0800077061747465726e000f6d696e6563726166743a636f61737400",
+      "hash": 256814178,
+      "wire": "0602"
+    },
+    {
+      "kind": "provides_trim_material",
+      "input": "\"minecraft:iron\"",
+      "json": "\"minecraft:iron\"",
+      "nbt": "08000e6d696e6563726166743a69726f6e",
+      "hash": -139042114,
+      "wire": "06"
+    },
+    {
+      "kind": "entity_data",
+      "input": "{\"id\":\"minecraft:pig\"}",
+      "json": "{\"id\":\"minecraft:pig\"}",
+      "nbt": "0a0800026964000d6d696e6563726166743a70696700",
+      "hash": -844606605,
+      "wire": "670a00"
+    },
+    {
+      "kind": "bees",
+      "input": "[{\"entity_data\":{\"id\":\"minecraft:bee\"},\"ticks_in_hive\":0,\"min_ticks_in_hive\":0}]",
+      "json": "[{\"entity_data\":{\"id\":\"minecraft:bee\"},\"ticks_in_hive\":0,\"min_ticks_in_hive\":0}]",
+      "nbt": "090a0000000103000d7469636b735f696e5f68697665000000000a000b656e746974795f646174610800026964000d6d696e6563726166743a626565000300116d696e5f7469636b735f696e5f686976650000000000",
+      "hash": 1588855246,
+      "wire": "010b0a000000"
+    },
+    {
+      "kind": "equippable",
+      "input": "{\"slot\":\"head\",\"allowed_entities\":[\"minecraft:pig\"]}",
+      "json": "{\"slot\":\"head\",\"allowed_entities\":\"minecraft:pig\"}",
+      "nbt": "0a080010616c6c6f7765645f656e746974696573000d6d696e6563726166743a706967080004736c6f7400046865616400",
+      "hash": -710145154,
+      "wire": "04000000010267010101000000"
+    },
+    {
+      "kind": "repairable",
+      "input": "{\"items\":[\"minecraft:stone\"]}",
+      "json": "{\"items\":\"minecraft:stone\"}",
+      "nbt": "0a0800056974656d73000f6d696e6563726166743a73746f6e6500",
+      "hash": -75597982,
+      "wire": "0201"
+    },
+    {
+      "kind": "block_entity_data",
+      "input": "{\"id\":\"minecraft:mob_spawner\"}",
+      "json": "{\"id\":\"minecraft:mob_spawner\"}",
+      "nbt": "0a080002696400156d696e6563726166743a6d6f625f737061776e657200",
+      "hash": 1644926127,
+      "wire": "090a00"
+    }
+  ],
+  "errors": [
+    {
+      "kind": "tool",
+      "input": "{\"rules\":[{\"blocks\":\"#mcrs_none:logs\"}]}",
+      "error": "Missing tag: 'mcrs_none:logs' in 'minecraft:block'"
+    },
+    {
+      "kind": "equippable",
+      "input": "{\"slot\":\"head\",\"allowed_entities\":\"#mcrs_none:skeletons\"}",
+      "error": "Missing tag: 'mcrs_none:skeletons' in 'minecraft:entity_type'"
+    },
+    {
+      "kind": "damage_resistant",
+      "input": "{\"types\":\"#mcrs_none:is_fire\"}",
+      "error": "Missing tag: 'mcrs_none:is_fire' in 'minecraft:damage_type'"
+    },
+    {
+      "kind": "repairable",
+      "input": "{\"items\":\"#mcrs_none:planks\"}",
+      "error": "Missing tag: 'mcrs_none:planks' in 'minecraft:item'"
+    },
+    {
+      "kind": "provides_banner_patterns",
+      "input": "\"#mcrs_none:pattern_item/creeper\"",
+      "error": "Missing tag: 'mcrs_none:pattern_item/creeper' in 'minecraft:banner_pattern'"
+    },
+    {
+      "kind": "lock",
+      "input": "{\"predicates\":{\"minecraft:potion_contents\":{\"potions\":\"#mcrs_none:douses_fire\"}}}",
+      "error": "Missing tag: 'mcrs_none:douses_fire' in 'minecraft:potion' missed input: {\"minecraft:potion_contents\":{\"potions\":\"#mcrs_none:douses_fire\"}}"
+    },
+    {
+      "kind": "lock",
+      "input": "{\"predicates\":{\"minecraft:enchantments\":[{\"enchantments\":\"#mcrs_none:curse\"}]}}",
+      "error": "Missing tag: 'mcrs_none:curse' in 'minecraft:enchantment' missed input: {\"minecraft:enchantments\":[{\"enchantments\":\"#mcrs_none:curse\"}]}"
+    },
+    {
+      "kind": "lock",
+      "input": "{\"items\":\"#mcrs_none:planks\"}",
+      "error": "Missing tag: 'mcrs_none:planks' in 'minecraft:item'"
+    },
+    {
+      "kind": "lock",
+      "input": "{\"predicates\":{\"minecraft:attribute_modifiers\":{\"modifiers\":{\"contains\":[{\"attribute\":\"#mcrs_none:armor\"}]}}}}",
+      "error": "Missing tag: 'mcrs_none:armor' in 'minecraft:attribute' missed input: {\"minecraft:attribute_modifiers\":{\"modifiers\":{\"contains\":[{\"attribute\":\"#mcrs_none:armor\"}]}}}"
+    },
+    {
+      "kind": "lock",
+      "input": "{\"predicates\":{\"minecraft:jukebox_playable\":{\"song\":\"#mcrs_none:pigstep\"}}}",
+      "error": "Missing tag: 'mcrs_none:pigstep' in 'minecraft:jukebox_song' missed input: {\"minecraft:jukebox_playable\":{\"song\":\"#mcrs_none:pigstep\"}}"
+    },
+    {
+      "kind": "lock",
+      "input": "{\"predicates\":{\"minecraft:trim\":{\"material\":\"#mcrs_none:iron\"}}}",
+      "error": "Missing tag: 'mcrs_none:iron' in 'minecraft:trim_material' missed input: {\"minecraft:trim\":{\"material\":\"#mcrs_none:iron\"}}"
+    },
+    {
+      "kind": "lock",
+      "input": "{\"predicates\":{\"minecraft:trim\":{\"pattern\":\"#mcrs_none:coast\"}}}",
+      "error": "Missing tag: 'mcrs_none:coast' in 'minecraft:trim_pattern' missed input: {\"minecraft:trim\":{\"pattern\":\"#mcrs_none:coast\"}}"
+    },
+    {
+      "kind": "lock",
+      "input": "{\"predicates\":{\"minecraft:villager/variant\":\"#mcrs_none:plains\"}}",
+      "error": "Missing tag: 'mcrs_none:plains' in 'minecraft:villager_type' missed input: {\"minecraft:villager/variant\":\"#mcrs_none:plains\"}"
+    },
+    {
+      "kind": "death_protection",
+      "input": "{\"death_effects\":[{\"type\":\"minecraft:remove_effects\",\"effects\":\"#mcrs_none:speed\"}]}",
+      "error": "Missing tag: 'mcrs_none:speed' in 'minecraft:mob_effect'"
+    },
+    {
+      "kind": "attribute_modifiers",
+      "input": "[{\"type\":\"mcrs_none:armor\",\"id\":\"mcrs:c\",\"amount\":-1.5,\"operation\":\"add_multiplied_total\"}]",
+      "error": "Unknown registry key in minecraft:attribute: mcrs_none:armor"
+    },
+    {
+      "kind": "debug_stick_state",
+      "input": "{\"mcrs_none:oak_log\":\"axis\"}",
+      "error": "Unknown registry key in minecraft:block: mcrs_none:oak_log; Unknown registry key in minecraft:block: mcrs_none:oak_log missed input: {\"mcrs_none:oak_log\":\"axis\"}"
+    },
+    {
+      "kind": "tool",
+      "input": "{\"rules\":[{\"blocks\":[\"mcrs_none:stone\"]}]}",
+      "error": "Failed to get element mcrs_none:stone from registry minecraft:block"
+    },
+    {
+      "kind": "block_transformer",
+      "input": "\"mcrs_none:hoe\"",
+      "error": "Failed to get element mcrs_none:hoe from registry minecraft:block_transformer"
+    },
+    {
+      "kind": "cat/variant",
+      "input": "\"mcrs_none:black\"",
+      "error": "Failed to get element mcrs_none:black from registry minecraft:cat_variant"
+    },
+    {
+      "kind": "cat/sound_variant",
+      "input": "\"mcrs_none:royal\"",
+      "error": "Failed to get element mcrs_none:royal from registry minecraft:cat_sound_variant"
+    },
+    {
+      "kind": "chicken/variant",
+      "input": "\"mcrs_none:warm\"",
+      "error": "Failed to get element mcrs_none:warm from registry minecraft:chicken_variant"
+    },
+    {
+      "kind": "chicken/sound_variant",
+      "input": "\"mcrs_none:picky\"",
+      "error": "Failed to get element mcrs_none:picky from registry minecraft:chicken_sound_variant"
+    },
+    {
+      "kind": "cow/variant",
+      "input": "\"mcrs_none:warm\"",
+      "error": "Failed to get element mcrs_none:warm from registry minecraft:cow_variant"
+    },
+    {
+      "kind": "cow/sound_variant",
+      "input": "\"mcrs_none:moody\"",
+      "error": "Failed to get element mcrs_none:moody from registry minecraft:cow_sound_variant"
+    },
+    {
+      "kind": "frog/variant",
+      "input": "\"mcrs_none:warm\"",
+      "error": "Failed to get element mcrs_none:warm from registry minecraft:frog_variant"
+    },
+    {
+      "kind": "pig/variant",
+      "input": "\"mcrs_none:warm\"",
+      "error": "Failed to get element mcrs_none:warm from registry minecraft:pig_variant"
+    },
+    {
+      "kind": "pig/sound_variant",
+      "input": "\"mcrs_none:mini\"",
+      "error": "Failed to get element mcrs_none:mini from registry minecraft:pig_sound_variant"
+    },
+    {
+      "kind": "wolf/variant",
+      "input": "\"mcrs_none:pale\"",
+      "error": "Failed to get element mcrs_none:pale from registry minecraft:wolf_variant"
+    },
+    {
+      "kind": "wolf/sound_variant",
+      "input": "\"mcrs_none:cute\"",
+      "error": "Failed to get element mcrs_none:cute from registry minecraft:wolf_sound_variant"
+    },
+    {
+      "kind": "zombie_nautilus/variant",
+      "input": "\"mcrs_none:warm\"",
+      "error": "Failed to get element mcrs_none:warm from registry minecraft:zombie_nautilus_variant"
+    },
+    {
+      "kind": "death_protection",
+      "input": "{\"death_effects\":[{\"type\":\"mcrs_none:clear_all_effects\"}]}",
+      "error": "Unknown registry key in minecraft:consume_effect_type: mcrs_none:clear_all_effects"
+    },
+    {
+      "kind": "damage_type",
+      "input": "\"mcrs_none:lava\"",
+      "error": "Failed to get element mcrs_none:lava from registry minecraft:damage_type"
+    },
+    {
+      "kind": "tooltip_display",
+      "input": "{\"hidden_components\":[\"mcrs_none:lore\"]}",
+      "error": "Unknown registry key in minecraft:data_component_type: mcrs_none:lore"
+    },
+    {
+      "kind": "lock",
+      "input": "{\"components\":{\"mcrs_none:max_stack_size\":16}}",
+      "error": "Unknown registry key in minecraft:data_component_type: mcrs_none:max_stack_size; Unknown registry key in minecraft:data_component_type: mcrs_none:max_stack_size missed input: {\"mcrs_none:max_stack_size\":16}"
+    },
+    {
+      "kind": "can_break",
+      "input": "{\"components\":{\"mcrs_none:max_stack_size\":16}}",
+      "error": "Unknown registry key in minecraft:data_component_type: mcrs_none:max_stack_size; Unknown registry key in minecraft:data_component_type: mcrs_none:max_stack_size missed input: {\"mcrs_none:max_stack_size\":16}"
+    },
+    {
+      "kind": "lock",
+      "input": "{\"predicates\":{\"mcrs_none:damage\":{}}}",
+      "error": "Failed to parse either. First: Unknown registry key in minecraft:data_component_predicate_type: mcrs_none:damage; Second: Unknown registry key in minecraft:data_component_type: mcrs_none:damage; Failed to parse either. First: Unknown registry key in minecraft:data_component_predicate_type: mcrs_none:damage; Second: Unknown registry key in minecraft:data_component_type: mcrs_none:damage missed input: {\"mcrs_none:damage\":{}}"
+    },
+    {
+      "kind": "can_break",
+      "input": "{\"predicates\":{\"mcrs_none:damage\":{}}}",
+      "error": "Failed to parse either. First: Unknown registry key in minecraft:data_component_predicate_type: mcrs_none:damage; Second: Unknown registry key in minecraft:data_component_type: mcrs_none:damage; Failed to parse either. First: Unknown registry key in minecraft:data_component_predicate_type: mcrs_none:damage; Second: Unknown registry key in minecraft:data_component_type: mcrs_none:damage missed input: {\"mcrs_none:damage\":{}}"
+    },
+    {
+      "kind": "provides_pottery_pattern",
+      "input": "\"mcrs_none:skull\"",
+      "error": "Failed to get element mcrs_none:skull from registry minecraft:decorated_pot_pattern"
+    },
+    {
+      "kind": "enchantments",
+      "input": "{\"mcrs_none:sharpness\":5}",
+      "error": "Failed to get element mcrs_none:sharpness from registry minecraft:enchantment missed input: {\"mcrs_none:sharpness\":5}"
+    },
+    {
+      "kind": "map_decorations",
+      "input": "{\"a\":{\"type\":\"mcrs_none:target_x\",\"x\":0.0,\"z\":0.0,\"rotation\":0.0}}",
+      "error": "Unknown registry key in minecraft:map_decoration_type: mcrs_none:target_x missed input: {\"a\":{\"type\":\"mcrs_none:target_x\",\"x\":0.0,\"z\":0.0,\"rotation\":0.0}}"
+    },
+    {
+      "kind": "suspicious_stew_effects",
+      "input": "[{\"id\":\"mcrs_none:speed\"}]",
+      "error": "Unknown registry key in minecraft:mob_effect: mcrs_none:speed"
+    },
+    {
+      "kind": "potion_contents",
+      "input": "\"mcrs_none:swiftness\"",
+      "error": "Failed to parse either. First: Not a JSON object: \"mcrs_none:swiftness\"; Second: Unknown registry key in minecraft:potion: mcrs_none:swiftness"
+    },
+    {
+      "kind": "villager/variant",
+      "input": "\"mcrs_none:plains\"",
+      "error": "Failed to get element mcrs_none:plains from registry minecraft:villager_type"
+    },
+    {
+      "kind": "banner_patterns",
+      "input": "[{\"pattern\":\"mcrs_none:creeper\",\"color\":\"red\"}]",
+      "error": "Failed to get element mcrs_none:creeper from registry minecraft:banner_pattern"
+    },
+    {
+      "kind": "instrument",
+      "input": "\"mcrs_none:ponder_goat_horn\"",
+      "error": "Failed to get element mcrs_none:ponder_goat_horn from registry minecraft:instrument"
+    },
+    {
+      "kind": "jukebox_playable",
+      "input": "\"mcrs_none:pigstep\"",
+      "error": "Failed to get element mcrs_none:pigstep from registry minecraft:jukebox_song"
+    },
+    {
+      "kind": "painting/variant",
+      "input": "\"mcrs_none:kebab\"",
+      "error": "Failed to get element mcrs_none:kebab from registry minecraft:painting_variant"
+    },
+    {
+      "kind": "instrument",
+      "input": "{\"sound_event\":\"mcrs_none:entity.item.break\",\"use_duration\":7.0,\"range\":256.0,\"description\":\"Horn\"}",
+      "error": "Failed to get element mcrs_none:entity.item.break from registry minecraft:sound_event"
+    },
+    {
+      "kind": "trim",
+      "input": "{\"material\":\"mcrs_none:iron\",\"pattern\":\"minecraft:coast\"}",
+      "error": "Failed to get element mcrs_none:iron from registry minecraft:trim_material"
+    },
+    {
+      "kind": "trim",
+      "input": "{\"material\":\"minecraft:iron\",\"pattern\":\"mcrs_none:coast\"}",
+      "error": "Failed to get element mcrs_none:coast from registry minecraft:trim_pattern"
+    },
+    {
+      "kind": "provides_trim_material",
+      "input": "\"mcrs_none:iron\"",
+      "error": "Failed to get element mcrs_none:iron from registry minecraft:trim_material"
+    },
+    {
+      "kind": "entity_data",
+      "input": "{\"id\":\"mcrs_none:pig\"}",
+      "error": "Unknown registry key in minecraft:entity_type: mcrs_none:pig"
+    },
+    {
+      "kind": "bees",
+      "input": "[{\"entity_data\":{\"id\":\"mcrs_none:bee\"},\"ticks_in_hive\":0,\"min_ticks_in_hive\":0}]",
+      "error": "Unknown registry key in minecraft:entity_type: mcrs_none:bee"
+    },
+    {
+      "kind": "equippable",
+      "input": "{\"slot\":\"head\",\"allowed_entities\":[\"mcrs_none:pig\"]}",
+      "error": "Failed to get element mcrs_none:pig from registry minecraft:entity_type"
+    },
+    {
+      "kind": "repairable",
+      "input": "{\"items\":[\"mcrs_none:stone\"]}",
+      "error": "Failed to get element mcrs_none:stone from registry minecraft:item"
+    },
+    {
+      "kind": "block_entity_data",
+      "input": "{\"id\":\"mcrs_none:mob_spawner\"}",
+      "error": "Unknown registry key in minecraft:block_entity_type: mcrs_none:mob_spawner"
+    }
+  ],
+  "decodes": [
+    {
+      "kind": "entity_data",
+      "wire": "ff7f0a00",
+      "json": "{\"id\":\"minecraft:pig\"}"
+    },
+    {
+      "kind": "entity_data",
+      "wire": "ffffffff0f0a00",
+      "json": "{\"id\":\"minecraft:pig\"}"
+    },
+    {
+      "kind": "bees",
+      "wire": "01ff7f0a000000",
+      "json": "[{\"entity_data\":{\"id\":\"minecraft:pig\"},\"ticks_in_hive\":0,\"min_ticks_in_hive\":0}]"
+    }
+  ],
+  "decode_errors": [
+    {
+      "kind": "tool",
+      "wire": "01000e6d6372735f6e6f6e653a6c6f677300003f8000000101",
+      "error": "No value present"
+    },
+    {
+      "kind": "equippable",
+      "wire": "040000000100136d6372735f6e6f6e653a736b656c65746f6e73010101000000",
+      "error": "No value present"
+    },
+    {
+      "kind": "damage_resistant",
+      "wire": "00116d6372735f6e6f6e653a69735f66697265",
+      "error": "No value present"
+    },
+    {
+      "kind": "repairable",
+      "wire": "00106d6372735f6e6f6e653a706c616e6b73",
+      "error": "No value present"
+    },
+    {
+      "kind": "provides_banner_patterns",
+      "wire": "001e6d6372735f6e6f6e653a7061747465726e5f6974656d2f63726565706572",
+      "error": "No value present"
+    },
+    {
+      "kind": "lock",
+      "wire": "0a0a000a707265646963617465730a00196d696e6563726166743a706f74696f6e5f636f6e74656e7473080007706f74696f6e730016236d6372735f6e6f6e653a646f757365735f66697265000000",
+      "error": "Failed to decode: Missing tag: 'mcrs_none:douses_fire' in 'minecraft:potion' missed input: {\"minecraft:potion_contents\":{potions:\"#mcrs_none:douses_fire\"}} {predicates:{\"minecraft:potion_contents\":{potions:\"#mcrs_none:douses_fire\"}}}"
+    },
+    {
+      "kind": "lock",
+      "wire": "0a0a000a707265646963617465730900166d696e6563726166743a656e6368616e746d656e74730a0000000108000c656e6368616e746d656e74730010236d6372735f6e6f6e653a6375727365000000",
+      "error": "Failed to decode: Missing tag: 'mcrs_none:curse' in 'minecraft:enchantment' missed input: {\"minecraft:enchantments\":[{enchantments:\"#mcrs_none:curse\"}]} {predicates:{\"minecraft:enchantments\":[{enchantments:\"#mcrs_none:curse\"}]}}"
+    },
+    {
+      "kind": "lock",
+      "wire": "0a0800056974656d730011236d6372735f6e6f6e653a706c616e6b7300",
+      "error": "Failed to decode: Missing tag: 'mcrs_none:planks' in 'minecraft:item' {items:\"#mcrs_none:planks\"}"
+    },
+    {
+      "kind": "lock",
+      "wire": "0a0a000a707265646963617465730a001d6d696e6563726166743a6174747269627574655f6d6f646966696572730a00096d6f64696669657273090008636f6e7461696e730a000000010800096174747269627574650010236d6372735f6e6f6e653a61726d6f720000000000",
+      "error": "Failed to decode: Missing tag: 'mcrs_none:armor' in 'minecraft:attribute' missed input: {\"minecraft:attribute_modifiers\":{modifiers:{contains:[{attribute:\"#mcrs_none:armor\"}]}}} {predicates:{\"minecraft:attribute_modifiers\":{modifiers:{contains:[{attribute:\"#mcrs_none:armor\"}]}}}}"
+    },
+    {
+      "kind": "lock",
+      "wire": "0a0a000a707265646963617465730a001a6d696e6563726166743a6a756b65626f785f706c617961626c65080004736f6e670012236d6372735f6e6f6e653a70696773746570000000",
+      "error": "Failed to decode: Missing tag: 'mcrs_none:pigstep' in 'minecraft:jukebox_song' missed input: {\"minecraft:jukebox_playable\":{song:\"#mcrs_none:pigstep\"}} {predicates:{\"minecraft:jukebox_playable\":{song:\"#mcrs_none:pigstep\"}}}"
+    },
+    {
+      "kind": "lock",
+      "wire": "0a0a000a707265646963617465730a000e6d696e6563726166743a7472696d0800086d6174657269616c000f236d6372735f6e6f6e653a69726f6e000000",
+      "error": "Failed to decode: Missing tag: 'mcrs_none:iron' in 'minecraft:trim_material' missed input: {\"minecraft:trim\":{material:\"#mcrs_none:iron\"}} {predicates:{\"minecraft:trim\":{material:\"#mcrs_none:iron\"}}}"
+    },
+    {
+      "kind": "lock",
+      "wire": "0a0a000a707265646963617465730a000e6d696e6563726166743a7472696d0800077061747465726e0010236d6372735f6e6f6e653a636f617374000000",
+      "error": "Failed to decode: Missing tag: 'mcrs_none:coast' in 'minecraft:trim_pattern' missed input: {\"minecraft:trim\":{pattern:\"#mcrs_none:coast\"}} {predicates:{\"minecraft:trim\":{pattern:\"#mcrs_none:coast\"}}}"
+    },
+    {
+      "kind": "lock",
+      "wire": "0a0a000a7072656469636174657308001a6d696e6563726166743a76696c6c616765722f76617269616e740011236d6372735f6e6f6e653a706c61696e730000",
+      "error": "Failed to decode: Missing tag: 'mcrs_none:plains' in 'minecraft:villager_type' missed input: {\"minecraft:villager/variant\":\"#mcrs_none:plains\"} {predicates:{\"minecraft:villager/variant\":\"#mcrs_none:plains\"}}"
+    },
+    {
+      "kind": "death_protection",
+      "wire": "0101000f6d6372735f6e6f6e653a7370656564",
+      "error": "No value present"
+    },
+    {
+      "kind": "debug_stick_state",
+      "wire": "0a0800116d6372735f6e6f6e653a6f616b5f6c6f6700046178697300",
+      "error": "Failed to decode: Unknown registry key in minecraft:block: mcrs_none:oak_log; Unknown registry key in minecraft:block: mcrs_none:oak_log missed input: {\"mcrs_none:oak_log\":\"axis\"} {\"mcrs_none:oak_log\":\"axis\"}"
+    },
+    {
+      "kind": "lock",
+      "wire": "0a0a000a636f6d706f6e656e74730300186d6372735f6e6f6e653a6d61785f737461636b5f73697a65000000100000",
+      "error": "Failed to decode: Unknown registry key in minecraft:data_component_type: mcrs_none:max_stack_size; Unknown registry key in minecraft:data_component_type: mcrs_none:max_stack_size missed input: {\"mcrs_none:max_stack_size\":16} {components:{\"mcrs_none:max_stack_size\":16}}"
+    },
+    {
+      "kind": "lock",
+      "wire": "0a0a000a707265646963617465730a00106d6372735f6e6f6e653a64616d616765000000",
+      "error": "Failed to decode: Failed to parse either. First: Unknown registry key in minecraft:data_component_predicate_type: mcrs_none:damage; Second: Unknown registry key in minecraft:data_component_type: mcrs_none:damage; Failed to parse either. First: Unknown registry key in minecraft:data_component_predicate_type: mcrs_none:damage; Second: Unknown registry key in minecraft:data_component_type: mcrs_none:damage missed input: {\"mcrs_none:damage\":{}} {predicates:{\"mcrs_none:damage\":{}}}"
+    },
+    {
+      "kind": "map_decorations",
+      "wire": "0a0a000161050008726f746174696f6e000000000600017800000000000000000600017a00000000000000000800047479706500126d6372735f6e6f6e653a7461726765745f780000",
+      "error": "Failed to decode: Unknown registry key in minecraft:map_decoration_type: mcrs_none:target_x missed input: {a:{rotation:0.0f,type:\"mcrs_none:target_x\",x:0.0d,z:0.0d}} {a:{rotation:0.0f,type:\"mcrs_none:target_x\",x:0.0d,z:0.0d}}"
+    },
+    {
+      "kind": "attribute_modifiers",
+      "wire": "017f066d6372733a63bff8000000000000020000",
+      "error": "No value with id 127"
+    },
+    {
+      "kind": "tool",
+      "wire": "0102ff7f00003f8000000101",
+      "error": "No value with id 16383"
+    },
+    {
+      "kind": "block_transformer",
+      "wire": "7f",
+      "error": "No value with id 127"
+    },
+    {
+      "kind": "cat/variant",
+      "wire": "7f",
+      "error": "No value with id 127"
+    },
+    {
+      "kind": "cat/sound_variant",
+      "wire": "7f",
+      "error": "No value with id 127"
+    },
+    {
+      "kind": "chicken/variant",
+      "wire": "7f",
+      "error": "No value with id 127"
+    },
+    {
+      "kind": "chicken/sound_variant",
+      "wire": "7f",
+      "error": "No value with id 127"
+    },
+    {
+      "kind": "cow/variant",
+      "wire": "7f",
+      "error": "No value with id 127"
+    },
+    {
+      "kind": "cow/sound_variant",
+      "wire": "7f",
+      "error": "No value with id 127"
+    },
+    {
+      "kind": "frog/variant",
+      "wire": "7f",
+      "error": "No value with id 127"
+    },
+    {
+      "kind": "pig/variant",
+      "wire": "7f",
+      "error": "No value with id 127"
+    },
+    {
+      "kind": "pig/sound_variant",
+      "wire": "7f",
+      "error": "No value with id 127"
+    },
+    {
+      "kind": "wolf/variant",
+      "wire": "7f",
+      "error": "No value with id 127"
+    },
+    {
+      "kind": "wolf/sound_variant",
+      "wire": "7f",
+      "error": "No value with id 127"
+    },
+    {
+      "kind": "zombie_nautilus/variant",
+      "wire": "7f",
+      "error": "No value with id 127"
+    },
+    {
+      "kind": "damage_type",
+      "wire": "7f",
+      "error": "No value with id 127"
+    },
+    {
+      "kind": "provides_pottery_pattern",
+      "wire": "7f",
+      "error": "No value with id 127"
+    },
+    {
+      "kind": "villager/variant",
+      "wire": "7f",
+      "error": "No value with id 127"
+    },
+    {
+      "kind": "instrument",
+      "wire": "7f",
+      "error": "No value with id 126"
+    },
+    {
+      "kind": "jukebox_playable",
+      "wire": "7f",
+      "error": "No value with id 126"
+    },
+    {
+      "kind": "painting/variant",
+      "wire": "7f",
+      "error": "No value with id 126"
+    },
+    {
+      "kind": "provides_trim_material",
+      "wire": "7f",
+      "error": "No value with id 126"
+    },
+    {
+      "kind": "death_protection",
+      "wire": "017f",
+      "error": "No value with id 127"
+    },
+    {
+      "kind": "tooltip_display",
+      "wire": "00017f",
+      "error": "No value with id 127"
+    },
+    {
+      "kind": "can_break",
+      "wire": "01000000017f1000",
+      "error": "No value with id 127"
+    },
+    {
+      "kind": "can_break",
+      "wire": "010000000001017f0a00",
+      "error": "No value with id 127"
+    },
+    {
+      "kind": "can_break",
+      "wire": "010000000001007f0a00",
+      "error": "No value with id 127"
+    },
+    {
+      "kind": "enchantments",
+      "wire": "017f05",
+      "error": "No value with id 127"
+    },
+    {
+      "kind": "suspicious_stew_effects",
+      "wire": "017fa001",
+      "error": "No value with id 127"
+    },
+    {
+      "kind": "potion_contents",
+      "wire": "017f000000",
+      "error": "No value with id 127"
+    },
+    {
+      "kind": "banner_patterns",
+      "wire": "017f0e",
+      "error": "No value with id 126"
+    },
+    {
+      "kind": "instrument",
+      "wire": "00ff7f40e000004380000000080004486f726e",
+      "error": "No value with id 16382"
+    },
+    {
+      "kind": "trim",
+      "wire": "7f02",
+      "error": "No value with id 126"
+    },
+    {
+      "kind": "trim",
+      "wire": "067f",
+      "error": "No value with id 126"
+    },
+    {
+      "kind": "equippable",
+      "wire": "040000000102ff7f010101000000",
+      "error": "No value with id 16383"
+    },
+    {
+      "kind": "repairable",
+      "wire": "02ff7f",
+      "error": "No value with id 16383"
+    },
+    {
+      "kind": "block_entity_data",
+      "wire": "7f0a00",
+      "error": "No value with id 127"
+    }
+  ]
+}

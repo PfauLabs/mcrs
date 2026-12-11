@@ -1,20 +1,16 @@
 #![expect(
-    clippy::expect_used,
-    clippy::indexing_slicing,
-    clippy::panic,
     clippy::unwrap_used,
     reason = "a benchmark has no caller to return an error to"
 )]
 use criterion::{Criterion, criterion_group, criterion_main};
-use mcrs_minecraft_worldgen_generator::ColumnCaches;
-mod common;
-use mcrs_minecraft_worldgen_generator::ColumnBiomes;
-use mcrs_minecraft_worldgen_generator::generate_column;
+use mcrs_minecraft_worldgen_terrain::ColumnBiomes;
+use mcrs_minecraft_worldgen_terrain::ColumnCaches;
+use mcrs_minecraft_worldgen_terrain::generate_column;
 use mcrs_voxel::BlockPos;
 use mcrs_voxel::LocalPos;
 use std::hint::black_box;
 
-use common::support::build_settings_router;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::build_settings_router;
 
 fn y_sections() -> Vec<i32> {
     (-4..20).collect()
@@ -49,7 +45,7 @@ fn checksum(label: &str, terrain: &mcrs_minecraft_worldgen_density_router::Noise
 }
 
 fn bench_settings(c: &mut Criterion, label: &str) {
-    let terrain = build_settings_router(label, 845);
+    let terrain = build_settings_router(label, 845).unwrap();
     checksum(label, &terrain);
 
     let y = y_sections();

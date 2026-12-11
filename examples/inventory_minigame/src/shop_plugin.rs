@@ -21,13 +21,13 @@ use mcrs_minecraft_engine_inventory_menu::MenuParts;
 use mcrs_minecraft_engine_inventory_menu::MenuTitle;
 use mcrs_minecraft_engine_item::HolderCommandsExt;
 use mcrs_minecraft_engine_item::ItemCommandsExt;
-use mcrs_minecraft_engine_item::SlotPolicy;
-use mcrs_minecraft_engine_item::Slots;
 use mcrs_minecraft_engine_item::StackCommandsExt;
+use mcrs_minecraft_engine_slot_gate::SlotPolicy;
+use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_inventory_menu::MenuLayout;
-use mcrs_minecraft_item_component::Count;
-use mcrs_minecraft_item_component::Kind;
+use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::ItemStack;
+use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_menu_key::menu_keys::MenuType;
 use mcrs_minecraft_text::Text;
 

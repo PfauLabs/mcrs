@@ -27,6 +27,7 @@ wire = ["dep:mcrs_minecraft_wire", "mcrs_minecraft_attribute_key/wire"]
 [dev-dependencies]
 mcrs_minecraft_entity_attribute = { path = ".", features = ["serde", "wire"] }
 mcrs_minecraft_nbt.workspace = true
+mcrs_minecraft_nbt_serde.workspace = true
 mcrs_minecraft_snbt.workspace = true
 mcrs_minecraft_fixtures.workspace = true
 serde.workspace = true

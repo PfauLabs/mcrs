@@ -1,0 +1,206 @@
+use mcrs_minecraft_registry_fixtures::biome_registry;
+use mcrs_minecraft_registry_fixtures::block_tags;
+use mcrs_minecraft_registry_fixtures::blocks;
+use mcrs_minecraft_registry_fixtures::test_registries;
+use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
+use std::sync::{Arc, LazyLock};
+
+use mcrs_minecraft_chunk::palette::{BiomePalette, BlockPalette};
+use mcrs_minecraft_chunk::{ColumnHeights, VoxelId};
+use mcrs_minecraft_registries::Registries;
+use mcrs_minecraft_worldgen_generator::stages::FeatureDecoration;
+use mcrs_voxel::ColumnPos;
+
+use mcrs_minecraft_worldgen_staging::ColumnSource;
+use mcrs_minecraft_worldgen_staging::{
+    FilledSnapshot, RegionSnapshots, TerrainHeightmaps, region_column,
+};
+
+pub fn surface_ids_over(
+    registries: &Registries,
+) -> std::sync::Arc<mcrs_minecraft_worldgen_terrain::SurfaceIds> {
+    let mut diagnostics = mcrs_minecraft_registries::Diagnostics::default();
+    let ids = mcrs_minecraft_worldgen_terrain::SurfaceIds::resolve(registries, &mut diagnostics)
+        .unwrap_or_else(|| panic!("the registries hold the surface biomes: {diagnostics}"));
+    std::sync::Arc::new(ids)
+}
+
+#[derive(Clone)]
+pub struct DimensionContext {
+    pub terrain: mcrs_minecraft_worldgen_terrain::TerrainContext,
+    pub structures: Option<Arc<mcrs_minecraft_worldgen_seed_map::StructureIndex>>,
+    pub decoration: FeatureDecoration,
+}
+
+impl DimensionContext {
+    pub fn with_program(
+        &self,
+        program: Arc<mcrs_minecraft_worldgen_generator::feature_program::FeatureProgram>,
+    ) -> FeatureDecoration {
+        FeatureDecoration {
+            features: Some(program),
+            world: Some(Arc::clone(world_states())),
+            ..self.decoration.clone()
+        }
+    }
+}
+
+pub fn feature_decoration(
+    terrain: &mcrs_minecraft_worldgen_density_router::NoiseTerrain,
+    features: Option<Arc<mcrs_minecraft_worldgen_generator::feature_program::FeatureProgram>>,
+) -> FeatureDecoration {
+    FeatureDecoration {
+        world: features.as_ref().map(|_| Arc::clone(world_states())),
+        features,
+        structures: None,
+        seed: terrain.router.world_seed,
+    }
+}
+
+pub fn bare_fill_context(
+    terrain: impl Into<std::sync::Arc<mcrs_minecraft_worldgen_density_router::NoiseTerrain>>,
+) -> DimensionContext {
+    fill_context_with(terrain, None)
+}
+
+pub fn fill_context_with(
+    terrain: impl Into<std::sync::Arc<mcrs_minecraft_worldgen_density_router::NoiseTerrain>>,
+    features: Option<
+        std::sync::Arc<mcrs_minecraft_worldgen_generator::feature_program::FeatureProgram>,
+    >,
+) -> DimensionContext {
+    let terrain = terrain.into();
+    DimensionContext {
+        decoration: feature_decoration(&terrain, features),
+        terrain: mcrs_minecraft_worldgen_terrain::TerrainContext {
+            y_sections: mcrs_minecraft_worldgen_terrain::dimension_y_sections(
+                &terrain.router,
+                -64,
+                24,
+            ),
+            terrain: Some(terrain),
+            material: None,
+            blocks: blocks().0.clone(),
+            biome: None,
+            predicates: mcrs_minecraft_heightmap::heightmap_predicates(
+                blocks(),
+                block_tags().unwrap(),
+            ),
+            program: modern_program(),
+        },
+        structures: None,
+    }
+}
+
+pub fn modern_program() -> mcrs_minecraft_worldgen_terrain::ColumnProgram {
+    mcrs_minecraft_worldgen_terrain::ColumnProgram {
+        generator: mcrs_minecraft_worldgen_terrain::ColumnGenerator::Modern {
+            surface: None,
+            carver_blocks: Arc::new(
+                mcrs_minecraft_worldgen_terrain::ModernCarverBlockIds::resolve(&blocks().0, []),
+            ),
+        },
+        biomes: mcrs_minecraft_worldgen_terrain::ColumnBiomes::None,
+        carvers: None,
+    }
+}
+
+pub fn parameter_lists() -> &'static mcrs_minecraft_biome::parameter_list::ParameterLists {
+    static LISTS: std::sync::OnceLock<mcrs_minecraft_biome::parameter_list::ParameterLists> =
+        std::sync::OnceLock::new();
+    LISTS.get_or_init(|| {
+        mcrs_minecraft_biome::parameter_list::parameter_lists_of(test_registries())
+            .expect("the loaded registries hold the parameter lists")
+    })
+}
+
+pub fn preset_tables() -> &'static mcrs_minecraft_worldgen_terrain::PresetBiomeTables {
+    static TABLES: LazyLock<mcrs_minecraft_worldgen_terrain::PresetBiomeTables> =
+        LazyLock::new(|| {
+            let mut diagnostics = mcrs_minecraft_registries::Diagnostics::default();
+            mcrs_minecraft_worldgen_terrain::PresetBiomeTables::resolve(
+                test_registries(),
+                &mut diagnostics,
+            )
+            .unwrap_or_else(|| panic!("the corpus holds every preset biome: {diagnostics}"))
+        });
+    &TABLES
+}
+
+pub fn parameter_list_id(
+    name: impl std::fmt::Display,
+) -> mcrs_minecraft_resource_id::Id<
+    mcrs_minecraft_worldgen_key::registry_keys::MultiNoiseBiomeSourceParameterList,
+> {
+    let name = name.to_string();
+    let key = ResourceKeyBuf::from_location(
+        ResourceLocationBuf::read(&name).unwrap_or_else(|e| panic!("{name}: {e}")),
+    );
+    mcrs_minecraft_registries::Resolver::id(test_registries(), &key)
+        .unwrap_or_else(|e| panic!("{e}"))
+}
+
+pub fn flat_snapshot(
+    col: ColumnPos,
+    y_sections: &Arc<[i32]>,
+    section_block: impl Fn(i32) -> Option<VoxelId>,
+    top: Option<i32>,
+) -> FilledSnapshot {
+    let terrain = top.map(|top| {
+        let mut heights = ColumnHeights::new(y_sections.len() as u32 * 16, y_sections[0] * 16);
+        for x in 0..16 {
+            for z in 0..16 {
+                heights.set(x, z, top);
+            }
+        }
+        TerrainHeightmaps::new(heights.clone(), heights)
+    });
+    FilledSnapshot {
+        col,
+        y_sections: y_sections.clone(),
+        sections: y_sections
+            .iter()
+            .map(|&section_y| {
+                let block = section_block(section_y)?;
+                Some((
+                    BlockPalette::homogeneous(block),
+                    BiomePalette::homogeneous(0),
+                ))
+            })
+            .collect(),
+        terrain,
+        maps: None,
+        source: ColumnSource::Generated,
+        block_entities: Vec::new(),
+        entities: Vec::new(),
+        ticks: Vec::new(),
+    }
+}
+
+pub fn region_of(
+    center: ColumnPos,
+    snapshot: impl Fn(ColumnPos) -> FilledSnapshot,
+) -> RegionSnapshots {
+    std::array::from_fn(|slot| Arc::new(snapshot(region_column(center, slot))))
+}
+
+pub fn beta_carver_table(
+    source: &mcrs_minecraft_biome::source::BiomeSource,
+) -> mcrs_minecraft_worldgen_terrain::CarverBiomeTable {
+    mcrs_minecraft_worldgen_terrain::CarverBiomeTable::beta(source, |_| {
+        Arc::from([mcrs_minecraft_worldgen_carver::config::CarverConfig::BetaCave])
+    })
+    .expect("a Beta biome source")
+}
+
+pub fn world_states() -> &'static Arc<mcrs_minecraft_worldgen_feature::placer::WorldStates> {
+    static STATES: LazyLock<Arc<mcrs_minecraft_worldgen_feature::placer::WorldStates>> =
+        LazyLock::new(|| {
+            let registries = biome_registry(&["minecraft:plains"]).unwrap();
+            let states =
+                mcrs_minecraft_worldgen_generator::resolver::world_states(&blocks().0, &registries)
+                    .expect("the world states resolve");
+            Arc::new(states)
+        });
+    &STATES
+}

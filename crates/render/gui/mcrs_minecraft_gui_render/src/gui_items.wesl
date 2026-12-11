@@ -1,7 +1,7 @@
-import mcrs_minecraft_render::shaders::include::sprites_layout::{
+import mcrs_minecraft_render_layout::shaders::include::sprites_layout::{
     ANIMATION_WORDS, AnimationFrame, SPRITE_WORDS, STILL, SpriteEntry,
 };
-@if(MINIMAL) import mcrs_minecraft_render::shaders::include::words::word_texel;
+@if(MINIMAL) import mcrs_minecraft_render_layout::shaders::include::words::word_texel;
 
 struct GuiUniform {
     framebuffer: vec2<f32>,

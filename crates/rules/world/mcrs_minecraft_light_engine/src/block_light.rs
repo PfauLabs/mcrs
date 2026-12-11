@@ -70,7 +70,7 @@ mod tests {
     use mcrs_minecraft_block::definition::Blocks;
 
     fn corpus() -> &'static Blocks {
-        &mcrs_minecraft_game_registries::test_corpus::test_corpus().0
+        &mcrs_minecraft_registry_fixtures::test_corpus().0
     }
 
     fn state_of(blocks: &Blocks, voxel: VoxelId) -> BlockStateId {

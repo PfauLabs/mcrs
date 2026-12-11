@@ -1,24 +1,28 @@
 use bevy::prelude::*;
-use mcrs_minecraft_client::test_support::ServerAnswers;
-use mcrs_minecraft_client::test_support::item_kind;
+use mcrs_minecraft_client_local_server::test_support::ServerAnswers;
+use mcrs_minecraft_client_local_server::test_support::item_kind;
 use mcrs_minecraft_container_click::Click;
 use mcrs_minecraft_container_click::ClickKind;
 use mcrs_minecraft_container_click::Clicked;
-use mcrs_minecraft_engine_item::Slots;
-use mcrs_minecraft_game_registries::registry_names::RegistryNames;
-use mcrs_minecraft_item_component::Count;
-use mcrs_minecraft_item_component::EnchantmentId;
-use mcrs_minecraft_item_component::EnchantmentLevel;
-use mcrs_minecraft_item_component::Enchantments;
-use mcrs_minecraft_item_component::Kind;
-use mcrs_minecraft_item_component::StoredEnchantments;
+use mcrs_minecraft_engine_item::Stacks;
+use mcrs_minecraft_engine_slots::Slots;
+use mcrs_minecraft_item_component_key::component_type::ComponentType;
+use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
+use mcrs_minecraft_item_registries::registry_names::RegistryNames;
+use mcrs_minecraft_item_shape::Holds;
+use mcrs_minecraft_item_shape::Typed;
+use mcrs_minecraft_item_shape::ValueRef;
+use mcrs_minecraft_item_shape::ValueView;
+use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::ItemStack;
-use mcrs_minecraft_item_stack::NameLookup;
-use mcrs_minecraft_item_stack::NameTable;
+use mcrs_minecraft_item_stack::Kind;
+use mcrs_minecraft_item_stack_saved::read_saved;
 use mcrs_minecraft_item_table::ItemTable;
+use mcrs_minecraft_item_table::StackView;
+use mcrs_minecraft_item_table::StackWithTable;
 use mcrs_minecraft_player_holders::PlayerHolders;
 use mcrs_minecraft_registries::CurrentRegistries;
-use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_snbt::parse_compound;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Item {
@@ -88,30 +92,42 @@ pub(crate) fn item_name(item: Item) -> &'static str {
 }
 
 pub(crate) fn kind(world: &World, item: Item) -> Kind {
-    item_kind(world, item_name(item))
+    item_kind(world, item_name(item)).unwrap()
 }
 
 pub(crate) fn value(world: &World, stack: Option<Stack>) -> Option<ItemStack> {
     let stack = stack?;
-    let value = ItemStack::new(kind(world, stack.item), Count::new(stack.count).unwrap());
     Some(match stack.item {
-        Item::EnchantedBook => value.set(stored_sharpness(world), world.resource::<ItemTable>()),
-        Item::Stone | Item::Dirt => value,
+        Item::EnchantedBook => stored_book(world, stack.count),
+        Item::Stone | Item::Dirt => {
+            ItemStack::new(kind(world, stack.item), Count::new(stack.count).unwrap())
+        }
     })
 }
 
-pub(crate) fn stored_sharpness(world: &World) -> StoredEnchantments {
+struct Stored<'a>(ValueRef<'a>);
+
+impl<'a> Typed<'a> for Stored<'a> {
+    const TYPE: ComponentType = ComponentType(DataComponentType::StoredEnchantments.id().number());
+
+    fn read(value: ValueRef<'a>) -> Option<Self> {
+        Some(Self(value))
+    }
+}
+
+fn stored_book(world: &World, count: u8) -> ItemStack {
     let names = RegistryNames::new(
         world.resource::<CurrentRegistries>(),
         world.resource::<ItemTable>(),
     );
-    let sharpness = ResourceLocation::read("minecraft:sharpness").unwrap();
-    let enchantment = EnchantmentId(names.id(NameTable::Enchantment, sharpness).unwrap());
-    let level = EnchantmentLevel {
-        enchantment,
-        level: 5.try_into().unwrap(),
-    };
-    StoredEnchantments(Enchantments::new([level]).unwrap())
+    let saved = parse_compound(&format!(
+        r#"{{id: "minecraft:enchanted_book", count: {count}, components: {{"minecraft:stored_enchantments": {{"minecraft:sharpness": 5}}}}}}"#
+    ))
+    .unwrap();
+    ItemStack::normalize(
+        read_saved(&saved, &names).unwrap(),
+        world.resource::<ItemTable>(),
+    )
 }
 
 pub(crate) fn item_of(world: &World, found: Kind) -> Item {
@@ -122,18 +138,23 @@ pub(crate) fn item_of(world: &World, found: Kind) -> Item {
 }
 
 pub(crate) fn stack_at(world: &World, holder: Entity, index: u16) -> Option<Stack> {
-    let stack = world.entity(world.get::<Slots>(holder)?.get(usize::from(index))?);
-    let item = item_of(world, *stack.get::<Kind>()?);
+    let stack = world.get::<Slots>(holder)?.get(usize::from(index))?;
+    let view = Stacks::view_in(world, stack)?;
+    let item = item_of(world, view.kind());
     if item == Item::EnchantedBook {
-        assert_eq!(
-            stack.get::<StoredEnchantments>(),
-            Some(&stored_sharpness(world)),
+        let expected = stored_book(world, 1);
+        let expected = StackWithTable::new(&expected, world.resource::<ItemTable>());
+        let held: Option<Stored<'_>> = Holds::get(&view);
+        let kept: Option<Stored<'_>> = Holds::get(&expected);
+        assert!(
+            held.zip(kept)
+                .is_some_and(|(held, kept)| ValueView::same(held.0, kept.0)),
             "the book keeps its stored enchantments"
         );
     }
     Some(Stack {
         item,
-        count: stack.get::<Count>()?.get(),
+        count: world.get::<Count>(stack)?.get(),
     })
 }
 

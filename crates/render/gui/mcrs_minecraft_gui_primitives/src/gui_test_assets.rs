@@ -5,16 +5,18 @@
 
 use std::sync::LazyLock;
 
-use mcrs_minecraft_client_jar::Directory;
-use mcrs_minecraft_client_widget::GuiExtent;
-use mcrs_minecraft_font::{Font, FontOptions, InflatedFile};
-use mcrs_minecraft_game_registries::test_corpus::test_item_table;
+use bevy::prelude::World;
+
+use mcrs_minecraft_font::{ClientLanguage, Font, FontOptions};
 use mcrs_minecraft_gui_atlas::StitchRequests;
+use mcrs_minecraft_gui_atlas::inflate_zip;
 use mcrs_minecraft_gui_atlas::{GuiAtlasParts, build_gui_atlas};
+use mcrs_minecraft_gui_geometry::GuiExtent;
+use mcrs_minecraft_item_model::item_model_bake::{ItemModels, bake_all};
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_model::atlas::SpriteRegistry;
-use mcrs_minecraft_model::item_model_bake::{ItemModels, bake_all};
-use mcrs_minecraft_model::resource_set::ResourceSet;
+use mcrs_minecraft_registry_fixtures::test_item_table;
+use mcrs_minecraft_resource_set::atlas::SpriteRegistry;
+use mcrs_minecraft_resource_set::resource_set::ResourceSet;
 
 pub static ATLAS: LazyLock<GuiAtlasParts> = LazyLock::new(|| gui_atlas(&StitchRequests::default()));
 
@@ -44,16 +46,14 @@ pub fn corpus_font() -> &'static Font {
     &FONT
 }
 
-fn inflate_zip(archive: &[u8]) -> Result<Vec<InflatedFile>, String> {
-    let directory = Directory::of(archive)?;
-    directory
-        .inflated(archive, |name| name.ends_with(".hex"))
-        .map(|file| {
-            let (name, bytes) = file?;
-            Ok(InflatedFile {
-                name: name.to_owned(),
-                bytes,
-            })
-        })
-        .collect()
+#[must_use]
+pub fn corpus_language() -> &'static ClientLanguage {
+    static LANGUAGE: LazyLock<ClientLanguage> =
+        LazyLock::new(|| ClientLanguage::load(ResourceSet::corpus().files()).unwrap());
+    &LANGUAGE
+}
+
+pub fn insert_gui_assets(world: &mut World, atlas: &GuiAtlasParts) {
+    world.insert_resource(atlas.layout.clone());
+    world.insert_resource(corpus_font().clone());
 }

@@ -103,7 +103,7 @@ shows the same effect on `M`: faces of 2 px fill at 3.7 Gpx/s, faces of 16 px at
 
 ### 2.1 Shapes
 
-The counts come from `crates/render/world/mcrs_minecraft_model/tests/fixtures/vanilla/entity_models.json`.
+The counts come from `crates/render/model/mcrs_minecraft_block_model/tests/fixtures/vanilla/entity_models.json`.
 
 | Model | Bones | Cuboids | Cuboids of zero thickness | Faces after the expand pass | Vertices after the expand pass | Vertices of an instanced cuboid mesh |
 |---|---|---|---|---|---|---|
@@ -395,7 +395,7 @@ which is inside the tolerance.
 ### 4.8 Previous bone palette for motion vectors: not now
 
 **Decision.** The renderer has no TAA, and the gbuffer writes zero motion
-(`crates/render/world/mcrs_minecraft_render/src/shaders/include/deferred.wesl`). No document of the
+(`crates/render/world/mcrs_minecraft_render_layout/src/shaders/include/deferred.wesl`). No document of the
 repository plans TAA. The bone storage keeps the room for a second copy, as
 `docs/entity-render.md`, section 5.2, states. The pose pass writes only the current pose.
 
@@ -491,7 +491,7 @@ two wall times. Each pass of `examples/stress_field.rs` has a label, so the trac
 time of each pass:
 
 ```sh
-cargo build --release -p mcrs_minecraft_entity_render --example stress_field
+cargo build --release -p mcrs_minecraft_entity_gpu --example stress_field
 python3 -I tools/metal-trace/metal_trace.py record /tmp/s1.trace -- \
     target/release/examples/stress_field
 python3 -I tools/metal-trace/metal_trace.py report /tmp/s1.trace --process stress_field --skip 60

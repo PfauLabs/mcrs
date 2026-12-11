@@ -12,16 +12,13 @@ use bevy::render::view::ViewDepthStencilTexture;
 use bevy::render::{Render, RenderApp, RenderStartup, RenderSystems};
 use bevy::shader::Shader;
 
-use crate::color_attachment::loaded;
-use crate::descriptor::descriptor;
-use crate::frame_view::FrameView;
-use crate::frame_view::write_frame_view;
-use crate::gbuffer::DeferredFrame;
-use crate::shared_types::{TEXT_FRAME_SIZE, TextFrame};
-use crate::terrain::Terrain;
-use crate::world_image::WORLD_IMAGE_FORMAT;
 use crate::world_text_bindings::{world_text_textures, world_text_view};
-use crate::{DEPTH_COMPARE, PassSlot, PassTimestamps, WorldPass};
+use mcrs_minecraft_render_deferred::{DeferredFrame, Lightmap, loaded};
+use mcrs_minecraft_render_format::{DEPTH_COMPARE, WORLD_IMAGE_FORMAT};
+use mcrs_minecraft_render_frame::{
+    PassSlot, PassTimestamps, WorldFrameView, WorldFrameViewSystems, WorldPass, descriptor,
+};
+use mcrs_minecraft_render_layout::{TEXT_FRAME_SIZE, TextFrame};
 
 #[repr(C)]
 #[derive(Copy, Clone, Debug, Default, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
@@ -58,7 +55,7 @@ impl Plugin for WorldTextPlugin {
                 (
                     prepare_text
                         .in_set(RenderSystems::Prepare)
-                        .after(write_frame_view)
+                        .after(WorldFrameViewSystems)
                         .run_if(resource_exists::<TextPass>)
                         .run_if(resource_exists::<WorldText>),
                     prepare_text_bind_groups
@@ -186,14 +183,14 @@ fn queue_pipeline(
 fn prepare_text(
     pass: Option<ResMut<TextPass>>,
     text: Option<Res<WorldText>>,
-    frame_view: Option<Res<FrameView>>,
+    frame_view: Option<Res<WorldFrameView>>,
     device: Res<RenderDevice>,
     queue: Res<RenderQueue>,
 ) {
     let (Some(mut pass), Some(text)) = (pass, text) else {
         return;
     };
-    if let Some(frame_view) = frame_view {
+    if let Some(WorldFrameView(frame_view)) = frame_view.as_deref() {
         queue.write_buffer(
             &pass.view_buffer,
             0,
@@ -239,7 +236,7 @@ fn prepare_text_bind_groups(
     pass: Option<ResMut<TextPass>>,
     text: Option<Res<WorldText>>,
     images: Res<RenderAssets<GpuImage>>,
-    terrain: Option<Res<Terrain>>,
+    lightmap: Option<Res<Lightmap>>,
     device: Res<RenderDevice>,
     cache: Res<PipelineCache>,
 ) {
@@ -256,14 +253,13 @@ fn prepare_text_bind_groups(
         );
         pass.view = Some(bind_group);
     }
-    let (Some(texture), Some(terrain)) = (&text.texture, terrain) else {
+    let (Some(texture), Some(lightmap)) = (&text.texture, lightmap) else {
         return;
     };
-    let lightmap = &terrain.sprites.lightmap_view;
     if pass
         .texture
         .as_ref()
-        .is_some_and(|(id, view, _)| *id == texture.id() && *view == lightmap.id())
+        .is_some_and(|(id, view, _)| *id == texture.id() && *view == lightmap.view.id())
     {
         return;
     }
@@ -277,11 +273,11 @@ fn prepare_text_bind_groups(
         &world_text_textures::entries(world_text_textures::Entries {
             font_page: &gpu.texture_view,
             font_sampler: &gpu.sampler,
-            lightmap_levels: lightmap,
-            lightmap_sampler: &terrain.sprites.lightmap_sampler,
+            lightmap_levels: &lightmap.view,
+            lightmap_sampler: &lightmap.sampler,
         }),
     );
-    pass.texture = Some((texture.id(), lightmap.id(), bind_group));
+    pass.texture = Some((texture.id(), lightmap.view.id(), bind_group));
 }
 
 pub(crate) fn draw_world_text(

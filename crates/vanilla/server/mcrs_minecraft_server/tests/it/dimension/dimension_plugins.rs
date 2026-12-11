@@ -2,8 +2,7 @@ use bevy_app::{App, FixedUpdate, Plugin};
 use bevy_ecs::message::Messages;
 use bevy_ecs::prelude::*;
 use mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD;
-use mcrs_minecraft_engine_world::world::dimension::Dimension;
-use mcrs_minecraft_engine_world::world::sub_app::AddDimensionPlugins;
+use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, Dimension};
 
 use crate::host_app;
 

@@ -1,0 +1,2387 @@
+{
+  "version": {
+    "name": "26.4 Snapshot 7",
+    "protocol": 1073742169
+  },
+  "steps": [
+    {
+      "id": "join",
+      "observed": "joined",
+      "swings": []
+    },
+    {
+      "id": "prepare",
+      "observed": {
+        "console": {
+          "output": [
+            "The difficulty has been set to Peaceful",
+            "Game rule spawn_mobs is now set to false",
+            "Killed 2 entities",
+            "No blocks were filled",
+            "Successfully filled 154 block(s)",
+            "Teleported adventureplacer1 to 0.500000, -60.000000, 0.500000"
+          ],
+          "chat": [
+            {
+              "client": "adventureplacer1",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.difficulty.success",
+                    "with": [
+                      {
+                        "translate": "options.difficulty.peaceful"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "adventureplacer1",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.gamerule.set",
+                    "with": [
+                      "spawn_mobs",
+                      "false"
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "adventureplacer1",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.kill.success.multiple",
+                    "with": [
+                      2
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "adventureplacer1",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.fill.success",
+                    "with": [
+                      154
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "adventureplacer1",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.teleport.success.location.single",
+                    "with": [
+                      {
+                        "text": "adventureplacer1",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell adventureplacer1 "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -1794766345,
+                            849164152,
+                            -1401993341,
+                            976938836
+                          ],
+                          "name": "adventureplacer1"
+                        },
+                        "insertion": "adventureplacer1"
+                      },
+                      "0.500000",
+                      "-60.000000",
+                      "0.500000"
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ]
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "sync",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "setup_survival_no_component",
+      "observed": {
+        "console": {
+          "output": [
+            "No items were found on player adventureplacer1",
+            "Replaced 1 slot(s) on adventureplacer1 with [Dirt]",
+            "Changed the block at -4, -60, 2",
+            "Could not set the block"
+          ],
+          "chat": [
+            {
+              "client": "adventureplacer1",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.item.entity.replace.success.single.known_item",
+                    "with": [
+                      1,
+                      {
+                        "text": "adventureplacer1",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell adventureplacer1 "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -1794766345,
+                            849164152,
+                            -1401993341,
+                            976938836
+                          ],
+                          "name": "adventureplacer1"
+                        },
+                        "insertion": "adventureplacer1"
+                      },
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "",
+                            "extra": [
+                              {
+                                "translate": "block.minecraft.dirt"
+                              }
+                            ]
+                          }
+                        ],
+                        "color": "white",
+                        "hover_event": {
+                          "action": "show_item",
+                          "id": "minecraft:dirt"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "adventureplacer1",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.setblock.success",
+                    "with": [
+                      -4,
+                      -60,
+                      2
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ]
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "place_survival_no_component",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "read_survival_no_component",
+      "observed": {
+        "console": {
+          "output": [
+            "Test passed"
+          ]
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "setup_adventure_no_component",
+      "observed": {
+        "console": {
+          "output": [
+            "Set adventureplacer1's game mode to Adventure Mode",
+            "No items were found on player adventureplacer1",
+            "Replaced 1 slot(s) on adventureplacer1 with [Dirt]",
+            "Changed the block at -3, -60, 2",
+            "Could not set the block"
+          ],
+          "chat": [
+            {
+              "client": "adventureplacer1",
+              "text": {
+                "translate": "gameMode.changed",
+                "with": [
+                  {
+                    "translate": "gameMode.adventure"
+                  }
+                ]
+              }
+            },
+            {
+              "client": "adventureplacer1",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.gamemode.success.other",
+                    "with": [
+                      {
+                        "text": "adventureplacer1",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell adventureplacer1 "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -1794766345,
+                            849164152,
+                            -1401993341,
+                            976938836
+                          ],
+                          "name": "adventureplacer1"
+                        },
+                        "insertion": "adventureplacer1"
+                      },
+                      {
+                        "translate": "gameMode.adventure"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "adventureplacer1",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.item.entity.replace.success.single.known_item",
+                    "with": [
+                      1,
+                      {
+                        "text": "adventureplacer1",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell adventureplacer1 "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -1794766345,
+                            849164152,
+                            -1401993341,
+                            976938836
+                          ],
+                          "name": "adventureplacer1"
+                        },
+                        "insertion": "adventureplacer1"
+                      },
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "",
+                            "extra": [
+                              {
+                                "translate": "block.minecraft.dirt"
+                              }
+                            ]
+                          }
+                        ],
+                        "color": "white",
+                        "hover_event": {
+                          "action": "show_item",
+                          "id": "minecraft:dirt"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "adventureplacer1",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.setblock.success",
+                    "with": [
+                      -3,
+                      -60,
+                      2
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ]
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "place_adventure_no_component",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "read_adventure_no_component",
+      "observed": {
+        "console": {
+          "output": [
+            "Test failed"
+          ]
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "setup_adventure_stone",
+      "observed": {
+        "console": {
+          "output": [
+            "Removed 1 item(s) from player adventureplacer1",
+            "Replaced 1 slot(s) on adventureplacer1 with [Dirt]",
+            "Changed the block at -2, -60, 2",
+            "Could not set the block"
+          ],
+          "chat": [
+            {
+              "client": "adventureplacer1",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.clear.success.single",
+                    "with": [
+                      1,
+                      {
+                        "text": "adventureplacer1",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell adventureplacer1 "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -1794766345,
+                            849164152,
+                            -1401993341,
+                            976938836
+                          ],
+                          "name": "adventureplacer1"
+                        },
+                        "insertion": "adventureplacer1"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "adventureplacer1",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.item.entity.replace.success.single.known_item",
+                    "with": [
+                      1,
+                      {
+                        "text": "adventureplacer1",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell adventureplacer1 "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -1794766345,
+                            849164152,
+                            -1401993341,
+                            976938836
+                          ],
+                          "name": "adventureplacer1"
+                        },
+                        "insertion": "adventureplacer1"
+                      },
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "",
+                            "extra": [
+                              {
+                                "translate": "block.minecraft.dirt"
+                              }
+                            ]
+                          }
+                        ],
+                        "color": "white",
+                        "hover_event": {
+                          "action": "show_item",
+                          "id": "minecraft:dirt",
+                          "components": {
+                            "minecraft:can_place_on": {
+                              "blocks": "minecraft:stone"
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "adventureplacer1",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.setblock.success",
+                    "with": [
+                      -2,
+                      -60,
+                      2
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ]
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "place_adventure_stone",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "read_adventure_stone",
+      "observed": {
+        "console": {
+          "output": [
+            "Test passed"
+          ]
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "setup_adventure_air_on_stone",
+      "observed": {
+        "console": {
+          "output": [
+            "No items were found on player adventureplacer1",
+            "Replaced 1 slot(s) on adventureplacer1 with [Dirt]",
+            "Changed the block at -1, -60, 2",
+            "Could not set the block"
+          ],
+          "chat": [
+            {
+              "client": "adventureplacer1",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.item.entity.replace.success.single.known_item",
+                    "with": [
+                      1,
+                      {
+                        "text": "adventureplacer1",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell adventureplacer1 "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -1794766345,
+                            849164152,
+                            -1401993341,
+                            976938836
+                          ],
+                          "name": "adventureplacer1"
+                        },
+                        "insertion": "adventureplacer1"
+                      },
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "",
+                            "extra": [
+                              {
+                                "translate": "block.minecraft.dirt"
+                              }
+                            ]
+                          }
+                        ],
+                        "color": "white",
+                        "hover_event": {
+                          "action": "show_item",
+                          "id": "minecraft:dirt",
+                          "components": {
+                            "minecraft:can_place_on": {
+                              "blocks": "minecraft:air"
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "adventureplacer1",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.setblock.success",
+                    "with": [
+                      -1,
+                      -60,
+                      2
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ]
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "place_adventure_air_on_stone",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "read_adventure_air_on_stone",
+      "observed": {
+        "console": {
+          "output": [
+            "Test failed"
+          ]
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "setup_adventure_dirt_on_grass",
+      "observed": {
+        "console": {
+          "output": [
+            "Removed 1 item(s) from player adventureplacer1",
+            "Replaced 1 slot(s) on adventureplacer1 with [Dirt]",
+            "Changed the block at 0, -61, 2",
+            "Changed the block at 0, -60, 2",
+            "Could not set the block"
+          ],
+          "chat": [
+            {
+              "client": "adventureplacer1",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.clear.success.single",
+                    "with": [
+                      1,
+                      {
+                        "text": "adventureplacer1",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell adventureplacer1 "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -1794766345,
+                            849164152,
+                            -1401993341,
+                            976938836
+                          ],
+                          "name": "adventureplacer1"
+                        },
+                        "insertion": "adventureplacer1"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "adventureplacer1",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.item.entity.replace.success.single.known_item",
+                    "with": [
+                      1,
+                      {
+                        "text": "adventureplacer1",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell adventureplacer1 "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -1794766345,
+                            849164152,
+                            -1401993341,
+                            976938836
+                          ],
+                          "name": "adventureplacer1"
+                        },
+                        "insertion": "adventureplacer1"
+                      },
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "",
+                            "extra": [
+                              {
+                                "translate": "block.minecraft.dirt"
+                              }
+                            ]
+                          }
+                        ],
+                        "color": "white",
+                        "hover_event": {
+                          "action": "show_item",
+                          "id": "minecraft:dirt",
+                          "components": {
+                            "minecraft:can_place_on": {
+                              "blocks": "minecraft:dirt"
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "adventureplacer1",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.setblock.success",
+                    "with": [
+                      0,
+                      -61,
+                      2
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "adventureplacer1",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.setblock.success",
+                    "with": [
+                      0,
+                      -60,
+                      2
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ]
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "place_adventure_dirt_on_grass",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "read_adventure_dirt_on_grass",
+      "observed": {
+        "console": {
+          "output": [
+            "Test failed",
+            "Test passed"
+          ]
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "setup_adventure_grass_on_grass",
+      "observed": {
+        "console": {
+          "output": [
+            "Removed 1 item(s) from player adventureplacer1",
+            "Replaced 1 slot(s) on adventureplacer1 with [Dirt]",
+            "Changed the block at 1, -61, 2",
+            "Changed the block at 1, -60, 2",
+            "Could not set the block"
+          ],
+          "chat": [
+            {
+              "client": "adventureplacer1",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.clear.success.single",
+                    "with": [
+                      1,
+                      {
+                        "text": "adventureplacer1",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell adventureplacer1 "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -1794766345,
+                            849164152,
+                            -1401993341,
+                            976938836
+                          ],
+                          "name": "adventureplacer1"
+                        },
+                        "insertion": "adventureplacer1"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "adventureplacer1",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.item.entity.replace.success.single.known_item",
+                    "with": [
+                      1,
+                      {
+                        "text": "adventureplacer1",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell adventureplacer1 "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -1794766345,
+                            849164152,
+                            -1401993341,
+                            976938836
+                          ],
+                          "name": "adventureplacer1"
+                        },
+                        "insertion": "adventureplacer1"
+                      },
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "",
+                            "extra": [
+                              {
+                                "translate": "block.minecraft.dirt"
+                              }
+                            ]
+                          }
+                        ],
+                        "color": "white",
+                        "hover_event": {
+                          "action": "show_item",
+                          "id": "minecraft:dirt",
+                          "components": {
+                            "minecraft:can_place_on": {
+                              "blocks": "minecraft:short_grass"
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "adventureplacer1",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.setblock.success",
+                    "with": [
+                      1,
+                      -61,
+                      2
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "adventureplacer1",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.setblock.success",
+                    "with": [
+                      1,
+                      -60,
+                      2
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ]
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "place_adventure_grass_on_grass",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "read_adventure_grass_on_grass",
+      "observed": {
+        "console": {
+          "output": [
+            "Test passed",
+            "Test failed"
+          ]
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "setup_adventure_bad_property",
+      "observed": {
+        "console": {
+          "output": [
+            "No items were found on player adventureplacer1",
+            "Replaced 1 slot(s) on adventureplacer1 with [Dirt]",
+            "Changed the block at 2, -60, 2",
+            "Could not set the block"
+          ],
+          "chat": [
+            {
+              "client": "adventureplacer1",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.item.entity.replace.success.single.known_item",
+                    "with": [
+                      1,
+                      {
+                        "text": "adventureplacer1",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell adventureplacer1 "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -1794766345,
+                            849164152,
+                            -1401993341,
+                            976938836
+                          ],
+                          "name": "adventureplacer1"
+                        },
+                        "insertion": "adventureplacer1"
+                      },
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "",
+                            "extra": [
+                              {
+                                "translate": "block.minecraft.dirt"
+                              }
+                            ]
+                          }
+                        ],
+                        "color": "white",
+                        "hover_event": {
+                          "action": "show_item",
+                          "id": "minecraft:dirt",
+                          "components": {
+                            "minecraft:can_place_on": {
+                              "blocks": "minecraft:stone",
+                              "state": {
+                                "foo": "bar"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "adventureplacer1",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.setblock.success",
+                    "with": [
+                      2,
+                      -60,
+                      2
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ]
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "place_adventure_bad_property",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "read_adventure_bad_property",
+      "observed": {
+        "console": {
+          "output": [
+            "Test failed"
+          ]
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "setup_adventure_bad_value",
+      "observed": {
+        "console": {
+          "output": [
+            "Removed 1 item(s) from player adventureplacer1",
+            "Replaced 1 slot(s) on adventureplacer1 with [Dirt]",
+            "Changed the block at 3, -60, 3",
+            "Could not set the block"
+          ],
+          "chat": [
+            {
+              "client": "adventureplacer1",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.clear.success.single",
+                    "with": [
+                      1,
+                      {
+                        "text": "adventureplacer1",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell adventureplacer1 "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -1794766345,
+                            849164152,
+                            -1401993341,
+                            976938836
+                          ],
+                          "name": "adventureplacer1"
+                        },
+                        "insertion": "adventureplacer1"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "adventureplacer1",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.item.entity.replace.success.single.known_item",
+                    "with": [
+                      1,
+                      {
+                        "text": "adventureplacer1",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell adventureplacer1 "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -1794766345,
+                            849164152,
+                            -1401993341,
+                            976938836
+                          ],
+                          "name": "adventureplacer1"
+                        },
+                        "insertion": "adventureplacer1"
+                      },
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "",
+                            "extra": [
+                              {
+                                "translate": "block.minecraft.dirt"
+                              }
+                            ]
+                          }
+                        ],
+                        "color": "white",
+                        "hover_event": {
+                          "action": "show_item",
+                          "id": "minecraft:dirt",
+                          "components": {
+                            "minecraft:can_place_on": {
+                              "blocks": "minecraft:oak_log",
+                              "state": {
+                                "axis": "w"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "adventureplacer1",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.setblock.success",
+                    "with": [
+                      3,
+                      -60,
+                      3
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ]
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "place_adventure_bad_value",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "read_adventure_bad_value",
+      "observed": {
+        "console": {
+          "output": [
+            "Test failed"
+          ]
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "setup_adventure_bad_then_good",
+      "observed": {
+        "console": {
+          "output": [
+            "Removed 1 item(s) from player adventureplacer1",
+            "Replaced 1 slot(s) on adventureplacer1 with [Dirt]",
+            "Changed the block at 3, -60, 2",
+            "Could not set the block"
+          ],
+          "chat": [
+            {
+              "client": "adventureplacer1",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.clear.success.single",
+                    "with": [
+                      1,
+                      {
+                        "text": "adventureplacer1",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell adventureplacer1 "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -1794766345,
+                            849164152,
+                            -1401993341,
+                            976938836
+                          ],
+                          "name": "adventureplacer1"
+                        },
+                        "insertion": "adventureplacer1"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "adventureplacer1",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.item.entity.replace.success.single.known_item",
+                    "with": [
+                      1,
+                      {
+                        "text": "adventureplacer1",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell adventureplacer1 "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -1794766345,
+                            849164152,
+                            -1401993341,
+                            976938836
+                          ],
+                          "name": "adventureplacer1"
+                        },
+                        "insertion": "adventureplacer1"
+                      },
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "",
+                            "extra": [
+                              {
+                                "translate": "block.minecraft.dirt"
+                              }
+                            ]
+                          }
+                        ],
+                        "color": "white",
+                        "hover_event": {
+                          "action": "show_item",
+                          "id": "minecraft:dirt",
+                          "components": {
+                            "minecraft:can_place_on": [
+                              {
+                                "blocks": "minecraft:stone",
+                                "state": {
+                                  "foo": "bar"
+                                }
+                              },
+                              {
+                                "blocks": "minecraft:stone"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "adventureplacer1",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.setblock.success",
+                    "with": [
+                      3,
+                      -60,
+                      2
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ]
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "place_adventure_bad_then_good",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "read_adventure_bad_then_good",
+      "observed": {
+        "console": {
+          "output": [
+            "Test passed"
+          ]
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "setup_adventure_nbt_no_block_entity",
+      "observed": {
+        "console": {
+          "output": [
+            "No items were found on player adventureplacer1",
+            "Replaced 1 slot(s) on adventureplacer1 with [Dirt]",
+            "Changed the block at 4, -60, 2",
+            "Could not set the block"
+          ],
+          "chat": [
+            {
+              "client": "adventureplacer1",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.item.entity.replace.success.single.known_item",
+                    "with": [
+                      1,
+                      {
+                        "text": "adventureplacer1",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell adventureplacer1 "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -1794766345,
+                            849164152,
+                            -1401993341,
+                            976938836
+                          ],
+                          "name": "adventureplacer1"
+                        },
+                        "insertion": "adventureplacer1"
+                      },
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "",
+                            "extra": [
+                              {
+                                "translate": "block.minecraft.dirt"
+                              }
+                            ]
+                          }
+                        ],
+                        "color": "white",
+                        "hover_event": {
+                          "action": "show_item",
+                          "id": "minecraft:dirt",
+                          "components": {
+                            "minecraft:can_place_on": {
+                              "nbt": "{}",
+                              "blocks": "minecraft:stone"
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "adventureplacer1",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.setblock.success",
+                    "with": [
+                      4,
+                      -60,
+                      2
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ]
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "place_adventure_nbt_no_block_entity",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "read_adventure_nbt_no_block_entity",
+      "observed": {
+        "console": {
+          "output": [
+            "Test failed"
+          ]
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "setup_adventure_nbt_banner_match",
+      "observed": {
+        "console": {
+          "output": [
+            "Removed 1 item(s) from player adventureplacer1",
+            "Replaced 1 slot(s) on adventureplacer1 with [Dirt]",
+            "Changed the block at -4, -60, 4",
+            "Could not set the block"
+          ],
+          "chat": [
+            {
+              "client": "adventureplacer1",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.clear.success.single",
+                    "with": [
+                      1,
+                      {
+                        "text": "adventureplacer1",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell adventureplacer1 "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -1794766345,
+                            849164152,
+                            -1401993341,
+                            976938836
+                          ],
+                          "name": "adventureplacer1"
+                        },
+                        "insertion": "adventureplacer1"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "adventureplacer1",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.item.entity.replace.success.single.known_item",
+                    "with": [
+                      1,
+                      {
+                        "text": "adventureplacer1",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell adventureplacer1 "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -1794766345,
+                            849164152,
+                            -1401993341,
+                            976938836
+                          ],
+                          "name": "adventureplacer1"
+                        },
+                        "insertion": "adventureplacer1"
+                      },
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "",
+                            "extra": [
+                              {
+                                "translate": "block.minecraft.dirt"
+                              }
+                            ]
+                          }
+                        ],
+                        "color": "white",
+                        "hover_event": {
+                          "action": "show_item",
+                          "id": "minecraft:dirt",
+                          "components": {
+                            "minecraft:can_place_on": {
+                              "nbt": "{id:\"minecraft:banner\"}",
+                              "blocks": "minecraft:white_banner"
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "adventureplacer1",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.setblock.success",
+                    "with": [
+                      -4,
+                      -60,
+                      4
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ]
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "place_adventure_nbt_banner_match",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "read_adventure_nbt_banner_match",
+      "observed": {
+        "console": {
+          "output": [
+            "Test passed"
+          ]
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "setup_adventure_nbt_banner_no_match",
+      "observed": {
+        "console": {
+          "output": [
+            "No items were found on player adventureplacer1",
+            "Replaced 1 slot(s) on adventureplacer1 with [Dirt]",
+            "Changed the block at -3, -60, 4",
+            "Could not set the block"
+          ],
+          "chat": [
+            {
+              "client": "adventureplacer1",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.item.entity.replace.success.single.known_item",
+                    "with": [
+                      1,
+                      {
+                        "text": "adventureplacer1",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell adventureplacer1 "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -1794766345,
+                            849164152,
+                            -1401993341,
+                            976938836
+                          ],
+                          "name": "adventureplacer1"
+                        },
+                        "insertion": "adventureplacer1"
+                      },
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "",
+                            "extra": [
+                              {
+                                "translate": "block.minecraft.dirt"
+                              }
+                            ]
+                          }
+                        ],
+                        "color": "white",
+                        "hover_event": {
+                          "action": "show_item",
+                          "id": "minecraft:dirt",
+                          "components": {
+                            "minecraft:can_place_on": {
+                              "nbt": "{id:\"minecraft:chest\"}",
+                              "blocks": "minecraft:white_banner"
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "adventureplacer1",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.setblock.success",
+                    "with": [
+                      -3,
+                      -60,
+                      4
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ]
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "place_adventure_nbt_banner_no_match",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "read_adventure_nbt_banner_no_match",
+      "observed": {
+        "console": {
+          "output": [
+            "Test failed"
+          ]
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "setup_adventure_components_ignored",
+      "observed": {
+        "console": {
+          "output": [
+            "Removed 1 item(s) from player adventureplacer1",
+            "Replaced 1 slot(s) on adventureplacer1 with [Dirt]",
+            "Changed the block at -2, -60, 4",
+            "Could not set the block"
+          ],
+          "chat": [
+            {
+              "client": "adventureplacer1",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.clear.success.single",
+                    "with": [
+                      1,
+                      {
+                        "text": "adventureplacer1",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell adventureplacer1 "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -1794766345,
+                            849164152,
+                            -1401993341,
+                            976938836
+                          ],
+                          "name": "adventureplacer1"
+                        },
+                        "insertion": "adventureplacer1"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "adventureplacer1",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.item.entity.replace.success.single.known_item",
+                    "with": [
+                      1,
+                      {
+                        "text": "adventureplacer1",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell adventureplacer1 "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -1794766345,
+                            849164152,
+                            -1401993341,
+                            976938836
+                          ],
+                          "name": "adventureplacer1"
+                        },
+                        "insertion": "adventureplacer1"
+                      },
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "",
+                            "extra": [
+                              {
+                                "translate": "block.minecraft.dirt"
+                              }
+                            ]
+                          }
+                        ],
+                        "color": "white",
+                        "hover_event": {
+                          "action": "show_item",
+                          "id": "minecraft:dirt",
+                          "components": {
+                            "minecraft:can_place_on": {
+                              "components": {
+                                "minecraft:custom_name": "x"
+                              },
+                              "blocks": "minecraft:white_banner"
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "adventureplacer1",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.setblock.success",
+                    "with": [
+                      -2,
+                      -60,
+                      4
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ]
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "place_adventure_components_ignored",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "read_adventure_components_ignored",
+      "observed": {
+        "console": {
+          "output": [
+            "Test passed"
+          ]
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "setup_stale_first_unnamed",
+      "observed": {
+        "console": {
+          "output": [
+            "No items were found on player adventureplacer1",
+            "Replaced 1 slot(s) on adventureplacer1 with [Dirt]",
+            "Changed the block at -1, -60, 4",
+            "Could not set the block"
+          ],
+          "chat": [
+            {
+              "client": "adventureplacer1",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.item.entity.replace.success.single.known_item",
+                    "with": [
+                      1,
+                      {
+                        "text": "adventureplacer1",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell adventureplacer1 "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -1794766345,
+                            849164152,
+                            -1401993341,
+                            976938836
+                          ],
+                          "name": "adventureplacer1"
+                        },
+                        "insertion": "adventureplacer1"
+                      },
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "",
+                            "extra": [
+                              {
+                                "translate": "block.minecraft.dirt"
+                              }
+                            ]
+                          }
+                        ],
+                        "color": "white",
+                        "hover_event": {
+                          "action": "show_item",
+                          "id": "minecraft:dirt",
+                          "count": 16,
+                          "components": {
+                            "minecraft:can_place_on": {
+                              "nbt": "{CustomName:\"a\"}",
+                              "blocks": "minecraft:white_banner"
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "adventureplacer1",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.setblock.success",
+                    "with": [
+                      -1,
+                      -60,
+                      4
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ]
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "place_stale_first_unnamed",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "read_stale_first_unnamed",
+      "observed": {
+        "console": {
+          "output": [
+            "Test failed"
+          ]
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "setup_stale_second",
+      "observed": {
+        "console": {
+          "output": [
+            "Changed the block at 0, -60, 4",
+            "Could not set the block",
+            "0, -60, 4 has the following block data: {components: {}, CustomName: \"a\", x: 0, y: -60, z: 4, id: \"minecraft:banner\"}"
+          ],
+          "chat": [
+            {
+              "client": "adventureplacer1",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.setblock.success",
+                    "with": [
+                      0,
+                      -60,
+                      4
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ]
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "place_stale_second",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "read_stale_second",
+      "observed": {
+        "console": {
+          "output": [
+            "Test failed"
+          ]
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "setup_fresh_named",
+      "observed": {
+        "console": {
+          "output": [
+            "Removed 16 item(s) from player adventureplacer1",
+            "Replaced 1 slot(s) on adventureplacer1 with [Dirt]",
+            "Changed the block at 1, -60, 4",
+            "Could not set the block"
+          ],
+          "chat": [
+            {
+              "client": "adventureplacer1",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.clear.success.single",
+                    "with": [
+                      16,
+                      {
+                        "text": "adventureplacer1",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell adventureplacer1 "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -1794766345,
+                            849164152,
+                            -1401993341,
+                            976938836
+                          ],
+                          "name": "adventureplacer1"
+                        },
+                        "insertion": "adventureplacer1"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "adventureplacer1",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.item.entity.replace.success.single.known_item",
+                    "with": [
+                      1,
+                      {
+                        "text": "adventureplacer1",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell adventureplacer1 "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -1794766345,
+                            849164152,
+                            -1401993341,
+                            976938836
+                          ],
+                          "name": "adventureplacer1"
+                        },
+                        "insertion": "adventureplacer1"
+                      },
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "",
+                            "extra": [
+                              {
+                                "translate": "block.minecraft.dirt"
+                              }
+                            ]
+                          }
+                        ],
+                        "color": "white",
+                        "hover_event": {
+                          "action": "show_item",
+                          "id": "minecraft:dirt",
+                          "components": {
+                            "minecraft:can_place_on": {
+                              "nbt": "{CustomName:\"a\"}",
+                              "blocks": "minecraft:white_banner"
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "adventureplacer1",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.setblock.success",
+                    "with": [
+                      1,
+                      -60,
+                      4
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ]
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "place_fresh_named",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "read_fresh_named",
+      "observed": {
+        "console": {
+          "output": [
+            "Test passed"
+          ]
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "decode_errors",
+      "observed": {
+        "console": {
+          "output": [
+            "Malformed 'minecraft:can_place_on' component: 'Failed to parse either. First: Not a tag id; Second: Failed to parse either. First: Not a list: \"minecraft:no_such_block\"; Second: Failed to get element minecraft:no_such_block from registry minecraft:block'",
+            "..._place_on={blocks:\"minecraft:no_such_block\"}]<--[HERE]",
+            "Malformed 'minecraft:can_place_on' component: 'Missing tag: 'minecraft:no_such_tag' in 'minecraft:block''",
+            "..._place_on={blocks:\"#minecraft:no_such_tag\"}]<--[HERE]",
+            "Malformed 'minecraft:can_place_on' component: 'Failed to parse either. First: List must have contents; Second: Not a map: []'",
+            "..._place_on=[]]<--[HERE]",
+            "Replaced 1 slot(s) on adventureplacer1 with [Dirt]"
+          ],
+          "chat": [
+            {
+              "client": "adventureplacer1",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.item.entity.replace.success.single.known_item",
+                    "with": [
+                      1,
+                      {
+                        "text": "adventureplacer1",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell adventureplacer1 "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -1794766345,
+                            849164152,
+                            -1401993341,
+                            976938836
+                          ],
+                          "name": "adventureplacer1"
+                        },
+                        "insertion": "adventureplacer1"
+                      },
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "",
+                            "extra": [
+                              {
+                                "translate": "block.minecraft.dirt"
+                              }
+                            ]
+                          }
+                        ],
+                        "color": "white",
+                        "hover_event": {
+                          "action": "show_item",
+                          "id": "minecraft:dirt",
+                          "components": {
+                            "minecraft:can_place_on": {
+                              "blocks": "minecraft:stone",
+                              "state": {
+                                "foo": "bar"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ]
+        }
+      },
+      "swings": []
+    }
+  ]
+}

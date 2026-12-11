@@ -12,15 +12,14 @@ use mcrs_minecraft_worldgen_feature::placer::{StateMask, WorldGenVolume};
 use mcrs_minecraft_worldgen_feature::proto::{ProcessorRule, StructureProcessor};
 use mcrs_minecraft_worldgen_feature::rule_test::RuleTest;
 use mcrs_minecraft_worldgen_feature::template::FrozenTemplate;
-use mcrs_minecraft_worldgen_feature_place::entity::GeneratedEntity;
-use mcrs_minecraft_worldgen_feature_place::template::{ChainKind, CompiledChain, compile_chain};
 use mcrs_minecraft_worldgen_structure::RuinedPortalSetup;
-use mcrs_minecraft_worldgen_structure::hardcoded::ruined_portal::heightmap;
 use mcrs_minecraft_worldgen_structure::piece::{PortalProperties, RuinedPortalPiece};
 use mcrs_minecraft_worldgen_structure::{PortalPlacement, PortalPlacement::OnOceanFloor};
+use mcrs_minecraft_worldgen_template_place::{
+    ChainKind, CompiledChain, GeneratedEntity, block_mask, compile_chain, place_positional, state,
+};
 use mcrs_voxel::{BlockPos, BoundingBox};
 
-use crate::{block_mask, place_positional, state};
 use mcrs_minecraft_block_key::block_keys::Block;
 
 const GOLD_GONE: f32 = 0.3;
@@ -294,7 +293,7 @@ impl<W: WorldGenVolume> Portal<'_, W> {
                 if self.rng.next_f64() >= f64::from(chance) {
                     continue;
                 }
-                let surface_y = self.volume.height(heightmap(placement), x, z) - 1;
+                let surface_y = self.volume.height(placement.heightmap(), x, z) - 1;
                 let y = if follows_ground {
                     surface_y
                 } else {

@@ -7,37 +7,39 @@ use bevy_ecs::query::With;
 use bevy_ecs::world::World;
 use bevy_math::DVec3;
 use mcrs_minecraft_container_click::{Click, ClickKind, Clicked};
-use mcrs_minecraft_engine_host::ToDim;
-use mcrs_minecraft_engine_item::{Dropped, ItemCommandsExt, Selected, Slots};
+use mcrs_minecraft_core::Direction;
+use mcrs_minecraft_engine_channel::ToDim;
+use mcrs_minecraft_engine_dimension::WorldSave;
+use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, Transform};
+use mcrs_minecraft_engine_item::{Dropped, ItemCommandsExt};
 use mcrs_minecraft_engine_registries::install_item_table;
 use mcrs_minecraft_engine_shared::{InboundPlayerDespawn, PersistedRegistry, PersistedSnapshot};
-use mcrs_minecraft_engine_world::entity::physics::Transform;
-use mcrs_minecraft_engine_world::entity::player::ChangeDimensionRequest;
-use mcrs_minecraft_engine_world::world::world_save::WorldSave;
+use mcrs_minecraft_engine_slots::{Selected, Slots};
 use mcrs_minecraft_entity_key::BirthSource;
-use mcrs_minecraft_game_registries::test_corpus::test_item_table;
-use mcrs_minecraft_item_component::{Count, Kind};
 use mcrs_minecraft_item_entity::{ItemEntity, Start};
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_stack::ItemStack;
-use mcrs_minecraft_item_stack::WireStackWithLength;
+use mcrs_minecraft_item_stack::{Count, Kind};
+use mcrs_minecraft_item_stack_wire::WireStackWithLength;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_player_holders::PlayerHolders;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
-use mcrs_minecraft_protocol_game::Direction;
-use mcrs_minecraft_protocol_game::player::PlayerAction;
-use mcrs_minecraft_protocol_game::serverbound::{
+use mcrs_minecraft_protocol_field::player::PlayerAction;
+use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundContainerClick, ServerboundContainerClose, ServerboundPlayerAction,
     ServerboundSetCarriedItem, ServerboundSetCreativeModeSlot,
 };
+use mcrs_minecraft_registry_fixtures::test_item_table;
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_save::{PlayerDat, read_player_dat};
 use mcrs_minecraft_server::{
     VanillaEntityPhysicsPlugin, VanillaItemEntityPlugin, VanillaItemPlugin,
 };
-use mcrs_minecraft_vanilla_item_entity::{Form, ItemEntityCommandsExt, Launch};
+use mcrs_minecraft_vanilla_item_launch::Form;
+use mcrs_minecraft_vanilla_item_launch::ItemEntityCommandsExt;
+use mcrs_minecraft_vanilla_item_launch::Launch;
 use mcrs_voxel::BlockPos;
 
 use crate::command::commands::load_stone_column;

@@ -2,11 +2,12 @@ use bevy_ecs::entity::Entity;
 use bevy_math::DVec3;
 use mcrs_command::Limits;
 use mcrs_minecraft_core::LookAnchor;
-use mcrs_minecraft_engine_shared::PacketPayload;
+use mcrs_minecraft_engine_bus::PacketPayload;
+use mcrs_minecraft_item::Text;
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol_game::text::{IntoText, Text};
+use mcrs_minecraft_text::IntoText;
 
-use mcrs_minecraft_protocol_game::clientbound::LookAtEntity;
+use mcrs_minecraft_protocol_clientbound::clientbound::LookAtEntity;
 
 use crate::host_app::{self, PlayServer};
 use crate::support::chats;
@@ -17,7 +18,7 @@ use crate::command::commands::{
 
 #[test]
 fn teleport_sends_the_relative_axes_and_reports_the_resolved_position() {
-    use mcrs_minecraft_protocol_game::{PositionFlag as F, PositionFlags};
+    use mcrs_minecraft_protocol_clientbound::{PositionFlag as F, PositionFlags};
     let mut server = start();
     let (op, _) = server.join(OPERATOR, "Op");
     let packets = command(&mut server, op, "tp ~1 ~ 3");
@@ -49,8 +50,8 @@ fn teleport_sends_the_relative_axes_and_reports_the_resolved_position() {
 
 #[test]
 fn teleport_facing_keeps_the_rotation_then_looks_at_the_target() {
-    use mcrs_minecraft_protocol_game::clientbound::ClientboundPlayerLookAt;
-    use mcrs_minecraft_protocol_game::{PositionFlag as F, PositionFlags};
+    use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundPlayerLookAt;
+    use mcrs_minecraft_protocol_clientbound::{PositionFlag as F, PositionFlags};
     let mut server = start();
     let (op, _) = server.join(OPERATOR, "Op");
     let packets = command(&mut server, op, "tp @s 0.5 64 0.5 facing 0.5 64 10.5");
@@ -95,7 +96,7 @@ fn teleport_ids(packets: &[PacketPayload]) -> Vec<i32> {
 }
 
 fn accept_teleports(server: &mut PlayServer, dim: Entity, anchor: Entity, ids: &[i32]) {
-    use mcrs_minecraft_protocol_game::serverbound::ServerboundAcceptTeleportation;
+    use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundAcceptTeleportation;
     let at = transform_in(server, dim, anchor).translation;
     for &id in ids {
         server.queue(
@@ -112,7 +113,7 @@ fn accept_teleports(server: &mut PlayServer, dim: Entity, anchor: Entity, ids: &
 
 #[test]
 fn a_client_move_after_it_accepts_each_teleport_moves_the_player() {
-    use mcrs_minecraft_protocol_game::serverbound::ServerboundMovePlayerPos;
+    use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundMovePlayerPos;
     let mut server = start_in(
         &[
             ("minecraft:overworld", "minecraft:overworld"),
@@ -142,7 +143,7 @@ fn a_client_move_after_it_accepts_each_teleport_moves_the_player() {
             op,
             &ServerboundMovePlayerPos {
                 position: step.into(),
-                flags: mcrs_minecraft_protocol_game::MoveFlags::new().with_on_ground(true),
+                flags: mcrs_minecraft_protocol_serverbound::MoveFlags::new().with_on_ground(true),
             },
         );
         assert_eq!(
@@ -159,7 +160,7 @@ fn a_client_move_after_it_accepts_each_teleport_moves_the_player() {
 
 #[test]
 fn a_client_move_is_ignored_until_the_client_accepts_the_teleport() {
-    use mcrs_minecraft_protocol_game::serverbound::ServerboundMovePlayerPos;
+    use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundMovePlayerPos;
     let mut server = start();
     let (op, joined) = server.join(OPERATOR, "Op");
     server.load(op);
@@ -171,7 +172,7 @@ fn a_client_move_is_ignored_until_the_client_accepts_the_teleport() {
             op,
             &ServerboundMovePlayerPos {
                 position: step.into(),
-                flags: mcrs_minecraft_protocol_game::MoveFlags::new().with_on_ground(true),
+                flags: mcrs_minecraft_protocol_serverbound::MoveFlags::new().with_on_ground(true),
             },
         );
         transform(server, op).translation
@@ -234,7 +235,7 @@ fn login_sends_one_position_and_teleport_ids_follow_the_counter() {
 
 #[test]
 fn teleport_to_an_entity_takes_its_dimension_position_and_rotation() {
-    use mcrs_minecraft_protocol_game::clientbound::ClientboundPlayerLookAt;
+    use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundPlayerLookAt;
     let mut server = start_in(
         &[
             ("minecraft:overworld", "minecraft:overworld"),

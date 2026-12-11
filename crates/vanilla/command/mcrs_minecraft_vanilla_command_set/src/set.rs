@@ -6,16 +6,16 @@ use mcrs_minecraft_block::definition::schema::BlockProperty;
 use mcrs_minecraft_command::Lookup;
 use mcrs_minecraft_command_argument::TimeLookup;
 use mcrs_minecraft_command_argument_vanilla::{ArgumentError, BlockLookup, VanillaArgument};
-use mcrs_minecraft_command_engine::{CommandContext, CommandSet, CommandTargets};
+use mcrs_minecraft_command_context::{CommandContext, CommandSet, CommandTargets};
 use mcrs_minecraft_command_registry::RegistryLookup;
 use mcrs_minecraft_damage::Vitals;
-use mcrs_minecraft_engine_entity_motion::MotionId;
-use mcrs_minecraft_engine_entity_motion::MotionState;
-use mcrs_minecraft_engine_host::SourceMob;
-use mcrs_minecraft_engine_physics::Mob;
-use mcrs_minecraft_engine_physics::MobIndex;
-use mcrs_minecraft_engine_shared::BanList;
-use mcrs_minecraft_engine_world::world::dimension::DimensionTypeId;
+use mcrs_minecraft_engine_access::BanList;
+use mcrs_minecraft_engine_channel::SourceMob;
+use mcrs_minecraft_engine_dimension::DimensionTypeId;
+use mcrs_minecraft_engine_entity_motion_state::MotionId;
+use mcrs_minecraft_engine_entity_motion_state::MotionState;
+use mcrs_minecraft_engine_mob::Mob;
+use mcrs_minecraft_engine_mob::MobIndex;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::TileKey;
 use mcrs_minecraft_registries::CurrentRegistries;
@@ -150,7 +150,10 @@ impl Lookup for VanillaWorld<'_, '_> {
     }
 
     fn player_names(&self) -> impl Iterator<Item = &str> {
-        self.targets.players().map(|player| player.name.as_str())
+        self.targets
+            .players
+            .iter()
+            .map(|player| player.name.as_str())
     }
 
     fn banned_names(&self) -> impl Iterator<Item = &str> {
@@ -164,7 +167,7 @@ impl Lookup for VanillaWorld<'_, '_> {
 
     fn dimensions(&self) -> impl Iterator<Item = &str> {
         self.targets
-            .dimensions()
+            .dimensions
             .iter()
             .map(|dimension| dimension.key.as_str())
     }

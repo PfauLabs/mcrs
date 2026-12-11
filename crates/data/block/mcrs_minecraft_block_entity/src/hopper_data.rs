@@ -1,9 +1,7 @@
 use serde::ser::SerializeStruct;
 use serde::{Deserialize, Serialize, Serializer};
 
-use mcrs_minecraft_item::ItemStackWithSlot;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_registries::Named;
 
 use crate::{ContainerData, Text};
 
@@ -27,7 +25,7 @@ struct HopperFields {
     #[serde(rename = "LootTableSeed", default)]
     loot_table_seed: i64,
     #[serde(rename = "Items", default)]
-    items: Vec<ItemStackWithSlot<Named>>,
+    items: Vec<NbtCompound>,
     #[serde(rename = "CustomName", default)]
     custom_name: Option<Text>,
     #[serde(default)]

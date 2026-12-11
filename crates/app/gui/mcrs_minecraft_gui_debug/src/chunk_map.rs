@@ -5,15 +5,12 @@ use bevy::input::common_conditions::input_just_pressed;
 use bevy::platform::collections::HashMap;
 use bevy::prelude::*;
 use bevy::text::{FontSize, LineBreak};
-use mcrs_minecraft_client_world::joined_game::CurrentDimension;
-use mcrs_minecraft_engine_world::world::lifecycle::trace::{
-    ColumnSample, ColumnStage, ColumnTraceSink,
-};
+use mcrs_minecraft_client_session::{CurrentDimension, Player};
+use mcrs_minecraft_engine_column_lifecycle::{ColumnSample, ColumnStage, ColumnTraceSink};
 use mcrs_minecraft_network::client::ClientConnection;
 use mcrs_voxel::{BlockPos, ColumnPos};
 
-use mcrs_minecraft_client_world::player::Player;
-use mcrs_minecraft_engine_world::entity::physics::Transform as PhysicsTransform;
+use mcrs_minecraft_engine_entity::Transform as PhysicsTransform;
 
 const SPAN: i32 = 33;
 const CELL: f32 = 8.0;
@@ -71,12 +68,16 @@ pub struct ChunkMapPlugin {
 pub struct JoinedTraces<'w, 's> {
     traces: Res<'w, ColumnTraceSink>,
     current: Query<'w, 's, &'static CurrentDimension, With<ClientConnection>>,
+    time: Res<'w, Time<Real>>,
 }
 
 impl JoinedTraces<'_, '_> {
     pub fn snapshot(&self, out: &mut Vec<ColumnSample>) {
         match self.current.single() {
-            Ok(current) => self.traces.snapshot(current.key.as_str(), out),
+            Ok(current) => {
+                let now = self.time.last_update().unwrap_or(self.time.startup());
+                self.traces.snapshot(current.key.as_str(), out, now);
+            }
             Err(_) => out.clear(),
         }
     }
@@ -201,13 +202,6 @@ fn spawn(mut commands: Commands) {
     )
 )]
 #[cfg_attr(mcrs_lint, mcrs::alloc_sites(12))]
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::blocking_in_system,
-        reason = "the column trace snapshot reads the wall clock to age the samples that the overlay draws"
-    )
-)]
 fn render(
     map: Res<ChunkMap>,
     mut root: Query<&mut Visibility, With<ChunkMapRoot>>,

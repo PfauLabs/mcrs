@@ -7,7 +7,7 @@ use bevy_ecs::system::Commands;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::ResMut;
 use glam::DVec3;
-use mcrs_minecraft_engine_entity_motion::MotionState;
+use mcrs_minecraft_engine_entity_motion_state::MotionState;
 use mcrs_minecraft_falling_block::AtLanding;
 use mcrs_minecraft_falling_block::Fall;
 use mcrs_minecraft_falling_block::ItemDrop;

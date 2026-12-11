@@ -1,8 +1,14 @@
+use mcrs_minecraft_enchantment::Enchantments;
 use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
-use mcrs_minecraft_item_component::{Builtin, EnchantmentLevel, Kind, PatchEntry};
+use mcrs_minecraft_item_predicate::ItemSubject;
+use mcrs_minecraft_item_shape::Holds;
 use mcrs_minecraft_item_stack::ItemStack;
-use mcrs_minecraft_predicate::ItemSubject;
+use mcrs_minecraft_item_stack::Kind;
+use mcrs_minecraft_item_stack::Prototype;
+use mcrs_minecraft_item_table::StackWithTable;
 use mcrs_minecraft_resource_id::Id;
+
+const NO_PROTOTYPES: &[Prototype] = &[];
 
 #[derive(Clone, Copy, Debug)]
 pub enum Tool<'a> {
@@ -10,7 +16,7 @@ pub enum Tool<'a> {
     Stack(&'a ItemStack),
 }
 
-impl<'a> Tool<'a> {
+impl Tool<'_> {
     #[must_use]
     pub fn item(&self) -> Option<Kind> {
         match self {
@@ -20,28 +26,14 @@ impl<'a> Tool<'a> {
     }
 
     #[must_use]
-    pub fn enchantments(&self) -> &'a [EnchantmentLevel] {
-        let Tool::Stack(stack) = *self else {
-            return &[];
-        };
-        stack
-            .patch()
-            .iter()
-            .find_map(|entry| match entry {
-                PatchEntry::Value(Builtin::Enchantments(enchantments)) => {
-                    Some(enchantments.entries())
-                }
-                _ => None,
-            })
-            .unwrap_or(&[])
-    }
-
-    #[must_use]
     pub fn level(&self, enchantment: Id<Enchantment>) -> u32 {
-        self.enchantments()
-            .iter()
-            .find(|entry| entry.enchantment.0 == enchantment.number())
-            .map_or(0, |entry| u32::from(entry.level.get()))
+        let Tool::Stack(stack) = *self else {
+            return 0;
+        };
+        let view = StackWithTable::new(stack, NO_PROTOTYPES);
+        let held: Option<Enchantments<'_>> = Holds::get(&view);
+        held.and_then(|held| held.level(enchantment))
+            .map_or(0, |level| u32::from(level.get()))
     }
 }
 

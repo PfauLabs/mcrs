@@ -1,6 +1,6 @@
 use std::io::Write;
 
-use mcrs_minecraft_item::component::RgbInt;
+use mcrs_minecraft_codec::RgbInt;
 use mcrs_minecraft_registries::Wire;
 use mcrs_minecraft_wire::{Decode, Encode, ErrorKind, Result, VarInt};
 

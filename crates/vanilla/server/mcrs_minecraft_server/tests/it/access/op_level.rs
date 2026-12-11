@@ -1,18 +1,21 @@
 use bevy_ecs::entity::Entity;
 use mcrs_command::Limits;
 use mcrs_minecraft_command_engine::{CommandLimits, CommandPlugin};
+use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_engine_host::OpListHostPlugin;
-use mcrs_minecraft_engine_shared::{OPS_FILE, OpList, OpListEntry, PacketPayload, PlayerOpLevel};
+use mcrs_minecraft_engine_shared::{OPS_FILE, OpList, OpListEntry, PlayerOpLevel};
 use mcrs_minecraft_game_mode::GameMode;
-use mcrs_minecraft_item::ItemHoverMap;
+use mcrs_minecraft_item::{ItemHoverMap, Text};
 use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol_game::GameEventKind;
-use mcrs_minecraft_protocol_game::clientbound::ClientboundEntityEvent;
-use mcrs_minecraft_protocol_game::clientbound::ClientboundGameEvent;
-use mcrs_minecraft_protocol_game::serverbound::ServerboundChangeGameMode;
-use mcrs_minecraft_protocol_game::serverbound::ServerboundChatCommand;
-use mcrs_minecraft_protocol_game::text::{Color, IntoText, Text};
+use mcrs_minecraft_protocol_clientbound::GameEventKind;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundEntityEvent;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundGameEvent;
+use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChangeGameMode;
+use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
+use mcrs_minecraft_registries::Named;
+use mcrs_minecraft_text::{Color, IntoText};
+use mcrs_minecraft_vanilla_access::AccessCommandsPlugin;
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
 
@@ -100,12 +103,13 @@ fn start_with_commands() -> PlayServer {
     app.insert_resource(CommandLimits(Limits::default()));
     app.add_plugins(CommandPlugin::<VanillaCommands>::new());
     app.add_plugins(VanillaCommandsPlugin);
+    app.add_plugins(AccessCommandsPlugin);
     app.add_plugins(OpListHostPlugin);
     PlayServer::start(app, &[(ADMIN, 3)], 0)
 }
 
 struct Answer {
-    source: Vec<Text>,
+    source: Vec<Text<Named>>,
     target: Vec<PacketPayload>,
 }
 
@@ -133,12 +137,12 @@ fn run(server: &mut PlayServer, source: Entity, target: Entity, line: &str) -> A
     }
 }
 
-fn named(key: &'static str, name: &str) -> Text {
+fn named(key: &'static str, name: &str) -> Text<Named> {
     Text::translate(key, vec![name.to_owned().into_text()])
 }
 
-fn failed(key: &'static str) -> Text {
-    Text::translate(key, Vec::<Text>::new()).color(Color::RED)
+fn failed(key: &'static str) -> Text<Named> {
+    Text::translate(key, Vec::<Text<Named>>::new()).color(Color::RED)
 }
 
 #[test]

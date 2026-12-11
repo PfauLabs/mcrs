@@ -12,10 +12,10 @@ sources:
   - src/main.rs
   - crates/vanilla/server/mcrs_minecraft_server/tests/it/connection/client_join.rs
   - crates/app/mcrs_minecraft_server_settings/src/server_settings.rs
-  - crates/engine/core/mcrs_minecraft_engine_server/src/require.rs
-  - crates/engine/core/mcrs_minecraft_engine_server/src/server_thread.rs
-  - crates/engine/core/mcrs_minecraft_engine_server/src/shutdown.rs
-  - crates/app/mcrs_minecraft_client/src/local_server.rs
+  - crates/engine/host/mcrs_minecraft_engine_server/src/require.rs
+  - crates/engine/host/mcrs_minecraft_engine_server/src/server_thread.rs
+  - crates/engine/host/mcrs_minecraft_engine_login/src/shutdown.rs
+  - crates/app/client/mcrs_minecraft_client_local_server/src/local_server.rs
   - pr:969
   - pr:1003
   - issue:278
@@ -25,7 +25,7 @@ sources:
   - crates/vanilla/server/mcrs_minecraft_server/src/vanilla_death_drops.rs
   - crates/vanilla/server/mcrs_minecraft_server/src/vanilla_death_messages.rs
   - crates/vanilla/server/mcrs_minecraft_server/src/vanilla_swing.rs
-  - crates/engine/player/mcrs_minecraft_engine_player/src/swing.rs
+  - crates/engine/player/mcrs_minecraft_engine_player_swing/src/swing.rs
   - crates/engine/player/mcrs_minecraft_engine_player_vitals/src/player_vitals_plugin.rs
   - crates/engine/player/mcrs_minecraft_engine_player_vitals/src/player_death_set.rs
   - crates/vanilla/player/mcrs_minecraft_vanilla_death/src/death_messages_plugin.rs
@@ -35,11 +35,11 @@ sources:
   - pr:1084
   - pr:1106
   - pr:1089
-  - crates/engine/core/mcrs_minecraft_engine_server/src/dimension_worlds_plugin.rs
+  - crates/engine/host/mcrs_minecraft_engine_server/src/dimension_worlds_plugin.rs
   - crates/engine/core/mcrs_minecraft_engine_shared/src/spawn_override.rs
-  - crates/engine/player/mcrs_minecraft_engine_player/src/consume_inbound_player_spawn.rs
+  - crates/engine/player/mcrs_minecraft_engine_player_flow/src/consume_inbound_player_spawn.rs
   - crates/data/registry/mcrs_minecraft_datapack/src/root.rs
-  - crates/engine/core/mcrs_minecraft_engine_server/src/configuration.rs
+  - crates/engine/host/mcrs_minecraft_engine_login/src/configuration.rs
   - crates/vanilla/server/mcrs_minecraft_server/src/vanilla_blocks.rs
 verified:
   snapshot: 26.4-snapshot-7

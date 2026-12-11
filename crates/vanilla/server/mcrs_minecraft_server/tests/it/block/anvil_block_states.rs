@@ -1,9 +1,9 @@
 use crate::support::{CorpusBlockStates, RegistryBiomes, column_sections};
-use mcrs_minecraft_anvil::{Chunk, ErrorKind, LIGHT_BYTES, parse_chunk};
+use mcrs_minecraft_anvil::{Chunk, ChunkError, LIGHT_BYTES, parse_chunk};
 use mcrs_minecraft_biome_file::BiomeFile;
 use mcrs_minecraft_block::definition::schema::PropertyValue;
 use mcrs_minecraft_block::definition::{BlockDefinitions, BlockEntry};
-use mcrs_minecraft_engine_world::palette::non_air_block_count;
+use mcrs_minecraft_engine_section::non_air_block_count;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_voxel::BlockStateId;
@@ -89,11 +89,11 @@ fn section_with_light(y: i8, palette: Vec<NbtTag>, sky: u8, block: u8) -> NbtTag
     NbtTag::Compound(section)
 }
 
-fn chunk(sections: Vec<NbtTag>) -> Result<Chunk, ErrorKind> {
+fn chunk(sections: Vec<NbtTag>) -> Result<Chunk, ChunkError> {
     chunk_with_y_pos(Some(-4), sections)
 }
 
-fn chunk_with_y_pos(y_pos: Option<i32>, sections: Vec<NbtTag>) -> Result<Chunk, ErrorKind> {
+fn chunk_with_y_pos(y_pos: Option<i32>, sections: Vec<NbtTag>) -> Result<Chunk, ChunkError> {
     let mut root = NbtCompound::new();
     root.put_int("DataVersion", mcrs_minecraft_core::VERSION.world_version);
     root.put_int("xPos", 0);
@@ -114,14 +114,14 @@ fn chunk_with_y_pos(y_pos: Option<i32>, sections: Vec<NbtTag>) -> Result<Chunk, 
         &bytes,
         &CorpusBlockStates(corpus()),
         &RegistryBiomes(
-            mcrs_minecraft_game_registries::registry_load::test_registries()
+            mcrs_minecraft_registry_fixtures::test_registries()
                 .registry::<BiomeFile>()
                 .expect("the biomes are loaded"),
         ),
     )
 }
 
-fn resolve(sections: Vec<(i8, Vec<NbtTag>)>) -> Result<Vec<u32>, ErrorKind> {
+fn resolve(sections: Vec<(i8, Vec<NbtTag>)>) -> Result<Vec<u32>, ChunkError> {
     let lens: Vec<usize> = sections.iter().map(|(_, palette)| palette.len()).collect();
     let chunk = chunk(
         sections
@@ -268,7 +268,7 @@ fn a_decoded_chunk_resolves_every_section_palette() {
 fn an_unknown_block_name_is_a_loud_error() {
     let err = resolve(vec![(0, vec![entry("minecraft:unobtainium", &[])])]).unwrap_err();
     assert!(
-        matches!(&err, ErrorKind::UnknownPaletteEntry { name } if name == "minecraft:unobtainium"),
+        matches!(&err, ChunkError::UnknownPaletteEntry { name } if name == "minecraft:unobtainium"),
         "{err}"
     );
 }
@@ -282,7 +282,7 @@ fn a_value_the_block_does_not_declare_is_a_loud_error() {
     ];
     let err = resolve(vec![(0, vec![entry("minecraft:oak_stairs", &properties)])]).unwrap_err();
     assert!(
-        matches!(&err, ErrorKind::UnknownPaletteEntry { name } if name == "minecraft:oak_stairs"),
+        matches!(&err, ChunkError::UnknownPaletteEntry { name } if name == "minecraft:oak_stairs"),
         "{err}"
     );
 }

@@ -4,32 +4,32 @@ use bevy::input::touch::TouchPhase;
 use bevy::input::{ButtonState, InputPlugin};
 use bevy::prelude::*;
 use bevy::window::{CursorMoved, CursorOptions, PrimaryWindow};
-use mcrs_minecraft_client::test_support;
-use mcrs_minecraft_client_gui::creative_screen_plugin::CreativeScreenPlugin;
-use mcrs_minecraft_client_gui::creative_screen_state::CreativeScreenState;
-use mcrs_minecraft_client_gui::creative_tab_content::CreativeTabContent;
-use mcrs_minecraft_client_gui::inventory_clicks::InventoryClicksPlugin;
-use mcrs_minecraft_client_gui::menu_screen_kind::MenuScreenKind;
-use mcrs_minecraft_client_world::player::Player;
-use mcrs_minecraft_client_world::screen::Screen;
+use mcrs_minecraft_client_local_server::test_support;
+use mcrs_minecraft_client_session::Player;
 use mcrs_minecraft_container_click::{Click, ClickKind, Clicked};
+use mcrs_minecraft_creative_geometry::{CreativeGeometry, CreativeHit, CreativeTab, VisibleTabs};
 use mcrs_minecraft_font::ClientLanguage;
 use mcrs_minecraft_game_mode::{Abilities, GameMode};
-use mcrs_minecraft_game_registries::registry_names::RegistryNames;
+use mcrs_minecraft_gui_container::inventory_clicks::InventoryClicksPlugin;
+use mcrs_minecraft_gui_container::menu_screen_kind::MenuScreenKind;
+use mcrs_minecraft_gui_creative::creative_screen_plugin::CreativeScreenPlugin;
+use mcrs_minecraft_gui_creative::creative_screen_state::CreativeScreenState;
+use mcrs_minecraft_gui_creative::creative_tab_content::CreativeTabContent;
 use mcrs_minecraft_gui_scene::{GuiConfig, GuiPointerPlugin};
 use mcrs_minecraft_gui_screen::GuiScreenPlugin;
-use mcrs_minecraft_inventory_client::{CreativeArea, CreativeClick, MenuAction, MenuInput};
-use mcrs_minecraft_item_component::Kind;
+use mcrs_minecraft_inventory_input::{CreativeArea, CreativeClick, MenuAction, MenuInput};
+use mcrs_minecraft_item_registries::registry_names::RegistryNames;
+use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_stack::ItemStack;
-use mcrs_minecraft_item_stack::{NameLookup, NameTable, write_wire};
+use mcrs_minecraft_item_stack::Kind;
+use mcrs_minecraft_item_stack_wire::WireStack;
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_menu_geometry::{CreativeGeometry, CreativeHit, CreativeTab, VisibleTabs};
-use mcrs_minecraft_model::resource_set::ResourceSet;
 use mcrs_minecraft_network::event::Received;
-use mcrs_minecraft_protocol::{Decode, Encode};
-use mcrs_minecraft_protocol_game::ProtoStack;
-use mcrs_minecraft_protocol_game::clientbound::ClientboundSetCursorItem;
+use mcrs_minecraft_protocol::Encode;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetCursorItem;
 use mcrs_minecraft_registries::CurrentRegistries;
+use mcrs_minecraft_resource_set::resource_set::ResourceSet;
 
 use crate::local_world::{self, InventoryScreen, LocalWorld};
 use crate::stacks::{self, AGREED, Entry, Item, Stack};
@@ -709,7 +709,6 @@ fn add_input(app: &mut App) {
         GuiPointerPlugin,
     ))
     .add_plugins(GuiScreenPlugin)
-    .init_resource::<Screen>()
     .insert_resource(GuiConfig {
         scale: GUI_SCALE,
         cursor: None,
@@ -825,14 +824,7 @@ fn send_server_cursor(world: &mut LocalWorld, stack: Option<Stack>) {
         app_world.resource::<CurrentRegistries>(),
         app_world.resource::<ItemTable>(),
     );
-    let mut bytes = Vec::new();
-    write_wire(
-        value.as_ref().map(ItemStack::as_template),
-        &names,
-        &mut bytes,
-    )
-    .unwrap();
-    let contents = ProtoStack::decode(&mut bytes.as_slice()).unwrap();
+    let contents = WireStack::write(value.as_ref().map(ItemStack::as_template), &names).unwrap();
     let mut body = Vec::new();
     ClientboundSetCursorItem { contents }
         .encode(&mut body)
@@ -857,7 +849,7 @@ fn set_up(world: &mut LocalWorld, row: &Row) {
     let cleared: Vec<Entry> = (9..=45).map(stacks::empty).collect();
     world.give(&cleared);
     world.give(row.given);
-    test_support::round_trip(&mut world.app);
+    test_support::round_trip(&mut world.app).unwrap();
     world
         .app
         .world_mut()
@@ -915,8 +907,8 @@ fn assert_scroll_and_search(world: &World, row: &Row) {
         Scroll::FirstShown(first) => {
             let shown = screen.grid_stack(0, content);
             let expected = screen.content(content).get(first);
-            assert!(
-                ItemStack::exact_option(shown, expected),
+            assert_eq!(
+                shown, expected,
                 "{}: the first grid slot shows {shown:?}, expected {expected:?}",
                 row.name
             );

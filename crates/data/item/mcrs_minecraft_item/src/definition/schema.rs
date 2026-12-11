@@ -1,8 +1,8 @@
 use mcrs_minecraft_resource::ResourceLocationBuf;
 
-use crate::{ComponentMap, Template};
-use mcrs_minecraft_registries::Named;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use serde::Deserialize;
+use serde::de::IgnoredAny;
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -16,11 +16,11 @@ pub struct ItemDefinitionFile {
 #[serde(deny_unknown_fields)]
 pub struct ItemDefinition {
     pub description: Description,
-    pub components: ComponentMap<Named>,
+    pub components: IgnoredAny,
     #[serde(default)]
     pub block_placer: Option<ResourceLocationBuf>,
     #[serde(default)]
-    pub crafting_remainder: Option<Template<Named>>,
+    pub crafting_remainder: Option<NbtTag>,
 }
 
 #[derive(Debug, Deserialize)]

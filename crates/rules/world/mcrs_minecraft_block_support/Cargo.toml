@@ -14,6 +14,8 @@ workspace = true
 bevy_ecs = { workspace = true, optional = true }
 fixedbitset.workspace = true
 mcrs_minecraft_block.workspace = true
+mcrs_minecraft_block_behaviour.workspace = true
+mcrs_minecraft_scheduled_tick.workspace = true
 mcrs_minecraft_block_key.workspace = true
 mcrs_minecraft_core.workspace = true
 mcrs_minecraft_registries.workspace = true
@@ -27,5 +29,5 @@ bevy = ["dep:bevy_ecs"]
 
 [dev-dependencies]
 glam.workspace = true
-mcrs_minecraft_game_registries = { workspace = true, features = ["test-support"] }
+mcrs_minecraft_registry_fixtures.workspace = true
 serde_json.workspace = true

@@ -2,7 +2,7 @@ use bevy_ecs::entity::Entity;
 use mcrs_engine_cell::CellId;
 use mcrs_voxel::ColumnPos;
 
-use mcrs_minecraft_region_disk::stored_column::StoredColumn;
+use mcrs_minecraft_anvil::StoredColumn;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum GenerationPin {

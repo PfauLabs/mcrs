@@ -9,7 +9,7 @@ use bevy::render::renderer::{RenderContext, RenderDevice, RenderQueue, ViewQuery
 use bevy::render::view::ExtractedView;
 use bevy::shader::ShaderCacheError;
 use mcrs_minecraft_light_color::layout::{REGION_CELLS, WAVES};
-use mcrs_minecraft_render::{CameraOrigin, PassSlot, PassTimestamps};
+use mcrs_minecraft_render_frame::{CameraOrigin, PassSlot, PassTimestamps};
 
 use crate::volume::{BRICK_SIDE, Volume};
 

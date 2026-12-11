@@ -8,11 +8,10 @@ use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
 use mcrs_minecraft_command_argument_vanilla::{
     EntityArgument, NbtPathArgument, NbtPathValue, VanillaArgument,
 };
+use mcrs_minecraft_command_context::{CommandFailure, CommandResult};
 use mcrs_minecraft_command_coordinate::{BlockPosArgument, block_floor};
-use mcrs_minecraft_command_engine::{
-    Call, CommandFailure, CommandOutput, CommandRegistrar, CommandResult, Feedback,
-};
-use mcrs_minecraft_engine_player::save_player;
+use mcrs_minecraft_command_effects::{Call, CommandOutput, CommandRegistrar, Feedback};
+use mcrs_minecraft_engine_player_flow::save_player;
 use mcrs_minecraft_engine_shared::CaptureCause;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
@@ -171,7 +170,7 @@ fn find_block(
     context: &VanillaContext,
     dimension: &DimensionView,
 ) -> Result<Found, CommandFailure> {
-    let source = context.source(&call.invocation)?;
+    let source = context.source(&call.invocation.source)?;
     let pos = block_floor(
         context
             .arg(&call.invocation, call.command.block.target)?
@@ -325,7 +324,7 @@ fn floor_to_int(value: f64) -> i32 {
 pub(crate) fn saved_data(
     entry: &GeneratedBlockEntity,
 ) -> Result<NbtCompound, mcrs_minecraft_nbt::Error> {
-    let mut compound = mcrs_minecraft_nbt::to_nbt_compound(entry)?;
+    let mut compound = mcrs_minecraft_nbt_serde::to_nbt_compound(entry)?;
     if compound.get("components").is_none() {
         compound.put_component("components", NbtCompound::new());
     }

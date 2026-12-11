@@ -135,6 +135,7 @@ enum Profile {
     OnlineWorldMap,
     ModelAndStructureViewer,
     KernelCaller,
+    AntiCheat,
 }
 
 #[derive(Debug, Deserialize)]

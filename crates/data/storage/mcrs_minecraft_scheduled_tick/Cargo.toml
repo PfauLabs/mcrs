@@ -1,0 +1,16 @@
+[package]
+name = "mcrs_minecraft_scheduled_tick"
+description = "Scheduled block and fluid ticks: tick kinds, urgency, pending ticks and the scheduling view over a volume"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+test = false
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mcrs_voxel.workspace = true
+mcrs_minecraft_volume.workspace = true

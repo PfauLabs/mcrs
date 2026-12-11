@@ -1,0 +1,227 @@
+use bytemuck::{Pod, Zeroable};
+use glam::{Mat4, Vec3, Vec4};
+use wgpu::{
+    BindGroup, BindGroupEntry, BindGroupLayout, BindGroupLayoutEntry, BindingResource, BindingType,
+    Buffer, BufferBindingType, BufferDescriptor, BufferUsages, CommandEncoder, CompareFunction,
+    Device, Queue, Sampler, ShaderStages, TextureView,
+};
+
+use crate::draw_tables::DrawTables;
+use crate::figure_targets::FigureTargets;
+use crate::frame_uniform::FrameUniform;
+use crate::gpu_buffers::{SlotBuffers, StaticBuffers};
+use crate::gpu_layouts::Layouts;
+use crate::gpu_pipelines::{FigurePipelines, Pipelines};
+use crate::impostor_atlas::ImpostorAtlas;
+use crate::rig_view::RigView;
+use mcrs_minecraft_entity_library::VIEW_FIGURE;
+
+pub(crate) const FIGURE_RIGS: u32 = 16;
+
+const EYE_DISTANCE: f32 = 1024.0;
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Pod, Zeroable)]
+struct FigureLight {
+    light0: [f32; 4],
+    light1: [f32; 4],
+}
+
+struct LightmapBind {
+    view: TextureView,
+    sampler: Sampler,
+    group: BindGroup,
+}
+
+pub(crate) struct FigureGpu {
+    pub(crate) targets: FigureTargets,
+    rigs: RigView,
+    pipelines: FigurePipelines,
+    light: Buffer,
+    layout: BindGroupLayout,
+    lightmap: LightmapBind,
+}
+
+impl FigureGpu {
+    pub(crate) fn new(
+        device: &Device,
+        layouts: &Layouts,
+        rigs: RigView,
+        tables: DrawTables,
+        targets: FigureTargets,
+        lightmap: &TextureView,
+        sampler: &Sampler,
+    ) -> Self {
+        let layout = figure_layout(device);
+        let pipelines = FigurePipelines::new(device, layouts, &layout, tables, targets);
+        let light = device.create_buffer(&BufferDescriptor {
+            label: Some("entity figure light"),
+            size: size_of::<FigureLight>() as u64,
+            usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let lightmap = lightmap_bind(device, &layout, &light, lightmap, sampler);
+        Self {
+            targets,
+            rigs,
+            pipelines,
+            light,
+            layout,
+            lightmap,
+        }
+    }
+
+    pub(crate) fn retarget(
+        &mut self,
+        device: &Device,
+        layouts: &Layouts,
+        tables: DrawTables,
+        targets: FigureTargets,
+    ) {
+        self.pipelines = FigurePipelines::new(device, layouts, &self.layout, tables, targets);
+        self.targets = targets;
+    }
+
+    pub(crate) fn rebind(
+        &mut self,
+        device: &Device,
+        layouts: &Layouts,
+        slots: &SlotBuffers,
+        statics: &StaticBuffers,
+        atlas: &ImpostorAtlas,
+    ) {
+        self.rigs.rebind(device, layouts, slots, statics, atlas);
+    }
+
+    pub(crate) fn write_frame(&self, queue: &Queue, frame: &FrameUniform, lights: [Vec3; 2]) {
+        self.rigs.write_frame(queue, frame);
+        let [light0, light1] = lights.map(|light| light.normalize_or_zero().extend(0.0).to_array());
+        queue.write_buffer(
+            &self.light,
+            0,
+            bytemuck::bytes_of(&FigureLight { light0, light1 }),
+        );
+    }
+
+    pub(crate) fn bind_lightmap(
+        &mut self,
+        device: &Device,
+        lightmap: &TextureView,
+        sampler: &Sampler,
+    ) {
+        if self.lightmap.view != *lightmap || self.lightmap.sampler != *sampler {
+            self.lightmap = lightmap_bind(device, &self.layout, &self.light, lightmap, sampler);
+        }
+    }
+
+    pub(crate) fn encode_compute(
+        &self,
+        encoder: &mut CommandEncoder,
+        pipelines: &Pipelines,
+        pyramid_stand_in: &BindGroup,
+    ) {
+        self.rigs
+            .encode_rigs(encoder, pipelines, pyramid_stand_in, None, |_| None);
+    }
+
+    pub(crate) fn draw(&self, pass: &mut wgpu::RenderPass<'_>, arrays: &[BindGroup]) {
+        pass.set_bind_group(2, &self.lightmap.group, &[]);
+        self.rigs.draw_rigs(
+            pass,
+            [&self.pipelines.draw_opaque, &self.pipelines.draw],
+            arrays,
+        );
+    }
+}
+
+fn lightmap_bind(
+    device: &Device,
+    layout: &BindGroupLayout,
+    light: &Buffer,
+    lightmap: &TextureView,
+    sampler: &Sampler,
+) -> LightmapBind {
+    LightmapBind {
+        view: lightmap.clone(),
+        sampler: sampler.clone(),
+        group: device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("entity figure light"),
+            layout,
+            entries: &[
+                BindGroupEntry {
+                    binding: 0,
+                    resource: light.as_entire_binding(),
+                },
+                BindGroupEntry {
+                    binding: 1,
+                    resource: BindingResource::TextureView(lightmap),
+                },
+                BindGroupEntry {
+                    binding: 2,
+                    resource: BindingResource::Sampler(sampler),
+                },
+            ],
+        }),
+    }
+}
+
+pub(crate) fn figure_uniform(
+    clip_from_figure: Mat4,
+    depth_compare: CompareFunction,
+    tick: u32,
+    partial_tick: f32,
+) -> FrameUniform {
+    FrameUniform {
+        clip_from_relative: clip_from_figure.to_cols_array(),
+        frustum: [[0.0, 0.0, 0.0, 1.0]; 5],
+        tick,
+        camera_offset: figure_eye(clip_from_figure, depth_compare).to_array(),
+        partial_tick,
+        view: u32::from(VIEW_FIGURE),
+        ..FrameUniform::default()
+    }
+}
+
+fn figure_eye(clip_from_figure: Mat4, depth_compare: CompareFunction) -> Vec3 {
+    let near = match depth_compare {
+        CompareFunction::Greater | CompareFunction::GreaterEqual => 1.0,
+        _ => -1.0,
+    };
+    let toward_viewer = clip_from_figure.inverse() * Vec4::new(0.0, 0.0, near, 0.0);
+    toward_viewer.truncate().try_normalize().unwrap_or(Vec3::Z) * EYE_DISTANCE
+}
+
+fn figure_layout(device: &Device) -> BindGroupLayout {
+    let fragment = ShaderStages::FRAGMENT;
+    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("entity figure light"),
+        entries: &[
+            BindGroupLayoutEntry {
+                binding: 0,
+                visibility: fragment,
+                ty: BindingType::Buffer {
+                    ty: BufferBindingType::Uniform,
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
+            },
+            BindGroupLayoutEntry {
+                binding: 1,
+                visibility: fragment,
+                ty: BindingType::Texture {
+                    sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                    view_dimension: wgpu::TextureViewDimension::D2,
+                    multisampled: false,
+                },
+                count: None,
+            },
+            BindGroupLayoutEntry {
+                binding: 2,
+                visibility: fragment,
+                ty: BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                count: None,
+            },
+        ],
+    })
+}

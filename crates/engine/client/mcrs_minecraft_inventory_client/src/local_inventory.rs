@@ -8,20 +8,18 @@ use bevy_ecs::system::SystemParam;
 use mcrs_minecraft_engine_inventory_menu::MenuParts;
 use mcrs_minecraft_engine_inventory_menu::Menus;
 use mcrs_minecraft_engine_item::ItemCommandsExt;
-use mcrs_minecraft_engine_item::SlotRef;
-use mcrs_minecraft_engine_item::Slots;
 use mcrs_minecraft_engine_item::StackCommandsExt;
 use mcrs_minecraft_engine_item::Stacks;
-use mcrs_minecraft_engine_registries::read_packet_stack;
-use mcrs_minecraft_game_registries::registry_names::RegistryNames;
+use mcrs_minecraft_engine_slots::SlotRef;
+use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_inventory_menu::MenuLayout;
+use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_stack::ItemStack;
-use mcrs_minecraft_item_stack::WireError;
+use mcrs_minecraft_item_stack_wire::WireError;
+use mcrs_minecraft_item_stack_wire::WireStack;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_player_holders::PlayerHolders;
-use mcrs_minecraft_protocol_game::ProtoStack;
 use mcrs_minecraft_registries::CurrentRegistries;
-use mcrs_minecraft_registries::Wire;
 
 use crate::RemoteMenu;
 
@@ -43,7 +41,7 @@ pub(crate) struct LocalInventory<'w, 's> {
 }
 
 #[derive(SystemParam)]
-pub(crate) struct StackNames<'w> {
+pub struct StackNames<'w> {
     table: Option<Res<'w, ItemTable>>,
     registries: Option<Res<'w, CurrentRegistries>>,
 }
@@ -56,7 +54,7 @@ pub fn shows_inventory_menu(menus: &Menus) -> bool {
 }
 
 impl StackNames<'_> {
-    pub(crate) fn names(&self) -> Option<RegistryNames<'_>> {
+    pub fn names(&self) -> Option<RegistryNames<'_>> {
         Some(RegistryNames::new(
             self.registries.as_deref()?,
             self.table.as_deref()?,
@@ -130,11 +128,12 @@ impl LocalInventory<'_, '_> {
     pub(crate) fn set(
         &mut self,
         slot: SlotRef,
-        wire: &ProtoStack<Wire>,
+        wire: &WireStack,
         names: &RegistryNames<'_>,
-        bytes: &mut Vec<u8>,
     ) -> Result<(), WireError> {
-        let stack = read_packet_stack(wire, names, bytes)?;
+        let stack = wire
+            .read(names)?
+            .map(|template| ItemStack::normalize(template, names));
         self.replace(slot, stack);
         Ok(())
     }

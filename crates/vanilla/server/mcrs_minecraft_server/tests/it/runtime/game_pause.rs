@@ -6,24 +6,27 @@ use bevy_ecs::resource::Resource;
 use bevy_ecs::system::ResMut;
 use bevy_time::TimeUpdateStrategy;
 use mcrs_minecraft_command_engine::CommandPlugin;
-use mcrs_minecraft_engine_entity_motion::MotionState;
+use mcrs_minecraft_engine_bus::{ColumnChange, GameTime, PacketPayload};
+use mcrs_minecraft_engine_cells::{AutosaveCadence, AutosavePlugin};
+use mcrs_minecraft_engine_channel::ToDim;
+use mcrs_minecraft_engine_dimension::Dimension;
+use mcrs_minecraft_engine_entity_motion_state::MotionState;
 use mcrs_minecraft_engine_host::{
-    AutosaveCadence, AutosavePlugin, GamePauseHostPlugin, ServerStateHostPlugin, ToDim,
-    WorldClockHostPlugin,
+    GamePauseHostPlugin, ServerStateHostPlugin, WorldClockHostPlugin,
 };
 use mcrs_minecraft_engine_item::Dropped;
-use mcrs_minecraft_engine_shared::{ColumnChange, GameTime, InboundPlayerDespawn, PacketPayload};
-use mcrs_minecraft_engine_world::game_pause::{GamePause, PauseWish};
-use mcrs_minecraft_engine_world::pause_request::PauseRequest;
-use mcrs_minecraft_engine_world::world::dimension::Dimension;
-use mcrs_minecraft_environment::{AdvanceTime, WorldClockPlugin};
+use mcrs_minecraft_engine_registries::WorldClockPlugin;
+use mcrs_minecraft_engine_shared::InboundPlayerDespawn;
+use mcrs_minecraft_engine_tick::{GamePause, PauseRequest, PauseWish};
+use mcrs_minecraft_environment::AdvanceTime;
+use mcrs_minecraft_item_stack_fixtures::report_names;
 use mcrs_minecraft_item_table::{DefinitionFile, ItemTable, bake};
 use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol_game::serverbound::ServerboundChatCommand;
-use mcrs_minecraft_protocol_game::text::TextContent;
+use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
 use mcrs_minecraft_server::{VanillaEntityPhysicsPlugin, VanillaItemEntityPlugin};
-use mcrs_minecraft_vanilla_command::{VanillaCommandsPlugin, WorldCommandsPlugin};
+use mcrs_minecraft_text::TextContent;
+use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
 use mcrs_voxel::{BlockPos, BlockStateId};
 
@@ -50,7 +53,7 @@ fn items() -> ItemTable {
             name: "test",
             bytes: bytes.as_bytes(),
         }),
-        &ItemTable::leak([]),
+        report_names().expect("the report names load"),
     )
     .expect("the test items bake")
     .table
@@ -68,7 +71,6 @@ fn start() -> PlayServer {
     app.add_plugins(GamePauseHostPlugin);
     app.add_plugins(CommandPlugin::<VanillaCommands>::new());
     app.add_plugins(VanillaCommandsPlugin);
-    app.add_plugins(WorldCommandsPlugin);
     app.add_plugins(VanillaEntityPhysicsPlugin);
     app.add_plugins(VanillaItemEntityPlugin);
     let mut server = PlayServer::start(app, &[(OPERATOR, 4)], 0);

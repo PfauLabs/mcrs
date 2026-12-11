@@ -18,7 +18,7 @@ import { Aside } from '@astrojs/starlight/components';
 
 `add_command` - метод приложения. Он принимает билдер, который добавляет узлы команды, и обработчик, который команду выполняет.
 
-<Example file="crates/engine/core/mcrs_minecraft_command_engine/src/app_commands.rs" from="pub trait AppCommandsExt" to="M: 'static;" title="Сигнатура add_command" />
+<Example file="crates/engine/command/mcrs_minecraft_command_effects/src/app_commands.rs" from="pub trait AppCommandsExt" to="M: 'static;" title="Сигнатура add_command" />
 
 Вызывайте его после того, как в приложение добавлен `CommandPlugin`, и до того, как приложение завершит сборку. Для ванильного набора команд этот плагин уже добавляет `MinecraftServerPlugins`.
 

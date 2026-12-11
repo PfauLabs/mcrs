@@ -1,0 +1,23 @@
+[package]
+name = "mcrs_minecraft_item_stack"
+description = "The kind, count, patch and prototype of an item stack, and the typed views of its components"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+bevy_ecs = { workspace = true, optional = true }
+mcrs_minecraft_item_component_key.workspace = true
+mcrs_minecraft_item_shape.workspace = true
+mcrs_minecraft_item_shape_codec.workspace = true
+mcrs_minecraft_resource.workspace = true
+serde.workspace = true
+
+[features]
+default = []
+bevy = ["dep:bevy_ecs"]

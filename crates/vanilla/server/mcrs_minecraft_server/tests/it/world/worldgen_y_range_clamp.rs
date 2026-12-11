@@ -1,14 +1,14 @@
-use mcrs_minecraft_engine_world::palette::non_air_block_count;
+use mcrs_minecraft_engine_section::non_air_block_count;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_worldgen_density_router::RouterBuild;
-use mcrs_minecraft_worldgen_generator::ColumnBiomes;
-use mcrs_minecraft_worldgen_generator::ColumnCaches;
+use mcrs_minecraft_worldgen_terrain::ColumnBiomes;
+use mcrs_minecraft_worldgen_terrain::ColumnCaches;
 
 use mcrs_minecraft_worldgen_builtin as builtin;
 use mcrs_minecraft_worldgen_density_function::DensityFunctionHolder;
 use mcrs_minecraft_worldgen_density_function::NoiseGeneratorSettings;
 use mcrs_minecraft_worldgen_density_router::RouterBuilder;
-use mcrs_minecraft_worldgen_generator::generate_column;
+use mcrs_minecraft_worldgen_terrain::generate_column;
 use std::collections::BTreeMap;
 
 fn load_noise_settings(name: &str) -> NoiseGeneratorSettings {

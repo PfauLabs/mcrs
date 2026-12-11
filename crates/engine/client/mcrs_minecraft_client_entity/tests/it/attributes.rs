@@ -4,18 +4,17 @@ use bevy_ecs::system::Query;
 use glam::DVec3;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_attribute_key::{AttributeId, AttributeModifier, ModifierOperation};
-use mcrs_minecraft_client_world::joined_game::JoinedGame;
-use mcrs_minecraft_client_world::local_player_plugin::LocalPlayerPlugin;
-use mcrs_minecraft_client_world::player::Player;
+use mcrs_minecraft_client_local_player::local_player_plugin::LocalPlayerPlugin;
+use mcrs_minecraft_client_session::{JoinedGame, Player};
 use mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD;
-use mcrs_minecraft_entity_attribute::AttributeInstances;
+use mcrs_minecraft_entity_attribute::{AttributeInstances, AttributeSnapshot};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol_game::clientbound::{
-    AttributeSnapshot, ClientboundLogin, ClientboundRespawn, ClientboundUpdateAttributes,
+use mcrs_minecraft_protocol_clientbound::clientbound::{
+    ClientboundLogin, ClientboundRespawn, ClientboundUpdateAttributes,
 };
-use mcrs_minecraft_protocol_game::player::PlayerSpawnInfo;
+use mcrs_minecraft_protocol_field::player::PlayerSpawnInfo;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource_id::Id;
 

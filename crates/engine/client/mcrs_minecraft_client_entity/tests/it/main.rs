@@ -1,6 +1,5 @@
 #![cfg(test)]
 mod attributes;
-mod entity_light;
 mod moving_entities;
 mod packets;
 mod pig_walk;
@@ -11,16 +10,16 @@ use bevy_app::{App, FixedUpdate, PostUpdate, Update};
 use bevy_ecs::entity::Entity;
 use glam::DVec3;
 use mcrs_minecraft_client_entity::{ClientEntityPlugin, NetworkEntities};
-use mcrs_minecraft_client_world::game_packets::GAME_CLIENTBOUND;
-use mcrs_minecraft_client_world::joined_game::JoinedGame;
+use mcrs_minecraft_client_session::{GAME_CLIENTBOUND, JoinedGame};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_entity_visual::{RenderInputs, RenderInputsQuery, ServerTicking};
+use mcrs_minecraft_entity_visual::ServerTicking;
+use mcrs_minecraft_entity_visual_frame::{RenderInputs, RenderInputsQuery};
 use mcrs_minecraft_network::ConnectionState;
 use mcrs_minecraft_network::client::{ConnectionEnd, close_connection_later};
 use mcrs_minecraft_network::metrics::PacketDispatcher;
 use mcrs_minecraft_protocol::{Encode, Packet, VarInt};
-use mcrs_minecraft_protocol_game::clientbound::ClientboundAddEntity;
-use mcrs_minecraft_protocol_game::{ByteAngle, LpVec3};
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundAddEntity;
+use mcrs_minecraft_protocol_field::{ByteAngle, LpVec3};
 use uuid::Uuid;
 
 pub struct Client {

@@ -2,7 +2,7 @@ use bevy_ecs::change_detection::{DetectChangesMut, Mut};
 use bevy_ecs::message::MessageReader;
 use bevy_ecs::message::MessageWriter;
 use bevy_ecs::system::Query;
-use mcrs_minecraft_engine_physics::Mob;
+use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_entity_attribute::{AttributeInstances, InstanceChange};
 
 use crate::attribute_changed::AttributeChanged;

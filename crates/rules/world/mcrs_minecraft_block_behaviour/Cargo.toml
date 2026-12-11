@@ -1,0 +1,19 @@
+[package]
+name = "mcrs_minecraft_block_behaviour"
+description = "What the block simulation asks of a block: the behaviour of a block, the facts of a block state and the world aspects that a behaviour reads and writes"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mcrs_voxel.workspace = true
+mcrs_minecraft_core.workspace = true
+mcrs_minecraft_random.workspace = true
+mcrs_minecraft_random_tick.workspace = true
+mcrs_minecraft_scheduled_tick.workspace = true
+mcrs_minecraft_volume.workspace = true

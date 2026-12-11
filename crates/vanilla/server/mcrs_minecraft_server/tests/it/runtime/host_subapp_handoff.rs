@@ -7,26 +7,24 @@ use bevy_ecs::prelude::*;
 use bevy_math::{DVec3, Vec2};
 use bevy_state::prelude::NextState;
 use mcrs_minecraft_assets::AppState;
-use mcrs_minecraft_engine_edge::{
+use mcrs_minecraft_engine_bridge::{
     DimInputs, HostAnchorRef, bridge_inbound_to_channel, bridge_player_attach,
 };
-use mcrs_minecraft_engine_host::{
-    DimCells, DimSubAppHandle, RoutedInput, TickDimensions, TickDimensionsSet, ToDim,
-};
-use mcrs_minecraft_engine_player::PersistedSnapshotExt;
-use mcrs_minecraft_engine_server::LoginState;
+use mcrs_minecraft_engine_cells::{DimCells, DimSubAppHandle, TickDimensions, TickDimensionsSet};
+use mcrs_minecraft_engine_channel::{RoutedInput, ToDim};
+use mcrs_minecraft_engine_dimension::{DimSpawnQueue, DimSpawnRequest};
+use mcrs_minecraft_engine_login::LoginState;
+use mcrs_minecraft_engine_login::login::LoginPlugin;
+use mcrs_minecraft_engine_player_flow::PersistedSnapshotExt;
 use mcrs_minecraft_engine_server::drain_dim_spawn_queue;
-use mcrs_minecraft_engine_server::login::LoginPlugin;
-use mcrs_minecraft_engine_shared::{GameProfile, InboundPlayerSpawn, PersistedSnapshot};
-use mcrs_minecraft_engine_world::session::PlayerSession;
-use mcrs_minecraft_engine_world::session::{
-    Place, PlayerSessionCounter, Session, SessionPlacement,
+use mcrs_minecraft_engine_session::{
+    Place, PlayerSession, PlayerSessionCounter, Session, SessionPlacement,
 };
-use mcrs_minecraft_engine_world::world::sub_app::{DimSpawnQueue, DimSpawnRequest};
+use mcrs_minecraft_engine_shared::{GameProfile, InboundPlayerSpawn, PersistedSnapshot};
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 
-use mcrs_minecraft_engine_server::configuration::initial_player_spawn;
+use mcrs_minecraft_engine_login::configuration::initial_player_spawn;
 
 use crate::support;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
@@ -57,7 +55,7 @@ fn build_host_app() -> App {
     app.insert_resource(support::dimension_list_with_extra());
 
     app.init_resource::<PlayerSessionCounter>();
-    app.init_resource::<mcrs_minecraft_engine_world::session::SessionAnchors>();
+    app.init_resource::<mcrs_minecraft_engine_session::SessionAnchors>();
     app.add_message::<InboundPlayerSpawn>();
     app.add_systems(Update, (bridge_inbound_to_channel, bridge_player_attach));
     app.init_resource::<RoutedControl>();
@@ -186,7 +184,7 @@ fn join_with_live_nether_end_and_overworld(
     saved: Option<ResourceKeyBuf<Dimension>>,
     expected: ResourceKeyBuf<Dimension>,
 ) {
-    use mcrs_minecraft_engine_world::world::world_save::WorldSave;
+    use mcrs_minecraft_engine_dimension::WorldSave;
     use mcrs_minecraft_save::{PlayerDat, write_player_dat};
 
     let mut app = build_host_app();
@@ -286,7 +284,7 @@ fn no_live_dim_no_spawn() {
 }
 
 fn no_duplicate_spawn_on_reread() {
-    use mcrs_minecraft_engine_world::entity::player::Player;
+    use mcrs_minecraft_engine_entity::Player;
 
     let mut app = build_host_app();
 
@@ -531,7 +529,7 @@ fn a_registry_resource_is_not_changed_on_the_second_tick(app: &mut App) {
 
     app.update();
     {
-        use mcrs_minecraft_engine_world::entity::player::Player;
+        use mcrs_minecraft_engine_entity::Player;
         let world = crate::host_app::world(app, overworld);
         assert_eq!(
             world
@@ -575,8 +573,8 @@ fn registry_resources_changed_since(world: &World, since: Tick) -> bool {
 }
 
 fn separate_load() -> mcrs_minecraft_registries::Registries {
-    use mcrs_minecraft_game_registries::registry_load::test_registries_with;
-    use mcrs_minecraft_loot_table::add_loot_tables;
+    use mcrs_minecraft_loot_table_bake::add_loot_tables;
+    use mcrs_minecraft_registry_fixtures::test_registries_with;
 
     test_registries_with(add_loot_tables)
 }
@@ -689,8 +687,8 @@ fn swapped_set_reaches_dimensions_next_tick_idle_tick_replaces_nothing() {
 
 #[test]
 fn a_burst_of_players_enters_the_game_in_one_tick_and_all_spawn() {
-    use mcrs_minecraft_engine_world::entity::player::Player;
-    use mcrs_minecraft_engine_world::world::sub_app::DimDespawnQueue;
+    use mcrs_minecraft_engine_dimension::DimDespawnQueue;
+    use mcrs_minecraft_engine_entity::Player;
 
     let mut app = build_host_app();
     crate::host_app::drive_to_playing(&mut app);

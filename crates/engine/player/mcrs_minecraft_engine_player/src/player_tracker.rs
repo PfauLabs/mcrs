@@ -1,18 +1,19 @@
 use bevy_app::{App, FixedPostUpdate, FixedPreUpdate, Plugin};
 use bevy_ecs::prelude::IntoScheduleConfigs;
 use bevy_ecs::schedule::common_conditions::on_message;
-use mcrs_minecraft_engine_world::voxel_update::VoxelUpdateSet;
+use mcrs_minecraft_engine_block_update::VoxelUpdateSet;
 
 use crate::player_signal::{PlayerSignal, publish_player_signals};
+use crate::publish_player_swings::{has_pending_player_swings, publish_player_swings};
 use crate::publish_player_tiles::{publish_player_despawn, publish_player_tiles};
-use crate::swing::{PendingPlayerSwings, has_pending_player_swings, publish_player_swings};
+use mcrs_minecraft_engine_player_swing::PendingPlayerSwings;
 use mcrs_minecraft_engine_shared::TileEvents;
 
 pub struct PlayerTrackerPlugin;
 
 impl Plugin for PlayerTrackerPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<mcrs_minecraft_engine_world::session::DimPlayerIndex>();
+        app.init_resource::<mcrs_minecraft_engine_session::DimPlayerIndex>();
         app.init_resource::<TileEvents>();
         app.init_resource::<PendingPlayerSwings>();
         app.add_message::<PlayerSignal>();

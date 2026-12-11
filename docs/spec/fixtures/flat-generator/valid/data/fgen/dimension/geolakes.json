@@ -1,0 +1,1 @@
+{"type":"minecraft:overworld","generator":{"type":"minecraft:flat","settings":{"layers":[{"block":"minecraft:bedrock","height":1},{"block":"minecraft:sandstone","height":250},{"block":"minecraft:sand","height":3}],"biome":"minecraft:desert","features":true,"lakes":true}}}

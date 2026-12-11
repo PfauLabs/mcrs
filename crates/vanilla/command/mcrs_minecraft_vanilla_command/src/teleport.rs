@@ -1,5 +1,4 @@
 use crate::entity_view::EntityView;
-use crate::relative_move::{DimensionChange, Pose, RelativeRotation, relative_move};
 use crate::select::{DeadPlayers, SelectionBuffers, SelfSource, select, targets_or_self};
 use bevy_ecs::prelude::*;
 use bevy_math::{BVec3, DVec3};
@@ -7,20 +6,23 @@ use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
 use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
 use mcrs_minecraft_command_argument::EntityAnchorArgument;
 use mcrs_minecraft_command_argument_vanilla::EntityArgument;
+use mcrs_minecraft_command_context::{CommandFailure, CommandResult, Invocation, PlayerEntry};
 use mcrs_minecraft_command_coordinate::{RotationArgument, Vec3Argument};
-use mcrs_minecraft_command_engine::{
-    Call, CommandFailure, CommandOutput, CommandRegistrar, CommandResult, EffectQueue, Feedback,
-    Invocation, PlayerEntry, Worlds,
+use mcrs_minecraft_command_effects::{
+    Call, CommandOutput, CommandRegistrar, EffectQueue, Feedback, Worlds,
 };
 use mcrs_minecraft_core::Look;
 use mcrs_minecraft_core::LookAnchor;
-use mcrs_minecraft_engine_player::Arrival;
-use mcrs_minecraft_engine_player::player_network_id;
-use mcrs_minecraft_engine_player::{MAX_XZ, MAX_Y};
-use mcrs_minecraft_engine_world::entity::physics::{Rotation, Transform};
-use mcrs_minecraft_engine_world::session::PlayerSession;
+use mcrs_minecraft_engine_entity::{Rotation, Transform};
+use mcrs_minecraft_engine_player_flow::Arrival;
+use mcrs_minecraft_engine_player_state::player_network_id;
+use mcrs_minecraft_engine_player_state::{MAX_XZ, MAX_Y, landing};
+use mcrs_minecraft_engine_session::PlayerSession;
+use mcrs_minecraft_motion_state::Orientation;
+use mcrs_minecraft_player_motion_state::{DimensionChange, RelativeRotation, relative_move};
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol_game::clientbound::{ClientboundPlayerLookAt, LookAtEntity};
+use mcrs_minecraft_protocol_clientbound::PositionFlags;
+use mcrs_minecraft_protocol_clientbound::clientbound::{ClientboundPlayerLookAt, LookAtEntity};
 use mcrs_minecraft_text::{IntoText, Text};
 use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
 
@@ -206,7 +208,7 @@ fn destination(
     call: &Call<Branch, TeleportCommand>,
     found: &mut SelectionBuffers,
 ) -> Result<Destination, CommandFailure> {
-    let source = context.source(&call.invocation)?;
+    let source = context.source(&call.invocation.source)?;
     let (location, rotation, facing) = match call.branch {
         Branch::ToEntity => return to_entity(context, call, command.destination, found),
         Branch::TargetsToEntity => {
@@ -368,7 +370,7 @@ fn facing(
     match facing {
         Facing::Position(position) => Some((position, None)),
         Facing::Player { player, at: part } => {
-            let target = worlds.targets().player(player)?;
+            let target = worlds.targets().players.get(player)?;
             let position = if player == victim {
                 at
             } else {
@@ -388,37 +390,36 @@ fn facing(
 
 pub(crate) fn apply(worlds: &mut Worlds, TeleportPlayer { player, to }: TeleportPlayer) {
     let targets = worlds.targets();
-    let (Some(victim), Some(destination)) =
-        (targets.player(player), targets.dimension_of(to.dimension))
-    else {
+    let (Some(victim), Some(destination)) = (
+        targets.players.get(player),
+        targets.dimensions.index_of(to.dimension),
+    ) else {
         tracing::error!(?player, "a teleport names no online player or no dimension");
         return;
     };
     let (origin, current) = (victim.dimension, victim.transform);
     let eye_height = f64::from(victim.dimensions.eye_height);
-    let from = Pose {
-        position: current.translation,
-        look: current.rotation.into(),
-    };
-    let destination_pose = Pose {
-        position: to.position,
-        look: to.rotation.unwrap_or(from.look),
-    };
+    let from = Orientation::facing(current.rotation.yaw(), current.rotation.pitch());
+    let look = to
+        .rotation
+        .map_or(from, |look| Orientation::facing(look.yaw, look.pitch));
     let dimension_change = if origin == destination {
         DimensionChange::Stays
     } else {
         DimensionChange::Changes
     };
     let step = relative_move(
+        current.translation,
         from,
-        destination_pose,
+        to.position,
+        look,
         to.relative_position,
         to.relative_rotation,
         dimension_change,
     );
     let mut transform = Transform {
         translation: to.position,
-        rotation: Rotation::new(step.final_look.yaw, step.final_look.pitch),
+        rotation: landing(current, &step).rotation,
     };
     let facing = to
         .facing
@@ -431,8 +432,11 @@ pub(crate) fn apply(worlds: &mut Worlds, TeleportPlayer { player, to }: Teleport
     let arrival = Arrival {
         transform,
         position: step.position,
-        look: step.look,
-        flags: step.flags,
+        look: Look {
+            yaw: step.yaw,
+            pitch: step.pitch,
+        },
+        flags: PositionFlags::from_bits_truncate(step.relative.bits()),
         look_at: facing.map(|(target, entity)| ClientboundPlayerLookAt {
             from: to.anchor,
             target,

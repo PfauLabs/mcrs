@@ -1,18 +1,22 @@
 use core::num::NonZeroU8;
 
+use mcrs_minecraft_enchantment::EnchantmentLevel;
+use mcrs_minecraft_enchantment::Enchantments;
 use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
-use mcrs_minecraft_item::component::equippable::EquipmentSlot;
-use mcrs_minecraft_item_component::{
-    Damage, EnchantmentId, EnchantmentLevel, Enchantments, Kind, MaxDamage, Unbreakable,
-};
-use mcrs_minecraft_item_stack::StackView;
-use mcrs_minecraft_item_stack::StackWithTable;
+use mcrs_minecraft_item_equipment::EquipmentSlot;
+use mcrs_minecraft_item_predicate::BakedItemPredicate;
+use mcrs_minecraft_item_shape::Holds;
+use mcrs_minecraft_item_stack::Damage;
+use mcrs_minecraft_item_stack::Kind;
+use mcrs_minecraft_item_stack::MaxDamage;
+use mcrs_minecraft_item_stack::Unbreakable;
 use mcrs_minecraft_item_table::ItemTable;
+use mcrs_minecraft_item_table::StackWithTable;
 use mcrs_minecraft_loot_condition::{
-    Condition, ContextParam, ContextParams, FloatProvider, IntProvider, LootInputs, LootWorld,
-    Tool, between, binomial, bounded, equipment_level,
+    Condition, ConditionEvaluation, ContextParam, ContextParams, FloatProvider, IntProvider,
+    LootInputs, LootWorld, Tool, between, binomial, bounded, equipment_level,
 };
-use mcrs_minecraft_predicate::{BakedItemPredicate, PredicateScratch};
+use mcrs_minecraft_predicate::PredicateScratch;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_resource_id::Id;
 
@@ -21,13 +25,13 @@ use crate::set_attribute::SetAttribute;
 use crate::work_stack::WorkStack;
 
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) struct Modifier {
-    pub(crate) condition: Option<Condition>,
-    pub(crate) op: ModifierOp,
+pub struct Modifier {
+    pub condition: Option<Condition>,
+    pub op: ModifierOp,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) enum ModifierOp {
+pub enum ModifierOp {
     Unresolved,
     Pending,
     SetCount {
@@ -63,7 +67,7 @@ pub(crate) enum ModifierOp {
         add: bool,
     },
     EnchantRandomly {
-        options: Option<Box<[EnchantmentId]>>,
+        options: Option<Box<[Id<Enchantment>]>>,
         only_compatible: bool,
     },
     SetEnchantments {
@@ -78,21 +82,21 @@ pub(crate) enum ModifierOp {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) struct CountIncrease {
-    pub(crate) enchantment: Option<Id<Enchantment>>,
-    pub(crate) slots: Box<[EquipmentSlot]>,
-    pub(crate) count: FloatProvider,
-    pub(crate) limit: i32,
+pub struct CountIncrease {
+    pub enchantment: Option<Id<Enchantment>>,
+    pub slots: Box<[EquipmentSlot]>,
+    pub count: FloatProvider,
+    pub limit: i32,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) struct SetLevel {
-    pub(crate) enchantment: EnchantmentId,
-    pub(crate) level: IntProvider,
+pub struct SetLevel {
+    pub enchantment: Id<Enchantment>,
+    pub level: IntProvider,
 }
 
 impl ModifierOp {
-    pub(crate) fn reads(&self) -> ContextParams {
+    pub fn reads(&self) -> ContextParams {
         fn providers<'a>(providers: impl Iterator<Item = &'a IntProvider>) -> ContextParams {
             providers.fold(ContextParams::EMPTY, |reads, provider| {
                 reads.union(provider.reads())
@@ -145,7 +149,8 @@ impl CountIncrease {
                 equipment_level(inputs.world, attacker, enchantment, &self.slots)
             });
         if level > 0 {
-            let per_level = self.count.read(inputs, random, scratch);
+            let per_level =
+                ConditionEvaluation::new(inputs, random, scratch).read_float(&self.count);
             stack.count = count_increase(stack.count(), level, per_level, self.limit);
         }
     }
@@ -213,15 +218,16 @@ pub(crate) fn set_damage<E: Copy, W: LootWorld<E>, R: Random>(
         return;
     };
     let view = StackWithTable::new(read, items);
-    if view.get::<Unbreakable>().is_some() {
+    let unbreakable: Option<Unbreakable> = mcrs_minecraft_item_shape::Holds::get(&view);
+    if unbreakable.is_some() {
         return;
     }
-    let (Some(&MaxDamage(max @ 0..)), Some(&Damage(current))) =
-        (view.get::<MaxDamage>(), view.get::<Damage>())
-    else {
+    let max: Option<MaxDamage> = mcrs_minecraft_item_shape::Holds::get(&view);
+    let held: Option<Damage> = mcrs_minecraft_item_shape::Holds::get(&view);
+    let (Some(MaxDamage(max @ 0..)), Some(Damage(current))) = (max, held) else {
         return;
     };
-    let value = damage.read(inputs, random, scratch);
+    let value = ConditionEvaluation::new(inputs, random, scratch).read_float(damage);
     let (max_f32, current_f32) = (max as f32, current.clamp(0, max) as f32);
     let base = if add {
         1.0 - current_f32 / max_f32
@@ -230,40 +236,43 @@ pub(crate) fn set_damage<E: Copy, W: LootWorld<E>, R: Random>(
     };
     let part = 1.0 - (value + base).clamp(0.0, 1.0);
     let written = (part * max_f32).floor() as i32;
-    stack.set(Damage(written.clamp(0, max)), items);
+    stack.set_typed(Damage(written.clamp(0, max)), items);
 }
 
-fn raised_enchantments(stack: &WorkStack, rules: &ItemRules) -> Option<Enchantments> {
+fn raised_enchantments(stack: &WorkStack, rules: &ItemRules) -> Option<Vec<EnchantmentLevel>> {
     let read = stack.read()?;
     if Some(read.kind()) == rules.enchanted_book {
         return None;
     }
-    StackWithTable::new(read, &rules.items)
-        .get::<Enchantments>()
-        .cloned()
+    let view = StackWithTable::new(read, &rules.items);
+    let held: Option<Enchantments<'_>> = Holds::get(&view);
+    held.map(|held| held.iter().collect())
 }
 
-fn with_level(enchantments: &Enchantments, enchantment: EnchantmentId, level: u8) -> Enchantments {
-    let others = enchantments
-        .entries()
-        .iter()
-        .copied()
-        .filter(|entry| entry.enchantment != enchantment);
-    let new = NonZeroU8::new(level).map(|level| EnchantmentLevel { enchantment, level });
-    Enchantments::new(others.chain(new)).unwrap_or_else(|| enchantments.clone())
+fn with_level(levels: &mut Vec<EnchantmentLevel>, enchantment: Id<Enchantment>, level: u8) {
+    levels.retain(|entry| entry.enchantment != enchantment);
+    if let Some(level) = NonZeroU8::new(level) {
+        levels.push(EnchantmentLevel { enchantment, level });
+    }
 }
 
-fn level_of(enchantments: &Enchantments, enchantment: EnchantmentId) -> u8 {
-    enchantments
-        .entries()
+fn level_of(levels: &[EnchantmentLevel], enchantment: Id<Enchantment>) -> u8 {
+    levels
         .iter()
         .find(|entry| entry.enchantment == enchantment)
         .map_or(0, |entry| entry.level.get())
 }
 
+fn write_enchantments(stack: &mut WorkStack, mut levels: Vec<EnchantmentLevel>, rules: &ItemRules) {
+    levels.sort_unstable_by_key(|entry| entry.enchantment);
+    if let Some(enchantments) = Enchantments::new(&levels) {
+        stack.set_typed(enchantments, &rules.items);
+    }
+}
+
 pub(crate) fn enchant_randomly<R: Random>(
     stack: &mut WorkStack,
-    options: Option<&[EnchantmentId]>,
+    options: Option<&[Id<Enchantment>]>,
     only_compatible: bool,
     rules: &ItemRules,
     random: &mut R,
@@ -310,8 +319,8 @@ pub(crate) fn enchant_randomly<R: Random>(
     raise(stack, enchantment, level, rules);
 }
 
-fn raise(stack: &mut WorkStack, enchantment: EnchantmentId, level: i32, rules: &ItemRules) {
-    let Some(enchantments) = raised_enchantments(stack, rules) else {
+fn raise(stack: &mut WorkStack, enchantment: Id<Enchantment>, level: i32, rules: &ItemRules) {
+    let Some(mut enchantments) = raised_enchantments(stack, rules) else {
         return;
     };
     if level <= 0 {
@@ -319,7 +328,8 @@ fn raise(stack: &mut WorkStack, enchantment: EnchantmentId, level: i32, rules: &
     }
     let level = u8::try_from(level.min(255)).unwrap_or(u8::MAX);
     let level = level.max(level_of(&enchantments, enchantment));
-    stack.set(with_level(&enchantments, enchantment, level), &rules.items);
+    with_level(&mut enchantments, enchantment, level);
+    write_enchantments(stack, enchantments, rules);
 }
 
 pub(crate) fn set_enchantments<E: Copy, W: LootWorld<E>, R: Random>(
@@ -341,7 +351,7 @@ pub(crate) fn set_enchantments<E: Copy, W: LootWorld<E>, R: Random>(
         return;
     };
     for entry in levels {
-        let value = entry.level.read(inputs, random, scratch);
+        let value = ConditionEvaluation::new(inputs, random, scratch).read_int(&entry.level);
         let current = i32::from(level_of(&enchantments, entry.enchantment));
         let new = if add {
             current.saturating_add(value)
@@ -349,7 +359,7 @@ pub(crate) fn set_enchantments<E: Copy, W: LootWorld<E>, R: Random>(
             value
         };
         let new = u8::try_from(new.clamp(0, 255)).unwrap_or(0);
-        enchantments = with_level(&enchantments, entry.enchantment, new);
+        with_level(&mut enchantments, entry.enchantment, new);
     }
-    stack.set(enchantments, &rules.items);
+    write_enchantments(stack, enchantments, rules);
 }

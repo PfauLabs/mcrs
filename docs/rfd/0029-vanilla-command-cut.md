@@ -436,10 +436,11 @@ migration adds both, before the first cut.
 
 - `CommandSet` of `command_engine` gets the associated constant `ROOT_ORDER`, a list of names.
   Its default is the empty list.
-- `GraphBuilder` of `mcrs_command_graph` gets one method that puts the children of a node in
-  the order of a list of names. A child that the list does not name stays after the named
-  children, in the order of registration.
-- `CommandPlugin` calls that method for the root with `ROOT_ORDER` before it freezes the tree.
+- `GraphBuilder::freeze` of `mcrs_command_graph` takes a list of names and puts the children
+  of the root in that order. A child that the list does not name stays after the named
+  children, in the order of registration. RFD 36 replaced the separate method of the first
+  design, because an order is complete only at the freeze.
+- The tree builder gives `ROOT_ORDER` to `freeze`.
   The parse, the suggestions, the usage text and the packet read the same graph. Thus the
   invariant of CMD-TREE-002 holds.
 - `VanillaCommands` sets `ROOT_ORDER` to the 23 literals of section "The order of registration
@@ -690,3 +691,11 @@ The administration commands and the world commands are one crate. `dimension_vie
 Two facts are not measured. The author did not run the lint on a scratch tree of the three
 crates. The author did not compare the numbers of today with the numbers of a visit. Each is a
 check of its step. The state is published. Step 1 can start.
+
+2026-12-09, after step 3 of RFD 41. RFD 41 withdraws step 5 of this RFD. Its pair has no
+witness, and the crate `vanilla_command_server` is not made. Step 3 of RFD 41 moves `ban.rs`,
+`op.rs` and `whitelist.rs` to the new crate `mcrs_minecraft_vanilla_access`. That crate
+registers the six root literals in `AccessCommandsPlugin`. `mcrs_minecraft_server` does not add
+it, and the server binary adds it. Steps 1 to 4 of this RFD stand. Determination 3 stands for
+the files that stay in `vanilla_command`: the crate has one plugin. See RFD 41, sections
+"The changes to other RFDs" and "Migration".

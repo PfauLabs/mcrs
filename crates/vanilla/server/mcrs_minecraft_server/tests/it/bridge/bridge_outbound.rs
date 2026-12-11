@@ -1,11 +1,11 @@
 use crate::mock_connection;
 
 use bevy_ecs::entity::Entity;
-use mcrs_minecraft_engine_edge::{OutboundQueue, QueuedPacket, bridge_outbound};
-use mcrs_minecraft_engine_shared::PacketTarget;
+use mcrs_minecraft_engine_bridge::{OutboundQueue, QueuedPacket, bridge_outbound};
+use mcrs_minecraft_engine_bus::PacketTarget;
 use smallvec::SmallVec;
 
-use mcrs_minecraft_engine_world::session::PlayerSession;
+use mcrs_minecraft_engine_session::PlayerSession;
 use mock_connection::{
     build_bridge_world, build_bridge_world_with_sessions, drain_queue, marker_seq, register_player,
     register_session, run_system, spawn_connection, write_packet, write_packet_broadcast,
@@ -126,10 +126,10 @@ fn the_queue_drains_in_the_order_of_the_writes() {
 
 #[test]
 fn a_shared_packet_changes_the_prediction_as_for_one_player() {
-    use mcrs_minecraft_engine_shared::{OutboundPlayerPacket, PacketPayload};
+    use mcrs_minecraft_core::BlockStateNumber;
+    use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload};
     use mcrs_minecraft_protocol::VarInt;
-    use mcrs_minecraft_protocol_game::block::BlockStateNumber;
-    use mcrs_minecraft_protocol_game::clientbound::{
+    use mcrs_minecraft_protocol_clientbound::clientbound::{
         ClientboundBlockEvent, ClientboundBlockUpdate,
     };
     use mcrs_voxel::BlockPos;

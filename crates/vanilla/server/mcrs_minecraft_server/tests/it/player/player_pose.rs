@@ -1,10 +1,10 @@
-use mcrs_minecraft_engine_player::player_network_id;
+use mcrs_minecraft_engine_player_state::player_network_id;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Decode, Packet};
-use mcrs_minecraft_protocol_game::clientbound::ClientboundSetEntityData;
-use mcrs_minecraft_protocol_game::entity::{MetaDataValue, MetadataEntry};
-use mcrs_minecraft_protocol_game::serverbound::{PlayerInputFlags, ServerboundPlayerInput};
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetEntityData;
+use mcrs_minecraft_protocol_field::entity::{MetaDataValue, MetadataEntry};
+use mcrs_minecraft_protocol_serverbound::serverbound::{PlayerInputFlags, ServerboundPlayerInput};
 use mcrs_minecraft_server::{VanillaEntityPhysicsPlugin, VanillaPlayerPosePlugin};
 
 use crate::command::commands::load_stone_column;

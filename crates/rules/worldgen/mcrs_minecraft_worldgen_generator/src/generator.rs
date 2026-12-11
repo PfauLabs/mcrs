@@ -10,88 +10,90 @@ use mcrs_minecraft_worldgen_feature::placer::{Modifier, PlacerScratch, WorldGenV
 use mcrs_minecraft_worldgen_feature::template::{
     FrozenTemplate, bounding_box, zero_position_with_transform,
 };
-use mcrs_minecraft_worldgen_feature_place::bamboo::{CompiledBamboo, place_bamboo};
 use mcrs_minecraft_worldgen_feature_place::blob::{
     CompiledBlockBlob, CompiledDelta, CompiledReplaceBlobs, place_block_blob, place_delta,
     place_replace_blobs,
 };
-use mcrs_minecraft_worldgen_feature_place::block_column::{
-    CompiledBlockColumn, place_block_column,
-};
 use mcrs_minecraft_worldgen_feature_place::block_pile::{CompiledBlockPile, place_block_pile};
-use mcrs_minecraft_worldgen_feature_place::chorus_plant::{
-    CompiledChorusPlant, place_chorus_plant,
-};
-use mcrs_minecraft_worldgen_feature_place::coral::{place_coral_claw, place_coral_tree};
-use mcrs_minecraft_worldgen_feature_place::crevasse::{CompiledCrevasse, place_crevasse};
 use mcrs_minecraft_worldgen_feature_place::end::{
     CompiledEndGateway, CompiledEndIsland, CompiledEndPlatform, CompiledEndPodium,
     CompiledEndSpikes, CompiledVoidStartPlatform, place_end_gateway, place_end_island,
     place_end_platform, place_end_podium, place_end_spike, place_void_start_platform,
 };
-use mcrs_minecraft_worldgen_feature_place::entity::GeneratedEntity;
-use mcrs_minecraft_worldgen_feature_place::fallen_tree::{CompiledFallenTree, place_fallen_tree};
 use mcrs_minecraft_worldgen_feature_place::fill_layer::{CompiledFillLayer, place_fill_layer};
 use mcrs_minecraft_worldgen_feature_place::geode::{CompiledGeode, place_geode};
-use mcrs_minecraft_worldgen_feature_place::huge_fungus::{CompiledHugeFungus, place_huge_fungus};
-use mcrs_minecraft_worldgen_feature_place::huge_mushroom::{
-    CompiledHugeMushroom, place_huge_mushroom,
-};
 use mcrs_minecraft_worldgen_feature_place::iceberg::{CompiledIceberg, place_iceberg};
 use mcrs_minecraft_worldgen_feature_place::lake::{CompiledLake, place_lake};
-use mcrs_minecraft_worldgen_feature_place::multiface_growth::{
-    CompiledMultifaceGrowth, place_multiface_growth,
-};
-use mcrs_minecraft_worldgen_feature_place::neighbor_spread::{
-    CompiledNeighborSpread, place_random_neighbor_spread,
-};
-use mcrs_minecraft_worldgen_feature_place::ore_modern::{
-    CompiledOre, OreScratch, place_modern_ore,
-};
-use mcrs_minecraft_worldgen_feature_place::patch::{
-    CompiledVegetationPatch, place_vegetation_patch,
-};
 use mcrs_minecraft_worldgen_feature_place::projected_patchy_square::{
     CompiledProjectedPatchySquare, place_projected_random_patchy_square,
-};
-use mcrs_minecraft_worldgen_feature_place::replace_single_block::{
-    CompiledReplaceSingleBlock, place_replace_single_block,
 };
 use mcrs_minecraft_worldgen_feature_place::room::{
     CompiledBonusChest, CompiledMonsterRoom, place_bonus_chest, place_monster_room,
 };
 use mcrs_minecraft_worldgen_feature_place::root_system::{CompiledRootSystem, place_root_system};
-use mcrs_minecraft_worldgen_feature_place::scattered_ore::place_scattered_ore;
-use mcrs_minecraft_worldgen_feature_place::sculk_patch::{CompiledSculkPatch, place_sculk_patch};
-use mcrs_minecraft_worldgen_feature_place::simple_block::{
-    CompiledSimpleBlock, place_simple_block,
-};
 use mcrs_minecraft_worldgen_feature_place::single_block_pillar::{
     CompiledSingleBlockPillar, place_single_block_pillar,
 };
-use mcrs_minecraft_worldgen_feature_place::speleothem::{
-    CompiledLargeSpeleothem, CompiledSpeleothemCluster, place_large_speleothem,
-    place_speleothem_cluster,
-};
-use mcrs_minecraft_worldgen_feature_place::speleothem_single::{
-    CompiledSpeleothem, place_speleothem,
-};
 use mcrs_minecraft_worldgen_feature_place::spike::{CompiledSpike, place_spike};
-use mcrs_minecraft_worldgen_feature_place::spring::{CompiledSpring, place_spring};
 use mcrs_minecraft_worldgen_feature_place::stepped_column::{
     CompiledSteppedColumnCluster, place_stepped_column_cluster,
 };
-use mcrs_minecraft_worldgen_feature_place::template::{
+use mcrs_minecraft_worldgen_structure::PieceBox;
+use mcrs_minecraft_worldgen_template_place::GeneratedEntity;
+use mcrs_minecraft_worldgen_template_place::{
     CompiledChain, Placement, SettingsRandom, place_template,
 };
-use mcrs_minecraft_worldgen_feature_place::terrain_skin::{
+use mcrs_minecraft_worldgen_tree_place::decorator::TreeSink;
+use mcrs_minecraft_worldgen_tree_place::tree::{CompiledTree, place_tree};
+use mcrs_minecraft_worldgen_underground_place::crevasse::{CompiledCrevasse, place_crevasse};
+use mcrs_minecraft_worldgen_underground_place::neighbor_spread::{
+    CompiledNeighborSpread, place_random_neighbor_spread,
+};
+use mcrs_minecraft_worldgen_underground_place::ore_modern::{
+    CompiledOre, OreScratch, place_modern_ore,
+};
+use mcrs_minecraft_worldgen_underground_place::speleothem::{
+    CompiledLargeSpeleothem, CompiledSpeleothemCluster, place_large_speleothem,
+    place_speleothem_cluster,
+};
+use mcrs_minecraft_worldgen_underground_place::speleothem_single::{
+    CompiledSpeleothem, place_speleothem,
+};
+use mcrs_minecraft_worldgen_underground_place::spring::{CompiledSpring, place_spring};
+use mcrs_minecraft_worldgen_underground_place::terrain_skin::{
     CompiledBlueIce, CompiledDisk, CompiledFreezeTopLayer, CompiledUnderwaterMagma, place_blue_ice,
     place_disk, place_freeze_top_layer, place_underwater_magma,
 };
-use mcrs_minecraft_worldgen_feature_place::tree::decorator::TreeSink;
-use mcrs_minecraft_worldgen_feature_place::tree::{CompiledTree, place_tree};
-use mcrs_minecraft_worldgen_feature_place::vines::place_vines;
-use mcrs_minecraft_worldgen_structure::PieceBox;
+use mcrs_minecraft_worldgen_vegetation_place::bamboo::{CompiledBamboo, place_bamboo};
+use mcrs_minecraft_worldgen_vegetation_place::block_column::{
+    CompiledBlockColumn, place_block_column,
+};
+use mcrs_minecraft_worldgen_vegetation_place::chorus_plant::{
+    CompiledChorusPlant, place_chorus_plant,
+};
+use mcrs_minecraft_worldgen_vegetation_place::coral::{place_coral_claw, place_coral_tree};
+use mcrs_minecraft_worldgen_vegetation_place::fallen_tree::{
+    CompiledFallenTree, place_fallen_tree,
+};
+use mcrs_minecraft_worldgen_vegetation_place::huge_fungus::{
+    CompiledHugeFungus, place_huge_fungus,
+};
+use mcrs_minecraft_worldgen_vegetation_place::huge_mushroom::{
+    CompiledHugeMushroom, place_huge_mushroom,
+};
+use mcrs_minecraft_worldgen_vegetation_place::multiface_growth::{
+    CompiledMultifaceGrowth, place_multiface_growth,
+};
+use mcrs_minecraft_worldgen_vegetation_place::patch::{
+    CompiledVegetationPatch, place_vegetation_patch,
+};
+use mcrs_minecraft_worldgen_vegetation_place::sculk_patch::{
+    CompiledSculkPatch, place_sculk_patch,
+};
+use mcrs_minecraft_worldgen_vegetation_place::simple_block::{
+    CompiledSimpleBlock, place_simple_block,
+};
+use mcrs_minecraft_worldgen_vegetation_place::vines::place_vines;
 use mcrs_voxel::{BlockPos, BoundingBox};
 
 pub enum Generator {
@@ -163,7 +165,7 @@ pub enum Generator {
     EndIsland(CompiledEndIsland),
     EndSpikes(Box<CompiledEndSpikes>),
     FillLayer(CompiledFillLayer),
-    ReplaceSingleBlock(CompiledReplaceSingleBlock),
+    ReplaceSingleBlock(CompiledOre),
     BetaPopulate(Box<BetaPopulate>),
     Template(Box<CompiledTemplateFeature>),
     Fossil(Box<CompiledFossil>),
@@ -217,7 +219,6 @@ impl<W: WorldGenVolume, C: Fn(u16) -> bool> TreeSink<W> for TreeRun<'_, '_, '_, 
 }
 
 impl Nested {
-    #[cfg(any(test, feature = "test-support"))]
     fn places_something(&self) -> bool {
         self.generator
             .as_ref()
@@ -251,7 +252,6 @@ impl Nested {
 }
 
 impl Generator {
-    #[cfg(any(test, feature = "test-support"))]
     pub fn places_something(&self) -> bool {
         let any = |nested: &[Nested]| nested.iter().any(Nested::places_something);
         match self {
@@ -339,7 +339,7 @@ impl Generator {
             Generator::Sequence(features) => features
                 .iter()
                 .all(|nested| nested.place(run, region, rng, at, carries)),
-            Generator::ScatteredOre(ore) => place_scattered_ore(ore, region, rng, at),
+            Generator::ScatteredOre(ore) => ore.place_scattered(region, rng, at),
             Generator::VegetationPatch { config, feature } => {
                 place_vegetation_patch(config, region, rng, at, |region, rng, pos| {
                     feature.place(run, region, rng, pos, carries)
@@ -410,9 +410,7 @@ impl Generator {
                 );
                 true
             }
-            Generator::ReplaceSingleBlock(config) => {
-                place_replace_single_block(config, region, rng, at)
-            }
+            Generator::ReplaceSingleBlock(config) => config.place_single(region, rng, at),
             Generator::Template(config) => {
                 let Some((_, template, rotations)) =
                     pick_weighted_by(&config.entries, |(weight, _, _)| *weight, rng)
@@ -544,7 +542,7 @@ fn place_fossil<W: WorldGenVolume>(
     true
 }
 
-pub(crate) fn decoration_seed(world_seed: i64, origin_x: i32, origin_z: i32) -> i64 {
+pub fn decoration_seed(world_seed: i64, origin_x: i32, origin_z: i32) -> i64 {
     let mut rng = WorldgenRandom::new(world_seed as u64);
     let a = rng.next_java_long() | 1;
     let b = rng.next_java_long() | 1;

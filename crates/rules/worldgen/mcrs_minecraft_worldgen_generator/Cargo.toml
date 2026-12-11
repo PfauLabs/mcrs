@@ -11,6 +11,7 @@ doctest = false
 workspace = true
 
 [dependencies]
+mcrs_minecraft_worldgen_staging.workspace = true
 mcrs_minecraft_entity_data_key.workspace = true
 mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_voxel_shape.workspace = true
@@ -21,7 +22,6 @@ mcrs_minecraft_value_provider.workspace = true
 mcrs_minecraft_entity.workspace = true
 mcrs_minecraft_biome_file.workspace = true
 mcrs_minecraft_block_predicate.workspace = true
-bevy_app = { workspace = true, optional = true }
 bevy_ecs = { workspace = true, optional = true }
 glam = { workspace = true, features = ["std"] }
 fixedbitset.workspace = true
@@ -34,8 +34,10 @@ mcrs_minecraft_core.workspace = true
 mcrs_minecraft_nbt.workspace = true
 mcrs_minecraft_random.workspace = true
 mcrs_minecraft_volume.workspace = true
+mcrs_minecraft_scheduled_tick.workspace = true
 mcrs_minecraft_registries.workspace = true
-mcrs_minecraft_game_registries.workspace = true
+mcrs_minecraft_variant_file.workspace = true
+mcrs_minecraft_world_preset.workspace = true
 mcrs_minecraft_worldgen = { workspace = true, features = ["fast"] }
 mcrs_minecraft_worldgen_carver.workspace = true
 mcrs_minecraft_worldgen_aquifer.workspace = true
@@ -44,25 +46,26 @@ mcrs_minecraft_worldgen_density_router.workspace = true
 mcrs_minecraft_worldgen_density_function.workspace = true
 mcrs_minecraft_worldgen_feature.workspace = true
 mcrs_minecraft_worldgen_feature_place.workspace = true
+mcrs_minecraft_worldgen_tree_place.workspace = true
+mcrs_minecraft_worldgen_underground_place.workspace = true
+mcrs_minecraft_worldgen_vegetation_place.workspace = true
+mcrs_minecraft_worldgen_template_place.workspace = true
 mcrs_minecraft_noise.workspace = true
 mcrs_minecraft_worldgen_structure.workspace = true
 mcrs_minecraft_worldgen_structure_place.workspace = true
 mcrs_minecraft_worldgen_surface.workspace = true
-mcrs_minecraft_worldgen_fixtures = { workspace = true, optional = true }
-mcrs_minecraft_registry_receive = { workspace = true, optional = true }
 mcrs_minecraft_worldgen_key.workspace = true
-bytes = { workspace = true, optional = true }
-rayon.workspace = true
+mcrs_minecraft_worldgen_seed_map.workspace = true
+mcrs_minecraft_worldgen_terrain.workspace = true
 rustc-hash.workspace = true
 serde.workspace = true
-serde_json = { workspace = true, optional = true }
 thiserror.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
 bevy_app.workspace = true
 mcrs_minecraft_registry_receive.workspace = true
-mcrs_minecraft_game_registries = { workspace = true, features = ["test-support"] }
+mcrs_minecraft_registry_fixtures.workspace = true
 base64.workspace = true
 bytes.workspace = true
 criterion = { workspace = true }
@@ -71,15 +74,17 @@ mcrs_minecraft_worldgen_feature = { workspace = true, features = ["test-support"
 mcrs_minecraft_fixtures.workspace = true
 mcrs_minecraft_worldgen_fixtures.workspace = true
 mcrs_minecraft_worldgen_generator = { path = ".", default-features = false, features = ["bevy"] }
+mcrs_minecraft_worldgen_corpus_fixtures.workspace = true
+mcrs_minecraft_worldgen_generator_fixtures.workspace = true
 rand_xoshiro.workspace = true
 serde_json.workspace = true
+mcrs_minecraft_nbt_serde.workspace = true
 
 [features]
 default = ["jit"]
-jit = ["mcrs_minecraft_worldgen_density_router/jit"]
+jit = ["mcrs_minecraft_worldgen_terrain/jit"]
 bevy = ["dep:bevy_ecs", "mcrs_minecraft_heightmap/bevy"]
-test-support = ["bevy", "dep:bevy_app", "mcrs_minecraft_block/bevy", "dep:bytes", "dep:mcrs_minecraft_worldgen_fixtures", "dep:mcrs_minecraft_registry_receive", "dep:serde_json", "mcrs_minecraft_worldgen_feature/test-support", "mcrs_minecraft_game_registries/test-support"]
-telemetry-tracy = []
+telemetry-tracy = ["mcrs_minecraft_worldgen_terrain/telemetry-tracy"]
 
 [[bench]]
 name = "beta_chunks"

@@ -1,4 +1,4 @@
-use mcrs_minecraft_engine_item::SlotRef;
+use mcrs_minecraft_engine_slots::SlotRef;
 use mcrs_minecraft_item_stack::ItemStack;
 
 use crate::HandAction;

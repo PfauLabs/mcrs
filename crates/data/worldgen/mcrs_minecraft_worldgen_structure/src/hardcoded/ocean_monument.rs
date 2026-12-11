@@ -7,7 +7,6 @@ use mcrs_minecraft_random::{Random, shuffle};
 use mcrs_minecraft_worldgen_feature::placer::BiomeMask;
 use mcrs_voxel::{BoundingBox, ColumnPos};
 
-use super::on_top_of_chunk_centre;
 use crate::orient::{Orientation, orient_box, world_pos};
 use crate::piece::{MonumentChild, MonumentRoom, MonumentRoomKind, OceanMonumentPiece, Piece};
 use crate::site::{Context, Site, SiteWorld, Stub};
@@ -26,7 +25,7 @@ pub fn site(
     {
         return None;
     }
-    on_top_of_chunk_centre(ctx, HeightmapName::OceanFloorWg)
+    ctx.on_top_of_chunk_centre(HeightmapName::OceanFloorWg)
 }
 
 pub fn layout(ctx: &mut Context<'_, impl SiteWorld>, mut site: Site) -> Vec<Piece> {

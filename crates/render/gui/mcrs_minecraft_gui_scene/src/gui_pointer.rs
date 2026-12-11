@@ -4,7 +4,7 @@ use bevy::input::InputSystems;
 use bevy::math::DVec2;
 use bevy::prelude::*;
 use bevy::window::{CursorMoved, PrimaryWindow};
-use mcrs_minecraft_client_widget::GuiPoint;
+use mcrs_minecraft_gui_geometry::GuiPoint;
 
 #[derive(Resource, Clone, Copy, Debug, Default, PartialEq)]
 pub struct GuiPointer {

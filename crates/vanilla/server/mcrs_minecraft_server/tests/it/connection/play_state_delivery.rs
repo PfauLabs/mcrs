@@ -6,17 +6,15 @@ use bevy_state::app::{AppExtStates, StatesPlugin};
 use bevy_state::prelude::NextState;
 use bevy_time::{Fixed, Time, TimePlugin};
 use mcrs_minecraft_assets::AppState;
-use mcrs_minecraft_engine_edge::SessionBundle;
-use mcrs_minecraft_engine_host::DimSubAppHandle;
+use mcrs_minecraft_engine_bridge::SessionBundle;
+use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
+use mcrs_minecraft_engine_cells::DimSubAppHandle;
+use mcrs_minecraft_engine_dimension::{DimDespawnQueue, DimSpawnQueue, DimSpawnRequest};
 use mcrs_minecraft_engine_server::drain_dim_spawn_queue;
 use mcrs_minecraft_engine_server::take_dim_outputs;
+use mcrs_minecraft_engine_session::{Place, PlayerSessionCounter, SessionPlacement};
 use mcrs_minecraft_engine_shared::{
     InboundPlayerDespawn, InboundPlayerPacket, InboundPlayerSpawn, OutboundPlayerAttached,
-    OutboundPlayerPacket, PacketPayload, PacketTarget,
-};
-use mcrs_minecraft_engine_world::session::{Place, PlayerSessionCounter, SessionPlacement};
-use mcrs_minecraft_engine_world::world::sub_app::{
-    DimDespawnQueue, DimSpawnQueue, DimSpawnRequest,
 };
 use mcrs_minecraft_protocol::uuid::Uuid;
 
@@ -37,8 +35,8 @@ fn build_host_app() -> App {
     support::insert_registries(&mut app);
 
     app.init_resource::<PlayerSessionCounter>();
-    app.add_plugins(mcrs_minecraft_engine_host::DimCellsPlugin);
-    app.add_plugins(mcrs_minecraft_engine_edge::DimInputsPlugin);
+    app.add_plugins(mcrs_minecraft_engine_cells::DimCellsPlugin);
+    app.add_plugins(mcrs_minecraft_engine_bridge::DimInputsPlugin);
     app.add_message::<OutboundPlayerPacket>();
     app.add_message::<InboundPlayerPacket>();
     app.add_message::<InboundPlayerSpawn>();
@@ -87,12 +85,12 @@ fn play_login_targets_host_anchor() {
         ));
 
     {
-        use mcrs_minecraft_engine_host::ToDim;
-        use mcrs_minecraft_engine_player::PersistedSnapshotExt;
+        use mcrs_minecraft_engine_channel::ToDim;
+        use mcrs_minecraft_engine_player_flow::PersistedSnapshotExt;
         use mcrs_minecraft_engine_shared::PersistedSnapshot;
         let sent = app
             .world_mut()
-            .resource_mut::<mcrs_minecraft_engine_edge::DimInputs>()
+            .resource_mut::<mcrs_minecraft_engine_bridge::DimInputs>()
             .send_control(
                 dim_label,
                 ToDim::Spawn(InboundPlayerSpawn {

@@ -1,15 +1,12 @@
 ---
 name: orchestrate
-description: How to split work between agents in mcrs - one item per agent, the brief template, when to start a new agent instead of continuing one, when to hand off a session, how to wait. Load before you start a second agent, before you send a follow-up to an agent, and when a context passes 200k tokens. Triggers - orchestrate, delegate, subagent, brief, fan out, parallel agents, hand off, continue agent.
+description: How to split work between agents in mcrs - one item per agent, the brief template, when to start a new agent instead of continuing one, when to hand off a session, how to wait. Load before you start a second agent and before you send a follow-up to an agent. Triggers - orchestrate, delegate, subagent, brief, fan out, parallel agents, hand off, continue agent.
 ---
 
 # Agents and context in mcrs
 
 The cost of a call is the size of its context. A new agent is far cheaper per call than an agent
 that holds a large context.
-
-An agent reports and stops at 200k tokens of context. The main session writes a hand-off prompt
-(skill `handoff`) and stops at 150k tokens.
 
 ## Size of a job
 
@@ -43,8 +40,7 @@ work, `mcrs-update-docs` and a CI watch run on Sonnet.
 
 - Continue an agent only to answer its question.
 - A new item goes to a new agent, with a hand-off: the commit, the files, the open point.
-- Do not send a new item to an agent above 200k tokens. Do not wake a large agent after
-  an idle hour: the cache is gone and the whole context is written again.
+- Do not wake a large agent after an idle hour: the cache is gone and the whole context is written again.
 - A fork inherits the whole context of its parent. Use a fork only when the job needs that
   context. An independent job gets an ordinary agent and a brief.
 
@@ -60,8 +56,7 @@ Reuse: <the terms you searched, the crates you read, the item you reuse or "none
 Sources: <implementer: the specification only, never the reference code; a gap is a question to me.>
 Check: cargo nextest run -p <crate>. No workspace-wide run. No benchmark.
 Done when: <the result that someone can observe>. Commit once. Do not push.
-Stop and hand off if: the context passes 200k tokens, the check fails twice for the same
-reason, or the change needs a file that is not in the list. A helper that a canonical crate lacks is added there, not copied.
+Stop and hand off if: the check fails twice for the same reason, or the change needs a file that is not in the list. A helper that a canonical crate lacks is added there, not copied.
 Report: commit, files changed, the tail of the check output, open points. At most 30 lines.
 ```
 
@@ -97,6 +92,5 @@ Report: commit, files changed, the tail of the check output, open points. At mos
 ## The main session
 
 - A session that starts its second agent loads this skill first.
-- At 150k tokens, write the hand-off prompt and stop. Do not compact and continue.
 - Findings from another session go into a new session with the findings file, not into the
   session that wrote the code.

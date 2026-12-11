@@ -1,11 +1,15 @@
-use bevy::camera::visibility::VisibilitySystems;
 use bevy::input::common_conditions::input_just_pressed;
 use bevy::prelude::*;
-use bevy::render::{ExtractSchedule, RenderApp};
-use mcrs_minecraft_gui_debug::{DebugScreenSet, collecting, display_system_specs};
+use mcrs_minecraft_client_terrain::cave::CavePlugin;
+use mcrs_minecraft_client_terrain::stream;
+use mcrs_minecraft_client_terrain::terrain_debug_entry::TerrainDebugEntryPlugin;
 
-use crate::loader::Loader;
-use crate::{cave, config, entities, sign_text, stream, terrain_debug_entry};
+use crate::config;
+use crate::vanilla::VanillaAssets;
+use mcrs_minecraft_client_entity_view::{
+    ClientEntityRenderPlugin, NameTagPlugin, NameTagVisibility, SignTextPlugin,
+};
+use mcrs_minecraft_gui_hud::HudVisibility;
 
 pub struct ClientTerrainPlugin(pub config::TerrainLimits);
 
@@ -22,10 +26,14 @@ impl Plugin for ClientTerrainPlugin {
             timestamps: knobs.pass_timestamps(),
         })
         .add_plugins(mcrs_minecraft_gui_render::GuiItemsPlugin)
-        .add_plugins(entities::ClientEntityRenderPlugin)
-        .add_plugins(sign_text::SignTextPlugin)
-        .add_plugins(crate::name_tag::NameTagPlugin)
-        .insert_resource(mcrs_minecraft_render::Occlusion(knobs.occlusion()))
+        .add_plugins(ClientEntityRenderPlugin)
+        .add_plugins(SignTextPlugin)
+        .add_plugins(NameTagPlugin)
+        .add_systems(
+            Update,
+            show_name_tags.run_if(resource_exists_and_changed::<HudVisibility>),
+        )
+        .insert_resource(mcrs_minecraft_render_terrain::Occlusion(knobs.occlusion()))
         .add_plugins(stream::StreamPlugin::new(
             budget,
             uploads,
@@ -33,40 +41,33 @@ impl Plugin for ClientTerrainPlugin {
                 per_frame: knobs.mesh_per_frame(),
                 in_flight: knobs.mesh_in_flight(),
             },
+            VanillaAssets::Ready,
         ))
         .insert_resource(cave)
+        .add_plugins(CavePlugin)
+        .add_plugins(TerrainDebugEntryPlugin)
         .add_systems(
             Update,
             (
-                cave::toggle.run_if(input_just_pressed(KeyCode::KeyC)),
                 toggle_culls.run_if(
                     input_just_pressed(KeyCode::KeyO).or_else(input_just_pressed(KeyCode::F8)),
                 ),
                 step_debug_view.run_if(input_just_pressed(KeyCode::F10)),
-                terrain_debug_entry::display
-                    .after(display_system_specs)
-                    .in_set(DebugScreenSet::Collect)
-                    .run_if(collecting)
-                    .run_if(resource_exists::<Loader>),
             ),
-        )
-        .add_systems(
-            PostUpdate,
-            cave::cave_cull.after(VisibilitySystems::UpdateFrusta),
         );
         #[cfg(not(target_family = "wasm"))]
-        app.add_plugins(crate::title::TitlePanoramaPlugin);
+        app.add_plugins(mcrs_minecraft_client_terrain::title::TitlePanoramaPlugin);
         if let Some(tick) = knobs.frozen_time() {
-            app.insert_resource(mcrs_minecraft_render::PinnedTick(tick));
-        }
-        if let Some(render_app) = app.get_sub_app_mut(RenderApp) {
-            render_app.add_systems(
-                ExtractSchedule,
-                cave::extract_cave_visibility
-                    .run_if(resource_exists::<mcrs_minecraft_render::Terrain>),
-            );
+            app.insert_resource(mcrs_minecraft_render_sprites::PinnedTick(tick));
         }
     }
+}
+
+fn show_name_tags(hud: Res<HudVisibility>, mut tags: ResMut<NameTagVisibility>) {
+    tags.set_if_neq(match *hud {
+        HudVisibility::Shown => NameTagVisibility::Shown,
+        HudVisibility::Hidden => NameTagVisibility::Hidden,
+    });
 }
 
 fn step_debug_view(
@@ -84,8 +85,8 @@ fn step_debug_view(
 
 fn toggle_culls(
     keys: Res<ButtonInput<KeyCode>>,
-    mut occlusion: ResMut<mcrs_minecraft_render::Occlusion>,
-    mut quad_cull: ResMut<mcrs_minecraft_render::QuadCull>,
+    mut occlusion: ResMut<mcrs_minecraft_render_terrain::Occlusion>,
+    mut quad_cull: ResMut<mcrs_minecraft_render_terrain::QuadCull>,
 ) {
     if keys.just_pressed(KeyCode::KeyO) {
         occlusion.0 = !occlusion.0;

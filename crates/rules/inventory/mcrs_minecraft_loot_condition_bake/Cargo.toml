@@ -1,0 +1,48 @@
+[package]
+name = "mcrs_minecraft_loot_condition_bake"
+description = "The bake of the loot conditions and the named entries from the data pack"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+glam.workspace = true
+mcrs_minecraft_block.workspace = true
+mcrs_minecraft_codec.workspace = true
+mcrs_minecraft_enchantment.workspace = true
+mcrs_minecraft_enchantment_key.workspace = true
+mcrs_minecraft_environment_attribute.workspace = true
+mcrs_minecraft_environment_key.workspace = true
+mcrs_minecraft_item.workspace = true
+mcrs_minecraft_item_equipment.workspace = true
+mcrs_minecraft_item_registries.workspace = true
+mcrs_minecraft_item_shape.workspace = true
+mcrs_minecraft_item_table.workspace = true
+mcrs_minecraft_loot.workspace = true
+mcrs_minecraft_loot_condition.workspace = true
+mcrs_minecraft_nbt.workspace = true
+mcrs_minecraft_nbt_path.workspace = true
+mcrs_minecraft_item_predicate.workspace = true
+mcrs_minecraft_predicate.workspace = true
+mcrs_minecraft_location_predicate.workspace = true
+mcrs_minecraft_registries.workspace = true
+mcrs_minecraft_registry_load.workspace = true
+mcrs_minecraft_resource.workspace = true
+mcrs_minecraft_resource_id.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+mcrs_minecraft_entity_data_key.workspace = true
+mcrs_minecraft_entity_type_key.workspace = true
+mcrs_minecraft_item_key.workspace = true
+mcrs_minecraft_item_stack.workspace = true
+mcrs_minecraft_random.workspace = true
+mcrs_minecraft_registry_fixtures.workspace = true
+mcrs_test_alloc.workspace = true
+mcrs_voxel.workspace = true
+serde_json.workspace = true

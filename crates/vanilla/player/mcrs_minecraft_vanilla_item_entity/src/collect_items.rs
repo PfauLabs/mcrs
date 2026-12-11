@@ -14,23 +14,24 @@ use bevy_ecs::world::World;
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_engine_entity_motion_replication::MotionId;
 use mcrs_minecraft_engine_item::Dropped;
-use mcrs_minecraft_engine_item::GateQuery;
 use mcrs_minecraft_engine_item::ItemCommandsExt;
-use mcrs_minecraft_engine_item::Selected;
-use mcrs_minecraft_engine_item::SlotPolicy;
-use mcrs_minecraft_engine_item::SlotRef;
-use mcrs_minecraft_engine_item::Slots;
 use mcrs_minecraft_engine_item::StackCommandsExt;
 use mcrs_minecraft_engine_item::Stacks;
+use mcrs_minecraft_engine_slot_gate::GateQuery;
+use mcrs_minecraft_engine_slot_gate::SlotPolicy;
+use mcrs_minecraft_engine_slots::Selected;
+use mcrs_minecraft_engine_slots::SlotRef;
+use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_inventory_player::INVENTORY_SLOTS;
 use mcrs_minecraft_inventory_player::Slot;
 use mcrs_minecraft_inventory_player::Stacking;
 use mcrs_minecraft_inventory_player::insert;
 use mcrs_minecraft_inventory_transaction::Filter;
-use mcrs_minecraft_item_component::Count;
-use mcrs_minecraft_item_component::Damage;
 use mcrs_minecraft_item_entity::ItemEntity;
 use mcrs_minecraft_item_entity::pickup_box;
+use mcrs_minecraft_item_shape::Holds;
+use mcrs_minecraft_item_stack::Count;
+use mcrs_minecraft_item_stack::Damage;
 
 use crate::Collect;
 use crate::ItemCollector;
@@ -139,15 +140,13 @@ fn pick_up(
     else {
         return;
     };
-    let mut reader = stacks.p0();
+    let reader = stacks.p0();
     let Some(count) = reader.count(offer.stack).map(Count::get) else {
         return;
     };
-    let max = max_count(&mut reader, offer.stack);
-    let stacking = if reader
-        .get::<Damage>(offer.stack)
-        .is_some_and(|damage| damage.0 > 0)
-    {
+    let max = max_count(&reader, offer.stack);
+    let damage: Option<Damage> = reader.view(offer.stack).and_then(|view| Holds::get(&view));
+    let stacking = if damage.is_some_and(|damage| damage.0 > 0) {
         Stacking::Alone
     } else {
         Stacking::Stacks

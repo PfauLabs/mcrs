@@ -34,7 +34,7 @@ fn the_reported_error_follows_the_validity_rules() {
     b.literal(NodeId::ROOT, "d", OPEN).unwrap();
     let t = b.literal(NodeId::ROOT, "t", OPEN).unwrap();
     b.redirect(t, a, None).unwrap();
-    let graph = b.freeze().unwrap();
+    let graph = b.freeze(&[]).unwrap();
 
     let cases: [(&str, SyntaxError<Infallible>); 9] = [
         ("b", SyntaxError::library(LibraryError::UnknownCommand, 0)),
@@ -75,7 +75,7 @@ fn a_parse_to_the_end_beats_the_earlier_sibling_that_leaves_text() {
         .argument(targets.node(), "location", IntegerArgument::ANY, OPEN)
         .unwrap();
     b.executes(location.node(), 2).unwrap();
-    let graph = b.freeze().unwrap();
+    let graph = b.freeze(&[]).unwrap();
 
     assert_eq!(
         reported(&graph, "tp Steve", 0),
@@ -110,7 +110,7 @@ fn requirements_hide_nodes_from_the_parse() {
     b.executes(word.node(), 0).unwrap();
     let alias = b.literal(NodeId::ROOT, "s", OPEN).unwrap();
     b.redirect(alias, secret, None).unwrap();
-    let graph = b.freeze().unwrap();
+    let graph = b.freeze(&[]).unwrap();
 
     assert_eq!(
         reported(&graph, "gamemode", 0),
@@ -152,7 +152,7 @@ fn building_rejects_merges_and_redirects_that_conflict() {
         Err(BuildError::RedirectWithChildren(x))
     );
     b.redirect(y, x, None).unwrap();
-    assert!(matches!(b.freeze(), Err(BuildError::RedirectCycle(_))));
+    assert!(matches!(b.freeze(&[]), Err(BuildError::RedirectCycle(_))));
 }
 
 #[test]
@@ -199,7 +199,7 @@ fn a_merge_replaces_the_command_and_adds_the_children_to_the_kept_node() {
     b.executes(again, 2).unwrap();
     let child = b.literal(again, "x", OPEN).unwrap();
     b.executes(child, 3).unwrap();
-    let graph = b.freeze().unwrap();
+    let graph = b.freeze(&[]).unwrap();
 
     assert_eq!(again, first);
     assert_eq!(command(&graph, "a"), Ok(2));
@@ -216,7 +216,7 @@ fn each_context_of_a_chain_keeps_its_own_value_of_a_name() {
     let n = b.argument(a, "n", IntegerArgument::ANY, OPEN).unwrap();
     b.executes(n.node(), 0).unwrap();
     b.redirect(n.node(), a, None).unwrap();
-    let graph = b.freeze().unwrap();
+    let graph = b.freeze(&[]).unwrap();
 
     let input = "a 1 2";
     let mut scratch = ParseScratch::default();

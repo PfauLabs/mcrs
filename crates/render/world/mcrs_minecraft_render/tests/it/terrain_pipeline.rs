@@ -1,9 +1,10 @@
 use bevy::math::{Mat4, Vec3};
 use bevy::shader::ShaderDefVal;
 use bevy::tasks::block_on;
-use mcrs_minecraft_mesh::pack;
-use mcrs_minecraft_render::terrain_bindings::{terrain_draw, terrain_view};
-use mcrs_minecraft_render::{CameraUniform, Params, SectionDesc, SpriteEntry};
+use mcrs_minecraft_mesh_format::pack;
+use mcrs_minecraft_render_frame::RenderPath;
+use mcrs_minecraft_render_layout::{CameraUniform, Params, SectionDesc, SpriteEntry};
+use mcrs_minecraft_render_terrain::Terrain;
 use wgpu::util::{BufferInitDescriptor, DeviceExt};
 use wgpu::*;
 
@@ -115,10 +116,12 @@ fn pipeline(device: &Device, model: bool, fragment: Fragment) -> RenderPipeline 
 
 fn frame_group(device: &Device, pipeline: &RenderPipeline) -> BindGroup {
     let transform = Mat4::from_translation(Vec3::new(-1.5, -1.5, 0.5));
-    let mut camera_data = CameraUniform::default();
-    camera_data.clip_from_relative = transform.to_cols_array();
-    camera_data.viewport = [SIZE as f32 / 2.0; 2];
-    camera_data.raster_viewport = [SIZE as f32; 2];
+    let camera_data = CameraUniform {
+        clip_from_relative: transform.to_cols_array(),
+        viewport: [SIZE as f32 / 2.0; 2],
+        raster_viewport: [SIZE as f32; 2],
+        ..CameraUniform::default()
+    };
     let params = buffer(
         device,
         bytemuck::cast_slice(&[Params::default()]),
@@ -129,16 +132,24 @@ fn frame_group(device: &Device, pipeline: &RenderPipeline) -> BindGroup {
         bytemuck::cast_slice(&[camera_data]),
         BufferUsages::UNIFORM,
     );
+    let bindings: Vec<u32> = Terrain::view_layout()
+        .entries
+        .iter()
+        .map(|entry| entry.binding)
+        .collect();
+    let [params_binding, camera_binding] = bindings[..] else {
+        panic!("the terrain view group holds the parameters and the camera");
+    };
     device.create_bind_group(&BindGroupDescriptor {
         label: None,
         layout: &pipeline.get_bind_group_layout(0),
         entries: &[
             BindGroupEntry {
-                binding: terrain_view::PARAMS,
+                binding: params_binding,
                 resource: params.as_entire_binding(),
             },
             BindGroupEntry {
-                binding: terrain_view::CAMERA,
+                binding: camera_binding,
                 resource: camera.as_entire_binding(),
             },
         ],
@@ -182,6 +193,49 @@ fn atlas(device: &Device, queue: &Queue) -> TextureView {
     })
 }
 
+fn single_section(device: &Device) -> Buffer {
+    buffer(
+        device,
+        bytemuck::cast_slice(&[SectionDesc {
+            section: [0, 0, 0],
+            scale: 1,
+            face_base: 0,
+        }]),
+        BufferUsages::STORAGE,
+    )
+}
+
+fn single_sprite(device: &Device) -> Buffer {
+    buffer(
+        device,
+        bytemuck::cast_slice(&[SpriteEntry {
+            array_layer: 0,
+            animation: u32::MAX,
+        }]),
+        BufferUsages::STORAGE,
+    )
+}
+
+fn quad_words() -> [u32; 2] {
+    let mut quad = [0; 2];
+    pack::QUAD_X.set(&mut quad, 1);
+    pack::QUAD_Y.set(&mut quad, 2);
+    pack::QUAD_FACE.set(&mut quad, 3);
+    quad
+}
+
+fn full_path_bindings() -> [u32; 16] {
+    let bindings: Vec<u32> = Terrain::draw_layout(RenderPath::Full)
+        .entries
+        .iter()
+        .map(|entry| entry.binding)
+        .collect();
+    let Ok(bindings) = <[u32; 16]>::try_from(bindings) else {
+        panic!("the terrain draw group of the full path holds 16 entries in this order");
+    };
+    bindings
+}
+
 fn terrain_group(
     device: &Device,
     queue: &Queue,
@@ -190,10 +244,7 @@ fn terrain_group(
     fragment: Fragment,
 ) -> BindGroup {
     let expanded_only = matches!(fragment, Fragment::Expanded);
-    let mut quad = [0; 2];
-    pack::QUAD_X.set(&mut quad, 1);
-    pack::QUAD_Y.set(&mut quad, 2);
-    pack::QUAD_FACE.set(&mut quad, 3);
+    let quad = quad_words();
     let model_geometry = model_vertices();
     let geometry = buffer(
         device,
@@ -202,46 +253,49 @@ fn terrain_group(
     );
     let visible = buffer(device, &[0, 0], BufferUsages::STORAGE);
     let faces = buffer(device, &[0; 3], BufferUsages::STORAGE);
-    let sections = buffer(
-        device,
-        bytemuck::cast_slice(&[SectionDesc {
-            section: [0, 0, 0],
-            scale: 1,
-            face_base: 0,
-        }]),
-        BufferUsages::STORAGE,
-    );
+    let sections = single_section(device);
     let animations = buffer(device, &[0; 4], BufferUsages::STORAGE);
-    let sprites = buffer(
-        device,
-        bytemuck::cast_slice(&[SpriteEntry {
-            array_layer: 0,
-            animation: u32::MAX,
-        }]),
-        BufferUsages::STORAGE,
-    );
+    let sprites = single_sprite(device);
     let view = atlas(device, queue);
     let sampler = device.create_sampler(&SamplerDescriptor::default());
+    let [
+        quads_binding,
+        vertices_binding,
+        atlas0_binding,
+        atlas1_binding,
+        atlas2_binding,
+        atlas3_binding,
+        atlas_sampler_binding,
+        tints_binding,
+        tint_sampler_binding,
+        animations_binding,
+        sprites_binding,
+        faces_binding,
+        sections_binding,
+        _,
+        _,
+        visible_binding,
+    ] = full_path_bindings();
     let mut entries = vec![
         BindGroupEntry {
             binding: if model {
-                terrain_draw::VERTICES
+                vertices_binding
             } else {
-                terrain_draw::QUADS
+                quads_binding
             },
             resource: geometry.as_entire_binding(),
         },
         BindGroupEntry {
-            binding: terrain_draw::VISIBLE,
+            binding: visible_binding,
             resource: visible.as_entire_binding(),
         },
     ];
     if !expanded_only {
         for binding in [
-            terrain_draw::ATLAS0,
-            terrain_draw::ATLAS1,
-            terrain_draw::ATLAS2,
-            terrain_draw::ATLAS3,
+            atlas0_binding,
+            atlas1_binding,
+            atlas2_binding,
+            atlas3_binding,
         ] {
             entries.push(BindGroupEntry {
                 binding,
@@ -250,35 +304,35 @@ fn terrain_group(
         }
         entries.extend([
             BindGroupEntry {
-                binding: terrain_draw::ATLAS_SAMPLER,
+                binding: atlas_sampler_binding,
                 resource: BindingResource::Sampler(&sampler),
             },
             BindGroupEntry {
-                binding: terrain_draw::TINTS,
+                binding: tints_binding,
                 resource: BindingResource::TextureView(&view),
             },
             BindGroupEntry {
-                binding: terrain_draw::TINT_SAMPLER,
+                binding: tint_sampler_binding,
                 resource: BindingResource::Sampler(&sampler),
             },
             BindGroupEntry {
-                binding: terrain_draw::ANIMATIONS,
+                binding: animations_binding,
                 resource: animations.as_entire_binding(),
             },
             BindGroupEntry {
-                binding: terrain_draw::SPRITES,
+                binding: sprites_binding,
                 resource: sprites.as_entire_binding(),
             },
         ]);
         if !model {
             entries.push(BindGroupEntry {
-                binding: terrain_draw::FACES,
+                binding: faces_binding,
                 resource: faces.as_entire_binding(),
             });
         }
     }
     entries.push(BindGroupEntry {
-        binding: terrain_draw::SECTIONS,
+        binding: sections_binding,
         resource: sections.as_entire_binding(),
     });
     device.create_bind_group(&BindGroupDescriptor {

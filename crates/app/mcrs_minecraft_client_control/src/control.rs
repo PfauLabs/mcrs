@@ -7,7 +7,7 @@ use std::os::unix::net::UnixStream;
 use bevy_ecs::prelude::*;
 use bevy_log::error;
 use bevy_log::info;
-use mcrs_minecraft_client_world::movement_input::MovementInput;
+use mcrs_minecraft_client_player::MovementInput;
 
 use crate::controlled_client::Button;
 use crate::controlled_client::Chat;

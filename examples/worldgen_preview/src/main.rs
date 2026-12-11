@@ -67,7 +67,13 @@ fn run() -> anyhow::Result<()> {
     if arguments.out.is_none() && arguments.world.is_none() {
         return Ok(());
     }
-    let columns = generate_area(&data.fill, arguments.from, arguments.to);
+    let columns = generate_area(
+        &data.terrain,
+        data.structures.as_ref(),
+        &data.decoration,
+        arguments.from,
+        arguments.to,
+    );
     let view = AreaView {
         data: &data,
         columns: &columns,

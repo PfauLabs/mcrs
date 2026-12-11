@@ -2,7 +2,9 @@
 paths:
   - "crates/**/mcrs_engine_*/**"
   - "crates/**/mcrs_minecraft_engine*/**"
+  - "crates/rules/world/mcrs_minecraft_random_tick/**"
   - "crates/rules/world/mcrs_minecraft_simulation/**"
+  - "crates/rules/world/mcrs_minecraft_simulation_queue/**"
   - "crates/rules/physics/**"
   - "crates/rules/mob/mcrs_minecraft_brain/**"
   - "crates/rules/mob/mcrs_minecraft_brain_stage/**"
@@ -10,6 +12,7 @@ paths:
   - "crates/rules/mob/mcrs_minecraft_mob_control/**"
   - "crates/rules/mob/mcrs_minecraft_mob_view/**"
   - "crates/engine/entity/mcrs_minecraft_replication/**"
+  - "crates/engine/entity/mcrs_minecraft_replication_codec/**"
   - "crates/rules/world/mcrs_minecraft_light_engine/**"
   - "crates/vanilla/world/mcrs_minecraft_vanilla_light/**"
   - "crates/rules/entity/mcrs_minecraft_move_predict/**"

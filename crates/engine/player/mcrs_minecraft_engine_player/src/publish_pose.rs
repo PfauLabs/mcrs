@@ -5,20 +5,17 @@ use bevy_ecs::query::{Changed, Or};
 use bevy_ecs::system::{Populated, ResMut};
 use mcrs_engine_tile_delta::EntityEvent;
 use mcrs_minecraft_damage::Vitals;
-use mcrs_minecraft_engine_world::session::Owner;
+use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol_game::clientbound::ClientboundSetEntityData;
-use mcrs_minecraft_protocol_game::entity::Metadata;
-use mcrs_minecraft_protocol_game::entity_data_index::{SHARED_FLAG_SHIFT, SHARED_FLAG_SPRINT};
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetEntityData;
+use mcrs_minecraft_protocol_field::entity::Metadata;
+use mcrs_minecraft_protocol_field::entity_data_index::{SHARED_FLAG_SHIFT, SHARED_FLAG_SPRINT};
 use mcrs_minecraft_replication::{PlayerData, PlayerEntries};
 
-use crate::network_id::player_network_id;
-use crate::player_sprinting::PlayerSprinting;
-use crate::shift_key::ShiftKey;
-use mcrs_minecraft_engine_shared::{
-    OutboundPlayerPacket, Replicated, TileEvents, send_own_entity_state,
-};
+use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, send_own_entity_state};
+use mcrs_minecraft_engine_player_state::{PlayerSprinting, ShiftKey, player_network_id};
+use mcrs_minecraft_engine_shared::{Replicated, TileEvents};
 
 #[derive(Component, Clone, Copy, Debug, Default, PartialEq)]
 pub(crate) struct OwnPoseEntries(PlayerEntries);
