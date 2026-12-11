@@ -4,6 +4,7 @@ use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_shape::NameTable;
+use mcrs_minecraft_item_shape::ShapeError;
 use mcrs_minecraft_item_stack::ItemTemplate;
 use mcrs_minecraft_item_stack::Patch;
 use mcrs_minecraft_item_stack::PatchEntry;
@@ -942,4 +943,18 @@ fn a_repeated_json_key_keeps_its_last_value_at_its_first_position() {
         let value = read_json(component, input).unwrap_or_else(|error| panic!("{input}: {error}"));
         assert_eq!(json_of(component, &value), expected, "{input}");
     }
+}
+
+#[test]
+fn a_json_value_that_does_not_match_its_shape_gives_the_shape_error_at_a_position() {
+    let component = type_of("attack_animation");
+    let error = read_json(component, "{\"duration\":\"x\",\n\"type\":\"stab\"}")
+        .expect_err("a string duration does not match the shape");
+    assert!(
+        error
+            .to_string()
+            .starts_with(&ShapeError::BadShape(component).to_string()),
+        "{error}"
+    );
+    assert_eq!(error.line(), 2, "{error}");
 }

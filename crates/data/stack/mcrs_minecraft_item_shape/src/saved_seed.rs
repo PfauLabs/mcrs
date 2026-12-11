@@ -45,6 +45,7 @@ use crate::shape_error::ShapeError;
 use crate::shape_table::ShapeTable;
 use crate::tape;
 use crate::tape::Capture;
+use crate::tape::Replay;
 use crate::tape::TapeForm;
 use crate::tape::TextTape;
 use crate::value_ref::Earlier;
@@ -144,10 +145,16 @@ impl<'de, L: NameLookup> DeserializeSeed<'de> for SavedSeed<'_, L> {
         let mut recorded = Vec::new();
         Capture {
             output: &mut recorded,
+            then: self,
         }
-        .deserialize(deserializer)?;
-        self.read(TextTape(&recorded, TapeForm::Json))
-            .map_err(de::Error::custom)
+        .deserialize(deserializer)
+    }
+}
+
+impl<L: NameLookup> Replay for SavedSeed<'_, L> {
+    fn replay<E: de::Error>(self, recorded: &[u8]) -> Result<(), E> {
+        self.read(TextTape(recorded, TapeForm::Json))
+            .map_err(E::custom)
     }
 }
 
