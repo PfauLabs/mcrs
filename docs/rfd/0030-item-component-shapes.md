@@ -1110,7 +1110,7 @@ codec has one arm for each shape kind, and the compiler checks that `match`.
 |---|---|---|
 | `MaxStackSize`, `MaxDamage`, `Damage`, `Unbreakable` | `engine_inventory_click`, `vanilla_item_entity`, `vanilla_inventory`, `item_tooltip`, `item_model`, `loot_table` | `item_stack`: section 7 of `item-stack.md` |
 | `Equippable`, with `EquippableSlot` and `SlotGroup` | `inventory_menu`, `engine_inventory_click`, `player_holders` | `item_equipment`, a new crate |
-| `SwingAnimation`, `SwingKind`, `AttackAnimation`, `InteractAnimation`, `PiercingWeapon` | `vanilla_swing`, `vanilla_block_place` | `swing`, the kernel of `arm-swing.md` |
+| `SwingAnimation`, `SwingKind`, `AttackAnimation`, `InteractAnimation`, `PiercingWeapon` | `vanilla_swing`, `vanilla_block_place` | `vanilla_swing`: the swing kernel `swing` is listed in `NO_STD_PACKAGES`, so it holds no stack crate |
 | `Enchantments` | `vanilla_death`, `player_holders`, `loot_condition` | `enchantment`; each of the three holds it today |
 | `AttributeModifiers`, `AttributeModifier`, `ModifierDisplay` | `item_tooltip`, `predicate`, `loot_table` | `item_equipment`, beside `SlotGroup` |
 | `TooltipDisplay` | `item_tooltip` | a private type of `item_tooltip` |
@@ -1156,7 +1156,7 @@ codec has one arm for each shape kind, and the compiler checks that `match`.
 | `item_equipment` | 4 | 7 | `lib`, `equippable_slot`, `slot_group`, `equippable`, `attribute_modifiers`, `attribute_modifier`, `modifier_display` | `item_shape`, `item_component_key`, `attribute_key`, `resource`, `resource_id`, `serde` |
 | `item_tooltip` | 4 | 15 | the 14 of today and `tooltip_display` | as today |
 | `item_table` | 4 | 9 | the 7 of today, and `stack_with_table` and `stack_view` of `item_stack` | `item_stack_saved` |
-| `swing` | 4 | 8 | the 3 of today and 5 views | `item_shape` |
+| `swing` | 4 | 3 | the 3 of today | none |
 | `enchantment` | 4 | 5 | the 4 of today and `enchantments` | `item_shape`, a new line of its manifest |
 | `item_component` | | 0 | the crate ends | |
 
@@ -1209,7 +1209,7 @@ edges are K below S, S below T and E, T below V, V below W, W below H. A move in
 | | S | T | V | W | H | E |
 |---|---|---|---|---|---|---|
 | K | `registry_catalog` | `registry_catalog` | `registry_catalog` | `registry_catalog` | `registry_catalog` | `registry_catalog` |
-| S | | `swing` | `swing` | `swing` | `swing` | `swing` |
+| S | | `item_shape` | `item_shape` | `item_shape` | `item_shape` | `item_shape` |
 | T | | | `protocol_clientbound` | `protocol_clientbound` | `protocol_clientbound` | `inventory_menu` |
 | V | | | | `inventory_file` | `inventory_file` | `inventory_menu` |
 | W | | | | | `engine_registries` | `inventory_menu` |
@@ -1228,9 +1228,10 @@ How to read a witness:
 - `protocol_clientbound` holds T and no V, W or H. That is measured after step 9.
 - `engine_registries` reads a wire stack, so it holds W. It holds no H. That is measured after
   step 9.
-- `swing` holds the views of the swing kernel. After group G1 of decision 9 of section "The
-  decisions of step 7" it holds S and K, and it holds no T, V, H or E. The witness `swing` in the
-  column T and the row S is true from G1.
+- `vanilla_swing` holds the views of the swing group. After group G1 of decision 9 of section
+  "The decisions of step 7" it holds S and K. The kernel `swing` holds none of the stack crates,
+  because it is listed in `NO_STD_PACKAGES` and `item_shape` needs std. The witness in the
+  column T and the row S is `item_shape`, which holds S and none of the parts above it.
 - `inventory_file` holds `item_stack` and not `item_table` today. It reads and writes the
   save, so it holds V. Its `src/` names no hash item. Both facts are measured.
 
@@ -1487,7 +1488,7 @@ holds it as bytes, as it holds 78 types today.
    - G0: the generator writes the constants of the fields of the named records.
    - H1: `StackWithTable` is the one host of `Values`.
    - G1 to G8: one commit for each group of component types. `item_equipment` starts in G4.
-     `swing` gets its views in G1 and `enchantment` in G5.
+     `vanilla_swing` gets its views in G1 and `enchantment` in G5.
 8. **S8.** The patch holds each value as bytes. `wire_read.rs`, `wire_write.rs`,
    `saved_form.rs`, the typed reads of `saved.rs`, `StackView::get`, `Prototype::get`,
    `Builtin`, `BuiltinKey`, `for_each_builtin!` and `ItemComponent` end. `PatchEntry` keeps
@@ -1821,7 +1822,7 @@ does not exist.
 
 | Group | Types | Views and their crate | Readers | Notes |
 |---|---|---|---|---|
-| G1 | `AttackAnimation`, `InteractAnimation`, `PiercingWeapon` | 5 files in `swing`: `attack_animation`, `interact_animation`, `piercing_weapon`, `swing_animation`, `swing_kind` | `vanilla_swing`, `vanilla_block_place` | `SwingAnimation` and `SwingKind` nest in the first two. A `pub(crate)` inherent function reads each from a `ValueRef`, with no `Typed`. No `TypedWrite`. The witness `cargo tree -p swing` shows `item_shape` and no `item_stack` and no `item_component`. |
+| G1 | `AttackAnimation`, `InteractAnimation`, `PiercingWeapon` | 3 files in `vanilla_swing`: `attack_animation`, `interact_animation`, `piercing_weapon`, with the read of `SwingAnimation` and `SwingKind` private to them | `vanilla_swing`, `vanilla_block_place` | `SwingAnimation` and `SwingKind` nest in the first two. The views implement `Typed`, and the values `SwingAnimation` and `SwingKind` stay in `swing`. No `TypedWrite`. The witness `cargo tree -p swing` shows no `item_shape`, no `item_stack` and no `item_component`; `vanilla_block_place` reads `InteractAnimation` from `vanilla_swing`. |
 | G2 | `Damage`, `MaxDamage`, `Unbreakable` | 3 files of `item_stack` | `engine_inventory_click`, `vanilla_item_entity`, `vanilla_inventory`, `item_tooltip`, `item_model`, `loot_table` | `TypedWrite` for `Damage`. The commit runs the benches `codecs` and `sync_menus`. |
 | G3 | `MaxStackSize` | 1 file of `item_stack` | the readers of G2 and `Count::capacity` | `Count::capacity` takes the view. The 22 fixtures that call `ItemTable::leak` build the table through the bake. `item_stack` goes from 49 to 53 entries in G2 and G3, and this stays allowed until step 9. |
 | G4 | `Equippable`, with `EquippableSlot` and `SlotGroup` | `item_equipment`, a new crate | `inventory_menu`, `engine_inventory_click`, `player_holders`, `entity_view` | |
