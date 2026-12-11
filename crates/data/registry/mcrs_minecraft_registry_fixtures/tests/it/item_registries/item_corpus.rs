@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use mcrs_minecraft_item::ComponentMap;
 use mcrs_minecraft_item::definition::CORPUS_DIRECTORY;
 use mcrs_minecraft_item::definition::schema::ItemDefinitionFile;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
@@ -14,6 +15,7 @@ use mcrs_minecraft_item_stack::{
     Count, ItemStack, ItemTemplate, Kind, PatchEntry, Prototypes, UndecodedWireValue,
 };
 use mcrs_minecraft_item_table::StackWithTable;
+use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_resource::rl;
 use serde::Deserialize;
 use serde::de::IgnoredAny;
@@ -40,11 +42,13 @@ fn every_file_deserialises_and_re_serialises_identically() {
     let files = files();
     assert!(files.len() > 1000, "{} files", files.len());
     for (path, bytes) in &files {
-        let file: ItemDefinitionFile =
-            serde_json::from_slice(bytes).unwrap_or_else(|e| panic!("{path}: {e}"));
+        serde_json::from_slice::<ItemDefinitionFile>(bytes)
+            .unwrap_or_else(|e| panic!("{path}: {e}"));
         let source: serde_json::Value = serde_json::from_slice(bytes).unwrap();
         let expected = &source["minecraft:item"]["components"];
-        let actual = serde_json::to_value(&file.item.components).unwrap();
+        let components: ComponentMap<Named> =
+            serde_json::from_value(expected.clone()).unwrap_or_else(|e| panic!("{path}: {e}"));
+        let actual = serde_json::to_value(&components).unwrap();
         assert!(
             same_shape(&actual, expected),
             "{path}\n{actual:#}\n{expected:#}"
@@ -160,8 +164,8 @@ fn block_placers_and_remainders_resolve() {
         .unwrap();
     assert_eq!(bucket.block_placer, None);
     assert_eq!(
-        bucket.crafting_remainder.as_ref().unwrap().0.item,
-        Item::Bucket.id()
+        bucket.crafting_remainder.as_ref().unwrap().kind,
+        Kind(Item::Bucket.id().number())
     );
     assert!(items.iter().filter(|e| e.block_placer.is_some()).count() > 1000);
 }
@@ -241,6 +245,7 @@ fn a_repeated_identifier_fails_to_load() {
     let error = mcrs_minecraft_item_registries::item_definitions::from_files(
         files,
         test_registries(),
+        &test_item_table(),
         blocks,
     )
     .unwrap_err();

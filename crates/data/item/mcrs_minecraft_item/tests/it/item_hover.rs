@@ -1,11 +1,22 @@
 use mcrs_minecraft_item::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item::definition::CORPUS_DIRECTORY;
 use mcrs_minecraft_item::definition::schema::ItemDefinitionFile;
-use mcrs_minecraft_item::{ComponentPatch, ItemHoverMap, Template};
+use mcrs_minecraft_item::{ComponentMap, ComponentPatch, ItemHoverMap, Template};
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_text::{ItemHover, TextMap};
 use mcrs_minecraft_worldgen_fixtures::json_files;
+
+#[derive(serde::Deserialize)]
+struct DefaultComponents {
+    #[serde(rename = "minecraft:item")]
+    item: DefaultItem,
+}
+
+#[derive(serde::Deserialize)]
+struct DefaultItem {
+    components: ComponentMap<Named>,
+}
 
 fn to_hover(template: &Template<Named>) -> ItemHover {
     TextMap::<Template<Named>, ItemHover>::item(&ItemHoverMap, template).unwrap()
@@ -21,14 +32,17 @@ fn every_item_with_its_default_components_survives_the_wire_form() {
     let files = json_files(std::path::Path::new(&root));
     assert!(files.len() > 1000, "{} files", files.len());
     for path in &files {
-        let file: ItemDefinitionFile = serde_json::from_slice(&std::fs::read(path).unwrap())
-            .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+        let bytes = std::fs::read(path).unwrap();
+        let file: ItemDefinitionFile =
+            serde_json::from_slice(&bytes).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+        let defaults: DefaultComponents =
+            serde_json::from_slice(&bytes).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
         let item = file.item.description.identifier;
         if item.as_str() == "minecraft:air" {
             continue;
         }
         let mut patch = ComponentPatch::EMPTY;
-        for value in file.item.components.0 {
+        for value in defaults.item.components.0 {
             patch.set_value(value);
         }
         if !patch

@@ -211,7 +211,7 @@ fn install(
         .filter(|baked| baked.inputs == inputs)
         .map(|baked| baked.table);
     let loaded = match reused {
-        Some(table) => load_item_definitions(assets, &registries, blocks)
+        Some(table) => load_item_definitions(assets, &registries, &table, blocks)
             .map(|definitions| LoadedItems { definitions, table }),
         None => load_items(assets, &registries, blocks),
     };

@@ -4,17 +4,23 @@ use alloc::vec::Vec;
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_item::definition::FORMAT_VERSION;
 use mcrs_minecraft_item::definition::schema::ItemDefinitionFile;
-use mcrs_minecraft_item::patch::ComponentMap;
-use mcrs_minecraft_item::{ItemDefinitions, ItemEntry, ItemTableError, Template};
+use mcrs_minecraft_item::{ItemDefinitions, ItemEntry, ItemTableError};
 use mcrs_minecraft_item_key::item_keys::Item;
-use mcrs_minecraft_registries::{Registries, Resolve, ResolveError, Resolver};
+use mcrs_minecraft_item_stack::SavedError;
+use mcrs_minecraft_item_stack_saved::read_saved_template;
+use mcrs_minecraft_item_table::ItemTable;
+use mcrs_minecraft_registries::{Registries, Resolver};
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
+
+use crate::registry_names::RegistryNames;
 
 pub fn from_files(
     files: impl IntoIterator<Item = (String, Vec<u8>)>,
     registries: &Registries,
+    table: &ItemTable,
     blocks: &BlockDefinitions,
 ) -> Result<ItemDefinitions, ItemCorpusError> {
+    let names = RegistryNames::new(registries, table);
     let items: Vec<ResourceLocationBuf> = registries
         .entries::<Item>()
         .ok_or(ItemCorpusError::NoItemRegistry)?
@@ -64,18 +70,20 @@ pub fn from_files(
                     })
             })
             .transpose()?;
-        let resolve_error = |source| ItemCorpusError::Resolve {
-            path: path.clone(),
-            source,
-        };
+        let crafting_remainder = item
+            .crafting_remainder
+            .map(|remainder| read_saved_template(&remainder, &names))
+            .transpose()
+            .map_err(|source| ItemCorpusError::Resolve {
+                path: path.clone(),
+                source,
+            })?;
         entries.push(ItemEntry {
             identifier: item.description.identifier,
             id: Item::Air.id(),
-            prototype: ComponentMap::resolve(item.components, registries).map_err(resolve_error)?,
             block_placer: placed.map(|block| block.default_state_id),
             container_slots: placed.and_then(|block| block.container_slots),
-            crafting_remainder: Option::<Template>::resolve(item.crafting_remainder, registries)
-                .map_err(resolve_error)?,
+            crafting_remainder,
         });
         paths.push(path);
     }
@@ -100,7 +108,7 @@ pub enum ItemCorpusError {
         source: serde_json::Error,
     },
     #[error("`{path}`: {source}")]
-    Resolve { path: String, source: ResolveError },
+    Resolve { path: String, source: SavedError },
     #[error("`{path}` has format_version `{found}`, expected `{FORMAT_VERSION}`")]
     FormatVersion { path: String, found: String },
     #[error("`{file}` has protocol_id {found} where {expected} was expected")]

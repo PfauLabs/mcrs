@@ -8,7 +8,7 @@ use mcrs_minecraft_item_registries::item_definitions::{ItemCorpusError, from_fil
 use mcrs_minecraft_item_registries::loaded_items::{
     LoadedItems, LoadedItemsError, items_from_files,
 };
-use mcrs_minecraft_item_table::BakeError;
+use mcrs_minecraft_item_table::{BakeError, ItemTable};
 use mcrs_minecraft_registries::Registries;
 
 #[derive(Debug, thiserror::Error)]
@@ -46,9 +46,15 @@ fn read_corpus(asset_server: &AssetServer) -> Result<Vec<(String, Vec<u8>)>, Ite
 pub fn load_item_definitions(
     asset_server: &AssetServer,
     registries: &Registries,
+    table: &ItemTable,
     blocks: &BlockDefinitions,
 ) -> Result<ItemDefinitions, ItemLoadError> {
-    Ok(from_files(read_corpus(asset_server)?, registries, blocks)?)
+    Ok(from_files(
+        read_corpus(asset_server)?,
+        registries,
+        table,
+        blocks,
+    )?)
 }
 
 pub fn load_items(

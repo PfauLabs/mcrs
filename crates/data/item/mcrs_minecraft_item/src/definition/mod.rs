@@ -2,10 +2,10 @@ pub mod schema;
 
 use std::sync::Arc;
 
-use crate::{ComponentMap, Template};
 #[cfg(feature = "bevy")]
 use bevy_ecs::resource::Resource;
 use mcrs_minecraft_item_key::item_keys::Item;
+use mcrs_minecraft_item_stack::ItemTemplate;
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
 use mcrs_minecraft_resource_id::Id;
 use mcrs_voxel::BlockStateId;
@@ -17,10 +17,9 @@ pub const FORMAT_VERSION: &str = "1.21.130";
 pub struct ItemEntry {
     pub identifier: ResourceLocationBuf,
     pub id: Id<Item>,
-    pub prototype: ComponentMap,
     pub block_placer: Option<BlockStateId>,
     pub container_slots: Option<u8>,
-    pub crafting_remainder: Option<Template>,
+    pub crafting_remainder: Option<ItemTemplate>,
 }
 
 #[derive(Debug, Default)]
@@ -128,14 +127,12 @@ impl std::ops::Deref for Items {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ComponentMap;
     use mcrs_minecraft_resource::rl;
 
     fn entry(name: &str) -> ItemEntry {
         ItemEntry {
             identifier: ResourceLocationBuf::minecraft(name).unwrap(),
             id: mcrs_minecraft_item_key::item_keys::Item::Air.id(),
-            prototype: ComponentMap::default(),
             block_placer: None,
             container_slots: None,
             crafting_remainder: None,

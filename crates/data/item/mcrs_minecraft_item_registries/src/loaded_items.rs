@@ -39,7 +39,7 @@ pub fn items_from_files(
     )?;
     check_item_ids(&baked.table, registries)?;
     Ok(LoadedItems {
-        definitions: from_files(files, registries, blocks)?,
+        definitions: from_files(files, registries, &baked.table, blocks)?,
         table: baked.table,
     })
 }
