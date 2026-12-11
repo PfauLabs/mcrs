@@ -1,16 +1,15 @@
 use crate::menu_view::MenuView;
 use crate::pose::Pose;
-use crate::swing::{CapturedSwing, EntityNames};
-use crate::{
-    AnimateObserved, Click, CommandTree, ConnectionState, MenuPacket, Observe, PacketKind,
-    PredictedStack, SoundPlayed, SwingObserved,
-};
 use anyhow::Context;
 use mcrs_minecraft_container_click::Clicked;
-use mcrs_minecraft_core::VERSION;
+use mcrs_minecraft_core::{Direction, VERSION};
 use mcrs_minecraft_network::SwitchMode;
 use mcrs_minecraft_network::join::Configuration;
 use mcrs_minecraft_network::packet_io::PacketIo;
+use mcrs_minecraft_probe_trace::{
+    AnimateObserved, CapturedSwing, Click, CommandTree, ConnectionState, EntityEvent, EntityNames,
+    MenuPacket, Observe, PacketKind, PredictedStack, SoundPlayed, SwingObserved,
+};
 use mcrs_minecraft_protocol::handshake::Intent;
 use mcrs_minecraft_protocol::packets::common::serverbound::{ClientInformation, KeepAlive};
 use mcrs_minecraft_protocol::packets::configuration::clientbound::ClientboundDisconnect as ConfigurationDisconnect;
@@ -32,7 +31,7 @@ use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{
     Bounded, CompressionThreshold, Decode, Encode, Packet, VarInt, WritePacket,
 };
-use mcrs_minecraft_protocol_game::clientbound::{
+use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundAddEntity, ClientboundBlockChangedAck, ClientboundBlockUpdate,
     ClientboundChunkBatchFinished, ClientboundCommandSuggestions, ClientboundCommands,
     ClientboundEntityPositionSync, ClientboundLogin, ClientboundMoveEntityPos,
@@ -40,15 +39,16 @@ use mcrs_minecraft_protocol_game::clientbound::{
     ClientboundRespawn, ClientboundSectionBlocksUpdate, ClientboundSetEntityData,
     ClientboundSetEquipment, ClientboundSystemChatPacket, ClientboundTeleportEntity,
 };
-use mcrs_minecraft_protocol_game::player::PlayerAction;
-use mcrs_minecraft_protocol_game::serverbound::{
+use mcrs_minecraft_protocol_field::player::PlayerAction;
+use mcrs_minecraft_protocol_field::{Hand, LpVec3};
+use mcrs_minecraft_protocol_serverbound::Position;
+use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundAttack, ServerboundChatCommand, ServerboundChunkBatchReceived,
     ServerboundClientInformation as GameClientInformation, ServerboundCommandSuggestion,
     ServerboundContainerClick, ServerboundContainerClose, ServerboundInteract,
     ServerboundPlayerAction, ServerboundPlayerLoaded, ServerboundPunch, ServerboundSetCarriedItem,
     ServerboundSetCreativeModeSlot, ServerboundUseItem, ServerboundUseItemOn,
 };
-use mcrs_minecraft_protocol_game::{Direction, Hand, LpVec3, Position};
 use mcrs_minecraft_text::Text;
 use mcrs_voxel::BlockPos;
 use std::collections::VecDeque;
@@ -321,7 +321,10 @@ pub(crate) async fn session(
         names: EntityNames::with_players(&known_players),
         awaiting_respawn_pos: false,
     };
-    state.names.record_login(&client, joined.player_id);
+    state.names.apply(EntityEvent::Login {
+        client: &client,
+        player_id: joined.player_id,
+    });
     let mut pending_orders: VecDeque<QueuedOrder> = VecDeque::new();
     let signal = loop {
         tokio::select! {
@@ -332,20 +335,7 @@ pub(crate) async fn session(
                     Err(error) => break failure(&client, &error),
                 };
                 match read_game_packet(&mut io, &mut state, id, &body).await {
-                    Ok(Some(
-                        signal @ (Signal::Chat(_)
-                        | Signal::Menu(_)
-                        | Signal::Sound(_)
-                        | Signal::Commands(_)
-                        | Signal::Suggestions { .. }
-                        | Signal::Swing(_)
-                        | Signal::BlockAck(_)
-                        | Signal::Added(_)
-                        | Signal::Removed(_)
-                        | Signal::PositionAccepted(_)
-                        | Signal::Animate(_)
-                        | Signal::Packet(_)),
-                    )) => {
+                    Ok(Some(signal)) if is_relayed(&signal) => {
                         if events.send(Event::now(client.clone(), signal)).is_err() {
                             return;
                         }
@@ -395,6 +385,24 @@ pub(crate) async fn session(
         }
     };
     let _ = events.send(Event::now(client, signal));
+}
+
+fn is_relayed(signal: &Signal) -> bool {
+    matches!(
+        signal,
+        Signal::Chat(_)
+            | Signal::Menu(_)
+            | Signal::Sound(_)
+            | Signal::Commands(_)
+            | Signal::Suggestions { .. }
+            | Signal::Swing(_)
+            | Signal::BlockAck(_)
+            | Signal::Added(_)
+            | Signal::Removed(_)
+            | Signal::PositionAccepted(_)
+            | Signal::Animate(_)
+            | Signal::Packet(_)
+    )
 }
 
 async fn drain_pending(
@@ -707,6 +715,33 @@ async fn send_use_item_on(
     .await
 }
 
+fn apply_motion(state: &mut SessionState<'_>, id: i32, body: &[u8]) -> anyhow::Result<bool> {
+    if id == ClientboundTeleportEntity::ID {
+        let packet: ClientboundTeleportEntity = decode(body)?;
+        state.names.apply(EntityEvent::Teleport { packet: &packet });
+    } else if id == ClientboundEntityPositionSync::ID {
+        let packet: ClientboundEntityPositionSync = decode(body)?;
+        state
+            .names
+            .apply(EntityEvent::PositionSync { packet: &packet });
+    } else if id == ClientboundMoveEntityPos::ID {
+        let packet: ClientboundMoveEntityPos = decode(body)?;
+        state.names.apply(EntityEvent::MoveDelta {
+            entity_id: packet.entity_id.0,
+            delta: &packet.delta,
+        });
+    } else if id == ClientboundMoveEntityPosRot::ID {
+        let packet: ClientboundMoveEntityPosRot = decode(body)?;
+        state.names.apply(EntityEvent::MoveDelta {
+            entity_id: packet.entity_id.0,
+            delta: &packet.delta,
+        });
+    } else {
+        return Ok(false);
+    }
+    Ok(true)
+}
+
 async fn read_game_packet(
     io: &mut PacketIo<TcpStream>,
     state: &mut SessionState<'_>,
@@ -760,35 +795,30 @@ async fn read_game_packet(
         return Ok(Some(Signal::Packet(packet)));
     } else if id == ClientboundAddEntity::ID {
         let packet: ClientboundAddEntity = decode(body)?;
-        state.names.record_add_entity(&packet);
+        state
+            .names
+            .apply(EntityEvent::AddEntity { packet: &packet });
         return Ok(Some(Signal::Added(
             state.names.resolve_subject(packet.id.0),
         )));
     } else if id == ClientboundRemoveEntities::ID {
         let packet: ClientboundRemoveEntities = decode(body)?;
-        return Ok(Some(Signal::Removed(state.names.remove_entities(&packet))));
+        let removed: Vec<String> = packet
+            .entity_ids
+            .iter()
+            .map(|entity_id| state.names.resolve_subject(entity_id.0))
+            .collect();
+        state
+            .names
+            .apply(EntityEvent::RemoveEntities { packet: &packet });
+        return Ok(Some(Signal::Removed(removed)));
     } else if id == ClientboundBlockChangedAck::ID {
         let packet: ClientboundBlockChangedAck = decode(body)?;
         return Ok(Some(Signal::BlockAck(packet.sequence.0)));
-    } else if id == ClientboundTeleportEntity::ID {
-        let packet: ClientboundTeleportEntity = decode(body)?;
-        state.names.record_teleport(&packet);
-    } else if id == ClientboundEntityPositionSync::ID {
-        let packet: ClientboundEntityPositionSync = decode(body)?;
-        state.names.record_position_sync(&packet);
-    } else if id == ClientboundMoveEntityPos::ID {
-        let packet: ClientboundMoveEntityPos = decode(body)?;
-        state
-            .names
-            .record_move_delta(packet.entity_id.0, &packet.delta);
-    } else if id == ClientboundMoveEntityPosRot::ID {
-        let packet: ClientboundMoveEntityPosRot = decode(body)?;
-        state
-            .names
-            .record_move_delta(packet.entity_id.0, &packet.delta);
+    } else if apply_motion(state, id, body)? {
     } else if id == ClientboundRespawn::ID {
         let _: ClientboundRespawn = decode(body)?;
-        state.names.clear_world_entities();
+        state.names.apply(EntityEvent::ClearWorld);
         state.pose.clear_accepted();
         state.awaiting_respawn_pos = state.tracks_pose;
     } else if state.tracks_pose && id == ClientboundPlayerPosition::ID {

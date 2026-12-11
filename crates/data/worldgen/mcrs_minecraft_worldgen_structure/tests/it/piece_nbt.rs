@@ -4,10 +4,10 @@ use std::sync::Arc;
 use glam::IVec3;
 use mcrs_minecraft_block_predicate::provider::Holder;
 use mcrs_minecraft_core::Rotation;
-use mcrs_minecraft_nbt::deserializer::Deserializer as NbtDeserializer;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_nbt::{to_bytes, to_nbt_compound};
+use mcrs_minecraft_nbt_serde::deserializer::Deserializer as NbtDeserializer;
+use mcrs_minecraft_nbt_serde::{to_bytes, to_nbt_compound};
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_resource::rl;
 use mcrs_minecraft_structure_piece::piece::{Junction, SavedPiece, SmallDoor};
@@ -957,7 +957,7 @@ fn every_piece_type() -> Vec<NbtCompound> {
 
 #[test]
 fn every_piece_type_loads_and_writes_the_same_compound() {
-    use mcrs_minecraft_nbt::tag_deserializer::from_tag;
+    use mcrs_minecraft_nbt_serde::tag_deserializer::from_tag;
     let pieces = every_piece_type();
     assert_eq!(
         pieces.len(),

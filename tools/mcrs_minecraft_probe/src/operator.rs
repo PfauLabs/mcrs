@@ -21,5 +21,5 @@ impl Operator {
 }
 
 pub(crate) fn offline_profile_id(name: &str) -> String {
-    mcrs_minecraft_probe::offline_player_uuid(name).to_string()
+    mcrs_minecraft_probe_trace::offline_player_uuid(name).to_string()
 }

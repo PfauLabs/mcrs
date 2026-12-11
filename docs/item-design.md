@@ -41,10 +41,15 @@ The layer numbers are those of `AGENTS.md`.
 
 | Crate | Layer | Bevy | Owns | Depends on |
 |-|-|-|-|-|
-| `mcrs_minecraft_item_stack` | 3, data | feature `bevy`: derives only | `ItemStack`, `PatchEntry`, `Kind`, `Count`, one type for each component type, the component type enum `DataComponentType`, the wire frames (section 8.1), the codecs of the spec section 6 | wire, NBT, SNBT, text, profile, entity attribute, resource, voxel, banner pattern, sound, trim, all without their `registry` feature; static registry without `std` |
-| `mcrs_minecraft_item_table` | 3, data | feature `bevy`: one resource derive | `ItemTable`, `Prototype`; the bake from the data pack | `mcrs_minecraft_item_stack`, registries |
+| `mcrs_minecraft_item_stack` | 3, data | feature `bevy`: derives only | `ItemStack`, `ItemTemplate`, `Patch`, `PatchEntry`, `Kind`, `Count`, `Prototype`, `Prototypes`, `SavedError`, the typed views `Damage`, `MaxDamage`, `MaxStackSize` and `Unbreakable` | item component key, item shape, resource |
+| `mcrs_minecraft_item_stack_saved` | 3, data | none | the saved codec of a stack and of a component value, `SlotStack`, the NBT depth check | `mcrs_minecraft_item_stack`, item shape, NBT |
+| `mcrs_minecraft_item_stack_wire` | 3, data | none | the wire frames (section 8.1) and their codecs, `WireError` | `mcrs_minecraft_item_stack`, `mcrs_minecraft_item_stack_saved`, item shape, wire |
+| `mcrs_minecraft_item_stack_hash` | 3, data | none | `hash_stack`, `matches_hashed`, `HashScratch`, `HashError` | `mcrs_minecraft_item_stack`, `mcrs_minecraft_item_stack_wire`, item shape, NBT |
+| `mcrs_minecraft_item_table` | 3, data | feature `bevy`: one resource derive | `ItemTable`, `StackWithTable`, `StackView`; the bake from the data pack | `mcrs_minecraft_item_stack`, `mcrs_minecraft_item_stack_saved`, registries |
 | `mcrs_minecraft_inventory_transaction` | 3, rules | none | the planner of an atomic request | nothing (`core` and `alloc`) |
-| `mcrs_minecraft_engine_item` | 4, engine | required | the entity form, hooks, commands, read tools, the request command, `Equipped` | the three crates above, `bevy_ecs`, `bevy_app`, `bevy_math` |
+| `mcrs_minecraft_engine_item` | 4, engine | required | the entity form, hooks, commands, read tools, `Equipped` | the three crates above, `bevy_ecs`, `bevy_app`, `bevy_math` |
+| `mcrs_minecraft_engine_slot_gate` | 4, engine | required | `SlotPolicy`, `SlotAccess`, the slot gates and `SlotGateAppExt` | `mcrs_minecraft_engine_item`, `mcrs_minecraft_inventory_transaction`, `bevy_ecs`, `bevy_app` |
+| `mcrs_minecraft_engine_item_commit` | 4, engine | required | the request command `.request(..)` of `RequestCommandsExt`, the commit of a request, `RequestResult`, `RequestDrop` | `mcrs_minecraft_engine_item`, `mcrs_minecraft_engine_item_request`, `mcrs_minecraft_engine_slot_gate`, `mcrs_minecraft_inventory_transaction`, `bevy_ecs`, `bevy_app` |
 | `mcrs_minecraft_recipe` | 3, data | none | `Ingredient`; the keys of the recipe serializers, the recipe book categories, the recipe displays and the slot displays | `mcrs_minecraft_item_stack`, registries, wire |
 | `mcrs_minecraft_inventory_menu` | 3, data | none | the slot layout of each menu | `mcrs_minecraft_inventory_player`, `mcrs_minecraft_item_stack`, `mcrs_minecraft_menu_key` |
 | `mcrs_minecraft_menu_key` | 3, data | none | `MenuType` and the keys of the menu registry | registries, resource |
@@ -138,13 +143,17 @@ fn send_slots(mut stacks: Stacks, changed: Query<(Entity, &InSlot), Changed<Coun
 }
 ```
 
-Atomic request with its result. The `source` comes from `app.allocate_request_source()` in the plugin build. A system that handles many holders reads
+Atomic request with its result. `.request(..)` comes from `RequestCommandsExt` of `mcrs_minecraft_engine_item_commit`. The `source` comes from `app.allocate_request_source()` in the plugin build. A system that handles many holders reads
 `MessageReader<RequestResult>` as an alternative to the observer:
 
 ```rust
 let (from, to) = (SlotRef { holder: player, index: 0 }, SlotRef { holder: player, index: 9 });
 let id = RequestId { source, serial: 7 };
-commands.entity(player).request(Request::new(id).split(from, to, 16).swap(to, from));
+commands.entity(player).request(
+    Request::new(id)
+        .with(Op::Split { from, to, count: 16 })
+        .with(Op::Swap { left: to, right: from }),
+);
 
 fn on_result(result: On<RequestResult>) {          // app.add_observer(on_result)
     if let Err(rejected) = result.outcome {
@@ -153,52 +162,33 @@ fn on_result(result: On<RequestResult>) {          // app.add_observer(on_result
 }
 ```
 
-Custom component, and the value form without Bevy:
+The value form without Bevy:
 
 ```rust
-#[derive(Component, Clone, PartialEq, Hash)]
-struct Soulbound(u64);
+app.insert_resource(table).add_plugins(ItemPlugin::default());
 
-impl CustomComponent for Soulbound {
-    const KEY: &'static str = "example:soulbound";
-    fn encode(&self, bytes: &mut Vec<u8>) { bytes.extend(self.0.to_le_bytes()); }
-    fn decode(bytes: &[u8]) -> Option<Self> { Some(Self(u64::from_le_bytes(bytes.try_into().ok()?))) }
-}
-
-app.insert_resource(table).add_plugins(ItemPlugin::default()).register_item_component::<Soulbound>()?;
-
-let stack = ItemStack::new(kind, count).set(CustomName("Sting".into())).unset::<Lore>();
+let stack = ItemStack::new(kind, count).set_typed(Damage(1), &names, &table)?;
 let frame = WireStack::write(Some(&stack), &names)?;  // section 8.1
 ```
 
 # 6. Storage-class contract and the write rule
 
-A stack entity stores each effective component (STK-PAT-002) as an ECS component, with two
-exceptions:
-
-1. A component whose value is the neutral value of its type is not stored.
-2. A component that a patch removed is not stored. If its type has a neutral value, the removal
-   is one bit in the component `Removed`.
-
-Only a stack that has such a removal has `Removed`. That case is rare.
-
-Types that can be absent because of exception 1, in the first batch: `Rarity`, `RepairCost`,
-`TooltipDisplay`, `Lore`, `Enchantments`, `AttributeModifiers`. Each of these types implements
-`Neutral`. The list for all 122 types (STK-TYP-001) comes from the game data and is an open point.
-The list is part of the public contract: a type does not move in or out of it without a notice to
-users.
+A stack entity holds `Kind`, `Count` and one component, `Patch`. The patch is in normal form
+(STK-PAT-005): it is sorted by key, it has no entry equal to the prototype, and it has a removal
+only where the prototype holds the component. No per-type ECS component exists for an item
+component.
 
 Consequences that the user must know:
 
-- `Query<&T>` and `Changed<T>` do not match a stack that has the neutral value of `T`.
-- `Effective<T>`, `Stacks::get` and `effective` give the neutral value for such a stack.
-- A stored value that is equal to the neutral value is legal. The merge check and the row hash
-  treat it the same as an absent value.
+- A reader gets a typed value through `Stacks::view`, which gives a `StackWithTable`. The value is
+  the patch entry, else the prototype value. A component that both lack is absent.
+- `Changed<Patch>` is the only change signal of a stack component. It does not tell which type
+  changed.
+- The merge check and the value form compare the patch as a slice. They need no row hash.
 
-**The write rule.** Write in place (`Query<&mut T>`) when the stack stores `T`. Use the command
-`set` when the stack possibly does not store `T`. The two writes give the same result for the merge
-check, the row hash and the value form. `set` on a stack that does not store `T` moves the entity
-to a different archetype; this is the rare case.
+**The write rule.** Write through the commands `set`, `unset` and `reset`. Each command keeps the
+patch in normal form and marks `Patch` as changed only when the patch changes. No system writes a
+component in place.
 
 Borrowed data. A heavy component holds `Cow<'static, _>`. A value that comes from the prototype
 borrows from the prototype table. A value that a system writes is owned. The bake leaks the table,
@@ -264,7 +254,7 @@ A holder gets new slots through an insert of `Slots`, never through an assignmen
 | a count of zero | `Count::new` gives `None` |
 | a request with too many operations | `Reason::TooManyOps`; nothing applies |
 | a command on a despawned entity | the command does nothing |
-| bytes that do not decode | the codec gives `Err`; `CustomComponent::decode` gives `None` |
+| bytes that do not decode | the codec gives `Err` |
 | a registration that cannot work | `RegisterError` |
 
 An error is data. The edge renders it to text.
@@ -274,9 +264,9 @@ reads use `unsafe`. Each block states its condition.
 
 # 8. Removal of the first model
 
-`mcrs_minecraft_item` still holds a first item stack model. It has the types `ItemStackValue`,
-`ItemStackWithSlot`, `ProtoStack`, `ComponentPatch` and the component types. Issue #1114 removes it
-in these steps. Each step is one pull request and ends with the old path deleted.
+`mcrs_minecraft_item` held a first item stack model: a stack value, a stack with a slot, a
+prototype stack, a component patch and the component types. Issue #1114 removes it in these
+steps. Each step is one pull request and ends with the old path deleted.
 
 1. Delete the old two-field `ItemStack` and its three users. Make `Count` hold 1 to 99.
 2. Done, except the instrument. Make `mcrs_minecraft_item_stack` depend on the registry value
@@ -299,14 +289,14 @@ in these steps. Each step is one pull request and ends with the old path deleted
    - **3g.** Remove the component type table from `NameLookup`.
 4. Move `mcrs_minecraft_block_entity`, `mcrs_minecraft_vanilla_inventory` and the loot tables off
    `ItemStackValue`, `ItemStackWithSlot` and `ComponentPatch`.
-5. Delete the component types, the patch and the stack of `mcrs_minecraft_item`.
+5. Done. Delete the component types, the patch and the stack of `mcrs_minecraft_item`.
 6. Correct this note and the two inventory notes. Replace the private `ItemStack` of world
    generation.
 
 ## 8.1 How a packet carries a stack
 
 A packet carries a wire frame, not a second typed model of a stack. `ItemStack` stays the one
-model, and the frame is its stage on the Java wire. `mcrs_minecraft_item_stack` has these frames:
+model, and the frame is its stage on the Java wire. `mcrs_minecraft_item_stack_wire` has these frames:
 
 - `WireStack`: the bytes of one wire stack (STK-NET-001), with checked bounds. Its `Encode` and
   `Decode` need no context. It holds no component values.

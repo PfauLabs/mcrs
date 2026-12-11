@@ -1,0 +1,26 @@
+[package]
+name = "mcrs_minecraft_engine_dimension"
+description = "The facts of one dimension that a system reads: the dimension components, the list of dimensions, the world seed and save, the game rules, the entity ids and births, and the labels and queues of the dimension sub-app"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+bevy_app.workspace = true
+bevy_derive.workspace = true
+bevy_ecs.workspace = true
+mcrs_minecraft_dimension_key.workspace = true
+mcrs_minecraft_engine_tick.workspace = true
+mcrs_minecraft_entity_key.workspace = true
+mcrs_minecraft_game_rule.workspace = true
+mcrs_minecraft_game_rule_key.workspace = true
+mcrs_minecraft_resource = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_resource_id.workspace = true
+mcrs_voxel.workspace = true
+tracing.workspace = true
+

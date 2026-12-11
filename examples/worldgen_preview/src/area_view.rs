@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use mcrs_minecraft_block::material::map::MapColor;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_resource::ResourceLocationBuf;
-use mcrs_minecraft_worldgen_generator::staging::FilledSnapshot;
+use mcrs_minecraft_worldgen_staging::FilledSnapshot;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, LocalPos};
 
 use crate::arguments::Slice;

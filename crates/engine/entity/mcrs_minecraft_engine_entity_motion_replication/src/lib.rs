@@ -14,7 +14,7 @@ mod subject;
 pub use appearance::Appearance;
 pub use entity_motion_replication_plugin::EntityMotionReplicationPlugin;
 pub use entity_motion_replication_plugin::MotionPublish;
-pub use mcrs_minecraft_engine_entity_motion::MotionId;
+pub use mcrs_minecraft_engine_entity_motion_state::MotionId;
 pub use network_ids::NetworkIds;
 pub use published_tile::PublishedTile;
 pub use spawn_order::SpawnOrder;

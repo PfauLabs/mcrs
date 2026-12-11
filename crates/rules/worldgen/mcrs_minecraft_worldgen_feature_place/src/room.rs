@@ -5,9 +5,9 @@ use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_worldgen_feature::placer::{StateMask, WorldGenVolume};
+use mcrs_minecraft_worldgen_template_place::reorient;
 use mcrs_voxel::BlockPos;
 
-use crate::holds;
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
 
 #[derive(Clone, Debug)]
@@ -75,8 +75,8 @@ pub fn place_monster_room<W: WorldGenVolume>(
                 let state = volume.get(pos);
                 if dx == min_x || dy == -1 || dz == min_z || dx == max_x || dy == 4 || dz == max_z {
                     place_room_wall(config, volume, rng, pos, state, dy, min_y);
-                } else if !holds(&config.chest_states, state)
-                    && !holds(&config.spawner_states, state)
+                } else if !config.chest_states.contains(state.0 as usize)
+                    && !config.spawner_states.contains(state.0 as usize)
                 {
                     volume.set_unless(&config.cannot_replace, pos, volume.world().cave_air);
                 }
@@ -125,49 +125,6 @@ pub fn place_monster_room<W: WorldGenVolume>(
     true
 }
 
-pub fn reorient<W: WorldGenVolume>(
-    chest_facing: &[VoxelId; 4],
-    chest_states: &StateMask,
-    volume: &W,
-    pos: BlockPos,
-) -> VoxelId {
-    let [north, ..] = *chest_facing;
-    let chest = |facing: usize| chest_facing.get(facing).copied().unwrap_or(north);
-    let mut only_solid = None;
-    for (index, side) in Direction::HORIZONTAL.iter().enumerate() {
-        let state = volume.get(pos + side.normal());
-        if holds(chest_states, state) {
-            return north;
-        }
-        if holds(&volume.world().solid_render, state) {
-            if only_solid.is_some() {
-                only_solid = None;
-                break;
-            }
-            only_solid = Some(index);
-        }
-    }
-    if let Some(index) = only_solid {
-        return chest((index + 2) % 4);
-    }
-    let solid_render = |facing: usize| {
-        Direction::HORIZONTAL
-            .get(facing)
-            .is_some_and(|side| volume.holds(&volume.world().solid_render, pos + side.normal()))
-    };
-    let mut facing = 0;
-    if solid_render(facing) {
-        facing = (facing + 2) % 4;
-    }
-    if solid_render(facing) {
-        facing = (facing + 1) % 4;
-    }
-    if solid_render(facing) {
-        facing = (facing + 2) % 4;
-    }
-    chest(facing)
-}
-
 fn shuffled_range(rng: &mut WorldgenRandom, min: i32, max: i32) -> Vec<i32> {
     let mut values: Vec<i32> = (min..=max).collect();
     mcrs_minecraft_random::shuffle(&mut values, rng);
@@ -190,8 +147,8 @@ pub fn place_bonus_chest<W: WorldGenVolume>(
             let y = volume.height(HeightmapName::MotionBlockingNoLeaves, x, z);
             let pos = BlockPos::new(x, y, z);
             let state = volume.get(pos);
-            if !holds(&volume.world().air_states, state)
-                && !holds(&volume.world().empty_collision, state)
+            if !volume.world().air_states.contains(state.0 as usize)
+                && !volume.world().empty_collision.contains(state.0 as usize)
             {
                 continue;
             }
@@ -224,7 +181,9 @@ fn place_room_wall<W: WorldGenVolume>(
 ) {
     if pos.y >= min_y && !volume.holds(&volume.world().solid, pos + IVec3::NEG_Y) {
         volume.set(pos, volume.world().cave_air);
-    } else if holds(&volume.world().solid, state) && !holds(&config.chest_states, state) {
+    } else if volume.world().solid.contains(state.0 as usize)
+        && !config.chest_states.contains(state.0 as usize)
+    {
         let state = if dy == -1 && rng.next_i32_bound(4) != 0 {
             config.mossy_cobblestone
         } else {
@@ -241,7 +200,7 @@ mod tests {
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
 
     use super::*;
-    use crate::tree::provider::fake::{AIR, FakeVolume};
+    use mcrs_minecraft_worldgen_fixtures::{AIR, FakeVolume};
 
     const STONE: VoxelId = VoxelId(1);
     const COBBLE: VoxelId = VoxelId(2);

@@ -7,29 +7,29 @@ use bevy_math::DVec3;
 use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_container_click::{Click, ClickKind, Clicked};
 use mcrs_minecraft_damage::Vitals;
-use mcrs_minecraft_engine_entity_motion::MotionId;
-use mcrs_minecraft_engine_host::ToDim;
+use mcrs_minecraft_engine_bus::PacketPayload;
+use mcrs_minecraft_engine_channel::ToDim;
+use mcrs_minecraft_engine_dimension::GameRules;
+use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_inventory_menu::{MenuButtons, MenuCommandsExt, MenuParts, Menus};
-use mcrs_minecraft_engine_item::{Dropped, Slots};
+use mcrs_minecraft_engine_item::Dropped;
 use mcrs_minecraft_engine_registries::install_item_table;
-use mcrs_minecraft_engine_shared::{
-    InboundPlayerDespawn, PacketPayload, PersistedRegistry, PersistedSnapshot,
-};
-use mcrs_minecraft_engine_world::game_rules::GameRules;
-use mcrs_minecraft_game_registries::test_corpus::test_item_table;
+use mcrs_minecraft_engine_shared::{InboundPlayerDespawn, PersistedRegistry, PersistedSnapshot};
+use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_inventory_menu::MenuLayout;
-use mcrs_minecraft_item_component::{Count, Kind};
 use mcrs_minecraft_item_key::item_keys::Item;
+use mcrs_minecraft_item_stack::{Count, Kind};
 use mcrs_minecraft_menu_key::menu_keys::MenuType;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Bounded, VarInt};
-use mcrs_minecraft_protocol_game::serverbound::{
+use mcrs_minecraft_protocol_serverbound::serverbound::{
     ClientCommandAction, ServerboundChatCommand, ServerboundClientCommand,
     ServerboundContainerClick,
 };
+use mcrs_minecraft_registry_fixtures::test_item_table;
 use mcrs_minecraft_save::PlayerDat;
 use mcrs_minecraft_server::{
     VanillaDeathDropsPlugin, VanillaEntityAttributesPlugin, VanillaEntityPhysicsPlugin,

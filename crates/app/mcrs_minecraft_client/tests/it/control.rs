@@ -5,24 +5,24 @@ use std::time::Duration;
 
 use bevy::math::DVec3;
 use bevy::prelude::*;
-use mcrs_minecraft_client::test_support;
+use mcrs_minecraft_client_column_cache::ColumnStore;
 use mcrs_minecraft_client_control::Control;
 use mcrs_minecraft_client_control::ControlPlugin;
 use mcrs_minecraft_client_control::Reply;
 use mcrs_minecraft_client_control::Target;
 use mcrs_minecraft_client_entity::EntityDamaged;
-use mcrs_minecraft_client_world::block_breaking::BlockBreakingPlugin;
-use mcrs_minecraft_client_world::column_store::ColumnStore;
-use mcrs_minecraft_client_world::local_motion::LocalMotion;
-use mcrs_minecraft_client_world::local_player_plugin::LocalPlayerPlugin;
-use mcrs_minecraft_client_world::player::Player;
-use mcrs_minecraft_engine_world::world::storage::column::ColumnPos;
+use mcrs_minecraft_client_local_player::block_breaking::BlockBreakingPlugin;
+use mcrs_minecraft_client_local_player::local_player_plugin::LocalPlayerPlugin;
+use mcrs_minecraft_client_local_server::test_support;
+use mcrs_minecraft_client_player::LocalMotion;
+use mcrs_minecraft_client_session::Player;
+use mcrs_minecraft_client_world::client_world_plugin::ClientWorldPlugin;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_entity_visual::ClientEntity;
-use mcrs_minecraft_entity_visual::SyncedData;
+use mcrs_minecraft_entity_visual::{ClientEntity, SyncedData};
 use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::WritePacket;
-use mcrs_minecraft_protocol_game::serverbound::ServerboundChatCommand;
+use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
+use mcrs_voxel::ColumnPos;
 
 use crate::local_world::LocalWorld;
 
@@ -128,33 +128,36 @@ fn aim(control: &mut Controller, app: &mut App, network_id: i32) -> bool {
     false
 }
 
-#[test]
-fn a_look_and_an_attack_through_the_control_socket_hit_the_pig_on_the_server() {
-    let address = std::env::temp_dir().join(format!("mcrs-control-{}.sock", std::process::id()));
-    let address = address.display().to_string();
-    let plugin_address = address.clone();
-    let mut world = LocalWorld::join(
+fn send_command(app: &mut App, command: &str) -> Option<()> {
+    let mut connection = test_support::connection(app.world_mut())?;
+    connection.write_packet(&ServerboundChatCommand {
+        command: Bounded(command),
+    });
+    Some(())
+}
+
+fn join_with_control(address: &str) -> LocalWorld {
+    let plugin_address = address.to_owned();
+    LocalWorld::join(
         "control-attack",
         |_| {},
         move |app| {
-            app.add_plugins((LocalPlayerPlugin, BlockBreakingPlugin, ControlPlugin))
-                .insert_resource(Control::bind(&plugin_address).unwrap())
-                .init_resource::<Damaged>()
-                .add_systems(Update, record_damage);
+            app.add_plugins((
+                LocalPlayerPlugin,
+                ClientWorldPlugin,
+                BlockBreakingPlugin,
+                ControlPlugin,
+            ))
+            .insert_resource(Control::bind(&plugin_address).unwrap())
+            .init_resource::<Damaged>()
+            .add_systems(Update, record_damage);
         },
-    );
-    let mut closing = Controller::connect(&address);
-    closing.stream.write_all(b"ready\n").unwrap();
-    closing.stream.shutdown(std::net::Shutdown::Write).unwrap();
-    assert!(
-        matches!(closing.reply(&mut world.app, "ready"), Reply::Ready(_)),
-        "a request and the end of the stream in one read get their reply"
-    );
-    let mut control = Controller::connect(&address);
-    test_support::connection(world.app.world_mut()).write_packet(&ServerboundChatCommand {
-        command: Bounded("tp @s 0 0 0"),
-    });
-    test_support::update_until(&mut world.app, |app| {
+    )
+}
+
+fn build_pig_arena(app: &mut App) -> (Entity, i32) {
+    send_command(app, "tp @s 0 0 0").unwrap();
+    test_support::update_until(app, |app| {
         app.world()
             .resource::<ColumnStore>()
             .holds(ColumnPos::from(DVec3::ZERO))
@@ -164,17 +167,31 @@ fn a_look_and_an_attack_through_the_control_socket_hit_the_pig_on_the_server() {
         "fill -1 -1 -1 1 1 3 minecraft:air",
         "summon minecraft:pig 0.5 -1 2.5 {NoAI:1b}",
     ] {
-        test_support::connection(world.app.world_mut()).write_packet(&ServerboundChatCommand {
-            command: Bounded(command),
-        });
+        send_command(app, command).unwrap();
     }
     let mut target = None;
-    test_support::update_until(&mut world.app, |app| {
+    test_support::update_until(app, |app| {
         target = pig(app.world_mut());
         target.is_some()
     });
-    test_support::round_trip(&mut world.app);
-    let (pig, network_id) = target.unwrap();
+    test_support::round_trip(app).unwrap();
+    target.unwrap()
+}
+
+#[test]
+fn a_look_and_an_attack_through_the_control_socket_hit_the_pig_on_the_server() {
+    let address = std::env::temp_dir().join(format!("mcrs-control-{}.sock", std::process::id()));
+    let address = address.display().to_string();
+    let mut world = join_with_control(&address);
+    let mut closing = Controller::connect(&address);
+    closing.stream.write_all(b"ready\n").unwrap();
+    closing.stream.shutdown(std::net::Shutdown::Write).unwrap();
+    assert!(
+        matches!(closing.reply(&mut world.app, "ready"), Reply::Ready(_)),
+        "a request and the end of the stream in one read get their reply"
+    );
+    let mut control = Controller::connect(&address);
+    let (pig, network_id) = build_pig_arena(&mut world.app);
     let Reply::Entities(nearby) = control.ask(&mut world.app, "entities 8") else {
         panic!("entities answers with the list");
     };

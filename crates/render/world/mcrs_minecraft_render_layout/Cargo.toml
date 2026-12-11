@@ -1,0 +1,28 @@
+[package]
+name = "mcrs_minecraft_render_layout"
+description = "The generated GPU records of the world passes and the shader library that the world shaders import"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mcrs_minecraft_mesh_format.workspace = true
+bevy = { version = "0.20.1", default-features = false, features = [
+    "std",
+    "bevy_asset",
+    "bevy_shader",
+] }
+bytemuck = { version = "1", features = ["derive"] }
+wgpu = { version = "30", default-features = false }
+
+[dev-dependencies]
+bevy = { version = "0.20.1", default-features = false, features = ["bevy_render"] }
+mcrs_minecraft_render_format.workspace = true
+mcrs_minecraft_render_fixtures.workspace = true
+naga = { workspace = true, features = ["wgsl-in"] }
+wesl.workspace = true

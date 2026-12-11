@@ -1,7 +1,7 @@
 use crate::enchantment_data::{EnchantmentCost, EnchantmentData};
 use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
 use mcrs_minecraft_item::Text;
-use mcrs_minecraft_item::component::EquipmentSlotGroup;
+use mcrs_minecraft_item_equipment::SlotGroup;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_registries::{Refs, Resolved, registry_value};
 use serde::{Deserialize, Serialize};
@@ -16,7 +16,7 @@ pub struct EnchantmentFile<M: Refs = Resolved> {
     pub min_cost: EnchantmentCost,
     pub max_cost: EnchantmentCost,
     pub anvil_cost: u32,
-    pub slots: Vec<EquipmentSlotGroup>,
+    pub slots: Vec<SlotGroup>,
     pub supported_items: M::Set<Item>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub primary_items: Option<M::Set<Item>>,

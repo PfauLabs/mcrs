@@ -17,33 +17,18 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use mcrs_minecraft_client_jar::{RELEASE, get, official_dir};
-
-use crate::crate_dirs::CrateDirs;
+use mcrs_minecraft_reports::{Datapack, Names, registries};
 
 mod block_entity_assets;
 mod blocks;
-mod catalog;
-mod constant_name;
 mod corpus;
-mod crate_dirs;
 mod creative_tabs;
 mod definitions;
 mod fixtures;
-mod game_rules;
 mod gradle;
-#[cfg(test)]
-mod key_fixture;
-mod key_module;
-mod key_writer;
-mod keys;
 mod names;
-mod owner;
-mod owners;
-mod potions;
-mod registries;
+mod registry_diff;
 mod release;
-mod rustfmt;
-mod target;
 #[cfg(test)]
 mod testing;
 
@@ -52,7 +37,6 @@ usage: mcrs_minecraft_update <version id> [--allow-dirty] [--diff-out <directory
        mcrs_minecraft_update recapture <fixture name | --all>
        mcrs_minecraft_update names
        mcrs_minecraft_update creative-tabs
-       mcrs_minecraft_update keys
        mcrs_minecraft_update block-entities [--check]
 
 Writes assets/minecraft/version.json from the client jar of the version, writes the client jar
@@ -63,8 +47,9 @@ and assets/mcrs/registry_definition. The
 blocks report is checked and not stored. The protocol_id diff against the previous registries report is
 printed and, with --diff-out, written to protocol_id.txt in that directory; the field diff
 of the definitions is printed and written to definitions.txt there. The names report is
-written after the reports, and its diff is printed and written to names.txt there. The sources
-of the registry keys are written after the names report. Each diff
+written after the reports, and its diff is printed and written to names.txt there. After the
+names report the update runs cargo run --locked -p mcrs_minecraft_keys_generator, which writes
+the sources of the registry keys, and stops if that command fails. Each diff
 is computed before the files it describes are replaced. Two runs against one working tree at
 the same time are not supported.
 
@@ -76,19 +61,14 @@ a failure and exits non-zero if any fixture failed. It never updates the corpus.
 names writes assets/mcrs/reports/names.json from the client jar the descriptor names: the
 entry names of every registry of datapack.json that has elements and the tag names of every
 registry, in sorted order. It prints the entries and tags added and removed against the stored
-file, then writes the registry key sources from the stored reports. It touches nothing else.
+file, then runs the key generator. It touches nothing else.
 
 creative-tabs runs the oracle task dumpCreativeTabs, checks its output with the creative report
 reader and writes assets/mcrs/reports/creative_tabs.json. The update writes it after the names
 report.
 
 block-entities writes the geometry files and the data files of the static block entities under
-assets/mcrs from the oracle artefacts and the shape table; --check fails when they differ.
-keys writes the registry key sources from the stored reports alone: the src/*_keys.rs modules
-of every crate that owns a registry type, crates/data/registry/mcrs_minecraft_keys for the registries no crate
-owns, and crates/data/registry/mcrs_minecraft_registry_catalog. A source file there the generator no longer
-produces is deleted. An owning crate declares each of its key modules in its own lib.rs; the
-generator stops and names a declaration that is missing.";
+assets/mcrs from the oracle artefacts and the shape table; --check fails when they differ.";
 
 const VERSION_FILE: &str = "assets/minecraft/version.json";
 const DESCRIPTOR: &str = "crates/data/registry/mcrs_minecraft_client_jar/src/release.json";
@@ -116,7 +96,6 @@ enum Invocation {
     Recapture(Recapture),
     Names,
     CreativeTabs,
-    Keys,
     BlockEntities { check: bool },
     Update(Options),
 }
@@ -127,7 +106,6 @@ fn main() {
         Invocation::Recapture(args) => recapture(&args),
         Invocation::Names => names_report(),
         Invocation::CreativeTabs => write_creative_tabs(&workspace_root()),
-        Invocation::Keys => write_keys(&workspace_root(), None),
         Invocation::BlockEntities { check: false } => block_entity_assets::write(&workspace_root()),
         Invocation::BlockEntities { check: true } => block_entity_assets::check(&workspace_root()),
         Invocation::Update(options) => run(&options),
@@ -143,7 +121,6 @@ fn command(args: Vec<String>) -> Option<Invocation> {
         Some("recapture") => recapture_target(&args[1..]).map(Invocation::Recapture),
         Some("names") => (args.len() == 1).then_some(Invocation::Names),
         Some("creative-tabs") => (args.len() == 1).then_some(Invocation::CreativeTabs),
-        Some("keys") => (args.len() == 1).then_some(Invocation::Keys),
         Some("block-entities") => match &args[1..] {
             [] => Some(Invocation::BlockEntities { check: false }),
             [flag] if flag == "--check" => Some(Invocation::BlockEntities { check: true }),
@@ -302,8 +279,8 @@ fn write_creative_tabs(root: &Path) -> Result<(), String> {
 
 fn write_names(root: &Path, jar: &[u8], diff_out: Option<&Path>) -> Result<(), String> {
     let stored = root.join(REPORTS);
-    let new = names::from_jar(jar, &datapack_report(&stored)?)?;
-    let old = names::read(&stored.join(NAMES_FILE))?;
+    let new = names::from_jar(jar, &Datapack::read(&stored)?)?;
+    let old = Names::read(&stored.join(NAMES_FILE))?;
     let rows = names::diff(&old, &new);
     let text: String = rows.iter().map(|row| format!("{row}\n")).collect();
 
@@ -312,7 +289,22 @@ fn write_names(root: &Path, jar: &[u8], diff_out: Option<&Path>) -> Result<(), S
     write_diff(diff_out, "names.txt", &text)?;
     write(&stored.join(NAMES_FILE), &release::pretty(&new)?)?;
 
-    write_keys(root, Some(&new))
+    generate_keys(root)
+}
+
+fn generate_keys(root: &Path) -> Result<(), String> {
+    let status = Command::new("cargo")
+        .args(["run", "--locked", "-p", "mcrs_minecraft_keys_generator"])
+        .current_dir(root)
+        .status()
+        .map_err(|error| format!("cargo run -p mcrs_minecraft_keys_generator: {error}"))?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err(format!(
+            "cargo run -p mcrs_minecraft_keys_generator failed: {status}"
+        ))
+    }
 }
 
 fn launcher_dir() -> Result<PathBuf, String> {
@@ -321,105 +313,6 @@ fn launcher_dir() -> Result<PathBuf, String> {
 
 fn workspace_root() -> PathBuf {
     PathBuf::from(env!("MCRS_WORKSPACE_ROOT"))
-}
-
-fn datapack_report(stored: &Path) -> Result<names::Datapack, String> {
-    let path = stored.join("datapack.json");
-    let text = fs::read_to_string(&path).map_err(|error| corpus::io(&path, error))?;
-    names::Datapack::parse(&text).map_err(|error| format!("{}: {error}", path.display()))
-}
-
-fn keys_files(
-    root: &Path,
-    names: Option<&names::Names>,
-    dirs: &CrateDirs,
-) -> Result<keys::Files, String> {
-    let stored = root.join(REPORTS);
-    let read;
-    let names = if let Some(names) = names {
-        names
-    } else {
-        read = names::read(&stored.join(NAMES_FILE))?;
-        &read
-    };
-    let registries = registries::read(&stored.join("registries.json"))?;
-    let crates = owner::Crates {
-        above_catalog: catalog::above_catalog(root, owners::OWNERS, dirs)?,
-        own_lists: owners::OWN_LISTS
-            .iter()
-            .map(|krate| (*krate).to_owned())
-            .collect(),
-        key_crates: owners::KEY_CRATES
-            .iter()
-            .map(|krate| (*krate).to_owned())
-            .collect(),
-    };
-    let mut files = keys::generate(
-        &registries,
-        &datapack_report(&stored)?,
-        names,
-        owners::OWNERS,
-        &crates,
-        dirs,
-    )?;
-    let appended = [
-        AppendedImpl {
-            registry: potions::POTION,
-            definitions: potions::POTION_DEFINITIONS,
-            enum_file: potions::POTION_ENUM_FILE,
-            implementation: potions::potion_effects_impl,
-        },
-        AppendedImpl {
-            registry: potions::MOB_EFFECT,
-            definitions: potions::EFFECT_DEFINITIONS,
-            enum_file: potions::EFFECT_ENUM_FILE,
-            implementation: potions::effect_colors_impl,
-        },
-    ];
-    for appended in appended {
-        let json = definitions_json(root, &registries, appended.registry, appended.definitions)?;
-        let source = files
-            .get_mut(appended.enum_file)
-            .ok_or_else(|| format!("{}: not generated", appended.enum_file))?;
-        source.push_str(&(appended.implementation)(&json)?);
-        *source = rustfmt::rustfmt(appended.enum_file, source)?;
-    }
-    let json = definitions_json(
-        root,
-        &registries,
-        game_rules::REGISTRY,
-        game_rules::DEFINITIONS,
-    )?;
-    let definition_file = rustfmt::rustfmt(
-        game_rules::DEFINITION_FILE,
-        &game_rules::definition_impl(&json)?,
-    )?;
-    files.insert(game_rules::DEFINITION_FILE.to_owned(), definition_file);
-    Ok(files)
-}
-
-fn definitions_json(
-    root: &Path,
-    registries: &registries::Report,
-    registry: &str,
-    definitions: &str,
-) -> Result<String, String> {
-    let path = root.join(definitions);
-    let json = fs::read_to_string(&path).map_err(|error| corpus::io(&path, error))?;
-    registries::check_definition_keys(registries, registry, definitions, &json)?;
-    Ok(json)
-}
-
-struct AppendedImpl {
-    registry: &'static str,
-    definitions: &'static str,
-    enum_file: &'static str,
-    implementation: fn(&str) -> Result<String, String>,
-}
-
-fn write_keys(root: &Path, names: Option<&names::Names>) -> Result<(), String> {
-    let dirs = CrateDirs::read(root)?;
-    key_writer::write(root, &keys_files(root, names, &dirs)?, &dirs)
 }
 
 fn with_gradle_output(
@@ -450,7 +343,7 @@ fn replace_reports(root: &Path, generated: &Path, diff_out: Option<&Path>) -> Re
     let stored = root.join(REPORTS);
     let old = registries::read(&stored.join("registries.json"))?;
     let new = registries::read(&generated.join("reports/registries.json"))?;
-    let rows = registries::diff(&old, &new);
+    let rows = registry_diff::diff(&old, &new);
     let text: String = rows.iter().map(|row| format!("{row}\n")).collect();
 
     println!("protocol_id diff: {} rows", rows.len());
@@ -516,20 +409,14 @@ mod tests {
     #[test]
     fn a_subcommand_takes_no_stray_arguments() {
         for (args, accepted) in [
-            (&["keys"][..], true),
-            (&["keys", "--allow-dirty"], false),
-            (&["keys", "1.0"], false),
-            (&["names"], true),
+            (&["names"][..], true),
             (&["names", "--allow-dirty"], false),
             (&["creative-tabs"], true),
             (&["creative-tabs", "--allow-dirty"], false),
         ] {
             let parsed = command(args.iter().map(std::string::ToString::to_string).collect());
             assert_eq!(
-                matches!(
-                    parsed,
-                    Some(Invocation::Keys | Invocation::Names | Invocation::CreativeTabs)
-                ),
+                matches!(parsed, Some(Invocation::Names | Invocation::CreativeTabs)),
                 accepted,
                 "{args:?}"
             );

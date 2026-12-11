@@ -7,26 +7,27 @@ use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_damage::Vitals;
+use mcrs_minecraft_engine_bridge::{OutboundQueue, dispatch_encode};
+use mcrs_minecraft_engine_bus::{PacketPayload, to};
 use mcrs_minecraft_engine_damage::{Died, RespawnRequest};
-use mcrs_minecraft_engine_edge::{OutboundQueue, dispatch_encode};
-use mcrs_minecraft_engine_entity_motion::MotionId;
-use mcrs_minecraft_engine_entity_motion::MotionState;
+use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, DimensionLabel};
+use mcrs_minecraft_engine_entity::{Player, Transform};
+use mcrs_minecraft_engine_entity_motion_state::MotionId;
+use mcrs_minecraft_engine_entity_motion_state::MotionState;
+use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob_attributes::AttributeEdit;
 use mcrs_minecraft_engine_mob_attributes::MobAttributes;
-use mcrs_minecraft_engine_physics::Mob;
 use mcrs_minecraft_engine_player::HiddenPlayer;
-use mcrs_minecraft_engine_player::player_network_id;
+use mcrs_minecraft_engine_player_state::player_network_id;
 use mcrs_minecraft_engine_player_vitals::{DeathMessage, PlayerDeathSet};
-use mcrs_minecraft_engine_shared::{PacketPayload, PersistedRegistry, PersistedSnapshot, to};
-use mcrs_minecraft_engine_world::entity::physics::Transform;
-use mcrs_minecraft_engine_world::entity::player::Player;
-use mcrs_minecraft_engine_world::session::PlayerSession;
-use mcrs_minecraft_engine_world::world::sub_app::{AddDimensionPlugins, DimensionLabel};
+use mcrs_minecraft_engine_session::PlayerSession;
+use mcrs_minecraft_engine_shared::{PersistedRegistry, PersistedSnapshot};
 use mcrs_minecraft_entity_attribute::{InstanceEdit, InstanceModifier, ModifierKind};
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_tick::EntityState;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::GameMode;
+use mcrs_minecraft_item::Text;
 use mcrs_minecraft_lang::Language;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_network::metrics::BridgeTelemetry;
@@ -36,15 +37,15 @@ use mcrs_minecraft_protocol::packets::table::Decoded;
 use mcrs_minecraft_protocol::packets::table::game_clientbound::ClientboundGamePacket as BasePacket;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Bounded, Decode, VarInt};
-use mcrs_minecraft_protocol_game::clientbound::{PositionPath, VecDelta};
-use mcrs_minecraft_protocol_game::entity::MetaDataValue;
-use mcrs_minecraft_protocol_game::position_delta;
-use mcrs_minecraft_protocol_game::serverbound::ServerboundChatCommand;
-use mcrs_minecraft_protocol_game::table::game_clientbound::{self, ClientboundGamePacket};
-use mcrs_minecraft_protocol_game::text::{Text, TextContent, TranslateArg};
+use mcrs_minecraft_protocol_clientbound::clientbound::{PositionPath, VecDelta};
+use mcrs_minecraft_protocol_clientbound::table::game_clientbound::{self, ClientboundGamePacket};
+use mcrs_minecraft_protocol_field::entity::MetaDataValue;
+use mcrs_minecraft_protocol_field::position_delta;
+use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
+use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_save::PlayerDat;
 use mcrs_minecraft_server::{VanillaEntityAttributesPlugin, VanillaEntityPhysicsPlugin};
-use mcrs_minecraft_text::Text as WireText;
+use mcrs_minecraft_text::{Text as WireText, TextContent, TranslateArg};
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
 
@@ -118,7 +119,7 @@ impl Viewer {
     fn new() -> Self {
         let mut world = World::new();
         world.init_resource::<BridgeTelemetry>();
-        world.init_resource::<mcrs_minecraft_engine_edge::PendingConnections>();
+        world.init_resource::<mcrs_minecraft_engine_bridge::PendingConnections>();
         let (raw, frames) = mock_connection::make_mock_raw_connection();
         let connection = world
             .spawn((
@@ -453,7 +454,7 @@ fn atr_net_003_a_changed_instance_of_a_tracked_mob_reaches_its_viewer_once() {
     );
 }
 
-fn translated(message: &Text) -> (String, Vec<String>) {
+fn translated(message: &Text<Named>) -> (String, Vec<String>) {
     let TextContent::Translate {
         translate, with, ..
     } = &message.content

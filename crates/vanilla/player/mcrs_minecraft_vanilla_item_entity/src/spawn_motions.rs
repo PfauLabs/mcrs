@@ -7,30 +7,32 @@ use bevy_ecs::system::Populated;
 use bevy_ecs::system::Res;
 use glam::DVec3;
 use mcrs_minecraft_collision_world::block_at;
-use mcrs_minecraft_engine_entity_motion::MotionKind;
-use mcrs_minecraft_engine_entity_motion::MotionState;
+use mcrs_minecraft_engine_dimension::EntityBirths;
 use mcrs_minecraft_engine_entity_motion_replication::Appearance;
 use mcrs_minecraft_engine_entity_motion_replication::SpawnOrder;
+use mcrs_minecraft_engine_entity_motion_state::MotionKind;
+use mcrs_minecraft_engine_entity_motion_state::MotionState;
 use mcrs_minecraft_engine_item::Dropped;
 use mcrs_minecraft_engine_item::Stacks;
-use mcrs_minecraft_engine_world::entity_births::EntityBirths;
 use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_entity_key::BirthSequences;
 use mcrs_minecraft_entity_key::BirthSource;
 use mcrs_minecraft_entity_key::KeyedStream;
 use mcrs_minecraft_entity_tick::EntityState;
-use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_entity::ItemEntity;
 use mcrs_minecraft_item_entity::Start;
+use mcrs_minecraft_item_registries::registry_names::RegistryNames;
+use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_motion_state::Body;
 use mcrs_minecraft_motion_state::MotionRow;
+use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_replication::SpawnLook;
 
-use crate::Form;
-use crate::item_spawn_request::FixedKey;
-use crate::launch::Launching;
+use crate::spawn_requested::FixedKey;
 use crate::wire_stack::wire_stack_of;
+use mcrs_minecraft_vanilla_item_launch::Form;
+use mcrs_minecraft_vanilla_item_launch::Launching;
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Newcomer {
@@ -50,10 +52,10 @@ fn motion_row() -> MotionRow {
     mcrs_lint,
     expect(
         mcrs::alloc_in_tick,
-        reason = "writes the wire form of the stack of each new item entity into a buffer, only for entities that lack a motion state"
+        reason = "writes the wire form of the stack of each new item entity into a reused buffer, only for entities that lack a motion state; the spawn packet owns the frame, so a patched stack whose frame does not fit inline is copied once"
     )
 )]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(17))]
+#[cfg_attr(mcrs_lint, mcrs::alloc_sites(14))]
 pub(crate) fn spawn_motions(
     mut commands: Commands,
     pending: Populated<
@@ -64,6 +66,7 @@ pub(crate) fn spawn_motions(
     mut sequences: Local<BirthSequences>,
     mut stacks: Stacks,
     table: Res<ItemTable>,
+    registries: Res<CurrentRegistries>,
     mut bytes: Local<Vec<u8>>,
     mut batch: Local<Vec<Newcomer>>,
 ) {
@@ -75,12 +78,13 @@ pub(crate) fn spawn_motions(
             stack,
         });
     }
+    let names = RegistryNames::new(&registries, &table);
     batch.sort_unstable_by_key(|newcomer| (newcomer.sequence, newcomer.index));
     for newcomer in &batch {
         let Ok((stack, dropped, launching, fixed)) = pending.get(newcomer.stack) else {
             continue;
         };
-        let Some(wire) = wire_stack_of(&mut stacks, &table, stack, &mut bytes) else {
+        let Some(wire) = wire_stack_of(&mut stacks, &names, stack, &mut bytes) else {
             commands.entity(stack).despawn();
             continue;
         };

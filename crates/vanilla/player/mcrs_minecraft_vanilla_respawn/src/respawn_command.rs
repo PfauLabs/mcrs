@@ -2,7 +2,9 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::message::{Message, MessageWriter};
 use bevy_ecs::observer::On;
 use mcrs_minecraft_network::event::Received;
-use mcrs_minecraft_protocol_game::serverbound::{ClientCommandAction, ServerboundClientCommand};
+use mcrs_minecraft_protocol_serverbound::serverbound::{
+    ClientCommandAction, ServerboundClientCommand,
+};
 
 #[derive(Message, Clone, Copy, Debug)]
 pub(crate) struct RespawnCommand {

@@ -1,28 +1,20 @@
 #![expect(
     clippy::expect_used,
-    clippy::indexing_slicing,
-    clippy::panic,
     clippy::unwrap_used,
     reason = "an example has no caller to return an error to"
 )]
 use mcrs_minecraft_chunk::palette::BlockPalette;
-use mcrs_minecraft_worldgen_generator::ColumnBiomes;
-use mcrs_minecraft_worldgen_generator::ColumnCaches;
-use mcrs_minecraft_worldgen_generator::generate_column;
+use mcrs_minecraft_worldgen_terrain::ColumnBiomes;
+use mcrs_minecraft_worldgen_terrain::ColumnCaches;
+use mcrs_minecraft_worldgen_terrain::generate_column;
 use mcrs_voxel::BlockPos;
 use mcrs_voxel::BlockStateId;
 use mcrs_voxel::LocalPos;
 use std::collections::BTreeMap;
 use std::io::Write;
 
-#[path = "../src/tests/support.rs"]
-#[expect(
-    dead_code,
-    reason = "the example compiles the shared test helpers whole and calls only the few it needs"
-)]
-mod support;
-
-use support::{build_settings_router, corpus};
+use mcrs_minecraft_registry_fixtures::corpus;
+use mcrs_minecraft_worldgen_corpus_fixtures::support::build_settings_router;
 
 fn dump_section(blocks: &BlockPalette, ids: &mut Vec<u8>, legend: &mut BTreeMap<u32, String>) {
     for y in 0..16 {
@@ -53,7 +45,7 @@ fn main() {
     });
 
     for label in ["overworld", "beta"] {
-        let terrain = build_settings_router(label, 845);
+        let terrain = build_settings_router(label, 845).unwrap();
         let mut ids = Vec::new();
         let mut legend = BTreeMap::new();
         for i in 0..64i32 {

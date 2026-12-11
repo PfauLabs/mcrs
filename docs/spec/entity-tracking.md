@@ -158,7 +158,7 @@ eye height `0.78F`. G1 makes no baby (TRK-DEV-001).
 The four farm animals are summonable and are not fire immune. Their step height is the default
 0.6, and their base `armor` is 0. A baby animal has the dimensions of `mob-animals.md`,
 ANIM-TYPE-001, not the adult dimensions times an age scale. The type artefact
-(`crates/render/world/mcrs_minecraft_model/tests/fixtures/vanilla/entity_types.json`) confirms the width, the
+(`crates/render/model/mcrs_minecraft_block_model/tests/fixtures/vanilla/entity_types.json`) confirms the width, the
 height, the eye height, the range and the interval of the four types. The wire ids come from
 `assets/mcrs/reports/registries.json`.
 
@@ -241,7 +241,7 @@ The entity data of the four first types follows the base entries (indices 0 to 7
 
 The field "data" of `add_entity` is 0 for an item, a primed TNT and an orb. `falling-block.md`
 states it for a falling block and `projectiles.md`, PRJ-NET-001, for a projectile. The type
-artefact (`crates/render/world/mcrs_minecraft_model/tests/fixtures/vanilla/entity_types.json`) gives the size,
+artefact (`crates/render/model/mcrs_minecraft_block_model/tests/fixtures/vanilla/entity_types.json`) gives the size,
 the range and the interval; `assets/mcrs/reports/registries.json` gives the wire ids.
 
 ## 2. The life cycle of a mob

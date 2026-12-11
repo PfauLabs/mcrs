@@ -1,0 +1,15 @@
+[package]
+name = "mcrs_minecraft_chat_message"
+description = "The outgoing line of a Minecraft chat without a screen: the limit, the normal form, the signing and the way a chat screen closes"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+test = false
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mcrs_command_reader.workspace = true

@@ -1,0 +1,363 @@
+use glam::DVec3;
+use mcrs_minecraft_attribute_key::AttributeModifier;
+use mcrs_minecraft_attribute_key::ModifierOperation;
+use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
+use mcrs_minecraft_core::BlockStateNumber;
+use mcrs_minecraft_entity::villager::VillagerData;
+use mcrs_minecraft_entity_attribute::AttributeSnapshot;
+use mcrs_minecraft_entity_data_key::registry_keys::{
+    CatSoundVariant, CatVariant, ZombieNautilusVariant,
+};
+use mcrs_minecraft_entity_data_key::villager_profession_keys::VillagerProfession;
+use mcrs_minecraft_entity_data_key::villager_type_keys::VillagerType;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_item::DyeColor;
+use mcrs_minecraft_item_component_key::registry_keys::PaintingVariantValue;
+use mcrs_minecraft_item_equipment::EquipmentSlot;
+use mcrs_minecraft_item_key::item_keys::Item;
+use mcrs_minecraft_item_registries::registry_names::RegistryNames;
+use mcrs_minecraft_item_stack::{Count, ItemTemplate, Kind};
+use mcrs_minecraft_item_stack_wire::WireStack;
+use mcrs_minecraft_pose::Pose;
+use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
+use mcrs_minecraft_protocol_clientbound::clientbound::{
+    ClientboundAddEntity, ClientboundSetEntityData, ClientboundSetEquipment,
+    ClientboundSetPassengers, ClientboundUpdateAttributes,
+};
+use mcrs_minecraft_protocol_field::entity::{
+    MetaDataValue, Metadata, MetadataEntry, OptionalBlockState, OptionalUnsignedInt,
+};
+use mcrs_minecraft_protocol_field::{ByteAngle, LpVec3};
+use mcrs_minecraft_registry_fixtures::{test_item_table, test_registries};
+use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_resource_id::Id;
+use uuid::Uuid;
+
+fn id<R>(number: u16) -> Id<R> {
+    Id::checked(number, usize::from(u16::MAX) + 1).unwrap()
+}
+
+fn round_trip<'a, P: Encode + Decode<'a> + PartialEq + std::fmt::Debug>(
+    packet: &P,
+    buf: &'a mut Vec<u8>,
+) -> &'a [u8] {
+    packet.encode(&mut *buf).expect("encode");
+    let mut r: &[u8] = buf;
+    let decoded = P::decode(&mut r).expect("decode");
+    assert!(r.is_empty(), "{} trailing bytes", r.len());
+    assert_eq!(&decoded, packet);
+    buf
+}
+
+#[test]
+fn add_entity_writes_pitch_before_yaw() {
+    let packet = ClientboundAddEntity {
+        id: VarInt(7),
+        uuid: Uuid::nil(),
+        kind: EntityType::Player,
+        pos: DVec3::ZERO,
+        movement: LpVec3(DVec3::ZERO),
+        pitch: ByteAngle(1),
+        yaw: ByteAngle(2),
+        head_yaw: ByteAngle(3),
+        data: VarInt(4),
+    };
+    let mut buf = Vec::new();
+    let bytes = round_trip(&packet, &mut buf);
+    let tail = &bytes[bytes.len() - 4..];
+    assert_eq!(tail, [1, 2, 3, 4]);
+}
+
+#[test]
+fn entity_data_uses_the_registered_serializer_ids() {
+    let entries = vec![
+        (0, MetaDataValue::Byte(0x20), 0),
+        (1, MetaDataValue::VarInt(VarInt(300)), 1),
+        (2, MetaDataValue::Float(1.5), 3),
+        (3, MetaDataValue::String("mcrs"), 4),
+        (4, MetaDataValue::OptionalText(None), 6),
+        (5, MetaDataValue::Slot(plain(Item::PhantomMembrane, 1)), 7),
+        (6, MetaDataValue::Boolean(true), 8),
+        (
+            7,
+            MetaDataValue::OptionalBlockState(OptionalBlockState(Some(BlockStateNumber(9)))),
+            15,
+        ),
+        (
+            8,
+            MetaDataValue::VillagerData(VillagerData::new(
+                VillagerType::Plains,
+                VillagerProfession::Cleric,
+                1,
+            )),
+            18,
+        ),
+        (
+            9,
+            MetaDataValue::OptionalUnsignedInt(OptionalUnsignedInt(Some(0))),
+            19,
+        ),
+        (10, MetaDataValue::Pose(Pose::Sitting), 20),
+        (11, MetaDataValue::CatVariant(id::<CatVariant>(1)), 21),
+        (
+            12,
+            MetaDataValue::CatSoundVariant(id::<CatSoundVariant>(0)),
+            22,
+        ),
+        (
+            13,
+            MetaDataValue::ZombieNautilusVariant(id::<ZombieNautilusVariant>(0)),
+            32,
+        ),
+        (
+            14,
+            MetaDataValue::PaintingVariant(id::<PaintingVariantValue>(3)),
+            34,
+        ),
+        (15, MetaDataValue::DyeColor(DyeColor::Black), 43),
+    ];
+    for (index, value, serializer) in &entries {
+        let entry = MetadataEntry {
+            index: *index,
+            value: value.clone(),
+        };
+        let mut buf = Vec::new();
+        entry.encode(&mut buf).unwrap();
+        assert_eq!(buf[0], *index);
+        assert_eq!(buf[1], *serializer, "{value:?}");
+    }
+
+    let packet = ClientboundSetEntityData {
+        entity_id: VarInt(7),
+        metadata: Metadata(
+            entries
+                .iter()
+                .map(|(index, value, _)| MetadataEntry {
+                    index: *index,
+                    value: value.clone(),
+                })
+                .collect(),
+        ),
+    };
+    let mut buf = Vec::new();
+    let bytes = round_trip(&packet, &mut buf);
+    assert_eq!(*bytes.last().unwrap(), 0xFF);
+
+    let empty = ClientboundSetEntityData {
+        entity_id: VarInt(1),
+        metadata: Metadata::default(),
+    };
+    let mut buf = Vec::new();
+    assert_eq!(round_trip(&empty, &mut buf), [1, 0xFF]);
+}
+
+#[test]
+fn optional_wire_forms_reserve_zero_for_absent() {
+    let mut buf = Vec::new();
+    OptionalBlockState(None).encode(&mut buf).unwrap();
+    OptionalUnsignedInt(None).encode(&mut buf).unwrap();
+    OptionalUnsignedInt(Some(5)).encode(&mut buf).unwrap();
+    assert_eq!(buf, [0, 0, 6]);
+    let mut r: &[u8] = &buf;
+    assert_eq!(
+        OptionalBlockState::decode(&mut r).unwrap(),
+        OptionalBlockState(None)
+    );
+    assert_eq!(
+        OptionalUnsignedInt::decode(&mut r).unwrap(),
+        OptionalUnsignedInt(None)
+    );
+    assert_eq!(
+        OptionalUnsignedInt::decode(&mut r).unwrap(),
+        OptionalUnsignedInt(Some(5))
+    );
+}
+
+#[test]
+fn equipment_chains_slots_with_the_continuation_bit() {
+    let packet = ClientboundSetEquipment {
+        entity_id: VarInt(9),
+        slots: vec![
+            (EquipmentSlot::MainHand, plain(Item::MusicDiscPrecipice, 1)),
+            (EquipmentSlot::OffHand, WireStack::EMPTY),
+            (EquipmentSlot::Head, plain(Item::Stone, 3)),
+        ],
+    };
+    let mut buf = Vec::new();
+    let bytes = round_trip(&packet, &mut buf);
+    assert_eq!(
+        bytes,
+        [9, 0x80, 1, 0xE2, 0x0B, 0, 0, 0x81, 0, 5, 3, 1, 0, 0]
+    );
+
+    let single = ClientboundSetEquipment {
+        entity_id: VarInt(1),
+        slots: vec![(EquipmentSlot::Saddle, WireStack::EMPTY)],
+    };
+    let mut buf = Vec::new();
+    assert_eq!(round_trip(&single, &mut buf), [1, 7, 0]);
+
+    let mut buf = Vec::new();
+    assert!(
+        ClientboundSetEquipment {
+            entity_id: VarInt(1),
+            slots: vec![],
+        }
+        .encode(&mut buf)
+        .is_err()
+    );
+}
+
+#[test]
+fn passengers_round_trip() {
+    let packet = ClientboundSetPassengers {
+        vehicle: VarInt(12),
+        passengers: vec![VarInt(13), VarInt(300)],
+    };
+    let mut buf = Vec::new();
+    assert_eq!(round_trip(&packet, &mut buf), [12, 2, 13, 0xAC, 0x02]);
+}
+
+#[test]
+fn attributes_round_trip_with_modifiers() {
+    let packet = ClientboundUpdateAttributes {
+        entity_id: VarInt(5),
+        attributes: vec![
+            AttributeSnapshot {
+                attribute: Attribute::MaxHealth.into(),
+                base: 26.0,
+                modifiers: vec![],
+            },
+            AttributeSnapshot {
+                attribute: Attribute::KnockbackResistance.into(),
+                base: 0.0,
+                modifiers: vec![AttributeModifier {
+                    id: ResourceLocation::read("minecraft:random_spawn_bonus").unwrap(),
+                    amount: 0.025,
+                    operation: ModifierOperation::AddValue,
+                }],
+            },
+        ],
+    };
+    let mut buf = Vec::new();
+    let bytes = round_trip(&packet, &mut buf);
+    assert_eq!(&bytes[..4], [5, 2, 23, 0x40]);
+    assert_eq!(*bytes.last().unwrap(), 0);
+}
+
+#[test]
+fn a_villager_data_on_the_wire_follows_the_reference_stream_codec() {
+    let wire = |kind: i32, profession: i32, level: i32| {
+        let mut bytes = Vec::new();
+        for number in [kind, profession, level] {
+            VarInt(number).encode(&mut bytes).unwrap();
+        }
+        bytes
+    };
+    let read = |bytes: Vec<u8>| {
+        let mut r = bytes.as_slice();
+        let read = VillagerData::decode(&mut r);
+        assert!(read.is_err() || r.is_empty(), "{} trailing bytes", r.len());
+        read
+    };
+
+    let swamp_nitwit = VillagerData::new(VillagerType::Swamp, VillagerProfession::Nitwit, 2);
+    assert_eq!(read(wire(5, 11, 2)).unwrap(), swamp_nitwit);
+    let mut written = Vec::new();
+    swamp_nitwit.encode(&mut written).unwrap();
+    assert_eq!(written, wire(5, 11, 2));
+
+    assert_eq!(
+        read(wire(2, 0, 0)).unwrap().level(),
+        1,
+        "a level is at least the first"
+    );
+    assert_eq!(read(wire(2, 0, -7)).unwrap().level(), 1);
+    assert_eq!(
+        read(wire(2, 0, 12)).unwrap().level(),
+        12,
+        "and has no upper bound"
+    );
+    assert!(read(wire(7, 0, 1)).is_err(), "no seventh villager type");
+    assert!(read(wire(2, 15, 1)).is_err(), "no fifteenth profession");
+}
+
+#[test]
+fn a_player_info_update_reads_the_list_order_and_hat_actions_from_the_top_two_bits() {
+    use mcrs_minecraft_protocol::Decode;
+    use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundPlayerInfoUpdate;
+
+    let mut frame = vec![0b1100_0000, 1];
+    frame.extend_from_slice(&[7; 16]);
+    frame.extend_from_slice(&[5, 1]);
+    let mut r = &frame[..];
+    let update = ClientboundPlayerInfoUpdate::decode(&mut r).unwrap();
+
+    assert!(r.is_empty(), "{} bytes left over", r.len());
+    let [entry] = update.entries.as_ref() else {
+        panic!("{:?}", update.entries);
+    };
+    assert_eq!((entry.list_order, entry.show_hat), (5, true));
+}
+
+#[test]
+fn animate_and_swing_animation_packets_match_wire_layout_and_table_ids() {
+    use mcrs_minecraft_protocol::Packet;
+    use mcrs_minecraft_protocol_clientbound::clientbound::{
+        ClientboundAnimate, ClientboundSwingAnimation,
+    };
+    use mcrs_minecraft_protocol_field::Hand;
+    use mcrs_minecraft_protocol_field::SwingAnimationKind;
+
+    assert_eq!(ClientboundAnimate::ID, 2);
+    assert_eq!(ClientboundSwingAnimation::ID, 123);
+
+    for action in [0, 1, 2] {
+        let packet = ClientboundAnimate {
+            entity_id: VarInt(42),
+            action,
+        };
+        let mut buf = Vec::new();
+        let bytes = round_trip(&packet, &mut buf);
+        assert_eq!(bytes, [42, action]);
+    }
+
+    for (hand, hand_byte) in [(Hand::Main, 0), (Hand::Off, 1)] {
+        for (animation, anim_byte) in [
+            (SwingAnimationKind::None, 0),
+            (SwingAnimationKind::Whack, 1),
+            (SwingAnimationKind::Stab, 2),
+        ] {
+            for (duration, dur_bytes) in [
+                (0, &[0u8][..]),
+                (6, &[6][..]),
+                (17, &[17][..]),
+                (150, &[0x96, 0x01][..]),
+            ] {
+                let packet = ClientboundSwingAnimation {
+                    entity_id: VarInt(99),
+                    hand,
+                    animation,
+                    duration: VarInt(duration),
+                };
+                let mut buf = Vec::new();
+                let bytes = round_trip(&packet, &mut buf);
+                assert_eq!(&bytes[..3], [99, hand_byte, anim_byte]);
+                assert_eq!(&bytes[3..], dur_bytes);
+            }
+        }
+    }
+}
+
+fn plain(item: Item, count: u8) -> WireStack {
+    let items = test_item_table();
+    let template = ItemTemplate::new(
+        Kind(item.id().number()),
+        Count::new(count).expect("a count"),
+    );
+    WireStack::write(
+        Some(&template),
+        &RegistryNames::new(test_registries(), &items),
+    )
+    .expect("a plain stack has a wire form")
+}

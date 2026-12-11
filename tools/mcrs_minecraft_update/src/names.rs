@@ -1,13 +1,11 @@
-use mcrs_minecraft_resource::ResourceLocationBuf;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt;
-use std::fs;
-use std::io::ErrorKind;
-use std::path::Path;
 
 use mcrs_minecraft_client_jar::Directory;
+use mcrs_minecraft_reports::{Datapack, Names};
+use mcrs_minecraft_resource::ResourceLocationBuf;
+use serde::Deserialize;
 use serde::de::IgnoredAny;
-use serde::{Deserialize, Serialize};
 
 use crate::corpus;
 
@@ -18,62 +16,10 @@ const NAMESPACE: &str = "minecraft:";
 const WORLD_PRESET: &str = "minecraft:worldgen/world_preset";
 const DIMENSION: &str = "minecraft:dimension";
 
-#[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Names {
-    pub entries: BTreeMap<String, BTreeSet<String>>,
-    pub tags: BTreeMap<String, BTreeSet<String>>,
-}
-
-#[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub struct Row {
-    registry: String,
-    tag: bool,
-    name: String,
-    added: bool,
-}
-
-impl fmt::Display for Row {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let sign = if self.added { '+' } else { '-' };
-        let hash = if self.tag { "#" } else { "" };
-        write!(f, "{sign}\t{}\t{hash}{}", self.registry, self.name)
-    }
-}
-
-#[expect(
-    dead_code,
-    reason = "the datapack listing is read with deny_unknown_fields, so its other registries key is declared and never read"
-)]
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Datapack {
-    others: IgnoredAny,
-    pub registries: BTreeMap<String, Flags>,
-}
-
-#[expect(
-    dead_code,
-    reason = "the flags are read with deny_unknown_fields, so the stable and tags keys are declared and never read"
-)]
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Flags {
-    pub elements: bool,
-    stable: bool,
-    tags: bool,
-}
-
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct WorldPreset {
     dimensions: BTreeMap<String, IgnoredAny>,
-}
-
-impl Datapack {
-    pub fn parse(text: &str) -> Result<Self, String> {
-        serde_json::from_str(text).map_err(|error| error.to_string())
-    }
 }
 
 pub fn from_jar(jar: &[u8], datapack: &Datapack) -> Result<Names, String> {
@@ -158,13 +104,19 @@ fn identifier_of(file: &str, text: &str) -> Result<String, String> {
         .map_err(|error| format!("{file}: {error}"))
 }
 
-pub fn read(path: &Path) -> Result<Names, String> {
-    match fs::read_to_string(path) {
-        Ok(text) => {
-            serde_json::from_str(&text).map_err(|error| format!("{}: {error}", path.display()))
-        }
-        Err(error) if error.kind() == ErrorKind::NotFound => Ok(Names::default()),
-        Err(error) => Err(corpus::io(path, error)),
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Row {
+    registry: String,
+    tag: bool,
+    name: String,
+    added: bool,
+}
+
+impl fmt::Display for Row {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let sign = if self.added { '+' } else { '-' };
+        let hash = if self.tag { "#" } else { "" };
+        write!(f, "{sign}\t{}\t{hash}{}", self.registry, self.name)
     }
 }
 
@@ -197,7 +149,8 @@ pub fn diff(old: &Names, new: &Names) -> Vec<Row> {
 mod tests {
     use super::*;
     use crate::release;
-    use crate::testing::{scratch, zipped};
+    use crate::testing::zipped;
+    use serde_json::json;
 
     type Sets = BTreeMap<String, BTreeSet<String>>;
 
@@ -217,28 +170,18 @@ mod tests {
     }
 
     fn datapack(rows: &[(&str, bool)]) -> Datapack {
-        Datapack {
-            others: IgnoredAny,
-            registries: rows
-                .iter()
-                .map(|(name, elements)| {
-                    let flags = Flags {
-                        elements: *elements,
-                        stable: false,
-                        tags: false,
-                    };
-                    ((*name).to_owned(), flags)
-                })
-                .collect(),
-        }
+        let registries: BTreeMap<&str, _> = rows
+            .iter()
+            .map(|(name, elements)| {
+                let flags = json!({"elements": elements, "stable": false, "tags": false});
+                (*name, flags)
+            })
+            .collect();
+        serde_json::from_value(json!({"others": {}, "registries": registries})).unwrap()
     }
 
     fn names_of(entries: &[(&str, &[u8])], registries: &[(&str, bool)]) -> Result<Names, String> {
         from_jar(&zipped(entries), &datapack(registries))
-    }
-
-    fn lines(rows: &[Row]) -> Vec<String> {
-        rows.iter().map(Row::to_string).collect()
     }
 
     #[test]
@@ -450,27 +393,36 @@ mod tests {
     }
 
     #[test]
+    fn the_registries_of_the_datapack_report_say_whether_they_have_elements() {
+        let text = r#"{"others":{"function":{"elements":true}},"registries":{
+            "minecraft:a":{"elements":true,"stable":true,"tags":false},
+            "minecraft:b":{"elements":false,"stable":false,"tags":true}}}"#;
+
+        let jar = zipped(&[("pack.mcmeta", EMPTY)]);
+        let names = from_jar(&jar, &serde_json::from_str(text).unwrap()).unwrap();
+
+        assert_eq!(names.entries, sets(&[("minecraft:a", &[])]));
+    }
+
+    #[test]
     fn the_diff_names_added_and_removed_entries_and_tags() {
-        let old = Names {
-            entries: sets(&[("minecraft:worldgen/biome", &["minecraft:a", "minecraft:b"])]),
-            tags: sets(&[
-                ("minecraft:block", &["minecraft:t1"]),
-                ("minecraft:item", &["minecraft:x"]),
-            ]),
-        };
-        let new = Names {
-            entries: sets(&[
-                ("minecraft:dimension", &["minecraft:d"]),
-                ("minecraft:worldgen/biome", &["minecraft:b", "minecraft:c"]),
-            ]),
-            tags: sets(&[
-                ("minecraft:block", &["minecraft:t1", "minecraft:t2"]),
-                ("minecraft:worldgen/biome", &["minecraft:is_forest"]),
-            ]),
-        };
+        let old: Names = serde_json::from_str(
+            r#"{"entries":{"minecraft:worldgen/biome":["minecraft:a","minecraft:b"]},
+                "tags":{"minecraft:block":["minecraft:t1"],"minecraft:item":["minecraft:x"]}}"#,
+        )
+        .unwrap();
+        let new: Names = serde_json::from_str(
+            r#"{"entries":{"minecraft:dimension":["minecraft:d"],
+                           "minecraft:worldgen/biome":["minecraft:b","minecraft:c"]},
+                "tags":{"minecraft:block":["minecraft:t1","minecraft:t2"],
+                        "minecraft:worldgen/biome":["minecraft:is_forest"]}}"#,
+        )
+        .unwrap();
+
+        let lines: Vec<String> = diff(&old, &new).iter().map(Row::to_string).collect();
 
         assert_eq!(
-            lines(&diff(&old, &new)),
+            lines,
             [
                 "+\tminecraft:block\t#minecraft:t2",
                 "+\tminecraft:dimension\tminecraft:d",
@@ -480,24 +432,5 @@ mod tests {
                 "+\tminecraft:worldgen/biome\t#minecraft:is_forest",
             ]
         );
-    }
-
-    #[test]
-    fn the_registries_of_the_datapack_report_say_whether_they_have_elements() {
-        let text = r#"{"others":{"function":{"elements":true}},"registries":{
-            "minecraft:a":{"elements":true,"stable":true,"tags":false},
-            "minecraft:b":{"elements":false,"stable":false,"tags":true}}}"#;
-
-        let jar = zipped(&[("pack.mcmeta", EMPTY)]);
-        let names = from_jar(&jar, &Datapack::parse(text).unwrap()).unwrap();
-
-        assert_eq!(names.entries, sets(&[("minecraft:a", &[])]));
-    }
-
-    #[test]
-    fn an_absent_stored_report_reads_as_empty() {
-        let dir = scratch("names-absent");
-
-        assert_eq!(read(&dir.join("names.json")).unwrap(), Names::default());
     }
 }

@@ -1,16 +1,22 @@
+use mcrs_minecraft_block_behaviour::{
+    BlockBehaviour, BlockFacts, StepBlocks, StepSchedule, StepUpdates, StepWrites,
+};
 use mcrs_minecraft_core::Direction;
+use mcrs_minecraft_random_tick::{
+    BlockUpdateFlags, GameTick, RandomHit, RandomTickTable, SectionStreams, ShardId, StreamSeed,
+    SubTick, TickingPositions, TickingSectionMut, draw_random_picks,
+};
+use mcrs_minecraft_scheduled_tick::{Kinds, TickUrgency};
 use mcrs_minecraft_simulation::{
-    BlockBehaviour, BlockEvent, BlockFacts, BlockShard, BlockUpdateFlags, ChainLedger, ChainOrigin,
-    Env, GameTick, KernelConfig, Message, MessageBody, OrderingPolicy, PartitionKind, Phase,
-    PhaseInput, RandomHit, RandomTickTable, SectionProperties, SectionStreams, SemanticOrder,
-    ShardId, SimulatedSections, StepAt, StepBlocks, StepError, StepOutput, StepSchedule,
-    StepUpdates, StepWrites, StreamSeed, SubTick, TickingPositions, TickingSectionMut,
-    draw_random_picks, step,
+    BlockShard, ChainLedger, ChainOrigin, Env, KernelConfig, Message, MessageBody, PartitionKind,
+    Phase, PhaseInput, SectionProperties, SimulatedSections, StepAt, StepError, StepOutput,
+    StepState, step,
 };
+use mcrs_minecraft_simulation_queue::{BlockEvent, OrderingPolicy, SemanticOrder, TickQueue};
 use mcrs_minecraft_volume::{
-    Access, BlockVolume, BlockVolumeMut, Denied, Kinds, PaletteBuffer, PalettedSection,
-    PalettedSectionMut, SparseVolume, TickUrgency, Unavailable, Volume,
+    Access, BlockVolume, BlockVolumeMut, Denied, PaletteBuffer, Unavailable, Volume,
 };
+use mcrs_minecraft_volume_paletted::{PalettedSection, PalettedSectionMut, SparseVolume};
 use mcrs_voxel::{BlockPos, BlockStateId, BoundingBox, SectionPos};
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -700,6 +706,8 @@ impl SimulatedSections for Host {
 
 pub struct Runner {
     pub shard: BlockShard<ProbeKinds>,
+    pub block_ticks: TickQueue<ProbeBlock>,
+    pub fluid_ticks: TickQueue<ProbeFluid>,
     pub host: Host,
     pub facts: ProbeFacts,
     pub behaviour: ProbeBehaviour,
@@ -712,6 +720,8 @@ impl Runner {
     pub fn new(host: Host, rules: Vec<Rule>) -> Self {
         Self {
             shard: BlockShard::new(),
+            block_ticks: TickQueue::new(),
+            fluid_ticks: TickQueue::new(),
             host,
             facts: ProbeFacts,
             behaviour: ProbeBehaviour::new(rules),
@@ -764,7 +774,11 @@ impl Runner {
             phase,
         };
         step(
-            &mut self.shard,
+            StepState {
+                shard: &mut self.shard,
+                block_ticks: &mut self.block_ticks,
+                fluid_ticks: &mut self.fluid_ticks,
+            },
             at,
             &mut self.host,
             &env,

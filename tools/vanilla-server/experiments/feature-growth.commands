@@ -1,0 +1,296 @@
+# Console commands of the experiments of docs/spec/feature-growth.md.
+# Send each line that does not start with "#" to the server console, one line each 0.3 seconds.
+# The world is a flat world with no structures, the seed 42 and no player.
+gamerule random_tick_speed 0
+gamerule advance_time false
+gamerule advance_weather false
+weather clear
+time set 1000
+forceload add -16 0 31 319
+time query gametime
+time query gametime
+time query gametime
+time query gametime
+time query gametime
+time query gametime
+time query gametime
+time query gametime
+time query gametime
+time query gametime
+time query gametime
+time query gametime
+time query gametime
+time query gametime
+time query gametime
+time query gametime
+time query gametime
+time query gametime
+time query gametime
+time query gametime
+time query gametime
+time query gametime
+time query gametime
+time query gametime
+time query gametime
+time query gametime
+time query gametime
+time query gametime
+time query gametime
+time query gametime
+# GRO-E1: oak sapling, bone meal
+setblock 8 -60 8 minecraft:oak_sapling
+setblock 7 -60 8 minecraft:dispenser[facing=east]{Items:[{Slot:0b,id:"minecraft:bone_meal",count:64}]}
+# GRO-E2: one dark oak sapling
+setblock 8 -60 24 minecraft:dark_oak_sapling
+setblock 7 -60 24 minecraft:dispenser[facing=east]{Items:[{Slot:0b,id:"minecraft:bone_meal",count:64}]}
+# GRO-E3: 2x2 dark oak saplings, the dispenser hits the sapling at the larger z
+fill 8 -60 40 9 -60 41 minecraft:dark_oak_sapling
+setblock 7 -60 41 minecraft:dispenser[facing=east]{Items:[{Slot:0b,id:"minecraft:bone_meal",count:64}]}
+# GRO-E4: 2x2 spruce saplings under stone 10 blocks above
+fill 8 -60 56 9 -60 57 minecraft:spruce_sapling
+fill 6 -50 54 11 -50 59 minecraft:stone
+setblock 7 -60 56 minecraft:dispenser[facing=east]{Items:[{Slot:0b,id:"minecraft:bone_meal",count:64}]}
+# GRO-E5: one spruce sapling under the same stone
+setblock 8 -60 72 minecraft:spruce_sapling
+fill 6 -50 70 11 -50 75 minecraft:stone
+setblock 7 -60 72 minecraft:dispenser[facing=east]{Items:[{Slot:0b,id:"minecraft:bone_meal",count:64}]}
+# GRO-E6: brown mushroom in full light
+setblock 8 -60 88 minecraft:brown_mushroom
+setblock 7 -60 88 minecraft:dispenser[facing=east]{Items:[{Slot:0b,id:"minecraft:bone_meal",count:64}]}
+# GRO-E7: red mushroom with stone 3 blocks above
+setblock 8 -60 104 minecraft:red_mushroom
+setblock 8 -57 104 minecraft:stone
+setblock 7 -60 104 minecraft:dispenser[facing=east]{Items:[{Slot:0b,id:"minecraft:bone_meal",count:64}]}
+# GRO-E8: crimson fungus on crimson nylium
+setblock 8 -61 120 minecraft:crimson_nylium
+setblock 8 -60 120 minecraft:crimson_fungus
+setblock 7 -60 120 minecraft:dispenser[facing=east]{Items:[{Slot:0b,id:"minecraft:bone_meal",count:64}]}
+# GRO-E9: crimson fungus on warped nylium
+setblock 8 -61 136 minecraft:warped_nylium
+setblock 8 -60 136 minecraft:crimson_fungus
+setblock 7 -60 136 minecraft:dispenser[facing=east]{Items:[{Slot:0b,id:"minecraft:bone_meal",count:64}]}
+# GRO-E10: grass block
+setblock 7 -61 152 minecraft:dispenser[facing=east]{Items:[{Slot:0b,id:"minecraft:bone_meal",count:64}]}
+# GRO-E11: moss block
+setblock 8 -61 168 minecraft:moss_block
+setblock 7 -61 168 minecraft:dispenser[facing=east]{Items:[{Slot:0b,id:"minecraft:bone_meal",count:64}]}
+# GRO-E12: crimson nylium
+fill 8 -61 182 12 -61 186 minecraft:crimson_nylium
+setblock 7 -61 184 minecraft:dispenser[facing=east]{Items:[{Slot:0b,id:"minecraft:bone_meal",count:64}]}
+# GRO-E13: hanging mangrove propagule
+setblock 8 -59 200 minecraft:mangrove_leaves[persistent=true]
+setblock 8 -60 200 minecraft:mangrove_propagule[hanging=true,age=0]
+setblock 7 -60 200 minecraft:dispenser[facing=east]{Items:[{Slot:0b,id:"minecraft:bone_meal",count:64}]}
+# GRO-E14: azalea
+setblock 8 -60 216 minecraft:azalea
+setblock 7 -60 216 minecraft:dispenser[facing=east]{Items:[{Slot:0b,id:"minecraft:bone_meal",count:64}]}
+# GRO-E15: poplar sapling
+setblock 8 -60 232 minecraft:poplar_sapling
+setblock 7 -60 232 minecraft:dispenser[facing=east]{Items:[{Slot:0b,id:"minecraft:bone_meal",count:64}]}
+# GRO-E16: one pale oak sapling
+setblock 8 -60 248 minecraft:pale_oak_sapling
+setblock 7 -60 248 minecraft:dispenser[facing=east]{Items:[{Slot:0b,id:"minecraft:bone_meal",count:64}]}
+time query gametime
+time query gametime
+time query gametime
+# 20 pulses on the dispensers at y -60
+fill 6 -60 0 6 -60 140 minecraft:redstone_block replace minecraft:air
+fill 6 -60 195 6 -60 250 minecraft:redstone_block replace minecraft:air
+fill 6 -60 0 6 -60 140 minecraft:air replace minecraft:redstone_block
+fill 6 -60 195 6 -60 250 minecraft:air replace minecraft:redstone_block
+fill 6 -60 0 6 -60 140 minecraft:redstone_block replace minecraft:air
+fill 6 -60 195 6 -60 250 minecraft:redstone_block replace minecraft:air
+fill 6 -60 0 6 -60 140 minecraft:air replace minecraft:redstone_block
+fill 6 -60 195 6 -60 250 minecraft:air replace minecraft:redstone_block
+fill 6 -60 0 6 -60 140 minecraft:redstone_block replace minecraft:air
+fill 6 -60 195 6 -60 250 minecraft:redstone_block replace minecraft:air
+fill 6 -60 0 6 -60 140 minecraft:air replace minecraft:redstone_block
+fill 6 -60 195 6 -60 250 minecraft:air replace minecraft:redstone_block
+fill 6 -60 0 6 -60 140 minecraft:redstone_block replace minecraft:air
+fill 6 -60 195 6 -60 250 minecraft:redstone_block replace minecraft:air
+fill 6 -60 0 6 -60 140 minecraft:air replace minecraft:redstone_block
+fill 6 -60 195 6 -60 250 minecraft:air replace minecraft:redstone_block
+fill 6 -60 0 6 -60 140 minecraft:redstone_block replace minecraft:air
+fill 6 -60 195 6 -60 250 minecraft:redstone_block replace minecraft:air
+fill 6 -60 0 6 -60 140 minecraft:air replace minecraft:redstone_block
+fill 6 -60 195 6 -60 250 minecraft:air replace minecraft:redstone_block
+fill 6 -60 0 6 -60 140 minecraft:redstone_block replace minecraft:air
+fill 6 -60 195 6 -60 250 minecraft:redstone_block replace minecraft:air
+fill 6 -60 0 6 -60 140 minecraft:air replace minecraft:redstone_block
+fill 6 -60 195 6 -60 250 minecraft:air replace minecraft:redstone_block
+fill 6 -60 0 6 -60 140 minecraft:redstone_block replace minecraft:air
+fill 6 -60 195 6 -60 250 minecraft:redstone_block replace minecraft:air
+fill 6 -60 0 6 -60 140 minecraft:air replace minecraft:redstone_block
+fill 6 -60 195 6 -60 250 minecraft:air replace minecraft:redstone_block
+fill 6 -60 0 6 -60 140 minecraft:redstone_block replace minecraft:air
+fill 6 -60 195 6 -60 250 minecraft:redstone_block replace minecraft:air
+fill 6 -60 0 6 -60 140 minecraft:air replace minecraft:redstone_block
+fill 6 -60 195 6 -60 250 minecraft:air replace minecraft:redstone_block
+fill 6 -60 0 6 -60 140 minecraft:redstone_block replace minecraft:air
+fill 6 -60 195 6 -60 250 minecraft:redstone_block replace minecraft:air
+fill 6 -60 0 6 -60 140 minecraft:air replace minecraft:redstone_block
+fill 6 -60 195 6 -60 250 minecraft:air replace minecraft:redstone_block
+fill 6 -60 0 6 -60 140 minecraft:redstone_block replace minecraft:air
+fill 6 -60 195 6 -60 250 minecraft:redstone_block replace minecraft:air
+fill 6 -60 0 6 -60 140 minecraft:air replace minecraft:redstone_block
+fill 6 -60 195 6 -60 250 minecraft:air replace minecraft:redstone_block
+fill 6 -60 0 6 -60 140 minecraft:redstone_block replace minecraft:air
+fill 6 -60 195 6 -60 250 minecraft:redstone_block replace minecraft:air
+fill 6 -60 0 6 -60 140 minecraft:air replace minecraft:redstone_block
+fill 6 -60 195 6 -60 250 minecraft:air replace minecraft:redstone_block
+fill 6 -60 0 6 -60 140 minecraft:redstone_block replace minecraft:air
+fill 6 -60 195 6 -60 250 minecraft:redstone_block replace minecraft:air
+fill 6 -60 0 6 -60 140 minecraft:air replace minecraft:redstone_block
+fill 6 -60 195 6 -60 250 minecraft:air replace minecraft:redstone_block
+fill 6 -60 0 6 -60 140 minecraft:redstone_block replace minecraft:air
+fill 6 -60 195 6 -60 250 minecraft:redstone_block replace minecraft:air
+fill 6 -60 0 6 -60 140 minecraft:air replace minecraft:redstone_block
+fill 6 -60 195 6 -60 250 minecraft:air replace minecraft:redstone_block
+fill 6 -60 0 6 -60 140 minecraft:redstone_block replace minecraft:air
+fill 6 -60 195 6 -60 250 minecraft:redstone_block replace minecraft:air
+fill 6 -60 0 6 -60 140 minecraft:air replace minecraft:redstone_block
+fill 6 -60 195 6 -60 250 minecraft:air replace minecraft:redstone_block
+fill 6 -60 0 6 -60 140 minecraft:redstone_block replace minecraft:air
+fill 6 -60 195 6 -60 250 minecraft:redstone_block replace minecraft:air
+fill 6 -60 0 6 -60 140 minecraft:air replace minecraft:redstone_block
+fill 6 -60 195 6 -60 250 minecraft:air replace minecraft:redstone_block
+fill 6 -60 0 6 -60 140 minecraft:redstone_block replace minecraft:air
+fill 6 -60 195 6 -60 250 minecraft:redstone_block replace minecraft:air
+fill 6 -60 0 6 -60 140 minecraft:air replace minecraft:redstone_block
+fill 6 -60 195 6 -60 250 minecraft:air replace minecraft:redstone_block
+fill 6 -60 0 6 -60 140 minecraft:redstone_block replace minecraft:air
+fill 6 -60 195 6 -60 250 minecraft:redstone_block replace minecraft:air
+fill 6 -60 0 6 -60 140 minecraft:air replace minecraft:redstone_block
+fill 6 -60 195 6 -60 250 minecraft:air replace minecraft:redstone_block
+fill 6 -60 0 6 -60 140 minecraft:redstone_block replace minecraft:air
+fill 6 -60 195 6 -60 250 minecraft:redstone_block replace minecraft:air
+fill 6 -60 0 6 -60 140 minecraft:air replace minecraft:redstone_block
+fill 6 -60 195 6 -60 250 minecraft:air replace minecraft:redstone_block
+fill 6 -60 0 6 -60 140 minecraft:redstone_block replace minecraft:air
+fill 6 -60 195 6 -60 250 minecraft:redstone_block replace minecraft:air
+fill 6 -60 0 6 -60 140 minecraft:air replace minecraft:redstone_block
+fill 6 -60 195 6 -60 250 minecraft:air replace minecraft:redstone_block
+fill 6 -60 0 6 -60 140 minecraft:redstone_block replace minecraft:air
+fill 6 -60 195 6 -60 250 minecraft:redstone_block replace minecraft:air
+fill 6 -60 0 6 -60 140 minecraft:air replace minecraft:redstone_block
+fill 6 -60 195 6 -60 250 minecraft:air replace minecraft:redstone_block
+# one pulse on the dispensers at y -61, then a second pulse
+setblock 6 -61 152 minecraft:redstone_block
+setblock 6 -61 168 minecraft:redstone_block
+setblock 6 -61 184 minecraft:redstone_block
+time query gametime
+setblock 6 -61 152 minecraft:air
+setblock 6 -61 168 minecraft:air
+setblock 6 -61 184 minecraft:air
+time query gametime
+data get block 7 -61 152 Items[0].count
+data get block 7 -61 168 Items[0].count
+data get block 7 -61 184 Items[0].count
+execute unless block 8 -60 152 minecraft:air run say GRO-E10 pulse 1: the block above the grass block is not air
+execute unless block 8 -60 168 minecraft:air run say GRO-E11 pulse 1: the block above the moss block is not air
+execute unless block 8 -60 184 minecraft:air run say GRO-E12 pulse 1: the block above the nylium is not air
+setblock 6 -61 152 minecraft:redstone_block
+setblock 6 -61 168 minecraft:redstone_block
+setblock 6 -61 184 minecraft:redstone_block
+time query gametime
+setblock 6 -61 152 minecraft:air
+setblock 6 -61 168 minecraft:air
+setblock 6 -61 184 minecraft:air
+time query gametime
+data get block 7 -61 152 Items[0].count
+data get block 7 -61 168 Items[0].count
+data get block 7 -61 184 Items[0].count
+execute unless block 8 -60 152 minecraft:air run say GRO-E10 pulse 2: the block above the grass block is not air
+execute unless block 8 -60 168 minecraft:air run say GRO-E11 pulse 2: the block above the moss block is not air
+execute unless block 8 -60 184 minecraft:air run say GRO-E12 pulse 2: the block above the nylium is not air
+time query gametime
+time query gametime
+time query gametime
+data get block 7 -60 8 Items[0].count
+data get block 7 -60 24 Items[0].count
+data get block 7 -60 41 Items[0].count
+data get block 7 -60 56 Items[0].count
+data get block 7 -60 72 Items[0].count
+data get block 7 -60 88 Items[0].count
+data get block 7 -60 104 Items[0].count
+data get block 7 -60 120 Items[0].count
+data get block 7 -60 136 Items[0].count
+data get block 7 -60 200 Items[0].count
+data get block 7 -60 216 Items[0].count
+data get block 7 -60 232 Items[0].count
+data get block 7 -60 248 Items[0].count
+execute if block 8 -60 8 minecraft:oak_log run say GRO-E1 oak log at the sapling
+execute if block 8 -60 24 minecraft:dark_oak_sapling run say GRO-E2 dark oak sapling stays
+execute if block 8 -60 40 minecraft:dark_oak_log run say GRO-E3 dark oak log at 8 40
+execute if block 9 -60 40 minecraft:dark_oak_log run say GRO-E3 dark oak log at 9 40
+execute if block 8 -60 41 minecraft:dark_oak_log run say GRO-E3 dark oak log at 8 41
+execute if block 9 -60 41 minecraft:dark_oak_log run say GRO-E3 dark oak log at 9 41
+execute if block 8 -60 56 minecraft:spruce_sapling run say GRO-E4 spruce sapling stays at 8 56
+execute if block 9 -60 56 minecraft:spruce_sapling run say GRO-E4 spruce sapling stays at 9 56
+execute if block 8 -60 57 minecraft:spruce_sapling run say GRO-E4 spruce sapling stays at 8 57
+execute if block 9 -60 57 minecraft:spruce_sapling run say GRO-E4 spruce sapling stays at 9 57
+fill 6 -60 54 11 -51 59 minecraft:spruce_log[axis=x] replace minecraft:spruce_log
+execute if block 8 -60 72 minecraft:spruce_log run say GRO-E5 spruce log at the sapling
+execute if block 8 -60 88 minecraft:mushroom_stem run say GRO-E6 mushroom stem at the mushroom
+execute if block 8 -60 104 minecraft:red_mushroom run say GRO-E7 red mushroom stays
+execute if block 8 -60 120 minecraft:crimson_stem run say GRO-E8 crimson stem at the fungus
+execute if block 8 -60 136 minecraft:crimson_fungus run say GRO-E9 crimson fungus stays
+execute if block 8 -60 200 minecraft:mangrove_propagule[hanging=true,age=0] run say GRO-E13 hanging propagule age 0
+execute if block 8 -60 200 minecraft:mangrove_propagule[hanging=true,age=1] run say GRO-E13 hanging propagule age 1
+execute if block 8 -60 200 minecraft:mangrove_propagule[hanging=true,age=2] run say GRO-E13 hanging propagule age 2
+execute if block 8 -60 200 minecraft:mangrove_propagule[hanging=true,age=3] run say GRO-E13 hanging propagule age 3
+execute if block 8 -60 200 minecraft:mangrove_propagule[hanging=true,age=4] run say GRO-E13 hanging propagule age 4
+execute if block 8 -60 216 minecraft:oak_log run say GRO-E14 oak log at the azalea
+execute if block 8 -60 232 minecraft:poplar_log run say GRO-E15 poplar log at the sapling
+execute if block 8 -60 248 minecraft:pale_oak_sapling run say GRO-E16 pale oak sapling stays
+# GRO-E17: random ticks. R1 open sky, R2 oak sapling in a closed stone box, R3 propagule in a closed stone box
+setblock 8 -60 264 minecraft:oak_sapling
+fill 1 -60 273 15 -40 287 minecraft:stone hollow
+fill 2 -60 274 14 -60 286 minecraft:air
+setblock 8 -60 280 minecraft:oak_sapling
+fill 1 -60 297 15 -40 311 minecraft:stone hollow
+fill 2 -60 298 14 -60 310 minecraft:air
+setblock 8 -61 304 minecraft:mud
+setblock 8 -60 304 minecraft:mangrove_propagule[hanging=false,stage=0,age=4]
+time query gametime
+time query gametime
+time query gametime
+gamerule random_tick_speed 4096
+time query gametime
+time query gametime
+time query gametime
+time query gametime
+time query gametime
+time query gametime
+time query gametime
+time query gametime
+time query gametime
+time query gametime
+time query gametime
+time query gametime
+time query gametime
+time query gametime
+time query gametime
+time query gametime
+time query gametime
+time query gametime
+time query gametime
+time query gametime
+time query gametime
+time query gametime
+time query gametime
+time query gametime
+time query gametime
+time query gametime
+time query gametime
+time query gametime
+time query gametime
+time query gametime
+gamerule random_tick_speed 0
+execute unless block 8 -60 264 minecraft:oak_sapling run say GRO-E17 R1 the open sky oak sapling is gone
+execute if block 8 -60 264 minecraft:oak_log run say GRO-E17 R1 oak log
+execute if block 8 -60 280 minecraft:oak_sapling[stage=0] run say GRO-E17 R2 oak sapling in the dark box stays at stage 0
+execute unless block 8 -60 304 minecraft:mangrove_propagule run say GRO-E17 R3 the dark propagule is gone
+fill 2 -61 298 14 -41 310 minecraft:mangrove_log[axis=x] replace minecraft:mangrove_log
+execute if block 8 -60 304 minecraft:mangrove_propagule run say GRO-E17 R3 propagule stays
+stop

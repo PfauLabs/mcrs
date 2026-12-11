@@ -1,7 +1,6 @@
-use mcrs_minecraft_client_widget::{
-    GuiExtent, GuiPoint, GuiRect, IconForm, Overflow, WidgetKind, checkbox_height,
-    checkbox_label_origin, checkbox_width, text_line_extent, text_lines_extent,
-};
+use mcrs_minecraft_client_widget::{IconForm, Overflow, WidgetKind};
+use mcrs_minecraft_gui_geometry::{GuiExtent, GuiPoint, GuiRect};
+use mcrs_minecraft_widget_kernel::{checkbox_height, checkbox_label_origin, checkbox_width};
 
 use crate::screen::widget;
 
@@ -99,8 +98,6 @@ fn a_checkbox_is_its_label_plus_twenty_one_and_holds_at_most_two_label_lines() {
 
 #[test]
 fn a_one_line_text_starts_at_its_left_edge_and_scrolls_only_past_its_limit() {
-    assert_eq!(text_line_extent(80, None), GuiExtent::new(80, 9));
-    assert_eq!(text_line_extent(80, Some(50)), GuiExtent::new(50, 9));
     let rect = GuiRect::new(10, 20, 50, 20);
     let text = |overflow| WidgetKind::Text {
         max_width: None,
@@ -127,8 +124,6 @@ fn a_one_line_text_starts_at_its_left_edge_and_scrolls_only_past_its_limit() {
 
 #[test]
 fn a_multi_line_text_stacks_its_lines_and_centres_each_on_request() {
-    assert_eq!(text_lines_extent([30, 50, 10]), GuiExtent::new(50, 27));
-    assert_eq!(text_lines_extent([]), GuiExtent::new(0, 0));
     let rect = GuiRect::new(0, 0, 50, 27);
     let lines = |centred| WidgetKind::MultiLineText {
         max_width: None,

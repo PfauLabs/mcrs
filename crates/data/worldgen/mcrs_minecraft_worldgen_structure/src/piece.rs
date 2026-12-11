@@ -6,7 +6,7 @@ pub use mcrs_minecraft_structure_piece::piece::{
 use glam::IVec3;
 use mcrs_minecraft_core::{Direction, Mirror, Rotation};
 use mcrs_minecraft_worldgen_feature::template::Projection;
-use mcrs_voxel::{BoundingBox, ColumnPos};
+use mcrs_voxel::{BlockPos, BoundingBox, ColumnPos};
 
 use crate::frozen::{ElementId, FrozenStructures, StructureId, TemplateId};
 use crate::orient::{Boxed, Orientation, union_of};
@@ -76,6 +76,18 @@ pub struct BuriedTreasurePiece {
 impl BuriedTreasurePiece {
     pub const LAYOUT_Y: i32 = 90;
     pub const CHUNK_OFFSET: i32 = 9;
+
+    pub fn in_chunk(chunk: ColumnPos) -> Self {
+        let corner = chunk.min_block(Self::LAYOUT_Y);
+        let offset = BlockPos::new(
+            corner.x + Self::CHUNK_OFFSET,
+            corner.y,
+            corner.z + Self::CHUNK_OFFSET,
+        );
+        BuriedTreasurePiece {
+            bounds: PieceBox::new(BoundingBox::from_corners(offset, offset)),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

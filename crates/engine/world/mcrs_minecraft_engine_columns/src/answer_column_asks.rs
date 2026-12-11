@@ -1,7 +1,6 @@
 use bevy_ecs::prelude::{Added, Query, Res, ResMut};
-use mcrs_minecraft_engine_world::owned_columns::OwnedColumns;
-use mcrs_minecraft_engine_world::world::lifecycle::column_loading::ColumnLoading;
-use mcrs_minecraft_engine_world::world::storage::column::{ColumnIndex, ColumnPosComponent};
+use mcrs_minecraft_engine_column_lifecycle::{ColumnLoading, OwnedColumns};
+use mcrs_minecraft_engine_section::{ColumnIndex, ColumnPosComponent};
 
 use crate::column_asks::{ColumnHold, Hold, OwnerReply};
 use crate::column_snapshot::ColumnSnapshots;

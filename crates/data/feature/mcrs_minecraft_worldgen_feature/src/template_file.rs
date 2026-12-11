@@ -1,5 +1,5 @@
 use mcrs_minecraft_core::VERSION;
-use mcrs_minecraft_nbt::nbt_compress::from_gzip_bytes;
+use mcrs_minecraft_nbt_serde::nbt_compress::from_gzip_bytes;
 
 use crate::template::Template;
 

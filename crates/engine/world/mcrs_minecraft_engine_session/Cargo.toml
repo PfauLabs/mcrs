@@ -1,0 +1,19 @@
+[package]
+name = "mcrs_minecraft_engine_session"
+description = "The session of a player, its chunk view and the area of interest"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+bevy_ecs.workspace = true
+mcrs_voxel.workspace = true
+rustc-hash.workspace = true
+
+[dev-dependencies]
+bevy_app.workspace = true

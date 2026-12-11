@@ -1,0 +1,26 @@
+[package]
+name = "mcrs_minecraft_engine_item_commit"
+description = "The commit of an inventory request: the check, the plan over the slot gates and the policy, the raw slot writes and the result"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+bevy_app.workspace = true
+bevy_ecs.workspace = true
+mcrs_minecraft_engine_item.workspace = true
+mcrs_minecraft_engine_slots.workspace = true
+mcrs_minecraft_engine_item_request.workspace = true
+mcrs_minecraft_engine_slot_gate.workspace = true
+mcrs_minecraft_inventory_transaction.workspace = true
+mcrs_minecraft_item_stack = { workspace = true, features = ["bevy"] }
+
+[dev-dependencies]
+mcrs_minecraft_item_stack_fixtures.workspace = true
+mcrs_minecraft_item_table = { workspace = true, features = ["bevy"] }
+mcrs_test_alloc.workspace = true

@@ -32,7 +32,7 @@ pub fn definitions() -> &'static BlockDefinitions {
 pub fn tags() -> &'static Tags<Block> {
     static TAGS: OnceLock<Tags<Block>> = OnceLock::new();
     TAGS.get_or_init(|| {
-        mcrs_minecraft_game_registries::registry_load::test_registries()
+        mcrs_minecraft_registry_fixtures::test_registries()
             .tags::<Block>()
             .unwrap()
     })

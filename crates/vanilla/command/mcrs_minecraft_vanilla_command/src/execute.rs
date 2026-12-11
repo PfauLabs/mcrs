@@ -11,15 +11,16 @@ use mcrs_minecraft_command_argument::{
     DimensionArgument, EntityAnchorArgument, HeightmapArgument, ResourceOrTag,
 };
 use mcrs_minecraft_command_argument_vanilla::{BlockPredicateArgument, EntityArgument};
+use mcrs_minecraft_command_context::{
+    CommandFailure, CommandResult, CommandTargets, DimensionEntry, Modified, ModifyResult,
+};
 use mcrs_minecraft_command_coordinate::{
     BlockPosArgument, RotationArgument, SwizzleArgument, Vec3Argument,
 };
-use mcrs_minecraft_command_engine::{
-    Call, CommandFailure, CommandOutput, CommandRegistrar, CommandResult, CommandTargets,
-    DimensionEntry, Feedback, Modified, ModifyResult, SourceState,
-};
+use mcrs_minecraft_command_effects::{Call, CommandOutput, CommandRegistrar, Feedback};
 use mcrs_minecraft_core::LookAnchor;
 use mcrs_minecraft_core::heightmap::HeightmapName;
+use mcrs_minecraft_engine_channel::SourceState;
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_vanilla_command_set::{DimensionView, unloaded};
 use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
@@ -158,7 +159,7 @@ impl ExecuteView<'_, '_> {
     ) -> Result<Outcome, CommandFailure> {
         let args = call.command.condition(polarity);
         let context = &self.context;
-        let source = context.source(&call.invocation)?;
+        let source = context.source(&call.invocation.source)?;
         match test {
             Test::Entity => found.with(|out| {
                 select(
@@ -233,7 +234,9 @@ impl ExecuteView<'_, '_> {
         let to = dimension(&self.context, call, call.command.dimension)?;
         let targets = self.context.targets();
         let from = targets
-            .dimension_labelled(state.dimension)
+            .dimensions
+            .index_of(state.dimension)
+            .and_then(|index| targets.dimensions.get(index))
             .ok_or_else(CommandFailure::failed)?;
         if to.label == from.label {
             return Ok(Modified::One(state));
@@ -257,7 +260,7 @@ fn dimension<'a>(
     arg: ArgumentHandle<DimensionArgument>,
 ) -> Result<&'a DimensionEntry, CommandFailure> {
     let id = context.arg(&call.invocation, arg)?;
-    context.targets().dimension_named(id).ok_or_else(|| {
+    context.targets().dimensions.named(id).ok_or_else(|| {
         CommandFailure::translate("argument.dimension.invalid", vec![id.to_string().into()])
     })
 }
@@ -508,7 +511,7 @@ pub(crate) fn modify(
 ) -> ModifyResult {
     let command = call.command;
     let context = &view.context;
-    let source = context.source(&call.invocation)?;
+    let source = context.source(&call.invocation.source)?;
     let state = || call.invocation.source.clone();
     let one = |state| Ok(Modified::One(state));
     match call.branch {

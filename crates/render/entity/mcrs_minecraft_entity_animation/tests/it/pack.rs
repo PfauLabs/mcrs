@@ -1,7 +1,8 @@
 use std::path::{Path, PathBuf};
 
 use mcrs_minecraft_entity_animation::{ClipLibrary, Rig};
-use mcrs_minecraft_entity_model::{BakedGeometry, GeometryFile};
+use mcrs_minecraft_entity_geometry::GeometryFile;
+use mcrs_minecraft_entity_model::BakedGeometry;
 use mcrs_minecraft_pack_file::ClientEntityFile;
 
 pub fn entity_pack() -> PathBuf {

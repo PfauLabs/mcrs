@@ -1,5 +1,5 @@
 use bevy_ecs::resource::Resource;
-use mcrs_minecraft_engine_item::Gate;
+use mcrs_minecraft_engine_slot_gate::Gate;
 
 #[derive(Resource, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ArmourGates {

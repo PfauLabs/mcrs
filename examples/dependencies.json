@@ -1,9 +1,10 @@
 {
   "mcrs_minecraft_inventory_bot_click": [
     "mcrs_minecraft_client",
-    "mcrs_minecraft_client_gui*",
     "mcrs_minecraft_render*",
-    "mcrs_minecraft_model*",
+    "mcrs_minecraft_block_model*",
+    "mcrs_minecraft_item_model",
+    "mcrs_minecraft_resource_set",
     "mcrs_minecraft_mesh",
     "mcrs_minecraft_light_render",
     "mcrs_minecraft_entity_render",
@@ -63,6 +64,7 @@
     "mcrs_minecraft_light*",
     "mcrs_minecraft_mesh",
     "mcrs_minecraft_simulation",
+    "mcrs_minecraft_random_tick",
     "mcrs_minecraft_replication",
     "mcrs_minecraft_bedrock*",
     "mcrs_minecraft_inventory_server",
@@ -70,7 +72,9 @@
     "mcrs_minecraft_entity_render",
     "mcrs_minecraft_chat_client",
     "mcrs_minecraft_chat_server",
-    "mcrs_minecraft_protocol_game",
+    "mcrs_minecraft_protocol_field",
+    "mcrs_minecraft_protocol_clientbound",
+    "mcrs_minecraft_protocol_serverbound",
     "mcrs_minecraft_command*",
     "wgpu*",
     "winit*"

@@ -1,0 +1,29 @@
+[package]
+name = "mcrs_minecraft_client_capture"
+description = "The capture tools of a Minecraft client: screenshots, the settle watch and the offscreen render target"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mcrs_minecraft_client_camera.workspace = true
+mcrs_minecraft_client_light.workspace = true
+mcrs_minecraft_client_terrain.workspace = true
+mcrs_minecraft_gui_render.workspace = true
+mcrs_minecraft_render_probe.workspace = true
+bevy = { version = "0.20.1", default-features = false, features = [
+    "std",
+    "bevy_asset",
+    "bevy_window",
+    "bevy_render",
+    "bevy_image",
+    "bevy_ui",
+    "keyboard",
+    "clipboard_image",
+] }

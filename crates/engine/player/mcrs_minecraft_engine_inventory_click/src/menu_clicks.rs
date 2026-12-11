@@ -10,12 +10,12 @@ use mcrs_minecraft_container_click::Click;
 use mcrs_minecraft_engine_inventory_menu::MenuButtons;
 use mcrs_minecraft_engine_inventory_menu::MenuParts;
 use mcrs_minecraft_engine_inventory_menu::Menus;
-use mcrs_minecraft_engine_item::Request;
-use mcrs_minecraft_engine_item::RequestId;
-use mcrs_minecraft_engine_item::SlotPolicy;
-use mcrs_minecraft_engine_item::SlotRef;
-use mcrs_minecraft_engine_item::Slots;
 use mcrs_minecraft_engine_item::Stacks;
+use mcrs_minecraft_engine_item_request::Request;
+use mcrs_minecraft_engine_item_request::RequestId;
+use mcrs_minecraft_engine_slot_gate::SlotPolicy;
+use mcrs_minecraft_engine_slots::SlotRef;
+use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_inventory_click::Operations;
 use mcrs_minecraft_inventory_menu::MenuLayout;
 use mcrs_minecraft_inventory_transaction::Op;
@@ -99,13 +99,15 @@ fn request(id: RequestId, ops: &Operations<SlotRef, StackHandle>) -> Request {
     let mut request = Request::new(id);
     for op in ops.iter() {
         request = match op {
-            Op::Split { from, to, count } => request.split(from, to, count),
-            Op::Merge { from, to } => request.merge(from, to),
-            Op::Swap { left, right } => request.swap(left, right),
-            Op::Set { slot, stack, count } => {
-                request.set(slot, stack.map(|stack| stack.stack.entity), count)
-            }
-            Op::Drop { from, count } => request.drop(from, count),
+            Op::Split { from, to, count } => request.with(Op::Split { from, to, count }),
+            Op::Merge { from, to } => request.with(Op::Merge { from, to }),
+            Op::Swap { left, right } => request.with(Op::Swap { left, right }),
+            Op::Set { slot, stack, count } => request.with(Op::Set {
+                slot,
+                stack: stack.map(|stack| stack.stack.entity),
+                count,
+            }),
+            Op::Drop { from, count } => request.with(Op::Drop { from, count }),
         };
     }
     request

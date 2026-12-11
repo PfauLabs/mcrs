@@ -1,0 +1,361 @@
+use bevy::prelude::*;
+use mcrs_minecraft_chat_client::ChatScreen;
+use mcrs_minecraft_chat_client::Tag;
+use mcrs_minecraft_client_world::{GuiTick, server_text};
+use mcrs_minecraft_command::Source;
+use mcrs_minecraft_game_registries::chat_type::{ChatParameter, ChatType};
+use mcrs_minecraft_item::Text;
+use mcrs_minecraft_network::client;
+use mcrs_minecraft_network::event::Received;
+use mcrs_minecraft_protocol_clientbound::chat::{CompletionAction, FilterMask};
+use mcrs_minecraft_protocol_clientbound::clientbound::{
+    ClientboundCommandSuggestions, ClientboundCommands, ClientboundCustomChatCompletions,
+    ClientboundDisguisedChat, ClientboundPlayerChat, ClientboundPlayerInfoRemove,
+    ClientboundPlayerInfoUpdate, ClientboundSetActionBarText, ClientboundSystemChatPacket,
+};
+use mcrs_minecraft_registries::Named;
+use mcrs_minecraft_registries::{CurrentRegistries, Registries};
+use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_text::{Color, IntoText};
+
+use crate::chat::{
+    Chat, ChatMessage, CommandTree, CommandWorld, MessageOrigin, OnlinePlayer, OnlinePlayers,
+};
+
+const STATIC_REGISTRIES: [ResourceLocation<'static>; 5] = [
+    mcrs_minecraft_worldgen_key::registry_keys::BIOME.location(),
+    mcrs_minecraft_worldgen_key::registry_keys::STRUCTURE.location(),
+    mcrs_minecraft_keys::POINT_OF_INTEREST_TYPE,
+    mcrs_minecraft_environment_key::registry_keys::WORLD_CLOCK.location(),
+    mcrs_minecraft_environment_key::registry_keys::TIMELINE.location(),
+];
+
+pub(crate) fn on_commands(
+    event: On<Received<ClientboundCommands<'static>>>,
+    mut tree: ResMut<CommandTree>,
+    mut commands: Commands,
+) {
+    let Some(packet) = event.packet() else {
+        return;
+    };
+    match mcrs_minecraft_command_argument_vanilla::client_tree(
+        &packet.nodes,
+        packet.root,
+        &STATIC_REGISTRIES,
+    ) {
+        Ok(graph) => tree.0 = graph,
+        Err(error) => client::close_connection_later(
+            commands.reborrow(),
+            event.entity,
+            client::ConnectionEnd::Lost(format!("the command tree is invalid: {error}")),
+        ),
+    }
+}
+
+pub(crate) fn on_suggestions(
+    event: On<Received<ClientboundCommandSuggestions<'static>>>,
+    world: CommandWorld,
+    mut chat: ResMut<Chat>,
+    mut screens: Query<&mut ChatScreen>,
+) {
+    let Some(reply) = event.packet() else {
+        return;
+    };
+    let Ok(mut screen) = screens.single_mut() else {
+        return;
+    };
+    let chat = &mut *chat;
+    let lookup = world.lookup();
+    let source = Source::new(world.level(), &lookup);
+    let cx = world.context(&source, chat.abilities, chat.options, &chat.completions);
+    let start = usize::try_from(reply.start.0).unwrap_or_default();
+    let length = usize::try_from(reply.length.0).unwrap_or_default();
+    screen.reply_suggestions(
+        reply.id.0,
+        start,
+        length,
+        &reply.suggestions,
+        &cx,
+        &mut chat.request_ids,
+    );
+}
+
+pub(crate) fn on_system_chat(
+    event: On<Received<ClientboundSystemChatPacket<'static>>>,
+    mut chat: ResMut<Chat>,
+    tick: Res<GuiTick>,
+    mut messages: MessageWriter<ChatMessage>,
+) {
+    let Some(packet) = event.packet() else {
+        return;
+    };
+    let Some(content) = server_text(&packet.content) else {
+        return;
+    };
+    if packet.overlay {
+        chat.overlay.set(content, tick.0);
+    } else {
+        messages.write(ChatMessage {
+            text: content,
+            tag: Some(Tag::SystemSinglePlayer),
+            origin: MessageOrigin::System,
+        });
+    }
+}
+
+pub(crate) fn on_action_bar(
+    event: On<Received<ClientboundSetActionBarText<'static>>>,
+    mut chat: ResMut<Chat>,
+    tick: Res<GuiTick>,
+) {
+    if let Some(text) = event.packet().and_then(|packet| server_text(&packet.text)) {
+        chat.overlay.set(text, tick.0);
+    }
+}
+
+fn decorate(
+    registries: Option<&Registries>,
+    chat_type: u32,
+    sender: &Text<Named>,
+    target: Option<&Text<Named>>,
+    content: Text<Named>,
+) -> Text<Named> {
+    let Some(decoration) = registries
+        .and_then(|registries| registries.registry::<ChatType>())
+        .and_then(|registry| registry.values().get(chat_type as usize))
+        .map(|chat_type| &chat_type.chat)
+    else {
+        return content;
+    };
+    let arguments = decoration
+        .parameters
+        .iter()
+        .map(|parameter| match parameter {
+            ChatParameter::Sender => sender.clone(),
+            ChatParameter::Target => target.cloned().unwrap_or_default(),
+            ChatParameter::Content => content.clone(),
+        })
+        .collect::<Vec<_>>();
+    let mut text = Text::translate(decoration.translation_key.clone(), arguments);
+    text.style = decoration.style.formatting();
+    text
+}
+
+pub(crate) fn on_player_chat(
+    event: On<Received<ClientboundPlayerChat<'static>>>,
+    mut chat: ResMut<Chat>,
+    players: Res<OnlinePlayers>,
+    registries: Option<Res<CurrentRegistries>>,
+    mut messages: MessageWriter<ChatMessage>,
+    mut commands: Commands,
+) {
+    let Some(packet) = event.packet() else {
+        return;
+    };
+    if packet.global_index.0 != chat.player_chats {
+        client::close_connection_later(
+            commands.reborrow(),
+            event.entity,
+            client::ConnectionEnd::Lost("multiplayer.disconnect.bad_chat_index".to_owned()),
+        );
+        return;
+    }
+    chat.player_chats = chat.player_chats.wrapping_add(1);
+    let Some(sender_name) = server_text(&packet.sender_name) else {
+        return;
+    };
+    let target_name = packet.target_name.as_ref().and_then(server_text);
+    let registries = registries.as_deref().map(|registries| &**registries);
+    let decorate = |content| {
+        decorate(
+            registries,
+            packet.chat_type.0,
+            &sender_name,
+            target_name.as_ref(),
+            content,
+        )
+    };
+    if !players.0.iter().any(|player| player.uuid == packet.sender) {
+        messages.write(ChatMessage {
+            text: decorate(
+                Text::translate("chat.validation_error", vec![])
+                    .color(Color::RED)
+                    .italic(),
+            ),
+            tag: Some(Tag::Error),
+            origin: MessageOrigin::Player,
+        });
+        return;
+    }
+    let content = match (&packet.filter, &packet.unsigned_content) {
+        (FilterMask::FullyFiltered, _) => return,
+        (FilterMask::PartiallyFiltered(_), _) => filtered(&packet.content, &packet.filter),
+        (_, Some(unsigned)) => {
+            let Some(unsigned) = server_text(unsigned) else {
+                return;
+            };
+            unsigned
+        }
+        (_, None) => packet.content.0.to_owned().into_text(),
+    };
+    messages.write(ChatMessage {
+        text: decorate(content),
+        tag: packet.signature.is_none().then_some(Tag::NotSecure),
+        origin: MessageOrigin::Player,
+    });
+}
+
+fn filtered(body: &str, mask: &FilterMask) -> Text<Named> {
+    let mut text = Text::text("");
+    let mut run = String::new();
+    let mut hidden_run = false;
+    let mut index = 0;
+    let flush = |run: &mut String, hidden: bool, text: &mut Text<Named>| {
+        if run.is_empty() {
+            return;
+        }
+        let part = std::mem::take(run).into_text();
+        let part = if hidden {
+            part.color(Color::DARK_GRAY)
+                .on_hover_show_text(Text::translate("chat.filtered", vec![]))
+        } else {
+            part
+        };
+        *text = std::mem::take(text).add_child(part);
+    };
+    for c in body.chars() {
+        let units = c.len_utf16();
+        let hidden_units = (index..index + units)
+            .filter(|&unit| mask.hides(unit))
+            .count();
+        for unit in index..index + units {
+            let hidden = mask.hides(unit);
+            if hidden != hidden_run {
+                flush(&mut run, hidden_run, &mut text);
+                hidden_run = hidden;
+            }
+            run.push(match (hidden, hidden_units) {
+                (true, _) => '#',
+                (false, 0) if unit == index => c,
+                (false, 0) => continue,
+                (false, _) => char::REPLACEMENT_CHARACTER,
+            });
+        }
+        index += units;
+    }
+    flush(&mut run, hidden_run, &mut text);
+    text
+}
+
+pub(crate) fn on_disguised_chat(
+    event: On<Received<ClientboundDisguisedChat<'static>>>,
+    registries: Option<Res<CurrentRegistries>>,
+    mut messages: MessageWriter<ChatMessage>,
+) {
+    let Some(packet) = event.packet() else {
+        return;
+    };
+    let (Some(message), Some(sender_name)) = (
+        server_text(&packet.message),
+        server_text(&packet.sender_name),
+    ) else {
+        return;
+    };
+    let target_name = packet.target_name.as_ref().and_then(server_text);
+    let registries = registries.as_deref().map(|registries| &**registries);
+    messages.write(ChatMessage {
+        text: decorate(
+            registries,
+            packet.chat_type.0,
+            &sender_name,
+            target_name.as_ref(),
+            message,
+        ),
+        tag: Some(Tag::System),
+        origin: MessageOrigin::Player,
+    });
+}
+
+pub(crate) fn on_custom_completions(
+    event: On<Received<ClientboundCustomChatCompletions<'static>>>,
+    mut chat: ResMut<Chat>,
+) {
+    let Some(packet) = event.packet() else {
+        return;
+    };
+    let completions = &mut chat.completions;
+    match packet.action {
+        CompletionAction::Set => {
+            completions.clear();
+            completions.extend(packet.entries.iter().map(std::string::ToString::to_string));
+        }
+        CompletionAction::Add => {
+            for entry in &packet.entries {
+                if !completions.iter().any(|known| known == entry) {
+                    completions.push(entry.to_string());
+                }
+            }
+        }
+        CompletionAction::Remove => {
+            completions.retain(|known| !packet.entries.iter().any(|entry| entry == known));
+        }
+    }
+}
+
+pub(crate) fn on_player_info_update(
+    event: On<Received<ClientboundPlayerInfoUpdate<'static>>>,
+    mut players: ResMut<OnlinePlayers>,
+) {
+    let Some(packet) = event.packet() else {
+        return;
+    };
+    if !packet.actions.add_player() {
+        return;
+    }
+    for entry in packet.entries.iter() {
+        players.0.retain(|player| player.uuid != entry.player_uuid);
+        players.0.push(OnlinePlayer {
+            uuid: entry.player_uuid,
+            name: entry.username.to_string(),
+        });
+    }
+}
+
+pub(crate) fn on_player_info_remove(
+    event: On<Received<ClientboundPlayerInfoRemove>>,
+    mut players: ResMut<OnlinePlayers>,
+) {
+    if let Some(packet) = event.packet() {
+        players
+            .0
+            .retain(|player| !packet.players.contains(&player.uuid));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use mcrs_minecraft_text::TextContent;
+
+    fn shown(body: &str, hidden: u8) -> String {
+        let text = filtered(body, &FilterMask::PartiallyFiltered(vec![hidden]));
+        text.extra
+            .iter()
+            .map(|part| match &part.content {
+                TextContent::Text { text } => text.as_ref(),
+                _ => "",
+            })
+            .collect()
+    }
+
+    #[test]
+    fn each_hidden_code_unit_shows_as_one_hash() {
+        for (hidden, expected) in [
+            (0b0110, "a##b"),
+            (0b0010, "a#\u{fffd}b"),
+            (0b1001, "#\u{1f600}#"),
+        ] {
+            assert_eq!(shown("a\u{1f600}b", hidden), expected, "{hidden:#06b}");
+        }
+    }
+}

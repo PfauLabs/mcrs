@@ -4,14 +4,14 @@ use bevy_ecs::system::Commands;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Single;
 use mcrs_minecraft_engine_inventory_menu::Menus;
-use mcrs_minecraft_engine_item::Slots;
+use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_player_holders::PlayerHolders;
-use mcrs_minecraft_protocol_game::clientbound::ClientboundContainerClose;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundContainerClose;
 
-use crate::clear_first_slot::clear_first_slot;
-use crate::leave_container_menu::leave_container_menu;
-use crate::local_inventory::shows_inventory_menu;
+use crate::clear_first_slot;
+use crate::leave_container_menu;
+use crate::shows_inventory_menu;
 
 pub(crate) fn container_close(
     received: On<Received<ClientboundContainerClose>>,

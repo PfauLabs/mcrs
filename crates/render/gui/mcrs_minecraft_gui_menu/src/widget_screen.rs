@@ -1,0 +1,17 @@
+use bevy::ecs::system::{SystemParam, SystemParamItem};
+use bevy::prelude::*;
+use mcrs_minecraft_client_widget::Widget;
+use mcrs_minecraft_font::{ClientLanguage, Font};
+use mcrs_minecraft_gui_geometry::GuiExtent;
+
+pub trait WidgetScreen: Component {
+    type Source: SystemParam;
+
+    fn build_widgets(
+        &self,
+        extent: GuiExtent,
+        language: &ClientLanguage,
+        font: &Font,
+        source: &SystemParamItem<'_, '_, Self::Source>,
+    ) -> Option<impl IntoIterator<Item = Widget>>;
+}

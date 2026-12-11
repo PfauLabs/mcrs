@@ -1,16 +1,14 @@
 #![expect(
-    clippy::expect_used,
     clippy::indexing_slicing,
     clippy::panic,
     clippy::unwrap_used,
     reason = "a benchmark has no caller to return an error to"
 )]
 
-mod common;
 use mcrs_minecraft_biome::zoom::FiddleCache;
 use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
-use mcrs_minecraft_worldgen_generator::ColumnCaches;
-use mcrs_minecraft_worldgen_generator::{ClimateBox, ColumnBiomes, cover_fill_group};
+use mcrs_minecraft_worldgen_terrain::ColumnCaches;
+use mcrs_minecraft_worldgen_terrain::{ClimateBox, ColumnBiomes, cover_fill_group};
 use mcrs_voxel::ColumnPos;
 use std::collections::{BTreeMap, HashMap};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -22,22 +20,20 @@ use mcrs_minecraft_chunk::palette::{BiomePalette, BlockPalette};
 use mcrs_minecraft_value_provider::HeightContext;
 use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density_router::NoiseTerrain;
-use mcrs_minecraft_worldgen_generator::BiomeGrid;
-use mcrs_minecraft_worldgen_generator::generation_planner::{
-    ColumnCarving, GenerationPlanner, PlanCarving, PlanInputs,
-};
-use mcrs_minecraft_worldgen_generator::modern_carvers::{
-    CarverBiomeTable, ModernCarverBlockIds, TerrainCarving,
-};
-use mcrs_minecraft_worldgen_generator::multi_noise_biomes::MultiNoiseBiomeTable;
-use mcrs_minecraft_worldgen_generator::{
-    ColumnBlocks, NO_TOP, SurfaceIds, SurfaceStates, apply_material_surface, fill_column_dense_any,
-    multi_noise_grid, multi_noise_palettes,
-};
+use mcrs_minecraft_worldgen_seed_map::MultiNoiseBiomeTable;
+use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 use mcrs_minecraft_worldgen_surface::MaterialScratch;
 use mcrs_minecraft_worldgen_surface::compile::MaterialProgram;
+use mcrs_minecraft_worldgen_terrain::BiomeGrid;
+use mcrs_minecraft_worldgen_terrain::{CarverBiomeTable, ModernCarverBlockIds, TerrainCarving};
+use mcrs_minecraft_worldgen_terrain::{ColumnCarving, GenerationPlanner, PlanCarving, PlanInputs};
+use mcrs_minecraft_worldgen_terrain::{
+    NO_TOP, SurfaceIds, SurfaceStates, apply_material_surface, fill_column_dense_any,
+    multi_noise_grid, multi_noise_palettes,
+};
 
-use common::support::{biome_id, biomes_of, carvers_of, corpus, material_router, registries_over};
+use mcrs_minecraft_registry_fixtures::{biome_id, biomes_of, corpus, registries_over};
+use mcrs_minecraft_worldgen_corpus_fixtures::support::{carvers_of, material_router};
 
 static CHECK: AtomicU64 = AtomicU64::new(0);
 static BIOME_CHECK: AtomicU64 = AtomicU64::new(0);
@@ -497,12 +493,15 @@ fn main() {
         ids.iter().map(|(name, id)| (id, name.as_str())).collect();
     numbered.sort();
     let leading: Vec<&str> = numbered.into_iter().map(|(_, name)| name).collect();
-    let registries = registries_over(&leading);
-    let (terrain, material) = material_router("overworld", seed, &registries);
-    let table = MultiNoiseBiomeTable::of_preset(Preset::Overworld, biomes_of(&registries)).unwrap();
-    let carvers = CarverBiomeTable::from_climate(Preset::Overworld.parameter_list(), carvers_of);
+    let registries = registries_over(&leading).unwrap();
+    let (terrain, material) = material_router("overworld", seed, &registries).unwrap();
+    let table = MultiNoiseBiomeTable::of_preset(Preset::Overworld, biomes_of(&registries).unwrap())
+        .unwrap();
+    let carvers = CarverBiomeTable::from_climate(Preset::Overworld.parameter_list(), |biome| {
+        carvers_of(biome).unwrap()
+    });
     let carver_ids = ModernCarverBlockIds::resolve(corpus(), []);
-    let biome = |name: &str| biome_id(&registries, name);
+    let biome = |name: &str| biome_id(&registries, name).unwrap();
     let surface_ids = SurfaceIds {
         eroded_badlands: biome("minecraft:eroded_badlands"),
         frozen_ocean: biome("minecraft:frozen_ocean"),

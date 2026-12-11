@@ -1,0 +1,139 @@
+use bevy::app::App;
+use bevy::ecs::message::Messages;
+use bevy::ecs::prelude::{DetectChangesMut, Entity, With};
+use bevy::time::{Real, Time};
+use mcrs_minecraft_client_fixtures::Server;
+use mcrs_minecraft_client_session::{PlayerViewPlugin, RequestedViewDistance};
+use mcrs_minecraft_network::client::{
+    ClientConnection, ClientNetworkPlugin, ClientSession, ConnectionEnd, ConnectionEnded,
+    JoinRequest, LeaveRequest, finish_configuration,
+};
+use mcrs_minecraft_protocol::packets::common::serverbound::ClientInformation;
+use mcrs_minecraft_protocol::packets::configuration::serverbound::ServerboundFinishConfiguration;
+use mcrs_minecraft_protocol::{Decode, Packet};
+use std::net::TcpListener;
+use std::thread;
+use std::time::Duration;
+
+fn client(listener: &TcpListener, view_distance: u8) -> App {
+    let mut app = App::new();
+    app.add_plugins((
+        ClientNetworkPlugin {
+            holds_vanilla_pack: false,
+            play: None,
+        },
+        PlayerViewPlugin,
+    ))
+    .insert_resource(RequestedViewDistance(view_distance))
+    .init_resource::<Time<Real>>();
+    join(&mut app, listener, view_distance);
+    app
+}
+
+fn join(app: &mut App, listener: &TcpListener, view_distance: u8) {
+    app.world_mut().write_message(JoinRequest {
+        server: listener.local_addr().unwrap(),
+        username: "Steve".to_owned(),
+        profile_id: None,
+        view_distance,
+    });
+    app.update();
+}
+
+fn spawned_connection(app: &mut App) -> Entity {
+    for _ in 0..1000 {
+        app.update();
+        let mut connections = app
+            .world_mut()
+            .query_filtered::<Entity, With<ClientConnection>>();
+        if let Ok(connection) = connections.single(app.world()) {
+            return connection;
+        }
+        thread::sleep(Duration::from_millis(10));
+    }
+    panic!("the client never joined");
+}
+
+fn frame(app: &mut App, elapsed_ms: u64, view_distance: u8) {
+    app.world_mut()
+        .resource_mut::<Time<Real>>()
+        .update_with_duration(Duration::from_millis(elapsed_ms));
+    app.world_mut()
+        .resource_mut::<RequestedViewDistance>()
+        .set_if_neq(RequestedViewDistance(view_distance));
+    app.update();
+}
+
+#[test]
+fn a_larger_view_distance_goes_at_once_and_a_smaller_one_after_600_ms() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let mut app = client(&listener, 8);
+    let (mut server, configuration) = Server::join(&listener).unwrap();
+    let configured = ClientInformation::decode(&mut &configuration.body[..]).unwrap();
+    let connection = spawned_connection(&mut app);
+
+    frame(&mut app, 0, 12);
+    let world = app.world_mut();
+    finish_configuration(world.commands(), connection);
+    world.flush();
+    app.update();
+    assert_eq!(
+        server.next_frame().unwrap().id,
+        ServerboundFinishConfiguration::ID,
+        "a change in the configuration state sends nothing before the play state"
+    );
+    server.assert_next_information(configured, 12).unwrap();
+
+    let frames: [(u64, u8, Option<u8>); 20] = [
+        (16, 13, Some(13)),
+        (16, 14, Some(14)),
+        (16, 15, Some(15)),
+        (16, 16, Some(16)),
+        (16, 15, None),
+        (16, 12, None),
+        (16, 10, None),
+        (599, 10, None),
+        (1, 10, Some(10)),
+        (16, 8, None),
+        (500, 9, None),
+        (500, 9, None),
+        (100, 9, Some(9)),
+        (16, 7, None),
+        (16, 11, Some(11)),
+        (700, 11, None),
+        (16, 8, None),
+        (16, 11, None),
+        (700, 11, None),
+        (16, 12, Some(12)),
+    ];
+    for (elapsed_ms, view_distance, sent) in frames {
+        frame(&mut app, elapsed_ms, view_distance);
+        if let Some(sent) = sent {
+            server.assert_next_information(configured, sent).unwrap();
+        }
+    }
+}
+
+#[test]
+fn a_leave_ends_the_session_and_a_second_join_connects_again() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let mut app = client(&listener, 8);
+    let _first = Server::join(&listener).unwrap();
+    spawned_connection(&mut app);
+
+    app.world_mut().write_message(LeaveRequest);
+    app.update();
+    let ended: Vec<_> = app
+        .world_mut()
+        .resource_mut::<Messages<ConnectionEnded>>()
+        .drain()
+        .map(|ended| ended.reason)
+        .collect();
+    assert!(matches!(ended[..], [ConnectionEnd::Left]), "{ended:?}");
+    let mut sessions = app.world_mut().query::<&ClientSession>();
+    assert_eq!(sessions.iter(app.world()).count(), 0);
+
+    join(&mut app, &listener, 8);
+    let _second = Server::join(&listener).unwrap();
+    spawned_connection(&mut app);
+}

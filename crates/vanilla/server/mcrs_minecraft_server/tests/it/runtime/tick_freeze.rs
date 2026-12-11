@@ -1,19 +1,23 @@
 use bevy_ecs::entity::Entity;
 use bevy_time::TimeUpdateStrategy;
 use mcrs_minecraft_command_engine::CommandPlugin;
-use mcrs_minecraft_engine_entity_motion::MotionState;
+use mcrs_minecraft_engine_bus::{GameTime, PacketPayload};
+use mcrs_minecraft_engine_entity_motion_state::MotionState;
 use mcrs_minecraft_engine_host::{ServerStateHostPlugin, WorldClockHostPlugin};
-use mcrs_minecraft_engine_shared::{GameTime, PacketPayload};
-use mcrs_minecraft_engine_world::tick_pace::TickPace;
-use mcrs_minecraft_environment::{AdvanceTime, WorldClockPlugin};
+use mcrs_minecraft_engine_registries::WorldClockPlugin;
+use mcrs_minecraft_engine_tick::TickPace;
+use mcrs_minecraft_environment::AdvanceTime;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Bounded, VarInt};
-use mcrs_minecraft_protocol_game::clientbound::{ClientboundTickingState, ClientboundTickingStep};
-use mcrs_minecraft_protocol_game::serverbound::ServerboundChatCommand;
-use mcrs_minecraft_protocol_game::text::TextContent;
+use mcrs_minecraft_protocol_clientbound::clientbound::{
+    ClientboundTickingState, ClientboundTickingStep,
+};
+use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
 use mcrs_minecraft_server::VanillaEntityPhysicsPlugin;
-use mcrs_minecraft_vanilla_command::{VanillaCommandsPlugin, WorldCommandsPlugin};
+use mcrs_minecraft_text::TextContent;
+use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
+use mcrs_minecraft_vanilla_server_state::ServerStateCommandsPlugin;
 
 use crate::command::commands::load_stone_column;
 use crate::host_app::{self, PlayServer};
@@ -38,7 +42,7 @@ fn start() -> PlayServer {
     app.add_plugins(WorldClockHostPlugin);
     app.add_plugins(CommandPlugin::<VanillaCommands>::new());
     app.add_plugins(VanillaCommandsPlugin);
-    app.add_plugins(WorldCommandsPlugin);
+    app.add_plugins(ServerStateCommandsPlugin);
     app.add_plugins(VanillaEntityPhysicsPlugin);
     PlayServer::start(app, &[(OPERATOR, 4)], 0)
 }

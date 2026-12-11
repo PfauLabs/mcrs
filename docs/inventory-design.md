@@ -93,10 +93,15 @@ The layer numbers are those of `CLAUDE.md`. Each name has the prefix `mcrs_minec
 | `menu_key` | 3, data | none | new | `MenuType` and the keys of the menu registry |
 | `inventory_client_view` | 3 | none | changed | `StateId`, `ClientView` |
 | `inventory_file` | 3, data | none | new | `PlayerItems`, the inventory keys of a player file |
-| `engine_item` | 4 | required | changed | stacks as entities, `SlotChanged`, `SlotPolicy`, gates, `RequestCheck`, request sources |
+| `engine_item` | 4 | required | changed | stacks as entities, `SlotChanged` |
+| `engine_item_request` | 4 | required | new | `Request`, `RequestId`, request sources |
+| `engine_slot_gate` | 4 | required | new | `SlotPolicy`, `SlotAccess`, gates, `register_slot_gate` |
+| `engine_item_commit` | 4 | required | new | the commit of a request, `.request(..)`, `RequestCheck`, `RequestResult`, `RequestDrop` |
 | `player_holders` | 5 | required | new | the player holders, the vanilla slot policy of the player holders, the restore of their stacks |
 | `vanilla_inventory` | 5 | required | changed | gameplay: close, hand actions, creative, drops, persistence glue |
-| `inventory_server` | 5, edge | required | new | packet decode, click to request, `MenuSync`, the sync, `set_held_slot` |
+| `inventory_server` | 5, edge | required | new | click to request, `MenuSync`, the sent selected slot |
+| `inventory_server_decode` | 5, edge | required | new | the stock decode of the inventory packets into `InventoryInput` |
+| `inventory_server_sync` | 5, edge | required | new | the sync of the open menus into packets, `set_held_slot` |
 
 Notes:
 
@@ -107,8 +112,11 @@ Dependency rules:
 
 - `vanilla_inventory` depends on no packet crate, no network crate, `inventory_click` or
   `inventory_client_view`. It builds and runs in a test app without them.
-- `inventory_server` depends on `vanilla_inventory` and the packet crates. Nothing
-  depends on `inventory_server` except an application.
+- `inventory_server` depends on no packet crate and no network crate. Only
+  `inventory_server_sync`, `inventory_server_decode` and an application depend on it.
+- `inventory_server_sync` depends on the packet crates and not on `inventory_server_decode`.
+- `inventory_server_decode` depends on the network crates. Nothing depends on it except an
+  application.
 - `inventory_menu` no longer names `Holder` of `inventory_player` in an entry. It keeps `EquipSlot` for a route.
 - `engine_item` knows no player, no menu and no edition.
 
@@ -120,6 +128,12 @@ Each item below is `pub`. All other items are `pub(crate)`. Each subsection give
 layer and one contract line for each name.
 
 ## 4.1 `mcrs_minecraft_engine_item` (layer 5), additions
+
+The names of this section are in four crates. `engine_slot_gate` holds `Gate`, `GateId`,
+`GateQuery`, `GateFn`, `SlotAccess`, `SlotPolicy` and `SlotGateAppExt`. `engine_item_request`
+holds `RequestSource`, `RequestId`, `RequestKind`, `Request` and `RequestSourceAppExt`.
+`engine_item_commit` holds `RequestCheck`, `Denial`, `Refusal`, `RequestResult` and
+`RequestCommandsExt`. `engine_item` holds the other names.
 
 ```rust
 #[derive(Message)]
@@ -143,6 +157,7 @@ pub struct RequestId { pub source: RequestSource, pub serial: u32 }
 pub enum RequestKind { Action, Close }
 impl Request {
     pub fn close(id: RequestId) -> Self;
+    pub fn with(self, op: Op<SlotRef, Entity>) -> Self;
     pub fn kind(&self) -> RequestKind;
     pub fn id(&self) -> RequestId;
     pub fn ops(&self) -> impl Iterator<Item = Op<SlotRef, Entity>> + '_;
@@ -158,9 +173,14 @@ pub enum Refusal { Rejected(Rejected), Denied(Denial) }
 pub struct RequestResult { pub holder: Entity, pub id: RequestId, pub outcome: Result<(), Refusal> }
 
 pub enum RegisterError { DuplicateKey, MaskFull, UnsupportedStorage, GateTableFull, SourcesExhausted }
-pub trait ItemAppExt {
-    fn register_slot_gate(&mut self, gate: GateFn) -> Result<GateId, RegisterError>;
+pub trait RequestSourceAppExt {                          // in `engine_item_request`
     fn allocate_request_source(&mut self) -> Result<RequestSource, RegisterError>;
+}
+pub trait SlotGateAppExt {                               // in `engine_slot_gate`
+    fn register_slot_gate(&mut self, gate: GateFn) -> Result<GateId, RegisterError>;
+}
+pub trait RequestCommandsExt {                           // in `engine_item_commit`
+    fn request(&mut self, request: Request) -> &mut Self;
 }
 pub trait StackCommandsExt {
     fn touch(&mut self) -> &mut Self;
@@ -272,21 +292,48 @@ the serial of `RequestId`.
 
 ```rust
 pub struct InventoryServerPlugin;
-pub enum InventoryServerSet { Sync }
 #[derive(Message)] #[non_exhaustive] pub enum InventoryInput { Click { .. }, Close { .. }, Hand { .. }, CreativeSet { .. }, SelectSlot { .. } }
 pub struct ClaimedSlot { pub index: u16, pub view: SlotView }
 #[derive(Component)] pub struct MenuSync { /* private */ }
 impl MenuSync {
+    pub fn new(container_id: u8, len: u16) -> Self;
     pub fn state_id(&self) -> StateId;
+    pub fn advance_state_id(&mut self) -> StateId;
     pub fn view(&self) -> &ClientView;
+    pub fn view_mut(&mut self) -> &mut ClientView;
     pub fn container_id(&self) -> u8;
+    pub fn close_origin(&self) -> CloseOrigin;
 }
+pub enum CloseOrigin { Server, Client }
+#[derive(Resource)] pub struct MenuQueue { pub content: Vec<Entity> }
+impl MenuQueue { pub fn settle(&mut self); }
+#[derive(Component)] pub struct SentSelected(pub u8);
+pub struct MenuSlots<'menu> { pub layout: &'menu MenuLayout, pub parts: &'menu MenuParts }
+impl MenuSlots<'_> { pub fn slot(&self, index: u16) -> Option<SlotRef>; }
 ```
+
+`inventory_server_sync`:
+
+```rust
+pub struct InventorySyncPlugin;
+pub enum InventoryServerSet { Sync }
+```
+
+`inventory_server_decode`:
+
+```rust
+pub struct InventoryDecodePlugin;
+```
+
+The sync reads `MenuSync`, `CloseOrigin`, `MenuQueue`, `SentSelected` and `MenuSlots` of
+`inventory_server`.
 
 | Name | Contract |
 |-|-|
-| `InventoryServerPlugin` | Decodes the inventory packets, applies them in `InventorySet::Input`, and syncs each open menu. |
-| `InventoryServerSet::Sync` | The comparison and the packets. After `TickSet::Project`, before `TickSet::Output`. |
+| `InventoryServerPlugin` | Applies each `InventoryInput` in `InventorySet::Input`. |
+| `InventorySyncPlugin` | In `inventory_server_sync`. Syncs each open menu and the held slot of each player in `InventoryServerSet::Sync`. |
+| `InventoryDecodePlugin` | In `inventory_server_decode`. Decodes the five inventory packets of a client into `InventoryInput`. A server that checks the packets itself does not add it. |
+| `InventoryServerSet::Sync` | In `inventory_server_sync`. The comparison and the packets. After `TickSet::Project`, before `TickSet::Output`. |
 | `InventoryInput` | One decoded inventory packet with its Java fields. It is today's `InventoryInput`. Read only for a user. |
 | `ClaimedSlot` | A field type of `InventoryInput::Click`: the menu entry and the client view that the click gives for it. |
 | `MenuSync` | A component of a menu: the state id, the client view and the container id of that menu. |
@@ -302,15 +349,15 @@ The edge owns `MenuSync` and the sent selected slot. No gameplay crate reads the
 
 Each sketch names the crates and the names that the use case needs.
 
-**Proxy.** Crates: `item_stack`, the protocol crates. It depends on no inventory crate.
+**Proxy.** Crates: `item_stack`, `item_stack_wire`, the protocol crates. It depends on no inventory crate.
 
 **Minigame: kit.** Crates: `engine_item`, `vanilla_inventory`. `give` adds one stack.
 `restore_items(kit.clone())` replaces all stacks by a `PlayerItems` value.
 
-**Minigame: locked slot.** Crate: `engine_item`. The plugin changes one entry of the policy:
+**Minigame: locked slot.** Crates: `engine_item`, `engine_slot_gate`. The plugin changes one entry of the policy:
 `policy.set(8, SlotAccess { limit: 99, take: Gate::Refuses, place: Gate::Refuses })`.
 
-**Minigame: veto.** Crate: `engine_item`. An observer denies a request of a frozen player:
+**Minigame: veto.** Crates: `engine_item`, `engine_item_commit`. An observer denies a request of a frozen player:
 
 ```rust
 fn freeze(mut check: On<RequestCheck>, frozen: Query<(), With<Frozen>>, source: Res<ArenaSource>) {
@@ -336,12 +383,12 @@ for (index, stack) in file.items.slots.iter().enumerate() { /* draw the slot */ 
 **Anti-cheat and analytics.** One system has a `MessageReader` for each of `InventoryInput`,
 `RequestResult`, `RequestDrop` and `SlotChanged`. It writes nothing.
 
-**Bedrock edge.** Crates: `engine_item`, `vanilla_inventory`. The edge allocates
+**Bedrock edge.** Crates: `engine_item`, `engine_item_commit`, `vanilla_inventory`. The edge allocates
 one `RequestSource`. One stack request is one `Request` (ITX-BED-002):
 
 ```rust
 let id = RequestId { source: bedrock.source, serial: packet_request_id };
-let request = Request::new(id).split(from, to, amount);         // `Take`, `Place` (ITX-BED-001)
+let request = Request::new(id).with(Op::Split { from, to, count: amount });         // `Take`, `Place` (ITX-BED-001)
 commands.entity(player).request(request);
 ```
 

@@ -1,0 +1,66 @@
+[package]
+name = "mcrs_minecraft_client_local_player"
+description = "The systems that drive the local player of a Minecraft client: the walk, the block breaking, the load of a level and the attributes"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mcrs_minecraft_attack_cooldown = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_attribute_key.workspace = true
+mcrs_minecraft_block = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_block_key.workspace = true
+mcrs_minecraft_client_column.workspace = true
+mcrs_minecraft_client_column_cache.workspace = true
+mcrs_minecraft_client_player.workspace = true
+mcrs_minecraft_client_session.workspace = true
+mcrs_minecraft_client_world.workspace = true
+mcrs_minecraft_collision_query.workspace = true
+mcrs_minecraft_core = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_damage = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_engine_entity.workspace = true
+mcrs_minecraft_engine_item.workspace = true
+mcrs_minecraft_engine_slots.workspace = true
+mcrs_minecraft_entity.workspace = true
+mcrs_minecraft_entity_attribute = { workspace = true, features = ["bevy", "wire"] }
+mcrs_minecraft_entity_tick.workspace = true
+mcrs_minecraft_entity_type_key.workspace = true
+mcrs_minecraft_entity_visual = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_inventory_input.workspace = true
+mcrs_minecraft_item_stack.workspace = true
+mcrs_minecraft_motion_state.workspace = true
+mcrs_minecraft_network = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_player_holders.workspace = true
+mcrs_minecraft_player_motion_state.workspace = true
+mcrs_minecraft_player_tick.workspace = true
+mcrs_minecraft_protocol.workspace = true
+mcrs_minecraft_protocol_clientbound.workspace = true
+mcrs_minecraft_protocol_field.workspace = true
+mcrs_minecraft_protocol_serverbound.workspace = true
+mcrs_minecraft_volume.workspace = true
+mcrs_voxel.workspace = true
+bevy = { version = "0.20.1", default-features = false, features = [
+    "std",
+    "async_executor",
+    "bevy_asset",
+    "bevy_log",
+] }
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+bevy = { version = "0.20.1", default-features = false, features = ["multi_threaded"] }
+
+[target.'cfg(target_family = "wasm")'.dependencies]
+bevy = { version = "0.20.1", default-features = false, features = ["web"] }
+getrandom = { version = "0.4", features = ["wasm_js"] }
+
+[dev-dependencies]
+mcrs_minecraft_client_fixtures.workspace = true
+mcrs_minecraft_client_session_fixtures.workspace = true
+mcrs_minecraft_pose.workspace = true
+mcrs_minecraft_registry_fixtures.workspace = true

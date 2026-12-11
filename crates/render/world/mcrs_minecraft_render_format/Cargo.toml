@@ -1,0 +1,15 @@
+[package]
+name = "mcrs_minecraft_render_format"
+description = "What a pass without Bevy shares with the world frame: the frame view, the target formats, the depth pyramid entry and two shader texts"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+glam = { workspace = true, features = ["std"] }
+wgpu = { version = "30", default-features = false }

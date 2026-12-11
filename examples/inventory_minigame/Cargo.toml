@@ -20,9 +20,12 @@ bevy_app.workspace = true
 bevy_ecs.workspace = true
 mcrs_minecraft_engine_inventory_menu.workspace = true
 mcrs_minecraft_engine_item.workspace = true
+mcrs_minecraft_engine_slots.workspace = true
+mcrs_minecraft_engine_item_commit.workspace = true
+mcrs_minecraft_engine_item_request.workspace = true
+mcrs_minecraft_engine_slot_gate.workspace = true
 mcrs_minecraft_inventory_file.workspace = true
 mcrs_minecraft_inventory_menu.workspace = true
-mcrs_minecraft_item_component.workspace = true
 mcrs_minecraft_item_stack.workspace = true
 mcrs_minecraft_item_table.workspace = true
 mcrs_minecraft_menu_key.workspace = true
@@ -30,7 +33,8 @@ mcrs_minecraft_text.workspace = true
 mcrs_minecraft_vanilla_inventory.workspace = true
 
 [dev-dependencies]
-mcrs_minecraft_engine_world.workspace = true
+mcrs_minecraft_engine_entity.workspace = true
+mcrs_minecraft_inventory_transaction.workspace = true
 
 [[test]]
 name = "it"

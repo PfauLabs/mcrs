@@ -1,0 +1,38 @@
+[package]
+name = "mcrs_minecraft_client_headless"
+description = "The core plugins of a Minecraft client without a window or a renderer, and the headless client that runs them"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mcrs_minecraft_client_session.workspace = true
+mcrs_minecraft_assets.workspace = true
+mcrs_minecraft_block = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_client_entity.workspace = true
+mcrs_minecraft_client_player.workspace = true
+mcrs_minecraft_client_world.workspace = true
+mcrs_minecraft_client_chat.workspace = true
+mcrs_minecraft_client_local_player.workspace = true
+mcrs_minecraft_client_column_cache.workspace = true
+mcrs_minecraft_datapack.workspace = true
+mcrs_minecraft_inventory_predict.workspace = true
+mcrs_minecraft_network = { workspace = true, features = ["bevy"] }
+bevy = { version = "0.20.1", default-features = false, features = [
+    "std",
+    "async_executor",
+    "bevy_asset",
+    "bevy_log",
+] }
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+bevy = { version = "0.20.1", default-features = false, features = ["multi_threaded"] }
+
+[target.'cfg(target_family = "wasm")'.dependencies]
+bevy = { version = "0.20.1", default-features = false, features = ["web"] }

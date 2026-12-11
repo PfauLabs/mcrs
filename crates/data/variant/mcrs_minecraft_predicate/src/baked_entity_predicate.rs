@@ -2,21 +2,23 @@ use core::num::NonZeroU32;
 
 use fixedbitset::FixedBitSet;
 use glam::DVec3;
-use mcrs_minecraft_item::component::predicate::MobEffectsPredicate;
+use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_resource_id::Id;
+use mcrs_minecraft_value_provider::bounds::MinMaxBounds;
 use mcrs_voxel::BlockPos;
 
-use crate::baked_location_predicate::BakedLocationPredicate;
 use crate::distance_predicate::DistancePredicate;
 use crate::entity_flags_predicate::EntityFlagsPredicate;
 use crate::entity_tags_predicate::EntityTagsPredicate;
 use crate::entity_view::EntityView;
 use crate::equipment_predicate::BakedEquipmentTest;
-use crate::location_view::LocationView;
 use crate::movement_predicate::MovementPredicate;
 use crate::predicate_scratch::PredicateScratch;
 use crate::predicate_tables::PredicateTables;
 use crate::slots_predicate::BakedSlotTest;
+use mcrs_minecraft_location_predicate::BakedLocationPredicate;
+use mcrs_minecraft_location_predicate::LocationView;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct BakedEntityPredicate {
@@ -26,7 +28,7 @@ pub struct BakedEntityPredicate {
     pub(crate) movement_affected_by: Option<BakedLocationPredicate>,
     pub(crate) distance: Option<DistancePredicate>,
     pub(crate) movement: Option<MovementPredicate>,
-    pub(crate) effects: Option<MobEffectsPredicate>,
+    pub(crate) effects: Option<Box<[EffectTest]>>,
     pub(crate) nbt: Option<NbtCompound>,
     pub(crate) flags: Option<EntityFlagsPredicate>,
     pub(crate) living: LivingTest,
@@ -39,6 +41,15 @@ pub struct BakedEntityPredicate {
     pub(crate) slots: Box<[BakedSlotTest]>,
     pub(crate) entity_tags: Option<EntityTagsPredicate>,
     pub(crate) deferred: DeferredTest,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct EffectTest {
+    pub(crate) kind: Id<MobEffect>,
+    pub(crate) amplifier: MinMaxBounds<i32>,
+    pub(crate) duration: MinMaxBounds<i32>,
+    pub(crate) ambient: Option<bool>,
+    pub(crate) visible: Option<bool>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -123,13 +134,13 @@ impl BakedEntityPredicate {
         let world = context.world;
         let at = |predicate: &BakedLocationPredicate,
                   position: Option<DVec3>,
-                  scratch: &mut PredicateScratch| {
+                  block_entity: &mut NbtCompound| {
             position.is_some_and(|position| {
-                predicate.matches(world, position, context.tables.smoke, scratch)
+                predicate.matches(world, position, context.tables.smoke, block_entity)
             })
         };
         if let Some(location) = &self.location
-            && !at(location, world.position(entity), scratch)
+            && !at(location, world.position(entity), &mut scratch.block_entity)
         {
             return false;
         }
@@ -138,7 +149,11 @@ impl BakedEntityPredicate {
                 Some(true) => world.support_position(entity),
                 Some(false) | None => None,
             };
-            if !at(stepping_on, support.map(block_centre), scratch) {
+            if !at(
+                stepping_on,
+                support.map(block_centre),
+                &mut scratch.block_entity,
+            ) {
                 return false;
             }
         }
@@ -146,7 +161,7 @@ impl BakedEntityPredicate {
             && !at(
                 affected_by,
                 world.movement_position(entity).map(block_centre),
-                scratch,
+                &mut scratch.block_entity,
             )
         {
             return false;
@@ -172,17 +187,19 @@ impl BakedEntityPredicate {
         };
         let effects = self.effects.as_ref().is_none_or(|effects| {
             world.is_living(entity) == Some(true)
-                && effects.0.iter().all(|(kind, expected)| {
-                    world.active_effect(entity, *kind).is_some_and(|effect| {
-                        expected.amplifier.matches(effect.amplifier)
-                            && expected.duration.matches(effect.duration)
-                            && expected
-                                .ambient
-                                .is_none_or(|ambient| ambient == effect.ambient)
-                            && expected
-                                .visible
-                                .is_none_or(|visible| visible == effect.visible)
-                    })
+                && effects.iter().all(|expected| {
+                    world
+                        .active_effect(entity, expected.kind)
+                        .is_some_and(|effect| {
+                            expected.amplifier.matches(effect.amplifier)
+                                && expected.duration.matches(effect.duration)
+                                && expected
+                                    .ambient
+                                    .is_none_or(|ambient| ambient == effect.ambient)
+                                && expected
+                                    .visible
+                                    .is_none_or(|visible| visible == effect.visible)
+                        })
                 })
         });
         let nbt = self.nbt.as_ref().is_none_or(|nbt| {

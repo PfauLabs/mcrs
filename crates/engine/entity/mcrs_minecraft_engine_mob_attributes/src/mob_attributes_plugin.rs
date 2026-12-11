@@ -4,10 +4,10 @@ use bevy_app::Plugin;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::common_conditions::on_message;
 use mcrs_minecraft_damage::Defence;
-use mcrs_minecraft_engine_physics::Mob;
-use mcrs_minecraft_engine_physics::MobPublish;
-use mcrs_minecraft_engine_player::OwnAttributesSet;
-use mcrs_minecraft_engine_world::tick::TickSet;
+use mcrs_minecraft_engine_mob::Mob;
+use mcrs_minecraft_engine_mob::MobPublish;
+use mcrs_minecraft_engine_player_state::OwnAttributesSet;
+use mcrs_minecraft_engine_tick::TickSet;
 
 use crate::apply_attribute_edits::apply_attribute_edits;
 use crate::attribute_changed::AttributeChanged;

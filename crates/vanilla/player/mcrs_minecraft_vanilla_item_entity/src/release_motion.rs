@@ -4,18 +4,18 @@ use bevy_ecs::observer::On;
 use bevy_ecs::system::Commands;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::ResMut;
-use mcrs_minecraft_engine_entity_motion::MotionKind;
-use mcrs_minecraft_engine_entity_motion::MotionState;
 use mcrs_minecraft_engine_entity_motion_replication::Appearance;
 use mcrs_minecraft_engine_entity_motion_replication::MotionId;
 use mcrs_minecraft_engine_entity_motion_replication::PublishedTile;
+use mcrs_minecraft_engine_entity_motion_state::MotionKind;
+use mcrs_minecraft_engine_entity_motion_state::MotionState;
 use mcrs_minecraft_engine_item::Dropped;
 use mcrs_minecraft_item_entity::ItemEntity;
 
 use crate::Owner;
-use crate::Thrower;
 use crate::publish_items::Release;
 use crate::publish_items::Released;
+use mcrs_minecraft_vanilla_item_launch::Thrower;
 
 pub(crate) fn release_motion(
     replaced: On<Discard<Dropped>>,

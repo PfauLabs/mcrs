@@ -1,4 +1,4 @@
-use mcrs_minecraft_move_validate::Move;
+use mcrs_minecraft_move_report::Move;
 use mcrs_minecraft_player_tick::PlayerInput;
 
 #[derive(Clone, Debug, Default, PartialEq)]

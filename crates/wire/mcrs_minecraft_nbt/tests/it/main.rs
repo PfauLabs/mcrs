@@ -1,8 +1,8 @@
 #![cfg(test)]
-mod array_kinds;
-mod budget;
 mod compound_keys;
-mod declared_lengths;
-mod encodings;
 mod equality;
 mod merge;
+mod nbt_depth;
+mod negative_zero;
+mod positive_zero;
+mod split_wire_below;

@@ -11,20 +11,18 @@ use bevy_math::DVec3;
 use bevy_tasks::block_on;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_engine_block::DimensionBlockRules;
-use mcrs_minecraft_engine_host::{AutosaveCadence, DimCells};
+use mcrs_minecraft_engine_block_update::BlockSetRequest;
+use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
+use mcrs_minecraft_engine_cells::{AutosaveCadence, DimCells};
+use mcrs_minecraft_engine_dimension::{Dimension, InDimension};
+use mcrs_minecraft_engine_entity::{Player, Transform};
 use mcrs_minecraft_engine_server::{Placement, WorldCells, runner};
-use mcrs_minecraft_engine_shared::OutboundPlayerPacket;
-use mcrs_minecraft_engine_world::block_update::BlockSetRequest;
-use mcrs_minecraft_engine_world::entity::physics::Transform;
-use mcrs_minecraft_engine_world::entity::player::Player;
-use mcrs_minecraft_engine_world::entity::player::chunk_view::{PlayerViewDistance, SentChunkView};
-use mcrs_minecraft_engine_world::session::{Owner, PlayerSession};
-use mcrs_minecraft_engine_world::world::dimension::{Dimension, InDimension};
+use mcrs_minecraft_engine_session::{Owner, PlayerSession, PlayerViewDistance, SentChunkView};
+use mcrs_minecraft_random_tick::BlockUpdateFlags;
 use mcrs_minecraft_server::MinecraftServerPlugins;
-use mcrs_minecraft_simulation::BlockUpdateFlags;
 use mcrs_minecraft_vanilla_light::{ColdLightLink, LightLink};
-use mcrs_minecraft_vanilla_worldgen::WorldGeneration;
-use mcrs_minecraft_worldgen_generator::stages::FillContext;
+use mcrs_minecraft_vanilla_worldgen_noise::WorldGeneration;
+use mcrs_minecraft_worldgen_generator::stages::FeatureDecoration;
 use mcrs_voxel::{BlockPos, BlockStateId};
 
 use crate::connection::configuration_registries::ASSETS;
@@ -88,10 +86,10 @@ pub fn wait_for_generation(app: &mut App, label: Entity) {
     let deadline = Instant::now() + PATIENCE;
     loop {
         app.insert_resource(AutosaveCadence::default());
-        if cell_worlds(app, label)
-            .into_iter()
-            .next()
-            .is_some_and(|world| world.contains_resource::<FillContext>())
+        if app
+            .world()
+            .get::<WorldGeneration<FeatureDecoration>>(label)
+            .is_some()
         {
             return;
         }
@@ -105,7 +103,10 @@ pub fn wait_for_generation(app: &mut App, label: Entity) {
 
 pub fn wait_for_steps(app: &mut App, label: Entity) {
     block_on(app.world_mut().resource_mut::<DimCells>().stores_answered());
-    if let Some(mut generation) = app.world_mut().get_resource_mut::<WorldGeneration>() {
+    if let Some(mut generation) = app
+        .world_mut()
+        .get_mut::<WorldGeneration<FeatureDecoration>>(label)
+    {
         block_on(generation.answered());
     }
     for world in cell_worlds(app, label) {

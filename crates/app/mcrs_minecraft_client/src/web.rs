@@ -14,12 +14,15 @@ use mcrs_minecraft_registries::CurrentRegistries;
 
 use crate::config::{Knobs, TerrainLimits};
 use crate::{ClientPlugins, ClientTerrainPlugin, vanilla};
-use mcrs_minecraft_client_world::block_breaking::BlockBreakingPlugin;
-use mcrs_minecraft_client_world::game_mode::GameModePlugin;
+use mcrs_minecraft_client_local_player::block_breaking::BlockBreakingPlugin;
+use mcrs_minecraft_client_local_player::local_player_plugin::LocalPlayerPlugin;
+use mcrs_minecraft_client_player::{
+    ClientPlayerPlugin, GameModePlugin, TICKS_PER_SECOND, player_at,
+};
+use mcrs_minecraft_client_session::{ClientRegistriesPlugin, SessionSet};
+use mcrs_minecraft_client_world::client_world_plugin::ClientWorldPlugin;
 use mcrs_minecraft_client_world::hotbar_sync::HotbarSyncPlugin;
-use mcrs_minecraft_client_world::local_player_plugin::LocalPlayerPlugin;
-use mcrs_minecraft_client_world::registries::{ClientRegistriesPlugin, SessionSet};
-use mcrs_minecraft_client_world::{local_player, player_at};
+use mcrs_minecraft_inventory_predict::InventoryPredictPlugin;
 
 pub const CANVAS: &str = "#mcrs";
 
@@ -111,13 +114,16 @@ pub fn run() {
     }))
     .add_plugins(ClientPlugins(knobs.clone()))
     .add_plugins((
+        ClientPlayerPlugin,
         LocalPlayerPlugin,
+        ClientWorldPlugin,
         GameModePlugin,
         BlockBreakingPlugin,
         HotbarSyncPlugin,
         ClientRegistriesPlugin::default(),
+        InventoryPredictPlugin,
     ))
-    .insert_resource(Time::<Fixed>::from_hz(local_player::TICKS_PER_SECOND))
+    .insert_resource(Time::<Fixed>::from_hz(TICKS_PER_SECOND))
     .insert_resource(WorldClocks::default())
     .insert_resource(AdvanceTime(frozen_at.is_none()))
     .insert_resource(WeatherLevel::default());
@@ -133,15 +139,16 @@ pub fn run() {
 
     app.add_plugins(ClientTerrainPlugin(TERRAIN_LIMITS));
     #[cfg(feature = "dev")]
-    app.add_plugins(crate::dev::DevPlugin {
+    app.add_plugins(mcrs_minecraft_client_dev::DevPlugin {
         preselected_world: None,
+        knobs: knobs.dev(),
     });
 
     match server(&knobs) {
         Some(server) => {
             app.add_plugins(ClientNetworkPlugin {
                 holds_vanilla_pack: false,
-                play: Some(mcrs_minecraft_client_world::game_packets::GAME_CLIENTBOUND),
+                play: Some(mcrs_minecraft_client_session::GAME_CLIENTBOUND),
             });
             let join = JoinRequest {
                 server,
@@ -152,9 +159,7 @@ pub fn run() {
             app.add_systems(Startup, move |mut requests: MessageWriter<JoinRequest>| {
                 requests.write(join.clone());
             });
-            app.add_plugins(
-                mcrs_minecraft_client_world::column_cache_plugin::ColumnCachePlugin::default(),
-            );
+            app.add_plugins(mcrs_minecraft_client_column_cache::ColumnCachePlugin::default());
             app.add_plugins(mcrs_minecraft_client_entity::ClientEntityPlugin);
         }
         None => {
@@ -163,8 +168,7 @@ pub fn run() {
                  The server logs both at startup."
             );
             let (yaw, pitch) = knobs.look_override().unwrap_or((0.0, 0.0));
-            app.world_mut()
-                .spawn(player_at::player_at(SPAWN, yaw, pitch));
+            app.world_mut().spawn(player_at(SPAWN, yaw, pitch));
         }
     }
     app.run();

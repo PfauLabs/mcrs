@@ -4,7 +4,7 @@ use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_worldgen_feature::placer::{Predicate, WorldGenVolume};
 use mcrs_voxel::BlockPos;
 
-use crate::tree::provider::StateProvider;
+use mcrs_minecraft_worldgen_tree_place::provider::StateProvider;
 
 #[derive(Clone, Debug)]
 pub struct CompiledSingleBlockPillar {
@@ -47,7 +47,7 @@ mod tests {
     use glam::IVec3;
 
     use super::*;
-    use crate::tree::provider::fake::{AIR, FakeVolume};
+    use mcrs_minecraft_worldgen_fixtures::{AIR, FakeVolume};
 
     const BASALT: VoxelId = VoxelId(7);
     const STONE: VoxelId = VoxelId(8);

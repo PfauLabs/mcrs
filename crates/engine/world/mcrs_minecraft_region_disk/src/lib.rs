@@ -1,7 +1,5 @@
 mod column_encoder;
-pub mod column_ticks;
 mod quarantine;
-pub mod stored_column;
 
 use mcrs_minecraft_anvil::ChunkDecodeReport;
 use std::fmt;
@@ -12,12 +10,12 @@ use mcrs_engine_store::{
     BatchRecord, ChunkVersion, DiskRead, DiskStore, EncodeEnd, Encoding, ForceOutcome,
     RecordDecision, RecordSize, VersionedChunk,
 };
-pub use mcrs_minecraft_anvil::{RecordCompression, SynchronousWrites};
 
 use mcrs_atomic_file::force_directory;
 use mcrs_minecraft_anvil::{
-    AnvilError, Chunk, ErrorKind, Heightmaps, HeldHeader, PaletteLookup, PaletteNames, Properties,
-    RecordPayload, RegionFile, RegionRecord, SavedBlockTick, SavedFluidTick, Section,
+    Chunk, ChunkError, ColumnTicks, Heightmaps, PaletteLookup, PaletteNames, Properties,
+    SavedBlockTick, SavedFluidTick, Section, StoredColumn, StoredSection, StoredTick,
+    parse_chunk_in_slot,
 };
 use mcrs_minecraft_biome_file::BiomeFile;
 use mcrs_minecraft_block::definition::{BlockDefinitions, Blocks};
@@ -32,16 +30,19 @@ use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_heightmap::{
     ColumnHeightmapSet, MotionHeightmap, NoLeavesHeightmap, SolidHeightmap, SurfaceHeightmap,
 };
+use mcrs_minecraft_region_file::{
+    HeldHeader, RecordCompression, RecordPayload, RegionError, RegionErrorKind, RegionFile,
+    RegionRecord, SynchronousWrites,
+};
 use mcrs_minecraft_registries::{Registries, Registry};
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_resource_id::Id;
-use mcrs_minecraft_volume::TickUrgency;
-use mcrs_voxel::RegionPos;
+use mcrs_minecraft_scheduled_tick::TickUrgency;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, SectionPos};
+use mcrs_voxel::{LocalPos, RegionPos};
 use rustc_hash::{FxHashMap, FxHashSet};
 
-use crate::column_ticks::{ColumnTicks, StoredTick};
-use crate::stored_column::{ChunkStatus, StoredColumn, StoredSection};
+use mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus;
 
 const OPEN_REGIONS: usize = 4;
 
@@ -187,15 +188,16 @@ impl DiskStore for RegionDisk {
             .ok_or(RegionDiskError::NoBiomes)?;
         let read = {
             let region = self.open.get(&at).ok_or(RegionDiskError::NoRegion(at))?;
-            region.read_chunk(
-                key,
-                &CorpusBlockStates(&self.blocks),
-                &RegistryBiomes(biomes),
-            )
+            let blocks = CorpusBlockStates(&self.blocks);
+            let biomes = RegistryBiomes(biomes);
+            region.read_record(key, |nbt| parse_chunk_in_slot(key, nbt, &blocks, &biomes))
         };
         match read {
-            Ok(Some(read)) if read.chunk.status == mcrs_minecraft_anvil::ChunkStatus::Full => {
-                let chunk = match stored(read.chunk) {
+            Ok(Some(read))
+                if read.value.status
+                    == mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus::Full =>
+            {
+                let chunk = match stored(read.value) {
                     Ok(chunk) => VersionedChunk {
                         version: self.durable.get(&key).copied().unwrap_or_default(),
                         chunk,
@@ -295,9 +297,9 @@ impl DiskStore for RegionDisk {
             Ok(()) => ForceOutcome::Forced,
             Err(source) => {
                 self.failed_forces.push(target);
-                ForceOutcome::Failed(RegionDiskError::Anvil(AnvilError {
+                ForceOutcome::Failed(RegionDiskError::Anvil(RegionError {
                     path: self.target_path(target),
-                    kind: ErrorKind::Io(source),
+                    kind: RegionErrorKind::Io(source),
                 }))
             }
         }
@@ -377,7 +379,7 @@ impl RegionDisk {
         }
     }
 
-    fn reopen(&mut self, at: RegionPos) -> Option<Result<RegionFile, AnvilError>> {
+    fn reopen(&mut self, at: RegionPos) -> Option<Result<RegionFile, RegionError>> {
         let reopened = self.held.get(&at)?.reopen();
         if reopened.is_ok() {
             self.held.remove(&at);
@@ -390,9 +392,9 @@ impl RegionDisk {
         at: RegionPos,
         records: impl Iterator<Item = BatchRecord<'a, ColumnPos, RecordPayload>> + Clone,
     ) -> Result<(), RegionDiskError> {
-        std::fs::create_dir_all(&self.dir).map_err(|source| AnvilError {
+        std::fs::create_dir_all(&self.dir).map_err(|source| RegionError {
             path: self.dir.clone(),
-            kind: ErrorKind::Io(source),
+            kind: RegionErrorKind::Io(source),
         })?;
         if !self.open.contains_key(&at) {
             let path = self.path(at);
@@ -492,9 +494,11 @@ impl fmt::Debug for RegionDisk {
 #[derive(Debug, thiserror::Error)]
 pub enum RegionDiskError {
     #[error(transparent)]
-    Anvil(#[from] AnvilError),
+    Anvil(#[from] RegionError),
     #[error(transparent)]
-    AnvilKind(#[from] ErrorKind),
+    Region(#[from] RegionErrorKind),
+    #[error(transparent)]
+    Chunk(#[from] ChunkError),
     #[error("section Y {0} does not fit the save")]
     SectionY(i32),
     #[error("the registries hold no biomes")]
@@ -640,7 +644,7 @@ fn chunk_of(
     let mut block_entities = column
         .block_entities
         .iter()
-        .map(mcrs_minecraft_nbt::to_nbt_compound)
+        .map(mcrs_minecraft_nbt_serde::to_nbt_compound)
         .collect::<Result<Vec<_>, _>>()?;
     block_entities.extend(column.unknown_block_entities.iter().cloned());
     let (block_ticks, fluid_ticks) = saved_ticks(&column.ticks)?;
@@ -724,7 +728,7 @@ fn stored_blocks(
     if let PalettedContainer::Homogeneous(voxel) = container {
         return Ok(ChunkBlocks::new(VoxelPalette::homogeneous(state(voxel)?)));
     }
-    let mut cells = Vec::with_capacity(SectionPos::VOLUME);
+    let mut cells = Vec::with_capacity(LocalPos::COUNT);
     for y in 0..SectionPos::SIZE {
         for z in 0..SectionPos::SIZE {
             for x in 0..SectionPos::SIZE {
@@ -778,23 +782,20 @@ fn stored(chunk: Chunk) -> Result<StoredColumn, RegionDiskError> {
             unknown_block_entities.push(compound);
         }
     }
-    Ok(StoredColumn {
-        status: chunk.status,
-        is_light_on: chunk.is_light_on,
-        inhabited_time: chunk.inhabited_time,
-        last_update: chunk.last_update,
-        min_section_y,
-        sections: dense_sections(sections, min_section_y, subsequent_y)?,
-        block_entities,
-        unknown_block_entities,
-        heightmaps,
-        retrogen: chunk.retrogen,
-        ticks,
-        structures: chunk.structures,
-        post_processing: chunk.post_processing,
-        upgrade_data: chunk.upgrade_data,
-        blending_data: chunk.blending_data,
-    })
+    let mut column = StoredColumn::new(chunk.status, min_section_y, heightmaps);
+    column.is_light_on = chunk.is_light_on;
+    column.inhabited_time = chunk.inhabited_time;
+    column.last_update = chunk.last_update;
+    column.sections = dense_sections(sections, min_section_y, subsequent_y)?;
+    column.block_entities = block_entities;
+    column.unknown_block_entities = unknown_block_entities;
+    column.retrogen = chunk.retrogen;
+    column.ticks = ticks;
+    column.structures = chunk.structures;
+    column.post_processing = chunk.post_processing;
+    column.upgrade_data = chunk.upgrade_data;
+    column.blending_data = chunk.blending_data;
+    Ok(column)
 }
 
 fn dense_sections(
@@ -814,23 +815,23 @@ fn dense_sections(
         .into_iter()
         .map(|section| {
             let Some(section) = section else {
-                return Ok(StoredSection {
-                    blocks: stored_blocks(None)?,
-                    biomes: VoxelPalette(PalettedContainer::Homogeneous(0)),
-                    block_light: None,
-                    sky_light: None,
-                });
+                return Ok(StoredSection::new(
+                    stored_blocks(None)?,
+                    VoxelPalette(PalettedContainer::Homogeneous(0)),
+                    None,
+                    None,
+                ));
             };
-            Ok(StoredSection {
-                blocks: stored_blocks(section.block_states)?,
-                biomes: VoxelPalette(section.biomes.unwrap_or(PalettedContainer::Homogeneous(0))),
-                block_light: section.block_light.map(|light| {
+            Ok(StoredSection::new(
+                stored_blocks(section.block_states)?,
+                VoxelPalette(section.biomes.unwrap_or(PalettedContainer::Homogeneous(0))),
+                section.block_light.map(|light| {
                     BlockLight(mcrs_minecraft_chunk::LightStorage::from_nibbles(&light))
                 }),
-                sky_light: section.sky_light.map(|light| {
+                section.sky_light.map(|light| {
                     SkyLight(mcrs_minecraft_chunk::LightStorage::from_nibbles(&light))
                 }),
-            })
+            ))
         })
         .collect()
 }
@@ -865,23 +866,18 @@ fn saved_ticks(
 
 fn ticks_of(block: Vec<SavedBlockTick>, fluid: Vec<SavedFluidTick>) -> ColumnTicks {
     fn stored_tick<T>(pos: BlockPos, kind: T, delay: i32, priority: i32) -> StoredTick<T> {
-        StoredTick {
-            pos,
-            kind,
-            delay,
-            priority: TickUrgency::from_saved(priority),
-        }
+        StoredTick::new(pos, kind, delay, TickUrgency::from_saved(priority))
     }
-    ColumnTicks {
-        block: block
+    ColumnTicks::new(
+        block
             .into_iter()
             .map(|tick| stored_tick(tick.pos, tick.kind.id(), tick.delay, tick.priority))
             .collect(),
-        fluid: fluid
+        fluid
             .into_iter()
             .map(|tick| stored_tick(tick.pos, tick.kind.id(), tick.delay, tick.priority))
             .collect(),
-    }
+    )
 }
 
 fn heightmaps_of(maps: &ColumnHeightmapSet) -> Heightmaps {
@@ -907,13 +903,10 @@ fn heightmaps_of(maps: &ColumnHeightmapSet) -> Heightmaps {
 mod tests {
     use super::*;
     use mcrs_engine_store::{ChunkVersion, DiskStore};
-    use mcrs_minecraft_anvil::ChunkStructures;
-    use mcrs_minecraft_anvil::UpgradeData;
-    use mcrs_minecraft_anvil::{ChunkStatus, SECTOR_BYTES};
     use mcrs_minecraft_block_key::block_keys::Block;
     use mcrs_minecraft_chunk::{LightStorage, VoxelPalette};
-    use mcrs_minecraft_game_registries::registry_load::test_registries;
-    use mcrs_minecraft_game_registries::test_corpus::test_corpus;
+    use mcrs_minecraft_region_file::SECTOR_BYTES;
+    use mcrs_minecraft_registry_fixtures::{test_corpus, test_registries};
     use mcrs_voxel::BlockPos;
     use std::path::Path;
 
@@ -961,28 +954,17 @@ mod tests {
     fn column(block: Block, biome: u8, status: ChunkStatus) -> StoredColumn {
         let blocks = test_corpus().0.clone();
         let state = blocks.default_state_of(block.id());
-        StoredColumn {
-            status,
-            is_light_on: true,
-            inhabited_time: 12,
-            last_update: 34,
-            min_section_y: 0,
-            sections: vec![StoredSection {
-                blocks: ChunkBlocks::new(VoxelPalette::homogeneous(state)),
-                biomes: VoxelPalette::homogeneous(biome),
-                block_light: Some(BlockLight(LightStorage::Uniform(15))),
-                sky_light: Some(SkyLight(LightStorage::Uniform(7))),
-            }],
-            block_entities: Vec::new(),
-            unknown_block_entities: Vec::new(),
-            heightmaps: full_maps(),
-            retrogen: None,
-            structures: ChunkStructures::default(),
-            post_processing: Vec::new(),
-            upgrade_data: UpgradeData::default(),
-            blending_data: None,
-            ticks: ColumnTicks::default(),
-        }
+        let mut column = StoredColumn::new(status, 0, full_maps());
+        column.is_light_on = true;
+        column.inhabited_time = 12;
+        column.last_update = 34;
+        column.sections = vec![StoredSection::new(
+            ChunkBlocks::new(VoxelPalette::homogeneous(state)),
+            VoxelPalette::homogeneous(biome),
+            Some(BlockLight(LightStorage::Uniform(15))),
+            Some(SkyLight(LightStorage::Uniform(7))),
+        )];
+        column
     }
 
     #[test]
@@ -1068,7 +1050,7 @@ mod tests {
         let rotated = log
             .with_text(log.default_state_id, "axis", "x")
             .expect("oak_log has an axis");
-        let mut cells = vec![log.default_state_id; SectionPos::VOLUME];
+        let mut cells = vec![log.default_state_id; LocalPos::COUNT];
         cells[1] = rotated;
         let mut column = column(Block::Stone, 0, ChunkStatus::Full);
         column.sections[0].blocks = ChunkBlocks::new(VoxelPalette::from_cells(&cells).unwrap());
@@ -1091,10 +1073,10 @@ mod tests {
         )
         .unwrap();
 
-        let region = mcrs_minecraft_anvil::RegionFile::open(dir.join("r.0.0.mca")).unwrap();
+        let region = mcrs_minecraft_region_file::RegionFile::open(dir.join("r.0.0.mca")).unwrap();
         let bytes = region.read_nbt(at).unwrap().unwrap();
         let root: NbtCompound =
-            mcrs_minecraft_nbt::from_bytes(std::io::Cursor::new(&bytes[..])).unwrap();
+            mcrs_minecraft_nbt_serde::from_bytes(std::io::Cursor::new(&bytes[..])).unwrap();
         let sections = root.get_list("sections").unwrap();
         let section = sections[0].extract_compound().unwrap();
         let palette = section
@@ -1140,7 +1122,7 @@ mod tests {
         }
         root.put_component("Heightmaps", heightmaps);
         let mut bytes = Vec::new();
-        mcrs_minecraft_nbt::to_bytes(&root, &mut bytes).unwrap();
+        mcrs_minecraft_nbt_serde::to_bytes(&root, &mut bytes).unwrap();
         let (blocks, biomes) = (PaletteNames::new(), PaletteNames::new());
         mcrs_minecraft_anvil::parse_chunk(&bytes, &blocks, &biomes).unwrap()
     }
@@ -1172,7 +1154,7 @@ mod tests {
         use mcrs_minecraft_anvil::{BlendingData, ChunkStructures, StructureStart};
         use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
         use mcrs_minecraft_resource::ResourceLocationBuf;
-        use mcrs_minecraft_volume::TickUrgency;
+        use mcrs_minecraft_scheduled_tick::TickUrgency;
         use std::collections::BTreeSet;
 
         let dir = temp_dir("extras");
@@ -1212,18 +1194,18 @@ mod tests {
             max_section: 20,
             heights: None,
         });
-        chunk.ticks.block.push(StoredTick {
-            pos: BlockPos::new(3, 5, 4),
-            kind: Block::Stone.id(),
-            delay: -2,
-            priority: TickUrgency::High,
-        });
-        chunk.ticks.fluid.push(StoredTick {
-            pos: BlockPos::new(5, 6, 7),
-            kind: Fluid::Water.id(),
-            delay: 9,
-            priority: TickUrgency::Low,
-        });
+        chunk.ticks.block.push(StoredTick::new(
+            BlockPos::new(3, 5, 4),
+            Block::Stone.id(),
+            -2,
+            TickUrgency::High,
+        ));
+        chunk.ticks.fluid.push(StoredTick::new(
+            BlockPos::new(5, 6, 7),
+            Fluid::Water.id(),
+            9,
+            TickUrgency::Low,
+        ));
 
         let blocks = test_corpus().0.clone();
         let registries = test_registries().clone();
@@ -1255,21 +1237,21 @@ mod tests {
         );
         assert_eq!(
             read.ticks.block,
-            vec![StoredTick {
-                pos: BlockPos::new(3, 5, 4),
-                kind: Block::Stone.id(),
-                delay: -2,
-                priority: TickUrgency::High,
-            }]
+            vec![StoredTick::new(
+                BlockPos::new(3, 5, 4),
+                Block::Stone.id(),
+                -2,
+                TickUrgency::High,
+            )]
         );
         assert_eq!(
             read.ticks.fluid,
-            vec![StoredTick {
-                pos: BlockPos::new(5, 6, 7),
-                kind: Fluid::Water.id(),
-                delay: 9,
-                priority: TickUrgency::Low,
-            }]
+            vec![StoredTick::new(
+                BlockPos::new(5, 6, 7),
+                Fluid::Water.id(),
+                9,
+                TickUrgency::Low,
+            )]
         );
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -1341,9 +1323,9 @@ mod tests {
 
     #[test]
     fn a_column_of_another_version_is_quarantined() {
-        use mcrs_minecraft_anvil::RegionFile;
         use mcrs_minecraft_nbt::Nbt;
         use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+        use mcrs_minecraft_region_file::RegionFile;
 
         let dir = temp_dir("old_version");
         let _ = std::fs::remove_dir_all(&dir);

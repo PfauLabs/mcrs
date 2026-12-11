@@ -23,22 +23,22 @@ sources:
   - crates/engine/entity/mcrs_minecraft_engine_damage/src/damage_plugin.rs
   - crates/engine/entity/mcrs_minecraft_engine_damage/src/apply_hits.rs
   - crates/network/mcrs_minecraft_network/src/play_pings.rs
-  - crates/engine/core/mcrs_minecraft_engine_shared/src/bus.rs
+  - crates/engine/core/mcrs_minecraft_engine_shared/src/inbound.rs
   - docs/lag-compensation.md
-  - crates/data/world/mcrs_minecraft_volume/src/lib.rs
-  - crates/engine/core/mcrs_minecraft_engine_server/src/runner.rs
+  - crates/data/storage/mcrs_minecraft_volume/src/lib.rs
+  - crates/engine/host/mcrs_minecraft_engine_server/src/runner.rs
   - tools/captures.json
   - issue:388
   - README.md
   - crates/vanilla/server/mcrs_minecraft_server/src/lib.rs
   - crates/base/math/mcrs_molang/src/lib.rs
   - crates/base/math/mcrs_molang_gpu/src/wgsl.rs
-  - crates/render/entity/mcrs_minecraft_entity_render/src/impostor_atlas.rs
-  - crates/render/world/mcrs_minecraft_render/src/arenas.rs
-  - crates/render/world/mcrs_minecraft_render/src/cull.rs
-  - crates/render/world/mcrs_minecraft_render/src/hiz.rs
-  - crates/app/mcrs_minecraft_client/src/dev_knobs.rs
-  - crates/app/mcrs_minecraft_client/src/dev.rs
+  - crates/render/entity/mcrs_minecraft_entity_gpu/src/impostor_atlas.rs
+  - crates/render/world/mcrs_minecraft_render_terrain/src/arenas.rs
+  - crates/render/world/mcrs_minecraft_render_terrain/src/cull.rs
+  - crates/render/world/mcrs_minecraft_render_deferred/src/hiz.rs
+  - crates/app/client/mcrs_minecraft_client_dev/src/dev_knobs.rs
+  - crates/app/client/mcrs_minecraft_client_dev/src/dev.rs
 verified:
   snapshot: 26.4-snapshot-7
   commit: 1cf84286c

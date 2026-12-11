@@ -1,21 +1,19 @@
-use crate::{GroundEvaluator, SearchRegion, SearchScratch};
-use mcrs_minecraft_collision_query::{NoBodies, View};
-use mcrs_minecraft_collision_shape::Aabb;
+use crate::{SearchRegion, SearchScratch};
 use mcrs_minecraft_collision_world::{
     CollisionSection, CollisionWorld, SectionLookup, SectionMasks, WorldBorder,
 };
-use mcrs_voxel::{BlockPos, BlockStateId, LocalPos, SectionPos};
+use mcrs_voxel::{BlockStateId, LocalPos, SectionPos};
 
-struct RegionWorld<'a, 'w, W: CollisionWorld + 'w> {
-    world: &'w W,
-    region: &'a SearchRegion,
-    scratch: &'a SearchScratch<W::Section<'w>>,
+pub(crate) struct RegionWorld<'a, 'w, W: CollisionWorld + 'w> {
+    pub(crate) world: &'w W,
+    pub(crate) region: &'a SearchRegion,
+    pub(crate) scratch: &'a SearchScratch<W::Section<'w>>,
 }
 enum SectionValue<'a, S> {
     Borrowed(&'a S),
     Owned(S),
 }
-struct RegionSection<'a, S> {
+pub(crate) struct RegionSection<'a, S> {
     value: SectionValue<'a, S>,
     at: SectionPos,
     region: &'a SearchRegion,
@@ -73,44 +71,5 @@ impl<'w, W: CollisionWorld> CollisionWorld for RegionWorld<'_, 'w, W> {
     }
     fn border(&self) -> Option<&WorldBorder> {
         self.world.border()
-    }
-}
-impl<W: CollisionWorld> GroundEvaluator<'_, '_, W> {
-    pub(crate) fn collides(&mut self, bounds: Aabb) -> bool {
-        let key = [
-            bounds.min.x.to_bits(),
-            bounds.min.y.to_bits(),
-            bounds.min.z.to_bits(),
-            bounds.max.x.to_bits(),
-            bounds.max.y.to_bits(),
-            bounds.max.z.to_bits(),
-        ];
-        if let Some(&hit) = self.scratch.collisions.get(&key) {
-            return hit;
-        }
-        let low = BlockPos::from(bounds.min - glam::DVec3::splat(1.000_000_1));
-        let high = BlockPos::from(bounds.max + glam::DVec3::splat(1.000_000_1));
-        for x in (low.x >> 4)..=(high.x >> 4) {
-            for y in (low.y >> 4)..=(high.y >> 4) {
-                for z in (low.z >> 4)..=(high.z >> 4) {
-                    self.queries().load_section(SectionPos::new(x, y, z));
-                }
-            }
-        }
-        let mut entities = core::mem::take(&mut self.scratch.entities);
-        let world = RegionWorld {
-            world: self.world,
-            region: self.region,
-            scratch: self.scratch,
-        };
-        let hit = mcrs_minecraft_collision_query::intersects(
-            View::new(&world, &NoBodies, self.tables),
-            &self.mob.entity,
-            bounds,
-            &mut entities,
-        );
-        self.scratch.entities = entities;
-        self.scratch.collisions.insert(key, hit);
-        hit
     }
 }

@@ -1,0 +1,451 @@
+{
+  "stacks": [
+    {
+      "name": "stick",
+      "item": "minecraft:stick",
+      "patch": {}
+    },
+    {
+      "name": "sword",
+      "item": "minecraft:diamond_sword",
+      "patch": {}
+    },
+    {
+      "name": "sword_worn",
+      "item": "minecraft:diamond_sword",
+      "patch": {
+        "minecraft:damage": 1555
+      }
+    },
+    {
+      "name": "sword_no_damage",
+      "item": "minecraft:diamond_sword",
+      "patch": {
+        "!minecraft:damage": {}
+      }
+    },
+    {
+      "name": "sword_sharpness_3",
+      "item": "minecraft:diamond_sword",
+      "patch": {
+        "minecraft:enchantments": {
+          "minecraft:sharpness": 3
+        }
+      }
+    },
+    {
+      "name": "sword_sharpness_1",
+      "item": "minecraft:diamond_sword",
+      "patch": {
+        "minecraft:enchantments": {
+          "minecraft:sharpness": 1
+        }
+      }
+    },
+    {
+      "name": "sword_binding_curse",
+      "item": "minecraft:diamond_sword",
+      "patch": {
+        "minecraft:enchantments": {
+          "minecraft:binding_curse": 1
+        }
+      }
+    },
+    {
+      "name": "stick_flag",
+      "item": "minecraft:stick",
+      "patch": {
+        "minecraft:custom_data": "{flag:1b}"
+      }
+    },
+    {
+      "name": "helmet_dyed",
+      "item": "minecraft:leather_helmet",
+      "patch": {
+        "minecraft:dyed_color": 255
+      }
+    },
+    {
+      "name": "potion_healing",
+      "item": "minecraft:potion",
+      "patch": {
+        "minecraft:potion_contents": {
+          "potion": "minecraft:healing"
+        }
+      }
+    },
+    {
+      "name": "chest_sword",
+      "item": "minecraft:chest",
+      "patch": {
+        "minecraft:container": [
+          {
+            "slot": 0,
+            "item": {
+              "id": "minecraft:diamond_sword"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "conditions": [
+    {
+      "name": "damage_durability_max_10",
+      "fields": {
+        "predicate": "minecraft:damage",
+        "value": {
+          "durability": {
+            "max": 10
+          }
+        }
+      },
+      "load_at_start": "ok",
+      "load_after_tags": "ok",
+      "world_lookup": "none",
+      "true_for": [
+        "sword_worn"
+      ],
+      "error_for": []
+    },
+    {
+      "name": "damage_empty",
+      "fields": {
+        "predicate": "minecraft:damage",
+        "value": {}
+      },
+      "load_at_start": "ok",
+      "load_after_tags": "ok",
+      "world_lookup": "none",
+      "true_for": [
+        "sword",
+        "sword_worn",
+        "sword_sharpness_3",
+        "sword_sharpness_1",
+        "sword_binding_curse",
+        "helmet_dyed"
+      ],
+      "error_for": []
+    },
+    {
+      "name": "sharpness_min_2",
+      "fields": {
+        "predicate": "minecraft:enchantments",
+        "value": [
+          {
+            "enchantments": "minecraft:sharpness",
+            "levels": {
+              "min": 2
+            }
+          }
+        ]
+      },
+      "load_at_start": "ok",
+      "load_after_tags": "ok",
+      "world_lookup": "ok",
+      "true_for": [
+        "sword_sharpness_3"
+      ],
+      "error_for": []
+    },
+    {
+      "name": "curse_tag",
+      "fields": {
+        "predicate": "minecraft:enchantments",
+        "value": [
+          {
+            "enchantments": "#minecraft:curse"
+          }
+        ]
+      },
+      "load_at_start": "ok",
+      "load_after_tags": "ok",
+      "world_lookup": "ok",
+      "true_for": [
+        "sword_binding_curse"
+      ],
+      "error_for": []
+    },
+    {
+      "name": "unknown_enchantment",
+      "fields": {
+        "predicate": "minecraft:enchantments",
+        "value": [
+          {
+            "enchantments": "mcrs:unknown"
+          }
+        ]
+      },
+      "load_at_start": "ok",
+      "load_after_tags": "ok",
+      "world_lookup": "failed",
+      "true_for": [],
+      "error_for": []
+    },
+    {
+      "name": "unknown_enchantment_tag",
+      "fields": {
+        "predicate": "minecraft:enchantments",
+        "value": [
+          {
+            "enchantments": "#mcrs:unknown"
+          }
+        ]
+      },
+      "load_at_start": "ok",
+      "load_after_tags": "ok",
+      "world_lookup": "failed",
+      "true_for": [],
+      "error_for": [
+        "stick",
+        "sword",
+        "sword_worn",
+        "sword_no_damage",
+        "sword_sharpness_3",
+        "sword_sharpness_1",
+        "sword_binding_curse",
+        "stick_flag",
+        "helmet_dyed",
+        "potion_healing",
+        "chest_sword"
+      ]
+    },
+    {
+      "name": "sharpness_or_unknown",
+      "fields": {
+        "predicate": "minecraft:enchantments",
+        "value": [
+          {
+            "enchantments": [
+              "minecraft:sharpness",
+              "mcrs:unknown"
+            ]
+          }
+        ]
+      },
+      "load_at_start": "ok",
+      "load_after_tags": "ok",
+      "world_lookup": "failed",
+      "true_for": [],
+      "error_for": []
+    },
+    {
+      "name": "custom_data_flag",
+      "fields": {
+        "predicate": "minecraft:custom_data",
+        "value": "{flag:1b}"
+      },
+      "load_at_start": "ok",
+      "load_after_tags": "ok",
+      "world_lookup": "none",
+      "true_for": [
+        "stick_flag"
+      ],
+      "error_for": []
+    },
+    {
+      "name": "custom_data_empty",
+      "fields": {
+        "predicate": "minecraft:custom_data",
+        "value": {}
+      },
+      "load_at_start": "ok",
+      "load_after_tags": "ok",
+      "world_lookup": "none",
+      "true_for": [
+        "stick",
+        "sword",
+        "sword_worn",
+        "sword_no_damage",
+        "sword_sharpness_3",
+        "sword_sharpness_1",
+        "sword_binding_curse",
+        "stick_flag",
+        "helmet_dyed",
+        "potion_healing",
+        "chest_sword"
+      ],
+      "error_for": []
+    },
+    {
+      "name": "dyed_color_any",
+      "fields": {
+        "predicate": "minecraft:dyed_color",
+        "value": {}
+      },
+      "load_at_start": "ok",
+      "load_after_tags": "ok",
+      "world_lookup": "none",
+      "true_for": [
+        "helmet_dyed"
+      ],
+      "error_for": []
+    },
+    {
+      "name": "dyed_color_any_extra",
+      "fields": {
+        "predicate": "minecraft:dyed_color",
+        "value": {
+          "rgb": 5
+        }
+      },
+      "load_at_start": "ok",
+      "load_after_tags": "ok",
+      "world_lookup": "none",
+      "true_for": [
+        "helmet_dyed"
+      ],
+      "error_for": []
+    },
+    {
+      "name": "potion_healing",
+      "fields": {
+        "predicate": "minecraft:potion_contents",
+        "value": {
+          "potions": "minecraft:healing"
+        }
+      },
+      "load_at_start": "ok",
+      "load_after_tags": "ok",
+      "world_lookup": "none",
+      "true_for": [
+        "potion_healing"
+      ],
+      "error_for": []
+    },
+    {
+      "name": "container_sword",
+      "fields": {
+        "predicate": "minecraft:container",
+        "value": {
+          "items": {
+            "contains": [
+              {
+                "items": "minecraft:diamond_sword"
+              }
+            ]
+          }
+        }
+      },
+      "load_at_start": "ok",
+      "load_after_tags": "ok",
+      "world_lookup": "none",
+      "true_for": [
+        "chest_sword"
+      ],
+      "error_for": []
+    },
+    {
+      "name": "container_sword_tag",
+      "fields": {
+        "predicate": "minecraft:container",
+        "value": {
+          "items": {
+            "contains": [
+              {
+                "items": "#minecraft:swords"
+              }
+            ]
+          }
+        }
+      },
+      "load_at_start": "error",
+      "load_after_tags": "ok",
+      "world_lookup": "none",
+      "true_for": [
+        "chest_sword"
+      ],
+      "error_for": []
+    },
+    {
+      "name": "container_unknown_tag",
+      "fields": {
+        "predicate": "minecraft:container",
+        "value": {
+          "items": {
+            "contains": [
+              {
+                "items": "#mcrs:unknown"
+              }
+            ]
+          }
+        }
+      },
+      "load_at_start": "error",
+      "load_after_tags": "error"
+    },
+    {
+      "name": "error_unknown_item",
+      "fields": {
+        "predicate": "minecraft:container",
+        "value": {
+          "items": {
+            "contains": [
+              {
+                "items": "mcrs:unknown"
+              }
+            ]
+          }
+        }
+      },
+      "load_at_start": "error",
+      "load_after_tags": "error"
+    },
+    {
+      "name": "error_unknown_key",
+      "fields": {
+        "predicate": "mcrs:unknown",
+        "value": {}
+      },
+      "load_at_start": "error",
+      "load_after_tags": "error"
+    },
+    {
+      "name": "error_no_value",
+      "fields": {
+        "predicate": "minecraft:damage"
+      },
+      "load_at_start": "error",
+      "load_after_tags": "error"
+    },
+    {
+      "name": "error_no_predicate",
+      "fields": {
+        "value": {}
+      },
+      "load_at_start": "error",
+      "load_after_tags": "error"
+    },
+    {
+      "name": "error_component_value_true",
+      "fields": {
+        "predicate": "minecraft:dyed_color",
+        "value": true
+      },
+      "load_at_start": "error",
+      "load_after_tags": "error"
+    },
+    {
+      "name": "error_unknown_potion",
+      "fields": {
+        "predicate": "minecraft:potion_contents",
+        "value": {
+          "potions": "mcrs:unknown"
+        }
+      },
+      "load_at_start": "error",
+      "load_after_tags": "error"
+    },
+    {
+      "name": "error_bad_bounds",
+      "fields": {
+        "predicate": "minecraft:damage",
+        "value": {
+          "durability": "x"
+        }
+      },
+      "load_at_start": "error",
+      "load_after_tags": "error"
+    }
+  ]
+}

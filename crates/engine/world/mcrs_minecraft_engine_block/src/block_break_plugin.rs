@@ -8,12 +8,11 @@ use crate::use_item_on_request::{UseItemOnRequest, handle_use_item_on};
 use bevy_app::{App, FixedPostUpdate, FixedUpdate, Plugin};
 use bevy_ecs::schedule::common_conditions::on_message;
 use bevy_ecs::schedule::{IntoScheduleConfigs, SystemCondition};
+use mcrs_minecraft_engine_block_update::{BlockBroken, VoxelUpdateSet};
+use mcrs_minecraft_engine_bus::BlockActionAck;
+use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_player::process_movement;
-use mcrs_minecraft_engine_shared::BlockActionAck;
-use mcrs_minecraft_engine_world::block_drops::BlockBroken;
-use mcrs_minecraft_engine_world::entity::player::Player;
-use mcrs_minecraft_engine_world::tick::TickSet;
-use mcrs_minecraft_engine_world::voxel_update::VoxelUpdateSet;
+use mcrs_minecraft_engine_tick::TickSet;
 
 pub struct BlockBreakPlugin;
 

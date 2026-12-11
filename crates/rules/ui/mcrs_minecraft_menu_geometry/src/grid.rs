@@ -1,12 +1,12 @@
-use mcrs_minecraft_client_widget::GuiPoint;
+use mcrs_minecraft_gui_geometry::GuiPoint;
 
 pub(crate) const SLOT_PITCH: i32 = 18;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub(crate) struct Grid {
-    pub(crate) origin: GuiPoint,
-    pub(crate) columns: u16,
-    pub(crate) rows: u16,
+pub struct Grid {
+    pub origin: GuiPoint,
+    pub columns: u16,
+    pub rows: u16,
 }
 
 impl Grid {
@@ -14,7 +14,8 @@ impl Grid {
         self.columns.saturating_mul(self.rows)
     }
 
-    pub(crate) fn corner(self, index: u16) -> Option<GuiPoint> {
+    #[must_use]
+    pub fn corner(self, index: u16) -> Option<GuiPoint> {
         if index >= self.len() {
             return None;
         }

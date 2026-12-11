@@ -920,10 +920,11 @@ client, type `/data modify storage t:s v set value {a:b`. The list shows `(`, `,
      after `.`.
   2. Otherwise print one digit, `.`, at least one more digit, `E` and the exponent in decimal.
      A negative exponent has `-`. A positive exponent has no sign.
-  3. Zero prints `0.0`, and negative zero `-0.0`. NaN prints `NaN`. The infinities print
-     `Infinity` and `-Infinity`.
+  3. Zero prints `0.0`. NaN prints `NaN`. The infinities print `Infinity` and `-Infinity`.
 - **Postconditions:** the SNBT read never gives NaN, an infinity or negative zero. A tag from
-  another source can have them.
+  another source, for example binary NBT, can have NaN or an infinity. No Float tag and no Double
+  tag holds negative zero, from each source (`item-stack.md`, STK-SHP-083). Thus no printed form
+  shows `-0.0`.
 - **Edge cases:**
 
 | Value | Text |
@@ -939,7 +940,9 @@ client, type `/data modify storage t:s v set value {a:b`. The list shows `(`, `,
 Provenance: `source_suggested_black_box_confirmed` (the number text of the Java platform; the
 fixture lists `doubles` and `floats` and the case `{a:1.0E7,...}`). Kind: semantic. Confidence:
 high. Experiment: run `data merge storage t:s {a:12345678.9}`. Run `data get storage t:s a`. The
-reply shows `1.23456789E7d`.
+reply shows `1.23456789E7d`. The statement on negative zero has the provenance
+`source_suggested_black_box_confirmed`: experiment E45 of `item-stack.md` reads the bytes of
+`-0.0` in a network NBT and gets `0.0`.
 
 ### SNBT-PRINT-002: Quoted string
 

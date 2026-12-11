@@ -1,0 +1,29 @@
+[package]
+name = "mcrs_minecraft_inventory_server_decode"
+description = "The stock decode of the inventory packets of a client into the message InventoryInput"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+test = false
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+bevy_app.workspace = true
+bevy_ecs.workspace = true
+mcrs_minecraft_damage = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_engine_player_state.workspace = true
+mcrs_minecraft_item_registries.workspace = true
+mcrs_minecraft_inventory_client_view.workspace = true
+mcrs_minecraft_inventory_server.workspace = true
+mcrs_minecraft_item_stack.workspace = true
+mcrs_minecraft_item_table = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_nbt.workspace = true
+mcrs_minecraft_network = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_player_holders.workspace = true
+mcrs_minecraft_protocol_field.workspace = true
+mcrs_minecraft_protocol_serverbound.workspace = true
+mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }

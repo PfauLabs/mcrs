@@ -1,0 +1,29 @@
+[package]
+name = "mcrs_minecraft_command_effects"
+description = "What a command plugin adds to the app and what its handler does to the server: the registrar and the tree builder, the handler tables, the call, the command output and outbox, the effect queue, the operator broadcast and the world access of a handler"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mcrs_command_graph.workspace = true
+mcrs_minecraft_command.workspace = true
+mcrs_minecraft_command_context.workspace = true
+mcrs_minecraft_engine_bus.workspace = true
+mcrs_minecraft_engine_channel.workspace = true
+mcrs_minecraft_engine_dimension.workspace = true
+mcrs_minecraft_engine_session.workspace = true
+mcrs_minecraft_engine_shared.workspace = true
+mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_text.workspace = true
+bevy_app.workspace = true
+bevy_ecs.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+mcrs_minecraft_engine_player_flow.workspace = true

@@ -5,7 +5,6 @@ version.workspace = true
 edition.workspace = true
 
 [lib]
-test = false
 doctest = false
 
 [lints]
@@ -19,23 +18,44 @@ mcrs_minecraft_block_key.workspace = true
 mcrs_minecraft_block_support = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_core = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_block.workspace = true
-mcrs_minecraft_engine_player.workspace = true
+mcrs_minecraft_engine_player_state.workspace = true
 mcrs_minecraft_engine_shared.workspace = true
+mcrs_minecraft_engine_bus.workspace = true
 mcrs_minecraft_engine_item.workspace = true
-mcrs_minecraft_engine_world.workspace = true
+mcrs_minecraft_engine_slots.workspace = true
 mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_inventory_player.workspace = true
 mcrs_minecraft_item = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_item_component = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_item_component_key.workspace = true
+mcrs_minecraft_item_shape.workspace = true
 mcrs_minecraft_nbt.workspace = true
+mcrs_minecraft_nbt_serde.workspace = true
+mcrs_minecraft_location_predicate.workspace = true
+mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_collision_shape.workspace = true
 mcrs_minecraft_pose = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_protocol_game.workspace = true
+mcrs_minecraft_protocol_field.workspace = true
+mcrs_minecraft_protocol_clientbound.workspace = true
 mcrs_minecraft_resource_id.workspace = true
+mcrs_minecraft_swing.workspace = true
+mcrs_minecraft_vanilla_swing.workspace = true
 mcrs_minecraft_text.workspace = true
 mcrs_minecraft_volume.workspace = true
 mcrs_voxel.workspace = true
 rustc-hash.workspace = true
+mcrs_minecraft_engine_tick.workspace = true
+mcrs_minecraft_engine_entity.workspace = true
+mcrs_minecraft_engine_dimension.workspace = true
+mcrs_minecraft_engine_session.workspace = true
+mcrs_minecraft_engine_block_update.workspace = true
+mcrs_minecraft_engine_section.workspace = true
+mcrs_minecraft_engine_player_swing.workspace = true
 
 [dev-dependencies]
-mcrs_minecraft_game_registries = { workspace = true, features = ["test-support"] }
+glam.workspace = true
+mcrs_minecraft_item_registries.workspace = true
+mcrs_minecraft_item_stack.workspace = true
+mcrs_minecraft_item_stack_saved.workspace = true
+mcrs_minecraft_item_table.workspace = true
+mcrs_minecraft_registry_fixtures.workspace = true
+mcrs_minecraft_snbt.workspace = true

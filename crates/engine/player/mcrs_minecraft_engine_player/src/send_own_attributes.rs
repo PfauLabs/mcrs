@@ -2,23 +2,18 @@ use bevy_ecs::change_detection::{DetectChanges, DetectChangesMut};
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::{MessageReader, MessageWriter};
 use bevy_ecs::query::Changed;
-use bevy_ecs::schedule::SystemSet;
 use bevy_ecs::system::{Local, Populated, Query, ResMut};
 use mcrs_engine_tile_delta::EntityEvent;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
-use mcrs_minecraft_engine_world::session::Owner;
+use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_entity_attribute::{AttributeInstances, AttributeSnapshot};
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol_game::clientbound::ClientboundUpdateAttributes;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundUpdateAttributes;
 use mcrs_minecraft_replication::{AttributeState, PlayerData};
 
-use crate::network_id::player_network_id;
-use mcrs_minecraft_engine_shared::{
-    OpLevelAnnounced, OutboundPlayerPacket, Replicated, TileEvents, send_own_entity_state,
-};
-
-#[derive(SystemSet, Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct OwnAttributesSet;
+use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, send_own_entity_state};
+use mcrs_minecraft_engine_player_state::player_network_id;
+use mcrs_minecraft_engine_shared::{OpLevelAnnounced, Replicated, TileEvents};
 
 pub(crate) fn send_own_attributes(
     mut announced: MessageReader<OpLevelAnnounced>,

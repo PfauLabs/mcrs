@@ -1,34 +1,25 @@
-pub mod component;
-mod component_value_seed;
 pub mod definition;
 pub mod dialog;
-#[cfg(any(test, feature = "test-support"))]
-#[doc(hidden)]
-#[expect(
-    clippy::panic,
-    clippy::unwrap_used,
-    reason = "test support reports a failure by panicking"
-)]
-pub mod harness;
-pub mod hash_ops;
+mod dye_color;
 pub mod inventory;
 mod item_hover_map;
-pub mod kind;
-mod map_only;
-pub mod patch;
-pub mod stack;
-mod unit_map;
-mod wire;
+mod item_value;
+mod namer_names;
+mod painting_variant_value;
+mod registry_names;
+mod resolved_item;
+mod resolver_names;
+mod saved_item;
 
-pub use component::*;
 #[cfg(feature = "bevy")]
 pub use definition::Items;
 pub use definition::{ItemDefinitions, ItemEntry, ItemTableError};
+pub use dye_color::DyeColor;
 pub use inventory::{LAST_HOTBAR_SLOT, slots};
 pub use item_hover_map::ItemHoverMap;
-pub use kind::{ItemComponentValue, ItemDataComponent};
-pub use mcrs_minecraft_item_component::data_component_type_keys;
-pub use patch::{ComponentMap, ComponentPatch};
-pub use stack::{ItemStackValue, ItemStackWithSlot, ProtoStack, Template};
+pub use item_value::ItemValue;
+pub use painting_variant_value::PaintingVariantValue;
+pub use resolved_item::ResolvedItem;
+pub use saved_item::{SavedItem, SavedItemError};
 
-pub type Text<M = mcrs_minecraft_registries::Resolved> = mcrs_minecraft_text::Text<Template<M>>;
+pub type Text<M = mcrs_minecraft_registries::Resolved> = mcrs_minecraft_text::Text<ItemValue<M>>;

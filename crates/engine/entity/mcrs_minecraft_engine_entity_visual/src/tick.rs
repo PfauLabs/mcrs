@@ -16,6 +16,11 @@ pub fn in_ticking_area<A: TickingArea>(area: Option<&A>, position: DVec3) -> boo
     area.is_none_or(|area| area.holds(column))
 }
 
+#[must_use]
+pub fn ticked(age: &Ref<Age>) -> bool {
+    age.is_changed() && age.0 > 0
+}
+
 pub(crate) fn tick_entities<A: TickingArea>(
     area: Option<Res<A>>,
     ticking: Res<ServerTicking>,

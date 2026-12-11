@@ -62,6 +62,7 @@ public final class CodecGoldens {
     static {
         GOLDENS.put("snbt", NbtGoldens::snbt);
         GOLDENS.put("hash_ops", NbtGoldens::hashOps);
+        GOLDENS.put("nbt_depth", NbtDepthGoldens::depth);
         GOLDENS.put("text_vanilla", TextGoldens::vanilla);
         GOLDENS.put("text_probe", TextGoldens::probe);
         GOLDENS.put("text_nbt", TextGoldens::nbt);

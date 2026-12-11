@@ -23,6 +23,11 @@ architecture.
 - **Restricted**: a node whose permission check is `require` (PERM-SET-002).
 - **Operator**: a player in the operator list of the server.
 - **Permission level of a player**: the command level of the permission set of that player.
+- **Local server**: the server that a game client starts for a world on that client. A player
+  of the client can open the world to the local network.
+- **Dedicated server**: a server that runs without a game client.
+- **Register**: a server registers a root literal when the literal is a child of the root of
+  its command tree.
 
 ### 0.2 Provenance and confidence
 
@@ -35,6 +40,10 @@ The labels of `registry.md`, section 0.3, apply. The kinds of rule are those of
   `minecraft:permission_check_type`.
 - `commands.json`: the command report of the game, as `commands-packet.md`, section 0.4,
   states. The report writes a `permissions` field only for some nodes (PERM-DEV-001).
+- `docs/spec/fixtures/command-permissions/perm-cmd-004-local.txt`: the log of the command `help`
+  on a local server, before and after the world opens to the local network.
+- `docs/spec/fixtures/command-permissions/perm-cmd-004-dedicated.txt`: the log of the command
+  `help` on a dedicated server.
 
 ### 0.4 ID prefixes
 
@@ -199,8 +208,7 @@ Experiment: run `op` on a player, and capture an `entity_event` with the id 28.
 
 The permission check of each root literal of the vanilla tree is `require` of the
 `command_level` in the table, or `always_pass`. The table lists every root literal of the
-report, which the game builds with the commands of the dedicated server and of the integrated
-server.
+report, which the game builds with the commands of the dedicated server and of the local server.
 
 | Check | Root literals |
 |-------|---------------|
@@ -209,8 +217,8 @@ server.
 | `admins` | `ban`, `ban-ip`, `banlist`, `debug`, `deop`, `kick`, `op`, `pardon`, `pardon-ip`, `setidletimeout`, `tick`, `transfer`, `whitelist` |
 | `owners` | `jfr`, `perf`, `publish`, `save-all`, `save-off`, `save-on`, `stop`, `unpublish` |
 
-No root literal requires `moderators`. A dedicated server does not register `publish` and
-`unpublish`. An integrated server gives `seed` and `version` the check `always_pass`. A
+No root literal requires `moderators`. PERM-CMD-004 states the root literals that each kind of
+server does not register. A local server gives `seed` and `version` the check `always_pass`. A
 dedicated server and the report give them `gamemasters`. The game registers `jfr` only when its
 runtime has a flight recorder. That condition depends on the environment.
 
@@ -250,6 +258,39 @@ Provenance: `source_suggested`. Kind: client agreement. Confidence: medium. Expe
 player, and send `gamemode creative`. The reply has the key `command.unknown.command` at
 position 0.
 
+### PERM-CMD-004: The root literals of each kind of server
+
+- **Behavior:**
+  - A local server must not register these root literals: `ban`, `ban-ip`, `banlist`, `deop`,
+    `op`, `pardon`, `pardon-ip`, `perf`, `save-all`, `save-off`, `save-on`, `setidletimeout`,
+    `stop`, `transfer` and `whitelist`.
+  - A dedicated server must not register `publish` and `unpublish`.
+  - Each kind of server registers each other root literal of PERM-CMD-001. The condition of
+    PERM-CMD-001 for `jfr` applies.
+- **Edge cases:** a local server keeps the same root literals after a player opens its world to
+  the local network.
+- **Postconditions:** a root literal that the server does not register is in no player tree, at
+  each permission level. A command line that starts with such a literal fails as an unknown
+  command, as for a node that the player cannot use (PERM-CMD-003).
+
+Provenance: `source_suggested_black_box_confirmed`:
+`docs/spec/fixtures/command-permissions/perm-cmd-004-local.txt` and
+`docs/spec/fixtures/command-permissions/perm-cmd-004-dedicated.txt`. Kind: semantic. Confidence:
+high. Experiments:
+
+1. Run the task `captureClientFrames` of `tools/vanilla-oracle`. Set `-PsceneDir` to the
+   absolute path of `tools/scenes-command-roots`.
+   - The scene opens a new local world in the vanilla client.
+   - The source of the server runs `help` and `op Capture`, then `publish`, then the same two
+     commands again.
+   - Each `help` lists the root literals of PERM-CMD-001 without the 15 literals above.
+     `publish` and `unpublish` are in each list.
+   - Each `op Capture` fails as an unknown command.
+2. Get the server jar with `tools/vanilla-server/run.sh fetch`. Start the jar with a console.
+   - Type `help` at the console. The list holds the root literals of PERM-CMD-001 without
+     `publish` and `unpublish`.
+   - Type `publish` at the console. The command fails as an unknown command.
+
 ---
 
 ## 5. Intentional deviations
@@ -260,7 +301,7 @@ position 0.
 - **Reference:** the reference report writes a `permissions` field only for a node that has an
   explicit permission check. Most nodes with the check `always_pass` have no explicit check,
   so their node in the report has no field. A node with an explicit `always_pass` has the field
-  `{ "type": "minecraft:always_pass" }`. Only `seed` and `version` on an integrated server have
+  `{ "type": "minecraft:always_pass" }`. Only `seed` and `version` on a local server have
   an explicit `always_pass`.
 - **Visible to the client:** no. The difference is only in `commands.json`.
 - **Test:** a comparison of `commands.json` treats a node with no `permissions` field as a node

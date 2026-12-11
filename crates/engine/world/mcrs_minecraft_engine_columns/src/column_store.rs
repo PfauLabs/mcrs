@@ -5,7 +5,8 @@ use std::vec;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::prelude::Resource;
 use mcrs_engine_store::{ChunkVersion, StoreInput, StoreOutput, VersionedChunk};
-use mcrs_minecraft_engine_world::owned_columns::{self, OwnedColumns};
+use mcrs_minecraft_engine_column_lifecycle as column_lifecycle;
+use mcrs_minecraft_engine_column_lifecycle::OwnedColumns;
 use mcrs_voxel::ColumnPos;
 use rustc_hash::{FxHashMap, FxHashSet};
 
@@ -15,8 +16,7 @@ use crate::column_asks::{
 use crate::column_generation::{
     GenerationAnswer, GenerationOutcome, GenerationPin, GenerationWant,
 };
-use crate::column_store_mail::ColumnStoreMail;
-use mcrs_minecraft_region_disk::stored_column::StoredColumn;
+use mcrs_minecraft_anvil::StoredColumn;
 
 pub type ColumnStoreInput = StoreInput<ColumnPos, StoredColumn>;
 
@@ -112,14 +112,14 @@ pub(crate) enum Produced {
     Yes,
 }
 
-pub(crate) struct ViewedColumn {
-    pub(crate) column: ColumnPos,
-    pub(crate) stored: StoredColumn,
-    pub(crate) delivery: Delivery,
+pub struct ViewedColumn {
+    pub column: ColumnPos,
+    pub stored: StoredColumn,
+    pub delivery: Delivery,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Delivery {
+pub enum Delivery {
     Version,
     Light,
 }
@@ -175,7 +175,7 @@ impl ColumnStoreLink {
     }
 
     pub(crate) fn origin(&self, column: ColumnPos) -> ColumnOrigin {
-        if !owned_columns::owns(self.owned.as_ref(), column) {
+        if !column_lifecycle::owns(self.owned.as_ref(), column) {
             return self.others.origin(column);
         }
         if self.written_columns.contains_key(&column) {
@@ -405,7 +405,7 @@ impl ColumnStoreLink {
     }
 
     pub(crate) fn put_lit(&mut self, column: ColumnPos, chunk: VersionedChunk<StoredColumn>) {
-        if owned_columns::owns(self.owned.as_ref(), column) {
+        if column_lifecycle::owns(self.owned.as_ref(), column) {
             self.sent.push(StoreInput::Put { key: column, chunk });
         }
     }
@@ -430,7 +430,7 @@ impl ColumnStoreLink {
         true
     }
 
-    pub(crate) fn is_refused(&self, column: ColumnPos) -> bool {
+    pub fn is_refused(&self, column: ColumnPos) -> bool {
         self.refused.contains_key(&column)
     }
 
@@ -487,7 +487,7 @@ impl ColumnStoreLink {
         });
     }
 
-    pub(crate) fn take_viewed(&mut self) -> vec::Drain<'_, ViewedColumn> {
+    pub fn take_viewed(&mut self) -> vec::Drain<'_, ViewedColumn> {
         self.viewed.drain(..)
     }
 
@@ -508,14 +508,34 @@ impl ColumnStoreLink {
     }
 }
 
+#[derive(Debug, Default)]
+pub struct ColumnStoreMail {
+    pub holds: Vec<ColumnHold>,
+    pub asks: Vec<ColumnAsk>,
+    pub answers: Vec<ColumnAnswer>,
+}
+
+impl ColumnStoreMail {
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.holds.is_empty() && self.asks.is_empty() && self.answers.is_empty()
+    }
+
+    pub fn append(&mut self, other: &mut Self) {
+        self.holds.append(&mut other.holds);
+        self.asks.append(&mut other.asks);
+        self.answers.append(&mut other.answers);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use bevy_ecs::entity::Entity;
     use core::num::NonZeroU32;
     use mcrs_engine_cell::CellIndex;
-    use mcrs_minecraft_engine_world::entity::player::chunk_view::ChunkTrackingView;
-    use mcrs_minecraft_engine_world::owned_columns::region_partition;
+    use mcrs_minecraft_engine_column_lifecycle::region_partition;
+    use mcrs_minecraft_engine_session::ChunkTrackingView;
 
     use crate::column_production::ColumnProduction;
     use crate::stored_columns_landing::tests::empty_column;

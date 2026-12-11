@@ -1,0 +1,141 @@
+use std::collections::BTreeSet;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use mcrs_minecraft_keys_generator::{
+    CATALOG_CRATE, CrateDirs, Crates, Owner, SHAPES, ShapeFile, game_rules, key_writer, keys,
+    potions,
+};
+use mcrs_minecraft_reports::{Datapack, Names, registries};
+
+mod owners;
+
+const REPORTS: &str = "assets/mcrs/reports";
+const NAMES_FILE: &str = "names.json";
+
+fn main() {
+    if let Err(error) = write_keys(&workspace_root()) {
+        eprintln!("error: {error}");
+        std::process::exit(1);
+    }
+}
+
+fn workspace_root() -> PathBuf {
+    PathBuf::from(env!("MCRS_WORKSPACE_ROOT"))
+}
+
+fn keys_files(root: &Path, dirs: &CrateDirs) -> Result<keys::Files, String> {
+    let stored = root.join(REPORTS);
+    let names = Names::read(&stored.join(NAMES_FILE))?;
+    let registries = registries::read(&stored.join("registries.json"))?;
+    let crates = Crates {
+        above_catalog: above_catalog(root, owners::OWNERS, dirs)?,
+        own_lists: owners::OWN_LISTS
+            .iter()
+            .map(|krate| (*krate).to_owned())
+            .collect(),
+        key_crates: owners::KEY_CRATES
+            .iter()
+            .map(|krate| (*krate).to_owned())
+            .collect(),
+    };
+    let mut files = keys::generate(
+        &registries,
+        &Datapack::read(&stored)?,
+        &names,
+        owners::OWNERS,
+        &crates,
+        dirs,
+    )?;
+    mcrs_minecraft_keys_generator::add_key_files(
+        &mut files,
+        &read(root)?,
+        &registries,
+        &names,
+        dirs,
+    )?;
+    let appended = [
+        AppendedImpl {
+            registry: potions::POTION,
+            definitions: potions::POTION_DEFINITIONS,
+            enum_file: potions::POTION_ENUM_FILE,
+            implementation: potions::potion_effects_impl,
+        },
+        AppendedImpl {
+            registry: potions::MOB_EFFECT,
+            definitions: potions::EFFECT_DEFINITIONS,
+            enum_file: potions::EFFECT_ENUM_FILE,
+            implementation: potions::effect_colors_impl,
+        },
+    ];
+    for appended in appended {
+        let json = definitions_json(root, &registries, appended.registry, appended.definitions)?;
+        let source = files
+            .get_mut(appended.enum_file)
+            .ok_or_else(|| format!("{}: not generated", appended.enum_file))?;
+        source.push_str(&(appended.implementation)(&json)?);
+    }
+    let json = definitions_json(
+        root,
+        &registries,
+        game_rules::REGISTRY,
+        game_rules::DEFINITIONS,
+    )?;
+    files.insert(
+        game_rules::DEFINITION_FILE.to_owned(),
+        game_rules::definition_impl(&json)?,
+    );
+    Ok(files)
+}
+
+fn above_catalog(
+    root: &Path,
+    owners: &[Owner],
+    dirs: &CrateDirs,
+) -> Result<BTreeSet<String>, String> {
+    let mut above = BTreeSet::new();
+    for owner in owners {
+        let manifest = root.join(dirs.file(owner.krate, "Cargo.toml")?);
+        let text = fs::read_to_string(&manifest)
+            .map_err(|error| format!("{}: {error}", manifest.display()))?;
+        if text
+            .lines()
+            .any(|line| line.trim_start().starts_with(CATALOG_CRATE))
+        {
+            above.insert(owner.krate.to_owned());
+        }
+    }
+    Ok(above)
+}
+
+fn read(root: &Path) -> Result<ShapeFile, String> {
+    let path = root.join(SHAPES);
+    let text = fs::read_to_string(&path).map_err(|error| format!("{}: {error}", path.display()))?;
+    mcrs_minecraft_keys_generator::parse(&text).map_err(|error| format!("{SHAPES}: {error}"))
+}
+
+fn definitions_json(
+    root: &Path,
+    registries: &registries::Report,
+    registry: &str,
+    definitions: &str,
+) -> Result<String, String> {
+    let path = root.join(definitions);
+    let json = fs::read_to_string(&path).map_err(|error| format!("{}: {error}", path.display()))?;
+    registries::check_definition_keys(registries, registry, definitions, &json)?;
+    Ok(json)
+}
+
+struct AppendedImpl {
+    registry: &'static str,
+    definitions: &'static str,
+    enum_file: &'static str,
+    implementation: fn(&str) -> Result<String, String>,
+}
+
+fn write_keys(root: &Path) -> Result<(), String> {
+    let dirs = CrateDirs::read(root)?;
+    let mut files = keys_files(root, &dirs)?;
+    key_writer::format(&mut files)?;
+    key_writer::write(root, &files, &dirs)
+}

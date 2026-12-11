@@ -1,0 +1,23 @@
+[package]
+name = "mcrs_minecraft_item_shape"
+description = "The shape of each item component type as data, and the check of a wire value by its shape"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mcrs_minecraft_item_component_key.workspace = true
+mcrs_minecraft_nbt.workspace = true
+mcrs_minecraft_resource.workspace = true
+mcrs_minecraft_text.workspace = true
+mcrs_minecraft_wire.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+mcrs_minecraft_item_stack_fixtures.workspace = true
+mcrs_test_alloc.workspace = true

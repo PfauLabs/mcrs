@@ -2,9 +2,11 @@ use crate::fixture::{BLOCKS, SPECIAL, TABLES, TYPES};
 use crate::mob::mob;
 use glam::DVec3;
 use mcrs_minecraft_collision_shape::PathType;
+use mcrs_minecraft_path::Path;
+use mcrs_minecraft_path::PathStatus;
 use mcrs_minecraft_pathfind::{
-    GroundEvaluator, MalusTable, MobInputs, Path, PathSearch, PathStatus, SearchLimits,
-    SearchRegion, SearchScratch, SearchStatus, find_path,
+    GroundEvaluator, MalusTable, MobInputs, PathSearch, SearchLimits, SearchRegion, SearchScratch,
+    SearchStatus, find_path,
 };
 use mcrs_minecraft_physics_fixtures::TestWorld;
 use mcrs_test_alloc::allocations;
@@ -496,7 +498,7 @@ fn det_002_reuse_and_slices_preserve_paths_node_bits_and_warm_allocations() {
         assert_eq!(path, expected);
         assert_eq!(scratch.nodes().len(), expected_nodes.len());
         for (node, expected) in scratch.nodes().iter().zip(&expected_nodes) {
-            let bits = |node: &mcrs_minecraft_pathfind::Node| {
+            let bits = |node: &mcrs_minecraft_path::Node| {
                 [
                     node.g.to_bits(),
                     node.h.to_bits(),

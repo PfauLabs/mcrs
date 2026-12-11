@@ -26,16 +26,17 @@ sources:
   - issue:437
   - examples/worldgen_preview/README.md
   - crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/world_tables.rs
-  - crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/dimension_plan.rs
+  - crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/stages.rs
+  - crates/rules/worldgen/mcrs_minecraft_worldgen_terrain/src/terrain_plan.rs
   - crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/generate_area.rs
   - crates/data/registry/mcrs_minecraft_datapack/src/root.rs
-  - crates/data/item/mcrs_minecraft_item_component/src/lib.rs
-  - crates/data/item/mcrs_minecraft_item_component/src/item_template.rs
-  - crates/data/item/mcrs_minecraft_item_stack/src/item_stack.rs
-  - crates/data/item/mcrs_minecraft_item_stack/src/stack_view.rs
-  - crates/data/item/mcrs_minecraft_item_stack/src/wire_stack.rs
-  - crates/data/item/mcrs_minecraft_item_stack/src/wire_stack_with_length.rs
-  - crates/data/item/mcrs_minecraft_item_stack/src/hashed_stack.rs
+  - crates/data/stack/mcrs_minecraft_item_stack/src/lib.rs
+  - crates/data/stack/mcrs_minecraft_item_stack/src/item_template.rs
+  - crates/data/stack/mcrs_minecraft_item_stack/src/item_stack.rs
+  - crates/data/item/mcrs_minecraft_item_table/src/stack_view.rs
+  - crates/data/stack/mcrs_minecraft_item_stack_wire/src/wire_stack.rs
+  - crates/data/stack/mcrs_minecraft_item_stack_wire/src/wire_stack_with_length.rs
+  - crates/data/stack/mcrs_minecraft_item_stack_wire/src/hashed_stack.rs
   - crates/data/item/mcrs_minecraft_item/src/lib.rs
   - docs/rfd/0008-item-stack-model.md
   - crates/wire/mcrs_minecraft_text_flatten/src/lib.rs
@@ -43,12 +44,11 @@ sources:
   - crates/wire/mcrs_minecraft_text_flatten/src/projection.rs
   - crates/wire/mcrs_minecraft_text_flatten/src/text_host.rs
   - crates/wire/mcrs_minecraft_lang/src/template.rs
-  - crates/network/mcrs_raknet/src/lib.rs
   - crates/data/world/mcrs_minecraft_game_rule/src/preset.rs
   - crates/data/world/mcrs_minecraft_game_rule/src/mcrs_game_rule.rs
   - crates/rules/mob/mcrs_minecraft_pathfind/src/lib.rs
-  - crates/engine/client/mcrs_minecraft_client_world/src/column.rs
-  - crates/engine/client/mcrs_minecraft_client_world/src/column_decode_error.rs
+  - crates/data/protocol/mcrs_minecraft_client_column/src/column.rs
+  - crates/data/protocol/mcrs_minecraft_client_column/src/column_decode_error.rs
 verified:
   snapshot: 26.4-snapshot-7
   commit: 1cf84286c
@@ -102,15 +102,15 @@ If Bevy shows up for a crate from the no-Bevy list, that is a bug in mcrs, so pl
 
 ## Library entry points
 
-For a terrain tool, call `WorldTables::build` with parsed registries, blocks and templates, then `DimensionPlan::build` for a seed and dimension. Both builders return typed errors. Its `fill_context` feeds `generate_area`, which returns the filled columns of a rectangle. The library reads no files; [worldgen_preview](https://github.com/PfauLabs/mcrs/blob/main/examples/worldgen_preview/README.md) loads packs and writes PNG views. `DirectoryPacks::with_pack` stacks extra standard packs in caller order.
+For a terrain tool, call `FeatureDecoration::tables` with parsed registries, blocks and templates. For a seed and dimension, call `TerrainPlan::carvers`, `FeatureDecoration::plan` and `TerrainPlan::build`. Each returns a typed error. `TerrainPlan::context` gives the terrain context, and `generate_area` takes it with the decoration and returns the filled columns of a rectangle. The library reads no files; [worldgen_preview](https://github.com/PfauLabs/mcrs/blob/main/examples/worldgen_preview/README.md) loads packs and writes PNG views. `DirectoryPacks::with_pack` stacks extra standard packs in caller order.
 
 For the item stack model and its codecs, see [Inventory](/docs/en/plugins/inventory/#stacks-at-the-packet-boundary) and the remaining migration in [RFD 8](https://github.com/PfauLabs/mcrs/blob/main/docs/rfd/0008-item-stack-model.md).
 
-For client column ingestion, `Column::decode` in `mcrs_minecraft_client_world` returns a typed `ColumnDecodeError`, so a host can match section, light and unknown-biome failures.
+For client column ingestion, `Column::decode` in `mcrs_minecraft_client_column` returns a typed `ColumnDecodeError`, so a host can match section, light and unknown-biome failures.
 
 For text, `mcrs_minecraft_text_flatten::flatten` takes `Projection::Drawn` or `Projection::Plain` and a `TextHost`; `NoHost` supplies the empty host. `mcrs_minecraft_lang::template_pieces` returns a `Result` for translation templates.
 
-Several lower-layer APIs are usable before their engine integration: `mcrs_raknet` has a sans-I/O transport and an optional `tokio` UDP driver; `GameRulePreset` and `McrsGameRule` provide game-rule values; `mcrs_minecraft_pathfind` provides path-type tables and queries. The server does not yet use these for Bedrock transport, rule presets or path search.
+Several lower-layer APIs are usable before their engine integration: `GameRulePreset` and `McrsGameRule` provide game-rule values; `mcrs_minecraft_pathfind` provides path-type tables and queries. The server does not yet use these for rule presets or path search.
 
 ## What does not work yet
 

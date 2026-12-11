@@ -1,7 +1,7 @@
 //! Prints what the adapter offers, then times the hardware rates that the entity budget rests
 //! on: a copy for memory bandwidth, FMA and sine loops for arithmetic, the upload of the slot
 //! records and their CPU packing. The figures feed `docs/entity-render-budget.md`. The
-//! `stress_field` example of `mcrs_minecraft_entity_render` times the entity passes themselves.
+//! `stress_field` example of `mcrs_minecraft_entity_gpu` times the entity passes themselves.
 //!
 //! `cargo run --release -p mcrs_minecraft_render_probe --example entity_budget`
 #![expect(

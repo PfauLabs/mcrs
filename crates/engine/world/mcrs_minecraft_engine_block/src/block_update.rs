@@ -4,21 +4,19 @@ use bevy_ecs::message::{MessageReader, MessageWriter};
 use bevy_ecs::prelude::{Commands, Query, Res};
 use bevy_ecs::resource::Resource;
 use mcrs_minecraft_block::definition::Blocks;
-use mcrs_minecraft_engine_world::block_update::BlockPlaced;
-use mcrs_minecraft_engine_world::world::storage::block_entity::{
-    BlockEntityPos, SectionBlockEntities,
-};
-use mcrs_minecraft_protocol_game::block::BlockStateNumber;
-use mcrs_minecraft_protocol_game::chunk::ChunkBlockUpdateEntry;
-use mcrs_minecraft_protocol_game::clientbound::{
+use mcrs_minecraft_core::BlockStateNumber;
+use mcrs_minecraft_engine_block_update::BlockPlaced;
+use mcrs_minecraft_engine_section::{BlockEntityPos, SectionBlockEntities};
+use mcrs_minecraft_protocol_clientbound::chunk::ChunkBlockUpdateEntry;
+use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundBlockUpdate, ClientboundSectionBlocksUpdate,
 };
 use mcrs_minecraft_volume::{BlockVolume, SectionBlocks};
 use mcrs_voxel::{BlockPos, ColumnPos, LocalPos, SectionPos};
 use rustc_hash::FxHashMap;
 
-use mcrs_minecraft_engine_columns::ColumnStreams;
-use mcrs_minecraft_engine_shared::{ColumnChange, PacketPayload};
+use mcrs_minecraft_engine_bus::{ColumnChange, PacketPayload};
+use mcrs_minecraft_engine_column_streams::ColumnStreams;
 
 #[derive(Resource, Default)]
 pub struct BroadcastMarks {

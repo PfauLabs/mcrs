@@ -16,18 +16,17 @@ use bevy_ecs::world::World;
 use bevy_state::prelude::State;
 use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKind;
+use mcrs_minecraft_engine_cells::{DimCells, DimSubAppHandle};
+use mcrs_minecraft_engine_column_lifecycle::{ColumnLoading, LOADING_RINGS};
+use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig};
 use mcrs_minecraft_engine_edge::{Answers, deliver_answers};
-use mcrs_minecraft_engine_host::{DimCells, DimSubAppHandle};
+use mcrs_minecraft_engine_section::{SectionIndex, SectionStage};
 use mcrs_minecraft_engine_server::{Placement, WorldCells, runner};
-use mcrs_minecraft_engine_world::loading_rings::LOADING_RINGS;
-use mcrs_minecraft_engine_world::world::dimension::{Dimension, DimensionTypeConfig};
-use mcrs_minecraft_engine_world::world::lifecycle::column_loading::ColumnLoading;
-use mcrs_minecraft_engine_world::world::storage::section::SectionIndex;
-use mcrs_minecraft_engine_world::world::storage::section_stage::SectionStage;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_server::MinecraftServerPlugins;
 use mcrs_minecraft_vanilla_light::LightLink;
-use mcrs_minecraft_worldgen_generator::stages::FillContext;
+use mcrs_minecraft_vanilla_worldgen_noise::WorldGeneration;
+use mcrs_minecraft_worldgen_generator::stages::FeatureDecoration;
 use mcrs_voxel::{ColumnPos, SectionPos};
 
 const ASSETS: &str = concat!(env!("MCRS_WORKSPACE_ROOT"), "/assets");
@@ -233,7 +232,9 @@ fn main() {
     let mut app = start(args.seed);
     let label = label_of(&app);
     assert!(
-        cell(&mut app, label).contains_resource::<FillContext>(),
+        app.world()
+            .get::<WorldGeneration<FeatureDecoration>>(label)
+            .is_some(),
         "the generation context is missing from the cell world"
     );
     let boot = booted.elapsed();

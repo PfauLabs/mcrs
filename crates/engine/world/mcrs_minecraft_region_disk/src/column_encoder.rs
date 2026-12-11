@@ -1,14 +1,12 @@
-use mcrs_minecraft_anvil::{
-    ErrorKind, PaletteNames, RecordCompression, RecordPayload, write_chunk,
-};
+use mcrs_minecraft_anvil::{PaletteNames, StoredColumn, write_chunk};
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_chunk::VoxelId;
+use mcrs_minecraft_region_file::{RecordCompression, RecordPayload, RegionErrorKind};
 use mcrs_minecraft_registries::Registries;
 use mcrs_voxel::ColumnPos;
 use rustc_hash::FxHashMap;
 
 use crate::RegionDiskError;
-use crate::stored_column::StoredColumn;
 
 #[derive(Clone)]
 pub struct ColumnEncoder {
@@ -35,6 +33,6 @@ impl ColumnEncoder {
             &block_names,
             &biome_names,
         )?;
-        Ok(RecordPayload::compress(&nbt, self.compression).map_err(ErrorKind::Io)?)
+        Ok(RecordPayload::compress(&nbt, self.compression).map_err(RegionErrorKind::Io)?)
     }
 }

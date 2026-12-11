@@ -1,7 +1,7 @@
 use core::cmp::Ordering;
 
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) enum NumberRange<P> {
+pub enum NumberRange<P> {
     Point(P),
     Bounds { min: Option<P>, max: Option<P> },
 }

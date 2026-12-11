@@ -1,0 +1,34 @@
+[package]
+name = "mcrs_minecraft_worldgen_staging"
+description = "The staged columns of world generation: the filled snapshots, the deltas of a region run and the store that orders them"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+bevy_ecs = { workspace = true, optional = true }
+mcrs_minecraft_biome.workspace = true
+mcrs_minecraft_block.workspace = true
+mcrs_minecraft_block_entity.workspace = true
+mcrs_minecraft_block_predicate.workspace = true
+mcrs_minecraft_chunk.workspace = true
+mcrs_minecraft_heightmap.workspace = true
+mcrs_minecraft_registries.workspace = true
+mcrs_minecraft_resource.workspace = true
+mcrs_minecraft_scheduled_tick.workspace = true
+mcrs_minecraft_value_provider.workspace = true
+mcrs_minecraft_volume.workspace = true
+mcrs_minecraft_worldgen_feature.workspace = true
+mcrs_minecraft_worldgen_structure.workspace = true
+mcrs_minecraft_worldgen_template_place.workspace = true
+mcrs_voxel.workspace = true
+rustc-hash.workspace = true
+tracing.workspace = true
+
+[features]
+bevy = ["dep:bevy_ecs"]

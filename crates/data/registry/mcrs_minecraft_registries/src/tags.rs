@@ -77,6 +77,10 @@ impl TagTable {
         TagId::checked(*self.index.get(&name)?, self.len())
     }
 
+    pub(crate) fn number_of(&self, name: ResourceLocation<'_>) -> Option<u16> {
+        self.index.get(&name).copied()
+    }
+
     pub(crate) fn name(&self, number: usize) -> Option<&ResourceLocationBuf> {
         self.tag(number).map(|tag| &tag.name)
     }
@@ -167,5 +171,12 @@ impl<R> IdSet<R> {
             IdSet::List(ids) => (None, Some(ids.iter().copied())),
         };
         tag.into_iter().flatten().chain(list.into_iter().flatten())
+    }
+
+    pub fn members(&self, tags: Option<Tags<R>>) -> Option<Vec<Id<R>>> {
+        match self {
+            IdSet::List(ids) => Some(ids.to_vec()),
+            IdSet::Tag(tag) => Some(tags?.members(*tag).collect()),
+        }
     }
 }

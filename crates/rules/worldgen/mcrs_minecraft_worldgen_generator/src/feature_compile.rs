@@ -1,5 +1,4 @@
 use crate::beta_ores::BetaOreBlockIds;
-use crate::block_state::resolve_palette_state;
 use crate::generator::{BetaPopulate, CompiledFossil, CompiledTemplateFeature, Generator, Nested};
 use crate::resolver::{
     Compiled, Resolver, horizontal_facings, missing, multiface_states, set, union_masks, with_bits,
@@ -23,53 +22,51 @@ use mcrs_minecraft_worldgen_feature::proto::{
     StructureProcessor, WeightedPlacedFeature, processor_list,
 };
 use mcrs_minecraft_worldgen_feature::template::FrozenTemplate;
-use mcrs_minecraft_worldgen_feature_place::bamboo::CompiledBamboo;
+use mcrs_minecraft_worldgen_feature::template::resolve_palette_state;
 use mcrs_minecraft_worldgen_feature_place::blob::{
     CompiledBlockBlob, CompiledDelta, CompiledReplaceBlobs,
 };
-use mcrs_minecraft_worldgen_feature_place::block_column::{ColumnLayer, CompiledBlockColumn};
 use mcrs_minecraft_worldgen_feature_place::block_pile::CompiledBlockPile;
-use mcrs_minecraft_worldgen_feature_place::chorus_plant::CompiledChorusPlant;
-use mcrs_minecraft_worldgen_feature_place::crevasse::CompiledCrevasse;
 use mcrs_minecraft_worldgen_feature_place::end::{
     CompiledEndGateway, CompiledEndIsland, CompiledEndPlatform, CompiledEndPodium,
     CompiledEndSpikes, CompiledVoidStartPlatform, seed_spikes,
 };
-use mcrs_minecraft_worldgen_feature_place::fallen_tree::CompiledFallenTree;
 use mcrs_minecraft_worldgen_feature_place::fill_layer::CompiledFillLayer;
 use mcrs_minecraft_worldgen_feature_place::geode::{CompiledGeode, GeodeCrystal};
-use mcrs_minecraft_worldgen_feature_place::huge_fungus::CompiledHugeFungus;
-use mcrs_minecraft_worldgen_feature_place::huge_mushroom::{CompiledHugeMushroom, MushroomCap};
 use mcrs_minecraft_worldgen_feature_place::iceberg::CompiledIceberg;
 use mcrs_minecraft_worldgen_feature_place::lake::CompiledLake;
-use mcrs_minecraft_worldgen_feature_place::multiface_growth::{
-    CompiledMultifaceGrowth, valid_directions,
-};
-use mcrs_minecraft_worldgen_feature_place::neighbor_spread::CompiledNeighborSpread;
-use mcrs_minecraft_worldgen_feature_place::ore_modern::{CompiledOre, OreReplacement};
-use mcrs_minecraft_worldgen_feature_place::patch::CompiledVegetationPatch;
 use mcrs_minecraft_worldgen_feature_place::projected_patchy_square::CompiledProjectedPatchySquare;
-use mcrs_minecraft_worldgen_feature_place::replace_single_block::{
-    CompiledReplaceSingleBlock, Replacement,
-};
 use mcrs_minecraft_worldgen_feature_place::room::{CompiledBonusChest, CompiledMonsterRoom};
 use mcrs_minecraft_worldgen_feature_place::root_system::CompiledRootSystem;
-use mcrs_minecraft_worldgen_feature_place::sculk_patch::CompiledSculkPatch;
-use mcrs_minecraft_worldgen_feature_place::simple_block::CompiledSimpleBlock;
 use mcrs_minecraft_worldgen_feature_place::single_block_pillar::CompiledSingleBlockPillar;
-use mcrs_minecraft_worldgen_feature_place::speleothem::{
+use mcrs_minecraft_worldgen_feature_place::spike::CompiledSpike;
+use mcrs_minecraft_worldgen_feature_place::stepped_column::CompiledSteppedColumnCluster;
+use mcrs_minecraft_worldgen_template_place::{ChainKind, block_mask, compile_chain};
+use mcrs_minecraft_worldgen_tree_place::provider::StateProvider;
+use mcrs_minecraft_worldgen_tree_place::tree_tables::TreeTables;
+use mcrs_minecraft_worldgen_underground_place::crevasse::CompiledCrevasse;
+use mcrs_minecraft_worldgen_underground_place::neighbor_spread::CompiledNeighborSpread;
+use mcrs_minecraft_worldgen_underground_place::ore_modern::{CompiledOre, OreReplacement};
+use mcrs_minecraft_worldgen_underground_place::speleothem::{
     CompiledLargeSpeleothem, CompiledSpeleothemCluster, PointedStates,
 };
-use mcrs_minecraft_worldgen_feature_place::speleothem_single::CompiledSpeleothem;
-use mcrs_minecraft_worldgen_feature_place::spike::CompiledSpike;
-use mcrs_minecraft_worldgen_feature_place::spring::CompiledSpring;
-use mcrs_minecraft_worldgen_feature_place::stepped_column::CompiledSteppedColumnCluster;
-use mcrs_minecraft_worldgen_feature_place::template::{ChainKind, block_mask, compile_chain};
-use mcrs_minecraft_worldgen_feature_place::terrain_skin::{
+use mcrs_minecraft_worldgen_underground_place::speleothem_single::CompiledSpeleothem;
+use mcrs_minecraft_worldgen_underground_place::spring::CompiledSpring;
+use mcrs_minecraft_worldgen_underground_place::terrain_skin::{
     CompiledBlueIce, CompiledDisk, CompiledFreezeTopLayer, CompiledUnderwaterMagma,
 };
-use mcrs_minecraft_worldgen_feature_place::tree::TreeTables;
-use mcrs_minecraft_worldgen_feature_place::tree::provider::StateProvider;
+use mcrs_minecraft_worldgen_vegetation_place::bamboo::CompiledBamboo;
+use mcrs_minecraft_worldgen_vegetation_place::block_column::{ColumnLayer, CompiledBlockColumn};
+use mcrs_minecraft_worldgen_vegetation_place::chorus_plant::CompiledChorusPlant;
+use mcrs_minecraft_worldgen_vegetation_place::fallen_tree::CompiledFallenTree;
+use mcrs_minecraft_worldgen_vegetation_place::huge_fungus::CompiledHugeFungus;
+use mcrs_minecraft_worldgen_vegetation_place::huge_mushroom::{CompiledHugeMushroom, MushroomCap};
+use mcrs_minecraft_worldgen_vegetation_place::multiface_growth::{
+    CompiledMultifaceGrowth, valid_directions,
+};
+use mcrs_minecraft_worldgen_vegetation_place::patch::CompiledVegetationPatch;
+use mcrs_minecraft_worldgen_vegetation_place::sculk_patch::CompiledSculkPatch;
+use mcrs_minecraft_worldgen_vegetation_place::simple_block::CompiledSimpleBlock;
 use std::sync::Arc;
 
 #[expect(
@@ -909,17 +906,17 @@ pub(crate) fn compile_generator(
             state: resolver.resolve(state)?,
         }),
         Feature::ReplaceSingleBlock { targets } => {
-            Generator::ReplaceSingleBlock(CompiledReplaceSingleBlock {
-                targets: targets
+            Generator::ReplaceSingleBlock(CompiledOre::replace_single_block(
+                targets
                     .iter()
                     .map(|entry| {
-                        Ok(Replacement {
+                        Ok(OreReplacement {
                             target: compile_rule(&entry.target, resolver)?,
                             state: resolver.resolve(&entry.state)?,
                         })
                     })
                     .collect::<Compiled<_>>()?,
-            })
+            ))
         }
         Feature::Fossil {
             fossil_structures,

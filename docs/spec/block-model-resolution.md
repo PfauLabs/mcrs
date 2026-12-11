@@ -41,7 +41,7 @@ into faces is in `block-face-bake.md` (BFB).
   magenta and black check pattern.
 - **Content error**: a defect in a file of the resource set. The client continues. It writes
   one log line that names the file and the defect.
-- **Artefact**: the file `crates/render/world/mcrs_minecraft_model/tests/fixtures/vanilla/block_models.json`.
+- **Artefact**: the file `crates/render/model/mcrs_minecraft_block_model/tests/fixtures/vanilla/block_models.json`.
   The task `dumpBlockModels` of `tools/vanilla-oracle` writes it. Its `units` object states the
   meaning of each field.
 

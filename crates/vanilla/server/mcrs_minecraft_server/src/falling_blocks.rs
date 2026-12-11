@@ -2,7 +2,7 @@ use std::sync::LazyLock;
 
 use bevy_app::{App, Plugin, SubApp};
 use bevy_ecs::prelude::World;
-use mcrs_minecraft_engine_world::world::dimension_builders::{DimensionBuild, DimensionBuilders};
+use mcrs_minecraft_engine_world::{DimensionBuild, DimensionBuilders};
 use mcrs_minecraft_falling_block::{ConcretePairsFile, PackConcretePairs};
 use mcrs_minecraft_vanilla_falling_block::FallingBlockPlugin;
 

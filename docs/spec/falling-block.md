@@ -58,7 +58,7 @@ Each rule states its kind, as `docs/spec/README.md` defines it.
   type `minecraft:falling_block`.
 - `assets/mcrs/reports/packets.json`: the packet id report. Play, clientbound: `add_entity` 1,
   `block_update` 8, `add_transient_block` 37, `level_event` 47, `remove_entities` 78.
-- `crates/render/world/mcrs_minecraft_model/tests/fixtures/vanilla/entity_types.json`: the type artefact. It gives
+- `crates/render/model/mcrs_minecraft_block_model/tests/fixtures/vanilla/entity_types.json`: the type artefact. It gives
   the dimensions, the tracking range, the update interval and the entity data layout of
   `minecraft:falling_block`.
 - `crates/rules/entity/mcrs_minecraft_collision_table/tests/fixtures/physics/e3_drop_stone.json` and

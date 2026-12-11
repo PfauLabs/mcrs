@@ -2,10 +2,11 @@ use bevy::ecs::system::SystemParam;
 use bevy::math::IVec2;
 use bevy::prelude::*;
 use mcrs_minecraft_item_icon::{IconMeshes, IconSources, ItemIcon, Overlays, StackOverlay};
+use mcrs_minecraft_item_model::case_links::CaseLinks;
+use mcrs_minecraft_item_model::item_model_bake::ItemModels;
 use mcrs_minecraft_item_stack::ItemStack;
-use mcrs_minecraft_item_stack::StackWithTable;
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_model::item_model_bake::ItemModels;
+use mcrs_minecraft_item_table::StackWithTable;
 use mcrs_minecraft_registries::CurrentRegistries;
 
 use crate::slot_icon::SlotIcon;
@@ -17,6 +18,7 @@ pub struct ItemIcons<'w> {
     models: Option<Res<'w, ItemModels>>,
     table: Option<Res<'w, ItemTable>>,
     registries: Option<Res<'w, CurrentRegistries>>,
+    links: Option<Res<'w, CaseLinks>>,
     meshes: Option<Res<'w, IconMeshes>>,
 }
 
@@ -35,6 +37,7 @@ impl ItemIcons<'_> {
         let sources = IconSources {
             models,
             registries: self.registries.as_deref().map(|registries| &**registries),
+            links: self.links.as_deref(),
         };
         let SlotIcon { icon, overlay } = SlotIcon::of(view, &sources);
         Self::draw_icon(layer, origin, icon, overlay, overlays);

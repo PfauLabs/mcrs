@@ -6,7 +6,7 @@ use bevy_state::app::{AppExtStates, StatesPlugin};
 use bevy_state::prelude::NextState;
 use bytes::BytesMut;
 use mcrs_minecraft_assets::AppState;
-use mcrs_minecraft_engine_server::configuration::{AwaitingKnownPacks, start_configuration};
+use mcrs_minecraft_engine_login::configuration::{AwaitingKnownPacks, start_configuration};
 use mcrs_minecraft_network::identity;
 use mcrs_minecraft_network::{ConnectionState, ServerSideConnection};
 use mcrs_minecraft_protocol::CompressionThreshold;

@@ -3,7 +3,6 @@ use glam::{Vec2, Vec3};
 use crate::face::Face;
 
 #[derive(Clone, Debug, PartialEq)]
-#[non_exhaustive]
 pub struct BakedGeometry {
     pub identifier: String,
     pub texture_size: Vec2,
@@ -14,7 +13,6 @@ pub struct BakedGeometry {
 }
 
 #[derive(Clone, Debug, PartialEq)]
-#[non_exhaustive]
 pub struct BakedBone {
     pub name: String,
     pub parent: Option<usize>,
@@ -26,7 +24,6 @@ pub struct BakedBone {
 }
 
 #[derive(Clone, Debug, PartialEq)]
-#[non_exhaustive]
 pub struct BakedCube {
     pub bone: usize,
     pub shape: CuboidShape,
@@ -34,7 +31,6 @@ pub struct BakedCube {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-#[non_exhaustive]
 pub struct CuboidShape {
     pub origin: Vec3,
     pub size: Vec3,
@@ -45,14 +41,12 @@ pub struct CuboidShape {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-#[non_exhaustive]
 pub struct BoxUv {
     pub origin: Vec2,
     pub mirror: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-#[non_exhaustive]
 pub struct BakedFace {
     pub face: Face,
     pub corners: [Vec3; 4],
@@ -61,7 +55,6 @@ pub struct BakedFace {
 }
 
 #[derive(Clone, Debug, PartialEq)]
-#[non_exhaustive]
 pub struct BakedLocator {
     pub name: String,
     pub bone: usize,

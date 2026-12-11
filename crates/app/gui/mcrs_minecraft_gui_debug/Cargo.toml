@@ -12,9 +12,10 @@ doctest = false
 workspace = true
 
 [dependencies]
-mcrs_minecraft_client_world.workspace = true
+mcrs_minecraft_client_session.workspace = true
+mcrs_minecraft_client_column_cache.workspace = true
 mcrs_minecraft_core = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_engine_world.workspace = true
+mcrs_minecraft_engine_column_lifecycle.workspace = true
 mcrs_minecraft_gui_scene.workspace = true
 mcrs_minecraft_network = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_render_probe.workspace = true
@@ -31,6 +32,7 @@ bevy = { version = "0.20.1", default-features = false, features = [
     "bevy_ui_render",
     "default_font",
 ] }
+mcrs_minecraft_engine_entity.workspace = true
 
 [dev-dependencies]
 mcrs_minecraft_dimension_key.workspace = true

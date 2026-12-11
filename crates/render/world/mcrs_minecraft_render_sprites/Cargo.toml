@@ -1,0 +1,23 @@
+[package]
+name = "mcrs_minecraft_render_sprites"
+description = "The terrain sprite atlases, the tint map, the sprite animations, the GPU word array and the upload staging"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mcrs_minecraft_mesh_format.workspace = true
+mcrs_minecraft_render_frame.workspace = true
+mcrs_minecraft_render_layout.workspace = true
+bevy = { version = "0.20.1", default-features = false, features = [
+    "std",
+    "bevy_log",
+    "bevy_render",
+] }
+bytemuck = { version = "1", features = ["derive"] }
+wgpu = { version = "30", default-features = false }

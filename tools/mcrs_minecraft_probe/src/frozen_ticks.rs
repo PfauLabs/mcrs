@@ -1,5 +1,5 @@
-use crate::Host;
 use anyhow::Context;
+use mcrs_minecraft_probe_trace::Host;
 use std::time::Duration;
 use tokio::time;
 
@@ -65,8 +65,8 @@ fn game_time(output: &[String]) -> anyhow::Result<i64> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::PlayerBan;
     use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+    use mcrs_minecraft_probe_trace::PlayerBan;
     use std::time::Instant;
 
     struct LateConsole;

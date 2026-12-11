@@ -1,12 +1,14 @@
 use bevy_ecs::prelude::*;
-use mcrs_minecraft_engine_world::tick_pace::{PaceEdit, TickPace};
+use mcrs_minecraft_engine_tick::{PaceEdit, TickPace};
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol_game::clientbound::{ClientboundTickingState, ClientboundTickingStep};
+use mcrs_minecraft_protocol_clientbound::clientbound::{
+    ClientboundTickingState, ClientboundTickingStep,
+};
 
-use mcrs_minecraft_engine_world::game_rules::GameRules;
+use mcrs_minecraft_engine_dimension::GameRules;
 
-use crate::bus::PacketPayload;
+use mcrs_minecraft_engine_bus::PacketPayload;
 
 #[derive(Event, Clone, Copy, Debug, PartialEq)]
 pub enum ServerEdit {

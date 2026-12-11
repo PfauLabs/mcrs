@@ -1,12 +1,12 @@
-use std::io::{Cursor, Write};
+use std::io::{Cursor, Seek, SeekFrom, Write};
 
 use mcrs_minecraft_wire::{Decode, Encode, Error, ErrorKind, Result};
 
 use crate::nbt_read_helper::NbtReadHelper;
-use crate::nbt_tag::{NbtCompound, NbtTag};
+use crate::nbt_tag::{FixedRun, NbtCompound, NbtTag};
 use crate::write_adaptor::WriteAdaptor;
 
-fn rest_after(r: &[u8], position: u64) -> Result<&[u8]> {
+pub fn rest_after(r: &[u8], position: u64) -> Result<&[u8]> {
     usize::try_from(position)
         .ok()
         .and_then(|position| r.get(position..))
@@ -48,35 +48,11 @@ impl Decode<'_> for NbtTag {
     }
 }
 
-pub fn encode_wire<T: serde::Serialize>(value: &T, w: impl Write) -> Result<()> {
-    crate::to_bytes_unnamed(value, w).map_err(Error::other)
-}
-
-pub type WireDeserializer<'x, 'y> = crate::deserializer::Deserializer<&'x mut Cursor<&'y [u8]>>;
-
-pub fn read_wire<T>(
-    r: &mut &[u8],
-    read: impl FnOnce(&mut WireDeserializer<'_, '_>) -> Result<T>,
-) -> Result<T> {
-    match r.first() {
-        None => return Err(ErrorKind::UnexpectedEnd.into()),
-        Some(&crate::END_ID) => {
-            return Err(Error::invalid("a network NBT tag must not be TAG_End"));
-        }
-        Some(_) => {}
-    }
-    let mut cursor = Cursor::new(*r);
-    let mut d = crate::deserializer::Deserializer::new(&mut cursor, false);
-    let value = read(&mut d)?;
-    *r = rest_after(r, cursor.position())?;
-    Ok(value)
-}
-
-pub fn decode_wire<T: serde::de::DeserializeOwned>(r: &mut &[u8]) -> Result<T> {
-    read_wire(r, |d| T::deserialize(&mut *d).map_err(Error::other))
-}
-
 pub fn split_wire<'a>(r: &mut &'a [u8]) -> Result<&'a [u8]> {
+    split_wire_below(r, 0)
+}
+
+pub fn split_wire_below<'a>(r: &mut &'a [u8], level: u32) -> Result<&'a [u8]> {
     let input = *r;
     let Some(&tag_id) = input.first() else {
         return Err(ErrorKind::UnexpectedEnd.into());
@@ -85,7 +61,7 @@ pub fn split_wire<'a>(r: &mut &'a [u8]) -> Result<&'a [u8]> {
         return Err(Error::invalid("a network NBT tag must not be TAG_End"));
     }
     let mut cursor = Cursor::new(input);
-    let mut reader = NbtReadHelper::new(&mut cursor);
+    let mut reader = NbtReadHelper::new(&mut cursor).below_level(level);
     reader.read_root_kind().map_err(Error::other)?;
     NbtTag::skip_data(&mut reader, tag_id).map_err(Error::other)?;
     let end =
@@ -95,4 +71,42 @@ pub fn split_wire<'a>(r: &mut &'a [u8]) -> Result<&'a [u8]> {
         .ok_or(ErrorKind::UnexpectedEnd)?;
     *r = rest;
     Ok(tag)
+}
+
+pub fn positive_zero_in_place(tag: &mut [u8]) -> Result<()> {
+    let Some(&tag_id) = tag.first() else {
+        return Err(ErrorKind::UnexpectedEnd.into());
+    };
+    crate::without_nbt_budget(|| {
+        let mut reader = NbtReadHelper::new(Cursor::new(tag));
+        reader.read_root_kind()?;
+        NbtTag::walk_data(&mut reader, tag_id, &mut positive_zero_run)
+    })
+    .map_err(Error::other)
+}
+
+fn positive_zero_run(
+    reader: &mut NbtReadHelper<Cursor<&mut [u8]>>,
+    run: FixedRun,
+) -> std::result::Result<(), crate::Error> {
+    let zero: &[u8] = match run.kind {
+        crate::FLOAT_ID => &[0; 4],
+        crate::DOUBLE_ID => &[0; 8],
+        _ => return reader.skip_bytes(run.count as i64 * run.size),
+    };
+    for _ in 0..run.count {
+        let negative_zero = if run.kind == crate::FLOAT_ID {
+            reader.get_i32()? == i32::MIN
+        } else {
+            reader.get_i64()? == i64::MIN
+        };
+        if negative_zero {
+            reader
+                .reader
+                .seek(SeekFrom::Current(-run.size))
+                .and_then(|_| reader.reader.write_all(zero))
+                .map_err(crate::Error::Incomplete)?;
+        }
+    }
+    Ok(())
 }

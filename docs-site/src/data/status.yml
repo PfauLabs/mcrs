@@ -11,7 +11,7 @@
     ru: "Совпадение проверено на эталонных сидах и чанках, а не на любом сиде. Сущности из сгенерированных структур не сделаны."
   state: works
   issues: [170, 523, 173, 1009, 299]
-  evidence: "crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/tests/biome_parity.rs; crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/world_tables.rs; crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/dimension_plan.rs; crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/generate_area.rs; examples/worldgen_preview/tests/it/main.rs; crates/vanilla/server/mcrs_minecraft_server/benches/worldgen_throughput.rs; tools/fixtures.json"
+  evidence: "crates/rules/worldgen/mcrs_minecraft_worldgen_generator/tests/it/biome/biome_parity.rs; crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/world_tables.rs; crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/dimension_plan.rs; crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/generate_area.rs; examples/worldgen_preview/tests/it/main.rs; crates/vanilla/server/mcrs_minecraft_server/benches/worldgen_throughput.rs; tools/fixtures.json"
   verified: 2026-11-30
 
 - id: lighting
@@ -40,7 +40,7 @@
     ru: "Время кадра на CPU и GPU в веб-сборке не измерено; WebGL2 не рисует мобов, а браузерная точка входа не добавляет GUI, индикаторы здоровья и экран смерти. Нет звука, частиц, погоды, прицела и индикатора атаки. Нет отбрасывания своего игрока и наклона камеры при уроне. Нет поглощения, особых видов сердец, мигания и волны регенерации. Подписи пока не получают данные о цели под прицелом, скрытом HUD и пассажирах. Нет сохраненных творческих хотбаров. Особые модели предметов не рисуют значок. В подсказках нет строк зачарований и курсива, а число компонентов может быть занижено."
   state: partial
   issues: [337, 344, 130, 131, 1032, 1043, 1021, 1022, 1023, 1060, 1061, 106, 1083, 1100, 1185, 1196]
-  evidence: "crates/app/mcrs_minecraft_client/tests/it/screen_clicks.rs; crates/app/mcrs_minecraft_client/tests/it/creative_screen_clicks.rs; crates/app/mcrs_minecraft_client_gui/src/creative_screen_view_tests.rs; crates/app/mcrs_minecraft_client_gui/src/menu_item_tooltip.rs; crates/app/mcrs_minecraft_client_gui/src/health_hud.rs; crates/app/mcrs_minecraft_client_gui/src/death_screen_plugin.rs; crates/app/mcrs_minecraft_client/src/name_tag.rs; crates/app/mcrs_minecraft_client/src/web.rs; crates/app/mcrs_minecraft_client/src/offscreen.rs; crates/app/mcrs_minecraft_client_control/src/control.rs; crates/engine/client/mcrs_minecraft_client_entity/src/receive_movement.rs"
+  evidence: "crates/app/mcrs_minecraft_client/tests/it/screen_clicks.rs; crates/app/mcrs_minecraft_client/tests/it/creative_screen_clicks.rs; crates/app/gui/mcrs_minecraft_gui_creative/tests/it/creative_screen_view_tests.rs; crates/app/mcrs_minecraft_client_gui/src/menu_item_tooltip.rs; crates/app/gui/mcrs_minecraft_gui_hud/src/health_hud.rs; crates/app/mcrs_minecraft_client_gui/src/death_screen_plugin.rs; crates/app/client/mcrs_minecraft_client_entity_view/src/name_tag.rs; crates/app/mcrs_minecraft_client/src/web.rs; crates/app/client/mcrs_minecraft_client_capture/src/offscreen.rs; crates/app/mcrs_minecraft_client_control/src/control.rs; crates/engine/client/mcrs_minecraft_client_entity/src/receive_movement.rs"
   verified: 2026-11-30
 
 - id: protocol
@@ -53,7 +53,7 @@
     ru: "Остальные play-пакеты идут сырыми байтами. Одна версия игры за раз, трансляция для старых клиентов только запланирована."
   state: partial
   issues: [295, 537]
-  evidence: "crates/wire/mcrs_minecraft_protocol/src/packets/table.rs; crates/data/protocol/mcrs_minecraft_protocol_game/src/table.rs; crates/data/protocol/mcrs_minecraft_protocol_game/tests/it/packet_tables.rs"
+  evidence: "crates/wire/mcrs_minecraft_protocol/src/packets/table.rs; crates/data/protocol/mcrs_minecraft_protocol_clientbound/src/table.rs; crates/data/protocol/mcrs_minecraft_protocol_serverbound/src/table.rs; crates/data/protocol/mcrs_minecraft_protocol_clientbound/tests/it/codec/packet_tables.rs; crates/data/protocol/mcrs_minecraft_protocol_serverbound/tests/it/packet_tables.rs"
   verified: 2026-11-30
 
 - id: network
@@ -62,14 +62,14 @@
     en: "A vanilla Java client of the target snapshot can join in offline mode, without authentication."
     ru: "Ванильный Java-клиент целевого снапшота подключается в offline mode, без аутентификации."
   works:
-    en: "TCP with compression, status with MOTD and icon, transfer, LAN announce, whitelist and bans. Velocity modern forwarding, the PROXY protocol from trusted upstreams, a player cap, per-IP and join-rate limits, a packet rate limit and a budget for the NBT in one serverbound packet. A separate RakNet library supplies a sans-IO transport and an optional Tokio UDP driver."
-    ru: "TCP со сжатием, status с MOTD и значком, transfer, LAN-анонс, whitelist и баны. Modern forwarding от Velocity, PROXY protocol от доверенных апстримов, лимит игроков, лимиты на IP и на частоту входов, лимит частоты пакетов и бюджет NBT в одном пакете от клиента. Отдельная библиотека RakNet дает транспорт без ввода-вывода и необязательный UDP-драйвер на Tokio."
+    en: "TCP with compression, status with MOTD and icon, transfer, LAN announce, whitelist and bans. Velocity modern forwarding, the PROXY protocol from trusted upstreams, a player cap, per-IP and join-rate limits, a packet rate limit and a budget for the NBT in one serverbound packet."
+    ru: "TCP со сжатием, status с MOTD и значком, transfer, LAN-анонс, whitelist и баны. Modern forwarding от Velocity, PROXY protocol от доверенных апстримов, лимит игроков, лимиты на IP и на частоту входов, лимит частоты пакетов и бюджет NBT в одном пакете от клиента."
   missing:
-    en: "No online mode and no encryption: a player who connects to the server directly joins under any name. The legacy BungeeCord forwarding is not supported. The server does not use RakNet for Bedrock login."
-    ru: "Нет online mode и шифрования: игрок, который подключается к серверу напрямую, входит под любым ником. Старый форвардинг BungeeCord не поддерживается. Сервер не использует RakNet для входа клиентов Bedrock."
+    en: "No online mode and no encryption: a player who connects to the server directly joins under any name. The legacy BungeeCord forwarding is not supported. Bedrock is not supported in code."
+    ru: "Нет online mode и шифрования: игрок, который подключается к серверу напрямую, входит под любым ником. Старый форвардинг BungeeCord не поддерживается. Bedrock в коде не поддерживается."
   state: partial
   issues: [82, 296, 663]
-  evidence: "crates/vanilla/server/mcrs_minecraft_server/tests/it/login_handshake_e2e.rs; crates/network/mcrs_raknet/tests/it/main.rs; crates/network/mcrs_raknet/tests/it/hardening.rs; crates/engine/core/mcrs_minecraft_engine_server/Cargo.toml"
+  evidence: "crates/vanilla/server/mcrs_minecraft_server/tests/it/login_handshake_e2e.rs; crates/engine/host/mcrs_minecraft_engine_server/Cargo.toml"
   verified: 2026-11-30
 
 - id: persistence
@@ -101,7 +101,7 @@
     ru: "Размашистые и критические удары, звуки атак и истощение, проверка досягаемости по тому, что видел клиент, отбрасывание своего игрока и наклон камеры при уроне, крафт, редстоун, жидкости, рост растений, торговля и боссы. При возрождении сброс состояния и повторная отправка данных неполны, кровати и якоря не используются. Правила соединения блоков и команда swing не реализованы. Инструмент копает не быстрее пустой руки. Полного цикла выживания пока нет."
   state: partial
   issues: [182, 190, 103, 106, 116, 906, 1083, 1100, 95, 185, 1072]
-  evidence: "crates/vanilla/server/mcrs_minecraft_server/tests/it/chat.rs; crates/app/mcrs_minecraft_client/tests/it/creative_actions.rs; crates/vanilla/server/mcrs_minecraft_server/tests/it/player_attack.rs; crates/engine/entity/mcrs_minecraft_engine_damage/src/damage_plugin.rs; crates/vanilla/server/mcrs_minecraft_server/tests/it/mob_replication.rs; crates/vanilla/server/mcrs_minecraft_server/tests/it/death_drops.rs; crates/vanilla/server/mcrs_minecraft_server/tests/it/death_messages.rs; crates/vanilla/player/mcrs_minecraft_vanilla_swing/tests/it/main.rs; crates/engine/player/mcrs_minecraft_engine_player/src/swing.rs; crates/vanilla/server/mcrs_minecraft_server/tests/it/block_support.rs"
+  evidence: "crates/vanilla/server/mcrs_minecraft_server/tests/it/chat.rs; crates/app/mcrs_minecraft_client/tests/it/creative_actions.rs; crates/vanilla/server/mcrs_minecraft_server/tests/it/player_attack.rs; crates/engine/entity/mcrs_minecraft_engine_damage/src/damage_plugin.rs; crates/vanilla/server/mcrs_minecraft_server/tests/it/mob_replication.rs; crates/vanilla/server/mcrs_minecraft_server/tests/it/death_drops.rs; crates/vanilla/server/mcrs_minecraft_server/tests/it/death_messages.rs; crates/vanilla/player/mcrs_minecraft_vanilla_swing/tests/it/main.rs; crates/engine/player/mcrs_minecraft_engine_player_swing/src/swing.rs; crates/vanilla/server/mcrs_minecraft_server/tests/it/block_support.rs"
   verified: 2026-11-30
 
 - id: commands
@@ -114,7 +114,7 @@
     ru: "Диалект команд Bedrock не реализован. У команды swing есть спецификация и поддержка в движке, но она не зарегистрирована. У заморозки тиков и чтения данных остались недоработки."
   state: partial
   issues: [285, 667, 1072, 1101]
-  evidence: "crates/vanilla/server/mcrs_minecraft_server/tests/it/commands.rs; crates/vanilla/server/mcrs_minecraft_server/tests/it/attribute_command.rs; crates/vanilla/server/mcrs_minecraft_server/tests/it/op_level.rs; crates/engine/core/mcrs_minecraft_command_engine/src/command_tree.rs; crates/vanilla/command/mcrs_minecraft_vanilla_command/src/plugin.rs; crates/vanilla/command/mcrs_minecraft_vanilla_command/src/data.rs; crates/vanilla/command/mcrs_minecraft_vanilla_command/src/list.rs; crates/vanilla/command/mcrs_minecraft_vanilla_command/src/world/tick.rs"
+  evidence: "crates/vanilla/server/mcrs_minecraft_server/tests/it/commands.rs; crates/vanilla/server/mcrs_minecraft_server/tests/it/attribute_command.rs; crates/vanilla/server/mcrs_minecraft_server/tests/it/op_level.rs; crates/engine/command/mcrs_minecraft_command_context/src/command_tree.rs; crates/vanilla/command/mcrs_minecraft_vanilla_command/src/plugin.rs; crates/vanilla/command/mcrs_minecraft_vanilla_command/src/data.rs; crates/vanilla/server/mcrs_minecraft_vanilla_server_state/src/list.rs; crates/vanilla/server/mcrs_minecraft_vanilla_server_state/src/tick.rs"
   verified: 2026-11-30
 
 - id: entities
@@ -185,7 +185,7 @@
     ru: "Инструментам, которые запускают ванильную игру, нужна версия Java из assets/minecraft/version.json; oracle и агент ввода клиента компилируются под ту же версию."
   state: works
   issues: [507, 1155, 1185, 1192, 1102]
-  evidence: "tools/mcrs_minecraft_update/README.md; tools/vanilla-oracle/build.gradle; tools/vanilla-client/README.md; tools/mcrs_minecraft_mcp/src/tools.rs; docs/ecs-lint.md; lints/fixture/app/src/tick_rules.rs; crates/app/mcrs_minecraft_client_control/src/control.rs; crates/app/mcrs_minecraft_client/src/offscreen.rs; assets/minecraft/version.json"
+  evidence: "tools/mcrs_minecraft_update/README.md; tools/vanilla-oracle/build.gradle; tools/vanilla-client/README.md; tools/mcrs_minecraft_mcp/src/tools.rs; docs/ecs-lint.md; lints/fixture/app/src/tick_rules.rs; crates/app/mcrs_minecraft_client_control/src/control.rs; crates/app/client/mcrs_minecraft_client_capture/src/offscreen.rs; assets/minecraft/version.json"
   verified: 2026-11-30
 
 - id: library

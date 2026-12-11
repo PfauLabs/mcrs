@@ -6,7 +6,7 @@ use bevy::render::render_resource::{
     SamplerBindingType, ShaderStages, TextureSampleType, TextureView,
 };
 
-use crate::shared_types::TEXT_FRAME_SIZE;
+use mcrs_minecraft_render_layout::TEXT_FRAME_SIZE;
 
 pub mod world_text_view {
     use super::{

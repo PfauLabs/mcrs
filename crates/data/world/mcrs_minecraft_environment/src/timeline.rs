@@ -9,9 +9,9 @@ use mcrs_minecraft_resource_id::Id;
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-use crate::info;
 use crate::time_marker::TimeMarker;
 use crate::track::{Track, deserialize_tracks, serialize_tracks};
+use mcrs_minecraft_environment_attribute::info;
 use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute;
 
 fn positive_period<'de, D: Deserializer<'de>>(d: D) -> Result<Option<u32>, D::Error> {

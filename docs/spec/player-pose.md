@@ -91,7 +91,7 @@ These subjects are out of scope:
 
 ### 0.5 Artefacts cited
 
-- `crates/render/world/mcrs_minecraft_model/tests/fixtures/vanilla/entity_types.json`: the output of the
+- `crates/render/model/mcrs_minecraft_block_model/tests/fixtures/vanilla/entity_types.json`: the output of the
   oracle task `dumpEntityTypes` of `tools/vanilla-oracle`, game version `26.4-snapshot-7`. For
   `minecraft:player`, it gives the width 0.6, the height 1.8 and the eye height 1.62 of the
   pose `standing`. It also gives the index and the serializer of each entity data entry.

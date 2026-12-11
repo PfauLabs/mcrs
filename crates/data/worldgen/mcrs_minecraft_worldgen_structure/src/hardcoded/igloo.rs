@@ -6,7 +6,6 @@ use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_worldgen_feature::template::{bounding_box, transform};
 
-use super::on_top_of_chunk_centre;
 use crate::orient::random_rotation;
 use crate::piece::{IglooPiece, IglooTemplate, Piece};
 use crate::piece_box::PieceBox;
@@ -24,7 +23,7 @@ pub fn site(
     ctx: &mut Context<'_, impl SiteWorld>,
     _rng: &mut LegacyRandom,
 ) -> Option<(IVec3, Stub)> {
-    on_top_of_chunk_centre(ctx, HeightmapName::WorldSurfaceWg)
+    ctx.on_top_of_chunk_centre(HeightmapName::WorldSurfaceWg)
 }
 
 pub fn layout(ctx: &mut Context<'_, impl SiteWorld>, mut site: Site) -> Vec<Piece> {

@@ -1,0 +1,34 @@
+[package]
+name = "mcrs_minecraft_engine_channel"
+description = "The messages that cross between the host, the edge and a dimension: the dimension inputs and outputs, the command handoff, the dimension mail with its list edits, the held joins and the player roster rows"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+bevy_ecs.workspace = true
+bevy_math.workspace = true
+mcrs_engine_tile_delta.workspace = true
+mcrs_minecraft_command.workspace = true
+mcrs_minecraft_core = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_dimension_key.workspace = true
+mcrs_minecraft_engine_access.workspace = true
+mcrs_minecraft_engine_bus.workspace = true
+mcrs_minecraft_engine_entity.workspace = true
+mcrs_minecraft_engine_session.workspace = true
+mcrs_minecraft_engine_shared.workspace = true
+mcrs_minecraft_entity_key = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_environment = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_pose = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_protocol.workspace = true
+mcrs_minecraft_protocol_serverbound.workspace = true
+mcrs_minecraft_replication.workspace = true
+mcrs_minecraft_resource.workspace = true
+mcrs_minecraft_resource_id.workspace = true
+mcrs_minecraft_engine_player_flow.workspace = true

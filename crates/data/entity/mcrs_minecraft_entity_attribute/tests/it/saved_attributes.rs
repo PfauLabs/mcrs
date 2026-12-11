@@ -114,7 +114,7 @@ fn atr_sav_001_the_save_holds_changed_bases_and_permanent_modifiers_only() {
     ]);
 
     let saved =
-        mcrs_minecraft_nbt::to_nbt_tag(&SavedAttributes::from_instances(&instances)).unwrap();
+        mcrs_minecraft_nbt_serde::to_nbt_tag(&SavedAttributes::from_instances(&instances)).unwrap();
 
     let expected = snbt(
         r#"[
@@ -246,7 +246,7 @@ fn atr_sav_002_a_load_leaves_out_each_bad_part_and_keeps_the_rest() {
         ),
     ];
     for (name, input, edits) in cases {
-        let saved: SavedAttributes = mcrs_minecraft_nbt::from_tag(snbt(input)).unwrap();
+        let saved: SavedAttributes = mcrs_minecraft_nbt_serde::from_tag(snbt(input)).unwrap();
         assert_eq!(saved.into_instances(BASES), instances(&edits), "{name}");
     }
 }
@@ -258,7 +258,7 @@ fn atr_sav_002_an_unknown_key_fails_the_load_naming_the_key() {
         r#"[{id: "test:unknown", modifiers: [{id: "test:a", amount: 1.0d, operation: "add_value", Surprise: 1b}]}]"#,
     ];
     for input in inputs {
-        let error = mcrs_minecraft_nbt::from_tag::<SavedAttributes>(snbt(input)).unwrap_err();
+        let error = mcrs_minecraft_nbt_serde::from_tag::<SavedAttributes>(snbt(input)).unwrap_err();
         assert!(error.to_string().contains("Surprise"), "{input}: {error}");
     }
 }

@@ -8,16 +8,15 @@ use bevy_asset::AssetPlugin;
 use bevy_asset::io::AssetSourceId;
 use bevy_time::TimePlugin;
 use mcrs_minecraft_assets::packs::PackRoots;
-use mcrs_minecraft_client_world::asset_source::asset_source;
-use mcrs_minecraft_client_world::game_mode::GameModePlugin;
-use mcrs_minecraft_client_world::game_packets::GAME_CLIENTBOUND;
-use mcrs_minecraft_client_world::registries::ClientRegistriesPlugin;
+use mcrs_minecraft_client_player::{ClientPlayerPlugin, GameModePlugin};
+use mcrs_minecraft_client_session::{ClientRegistriesPlugin, GAME_CLIENTBOUND, asset_source};
 use mcrs_minecraft_datapack::DirectoryPacks;
+use mcrs_minecraft_inventory_predict::InventoryPredictPlugin;
 use mcrs_minecraft_network::client::ClientNetworkPlugin;
 
-/// The client without a window: the connection, the session registries, the game mode
-/// and the abilities. `ClientRegistriesPlugin` adds the holders and the inventory edge of the local
-/// player.
+/// The client without a window: the connection, the session registries, the local player that
+/// the login spawns, the game mode and the abilities. `ClientRegistriesPlugin` adds the holders and the inventory packets of the
+/// local player; `InventoryPredictPlugin` predicts and sends its clicks.
 pub struct HeadlessClientPlugin {
     pub packs: PackRoots,
 }
@@ -43,6 +42,8 @@ impl Plugin for HeadlessClientPlugin {
                     )),
                     defer_definitions: false,
                 },
+                ClientPlayerPlugin,
+                InventoryPredictPlugin,
                 GameModePlugin,
             ));
     }

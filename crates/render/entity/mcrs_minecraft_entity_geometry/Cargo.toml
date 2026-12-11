@@ -1,0 +1,23 @@
+[package]
+name = "mcrs_minecraft_entity_geometry"
+description = "Entity geometry files of the Bedrock format: reading, validating and baking to a static model"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+test = false
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+glam = { workspace = true, features = ["std"] }
+mcrs_minecraft_entity_model.workspace = true
+mcrs_minecraft_pack_file.workspace = true
+
+[dev-dependencies]
+mcrs_minecraft_fixtures.workspace = true
+serde.workspace = true
+serde_json.workspace = true

@@ -2,7 +2,7 @@ use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_worldgen_builtin as builtin;
 use std::io::Cursor;
 
-use mcrs_minecraft_nbt::nbt_compress::from_gzip_bytes;
+use mcrs_minecraft_nbt_serde::nbt_compress::from_gzip_bytes;
 use mcrs_minecraft_worldgen_feature::template::Template;
 
 #[test]
@@ -78,7 +78,7 @@ fn the_biomes_template_pools_and_templates_are_the_ones_that_matched_the_game() 
         .into_iter()
         .map(|(id, template)| {
             let mut nbt = Vec::new();
-            mcrs_minecraft_nbt::to_bytes(&template, &mut nbt).unwrap();
+            mcrs_minecraft_nbt_serde::to_bytes(&template, &mut nbt).unwrap();
             (id, nbt)
         });
     assert_eq!(

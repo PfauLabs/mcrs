@@ -1,0 +1,64 @@
+{
+ "values": [
+  {
+   "kind": "enchantments",
+   "input": "{\"sharpness\":1,\"sharpness\":2}"
+  },
+  {
+   "kind": "enchantments",
+   "input": "{\"sharpness\":0,\"sharpness\":2}"
+  },
+  {
+   "kind": "attack_animation",
+   "input": "{\"duration\":1,\"duration\":3}"
+  },
+  {
+   "kind": "attack_animation",
+   "input": "{\"duration\":-1,\"type\":\"stab\",\"duration\":3}"
+  },
+  {
+   "kind": "profile",
+   "input": "{\"name\":\"Steve\",\"properties\":{\"x\":[\"1\"],\"y\":[\"3\"],\"x\":[\"2\"]}}"
+  },
+  {
+   "kind": "break_sound",
+   "input": "{\"sound_id\":\"mcrs:custom\",\"range\":-0.0}"
+  },
+  {
+   "kind": "break_sound",
+   "input": "{\"sound_id\":\"mcrs:custom\",\"range\":0.0}"
+  },
+  {
+   "kind": "blocks_attacks",
+   "input": "{\"item_damage\":{\"threshold\":1.0,\"base\":-0.0,\"factor\":1.0}}"
+  },
+  {
+   "kind": "blocks_attacks",
+   "input": "{}"
+  },
+  {
+   "kind": "tool",
+   "input": "{\"rules\":[],\"default_mining_speed\":-0.0}"
+  },
+  {
+   "kind": "tool",
+   "input": "{\"rules\":[],\"default_mining_speed\":0.0}"
+  }
+ ],
+ "errors": [],
+ "decodes": [
+  {
+   "kind": "tool",
+   "wire": "00800000000101"
+  },
+  {
+   "kind": "custom_data",
+   "wire": "0a050001618000000000"
+  },
+  {
+   "kind": "custom_data",
+   "wire": "0a06000161800000000000000000"
+  }
+ ],
+ "decode_errors": []
+}

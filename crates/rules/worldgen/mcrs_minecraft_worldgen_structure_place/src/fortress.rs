@@ -4,10 +4,11 @@ use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_worldgen_feature::compile::{BlockResolver, FeatureCompileError};
 use mcrs_minecraft_worldgen_feature::placer::{StateMask, WorldGenVolume, WorldStates};
+use mcrs_minecraft_worldgen_structure::orient::Oriented;
 use mcrs_minecraft_worldgen_structure::piece::FortressKind;
+use mcrs_minecraft_worldgen_template_place::state;
 
 use crate::canvas::{ChestStates, PieceCanvas, replaceable_by_structures};
-use crate::{Oriented, state};
 use mcrs_minecraft_block_key::block_keys::Block;
 
 #[derive(Clone, Debug)]
@@ -42,18 +43,15 @@ impl FortressBlocks {
         blocks: &impl BlockResolver,
         world: &WorldStates,
     ) -> Result<Self, FeatureCompileError> {
-        let oriented = |block: Block| Oriented::named(world, blocks, block, &[]);
+        let oriented =
+            |block: Block| state(blocks, block, &[]).map(|state| Oriented::of(world, state));
         let fence = |sides: &[&str]| {
             let on: Vec<(&str, &str)> = sides.iter().map(|side| (*side, "true")).collect();
-            Oriented::named(world, blocks, Block::NetherBrickFence, &on)
+            state(blocks, Block::NetherBrickFence, &on).map(|state| Oriented::of(world, state))
         };
         let stairs = |facing: &str| {
-            Oriented::named(
-                world,
-                blocks,
-                Block::NetherBrickStairs,
-                &[("facing", facing)],
-            )
+            state(blocks, Block::NetherBrickStairs, &[("facing", facing)])
+                .map(|state| Oriented::of(world, state))
         };
         Ok(FortressBlocks {
             bricks: oriented(Block::NetherBricks)?,

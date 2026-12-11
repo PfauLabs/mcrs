@@ -10,25 +10,11 @@ doctest = false
 [lints]
 workspace = true
 
-[[test]]
-name = "it"
-path = "tests/it/main.rs"
-required-features = ["test-support"]
-
-[features]
-default = []
-test-support = [
-    "dep:mcrs_minecraft_client_jar",
-    "dep:mcrs_minecraft_registry_load",
-    "dep:mcrs_minecraft_registry_receive",
-    "dep:mcrs_minecraft_worldgen_builtin",
-    "mcrs_minecraft_item/bevy",
-]
-
 [dependencies]
+mcrs_minecraft_instrument.workspace = true
+mcrs_minecraft_trim.workspace = true
 mcrs_minecraft_attribute_key = { workspace = true, features = ["serde"] }
 mcrs_minecraft_entity_data_key.workspace = true
-mcrs_minecraft_entity_type_key.workspace = true
 mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_resource_id.workspace = true
 mcrs_minecraft_game_rule.workspace = true
@@ -37,22 +23,17 @@ mcrs_minecraft_value_provider.workspace = true
 mcrs_minecraft_sound = { workspace = true, features = ["registry"] }
 mcrs_minecraft_sound_key.workspace = true
 mcrs_minecraft_registry_catalog.workspace = true
-mcrs_minecraft_dimension.workspace = true
 mcrs_minecraft_biome_file.workspace = true
 mcrs_minecraft_enchantment.workspace = true
 mcrs_minecraft_block_predicate.workspace = true
 mcrs_minecraft_item.workspace = true
-mcrs_minecraft_item_component.workspace = true
-mcrs_minecraft_item_stack.workspace = true
-mcrs_minecraft_item_table.workspace = true
+mcrs_minecraft_item_component_key.workspace = true
 mcrs_minecraft_item_key.workspace = true
 mcrs_minecraft_banner_pattern = { workspace = true, features = ["registry"] }
 mcrs_minecraft_block_transformer.workspace = true
 mcrs_minecraft_decorated_pot_pattern.workspace = true
 mcrs_minecraft_dimension_environment.workspace = true
 mcrs_minecraft_biome.workspace = true
-mcrs_minecraft_block.workspace = true
-mcrs_minecraft_block_key.workspace = true
 mcrs_minecraft_environment.workspace = true
 mcrs_minecraft_datapack.workspace = true
 mcrs_minecraft_registries.workspace = true
@@ -62,29 +43,11 @@ mcrs_minecraft_entity.workspace = true
 mcrs_minecraft_nbt.workspace = true
 mcrs_minecraft_protocol.workspace = true
 mcrs_minecraft_text.workspace = true
+mcrs_minecraft_wire.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 mcrs_minecraft_dimension_key.workspace = true
 mcrs_minecraft_game_rule_key.workspace = true
-mcrs_minecraft_worldgen_key.workspace = true
-
-[target.'cfg(not(target_family = "wasm"))'.dependencies]
-mcrs_minecraft_client_jar = { workspace = true, optional = true, features = ["test-support"] }
-mcrs_minecraft_registry_load = { workspace = true, optional = true }
-mcrs_minecraft_registry_receive = { workspace = true, optional = true }
-mcrs_minecraft_worldgen_builtin = { workspace = true, optional = true }
-
-[dev-dependencies]
-mcrs_minecraft_registry_load.workspace = true
-mcrs_minecraft_registry_receive.workspace = true
-mcrs_minecraft_protocol_game.workspace = true
-mcrs_minecraft_snbt.workspace = true
-bytes.workspace = true
-mcrs_minecraft_game_registries = { workspace = true, features = ["test-support"] }
-mcrs_minecraft_noise.workspace = true
-mcrs_minecraft_worldgen_builtin.workspace = true
-mcrs_minecraft_worldgen_density_function.workspace = true
-mcrs_minecraft_worldgen_feature.workspace = true
-mcrs_minecraft_worldgen_fixtures.workspace = true
-mcrs_minecraft_fixtures.workspace = true
+mcrs_minecraft_variant_file.workspace = true
+mcrs_minecraft_world_preset.workspace = true

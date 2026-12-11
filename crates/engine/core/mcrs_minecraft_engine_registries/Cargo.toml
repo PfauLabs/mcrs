@@ -19,14 +19,13 @@ mcrs_minecraft_core = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_datapack.workspace = true
 mcrs_minecraft_environment = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_item = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_item_stack.workspace = true
 mcrs_minecraft_item_table = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_registry_load = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_resource_id.workspace = true
 mcrs_minecraft_sound = { workspace = true, features = ["registry"] }
-mcrs_minecraft_wire.workspace = true
 mcrs_minecraft_game_registries.workspace = true
+mcrs_minecraft_item_registries.workspace = true
 bevy_app.workspace = true
 bevy_asset.workspace = true
 bevy_ecs.workspace = true
@@ -38,13 +37,13 @@ tracing.workspace = true
 
 [dev-dependencies]
 mcrs_minecraft_entity_type_key.workspace = true
-mcrs_minecraft_game_registries = { workspace = true, features = ["test-support"] }
+mcrs_minecraft_registry_fixtures.workspace = true
 mcrs_minecraft_client_jar = { workspace = true, features = ["test-support"] }
 mcrs_minecraft_biome_file.workspace = true
 mcrs_minecraft_dimension_environment.workspace = true
 mcrs_minecraft_noise.workspace = true
 mcrs_minecraft_protocol.workspace = true
-mcrs_minecraft_protocol_game.workspace = true
+mcrs_minecraft_protocol_clientbound.workspace = true
 mcrs_minecraft_voxel_shape.workspace = true
 mcrs_minecraft_worldgen_builtin.workspace = true
 mcrs_minecraft_worldgen_carver.workspace = true
@@ -62,4 +61,4 @@ mcrs_minecraft_worldgen_key.workspace = true
 mcrs_minecraft_resource.workspace = true
 
 [features]
-test-support = ["mcrs_minecraft_game_registries/test-support"]
+test-support = []

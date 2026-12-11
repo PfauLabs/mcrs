@@ -11,32 +11,24 @@ use bevy_window::CursorOptions;
 use bevy_window::PrimaryWindow;
 use bevy_window::Window;
 use mcrs_minecraft_block::definition::Blocks;
-use mcrs_minecraft_chat_client::MAX_INPUT;
-use mcrs_minecraft_chat_client::Outgoing;
-use mcrs_minecraft_chat_client::Signing;
+use mcrs_minecraft_chat_message::MAX_INPUT;
+use mcrs_minecraft_chat_message::Outgoing;
+use mcrs_minecraft_chat_message::Signing;
+use mcrs_minecraft_client_column_cache::ColumnStore;
+use mcrs_minecraft_client_player::{FoodLevel, LocalMotion, MovementInput, PlayerLoad, eye_height};
+use mcrs_minecraft_client_session::{JoinedGame, Player};
+use mcrs_minecraft_client_world::SendChat;
 use mcrs_minecraft_client_world::attack_input::AttackInput;
 use mcrs_minecraft_client_world::block_target;
 use mcrs_minecraft_client_world::block_target::Reach;
-use mcrs_minecraft_client_world::chat::SendChat;
-use mcrs_minecraft_client_world::column_store::ColumnStore;
-use mcrs_minecraft_client_world::food_level::FoodLevel;
 use mcrs_minecraft_client_world::frame_target;
 use mcrs_minecraft_client_world::frame_target::{Pickable, Targets};
-use mcrs_minecraft_client_world::joined_game::JoinedGame;
-use mcrs_minecraft_client_world::local_motion;
-use mcrs_minecraft_client_world::local_motion::LocalMotion;
-use mcrs_minecraft_client_world::movement_input::MovementInput;
-use mcrs_minecraft_client_world::player::Player;
-use mcrs_minecraft_client_world::player_load::PlayerLoad;
 use mcrs_minecraft_client_world::scripted_input::ScriptedInput;
 use mcrs_minecraft_damage::Vitals;
-use mcrs_minecraft_engine_item::Selected;
-use mcrs_minecraft_engine_world::entity::physics::Rotation;
-use mcrs_minecraft_engine_world::entity::physics::Transform;
+use mcrs_minecraft_engine_entity::{Rotation, Transform};
+use mcrs_minecraft_engine_slots::Selected;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
-use mcrs_minecraft_entity_visual::ClientEntity;
-use mcrs_minecraft_entity_visual::Motion;
-use mcrs_minecraft_entity_visual::dimensions;
+use mcrs_minecraft_entity_visual::{ClientEntity, Motion};
 use mcrs_minecraft_game_mode::PlayerGameMode;
 use mcrs_minecraft_gui_screen::ScreenStack;
 use mcrs_minecraft_network::ConnectionState;
@@ -254,8 +246,7 @@ impl ControlledClient<'_, '_> {
 
     pub(crate) fn look_at(&mut self, point: DVec3) -> Result<(), Missing> {
         let player = self.player.single().map_err(|_| Missing::Player)?;
-        let eye = player.transform.translation
-            + DVec3::Y * f64::from(local_motion::eye_height(player.motion));
+        let eye = player.transform.translation + DVec3::Y * f64::from(eye_height(player.motion));
         let to = point - eye;
         let yaw = (-to.x).atan2(to.z).to_degrees() as f32;
         let pitch = (-to.y).atan2(to.x.hypot(to.z)).to_degrees() as f32;
@@ -268,7 +259,7 @@ impl ControlledClient<'_, '_> {
             .iter()
             .find(|(_, client, ..)| client.network_id == network_id)
             .map(|(_, client, motion, data)| {
-                let height = dimensions(client, data).map_or(0.0, |size| size.height);
+                let height = client.dimensions(data).map_or(0.0, |size| size.height);
                 motion.current.position + DVec3::Y * f64::from(height) / 2.0
             })
             .ok_or(Missing::Entity)?;
@@ -365,7 +356,7 @@ impl ControlledClient<'_, '_> {
     pub(crate) fn send(&mut self, text: &str, kind: Chat) -> Result<(), Missing> {
         let chat = self.chat.as_mut().ok_or(Missing::Chat)?;
         let mut line = String::new();
-        mcrs_minecraft_chat_client::normalize(text, &mut line);
+        mcrs_minecraft_chat_message::normalize(text, &mut line);
         if line.is_empty() {
             return Err(Missing::EmptyMessage);
         }

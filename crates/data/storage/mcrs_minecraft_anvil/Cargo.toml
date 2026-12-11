@@ -1,0 +1,40 @@
+[package]
+name = "mcrs_minecraft_anvil"
+description = "Anvil chunk records: parse_chunk, write_chunk, the stored column, and the saved ticks, structure starts and retrogen data"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mcrs_minecraft_resource.workspace = true
+mcrs_voxel.workspace = true
+mcrs_minecraft_block_key.workspace = true
+mcrs_minecraft_codec.workspace = true
+mcrs_minecraft_core.workspace = true
+mcrs_minecraft_nbt.workspace = true
+mcrs_minecraft_nbt_serde.workspace = true
+mcrs_minecraft_chunk.workspace = true
+mcrs_minecraft_structure_piece.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+mcrs_minecraft_chunk_key.workspace = true
+mcrs_minecraft_heightmap.workspace = true
+mcrs_minecraft_scheduled_tick.workspace = true
+mcrs_minecraft_block_entity.workspace = true
+mcrs_minecraft_resource_id.workspace = true
+
+[dev-dependencies]
+criterion = { workspace = true }
+mcrs_minecraft_fixtures.workspace = true
+mcrs_minecraft_region_file.workspace = true
+flate2.workspace = true
+lz4-java-wrc = "0.2.0"
+
+[[bench]]
+name = "decode_region"
+harness = false

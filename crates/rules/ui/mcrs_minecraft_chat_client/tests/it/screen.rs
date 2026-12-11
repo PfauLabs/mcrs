@@ -1,32 +1,12 @@
 use crate::{Tree, context, source};
-use mcrs_minecraft_chat_client::normalize;
 use mcrs_minecraft_chat_client::{
-    ChatScreen, ClickMode, Closed, History, HistoryChange, InputStyle, Key, Outcome, Outgoing,
-    RequestIds, Signing, StyleClick, UnsentDraft, keeps_draft,
+    ChatScreen, ClickMode, History, InputStyle, Key, Outcome, RequestIds, StyleClick, UnsentDraft,
+    keeps_draft,
 };
-use mcrs_minecraft_client_widget::{Anchor, EditBoxFrame, EditBoxPart, GuiRect, Step};
-use mcrs_minecraft_protocol_game::text::ClickEvent;
-
-#[test]
-fn normalization_trims_and_collapses_whitespace() {
-    let long = "a".repeat(300);
-    let accented = "\u{e9}".repeat(300);
-    let emoji = "\u{1f600}".repeat(300);
-    for (input, sent) in [
-        ("  a   b  ", "a b".to_owned()),
-        ("a\tb\u{3000}c", "a b c".to_owned()),
-        ("a\u{a0} b", "a  b".to_owned()),
-        ("\u{a0}hi\u{a0}", "hi".to_owned()),
-        ("\u{1}a\u{1f}", "a".to_owned()),
-        (long.as_str(), "a".repeat(256)),
-        (accented.as_str(), "\u{e9}".repeat(256)),
-        (emoji.as_str(), "\u{1f600}".repeat(256)),
-    ] {
-        let mut out = String::new();
-        normalize(input, &mut out);
-        assert_eq!(out, sent, "{input:?}");
-    }
-}
+use mcrs_minecraft_chat_message::{Closed, HistoryChange, Outgoing, Signing};
+use mcrs_minecraft_edit_box::{Anchor, Edit, EditBoxFrame, EditBoxPart, Step};
+use mcrs_minecraft_gui_geometry::GuiRect;
+use mcrs_minecraft_text::ClickEvent;
 
 #[test]
 fn the_input_box_rejects_section_signs_and_control_codes_and_holds_256_characters() {
@@ -241,7 +221,7 @@ fn backspace_on_a_draft_clears_it() {
     let mut ids = RequestIds::default();
     screen.open("abc", InputStyle::Draft, 0, &cx, &mut ids);
     screen.key(
-        Key::Backspace { step: Step::Char },
+        Key::Edit(Edit::Backspace(Step::Char)),
         &mut history,
         &cx,
         &mut ids,
@@ -302,9 +282,7 @@ fn a_click_on_a_styled_line_inserts_or_suggests_by_modifier() {
         let mut ids = RequestIds::default();
         screen.open("ab", InputStyle::Plain, 0, &cx, &mut ids);
         screen.key(
-            Key::End {
-                anchor: Anchor::Move,
-            },
+            Key::Edit(Edit::End(Anchor::Move)),
             &mut History::default(),
             &cx,
             &mut ids,
@@ -336,17 +314,17 @@ fn copy_and_cut_reach_the_clipboard_only_with_a_selection() {
             input: "abc",
         },
         ClipboardRow {
-            keys: &[Key::Cut],
+            keys: &[Key::Edit(Edit::Cut)],
             copied: None,
             input: "abc",
         },
         ClipboardRow {
-            keys: &[Key::SelectAll, Key::Copy],
+            keys: &[Key::Edit(Edit::SelectAll), Key::Copy],
             copied: Some("abc"),
             input: "abc",
         },
         ClipboardRow {
-            keys: &[Key::SelectAll, Key::Cut],
+            keys: &[Key::Edit(Edit::SelectAll), Key::Edit(Edit::Cut)],
             copied: Some("abc"),
             input: "",
         },

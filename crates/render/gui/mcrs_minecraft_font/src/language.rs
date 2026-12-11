@@ -1,7 +1,9 @@
+use core::error::Error;
+use core::fmt;
+
 use crate::font::Span;
-use crate::language_error::LanguageError;
 use mcrs_minecraft_lang::{EN_US, FormatError, Language, Piece, template_pieces};
-use mcrs_minecraft_resource_pack::PackFiles;
+use mcrs_minecraft_resource_pack::{PackError, PackFiles};
 use mcrs_minecraft_text::{Text, TextTypes};
 use mcrs_minecraft_text_flatten::TextHost;
 
@@ -69,6 +71,24 @@ impl TextHost for ClientLanguage {
     }
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum LanguageError {
+    Pack(PackError),
+    Json { file: String, reason: String },
+}
+
+impl fmt::Display for LanguageError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Pack(error) => write!(formatter, "{error}"),
+            Self::Json { file, reason } => write!(formatter, "{file}: {reason}"),
+        }
+    }
+}
+
+impl Error for LanguageError {}
+
 #[cfg(test)]
 impl ClientLanguage {
     pub(crate) fn from_json(bytes: &[u8]) -> Self {
@@ -76,7 +96,7 @@ impl ClientLanguage {
     }
 
     pub(crate) fn corpus() -> &'static ClientLanguage {
-        use mcrs_minecraft_model::resource_set::ResourceSet;
+        use mcrs_minecraft_resource_set::resource_set::ResourceSet;
 
         static LANGUAGE: std::sync::LazyLock<ClientLanguage> = std::sync::LazyLock::new(|| {
             ClientLanguage::load(ResourceSet::corpus().files()).unwrap()

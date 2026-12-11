@@ -14,32 +14,40 @@ fn is_actions(value: Option<&str>) -> bool {
     value == Some("true")
 }
 
-const WASM32_PACKAGES: [&str; 13] = [
+const WASM32_PACKAGES: [&str; 18] = [
     "mcrs_minecraft_protocol",
-    "mcrs_minecraft_protocol_game",
+    "mcrs_minecraft_protocol_clientbound",
+    "mcrs_minecraft_protocol_field",
+    "mcrs_minecraft_protocol_serverbound",
     "mcrs_minecraft_wire",
     "mcrs_minecraft_keys",
     "mcrs_atomic_file",
     "mcrs_minecraft_anvil",
+    "mcrs_minecraft_region_file",
     "mcrs_minecraft_structure_piece",
     "mcrs_minecraft_registry_catalog",
     "mcrs_minecraft_game_rule",
+    "mcrs_minecraft_location_predicate",
+    "mcrs_minecraft_item_predicate",
     "mcrs_minecraft_predicate",
     "mcrs_minecraft_enchantment",
     "mcrs_minecraft_loot",
     "mcrs_minecraft_biome_file",
 ];
 
-const NO_STD_PACKAGES: [&str; 30] = [
+const NO_STD_PACKAGES: [&str; 34] = [
     "mcrs_command",
     "mcrs_command_graph",
     "mcrs_command_reader",
     "mcrs_command_syntax",
-    "mcrs_minecraft_bedrock_wire",
     "mcrs_minecraft_block_break",
     "mcrs_minecraft_brain",
     "mcrs_minecraft_brain_stage",
     "mcrs_minecraft_client_widget",
+    "mcrs_minecraft_widget_kernel",
+    "mcrs_minecraft_edit_box",
+    "mcrs_minecraft_gui_geometry",
+    "mcrs_minecraft_gui_layout",
     "mcrs_minecraft_collision_shape",
     "mcrs_minecraft_container_click",
     "mcrs_minecraft_container_gesture",
@@ -54,16 +62,17 @@ const NO_STD_PACKAGES: [&str; 30] = [
     "mcrs_minecraft_inventory_transaction",
     "mcrs_minecraft_mob_view",
     "mcrs_minecraft_motion_state",
+    "mcrs_minecraft_path",
+    "mcrs_minecraft_move_report",
     "mcrs_minecraft_pose",
     "mcrs_minecraft_swing",
     "mcrs_molang",
     "mcrs_molang_gpu",
     "mcrs_molang_vm",
-    "mcrs_raknet",
     "mcrs_voxel",
 ];
 
-const NO_BEVY_PACKAGES: [&str; 192] = [
+const NO_BEVY_PACKAGES: [&str; 237] = [
     "mcrs_atomic_file",
     "mcrs_command",
     "mcrs_command_graph",
@@ -75,14 +84,12 @@ const NO_BEVY_PACKAGES: [&str; 192] = [
     "mcrs_engine_store",
     "mcrs_engine_tile_delta",
     "mcrs_minecraft_anvil",
+    "mcrs_minecraft_region_file",
     "mcrs_minecraft_banner_pattern",
-    "mcrs_minecraft_bedrock_protocol",
-    "mcrs_minecraft_bedrock_protocol_game",
-    "mcrs_minecraft_bedrock_wire",
-    "mcrs_minecraft_bedrock_wire_macros",
     "mcrs_minecraft_biome",
     "mcrs_minecraft_biome_file",
     "mcrs_minecraft_block",
+    "mcrs_minecraft_block_behaviour",
     "mcrs_minecraft_block_break",
     "mcrs_minecraft_block_entity",
     "mcrs_minecraft_block_key",
@@ -91,16 +98,24 @@ const NO_BEVY_PACKAGES: [&str; 192] = [
     "mcrs_minecraft_brain",
     "mcrs_minecraft_brain_stage",
     "mcrs_minecraft_chat_client",
+    "mcrs_minecraft_chat_message",
     "mcrs_minecraft_chunk",
     "mcrs_minecraft_chunk_key",
     "mcrs_minecraft_container_click",
     "mcrs_minecraft_container_gesture",
     "mcrs_minecraft_creative_content",
+    "mcrs_minecraft_creative_geometry",
     "mcrs_minecraft_creative_report",
+    "mcrs_minecraft_client_column",
+    "mcrs_minecraft_client_fixtures",
     "mcrs_minecraft_client_jar",
     "mcrs_minecraft_client_options",
     "mcrs_minecraft_client_recorder",
     "mcrs_minecraft_client_widget",
+    "mcrs_minecraft_widget_kernel",
+    "mcrs_minecraft_edit_box",
+    "mcrs_minecraft_gui_geometry",
+    "mcrs_minecraft_gui_layout",
     "mcrs_minecraft_goals",
     "mcrs_minecraft_mob_control",
     "mcrs_minecraft_mob_bench",
@@ -138,11 +153,15 @@ const NO_BEVY_PACKAGES: [&str; 192] = [
     "mcrs_minecraft_entity_animation",
     "mcrs_minecraft_entity_attribute",
     "mcrs_minecraft_entity_data_key",
+    "mcrs_minecraft_entity_geometry",
+    "mcrs_minecraft_entity_gpu",
     "mcrs_minecraft_entity_key",
     "mcrs_minecraft_entity_model",
     "mcrs_minecraft_entity_type_key",
     "mcrs_minecraft_entity_visual",
+    "mcrs_minecraft_entity_visual_frame",
     "mcrs_minecraft_environment",
+    "mcrs_minecraft_environment_attribute",
     "mcrs_minecraft_environment_key",
     "mcrs_minecraft_falling_block",
     "mcrs_minecraft_fixtures",
@@ -160,57 +179,80 @@ const NO_BEVY_PACKAGES: [&str; 192] = [
     "mcrs_minecraft_inventory_player",
     "mcrs_minecraft_inventory_transaction",
     "mcrs_minecraft_item",
-    "mcrs_minecraft_item_component",
+    "mcrs_minecraft_item_equipment",
     "mcrs_minecraft_item_entity",
     "mcrs_minecraft_item_key",
+    "mcrs_minecraft_item_predicate",
+    "mcrs_minecraft_item_shape",
+    "mcrs_minecraft_item_shape_codec",
     "mcrs_minecraft_item_stack",
+    "mcrs_minecraft_item_stack_hash",
+    "mcrs_minecraft_item_stack_saved",
+    "mcrs_minecraft_item_stack_wire",
     "mcrs_minecraft_item_table",
     "mcrs_minecraft_item_tooltip",
     "mcrs_minecraft_keys",
+    "mcrs_minecraft_keys_generator",
     "mcrs_minecraft_lang",
     "mcrs_minecraft_light_color",
     "mcrs_minecraft_light_engine",
     "mcrs_minecraft_loot",
     "mcrs_minecraft_loot_condition",
+    "mcrs_minecraft_loot_condition_bake",
     "mcrs_minecraft_map_decoration",
     "mcrs_minecraft_mcp",
     "mcrs_minecraft_menu_geometry",
     "mcrs_minecraft_menu_key",
     "mcrs_minecraft_mesh",
+    "mcrs_minecraft_mesh_block",
+    "mcrs_minecraft_mesh_format",
     "mcrs_minecraft_mob_effect_key",
     "mcrs_minecraft_model_file",
     "mcrs_minecraft_move_predict",
+    "mcrs_minecraft_move_report",
     "mcrs_minecraft_move_validate",
     "mcrs_minecraft_nbt",
     "mcrs_minecraft_nbt_path",
+    "mcrs_minecraft_nbt_serde",
     "mcrs_minecraft_network",
     "mcrs_minecraft_noise",
     "mcrs_minecraft_pack_file",
     "mcrs_minecraft_numeric",
     "mcrs_minecraft_particle",
+    "mcrs_minecraft_path",
     "mcrs_minecraft_pathfind",
     "mcrs_minecraft_physics_fixtures",
     "mcrs_minecraft_player_tick",
     "mcrs_minecraft_pose",
     "mcrs_minecraft_potion",
     "mcrs_minecraft_probe",
+    "mcrs_minecraft_probe_trace",
+    "mcrs_minecraft_location_predicate",
     "mcrs_minecraft_predicate",
     "mcrs_minecraft_profile",
     "mcrs_minecraft_protocol",
-    "mcrs_minecraft_protocol_game",
+    "mcrs_minecraft_protocol_clientbound",
+    "mcrs_minecraft_protocol_field",
+    "mcrs_minecraft_protocol_serverbound",
     "mcrs_minecraft_random",
+    "mcrs_minecraft_random_tick",
     "mcrs_minecraft_recipe",
     "mcrs_minecraft_registries",
     "mcrs_minecraft_registry_catalog",
     "mcrs_minecraft_registry_load",
     "mcrs_minecraft_registry_receive",
     "mcrs_minecraft_render_controller",
+    "mcrs_minecraft_render_fixtures",
+    "mcrs_minecraft_render_format",
     "mcrs_minecraft_replication",
+    "mcrs_minecraft_replication_codec",
+    "mcrs_minecraft_reports",
     "mcrs_minecraft_resource",
     "mcrs_minecraft_resource_id",
     "mcrs_minecraft_resource_pack",
     "mcrs_minecraft_server_settings",
     "mcrs_minecraft_simulation",
+    "mcrs_minecraft_simulation_queue",
     "mcrs_minecraft_skin_textures",
     "mcrs_minecraft_snbt",
     "mcrs_minecraft_sound",
@@ -219,21 +261,26 @@ const NO_BEVY_PACKAGES: [&str; 192] = [
     "mcrs_minecraft_structure_piece",
     "mcrs_minecraft_swing",
     "mcrs_minecraft_text",
-    "mcrs_minecraft_text_bedrock",
     "mcrs_minecraft_text_flatten",
     "mcrs_minecraft_trig",
     "mcrs_minecraft_trim",
     "mcrs_minecraft_value_provider",
     "mcrs_minecraft_value_provider_key",
     "mcrs_minecraft_volume",
+    "mcrs_minecraft_volume_paletted",
+    "mcrs_minecraft_scheduled_tick",
     "mcrs_minecraft_voxel_shape",
     "mcrs_minecraft_wire",
     "mcrs_minecraft_wire_macros",
     "mcrs_minecraft_game_registries",
+    "mcrs_minecraft_world_preset",
+    "mcrs_minecraft_item_registries",
+    "mcrs_minecraft_variant_file",
     "mcrs_minecraft_item_component_key",
     "mcrs_minecraft_recipe_key",
     "mcrs_minecraft_worldgen",
     "mcrs_minecraft_worldgen_aquifer",
+    "mcrs_minecraft_worldgen_blueprint",
     "mcrs_minecraft_worldgen_builtin",
     "mcrs_minecraft_worldgen_carver",
     "mcrs_minecraft_worldgen_density",
@@ -243,86 +290,105 @@ const NO_BEVY_PACKAGES: [&str; 192] = [
     "mcrs_minecraft_worldgen_density_router",
     "mcrs_minecraft_worldgen_feature",
     "mcrs_minecraft_worldgen_feature_place",
+    "mcrs_minecraft_worldgen_tree_place",
+    "mcrs_minecraft_worldgen_underground_place",
+    "mcrs_minecraft_worldgen_vegetation_place",
     "mcrs_minecraft_worldgen_generator",
+    "mcrs_minecraft_worldgen_flat",
+    "mcrs_minecraft_worldgen_seed_map",
+    "mcrs_minecraft_worldgen_staging",
     "mcrs_minecraft_worldgen_structure",
     "mcrs_minecraft_worldgen_structure_place",
     "mcrs_minecraft_worldgen_surface",
+    "mcrs_minecraft_worldgen_template_place",
+    "mcrs_minecraft_worldgen_terrain",
     "mcrs_minecraft_worldgen_fixtures",
     "mcrs_minecraft_worldgen_key",
     "mcrs_molang",
     "mcrs_molang_fixtures",
     "mcrs_molang_gpu",
     "mcrs_molang_vm",
-    "mcrs_raknet",
     "mcrs_test_alloc",
     "mcrs_voxel",
 ];
 
-const WIRE_LAYER_PACKAGES: [&str; 3] = [
-    "mcrs_minecraft_protocol",
-    "mcrs_minecraft_network",
-    "mcrs_raknet",
-];
+const WIRE_LAYER_PACKAGES: [&str; 2] = ["mcrs_minecraft_protocol", "mcrs_minecraft_network"];
 
-const STANDALONE_BAKE_PACKAGES: [&str; 3] = [
-    "mcrs_minecraft_model",
+const STANDALONE_BAKE_PACKAGES: [&str; 5] = [
+    "mcrs_minecraft_block_model",
     "mcrs_minecraft_model_file",
+    "mcrs_minecraft_item_model",
+    "mcrs_minecraft_resource_set",
     "mcrs_minecraft_item_icon",
 ];
 
-const STANDALONE_BAKE_FORBIDDEN: [&str; 7] = [
+const STANDALONE_BAKE_FORBIDDEN: [&str; 8] = [
     "mcrs_minecraft_network",
     "mcrs_minecraft_protocol",
     "mcrs_minecraft_client",
     "mcrs_minecraft_client_world",
     "mcrs_minecraft_server",
+    "mcrs_minecraft_engine_login",
     "mcrs_minecraft_engine_server",
     "tokio",
 ];
 
-const ENTITY_RENDER_PACKAGES: [&str; 3] = [
+const ENTITY_RENDER_PACKAGES: [&str; 7] = [
     "mcrs_minecraft_engine_entity_visual",
+    "mcrs_minecraft_entity_gpu",
+    "mcrs_minecraft_entity_library",
     "mcrs_minecraft_entity_render",
+    "mcrs_minecraft_entity_view",
     "mcrs_minecraft_entity_visual",
+    "mcrs_minecraft_entity_visual_frame",
 ];
 
-const ENTITY_RENDER_FORBIDDEN: [&str; 7] = [
+const ENTITY_RENDER_FORBIDDEN: [&str; 10] = [
     "mcrs_minecraft_network",
-    "mcrs_minecraft_protocol_game",
+    "mcrs_minecraft_protocol_clientbound",
+    "mcrs_minecraft_protocol_field",
+    "mcrs_minecraft_protocol_serverbound",
     "mcrs_minecraft_client",
     "mcrs_minecraft_client_entity",
     "mcrs_minecraft_client_world",
     "mcrs_minecraft_server",
+    "mcrs_minecraft_engine_login",
     "mcrs_minecraft_engine_server",
 ];
 
-const CLIENT_USABLE_PACKAGES: [&str; 3] = [
+const CLIENT_USABLE_PACKAGES: [&str; 5] = [
     "mcrs_minecraft_engine_item",
     "mcrs_minecraft_inventory_client",
+    "mcrs_minecraft_inventory_input",
+    "mcrs_minecraft_inventory_predict",
     "mcrs_minecraft_player_holders",
 ];
 
-const SERVER_ONLY_PACKAGES: [&str; 3] = [
+const SERVER_ONLY_PACKAGES: [&str; 4] = [
+    "mcrs_minecraft_engine_login",
     "mcrs_minecraft_engine_server",
     "mcrs_minecraft_save",
     "mcrs_minecraft_server",
 ];
 
-const INVENTORY_EDGE_PREFIXES: [&str; 5] = [
+const INVENTORY_EDGE_PREFIXES: [&str; 6] = [
     "mcrs_minecraft_network",
     "mcrs_minecraft_protocol",
     "mcrs_minecraft_inventory_click",
     "mcrs_minecraft_inventory_client",
+    "mcrs_minecraft_inventory_predict",
     "mcrs_minecraft_inventory_server",
 ];
 
-const GAME_DATA_PACKAGES: [&str; 7] = [
+const GAME_DATA_PACKAGES: [&str; 9] = [
     "mcrs_minecraft_block",
     "mcrs_minecraft_chunk",
     "mcrs_minecraft_entity",
     "mcrs_minecraft_item",
     "mcrs_minecraft_particle",
-    "mcrs_minecraft_protocol_game",
+    "mcrs_minecraft_protocol_clientbound",
+    "mcrs_minecraft_protocol_field",
+    "mcrs_minecraft_protocol_serverbound",
     "mcrs_minecraft_registries",
 ];
 
@@ -707,7 +773,7 @@ impl Context {
         }
         if !linked.is_empty() {
             return Err(format!(
-                "a crate of the wire or network layer links game data ({}); move the code that needs it to mcrs_minecraft_protocol_game or above",
+                "a crate of the wire or network layer links game data ({}); move the code that needs it to mcrs_minecraft_protocol_field or above",
                 linked.join(", ")
             ));
         }
@@ -724,7 +790,10 @@ impl Context {
             .workspace()?
             .packages
             .iter()
-            .filter(|package| package.name == "mcrs_minecraft_vanilla_inventory")
+            .filter(|package| {
+                package.name == "mcrs_minecraft_vanilla_inventory"
+                    || package.name == "mcrs_minecraft_vanilla_inventory_persistence"
+            })
             .flat_map(|package| {
                 package
                     .dependencies

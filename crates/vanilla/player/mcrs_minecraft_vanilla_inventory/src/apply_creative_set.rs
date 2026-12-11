@@ -6,20 +6,21 @@ use bevy_ecs::system::In;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use bevy_ecs::world::World;
-use mcrs_minecraft_engine_item::HolderCommandsExt;
 use mcrs_minecraft_engine_item::ItemCommandsExt;
-use mcrs_minecraft_engine_item::Request;
-use mcrs_minecraft_engine_item::RequestId;
-use mcrs_minecraft_engine_item::RequestResult;
-use mcrs_minecraft_engine_item::SlotRef;
+use mcrs_minecraft_engine_item_commit::RequestCommandsExt;
+use mcrs_minecraft_engine_item_commit::RequestResult;
+use mcrs_minecraft_engine_item_request::Request;
+use mcrs_minecraft_engine_item_request::RequestId;
+use mcrs_minecraft_engine_slots::SlotRef;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_player_holders::PlayerHolders;
 
 use crate::insert_stack::max_stack_size;
-use mcrs_minecraft_engine_item::InventoryRequests;
-use mcrs_minecraft_engine_item::RequestPurpose;
+use mcrs_minecraft_engine_item_commit::InventoryRequests;
+use mcrs_minecraft_engine_item_request::RequestPurpose;
+use mcrs_minecraft_inventory_transaction::Op;
 
 pub(crate) fn apply_creative_set(
     In((player, slot, stack)): In<(Entity, SlotRef, Option<ItemStack>)>,
@@ -45,7 +46,11 @@ pub(crate) fn apply_creative_set(
     };
     commands
         .entity(player)
-        .request(Request::new(id).set(slot, spawned, count));
+        .request(Request::new(id).with(Op::Set {
+            slot,
+            stack: spawned,
+            count,
+        }));
     if let Some(spawned) = spawned {
         commands.queue(move |world: &mut World| despawn_if_rejected(world, player, spawned, id));
     }

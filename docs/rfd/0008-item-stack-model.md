@@ -395,7 +395,8 @@ These options were considered.
 ## Open questions
 
 1. The form of a live stack: an ECS entity or a value. The bench of the section above decides.
-   The maintainer sets its threshold.
+   The maintainer sets its threshold. In `engine_item` the entity holds one `Patch` component and
+   no per-type ECS component. The choice of entity or value in a holder stays open.
 2. Decided: `Prototype` and `Prototypes` live in `mcrs_minecraft_item_stack`, and `ItemTemplate`
    lives in `mcrs_minecraft_item_component`.
 3. Does a draft hold an `ItemTemplate` with a count that has no effect, or a type with an item and
@@ -411,7 +412,9 @@ These options were considered.
    entity form decides this gap, and that choice waits for the bench of the live stack. The free
    function `effective` in `effective.rs` gives the neutral value for an absent row that has no
    removal. Thus the entity form reads `Some(neutral)` where `StackView::get` reads `None`. The
-   decision on the entity form closes both gaps.
+   decision on the entity form closes both gaps. The entity form of `engine_item` now holds one
+   `Patch` component in normal form and reads through `StackView::get`. It has no neutral
+   fallback, so the gap is closed for that form.
 
 ## Decisions of step 2
 

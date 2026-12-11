@@ -15,32 +15,30 @@ use mcrs_minecraft_block::definition::{BlockDefinitions, BlockStateFlags, Blocks
 use mcrs_minecraft_block_break::{Dig, Finish};
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_key::fluid_keys::Fluid;
-use mcrs_minecraft_core::Direction;
-use mcrs_minecraft_engine_player::ClientOnGround;
-use mcrs_minecraft_engine_player::PlayerBody;
-use mcrs_minecraft_engine_player::UnloadedClient;
-use mcrs_minecraft_engine_player::player_network_id;
-use mcrs_minecraft_engine_shared::{
+use mcrs_minecraft_core::{BlockStateNumber, Direction};
+use mcrs_minecraft_engine_block_update::{BlockBroken, BlockSetRequest, remove_block};
+use mcrs_minecraft_engine_bus::{
     BlockActionAck, ColumnChange, OutboundPlayerPacket, PacketPayload, to,
 };
-use mcrs_minecraft_engine_world::block_drops::BlockBroken;
-use mcrs_minecraft_engine_world::block_update::{BlockSetRequest, remove_block};
-use mcrs_minecraft_engine_world::entity::physics::Transform;
-use mcrs_minecraft_engine_world::session::{Owner, PlayerSession};
-use mcrs_minecraft_engine_world::world::dimension::InDimension;
-use mcrs_minecraft_engine_world::world::storage::view::WorldView;
+use mcrs_minecraft_engine_dimension::InDimension;
+use mcrs_minecraft_engine_entity::Transform;
+use mcrs_minecraft_engine_player_state::ClientOnGround;
+use mcrs_minecraft_engine_player_state::PlayerBody;
+use mcrs_minecraft_engine_player_state::UnloadedClient;
+use mcrs_minecraft_engine_player_state::player_network_id;
+use mcrs_minecraft_engine_section::WorldView;
+use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_pose::Dimensions;
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol_game::block::BlockStateNumber;
-use mcrs_minecraft_protocol_game::clientbound::{
+use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundBlockDestruction, ClientboundBlockUpdate, ClientboundLevelEvent,
 };
-use mcrs_minecraft_protocol_game::player::PlayerAction;
-use mcrs_minecraft_protocol_game::serverbound::ServerboundPlayerAction;
+use mcrs_minecraft_protocol_field::player::PlayerAction;
+use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundPlayerAction;
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_volume::{BlockVolume, Unavailable, Volume};
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos};
@@ -529,7 +527,7 @@ mod tests {
     use mcrs_minecraft_pose::Pose;
 
     use super::*;
-    use mcrs_minecraft_engine_player::player_dimensions;
+    use mcrs_minecraft_engine_player_state::player_dimensions;
 
     const CREATIVE_LIMIT: f64 = 6.0;
 

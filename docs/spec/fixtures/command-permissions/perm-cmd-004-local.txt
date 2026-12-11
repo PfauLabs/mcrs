@@ -1,0 +1,174 @@
+# Experiment of PERM-CMD-004 in docs/spec/command-permissions.md: the root literals of a local server.
+# Source: the log of the vanilla client of the project version. The task captureClientFrames of
+# tools/vanilla-oracle ran the scene tools/scenes-command-roots/local_server_roots.json. The task
+# starts the client with its mod loader and the test API of that loader, and no other mod. No
+# root literal outside the table of PERM-CMD-001 shows in the log. The scene
+# opens a new local world and runs each command as the source of the server, at the level owners.
+# Command order: help, op Capture, publish, help, op Capture. The line "Local game hosted" is the
+# feedback of publish. A failed command gives two lines: the error and the command text up to
+# the mark "<--[HERE]".
+# Lines that start with "# " are notes of the fixture. The other lines are the raw log lines.
+#
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /advancement (grant|revoke)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /attribute <target> <attribute> (get|base|modifier)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /execute (run|if|unless|as|at|store|positioned|rotated|facing|align|anchored|in|summon|on)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /bossbar (add|remove|list|set|get)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /clear [<targets>]
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /clone (<begin>|from)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /compute (default|block|entity)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /damage <target> <amount> [<damageType>]
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /data (merge|get|remove|modify)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /datapack (enable|disable|list|create)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /debug (start|stop|function)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /defaultgamemode <gamemode>
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /dialog (show|clear)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /difficulty [peaceful|easy|normal|hard]
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /effect (clear|give)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /me <action>
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /enchant <targets> <enchantment> [<level>]
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /experience (add|set|query)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /xp -> experience
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /fill <from> <to> <block> [outline|hollow|destroy|strict|replace|keep]
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /fillbiome <from> <to> <biome> [replace]
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /forceload (add|remove|query)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /function <name> [<arguments>|with]
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /gamemode <gamemode> [<target>]
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /gamerule (pvp|minecraft:pvp|players_nether_portal_default_delay|minecraft:players_nether_portal_default_delay|reduced_debug_info|minecraft:reduced_debug_info|fire_damage|minecraft:fire_damage|tnt_explodes|minecraft:tnt_explodes|show_advancement_messages|minecraft:show_advancement_messages|projectiles_can_break_blocks|minecraft:projectiles_can_break_blocks|elytra_movement_check|minecraft:elytra_movement_check|players_sleeping_percentage|minecraft:players_sleeping_percentage|mob_explosion_drop_decay|minecraft:mob_explosion_drop_decay|max_snow_accumulation_height|minecraft:max_snow_accumulation_height|player_movement_check|minecraft:player_movement_check|max_block_modifications|minecraft:max_block_modifications|immediate_respawn|minecraft:immediate_respawn|block_drops|minecraft:block_drops|entity_drops|minecraft:entity_drops|spawner_blocks_work|minecraft:spawner_blocks_work|mob_drops|minecraft:mob_drops|random_tick_speed|minecraft:random_tick_speed|max_entity_cramming|minecraft:max_entity_cramming|keep_inventory|minecraft:keep_inventory|lava_source_conversion|minecraft:lava_source_conversion|fall_damage|minecraft:fall_damage|spawn_mobs|minecraft:spawn_mobs|spawn_wandering_traders|minecraft:spawn_wandering_traders|tnt_explosion_drop_decay|minecraft:tnt_explosion_drop_decay|max_command_forks|minecraft:max_command_forks|mob_griefing|minecraft:mob_griefing|send_command_feedback|minecraft:send_command_feedback|natural_health_regeneration|minecraft:natural_health_regeneration|global_sound_events|minecraft:global_sound_events|respawn_radius|minecraft:respawn_radius|spawn_patrols|minecraft:spawn_patrols|spawn_monsters|minecraft:spawn_monsters|water_source_conversion|minecraft:water_source_conversion|spread_vines|minecraft:spread_vines|forgive_dead_players|minecraft:forgive_dead_players|advance_time|minecraft:advance_time|ender_pearls_vanish_on_death|minecraft:ender_pearls_vanish_on_death|players_nether_portal_creative_delay|minecraft:players_nether_portal_creative_delay|show_death_messages|minecraft:show_death_messages|max_command_sequence_length|minecraft:max_command_sequence_length|universal_anger|minecraft:universal_anger|spectators_generate_chunks|minecraft:spectators_generate_chunks|locator_bar|minecraft:locator_bar|freeze_damage|minecraft:freeze_damage|command_block_output|minecraft:command_block_output|advance_weather|minecraft:advance_weather|command_blocks_work|minecraft:command_blocks_work|allow_entering_nether_using_portals|minecraft:allow_entering_nether_using_portals|spawn_wardens|minecraft:spawn_wardens|spawn_phantoms|minecraft:spawn_phantoms|fire_spread_radius_around_player|minecraft:fire_spread_radius_around_player|raids|minecraft:raids|block_explosion_drop_decay|minecraft:block_explosion_drop_decay|drowning_damage|minecraft:drowning_damage|limited_crafting|minecraft:limited_crafting|log_admin_commands|minecraft:log_admin_commands)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /give <targets> <item> [<count>]
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /help [<command>]
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /item (replace|fill|override|modify)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /kick <targets> [<reason>]
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /kill [<targets>]
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /list [uuids]
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /locate (structure|biome|poi)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /loot (replace|insert|give|spawn)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /msg <targets> <message>
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /tell -> msg
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /w -> msg
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /swing [<targets>]
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /particle <name> [<pos>]
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /place (feature|jigsaw|structure|template)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /playsound <sound> [master|music|record|weather|block|hostile|neutral|player|ambient|voice|ui]
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /posteffect (add|clear|list|remove)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /random (value|roll|reset)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /reload
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /recipe (give|take)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /fetchprofile (name|id|entity)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /return (<value>|fail|run)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /ride <target> (mount|dismount)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /rotate <target> (<rotation>|facing)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /say <message>
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /schedule (function|clear)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /scoreboard (objectives|players)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /seed
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /version
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /setblock <pos> <block> [destroy|keep|replace|strict]
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /spawnpoint [<targets>]
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /setworldspawn [<pos>]
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /spectate [<target>]
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /spreadplayers <center> <spreadDistance> <maxRange> (<respectTeams>|under)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /stopsound <targets> [*|master|music|record|weather|block|hostile|neutral|player|ambient|voice|ui]
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /stopwatch (create|query|restart|remove)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /summon <entity> [<pos>]
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /tag <targets> (add|remove|list)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /team (list|add|remove|empty|join|leave|modify)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /teammsg <message>
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /tm -> teammsg
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /teleport (<location>|<destination>|<targets>)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /tp -> teleport
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /tellraw <targets> <message>
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /test (run|runmultiple|runthese|runclosest|runthat|runfailed|verify|locate|resetclosest|resetthese|resetthat|clearthat|clearthese|clearall|stop|pos|create)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /tick (query|rate|step|sprint|unfreeze|freeze)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /time (set|add|pause|resume|rate|query|of)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /title <targets> (clear|reset|title|subtitle|actionbar|times)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /trigger <objective> [add|set]
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /waypoint (list|modify)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /weather (clear|rain|thunder)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /worldborder (add|set|center|damage|get|warning)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /jfr (start|stop)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /publish [<allowCommands>]
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /unpublish
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: Unknown or incomplete command. See below for error
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: op Capture<--[HERE]
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: Local game hosted on port [49362]
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /advancement (grant|revoke)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /attribute <target> <attribute> (get|base|modifier)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /execute (run|if|unless|as|at|store|positioned|rotated|facing|align|anchored|in|summon|on)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /bossbar (add|remove|list|set|get)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /clear [<targets>]
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /clone (<begin>|from)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /compute (default|block|entity)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /damage <target> <amount> [<damageType>]
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /data (merge|get|remove|modify)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /datapack (enable|disable|list|create)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /debug (start|stop|function)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /defaultgamemode <gamemode>
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /dialog (show|clear)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /difficulty [peaceful|easy|normal|hard]
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /effect (clear|give)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /me <action>
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /enchant <targets> <enchantment> [<level>]
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /experience (add|set|query)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /xp -> experience
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /fill <from> <to> <block> [outline|hollow|destroy|strict|replace|keep]
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /fillbiome <from> <to> <biome> [replace]
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /forceload (add|remove|query)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /function <name> [<arguments>|with]
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /gamemode <gamemode> [<target>]
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /gamerule (pvp|minecraft:pvp|players_nether_portal_default_delay|minecraft:players_nether_portal_default_delay|reduced_debug_info|minecraft:reduced_debug_info|fire_damage|minecraft:fire_damage|tnt_explodes|minecraft:tnt_explodes|show_advancement_messages|minecraft:show_advancement_messages|projectiles_can_break_blocks|minecraft:projectiles_can_break_blocks|elytra_movement_check|minecraft:elytra_movement_check|players_sleeping_percentage|minecraft:players_sleeping_percentage|mob_explosion_drop_decay|minecraft:mob_explosion_drop_decay|max_snow_accumulation_height|minecraft:max_snow_accumulation_height|player_movement_check|minecraft:player_movement_check|max_block_modifications|minecraft:max_block_modifications|immediate_respawn|minecraft:immediate_respawn|block_drops|minecraft:block_drops|entity_drops|minecraft:entity_drops|spawner_blocks_work|minecraft:spawner_blocks_work|mob_drops|minecraft:mob_drops|random_tick_speed|minecraft:random_tick_speed|max_entity_cramming|minecraft:max_entity_cramming|keep_inventory|minecraft:keep_inventory|lava_source_conversion|minecraft:lava_source_conversion|fall_damage|minecraft:fall_damage|spawn_mobs|minecraft:spawn_mobs|spawn_wandering_traders|minecraft:spawn_wandering_traders|tnt_explosion_drop_decay|minecraft:tnt_explosion_drop_decay|max_command_forks|minecraft:max_command_forks|mob_griefing|minecraft:mob_griefing|send_command_feedback|minecraft:send_command_feedback|natural_health_regeneration|minecraft:natural_health_regeneration|global_sound_events|minecraft:global_sound_events|respawn_radius|minecraft:respawn_radius|spawn_patrols|minecraft:spawn_patrols|spawn_monsters|minecraft:spawn_monsters|water_source_conversion|minecraft:water_source_conversion|spread_vines|minecraft:spread_vines|forgive_dead_players|minecraft:forgive_dead_players|advance_time|minecraft:advance_time|ender_pearls_vanish_on_death|minecraft:ender_pearls_vanish_on_death|players_nether_portal_creative_delay|minecraft:players_nether_portal_creative_delay|show_death_messages|minecraft:show_death_messages|max_command_sequence_length|minecraft:max_command_sequence_length|universal_anger|minecraft:universal_anger|spectators_generate_chunks|minecraft:spectators_generate_chunks|locator_bar|minecraft:locator_bar|freeze_damage|minecraft:freeze_damage|command_block_output|minecraft:command_block_output|advance_weather|minecraft:advance_weather|command_blocks_work|minecraft:command_blocks_work|allow_entering_nether_using_portals|minecraft:allow_entering_nether_using_portals|spawn_wardens|minecraft:spawn_wardens|spawn_phantoms|minecraft:spawn_phantoms|fire_spread_radius_around_player|minecraft:fire_spread_radius_around_player|raids|minecraft:raids|block_explosion_drop_decay|minecraft:block_explosion_drop_decay|drowning_damage|minecraft:drowning_damage|limited_crafting|minecraft:limited_crafting|log_admin_commands|minecraft:log_admin_commands)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /give <targets> <item> [<count>]
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /help [<command>]
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /item (replace|fill|override|modify)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /kick <targets> [<reason>]
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /kill [<targets>]
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /list [uuids]
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /locate (structure|biome|poi)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /loot (replace|insert|give|spawn)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /msg <targets> <message>
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /tell -> msg
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /w -> msg
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /swing [<targets>]
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /particle <name> [<pos>]
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /place (feature|jigsaw|structure|template)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /playsound <sound> [master|music|record|weather|block|hostile|neutral|player|ambient|voice|ui]
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /posteffect (add|clear|list|remove)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /random (value|roll|reset)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /reload
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /recipe (give|take)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /fetchprofile (name|id|entity)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /return (<value>|fail|run)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /ride <target> (mount|dismount)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /rotate <target> (<rotation>|facing)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /say <message>
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /schedule (function|clear)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /scoreboard (objectives|players)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /seed
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /version
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /setblock <pos> <block> [destroy|keep|replace|strict]
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /spawnpoint [<targets>]
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /setworldspawn [<pos>]
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /spectate [<target>]
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /spreadplayers <center> <spreadDistance> <maxRange> (<respectTeams>|under)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /stopsound <targets> [*|master|music|record|weather|block|hostile|neutral|player|ambient|voice|ui]
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /stopwatch (create|query|restart|remove)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /summon <entity> [<pos>]
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /tag <targets> (add|remove|list)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /team (list|add|remove|empty|join|leave|modify)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /teammsg <message>
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /tm -> teammsg
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /teleport (<location>|<destination>|<targets>)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /tp -> teleport
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /tellraw <targets> <message>
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /test (run|runmultiple|runthese|runclosest|runthat|runfailed|verify|locate|resetclosest|resetthese|resetthat|clearthat|clearthese|clearall|stop|pos|create)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /tick (query|rate|step|sprint|unfreeze|freeze)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /time (set|add|pause|resume|rate|query|of)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /title <targets> (clear|reset|title|subtitle|actionbar|times)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /trigger <objective> [add|set]
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /waypoint (list|modify)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /weather (clear|rain|thunder)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /worldborder (add|set|center|damage|get|warning)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /jfr (start|stop)
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /publish [<allowCommands>]
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: /unpublish
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: Unknown or incomplete command. See below for error
+[15:39:41] [Server thread/INFO] (Minecraft) System chat: op Capture<--[HERE]

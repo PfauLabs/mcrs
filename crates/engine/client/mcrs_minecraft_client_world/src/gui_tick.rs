@@ -1,6 +1,6 @@
 use bevy::prelude::*;
 
-use crate::local_player::LocalPlayerTick;
+use mcrs_minecraft_client_player::LocalPlayerTick;
 
 #[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct GuiTick(pub u64);

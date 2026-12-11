@@ -39,3 +39,19 @@ pub fn wrap_degrees_f64(degrees: f64) -> f64 {
 pub fn radians_from_degrees(degrees: f32) -> f64 {
     f64::from(degrees * RADIANS_PER_DEGREE)
 }
+
+#[must_use]
+pub fn alerp(t: f32, from: f32, to: f32) -> f32 {
+    from + t * wrap_degrees(to - from)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn alerp_follows_the_shorter_arc() {
+        assert_eq!(alerp(0.5, 170.0, -170.0), 180.0);
+        assert_eq!(alerp(0.5, -170.0, 170.0), -180.0);
+    }
+}

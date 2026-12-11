@@ -205,7 +205,7 @@ Kind: semantic. Confidence: medium.
   fields than this table is not unreadable.
 
 Provenance: `source_suggested_black_box_confirmed` for steps 1 and 3, the storage version, the
-game mode and the commands by `crates/data/world/mcrs_minecraft_save/tests/fixtures/vanilla/local_worlds.json`, `summaries`
+game mode and the commands by `crates/data/storage/mcrs_minecraft_save/tests/fixtures/vanilla/local_worlds.json`, `summaries`
 (section 14, E3). `source_suggested` for the rest. Kind: semantic. Confidence: medium.
 
 ### WORLD-DIR-003: Unreadable world in the vanilla client
@@ -224,7 +224,7 @@ game mode and the commands by `crates/data/world/mcrs_minecraft_save/tests/fixtu
 
 Provenance: `source_suggested`; `black_box_confirmed` for the English texts by the language
 file. `source_suggested_black_box_confirmed` for the inputs and steps 1 to 3 by
-`crates/data/world/mcrs_minecraft_save/tests/fixtures/vanilla/local_worlds.json`, `summaries` (section 14, E3). Kind: semantic. Confidence: medium.
+`crates/data/storage/mcrs_minecraft_save/tests/fixtures/vanilla/local_worlds.json`, `summaries` (section 14, E3). Kind: semantic. Confidence: medium.
 
 ### WORLD-DIR-004: Saves folder and summaries (mcrs subset)
 
@@ -691,7 +691,7 @@ file. Kind: layout. Confidence: medium.
 
 Provenance: `source_suggested`; `black_box_confirmed` for the English texts by the language
 file. `source_suggested_black_box_confirmed` for steps 2 and 3 by
-`crates/data/world/mcrs_minecraft_save/tests/fixtures/vanilla/local_worlds.json`, `delete` (section 14, E4). Kind: semantic. Confidence: medium.
+`crates/data/storage/mcrs_minecraft_save/tests/fixtures/vanilla/local_worlds.json`, `delete` (section 14, E4). Kind: semantic. Confidence: medium.
 
 ### WORLD-DEL-003: Delete (mcrs subset)
 
@@ -1060,7 +1060,7 @@ Provenance: `design` (`client-menu.md`, MENU-DEV-002). Kind: layout. Confidence:
   regard to case, `new world` is taken when `New World` exists.
 
 Provenance: `source_suggested_black_box_confirmed` for steps 1 to 5 by
-`crates/data/world/mcrs_minecraft_save/tests/fixtures/vanilla/local_worlds.json`, `folder_ids` (section 14, E1). `source_suggested` for
+`crates/data/storage/mcrs_minecraft_save/tests/fixtures/vanilla/local_worlds.json`, `folder_ids` (section 14, E1). `source_suggested` for
 steps 6 and 7. Kind: semantic. Confidence: medium.
 
 ### WORLD-SEED-001: Seed of the text of the seed box
@@ -1094,7 +1094,7 @@ steps 6 and 7. Kind: semantic. Confidence: medium.
 | `-9223372036854775808` | −9223372036854775808 |
 
 Provenance: `source_suggested_black_box_confirmed` for steps 1, 3 and 4 and for the empty
-result of step 2 by `crates/data/world/mcrs_minecraft_save/tests/fixtures/vanilla/local_worlds.json`, `seeds` (section 14, E2).
+result of step 2 by `crates/data/storage/mcrs_minecraft_save/tests/fixtures/vanilla/local_worlds.json`, `seeds` (section 14, E2).
 `source_suggested` for the time of the random choice in step 2. Kind: semantic. Confidence:
 medium.
 
@@ -1445,7 +1445,7 @@ The other documents state these points of this document:
 
 The task `dumpLocalWorlds` of `tools/vanilla-oracle` runs each experiment with the game version
 of `assets/minecraft/version.json`, with no client screen. It writes
-`crates/data/world/mcrs_minecraft_save/tests/fixtures/vanilla/local_worlds.json` (fixture `local_worlds` of `tools/fixtures.json`). The
+`crates/data/storage/mcrs_minecraft_save/tests/fixtures/vanilla/local_worlds.json` (fixture `local_worlds` of `tools/fixtures.json`). The
 capture ran on macOS.
 
 | Experiment | Rules | Steps | Result |

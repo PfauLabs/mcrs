@@ -2,19 +2,19 @@ use bevy_app::App;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::prelude::{Commands, ResMut};
 use bevy_ecs::system::RunSystemOnce;
-use mcrs_minecraft_engine_edge::{
+use mcrs_minecraft_engine_bridge::{
     DimInputs, HostAnchorRef, LeavingSessions, SessionConnection, process_disconnect,
 };
-use mcrs_minecraft_engine_server::LoginState;
-use mcrs_minecraft_engine_server::login::LoginPlugin;
+use mcrs_minecraft_engine_login::LoginState;
+use mcrs_minecraft_engine_login::login::LoginPlugin;
+use mcrs_minecraft_engine_session::{Place, PlayerSession, Session, SessionPlacement};
 use mcrs_minecraft_engine_shared::{GameProfile, InboundPlayerDespawn};
-use mcrs_minecraft_engine_world::session::{Place, PlayerSession, Session, SessionPlacement};
 use mcrs_minecraft_protocol::uuid::Uuid;
 
 fn make_app() -> App {
     let mut app = App::new();
     app.add_plugins(LoginPlugin);
-    app.init_resource::<mcrs_minecraft_engine_world::session::PlayerSessionCounter>();
+    app.init_resource::<mcrs_minecraft_engine_session::PlayerSessionCounter>();
     app.init_resource::<DimInputs>();
     app.add_message::<InboundPlayerDespawn>();
     app
@@ -163,7 +163,7 @@ fn connection_removal_despawns_the_session_and_routes_despawn_via_lifecycle() {
         "exactly one despawn routed to control channel (second call routes nothing)",
     );
     match &despawn_msgs[0] {
-        mcrs_minecraft_engine_host::ToDim::Despawn(InboundPlayerDespawn { session: sess }) => {
+        mcrs_minecraft_engine_channel::ToDim::Despawn(InboundPlayerDespawn { session: sess }) => {
             assert_eq!(
                 *sess, session,
                 "despawn must carry the real session so the dim can evict its DimPlayerIndex entry"

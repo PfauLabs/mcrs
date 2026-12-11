@@ -1,11 +1,12 @@
 use mcrs_command_syntax::{Span, SuggestionList};
-use mcrs_minecraft_protocol_game::text::Text;
+use mcrs_minecraft_item::Text;
+use mcrs_minecraft_registries::Named;
 use std::ops::Range;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Tooltip {
     Key(&'static str),
-    Text(Text),
+    Text(Text<Named>),
 }
 
 #[derive(Clone, Debug, PartialEq)]

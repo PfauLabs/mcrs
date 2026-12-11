@@ -1,13 +1,15 @@
 use bevy::prelude::*;
-use mcrs_minecraft_client::camera::PlayerCamera;
-use mcrs_minecraft_client::sky::{SkyEnvironment, SkyPlugin};
-use mcrs_minecraft_client::sky_state::SkyFrame;
-use mcrs_minecraft_client_world::joined_game::CurrentDimension;
+use mcrs_minecraft_client::vanilla::VanillaAssets;
+use mcrs_minecraft_client_camera::PlayerCamera;
+use mcrs_minecraft_client_session::CurrentDimension;
+use mcrs_minecraft_client_sky::SkyFrame;
+use mcrs_minecraft_client_sky::{SkyEnvironment, SkyPlugin};
 use mcrs_minecraft_dimension_environment::environment::WeatherLevel;
 use mcrs_minecraft_environment::{ClockTime, WorldClock, WorldClocks};
 use mcrs_minecraft_fog::FogRamp;
 use mcrs_minecraft_network::ConnectionState;
-use mcrs_minecraft_render::{RenderDistance, SkyUniform, WorldFog};
+use mcrs_minecraft_render_layout::SkyUniform;
+use mcrs_minecraft_render_terrain::{RenderDistance, WorldFog};
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_resource_id::Id;
 
@@ -34,9 +36,11 @@ fn join(app: &mut App, connection: Entity, dimension: &str, dimension_type: Id<D
 #[test]
 fn a_dimension_named_unlike_its_type_gets_its_types_sky() {
     let mut app = boot(|app| {
-        app.add_plugins(SkyPlugin)
-            .init_resource::<ClearColor>()
-            .insert_resource(WeatherLevel::default());
+        app.add_plugins(SkyPlugin {
+            ready: VanillaAssets::Ready,
+        })
+        .init_resource::<ClearColor>()
+        .insert_resource(WeatherLevel::default());
     });
 
     let connection = app.world_mut().spawn(ConnectionState::Configuration).id();
@@ -112,10 +116,12 @@ fn the_fog_of_a_frame_reaches_the_clear_colour_the_world_and_the_sky() {
         },
     ];
     let mut app = boot(|app| {
-        app.add_plugins(SkyPlugin)
-            .init_resource::<ClearColor>()
-            .init_resource::<WorldClocks>()
-            .insert_resource(WeatherLevel::default());
+        app.add_plugins(SkyPlugin {
+            ready: VanillaAssets::Ready,
+        })
+        .init_resource::<ClearColor>()
+        .init_resource::<WorldClocks>()
+        .insert_resource(WeatherLevel::default());
     });
     let connection = app.world_mut().spawn(ConnectionState::Configuration).id();
     receive_registries(&mut app, connection, |_| {});

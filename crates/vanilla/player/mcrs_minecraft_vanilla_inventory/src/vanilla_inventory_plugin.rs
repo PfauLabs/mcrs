@@ -3,18 +3,19 @@ use bevy_app::FixedUpdate;
 use bevy_app::Plugin;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::common_conditions::on_message;
-use mcrs_minecraft_engine_item::ItemAppExt;
-use mcrs_minecraft_engine_item::RequestDrop;
-use mcrs_minecraft_engine_player::{SwingPlayer, SwingSimulateSet};
-use mcrs_minecraft_engine_world::tick::TickSet;
+use mcrs_minecraft_engine_item_commit::CommitPlugin;
+use mcrs_minecraft_engine_item_commit::RequestDrop;
+use mcrs_minecraft_engine_item_request::RequestSourceAppExt;
+use mcrs_minecraft_engine_player_swing::{SwingPlayer, SwingSimulateSet};
+use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_player_holders::PlayerHoldersPlugin;
 
 use crate::apply_inventory_action::apply_inventory_action;
 use crate::close_menu_moves::close_menu_moves;
 use crate::drop_swing::swing_on_hand_drop;
 use crate::launch_drops::launch_drops;
-use mcrs_minecraft_engine_item::InventoryRequests;
-use mcrs_minecraft_engine_item::InventorySet;
+use mcrs_minecraft_engine_item_commit::InventoryRequests;
+use mcrs_minecraft_engine_item_commit::InventorySet;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct VanillaInventoryPlugin;
@@ -23,6 +24,9 @@ impl Plugin for VanillaInventoryPlugin {
     fn build(&self, app: &mut App) {
         if !app.is_plugin_added::<PlayerHoldersPlugin>() {
             app.add_plugins(PlayerHoldersPlugin);
+        }
+        if !app.is_plugin_added::<CommitPlugin>() {
+            app.add_plugins(CommitPlugin);
         }
         let source = match app.allocate_request_source() {
             Ok(source) => source,

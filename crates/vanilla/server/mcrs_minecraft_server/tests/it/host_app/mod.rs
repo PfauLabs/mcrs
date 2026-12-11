@@ -1,7 +1,7 @@
+use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
 use mcrs_minecraft_engine_shared::{
     DefaultOpLevel, GameProfile, InboundPlayerDespawn, InboundPlayerPacket, InboundPlayerSpawn,
-    OpList, OpListEntry, OutboundPlayerAttached, OutboundPlayerPacket, PacketPayload, PacketTarget,
-    PersistedSnapshot, PlayerOpLevel,
+    OpList, OpListEntry, OutboundPlayerAttached, PersistedSnapshot, PlayerOpLevel,
 };
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use std::sync::Arc;
@@ -20,23 +20,19 @@ use bytes::Bytes;
 use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
-use mcrs_minecraft_engine_edge::{
-    Answers, DimInputs, DimInputsPlugin, HostAnchorRef, SessionBundle, SessionConnection,
-    deliver_answers,
+use mcrs_minecraft_engine_bridge::{
+    DimInputs, DimInputsPlugin, HostAnchorRef, SessionBundle, SessionConnection,
 };
-use mcrs_minecraft_engine_host::{
-    DimCells, DimCellsPlugin, DimSubAppHandle, JoinPlaced, JoinRequested, ToDim,
-};
-use mcrs_minecraft_engine_player::PersistedSnapshotExt;
+use mcrs_minecraft_engine_cells::{DimCells, DimCellsPlugin, DimSubAppHandle};
+use mcrs_minecraft_engine_channel::{JoinPlaced, JoinRequested, ToDim};
+use mcrs_minecraft_engine_dimension::{DimDespawnQueue, DimSpawnQueue, DimSpawnRequest};
+use mcrs_minecraft_engine_edge::{Answers, deliver_answers};
+use mcrs_minecraft_engine_entity::Player;
+use mcrs_minecraft_engine_player_flow::PersistedSnapshotExt;
 use mcrs_minecraft_engine_server::drain_dim_spawn_queue;
 use mcrs_minecraft_engine_server::take_dim_outputs;
-use mcrs_minecraft_engine_world::entity::player::Player;
-use mcrs_minecraft_engine_world::session::Owner;
-use mcrs_minecraft_engine_world::session::{
-    Place, PlayerSession, PlayerSessionCounter, Session, SessionPlacement,
-};
-use mcrs_minecraft_engine_world::world::sub_app::{
-    DimDespawnQueue, DimSpawnQueue, DimSpawnRequest,
+use mcrs_minecraft_engine_session::{
+    Owner, Place, PlayerSession, PlayerSessionCounter, Session, SessionPlacement,
 };
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_light_engine::block_light::{BlockLightRegistry, block_light_registry};
@@ -44,8 +40,8 @@ use mcrs_minecraft_network::metrics::PacketDispatcher;
 use mcrs_minecraft_network::{ConnectionState, Instant};
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Decode, Encode, Packet, VarInt};
-use mcrs_minecraft_protocol_game::clientbound::ClientboundLogin;
-use mcrs_minecraft_protocol_game::serverbound::ServerboundPlayerLoaded;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLogin;
+use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundPlayerLoaded;
 use mcrs_minecraft_vanilla_light::LightingPlugin;
 
 pub fn add_assets(app: &mut App) {
@@ -79,7 +75,7 @@ pub fn make_host_app() -> App {
     app.add_plugins(TimePlugin);
     app.insert_resource(Time::<Fixed>::from_hz(20.0));
     app.add_plugins(StatesPlugin);
-    app.add_plugins(mcrs_minecraft_engine_player::PlayerPersistencePlugin);
+    app.add_plugins(mcrs_minecraft_engine_player_flow::PlayerPersistencePlugin);
     app.init_state::<AppState>();
 
     app.add_message::<OutboundPlayerPacket>();

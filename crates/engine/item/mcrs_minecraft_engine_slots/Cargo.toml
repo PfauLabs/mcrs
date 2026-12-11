@@ -1,0 +1,14 @@
+[package]
+name = "mcrs_minecraft_engine_slots"
+description = "The slot table of a holder: its slots, the position of a slot, the message of a change, the selected slot and the relation that fills a slot"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+bevy_ecs.workspace = true

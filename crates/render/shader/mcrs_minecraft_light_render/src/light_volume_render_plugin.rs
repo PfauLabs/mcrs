@@ -4,8 +4,10 @@ use bevy::render::extract_resource::ExtractResourcePlugin;
 use bevy::render::render_resource::BindGroup;
 use bevy::render::renderer::{RenderAdapter, RenderDevice};
 use bevy::render::{Render, RenderApp, RenderStartup, RenderSystems};
-use mcrs_minecraft_render::sky::ExtractedSky;
-use mcrs_minecraft_render::{LightTint, RenderPath, WorldPass};
+use mcrs_minecraft_render_frame::{
+    LightTint, RenderPath, WorldLight, WorldLightSystems, WorldPass,
+};
+use mcrs_minecraft_render_layout::RenderLayoutPlugin;
 
 use crate::colour;
 use crate::volume::{self, VolumeQueue, VolumeSettings};
@@ -16,6 +18,9 @@ pub struct LightVolumeRenderPlugin {
 
 impl Plugin for LightVolumeRenderPlugin {
     fn build(&self, app: &mut App) {
+        if !app.is_plugin_added::<RenderLayoutPlugin>() {
+            app.add_plugins(RenderLayoutPlugin);
+        }
         bevy::shader::load_shader_library!(app, "shaders/volume.wesl");
         bevy::asset::embedded_asset!(app, "shaders/colour.wgsl");
         let queue = VolumeQueue::default();
@@ -61,7 +66,8 @@ impl Plugin for LightVolumeRenderPlugin {
                         volume::apply_volume_commands.run_if(resource_exists::<volume::Volume>),
                         volume::write_volume_terms
                             .run_if(resource_exists::<volume::Volume>)
-                            .run_if(resource_exists::<ExtractedSky>),
+                            .run_if(resource_exists::<WorldLight>)
+                            .after(WorldLightSystems),
                     )
                         .chain()
                         .in_set(RenderSystems::Prepare),

@@ -2,7 +2,7 @@ use mcrs_engine_cell::CellIndex;
 use mcrs_voxel::ColumnPos;
 use rustc_hash::FxHashSet;
 
-use mcrs_minecraft_region_disk::stored_column::StoredColumn;
+use mcrs_minecraft_anvil::StoredColumn;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ColumnAsk {

@@ -6,22 +6,21 @@ use bevy::input::{ButtonState, InputPlugin};
 use bevy::prelude::*;
 use bevy::window::{CursorGrabMode, CursorMoved, CursorOptions, PrimaryWindow};
 use mcrs_minecraft_client::hand_keys_plugin::HandKeysPlugin;
-use mcrs_minecraft_client::test_support::{self, ServerAnswers};
-use mcrs_minecraft_client_gui::inventory_clicks::InventoryClicksPlugin;
-use mcrs_minecraft_client_gui::menu_screen_kind::MenuScreenKind;
-use mcrs_minecraft_client_world::screen::Screen;
+use mcrs_minecraft_client_local_server::test_support::{self, ServerAnswers};
 use mcrs_minecraft_container_click::{Click, ClickKind, Clicked};
 use mcrs_minecraft_game_mode::GameMode;
+use mcrs_minecraft_gui_container::inventory_clicks::InventoryClicksPlugin;
+use mcrs_minecraft_gui_container::menu_screen_kind::MenuScreenKind;
 use mcrs_minecraft_gui_scene::{GuiConfig, GuiPointerPlugin};
 use mcrs_minecraft_gui_screen::{GuiScreenPlugin, ScreenStack};
-use mcrs_minecraft_inventory_client::{HandInput, MenuAction, MenuInput};
+use mcrs_minecraft_inventory_input::{HandInput, MenuAction, MenuInput};
 use mcrs_minecraft_inventory_menu::MenuLayout;
 use mcrs_minecraft_menu_geometry::MenuGeometry;
 use mcrs_minecraft_menu_key::menu_keys::MenuType;
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_player_holders::HandAction;
 use mcrs_minecraft_protocol::{Encode, VarInt};
-use mcrs_minecraft_protocol_game::clientbound::ClientboundContainerClose;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundContainerClose;
 
 use super::container_menus;
 use crate::local_world::{self, InventoryScreen, LocalWorld};
@@ -663,7 +662,7 @@ fn set_up(world: &mut LocalWorld, row: &Row) {
         world.give(&[stacks::empty(SCRATCH_ENTRY)]);
     }
     world.give(row.given);
-    test_support::round_trip(&mut world.app);
+    test_support::round_trip(&mut world.app).unwrap();
     world.switch_game_mode(row.game_mode);
 }
 
@@ -689,7 +688,6 @@ fn add_input(app: &mut App) {
     }
     app.add_plugins((InventoryClicksPlugin, HandKeysPlugin, GuiPointerPlugin))
         .add_plugins(GuiScreenPlugin)
-        .init_resource::<Screen>()
         .insert_resource(GuiConfig {
             scale: GUI_SCALE,
             cursor: None,

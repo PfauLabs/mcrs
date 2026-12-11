@@ -1,4 +1,6 @@
 #[cfg(all(feature = "test-support", not(target_family = "wasm")))]
+pub mod gui_test_app;
+#[cfg(all(feature = "test-support", not(target_family = "wasm")))]
 pub mod gui_test_assets;
 mod in_game_gradient;
 mod outlined_box;

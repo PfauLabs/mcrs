@@ -1,7 +1,7 @@
 use core::fmt;
 
 use glam::DVec3;
-use mcrs_minecraft_environment::{AttributeType, AttributeValue, default_value, info};
+use mcrs_minecraft_environment_attribute::{AttributeType, AttributeValue, default_value, info};
 use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use serde::de::value::{MapAccessDeserializer, SeqAccessDeserializer};
@@ -12,7 +12,7 @@ use crate::environment_view::EnvironmentView;
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(try_from = "AttributeCheckFile")]
-pub(crate) struct AttributeCheck {
+pub struct AttributeCheck {
     attribute: EnvironmentAttribute,
     value: AttributeValue,
     matches_default: bool,
@@ -62,11 +62,11 @@ impl TryFrom<AttributeCheckFile> for AttributeCheck {
 }
 
 impl AttributeCheck {
-    pub(crate) fn positional(&self) -> bool {
+    pub fn positional(&self) -> bool {
         info(self.attribute).positional
     }
 
-    pub(crate) fn matches<W: EnvironmentView>(&self, world: &W, origin: Option<DVec3>) -> bool {
+    pub fn matches<W: EnvironmentView>(&self, world: &W, origin: Option<DVec3>) -> bool {
         let read = if info(self.attribute).positional {
             origin.and_then(|origin| world.environment_value(self.attribute, Some(origin)))
         } else {

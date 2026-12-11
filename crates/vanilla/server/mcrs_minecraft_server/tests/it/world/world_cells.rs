@@ -10,48 +10,47 @@ use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_math::DVec3;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block::definition::schema::PropertyValue;
+use mcrs_minecraft_block_behaviour::{
+    BlockBehaviour, StepBlocks, StepSchedule, StepUpdates, StepWrites,
+};
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_chunk::{BlockLight, LightStorage, SkyLight};
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_engine_block::WorldKinds;
-use mcrs_minecraft_engine_block::{BlockSimulationPlugin, DimensionBlockRules};
+use mcrs_minecraft_engine_block::{BlockSimulationPlugin, DimensionBlockRules, InertBlocks};
+use mcrs_minecraft_engine_block_update::{BlockDrops, DroppingBlock, ItemDropped};
+use mcrs_minecraft_engine_bus::PacketPayload;
+use mcrs_minecraft_engine_cells::DimCells;
+use mcrs_minecraft_engine_column_lifecycle::{BlockTicking, OwnedColumns, SimulationDistance};
+use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, InDimension};
 use mcrs_minecraft_engine_edge::MuxerLink;
-use mcrs_minecraft_engine_entity_motion::MotionState;
 use mcrs_minecraft_engine_entity_motion_replication::MotionId;
-use mcrs_minecraft_engine_host::DimCells;
+use mcrs_minecraft_engine_entity_motion_state::MotionState;
 use mcrs_minecraft_engine_item::Dropped;
-use mcrs_minecraft_engine_shared::{DefaultOpLevel, PacketPayload, PlayerOpLevel};
-use mcrs_minecraft_engine_world::block_drops::{BlockDrops, DroppingBlock, ItemDropped};
-use mcrs_minecraft_engine_world::owned_columns::OwnedColumns;
-use mcrs_minecraft_engine_world::session::PlayerSession;
-use mcrs_minecraft_engine_world::tick::TickSet;
-use mcrs_minecraft_engine_world::world::dimension::DimensionTypeConfig;
-use mcrs_minecraft_engine_world::world::dimension::InDimension;
-use mcrs_minecraft_engine_world::world::lifecycle::simulation::{BlockTicking, SimulationDistance};
-use mcrs_minecraft_engine_world::world::storage::entity_ticking::EntityTicking;
-use mcrs_minecraft_engine_world::world::storage::section::SectionIndex;
-use mcrs_minecraft_engine_world::world::storage::section_stage::SectionStage;
+use mcrs_minecraft_engine_section::{EntityTicking, SectionIndex, SectionStage};
+use mcrs_minecraft_engine_session::PlayerSession;
+use mcrs_minecraft_engine_shared::{DefaultOpLevel, PlayerOpLevel};
+use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
-use mcrs_minecraft_item::ItemHoverMap;
-use mcrs_minecraft_item_component::{Count, Kind};
+use mcrs_minecraft_item::{ItemHoverMap, Text};
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_stack::ItemStack;
+use mcrs_minecraft_item_stack::{Count, Kind};
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Bounded, Decode, Packet, VarInt};
-use mcrs_minecraft_protocol_game::chunk::{LightChunk, LightData};
-use mcrs_minecraft_protocol_game::clientbound::{
+use mcrs_minecraft_protocol_clientbound::chunk::{LightChunk, LightData};
+use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundAddEntity, ClientboundBlockEvent, ClientboundLevelChunkWithLight,
 };
-use mcrs_minecraft_protocol_game::player::PlayerAction;
-use mcrs_minecraft_protocol_game::serverbound::{ServerboundChatCommand, ServerboundPlayerAction};
-use mcrs_minecraft_protocol_game::text::Text;
-use mcrs_minecraft_random::legacy::LegacyRandom;
-use mcrs_minecraft_resource_id::Id;
-use mcrs_minecraft_simulation::{
-    BlockBehaviour, BlockUpdateFlags, RandomTicks, StepBlocks, StepSchedule, StepUpdates,
-    StepWrites,
+use mcrs_minecraft_protocol_field::player::PlayerAction;
+use mcrs_minecraft_protocol_serverbound::serverbound::{
+    ServerboundChatCommand, ServerboundPlayerAction,
 };
-use mcrs_minecraft_volume::TickUrgency;
+use mcrs_minecraft_random::legacy::LegacyRandom;
+use mcrs_minecraft_random_tick::{BlockUpdateFlags, RandomTicks};
+use mcrs_minecraft_registries::Named;
+use mcrs_minecraft_resource_id::Id;
+use mcrs_minecraft_scheduled_tick::TickUrgency;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, LocalPos, SectionPos};
 
 use crate::host_app::{self, Arrival, PlayServer, label_of, replicated, sent_to};
@@ -122,7 +121,7 @@ fn light_rows(mask: &[u64], empty: &[u64], arrays: &[LightChunk]) -> BTreeMap<us
                     .collect(),
             );
         } else if bit(empty, row) {
-            out.insert(row, vec![0; SectionPos::VOLUME]);
+            out.insert(row, vec![0; LocalPos::COUNT]);
         }
     }
     out
@@ -211,7 +210,7 @@ struct Section {
 }
 
 fn light(storage: Option<&LightStorage>) -> Vec<u8> {
-    let mut field = [0u8; SectionPos::VOLUME];
+    let mut field = [0u8; LocalPos::COUNT];
     match storage {
         Some(storage) => {
             storage.write_field(&mut field);
@@ -364,7 +363,7 @@ fn owned_light(
     for ((x, y, z), section) in owned_sections(app, label, columns) {
         let dark = |values: Vec<u8>| {
             if values.is_empty() {
-                vec![0; SectionPos::VOLUME]
+                vec![0; LocalPos::COUNT]
             } else {
                 values
             }
@@ -598,7 +597,7 @@ impl Relay {
                 .default_state("minecraft:note_block")
                 .expect("a note block"),
         };
-        sub_app.add_plugins(BlockSimulationPlugin::new(relay));
+        sub_app.add_plugins(BlockSimulationPlugin::new(relay, InertBlocks));
     }
 }
 
@@ -662,8 +661,6 @@ impl BlockBehaviour<WorldKinds> for Relay {
         }
     }
 }
-
-impl BlockDrops for Relay {}
 
 fn lit_lamp_in(blocks: &Blocks) -> BlockStateId {
     let lamp = blocks.block("minecraft:redstone_lamp").expect("a lamp");
@@ -997,7 +994,7 @@ mod exhaustive {
                 .resource::<Blocks>()
                 .default_state("minecraft:note_block")
                 .expect("a note block");
-            sub_app.add_plugins(BlockSimulationPlugin::new(Chime { note }));
+            sub_app.add_plugins(BlockSimulationPlugin::new(Chime { note }, InertBlocks));
         }
     }
 
@@ -1130,7 +1127,7 @@ mod exhaustive {
                     .with(lamp.default_state_id, "lit", &PropertyValue::Bool(true))
                     .expect("a lit lamp"),
             };
-            sub_app.add_plugins(BlockSimulationPlugin::new(sprout));
+            sub_app.add_plugins(BlockSimulationPlugin::new(sprout, InertBlocks));
         }
     }
 
@@ -1214,7 +1211,10 @@ mod exhaustive {
                 .resource::<Blocks>()
                 .default_state("minecraft:note_block")
                 .expect("a note block");
-            sub_app.add_plugins(BlockSimulationPlugin::new(Fragile { note }));
+            sub_app.add_plugins(BlockSimulationPlugin::new(
+                Fragile { note },
+                Fragile { note },
+            ));
             sub_app.init_resource::<SeenDrops>();
             sub_app.add_systems(Last, record_drops);
         }
@@ -1286,7 +1286,7 @@ mod exhaustive {
         let note_block =
             ItemStack::new(Kind(Item::NoteBlock.id().number()), Count::new(1).unwrap());
         assert!(
-            matches!(&seen[..], [drop] if drop.at == pos && drop.stack.exact(&note_block)),
+            matches!(&seen[..], [drop] if drop.at == pos && drop.stack == note_block),
             "{seen:?}"
         );
         assert_eq!(block_at(&mut app, label, pos), Some(BlockStateId::AIR));
@@ -1376,7 +1376,7 @@ mod exhaustive {
                 command: Bounded("execute at east if loaded ~ ~ ~"),
             },
         );
-        let chats: Vec<Text> = server
+        let chats: Vec<Text<Named>> = server
             .ticks(west_anchor, 5)
             .into_iter()
             .filter_map(|packet| match packet {
@@ -1394,7 +1394,7 @@ mod exhaustive {
             chats,
             [Text::translate(
                 "commands.execute.conditional.pass",
-                Vec::<Text>::new()
+                Vec::<Text<Named>>::new()
             )]
         );
     }
@@ -1487,7 +1487,7 @@ mod exhaustive {
                     .expect("a note block"),
                 lit: lit_lamp_in(sub_app.world().resource::<Blocks>()),
             };
-            sub_app.add_plugins(BlockSimulationPlugin::new(echo));
+            sub_app.add_plugins(BlockSimulationPlugin::new(echo, InertBlocks));
         }
     }
 

@@ -1,7 +1,7 @@
-import mcrs_minecraft_render::shaders::include::fields::SECTION_SIZE;
-import mcrs_minecraft_render::shaders::include::finish::from_target;
-import mcrs_minecraft_render::shaders::include::lightmap::lightmap_sample;
-import mcrs_minecraft_render::shaders::include::world_text_layout::{
+import mcrs_minecraft_render_layout::shaders::include::fields::SECTION_SIZE;
+import mcrs_minecraft_render_frame::shaders::finish::from_target;
+import mcrs_minecraft_render_layout::shaders::include::lightmap::lightmap_sample;
+import mcrs_minecraft_render_layout::shaders::include::world_text_layout::{
     font_page, font_sampler, frame, lightmap_levels, lightmap_sampler,
 };
 

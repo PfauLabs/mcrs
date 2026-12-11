@@ -1,0 +1,42 @@
+[package]
+name = "mcrs_minecraft_worldgen_generator_fixtures"
+description = "The feature programs, the fill contexts, the structures and the consumer ladder for the tests of the column generator"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mcrs_minecraft_worldgen_staging.workspace = true
+mcrs_minecraft_worldgen_corpus_fixtures.workspace = true
+mcrs_minecraft_registry_fixtures.workspace = true
+fixedbitset.workspace = true
+glam = { workspace = true, features = ["std"] }
+mcrs_minecraft_biome.workspace = true
+mcrs_minecraft_block_key.workspace = true
+mcrs_minecraft_block_predicate.workspace = true
+mcrs_minecraft_chunk.workspace = true
+mcrs_minecraft_heightmap.workspace = true
+mcrs_minecraft_nbt_serde.workspace = true
+mcrs_minecraft_registries.workspace = true
+mcrs_minecraft_resource.workspace = true
+mcrs_minecraft_resource_id.workspace = true
+mcrs_minecraft_worldgen_carver.workspace = true
+mcrs_minecraft_worldgen_density.workspace = true
+mcrs_minecraft_worldgen_density_router.workspace = true
+mcrs_minecraft_worldgen_feature = { workspace = true, features = ["test-support"] }
+mcrs_minecraft_worldgen_fixtures.workspace = true
+mcrs_minecraft_worldgen_generator.workspace = true
+mcrs_minecraft_worldgen_terrain.workspace = true
+mcrs_minecraft_worldgen_seed_map.workspace = true
+mcrs_minecraft_worldgen_key.workspace = true
+mcrs_minecraft_worldgen_structure.workspace = true
+mcrs_minecraft_worldgen_surface.workspace = true
+mcrs_voxel.workspace = true
+serde.workspace = true
+serde_json.workspace = true

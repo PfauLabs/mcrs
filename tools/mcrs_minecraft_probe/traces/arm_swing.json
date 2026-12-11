@@ -29024,7 +29024,7 @@
               "reason": {
                 "translate": "disconnect.genericReason",
                 "with": [
-                  "Internal Exception: io.netty.handler.codec.DecoderException: java.io.IOException: Packet play/serverbound/minecraft:punch (ServerboundPunchPacket) was larger than I expected, found 1 bytes extra whilst reading packet serverbound/minecraft:punch"
+                  "Internal Exception: <decode error>: Packet play/serverbound/minecraft:punch was larger than I expected, found 1 bytes extra whilst reading packet serverbound/minecraft:punch"
                 ]
               }
             }

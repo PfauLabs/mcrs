@@ -4,11 +4,11 @@ use serde_json::json;
 use mcrs_minecraft_dimension_environment::environment::{
     DimensionAttributes, DimensionEnvironment, EnvironmentContext,
 };
-use mcrs_minecraft_environment::AttributeValue;
 use mcrs_minecraft_environment::Timeline;
+use mcrs_minecraft_environment_attribute::AttributeValue;
 use mcrs_minecraft_registries::{Named, Resolve, Resolver};
 use mcrs_minecraft_resource::ResourceKeyBuf;
-use mcrs_minecraft_resource::{Registered, TagKeyBuf};
+use mcrs_minecraft_resource::{Registered, ResourceLocation, TagKeyBuf};
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_resource_id::TagId;
 use mcrs_minecraft_worldgen_fixtures::vanilla_dir;
@@ -56,6 +56,14 @@ impl Resolver for ShippedClocks {
         _: &TagKeyBuf<R>,
     ) -> Result<TagId<R>, mcrs_minecraft_registries::ResolveError> {
         Ok(TagId::checked(0, 1).unwrap())
+    }
+
+    fn number_in(&self, _: ResourceLocation<'_>, _: ResourceLocation<'_>) -> Option<u16> {
+        None
+    }
+
+    fn tag_number_in(&self, _: ResourceLocation<'_>, _: ResourceLocation<'_>) -> Option<u16> {
+        None
     }
 }
 

@@ -3,11 +3,11 @@ use std::io::Cursor;
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_codec::is_default;
-use mcrs_minecraft_item::ItemStackWithSlot;
+use mcrs_minecraft_nbt::Nbt;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_nbt::{Nbt, nbt_flag, nbt_int_array};
-use mcrs_minecraft_registries::{Named, dispatch};
+use mcrs_minecraft_nbt_serde::{nbt_flag, nbt_int_array};
+use mcrs_minecraft_registries::dispatch;
 use mcrs_minecraft_resource::{ResourceLocation, rl};
 use mcrs_minecraft_value_provider::Weighted;
 use mcrs_voxel::BlockPos;
@@ -64,7 +64,7 @@ pub enum GeneratedBlockEntity {
         #[serde(default = "brew_time_total")]
         total_brew_time: i32,
         #[serde(rename = "Items", default)]
-        items: Vec<ItemStackWithSlot<Named>>,
+        items: Vec<NbtCompound>,
         #[serde(rename = "Fuel", default)]
         fuel: i32,
         #[serde(default = "fuel_total")]
@@ -85,7 +85,7 @@ pub enum GeneratedBlockEntity {
         y: i32,
         z: i32,
         #[serde(rename = "Items", default)]
-        items: Vec<ItemStackWithSlot<Named>>,
+        items: Vec<NbtCompound>,
         #[serde(rename = "CookingTimes", default, serialize_with = "nbt_int_array")]
         cooking_times: [i32; 4],
         #[serde(
@@ -430,7 +430,7 @@ impl GeneratedBlockEntity {
 
     pub fn from_compound(compound: &NbtCompound) -> Result<Self, mcrs_minecraft_nbt::Error> {
         let bytes = Nbt::new(String::new(), compound.clone()).write_unnamed()?;
-        mcrs_minecraft_nbt::from_bytes_unnamed(Cursor::new(bytes))
+        mcrs_minecraft_nbt_serde::from_bytes_unnamed(Cursor::new(bytes))
     }
 
     pub fn from_template(

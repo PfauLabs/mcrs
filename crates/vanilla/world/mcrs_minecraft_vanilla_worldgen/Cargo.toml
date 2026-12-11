@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_vanilla_worldgen"
-description = "World generation wired into the dimension worlds: the routers, carvers, features and structures of each dimension, and the column scheduler that generates or reads its columns"
+description = "The vanilla world generation plugins: the worldgen registries and template assets, the feature decoration of the noise generator and the rebuild of saved monuments"
 version.workspace = true
 edition.workspace = true
 
@@ -11,56 +11,40 @@ doctest = false
 workspace = true
 
 [dependencies]
-mcrs_minecraft_resource.workspace = true
-mcrs_voxel.workspace = true
-mcrs_minecraft_assets.workspace = true
-mcrs_minecraft_biome.workspace = true
-mcrs_minecraft_block = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_block_entity.workspace = true
-mcrs_minecraft_core = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_engine_host.workspace = true
-mcrs_minecraft_engine_columns.workspace = true
-mcrs_minecraft_engine_shared.workspace = true
-mcrs_minecraft_region_disk.workspace = true
-mcrs_minecraft_engine_world.workspace = true
-mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_registry_load = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_volume.workspace = true
-mcrs_minecraft_game_registries.workspace = true
-mcrs_minecraft_worldgen_builtin.workspace = true
-mcrs_minecraft_datapack.workspace = true
-mcrs_minecraft_anvil.workspace = true
-mcrs_minecraft_structure_piece.workspace = true
-mcrs_minecraft_nbt.workspace = true
-mcrs_minecraft_worldgen_aquifer.workspace = true
-mcrs_minecraft_worldgen_density.workspace = true
-mcrs_minecraft_worldgen_density_router.workspace = true
-mcrs_minecraft_worldgen_density_function = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_worldgen_feature.workspace = true
-mcrs_minecraft_worldgen_generator = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_worldgen_structure.workspace = true
 bevy_app.workspace = true
 bevy_asset.workspace = true
 bevy_ecs.workspace = true
 bevy_reflect.workspace = true
 bevy_state.workspace = true
 bevy_tasks.workspace = true
-mcrs_engine_cell.workspace = true
-mcrs_engine_link.workspace = true
-mcrs_minecraft_worldgen_key.workspace = true
-rustc-hash.workspace = true
+mcrs_minecraft_anvil.workspace = true
+mcrs_minecraft_assets.workspace = true
+mcrs_minecraft_engine_columns.workspace = true
+mcrs_minecraft_engine_dimension.workspace = true
+mcrs_minecraft_engine_tick.workspace = true
+mcrs_minecraft_engine_world.workspace = true
+mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_registry_load = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_resource.workspace = true
+mcrs_minecraft_structure_piece.workspace = true
+mcrs_minecraft_vanilla_worldgen_noise.workspace = true
+mcrs_minecraft_worldgen_builtin.workspace = true
+mcrs_minecraft_worldgen_feature.workspace = true
+mcrs_minecraft_worldgen_generator = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_worldgen_staging = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_worldgen_structure.workspace = true
+mcrs_voxel.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
 mcrs_minecraft_client_jar = { workspace = true, features = ["test-support"] }
-mcrs_minecraft_chunk.workspace = true
-mcrs_minecraft_game_registries = { workspace = true, features = ["test-support"] }
-mcrs_minecraft_worldgen_generator = { workspace = true, features = ["bevy", "test-support"] }
-mcrs_minecraft_worldgen_feature = { workspace = true, features = ["test-support"] }
-serde_json.workspace = true
+mcrs_minecraft_datapack.workspace = true
+mcrs_minecraft_nbt.workspace = true
+mcrs_minecraft_registry_fixtures.workspace = true
+mcrs_minecraft_worldgen_generator_fixtures.workspace = true
 
 [features]
 default = ["jit"]
-jit = ["mcrs_minecraft_worldgen_generator/jit"]
-telemetry-tracy = ["mcrs_minecraft_worldgen_generator/telemetry-tracy"]
+jit = ["mcrs_minecraft_worldgen_generator/jit", "mcrs_minecraft_vanilla_worldgen_noise/jit"]
+telemetry-tracy = ["mcrs_minecraft_worldgen_generator/telemetry-tracy", "mcrs_minecraft_vanilla_worldgen_noise/telemetry-tracy"]

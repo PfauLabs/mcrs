@@ -1,5 +1,5 @@
-use mcrs_minecraft_client_widget::GuiPoint;
 use mcrs_minecraft_container_click::Clicked;
+use mcrs_minecraft_gui_geometry::GuiPoint;
 use mcrs_minecraft_menu_geometry::MenuGeometry;
 
 const GEOMETRY: MenuGeometry = MenuGeometry::INVENTORY;

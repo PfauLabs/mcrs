@@ -1,6 +1,4 @@
-use mcrs_minecraft_item::ItemStackWithSlot;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_registries::Named;
 use mcrs_voxel::BlockPos;
 use serde::ser::SerializeStruct;
 use serde::{Deserialize, Serialize, Serializer};
@@ -17,7 +15,7 @@ pub struct ContainerData {
     #[serde(rename = "LootTableSeed", default)]
     pub loot_table_seed: i64,
     #[serde(rename = "Items", default)]
-    pub items: Vec<ItemStackWithSlot<Named>>,
+    pub items: Vec<NbtCompound>,
     #[serde(rename = "CustomName", default)]
     pub custom_name: Option<Text>,
     #[serde(default)]

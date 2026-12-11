@@ -12,44 +12,43 @@ use bevy_ecs::world::World;
 use bevy_tasks::ComputeTaskPool;
 use bevy_tasks::TaskPool;
 use glam::DVec3;
+use mcrs_minecraft_chunk::ChunkBlocks;
 use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_collision_shape::Aabb;
+use mcrs_minecraft_engine_dimension::{
+    CellEntityIds, Dimension, DimensionTypeConfig, EntityIdRange,
+};
 use mcrs_minecraft_engine_entity_motion_replication::EntityMotionReplicationPlugin;
 use mcrs_minecraft_engine_item::Dropped;
 use mcrs_minecraft_engine_item::ItemCommandsExt;
 use mcrs_minecraft_engine_item::ItemPlugin;
-use mcrs_minecraft_engine_item::Selected;
-use mcrs_minecraft_engine_item::Slots;
 use mcrs_minecraft_engine_item::StackCommandsExt;
+use mcrs_minecraft_engine_mob::MobPublish;
+use mcrs_minecraft_engine_mob::PhysicsTables;
 use mcrs_minecraft_engine_physics::EntityMotionPlugin;
-use mcrs_minecraft_engine_physics::MobPublish;
-use mcrs_minecraft_engine_physics::PhysicsTables;
-use mcrs_minecraft_engine_world::birth_clock::BirthClock;
-use mcrs_minecraft_engine_world::entity_ids::CellEntityIds;
-use mcrs_minecraft_engine_world::entity_ids::EntityIdRange;
-use mcrs_minecraft_engine_world::palette::ChunkBlocks;
-use mcrs_minecraft_engine_world::palette::SectionStates;
-use mcrs_minecraft_engine_world::tick::TickSet;
-use mcrs_minecraft_engine_world::world::dimension::Dimension;
-use mcrs_minecraft_engine_world::world::dimension::DimensionTypeConfig;
-use mcrs_minecraft_engine_world::world::storage::section::SectionIndex;
+use mcrs_minecraft_engine_section::{SectionIndex, SectionStates};
+use mcrs_minecraft_engine_slots::Selected;
+use mcrs_minecraft_engine_slots::Slots;
+use mcrs_minecraft_engine_tick::{BirthClock, TickSet};
 use mcrs_minecraft_entity_key::EntityId;
-use mcrs_minecraft_item_component::Count;
-use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_entity::ItemEntity;
+use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::ItemStack;
+use mcrs_minecraft_item_stack::Kind;
+use mcrs_minecraft_item_stack_fixtures::report_names;
 use mcrs_minecraft_item_table::DefinitionFile;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_item_table::bake;
 use mcrs_minecraft_physics_fixtures::TestBlocks;
+use mcrs_minecraft_registries::CurrentRegistries;
+use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_minecraft_vanilla_item_entity::Collect;
 use mcrs_minecraft_vanilla_item_entity::ItemCollector;
-use mcrs_minecraft_vanilla_item_entity::ItemEntityCommandsExt;
 use mcrs_minecraft_vanilla_item_entity::ItemEntityPlugin;
-use mcrs_minecraft_vanilla_item_entity::Launch;
 use mcrs_minecraft_vanilla_item_entity::PickedUp;
-use mcrs_voxel::BlockStateId;
-use mcrs_voxel::SectionPos;
+use mcrs_minecraft_vanilla_item_launch::ItemEntityCommandsExt;
+use mcrs_minecraft_vanilla_item_launch::Launch;
+use mcrs_voxel::{BlockStateId, SectionPos};
 
 pub const STONE: Kind = Kind(1);
 pub const DIRT: Kind = Kind(2);
@@ -69,7 +68,7 @@ static TABLE: LazyLock<ItemTable> = LazyLock::new(|| {
             name: "test",
             bytes: bytes.as_bytes(),
         }),
-        &ItemTable::leak([]),
+        report_names().expect("the report names load"),
     )
     .expect("the test items bake")
     .table
@@ -99,6 +98,7 @@ pub fn app() -> App {
     .insert_resource(PhysicsTables::new(Tables::new(blocks.table)))
     .init_resource::<BirthClock>()
     .insert_resource(*TABLE)
+    .insert_resource(CurrentRegistries::new(test_registries().clone()))
     .add_plugins((
         ItemPlugin::default(),
         EntityMotionPlugin,
@@ -147,11 +147,11 @@ pub fn run(app: &mut App, ticks: u32) {
 
 pub fn launch(world: &mut World, kind: Kind, count: u8, launch: Launch) -> Entity {
     let count = Count::new(count).expect("a count above 0");
-    let stack = world
-        .commands()
-        .spawn_stack(ItemStack::new(kind, count))
-        .launch(launch)
-        .id();
+    launch_stack(world, ItemStack::new(kind, count), launch)
+}
+
+pub fn launch_stack(world: &mut World, stack: ItemStack, launch: Launch) -> Entity {
+    let stack = world.commands().spawn_stack(stack).launch(launch).id();
     world.flush();
     stack
 }

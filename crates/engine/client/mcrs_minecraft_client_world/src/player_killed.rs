@@ -1,18 +1,18 @@
 use bevy::prelude::*;
 use mcrs_minecraft_damage::Vitals;
+use mcrs_minecraft_item::Text;
 use mcrs_minecraft_network::event::Received;
-use mcrs_minecraft_protocol_game::clientbound::ClientboundPlayerCombatKill;
-use mcrs_minecraft_protocol_game::text::Text;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundPlayerCombatKill;
+use mcrs_minecraft_registries::Named;
 
-use crate::chat_packets;
-use crate::joined_game::JoinedGame;
-use crate::player::Player;
 use crate::request_respawn::RequestRespawn;
-use crate::respawn_screen::RespawnScreen;
+use crate::server_text::server_text;
+use mcrs_minecraft_client_player::RespawnScreen;
+use mcrs_minecraft_client_session::{JoinedGame, Player};
 
 #[derive(Message, Clone, Debug)]
 pub struct PlayerKilled {
-    pub message: Text,
+    pub message: Text<Named>,
     pub respawn_screen: RespawnScreen,
 }
 
@@ -39,7 +39,7 @@ pub(crate) fn on_player_combat_kill(
         vitals.death_time = Some(0);
     }
     let respawn_screen = screen.single().copied().unwrap_or_default();
-    let message = chat_packets::server_text(&packet.message).unwrap_or_else(|| Text::text(""));
+    let message = server_text(&packet.message).unwrap_or_else(|| Text::text(""));
     killed.write(PlayerKilled {
         message,
         respawn_screen,
@@ -54,28 +54,48 @@ mod tests {
     use bevy::math::DVec3;
     use mcrs_minecraft_damage::Vitals;
     use mcrs_minecraft_game_mode::GameMode;
+    use mcrs_minecraft_item::Text;
     use mcrs_minecraft_protocol::{Decode, Packet, VarInt};
-    use mcrs_minecraft_protocol_game::clientbound::{
+    use mcrs_minecraft_protocol_clientbound::clientbound::{
         ClientboundPlayerCombatKill, ClientboundSetHealth,
     };
-    use mcrs_minecraft_protocol_game::serverbound::{
+    use mcrs_minecraft_protocol_serverbound::serverbound::{
         ClientCommandAction, ServerboundClientCommand,
     };
-    use mcrs_minecraft_protocol_game::text::{RawText, Text};
+    use mcrs_minecraft_text::RawText;
 
-    use crate::respawn_screen::RespawnScreen;
-    use crate::test_session::{Joined, OWN_PLAYER, TestSession, joined, login, receive};
+    use crate::client_world_plugin::ClientWorldPlugin;
+    use mcrs_minecraft_client_player::{
+        ClientPlayerPlugin, FoodLevel, GameModePlugin, RespawnScreen, player_at,
+    };
+    use mcrs_minecraft_client_session_fixtures::{
+        Joined, OWN_PLAYER, TestSession, joined, login, receive,
+    };
+
+    fn session() -> TestSession {
+        TestSession::new(
+            (GameModePlugin, ClientPlayerPlugin, ClientWorldPlugin),
+            (
+                player_at(DVec3::ZERO, 0.0, 0.0),
+                Vitals::new(20.0),
+                FoodLevel {
+                    food: 20,
+                    saturation: 5.0,
+                },
+            ),
+        )
+    }
 
     #[test]
     fn a_kill_of_the_own_player_without_the_screen_requests_a_respawn_at_once() {
-        let session = TestSession::new(DVec3::ZERO);
+        let session = session();
         let player = session.player;
         let Joined {
             mut app,
             mut server,
             connection,
-        } = joined(session.app);
-        receive(&mut app, connection, login(GameMode::Survival));
+        } = joined(session.app).unwrap();
+        receive(&mut app, connection, login(GameMode::Survival).unwrap()).unwrap();
         app.world_mut()
             .entity_mut(player)
             .insert(RespawnScreen::Immediate);
@@ -86,10 +106,11 @@ mod tests {
                 player_id: VarInt(OWN_PLAYER),
                 message: RawText::from_text(&Text::text("fell")).unwrap(),
             },
-        );
+        )
+        .unwrap();
         app.update();
         let request = loop {
-            let frame = server.next_frame();
+            let frame = server.next_frame().unwrap();
             if frame.id == ServerboundClientCommand::ID {
                 break ServerboundClientCommand::decode(&mut &frame.body[..]).unwrap();
             }
@@ -99,7 +120,7 @@ mod tests {
 
     #[test]
     fn a_kill_of_the_own_player_marks_it_dead_until_a_living_health_arrives() {
-        let mut session = TestSession::new(DVec3::ZERO);
+        let mut session = session();
         let alive = |session: &TestSession| {
             session
                 .app
@@ -113,15 +134,17 @@ mod tests {
             message: RawText::from_text(&Text::text("fell")).unwrap(),
         };
 
-        session.receive(kill(OWN_PLAYER + 1));
+        session.receive(kill(OWN_PLAYER + 1)).unwrap();
         assert!(alive(&session), "the kill of another player");
-        session.receive(kill(OWN_PLAYER));
+        session.receive(kill(OWN_PLAYER)).unwrap();
         assert!(!alive(&session), "the kill of the own player");
-        session.receive(ClientboundSetHealth {
-            health: 20.0,
-            food: VarInt(20),
-            saturation: 5.0,
-        });
+        session
+            .receive(ClientboundSetHealth {
+                health: 20.0,
+                food: VarInt(20),
+                saturation: 5.0,
+            })
+            .unwrap();
         assert!(alive(&session), "a living health after the kill");
     }
 }

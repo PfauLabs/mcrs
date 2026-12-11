@@ -1,0 +1,26 @@
+[package]
+name = "mcrs_minecraft_engine_generation"
+description = "The plugin point of a column generator: the column requests and answers of a dimension, its claim, the routing and the delivery systems, and the stored form of a generated column"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+bevy_app.workspace = true
+bevy_ecs.workspace = true
+mcrs_engine_cell.workspace = true
+mcrs_minecraft_anvil.workspace = true
+mcrs_minecraft_block_entity.workspace = true
+mcrs_minecraft_chunk_key.workspace = true
+mcrs_minecraft_engine_bus.workspace = true
+mcrs_minecraft_engine_cells.workspace = true
+mcrs_minecraft_engine_columns.workspace = true
+mcrs_minecraft_engine_session.workspace = true
+mcrs_minecraft_heightmap.workspace = true
+mcrs_voxel.workspace = true
+rustc-hash.workspace = true

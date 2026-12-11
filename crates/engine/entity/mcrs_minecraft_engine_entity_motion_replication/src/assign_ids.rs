@@ -6,9 +6,9 @@ use bevy_ecs::system::Commands;
 use bevy_ecs::system::Local;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::ResMut;
-use mcrs_minecraft_engine_entity_motion::MotionHold;
-use mcrs_minecraft_engine_entity_motion::MotionState;
-use mcrs_minecraft_engine_world::entity_ids::CellEntityIds;
+use mcrs_minecraft_engine_dimension::CellEntityIds;
+use mcrs_minecraft_engine_entity_motion_state::MotionHold;
+use mcrs_minecraft_engine_entity_motion_state::MotionState;
 use mcrs_minecraft_entity_tick::EntityState;
 
 use crate::Appearance;

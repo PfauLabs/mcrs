@@ -1,7 +1,7 @@
 use mcrs_minecraft_inventory_player::MAIN;
-use mcrs_minecraft_item_stack::NameLookup;
-use mcrs_minecraft_item_stack::write_saved;
-use mcrs_minecraft_item_stack::write_saved_with_slot;
+use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_stack_saved::write_saved;
+use mcrs_minecraft_item_stack_saved::write_saved_with_slot;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 
@@ -49,7 +49,7 @@ pub fn write<L: NameLookup>(
     for (key, saved) in &file.kept_equipment.child_tags {
         saved_file.equipment.put(key, saved.clone());
     }
-    let Ok(NbtTag::Compound(written)) = mcrs_minecraft_nbt::to_nbt_tag(&saved_file) else {
+    let Ok(NbtTag::Compound(written)) = mcrs_minecraft_nbt_serde::to_nbt_tag(&saved_file) else {
         return Err(FileError::NotACompound);
     };
     if written.get(EQUIPMENT_KEY).is_none() {

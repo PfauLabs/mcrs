@@ -1,17 +1,15 @@
 #![expect(
     clippy::expect_used,
     clippy::indexing_slicing,
-    clippy::panic,
     clippy::unwrap_used,
     reason = "a benchmark has no caller to return an error to"
 )]
 
-mod common;
 use mcrs_minecraft_chunk::palette::BiomePalette;
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
-use mcrs_minecraft_worldgen_generator::ColumnBiomes;
-use mcrs_minecraft_worldgen_generator::ColumnCaches;
+use mcrs_minecraft_worldgen_terrain::ColumnBiomes;
+use mcrs_minecraft_worldgen_terrain::ColumnCaches;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -20,16 +18,18 @@ use mcrs_minecraft_biome::parameter_list::Preset;
 use mcrs_minecraft_biome::source::{BiomeSource, MultiNoiseBiomeSource};
 use mcrs_minecraft_registries::{Diagnostics, Registries, Resolver};
 use mcrs_minecraft_worldgen_density_router::NoiseTerrain;
-use mcrs_minecraft_worldgen_generator::multi_noise_biomes::MultiNoiseBiomeTable;
-use mcrs_minecraft_worldgen_generator::{
-    ColumnBlocks, SurfaceIds, SurfaceStates, apply_material_surface, fill_column_dense_any,
-};
+use mcrs_minecraft_worldgen_seed_map::MultiNoiseBiomeTable;
+use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 use mcrs_minecraft_worldgen_surface::MaterialScratch;
 use mcrs_minecraft_worldgen_surface::compile::MaterialProgram;
-
-use common::support::{
-    biome_id, biomes_of, corpus, corpus_biomes, material_router, test_registries,
+use mcrs_minecraft_worldgen_terrain::{
+    SurfaceIds, SurfaceStates, apply_material_surface, fill_column_dense_any,
 };
+
+use mcrs_minecraft_registry_fixtures::{
+    biome_id, biomes_of, corpus, corpus_biomes, test_registries,
+};
+use mcrs_minecraft_worldgen_corpus_fixtures::support::material_router;
 
 const NETHER: [&str; 5] = [
     "nether_wastes",
@@ -48,6 +48,7 @@ const END: [&str; 5] = [
 
 fn corpus_biome_ids() -> Vec<String> {
     let names: Vec<String> = corpus_biomes()
+        .unwrap()
         .iter()
         .map(|(_, name, _)| name.path().to_owned())
         .collect();
@@ -92,7 +93,7 @@ fn surface_ids(registries: &Registries) -> Ids {
 
 fn fixed_source(registries: &Registries, name: &str) -> BiomeSource {
     BiomeSource::Fixed {
-        biome: biome_id(registries, &format!("minecraft:{name}")),
+        biome: biome_id(registries, &format!("minecraft:{name}")).unwrap(),
     }
 }
 
@@ -108,7 +109,7 @@ fn main() {
 
     let names = corpus_biome_ids();
     let registry = test_registries();
-    let (terrain, material) = material_router("overworld", seed, registry);
+    let (terrain, material) = material_router("overworld", seed, registry).unwrap();
     let ids = surface_ids(registry);
     let y_sections: Vec<i32> = (-4..20).collect();
 
@@ -255,7 +256,7 @@ fn natural(bench: &Bench, side: i32, offset: i32) {
     let overworld =
         ResourceKeyBuf::from_location(ResourceLocationBuf::read("minecraft:overworld").unwrap());
     let multi = MultiNoiseBiomeSource::Preset(Resolver::id(registry, &overworld).unwrap());
-    let table = MultiNoiseBiomeTable::of_preset(Preset::Overworld, biomes_of(registry))
+    let table = MultiNoiseBiomeTable::of_preset(Preset::Overworld, biomes_of(registry).unwrap())
         .expect("the overworld preset resolves");
     let natural_source = BiomeSource::MultiNoise(multi.clone());
     let natural = ColumnBiomes::new(Some(&natural_source), Some(Arc::new(table)), None).unwrap();

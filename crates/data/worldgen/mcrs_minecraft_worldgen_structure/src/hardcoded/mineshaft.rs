@@ -81,17 +81,6 @@ pub fn layout(
     pieces
 }
 
-pub fn decorates_first(a: ColumnPos, b: ColumnPos) -> Ordering {
-    let distance = |column: ColumnPos| {
-        let (x, z) = (i64::from(column.x) * 16 + 8, i64::from(column.z) * 16 + 8);
-        x * x + z * z
-    };
-    distance(a)
-        .cmp(&distance(b))
-        .then(a.x.cmp(&b.x))
-        .then(a.z.cmp(&b.z))
-}
-
 fn spawner_host_of(
     bounds: PieceBox,
     direction: Option<Orientation>,
@@ -104,7 +93,7 @@ fn spawner_host_of(
         let cells = [-1, 0, 1].map(|dz| world_pos(direction, bounds, IVec3::new(1, 0, z + dz)));
         let [first, ..] = cells;
         let column = ColumnPos::new(first.x >> 4, first.z >> 4);
-        if host.is_some_and(|host| decorates_first(column, host) != Ordering::Less) {
+        if host.is_some_and(|host| column.decoration_order(host) != Ordering::Less) {
             continue;
         }
         let safe = cells.iter().all(|cell| {

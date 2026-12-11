@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 use mcrs_minecraft_swing::SwingModifiers;
 use mcrs_minecraft_swing::SwingTracker;
 

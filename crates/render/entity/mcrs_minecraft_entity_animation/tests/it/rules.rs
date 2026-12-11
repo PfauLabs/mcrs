@@ -2,7 +2,8 @@ use glam::Vec3;
 use mcrs_minecraft_entity_animation::{
     ClipLibrary, EntityAnimation, EntityQuery, Pose, PoseBinding, PoseBone, QuerySource, Rig,
 };
-use mcrs_minecraft_entity_model::{BakedGeometry, GeometryFile};
+use mcrs_minecraft_entity_geometry::GeometryFile;
+use mcrs_minecraft_entity_model::BakedGeometry;
 use mcrs_minecraft_pack_file::ClientEntityFile;
 use mcrs_molang::Value;
 use mcrs_molang_vm::ScalarVm;

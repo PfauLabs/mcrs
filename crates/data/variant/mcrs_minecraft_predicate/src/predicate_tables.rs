@@ -1,6 +1,6 @@
 use mcrs_minecraft_item_table::ItemTable;
 
-use crate::smoke_table::SmokeTable;
+use mcrs_minecraft_location_predicate::SmokeTable;
 
 #[derive(Clone, Copy, Debug)]
 #[non_exhaustive]

@@ -2,18 +2,18 @@ use bevy::math::DVec3;
 use bevy::prelude::*;
 use mcrs_minecraft_block::definition::{BlockDefinitions, Blocks};
 use mcrs_minecraft_collision_shape::Aabb;
+use mcrs_minecraft_engine_entity::Transform as PhysicsTransform;
 use mcrs_minecraft_engine_entity_visual::HostEntity;
-use mcrs_minecraft_engine_world::entity::physics::Transform as PhysicsTransform;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_entity_visual::{ClientEntity, Motion, SyncedData, dimensions};
+use mcrs_minecraft_entity_visual::{ClientEntity, Motion, SyncedData};
 use mcrs_minecraft_volume::BlockVolume;
 
 use crate::block_target::{EntityBox, Reach, Target, target};
-use crate::column_store::ColumnStore;
-use crate::local_motion::{self, LocalMotion};
-use crate::player::{Player, look_direction};
-use crate::section::AIR;
+use mcrs_minecraft_client_column::AIR;
+use mcrs_minecraft_client_column_cache::ColumnStore;
+use mcrs_minecraft_client_player::{LocalMotion, eye_height};
+use mcrs_minecraft_client_session::{Player, look_direction};
 
 #[derive(Component, Clone, Copy, Debug, Default, PartialEq)]
 pub struct FrameTarget(pub Option<Target>);
@@ -39,7 +39,7 @@ pub fn pick(
     store: &ColumnStore,
     targets: &Query<Targets, Pickable>,
 ) -> Option<Target> {
-    let eye = transform.translation + DVec3::Y * f64::from(local_motion::eye_height(motion));
+    let eye = transform.translation + DVec3::Y * f64::from(eye_height(motion));
     let rotation = transform.rotation;
     let direction = look_direction(rotation.yaw(), rotation.pitch())
         .as_dvec3()
@@ -48,7 +48,7 @@ pub fn pick(
         if matches!(client.kind, EntityType::Item | EntityType::ExperienceOrb) || data.is_dying() {
             return None;
         }
-        let size = dimensions(client, data)?;
+        let size = client.dimensions(data)?;
         let aabb = Aabb::of_body(motion.current.position, size.width, size.height);
         Some(EntityBox {
             entity,
@@ -98,22 +98,22 @@ mod tests {
 
     use bevy::math::DVec3;
     use mcrs_minecraft_block::definition::build_block_definitions;
+    use mcrs_minecraft_engine_entity::Rotation;
     use mcrs_minecraft_engine_entity_visual::host_living_entity;
-    use mcrs_minecraft_engine_world::entity::physics::Rotation;
     use mcrs_minecraft_entity::attribute_bases;
     use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
     use mcrs_minecraft_entity_visual::{ClientEntity, Motion, Placement, SyncedData};
     use mcrs_minecraft_protocol::uuid::Uuid;
 
     use super::*;
-    use crate::block_breaking::BlockBreakingPlugin;
     use crate::block_target::EntityHit;
+    use crate::client_world_plugin::ClientWorldPlugin;
 
     #[test]
     fn a_host_entity_at_the_eye_is_never_the_target() {
         let (definitions, _) = build_block_definitions::<&str>(&[], Vec::new()).unwrap();
         let mut app = App::new();
-        app.add_plugins(BlockBreakingPlugin)
+        app.add_plugins(ClientWorldPlugin)
             .insert_resource(Blocks(Arc::new(definitions)))
             .init_resource::<ColumnStore>();
         let player = app
@@ -139,7 +139,7 @@ mod tests {
     fn chr_show_001_the_frame_target_follows_the_view_in_each_frame() {
         let (definitions, _) = build_block_definitions::<&str>(&[], Vec::new()).unwrap();
         let mut app = App::new();
-        app.add_plugins(BlockBreakingPlugin)
+        app.add_plugins(ClientWorldPlugin)
             .insert_resource(Blocks(Arc::new(definitions)))
             .init_resource::<ColumnStore>();
         let player = app

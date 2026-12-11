@@ -1,4 +1,5 @@
 use crate::{BlockPos, SectionPos};
+use core::cmp::Ordering;
 use core::fmt::Debug;
 use glam::{DVec3, IVec2};
 
@@ -26,6 +27,18 @@ impl ColumnPos {
         diff_x
             .saturating_mul(diff_x)
             .saturating_add(diff_z.saturating_mul(diff_z))
+    }
+
+    pub fn decoration_order(self, other: Self) -> Ordering {
+        let distance = |column: Self| {
+            let x = i64::from(column.x) * 16 + 8;
+            let z = i64::from(column.z) * 16 + 8;
+            x * x + z * z
+        };
+        distance(self)
+            .cmp(&distance(other))
+            .then(self.x.cmp(&other.x))
+            .then(self.z.cmp(&other.z))
     }
 
     pub fn chebyshev_distance(self, other: Self) -> i32 {

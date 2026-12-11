@@ -1,13 +1,11 @@
-#[cfg(feature = "locate")]
-use crate::locate;
+use crate::forceload::ForcedColumns;
 use crate::{
-    attribute, ban, damage, data, execute, gamemode, kill, list, mob_hit, op, summon, teleport,
-    time, whitelist,
+    attribute, damage, data, execute, fill, forceload, gamemode, kill, mob_hit, summon, teleport,
 };
 use bevy_app::{App, Plugin};
 use core::fmt::Display;
-use mcrs_minecraft_command_engine::{AppCommandsExt, Worlds};
-use mcrs_minecraft_engine_world::world::dimension_builders::DimensionBuilders;
+use mcrs_minecraft_command_effects::AppCommandsExt;
+use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 
 pub struct VanillaCommandsPlugin;
 
@@ -15,10 +13,6 @@ impl Plugin for VanillaCommandsPlugin {
     fn build(&self, app: &mut App) {
         app.add_command_effect(teleport::apply)
             .add_command_effect(gamemode::apply)
-            .add_command_effect(|worlds: &mut Worlds<'_>, edit| worlds.edit_clock(edit))
-            .add_command_effect(whitelist::apply)
-            .add_command_effect(ban::apply)
-            .add_command_effect(op::apply)
             .add_command_effect(summon::apply)
             .add_command_effect(summon::apply_item)
             .add_command_effect(mob_hit::apply)
@@ -29,8 +23,6 @@ impl Plugin for VanillaCommandsPlugin {
         );
         report("gamemode", app.add_command(gamemode::build, gamemode::run));
         report("teleport", app.add_command(teleport::build, teleport::run));
-        #[cfg(feature = "locate")]
-        report("locate", app.add_command(locate::build, locate::run));
         report("summon", app.add_command(summon::build, summon::run));
         report("kill", app.add_command(kill::build, kill::run));
         report("damage", app.add_command(damage::build, damage::run));
@@ -39,17 +31,21 @@ impl Plugin for VanillaCommandsPlugin {
             app.add_command(attribute::build, attribute::run),
         );
         report("data", app.add_command(data::build, data::run));
-        report("time", app.add_command(time::build, time::run));
-        report("ban", app.add_command(ban::build, ban::run));
-        report("op", app.add_command(op::build, op::run));
-        report("list", app.add_command(list::build, list::run));
-        app.world_mut()
-            .get_resource_or_init::<DimensionBuilders>()
-            .add(list::copy_join_limits);
+        report("fill", app.add_command(fill::build, fill::run));
         report(
-            "whitelist",
-            app.add_command(whitelist::build, whitelist::run),
+            "forceload",
+            app.add_command(forceload::build, forceload::run),
         );
+        app.add_dimension_plugin(ForcedColumnsPlugin);
+    }
+}
+
+#[derive(Clone)]
+struct ForcedColumnsPlugin;
+
+impl Plugin for ForcedColumnsPlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<ForcedColumns>();
     }
 }
 

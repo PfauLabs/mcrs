@@ -1,6 +1,7 @@
-use mcrs_minecraft_client_widget::{
-    CycleButton, EditBox, GuiRect, Slider, WidgetId, WidgetKind, WidgetValue,
-};
+use mcrs_minecraft_client_widget::{WidgetKind, WidgetValue};
+use mcrs_minecraft_edit_box::EditBox;
+use mcrs_minecraft_gui_geometry::GuiRect;
+use mcrs_minecraft_widget_kernel::{CycleButton, Slider, WidgetId};
 
 use crate::screen::{button, screen_of, widget};
 

@@ -3,15 +3,14 @@ use bevy_ecs::query::With;
 use bevy_ecs::system::Commands;
 use bevy_ecs::system::Query;
 use mcrs_minecraft_engine_damage::Died;
+use mcrs_minecraft_engine_entity::{Player, Transform};
 use mcrs_minecraft_engine_inventory_menu::MenuCommandsExt;
 use mcrs_minecraft_engine_inventory_menu::Menus;
-use mcrs_minecraft_engine_item::Slots;
-use mcrs_minecraft_engine_player::PlayerBody;
-use mcrs_minecraft_engine_world::entity::physics::Transform;
-use mcrs_minecraft_engine_world::entity::player::Player;
+use mcrs_minecraft_engine_player_state::PlayerBody;
+use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_player_holders::PlayerHolders;
-use mcrs_minecraft_vanilla_item_entity::ItemEntityCommandsExt;
+use mcrs_minecraft_vanilla_item_launch::ItemEntityCommandsExt;
 
 use crate::drop_held_stacks::menu_rest_launch;
 

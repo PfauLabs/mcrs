@@ -13,6 +13,7 @@ workspace = true
 
 [dependencies]
 bytemuck = { version = "1", features = ["derive"] }
+mcrs_minecraft_entity_gpu.workspace = true
 mcrs_minecraft_entity_render.workspace = true
 mcrs_minecraft_font = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_gui_atlas.workspace = true
@@ -21,8 +22,14 @@ mcrs_minecraft_gui_primitives.workspace = true
 mcrs_minecraft_gui_scene.workspace = true
 mcrs_minecraft_gui_screen.workspace = true
 mcrs_minecraft_item_icon = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_model.workspace = true
-mcrs_minecraft_render.workspace = true
+mcrs_minecraft_item_model.workspace = true
+mcrs_minecraft_item_shape.workspace = true
+mcrs_minecraft_resource_set.workspace = true
+mcrs_minecraft_render_format.workspace = true
+mcrs_minecraft_render_frame.workspace = true
+mcrs_minecraft_render_layout.workspace = true
+mcrs_minecraft_render_panorama.workspace = true
+mcrs_minecraft_render_sprites.workspace = true
 wgpu = { version = "30", default-features = false }
 bevy = { version = "0.20.1", default-features = false, features = [
     "std",
@@ -34,6 +41,6 @@ bevy = { version = "0.20.1", default-features = false, features = [
 
 [dev-dependencies]
 mcrs_minecraft_gui_primitives = { workspace = true, features = ["test-support"] }
-mcrs_minecraft_item_component = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_item_stack.workspace = true
+mcrs_minecraft_item_stack = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_item_table.workspace = true
 mcrs_minecraft_resource.workspace = true
