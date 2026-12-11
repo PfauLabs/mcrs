@@ -1374,10 +1374,7 @@ fn a_length_prefixed_frame_checks_each_value_against_the_shape_of_its_type() {
             with_one_component("damage", "01 8001"),
             Some(WireError::BadLength(ComponentType(3))),
         ),
-        (
-            with_one_component("use_effects", "06 02 00 3f800000"),
-            Some(WireError::BadShape(ComponentType(5))),
-        ),
+        (with_one_component("use_effects", "06 02 00 3f800000"), None),
         (
             unhex("01 01 01 00 7a 00"),
             Some(WireError::UnknownComponentType(122)),

@@ -4,6 +4,7 @@ extern crate alloc;
 
 mod lenient_value;
 mod number_seed;
+mod page_bound;
 mod saved;
 mod saved_seed;
 mod scalar;

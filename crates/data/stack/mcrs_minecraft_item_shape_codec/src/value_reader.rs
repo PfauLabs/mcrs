@@ -603,11 +603,7 @@ impl<'t, L: NameLookup> ValueReader<'t, L> {
     fn present(self, input: &mut &[u8]) -> Result<bool, ShapeError> {
         let (byte, rest) = input.split_first().ok_or(ShapeError::UnexpectedEnd)?;
         *input = rest;
-        match byte {
-            0 => Ok(false),
-            1 => Ok(true),
-            _ => Err(self.bad()),
-        }
+        Ok(*byte != 0)
     }
 
     fn position(self, input: &mut &[u8], output: &mut Vec<u8>) -> Result<(), ShapeError> {

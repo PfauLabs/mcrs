@@ -1,6 +1,7 @@
 use alloc::vec::Vec;
 
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
+use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::ItemTemplate;
 use mcrs_minecraft_item_stack::Kind;
@@ -90,7 +91,7 @@ fn read_budgeted_frame<L: NameLookup>(
     if is_air(item) {
         return Ok(None);
     }
-    check_saved_form(stack.patch())?;
+    check_saved_form(stack.patch(), names)?;
     Ok(Some(stack))
 }
 
@@ -133,7 +134,7 @@ fn write_present<L: NameLookup>(
     entries: Entries,
     output: &mut Vec<u8>,
 ) -> Result<(), WireError> {
-    check_saved_form(stack.patch())?;
+    check_nbt_depth(stack.patch()).map_err(|_| WireError::TooDeep)?;
     put_var_int(output, i32::from(stack.count.get()));
     put_var_int(output, i32::from(stack.kind.0));
     write_patch(stack.patch(), names, entries, output)
@@ -270,6 +271,27 @@ fn write_prefixed_value<L: NameLookup>(
     Ok(())
 }
 
-fn check_saved_form(patch: &[PatchEntry]) -> Result<(), WireError> {
-    check_nbt_depth(patch).map_err(|_| WireError::TooDeep)
+fn check_saved_form<L: NameLookup>(patch: &[PatchEntry], names: &L) -> Result<(), WireError> {
+    check_nbt_depth(patch).map_err(|_| WireError::TooDeep)?;
+    let book = ComponentType(DataComponentType::WrittenBookContent.id().number());
+    for entry in patch {
+        let PatchEntry::Value(value) = entry else {
+            continue;
+        };
+        if value.component() == book {
+            check_rereads(value, names)?;
+        }
+    }
+    Ok(())
+}
+
+fn check_rereads<L: NameLookup>(value: &UndecodedWireValue, names: &L) -> Result<(), WireError> {
+    let component = value.component();
+    let saved = shape_codec::Saved::new(SHAPES, component, value.bytes(), names)
+        .ok_or(WireError::BadShape(component))?;
+    let mut again = Vec::new();
+    shape_codec::SavedSeed::new(SHAPES, component, names, &mut again)
+        .ok_or(WireError::BadShape(component))?
+        .write(&saved)
+        .map_err(|_| WireError::BadShape(component))
 }

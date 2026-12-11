@@ -1,5 +1,6 @@
 #![cfg(test)]
 
+mod book_and_numbers;
 mod samples;
 mod saved_read;
 mod wire_read;

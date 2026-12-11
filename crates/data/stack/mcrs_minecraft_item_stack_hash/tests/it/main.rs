@@ -14,6 +14,7 @@ mod shaped;
 mod values;
 mod views;
 mod wire {
+    mod book_page;
     mod depth;
     mod frame;
     mod stack;

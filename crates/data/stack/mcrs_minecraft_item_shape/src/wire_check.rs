@@ -17,6 +17,7 @@ use crate::shape::Roots;
 use crate::shape::Shape;
 use crate::shape::Single;
 use crate::shape::Tag;
+use crate::shape::Wire;
 use crate::shape::Write;
 use crate::shape_error::ShapeError;
 
@@ -124,7 +125,13 @@ impl<'t> WireCheck<'t> {
                     OutOfRange::Error | OutOfRange::Clamp => Ok(()),
                 }
             }
-            Shape::Int { .. } => self.var_int(input).map(drop),
+            Shape::Int { min, max, wire } => {
+                let int = self.var_int(input)?;
+                match wire {
+                    Wire::Checked if !(*min..=*max).contains(&int) => Err(self.bad()),
+                    Wire::Checked | Wire::Unchecked => Ok(()),
+                }
+            }
             Shape::FixedInt(_) | Shape::Float(_) => self.bytes(input, 4),
             Shape::Long | Shape::Double | Shape::Position => self.bytes(input, 8),
             Shape::String { max, .. } => self.string(input, *max),
@@ -420,11 +427,7 @@ impl<'t> WireCheck<'t> {
     fn boolean(self, input: &mut &[u8]) -> Result<bool, ShapeError> {
         let (byte, rest) = input.split_first().ok_or(ShapeError::UnexpectedEnd)?;
         *input = rest;
-        match byte {
-            0 => Ok(false),
-            1 => Ok(true),
-            _ => Err(self.bad()),
-        }
+        Ok(*byte != 0)
     }
 
     fn bytes(self, input: &mut &[u8], count: usize) -> Result<(), ShapeError> {

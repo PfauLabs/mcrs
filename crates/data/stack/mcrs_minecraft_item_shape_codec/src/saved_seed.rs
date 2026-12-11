@@ -47,6 +47,8 @@ use mcrs_minecraft_item_shape::ValueSplit;
 
 use crate::lenient_value::LenientValue;
 use crate::number_seed::NumberSeed;
+use crate::page_bound;
+use crate::scalar::NumberSource;
 use crate::scalar::Scalar;
 use crate::stack_key::BoundKey;
 use crate::stack_key::ID;
@@ -623,6 +625,7 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
             let visitor = NodeVisitor {
                 reader: self,
                 node,
+                numbers: NumberSource::Tag,
                 out: &mut *out,
             };
             if TagDeserializer(tag).deserialize_any(visitor).is_ok() {
@@ -1764,6 +1767,9 @@ impl<'de, L: NameLookup> DeserializeSeed<'de> for NodeSeed<'_, '_, L> {
         match shape {
             Shape::Text => {
                 let text = <Text>::deserialize(deserializer)?;
+                if page_bound::has_pages(reader.root) && !page_bound::within_page_bound(&text) {
+                    return Err(fail(reader.bad()));
+                }
                 TextTape::record(&text, out).map_err(|_| fail(reader.bad()))
             }
             Shape::Nbt(form) => {
@@ -1776,7 +1782,12 @@ impl<'de, L: NameLookup> DeserializeSeed<'de> for NodeSeed<'_, '_, L> {
             }
             Shape::SavedNbt(item) => reader.seed(*item, out).deserialize(deserializer),
             Shape::Bool if deserializer.is_human_readable() => {
-                deserializer.deserialize_bool(NodeVisitor { reader, node, out })
+                deserializer.deserialize_bool(NodeVisitor {
+                    reader,
+                    node,
+                    numbers: NumberSource::Json,
+                    out,
+                })
             }
             Shape::Record {
                 fields,
@@ -1787,7 +1798,15 @@ impl<'de, L: NameLookup> DeserializeSeed<'de> for NodeSeed<'_, '_, L> {
                     .filterable_text(node, fields, *bare, &tag, out)
                     .map_err(fail)
             }
-            _ => deserializer.deserialize_any(NodeVisitor { reader, node, out }),
+            _ => {
+                let numbers = NumberSource::of(deserializer.is_human_readable());
+                deserializer.deserialize_any(NodeVisitor {
+                    reader,
+                    node,
+                    numbers,
+                    out,
+                })
+            }
         }
     }
 }
@@ -1825,6 +1844,7 @@ impl<'de, L: NameLookup> Visitor<'de> for FieldSeed<'_, '_, L> {
 struct NodeVisitor<'t, 'o, L> {
     reader: SavedReader<'t, L>,
     node: NodeId,
+    numbers: NumberSource,
     out: &'o mut Vec<u8>,
 }
 
@@ -1856,7 +1876,8 @@ impl<'de, L: NameLookup> Visitor<'de> for NodeVisitor<'_, '_, L> {
     }
 
     fn visit_f64<E: de::Error>(self, value: f64) -> Result<(), E> {
-        self.scalar(Scalar::Float(value))
+        let scalar = self.numbers.fractional(value);
+        self.scalar(scalar)
     }
 
     fn visit_str<E: de::Error>(self, value: &str) -> Result<(), E> {
