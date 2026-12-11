@@ -1,6 +1,6 @@
 use mcrs_minecraft_core::BlockStateNumber;
-use mcrs_minecraft_item::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataComponentPredicateType;
+use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_particle_key::particle_type_keys::ParticleType;

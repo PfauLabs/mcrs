@@ -10,14 +10,34 @@ use mcrs_minecraft_wire::{Decode, Encode, Error, Result};
 use serde::{Deserialize, Serialize};
 use std::io::Write;
 
-use mcrs_minecraft_item::stack::ItemRef;
-
 validated!(Ingredient<Named>);
 
 #[registry_value]
 #[derive(mcrs_minecraft_registries::FromWire, Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(remote = "Self", transparent)]
 pub struct Ingredient<M: Refs = Resolved>(pub M::Set<Item>);
+
+pub trait ItemRef {
+    fn is_air(&self) -> bool;
+}
+
+impl ItemRef for ResourceKeyBuf<Item> {
+    fn is_air(&self) -> bool {
+        self.location().as_str() == Item::Air.as_static_str()
+    }
+}
+
+impl ItemRef for Id<Item> {
+    fn is_air(&self) -> bool {
+        *self == Item::Air.id()
+    }
+}
+
+impl ItemRef for WireId<Item> {
+    fn is_air(&self) -> bool {
+        self.number() == Item::Air.id().number()
+    }
+}
 
 fn check_items<T: ItemRef>(entries: &[T]) -> Result<(), String> {
     if entries.is_empty() {

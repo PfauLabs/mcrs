@@ -1,6 +1,6 @@
 use anyhow::Context;
-use mcrs_minecraft_item::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
+use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_stack_wire::WireStack;
 use mcrs_minecraft_menu_key::menu_keys::MenuType;

@@ -9959,7 +9959,6 @@ name = "mcrs_minecraft_recipe"
 version = "0.5.8"
 dependencies = [
  "mcrs_minecraft_codec",
- "mcrs_minecraft_item",
  "mcrs_minecraft_item_key",
  "mcrs_minecraft_recipe_key",
  "mcrs_minecraft_registries",

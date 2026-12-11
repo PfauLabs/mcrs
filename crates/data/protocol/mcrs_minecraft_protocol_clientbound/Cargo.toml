@@ -12,6 +12,7 @@ workspace = true
 
 [dependencies]
 mcrs_minecraft_protocol_field.workspace = true
+mcrs_minecraft_item_component_key.workspace = true
 mcrs_minecraft_entity_type_key.workspace = true
 mcrs_minecraft_protocol.workspace = true
 mcrs_minecraft_resource.workspace = true
@@ -48,7 +49,6 @@ mcrs_minecraft_item_stack_saved.workspace = true
 mcrs_minecraft_protocol_serverbound.workspace = true
 mcrs_minecraft_entity.workspace = true
 mcrs_minecraft_entity_data_key.workspace = true
-mcrs_minecraft_item_component_key.workspace = true
 mcrs_minecraft_resource_id.workspace = true
 mcrs_minecraft_pose.workspace = true
 mcrs_minecraft_container_click.workspace = true
