@@ -203,6 +203,9 @@ fn read_entry<L: NameLookup>(
     if kind.is_none() && names.id(NameTable::DataComponentType, name).is_none() {
         return Err(SavedError::UnknownComponentType);
     }
+    if let Some(kind) = kind.filter(|kind| !kind.is_persistent()) {
+        return Err(SavedError::WireValueOnly(ComponentType(kind.id().number())));
+    }
     match key.kind {
         KeyKind::Removal => read_removal(kind, value),
         KeyKind::Value => read_shaped(name, kind, value, names),

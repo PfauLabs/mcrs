@@ -366,8 +366,16 @@ fn the_reader_names_the_rule_that_a_saved_stack_breaks() {
         assert_eq!(read_saved(&saved(input), &Names), Err(expected), "{input}");
     }
 
-    let patches: [(&str, SavedError); 23] = [
+    let patches: [(&str, SavedError); 25] = [
         (r#""Bad Key":1"#, SavedError::BadKey),
+        (
+            r#""minecraft:creative_slot_lock":{}"#,
+            SavedError::WireValueOnly(component(DataComponentType::CreativeSlotLock)),
+        ),
+        (
+            r#""!creative_slot_lock":{}"#,
+            SavedError::WireValueOnly(component(DataComponentType::CreativeSlotLock)),
+        ),
         (r#""!Bad Key":{}"#, SavedError::BadKey),
         (
             r#""minecraft:no_such_type":1"#,

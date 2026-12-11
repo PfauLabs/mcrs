@@ -222,7 +222,12 @@ fn rows() -> Vec<Row> {
         row(
             "minecraft:container",
             r#"[{"slot":0,"item":{"id":"minecraft:stone","components":{"minecraft:creative_slot_lock":{}}}}]"#,
-            Accepted,
+            Refused,
+        ),
+        row(
+            "minecraft:container",
+            r#"[{"slot":0,"item":{"id":"minecraft:stone","components":{"!minecraft:creative_slot_lock":{}}}}]"#,
+            Refused,
         ),
         row(
             "minecraft:container",

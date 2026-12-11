@@ -1348,7 +1348,9 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
     }
 
     fn component_key(self, name: &str) -> Result<(ComponentType, NodeId), ShapeError> {
-        let kind = DataComponentType::get(self.location(name)?).ok_or(self.bad())?;
+        let kind = DataComponentType::get(self.location(name)?)
+            .filter(|kind| kind.is_persistent())
+            .ok_or(self.bad())?;
         let component = ComponentType(kind.id().number());
         let root = self
             .table
@@ -1361,12 +1363,6 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
         match roots {
             Roots::Component => {
                 let (component, root) = self.component_key(name)?;
-                let persistent = DataComponentType::ALL
-                    .get(usize::from(component.0))
-                    .is_some_and(|kind| kind.is_persistent());
-                if !persistent {
-                    return Err(self.bad());
-                }
                 Ok(Keyed::Component(component, root))
             }
             Roots::Predicate => {
