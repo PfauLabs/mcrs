@@ -1,21 +1,21 @@
 use alloc::vec::Vec;
 
-use crate::ItemTemplate;
-use crate::PatchEntry;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
+use mcrs_minecraft_item_stack::ItemTemplate;
+use mcrs_minecraft_item_stack::PatchEntry;
 use mcrs_minecraft_resource::ResourceLocation;
 
 use crate::HashError;
 use crate::HashScratch;
-use crate::HashedComponent;
-use crate::HashedStack;
 use crate::node_serializer::hash_of;
-use crate::wire::present;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_shape::Saved;
 use mcrs_minecraft_item_shape::is_air;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
+use mcrs_minecraft_item_stack::HashedComponent;
+use mcrs_minecraft_item_stack::HashedStack;
+use mcrs_minecraft_item_stack::present;
 
 pub fn hash_stack<L: NameLookup>(
     stack: Option<&ItemTemplate>,

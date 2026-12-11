@@ -8350,6 +8350,7 @@ version = "0.5.8"
 dependencies = [
  "mcrs_minecraft_item_shape",
  "mcrs_minecraft_item_stack",
+ "mcrs_minecraft_item_stack_hash",
 ]
 
 [[package]]
@@ -8449,6 +8450,7 @@ dependencies = [
  "mcrs_minecraft_item_shape",
  "mcrs_minecraft_item_stack",
  "mcrs_minecraft_item_stack_fixtures",
+ "mcrs_minecraft_item_stack_hash",
  "mcrs_minecraft_item_table",
  "mcrs_minecraft_menu_key",
  "mcrs_minecraft_network",
@@ -8546,6 +8548,7 @@ dependencies = [
  "mcrs_minecraft_item",
  "mcrs_minecraft_item_registries",
  "mcrs_minecraft_item_stack",
+ "mcrs_minecraft_item_stack_hash",
  "mcrs_minecraft_item_table",
  "mcrs_minecraft_player_holders",
  "mcrs_minecraft_protocol_clientbound",
@@ -8745,11 +8748,36 @@ name = "mcrs_minecraft_item_stack"
 version = "0.5.8"
 dependencies = [
  "bevy_ecs",
+ "mcrs_minecraft_item_component_key",
+ "mcrs_minecraft_item_shape",
+ "mcrs_minecraft_nbt",
+ "mcrs_minecraft_nbt_serde",
+ "mcrs_minecraft_resource",
+ "mcrs_minecraft_wire",
+ "serde",
+]
+
+[[package]]
+name = "mcrs_minecraft_item_stack_fixtures"
+version = "0.5.8"
+dependencies = [
+ "mcrs_minecraft_fixtures",
+ "mcrs_minecraft_item_shape",
+ "mcrs_minecraft_nbt",
+ "mcrs_minecraft_reports",
+ "mcrs_minecraft_resource",
+]
+
+[[package]]
+name = "mcrs_minecraft_item_stack_hash"
+version = "0.5.8"
+dependencies = [
  "criterion",
  "mcrs_minecraft_enchantment",
  "mcrs_minecraft_fixtures",
  "mcrs_minecraft_item_component_key",
  "mcrs_minecraft_item_shape",
+ "mcrs_minecraft_item_stack",
  "mcrs_minecraft_item_stack_fixtures",
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_nbt_serde",
@@ -8762,17 +8790,6 @@ dependencies = [
  "mcrs_test_alloc",
  "serde",
  "serde_json",
-]
-
-[[package]]
-name = "mcrs_minecraft_item_stack_fixtures"
-version = "0.5.8"
-dependencies = [
- "mcrs_minecraft_fixtures",
- "mcrs_minecraft_item_shape",
- "mcrs_minecraft_nbt",
- "mcrs_minecraft_reports",
- "mcrs_minecraft_resource",
 ]
 
 [[package]]
@@ -9736,6 +9753,7 @@ dependencies = [
  "mcrs_minecraft_item_key",
  "mcrs_minecraft_item_registries",
  "mcrs_minecraft_item_stack",
+ "mcrs_minecraft_item_stack_hash",
  "mcrs_minecraft_menu_key",
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_nbt_serde",
@@ -11102,6 +11120,7 @@ dependencies = [
  "mcrs_minecraft_item_shape",
  "mcrs_minecraft_item_stack",
  "mcrs_minecraft_item_stack_fixtures",
+ "mcrs_minecraft_item_stack_hash",
  "mcrs_minecraft_item_table",
  "mcrs_minecraft_menu_key",
  "mcrs_minecraft_nbt",

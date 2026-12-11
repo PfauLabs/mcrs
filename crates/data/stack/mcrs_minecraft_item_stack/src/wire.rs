@@ -94,7 +94,7 @@ fn read_budgeted_frame<L: NameLookup>(
     Ok(Some(stack))
 }
 
-pub(crate) fn present<'stack, L: NameLookup, E>(
+pub fn present<'stack, L: NameLookup, E>(
     stack: Option<&'stack ItemTemplate>,
     names: &L,
     unnamed: E,

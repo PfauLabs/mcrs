@@ -135,6 +135,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_item_registries`: The item table load from the registries: item definition files, the registry names an item names and the loaded item table
 - `mcrs_minecraft_item_shape`: The shape of each item component type as data, and the check of a wire value by its shape
 - `mcrs_minecraft_item_stack`: The kind, count and patch of an item stack, and the saved, wire and hashed forms of a stack and of each item component
+- `mcrs_minecraft_item_stack_hash`: The hash of an item stack and of each item component, and the match of a hashed stack
 - `mcrs_minecraft_item_table`: The prototype of each item kind and the effective components of an item stack
 
 ### particle
