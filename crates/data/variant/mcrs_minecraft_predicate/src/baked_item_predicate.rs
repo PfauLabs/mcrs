@@ -1,18 +1,28 @@
 use fixedbitset::FixedBitSet;
+use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_key::item_keys::Item;
-use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape::shapes::{
+    ITEM_PREDICATE_COUNT, ITEM_PREDICATE_ITEMS, ITEM_PREDICATE_PREDICATES, ITEM_PREDICATE_ROOT,
+    SHAPES,
+};
+use mcrs_minecraft_item_shape::{NameLookup, SavedSeed, ShapeError, ValueRef, ValueView};
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_item_table::StackWithTable;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
 use mcrs_minecraft_registries::Registries;
+use mcrs_minecraft_value_provider::bounds::MinMaxBounds;
+use serde::de::DeserializeSeed;
 
 use crate::baked_component_predicate::BakedComponentPredicate;
 use crate::component_holder::ComponentHolder;
 use crate::exact_component::ExactComponent;
 use crate::item_subject::ItemSubject;
 use crate::predicate_issue::PredicateIssue;
-use mcrs_minecraft_item::component::common::MinMaxBounds;
-use mcrs_minecraft_item::component::predicate::ItemPredicate;
+use crate::saved_leaf::{id_bits, int_bounds, present};
+
+const UNREADABLE: PredicateIssue = PredicateIssue::UnreadableItemPredicate;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct BakedItemPredicate {
@@ -23,38 +33,41 @@ pub struct BakedItemPredicate {
 }
 
 impl BakedItemPredicate {
-    pub fn bake<L: NameLookup>(
-        predicate: &ItemPredicate,
-        registries: &Registries,
+    pub fn read<L: NameLookup>(
+        saved: &NbtTag,
         names: &L,
+        registries: &Registries,
     ) -> Result<Self, PredicateIssue> {
-        let items = predicate
-            .items
-            .as_ref()
-            .map(|set| {
-                set.members(registries.tags())
-                    .map(|ids| ids.iter().map(|id| id.index()).collect())
-                    .ok_or(PredicateIssue::UnloadedItemTags)
-            })
+        let mut bytes = Vec::new();
+        SavedSeed::at_root(SHAPES, ITEM_PREDICATE_ROOT, names, &mut bytes)
+            .ok_or(UNREADABLE)?
+            .deserialize(TagDeserializer(saved))
+            .map_err(|_| UNREADABLE)?;
+        let value = ValueRef::at_root(&SHAPES, ITEM_PREDICATE_ROOT, &bytes).ok_or(UNREADABLE)?;
+        let ValueView::Record(record) = ValueView::of(value).map_err(unreadable)? else {
+            return Err(UNREADABLE);
+        };
+        let field = |index: u8| record.field(index).map_err(unreadable);
+        let items = present(field(ITEM_PREDICATE_ITEMS)?)
+            .map_err(unreadable)?
+            .map(|set| id_bits::<Item>(set, registries, PredicateIssue::UnloadedItemTags))
             .transpose()?;
-        let components: Box<[ExactComponent]> = predicate
-            .matchers
-            .components
-            .0
-            .iter()
-            .map(|value| ExactComponent::bake(value, registries, names))
-            .collect::<Result<_, _>>()?;
-        let predicates: Box<[BakedComponentPredicate]> = predicate
-            .matchers
-            .predicates
-            .0
-            .iter()
-            .map(|entry| BakedComponentPredicate::bake(entry, registries))
+        let count = int_bounds(field(ITEM_PREDICATE_COUNT)?).map_err(unreadable)?;
+        let ValueView::Entries(entries) =
+            ValueView::of(field(ITEM_PREDICATE_PREDICATES)?).map_err(unreadable)?
+        else {
+            return Err(UNREADABLE);
+        };
+        let predicates: Box<[BakedComponentPredicate]> = entries
+            .map(|entry| {
+                let (key, value) = entry.map_err(unreadable)?;
+                BakedComponentPredicate::read(key, value, registries)
+            })
             .collect::<Result<_, _>>()?;
         Ok(Self {
             items,
-            count: predicate.count,
-            components,
+            count,
+            components: exact_components(saved, names)?,
             predicates,
         })
     }
@@ -92,4 +105,28 @@ impl BakedItemPredicate {
                 .iter()
                 .all(|predicate| predicate.matches(holder))
     }
+}
+
+fn exact_components<L: NameLookup>(
+    saved: &NbtTag,
+    names: &L,
+) -> Result<Box<[ExactComponent]>, PredicateIssue> {
+    let Some(components) = saved
+        .extract_compound()
+        .and_then(|predicate| predicate.get_compound("components"))
+    else {
+        return Ok(Box::default());
+    };
+    components
+        .child_tags
+        .iter()
+        .map(|(name, value)| {
+            let kind = DataComponentType::read(name).ok_or(UNREADABLE)?;
+            ExactComponent::bake_bytes(kind, value, names)
+        })
+        .collect()
+}
+
+fn unreadable(_: ShapeError) -> PredicateIssue {
+    UNREADABLE
 }

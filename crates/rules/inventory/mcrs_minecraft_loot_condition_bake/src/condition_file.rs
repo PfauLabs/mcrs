@@ -6,7 +6,6 @@ use mcrs_minecraft_codec::NonEmpty;
 use mcrs_minecraft_enchantment::level_based_value::{DispatchedLevelBasedValue, LevelBasedValue};
 use mcrs_minecraft_environment_attribute::{AttributeType, AttributeValue, default_value, info};
 use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute;
-use mcrs_minecraft_item::component::predicate::ItemPredicate;
 use mcrs_minecraft_location_predicate::LocationPredicate;
 use mcrs_minecraft_loot_condition::{AttributeCheck, EnvironmentNumber, EnvironmentRead};
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
@@ -69,9 +68,7 @@ pub(crate) enum ConditionShape {
     #[serde(rename = "minecraft:match_block", alias = "match_block")]
     MatchBlock(NbtTag),
     #[serde(rename = "minecraft:match_tool", alias = "match_tool")]
-    MatchTool {
-        predicate: Option<Box<ItemPredicate<Named>>>,
-    },
+    MatchTool { predicate: Option<NbtTag> },
     #[serde(rename = "minecraft:table_bonus", alias = "table_bonus")]
     TableBonus {
         enchantment: ResourceLocationBuf,

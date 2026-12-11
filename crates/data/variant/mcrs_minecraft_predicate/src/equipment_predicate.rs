@@ -1,25 +1,24 @@
 use mcrs_minecraft_item::component::equippable::EquipmentSlot;
-use mcrs_minecraft_item::component::predicate::ItemPredicate;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_registries::{Refs, Registries, Resolved, registry_value};
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_registries::Registries;
 use serde::Deserialize;
 
 use crate::baked_item_predicate::BakedItemPredicate;
 use crate::entity_view::EntityView;
 use crate::predicate_issue::PredicateIssue;
 
-#[registry_value]
 #[derive(Clone, Debug, PartialEq, Deserialize)]
-pub(crate) struct EquipmentPredicate<M: Refs = Resolved> {
-    head: Option<ItemPredicate<M>>,
-    chest: Option<ItemPredicate<M>>,
-    legs: Option<ItemPredicate<M>>,
-    feet: Option<ItemPredicate<M>>,
-    body: Option<ItemPredicate<M>>,
-    saddle: Option<ItemPredicate<M>>,
-    mainhand: Option<ItemPredicate<M>>,
-    offhand: Option<ItemPredicate<M>>,
+pub(crate) struct EquipmentPredicate {
+    head: Option<NbtTag>,
+    chest: Option<NbtTag>,
+    legs: Option<NbtTag>,
+    feet: Option<NbtTag>,
+    body: Option<NbtTag>,
+    saddle: Option<NbtTag>,
+    mainhand: Option<NbtTag>,
+    offhand: Option<NbtTag>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -49,7 +48,7 @@ impl EquipmentPredicate {
         .map(|(slot, item)| {
             Ok(BakedEquipmentTest {
                 slot,
-                item: BakedItemPredicate::bake(item, registries, names)?,
+                item: BakedItemPredicate::read(item, names, registries)?,
             })
         })
         .collect()

@@ -155,7 +155,7 @@ fn an_entity_match_that_reads_no_saved_data_allocates_nothing_after_warm_up() {
     let named = serde_json::from_str(json).unwrap();
     let predicate = EntityPredicate::resolve(named, test_registries())
         .unwrap()
-        .bake(test_registries(), corpus(), &*TABLE)
+        .bake(test_registries(), corpus(), &RegistryLookup)
         .unwrap();
     let speed = ActiveEffect {
         amplifier: 1,

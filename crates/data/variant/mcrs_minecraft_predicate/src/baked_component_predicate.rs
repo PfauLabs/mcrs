@@ -1,72 +1,131 @@
 use mcrs_minecraft_enchantment::Enchantments;
+use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataComponentPredicateType;
+use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_equipment::AttributeModifiers;
-use mcrs_minecraft_item_shape::Holds;
+use mcrs_minecraft_item_shape::{EntryKey, Holds, ShapeError, ValueRef, ValueView};
 use mcrs_minecraft_item_stack::Damage;
 use mcrs_minecraft_item_stack::MaxDamage;
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_value_provider::bounds::MinMaxBounds;
+use mcrs_minecraft_wire::Decode;
 
 use crate::baked_collection::BakedCollection;
 use crate::baked_enchantment_predicate::BakedEnchantmentPredicate;
 use crate::baked_modifier_predicate::BakedModifierPredicate;
 use crate::component_holder::ComponentHolder;
 use crate::predicate_issue::PredicateIssue;
-use mcrs_minecraft_item::component::predicate::ComponentPredicate;
-use mcrs_minecraft_item::component::predicate::ComponentPredicateEntry;
-use mcrs_minecraft_item::component::predicate::DamagePredicate;
-use mcrs_minecraft_item::data_component_type_keys::DataComponentType;
+use crate::saved_leaf::{int_bounds, present};
+
+const UNREADABLE: PredicateIssue = PredicateIssue::UnreadableItemPredicate;
+const DAMAGE_DURABILITY: u8 = 0;
+const DAMAGE_DAMAGE: u8 = 1;
+const ATTRIBUTE_MODIFIERS_MODIFIERS: u8 = 0;
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum BakedComponentPredicate {
     Present(DataComponentType),
-    Damage(DamagePredicate),
+    Damage(DamageTest),
     Enchantments(Box<[BakedEnchantmentPredicate]>),
     AttributeModifiers(Option<BakedCollection<BakedModifierPredicate>>),
     Always,
     Never,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct DamageTest {
+    durability: MinMaxBounds<i32>,
+    damage: MinMaxBounds<i32>,
+}
+
 impl BakedComponentPredicate {
-    pub(crate) fn bake(
-        entry: &ComponentPredicateEntry,
+    pub(crate) fn read(
+        key: EntryKey<'_>,
+        value: ValueRef<'_>,
         registries: &Registries,
     ) -> Result<Self, PredicateIssue> {
-        let predicate = match entry {
-            ComponentPredicateEntry::AnyValue(kind) => return Ok(Self::Present(*kind)),
-            ComponentPredicateEntry::Typed(predicate) => predicate,
+        let unreadable = |_: ShapeError| UNREADABLE;
+        let id = match key {
+            EntryKey::Component(component) => {
+                return DataComponentType::ALL
+                    .get(usize::from(component.0))
+                    .map(|kind| Self::Present(*kind))
+                    .ok_or(UNREADABLE);
+            }
+            EntryKey::Predicate(id) => id,
+            EntryKey::Value(_) => return Err(UNREADABLE),
         };
-        Ok(match predicate {
-            ComponentPredicate::Damage(damage) => Self::Damage(damage.clone()),
-            ComponentPredicate::Enchantments(list) => Self::Enchantments(
-                list.0
-                    .iter()
-                    .map(|element| BakedEnchantmentPredicate::bake(element, registries))
-                    .collect::<Result<_, _>>()?,
-            ),
-            ComponentPredicate::AttributeModifiers(predicate) => Self::AttributeModifiers(
-                predicate
-                    .modifiers
-                    .as_ref()
-                    .map(|modifiers| {
-                        BakedCollection::bake(modifiers, |element| {
-                            BakedModifierPredicate::bake(element, registries)
+        let kind = DataComponentPredicateType::ALL
+            .get(usize::from(id))
+            .ok_or(UNREADABLE)?;
+        Ok(match kind {
+            DataComponentPredicateType::Damage => {
+                let ValueView::Record(record) = ValueView::of(value).map_err(unreadable)? else {
+                    return Err(UNREADABLE);
+                };
+                let bounds =
+                    |index: u8| record.field(index).and_then(int_bounds).map_err(unreadable);
+                Self::Damage(DamageTest {
+                    durability: bounds(DAMAGE_DURABILITY)?,
+                    damage: bounds(DAMAGE_DAMAGE)?,
+                })
+            }
+            DataComponentPredicateType::Enchantments => {
+                let ValueView::Elements(elements) = ValueView::of(value).map_err(unreadable)?
+                else {
+                    return Err(UNREADABLE);
+                };
+                Self::Enchantments(
+                    elements
+                        .map(|element| {
+                            BakedEnchantmentPredicate::read(
+                                element.map_err(unreadable)?,
+                                registries,
+                            )
                         })
-                    })
-                    .transpose()?,
-            ),
-            ComponentPredicate::CustomData(expected) if expected.0.is_empty() => Self::Always,
-            ComponentPredicate::CustomData(_)
-            | ComponentPredicate::StoredEnchantments(_)
-            | ComponentPredicate::PotionContents(_)
-            | ComponentPredicate::Container(_)
-            | ComponentPredicate::BundleContents(_)
-            | ComponentPredicate::FireworkExplosion(_)
-            | ComponentPredicate::Fireworks(_)
-            | ComponentPredicate::WritableBookContent(_)
-            | ComponentPredicate::WrittenBookContent(_)
-            | ComponentPredicate::Trim(_)
-            | ComponentPredicate::JukeboxPlayable(_)
-            | ComponentPredicate::VillagerVariant(_) => Self::Never,
+                        .collect::<Result<_, _>>()?,
+                )
+            }
+            DataComponentPredicateType::AttributeModifiers => {
+                let ValueView::Record(record) = ValueView::of(value).map_err(unreadable)? else {
+                    return Err(UNREADABLE);
+                };
+                let modifiers = record
+                    .field(ATTRIBUTE_MODIFIERS_MODIFIERS)
+                    .and_then(present)
+                    .map_err(unreadable)?;
+                Self::AttributeModifiers(
+                    modifiers
+                        .map(|modifiers| {
+                            BakedCollection::read(modifiers, |element| {
+                                BakedModifierPredicate::read(element, registries)
+                            })
+                        })
+                        .transpose()?,
+                )
+            }
+            DataComponentPredicateType::CustomData => {
+                let ValueView::Nbt(mut bytes) = ValueView::of(value).map_err(unreadable)? else {
+                    return Err(UNREADABLE);
+                };
+                let expected = NbtCompound::decode(&mut bytes).map_err(|_| UNREADABLE)?;
+                if expected.child_tags.is_empty() {
+                    Self::Always
+                } else {
+                    Self::Never
+                }
+            }
+            DataComponentPredicateType::StoredEnchantments
+            | DataComponentPredicateType::PotionContents
+            | DataComponentPredicateType::Container
+            | DataComponentPredicateType::BundleContents
+            | DataComponentPredicateType::FireworkExplosion
+            | DataComponentPredicateType::Fireworks
+            | DataComponentPredicateType::WritableBookContent
+            | DataComponentPredicateType::WrittenBookContent
+            | DataComponentPredicateType::Trim
+            | DataComponentPredicateType::JukeboxPlayable
+            | DataComponentPredicateType::VillagerVariant => Self::Never,
         })
     }
 

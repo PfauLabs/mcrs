@@ -4,13 +4,13 @@ use mcrs_minecraft_item::component::book::{TITLE_CHARS, WRITABLE_PAGE_CHARS};
 use mcrs_minecraft_item::component::common::{BoundedString, Filterable};
 use mcrs_minecraft_item::component::fireworks::FireworkExplosion;
 use mcrs_minecraft_item::component::nbt_wire::CustomData;
-use mcrs_minecraft_item::component::predicate::ItemPredicate;
 use mcrs_minecraft_item::patch::ComponentPatch;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot::slot_source_type_keys::SlotSourceType;
 use mcrs_minecraft_loot_condition_bake::{
     ConditionFile, FloatProviderFile, IntProviderFile, KeyedFile, SetFile,
 };
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use serde::Deserialize;
@@ -241,7 +241,7 @@ pub enum ModifierKind {
     },
     #[serde(rename = "minecraft:filtered", alias = "filtered")]
     Filtered {
-        item_filter: Box<ItemPredicate<Named>>,
+        item_filter: NbtTag,
         on_pass: Option<Box<ModifierFile>>,
         on_fail: Option<Box<ModifierFile>>,
     },

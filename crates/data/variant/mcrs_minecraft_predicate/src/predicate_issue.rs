@@ -11,6 +11,8 @@ pub enum PredicateIssue {
     UnloadedAttributeTags,
     UnnamedEntry,
     UnreadableComponent,
+    UnreadableItemPredicate,
+    UnreadableEntityPredicate,
     UnloadedEntityTypeTags,
     UnloadedEntityTypes,
     UnloadedDamageTypeTags,
@@ -32,6 +34,14 @@ impl fmt::Display for PredicateIssue {
             }
             PredicateIssue::UnreadableComponent => {
                 return f.write_str("the stack codec rejects a component of the predicate");
+            }
+            PredicateIssue::UnreadableItemPredicate => {
+                return f.write_str("the shape of the item predicate rejects its saved form");
+            }
+            PredicateIssue::UnreadableEntityPredicate => {
+                return f.write_str(
+                    "the shape of the effects, components or predicates of the entity predicate rejects its saved form",
+                );
             }
             PredicateIssue::UnloadedEntityTypeTags => "entity type tags",
             PredicateIssue::UnloadedEntityTypes => "entity type registry",

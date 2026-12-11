@@ -6,7 +6,6 @@ use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_enchantment::file::EnchantmentFile;
 use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
 use mcrs_minecraft_item::component::common::EquipmentSlotGroup;
-use mcrs_minecraft_item::component::predicate::ItemPredicate;
 use mcrs_minecraft_item_equipment::SlotGroup;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
@@ -24,7 +23,8 @@ use mcrs_minecraft_loot_table::{
     CountIncrease, Entry, EntryKind, Modifier, ModifierOp, Pool, SetAttribute, SetLevel, Span,
     Table, name_key,
 };
-use mcrs_minecraft_registries::{Named, Registries, Registry};
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_registries::{Registries, Registry};
 use mcrs_minecraft_resource::{Registered, ResourceLocation, ResourceLocationBuf, TagKey};
 use mcrs_minecraft_resource_id::Id;
 
@@ -775,7 +775,7 @@ impl Baker<'_, '_> {
 
     fn filtered(
         &mut self,
-        filter: &ItemPredicate<Named>,
+        filter: &NbtTag,
         on_pass: Option<&ModifierFile>,
         on_fail: Option<&ModifierFile>,
         path: &str,

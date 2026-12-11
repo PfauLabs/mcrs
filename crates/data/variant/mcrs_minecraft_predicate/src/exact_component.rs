@@ -2,14 +2,10 @@ use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_stack_saved::read_saved_bytes;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_nbt_serde::to_nbt_tag;
-use mcrs_minecraft_registries::Registries;
-use mcrs_minecraft_registries::Resolve;
 
 use crate::component_holder::ComponentHolder;
 use crate::predicate_issue::PredicateIssue;
-use mcrs_minecraft_item::ItemComponentValue;
-use mcrs_minecraft_item::data_component_type_keys::DataComponentType;
+use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum ExactComponent {
@@ -21,23 +17,7 @@ pub(crate) enum ExactComponent {
 }
 
 impl ExactComponent {
-    pub(crate) fn bake<L: NameLookup>(
-        value: &ItemComponentValue,
-        registries: &Registries,
-        names: &L,
-    ) -> Result<Self, PredicateIssue> {
-        let kind = value.kind();
-        if !kind.is_persistent() {
-            return Ok(Self::Unmodeled);
-        }
-        let named = value
-            .name(registries)
-            .map_err(|_| PredicateIssue::UnnamedEntry)?;
-        let saved = to_nbt_tag(&named).map_err(|_| PredicateIssue::UnreadableComponent)?;
-        Self::bake_bytes(kind, &saved, names)
-    }
-
-    fn bake_bytes<L: NameLookup>(
+    pub(crate) fn bake_bytes<L: NameLookup>(
         kind: DataComponentType,
         saved: &NbtTag,
         names: &L,

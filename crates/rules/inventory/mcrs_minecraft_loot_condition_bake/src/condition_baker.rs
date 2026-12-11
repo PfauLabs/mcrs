@@ -9,7 +9,6 @@ use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
 use mcrs_minecraft_environment_key::registry_keys::WorldClock;
 use mcrs_minecraft_item::component::EquipmentSlotGroup;
 use mcrs_minecraft_item::component::equippable::EquipmentSlot;
-use mcrs_minecraft_item::component::predicate::ItemPredicate;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_location_predicate::{
     BakedBlockPredicate, BakedLocationPredicate, LocationPredicate, SmokeTable,
@@ -268,17 +267,13 @@ impl<'a, L: NameLookup> ConditionBaker<'a, L> {
         }
     }
 
-    pub fn item_predicate(
-        &mut self,
-        named: &ItemPredicate<Named>,
-    ) -> Reported<Option<BakedItemPredicate>> {
-        let predicate = self.tool_predicate(named);
+    pub fn item_predicate(&mut self, saved: &NbtTag) -> Reported<Option<BakedItemPredicate>> {
+        let predicate = self.tool_predicate(saved);
         self.finish(predicate)
     }
 
-    fn tool_predicate(&mut self, named: &ItemPredicate<Named>) -> Option<BakedItemPredicate> {
-        let predicate = self.resolved::<ItemPredicate>(Some("predicate"), named)?;
-        let baked = BakedItemPredicate::bake(&predicate, self.registries, self.names);
+    fn tool_predicate(&mut self, saved: &NbtTag) -> Option<BakedItemPredicate> {
+        let baked = BakedItemPredicate::read(saved, self.names, self.registries);
         self.baked(baked)
     }
 

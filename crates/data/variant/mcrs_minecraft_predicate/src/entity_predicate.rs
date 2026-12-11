@@ -7,24 +7,32 @@ use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::GameMode;
-use mcrs_minecraft_item::ComponentMap;
 use mcrs_minecraft_item::component::common::NbtPredicate;
-use mcrs_minecraft_item::component::predicate::{ComponentPredicates, MobEffectsPredicate};
 use mcrs_minecraft_item_key::item_keys::Item;
-use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape::shapes::{
+    ENTITY_COMPONENTS_ROOT, ENTITY_PREDICATES_ROOT, MOB_EFFECTS_PREDICATE_ROOT, SHAPES,
+};
+use mcrs_minecraft_item_shape::{
+    EntryKey, EntryRef, Leaf, NameLookup, RootId, SavedSeed, ShapeError, ValueRef, ValueView,
+};
+use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
 use mcrs_minecraft_registries::{Named, Refs, Registries, Resolve, Resolved, registry_value};
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
+use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_value_provider::bounds::MinMaxBounds;
-use serde::de::{Error as _, MapAccess, Visitor};
+use serde::de::{DeserializeSeed, Error as _, MapAccess, Visitor};
 use serde::{Deserialize, Deserializer};
 
-use crate::baked_entity_predicate::{BakedEntityPredicate, DeferredTest, LivingTest};
+use crate::baked_entity_predicate::{BakedEntityPredicate, DeferredTest, EffectTest, LivingTest};
 use crate::distance_predicate::DistancePredicate;
 use crate::entity_flags_predicate::EntityFlagsPredicate;
 use crate::entity_tags_predicate::EntityTagsPredicate;
 use crate::equipment_predicate::EquipmentPredicate;
 use crate::movement_predicate::MovementPredicate;
 use crate::predicate_issue::PredicateIssue;
+use crate::saved_leaf::{int_bounds, present};
 use crate::slots_predicate::SlotsPredicate;
 use mcrs_minecraft_location_predicate::BakedLocationPredicate;
 use mcrs_minecraft_location_predicate::LocationPredicate;
@@ -33,6 +41,11 @@ use mcrs_minecraft_predicate_key::entity_sub_predicate_type_keys::EntitySubPredi
 use mcrs_minecraft_predicate_key::stat_type_keys::StatType;
 
 const MAX_NESTED_ENTITY_PREDICATES: usize = 32;
+const UNREADABLE: PredicateIssue = PredicateIssue::UnreadableEntityPredicate;
+const EFFECT_AMPLIFIER: u8 = 0;
+const EFFECT_DURATION: u8 = 1;
+const EFFECT_AMBIENT: u8 = 2;
+const EFFECT_VISIBLE: u8 = 3;
 
 #[derive(Clone, Debug, Default, PartialEq, Resolve)]
 pub struct EntityPredicate<M: Refs = Resolved> {
@@ -42,18 +55,18 @@ pub struct EntityPredicate<M: Refs = Resolved> {
     movement_affected_by: Option<LocationPredicate<M>>,
     distance: Option<DistancePredicate>,
     movement: Option<MovementPredicate>,
-    effects: Option<MobEffectsPredicate<M>>,
+    effects: Option<NbtTag>,
     nbt: Option<NbtPredicate>,
     flags: Option<EntityFlagsPredicate>,
-    equipment: Option<EquipmentPredicate<M>>,
+    equipment: Option<EquipmentPredicate>,
     periodic_tick: Option<NonZeroU32>,
     vehicle: Option<Box<EntityPredicate<M>>>,
     passenger: Option<Box<EntityPredicate<M>>>,
     targeted_entity: Option<Box<EntityPredicate<M>>>,
     team: Option<String>,
-    slots: Option<SlotsPredicate<M>>,
-    components: Option<ComponentMap<M>>,
-    predicates: Option<ComponentPredicates<M::Nbt>>,
+    slots: Option<SlotsPredicate>,
+    components: Option<NbtTag>,
+    predicates: Option<NbtTag>,
     entity_tags: Option<EntityTagsPredicate>,
     type_specific: Vec<TypeSpecificPredicate<M>>,
 }
@@ -226,15 +239,9 @@ impl EntityPredicate {
                     .ok_or(PredicateIssue::UnloadedEntityTypeTags)
             })
             .transpose()?;
-        let mut deferred = if self
-            .components
-            .as_ref()
-            .is_some_and(|map| !map.0.is_empty())
-            || self
-                .predicates
-                .as_ref()
-                .is_some_and(|map| !map.0.is_empty())
-        {
+        let components = holds_entries(self.components.as_ref(), ENTITY_COMPONENTS_ROOT, names)?;
+        let predicates = holds_entries(self.predicates.as_ref(), ENTITY_PREDICATES_ROOT, names)?;
+        let mut deferred = if components || predicates {
             DeferredTest::Unmatched
         } else {
             DeferredTest::Absent
@@ -274,7 +281,11 @@ impl EntityPredicate {
             movement_affected_by: location(self.movement_affected_by.as_ref())?,
             distance: self.distance,
             movement: self.movement,
-            effects: self.effects.clone(),
+            effects: self
+                .effects
+                .as_ref()
+                .map(|effects| read_effects(effects, names))
+                .transpose()?,
             nbt: self.nbt.as_ref().map(|nbt| nbt.0.clone()),
             flags: self.flags,
             living,
@@ -289,6 +300,83 @@ impl EntityPredicate {
             deferred,
         })
     }
+}
+
+fn saved_bytes<L: NameLookup>(
+    saved: &NbtTag,
+    root: RootId,
+    names: &L,
+) -> Result<Vec<u8>, PredicateIssue> {
+    let mut bytes = Vec::new();
+    SavedSeed::at_root(SHAPES, root, names, &mut bytes)
+        .ok_or(UNREADABLE)?
+        .deserialize(TagDeserializer(saved))
+        .map_err(|_| UNREADABLE)?;
+    Ok(bytes)
+}
+
+fn unreadable(_: ShapeError) -> PredicateIssue {
+    UNREADABLE
+}
+
+fn holds_entries<L: NameLookup>(
+    saved: Option<&NbtTag>,
+    root: RootId,
+    names: &L,
+) -> Result<bool, PredicateIssue> {
+    let Some(saved) = saved else {
+        return Ok(false);
+    };
+    let bytes = saved_bytes(saved, root, names)?;
+    let value = ValueRef::at_root(&SHAPES, root, &bytes).ok_or(UNREADABLE)?;
+    match ValueView::of(value).map_err(unreadable)? {
+        ValueView::Entries(mut entries) => Ok(entries.next().is_some()),
+        _ => Err(UNREADABLE),
+    }
+}
+
+fn read_effects<L: NameLookup>(
+    saved: &NbtTag,
+    names: &L,
+) -> Result<Box<[EffectTest]>, PredicateIssue> {
+    let bytes = saved_bytes(saved, MOB_EFFECTS_PREDICATE_ROOT, names)?;
+    let value = ValueRef::at_root(&SHAPES, MOB_EFFECTS_PREDICATE_ROOT, &bytes).ok_or(UNREADABLE)?;
+    let ValueView::Entries(entries) = ValueView::of(value).map_err(unreadable)? else {
+        return Err(UNREADABLE);
+    };
+    entries
+        .map(|entry| {
+            let (EntryKey::Value(key), value) = entry.map_err(unreadable)? else {
+                return Err(UNREADABLE);
+            };
+            let ValueView::Entry(EntryRef::Id(id)) = ValueView::of(key).map_err(unreadable)? else {
+                return Err(UNREADABLE);
+            };
+            let kind = u16::try_from(id)
+                .ok()
+                .and_then(|id| Id::checked(id, MobEffect::ALL.len()))
+                .ok_or(UNREADABLE)?;
+            let ValueView::Record(record) = ValueView::of(value).map_err(unreadable)? else {
+                return Err(UNREADABLE);
+            };
+            let bounds = |index: u8| record.field(index).and_then(int_bounds).map_err(unreadable);
+            let flag = |index: u8| match record.field(index).and_then(present) {
+                Ok(None) => Ok(None),
+                Ok(Some(value)) => match ValueView::of(value) {
+                    Ok(ValueView::Leaf(Leaf::Bool(flag))) => Ok(Some(flag)),
+                    _ => Err(UNREADABLE),
+                },
+                Err(_) => Err(UNREADABLE),
+            };
+            Ok(EffectTest {
+                kind,
+                amplifier: bounds(EFFECT_AMPLIFIER)?,
+                duration: bounds(EFFECT_DURATION)?,
+                ambient: flag(EFFECT_AMBIENT)?,
+                visible: flag(EFFECT_VISIBLE)?,
+            })
+        })
+        .collect()
 }
 
 fn type_bits(types: &[EntityType], registries: &Registries) -> Result<FixedBitSet, PredicateIssue> {

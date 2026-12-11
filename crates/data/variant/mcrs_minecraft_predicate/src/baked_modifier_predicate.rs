@@ -1,14 +1,22 @@
 use fixedbitset::FixedBitSet;
 use mcrs_minecraft_attribute_key::ModifierOperation;
+use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_item_equipment::AttributeModifier;
 use mcrs_minecraft_item_equipment::SlotGroup;
+use mcrs_minecraft_item_shape::shapes::{
+    ATTRIBUTE_MODIFIER_PREDICATE_AMOUNT, ATTRIBUTE_MODIFIER_PREDICATE_ATTRIBUTE,
+    ATTRIBUTE_MODIFIER_PREDICATE_ID, ATTRIBUTE_MODIFIER_PREDICATE_OPERATION,
+    ATTRIBUTE_MODIFIER_PREDICATE_SLOT,
+};
+use mcrs_minecraft_item_shape::{Leaf, ShapeError, ValueRef, ValueView};
 use mcrs_minecraft_registries::Registries;
-use mcrs_minecraft_resource::ResourceLocationBuf;
+use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
+use mcrs_minecraft_value_provider::bounds::MinMaxBounds;
 
 use crate::predicate_issue::PredicateIssue;
-use mcrs_minecraft_item::component::common::EquipmentSlotGroup;
-use mcrs_minecraft_item::component::common::MinMaxBounds;
-use mcrs_minecraft_item::component::predicate::AttributeModifierPredicate;
+use crate::saved_leaf::{double_bounds, id_bits, present};
+
+const UNREADABLE: PredicateIssue = PredicateIssue::UnreadableItemPredicate;
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct BakedModifierPredicate {
@@ -20,24 +28,48 @@ pub(crate) struct BakedModifierPredicate {
 }
 
 impl BakedModifierPredicate {
-    pub(crate) fn bake(
-        predicate: &AttributeModifierPredicate,
+    pub(crate) fn read(
+        value: ValueRef<'_>,
         registries: &Registries,
     ) -> Result<Self, PredicateIssue> {
+        let unreadable = |_: ShapeError| UNREADABLE;
+        let ValueView::Record(record) = ValueView::of(value).map_err(unreadable)? else {
+            return Err(UNREADABLE);
+        };
+        let optional = |index: u8| record.field(index).and_then(present).map_err(unreadable);
+        let word = |value: ValueRef<'_>| match ValueView::of(value) {
+            Ok(ValueView::Leaf(Leaf::Word(word))) => {
+                usize::try_from(word.id).map_err(|_| UNREADABLE)
+            }
+            _ => Err(UNREADABLE),
+        };
         Ok(Self {
-            attribute: predicate
-                .attribute
-                .as_ref()
+            attribute: optional(ATTRIBUTE_MODIFIER_PREDICATE_ATTRIBUTE)?
                 .map(|set| {
-                    set.members(registries.tags())
-                        .map(|ids| ids.iter().map(|id| id.index()).collect())
-                        .ok_or(PredicateIssue::UnloadedAttributeTags)
+                    id_bits::<Attribute>(set, registries, PredicateIssue::UnloadedAttributeTags)
                 })
                 .transpose()?,
-            id: predicate.id.clone(),
-            amount: predicate.amount,
-            operation: predicate.operation,
-            slot: predicate.slot.map(slot_group),
+            id: optional(ATTRIBUTE_MODIFIER_PREDICATE_ID)?
+                .map(|id| match ValueView::of(id) {
+                    Ok(ValueView::Leaf(Leaf::Name(name))) => ResourceLocation::read(name)
+                        .map(ResourceLocation::to_buf)
+                        .map_err(|_| UNREADABLE),
+                    _ => Err(UNREADABLE),
+                })
+                .transpose()?,
+            amount: record
+                .field(ATTRIBUTE_MODIFIER_PREDICATE_AMOUNT)
+                .and_then(double_bounds)
+                .map_err(unreadable)?,
+            operation: optional(ATTRIBUTE_MODIFIER_PREDICATE_OPERATION)?
+                .map(|operation| {
+                    let id = u8::try_from(word(operation)?).map_err(|_| UNREADABLE)?;
+                    ModifierOperation::try_from(id).map_err(|_| UNREADABLE)
+                })
+                .transpose()?,
+            slot: optional(ATTRIBUTE_MODIFIER_PREDICATE_SLOT)?
+                .map(|slot| SlotGroup::ALL.get(word(slot)?).copied().ok_or(UNREADABLE))
+                .transpose()?,
         })
     }
 
@@ -54,21 +86,5 @@ impl BakedModifierPredicate {
                 .operation
                 .is_none_or(|operation| operation == modifier.operation)
             && self.slot.is_none_or(|slot| slot == modifier.slot)
-    }
-}
-
-fn slot_group(group: EquipmentSlotGroup) -> SlotGroup {
-    match group {
-        EquipmentSlotGroup::Any => SlotGroup::Any,
-        EquipmentSlotGroup::Mainhand => SlotGroup::Mainhand,
-        EquipmentSlotGroup::Offhand => SlotGroup::Offhand,
-        EquipmentSlotGroup::Hand => SlotGroup::Hand,
-        EquipmentSlotGroup::Feet => SlotGroup::Feet,
-        EquipmentSlotGroup::Legs => SlotGroup::Legs,
-        EquipmentSlotGroup::Chest => SlotGroup::Chest,
-        EquipmentSlotGroup::Head => SlotGroup::Head,
-        EquipmentSlotGroup::Armor => SlotGroup::Armor,
-        EquipmentSlotGroup::Body => SlotGroup::Body,
-        EquipmentSlotGroup::Saddle => SlotGroup::Saddle,
     }
 }

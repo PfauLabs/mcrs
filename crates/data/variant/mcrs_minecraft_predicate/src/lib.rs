@@ -18,6 +18,7 @@ mod movement_predicate;
 mod predicate_issue;
 mod predicate_scratch;
 mod predicate_tables;
+mod saved_leaf;
 mod slots_predicate;
 
 pub use baked_entity_predicate::BakedEntityPredicate;

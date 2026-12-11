@@ -1,10 +1,15 @@
 use fixedbitset::FixedBitSet;
 use mcrs_minecraft_enchantment::Enchantments;
+use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
+use mcrs_minecraft_item_shape::shapes::{
+    ENCHANTMENT_PREDICATE_ENCHANTMENTS, ENCHANTMENT_PREDICATE_LEVELS,
+};
+use mcrs_minecraft_item_shape::{ValueRef, ValueView};
 use mcrs_minecraft_registries::Registries;
+use mcrs_minecraft_value_provider::bounds::MinMaxBounds;
 
 use crate::predicate_issue::PredicateIssue;
-use mcrs_minecraft_item::component::common::MinMaxBounds;
-use mcrs_minecraft_item::component::predicate::EnchantmentPredicate;
+use crate::saved_leaf::{id_bits, int_bounds, present};
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct BakedEnchantmentPredicate {
@@ -13,21 +18,27 @@ pub(crate) struct BakedEnchantmentPredicate {
 }
 
 impl BakedEnchantmentPredicate {
-    pub(crate) fn bake(
-        predicate: &EnchantmentPredicate,
+    pub(crate) fn read(
+        value: ValueRef<'_>,
         registries: &Registries,
     ) -> Result<Self, PredicateIssue> {
+        let unreadable = |_| PredicateIssue::UnreadableItemPredicate;
+        let ValueView::Record(record) = ValueView::of(value).map_err(unreadable)? else {
+            return Err(PredicateIssue::UnreadableItemPredicate);
+        };
         Ok(Self {
-            enchantments: predicate
-                .enchantments
-                .as_ref()
+            enchantments: record
+                .field(ENCHANTMENT_PREDICATE_ENCHANTMENTS)
+                .and_then(present)
+                .map_err(unreadable)?
                 .map(|set| {
-                    set.members(registries.tags())
-                        .map(|ids| ids.iter().map(|id| id.index()).collect())
-                        .ok_or(PredicateIssue::UnloadedEnchantmentTags)
+                    id_bits::<Enchantment>(set, registries, PredicateIssue::UnloadedEnchantmentTags)
                 })
                 .transpose()?,
-            levels: predicate.levels,
+            levels: record
+                .field(ENCHANTMENT_PREDICATE_LEVELS)
+                .and_then(int_bounds)
+                .map_err(unreadable)?,
         })
     }
 

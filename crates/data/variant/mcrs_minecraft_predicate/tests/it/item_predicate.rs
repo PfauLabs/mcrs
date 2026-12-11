@@ -3,7 +3,6 @@ use std::sync::LazyLock;
 
 use mcrs_minecraft_enchantment::EnchantmentLevel;
 use mcrs_minecraft_enchantment::Enchantments;
-use mcrs_minecraft_item::component::predicate::ItemPredicate;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_shape::NameLookup;
@@ -19,10 +18,10 @@ use mcrs_minecraft_item_stack::UndecodedWireValue;
 use mcrs_minecraft_item_stack_saved::read_saved;
 use mcrs_minecraft_item_table::DefinitionFile;
 use mcrs_minecraft_item_table::ItemTable;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_predicate::BakedItemPredicate;
 use mcrs_minecraft_predicate::ItemSubject;
 use mcrs_minecraft_registries::Registries;
-use mcrs_minecraft_registries::Resolve;
 use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource_id::Id;
@@ -36,16 +35,7 @@ pub(crate) struct RegistryLookup;
 
 impl NameLookup for RegistryLookup {
     fn id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
-        let registry = match table {
-            NameTable::Item => "minecraft:item",
-            NameTable::Enchantment => "minecraft:enchantment",
-            NameTable::Attribute => "minecraft:attribute",
-            NameTable::Block => "minecraft:block",
-            NameTable::DataComponentType => "minecraft:data_component_type",
-            NameTable::SoundEvent => "minecraft:sound_event",
-            _ => return None,
-        };
-        registries().id_of(ResourceLocation::read(registry).ok()?, name)
+        registries().id_of(table.registry(), name)
     }
 
     fn name(&self, _: NameTable, _: u16) -> Option<ResourceLocation<'_>> {
@@ -140,10 +130,9 @@ pub(crate) fn sword() -> ItemStack {
 }
 
 pub(crate) fn bake(json: &str) -> BakedItemPredicate {
-    let named = serde_json::from_str(json).unwrap_or_else(|error| panic!("{json}: {error}"));
-    let resolved = ItemPredicate::resolve(named, registries())
-        .unwrap_or_else(|error| panic!("{json}: {error}"));
-    BakedItemPredicate::bake(&resolved, registries(), &RegistryLookup)
+    let saved: NbtTag =
+        serde_json::from_str(json).unwrap_or_else(|error| panic!("{json}: {error}"));
+    BakedItemPredicate::read(&saved, &RegistryLookup, registries())
         .unwrap_or_else(|error| panic!("{json}: {error}"))
 }
 
