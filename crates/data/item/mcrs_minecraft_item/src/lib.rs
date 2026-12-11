@@ -16,6 +16,7 @@ pub mod inventory;
 mod item_hover_map;
 pub mod kind;
 mod map_only;
+mod painting_variant_value;
 pub mod patch;
 pub mod stack;
 mod unit_map;
@@ -30,6 +31,7 @@ pub use inventory::{LAST_HOTBAR_SLOT, slots};
 pub use item_hover_map::ItemHoverMap;
 pub use kind::{ItemComponentValue, ItemDataComponent};
 pub use mcrs_minecraft_item_component_key::data_component_type_keys;
+pub use painting_variant_value::PaintingVariantValue;
 pub use patch::{ComponentMap, ComponentPatch};
 pub use stack::{ItemStackValue, ItemStackWithSlot, ProtoStack, Template};
 
