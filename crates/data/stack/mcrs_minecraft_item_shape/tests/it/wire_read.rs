@@ -356,3 +356,34 @@ fn the_wire_read_into_a_buffer_with_capacity_allocates_nothing() {
 
     assert_eq!(allocations() - before, 0);
 }
+
+#[test]
+fn a_network_nbt_reads_a_negative_zero_float_or_double_as_positive_zero() {
+    let cases = [
+        ("0a050001618000000000", "0a050001610000000000"),
+        (
+            "0a06000161800000000000000000",
+            "0a06000161000000000000000000",
+        ),
+        (
+            "0a0900016c05000000023f8000008000000000",
+            "0a0900016c05000000023f8000000000000000",
+        ),
+        (
+            "0a0a00016305000166800000000000",
+            "0a0a00016305000166000000000000",
+        ),
+        (
+            "0a0900016c0a000000010600016480000000000000000000",
+            "0a0900016c0a000000010600016400000000000000000000",
+        ),
+        ("0a030001698000000000", "0a030001698000000000"),
+    ];
+    for (wire, expected) in cases {
+        let value = read("minecraft:custom_data", &unhex(wire).unwrap());
+        let expected_value = read("minecraft:custom_data", &unhex(expected).unwrap());
+        assert_eq!(value, expected_value, "{wire}");
+        let written = value.and_then(|value| write("minecraft:custom_data", &value));
+        assert_eq!(written, Ok(unhex(expected).unwrap()), "{wire}");
+    }
+}

@@ -671,12 +671,19 @@ impl<'t, L: NameLookup> ValueReader<'t, L> {
     }
 
     fn compound(self, input: &mut &[u8], output: &mut Vec<u8>) -> Result<(), ShapeError> {
-        output.extend_from_slice(split_compound(input, self.bad())?);
-        Ok(())
+        let tag = split_compound(input, self.bad())?;
+        self.positive_zero_copy(tag, output)
     }
 
     fn nbt(self, input: &mut &[u8], output: &mut Vec<u8>) -> Result<(), ShapeError> {
-        output.extend_from_slice(split_nbt(input, self.bad())?);
-        Ok(())
+        let tag = split_nbt(input, self.bad())?;
+        self.positive_zero_copy(tag, output)
+    }
+
+    fn positive_zero_copy(self, tag: &[u8], output: &mut Vec<u8>) -> Result<(), ShapeError> {
+        let start = output.len();
+        output.extend_from_slice(tag);
+        let copied = output.get_mut(start..).unwrap_or_default();
+        mcrs_minecraft_nbt::positive_zero_in_place(copied).map_err(|_| self.bad())
     }
 }
