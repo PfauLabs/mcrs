@@ -1,6 +1,7 @@
 use alloc::vec::Vec;
 use core::fmt;
 use core::fmt::Display;
+use core::ops::Range;
 
 use mcrs_minecraft_nbt::NBT_ARRAY_TAG;
 use mcrs_minecraft_nbt::NBT_BYTE_ARRAY_TAG;
@@ -91,11 +92,68 @@ struct Open<'o> {
     count: u32,
 }
 
+fn entry(output: &[u8], at: usize) -> Option<(usize, usize)> {
+    let mut rest = output.get(at..)?;
+    let value = at.checked_add(split(&mut rest)?.len())?;
+    let end = value.checked_add(split(&mut rest)?.len())?;
+    Some((value, end))
+}
+
 impl Open<'_> {
     fn item<T: Serialize + ?Sized>(&mut self, value: &T) -> Result<(), ShapeError> {
         value.serialize(Recorder {
             output: self.output,
         })
+    }
+
+    fn keep_last_keys(&mut self) -> Result<(), ShapeError> {
+        let body = self.start.checked_add(HEAD).ok_or(ShapeError::Malformed)?;
+        let mut cursor = body;
+        while cursor < self.output.len() {
+            let (value, end) = entry(self.output, cursor).ok_or(ShapeError::Malformed)?;
+            let Some(earlier) = self.earlier_value(body, cursor, value)? else {
+                cursor = end;
+                continue;
+            };
+            let length = end.checked_sub(value).ok_or(ShapeError::Malformed)?;
+            let removed = earlier
+                .end
+                .checked_sub(earlier.start)
+                .ok_or(ShapeError::Malformed)?;
+            self.output.drain(cursor..value);
+            let moved = cursor.checked_add(length).ok_or(ShapeError::Malformed)?;
+            self.output
+                .get_mut(earlier.start..moved)
+                .ok_or(ShapeError::Malformed)?
+                .rotate_right(length);
+            let old = earlier
+                .start
+                .checked_add(length)
+                .ok_or(ShapeError::Malformed)?;
+            let old_end = old.checked_add(removed).ok_or(ShapeError::Malformed)?;
+            self.output.drain(old..old_end);
+            cursor = moved.checked_sub(removed).ok_or(ShapeError::Malformed)?;
+            self.count = self.count.checked_sub(1).ok_or(ShapeError::Malformed)?;
+        }
+        Ok(())
+    }
+
+    fn earlier_value(
+        &self,
+        body: usize,
+        key: usize,
+        value: usize,
+    ) -> Result<Option<Range<usize>>, ShapeError> {
+        let name = self.output.get(key..value).ok_or(ShapeError::Malformed)?;
+        let mut cursor = body;
+        while cursor < key {
+            let (start, end) = entry(self.output, cursor).ok_or(ShapeError::Malformed)?;
+            if self.output.get(cursor..start) == Some(name) {
+                return Ok(Some(start..end));
+            }
+            cursor = end;
+        }
+        Ok(None)
     }
 
     fn close(self) -> Result<(), ShapeError> {
@@ -377,7 +435,8 @@ impl SerializeMap for Open<'_> {
         self.item(value)
     }
 
-    fn end(self) -> Result<(), ShapeError> {
+    fn end(mut self) -> Result<(), ShapeError> {
+        self.keep_last_keys()?;
         self.close()
     }
 }
@@ -447,7 +506,13 @@ pub(crate) fn split<'a>(input: &mut &'a [u8]) -> Option<&'a [u8]> {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct TextTape<'a>(pub(crate) &'a [u8]);
+pub struct TextTape<'a>(pub(crate) &'a [u8], pub(crate) TapeForm);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum TapeForm {
+    Binary,
+    Json,
+}
 
 impl Serialize for TextTape<'_> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
@@ -478,7 +543,7 @@ impl Serialize for TextTape<'_> {
             }
             NONE => serializer.serialize_none(),
             UNIT => serializer.serialize_unit(),
-            SOME => serializer.serialize_some(&TextTape(input)),
+            SOME => serializer.serialize_some(&TextTape(input, self.1)),
             ARRAY => {
                 let [index] = chunk(input).ok_or_else(bad)?;
                 let variant = ARRAYS.get(usize::from(index)).ok_or_else(bad)?;
@@ -486,7 +551,7 @@ impl Serialize for TextTape<'_> {
                     NBT_ARRAY_TAG,
                     u32::from(index),
                     variant,
-                    &TextTape(input),
+                    &TextTape(input, self.1),
                 )
             }
             SEQ => {
@@ -495,7 +560,7 @@ impl Serialize for TextTape<'_> {
                 let mut body = take(input, length).ok_or_else(bad)?;
                 let mut seq = serializer.serialize_seq(Some(count))?;
                 for _ in 0..count {
-                    seq.serialize_element(&TextTape(split(&mut body).ok_or_else(bad)?))?;
+                    seq.serialize_element(&TextTape(split(&mut body).ok_or_else(bad)?, self.1))?;
                 }
                 seq.end()
             }
@@ -507,7 +572,7 @@ impl Serialize for TextTape<'_> {
                 for _ in 0..count {
                     let key = split(&mut body).ok_or_else(bad)?;
                     let value = split(&mut body).ok_or_else(bad)?;
-                    map.serialize_entry(&TextTape(key), &TextTape(value))?;
+                    map.serialize_entry(&TextTape(key, self.1), &TextTape(value, self.1))?;
                 }
                 map.end()
             }
@@ -547,11 +612,13 @@ enum Token<'de> {
 struct Items<'de> {
     body: &'de [u8],
     remaining: usize,
+    form: TapeForm,
 }
 
 struct ArrayAccess<'de> {
     variant: &'static str,
     payload: &'de [u8],
+    form: TapeForm,
 }
 
 impl<'de> TextTape<'de> {
@@ -560,7 +627,7 @@ impl<'de> TextTape<'de> {
         while let Some((&SOME, rest)) = bytes.split_first() {
             bytes = rest;
         }
-        Self(bytes)
+        Self(bytes, self.1)
     }
 
     fn token(self) -> Result<Token<'de>, ShapeError> {
@@ -614,7 +681,11 @@ impl<'de> TextTape<'de> {
                 let length = take_u32(input).ok_or(ShapeError::Malformed)?;
                 let remaining = take_u32(input).ok_or(ShapeError::Malformed)?;
                 let body = take(input, length).ok_or(ShapeError::Malformed)?;
-                let items = Items { body, remaining };
+                let items = Items {
+                    body,
+                    remaining,
+                    form: self.1,
+                };
                 if tag == SEQ {
                     Token::Seq(items)
                 } else {
@@ -629,6 +700,7 @@ impl<'de> TextTape<'de> {
                 Token::Array(ArrayAccess {
                     variant,
                     payload: rest,
+                    form: self.1,
                 })
             }
             _ => return Err(ShapeError::Malformed),
@@ -656,18 +728,19 @@ impl<'de> Deserializer<'de> for TextTape<'de> {
             Token::Str(value) => visitor.visit_borrowed_str(value),
             Token::Bytes(value) => visitor.visit_borrowed_bytes(value),
             Token::None => visitor.visit_none(),
-            Token::Some(value) => TextTape(value).deserialize_any(visitor),
+            Token::Some(value) => TextTape(value, self.1).deserialize_any(visitor),
             Token::Unit => visitor.visit_unit(),
             Token::Seq(items) => visitor.visit_seq(items),
             Token::Map(items) => visitor.visit_map(items),
-            Token::Array(array) => TextTape(array.payload).deserialize_any(visitor),
+            Token::Array(array) => TextTape(array.payload, self.1).deserialize_any(visitor),
         }
     }
 
     fn deserialize_option<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, ShapeError> {
         match self.token()? {
             Token::None => visitor.visit_none(),
-            Token::Some(value) => visitor.visit_some(TextTape(value)),
+            Token::Some(value) => visitor.visit_some(TextTape(value, self.1)),
+            Token::Unit if self.1 == TapeForm::Json => visitor.visit_none(),
             _ => visitor.visit_some(self),
         }
     }
@@ -698,12 +771,20 @@ impl<'de> Deserializer<'de> for TextTape<'de> {
         }
     }
 
+    fn deserialize_bool<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, ShapeError> {
+        match self.token()? {
+            Token::Bool(value) => visitor.visit_bool(value),
+            _ if self.1 == TapeForm::Json => Err(ShapeError::Malformed),
+            _ => self.deserialize_any(visitor),
+        }
+    }
+
     fn is_human_readable(&self) -> bool {
-        false
+        self.1 == TapeForm::Json
     }
 
     forward_to_deserialize_any! {
-        bool i8 i16 i32 i64 i128 u8 u16 u32 u64 u128 f32 f64 char str string bytes byte_buf
+        i8 i16 i32 i64 i128 u8 u16 u32 u64 u128 f32 f64 char str string bytes byte_buf
         unit unit_struct seq tuple tuple_struct map struct identifier ignored_any
     }
 }
@@ -720,7 +801,7 @@ impl<'de> de::SeqAccess<'de> for Items<'de> {
         };
         self.remaining = remaining;
         let item = split(&mut self.body).ok_or(ShapeError::Malformed)?;
-        seed.deserialize(TextTape(item)).map(Some)
+        seed.deserialize(TextTape(item, self.form)).map(Some)
     }
 
     fn size_hint(&self) -> Option<usize> {
@@ -743,7 +824,7 @@ impl<'de> de::MapAccess<'de> for Items<'de> {
         seed: V,
     ) -> Result<V::Value, ShapeError> {
         let value = split(&mut self.body).ok_or(ShapeError::Malformed)?;
-        seed.deserialize(TextTape(value))
+        seed.deserialize(TextTape(value, self.form))
     }
 
     fn size_hint(&self) -> Option<usize> {
@@ -760,7 +841,7 @@ impl<'de> de::EnumAccess<'de> for ArrayAccess<'de> {
         seed: V,
     ) -> Result<(V::Value, TextTape<'de>), ShapeError> {
         let variant = seed.deserialize(BorrowedStrDeserializer::new(self.variant))?;
-        Ok((variant, TextTape(self.payload)))
+        Ok((variant, TextTape(self.payload, self.form)))
     }
 }
 
@@ -792,5 +873,102 @@ impl<'de> de::VariantAccess<'de> for TextTape<'de> {
         _visitor: V,
     ) -> Result<V::Value, ShapeError> {
         Err(ShapeError::Malformed)
+    }
+}
+
+pub(crate) struct Capture<'o> {
+    pub(crate) output: &'o mut Vec<u8>,
+}
+
+impl Capture<'_> {
+    fn recorder(&mut self) -> Recorder<'_> {
+        Recorder {
+            output: self.output,
+        }
+    }
+}
+
+impl<'de> DeserializeSeed<'de> for Capture<'_> {
+    type Value = ();
+
+    fn deserialize<D: Deserializer<'de>>(self, deserializer: D) -> Result<(), D::Error> {
+        deserializer.deserialize_any(self)
+    }
+}
+
+impl<'de> Visitor<'de> for Capture<'_> {
+    type Value = ();
+
+    fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("a saved value")
+    }
+
+    fn visit_bool<E: de::Error>(mut self, value: bool) -> Result<(), E> {
+        self.recorder().serialize_bool(value).map_err(E::custom)
+    }
+
+    fn visit_i64<E: de::Error>(mut self, value: i64) -> Result<(), E> {
+        self.recorder().serialize_i64(value).map_err(E::custom)
+    }
+
+    fn visit_u64<E: de::Error>(mut self, value: u64) -> Result<(), E> {
+        self.recorder().serialize_u64(value).map_err(E::custom)
+    }
+
+    fn visit_f64<E: de::Error>(mut self, value: f64) -> Result<(), E> {
+        self.recorder().serialize_f64(value).map_err(E::custom)
+    }
+
+    fn visit_str<E: de::Error>(mut self, value: &str) -> Result<(), E> {
+        self.recorder().serialize_str(value).map_err(E::custom)
+    }
+
+    fn visit_unit<E: de::Error>(mut self) -> Result<(), E> {
+        self.recorder().serialize_unit().map_err(E::custom)
+    }
+
+    fn visit_none<E: de::Error>(mut self) -> Result<(), E> {
+        self.recorder().serialize_none().map_err(E::custom)
+    }
+
+    fn visit_some<D: Deserializer<'de>>(self, deserializer: D) -> Result<(), D::Error> {
+        self.output.push(SOME);
+        deserializer.deserialize_any(self)
+    }
+
+    fn visit_seq<A: de::SeqAccess<'de>>(mut self, mut seq: A) -> Result<(), A::Error> {
+        let mut open = self.recorder().open(SEQ);
+        while seq
+            .next_element_seed(Capture {
+                output: open.output,
+            })?
+            .is_some()
+        {
+            open.count = open
+                .count
+                .checked_add(1)
+                .ok_or_else(|| de::Error::custom(BAD_TAPE))?;
+        }
+        open.close().map_err(de::Error::custom)
+    }
+
+    fn visit_map<A: de::MapAccess<'de>>(mut self, mut map: A) -> Result<(), A::Error> {
+        let mut open = self.recorder().open(MAP);
+        while map
+            .next_key_seed(Capture {
+                output: open.output,
+            })?
+            .is_some()
+        {
+            map.next_value_seed(Capture {
+                output: open.output,
+            })?;
+            open.count = open
+                .count
+                .checked_add(1)
+                .ok_or_else(|| de::Error::custom(BAD_TAPE))?;
+        }
+        open.keep_last_keys().map_err(de::Error::custom)?;
+        open.close().map_err(de::Error::custom)
     }
 }

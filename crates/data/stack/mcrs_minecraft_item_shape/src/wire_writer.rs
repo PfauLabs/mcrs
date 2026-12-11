@@ -20,6 +20,7 @@ use crate::shape::WireRead;
 use crate::shape_error::ShapeError;
 use crate::shape_table::ShapeTable;
 use crate::tape;
+use crate::tape::TapeForm;
 use crate::tape::TextTape;
 use crate::value_ref::ValueSplit;
 use crate::value_ref::read_var_int;
@@ -467,7 +468,7 @@ impl<'t, L: NameLookup> WireWriter<'t, L> {
 
     fn text(self, input: &mut &[u8], output: &mut Vec<u8>) -> Result<(), ShapeError> {
         let value = tape::split(input).ok_or(self.bad())?;
-        mcrs_minecraft_nbt_serde::encode_wire_bytes(&TextTape(value), output)
+        mcrs_minecraft_nbt_serde::encode_wire_bytes(&TextTape(value, TapeForm::Binary), output)
             .map_err(|_| self.bad())
     }
 

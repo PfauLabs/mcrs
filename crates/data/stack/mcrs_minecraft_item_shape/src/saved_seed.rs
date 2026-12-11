@@ -44,6 +44,8 @@ use crate::shape::Tag;
 use crate::shape_error::ShapeError;
 use crate::shape_table::ShapeTable;
 use crate::tape;
+use crate::tape::Capture;
+use crate::tape::TapeForm;
 use crate::tape::TextTape;
 use crate::value_ref::Earlier;
 use crate::value_ref::ValueSplit;
@@ -127,7 +129,7 @@ impl<L: NameLookup> SavedSeed<'_, L> {
         self.seed.reader.entries = EntryMode::Id;
         let mut recorded = Vec::new();
         tape::record(value, &mut recorded)?;
-        self.deserialize(TextTape(&recorded))
+        self.deserialize(TextTape(&recorded, TapeForm::Binary))
             .map_err(|_| ShapeError::Malformed)
     }
 }
@@ -136,6 +138,21 @@ impl<'de, L: NameLookup> DeserializeSeed<'de> for SavedSeed<'_, L> {
     type Value = ();
 
     fn deserialize<D: Deserializer<'de>>(self, deserializer: D) -> Result<(), D::Error> {
+        if !deserializer.is_human_readable() {
+            return self.read(deserializer);
+        }
+        let mut recorded = Vec::new();
+        Capture {
+            output: &mut recorded,
+        }
+        .deserialize(deserializer)?;
+        self.read(TextTape(&recorded, TapeForm::Json))
+            .map_err(de::Error::custom)
+    }
+}
+
+impl<L: NameLookup> SavedSeed<'_, L> {
+    fn read<'de, D: Deserializer<'de>>(self, deserializer: D) -> Result<(), D::Error> {
         let NodeSeed { reader, node, out } = self.seed;
         let start = out.len();
         let read = reader.seed(node, &mut *out).deserialize(deserializer);

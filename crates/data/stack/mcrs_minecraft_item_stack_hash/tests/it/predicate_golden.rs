@@ -157,7 +157,7 @@ fn component_predicate_shape_errors_are_refused() {
             r#"{"predicates":{"minecraft:fireworks":{"explosions":[]}}}"#,
             r#"{"predicates":{"minecraft:enchantments":[[]]}}"#,
             r#"{"predicates":{"minecraft:trim":[]}}"#,
-            r#"{"predicates":{"minecraft:potion_contents":{"effects":{"contains":[{"minecraft:speed":{},"minecraft:speed":{}}]}}}}"#,
+            r#"{"predicates":{"minecraft:potion_contents":{"effects":{"contains":[{"minecraft:speed":{},"speed":{}}]}}}}"#,
         ],
     );
     assert!(accepted.is_empty(), "{accepted:#?}");

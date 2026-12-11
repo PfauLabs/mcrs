@@ -50,8 +50,6 @@ const RECORD_KINDS: [(&str, &str); 25] = [
     ("note_block_sound", "note_block_sound"),
 ];
 
-const REPEATED_KEY: &str = r#"{"sharpness":1,"sharpness":2}"#;
-
 struct Recorded {
     case: String,
     kind: String,
@@ -162,9 +160,6 @@ fn registry_refs() -> (Vec<Recorded>, Vec<Refused>) {
             let (name, value) = field.split_once(' ').unwrap_or((field, ""));
             fields.insert(name.to_owned(), value.to_owned());
             lines.next();
-        }
-        if input == REPEATED_KEY {
-            continue;
         }
         if fields.contains_key("error") {
             refused.push(Refused {
@@ -307,7 +302,7 @@ fn every_recorded_record_matches_vanilla_in_json_nbt_hash_and_wire() {
 #[test]
 fn every_recorded_registry_reference_matches_vanilla_in_json_nbt_hash_and_wire() {
     let (rows, refused) = registry_refs();
-    assert_eq!(rows.len() + refused.len(), 77);
+    assert_eq!(rows.len() + refused.len(), 78);
     let mut failures = check_all(&rows);
     failures.extend(
         refused

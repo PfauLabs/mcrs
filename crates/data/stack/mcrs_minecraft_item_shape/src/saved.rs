@@ -35,6 +35,7 @@ use crate::shape::Tag;
 use crate::shape::Write;
 use crate::shape_error::ShapeError;
 use crate::shape_table::ShapeTable;
+use crate::tape::TapeForm;
 use crate::tape::TextTape;
 use crate::value_ref::ValueSplit;
 use crate::value_ref::read_var_int;
@@ -460,11 +461,11 @@ impl<'a, L: NameLookup> Value<'a, L> {
                 serializer.serialize_str(word.name)
             }
             Shape::Text if serializer.is_human_readable() => {
-                let text = <Text>::deserialize(TextTape(bytes))
+                let text = <Text>::deserialize(TextTape(bytes, TapeForm::Binary))
                     .map_err(|_| S::Error::custom(walk.bad()))?;
                 text.serialize(serializer)
             }
-            Shape::Text => TextTape(bytes).serialize(serializer),
+            Shape::Text => TextTape(bytes, TapeForm::Binary).serialize(serializer),
             Shape::Nbt(NbtForm::Network | NbtForm::Compound) => {
                 NetworkNbt(bytes).serialize(serializer)
             }

@@ -21,6 +21,7 @@ use crate::shape::Word;
 use crate::shape_error::ShapeError;
 use crate::shape_table::ShapeTable;
 use crate::tape;
+use crate::tape::TapeForm;
 use crate::tape::TextTape;
 
 static STACK: Shape = Shape::Stack;
@@ -459,7 +460,10 @@ impl<'a> ValueView<'a> {
                 let id = value.var_int(input)?;
                 Leaf::Word(*words.iter().find(|word| word.id == id).ok_or(value.bad())?)
             }
-            Shape::Text => Leaf::Text(TextTape(tape::split(input).ok_or(value.bad())?)),
+            Shape::Text => Leaf::Text(TextTape(
+                tape::split(input).ok_or(value.bad())?,
+                TapeForm::Binary,
+            )),
             Shape::Position => Leaf::Position {
                 x: value.var_int(input)?,
                 y: value.var_int(input)?,

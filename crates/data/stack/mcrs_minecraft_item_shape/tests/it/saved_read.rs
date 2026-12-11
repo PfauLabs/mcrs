@@ -171,8 +171,30 @@ fn a_nested_patch_with_a_repeated_component_type_is_refused() {
         .expect("use_remainder has a saved seed")
     };
     assert!(nested(r#""minecraft:lore":["a"],"minecraft:max_damage":3"#).is_ok());
-    assert!(nested(r#""minecraft:lore":["a"],"minecraft:lore":["b"]"#).is_err());
-    assert!(nested(r#""!minecraft:lore":{},"!minecraft:lore":{}"#).is_err());
+    assert!(nested(r#""minecraft:lore":["a"],"lore":["b"]"#).is_err());
+    assert!(nested(r#""!minecraft:lore":{},"!lore":{}"#).is_err());
+}
+
+#[test]
+fn a_repeated_json_key_of_a_nested_patch_keeps_its_last_value() {
+    let nested = |components: &str| {
+        from_json(
+            "minecraft:use_remainder",
+            &format!(r#"{{"id":"minecraft:stone","components":{{{components}}}}}"#),
+        )
+        .expect("use_remainder has a saved seed")
+        .expect("the patch reads")
+    };
+    assert_eq!(
+        nested(r#""minecraft:lore":["a"],"minecraft:max_damage":3,"minecraft:lore":["b"]"#),
+        nested(r#""minecraft:lore":["b"],"minecraft:max_damage":3"#),
+        "STK-SHP-082"
+    );
+    assert_eq!(
+        nested(r#""!minecraft:lore":{},"!minecraft:lore":{}"#),
+        nested(r#""!minecraft:lore":{}"#),
+        "STK-SHP-082"
+    );
 }
 
 fn root_read<'de, D: Deserializer<'de>>(root: RootId, saved: D) -> Option<Vec<u8>> {
@@ -250,7 +272,12 @@ fn stk_shp_065_a_root_reads_the_same_value_from_json_and_from_its_nbt_tag() {
 fn page_read<L: NameLookup>(names: &L, page: &str) -> Option<Vec<u8>> {
     let json = format!(r#"{{"title":"t","author":"a","pages":[{page}]}}"#);
     let mut value = Vec::new();
-    let seed = SavedSeed::new(SHAPES, component("minecraft:written_book_content"), names, &mut value)?;
+    let seed = SavedSeed::new(
+        SHAPES,
+        component("minecraft:written_book_content"),
+        names,
+        &mut value,
+    )?;
     seed.deserialize(&mut serde_json::Deserializer::from_str(&json))
         .ok()
         .map(|()| value)

@@ -41,6 +41,7 @@ use crate::common::with_saved;
 use crate::common::with_saved_named;
 use crate::common::with_unbreakable;
 use crate::common::without;
+use crate::plain_golden::json_of;
 use crate::plain_golden::read_json;
 use crate::plain_golden::type_of;
 use mcrs_minecraft_item_stack_fixtures::same;
@@ -905,4 +906,40 @@ fn an_inline_instrument_with_a_negative_zero_use_duration_is_out_of_range() {
             DataComponentType::Instrument
         )))
     );
+}
+
+#[test]
+fn a_repeated_json_key_keeps_its_last_value_at_its_first_position() {
+    let cases = [
+        (
+            "enchantments",
+            r#"{"sharpness":1,"sharpness":2}"#,
+            r#"{"minecraft:sharpness":2}"#,
+        ),
+        (
+            "enchantments",
+            r#"{"sharpness":0,"sharpness":2}"#,
+            r#"{"minecraft:sharpness":2}"#,
+        ),
+        (
+            "attack_animation",
+            r#"{"duration":1,"duration":3}"#,
+            r#"{"duration":3}"#,
+        ),
+        (
+            "attack_animation",
+            r#"{"duration":-1,"type":"stab","duration":3}"#,
+            r#"{"type":"stab","duration":3}"#,
+        ),
+        (
+            "profile",
+            r#"{"name":"Steve","properties":{"x":["1"],"y":["3"],"x":["2"]}}"#,
+            r#"{"name":"Steve","properties":[{"name":"x","value":"2"},{"name":"y","value":"3"}]}"#,
+        ),
+    ];
+    for (kind, input, expected) in cases {
+        let component = type_of(kind);
+        let value = read_json(component, input).unwrap_or_else(|error| panic!("{input}: {error}"));
+        assert_eq!(json_of(component, &value), expected, "{input}");
+    }
 }
