@@ -5,10 +5,12 @@ use mcrs_minecraft_entity_visual::{
     SyncedData,
 };
 use mcrs_minecraft_entity_visual_frame::{EntityLight, RenderInputs, RenderInputsQuery};
-use mcrs_minecraft_item::component::equippable::{EquipmentSlot, Equippable};
-use mcrs_minecraft_item::definition::Items;
+use mcrs_minecraft_item::component::equippable::EquipmentSlot;
+use mcrs_minecraft_item_equipment::Equippable;
+use mcrs_minecraft_item_shape::Holds;
+use mcrs_minecraft_item_stack::{Count, ItemTemplate, Kind};
+use mcrs_minecraft_item_table::{ItemTable, StackWithTable};
 use mcrs_minecraft_render_controller::{RenderQuery, TextureChoice};
-use mcrs_minecraft_resource_id::Id;
 use mcrs_molang::{Value, string_hash};
 use mcrs_molang_vm::ScalarVm;
 
@@ -256,15 +258,15 @@ pub(crate) fn write_ticks(
 fn equipment_asset(
     equipment: Option<&Equipment>,
     slot: EquipmentSlot,
-    items: Option<&Items>,
+    items: Option<&ItemTable>,
 ) -> Option<String> {
     match equipment?.asset(slot) {
         EquippableAsset::None => None,
         EquippableAsset::Patched(asset) => Some(asset.to_string()),
         EquippableAsset::ItemDefault(item) => {
-            let items = items?;
-            let id = Id::checked(item.number(), items.len())?;
-            let equippable = items.get(id)?.prototype.get::<Equippable>()?;
+            let template = ItemTemplate::new(Kind(item.number()), Count::ONE);
+            let stack = StackWithTable::of_template(&template, items?);
+            let equippable: Equippable<'_> = stack.get()?;
             equippable.asset_id.as_ref().map(ToString::to_string)
         }
     }
@@ -276,7 +278,7 @@ fn render_query(
     variant: Option<VariantEntry>,
     data: &SyncedData,
     equipment: Option<&Equipment>,
-    items: Option<&Items>,
+    items: Option<&ItemTable>,
 ) -> Option<Value> {
     let flag = |value: bool| Value::Number(if value { 1.0 } else { 0.0 });
     let text = |value: &str| Value::String(string_hash(value));
@@ -331,7 +333,7 @@ type LayerInputs = (
 #[cfg_attr(mcrs_lint, mcrs::alloc_sites(9))]
 pub(crate) fn write_layers(
     assets: Option<Res<EntityAssets>>,
-    items: Option<Res<Items>>,
+    items: Option<Res<ItemTable>>,
     mut vm: ResMut<EntityVm>,
     mut arena: ResMut<SlotArena>,
     mut last_generation: Local<Option<u32>>,

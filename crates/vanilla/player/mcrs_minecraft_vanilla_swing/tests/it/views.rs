@@ -1,9 +1,18 @@
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
+use mcrs_minecraft_item_shape::Holds;
+use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_item_shape::Typed;
 use mcrs_minecraft_item_shape::ValueRef;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
+use mcrs_minecraft_item_stack::Count;
+use mcrs_minecraft_item_stack::ItemTemplate;
+use mcrs_minecraft_item_stack::Kind;
+use mcrs_minecraft_item_table::StackWithTable;
+use mcrs_minecraft_registry_fixtures::test_item_table;
+use mcrs_minecraft_resource::rl;
 use mcrs_minecraft_swing::SwingAnimation;
 use mcrs_minecraft_swing::SwingKind;
 use mcrs_minecraft_vanilla_swing::AttackAnimation;
@@ -74,5 +83,23 @@ fn a_swing_view_gives_none_for_a_value_of_another_shape() {
     assert_eq!(
         read::<PiercingWeapon>(DataComponentType::MaxStackSize, &stack_size),
         None
+    );
+}
+
+#[test]
+fn the_plainest_item_swings_with_the_default_animations() {
+    let table = test_item_table();
+    let stick = table
+        .id(NameTable::Item, rl!("minecraft:stick"))
+        .expect("the item corpus holds the stick");
+    let template = ItemTemplate::new(Kind(stick), Count::ONE);
+    let stack = StackWithTable::of_template(&template, &table);
+    assert_eq!(
+        Holds::<AttackAnimation>::get(&stack),
+        Some(AttackAnimation(SwingAnimation::default()))
+    );
+    assert_eq!(
+        Holds::<InteractAnimation>::get(&stack),
+        Some(InteractAnimation(SwingAnimation::default()))
     );
 }

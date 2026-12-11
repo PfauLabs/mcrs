@@ -1,23 +1,27 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
-use mcrs_minecraft_codec::Bounded;
-use mcrs_minecraft_item::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item::definition::CORPUS_DIRECTORY;
 use mcrs_minecraft_item::definition::schema::ItemDefinitionFile;
-use mcrs_minecraft_item::for_each_data_component;
-use mcrs_minecraft_item::{
-    AttackAnimation, AttributeModifiers, BreakSound, ComponentPatch, Enchantments,
-    InteractAnimation, Lore, MaxStackSize, Rarity, RepairCost, SwingAnimation, TooltipDisplay,
-    UseEffects,
-};
+use mcrs_minecraft_item_component_key::component_type::ComponentType;
+use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_key::item_keys::Item;
-use mcrs_minecraft_registries::{Ref, Resolver};
-use mcrs_minecraft_resource::{ResourceKeyBuf, rl};
+use mcrs_minecraft_item_registries::registry_names::RegistryNames;
+use mcrs_minecraft_item_shape::shapes::SHAPES;
+use mcrs_minecraft_item_shape::{
+    EntryRef, Leaf, NameLookup, NameTable, ValueView, Values, read_wire, write_wire,
+};
+use mcrs_minecraft_item_stack::{
+    Count, ItemStack, ItemTemplate, Kind, PatchEntry, Prototypes, UndecodedWireValue,
+};
+use mcrs_minecraft_item_table::StackWithTable;
+use mcrs_minecraft_resource::rl;
 use serde::Deserialize;
 use serde::de::IgnoredAny;
 
 use crate::common::items;
-use mcrs_minecraft_registry_fixtures::{test_corpus, test_registries};
+use mcrs_minecraft_registry_fixtures::{test_corpus, test_item_table, test_registries};
+
+const VALUE_LEVEL: u32 = 3;
 
 fn files() -> Vec<(String, Vec<u8>)> {
     let root = concat!(env!("MCRS_WORKSPACE_ROOT"), "/assets/").to_owned() + CORPUS_DIRECTORY;
@@ -30,16 +34,6 @@ fn files() -> Vec<(String, Vec<u8>)> {
     files.sort();
     files
 }
-
-macro_rules! round_tripped_kinds {
-    ($($kind:ident : $ty:ident [$($flag:ident),*]),* $(,)?) => {
-        fn round_tripped_kinds() -> BTreeSet<DataComponentType> {
-            BTreeSet::from([$(DataComponentType::$kind),*])
-        }
-    };
-}
-
-for_each_data_component!(round_tripped_kinds);
 
 #[test]
 fn every_file_deserialises_and_re_serialises_identically() {
@@ -119,21 +113,27 @@ fn ids_are_dense_and_named() {
 }
 
 fn every_prototype_kind_is_round_tripped_by_the_protocol() {
-    let kinds = round_tripped_kinds();
-    for entry in items().iter() {
-        for value in &entry.prototype.0 {
-            assert!(
-                kinds.contains(&value.kind()),
-                "{}: {}",
-                entry.identifier,
-                value.kind().location()
-            );
-            assert!(
-                value.kind().is_persistent(),
-                "{}: {}",
-                entry.identifier,
-                value.kind().location()
-            );
+    let table = test_item_table();
+    let names = RegistryNames::new(test_registries(), &table);
+    for (item, prototype) in table.prototypes().iter().enumerate() {
+        for opaque in prototype.opaque() {
+            let component = ComponentType(opaque.type_id);
+            let kind = DataComponentType::ALL[usize::from(opaque.type_id)];
+            assert!(kind.is_persistent(), "item {item}: {}", kind.location());
+            let mut wire = Vec::new();
+            write_wire(&SHAPES, component, &opaque.value, &names, &mut wire)
+                .unwrap_or_else(|error| panic!("item {item}: {}: {error:?}", kind.location()));
+            let mut read = Vec::new();
+            read_wire(
+                &SHAPES,
+                component,
+                &mut wire.as_slice(),
+                VALUE_LEVEL,
+                &names,
+                &mut read,
+            )
+            .unwrap_or_else(|error| panic!("item {item}: {}: {error:?}", kind.location()));
+            assert_eq!(read, opaque.value, "item {item}: {}", kind.location());
         }
     }
 }
@@ -167,51 +167,62 @@ fn block_placers_and_remainders_resolve() {
 }
 
 fn the_plainest_item_carries_the_common_components() {
-    let items = items();
-    let map = &items
-        .get(items.id_of("minecraft:stick").unwrap())
-        .unwrap()
-        .prototype;
-    assert_eq!(map.get::<MaxStackSize>(), Some(&MaxStackSize(Bounded(64))));
-    assert_eq!(map.get::<Lore>().unwrap().lines.0, Vec::new());
-    assert_eq!(map.get::<Enchantments>(), Some(&Enchantments(vec![])));
-    assert_eq!(map.get::<RepairCost>(), Some(&RepairCost(Bounded(0))));
-    assert_eq!(
-        map.get::<UseEffects>(),
-        Some(&UseEffects {
-            can_sprint: false,
-            interact_vibrations: true,
-            speed_multiplier: 0.2,
-        })
-    );
-    assert_eq!(
-        map.get::<AttributeModifiers>(),
-        Some(&AttributeModifiers(vec![]))
-    );
-    assert_eq!(map.get::<Rarity>(), Some(&Rarity::Common));
-    assert_eq!(
-        map.get::<BreakSound>(),
-        Some(&BreakSound(Ref::Id(
-            test_registries()
-                .id(&ResourceKeyBuf::from_location(
-                    rl!("minecraft:entity.item.break").to_buf()
-                ))
-                .unwrap()
-        )))
-    );
-    assert_eq!(
-        map.get::<TooltipDisplay>(),
-        Some(&TooltipDisplay::new(false, vec![]))
-    );
-    assert_eq!(
-        map.get::<AttackAnimation>(),
-        Some(&AttackAnimation(SwingAnimation::default()))
-    );
-    assert_eq!(
-        map.get::<InteractAnimation>(),
-        Some(&InteractAnimation(SwingAnimation::default()))
-    );
-    assert_eq!(map.diff(map), ComponentPatch::EMPTY);
+    use DataComponentType::*;
+    let table = test_item_table();
+    let stick = Kind(table.id(NameTable::Item, rl!("minecraft:stick")).unwrap());
+    let template = ItemTemplate::new(stick, Count::ONE);
+    let stack = StackWithTable::of_template(&template, &table);
+    let view = |kind: DataComponentType| {
+        ValueView::of(stack.value(ComponentType(kind.id().number())).unwrap()).unwrap()
+    };
+    fn leaf(view: ValueView<'_>) -> Leaf<'_> {
+        match view {
+            ValueView::Leaf(leaf) => leaf,
+            other => panic!("{other:?} is not a leaf"),
+        }
+    }
+    let field = |kind: DataComponentType, index: u8| {
+        let ValueView::Record(record) = view(kind) else {
+            panic!("{} is not a record", kind.location());
+        };
+        ValueView::of(record.field(index).unwrap()).unwrap()
+    };
+    fn empty(view: ValueView<'_>) -> bool {
+        match view {
+            ValueView::Elements(elements) => elements.len() == 0,
+            ValueView::Entries(entries) => entries.len() == 0,
+            _ => false,
+        }
+    }
+    assert_eq!(leaf(view(MaxStackSize)), Leaf::Int(64));
+    assert!(empty(view(Lore)));
+    assert!(empty(view(Enchantments)));
+    assert_eq!(leaf(view(RepairCost)), Leaf::Int(0));
+    assert_eq!(leaf(field(UseEffects, 0)), Leaf::Bool(false));
+    assert_eq!(leaf(field(UseEffects, 1)), Leaf::Bool(true));
+    assert_eq!(leaf(field(UseEffects, 2)), Leaf::Float(0.2));
+    assert!(empty(view(AttributeModifiers)));
+    assert!(matches!(leaf(view(Rarity)), Leaf::Word(word) if word.name == "common"));
+    let break_sound = RegistryNames::new(test_registries(), &table)
+        .id(NameTable::SoundEvent, rl!("minecraft:entity.item.break"))
+        .unwrap();
+    assert!(matches!(
+        view(BreakSound),
+        ValueView::Entry(EntryRef::Id(id)) if id == i32::from(break_sound)
+    ));
+    assert_eq!(leaf(field(TooltipDisplay, 0)), Leaf::Bool(false));
+    assert!(empty(field(TooltipDisplay, 1)));
+
+    let prototype = table.prototype(stick).unwrap();
+    assert!(!prototype.is_empty());
+    let mut restated = ItemTemplate::new(stick, Count::ONE);
+    for opaque in prototype.opaque() {
+        restated.put_entry(PatchEntry::Value(UndecodedWireValue::new(
+            ComponentType(opaque.type_id),
+            opaque.value.clone(),
+        )));
+    }
+    assert!(ItemStack::normalize(restated, &table).patch().is_empty());
 }
 
 fn a_repeated_identifier_fails_to_load() {

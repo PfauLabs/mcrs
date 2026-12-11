@@ -21,10 +21,13 @@ mcrs_minecraft_entity_type_key.workspace = true
 mcrs_minecraft_entity_visual = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_entity_visual_frame = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_item = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_item_equipment.workspace = true
+mcrs_minecraft_item_shape.workspace = true
+mcrs_minecraft_item_stack.workspace = true
+mcrs_minecraft_item_table = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_registries.workspace = true
 mcrs_minecraft_render_controller.workspace = true
 mcrs_minecraft_resource.workspace = true
-mcrs_minecraft_resource_id.workspace = true
 mcrs_minecraft_resource_pack.workspace = true
 mcrs_minecraft_resource_set.workspace = true
 mcrs_molang.workspace = true
