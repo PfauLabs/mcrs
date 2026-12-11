@@ -6,6 +6,7 @@ use core::ops::Range;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataComponentPredicateType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
 use mcrs_minecraft_resource::ResourceLocation;
@@ -252,8 +253,7 @@ enum Key {
         read: Read,
     },
     Tag,
-    Known,
-    Unknown,
+    Ignored,
     Buffer(String),
 }
 
@@ -280,7 +280,6 @@ const ENTRY_LENGTH: usize = 4;
 
 struct Fields {
     scratch: usize,
-    unknown: bool,
     tag: Option<usize>,
 }
 
@@ -917,7 +916,19 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
             Shape::Map { key, value } => {
                 let start = out.len();
                 let mut count: usize = 0;
-                while map.next_key_seed(self.seed(*key, out))?.is_some() {
+                let entry_keys = matches!(self.shape(*key), Ok(Shape::Entry(_)));
+                loop {
+                    let entry = out.len();
+                    if map.next_key_seed(self.seed(*key, out))?.is_none() {
+                        break;
+                    }
+                    if entry_keys
+                        && self
+                            .repeats_key(*key, *value, start..entry, out)
+                            .map_err(fail)?
+                    {
+                        return Err(fail(self.bad()));
+                    }
                     map.next_value_seed(self.seed(*value, out))?;
                     count = count.saturating_add(1);
                 }
@@ -944,8 +955,72 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
             }
             Shape::Stack => self.stack(map, out),
             Shape::Bounds(number) => self.bounds_map(*number, map, out),
+            Shape::Multimap { item, key, max } => self.multimap(*item, *key, *max, map, out),
             _ => Err(fail(self.bad())),
         }
+    }
+
+    fn repeats_key(
+        self,
+        key: NodeId,
+        value: NodeId,
+        earlier: Range<usize>,
+        out: &[u8],
+    ) -> Result<bool, ShapeError> {
+        let new = out.get(earlier.end..).ok_or(self.bad())?;
+        let mut rest = out.get(earlier).ok_or(self.bad())?;
+        let splitter = self.splitter();
+        while !rest.is_empty() {
+            if splitter.split(key, &mut rest)? == new {
+                return Ok(true);
+            }
+            splitter.split(value, &mut rest)?;
+        }
+        Ok(false)
+    }
+
+    fn multimap<'de, A: MapAccess<'de>>(
+        self,
+        item: NodeId,
+        key: u8,
+        max: u32,
+        mut map: A,
+        out: &mut Vec<u8>,
+    ) -> Result<(), A::Error> {
+        let Shape::Record {
+            fields,
+            bare: Some(bare),
+        } = self.shape(item).map_err(fail)?
+        else {
+            return Err(fail(self.bad()));
+        };
+        let field_name = |index: u8| {
+            fields
+                .get(usize::from(index))
+                .map(|field| field.name)
+                .ok_or_else(|| fail(self.bad()))
+        };
+        let (key_name, value_name) = (field_name(key)?, field_name(*bare)?);
+        let start = out.len();
+        let mut keys: usize = 0;
+        let mut count: usize = 0;
+        while let Some(name) = map.next_key::<String>()? {
+            keys = keys.saturating_add(1);
+            for value in map.next_value::<Vec<String>>()? {
+                let mut element = NbtCompound::new();
+                element.put(key_name, NbtTag::String(name.clone()));
+                element.put(value_name, NbtTag::String(value));
+                self.seed(item, out)
+                    .deserialize(TagDeserializer(&NbtTag::Compound(element)))
+                    .map_err(de::Error::custom)?;
+                count = count.saturating_add(1);
+            }
+        }
+        self.check_count(keys, 0, max)
+            .and_then(|()| self.check_count(count, 0, max))
+            .and_then(|()| self.splitter().group_all(item, key, start, out))
+            .and_then(|()| self.prefix(start, count, out))
+            .map_err(fail)
     }
 
     fn case(self, cases: Cases<'t>, slot: usize) -> Option<Case<'t>> {
@@ -1002,7 +1077,7 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
         }
         match found {
             Some((slot, index, field)) => self.field_key(slot, index, field),
-            None => Key::Unknown,
+            None => Key::Ignored,
         }
     }
 
@@ -1018,7 +1093,7 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
                 node,
                 read: field.read,
             },
-            None => Key::Known,
+            None => Key::Ignored,
         }
     }
 
@@ -1044,7 +1119,6 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
     ) -> Result<Fields, A::Error> {
         let mut read = Fields {
             scratch: out.len(),
-            unknown: false,
             tag: None,
         };
         loop {
@@ -1073,21 +1147,25 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
                     out.extend_from_slice(&[0; ENTRY_LENGTH]);
                     match read {
                         Read::Strict => {
-                            map.next_value_seed(self.seed(node, out))?;
-                            self.seal(header, out).map_err(fail)?;
-                        }
-                        Read::Lenient => {
-                            let value = map.next_value::<NbtTag>()?;
-                            if self
-                                .seed(node, out)
-                                .deserialize(TagDeserializer(&value))
-                                .is_err()
-                            {
-                                out.truncate(before);
-                            } else {
+                            if map.next_value_seed(FieldSeed(self.seed(node, out)))? {
                                 self.seal(header, out).map_err(fail)?;
+                            } else {
+                                out.truncate(before);
                             }
                         }
+                        Read::Lenient => match map.next_value::<LenientValue>()? {
+                            LenientValue::Tag(value)
+                                if self
+                                    .seed(node, out)
+                                    .deserialize(TagDeserializer(&value))
+                                    .is_ok() =>
+                            {
+                                self.seal(header, out).map_err(fail)?;
+                            }
+                            LenientValue::Absent
+                            | LenientValue::NotANumber
+                            | LenientValue::Tag(_) => out.truncate(before),
+                        },
                     }
                 }
                 Key::Tag => {
@@ -1095,11 +1173,7 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
                         map.next_value_seed(StrSeed(|name: &str| self.tag_index(tag, name)))?;
                     read.tag = Some(index);
                 }
-                Key::Known => {
-                    map.next_value::<IgnoredAny>()?;
-                }
-                Key::Unknown => {
-                    read.unknown = true;
+                Key::Ignored => {
                     map.next_value::<IgnoredAny>()?;
                 }
                 Key::Buffer(name) => {
@@ -1158,8 +1232,7 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
                         (Err(error), Read::Strict) => return Err(E::custom(error)),
                     }
                 }
-                Key::Unknown => read.unknown = true,
-                Key::Tag | Key::Known | Key::Buffer(_) => {}
+                Key::Tag | Key::Ignored | Key::Buffer(_) => {}
             }
         }
         Ok(())
@@ -1296,7 +1369,7 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
         let read = self.fields(cases, Some(tag), &mut map, out)?;
         let scratch = read.scratch..out.len();
         let chosen = match tag {
-            Tag::Bool => self.bool_case(cases, &read, scratch.clone(), out),
+            Tag::Bool => self.bool_case(cases, scratch.clone(), out),
             Tag::Word { .. } | Tag::Entry { .. } => {
                 self.tagged_case(cases, read.tag, scratch.clone(), out)
             }
@@ -1307,13 +1380,9 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
     fn bool_case(
         self,
         cases: Cases<'t>,
-        read: &Fields,
         scratch: Range<usize>,
         out: &mut Vec<u8>,
     ) -> Result<(), ShapeError> {
-        if read.unknown {
-            return Err(self.bad());
-        }
         for slot in 0..slots(cases) {
             let Some(case) = self.case(cases, slot) else {
                 continue;
@@ -1435,6 +1504,12 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
     }
 
     fn typed_nbt(self, table: NameTable, tag: NbtTag, out: &mut Vec<u8>) -> Result<(), ShapeError> {
+        let tag = match tag {
+            NbtTag::String(text) => {
+                mcrs_minecraft_snbt::parse_tag(&text).map_err(|_| self.bad())?
+            }
+            tag => tag,
+        };
         let NbtTag::Compound(mut compound) = tag else {
             return Err(self.bad());
         };
@@ -1704,7 +1779,7 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
     }
 }
 
-fn in_range(range: FloatRange, value: f32) -> bool {
+pub(crate) fn in_range(range: FloatRange, value: f32) -> bool {
     match range {
         FloatRange::Any => true,
         FloatRange::Closed { min, max } => {
@@ -1798,6 +1873,9 @@ impl<'de, L: NameLookup> DeserializeSeed<'de> for NodeSeed<'_, '_, L> {
                 reader.typed_nbt(*table, tag, out).map_err(fail)
             }
             Shape::SavedNbt(item) => reader.seed(*item, out).deserialize(deserializer),
+            Shape::Bool if deserializer.is_human_readable() => {
+                deserializer.deserialize_bool(NodeVisitor { reader, node, out })
+            }
             Shape::Record {
                 fields,
                 bare: Some(bare),
@@ -1809,6 +1887,36 @@ impl<'de, L: NameLookup> DeserializeSeed<'de> for NodeSeed<'_, '_, L> {
             }
             _ => deserializer.deserialize_any(NodeVisitor { reader, node, out }),
         }
+    }
+}
+
+struct FieldSeed<'t, 'o, L>(NodeSeed<'t, 'o, L>);
+
+impl<'de, L: NameLookup> DeserializeSeed<'de> for FieldSeed<'_, '_, L> {
+    type Value = bool;
+
+    fn deserialize<D: Deserializer<'de>>(self, deserializer: D) -> Result<bool, D::Error> {
+        deserializer.deserialize_option(self)
+    }
+}
+
+impl<'de, L: NameLookup> Visitor<'de> for FieldSeed<'_, '_, L> {
+    type Value = bool;
+
+    fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
+        formatter.write_str("a saved value of the shape or null")
+    }
+
+    fn visit_none<E: de::Error>(self) -> Result<bool, E> {
+        Ok(false)
+    }
+
+    fn visit_unit<E: de::Error>(self) -> Result<bool, E> {
+        Ok(false)
+    }
+
+    fn visit_some<D: Deserializer<'de>>(self, deserializer: D) -> Result<bool, D::Error> {
+        self.0.deserialize(deserializer).map(|()| true)
     }
 }
 
@@ -1962,5 +2070,96 @@ impl Visitor<'_> for NumberSeed {
 
     fn visit_f64<E: de::Error>(self, value: f64) -> Result<Self::Value, E> {
         Ok(Scalar::Float(value))
+    }
+}
+
+enum LenientValue {
+    Absent,
+    NotANumber,
+    Tag(NbtTag),
+}
+
+impl<'de> Deserialize<'de> for LenientValue {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        deserializer.deserialize_any(LenientVisitor)
+    }
+}
+
+struct LenientVisitor;
+
+impl<'de> Visitor<'de> for LenientVisitor {
+    type Value = LenientValue;
+
+    fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("a saved value")
+    }
+
+    fn visit_none<E: de::Error>(self) -> Result<Self::Value, E> {
+        Ok(LenientValue::Absent)
+    }
+
+    fn visit_unit<E: de::Error>(self) -> Result<Self::Value, E> {
+        Ok(LenientValue::Absent)
+    }
+
+    fn visit_some<D: Deserializer<'de>>(self, deserializer: D) -> Result<Self::Value, D::Error> {
+        deserializer.deserialize_any(self)
+    }
+
+    fn visit_bool<E: de::Error>(self, _: bool) -> Result<Self::Value, E> {
+        Ok(LenientValue::NotANumber)
+    }
+
+    fn visit_i8<E: de::Error>(self, value: i8) -> Result<Self::Value, E> {
+        Ok(LenientValue::Tag(NbtTag::Byte(value)))
+    }
+
+    fn visit_i16<E: de::Error>(self, value: i16) -> Result<Self::Value, E> {
+        Ok(LenientValue::Tag(NbtTag::Short(value)))
+    }
+
+    fn visit_i32<E: de::Error>(self, value: i32) -> Result<Self::Value, E> {
+        Ok(LenientValue::Tag(NbtTag::Int(value)))
+    }
+
+    fn visit_i64<E: de::Error>(self, value: i64) -> Result<Self::Value, E> {
+        Ok(LenientValue::Tag(
+            i32::try_from(value).map_or(NbtTag::Long(value), NbtTag::Int),
+        ))
+    }
+
+    fn visit_u64<E: de::Error>(self, value: u64) -> Result<Self::Value, E> {
+        Ok(
+            i64::try_from(value).map_or(LenientValue::NotANumber, |value| {
+                LenientValue::Tag(i32::try_from(value).map_or(NbtTag::Long(value), NbtTag::Int))
+            }),
+        )
+    }
+
+    fn visit_f32<E: de::Error>(self, value: f32) -> Result<Self::Value, E> {
+        Ok(LenientValue::Tag(NbtTag::Float(value)))
+    }
+
+    fn visit_f64<E: de::Error>(self, value: f64) -> Result<Self::Value, E> {
+        Ok(LenientValue::Tag(NbtTag::Double(value)))
+    }
+
+    fn visit_str<E: de::Error>(self, value: &str) -> Result<Self::Value, E> {
+        Ok(LenientValue::Tag(NbtTag::String(value.into())))
+    }
+
+    fn visit_seq<A: SeqAccess<'de>>(self, seq: A) -> Result<Self::Value, A::Error> {
+        <NbtTag as Deserialize>::deserialize(de::value::SeqAccessDeserializer::new(seq))
+            .map(LenientValue::Tag)
+    }
+
+    fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Self::Value, A::Error> {
+        <NbtTag as Deserialize>::deserialize(de::value::MapAccessDeserializer::new(map))
+            .map(LenientValue::Tag)
+    }
+
+    fn visit_enum<A: de::EnumAccess<'de>>(self, data: A) -> Result<Self::Value, A::Error> {
+        <NbtTag as Deserialize>::deserialize(de::value::EnumAccessDeserializer::new(data))
+            .map(LenientValue::Tag)
     }
 }

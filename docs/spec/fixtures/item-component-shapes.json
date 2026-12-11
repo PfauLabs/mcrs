@@ -872,7 +872,7 @@
         "item": {
           "record": [
             {"name": "id", "shape": {"entry": "mob_effect"}},
-            {"name": "duration", "shape": {"int": {}}, "default": 160}
+            {"name": "duration", "shape": {"int": {}}, "default": 160, "read": "lenient"}
           ]
         }
       }

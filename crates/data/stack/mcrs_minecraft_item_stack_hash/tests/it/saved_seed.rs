@@ -35,14 +35,23 @@ impl Read {
 struct Row {
     kind: String,
     saved: String,
-    expected: Read,
+    json: Read,
+    nbt: Read,
 }
 
 fn row(kind: &str, saved: &str, expected: Read) -> Row {
     Row {
         kind: kind.to_owned(),
         saved: saved.to_owned(),
-        expected,
+        json: expected,
+        nbt: expected,
+    }
+}
+
+fn number_for_boolean(kind: &str, saved: &str) -> Row {
+    Row {
+        json: Read::Refused,
+        ..row(kind, saved, Read::Accepted)
     }
 }
 
@@ -136,7 +145,7 @@ fn shaped_rows() -> Vec<Row> {
             r#"{"floats":["a"]}"#,
             Refused,
         ),
-        row("minecraft:custom_model_data", r#"{"flags":[2]}"#, Accepted),
+        number_for_boolean("minecraft:custom_model_data", r#"{"flags":[2]}"#),
         row(
             "minecraft:firework_explosion",
             r#"{"shape":"star","colors":[1,2],"fade_colors":[3],"has_trail":true,"has_twinkle":false}"#,
@@ -208,7 +217,7 @@ fn rows() -> Vec<Row> {
             &format!(r#"{{"title":"{}","author":"A"}}"#, "a".repeat(32)),
             Accepted,
         ),
-        row("minecraft:enchantment_glint_override", "1", Accepted),
+        number_for_boolean("minecraft:enchantment_glint_override", "1"),
         row(
             "minecraft:container",
             &format!("[{},{}]", stone(0), stone(0)),
@@ -246,11 +255,11 @@ fn rows() -> Vec<Row> {
         ),
     ];
     rows.extend(shaped_rows());
-    rows.extend(refused_fixture().into_iter().map(|refused| Row {
-        kind: refused.kind,
-        saved: refused.input,
-        expected: Refused,
-    }));
+    rows.extend(
+        refused_fixture()
+            .into_iter()
+            .map(|refused| row(&refused.kind, &refused.input, Refused)),
+    );
     rows
 }
 
@@ -259,17 +268,18 @@ fn the_saved_seed_accepts_and_refuses_each_row_in_json_and_nbt() {
     let mut failures = Vec::new();
     for row in rows() {
         let tag: NbtTag = serde_json::from_str(&row.saved).expect("the row holds JSON");
-        let expected = row.expected;
         let json = seed(
             &row.kind,
             &mut serde_json::Deserializer::from_str(&row.saved),
         );
         let nbt = seed(&row.kind, TagDeserializer(tag));
-        if [json, nbt] != [expected; 2] {
+        if [json, nbt] != [row.json, row.nbt] {
             failures.push(format!(
-                "{} {}: expected {expected:?}, json {json:?}, nbt {nbt:?}",
+                "{} {}: expected json {:?} and nbt {:?}, json {json:?}, nbt {nbt:?}",
                 row.kind,
-                row.saved.get(..120).unwrap_or(&row.saved)
+                row.saved.get(..120).unwrap_or(&row.saved),
+                row.json,
+                row.nbt
             ));
         }
     }

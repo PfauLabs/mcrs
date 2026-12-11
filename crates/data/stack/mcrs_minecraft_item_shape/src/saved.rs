@@ -17,9 +17,11 @@ use serde::ser::SerializeSeq;
 
 use crate::name_lookup::NameLookup;
 use crate::name_table::NameTable;
+use crate::saved_seed::in_range;
 use crate::shape::ArrayForm;
 use crate::shape::Field;
 use crate::shape::FieldDefault;
+use crate::shape::FloatRange;
 use crate::shape::Held;
 use crate::shape::InlineForm;
 use crate::shape::NbtForm;
@@ -141,6 +143,16 @@ impl<'a, L: NameLookup> Walk<'a, L> {
 
     fn var_int(self, input: &mut &[u8]) -> Result<i32, ShapeError> {
         read_var_int(input, self.bad())
+    }
+
+    fn int_in(self, min: i32, max: i32, input: &mut &[u8]) -> Result<i32, ShapeError> {
+        let int = self.var_int(input)?;
+        (min..=max).contains(&int).then_some(int).ok_or(self.bad())
+    }
+
+    fn float_in(self, range: FloatRange, input: &mut &[u8]) -> Result<f32, ShapeError> {
+        let float = f32::from_be_bytes(self.fixed(input)?);
+        in_range(range, float).then_some(float).ok_or(self.bad())
     }
 
     fn count(self, input: &mut &[u8]) -> Result<usize, ShapeError> {
@@ -411,8 +423,8 @@ impl<'a, L: NameLookup> Value<'a, L> {
                 let byte = u8::try_from(byte).map_err(|_| S::Error::custom(walk.bad()))?;
                 serializer.serialize_i8(byte.cast_signed())
             }
-            Shape::Int { .. } => {
-                serializer.serialize_i32(walk.var_int(input).map_err(S::Error::custom)?)
+            Shape::Int { min, max, .. } => {
+                serializer.serialize_i32(walk.int_in(*min, *max, input).map_err(S::Error::custom)?)
             }
             Shape::FixedInt(_) => serializer.serialize_i32(i32::from_be_bytes(
                 walk.fixed(input).map_err(S::Error::custom)?,
@@ -420,9 +432,9 @@ impl<'a, L: NameLookup> Value<'a, L> {
             Shape::Long => serializer.serialize_i64(i64::from_be_bytes(
                 walk.fixed(input).map_err(S::Error::custom)?,
             )),
-            Shape::Float(_) => serializer.serialize_f32(f32::from_be_bytes(
-                walk.fixed(input).map_err(S::Error::custom)?,
-            )),
+            Shape::Float(range) => {
+                serializer.serialize_f32(walk.float_in(*range, input).map_err(S::Error::custom)?)
+            }
             Shape::Double => serializer.serialize_f64(f64::from_be_bytes(
                 walk.fixed(input).map_err(S::Error::custom)?,
             )),
