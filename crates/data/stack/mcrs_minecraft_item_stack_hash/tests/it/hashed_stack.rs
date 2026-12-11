@@ -561,7 +561,7 @@ fn a_match_of_a_name_with_an_entity_hover_allocates_nothing_after_the_warm_up() 
 fn wire_error(error: mcrs_minecraft_wire::Error) -> Option<WireError> {
     match error.kind() {
         ErrorKind::UnexpectedEnd => Some(WireError::UnexpectedEnd),
-        ErrorKind::Other(error) => error.downcast_ref::<WireError>().copied(),
+        ErrorKind::Other(error) => error.downcast_ref::<WireError>().cloned(),
         _ => None,
     }
 }

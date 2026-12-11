@@ -333,12 +333,12 @@ fn a_wire_value_that_names_no_known_entry_is_rejected_by_the_check() {
         (
             "unknown item id",
             hex("3affff03010000"),
-            "the item id names no item",
+            "the item id 65535 names no item",
         ),
         (
             "unknown tag",
             hex("3a010101000e010100096d6372733a6e6f706500000000"),
-            "names an unknown tag of Block",
+            "names an unknown tag of Block: mcrs:nope",
         ),
         (
             "unknown block state",

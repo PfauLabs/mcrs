@@ -6,15 +6,16 @@ use mcrs_minecraft_item_shape::ShapeError;
 use mcrs_minecraft_wire::ErrorKind;
 
 use mcrs_minecraft_item_shape::NameTable;
+use mcrs_minecraft_resource::ResourceLocationBuf;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum WireError {
     UnexpectedEnd,
     Malformed,
     CountOutOfRange,
     EmptyStack,
-    UnknownItem,
+    UnknownItem(i32),
     UnknownComponentType(i32),
     RepeatedComponentType(ComponentType),
     BadLength(ComponentType),
@@ -28,6 +29,7 @@ pub enum WireError {
     UnknownWireTag {
         component: ComponentType,
         table: NameTable,
+        name: Option<ResourceLocationBuf>,
     },
     UnnamedId(NameTable),
     SavedValueOnly,
@@ -47,9 +49,15 @@ impl WireError {
             ShapeError::UnknownEntry { component, table } => {
                 Self::UnknownWireEntry { component, table }
             }
-            ShapeError::UnknownTag { component, table } => {
-                Self::UnknownWireTag { component, table }
-            }
+            ShapeError::UnknownTag {
+                component,
+                table,
+                name,
+            } => Self::UnknownWireTag {
+                component,
+                table,
+                name,
+            },
         }
     }
 
@@ -68,7 +76,7 @@ impl fmt::Display for WireError {
             Self::Malformed => formatter.write_str("the frame of the stack is malformed"),
             Self::CountOutOfRange => formatter.write_str("the count is larger than 99"),
             Self::EmptyStack => formatter.write_str("the format has no form for the empty stack"),
-            Self::UnknownItem => formatter.write_str("the item id names no item"),
+            Self::UnknownItem(id) => write!(formatter, "the item id {id} names no item"),
             Self::UnknownComponentType(id) => {
                 write!(formatter, "the type id {id} names no component type")
             }
@@ -96,11 +104,21 @@ impl fmt::Display for WireError {
                 "the value of component type {} names an unknown entry of {table:?}",
                 component.0
             ),
-            Self::UnknownWireTag { component, table } => write!(
-                formatter,
-                "the value of component type {} names an unknown tag of {table:?}",
-                component.0
-            ),
+            Self::UnknownWireTag {
+                component,
+                table,
+                name,
+            } => {
+                write!(
+                    formatter,
+                    "the value of component type {} names an unknown tag of {table:?}",
+                    component.0
+                )?;
+                match name {
+                    Some(name) => write!(formatter, ": {name}"),
+                    None => Ok(()),
+                }
+            }
             Self::UnnamedId(table) => write!(formatter, "a numeric id has no name in {table:?}"),
             Self::SavedValueOnly => formatter
                 .write_str("the patch holds an undecoded saved component, which has no wire form"),

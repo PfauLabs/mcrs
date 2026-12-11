@@ -13,13 +13,12 @@ pub(crate) fn prefixed_value<T>(
         .split_at_checked(length)
         .ok_or(WireError::UnexpectedEnd)?;
     *input = rest;
-    let bad_length = WireError::BadLength(component);
     let read = read(&mut value).map_err(|error| match error {
-        WireError::UnexpectedEnd => bad_length,
+        WireError::UnexpectedEnd => WireError::BadLength(component),
         other => other,
     })?;
     if !value.is_empty() {
-        return Err(bad_length);
+        return Err(WireError::BadLength(component));
     }
     Ok(read)
 }

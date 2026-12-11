@@ -64,7 +64,7 @@ impl WireItemCost {
     pub fn read<L: NameLookup>(&self, names: &L) -> Result<ItemTemplate, WireError> {
         let item = names
             .name(NameTable::Item, self.kind.0)
-            .ok_or(WireError::UnknownItem)?;
+            .ok_or(WireError::UnknownItem(i32::from(self.kind.0)))?;
         if is_air(item) {
             return Err(WireError::EmptyStack);
         }
@@ -119,9 +119,10 @@ impl WireItemCost {
 }
 
 fn scan_cost(input: &mut &[u8]) -> Result<(Kind, Count), WireError> {
-    let kind = u16::try_from(read_var_int(input, WireError::of_frame)?)
+    let id = read_var_int(input, WireError::of_frame)?;
+    let kind = u16::try_from(id)
         .map(Kind)
-        .map_err(|_| WireError::UnknownItem)?;
+        .map_err(|_| WireError::UnknownItem(id))?;
     let count = u8::try_from(read_var_int(input, WireError::of_frame)?)
         .ok()
         .and_then(Count::new)

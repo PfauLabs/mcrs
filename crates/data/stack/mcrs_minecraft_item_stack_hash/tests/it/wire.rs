@@ -113,9 +113,10 @@ fn read_wire_with_length(
 
 fn frame_error(error: &mcrs_minecraft_wire::Error) -> WireError {
     match error.kind() {
-        ErrorKind::Other(other) => *other
+        ErrorKind::Other(other) => other
             .downcast_ref::<WireError>()
-            .expect("the frame gives a wire error"),
+            .expect("the frame gives a wire error")
+            .clone(),
         kind => {
             assert!(
                 matches!(kind, ErrorKind::UnexpectedEnd),
@@ -402,9 +403,9 @@ fn the_count_of_each_wire_form_follows_the_table_of_the_count_rules() {
         ("ffffffff0f", -1, Ok(None)),
         ("01", 1, Ok(Some(1))),
         ("63", 99, Ok(Some(99))),
-        ("64", 100, over),
-        ("ff01", 255, over),
-        ("8002", 256, over),
+        ("64", 100, over.clone()),
+        ("ff01", 255, over.clone()),
+        ("8002", 256, over.clone()),
         ("ffffffff07", i32::MAX, over),
     ];
     for (count, raw, expected) in cases {
@@ -462,13 +463,13 @@ fn the_count_of_an_item_template_in_the_wire_form_is_1_to_99() {
         DataComponentType::BundleContents,
     )));
     let cases: [(&str, Result<(), WireError>); 8] = [
-        ("00", bad),
-        ("ffffffff0f", bad),
+        ("00", bad.clone()),
+        ("ffffffff0f", bad.clone()),
         ("01", Ok(())),
         ("63", Ok(())),
-        ("64", bad),
-        ("ff01", bad),
-        ("8002", bad),
+        ("64", bad.clone()),
+        ("ff01", bad.clone()),
+        ("8002", bad.clone()),
         ("ffffffff07", bad),
     ];
     for (count, expected) in cases {
@@ -927,7 +928,7 @@ fn error_reads() -> [(&'static str, Read, WireError); 16] {
     [
         ("01", bare, WireError::UnexpectedEnd),
         ("01 01 ffffffff0f 00", bare, WireError::Malformed),
-        ("01 e807 00 00", bare, WireError::UnknownItem),
+        ("01 e807 00 00", bare, WireError::UnknownItem(1000)),
         ("01 01 01 00 7a", bare, WireError::UnknownComponentType(122)),
         (
             "01 01 01 00 3c 0a00",
@@ -1010,7 +1011,7 @@ fn each_error_names_the_rule_that_the_input_breaks() {
         let bytes = unhex(bytes);
         assert_eq!(
             read(&mut bytes.as_slice(), &IndexedNames),
-            Err(expected),
+            Err(expected.clone()),
             "{expected:?}"
         );
     }
@@ -1029,7 +1030,7 @@ fn each_error_names_the_rule_that_the_input_breaks() {
     ];
     for (stack, expected) in writes {
         let written = write_wire(Some(&stack), &IndexedNames, &mut Vec::new());
-        assert_eq!(written, Err(expected), "{expected:?}");
+        assert_eq!(written, Err(expected.clone()), "{expected:?}");
     }
     let repaired = with_saved(
         stack(STONE, 1),
@@ -1817,7 +1818,7 @@ fn a_length_prefixed_frame_checks_each_value_against_the_shape_of_its_type() {
         (unhex("01 00 00 00"), None),
     ];
     for (index, (bytes, error)) in cases.iter().enumerate() {
-        let expected = error.map_or_else(|| Ok(bytes.clone()), Err);
+        let expected = error.clone().map_or_else(|| Ok(bytes.clone()), Err);
         assert_eq!(decode_with_length(bytes), expected, "{index}");
     }
 }

@@ -80,11 +80,11 @@ fn read_budgeted_frame<L: NameLookup>(
         .ok()
         .and_then(Count::new)
         .ok_or(WireError::CountOutOfRange)?;
-    let kind = u16::try_from(read_var_int(input, WireError::of_frame)?)
-        .map_err(|_| WireError::UnknownItem)?;
+    let id = read_var_int(input, WireError::of_frame)?;
+    let kind = u16::try_from(id).map_err(|_| WireError::UnknownItem(id))?;
     let item = names
         .name(NameTable::Item, kind)
-        .ok_or(WireError::UnknownItem)?;
+        .ok_or(WireError::UnknownItem(id))?;
     let mut stack = ItemTemplate::new(Kind(kind), count);
     read_patch(input, names, entries, STACK_LEVEL, &mut stack)?;
     if is_air(item) {

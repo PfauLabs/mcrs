@@ -51,8 +51,8 @@ impl Decode<'_> for HashedStack {
 }
 
 fn read_hashed(input: &mut &[u8]) -> Result<HashedStack, WireError> {
-    let kind = u16::try_from(read_var_int(input, WireError::of_frame)?)
-        .map_err(|_| WireError::UnknownItem)?;
+    let id = read_var_int(input, WireError::of_frame)?;
+    let kind = u16::try_from(id).map_err(|_| WireError::UnknownItem(id))?;
     let count = read_var_int(input, WireError::of_frame)?;
     let value_count = entry_count(input)?;
     let mut values: Vec<HashedComponent> = Vec::with_capacity(value_count);

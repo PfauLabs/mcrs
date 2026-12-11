@@ -25,6 +25,7 @@ pub enum ShapeError {
     UnknownTag {
         component: ComponentType,
         table: NameTable,
+        name: Option<ResourceLocationBuf>,
     },
     TooDeep,
     Root {
@@ -66,7 +67,11 @@ impl ShapeError {
 
     pub(crate) fn unknown_tag(root: RootId, table: NameTable) -> Self {
         match root {
-            RootId::Component(component) => Self::UnknownTag { component, table },
+            RootId::Component(component) => Self::UnknownTag {
+                component,
+                table,
+                name: None,
+            },
             RootId::Predicate(_) | RootId::Named(_) => Self::Root {
                 root,
                 fault: ShapeFault::UnknownTag(table),
@@ -80,6 +85,13 @@ impl ShapeError {
             Self::Root { root, fault, .. } => Self::Root {
                 root,
                 fault,
+                name: Some(unknown.to_buf()),
+            },
+            Self::UnknownTag {
+                component, table, ..
+            } => Self::UnknownTag {
+                component,
+                table,
                 name: Some(unknown.to_buf()),
             },
             other => other,
@@ -107,11 +119,21 @@ impl fmt::Display for ShapeError {
                 "the value of type {} names an unknown entry of {table:?}",
                 component.0
             ),
-            Self::UnknownTag { component, table } => write!(
-                formatter,
-                "the value of type {} names an unknown tag of {table:?}",
-                component.0
-            ),
+            Self::UnknownTag {
+                component,
+                table,
+                name,
+            } => {
+                write!(
+                    formatter,
+                    "the value of type {} names an unknown tag of {table:?}",
+                    component.0
+                )?;
+                match name {
+                    Some(name) => write!(formatter, ": {name}"),
+                    None => Ok(()),
+                }
+            }
             Self::TooDeep => formatter.write_str("the value is deeper than 512 levels"),
             Self::Root { root, fault, name } => {
                 match fault {
