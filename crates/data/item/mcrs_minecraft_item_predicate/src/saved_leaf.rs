@@ -1,12 +1,13 @@
+use alloc::string::ToString;
 use fixedbitset::FixedBitSet;
 use mcrs_minecraft_item_shape::{Bounds, EntrySet, Leaf, ShapeError, ValueRef, ValueView};
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::Registered;
 use mcrs_minecraft_value_provider::bounds::MinMaxBounds;
 
-use crate::predicate_issue::PredicateIssue;
+use crate::item_predicate_issue::ItemPredicateIssue;
 
-const UNREADABLE: PredicateIssue = PredicateIssue::UnreadableItemPredicate(None);
+const UNREADABLE: ItemPredicateIssue = ItemPredicateIssue::UnreadableItemPredicate(None);
 
 pub(crate) fn int_bounds(value: ValueRef<'_>) -> Result<MinMaxBounds<i32>, ShapeError> {
     ValueView::int_bounds(value).map(|(min, max)| MinMaxBounds { min, max })
@@ -22,8 +23,8 @@ pub(crate) fn double_bounds(value: ValueRef<'_>) -> Result<MinMaxBounds<f64>, Sh
 pub(crate) fn id_bits<R: Registered>(
     value: ValueRef<'_>,
     registries: &Registries,
-    unloaded: PredicateIssue,
-) -> Result<FixedBitSet, PredicateIssue> {
+    unloaded: ItemPredicateIssue,
+) -> Result<FixedBitSet, ItemPredicateIssue> {
     match ValueView::of(value).map_err(unreadable)? {
         ValueView::EntrySet(EntrySet::Tag(number)) => {
             let tags = registries.tags::<R>().ok_or(unloaded)?;
@@ -49,6 +50,6 @@ pub(crate) fn id_bits<R: Registered>(
     }
 }
 
-pub(crate) fn unreadable(error: ShapeError) -> PredicateIssue {
-    PredicateIssue::UnreadableItemPredicate(Some(error.to_string()))
+pub(crate) fn unreadable(error: ShapeError) -> ItemPredicateIssue {
+    ItemPredicateIssue::UnreadableItemPredicate(Some(error.to_string()))
 }

@@ -13,10 +13,10 @@ use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
 use mcrs_minecraft_value_provider::bounds::MinMaxBounds;
 
-use crate::predicate_issue::PredicateIssue;
+use crate::item_predicate_issue::ItemPredicateIssue;
 use crate::saved_leaf::{double_bounds, id_bits, unreadable};
 
-const UNREADABLE: PredicateIssue = PredicateIssue::UnreadableItemPredicate(None);
+const UNREADABLE: ItemPredicateIssue = ItemPredicateIssue::UnreadableItemPredicate(None);
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct BakedModifierPredicate {
@@ -31,7 +31,7 @@ impl BakedModifierPredicate {
     pub(crate) fn read(
         value: ValueRef<'_>,
         registries: &Registries,
-    ) -> Result<Self, PredicateIssue> {
+    ) -> Result<Self, ItemPredicateIssue> {
         let ValueView::Record(record) = ValueView::of(value).map_err(unreadable)? else {
             return Err(UNREADABLE);
         };
@@ -50,7 +50,7 @@ impl BakedModifierPredicate {
         Ok(Self {
             attribute: optional(ATTRIBUTE_MODIFIER_PREDICATE_ATTRIBUTE)?
                 .map(|set| {
-                    id_bits::<Attribute>(set, registries, PredicateIssue::UnloadedAttributeTags)
+                    id_bits::<Attribute>(set, registries, ItemPredicateIssue::UnloadedAttributeTags)
                 })
                 .transpose()?,
             id: optional(ATTRIBUTE_MODIFIER_PREDICATE_ID)?

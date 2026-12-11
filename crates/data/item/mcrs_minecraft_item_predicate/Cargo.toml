@@ -1,0 +1,38 @@
+[package]
+name = "mcrs_minecraft_item_predicate"
+description = "The item predicate and the data component predicates, baked from their saved form and matched against an item stack"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+fixedbitset.workspace = true
+mcrs_minecraft_attribute_key.workspace = true
+mcrs_minecraft_enchantment.workspace = true
+mcrs_minecraft_enchantment_key.workspace = true
+mcrs_minecraft_item_component_key.workspace = true
+mcrs_minecraft_item_equipment.workspace = true
+mcrs_minecraft_item_key.workspace = true
+mcrs_minecraft_item_shape.workspace = true
+mcrs_minecraft_item_stack.workspace = true
+mcrs_minecraft_item_stack_saved.workspace = true
+mcrs_minecraft_item_table.workspace = true
+mcrs_minecraft_nbt.workspace = true
+mcrs_minecraft_nbt_serde.workspace = true
+mcrs_minecraft_registries.workspace = true
+mcrs_minecraft_resource.workspace = true
+mcrs_minecraft_resource_id.workspace = true
+mcrs_minecraft_value_provider.workspace = true
+mcrs_minecraft_wire.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+mcrs_minecraft_registry_fixtures.workspace = true
+mcrs_minecraft_snbt.workspace = true
+mcrs_test_alloc.workspace = true
+serde_json.workspace = true

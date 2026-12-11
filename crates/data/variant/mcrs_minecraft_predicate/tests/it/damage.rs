@@ -4,10 +4,9 @@ use mcrs_minecraft_predicate::{
     PredicateScratch,
 };
 use mcrs_minecraft_registries::Resolve;
-use mcrs_minecraft_registry_fixtures::{corpus, registry_id, test_registries};
+use mcrs_minecraft_registry_fixtures::{SWORD_TABLE, corpus, registry_id, test_registries};
 
 use crate::crowd::{Crowd, Mob, tables};
-use crate::item_predicate::TABLE;
 
 const SKELETON: usize = 0;
 const ARROW: usize = 1;
@@ -52,7 +51,7 @@ fn try_bake_source(json: &str) -> Result<BakedDamageSourcePredicate, PredicateIs
     let named = serde_json::from_str(json).unwrap_or_else(|error| panic!("{json}: {error}"));
     DamageSourcePredicate::resolve(named, test_registries())
         .unwrap_or_else(|error| panic!("{json}: {error}"))
-        .bake(test_registries(), corpus(), &*TABLE)
+        .bake(test_registries(), corpus(), &*SWORD_TABLE)
 }
 
 fn source_passes(json: &str, subject: Option<DamageSource<usize>>) -> bool {

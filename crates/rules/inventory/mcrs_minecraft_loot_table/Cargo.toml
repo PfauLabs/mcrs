@@ -21,6 +21,7 @@ mcrs_minecraft_item_stack.workspace = true
 mcrs_minecraft_item_table.workspace = true
 mcrs_minecraft_loot.workspace = true
 mcrs_minecraft_loot_condition.workspace = true
+mcrs_minecraft_item_predicate.workspace = true
 mcrs_minecraft_predicate.workspace = true
 mcrs_minecraft_location_predicate.workspace = true
 mcrs_minecraft_random.workspace = true

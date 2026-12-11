@@ -17,7 +17,7 @@ use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_item_table::StackWithTable;
 use mcrs_minecraft_item_table::bake;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_registry_fixtures::test_registries;
+use mcrs_minecraft_registry_fixtures::{RegistryLookup, test_registries};
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource_set::atlas::SpriteRegistry;
 use mcrs_minecraft_resource_set::resource_set::ResourceSet;
@@ -62,30 +62,6 @@ fn a_component_condition_reads_its_value_through_the_predicate_type() {
     }
 }
 
-struct WorldLookup;
-
-impl NameLookup for WorldLookup {
-    fn id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
-        test_registries().id_of(table.registry(), name)
-    }
-
-    fn name(&self, _: NameTable, _: u16) -> Option<ResourceLocation<'_>> {
-        None
-    }
-
-    fn tag_id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
-        test_registries().tag_id_of(table.registry(), name)
-    }
-
-    fn tag_name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {
-        Some(
-            test_registries()
-                .tag_name_of(table.registry(), id)?
-                .as_location(),
-        )
-    }
-}
-
 const PROTOTYPES: [(&str, &str); 5] = [
     ("minecraft:stick", r#""minecraft:max_stack_size": 64"#),
     (
@@ -110,7 +86,7 @@ static TABLE: LazyLock<ItemTable> = LazyLock::new(|| {
     let ids: Vec<(u16, &str, &str)> = PROTOTYPES
         .iter()
         .map(|(name, components)| {
-            let id = WorldLookup
+            let id = RegistryLookup
                 .id(NameTable::Item, ResourceLocation::read(name).unwrap())
                 .unwrap();
             (id, *name, *components)
@@ -135,7 +111,7 @@ static TABLE: LazyLock<ItemTable> = LazyLock::new(|| {
             name: "test",
             bytes: source.as_bytes(),
         }),
-        &WorldLookup,
+        &RegistryLookup,
     )
     .unwrap()
     .table
@@ -246,7 +222,7 @@ fn stack(entry: &ExperimentStack) -> ItemStack {
         serde_json::to_string(&entry.patch).unwrap()
     ))
     .unwrap();
-    let template = read_saved_template(&saved, &WorldLookup)
+    let template = read_saved_template(&saved, &RegistryLookup)
         .unwrap_or_else(|error| panic!("{}: {error:?}", entry.name));
     ItemStack::normalize(template, &*TABLE)
 }
@@ -277,7 +253,7 @@ fn a_component_condition_follows_the_experiment_imd_cond_001_to_004_imd_test_001
         }
     }
     let models = bake_all(&pack, &mut SpriteRegistry::default()).unwrap();
-    let links = models.link(&WorldLookup, test_registries());
+    let links = models.link(&RegistryLookup, test_registries());
     let stacks: Vec<(&str, ItemStack)> = experiment
         .stacks
         .iter()

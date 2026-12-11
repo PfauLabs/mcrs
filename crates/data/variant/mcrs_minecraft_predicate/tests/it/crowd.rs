@@ -5,17 +5,16 @@ use mcrs_minecraft_block::definition::FluidState;
 use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_item::component::equippable::EquipmentSlot;
+use mcrs_minecraft_item_predicate::ItemSubject;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_location_predicate::{LocationView, SmokeTable};
 use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_pose::Pose;
-use mcrs_minecraft_predicate::{ActiveEffect, EntityView, ItemSubject, PredicateTables};
-use mcrs_minecraft_registry_fixtures::{corpus, test_registries};
+use mcrs_minecraft_predicate::{ActiveEffect, EntityView, PredicateTables};
+use mcrs_minecraft_registry_fixtures::{SWORD_TABLE, corpus, test_registries};
 use mcrs_minecraft_resource_id::Id;
 use mcrs_voxel::{BlockPos, BlockStateId};
-
-use crate::item_predicate::TABLE;
 
 #[derive(Clone, Default)]
 pub struct Mob {
@@ -67,7 +66,7 @@ pub fn smoke() -> &'static SmokeTable {
 }
 
 pub fn tables() -> PredicateTables<'static> {
-    PredicateTables::new(smoke(), &TABLE)
+    PredicateTables::new(smoke(), &SWORD_TABLE)
 }
 
 fn subject(stack: Option<&ItemStack>) -> ItemSubject<'_> {

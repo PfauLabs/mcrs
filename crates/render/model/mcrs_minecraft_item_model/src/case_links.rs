@@ -1,10 +1,10 @@
 use bevy::prelude::Resource;
 use mcrs_minecraft_item::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataComponentPredicateType;
+use mcrs_minecraft_item_predicate::BakedComponentPredicate;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_predicate::BakedComponentPredicate;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::ResourceLocation;
 

@@ -132,6 +132,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_item_component_key`: The keys of the dialog, consume effect, instrument, painting variant, trim and component predicate registries
 - `mcrs_minecraft_item_equipment`: The slot of a worn item and the view of its equippable component
 - `mcrs_minecraft_item_key`: The keys of the item registry and of its tags
+- `mcrs_minecraft_item_predicate`: The item predicate and the data component predicates, baked from their saved form and matched against an item stack
 - `mcrs_minecraft_item_registries`: The item table load from the registries: item definition files, the registry names an item names and the loaded item table
 - `mcrs_minecraft_item_shape`: The shape of each item component type as data, and the check of a wire value by its shape
 - `mcrs_minecraft_item_stack`: The kind, count, patch and prototype of an item stack, and the typed views of its components
@@ -147,7 +148,7 @@ Use the crate that owns the item. Do not write a second copy.
 
 ### predicate
 
-- `mcrs_minecraft_predicate`: The keys of the entity predicate and statistic registries, the view of the entities that a predicate reads, and the entity, damage, distance and item predicates
+- `mcrs_minecraft_predicate`: The keys of the entity predicate and statistic registries, the view of the entities that a predicate reads, and the entity, damage and distance predicates
 - `mcrs_minecraft_predicate_key`: The keys of the entity sub-predicate type, stat type and custom stat registries
 
 ### protocol

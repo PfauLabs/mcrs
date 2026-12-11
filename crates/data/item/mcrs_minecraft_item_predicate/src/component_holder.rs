@@ -6,7 +6,7 @@ use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_item_table::StackWithTable;
 
-use mcrs_minecraft_item::data_component_type_keys::DataComponentType;
+use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum ComponentHolder<'a> {

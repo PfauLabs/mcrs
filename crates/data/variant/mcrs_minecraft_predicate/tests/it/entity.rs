@@ -11,12 +11,13 @@ use mcrs_minecraft_predicate::{
     PredicateScratch,
 };
 use mcrs_minecraft_registries::{Named, Resolve};
-use mcrs_minecraft_registry_fixtures::{block_state, corpus, registry_id, test_registries};
+use mcrs_minecraft_registry_fixtures::{
+    RegistryLookup, block_state, corpus, registry_id, sword, test_registries,
+};
 use mcrs_minecraft_resource_id::Id;
 use mcrs_voxel::BlockPos;
 
 use crate::crowd::{Crowd, Held, Mob, Worn, tables};
-use crate::item_predicate::{RegistryLookup, sword};
 
 const ORIGIN: DVec3 = DVec3::new(3.5, 64.0, 0.5);
 

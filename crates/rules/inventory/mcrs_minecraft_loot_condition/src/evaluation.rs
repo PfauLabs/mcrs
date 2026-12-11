@@ -1,9 +1,8 @@
 use glam::DVec3;
 use mcrs_minecraft_environment_attribute::AttributeValue;
+use mcrs_minecraft_item_predicate::ItemSubject;
 use mcrs_minecraft_numeric::{floor_div, floor_mod, max_f32, min_f32, pow_f32};
-use mcrs_minecraft_predicate::{
-    BakedDamageSourcePredicate, ItemSubject, PredicateScratch, PredicateTables,
-};
+use mcrs_minecraft_predicate::{BakedDamageSourcePredicate, PredicateScratch, PredicateTables};
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_trig::Sine;
 

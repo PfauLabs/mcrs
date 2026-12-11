@@ -15,6 +15,7 @@ paths:
   - "crates/data/world/mcrs_minecraft_environment_attribute/**"
   - "crates/data/world/mcrs_minecraft_dimension/**"
   - "crates/data/world/mcrs_minecraft_dimension_environment/**"
+  - "crates/data/item/mcrs_minecraft_item_predicate/**"
   - "crates/data/variant/mcrs_minecraft_predicate/**"
   - "crates/data/block/mcrs_minecraft_block_predicate/**"
   - "crates/data/worldgen/mcrs_minecraft_value_provider/**"

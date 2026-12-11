@@ -9,6 +9,7 @@ use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
 use mcrs_minecraft_environment_key::registry_keys::WorldClock;
 use mcrs_minecraft_item::component::EquipmentSlotGroup;
 use mcrs_minecraft_item::component::equippable::EquipmentSlot;
+use mcrs_minecraft_item_predicate::BakedItemPredicate;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_location_predicate::{
     BakedBlockPredicate, BakedLocationPredicate, LocationPredicate, SmokeTable,
@@ -21,8 +22,7 @@ use mcrs_minecraft_loot_condition::{
 };
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_predicate::{
-    BakedEntityPredicate, BakedItemPredicate, DamageSourcePredicate, EntityPredicate,
-    PredicateIssue,
+    BakedEntityPredicate, DamageSourcePredicate, EntityPredicate, PredicateIssue,
 };
 use mcrs_minecraft_registries::{Named, Registries, Registry, Resolve};
 use mcrs_minecraft_resource::{

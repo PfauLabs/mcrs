@@ -1,58 +1,30 @@
 use std::num::NonZeroU8;
-use std::sync::LazyLock;
 
 use mcrs_minecraft_enchantment::EnchantmentLevel;
 use mcrs_minecraft_enchantment::Enchantments;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
-use mcrs_minecraft_item_shape::NameLookup;
-use mcrs_minecraft_item_shape::NameTable;
+use mcrs_minecraft_item_predicate::BakedItemPredicate;
+use mcrs_minecraft_item_predicate::ItemSubject;
 use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::Damage;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::ItemTemplate;
-use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_item_stack::PatchEntry;
 use mcrs_minecraft_item_stack::UndecodedWireValue;
 use mcrs_minecraft_item_stack_saved::read_saved;
-use mcrs_minecraft_item_table::DefinitionFile;
-use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_predicate::BakedItemPredicate;
-use mcrs_minecraft_predicate::ItemSubject;
 use mcrs_minecraft_registries::Registries;
-use mcrs_minecraft_registry_fixtures::test_registries;
+use mcrs_minecraft_registry_fixtures::{
+    RegistryLookup, SWORD_TABLE, item_kind, sword, test_registries,
+};
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_snbt::parse_compound;
 
 fn registries() -> &'static Registries {
     test_registries()
-}
-
-pub(crate) struct RegistryLookup;
-
-impl NameLookup for RegistryLookup {
-    fn id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
-        registries().id_of(table.registry(), name)
-    }
-
-    fn name(&self, _: NameTable, _: u16) -> Option<ResourceLocation<'_>> {
-        None
-    }
-
-    fn tag_id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
-        registries().tag_id_of(table.registry(), name)
-    }
-
-    fn tag_name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {
-        Some(
-            registries()
-                .tag_name_of(table.registry(), id)?
-                .as_location(),
-        )
-    }
 }
 
 fn id(registry: &str, name: &str) -> u16 {
@@ -64,10 +36,6 @@ fn id(registry: &str, name: &str) -> u16 {
         .unwrap_or_else(|| panic!("{registry} has no {name}"))
 }
 
-fn item(name: &str) -> Kind {
-    Kind(id("minecraft:item", name))
-}
-
 pub(crate) fn enchantment(name: &str, level: u8) -> EnchantmentLevel {
     EnchantmentLevel {
         enchantment: Id::checked(id("minecraft:enchantment", name), 1 << 16)
@@ -76,57 +44,11 @@ pub(crate) fn enchantment(name: &str, level: u8) -> EnchantmentLevel {
     }
 }
 
-const SWORD_COMPONENTS: &str = r#"{
-    "minecraft:max_stack_size": 1,
-    "minecraft:max_damage": 1561,
-    "minecraft:damage": 0,
-    "minecraft:enchantments": {},
-    "minecraft:attribute_modifiers": [
-        {"type": "minecraft:attack_damage", "id": "minecraft:base_attack_damage", "amount": 7.0, "operation": "add_value", "slot": "mainhand"},
-        {"type": "minecraft:attack_speed", "id": "minecraft:base_attack_speed", "amount": -2.4, "operation": "add_value", "slot": "mainhand"}
-    ]
-}"#;
-
-const STICK_COMPONENTS: &str = r#"{
-    "minecraft:max_stack_size": 64,
-    "minecraft:enchantments": {},
-    "minecraft:attribute_modifiers": []
-}"#;
-
-pub(crate) static TABLE: LazyLock<ItemTable> = LazyLock::new(|| {
-    let sword = item("minecraft:diamond_sword");
-    let stick = item("minecraft:stick");
-    let sources: Vec<String> = (0..=sword.0.max(stick.0))
-        .map(|id| {
-            let (name, components) = if id == sword.0 {
-                ("minecraft:diamond_sword".to_owned(), SWORD_COMPONENTS)
-            } else if id == stick.0 {
-                ("minecraft:stick".to_owned(), STICK_COMPONENTS)
-            } else {
-                (format!("test:filler_{id}"), "{}")
-            };
-            format!(
-                r#"{{"minecraft:item": {{"description": {{"identifier": "{name}", "protocol_id": {id}}}, "components": {components}}}}}"#
-            )
-        })
-        .collect();
-    mcrs_minecraft_item_table::bake(
-        sources.iter().map(|source| DefinitionFile {
-            name: "test",
-            bytes: source.as_bytes(),
-        }),
-        &RegistryLookup,
-    )
-    .expect("the test items bake")
-    .table
-});
-
 fn stack(name: &str, count: u8) -> ItemStack {
-    ItemStack::new(item(name), Count::new(count).expect("a count above zero"))
-}
-
-pub(crate) fn sword() -> ItemStack {
-    stack("minecraft:diamond_sword", 1)
+    ItemStack::new(
+        item_kind(name),
+        Count::new(count).expect("a count above zero"),
+    )
 }
 
 pub(crate) fn bake(json: &str) -> BakedItemPredicate {
@@ -154,7 +76,9 @@ impl Held {
 fn check(cases: &[(&str, &str, Held, bool)]) {
     let failures: Vec<String> = cases
         .iter()
-        .filter(|(_, json, held, expected)| bake(json).matches(held.subject(), &TABLE) != *expected)
+        .filter(|(_, json, held, expected)| {
+            bake(json).matches(held.subject(), &SWORD_TABLE) != *expected
+        })
         .map(|(rule, json, stack, expected)| {
             format!("{rule}: {json} on {stack:?} should give {expected}")
         })
@@ -249,7 +173,7 @@ fn item_predicate_fields_test_item_and_count_pred_itm_002_003_gen_005() {
 #[test]
 fn the_matchers_read_the_effective_components_pred_itm_004_to_007() {
     let damaged = sword()
-        .set_typed(Damage(5), &NoNames, &*TABLE)
+        .set_typed(Damage(5), &NoNames, &*SWORD_TABLE)
         .expect("a value in range");
     let unbroken = wired(
         without_max_damage(sword()),
@@ -337,12 +261,12 @@ fn the_matchers_read_the_effective_components_pred_itm_004_to_007() {
 fn the_data_component_predicates_test_their_component_pred_itm_010_to_014() {
     let worn = Held::Stack(
         sword()
-            .set_typed(Damage(100), &NoNames, &*TABLE)
+            .set_typed(Damage(100), &NoNames, &*SWORD_TABLE)
             .expect("a value in range"),
     );
     let overused = Held::Stack(
         sword()
-            .set_typed(Damage(2000), &NoNames, &*TABLE)
+            .set_typed(Damage(2000), &NoNames, &*SWORD_TABLE)
             .expect("a value in range"),
     );
     let sharpness = [enchantment("minecraft:sharpness", 2)];
@@ -351,7 +275,7 @@ fn the_data_component_predicates_test_their_component_pred_itm_010_to_014() {
             .set_typed(
                 Enchantments::new(&sharpness).expect("one sharpness"),
                 &NoNames,
-                &*TABLE,
+                &*SWORD_TABLE,
             )
             .expect("a value in range"),
     );
@@ -611,7 +535,7 @@ fn exact_and_presence_predicates_match_swing_and_piercing_components() {
         r#"{id:"minecraft:diamond_sword",components:{"minecraft:attack_animation":{type:"stab",duration:13},"minecraft:interact_animation":{type:"none",duration:4},"minecraft:piercing_weapon":{}}}"#,
     )
     .unwrap();
-    let spear = ItemStack::normalize(read_saved(&saved, &RegistryLookup).unwrap(), &*TABLE);
+    let spear = ItemStack::normalize(read_saved(&saved, &RegistryLookup).unwrap(), &*SWORD_TABLE);
 
     check(&[
         (
@@ -691,11 +615,11 @@ fn exact_and_presence_predicates_match_swing_and_piercing_components() {
 
 fn with_entry(entry: PatchEntry) -> ItemStack {
     let template = ItemTemplate::new(
-        item("minecraft:diamond_sword"),
+        item_kind("minecraft:diamond_sword"),
         Count::new(1).expect("one is a count"),
     )
     .with_entry(entry);
-    ItemStack::normalize(template, &*TABLE)
+    ItemStack::normalize(template, &*SWORD_TABLE)
 }
 
 #[test]
@@ -745,7 +669,7 @@ pub(crate) fn wired(stack: ItemStack, component: DataComponentType, bytes: Vec<u
             ComponentType(component.id().number()),
             bytes,
         )));
-    ItemStack::normalize(template, &*TABLE)
+    ItemStack::normalize(template, &*SWORD_TABLE)
 }
 
 fn without_max_damage(stack: ItemStack) -> ItemStack {
@@ -754,7 +678,7 @@ fn without_max_damage(stack: ItemStack) -> ItemStack {
         .with_entry(PatchEntry::Removal(ComponentType(
             DataComponentType::MaxDamage.id().number(),
         )));
-    ItemStack::normalize(template, &*TABLE)
+    ItemStack::normalize(template, &*SWORD_TABLE)
 }
 
 fn var_int(value: i32) -> Vec<u8> {

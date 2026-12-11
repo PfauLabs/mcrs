@@ -18,6 +18,8 @@ mcrs_minecraft_block_key.workspace = true
 mcrs_minecraft_datapack.workspace = true
 mcrs_minecraft_game_registries.workspace = true
 mcrs_minecraft_item_registries.workspace = true
+mcrs_minecraft_item_shape.workspace = true
+mcrs_minecraft_item_stack.workspace = true
 mcrs_minecraft_item = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_item_table.workspace = true
 mcrs_minecraft_protocol.workspace = true
@@ -53,8 +55,6 @@ mcrs_minecraft_environment_key.workspace = true
 mcrs_minecraft_fixtures.workspace = true
 mcrs_minecraft_item_component_key.workspace = true
 mcrs_minecraft_item_key.workspace = true
-mcrs_minecraft_item_shape.workspace = true
-mcrs_minecraft_item_stack.workspace = true
 mcrs_minecraft_item_stack_fixtures.workspace = true
 mcrs_minecraft_nbt.workspace = true
 mcrs_minecraft_nbt_serde.workspace = true

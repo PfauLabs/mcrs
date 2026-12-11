@@ -5,9 +5,9 @@ use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_registries::Registries;
 use serde::Deserialize;
 
-use crate::baked_item_predicate::BakedItemPredicate;
 use crate::entity_view::EntityView;
 use crate::predicate_issue::PredicateIssue;
+use mcrs_minecraft_item_predicate::BakedItemPredicate;
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 pub(crate) struct EquipmentPredicate {

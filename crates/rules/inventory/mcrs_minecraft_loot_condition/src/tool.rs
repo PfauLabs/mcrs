@@ -1,11 +1,11 @@
 use mcrs_minecraft_enchantment::Enchantments;
 use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
+use mcrs_minecraft_item_predicate::ItemSubject;
 use mcrs_minecraft_item_shape::Holds;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_item_stack::Prototype;
 use mcrs_minecraft_item_table::StackWithTable;
-use mcrs_minecraft_predicate::ItemSubject;
 use mcrs_minecraft_resource_id::Id;
 
 const NO_PROTOTYPES: &[Prototype] = &[];

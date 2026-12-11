@@ -4,6 +4,7 @@ use mcrs_minecraft_enchantment::EnchantmentLevel;
 use mcrs_minecraft_enchantment::Enchantments;
 use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
 use mcrs_minecraft_item::component::equippable::EquipmentSlot;
+use mcrs_minecraft_item_predicate::BakedItemPredicate;
 use mcrs_minecraft_item_shape::Holds;
 use mcrs_minecraft_item_stack::Damage;
 use mcrs_minecraft_item_stack::Kind;
@@ -15,7 +16,7 @@ use mcrs_minecraft_loot_condition::{
     Condition, ConditionEvaluation, ContextParam, ContextParams, FloatProvider, IntProvider,
     LootInputs, LootWorld, Tool, between, binomial, bounded, equipment_level,
 };
-use mcrs_minecraft_predicate::{BakedItemPredicate, PredicateScratch};
+use mcrs_minecraft_predicate::PredicateScratch;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_resource_id::Id;
 

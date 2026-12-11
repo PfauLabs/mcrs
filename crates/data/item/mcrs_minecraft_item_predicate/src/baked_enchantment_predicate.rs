@@ -8,7 +8,7 @@ use mcrs_minecraft_item_shape::{ValueRef, ValueView};
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_value_provider::bounds::MinMaxBounds;
 
-use crate::predicate_issue::PredicateIssue;
+use crate::item_predicate_issue::ItemPredicateIssue;
 use crate::saved_leaf::{id_bits, int_bounds, unreadable};
 
 #[derive(Clone, Debug, PartialEq)]
@@ -21,9 +21,9 @@ impl BakedEnchantmentPredicate {
     pub(crate) fn read(
         value: ValueRef<'_>,
         registries: &Registries,
-    ) -> Result<Self, PredicateIssue> {
+    ) -> Result<Self, ItemPredicateIssue> {
         let ValueView::Record(record) = ValueView::of(value).map_err(unreadable)? else {
-            return Err(PredicateIssue::UnreadableItemPredicate(None));
+            return Err(ItemPredicateIssue::UnreadableItemPredicate(None));
         };
         Ok(Self {
             enchantments: record
@@ -31,7 +31,11 @@ impl BakedEnchantmentPredicate {
                 .and_then(ValueView::optional)
                 .map_err(unreadable)?
                 .map(|set| {
-                    id_bits::<Enchantment>(set, registries, PredicateIssue::UnloadedEnchantmentTags)
+                    id_bits::<Enchantment>(
+                        set,
+                        registries,
+                        ItemPredicateIssue::UnloadedEnchantmentTags,
+                    )
                 })
                 .transpose()?,
             levels: record

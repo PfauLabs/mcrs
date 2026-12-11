@@ -140,6 +140,7 @@ sources:
   - crates/data/item/mcrs_minecraft_item/Cargo.toml
   - crates/rules/entity/mcrs_minecraft_item_entity/Cargo.toml
   - crates/data/item/mcrs_minecraft_item_key/Cargo.toml
+  - crates/data/item/mcrs_minecraft_item_predicate/Cargo.toml
   - crates/data/stack/mcrs_minecraft_item_shape/Cargo.toml
   - crates/data/stack/mcrs_minecraft_item_stack/Cargo.toml
   - crates/data/item/mcrs_minecraft_item_table/Cargo.toml
@@ -454,6 +455,7 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 | `mcrs_minecraft_item` | Item definitions and the item table, first-model components and ComponentPatch, ProtoStack and inventory values | yes | - | - |
 | `mcrs_minecraft_item_entity` | The rules of an item entity: its counters, its start values, its pickup and its merge | yes | - | - |
 | `mcrs_minecraft_item_key` | The keys of the item registry and of its tags | yes | - | - |
+| `mcrs_minecraft_item_predicate` | The item predicate and the data component predicates, baked from their saved form and matched against an item stack | yes | - | yes |
 | `mcrs_minecraft_item_shape` | The shape of each item component type as data, and the check of a wire value by its shape | yes | - | - |
 | `mcrs_minecraft_item_stack` | The kind, count and patch of an item stack, and the saved, wire and hashed forms of a stack and of each item component | yes | - | - |
 | `mcrs_minecraft_item_table` | Item prototype tables, baking and item-name lookup | yes | - | - |
@@ -479,7 +481,7 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 | `mcrs_minecraft_player_tick` | The tick of a player, the pose selection and the observed velocity | yes | - | - |
 | `mcrs_minecraft_pose` | The pose of an entity with its wire codec, and the dimensions of a player in each pose | yes | yes | - |
 | `mcrs_minecraft_potion` | The keys of the potion registry and of its tags, and the effects of each potion | yes | - | - |
-| `mcrs_minecraft_predicate` | The keys of the entity predicate and statistic registries, the view of the entities that a predicate reads, and the entity, damage, distance and item predicates | yes | - | yes |
+| `mcrs_minecraft_predicate` | The keys of the entity predicate and statistic registries, the view of the entities that a predicate reads, and the entity, damage and distance predicates | yes | - | yes |
 | `mcrs_minecraft_protocol_clientbound` | The clientbound play-state packets of Minecraft: Java Edition with their packet table: chunks, light, recipes, advancements, trades and chat | yes | - | yes |
 | `mcrs_minecraft_protocol_field` | The field types that the play-state packets of Minecraft: Java Edition share: entity metadata, hands, motion encodings and player data | yes | - | yes |
 | `mcrs_minecraft_protocol_serverbound` | The serverbound play-state packets of Minecraft: Java Edition and their packet table | yes | - | yes |

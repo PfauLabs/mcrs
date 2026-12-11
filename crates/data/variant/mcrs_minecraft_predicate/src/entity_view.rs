@@ -10,7 +10,7 @@ use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_voxel::BlockPos;
 
-use crate::item_subject::ItemSubject;
+use mcrs_minecraft_item_predicate::ItemSubject;
 
 pub trait EntityView {
     type Entity: Copy + PartialEq;

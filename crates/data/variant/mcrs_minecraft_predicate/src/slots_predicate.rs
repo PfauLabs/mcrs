@@ -8,9 +8,9 @@ use mcrs_minecraft_registries::Registries;
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer};
 
-use crate::baked_item_predicate::BakedItemPredicate;
 use crate::entity_view::EntityView;
 use crate::predicate_issue::PredicateIssue;
+use mcrs_minecraft_item_predicate::BakedItemPredicate;
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct SlotsPredicate(Vec<SlotPredicate>);

@@ -1,3 +1,4 @@
+use alloc::boxed::Box;
 use mcrs_minecraft_item_shape::shapes::{
     COLLECTION_ATTRIBUTE_MODIFIERS_CONTAINS, COLLECTION_ATTRIBUTE_MODIFIERS_COUNT,
     COLLECTION_ATTRIBUTE_MODIFIERS_SIZE,
@@ -5,10 +6,10 @@ use mcrs_minecraft_item_shape::shapes::{
 use mcrs_minecraft_item_shape::{Elements, ValueRef, ValueView};
 use mcrs_minecraft_value_provider::bounds::MinMaxBounds;
 
-use crate::predicate_issue::PredicateIssue;
+use crate::item_predicate_issue::ItemPredicateIssue;
 use crate::saved_leaf::{int_bounds, unreadable};
 
-const UNREADABLE: PredicateIssue = PredicateIssue::UnreadableItemPredicate(None);
+const UNREADABLE: ItemPredicateIssue = ItemPredicateIssue::UnreadableItemPredicate(None);
 const COUNT_TEST: u8 = 0;
 const COUNT_COUNT: u8 = 1;
 
@@ -28,8 +29,8 @@ struct BakedCount<P> {
 impl<P> BakedCollection<P> {
     pub(crate) fn read(
         value: ValueRef<'_>,
-        mut read: impl FnMut(ValueRef<'_>) -> Result<P, PredicateIssue>,
-    ) -> Result<Self, PredicateIssue> {
+        mut read: impl FnMut(ValueRef<'_>) -> Result<P, ItemPredicateIssue>,
+    ) -> Result<Self, ItemPredicateIssue> {
         let ValueView::Record(record) = ValueView::of(value).map_err(unreadable)? else {
             return Err(UNREADABLE);
         };
@@ -62,7 +63,7 @@ impl<P> BakedCollection<P> {
                             .map_err(unreadable)?,
                     })
                 })
-                .collect::<Result<_, PredicateIssue>>()?;
+                .collect::<Result<_, ItemPredicateIssue>>()?;
         let size = optional(COLLECTION_ATTRIBUTE_MODIFIERS_SIZE)?
             .map(int_bounds)
             .transpose()
@@ -96,7 +97,7 @@ impl<P> BakedCollection<P> {
     }
 }
 
-fn elements(value: Option<ValueRef<'_>>) -> Result<Option<Elements<'_>>, PredicateIssue> {
+fn elements(value: Option<ValueRef<'_>>) -> Result<Option<Elements<'_>>, ItemPredicateIssue> {
     match value.map(ValueView::of) {
         None => Ok(None),
         Some(Ok(ValueView::Elements(elements))) => Ok(Some(elements)),

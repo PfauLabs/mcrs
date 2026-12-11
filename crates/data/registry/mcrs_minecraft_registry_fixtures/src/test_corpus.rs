@@ -6,7 +6,7 @@
 use std::ffi::OsString;
 use std::fs;
 use std::path::Path;
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, LazyLock, OnceLock};
 
 use mcrs_minecraft_block::definition::{
     Blocks, CORPUS_DIRECTORY as BLOCK_CORPUS, build_block_definitions,
@@ -16,9 +16,12 @@ use mcrs_minecraft_item::Items;
 use mcrs_minecraft_item::definition::CORPUS_DIRECTORY as ITEM_CORPUS;
 
 use crate::corpus::corpus as block_corpus;
+use crate::registry_lookup::RegistryLookup;
 use crate::test_registries::test_registries;
 use mcrs_minecraft_item_registries::loaded_items::items_from_files;
-use mcrs_minecraft_item_table::ItemTable;
+use mcrs_minecraft_item_stack::{Count, ItemStack, Kind};
+use mcrs_minecraft_item_table::{DefinitionFile, ItemTable};
+use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_voxel::BlockStateId;
 
 pub fn test_corpus() -> &'static (Blocks, Items) {
@@ -82,4 +85,65 @@ pub fn read_json_directory(directory: &str) -> Vec<(String, Vec<u8>)> {
             )
         })
         .collect()
+}
+
+const SWORD_COMPONENTS: &str = r#"{
+    "minecraft:max_stack_size": 1,
+    "minecraft:max_damage": 1561,
+    "minecraft:damage": 0,
+    "minecraft:enchantments": {},
+    "minecraft:attribute_modifiers": [
+        {"type": "minecraft:attack_damage", "id": "minecraft:base_attack_damage", "amount": 7.0, "operation": "add_value", "slot": "mainhand"},
+        {"type": "minecraft:attack_speed", "id": "minecraft:base_attack_speed", "amount": -2.4, "operation": "add_value", "slot": "mainhand"}
+    ]
+}"#;
+
+const STICK_COMPONENTS: &str = r#"{
+    "minecraft:max_stack_size": 64,
+    "minecraft:enchantments": {},
+    "minecraft:attribute_modifiers": []
+}"#;
+
+pub static SWORD_TABLE: LazyLock<ItemTable> = LazyLock::new(|| {
+    let sword = item_kind("minecraft:diamond_sword");
+    let stick = item_kind("minecraft:stick");
+    let sources: Vec<String> = (0..=sword.0.max(stick.0))
+        .map(|id| {
+            let (name, components) = if id == sword.0 {
+                ("minecraft:diamond_sword".to_owned(), SWORD_COMPONENTS)
+            } else if id == stick.0 {
+                ("minecraft:stick".to_owned(), STICK_COMPONENTS)
+            } else {
+                (format!("test:filler_{id}"), "{}")
+            };
+            format!(
+                r#"{{"minecraft:item": {{"description": {{"identifier": "{name}", "protocol_id": {id}}}, "components": {components}}}}}"#
+            )
+        })
+        .collect();
+    mcrs_minecraft_item_table::bake(
+        sources.iter().map(|source| DefinitionFile {
+            name: "test",
+            bytes: source.as_bytes(),
+        }),
+        &RegistryLookup,
+    )
+    .expect("the test items bake")
+    .table
+});
+
+pub fn item_kind(name: &str) -> Kind {
+    let location = |text| ResourceLocation::read(text).expect("a resource location");
+    Kind(
+        test_registries()
+            .id_of(location("minecraft:item"), location(name))
+            .expect("a vanilla item"),
+    )
+}
+
+pub fn sword() -> ItemStack {
+    ItemStack::new(
+        item_kind("minecraft:diamond_sword"),
+        Count::new(1).expect("a count above zero"),
+    )
 }

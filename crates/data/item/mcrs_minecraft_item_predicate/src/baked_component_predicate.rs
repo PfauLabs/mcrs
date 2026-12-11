@@ -1,3 +1,6 @@
+use alloc::boxed::Box;
+use alloc::string::ToString;
+use alloc::vec::Vec;
 use mcrs_minecraft_enchantment::Enchantments;
 use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataComponentPredicateType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
@@ -21,10 +24,10 @@ use crate::baked_collection::BakedCollection;
 use crate::baked_enchantment_predicate::BakedEnchantmentPredicate;
 use crate::baked_modifier_predicate::BakedModifierPredicate;
 use crate::component_holder::ComponentHolder;
-use crate::predicate_issue::PredicateIssue;
+use crate::item_predicate_issue::ItemPredicateIssue;
 use crate::saved_leaf::{int_bounds, unreadable};
 
-const UNREADABLE: PredicateIssue = PredicateIssue::UnreadableItemPredicate(None);
+const UNREADABLE: ItemPredicateIssue = ItemPredicateIssue::UnreadableItemPredicate(None);
 const DAMAGE_DURABILITY: u8 = 0;
 const DAMAGE_DAMAGE: u8 = 1;
 const ATTRIBUTE_MODIFIERS_MODIFIERS: u8 = 0;
@@ -59,13 +62,15 @@ impl BakedComponentPredicate {
         saved: &NbtTag,
         names: &L,
         registries: &Registries,
-    ) -> Result<Self, PredicateIssue> {
+    ) -> Result<Self, ItemPredicateIssue> {
         let root = RootId::Predicate(kind.id().number());
         let mut bytes = Vec::new();
         SavedSeed::at_root(SHAPES, root, names, &mut bytes)
             .ok_or(UNREADABLE)?
             .deserialize(TagDeserializer(saved))
-            .map_err(|error| PredicateIssue::UnreadableItemPredicate(Some(error.to_string())))?;
+            .map_err(|error| {
+                ItemPredicateIssue::UnreadableItemPredicate(Some(error.to_string()))
+            })?;
         let value = ValueRef::at_root(&SHAPES, root, &bytes).ok_or(UNREADABLE)?;
         ComponentTest::read(kind, value, registries).map(Self)
     }
@@ -74,7 +79,7 @@ impl BakedComponentPredicate {
         key: EntryKey<'_>,
         value: ValueRef<'_>,
         registries: &Registries,
-    ) -> Result<Self, PredicateIssue> {
+    ) -> Result<Self, ItemPredicateIssue> {
         let id = match key {
             EntryKey::Component(component) => {
                 return DataComponentType::ALL
@@ -106,7 +111,7 @@ impl ComponentTest {
         kind: DataComponentPredicateType,
         value: ValueRef<'_>,
         registries: &Registries,
-    ) -> Result<Self, PredicateIssue> {
+    ) -> Result<Self, ItemPredicateIssue> {
         Ok(match kind {
             DataComponentPredicateType::Damage => {
                 let ValueView::Record(record) = ValueView::of(value).map_err(unreadable)? else {

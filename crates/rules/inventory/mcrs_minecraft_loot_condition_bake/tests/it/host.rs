@@ -4,13 +4,14 @@ use mcrs_minecraft_environment_attribute::AttributeValue;
 use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute;
 use mcrs_minecraft_environment_key::registry_keys::WorldClock;
 use mcrs_minecraft_item::component::equippable::EquipmentSlot;
+use mcrs_minecraft_item_predicate::ItemSubject;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_location_predicate::LocationView;
 use mcrs_minecraft_loot_condition::{
     ClockView, EnvironmentView, NbtNumber, ScoreHolder, ScoreView, StorageView, WeatherView,
 };
 use mcrs_minecraft_nbt_path::NbtPath;
-use mcrs_minecraft_predicate::{EntityView, ItemSubject};
+use mcrs_minecraft_predicate::EntityView;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_voxel::{BlockPos, BlockStateId};

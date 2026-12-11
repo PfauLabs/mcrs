@@ -10,6 +10,7 @@ use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttri
 use mcrs_minecraft_environment_key::registry_keys::WorldClock;
 use mcrs_minecraft_item::component::equippable::EquipmentSlot;
 use mcrs_minecraft_item_key::item_keys::Item;
+use mcrs_minecraft_item_predicate::ItemSubject;
 use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::{Count, Kind};
@@ -23,7 +24,7 @@ use mcrs_minecraft_loot_condition::{
 use mcrs_minecraft_loot_table::{KeyedSeed, LootTables};
 use mcrs_minecraft_loot_table_bake::{LootIssue, add_loot_tables, bake_loot_tables};
 use mcrs_minecraft_nbt_path::NbtPath;
-use mcrs_minecraft_predicate::{EntityView, ItemSubject};
+use mcrs_minecraft_predicate::EntityView;
 use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_registry_fixtures::{test_corpus, test_item_table, test_registries_with};
