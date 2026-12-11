@@ -43,7 +43,7 @@ pub enum ShapeFault {
 }
 
 impl ShapeError {
-    pub(crate) fn bad_shape(root: RootId) -> Self {
+    pub fn bad_shape(root: RootId) -> Self {
         match root {
             RootId::Component(component) => Self::BadShape(component),
             RootId::Predicate(_) | RootId::Named(_) => Self::Root {
@@ -54,7 +54,7 @@ impl ShapeError {
         }
     }
 
-    pub(crate) fn unknown_entry(root: RootId, table: NameTable) -> Self {
+    pub fn unknown_entry(root: RootId, table: NameTable) -> Self {
         match root {
             RootId::Component(component) => Self::UnknownEntry { component, table },
             RootId::Predicate(_) | RootId::Named(_) => Self::Root {
@@ -65,7 +65,7 @@ impl ShapeError {
         }
     }
 
-    pub(crate) fn unknown_tag(root: RootId, table: NameTable) -> Self {
+    pub fn unknown_tag(root: RootId, table: NameTable) -> Self {
         match root {
             RootId::Component(component) => Self::UnknownTag {
                 component,
@@ -80,7 +80,7 @@ impl ShapeError {
         }
     }
 
-    pub(crate) fn naming(self, unknown: ResourceLocation<'_>) -> Self {
+    pub fn naming(self, unknown: ResourceLocation<'_>) -> Self {
         match self {
             Self::Root { root, fault, .. } => Self::Root {
                 root,

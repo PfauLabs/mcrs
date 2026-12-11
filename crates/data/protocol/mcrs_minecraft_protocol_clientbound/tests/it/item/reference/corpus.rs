@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use mcrs_minecraft_item_predicate::BakedItemPredicate;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_shape::shapes::{ITEM_PREDICATE_ROOT, SHAPES};
-use mcrs_minecraft_item_shape::{Saved, SavedSeed};
+use mcrs_minecraft_item_shape_codec::{Saved, SavedSeed};
 use mcrs_minecraft_item_stack::{Count, ItemTemplate, Kind};
 use mcrs_minecraft_item_stack_saved::{read_saved_patch, read_saved_template, write_saved};
 use mcrs_minecraft_item_table::ItemTable;

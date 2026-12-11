@@ -3,13 +3,13 @@ use std::collections::BTreeMap;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_item_shape::RootId;
-use mcrs_minecraft_item_shape::Saved;
-use mcrs_minecraft_item_shape::SavedSeed;
-use mcrs_minecraft_item_shape::read_wire;
 use mcrs_minecraft_item_shape::shapes::{
     BLOCK_PREDICATE_ROOT, ENTITY_COMPONENTS_ROOT, ENTITY_PREDICATES_ROOT, ITEM_PREDICATE_ROOT,
     MOB_EFFECTS_PREDICATE_ROOT, SHAPES,
 };
+use mcrs_minecraft_item_shape_codec::Saved;
+use mcrs_minecraft_item_shape_codec::SavedSeed;
+use mcrs_minecraft_item_shape_codec::read_wire;
 use mcrs_minecraft_item_stack_fixtures::{report_names, same, unhex};
 use mcrs_minecraft_nbt::BinaryReadGuard;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;

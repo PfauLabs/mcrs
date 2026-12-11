@@ -1,7 +1,7 @@
 use mcrs_minecraft_item_shape::Leaf;
-use mcrs_minecraft_item_shape::TextTape;
 use mcrs_minecraft_item_shape::ValueRef;
 use mcrs_minecraft_item_shape::ValueView;
+use mcrs_minecraft_item_shape::tape::TextTape;
 use serde::Serialize;
 use serde::Serializer;
 use serde::ser::SerializeMap;

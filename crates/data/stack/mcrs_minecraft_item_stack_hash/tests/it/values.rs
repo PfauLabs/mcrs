@@ -2,7 +2,6 @@ use std::fs;
 
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
-use mcrs_minecraft_item_shape as item_shape;
 use mcrs_minecraft_item_shape::Holds;
 use mcrs_minecraft_item_shape::Leaf;
 use mcrs_minecraft_item_shape::Typed;
@@ -11,6 +10,7 @@ use mcrs_minecraft_item_shape::ValueRef;
 use mcrs_minecraft_item_shape::ValueView;
 use mcrs_minecraft_item_shape::Values;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
+use mcrs_minecraft_item_shape_codec as shape_codec;
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::ItemTemplate;
@@ -69,7 +69,7 @@ fn sample_values() -> Vec<(String, ComponentType, Vec<Vec<u8>>)> {
             .map(|sample| {
                 let wire = unhex(&sample.wire);
                 let mut value = Vec::new();
-                item_shape::read_wire(
+                shape_codec::read_wire(
                     &SHAPES,
                     component,
                     &mut wire.as_slice(),

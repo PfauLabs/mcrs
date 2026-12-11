@@ -1,13 +1,13 @@
 use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
-use mcrs_minecraft_item_shape::Saved;
-use mcrs_minecraft_item_shape::SavedSeed;
 use mcrs_minecraft_item_shape::ShapeError;
 use mcrs_minecraft_item_shape::ValueRef;
 use mcrs_minecraft_item_shape::ValueView;
-use mcrs_minecraft_item_shape::read_wire;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
-use mcrs_minecraft_item_shape::write_wire;
+use mcrs_minecraft_item_shape_codec::Saved;
+use mcrs_minecraft_item_shape_codec::SavedSeed;
+use mcrs_minecraft_item_shape_codec::read_wire;
+use mcrs_minecraft_item_shape_codec::write_wire;
 use mcrs_minecraft_item_stack_fixtures::same;
 use mcrs_minecraft_item_stack_hash::HashScratch;
 use mcrs_minecraft_item_stack_hash::hash_stack;

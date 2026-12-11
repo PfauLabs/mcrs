@@ -2,8 +2,8 @@ use std::fs;
 
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
-use mcrs_minecraft_item_shape::SavedSeed;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
+use mcrs_minecraft_item_shape_codec::SavedSeed;
 use mcrs_minecraft_item_stack_fixtures::ReportNames;
 use mcrs_minecraft_item_stack_fixtures::report_names;
 use mcrs_minecraft_item_stack_saved::read_saved_bytes;

@@ -13,8 +13,9 @@ use mcrs_minecraft_item_shape::shapes::{
     ENTITY_COMPONENTS_ROOT, ENTITY_PREDICATES_ROOT, MOB_EFFECTS_PREDICATE_ROOT, SHAPES,
 };
 use mcrs_minecraft_item_shape::{
-    EntryKey, EntryRef, Leaf, NameLookup, RootId, SavedSeed, ShapeError, ValueRef, ValueView,
+    EntryKey, EntryRef, Leaf, NameLookup, RootId, ShapeError, ValueRef, ValueView,
 };
+use mcrs_minecraft_item_shape_codec::SavedSeed;
 use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;

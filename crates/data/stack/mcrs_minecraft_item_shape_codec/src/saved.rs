@@ -15,31 +15,30 @@ use serde::ser::Error;
 use serde::ser::SerializeMap;
 use serde::ser::SerializeSeq;
 
-use crate::name_lookup::NameLookup;
-use crate::name_table::NameTable;
-use crate::saved_seed::in_range;
-use crate::shape::ArrayForm;
-use crate::shape::Field;
-use crate::shape::FieldDefault;
-use crate::shape::FloatRange;
-use crate::shape::Held;
-use crate::shape::InlineForm;
-use crate::shape::NbtForm;
-use crate::shape::NodeId;
-use crate::shape::Number;
-use crate::shape::RootId;
-use crate::shape::Roots;
-use crate::shape::Shape;
-use crate::shape::Single;
-use crate::shape::Tag;
-use crate::shape::Write;
-use crate::shape_error::ShapeError;
-use crate::shape_table::ShapeTable;
-use crate::tape::TapeForm;
-use crate::tape::TextTape;
-use crate::value_ref::ValueSplit;
-use crate::value_ref::read_var_int;
-use crate::value_ref::split_nbt;
+use mcrs_minecraft_item_shape::ArrayForm;
+use mcrs_minecraft_item_shape::Field;
+use mcrs_minecraft_item_shape::FieldDefault;
+use mcrs_minecraft_item_shape::FloatRange;
+use mcrs_minecraft_item_shape::Held;
+use mcrs_minecraft_item_shape::InlineForm;
+use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape::NameTable;
+use mcrs_minecraft_item_shape::NbtForm;
+use mcrs_minecraft_item_shape::NodeId;
+use mcrs_minecraft_item_shape::Number;
+use mcrs_minecraft_item_shape::RootId;
+use mcrs_minecraft_item_shape::Roots;
+use mcrs_minecraft_item_shape::Shape;
+use mcrs_minecraft_item_shape::ShapeError;
+use mcrs_minecraft_item_shape::ShapeTable;
+use mcrs_minecraft_item_shape::Single;
+use mcrs_minecraft_item_shape::Tag;
+use mcrs_minecraft_item_shape::ValueSplit;
+use mcrs_minecraft_item_shape::Write;
+use mcrs_minecraft_item_shape::read_var_int;
+use mcrs_minecraft_item_shape::split_nbt;
+use mcrs_minecraft_item_shape::tape::TapeForm;
+use mcrs_minecraft_item_shape::tape::TextTape;
 
 const ID: &str = "id";
 const COUNT: &str = "count";
@@ -153,7 +152,7 @@ impl<'a, L: NameLookup> Walk<'a, L> {
 
     fn float_in(self, range: FloatRange, input: &mut &[u8]) -> Result<f32, ShapeError> {
         let float = f32::from_be_bytes(self.fixed(input)?);
-        in_range(range, float).then_some(float).ok_or(self.bad())
+        range.contains(float).then_some(float).ok_or(self.bad())
     }
 
     fn count(self, input: &mut &[u8]) -> Result<usize, ShapeError> {

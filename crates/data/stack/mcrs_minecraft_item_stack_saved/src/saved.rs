@@ -28,9 +28,9 @@ use crate::saved_key::SavedKey;
 use crate::tag_number::TagNumber;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
-use mcrs_minecraft_item_shape::Saved;
 use mcrs_minecraft_item_shape::is_air;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
+use mcrs_minecraft_item_shape_codec::Saved;
 use mcrs_minecraft_item_stack::SavedError;
 use mcrs_minecraft_nbt::MAX_DEPTH;
 

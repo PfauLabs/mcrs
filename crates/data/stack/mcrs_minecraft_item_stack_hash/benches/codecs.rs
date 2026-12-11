@@ -6,8 +6,8 @@ use std::io::Cursor;
 
 use criterion::Criterion;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
-use mcrs_minecraft_item_shape as item_shape;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
+use mcrs_minecraft_item_shape_codec as shape_codec;
 use mcrs_minecraft_item_stack::ItemTemplate;
 use mcrs_minecraft_item_stack::PatchEntry;
 use mcrs_minecraft_item_stack::UndecodedWireValue;
@@ -105,7 +105,7 @@ fn shaped(stack: &ItemTemplate, component: ComponentType) -> Result<ItemTemplate
         .strip_prefix(head.as_slice())
         .ok_or_else(|| failed("frame head", component.0))?;
     let mut value = Vec::new();
-    item_shape::read_wire(
+    shape_codec::read_wire(
         &SHAPES,
         component,
         &mut input,
@@ -196,7 +196,7 @@ fn report(cases: &[Recorded]) {
             per_stack(cases, |case| {
                 let mut input = case.wire.get(5..).unwrap_or_default();
                 let mut value = Vec::new();
-                sink(item_shape::read_wire(
+                sink(shape_codec::read_wire(
                     &SHAPES,
                     case.component,
                     &mut input,

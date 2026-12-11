@@ -1,8 +1,8 @@
 use std::collections::BTreeMap;
 
 use mcrs_minecraft_fixtures::fixture;
-use mcrs_minecraft_item_shape::Saved;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
+use mcrs_minecraft_item_shape_codec::Saved;
 use mcrs_minecraft_item_stack_fixtures::COMPONENT_TYPES;
 use mcrs_minecraft_item_stack_fixtures::same;
 use mcrs_minecraft_item_stack_hash::HashScratch;

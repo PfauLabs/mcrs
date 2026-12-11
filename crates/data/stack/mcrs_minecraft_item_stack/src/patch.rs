@@ -3,9 +3,9 @@ use core::ops::Deref;
 
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::NameLookup;
-use mcrs_minecraft_item_shape::SavedSeed;
 use mcrs_minecraft_item_shape::TypedWrite;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
+use mcrs_minecraft_item_shape_codec::SavedSeed;
 
 use crate::PatchEntry;
 use crate::Prototype;

@@ -16,11 +16,11 @@ use crate::var_int::length;
 use crate::var_int::put_length;
 use crate::var_int::put_var_int;
 use crate::var_int::read_var_int;
-use mcrs_minecraft_item_shape as item_shape;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_shape::is_air;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
+use mcrs_minecraft_item_shape_codec as shape_codec;
 use mcrs_minecraft_item_stack_saved::check_nbt_depth;
 
 pub fn read_wire<L: NameLookup>(
@@ -184,7 +184,7 @@ pub(crate) fn read_value<L: NameLookup>(
     depth: u32,
 ) -> Result<UndecodedWireValue, WireError> {
     let mut value = Vec::new();
-    item_shape::read_wire(
+    shape_codec::read_wire(
         &SHAPES,
         component,
         input,
@@ -249,7 +249,7 @@ pub(crate) fn write_value<L: NameLookup>(
     names: &L,
     output: &mut Vec<u8>,
 ) -> Result<(), WireError> {
-    item_shape::write_wire(&SHAPES, value.component(), value.bytes(), names, output)
+    shape_codec::write_wire(&SHAPES, value.component(), value.bytes(), names, output)
         .map_err(WireError::of_shape)
 }
 

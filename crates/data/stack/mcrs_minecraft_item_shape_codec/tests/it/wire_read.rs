@@ -4,8 +4,9 @@ use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_item_shape::{
     Equality, Field, FieldDefault, NameLookup, NameTable, NoNames, NodeId, OutOfRange, Root, Shape,
-    ShapeError, ShapeTable, Wire, WireRead, read_wire, write_wire,
+    ShapeError, ShapeTable, Wire, WireRead,
 };
+use mcrs_minecraft_item_shape_codec::{read_wire, write_wire};
 use mcrs_minecraft_item_stack_fixtures::{report_names, same, unhex};
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_resource::ResourceLocation;

@@ -6,9 +6,8 @@ use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataC
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_equipment::AttributeModifiers;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
-use mcrs_minecraft_item_shape::{
-    EntryKey, Holds, NameLookup, RootId, SavedSeed, ValueRef, ValueView,
-};
+use mcrs_minecraft_item_shape::{EntryKey, Holds, NameLookup, RootId, ValueRef, ValueView};
+use mcrs_minecraft_item_shape_codec::SavedSeed;
 use mcrs_minecraft_item_stack::Damage;
 use mcrs_minecraft_item_stack::MaxDamage;
 use mcrs_minecraft_item_table::ItemTable;

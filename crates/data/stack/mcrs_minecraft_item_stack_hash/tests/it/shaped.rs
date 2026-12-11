@@ -7,11 +7,11 @@ use std::str::FromStr;
 use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
-use mcrs_minecraft_item_shape as item_shape;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
-use mcrs_minecraft_item_shape::Saved;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
+use mcrs_minecraft_item_shape_codec as shape_codec;
+use mcrs_minecraft_item_shape_codec::Saved;
 use mcrs_minecraft_item_stack::ItemTemplate;
 use mcrs_minecraft_item_stack::PatchEntry;
 use mcrs_minecraft_item_stack::SavedError;
@@ -130,7 +130,7 @@ fn the_walk_writes_the_recorded_saved_form_and_hash_of_each_shaped_sample() {
         for sample in samples {
             let wire = unhex(&sample.wire);
             let mut value = Vec::new();
-            item_shape::read_wire(
+            shape_codec::read_wire(
                 &SHAPES,
                 component,
                 &mut wire.as_slice(),

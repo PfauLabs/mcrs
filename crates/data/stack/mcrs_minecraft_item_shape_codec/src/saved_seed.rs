@@ -23,48 +23,48 @@ use serde::de::MapAccess;
 use serde::de::SeqAccess;
 use serde::de::Visitor;
 
-use crate::name_lookup::NameLookup;
-use crate::name_table::NameTable;
-use crate::shape::CharRange;
-use crate::shape::Field;
-use crate::shape::FieldDefault;
-use crate::shape::FloatRange;
-use crate::shape::Held;
-use crate::shape::InlineForm;
-use crate::shape::IntForm;
-use crate::shape::NbtForm;
-use crate::shape::NodeId;
-use crate::shape::Number;
-use crate::shape::Read;
-use crate::shape::RootId;
-use crate::shape::Roots;
-use crate::shape::Shape;
-use crate::shape::Single;
-use crate::shape::Tag;
-use crate::shape_error::ShapeError;
-use crate::shape_table::ShapeTable;
-use crate::tape;
-use crate::tape::Capture;
-use crate::tape::Replay;
-use crate::tape::TapeForm;
-use crate::tape::TextTape;
-use crate::value_ref::Earlier;
-use crate::value_ref::ValueSplit;
-use crate::value_ref::read_var_int;
+use mcrs_minecraft_item_shape::CharRange;
+use mcrs_minecraft_item_shape::Earlier;
+use mcrs_minecraft_item_shape::Field;
+use mcrs_minecraft_item_shape::FieldDefault;
+use mcrs_minecraft_item_shape::Held;
+use mcrs_minecraft_item_shape::InlineForm;
+use mcrs_minecraft_item_shape::IntForm;
+use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape::NameTable;
+use mcrs_minecraft_item_shape::NbtForm;
+use mcrs_minecraft_item_shape::NodeId;
+use mcrs_minecraft_item_shape::Number;
+use mcrs_minecraft_item_shape::Read;
+use mcrs_minecraft_item_shape::RootId;
+use mcrs_minecraft_item_shape::Roots;
+use mcrs_minecraft_item_shape::Shape;
+use mcrs_minecraft_item_shape::ShapeError;
+use mcrs_minecraft_item_shape::ShapeTable;
+use mcrs_minecraft_item_shape::Single;
+use mcrs_minecraft_item_shape::Tag;
+use mcrs_minecraft_item_shape::ValueSplit;
+use mcrs_minecraft_item_shape::read_var_int;
+use mcrs_minecraft_item_shape::tape;
+use mcrs_minecraft_item_shape::tape::Capture;
+use mcrs_minecraft_item_shape::tape::Replay;
+use mcrs_minecraft_item_shape::tape::TapeForm;
+use mcrs_minecraft_item_shape::tape::TextTape;
 
-const ID: &str = "id";
-const COUNT: &str = "count";
-const COMPONENTS: &str = "components";
-const SLOT: &str = "slot";
-const ITEM: &str = "item";
+use crate::lenient_value::LenientValue;
+use crate::number_seed::NumberSeed;
+use crate::scalar::Scalar;
+use crate::stack_key::BoundKey;
+use crate::stack_key::ID;
+use crate::stack_key::SlotKey;
+use crate::stack_key::StackKey;
+
 const TAG_MARKER: char = '#';
 const REMOVAL_MARKER: char = '!';
 const MAX_COUNT: i32 = 99;
 const VALUE: u8 = 0;
 const REMOVAL: u8 = 1;
 const SLOT_SIZE: usize = 4;
-const MIN: &str = "min";
-const MAX: &str = "max";
 
 pub struct SavedSeed<'a, L> {
     seed: NodeSeed<'a, 'a, L>,
@@ -195,80 +195,6 @@ impl<L> Clone for SavedReader<'_, L> {
 
 impl<L> Copy for SavedReader<'_, L> {}
 
-#[derive(Clone, Copy)]
-enum Scalar<'s> {
-    Bool(bool),
-    Int(i64),
-    Float(f64),
-    Str(&'s str),
-}
-
-impl<'s> Scalar<'s> {
-    fn boolean(self) -> Option<bool> {
-        match self {
-            Self::Bool(value) => Some(value),
-            Self::Int(value) => Some(value != 0),
-            Self::Float(value) => Some(value != 0.0),
-            Self::Str(_) => None,
-        }
-    }
-
-    fn int(self) -> Option<i32> {
-        match self {
-            Self::Int(value) => Some(value as i32),
-            Self::Float(value) => Some(value as i32),
-            Self::Bool(_) | Self::Str(_) => None,
-        }
-    }
-
-    fn long(self) -> Option<i64> {
-        match self {
-            Self::Int(value) => Some(value),
-            Self::Float(value) => Some(value as i64),
-            Self::Bool(_) | Self::Str(_) => None,
-        }
-    }
-
-    fn float(self) -> Option<f32> {
-        match self {
-            Self::Int(value) => Some(value as f32),
-            Self::Float(value) => Some(value as f32),
-            Self::Bool(_) | Self::Str(_) => None,
-        }
-    }
-
-    fn double(self) -> Option<f64> {
-        match self {
-            Self::Int(value) => Some(value as f64),
-            Self::Float(value) => Some(value),
-            Self::Bool(_) | Self::Str(_) => None,
-        }
-    }
-
-    fn text(self) -> Option<&'s str> {
-        match self {
-            Self::Str(text) => Some(text),
-            Self::Bool(_) | Self::Int(_) | Self::Float(_) => None,
-        }
-    }
-}
-
-#[derive(Clone, Copy)]
-enum Cases<'t> {
-    Record(&'t [Field]),
-    Choice {
-        cases: &'t [NodeId],
-        order: Option<&'t [u8]>,
-    },
-}
-
-#[derive(Clone, Copy)]
-struct Case<'t> {
-    index: usize,
-    prefix: usize,
-    fields: &'t [Field],
-}
-
 enum Key {
     Field {
         slot: usize,
@@ -316,25 +242,39 @@ struct PatchEntry {
 }
 
 #[derive(Clone, Copy)]
-enum StackKey {
-    Id,
-    Count,
-    Components,
-    Other,
+enum Cases<'t> {
+    Record(&'t [Field]),
+    Choice {
+        cases: &'t [NodeId],
+        order: Option<&'t [u8]>,
+    },
 }
 
 #[derive(Clone, Copy)]
-enum BoundKey {
-    Min,
-    Max,
-    Other,
+struct Case<'t> {
+    index: usize,
+    prefix: usize,
+    fields: &'t [Field],
 }
 
-#[derive(Clone, Copy)]
-enum SlotKey {
-    Slot,
-    Item,
-    Other,
+fn slots(cases: Cases<'_>) -> usize {
+    match cases {
+        Cases::Record(_) => 1,
+        Cases::Choice {
+            order: Some(order), ..
+        } => order.len(),
+        Cases::Choice { cases, order: None } => cases.len(),
+    }
+}
+
+fn case_index(cases: Cases<'_>, slot: usize) -> Option<usize> {
+    match cases {
+        Cases::Record(_) => (slot == 0).then_some(0),
+        Cases::Choice {
+            order: Some(order), ..
+        } => order.get(slot).copied().map(usize::from),
+        Cases::Choice { order: None, .. } => Some(slot),
+    }
 }
 
 enum Keyed {
@@ -467,7 +407,7 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
             Shape::Long => out.extend(scalar.long().ok_or_else(|| self.bad())?.to_be_bytes()),
             Shape::Float(range) => {
                 let float = scalar.float().ok_or_else(|| self.bad())?;
-                if !in_range(*range, float) {
+                if !range.contains(float) {
                     return Err(self.bad());
                 }
                 out.extend(float.to_be_bytes());
@@ -530,7 +470,9 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
     ) -> Result<(), A::Error> {
         let mut min = None;
         let mut max = None;
-        while let Some(key) = map.next_key_seed(StrSeed(|name: &str| Ok(bound_key(name))))? {
+        while let Some(key) =
+            map.next_key_seed(StrSeed(|name: &str| Ok(BoundKey::from_name(name))))?
+        {
             match key {
                 BoundKey::Min => min = Some(map.next_value_seed(NumberSeed)?),
                 BoundKey::Max => max = Some(map.next_value_seed(NumberSeed)?),
@@ -1567,7 +1509,9 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
         let scratch = out.len();
         let mut item = None;
         let mut count = None;
-        while let Some(key) = map.next_key_seed(StrSeed(|name: &str| Ok(stack_key(name))))? {
+        while let Some(key) =
+            map.next_key_seed(StrSeed(|name: &str| Ok(StackKey::from_name(name))))?
+        {
             match key {
                 StackKey::Id => {
                     item = Some(map.next_value_seed(StrSeed(|text: &str| self.item(text)))?);
@@ -1780,7 +1724,9 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
         out.extend([0; SLOT_SIZE]);
         let mut slot = None;
         let mut item = false;
-        while let Some(key) = map.next_key_seed(StrSeed(|name: &str| Ok(slot_key(name))))? {
+        while let Some(key) =
+            map.next_key_seed(StrSeed(|name: &str| Ok(SlotKey::from_name(name))))?
+        {
             match key {
                 SlotKey::Slot => slot = Some(map.next_value_seed(NumberSeed)?),
                 SlotKey::Item if !item => {
@@ -1803,18 +1749,6 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
     }
 }
 
-pub(crate) fn in_range(range: FloatRange, value: f32) -> bool {
-    match range {
-        FloatRange::Any => true,
-        FloatRange::Closed { min, max } => {
-            value.total_cmp(&min).is_ge() && value.total_cmp(&max).is_le()
-        }
-        FloatRange::AboveMin { min, max } => {
-            value.total_cmp(&min).is_gt() && value.total_cmp(&max).is_le()
-        }
-    }
-}
-
 fn channel(value: f32) -> u32 {
     let scaled = value * 255.0;
     let truncated = scaled as i32;
@@ -1824,51 +1758,6 @@ fn channel(value: f32) -> u32 {
         truncated
     };
     (floor & 0xFF).cast_unsigned()
-}
-
-fn slots(cases: Cases<'_>) -> usize {
-    match cases {
-        Cases::Record(_) => 1,
-        Cases::Choice {
-            order: Some(order), ..
-        } => order.len(),
-        Cases::Choice { cases, order: None } => cases.len(),
-    }
-}
-
-fn case_index(cases: Cases<'_>, slot: usize) -> Option<usize> {
-    match cases {
-        Cases::Record(_) => (slot == 0).then_some(0),
-        Cases::Choice {
-            order: Some(order), ..
-        } => order.get(slot).copied().map(usize::from),
-        Cases::Choice { order: None, .. } => Some(slot),
-    }
-}
-
-fn stack_key(name: &str) -> StackKey {
-    match name {
-        ID => StackKey::Id,
-        COUNT => StackKey::Count,
-        COMPONENTS => StackKey::Components,
-        _ => StackKey::Other,
-    }
-}
-
-fn bound_key(name: &str) -> BoundKey {
-    match name {
-        MIN => BoundKey::Min,
-        MAX => BoundKey::Max,
-        _ => BoundKey::Other,
-    }
-}
-
-fn slot_key(name: &str) -> SlotKey {
-    match name {
-        SLOT => SlotKey::Slot,
-        ITEM => SlotKey::Item,
-        _ => SlotKey::Other,
-    }
 }
 
 struct NodeSeed<'t, 'o, L> {
@@ -2064,126 +1953,5 @@ impl<R, F: FnOnce(&str) -> Result<R, ShapeError>> Visitor<'_> for StrSeed<F> {
 
     fn visit_str<E: de::Error>(self, value: &str) -> Result<R, E> {
         (self.0)(value).map_err(fail)
-    }
-}
-
-struct NumberSeed;
-
-impl<'de> DeserializeSeed<'de> for NumberSeed {
-    type Value = Scalar<'static>;
-
-    fn deserialize<D: Deserializer<'de>>(self, deserializer: D) -> Result<Self::Value, D::Error> {
-        deserializer.deserialize_any(self)
-    }
-}
-
-impl Visitor<'_> for NumberSeed {
-    type Value = Scalar<'static>;
-
-    fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str("a number")
-    }
-
-    fn visit_i64<E: de::Error>(self, value: i64) -> Result<Self::Value, E> {
-        Ok(Scalar::Int(value))
-    }
-
-    fn visit_u64<E: de::Error>(self, value: u64) -> Result<Self::Value, E> {
-        Ok(Scalar::Int(value.cast_signed()))
-    }
-
-    fn visit_f64<E: de::Error>(self, value: f64) -> Result<Self::Value, E> {
-        Ok(Scalar::Float(value))
-    }
-}
-
-enum LenientValue {
-    Absent,
-    NotANumber,
-    Tag(NbtTag),
-}
-
-impl<'de> Deserialize<'de> for LenientValue {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        deserializer.deserialize_any(LenientVisitor)
-    }
-}
-
-struct LenientVisitor;
-
-impl<'de> Visitor<'de> for LenientVisitor {
-    type Value = LenientValue;
-
-    fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str("a saved value")
-    }
-
-    fn visit_none<E: de::Error>(self) -> Result<Self::Value, E> {
-        Ok(LenientValue::Absent)
-    }
-
-    fn visit_unit<E: de::Error>(self) -> Result<Self::Value, E> {
-        Ok(LenientValue::Absent)
-    }
-
-    fn visit_some<D: Deserializer<'de>>(self, deserializer: D) -> Result<Self::Value, D::Error> {
-        deserializer.deserialize_any(self)
-    }
-
-    fn visit_bool<E: de::Error>(self, _: bool) -> Result<Self::Value, E> {
-        Ok(LenientValue::NotANumber)
-    }
-
-    fn visit_i8<E: de::Error>(self, value: i8) -> Result<Self::Value, E> {
-        Ok(LenientValue::Tag(NbtTag::Byte(value)))
-    }
-
-    fn visit_i16<E: de::Error>(self, value: i16) -> Result<Self::Value, E> {
-        Ok(LenientValue::Tag(NbtTag::Short(value)))
-    }
-
-    fn visit_i32<E: de::Error>(self, value: i32) -> Result<Self::Value, E> {
-        Ok(LenientValue::Tag(NbtTag::Int(value)))
-    }
-
-    fn visit_i64<E: de::Error>(self, value: i64) -> Result<Self::Value, E> {
-        Ok(LenientValue::Tag(
-            i32::try_from(value).map_or(NbtTag::Long(value), NbtTag::Int),
-        ))
-    }
-
-    fn visit_u64<E: de::Error>(self, value: u64) -> Result<Self::Value, E> {
-        Ok(
-            i64::try_from(value).map_or(LenientValue::NotANumber, |value| {
-                LenientValue::Tag(i32::try_from(value).map_or(NbtTag::Long(value), NbtTag::Int))
-            }),
-        )
-    }
-
-    fn visit_f32<E: de::Error>(self, value: f32) -> Result<Self::Value, E> {
-        Ok(LenientValue::Tag(NbtTag::Float(value)))
-    }
-
-    fn visit_f64<E: de::Error>(self, value: f64) -> Result<Self::Value, E> {
-        Ok(LenientValue::Tag(NbtTag::Double(value)))
-    }
-
-    fn visit_str<E: de::Error>(self, value: &str) -> Result<Self::Value, E> {
-        Ok(LenientValue::Tag(NbtTag::String(value.into())))
-    }
-
-    fn visit_seq<A: SeqAccess<'de>>(self, seq: A) -> Result<Self::Value, A::Error> {
-        <NbtTag as Deserialize>::deserialize(de::value::SeqAccessDeserializer::new(seq))
-            .map(LenientValue::Tag)
-    }
-
-    fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Self::Value, A::Error> {
-        <NbtTag as Deserialize>::deserialize(de::value::MapAccessDeserializer::new(map))
-            .map(LenientValue::Tag)
-    }
-
-    fn visit_enum<A: de::EnumAccess<'de>>(self, data: A) -> Result<Self::Value, A::Error> {
-        <NbtTag as Deserialize>::deserialize(de::value::EnumAccessDeserializer::new(data))
-            .map(LenientValue::Tag)
     }
 }

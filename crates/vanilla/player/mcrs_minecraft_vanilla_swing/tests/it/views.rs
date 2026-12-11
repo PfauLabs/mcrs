@@ -23,7 +23,7 @@ const VALUE_LEVEL: u32 = 3;
 
 fn value(component: DataComponentType, wire: &[u8]) -> Vec<u8> {
     let mut value = Vec::new();
-    mcrs_minecraft_item_shape::read_wire(
+    mcrs_minecraft_item_shape_codec::read_wire(
         &SHAPES,
         ComponentType(component.id().number()),
         &mut &wire[..],

@@ -7,9 +7,8 @@ use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentTy
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
-use mcrs_minecraft_item_shape::{
-    EntryRef, Leaf, NameLookup, NameTable, Saved, ValueView, Values, read_wire, write_wire,
-};
+use mcrs_minecraft_item_shape::{EntryRef, Leaf, NameLookup, NameTable, ValueView, Values};
+use mcrs_minecraft_item_shape_codec::{Saved, read_wire, write_wire};
 use mcrs_minecraft_item_stack::{
     Count, ItemStack, ItemTemplate, Kind, PatchEntry, Prototypes, UndecodedWireValue,
 };

@@ -8,7 +8,8 @@ use mcrs_minecraft_item_shape::shapes::{
     ITEM_PREDICATE_COUNT, ITEM_PREDICATE_ITEMS, ITEM_PREDICATE_PREDICATES, ITEM_PREDICATE_ROOT,
     SHAPES,
 };
-use mcrs_minecraft_item_shape::{NameLookup, SavedSeed, ValueRef, ValueView};
+use mcrs_minecraft_item_shape::{NameLookup, ValueRef, ValueView};
+use mcrs_minecraft_item_shape_codec::SavedSeed;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_item_table::StackWithTable;

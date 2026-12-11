@@ -218,6 +218,20 @@ pub enum FloatRange {
     AboveMin { min: f32, max: f32 },
 }
 
+impl FloatRange {
+    pub fn contains(self, value: f32) -> bool {
+        match self {
+            Self::Any => true,
+            Self::Closed { min, max } => {
+                value.total_cmp(&min).is_ge() && value.total_cmp(&max).is_le()
+            }
+            Self::AboveMin { min, max } => {
+                value.total_cmp(&min).is_gt() && value.total_cmp(&max).is_le()
+            }
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct CharRange {
     pub first: u32,

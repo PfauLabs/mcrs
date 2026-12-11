@@ -135,6 +135,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_item_predicate`: The item predicate and the data component predicates, baked from their saved form and matched against an item stack
 - `mcrs_minecraft_item_registries`: The item table load from the registries: item definition files, the registry names an item names and the loaded item table
 - `mcrs_minecraft_item_shape`: The shape of each item component type as data, and the check of a wire value by its shape
+- `mcrs_minecraft_item_shape_codec`: The saved and the wire codecs of an item component value, read and written by its shape
 - `mcrs_minecraft_item_stack`: The kind, count, patch and prototype of an item stack, and the typed views of its components
 - `mcrs_minecraft_item_stack_hash`: The hash of an item stack and of each item component, and the match of a hashed stack
 - `mcrs_minecraft_item_stack_saved`: The saved form of an item stack and of each item component

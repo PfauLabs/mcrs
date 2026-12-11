@@ -57,7 +57,7 @@ impl<'t> ShapeTable<'t> {
         }
     }
 
-    pub(crate) fn node_count(&self) -> usize {
+    pub fn node_count(&self) -> usize {
         self.nodes.len()
     }
 
@@ -92,7 +92,7 @@ impl<'t> ShapeTable<'t> {
         Ok(start.get(..used).unwrap_or_default())
     }
 
-    pub(crate) fn root(&self, component: ComponentType) -> Result<&'t Root, ShapeError> {
+    pub fn root(&self, component: ComponentType) -> Result<&'t Root, ShapeError> {
         self.components
             .get(usize::from(component.0))
             .ok_or(ShapeError::UnknownComponentType(i32::from(component.0)))

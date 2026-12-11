@@ -8,8 +8,9 @@ use mcrs_minecraft_item_shape::shapes::{
     BLOCK_PREDICATE_PREDICATES, BLOCK_PREDICATE_ROOT, BLOCK_PREDICATE_STATE, SHAPES,
 };
 use mcrs_minecraft_item_shape::{
-    EntryKey, EntrySet, Leaf, NameLookup, SavedSeed, ShapeError, ValueRef, ValueView,
+    EntryKey, EntrySet, Leaf, NameLookup, ShapeError, ValueRef, ValueView,
 };
+use mcrs_minecraft_item_shape_codec::SavedSeed;
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
 use mcrs_minecraft_registries::{IdSet, Registries};

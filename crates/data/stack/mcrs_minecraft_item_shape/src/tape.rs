@@ -52,10 +52,7 @@ fn malformed() -> de::value::Error {
     de::Error::custom(ShapeError::Malformed)
 }
 
-pub(crate) fn record<T: Serialize + ?Sized>(
-    value: &T,
-    output: &mut Vec<u8>,
-) -> Result<(), ShapeError> {
+pub fn record<T: Serialize + ?Sized>(value: &T, output: &mut Vec<u8>) -> Result<(), ShapeError> {
     value.serialize(Recorder { output })
 }
 
@@ -474,7 +471,7 @@ pub(crate) fn take_u32(input: &mut &[u8]) -> Option<usize> {
     usize::try_from(u32::from_le_bytes(*head)).ok()
 }
 
-pub(crate) fn split<'a>(input: &mut &'a [u8]) -> Option<&'a [u8]> {
+pub fn split<'a>(input: &mut &'a [u8]) -> Option<&'a [u8]> {
     let whole = *input;
     let mut rest = whole;
     let (&tag, tail) = rest.split_first()?;
@@ -510,10 +507,10 @@ pub(crate) fn split<'a>(input: &mut &'a [u8]) -> Option<&'a [u8]> {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct TextTape<'a>(pub(crate) &'a [u8], pub(crate) TapeForm);
+pub struct TextTape<'a>(pub &'a [u8], pub TapeForm);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum TapeForm {
+pub enum TapeForm {
     Binary,
     Json,
 }
@@ -880,7 +877,7 @@ impl<'de> de::VariantAccess<'de> for TextTape<'de> {
     }
 }
 
-pub(crate) trait Replay {
+pub trait Replay {
     fn replay<E: de::Error>(self, recorded: &[u8]) -> Result<(), E>;
 }
 
@@ -892,9 +889,9 @@ impl Replay for NoReplay {
     }
 }
 
-pub(crate) struct Capture<'o, R> {
-    pub(crate) output: &'o mut Vec<u8>,
-    pub(crate) then: R,
+pub struct Capture<'o, R> {
+    pub output: &'o mut Vec<u8>,
+    pub then: R,
 }
 
 impl<R: Replay> Capture<'_, R> {

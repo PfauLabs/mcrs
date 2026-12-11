@@ -3,7 +3,8 @@ use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentTy
 use mcrs_minecraft_item_shape::shapes::{
     BOOK_TITLE_ROOT, SHAPES, WRITABLE_BOOK_PAGE_ROOT, WRITTEN_BOOK_PAGE_ROOT,
 };
-use mcrs_minecraft_item_shape::{NoNames, RootId, SavedSeed};
+use mcrs_minecraft_item_shape::{NoNames, RootId};
+use mcrs_minecraft_item_shape_codec::SavedSeed;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
 use serde::de::{self, DeserializeSeed};

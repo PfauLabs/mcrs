@@ -1290,20 +1290,20 @@ fn compound_has(mut entries: &[u8], kind: u8, key: &[u8], value: &[u8]) -> Optio
 }
 
 #[derive(Clone, Copy)]
-pub(crate) struct Earlier {
-    pub(crate) start: usize,
-    pub(crate) end: usize,
-    pub(crate) count: i32,
+pub struct Earlier {
+    pub start: usize,
+    pub end: usize,
+    pub count: i32,
 }
 
 #[derive(Clone, Copy)]
-pub(crate) struct ValueSplit<'t> {
+pub struct ValueSplit<'t> {
     table: ShapeTable<'t>,
     root: RootId,
 }
 
 impl<'t> ValueSplit<'t> {
-    pub(crate) fn new(table: ShapeTable<'t>, root: RootId) -> Self {
+    pub fn new(table: ShapeTable<'t>, root: RootId) -> Self {
         Self { table, root }
     }
 
@@ -1322,22 +1322,18 @@ impl<'t> ValueSplit<'t> {
         self.table.node(node).ok_or(self.bad())
     }
 
-    pub(crate) fn predicate_root(self, id: i32) -> Result<NodeId, ShapeError> {
+    pub fn predicate_root(self, id: i32) -> Result<NodeId, ShapeError> {
         u16::try_from(id)
             .ok()
             .and_then(|id| self.table.predicate_root(id))
             .ok_or(self.bad())
     }
 
-    pub(crate) fn split<'a>(
-        self,
-        node: NodeId,
-        input: &mut &'a [u8],
-    ) -> Result<&'a [u8], ShapeError> {
+    pub fn split<'a>(self, node: NodeId, input: &mut &'a [u8]) -> Result<&'a [u8], ShapeError> {
         self.split_place(Place::Node(node), input)
     }
 
-    pub(crate) fn split_stack<'a>(self, input: &mut &'a [u8]) -> Result<&'a [u8], ShapeError> {
+    pub fn split_stack<'a>(self, input: &mut &'a [u8]) -> Result<&'a [u8], ShapeError> {
         self.split_place(Place::Stack, input)
     }
 
@@ -1357,7 +1353,7 @@ impl<'t> ValueSplit<'t> {
         start.get(..used).ok_or(self.bad())
     }
 
-    pub(crate) fn defaulted_item(self, field: &Field) -> Option<NodeId> {
+    pub fn defaulted_item(self, field: &Field) -> Option<NodeId> {
         match (field.default, self.table.node(field.shape)) {
             (FieldDefault::Constant(_) | FieldDefault::Field(_), Some(Shape::Optional(item))) => {
                 Some(*item)
@@ -1366,11 +1362,11 @@ impl<'t> ValueSplit<'t> {
         }
     }
 
-    pub(crate) fn value_node(self, field: &Field) -> NodeId {
+    pub fn value_node(self, field: &Field) -> NodeId {
         self.defaulted_item(field).unwrap_or(field.shape)
     }
 
-    pub(crate) fn field_range(
+    pub fn field_range(
         self,
         fields: &[Field],
         index: usize,
@@ -1386,7 +1382,7 @@ impl<'t> ValueSplit<'t> {
         Ok(start..start.saturating_add(value.len()))
     }
 
-    pub(crate) fn default(
+    pub fn default(
         self,
         fields: &[Field],
         index: usize,
@@ -1412,7 +1408,7 @@ impl<'t> ValueSplit<'t> {
         }
     }
 
-    pub(crate) fn contains(
+    pub fn contains(
         self,
         item: NodeId,
         earlier: Earlier,
@@ -1428,7 +1424,7 @@ impl<'t> ValueSplit<'t> {
         Ok(false)
     }
 
-    pub(crate) fn group_all(
+    pub fn group_all(
         self,
         item: NodeId,
         key: u8,
@@ -1672,10 +1668,7 @@ impl<'t> ValueSplit<'t> {
     }
 }
 
-pub(crate) fn split_compound<'a>(
-    input: &mut &'a [u8],
-    bad: ShapeError,
-) -> Result<&'a [u8], ShapeError> {
+pub fn split_compound<'a>(input: &mut &'a [u8], bad: ShapeError) -> Result<&'a [u8], ShapeError> {
     match input.first() {
         Some(&COMPOUND_TAG) => split_nbt(input, bad),
         Some(_) => Err(bad),
@@ -1685,14 +1678,14 @@ pub(crate) fn split_compound<'a>(
 
 const COMPOUND_TAG: u8 = 10;
 
-pub(crate) fn split_nbt<'a>(input: &mut &'a [u8], bad: ShapeError) -> Result<&'a [u8], ShapeError> {
+pub fn split_nbt<'a>(input: &mut &'a [u8], bad: ShapeError) -> Result<&'a [u8], ShapeError> {
     mcrs_minecraft_nbt::split_wire(input).map_err(|error| match error.kind() {
         ErrorKind::UnexpectedEnd => ShapeError::UnexpectedEnd,
         _ => bad,
     })
 }
 
-pub(crate) fn read_var_int(input: &mut &[u8], bad: ShapeError) -> Result<i32, ShapeError> {
+pub fn read_var_int(input: &mut &[u8], bad: ShapeError) -> Result<i32, ShapeError> {
     VarInt::decode(input)
         .map(|VarInt(value)| value)
         .map_err(|error| match error.kind() {

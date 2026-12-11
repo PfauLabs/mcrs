@@ -200,6 +200,16 @@ who delegated the design decisions.
     stays, and no crate keeps a line of `wide-directory`. A command checks the registry and
     the users of the set, as section "The dispatch of the placers" of RFD 48 shows.
 
+A determination of 2026-12-11 comes from RFD 46. The coordinator decided it for the maintainer,
+who delegated the design decisions.
+
+27. **`mcrs_minecraft_item_shape` splits into the shape with its value view, and the codecs.**
+    The lower part keeps the shape data, the value view, the text tape and the wire check. The
+    upper part `mcrs_minecraft_item_shape_codec` holds the saved read, the saved write, the wire
+    read and the wire write. The cut passes determination 13: `mcrs_minecraft_item_equipment`
+    builds with the lower part and without the upper part. The edge goes one way. Each part has
+    at most 15 entries, and no file of either part is over the `long-file` limit.
+
 The maintainer also gave a correction to the check command. The command is
 `cargo tree -i <crate> -e normal --prefix none`. A plain `cargo tree -p` prints the whole
 workspace, because `feature-unification = "workspace"` is set.
@@ -552,3 +562,6 @@ A crate of `tools/` is not a witness. Open question 9 is settled for `tools/` an
 2026-12-11, determination from RFD 48: the coordinator made determination 26 for the maintainer.
 A cut inside a set that one static registry selects follows the one-way `crate::` edges and
 needs no witness. The count of 15 stays.
+
+2026-12-11, determination from RFD 46: the coordinator made determination 27 for the maintainer.
+`mcrs_minecraft_item_shape` splits into the shape and its codecs.
