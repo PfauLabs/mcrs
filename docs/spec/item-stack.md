@@ -8,7 +8,8 @@ type of this game version.
 
 Sections 8.1 to 8.9 state the shape of 48 component types. For
 each other component type that section 7 does not state, this document gives only the row of
-section 8. The shape file of STK-SHP-065 states the shape of each component type as data.
+section 8. The shape file of STK-SHP-065 states the shape of each component type as data. It also
+states the shape of five values that are not components (standalone roots).
 
 ## 0. Conventions
 
@@ -78,6 +79,8 @@ section 8. The shape file of STK-SHP-065 states the shape of each component type
   merchant (section 6.8).
 - **Listed component**: a component in the list of an item cost.
 - **Payment slot**: one of the two slots of the trade screen that take the prices of an offer.
+- **Standalone root**: a named entry of the section `roots` of the shape file. It gives the shape
+  of a value that is not a component and not the value of a predicate type (STK-SHP-065).
 
 ### 0.2 Provenance
 
@@ -115,6 +118,8 @@ section 8. The shape file of STK-SHP-065 states the shape of each component type
 - `tools/item-component-samples/limits.json`: the cases of experiment E39.
 - `tools/item-component-samples/quota.json`: the cases of experiment E40.
 - `tools/item-component-samples/unknown-names.json`: the cases of experiment E42.
+- `tools/vanilla-server/experiments/predicate-roots/make_pack.py`: the script that writes the data
+  pack of experiment E43.
 - `docs/spec/fixtures/item-unknown-names.json`: the output of the game for the cases of experiment
   E42.
 - `assets/mcrs/reports/names.json`: the entry names of each registry, in a list for each registry.
@@ -138,7 +143,7 @@ section 8. The shape file of STK-SHP-065 states the shape of each component type
 | `STK-DMG` | damage of a stack |
 | `STK-VAL` | strict validation |
 | `STK-TYP` | the list of component types |
-| `STK-SHP` | the shapes of the component types of sections 8.1 to 8.11, and the colour of a potion contents value (STK-SHP-063) |
+| `STK-SHP` | the shapes of the component types of sections 8.1 to 8.11, the standalone roots, and the colour of a potion contents value (STK-SHP-063) |
 
 ### 0.5 Notation
 
@@ -2853,9 +2858,34 @@ of this section. Experiment E32 gives the samples of this section.
 
 **STK-SHP-065** (`source_suggested_black_box_confirmed`, wire). The fixture
 `docs/spec/fixtures/item-component-shapes.json` is the shape file. It states as data the shape of
-each of the 122 component types and each of the 15 predicate types. The rules of section 8 and of
-`predicates.md`, section 3.3, state the same shapes in text. When the file and a rule differ, the
-rule applies, and the difference is a defect of the file.
+each of the 122 component types, each of the 15 predicate types and each of the 5 standalone roots.
+The rules of section 8 and of `predicates.md`, section 3.3, state the same shapes in text. When the
+file and a rule differ, the rule applies, and the difference is a defect of the file.
+
+The section `roots` of the file has the standalone roots. A reader of one of these values reads it
+with the shape of its root, in the saved form:
+
+| Root | Value | Shape | Rules |
+|------|-------|-------|-------|
+| `item_predicate` | one item predicate | the node `item_predicate` | REG-FLD-613, PRED-ITM-001 |
+| `block_predicate` | one block predicate | the node `data_pack_block_predicate`: the fields of the node `block_predicate`, with no `max` | REG-FLD-614, PRED-BLK-002 |
+| `mob_effects_predicate` | one mob effects predicate | the node `mob_effects_predicate` | REG-FLD-622 |
+| `entity_predicates` | the field `predicates` of an entity predicate | the keyed map of `predicates` of an item predicate, with no `max` | REG-FLD-638, PRED-ENT-021 |
+| `entity_components` | the field `components` of an entity predicate | the keyed map of `components` of an item predicate | REG-FLD-637, PRED-ENT-021 |
+
+These statements apply to each standalone root:
+
+- STK-SHP-001 and STK-SHP-002 apply to the shape of the root. Thus the reader ignores a key that a
+  record of the shape does not list (REG-FLD-006). A key of a keyed map that names nothing is an
+  error (REG-FLD-006, STK-SHP-077).
+- A root has no default. The document of the place of the value states if the value is optional.
+- The root `block_predicate` is one map. The reader refuses a list, also a list with one element.
+  Only `minecraft:can_place_on` and `minecraft:can_break` accept a list (STK-SHP-067). Thus the
+  loot condition `match_block` and the field `block` of a location predicate take one map.
+  Experiment E43 confirms this statement.
+- A root has no wire form of its own. A value of a root is in a wire form only inside a component
+  or inside the value of a predicate type, and that rule states the wire form.
+- STK-SHP-078 states the limits of the roots.
 
 The fixture `docs/spec/fixtures/item-component-samples.json` holds at least one sample of each
 component type and each predicate type. A sample has the input, the saved form in JSON and in NBT,
@@ -3151,10 +3181,10 @@ For three binary `max` values, statement 3 is deviation D17: `author` of
 a block predicate. Deviation D6 of STK-SHP-025 applies to the map form of the properties of a
 profile.
 
-The shape file gives no `max` in NBT. An item predicate occurs only in `minecraft:lock` and in the
-value of a predicate type, and the wire form of each is a network NBT. Thus no reader limits the
-number of entries of `predicates` of an item predicate. A lock with 65 entries of `predicates` is
-valid in each format. STK-SHP-074 and STK-SHP-075 state the limit of a string without a `max`.
+The shape file gives no `max` in NBT. In a stack, an item predicate occurs only in `minecraft:lock`
+and in the value of a predicate type, and the wire form of each is a network NBT. Thus no reader
+limits the number of entries of `predicates` of an item predicate. A lock with 65 entries of
+`predicates` is valid in each format. STK-SHP-078 states the limits of a value outside a stack. STK-SHP-074 and STK-SHP-075 state the limit of a string without a `max`.
 
 The `max` 2147483647 of `pages` of `minecraft:written_book_content` is the largest number that a
 VarInt holds. Thus it is no limit, as STK-SHP-072 states.
@@ -3245,6 +3275,28 @@ has no budget. With the defaults of NBQ-CFG-001, the quota of one network NBT al
 the budget. Only the sum of the network NBT of a decode unit can exceed the budget first. A stack
 with such a sum has a wire form. The server refuses it only when it reads it in a serverbound
 packet (NBQ-UNIT-001).
+
+**STK-SHP-078** (`source_suggested_black_box_confirmed`, semantic). A value of a standalone root
+(STK-SHP-065) is outside a stack, for example in a data pack file. A root has no wire form, so no
+limit of a wire form applies to it. The reader of a root applies these limits:
+
+1. The value of a component inside a root has the limits of that component, as in a stack.
+   Examples are an entry of `entity_components` and an entry of `components` of an item predicate.
+   Deviation D17 applies to such a value.
+2. Outside the value of a component, the shape of a root has no `max`. STK-SHP-074, STK-SHP-075
+   and STK-SHP-076 do not apply there.
+3. The root `block_predicate` has the node `data_pack_block_predicate`. This node has the fields of
+   the node `block_predicate`, with no `max`. Thus the reader accepts each number of entries of
+   `predicates` and each length of a string of `state`. The limits 64 and 32767 of STK-SHP-067 and
+   STK-SHP-073 apply only to a block predicate in a component.
+4. `entity_predicates`, `entity_components`, the maps of the root `item_predicate` and the root
+   `mob_effects_predicate` have no `max` on the number of entries. The keys of a map are different,
+   so the number of entries is at most the number of keys that REG-FLD-006 accepts.
+
+An entity predicate has no wire form. Thus no limit of a wire form applies to `entity_predicates`
+and to `entity_components`. Experiment E43 shows that the vanilla server loads an entity predicate
+with 65 entries of `predicates`, and one with 65 entries of `components`. It also loads a block
+predicate with 65 entries of `predicates`, and one with a string of 32768 code units in `state`.
 
 ### 8.11 Names and ids that name nothing
 
@@ -3537,7 +3589,7 @@ The wire form `7F` of `minecraft:wolf/variant` is a decode error, because the re
 
 **D17.**
 
-- **Rule**: STK-SHP-073, STK-SHP-074, STK-SHP-075 and STK-SHP-076.
+- **Rule**: STK-SHP-073, STK-SHP-074, STK-SHP-075, STK-SHP-076 and STK-SHP-078.
 - **Reference**: the reference reader of the saved form has no limit for these values:
   - `author` of `minecraft:written_book_content`, each string of `state` of a block predicate, and
     the number of entries of `predicates` of a block predicate. The reference reader of the wire
@@ -3554,15 +3606,19 @@ The wire form `7F` of `minecraft:wolf/variant` is a decode error, because the re
   decode error.
 - **mcrs**: the reader of the saved form of a stack refuses each value above a limit. Thus the
   reader refuses each value that has no wire form. Reason: a stack with a valid saved form must have
-  a wire form, as STK-NET-009 states for the other direction. A block predicate or a text in a data
-  pack file, for example in a loot condition, has no wire form. Its own document states its limits.
+  a wire form, as STK-NET-009 states for the other direction. The value of a component inside a
+  standalone root, for example in a data pack file, has the same limits (STK-SHP-078). A block
+  predicate or a text in a data pack file, for example in a loot condition, has no wire form.
+  STK-SHP-078 and `text-component.md` state their limits.
 - **Visible to the client**: no. The vanilla client cannot read such a value. The vanilla server
   cannot send a value of the first three kinds. It can send a network NBT above the quota, and the
-  vanilla client then gives a decode error.
+  vanilla client then gives a decode error. The author of a data pack sees a load fault for the
+  value of a component above a limit, where the vanilla server loads the file.
 - **Bug reference**: none.
 - **Test**: each case of the key `no_wire_form` of `docs/spec/fixtures/item-component-samples.json`
   is an error of the reader of the saved form. A differential test does not compare such a saved
-  form.
+  form. A differential test does not load a data pack file with the value of a component above a
+  limit.
 
 **D18.**
 
@@ -4274,12 +4330,12 @@ The cases:
 | `multimap` | `profile` | decode error | a partial profile with the number of properties 17 | STK-SHP-073 |
 | `multimap` | `profile` | error | the list form with 17 properties | STK-SHP-073 |
 | `keyed_map` | `can_break` | decode error | one block predicate with the number of `predicates` 65 | STK-SHP-073 |
-| `keyed_map` | `can_break` | no wire form | one block predicate with 65 entries of `predicates` | D17 |
+| `keyed_map` | `can_break` | no wire form | one block predicate with 65 entries of `predicates` | STK-SHP-078 |
 | `keyed_map` | `lock` | value | 65 entries of `predicates` | STK-SHP-073 |
 | `string` | `written_book_content` | decode error | a `title` of 33 code units | STK-SHP-073 |
 | `string` | `written_book_content` | error | a `title` of 33 code units | STK-SHP-073 |
-| `string` | `written_book_content` | no wire form | an `author` of 32768 code units | D17 |
-| `string` | `can_place_on` | no wire form | a value of `state` of 32768 code units | D17 |
+| `string` | `written_book_content` | no wire form | an `author` of 32768 code units | STK-SHP-078 |
+| `string` | `can_place_on` | no wire form | a value of `state` of 32768 code units | STK-SHP-078 |
 | `string` | `item_model` | no wire form | 32758 code units `a`, without a namespace | STK-SHP-074 |
 | `string` | `map_decorations` | no wire form | a key of 21846 code units `U+30A2` | STK-SHP-075 |
 
@@ -4394,3 +4450,47 @@ Results:
 - Each case of `decodes` gives the entity type `minecraft:pig`. These are the ids 16383 and -1 of
   `minecraft:entity_data`, and the id 16383 of an occupant of `minecraft:bees`.
 - The game reads each control. The controls with a tag keep the name of the tag on the wire.
+
+**E43.** Rules: STK-SHP-065 and STK-SHP-078.
+
+Steps:
+
+1. Run `python3 -I tools/vanilla-server/experiments/predicate-roots/make_pack.py <root> <folder>`.
+   `<root>` is the root of the repository. The script writes the data pack `predicate-roots` with
+   one predicate file for each case of the table below.
+2. Start the vanilla server of `tools/vanilla-server` with the EULA accepted.
+3. Copy the data pack with only the file `control` into the folder `datapacks` of the world.
+4. Send `reload` to the console. Then send `execute if predicate mcrs:control`.
+5. For each case, add its file to the data pack, and do step 4 again with the name of the case.
+   Remove the file of a case that the server refuses.
+
+The 65 keys of `predicates` in the cases are the keys of the case `lock` of experiment E39. Each
+key has the value `{}`. The 65 entries of `components` are the first 65 saved types by type id that
+have a sample in `docs/spec/fixtures/item-component-samples.json` and that are not predicate types.
+Each entry has the field `json` of the first sample of its type. The script skips a sample with
+`saved_source` `nbt` and a sample with `wire_source` `read`.
+
+| Case | Predicate file | Rule |
+|------|----------------|------|
+| `control` | `location_check` with the block predicate `{"blocks": "minecraft:stone"}` | none |
+| `entity_predicates_65` | `entity_properties` with 65 entries of `predicates` | STK-SHP-078 |
+| `entity_components_65` | `entity_properties` with 65 entries of `components` | STK-SHP-078 |
+| `location_block_65` | `location_check` with a block predicate with 65 entries of `predicates` | STK-SHP-078 |
+| `match_block_65` | `match_block` with 65 entries of `predicates` | STK-SHP-078 |
+| `location_block_long_state` | `location_check` with a block predicate whose `state` has the value `facing` of 32768 code units | STK-SHP-078 |
+| `entity_predicates_bad_key` | `entity_properties` with the key `minecraft:zzz` in `predicates` | STK-SHP-065 |
+| `location_block_list` | `location_check` with a list of one block predicate in `block` | STK-SHP-065 |
+
+Results:
+
+- The server loads the control. `execute if predicate mcrs:control` gives `Test failed`. A name
+  that the server did not load gives an error that the element is not in the registry
+  `minecraft:predicate`.
+- The server loads each case of the rows 2 to 6. `execute if predicate` gives `Test failed` for
+  each of them.
+- The server refuses the reload for `entity_predicates_bad_key`. The error states that `minecraft:zzz`
+  is a key of neither `minecraft:data_component_predicate_type` nor
+  `minecraft:data_component_type`.
+- The server refuses the reload for `location_block_list`. The error states that the value is not a
+  JSON object.
+- A refused file stops the whole reload, and the server keeps its old data.

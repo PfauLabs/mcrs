@@ -57,6 +57,52 @@
       ]
     },
     "block_predicates": {"list": {"item": {"use": "block_predicate"}, "min": 1, "single": "bare"}},
+    "data_pack_block_predicate": {
+      "record": [
+        {"name": "blocks", "shape": {"optional": {"entry_set": "block"}}},
+        {
+          "name": "state",
+          "shape": {
+            "optional": {
+              "map": {
+                "key": {"string": {}},
+                "value": {
+                  "choice": {
+                    "tag": "bool",
+                    "saved": {"order": [1, 0]},
+                    "cases": [
+                      {
+                        "record": [
+                          {"name": "min", "shape": {"optional": {"string": {}}}},
+                          {"name": "max", "shape": {"optional": {"string": {}}}}
+                        ]
+                      },
+                      {"string": {}}
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        {"name": "nbt", "shape": {"optional": {"nbt": {"saved": "snbt"}}}},
+        {
+          "name": "components",
+          "shape": {"keyed_map": {"keys": ["data_component_type"], "value": "own"}},
+          "default": {}
+        },
+        {
+          "name": "predicates",
+          "shape": {
+            "keyed_map": {
+              "keys": ["data_component_type", "data_component_predicate_type"],
+              "value": "predicate"
+            }
+          },
+          "default": {}
+        }
+      ]
+    },
     "collection_attribute_modifiers": {
       "record": [
         {"name": "contains", "shape": {"optional": {"list": {"item": {"use": "attribute_modifier_predicate"}}}}},
@@ -472,6 +518,15 @@
       "record": [{"name": "song", "shape": {"optional": {"entry_set": "jukebox_song"}}}]
     },
     "minecraft:villager/variant": {"entry_set": "villager_type"}
+  },
+  "roots": {
+    "item_predicate": {"use": "item_predicate"},
+    "block_predicate": {"use": "data_pack_block_predicate"},
+    "mob_effects_predicate": {"use": "mob_effects_predicate"},
+    "entity_predicates": {
+      "keyed_map": {"keys": ["data_component_type", "data_component_predicate_type"], "value": "predicate"}
+    },
+    "entity_components": {"keyed_map": {"keys": ["data_component_type"], "value": "own"}}
   },
   "types": {
     "minecraft:custom_data": {"nbt": {"saved": "compound"}},
