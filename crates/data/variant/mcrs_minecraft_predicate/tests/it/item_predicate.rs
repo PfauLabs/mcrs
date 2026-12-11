@@ -32,7 +32,7 @@ fn registries() -> &'static Registries {
     test_registries()
 }
 
-struct RegistryLookup;
+pub(crate) struct RegistryLookup;
 
 impl NameLookup for RegistryLookup {
     fn id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
@@ -50,6 +50,18 @@ impl NameLookup for RegistryLookup {
 
     fn name(&self, _: NameTable, _: u16) -> Option<ResourceLocation<'_>> {
         None
+    }
+
+    fn tag_id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
+        registries().tag_id_of(table.registry(), name)
+    }
+
+    fn tag_name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {
+        Some(
+            registries()
+                .tag_name_of(table.registry(), id)?
+                .as_location(),
+        )
     }
 }
 

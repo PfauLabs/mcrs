@@ -6,12 +6,14 @@ use mcrs_minecraft_registry_fixtures::{block_state, corpus, test_registries};
 use mcrs_voxel::BlockPos;
 
 use crate::grid::{Grid, smoke};
+use crate::location::lookup;
 
 fn passes(state_json: &str, block: &str, properties: &[(&str, &str)]) -> bool {
     let json = format!(r#"{{"block": {{"blocks": "{block}", "state": {state_json}}}}}"#);
     let named = serde_json::from_str(&json).unwrap();
     let predicate = LocationPredicate::resolve(named, test_registries()).unwrap();
-    let baked = BakedLocationPredicate::bake(&predicate, test_registries(), corpus()).unwrap();
+    let baked =
+        BakedLocationPredicate::bake(&predicate, lookup(), test_registries(), corpus()).unwrap();
     let world = Grid {
         blocks: vec![(BlockPos::new(0, 0, 0), block_state(block, properties))],
         ..Grid::default()

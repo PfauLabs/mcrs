@@ -17,17 +17,20 @@ mcrs_minecraft_block.workspace = true
 mcrs_minecraft_block_key.workspace = true
 mcrs_minecraft_block_predicate.workspace = true
 mcrs_minecraft_dimension_key.workspace = true
-mcrs_minecraft_item.workspace = true
+mcrs_minecraft_item_shape.workspace = true
 mcrs_minecraft_nbt.workspace = true
+mcrs_minecraft_nbt_serde.workspace = true
 mcrs_minecraft_registries.workspace = true
 mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_resource_id.workspace = true
 mcrs_minecraft_value_provider.workspace = true
 mcrs_minecraft_voxel_shape.workspace = true
+mcrs_minecraft_wire.workspace = true
 mcrs_minecraft_worldgen_key.workspace = true
 mcrs_voxel.workspace = true
 serde.workspace = true
 
 [dev-dependencies]
+mcrs_minecraft_item_stack_fixtures.workspace = true
 mcrs_minecraft_registry_fixtures.workspace = true
 serde_json.workspace = true

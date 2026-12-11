@@ -8,11 +8,15 @@ pub enum LocationIssue {
     UnloadedBiomeTags,
     UnloadedStructureTags,
     UnloadedDimensions,
+    UnreadableBlockPredicate,
 }
 
 impl fmt::Display for LocationIssue {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let missing = match self {
+            LocationIssue::UnreadableBlockPredicate => {
+                return f.write_str("the block predicate does not match its shape");
+            }
             LocationIssue::UnloadedBlockTags => "block tags",
             LocationIssue::UnloadedFluidTags => "fluid tags",
             LocationIssue::UnloadedBiomeTags => "biome tags",

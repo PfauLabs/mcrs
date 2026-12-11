@@ -212,7 +212,9 @@ impl EntityPredicate {
         };
         let location = |predicate: Option<&LocationPredicate>| {
             predicate
-                .map(|predicate| BakedLocationPredicate::bake(predicate, registries, definitions))
+                .map(|predicate| {
+                    BakedLocationPredicate::bake(predicate, names, registries, definitions)
+                })
                 .transpose()
         };
         let mut entity_type = self

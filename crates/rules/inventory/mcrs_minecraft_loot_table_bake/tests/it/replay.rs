@@ -496,7 +496,9 @@ static ENTRIES: LazyLock<NamedEntries> = LazyLock::new(|| {
 
 fn condition(case: &Case) -> Result<Condition, String> {
     let file: ConditionFile = source_file(case);
-    let mut baker = ConditionBaker::new(blocks(), loot_registries(), &ENTRIES)
+    let items = test_item_table();
+    let names = RegistryNames::new(loot_registries(), &items);
+    let mut baker = ConditionBaker::new(blocks(), loot_registries(), &names, &ENTRIES)
         .expect("the loot registries are declared");
     let condition = baker.condition(&file);
     without_problems(condition)
@@ -504,7 +506,9 @@ fn condition(case: &Case) -> Result<Condition, String> {
 
 fn int_provider(case: &Case) -> Result<IntProvider, String> {
     let file: IntProviderFile = source_file(case);
-    let mut baker = ConditionBaker::new(blocks(), loot_registries(), &ENTRIES)
+    let items = test_item_table();
+    let names = RegistryNames::new(loot_registries(), &items);
+    let mut baker = ConditionBaker::new(blocks(), loot_registries(), &names, &ENTRIES)
         .expect("the loot registries are declared");
     let provider = baker.int_provider(&file);
     without_problems(provider)
@@ -512,7 +516,9 @@ fn int_provider(case: &Case) -> Result<IntProvider, String> {
 
 fn float_provider(case: &Case) -> Result<FloatProvider, String> {
     let file: FloatProviderFile = source_file(case);
-    let mut baker = ConditionBaker::new(blocks(), loot_registries(), &ENTRIES)
+    let items = test_item_table();
+    let names = RegistryNames::new(loot_registries(), &items);
+    let mut baker = ConditionBaker::new(blocks(), loot_registries(), &names, &ENTRIES)
         .expect("the loot registries are declared");
     let provider = baker.float_provider(&file);
     without_problems(provider)

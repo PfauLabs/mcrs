@@ -10,6 +10,7 @@ mod location_view;
 mod smoke_table;
 
 pub use baked_block_predicate::BakedBlockPredicate;
+pub use baked_block_predicate::BlockForm;
 pub use baked_location_predicate::BakedLocationPredicate;
 pub use block_host::BlockHost;
 pub use fluid_predicate::FluidPredicate;

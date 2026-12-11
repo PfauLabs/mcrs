@@ -6,6 +6,7 @@ use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
 use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
 use mcrs_minecraft_environment_attribute::{AttributeType, AttributeValue};
 use mcrs_minecraft_item_key::item_keys::Item;
+use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_item_stack::{Count, Kind};
 use mcrs_minecraft_item_stack::{Damage, ItemStack};
@@ -30,7 +31,9 @@ use crate::host::{Mob, Mobs};
 use crate::number_provider::{VANILLA, inputs};
 
 pub fn condition(json: &str) -> Condition {
-    let mut baker = ConditionBaker::new(&test_corpus().0.0, loot_registries(), &VANILLA)
+    let items = test_item_table();
+    let names = RegistryNames::new(loot_registries(), &items);
+    let mut baker = ConditionBaker::new(&test_corpus().0.0, loot_registries(), &names, &VANILLA)
         .expect("the loot registries are declared");
     let file: ConditionFile = serde_json::from_str(json).expect(json);
     let baked = baker.condition(&file);
@@ -214,16 +217,18 @@ fn reg_fld_614_the_block_of_a_location_is_one_predicate() {
             false,
         ),
     ];
+    let items = test_item_table();
+    let names = RegistryNames::new(loot_registries(), &items);
     for (json, accepted) in cases {
         let baked = serde_json::from_str::<ConditionFile>(json).map(|file| {
-            ConditionBaker::new(&test_corpus().0.0, loot_registries(), &VANILLA)
+            ConditionBaker::new(&test_corpus().0.0, loot_registries(), &names, &VANILLA)
                 .expect("the loot registries are declared")
                 .condition(&file)
                 .report
                 .problems
         });
         assert_eq!(
-            baked.as_ref().is_ok_and(|problems| problems.is_empty()),
+            baked.as_ref().is_ok_and(Vec::is_empty),
             accepted,
             "{json}: {baked:?}"
         );

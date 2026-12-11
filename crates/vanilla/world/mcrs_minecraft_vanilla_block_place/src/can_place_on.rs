@@ -1,25 +1,11 @@
 use mcrs_minecraft_block::definition::BlockDefinitions;
-use mcrs_minecraft_block_key::block_keys::Block;
-use mcrs_minecraft_block_predicate::state_properties::{StatePropertiesPredicate, ValueMatcher};
-use mcrs_minecraft_item::component::common::NbtPredicate;
-use mcrs_minecraft_item::component::predicate::BlockPredicate;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
-use mcrs_minecraft_item_shape::shapes::{
-    BLOCK_PREDICATE_BLOCKS, BLOCK_PREDICATE_NBT, BLOCK_PREDICATE_STATE,
-};
-use mcrs_minecraft_item_shape::{EntryKey, EntrySet, Leaf, ShapeError, Typed, ValueRef, ValueView};
-use mcrs_minecraft_location_predicate::BakedBlockPredicate;
+use mcrs_minecraft_item_shape::{Typed, ValueRef, ValueView};
+use mcrs_minecraft_location_predicate::{BakedBlockPredicate, BlockForm};
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_registries::{IdSet, Registries};
-use mcrs_minecraft_resource_id::Id;
-use mcrs_minecraft_wire::Decode;
+use mcrs_minecraft_registries::Registries;
 use mcrs_voxel::BlockStateId;
-
-const EXACT_CASE: u32 = 1;
-const RANGED_CASE: u32 = 0;
-const RANGE_MIN: u8 = 0;
-const RANGE_MAX: u8 = 1;
 
 #[derive(Clone, Copy)]
 pub(crate) struct CanPlaceOn<'a>(ValueRef<'a>);
@@ -47,130 +33,18 @@ impl CanPlaceOn<'_> {
             let Ok(element) = element else {
                 continue;
             };
-            let Ok(predicate) = read_predicate(element, registries, definitions) else {
+            let Ok(baked) =
+                BakedBlockPredicate::bake(element, BlockForm::Held, registries, definitions)
+            else {
                 continue;
             };
-            let Ok(baked) = BakedBlockPredicate::bake(&predicate, registries, definitions) else {
-                continue;
-            };
-            let data = predicate.nbt.is_some().then(&block_entity).flatten();
+            let data = baked.reads_block_entity().then(&block_entity).flatten();
             if baked.matches_state(Some(state), data.as_ref()) {
                 return true;
             }
         }
         false
     }
-}
-
-fn present(value: ValueRef<'_>) -> Result<Option<ValueRef<'_>>, ShapeError> {
-    match ValueView::of(value)? {
-        ValueView::Optional(inner) => Ok(inner),
-        _ => Err(ShapeError::Malformed),
-    }
-}
-
-fn read_predicate(
-    element: ValueRef<'_>,
-    registries: &Registries,
-    definitions: &BlockDefinitions,
-) -> Result<BlockPredicate, ShapeError> {
-    let ValueView::Record(record) = ValueView::of(element)? else {
-        return Err(ShapeError::Malformed);
-    };
-    let blocks = present(record.field(BLOCK_PREDICATE_BLOCKS)?)?
-        .map(|set| block_set(set, registries, definitions))
-        .transpose()?;
-    let state = present(record.field(BLOCK_PREDICATE_STATE)?)?
-        .map(state_properties)
-        .transpose()?;
-    let nbt = present(record.field(BLOCK_PREDICATE_NBT)?)?
-        .map(nbt_predicate)
-        .transpose()?;
-    Ok(BlockPredicate {
-        blocks,
-        state,
-        nbt,
-        ..BlockPredicate::default()
-    })
-}
-
-fn block_set(
-    value: ValueRef<'_>,
-    registries: &Registries,
-    definitions: &BlockDefinitions,
-) -> Result<IdSet<Block>, ShapeError> {
-    match ValueView::of(value)? {
-        ValueView::EntrySet(EntrySet::Tag(number)) => {
-            let tags = registries.tags::<Block>().ok_or(ShapeError::Malformed)?;
-            tags.iter()
-                .find_map(|(tag, _)| (i32::try_from(tag.index()) == Ok(number)).then_some(tag))
-                .map(IdSet::Tag)
-                .ok_or(ShapeError::Malformed)
-        }
-        ValueView::EntrySet(EntrySet::Ids(ids)) => {
-            let count = definitions.blocks().len();
-            let mut list = Vec::new();
-            for id in ids {
-                let id = u16::try_from(id?)
-                    .ok()
-                    .and_then(|id| Id::checked(id, count))
-                    .ok_or(ShapeError::Malformed)?;
-                list.push(id);
-            }
-            Ok(IdSet::List(list.into()))
-        }
-        _ => Err(ShapeError::Malformed),
-    }
-}
-
-fn state_properties(value: ValueRef<'_>) -> Result<StatePropertiesPredicate, ShapeError> {
-    let ValueView::Entries(entries) = ValueView::of(value)? else {
-        return Err(ShapeError::Malformed);
-    };
-    let mut properties = Vec::new();
-    for entry in entries {
-        let (EntryKey::Value(name), matcher) = entry? else {
-            return Err(ShapeError::Malformed);
-        };
-        let ValueView::Leaf(Leaf::String(name)) = ValueView::of(name)? else {
-            return Err(ShapeError::Malformed);
-        };
-        properties.push((name.to_owned(), value_matcher(matcher)?));
-    }
-    Ok(StatePropertiesPredicate(properties))
-}
-
-fn value_matcher(value: ValueRef<'_>) -> Result<ValueMatcher, ShapeError> {
-    let ValueView::Case { index, value } = ValueView::of(value)? else {
-        return Err(ShapeError::Malformed);
-    };
-    match (index, ValueView::of(value)?) {
-        (EXACT_CASE, ValueView::Leaf(Leaf::String(text))) => {
-            Ok(ValueMatcher::Exact(text.to_owned()))
-        }
-        (RANGED_CASE, ValueView::Record(record)) => Ok(ValueMatcher::Ranged {
-            min: bound(record.field(RANGE_MIN)?)?,
-            max: bound(record.field(RANGE_MAX)?)?,
-        }),
-        _ => Err(ShapeError::Malformed),
-    }
-}
-
-fn bound(value: ValueRef<'_>) -> Result<Option<String>, ShapeError> {
-    let Some(value) = present(value)? else {
-        return Ok(None);
-    };
-    match ValueView::of(value)? {
-        ValueView::Leaf(Leaf::String(text)) => Ok(Some(text.to_owned())),
-        _ => Err(ShapeError::Malformed),
-    }
-}
-
-fn nbt_predicate(value: ValueRef<'_>) -> Result<NbtPredicate, ShapeError> {
-    let ValueView::Nbt(mut bytes) = ValueView::of(value)? else {
-        return Err(ShapeError::Malformed);
-    };
-    NbtPredicate::decode(&mut bytes).map_err(|_| ShapeError::Malformed)
 }
 
 #[cfg(test)]

@@ -9,8 +9,8 @@ use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
 use mcrs_minecraft_environment_key::registry_keys::WorldClock;
 use mcrs_minecraft_item::component::EquipmentSlotGroup;
 use mcrs_minecraft_item::component::equippable::EquipmentSlot;
-use mcrs_minecraft_item::component::predicate::{BlockPredicate, ItemPredicate};
-use mcrs_minecraft_item_table::ItemTable;
+use mcrs_minecraft_item::component::predicate::ItemPredicate;
+use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_location_predicate::{
     BakedBlockPredicate, BakedLocationPredicate, LocationPredicate, SmokeTable,
 };
@@ -20,6 +20,7 @@ use mcrs_minecraft_loot_condition::{
     FloatBinary, FloatProvider, FloatUnary, IntAggregate, IntBinary, IntProvider, IntUnary,
     NamedEntries, NumberRange, ObjectiveTest, ScoreTarget, TimeCheck, ValueCheck, WeightedEntry,
 };
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_predicate::{
     BakedEntityPredicate, BakedItemPredicate, DamageSourcePredicate, EntityPredicate,
     PredicateIssue,
@@ -44,13 +45,13 @@ use crate::provider_form::ProviderForm;
 
 pub(crate) const CHAIN_LIMIT: usize = 64;
 
-pub struct ConditionBaker<'a> {
+pub struct ConditionBaker<'a, L> {
     definitions: &'a BlockDefinitions,
     registries: &'a Registries,
     predicates: &'a Registry<ConditionFile>,
     int_providers: &'a Registry<IntProviderFile>,
     float_providers: &'a Registry<FloatProviderFile>,
-    items: ItemTable,
+    names: &'a L,
     smoke: Option<PredicateIssue>,
     report: BakeReport,
     chain: Vec<String>,
@@ -76,32 +77,33 @@ enum ProviderScope {
     Inside,
 }
 
-impl<'a> ConditionBaker<'a> {
+impl<'a, L: NameLookup> ConditionBaker<'a, L> {
     pub fn new(
         definitions: &'a BlockDefinitions,
         registries: &'a Registries,
+        names: &'a L,
         entries: &'a NamedEntries,
     ) -> Result<Self, LootRegistriesMissing> {
         let smoke = entries.smoke.as_ref().err().copied();
         let named = NamedSource::Baked(entries);
-        Self::with_named(definitions, registries, entries.items, smoke, named)
+        Self::with_named(definitions, registries, names, smoke, named)
     }
 
     pub(crate) fn recording(
         definitions: &'a BlockDefinitions,
         registries: &'a Registries,
-        items: ItemTable,
+        names: &'a L,
         smoke: Result<&SmokeTable, &PredicateIssue>,
     ) -> Result<Self, LootRegistriesMissing> {
         let smoke = smoke.err().copied();
         let named = NamedSource::Recording(Vec::new());
-        Self::with_named(definitions, registries, items, smoke, named)
+        Self::with_named(definitions, registries, names, smoke, named)
     }
 
     fn with_named(
         definitions: &'a BlockDefinitions,
         registries: &'a Registries,
-        items: ItemTable,
+        names: &'a L,
         smoke: Option<PredicateIssue>,
         named: NamedSource<'a>,
     ) -> Result<Self, LootRegistriesMissing> {
@@ -111,7 +113,7 @@ impl<'a> ConditionBaker<'a> {
             predicates: LootRegistriesMissing::require::<ConditionFile>(registries)?,
             int_providers: LootRegistriesMissing::require::<IntProviderFile>(registries)?,
             float_providers: LootRegistriesMissing::require::<FloatProviderFile>(registries)?,
-            items,
+            names,
             smoke,
             report: BakeReport::default(),
             chain: Vec::new(),
@@ -250,22 +252,19 @@ impl<'a> ConditionBaker<'a> {
         .unwrap_or(Condition::Never)
     }
 
-    fn match_block(&mut self, named: &BlockPredicate<Named>) -> Condition {
-        let Some(predicate) = self.resolved::<BlockPredicate>(None, named) else {
+    fn match_block(&mut self, saved: &NbtTag) -> Condition {
+        let baked = BakedBlockPredicate::read(saved, self.names, self.registries, self.definitions);
+        let Some(predicate) = self.baked(baked) else {
             return Condition::Never;
         };
-        let reads = if predicate.nbt.is_some() || !predicate.matchers.is_empty() {
+        let reads = if predicate.reads_block_entity() {
             ContextParams::of(&[ContextParam::BlockState, ContextParam::BlockEntity])
         } else {
             ContextParams::of(&[ContextParam::BlockState])
         };
-        let baked = BakedBlockPredicate::bake(&predicate, self.registries, self.definitions);
-        match self.baked(baked) {
-            Some(predicate) => Condition::MatchBlock {
-                predicate: Box::new(predicate),
-                reads,
-            },
-            None => Condition::Never,
+        Condition::MatchBlock {
+            predicate: Box::new(predicate),
+            reads,
         }
     }
 
@@ -279,7 +278,7 @@ impl<'a> ConditionBaker<'a> {
 
     fn tool_predicate(&mut self, named: &ItemPredicate<Named>) -> Option<BakedItemPredicate> {
         let predicate = self.resolved::<ItemPredicate>(Some("predicate"), named)?;
-        let baked = BakedItemPredicate::bake(&predicate, self.registries, &self.items);
+        let baked = BakedItemPredicate::bake(&predicate, self.registries, self.names);
         self.baked(baked)
     }
 
@@ -289,7 +288,8 @@ impl<'a> ConditionBaker<'a> {
     ) -> Option<BakedLocationPredicate> {
         self.needs_smoke()?;
         let predicate = self.resolved::<LocationPredicate>(Some("predicate"), named)?;
-        let baked = BakedLocationPredicate::bake(&predicate, self.registries, self.definitions);
+        let baked =
+            BakedLocationPredicate::bake(&predicate, self.names, self.registries, self.definitions);
         self.baked(baked)
     }
 
@@ -310,7 +310,7 @@ impl<'a> ConditionBaker<'a> {
     fn entity_predicate(&mut self, named: &EntityPredicate<Named>) -> Option<BakedEntityPredicate> {
         self.needs_smoke()?;
         let predicate = self.resolved::<EntityPredicate>(Some("predicate"), named)?;
-        let baked = predicate.bake(self.registries, self.definitions, &self.items);
+        let baked = predicate.bake(self.registries, self.definitions, self.names);
         self.baked(baked)
     }
 
@@ -417,7 +417,7 @@ impl<'a> ConditionBaker<'a> {
         };
         self.needs_smoke()?;
         let predicate = self.resolved::<DamageSourcePredicate>(Some("predicate"), named)?;
-        let baked = predicate.bake(self.registries, self.definitions, &self.items);
+        let baked = predicate.bake(self.registries, self.definitions, self.names);
         let baked = self.baked(baked)?;
         Some(Condition::DamageSourceProperties(Some(Box::new(baked))))
     }

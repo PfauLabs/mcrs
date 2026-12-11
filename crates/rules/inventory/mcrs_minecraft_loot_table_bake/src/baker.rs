@@ -9,6 +9,7 @@ use mcrs_minecraft_item::component::common::EquipmentSlotGroup;
 use mcrs_minecraft_item::component::predicate::ItemPredicate;
 use mcrs_minecraft_item_equipment::SlotGroup;
 use mcrs_minecraft_item_key::item_keys::Item;
+use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot::registry_keys::{LootTable, NamedItemModifier};
@@ -42,6 +43,7 @@ use crate::table_links::{self, ChainPlace, Edge, TableLinks};
 pub(crate) fn bake(
     definitions: &BlockDefinitions,
     registries: &Registries,
+    names: &RegistryNames<'_>,
     entries: &NamedEntries,
     issues: &mut Vec<LootIssue>,
 ) -> Result<Vec<Table>, LootRegistriesMissing> {
@@ -50,6 +52,7 @@ pub(crate) fn bake(
     let load = Load {
         definitions,
         registries,
+        names,
         entries,
         files,
         modifier_files,
@@ -96,6 +99,7 @@ pub(crate) fn bake(
 struct Load<'a> {
     definitions: &'a BlockDefinitions,
     registries: &'a Registries,
+    names: &'a RegistryNames<'a>,
     entries: &'a NamedEntries,
     files: &'a Registry<LootTableFile>,
     modifier_files: &'a Registry<ModifierFile>,
@@ -115,7 +119,12 @@ impl<'a> Load<'a> {
             files: self.files,
             modifier_files: self.modifier_files,
             first_modifier: self.first_modifier,
-            conditions: ConditionBaker::new(self.definitions, self.registries, self.entries)?,
+            conditions: ConditionBaker::new(
+                self.definitions,
+                self.registries,
+                self.names,
+                self.entries,
+            )?,
             held: BakeReport::default(),
             key_set,
             owner,
@@ -207,7 +216,7 @@ pub(crate) struct Baker<'a, 'i> {
     files: &'a Registry<LootTableFile>,
     pub(crate) modifier_files: &'a Registry<ModifierFile>,
     pub(crate) first_modifier: usize,
-    conditions: ConditionBaker<'a>,
+    conditions: ConditionBaker<'a, RegistryNames<'a>>,
     held: BakeReport,
     key_set: ContextKeySet,
     owner: usize,

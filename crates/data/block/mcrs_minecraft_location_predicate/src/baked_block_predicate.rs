@@ -1,14 +1,30 @@
 use fixedbitset::FixedBitSet;
 use mcrs_minecraft_block::definition::schema::{BlockProperty, PropertyValue};
 use mcrs_minecraft_block::definition::{BlockDefinitions, BlockEntry};
+use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_predicate::state_properties::{StatePropertiesPredicate, ValueMatcher};
-use mcrs_minecraft_item::component::predicate::BlockPredicate;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_registries::Registries;
+use mcrs_minecraft_item_shape::shapes::{
+    BLOCK_PREDICATE_BLOCKS, BLOCK_PREDICATE_COMPONENTS, BLOCK_PREDICATE_NBT,
+    BLOCK_PREDICATE_PREDICATES, BLOCK_PREDICATE_ROOT, BLOCK_PREDICATE_STATE, SHAPES,
+};
+use mcrs_minecraft_item_shape::{
+    EntryKey, EntrySet, Leaf, NameLookup, SavedSeed, ShapeError, ValueRef, ValueView,
+};
+use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
+use mcrs_minecraft_registries::{IdSet, Registries};
+use mcrs_minecraft_resource_id::Id;
+use mcrs_minecraft_wire::Decode;
 use mcrs_voxel::{BlockPos, BlockStateId};
+use serde::de::DeserializeSeed;
 
 use crate::location_issue::LocationIssue;
 use crate::location_view::LocationView;
+
+const EXACT_CASE: u32 = 1;
+const RANGED_CASE: u32 = 0;
+const RANGE_MIN: u8 = 0;
+const RANGE_MAX: u8 = 1;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct BakedBlockPredicate {
@@ -18,19 +34,73 @@ pub struct BakedBlockPredicate {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BlockForm {
+    World,
+    Held,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum ComponentTest {
     Absent,
     Unmatched,
 }
 
 impl BakedBlockPredicate {
-    pub fn bake(
-        predicate: &BlockPredicate,
+    pub fn read<L: NameLookup>(
+        saved: &NbtTag,
+        names: &L,
         registries: &Registries,
         definitions: &BlockDefinitions,
     ) -> Result<Self, LocationIssue> {
-        let state = predicate.state.as_ref().filter(|state| !state.is_any());
-        let states = match (&predicate.blocks, state) {
+        let mut bytes = Vec::new();
+        SavedSeed::at_root(SHAPES, BLOCK_PREDICATE_ROOT, names, &mut bytes)
+            .ok_or(LocationIssue::UnreadableBlockPredicate)?
+            .deserialize(TagDeserializer(saved))
+            .map_err(|_| LocationIssue::UnreadableBlockPredicate)?;
+        let value = ValueRef::at_root(&SHAPES, BLOCK_PREDICATE_ROOT, &bytes)
+            .ok_or(LocationIssue::UnreadableBlockPredicate)?;
+        Self::bake(value, BlockForm::World, registries, definitions)
+    }
+
+    pub fn bake(
+        value: ValueRef<'_>,
+        form: BlockForm,
+        registries: &Registries,
+        definitions: &BlockDefinitions,
+    ) -> Result<Self, LocationIssue> {
+        let read = |_: ShapeError| LocationIssue::UnreadableBlockPredicate;
+        let ValueView::Record(record) = ValueView::of(value).map_err(read)? else {
+            return Err(LocationIssue::UnreadableBlockPredicate);
+        };
+        let field = |index: u8| record.field(index).map_err(read);
+        let blocks = present(field(BLOCK_PREDICATE_BLOCKS)?)
+            .map_err(read)?
+            .map(|set| block_set(set, registries, definitions))
+            .transpose()?;
+        let state = present(field(BLOCK_PREDICATE_STATE)?)
+            .map_err(read)?
+            .map(state_properties)
+            .transpose()
+            .map_err(read)?;
+        let nbt = present(field(BLOCK_PREDICATE_NBT)?)
+            .map_err(read)?
+            .map(compound)
+            .transpose()
+            .map_err(read)?;
+        let components = match form {
+            BlockForm::Held => ComponentTest::Absent,
+            BlockForm::World => {
+                if is_empty(field(BLOCK_PREDICATE_COMPONENTS)?).map_err(read)?
+                    && is_empty(field(BLOCK_PREDICATE_PREDICATES)?).map_err(read)?
+                {
+                    ComponentTest::Absent
+                } else {
+                    ComponentTest::Unmatched
+                }
+            }
+        };
+        let state = state.as_ref().filter(|state| !state.is_any());
+        let states = match (&blocks, state) {
             (None, None) => None,
             (blocks, state) => {
                 let blocks: Vec<&BlockEntry> = match blocks {
@@ -52,16 +122,16 @@ impl BakedBlockPredicate {
                 Some(bits)
             }
         };
-        let components = if predicate.matchers.is_empty() {
-            ComponentTest::Absent
-        } else {
-            ComponentTest::Unmatched
-        };
         Ok(BakedBlockPredicate {
             states,
-            nbt: predicate.nbt.as_ref().map(|nbt| nbt.0.clone()),
+            nbt,
             components,
         })
+    }
+
+    #[must_use]
+    pub fn reads_block_entity(&self) -> bool {
+        self.nbt.is_some() || self.components == ComponentTest::Unmatched
     }
 
     #[must_use]
@@ -105,6 +175,103 @@ impl BakedBlockPredicate {
             ComponentTest::Unmatched => false,
         }
     }
+}
+
+fn present(value: ValueRef<'_>) -> Result<Option<ValueRef<'_>>, ShapeError> {
+    match ValueView::of(value)? {
+        ValueView::Optional(inner) => Ok(inner),
+        _ => Err(ShapeError::Malformed),
+    }
+}
+
+fn is_empty(value: ValueRef<'_>) -> Result<bool, ShapeError> {
+    match ValueView::of(value)? {
+        ValueView::Entries(mut entries) => Ok(entries.next().is_none()),
+        _ => Err(ShapeError::Malformed),
+    }
+}
+
+fn block_set(
+    value: ValueRef<'_>,
+    registries: &Registries,
+    definitions: &BlockDefinitions,
+) -> Result<IdSet<Block>, LocationIssue> {
+    let unreadable = LocationIssue::UnreadableBlockPredicate;
+    match ValueView::of(value).map_err(|_| unreadable)? {
+        ValueView::EntrySet(EntrySet::Tag(number)) => {
+            let tags = registries
+                .tags::<Block>()
+                .ok_or(LocationIssue::UnloadedBlockTags)?;
+            tags.iter()
+                .find_map(|(tag, _)| (i32::try_from(tag.index()) == Ok(number)).then_some(tag))
+                .map(IdSet::Tag)
+                .ok_or(unreadable)
+        }
+        ValueView::EntrySet(EntrySet::Ids(ids)) => {
+            let count = definitions.blocks().len();
+            let mut list = Vec::new();
+            for id in ids {
+                let id = id
+                    .ok()
+                    .and_then(|id| u16::try_from(id).ok())
+                    .and_then(|id| Id::checked(id, count))
+                    .ok_or(unreadable)?;
+                list.push(id);
+            }
+            Ok(IdSet::List(list.into()))
+        }
+        _ => Err(unreadable),
+    }
+}
+
+fn state_properties(value: ValueRef<'_>) -> Result<StatePropertiesPredicate, ShapeError> {
+    let ValueView::Entries(entries) = ValueView::of(value)? else {
+        return Err(ShapeError::Malformed);
+    };
+    let mut properties = Vec::new();
+    for entry in entries {
+        let (EntryKey::Value(name), matcher) = entry? else {
+            return Err(ShapeError::Malformed);
+        };
+        let ValueView::Leaf(Leaf::String(name)) = ValueView::of(name)? else {
+            return Err(ShapeError::Malformed);
+        };
+        properties.push((name.to_owned(), value_matcher(matcher)?));
+    }
+    Ok(StatePropertiesPredicate(properties))
+}
+
+fn value_matcher(value: ValueRef<'_>) -> Result<ValueMatcher, ShapeError> {
+    let ValueView::Case { index, value } = ValueView::of(value)? else {
+        return Err(ShapeError::Malformed);
+    };
+    match (index, ValueView::of(value)?) {
+        (EXACT_CASE, ValueView::Leaf(Leaf::String(text))) => {
+            Ok(ValueMatcher::Exact(text.to_owned()))
+        }
+        (RANGED_CASE, ValueView::Record(record)) => Ok(ValueMatcher::Ranged {
+            min: bound(record.field(RANGE_MIN)?)?,
+            max: bound(record.field(RANGE_MAX)?)?,
+        }),
+        _ => Err(ShapeError::Malformed),
+    }
+}
+
+fn bound(value: ValueRef<'_>) -> Result<Option<String>, ShapeError> {
+    let Some(value) = present(value)? else {
+        return Ok(None);
+    };
+    match ValueView::of(value)? {
+        ValueView::Leaf(Leaf::String(text)) => Ok(Some(text.to_owned())),
+        _ => Err(ShapeError::Malformed),
+    }
+}
+
+fn compound(value: ValueRef<'_>) -> Result<NbtCompound, ShapeError> {
+    let ValueView::Nbt(mut bytes) = ValueView::of(value)? else {
+        return Err(ShapeError::Malformed);
+    };
+    NbtCompound::decode(&mut bytes).map_err(|_| ShapeError::Malformed)
 }
 
 const DIRECTIONS: [&str; 6] = ["down", "up", "north", "south", "west", "east"];

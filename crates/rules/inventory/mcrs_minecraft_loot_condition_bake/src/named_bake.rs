@@ -1,4 +1,5 @@
 use mcrs_minecraft_block::definition::BlockDefinitions;
+use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_location_predicate::SmokeTable;
 use mcrs_minecraft_loot_condition::{
@@ -65,7 +66,8 @@ pub fn bake_named_entries(
 ) -> Result<(NamedEntries, Vec<NamedIssue>), LootRegistriesMissing> {
     let smoke = SmokeTable::bake(registries, definitions).map_err(PredicateIssue::from);
     let mut issues = Vec::new();
-    let mut baker = ConditionBaker::recording(definitions, registries, items, smoke.as_ref())?;
+    let names = RegistryNames::new(registries, &items);
+    let mut baker = ConditionBaker::recording(definitions, registries, &names, smoke.as_ref())?;
     let int_files = LootRegistriesMissing::require::<IntProviderFile>(registries)?;
     let float_files = LootRegistriesMissing::require::<FloatProviderFile>(registries)?;
     let predicate_files = LootRegistriesMissing::require::<ConditionFile>(registries)?;
@@ -130,7 +132,7 @@ pub fn bake_named_entries(
 }
 
 fn link<'r>(
-    baker: &mut ConditionBaker<'_>,
+    baker: &mut ConditionBaker<'_, RegistryNames<'_>>,
     name: &'r ResourceLocationBuf,
     kind: MemberKind,
     reads: ContextParams,

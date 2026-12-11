@@ -16,7 +16,7 @@ use mcrs_minecraft_resource_id::Id;
 use mcrs_voxel::BlockPos;
 
 use crate::crowd::{Crowd, Held, Mob, Worn, tables};
-use crate::item_predicate::{TABLE, sword};
+use crate::item_predicate::{RegistryLookup, sword};
 
 const ORIGIN: DVec3 = DVec3::new(3.5, 64.0, 0.5);
 
@@ -27,7 +27,7 @@ fn decode(json: &str) -> Result<EntityPredicate<Named>, serde_json::Error> {
 fn try_bake(json: &str) -> Result<BakedEntityPredicate, PredicateIssue> {
     let named = decode(json).unwrap_or_else(|error| panic!("{json}: {error}"));
     let predicate = EntityPredicate::resolve(named, test_registries()).unwrap();
-    predicate.bake(test_registries(), corpus(), &*TABLE)
+    predicate.bake(test_registries(), corpus(), &RegistryLookup)
 }
 
 fn bake(json: &str) -> BakedEntityPredicate {

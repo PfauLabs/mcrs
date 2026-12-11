@@ -15,7 +15,6 @@ bevy_app.workspace = true
 bevy_ecs.workspace = true
 mcrs_minecraft_block = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_block_key.workspace = true
-mcrs_minecraft_block_predicate.workspace = true
 mcrs_minecraft_block_support = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_core = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_block.workspace = true
@@ -33,7 +32,6 @@ mcrs_minecraft_nbt.workspace = true
 mcrs_minecraft_nbt_serde.workspace = true
 mcrs_minecraft_location_predicate.workspace = true
 mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_wire.workspace = true
 mcrs_minecraft_collision_shape.workspace = true
 mcrs_minecraft_pose = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_protocol_field.workspace = true

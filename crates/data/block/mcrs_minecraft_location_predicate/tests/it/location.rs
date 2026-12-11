@@ -1,11 +1,12 @@
 use glam::DVec3;
 use mcrs_minecraft_block::definition::FluidState;
 use mcrs_minecraft_block_key::fluid_keys::Fluid;
-use mcrs_minecraft_item::component::predicate::BlockPredicate;
+use mcrs_minecraft_item_stack_fixtures::ReportNames;
+use mcrs_minecraft_item_stack_fixtures::report_names;
 use mcrs_minecraft_location_predicate::{
     BakedBlockPredicate, BakedLocationPredicate, BlockHost, LocationPredicate, LocationView,
 };
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_registries::{
     Coverage, Declaration, Entry, RegistriesBuilder, RegistryInput, Resolve,
 };
@@ -18,10 +19,14 @@ use crate::grid::{Grid, smoke};
 
 const AT: DVec3 = DVec3::new(0.5, 64.5, 0.5);
 
+pub fn lookup() -> &'static ReportNames {
+    report_names().expect("the reports name the registries")
+}
+
 fn bake(json: &str) -> BakedLocationPredicate {
     let named = serde_json::from_str(json).unwrap_or_else(|error| panic!("{json}: {error}"));
     let predicate = LocationPredicate::resolve(named, test_registries()).unwrap();
-    BakedLocationPredicate::bake(&predicate, test_registries(), corpus()).unwrap()
+    BakedLocationPredicate::bake(&predicate, lookup(), test_registries(), corpus()).unwrap()
 }
 
 fn passes<W: LocationView>(json: &str, world: &W) -> bool {
@@ -344,7 +349,7 @@ fn the_dimension_test_compares_the_id_that_the_world_answers_pred_loc_002() {
         .unwrap();
     let named = serde_json::from_str(r#"{"dimension": "minecraft:overworld"}"#).unwrap();
     let predicate = LocationPredicate::resolve(named, &dimensions).unwrap();
-    let baked = BakedLocationPredicate::bake(&predicate, &dimensions, corpus()).unwrap();
+    let baked = BakedLocationPredicate::bake(&predicate, lookup(), &dimensions, corpus()).unwrap();
     let cases: [(u16, bool); 2] = [(0, true), (1, false)];
     for (number, expected) in cases {
         let world = Grid {
@@ -380,9 +385,10 @@ fn a_block_predicate_matches_a_state_and_its_block_entity_data_pred_blk_002() {
         ),
     ];
     for (json, at, block_entity, expected) in cases {
-        let named = serde_json::from_str(json).unwrap_or_else(|error| panic!("{json}: {error}"));
-        let predicate = BlockPredicate::resolve(named, test_registries()).unwrap();
-        let baked = BakedBlockPredicate::bake(&predicate, test_registries(), corpus()).unwrap();
+        let saved: NbtTag =
+            serde_json::from_str(json).unwrap_or_else(|error| panic!("{json}: {error}"));
+        let baked =
+            BakedBlockPredicate::read(&saved, lookup(), test_registries(), corpus()).unwrap();
         let passes = baked.matches_state(Some(at), block_entity);
         assert_eq!(passes, expected, "{json}");
     }

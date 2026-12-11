@@ -15,6 +15,7 @@ use mcrs_minecraft_registry_fixtures::{block_state, corpus, registry_id, test_re
 use mcrs_voxel::BlockPos;
 
 use crate::crowd::{Crowd, Held, Mob, Worn, smoke, tables};
+use crate::item_predicate::RegistryLookup;
 use crate::item_predicate::TABLE;
 use crate::item_predicate::bake;
 use crate::item_predicate::enchantment;
@@ -77,7 +78,9 @@ fn a_match_that_reads_no_block_entity_data_allocates_nothing_after_warm_up() {
     }"#;
     let named = serde_json::from_str(json).unwrap();
     let predicate = LocationPredicate::resolve(named, test_registries()).unwrap();
-    let predicate = BakedLocationPredicate::bake(&predicate, test_registries(), corpus()).unwrap();
+    let predicate =
+        BakedLocationPredicate::bake(&predicate, &RegistryLookup, test_registries(), corpus())
+            .unwrap();
     let world = Crowd {
         blocks: vec![(
             BlockPos::new(0, 64, 0),

@@ -1,5 +1,6 @@
 use std::sync::LazyLock;
 
+use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_location_predicate::BlockHost;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot_condition::{
@@ -52,9 +53,11 @@ fn bake<T>(
     registries: &Registries,
     providers: &NamedEntries,
     json: &str,
-    bake: impl FnOnce(&mut ConditionBaker, &str) -> Reported<T>,
+    bake: impl FnOnce(&mut ConditionBaker<'_, RegistryNames<'_>>, &str) -> Reported<T>,
 ) -> (T, Vec<ConditionProblem>) {
-    let mut baker = ConditionBaker::new(&test_corpus().0.0, registries, providers)
+    let items = test_item_table();
+    let names = RegistryNames::new(registries, &items);
+    let mut baker = ConditionBaker::new(&test_corpus().0.0, registries, &names, providers)
         .expect("the loot registries are declared");
     let baked = bake(&mut baker, json);
     (baked.value, baked.report.problems)

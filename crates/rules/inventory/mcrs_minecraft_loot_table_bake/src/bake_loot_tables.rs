@@ -1,4 +1,5 @@
 use mcrs_minecraft_block::definition::{BlockDefinitions, LootId};
+use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_loot_condition_bake::{LootRegistriesMissing, bake_named_entries};
 use mcrs_minecraft_loot_table::LootTables;
@@ -25,7 +26,9 @@ pub fn bake_loot_tables(
         path: String::new(),
         problem: LootProblem::Condition(issue.problem),
     }));
-    let tables = baker::bake(definitions, registries, &entries, &mut issues)?.into_boxed_slice();
+    let names = RegistryNames::new(registries, items);
+    let tables =
+        baker::bake(definitions, registries, &names, &entries, &mut issues)?.into_boxed_slice();
     let named = files.len();
     let by_block = (0..definitions.loot_table_count())
         .map(|number| {
