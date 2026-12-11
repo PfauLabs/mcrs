@@ -1,12 +1,9 @@
 use std::collections::BTreeMap;
 
-use mcrs_minecraft_codec::Bounded;
-use mcrs_minecraft_item::{ComponentPatch, ItemStackValue, ItemStackWithSlot};
 use mcrs_minecraft_nbt::Nbt;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_serde::{from_tag, to_nbt_compound};
-use mcrs_minecraft_resource::{ResourceKeyBuf, rl};
 use mcrs_voxel::BlockPos;
 
 use mcrs_minecraft_block_entity::{
@@ -30,17 +27,18 @@ fn container(loot: Option<&str>) -> ContainerData {
         z: 3,
         loot_table: loot.map(str::to_owned),
         loot_table_seed: 0,
-        items: vec![ItemStackWithSlot {
-            slot: 4,
-            stack: ItemStackValue {
-                item: ResourceKeyBuf::from_location(rl!("minecraft:bread").to_buf()),
-                count: Bounded(2),
-                components: ComponentPatch::EMPTY,
-            },
-        }],
+        items: vec![bread()],
         custom_name: Some(Text::Plain("box".to_owned())),
         components: None,
     }
+}
+
+fn bread() -> NbtCompound {
+    let mut item = NbtCompound::new();
+    item.put_byte("Slot", 4);
+    item.put_string("id", "minecraft:bread".to_owned());
+    item.put_int("count", 2);
+    item
 }
 
 fn furnace() -> FurnaceData {

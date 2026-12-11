@@ -4445,7 +4445,6 @@ dependencies = [
  "mcrs_minecraft_block_key",
  "mcrs_minecraft_codec",
  "mcrs_minecraft_entity_type_key",
- "mcrs_minecraft_item",
  "mcrs_minecraft_item_key",
  "mcrs_minecraft_loot",
  "mcrs_minecraft_nbt",
