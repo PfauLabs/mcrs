@@ -1479,9 +1479,13 @@ holds it as bytes, as it holds 78 types today.
      `swing` gets its views in G1 and `enchantment` in G5.
 8. **S8.** The patch holds each value as bytes. `wire_read.rs`, `wire_write.rs`,
    `saved_form.rs`, the typed reads of `saved.rs`, `StackView::get`, `Prototype::get`,
-   `Builtin`, `BuiltinKey`, `for_each_builtin!`, `ItemComponent` and the six variants of
-   `PatchEntry` end. `Kind`, `Count`, the patch and the template move to `item_stack`.
-   `item_component` ends.
+   `Builtin`, `BuiltinKey`, `for_each_builtin!` and `ItemComponent` end. `PatchEntry` keeps
+   three variants: `Value` holds the bytes of a type id, `Removal` holds a type id, and
+   `Unknown` holds the bytes of a name that the static registry does not know. The patch
+   sorts its entries by type id and puts the unknown names first. `PatchEntry::Custom` ends.
+   `StackCommandsExt` sets, unsets and resets a value by its type id. In `item_table`, the
+   test over `for_each_builtin!`, `BakedItems.skipped` and `SkippedType` end. `Kind`,
+   `Count`, the patch and the template move to `item_stack`. `item_component` ends.
 9. Cut `item_stack` into `item_stack`, `item_stack_saved` and `item_stack_hash`.
 10. `predicate` and `model` read and compare by type id.
 11. `predicate`, `loot_condition` and `loot_table` read an item predicate as a value, through
