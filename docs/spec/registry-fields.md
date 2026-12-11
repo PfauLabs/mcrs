@@ -4792,7 +4792,7 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
   - The encoder always writes a filterable value as an object. This rule is the same as in item component `writable_book_content` (REG-FLD-560).
 - **Nested types:** text component (REG-FLD-429).
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009. Experiment for the page bound: decode text components with each character of the escape table, with `/`, `<`, `>`, `&`, `=`, `'`, U+007F and a lone surrogate, and with each int field of the list. Write each decoded value again as compact JSON text, and record the text and its length in UTF-16 code units. The decode runs through `tools/vanilla-oracle`. No capture of the run is committed yet.
+Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009. Experiment for the page bound: decode text components with each character of the escape table, with `/`, `<`, `>`, `&`, `=`, `'`, U+007F and a lone surrogate, and with each int field of the list. Write each decoded value again as compact JSON text, and record the text and its length in UTF-16 code units. The decode runs through `tools/vanilla-oracle`. `item-stack.md`, experiment E46, confirms the bound and the count for `"`, U+000A, U+0001, U+2028, `<`, U+007F, `é` and a character outside the Basic Multilingual Plane. The other cases of this experiment are not yet run.
 
 ### REG-FLD-562: item component `trim`
 
@@ -7499,7 +7499,7 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009. Exp
 - **Escapes:** the JSON text escapes `"` and `\`. It does not escape `é` or `<`.
 - **Nested types:** item component `written_book_content` (REG-FLD-561) (the page form of `pages`, which contains text components), list operation (REG-FLD-769).
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009. Experiment for the page bound: decode `set_written_book_pages` with each page of the table with `tools/vanilla-oracle`. Record the decode error. The decode runs through `tools/vanilla-oracle`. No capture of the run is committed yet.
+Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009. Experiment for the page bound: `item-stack.md`, experiment E46, confirms the bound for the item component `written_book_content` (REG-FLD-561). It uses the pages of the first two rows, the third row, and the last two rows of the table. This item modifier reads its pages with the same reader, but that statement has the provenance `source_suggested`. A decode of `set_written_book_pages` itself is not yet run.
 
 ### REG-FLD-786: item modifier `set_writable_book_pages`
 

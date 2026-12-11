@@ -121,6 +121,8 @@ states the shape of eight values that are not components (standalone roots).
 - `tools/item-component-samples/settled-reads.json` and `out-of-range-writes.json`: the cases of
   experiment E44.
 - `tools/item-component-samples/repeated-keys-and-zero.json`: the cases of experiment E45.
+- `tools/item-component-samples/book_and_numbers.py`: the script that writes the cases of
+  experiment E46.
 - `tools/vanilla-server/experiments/predicate-roots/make_pack.py`: the script that writes the data
   pack of experiment E43.
 - `docs/spec/fixtures/item-unknown-names.json`: the output of the game for the cases of experiment
@@ -453,7 +455,8 @@ these keys:
 | `count` | an int | optional; the default is 1; the range is `1..99` | always writes it |
 | `components` | a map: the component patch (STK-SAV-003) | optional; the default is an empty patch | omits it when the patch is empty |
 
-In NBT, `count` is an Int tag. The order of the keys has no meaning.
+In NBT, `count` is an Int tag. The order of the keys has no meaning. The reader ignores each other
+key, for example `extra`. This sentence has the provenance `source_suggested`.
 
 **STK-SAV-002** (`source_suggested`, semantic). The reader gives an error and no stack in each of
 these cases:
@@ -691,7 +694,8 @@ is a map with these keys:
 | `components` | a map: the component patch (STK-SAV-003) | optional; the default is an empty patch | omits it when the patch is empty |
 
 The reader also accepts one string, the identifier of the item. That string means the count 1 and
-an empty patch. The writer always writes the map.
+an empty patch. The writer always writes the map. The reader ignores each other key of the map.
+Thus `{"id":"minecraft:stone","extra":1}` gives `{"id":"minecraft:stone"}` (experiment E46).
 
 The item air is an error in the map and in the string form. The text of the error contains `Item
 must not be minecraft:air`. A count out of `1..99` is an error with the text `Value must be within
@@ -1463,8 +1467,21 @@ equal to zero, and true for each other number. Thus `2b` and `0.5f` are true. A 
 String tag is an error.
 
 In JSON, an int, a float or a double needs a JSON number, and a boolean needs `false` or `true`.
-A JSON boolean for a number is an error. A JSON number for a boolean is an error. A JSON number
-with a fraction for an int loses its fraction as the table states.
+A JSON boolean for a number is an error. A JSON number for a boolean is an error.
+
+The reader of an int in JSON uses the value of the number, not its spelling. It removes the
+fraction, toward zero. It then keeps the low 32 bits of the integer. The reader checks the range
+after the conversion. Experiment E46 confirms this paragraph.
+
+Thus `3.5` gives 3, and `3000000000` and `3000000000.5` give -1294967296. `1e10` gives 1410065408,
+and `-3e9` gives 1294967296. Deviation D13 applies to an integer out of the range -2^63 to
+2^64 − 1. It also applies to a number with a fraction or an exponent and more than 15 significant
+digits.
+
+The reader of the wire form takes the byte `00` as false and each other byte as true. This applies
+to each Boolean of the wire form of section 8, also to a Boolean before an optional field. Thus
+`02` and `FF` of `minecraft:enchantment_glint_override` give `true`. The writer writes only `00`
+and `01`. Experiment E46 confirms this paragraph.
 
 The writer always writes the tag kind of the first table. The statements on a different tag kind
 have the provenance `source_suggested`.
@@ -1485,7 +1502,7 @@ A writer must write an id of the list. The item definitions show the names `add_
 **STK-SHP-004** (`source_suggested_black_box_confirmed`, wire). A text is a text component of the
 game. Its saved form is a string, a map or a list. `text-component.md` states
 the text component, its canonical form, its equality and its hash. The rules of this section put no limit on the length of a
-text. The writer writes a plain text without style as one string. The wire form is one network
+text, except the page bound of a page of `minecraft:written_book_content` (STK-SHP-072). The writer writes a plain text without style as one string. The wire form is one network
 NBT. Its reader gives a decode error for an NBT that is deeper than 512 levels. It also gives a
 decode error for an NBT with a charge larger than the quota of STK-SHP-076. Two texts are equal when their content, their style and their children are
 equal (STK-PAT-007).
@@ -2110,8 +2127,8 @@ forms in addition to the forms of STK-SHP-002:
 
 A string has no limit in the saved form. A server must not send a string that is longer than
 32767 UTF-16 code units (STK-SHP-005). An int of 4 bytes and a colour have the range of an int. In
-JSON, an integer number out of the int range gives the low 32 bits of the number. Thus `2147483648`
-gives `-2147483648`. A number with a fraction loses its fraction, as STK-SHP-002 states.
+JSON, the reader converts a number to an int as STK-SHP-002 states. Thus `2147483648` gives
+`-2147483648`.
 
 A colour is an int with 4 channels of 8 bits. Alpha is in the bits 24 to 31, and red is in the
 bits 16 to 23. Green is in the bits 8 to 15, and blue is in the bits 0 to 7. The reader of the saved form also
@@ -2431,6 +2448,11 @@ Equality: two values are equal when their trees are equal, with the tag kinds. T
 are not equal. Float tags and Double tags are equal as STK-EQ-005 states. Prototypes: no prototype
 has this component.
 
+`minecraft:bucket_entity_data` has the same shape as `minecraft:custom_data`. Each statement of
+this rule applies to it. Thus its reader of the saved form accepts the SNBT string `"{a:1}"`, and
+`"[1,2]"` and `1` are errors. Experiment E46 confirms these three cases. The game reads the value
+as the entity in a bucket. Another document states that use.
+
 **STK-SHP-044** (`source_suggested_black_box_confirmed`, wire). `minecraft:suspicious_stew_effects`
 is a list of entries:
 
@@ -2511,12 +2533,18 @@ form in addition to the forms of STK-SHP-002 and STK-SHP-032:
 
 A long is a signed 64-bit integer. The reader of the saved form converts a number to a long as
 STK-SHP-002 states for an int, with 64 bits in place of 32 bits. In JSON, an integer from 2^63 to
-2^64 − 1 gives the low 64 bits of the number. Thus `18446744073709551615` gives -1. An integer
-larger than 2^64 − 1 gives 9223372036854775807. An integer smaller than -2^63 gives
--9223372036854775808. Thus `18446744073709551617` gives 9223372036854775807. Deviation D13 records
-the reference behaviour. The provenance of the statements on an integer larger than 2^64 − 1 or smaller
-than -2^63 is `design`. A number with a fraction loses its fraction. Thus `1.9` gives 1. The
-conversion of a Float tag or a Double tag has the provenance `source_suggested`.
+2^64 − 1 gives the low 64 bits of the number. Thus `18446744073709551615` gives -1. A number with a
+fraction loses its fraction. Thus `1.9` gives 1.
+
+The value of the number applies, not its spelling. Thus `1e19`, `1.0e19` and
+`10000000000000000000` each give -8446744073709551616, and `-1e19` gives 8446744073709551616.
+Experiment E46 confirms these statements. Deviation D13 applies to a number with a fraction or an
+exponent and more than 15 significant digits.
+
+An integer larger than 2^64 − 1 gives 9223372036854775807. An integer smaller than -2^63 gives
+-9223372036854775808. Thus `18446744073709551617` and `1e400` give 9223372036854775807. Deviation
+D13 records the reference behaviour. The provenance of this paragraph is `design`. The conversion
+of a Float tag or a Double tag has the provenance `source_suggested`.
 
 **STK-SHP-048** (`source_suggested_black_box_confirmed`, wire). A dye colour is a name of a list
 (STK-SHP-003). The list has these names and ids:
@@ -2968,6 +2996,23 @@ a number to the nearest limit, as for the amplifier (STK-SHP-034). Two samples o
 `wire` with the value `checked` in an `int` shape states a check of the range on the wire
 (STK-SHP-080).
 
+The shape `nbt` holds free NBT (STK-SHP-043). The key `saved` of the shape states the saved form of
+the compound. The wire form is one network NBT of the compound, for each value of the key.
+
+- `compound`: the writer writes the compound. The reader also accepts a string of SNBT that gives a
+  compound. `minecraft:custom_data` and `minecraft:bucket_entity_data` have this value.
+- `snbt`: the writer writes the SNBT string of the compound. The reader also accepts the compound.
+  The predicate type `minecraft:custom_data` and the field `nbt` of a block predicate have this
+  value.
+
+For each value, a string that does not give a compound is an error.
+
+Some component types have no table in section 8, for example `minecraft:consumable` and
+`minecraft:pot_decorations`. For such a type, the file is the statement of the shape.
+STK-SHP-001 and STK-SHP-002 apply to each record of the file, as to a table. Thus the reader of the
+saved form ignores the key `extra` in `{"back":"minecraft:brick","extra":1}` of
+`minecraft:pot_decorations` (experiment E46).
+
 The key `read` with the value `lenient` beside the shape of a field changes the reader of the saved
 form. A value of the field that is not valid for its shape gives an absent field. The reader then
 takes the default of the field, or keeps no value when the field has no default. The map stays
@@ -3175,9 +3220,27 @@ the map. Thus `"hello"` gives `{"raw":"hello"}`.
 |-------|------------|-------|--------|-----------|
 | `title` | filterable string; the string has at most 32 code units | | necessary | filterable string |
 | `author` | string | at most 32767 code units | necessary | String (32767) |
-| `generation` | int | `0..3` | `0` | VarInt |
-| `pages` | list of filterable text (STK-SHP-004) | no limit | the empty list | list of filterable text |
+| `generation` | int | `0..3` | `0` | VarInt; a decode error out of `0..3` |
+| `pages` | list of filterable text (STK-SHP-004) | no limit on the number; the page bound for each page | the empty list | list of filterable text |
 | `resolved` | boolean | `false`, `true` | `false` | one byte |
+
+The reader of the wire form gives a decode error for a `generation` out of `0..3` (STK-SHP-080).
+Thus the VarInts 4 and -1 give a decode error, and 3 gives the generation 3.
+
+Each page of `minecraft:written_book_content` has the page bound of `registry-fields.md`,
+REG-FLD-561. The bound applies to `raw` and to `filtered`. It counts the UTF-16 code units of the
+compact JSON text that the writer of the saved form writes for the page. Thus the count depends on
+the value, not on the input. The maximum is 32767. The reader of the saved form refuses a larger
+page, in NBT and in JSON.
+
+The reader of the wire form does not check the page bound. The writer of the saved form does not
+check it either. A stack with such a page has no valid saved form. Thus the check of
+STK-NET-009 refuses the stack (deviation D21). A server must not send such a page (STK-SHP-005).
+
+For example, a page of 32765 `a` is valid, and a page of 32766 `a` is an error. A page of 16382
+`"` is valid, because each `"` counts as 2 code units. A page of 32765 `é` is valid, because the
+bound counts code units, not bytes. The wire form of a page of 32766 `a` gives a value.
+Experiment E46 confirms these cases.
 
 For example, `{"pages":["hello","world"]}` of `minecraft:writable_book_content` has the wire form
 `02 05 68656C6C6F 00 05 776F726C64 00`. Equality: each field is equal, and the lists have equal
@@ -3325,7 +3388,8 @@ limit of a wire form applies to it. The reader of a root applies these limits:
 5. The roots `book_title`, `writable_book_page` and `written_book_page` are each a part of the
    value of a book component. Statement 1 applies to each of them, and statement 2 does not apply.
    Thus a title has at most 32 code units, and a page of a writable book has at most 1024 code
-   units (REG-FLD-784, REG-FLD-786). A longer string fails the decode of the item modifier.
+   units (REG-FLD-784, REG-FLD-786). A longer string fails the decode of the item modifier. A page
+   of a written book has the page bound of STK-SHP-072 (REG-FLD-785).
 4. `entity_predicates`, `entity_components`, the maps of the root `item_predicate` and the root
    `mob_effects_predicate` have no `max` on the number of entries. The keys of a map are different,
    so the number of entries is at most the number of keys that REG-FLD-006 accepts.
@@ -3409,13 +3473,15 @@ For example, `{"type":null,"duration":3}` of `minecraft:attack_animation` gives 
 
 **STK-SHP-080** (`source_suggested_black_box_confirmed`, wire). An `int` shape with the key `wire`
 and the value `checked` has a check of its range on the wire. The reader of the wire form gives a
-decode error for a number out of the range. Two `int` shapes have this key:
+decode error for a number out of the range. Three `int` shapes have this key:
 
 - the level of `minecraft:enchantments` and of `minecraft:stored_enchantments` (STK-SHP-015);
-- `value` of `minecraft:enchantable`, with the range `1..2147483647`.
+- `value` of `minecraft:enchantable`, with the range `1..2147483647`;
+- `generation` of `minecraft:written_book_content`, with the range `0..3` (STK-SHP-072).
 
 Thus the wire forms `00` and `FFFFFFFF0F` of `minecraft:enchantable` are decode errors. Experiment
-E44 confirms the check of `minecraft:enchantable`.
+E44 confirms the check of `minecraft:enchantable`, and experiment E46 confirms the check of
+`generation`.
 
 **STK-SHP-081** (`source_suggested_black_box_confirmed`, wire). A number from the wire form can be
 out of the range of the saved form, because the reader of the wire form does not check that range.
@@ -3618,19 +3684,25 @@ tag `0.0f`. A read of that NBT gives the default. For example, the saved form in
 
 **D13.**
 
-- **Rule**: STK-SHP-047.
-- **Reference**: the reference reader of the saved form in JSON converts each integer number to a
-  long by its low 64 bits. Thus `18446744073709551617` gives 1, and `-9223372036854775809` gives
-  9223372036854775807.
-- **mcrs**: the JSON reader reads an integer out of the range -2^63 to 2^64 − 1 as a double. The
-  long then comes from the double, as STK-SHP-002 states for a Double tag. Thus
-  `18446744073709551617` gives 9223372036854775807, and `-9223372036854775809` gives
-  -9223372036854775808. Reason: the JSON reader of mcrs holds an integer in at most 64 bits.
+- **Rule**: STK-SHP-002 and STK-SHP-047.
+- **Reference**: the reference reader of the saved form in JSON removes the fraction of a number.
+  It then keeps the low 32 bits of the exact value for an int, and the low 64 bits for a long. Thus
+  `18446744073709551617` gives the long 1, `-9223372036854775809` gives the long
+  9223372036854775807, and `1e400` gives the long 0 and the int 0.
+- **mcrs**: the JSON reader reads a number out of the range -2^63 to 2^64 − 1 as a double. The int
+  or the long then comes from the double, as STK-SHP-002 states for a Double tag. Thus
+  `18446744073709551617` gives the long 9223372036854775807 and the int 2147483647, and
+  `-9223372036854775809` gives the long -9223372036854775808. The reader also reads a number with a
+  fraction or an exponent as the nearest double. Thus such a number with more than 15 significant
+  digits can give different low bits. Reason: the JSON reader of mcrs holds a number in at most 64
+  bits.
 - **Visible to the client**: no. The JSON form is not on the wire, and the vanilla writers write no
   such integer. Only a hand-written data pack file can hold one.
 - **Bug reference**: none.
 - **Test**: the case of the fixture `item_plain` with the seed `18446744073709551617` expects the
-  seed 9223372036854775807. The test does not compare that case with the result of the game.
+  seed 9223372036854775807. The `map_id` `18446744073709551617` gives 2147483647. A differential
+  test does not compare such a number, or a number with a fraction or an exponent and more than
+  15 significant digits, with the result of the game.
 
 **D14.**
 
@@ -3767,6 +3839,22 @@ tag `0.0f`. A read of that NBT gives the default. For example, the saved form in
 - **Test**: the item cost `8B08 01 02 01 10 01 10` gives a decode error. Its two listed components
   are equal. A differential test does not compare such an item cost.
 
+**D21.**
+
+- **Rule**: STK-SHP-072 and STK-NET-009.
+- **Reference**: the check of STK-NET-009 in the reference writes the saved form of each component,
+  and that writer does not apply the page bound. Thus the check accepts a written book with a page
+  above the bound. The reference then saves that stack, and its reader of the saved form refuses
+  the page. The provenance of this statement is `source_suggested`.
+- **mcrs**: the check of STK-NET-009 refuses a stack with a page above the bound. Reason: a stack
+  that a reader accepts must have a saved form that the reader can read again.
+- **Visible to the client**: no. The vanilla client signs a book from pages of at most 1024 code
+  units, which are below the bound. The resolution of a page keeps the old page when the result is
+  above the bound. Only a modified client can send such a page.
+- **Bug reference**: none.
+- **Test**: a wire stack with length prefix that holds a written book with a page of 32766 `a`
+  gives a decode error. A differential test does not compare such a stack.
+
 ## 10. Unresolved
 
 - **Q1**: STK-SAV-006. Which callers keep a stack whose patch has a bad key, and which drop the
@@ -3807,6 +3895,10 @@ tag `0.0f`. A read of that NBT gives the default. For example, the saved form in
   cost. A command or a save file can thus give a merchant a price larger than 99 items. The reader
   of the item cost refuses that count. Does the document of trades limit the count, or does the
   merchant get no such offer?
+- **U8**: D13 and `text-component.md`, TXT-JSN-004. TXT-JSN-004 keeps the low 32 bits of each
+  integer of an int field of a text, with no limit of 64 bits. D13 gives the nearest limit for a
+  number out of the range -2^63 to 2^64 − 1, and the nearest double for more than 15 significant
+  digits. Does D13 also apply to a text, or does the reader of a text keep the exact value?
 
 ## 11. Experiments
 
@@ -4661,3 +4753,45 @@ Results:
   writes `base` in NBT, as `0.0f`.
 - The hash of each value with `-0.0` is different from the hash of the value with `0.0`.
 - The decode of `tool` gives `-0.0`. The two decodes of `custom_data` give `0.0`.
+
+**E46.** Rules: STK-SHP-002, STK-SHP-043, STK-SHP-047, STK-SHP-065, STK-SHP-072, STK-SHP-080,
+STK-TPL-002 and D13.
+
+Steps:
+
+1. Run `python3 tools/item-component-samples/book_and_numbers.py <file>`. The script writes the
+   cases into the file. Give that file to `tools/vanilla-oracle`, with the golden `item_plain`.
+2. For a case of the kind "value", read the JSON, the NBT, the hash and the wire form.
+3. For a case of the kind "error", read the rejection.
+4. For a case of the kind "decode", give the wire form to the reader. Read the JSON of the result.
+5. For a case of the kind "decode error", give the wire form to the reader. Read the decode error.
+
+The cases:
+
+- `container_loot` with the seeds `1e19`, `1.0e19`, `10000000000000000000`, `1.5e19`, `9.3e18`,
+  `-1e19` and `1e400`.
+- `map_id` with `3000000000`, `3000000000.5`, `1e10` and `-3e9`.
+- `written_book_content` with one page of: 32765 and 32766 `a`; the map `{"text":...}` of 32765
+  `a`; 16382 and 16383 `"`; 16382 U+000A; 5460 and 5461 U+0001; 5461 U+2028; 16383 characters
+  outside the Basic Multilingual Plane; 32765 `<`, U+007F and `é`; `{"raw":"x","filtered":...}`
+  with 32766 `a`.
+- `use_remainder` with `{"id":"minecraft:stone","extra":1}`; `pot_decorations` with
+  `{"back":"minecraft:brick","extra":1}`.
+- `bucket_entity_data` with `"{a:1}"`, `"[1,2]"` and `1`.
+- The decodes of `enchantment_glint_override` `02` and `FF`.
+- The decodes of `written_book_content` with the generations 3, 4 and -1. Also the byte `02` for
+  `resolved` and for the filtered title, and a page of 32766 `a`.
+
+Results:
+
+- The seeds give -8446744073709551616 three times, -3446744073709551616, -9146744073709551616,
+  8446744073709551616 and 0. The value with the seed 0 has no key `seed`.
+- The map ids give -1294967296 two times, 1410065408 and 1294967296.
+- Each page of 32767 code units or less is valid. Each page above 32767 code units is an error for
+  the size of the component, also the filtered page. Thus `<` and U+007F have no escape, and `é`
+  counts as 1 code unit.
+- The key `extra` is absent from the JSON of the two values.
+- `"{a:1}"` gives the compound `{a:1}`. `"[1,2]"` and `1` are errors.
+- `02` and `FF` give `true`. The byte `02` gives `resolved` `true`, and a filtered title.
+- The generation 3 gives a value. The generations 4 and -1 give a decode error for the range.
+- The page of 32766 `a` gives a value, and the writer of JSON writes that page.

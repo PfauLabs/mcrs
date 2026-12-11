@@ -74,7 +74,7 @@ This document states only what a client, a server or a packet capture can see.
 | String (n) | a VarInt byte count, then UTF-8 bytes. The byte count is at most `3 × n`. The text holds at most `n` UTF-16 code units |
 | Identifier | a String (32767) that holds `namespace:path` |
 | UUID | 16 bytes: the high 64 bits, then the low 64 bits, both big-endian |
-| Boolean | 1 byte: `0x00` false, `0x01` true |
+| Boolean | 1 byte: `0x00` false, `0x01` true. A writer writes only these two bytes. A reader takes each other byte as true, as `item-stack.md`, STK-SHP-002, states and experiment E46 there confirms |
 | Byte | 1 signed byte |
 | Unsigned Short | 2 bytes, big-endian |
 | Byte Array | a VarInt byte count, then the bytes. The count is at most the number of bytes that remain in the packet |

@@ -894,7 +894,7 @@
           "write": "always"
         },
         {"name": "author", "shape": {"string": {"max": 32767}}, "write": "always"},
-        {"name": "generation", "shape": {"int": {"min": 0, "max": 3}}, "default": 0},
+        {"name": "generation", "shape": {"int": {"min": 0, "max": 3, "wire": "checked"}}, "default": 0},
         {
           "name": "pages",
           "shape": {"list": {"item": {"use": "filterable_text"}, "max": 2147483647}},
@@ -940,7 +940,7 @@
       "saved_nbt": {"map": {"key": {"entry": "block"}, "value": {"string": {}}}}
     },
     "minecraft:entity_data": {"typed_nbt": "entity_type"},
-    "minecraft:bucket_entity_data": "nbt",
+    "minecraft:bucket_entity_data": {"nbt": {"saved": "compound"}},
     "minecraft:block_entity_data": {"typed_nbt": "block_entity_type"},
     "minecraft:instrument": {
       "entry_or_inline": {
