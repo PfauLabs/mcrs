@@ -1,3 +1,4 @@
+use crate::GlobalPos;
 use crate::WireLookup;
 use crate::player::HumanoidArm;
 use glam::{Vec3, Vec4};
@@ -9,7 +10,6 @@ use mcrs_minecraft_entity_data_key::registry_keys::{
 };
 use mcrs_minecraft_item::DyeColor;
 use mcrs_minecraft_item::Text;
-use mcrs_minecraft_item::component::GlobalPos;
 use mcrs_minecraft_item_component_key::registry_keys::PaintingVariantValue;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_stack_wire::WireStack;
