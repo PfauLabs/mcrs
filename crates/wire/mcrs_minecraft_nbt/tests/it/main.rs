@@ -4,4 +4,5 @@ mod equality;
 mod merge;
 mod nbt_depth;
 mod negative_zero;
+mod positive_zero;
 mod split_wire_below;

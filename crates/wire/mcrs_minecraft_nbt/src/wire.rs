@@ -1,9 +1,9 @@
-use std::io::{Cursor, Write};
+use std::io::{Cursor, Seek, SeekFrom, Write};
 
 use mcrs_minecraft_wire::{Decode, Encode, Error, ErrorKind, Result};
 
 use crate::nbt_read_helper::NbtReadHelper;
-use crate::nbt_tag::{NbtCompound, NbtTag};
+use crate::nbt_tag::{FixedRun, NbtCompound, NbtTag};
 use crate::write_adaptor::WriteAdaptor;
 
 pub fn rest_after(r: &[u8], position: u64) -> Result<&[u8]> {
@@ -71,4 +71,42 @@ pub fn split_wire_below<'a>(r: &mut &'a [u8], level: u32) -> Result<&'a [u8]> {
         .ok_or(ErrorKind::UnexpectedEnd)?;
     *r = rest;
     Ok(tag)
+}
+
+pub fn positive_zero_in_place(tag: &mut [u8]) -> Result<()> {
+    let Some(&tag_id) = tag.first() else {
+        return Err(ErrorKind::UnexpectedEnd.into());
+    };
+    crate::without_nbt_budget(|| {
+        let mut reader = NbtReadHelper::new(Cursor::new(tag));
+        reader.read_root_kind()?;
+        NbtTag::walk_data(&mut reader, tag_id, &mut positive_zero_run)
+    })
+    .map_err(Error::other)
+}
+
+fn positive_zero_run(
+    reader: &mut NbtReadHelper<Cursor<&mut [u8]>>,
+    run: FixedRun,
+) -> std::result::Result<(), crate::Error> {
+    let zero: &[u8] = match run.kind {
+        crate::FLOAT_ID => &[0; 4],
+        crate::DOUBLE_ID => &[0; 8],
+        _ => return reader.skip_bytes(run.count as i64 * run.size),
+    };
+    for _ in 0..run.count {
+        let negative_zero = if run.kind == crate::FLOAT_ID {
+            reader.get_i32()? == i32::MIN
+        } else {
+            reader.get_i64()? == i64::MIN
+        };
+        if negative_zero {
+            reader
+                .reader
+                .seek(SeekFrom::Current(-run.size))
+                .and_then(|_| reader.reader.write_all(zero))
+                .map_err(crate::Error::Incomplete)?;
+        }
+    }
+    Ok(())
 }

@@ -212,8 +212,26 @@ impl NbtTag {
         reader: &mut NbtReadHelper<R, E>,
         tag_id: u8,
     ) -> Result<(), Error> {
+        Self::walk_data(reader, tag_id, &mut skip_run)
+    }
+
+    pub(crate) fn walk_data<R: Read + Seek, E: NbtEncoding, F>(
+        reader: &mut NbtReadHelper<R, E>,
+        tag_id: u8,
+        run: &mut F,
+    ) -> Result<(), Error>
+    where
+        F: FnMut(&mut NbtReadHelper<R, E>, FixedRun) -> Result<(), Error>,
+    {
         if let Some(size) = E::fixed_size(tag_id) {
-            return reader.skip_bytes(size);
+            return run(
+                reader,
+                FixedRun {
+                    kind: tag_id,
+                    size,
+                    count: 1,
+                },
+            );
         }
         match tag_id {
             END_ID => Ok(()),
@@ -240,10 +258,17 @@ impl NbtTag {
                 } = read_list_header(reader)?;
                 reader.push_depth()?;
                 if let Some(size) = E::fixed_size(tag_type_id) {
-                    reader.skip_bytes(len as i64 * size)?;
+                    run(
+                        reader,
+                        FixedRun {
+                            kind: tag_type_id,
+                            size,
+                            count: len,
+                        },
+                    )?;
                 } else {
                     for _ in 0..len {
-                        Self::skip_data(reader, tag_type_id)?;
+                        Self::walk_data(reader, tag_type_id, run)?;
                     }
                 }
                 reader.pop_depth();
@@ -251,14 +276,21 @@ impl NbtTag {
             }
             COMPOUND_ID => {
                 reader.push_depth()?;
-                NbtCompound::skip_content(reader)?;
+                NbtCompound::walk_content(reader, run)?;
                 reader.pop_depth();
                 Ok(())
             }
             INT_ARRAY_ID => {
                 let len = reader.read_array_length(INT_ID)?;
                 if let Some(size) = E::fixed_size(INT_ID) {
-                    reader.skip_bytes(len as i64 * size)
+                    run(
+                        reader,
+                        FixedRun {
+                            kind: INT_ID,
+                            size,
+                            count: len,
+                        },
+                    )
                 } else {
                     for _ in 0..len {
                         reader.get_i32()?;
@@ -269,7 +301,14 @@ impl NbtTag {
             LONG_ARRAY_ID => {
                 let len = reader.read_array_length(LONG_ID)?;
                 if let Some(size) = E::fixed_size(LONG_ID) {
-                    reader.skip_bytes(len as i64 * size)
+                    run(
+                        reader,
+                        FixedRun {
+                            kind: LONG_ID,
+                            size,
+                            count: len,
+                        },
+                    )
                 } else {
                     for _ in 0..len {
                         reader.get_i64()?;
@@ -531,6 +570,20 @@ impl NbtTag {
         w.write_u8(nbt_tag.get_type_id())?;
         E::write_string(w, "")
     }
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct FixedRun {
+    pub(crate) kind: u8,
+    pub(crate) size: i64,
+    pub(crate) count: usize,
+}
+
+fn skip_run<R: Read + Seek, E: NbtEncoding>(
+    reader: &mut NbtReadHelper<R, E>,
+    run: FixedRun,
+) -> Result<(), Error> {
+    reader.skip_bytes(run.count as i64 * run.size)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -799,6 +852,16 @@ impl NbtCompound {
     pub fn skip_content<R: Read + Seek, E: NbtEncoding>(
         reader: &mut NbtReadHelper<R, E>,
     ) -> Result<(), Error> {
+        Self::walk_content(reader, &mut skip_run)
+    }
+
+    fn walk_content<R: Read + Seek, E: NbtEncoding, F>(
+        reader: &mut NbtReadHelper<R, E>,
+        run: &mut F,
+    ) -> Result<(), Error>
+    where
+        F: FnMut(&mut NbtReadHelper<R, E>, FixedRun) -> Result<(), Error>,
+    {
         loop {
             let tag_id = reader.read_entry_kind()?;
             if tag_id == END_ID {
@@ -808,7 +871,7 @@ impl NbtCompound {
             let len = reader.read_string_length()?;
             reader.skip_bytes(len as i64)?;
 
-            NbtTag::skip_data(reader, tag_id)?;
+            NbtTag::walk_data(reader, tag_id, run)?;
         }
 
         Ok(())
