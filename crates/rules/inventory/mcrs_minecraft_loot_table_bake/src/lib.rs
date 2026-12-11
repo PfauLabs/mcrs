@@ -10,6 +10,7 @@ mod list_operation;
 mod loot_issue;
 mod loot_table_file;
 mod modifier_parts;
+mod shaped_value;
 mod table_links;
 
 pub use add_loot_tables::add_loot_tables;

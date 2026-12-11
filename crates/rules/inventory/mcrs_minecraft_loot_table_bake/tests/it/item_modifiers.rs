@@ -203,9 +203,42 @@ fn strict_decode_cases() -> Vec<(String, bool)> {
     ]
 }
 
+fn shaped_value_decode_cases() -> Vec<(String, bool)> {
+    vec![
+        (
+            r#"{"type": "minecraft:set_fireworks",
+             "explosions": {"mode": "replace_all", "values": [{"shape": "star", "colors": [1, 2]}]}}"#
+                .to_owned(),
+            true,
+        ),
+        (
+            r#"{"type": "minecraft:set_writable_book_pages", "mode": "append", "pages": ["a page"]}"#
+                .to_owned(),
+            true,
+        ),
+        (
+            r#"{"type": "minecraft:set_written_book_pages", "mode": "append",
+             "pages": [{"text": "a", "hover_event": {"action": "show_text", "value": "b"}}]}"#
+                .to_owned(),
+            true,
+        ),
+        (
+            r#"{"type": "minecraft:set_custom_data", "tag": "{a: 1b}"}"#.to_owned(),
+            true,
+        ),
+        (
+            r#"{"type": "minecraft:set_custom_data", "tag": 7}"#.to_owned(),
+            false,
+        ),
+    ]
+}
+
 #[test]
 fn reg_fld_741_a_modifier_outside_its_rule_fails_the_decode() {
-    for (modifier, decodes) in strict_decode_cases() {
+    let cases = strict_decode_cases()
+        .into_iter()
+        .chain(shaped_value_decode_cases());
+    for (modifier, decodes) in cases {
         assert_eq!(
             serde_json::from_str::<LootTableFile>(&table_with(&modifier)).is_ok(),
             decodes,

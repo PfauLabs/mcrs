@@ -1,9 +1,5 @@
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_item::component::banner::BannerPatterns;
-use mcrs_minecraft_item::component::book::{TITLE_CHARS, WRITABLE_PAGE_CHARS};
-use mcrs_minecraft_item::component::common::{BoundedString, Filterable};
-use mcrs_minecraft_item::component::fireworks::FireworkExplosion;
-use mcrs_minecraft_item::component::nbt_wire::CustomData;
 use mcrs_minecraft_item::patch::ComponentPatch;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot::slot_source_type_keys::SlotSourceType;
@@ -21,6 +17,9 @@ use crate::modifier_parts::{
     AttributeFile, BonusFormula, ColorFile, ContentsComponent, ContextTarget, CopyOperationFile,
     CopySource, EntityTarget, FireworkShape, Generation, KeyedFlags, LimitFile, NameTarget,
     NbtSourceFile, StewEffectFile,
+};
+use crate::shaped_value::{
+    BookTitleFile, CustomDataFile, ExplosionFile, WritablePageFile, WrittenPageFile,
 };
 
 #[derive(Debug, Clone, Deserialize)]
@@ -174,7 +173,7 @@ pub enum ModifierKind {
         add: bool,
     },
     #[serde(rename = "minecraft:set_custom_data", alias = "set_custom_data")]
-    SetCustomData { tag: CustomData },
+    SetCustomData { tag: CustomDataFile },
     #[serde(rename = "minecraft:set_components", alias = "set_components")]
     SetComponents { components: ComponentPatch<Named> },
     #[serde(rename = "minecraft:furnace_smelt", alias = "furnace_smelt")]
@@ -311,7 +310,7 @@ pub enum ModifierKind {
     #[serde(rename = "minecraft:set_fireworks", alias = "set_fireworks")]
     SetFireworks {
         flight_duration: Option<u8>,
-        explosions: Option<StandaloneList<FireworkExplosion, 256>>,
+        explosions: Option<StandaloneList<ExplosionFile, 256>>,
     },
     #[serde(
         rename = "minecraft:set_firework_explosion",
@@ -326,7 +325,7 @@ pub enum ModifierKind {
     },
     #[serde(rename = "minecraft:set_book_cover", alias = "set_book_cover")]
     SetBookCover {
-        title: Option<Filterable<BoundedString<TITLE_CHARS>>>,
+        title: Option<BookTitleFile>,
         author: Option<String>,
         generation: Option<Generation>,
     },
@@ -335,7 +334,7 @@ pub enum ModifierKind {
         alias = "set_written_book_pages"
     )]
     SetWrittenBookPages {
-        pages: Vec<Filterable<Text<Named>>>,
+        pages: Vec<WrittenPageFile>,
         #[serde(flatten)]
         operation: ListOperation,
     },
@@ -345,7 +344,7 @@ pub enum ModifierKind {
     )]
     SetWritableBookPages {
         #[serde(deserialize_with = "list_operation::at_most::<_, _, 100>")]
-        pages: Vec<Filterable<BoundedString<WRITABLE_PAGE_CHARS>>>,
+        pages: Vec<WritablePageFile>,
         #[serde(flatten)]
         operation: ListOperation,
     },
