@@ -1,6 +1,5 @@
 use std::collections::BTreeMap;
 
-use mcrs_minecraft_item::ComponentMap;
 use mcrs_minecraft_item::definition::CORPUS_DIRECTORY;
 use mcrs_minecraft_item::definition::schema::ItemDefinitionFile;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
@@ -9,13 +8,14 @@ use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_item_shape::{
-    EntryRef, Leaf, NameLookup, NameTable, ValueView, Values, read_wire, write_wire,
+    EntryRef, Leaf, NameLookup, NameTable, Saved, ValueView, Values, read_wire, write_wire,
 };
 use mcrs_minecraft_item_stack::{
     Count, ItemStack, ItemTemplate, Kind, PatchEntry, Prototypes, UndecodedWireValue,
 };
+use mcrs_minecraft_item_stack_fixtures::same_map;
 use mcrs_minecraft_item_table::StackWithTable;
-use mcrs_minecraft_registries::Named;
+use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_resource::rl;
 use serde::Deserialize;
 use serde::de::IgnoredAny;
@@ -38,39 +38,44 @@ fn files() -> Vec<(String, Vec<u8>)> {
 }
 
 #[test]
-fn every_file_deserialises_and_re_serialises_identically() {
-    let files = files();
-    assert!(files.len() > 1000, "{} files", files.len());
-    for (path, bytes) in &files {
+fn every_prototype_writes_the_components_of_its_file() {
+    let table = test_item_table();
+    let names = RegistryNames::new(test_registries(), &table);
+    for (path, bytes) in &files() {
         serde_json::from_slice::<ItemDefinitionFile>(bytes)
             .unwrap_or_else(|e| panic!("{path}: {e}"));
-        let source: serde_json::Value = serde_json::from_slice(bytes).unwrap();
-        let expected = &source["minecraft:item"]["components"];
-        let components: ComponentMap<Named> =
-            serde_json::from_value(expected.clone()).unwrap_or_else(|e| panic!("{path}: {e}"));
-        let actual = serde_json::to_value(&components).unwrap();
-        assert!(
-            same_shape(&actual, expected),
-            "{path}\n{actual:#}\n{expected:#}"
-        );
     }
-}
-
-fn same_shape(a: &serde_json::Value, b: &serde_json::Value) -> bool {
-    use serde_json::Value::*;
-    match (a, b) {
-        (Number(x), Number(y)) if x.is_f64() || y.is_f64() => {
-            x.as_f64().unwrap() as f32 == y.as_f64().unwrap() as f32
+    let files = raw_files();
+    assert!(files.len() > 1000, "{} files", files.len());
+    for (path, file) in &files {
+        let prototype = table
+            .prototypes()
+            .get(usize::from(file.item.description.protocol_id))
+            .unwrap_or_else(|| panic!("{path} has a prototype"));
+        let mut written = NbtCompound::new();
+        for opaque in prototype.opaque() {
+            let kind = DataComponentType::ALL[usize::from(opaque.type_id)];
+            let saved = Saved::new(SHAPES, ComponentType(opaque.type_id), &opaque.value, &names)
+                .unwrap_or_else(|| panic!("{path}: {} is persistent", kind.location()));
+            let json = serde_json::to_string(&saved)
+                .unwrap_or_else(|e| panic!("{path}: {}: {e}", kind.location()));
+            written.put(
+                &kind.location().to_string(),
+                serde_json::from_str::<NbtTag>(&json).unwrap(),
+            );
         }
-        (Array(x), Array(y)) => {
-            x.len() == y.len() && x.iter().zip(y).all(|(a, b)| same_shape(a, b))
-        }
-        (Object(x), Object(y)) => {
-            x.len() == y.len()
-                && x.iter()
-                    .all(|(k, a)| y.get(k).is_some_and(|b| same_shape(a, b)))
-        }
-        _ => a == b,
+        let expected = NbtCompound {
+            child_tags: file
+                .item
+                .components
+                .iter()
+                .map(|(key, value)| (key.clone(), value.clone()))
+                .collect(),
+        };
+        assert!(
+            same_map(&written, &expected),
+            "{path}\n{written:?}\n{expected:?}"
+        );
     }
 }
 
@@ -284,7 +289,7 @@ struct RawFile {
 #[serde(deny_unknown_fields)]
 struct RawItem {
     description: RawDescription,
-    components: BTreeMap<String, IgnoredAny>,
+    components: BTreeMap<String, NbtTag>,
     #[expect(
         dead_code,
         reason = "the corpus file is read with deny_unknown_fields, so the key is declared and never read"
