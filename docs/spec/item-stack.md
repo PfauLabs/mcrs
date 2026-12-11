@@ -74,6 +74,10 @@ section 8. The shape file of STK-SHP-065 states the shape of each component type
 - **Dye colour**: one of the 16 names of STK-SHP-048.
 - **Entity data**: an entity type and a compound of free NBT (STK-SHP-049).
 - **NBT depth**: the number of levels of the saved form of a stack in NBT (STK-TPL-009).
+- **Item cost**: an item, a count and a list of components. It is one price of an offer of a
+  merchant (section 6.8).
+- **Listed component**: a component in the list of an item cost.
+- **Payment slot**: one of the two slots of the trade screen that take the prices of an offer.
 
 ### 0.2 Provenance
 
@@ -129,6 +133,7 @@ section 8. The shape file of STK-SHP-065 states the shape of each component type
 | `STK-NET` | the wire stack |
 | `STK-TPL` | the item template |
 | `STK-HSH` | the hashed stack and the hash |
+| `STK-CST` | the item cost |
 | `STK-CMP` | the four component types of section 7 |
 | `STK-DMG` | damage of a stack |
 | `STK-VAL` | strict validation |
@@ -759,6 +764,7 @@ larger than 512. A stack with the NBT depth 512 is valid. The readers give these
 |---|---|
 | the wire stack (STK-NET-001 and STK-NET-006) | a decode error |
 | the wire stack with length prefix (STK-NET-007) | a decode error |
+| the item cost (STK-CST-001 and STK-CST-009) | a decode error |
 | the saved stack (STK-SAV-001, STK-SAV-008 and STK-SAV-010), in each format | an error and no stack |
 
 The rule applies to each kind of nesting, also to a component type that a later game version adds.
@@ -1002,6 +1008,104 @@ Notes on the cases:
   hashes of `sixteen_keys`. As signed numbers, the hash of `"h"` is negative and the hashes of
   `"a"` and `"p"` are positive. Thus `sixteen_keys` fails when an implementation sorts the key
   hashes as signed numbers.
+
+### 6.8 The item cost
+
+**STK-CST-001** (`source_suggested_black_box_confirmed`, wire). The wire form of an item cost has
+these fields, in this order:
+
+| Field | Form |
+|-------|------|
+| item id | VarInt |
+| count | VarInt |
+| number of listed components, `N` | VarInt |
+| listed components | `N` times: type id (VarInt), then the wire form of the component (STK-NET-002) |
+
+The item id has no offset. No length comes between the type id and the component, as in the wire
+stack (STK-NET-001) and unlike the wire stack with length prefix (STK-NET-007). The label
+`merchant_offers` of the fixture `inventory_packets` has these item costs:
+
+| Item cost | Wire form |
+|-----------|-----------|
+| 3 `minecraft:emerald`, no listed component | `8C08 03 00` |
+| 1 `minecraft:diamond`, `minecraft:max_stack_size` 16 and `minecraft:custom_name` `"x"` | `8B08 01 02 01 10 06 08 0001 78` |
+
+**STK-CST-002** (`source_suggested_black_box_confirmed`, wire). The optional item cost is one
+Boolean, then the item cost when the Boolean is `01`. Each offer of the clientbound
+`merchant_offers` packet starts with these fields, in this order:
+
+1. the first price: an item cost;
+2. the result: a wire stack that is not empty (STK-NET-006);
+3. the second price: an optional item cost.
+
+The other fields of the offer come after the second price. In the same fixture, the offer without a
+second price has `00` there. The offer with a second price of 4 `minecraft:stone` has
+`01 01 04 00` there.
+
+**STK-CST-003** (`source_suggested`, wire). The list of an item cost has only value entries. No
+form for a removal entry exists. Thus an item cost cannot require that a stack does not have a
+component. The empty list is the one byte `00` and lists no component. The order of the listed
+components has no meaning. A writer can write each order, and a reader must accept each order.
+
+The part `components` of the wire form of a block predicate (STK-SHP-067) has the same form as
+this list.
+
+**STK-CST-004** (`source_suggested`, wire). The reader of an item cost gives a decode error of the
+packet when one of these conditions is true:
+
+- the item id names no item;
+- the number of listed components is negative;
+- a type id names no component type;
+- the reader of the wire form of a listed component gives an error, as in a wire stack.
+
+Each component type of STK-TYP-001 can be a listed component, also a type that is not a saved type
+(STK-TYP-002). The reader does not do the check of STK-NET-009. It does not do strict validation
+(STK-VAL-001). The number of listed components has no maximum of its own. STK-CST-006 limits it to
+the number of component types.
+
+**STK-CST-005** (`design`, deviation). The item of an item cost must not be air. The count must be
+in `1..99`. A writer must not write an item cost that breaks this rule. The reader gives a decode
+error of the packet for the item air, and for a count out of `1..99`. Reason: an item cost is a
+price of at least one item, and its stack (STK-CST-008) must have a valid count (STK-CNT-001).
+Deviation D19 records the reference behaviour.
+
+**STK-CST-006** (`design`, deviation). An item cost has at most one listed component for each
+component type. A writer must not write two listed components of one component type. The reader
+gives a decode error of the packet when two listed components have one type id. This is true also
+when the two components are equal. Reason: the list states one expected component for each
+component type, and the saved form of the list is a map. Deviation D20 records the reference
+behaviour.
+
+**STK-CST-007** (`source_suggested`, client agreement). A stack matches an item cost when each of
+these conditions is true:
+
+- the stack is not empty;
+- the stack has the item of the item cost;
+- for each listed component, the stack has an effective component of that component type, and the
+  two components are equal (STK-EQ-005 and STK-EQ-006).
+
+The count of the stack and of the item cost has no part in the match. A component that the item
+cost does not list has no part in the match. An item cost with the empty list matches each stack
+of its item. The list has the meaning of the field `components` of an item predicate
+(`predicates.md`, PRED-ITM-004).
+
+The vanilla client uses the match in these two places, and the server must agree with it:
+
+- When the player selects an offer, the client moves the stacks that match each price from the
+  inventory to the payment slots. The server does the same move for the `select_trade` packet.
+- The client and the server put a result into the result slot only when the stack in each payment
+  slot matches its price. The specification of trades states the check of the count and the order
+  of the payment slots.
+
+**STK-CST-008** (`source_suggested`, semantic). The stack of an item cost has the item of the item
+cost and a count. Its effective components are the components of the prototype, with each listed
+component in place of the component of its type. The vanilla client shows each price of an offer as
+the stack of its item cost. Thus the tooltip of a price shows the listed components. The
+specification of trades states the count that the client shows.
+
+**STK-CST-009** (`design`, deviation). The NBT depth of an item cost is the NBT depth of its stack
+(STK-CST-008). The reader of an item cost must refuse an item cost with an NBT depth larger than
+512, as STK-TPL-010 states for a stack. Deviation D11 records the reference behaviour.
 
 ## 7. Four component types
 
@@ -3335,7 +3439,7 @@ The wire form `7F` of `minecraft:wolf/variant` is a decode error, because the re
 
 **D11.**
 
-- **Rule**: STK-TPL-010.
+- **Rule**: STK-TPL-010 and STK-CST-009.
 - **Reference**: the reference puts no limit on the depth of nested item templates in the wire
   form and in the JSON form. Only the size of the packet or of the file limits the depth. Thus the
   reference can hold and write a stack with an NBT depth larger than 512 (STK-TPL-009). Its NBT
@@ -3478,6 +3582,39 @@ The wire form `7F` of `minecraft:wolf/variant` is a decode error, because the re
   decode error. A differential test does not compare the value that the reference reader gives for
   such an id.
 
+**D19.**
+
+- **Rule**: STK-CST-005.
+- **Reference**: the reference reader of the item cost accepts each VarInt as the count, and it
+  accepts the item air. For a count of 0 or less and for the item air, the stack of the item cost is
+  the empty stack.
+- **mcrs**: the reader gives a decode error for the item air and for a count out of `1..99`.
+  Reason: an item cost is a price of at least one item, and its stack must have a valid count
+  (STK-CNT-001).
+- **Visible to the client**: no for the vanilla client, because mcrs writes no such item cost. The
+  vanilla server sends no item cost with the item air or with a count below 1. The trade data and
+  the saved form of an offer refuse the item air and a count below 1. The saved form of an offer
+  accepts each positive count. Thus an operator can give a villager an offer with a price of 100
+  items through a command or a save file. The vanilla server then sends that count, and a client of
+  mcrs gets a decode error of the packet.
+- **Bug reference**: none.
+- **Test**: the item costs `8C08 00 00`, `8C08 64 00` and `00 01 00` each give a decode error. A
+  differential test does not compare such an item cost.
+
+**D20.**
+
+- **Rule**: STK-CST-006.
+- **Reference**: the reference reader of the item cost keeps each listed component, also two listed
+  components of one component type. The match then needs each of the two. The stack of the item
+  cost has the last of the two.
+- **mcrs**: the reader gives a decode error. Reason: the list states one expected component for
+  each component type. Its saved form is a map, which cannot hold two values for one key.
+- **Visible to the client**: no. The vanilla server writes each component type one time, because
+  each item cost that it sends comes from a saved form.
+- **Bug reference**: none.
+- **Test**: the item cost `8B08 01 02 01 10 01 10` gives a decode error. Its two listed components
+  are equal. A differential test does not compare such an item cost.
+
 ## 10. Unresolved
 
 - **Q1**: STK-SAV-006. Which callers keep a stack whose patch has a bad key, and which drop the
@@ -3513,6 +3650,10 @@ The wire form `7F` of `minecraft:wolf/variant` is a decode error, because the re
   larger than 99, for example with `set_count`. The reference keeps that count in the result of
   the offer and sends it in the `merchant_offers` packet. The writer of the saved form of that
   offer reports an error (STK-CNT-004). Does the document of trades limit the count, or does the
+  merchant get no such offer?
+- **U7**: STK-CST-005 and D19. The saved form of an offer accepts each positive count of an item
+  cost. A command or a save file can thus give a merchant a price larger than 99 items. The reader
+  of the item cost refuses that count. Does the document of trades limit the count, or does the
   merchant get no such offer?
 
 ## 11. Experiments
