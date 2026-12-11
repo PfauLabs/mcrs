@@ -2542,8 +2542,9 @@ Experiment E46 confirms these statements. Deviation D13 applies to a number with
 exponent and more than 15 significant digits.
 
 An integer larger than 2^64 − 1 gives 9223372036854775807. An integer smaller than -2^63 gives
--9223372036854775808. Thus `18446744073709551617` and `1e400` give 9223372036854775807. Deviation
-D13 records the reference behaviour. The provenance of this paragraph is `design`. The conversion
+-9223372036854775808. Thus `18446744073709551617` gives 9223372036854775807. A number whose
+absolute value is too large for a double is an error, for example `1e400`. Deviation D13 records
+the reference behaviour. The provenance of this paragraph is `design`. The conversion
 of a Float tag or a Double tag has the provenance `source_suggested`.
 
 **STK-SHP-048** (`source_suggested_black_box_confirmed`, wire). A dye colour is a name of a list
@@ -3689,6 +3690,9 @@ tag `0.0f`. A read of that NBT gives the default. For example, the saved form in
   It then keeps the low 32 bits of the exact value for an int, and the low 64 bits for a long. Thus
   `18446744073709551617` gives the long 1, `-9223372036854775809` gives the long
   9223372036854775807, and `1e400` gives the long 0 and the int 0.
+- **Reference, a number too large for a double**: the int and the long keep their low bits, as
+  above. Thus `1e400` gives the int 0 and the long 0 (experiment E46). A float or a double gets an
+  infinity, with the provenance `source_suggested`.
 - **mcrs**: the JSON reader reads a number out of the range -2^63 to 2^64 − 1 as a double. The int
   or the long then comes from the double, as STK-SHP-002 states for a Double tag. Thus
   `18446744073709551617` gives the long 9223372036854775807 and the int 2147483647, and
@@ -3696,11 +3700,15 @@ tag `0.0f`. A read of that NBT gives the default. For example, the saved form in
   fraction or an exponent as the nearest double. Thus such a number with more than 15 significant
   digits can give different low bits. Reason: the JSON reader of mcrs holds a number in at most 64
   bits.
+- **mcrs, a number too large for a double**: a number whose absolute value rounds to an infinity
+  as a double is an error of the reader, for each numeric field. Thus `1e400` is an error. A number
+  that rounds to zero is not an error. Reason: the JSON reader of mcrs cannot hold such a number.
 - **Visible to the client**: no. The JSON form is not on the wire, and the vanilla writers write no
   such integer. Only a hand-written data pack file can hold one.
 - **Bug reference**: none.
 - **Test**: the case of the fixture `item_plain` with the seed `18446744073709551617` expects the
-  seed 9223372036854775807. The `map_id` `18446744073709551617` gives 2147483647. A differential
+  seed 9223372036854775807. The `map_id` `18446744073709551617` gives 2147483647. The seed
+  `1e400` and the `map_id` `1e400` are errors. A differential
   test does not compare such a number, or a number with a fraction or an exponent and more than
   15 significant digits, with the result of the game.
 
@@ -4770,9 +4778,9 @@ The cases:
 
 - `container_loot` with the seeds `1e19`, `1.0e19`, `10000000000000000000`, `1.5e19`, `9.3e18`,
   `-1e19` and `1e400`.
-- `map_id` with `3000000000`, `3000000000.5`, `1e10` and `-3e9`.
+- `map_id` with `3000000000`, `3000000000.5`, `1e10`, `-3e9` and `1e400`.
 - `written_book_content` with one page of: 32765 and 32766 `a`; the map `{"text":...}` of 32765
-  `a`; 16382 and 16383 `"`; 16382 U+000A; 5460 and 5461 U+0001; 5461 U+2028; 16383 characters
+  `a`; 16382 and 16383 `"`; 16382 U+000A; 5460 and 5461 U+0001; 5461 U+2028; 5461 U+2029; 16383 characters
   outside the Basic Multilingual Plane; 32765 `<`, U+007F and `é`; `{"raw":"x","filtered":...}`
   with 32766 `a`.
 - `use_remainder` with `{"id":"minecraft:stone","extra":1}`; `pot_decorations` with
@@ -4786,10 +4794,11 @@ Results:
 
 - The seeds give -8446744073709551616 three times, -3446744073709551616, -9146744073709551616,
   8446744073709551616 and 0. The value with the seed 0 has no key `seed`.
-- The map ids give -1294967296 two times, 1410065408 and 1294967296.
+- The map ids give -1294967296 two times, 1410065408, 1294967296 and 0.
 - Each page of 32767 code units or less is valid. Each page above 32767 code units is an error for
   the size of the component, also the filtered page. Thus `<` and U+007F have no escape, and `é`
-  counts as 1 code unit.
+  counts as 1 code unit. The pages of 5461 U+2028 and of 5461 U+2029 are errors. Thus each of
+  the two characters counts as 6 code units, the length of its escape (REG-FLD-561).
 - The key `extra` is absent from the JSON of the two values.
 - `"{a:1}"` gives the compound `{a:1}`. `"[1,2]"` and `1` are errors.
 - `02` and `FF` give `true`. The byte `02` gives `resolved` `true`, and a filtered title.

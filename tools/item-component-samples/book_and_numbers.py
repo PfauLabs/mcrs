@@ -15,7 +15,7 @@ errors = []
 
 for seed in ["1e19", "1.0e19", "10000000000000000000", "1.5e19", "9.3e18", "-1e19", "1e400"]:
     values.append(case("container_loot", "input", '{"loot_table":"minecraft:chests/x","seed":%s}' % seed))
-for number in ["3000000000", "3000000000.5", "1e10", "-3e9"]:
+for number in ["3000000000", "3000000000.5", "1e10", "-3e9", "1e400"]:
     values.append(case("map_id", "input", number))
 
 for page in [
@@ -26,14 +26,15 @@ for page in [
     "\u0001" * 5460,
     "<" * 32765,
     "\u007f" * 32765,
-    "é" * 32765,
+    "\u00e9" * 32765,
 ]:
     values.append(case("written_book_content", "input", book([page])))
 for page in [
     "a" * 32766,
     '"' * 16383,
     "\u0001" * 5461,
-    " " * 5461,
+    "\u2028" * 5461,
+    "\u2029" * 5461,
     "\U0001F600" * 16383,
     {"raw": "x", "filtered": "a" * 32766},
 ]:

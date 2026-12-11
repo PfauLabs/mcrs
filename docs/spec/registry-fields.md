@@ -4792,7 +4792,7 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
   - The encoder always writes a filterable value as an object. This rule is the same as in item component `writable_book_content` (REG-FLD-560).
 - **Nested types:** text component (REG-FLD-429).
 
-Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009. Experiment for the page bound: decode text components with each character of the escape table, with `/`, `<`, `>`, `&`, `=`, `'`, U+007F and a lone surrogate, and with each int field of the list. Write each decoded value again as compact JSON text, and record the text and its length in UTF-16 code units. The decode runs through `tools/vanilla-oracle`. `item-stack.md`, experiment E46, confirms the bound and the count for `"`, U+000A, U+0001, U+2028, `<`, U+007F, `é` and a character outside the Basic Multilingual Plane. The other cases of this experiment are not yet run.
+Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009. Experiment for the page bound: decode text components with each character of the escape table, with `/`, `<`, `>`, `&`, `=`, `'`, U+007F and a lone surrogate, and with each int field of the list. Write each decoded value again as compact JSON text, and record the text and its length in UTF-16 code units. The decode runs through `tools/vanilla-oracle`. `item-stack.md`, experiment E46, confirms the bound and the count for `"`, U+000A, U+0001, U+2028, U+2029, `<`, U+007F, `é` and a character outside the Basic Multilingual Plane. The other cases of this experiment are not yet run.
 
 ### REG-FLD-562: item component `trim`
 
