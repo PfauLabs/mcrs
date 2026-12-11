@@ -456,9 +456,10 @@ behaviour and leaves no re-export of a moved item. Each step that adds or moves 
      `vanilla_blocks.rs` of `server`.
 3. **The damage predicate.** Type `refactor`. After open question 2 has an answer.
    - Crates: `predicate`.
-   - Files: `damage_predicate.rs` and its two test modules leave to the branch that the
-     maintainer names. `baked_damage_source_predicate.rs` and `damage_source.rs` move into
-     `damage_source_predicate.rs`.
+   - Files: `damage_predicate.rs` leaves the workspace, and the git history is its archive. The
+     tests that name `DamagePredicate`, `BakedDamagePredicate` or `DamageEvent` leave with it.
+     The tests of `DamageSourcePredicate` stay. `baked_damage_source_predicate.rs` and
+     `damage_source.rs` move into `damage_source_predicate.rs`.
    - Entries: 25 to 22, or 35 to 32 when this step runs before step 2.
    - Conflicts: step 2 through `lib.rs` and through `tests/it/`.
 4. **The rule for the condition `component` of an item model.** A specification job.
@@ -542,9 +543,17 @@ The checks of each step:
    reader, or does `damage_predicate.rs` leave the workspace? Without step 3, `predicate` ends
    with 17 entries after step 6, and its line stays.
 
+   Determined on 2026-12-11: no reader is planned. `damage_predicate.rs` leaves the workspace,
+   as the rule "The leaf rules" of RFD 26 says. The specification `predicates.md` stays. The git
+   history is the archive, and no branch holds the file.
+
 3. **The grid fixture.** The location tests and the entity tests both use it. A fixtures crate
    for it makes a dev-dependency cycle with `location_predicate`. Step 2 repeats five fields in
    `Crowd`. Does the maintainer accept that, or does the grid get another owner?
+
+   Determined on 2026-12-11: the grid fixture stays as it is in the code. No fixtures crate is
+   made, because it makes a dev-dependency cycle with `location_predicate`. `Crowd` keeps its
+   five fields.
 
 Open points that the author did not measure:
 
@@ -604,3 +613,6 @@ recorded, and it does not close them. No determination of the maintainer exists.
 2026-12-10: the section "The loot kernel: no cut closes it" is replaced by the RFD 46 note
 "the cut of `loot_condition` has a design". `loot_condition` gets a cut into two crates with a
 witness.
+
+2026-12-11: the maintainer determines open questions 2 and 3. `damage_predicate.rs` leaves the
+workspace and its specification stays. The grid fixture stays as it is, with no fixtures crate.
