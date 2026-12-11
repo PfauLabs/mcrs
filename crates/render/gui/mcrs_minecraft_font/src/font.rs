@@ -152,11 +152,11 @@ fn formatting(code: char) -> Option<Format> {
 }
 
 pub type ClickEvent = mcrs_minecraft_text::ClickEvent<
-    mcrs_minecraft_item::Template<mcrs_minecraft_registries::Named>,
+    mcrs_minecraft_item::ItemValue<mcrs_minecraft_registries::Named>,
 >;
 
 pub type Hover = mcrs_minecraft_text::HoverEvent<
-    mcrs_minecraft_item::Template<mcrs_minecraft_registries::Named>,
+    mcrs_minecraft_item::ItemValue<mcrs_minecraft_registries::Named>,
     mcrs_minecraft_item::Text<mcrs_minecraft_registries::Named>,
 >;
 

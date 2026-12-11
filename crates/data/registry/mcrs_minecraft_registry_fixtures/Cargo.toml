@@ -63,6 +63,7 @@ mcrs_minecraft_protocol_field.workspace = true
 mcrs_minecraft_registry_catalog.workspace = true
 mcrs_minecraft_snbt.workspace = true
 mcrs_minecraft_sound = { workspace = true, features = ["registry"] }
+mcrs_minecraft_text.workspace = true
 mcrs_minecraft_variant_file.workspace = true
 mcrs_minecraft_worldgen_density_function.workspace = true
 mcrs_minecraft_worldgen_feature.workspace = true

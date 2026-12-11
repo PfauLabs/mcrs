@@ -1271,9 +1271,11 @@ For the owner:
 - **Q6**: TXT-EQ-005. The item hover keeps the components of a `show_item` hover as
   NBT below the item crate. Equality of two such hovers then compares NBT, not components. The
   owner decides if this difference from TXT-EQ-004 is acceptable below the item crate.
-  The item crate also keeps the components of the named form (`SavedItem`) as NBT. Thus
-  equality of two hovers in the named form compares NBT too. Equality in the resolved form
-  compares item templates, as TXT-EQ-004 states.
+  The item crate also keeps the components of the named form (`SavedItem`) as NBT. The read
+  of the named form brings each component that has a saved form to its canonical saved form in
+  NBT. Thus equality of two hovers in the named form compares canonical NBT. A component without
+  a saved form stays as the input gives it. Equality in the resolved form compares item
+  templates, as TXT-EQ-004 states.
 - **Q7**: TXT-DSP-003, TXT-DSP-008. Which document owns the language tables, the names of the key
   mappings and their default keys? This document uses them and does not list them.
 

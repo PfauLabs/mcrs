@@ -6,8 +6,9 @@ use mcrs_minecraft_text::{ItemHover, TextMap};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
-use crate::Template;
 use crate::dialog::DialogRef;
+use crate::{ItemValue, SavedItem, SavedItemError};
+use mcrs_minecraft_item_stack::Count;
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct ItemHoverMap;
@@ -18,11 +19,18 @@ fn convert<A: Serialize, B: DeserializeOwned>(value: &A) -> Result<B, ResolveErr
         .map_err(|error| ResolveError::new(error.to_string()))
 }
 
-impl TextMap<ItemHover, Template<Named>> for ItemHoverMap {
+impl TextMap<ItemHover, ItemValue<Named>> for ItemHoverMap {
     type Error = ResolveError;
 
-    fn item(&self, item: &ItemHover) -> Result<Template<Named>, ResolveError> {
-        convert(item)
+    fn item(&self, item: &ItemHover) -> Result<ItemValue<Named>, ResolveError> {
+        let count = u8::try_from(item.count)
+            .ok()
+            .and_then(Count::new)
+            .ok_or(SavedItemError::CountOutOfRange);
+        count
+            .and_then(|count| SavedItem::new(item.id.clone(), count, item.components.clone()))
+            .map(ItemValue)
+            .map_err(|error| ResolveError::new(error.to_string()))
     }
 
     fn entity(
@@ -48,11 +56,16 @@ impl TextMap<ItemHover, Template<Named>> for ItemHoverMap {
     }
 }
 
-impl TextMap<Template<Named>, ItemHover> for ItemHoverMap {
+impl TextMap<ItemValue<Named>, ItemHover> for ItemHoverMap {
     type Error = ResolveError;
 
-    fn item(&self, item: &Template<Named>) -> Result<ItemHover, ResolveError> {
-        convert(item)
+    fn item(&self, item: &ItemValue<Named>) -> Result<ItemHover, ResolveError> {
+        let saved = &item.0;
+        Ok(ItemHover {
+            id: saved.id().clone(),
+            count: i32::from(saved.count().get()),
+            components: saved.components().clone(),
+        })
     }
 
     fn entity(

@@ -44,4 +44,4 @@ pub use resolved_item::ResolvedItem;
 pub use saved_item::{SavedItem, SavedItemError};
 pub use stack::{ItemStackValue, ItemStackWithSlot, ProtoStack, Template};
 
-pub type Text<M = mcrs_minecraft_registries::Resolved> = mcrs_minecraft_text::Text<Template<M>>;
+pub type Text<M = mcrs_minecraft_registries::Resolved> = mcrs_minecraft_text::Text<ItemValue<M>>;

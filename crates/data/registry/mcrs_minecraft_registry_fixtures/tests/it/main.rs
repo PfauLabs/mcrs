@@ -14,6 +14,7 @@ mod game_registries {
     mod broken_packs;
     mod census;
     mod data_pack_stack;
+    mod item_hover;
     pub(crate) mod loaded_registries;
     mod received;
     mod registry_values;
