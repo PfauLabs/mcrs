@@ -6,11 +6,12 @@ use mcrs_minecraft_codec::{Bounded, NonNegativeInt, default_true, is_true};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 
-use crate::component::common::{self, RgbInt};
+use crate::component::common;
 use crate::component::consume::{
     checked_float, float_default, is_one, is_zero, non_negative_float, one, positive_float,
     unit_float, zero,
 };
+use mcrs_minecraft_codec::RgbInt;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_wire::{Decode, Encode, Result, VarInt};
 

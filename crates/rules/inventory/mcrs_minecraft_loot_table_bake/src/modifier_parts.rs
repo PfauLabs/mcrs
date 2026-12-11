@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 
-use mcrs_minecraft_item::component::common::{EquipmentSlotGroup, RgbInt};
+use mcrs_minecraft_codec::RgbInt;
+use mcrs_minecraft_item::component::common::EquipmentSlotGroup;
 use mcrs_minecraft_loot_condition_bake::{FloatProviderFile, IntProviderFile};
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use serde::Deserialize;

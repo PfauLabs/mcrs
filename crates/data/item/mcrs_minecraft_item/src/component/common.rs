@@ -20,7 +20,7 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use mcrs_minecraft_loot::registry_keys::{ContextFloatProvider, ContextIntProvider};
 use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
 
-pub use mcrs_minecraft_codec::{ArgbInt, BoundedString, IntArray, Lenient, Number, RgbInt};
+pub use mcrs_minecraft_codec::{BoundedString, IntArray, Lenient, Number};
 
 use crate::wire::ordinal_enum_wire;
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;

@@ -2,12 +2,12 @@ use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use std::fmt;
 use std::marker::PhantomData;
 
-use mcrs_minecraft_codec::{Validate, default_true, is_default, is_true};
+use mcrs_minecraft_codec::{RgbInt, Validate, default_true, is_default, is_true};
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_item::DyeColor;
 use mcrs_minecraft_item::TrimMaterial;
 use mcrs_minecraft_item::data_component_type_keys::DataComponentType;
-use mcrs_minecraft_item::{DyeColor, RgbInt};
 use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataComponentPredicateType;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_item_shape::{RootId, SavedSeed};

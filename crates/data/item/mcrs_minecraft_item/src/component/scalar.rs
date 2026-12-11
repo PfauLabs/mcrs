@@ -3,8 +3,8 @@ use serde::de::Error as _;
 use serde::ser::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-use crate::component::common::RgbInt;
 use crate::wire::var_int_wire;
+use mcrs_minecraft_codec::RgbInt;
 use mcrs_minecraft_wire::{Decode, Encode, Result, VarInt, ensure};
 use std::io::Write;
 

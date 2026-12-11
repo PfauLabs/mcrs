@@ -9136,6 +9136,7 @@ dependencies = [
  "glam",
  "mcrs_minecraft_attribute_key",
  "mcrs_minecraft_block",
+ "mcrs_minecraft_codec",
  "mcrs_minecraft_enchantment",
  "mcrs_minecraft_enchantment_key",
  "mcrs_minecraft_environment_attribute",

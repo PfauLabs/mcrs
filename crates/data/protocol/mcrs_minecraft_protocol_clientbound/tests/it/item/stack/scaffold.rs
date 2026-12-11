@@ -487,7 +487,7 @@ fn identifiers_read_with_the_default_namespace_everywhere() {
 
 #[test]
 fn color_channels_floor_and_mask_as_argb_does() {
-    use mcrs_minecraft_item::{ArgbInt, RgbInt};
+    use mcrs_minecraft_codec::{ArgbInt, RgbInt};
     for (json, expected) in [
         ("[2.0,0.5,-0.5,1.0]", -98432),
         ("[0.0,0.0,1.5,0.5]", 2130706558),

@@ -1,6 +1,6 @@
 use std::sync::LazyLock;
 
-use mcrs_minecraft_item::RgbInt;
+use mcrs_minecraft_codec::RgbInt;
 use mcrs_minecraft_item::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_model::item_model_asset::{

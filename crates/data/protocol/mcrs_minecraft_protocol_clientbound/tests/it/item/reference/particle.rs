@@ -5,8 +5,8 @@ use std::collections::BTreeMap;
 use std::sync::LazyLock;
 
 use glam::DVec3;
-use mcrs_minecraft_codec::Bounded;
-use mcrs_minecraft_item::{ArgbInt, ComponentPatch, RgbInt, Template};
+use mcrs_minecraft_codec::{ArgbInt, Bounded, RgbInt};
+use mcrs_minecraft_item::{ComponentPatch, Template};
 use mcrs_minecraft_particle::{
     BlockParticle, BlockStateValue, ColorParticle, DustParticle, ItemParticle, ParticleOptions,
     ParticleScale, PositionSource, SpellParticle, TrailParticle, VibrationParticle,

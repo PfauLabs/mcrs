@@ -4,10 +4,9 @@ use mcrs_minecraft_resource::ResourceKeyBuf;
 use std::collections::BTreeMap;
 
 use mcrs_minecraft_block_key::block_keys::Block;
-use mcrs_minecraft_codec::{Int, PositiveInt};
+use mcrs_minecraft_codec::{ArgbInt, Int, PositiveInt, RgbInt};
 use mcrs_minecraft_core::BlockStateNumber;
 use mcrs_minecraft_item::Template;
-use mcrs_minecraft_item::component::{ArgbInt, RgbInt};
 use mcrs_minecraft_registries::{
     FromWire, Namer, Refs, Resolve, ResolveError, Resolved, Resolver, WireNames, dispatch,
     registry_value,
