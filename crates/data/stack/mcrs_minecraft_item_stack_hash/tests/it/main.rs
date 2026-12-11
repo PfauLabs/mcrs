@@ -13,8 +13,11 @@ mod saved_seed;
 mod shaped;
 mod values;
 mod views;
-mod wire;
-mod wire_frame;
+mod wire {
+    mod depth;
+    mod frame;
+    mod stack;
+}
 
 use mcrs_test_alloc::CountingAllocator;
 
