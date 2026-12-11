@@ -441,7 +441,11 @@ impl<'t> WireCheck<'t> {
         let (text, rest) = input
             .split_at_checked(length)
             .ok_or(ShapeError::UnexpectedEnd)?;
-        core::str::from_utf8(text).map_err(|_| self.bad())?;
+        let text = core::str::from_utf8(text).map_err(|_| self.bad())?;
+        let max = usize::try_from(max).map_err(|_| self.bad())?;
+        if text.encode_utf16().nth(max).is_some() {
+            return Err(self.bad());
+        }
         *input = rest;
         Ok(())
     }

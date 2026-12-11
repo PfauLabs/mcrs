@@ -207,3 +207,42 @@ fn an_out_of_range_enum_id_on_the_wire_is_a_decode_error() {
         );
     }
 }
+
+#[test]
+fn a_wire_value_that_breaks_its_rule_is_a_decode_error() {
+    let long_name = format!("0001054e6f746368000141{}01620000000000", "6e".repeat(65));
+    for (kind, wire) in [
+        ("fireworks", "ac0200"),
+        ("profile", long_name.as_str()),
+        ("use_remainder", "00010000"),
+        ("use_remainder", "01000000"),
+        ("use_remainder", "01640000"),
+        ("charged_projectiles", "0101ffffffff0f0000"),
+    ] {
+        assert!(
+            wire_read(type_of(kind), &unhex(wire)).is_err(),
+            "{kind} {wire}"
+        );
+    }
+}
+
+#[test]
+fn a_wire_value_reads_to_its_saved_form() {
+    for (kind, wire, json) in [
+        (
+            "pot_decorations",
+            "0101010000000000",
+            r#"{"back":{"id":"minecraft:stone"}}"#,
+        ),
+        (
+            "container",
+            "02010101000000",
+            r#"[{"slot":0,"item":{"id":"minecraft:stone"}}]"#,
+        ),
+    ] {
+        let component = type_of(kind);
+        let value = wire_read(component, &unhex(wire))
+            .unwrap_or_else(|error| panic!("{kind} {wire}: {error:?}"));
+        assert_eq!(json_of(component, &value), json, "{kind} {wire}");
+    }
+}
