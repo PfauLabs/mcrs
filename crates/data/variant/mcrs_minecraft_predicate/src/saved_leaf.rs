@@ -8,18 +8,8 @@ use crate::predicate_issue::PredicateIssue;
 
 const UNREADABLE: PredicateIssue = PredicateIssue::UnreadableItemPredicate(None);
 
-pub(crate) fn present(value: ValueRef<'_>) -> Result<Option<ValueRef<'_>>, ShapeError> {
-    match ValueView::of(value)? {
-        ValueView::Optional(inner) => Ok(inner),
-        _ => Err(ShapeError::Malformed),
-    }
-}
-
 pub(crate) fn int_bounds(value: ValueRef<'_>) -> Result<MinMaxBounds<i32>, ShapeError> {
-    match ValueView::of(value)? {
-        ValueView::Leaf(Leaf::Bounds(Bounds::Int { min, max })) => Ok(MinMaxBounds { min, max }),
-        _ => Err(ShapeError::Malformed),
-    }
+    ValueView::int_bounds(value).map(|(min, max)| MinMaxBounds { min, max })
 }
 
 pub(crate) fn double_bounds(value: ValueRef<'_>) -> Result<MinMaxBounds<f64>, ShapeError> {

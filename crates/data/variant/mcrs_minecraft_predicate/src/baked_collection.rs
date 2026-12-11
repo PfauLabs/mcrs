@@ -6,7 +6,7 @@ use mcrs_minecraft_item_shape::{Elements, ValueRef, ValueView};
 use mcrs_minecraft_value_provider::bounds::MinMaxBounds;
 
 use crate::predicate_issue::PredicateIssue;
-use crate::saved_leaf::{int_bounds, present, unreadable};
+use crate::saved_leaf::{int_bounds, unreadable};
 
 const UNREADABLE: PredicateIssue = PredicateIssue::UnreadableItemPredicate(None);
 const COUNT_TEST: u8 = 0;
@@ -33,7 +33,12 @@ impl<P> BakedCollection<P> {
         let ValueView::Record(record) = ValueView::of(value).map_err(unreadable)? else {
             return Err(UNREADABLE);
         };
-        let optional = |index: u8| record.field(index).and_then(present).map_err(unreadable);
+        let optional = |index: u8| {
+            record
+                .field(index)
+                .and_then(ValueView::optional)
+                .map_err(unreadable)
+        };
         let contains: Box<[P]> = elements(optional(COLLECTION_ATTRIBUTE_MODIFIERS_CONTAINS)?)?
             .into_iter()
             .flatten()

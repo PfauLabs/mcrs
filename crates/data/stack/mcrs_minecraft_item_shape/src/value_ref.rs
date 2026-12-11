@@ -363,6 +363,20 @@ impl<'a> ValueView<'a> {
         }
     }
 
+    pub fn optional(value: ValueRef<'a>) -> Result<Option<ValueRef<'a>>, ShapeError> {
+        match Self::of(value)? {
+            Self::Optional(inner) => Ok(inner),
+            _ => Err(ShapeError::Malformed),
+        }
+    }
+
+    pub fn int_bounds(value: ValueRef<'a>) -> Result<(Option<i32>, Option<i32>), ShapeError> {
+        match Self::of(value)? {
+            Self::Leaf(Leaf::Bounds(Bounds::Int { min, max })) => Ok((min, max)),
+            _ => Err(ShapeError::Malformed),
+        }
+    }
+
     #[must_use]
     pub fn same(left: ValueRef<'_>, right: ValueRef<'_>) -> bool {
         match left.same_bytes(&right) {

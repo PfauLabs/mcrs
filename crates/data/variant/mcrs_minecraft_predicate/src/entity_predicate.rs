@@ -32,7 +32,6 @@ use crate::entity_tags_predicate::EntityTagsPredicate;
 use crate::equipment_predicate::EquipmentPredicate;
 use crate::movement_predicate::MovementPredicate;
 use crate::predicate_issue::PredicateIssue;
-use crate::saved_leaf::{int_bounds, present};
 use crate::slots_predicate::SlotsPredicate;
 use mcrs_minecraft_location_predicate::BakedLocationPredicate;
 use mcrs_minecraft_location_predicate::LocationPredicate;
@@ -359,8 +358,14 @@ fn read_effects<L: NameLookup>(
             let ValueView::Record(record) = ValueView::of(value).map_err(unreadable)? else {
                 return Err(UNREADABLE);
             };
-            let bounds = |index: u8| record.field(index).and_then(int_bounds).map_err(unreadable);
-            let flag = |index: u8| match record.field(index).and_then(present) {
+            let bounds = |index: u8| {
+                record
+                    .field(index)
+                    .and_then(ValueView::int_bounds)
+                    .map(|(min, max)| MinMaxBounds { min, max })
+                    .map_err(unreadable)
+            };
+            let flag = |index: u8| match record.field(index).and_then(ValueView::optional) {
                 Ok(None) => Ok(None),
                 Ok(Some(value)) => match ValueView::of(value) {
                     Ok(ValueView::Leaf(Leaf::Bool(flag))) => Ok(Some(flag)),

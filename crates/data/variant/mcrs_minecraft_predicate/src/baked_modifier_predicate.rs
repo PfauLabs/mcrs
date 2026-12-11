@@ -14,7 +14,7 @@ use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
 use mcrs_minecraft_value_provider::bounds::MinMaxBounds;
 
 use crate::predicate_issue::PredicateIssue;
-use crate::saved_leaf::{double_bounds, id_bits, present, unreadable};
+use crate::saved_leaf::{double_bounds, id_bits, unreadable};
 
 const UNREADABLE: PredicateIssue = PredicateIssue::UnreadableItemPredicate(None);
 
@@ -35,7 +35,12 @@ impl BakedModifierPredicate {
         let ValueView::Record(record) = ValueView::of(value).map_err(unreadable)? else {
             return Err(UNREADABLE);
         };
-        let optional = |index: u8| record.field(index).and_then(present).map_err(unreadable);
+        let optional = |index: u8| {
+            record
+                .field(index)
+                .and_then(ValueView::optional)
+                .map_err(unreadable)
+        };
         let word = |value: ValueRef<'_>| match ValueView::of(value) {
             Ok(ValueView::Leaf(Leaf::Word(word))) => {
                 usize::try_from(word.id).map_err(|_| UNREADABLE)

@@ -20,7 +20,7 @@ use crate::component_holder::ComponentHolder;
 use crate::exact_component::ExactComponent;
 use crate::item_subject::ItemSubject;
 use crate::predicate_issue::PredicateIssue;
-use crate::saved_leaf::{id_bits, int_bounds, present, unreadable};
+use crate::saved_leaf::{id_bits, int_bounds, unreadable};
 
 const UNREADABLE: PredicateIssue = PredicateIssue::UnreadableItemPredicate(None);
 
@@ -48,7 +48,7 @@ impl BakedItemPredicate {
             return Err(UNREADABLE);
         };
         let field = |index: u8| record.field(index).map_err(unreadable);
-        let items = present(field(ITEM_PREDICATE_ITEMS)?)
+        let items = ValueView::optional(field(ITEM_PREDICATE_ITEMS)?)
             .map_err(unreadable)?
             .map(|set| id_bits::<Item>(set, registries, PredicateIssue::UnloadedItemTags))
             .transpose()?;

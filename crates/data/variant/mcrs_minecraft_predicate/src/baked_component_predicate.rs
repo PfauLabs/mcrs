@@ -22,7 +22,7 @@ use crate::baked_enchantment_predicate::BakedEnchantmentPredicate;
 use crate::baked_modifier_predicate::BakedModifierPredicate;
 use crate::component_holder::ComponentHolder;
 use crate::predicate_issue::PredicateIssue;
-use crate::saved_leaf::{int_bounds, present, unreadable};
+use crate::saved_leaf::{int_bounds, unreadable};
 
 const UNREADABLE: PredicateIssue = PredicateIssue::UnreadableItemPredicate(None);
 const DAMAGE_DURABILITY: u8 = 0;
@@ -141,7 +141,7 @@ impl ComponentTest {
                 };
                 let modifiers = record
                     .field(ATTRIBUTE_MODIFIERS_MODIFIERS)
-                    .and_then(present)
+                    .and_then(ValueView::optional)
                     .map_err(unreadable)?;
                 Self::AttributeModifiers(
                     modifiers
