@@ -14,13 +14,12 @@ use mcrs_minecraft_registries::{
     Named, Namer, Refs, Resolve, ResolveError, Resolved, Resolver, registry_value,
 };
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
+use mcrs_minecraft_value_provider::bounds::MinMaxBounds;
 use serde::de::{DeserializeSeed, Error as _, MapAccess, Visitor};
 use serde::ser::SerializeMap;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-use crate::component::common::{
-    CompactList, EquipmentSlotGroup, MinMaxBounds, NbtPredicate, serialize_entries,
-};
+use crate::component::common::{CompactList, EquipmentSlotGroup, NbtPredicate, serialize_entries};
 use crate::component::fireworks::FireworkShape;
 use crate::component::scalar::{named_record_codec, record_codec};
 use crate::map_only::map_only;

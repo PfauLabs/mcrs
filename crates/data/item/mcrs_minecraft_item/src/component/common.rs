@@ -458,7 +458,7 @@ ordinal_enum! {
     ItemUseAnimation { None, Eat, Drink, Block, Bow, Trident, Crossbow, Spyglass, TootHorn, Brush, Bundle, Spear }
 }
 
-pub use mcrs_minecraft_value_provider::bounds::{Bound, MinMaxBounds};
+pub use mcrs_minecraft_value_provider::bounds::Bound;
 
 #[derive(Clone, Debug, Default, Encode, Decode)]
 pub struct NbtPredicate(pub NbtCompound);

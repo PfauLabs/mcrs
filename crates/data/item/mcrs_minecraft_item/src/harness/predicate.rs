@@ -8,15 +8,16 @@ use crate::component::{
     ComponentPredicateEntry, ComponentPredicates, ContainerPredicate, CountedPredicate,
     DamagePredicate, DataComponentMatchers, EnchantmentPredicate, EnchantmentsPredicate,
     EquipmentSlotGroup, FireworkPredicate, FireworksPredicate, ItemPredicate,
-    JukeboxPlayablePredicate, Lock, MinMaxBounds, MobEffectInstancePredicate, MobEffectsPredicate,
-    NbtPredicate, PotionsPredicate, StatePropertiesPredicate, TrimPredicate, ValueMatcher,
-    WritableBookPredicate, WrittenBookPredicate,
+    JukeboxPlayablePredicate, Lock, MobEffectInstancePredicate, MobEffectsPredicate, NbtPredicate,
+    PotionsPredicate, StatePropertiesPredicate, TrimPredicate, ValueMatcher, WritableBookPredicate,
+    WrittenBookPredicate,
 };
 use crate::patch::ComponentMap;
 use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_resource::rl;
 use mcrs_minecraft_text::IntoText;
+use mcrs_minecraft_value_provider::bounds::MinMaxBounds;
 
 impl Sample for AdventureModePredicate {
     fn nbt_tags(&self) -> Vec<(&'static str, u8)> {
