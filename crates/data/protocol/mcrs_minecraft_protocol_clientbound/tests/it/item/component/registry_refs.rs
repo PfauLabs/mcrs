@@ -351,33 +351,6 @@ fn nbt_tool_speed_rejects_non_positive_and_non_finite_floats() {
 }
 
 #[test]
-fn nbt_mob_visibility_normalizes_negative_zero_and_rejects_nan() {
-    let visibility = |value: f32| {
-        compound(vec![
-            (
-                "targeting_entity_types",
-                NbtTag::String("minecraft:zombie".into()),
-            ),
-            ("visibility", NbtTag::Float(value)),
-        ])
-    };
-    assert_eq!(
-        from_tag(DataComponentType::MobVisibility, visibility(-0.0)).unwrap(),
-        r#"{"targeting_entity_types":"minecraft:zombie","visibility":0.0}"#
-    );
-    assert!(from_tag(DataComponentType::MobVisibility, visibility(f32::NAN)).is_err());
-    assert!(from_tag(DataComponentType::MobVisibility, visibility(0.0)).is_ok());
-    assert!(
-        try_from_json(
-            DataComponentType::MobVisibility,
-            r#"{"targeting_entity_types":"minecraft:zombie","visibility":-0.0}"#
-        )
-        .unwrap_err()
-        .starts_with("Value must be within range [0.0;10.0]: -0.0")
-    );
-}
-
-#[test]
 fn nbt_potion_color_coerces_wider_numbers_to_an_int() {
     let color = |tag: NbtTag| compound(vec![("custom_color", tag)]);
     assert_eq!(

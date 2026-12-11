@@ -13,7 +13,7 @@ use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_item_stack_wire::HashedComponent;
 use mcrs_minecraft_item_stack_wire::HashedStack;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
-use mcrs_minecraft_registries::{FromWire, IdSet, Named, Ref, Resolved, Wire};
+use mcrs_minecraft_registries::{FromWire, IdSet, Named, Resolved, Wire};
 use mcrs_minecraft_resource::{ResourceKeyBuf, rl};
 use mcrs_minecraft_resource_id::Id;
 
@@ -449,40 +449,6 @@ fn a_patch_compares_as_a_map() {
     backward.set(stack_size(16));
     backward.remove(DataComponentType::CustomName);
     assert_ne!(forward, backward);
-}
-
-#[test]
-fn identifiers_read_with_the_default_namespace_everywhere() {
-    use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-    use mcrs_minecraft_item::{ResolvableFloat, ResolvableInt, TypedEntityData};
-    let sound: mcrs_minecraft_sound::Sound<Resolved> = read_json(r#""entity.item.break""#).unwrap();
-    assert_eq!(sound, Ref::Id(entry("entity.item.break")));
-    let logs: IdSet<Block> = read_json("\"#logs\"").unwrap();
-    assert_eq!(logs, tag_set("logs"));
-    let zombie: TypedEntityData<EntityType> = serde_json::from_str(r#"{"id":"zombie"}"#).unwrap();
-    assert_eq!(zombie.id.location().as_str(), "minecraft:zombie");
-    let layers: ResolvableInt = serde_json::from_str(r#""foo""#).unwrap();
-    assert_eq!(
-        layers,
-        ResolvableInt::Reference(ResourceKeyBuf::from_location(rl!("minecraft:foo").to_buf()))
-    );
-    assert!(serde_json::from_str::<ResolvableInt>(r#""Foo""#).is_err());
-
-    assert_eq!(
-        serde_json::from_str::<ResolvableFloat>("-1").unwrap(),
-        ResolvableFloat::Constant(-1.0)
-    );
-    assert_eq!(
-        serde_json::from_str::<ResolvableInt>("5.0").unwrap(),
-        ResolvableInt::Constant(5)
-    );
-    assert_eq!(
-        mcrs_minecraft_nbt_serde::from_tag::<ResolvableFloat>(
-            mcrs_minecraft_nbt::nbt_tag::NbtTag::Int(-1)
-        )
-        .unwrap(),
-        ResolvableFloat::Constant(-1.0)
-    );
 }
 
 #[test]

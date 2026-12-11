@@ -165,6 +165,24 @@ fn shaped_rows() -> Vec<Row> {
     ]
 }
 
+fn number_rows() -> Vec<Row> {
+    use Read::{Accepted, Refused};
+    vec![
+        row("minecraft:compostable", r#"{"layers":"Foo"}"#, Refused),
+        row("minecraft:compostable", r#"{"layers":5.0}"#, Accepted),
+        row(
+            "minecraft:cooking_fuel",
+            r#"{"burn_time":5,"speed_multiplier":-1}"#,
+            Accepted,
+        ),
+        row(
+            "minecraft:mob_visibility",
+            r#"{"targeting_entity_types":"zombie","visibility":0.0}"#,
+            Accepted,
+        ),
+    ]
+}
+
 fn rows() -> Vec<Row> {
     use Read::{Accepted, Refused};
     let stone = |slot: usize| format!(r#"{{"slot":{slot},"item":"minecraft:stone"}}"#);
@@ -254,6 +272,7 @@ fn rows() -> Vec<Row> {
             Accepted,
         ),
     ];
+    rows.extend(number_rows());
     rows.extend(shaped_rows());
     rows.extend(
         refused_fixture()

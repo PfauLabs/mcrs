@@ -41,6 +41,8 @@ use crate::common::with_saved;
 use crate::common::with_saved_named;
 use crate::common::with_unbreakable;
 use crate::common::without;
+use crate::plain_golden::read_json;
+use crate::plain_golden::type_of;
 use mcrs_minecraft_item_stack_fixtures::same;
 use mcrs_minecraft_item_stack_fixtures::same_map;
 
@@ -172,8 +174,12 @@ fn a_saved_stack_with_each_decoded_type_reads_to_its_value_and_writes_back() {
 
 #[test]
 fn the_writer_gives_the_canonical_form_of_what_the_reader_accepts() {
-    let cases: [(&str, &str); 9] = [
+    let cases: [(&str, &str); 10] = [
         (r#"{id:"stone"}"#, r#"{id:"minecraft:stone",count:1}"#),
+        (
+            r##"{id:"stone",components:{break_sound:"entity.item.break","minecraft:tool":{rules:[{blocks:"#mineable/pickaxe"}]},entity_data:{id:"zombie"},compostable:{layers:"foo"},cooking_fuel:{burn_time:5.0d,speed_multiplier:-1}}}"##,
+            r##"{id:"minecraft:stone",count:1,components:{"minecraft:break_sound":"minecraft:entity.item.break","minecraft:tool":{rules:[{blocks:"#minecraft:mineable/pickaxe"}]},"minecraft:entity_data":{id:"minecraft:zombie"},"minecraft:compostable":{layers:"minecraft:foo"},"minecraft:cooking_fuel":{burn_time:5,speed_multiplier:-1.0f}}}"##,
+        ),
         (
             r#"{id:"stone",count:3b,components:{"minecraft:max_stack_size":64.5f,"minecraft:max_damage":10000000000.0d,"minecraft:damage":-0.5d,"minecraft:repair_cost":4294967298L,"minecraft:map_id":2.7d,"minecraft:enchantments":{sharpness:3s},"minecraft:attribute_modifiers":[{type:"attack_damage",id:"base",amount:2,operation:"add_value"}],"minecraft:tooltip_display":{hide_tooltip:2b},"minecraft:food":{nutrition:4.9f,saturation:1,can_always_eat:0.5f},"minecraft:tool":{rules:[{blocks:"stone",speed:2b,correct_for_drops:-1}],default_mining_speed:3L,damage_per_block:2.9d,can_destroy_blocks_in_creative:0L}}}"#,
             r#"{id:"minecraft:stone",count:3,components:{"minecraft:max_stack_size":64,"minecraft:max_damage":2147483647,"minecraft:damage":0,"minecraft:repair_cost":2,"minecraft:map_id":2,"minecraft:enchantments":{"minecraft:sharpness":3},"minecraft:attribute_modifiers":[{type:"minecraft:attack_damage",id:"minecraft:base",amount:2.0d,operation:"add_value"}],"minecraft:tooltip_display":{hide_tooltip:1b},"minecraft:food":{nutrition:4,saturation:1.0f,can_always_eat:1b},"minecraft:tool":{rules:[{blocks:"minecraft:stone",speed:2.0f,correct_for_drops:1b}],default_mining_speed:3.0f,damage_per_block:2,can_destroy_blocks_in_creative:0b}}}"#,
@@ -855,6 +861,31 @@ fn the_components_that_the_game_saved_decode_and_write_the_same_bytes() {
         rejected += 1;
     }
     assert!(rejected >= 18, "the golden lost error cases: {rejected}");
+}
+
+#[test]
+fn a_mob_visibility_below_positive_zero_or_not_a_number_is_out_of_range() {
+    for (visibility, read) in [(0.0, Ok(())), (-0.0, Err(())), (f32::NAN, Err(()))] {
+        let mut value = NbtCompound::new();
+        value.put(
+            "targeting_entity_types",
+            NbtTag::String("minecraft:zombie".into()),
+        );
+        value.put("visibility", NbtTag::Float(visibility));
+        let nbt = with_component("mob_visibility", NbtTag::Compound(value));
+        assert_eq!(
+            read_saved(&nbt, &Names).map(|_| ()).map_err(|_| ()),
+            read,
+            "{visibility}"
+        );
+    }
+    assert!(
+        read_json(
+            type_of("mob_visibility"),
+            r#"{"targeting_entity_types":"minecraft:zombie","visibility":-0.0}"#
+        )
+        .is_err()
+    );
 }
 
 #[test]
