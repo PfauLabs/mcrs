@@ -5,12 +5,14 @@ use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_stack::ItemTemplate;
+use mcrs_minecraft_item_stack::Patch;
 use mcrs_minecraft_item_stack::PatchEntry;
 use mcrs_minecraft_item_stack::SavedError;
 use mcrs_minecraft_item_stack_fixtures::DenseNames as Names;
 use mcrs_minecraft_item_stack_fixtures::report_names;
 use mcrs_minecraft_item_stack_saved::read_saved;
 use mcrs_minecraft_item_stack_saved::read_saved_optional;
+use mcrs_minecraft_item_stack_saved::read_saved_patch;
 use mcrs_minecraft_item_stack_saved::read_saved_template;
 use mcrs_minecraft_item_stack_saved::read_saved_with_slot;
 use mcrs_minecraft_item_stack_saved::write_saved;
@@ -596,6 +598,53 @@ fn a_template_reads_from_a_map_or_from_one_item_identifier() {
     for (input, expected) in cases {
         let tag = parse_tag(input).expect("the test input is valid SNBT");
         assert_eq!(read_saved_template(&tag, &Names), expected, "{input}");
+    }
+}
+
+fn too_deep_custom_data() -> NbtCompound {
+    let mut deep = NbtCompound::new();
+    for _ in 0..600 {
+        let mut outer = NbtCompound::new();
+        outer.put("a", NbtTag::Compound(deep));
+        deep = outer;
+    }
+    let mut patch = NbtCompound::new();
+    patch.put("minecraft:custom_data", NbtTag::Compound(deep));
+    patch
+}
+
+#[test]
+fn a_bare_patch_reads_with_the_rules_of_the_patch_of_a_stack() {
+    let stone = stack(STONE, 1);
+    let cases: [(NbtCompound, Result<Patch, SavedError>); 6] = [
+        (
+            saved(r#"{"minecraft:damage":3}"#),
+            Ok(with_damage(stone.clone(), 3).patch().clone()),
+        ),
+        (
+            saved(r#"{"!minecraft:damage":{}}"#),
+            Ok(without(stone.clone(), DataComponentType::Damage)
+                .patch()
+                .clone()),
+        ),
+        (
+            saved(r#"{"minecraft:damage":1,damage:2}"#),
+            Err(SavedError::RepeatedKey),
+        ),
+        (
+            saved(r#"{"test:no_such_type":1}"#),
+            Err(SavedError::UnknownComponentType),
+        ),
+        (
+            saved(r#"{"minecraft:damage":-1}"#),
+            Err(SavedError::BadShapedValue(component(
+                DataComponentType::Damage,
+            ))),
+        ),
+        (too_deep_custom_data(), Err(SavedError::TooDeep)),
+    ];
+    for (input, expected) in cases {
+        assert_eq!(read_saved_patch(&input, &Names), expected, "{input:?}");
     }
 }
 

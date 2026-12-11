@@ -7,6 +7,7 @@ use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentTy
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::ItemTemplate;
 use mcrs_minecraft_item_stack::Kind;
+use mcrs_minecraft_item_stack::Patch;
 use mcrs_minecraft_item_stack::PatchEntry;
 use mcrs_minecraft_item_stack::UndecodedValue;
 use mcrs_minecraft_item_stack::UndecodedWireValue;
@@ -78,19 +79,38 @@ fn read_stack<L: NameLookup>(saved: &NbtCompound, names: &L) -> Result<ItemTempl
     let mut stack = ItemTemplate::new(kind, count);
     match saved.get(COMPONENTS) {
         None => {}
-        Some(NbtTag::Compound(patch)) => {
-            for (index, (key, value)) in patch.child_tags.iter().enumerate() {
-                let key = SavedKey::read(key)?;
-                if key.is_repeated(patch.child_tags.get(..index).unwrap_or_default()) {
-                    return Err(SavedError::RepeatedKey);
-                }
-                let entry = read_entry(key, value, names)?;
-                stack.put_entry(entry);
-            }
-        }
+        Some(NbtTag::Compound(patch)) => read_entries(patch, names, stack.patch_mut())?,
         Some(_) => return Err(SavedError::BadPatch),
     }
     Ok(stack)
+}
+
+pub fn read_saved_patch<L: NameLookup>(
+    saved: &NbtCompound,
+    names: &L,
+) -> Result<Patch, SavedError> {
+    if saved.depth(MAX_DEPTH) > MAX_DEPTH {
+        return Err(SavedError::TooDeep);
+    }
+    let mut patch = Patch::default();
+    read_entries(saved, names, &mut patch)?;
+    check_nbt_depth(&patch)?;
+    Ok(patch)
+}
+
+fn read_entries<L: NameLookup>(
+    saved: &NbtCompound,
+    names: &L,
+    patch: &mut Patch,
+) -> Result<(), SavedError> {
+    for (index, (key, value)) in saved.child_tags.iter().enumerate() {
+        let key = SavedKey::read(key)?;
+        if key.is_repeated(saved.child_tags.get(..index).unwrap_or_default()) {
+            return Err(SavedError::RepeatedKey);
+        }
+        patch.put_entry(read_entry(key, value, names)?);
+    }
+    Ok(())
 }
 
 pub fn write_saved<L: NameLookup>(
