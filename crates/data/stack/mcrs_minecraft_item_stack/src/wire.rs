@@ -11,8 +11,6 @@ use mcrs_minecraft_nbt::NbtBudget;
 use crate::WireError;
 use crate::check_saved_form::check_saved_form;
 use crate::entries::Entries;
-use crate::fault::Fault;
-use crate::nbt_depth::check_nbt_depth;
 use crate::nbt_level::STACK_LEVEL;
 use crate::prefixed_value::prefixed_value;
 use crate::var_int::length;
@@ -92,7 +90,7 @@ fn read_budgeted_frame<L: NameLookup>(
     if is_air(item) {
         return Ok(None);
     }
-    check_nbt_depth(stack.patch()).map_err(Fault::into_wire)?;
+    check_saved_form(stack.patch())?;
     Ok(Some(stack))
 }
 

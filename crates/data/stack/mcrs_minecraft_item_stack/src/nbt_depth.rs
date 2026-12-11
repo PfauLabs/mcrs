@@ -3,7 +3,7 @@ use mcrs_minecraft_nbt::MAX_DEPTH;
 use mcrs_minecraft_nbt::nbt_tag::deepest;
 use mcrs_minecraft_nbt_serde::depth_of;
 
-use crate::fault::Fault;
+use crate::SavedError;
 use crate::nbt_bytes::decode;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::Saved;
@@ -11,14 +11,14 @@ use mcrs_minecraft_item_shape::shapes::SHAPES;
 
 const SHALLOW_BYTES: usize = 2 * (MAX_DEPTH as usize - 32);
 
-pub(crate) fn nbt_depth(patch: &[PatchEntry]) -> Result<u32, Fault> {
+pub(crate) fn nbt_depth(patch: &[PatchEntry]) -> Result<u32, SavedError> {
     let mut components: Option<u32> = None;
     for entry in patch {
         let level = match entry {
             PatchEntry::Value(_) => continue,
             PatchEntry::Removal(_) => deepest([]),
             PatchEntry::Unknown(value) => decode(&value.bytes)
-                .map_err(|_| Fault::TooDeep)?
+                .map_err(|_| SavedError::TooDeep)?
                 .depth(MAX_DEPTH),
         };
         components = Some(components.map_or(level, |deepest| deepest.max(level)));
@@ -29,7 +29,7 @@ pub(crate) fn nbt_depth(patch: &[PatchEntry]) -> Result<u32, Fault> {
 pub(crate) fn check_saved_depth<L: NameLookup>(
     patch: &[PatchEntry],
     names: &L,
-) -> Result<(), Fault> {
+) -> Result<(), SavedError> {
     let held = nbt_depth(patch)?;
     let deepest = patch
         .iter()
@@ -42,14 +42,14 @@ pub(crate) fn check_saved_depth<L: NameLookup>(
         .map(|saved| depth_of(&saved, MAX_DEPTH).unwrap_or(0).saturating_add(2))
         .fold(held, u32::max);
     if deepest > MAX_DEPTH {
-        return Err(Fault::TooDeep);
+        return Err(SavedError::TooDeep);
     }
     Ok(())
 }
 
-pub(crate) fn check_nbt_depth(patch: &[PatchEntry]) -> Result<(), Fault> {
+pub(crate) fn check_nbt_depth(patch: &[PatchEntry]) -> Result<(), SavedError> {
     if nbt_depth(patch)? > MAX_DEPTH {
-        return Err(Fault::TooDeep);
+        return Err(SavedError::TooDeep);
     }
     Ok(())
 }

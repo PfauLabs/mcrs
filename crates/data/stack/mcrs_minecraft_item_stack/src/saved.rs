@@ -17,7 +17,6 @@ use mcrs_minecraft_resource::ResourceLocation;
 
 use crate::SavedError;
 use crate::SlotStack;
-use crate::fault::Fault;
 use crate::nbt_bytes::decode;
 use crate::nbt_bytes::encode;
 use crate::nbt_depth::check_nbt_depth;
@@ -48,7 +47,7 @@ pub fn read_saved<L: NameLookup>(
         return Err(SavedError::TooDeep);
     }
     let stack = read_stack(saved, names)?;
-    check_nbt_depth(stack.patch()).map_err(Fault::into_saved)?;
+    check_nbt_depth(stack.patch())?;
     Ok(stack)
 }
 
@@ -105,7 +104,7 @@ pub fn write_saved<L: NameLookup>(
         return Err(SavedError::AirItem);
     }
     let count = stack.count.get();
-    check_saved_depth(stack.patch(), names).map_err(Fault::into_saved)?;
+    check_saved_depth(stack.patch(), names)?;
     let mut saved = NbtCompound::new();
     saved.put(ID, NbtTag::String(item.to_string()));
     saved.put(COUNT, NbtTag::Int(i32::from(count)));

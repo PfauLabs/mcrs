@@ -4,7 +4,6 @@ mod array_serializer;
 mod check_saved_form;
 mod damage;
 mod entries;
-mod fault;
 mod hash_error;
 mod hash_scratch;
 mod hash_stack;
