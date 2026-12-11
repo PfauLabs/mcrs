@@ -1,5 +1,6 @@
 pub mod schema;
 
+#[cfg(feature = "bevy")]
 use std::sync::Arc;
 
 #[cfg(feature = "bevy")]
