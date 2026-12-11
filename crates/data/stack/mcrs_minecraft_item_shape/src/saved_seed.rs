@@ -1388,6 +1388,7 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
                 let tag = mcrs_minecraft_snbt::parse_tag(&text).map_err(|_| self.bad())?;
                 self.encode(&tag, out)
             }
+            (NbtForm::Snbt, tag @ NbtTag::Compound(_)) => self.encode(&tag, out),
             (NbtForm::Snbt, _) => Err(self.bad()),
             (NbtForm::Compound, tag @ NbtTag::Compound(_)) => self.encode(&tag, out),
             (NbtForm::Compound, NbtTag::String(text)) => {

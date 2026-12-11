@@ -207,6 +207,12 @@ fn stk_shp_065_a_root_reads_the_same_value_from_json_and_from_its_nbt_tag() {
             r#"[{"blocks": "minecraft:stone"}]"#,
             false,
         ),
+        (BLOCK_PREDICATE_ROOT, r#"{"nbt": {"a": 1}}"#, true),
+        (
+            ITEM_PREDICATE_ROOT,
+            r#"{"predicates": {"minecraft:custom_data": {}}}"#,
+            true,
+        ),
         (
             MOB_EFFECTS_PREDICATE_ROOT,
             r#"{"minecraft:speed": {"amplifier": {"min": 1}, "ambient": true}}"#,
