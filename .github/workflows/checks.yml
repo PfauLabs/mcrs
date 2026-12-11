@@ -53,7 +53,7 @@ jobs:
               code=false
             fi
             worldgen=$(grep -E '^(crates|tools)/' "${RUNNER_TEMP}/files" | tr '/' '\n' | grep -xE "${GENERATION_CRATES}" | sort -u | tr '\n' ' ')
-            if grep -qE '^(docs-site/|docs/|\.agents/|\.github/|crates/|tools/|assets/minecraft/version\.json$)' "${RUNNER_TEMP}/files"; then
+            if grep -qE '^(docs-site/|docs/|\.agents/|\.claude/|\.cargo/|\.config/|\.github/|assets/|crates/|examples/|lints/|scripts/|src/|tests/|tools/|xtask/|README\.md$|Cargo\.toml$)' "${RUNNER_TEMP}/files"; then
               docs=true
             fi
             if grep -qE '^(crates/engine/item/mcrs_minecraft_engine_item/|rust-toolchain\.toml$|\.config/nextest\.toml$)' "${RUNNER_TEMP}/files"; then
@@ -167,18 +167,27 @@ jobs:
             export CHECKS_DEBT_GROWTH=allowed
           fi
           root="${CARGO_TARGET_DIR:-target}"
+          pids=()
           for trigger in lint clippy portability; do
             (
               export CARGO_TARGET_DIR="${root}/${trigger}"
               set -o pipefail
               "${root}/xtask/debug/xtask" "${trigger}" 2>&1 | sed -u "s/^/[${trigger}] /"
             ) &
+            pids+=("$!")
           done
-          for _ in lint clippy portability; do
-            if ! wait -n; then
+          while [ "${#pids[@]}" -gt 0 ]; do
+            status=0
+            wait -n -p done_pid "${pids[@]}" || status=$?
+            if [ "${status}" -ne 0 ]; then
               echo "::error::a check failed; see the prefixed log above"
               exit 1
             fi
+            remaining=()
+            for pid in "${pids[@]}"; do
+              [ "${pid}" = "${done_pid}" ] || remaining+=("${pid}")
+            done
+            pids=("${remaining[@]}")
           done
 
       - name: cancel the run so that checks reports at once
