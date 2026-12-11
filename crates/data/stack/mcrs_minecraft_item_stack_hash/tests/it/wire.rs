@@ -32,6 +32,7 @@ use mcrs_minecraft_item_stack_wire::HashedStack;
 use mcrs_minecraft_item_stack_wire::WireError;
 use mcrs_minecraft_item_stack_wire::WireStack;
 use mcrs_minecraft_item_stack_wire::WireStackWithLength;
+use mcrs_minecraft_item_stack_wire::WireTemplate;
 use mcrs_minecraft_item_stack_wire::read_wire;
 use mcrs_minecraft_item_stack_wire::read_wire_not_empty;
 use mcrs_minecraft_item_stack_wire::write_wire;
@@ -477,6 +478,36 @@ fn the_count_of_an_item_template_in_the_wire_form_is_1_to_99() {
             assert!(stack.is_some(), "a stone");
         });
         assert_eq!(read, expected, "{count}");
+    }
+}
+
+#[test]
+fn an_item_template_on_the_wire_is_the_item_then_the_count_then_the_patch() {
+    let written = WireTemplate::write(&stack(STONE, 7), &IndexedNames).expect("stone has a name");
+    assert_eq!(written.bytes(), unhex("01 07 00 00"));
+    assert_eq!(
+        WireTemplate::write(&stack(AIR, 1), &IndexedNames),
+        Err(WireError::EmptyStack)
+    );
+    let read = |bytes: &str| -> Result<u8, WireError> {
+        let bytes = unhex(bytes);
+        let mut input = bytes.as_slice();
+        let template = WireTemplate::decode(&mut input).map_err(|error| frame_error(&error))?;
+        assert!(input.is_empty(), "{} bytes are left", input.len());
+        template
+            .read(&IndexedNames)
+            .map(|template| template.count.get())
+    };
+    let cases: [(&str, Result<u8, WireError>); 6] = [
+        ("01 07 00 00", Ok(7)),
+        ("01 63 00 00", Ok(99)),
+        ("01 00 00 00", Err(WireError::CountOutOfRange)),
+        ("01 64 00 00", Err(WireError::CountOutOfRange)),
+        ("01 ffffffff0f 00 00", Err(WireError::CountOutOfRange)),
+        ("00 01 00 00", Err(WireError::EmptyStack)),
+    ];
+    for (bytes, expected) in cases {
+        assert_eq!(read(bytes), expected, "{bytes}");
     }
 }
 

@@ -54,7 +54,7 @@ pub(crate) fn read_head(input: &mut &[u8]) -> Result<Head, WireError> {
     Ok(Head { count, item })
 }
 
-fn scan_patch(
+pub(crate) fn scan_patch(
     input: &mut &[u8],
     entries: Entries,
     added: &mut impl FnMut(ComponentType),

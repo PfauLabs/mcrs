@@ -139,7 +139,7 @@ fn write_present<L: NameLookup>(
     write_patch(stack.patch(), names, entries, output)
 }
 
-fn read_patch<L: NameLookup>(
+pub(crate) fn read_patch<L: NameLookup>(
     input: &mut &[u8],
     names: &L,
     entries: Entries,
@@ -209,7 +209,7 @@ pub(crate) fn put_new(
     Ok(())
 }
 
-fn write_patch<L: NameLookup>(
+pub(crate) fn write_patch<L: NameLookup>(
     patch: &[PatchEntry],
     names: &L,
     entries: Entries,
