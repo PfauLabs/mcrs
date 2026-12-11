@@ -203,6 +203,34 @@ fn reg_fld_006_the_decode_of_a_condition_is_strict_on_types() {
 }
 
 #[test]
+fn reg_fld_614_the_block_of_a_location_is_one_predicate() {
+    let cases = [
+        (
+            r#"{"type": "minecraft:location_check", "predicate": {"block": {"blocks": "minecraft:stone"}}}"#,
+            true,
+        ),
+        (
+            r#"{"type": "minecraft:location_check", "predicate": {"block": [{"blocks": "minecraft:stone"}]}}"#,
+            false,
+        ),
+    ];
+    for (json, accepted) in cases {
+        let baked = serde_json::from_str::<ConditionFile>(json).map(|file| {
+            ConditionBaker::new(&test_corpus().0.0, loot_registries(), &VANILLA)
+                .expect("the loot registries are declared")
+                .condition(&file)
+                .report
+                .problems
+        });
+        assert_eq!(
+            baked.as_ref().is_ok_and(|problems| problems.is_empty()),
+            accepted,
+            "{json}: {baked:?}"
+        );
+    }
+}
+
+#[test]
 fn reg_fld_719_720_a_value_and_a_range_decode_by_their_form() {
     let attribute = |name: &str, value: &str| {
         format!(
