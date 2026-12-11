@@ -120,6 +120,7 @@ states the shape of eight values that are not components (standalone roots).
 - `tools/item-component-samples/unknown-names.json`: the cases of experiment E42.
 - `tools/item-component-samples/settled-reads.json` and `out-of-range-writes.json`: the cases of
   experiment E44.
+- `tools/item-component-samples/repeated-keys-and-zero.json`: the cases of experiment E45.
 - `tools/vanilla-server/experiments/predicate-roots/make_pack.py`: the script that writes the data
   pack of experiment E43.
 - `docs/spec/fixtures/item-unknown-names.json`: the output of the game for the cases of experiment
@@ -954,12 +955,17 @@ saved type is not decided. The reference server cannot compute that hash. A matc
 with such a value entry gives an internal error in the reference server. What the client sends is
 not known. See open question Q4.
 
-**STK-HSH-009** (`source_suggested`, client agreement). The float node and the double node of
-STK-HSH-005 take the bit pattern of the value without a change. The hash does not make a NaN
-canonical. Thus two NaN values with different bit patterns have different hashes, and `0.0` and
-`-0.0` have different hashes. An implementation must keep the bit pattern of each float and each
-double from the reader to the writer and to the hash. Two components that are equal by STK-EQ-005
-can thus have different hashes. This occurs only for a NaN.
+**STK-HSH-009** (`source_suggested_black_box_confirmed`, client agreement). The float node and the
+double node of STK-HSH-005 take the bit pattern of the value without a change. The hash does not
+make a NaN canonical. Thus two NaN values with different bit patterns have different hashes, and
+`0.0` and `-0.0` have different hashes. Two components that are equal by STK-EQ-005 can thus have
+different hashes. This occurs only for a NaN.
+
+The reader and the writer of the saved form in JSON keep the bit pattern of a float and of a
+double. The reader and the writer of the wire form also keep it. The saved form in NBT does not
+keep `-0.0` (STK-SHP-083). For example, `{"sound_id":"mcrs:custom","range":-0.0}` of
+`minecraft:break_sound` has the hash `1944855011`, and the same value with `0.0` has the hash
+`1877251637`. Experiment E45 confirms these statements.
 
 #### The inputs of the fixture `hash_ops`
 
@@ -1605,7 +1611,8 @@ node.
 The reference reader of the wire form accepts the level 0. Deviation D5 records that behaviour.
 The reference reader also accepts one enchantment two times, and the level of the last entry
 wins. In the saved form, two keys that name one enchantment are an error. For example, a map with
-`sharpness` and `minecraft:sharpness` is not a valid saved form. Experiment E30 confirms these two
+`sharpness` and `minecraft:sharpness` is not a valid saved form. One JSON key that occurs two times
+is not such a case (STK-SHP-082). Experiment E30 confirms these two
 statements with `minecraft:stored_enchantments`, which has the same readers (STK-SHP-060).
 Equality: the two maps have the same enchantments with the same levels. The order has no effect.
 Prototypes: each prototype has this component with the empty map `{}`.
@@ -3381,7 +3388,7 @@ For example, the wire form `00 11`, then the 17 bytes of the string `mcrs_none:i
 error for `minecraft:damage_resistant`. The saved form `{"types":"#mcrs_none:is_fire"}` is an error.
 The wire form `7F` of `minecraft:wolf/variant` is a decode error, because the registry has 9 entries.
 
-### 8.12 Null fields and the range of a number
+### 8.12 Null fields, repeated keys and numbers
 
 **STK-SHP-079** (`source_suggested_black_box_confirmed`, wire). In the saved form in JSON, a field
 of a map with the value `null` is an absent field. This applies to each field that a table of
@@ -3410,6 +3417,32 @@ The writer of the saved form gives an error for such a value, in JSON and in NBT
 the value, and it must not write a changed value. The writer of the hash also gives an error.
 STK-NET-009 refuses a stack with such a component. Experiment E44 confirms the error of the writer
 of JSON. The statements on NBT and on the hash have the provenance `source_suggested`.
+
+**STK-SHP-082** (`source_suggested_black_box_confirmed`, semantic). In the saved form in JSON, an
+object can have one key two or more times. The object then holds the key one time, with the value
+of the last occurrence. The key keeps the position of its first occurrence. The earlier values give
+no error, also when they are not valid. This applies to each JSON object of a component, at each
+level: a record, a map, and a map of the shape file. REG-ENTRY-008 of `registry.md` states the same
+rule for a file of a data pack.
+
+For example, `{"sharpness":0,"sharpness":2}` of `minecraft:enchantments` gives
+`{"minecraft:sharpness":2}`. `{"duration":-1,"type":"stab","duration":3}` of
+`minecraft:attack_animation` gives `{"type":"stab","duration":3}`. Two different keys that name one
+entry, as `sharpness` and `minecraft:sharpness`, are two JSON keys, and STK-SHP-015 applies.
+Experiment E45 confirms this rule.
+
+**STK-SHP-083** (`source_suggested_black_box_confirmed`, client agreement). In NBT, a Float tag and
+a Double tag never hold `-0.0`. The writer of the saved form in NBT writes `+0.0` for the value
+`-0.0`, as the bytes `00000000` of a Float tag. A reader of NBT gives `+0.0` for the bytes of
+`-0.0` in a Float tag or a Double tag. This applies to the saved form in NBT and to each network
+NBT. The vanilla client reads a network NBT in the same way.
+
+The writer omits a field with a default before it makes the tag. A field with `-0.0` and the
+default `0.0` is not equal to its default (STK-EQ-005). Thus the writer writes that field, with the
+tag `0.0f`. A read of that NBT gives the default. For example, the saved form in NBT of
+`{"item_damage":{"threshold":1.0,"base":-0.0,"factor":1.0}}` of `minecraft:blocks_attacks` has
+`base` as `0.0f`. The saved form in JSON keeps `-0.0`, and the wire form keeps `80000000`
+(STK-HSH-009). Experiment E45 confirms this rule.
 
 ## 9. Intentional deviations
 
@@ -4590,3 +4623,31 @@ Results:
   `enchantment_glint_override` is an error.
 - The reader accepts each wire form of step 6. The writer of JSON then gives an error for the range
   of the component type.
+
+**E45.** Rules: STK-HSH-009, STK-SHP-082 and STK-SHP-083.
+
+Steps:
+
+1. Give the cases of `tools/item-component-samples/repeated-keys-and-zero.json` to
+   `tools/vanilla-oracle`, with the golden `item_plain`.
+2. For a case of the kind "value", read the JSON, the NBT, the hash and the wire form.
+3. For a case of the kind "decode", give the wire form to the reader. Read the JSON of the result.
+
+The cases:
+
+- `enchantments` with the key `sharpness` two times, and with an earlier level 0.
+- `attack_animation` with the key `duration` two times, and with an earlier value -1.
+- `profile` with the map form of the properties `{"x":["1"],"y":["3"],"x":["2"]}`.
+- `break_sound` with `range` `-0.0` and `0.0`; `blocks_attacks` with `base` `-0.0` in
+  `item_damage`, and `{}`; `tool` with `default_mining_speed` `-0.0` and `0.0`.
+- The decode of `tool` with `default_mining_speed` as `80000000`.
+- The decodes of `custom_data` with a Float tag and a Double tag with the bytes of `-0.0`.
+
+Results:
+
+- The last occurrence of a key gives the value. An earlier value that is not valid gives no error.
+  The properties give `x` with the value `2`, then `y`.
+- The JSON and the wire form keep `-0.0`. The NBT has `0.0f` in place of `-0.0`. `blocks_attacks`
+  writes `base` in NBT, as `0.0f`.
+- The hash of each value with `-0.0` is different from the hash of the value with `0.0`.
+- The decode of `tool` gives `-0.0`. The two decodes of `custom_data` give `0.0`.
