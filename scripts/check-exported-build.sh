@@ -20,9 +20,9 @@ fi
 
 log=$tmp/test.log
 (cd "$tmp" && CARGO_TARGET_DIR="$root/target/exported" CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER= \
-    cargo test -p mcrs_minecraft_network --locked --lib identity) 2>&1 | tee "$log"
+    cargo test -p mcrs_minecraft_network --locked --lib the_client_sends_brand_then_mod_list_then_client_information) 2>&1 | tee "$log"
 
 if ! grep -Eq '^test result: ok\. [1-9][0-9]* passed' "$log"; then
-    echo "the exported tree ran no passing identity test" >&2
+    echo "the exported tree ran no passing brand test" >&2
     exit 1
 fi
