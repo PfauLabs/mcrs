@@ -17,7 +17,9 @@ use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_protocol_field::Hand;
 use mcrs_minecraft_protocol_field::player::PlayerAction;
 use mcrs_minecraft_protocol_serverbound::serverbound::{ServerboundPlayerAction, ServerboundPunch};
-use mcrs_minecraft_swing::{AttackAnimation, PiercingWeapon, SwingAnimation, SwingKind};
+use mcrs_minecraft_swing::{SwingAnimation, SwingKind};
+
+use crate::{AttackAnimation, PiercingWeapon};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct SwingPlugin;

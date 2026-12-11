@@ -3,7 +3,9 @@ use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentTy
 use mcrs_minecraft_item_shape::Typed;
 use mcrs_minecraft_item_shape::ValueRef;
 
-use crate::SwingAnimation;
+use mcrs_minecraft_swing::SwingAnimation;
+
+use crate::swing_animation_view::SwingAnimationView;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct AttackAnimation(pub SwingAnimation);
@@ -12,6 +14,6 @@ impl Typed<'_> for AttackAnimation {
     const TYPE: ComponentType = ComponentType(DataComponentType::AttackAnimation.id().number());
 
     fn read(value: ValueRef<'_>) -> Option<Self> {
-        SwingAnimation::read(value).map(Self)
+        SwingAnimationView::read(value).map(|view| Self(view.0))
     }
 }

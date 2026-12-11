@@ -1,7 +1,5 @@
 #![cfg(test)]
 
-mod views;
-
 use mcrs_minecraft_swing::SwingModifiers;
 use mcrs_minecraft_swing::SwingTracker;
 

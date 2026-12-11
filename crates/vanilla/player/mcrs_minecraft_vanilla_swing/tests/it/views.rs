@@ -4,11 +4,11 @@ use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_item_shape::Typed;
 use mcrs_minecraft_item_shape::ValueRef;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
-use mcrs_minecraft_swing::AttackAnimation;
-use mcrs_minecraft_swing::InteractAnimation;
-use mcrs_minecraft_swing::PiercingWeapon;
 use mcrs_minecraft_swing::SwingAnimation;
 use mcrs_minecraft_swing::SwingKind;
+use mcrs_minecraft_vanilla_swing::AttackAnimation;
+use mcrs_minecraft_vanilla_swing::InteractAnimation;
+use mcrs_minecraft_vanilla_swing::PiercingWeapon;
 
 const VALUE_LEVEL: u32 = 3;
 
