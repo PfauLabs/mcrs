@@ -118,6 +118,8 @@ states the shape of eight values that are not components (standalone roots).
 - `tools/item-component-samples/limits.json`: the cases of experiment E39.
 - `tools/item-component-samples/quota.json`: the cases of experiment E40.
 - `tools/item-component-samples/unknown-names.json`: the cases of experiment E42.
+- `tools/item-component-samples/settled-reads.json` and `out-of-range-writes.json`: the cases of
+  experiment E44.
 - `tools/vanilla-server/experiments/predicate-roots/make_pack.py`: the script that writes the data
   pack of experiment E43.
 - `docs/spec/fixtures/item-unknown-names.json`: the output of the game for the cases of experiment
@@ -2955,7 +2957,9 @@ shape `{"unit": {}}` is the same shape as `"unit"`. The shape
 number out of `0..255`, as for `flight_duration` (STK-SHP-058). The shape
 `{"byte": {"wire": "clamp"}}` is the same unsigned byte, but its reader of the wire form changes such
 a number to the nearest limit, as for the amplifier (STK-SHP-034). Two samples of
-`minecraft:potion_contents` hold the amplifier `300` and `-1` on the wire (experiment E38).
+`minecraft:potion_contents` hold the amplifier `300` and `-1` on the wire (experiment E38). The key
+`wire` with the value `checked` in an `int` shape states a check of the range on the wire
+(STK-SHP-080).
 
 **STK-SHP-066** (`source_suggested_black_box_confirmed`, wire). Some values have two cases, and a
 boolean byte selects the case on the wire. The saved form has no tag for the case. The reader of
@@ -3376,6 +3380,36 @@ confirms each cell with the word "error".
 For example, the wire form `00 11`, then the 17 bytes of the string `mcrs_none:is_fire`, is a decode
 error for `minecraft:damage_resistant`. The saved form `{"types":"#mcrs_none:is_fire"}` is an error.
 The wire form `7F` of `minecraft:wolf/variant` is a decode error, because the registry has 9 entries.
+
+### 8.12 Null fields and the range of a number
+
+**STK-SHP-079** (`source_suggested_black_box_confirmed`, wire). In the saved form in JSON, a field
+of a map with the value `null` is an absent field. This applies to each field that a table of
+section 8 or a `record` of the shape file lists. The reader takes the default of an optional field.
+A necessary field with the value `null` is an error. The saved form in NBT has no `null`.
+
+For example, `{"type":null,"duration":3}` of `minecraft:attack_animation` gives `{"duration":3}`.
+`{"value":null}` of `minecraft:enchantable` is an error. Experiment E44 confirms this rule.
+
+**STK-SHP-080** (`source_suggested_black_box_confirmed`, wire). An `int` shape with the key `wire`
+and the value `checked` has a check of its range on the wire. The reader of the wire form gives a
+decode error for a number out of the range. Two `int` shapes have this key:
+
+- the level of `minecraft:enchantments` and of `minecraft:stored_enchantments` (STK-SHP-015);
+- `value` of `minecraft:enchantable`, with the range `1..2147483647`.
+
+Thus the wire forms `00` and `FFFFFFFF0F` of `minecraft:enchantable` are decode errors. Experiment
+E44 confirms the check of `minecraft:enchantable`.
+
+**STK-SHP-081** (`source_suggested_black_box_confirmed`, wire). A number from the wire form can be
+out of the range of the saved form, because the reader of the wire form does not check that range.
+For example, `minecraft:minimum_attack_charge` accepts `-0.0`, `1.5` and a NaN on the wire. The
+ranges of floats use the total order of STK-SHP-046.
+
+The writer of the saved form gives an error for such a value, in JSON and in NBT. It must not write
+the value, and it must not write a changed value. The writer of the hash also gives an error.
+STK-NET-009 refuses a stack with such a component. Experiment E44 confirms the error of the writer
+of JSON. The statements on NBT and on the hash have the provenance `source_suggested`.
 
 ## 9. Intentional deviations
 
@@ -4516,3 +4550,43 @@ Results:
 - The server refuses the reload for `location_block_list`. The error states that the value is not a
   JSON object.
 - A refused file stops the whole reload, and the server keeps its old data.
+
+**E44.** Rules: STK-SHP-005, STK-SHP-079, STK-SHP-080 and STK-SHP-081.
+
+Steps:
+
+1. Give the cases of `tools/item-component-samples/settled-reads.json` to `tools/vanilla-oracle`,
+   with the golden `item_plain`.
+2. For a case of the kind "value", read the JSON and the NBT.
+3. For a case of the kind "error", read the rejection.
+4. For a case of the kind "decode", give the wire form to the reader. Read the JSON of the result.
+5. For a case of the kind "decode error", give the wire form to the reader. Read the decode error.
+6. Give each case of `tools/item-component-samples/out-of-range-writes.json` alone to the same
+   tool, because the tool stops at the first error.
+7. For each case of step 6, give the wire form to the reader. Write the value as JSON.
+
+The cases:
+
+- `attack_animation` and `interact_animation`: the values `{"type":null}`, `{"duration":null}`,
+  `{"type":null,"duration":null}`, `{"type":"stab","duration":null}` and `{"type":null,"duration":3}`.
+- `enchantable`: the error `{"value":null}`, and the decode errors `00` and `FFFFFFFF0F`.
+- 15 decodes of an id out of a list of names, with the id in decimal: `rarity` 7;
+  `map_post_processing` 2 and -1; `dye` 16 and -1; `fox/variant` -3; `salmon/size` 5;
+  `parrot/variant` 9 and -2; `tropical_fish/pattern` 3 and 1282; `rabbit/variant` 100;
+  `horse/variant` 13 and -8; the swing type 5 of `attack_animation`.
+- The cases of E26, E29 and E30 for `profile` with the key `unknown`, `profile` with the map form of
+  the properties, `bees` with the entity data as SNBT, and `stored_enchantments` with `sharpness`
+  and `minecraft:sharpness`. Also `enchantment_glint_override` with the JSON number `1`.
+- Step 6: `minimum_attack_charge` with the wire forms `80000000` (`-0.0`), `3FC00000` (`1.5`) and
+  `7FC00000` (a NaN); `potion_duration_scale` with `BF800000` (`-1.0`).
+
+Results:
+
+- A field with `null` gives the value without that field. `{"type":"stab","duration":null}` gives
+  `{"type":"stab"}`. `{"value":null}` of `enchantable` is an error for a missing key `value`.
+- The two wire forms of `enchantable` give a decode error for a value that is not positive.
+- Each of the 15 decodes gives a name, as deviation D16 states. No decode gives an error.
+- The cases of E26, E29 and E30 give the results of those experiments again. The JSON number `1` of
+  `enchantment_glint_override` is an error.
+- The reader accepts each wire form of step 6. The writer of JSON then gives an error for the range
+  of the component type.

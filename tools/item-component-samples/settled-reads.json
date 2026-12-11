@@ -1,0 +1,142 @@
+{
+ "values": [
+  {
+   "kind": "attack_animation",
+   "input": "{\"type\":null}"
+  },
+  {
+   "kind": "attack_animation",
+   "input": "{\"duration\":null}"
+  },
+  {
+   "kind": "attack_animation",
+   "input": "{\"type\":null,\"duration\":null}"
+  },
+  {
+   "kind": "attack_animation",
+   "input": "{\"type\":\"stab\",\"duration\":null}"
+  },
+  {
+   "kind": "attack_animation",
+   "input": "{\"type\":null,\"duration\":3}"
+  },
+  {
+   "kind": "interact_animation",
+   "input": "{\"type\":null}"
+  },
+  {
+   "kind": "interact_animation",
+   "input": "{\"duration\":null}"
+  },
+  {
+   "kind": "interact_animation",
+   "input": "{\"type\":null,\"duration\":null}"
+  },
+  {
+   "kind": "interact_animation",
+   "input": "{\"type\":\"stab\",\"duration\":null}"
+  },
+  {
+   "kind": "interact_animation",
+   "input": "{\"type\":null,\"duration\":3}"
+  },
+  {
+   "kind": "profile",
+   "input": "{\"name\":\"abcdefghijklmnop\",\"unknown\":1,\"model\":\"slim\"}"
+  },
+  {
+   "kind": "profile",
+   "input": "{\"name\":\"Steve\",\"properties\":{\"textures\":[\"v1\",\"v2\"]}}"
+  },
+  {
+   "kind": "bees",
+   "input": "[{\"entity_data\":\"{id:\\\"bee\\\",HasNectar:1b}\",\"ticks_in_hive\":-1,\"min_ticks_in_hive\":2400}]"
+  }
+ ],
+ "errors": [
+  {
+   "kind": "enchantment_glint_override",
+   "input": "1"
+  },
+  {
+   "kind": "stored_enchantments",
+   "input": "{\"sharpness\":1,\"minecraft:sharpness\":2}"
+  },
+  {
+   "kind": "enchantable",
+   "input": "{\"value\":null}"
+  }
+ ],
+ "decodes": [
+  {
+   "kind": "rarity",
+   "wire": "07"
+  },
+  {
+   "kind": "map_post_processing",
+   "wire": "02"
+  },
+  {
+   "kind": "map_post_processing",
+   "wire": "ffffffff0f"
+  },
+  {
+   "kind": "dye",
+   "wire": "10"
+  },
+  {
+   "kind": "dye",
+   "wire": "ffffffff0f"
+  },
+  {
+   "kind": "fox/variant",
+   "wire": "fdffffff0f"
+  },
+  {
+   "kind": "salmon/size",
+   "wire": "05"
+  },
+  {
+   "kind": "parrot/variant",
+   "wire": "09"
+  },
+  {
+   "kind": "parrot/variant",
+   "wire": "feffffff0f"
+  },
+  {
+   "kind": "tropical_fish/pattern",
+   "wire": "03"
+  },
+  {
+   "kind": "tropical_fish/pattern",
+   "wire": "820a"
+  },
+  {
+   "kind": "rabbit/variant",
+   "wire": "64"
+  },
+  {
+   "kind": "horse/variant",
+   "wire": "0d"
+  },
+  {
+   "kind": "horse/variant",
+   "wire": "f8ffffff0f"
+  },
+  {
+   "kind": "attack_animation",
+   "wire": "0503"
+  }
+ ],
+ "decode_errors": [
+  {
+   "kind": "enchantable",
+   "wire": "00"
+  },
+  {
+   "kind": "enchantable",
+   "wire": "ffffffff0f"
+  }
+ ]
+}

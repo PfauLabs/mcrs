@@ -722,7 +722,7 @@
         {"name": "mob_factor", "shape": {"float": {"min": 0.0, "max": 2.0}}, "default": 1.0}
       ]
     },
-    "minecraft:enchantable": {"record": [{"name": "value", "shape": {"int": {"min": 1}}}]},
+    "minecraft:enchantable": {"record": [{"name": "value", "shape": {"int": {"min": 1, "wire": "checked"}}}]},
     "minecraft:equippable": {
       "record": [
         {
