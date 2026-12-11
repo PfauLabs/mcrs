@@ -65,7 +65,7 @@ mod tests {
     use mcrs_minecraft_value_provider::DispatchedIntProvider;
 
     use super::*;
-    use crate::tree::provider::fake::{AIR, FakeVolume};
+    use mcrs_minecraft_worldgen_fixtures::{AIR, FakeVolume};
 
     const GLOWSTONE: VoxelId = VoxelId(1);
     const AT: BlockPos = BlockPos::new(0, 80, 0);

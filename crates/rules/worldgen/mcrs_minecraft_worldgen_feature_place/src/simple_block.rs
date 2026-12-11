@@ -204,8 +204,8 @@ mod tests {
 
     use super::*;
     use crate::tables::DoublePlant;
-    use crate::tree::provider::fake::{AIR, FakeVolume};
     use mcrs_minecraft_chunk::VoxelId;
+    use mcrs_minecraft_worldgen_fixtures::{AIR, FakeVolume};
 
     const FLOWER: VoxelId = VoxelId(5);
     const TALL_LOWER: VoxelId = VoxelId(6);

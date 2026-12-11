@@ -199,8 +199,8 @@ mod tests {
 
     use super::*;
     use crate::tables::Waterlogging;
-    use crate::tree::provider::fake::FakeVolume;
     use mcrs_minecraft_chunk::VoxelId;
+    use mcrs_minecraft_worldgen_fixtures::FakeVolume;
     use rustc_hash::FxHashMap as HashMap;
 
     const STONE: VoxelId = VoxelId(1);

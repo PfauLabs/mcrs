@@ -191,7 +191,7 @@ mod tests {
 
     use super::*;
     use crate::tables::{MushroomFaces, face_index};
-    use crate::tree::provider::fake::FakeVolume;
+    use mcrs_minecraft_worldgen_fixtures::FakeVolume;
 
     const DIRT: VoxelId = VoxelId(1);
     const STONE: VoxelId = VoxelId(2);

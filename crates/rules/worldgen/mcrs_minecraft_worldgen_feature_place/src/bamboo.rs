@@ -73,7 +73,7 @@ mod tests {
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
 
     use super::*;
-    use crate::tree::provider::fake::FakeVolume;
+    use mcrs_minecraft_worldgen_fixtures::FakeVolume;
 
     const DIRT: VoxelId = VoxelId(1);
     const PODZOL: VoxelId = VoxelId(2);

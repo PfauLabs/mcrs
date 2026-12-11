@@ -718,10 +718,10 @@ mod tests {
 
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
 
-    use super::super::provider::fake::{AIR, FakeVolume};
     use super::super::trunk::TreeStates;
     use super::*;
     use mcrs_minecraft_worldgen_feature::placer::WorldStates;
+    use mcrs_minecraft_worldgen_fixtures::{AIR, FakeVolume};
 
     const LOG: VoxelId = VoxelId(1);
     const DIRT: VoxelId = VoxelId(3);

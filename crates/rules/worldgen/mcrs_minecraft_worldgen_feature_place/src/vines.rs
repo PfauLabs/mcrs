@@ -26,7 +26,7 @@ mod tests {
     use mcrs_minecraft_worldgen_feature::placer::single_state;
 
     use super::*;
-    use crate::tree::provider::fake::FakeVolume;
+    use mcrs_minecraft_worldgen_fixtures::FakeVolume;
 
     const STONE: VoxelId = VoxelId(1);
     const AT: BlockPos = BlockPos::new(0, 70, 0);

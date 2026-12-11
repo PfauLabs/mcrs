@@ -395,7 +395,7 @@ mod tests {
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
 
     use super::*;
-    use crate::tree::provider::fake::FakeVolume;
+    use mcrs_minecraft_worldgen_fixtures::FakeVolume;
 
     const PACKED_ICE: VoxelId = VoxelId(1);
     const BLUE_ICE: VoxelId = VoxelId(2);

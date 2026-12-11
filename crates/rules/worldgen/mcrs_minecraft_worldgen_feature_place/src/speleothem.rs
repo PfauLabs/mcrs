@@ -758,7 +758,7 @@ pub(crate) mod tests {
     use mcrs_minecraft_value_provider::DispatchedFloatProvider;
 
     use super::*;
-    use crate::tree::provider::fake::FakeVolume;
+    use mcrs_minecraft_worldgen_fixtures::FakeVolume;
 
     const STONE: VoxelId = VoxelId(1);
     const DRIPSTONE: VoxelId = VoxelId(2);

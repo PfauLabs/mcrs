@@ -282,7 +282,7 @@ mod tests {
     use mcrs_minecraft_value_provider::{DispatchedIntProvider, IntProvider};
 
     use super::*;
-    use crate::tree::provider::fake::FakeVolume;
+    use mcrs_minecraft_worldgen_fixtures::FakeVolume;
 
     const DIRT: VoxelId = VoxelId(1);
     const CLAY: VoxelId = VoxelId(2);

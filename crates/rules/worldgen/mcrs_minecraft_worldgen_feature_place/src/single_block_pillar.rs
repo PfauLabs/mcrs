@@ -47,7 +47,7 @@ mod tests {
     use glam::IVec3;
 
     use super::*;
-    use crate::tree::provider::fake::{AIR, FakeVolume};
+    use mcrs_minecraft_worldgen_fixtures::{AIR, FakeVolume};
 
     const BASALT: VoxelId = VoxelId(7);
     const STONE: VoxelId = VoxelId(8);

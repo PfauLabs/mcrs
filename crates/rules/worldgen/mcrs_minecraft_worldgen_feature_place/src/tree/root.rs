@@ -168,10 +168,10 @@ mod tests {
     use mcrs_minecraft_value_provider::IntProvider;
 
     use super::*;
-    use crate::tree::provider::fake::{AIR, FakeVolume};
     use crate::tree::trunk::TreeStates;
     use mcrs_minecraft_chunk::VoxelId;
     use mcrs_minecraft_worldgen_feature::placer::WorldStates;
+    use mcrs_minecraft_worldgen_fixtures::{AIR, FakeVolume};
 
     const MUD: VoxelId = VoxelId(1);
     const STONE: VoxelId = VoxelId(2);

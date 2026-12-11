@@ -56,7 +56,7 @@ mod tests {
     use mcrs_minecraft_worldgen_feature::placer::single_state;
 
     use super::*;
-    use crate::tree::provider::fake::{AIR, FakeVolume};
+    use mcrs_minecraft_worldgen_fixtures::{AIR, FakeVolume};
 
     const BASALT: VoxelId = VoxelId(6);
     const STONE: VoxelId = VoxelId(7);

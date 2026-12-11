@@ -144,9 +144,9 @@ mod tests {
 
     use super::*;
     use crate::tree::decorator::TreePalette;
-    use crate::tree::provider::fake::{AIR, FakeVolume};
     use crate::tree::trunk::TreeStates;
     use mcrs_minecraft_worldgen_feature::placer::{StateMask, WorldStates};
+    use mcrs_minecraft_worldgen_fixtures::{AIR, FakeVolume};
 
     const DIRT: VoxelId = VoxelId(1);
     const LOG: VoxelId = VoxelId(2);

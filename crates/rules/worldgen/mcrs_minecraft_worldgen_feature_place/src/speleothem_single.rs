@@ -95,7 +95,7 @@ mod tests {
 
     use super::*;
     use crate::speleothem::{FRUSTUM, TIP};
-    use crate::tree::provider::fake::FakeVolume;
+    use mcrs_minecraft_worldgen_fixtures::FakeVolume;
 
     const STONE: VoxelId = VoxelId(1);
     const WATER: VoxelId = VoxelId(2);

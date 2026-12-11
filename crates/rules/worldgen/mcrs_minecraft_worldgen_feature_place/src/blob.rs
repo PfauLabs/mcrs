@@ -190,7 +190,7 @@ mod tests {
     use mcrs_minecraft_value_provider::IntProvider;
 
     use super::*;
-    use crate::tree::provider::fake::FakeVolume;
+    use mcrs_minecraft_worldgen_fixtures::FakeVolume;
 
     const NETHERRACK: VoxelId = VoxelId(1);
     const BASALT: VoxelId = VoxelId(2);

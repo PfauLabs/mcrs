@@ -1136,8 +1136,8 @@ pub(crate) mod harness {
     use mcrs_minecraft_worldgen_feature::placer::StateMask;
 
     use super::super::provider::StateProvider;
-    use super::super::provider::fake::FakeVolume;
     use super::{TreeContext, TreeStates};
+    use mcrs_minecraft_worldgen_fixtures::FakeVolume;
 
     pub const AIR: VoxelId = VoxelId(0);
     pub const LOG: VoxelId = VoxelId(1);
@@ -1388,7 +1388,7 @@ mod tests {
     fn upwards_branching_grows_through_its_own_set() {
         let states = states();
         let trunk = StateProvider::Simple(LOG);
-        let mut volume = super::super::provider::fake::FakeVolume::with([((0, 0, 0), DIRT)]);
+        let mut volume = mcrs_minecraft_worldgen_fixtures::FakeVolume::with([((0, 0, 0), DIRT)]);
         let cx = TreeContext::new(&mut volume, &states, &trunk, &trunk, &trunk);
 
         let branching = format!(

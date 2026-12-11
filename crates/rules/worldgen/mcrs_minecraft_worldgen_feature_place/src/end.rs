@@ -341,8 +341,8 @@ pub(crate) fn iron_bars_index(north: bool, south: bool, west: bool, east: bool) 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::tree::provider::fake::{AIR, FakeVolume};
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
+    use mcrs_minecraft_worldgen_fixtures::{AIR, FakeVolume};
 
     const OBSIDIAN: VoxelId = VoxelId(1);
     const BEDROCK: VoxelId = VoxelId(2);

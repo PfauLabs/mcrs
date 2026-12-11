@@ -11949,9 +11949,20 @@ name = "mcrs_minecraft_worldgen_fixtures"
 version = "0.5.8"
 dependencies = [
  "bytes",
+ "fixedbitset",
+ "glam",
+ "mcrs_minecraft_block_entity",
+ "mcrs_minecraft_block_predicate",
+ "mcrs_minecraft_chunk",
  "mcrs_minecraft_client_jar",
  "mcrs_minecraft_resource",
+ "mcrs_minecraft_scheduled_tick",
+ "mcrs_minecraft_value_provider",
+ "mcrs_minecraft_volume",
  "mcrs_minecraft_worldgen_builtin",
+ "mcrs_minecraft_worldgen_feature",
+ "mcrs_voxel",
+ "rustc-hash 2.1.1",
  "serde",
  "serde_json",
 ]

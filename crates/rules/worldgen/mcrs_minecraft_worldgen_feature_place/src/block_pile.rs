@@ -72,8 +72,8 @@ mod tests {
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
 
     use super::*;
-    use crate::tree::provider::fake::FakeVolume;
     use mcrs_minecraft_chunk::VoxelId;
+    use mcrs_minecraft_worldgen_fixtures::FakeVolume;
 
     const SNOW: VoxelId = VoxelId(2);
     const DIRT: VoxelId = VoxelId(3);

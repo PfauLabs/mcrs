@@ -222,7 +222,7 @@ mod tests {
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
 
     use super::*;
-    use crate::tree::provider::fake::{AIR, FakeVolume};
+    use mcrs_minecraft_worldgen_fixtures::{AIR, FakeVolume};
 
     const NYLIUM: VoxelId = VoxelId(1);
     const STONE: VoxelId = VoxelId(2);

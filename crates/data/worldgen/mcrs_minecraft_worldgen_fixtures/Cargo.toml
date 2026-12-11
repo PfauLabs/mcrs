@@ -18,3 +18,14 @@ mcrs_minecraft_client_jar = { workspace = true, features = ["test-support"] }
 mcrs_minecraft_worldgen_builtin.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+fixedbitset.workspace = true
+glam = { workspace = true, features = ["std"] }
+mcrs_minecraft_block_entity.workspace = true
+mcrs_minecraft_block_predicate.workspace = true
+mcrs_minecraft_chunk.workspace = true
+mcrs_minecraft_scheduled_tick.workspace = true
+mcrs_minecraft_value_provider.workspace = true
+mcrs_minecraft_volume.workspace = true
+mcrs_minecraft_worldgen_feature.workspace = true
+mcrs_voxel.workspace = true
+rustc-hash.workspace = true
