@@ -11,6 +11,7 @@ use mcrs_minecraft_item_stack_fixtures::DenseNames as Names;
 use mcrs_minecraft_item_stack_fixtures::report_names;
 use mcrs_minecraft_item_stack_saved::read_saved;
 use mcrs_minecraft_item_stack_saved::read_saved_optional;
+use mcrs_minecraft_item_stack_saved::read_saved_template;
 use mcrs_minecraft_item_stack_saved::read_saved_with_slot;
 use mcrs_minecraft_item_stack_saved::write_saved;
 use mcrs_minecraft_item_stack_saved::write_saved_optional;
@@ -576,6 +577,25 @@ fn the_writer_names_the_rule_that_a_stack_breaks() {
     ];
     for (stack, expected) in cases {
         assert_eq!(write_saved(&stack, &Names), Err(expected), "{stack:?}");
+    }
+}
+
+#[test]
+fn a_template_reads_from_a_map_or_from_one_item_identifier() {
+    let cases: [(&str, Result<ItemTemplate, SavedError>); 6] = [
+        (r#""minecraft:stone""#, Ok(stack(STONE, 1))),
+        (r#""stone""#, Ok(stack(STONE, 1))),
+        (r#"{id:"minecraft:stone",count:3}"#, Ok(stack(STONE, 3))),
+        (r#""minecraft:air""#, Err(SavedError::AirItem)),
+        (
+            r#"{id:"minecraft:stone",count:100}"#,
+            Err(SavedError::BadCount),
+        ),
+        ("1", Err(SavedError::BadItemId)),
+    ];
+    for (input, expected) in cases {
+        let tag = parse_tag(input).expect("the test input is valid SNBT");
+        assert_eq!(read_saved_template(&tag, &Names), expected, "{input}");
     }
 }
 

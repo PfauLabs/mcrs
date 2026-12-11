@@ -118,6 +118,17 @@ pub fn write_saved<L: NameLookup>(
     Ok(saved)
 }
 
+pub fn read_saved_template<L: NameLookup>(
+    saved: &NbtTag,
+    names: &L,
+) -> Result<ItemTemplate, SavedError> {
+    match saved {
+        NbtTag::String(id) => Ok(ItemTemplate::new(read_item(id, names)?, Count::ONE)),
+        NbtTag::Compound(saved) => read_saved(saved, names),
+        _ => Err(SavedError::BadItemId),
+    }
+}
+
 pub fn read_saved_optional<L: NameLookup>(
     saved: &NbtCompound,
     names: &L,
