@@ -189,6 +189,17 @@ who delegated the design decisions.
     tool does not give a meaning to a cut of a library. This settles open question 9 for
     `tools/`. The question stays open for `examples/`.
 
+A determination of 2026-12-11 comes from RFD 48. The coordinator decided it for the maintainer,
+who delegated the design decisions.
+
+26. **A set that a user takes whole needs no witness for a cut inside it.** A set whose members
+    one static registry selects, and that RFD 2 calls taken whole, needs no witness for a cut
+    inside it. The edges between the parts go one way. No part is a crate for one helper
+    (determination 24). Each part has at most 15 entries. The lower part holds the items that
+    members of two or more parts name. Determinations 1 and 3 do not change: the count of 15
+    stays, and no crate keeps a line of `wide-directory`. A command checks the registry and
+    the users of the set, as section "The dispatch of the placers" of RFD 48 shows.
+
 The maintainer also gave a correction to the check command. The command is
 `cargo tree -i <crate> -e normal --prefix none`. A plain `cargo tree -p` prints the whole
 workspace, because `feature-unification = "workspace"` is set.
@@ -537,3 +548,7 @@ of the placement rule and the rule on small crates.
 2026-12-06, determination from RFD 22: the coordinator made determination 25 for the maintainer.
 A crate of `tools/` is not a witness. Open question 9 is settled for `tools/` and stays open for
 `examples/`. Open question 6 stays open.
+
+2026-12-11, determination from RFD 48: the coordinator made determination 26 for the maintainer.
+A cut inside a set that one static registry selects follows the one-way `crate::` edges and
+needs no witness. The count of 15 stays.

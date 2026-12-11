@@ -431,7 +431,7 @@ part must have at most 15 entries; the RFD of the crate shows the exact lists.
 | `menu_geometry` | After the cut of `client_gui`: the container geometry below, the creative geometry above. The witness is the container screen crate of RFD 5. | Step 5; RFD 14 | 1 |
 | `vanilla_command` | The directory `world/` becomes a crate; it has its own plugin and no edge to the parent. Then the administration commands apart from the entity commands, which hold `vanilla_item_entity`, `damage` and `engine_physics`. A shared crate holds the selector and the entity views. | Plugin rule; step 4, profile "Minigame server" | 3 |
 | `inventory_server` | Placement gives about 24. The cut of the packet side from the rules side has no witness: the profile "Second edge" is refused. The rules side uses Bevy, so step 3 and the profile "Kernel caller" give no part. Its one user, `mcrs_minecraft_server`, is not in the baseline, so step 5 gives no witness. The crate gets a new design in its own RFD. | Step 1; step 6 | 0 in this RFD |
-| `worldgen_structure_place` | No cut passes today. Placement does not help. Wait for the cut of `worldgen_generator`, which is also in the baseline (determination 5). Candidate: the template placement apart from the hand-built pieces. RFD 47 measured the first user outside world generation: it names no module of the crate. | Step 5 | 1, not settled |
+| `worldgen_structure_place` | RFD 48 replaces determination 5 for this crate. The crate is a part of a set that one static registry selects, so the cut needs no witness (determination 26 of RFD 14). Step 4 of RFD 48 moves the template placement and the template families to `worldgen_template_family_place`; the crate keeps the painters of the eight other families and `canvas`. | RFD 48; determination 26 of RFD 14 | 1 |
 
 ### Very large crates
 
@@ -596,3 +596,6 @@ decode crate of each packet that it checks. The row is the witness of the cut of
 `inventory_server` into the input side and `inventory_server_decode`. The row of
 `inventory_server` in section "Crates with one user" changes: the crate gets its cut in RFD 37.
 The type `Profile` of the profile check gets the variant `anti-cheat` in the same step.
+
+2026-12-11, note from RFD 48: the row of `worldgen_structure_place` changes. Determination 26 of
+RFD 14 replaces determination 5 for this crate, and step 4 of RFD 48 gives the cut.

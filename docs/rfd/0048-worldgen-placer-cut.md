@@ -1,7 +1,7 @@
 # RFD 48: The placers and the structure families, the verdict for step 6 of RFD 26
 
 - Authors: andreypfau
-- State: prediscussion
+- State: published
 - Labels: crate, worldgen
 
 This RFD answers open question 2 of RFD 43 and open question 2 of RFD 47. It covers the last
@@ -27,8 +27,8 @@ The result has four parts.
   three lines. This RFD gives the measurements, the questions that the maintainer must answer,
   and the steps for each answer.
 
-The state is prediscussion. No determination exists. Names in this RFD drop the prefix
-`mcrs_minecraft_`.
+The coordinator made the determination for the maintainer, who delegated the design decisions.
+Section "Determination" records it. Names in this RFD drop the prefix `mcrs_minecraft_`.
 
 ## Problem
 
@@ -233,6 +233,104 @@ command that anyone can run.
 - **Directories.** `crates/rules/worldgen` has 6 crates. RFD 43 and RFD 47 bring it to 11.
   `crates/data/worldgen` has 12.
 
+### The spike of answer (a)
+
+A spike measured answer (a) of question 1 at `292a74f7d`. It was a reading spike, not the run of a
+fixed seed. It read the full production bodies of 24 placer files and of `Generator::place`. It
+read only the signatures of `room`, `crevasse`, `geode`, `fallen_tree`, `root_system` and `tree/`.
+It read only the first part of `iceberg`, `speleothem`, `sculk_patch`, `huge_mushroom` and
+`huge_fungus`, and it only searched `feature_compile.rs`. These files hold at most 11 entries, and
+the gap to the count is 22. Thus the result does not depend on them.
+
+A kernel is real only when its members make one ordered trace of random draws, reads and writes,
+and differ only by values.
+
+| Proposed kernel | Result | Evidence |
+|---|---|---|
+| The ore target: `ore`, `scattered_ore`, `replace_single_block` | Real | The three files hold the same loop over the targets. With a discard chance of 0, the test of air exposure returns before a draw, so the traces are equal. |
+| The column walk: `block_column`, `single_block_pillar`, `block_pile`, `stepped_column`, `fill_layer`, `bamboo` | A forced union | The traces differ: all heights and then a cut; one float for each step and a nested feature; a disc of two layers with 2 or 3 floats for each cell; three integers for each column and then a scan; no draw. |
+| The shape fill: `blob`, `spike`, `iceberg`, `lake`, the end island | A forced union | They share only a radius test. Each test has its own rounding, and each placer draws at a different point. |
+| The beta ores and the modern ores | A forced union | The beta form uses another volume, another random source and a fill for each step. The modern form adds a heightmap test, a sphere list and bounds for each column. |
+| The three speleothems | Shared already | `speleothem_single` calls `Growth` of `speleothem`. A merged file holds 1232 lines and three primary items. |
+| The spread: `neighbor_spread`, `patch`, `multiface_growth`, `sculk_patch`, `projected_patchy_square` | A forced union | Each spreads in a different order: a count of neighbours, a rectangle with an edge chance, a shuffle of directions, a state machine of cursors. |
+| `end.rs`, `terrain_skin.rs` | Themes | The two files hold ten unrelated bodies. |
+
+The unit tests pin the number of draws of each placer. Five placers take a nested feature, so the
+recursion stays in the dispatch.
+
+The result: 49 placers give 48 distinct traces, and the limit is 14 kernels. Thus answer (a)
+fails. One unification is real: `replace_single_block` becomes a case of the ore with a discard
+chance of 0. It lowers the count from 38 to 37, or from 44 to 43 when `tree/` is flat. The golden
+tests of the generator measure this unification with fixed seeds. The spike refuses three other
+moves:
+
+- `ore_beta` into `beta_ores.rs` of the generator. The move goes up a crate, and RFD 26 allows
+  only a move down.
+- `mossy_carpet.rs` into `tables.rs`. The placement pass counts `resolver.rs` of the generator as
+  a second reader.
+- `tables.rs` and `mossy_carpet.rs` into `worldgen_feature`. The files have no second user, and
+  the move only moves the count.
+
+### The decoration steps of the feature types
+
+The update tool unpacks the data pack of the pinned client jar into the cache directory
+(`mcrs_minecraft_client_jar::vanilla_data`). A script read the field `features` of each biome of
+that data pack at `56fa5da96`, and of the pack `assets/mcrs/datapacks/beta`. The index of a list
+in `features` is the decoration step. The script followed each placed feature to its configured
+feature. It also followed each nested feature: the field `feature` of a placed feature and of a
+selector entry, the field `default`, and the field `data` of `weighted_random_selector`. The type
+list is `minecraft:worldgen/feature_type` of `assets/mcrs/reports/registries.json`. A reference is
+one pair of a biome and a type that its features reach in one step.
+
+GEN-STG-009 of `docs/spec/generation-stages.md` puts the eleven decoration steps into four phases.
+Phase 1 holds the steps from `raw_generation` to `strongholds`, phase 2 holds
+`underground_ores`, `underground_decoration` and `fluid_springs`, phase 3 holds
+`vegetal_decoration`, and phase 4 holds `top_layer_modification`. Seven types have references in
+more than one step, so the phase is the key, not the step.
+
+| File | References by phase | Phase |
+|---|---|---|
+| `blob` | `block_blob` 2 and `delta_feature` 1 in phase 1; `netherrack_replace_blobs` 2 in phase 2 | 1 |
+| `end` | `end_island`, `end_gateway`, `end_spike` 1 each in phase 1; `end_platform`, `void_start_platform` 1 each in phase 4; `end_podium` none | 1 |
+| `geode`, `iceberg`, `lake`, `projected_patchy_square`, `single_block_pillar`, `spike`, `stepped_column` | 57, 4, 113, 1, 5, 1 and 8, all in phase 1 | 1 |
+| `ore_beta` | `mcrs:beta_populate` 11 in phase 1, from the beta pack | 1 |
+| `room` | `monster_room` 114 in phase 1; `bonus_chest` none | 1 |
+| `root_system` | 1 in phase 1, 1 in phase 3 | none |
+| `block_pile`, `fill_layer` | none | none |
+| `ore_modern` | `ore` 1486 and `scattered_ore` 10 in phase 2; `replace_single_block` none | 2 |
+| `crevasse` | 1 in phase 2 | 2 |
+| `neighbor_spread` | 10 in phase 2, 3 in phase 3 | 2 |
+| `speleothem` | `speleothem_cluster` 3 in phase 2; `large_speleothem` 2 in phase 1 | 2 |
+| `speleothem_single` | `speleothem` 4 in phase 2 | 2 |
+| `spring` | 126 in phase 2, 4 in phase 3 | 2 |
+| `terrain_skin` | `disk` 168 and `underwater_magma` 56 in phase 2; `disk` 1 and `blue_ice` 2 in phase 1; `freeze_top_layer` 57 in phase 4 | 2 |
+| `sculk_patch` | 1 in phase 2 | 2 |
+| `bamboo`, `block_column`, `chorus_plant`, `coral`, `fallen_tree`, `huge_fungus`, `huge_mushroom`, `patch`, `vines` | 2, 69, 3, 10, 31, 4, 4, 5 and 4, all in phase 3 | 3 |
+| `multiface_growth` | 56 in phase 3, 1 in phase 2 | 3 |
+| `simple_block` | 420 in phase 3; 17 in phase 2; 13 in phase 1 | 3 |
+
+No file has phase 4. `sculk_patch` names `multiface_growth`, and `speleothem_single` names
+`speleothem`, so rule 2 of determination 3 decides their parts. `block_pile` is reached only through the template pools of the villages, not
+through a biome.
+
+## Determination
+
+The coordinator decided these points for the maintainer, who delegated the design decisions.
+
+1. **Question 1: answer (b).** The spike of answer (a) failed (section "The spike of answer (a)").
+   RFD 14 gets determination 26, with the text of step 1 of section "Migration". The witness test
+   yields for a set that one static registry selects. The count of 15 stays, and the cut follows
+   the one-way `crate::` edges.
+2. **Question 2: no.** The two families are not cut as a pair. A correct placement of
+   `decorates_first` and `heightmap` removes the witness, so the cut is a split by count.
+3. **Question 3: the edges first, and then the phase.** Step 5 of section "Migration" puts each
+   placer file into a part by these rules, in this order:
+   1. An item that members of two or more parts name goes to the lower part.
+   2. A file that names an item of another placer file goes to the part of that file.
+   3. Each other file goes to the phase of section "The decoration steps of the feature types"
+      that holds more than half of its references.
+   4. A file with no such phase stays in `worldgen_feature_place`.
+
 ## Proposal
 
 ### The verdict on the candidate of RFD 47
@@ -267,7 +365,7 @@ the growth group of section "The growth closure". The candidate fails for three 
 | The placement pass | step 1 of RFD 26; determinations 9, 17, 20 to 22 of RFD 14 | Closes no set. See section "The placement pass". |
 | The families above the structure model | determination 13 | A witness exists, but the new crate has 16 entries or more. See section "The families above the model". |
 | The dense type-id dispatch | `AGENTS.md`, "Ownership, locks, dispatch and allocation" | No witness, and no compiled form without a closed sum. See section "The dense type-id dispatch". |
-| The members as data over a few kernels (the path of RFD 30) | RFD 30 | Not measured. The four families that the author read hold different height rules. The author expects the same for the placers, and answer (a) of question 1 measures it. |
+| The members as data over a few kernels (the path of RFD 30) | RFD 30 | Fails. 49 placers give 48 distinct traces, and the limit is 14 kernels. See section "The spike of answer (a)". |
 
 ### The placement pass
 
@@ -413,10 +511,12 @@ a model with fewer than 15 kernels.
    `after_place.rs` names `scattered` and `woodland_mansion`, so the step measures its side. This
    step removes the line of `worldgen_structure_place/src/`.
 5. **The placers.** Type `refactor`. Crates: `worldgen_feature_place` and two or three new
-   crates. The lower part is `tree/` as its own crate with `StateProvider` and `tables`; it ends
-   the submodule directory. The other parts follow the rule of step 1. The author has no
-   data-defined key for the 30 other files. The grouping goes to the maintainer before the step.
-   This step removes the line of `worldgen_feature_place/src/`.
+   crates. The lower part is `tree/` as its own crate, `worldgen_tree_place` (new), with
+   `StateProvider`, `tables` and `random_direction`; it ends the submodule directory. The other parts follow the rule of step 1 and determination 3:
+   `worldgen_underground_place` (new) takes the files of phase 2, `worldgen_vegetation_place`
+   (new) takes the files of phase 3, and `worldgen_feature_place` keeps the files of phase 1 and
+   the files with no phase. The new crates are in layer 4, in `crates/rules/worldgen`. This step
+   removes the line of `worldgen_feature_place/src/`.
 
 **With answer (c), one crate for each member:** about 38 placer crates, 15 family crates and 15
 structure placer crates, in new sub-group directories. Each small member breaks determination 24
@@ -448,6 +548,8 @@ Stop rules. The implementer stops and reports to the author when one of these oc
 
 ## Open questions
 
+Section "Determination" answers the three questions.
+
 1. **For the maintainer: which rule yields for a set that a user takes whole?** The three sets
    have no witness inside them, and RFD 2 says that none can exist. Three answers exist.
    - (a) No rule yields. The members get a new model as data over a few kernels, and a spike
@@ -477,7 +579,6 @@ Stop rules. The implementer stops and reports to the author when one of these oc
 - A production crate or a specification that places one feature type or one family by code, for
   example the dragon fight, the bonus chest or the `place` command. Then that user is a witness.
 - A change of RFD 2 that lets a developer take a part of the vanilla generator.
-- A spike of answer (a) that writes the members as data over fewer than 15 kernels.
 
 ## Objections
 
@@ -503,3 +604,7 @@ counted again at `1404f9e8f`. The candidate of RFD 47 fails, and no test of RFD 
 gives a cut that the author proposes. One pair of families passes determination 14 by its
 letter. No step removes a line before the maintainer answers question 1 or question 2. Three
 questions are open.
+
+2026-12-11: a spike measured answer (a) of question 1, and it failed. The coordinator made the
+determination for the maintainer: answer (b) for question 1, no for question 2, and the grouping
+by the edges and the phases for question 3. RFD 14 gets determination 26. The state is published.
