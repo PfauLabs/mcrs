@@ -231,7 +231,7 @@ this file wins.
 
 **Load `efficient-testing` before you add, change or review a test.** Do not write tests by default.
 
-- Run `cargo nextest run -p <crate>` for the crates you touched. Never use `cargo test`.
+- Run `cargo nextest run -p <crate>` for the crates you touched. Use `cargo test` only for doctests: `cargo test -p <crate> --doc`.
 - Run `cargo nextest run --workspace` once, before a push.
 - While you iterate, scope `cargo check`, `cargo clippy` and `cargo nextest` with `-p <crate>`.
   `--workspace` is for the pre-push gate only.
