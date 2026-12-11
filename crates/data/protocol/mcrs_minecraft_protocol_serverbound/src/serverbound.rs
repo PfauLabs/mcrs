@@ -4,8 +4,8 @@ use derive_more::From;
 use mcrs_minecraft_container_click::Click;
 use mcrs_minecraft_core::{Direction, Look};
 use mcrs_minecraft_game_mode::GameMode;
-use mcrs_minecraft_item_stack::HashedStack;
-use mcrs_minecraft_item_stack::WireStackWithLength;
+use mcrs_minecraft_item_stack_wire::HashedStack;
+use mcrs_minecraft_item_stack_wire::WireStackWithLength;
 use mcrs_minecraft_protocol::packets::common::serverbound::{
     ClientInformation, CustomClickAction, Payload, Pong, ResourcePack,
 };

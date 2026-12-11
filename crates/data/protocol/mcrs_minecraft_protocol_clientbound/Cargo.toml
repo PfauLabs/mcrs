@@ -42,6 +42,7 @@ mcrs_minecraft_dimension_key.workspace = true
 
 [dev-dependencies]
 mcrs_minecraft_item_stack_hash.workspace = true
+mcrs_minecraft_item_stack_wire.workspace = true
 mcrs_minecraft_protocol_serverbound.workspace = true
 mcrs_minecraft_entity.workspace = true
 mcrs_minecraft_entity_data_key.workspace = true

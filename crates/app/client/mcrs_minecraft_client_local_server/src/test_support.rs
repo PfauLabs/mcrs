@@ -18,7 +18,7 @@ use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::Kind;
-use mcrs_minecraft_item_stack::WireStackWithLength;
+use mcrs_minecraft_item_stack_wire::WireStackWithLength;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_network::client::ClientConnection;
 use mcrs_minecraft_network::client::ClientSession;

@@ -24,7 +24,7 @@ use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::Kind;
-use mcrs_minecraft_item_stack::write_wire;
+use mcrs_minecraft_item_stack_wire::write_wire;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_protocol::{Decode, Encode};

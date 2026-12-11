@@ -1,11 +1,11 @@
 use alloc::vec::Vec;
 
-use crate::Count;
-use crate::ItemTemplate;
-use crate::Kind;
-use crate::PatchEntry;
-use crate::UndecodedWireValue;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
+use mcrs_minecraft_item_stack::Count;
+use mcrs_minecraft_item_stack::ItemTemplate;
+use mcrs_minecraft_item_stack::Kind;
+use mcrs_minecraft_item_stack::PatchEntry;
+use mcrs_minecraft_item_stack::UndecodedWireValue;
 use mcrs_minecraft_nbt::NbtBudget;
 
 use crate::WireError;

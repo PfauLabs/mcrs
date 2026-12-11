@@ -17,7 +17,7 @@ use mcrs_minecraft_inventory_menu::MenuLayout;
 use mcrs_minecraft_item::ProtoStack;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_stack::ItemStack;
-use mcrs_minecraft_item_stack::WireError;
+use mcrs_minecraft_item_stack_wire::WireError;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_player_holders::PlayerHolders;
 use mcrs_minecraft_registries::CurrentRegistries;

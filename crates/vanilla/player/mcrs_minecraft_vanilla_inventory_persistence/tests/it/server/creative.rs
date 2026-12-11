@@ -6,7 +6,7 @@ use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_stack::Kind;
-use mcrs_minecraft_item_stack::WireStackWithLength;
+use mcrs_minecraft_item_stack_wire::WireStackWithLength;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundSetCreativeModeSlot;

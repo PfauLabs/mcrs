@@ -9,9 +9,9 @@ use mcrs_minecraft_item::{
 };
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_key::item_keys::Item;
-use mcrs_minecraft_item_stack::HashedComponent;
-use mcrs_minecraft_item_stack::HashedStack;
 use mcrs_minecraft_item_stack::Kind;
+use mcrs_minecraft_item_stack_wire::HashedComponent;
+use mcrs_minecraft_item_stack_wire::HashedStack;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_registries::{FromWire, IdSet, Named, Ref, Resolved, Wire};
 use mcrs_minecraft_resource::{ResourceKeyBuf, rl};

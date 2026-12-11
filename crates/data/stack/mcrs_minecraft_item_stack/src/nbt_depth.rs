@@ -47,7 +47,7 @@ pub(crate) fn check_saved_depth<L: NameLookup>(
     Ok(())
 }
 
-pub(crate) fn check_nbt_depth(patch: &[PatchEntry]) -> Result<(), SavedError> {
+pub fn check_nbt_depth(patch: &[PatchEntry]) -> Result<(), SavedError> {
     if nbt_depth(patch)? > MAX_DEPTH {
         return Err(SavedError::TooDeep);
     }

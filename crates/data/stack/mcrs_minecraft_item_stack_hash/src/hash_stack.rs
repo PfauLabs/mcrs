@@ -13,9 +13,9 @@ use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_shape::Saved;
 use mcrs_minecraft_item_shape::is_air;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
-use mcrs_minecraft_item_stack::HashedComponent;
-use mcrs_minecraft_item_stack::HashedStack;
-use mcrs_minecraft_item_stack::present;
+use mcrs_minecraft_item_stack_wire::HashedComponent;
+use mcrs_minecraft_item_stack_wire::HashedStack;
+use mcrs_minecraft_item_stack_wire::present;
 
 pub fn hash_stack<L: NameLookup>(
     stack: Option<&ItemTemplate>,

@@ -24,6 +24,7 @@ mcrs_minecraft_engine_server.workspace = true
 mcrs_minecraft_engine_shared.workspace = true
 mcrs_minecraft_engine_tick.workspace = true
 mcrs_minecraft_gui_screen.workspace = true
+mcrs_minecraft_item_stack_wire.workspace = true
 mcrs_minecraft_network = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_protocol.workspace = true
 mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }

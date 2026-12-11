@@ -4762,6 +4762,7 @@ dependencies = [
  "mcrs_minecraft_item_registries",
  "mcrs_minecraft_item_shape",
  "mcrs_minecraft_item_stack",
+ "mcrs_minecraft_item_stack_wire",
  "mcrs_minecraft_item_table",
  "mcrs_minecraft_lang",
  "mcrs_minecraft_menu_geometry",
@@ -5242,6 +5243,7 @@ dependencies = [
  "mcrs_minecraft_item_registries",
  "mcrs_minecraft_item_shape",
  "mcrs_minecraft_item_stack",
+ "mcrs_minecraft_item_stack_wire",
  "mcrs_minecraft_item_table",
  "mcrs_minecraft_lang",
  "mcrs_minecraft_network",
@@ -5348,7 +5350,7 @@ dependencies = [
  "mcrs_minecraft_item",
  "mcrs_minecraft_item_component_key",
  "mcrs_minecraft_item_key",
- "mcrs_minecraft_item_stack",
+ "mcrs_minecraft_item_stack_wire",
  "mcrs_minecraft_mob_effect_key",
  "mcrs_minecraft_protocol",
  "mcrs_minecraft_protocol_clientbound",
@@ -7114,6 +7116,7 @@ dependencies = [
  "mcrs_minecraft_item",
  "mcrs_minecraft_item_registries",
  "mcrs_minecraft_item_stack",
+ "mcrs_minecraft_item_stack_wire",
  "mcrs_minecraft_item_table",
  "mcrs_minecraft_noise",
  "mcrs_minecraft_protocol",
@@ -7803,6 +7806,7 @@ dependencies = [
  "mcrs_minecraft_item_registries",
  "mcrs_minecraft_item_shape",
  "mcrs_minecraft_item_stack",
+ "mcrs_minecraft_item_stack_wire",
  "mcrs_minecraft_item_table",
  "mcrs_minecraft_item_tooltip",
  "mcrs_minecraft_menu_geometry",
@@ -8336,6 +8340,7 @@ dependencies = [
  "mcrs_minecraft_item",
  "mcrs_minecraft_item_registries",
  "mcrs_minecraft_item_stack",
+ "mcrs_minecraft_item_stack_wire",
  "mcrs_minecraft_item_table",
  "mcrs_minecraft_network",
  "mcrs_minecraft_player_holders",
@@ -8351,6 +8356,7 @@ dependencies = [
  "mcrs_minecraft_item_shape",
  "mcrs_minecraft_item_stack",
  "mcrs_minecraft_item_stack_hash",
+ "mcrs_minecraft_item_stack_wire",
 ]
 
 [[package]]
@@ -8451,6 +8457,7 @@ dependencies = [
  "mcrs_minecraft_item_stack",
  "mcrs_minecraft_item_stack_fixtures",
  "mcrs_minecraft_item_stack_hash",
+ "mcrs_minecraft_item_stack_wire",
  "mcrs_minecraft_item_table",
  "mcrs_minecraft_menu_key",
  "mcrs_minecraft_network",
@@ -8549,6 +8556,7 @@ dependencies = [
  "mcrs_minecraft_item_registries",
  "mcrs_minecraft_item_stack",
  "mcrs_minecraft_item_stack_hash",
+ "mcrs_minecraft_item_stack_wire",
  "mcrs_minecraft_item_table",
  "mcrs_minecraft_player_holders",
  "mcrs_minecraft_protocol_clientbound",
@@ -8753,7 +8761,6 @@ dependencies = [
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_nbt_serde",
  "mcrs_minecraft_resource",
- "mcrs_minecraft_wire",
  "serde",
 ]
 
@@ -8779,6 +8786,7 @@ dependencies = [
  "mcrs_minecraft_item_shape",
  "mcrs_minecraft_item_stack",
  "mcrs_minecraft_item_stack_fixtures",
+ "mcrs_minecraft_item_stack_wire",
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_nbt_serde",
  "mcrs_minecraft_profile",
@@ -8790,6 +8798,17 @@ dependencies = [
  "mcrs_test_alloc",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "mcrs_minecraft_item_stack_wire"
+version = "0.5.8"
+dependencies = [
+ "mcrs_minecraft_item_component_key",
+ "mcrs_minecraft_item_shape",
+ "mcrs_minecraft_item_stack",
+ "mcrs_minecraft_nbt",
+ "mcrs_minecraft_wire",
 ]
 
 [[package]]
@@ -9668,6 +9687,7 @@ dependencies = [
  "mcrs_minecraft_item",
  "mcrs_minecraft_item_key",
  "mcrs_minecraft_item_stack",
+ "mcrs_minecraft_item_stack_wire",
  "mcrs_minecraft_keys",
  "mcrs_minecraft_menu_key",
  "mcrs_minecraft_nbt",
@@ -9754,6 +9774,7 @@ dependencies = [
  "mcrs_minecraft_item_registries",
  "mcrs_minecraft_item_stack",
  "mcrs_minecraft_item_stack_hash",
+ "mcrs_minecraft_item_stack_wire",
  "mcrs_minecraft_menu_key",
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_nbt_serde",
@@ -9819,7 +9840,7 @@ dependencies = [
  "mcrs_minecraft_container_click",
  "mcrs_minecraft_core",
  "mcrs_minecraft_game_mode",
- "mcrs_minecraft_item_stack",
+ "mcrs_minecraft_item_stack_wire",
  "mcrs_minecraft_protocol",
  "mcrs_minecraft_protocol_field",
  "mcrs_minecraft_resource",
@@ -10462,6 +10483,7 @@ dependencies = [
  "mcrs_minecraft_item_registries",
  "mcrs_minecraft_item_stack",
  "mcrs_minecraft_item_stack_fixtures",
+ "mcrs_minecraft_item_stack_wire",
  "mcrs_minecraft_item_table",
  "mcrs_minecraft_lang",
  "mcrs_minecraft_light_engine",
@@ -11121,6 +11143,7 @@ dependencies = [
  "mcrs_minecraft_item_stack",
  "mcrs_minecraft_item_stack_fixtures",
  "mcrs_minecraft_item_stack_hash",
+ "mcrs_minecraft_item_stack_wire",
  "mcrs_minecraft_item_table",
  "mcrs_minecraft_menu_key",
  "mcrs_minecraft_nbt",
@@ -11183,6 +11206,7 @@ dependencies = [
  "mcrs_minecraft_item_shape",
  "mcrs_minecraft_item_stack",
  "mcrs_minecraft_item_stack_fixtures",
+ "mcrs_minecraft_item_stack_wire",
  "mcrs_minecraft_item_table",
  "mcrs_minecraft_motion_state",
  "mcrs_minecraft_physics_fixtures",

@@ -2,24 +2,23 @@ use std::io::Write;
 
 use alloc::vec::Vec;
 
-use crate::ItemTemplate;
-use crate::Kind;
+use mcrs_minecraft_item_stack::ItemTemplate;
+use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_wire::Decode;
 use mcrs_minecraft_wire::Encode;
 
 use crate::WireError;
 use crate::entries::Entries;
-use crate::wire::read_wire;
-use crate::wire::read_wire_not_empty;
-use crate::wire::write_wire;
+use crate::wire::read_frame;
+use crate::wire::write_frame;
 use crate::wire_frame::WireFrame;
 use crate::wire_frame::codec_error;
 use mcrs_minecraft_item_shape::NameLookup;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct WireStack(WireFrame);
+pub struct WireStackWithLength(WireFrame);
 
-impl WireStack {
+impl WireStackWithLength {
     pub const EMPTY: Self = Self(WireFrame::EMPTY);
 
     pub fn write<L: NameLookup>(
@@ -27,16 +26,13 @@ impl WireStack {
         names: &L,
     ) -> Result<Self, WireError> {
         let mut bytes = Vec::new();
-        write_wire(stack, names, &mut bytes)?;
+        write_frame(stack, names, Entries::LengthPrefixed, &mut bytes)?;
         WireFrame::written(bytes).map(Self)
     }
 
     pub fn read<L: NameLookup>(&self, names: &L) -> Result<Option<ItemTemplate>, WireError> {
-        self.0.read(|input| read_wire(input, names))
-    }
-
-    pub fn read_not_empty<L: NameLookup>(&self, names: &L) -> Result<ItemTemplate, WireError> {
-        self.0.read(|input| read_wire_not_empty(input, names))
+        self.0
+            .read(|input| read_frame(input, names, Entries::LengthPrefixed))
     }
 
     #[must_use]
@@ -55,15 +51,15 @@ impl WireStack {
     }
 }
 
-impl Encode for WireStack {
+impl Encode for WireStackWithLength {
     fn encode(&self, mut w: impl Write) -> mcrs_minecraft_wire::Result<()> {
         Ok(w.write_all(self.bytes())?)
     }
 }
 
-impl Decode<'_> for WireStack {
+impl Decode<'_> for WireStackWithLength {
     fn decode(r: &mut &[u8]) -> mcrs_minecraft_wire::Result<Self> {
-        WireFrame::scan(r, Entries::Bare)
+        WireFrame::scan(r, Entries::LengthPrefixed)
             .map(Self)
             .map_err(codec_error)
     }

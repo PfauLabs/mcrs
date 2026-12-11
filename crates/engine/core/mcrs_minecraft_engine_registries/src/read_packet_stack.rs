@@ -1,7 +1,7 @@
 use mcrs_minecraft_item::ProtoStack;
 use mcrs_minecraft_item_stack::ItemStack;
-use mcrs_minecraft_item_stack::WireError;
-use mcrs_minecraft_item_stack::read_wire;
+use mcrs_minecraft_item_stack_wire::WireError;
+use mcrs_minecraft_item_stack_wire::read_wire;
 use mcrs_minecraft_registries::Wire;
 use mcrs_minecraft_wire::Encode;
 
