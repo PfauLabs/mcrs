@@ -184,7 +184,7 @@ pub(crate) fn same_value(component: ComponentType, left: &[u8], right: &[u8]) ->
     }
 }
 
-fn wire_matches(kind: &str, ours: &[u8], vanilla: &[u8]) -> bool {
+pub(crate) fn wire_matches(kind: &str, ours: &[u8], vanilla: &[u8]) -> bool {
     if NBT_ON_THE_WIRE.contains(&kind) {
         same(&network_nbt_of(ours), &network_nbt_of(vanilla))
     } else {
