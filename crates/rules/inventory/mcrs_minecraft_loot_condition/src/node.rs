@@ -1,14 +1,15 @@
+use core::iter;
 use core::num::NonZeroI64;
 
 use glam::DVec3;
 use mcrs_minecraft_enchantment::level_based_value::LevelBasedValue;
 use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
+use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute;
 use mcrs_minecraft_environment_key::registry_keys::WorldClock;
+use mcrs_minecraft_item_predicate::BakedItemPredicate;
+use mcrs_minecraft_location_predicate::{BakedBlockPredicate, BakedLocationPredicate};
 use mcrs_minecraft_nbt_path::NbtPath;
-use mcrs_minecraft_predicate::{
-    BakedBlockPredicate, BakedDamageSourcePredicate, BakedEntityPredicate, BakedItemPredicate,
-    BakedLocationPredicate,
-};
+use mcrs_minecraft_predicate::{BakedDamageSourcePredicate, BakedEntityPredicate};
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_resource_id::Id;
 
@@ -16,24 +17,20 @@ use crate::attribute_check::AttributeCheck;
 use crate::context_param::ContextParam;
 use crate::context_params::ContextParams;
 use crate::enchanted_bonus::EnchantedBonus;
-use crate::environment_read::{EnvironmentNumber, EnvironmentRead};
 use crate::number_range::NumberRange;
-use crate::score_target::ScoreTarget;
-use crate::value_check::ValueCheck;
-use crate::weighted_entry::WeightedEntry;
 
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) enum Test {
+pub enum Condition {
     Never,
     Named {
         index: usize,
         reads: ContextParams,
     },
-    Inverted(Box<Test>),
-    AnyOf(Box<[Test]>),
-    AllOf(Box<[Test]>),
+    Inverted(Box<Condition>),
+    AnyOf(Box<[Condition]>),
+    AllOf(Box<[Condition]>),
     SurvivesExplosion,
-    RandomChance(FloatNode),
+    RandomChance(FloatProvider),
     TableBonus {
         enchantment: Option<Id<Enchantment>>,
         chances: Box<[f32]>,
@@ -63,8 +60,8 @@ pub(crate) enum Test {
         thundering: Option<bool>,
     },
     TimeCheck(Box<TimeCheck>),
-    IntValueCheck(Box<ValueCheck<IntNode>>),
-    FloatValueCheck(Box<ValueCheck<FloatNode>>),
+    IntValueCheck(Box<ValueCheck<IntProvider>>),
+    FloatValueCheck(Box<ValueCheck<FloatProvider>>),
     EnchantmentActiveCheck {
         active: bool,
     },
@@ -72,73 +69,110 @@ pub(crate) enum Test {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) struct ObjectiveTest {
-    pub(crate) objective: Box<str>,
-    pub(crate) range: NumberRange<IntNode>,
+pub struct ObjectiveTest {
+    pub objective: Box<str>,
+    pub range: NumberRange<IntProvider>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) struct TimeCheck {
-    pub(crate) clock: Option<Id<WorldClock>>,
-    pub(crate) period: Option<NonZeroI64>,
-    pub(crate) value: NumberRange<IntNode>,
+pub struct TimeCheck {
+    pub clock: Option<Id<WorldClock>>,
+    pub period: Option<NonZeroI64>,
+    pub value: NumberRange<IntProvider>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) struct DispatchCase<N> {
-    pub(crate) condition: Test,
-    pub(crate) value: N,
+pub struct ValueCheck<P> {
+    pub value: P,
+    pub test: NumberRange<P>,
+}
+
+impl<P> ValueCheck<P> {
+    pub fn providers(&self) -> impl Iterator<Item = &P> {
+        self.test.providers().chain(iter::once(&self.value))
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) enum IntNode {
+pub struct WeightedEntry<N> {
+    pub weight: i32,
+    pub data: N,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ScoreTarget {
+    Entity(ContextParam),
+    Name(Box<str>),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct EnvironmentRead<T> {
+    pub attribute: EnvironmentAttribute,
+    pub positional: bool,
+    pub default: T,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum EnvironmentNumber {
+    Int(i32),
+    Float(f32),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct DispatchCase<N> {
+    pub condition: Condition,
+    pub value: N,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum IntProvider {
     Fault,
     Constant(i32),
     Named {
         index: usize,
         reads: ContextParams,
     },
-    Unary(IntUnary, Box<IntNode>),
-    FromFloat(Box<FloatNode>),
-    Binary(IntBinary, Box<IntNode>, Box<IntNode>),
-    Pow(Box<IntNode>, Box<IntNode>),
-    Uniform(Box<IntNode>, Box<IntNode>),
-    Aggregate(IntAggregate, Box<[IntNode]>),
+    Unary(IntUnary, Box<IntProvider>),
+    FromFloat(Box<FloatProvider>),
+    Binary(IntBinary, Box<IntProvider>, Box<IntProvider>),
+    Pow(Box<IntProvider>, Box<IntProvider>),
+    Uniform(Box<IntProvider>, Box<IntProvider>),
+    Aggregate(IntAggregate, Box<[IntProvider]>),
     Conditional {
-        condition: Box<Test>,
-        on_true: Box<IntNode>,
-        on_false: Box<IntNode>,
+        condition: Box<Condition>,
+        on_true: Box<IntProvider>,
+        on_false: Box<IntProvider>,
     },
     Dispatcher {
-        cases: Box<[DispatchCase<IntNode>]>,
-        default: Box<IntNode>,
+        cases: Box<[DispatchCase<IntProvider>]>,
+        default: Box<IntProvider>,
     },
     WeightedList {
         total: i32,
-        entries: Box<[WeightedEntry<IntNode>]>,
+        entries: Box<[WeightedEntry<IntProvider>]>,
     },
     Environment(EnvironmentRead<i32>),
     Storage {
         storage: ResourceLocationBuf,
         path: NbtPath,
-        fallback: Box<IntNode>,
+        fallback: Box<IntProvider>,
     },
-    Binomial(Box<IntNode>, Box<FloatNode>),
+    Binomial(Box<IntProvider>, Box<FloatProvider>),
     Score {
         target: ScoreTarget,
         objective: Box<str>,
-        fallback: Box<IntNode>,
+        fallback: Box<IntProvider>,
     },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum IntUnary {
+pub enum IntUnary {
     Abs,
     Negate,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum IntBinary {
+pub enum IntBinary {
     Sub,
     Mod,
     FloorMod,
@@ -147,7 +181,7 @@ pub(crate) enum IntBinary {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum IntAggregate {
+pub enum IntAggregate {
     Add,
     Mul,
     Min,
@@ -156,44 +190,44 @@ pub(crate) enum IntAggregate {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) enum FloatNode {
+pub enum FloatProvider {
     Fault,
     Constant(f32),
     Named {
         index: usize,
         reads: ContextParams,
     },
-    Unary(FloatUnary, Box<FloatNode>),
-    FromInt(Box<IntNode>),
-    Binary(FloatBinary, Box<FloatNode>, Box<FloatNode>),
-    Mod(Box<FloatNode>, Box<FloatNode>),
-    Pow(Box<FloatNode>, Box<FloatNode>),
-    Uniform(Box<FloatNode>, Box<FloatNode>),
-    Aggregate(FloatAggregate, Box<[FloatNode]>),
+    Unary(FloatUnary, Box<FloatProvider>),
+    FromInt(Box<IntProvider>),
+    Binary(FloatBinary, Box<FloatProvider>, Box<FloatProvider>),
+    Mod(Box<FloatProvider>, Box<FloatProvider>),
+    Pow(Box<FloatProvider>, Box<FloatProvider>),
+    Uniform(Box<FloatProvider>, Box<FloatProvider>),
+    Aggregate(FloatAggregate, Box<[FloatProvider]>),
     Conditional {
-        condition: Box<Test>,
-        on_true: Box<FloatNode>,
-        on_false: Box<FloatNode>,
+        condition: Box<Condition>,
+        on_true: Box<FloatProvider>,
+        on_false: Box<FloatProvider>,
     },
     Dispatcher {
-        cases: Box<[DispatchCase<FloatNode>]>,
-        default: Box<FloatNode>,
+        cases: Box<[DispatchCase<FloatProvider>]>,
+        default: Box<FloatProvider>,
     },
     WeightedList {
         total: i32,
-        entries: Box<[WeightedEntry<FloatNode>]>,
+        entries: Box<[WeightedEntry<FloatProvider>]>,
     },
     Environment(EnvironmentRead<EnvironmentNumber>),
     Storage {
         storage: ResourceLocationBuf,
         path: NbtPath,
-        fallback: Box<FloatNode>,
+        fallback: Box<FloatProvider>,
     },
     EnchantmentLevel(LevelBasedValue),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum FloatUnary {
+pub enum FloatUnary {
     Abs,
     Negate,
     Floor,
@@ -206,13 +240,13 @@ pub(crate) enum FloatUnary {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum FloatBinary {
+pub enum FloatBinary {
     Sub,
     Div,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum FloatAggregate {
+pub enum FloatAggregate {
     Add,
     Mul,
     Min,
@@ -221,68 +255,68 @@ pub(crate) enum FloatAggregate {
     Length,
 }
 
-impl Test {
-    pub(crate) fn reads(&self) -> ContextParams {
+impl Condition {
+    pub fn reads(&self) -> ContextParams {
         match self {
-            Test::Never => ContextParams::EMPTY,
-            Test::Named { reads, .. } | Test::MatchBlock { reads, .. } => *reads,
-            Test::Inverted(term) => term.reads(),
-            Test::AnyOf(terms) | Test::AllOf(terms) => {
+            Condition::Never => ContextParams::EMPTY,
+            Condition::Named { reads, .. } | Condition::MatchBlock { reads, .. } => *reads,
+            Condition::Inverted(term) => term.reads(),
+            Condition::AnyOf(terms) | Condition::AllOf(terms) => {
                 terms.iter().fold(ContextParams::EMPTY, |reads, term| {
                     reads.union(term.reads())
                 })
             }
-            Test::SurvivesExplosion => ContextParams::of(&[ContextParam::ExplosionRadius]),
-            Test::RandomChance(chance) => chance.reads(),
-            Test::TableBonus { .. } | Test::MatchTool(_) => {
+            Condition::SurvivesExplosion => ContextParams::of(&[ContextParam::ExplosionRadius]),
+            Condition::RandomChance(chance) => chance.reads(),
+            Condition::TableBonus { .. } | Condition::MatchTool(_) => {
                 ContextParams::of(&[ContextParam::Tool])
             }
-            Test::LocationCheck { .. } => ContextParams::of(&[ContextParam::Origin]),
-            Test::EntityProperties { target, .. } => {
+            Condition::LocationCheck { .. } => ContextParams::of(&[ContextParam::Origin]),
+            Condition::EntityProperties { target, .. } => {
                 ContextParams::of(&[*target, ContextParam::Origin])
             }
-            Test::EnchantedBonus(_) => ContextParams::of(&[ContextParam::AttackingEntity]),
-            Test::KilledByPlayer => ContextParams::of(&[ContextParam::LastDamagePlayer]),
-            Test::EntityScores { target, scores } => union(
+            Condition::EnchantedBonus(_) => ContextParams::of(&[ContextParam::AttackingEntity]),
+            Condition::KilledByPlayer => ContextParams::of(&[ContextParam::LastDamagePlayer]),
+            Condition::EntityScores { target, scores } => union(
                 scores
                     .iter()
                     .flat_map(|score| score.range.providers())
-                    .map(IntNode::reads),
+                    .map(IntProvider::reads),
             )
             .with(*target),
-            Test::DamageSourceProperties(_) => {
+            Condition::DamageSourceProperties(_) => {
                 ContextParams::of(&[ContextParam::DamageSource, ContextParam::Origin])
             }
-            Test::WeatherCheck { .. } => ContextParams::EMPTY,
-            Test::TimeCheck(time) => time.reads(),
-            Test::IntValueCheck(check) => union(check.providers().map(IntNode::reads)),
-            Test::FloatValueCheck(check) => union(check.providers().map(FloatNode::reads)),
-            Test::EnchantmentActiveCheck { .. } => {
+            Condition::WeatherCheck { .. } => ContextParams::EMPTY,
+            Condition::TimeCheck(time) => time.reads(),
+            Condition::IntValueCheck(check) => union(check.providers().map(IntProvider::reads)),
+            Condition::FloatValueCheck(check) => union(check.providers().map(FloatProvider::reads)),
+            Condition::EnchantmentActiveCheck { .. } => {
                 ContextParams::of(&[ContextParam::EnchantmentActive])
             }
-            Test::EnvironmentAttributeCheck(check) => environment_reads(check.positional()),
+            Condition::EnvironmentAttributeCheck(check) => environment_reads(check.positional()),
         }
     }
 }
 
 impl TimeCheck {
     fn reads(&self) -> ContextParams {
-        union(self.value.providers().map(IntNode::reads))
+        union(self.value.providers().map(IntProvider::reads))
     }
 }
 
-impl IntNode {
-    pub(crate) fn reads(&self) -> ContextParams {
+impl IntProvider {
+    pub fn reads(&self) -> ContextParams {
         match self {
-            IntNode::Fault | IntNode::Constant(_) => ContextParams::EMPTY,
-            IntNode::Named { reads, .. } => *reads,
-            IntNode::Unary(_, input) => input.reads(),
-            IntNode::FromFloat(input) => input.reads(),
-            IntNode::Binary(_, first, second)
-            | IntNode::Pow(first, second)
-            | IntNode::Uniform(first, second) => first.reads().union(second.reads()),
-            IntNode::Aggregate(_, inputs) => union(inputs.iter().map(IntNode::reads)),
-            IntNode::Conditional {
+            IntProvider::Fault | IntProvider::Constant(_) => ContextParams::EMPTY,
+            IntProvider::Named { reads, .. } => *reads,
+            IntProvider::Unary(_, input) => input.reads(),
+            IntProvider::FromFloat(input) => input.reads(),
+            IntProvider::Binary(_, first, second)
+            | IntProvider::Pow(first, second)
+            | IntProvider::Uniform(first, second) => first.reads().union(second.reads()),
+            IntProvider::Aggregate(_, inputs) => union(inputs.iter().map(IntProvider::reads)),
+            IntProvider::Conditional {
                 condition,
                 on_true,
                 on_false,
@@ -290,19 +324,19 @@ impl IntNode {
                 .reads()
                 .union(on_true.reads())
                 .union(on_false.reads()),
-            IntNode::Dispatcher { cases, default } => union(
+            IntProvider::Dispatcher { cases, default } => union(
                 cases
                     .iter()
                     .map(|case| case.condition.reads().union(case.value.reads())),
             )
             .union(default.reads()),
-            IntNode::WeightedList { entries, .. } => {
+            IntProvider::WeightedList { entries, .. } => {
                 union(entries.iter().map(|entry| entry.data.reads()))
             }
-            IntNode::Environment(read) => environment_reads(read.positional),
-            IntNode::Storage { fallback, .. } => fallback.reads(),
-            IntNode::Binomial(n, p) => n.reads().union(p.reads()),
-            IntNode::Score {
+            IntProvider::Environment(read) => environment_reads(read.positional),
+            IntProvider::Storage { fallback, .. } => fallback.reads(),
+            IntProvider::Binomial(n, p) => n.reads().union(p.reads()),
+            IntProvider::Score {
                 target, fallback, ..
             } => score_reads(target).union(fallback.reads()),
         }
@@ -328,19 +362,19 @@ fn score_reads(target: &ScoreTarget) -> ContextParams {
     }
 }
 
-impl FloatNode {
-    pub(crate) fn reads(&self) -> ContextParams {
+impl FloatProvider {
+    pub fn reads(&self) -> ContextParams {
         match self {
-            FloatNode::Fault | FloatNode::Constant(_) => ContextParams::EMPTY,
-            FloatNode::Named { reads, .. } => *reads,
-            FloatNode::Unary(_, input) => input.reads(),
-            FloatNode::FromInt(input) => input.reads(),
-            FloatNode::Binary(_, first, second)
-            | FloatNode::Mod(first, second)
-            | FloatNode::Pow(first, second)
-            | FloatNode::Uniform(first, second) => first.reads().union(second.reads()),
-            FloatNode::Aggregate(_, inputs) => union(inputs.iter().map(FloatNode::reads)),
-            FloatNode::Conditional {
+            FloatProvider::Fault | FloatProvider::Constant(_) => ContextParams::EMPTY,
+            FloatProvider::Named { reads, .. } => *reads,
+            FloatProvider::Unary(_, input) => input.reads(),
+            FloatProvider::FromInt(input) => input.reads(),
+            FloatProvider::Binary(_, first, second)
+            | FloatProvider::Mod(first, second)
+            | FloatProvider::Pow(first, second)
+            | FloatProvider::Uniform(first, second) => first.reads().union(second.reads()),
+            FloatProvider::Aggregate(_, inputs) => union(inputs.iter().map(FloatProvider::reads)),
+            FloatProvider::Conditional {
                 condition,
                 on_true,
                 on_false,
@@ -348,18 +382,20 @@ impl FloatNode {
                 .reads()
                 .union(on_true.reads())
                 .union(on_false.reads()),
-            FloatNode::Dispatcher { cases, default } => union(
+            FloatProvider::Dispatcher { cases, default } => union(
                 cases
                     .iter()
                     .map(|case| case.condition.reads().union(case.value.reads())),
             )
             .union(default.reads()),
-            FloatNode::WeightedList { entries, .. } => {
+            FloatProvider::WeightedList { entries, .. } => {
                 union(entries.iter().map(|entry| entry.data.reads()))
             }
-            FloatNode::Environment(read) => environment_reads(read.positional),
-            FloatNode::Storage { fallback, .. } => fallback.reads(),
-            FloatNode::EnchantmentLevel(_) => ContextParams::of(&[ContextParam::EnchantmentLevel]),
+            FloatProvider::Environment(read) => environment_reads(read.positional),
+            FloatProvider::Storage { fallback, .. } => fallback.reads(),
+            FloatProvider::EnchantmentLevel(_) => {
+                ContextParams::of(&[ContextParam::EnchantmentLevel])
+            }
         }
     }
 }

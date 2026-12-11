@@ -1,4 +1,4 @@
-use mcrs_minecraft_client_widget::GuiPoint;
+use mcrs_minecraft_gui_geometry::GuiPoint;
 
 pub(crate) const INVENTORY_ENTRIES: [GuiPoint; 46] = [
     GuiPoint::new(154, 28),

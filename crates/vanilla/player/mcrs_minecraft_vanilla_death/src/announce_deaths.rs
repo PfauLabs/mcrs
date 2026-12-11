@@ -1,8 +1,8 @@
 use bevy_ecs::message::MessageReader;
 use bevy_ecs::message::MessageWriter;
+use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
 use mcrs_minecraft_engine_player_vitals::DeathMessage;
-use mcrs_minecraft_engine_shared::{OutboundPlayerPacket, PacketPayload, PacketTarget};
-use mcrs_minecraft_protocol_game::clientbound::ClientboundSystemChatPacket;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSystemChatPacket;
 use mcrs_minecraft_text::RawText;
 
 pub(crate) fn announce_deaths(
@@ -13,7 +13,7 @@ pub(crate) fn announce_deaths(
         let Ok(content) = RawText::from_text(&message.text) else {
             continue;
         };
-        writer.write(mcrs_minecraft_engine_shared::to_target(
+        writer.write(mcrs_minecraft_engine_bus::to_target(
             PacketTarget::AllPlayers,
             PacketPayload::SystemChat(ClientboundSystemChatPacket {
                 content,

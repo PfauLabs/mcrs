@@ -8,8 +8,8 @@ use mcrs_engine_link::Placement;
 use std::num::{NonZeroU32, NonZeroUsize};
 use std::time::{Duration, Instant};
 
-use crate::tick_pace::TickPace;
 use crate::world_placement::WorldPlacement;
+use mcrs_minecraft_engine_tick::TickPace;
 
 pub struct VoxelServerPlugin {
     pub tick_rate: NonZeroU32,

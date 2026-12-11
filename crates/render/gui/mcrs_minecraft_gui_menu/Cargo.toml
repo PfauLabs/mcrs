@@ -1,0 +1,29 @@
+[package]
+name = "mcrs_minecraft_gui_menu"
+description = "The menu of a client GUI screen: its widgets, its input systems, its events and the layout of a widget screen"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mcrs_minecraft_chat_client.workspace = true
+mcrs_minecraft_client_widget.workspace = true
+mcrs_minecraft_widget_kernel.workspace = true
+mcrs_minecraft_edit_box.workspace = true
+mcrs_minecraft_font = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_gui_atlas.workspace = true
+mcrs_minecraft_gui_geometry.workspace = true
+mcrs_minecraft_gui_scene.workspace = true
+mcrs_minecraft_gui_screen.workspace = true
+bevy = { version = "0.20.1", default-features = false, features = [
+    "std",
+    "bevy_window",
+    "bevy_clipboard",
+    "keyboard",
+    "mouse",
+] }

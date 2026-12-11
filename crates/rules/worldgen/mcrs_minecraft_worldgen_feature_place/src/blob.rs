@@ -1,4 +1,3 @@
-use crate::holds;
 use glam::IVec3;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_core::Direction;
@@ -173,7 +172,9 @@ pub fn place_delta<W: WorldGenVolume>(
 
 fn is_clear<W: WorldGenVolume>(cfg: &CompiledDelta, volume: &W, pos: BlockPos) -> bool {
     let state = volume.get(pos);
-    if holds(&cfg.contents_block, state) || holds(&cfg.cannot_replace, state) {
+    if cfg.contents_block.contains(state.0 as usize)
+        || cfg.cannot_replace.contains(state.0 as usize)
+    {
         return false;
     }
     Direction::ALL
@@ -189,7 +190,7 @@ mod tests {
     use mcrs_minecraft_value_provider::IntProvider;
 
     use super::*;
-    use crate::tree::provider::fake::FakeVolume;
+    use mcrs_minecraft_worldgen_fixtures::FakeVolume;
 
     const NETHERRACK: VoxelId = VoxelId(1);
     const BASALT: VoxelId = VoxelId(2);

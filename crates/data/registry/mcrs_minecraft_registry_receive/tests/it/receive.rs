@@ -10,7 +10,7 @@ use mcrs_minecraft_registry_receive::{Received, receive};
 use crate::support::{Damage, damage, names, report_errors, rl, synced_damage, tag, value};
 
 fn compound(message_id: &str) -> NbtTag {
-    mcrs_minecraft_nbt::to_nbt_tag(&Damage {
+    mcrs_minecraft_nbt_serde::to_nbt_tag(&Damage {
         message_id: message_id.to_owned(),
         exhaustion: 0.5,
     })

@@ -1,4 +1,4 @@
-use mcrs_minecraft_nbt::nbt_flag;
+use mcrs_minecraft_nbt_serde::nbt_flag;
 use mcrs_minecraft_resource::{ResourceLocationBuf, rl};
 use serde::{Deserialize, Serialize};
 

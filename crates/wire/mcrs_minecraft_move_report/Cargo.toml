@@ -1,0 +1,14 @@
+[package]
+name = "mcrs_minecraft_move_report"
+description = "The movement that a client reports: the values of the serverbound movement packets"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+glam = { workspace = true, features = ["nostd-libm"] }

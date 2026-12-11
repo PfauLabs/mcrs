@@ -50,10 +50,10 @@ computes these values for each vertex of a face.
 - **Smooth light**: the option of the client that turns on the smooth path of section 4. The
   default is on.
 - **Golden artefact**: the file
-  `crates/render/world/mcrs_minecraft_mesh/tests/fixtures/vanilla/block_smooth_light.json`. The task
+  `crates/render/mesh/mcrs_minecraft_mesh_block/tests/fixtures/vanilla/block_smooth_light.json`. The task
   `dumpBlockSmoothLight` of `tools/vanilla-oracle` writes it.
 - **Shade artefact**: the file
-  `crates/render/world/mcrs_minecraft_mesh/tests/fixtures/vanilla/block_occlusion_shade.json`. The task
+  `crates/render/mesh/mcrs_minecraft_mesh_block/tests/fixtures/vanilla/block_occlusion_shade.json`. The task
   `dumpBlockOcclusionShade` of `tools/vanilla-oracle` writes it.
 - **f32**: an IEEE 754 single-precision number. Each operation rounds to the nearest f32.
 

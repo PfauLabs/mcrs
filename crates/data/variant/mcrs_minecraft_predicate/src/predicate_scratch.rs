@@ -6,3 +6,9 @@ pub struct PredicateScratch {
     pub(crate) entity: NbtCompound,
     pub(crate) nested_matches: u32,
 }
+
+impl PredicateScratch {
+    pub fn block_entity(&mut self) -> &mut NbtCompound {
+        &mut self.block_entity
+    }
+}

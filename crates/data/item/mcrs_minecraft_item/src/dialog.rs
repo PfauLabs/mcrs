@@ -1,19 +1,18 @@
 use mcrs_minecraft_resource::{RegistryValue, ResourceLocationBuf};
 use std::fmt;
 
-use crate::component::consume::positive_float;
-use crate::{Template, Text};
+use crate::{ItemValue, Text};
 use mcrs_minecraft_codec::validated;
 use mcrs_minecraft_codec::{
     Bounded, CompactList, NonEmpty, Validate, default_true, is_default, is_true,
 };
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_nbt::{from_tag, to_nbt_compound};
+use mcrs_minecraft_nbt_serde::{from_tag, to_nbt_compound};
 use mcrs_minecraft_registries::{
     Named, Namer, Refs, Resolve, ResolveError, Resolved, Resolver, dispatch, registry_value,
 };
-type ClickEvent<M> = mcrs_minecraft_text::ClickEvent<Template<M>>;
+type ClickEvent<M> = mcrs_minecraft_text::ClickEvent<ItemValue<M>>;
 use mcrs_minecraft_item_component_key::dialog_action_type_keys::DialogActionType;
 use serde::de::value::StrDeserializer;
 use serde::de::{Error as _, MapAccess, Visitor, value};
@@ -100,7 +99,7 @@ impl<'de> Deserialize<'de> for Description<Named> {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ItemBody<M: Refs = Resolved> {
-    pub item: Template<M>,
+    pub item: ItemValue<M>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<Description<M>>,
     #[serde(default = "default_true", skip_serializing_if = "is_true")]
@@ -177,6 +176,18 @@ pub struct NumberRangeInput<M: Refs = Resolved> {
 
 fn positive_step<'de, D: Deserializer<'de>>(d: D) -> Result<Option<f32>, D::Error> {
     positive_float(d).map(Some)
+}
+
+pub(crate) fn positive_float<'de, D: Deserializer<'de>>(d: D) -> Result<f32, D::Error> {
+    let value = f32::deserialize(d)?;
+    if value.total_cmp(&0.0).is_gt() && value.total_cmp(&f32::MAX).is_le() {
+        Ok(value)
+    } else {
+        let value = mcrs_minecraft_snbt::java_float(value);
+        Err(D::Error::custom(format_args!(
+            "Value must be positive: {value}"
+        )))
+    }
 }
 
 impl<M: Refs> Validate for NumberRangeInput<M> {
@@ -601,9 +612,9 @@ pub type DialogRef<M = Resolved> = mcrs_minecraft_registries::Ref<
     Dialog<M>,
 >;
 
-impl<M: Refs> mcrs_minecraft_text::TextTypes for Template<M> {
+impl<M: Refs> mcrs_minecraft_text::TextTypes for ItemValue<M> {
     type EntityKey = M::Id<mcrs_minecraft_entity_type_key::entity_type_keys::EntityType>;
     type Dialog = DialogRef<M>;
 }
 
-impl mcrs_minecraft_text::TextSerde for Template<Named> {}
+impl mcrs_minecraft_text::TextSerde for ItemValue<Named> {}

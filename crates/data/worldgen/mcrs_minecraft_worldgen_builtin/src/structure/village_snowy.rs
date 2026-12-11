@@ -1,7 +1,7 @@
 use super::*;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_core::Direction;
-use mcrs_minecraft_worldgen_structure::blueprint::{Cell, Furnace, Hinge, Patch, top_stairs};
+use mcrs_minecraft_worldgen_blueprint::{Cell, Furnace, Hinge, Patch, top_stairs};
 
 const DIORITE_STAIRS: &str = Block::DioriteStairs.as_static_str();
 

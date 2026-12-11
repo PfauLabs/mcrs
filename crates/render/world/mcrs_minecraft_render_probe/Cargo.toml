@@ -11,8 +11,10 @@ doctest = false
 workspace = true
 
 [dependencies]
-mcrs_minecraft_render.workspace = true
-mcrs_minecraft_mesh.workspace = true
+mcrs_minecraft_render_terrain.workspace = true
+mcrs_minecraft_render_frame.workspace = true
+mcrs_minecraft_render_layout.workspace = true
+mcrs_minecraft_mesh_format.workspace = true
 bevy = { version = "0.20.1", default-features = false, features = [
     "std",
     "bevy_asset",

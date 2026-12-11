@@ -1,0 +1,57 @@
+# Experiment FLAT-E1 of docs/spec/flat-generator.md, section "Experiments".
+# Run A: a new world with the seed 42, level-type minecraft:flat, and the pack valid/ enabled.
+# Lines that start with "# " are notes. A line that starts with "> " is a console command,
+# and the indented lines after it are its feedback.
+# One edit: the name of the map type in an error text is replaced with <map>.
+#
+> execute in fgen:layers if block 0 -64 0 minecraft:bedrock
+  Test passed
+> execute in fgen:layers if block 0 -63 0 minecraft:dirt
+  Test passed
+> execute in fgen:layers if block 0 -62 0 minecraft:dirt
+  Test passed
+> execute in fgen:layers if block 0 -61 0 minecraft:oak_planks
+  Test passed
+> execute in fgen:layers if block 0 -60 0 minecraft:air
+  Test passed
+> execute in fgen:layers if biome 0 -64 0 minecraft:desert
+  Test passed
+> execute in fgen:layers if biome 0 300 0 minecraft:desert
+  Test passed
+> execute in fgen:layers if biome 31 319 -17 minecraft:desert
+  Test passed
+> execute in fgen:short if block 0 0 0 minecraft:stone
+  Test passed
+> execute in fgen:short if block 0 15 0 minecraft:stone
+  Test passed
+> execute in fgen:nobiome if biome 0 -64 0 minecraft:plains
+  Test passed
+> execute in fgen:badbiome if biome 0 -64 0 minecraft:plains
+  Test passed
+> execute in fgen:nobiome if block 0 -64 0 minecraft:stone
+  Test passed
+> execute in fgen:empty if block 0 -64 0 minecraft:air
+  Test passed
+> execute in fgen:empty if biome 0 -64 0 minecraft:plains
+  Test passed
+> execute in fgen:void if block 0 -64 0 minecraft:air
+  Test passed
+# The overworld of run A, which has the world preset minecraft:flat:
+> execute if block 0 -64 0 minecraft:bedrock
+  Test passed
+> execute if block 0 -63 0 minecraft:dirt
+  Test passed
+> execute if block 0 -62 0 minecraft:dirt
+  Test passed
+> execute if block 0 -61 0 minecraft:grass_block
+  Test passed
+> execute if block 0 -60 0 minecraft:air
+  Test passed
+> execute if biome 0 -60 0 minecraft:plains
+  Test passed
+# The startup log of run A has these lines (pack load and world creation):
+INFO: Found new data pack file/valid, loading it automatically
+ERROR: Unknown biome, defaulting to plains
+ERROR: Unknown biome, defaulting to plains
+ERROR: No key layers in <map>[{}]
+# Note: the last line is about the empty generator-settings property of the server, not about the pack.

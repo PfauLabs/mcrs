@@ -1,10 +1,10 @@
 use mcrs_minecraft_inventory_player::HOTBAR;
 use mcrs_minecraft_inventory_player::MAIN;
+use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_stack::ItemStack;
-use mcrs_minecraft_item_stack::NameLookup;
 use mcrs_minecraft_item_stack::Prototypes;
-use mcrs_minecraft_item_stack::read_saved;
-use mcrs_minecraft_item_stack::read_saved_with_slot;
+use mcrs_minecraft_item_stack_saved::read_saved;
+use mcrs_minecraft_item_stack_saved::read_saved_with_slot;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 
@@ -23,7 +23,7 @@ pub fn read<L: NameLookup + Prototypes>(
     player: &NbtCompound,
     names: &L,
 ) -> Result<PlayerInventoryFile, FileError> {
-    let file: PlayerFile = mcrs_minecraft_nbt::from_tag(NbtTag::Compound(file_keys(player)))
+    let file: PlayerFile = mcrs_minecraft_nbt_serde::from_tag(NbtTag::Compound(file_keys(player)))
         .map_err(|_| FileError::BadShape(bad_key(player)))?;
     let mut items = PlayerItems::default();
     for saved in &file.inventory {
@@ -83,7 +83,7 @@ fn bad_key(player: &NbtCompound) -> &'static str {
             };
             let mut alone = NbtCompound::new();
             alone.put(key, tag.clone());
-            mcrs_minecraft_nbt::from_tag::<PlayerFile>(NbtTag::Compound(alone)).is_err()
+            mcrs_minecraft_nbt_serde::from_tag::<PlayerFile>(NbtTag::Compound(alone)).is_err()
         })
         .unwrap_or(INVENTORY_KEY)
 }

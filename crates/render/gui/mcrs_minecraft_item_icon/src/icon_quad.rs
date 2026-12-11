@@ -1,9 +1,9 @@
 use std::f32::consts::PI;
 
 use glam::{EulerRot, Mat3, Mat4, Quat, Vec3};
-use mcrs_minecraft_model::item_model_bake::BakedItemModel;
-use mcrs_minecraft_model::item_quad::ItemQuad;
-use mcrs_minecraft_model::sprite_atlas::SpriteAtlas;
+use mcrs_minecraft_item_model::item_model_bake::BakedItemModel;
+use mcrs_minecraft_item_model::item_quad::ItemQuad;
+use mcrs_minecraft_resource_set::sprite_atlas::SpriteAtlas;
 
 use crate::gui_vertex::GuiVertex;
 use crate::icon_layer::IconLayer;

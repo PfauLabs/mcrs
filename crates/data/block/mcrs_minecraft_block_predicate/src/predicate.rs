@@ -142,7 +142,7 @@ pub use mcrs_minecraft_core::HeightmapName;
 mod tests {
     use super::*;
     use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-    use mcrs_minecraft_nbt::{from_tag, to_nbt_tag};
+    use mcrs_minecraft_nbt_serde::{from_tag, to_nbt_tag};
 
     #[test]
     fn an_offset_is_an_int_array_in_nbt_and_a_list_in_json() {

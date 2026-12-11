@@ -12,7 +12,7 @@ use mcrs_minecraft_protocol::packets::table::{
     game_serverbound, handshake_serverbound, login_clientbound, login_serverbound,
     status_clientbound, status_serverbound,
 };
-use mcrs_minecraft_protocol::{ConnectionState, Packet, PacketSide};
+use mcrs_minecraft_protocol::{ConnectionState, Packet, PacketKind, PacketSide};
 use mcrs_minecraft_text::Text;
 use tracing::trace;
 
@@ -31,36 +31,6 @@ pub struct BridgeTelemetry {
     pub framed_appends_total: u64,
     pub replication_bytes_total: u64,
     pub packets: PacketKinds,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum PacketKind {
-    EntityMove,
-    PlayerInfo,
-    Replication,
-    Chunk,
-    Other,
-}
-
-impl PacketKind {
-    pub const ALL: [Self; 5] = [
-        Self::EntityMove,
-        Self::PlayerInfo,
-        Self::Replication,
-        Self::Chunk,
-        Self::Other,
-    ];
-
-    #[must_use]
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::EntityMove => "move",
-            Self::PlayerInfo => "player info",
-            Self::Replication => "muxer",
-            Self::Chunk => "chunk",
-            Self::Other => "other",
-        }
-    }
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]

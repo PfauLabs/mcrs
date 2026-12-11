@@ -1,17 +1,22 @@
 ---
 paths:
-  - "crates/data/world/mcrs_minecraft_chunk/**"
-  - "crates/data/world/mcrs_minecraft_volume/**"
+  - "crates/data/storage/mcrs_minecraft_chunk/**"
+  - "crates/data/storage/mcrs_minecraft_volume/**"
+  - "crates/data/storage/mcrs_minecraft_volume_paletted/**"
+  - "crates/data/storage/mcrs_minecraft_scheduled_tick/**"
   - "crates/data/block/mcrs_minecraft_block/**"
   - "crates/engine/entity/mcrs_minecraft_engine_entity_motion/**"
+  - "crates/engine/entity/mcrs_minecraft_engine_entity_motion_state/**"
   - "crates/rules/world/mcrs_minecraft_light_engine/**"
-  - "crates/data/world/mcrs_minecraft_heightmap/**"
-  - "crates/data/world/mcrs_minecraft_anvil/**"
+  - "crates/data/storage/mcrs_minecraft_heightmap/**"
+  - "crates/data/storage/mcrs_minecraft_anvil/**"
   - "crates/data/world/mcrs_atomic_file/**"
   - "crates/data/world/mcrs_minecraft_structure_piece/**"
   - "crates/base/vocab/mcrs_voxel/**"
   - "crates/engine/core/mcrs_engine_store/**"
   - "crates/engine/world/mcrs_minecraft_engine_world/**"
+  - "crates/engine/world/mcrs_minecraft_engine_section/**"
+  - "crates/engine/world/mcrs_minecraft_engine_column_lifecycle/**"
 ---
 
 # Memory budget

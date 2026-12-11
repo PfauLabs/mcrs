@@ -11,17 +11,17 @@ mod terrain;
 pub use add_vanilla_worldgen::add_vanilla_worldgen;
 
 use mcrs_minecraft_biome_file::BiomeFile;
-use mcrs_minecraft_environment::AttributeError;
-use mcrs_minecraft_nbt::nbt_compress::to_gzip_bytes_vec;
+use mcrs_minecraft_environment_attribute::AttributeError;
+use mcrs_minecraft_nbt_serde::nbt_compress::to_gzip_bytes_vec;
 use mcrs_minecraft_noise::proto::NoiseParam;
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_resource::{InvalidResourceLocation, ResourceLocationBuf};
+use mcrs_minecraft_worldgen_blueprint::BlueprintError;
 use mcrs_minecraft_worldgen_density_function::DensityFunctionHolder;
 use mcrs_minecraft_worldgen_density_function::Functions;
 use mcrs_minecraft_worldgen_density_function::NoiseGeneratorSettings;
 use mcrs_minecraft_worldgen_feature::pool::TemplatePool;
 use mcrs_minecraft_worldgen_feature::template::Template;
-use mcrs_minecraft_worldgen_structure::blueprint::BlueprintError;
 use std::collections::BTreeMap;
 
 pub fn vanilla_noises() -> BTreeMap<ResourceLocationBuf, NoiseParam> {

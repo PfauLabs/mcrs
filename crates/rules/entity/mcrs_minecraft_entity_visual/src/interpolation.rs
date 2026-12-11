@@ -1,8 +1,8 @@
 use std::collections::VecDeque;
 
 use mcrs_minecraft_numeric as numeric;
+use mcrs_minecraft_trig as trig;
 
-use crate::angle;
 use crate::path::{PacketPath, PathStep};
 use crate::placement::{Placement, Rotation};
 
@@ -122,7 +122,7 @@ impl Interpolation {
                     reached as f32 / total as f32
                 };
                 Rotation {
-                    yaw: angle::alerp(share, from.yaw, rotation.yaw),
+                    yaw: trig::alerp(share, from.yaw, rotation.yaw),
                     pitch: numeric::lerp(share, from.pitch, rotation.pitch),
                 }
             } else {

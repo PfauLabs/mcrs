@@ -23,7 +23,7 @@ mcrs_minecraft_entity_key.workspace = true
 mcrs_minecraft_body_grid.workspace = true
 mcrs_minecraft_entity_tick.workspace = true
 mcrs_minecraft_player_motion_state.workspace = true
-mcrs_minecraft_move_validate.workspace = true
+mcrs_minecraft_move_report.workspace = true
 rustc-hash.workspace = true
 
 [dev-dependencies]

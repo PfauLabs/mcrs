@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_chunk::VoxelId;
+use mcrs_minecraft_core::{Axis, Direction, Mirror, Rotation};
 use mcrs_minecraft_resource_id::Id;
 
 use super::StateMask;
@@ -70,6 +71,14 @@ pub struct BlockLayout {
 }
 
 impl BlockLayout {
+    pub fn value_of(&self, state: VoxelId, name: &str) -> Option<&str> {
+        let property = self.property(name)?;
+        property
+            .values
+            .get(usize::from(self.value_index(state, property)))
+            .map(|value| &**value)
+    }
+
     pub fn property(&self, name: &str) -> Option<&PropertyLayout> {
         self.properties.iter().find(|p| &*p.name == name)
     }
@@ -122,6 +131,114 @@ impl BlockLayout {
 }
 
 impl WorldStates {
+    pub fn rotate_state(&self, state: VoxelId, rotation: Rotation) -> VoxelId {
+        if rotation == Rotation::None || self.unrotated.contains(state.0 as usize) {
+            return state;
+        }
+        let Some(layout) = self.layout_of(state) else {
+            return state;
+        };
+        let quarter_turns = rotation as u16;
+        let mut out = state;
+        for property in &layout.properties {
+            let Some(value) = property
+                .values
+                .get(usize::from(layout.value_index(state, property)))
+                .map(|value| &**value)
+            else {
+                continue;
+            };
+            match &*property.name {
+                "facing" => {
+                    if let Some(d) = direction_named(value) {
+                        out = layout.try_set(out, "facing", rotation.rotate(d).name());
+                    }
+                }
+                "axis"
+                    if matches!(
+                        rotation,
+                        Rotation::Clockwise90 | Rotation::Counterclockwise90
+                    ) =>
+                {
+                    match value {
+                        "x" => out = layout.try_set(out, "axis", "z"),
+                        "z" => out = layout.try_set(out, "axis", "x"),
+                        _ => {}
+                    }
+                }
+                "rotation" => {
+                    let count = property.values.len() as u16;
+                    let index = layout.value_index(state, property);
+                    out = layout.with_index(
+                        out,
+                        property,
+                        (index + count / 4 * quarter_turns) % count,
+                    );
+                }
+                "shape" => {
+                    if let Some(rotated) = rail_shape(value, |d| rotation.rotate(d)) {
+                        out = layout.try_set(out, "shape", &rotated);
+                    }
+                }
+                "orientation" => {
+                    if let Some(rotated) = orientation(value, |d| rotation.rotate(d)) {
+                        out = layout.try_set(out, "orientation", &rotated);
+                    }
+                }
+                _ => {}
+            }
+        }
+        remap_sides(layout, state, out, |d| rotation.rotate(d))
+    }
+
+    pub fn mirror_state(&self, state: VoxelId, mirror: Mirror) -> VoxelId {
+        if mirror == Mirror::None || self.unmirrored.contains(state.0 as usize) {
+            return state;
+        }
+        let Some(layout) = self.layout_of(state) else {
+            return state;
+        };
+        let facing = layout.value_of(state, "facing").and_then(direction_named);
+        let flipped = facing.is_some_and(|d| mirror.rotation(d) == Rotation::Clockwise180);
+        let mut out = if flipped {
+            self.rotate_state(state, Rotation::Clockwise180)
+        } else {
+            state
+        };
+        for property in &layout.properties {
+            let index = layout.value_index(state, property);
+            let count = property.values.len() as u16;
+            let Some(value) = property.values.get(usize::from(index)) else {
+                continue;
+            };
+            match &*property.name {
+                "hinge" => out = layout.with_index(out, property, (index + 1) % count),
+                "rotation" => {
+                    out = layout.with_index(out, property, mirror.mirror_index(index, count));
+                }
+                "shape" => {
+                    let mirrored = match facing {
+                        Some(_) => flipped
+                            .then(|| stair_mirror(value, mirror))
+                            .flatten()
+                            .map(str::to_owned),
+                        None => rail_shape(value, |d| mirror.mirror(d)),
+                    };
+                    if let Some(mirrored) = mirrored {
+                        out = layout.try_set(out, "shape", &mirrored);
+                    }
+                }
+                "orientation" => {
+                    if let Some(mirrored) = orientation(value, |d| mirror.mirror(d)) {
+                        out = layout.try_set(out, "orientation", &mirrored);
+                    }
+                }
+                _ => {}
+            }
+        }
+        remap_sides(layout, state, out, |d| mirror.mirror(d))
+    }
+
     pub fn fluid_state_of(&self, state: VoxelId) -> u16 {
         self.fluid_states
             .get(usize::from(state.0))
@@ -150,5 +267,77 @@ impl WorldStates {
 
     pub fn block_of(&self, state: VoxelId) -> Option<Id<Block>> {
         self.block_of_state.get(usize::from(state.0)).copied()
+    }
+}
+
+fn direction_named(name: &str) -> Option<Direction> {
+    Direction::ALL.into_iter().find(|d| d.name() == name)
+}
+
+fn rail_shape(shape: &str, f: impl Fn(Direction) -> Direction) -> Option<String> {
+    if let Some(slope) = shape.strip_prefix("ascending_") {
+        return Some(format!("ascending_{}", f(direction_named(slope)?).name()));
+    }
+    let (a, b) = shape.split_once('_')?;
+    let (a, b) = (f(direction_named(a)?), f(direction_named(b)?));
+    Some(match (a.axis(), b.axis()) {
+        (Axis::Z, Axis::Z) => "north_south".to_owned(),
+        (Axis::X, Axis::X) => "east_west".to_owned(),
+        (Axis::Z, _) => format!("{}_{}", a.name(), b.name()),
+        _ => format!("{}_{}", b.name(), a.name()),
+    })
+}
+
+fn orientation(value: &str, f: impl Fn(Direction) -> Direction) -> Option<String> {
+    let (front, top) = value.split_once('_')?;
+    Some(format!(
+        "{}_{}",
+        f(direction_named(front)?).name(),
+        f(direction_named(top)?).name()
+    ))
+}
+
+fn remap_sides(
+    layout: &BlockLayout,
+    state: VoxelId,
+    mut out: VoxelId,
+    f: impl Fn(Direction) -> Direction,
+) -> VoxelId {
+    if let [Some(north), Some(east), Some(south), Some(west)] =
+        Direction::HORIZONTAL.map(|side| layout.value_of(state, side.name()))
+    {
+        for (side, value) in Direction::HORIZONTAL
+            .into_iter()
+            .zip([north, east, south, west])
+        {
+            out = layout.try_set(out, f(side).name(), value);
+        }
+    }
+    out
+}
+
+fn stair_mirror(shape: &str, mirror: Mirror) -> Option<&'static str> {
+    Some(match (mirror, shape) {
+        (Mirror::LeftRight, "inner_left") => "inner_right",
+        (Mirror::LeftRight, "inner_right") => "inner_left",
+        (_, "outer_left") => "outer_right",
+        (_, "outer_right") => "outer_left",
+        _ => return None,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rail_shapes_turn_with_their_directions() {
+        let turn = |shape| rail_shape(shape, |d| Rotation::Clockwise90.rotate(d));
+        let flip = |shape| rail_shape(shape, |d| Mirror::LeftRight.mirror(d));
+        assert_eq!(turn("north_south").as_deref(), Some("east_west"));
+        assert_eq!(turn("south_east").as_deref(), Some("south_west"));
+        assert_eq!(turn("ascending_north").as_deref(), Some("ascending_east"));
+        assert_eq!(flip("north_west").as_deref(), Some("south_west"));
+        assert_eq!(turn("inner_left"), None);
     }
 }

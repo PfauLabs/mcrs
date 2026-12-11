@@ -1,26 +1,29 @@
 use bevy::prelude::*;
-use mcrs_minecraft_engine_item::Selected;
-use mcrs_minecraft_inventory_client::InventoryClientSet;
+use mcrs_minecraft_engine_slots::Selected;
+use mcrs_minecraft_inventory_input::InventoryClientSet;
 use mcrs_minecraft_item::LAST_HOTBAR_SLOT;
 use mcrs_minecraft_network::ConnectionState;
 use mcrs_minecraft_network::client::ClientConnection;
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_protocol::WritePacket;
-use mcrs_minecraft_protocol_game::clientbound::{ClientboundLogin, ClientboundSetHeldSlot};
-use mcrs_minecraft_protocol_game::serverbound::ServerboundSetCarriedItem;
+use mcrs_minecraft_protocol_clientbound::clientbound::{ClientboundLogin, ClientboundSetHeldSlot};
+use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundSetCarriedItem;
 
-use crate::last_sent_hotbar_slot::LastSentHotbarSlot;
-use crate::local_player::LocalPlayerTick;
-use crate::player::Player;
+use mcrs_minecraft_client_player::LocalPlayerTick;
+use mcrs_minecraft_client_session::Player;
 
 #[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
 pub struct SendSelectedSlot;
+
+#[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct LastSentHotbarSlot(pub(crate) u8);
 
 pub struct HotbarSyncPlugin;
 
 impl Plugin for HotbarSyncPlugin {
     fn build(&self, app: &mut App) {
-        app.add_observer(on_login)
+        app.register_required_components::<Player, LastSentHotbarSlot>()
+            .add_observer(on_login)
             .add_observer(on_set_held_slot)
             .add_systems(
                 FixedUpdate,
@@ -85,8 +88,9 @@ fn send_selected_slot(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_session::{TestSession, login};
     use bevy::math::DVec3;
+    use mcrs_minecraft_client_player::{ClientPlayerPlugin, GameModePlugin, player_at};
+    use mcrs_minecraft_client_session_fixtures::{TestSession, login};
     use mcrs_minecraft_game_mode::GameMode;
     use mcrs_minecraft_protocol::VarInt;
 
@@ -100,13 +104,17 @@ mod tests {
 
     #[test]
     fn set_held_slot_selects_a_hotbar_slot_and_a_login_resets_both_slots() {
-        let mut session = TestSession::new(DVec3::ZERO);
-        session.app.add_plugins(HotbarSyncPlugin);
-        session.receive(login(GameMode::Survival));
+        let mut session = TestSession::new(
+            (GameModePlugin, ClientPlayerPlugin, HotbarSyncPlugin),
+            player_at(DVec3::ZERO, 0.0, 0.0),
+        );
+        session.receive(login(GameMode::Survival).unwrap()).unwrap();
         for (value, selected) in [(4, 4), (9, 4), (-1, 4), (100, 4), (8, 8), (0, 0), (6, 6)] {
-            session.receive(ClientboundSetHeldSlot {
-                slot: VarInt(value),
-            });
+            session
+                .receive(ClientboundSetHeldSlot {
+                    slot: VarInt(value),
+                })
+                .unwrap();
             assert_eq!(slots(&session), (selected, 0), "set_held_slot {value}");
         }
         session
@@ -114,52 +122,7 @@ mod tests {
             .world_mut()
             .entity_mut(session.player)
             .insert(LastSentHotbarSlot(6));
-        session.receive(login(GameMode::Survival));
+        session.receive(login(GameMode::Survival).unwrap()).unwrap();
         assert_eq!(slots(&session), (0, 0), "after a login");
-    }
-
-    #[cfg(not(target_family = "wasm"))]
-    mod wire {
-        use super::*;
-        use crate::test_session::{Joined, Server, joined, receive};
-        use mcrs_minecraft_protocol::{Decode, Packet};
-        use mcrs_minecraft_protocol_game::serverbound::ServerboundClientTickEnd;
-
-        fn carried_items(server: &mut Server, ticks: usize) -> Vec<Vec<u16>> {
-            let mut sent = vec![Vec::new()];
-            while sent.len() <= ticks {
-                let frame = server.next_frame();
-                if frame.id == ServerboundSetCarriedItem::ID {
-                    let packet = ServerboundSetCarriedItem::decode(&mut &frame.body[..]).unwrap();
-                    sent.last_mut().unwrap().push(packet.slot);
-                } else if frame.id == ServerboundClientTickEnd::ID {
-                    sent.push(Vec::new());
-                }
-            }
-            sent.pop();
-            sent
-        }
-
-        #[test]
-        fn a_slot_from_the_server_goes_back_once() {
-            let mut app = TestSession::new(DVec3::ZERO).app;
-            app.add_plugins(HotbarSyncPlugin);
-            let Joined {
-                mut app,
-                mut server,
-                connection,
-            } = joined(app);
-            receive(&mut app, connection, login(GameMode::Survival));
-            receive(
-                &mut app,
-                connection,
-                ClientboundSetHeldSlot { slot: VarInt(4) },
-            );
-            for _ in 0..2 {
-                app.world_mut().run_schedule(FixedUpdate);
-            }
-            app.update();
-            assert_eq!(carried_items(&mut server, 2), [vec![4], vec![]]);
-        }
     }
 }

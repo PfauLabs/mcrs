@@ -5,23 +5,21 @@ use bevy_ecs::prelude::{
 };
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_math::DVec3;
-use mcrs_minecraft_engine_shared::{GameTime, OutboundPlayerPacket, PacketPayload, to};
-use mcrs_minecraft_engine_world::entity::physics::{Rotation, Transform};
-use mcrs_minecraft_engine_world::entity::player::Player;
-use mcrs_minecraft_engine_world::tick::TickSet;
-use mcrs_minecraft_engine_world::voxel_update::VoxelUpdateSet;
+use mcrs_minecraft_engine_block_update::VoxelUpdateSet;
+use mcrs_minecraft_engine_bus::{GameTime, OutboundPlayerPacket, PacketPayload, to};
+use mcrs_minecraft_engine_entity::{Player, Rotation, Transform};
+use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_network::event::Received;
-use mcrs_minecraft_protocol_game::serverbound::{
+use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundAcceptTeleportation, ServerboundMovePlayerPos, ServerboundMovePlayerPosRot,
     ServerboundMovePlayerRot, ServerboundMovePlayerStatusOnly, ServerboundMoveVehicle,
 };
 
-use crate::client_on_ground::ClientOnGround;
-use crate::loaded_client::{LoadedClientTickSet, UnloadedClient};
-use crate::teleport::{
-    AcceptOutcome, MAX_XZ, MAX_Y, TeleportState, landing, position_packet, teleport_to,
+use mcrs_minecraft_engine_player_state::{
+    AcceptOutcome, ClientOnGround, LoadedClientTickSet, MAX_XZ, MAX_Y, TeleportState,
+    UnloadedClient, landing, position_packet, teleport_to,
 };
-use mcrs_minecraft_engine_world::session::Owner;
+use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_player_motion_state::{Relative, Teleport};
 use mcrs_minecraft_text::Text;
 
@@ -263,9 +261,9 @@ mod tests {
     use bevy_ecs::system::RunSystemOnce;
     use bevy_ecs::world::World;
     use mcrs_minecraft_core::Look;
-    use mcrs_minecraft_engine_shared::PacketTarget;
-    use mcrs_minecraft_engine_world::session::PlayerSession;
-    use mcrs_minecraft_protocol_game::Position;
+    use mcrs_minecraft_engine_bus::PacketTarget;
+    use mcrs_minecraft_engine_session::PlayerSession;
+    use mcrs_minecraft_protocol_serverbound::Position;
 
     #[test]
     fn server_move_sends_one_position_with_the_next_teleport_id() {
@@ -477,7 +475,7 @@ mod tests {
     fn the_on_ground_flag_follows_each_move_packet_of_the_player_and_no_vehicle_move() {
         use mcrs_minecraft_protocol::Encode;
         use mcrs_minecraft_protocol::packets::table::Row;
-        use mcrs_minecraft_protocol_game::MoveFlags;
+        use mcrs_minecraft_protocol_serverbound::MoveFlags;
 
         fn flag_after<P: Row + Encode>(world: &mut World, player: Entity, packet: &P) -> bool {
             let mut body = Vec::new();

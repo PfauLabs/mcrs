@@ -1,0 +1,50 @@
+# Experiment FLAT-E8 of docs/spec/flat-generator.md, section "Experiments".
+# Run H: a new world with the seed 42, level-type minecraft:normal, and the pack extra/ enabled.
+# The biome fgen:markers is minecraft:plains with these changes of its decoration steps:
+#   lakes and local_modifications: no feature;
+#   underground_structures: only fgen:diamond_marker (4 diamond blocks per chunk at the surface);
+#   surface_structures: only fgen:emerald_marker (4 emerald blocks per chunk at the surface);
+#   vegetal_decoration: the features of plains, then fgen:gold_marker (4 gold blocks per chunk);
+#   top_layer_modification: minecraft:freeze_top_layer, then fgen:lapis_marker (16 tries per chunk
+#   at the height -59, each only into minecraft:air).
+# The dimension fgen:markers has the layers bedrock 1, stone 3, grass_block 1 and torch 1, so the
+# torch layer is at the height -59.
+# Lines that start with "# " are notes. A line that starts with "> " is a console command,
+# and the indented lines after it are its feedback. Each fill with replace changes the counted
+# blocks to air; the counts of later commands do not include them.
+#
+> execute in fgen:markers run forceload add -32 -32 47 47
+  Marked 25 chunks in fgen:markers from [-2, -2] to [2, 2] to be force loaded
+> execute in fgen:nocarve run forceload add -96 -96 95 95
+  Marked 144 chunks in fgen:nocarve from [-6, -6] to [5, 5] to be force loaded
+> execute in fgen:markers run forceload add 1968 1968 2047 2047
+  Marked 25 chunks in fgen:markers from [123, 123] to [127, 127] to be force loaded
+> execute in fgen:markers run fill 1984 -59 1984 2031 -59 2031 minecraft:air replace minecraft:lapis_block
+  Successfully filled 99 block(s)
+> execute in fgen:markers run fill 1984 -59 1984 2031 -59 2031 minecraft:air replace minecraft:torch
+  Successfully filled 1620 block(s)
+> execute in fgen:markers run fill 1984 -60 1984 2031 -56 2031 minecraft:air replace minecraft:gold_block
+  Successfully filled 36 block(s)
+> execute in fgen:markers run fill 1984 -60 1984 2031 -56 2031 minecraft:air replace minecraft:diamond_block
+  No blocks were filled
+> execute in fgen:markers run fill 1984 -60 1984 2031 -56 2031 minecraft:air replace minecraft:emerald_block
+  No blocks were filled
+> execute in fgen:markers run fill -16 -59 -16 31 -59 31 minecraft:air replace minecraft:lapis_block
+  Successfully filled 68 block(s)
+> execute in fgen:markers run fill -16 -59 -16 31 -59 31 minecraft:air replace minecraft:torch
+  Successfully filled 1910 block(s)
+> execute in fgen:markers run fill -16 -60 -16 31 -56 31 minecraft:air replace minecraft:gold_block
+  Successfully filled 36 block(s)
+> execute in fgen:markers run fill -16 -60 -16 31 -56 31 minecraft:air replace minecraft:diamond_block
+  No blocks were filled
+> execute in fgen:markers run fill -16 -60 -16 31 -56 31 minecraft:air replace minecraft:emerald_block
+  No blocks were filled
+> save-all flush
+> stop
+# Counts of a script that read the region files after the stop. It counts the blocks of each chunk
+# at the status minecraft:full. Columns: dimension, full chunks, block counts. The script counted
+# minecraft:cave_air, minecraft:air, minecraft:lava, minecraft:water and minecraft:stone.
+# The dimension fgen:nocarve has the layers bedrock 1, stone 250 and grass_block 1, the biome
+# minecraft:plains with its carvers, and no structure set. The air count is 132 layers of 256
+# chunks: the cells above the grass layer at the height 187. The stone count is 250 layers.
+nocarve 256 {'minecraft:stone': 16384000, 'minecraft:air': 8650752}

@@ -14,9 +14,11 @@ use bevy_ecs::schedule::{IntoScheduleConfigs, SystemCondition};
 use bevy_ecs::system::{Commands, Query};
 use mcrs_minecraft_damage::{Defence, HitRecord, Vitals};
 use mcrs_minecraft_engine_damage::{DamagePlugin, DamageSet, Damaged, Died, RespawnRequest};
-use mcrs_minecraft_engine_player::{OwnAttributesSet, PoseSystems, max_health};
-use mcrs_minecraft_engine_world::entity::player::{ChangeDimensionRequest, Player};
-use mcrs_minecraft_engine_world::tick::TickSet;
+use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, Player};
+use mcrs_minecraft_engine_player::PoseSystems;
+use mcrs_minecraft_engine_player_flow::max_health;
+use mcrs_minecraft_engine_player_state::OwnAttributesSet;
+use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_game_mode::PlayerGameMode;
 

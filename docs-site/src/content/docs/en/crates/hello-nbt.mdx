@@ -13,7 +13,7 @@ sources:
   - crates/wire/mcrs_minecraft_snbt/src/tests.rs
   - crates/wire/mcrs_minecraft_nbt/src/nbt_tag.rs
   - crates/wire/mcrs_minecraft_nbt/src/encoding.rs
-  - crates/wire/mcrs_minecraft_nbt/tests/it/encodings.rs
+  - crates/wire/mcrs_minecraft_nbt_serde/tests/it/encodings.rs
   - issue:661
   - rust-toolchain.toml
   - issue:321
@@ -87,9 +87,9 @@ The crate follows the rules of the game for numbers and strings. That covers typ
 
 ## The binary format is in mcrs_minecraft_nbt
 
-SNBT is only the text side. Binary read and write, compression and serde support are in [`mcrs_minecraft_nbt`](https://github.com/PfauLabs/mcrs/tree/main/crates/wire/mcrs_minecraft_nbt), the crate you already depend on for the tag types.
+SNBT is only the text side. The binary read and write of the tag types is in [`mcrs_minecraft_nbt`](https://github.com/PfauLabs/mcrs/tree/main/crates/wire/mcrs_minecraft_nbt), the crate you already depend on for the tag types. Serde support and compression are in [`mcrs_minecraft_nbt_serde`](https://github.com/PfauLabs/mcrs/tree/main/crates/wire/mcrs_minecraft_nbt_serde).
 
-The binary codec has three encodings.[^661] `BigEndian` is for Java Edition, `LittleEndian` is for Bedrock world storage and `NetworkLittleEndian` is for Bedrock packets. Each entry point such as `from_bytes` has a `_with::<E>` form that takes the encoding, and the functions without that suffix use `BigEndian`.
+The binary codec has three encodings.[^661] `BigEndian` is for Java Edition, `LittleEndian` is for Bedrock world storage and `NetworkLittleEndian` is for Bedrock packets. Each serde entry point such as `from_bytes` of `mcrs_minecraft_nbt_serde` has a `_with::<E>` form that takes the encoding, and the functions without that suffix use `BigEndian`.
 
 Next: [Use the crates in your project](/docs/en/crates/use-as-library/), which covers the limits of the git route. To find another crate, look in the [crate map](/docs/en/crates/overview/).
 

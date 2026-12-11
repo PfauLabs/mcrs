@@ -3,15 +3,13 @@ use bevy_ecs::prelude::*;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_chunk::{ColumnHeights, VoxelId};
-use mcrs_minecraft_engine_world::block_update::BlockPlaced;
-use mcrs_minecraft_engine_world::world::dimension::{DimensionTypeConfig, InDimension};
-use mcrs_minecraft_engine_world::world::storage::column::ColumnIndex;
-use mcrs_minecraft_engine_world::world::storage::section::SectionIndex;
+use mcrs_minecraft_engine_block_update::BlockPlaced;
+use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, InDimension};
+use mcrs_minecraft_engine_section::{ColumnIndex, SectionIndex};
 use mcrs_minecraft_heightmap::{
     ColumnHeightmapSet, HeightmapPredicates, MotionHeightmap, NoLeavesHeightmap, SolidHeightmap,
     SurfaceHeightmap, apply_write, heightmap_predicates,
 };
-use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_voxel::{ColumnPos, SectionPos};
 use rustc_hash::FxHashMap;
@@ -44,27 +42,6 @@ fn rebuild_heightmap_predicates(
     commands.insert_resource(BlockHeightmapPredicates(heightmap_predicates(
         &blocks, &tags,
     )));
-}
-
-const WORLD_SURFACE: i32 = 1;
-
-const MOTION_BLOCKING: i32 = 4;
-
-const MOTION_BLOCKING_NO_LEAVES: i32 = 5;
-
-pub fn client_heightmaps(
-    surface: &SurfaceHeightmap,
-    motion: &MotionHeightmap,
-    no_leaves: &NoLeavesHeightmap,
-) -> Vec<(VarInt, Vec<u64>)> {
-    vec![
-        (VarInt(WORLD_SURFACE), surface.0.raw_longs().to_vec()),
-        (VarInt(MOTION_BLOCKING), motion.0.raw_longs().to_vec()),
-        (
-            VarInt(MOTION_BLOCKING_NO_LEAVES),
-            no_leaves.0.raw_longs().to_vec(),
-        ),
-    ]
 }
 
 #[derive(Resource, Default, Debug)]
@@ -200,7 +177,3 @@ fn block_at(index: &SectionIndex, col: ColumnPos, x: usize, y: i32, z: usize) ->
         .and_then(|blocks| blocks.get_cell(x, y.rem_euclid(SectionPos::SIZE as i32) as usize, z))
         .map_or_else(VoxelId::default, Into::into)
 }
-
-#[cfg(test)]
-#[path = "heightmap_tests.rs"]
-mod tests;

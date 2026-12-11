@@ -1,0 +1,22 @@
+[package]
+name = "mcrs_minecraft_simulation_queue"
+description = "Queues of the block simulation: scheduled ticks, block events and their ordering policies"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mcrs_voxel.workspace = true
+mcrs_minecraft_core.workspace = true
+mcrs_minecraft_random_tick.workspace = true
+mcrs_minecraft_scheduled_tick.workspace = true
+rustc-hash.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+mcrs_minecraft_random.workspace = true

@@ -9,9 +9,9 @@ use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
 use bevy_ecs::world::FromWorld;
 use bevy_ecs::world::World;
+use mcrs_minecraft_enchantment::Enchantments;
 use mcrs_minecraft_enchantment::file::EnchantmentFile;
 use mcrs_minecraft_enchantment_key::enchantment_effect_component_type_keys::EnchantmentEffectComponentType;
-use mcrs_minecraft_item_component::Enchantments;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registries::Registries;
@@ -39,12 +39,12 @@ impl EnchantmentEffects {
     #[must_use]
     pub fn any_has(
         &self,
-        enchantments: &Enchantments,
+        enchantments: &Enchantments<'_>,
         effect: EnchantmentEffectComponentType,
     ) -> bool {
-        enchantments.entries().iter().any(|entry| {
+        enchantments.iter().any(|entry| {
             self.by_enchantment
-                .get(usize::from(entry.enchantment.0))
+                .get(entry.enchantment.index())
                 .is_some_and(|effects| effects.contains(&effect))
         })
     }

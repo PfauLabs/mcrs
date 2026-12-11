@@ -383,6 +383,9 @@ crate group.
   the GUI rewrite. The order of the three crates is not checked. `world/lifecycle` reads
   `Player` and `Transform` of the session part, and the session part reads `InDimension`.
 
+  2026-12-09: RFD 37 replaces this three-part cut. `mcrs_minecraft_engine_world` is now seven
+  crates and a remainder of seven entries.
+
 ## Options
 
 - **Keep one crate and flatten it.** It removes the folders, but `src/` keeps more than 130

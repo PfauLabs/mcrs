@@ -7,26 +7,18 @@ use bevy_ecs::world::World;
 use mcrs_minecraft_anvil::{PaletteLookup, Properties, parse_chunk};
 use mcrs_minecraft_block_entity::{BeeOccupant, EndGatewayData, GeneratedBlockEntity};
 use mcrs_minecraft_core::VERSION;
-use mcrs_minecraft_engine_columns::packet_entry;
-use mcrs_minecraft_engine_world::world::dimension::InDimension;
-use mcrs_minecraft_engine_world::world::lifecycle::column_loading::ColumnLoading;
-use mcrs_minecraft_engine_world::world::lifecycle::simulation::SectionSimulation;
-use mcrs_minecraft_engine_world::world::lifecycle::ticket::TicketPlugin;
-use mcrs_minecraft_engine_world::world::storage::block_entity::{
-    BlockEntity, spawn_block_entities,
-};
-use mcrs_minecraft_engine_world::world::storage::block_entity::{
-    InSection, SectionBlockEntities, reconcile_block_entities,
-};
-use mcrs_minecraft_engine_world::world::storage::section::SectionIndex;
-use mcrs_minecraft_engine_world::world::storage::section_stage::{
-    SectionStage, SectionStageChanged,
+use mcrs_minecraft_engine_column_lifecycle::{ColumnLoading, SectionSimulation, TicketPlugin};
+use mcrs_minecraft_engine_column_streams::packet_entry;
+use mcrs_minecraft_engine_dimension::InDimension;
+use mcrs_minecraft_engine_section::{
+    BlockEntity, InSection, SectionBlockEntities, SectionIndex, SectionStage, SectionStageChanged,
+    reconcile_block_entities, spawn_block_entities,
 };
 use mcrs_minecraft_nbt::Nbt;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::{Decode, Encode};
-use mcrs_minecraft_protocol_game::chunk::{ChunkData, ChunkDataBlockEntity};
+use mcrs_minecraft_protocol_clientbound::chunk::{ChunkData, ChunkDataBlockEntity};
 use mcrs_voxel::SectionPos;
 
 fn section_pos() -> SectionPos {
@@ -84,7 +76,7 @@ impl<V> PaletteLookup<V> for NoPalette {
 
 fn try_saved_column(
     block_entities: Vec<NbtCompound>,
-) -> Result<mcrs_minecraft_anvil::Chunk, mcrs_minecraft_anvil::ErrorKind> {
+) -> Result<mcrs_minecraft_anvil::Chunk, mcrs_minecraft_anvil::ChunkError> {
     let mut root = NbtCompound::new();
     root.put_int("DataVersion", VERSION.world_version);
     root.put_int("xPos", 2);
@@ -118,7 +110,9 @@ fn positioned(id: &str) -> NbtCompound {
 fn read_back_through_anvil(entries: &[GeneratedBlockEntity]) -> Vec<GeneratedBlockEntity> {
     let compounds = entries
         .iter()
-        .map(|entry| mcrs_minecraft_nbt::to_nbt_compound(entry).expect("the entry serialises"))
+        .map(|entry| {
+            mcrs_minecraft_nbt_serde::to_nbt_compound(entry).expect("the entry serialises")
+        })
         .collect();
     saved_block_entities(&saved_column(compounds))
         .expect("every entry names a kind this build reads")
@@ -139,7 +133,7 @@ fn an_unknown_kind_is_dropped_and_a_broken_known_kind_is_an_error() {
     assert!(try_saved_column(vec![no_coordinates]).is_err());
 
     for entry in every_kind().iter().map(|(entry, _)| entry) {
-        let compound = mcrs_minecraft_nbt::to_nbt_compound(entry).expect("serialises");
+        let compound = mcrs_minecraft_nbt_serde::to_nbt_compound(entry).expect("serialises");
         let id = compound.get_string("id").expect("tagged by its id");
         assert!(
             GeneratedBlockEntity::kind_of(id).is_some(),
@@ -299,7 +293,8 @@ fn despawning_a_section_leaves_no_orphan_block_entity() {
 
 #[test]
 fn a_saved_occupant_names_the_entity_it_holds() {
-    let compound = mcrs_minecraft_nbt::to_nbt_compound(&generated_nest()).expect("the hive writes");
+    let compound =
+        mcrs_minecraft_nbt_serde::to_nbt_compound(&generated_nest()).expect("the hive writes");
     let NbtTag::List(bees) = compound.get("bees").expect("the hive carries its bees") else {
         panic!("bees is a list");
     };

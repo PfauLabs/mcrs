@@ -10,8 +10,7 @@ use mcrs_minecraft_chunk::{BlockLight, SkyLight};
 use mcrs_minecraft_engine_columns::{
     ColdLightEdit, ColdStageLandSet, ColumnLight, ColumnProduction, LitSection,
 };
-use mcrs_minecraft_engine_world::entity::physics::Transform;
-use mcrs_minecraft_engine_world::entity::player::Player;
+use mcrs_minecraft_engine_entity::{Player, Transform};
 use mcrs_minecraft_light_engine::block::LightRegistry;
 use mcrs_minecraft_light_engine::level::LightBounds;
 use mcrs_minecraft_light_engine::world::{Edit, LightWorld};

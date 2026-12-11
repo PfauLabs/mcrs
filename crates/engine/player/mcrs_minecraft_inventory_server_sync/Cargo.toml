@@ -1,0 +1,37 @@
+[package]
+name = "mcrs_minecraft_inventory_server_sync"
+description = "The sync of the open menus of a player into the inventory packets of the server"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+test = false
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+bevy_app.workspace = true
+bevy_ecs.workspace = true
+mcrs_minecraft_engine_bus.workspace = true
+mcrs_minecraft_engine_inventory_menu.workspace = true
+mcrs_minecraft_engine_item.workspace = true
+mcrs_minecraft_engine_slots.workspace = true
+mcrs_minecraft_engine_item_commit.workspace = true
+mcrs_minecraft_engine_session.workspace = true
+mcrs_minecraft_engine_tick.workspace = true
+mcrs_minecraft_item_registries.workspace = true
+mcrs_minecraft_inventory_client_view.workspace = true
+mcrs_minecraft_inventory_menu = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_inventory_server.workspace = true
+mcrs_minecraft_item_stack.workspace = true
+mcrs_minecraft_item_stack_hash.workspace = true
+mcrs_minecraft_item_stack_wire.workspace = true
+mcrs_minecraft_item_table = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_player_holders.workspace = true
+mcrs_minecraft_protocol_clientbound.workspace = true
+mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_wire.workspace = true
+tracing.workspace = true
+mcrs_minecraft_text.workspace = true

@@ -1,20 +1,20 @@
 use bevy::prelude::*;
-use mcrs_minecraft_client::test_support::ServerAnswers;
-use mcrs_minecraft_client::test_support::player_slot;
-use mcrs_minecraft_client::test_support::received_creative_slots;
-use mcrs_minecraft_client::test_support::record_creative_slots;
-use mcrs_minecraft_client::test_support::round_trip;
+use mcrs_minecraft_client_local_server::test_support::ServerAnswers;
+use mcrs_minecraft_client_local_server::test_support::player_slot;
+use mcrs_minecraft_client_local_server::test_support::received_creative_slots;
+use mcrs_minecraft_client_local_server::test_support::record_creative_slots;
+use mcrs_minecraft_client_local_server::test_support::round_trip;
 use mcrs_minecraft_container_click::Click;
 use mcrs_minecraft_container_click::ClickKind;
 use mcrs_minecraft_container_click::Clicked;
 use mcrs_minecraft_game_mode::GameMode;
-use mcrs_minecraft_inventory_client::CreativeArea;
-use mcrs_minecraft_inventory_client::CreativeClick;
-use mcrs_minecraft_inventory_client::MenuAction;
-use mcrs_minecraft_inventory_client::MenuInput;
-use mcrs_minecraft_item_component::PatchEntry;
-use mcrs_minecraft_item_component::UndecodedValue;
+use mcrs_minecraft_inventory_input::CreativeArea;
+use mcrs_minecraft_inventory_input::CreativeClick;
+use mcrs_minecraft_inventory_input::MenuAction;
+use mcrs_minecraft_inventory_input::MenuInput;
 use mcrs_minecraft_item_stack::ItemStack;
+use mcrs_minecraft_item_stack::PatchEntry;
+use mcrs_minecraft_item_stack::UndecodedValue;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 
@@ -339,7 +339,7 @@ fn each_creative_action_leaves_the_client_and_the_server_with_the_same_stacks() 
     for row in ROWS {
         world.switch_game_mode(row.game_mode);
         *world.app.world_mut().resource_mut::<ServerAnswers>() = ServerAnswers::default();
-        received_creative_slots(world.app.world_mut());
+        received_creative_slots(world.app.world_mut()).unwrap();
         for action in row.actions {
             let input = MenuInput {
                 viewer,
@@ -348,7 +348,7 @@ fn each_creative_action_leaves_the_client_and_the_server_with_the_same_stacks() 
             world.app.world_mut().write_message(input);
         }
         world.app.update();
-        round_trip(&mut world.app);
+        round_trip(&mut world.app).unwrap();
 
         assert_eq!(
             *world.app.world().resource::<ServerAnswers>(),
@@ -357,6 +357,7 @@ fn each_creative_action_leaves_the_client_and_the_server_with_the_same_stacks() 
             row.name
         );
         let received: Vec<Sent> = received_creative_slots(world.app.world_mut())
+            .unwrap()
             .into_iter()
             .map(|received| Sent {
                 slot: received.slot,
@@ -372,7 +373,7 @@ fn each_creative_action_leaves_the_client_and_the_server_with_the_same_stacks() 
             expected[usize::from(entry.entry - ENTRIES.start())] = entry.stack;
         }
         let entries: Vec<Option<Stack>> = ENTRIES
-            .map(|entry| stack_at(world.app.world(), viewer, player_slot(entry)))
+            .map(|entry| stack_at(world.app.world(), viewer, player_slot(entry).unwrap()))
             .collect();
         assert_eq!(entries, expected, "{}: the entries 9 to 45", row.name);
         assert_eq!(
@@ -407,7 +408,7 @@ fn assert_server_holds(world: &mut LocalWorld, row: &Row) {
         }
     }
     world.app.update();
-    round_trip(&mut world.app);
+    round_trip(&mut world.app).unwrap();
     assert_eq!(
         *world.app.world().resource::<ServerAnswers>(),
         AGREED,
@@ -446,17 +447,14 @@ fn stack_of(world: &World, stack: Option<&ItemStack>) -> Option<Stack> {
         item: item_of(world, stack.kind()),
         count: stack.count().get(),
     };
-    assert!(
-        value(world, Some(read)).is_some_and(|value| value.exact(stack)),
-        "{read:?}"
-    );
+    assert_eq!(value(world, Some(read)).as_ref(), Some(stack), "{read:?}");
     Some(read)
 }
 
 fn saved_value_only(world: &World, stack: ItemStack) -> ItemStack {
     let template = stack
         .into_template()
-        .with_entry(PatchEntry::Undecoded(UndecodedValue {
+        .with_entry(PatchEntry::Unknown(UndecodedValue {
             name: ResourceLocationBuf::minecraft("writable_book_content").unwrap(),
             bytes: Box::new([]),
         }));
@@ -466,7 +464,7 @@ fn saved_value_only(world: &World, stack: ItemStack) -> ItemStack {
 fn slot_locked(world: &World, stack: ItemStack) -> ItemStack {
     let template = stack
         .into_template()
-        .with_entry(PatchEntry::Undecoded(UndecodedValue {
+        .with_entry(PatchEntry::Unknown(UndecodedValue {
             name: ResourceLocationBuf::minecraft("creative_slot_lock").unwrap(),
             bytes: Box::new([]),
         }));

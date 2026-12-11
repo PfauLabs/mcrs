@@ -2,25 +2,24 @@ use std::fs;
 use std::path::PathBuf;
 
 use bevy::prelude::*;
-use mcrs_minecraft_client::local_server::LocalServerPlugin;
-use mcrs_minecraft_client::test_support::{self, ServerAnswers};
+use mcrs_minecraft_client_chat::ClientChatPlugin;
+use mcrs_minecraft_client_column_cache::ColumnCachePlugin;
 use mcrs_minecraft_client_entity::ClientEntityPlugin;
-use mcrs_minecraft_client_gui::container_screen::ContainerScreen;
-use mcrs_minecraft_client_gui::menu_screen_kind::MenuScreenKind;
+use mcrs_minecraft_client_local_server::LocalServerPlugin;
+use mcrs_minecraft_client_local_server::test_support::{self, ServerAnswers};
+use mcrs_minecraft_client_player::{ClientPlayerPlugin, GameModePlugin};
+use mcrs_minecraft_client_session::{GAME_CLIENTBOUND, RequestedViewDistance};
 use mcrs_minecraft_client_world::GuiTickPlugin;
-use mcrs_minecraft_client_world::client_chat_plugin::ClientChatPlugin;
-use mcrs_minecraft_client_world::column_cache_plugin::ColumnCachePlugin;
-use mcrs_minecraft_client_world::game_mode::GameModePlugin;
-use mcrs_minecraft_client_world::game_packets::GAME_CLIENTBOUND;
-use mcrs_minecraft_client_world::player_view::RequestedViewDistance;
 use mcrs_minecraft_engine_inventory_menu::Menus;
-use mcrs_minecraft_engine_world::world::dimension_builders::{DimensionBuild, DimensionBuilders};
+use mcrs_minecraft_engine_world::{DimensionBuild, DimensionBuilders};
 use mcrs_minecraft_game_mode::{Abilities, GameMode, PlayerGameMode};
+use mcrs_minecraft_gui_container::menu_screen_kind::ContainerScreen;
+use mcrs_minecraft_gui_container::menu_screen_kind::MenuScreenKind;
 use mcrs_minecraft_inventory_client::CreativeScreen;
 use mcrs_minecraft_item_entity::ItemEntity;
 use mcrs_minecraft_network::client::ClientNetworkPlugin;
 use mcrs_minecraft_protocol::{Bounded, WritePacket};
-use mcrs_minecraft_protocol_game::serverbound::ServerboundChatCommand;
+use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
 use mcrs_minecraft_save::SaveLock;
 use mcrs_minecraft_server_settings::ServerSettings;
 
@@ -39,6 +38,7 @@ fn local_client(extend_server: fn(&mut App), extra: impl FnOnce(&mut App)) -> Ap
                 play: Some(GAME_CLIENTBOUND),
             },
             ColumnCachePlugin::default(),
+            ClientPlayerPlugin,
             GameModePlugin,
             ClientEntityPlugin,
             GuiTickPlugin,
@@ -122,7 +122,7 @@ impl LocalWorld {
             app.world().resource::<ServerAnswers>().contents > 0
                 && test_support::creative_player(app.world_mut()).is_some()
         });
-        test_support::round_trip(&mut app);
+        test_support::round_trip(&mut app).unwrap();
         let viewer = test_support::creative_player(app.world_mut()).unwrap();
         Self {
             app,
@@ -135,7 +135,7 @@ impl LocalWorld {
     pub(crate) fn give(&mut self, entries: &[Entry]) {
         for given in entries {
             let value = stacks::value(self.app.world(), given.stack);
-            test_support::give(self.app.world_mut(), self.viewer, given.entry, value);
+            test_support::give(self.app.world_mut(), self.viewer, given.entry, value).unwrap();
             self.expect(*given);
         }
     }
@@ -143,7 +143,7 @@ impl LocalWorld {
     pub(crate) fn put_local(&mut self, entries: &[Entry]) {
         for local in entries {
             let value = stacks::value(self.app.world(), local.stack);
-            test_support::put_local(self.app.world_mut(), self.viewer, local.entry, value);
+            test_support::put_local(self.app.world_mut(), self.viewer, local.entry, value).unwrap();
         }
     }
 
@@ -152,16 +152,18 @@ impl LocalWorld {
         if app.world().get::<PlayerGameMode>(viewer) == Some(&PlayerGameMode(game_mode)) {
             return;
         }
-        test_support::round_trip(app);
+        test_support::round_trip(app).unwrap();
         let command = match game_mode {
             GameMode::Survival => "gamemode survival",
             GameMode::Creative => "gamemode creative",
             GameMode::Adventure => "gamemode adventure",
             GameMode::Spectator => "gamemode spectator",
         };
-        test_support::connection(app.world_mut()).write_packet(&ServerboundChatCommand {
-            command: Bounded(command),
-        });
+        test_support::connection(app.world_mut())
+            .unwrap()
+            .write_packet(&ServerboundChatCommand {
+                command: Bounded(command),
+            });
         let creative = game_mode == GameMode::Creative;
         test_support::update_until(app, |app| {
             let world = app.world();
@@ -183,7 +185,7 @@ impl LocalWorld {
         entries: &[Entry],
         carried: Option<Stack>,
     ) {
-        test_support::round_trip(&mut self.app);
+        test_support::round_trip(&mut self.app).unwrap();
         for entry in entries {
             self.expect(*entry);
         }
@@ -196,7 +198,13 @@ impl LocalWorld {
             );
         }
         let found: Vec<Option<Stack>> = ENTRIES
-            .map(|entry| stacks::stack_at(world, self.viewer, test_support::player_slot(entry)))
+            .map(|entry| {
+                stacks::stack_at(
+                    world,
+                    self.viewer,
+                    test_support::player_slot(entry).unwrap(),
+                )
+            })
             .collect();
         assert_eq!(found, self.expected, "{name}: the entries 9 to 45");
         assert_eq!(

@@ -369,9 +369,9 @@ pub(crate) fn crop(pixels: &[u8], stride: u32, width: u32, height: u32) -> Vec<u
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::inflate_zip::inflate_zip;
+    use crate::inflate_zip;
     use mcrs_minecraft_font::FontOptions;
-    use mcrs_minecraft_model::resource_set::ResourceSet;
+    use mcrs_minecraft_resource_set::resource_set::ResourceSet;
 
     #[test]
     fn every_sprite_id_is_stitched_and_a_sprite_the_pack_lacks_is_the_missing_sprite() {
@@ -400,12 +400,13 @@ mod tests {
             "minecraft/textures/gui/",
             "minecraft/textures/misc/",
         ];
-        let without_button: ResourceSet = mcrs_minecraft_model::vanilla_source::resource_files()
-            .iter()
-            .filter(|(path, _)| gui.iter().any(|folder| path.starts_with(folder)))
-            .filter(|(path, _)| !path.contains("sprites/widget/button.png"))
-            .cloned()
-            .collect();
+        let without_button: ResourceSet =
+            mcrs_minecraft_resource_set::vanilla_source::resource_files()
+                .iter()
+                .filter(|(path, _)| gui.iter().any(|folder| path.starts_with(folder)))
+                .filter(|(path, _)| !path.contains("sprites/widget/button.png"))
+                .cloned()
+                .collect();
         let GuiAtlasParts { layout: atlas, .. } =
             build_gui_atlas(without_button.files(), &font, &StitchRequests::default()).unwrap();
         assert_eq!(atlas.sprite(GuiSpriteId::Button), atlas.missing);

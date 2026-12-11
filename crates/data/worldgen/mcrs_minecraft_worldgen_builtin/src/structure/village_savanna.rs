@@ -1,6 +1,6 @@
 use super::*;
 use mcrs_minecraft_core::{Axis, Direction};
-use mcrs_minecraft_worldgen_structure::blueprint::{Cell, Coords, Furnace, Hinge, Patch};
+use mcrs_minecraft_worldgen_blueprint::{Cell, Coords, Furnace, Hinge, Patch};
 
 const STAIRS: &str = Block::AcaciaStairs.as_static_str();
 const DOOR: &str = Block::AcaciaDoor.as_static_str();

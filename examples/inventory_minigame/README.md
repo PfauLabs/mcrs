@@ -1,7 +1,7 @@
 # Inventory minigame
 
 One headless app with no window. It links neither the packet edge of the inventory
-(`mcrs_minecraft_inventory_server`) nor the click and client view crates. The engine
+(`mcrs_minecraft_inventory_server` and its sync and decode crates) nor the click and client view crates. The engine
 still links the network crates today. Each feature of the minigame is one plugin in
 its own file, and `src/main.rs` adds the plugins.
 

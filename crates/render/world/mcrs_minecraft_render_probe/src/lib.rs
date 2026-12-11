@@ -9,7 +9,7 @@ use bevy::core_pipeline::schedule::Core3d;
 use bevy::prelude::*;
 use bevy::render::view::window::prepare_windows;
 use bevy::render::{Render, RenderApp, RenderStartup, RenderSystems};
-use mcrs_minecraft_render::WorldPass;
+use mcrs_minecraft_render_frame::WorldPass;
 
 use crate::counts::ArgsReadback;
 use crate::heat::{Heat, HeatWorkgroups};

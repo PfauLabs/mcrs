@@ -1,0 +1,18 @@
+[package]
+name = "mcrs_minecraft_engine_item_request"
+description = "The values of an inventory request: its operations, its id, its kind, its purpose and the source that made it"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+bevy_app.workspace = true
+bevy_ecs.workspace = true
+mcrs_minecraft_engine_item.workspace = true
+mcrs_minecraft_engine_slots.workspace = true
+mcrs_minecraft_inventory_transaction.workspace = true

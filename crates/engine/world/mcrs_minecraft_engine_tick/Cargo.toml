@@ -1,0 +1,14 @@
+[package]
+name = "mcrs_minecraft_engine_tick"
+description = "The tick sets, the tick pace, the game pause and the birth clock"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+bevy_ecs.workspace = true

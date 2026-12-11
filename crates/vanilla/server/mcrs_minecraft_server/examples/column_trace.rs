@@ -19,14 +19,14 @@ use mcrs_minecraft_engine_server::{BoundAddress, runner};
 use mcrs_minecraft_network::ReceivedPacket;
 use mcrs_minecraft_protocol::anyhow;
 use mcrs_minecraft_protocol::{Decode, Packet, WritePacket};
-use mcrs_minecraft_protocol_game::MoveFlags;
-use mcrs_minecraft_protocol_game::chunk::LightData;
-use mcrs_minecraft_protocol_game::clientbound::{
+use mcrs_minecraft_protocol_clientbound::chunk::LightData;
+use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundBlockUpdate, ClientboundForgetLevelChunk, ClientboundLevelChunkWithLight,
     ClientboundLightUpdate, ClientboundSectionBlocksUpdate,
 };
-use mcrs_minecraft_protocol_game::light_codec::{RowLight, unpack_light_data};
-use mcrs_minecraft_protocol_game::serverbound::ServerboundMovePlayerPos;
+use mcrs_minecraft_protocol_clientbound::light_codec::{RowLight, unpack_light_data};
+use mcrs_minecraft_protocol_serverbound::MoveFlags;
+use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundMovePlayerPos;
 use mcrs_voxel::ColumnPos;
 
 use common::{Answered, TICK};

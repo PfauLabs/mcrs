@@ -1,3 +1,4 @@
+pub mod biome_climate;
 pub mod climate;
 pub mod generation;
 pub mod overworld_preset;

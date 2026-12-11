@@ -129,7 +129,7 @@ pub fn colours() -> LightColors {
 pub struct Neighbourhood {
     pub centre: SectionPos,
     pub bounds: LightBounds,
-    pub sections: Vec<Option<Box<[u16; SectionPos::VOLUME]>>>,
+    pub sections: Vec<Option<Box<[u16; LocalPos::COUNT]>>>,
 }
 
 impl Neighbourhood {
@@ -143,7 +143,7 @@ impl Neighbourhood {
                 if pos.y < bounds.min_section_y || pos.y > bounds.max_section_y {
                     return None;
                 }
-                fill(pos).map(|id| Box::new([id.0; SectionPos::VOLUME]))
+                fill(pos).map(|id| Box::new([id.0; LocalPos::COUNT]))
             })
             .collect();
         Self {
@@ -165,7 +165,7 @@ impl Neighbourhood {
             .then(|| (d.x + 3 * d.z + 9 * d.y) as usize)
     }
 
-    pub fn section(&self, pos: SectionPos) -> Option<&[u16; SectionPos::VOLUME]> {
+    pub fn section(&self, pos: SectionPos) -> Option<&[u16; LocalPos::COUNT]> {
         self.slot(pos).and_then(|i| self.sections[i].as_deref())
     }
 

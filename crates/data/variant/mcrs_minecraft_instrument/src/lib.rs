@@ -1,3 +1,3 @@
-mod instrument;
+mod instrument_value;
 
-pub use instrument::Instrument;
+pub use instrument_value::InstrumentValue;

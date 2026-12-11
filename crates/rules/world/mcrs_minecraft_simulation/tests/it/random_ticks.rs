@@ -1,11 +1,17 @@
 use crate::probe::{A, AIR, B, C, Host, ProbeFacts, ProbeKinds, STATES, at, draw_hits, section};
-use mcrs_minecraft_random::legacy::LegacyRandom;
-use mcrs_minecraft_simulation::{
-    BlockBehaviour, BlockShard, BlockUpdateFlags, Env, Footprints, GameTick, KernelConfig,
-    PartitionKind, RandomPicks, RandomTickTable, RandomTicks, SemanticOrder, Serial, ShardId,
-    StepBlocks, StepOutput, StepSchedule, StepUpdates, StepWrites, StreamSeed, TileRun,
-    TileScratch, random_step,
+use mcrs_minecraft_block_behaviour::{
+    BlockBehaviour, StepBlocks, StepSchedule, StepUpdates, StepWrites,
 };
+use mcrs_minecraft_random::legacy::LegacyRandom;
+use mcrs_minecraft_random_tick::{
+    BlockUpdateFlags, Footprints, GameTick, RandomPicks, RandomTickTable, RandomTicks, Serial,
+    ShardId, StreamSeed,
+};
+use mcrs_minecraft_simulation::{
+    BlockShard, Env, KernelConfig, PartitionKind, StepOutput, StepState, TileRun, TileScratch,
+    random_step,
+};
+use mcrs_minecraft_simulation_queue::{SemanticOrder, TickQueue};
 use mcrs_minecraft_volume::{BlockVolume, BlockVolumeMut, SectionBlocksMut};
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, LocalPos, SectionPos};
 use proptest::prelude::ProptestConfig;
@@ -70,6 +76,8 @@ fn run(
         config: &config,
     };
     let mut shard = BlockShard::new();
+    let mut block_queue = TickQueue::new();
+    let mut fluid_queue = TickQueue::new();
     let mut tiles = TileScratch::new();
     let mut out = StepOutput::default();
     for now in 0..ticks {
@@ -83,7 +91,11 @@ fn run(
             seed: StreamSeed::new(4, "minecraft:overworld"),
         };
         random_step(
-            &mut shard,
+            StepState {
+                shard: &mut shard,
+                block_ticks: &mut block_queue,
+                fluid_ticks: &mut fluid_queue,
+            },
             GameTick(now),
             host,
             &env,
@@ -289,6 +301,8 @@ fn precipitation_hits_of_a_column_do_not_depend_on_other_tiles() {
         };
         let table = RandomTickTable::default();
         let mut shard = BlockShard::new();
+        let mut block_queue = TickQueue::new();
+        let mut fluid_queue = TickQueue::new();
         let mut tiles = TileScratch::new();
         let mut out = StepOutput::default();
         for now in 0..400 {
@@ -301,7 +315,11 @@ fn precipitation_hits_of_a_column_do_not_depend_on_other_tiles() {
                 seed: StreamSeed::new(4, "minecraft:overworld"),
             };
             random_step(
-                &mut shard,
+                StepState {
+                    shard: &mut shard,
+                    block_ticks: &mut block_queue,
+                    fluid_ticks: &mut fluid_queue,
+                },
                 GameTick(now),
                 &mut host,
                 &env,

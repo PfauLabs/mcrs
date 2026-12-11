@@ -1,0 +1,17 @@
+[package]
+name = "mcrs_minecraft_player_file_fixtures"
+description = "The temporary world directory and the game profile that the player file tests share"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[lib]
+test = false
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mcrs_minecraft_engine_shared.workspace = true
+mcrs_minecraft_protocol.workspace = true

@@ -1,9 +1,8 @@
 use crate::chunk_map::JoinedTraces;
 use bevy::prelude::*;
-use mcrs_minecraft_client_world::column_store::ColumnStore;
-use mcrs_minecraft_client_world::joined_game::CurrentDimension;
-use mcrs_minecraft_client_world::player_view::ChunkCacheRadius;
-use mcrs_minecraft_engine_world::world::lifecycle::trace::{ColumnSample, ColumnStage};
+use mcrs_minecraft_client_column_cache::ColumnStore;
+use mcrs_minecraft_client_session::{ChunkCacheRadius, CurrentDimension};
+use mcrs_minecraft_engine_column_lifecycle::{ColumnSample, ColumnStage};
 use mcrs_minecraft_network::ConnectionState;
 use mcrs_minecraft_network::client::{ClientConnection, ServerProfile};
 
@@ -16,13 +15,6 @@ type Connection<'a> = (
     Option<&'a ChunkCacheRadius>,
 );
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::blocking_in_system,
-        reason = "the column trace snapshot reads the wall clock to age the samples that the entry draws"
-    )
-)]
 pub fn display(
     mut displayer: ResMut<DebugScreenDisplayer>,
     connection: Option<Single<Connection, With<ClientConnection>>>,

@@ -1,10 +1,10 @@
 use mcrs_minecraft_command_engine::CommandPlugin;
-use mcrs_minecraft_engine_shared::PacketPayload;
-use mcrs_minecraft_engine_world::game_rules::GameRules;
+use mcrs_minecraft_engine_bus::PacketPayload;
+use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol_game::serverbound::ServerboundChatCommand;
+use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
 use mcrs_minecraft_server::{
     VanillaDeathMessagesPlugin, VanillaEntityAttributesPlugin, VanillaEntityPhysicsPlugin,
 };

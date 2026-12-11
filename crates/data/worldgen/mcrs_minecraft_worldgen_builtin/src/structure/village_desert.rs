@@ -1,6 +1,6 @@
 use super::*;
 use mcrs_minecraft_core::{Axis, Direction};
-use mcrs_minecraft_worldgen_structure::blueprint::{Cell, Furnace, Hinge, Patch, top_stairs};
+use mcrs_minecraft_worldgen_blueprint::{Cell, Furnace, Hinge, Patch, top_stairs};
 
 const SAND: &str = Block::Sand.as_static_str();
 const SMOOTH: &str = Block::SmoothSandstone.as_static_str();

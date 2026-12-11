@@ -2,12 +2,14 @@ use crate::connection::client_join::StopOnDrop;
 use crate::connection::configuration_registries::ASSETS;
 use bevy_app::{App, AppExit, PluginGroup, Update};
 use bevy_ecs::message::MessageWriter;
+use mcrs_minecraft_engine_access::BanList;
 use mcrs_minecraft_engine_server::{BoundAddress, run_server_loop};
-use mcrs_minecraft_engine_shared::{BanList, OpList, OpListEntry};
+use mcrs_minecraft_engine_shared::{OpList, OpListEntry};
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_network::client::offline_player_uuid;
-use mcrs_minecraft_probe::{Host, KnownDifference, PlayerBan, Scenario, Trace};
+use mcrs_minecraft_probe_trace::{Host, KnownDifference, PlayerBan, Scenario, Trace};
 use mcrs_minecraft_server::MinecraftServerPlugins;
+use mcrs_minecraft_vanilla_access::{AccessCommandsPlugin, AccessPlugin};
 use mcrs_minecraft_vanilla_light::LightingPlugin;
 use mcrs_minecraft_vanilla_worldgen::WorldGenPlugin;
 use std::fmt::Write;
@@ -136,7 +138,6 @@ fn the_ban_scenario_on_the_embedded_server_matches_the_vanilla_trace() {
     let mut plugins = MinecraftServerPlugins::embedded();
     plugins.core.asset_path = Some(ASSETS.to_owned());
     plugins.network.announce_on_lan = false;
-    plugins.network.banlist = BanList::read(&ban_file);
     plugins.worlds.ops = OpList::new(
         scenario
             .target
@@ -151,6 +152,13 @@ fn the_ban_scenario_on_the_embedded_server_matches_the_vanilla_trace() {
             .disable::<WorldGenPlugin>()
             .disable::<LightingPlugin>(),
     );
+    app.add_plugins((
+        AccessPlugin {
+            banlist: BanList::read(&ban_file),
+            ..Default::default()
+        },
+        AccessCommandsPlugin,
+    ));
     let stop = StopOnDrop(Arc::new(AtomicBool::new(false)));
     let stopped = stop.0.clone();
     app.add_systems(Update, move |mut exit: MessageWriter<AppExit>| {

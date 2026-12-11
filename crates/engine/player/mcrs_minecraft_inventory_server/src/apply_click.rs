@@ -14,13 +14,13 @@ use mcrs_minecraft_engine_inventory_click::MenuClicks;
 use mcrs_minecraft_engine_inventory_menu::EntryPressed;
 use mcrs_minecraft_engine_inventory_menu::MenuButtons;
 use mcrs_minecraft_engine_inventory_menu::Menus;
-use mcrs_minecraft_engine_item::HolderCommandsExt;
-use mcrs_minecraft_engine_item::InventoryRequests;
-use mcrs_minecraft_engine_item::Request;
-use mcrs_minecraft_engine_item::RequestId;
-use mcrs_minecraft_engine_item::RequestPurpose;
-use mcrs_minecraft_engine_item::Selected;
-use mcrs_minecraft_engine_item::Slots;
+use mcrs_minecraft_engine_item_commit::InventoryRequests;
+use mcrs_minecraft_engine_item_commit::RequestCommandsExt;
+use mcrs_minecraft_engine_item_request::Request;
+use mcrs_minecraft_engine_item_request::RequestId;
+use mcrs_minecraft_engine_item_request::RequestPurpose;
+use mcrs_minecraft_engine_slots::Selected;
+use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_inventory_click::ClickError;
 use mcrs_minecraft_inventory_click::ClickPlayer;
@@ -32,7 +32,6 @@ use mcrs_minecraft_player_holders::PlayerHolders;
 
 use crate::InventoryInput;
 use crate::MenuSync;
-use crate::cursor_slot::cursor_slot;
 use crate::menu_queue::MenuQueue;
 
 pub(crate) struct ClickPlan {
@@ -176,7 +175,7 @@ fn plan_click(
             mode,
             selected: selected.0,
         },
-        cursor: cursor_slot(player_holders),
+        cursor: player_holders.cursor_slot(),
         request: RequestId {
             source,
             serial: RequestPurpose::Click.serial(),

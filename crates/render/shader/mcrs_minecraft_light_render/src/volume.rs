@@ -12,12 +12,11 @@ use bevy::render::renderer::{RenderDevice, RenderQueue};
 use mcrs_minecraft_light_color::layout::{
     JOB_WORDS, Lane, REGION_CELLS, SLOT_ABOVE, SLOT_UNLOADED, job_words, lane_words, neighbours,
 };
-use mcrs_minecraft_render::sky::ExtractedSky;
-use mcrs_minecraft_render::{Brightness, CameraOrigin, uniform_buffer};
-use mcrs_voxel::SectionPos;
+use mcrs_minecraft_render_frame::{Brightness, CameraOrigin, WorldLight, uniform_buffer};
+use mcrs_voxel::{LocalPos, SectionPos};
 
 pub(crate) const BRICK_SIDE: u32 = 18;
-const BRICK_BYTES: u64 = (SectionPos::VOLUME * 4) as u64;
+const BRICK_BYTES: u64 = (LocalPos::COUNT * 4) as u64;
 const LANE_WORDS_PER_JOB: u32 = 4;
 const MAX_SLOTS: u32 = 1 << 16;
 const PENDING: u32 = 1 << 31;
@@ -889,17 +888,17 @@ pub(crate) fn apply_volume_commands(
 
 pub(crate) fn write_volume_terms(
     volume: Option<ResMut<Volume>>,
-    sky: Option<Res<ExtractedSky>>,
+    light: Option<Res<WorldLight>>,
     brightness: Res<Brightness>,
     queue: Res<RenderQueue>,
 ) {
-    let (Some(mut volume), Some(sky)) = (volume, sky) else {
+    let (Some(mut volume), Some(light)) = (volume, light) else {
         return;
     };
     let terms = VolumeTerms {
-        ambient: sky.uniform.ambient,
-        sky_light: sky.uniform.sky_light,
-        block_light: sky.uniform.block_light,
+        ambient: light.ambient,
+        sky_light: light.sky_light,
+        block_light: light.block_light,
         brightness: brightness.0,
         radius: i32::from(volume.radius),
         min_section_y: volume.book.pages.map_or(0, |pages| pages.min_section_y),

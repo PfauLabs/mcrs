@@ -1,15 +1,15 @@
 use crate::mock_connection;
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol_game::clientbound::ClientboundBlockUpdate;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundBlockUpdate;
 
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageRegistry;
 use bevy_ecs::system::{IntoSystem, System};
 use bevy_ecs::world::World;
 use bytes::{Bytes, BytesMut};
-use mcrs_minecraft_engine_edge::{OutboundQueue, dispatch_encode};
-use mcrs_minecraft_engine_shared::{OutboundPlayerPacket, PacketPayload, PacketTarget};
-use mcrs_minecraft_engine_world::session::PlayerSession;
+use mcrs_minecraft_engine_bridge::{OutboundQueue, dispatch_encode};
+use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
+use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_network::OutboundReceiver;
 use mcrs_minecraft_network::ServerSideConnection;
 use mcrs_minecraft_network::SwitchMode;
@@ -17,8 +17,8 @@ use mcrs_minecraft_network::metrics::BridgeTelemetry;
 use mcrs_minecraft_protocol::Packet;
 use mcrs_minecraft_protocol::packets::login::clientbound::LoginCompression;
 use mcrs_minecraft_protocol::{CompressionThreshold, Decode, PacketDecoder};
-use mcrs_minecraft_protocol_game::chunk::{ChunkData, LightData};
-use mcrs_minecraft_protocol_game::clientbound::ClientboundLevelChunkWithLight;
+use mcrs_minecraft_protocol_clientbound::chunk::{ChunkData, LightData};
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLevelChunkWithLight;
 use mcrs_voxel::ColumnPos;
 use std::borrow::Cow;
 
@@ -26,7 +26,7 @@ fn build_dispatch_world() -> World {
     let mut world = World::new();
     MessageRegistry::register_message::<OutboundPlayerPacket>(&mut world);
     world.init_resource::<BridgeTelemetry>();
-    world.init_resource::<mcrs_minecraft_engine_edge::PendingConnections>();
+    world.init_resource::<mcrs_minecraft_engine_bridge::PendingConnections>();
     world
 }
 
@@ -107,7 +107,7 @@ fn deep_queue_is_not_kicked() {
 
 #[test]
 fn coalesce_single_write_per_tick() {
-    use mcrs_minecraft_protocol_game::block::BlockStateNumber;
+    use mcrs_minecraft_core::BlockStateNumber;
     use mcrs_voxel::BlockPos;
 
     let mut world = build_dispatch_world();
@@ -168,8 +168,8 @@ fn chunk_load_encodes() {
 #[test]
 fn section_blocks_update_encodes() {
     use mcrs_minecraft_protocol::Encode;
-    use mcrs_minecraft_protocol_game::chunk::ChunkBlockUpdateEntry;
-    use mcrs_minecraft_protocol_game::clientbound::ClientboundSectionBlocksUpdate;
+    use mcrs_minecraft_protocol_clientbound::chunk::ChunkBlockUpdateEntry;
+    use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSectionBlocksUpdate;
     use mcrs_voxel::SectionPos;
 
     let packet = ClientboundSectionBlocksUpdate {
@@ -289,8 +289,8 @@ enum Wire {
 }
 
 fn payload_of(wire: &Wire) -> PacketPayload {
-    use mcrs_minecraft_protocol_game::block::BlockStateNumber;
-    use mcrs_minecraft_protocol_game::clientbound::{
+    use mcrs_minecraft_core::BlockStateNumber;
+    use mcrs_minecraft_protocol_clientbound::clientbound::{
         ClientboundBlockEvent, ClientboundPlayerPosition, ClientboundUpdateAttributes,
     };
     use mcrs_voxel::BlockPos;
@@ -321,14 +321,14 @@ fn payload_of(wire: &Wire) -> PacketPayload {
             position: bevy_math::DVec3::ZERO,
             velocity: bevy_math::DVec3::ZERO,
             look: mcrs_minecraft_core::Look::default(),
-            flags: mcrs_minecraft_protocol_game::PositionFlags::default(),
+            flags: mcrs_minecraft_protocol_clientbound::PositionFlags::default(),
         }),
         Wire::Probe(_) => unreachable!("the test writes no probe"),
     }
 }
 
 fn wire_of(blob: &[u8]) -> Vec<Wire> {
-    use mcrs_minecraft_protocol_game::clientbound::{
+    use mcrs_minecraft_protocol_clientbound::clientbound::{
         ClientboundBlockEvent, ClientboundPing, ClientboundPlayerPosition,
         ClientboundUpdateAttributes,
     };
@@ -367,7 +367,7 @@ fn wire_of(blob: &[u8]) -> Vec<Wire> {
 
 #[test]
 fn a_ping_starts_each_tick_with_packets_after_the_first_and_closes_the_last_one() {
-    use mcrs_minecraft_engine_edge::Probes;
+    use mcrs_minecraft_engine_bridge::Probes;
 
     let mut world = build_dispatch_world();
     let (socket, mut rx) = spawn_mock_connection(&mut world);

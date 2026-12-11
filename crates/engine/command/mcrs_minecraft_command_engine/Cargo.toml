@@ -1,0 +1,47 @@
+[package]
+name = "mcrs_minecraft_command_engine"
+description = "The command pass and its plugin: the queue of the command lines of the players, their parse, their run inside the tick of each dimension world, and the answers to suggestion requests"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mcrs_minecraft_protocol_field.workspace = true
+mcrs_minecraft_protocol_clientbound.workspace = true
+mcrs_minecraft_protocol_serverbound.workspace = true
+mcrs_minecraft_resource_id.workspace = true
+mcrs_minecraft_text.workspace = true
+mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
+mcrs_command.workspace = true
+mcrs_command_syntax.workspace = true
+mcrs_minecraft_command.workspace = true
+mcrs_minecraft_command_context.workspace = true
+mcrs_minecraft_command_effects.workspace = true
+mcrs_minecraft_damage = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_dimension_environment = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_engine_channel.workspace = true
+mcrs_minecraft_engine_player_state.workspace = true
+mcrs_minecraft_engine_shared.workspace = true
+mcrs_minecraft_engine_bus.workspace = true
+mcrs_minecraft_engine_dimensions.workspace = true
+mcrs_minecraft_network = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_protocol.workspace = true
+mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_wire.workspace = true
+mcrs_voxel.workspace = true
+bevy_app.workspace = true
+bevy_ecs.workspace = true
+tracing.workspace = true
+bytes.workspace = true
+mcrs_minecraft_engine_entity.workspace = true
+mcrs_minecraft_engine_dimension.workspace = true
+mcrs_minecraft_engine_session.workspace = true
+mcrs_minecraft_engine_column_lifecycle.workspace = true
+mcrs_minecraft_engine_player.workspace = true
+mcrs_minecraft_engine_player_flow.workspace = true

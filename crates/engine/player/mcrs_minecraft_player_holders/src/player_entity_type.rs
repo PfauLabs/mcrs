@@ -10,17 +10,15 @@ use bevy_ecs::system::ResMut;
 use bevy_ecs::world::FromWorld;
 use bevy_ecs::world::World;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_item_component::EntityTypeId;
-use mcrs_minecraft_item_component::EntityTypeSet;
-use mcrs_minecraft_item_component::EntityTypeTagId;
+use mcrs_minecraft_item_shape::EntrySet;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::Registered;
 
 #[derive(Resource, Clone, Debug, PartialEq, Eq)]
 pub(crate) struct PlayerEntityType {
-    id: Option<EntityTypeId>,
-    tags: Vec<EntityTypeTagId>,
+    id: Option<u16>,
+    tags: Vec<u16>,
 }
 
 impl PlayerEntityType {
@@ -39,23 +37,25 @@ impl PlayerEntityType {
             for (tag, _) in entity_type_tags.iter() {
                 let mut members = entity_type_tags.members(tag);
                 if members.any(|member| member.number() == player) {
-                    tags.push(EntityTypeTagId(tag.number()));
+                    tags.push(tag.number());
                 }
             }
         }
         Self {
-            id: Some(EntityTypeId(player)),
+            id: Some(player),
             tags,
         }
     }
 
-    pub(crate) fn admitted_by(&self, set: Option<&EntityTypeSet>) -> bool {
+    pub(crate) fn admitted_by(&self, set: Option<EntrySet<'_>>) -> bool {
         match set {
             None => true,
-            Some(EntityTypeSet::EntityTypes(entity_types)) => {
-                self.id.is_some_and(|id| entity_types.contains(&id))
+            Some(EntrySet::Ids(mut ids)) => self.id.is_some_and(|player| {
+                ids.any(|id| matches!(id, Ok(id) if id == i32::from(player)))
+            }),
+            Some(EntrySet::Tag(tag)) => {
+                u16::try_from(tag).is_ok_and(|tag| self.tags.contains(&tag))
             }
-            Some(EntityTypeSet::Tag(tag)) => self.tags.contains(tag),
         }
     }
 }

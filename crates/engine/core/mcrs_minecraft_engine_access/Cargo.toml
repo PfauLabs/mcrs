@@ -1,0 +1,22 @@
+[package]
+name = "mcrs_minecraft_engine_access"
+description = "The ban list and the whitelist of the server, their files and the messages that edit and enforce them"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+bevy_ecs.workspace = true
+mcrs_minecraft_network = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_protocol.workspace = true
+mcrs_minecraft_save.workspace = true
+rustc-hash.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+time.workspace = true
+tracing.workspace = true

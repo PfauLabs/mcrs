@@ -4,6 +4,7 @@ use crate::generator::{Generator, Nested, Run, RunScratch};
 use crate::resolver::{Compiled, Resolver, block_tag};
 use crate::trees::build_tree_tables;
 use fixedbitset::FixedBitSet;
+use mcrs_minecraft_biome::biome_climate::BiomeClimate;
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_block_predicate::provider::Holder;
 use mcrs_minecraft_chunk::VoxelId;
@@ -14,9 +15,6 @@ use mcrs_minecraft_worldgen_feature::placer::{Modifier, WorldStates};
 use mcrs_minecraft_worldgen_feature::pool::LiquidSettings;
 use mcrs_minecraft_worldgen_feature::proto::{ProcessorList, processor_list};
 use mcrs_minecraft_worldgen_feature::template::{FrozenTemplate, TemplateManifest};
-use mcrs_minecraft_worldgen_feature_place::template::{ChainKind, CompiledChain, compile_chain};
-use mcrs_minecraft_worldgen_feature_place::terrain_skin::BiomeClimate;
-use mcrs_minecraft_worldgen_feature_place::tree::TreeTables;
 use mcrs_minecraft_worldgen_structure::frozen::{
     ElementId, FrozenElement, FrozenStructure, FrozenStructures, StructureId, StructureKind,
 };
@@ -35,6 +33,8 @@ use mcrs_minecraft_worldgen_structure_place::template_piece::{
     IglooBlocks, ignore_structure_and_air,
 };
 use mcrs_minecraft_worldgen_structure_place::woodland_mansion::WoodlandMansionBlocks;
+use mcrs_minecraft_worldgen_template_place::{ChainKind, CompiledChain, compile_chain};
+use mcrs_minecraft_worldgen_tree_place::tree_tables::TreeTables;
 use mcrs_voxel::BlockPos;
 use std::ops::Range;
 use std::sync::Arc;
@@ -81,7 +81,7 @@ pub struct FeatureProgram {
     elements: Vec<CompiledElement>,
     structures: Vec<Option<CompiledStructure>>,
     rungs: Arc<[Range<usize>]>,
-    pub climate: Arc<[BiomeClimate]>,
+    climate: Arc<[BiomeClimate]>,
 }
 
 const DECORATION_STEPS: usize = DecorationStep::TopLayerModification as usize + 1;
@@ -261,6 +261,11 @@ impl FeatureProgram {
     #[must_use]
     pub fn rung_count(&self) -> usize {
         self.rungs.len()
+    }
+
+    #[must_use]
+    pub fn climate(&self) -> &[BiomeClimate] {
+        &self.climate
     }
 
     pub fn slot_of(&self, palette_biome: u16) -> Option<usize> {

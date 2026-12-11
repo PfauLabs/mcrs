@@ -1,0 +1,39 @@
+use mcrs_minecraft_item_component_key::component_type::ComponentType;
+use mcrs_minecraft_item_shape::ValueRef;
+use mcrs_minecraft_item_shape::ValueView;
+use mcrs_minecraft_item_shape::Values;
+use mcrs_minecraft_item_shape::shapes::SHAPES;
+use mcrs_minecraft_item_table::ItemTable;
+use mcrs_minecraft_item_table::StackWithTable;
+
+use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
+
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum ComponentHolder<'a> {
+    Empty,
+    Stack(StackWithTable<'a, ItemTable>),
+}
+
+impl Values for ComponentHolder<'_> {
+    fn value(&self, component: ComponentType) -> Option<ValueRef<'_>> {
+        match self {
+            Self::Empty => None,
+            Self::Stack(view) => view.value(component),
+        }
+    }
+}
+
+impl ComponentHolder<'_> {
+    pub(crate) fn has(self, kind: DataComponentType) -> bool {
+        self.value(ComponentType(kind.id().number())).is_some()
+    }
+
+    pub(crate) fn has_equal_bytes(self, component: ComponentType, expected: &[u8]) -> bool {
+        let held = self.value(component);
+        let expected = ValueRef::new(&SHAPES, component, expected);
+        match (held, expected) {
+            (Some(held), Some(expected)) => ValueView::same(held, expected),
+            _ => false,
+        }
+    }
+}

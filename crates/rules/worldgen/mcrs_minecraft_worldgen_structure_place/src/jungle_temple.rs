@@ -1,10 +1,11 @@
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_worldgen_feature::compile::{BlockResolver, FeatureCompileError};
 use mcrs_minecraft_worldgen_feature::placer::{StateMask, WorldGenVolume, WorldStates};
+use mcrs_minecraft_worldgen_structure::orient::Oriented;
 use mcrs_minecraft_worldgen_structure::piece::JungleTemplePiece;
+use mcrs_minecraft_worldgen_template_place::{block_mask, state};
 
 use crate::canvas::{ChestStates, PieceCanvas};
-use crate::{Oriented, block_mask};
 use mcrs_minecraft_block_key::block_keys::Block;
 
 #[derive(Clone, Debug)]
@@ -47,7 +48,7 @@ impl JungleTempleBlocks {
         world: &WorldStates,
     ) -> Result<Self, FeatureCompileError> {
         let of = |block: Block, properties: &[(&str, &str)]| {
-            Oriented::named(world, blocks, block, properties)
+            state(blocks, block, properties).map(|state| Oriented::of(world, state))
         };
         let stairs = |facing| of(Block::CobblestoneStairs, &[("facing", facing)]);
         let hook = |facing| {

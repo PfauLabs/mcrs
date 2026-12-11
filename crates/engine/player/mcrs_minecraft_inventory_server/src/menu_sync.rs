@@ -13,7 +13,8 @@ pub struct MenuSync {
 }
 
 impl MenuSync {
-    pub(crate) fn new(container_id: u8, len: u16) -> Self {
+    #[must_use]
+    pub fn new(container_id: u8, len: u16) -> Self {
         Self {
             state_id: StateId::INITIAL,
             view: ClientView::new(usize::from(len)),
@@ -27,9 +28,23 @@ impl MenuSync {
         self.state_id
     }
 
+    pub fn advance_state_id(&mut self) -> StateId {
+        self.state_id = self.state_id.next();
+        self.state_id
+    }
+
     #[must_use]
     pub fn view(&self) -> &ClientView {
         &self.view
+    }
+
+    pub fn view_mut(&mut self) -> &mut ClientView {
+        &mut self.view
+    }
+
+    #[must_use]
+    pub fn close_origin(&self) -> CloseOrigin {
+        self.close_origin
     }
 
     #[must_use]

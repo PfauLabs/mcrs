@@ -8,7 +8,7 @@ use bevy_ecs::system::Res;
 use mcrs_minecraft_engine_inventory_menu::MenuClosed;
 use mcrs_minecraft_engine_inventory_menu::MenuOpenCheck;
 use mcrs_minecraft_engine_inventory_menu::MenuOpened;
-use mcrs_minecraft_engine_item::Slots;
+use mcrs_minecraft_engine_slots::Slots;
 
 use crate::fixture::Logged;
 use crate::fixture::app;

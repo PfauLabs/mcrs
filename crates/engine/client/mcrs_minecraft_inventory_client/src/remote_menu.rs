@@ -7,7 +7,7 @@ pub struct RemoteMenu {
 }
 
 impl RemoteMenu {
-    pub(crate) const INVENTORY: i32 = 0;
+    pub const INVENTORY: i32 = 0;
 
     pub(crate) fn inventory(state_id: i32) -> Self {
         Self::opened(Self::INVENTORY, state_id)

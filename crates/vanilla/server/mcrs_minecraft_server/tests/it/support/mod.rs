@@ -7,23 +7,22 @@ use bevy_state::state::State;
 use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_dimension_key::registry_keys::{Dimension, DimensionType};
-use mcrs_minecraft_engine_player::ClientInfo;
+use mcrs_minecraft_engine_bus::{PacketPayload, PacketTarget};
+use mcrs_minecraft_engine_dimension::DimensionList;
+use mcrs_minecraft_engine_player_state::ClientInfo;
 use mcrs_minecraft_engine_registries::{KnownPacks, install_registries};
-use mcrs_minecraft_engine_shared::{PacketPayload, PacketTarget};
-use mcrs_minecraft_engine_world::world::dimension_list::DimensionList;
-use mcrs_minecraft_game_registries::dimension::{DimensionEntry, Dimensions, bake};
-use mcrs_minecraft_game_registries::registry_load::{
-    test_known_packs, test_registries, test_registries_with,
-};
-use mcrs_minecraft_game_registries::test_corpus::test_corpus;
-use mcrs_minecraft_game_registries::worldgen::world_preset::WorldPreset;
-use mcrs_minecraft_item::{ItemHoverMap, Items};
-use mcrs_minecraft_loot_table::add_loot_tables;
+use mcrs_minecraft_item::{ItemHoverMap, Items, Text};
+use mcrs_minecraft_loot_table_bake::add_loot_tables;
 use mcrs_minecraft_protocol::setting::ChatMode;
-use mcrs_minecraft_protocol_game::text::Text;
+use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_registries::{Registries, Resolver};
+use mcrs_minecraft_registry_fixtures::{
+    test_corpus, test_known_packs, test_registries, test_registries_with,
+};
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_resource_id::Id;
+use mcrs_minecraft_world_preset::dimension::{DimensionEntry, Dimensions, bake};
+use mcrs_minecraft_world_preset::world_preset::WorldPreset;
 
 use crate::host_app::PlayServer;
 
@@ -80,9 +79,9 @@ pub fn baked(
 }
 
 pub fn dimension_list_with_extra() -> DimensionList {
-    use mcrs_minecraft_game_registries::chunk_generator::ChunkGenerator;
+    use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
 
-    let mut dimensions = preset(mcrs_minecraft_game_registries::world_preset_keys::NORMAL);
+    let mut dimensions = preset(mcrs_minecraft_world_preset::world_preset_keys::NORMAL);
     dimensions.insert(
         ResourceKeyBuf::from_location("test:extra".parse().unwrap()),
         DimensionEntry {
@@ -117,7 +116,7 @@ pub fn client_info_with_view_distance(view_distance: u8) -> ClientInfo {
 
 pub use mcrs_minecraft_region_disk::{CorpusBlockStates, RegistryBiomes};
 
-pub use mcrs_minecraft_worldgen_generator::staging::SectionData;
+pub use mcrs_minecraft_worldgen_staging::SectionData;
 
 pub fn column_sections(
     mut saved: Vec<mcrs_minecraft_anvil::Section>,
@@ -158,7 +157,7 @@ pub fn saved_block_entities(
         .collect()
 }
 
-pub fn chats(packets: &[PacketPayload]) -> Vec<Text> {
+pub fn chats(packets: &[PacketPayload]) -> Vec<Text<Named>> {
     packets
         .iter()
         .filter_map(|packet| match packet {
@@ -170,7 +169,7 @@ pub fn chats(packets: &[PacketPayload]) -> Vec<Text> {
         .collect()
 }
 
-pub fn chats_to(server: &mut PlayServer, anchor: Entity) -> Vec<Text> {
+pub fn chats_to(server: &mut PlayServer, anchor: Entity) -> Vec<Text<Named>> {
     let session = server.session_of(anchor).unwrap();
     let packets: Vec<PacketPayload> = server
         .ticks_all(2)
@@ -181,6 +180,6 @@ pub fn chats_to(server: &mut PlayServer, anchor: Entity) -> Vec<Text> {
     chats(&packets)
 }
 
-pub fn reply(key: &'static str) -> Text {
-    Text::translate(key, Vec::<Text>::new())
+pub fn reply(key: &'static str) -> Text<Named> {
+    Text::translate(key, Vec::<Text<Named>>::new())
 }

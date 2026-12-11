@@ -14,28 +14,33 @@ use bevy_ecs::prelude::{Entity, Query, With, World};
 use bevy_ecs::system::SystemState;
 use bevy_tasks::{TaskPool, TaskPoolBuilder};
 use criterion::{Criterion, criterion_group, criterion_main};
-use mcrs_minecraft_anvil::{Chunk, ChunkStatus, PaletteLookup, Properties, RegionFile};
+use mcrs_minecraft_anvil::{Chunk, PaletteLookup, Properties, parse_chunk_in_slot};
 use mcrs_minecraft_block::definition::{BlockDefinitions, BlockEntry};
-use mcrs_minecraft_chunk::VoxelPalette;
+use mcrs_minecraft_block_behaviour::{
+    BlockBehaviour, BlockFacts, StepBlocks, StepSchedule, StepUpdates, StepWrites,
+};
+use mcrs_minecraft_chunk::{ChunkBlocks, VoxelPalette};
+use mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus;
 use mcrs_minecraft_engine_block::CellVolume;
 use mcrs_minecraft_engine_block::PoolSpread;
-use mcrs_minecraft_engine_world::palette::{ChunkBlocks, section_states};
-use mcrs_minecraft_engine_world::world::dimension::{DimensionTypeConfig, InDimension};
-use mcrs_minecraft_engine_world::world::lifecycle::simulation::BlockTicking;
-use mcrs_minecraft_engine_world::world::storage::random_listing::RandomListing;
-use mcrs_minecraft_engine_world::world::storage::random_ticks::RandomTickIndex;
-use mcrs_minecraft_engine_world::world::storage::section::{SectionBundle, SectionIndex};
-use mcrs_minecraft_engine_world::world::storage::view::WorldViewMut;
-use mcrs_minecraft_game_registries::test_corpus::test_corpus;
+use mcrs_minecraft_engine_column_lifecycle::BlockTicking;
+use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, InDimension};
+use mcrs_minecraft_engine_section::{
+    RandomListing, RandomTickIndex, SectionBundle, SectionIndex, WorldViewMut, section_states,
+};
 use mcrs_minecraft_random::legacy::LegacyRandom;
+use mcrs_minecraft_random_tick::{
+    Footprints, GameTick, RandomPicks, RandomTickTable, RandomTicks, ShardId, Spread, StreamSeed,
+};
 use mcrs_minecraft_region_disk::CorpusBlockStates;
+use mcrs_minecraft_region_file::RegionFile;
+use mcrs_minecraft_registry_fixtures::test_corpus;
+use mcrs_minecraft_scheduled_tick::Kinds;
 use mcrs_minecraft_simulation::{
-    BlockBehaviour, BlockFacts, BlockShard, Env, Footprints, GameTick, KernelConfig, PartitionKind,
-    RandomPicks, RandomTickTable, RandomTicks, SemanticOrder, ShardId, Spread, StepBlocks,
-    StepOutput, StepSchedule, StepUpdates, StepWrites, StreamSeed, TileRun, TileScratch,
+    BlockShard, Env, KernelConfig, PartitionKind, StepOutput, StepState, TileRun, TileScratch,
     random_step,
 };
-use mcrs_minecraft_volume::Kinds;
+use mcrs_minecraft_simulation_queue::{SemanticOrder, TickQueue};
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, SectionPos};
 
 const SPEED: u32 = 3;
@@ -367,10 +372,10 @@ fn load(
             if !area.contains(pos) {
                 continue;
             }
-            match region.read_chunk(pos, &lookup, &AnyBiome) {
-                Ok(Some(read)) if blocks_complete(&read.chunk) => {
+            match region.read_record(pos, |nbt| parse_chunk_in_slot(pos, nbt, &lookup, &AnyBiome)) {
+                Ok(Some(read)) if blocks_complete(&read.value) => {
                     columns += 1;
-                    for section in read.chunk.sections {
+                    for section in read.value.sections {
                         let Some(blocks) = section.block_states else {
                             continue;
                         };
@@ -534,13 +539,17 @@ fn picks<'a>(
     }
 }
 
-fn random_ticks_on_a_save(c: &mut Criterion) {
+fn bench_world() -> Option<std::ffi::OsString> {
     #[expect(
         clippy::disallowed_methods,
         reason = "a bench takes the path of its input from the environment"
     )]
     let world = std::env::var_os("MCRS_BENCH_WORLD");
-    let Some(world) = world else {
+    world
+}
+
+fn random_ticks_on_a_save(c: &mut Criterion) {
+    let Some(world) = bench_world() else {
         println!(
             "skipped: MCRS_BENCH_WORLD names no world directory (a save upgraded to the current save format)"
         );
@@ -571,6 +580,8 @@ fn random_ticks_on_a_save(c: &mut Criterion) {
     let footprints = Footprints::new(states(), |state| reach(&rows, state));
     let mut listing = RandomListing::default();
     let mut shard = BlockShard::new();
+    let mut block_ticks = TickQueue::new();
+    let mut fluid_ticks = TickQueue::new();
     let mut scratch = TileScratch::new();
     let mut out = StepOutput::default();
     let mut now = 0;
@@ -609,7 +620,11 @@ fn random_ticks_on_a_save(c: &mut Criterion) {
                 spread,
             };
             random_step(
-                &mut shard,
+                StepState {
+                    shard: &mut shard,
+                    block_ticks: &mut block_ticks,
+                    fluid_ticks: &mut fluid_ticks,
+                },
                 GameTick(now),
                 &mut volume,
                 &env,

@@ -20,6 +20,7 @@ sources:
   - crates/rules/ui/mcrs_minecraft_creative_content/Cargo.toml
   - crates/rules/ui/mcrs_minecraft_item_tooltip/Cargo.toml
   - crates/render/gui/mcrs_minecraft_item_icon/Cargo.toml
+  - crates/render/model/mcrs_minecraft_item_model/Cargo.toml
   - crates/data/item/mcrs_minecraft_menu_key/Cargo.toml
   - crates/rules/ui/mcrs_minecraft_creative_content/src/creative_content.rs
   - crates/rules/ui/mcrs_minecraft_creative_content/src/search_query.rs
@@ -27,11 +28,11 @@ sources:
   - crates/render/gui/mcrs_minecraft_item_icon/src/resolve.rs
   - crates/render/gui/mcrs_minecraft_item_icon/src/icon_meshes.rs
   - crates/rules/ui/mcrs_minecraft_creative_content/tests/it/creative_content.rs
-  - crates/render/world/mcrs_minecraft_model/tests/it/evaluator.rs
+  - crates/render/model/mcrs_minecraft_item_model/tests/it/evaluator.rs
   - crates/render/gui/mcrs_minecraft_item_icon/tests/it/resolve.rs
   - crates/rules/ui/mcrs_minecraft_item_tooltip/tests/it/tooltip_parts.rs
-  - crates/app/mcrs_minecraft_client_gui/src/slot_icon_plugin.rs
-  - crates/data/protocol/mcrs_minecraft_protocol_game/tests/it/session/inventory_packets.rs
+  - crates/app/gui/mcrs_minecraft_gui_slots/src/slot_icon_plugin.rs
+  - crates/data/protocol/mcrs_minecraft_protocol_clientbound/tests/it/session/inventory_packets.rs
   - crates/engine/player/mcrs_minecraft_player_holders/tests/it/holders.rs
   - crates/rules/command/mcrs_command/Cargo.toml
   - crates/rules/command/mcrs_command_graph/Cargo.toml
@@ -43,14 +44,11 @@ sources:
   - crates/engine/core/mcrs_engine_store/Cargo.toml
   - crates/engine/core/mcrs_engine_tile_delta/Cargo.toml
   - crates/data/world/mcrs_atomic_file/Cargo.toml
-  - crates/data/world/mcrs_minecraft_anvil/Cargo.toml
+  - crates/data/storage/mcrs_minecraft_anvil/Cargo.toml
+  - crates/data/storage/mcrs_minecraft_region_file/Cargo.toml
   - crates/data/world/mcrs_minecraft_structure_piece/Cargo.toml
   - crates/engine/core/mcrs_minecraft_assets/Cargo.toml
   - crates/data/variant/mcrs_minecraft_banner_pattern/Cargo.toml
-  - crates/wire/bedrock/mcrs_minecraft_bedrock_protocol/Cargo.toml
-  - crates/data/protocol/mcrs_minecraft_bedrock_protocol_game/Cargo.toml
-  - crates/wire/bedrock/mcrs_minecraft_bedrock_wire/Cargo.toml
-  - crates/wire/bedrock/mcrs_minecraft_bedrock_wire_macros/Cargo.toml
   - crates/data/worldgen/mcrs_minecraft_biome/Cargo.toml
   - crates/data/worldgen/mcrs_minecraft_biome_file/Cargo.toml
   - crates/data/block/mcrs_minecraft_block/Cargo.toml
@@ -62,10 +60,10 @@ sources:
   - crates/rules/mob/mcrs_minecraft_brain/Cargo.toml
   - crates/rules/ui/mcrs_minecraft_chat_client/Cargo.toml
   - crates/engine/core/mcrs_minecraft_chat_server/Cargo.toml
-  - crates/data/world/mcrs_minecraft_chunk/Cargo.toml
+  - crates/data/storage/mcrs_minecraft_chunk/Cargo.toml
   - crates/app/mcrs_minecraft_client/Cargo.toml
   - crates/engine/client/mcrs_minecraft_client_entity/Cargo.toml
-  - crates/app/mcrs_minecraft_client_gui/Cargo.toml
+  - crates/app/gui/mcrs_minecraft_gui_container/Cargo.toml
   - crates/data/registry/mcrs_minecraft_client_jar/Cargo.toml
   - crates/rules/ui/mcrs_minecraft_client_options/Cargo.toml
   - crates/rules/ui/mcrs_minecraft_client_widget/Cargo.toml
@@ -75,7 +73,9 @@ sources:
   - crates/rules/command/mcrs_minecraft_command_argument/Cargo.toml
   - crates/rules/command/mcrs_minecraft_command_argument_vanilla/Cargo.toml
   - crates/rules/command/mcrs_minecraft_command_coordinate/Cargo.toml
-  - crates/engine/core/mcrs_minecraft_command_engine/Cargo.toml
+  - crates/engine/command/mcrs_minecraft_command_context/Cargo.toml
+  - crates/engine/command/mcrs_minecraft_command_effects/Cargo.toml
+  - crates/engine/command/mcrs_minecraft_command_engine/Cargo.toml
   - crates/rules/command/mcrs_minecraft_command_registry/Cargo.toml
   - crates/data/protocol/mcrs_minecraft_command_tree/Cargo.toml
   - crates/vanilla/command/mcrs_minecraft_vanilla_command/Cargo.toml
@@ -92,65 +92,80 @@ sources:
   - crates/engine/entity/mcrs_minecraft_engine_brain/Cargo.toml
   - crates/engine/entity/mcrs_minecraft_engine_damage/Cargo.toml
   - crates/engine/entity/mcrs_minecraft_engine_entity_motion/Cargo.toml
+  - crates/engine/entity/mcrs_minecraft_engine_entity_motion_state/Cargo.toml
   - crates/engine/entity/mcrs_minecraft_engine_entity_motion_replication/Cargo.toml
   - crates/engine/player/mcrs_minecraft_engine_inventory_click/Cargo.toml
   - crates/engine/player/mcrs_minecraft_engine_inventory_menu/Cargo.toml
-  - crates/engine/player/mcrs_minecraft_engine_item/Cargo.toml
+  - crates/engine/item/mcrs_minecraft_engine_item/Cargo.toml
+  - crates/engine/entity/mcrs_minecraft_engine_mob/Cargo.toml
   - crates/engine/entity/mcrs_minecraft_engine_mob_attributes/Cargo.toml
   - crates/engine/entity/mcrs_minecraft_engine_physics/Cargo.toml
   - crates/engine/player/mcrs_minecraft_engine_player_vitals/Cargo.toml
   - crates/engine/core/mcrs_minecraft_engine_registries/Cargo.toml
-  - crates/engine/core/mcrs_minecraft_engine_server/Cargo.toml
+  - crates/engine/host/mcrs_minecraft_engine_server/Cargo.toml
   - crates/engine/world/mcrs_minecraft_engine_world/Cargo.toml
   - crates/data/entity/mcrs_minecraft_entity/Cargo.toml
   - crates/render/entity/mcrs_minecraft_entity_animation/Cargo.toml
   - crates/data/entity/mcrs_minecraft_attribute_key/Cargo.toml
   - crates/data/entity/mcrs_minecraft_entity_attribute/Cargo.toml
   - crates/data/entity/mcrs_minecraft_entity_key/Cargo.toml
+  - crates/render/entity/mcrs_minecraft_entity_geometry/Cargo.toml
   - crates/render/entity/mcrs_minecraft_entity_model/Cargo.toml
   - crates/render/entity/mcrs_minecraft_entity_render/Cargo.toml
   - crates/rules/entity/mcrs_minecraft_entity_visual/Cargo.toml
+  - crates/rules/entity/mcrs_minecraft_entity_visual_frame/Cargo.toml
   - crates/data/world/mcrs_minecraft_environment/Cargo.toml
+  - crates/data/world/mcrs_minecraft_environment_attribute/Cargo.toml
   - crates/rules/world/mcrs_minecraft_falling_block/Cargo.toml
   - crates/render/shader/mcrs_minecraft_fog/Cargo.toml
   - crates/data/entity/mcrs_minecraft_game_mode/Cargo.toml
   - crates/data/registry/mcrs_minecraft_game_registries/Cargo.toml
   - crates/data/world/mcrs_minecraft_game_rule/Cargo.toml
   - crates/rules/mob/mcrs_minecraft_goals/Cargo.toml
-  - crates/data/world/mcrs_minecraft_heightmap/Cargo.toml
+  - crates/data/storage/mcrs_minecraft_heightmap/Cargo.toml
   - crates/data/variant/mcrs_minecraft_instrument/Cargo.toml
   - crates/rules/inventory/mcrs_minecraft_inventory_click/Cargo.toml
   - crates/rules/inventory/mcrs_minecraft_inventory_drag/Cargo.toml
   - crates/engine/client/mcrs_minecraft_inventory_client/Cargo.toml
+  - crates/engine/client/mcrs_minecraft_inventory_input/Cargo.toml
+  - crates/engine/client/mcrs_minecraft_inventory_predict/Cargo.toml
   - crates/rules/inventory/mcrs_minecraft_inventory_client_view/Cargo.toml
   - crates/rules/inventory/mcrs_minecraft_inventory_file/Cargo.toml
   - crates/rules/inventory/mcrs_minecraft_inventory_menu/Cargo.toml
   - crates/rules/inventory/mcrs_minecraft_inventory_player/Cargo.toml
   - crates/engine/player/mcrs_minecraft_inventory_server/Cargo.toml
+  - crates/engine/player/mcrs_minecraft_inventory_server_decode/Cargo.toml
+  - crates/engine/player/mcrs_minecraft_inventory_server_sync/Cargo.toml
   - crates/rules/inventory/mcrs_minecraft_inventory_transaction/Cargo.toml
   - crates/data/item/mcrs_minecraft_item/Cargo.toml
   - crates/rules/entity/mcrs_minecraft_item_entity/Cargo.toml
   - crates/data/item/mcrs_minecraft_item_key/Cargo.toml
-  - crates/data/item/mcrs_minecraft_item_stack/Cargo.toml
+  - crates/data/item/mcrs_minecraft_item_predicate/Cargo.toml
+  - crates/data/stack/mcrs_minecraft_item_shape/Cargo.toml
+  - crates/data/stack/mcrs_minecraft_item_stack/Cargo.toml
   - crates/data/item/mcrs_minecraft_item_table/Cargo.toml
   - crates/data/registry/mcrs_minecraft_keys/Cargo.toml
   - crates/wire/mcrs_minecraft_lang/Cargo.toml
   - crates/rules/world/mcrs_minecraft_light_color/Cargo.toml
   - crates/rules/world/mcrs_minecraft_light_engine/Cargo.toml
+  - crates/data/block/mcrs_minecraft_location_predicate/Cargo.toml
   - crates/render/shader/mcrs_minecraft_light_render/Cargo.toml
   - crates/data/variant/mcrs_minecraft_loot/Cargo.toml
   - crates/rules/inventory/mcrs_minecraft_loot_condition/Cargo.toml
+  - crates/rules/inventory/mcrs_minecraft_loot_condition_bake/Cargo.toml
   - crates/rules/inventory/mcrs_minecraft_loot_table/Cargo.toml
+  - crates/rules/inventory/mcrs_minecraft_loot_table_bake/Cargo.toml
   - crates/data/variant/mcrs_minecraft_map_decoration/Cargo.toml
   - crates/rules/ui/mcrs_minecraft_menu_geometry/Cargo.toml
-  - crates/render/world/mcrs_minecraft_mesh/Cargo.toml
+  - crates/render/mesh/mcrs_minecraft_mesh/Cargo.toml
   - crates/rules/mob/mcrs_minecraft_mob_control/Cargo.toml
-  - crates/render/world/mcrs_minecraft_model/Cargo.toml
+  - crates/render/model/mcrs_minecraft_block_model/Cargo.toml
   - crates/data/registry/mcrs_minecraft_model_file/Cargo.toml
   - crates/rules/entity/mcrs_minecraft_move_predict/Cargo.toml
   - crates/network/mcrs_minecraft_move_validate/Cargo.toml
   - crates/wire/mcrs_minecraft_nbt/Cargo.toml
   - crates/wire/mcrs_minecraft_nbt_path/Cargo.toml
+  - crates/wire/mcrs_minecraft_nbt_serde/Cargo.toml
   - crates/network/mcrs_minecraft_network/Cargo.toml
   - crates/data/worldgen/mcrs_minecraft_noise/Cargo.toml
   - crates/base/math/mcrs_minecraft_numeric/Cargo.toml
@@ -163,8 +178,11 @@ sources:
   - crates/data/variant/mcrs_minecraft_predicate/Cargo.toml
   - crates/wire/mcrs_minecraft_profile/Cargo.toml
   - crates/wire/mcrs_minecraft_protocol/Cargo.toml
-  - crates/data/protocol/mcrs_minecraft_protocol_game/Cargo.toml
+  - crates/data/protocol/mcrs_minecraft_protocol_field/Cargo.toml
+  - crates/data/protocol/mcrs_minecraft_protocol_clientbound/Cargo.toml
+  - crates/data/protocol/mcrs_minecraft_protocol_serverbound/Cargo.toml
   - crates/base/math/mcrs_minecraft_random/Cargo.toml
+  - crates/rules/world/mcrs_minecraft_random_tick/Cargo.toml
   - crates/data/item/mcrs_minecraft_recipe/Cargo.toml
   - crates/engine/world/mcrs_minecraft_region_disk/Cargo.toml
   - crates/data/registry/mcrs_minecraft_registries/Cargo.toml
@@ -174,8 +192,10 @@ sources:
   - crates/render/world/mcrs_minecraft_render_controller/Cargo.toml
   - crates/render/world/mcrs_minecraft_render_probe/Cargo.toml
   - crates/engine/entity/mcrs_minecraft_replication/Cargo.toml
+  - crates/engine/entity/mcrs_minecraft_replication_codec/Cargo.toml
   - crates/base/vocab/mcrs_minecraft_resource/Cargo.toml
-  - crates/data/world/mcrs_minecraft_save/Cargo.toml
+  - crates/render/model/mcrs_minecraft_resource_set/Cargo.toml
+  - crates/data/storage/mcrs_minecraft_save/Cargo.toml
   - crates/vanilla/server/mcrs_minecraft_server/Cargo.toml
   - crates/app/mcrs_minecraft_server_settings/Cargo.toml
   - crates/rules/world/mcrs_minecraft_simulation/Cargo.toml
@@ -185,7 +205,6 @@ sources:
   - crates/data/registry/mcrs_minecraft_static_registry/Cargo.toml
   - crates/rules/entity/mcrs_minecraft_swing/Cargo.toml
   - crates/wire/mcrs_minecraft_text/Cargo.toml
-  - crates/wire/bedrock/mcrs_minecraft_text_bedrock/Cargo.toml
   - crates/wire/mcrs_minecraft_text_flatten/Cargo.toml
   - crates/data/variant/mcrs_minecraft_trim/Cargo.toml
   - crates/data/worldgen/mcrs_minecraft_value_provider/Cargo.toml
@@ -194,12 +213,15 @@ sources:
   - crates/vanilla/player/mcrs_minecraft_vanilla_death/Cargo.toml
   - crates/vanilla/world/mcrs_minecraft_vanilla_falling_block/Cargo.toml
   - crates/vanilla/player/mcrs_minecraft_vanilla_inventory/Cargo.toml
+  - crates/vanilla/player/mcrs_minecraft_vanilla_inventory_persistence/Cargo.toml
   - crates/vanilla/player/mcrs_minecraft_vanilla_item_entity/Cargo.toml
+  - crates/vanilla/player/mcrs_minecraft_vanilla_item_launch/Cargo.toml
   - crates/vanilla/world/mcrs_minecraft_vanilla_light/Cargo.toml
   - crates/vanilla/player/mcrs_minecraft_vanilla_respawn/Cargo.toml
   - crates/vanilla/player/mcrs_minecraft_vanilla_swing/Cargo.toml
   - crates/vanilla/world/mcrs_minecraft_vanilla_worldgen/Cargo.toml
-  - crates/data/world/mcrs_minecraft_volume/Cargo.toml
+  - crates/vanilla/world/mcrs_minecraft_vanilla_worldgen_noise/Cargo.toml
+  - crates/data/storage/mcrs_minecraft_volume/Cargo.toml
   - crates/wire/mcrs_minecraft_wire/Cargo.toml
   - crates/wire/mcrs_minecraft_wire_macros/Cargo.toml
   - crates/rules/worldgen/mcrs_minecraft_worldgen/Cargo.toml
@@ -212,26 +234,30 @@ sources:
   - crates/data/density/mcrs_minecraft_worldgen_density_router/Cargo.toml
   - crates/data/feature/mcrs_minecraft_worldgen_feature/Cargo.toml
   - crates/rules/worldgen/mcrs_minecraft_worldgen_feature_place/Cargo.toml
+  - crates/rules/worldgen/mcrs_minecraft_worldgen_tree_place/Cargo.toml
+  - crates/rules/worldgen/mcrs_minecraft_worldgen_underground_place/Cargo.toml
+  - crates/rules/worldgen/mcrs_minecraft_worldgen_vegetation_place/Cargo.toml
   - crates/rules/worldgen/mcrs_minecraft_worldgen_generator/Cargo.toml
   - crates/data/worldgen/mcrs_minecraft_worldgen_structure/Cargo.toml
   - crates/rules/worldgen/mcrs_minecraft_worldgen_structure_place/Cargo.toml
+  - crates/rules/worldgen/mcrs_minecraft_worldgen_template_place/Cargo.toml
   - crates/data/worldgen/mcrs_minecraft_worldgen_surface/Cargo.toml
   - crates/data/worldgen/mcrs_minecraft_worldgen_fixtures/Cargo.toml
   - crates/base/math/mcrs_molang/Cargo.toml
   - tools/mcrs_test_alloc/Cargo.toml
   - crates/base/vocab/mcrs_voxel/Cargo.toml
-  - crates/data/world/mcrs_minecraft_anvil/src/lib.rs
-  - crates/data/world/mcrs_minecraft_chunk/src/lib.rs
+  - crates/data/storage/mcrs_minecraft_anvil/src/lib.rs
+  - crates/data/storage/mcrs_minecraft_chunk/src/lib.rs
   - crates/wire/mcrs_minecraft_nbt/src/lib.rs
   - crates/base/math/mcrs_minecraft_random/src/lib.rs
   - crates/vanilla/server/mcrs_minecraft_server/src/lib.rs
   - crates/engine/entity/mcrs_minecraft_engine_entity_motion/src/motion_step.rs
   - crates/engine/entity/mcrs_minecraft_engine_entity_motion/src/motion_pass_plugin.rs
-  - crates/app/mcrs_minecraft_client_gui/src/health_hud.rs
-  - crates/app/mcrs_minecraft_client_gui/src/death_screen_plugin.rs
-  - crates/engine/client/mcrs_minecraft_client_world/src/health_packets.rs
+  - crates/app/gui/mcrs_minecraft_gui_hud/src/health_hud.rs
+  - crates/app/gui/mcrs_minecraft_gui_in_world/src/death_screen_plugin.rs
+  - crates/engine/client/mcrs_minecraft_client_player/src/health_packets.rs
   - crates/rules/ui/mcrs_minecraft_menu_geometry/src/lib.rs
-  - crates/app/mcrs_minecraft_client_gui/src/lib.rs
+  - crates/app/gui/mcrs_minecraft_gui_container/src/lib.rs
   - crates/vanilla/command/mcrs_minecraft_vanilla_command/src/plugin.rs
   - examples/inventory_bot_click/src/headless_client_plugin.rs
   - issue:296
@@ -246,8 +272,18 @@ sources:
   - crates/rules/inventory/mcrs_minecraft_container_gesture/Cargo.toml
   - crates/engine/world/mcrs_minecraft_engine_block/Cargo.toml
   - crates/engine/world/mcrs_minecraft_engine_columns/Cargo.toml
-  - crates/engine/core/mcrs_minecraft_engine_edge/Cargo.toml
-  - crates/engine/core/mcrs_minecraft_engine_host/Cargo.toml
+  - crates/engine/world/mcrs_minecraft_engine_column_streams/Cargo.toml
+  - crates/engine/world/mcrs_minecraft_engine_tick/Cargo.toml
+  - crates/engine/entity/mcrs_minecraft_engine_entity/Cargo.toml
+  - crates/engine/world/mcrs_minecraft_engine_dimension/Cargo.toml
+  - crates/engine/world/mcrs_minecraft_engine_session/Cargo.toml
+  - crates/engine/world/mcrs_minecraft_engine_section/Cargo.toml
+  - crates/engine/world/mcrs_minecraft_engine_block_update/Cargo.toml
+  - crates/engine/world/mcrs_minecraft_engine_column_lifecycle/Cargo.toml
+  - crates/engine/host/mcrs_minecraft_engine_edge/Cargo.toml
+  - crates/engine/host/mcrs_minecraft_engine_host/Cargo.toml
+  - crates/engine/host/mcrs_minecraft_engine_cells/Cargo.toml
+  - crates/engine/host/mcrs_minecraft_engine_channel/Cargo.toml
   - crates/engine/player/mcrs_minecraft_engine_player/Cargo.toml
   - crates/engine/core/mcrs_minecraft_engine_shared/Cargo.toml
   - crates/render/gui/mcrs_minecraft_font/Cargo.toml
@@ -258,25 +294,21 @@ sources:
   - crates/render/gui/mcrs_minecraft_gui_render/src/gui_items.rs
   - crates/render/gui/mcrs_minecraft_gui_scene/Cargo.toml
   - crates/render/gui/mcrs_minecraft_gui_screen/Cargo.toml
-  - crates/data/item/mcrs_minecraft_item_component/Cargo.toml
   - crates/rules/mob/mcrs_minecraft_pathfind/Cargo.toml
   - crates/data/registry/mcrs_minecraft_resource_pack/Cargo.toml
   - crates/vanilla/player/mcrs_minecraft_vanilla_player_attack/Cargo.toml
-  - crates/network/mcrs_raknet/Cargo.toml
   - docs/crates.md
   - docs/rfd/0005-gui-crates.md
   - docs/rfd/0007-engine-crate-map.md
   - examples/worldgen_preview/README.md
   - crates/data/item/mcrs_minecraft_item/src/lib.rs
-  - crates/engine/core/mcrs_minecraft_engine_server/src/lib.rs
+  - crates/engine/host/mcrs_minecraft_engine_server/src/lib.rs
   - crates/wire/mcrs_minecraft_text_flatten/src/lib.rs
   - crates/wire/mcrs_minecraft_text_flatten/src/flatten.rs
   - crates/wire/mcrs_minecraft_text_flatten/src/plain_text.rs
-  - crates/data/item/mcrs_minecraft_item_component/src/lib.rs
-  - crates/data/item/mcrs_minecraft_item_component/src/for_each_builtin.rs
-  - crates/data/item/mcrs_minecraft_item/src/component/consume.rs
+  - crates/data/stack/mcrs_minecraft_item_stack/src/lib.rs
   - crates/data/item/mcrs_minecraft_item_table/src/item_table.rs
-  - crates/data/item/mcrs_minecraft_item_stack/src/stack_with_table.rs
+  - crates/data/item/mcrs_minecraft_item_table/src/stack_with_table.rs
 verified:
   snapshot: 26.4-snapshot-7
   commit: 1cf84286c
@@ -295,7 +327,7 @@ The tables below are maintained by hand from every crate manifest and the three 
 
 ## How to read the tables
 
-The crates are grouped by the layers in [AGENTS.md](https://github.com/PfauLabs/mcrs/blob/main/AGENTS.md#layers). CI checks only some parts of the layer rule. The wire and network crates must not link game data. The crates that bake models, resolve item icons or draw entities must not link the network, a client or a server, so that a viewer works without a connection. The play-state packets in `mcrs_minecraft_protocol_game` must not link the inventory layout or click, player-slot and transaction rules; their menu keys come from `mcrs_minecraft_menu_key`. `mcrs_minecraft_vanilla_inventory` must not depend on the packet edge of the inventory. `mcrs_minecraft_engine_item`, `mcrs_minecraft_player_holders` and `mcrs_minecraft_inventory_client` must not link the server-only crates `mcrs_minecraft_engine_server`, `mcrs_minecraft_save` and `mcrs_minecraft_server`, so that a client can use them.
+The crates are grouped by the layers in [AGENTS.md](https://github.com/PfauLabs/mcrs/blob/main/AGENTS.md#layers). CI checks only some parts of the layer rule. The wire and network crates must not link game data. The crates that bake models, resolve item icons or draw entities must not link the network, a client or a server, so that a viewer works without a connection. The play-state packet crates `mcrs_minecraft_protocol_field`, `mcrs_minecraft_protocol_clientbound` and `mcrs_minecraft_protocol_serverbound` must not link the inventory layout or click, player-slot and transaction rules; their menu keys come from `mcrs_minecraft_menu_key`. `mcrs_minecraft_vanilla_inventory` and `mcrs_minecraft_vanilla_inventory_persistence` must not depend on the packet edge of the inventory. `mcrs_minecraft_engine_item`, `mcrs_minecraft_player_holders`, `mcrs_minecraft_inventory_client`, `mcrs_minecraft_inventory_input` and `mcrs_minecraft_inventory_predict` must not link the server-only crates `mcrs_minecraft_engine_server`, `mcrs_minecraft_save` and `mcrs_minecraft_server`, so that a client can use them.
 
 The layer of a crate is not stored anywhere in the code. It was assigned by hand from the layer list in AGENTS.md and the crate description, and no check confirms it, so use it as a guide.
 
@@ -317,7 +349,7 @@ The table below names the crates to start with for five kinds of project. Use a 
 | You build | Start with | State |
 |---|---|---|
 | A proxy | `mcrs_minecraft_protocol` and `mcrs_minecraft_network`. Both are on the no-Bevy list, and `xtask` checks that they do not link game data | The crates exist. The proxy library itself, with routing and forwarding, is tracked in <Status issue={296} />, and online mode in <Status issue={82} /> |
-| A bot | The same two crates, plus `mcrs_minecraft_client_world`, which keeps the world state of a client without a window or a renderer. It is not on the no-Bevy list. For the inventory add `mcrs_minecraft_inventory_client`, which applies the inventory packets and predicts and sends clicks, and `mcrs_minecraft_container_click`, which represents the click kind, button and menu entry | The client state is split from rendering (<Status issue={301} />). The walker bot is tracked in <Status issue={302} /> |
+| A bot | The same two crates, plus `mcrs_minecraft_client_world`, which keeps the world state of a client without a window or a renderer. It is not on the no-Bevy list. For the inventory add `mcrs_minecraft_inventory_client`, which applies the inventory packets, `mcrs_minecraft_inventory_input`, which holds the clicks that a bot asks for, `mcrs_minecraft_inventory_predict`, which predicts and sends them, and `mcrs_minecraft_container_click`, which represents the click kind, button and menu entry | The client state is split from rendering (<Status issue={301} />). The walker bot is tracked in <Status issue={302} /> |
 | A map or a world viewer | `mcrs_minecraft_anvil` for regions (also on the wasm32 list), `mcrs_minecraft_chunk` and `mcrs_minecraft_block` for the data, `mcrs_minecraft_mesh` for meshes | The crates exist. Top-down tiles without a window are tracked in <Status issue={297} />, and a model viewer in <Status issue={298} /> |
 | A tool for NBT, commands or data packs | `mcrs_minecraft_nbt`, `mcrs_minecraft_snbt`, `mcrs_minecraft_nbt_path`, `mcrs_command`, `mcrs_command_graph`, `mcrs_command_reader`, `mcrs_command_syntax`, `mcrs_minecraft_datapack` | The crates exist. `mcrs_command` and `mcrs_minecraft_snbt` read and write what the game reads and writes. `mcrs_minecraft_nbt_path` parses an NBT path and selects, creates and sets tags, but no test compares it with the game yet |
 | A world generator preview | `mcrs_minecraft_worldgen_generator` and the `mcrs_minecraft_worldgen_*` crates | The [standalone generator API](/docs/en/crates/use-as-library/#library-entry-points) powers `worldgen_preview` without Bevy; parity tests cover reference seeds |
@@ -338,14 +370,12 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 | `mcrs_command_graph` | A command graph with typed argument handles, its builder and its usage text, generic over the arguments, the requirement and the handler | yes | yes | - |
 | `mcrs_command_reader` | The string reader of a command line, its numbers and the built-in arguments | yes | yes | - |
 | `mcrs_command_syntax` | The spans, the syntax errors and the suggestion list of a command line | yes | yes | - |
-| `mcrs_minecraft_bedrock_protocol` | Bedrock Edition protocol crate: batch framing, compression and the handshake packets | yes | - | - |
-| `mcrs_minecraft_bedrock_wire` | Bedrock Edition wire encoding: varints, little-endian primitives, byte arrays and the packet header | yes | yes | - |
-| `mcrs_minecraft_bedrock_wire_macros` | Derive macros for the codec traits of mcrs_minecraft_bedrock_wire | yes | - | - |
 | `mcrs_minecraft_core` | Directions and axes, bounding boxes, voxel shapes, rotation and mirror, heightmap names, codec helpers such as is_default, and the game version | yes | - | - |
 | `mcrs_minecraft_game_mode` | The game modes of a player, their names and their wire forms, and the abilities that a game mode gives | yes | - | - |
-| `mcrs_minecraft_keys` | Names of the vanilla registries no crate keys by a type, with their entries and tags | yes | - | yes |
-| `mcrs_minecraft_nbt` | NBT tags and the Nbt type, serde serializers and deserializers, the three encodings, compression and the read budget | yes | - | - |
+| `mcrs_minecraft_keys` | Names of the vanilla registries no crate keys by a type, and the entries of those with a typed reader | yes | - | yes |
+| `mcrs_minecraft_nbt` | NBT tags and the Nbt type, their binary read and write in three encodings, their wire codecs and the read budget | yes | - | - |
 | `mcrs_minecraft_nbt_path` | An NBT path read from text, and its selection, get-or-create and set on NBT tags | yes | - | - |
+| `mcrs_minecraft_nbt_serde` | The serde format of NBT over the binary form and the tag tree, the gzip files and serde values on the wire | yes | - | - |
 | `mcrs_minecraft_numeric` | Bit-exact numeric operations: integer division, comparisons, interpolation, angle wrap, sine tables and the arctangent | yes | - | - |
 | `mcrs_minecraft_profile` | Game profiles, their properties and the resolvable profile of a player head | yes | - | - |
 | `mcrs_minecraft_protocol` | Protocol library for Minecraft: Java Edition: framing, compression, and the handshake, status, login and configuration packets | yes | - | yes |
@@ -364,18 +394,16 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 | Crate | Description | No Bevy | no_std | wasm32 |
 |---|---|---|---|---|
 | `mcrs_minecraft_network` | Protocol library for Minecraft: Java Edition | yes | - | - |
-| `mcrs_raknet` | Sans-IO RakNet transport implementation with an optional tokio UDP driver | yes | yes | - |
 
 ### Layer 3: Game data and rules
 
 | Crate | Description | No Bevy | no_std | wasm32 |
 |---|---|---|---|---|
 | `mcrs_atomic_file` | Atomic file replacement: write a temporary file beside the target, sync it and rename it, and sync a directory | yes | - | yes |
-| `mcrs_minecraft_anvil` | Anvil region files and chunk records: RegionFile, parse_chunk, write_chunk, and the saved ticks, structure starts and retrogen data | yes | - | yes |
+| `mcrs_minecraft_anvil` | Anvil chunk records: parse_chunk, write_chunk, the stored column, and the saved ticks, structure starts and retrogen data | yes | - | yes |
 | `mcrs_minecraft_assets` | Data pack loading: JSON loaders, the registry access and the load state | - | - | - |
 | `mcrs_minecraft_attribute_key` | The attribute vocabulary of an entity: the attribute keys, their definitions, their modifier operations and the fold of a base value and its modifiers | yes | - | - |
 | `mcrs_minecraft_banner_pattern` | The banner pattern registry value, its keys and its tag keys | yes | - | - |
-| `mcrs_minecraft_bedrock_protocol_game` | Bedrock Edition game packets: StartGame, Text, MovePlayer, PlayerAuthInput, SetTime, UpdateBlock, ChunkColumn | yes | - | - |
 | `mcrs_minecraft_biome` | Biomes, climate parameters and biome sources | yes | - | - |
 | `mcrs_minecraft_biome_file` | The biome file as data packs write it, its built-in draft, and the columns it is stored as | yes | - | yes |
 | `mcrs_minecraft_block` | Block and fluid definitions, block tags and map colours | yes | - | - |
@@ -397,6 +425,7 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 | `mcrs_minecraft_container_click` | The content of a container click as a plain value: the click kind, the button and the clicked menu entry, with its wire codec | yes | yes | - |
 | `mcrs_minecraft_container_gesture` | The gesture state machine of a container screen without Bevy: press, drag, release, quick move and the double click, with the drag preview | yes | yes | - |
 | `mcrs_minecraft_creative_content` | The tab lists and the search list of the creative screen, built from the creative report and the session | yes | - | - |
+| `mcrs_minecraft_creative_geometry` | The geometry of the creative inventory screen as data: the window, the tabs, the scroll bar and the entry under the pointer | yes | - | - |
 | `mcrs_minecraft_creative_report` | The creative report: the stacks of each items tab of the creative screen and the feature flags of each item | yes | - | - |
 | `mcrs_minecraft_damage` | The hit procedure of a living entity without Bevy: the damage cooldown, the reductions, the absorption, the health change, the start of the death and the hit record | yes | yes | - |
 | `mcrs_minecraft_datapack` | The data pack stack: pack selection, pack.mcmeta, overlays, filters and the files each pack contributes | - | - | - |
@@ -406,7 +435,8 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 | `mcrs_minecraft_entity` | Plain identity types of the entity domain registries and the type data table of the entity types | yes | - | - |
 | `mcrs_minecraft_entity_attribute` | The attribute instances of an entity: the set of instances, their edits and changes, the saved form and the wire snapshot | yes | - | - |
 | `mcrs_minecraft_entity_key` | The keys of an entity without the physics kernel: its id, its UUID as its order key, the sources of a new UUID, its keyed random stream and the tile that holds it | yes | yes | - |
-| `mcrs_minecraft_environment` | Environment attributes, timelines and world clocks | yes | - | - |
+| `mcrs_minecraft_environment` | Environment timelines and world clocks | yes | - | - |
+| `mcrs_minecraft_environment_attribute` | Environment attributes, their values and their modifiers | yes | - | - |
 | `mcrs_minecraft_falling_block` | The rules of a falling block: which blocks fall, the start, the tick and the landing | yes | - | - |
 | `mcrs_minecraft_font` | The fonts, glyphs, text layout and client translations of a resource pack, on bevy_math without the Bevy app | - | - | - |
 | `mcrs_minecraft_game_registries` | The vanilla registry declarations and their loader: chat types, villager trades, world presets, test instances, enchantment providers and their keys | yes | - | - |
@@ -421,19 +451,23 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 | `mcrs_minecraft_inventory_menu` | The menu layout as a plain value: entries, quick-move routes, pick up all and drag permits | yes | - | - |
 | `mcrs_minecraft_inventory_player` | The slots of a player: their indices, slot limits and filters, and the insert rule | yes | yes | - |
 | `mcrs_minecraft_inventory_transaction` | The planner of an atomic inventory request: split, merge, swap and drop over slots, applied in full or rejected with a reason | yes | yes | - |
-| `mcrs_minecraft_item` | Item definitions and the item table, first-model components and ComponentPatch, ProtoStack and inventory values | yes | - | - |
-| `mcrs_minecraft_item_component` | The component vocabulary of the new stack model: modeled values, the builtin and component type enums, kind, count and typed patch | yes | - | - |
+| `mcrs_minecraft_item` | Item definitions and the item table, and the item values that text, dialogs and hover events carry | yes | - | - |
 | `mcrs_minecraft_item_entity` | The rules of an item entity: its counters, its start values, its pickup and its merge | yes | - | - |
 | `mcrs_minecraft_item_key` | The keys of the item registry and of its tags | yes | - | - |
-| `mcrs_minecraft_item_stack` | The saved, wire and hashed forms of an item stack and of each item component | yes | - | - |
+| `mcrs_minecraft_item_predicate` | The item predicate and the data component predicates, baked from their saved form and matched against an item stack | yes | - | yes |
+| `mcrs_minecraft_item_shape` | The shape of each item component type as data, and the check of a wire value by its shape | yes | - | - |
+| `mcrs_minecraft_item_stack` | The kind, count and patch of an item stack, and the saved, wire and hashed forms of a stack and of each item component | yes | - | - |
 | `mcrs_minecraft_item_table` | Item prototype tables, baking and item-name lookup | yes | - | - |
 | `mcrs_minecraft_item_tooltip` | The parts of an item tooltip as text values, from an item stack, the item table and the inputs the caller fills | yes | - | - |
 | `mcrs_minecraft_lang` | A language file of the game: translation patterns by key, and the strict parser of their placeholders | yes | - | - |
 | `mcrs_minecraft_light_color` | Light colours of block states and the light a held item emits | yes | - | - |
 | `mcrs_minecraft_light_engine` | Block and sky light propagation over sections, without Bevy | yes | - | - |
+| `mcrs_minecraft_location_predicate` | The location, block, fluid and light predicates, the world view that they read, and the smoke table | yes | - | yes |
 | `mcrs_minecraft_loot` | The keys of the loot registries | yes | - | yes |
-| `mcrs_minecraft_loot_condition` | The loot context, the loot conditions and the context number providers, baked and evaluated | yes | - | - |
-| `mcrs_minecraft_loot_table` | Loot tables as a data pack writes them, baked by id and evaluated | - | - | - |
+| `mcrs_minecraft_loot_condition` | The loot context, the condition nodes and their evaluation | yes | - | - |
+| `mcrs_minecraft_loot_condition_bake` | The bake of the loot conditions and the named entries from the data pack | yes | - | - |
+| `mcrs_minecraft_loot_table` | Loot table nodes and their evaluation into item stacks | - | - | - |
+| `mcrs_minecraft_loot_table_bake` | Bakes the loot tables of a data pack into the loot table nodes | - | - | - |
 | `mcrs_minecraft_map_decoration` | The keys of the map decoration type registry | yes | - | - |
 | `mcrs_minecraft_menu_geometry` | The geometry of a menu screen as data: the window area, the entry areas and the entry under the pointer | yes | - | - |
 | `mcrs_minecraft_menu_key` | The keys of the menu registry | yes | - | - |
@@ -446,9 +480,13 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 | `mcrs_minecraft_player_tick` | The tick of a player, the pose selection and the observed velocity | yes | - | - |
 | `mcrs_minecraft_pose` | The pose of an entity with its wire codec, and the dimensions of a player in each pose | yes | yes | - |
 | `mcrs_minecraft_potion` | The keys of the potion registry and of its tags, and the effects of each potion | yes | - | - |
-| `mcrs_minecraft_predicate` | The keys of the entity predicate and statistic registries, the views of the world and of the entities that a predicate reads, and the entity, location, block, fluid, light, distance and item predicates | yes | - | yes |
-| `mcrs_minecraft_protocol_game` | The play-state packets of Minecraft: Java Edition that carry game data: chunks, entities, items, recipes and chat | yes | - | yes |
+| `mcrs_minecraft_predicate` | The keys of the entity predicate and statistic registries, the view of the entities that a predicate reads, and the entity, damage and distance predicates | yes | - | yes |
+| `mcrs_minecraft_protocol_clientbound` | The clientbound play-state packets of Minecraft: Java Edition with their packet table: chunks, light, recipes, advancements, trades and chat | yes | - | yes |
+| `mcrs_minecraft_protocol_field` | The field types that the play-state packets of Minecraft: Java Edition share: entity metadata, hands, motion encodings and player data | yes | - | yes |
+| `mcrs_minecraft_protocol_serverbound` | The serverbound play-state packets of Minecraft: Java Edition and their packet table | yes | - | yes |
+| `mcrs_minecraft_random_tick` | Random tick draw of a world, with the tick scalars and the block update flags that the world storage shares with the block simulation | yes | - | - |
 | `mcrs_minecraft_recipe` | The ingredient and the keys of the recipe registries | yes | - | - |
+| `mcrs_minecraft_region_file` | Anvil region files: a container of compressed records, RegionFile, and the record payload, compression and writes | yes | - | yes |
 | `mcrs_minecraft_registries` | The Registries store: registry tables, tags, declarations, diagnostics, and the loader and wire forms of a registry snapshot | yes | - | - |
 | `mcrs_minecraft_registries_derive` | The registry_value attribute and the Resolve derive of mcrs_minecraft_registries | - | - | - |
 | `mcrs_minecraft_registry_catalog` | The STATIC_REGISTRIES table: the entry locations of every static registry | yes | - | yes |
@@ -459,7 +497,6 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 | `mcrs_minecraft_static_registry` | The StaticEntry trait and the helpers that number the entries of a static registry by protocol id | yes | - | - |
 | `mcrs_minecraft_structure_piece` | The saved form of a structure piece: the piece tags of the chunk record, their registry of piece types and its keys | yes | - | yes |
 | `mcrs_minecraft_swing` | Pure arm-swing cooldown window and status-effect duration scaling | yes | yes | - |
-| `mcrs_minecraft_text_bedrock` | A text component as a Bedrock formatted string or rawtext: dynamic parts resolved on the server, and the features Bedrock lacks counted | yes | - | - |
 | `mcrs_minecraft_text_flatten` | Styled text runs with Drawn and Plain projections, inherited styles and translations, plus a plain-string helper | yes | - | - |
 | `mcrs_minecraft_trim` | The values of the trim material and trim pattern registries | yes | - | - |
 | `mcrs_minecraft_value_provider` | Int, float and height providers and their codecs | yes | - | - |
@@ -473,11 +510,15 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 | `mcrs_minecraft_worldgen_density_jit` | The JIT kernels of the density evaluator: the cell kernel, the block kernel and their scratch | yes | - | - |
 | `mcrs_minecraft_worldgen_density_jit_emit` | The Cranelift lowering of the density evaluator: the emitter that turns a program into machine code | yes | - | - |
 | `mcrs_minecraft_worldgen_density_router` | The noise router: its build from the noise settings, the cell bounds, the cell lattice and the column bound | yes | - | - |
-| `mcrs_minecraft_worldgen_feature` | Configured and placed features: placement modifiers, tree placers, rule tests, template pools and structure templates; the generators are in worldgen_feature_place | yes | - | - |
-| `mcrs_minecraft_worldgen_feature_place` | The feature generators: trees, ores, geodes, templates and the rest of what a placed feature writes | yes | - | - |
+| `mcrs_minecraft_worldgen_feature` | Configured and placed features: placement modifiers, tree placers, rule tests, template pools and structure templates; the generators are in worldgen_feature_place, worldgen_tree_place, worldgen_underground_place and worldgen_vegetation_place | yes | - | - |
+| `mcrs_minecraft_worldgen_feature_place` | The feature generators of the early decoration steps and of the feature types that no decoration step holds: lakes, geodes, spikes, icebergs and dungeons | yes | - | - |
+| `mcrs_minecraft_worldgen_tree_place` | The tree generator and the block state providers, tables and helpers that the feature generators share | yes | - | - |
+| `mcrs_minecraft_worldgen_underground_place` | The feature generators of the underground decoration steps: ores, speleothems, springs, crevasses and terrain skins | yes | - | - |
+| `mcrs_minecraft_worldgen_vegetation_place` | The feature generators of the vegetal decoration step: plants, patches, mushrooms, fungi, corals and growths | yes | - | - |
 | `mcrs_minecraft_worldgen_generator` | The column pipeline of the noise chunk generator: fill, surface, carvers, features, structures and the read out of the save | yes | - | - |
 | `mcrs_minecraft_worldgen_structure` | Structures, structure sets, template pools, jigsaw assembly and structure placement | yes | - | - |
 | `mcrs_minecraft_worldgen_structure_place` | What the hardcoded structure pieces write: the piece canvas, the per-family painters and the after-place hooks | yes | - | - |
+| `mcrs_minecraft_worldgen_template_place` | The placement of a structure template and of the entities that a template makes | yes | - | - |
 | `mcrs_minecraft_worldgen_surface` | Surface rules: the material rule compiler and evaluator | yes | - | - |
 | `mcrs_minecraft_worldgen_fixtures` | The shipped asset corpus and the oracle dumps, read for tests | yes | - | - |
 
@@ -491,58 +532,82 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 | `mcrs_engine_store` | The data layer: versioned chunks by key in an in-memory cache over a disk store that the game supplies, reached as a stage on a link | yes | - | - |
 | `mcrs_engine_tile_delta` | The changes that enter the muxer and the codec that encodes them: tile deltas, entity events, tiers, tile blobs and the bytes of a viewer | yes | - | - |
 | `mcrs_minecraft_chat_server` | The chat handling of the server as a plugin that a user can replace | - | - | - |
-| `mcrs_minecraft_command_engine` | The command tree, the registration of commands and the run of the command lines of the players inside the tick of each dimension world | - | - | - |
+| `mcrs_minecraft_command_context` | What a command handler reads: the command set and its frozen tree, the command context with its targets, the invocation, the running command and the command failure | - | - | - |
+| `mcrs_minecraft_command_effects` | What a command plugin adds to the app and what its handler does to the server: the registrar and the tree builder, the handler tables, the call, the command output and outbox, the effect queue, the operator broadcast and the world access of a handler | - | - | - |
+| `mcrs_minecraft_command_engine` | The command pass and its plugin: the queue of the command lines of the players, their parse, their run inside the tick of each dimension world, and the answers to suggestion requests | - | - | - |
 | `mcrs_minecraft_dimension_environment` | Dimension types and the environment attribute layers of a dimension | yes | - | - |
 | `mcrs_minecraft_engine_block` | The block simulation of a dimension world: block updates, scheduled and random ticks, block break, digs and the mail of the block kernels | - | - | - |
+| `mcrs_minecraft_engine_block_update` | The block set request, the voxel update and the block drops | - | - | - |
 | `mcrs_minecraft_engine_brain` | The AI stage of the mobs of a dimension world: the snapshot of the mob entities, the stage run per tile beside the entity pass, the decisions applied through the mob controls | - | - | - |
-| `mcrs_minecraft_engine_columns` | The column store of a dimension world: cold and stored columns, column streams, the light codec, hot tickets, the column tick exchange and heightmap upkeep | - | - | - |
+| `mcrs_minecraft_engine_cells` | The dimension cells and the sub-app of a dimension: the cell tick, the cell mail, the sub-app builder, the entity id ranges, the roster, join placement, the chunk write settings and the autosave cadence | - | - | - |
+| `mcrs_minecraft_engine_channel` | The messages that cross between the host, the edge and a dimension: the dimension inputs and outputs, the command handoff, the dimension mail with its list edits, the held joins and the player roster rows | - | - | - |
+| `mcrs_minecraft_engine_column_lifecycle` | The loading, the tickets, the simulation area, the light gate and the trace of a column | - | - | - |
+| `mcrs_minecraft_engine_column_streams` | The column streams of a dimension world: the column packets, the light codec, held light and hot tickets | - | - | - |
+| `mcrs_minecraft_engine_columns` | The column store of a dimension world: cold and stored columns, column production, column light, the column tick exchange and heightmap upkeep | - | - | - |
 | `mcrs_minecraft_engine_damage` | The hit pipeline of a dimension world in Bevy: the queue of hit requests, the sorted apply step, the counters of the health state and the damage type rules from the registry | - | - | - |
+| `mcrs_minecraft_engine_dimension` | The facts of one dimension that a system reads: the dimension components, the list of dimensions, the world seed and save, the game rules, the entity ids and births, and the labels and queues of the dimension sub-app | - | - | - |
 | `mcrs_minecraft_engine_edge` | The network edge of the host: the bridge between the connections and the dimension worlds, sessions, dimension inputs and outputs, entity replication and column views | - | - | - |
+| `mcrs_minecraft_engine_entity` | The components that the server and the client both hold for an entity: transform, rotation, velocity, the player marker and the dimension change request | - | - | - |
 | `mcrs_minecraft_engine_entity_motion` | The motion of the moving entities that are not living, such as items and falling blocks, as Bevy components: one parallel pass with the physics kernel | - | - | - |
 | `mcrs_minecraft_engine_entity_motion_replication` | The replication of the moving entities, such as mobs, items and falling blocks: their network ids and their tile events for the muxer | - | - | - |
-| `mcrs_minecraft_engine_host` | The host of the dimension worlds: dimension cells, the sub-app builder, the roster, join placement, world state, autosave and the host plugins of the shared lists | - | - | - |
+| `mcrs_minecraft_engine_entity_motion_state` | The motion of a moving entity as other crates read it and write it: the motion components, the step outcome, the grid slot, the movers of a tick and the sets of the motion pass | - | - | - |
+| `mcrs_minecraft_engine_host` | The server-wide state of the host: the coordinator plugin, world state, the birth clock, and the host plugins of the game pause, the world clock, the server state and the op list | - | - | - |
 | `mcrs_minecraft_engine_inventory_click` | The driver of the Java click kernel over menu entities: the plan of a click against the open menu of a viewer and the drag of each menu | - | - | - |
 | `mcrs_minecraft_engine_inventory_menu` | Menus as entities of a viewer: layout, parts and buttons, with the commands that open and close them | - | - | - |
 | `mcrs_minecraft_engine_item` | Item stacks as entities: their components, their placement in slots or in the world, inventory requests and the equipped marker | - | - | - |
+| `mcrs_minecraft_engine_mob` | The mob of a dimension world as other crates read it: the mob components, the mob index, the mob changes, the entity writes, the spawn request and the physics tables | - | - | - |
 | `mcrs_minecraft_engine_mob_attributes` | The attribute instances of the mob entities of a dimension world: the apply system of their edits and the motion values of their bodies | - | - | - |
 | `mcrs_minecraft_engine_physics` | The entity pass of a dimension world in Bevy: the motion plugin, the mob spawn and the crowd damage over the entity components | - | - | - |
 | `mcrs_minecraft_engine_player` | The player flow of a dimension world: spawn and despawn, persistence, movement, teleport, dimension transfer and player tiles | - | - | - |
 | `mcrs_minecraft_engine_player_vitals` | The health state of the players of a dimension world: each player gets its vitals, hit record and defence when it spawns | - | - | - |
 | `mcrs_minecraft_engine_registries` | The RegistryLoadPlugin: loads the registries and items from the pack files, walks the app to playing, and hands the snapshot to each dimension world | - | - | - |
+| `mcrs_minecraft_engine_section` | The storage of sections and columns, and the world views | - | - | - |
 | `mcrs_minecraft_engine_server` | The server plugins of the engine without vanilla behaviour: the core, the dimension worlds, the listener with login, configuration, keep-alive and status, and the server loop | - | - | - |
+| `mcrs_minecraft_engine_session` | The session of a player, its chunk view and the area of interest | - | - | - |
 | `mcrs_minecraft_engine_shared` | The vocabulary of the engine crates: the packet bus messages, the player values that the host and the dimensions share, the ban, op and whitelist files, the persisted component registry, game time and the running dimensions | - | - | - |
-| `mcrs_minecraft_engine_world` | Chunk and column entities, dimensions, tickets, area of interest, sessions, the server loop, block updates and drops, game rules, and the world seed, birth clock and entity ids that new entities take | - | - | - |
+| `mcrs_minecraft_engine_tick` | The tick sets, the tick pace, the game pause and the birth clock | - | - | - |
+| `mcrs_minecraft_engine_world` | The dimension plugin, bundle and builders, and the server loop | - | - | - |
 | `mcrs_minecraft_region_disk` | The region disk layer: a column of the data layer as the anvil files under one dimension, with quarantine of damaged regions | - | - | - |
-| `mcrs_minecraft_replication` | The Minecraft side of entity replication: the muxer codec for players and mobs, mob trackers, delta bases for moves, spawn bundles, profile entries and the player list policy, as encoded packets | yes | - | - |
+| `mcrs_minecraft_replication` | The values of Minecraft entity replication that a dimension writes for the edge: player and mob reports, signals, spawn looks, attribute states, poses and the record encoder | yes | - | - |
+| `mcrs_minecraft_replication_codec` | The edge side of Minecraft entity replication: the muxer codec for players and mobs, mob trackers, delta bases for moves, metadata bundles, hold sets, delivery, motion and the player list policy, as encoded packets | yes | - | - |
 
 ### Layer 5: Vanilla
 
 | Crate | Description | No Bevy | no_std | wasm32 |
 |---|---|---|---|---|
-| `mcrs_minecraft_vanilla_command` | Vanilla commands, including execute, gamemode, teleport, locate, summon and time, fill, forceload, gamerule, weather and tick, and the command effects they write | - | - | - |
-| `mcrs_minecraft_inventory_client` | The client edge of the player inventory: the inventory packets of the server applied to the item holders of the local player, and the clicks of the local player predicted and sent | - | - | - |
-| `mcrs_minecraft_inventory_server` | The packet edge of the player inventory: packet decode, clicks to requests, and the sync of the inventory menu | - | - | - |
+| `mcrs_minecraft_vanilla_command` | Vanilla commands, including execute, gamemode, teleport, summon and time, fill, forceload, gamerule, weather and tick, and the command effects they write | - | - | - |
+| `mcrs_minecraft_inventory_client` | The client edge of the player inventory: the inventory packets of the server applied to the item holders of the local player | - | - | - |
+| `mcrs_minecraft_inventory_input` | The inventory input of a client: the menu clicks, the creative clicks and the hand actions that a screen or a bot asks for | - | - | - |
+| `mcrs_minecraft_inventory_predict` | The clicks and the hand actions of the local player, predicted on the item holders of the client and sent to the server | - | - | - |
+| `mcrs_minecraft_inventory_server` | The input side of the player inventory: InventoryInput applied as requests, and the view model MenuSync | - | - | - |
+| `mcrs_minecraft_inventory_server_decode` | The stock decode of the inventory packets of a client into the message InventoryInput | - | - | - |
+| `mcrs_minecraft_inventory_server_sync` | The sync of the open menus of a player into the inventory packets of the server | - | - | - |
 | `mcrs_minecraft_player_holders` | The holders of a player, their vanilla slot policy and the restore of their stacks | - | - | - |
 | `mcrs_minecraft_vanilla_attributes` | Vanilla sources of attribute modifiers on the players of a dimension world: the sprint state and creative mode | - | - | - |
 | `mcrs_minecraft_vanilla_block_place` | Vanilla block placing in the dimension worlds: a block item used on a block face places its block | - | - | - |
 | `mcrs_minecraft_vanilla_death` | Vanilla consequences of the death of a player: the drop of its inventory and of the stacks it holds, and the death message | - | - | - |
 | `mcrs_minecraft_vanilla_falling_block` | The vanilla falling block: a requested fall moves with the motion pass and lands as a block or an item | - | - | - |
-| `mcrs_minecraft_vanilla_inventory` | The gameplay of the player inventory: the hand actions, the close, the drops and the player file | - | - | - |
+| `mcrs_minecraft_vanilla_inventory` | The gameplay of the player inventory: the hand actions, the close and the drops | - | - | - |
+| `mcrs_minecraft_vanilla_inventory_persistence` | The persistence of the player inventory: the player file, the ender items, the carried stacks and the close at a departure | - | - | - |
 | `mcrs_minecraft_vanilla_item_entity` | The vanilla item entity: a dropped stack that moves with the motion pass, ages, merges and is picked up | - | - | - |
+| `mcrs_minecraft_vanilla_item_launch` | The launch of a vanilla item entity: how another crate asks for a dropped stack | - | - | - |
 | `mcrs_minecraft_vanilla_light` | Vanilla light wired into the dimension worlds: the block light table, the light engine driver of each dimension and the light updates sent to the players | - | - | - |
 | `mcrs_minecraft_vanilla_player_attack` | The melee attack of a player on an entity: the attack strength, the damage amount, the hit request from the attack packet and the knockback of the hit | - | - | - |
 | `mcrs_minecraft_vanilla_respawn` | Vanilla respawn of a dead player on its request, at the respawn position of the vanilla rules | - | - | - |
 | `mcrs_minecraft_vanilla_swing` | Vanilla arm swings in the dimension worlds: punch, stab, and attack_animation item components | - | - | - |
-| `mcrs_minecraft_vanilla_worldgen` | World generation wired into the dimension worlds: the routers, carvers, features and structures of each dimension, and the column scheduler that generates or reads its columns | - | - | - |
+| `mcrs_minecraft_vanilla_worldgen` | The vanilla world generation plugins: the worldgen registries and template assets, the feature decoration of the noise generator and the rebuild of saved monuments | - | - | - |
+| `mcrs_minecraft_vanilla_worldgen_noise` | The noise chunk generator wired into the dimension worlds: the plans of each dimension, the column scheduler, the structure index and the locate command | - | - | - |
 
 ### Layer 6: Rendering
 
 | Crate | Description | No Bevy | no_std | wasm32 |
 |---|---|---|---|---|
 | `mcrs_minecraft_entity_animation` | Entity animation on the CPU: clips, keyframes, the play list of a client entity, its scripts and the bone pose of a frame | yes | - | - |
-| `mcrs_minecraft_entity_model` | Entity geometry files of the Bedrock format: reading, baking to a static model and the GPU model records | yes | - | - |
+| `mcrs_minecraft_entity_geometry` | Entity geometry files of the Bedrock format: reading, validating and baking to a static model | yes | - | - |
+| `mcrs_minecraft_entity_model` | The baked entity model and the GPU model records | yes | - | - |
 | `mcrs_minecraft_entity_render` | GPU-driven entity rendering: persistent slots, the entity cull, the pose and expand passes and the gbuffer draw of the face records | - | - | - |
-| `mcrs_minecraft_entity_visual` | The state of an entity that a viewer draws: placement and interpolation, age, head and body yaw, walk, hurt and death, entity data and equipment, the tick that advances them and the values of one frame | - | - | - |
+| `mcrs_minecraft_entity_visual` | The state of an entity that a client tracks: placement and interpolation, age, head and body yaw, walk, hurt and death, entity data, equipment and pose ticks, the tick state of the server, and the tick that advances them | - | - | - |
+| `mcrs_minecraft_entity_visual_frame` | The values of one frame of an entity and the state that only a drawing host holds: light, bed, tick velocity and name tag | - | - | - |
 | `mcrs_minecraft_fog` | The fog parameters of one frame of the client: the fog colour and the fog distances | yes | yes | - |
 | `mcrs_minecraft_gui_atlas` | The GUI atlas of a resource pack: the sprites, the textures and the font pages stitched into one Bevy image, with the stitch requests and the image handles | - | - | - |
 | `mcrs_minecraft_gui_primitives` | The draw primitives of the GUI: text, sprites, tiled textures, outlined boxes, tooltips, item icons and their decorations | - | - | - |
@@ -550,14 +615,16 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 | `mcrs_minecraft_gui_scene` | The frame of the GUI: the layers of quads and item icons, the GUI size and pointer, the draw phases, the fade, the draw gates and the F3 chord state | - | - | - |
 | `mcrs_minecraft_gui_screen` | The screen stack of the client GUI: each open screen is an entity, with its order, the top marker, its Escape rule and the one Escape system | - | - | - |
 | `mcrs_minecraft_item_icon` | The icon of an item stack as a value, and the GUI-posed shaded meshes of the item models it draws | - | - | - |
+| `mcrs_minecraft_item_model` | The item model definitions of a Minecraft resource pack, their evaluation for an item stack and the baked item models | - | - | - |
 | `mcrs_minecraft_light_render` | Coloured block light for the lighting pass: a paged light volume propagated on the GPU | - | - | - |
 | `mcrs_minecraft_mesh` | Section meshing: greedy cube faces, fluids, block models, the packed quad layout and the buffer arena | yes | - | - |
-| `mcrs_minecraft_model` | Block and item models baked from a Minecraft resource pack: the pack, model files, sprite atlas, block catalog and item model trees | - | - | - |
+| `mcrs_minecraft_block_model` | Block models baked from a Minecraft resource pack: the model files and the block catalog | - | - | - |
 | `mcrs_minecraft_model_file` | Block model files, block state files and the face bake of a resource pack, with no Bevy | yes | - | - |
 | `mcrs_minecraft_pack_file` | Files of an entity pack: lenient JSON, the client entity file, load diagnostics and the compile of Molang fields | yes | - | - |
 | `mcrs_minecraft_render` | Deferred terrain and sky renderer: a G-buffer, one fullscreen lighting pass and forward translucents, drawn in ordered world pass stages | - | - | - |
 | `mcrs_minecraft_render_controller` | Render controllers of a client entity: the layers, their geometry, texture and visible bones in a frame | yes | - | - |
 | `mcrs_minecraft_render_probe` | GPU pass timings, CPU stage timings, draw counters and GPU warm-up for the terrain renderer | - | - | - |
+| `mcrs_minecraft_resource_set` | The loaded Minecraft resource pack: its files, the sprite atlas, the colormaps and the geometry of the block entities | - | - | - |
 
 ### Layer 7: Applications
 

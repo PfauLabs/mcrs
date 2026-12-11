@@ -14,11 +14,11 @@ use mcrs_minecraft_damage::HitOutcome;
 use mcrs_minecraft_damage::HitRecord;
 use mcrs_minecraft_damage::HurtRules;
 use mcrs_minecraft_damage::Vitals;
-use mcrs_minecraft_engine_entity_motion::GridSlot;
-use mcrs_minecraft_engine_entity_motion::MotionState;
-use mcrs_minecraft_engine_entity_motion::StepOutcome;
-use mcrs_minecraft_engine_world::birth_clock::BirthClock;
-use mcrs_minecraft_engine_world::entity::physics::Transform;
+use mcrs_minecraft_engine_entity::Transform;
+use mcrs_minecraft_engine_entity_motion_state::GridSlot;
+use mcrs_minecraft_engine_entity_motion_state::MotionState;
+use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
+use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::WriterKey;
 
@@ -212,7 +212,7 @@ fn counted_row(
     outcome: Option<&StepOutcome>,
     tick: Option<u64>,
 ) -> Option<GridRow> {
-    let row = slot?.row()?;
+    let row = slot?.0?;
     Some(match outcome {
         Some(outcome) if tick.is_some_and(|tick| outcome.is_of(tick)) => GridRow {
             position: outcome.start,

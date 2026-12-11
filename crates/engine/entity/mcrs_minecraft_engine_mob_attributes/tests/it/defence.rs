@@ -4,8 +4,8 @@ use mcrs_minecraft_damage::Defence;
 use mcrs_minecraft_engine_physics_fixtures::TestScene;
 use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_entity_attribute::InstanceEdit;
-use mcrs_minecraft_game_registries::registry_load::test_registries;
 use mcrs_minecraft_registries::CurrentRegistries;
+use mcrs_minecraft_registry_fixtures::test_registries;
 
 use crate::fixture;
 

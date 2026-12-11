@@ -7,18 +7,16 @@ use std::path::Path;
 
 use anyhow::{Context, bail};
 use glam::IVec3;
-use mcrs_minecraft_anvil::{
-    Chunk, Heightmaps, PaletteNames, RecordCompression, RecordPayload, RegionFile, Section,
-    SynchronousWrites, write_chunk,
-};
+use mcrs_minecraft_anvil::{Chunk, Heightmaps, PaletteNames, Section, write_chunk};
 use mcrs_minecraft_chunk::{ColumnHeights, VoxelId};
 use mcrs_minecraft_heightmap::build_column_heightmaps;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
+use mcrs_minecraft_region_file::{RecordCompression, RecordPayload, RegionFile, SynchronousWrites};
 use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density_function::{
     CONTINENTS, DEPTH, EROSION, RIDGES, TEMPERATURE, VEGETATION,
 };
-use mcrs_minecraft_worldgen_generator::staging::FilledSnapshot;
+use mcrs_minecraft_worldgen_staging::FilledSnapshot;
 use mcrs_voxel::ColumnPos;
 use mcrs_voxel::RegionPos;
 use serde::Serialize;
@@ -152,7 +150,7 @@ fn chunk_of(
     let maps = build_column_heightmaps(
         kept,
         &rows.clone().collect::<Vec<_>>(),
-        &data.fill.predicates,
+        &data.terrain.predicates,
     )
     .context("a column has no heightmaps")?;
     let longs = |heights: &ColumnHeights| {
@@ -168,11 +166,11 @@ fn chunk_of(
         .block_entities
         .iter()
         .filter(|entity| rows.contains(&(entity.position().y >> 4)))
-        .map(mcrs_minecraft_nbt::to_nbt_compound)
+        .map(mcrs_minecraft_nbt_serde::to_nbt_compound)
         .collect::<Result<Vec<_>, _>>()?;
     Ok(Chunk {
         pos,
-        status: mcrs_minecraft_anvil::ChunkStatus::Full,
+        status: mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus::Full,
         is_light_on: false,
         inhabited_time: 0,
         last_update: 0,
@@ -245,7 +243,7 @@ pub fn write_world(
 }
 
 pub fn write_climate(data: &GameData, grid: &ClimateGrid, file: &Path) -> anyhow::Result<()> {
-    let Some(router) = data.fill.terrain.as_ref().map(|terrain| &terrain.router) else {
+    let Some(router) = data.terrain.terrain.as_ref().map(|terrain| &terrain.router) else {
         bail!("the dimension has no noise router, so it has no climate");
     };
     let indices = [TEMPERATURE, VEGETATION, CONTINENTS, EROSION, DEPTH, RIDGES];

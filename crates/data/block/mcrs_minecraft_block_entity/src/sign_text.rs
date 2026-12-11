@@ -1,6 +1,6 @@
-use mcrs_minecraft_nbt::nbt_flag;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt_serde::nbt_flag;
 use serde::{Deserialize, Serialize};
 
 use crate::Text;
@@ -45,7 +45,7 @@ pub struct SignUpdate {
 
 impl SignUpdate {
     pub fn from_compound(compound: &NbtCompound) -> Result<Self, mcrs_minecraft_nbt::Error> {
-        mcrs_minecraft_nbt::from_tag(NbtTag::Compound(compound.clone()))
+        mcrs_minecraft_nbt_serde::from_tag(NbtTag::Compound(compound.clone()))
     }
 
     #[must_use]

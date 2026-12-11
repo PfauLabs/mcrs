@@ -20,6 +20,7 @@ mcrs_molang.workspace = true
 mcrs_molang_vm.workspace = true
 
 [dev-dependencies]
+mcrs_minecraft_entity_geometry.workspace = true
 mcrs_minecraft_fixtures.workspace = true
 criterion = { workspace = true }
 serde.workspace = true

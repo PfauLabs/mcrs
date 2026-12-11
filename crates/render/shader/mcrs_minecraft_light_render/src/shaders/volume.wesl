@@ -1,5 +1,5 @@
-import mcrs_minecraft_render::shaders::include::frame::camera;
-import mcrs_minecraft_render::shaders::include::lighting::lightmap;
+import mcrs_minecraft_render_layout::shaders::include::frame::camera;
+import mcrs_minecraft_render_layout::shaders::include::lighting::lightmap;
 
 struct VolumeTerms {
     ambient: vec4<f32>,

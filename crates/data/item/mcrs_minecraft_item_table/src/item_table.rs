@@ -1,10 +1,10 @@
 use alloc::boxed::Box;
 use alloc::vec::Vec;
 
-use mcrs_minecraft_item_component::Builtin;
-use mcrs_minecraft_item_component::Kind;
-use mcrs_minecraft_item_stack::NameLookup;
-use mcrs_minecraft_item_stack::NameTable;
+use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape::NameTable;
+use mcrs_minecraft_item_stack::Kind;
+use mcrs_minecraft_item_stack::OpaqueComponent;
 use mcrs_minecraft_item_stack::Prototype;
 use mcrs_minecraft_item_stack::Prototypes;
 use mcrs_minecraft_resource::ResourceLocation;
@@ -21,7 +21,7 @@ pub struct ItemTable {
 
 impl ItemTable {
     #[must_use]
-    pub fn leak(prototypes: impl IntoIterator<Item = Vec<Builtin>>) -> Self {
+    pub fn leak(prototypes: impl IntoIterator<Item = Vec<OpaqueComponent>>) -> Self {
         Self {
             prototypes: leak_prototypes(
                 prototypes

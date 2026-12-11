@@ -18,7 +18,7 @@ use mcrs_minecraft_gui_scene::WHITE;
 use mcrs_minecraft_gui_screen::GuiFade;
 use mcrs_minecraft_gui_screen::ScreenStack;
 use mcrs_minecraft_item_icon::{GuiVertex, IconLayer, IconMeshes, ItemIcon, Overlays};
-use mcrs_minecraft_model::atlas::rgba;
+use mcrs_minecraft_resource_set::atlas::rgba;
 
 pub(crate) fn push_quad(vertices: &mut Vec<GuiVertex>, quad: AtlasQuad, sprite: u32) {
     let AtlasQuad { rect, uv, colors } = quad;
@@ -441,13 +441,14 @@ mod tests {
     use super::*;
     use bevy::ecs::system::RunSystemOnce;
     use mcrs_minecraft_gui_scene::{inverted_sprite, sprite};
-    use mcrs_minecraft_item_component::{Count, Kind};
     use mcrs_minecraft_item_icon::{IconSources, resolve};
+    use mcrs_minecraft_item_model::item_model_asset::DisplayContext;
+    use mcrs_minecraft_item_model::item_model_context::ItemModelContext;
+    use mcrs_minecraft_item_shape::NameLookup;
+    use mcrs_minecraft_item_shape::NameTable;
     use mcrs_minecraft_item_stack::ItemStack;
-    use mcrs_minecraft_item_stack::StackWithTable;
-    use mcrs_minecraft_item_stack::{NameLookup, NameTable};
-    use mcrs_minecraft_model::item_model_asset::DisplayContext;
-    use mcrs_minecraft_model::item_model_context::ItemModelContext;
+    use mcrs_minecraft_item_stack::{Count, Kind};
+    use mcrs_minecraft_item_table::StackWithTable;
     use mcrs_minecraft_resource::ResourceLocation;
     use std::ops::Range;
 
@@ -575,6 +576,7 @@ mod tests {
         let sources = IconSources {
             models: &MODELS,
             registries: None,
+            links: None,
         };
         let icon = resolve(view, &sources, &ItemModelContext::new(DisplayContext::Gui));
         for (overlays, glyph_vertices) in [(Overlays::Stack, 24), (Overlays::None, 0)] {

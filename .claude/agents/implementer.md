@@ -32,7 +32,6 @@ You implement one change in mcrs. `CLAUDE.md` and the skills `rust-style` and
 
 Stop when the item is done, or when one of these holds:
 
-- your context passes 200k tokens;
 - the check fails twice for the same reason;
 - the change needs a file outside the brief, or a design choice the brief does not settle;
 - the specification that the brief cites is not ready (`docs/spec/README.md`, "Unresolved"), or it has a gap: the gap goes back as a

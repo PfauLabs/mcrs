@@ -10,14 +10,14 @@ use mcrs_minecraft_engine_inventory_menu::MenuCommandsExt;
 use mcrs_minecraft_engine_inventory_menu::MenuParts;
 use mcrs_minecraft_engine_inventory_menu::MenuTitle;
 use mcrs_minecraft_engine_inventory_menu::Menus;
-use mcrs_minecraft_engine_item::Slots;
+use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_inventory_menu::MenuLayout;
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_player_holders::PlayerHolders;
-use mcrs_minecraft_protocol_game::clientbound::ClientboundOpenScreen;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundOpenScreen;
 
 use crate::RemoteMenu;
-use crate::clear_first_slot::clear_first_slot;
+use crate::clear_first_slot;
 
 pub(crate) fn open_screen(
     received: On<Received<ClientboundOpenScreen<'static>>>,

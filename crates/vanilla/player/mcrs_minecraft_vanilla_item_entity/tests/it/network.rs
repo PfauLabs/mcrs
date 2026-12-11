@@ -1,23 +1,30 @@
 use bevy_ecs::world::World;
 use glam::DVec3;
 use mcrs_engine_tile_delta::EntityEvent;
-use mcrs_minecraft_engine_entity_motion::MotionState;
+use mcrs_minecraft_engine_entity_motion_state::MotionState;
 use mcrs_minecraft_engine_shared::TileEvents;
 use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_entity_key::{BirthSource, EntityId, EntityUuid, TileKey};
 use mcrs_minecraft_entity_tick::Rest;
+
 use mcrs_minecraft_item_entity::Cause;
 use mcrs_minecraft_item_entity::HandVelocity;
 use mcrs_minecraft_item_entity::ItemEntity;
 use mcrs_minecraft_item_entity::Start;
+use mcrs_minecraft_item_shape::NoNames;
+use mcrs_minecraft_item_shape::Typed;
+use mcrs_minecraft_item_stack::Count;
+use mcrs_minecraft_item_stack::Damage;
+use mcrs_minecraft_item_stack::ItemStack;
+use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_replication::MobReport;
 use mcrs_minecraft_replication::MobSignal;
 use mcrs_minecraft_replication::MobState;
 use mcrs_minecraft_replication::ReplicationData;
 use mcrs_minecraft_replication::SpawnLook;
 use mcrs_minecraft_vanilla_item_entity::Collect;
-use mcrs_minecraft_vanilla_item_entity::Form;
-use mcrs_minecraft_vanilla_item_entity::Launch;
+use mcrs_minecraft_vanilla_item_launch::Form;
+use mcrs_minecraft_vanilla_item_launch::Launch;
 use mcrs_voxel::BlockPos;
 
 use crate::fixture::DIRT;
@@ -29,6 +36,7 @@ use crate::fixture::app;
 use crate::fixture::collector;
 use crate::fixture::fill_slot;
 use crate::fixture::launch;
+use crate::fixture::launch_stack;
 use crate::fixture::move_collector;
 use crate::fixture::run;
 
@@ -98,7 +106,7 @@ fn ien_net_001_003_004_the_spawns_the_merged_stack_and_the_take_before_the_remov
             EntityEvent::Spawn(ReplicationData::Mob(MobReport::Spawn(spawn))) => {
                 assert_eq!(spawn.kind, &EntityTypeData::ITEM);
                 match &spawn.look {
-                    SpawnLook::Item(stack) => Some(stack.count),
+                    SpawnLook::Item(stack) => Some(stack.count()),
                     _ => None,
                 }
             }
@@ -116,7 +124,7 @@ fn ien_net_001_003_004_the_spawns_the_merged_stack_and_the_take_before_the_remov
         .iter()
         .filter_map(|(subject, event)| match event {
             EntityEvent::Data(ReplicationData::Mob(MobReport::Stack(stack))) => {
-                Some((*subject, stack.count))
+                Some((*subject, stack.count()))
             }
             _ => None,
         })
@@ -197,7 +205,7 @@ fn ien_pck_005_a_partial_pickup_sends_the_take_of_the_part_before_the_new_stack(
                 amount,
             }))) => Some(format!("take {amount} by {}", collector.0)),
             EntityEvent::Data(ReplicationData::Mob(MobReport::Stack(stack))) => {
-                Some(format!("stack {}", stack.count))
+                Some(format!("stack {}", stack.count()))
             }
             EntityEvent::Despawn => Some("despawn".to_owned()),
             _ => None,
@@ -337,4 +345,43 @@ fn published_by_tile(
                 .map(move |event| (tile, event.subject, event.event))
         })
         .collect()
+}
+
+#[test]
+fn the_spawn_of_a_stack_with_a_typed_patch_entry_carries_the_entry() {
+    let mut app = app();
+    let world = app.world_mut();
+    let table = *world.resource::<ItemTable>();
+    let count = Count::new(1).expect("a count above 0");
+    let stack = ItemStack::new(STONE, count)
+        .set_typed(Damage(5), &NoNames, &table)
+        .expect("a value in range");
+    launch_stack(
+        world,
+        stack,
+        Launch {
+            source: BirthSource::Block(BlockPos::new(0, 0, 0)),
+            form: Form::Fixed(Start {
+                position: DVec3::new(0.5, FLOOR, 0.5),
+                velocity: DVec3::ZERO,
+            }),
+            values: ItemEntity::default(),
+        },
+    );
+
+    let looks: Vec<SpawnLook> = run_publishing(&mut app, 1)
+        .into_iter()
+        .filter_map(|(_, event)| match event {
+            EntityEvent::Spawn(ReplicationData::Mob(MobReport::Spawn(spawn))) => Some(spawn.look),
+            _ => None,
+        })
+        .collect();
+    let [SpawnLook::Item(wire)] = looks.as_slice() else {
+        panic!("one item spawn, got {looks:?}");
+    };
+    assert_eq!(
+        wire.added_types(),
+        Ok(vec![Damage::TYPE]),
+        "the wire stack carries the damage entry"
+    );
 }

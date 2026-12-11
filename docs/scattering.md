@@ -329,7 +329,7 @@ descent per column before carving, which by the fast path of
 here the batch is the unit, and the set is the union of the distinct entries of
 every section palette of the nine snapshots
 (`VoxelPalette::for_each_distinct`,
-`crates/data/world/mcrs_minecraft_chunk/src/voxel_palette.rs`, `set`), intersected with the
+`crates/data/storage/mcrs_minecraft_chunk/src/voxel_palette.rs`, `set`), intersected with the
 biome source's possible biomes as the reference does. The
 block-resolution biome query the `biome` filter needs (F3, Cl4) reads the
 window's stored palettes through the zoom
@@ -413,7 +413,7 @@ Two registries, both type-dispatched, both ordinary serde.
 that type (`Feature`; the 58 registered types are listed in the registry; the corpus uses 47 of them, `tree` 45 times,
 `simple_block` 37, `ore` 30, `random_selector` 21). In Rust that is one enum
 with `#[serde(tag = "type")]`, the shape the noise chunk generator already uses
-(`crates/data/registry/mcrs_minecraft_game_registries/src/chunk_generator.rs`). An
+(`crates/data/world/mcrs_minecraft_world_preset/src/chunk_generator.rs`). An
 unknown type is a load error, as a mismatch with the targeted version always is.
 
 `worldgen/placed_feature/<id>.json` is a `PlacedFeature`: `feature` and
@@ -595,11 +595,11 @@ world-absolute coordinates, the same shape the ore port already takes
 (`crates/data/feature/mcrs_minecraft_worldgen_feature/src/placer/mod.rs`, `WorldGenVolume`). Beyond blocks a
 generator needs: the six maps of Wn3, the block-resolution biome (Wn4), the
 dimension extent, the block tag registry
-(`crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/ids.rs`, `block_tags`, which reaches the actor in the fill context) resolved to masks at freeze, and
+(`crates/rules/worldgen/mcrs_minecraft_worldgen_terrain/src/terrain_tables.rs`, `block_tags`, which reaches the actor in the fill context) resolved to masks at freeze, and
 the property-transition tables a tree needs to rewrite a leaf's `distance`
  — a state-to-state map per block, built at freeze
 from the block definitions, since `try_resolve_state` already moves a stated
-property (`crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/block_state.rs`, `try_resolve_state`).
+property (`crates/data/block/mcrs_minecraft_block_predicate/src/block_state.rs`, `try_resolve_state`).
 
 ---
 
@@ -708,9 +708,9 @@ world — each fixture is a dump from `tools/vanilla-oracle` and carries
 - the sort, per shipped biome source
   (`crates/data/feature/mcrs_minecraft_worldgen_feature/tests/it/feature_sort.rs`);
 - ore geometry over a flat all-stone array
-  (`crates/rules/worldgen/mcrs_minecraft_worldgen_feature_place/tests/it/ore_vein_parity.rs`);
+  (`crates/rules/worldgen/mcrs_minecraft_worldgen_underground_place/tests/it/ore_vein_parity.rs`);
 - tree geometry, through the oracle's stub level
-  (`crates/rules/worldgen/mcrs_minecraft_worldgen_feature_place/tests/it/tree_geometry_parity.rs`).
+  (`crates/rules/worldgen/mcrs_minecraft_worldgen_tree_place/tests/it/tree_geometry_parity.rs`).
 
 Decorated chunks of a real world are not attainable (§15 of `worldgen.md`,
 S3): a dump taken from a running server is a dump of one route.

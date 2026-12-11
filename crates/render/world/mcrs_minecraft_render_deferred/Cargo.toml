@@ -1,0 +1,30 @@
+[package]
+name = "mcrs_minecraft_render_deferred"
+description = "The targets of the deferred world frame, the depth pyramid and the lightmap that the world and entity passes read"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mcrs_minecraft_render_format.workspace = true
+mcrs_minecraft_render_frame.workspace = true
+mcrs_minecraft_render_layout.workspace = true
+bevy = { version = "0.20.1", default-features = false, features = [
+    "std",
+    "bevy_asset",
+    "bevy_render",
+    "bevy_core_pipeline",
+] }
+bytemuck = { version = "1", features = ["derive"] }
+wgpu = { version = "30", default-features = false }
+
+[dev-dependencies]
+mcrs_minecraft_mesh_format.workspace = true
+mcrs_minecraft_render_fixtures.workspace = true
+naga = { workspace = true, features = ["wgsl-in"] }
+wesl.workspace = true

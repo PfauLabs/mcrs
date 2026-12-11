@@ -5,19 +5,16 @@ use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_random::{Random, block_pos_seed};
 use mcrs_minecraft_worldgen_feature::placer::WorldGenVolume;
 use mcrs_minecraft_worldgen_feature::pool::LiquidSettings;
-use mcrs_minecraft_worldgen_feature_place::template::{Placement, SettingsRandom, place_template};
-use mcrs_minecraft_worldgen_structure::hardcoded::mineshaft::decorates_first;
+use mcrs_minecraft_worldgen_template_place::{Placement, SettingsRandom, place_template};
 use mcrs_voxel::{BlockPos, BoundingBox, ColumnPos, SectionPos};
 
 use crate::feature_program::{CompiledElement, CompiledStructure, FeatureProgram};
 use crate::generator::{Run, decoration_seed};
-use crate::structures::index::StructureIndex;
 use mcrs_minecraft_worldgen_structure::PieceBox;
 use mcrs_minecraft_worldgen_structure::frozen::{
     ElementId, FrozenStructure, FrozenStructures, StructureKind,
 };
 use mcrs_minecraft_worldgen_structure::piece::{DesertPyramidPiece, Piece, Start};
-use mcrs_minecraft_worldgen_structure_place::after_place;
 use mcrs_minecraft_worldgen_structure_place::buried_treasure::paint_buried_treasure;
 use mcrs_minecraft_worldgen_structure_place::canvas::PieceCanvas;
 use mcrs_minecraft_worldgen_structure_place::end_city::place_end_city_piece;
@@ -54,7 +51,7 @@ pub fn column_clip(col: ColumnPos, y_sections: &[i32]) -> BoundingBox {
     )
 )]
 pub fn place_structures<W: WorldGenVolume>(
-    index: &StructureIndex,
+    frozen: &FrozenStructures,
     program: &FeatureProgram,
     run: &mut Run,
     region: &mut W,
@@ -63,7 +60,6 @@ pub fn place_structures<W: WorldGenVolume>(
     clip: BoundingBox,
     decoration_seed: i64,
 ) {
-    let frozen = index.frozen();
     for group in starts.chunk_by(same_structure) {
         let Some((_, first)) = group.first() else {
             continue;
@@ -98,7 +94,7 @@ fn desert_pyramid_sink(
     let PieceBox { min, max } = piece.bounds;
     let host = (min.x >> 4..=max.x >> 4)
         .flat_map(|x| (min.z >> 4..=max.z >> 4).map(move |z| ColumnPos::new(x, z)))
-        .min_by(|a, b| decorates_first(*a, *b))
+        .min_by(|a, b| a.decoration_order(*b))
         .expect("a box meets at least one column");
     let seed = decoration_seed(world_seed, host.x * 16, host.z * 16)
         .wrapping_add(i64::from(structure.step_index))
@@ -425,18 +421,12 @@ pub fn place_start<W: WorldGenVolume>(
                     continue;
                 };
                 let sink = desert_pyramid_sink(blocks.world_seed, piece, structure);
-                after_place::desert_pyramid(
-                    blocks,
-                    region,
-                    clip,
-                    sunk_bounds(piece, sink),
-                    piece.orientation,
-                );
+                blocks.after_place(region, clip, sunk_bounds(piece, sink), piece.orientation);
             }
         }
         Some(CompiledStructure::WoodlandMansion(blocks)) => {
             let piece_bounds: Vec<PieceBox> = start.pieces.iter().map(Piece::bounds).collect();
-            after_place::woodland_mansion(blocks, region, clip, &piece_bounds);
+            blocks.after_place(region, clip, &piece_bounds);
         }
         _ => {}
     }

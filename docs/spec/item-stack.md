@@ -8,7 +8,8 @@ type of this game version.
 
 Sections 8.1 to 8.9 state the shape of 48 component types. For
 each other component type that section 7 does not state, this document gives only the row of
-section 8. The shape file of STK-SHP-065 states the shape of each component type as data.
+section 8. The shape file of STK-SHP-065 states the shape of each component type as data. It also
+states the shape of eight values that are not components (standalone roots).
 
 ## 0. Conventions
 
@@ -63,6 +64,7 @@ section 8. The shape file of STK-SHP-065 states the shape of each component type
   a UUID (STK-SHP-027).
 - **Sound event**: a reference to an entry of the registry `minecraft:sound_event`, or an inline
   sound event (STK-SHP-029).
+- **Entry set**: a tag of one registry, or a list of entries of that registry (STK-SHP-077).
 - **Entity type set**: a tag or a list of entries of the registry `minecraft:entity_type`
   (STK-SHP-030).
 - **Colour**: an int with an alpha, a red, a green and a blue channel (STK-SHP-032).
@@ -73,6 +75,12 @@ section 8. The shape file of STK-SHP-065 states the shape of each component type
 - **Dye colour**: one of the 16 names of STK-SHP-048.
 - **Entity data**: an entity type and a compound of free NBT (STK-SHP-049).
 - **NBT depth**: the number of levels of the saved form of a stack in NBT (STK-TPL-009).
+- **Item cost**: an item, a count and a list of components. It is one price of an offer of a
+  merchant (section 6.8).
+- **Listed component**: a component in the list of an item cost.
+- **Payment slot**: one of the two slots of the trade screen that take the prices of an offer.
+- **Standalone root**: a named entry of the section `roots` of the shape file. It gives the shape
+  of a value that is not a component and not the value of a predicate type (STK-SHP-065).
 
 ### 0.2 Provenance
 
@@ -99,14 +107,26 @@ section 8. The shape file of STK-SHP-065 states the shape of each component type
   `item_registry_refs` and `inventory_packets` of `tools/fixtures.json`. The codecs of the game write each expected value of these goldens.
 - `docs/spec/fixtures/item-component-shapes.json`: the shape file. STK-SHP-065 states it.
 - `docs/spec/fixtures/item-component-samples.json`: the samples that the game wrote for the cases
-  of `tools/item-component-samples/cases.json` (experiment E32), `defaults.json` (experiment E37)
-  and `read-samples.json` (experiment E38) of the same directory.
+  of `tools/item-component-samples/cases.json` (experiment E32), `defaults.json` (experiment E37),
+  `read-samples.json` (experiment E38) and `limits.json` (experiment E39) of the same directory.
 - `docs/spec/fixtures/item-component-wire-reads.json`: the values that the game read from the wire
   forms of `tools/item-component-samples/wire-reads.json` (experiment E33).
 - `tools/item-component-samples/follow-ups.json`: the cases of experiment E35.
 - `tools/item-component-samples/registry-ids.json`: the entries of experiment E36.
 - `tools/item-component-samples/defaults.json`: the cases of experiment E37.
 - `tools/item-component-samples/read-samples.json`: the cases of experiment E38.
+- `tools/item-component-samples/limits.json`: the cases of experiment E39.
+- `tools/item-component-samples/quota.json`: the cases of experiment E40.
+- `tools/item-component-samples/unknown-names.json`: the cases of experiment E42.
+- `tools/item-component-samples/settled-reads.json` and `out-of-range-writes.json`: the cases of
+  experiment E44.
+- `tools/item-component-samples/repeated-keys-and-zero.json`: the cases of experiment E45.
+- `tools/item-component-samples/book_and_numbers.py`: the script that writes the cases of
+  experiment E46.
+- `tools/vanilla-server/experiments/predicate-roots/make_pack.py`: the script that writes the data
+  pack of experiment E43.
+- `docs/spec/fixtures/item-unknown-names.json`: the output of the game for the cases of experiment
+  E42.
 - `assets/mcrs/reports/names.json`: the entry names of each registry, in a list for each registry.
 
 ### 0.4 ID prefixes
@@ -123,11 +143,12 @@ section 8. The shape file of STK-SHP-065 states the shape of each component type
 | `STK-NET` | the wire stack |
 | `STK-TPL` | the item template |
 | `STK-HSH` | the hashed stack and the hash |
+| `STK-CST` | the item cost |
 | `STK-CMP` | the four component types of section 7 |
 | `STK-DMG` | damage of a stack |
 | `STK-VAL` | strict validation |
 | `STK-TYP` | the list of component types |
-| `STK-SHP` | the shapes of the component types of sections 8.1 to 8.8, and the colour of a potion contents value (STK-SHP-063) |
+| `STK-SHP` | the shapes of the component types of sections 8.1 to 8.11, the standalone roots, and the colour of a potion contents value (STK-SHP-063) |
 
 ### 0.5 Notation
 
@@ -141,13 +162,22 @@ prototype. A data pack cannot change a prototype in this game version.
 
 **STK-PRO-002** (`black_box_confirmed`, semantic). The file
 `assets/mcrs/item_definition/<path>.json` gives the prototype of the item `minecraft:<path>`. The
-file has these keys under `minecraft:item`:
+root object has the key `format_version` and the object `minecraft:item`. The value of
+`format_version` is the string `1.21.130` in each file. The object `minecraft:item` has these keys:
 
 | Key | Value |
 |-----|-------|
 | `description.identifier` | the identifier of the item |
 | `description.protocol_id` | the item id |
 | `components` | the prototype: a map from the identifier of a component type to the saved form of the component, as JSON |
+| `block_placer` | optional: the identifier of the block that the item places |
+| `crafting_remainder` | optional: the item template that stays in the crafting grid after a craft, in the saved form of STK-TPL-002 |
+
+In the item definitions, 1166 of 1686 files have `block_placer`. Five files have
+`crafting_remainder`: `honey_bottle` and `dragon_breath` give `minecraft:glass_bottle`, and
+`water_bucket`, `lava_bucket` and `milk_bucket` give `minecraft:bucket`. Each of the five uses the
+map form with only the key `id`. A reader of `crafting_remainder` accepts each form of
+STK-TPL-002, the string form too.
 
 **STK-PRO-003** (`source_suggested_black_box_confirmed`, semantic). A component of a prototype can
 refer to an entry or a tag of a registry by its identifier. An implementation must read the
@@ -425,7 +455,8 @@ these keys:
 | `count` | an int | optional; the default is 1; the range is `1..99` | always writes it |
 | `components` | a map: the component patch (STK-SAV-003) | optional; the default is an empty patch | omits it when the patch is empty |
 
-In NBT, `count` is an Int tag. The order of the keys has no meaning.
+In NBT, `count` is an Int tag. The order of the keys has no meaning. The reader ignores each other
+key, for example `extra`. This sentence has the provenance `source_suggested`.
 
 **STK-SAV-002** (`source_suggested`, semantic). The reader gives an error and no stack in each of
 these cases:
@@ -663,7 +694,8 @@ is a map with these keys:
 | `components` | a map: the component patch (STK-SAV-003) | optional; the default is an empty patch | omits it when the patch is empty |
 
 The reader also accepts one string, the identifier of the item. That string means the count 1 and
-an empty patch. The writer always writes the map.
+an empty patch. The writer always writes the map. The reader ignores each other key of the map.
+Thus `{"id":"minecraft:stone","extra":1}` gives `{"id":"minecraft:stone"}` (experiment E46).
 
 The item air is an error in the map and in the string form. The text of the error contains `Item
 must not be minecraft:air`. A count out of `1..99` is an error with the text `Value must be within
@@ -722,7 +754,8 @@ of the stack in NBT. That saved form is the tree that the writer of the saved st
 3. The NBT depth is the highest level of a Compound tag or a List tag in the tree.
 
 Only a Compound tag and a List tag count. A tag of each other kind adds no level, also an array
-tag. An empty Compound tag and an empty List tag count. A wrapper of `text-component.md`,
+tag. An empty Compound tag and an empty List tag count. A List tag counts also when its elements add
+no level (STK-TPL-011). A wrapper of `text-component.md`,
 TXT-NBT-002, is a Compound tag, thus it counts. The NBT reader counts in the same way. It refuses a
 Compound tag or a List tag at a level above 512 (TXT-NBT-005).
 
@@ -752,6 +785,7 @@ larger than 512. A stack with the NBT depth 512 is valid. The readers give these
 |---|---|
 | the wire stack (STK-NET-001 and STK-NET-006) | a decode error |
 | the wire stack with length prefix (STK-NET-007) | a decode error |
+| the item cost (STK-CST-001 and STK-CST-009) | a decode error |
 | the saved stack (STK-SAV-001, STK-SAV-008 and STK-SAV-010), in each format | an error and no stack |
 
 The rule applies to each kind of nesting, also to a component type that a later game version adds.
@@ -780,6 +814,40 @@ level `1 + 4k`. These stacks show the boundary:
 | a container chain of 127 levels | 509 | valid |
 | a container chain of 127 levels, the level 127 with the patch `{"minecraft:custom_data":{"a":{}}}` | 512 | valid |
 | a container chain of 128 levels | 513 | refused |
+
+**STK-TPL-011** (`source_suggested_black_box_confirmed`, wire). A List tag has one level in the
+count of STK-TPL-009, whatever the kind of its elements. This applies to a List of Byte, Short, Int,
+Long, Float or Double tags, to a List with no elements and to a List of Compound tags. An array tag
+has no level. Each NBT reader refuses a Compound tag or a List tag at a level above 512. These
+readers count in the same way:
+
+| Reader | Root tag |
+|---|---|
+| the reader of a network NBT | one tag with no name |
+| the reader of a saved NBT file | one Compound tag with an empty name |
+
+A reader must give the same result when it keeps a tag and when it skips a tag. For example, a read
+that keeps only some fields of a compound skips the other fields. It refuses a List of Byte tags at
+the level 513 in a skipped field.
+
+In the table, a chain of `n` Compound tags has the root at the level 1. Each Compound tag holds the
+next one with the key `a`. The last Compound tag holds the inner tag with the key `a`. Each List
+tag that is not empty has one element. The fixture `docs/spec/fixtures/nbt-depth.json` holds each
+case (experiment E41).
+
+| Compound tags in the chain | Inner tag | Deepest level | Result |
+|---|---|---|---|
+| 512 | none | 512 | accepted |
+| 513 | none | 513 | refused |
+| 511 | a List of Byte, Short, Int, Long, Float or Double | 512 | accepted |
+| 512 | a List of Byte, Short, Int, Long, Float or Double | 513 | refused |
+| 511 | an empty List with the element kind End | 512 | accepted |
+| 512 | an empty List with the element kind End | 513 | refused |
+| 511 | an empty List with the element kind Compound | 512 | accepted |
+| 512 | an empty List with the element kind Compound | 513 | refused |
+| 510 | a List of one empty Compound tag | 512 | accepted |
+| 511 | a List of one empty Compound tag | 513 | refused |
+| 512 | a Byte array of one element | 512 | accepted |
 
 ### 6.7 The hashed stack
 
@@ -891,12 +959,17 @@ saved type is not decided. The reference server cannot compute that hash. A matc
 with such a value entry gives an internal error in the reference server. What the client sends is
 not known. See open question Q4.
 
-**STK-HSH-009** (`source_suggested`, client agreement). The float node and the double node of
-STK-HSH-005 take the bit pattern of the value without a change. The hash does not make a NaN
-canonical. Thus two NaN values with different bit patterns have different hashes, and `0.0` and
-`-0.0` have different hashes. An implementation must keep the bit pattern of each float and each
-double from the reader to the writer and to the hash. Two components that are equal by STK-EQ-005
-can thus have different hashes. This occurs only for a NaN.
+**STK-HSH-009** (`source_suggested_black_box_confirmed`, client agreement). The float node and the
+double node of STK-HSH-005 take the bit pattern of the value without a change. The hash does not
+make a NaN canonical. Thus two NaN values with different bit patterns have different hashes, and
+`0.0` and `-0.0` have different hashes. Two components that are equal by STK-EQ-005 can thus have
+different hashes. This occurs only for a NaN.
+
+The reader and the writer of the saved form in JSON keep the bit pattern of a float and of a
+double. The reader and the writer of the wire form also keep it. The saved form in NBT does not
+keep `-0.0` (STK-SHP-083). For example, `{"sound_id":"mcrs:custom","range":-0.0}` of
+`minecraft:break_sound` has the hash `1944855011`, and the same value with `0.0` has the hash
+`1877251637`. Experiment E45 confirms these statements.
 
 #### The inputs of the fixture `hash_ops`
 
@@ -961,6 +1034,104 @@ Notes on the cases:
   hashes of `sixteen_keys`. As signed numbers, the hash of `"h"` is negative and the hashes of
   `"a"` and `"p"` are positive. Thus `sixteen_keys` fails when an implementation sorts the key
   hashes as signed numbers.
+
+### 6.8 The item cost
+
+**STK-CST-001** (`source_suggested_black_box_confirmed`, wire). The wire form of an item cost has
+these fields, in this order:
+
+| Field | Form |
+|-------|------|
+| item id | VarInt |
+| count | VarInt |
+| number of listed components, `N` | VarInt |
+| listed components | `N` times: type id (VarInt), then the wire form of the component (STK-NET-002) |
+
+The item id has no offset. No length comes between the type id and the component, as in the wire
+stack (STK-NET-001) and unlike the wire stack with length prefix (STK-NET-007). The label
+`merchant_offers` of the fixture `inventory_packets` has these item costs:
+
+| Item cost | Wire form |
+|-----------|-----------|
+| 3 `minecraft:emerald`, no listed component | `8C08 03 00` |
+| 1 `minecraft:diamond`, `minecraft:max_stack_size` 16 and `minecraft:custom_name` `"x"` | `8B08 01 02 01 10 06 08 0001 78` |
+
+**STK-CST-002** (`source_suggested_black_box_confirmed`, wire). The optional item cost is one
+Boolean, then the item cost when the Boolean is `01`. Each offer of the clientbound
+`merchant_offers` packet starts with these fields, in this order:
+
+1. the first price: an item cost;
+2. the result: a wire stack that is not empty (STK-NET-006);
+3. the second price: an optional item cost.
+
+The other fields of the offer come after the second price. In the same fixture, the offer without a
+second price has `00` there. The offer with a second price of 4 `minecraft:stone` has
+`01 01 04 00` there.
+
+**STK-CST-003** (`source_suggested`, wire). The list of an item cost has only value entries. No
+form for a removal entry exists. Thus an item cost cannot require that a stack does not have a
+component. The empty list is the one byte `00` and lists no component. The order of the listed
+components has no meaning. A writer can write each order, and a reader must accept each order.
+
+The part `components` of the wire form of a block predicate (STK-SHP-067) has the same form as
+this list.
+
+**STK-CST-004** (`source_suggested`, wire). The reader of an item cost gives a decode error of the
+packet when one of these conditions is true:
+
+- the item id names no item;
+- the number of listed components is negative;
+- a type id names no component type;
+- the reader of the wire form of a listed component gives an error, as in a wire stack.
+
+Each component type of STK-TYP-001 can be a listed component, also a type that is not a saved type
+(STK-TYP-002). The reader does not do the check of STK-NET-009. It does not do strict validation
+(STK-VAL-001). The number of listed components has no maximum of its own. STK-CST-006 limits it to
+the number of component types.
+
+**STK-CST-005** (`design`, deviation). The item of an item cost must not be air. The count must be
+in `1..99`. A writer must not write an item cost that breaks this rule. The reader gives a decode
+error of the packet for the item air, and for a count out of `1..99`. Reason: an item cost is a
+price of at least one item, and its stack (STK-CST-008) must have a valid count (STK-CNT-001).
+Deviation D19 records the reference behaviour.
+
+**STK-CST-006** (`design`, deviation). An item cost has at most one listed component for each
+component type. A writer must not write two listed components of one component type. The reader
+gives a decode error of the packet when two listed components have one type id. This is true also
+when the two components are equal. Reason: the list states one expected component for each
+component type, and the saved form of the list is a map. Deviation D20 records the reference
+behaviour.
+
+**STK-CST-007** (`source_suggested`, client agreement). A stack matches an item cost when each of
+these conditions is true:
+
+- the stack is not empty;
+- the stack has the item of the item cost;
+- for each listed component, the stack has an effective component of that component type, and the
+  two components are equal (STK-EQ-005 and STK-EQ-006).
+
+The count of the stack and of the item cost has no part in the match. A component that the item
+cost does not list has no part in the match. An item cost with the empty list matches each stack
+of its item. The list has the meaning of the field `components` of an item predicate
+(`predicates.md`, PRED-ITM-004).
+
+The vanilla client uses the match in these two places, and the server must agree with it:
+
+- When the player selects an offer, the client moves the stacks that match each price from the
+  inventory to the payment slots. The server does the same move for the `select_trade` packet.
+- The client and the server put a result into the result slot only when the stack in each payment
+  slot matches its price. The specification of trades states the check of the count and the order
+  of the payment slots.
+
+**STK-CST-008** (`source_suggested`, semantic). The stack of an item cost has the item of the item
+cost and a count. Its effective components are the components of the prototype, with each listed
+component in place of the component of its type. The vanilla client shows each price of an offer as
+the stack of its item cost. Thus the tooltip of a price shows the listed components. The
+specification of trades states the count that the client shows.
+
+**STK-CST-009** (`design`, deviation). The NBT depth of an item cost is the NBT depth of its stack
+(STK-CST-008). The reader of an item cost must refuse an item cost with an NBT depth larger than
+512, as STK-TPL-010 states for a stack. Deviation D11 records the reference behaviour.
 
 ## 7. Four component types
 
@@ -1296,8 +1467,21 @@ equal to zero, and true for each other number. Thus `2b` and `0.5f` are true. A 
 String tag is an error.
 
 In JSON, an int, a float or a double needs a JSON number, and a boolean needs `false` or `true`.
-A JSON boolean for a number is an error. A JSON number for a boolean is an error. A JSON number
-with a fraction for an int loses its fraction as the table states.
+A JSON boolean for a number is an error. A JSON number for a boolean is an error.
+
+The reader of an int in JSON uses the value of the number, not its spelling. It removes the
+fraction, toward zero. It then keeps the low 32 bits of the integer. The reader checks the range
+after the conversion. Experiment E46 confirms this paragraph.
+
+Thus `3.5` gives 3, and `3000000000` and `3000000000.5` give -1294967296. `1e10` gives 1410065408,
+and `-3e9` gives 1294967296. Deviation D13 applies to an integer out of the range -2^63 to
+2^64 − 1. It also applies to a number with a fraction or an exponent and more than 15 significant
+digits.
+
+The reader of the wire form takes the byte `00` as false and each other byte as true. This applies
+to each Boolean of the wire form of section 8, also to a Boolean before an optional field. Thus
+`02` and `FF` of `minecraft:enchantment_glint_override` give `true`. The writer writes only `00`
+and `01`. Experiment E46 confirms this paragraph.
 
 The writer always writes the tag kind of the first table. The statements on a different tag kind
 have the provenance `source_suggested`.
@@ -1318,10 +1502,9 @@ A writer must write an id of the list. The item definitions show the names `add_
 **STK-SHP-004** (`source_suggested_black_box_confirmed`, wire). A text is a text component of the
 game. Its saved form is a string, a map or a list. `text-component.md` states
 the text component, its canonical form, its equality and its hash. The rules of this section put no limit on the length of a
-text. The writer writes a plain text without style as one string. The wire form is one network
+text, except the page bound of a page of `minecraft:written_book_content` (STK-SHP-072). The writer writes a plain text without style as one string. The wire form is one network
 NBT. Its reader gives a decode error for an NBT that is deeper than 512 levels. It also gives a
-decode error for an NBT that is larger than a quota of 2097152 bytes. The exact measure of the
-size is not specified. Two texts are equal when their content, their style and their children are
+decode error for an NBT with a charge larger than the quota of STK-SHP-076. Two texts are equal when their content, their style and their children are
 equal (STK-PAT-007).
 
 **STK-SHP-005** (`source_suggested_black_box_confirmed`, wire). A server must not send a
@@ -1329,10 +1512,13 @@ component of section 8 with a value out of the range of its saved form. Reason: 
 save or hash that component.
 
 No vanilla writer writes an id that is not in a list of names. The reader of the wire form must give
-a decode error for such an id. This applies to each list of names of section 8. The provenance of
+a decode error for such an id. A negative id and an id in a gap of a list with gaps, for example
+the id 6 of `minecraft:rabbit/variant`, are such ids. This applies to each list of names of section 8. The provenance of
 this paragraph is `design`. Deviation D16 records the reference behaviour, and experiment E33 shows
 it. Each case of the fixture `docs/spec/fixtures/item-component-wire-reads.json` has the expected
-outcome `decode_error`. The field `json` of a case is the value that the reference reader gives.
+outcome `decode_error`. A case with the field `json` is a case of this paragraph, and that field
+is the value that the reference reader gives. A case without that field is a number above a
+`max` (STK-SHP-073), and the reference reader also gives a decode error.
 
 **STK-SHP-006** (`source_suggested_black_box_confirmed`, wire). `minecraft:max_stack_size`:
 
@@ -1442,7 +1628,8 @@ node.
 The reference reader of the wire form accepts the level 0. Deviation D5 records that behaviour.
 The reference reader also accepts one enchantment two times, and the level of the last entry
 wins. In the saved form, two keys that name one enchantment are an error. For example, a map with
-`sharpness` and `minecraft:sharpness` is not a valid saved form. Experiment E30 confirms these two
+`sharpness` and `minecraft:sharpness` is not a valid saved form. One JSON key that occurs two times
+is not such a case (STK-SHP-082). Experiment E30 confirms these two
 statements with `minecraft:stored_enchantments`, which has the same readers (STK-SHP-060).
 Equality: the two maps have the same enchantments with the same levels. The order has no effect.
 Prototypes: each prototype has this component with the empty map `{}`.
@@ -1537,7 +1724,7 @@ entries of the registry `minecraft:block`:
 | a list of `n` blocks | a list of identifiers; one string when `n` is 1 | VarInt `n + 1`, then `n` numeric ids as VarInt |
 
 The reader of the saved form accepts a list of one identifier and one string for one block. The
-writer writes one string. A tag that does not exist is an error in each format. Limits: none on
+writer writes one string. A tag that does not exist is an error in each format (STK-SHP-077). Limits: none on
 the number of rules or of blocks. Equality: each field is equal, and the two lists of rules have
 equal rules in the same order. The two float fields are equal as STK-EQ-005 states. Two block sets
 are equal when they are the same tag. They are also equal when they are lists with the same blocks
@@ -1885,7 +2072,7 @@ STK-SHP-020:
 `minecraft:entity_type` is a static registry. The tag is a tag of that registry. The reader of the
 saved form accepts a list of one identifier and one string for one entity type. The writer writes
 one string for one entity type, and a list for each other number. Thus the empty list is `[]`. A
-tag that does not exist is an error in each format. An identifier or a numeric id that names no
+tag that does not exist is an error in each format (STK-SHP-077). An identifier or a numeric id that names no
 entity type is an error in each format. A list keeps the order of its elements, and an element can
 occur two times.
 
@@ -1940,8 +2127,8 @@ forms in addition to the forms of STK-SHP-002:
 
 A string has no limit in the saved form. A server must not send a string that is longer than
 32767 UTF-16 code units (STK-SHP-005). An int of 4 bytes and a colour have the range of an int. In
-JSON, an integer number out of the int range gives the low 32 bits of the number. Thus `2147483648`
-gives `-2147483648`. A number with a fraction loses its fraction, as STK-SHP-002 states.
+JSON, the reader converts a number to an int as STK-SHP-002 states. Thus `2147483648` gives
+`-2147483648`.
 
 A colour is an int with 4 channels of 8 bits. Alpha is in the bits 24 to 31, and red is in the
 bits 16 to 23. Green is in the bits 8 to 15, and blue is in the bits 0 to 7. The reader of the saved form also
@@ -2261,6 +2448,11 @@ Equality: two values are equal when their trees are equal, with the tag kinds. T
 are not equal. Float tags and Double tags are equal as STK-EQ-005 states. Prototypes: no prototype
 has this component.
 
+`minecraft:bucket_entity_data` has the same shape as `minecraft:custom_data`. Each statement of
+this rule applies to it. Thus its reader of the saved form accepts the SNBT string `"{a:1}"`, and
+`"[1,2]"` and `1` are errors. Experiment E46 confirms these three cases. The game reads the value
+as the entity in a bucket. Another document states that use.
+
 **STK-SHP-044** (`source_suggested_black_box_confirmed`, wire). `minecraft:suspicious_stew_effects`
 is a list of entries:
 
@@ -2341,12 +2533,19 @@ form in addition to the forms of STK-SHP-002 and STK-SHP-032:
 
 A long is a signed 64-bit integer. The reader of the saved form converts a number to a long as
 STK-SHP-002 states for an int, with 64 bits in place of 32 bits. In JSON, an integer from 2^63 to
-2^64 − 1 gives the low 64 bits of the number. Thus `18446744073709551615` gives -1. An integer
-larger than 2^64 − 1 gives 9223372036854775807. An integer smaller than -2^63 gives
--9223372036854775808. Thus `18446744073709551617` gives 9223372036854775807. Deviation D13 records
-the reference behaviour. The provenance of the statements on an integer larger than 2^64 − 1 or smaller
-than -2^63 is `design`. A number with a fraction loses its fraction. Thus `1.9` gives 1. The
-conversion of a Float tag or a Double tag has the provenance `source_suggested`.
+2^64 − 1 gives the low 64 bits of the number. Thus `18446744073709551615` gives -1. A number with a
+fraction loses its fraction. Thus `1.9` gives 1.
+
+The value of the number applies, not its spelling. Thus `1e19`, `1.0e19` and
+`10000000000000000000` each give -8446744073709551616, and `-1e19` gives 8446744073709551616.
+Experiment E46 confirms these statements. Deviation D13 applies to a number with a fraction or an
+exponent and more than 15 significant digits.
+
+An integer larger than 2^64 − 1 gives 9223372036854775807. An integer smaller than -2^63 gives
+-9223372036854775808. Thus `18446744073709551617` gives 9223372036854775807. A number whose
+absolute value is too large for a double is an error, for example `1e400`. Deviation D13 records
+the reference behaviour. The provenance of this paragraph is `design`. The conversion
+of a Float tag or a Double tag has the provenance `source_suggested`.
 
 **STK-SHP-048** (`source_suggested_black_box_confirmed`, wire). A dye colour is a name of a list
 (STK-SHP-003). The list has these names and ids:
@@ -2387,7 +2586,8 @@ The wire form has these fields, in this order:
 
 The network NBT has the limits of STK-SHP-004. An NBT that is not a compound is a decode error. The
 end tag `00` in place of the compound is also a decode error. When the compound on the wire has the
-key `id`, the reader drops that key. The entity type comes only from the VarInt.
+key `id`, the reader drops that key. The entity type comes only from the VarInt. A numeric id that
+names no entity type is a decode error (STK-SHP-077, deviation D18).
 
 Equality: two values are equal when the entity types are equal and the compounds without `id` are
 equal (STK-EQ-006).
@@ -2706,9 +2906,37 @@ of this section. Experiment E32 gives the samples of this section.
 
 **STK-SHP-065** (`source_suggested_black_box_confirmed`, wire). The fixture
 `docs/spec/fixtures/item-component-shapes.json` is the shape file. It states as data the shape of
-each of the 122 component types and each of the 15 predicate types. The rules of section 8 and of
-`predicates.md`, section 3.3, state the same shapes in text. When the file and a rule differ, the
-rule applies, and the difference is a defect of the file.
+each of the 122 component types, each of the 15 predicate types and each of the 8 standalone roots.
+The rules of section 8 and of `predicates.md`, section 3.3, state the same shapes in text. When the
+file and a rule differ, the rule applies, and the difference is a defect of the file.
+
+The section `roots` of the file has the standalone roots. A reader of one of these values reads it
+with the shape of its root, in the saved form:
+
+| Root | Value | Shape | Rules |
+|------|-------|-------|-------|
+| `item_predicate` | one item predicate | the node `item_predicate` | REG-FLD-613, PRED-ITM-001 |
+| `block_predicate` | one block predicate | the node `data_pack_block_predicate`: the fields of the node `block_predicate`, with no `max` | REG-FLD-614, PRED-BLK-002 |
+| `mob_effects_predicate` | one mob effects predicate | the node `mob_effects_predicate` | REG-FLD-622 |
+| `entity_predicates` | the field `predicates` of an entity predicate | the keyed map of `predicates` of an item predicate, with no `max` | REG-FLD-638, PRED-ENT-021 |
+| `entity_components` | the field `components` of an entity predicate | the keyed map of `components` of an item predicate | REG-FLD-637, PRED-ENT-021 |
+| `book_title` | the field `title` of the item modifier `set_book_cover` | the node `filterable_string_32`, which is also the shape of `title` of `minecraft:written_book_content` | REG-FLD-784 |
+| `writable_book_page` | one element of `pages` of the item modifier `set_writable_book_pages` | the node `filterable_string_1024`, which is also the shape of a page of `minecraft:writable_book_content` | REG-FLD-786 |
+| `written_book_page` | one element of `pages` of the item modifier `set_written_book_pages` | the node `filterable_text`, which is also the shape of a page of `minecraft:written_book_content` | REG-FLD-785 |
+
+These statements apply to each standalone root:
+
+- STK-SHP-001 and STK-SHP-002 apply to the shape of the root. Thus the reader ignores a key that a
+  record of the shape does not list (REG-FLD-006). A key of a keyed map that names nothing is an
+  error (REG-FLD-006, STK-SHP-077).
+- A root has no default. The document of the place of the value states if the value is optional.
+- The root `block_predicate` is one map. The reader refuses a list, also a list with one element.
+  Only `minecraft:can_place_on` and `minecraft:can_break` accept a list (STK-SHP-067). Thus the
+  loot condition `match_block` and the field `block` of a location predicate take one map.
+  Experiment E43 confirms this statement.
+- A root has no wire form of its own. A value of a root is in a wire form only inside a component
+  or inside the value of a predicate type, and that rule states the wire form.
+- STK-SHP-078 states the limits of the roots.
 
 The fixture `docs/spec/fixtures/item-component-samples.json` holds at least one sample of each
 component type and each predicate type. A sample has the input, the saved form in JSON and in NBT,
@@ -2755,12 +2983,45 @@ is not specified (Q4) has no field `hash`. Experiment E38 gives these samples.
 
 The key `saved` with the value `none` beside the kind of a component type states that the type is
 not a saved type (STK-TYP-002). The writer of the saved form of a stack omits a patch entry of such
-a type (STK-SAV-009). The shape `{"unit": {}}` is the same shape as `"unit"`. The shape
+a type (STK-SAV-009). The key `swap_animation` with the value `ignore` beside the kind of a
+component type states that the type has the flag "ignore swap animation" of the game. Only
+`minecraft:damage` has this flag. The fixture
+`crates/data/protocol/mcrs_minecraft_protocol_game/tests/fixtures/item/kinds.json` gives the flag
+of each component type. The tool `tools/vanilla-oracle` recorded that fixture from the game. The
+shape `{"unit": {}}` is the same shape as `"unit"`. The shape
 `"byte"` is the unsigned byte of STK-SHP-034. Its reader of the wire form gives a decode error for a
 number out of `0..255`, as for `flight_duration` (STK-SHP-058). The shape
 `{"byte": {"wire": "clamp"}}` is the same unsigned byte, but its reader of the wire form changes such
 a number to the nearest limit, as for the amplifier (STK-SHP-034). Two samples of
-`minecraft:potion_contents` hold the amplifier `300` and `-1` on the wire (experiment E38).
+`minecraft:potion_contents` hold the amplifier `300` and `-1` on the wire (experiment E38). The key
+`wire` with the value `checked` in an `int` shape states a check of the range on the wire
+(STK-SHP-080).
+
+The shape `nbt` holds free NBT (STK-SHP-043). The key `saved` of the shape states the saved form of
+the compound. The wire form is one network NBT of the compound, for each value of the key.
+
+- `compound`: the writer writes the compound. The reader also accepts a string of SNBT that gives a
+  compound. `minecraft:custom_data` and `minecraft:bucket_entity_data` have this value.
+- `snbt`: the writer writes the SNBT string of the compound. The reader also accepts the compound.
+  The predicate type `minecraft:custom_data` and the field `nbt` of a block predicate have this
+  value.
+
+For each value, a string that does not give a compound is an error.
+
+Some component types have no table in section 8, for example `minecraft:consumable` and
+`minecraft:pot_decorations`. For such a type, the file is the statement of the shape.
+STK-SHP-001 and STK-SHP-002 apply to each record of the file, as to a table. Thus the reader of the
+saved form ignores the key `extra` in `{"back":"minecraft:brick","extra":1}` of
+`minecraft:pot_decorations` (experiment E46).
+
+The key `read` with the value `lenient` beside the shape of a field changes the reader of the saved
+form. A value of the field that is not valid for its shape gives an absent field. The reader then
+takes the default of the field, or keeps no value when the field has no default. The map stays
+valid. This is an exception to STK-SHP-001. The key does not change the writer or the wire form.
+Two fields have this key:
+
+- `range` of an inline sound event, with no default (STK-SHP-029);
+- `duration` of an entry of `minecraft:suspicious_stew_effects`, with the default 160 (STK-SHP-044).
 
 **STK-SHP-066** (`source_suggested_black_box_confirmed`, wire). Some values have two cases, and a
 boolean byte selects the case on the wire. The saved form has no tag for the case. The reader of
@@ -2822,7 +3083,7 @@ predicate. Its wire form is `01 01 02 33 01 01 04 61786973 01 01 79 00 00 00`, a
 `00 06 0A 00`. An entry with the key `minecraft:custom_data` and the value `"{x:1}"` has the wire
 form `01 04 08 0005 7B783A317D`.
 
-Limits: 64 entries of `predicates` in the wire form. Equality: the two lists have equal block
+Limits: 64 entries of `predicates` in each format (STK-SHP-073). Equality: the two lists have equal block
 predicates in the same order. Prototypes: no prototype has either component.
 
 **STK-SHP-068** (`source_suggested_black_box_confirmed`, wire). The value of a predicate type has the
@@ -2960,14 +3221,305 @@ the map. Thus `"hello"` gives `{"raw":"hello"}`.
 |-------|------------|-------|--------|-----------|
 | `title` | filterable string; the string has at most 32 code units | | necessary | filterable string |
 | `author` | string | at most 32767 code units | necessary | String (32767) |
-| `generation` | int | `0..3` | `0` | VarInt |
-| `pages` | list of filterable text (STK-SHP-004) | no limit | the empty list | list of filterable text |
+| `generation` | int | `0..3` | `0` | VarInt; a decode error out of `0..3` |
+| `pages` | list of filterable text (STK-SHP-004) | no limit on the number; the page bound for each page | the empty list | list of filterable text |
 | `resolved` | boolean | `false`, `true` | `false` | one byte |
+
+The reader of the wire form gives a decode error for a `generation` out of `0..3` (STK-SHP-080).
+Thus the VarInts 4 and -1 give a decode error, and 3 gives the generation 3.
+
+Each page of `minecraft:written_book_content` has the page bound of `registry-fields.md`,
+REG-FLD-561. The bound applies to `raw` and to `filtered`. It counts the UTF-16 code units of the
+compact JSON text that the writer of the saved form writes for the page. Thus the count depends on
+the value, not on the input. The maximum is 32767. The reader of the saved form refuses a larger
+page, in NBT and in JSON.
+
+The reader of the wire form does not check the page bound. The writer of the saved form does not
+check it either. A stack with such a page has no valid saved form. Thus the check of
+STK-NET-009 refuses the stack (deviation D21). A server must not send such a page (STK-SHP-005).
+
+For example, a page of 32765 `a` is valid, and a page of 32766 `a` is an error. A page of 16382
+`"` is valid, because each `"` counts as 2 code units. A page of 32765 `é` is valid, because the
+bound counts code units, not bytes. The wire form of a page of 32766 `a` gives a value.
+Experiment E46 confirms these cases.
 
 For example, `{"pages":["hello","world"]}` of `minecraft:writable_book_content` has the wire form
 `02 05 68656C6C6F 00 05 776F726C64 00`. Equality: each field is equal, and the lists have equal
 elements in the same order. Prototypes: 1 prototype has `minecraft:writable_book_content` with
 `{}`. No prototype has `minecraft:written_book_content`.
+
+### 8.10 The limits of the shape file
+
+This section states which reader applies each `max` of the shape file. Experiment E39 gives the
+facts of this section.
+
+**STK-SHP-073** (`source_suggested_black_box_confirmed`, wire). The shape file gives a `max` to
+the shapes `list`, `multimap`, `keyed_map`, `slots` and `string`. For a string, the `max` is a
+number of UTF-16 code units. For each other shape, the `max` is a number of elements, of entries
+or of slots. A `max` is one of two kinds:
+
+- A binary `max`: no node `nbt`, `saved_nbt` or `typed_nbt` is above the node of the `max`. Thus
+  the wire form of the value holds its own count or its own string.
+- A `max` in NBT: such a node is above the node of the `max`. Thus the wire form of the value is
+  part of one network NBT.
+
+These statements apply to each binary `max`:
+
+1. The reader of the wire form gives a decode error for a number larger than the `max`. For a
+   list, a multimap, a keyed map and slots, the decode error occurs at the VarInt of the number,
+   before the first element.
+2. A string has the wire form String (n) of `login.md`, section 0.2, where n is the `max`.
+3. The reader of the saved form refuses a value with a number larger than the `max`, in NBT and in
+   JSON. Thus such a value is not a valid saved form (STK-SAV-005).
+4. A writer must not write a value with a number larger than the `max`.
+
+For three binary `max` values, statement 3 is deviation D17: `author` of
+`minecraft:written_book_content`, each string of `state` of a block predicate, and `predicates` of
+a block predicate. Deviation D6 of STK-SHP-025 applies to the map form of the properties of a
+profile.
+
+The shape file gives no `max` in NBT. In a stack, an item predicate occurs only in `minecraft:lock`
+and in the value of a predicate type, and the wire form of each is a network NBT. Thus no reader
+limits the number of entries of `predicates` of an item predicate. A lock with 65 entries of
+`predicates` is valid in each format. STK-SHP-078 states the limits of a value outside a stack. STK-SHP-074 and STK-SHP-075 state the limit of a string without a `max`.
+
+The `max` 2147483647 of `pages` of `minecraft:written_book_content` is the largest number that a
+VarInt holds. Thus it is no limit, as STK-SHP-072 states.
+
+| Shape | Value and `max` | Reader of the wire form | Reader of the saved form |
+|-------|-----------------|-------------------------|--------------------------|
+| `list` | `minecraft:lore` 256; `minecraft:charged_projectiles` 1024; `pages` of `minecraft:writable_book_content` 100; `explosions` of `minecraft:fireworks` 256 | applies | applies |
+| `list` | `pages` of `minecraft:written_book_content` 2147483647 | no limit | no limit |
+| `slots` | `minecraft:container` 256 | applies | applies |
+| `multimap` | the properties of a profile 16 | applies | applies (D6 for the map form) |
+| `keyed_map` | `predicates` of a block predicate 64 | applies | applies (D17) |
+| `string` | a player name 16; `name` 64, `value` 32767 and `signature` 1024 of a property; a page of `minecraft:writable_book_content` 1024; `title` of `minecraft:written_book_content` 32 | applies | applies (D6 for the map form of the properties) |
+| `string` | `author` of `minecraft:written_book_content` 32767; each string of `state` of a block predicate 32767 | applies | applies (D17) |
+
+**STK-SHP-074** (`source_suggested_black_box_confirmed`, wire). A string without a `max` in the
+shape file has the limit of its wire form. When the wire form of the string is String (32767) of
+`login.md`, section 0.2, the string has the `max` 32767. Statements 1 to 4 of STK-SHP-073 apply to
+it, as to a binary `max`. Statement 3 is deviation D17. These strings are examples:
+
+- the identifier of `minecraft:item_model`, `minecraft:tooltip_style` and
+  `minecraft:note_block_sound`;
+- each element of `strings` of `minecraft:custom_model_data`;
+- `custom_name` of `minecraft:potion_contents`;
+- each key and each value of `minecraft:block_state`;
+- the identifier of a tag in an entry set (STK-SHP-077).
+
+The limit applies to the string that the writer of the wire form writes, not to the input. The
+reader of an identifier adds the namespace `minecraft` to a string without a namespace
+(STK-SHP-002). Thus the saved form `"aaa…"` of `minecraft:item_model` with 32758 code units gives
+an identifier of 32768 code units, and the reader of the saved form refuses it. With 32757 code
+units, the identifier has 32767 code units and is valid.
+
+**STK-SHP-075** (`source_suggested`, wire). A string below a node `nbt`, `saved_nbt` or
+`typed_nbt` of the shape file is part of one network NBT. The same applies to each string of a
+text (STK-SHP-004) and of the value of an entry of `predicates` of a block predicate. The wire form
+of such a string is a String tag. A String tag holds at most 65535 bytes of modified UTF-8
+(`text-component.md`, TXT-NBT-006). The limit is a number of bytes, not of code units. One UTF-16
+code unit takes 1 to 3 bytes. These statements apply to such a string in a component of a stack:
+
+1. The wire form and the saved form in NBT cannot hold a longer string, because the length of a
+   String tag is an unsigned 16-bit number.
+2. The reader of the saved form in JSON refuses a value with a longer string. This is deviation
+   D17.
+3. A writer must not write a longer string.
+
+For example, a key of `minecraft:map_decorations` with 21846 code units `U+30A2` has 65538 bytes,
+and the reader of the saved form refuses it. TXT-NBT-006 applies outside a stack, for example to a
+text in a data pack file: JSON has no limit there.
+
+**STK-SHP-076** (`source_suggested_black_box_confirmed`, wire). The reader of the wire form gives
+each network NBT of a component a quota of 2097152. The network NBT can be the whole component, a
+text, or the value of an entry of `predicates` of a block predicate. The charge of a network NBT
+is the sum of the charges of its parts in this table:
+
+| Part | Charge |
+|------|--------|
+| a Byte tag | 9 |
+| a Short tag | 10 |
+| an Int tag, a Float tag | 12 |
+| a Long tag, a Double tag | 16 |
+| a String tag with `L` UTF-16 code units | `36 + 2 × L` |
+| a Byte array with `N` elements | `24 + N` |
+| an Int array with `N` elements | `24 + 4 × N` |
+| a Long array with `N` elements | `24 + 8 × N` |
+| a List tag with `N` elements | `36 + 4 × N`, and the charge of each element |
+| a Compound tag | 48, and the charge of each entry |
+| an entry of a Compound tag, with a name of `K` UTF-16 code units | `28 + 2 × K + 36`, and the charge of its value |
+
+`L` and `K` count code units, not bytes. The charge of a network NBT starts at 0. It does not
+include the charge of another network NBT of the same stack. These statements apply:
+
+1. The reader of the wire form gives a decode error for a network NBT with a charge larger than
+   2097152. A charge equal to 2097152 is valid.
+2. The reader of the saved form of a stack calculates the charge of each network NBT that the
+   writer of the wire form writes for the stack. The reader refuses the stack when one charge is
+   larger than 2097152, in NBT and in JSON. This is deviation D17.
+3. A writer must not write a network NBT with a charge larger than 2097152.
+
+For example, the wire form of `minecraft:custom_data` is one network NBT. The value
+`{aaaaaaaaaaaaaaaaaaaaaaaaaa:[{},{},…]}` has a name of 26 code units and a list of 40326 empty
+Compound tags. Its charge is `48 + (28 + 52 + 36) + (36 + 4 × 40326) + 48 × 40326 = 2097152`, and
+the value is valid. With a name of 27 code units, the charge is 2097154, and each reader refuses
+it.
+
+The budget of `nbt-quota.md` does not apply to the reader of the saved form. The budget is an input
+of the receiver of a decode unit (NBQ-CFG-001), not a limit of the wire form, and the vanilla client
+has no budget. With the defaults of NBQ-CFG-001, the quota of one network NBT always fails before
+the budget. Only the sum of the network NBT of a decode unit can exceed the budget first. A stack
+with such a sum has a wire form. The server refuses it only when it reads it in a serverbound
+packet (NBQ-UNIT-001).
+
+**STK-SHP-078** (`source_suggested_black_box_confirmed`, semantic). A value of a standalone root
+(STK-SHP-065) is outside a stack, for example in a data pack file. A root has no wire form, so no
+limit of a wire form applies to it. The reader of a root applies these limits:
+
+1. The value of a component inside a root has the limits of that component, as in a stack.
+   Examples are an entry of `entity_components` and an entry of `components` of an item predicate.
+   Deviation D17 applies to such a value.
+2. Outside the value of a component, the shape of a root has no `max`. STK-SHP-074, STK-SHP-075
+   and STK-SHP-076 do not apply there.
+3. The root `block_predicate` has the node `data_pack_block_predicate`. This node has the fields of
+   the node `block_predicate`, with no `max`. Thus the reader accepts each number of entries of
+   `predicates` and each length of a string of `state`. The limits 64 and 32767 of STK-SHP-067 and
+   STK-SHP-073 apply only to a block predicate in a component.
+5. The roots `book_title`, `writable_book_page` and `written_book_page` are each a part of the
+   value of a book component. Statement 1 applies to each of them, and statement 2 does not apply.
+   Thus a title has at most 32 code units, and a page of a writable book has at most 1024 code
+   units (REG-FLD-784, REG-FLD-786). A longer string fails the decode of the item modifier. A page
+   of a written book has the page bound of STK-SHP-072 (REG-FLD-785).
+4. `entity_predicates`, `entity_components`, the maps of the root `item_predicate` and the root
+   `mob_effects_predicate` have no `max` on the number of entries. The keys of a map are different,
+   so the number of entries is at most the number of keys that REG-FLD-006 accepts.
+
+An entity predicate has no wire form. Thus no limit of a wire form applies to `entity_predicates`
+and to `entity_components`. Experiment E43 shows that the vanilla server loads an entity predicate
+with 65 entries of `predicates`, and one with 65 entries of `components`. It also loads a block
+predicate with 65 entries of `predicates`, and one with a string of 32768 code units in `state`.
+
+### 8.11 Names and ids that name nothing
+
+**STK-SHP-077** (`source_suggested_black_box_confirmed`, wire). An entry set is a tag of one
+registry, or a list of entries of that registry. It has the forms of the block set of STK-SHP-020,
+with its registry in place of `minecraft:block`. The key `entry_set` of the shape file gives the
+registry of each entry set.
+
+The readers apply these statements to each registry that the shape file names:
+
+- A tag that the registry does not have when the reader reads the value is an error. The reader
+  of the saved form gives an error. The reader of the wire form gives a decode error.
+- An identifier or a numeric id that names no entry of the registry is an error in each format.
+  This is true for each place of the table below, also for a key of a map and for the tag of a
+  choice.
+- No reader keeps such a name or such an id. Thus a value never holds a tag that the registry does
+  not have, or an entry that the registry does not have.
+
+A component type of the kind "network NBT" in the table has a network NBT as its wire form, for
+example `minecraft:lock`. Each predicate type of a `predicates` map also has a network NBT as its
+wire form (STK-SHP-076). For such a value, a name that names nothing is a decode error of the wire
+form.
+
+The table names each registry of the shape file, the kinds of its places, and the component types
+that have them. "P:" marks a predicate type. A predicate type occurs in `predicates` of
+`minecraft:lock`, `minecraft:can_break` and `minecraft:can_place_on`, and in the predicate types
+`container` and `bundle_contents`.
+
+| Registry | Kind: component types | A tag that does not exist | An entry that does not exist | Provenance |
+|----------|-----------------------|---------------------------|------------------------------|------------|
+| `attribute` | `entry`: `attribute_modifiers`; `entry_set`: P:`attribute_modifiers` | error | error | `source_suggested_black_box_confirmed` |
+| `banner_pattern` | `entry_set`: `provides_banner_patterns`; `entry_or_inline`: `banner_patterns` | error | error | `source_suggested_black_box_confirmed` |
+| `block` | `entry_set`: `tool`, `can_break`, `can_place_on`; `entry`: the keys of `debug_stick_state` (network NBT) | error | error | `source_suggested_black_box_confirmed` |
+| `block_entity_type` | `typed_nbt`: `block_entity_data` | no tag form | error | `source_suggested_black_box_confirmed` |
+| `block_transformer` | `entry`: `block_transformer` | no tag form | error | `source_suggested_black_box_confirmed` |
+| `consume_effect_type` | the tag of a `choice`: `type` of a consume effect of `consumable` and `death_protection` | no tag form | error | `source_suggested_black_box_confirmed` |
+| `damage_type` | `entry`: `damage_type`; `entry_set`: `damage_resistant`, `blocks_attacks` | error | error | `source_suggested_black_box_confirmed` |
+| `data_component_predicate_type` | `keys`: `predicates` of an item predicate and of a block predicate | no tag form | error | `source_suggested_black_box_confirmed` |
+| `data_component_type` | `keys`: `components` and `predicates` of an item predicate and of a block predicate; `entry`: `hidden_components` of `tooltip_display` | no tag form | error | `source_suggested_black_box_confirmed` |
+| `decorated_pot_pattern` | `entry`: `provides_pottery_pattern` | no tag form | error | `source_suggested_black_box_confirmed` |
+| `enchantment` | `entry`: the keys of `enchantments` and `stored_enchantments`; `entry_set`: P:`enchantments`, P:`stored_enchantments` | error | error | `source_suggested_black_box_confirmed` |
+| `entity_type` | `entry_set`: `equippable`, `mob_visibility`; `typed_nbt`: `entity_data`, `bees` | error | error; for `typed_nbt` on the wire, deviation D18 | `source_suggested_black_box_confirmed`; D18 is `design` |
+| `instrument` | `entry_or_inline`: `instrument` | no tag form | error | `source_suggested_black_box_confirmed` |
+| `item` | `entry_set`: `repairable`, `items` of an item predicate (network NBT) | error | error | `source_suggested_black_box_confirmed` |
+| `jukebox_song` | `entry_or_inline`: `jukebox_playable`; `entry_set`: P:`jukebox_playable` | error | error | `source_suggested_black_box_confirmed` |
+| `map_decoration_type` | `entry`: `map_decorations` (network NBT) | no tag form | error | `source_suggested_black_box_confirmed` |
+| `mob_effect` | `entry`: each effect instance, `suspicious_stew_effects`, P:`potion_contents`; `entry_set`: the consume effect `minecraft:remove_effects` | error | error | `source_suggested_black_box_confirmed` |
+| `painting_variant` | `entry_or_inline`: `painting/variant` | no tag form | error | `source_suggested_black_box_confirmed` |
+| `potion` | `entry`: `potion_contents`; `entry_set`: P:`potion_contents` | error | error | `source_suggested_black_box_confirmed` |
+| `sound_event` | `entry_or_inline`: each sound event (STK-SHP-029) | no tag form | error | `source_suggested_black_box_confirmed` |
+| `trim_material` | `entry_or_inline`: `trim`, `provides_trim_material`; `entry_set`: P:`trim` | error | error | `source_suggested_black_box_confirmed` |
+| `trim_pattern` | `entry_or_inline`: `trim`; `entry_set`: P:`trim` | error | error | `source_suggested_black_box_confirmed` |
+| `villager_type` | `entry`: `villager/variant`; `entry_set`: P:`villager/variant` | error | error | `source_suggested_black_box_confirmed` |
+| `cat_variant`, `cat_sound_variant`, `chicken_variant`, `chicken_sound_variant`, `cow_variant`, `cow_sound_variant`, `frog_variant`, `pig_variant`, `pig_sound_variant`, `wolf_variant`, `wolf_sound_variant`, `zombie_nautilus_variant` | `entry`: the component type `<mob>/variant` or `<mob>/sound_variant` of the same mob | no tag form | error | `source_suggested_black_box_confirmed` |
+
+Each registry name in the table has the namespace `minecraft`. "No tag form" means that no place of
+the registry accepts a tag. A tag in such a place is not a valid form (STK-SHP-002). Experiment E42
+confirms each cell with the word "error".
+
+For example, the wire form `00 11`, then the 17 bytes of the string `mcrs_none:is_fire`, is a decode
+error for `minecraft:damage_resistant`. The saved form `{"types":"#mcrs_none:is_fire"}` is an error.
+The wire form `7F` of `minecraft:wolf/variant` is a decode error, because the registry has 9 entries.
+
+### 8.12 Null fields, repeated keys and numbers
+
+**STK-SHP-079** (`source_suggested_black_box_confirmed`, wire). In the saved form in JSON, a field
+of a map with the value `null` is an absent field. This applies to each field that a table of
+section 8 or a `record` of the shape file lists. The reader takes the default of an optional field.
+A necessary field with the value `null` is an error. The saved form in NBT has no `null`.
+
+For example, `{"type":null,"duration":3}` of `minecraft:attack_animation` gives `{"duration":3}`.
+`{"value":null}` of `minecraft:enchantable` is an error. Experiment E44 confirms this rule.
+
+**STK-SHP-080** (`source_suggested_black_box_confirmed`, wire). An `int` shape with the key `wire`
+and the value `checked` has a check of its range on the wire. The reader of the wire form gives a
+decode error for a number out of the range. Three `int` shapes have this key:
+
+- the level of `minecraft:enchantments` and of `minecraft:stored_enchantments` (STK-SHP-015);
+- `value` of `minecraft:enchantable`, with the range `1..2147483647`;
+- `generation` of `minecraft:written_book_content`, with the range `0..3` (STK-SHP-072).
+
+Thus the wire forms `00` and `FFFFFFFF0F` of `minecraft:enchantable` are decode errors. Experiment
+E44 confirms the check of `minecraft:enchantable`, and experiment E46 confirms the check of
+`generation`.
+
+**STK-SHP-081** (`source_suggested_black_box_confirmed`, wire). A number from the wire form can be
+out of the range of the saved form, because the reader of the wire form does not check that range.
+For example, `minecraft:minimum_attack_charge` accepts `-0.0`, `1.5` and a NaN on the wire. The
+ranges of floats use the total order of STK-SHP-046.
+
+The writer of the saved form gives an error for such a value, in JSON and in NBT. It must not write
+the value, and it must not write a changed value. The writer of the hash also gives an error.
+STK-NET-009 refuses a stack with such a component. Experiment E44 confirms the error of the writer
+of JSON. The statements on NBT and on the hash have the provenance `source_suggested`.
+
+**STK-SHP-082** (`source_suggested_black_box_confirmed`, semantic). In the saved form in JSON, an
+object can have one key two or more times. The object then holds the key one time, with the value
+of the last occurrence. The key keeps the position of its first occurrence. The earlier values give
+no error, also when they are not valid. This applies to each JSON object of a component, at each
+level: a record, a map, and a map of the shape file. REG-ENTRY-008 of `registry.md` states the same
+rule for a file of a data pack.
+
+For example, `{"sharpness":0,"sharpness":2}` of `minecraft:enchantments` gives
+`{"minecraft:sharpness":2}`. `{"duration":-1,"type":"stab","duration":3}` of
+`minecraft:attack_animation` gives `{"type":"stab","duration":3}`. Two different keys that name one
+entry, as `sharpness` and `minecraft:sharpness`, are two JSON keys, and STK-SHP-015 applies.
+Experiment E45 confirms this rule.
+
+**STK-SHP-083** (`source_suggested_black_box_confirmed`, client agreement). In NBT, a Float tag and
+a Double tag never hold `-0.0`. The writer of the saved form in NBT writes `+0.0` for the value
+`-0.0`, as the bytes `00000000` of a Float tag. A reader of NBT gives `+0.0` for the bytes of
+`-0.0` in a Float tag or a Double tag. This applies to the saved form in NBT and to each network
+NBT. The vanilla client reads a network NBT in the same way. A tag from SNBT also never holds
+`-0.0` (`snbt.md`, SNBT-VAL-004 and SNBT-PRINT-001).
+
+The writer omits a field with a default before it makes the tag. A field with `-0.0` and the
+default `0.0` is not equal to its default (STK-EQ-005). Thus the writer writes that field, with the
+tag `0.0f`. A read of that NBT gives the default. For example, the saved form in NBT of
+`{"item_damage":{"threshold":1.0,"base":-0.0,"factor":1.0}}` of `minecraft:blocks_attacks` has
+`base` as `0.0f`. The saved form in JSON keeps `-0.0`, and the wire form keeps `80000000`
+(STK-HSH-009). Experiment E45 confirms this rule.
 
 ## 9. Intentional deviations
 
@@ -3100,7 +3652,7 @@ elements in the same order. Prototypes: 1 prototype has `minecraft:writable_book
 
 **D11.**
 
-- **Rule**: STK-TPL-010.
+- **Rule**: STK-TPL-010 and STK-CST-009.
 - **Reference**: the reference puts no limit on the depth of nested item templates in the wire
   form and in the JSON form. Only the size of the packet or of the file limits the depth. Thus the
   reference can hold and write a stack with an NBT depth larger than 512 (STK-TPL-009). Its NBT
@@ -3133,19 +3685,32 @@ elements in the same order. Prototypes: 1 prototype has `minecraft:writable_book
 
 **D13.**
 
-- **Rule**: STK-SHP-047.
-- **Reference**: the reference reader of the saved form in JSON converts each integer number to a
-  long by its low 64 bits. Thus `18446744073709551617` gives 1, and `-9223372036854775809` gives
-  9223372036854775807.
-- **mcrs**: the JSON reader reads an integer out of the range -2^63 to 2^64 − 1 as a double. The
-  long then comes from the double, as STK-SHP-002 states for a Double tag. Thus
-  `18446744073709551617` gives 9223372036854775807, and `-9223372036854775809` gives
-  -9223372036854775808. Reason: the JSON reader of mcrs holds an integer in at most 64 bits.
+- **Rule**: STK-SHP-002 and STK-SHP-047.
+- **Reference**: the reference reader of the saved form in JSON removes the fraction of a number.
+  It then keeps the low 32 bits of the exact value for an int, and the low 64 bits for a long. Thus
+  `18446744073709551617` gives the long 1, `-9223372036854775809` gives the long
+  9223372036854775807, and `1e400` gives the long 0 and the int 0.
+- **Reference, a number too large for a double**: the int and the long keep their low bits, as
+  above. Thus `1e400` gives the int 0 and the long 0 (experiment E46). A float or a double gets an
+  infinity, with the provenance `source_suggested`.
+- **mcrs**: the JSON reader reads a number out of the range -2^63 to 2^64 − 1 as a double. The int
+  or the long then comes from the double, as STK-SHP-002 states for a Double tag. Thus
+  `18446744073709551617` gives the long 9223372036854775807 and the int 2147483647, and
+  `-9223372036854775809` gives the long -9223372036854775808. The reader also reads a number with a
+  fraction or an exponent as the nearest double. Thus such a number with more than 15 significant
+  digits can give different low bits. Reason: the JSON reader of mcrs holds a number in at most 64
+  bits.
+- **mcrs, a number too large for a double**: a number whose absolute value rounds to an infinity
+  as a double is an error of the reader, for each numeric field. Thus `1e400` is an error. A number
+  that rounds to zero is not an error. Reason: the JSON reader of mcrs cannot hold such a number.
 - **Visible to the client**: no. The JSON form is not on the wire, and the vanilla writers write no
   such integer. Only a hand-written data pack file can hold one.
 - **Bug reference**: none.
 - **Test**: the case of the fixture `item_plain` with the seed `18446744073709551617` expects the
-  seed 9223372036854775807. The test does not compare that case with the result of the game.
+  seed 9223372036854775807. The `map_id` `18446744073709551617` gives 2147483647. The seed
+  `1e400` and the `map_id` `1e400` are errors. A differential
+  test does not compare such a number, or a number with a fraction or an exponent and more than
+  15 significant digits, with the result of the game.
 
 **D14.**
 
@@ -3187,7 +3752,9 @@ elements in the same order. Prototypes: 1 prototype has `minecraft:writable_book
   |------|--------------------------------|
   | `llama/variant`, `parrot/variant`, `salmon/size`, `mooshroom/variant` | the name with the nearest id: the id 0 for a negative id, the largest id for a larger id |
   | `horse/variant` | the name with the id `i` mod 7, where the result is in `0..6` |
-  | each other list | the name with the id 0 |
+  | each other list, also for an id in a gap of `rabbit/variant` or `tropical_fish/pattern` | the name with the id 0 |
+
+  The reference reader gives no decode error for such an id.
 
 - **mcrs**: the reader of the wire form gives a decode error for such an id. Reason: a strict reader
   refuses input that no conforming writer produces.
@@ -3195,6 +3762,106 @@ elements in the same order. Prototypes: 1 prototype has `minecraft:writable_book
 - **Bug reference**: none.
 - **Test**: each case of `docs/spec/fixtures/item-component-wire-reads.json` gives a decode error. A
   differential test does not compare the value that the reference reader gives for such an id.
+
+**D17.**
+
+- **Rule**: STK-SHP-073, STK-SHP-074, STK-SHP-075, STK-SHP-076 and STK-SHP-078.
+- **Reference**: the reference reader of the saved form has no limit for these values:
+  - `author` of `minecraft:written_book_content`, each string of `state` of a block predicate, and
+    the number of entries of `predicates` of a block predicate. The reference reader of the wire
+    form applies the limits 32767, 32767 and 64.
+  - each string with the wire form String (32767) and without a `max` in the shape file
+    (STK-SHP-074).
+  - in JSON, each string of a network NBT (STK-SHP-075).
+  - each network NBT with a charge larger than the quota (STK-SHP-076).
+
+  Thus a value above a limit is a valid saved form. For a value of the first three kinds, the
+  reference writer of the wire form gives an error. For a string of a network NBT, the reference
+  writer of the saved form in NBT also gives an error. For a network NBT above the quota, the
+  reference writer of the wire form writes it, and the reference reader of the wire form gives a
+  decode error.
+- **mcrs**: the reader of the saved form of a stack refuses each value above a limit. Thus the
+  reader refuses each value that has no wire form. Reason: a stack with a valid saved form must have
+  a wire form, as STK-NET-009 states for the other direction. The value of a component inside a
+  standalone root, for example in a data pack file, has the same limits (STK-SHP-078). A block
+  predicate or a text in a data pack file, for example in a loot condition, has no wire form.
+  STK-SHP-078 and `text-component.md` state their limits.
+- **Visible to the client**: no. The vanilla client cannot read such a value. The vanilla server
+  cannot send a value of the first three kinds. It can send a network NBT above the quota, and the
+  vanilla client then gives a decode error. The author of a data pack sees a load fault for the
+  value of a component above a limit, where the vanilla server loads the file.
+- **Bug reference**: none.
+- **Test**: each case of the key `no_wire_form` of `docs/spec/fixtures/item-component-samples.json`
+  is an error of the reader of the saved form. A differential test does not compare such a saved
+  form. A differential test does not load a data pack file with the value of a component above a
+  limit.
+
+**D18.**
+
+- **Rule**: STK-SHP-049 and STK-SHP-077.
+- **Reference**: the reference reader of the wire form of entity data reads a numeric id that names
+  no entity type as `minecraft:pig`. This is true for a negative id and for an id after the last
+  entity type. `minecraft:entity_data` and the entity data of an occupant of `minecraft:bees` use
+  this reader. The reader of the saved form gives an error for an identifier that names no entity
+  type.
+- **mcrs**: the reader of the wire form gives a decode error for such an id. Reason: each other
+  reader of a numeric id refuses an id that names no entry. A reader must not change such an id
+  into a different entity type.
+- **Visible to the client**: no. The vanilla client and the vanilla server write only the ids of
+  entity types.
+- **Bug reference**: none.
+- **Test**: each case of the key `decodes` of `docs/spec/fixtures/item-unknown-names.json` gives a
+  decode error. A differential test does not compare the value that the reference reader gives for
+  such an id.
+
+**D19.**
+
+- **Rule**: STK-CST-005.
+- **Reference**: the reference reader of the item cost accepts each VarInt as the count, and it
+  accepts the item air. For a count of 0 or less and for the item air, the stack of the item cost is
+  the empty stack.
+- **mcrs**: the reader gives a decode error for the item air and for a count out of `1..99`.
+  Reason: an item cost is a price of at least one item, and its stack must have a valid count
+  (STK-CNT-001).
+- **Visible to the client**: no for the vanilla client, because mcrs writes no such item cost. The
+  vanilla server sends no item cost with the item air or with a count below 1. The trade data and
+  the saved form of an offer refuse the item air and a count below 1. The saved form of an offer
+  accepts each positive count. Thus an operator can give a villager an offer with a price of 100
+  items through a command or a save file. The vanilla server then sends that count, and a client of
+  mcrs gets a decode error of the packet.
+- **Bug reference**: none.
+- **Test**: the item costs `8C08 00 00`, `8C08 64 00` and `00 01 00` each give a decode error. A
+  differential test does not compare such an item cost.
+
+**D20.**
+
+- **Rule**: STK-CST-006.
+- **Reference**: the reference reader of the item cost keeps each listed component, also two listed
+  components of one component type. The match then needs each of the two. The stack of the item
+  cost has the last of the two.
+- **mcrs**: the reader gives a decode error. Reason: the list states one expected component for
+  each component type. Its saved form is a map, which cannot hold two values for one key.
+- **Visible to the client**: no. The vanilla server writes each component type one time, because
+  each item cost that it sends comes from a saved form.
+- **Bug reference**: none.
+- **Test**: the item cost `8B08 01 02 01 10 01 10` gives a decode error. Its two listed components
+  are equal. A differential test does not compare such an item cost.
+
+**D21.**
+
+- **Rule**: STK-SHP-072 and STK-NET-009.
+- **Reference**: the check of STK-NET-009 in the reference writes the saved form of each component,
+  and that writer does not apply the page bound. Thus the check accepts a written book with a page
+  above the bound. The reference then saves that stack, and its reader of the saved form refuses
+  the page. The provenance of this statement is `source_suggested`.
+- **mcrs**: the check of STK-NET-009 refuses a stack with a page above the bound. Reason: a stack
+  that a reader accepts must have a saved form that the reader can read again.
+- **Visible to the client**: no. The vanilla client signs a book from pages of at most 1024 code
+  units, which are below the bound. The resolution of a page keeps the old page when the result is
+  above the bound. Only a modified client can send such a page.
+- **Bug reference**: none.
+- **Test**: a wire stack with length prefix that holds a written book with a page of 32766 `a`
+  gives a decode error. A differential test does not compare such a stack.
 
 ## 10. Unresolved
 
@@ -3232,6 +3899,14 @@ elements in the same order. Prototypes: 1 prototype has `minecraft:writable_book
   the offer and sends it in the `merchant_offers` packet. The writer of the saved form of that
   offer reports an error (STK-CNT-004). Does the document of trades limit the count, or does the
   merchant get no such offer?
+- **U7**: STK-CST-005 and D19. The saved form of an offer accepts each positive count of an item
+  cost. A command or a save file can thus give a merchant a price larger than 99 items. The reader
+  of the item cost refuses that count. Does the document of trades limit the count, or does the
+  merchant get no such offer?
+- **U8**: D13 and `text-component.md`, TXT-JSN-004. TXT-JSN-004 keeps the low 32 bits of each
+  integer of an int field of a text, with no limit of 64 bits. D13 gives the nearest limit for a
+  number out of the range -2^63 to 2^64 − 1, and the nearest double for more than 15 significant
+  digits. Does D13 also apply to a text, or does the reader of a text keep the exact value?
 
 ## 11. Experiments
 
@@ -3663,8 +4338,10 @@ Steps:
 2. Give each wire form of the kind "decode" to the reader. Read the JSON of the result.
 3. Put the results into `docs/spec/fixtures/item-component-wire-reads.json`.
 
-Each case has an id one larger than the largest id of its list, or the id -1. The horse list has
-one more case with the id 8. The cases cover these lists:
+Each case has the id -1 or an id that is not in its list. For a list without gaps, that id is
+one larger than the largest id. The rabbit list has the id 6, in the gap below the id 99. The
+tropical fish pattern has the id 2, which is not a packed id of a pattern. The horse list has one
+more case with the id 8. The cases cover these lists:
 
 - the rarity, the dye colour, the swing type and the use animation;
 - the variants of llama, horse, parrot, mooshroom, fox, axolotl and rabbit;
@@ -3678,6 +4355,7 @@ Results:
 - The horse list gives the id 0 for the id 7, the id 1 for the id 8, and the id 6 for -1.
 - Each other list gives the name with the id 0 for each case. For the rabbit and the tropical fish
   pattern, that name is also the default name of the list.
+- No case of a list of names gives a decode error.
 
 **E34.** Rule: STK-SHP-069.
 
@@ -3818,3 +4496,311 @@ Results:
   and the saved form has no key `amplifier`.
 - The stack decodes. Its saved form has the 4 value entries and the removal entry, and no key for
   `minecraft:creative_slot_lock`. The game reports no error.
+
+**E39.** Rules: STK-SHP-073, STK-SHP-074, STK-SHP-075, STK-SHP-005 and D17.
+
+Steps:
+
+1. Give the fields `values`, `errors` and `decode_errors` of
+   `tools/item-component-samples/limits.json` to `tools/vanilla-oracle`, with the golden
+   `item_plain`.
+2. For a case of the kind "value", read the JSON, the NBT, the wire form and the hash.
+3. For a case of the kind "error", read the rejection.
+4. For a case of the kind "decode error", read the decode error.
+5. Give each case of the field `no_wire_form` of the same file as the only case of the field
+   `values`. Read the error that stops the run.
+6. Put the value into `samples` of `docs/spec/fixtures/item-component-samples.json`.
+7. Put each case of the kind "error" into `refused` of the same file, and each case of step 5 into
+   `no_wire_form`.
+8. Put each case of the kind "decode error" into
+   `docs/spec/fixtures/item-component-wire-reads.json`.
+
+The 65 entries of `predicates` in the cases are the first 65 saved types by type id that are not
+predicate types. Each entry has the value `{}`.
+
+The cases:
+
+| Shape | Component type | Kind | Input | Rule |
+|-------|----------------|------|-------|------|
+| `list` | `lore` | decode error | the number 257: `81 02` | STK-SHP-073 |
+| `list` | `lore` | error | 257 lines | STK-SHP-073 |
+| `slots` | `container` | decode error | the number 257: `81 02` | STK-SHP-073 |
+| `slots` | `container` | error | 257 slots with the slot numbers 0 to 256 | STK-SHP-073 |
+| `multimap` | `profile` | decode error | a partial profile with the number of properties 17 | STK-SHP-073 |
+| `multimap` | `profile` | error | the list form with 17 properties | STK-SHP-073 |
+| `keyed_map` | `can_break` | decode error | one block predicate with the number of `predicates` 65 | STK-SHP-073 |
+| `keyed_map` | `can_break` | no wire form | one block predicate with 65 entries of `predicates` | STK-SHP-078 |
+| `keyed_map` | `lock` | value | 65 entries of `predicates` | STK-SHP-073 |
+| `string` | `written_book_content` | decode error | a `title` of 33 code units | STK-SHP-073 |
+| `string` | `written_book_content` | error | a `title` of 33 code units | STK-SHP-073 |
+| `string` | `written_book_content` | no wire form | an `author` of 32768 code units | STK-SHP-078 |
+| `string` | `can_place_on` | no wire form | a value of `state` of 32768 code units | STK-SHP-078 |
+| `string` | `item_model` | no wire form | 32758 code units `a`, without a namespace | STK-SHP-074 |
+| `string` | `map_decorations` | no wire form | a key of 21846 code units `U+30A2` | STK-SHP-075 |
+
+Results:
+
+- Each case of the kind "decode error" is a decode error. For a number of elements, the error
+  occurs at the number. For the title, the error states 33 code units and the limit 32.
+- Each case of the kind "error" is an error of the reader of the saved form. The error states the
+  number of elements or of code units and the limit. For the container, the error is the number of
+  elements and not a slot number.
+- The game reads each saved form of step 5. Its writer of the wire form then gives an error for
+  the number above the limit. For `item_model`, the error states 32768 code units and the limit
+  32767. The same input with 32757 code units gives a value.
+- For `map_decorations`, the writer of the saved form in NBT gives the error first. The error
+  states 65538 bytes.
+- The game accepts the lock with 65 entries of `predicates` in each format. Its wire form is one
+  network NBT.
+
+**E40.** Rules: STK-SHP-076 and D17.
+
+Steps:
+
+1. Give the fields `decodes` and `decode_errors` of `tools/item-component-samples/quota.json` to
+   `tools/vanilla-oracle`, with the golden `item_plain`. Each case is a wire form of
+   `minecraft:custom_data`.
+2. For the case of `decodes`, read the value.
+3. For the case of `decode_errors`, read the decode error.
+
+The cases:
+
+| Kind | Wire form | Charge |
+|------|-----------|--------|
+| decode | a Compound tag with one entry: a name of 26 code units `a`, and a List tag of 40326 empty Compound tags | 2097152 |
+| decode error | the same with a name of 27 code units `a` | 2097154 |
+
+Results:
+
+- The game reads the first case. Its value is a map with 40326 empty maps in the list.
+- The second case is a decode error. The error states the quota 2097152 and a total of 2097118
+  before the last charge of 36. That charge is the charge of the entry, after the value.
+
+**E41.** Rules: STK-TPL-009 and STK-TPL-011.
+
+Steps:
+
+1. Run the task `dumpGolden` of `tools/vanilla-oracle` with `-Pgolden=nbt_depth` and
+   `-PgoldenIn=docs/spec/fixtures/nbt-depth.json`. Copy the output file back to that path. A case
+   gives the number of Compound tags in the chain and the inner tag.
+2. Write the chain of each case as a network NBT. Read it with the reader of a network NBT.
+3. Write the chain as a saved NBT file. Read it with the reader that keeps each tag.
+4. Read the same file with the reader that skips each field of the root.
+5. For each read, record if the reader accepts the tree or refuses it.
+
+The oracle stops when a read takes less than the whole input, or when a refusal does not state the
+depth limit of 512.
+
+Results:
+
+- The three reads give the same result for each case.
+- Each case with a deepest level of 512 is accepted. Each case with a deepest level of 513 is
+  refused. The error states the depth limit 512.
+- A List of each fixed-size kind has one level. An empty List has one level, also with the element
+  kind End.
+- A Byte array in the Compound tag at the level 512 is accepted.
+
+**E42.** Rules: STK-SHP-077, STK-SHP-049 and D18.
+
+Steps:
+
+1. Give the field `values` of `tools/item-component-samples/unknown-names.json` to
+   `tools/vanilla-oracle`, with the golden `item_plain`. Each case of `values` is a control: a valid
+   value with a tag or an entry that exists.
+2. Read the wire form of each control.
+3. Make each case of `errors` from the saved form of one control. Change the namespace of one tag
+   or of one entry from `minecraft` to `mcrs_none`.
+4. For a registry without a tag in the vanilla data pack, change the entry of the control into a
+   tag with the namespace `mcrs_none`. These registries are `attribute`, `jukebox_song`,
+   `mob_effect`, `trim_material`, `trim_pattern` and `villager_type`.
+5. Make each case of `decode_errors` and `decodes` from the wire form of one control. Change the
+   name of the tag as in steps 3 and 4, or change the numeric id. The other bytes stay.
+6. Give the file with its four fields to `tools/vanilla-oracle`. Read the error of each case of
+   `errors` and of `decode_errors`, and the value of each case of `decodes`.
+7. Put the output into `docs/spec/fixtures/item-unknown-names.json`. In each error, write a
+   registry as its identifier.
+
+The cases of `errors` are saved forms in JSON. A case of `decode_errors` for a component type of the
+kind "network NBT" of STK-SHP-077, and for a predicate type, is a network NBT. A numeric id that
+names nothing is the VarInt `7F` for a registry with fewer than 126 entries. For `item`, `block`,
+`entity_type` and `sound_event`, it is the VarInt `FF 7F`. In an `entry_or_inline` place, the
+VarInt is the id plus 1, thus the id is 126 or 16382. In each other place, the id is 127 or 16383.
+For entity data, one more case has the id -1.
+
+The cases cover each pair of a registry and a kind of STK-SHP-077 with these component types:
+
+| Component type | Names that name nothing |
+|----------------|-------------------------|
+| `minecraft:lock` | a tag of `potion`, `attribute`, `enchantment`, `jukebox_song`, `trim_material`, `trim_pattern` and `villager_type` in a predicate type; a tag of `item` in `items`; an entry as a key of `components` and of `predicates` |
+| `minecraft:can_break` | an id as a key of `components`, and of `predicates` in each of its two forms |
+| `minecraft:tool`, `minecraft:equippable`, `minecraft:repairable` | a tag, and an entry in a list |
+| `minecraft:damage_resistant`, `minecraft:provides_banner_patterns` | a tag |
+| `minecraft:death_protection` | a tag of `mob_effect`; an entry of `consume_effect_type` |
+| `minecraft:trim` | an entry of `trim_material`, and an entry of `trim_pattern` |
+| `minecraft:instrument` | an entry of `instrument`; an entry of `sound_event` in an inline instrument |
+| `minecraft:entity_data`, `minecraft:bees`, `minecraft:block_entity_data` | an entity type or a block entity type |
+| each other component type of the table of STK-SHP-077 | an entry |
+
+Results:
+
+- Each case of `errors` is an error. For a tag, the error states the tag and the registry.
+- Each case of `decode_errors` is a decode error. For a tag in a wire form that is not a network
+  NBT, the error is `No value present`. For a numeric id, the error states the id.
+- Each case of `decodes` gives the entity type `minecraft:pig`. These are the ids 16383 and -1 of
+  `minecraft:entity_data`, and the id 16383 of an occupant of `minecraft:bees`.
+- The game reads each control. The controls with a tag keep the name of the tag on the wire.
+
+**E43.** Rules: STK-SHP-065 and STK-SHP-078.
+
+Steps:
+
+1. Run `python3 -I tools/vanilla-server/experiments/predicate-roots/make_pack.py <root> <folder>`.
+   `<root>` is the root of the repository. The script writes the data pack `predicate-roots` with
+   one predicate file for each case of the table below.
+2. Start the vanilla server of `tools/vanilla-server` with the EULA accepted.
+3. Copy the data pack with only the file `control` into the folder `datapacks` of the world.
+4. Send `reload` to the console. Then send `execute if predicate mcrs:control`.
+5. For each case, add its file to the data pack, and do step 4 again with the name of the case.
+   Remove the file of a case that the server refuses.
+
+The 65 keys of `predicates` in the cases are the keys of the case `lock` of experiment E39. Each
+key has the value `{}`. The 65 entries of `components` are the first 65 saved types by type id that
+have a sample in `docs/spec/fixtures/item-component-samples.json` and that are not predicate types.
+Each entry has the field `json` of the first sample of its type. The script skips a sample with
+`saved_source` `nbt` and a sample with `wire_source` `read`.
+
+| Case | Predicate file | Rule |
+|------|----------------|------|
+| `control` | `location_check` with the block predicate `{"blocks": "minecraft:stone"}` | none |
+| `entity_predicates_65` | `entity_properties` with 65 entries of `predicates` | STK-SHP-078 |
+| `entity_components_65` | `entity_properties` with 65 entries of `components` | STK-SHP-078 |
+| `location_block_65` | `location_check` with a block predicate with 65 entries of `predicates` | STK-SHP-078 |
+| `match_block_65` | `match_block` with 65 entries of `predicates` | STK-SHP-078 |
+| `location_block_long_state` | `location_check` with a block predicate whose `state` has the value `facing` of 32768 code units | STK-SHP-078 |
+| `entity_predicates_bad_key` | `entity_properties` with the key `minecraft:zzz` in `predicates` | STK-SHP-065 |
+| `location_block_list` | `location_check` with a list of one block predicate in `block` | STK-SHP-065 |
+
+Results:
+
+- The server loads the control. `execute if predicate mcrs:control` gives `Test failed`. A name
+  that the server did not load gives an error that the element is not in the registry
+  `minecraft:predicate`.
+- The server loads each case of the rows 2 to 6. `execute if predicate` gives `Test failed` for
+  each of them.
+- The server refuses the reload for `entity_predicates_bad_key`. The error states that `minecraft:zzz`
+  is a key of neither `minecraft:data_component_predicate_type` nor
+  `minecraft:data_component_type`.
+- The server refuses the reload for `location_block_list`. The error states that the value is not a
+  JSON object.
+- A refused file stops the whole reload, and the server keeps its old data.
+
+**E44.** Rules: STK-SHP-005, STK-SHP-079, STK-SHP-080 and STK-SHP-081.
+
+Steps:
+
+1. Give the cases of `tools/item-component-samples/settled-reads.json` to `tools/vanilla-oracle`,
+   with the golden `item_plain`.
+2. For a case of the kind "value", read the JSON and the NBT.
+3. For a case of the kind "error", read the rejection.
+4. For a case of the kind "decode", give the wire form to the reader. Read the JSON of the result.
+5. For a case of the kind "decode error", give the wire form to the reader. Read the decode error.
+6. Give each case of `tools/item-component-samples/out-of-range-writes.json` alone to the same
+   tool, because the tool stops at the first error.
+7. For each case of step 6, give the wire form to the reader. Write the value as JSON.
+
+The cases:
+
+- `attack_animation` and `interact_animation`: the values `{"type":null}`, `{"duration":null}`,
+  `{"type":null,"duration":null}`, `{"type":"stab","duration":null}` and `{"type":null,"duration":3}`.
+- `enchantable`: the error `{"value":null}`, and the decode errors `00` and `FFFFFFFF0F`.
+- 15 decodes of an id out of a list of names, with the id in decimal: `rarity` 7;
+  `map_post_processing` 2 and -1; `dye` 16 and -1; `fox/variant` -3; `salmon/size` 5;
+  `parrot/variant` 9 and -2; `tropical_fish/pattern` 3 and 1282; `rabbit/variant` 100;
+  `horse/variant` 13 and -8; the swing type 5 of `attack_animation`.
+- The cases of E26, E29 and E30 for `profile` with the key `unknown`, `profile` with the map form of
+  the properties, `bees` with the entity data as SNBT, and `stored_enchantments` with `sharpness`
+  and `minecraft:sharpness`. Also `enchantment_glint_override` with the JSON number `1`.
+- Step 6: `minimum_attack_charge` with the wire forms `80000000` (`-0.0`), `3FC00000` (`1.5`) and
+  `7FC00000` (a NaN); `potion_duration_scale` with `BF800000` (`-1.0`).
+
+Results:
+
+- A field with `null` gives the value without that field. `{"type":"stab","duration":null}` gives
+  `{"type":"stab"}`. `{"value":null}` of `enchantable` is an error for a missing key `value`.
+- The two wire forms of `enchantable` give a decode error for a value that is not positive.
+- Each of the 15 decodes gives a name, as deviation D16 states. No decode gives an error.
+- The cases of E26, E29 and E30 give the results of those experiments again. The JSON number `1` of
+  `enchantment_glint_override` is an error.
+- The reader accepts each wire form of step 6. The writer of JSON then gives an error for the range
+  of the component type.
+
+**E45.** Rules: STK-HSH-009, STK-SHP-082 and STK-SHP-083.
+
+Steps:
+
+1. Give the cases of `tools/item-component-samples/repeated-keys-and-zero.json` to
+   `tools/vanilla-oracle`, with the golden `item_plain`.
+2. For a case of the kind "value", read the JSON, the NBT, the hash and the wire form.
+3. For a case of the kind "decode", give the wire form to the reader. Read the JSON of the result.
+
+The cases:
+
+- `enchantments` with the key `sharpness` two times, and with an earlier level 0.
+- `attack_animation` with the key `duration` two times, and with an earlier value -1.
+- `profile` with the map form of the properties `{"x":["1"],"y":["3"],"x":["2"]}`.
+- `break_sound` with `range` `-0.0` and `0.0`; `blocks_attacks` with `base` `-0.0` in
+  `item_damage`, and `{}`; `tool` with `default_mining_speed` `-0.0` and `0.0`.
+- The decode of `tool` with `default_mining_speed` as `80000000`.
+- The decodes of `custom_data` with a Float tag and a Double tag with the bytes of `-0.0`.
+
+Results:
+
+- The last occurrence of a key gives the value. An earlier value that is not valid gives no error.
+  The properties give `x` with the value `2`, then `y`.
+- The JSON and the wire form keep `-0.0`. The NBT has `0.0f` in place of `-0.0`. `blocks_attacks`
+  writes `base` in NBT, as `0.0f`.
+- The hash of each value with `-0.0` is different from the hash of the value with `0.0`.
+- The decode of `tool` gives `-0.0`. The two decodes of `custom_data` give `0.0`.
+
+**E46.** Rules: STK-SHP-002, STK-SHP-043, STK-SHP-047, STK-SHP-065, STK-SHP-072, STK-SHP-080,
+STK-TPL-002 and D13.
+
+Steps:
+
+1. Run `python3 tools/item-component-samples/book_and_numbers.py <file>`. The script writes the
+   cases into the file. Give that file to `tools/vanilla-oracle`, with the golden `item_plain`.
+2. For a case of the kind "value", read the JSON, the NBT, the hash and the wire form.
+3. For a case of the kind "error", read the rejection.
+4. For a case of the kind "decode", give the wire form to the reader. Read the JSON of the result.
+5. For a case of the kind "decode error", give the wire form to the reader. Read the decode error.
+
+The cases:
+
+- `container_loot` with the seeds `1e19`, `1.0e19`, `10000000000000000000`, `1.5e19`, `9.3e18`,
+  `-1e19` and `1e400`.
+- `map_id` with `3000000000`, `3000000000.5`, `1e10`, `-3e9` and `1e400`.
+- `written_book_content` with one page of: 32765 and 32766 `a`; the map `{"text":...}` of 32765
+  `a`; 16382 and 16383 `"`; 16382 U+000A; 5460 and 5461 U+0001; 5461 U+2028; 5461 U+2029; 16383 characters
+  outside the Basic Multilingual Plane; 32765 `<`, U+007F and `é`; `{"raw":"x","filtered":...}`
+  with 32766 `a`.
+- `use_remainder` with `{"id":"minecraft:stone","extra":1}`; `pot_decorations` with
+  `{"back":"minecraft:brick","extra":1}`.
+- `bucket_entity_data` with `"{a:1}"`, `"[1,2]"` and `1`.
+- The decodes of `enchantment_glint_override` `02` and `FF`.
+- The decodes of `written_book_content` with the generations 3, 4 and -1. Also the byte `02` for
+  `resolved` and for the filtered title, and a page of 32766 `a`.
+
+Results:
+
+- The seeds give -8446744073709551616 three times, -3446744073709551616, -9146744073709551616,
+  8446744073709551616 and 0. The value with the seed 0 has no key `seed`.
+- The map ids give -1294967296 two times, 1410065408, 1294967296 and 0.
+- Each page of 32767 code units or less is valid. Each page above 32767 code units is an error for
+  the size of the component, also the filtered page. Thus `<` and U+007F have no escape, and `é`
+  counts as 1 code unit. The pages of 5461 U+2028 and of 5461 U+2029 are errors. Thus each of
+  the two characters counts as 6 code units, the length of its escape (REG-FLD-561).
+- The key `extra` is absent from the JSON of the two values.
+- `"{a:1}"` gives the compound `{a:1}`. `"[1,2]"` and `1` are errors.
+- `02` and `FF` give `true`. The byte `02` gives `resolved` `true`, and a filtered title.
+- The generation 3 gives a value. The generations 4 and -1 give a decode error for the range.
+- The page of 32766 `a` gives a value, and the writer of JSON writes that page.

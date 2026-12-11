@@ -10,43 +10,57 @@ use mcrs_minecraft_engine_inventory_menu::MenuButtons;
 use mcrs_minecraft_engine_inventory_menu::MenuCommandsExt;
 use mcrs_minecraft_engine_inventory_menu::MenuParts;
 use mcrs_minecraft_engine_inventory_menu::MenuPlugin;
-use mcrs_minecraft_engine_item::ItemAppExt;
 use mcrs_minecraft_engine_item::ItemCommandsExt;
 use mcrs_minecraft_engine_item::ItemPlugin;
-use mcrs_minecraft_engine_item::RequestId;
-use mcrs_minecraft_engine_item::SlotRef;
-use mcrs_minecraft_engine_item::Slots;
 use mcrs_minecraft_engine_item::StackCommandsExt;
+use mcrs_minecraft_engine_item_request::RequestId;
+use mcrs_minecraft_engine_item_request::RequestSourceAppExt;
+use mcrs_minecraft_engine_slots::SlotRef;
+use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_inventory_click::ClickPlayer;
 use mcrs_minecraft_inventory_menu::MenuEntry;
 use mcrs_minecraft_inventory_menu::MenuLayout;
 use mcrs_minecraft_inventory_player::Holder;
 use mcrs_minecraft_inventory_transaction::Op;
-use mcrs_minecraft_item_component::Builtin;
-use mcrs_minecraft_item_component::Count;
-use mcrs_minecraft_item_component::Equippable;
-use mcrs_minecraft_item_component::EquippableSlot;
-use mcrs_minecraft_item_component::Kind;
-use mcrs_minecraft_item_component::MaxStackSize;
+use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::ItemStack;
+use mcrs_minecraft_item_stack::Kind;
+use mcrs_minecraft_item_stack_fixtures::report_names;
+use mcrs_minecraft_item_table::DefinitionFile;
 use mcrs_minecraft_item_table::ItemTable;
+use mcrs_minecraft_item_table::bake;
 
 const BLOCK: Kind = Kind(0);
 const HELMET: Kind = Kind(1);
 const SHIELD: Kind = Kind(2);
 
+fn table(components: &[&str]) -> ItemTable {
+    let sources: Vec<String> = (0u16..)
+        .zip(components)
+        .map(|(id, components)| {
+            format!(
+                r#"{{"minecraft:item": {{"description": {{"identifier": "minecraft:item_{id}", "protocol_id": {id}}}, "components": {components}}}}}"#
+            )
+        })
+        .collect();
+    let names = report_names().expect("the report names load");
+    bake(
+        sources.iter().map(|source| DefinitionFile {
+            name: "test",
+            bytes: source.as_bytes(),
+        }),
+        names,
+    )
+    .expect("the test items bake")
+    .table
+}
+
 fn moved_to(kind: Kind, from: u16, occupied: &[u16]) -> Vec<u16> {
     let mut app = App::new();
-    let table = ItemTable::leak([
-        vec![Builtin::MaxStackSize(MaxStackSize(64))],
-        vec![
-            Builtin::MaxStackSize(MaxStackSize(1)),
-            Builtin::Equippable(Equippable::new(EquippableSlot::Head)),
-        ],
-        vec![
-            Builtin::MaxStackSize(MaxStackSize(1)),
-            Builtin::Equippable(Equippable::new(EquippableSlot::Offhand)),
-        ],
+    let table = table(&[
+        r#"{"minecraft:max_stack_size": 64}"#,
+        r#"{"minecraft:max_stack_size": 1, "minecraft:equippable": {"slot": "head"}}"#,
+        r#"{"minecraft:max_stack_size": 1, "minecraft:equippable": {"slot": "offhand"}}"#,
     ]);
     app.insert_resource(table)
         .add_plugins((ItemPlugin::default(), MenuPlugin, MenuClickPlugin));

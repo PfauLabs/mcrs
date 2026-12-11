@@ -1,0 +1,43 @@
+# Experiment FLAT-E5 of docs/spec/flat-generator.md, section "Experiments".
+# Run D: a new world with the seed 7, level-type minecraft:normal, and the pack override/ enabled.
+# Lines that start with "# " are notes. A line that starts with "> " is a console command,
+# and the indented lines after it are its feedback.
+#
+Found new data pack file/override, loading it automatically
+> execute if block 0 -64 0 minecraft:bedrock
+  Test passed
+> execute if block 0 -63 0 minecraft:diamond_block
+  That position is not loaded
+> execute if block 0 -62 0 minecraft:air
+  That position is not loaded
+# Note: the column (0, 0) left memory after the start. The checks repeat after forceload.
+> locate structure minecraft:stronghold
+  The nearest minecraft:stronghold is at [-304, ~, -1728] (1754 blocks away)
+> locate structure minecraft:village_plains
+  The nearest minecraft:village_plains is at [224, ~, 352] (417 blocks away)
+> forceload add 0 0
+  Marked chunk [0, 0] in minecraft:overworld to be force loaded
+> execute if block 0 -64 0 minecraft:bedrock
+  Test passed
+> execute if block 0 -63 0 minecraft:diamond_block
+  Test passed
+> execute if block 0 -62 0 minecraft:air
+  Test passed
+> execute if biome 0 -63 0 minecraft:plains
+  Test passed
+  Stopping the server
+# Second start of the same world: the folder override/ is removed from the datapacks folder.
+Missing data pack file/override
+> forceload add 1000 1000
+  Marked chunk [62, 62] in minecraft:overworld to be force loaded
+> execute if block 1000 -64 1000 minecraft:bedrock
+  Test passed
+> execute if block 1000 -63 1000 minecraft:diamond_block
+  Test failed
+> execute if block 1000 -62 1000 minecraft:air
+  Test failed
+> execute if block 1000 -63 1000 #minecraft:base_stone_overworld
+  Test passed
+> execute if block 1000 -64 1001 minecraft:bedrock
+  Test passed
+  Stopping the server

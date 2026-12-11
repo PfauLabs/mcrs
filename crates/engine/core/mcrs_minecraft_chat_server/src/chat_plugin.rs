@@ -1,13 +1,13 @@
 use bevy_app::{App, Plugin};
 use bevy_ecs::message::MessageWriter;
 use bevy_ecs::prelude::*;
-use mcrs_minecraft_command_engine::system_chat;
-use mcrs_minecraft_engine_player::{ClientInfo, ClientInfoPlugin};
-use mcrs_minecraft_engine_shared::{GameProfile, OutboundPlayerPacket, PacketTarget, to_target};
-use mcrs_minecraft_engine_world::session::Owner;
+use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketTarget, system_chat, to_target};
+use mcrs_minecraft_engine_player_state::{ClientInfo, ClientInfoPlugin};
+use mcrs_minecraft_engine_session::Owner;
+use mcrs_minecraft_engine_shared::GameProfile;
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_protocol::setting::ChatMode;
-use mcrs_minecraft_protocol_game::serverbound::ServerboundChat;
+use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChat;
 use mcrs_minecraft_text::{Color, IntoText, RawText, Text, is_allowed_chat_character};
 use tracing::{info, warn};
 
@@ -54,7 +54,7 @@ fn handle_chat(
     if info.is_some_and(|info| info.chat_mode == ChatMode::Hidden) {
         let disabled: Text = Text::translate("chat.disabled.options", vec![]).color(Color::RED);
         if let Ok(disabled) = RawText::from_text(&disabled) {
-            packet_writer.write(mcrs_minecraft_engine_shared::to(
+            packet_writer.write(mcrs_minecraft_engine_bus::to(
                 owner.0,
                 system_chat(disabled),
             ));

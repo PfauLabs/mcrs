@@ -1,11 +1,12 @@
 use std::num::NonZeroU8;
 
 use glam::Vec3;
-use mcrs_minecraft_item_component::EnchantmentId;
-use mcrs_minecraft_item_component::EnchantmentLevel;
-use mcrs_minecraft_item_component::Enchantments;
+use mcrs_minecraft_enchantment::EnchantmentLevel;
+use mcrs_minecraft_enchantment::Enchantments;
 use mcrs_minecraft_item_icon::{GuiVertex, IconLayer, ItemIcon, light_directions};
+use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_model_file::model_file::GuiLight;
+use mcrs_minecraft_resource_id::Id;
 
 use crate::corpus::TABLE;
 use crate::corpus::{MESHES, icon, stack};
@@ -109,12 +110,19 @@ fn a_flat_item_is_drawn_at_sprite_colour_and_glints_when_enchanted() {
     );
     assert!(!stick.foil());
 
-    let level = EnchantmentLevel {
-        enchantment: EnchantmentId(0),
+    let levels = [EnchantmentLevel {
+        enchantment: Id::checked(0, 1).expect("an id"),
         level: NonZeroU8::MIN,
-    };
-    let sharp =
-        icon(&stack("stick", 1).set(Enchantments::new([level]).expect("one level"), &*TABLE));
+    }];
+    let sharp = icon(
+        &stack("stick", 1)
+            .set_typed(
+                Enchantments::new(&levels).expect("one level"),
+                &NoNames,
+                &*TABLE,
+            )
+            .expect("a value in range"),
+    );
     assert!(sharp.foil());
     assert_ne!(sharp, stick, "a glint draws differently");
 }

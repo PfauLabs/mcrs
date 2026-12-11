@@ -44,7 +44,7 @@ in each frame.
   interpolates from the previous value to the current value with `pt`.
 - **Update interval**: the number of ticks between two position updates that the server sends
   for an entity type. The value of each type is in
-  `crates/render/world/mcrs_minecraft_model/tests/fixtures/vanilla/entity_types.json`. It is 3 for the pig and
+  `crates/render/model/mcrs_minecraft_block_model/tests/fixtures/vanilla/entity_types.json`. It is 3 for the pig and
   the frog, and 2 for a player.
 - **Entity clock** (`C`): `C = age + pt`, in ticks, with the age of CENTS-TIME-002. The age counts
   only the ticks that the entity ran, so `C` stops when the entity does not tick.

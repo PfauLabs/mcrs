@@ -1,9 +1,10 @@
 use mcrs_minecraft_core::Look;
-use mcrs_minecraft_protocol_game::clientbound::ClientboundPlayerPosition;
-use mcrs_minecraft_protocol_game::serverbound::{
+use mcrs_minecraft_protocol_clientbound::PositionFlag;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundPlayerPosition;
+use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundAcceptTeleportation, ServerboundMovePlayerPosRot,
 };
-use mcrs_minecraft_protocol_game::{MoveFlags, Position, PositionFlag};
+use mcrs_minecraft_protocol_serverbound::{MoveFlags, Position};
 
 #[derive(Default)]
 pub(crate) struct Pose {

@@ -6,22 +6,21 @@ use std::sync::Arc;
 
 use mcrs_minecraft_block::definition::{Blocks, build_block_definitions};
 use mcrs_minecraft_block_key::block_keys::Block;
-use mcrs_minecraft_engine_columns::ColumnStreams;
+use mcrs_minecraft_engine_block_update::BlockSetRequest;
+use mcrs_minecraft_engine_column_streams::ColumnStreams;
+use mcrs_minecraft_engine_dimension::InDimension;
 use mcrs_minecraft_engine_item::Dropped;
 use mcrs_minecraft_engine_registries::{install_item_table, install_registries};
-use mcrs_minecraft_engine_world::block_update::BlockSetRequest;
-use mcrs_minecraft_engine_world::palette::air_section;
-use mcrs_minecraft_engine_world::world::dimension::InDimension;
-use mcrs_minecraft_engine_world::world::storage::random_ticks::RandomTickIndex;
-use mcrs_minecraft_engine_world::world::storage::section::SectionIndex;
-use mcrs_minecraft_game_registries::test_corpus::{test_corpus, test_item_table};
-use mcrs_minecraft_item_component::{Count, Kind};
+use mcrs_minecraft_engine_section::{RandomTickIndex, SectionIndex, air_section};
 use mcrs_minecraft_item_key::item_keys::Item;
+use mcrs_minecraft_item_stack::{Count, Kind};
 use mcrs_minecraft_protocol::uuid::Uuid;
+use mcrs_minecraft_random_tick::BlockUpdateFlags;
+use mcrs_minecraft_registry_fixtures::{test_corpus, test_item_table};
 use mcrs_minecraft_server::{
     VanillaBlocksPlugin, VanillaEntityPhysicsPlugin, VanillaItemEntityPlugin,
 };
-use mcrs_minecraft_simulation::{BlockUpdateFlags, ChainLimit, KernelConfig};
+use mcrs_minecraft_simulation::{ChainLimit, KernelConfig};
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, LocalPos, SectionPos};
 use serde_json::{Value, json};
 

@@ -2,26 +2,26 @@ use bevy_app::App;
 use bevy_app::AppExit;
 use bevy_ecs::prelude::*;
 use mcrs_minecraft_assets::packs::PackRoots;
-use mcrs_minecraft_client::local_server::LocalServerPlugin;
-use mcrs_minecraft_client::test_support::ServerAnswers;
-use mcrs_minecraft_client::test_support::count_server_answers;
-use mcrs_minecraft_client::test_support::creative_player;
-use mcrs_minecraft_client::test_support::give;
-use mcrs_minecraft_client::test_support::item_kind;
-use mcrs_minecraft_client::test_support::joined;
-use mcrs_minecraft_client::test_support::open;
-use mcrs_minecraft_client::test_support::player_slot;
-use mcrs_minecraft_client::test_support::round_trip;
-use mcrs_minecraft_client::test_support::update_until;
+use mcrs_minecraft_client_local_server::LocalServerPlugin;
+use mcrs_minecraft_client_local_server::test_support::ServerAnswers;
+use mcrs_minecraft_client_local_server::test_support::count_server_answers;
+use mcrs_minecraft_client_local_server::test_support::creative_player;
+use mcrs_minecraft_client_local_server::test_support::give;
+use mcrs_minecraft_client_local_server::test_support::item_kind;
+use mcrs_minecraft_client_local_server::test_support::joined;
+use mcrs_minecraft_client_local_server::test_support::open;
+use mcrs_minecraft_client_local_server::test_support::player_slot;
+use mcrs_minecraft_client_local_server::test_support::round_trip;
+use mcrs_minecraft_client_local_server::test_support::update_until;
 use mcrs_minecraft_engine_inventory_menu::Menus;
-use mcrs_minecraft_engine_item::Slots;
+use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_inventory_bot_click::ClickScript;
 use mcrs_minecraft_inventory_bot_click::ClickScriptPlugin;
 use mcrs_minecraft_inventory_bot_click::HeadlessClientPlugin;
 use mcrs_minecraft_inventory_client::RemoteMenu;
-use mcrs_minecraft_item_component::Count;
-use mcrs_minecraft_item_component::Kind;
+use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::ItemStack;
+use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_player_holders::PlayerHolders;
 use mcrs_minecraft_save::SaveLock;
 use mcrs_minecraft_server_settings::ServerSettings;
@@ -44,18 +44,21 @@ fn the_bot_script_ends_with_the_expected_slots_and_no_correction() {
     update_until(&mut app, |app| {
         creative_player(app.world_mut()).is_some() && has_state_id(app.world_mut())
     });
-    round_trip(&mut app);
+    round_trip(&mut app).unwrap();
     let viewer = creative_player(app.world_mut()).unwrap();
-    let stone = ItemStack::new(item_kind(app.world(), STONE), Count::new(10).unwrap());
-    give(app.world_mut(), viewer, FIRST_HOTBAR_ENTRY, Some(stone));
-    round_trip(&mut app);
+    let stone = ItemStack::new(
+        item_kind(app.world(), STONE).unwrap(),
+        Count::new(10).unwrap(),
+    );
+    give(app.world_mut(), viewer, FIRST_HOTBAR_ENTRY, Some(stone)).unwrap();
+    round_trip(&mut app).unwrap();
 
     *app.world_mut().resource_mut::<ServerAnswers>() = ServerAnswers::default();
     app.world_mut().init_resource::<ClickScript>();
     update_until(&mut app, |app| {
         app.world().resource::<ClickScript>().is_done()
     });
-    round_trip(&mut app);
+    round_trip(&mut app).unwrap();
 
     assert_eq!(
         *app.world().resource::<ServerAnswers>(),
@@ -63,7 +66,7 @@ fn the_bot_script_ends_with_the_expected_slots_and_no_correction() {
         "the server sends no slot after a click that the client predicted"
     );
     let entries: Vec<(u16, u8)> = ENTRIES
-        .filter_map(|entry| Some((entry, stone_at(app.world(), viewer, player_slot(entry))?)))
+        .filter_map(|entry| Some((entry, stone_at(app.world(), viewer, player_slot(entry)?)?)))
         .collect();
     assert_eq!(
         entries,
@@ -122,7 +125,7 @@ fn stone_at(world: &World, holder: Entity, index: u16) -> Option<u8> {
     let stack = world.entity(world.get::<Slots>(holder)?.get(usize::from(index))?);
     assert_eq!(
         *stack.get::<Kind>()?,
-        item_kind(world, STONE),
+        item_kind(world, STONE)?,
         "the test gives only stone"
     );
     Some(stack.get::<Count>()?.get())

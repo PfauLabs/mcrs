@@ -1,4 +1,5 @@
-use crate::{PathTypeTableError, StateFlags};
+use crate::StateFlags;
+use core::fmt;
 use mcrs_minecraft_collision_shape::{CollisionTable, PathType};
 use mcrs_voxel::BlockStateId;
 
@@ -57,3 +58,21 @@ impl PathTypeTable {
         self.0.get(id.index()).copied().unwrap_or(PathState::AIR)
     }
 }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PathTypeTableError {
+    pub collision: usize,
+    pub flags: usize,
+}
+
+impl fmt::Display for PathTypeTableError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            formatter,
+            "collision table has {} states but flags have {} entries",
+            self.collision, self.flags
+        )
+    }
+}
+
+impl core::error::Error for PathTypeTableError {}

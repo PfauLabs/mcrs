@@ -3,11 +3,10 @@ use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol_game::serverbound::ServerboundChatCommand;
-use mcrs_minecraft_protocol_game::text::TextContent;
+use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
 use mcrs_minecraft_server::{VanillaEntityAttributesPlugin, VanillaEntityPhysicsPlugin};
-use mcrs_minecraft_text::TranslateArg;
-use mcrs_minecraft_vanilla_command::{VanillaCommandsPlugin, WorldCommandsPlugin};
+use mcrs_minecraft_text::{TextContent, TranslateArg};
+use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
 
 use crate::command::commands::load_stone_column;
@@ -21,7 +20,6 @@ fn start() -> PlayServer {
     let mut app = host_app::make_host_app();
     app.add_plugins(CommandPlugin::<VanillaCommands>::new());
     app.add_plugins(VanillaCommandsPlugin);
-    app.add_plugins(WorldCommandsPlugin);
     app.add_plugins(VanillaEntityPhysicsPlugin);
     app.add_plugins(VanillaEntityAttributesPlugin);
     PlayServer::start(app, &[(OPERATOR, 4)], 0)

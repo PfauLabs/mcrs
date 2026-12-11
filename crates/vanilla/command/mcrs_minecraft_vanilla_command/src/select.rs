@@ -2,8 +2,8 @@ use crate::entity_view::EntityView;
 use mcrs_command_graph::ArgumentHandle;
 use mcrs_minecraft_command::ErrorText;
 use mcrs_minecraft_command_argument_vanilla::{EntityArgument, SelectorKind, Target};
-use mcrs_minecraft_command_engine::{CommandFailure, Invocation, PlayerEntry};
-use mcrs_minecraft_engine_world::session::PlayerSession;
+use mcrs_minecraft_command_context::{CommandFailure, Invocation, PlayerEntry};
+use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_vanilla_command_set::MobView;
 use mcrs_minecraft_vanilla_command_set::VanillaContext;
 
@@ -110,13 +110,14 @@ fn select_if_present<'c>(
     let Some(selector) = context.opt(call, arg)? else {
         return Ok(false);
     };
-    let source = context.source(call)?;
+    let source = context.source(&call.source)?;
     let targets = context.targets();
     let dimension = targets
-        .dimension_of(call.source.dimension)
+        .dimensions
+        .index_of(call.source.dimension)
         .unwrap_or_default();
     let me = match (call.source.player, call.source.mob) {
-        (Some(session), _) => targets.player(session).map(EntityView::Player),
+        (Some(session), _) => targets.players.get(session).map(EntityView::Player),
         (None, Some(mob)) => context
             .lookup()
             .mob(mob)
@@ -129,7 +130,7 @@ fn select_if_present<'c>(
     match selector.target {
         Target::Kind(SelectorKind::SelfEntity) => {}
         Target::Uuid(uuid) => {
-            candidates.extend(targets.players().map(EntityView::Player));
+            candidates.extend(targets.players.iter().map(EntityView::Player));
             candidates.extend(
                 context
                     .lookup()
@@ -138,10 +139,10 @@ fn select_if_present<'c>(
             );
         }
         Target::Name(_) => {
-            candidates.extend(targets.players().map(EntityView::Player));
+            candidates.extend(targets.players.iter().map(EntityView::Player));
         }
         Target::Kind(_) => {
-            candidates.extend(targets.players().map(EntityView::Player));
+            candidates.extend(targets.players.iter().map(EntityView::Player));
             if selector.includes_entities() {
                 candidates.extend(
                     context
@@ -206,12 +207,13 @@ pub(crate) fn targets_or_self<'c>(
     if !select_if_present(context, call, arg, dead, out)? {
         out.found.clear();
         let session = call.source.player;
-        let player = session.and_then(|session| context.targets().player(session));
+        let player = session.and_then(|session| context.targets().players.get(session));
         out.found.extend(player.map(EntityView::Player));
         if let Some(view) = call.source.mob.and_then(|mob| context.lookup().mob(mob)) {
             let dimension = context
                 .targets()
-                .dimension_of(call.source.dimension)
+                .dimensions
+                .index_of(call.source.dimension)
                 .unwrap_or_default();
             out.found.push(EntityView::Mob { view, dimension });
             return Ok(());
@@ -233,7 +235,7 @@ pub(crate) fn targets_or_self<'c>(
 mod tests {
     use super::*;
     use bevy_math::DVec3;
-    use mcrs_minecraft_engine_world::entity::physics::{Rotation, Transform};
+    use mcrs_minecraft_engine_entity::{Rotation, Transform};
     use mcrs_minecraft_game_mode::GameMode;
     use mcrs_minecraft_pose::Pose;
     use mcrs_minecraft_protocol::uuid::Uuid;

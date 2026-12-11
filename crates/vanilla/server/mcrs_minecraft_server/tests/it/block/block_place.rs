@@ -6,38 +6,38 @@ use bevy_ecs::system::ResMut;
 use bevy_math::{DVec3, IVec3, Vec3};
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_core::{Direction, Look};
-use mcrs_minecraft_engine_columns::ColumnStreams;
-use mcrs_minecraft_engine_item::{HolderCommandsExt, Slots};
-use mcrs_minecraft_engine_player::TeleportState;
-use mcrs_minecraft_engine_registries::install_item_table;
-use mcrs_minecraft_engine_shared::{
+use mcrs_minecraft_engine_block_update::BlockSetRequest;
+use mcrs_minecraft_engine_bus::{
     BlockActionAck, ColumnChange, OutboundPlayerPacket, PacketPayload, PacketTarget,
 };
-use mcrs_minecraft_engine_world::block_update::BlockSetRequest;
-use mcrs_minecraft_engine_world::entity::physics::Transform;
-use mcrs_minecraft_engine_world::palette::air_section;
-use mcrs_minecraft_engine_world::session::PlayerSession;
-use mcrs_minecraft_engine_world::world::dimension::{DimensionTypeConfig, InDimension};
-use mcrs_minecraft_engine_world::world::storage::random_ticks::RandomTickIndex;
-use mcrs_minecraft_engine_world::world::storage::section::SectionIndex;
+use mcrs_minecraft_engine_column_streams::ColumnStreams;
+use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, InDimension};
+use mcrs_minecraft_engine_entity::Transform;
+use mcrs_minecraft_engine_item::HolderCommandsExt;
+use mcrs_minecraft_engine_player_state::TeleportState;
+use mcrs_minecraft_engine_registries::install_item_table;
+use mcrs_minecraft_engine_section::{RandomTickIndex, SectionIndex, air_section};
+use mcrs_minecraft_engine_session::PlayerSession;
+use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
-use mcrs_minecraft_game_registries::test_corpus::test_item_table;
-use mcrs_minecraft_item_component::{Count, Kind};
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_stack::ItemStack;
+use mcrs_minecraft_item_stack::{Count, Kind};
+use mcrs_minecraft_item_stack_fixtures::report_names;
 use mcrs_minecraft_item_table::{DefinitionFile, ItemTable, bake};
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol_game::Hand;
-use mcrs_minecraft_protocol_game::serverbound::{
+use mcrs_minecraft_protocol_field::Hand;
+use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundAcceptTeleportation, ServerboundUseItemOn,
 };
-use mcrs_minecraft_protocol_game::text::TextContent;
+use mcrs_minecraft_random_tick::BlockUpdateFlags;
+use mcrs_minecraft_registry_fixtures::test_item_table;
 use mcrs_minecraft_server::{
     VanillaBlockPlacePlugin, VanillaBlocksPlugin, VanillaEntityPhysicsPlugin,
     VanillaItemEntityPlugin,
 };
-use mcrs_minecraft_simulation::BlockUpdateFlags;
+use mcrs_minecraft_text::TextContent;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, SectionPos};
 
 use crate::host_app::{self, PlayServer};
@@ -81,7 +81,7 @@ fn table() -> ItemTable {
             name: "test",
             bytes: bytes.as_bytes(),
         }),
-        &ItemTable::leak([]),
+        report_names().expect("the report names load"),
     )
     .expect("the test items bake")
     .table

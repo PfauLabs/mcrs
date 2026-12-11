@@ -1,19 +1,31 @@
+use std::collections::BTreeMap;
+
 use bevy_ecs::message::MessageReader;
-use bevy_ecs::prelude::{Local, Query, Res, ResMut};
-use mcrs_minecraft_engine_world::block_update::BlockPlaced;
-use mcrs_minecraft_engine_world::entity::player::chunk_view::{ChunkTrackingView, SentChunkView};
-use mcrs_minecraft_engine_world::voxel_update::BlockChange;
-use mcrs_minecraft_engine_world::world::dimension::DimensionTypeConfig;
-use mcrs_minecraft_engine_world::world::lifecycle::column_loading::ColumnLoading;
-use mcrs_minecraft_engine_world::world::light_gate::LightGated;
-use mcrs_minecraft_engine_world::world::storage::column::ColumnIndex;
+use bevy_ecs::prelude::{Component, Local, Query, Res, ResMut, Resource};
+use mcrs_minecraft_engine_block_update::{BlockChange, BlockPlaced};
+use mcrs_minecraft_engine_bus::PlayerView;
+use mcrs_minecraft_engine_column_lifecycle::{ColumnLoading, LightGated};
+use mcrs_minecraft_engine_dimension::DimensionTypeConfig;
+use mcrs_minecraft_engine_section::ColumnIndex;
+use mcrs_minecraft_engine_session::{ChunkTrackingView, PlayerSession, SentChunkView};
 use mcrs_voxel::ColumnPos;
 
 use crate::column_production::{ColumnProduction, Lights};
 use crate::column_snapshot::ColumnSnapshots;
 use crate::column_store::ColumnStoreLink;
-use crate::column_streams::ColumnStreams;
-use crate::foreign_views::ForeignViews;
+
+pub trait HeldColumns: Component {
+    fn holds(&self, column: ColumnPos) -> bool;
+}
+
+#[derive(Component, Clone, Copy, Debug, Default)]
+pub struct NoHeldColumns;
+
+impl HeldColumns for NoHeldColumns {
+    fn holds(&self, _column: ColumnPos) -> bool {
+        false
+    }
+}
 
 pub(crate) fn production_has_work(
     production: Res<ColumnProduction>,
@@ -40,14 +52,14 @@ pub(crate) fn production_has_work(
     )
 )]
 #[cfg_attr(mcrs_lint, mcrs::alloc_sites(4))]
-pub(crate) fn advance_production(
+pub(crate) fn advance_production<H: HeldColumns>(
     mut production: ResMut<ColumnProduction>,
     mut store: ResMut<ColumnStoreLink>,
     dims: Query<(
         &ColumnLoading,
         &ColumnIndex,
         &DimensionTypeConfig,
-        Option<&ColumnStreams>,
+        Option<&H>,
     )>,
     snapshots: ColumnSnapshots,
     sent_views: Query<&SentChunkView>,
@@ -96,6 +108,26 @@ pub(crate) fn advance_production(
     });
 }
 
+#[derive(Resource, Debug, Default)]
+pub struct ForeignViews(BTreeMap<u64, ChunkTrackingView>);
+
+impl ForeignViews {
+    pub fn apply(&mut self, view: PlayerView) -> bool {
+        match view.view {
+            Some(tracked) => self.0.insert(view.session.0, tracked) != Some(tracked),
+            None => self.0.remove(&view.session.0).is_some(),
+        }
+    }
+
+    pub fn forget(&mut self, session: PlayerSession) {
+        self.0.remove(&session.0);
+    }
+
+    pub fn views(&self) -> impl Iterator<Item = ChunkTrackingView> + '_ {
+        self.0.values().copied()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use bevy_ecs::entity::Entity;
@@ -103,10 +135,9 @@ mod tests {
     use bevy_ecs::system::RunSystemOnce;
     use bevy_ecs::world::World;
     use mcrs_engine_store::{ChunkVersion, StoreOutput, VersionedChunk};
-    use mcrs_minecraft_engine_world::block_update::BlockPlaced;
-    use mcrs_minecraft_engine_world::world::dimension::Dimension;
-    use mcrs_minecraft_engine_world::world::storage::section::SectionIndex;
-    use mcrs_minecraft_engine_world::world::storage::section_stage::SectionStageChanged;
+    use mcrs_minecraft_engine_block_update::BlockPlaced;
+    use mcrs_minecraft_engine_dimension::Dimension;
+    use mcrs_minecraft_engine_section::{SectionIndex, SectionStageChanged};
     use mcrs_voxel::SectionPos;
 
     use super::*;
@@ -135,7 +166,9 @@ mod tests {
             world.spawn((Dimension, SectionIndex::new()));
             world.insert_resource(ColumnProduction::default());
             world.insert_resource(store);
-            world.run_system_once(advance_production).unwrap();
+            world
+                .run_system_once(advance_production::<NoHeldColumns>)
+                .unwrap();
 
             let store = world.resource::<ColumnStoreLink>();
             assert!(
@@ -162,7 +195,9 @@ mod tests {
                 },
             }]);
             world.run_system_once(land_stored_columns).unwrap();
-            world.run_system_once(advance_production).unwrap();
+            world
+                .run_system_once(advance_production::<NoHeldColumns>)
+                .unwrap();
             assert_eq!(
                 world
                     .resource::<ColumnStoreLink>()
@@ -196,7 +231,9 @@ mod tests {
         ))));
         world.insert_resource(production);
         world.insert_resource(store);
-        world.run_system_once(advance_production).unwrap();
+        world
+            .run_system_once(advance_production::<NoHeldColumns>)
+            .unwrap();
         let answers = [
             StoreOutput::Missing { key: waiting },
             StoreOutput::Found {
@@ -214,7 +251,9 @@ mod tests {
                 .resource_mut::<ColumnStoreLink>()
                 .receive(vec![answer]);
             world.run_system_once(land_stored_columns).unwrap();
-            world.run_system_once(advance_production).unwrap();
+            world
+                .run_system_once(advance_production::<NoHeldColumns>)
+                .unwrap();
         }
 
         assert!(
@@ -253,7 +292,9 @@ mod tests {
         ))));
         world.insert_resource(production);
         world.insert_resource(store);
-        world.run_system_once(advance_production).unwrap();
+        world
+            .run_system_once(advance_production::<NoHeldColumns>)
+            .unwrap();
         let Some(version) = world.resource::<ColumnStoreLink>().last_written(waiting) else {
             panic!("a wanted column keeps its write");
         };
@@ -273,7 +314,9 @@ mod tests {
                 .resource_mut::<ColumnStoreLink>()
                 .receive(vec![answer]);
             world.run_system_once(land_stored_columns).unwrap();
-            world.run_system_once(advance_production).unwrap();
+            world
+                .run_system_once(advance_production::<NoHeldColumns>)
+                .unwrap();
         }
 
         assert!(
@@ -306,7 +349,9 @@ mod tests {
         production.want(column, &store);
         world.insert_resource(store);
         world.insert_resource(production);
-        world.run_system_once(advance_production).unwrap();
+        world
+            .run_system_once(advance_production::<NoHeldColumns>)
+            .unwrap();
         assert!(
             !world.resource::<ColumnProduction>().is_idle(),
             "a loaded column waits for its sections"
@@ -315,7 +360,9 @@ mod tests {
         world
             .resource_mut::<ColumnStoreLink>()
             .refuse(column, vec![Entity::PLACEHOLDER]);
-        world.run_system_once(advance_production).unwrap();
+        world
+            .run_system_once(advance_production::<NoHeldColumns>)
+            .unwrap();
         assert!(
             world.resource::<ColumnProduction>().is_idle(),
             "a column whose generation failed leaves no production work"

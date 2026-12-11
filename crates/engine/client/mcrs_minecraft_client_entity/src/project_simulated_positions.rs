@@ -1,5 +1,5 @@
 use bevy_ecs::prelude::*;
-use mcrs_minecraft_engine_entity_motion::MotionState;
+use mcrs_minecraft_engine_entity_motion_state::MotionState;
 use mcrs_minecraft_entity_visual::Motion;
 
 pub(crate) fn project_simulated_positions(

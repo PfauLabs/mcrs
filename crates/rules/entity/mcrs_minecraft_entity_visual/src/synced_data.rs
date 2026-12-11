@@ -1,9 +1,11 @@
-use crate::NameText;
 use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_entity_data_key::registry_keys::{FrogVariant, PigVariant};
 use mcrs_minecraft_pose::Pose;
+use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_voxel::BlockPos;
+
+pub type NameText = mcrs_minecraft_item::Text<Named>;
 
 const ON_FIRE: u8 = 1 << 0;
 const CROUCHING: u8 = 1 << 1;

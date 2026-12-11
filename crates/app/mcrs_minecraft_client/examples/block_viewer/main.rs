@@ -30,15 +30,15 @@ use bevy::render::mesh::{Indices, PrimitiveTopology, VertexAttributeValues};
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 use bevy::tasks::block_on;
 
+use mcrs_minecraft_block_model::bake::BlockModels;
 use mcrs_minecraft_client::vanilla::{self, VanillaAssets};
 use mcrs_minecraft_core::CardinalLight;
-use mcrs_minecraft_mesh::face_shade::FaceShade;
-use mcrs_minecraft_mesh::smooth_light::{self, CellLight, LightState, Sample};
-use mcrs_minecraft_model::bake::BlockModels;
-use mcrs_minecraft_model::resource_set::ResourceSet;
+use mcrs_minecraft_mesh_block::smooth_light::{self, CellLight, LightState, Sample};
+use mcrs_minecraft_mesh_format::face_shade::FaceShade;
 use mcrs_minecraft_model_file::property_table::PropertyTable;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource_pack::{RgbaImage, pack_path};
+use mcrs_minecraft_resource_set::resource_set::ResourceSet;
 
 const DEFAULT_TARGET: &str = "minecraft:oak_log[axis=y]";
 
@@ -247,9 +247,7 @@ fn build_mesh(
     let mut indices: Vec<u32> = Vec::new();
     let mut baked_quads = Vec::new();
 
-    let definitions = &mcrs_minecraft_game_registries::test_corpus::test_corpus()
-        .0
-        .0;
+    let definitions = &mcrs_minecraft_registry_fixtures::test_corpus().0.0;
     let block = definitions
         .block(&target.block)
         .ok_or_else(|| format!("no block {}", target.block))?;

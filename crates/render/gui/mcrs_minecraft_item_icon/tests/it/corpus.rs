@@ -5,23 +5,22 @@ use mcrs_minecraft_creative_content::BuiltCreativeContent;
 use mcrs_minecraft_creative_content::OperatorCondition;
 use mcrs_minecraft_creative_content::SessionInputs;
 use mcrs_minecraft_creative_report::CreativeReport;
-use mcrs_minecraft_game_registries::registry_load::test_registries;
-use mcrs_minecraft_game_registries::registry_names::RegistryNames;
-use mcrs_minecraft_game_registries::test_corpus::test_item_table;
-use mcrs_minecraft_item_component::Count;
-use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_icon::{IconMeshes, IconSources, ItemIcon, resolve};
+use mcrs_minecraft_item_model::item_model_asset::DisplayContext;
+use mcrs_minecraft_item_model::item_model_bake::{ItemModels, bake_all};
+use mcrs_minecraft_item_model::item_model_context::ItemModelContext;
+use mcrs_minecraft_item_registries::registry_names::RegistryNames;
+use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape::NameTable;
+use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::ItemStack;
-use mcrs_minecraft_item_stack::NameLookup;
-use mcrs_minecraft_item_stack::NameTable;
-use mcrs_minecraft_item_stack::StackWithTable;
+use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_model::atlas::SpriteRegistry;
-use mcrs_minecraft_model::item_model_asset::DisplayContext;
-use mcrs_minecraft_model::item_model_bake::{ItemModels, bake_all};
-use mcrs_minecraft_model::item_model_context::ItemModelContext;
-use mcrs_minecraft_model::resource_set::ResourceSet;
+use mcrs_minecraft_item_table::StackWithTable;
+use mcrs_minecraft_registry_fixtures::{test_item_table, test_registries};
 use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_resource_set::atlas::SpriteRegistry;
+use mcrs_minecraft_resource_set::resource_set::ResourceSet;
 
 const CREATIVE_REPORT: &str = concat!(
     env!("MCRS_WORKSPACE_ROOT"),
@@ -78,6 +77,7 @@ pub fn sources() -> IconSources<'static> {
     IconSources {
         models: &MODELS,
         registries: None,
+        links: None,
     }
 }
 
@@ -85,6 +85,7 @@ pub fn session_sources() -> IconSources<'static> {
     IconSources {
         models: &MODELS,
         registries: Some(test_registries()),
+        links: None,
     }
 }
 

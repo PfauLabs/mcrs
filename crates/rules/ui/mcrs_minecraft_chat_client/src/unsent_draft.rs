@@ -1,4 +1,4 @@
-use crate::closed::Closed;
+use mcrs_minecraft_chat_message::Closed;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum UnsentDraft {

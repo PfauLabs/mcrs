@@ -5,6 +5,7 @@ use mcrs_minecraft_block::definition::placement_filter::{
     FaceShape, PlacementCondition, PlacementRule, StateMatch, SupportPredicate, ValueMatch,
 };
 use mcrs_minecraft_block::definition::{BlockDefinitions, BlockEntry, BlockStateFlags};
+use mcrs_minecraft_block_behaviour::{BlockBehaviour, StepBlocks, StepSchedule};
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_core::Direction;
@@ -12,16 +13,44 @@ use mcrs_minecraft_core::direction::DirectionSet;
 use mcrs_minecraft_registries::{Registries, TagEntry, Tags};
 use mcrs_minecraft_resource::{ResourceLocationBuf, TagKey};
 use mcrs_minecraft_resource_id::Id;
+use mcrs_minecraft_scheduled_tick::Kinds;
 use mcrs_voxel::{BlockPos, BlockStateId};
 
 use crate::face_test;
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 #[cfg_attr(feature = "bevy", derive(bevy_ecs::resource::Resource))]
 pub struct BlockSupport {
     subjects: Box<[Option<Subject>]>,
     programs: Vec<Program>,
     sets: Vec<FixedBitSet>,
+    air: BlockStateId,
+    void_air: BlockStateId,
+}
+
+impl<K: Kinds> BlockBehaviour<K> for BlockSupport {
+    fn update_shape<W: StepBlocks + StepSchedule<K>>(
+        &self,
+        world: &mut W,
+        at: BlockPos,
+        state: BlockStateId,
+        from: Direction,
+        _neighbour: BlockPos,
+        _neighbour_state: BlockStateId,
+    ) -> BlockStateId {
+        let mut unavailable = false;
+        let read = |pos| {
+            world.state(pos).unwrap_or_else(|_| {
+                unavailable = true;
+                self.void_air
+            })
+        };
+        if self.stays_after_update(state, at, from, read) || unavailable {
+            state
+        } else {
+            self.air
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -151,6 +180,8 @@ impl BlockSupport {
                 .map(|(_, _, program)| program)
                 .collect(),
             sets: baker.sets,
+            air: definitions.default_state_of(Block::Air.id()),
+            void_air: definitions.default_state_of(Block::VoidAir.id()),
         };
         (support, baker.issues)
     }

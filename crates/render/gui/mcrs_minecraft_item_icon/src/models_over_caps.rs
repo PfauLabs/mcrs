@@ -1,4 +1,4 @@
-use mcrs_minecraft_model::item_model_bake::{BakedNode, ItemModels};
+use mcrs_minecraft_item_model::item_model_bake::{BakedNode, ItemModels};
 use mcrs_minecraft_resource::ResourceLocationBuf;
 
 use crate::icon_layer::IconLayer;

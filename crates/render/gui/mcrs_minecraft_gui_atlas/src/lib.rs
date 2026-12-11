@@ -6,7 +6,6 @@ mod gui_image_handles;
 mod gui_images;
 mod gui_sprite_id;
 mod gui_texture_id;
-#[cfg(test)]
 mod inflate_zip;
 mod sprite;
 mod stitch_request;
@@ -20,6 +19,7 @@ pub use gui_image_handles::GuiImageHandles;
 pub use gui_images::GuiImages;
 pub use gui_sprite_id::GuiSpriteId;
 pub use gui_texture_id::GuiTextureId;
+pub use inflate_zip::inflate_zip;
 pub use sprite::{Border, GuiSprite, Scaling};
 pub use stitch_request::StitchRequest;
 pub use stitch_requests::StitchRequests;

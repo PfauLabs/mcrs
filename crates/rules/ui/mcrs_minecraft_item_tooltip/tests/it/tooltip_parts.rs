@@ -1,35 +1,28 @@
 use std::num::NonZeroU8;
 
-use mcrs_minecraft_attribute_key::ModifierOperation;
-use mcrs_minecraft_item_component::AttributeId;
-use mcrs_minecraft_item_component::AttributeModifier;
-use mcrs_minecraft_item_component::AttributeModifiers;
-use mcrs_minecraft_item_component::ComponentType;
-use mcrs_minecraft_item_component::CustomName;
-use mcrs_minecraft_item_component::Damage;
-use mcrs_minecraft_item_component::EnchantmentId;
-use mcrs_minecraft_item_component::EnchantmentLevel;
-use mcrs_minecraft_item_component::Enchantments;
-use mcrs_minecraft_item_component::Lore;
-use mcrs_minecraft_item_component::MapId;
-use mcrs_minecraft_item_component::ModifierDisplay;
-use mcrs_minecraft_item_component::Profile;
-use mcrs_minecraft_item_component::TooltipDisplay;
-use mcrs_minecraft_item_component::Unbreakable;
+use mcrs_minecraft_enchantment::EnchantmentLevel;
+use mcrs_minecraft_enchantment::Enchantments;
+use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
+use mcrs_minecraft_item_component_key::component_type::ComponentType;
+use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
+use mcrs_minecraft_item_shape::NoNames;
+use mcrs_minecraft_item_stack::Damage;
 use mcrs_minecraft_item_stack::ItemStack;
-use mcrs_minecraft_item_stack::NameLookup;
-use mcrs_minecraft_item_stack::NameTable;
+use mcrs_minecraft_item_stack::PatchEntry;
+use mcrs_minecraft_item_stack::UndecodedWireValue;
+use mcrs_minecraft_item_stack_saved::read_saved;
 use mcrs_minecraft_item_tooltip::AttackBases;
 use mcrs_minecraft_item_tooltip::EnchantmentClass;
 use mcrs_minecraft_item_tooltip::EnchantmentEntry;
 use mcrs_minecraft_item_tooltip::ItemAvailability;
+use mcrs_minecraft_item_tooltip::MapId;
 use mcrs_minecraft_item_tooltip::MapSummary;
 use mcrs_minecraft_item_tooltip::TooltipDetail;
 use mcrs_minecraft_item_tooltip::TooltipInputs;
 use mcrs_minecraft_item_tooltip::TooltipView;
 use mcrs_minecraft_item_tooltip::append_tooltip_parts;
-use mcrs_minecraft_resource::ResourceLocation;
-use mcrs_minecraft_resource::ResourceLocationBuf;
+use mcrs_minecraft_resource_id::Id;
+use mcrs_minecraft_snbt::parse_compound;
 use mcrs_minecraft_text::Color;
 use mcrs_minecraft_text::IntoText;
 use mcrs_minecraft_text::Text;
@@ -41,9 +34,9 @@ const PLAYER: AttackBases = AttackBases {
     attack_damage: 1.0,
     attack_speed: 4.0,
 };
-const SHARPNESS: EnchantmentId = EnchantmentId(0);
-const MENDING: EnchantmentId = EnchantmentId(1);
-const VANISHING: EnchantmentId = EnchantmentId(2);
+const SHARPNESS: Id<Enchantment> = Id::checked(0, 3).unwrap();
+const MENDING: Id<Enchantment> = Id::checked(1, 3).unwrap();
+const VANISHING: Id<Enchantment> = Id::checked(2, 3).unwrap();
 const MAP: MapSummary = MapSummary {
     id: MapId(3),
     locked: true,
@@ -113,34 +106,11 @@ fn sword_lines(damage: &str) -> Vec<Text> {
     ]
 }
 
-fn component_type(path: &str) -> ComponentType {
-    let name = ResourceLocation::new("minecraft", path).expect("a component name");
-    ComponentType(
-        CORPUS
-            .names
-            .id(NameTable::ComponentType, name)
-            .expect("the component type is registered"),
-    )
-}
-
-fn modifier(
-    attribute: &str,
-    amount: f64,
-    operation: ModifierOperation,
-    display: ModifierDisplay,
-) -> AttributeModifier {
-    let name = ResourceLocation::new("minecraft", attribute).expect("an attribute name");
-    let id = CORPUS
-        .names
-        .id(NameTable::Attribute, name)
-        .expect("the attribute is registered");
-    let key = ResourceLocationBuf::new("example", "modifier").expect("a modifier id");
-    let mut modifier = AttributeModifier::new(AttributeId(id), key, amount, operation);
-    modifier.display = display;
-    modifier
-}
-
-fn modified_stone(name: &'static str, modifier: AttributeModifier, parts: Vec<Text>) -> Case {
+fn modified_stone(
+    name: &'static str,
+    (attribute, amount, operation, display): (&str, f64, &str, &str),
+    parts: Vec<Text>,
+) -> Case {
     let header = if parts.is_empty() {
         Vec::new()
     } else {
@@ -154,12 +124,13 @@ fn modified_stone(name: &'static str, modifier: AttributeModifier, parts: Vec<Te
         "minecraft:stone",
         [vec![stone_name()], header, parts].concat(),
     );
-    row.stack = row.stack.set(
-        AttributeModifiers {
-            modifiers: vec![modifier].into(),
-        },
-        &CORPUS.items,
-    );
+    let saved = parse_compound(&format!(
+        r#"{{id:"minecraft:stone",count:1,components:{{"minecraft:attribute_modifiers":[
+            {{type:"minecraft:{attribute}",id:"example:modifier",amount:{amount:?}d,operation:"{operation}",display:{display}}}]}}}}"#
+    ))
+    .expect("the test input is valid SNBT");
+    let template = read_saved(&saved, CORPUS.names).expect("the modifier is a saved value");
+    row.stack = ItemStack::normalize(template, &CORPUS.items);
     row
 }
 
@@ -167,21 +138,21 @@ fn modifier_cases() -> Vec<Case> {
     vec![
         modified_stone(
             "negative multiplied modifier",
-            modifier(
+            (
                 "movement_speed",
                 -0.15,
-                ModifierOperation::AddMultipliedBase,
-                ModifierDisplay::Default,
+                "add_multiplied_base",
+                r#"{type:"default"}"#,
             ),
             vec![attribute("attribute.modifier.take.1", "15", "movement_speed").color(Color::RED)],
         ),
         modified_stone(
             "knockback resistance added",
-            modifier(
+            (
                 "knockback_resistance",
                 0.1,
-                ModifierOperation::AddValue,
-                ModifierDisplay::Default,
+                "add_value",
+                r#"{type:"default"}"#,
             ),
             vec![
                 attribute("attribute.modifier.plus.0", "1", "knockback_resistance")
@@ -190,11 +161,11 @@ fn modifier_cases() -> Vec<Case> {
         ),
         modified_stone(
             "fall damage increase",
-            modifier(
+            (
                 "fall_damage_multiplier",
                 0.25,
-                ModifierOperation::AddMultipliedTotal,
-                ModifierDisplay::Default,
+                "add_multiplied_total",
+                r#"{type:"default"}"#,
             ),
             vec![
                 attribute("attribute.modifier.plus.2", "25", "fall_damage_multiplier")
@@ -203,21 +174,16 @@ fn modifier_cases() -> Vec<Case> {
         ),
         modified_stone(
             "hidden modifier",
-            modifier(
-                "armor",
-                2.0,
-                ModifierOperation::AddValue,
-                ModifierDisplay::Hidden,
-            ),
+            ("armor", 2.0, "add_value", r#"{type:"hidden"}"#),
             Vec::new(),
         ),
         modified_stone(
             "override modifier",
-            modifier(
+            (
                 "armor",
                 2.0,
-                ModifierOperation::AddValue,
-                ModifierDisplay::Override(Text::text("Sturdy")),
+                "add_value",
+                r#"{type:"override",value:"Sturdy"}"#,
             ),
             vec![Text::text("Sturdy")],
         ),
@@ -232,12 +198,15 @@ fn iron_sword_name() -> Text {
     named(Color::WHITE, key("item.minecraft.iron_sword"))
 }
 
-fn lore() -> Lore {
-    Lore::new(vec![
-        Text::text("first"),
-        Text::text("second").color(Color::GOLD),
-    ])
-    .expect("two lines are within the limit")
+const LORE: &str = r#""minecraft:lore":["first",{text:"second",color:"gold"}]"#;
+
+fn stone_with(components: &str) -> ItemStack {
+    let saved = parse_compound(&format!(
+        r#"{{id:"minecraft:stone",count:1,components:{{{components}}}}}"#
+    ))
+    .expect("the test input is valid SNBT");
+    let template = read_saved(&saved, CORPUS.names).expect("the components are saved values");
+    ItemStack::normalize(template, &CORPUS.items)
 }
 
 fn plain_cases() -> Vec<Case> {
@@ -252,14 +221,14 @@ fn plain_cases() -> Vec<Case> {
     );
     advanced_stone.detail = TooltipDetail::Advanced;
     let mut hidden = case("hide_tooltip", "minecraft:stone", Vec::new());
-    let display = TooltipDisplay::new(true, []);
-    hidden.stack = hidden.stack.set(display.clone(), &CORPUS.items);
+    let display = r#""minecraft:tooltip_display":{hide_tooltip:1b}"#;
+    hidden.stack = stone_with(display);
     let mut creative = case(
         "hide_tooltip, creative",
         "minecraft:stone",
         vec![stone_name()],
     );
-    creative.stack = creative.stack.set(display, &CORPUS.items);
+    creative.stack = stone_with(display);
     creative.view = TooltipView::Creative;
     let mut disabled = case(
         "disabled item",
@@ -272,9 +241,7 @@ fn plain_cases() -> Vec<Case> {
         "minecraft:stone",
         vec![named(Color::WHITE, Text::text("Rock")).italic()],
     );
-    renamed.stack = renamed
-        .stack
-        .set(CustomName(Text::text("Rock")), &CORPUS.items);
+    renamed.stack = stone_with(r#""minecraft:custom_name":"Rock""#);
     let mut with_lore = case(
         "lore",
         "minecraft:stone",
@@ -290,12 +257,11 @@ fn plain_cases() -> Vec<Case> {
                 .add_child(Text::text("second").color(Color::GOLD)),
         ],
     );
-    with_lore.stack = with_lore.stack.set(lore(), &CORPUS.items);
+    with_lore.stack = stone_with(LORE);
     let mut hidden_lore = case("hidden lore", "minecraft:stone", vec![stone_name()]);
-    hidden_lore.stack = hidden_lore.stack.set(lore(), &CORPUS.items).set(
-        TooltipDisplay::new(false, [component_type("lore")]),
-        &CORPUS.items,
-    );
+    hidden_lore.stack = stone_with(&format!(
+        r#"{LORE},"minecraft:tooltip_display":{{hidden_components:["minecraft:lore"]}}"#
+    ));
     vec![
         case("stone", "minecraft:stone", vec![stone_name()]),
         advanced_stone,
@@ -340,10 +306,14 @@ fn tool_cases() -> Vec<Case> {
             level: level(1),
         },
     ];
-    enchanted.stack = enchanted.stack.set(
-        Enchantments::new(levels).expect("distinct enchantments"),
-        &CORPUS.items,
-    );
+    enchanted.stack = enchanted
+        .stack
+        .set_typed(
+            Enchantments::new(&levels).expect("distinct enchantments"),
+            &NoNames,
+            &CORPUS.items,
+        )
+        .expect("a value in range");
     let mut damaged = case(
         "damaged sword, advanced",
         "minecraft:iron_sword",
@@ -361,7 +331,10 @@ fn tool_cases() -> Vec<Case> {
         ]
         .concat(),
     );
-    damaged.stack = damaged.stack.set(Damage(50), &CORPUS.items);
+    damaged.stack = damaged
+        .stack
+        .set_typed(Damage(50), &NoNames, &CORPUS.items)
+        .expect("a value in range");
     damaged.detail = TooltipDetail::Advanced;
     let mut unbreakable = case(
         "unbreakable sword",
@@ -373,7 +346,12 @@ fn tool_cases() -> Vec<Case> {
         ]
         .concat(),
     );
-    unbreakable.stack = unbreakable.stack.set(Unbreakable, &CORPUS.items);
+    let mut template = unbreakable.stack.into_template();
+    template.put_entry(PatchEntry::Value(UndecodedWireValue::new(
+        ComponentType(DataComponentType::Unbreakable.id().number()),
+        Vec::new(),
+    )));
+    unbreakable.stack = ItemStack::normalize(template, &CORPUS.items);
     vec![
         case(
             "iron sword",
@@ -406,7 +384,7 @@ fn other_cases() -> Vec<Case> {
             key("filled_map.locked").color(Color::GRAY),
         ],
     );
-    map.stack = map.stack.set(MAP.id, &CORPUS.items);
+    map.stack = with_value(map.stack, DataComponentType::MapId, vec![3]);
     let mut advanced_map = case(
         "known map, advanced",
         "minecraft:filled_map",
@@ -424,7 +402,7 @@ fn other_cases() -> Vec<Case> {
             args("item.components", vec![TranslateArg::from(15_i64)]).color(Color::DARK_GRAY),
         ],
     );
-    advanced_map.stack = advanced_map.stack.set(MAP.id, &CORPUS.items);
+    advanced_map.stack = with_value(advanced_map.stack, DataComponentType::MapId, vec![3]);
     advanced_map.detail = TooltipDetail::Advanced;
     let mut unknown_map = case(
         "unknown map",
@@ -434,7 +412,7 @@ fn other_cases() -> Vec<Case> {
             key("filled_map.unknown").color(Color::GRAY),
         ],
     );
-    unknown_map.stack = unknown_map.stack.set(MapId(4), &CORPUS.items);
+    unknown_map.stack = with_value(unknown_map.stack, DataComponentType::MapId, vec![4]);
     let mut head = case(
         "named head",
         "minecraft:player_head",
@@ -449,11 +427,21 @@ fn other_cases() -> Vec<Case> {
             key("component.profile.dynamic").color(Color::GRAY),
         ],
     );
-    head.stack = head.stack.set(
-        Profile::named("Steve").expect("a valid player name"),
-        &CORPUS.items,
+    head.stack = with_value(
+        head.stack,
+        DataComponentType::Profile,
+        [&[0, 1, 5][..], b"Steve", &[0, 0, 0, 0, 0, 0]].concat(),
     );
     vec![helmet, map, advanced_map, unknown_map, head]
+}
+
+fn with_value(stack: ItemStack, kind: DataComponentType, bytes: Vec<u8>) -> ItemStack {
+    let mut template = stack.into_template();
+    template.put_entry(PatchEntry::Value(UndecodedWireValue::new(
+        ComponentType(kind.id().number()),
+        bytes,
+    )));
+    ItemStack::normalize(template, &CORPUS.items)
 }
 
 #[test]
@@ -495,7 +483,7 @@ fn the_parts_of_a_tooltip_follow_the_groups_of_the_stack() {
         append_tooltip_parts(
             &case.stack,
             &CORPUS.items,
-            &CORPUS.names,
+            CORPUS.names,
             &inputs,
             &mut parts,
         );

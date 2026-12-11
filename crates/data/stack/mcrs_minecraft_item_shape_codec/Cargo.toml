@@ -1,0 +1,27 @@
+[package]
+name = "mcrs_minecraft_item_shape_codec"
+description = "The saved and the wire codecs of an item component value, read and written by its shape"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mcrs_minecraft_item_component_key.workspace = true
+mcrs_minecraft_item_shape.workspace = true
+mcrs_minecraft_nbt.workspace = true
+mcrs_minecraft_nbt_serde.workspace = true
+mcrs_minecraft_resource.workspace = true
+mcrs_minecraft_snbt.workspace = true
+mcrs_minecraft_text.workspace = true
+mcrs_minecraft_wire.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+mcrs_minecraft_item_stack_fixtures.workspace = true
+mcrs_test_alloc.workspace = true

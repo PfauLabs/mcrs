@@ -1,4 +1,4 @@
-use mcrs_minecraft_model::model_id::ModelId;
+use mcrs_minecraft_item_model::model_id::ModelId;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct IconLayer {

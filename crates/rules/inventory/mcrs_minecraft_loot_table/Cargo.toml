@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_loot_table"
-description = "Loot tables as a data pack writes them, baked by id and evaluated"
+description = "Loot table nodes and their evaluation into item stacks"
 version.workspace = true
 edition.workspace = true
 
@@ -14,32 +14,23 @@ workspace = true
 mcrs_minecraft_attribute_key.workspace = true
 mcrs_minecraft_block.workspace = true
 mcrs_minecraft_enchantment.workspace = true
-mcrs_minecraft_item.workspace = true
-mcrs_minecraft_item_component.workspace = true
+mcrs_minecraft_item_equipment.workspace = true
+mcrs_minecraft_item_shape.workspace = true
 mcrs_minecraft_item_stack.workspace = true
-mcrs_minecraft_item_key.workspace = true
 mcrs_minecraft_item_table.workspace = true
 mcrs_minecraft_loot.workspace = true
 mcrs_minecraft_loot_condition.workspace = true
+mcrs_minecraft_item_predicate.workspace = true
 mcrs_minecraft_predicate.workspace = true
+mcrs_minecraft_location_predicate.workspace = true
 mcrs_minecraft_random.workspace = true
-mcrs_minecraft_registries.workspace = true
-mcrs_minecraft_registry_load.workspace = true
 mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_resource_id.workspace = true
 mcrs_voxel.workspace = true
-serde.workspace = true
 mcrs_minecraft_enchantment_key.workspace = true
 
 [dev-dependencies]
-mcrs_minecraft_pose.workspace = true
-glam.workspace = true
-mcrs_minecraft_environment.workspace = true
-mcrs_minecraft_nbt.workspace = true
-mcrs_minecraft_nbt_path.workspace = true
-mcrs_minecraft_fixtures.workspace = true
-mcrs_minecraft_game_registries = { workspace = true, features = ["test-support"] }
-mcrs_minecraft_snbt.workspace = true
-mcrs_test_alloc.workspace = true
-serde_json.workspace = true
-mcrs_minecraft_environment_key.workspace = true
+mcrs_minecraft_item_component_key.workspace = true
+mcrs_minecraft_item_stack_fixtures.workspace = true
+mcrs_minecraft_loot_condition_bake.workspace = true
+mcrs_minecraft_registry_fixtures.workspace = true

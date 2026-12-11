@@ -785,7 +785,8 @@ findings, one on each new crate. No line for them is in the baseline:
   them.
 - `shallow-module`: `mcrs_command_syntax` shows 45 of its 63 functions. `Reader` shows 18 of them.
 
-Each finding is a question to the maintainer. A public item does not clear them.
+Each finding is a question to the maintainer. A public item does not clear them. RFD 36 settles
+the finding of `mcrs_command_graph`: `GraphBuilder::freeze` takes the order of the root.
 
 **The meaning test after step 3.** The command reads the normal dependencies of each user
 transitively in `cargo metadata`, and looks for `mcrs_command`:

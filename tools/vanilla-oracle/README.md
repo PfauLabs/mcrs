@@ -98,6 +98,21 @@ cd tools/vanilla-oracle
 the fixed flag of `minecraft:player` for each pose, with `minecraft:scale` at 1 and at 2. No server
 and no level run. `recapture player_dimensions` runs it.
 
+## Item model conditions
+
+`dumpItemModelComponent` writes `item-model-component.json`: for each case of the item model condition
+`minecraft:component`, the result of the load at the start of the game and with the tags of the
+world, the result of the resolution against the registries of the world, and the stacks for which
+the condition is true. No server and no client run. Run it with `-PoracleOut=<directory>` and copy
+the file to `docs/spec/fixtures/`. `docs/spec/item-model.md` (IMD-TEST-001) states the cases.
+
+`dumpItemModelSelect` writes `item-model-select.json`: for each case of the item model select
+`minecraft:component`, the result of the load and, in two worlds, which case each stack selects.
+The second world adds one enchantment to the vanilla data pack. The same baked model runs in the
+first world, in the second world, in the first world again and with no world. No server and no
+client run. Run it with `-PoracleOut=<directory>` and copy the file to `docs/spec/fixtures/`.
+`docs/spec/item-model.md` (IMD-TEST-002) states the cases.
+
 ## Sign text
 
 `dumpSignText` runs the sign text renderers against a recording collector. It writes what they
@@ -142,7 +157,7 @@ environment. The fixture `inventory_e17` copies the recordings to
 
 ## Fonts
 
-`dumpFont` writes `font.json` to `crates/app/mcrs_minecraft_client_gui/tests/fixtures/vanilla`. It loads
+`dumpFont` writes `font.json` to `crates/render/gui/mcrs_minecraft_font/tests/fixtures/vanilla`. It loads
 the font definitions without a window, from the jar and from the asset index. It fetches the font
 objects into `build/font-assets` and checks each SHA-1 against the index. For each font
 configuration the file lists the providers in search order and, for a set of code points, the

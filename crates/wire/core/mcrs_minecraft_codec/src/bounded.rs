@@ -126,7 +126,7 @@ mod tests {
             assert!(read(out_of_range).is_err(), "{out_of_range}");
         }
         assert_eq!(
-            mcrs_minecraft_nbt::to_nbt_tag(&PositiveFloat(0.5)).unwrap(),
+            mcrs_minecraft_nbt_serde::to_nbt_tag(&PositiveFloat(0.5)).unwrap(),
             NbtTag::Float(0.5)
         );
     }

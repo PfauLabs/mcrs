@@ -10,12 +10,13 @@ tracking: [70, 72, 77, 183, 186, 187, 189, 283, 785, 787, 917, 925]
 sources:
   - crates/engine/world/mcrs_minecraft_engine_block/src/use_item_on_request.rs
   - crates/engine/world/mcrs_minecraft_engine_block/src/block_break.rs
-  - crates/engine/player/mcrs_minecraft_engine_player/src/player_dimensions.rs
+  - crates/engine/player/mcrs_minecraft_engine_player_state/src/player_dimensions.rs
   - crates/engine/world/mcrs_minecraft_engine_block/src/block_simulation.rs
-  - crates/engine/world/mcrs_minecraft_engine_world/src/block_drops.rs
+  - crates/engine/world/mcrs_minecraft_engine_block_update/src/block_drops.rs
   - crates/vanilla/world/mcrs_minecraft_vanilla_block_place/src/block_place_plugin.rs
   - crates/vanilla/server/mcrs_minecraft_server/src/lib.rs
   - crates/vanilla/server/mcrs_minecraft_server/src/vanilla_blocks.rs
+  - crates/rules/world/mcrs_minecraft_block_support/src/block_support.rs
   - crates/vanilla/server/mcrs_minecraft_server/src/falling_blocks.rs
   - crates/vanilla/world/mcrs_minecraft_vanilla_falling_block/src/falling_block_plugin.rs
   - crates/vanilla/world/mcrs_minecraft_vanilla_falling_block/src/fall_request.rs
@@ -38,7 +39,7 @@ sources:
   - pr:862
   - pr:797
   - pr:798
-  - crates/engine/player/mcrs_minecraft_engine_player/src/swing.rs
+  - crates/engine/player/mcrs_minecraft_engine_player_swing/src/swing.rs
   - crates/vanilla/server/mcrs_minecraft_server/tests/it/player/swing.rs
   - pr:1064
   - crates/engine/world/mcrs_minecraft_engine_block/src/lib.rs
@@ -95,7 +96,7 @@ The break systems of the engine form the public system set `BlockBreakSet`. The 
 
 <Example file="crates/vanilla/world/mcrs_minecraft_vanilla_block_place/src/block_place_plugin.rs" from="impl Plugin for BlockPlacePlugin" title="The placement runs after the breaks" />
 
-After the set, the breaks of the tick are decided. For each block that a survival player breaks, the engine writes the public message `BlockBroken` from `mcrs_minecraft_engine_world::block_drops`, with the position, the old and the new state and the player. A system after the set reads it in the same tick. A creative break writes no `BlockBroken`.[^pr770]
+After the set, the breaks of the tick are decided. For each block that a survival player breaks, the engine writes the public message `BlockBroken` from `mcrs_minecraft_engine_block_update`, with the position, the old and the new state and the player. A system after the set reads it in the same tick. A creative break writes no `BlockBroken`.[^pr770]
 
 ## Drops come from the loot tables of the data pack
 
@@ -107,7 +108,7 @@ The rules reach the dimension worlds through the resource `DimensionBlockRules`,
 
 <Example file="crates/vanilla/server/mcrs_minecraft_server/src/vanilla_blocks.rs" from="impl Plugin for VanillaBlocksPlugin" title="VanillaBlocksPlugin" />
 
-That function adds `BlockSimulationPlugin` with one rules value, a type that implements `BlockBehaviour` and `BlockDrops`. To drop something else, disable `VanillaBlocksPlugin` and insert your own `DimensionBlockRules`. Your rules then replace the vanilla rules whole, support included, because a dimension world runs one set of block rules. Without any rules, a dimension world runs inert blocks, which drop nothing and keep a block that loses its support. The dropped stacks travel as the public message `ItemDropped`, which the item entity plugin turns into item entities and your system can read as well.
+That function adds `BlockSimulationPlugin` with two values: the behaviour, a type that implements `BlockBehaviour`, and the drops, a type that implements `BlockDrops`. The vanilla behaviour is `BlockSupport`, and the vanilla drops are `VanillaBlockDrops`. To drop something else, disable `VanillaBlocksPlugin` and insert your own `DimensionBlockRules`. Your function then chooses both values, and it can keep `BlockSupport` as the behaviour. Without any rules, a dimension world runs inert blocks, which drop nothing and keep a block that loses its support. The dropped stacks travel as the public message `ItemDropped`, which the item entity plugin turns into item entities and your system can read as well.
 
 ## Bound the neighbour-update chain
 

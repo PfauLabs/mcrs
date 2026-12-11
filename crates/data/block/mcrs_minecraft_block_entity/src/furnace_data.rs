@@ -1,8 +1,6 @@
 use std::collections::BTreeMap;
 
-use mcrs_minecraft_item::ItemStackWithSlot;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_registries::Named;
 use serde::{Deserialize, Serialize};
 
 use crate::Text;
@@ -27,7 +25,7 @@ pub struct FurnaceData {
     #[serde(default = "one_f32")]
     pub speed_multiplier: f32,
     #[serde(rename = "Items", default)]
-    pub items: Vec<ItemStackWithSlot<Named>>,
+    pub items: Vec<NbtCompound>,
     #[serde(
         rename = "RecipesUsed",
         default,

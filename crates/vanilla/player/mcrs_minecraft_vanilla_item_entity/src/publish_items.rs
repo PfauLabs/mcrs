@@ -18,8 +18,10 @@ use mcrs_minecraft_engine_entity_motion_replication::PublishedTile;
 use mcrs_minecraft_engine_item::Stacks;
 use mcrs_minecraft_engine_shared::TileEvents;
 use mcrs_minecraft_entity_key::{EntityId, TileKey};
-use mcrs_minecraft_item_component::Count;
+use mcrs_minecraft_item_registries::registry_names::RegistryNames;
+use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_table::ItemTable;
+use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_replication::MobReport;
 use mcrs_minecraft_replication::MobSignal;
 use mcrs_minecraft_replication::SpawnLook;
@@ -90,12 +92,11 @@ pub(crate) fn publish_takes(
 pub(crate) fn correct_spawn_counts(
     mut spawning: Populated<(&Count, &mut Appearance), Added<MotionId>>,
 ) {
-    for (count, mut appearance) in &mut spawning {
-        let count = i32::from(count.get());
+    for (&count, mut appearance) in &mut spawning {
         if let SpawnLook::Item(stack) = &mut appearance.bypass_change_detection().look
-            && stack.count != count
+            && stack.count() != i32::from(count.get())
+            && stack.set_count(count).is_ok()
         {
-            stack.count = count;
             appearance.set_changed();
         }
     }
@@ -106,9 +107,11 @@ pub(crate) fn publish_stacks(
     mut stacks: Stacks,
     mut bytes: Local<Vec<u8>>,
     table: Res<ItemTable>,
+    registries: Res<CurrentRegistries>,
     takes: Res<Takes>,
     mut events: ResMut<TileEvents>,
 ) {
+    let names = RegistryNames::new(&registries, &table);
     for (stack, id, published) in &items {
         if id.is_added() {
             continue;
@@ -116,7 +119,7 @@ pub(crate) fn publish_stacks(
         let Some(tile) = published.tile() else {
             continue;
         };
-        let Some(wire) = wire_stack_of(&mut stacks, &table, stack, &mut bytes) else {
+        let Some(wire) = wire_stack_of(&mut stacks, &names, stack, &mut bytes) else {
             continue;
         };
         if let Some(take) = takes.of(id.0) {

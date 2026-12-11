@@ -7,9 +7,9 @@ use mcrs_minecraft_entity_data_key::registry_keys::COW_SOUND_VARIANT;
 use mcrs_minecraft_entity_data_key::registry_keys::PIG_SOUND_VARIANT;
 use mcrs_minecraft_entity_key::KeyedStream;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_protocol_game::entity::MetaDataValue;
-use mcrs_minecraft_protocol_game::entity::MetadataEntry;
-use mcrs_minecraft_protocol_game::entity::MobLooks;
+use mcrs_minecraft_protocol_field::entity::MetaDataValue;
+use mcrs_minecraft_protocol_field::entity::MetadataEntry;
+use mcrs_minecraft_protocol_field::entity::MobLooks;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource_id::Id;
@@ -83,7 +83,7 @@ mod tests {
     use std::collections::BTreeMap;
 
     use mcrs_minecraft_entity_key::EntityUuid;
-    use mcrs_minecraft_game_registries::registry_load::test_registries;
+    use mcrs_minecraft_registry_fixtures::test_registries;
 
     use super::*;
 

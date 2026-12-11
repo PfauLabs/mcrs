@@ -27,7 +27,7 @@ use mcrs_minecraft_protocol::packets::table::game_clientbound;
 use mcrs_minecraft_protocol::packets::table::game_serverbound;
 use mcrs_minecraft_protocol::packets::table::login_clientbound;
 use mcrs_minecraft_protocol::packets::table::login_serverbound;
-use mcrs_minecraft_protocol_game::clientbound::ClientboundPing;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundPing;
 
 use crate::cheat::Cheat;
 use crate::cheat::Module;

@@ -1,0 +1,45 @@
+[package]
+name = "mcrs_minecraft_worldgen_tree_place"
+description = "The tree generator and the block state providers, tables and helpers that the feature generators share"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mcrs_voxel.workspace = true
+mcrs_minecraft_block_entity.workspace = true
+mcrs_minecraft_block_key.workspace = true
+mcrs_minecraft_block_predicate.workspace = true
+mcrs_minecraft_chunk.workspace = true
+mcrs_minecraft_codec.workspace = true
+mcrs_minecraft_core.workspace = true
+mcrs_minecraft_noise.workspace = true
+mcrs_minecraft_numeric.workspace = true
+mcrs_minecraft_random.workspace = true
+mcrs_minecraft_resource_id.workspace = true
+mcrs_minecraft_trig.workspace = true
+mcrs_minecraft_value_provider.workspace = true
+mcrs_minecraft_worldgen_feature.workspace = true
+glam = { workspace = true, features = ["std"] }
+fixedbitset.workspace = true
+rustc-hash.workspace = true
+
+[dev-dependencies]
+bytes.workspace = true
+mcrs_minecraft_worldgen_feature = { workspace = true, features = ["test-support"] }
+mcrs_minecraft_worldgen_tree_place = { path = ".", default-features = false, features = ["test-support"] }
+mcrs_minecraft_fixtures.workspace = true
+mcrs_minecraft_registries.workspace = true
+mcrs_minecraft_volume.workspace = true
+mcrs_minecraft_worldgen_fixtures.workspace = true
+serde_json.workspace = true
+
+[features]
+default = ["fast"]
+fast = ["mcrs_minecraft_worldgen_feature/fast"]
+test-support = []

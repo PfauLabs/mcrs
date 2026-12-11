@@ -1,6 +1,6 @@
-use mcrs_minecraft_engine_item::Gate;
-use mcrs_minecraft_engine_item::SlotAccess;
-use mcrs_minecraft_engine_item::SlotPolicy;
+use mcrs_minecraft_engine_slot_gate::Gate;
+use mcrs_minecraft_engine_slot_gate::SlotAccess;
+use mcrs_minecraft_engine_slot_gate::SlotPolicy;
 use mcrs_minecraft_inventory_player::Holder;
 use mcrs_minecraft_inventory_player::SlotFilter;
 use mcrs_minecraft_inventory_player::SlotRule;

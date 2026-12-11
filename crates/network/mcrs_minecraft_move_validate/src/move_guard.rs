@@ -2,15 +2,47 @@ use core::cmp::Ordering;
 use std::collections::VecDeque;
 use std::time::Duration;
 
-use crate::{
-    Acknowledged, Action, ChangeState, ChangeView, Checked, Disconnect, Finding, Report,
-    Serverbound,
-};
+use mcrs_minecraft_move_report::Serverbound;
+
+use crate::{Checked, Disconnect, Finding};
 
 const TICK_DRIFT: Duration = Duration::from_millis(500);
 const CLIENT_TICK: Duration = Duration::from_millis(50);
 const SILENT_LIMIT: u32 = 20;
 const LOAD_TICKS: u32 = 60;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Acknowledged {
+    pub tick: u64,
+    pub sent_at: Duration,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Action {
+    Forward,
+    EndTick(u64),
+    Drop,
+    Disconnect(Disconnect),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum ChangeState {
+    NotApplied,
+    Window,
+    Applied,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ChangeView {
+    pub change: u64,
+    pub state: ChangeState,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Report {
+    pub finding: Finding,
+    pub client_tick: u64,
+}
 
 #[derive(Clone, Debug, Default)]
 pub struct MoveGuard {

@@ -1,4 +1,4 @@
-use crate::precipitation::PRECIPITATION_TILE;
+use mcrs_minecraft_random_tick::PRECIPITATION_TILE;
 use mcrs_voxel::{BlockPos, ColumnPos, SectionPos};
 
 const MARGIN: i32 = 32;

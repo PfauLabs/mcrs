@@ -1,20 +1,22 @@
 use bevy_ecs::prelude::*;
 use bevy_math::DVec3;
 use mcrs_engine_link::Placement;
-use mcrs_minecraft_engine_edge::{MuxerPlacement, OutboundQueue, dispatch_encode};
-use mcrs_minecraft_engine_host::ToDim;
-use mcrs_minecraft_engine_shared::{InboundPlayerDespawn, PacketPayload, to};
-use mcrs_minecraft_engine_world::entity::physics::Transform;
-use mcrs_minecraft_engine_world::session::PlayerSession;
+use mcrs_minecraft_engine_bridge::{OutboundQueue, dispatch_encode};
+use mcrs_minecraft_engine_bus::{PacketPayload, to};
+use mcrs_minecraft_engine_channel::ToDim;
+use mcrs_minecraft_engine_edge::MuxerPlacement;
+use mcrs_minecraft_engine_entity::Transform;
+use mcrs_minecraft_engine_session::PlayerSession;
+use mcrs_minecraft_engine_shared::InboundPlayerDespawn;
 use mcrs_minecraft_network::metrics::BridgeTelemetry;
 use mcrs_minecraft_network::{OutboundReceiver, ServerSideConnection};
 use mcrs_minecraft_protocol::packets::table::Decoded;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Decode, VarInt};
-use mcrs_minecraft_protocol_game::clientbound::{PositionPath, VecDelta};
-use mcrs_minecraft_protocol_game::position_delta;
-use mcrs_minecraft_protocol_game::table::game_clientbound::{self, ClientboundGamePacket};
-use mcrs_minecraft_replication::{LIST_INTERVAL_TICKS, LISTED_CAP};
+use mcrs_minecraft_protocol_clientbound::clientbound::{PositionPath, VecDelta};
+use mcrs_minecraft_protocol_clientbound::table::game_clientbound::{self, ClientboundGamePacket};
+use mcrs_minecraft_protocol_field::position_delta;
+use mcrs_minecraft_replication_codec::{LIST_INTERVAL_TICKS, LISTED_CAP};
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use crate::host_app::{self, PlayServer, sent_to};
@@ -128,7 +130,7 @@ impl Viewer {
     fn new(own_id: i32) -> Self {
         let mut world = World::new();
         world.init_resource::<BridgeTelemetry>();
-        world.init_resource::<mcrs_minecraft_engine_edge::PendingConnections>();
+        world.init_resource::<mcrs_minecraft_engine_bridge::PendingConnections>();
         let (raw, frames) = mock_connection::make_mock_raw_connection();
         let connection = world
             .spawn((
@@ -211,7 +213,9 @@ impl Scene {
             .iter()
             .map(|&anchor| {
                 let session = server.session_of(anchor).unwrap();
-                Viewer::new(mcrs_minecraft_engine_player::player_network_id(session))
+                Viewer::new(mcrs_minecraft_engine_player_state::player_network_id(
+                    session,
+                ))
             })
             .collect();
         let mut scene = Self {

@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_keys"
-description = "Names of the vanilla registries no crate keys by a type, with their entries and tags"
+description = "Names of the vanilla registries no crate keys by a type, and the entries of those with a typed reader"
 version.workspace = true
 edition.workspace = true
 

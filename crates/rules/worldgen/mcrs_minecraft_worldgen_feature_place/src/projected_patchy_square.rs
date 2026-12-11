@@ -5,7 +5,7 @@ use mcrs_minecraft_value_provider::IntProvider;
 use mcrs_minecraft_worldgen_feature::placer::{Predicate, WorldGenVolume};
 use mcrs_voxel::BlockPos;
 
-use crate::tree::provider::StateProvider;
+use mcrs_minecraft_worldgen_tree_place::provider::StateProvider;
 
 #[derive(Clone, Debug)]
 pub struct CompiledProjectedPatchySquare {
@@ -56,7 +56,7 @@ mod tests {
     use mcrs_minecraft_worldgen_feature::placer::single_state;
 
     use super::*;
-    use crate::tree::provider::fake::{AIR, FakeVolume};
+    use mcrs_minecraft_worldgen_fixtures::{AIR, FakeVolume};
 
     const BASALT: VoxelId = VoxelId(6);
     const STONE: VoxelId = VoxelId(7);
