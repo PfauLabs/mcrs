@@ -26,6 +26,7 @@ mod keys;
 mod layer_dependencies;
 mod metadata;
 mod parity;
+mod rule_coverage;
 mod scope;
 mod source;
 mod trigger;
