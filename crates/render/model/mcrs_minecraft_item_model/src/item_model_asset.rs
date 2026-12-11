@@ -7,15 +7,17 @@ use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_item::TrimMaterial;
 use mcrs_minecraft_item::data_component_type_keys::DataComponentType;
-use mcrs_minecraft_item::{ComponentPredicate, ComponentPredicateSeed, DyeColor, RgbInt};
+use mcrs_minecraft_item::{DyeColor, RgbInt};
 use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataComponentPredicateType;
+use mcrs_minecraft_item_shape::shapes::SHAPES;
+use mcrs_minecraft_item_shape::{RootId, SavedSeed};
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
-use mcrs_minecraft_registries::Named;
 use serde::de::{DeserializeSeed, Error as _, MapAccess, SeqAccess, Visitor, value};
 use serde::ser::SerializeMap;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
+use crate::case_names::CaseNames;
 use crate::component_case::{ComponentCase, ComponentWhenSeed};
 use crate::item_model_transform::Transformation;
 
@@ -221,30 +223,55 @@ pub enum ConditionProperty {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ComponentMatches {
-    pub predicate: ComponentPredicate<Named>,
+    pub kind: DataComponentPredicateType,
+    pub saved: NbtTag,
+    pub value: Vec<u8>,
 }
 
 impl Serialize for ComponentMatches {
     fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
         let mut map = s.serialize_map(Some(2))?;
-        map.serialize_entry("predicate", self.predicate.kind().as_static_str())?;
-        map.serialize_entry("value", &self.predicate)?;
+        map.serialize_entry("predicate", self.kind.as_static_str())?;
+        map.serialize_entry("value", &self.saved)?;
         map.end()
     }
 }
 
 impl<'de> Deserialize<'de> for ComponentMatches {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        let (_, predicate) = d.deserialize_map(KeyedPair {
+        let (kind, (saved, value)) = d.deserialize_map(KeyedPair {
             kind_key: "predicate",
             value_key: "value",
             parse_kind: |id: &str| {
                 DataComponentPredicateType::read(id)
                     .ok_or_else(|| format!("unknown data component predicate type `{id}`"))
             },
-            seed: ComponentPredicateSeed,
+            seed: PredicateValueSeed,
         })?;
-        Ok(ComponentMatches { predicate })
+        Ok(ComponentMatches { kind, saved, value })
+    }
+}
+
+#[derive(Clone, Copy)]
+struct PredicateValueSeed(DataComponentPredicateType);
+
+impl<'de> DeserializeSeed<'de> for PredicateValueSeed {
+    type Value = (NbtTag, Vec<u8>);
+
+    fn deserialize<D: Deserializer<'de>>(self, d: D) -> Result<Self::Value, D::Error> {
+        let saved: NbtTag = Deserialize::deserialize(d)?;
+        let names = CaseNames::of([&saved]);
+        let mut value = Vec::new();
+        SavedSeed::at_root(
+            SHAPES,
+            RootId::Predicate(self.0.id().number()),
+            &names,
+            &mut value,
+        )
+        .ok_or_else(|| D::Error::custom("no saved form for this data component predicate"))?
+        .deserialize(TagDeserializer(&saved))
+        .map_err(|error| D::Error::custom(error.to_string()))?;
+        Ok((saved, value))
     }
 }
 
