@@ -1,7 +1,16 @@
+use mcrs_minecraft_item_component_key::component_type::ComponentType;
+
 use crate::name_table::NameTable;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct NodeId(pub u16);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum RootId {
+    Component(ComponentType),
+    Predicate(u16),
+    Named(u16),
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Root {

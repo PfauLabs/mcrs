@@ -21,6 +21,7 @@ pub struct NodeId(usize);
 pub struct ShapeFile {
     types: BTreeMap<String, Root>,
     predicates: BTreeMap<String, NodeId>,
+    roots: BTreeMap<String, NodeId>,
     named: BTreeMap<String, NodeId>,
     nodes: Vec<Node>,
 }
@@ -85,6 +86,10 @@ impl ShapeFile {
 
     pub fn registries(&self) -> impl Iterator<Item = &str> {
         self.nodes.iter().flat_map(Node::registries)
+    }
+
+    pub fn roots(&self) -> impl Iterator<Item = (&str, NodeId)> {
+        self.roots.iter().map(|(name, node)| (name.as_str(), *node))
     }
 
     pub fn named_nodes(&self) -> impl Iterator<Item = (&str, NodeId)> {
@@ -1076,9 +1081,9 @@ impl<'de, R: ReadConstant> Visitor<'de> for FileSeed<R> {
     }
 
     fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<ShapeFile, A::Error> {
-        const SECTIONS: &[&str] = &["types", "predicates", "nodes"];
+        const SECTIONS: &[&str] = &["types", "predicates", "nodes", "roots"];
         let mut nodes = Vec::new();
-        let mut sections = [None, None, None];
+        let mut sections = [None, None, None, None];
         while let Some(key) = map.next_key::<String>()? {
             let index = SECTIONS
                 .iter()
@@ -1098,7 +1103,7 @@ impl<'de, R: ReadConstant> Visitor<'de> for FileSeed<R> {
                 *section = Some(roots);
             }
         }
-        let [types, predicates, named] = sections;
+        let [types, predicates, named, roots] = sections;
         let ids = |name: &'static str, roots: Option<BTreeMap<String, Root>>| {
             let roots = roots.ok_or_else(|| de::Error::missing_field(name))?;
             Ok(roots
@@ -1110,6 +1115,7 @@ impl<'de, R: ReadConstant> Visitor<'de> for FileSeed<R> {
             types: types.ok_or_else(|| de::Error::missing_field("types"))?,
             predicates: ids("predicates", predicates)?,
             named: ids("nodes", named)?,
+            roots: ids("roots", Some(roots.unwrap_or_default()))?,
             nodes,
         })
     }

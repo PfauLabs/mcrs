@@ -18,6 +18,7 @@ use crate::shape::Held;
 use crate::shape::NbtForm;
 use crate::shape::NodeId;
 use crate::shape::OutOfRange;
+use crate::shape::RootId;
 use crate::shape::Roots;
 use crate::shape::Shape;
 use crate::shape::Tag;
@@ -67,7 +68,7 @@ const STACK_COUNT_MAX: i32 = 99;
 
 pub(crate) struct ValueReader<'t, L> {
     table: ShapeTable<'t>,
-    component: ComponentType,
+    root: RootId,
     names: &'t L,
 }
 
@@ -83,21 +84,24 @@ impl<'t, L: NameLookup> ValueReader<'t, L> {
     fn new(table: ShapeTable<'t>, component: ComponentType, names: &'t L) -> Self {
         Self {
             table,
-            component,
+            root: RootId::Component(component),
             names,
         }
     }
 
     fn of(self, component: ComponentType) -> Self {
-        Self { component, ..self }
+        Self {
+            root: RootId::Component(component),
+            ..self
+        }
     }
 
     fn bad(self) -> ShapeError {
-        ShapeError::BadShape(self.component)
+        ShapeError::bad_shape(self.root)
     }
 
     fn splitter(self) -> ValueSplit<'t> {
-        ValueSplit::new(self.table, self.component)
+        ValueSplit::new(self.table, self.root)
     }
 
     fn value(
@@ -231,10 +235,7 @@ impl<'t, L: NameLookup> ValueReader<'t, L> {
         if named {
             return Ok(());
         }
-        Err(ShapeError::UnknownEntry {
-            component: self.component,
-            table,
-        })
+        Err(ShapeError::unknown_entry(self.root, table))
     }
 
     fn optional(
@@ -572,10 +573,7 @@ impl<'t, L: NameLookup> ValueReader<'t, L> {
             .split_at_checked(length)
             .ok_or(ShapeError::UnexpectedEnd)?;
         *input = rest;
-        let unknown = ShapeError::UnknownTag {
-            component: self.component,
-            table,
-        };
+        let unknown = ShapeError::unknown_tag(self.root, table);
         let name = core::str::from_utf8(text).map_err(|_| self.bad())?;
         let name = ResourceLocation::read(name).map_err(|_| self.bad())?;
         let id = self.names.tag_id(table, name).ok_or(unknown)?;
@@ -658,7 +656,7 @@ impl<'t, L: NameLookup> ValueReader<'t, L> {
         output: &mut Vec<u8>,
     ) -> Result<(), ShapeError> {
         let mut tag = split_nbt(input, self.bad())?;
-        let seed = SavedSeed::of_node(self.table, self.component, self.names, item, output);
+        let seed = SavedSeed::of_node(self.table, self.root, self.names, item, output);
         let read = mcrs_minecraft_nbt::without_nbt_budget(|| {
             mcrs_minecraft_nbt_serde::read_wire(&mut tag, |deserializer| {
                 Ok(seed.deserialize(deserializer))

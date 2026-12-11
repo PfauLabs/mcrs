@@ -40,7 +40,7 @@ impl WireError {
     pub(crate) fn of_shape(error: ShapeError) -> Self {
         match error {
             ShapeError::UnexpectedEnd => Self::UnexpectedEnd,
-            ShapeError::Malformed => Self::Malformed,
+            ShapeError::Malformed | ShapeError::Root { .. } => Self::Malformed,
             ShapeError::BadShape(component) => Self::BadShape(component),
             ShapeError::UnknownComponentType(id) => Self::UnknownComponentType(id),
             ShapeError::TooDeep => Self::TooDeep,

@@ -299,7 +299,7 @@ const HAND_ROOT: [Root; 1] = [Root {
 fn the_wire_read_gives_the_value_form_of_each_rule() {
     let mut failures = Vec::new();
     for case in RULE_CASES {
-        let table = ShapeTable::new(case.nodes, &HAND_ROOT, &[]);
+        let table = ShapeTable::new(case.nodes, &HAND_ROOT, &[], &[]);
         let wire = unhex(case.wire).unwrap();
         let mut value = Vec::new();
         let read = read_wire(

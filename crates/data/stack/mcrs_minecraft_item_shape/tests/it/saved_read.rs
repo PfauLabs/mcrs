@@ -1,9 +1,13 @@
 use std::collections::BTreeMap;
 
+use mcrs_minecraft_item_shape::RootId;
 use mcrs_minecraft_item_shape::Saved;
 use mcrs_minecraft_item_shape::SavedSeed;
 use mcrs_minecraft_item_shape::read_wire;
-use mcrs_minecraft_item_shape::shapes::SHAPES;
+use mcrs_minecraft_item_shape::shapes::{
+    BLOCK_PREDICATE_ROOT, ENTITY_COMPONENTS_ROOT, ENTITY_PREDICATES_ROOT, ITEM_PREDICATE_ROOT,
+    MOB_EFFECTS_PREDICATE_ROOT, SHAPES,
+};
 use mcrs_minecraft_item_stack_fixtures::{report_names, same, unhex};
 use mcrs_minecraft_nbt::BinaryReadGuard;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
@@ -167,4 +171,60 @@ fn a_nested_patch_with_a_repeated_component_type_is_refused() {
     assert!(nested(r#""minecraft:lore":["a"],"minecraft:max_damage":3"#).is_ok());
     assert!(nested(r#""minecraft:lore":["a"],"minecraft:lore":["b"]"#).is_err());
     assert!(nested(r#""!minecraft:lore":{},"!minecraft:lore":{}"#).is_err());
+}
+
+fn root_read<'de, D: Deserializer<'de>>(root: RootId, saved: D) -> Option<Vec<u8>> {
+    let mut value = Vec::new();
+    let seed = SavedSeed::at_root(SHAPES, root, report_names().unwrap(), &mut value)?;
+    seed.deserialize(saved).ok().map(|()| value)
+}
+
+#[test]
+fn stk_shp_065_a_root_reads_the_same_value_from_json_and_from_its_nbt_tag() {
+    let cases = [
+        (
+            ITEM_PREDICATE_ROOT,
+            r##"{"items": "#minecraft:swords", "count": {"min": 1, "max": 3}}"##,
+            true,
+        ),
+        (
+            ITEM_PREDICATE_ROOT,
+            r#"{"predicates": {"minecraft:attribute_modifiers": {"modifiers": {"contains": [{"amount": {"min": 0.5}}]}}}}"#,
+            true,
+        ),
+        (
+            ITEM_PREDICATE_ROOT,
+            r#"{"items": "minecraft:no_such_item"}"#,
+            false,
+        ),
+        (
+            BLOCK_PREDICATE_ROOT,
+            r#"{"blocks": "minecraft:wheat", "state": {"age": {"min": "1", "max": "3"}}, "nbt": "{a: 1b}"}"#,
+            true,
+        ),
+        (
+            BLOCK_PREDICATE_ROOT,
+            r#"[{"blocks": "minecraft:stone"}]"#,
+            false,
+        ),
+        (
+            MOB_EFFECTS_PREDICATE_ROOT,
+            r#"{"minecraft:speed": {"amplifier": {"min": 1}, "ambient": true}}"#,
+            true,
+        ),
+        (
+            ENTITY_PREDICATES_ROOT,
+            r#"{"minecraft:damage": {"damage": {"min": 1}}}"#,
+            true,
+        ),
+        (ENTITY_COMPONENTS_ROOT, r#"{"minecraft:damage": 3}"#, true),
+        (ENTITY_COMPONENTS_ROOT, r#"{"zzz:no_such_type": 3}"#, false),
+    ];
+    for (root, json, accepted) in cases {
+        let from_json = root_read(root, &mut serde_json::Deserializer::from_str(json));
+        let tag: NbtTag = serde_json::from_str(json).expect(json);
+        let from_tag = root_read(root, TagDeserializer(tag));
+        assert_eq!(from_json.is_some(), accepted, "{json}");
+        assert_eq!(from_tag, from_json, "{json}");
+    }
 }

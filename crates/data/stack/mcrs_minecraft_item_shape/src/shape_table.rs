@@ -2,6 +2,7 @@ use mcrs_minecraft_item_component_key::component_type::ComponentType;
 
 use crate::shape::NodeId;
 use crate::shape::Root;
+use crate::shape::RootId;
 use crate::shape::Shape;
 use crate::shape_error::ShapeError;
 use crate::wire_check::WireCheck;
@@ -11,15 +12,22 @@ pub struct ShapeTable<'t> {
     nodes: &'t [Shape],
     components: &'t [Root],
     predicates: &'t [NodeId],
+    named: &'t [NodeId],
 }
 
 impl<'t> ShapeTable<'t> {
     #[must_use]
-    pub const fn new(nodes: &'t [Shape], components: &'t [Root], predicates: &'t [NodeId]) -> Self {
+    pub const fn new(
+        nodes: &'t [Shape],
+        components: &'t [Root],
+        predicates: &'t [NodeId],
+        named: &'t [NodeId],
+    ) -> Self {
         Self {
             nodes,
             components,
             predicates,
+            named,
         }
     }
 
@@ -38,6 +46,15 @@ impl<'t> ShapeTable<'t> {
     #[must_use]
     pub fn predicate_root(&self, predicate: u16) -> Option<NodeId> {
         self.predicates.get(usize::from(predicate)).copied()
+    }
+
+    #[must_use]
+    pub fn root_node(&self, root: RootId) -> Option<NodeId> {
+        match root {
+            RootId::Component(component) => self.component_root(component),
+            RootId::Predicate(predicate) => self.predicate_root(predicate),
+            RootId::Named(named) => self.named.get(usize::from(named)).copied(),
+        }
     }
 
     pub(crate) fn node_count(&self) -> usize {

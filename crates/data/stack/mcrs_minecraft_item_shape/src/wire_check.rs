@@ -12,6 +12,7 @@ use crate::shape::NbtForm;
 use crate::shape::NodeId;
 use crate::shape::OutOfRange;
 use crate::shape::Root;
+use crate::shape::RootId;
 use crate::shape::Roots;
 use crate::shape::Shape;
 use crate::shape::Single;
@@ -27,7 +28,7 @@ pub(crate) struct WireCheck<'t> {
     nodes: &'t [Shape],
     components: &'t [Root],
     predicate_count: usize,
-    component: ComponentType,
+    root: RootId,
 }
 
 impl<'t> WireCheck<'t> {
@@ -41,12 +42,15 @@ impl<'t> WireCheck<'t> {
             nodes,
             components,
             predicate_count,
-            component,
+            root: RootId::Component(component),
         }
     }
 
     fn of(self, component: ComponentType) -> Self {
-        Self { component, ..self }
+        Self {
+            root: RootId::Component(component),
+            ..self
+        }
     }
 
     fn root(self, component: ComponentType) -> Option<NodeId> {
@@ -56,7 +60,7 @@ impl<'t> WireCheck<'t> {
     }
 
     fn bad(self) -> ShapeError {
-        ShapeError::BadShape(self.component)
+        ShapeError::bad_shape(self.root)
     }
 
     pub(crate) fn value(

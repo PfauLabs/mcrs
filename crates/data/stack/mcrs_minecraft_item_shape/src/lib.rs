@@ -30,6 +30,7 @@ pub use saved::Saved;
 pub use saved_seed::SavedSeed;
 pub use shape::*;
 pub use shape_error::ShapeError;
+pub use shape_error::ShapeFault;
 pub use shape_table::ShapeTable;
 pub use tape::TextTape;
 pub use value_reader::read_wire;

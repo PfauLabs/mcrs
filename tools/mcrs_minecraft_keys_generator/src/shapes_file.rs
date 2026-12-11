@@ -59,8 +59,21 @@ pub fn shapes_file(file: &ShapeFile, registries: &Report) -> Result<String, Stri
             .map_err(|error| format!("{SHAPES}: predicates: {name}: {error}"))?;
         predicates.push(id);
     }
+    let mut roots = Vec::new();
+    for (name, node) in file.roots() {
+        let id = lowering
+            .lower(node)
+            .map_err(|error| format!("{SHAPES}: roots: {name}: {error}"))?;
+        roots.push((name, id));
+    }
     let fields = field_constants(file)?;
-    Ok(render(&lowering.nodes, &components, &predicates, &fields))
+    Ok(render(
+        &lowering.nodes,
+        &components,
+        &predicates,
+        &roots,
+        &fields,
+    ))
 }
 
 fn field_constants(file: &ShapeFile) -> Result<String, String> {
@@ -85,13 +98,19 @@ fn field_constants(file: &ShapeFile) -> Result<String, String> {
     Ok(out)
 }
 
-fn render(nodes: &[String], components: &[usize], predicates: &[usize], fields: &str) -> String {
+fn render(
+    nodes: &[String],
+    components: &[usize],
+    predicates: &[usize],
+    roots: &[(&str, usize)],
+    fields: &str,
+) -> String {
     let mut out = String::from(
         "use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataComponentPredicateType;\n\
          use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;\n\n\
          use crate::name_table::NameTable;\n\
          use crate::shape::{ArrayForm, CharRange, Equality, Field, FieldDefault, FloatRange, InlineForm, \
-         IntForm, NbtForm, NodeId, Number, OutOfRange, Root, Roots, Shape, Single, Tag, Wire, WireRead, Word};\n\
+         IntForm, NbtForm, NodeId, Number, OutOfRange, Root, RootId, Roots, Shape, Single, Tag, Wire, WireRead, Word};\n\
          use crate::shape_table::ShapeTable;\n\n",
     );
     out.push_str(fields);
@@ -115,8 +134,21 @@ fn render(nodes: &[String], components: &[usize], predicates: &[usize], fields: 
         let _ = writeln!(out, "    NodeId({id}),");
     }
     out.push_str("];\n\n");
+    for (index, (name, _)) in roots.iter().enumerate() {
+        let _ = writeln!(
+            out,
+            "pub const {}_ROOT: RootId = RootId::Named({index});",
+            name.to_ascii_uppercase()
+        );
+    }
+    out.push('\n');
+    let _ = writeln!(out, "static NAMED: [NodeId; {}] = [", roots.len());
+    for (_, id) in roots {
+        let _ = writeln!(out, "    NodeId({id}),");
+    }
+    out.push_str("];\n\n");
     out.push_str(
-        "pub static SHAPES: ShapeTable<'static> = ShapeTable::new(&NODES, &COMPONENTS, &PREDICATES);\n",
+        "pub static SHAPES: ShapeTable<'static> = ShapeTable::new(&NODES, &COMPONENTS, &PREDICATES, &NAMED);\n",
     );
     out
 }

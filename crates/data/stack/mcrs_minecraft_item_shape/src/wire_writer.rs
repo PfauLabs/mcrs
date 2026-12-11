@@ -12,6 +12,7 @@ use crate::shape::FieldDefault;
 use crate::shape::NbtForm;
 use crate::shape::NodeId;
 use crate::shape::Number;
+use crate::shape::RootId;
 use crate::shape::Roots;
 use crate::shape::Shape;
 use crate::shape::Tag;
@@ -55,7 +56,7 @@ pub fn write_wire<L: NameLookup>(
 
 pub(crate) struct WireWriter<'t, L> {
     table: ShapeTable<'t>,
-    component: ComponentType,
+    root: RootId,
     names: &'t L,
 }
 
@@ -71,21 +72,24 @@ impl<'t, L: NameLookup> WireWriter<'t, L> {
     pub(crate) fn new(table: ShapeTable<'t>, component: ComponentType, names: &'t L) -> Self {
         Self {
             table,
-            component,
+            root: RootId::Component(component),
             names,
         }
     }
 
     fn splitter(self) -> ValueSplit<'t> {
-        ValueSplit::new(self.table, self.component)
+        ValueSplit::new(self.table, self.root)
     }
 
     fn of(self, component: ComponentType) -> Self {
-        Self { component, ..self }
+        Self {
+            root: RootId::Component(component),
+            ..self
+        }
     }
 
     fn bad(self) -> ShapeError {
-        ShapeError::BadShape(self.component)
+        ShapeError::bad_shape(self.root)
     }
 
     pub(crate) fn value(
@@ -376,10 +380,7 @@ impl<'t, L: NameLookup> WireWriter<'t, L> {
         output: &mut Vec<u8>,
     ) -> Result<(), ShapeError> {
         let id = read_var_int(input, self.bad())?;
-        let unknown = ShapeError::UnknownTag {
-            component: self.component,
-            table,
-        };
+        let unknown = ShapeError::unknown_tag(self.root, table);
         let name = u16::try_from(id)
             .ok()
             .and_then(|id| self.names.tag_name(table, id))
@@ -477,7 +478,7 @@ impl<'t, L: NameLookup> WireWriter<'t, L> {
         output: &mut Vec<u8>,
     ) -> Result<(), ShapeError> {
         let value = self.splitter().split(item, input)?;
-        let saved = Saved::of_node(self.table, self.component, self.names, item, value);
+        let saved = Saved::of_node(self.table, self.root, self.names, item, value);
         mcrs_minecraft_nbt_serde::encode_wire_bytes(&saved, output).map_err(|_| self.bad())
     }
 

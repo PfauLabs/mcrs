@@ -109,7 +109,7 @@ fn two_values_are_equal_by_the_equality_of_their_shape() {
     ];
     let mut failures = Vec::new();
     for (rule, nodes, left, right, equal) in cases {
-        let table = ShapeTable::new(nodes, &ROOT, &[]);
+        let table = ShapeTable::new(nodes, &ROOT, &[], &[]);
         let left = unhex(left).unwrap();
         let right = unhex(right).unwrap();
         let value = |bytes| ValueRef::new(&table, ComponentType(0), bytes).unwrap();

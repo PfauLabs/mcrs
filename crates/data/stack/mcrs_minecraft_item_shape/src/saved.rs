@@ -25,6 +25,7 @@ use crate::shape::InlineForm;
 use crate::shape::NbtForm;
 use crate::shape::NodeId;
 use crate::shape::Number;
+use crate::shape::RootId;
 use crate::shape::Roots;
 use crate::shape::Shape;
 use crate::shape::Single;
@@ -66,26 +67,32 @@ impl<'a, L: NameLookup> Saved<'a, L> {
         {
             return None;
         }
-        let node = table.component_root(component)?;
+        Self::at_root(table, RootId::Component(component), bytes, names)
+    }
+
+    #[must_use]
+    pub fn at_root(
+        table: ShapeTable<'a>,
+        root: RootId,
+        bytes: &'a [u8],
+        names: &'a L,
+    ) -> Option<Self> {
+        let node = table.root_node(root)?;
         let node = match table.node(node)? {
             Shape::SavedNbt(item) => *item,
             _ => node,
         };
-        Some(Self::of_node(table, component, names, node, bytes))
+        Some(Self::of_node(table, root, names, node, bytes))
     }
 
     pub(crate) fn of_node(
         table: ShapeTable<'a>,
-        component: ComponentType,
+        root: RootId,
         names: &'a L,
         node: NodeId,
         bytes: &'a [u8],
     ) -> Self {
-        let walk = Walk {
-            table,
-            component,
-            names,
-        };
+        let walk = Walk { table, root, names };
         Self {
             value: Value {
                 walk,
@@ -103,7 +110,7 @@ impl<L: NameLookup> Serialize for Saved<'_, L> {
 
 struct Walk<'a, L> {
     table: ShapeTable<'a>,
-    component: ComponentType,
+    root: RootId,
     names: &'a L,
 }
 
@@ -117,11 +124,11 @@ impl<L> Copy for Walk<'_, L> {}
 
 impl<'a, L: NameLookup> Walk<'a, L> {
     fn splitter(self) -> ValueSplit<'a> {
-        ValueSplit::new(self.table, self.component)
+        ValueSplit::new(self.table, self.root)
     }
 
     fn bad(self) -> ShapeError {
-        ShapeError::BadShape(self.component)
+        ShapeError::bad_shape(self.root)
     }
 
     fn shape(self, node: NodeId) -> Result<&'a Shape, ShapeError> {
@@ -182,20 +189,14 @@ impl<'a, L: NameLookup> Walk<'a, L> {
         u16::try_from(id)
             .ok()
             .and_then(|id| self.names.name(table, id))
-            .ok_or(ShapeError::UnknownEntry {
-                component: self.component,
-                table,
-            })
+            .ok_or(ShapeError::unknown_entry(self.root, table))
     }
 
     fn tag_name(self, table: NameTable, id: i32) -> Result<ResourceLocation<'a>, ShapeError> {
         u16::try_from(id)
             .ok()
             .and_then(|id| self.names.tag_name(table, id))
-            .ok_or(ShapeError::UnknownTag {
-                component: self.component,
-                table,
-            })
+            .ok_or(ShapeError::unknown_tag(self.root, table))
     }
 
     fn component_type(self, input: &mut &[u8]) -> Result<DataComponentType, ShapeError> {

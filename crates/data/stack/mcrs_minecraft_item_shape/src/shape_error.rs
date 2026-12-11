@@ -7,6 +7,7 @@ use serde::de;
 use serde::ser;
 
 use crate::name_table::NameTable;
+use crate::shape::RootId;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ShapeError {
@@ -23,6 +24,49 @@ pub enum ShapeError {
         table: NameTable,
     },
     TooDeep,
+    Root {
+        root: RootId,
+        fault: ShapeFault,
+    },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ShapeFault {
+    BadShape,
+    UnknownEntry(NameTable),
+    UnknownTag(NameTable),
+}
+
+impl ShapeError {
+    pub(crate) fn bad_shape(root: RootId) -> Self {
+        match root {
+            RootId::Component(component) => Self::BadShape(component),
+            RootId::Predicate(_) | RootId::Named(_) => Self::Root {
+                root,
+                fault: ShapeFault::BadShape,
+            },
+        }
+    }
+
+    pub(crate) fn unknown_entry(root: RootId, table: NameTable) -> Self {
+        match root {
+            RootId::Component(component) => Self::UnknownEntry { component, table },
+            RootId::Predicate(_) | RootId::Named(_) => Self::Root {
+                root,
+                fault: ShapeFault::UnknownEntry(table),
+            },
+        }
+    }
+
+    pub(crate) fn unknown_tag(root: RootId, table: NameTable) -> Self {
+        match root {
+            RootId::Component(component) => Self::UnknownTag { component, table },
+            RootId::Predicate(_) | RootId::Named(_) => Self::Root {
+                root,
+                fault: ShapeFault::UnknownTag(table),
+            },
+        }
+    }
 }
 
 impl fmt::Display for ShapeError {
@@ -51,6 +95,19 @@ impl fmt::Display for ShapeError {
                 component.0
             ),
             Self::TooDeep => formatter.write_str("the value is deeper than 512 levels"),
+            Self::Root { root, fault } => match fault {
+                ShapeFault::BadShape => {
+                    write!(formatter, "the value of {root:?} does not match its shape")
+                }
+                ShapeFault::UnknownEntry(table) => write!(
+                    formatter,
+                    "the value of {root:?} names an unknown entry of {table:?}"
+                ),
+                ShapeFault::UnknownTag(table) => write!(
+                    formatter,
+                    "the value of {root:?} names an unknown tag of {table:?}"
+                ),
+            },
         }
     }
 }

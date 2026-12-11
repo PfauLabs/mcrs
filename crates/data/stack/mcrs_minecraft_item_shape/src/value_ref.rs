@@ -13,6 +13,7 @@ use crate::shape::Field;
 use crate::shape::FieldDefault;
 use crate::shape::NodeId;
 use crate::shape::Number;
+use crate::shape::RootId;
 use crate::shape::Roots;
 use crate::shape::Shape;
 use crate::shape::Tag;
@@ -55,7 +56,7 @@ enum TextEquality {
 #[derive(Clone, Copy, Debug)]
 pub struct ValueRef<'a> {
     table: &'a ShapeTable<'a>,
-    component: ComponentType,
+    root: RootId,
     place: Place,
     bytes: &'a [u8],
     text: TextEquality,
@@ -68,15 +69,20 @@ impl<'a> ValueRef<'a> {
         component: ComponentType,
         bytes: &'a [u8],
     ) -> Option<Self> {
-        let node = table.component_root(component)?;
-        let root = Self {
+        Self::at_root(table, RootId::Component(component), bytes)
+    }
+
+    #[must_use]
+    pub fn at_root(table: &'a ShapeTable<'a>, root: RootId, bytes: &'a [u8]) -> Option<Self> {
+        let node = table.root_node(root)?;
+        let value = Self {
             table,
-            component,
+            root,
             place: Place::Node(node),
             bytes,
             text: TextEquality::Decoded,
         };
-        Some(root.at(root.place, bytes))
+        Some(value.at(value.place, bytes))
     }
 
     pub(crate) fn shape(&self) -> Option<&'a Shape> {
@@ -100,11 +106,11 @@ impl<'a> ValueRef<'a> {
     }
 
     fn bad(&self) -> ShapeError {
-        ShapeError::BadShape(self.component)
+        ShapeError::bad_shape(self.root)
     }
 
     fn splitter(&self) -> ValueSplit<'a> {
-        ValueSplit::new(*self.table, self.component)
+        ValueSplit::new(*self.table, self.root)
     }
 
     fn saved_text(self) -> Self {
@@ -147,7 +153,10 @@ impl<'a> ValueRef<'a> {
             .table
             .component_root(component)
             .ok_or(ShapeError::UnknownComponentType(raw))?;
-        let nested = Self { component, ..*self };
+        let nested = Self {
+            root: RootId::Component(component),
+            ..*self
+        };
         let value = nested.child(Place::Node(root), input)?;
         Ok((component, value))
     }
@@ -198,16 +207,19 @@ impl<'a> ValueRef<'a> {
 
     fn equality(&self) -> Equality {
         match self.place {
-            Place::Node(_) | Place::Stack => self
-                .table
-                .root(self.component)
-                .map_or(Equality::Walk, |root| root.equality),
+            Place::Node(_) | Place::Stack => match self.root {
+                RootId::Component(component) => self
+                    .table
+                    .root(component)
+                    .map_or(Equality::Walk, |root| root.equality),
+                RootId::Predicate(_) | RootId::Named(_) => Equality::Walk,
+            },
             Place::Slot | Place::Nbt => Equality::Walk,
         }
     }
 
     fn same_bytes(&self, other: &Self) -> Option<bool> {
-        if self.component != other.component || self.place != other.place {
+        if self.root != other.root || self.place != other.place {
             return Some(false);
         }
         match self.equality() {
@@ -1269,20 +1281,23 @@ pub(crate) struct Earlier {
 #[derive(Clone, Copy)]
 pub(crate) struct ValueSplit<'t> {
     table: ShapeTable<'t>,
-    component: ComponentType,
+    root: RootId,
 }
 
 impl<'t> ValueSplit<'t> {
-    pub(crate) fn new(table: ShapeTable<'t>, component: ComponentType) -> Self {
-        Self { table, component }
+    pub(crate) fn new(table: ShapeTable<'t>, root: RootId) -> Self {
+        Self { table, root }
     }
 
     fn of(self, component: ComponentType) -> Self {
-        Self { component, ..self }
+        Self {
+            root: RootId::Component(component),
+            ..self
+        }
     }
 
     fn bad(self) -> ShapeError {
-        ShapeError::BadShape(self.component)
+        ShapeError::bad_shape(self.root)
     }
 
     fn shape(self, node: NodeId) -> Result<&'t Shape, ShapeError> {

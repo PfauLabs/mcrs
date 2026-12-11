@@ -35,6 +35,7 @@ use crate::shape::NbtForm;
 use crate::shape::NodeId;
 use crate::shape::Number;
 use crate::shape::Read;
+use crate::shape::RootId;
 use crate::shape::Roots;
 use crate::shape::Shape;
 use crate::shape::Single;
@@ -79,24 +80,34 @@ impl<'a, L: NameLookup> SavedSeed<'a, L> {
         {
             return None;
         }
-        let node = table.component_root(component)?;
+        Self::at_root(table, RootId::Component(component), names, output)
+    }
+
+    #[must_use]
+    pub fn at_root(
+        table: ShapeTable<'a>,
+        root: RootId,
+        names: &'a L,
+        output: &'a mut Vec<u8>,
+    ) -> Option<Self> {
+        let node = table.root_node(root)?;
         let node = match table.node(node)? {
             Shape::SavedNbt(item) => *item,
             _ => node,
         };
-        Some(Self::of_node(table, component, names, node, output))
+        Some(Self::of_node(table, root, names, node, output))
     }
 
     pub(crate) fn of_node(
         table: ShapeTable<'a>,
-        component: ComponentType,
+        root: RootId,
         names: &'a L,
         node: NodeId,
         output: &'a mut Vec<u8>,
     ) -> Self {
         let reader = SavedReader {
             table,
-            component,
+            root,
             names,
             entries: EntryMode::Name,
         };
@@ -146,7 +157,7 @@ enum EntryMode {
 
 struct SavedReader<'t, L> {
     table: ShapeTable<'t>,
-    component: ComponentType,
+    root: RootId,
     names: &'t L,
     entries: EntryMode,
 }
@@ -310,11 +321,14 @@ enum Keyed {
 
 impl<'t, L: NameLookup> SavedReader<'t, L> {
     fn of(self, component: ComponentType) -> Self {
-        Self { component, ..self }
+        Self {
+            root: RootId::Component(component),
+            ..self
+        }
     }
 
     fn bad(self) -> ShapeError {
-        ShapeError::BadShape(self.component)
+        ShapeError::bad_shape(self.root)
     }
 
     fn shape(self, node: NodeId) -> Result<&'t Shape, ShapeError> {
@@ -322,7 +336,7 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
     }
 
     fn splitter(self) -> ValueSplit<'t> {
-        ValueSplit::new(self.table, self.component)
+        ValueSplit::new(self.table, self.root)
     }
 
     fn seed<'o>(self, node: NodeId, out: &'o mut Vec<u8>) -> NodeSeed<'t, 'o, L> {
@@ -407,10 +421,7 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
         self.names
             .id(table, self.location(text)?)
             .map(i32::from)
-            .ok_or(ShapeError::UnknownEntry {
-                component: self.component,
-                table,
-            })
+            .ok_or(ShapeError::unknown_entry(self.root, table))
     }
 
     fn scalar(self, node: NodeId, scalar: Scalar<'_>, out: &mut Vec<u8>) -> Result<(), ShapeError> {
@@ -606,10 +617,7 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
         let id = self
             .names
             .tag_id(table, self.location(tag)?)
-            .ok_or(ShapeError::UnknownTag {
-                component: self.component,
-                table,
-            })?;
+            .ok_or(ShapeError::unknown_tag(self.root, table))?;
         self.var_int(0, out)?;
         self.var_int(i32::from(id), out)
     }
