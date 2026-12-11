@@ -1,4 +1,4 @@
-use crate::component::enums::DyeColor;
+use crate::DyeColor;
 use crate::component::{BannerLayer, BannerPatterns};
 use crate::harness::{Sample, entry};
 use mcrs_minecraft_banner_pattern::BannerPattern;

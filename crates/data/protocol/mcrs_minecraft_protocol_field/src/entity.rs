@@ -7,9 +7,9 @@ use mcrs_minecraft_entity_data_key::registry_keys::{
     CatSoundVariant, CatVariant, ChickenSoundVariant, ChickenVariant, CowSoundVariant, CowVariant,
     FrogVariant, PigSoundVariant, PigVariant, WolfSoundVariant, WolfVariant, ZombieNautilusVariant,
 };
+use mcrs_minecraft_item::DyeColor;
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_item::component::GlobalPos;
-use mcrs_minecraft_item::component::enums::DyeColor;
 use mcrs_minecraft_item_component_key::registry_keys::PaintingVariantValue;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_stack_wire::WireStack;

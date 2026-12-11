@@ -1,5 +1,5 @@
+use crate::DyeColor;
 use crate::Text;
-use crate::component::enums::DyeColor;
 use crate::component::{
     CustomName, ItemModel, ItemName, Lore, NoteBlockSound, SignText, SignTextBack, SignTextFront,
     TooltipStyle,

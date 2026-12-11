@@ -1,5 +1,6 @@
+use crate::DyeColor;
 use crate::component::{
-    AttackAnimation, BaseColor, CatCollar, CreativeSlotLock, CushionColor, Dye, DyeColor, Glider,
+    AttackAnimation, BaseColor, CatCollar, CreativeSlotLock, CushionColor, Dye, Glider,
     IntangibleProjectile, InteractAnimation, SheepColor, ShulkerColor, SwingAnimation,
     TropicalFishBaseColor, TropicalFishPatternColor, Unbreakable, Waxed, WolfCollar,
 };

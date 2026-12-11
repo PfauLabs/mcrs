@@ -2,7 +2,7 @@ use mcrs_minecraft_banner_pattern::BannerPattern;
 use mcrs_minecraft_registries::{Ref, Refs, Resolved, registry_value};
 use serde::{Deserialize, Serialize};
 
-use crate::component::enums::DyeColor;
+use crate::DyeColor;
 use mcrs_minecraft_wire::{Decode, Encode};
 
 #[registry_value]

@@ -1,6 +1,7 @@
 use mcrs_minecraft_codec::{Bounded, is_default};
 use serde::{Deserialize, Serialize};
 
+use crate::DyeColor;
 use crate::component::common::{ordinal_enum, transparent_newtype};
 use crate::component::registry_ref::null_as_default;
 use crate::component::scalar::record_codec;
@@ -66,13 +67,6 @@ ordinal_enum! {
 
 ordinal_enum! {
     HorseVariant { White, Creamy, Chestnut, Brown, Black, Gray, DarkBrown }
-}
-
-ordinal_enum! {
-    DyeColor {
-        White, Orange, Magenta, LightBlue, Yellow, Lime, Pink, Gray,
-        LightGray, Cyan, Purple, Blue, Brown, Green, Red, Black,
-    }
 }
 
 sparse_enum!(RabbitVariant {
@@ -151,7 +145,6 @@ transparent_newtype! {
 
 ordinal_enum_wire!(
     Rarity,
-    DyeColor,
     MapPostProcessing,
     SwingAnimationKind,
     FoxVariant,

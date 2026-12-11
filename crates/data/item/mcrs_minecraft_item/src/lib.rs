@@ -2,6 +2,7 @@ pub mod component;
 mod component_value_seed;
 pub mod definition;
 pub mod dialog;
+mod dye_color;
 #[cfg(any(test, feature = "test-support"))]
 #[doc(hidden)]
 #[expect(
@@ -24,6 +25,7 @@ pub use component::*;
 #[cfg(feature = "bevy")]
 pub use definition::Items;
 pub use definition::{ItemDefinitions, ItemEntry, ItemTableError};
+pub use dye_color::DyeColor;
 pub use inventory::{LAST_HOTBAR_SLOT, slots};
 pub use item_hover_map::ItemHoverMap;
 pub use kind::{ItemComponentValue, ItemDataComponent};

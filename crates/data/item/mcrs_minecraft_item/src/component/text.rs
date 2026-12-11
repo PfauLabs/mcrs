@@ -3,9 +3,9 @@ use mcrs_minecraft_resource::ResourceLocationBuf;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer, Serialize};
 
+use crate::DyeColor;
 use crate::component::book::size_limited;
 use crate::component::common::Lenient;
-use crate::component::enums::DyeColor;
 use mcrs_minecraft_wire::Bounded;
 
 use crate::Text;
