@@ -3435,7 +3435,8 @@ Experiment E45 confirms this rule.
 a Double tag never hold `-0.0`. The writer of the saved form in NBT writes `+0.0` for the value
 `-0.0`, as the bytes `00000000` of a Float tag. A reader of NBT gives `+0.0` for the bytes of
 `-0.0` in a Float tag or a Double tag. This applies to the saved form in NBT and to each network
-NBT. The vanilla client reads a network NBT in the same way.
+NBT. The vanilla client reads a network NBT in the same way. A tag from SNBT also never holds
+`-0.0` (`snbt.md`, SNBT-VAL-004 and SNBT-PRINT-001).
 
 The writer omits a field with a default before it makes the tag. A field with `-0.0` and the
 default `0.0` is not equal to its default (STK-EQ-005). Thus the writer writes that field, with the
