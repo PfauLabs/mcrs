@@ -9,7 +9,6 @@ use mcrs_minecraft_item_stack::UndecodedWireValue;
 use mcrs_minecraft_nbt::NbtBudget;
 
 use crate::WireError;
-use crate::check_saved_form::check_saved_form;
 use crate::entries::Entries;
 use crate::nbt_level::STACK_LEVEL;
 use crate::prefixed_value::prefixed_value;
@@ -22,6 +21,7 @@ use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_shape::is_air;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
+use mcrs_minecraft_item_stack_saved::check_nbt_depth;
 
 pub fn read_wire<L: NameLookup>(
     input: &mut &[u8],
@@ -268,4 +268,8 @@ fn write_prefixed_value<L: NameLookup>(
         tail.rotate_right(size);
     }
     Ok(())
+}
+
+fn check_saved_form(patch: &[PatchEntry]) -> Result<(), WireError> {
+    check_nbt_depth(patch).map_err(|_| WireError::TooDeep)
 }
