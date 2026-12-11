@@ -24,11 +24,10 @@ use mcrs_minecraft_entity::variant::{
 use mcrs_minecraft_environment::WorldClock;
 use mcrs_minecraft_environment::{NetworkTimeline, Timeline};
 use mcrs_minecraft_item::dialog::Dialog;
-use mcrs_minecraft_item::{
-    InstrumentValue, JukeboxSong, PaintingVariantValue, TrimMaterial, TrimPattern,
-};
+use mcrs_minecraft_item::{InstrumentValue, JukeboxSong, PaintingVariantValue};
 use mcrs_minecraft_registries::{Declaration, DeclarationSources, Stage};
 use mcrs_minecraft_sound::BlockSoundSet;
+use mcrs_minecraft_trim::{TrimMaterial, TrimPattern};
 use mcrs_minecraft_variant_file::variant::{
     CatVariantFile, ChickenVariantFile, CowVariantFile, FrogVariantFile, PigVariantFile,
     WolfVariantFile, ZombieNautilusVariantFile,

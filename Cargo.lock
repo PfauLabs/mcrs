@@ -7722,6 +7722,7 @@ dependencies = [
  "mcrs_minecraft_sound",
  "mcrs_minecraft_sound_key",
  "mcrs_minecraft_text",
+ "mcrs_minecraft_trim",
  "mcrs_minecraft_value_provider",
  "mcrs_minecraft_variant_file",
  "mcrs_minecraft_world_preset",
@@ -9878,6 +9879,7 @@ dependencies = [
  "mcrs_minecraft_sound",
  "mcrs_minecraft_sound_key",
  "mcrs_minecraft_text",
+ "mcrs_minecraft_trim",
  "mcrs_minecraft_wire",
  "mcrs_test_alloc",
  "mcrs_voxel",
@@ -10810,8 +10812,11 @@ name = "mcrs_minecraft_trim"
 version = "0.5.8"
 dependencies = [
  "mcrs_minecraft_client_jar",
+ "mcrs_minecraft_item",
+ "mcrs_minecraft_item_component_key",
+ "mcrs_minecraft_registries",
  "mcrs_minecraft_resource",
- "mcrs_minecraft_text",
+ "mcrs_minecraft_wire",
  "serde",
  "serde_json",
 ]
