@@ -1149,31 +1149,32 @@ codec has one arm for each shape kind, and the compiler checks that `match`.
 |---|---|---|---|---|
 | `item_component_key` | 4 | 13 | the 10 of today, `data_component_type_keys`, `data_component_type_flags`, `component_type` | as today |
 | `item_shape` | 4 | 15 | `lib`, `shape`, `shapes` (generated), `shape_table`, `shape_error`, `name_table`, `name_lookup`, `wire_check`, `tape`, `value_ref`, `value_reader`, `wire_writer`, `saved`, `saved_seed`, `holds` | `item_component_key`, `wire`, `nbt`, `nbt_serde`, `snbt`, `serde`, `text`, `resource` |
-| `item_stack` | 4 | 10 | `lib`, `item_stack`, `count`, `patch`, `stack_view`, `stack_error`, `max_stack_size`, `max_damage`, `damage`, `unbreakable` | `item_shape` |
-| `item_stack_saved` | 4 | 6 | `lib`, `saved`, `saved_seed`, `saved_text`, `nbt_depth`, `saved_error` | `item_stack`, `item_shape`, `serde`, `text` |
-| `item_stack_hash` | 4 | 7 | `lib`, `hash_stack`, `node_hash`, `node_serializer`, `array_serializer`, `hash_scratch`, `hash_error` | `item_stack_saved` |
+| `item_stack` | 4 | 15 | `lib`, `item_template`, `patch`, `patch_entry`, `patch_key`, `undecoded_wire_value`, `item_stack`, `prototype`, `prototypes`, `opaque_component`, `saved_error`, `damage`, `max_damage`, `max_stack_size`, `unbreakable` | `item_component_key`, `item_shape`, `resource`, `serde` |
+| `item_stack_saved` | 4 | 8 | `lib`, `saved`, `saved_bytes`, `saved_key`, `tag_number`, `slot_stack`, `nbt_depth`, `nbt_bytes` | `item_stack`, `item_shape`, `nbt`, `nbt_serde` |
+| `item_stack_wire` | 4 | 14 | `lib`, `wire`, `wire_error`, `wire_frame`, `wire_scan`, `wire_stack`, `wire_stack_with_length`, `var_int`, `prefixed_value`, `entries`, `nbt_level`, `check_saved_form`, `hashed_stack`, `hashed_component` | `item_stack_saved`, `item_shape`, `wire` |
+| `item_stack_hash` | 4 | 8 | `lib`, `hash_stack`, `hash_scratch`, `hash_error`, `node_hash`, `node_serializer`, `array_serializer`, `unhashable` | `item_stack_wire`, `item_shape`, `nbt`, `nbt_serde` |
 | `item_equipment` | 4 | 7 | `lib`, `equippable_slot`, `slot_group`, `equippable`, `attribute_modifiers`, `attribute_modifier`, `modifier_display` | `item_shape`, `item_component_key`, `attribute_key`, `resource`, `resource_id`, `serde` |
 | `item_tooltip` | 4 | 15 | the 14 of today and `tooltip_display` | as today |
-| `item_table` | 4 | 8 to 11 | the 8 of today, and `prototype`, `prototypes`, `stack_with_table` of `item_stack` | `item_stack_saved` |
+| `item_table` | 4 | 9 | the 7 of today, and `stack_with_table` and `stack_view` of `item_stack` | `item_stack_saved` |
 | `swing` | 4 | 8 | the 3 of today and 5 views | `item_shape` |
 | `enchantment` | 4 | 5 | the 4 of today and `enchantments` | `item_shape`, a new line of its manifest |
 | `item_component` | | 0 | the crate ends | |
 
-- `item_shape` and `item_stack` are `#![no_std]` with `alloc`. `item_stack` has no `serde`.
+- `item_shape`, `item_stack` and `item_stack_hash` are `#![no_std]` with `alloc`.
+  `item_stack_saved` and `item_stack_wire` use `std`: the NBT reader reads from
+  `std::io::Cursor`, and `Encode` of `wire` writes to `std::io::Write`. `item_stack` has `serde`,
+  because `Damage` and `MaxStackSize` implement `Serialize` for `TypedWrite`.
   `item_shape` has `serde` for `TextTape` and for the saved codecs. `serde` adds no crate to the
   build of `item_shape`, because `resource`, `wire` and `nbt` take it.
 - `shapes.rs` is in `item_shape`, not in the key crate. `item` and `registry_catalog` take the
   key crate for its keys, and they must not get `wire` and `nbt`. Determination 10 of RFD 14 is
   about key files. A shape table is not a key file. The generator writes owner files outside
   key crates today.
-- `item_shape` has 15 entries and `item_stack` has 10 after step 9. Until step 9 the frames stay
+- `item_shape` and `item_stack` have 15 entries after step 9. Until step 9 the frames stay
   in `item_stack`.
-- `wire_stack.rs`, `wire_stack_with_length.rs`, `hashed_stack.rs` and `kind.rs` are the frames
-  and the data types of today, and they stay in `item_stack` until step 9. `WireError` stays
-  there too. Step 8 removes `BuiltinKey`, and only then can the frames leave `item_stack`
-  without a cycle. Step 9 cuts the frames from the value engine. Until then
-  `protocol_serverbound` holds `item_stack`, and its witness (it holds no value engine) is a
-  claim of step 9.
+- Step 9 moves `wire_stack.rs`, `wire_stack_with_length.rs`, `hashed_stack.rs` and `WireError`
+  to `item_stack_wire`. `kind.rs` stays in `item_stack`. `protocol_serverbound` holds
+  `item_stack_wire` and no `item_stack_hash`.
 
 **The counts of `shallow-module`.** The numbers are a design count from the lists of this RFD.
 No lint ran. A crate fails when it shows more than 7 functions, one list is longer than 7, and
@@ -1182,9 +1183,10 @@ it hides no more functions than it shows.
 | Crate | Shown | Hidden | Longest list | Result by design |
 |---|---|---|---|---|
 | `item_shape` | about 14: the lookups of `ShapeTable`, `NameTable::registry`, the wire check, `ValueRef::new` and `view`, the wire read and the wire write, `Saved::new`, `SavedSeed::new`, the 3 trait methods | about 70: the bounds and the skip of each kind, the read and the write of each kind, the walk of the saved form, the depth, the map compare | 4, `NameLookup` | it passes |
-| `item_stack` | about 20 | about 6 | `Patch`, at most 7 | it passes only because no list is longer than 7 |
-| `item_stack_saved` | 2 | about 25 | 1 | it passes |
-| `item_stack_hash` | 3 | about 30 | 1 | it passes |
+| `item_stack` | 16 or fewer | 14 or more | `ItemStack`, 7 | it passes only because no list is longer than 7 |
+| `item_stack_saved` | about 8 | about 16 | short | it passes |
+| `item_stack_wire` | about 10 | about 27 | short | it passes |
+| `item_stack_hash` | 2 | about 110 | 1 | it passes |
 | `item_equipment` | 6 | 0 | 2 | it passes |
 
 The hash of a value is an implementation of `Hash`, and its equality is `ValueView::same`. A function
@@ -1192,31 +1194,40 @@ in a trait implementation is not in the count, and an iterator of the cursor is 
 implementation. The count of a list is the count of one `impl` block. The pull request of each
 crate gives the full count of RFD 29.
 
+The rows of the stack crates are design counts. Only the result is measured, with
+`deslop-please` 0.2.0. With `exact` and `exact_option`, `item_stack` failed, because `ItemStack`
+showed 8 functions. Step 9 makes the equality of two stacks the `PartialEq` of `ItemStack`.
+`ItemStack` then shows 7 functions, and the crate passes. All five crates of step 9 pass.
+
 ### The pair table
 
-The six parts are K (`item_component_key`), S (`item_shape`), T (`item_stack`), V
-(`item_stack_saved`), H (`item_stack_hash`) and E (`item_equipment`). The edges are K below S, S
-below T and E, T below V, V below H. A move into `item_table`, `swing`
-or `enchantment` is a move to the existing owner and needs no test (RFD 14).
+The seven parts are K (`item_component_key`), S (`item_shape`), T (`item_stack`), V
+(`item_stack_saved`), W (`item_stack_wire`), H (`item_stack_hash`) and E (`item_equipment`). The
+edges are K below S, S below T and E, T below V, V below W, W below H. A move into `item_table`,
+`swing` or `enchantment` is a move to the existing owner and needs no test (RFD 14).
 
-| | S | T | V | H | E |
-|---|---|---|---|---|---|
-| K | `item` | `item` | `item` | `item` | `item` |
-| S | | `swing` | `swing` | `swing` | `swing` |
-| T | | | `protocol_game` | `protocol_game` | `inventory_menu` |
-| V | | | | `inventory_file` | `inventory_menu` |
-| H | | | | | `inventory_menu` |
+| | S | T | V | W | H | E |
+|---|---|---|---|---|---|---|
+| K | `registry_catalog` | `registry_catalog` | `registry_catalog` | `registry_catalog` | `registry_catalog` | `registry_catalog` |
+| S | | `swing` | `swing` | `swing` | `swing` | `swing` |
+| T | | | `protocol_clientbound` | `protocol_clientbound` | `protocol_clientbound` | `inventory_menu` |
+| V | | | | `inventory_file` | `inventory_file` | `inventory_menu` |
+| W | | | | | `engine_registries` | `inventory_menu` |
+| H | | | | | | `inventory_menu` |
 
 How to read a witness:
 
-- `item` holds `item_component` today only for the registry keys, and it holds no stack crate.
-  That is measured. After the move it holds K alone.
+- `item` holds `item_component` only for the registry keys. Its manifest also names
+  `item_stack`, and no source file uses it. So `item` holds T, and it is not a witness.
 - `inventory_menu` holds `item_component` today only for `EquippableSlot`, and it holds no
   stack crate. That is measured. After the move it holds E, S and K.
-- `protocol_game` holds `item_stack` and not `item_table` today. That is measured. Its packets
-  name only the wire stack and the hashed stack. After the cut it holds T, S and K.
-- `protocol_serverbound` names only `HashedStack` and `WireStackWithLength` today. After step 9
-  it holds the frame crate and K, and it holds no S.
+- `protocol_serverbound` names only `HashedStack` and `WireStackWithLength`. After step 9 it
+  holds W, and through W it holds V, T, S and K. It holds no H. Frame decoding checks each value
+  with `SHAPES`, so a frame crate without S is not possible.
+- `registry_catalog` holds K and no other part. That is measured after step 9.
+- `protocol_clientbound` holds T and no V, W or H. That is measured after step 9.
+- `engine_registries` reads a wire stack, so it holds W. It holds no H. That is measured after
+  step 9.
 - `swing` holds the views of the swing kernel. After group G1 of decision 9 of section "The
   decisions of step 7" it holds S and K, and it holds no T, V, H or E. The witness `swing` in the
   column T and the row S is true from G1.
@@ -1486,7 +1497,9 @@ holds it as bytes, as it holds 78 types today.
    `StackCommandsExt` sets, unsets and resets a value by its type id. In `item_table`, the
    test over `for_each_builtin!`, `BakedItems.skipped` and `SkippedType` end. `Kind`,
    `Count`, the patch and the template move to `item_stack`. `item_component` ends.
-9. Cut `item_stack` into `item_stack`, `item_stack_saved` and `item_stack_hash`.
+9. Cut `item_stack` into `item_stack` (15 entries), `item_stack_saved` (8), `item_stack_wire`
+   (14) and `item_stack_hash` (8). `stack_with_table` and `stack_view` move to `item_table`.
+   `ItemStack` compares with `==`; `exact` and `exact_option` end.
 10. `predicate` and `model` read and compare by type id.
 11. `predicate`, `loot_condition` and `loot_table` read an item predicate as a value, through
     the saved read and the cursor. The serde decoder of the 15 predicate types in `item` ends.
@@ -1855,7 +1868,7 @@ entries of today and the step that removes each line.
 | Directory | Entries | The step that removes the line |
 |---|---|---|
 | `item_component/src/` | 74 | Step 8 of this RFD (S8): the crate ends |
-| `item_stack/src/` | 49 | Step 9 of this RFD: the cut into three crates of 14, 6 and 7 entries. It has 53 entries after G3 and more after S8 |
+| `item_stack/src/` | 49 | Done. Step 9 of this RFD removed the line: the cut into four crates of 15, 8, 14 and 8 entries, and two files to `item_table`. It has 53 entries after G3 and more after S8 |
 | `item/src/component/` | 27 | Step 11 of this RFD ends the decoder of the predicate types. No section gives the count after it |
 | `item/src/` | 17 | No step of this RFD states a count. RFD 46: step 5 of #1114 removes it, after step 11 of this RFD |
 | `predicate/src/` | 35 | Step 6 of RFD 44, after its steps 2, 3 and 5. Its step 5 waits for step 11 of this RFD |

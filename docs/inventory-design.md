@@ -349,7 +349,7 @@ The edge owns `MenuSync` and the sent selected slot. No gameplay crate reads the
 
 Each sketch names the crates and the names that the use case needs.
 
-**Proxy.** Crates: `item_stack`, the protocol crates. It depends on no inventory crate.
+**Proxy.** Crates: `item_stack`, `item_stack_wire`, the protocol crates. It depends on no inventory crate.
 
 **Minigame: kit.** Crates: `engine_item`, `vanilla_inventory`. `give` adds one stack.
 `restore_items(kit.clone())` replaces all stacks by a `PlayerItems` value.

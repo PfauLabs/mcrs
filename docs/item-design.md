@@ -41,8 +41,11 @@ The layer numbers are those of `AGENTS.md`.
 
 | Crate | Layer | Bevy | Owns | Depends on |
 |-|-|-|-|-|
-| `mcrs_minecraft_item_stack` | 3, data | feature `bevy`: derives only | `ItemStack`, `PatchEntry`, `Kind`, `Count`, one type for each component type, the component type enum `DataComponentType`, the wire frames (section 8.1), the codecs of the spec section 6 | wire, NBT, SNBT, text, profile, entity attribute, resource, voxel, banner pattern, sound, trim, all without their `registry` feature; static registry without `std` |
-| `mcrs_minecraft_item_table` | 3, data | feature `bevy`: one resource derive | `ItemTable`, `Prototype`; the bake from the data pack | `mcrs_minecraft_item_stack`, registries |
+| `mcrs_minecraft_item_stack` | 3, data | feature `bevy`: derives only | `ItemStack`, `ItemTemplate`, `Patch`, `PatchEntry`, `Kind`, `Count`, `Prototype`, `Prototypes`, `SavedError`, the typed views `Damage`, `MaxDamage`, `MaxStackSize` and `Unbreakable` | item component key, item shape, resource |
+| `mcrs_minecraft_item_stack_saved` | 3, data | none | the saved codec of a stack and of a component value, `SlotStack`, the NBT depth check | `mcrs_minecraft_item_stack`, item shape, NBT |
+| `mcrs_minecraft_item_stack_wire` | 3, data | none | the wire frames (section 8.1) and their codecs, `WireError` | `mcrs_minecraft_item_stack`, `mcrs_minecraft_item_stack_saved`, item shape, wire |
+| `mcrs_minecraft_item_stack_hash` | 3, data | none | `hash_stack`, `matches_hashed`, `HashScratch`, `HashError` | `mcrs_minecraft_item_stack`, `mcrs_minecraft_item_stack_wire`, item shape, NBT |
+| `mcrs_minecraft_item_table` | 3, data | feature `bevy`: one resource derive | `ItemTable`, `StackWithTable`, `StackView`; the bake from the data pack | `mcrs_minecraft_item_stack`, `mcrs_minecraft_item_stack_saved`, registries |
 | `mcrs_minecraft_inventory_transaction` | 3, rules | none | the planner of an atomic request | nothing (`core` and `alloc`) |
 | `mcrs_minecraft_engine_item` | 4, engine | required | the entity form, hooks, commands, read tools, `Equipped` | the three crates above, `bevy_ecs`, `bevy_app`, `bevy_math` |
 | `mcrs_minecraft_engine_slot_gate` | 4, engine | required | `SlotPolicy`, `SlotAccess`, the slot gates and `SlotGateAppExt` | `mcrs_minecraft_engine_item`, `mcrs_minecraft_inventory_transaction`, `bevy_ecs`, `bevy_app` |
@@ -159,21 +162,12 @@ fn on_result(result: On<RequestResult>) {          // app.add_observer(on_result
 }
 ```
 
-Custom component, and the value form without Bevy:
+The value form without Bevy:
 
 ```rust
-#[derive(Clone, PartialEq, Hash)]
-struct Soulbound(u64);
-
-impl CustomComponent for Soulbound {
-    const KEY: &'static str = "example:soulbound";
-    fn encode(&self, bytes: &mut Vec<u8>) { bytes.extend(self.0.to_le_bytes()); }
-    fn decode(bytes: &[u8]) -> Option<Self> { Some(Self(u64::from_le_bytes(bytes.try_into().ok()?))) }
-}
-
 app.insert_resource(table).add_plugins(ItemPlugin::default());
 
-let stack = ItemStack::new(kind, count).set(CustomName("Sting".into())).unset::<Lore>();
+let stack = ItemStack::new(kind, count).set_typed(Damage(1), &names, &table)?;
 let frame = WireStack::write(Some(&stack), &names)?;  // section 8.1
 ```
 
@@ -260,7 +254,7 @@ A holder gets new slots through an insert of `Slots`, never through an assignmen
 | a count of zero | `Count::new` gives `None` |
 | a request with too many operations | `Reason::TooManyOps`; nothing applies |
 | a command on a despawned entity | the command does nothing |
-| bytes that do not decode | the codec gives `Err`; `CustomComponent::decode` gives `None` |
+| bytes that do not decode | the codec gives `Err` |
 | a registration that cannot work | `RegisterError` |
 
 An error is data. The edge renders it to text.
@@ -302,7 +296,7 @@ in these steps. Each step is one pull request and ends with the old path deleted
 ## 8.1 How a packet carries a stack
 
 A packet carries a wire frame, not a second typed model of a stack. `ItemStack` stays the one
-model, and the frame is its stage on the Java wire. `mcrs_minecraft_item_stack` has these frames:
+model, and the frame is its stage on the Java wire. `mcrs_minecraft_item_stack_wire` has these frames:
 
 - `WireStack`: the bytes of one wire stack (STK-NET-001), with checked bounds. Its `Encode` and
   `Decode` need no context. It holds no component values.
