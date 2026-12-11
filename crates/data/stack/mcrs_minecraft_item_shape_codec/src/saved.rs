@@ -33,12 +33,9 @@ use mcrs_minecraft_item_shape::ShapeError;
 use mcrs_minecraft_item_shape::ShapeTable;
 use mcrs_minecraft_item_shape::Single;
 use mcrs_minecraft_item_shape::Tag;
+use mcrs_minecraft_item_shape::TextTape;
 use mcrs_minecraft_item_shape::ValueSplit;
 use mcrs_minecraft_item_shape::Write;
-use mcrs_minecraft_item_shape::read_var_int;
-use mcrs_minecraft_item_shape::split_nbt;
-use mcrs_minecraft_item_shape::tape::TapeForm;
-use mcrs_minecraft_item_shape::tape::TextTape;
 
 const ID: &str = "id";
 const COUNT: &str = "count";
@@ -142,7 +139,7 @@ impl<'a, L: NameLookup> Walk<'a, L> {
     }
 
     fn var_int(self, input: &mut &[u8]) -> Result<i32, ShapeError> {
-        read_var_int(input, self.bad())
+        self.splitter().var_int(input)
     }
 
     fn int_in(self, min: i32, max: i32, input: &mut &[u8]) -> Result<i32, ShapeError> {
@@ -460,11 +457,11 @@ impl<'a, L: NameLookup> Value<'a, L> {
                 serializer.serialize_str(word.name)
             }
             Shape::Text if serializer.is_human_readable() => {
-                let text = <Text>::deserialize(TextTape(bytes, TapeForm::Binary))
+                let text = <Text>::deserialize(TextTape::binary(bytes))
                     .map_err(|_| S::Error::custom(walk.bad()))?;
                 text.serialize(serializer)
             }
-            Shape::Text => TextTape(bytes, TapeForm::Binary).serialize(serializer),
+            Shape::Text => TextTape::binary(bytes).serialize(serializer),
             Shape::Nbt(NbtForm::Network | NbtForm::Compound) => {
                 NetworkNbt(bytes).serialize(serializer)
             }
@@ -687,7 +684,7 @@ impl<'a, L: NameLookup> Value<'a, L> {
                         let value = self.next(root.map_err(S::Error::custom)?, input);
                         map.serialize_entry(key, &value.map_err(S::Error::custom)?)?;
                     } else {
-                        let value = split_nbt(input, walk.bad()).map_err(S::Error::custom)?;
+                        let value = walk.splitter().split_nbt(input).map_err(S::Error::custom)?;
                         map.serialize_entry(key, &NetworkNbt(value))?;
                     }
                 }

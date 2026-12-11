@@ -24,7 +24,6 @@ use serde::de::SeqAccess;
 use serde::de::Visitor;
 
 use mcrs_minecraft_item_shape::CharRange;
-use mcrs_minecraft_item_shape::Earlier;
 use mcrs_minecraft_item_shape::Field;
 use mcrs_minecraft_item_shape::FieldDefault;
 use mcrs_minecraft_item_shape::Held;
@@ -43,13 +42,8 @@ use mcrs_minecraft_item_shape::ShapeError;
 use mcrs_minecraft_item_shape::ShapeTable;
 use mcrs_minecraft_item_shape::Single;
 use mcrs_minecraft_item_shape::Tag;
+use mcrs_minecraft_item_shape::TextTape;
 use mcrs_minecraft_item_shape::ValueSplit;
-use mcrs_minecraft_item_shape::read_var_int;
-use mcrs_minecraft_item_shape::tape;
-use mcrs_minecraft_item_shape::tape::Capture;
-use mcrs_minecraft_item_shape::tape::Replay;
-use mcrs_minecraft_item_shape::tape::TapeForm;
-use mcrs_minecraft_item_shape::tape::TextTape;
 
 use crate::lenient_value::LenientValue;
 use crate::number_seed::NumberSeed;
@@ -58,6 +52,8 @@ use crate::stack_key::BoundKey;
 use crate::stack_key::ID;
 use crate::stack_key::SlotKey;
 use crate::stack_key::StackKey;
+use crate::written::Earlier;
+use crate::written::Written;
 
 const TAG_MARKER: char = '#';
 const REMOVAL_MARKER: char = '!';
@@ -129,8 +125,8 @@ impl<L: NameLookup> SavedSeed<'_, L> {
     pub fn write<T: Serialize + ?Sized>(mut self, value: &T) -> Result<(), ShapeError> {
         self.seed.reader.entries = EntryMode::Id;
         let mut recorded = Vec::new();
-        tape::record(value, &mut recorded)?;
-        self.deserialize(TextTape(&recorded, TapeForm::Binary))
+        TextTape::record(value, &mut recorded)?;
+        self.deserialize(TextTape::binary(&recorded))
             .map_err(|_| ShapeError::Malformed)
     }
 }
@@ -143,18 +139,7 @@ impl<'de, L: NameLookup> DeserializeSeed<'de> for SavedSeed<'_, L> {
             return self.read(deserializer);
         }
         let mut recorded = Vec::new();
-        Capture {
-            output: &mut recorded,
-            then: self,
-        }
-        .deserialize(deserializer)
-    }
-}
-
-impl<L: NameLookup> Replay for SavedSeed<'_, L> {
-    fn replay<E: de::Error>(self, recorded: &[u8]) -> Result<(), E> {
-        self.read(TextTape(recorded, TapeForm::Json))
-            .map_err(E::custom)
+        TextTape::capture(deserializer, &mut recorded, |tape| self.read(tape))
     }
 }
 
@@ -300,6 +285,10 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
 
     fn splitter(self) -> ValueSplit<'t> {
         ValueSplit::new(self.table, self.root)
+    }
+
+    fn written(self) -> Written<'t> {
+        Written::new(self.table, self.root)
     }
 
     fn seed<'o>(self, node: NodeId, out: &'o mut Vec<u8>) -> NodeSeed<'t, 'o, L> {
@@ -701,7 +690,7 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
                 let start = out.len();
                 let count = self.items(*item, &mut seq, out)?;
                 self.check_count(count, 0, *max).map_err(fail)?;
-                self.splitter()
+                self.written()
                     .group_all(*item, *key, start, out)
                     .and_then(|()| self.prefix(start, count, out))
                     .map_err(fail)
@@ -852,7 +841,7 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
                 end: element,
                 count: kept,
             };
-            if self.splitter().contains(item, earlier, out).map_err(fail)? {
+            if self.written().contains(item, earlier, out).map_err(fail)? {
                 out.truncate(element);
             } else {
                 kept = kept.saturating_add(1);
@@ -984,7 +973,7 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
         }
         self.check_count(keys, 0, max)
             .and_then(|()| self.check_count(count, 0, max))
-            .and_then(|()| self.splitter().group_all(item, key, start, out))
+            .and_then(|()| self.written().group_all(item, key, start, out))
             .and_then(|()| self.prefix(start, count, out))
             .map_err(fail)
     }
@@ -1297,7 +1286,7 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
                 (FieldDefault::Absent, Shape::Optional(_)) => out.push(0),
                 (FieldDefault::Absent, _) => return Err(self.bad()),
                 (FieldDefault::Constant(_) | FieldDefault::Field(_), _) => {
-                    self.splitter().default(case.fields, index, record, out)?;
+                    self.written().default(case.fields, index, record, out)?;
                 }
             }
         }
@@ -1541,7 +1530,7 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
         let marker = *out.get(at).ok_or_else(|| self.bad())?;
         let start = at.saturating_add(1);
         let mut rest = out.get(start..).ok_or_else(|| self.bad())?;
-        let raw = read_var_int(&mut rest, self.bad())?;
+        let raw = self.splitter().var_int(&mut rest)?;
         let component = u16::try_from(raw)
             .map(ComponentType)
             .map_err(|_| self.bad())?;
@@ -1775,7 +1764,7 @@ impl<'de, L: NameLookup> DeserializeSeed<'de> for NodeSeed<'_, '_, L> {
         match shape {
             Shape::Text => {
                 let text = <Text>::deserialize(deserializer)?;
-                tape::record(&text, out).map_err(|_| fail(reader.bad()))
+                TextTape::record(&text, out).map_err(|_| fail(reader.bad()))
             }
             Shape::Nbt(form) => {
                 let tag = <NbtTag as Deserialize>::deserialize(deserializer)?;

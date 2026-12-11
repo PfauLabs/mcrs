@@ -10,6 +10,7 @@ mod scalar;
 mod stack_key;
 mod value_reader;
 mod wire_writer;
+mod written;
 
 pub use saved::Saved;
 pub use saved_seed::SavedSeed;

@@ -9,7 +9,8 @@ use mcrs_minecraft_wire::VarInt;
 use serde::de::DeserializeSeed;
 
 use crate::saved_seed::SavedSeed;
-use mcrs_minecraft_item_shape::Earlier;
+use crate::written::Earlier;
+use crate::written::Written;
 use mcrs_minecraft_item_shape::Field;
 use mcrs_minecraft_item_shape::FieldDefault;
 use mcrs_minecraft_item_shape::Held;
@@ -24,13 +25,10 @@ use mcrs_minecraft_item_shape::Shape;
 use mcrs_minecraft_item_shape::ShapeError;
 use mcrs_minecraft_item_shape::ShapeTable;
 use mcrs_minecraft_item_shape::Tag;
+use mcrs_minecraft_item_shape::TextTape;
 use mcrs_minecraft_item_shape::ValueSplit;
 use mcrs_minecraft_item_shape::Wire;
 use mcrs_minecraft_item_shape::is_air;
-use mcrs_minecraft_item_shape::read_var_int;
-use mcrs_minecraft_item_shape::split_compound;
-use mcrs_minecraft_item_shape::split_nbt;
-use mcrs_minecraft_item_shape::tape;
 
 const BYTE_MAX: i32 = 255;
 
@@ -102,6 +100,10 @@ impl<'t, L: NameLookup> ValueReader<'t, L> {
 
     fn splitter(self) -> ValueSplit<'t> {
         ValueSplit::new(self.table, self.root)
+    }
+
+    fn written(self) -> Written<'t> {
+        Written::new(self.table, self.root)
     }
 
     fn value(
@@ -208,7 +210,7 @@ impl<'t, L: NameLookup> ValueReader<'t, L> {
         input: &mut &[u8],
         output: &mut Vec<u8>,
     ) -> Result<(), ShapeError> {
-        let byte = read_var_int(input, self.bad())?;
+        let byte = self.splitter().var_int(input)?;
         let byte = match form {
             OutOfRange::Error if !(0..=BYTE_MAX).contains(&byte) => return Err(self.bad()),
             OutOfRange::Error => byte,
@@ -332,7 +334,7 @@ impl<'t, L: NameLookup> ValueReader<'t, L> {
                 if self.present(input)? {
                     self.value(item, input, output)?;
                 } else {
-                    self.splitter().default(fields, index, record, output)?;
+                    self.written().default(fields, index, record, output)?;
                 }
             }
             None => self.value(field.shape, input, output)?,
@@ -388,7 +390,7 @@ impl<'t, L: NameLookup> ValueReader<'t, L> {
                 Ok(())
             }
             (FieldDefault::Absent, _) => Err(self.bad()),
-            _ => self.splitter().default(fields, index, record, output),
+            _ => self.written().default(fields, index, record, output),
         }
     }
 
@@ -405,7 +407,7 @@ impl<'t, L: NameLookup> ValueReader<'t, L> {
                 end: element,
                 count: kept,
             };
-            if self.splitter().contains(item, earlier, output)? {
+            if self.written().contains(item, earlier, output)? {
                 output.truncate(element);
             } else {
                 kept = kept.saturating_add(1);
@@ -424,7 +426,7 @@ impl<'t, L: NameLookup> ValueReader<'t, L> {
         let count = self.var_int(input, output)?;
         let items = output.len();
         self.repeat(item, count, input, output)?;
-        self.splitter().group_all(item, key, items, output)
+        self.written().group_all(item, key, items, output)
     }
 
     fn map(
@@ -568,7 +570,7 @@ impl<'t, L: NameLookup> ValueReader<'t, L> {
         input: &mut &[u8],
         output: &mut Vec<u8>,
     ) -> Result<(), ShapeError> {
-        let length = usize::try_from(read_var_int(input, self.bad())?).map_err(|_| self.bad())?;
+        let length = usize::try_from(self.splitter().var_int(input)?).map_err(|_| self.bad())?;
         let (text, rest) = input
             .split_at_checked(length)
             .ok_or(ShapeError::UnexpectedEnd)?;
@@ -583,7 +585,7 @@ impl<'t, L: NameLookup> ValueReader<'t, L> {
     }
 
     fn var_int(self, input: &mut &[u8], output: &mut Vec<u8>) -> Result<i32, ShapeError> {
-        let value = read_var_int(input, self.bad())?;
+        let value = self.splitter().var_int(input)?;
         self.put_var_int(value, output)?;
         Ok(value)
     }
@@ -645,10 +647,10 @@ impl<'t, L: NameLookup> ValueReader<'t, L> {
     }
 
     fn text(self, input: &mut &[u8], output: &mut Vec<u8>) -> Result<(), ShapeError> {
-        let mut tag = split_nbt(input, self.bad())?;
+        let mut tag = self.splitter().split_nbt(input)?;
         let text: Text = mcrs_minecraft_nbt::without_nbt_budget(|| Text::decode(&mut tag))
             .map_err(|_| self.bad())?;
-        tape::record(&text, output).map_err(|_| self.bad())
+        TextTape::record(&text, output).map_err(|_| self.bad())
     }
 
     fn saved_nbt(
@@ -657,7 +659,7 @@ impl<'t, L: NameLookup> ValueReader<'t, L> {
         input: &mut &[u8],
         output: &mut Vec<u8>,
     ) -> Result<(), ShapeError> {
-        let mut tag = split_nbt(input, self.bad())?;
+        let mut tag = self.splitter().split_nbt(input)?;
         let seed = SavedSeed::of_node(self.table, self.root, self.names, item, output);
         let read = mcrs_minecraft_nbt::without_nbt_budget(|| {
             mcrs_minecraft_nbt_serde::read_wire(&mut tag, |deserializer| {
@@ -671,12 +673,12 @@ impl<'t, L: NameLookup> ValueReader<'t, L> {
     }
 
     fn compound(self, input: &mut &[u8], output: &mut Vec<u8>) -> Result<(), ShapeError> {
-        let tag = split_compound(input, self.bad())?;
+        let tag = self.splitter().split_compound(input)?;
         self.positive_zero_copy(tag, output)
     }
 
     fn nbt(self, input: &mut &[u8], output: &mut Vec<u8>) -> Result<(), ShapeError> {
-        let tag = split_nbt(input, self.bad())?;
+        let tag = self.splitter().split_nbt(input)?;
         self.positive_zero_copy(tag, output)
     }
 

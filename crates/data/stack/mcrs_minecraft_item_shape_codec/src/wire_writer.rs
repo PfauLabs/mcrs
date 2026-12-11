@@ -18,14 +18,9 @@ use mcrs_minecraft_item_shape::Shape;
 use mcrs_minecraft_item_shape::ShapeError;
 use mcrs_minecraft_item_shape::ShapeTable;
 use mcrs_minecraft_item_shape::Tag;
+use mcrs_minecraft_item_shape::TextTape;
 use mcrs_minecraft_item_shape::ValueSplit;
 use mcrs_minecraft_item_shape::WireRead;
-use mcrs_minecraft_item_shape::read_var_int;
-use mcrs_minecraft_item_shape::split_compound;
-use mcrs_minecraft_item_shape::split_nbt;
-use mcrs_minecraft_item_shape::tape;
-use mcrs_minecraft_item_shape::tape::TapeForm;
-use mcrs_minecraft_item_shape::tape::TextTape;
 
 pub fn write_wire<L: NameLookup>(
     table: &ShapeTable<'_>,
@@ -380,7 +375,7 @@ impl<'t, L: NameLookup> WireWriter<'t, L> {
         input: &mut &[u8],
         output: &mut Vec<u8>,
     ) -> Result<(), ShapeError> {
-        let id = read_var_int(input, self.bad())?;
+        let id = self.splitter().var_int(input)?;
         let unknown = ShapeError::unknown_tag(self.root, table);
         let name = u16::try_from(id)
             .ok()
@@ -402,7 +397,7 @@ impl<'t, L: NameLookup> WireWriter<'t, L> {
     }
 
     fn var_int(self, input: &mut &[u8], output: &mut Vec<u8>) -> Result<i32, ShapeError> {
-        let value = read_var_int(input, self.bad())?;
+        let value = self.splitter().var_int(input)?;
         VarInt(value)
             .encode(&mut *output)
             .map_err(|_| ShapeError::Malformed)?;
@@ -436,9 +431,9 @@ impl<'t, L: NameLookup> WireWriter<'t, L> {
     }
 
     fn position(self, input: &mut &[u8], output: &mut Vec<u8>) -> Result<(), ShapeError> {
-        let x = read_var_int(input, self.bad())?;
-        let y = read_var_int(input, self.bad())?;
-        let z = read_var_int(input, self.bad())?;
+        let x = self.splitter().var_int(input)?;
+        let y = self.splitter().var_int(input)?;
+        let z = self.splitter().var_int(input)?;
         let packed = ((i64::from(x) & 0x03ff_ffff) << 38)
             | ((i64::from(z) & 0x03ff_ffff) << 12)
             | (i64::from(y) & 0x0fff);
@@ -467,9 +462,8 @@ impl<'t, L: NameLookup> WireWriter<'t, L> {
     }
 
     fn text(self, input: &mut &[u8], output: &mut Vec<u8>) -> Result<(), ShapeError> {
-        let value = tape::split(input).ok_or(self.bad())?;
-        mcrs_minecraft_nbt_serde::encode_wire_bytes(&TextTape(value, TapeForm::Binary), output)
-            .map_err(|_| self.bad())
+        let value = TextTape::split(input).ok_or(self.bad())?;
+        mcrs_minecraft_nbt_serde::encode_wire_bytes(&value, output).map_err(|_| self.bad())
     }
 
     fn saved_nbt(
@@ -484,12 +478,12 @@ impl<'t, L: NameLookup> WireWriter<'t, L> {
     }
 
     fn compound(self, input: &mut &[u8], output: &mut Vec<u8>) -> Result<(), ShapeError> {
-        output.extend_from_slice(split_compound(input, self.bad())?);
+        output.extend_from_slice(self.splitter().split_compound(input)?);
         Ok(())
     }
 
     fn nbt(self, input: &mut &[u8], output: &mut Vec<u8>) -> Result<(), ShapeError> {
-        output.extend_from_slice(split_nbt(input, self.bad())?);
+        output.extend_from_slice(self.splitter().split_nbt(input)?);
         Ok(())
     }
 }

@@ -1,4 +1,3 @@
-use alloc::vec::Vec;
 use core::ops::Range;
 
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
@@ -20,8 +19,6 @@ use crate::shape::Tag;
 use crate::shape::Word;
 use crate::shape_error::ShapeError;
 use crate::shape_table::ShapeTable;
-use crate::tape;
-use crate::tape::TapeForm;
 use crate::tape::TextTape;
 
 static STACK: Shape = Shape::Stack;
@@ -172,7 +169,7 @@ impl<'a> ValueRef<'a> {
     }
 
     fn var_int(&self, input: &mut &[u8]) -> Result<i32, ShapeError> {
-        read_var_int(input, self.bad())
+        self.splitter().var_int(input)
     }
 
     fn boolean(&self, input: &mut &[u8]) -> Result<bool, ShapeError> {
@@ -460,10 +457,7 @@ impl<'a> ValueView<'a> {
                 let id = value.var_int(input)?;
                 Leaf::Word(*words.iter().find(|word| word.id == id).ok_or(value.bad())?)
             }
-            Shape::Text => Leaf::Text(TextTape(
-                tape::split(input).ok_or(value.bad())?,
-                TapeForm::Binary,
-            )),
+            Shape::Text => Leaf::Text(TextTape::split(input).ok_or(value.bad())?),
             Shape::Position => Leaf::Position {
                 x: value.var_int(input)?,
                 y: value.var_int(input)?,
@@ -1290,13 +1284,6 @@ fn compound_has(mut entries: &[u8], kind: u8, key: &[u8], value: &[u8]) -> Optio
 }
 
 #[derive(Clone, Copy)]
-pub struct Earlier {
-    pub start: usize,
-    pub end: usize,
-    pub count: i32,
-}
-
-#[derive(Clone, Copy)]
 pub struct ValueSplit<'t> {
     table: ShapeTable<'t>,
     root: RootId,
@@ -1382,115 +1369,6 @@ impl<'t> ValueSplit<'t> {
         Ok(start..start.saturating_add(value.len()))
     }
 
-    pub fn default(
-        self,
-        fields: &[Field],
-        index: usize,
-        record: usize,
-        output: &mut Vec<u8>,
-    ) -> Result<(), ShapeError> {
-        match fields.get(index).map(|field| field.default) {
-            Some(FieldDefault::Constant(bytes)) => {
-                output.extend_from_slice(bytes);
-                Ok(())
-            }
-            Some(FieldDefault::Field(other)) if usize::from(other) < index => {
-                let bytes = output.get(record..).ok_or(self.bad())?;
-                let range = self.field_range(fields, usize::from(other), bytes)?;
-                let range = record.saturating_add(range.start)..record.saturating_add(range.end);
-                if output.get(range.clone()).is_none() {
-                    return Err(self.bad());
-                }
-                output.extend_from_within(range);
-                Ok(())
-            }
-            _ => Err(self.bad()),
-        }
-    }
-
-    pub fn contains(
-        self,
-        item: NodeId,
-        earlier: Earlier,
-        output: &[u8],
-    ) -> Result<bool, ShapeError> {
-        let mut rest = output.get(earlier.start..earlier.end).ok_or(self.bad())?;
-        let new = output.get(earlier.end..).ok_or(self.bad())?;
-        for _ in 0..earlier.count {
-            if self.split(item, &mut rest)? == new {
-                return Ok(true);
-            }
-        }
-        Ok(false)
-    }
-
-    pub fn group_all(
-        self,
-        item: NodeId,
-        key: u8,
-        items: usize,
-        output: &mut [u8],
-    ) -> Result<(), ShapeError> {
-        let Shape::Record { fields, .. } = self.shape(item)? else {
-            return Err(self.bad());
-        };
-        let mut grouped = items;
-        while grouped < output.len() {
-            let end = self.group(item, fields, usize::from(key), grouped, output)?;
-            if end <= grouped {
-                return Err(self.bad());
-            }
-            grouped = end;
-        }
-        Ok(())
-    }
-
-    fn group(
-        self,
-        item: NodeId,
-        fields: &[Field],
-        key: usize,
-        first: usize,
-        output: &mut [u8],
-    ) -> Result<usize, ShapeError> {
-        let mut end = self.record_end(item, first, output)?;
-        let mut cursor = end;
-        while cursor < output.len() {
-            let next = self.record_end(item, cursor, output)?;
-            if next <= cursor {
-                return Err(self.bad());
-            }
-            let first_key = self.key_at(fields, key, first, output)?;
-            if first_key == self.key_at(fields, key, cursor, output)? {
-                output
-                    .get_mut(end..next)
-                    .ok_or(self.bad())?
-                    .rotate_right(next.saturating_sub(cursor));
-                end = end.saturating_add(next.saturating_sub(cursor));
-            }
-            cursor = next;
-        }
-        Ok(end)
-    }
-
-    fn record_end(self, item: NodeId, start: usize, output: &[u8]) -> Result<usize, ShapeError> {
-        let mut rest = output.get(start..).ok_or(self.bad())?;
-        let record = self.split(item, &mut rest)?;
-        Ok(start.saturating_add(record.len()))
-    }
-
-    fn key_at<'o>(
-        self,
-        fields: &[Field],
-        key: usize,
-        start: usize,
-        output: &'o [u8],
-    ) -> Result<&'o [u8], ShapeError> {
-        let record = output.get(start..).ok_or(self.bad())?;
-        let range = self.field_range(fields, key, record)?;
-        record.get(range).ok_or(self.bad())
-    }
-
     fn value(self, node: NodeId, input: &mut &[u8]) -> Result<(), ShapeError> {
         match self.shape(node)? {
             Shape::Unit => Ok(()),
@@ -1504,7 +1382,7 @@ impl<'t> ValueSplit<'t> {
                 let length = usize::try_from(self.var_int(input)?).map_err(|_| self.bad())?;
                 self.bytes(input, length)
             }
-            Shape::Text => tape::split(input).map(drop).ok_or(self.bad()),
+            Shape::Text => TextTape::split(input).map(drop).ok_or(self.bad()),
             Shape::Nbt(_) => self.nbt(input),
             Shape::TypedNbt(_) => {
                 self.var_int(input)?;
@@ -1641,8 +1519,13 @@ impl<'t> ValueSplit<'t> {
         }
     }
 
-    fn var_int(self, input: &mut &[u8]) -> Result<i32, ShapeError> {
-        read_var_int(input, self.bad())
+    pub fn var_int(self, input: &mut &[u8]) -> Result<i32, ShapeError> {
+        VarInt::decode(input)
+            .map(|VarInt(value)| value)
+            .map_err(|error| match error.kind() {
+                ErrorKind::UnexpectedEnd => ShapeError::UnexpectedEnd,
+                _ => self.bad(),
+            })
     }
 
     fn boolean(self, input: &mut &[u8]) -> Result<bool, ShapeError> {
@@ -1664,32 +1547,23 @@ impl<'t> ValueSplit<'t> {
     }
 
     fn nbt(self, input: &mut &[u8]) -> Result<(), ShapeError> {
-        split_nbt(input, self.bad()).map(drop)
+        self.split_nbt(input).map(drop)
     }
-}
 
-pub fn split_compound<'a>(input: &mut &'a [u8], bad: ShapeError) -> Result<&'a [u8], ShapeError> {
-    match input.first() {
-        Some(&COMPOUND_TAG) => split_nbt(input, bad),
-        Some(_) => Err(bad),
-        None => Err(ShapeError::UnexpectedEnd),
+    pub fn split_compound<'a>(self, input: &mut &'a [u8]) -> Result<&'a [u8], ShapeError> {
+        match input.first() {
+            Some(&COMPOUND_TAG) => self.split_nbt(input),
+            Some(_) => Err(self.bad()),
+            None => Err(ShapeError::UnexpectedEnd),
+        }
+    }
+
+    pub fn split_nbt<'a>(self, input: &mut &'a [u8]) -> Result<&'a [u8], ShapeError> {
+        mcrs_minecraft_nbt::split_wire(input).map_err(|error| match error.kind() {
+            ErrorKind::UnexpectedEnd => ShapeError::UnexpectedEnd,
+            _ => self.bad(),
+        })
     }
 }
 
 const COMPOUND_TAG: u8 = 10;
-
-pub fn split_nbt<'a>(input: &mut &'a [u8], bad: ShapeError) -> Result<&'a [u8], ShapeError> {
-    mcrs_minecraft_nbt::split_wire(input).map_err(|error| match error.kind() {
-        ErrorKind::UnexpectedEnd => ShapeError::UnexpectedEnd,
-        _ => bad,
-    })
-}
-
-pub fn read_var_int(input: &mut &[u8], bad: ShapeError) -> Result<i32, ShapeError> {
-    VarInt::decode(input)
-        .map(|VarInt(value)| value)
-        .map_err(|error| match error.kind() {
-            ErrorKind::UnexpectedEnd => ShapeError::UnexpectedEnd,
-            _ => bad,
-        })
-}

@@ -52,10 +52,6 @@ fn malformed() -> de::value::Error {
     de::Error::custom(ShapeError::Malformed)
 }
 
-pub fn record<T: Serialize + ?Sized>(value: &T, output: &mut Vec<u8>) -> Result<(), ShapeError> {
-    value.serialize(Recorder { output })
-}
-
 struct Recorder<'o> {
     output: &'o mut Vec<u8>,
 }
@@ -95,8 +91,8 @@ struct Open<'o> {
 
 fn entry(output: &[u8], at: usize) -> Option<(usize, usize)> {
     let mut rest = output.get(at..)?;
-    let value = at.checked_add(split(&mut rest)?.len())?;
-    let end = value.checked_add(split(&mut rest)?.len())?;
+    let value = at.checked_add(split_value(&mut rest)?.len())?;
+    let end = value.checked_add(split_value(&mut rest)?.len())?;
     Some((value, end))
 }
 
@@ -471,7 +467,7 @@ pub(crate) fn take_u32(input: &mut &[u8]) -> Option<usize> {
     usize::try_from(u32::from_le_bytes(*head)).ok()
 }
 
-pub fn split<'a>(input: &mut &'a [u8]) -> Option<&'a [u8]> {
+fn split_value<'a>(input: &mut &'a [u8]) -> Option<&'a [u8]> {
     let whole = *input;
     let mut rest = whole;
     let (&tag, tail) = rest.split_first()?;
@@ -484,12 +480,12 @@ pub fn split<'a>(input: &mut &'a [u8]) -> Option<&'a [u8]> {
         NONE | UNIT => 0,
         STR | BYTES => take_u32(&mut rest)?,
         SOME => {
-            split(&mut rest)?;
+            split_value(&mut rest)?;
             0
         }
         ARRAY => {
             take(&mut rest, 1)?;
-            split(&mut rest)?;
+            split_value(&mut rest)?;
             0
         }
         SEQ | MAP => {
@@ -507,10 +503,10 @@ pub fn split<'a>(input: &mut &'a [u8]) -> Option<&'a [u8]> {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct TextTape<'a>(pub &'a [u8], pub TapeForm);
+pub struct TextTape<'a>(&'a [u8], TapeForm);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum TapeForm {
+enum TapeForm {
     Binary,
     Json,
 }
@@ -561,7 +557,10 @@ impl Serialize for TextTape<'_> {
                 let mut body = take(input, length).ok_or_else(bad)?;
                 let mut seq = serializer.serialize_seq(Some(count))?;
                 for _ in 0..count {
-                    seq.serialize_element(&TextTape(split(&mut body).ok_or_else(bad)?, self.1))?;
+                    seq.serialize_element(&TextTape(
+                        split_value(&mut body).ok_or_else(bad)?,
+                        self.1,
+                    ))?;
                 }
                 seq.end()
             }
@@ -571,8 +570,8 @@ impl Serialize for TextTape<'_> {
                 let mut body = take(input, length).ok_or_else(bad)?;
                 let mut map = serializer.serialize_map(Some(count))?;
                 for _ in 0..count {
-                    let key = split(&mut body).ok_or_else(bad)?;
-                    let value = split(&mut body).ok_or_else(bad)?;
+                    let key = split_value(&mut body).ok_or_else(bad)?;
+                    let value = split_value(&mut body).ok_or_else(bad)?;
                     map.serialize_entry(&TextTape(key, self.1), &TextTape(value, self.1))?;
                 }
                 map.end()
@@ -620,6 +619,39 @@ struct ArrayAccess<'de> {
     variant: &'static str,
     payload: &'de [u8],
     form: TapeForm,
+}
+
+impl<'a> TextTape<'a> {
+    pub fn binary(bytes: &'a [u8]) -> Self {
+        Self(bytes, TapeForm::Binary)
+    }
+
+    pub fn json(bytes: &'a [u8]) -> Self {
+        Self(bytes, TapeForm::Json)
+    }
+
+    pub fn split(input: &mut &'a [u8]) -> Option<Self> {
+        split_value(input).map(Self::binary)
+    }
+
+    pub fn record<T: Serialize + ?Sized>(
+        value: &T,
+        output: &mut Vec<u8>,
+    ) -> Result<(), ShapeError> {
+        value.serialize(Recorder { output })
+    }
+
+    pub fn capture<'de, D: Deserializer<'de>>(
+        deserializer: D,
+        output: &mut Vec<u8>,
+        then: impl FnOnce(TextTape<'_>) -> Result<(), de::value::Error>,
+    ) -> Result<(), D::Error> {
+        Capture {
+            output,
+            then: Some(then),
+        }
+        .deserialize(deserializer)
+    }
 }
 
 impl<'de> TextTape<'de> {
@@ -801,7 +833,7 @@ impl<'de> de::SeqAccess<'de> for Items<'de> {
             return Ok(None);
         };
         self.remaining = remaining;
-        let item = split(&mut self.body).ok_or_else(malformed)?;
+        let item = split_value(&mut self.body).ok_or_else(malformed)?;
         seed.deserialize(TextTape(item, self.form)).map(Some)
     }
 
@@ -824,7 +856,7 @@ impl<'de> de::MapAccess<'de> for Items<'de> {
         &mut self,
         seed: V,
     ) -> Result<V::Value, de::value::Error> {
-        let value = split(&mut self.body).ok_or_else(malformed)?;
+        let value = split_value(&mut self.body).ok_or_else(malformed)?;
         seed.deserialize(TextTape(value, self.form))
     }
 
@@ -877,24 +909,12 @@ impl<'de> de::VariantAccess<'de> for TextTape<'de> {
     }
 }
 
-pub trait Replay {
-    fn replay<E: de::Error>(self, recorded: &[u8]) -> Result<(), E>;
+struct Capture<'o, F> {
+    output: &'o mut Vec<u8>,
+    then: Option<F>,
 }
 
-pub(crate) struct NoReplay;
-
-impl Replay for NoReplay {
-    fn replay<E: de::Error>(self, _recorded: &[u8]) -> Result<(), E> {
-        Ok(())
-    }
-}
-
-pub struct Capture<'o, R> {
-    pub output: &'o mut Vec<u8>,
-    pub then: R,
-}
-
-impl<R: Replay> Capture<'_, R> {
+impl<F: FnOnce(TextTape<'_>) -> Result<(), de::value::Error>> Capture<'_, F> {
     fn record<E: de::Error>(
         self,
         write: impl FnOnce(Recorder<'_>) -> Result<(), ShapeError>,
@@ -903,11 +923,20 @@ impl<R: Replay> Capture<'_, R> {
             output: &mut *self.output,
         })
         .map_err(E::custom)?;
-        self.then.replay(self.output)
+        self.finish()
+    }
+
+    fn finish<E: de::Error>(self) -> Result<(), E> {
+        match self.then {
+            Some(then) => then(TextTape::json(self.output)).map_err(E::custom),
+            None => Ok(()),
+        }
     }
 }
 
-impl<'de, R: Replay> DeserializeSeed<'de> for Capture<'_, R> {
+impl<'de, F: FnOnce(TextTape<'_>) -> Result<(), de::value::Error>> DeserializeSeed<'de>
+    for Capture<'_, F>
+{
     type Value = ();
 
     fn deserialize<D: Deserializer<'de>>(self, deserializer: D) -> Result<(), D::Error> {
@@ -915,7 +944,7 @@ impl<'de, R: Replay> DeserializeSeed<'de> for Capture<'_, R> {
     }
 }
 
-impl<'de, R: Replay> Visitor<'de> for Capture<'_, R> {
+impl<'de, F: FnOnce(TextTape<'_>) -> Result<(), de::value::Error>> Visitor<'de> for Capture<'_, F> {
     type Value = ();
 
     fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -963,7 +992,7 @@ impl<'de, R: Replay> Visitor<'de> for Capture<'_, R> {
         while seq
             .next_element_seed(Capture {
                 output: open.output,
-                then: NoReplay,
+                then: None::<F>,
             })?
             .is_some()
         {
@@ -973,7 +1002,7 @@ impl<'de, R: Replay> Visitor<'de> for Capture<'_, R> {
                 .ok_or_else(|| de::Error::custom(BAD_TAPE))?;
         }
         open.close().map_err(de::Error::custom)?;
-        self.then.replay(self.output)
+        self.finish()
     }
 
     fn visit_map<A: de::MapAccess<'de>>(self, mut map: A) -> Result<(), A::Error> {
@@ -984,13 +1013,13 @@ impl<'de, R: Replay> Visitor<'de> for Capture<'_, R> {
         while map
             .next_key_seed(Capture {
                 output: open.output,
-                then: NoReplay,
+                then: None::<F>,
             })?
             .is_some()
         {
             map.next_value_seed(Capture {
                 output: open.output,
-                then: NoReplay,
+                then: None::<F>,
             })?;
             open.count = open
                 .count
@@ -999,6 +1028,6 @@ impl<'de, R: Replay> Visitor<'de> for Capture<'_, R> {
         }
         open.keep_last_keys().map_err(de::Error::custom)?;
         open.close().map_err(de::Error::custom)?;
-        self.then.replay(self.output)
+        self.finish()
     }
 }
