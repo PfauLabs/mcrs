@@ -1,10 +1,8 @@
 pub(crate) mod harness;
 
 mod component {
-    mod holders;
     mod nested;
     mod records;
-    mod registry_refs;
     mod slotted;
 }
 mod reference {

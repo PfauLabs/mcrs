@@ -139,10 +139,6 @@ pub fn persistent_json(value: &ItemComponentValue) -> String {
     String::from_utf8(out).unwrap()
 }
 
-pub fn json_value(value: &ItemComponentValue) -> serde_json::Value {
-    serde_json::from_str(&persistent_json(value)).unwrap()
-}
-
 pub fn from_json(kind: DataComponentType, json: &str) -> ItemComponentValue {
     try_from_json(kind, json).expect("deserialize_value")
 }

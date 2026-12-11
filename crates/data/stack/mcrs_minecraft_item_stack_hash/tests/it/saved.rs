@@ -923,6 +923,11 @@ fn a_repeated_json_key_keeps_its_last_value_at_its_first_position() {
             r#"{"minecraft:sharpness":2}"#,
         ),
         (
+            "enchantments",
+            r#"{"minecraft:sharpness":1,"minecraft:unbreaking":3,"minecraft:sharpness":2}"#,
+            r#"{"minecraft:sharpness":2,"minecraft:unbreaking":3}"#,
+        ),
+        (
             "attack_animation",
             r#"{"duration":1,"duration":3}"#,
             r#"{"duration":3}"#,

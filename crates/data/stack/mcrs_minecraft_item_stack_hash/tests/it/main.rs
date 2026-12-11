@@ -1,6 +1,7 @@
 #![cfg(test)]
 
 mod common;
+mod field_reads;
 mod hashed_stack;
 mod item_stack;
 mod plain_golden;

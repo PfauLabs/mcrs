@@ -346,12 +346,15 @@ fn random_stacks_round_trip_on_the_wire_and_in_json_and_nbt() {
 }
 
 #[test]
-fn an_inline_holder_without_its_value_and_an_unknown_holder_id_fail() {
-    let instrument = component("minecraft:instrument");
-    for wire in ["00", "ff01"] {
+fn an_inline_holder_without_its_value_and_an_unknown_holder_or_effect_id_fail() {
+    for (kind, wire) in [
+        ("minecraft:instrument", "00"),
+        ("minecraft:instrument", "ff01"),
+        ("minecraft:death_protection", "0105"),
+    ] {
         assert!(
-            wire_read(instrument, &unhex(wire)).is_err(),
-            "instrument {wire}"
+            wire_read(component(kind), &unhex(wire)).is_err(),
+            "{kind} {wire}"
         );
     }
 }

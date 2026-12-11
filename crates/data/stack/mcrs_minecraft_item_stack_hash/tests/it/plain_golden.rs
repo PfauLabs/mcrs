@@ -492,6 +492,7 @@ fn a_wire_number_out_of_the_saved_range_reads_but_does_not_write() {
         ("minimum_attack_charge", "3fc00000"),
         ("minimum_attack_charge", "7fc00000"),
         ("potion_duration_scale", "bf800000"),
+        ("mob_visibility", "029c0180000000"),
     ] {
         let component = type_of(kind);
         let value = wire_read(component, &unhex(wire))
@@ -508,4 +509,38 @@ fn a_wire_number_out_of_the_saved_range_reads_but_does_not_write() {
             "{kind} {wire} to a hash"
         );
     }
+}
+
+#[test]
+fn non_finite_floats_cross_the_wire() {
+    for (kind, wire, json) in [
+        (
+            "tool",
+            "010201013f800000007f8000000101",
+            r#"{"rules":[{"blocks":"minecraft:stone","speed":1.0}],"default_mining_speed":null}"#,
+        ),
+        (
+            "attribute_modifiers",
+            "011e066d6372733a787ff0000000000000000000",
+            r#"[{"type":"minecraft:scale","id":"mcrs:x","amount":null,"operation":"add_value"}]"#,
+        ),
+    ] {
+        let component = type_of(kind);
+        let bytes = unhex(wire);
+        let value =
+            wire_read(component, &bytes).unwrap_or_else(|error| panic!("{kind}: {error:?}"));
+        assert_eq!(json_of(component, &value), json, "{kind}");
+        assert_eq!(wire_write(component, &value), Ok(bytes), "{kind}");
+    }
+    let tool = type_of("tool");
+    let value = read_json(tool, r#"{"rules":[],"default_mining_speed":1e40}"#)
+        .expect("a float above the largest float reads as infinity");
+    let saved = Saved::new(SHAPES, tool, &value, names()).expect("the type is persistent");
+    let nbt = to_nbt_tag(&saved).expect("an infinite speed has a saved form");
+    assert!(same(
+        &nbt,
+        &network_nbt(
+            "0a05001464656661756c745f6d696e696e675f73706565647f80000009000572756c6573000000000000"
+        )
+    ));
 }

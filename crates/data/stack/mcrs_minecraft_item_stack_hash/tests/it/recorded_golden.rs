@@ -1,6 +1,8 @@
 use std::collections::BTreeMap;
 
 use mcrs_minecraft_fixtures::fixture;
+use mcrs_minecraft_item_shape::Saved;
+use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_item_stack_fixtures::COMPONENT_TYPES;
 use mcrs_minecraft_item_stack_fixtures::same;
 use mcrs_minecraft_item_stack_hash::HashScratch;
@@ -18,6 +20,7 @@ use crate::plain_golden::type_of;
 use crate::plain_golden::wire_matches;
 use crate::plain_golden::wire_read;
 use crate::plain_golden::wire_write;
+use crate::shaped::names;
 use crate::shaped::network_nbt;
 use crate::shaped::saved_value;
 use crate::shaped::shaped_stack;
@@ -319,4 +322,35 @@ fn every_recorded_nested_stack_matches_vanilla_in_json_nbt_hash_and_wire() {
     assert_eq!(rows.len(), 13);
     let failures = check_all(&rows);
     assert!(failures.is_empty(), "{failures:#?}");
+}
+
+#[test]
+fn every_recorded_inline_holder_keeps_its_vanilla_wire_or_is_the_painting_deviation() {
+    let cases = labelled(&fixture("item_holders").text(), " ");
+    let inline: Vec<(&String, &String)> = cases
+        .iter()
+        .filter(|(_, fields)| !fields.contains_key("in"))
+        .filter_map(|(case, fields)| Some((case, fields.get("wire")?)))
+        .collect();
+    assert_eq!(inline.len(), 4);
+    for (case, wire) in inline {
+        let kind = holder_kind(case);
+        let component = type_of(&kind);
+        let bytes = unhex(wire);
+        if kind == "painting/variant" {
+            assert!(
+                wire_read(component, &bytes).is_err(),
+                "{case} is deviation D14"
+            );
+            continue;
+        }
+        let value =
+            wire_read(component, &bytes).unwrap_or_else(|error| panic!("{case}: {error:?}"));
+        assert_eq!(wire_write(component, &value), Ok(bytes), "{case}");
+        let saved = Saved::new(SHAPES, component, &value, names());
+        assert!(
+            saved.is_none_or(|saved| serde_json::to_string(&saved).is_err()),
+            "{case} has no saved form"
+        );
+    }
 }

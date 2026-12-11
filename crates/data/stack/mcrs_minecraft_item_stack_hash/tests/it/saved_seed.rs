@@ -183,6 +183,93 @@ fn number_rows() -> Vec<Row> {
     ]
 }
 
+fn holder_rows() -> Vec<Row> {
+    use Read::{Accepted, Refused};
+    let death_effect = |effect: &str| format!(r#"{{"death_effects":[{effect}]}}"#);
+    let instrument = |use_duration: &str, range: &str, durability_damage: &str| {
+        format!(
+            r#"{{"sound_event":"minecraft:entity.item.break","use_duration":{use_duration},"range":{range},"durability_damage":{durability_damage},"description":"x"}}"#
+        )
+    };
+    let mut rows: Vec<Row> = [
+        (
+            r#"{"type":"minecraft:apply_effects","effects":[],"probability":1.5}"#,
+            Refused,
+        ),
+        (
+            r#"{"type":"minecraft:teleport_randomly","diameter":0.0}"#,
+            Refused,
+        ),
+        (
+            r#"{"type":"minecraft:teleport_randomly","diameter":-0.0}"#,
+            Refused,
+        ),
+        (r#"{"type":"minecraft:nope"}"#, Refused),
+        (
+            r#"{"type":"minecraft:teleport_randomly","extra":1}"#,
+            Accepted,
+        ),
+        (
+            r#"{"type":"minecraft:clear_all_effects","extra":1}"#,
+            Accepted,
+        ),
+    ]
+    .into_iter()
+    .map(|(effect, read)| row("minecraft:death_protection", &death_effect(effect), read))
+    .collect();
+    rows.extend([
+        row("minecraft:consumable", r#"{"consume_seconds":-1}"#, Refused),
+        row(
+            "minecraft:kinetic_weapon",
+            r#"{"contact_cooldown_ticks":-1}"#,
+            Refused,
+        ),
+        row(
+            "minecraft:instrument",
+            &instrument("1.0", "1.0", "-1"),
+            Refused,
+        ),
+        row(
+            "minecraft:instrument",
+            &instrument("1.0", "3.5e38", "1"),
+            Refused,
+        ),
+        row(
+            "minecraft:instrument",
+            &instrument("-3.5e38", "1.0", "1"),
+            Refused,
+        ),
+        row(
+            "minecraft:instrument",
+            &instrument("1.0", "1.0", "1"),
+            Accepted,
+        ),
+        row(
+            "minecraft:attribute_modifiers",
+            r#"[{"type":"minecraft:armor","id":"mcrs:x","amount":1,"operation":"add_value","extra":1}]"#,
+            Accepted,
+        ),
+        row("minecraft:tool", r#"{"rules":[],"speed":1}"#, Accepted),
+        row("minecraft:equippable", r#"{"slot":"head","sound":"x"}"#, Accepted),
+        row(
+            "minecraft:potion_contents",
+            r#"{"potion":"minecraft:water","color":1}"#,
+            Accepted,
+        ),
+        row(
+            "minecraft:bees",
+            r#"[{"entity_data":{"id":"minecraft:pig"},"ticks_in_hive":1,"min_ticks_in_hive":1,"x":1}]"#,
+            Accepted,
+        ),
+        row(
+            "minecraft:enchantments",
+            r#"{"minecraft:sharpness":1,"sharpness":2}"#,
+            Refused,
+        ),
+    ]);
+    rows
+}
+
 fn rows() -> Vec<Row> {
     use Read::{Accepted, Refused};
     let stone = |slot: usize| format!(r#"{{"slot":{slot},"item":"minecraft:stone"}}"#);
@@ -274,6 +361,7 @@ fn rows() -> Vec<Row> {
     ];
     rows.extend(number_rows());
     rows.extend(shaped_rows());
+    rows.extend(holder_rows());
     rows.extend(
         refused_fixture()
             .into_iter()
