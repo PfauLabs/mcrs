@@ -3,7 +3,6 @@ use std::collections::HashMap;
 use std::sync::LazyLock;
 
 use mcrs_minecraft_container_click::{Click, ClickKind, Clicked};
-use mcrs_minecraft_item::{ProtoStack, Text as ItemText};
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_key::item_keys::Item;
@@ -32,6 +31,7 @@ use mcrs_minecraft_protocol_serverbound::serverbound::*;
 use mcrs_minecraft_registry_fixtures::{test_item_table, test_registries};
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_text::RawText;
+use mcrs_minecraft_text::Text as ItemText;
 use mcrs_voxel::BlockPos;
 
 static ITEMS: LazyLock<ItemTable> = LazyLock::new(test_item_table);
@@ -223,7 +223,7 @@ fn clientbound_container_packets_are_the_games_bytes() {
         ClientboundOpenScreen {
             container_id: VarInt(1),
             menu_type: MenuType::Generic9x3,
-            title: RawText::from_text(&ItemText::text("Chest")).unwrap(),
+            title: RawText::from_text(&<ItemText>::text("Chest")).unwrap(),
         },
     );
     check(
@@ -849,7 +849,7 @@ fn a_survival_shulker_of_books_passes_and_a_long_list_is_refused_at_the_default_
     ]
     .concat();
     assert_eq!(
-        at_default_budget(|| ProtoStack::decode(&mut full_shulker.as_slice()).is_ok()),
+        at_default_budget(|| WireStack::decode(&mut full_shulker.as_slice()).is_ok()),
         Ok(true),
         "NBQ-VEC-020"
     );
@@ -859,7 +859,7 @@ fn a_survival_shulker_of_books_passes_and_a_long_list_is_refused_at_the_default_
     };
     assert_eq!(
         mcrs_minecraft_nbt::with_nbt_budget(one_short, || {
-            ProtoStack::decode(&mut full_shulker.as_slice()).is_ok()
+            WireStack::decode(&mut full_shulker.as_slice()).is_ok()
         }),
         Err(NbtQuotaExceeded),
         "the charge of NBQ-VEC-020 is 33 186 000"
