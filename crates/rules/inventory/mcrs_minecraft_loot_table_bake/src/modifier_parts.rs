@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use mcrs_minecraft_codec::RgbInt;
-use mcrs_minecraft_item::component::common::EquipmentSlotGroup;
+use mcrs_minecraft_item_equipment::SlotGroup;
 use mcrs_minecraft_loot_condition_bake::{FloatProviderFile, IntProviderFile};
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use serde::Deserialize;
@@ -82,8 +82,8 @@ pub enum AttributeOperation {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(untagged)]
 pub enum SlotsFile {
-    Many(#[serde(deserialize_with = "list_operation::not_empty")] Vec<EquipmentSlotGroup>),
-    One(EquipmentSlotGroup),
+    Many(#[serde(deserialize_with = "list_operation::not_empty")] Vec<SlotGroup>),
+    One(SlotGroup),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]

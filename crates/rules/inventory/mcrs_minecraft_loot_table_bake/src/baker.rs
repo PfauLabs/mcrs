@@ -5,7 +5,6 @@ use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_enchantment::file::EnchantmentFile;
 use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
-use mcrs_minecraft_item::component::common::EquipmentSlotGroup;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_equipment::SlotGroup;
@@ -787,8 +786,8 @@ impl Baker<'_, '_> {
             return None;
         };
         let slots: Box<[SlotGroup]> = match &file.slot {
-            SlotsFile::Many(groups) => groups.iter().copied().map(slot_group).collect(),
-            SlotsFile::One(group) => Box::new([slot_group(*group)]),
+            SlotsFile::Many(groups) => groups.iter().copied().collect(),
+            SlotsFile::One(group) => Box::new([*group]),
         };
         Some(SetAttribute {
             attribute,
@@ -890,22 +889,6 @@ fn bonus(formula: BonusFormula, enchantment: Option<Id<Enchantment>>) -> Modifie
             extra: parameters.extra,
             probability: parameters.probability,
         },
-    }
-}
-
-fn slot_group(group: EquipmentSlotGroup) -> SlotGroup {
-    match group {
-        EquipmentSlotGroup::Any => SlotGroup::Any,
-        EquipmentSlotGroup::Mainhand => SlotGroup::Mainhand,
-        EquipmentSlotGroup::Offhand => SlotGroup::Offhand,
-        EquipmentSlotGroup::Hand => SlotGroup::Hand,
-        EquipmentSlotGroup::Feet => SlotGroup::Feet,
-        EquipmentSlotGroup::Legs => SlotGroup::Legs,
-        EquipmentSlotGroup::Chest => SlotGroup::Chest,
-        EquipmentSlotGroup::Head => SlotGroup::Head,
-        EquipmentSlotGroup::Armor => SlotGroup::Armor,
-        EquipmentSlotGroup::Body => SlotGroup::Body,
-        EquipmentSlotGroup::Saddle => SlotGroup::Saddle,
     }
 }
 
