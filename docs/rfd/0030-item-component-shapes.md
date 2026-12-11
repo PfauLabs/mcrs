@@ -898,9 +898,10 @@ renamed variant and the arms of the test hosts. This is an exception to the spli
 
 | Codec | Form in this model |
 |---|---|
-| Wire check, read and write | the wire check, the wire read and the wire write of `item_shape`; a copy for a type with the flag |
-| Saved write, to NBT or JSON | `impl Serialize for Saved<'_, L>` of `item_shape`: a walk of the bytes by the shape |
-| Saved read, from NBT, JSON or the command form | `impl DeserializeSeed for SavedSeed<'_, L>` of `item_shape`: it writes the bytes of the value |
+| Wire check | the wire check of `item_shape`; a copy for a type with the flag |
+| Wire read and write | `read_wire` and `write_wire` of `item_shape_codec`; a copy for a type with the flag |
+| Saved write, to NBT or JSON | `impl Serialize for Saved<'_, L>` of `item_shape_codec`: a walk of the bytes by the shape |
+| Saved read, from NBT, JSON or the command form | `impl DeserializeSeed for SavedSeed<'_, L>` of `item_shape_codec`: it writes the bytes of the value |
 | Hash | the saved write into the hash serializer that `node_serializer.rs` has today |
 
 The patch map uses the third rule of `.agents/rules/codec.md`: a `MapAccess` visitor reads the
@@ -1148,7 +1149,8 @@ codec has one arm for each shape kind, and the compiler checks that `match`.
 | Crate | Layer | Entries | Files | Depends on |
 |---|---|---|---|---|
 | `item_component_key` | 4 | 13 | the 10 of today, `data_component_type_keys`, `data_component_type_flags`, `component_type` | as today |
-| `item_shape` | 4 | 15 | `lib`, `shape`, `shapes` (generated), `shape_table`, `shape_error`, `name_table`, `name_lookup`, `wire_check`, `tape`, `value_ref`, `value_reader`, `wire_writer`, `saved`, `saved_seed`, `holds` | `item_component_key`, `wire`, `nbt`, `nbt_serde`, `snbt`, `serde`, `text`, `resource` |
+| `item_shape` | 4 | 11 | `lib`, `shape`, `shapes` (generated), `shape_table`, `shape_error`, `name_table`, `name_lookup`, `wire_check`, `tape`, `value_ref`, `holds` | `item_component_key`, `wire`, `nbt`, `text`, `resource`, `serde` |
+| `item_shape_codec` | 4 | 10 | `lib`, `value_reader`, `wire_writer`, `saved`, `saved_seed`, `written`, `lenient_value`, `number_seed`, `scalar`, `stack_key` | `item_shape`, `item_component_key`, `wire`, `nbt`, `nbt_serde`, `snbt`, `text`, `resource`, `serde` |
 | `item_stack` | 4 | 15 | `lib`, `item_template`, `patch`, `patch_entry`, `patch_key`, `undecoded_wire_value`, `item_stack`, `prototype`, `prototypes`, `opaque_component`, `saved_error`, `damage`, `max_damage`, `max_stack_size`, `unbreakable` | `item_component_key`, `item_shape`, `resource`, `serde` |
 | `item_stack_saved` | 4 | 8 | `lib`, `saved`, `saved_bytes`, `saved_key`, `tag_number`, `slot_stack`, `nbt_depth`, `nbt_bytes` | `item_stack`, `item_shape`, `nbt`, `nbt_serde` |
 | `item_stack_wire` | 4 | 14 | `lib`, `wire`, `wire_error`, `wire_frame`, `wire_scan`, `wire_stack`, `wire_stack_with_length`, `var_int`, `prefixed_value`, `entries`, `nbt_level`, `check_saved_form`, `hashed_stack`, `hashed_component` | `item_stack_saved`, `item_shape`, `wire` |
