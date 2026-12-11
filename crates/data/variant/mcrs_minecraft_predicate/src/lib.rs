@@ -21,6 +21,7 @@ mod predicate_tables;
 mod saved_leaf;
 mod slots_predicate;
 
+pub use baked_component_predicate::BakedComponentPredicate;
 pub use baked_entity_predicate::BakedEntityPredicate;
 pub use baked_item_predicate::BakedItemPredicate;
 pub use damage_source_predicate::{

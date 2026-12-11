@@ -2,13 +2,20 @@ use mcrs_minecraft_enchantment::Enchantments;
 use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataComponentPredicateType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_equipment::AttributeModifiers;
-use mcrs_minecraft_item_shape::{EntryKey, Holds, ValueRef, ValueView};
+use mcrs_minecraft_item_shape::shapes::SHAPES;
+use mcrs_minecraft_item_shape::{
+    EntryKey, Holds, NameLookup, RootId, SavedSeed, ValueRef, ValueView,
+};
 use mcrs_minecraft_item_stack::Damage;
 use mcrs_minecraft_item_stack::MaxDamage;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_item_table::ItemTable;
+use mcrs_minecraft_item_table::StackWithTable;
+use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_value_provider::bounds::MinMaxBounds;
 use mcrs_minecraft_wire::Decode;
+use serde::de::DeserializeSeed;
 
 use crate::baked_collection::BakedCollection;
 use crate::baked_enchantment_predicate::BakedEnchantmentPredicate;
@@ -23,7 +30,10 @@ const DAMAGE_DAMAGE: u8 = 1;
 const ATTRIBUTE_MODIFIERS_MODIFIERS: u8 = 0;
 
 #[derive(Clone, Debug, PartialEq)]
-pub(crate) enum BakedComponentPredicate {
+pub struct BakedComponentPredicate(ComponentTest);
+
+#[derive(Clone, Debug, PartialEq)]
+enum ComponentTest {
     Present(DataComponentType),
     Damage(DamageTest),
     Enchantments(Box<[BakedEnchantmentPredicate]>),
@@ -33,12 +43,33 @@ pub(crate) enum BakedComponentPredicate {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) struct DamageTest {
+struct DamageTest {
     durability: MinMaxBounds<i32>,
     damage: MinMaxBounds<i32>,
 }
 
 impl BakedComponentPredicate {
+    #[must_use]
+    pub fn present(kind: DataComponentType) -> Self {
+        Self(ComponentTest::Present(kind))
+    }
+
+    pub fn bake<L: NameLookup>(
+        kind: DataComponentPredicateType,
+        saved: &NbtTag,
+        names: &L,
+        registries: &Registries,
+    ) -> Result<Self, PredicateIssue> {
+        let root = RootId::Predicate(kind.id().number());
+        let mut bytes = Vec::new();
+        SavedSeed::at_root(SHAPES, root, names, &mut bytes)
+            .ok_or(UNREADABLE)?
+            .deserialize(TagDeserializer(saved))
+            .map_err(|error| PredicateIssue::UnreadableItemPredicate(Some(error.to_string())))?;
+        let value = ValueRef::at_root(&SHAPES, root, &bytes).ok_or(UNREADABLE)?;
+        ComponentTest::read(kind, value, registries).map(Self)
+    }
+
     pub(crate) fn read(
         key: EntryKey<'_>,
         value: ValueRef<'_>,
@@ -48,7 +79,7 @@ impl BakedComponentPredicate {
             EntryKey::Component(component) => {
                 return DataComponentType::ALL
                     .get(usize::from(component.0))
-                    .map(|kind| Self::Present(*kind))
+                    .map(|kind| Self::present(*kind))
                     .ok_or(UNREADABLE);
             }
             EntryKey::Predicate(id) => id,
@@ -57,6 +88,25 @@ impl BakedComponentPredicate {
         let kind = DataComponentPredicateType::ALL
             .get(usize::from(id))
             .ok_or(UNREADABLE)?;
+        ComponentTest::read(*kind, value, registries).map(Self)
+    }
+
+    #[must_use]
+    pub fn matches_stack(&self, stack: StackWithTable<'_, ItemTable>) -> bool {
+        self.matches(ComponentHolder::Stack(stack))
+    }
+
+    pub(crate) fn matches(&self, holder: ComponentHolder<'_>) -> bool {
+        self.0.matches(holder)
+    }
+}
+
+impl ComponentTest {
+    fn read(
+        kind: DataComponentPredicateType,
+        value: ValueRef<'_>,
+        registries: &Registries,
+    ) -> Result<Self, PredicateIssue> {
         Ok(match kind {
             DataComponentPredicateType::Damage => {
                 let ValueView::Record(record) = ValueView::of(value).map_err(unreadable)? else {
@@ -128,7 +178,7 @@ impl BakedComponentPredicate {
         })
     }
 
-    pub(crate) fn matches(&self, holder: ComponentHolder<'_>) -> bool {
+    fn matches(&self, holder: ComponentHolder<'_>) -> bool {
         match self {
             Self::Present(kind) => holder.has(*kind),
             Self::Damage(predicate) => {

@@ -221,17 +221,39 @@ pub enum ConditionProperty {
     BundleHasSelectedItem,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ComponentKind {
+    Predicate(DataComponentPredicateType),
+    Component(DataComponentType),
+}
+
+impl ComponentKind {
+    fn read(id: &str) -> Option<Self> {
+        DataComponentPredicateType::read(id)
+            .map(Self::Predicate)
+            .or_else(|| DataComponentType::read(id).map(Self::Component))
+    }
+
+    fn id(self) -> &'static str {
+        match self {
+            Self::Predicate(kind) => kind.as_static_str(),
+            Self::Component(kind) => kind.as_static_str(),
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct ComponentMatches {
-    pub kind: DataComponentPredicateType,
+    pub kind: ComponentKind,
     pub saved: NbtTag,
     pub value: Vec<u8>,
+    pub slot: Option<u32>,
 }
 
 impl Serialize for ComponentMatches {
     fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
         let mut map = s.serialize_map(Some(2))?;
-        map.serialize_entry("predicate", self.kind.as_static_str())?;
+        map.serialize_entry("predicate", self.kind.id())?;
         map.serialize_entry("value", &self.saved)?;
         map.end()
     }
@@ -243,28 +265,47 @@ impl<'de> Deserialize<'de> for ComponentMatches {
             kind_key: "predicate",
             value_key: "value",
             parse_kind: |id: &str| {
-                DataComponentPredicateType::read(id)
-                    .ok_or_else(|| format!("unknown data component predicate type `{id}`"))
+                ComponentKind::read(id).ok_or_else(|| {
+                    format!(
+                        "`{id}` is neither a data component predicate type nor a component type"
+                    )
+                })
             },
             seed: PredicateValueSeed,
         })?;
-        Ok(ComponentMatches { kind, saved, value })
+        Ok(ComponentMatches {
+            kind,
+            saved,
+            value,
+            slot: None,
+        })
     }
 }
 
 #[derive(Clone, Copy)]
-struct PredicateValueSeed(DataComponentPredicateType);
+struct PredicateValueSeed(ComponentKind);
 
 impl<'de> DeserializeSeed<'de> for PredicateValueSeed {
     type Value = (NbtTag, Vec<u8>);
 
     fn deserialize<D: Deserializer<'de>>(self, d: D) -> Result<Self::Value, D::Error> {
         let saved: NbtTag = Deserialize::deserialize(d)?;
+        let kind = match self.0 {
+            ComponentKind::Predicate(kind) => kind,
+            ComponentKind::Component(_) => {
+                return match saved {
+                    NbtTag::Compound(_) => Ok((saved, Vec::new())),
+                    _ => Err(D::Error::custom(
+                        "the value of a component type is not an object",
+                    )),
+                };
+            }
+        };
         let names = CaseNames::of([&saved]);
         let mut value = Vec::new();
         SavedSeed::at_root(
             SHAPES,
-            RootId::Predicate(self.0.id().number()),
+            RootId::Predicate(kind.id().number()),
             &names,
             &mut value,
         )

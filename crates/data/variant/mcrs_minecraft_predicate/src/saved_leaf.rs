@@ -37,10 +37,12 @@ pub(crate) fn id_bits<R: Registered>(
     match ValueView::of(value).map_err(unreadable)? {
         ValueView::EntrySet(EntrySet::Tag(number)) => {
             let tags = registries.tags::<R>().ok_or(unloaded)?;
-            let tag = tags
+            let Some(tag) = tags
                 .iter()
                 .find_map(|(tag, _)| (i32::try_from(tag.index()) == Ok(number)).then_some(tag))
-                .ok_or(UNREADABLE)?;
+            else {
+                return Ok(FixedBitSet::new());
+            };
             Ok(tags
                 .members(tag)
                 .map(mcrs_minecraft_resource_id::Id::index)

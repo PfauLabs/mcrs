@@ -2,7 +2,10 @@ use mcrs_minecraft_registries::Registries;
 
 use crate::case_links::CaseLinks;
 use crate::component_case::{ComponentCase, Link};
-use crate::item_model_asset::{Case, ConditionProperty, RangeProperty, SelectSwitch, TintSource};
+use crate::item_model_asset::{
+    Case, ComponentKind, ComponentMatches, ConditionProperty, RangeProperty, SelectSwitch,
+    TintSource,
+};
 use mcrs_minecraft_item::RgbInt;
 use mcrs_minecraft_item::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
@@ -201,8 +204,8 @@ impl Evaluator<'_> {
                 let data: Option<CustomModelData<'_>> = Holds::get(&self.stack);
                 data.and_then(|data| data.flag(*index)).unwrap_or(false)
             }
-            ConditionProperty::Component(_)
-            | ConditionProperty::UsingItem
+            ConditionProperty::Component(matches) => self.component_matches(matches),
+            ConditionProperty::UsingItem
             | ConditionProperty::Selected
             | ConditionProperty::Carried
             | ConditionProperty::ExtendedView
@@ -210,6 +213,17 @@ impl Evaluator<'_> {
             | ConditionProperty::ViewEntity
             | ConditionProperty::FishingRodCast
             | ConditionProperty::BundleHasSelectedItem => false,
+        }
+    }
+
+    fn component_matches(&self, matches: &ComponentMatches) -> bool {
+        match matches.kind {
+            ComponentKind::Component(component) => self.stack.has(component),
+            ComponentKind::Predicate(_) => self
+                .links
+                .zip(matches.slot)
+                .and_then(|(links, slot)| links.condition(slot))
+                .is_some_and(|predicate| predicate.matches_stack(self.stack)),
         }
     }
 

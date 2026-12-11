@@ -61,7 +61,7 @@ fn link_item_models(
     mut commands: Commands,
 ) {
     let links = match registries.as_deref() {
-        Some(registries) => models.link(&RegistryNames::new(registries, &table)),
+        Some(registries) => models.link(&RegistryNames::new(registries, &table), registries),
         None => CaseLinks::default(),
     };
     commands.insert_resource(links);

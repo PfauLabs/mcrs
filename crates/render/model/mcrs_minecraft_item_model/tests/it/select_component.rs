@@ -14,6 +14,7 @@ use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::PatchEntry;
 use mcrs_minecraft_item_table::StackWithTable;
+use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource_set::atlas::SpriteRegistry;
 use mcrs_minecraft_resource_set::resource_set::ResourceSet;
@@ -95,7 +96,7 @@ fn select(models: &ItemModels, name: &str, stack: &ItemStack, linked: bool) -> O
     let BakedNode::Select { switch, .. } = models.get(&format!("minecraft:select_{name}")) else {
         panic!("select_{name} is not a select");
     };
-    let links = models.link(&World);
+    let links = models.link(&World, test_registries());
     let evaluator = Evaluator {
         stack: StackWithTable::new(stack, &*TABLE),
         registries: None,
