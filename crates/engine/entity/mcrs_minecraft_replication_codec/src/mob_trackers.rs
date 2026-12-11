@@ -4,10 +4,10 @@ use bytes::{Bytes, BytesMut};
 use mcrs_engine_tile_delta::ViewerId;
 use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_entity_key::EntityId;
-use mcrs_minecraft_item::component::SwingAnimationKind;
 use mcrs_minecraft_protocol::{Result, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSwingAnimation;
 use mcrs_minecraft_protocol_field::Hand;
+use mcrs_minecraft_protocol_field::SwingAnimationKind;
 use rustc_hash::FxHashMap;
 use uuid::Uuid;
 

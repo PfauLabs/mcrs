@@ -9,8 +9,8 @@ use mcrs_minecraft_engine_dimension::Dimension;
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_session::{DimPlayerIndex, Owner, PlayerSession};
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
-use mcrs_minecraft_item::component::SwingAnimationKind;
 use mcrs_minecraft_protocol_field::Hand;
+use mcrs_minecraft_protocol_field::SwingAnimationKind;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 
 use crate::dimension_change::{Arrival, DimensionChangeError};

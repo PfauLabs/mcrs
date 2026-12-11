@@ -18,7 +18,7 @@ pub use entity_event::EntityEvent;
 pub use host::Host;
 pub use known_difference::KnownDifference;
 pub use mcrs_minecraft_core::Direction;
-pub use mcrs_minecraft_item::component::SwingAnimationKind;
+pub use mcrs_minecraft_protocol_field::SwingAnimationKind;
 pub use menu_packet::{MenuEvent, MenuPacket, PatchNames, SlotStack};
 pub use offline_player_uuid::offline_player_uuid;
 pub use player_action_status::PlayerActionStatus;

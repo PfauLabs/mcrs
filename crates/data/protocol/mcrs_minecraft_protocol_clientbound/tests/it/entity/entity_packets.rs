@@ -302,12 +302,12 @@ fn a_player_info_update_reads_the_list_order_and_hat_actions_from_the_top_two_bi
 
 #[test]
 fn animate_and_swing_animation_packets_match_wire_layout_and_table_ids() {
-    use mcrs_minecraft_item::component::SwingAnimationKind;
     use mcrs_minecraft_protocol::Packet;
     use mcrs_minecraft_protocol_clientbound::clientbound::{
         ClientboundAnimate, ClientboundSwingAnimation,
     };
     use mcrs_minecraft_protocol_field::Hand;
+    use mcrs_minecraft_protocol_field::SwingAnimationKind;
 
     assert_eq!(ClientboundAnimate::ID, 2);
     assert_eq!(ClientboundSwingAnimation::ID, 123);

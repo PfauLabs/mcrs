@@ -9910,6 +9910,7 @@ dependencies = [
  "mcrs_minecraft_text",
  "mcrs_minecraft_wire",
  "mcrs_voxel",
+ "serde",
  "uuid",
 ]
 

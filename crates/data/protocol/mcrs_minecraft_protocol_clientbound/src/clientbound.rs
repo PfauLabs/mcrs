@@ -276,7 +276,7 @@ pub struct ClientboundAnimate {
 pub struct ClientboundSwingAnimation {
     pub entity_id: VarInt,
     pub hand: Hand,
-    pub animation: mcrs_minecraft_item::component::SwingAnimationKind,
+    pub animation: mcrs_minecraft_protocol_field::SwingAnimationKind,
     pub duration: VarInt,
 }
 

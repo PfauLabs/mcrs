@@ -27,7 +27,6 @@ use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_inventory_player::OFF_HAND;
 use mcrs_minecraft_item::Items;
-use mcrs_minecraft_item::component::SwingAnimationKind;
 use mcrs_minecraft_item_shape::Holds;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_pose::Dimensions;
@@ -35,6 +34,7 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundBlockUpdate, ClientboundSystemChatPacket,
 };
 use mcrs_minecraft_protocol_field::Hand;
+use mcrs_minecraft_protocol_field::SwingAnimationKind;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_swing::{SwingAnimation, SwingKind};
 use mcrs_minecraft_text::{Color, IntoText, RawText, Text, TranslateArg};

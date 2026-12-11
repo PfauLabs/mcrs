@@ -130,10 +130,10 @@ mod tests {
     use mcrs_minecraft_engine_session::ChunkTrackingView;
     use mcrs_minecraft_entity_key::{EntityId, TileKey};
     use mcrs_minecraft_game_mode::GameMode;
-    use mcrs_minecraft_item::component::SwingAnimationKind;
     use mcrs_minecraft_protocol::uuid::Uuid;
     use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundBlockUpdate;
     use mcrs_minecraft_protocol_field::Hand;
+    use mcrs_minecraft_protocol_field::SwingAnimationKind;
     use mcrs_minecraft_replication::{
         PlayerData, PlayerEntries, PlayerSpawn, Pose, SwingRecipients,
     };

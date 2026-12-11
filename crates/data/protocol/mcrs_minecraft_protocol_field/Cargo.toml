@@ -30,5 +30,6 @@ mcrs_minecraft_core.workspace = true
 glam = { workspace = true, features = ["std"] }
 mcrs_minecraft_wire = { workspace = true, features = ["glam", "uuid", "serde"] }
 uuid = { workspace = true, features = ["serde"] }
+serde.workspace = true
 derive_more = { workspace = true, features = ["from", "into", "deref", "deref_mut", "as_ref"] }
 mcrs_minecraft_dimension_key.workspace = true

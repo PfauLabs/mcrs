@@ -16,7 +16,6 @@ use mcrs_engine_tile_delta::{
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::GameMode;
-use mcrs_minecraft_item::component::SwingAnimationKind;
 use mcrs_minecraft_profile::Property;
 use mcrs_minecraft_protocol::packets::game::clientbound::ClientboundBundleDelimiter;
 use mcrs_minecraft_protocol::{Result, VarInt};
@@ -24,6 +23,7 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundAddEntity, ClientboundRemoveEntities, ClientboundSetEntityData,
     ClientboundSwingAnimation,
 };
+use mcrs_minecraft_protocol_field::SwingAnimationKind;
 use mcrs_minecraft_protocol_field::entity::Metadata;
 use mcrs_minecraft_protocol_field::{Hand, LpVec3};
 use mcrs_minecraft_replication::{
