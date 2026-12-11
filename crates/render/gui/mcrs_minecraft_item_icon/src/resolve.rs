@@ -9,8 +9,8 @@ use mcrs_minecraft_item_model::model_stack_ext::ModelStackExt;
 use mcrs_minecraft_item_shape::Leaf;
 use mcrs_minecraft_item_shape::ValueView;
 use mcrs_minecraft_item_shape::Values;
-use mcrs_minecraft_item_stack::StackWithTable;
 use mcrs_minecraft_item_table::ItemTable;
+use mcrs_minecraft_item_table::StackWithTable;
 use mcrs_minecraft_model_file::model_file::GuiLight;
 use mcrs_minecraft_resource::ResourceLocation;
 

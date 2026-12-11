@@ -14,8 +14,8 @@ use mcrs_minecraft_inventory_menu::MenuLayout;
 use mcrs_minecraft_item_shape::Holds;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::MaxStackSize;
-use mcrs_minecraft_item_stack::StackWithTable;
 use mcrs_minecraft_item_table::ItemTable;
+use mcrs_minecraft_item_table::StackWithTable;
 
 use crate::InventoryInput;
 use crate::MenuSync;

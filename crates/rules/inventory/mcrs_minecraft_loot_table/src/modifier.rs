@@ -8,9 +8,9 @@ use mcrs_minecraft_item_shape::Holds;
 use mcrs_minecraft_item_stack::Damage;
 use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_item_stack::MaxDamage;
-use mcrs_minecraft_item_stack::StackWithTable;
 use mcrs_minecraft_item_stack::Unbreakable;
 use mcrs_minecraft_item_table::ItemTable;
+use mcrs_minecraft_item_table::StackWithTable;
 use mcrs_minecraft_loot_condition::{
     Condition, ConditionEvaluation, ContextParam, ContextParams, FloatProvider, IntProvider,
     LootInputs, LootWorld, Tool, between, binomial, bounded, equipment_level,

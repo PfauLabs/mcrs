@@ -3,8 +3,8 @@ use mcrs_minecraft_item_shape::ValueRef;
 use mcrs_minecraft_item_shape::ValueView;
 use mcrs_minecraft_item_shape::Values;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
-use mcrs_minecraft_item_stack::StackWithTable;
 use mcrs_minecraft_item_table::ItemTable;
+use mcrs_minecraft_item_table::StackWithTable;
 
 use mcrs_minecraft_item::data_component_type_keys::DataComponentType;
 

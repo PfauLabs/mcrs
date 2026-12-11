@@ -447,8 +447,8 @@ mod tests {
     use mcrs_minecraft_item_shape::NameLookup;
     use mcrs_minecraft_item_shape::NameTable;
     use mcrs_minecraft_item_stack::ItemStack;
-    use mcrs_minecraft_item_stack::StackWithTable;
     use mcrs_minecraft_item_stack::{Count, Kind};
+    use mcrs_minecraft_item_table::StackWithTable;
     use mcrs_minecraft_resource::ResourceLocation;
     use std::ops::Range;
 

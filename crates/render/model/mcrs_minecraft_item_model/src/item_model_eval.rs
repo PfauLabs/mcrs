@@ -22,9 +22,9 @@ use crate::custom_model_data::CustomModelData;
 use crate::item_model_context::ItemModelContext;
 use crate::model_stack_ext::ModelStackExt;
 use crate::potion_contents::PotionContents;
-use mcrs_minecraft_item_stack::StackView;
-use mcrs_minecraft_item_stack::StackWithTable;
 use mcrs_minecraft_item_table::ItemTable;
+use mcrs_minecraft_item_table::StackView;
+use mcrs_minecraft_item_table::StackWithTable;
 use mcrs_minecraft_resource_set::colormap::colormap_rgba;
 
 fn opaque(color: i32) -> u32 {

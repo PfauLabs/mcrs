@@ -3,8 +3,8 @@ use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentTy
 use mcrs_minecraft_item_shape::Typed;
 use mcrs_minecraft_item_shape::ValueRef;
 use mcrs_minecraft_item_shape::Values;
-use mcrs_minecraft_item_stack::StackWithTable;
 use mcrs_minecraft_item_table::ItemTable;
+use mcrs_minecraft_item_table::StackWithTable;
 
 use crate::tooltip_display::TooltipDisplay;
 

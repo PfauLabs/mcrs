@@ -13,7 +13,7 @@ use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::PatchEntry;
-use mcrs_minecraft_item_stack::StackWithTable;
+use mcrs_minecraft_item_table::StackWithTable;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource_set::atlas::SpriteRegistry;
 use mcrs_minecraft_resource_set::resource_set::ResourceSet;

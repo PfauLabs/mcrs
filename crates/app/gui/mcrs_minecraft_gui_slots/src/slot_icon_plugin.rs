@@ -13,8 +13,8 @@ use mcrs_minecraft_item_icon::IconSources;
 use mcrs_minecraft_item_model::case_links::CaseLinks;
 use mcrs_minecraft_item_model::item_model_bake::ItemModels;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
-use mcrs_minecraft_item_stack::StackWithTable;
 use mcrs_minecraft_item_table::ItemTable;
+use mcrs_minecraft_item_table::StackWithTable;
 use mcrs_minecraft_network::client::ClientNetworkSystems;
 use mcrs_minecraft_registries::CurrentRegistries;
 

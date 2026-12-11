@@ -1,3 +1,5 @@
+#![no_std]
+
 extern crate alloc;
 
 mod damage;
@@ -12,8 +14,6 @@ mod patch_key;
 mod prototype;
 mod prototypes;
 mod saved_error;
-mod stack_view;
-mod stack_with_table;
 mod unbreakable;
 mod undecoded_wire_value;
 
@@ -31,7 +31,5 @@ pub use patch_entry::UndecodedValue;
 pub use prototype::Prototype;
 pub use prototypes::Prototypes;
 pub use saved_error::SavedError;
-pub use stack_view::StackView;
-pub use stack_with_table::StackWithTable;
 pub use unbreakable::Unbreakable;
 pub use undecoded_wire_value::UndecodedWireValue;

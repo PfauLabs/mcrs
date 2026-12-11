@@ -243,7 +243,7 @@ mod tests {
     use mcrs_minecraft_item_stack::Count;
     use mcrs_minecraft_item_stack::ItemStack;
     use mcrs_minecraft_item_stack::Kind;
-    use mcrs_minecraft_item_stack::StackWithTable;
+    use mcrs_minecraft_item_table::StackWithTable;
     use mcrs_minecraft_menu_key::menu_keys::MenuType;
     use mcrs_minecraft_player_holders::PlayerHolders;
     use mcrs_minecraft_player_holders::PlayerHoldersPlugin;

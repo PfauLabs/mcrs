@@ -2,8 +2,8 @@ use fixedbitset::FixedBitSet;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_stack::ItemStack;
-use mcrs_minecraft_item_stack::StackWithTable;
 use mcrs_minecraft_item_table::ItemTable;
+use mcrs_minecraft_item_table::StackWithTable;
 use mcrs_minecraft_registries::Registries;
 
 use crate::baked_component_predicate::BakedComponentPredicate;

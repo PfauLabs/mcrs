@@ -8,8 +8,8 @@ use mcrs_minecraft_item_equipment::ModifierDisplay;
 use mcrs_minecraft_item_equipment::SlotGroup;
 use mcrs_minecraft_item_shape::Holds;
 use mcrs_minecraft_item_shape::NoNames;
-use mcrs_minecraft_item_stack::StackWithTable;
 use mcrs_minecraft_item_table::ItemTable;
+use mcrs_minecraft_item_table::StackWithTable;
 use mcrs_minecraft_loot_condition::{
     ConditionEvaluation, FloatProvider, LootInputs, LootWorld, bounded,
 };

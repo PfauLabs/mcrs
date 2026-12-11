@@ -1,4 +1,4 @@
-use crate::Kind;
+use mcrs_minecraft_item_stack::Kind;
 
 pub trait StackView {
     fn kind(&self) -> Kind;

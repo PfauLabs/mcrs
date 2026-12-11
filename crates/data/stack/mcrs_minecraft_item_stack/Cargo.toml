@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_item_stack"
-description = "The kind, count and patch of an item stack, and the saved, wire and hashed forms of a stack and of each item component"
+description = "The kind, count, patch and prototype of an item stack, and the typed views of its components"
 version.workspace = true
 edition.workspace = true
 

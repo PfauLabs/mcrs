@@ -11,10 +11,10 @@ use mcrs_minecraft_item_stack::Damage;
 use mcrs_minecraft_item_stack::MaxDamage;
 use mcrs_minecraft_item_stack::MaxStackSize;
 use mcrs_minecraft_item_stack::PatchEntry;
-use mcrs_minecraft_item_stack::StackView;
-use mcrs_minecraft_item_stack::StackWithTable;
 use mcrs_minecraft_item_stack::Unbreakable;
 use mcrs_minecraft_item_table::ItemTable;
+use mcrs_minecraft_item_table::StackView;
+use mcrs_minecraft_item_table::StackWithTable;
 
 use crate::item_model_asset::ChargeType;
 

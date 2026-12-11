@@ -9,8 +9,8 @@ use mcrs_minecraft_item_equipment::{
 };
 use mcrs_minecraft_item_shape::{Holds, NoNames};
 use mcrs_minecraft_item_stack::Count;
-use mcrs_minecraft_item_stack::StackWithTable;
 use mcrs_minecraft_item_stack::{Damage, ItemStack};
+use mcrs_minecraft_item_table::StackWithTable;
 use mcrs_minecraft_location_predicate::BlockHost;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot::registry_keys::LootTable;

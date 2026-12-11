@@ -1,17 +1,17 @@
-use crate::Count;
-use crate::ItemTemplate;
-use crate::Kind;
-use crate::PatchEntry;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::EntryKey;
 use mcrs_minecraft_item_shape::StackRef;
 use mcrs_minecraft_item_shape::ValueRef;
 use mcrs_minecraft_item_shape::Values;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
+use mcrs_minecraft_item_stack::Count;
+use mcrs_minecraft_item_stack::ItemTemplate;
+use mcrs_minecraft_item_stack::Kind;
+use mcrs_minecraft_item_stack::PatchEntry;
 
-use crate::ItemStack;
-use crate::Prototypes;
 use crate::StackView;
+use mcrs_minecraft_item_stack::ItemStack;
+use mcrs_minecraft_item_stack::Prototypes;
 
 #[derive(Debug)]
 pub struct StackWithTable<'a, P: ?Sized> {
