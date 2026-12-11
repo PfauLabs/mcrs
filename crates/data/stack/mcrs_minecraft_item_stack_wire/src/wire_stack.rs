@@ -2,6 +2,7 @@ use std::io::Write;
 
 use alloc::vec::Vec;
 
+use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_stack::ItemTemplate;
 use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_wire::Decode;
@@ -14,6 +15,7 @@ use crate::wire::read_wire_not_empty;
 use crate::wire::write_wire;
 use crate::wire_frame::WireFrame;
 use crate::wire_frame::codec_error;
+use crate::wire_scan::scan_types;
 use mcrs_minecraft_item_shape::NameLookup;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -52,6 +54,24 @@ impl WireStack {
     #[must_use]
     pub fn bytes(&self) -> &[u8] {
         self.0.bytes()
+    }
+
+    pub fn added_types(&self) -> Result<Vec<ComponentType>, WireError> {
+        let mut added = Vec::new();
+        scan_types(
+            &mut self.bytes(),
+            &mut |component| added.push(component),
+            &mut |_| {},
+        )?;
+        Ok(added)
+    }
+
+    pub fn removed_types(&self) -> Result<Vec<ComponentType>, WireError> {
+        let mut removed = Vec::new();
+        scan_types(&mut self.bytes(), &mut |_| {}, &mut |component| {
+            removed.push(component);
+        })?;
+        Ok(removed)
     }
 }
 

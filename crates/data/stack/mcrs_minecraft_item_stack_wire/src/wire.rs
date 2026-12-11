@@ -165,7 +165,10 @@ fn read_patch<L: NameLookup>(
     Ok(())
 }
 
-fn read_type<L: NameLookup>(input: &mut &[u8], names: &L) -> Result<ComponentType, WireError> {
+pub(crate) fn read_type<L: NameLookup>(
+    input: &mut &[u8],
+    names: &L,
+) -> Result<ComponentType, WireError> {
     let raw = read_var_int(input, WireError::of_frame)?;
     let id = u16::try_from(raw).map_err(|_| WireError::UnknownComponentType(raw))?;
     names
@@ -174,7 +177,7 @@ fn read_type<L: NameLookup>(input: &mut &[u8], names: &L) -> Result<ComponentTyp
     Ok(ComponentType(id))
 }
 
-fn read_value<L: NameLookup>(
+pub(crate) fn read_value<L: NameLookup>(
     input: &mut &[u8],
     names: &L,
     component: ComponentType,
@@ -193,7 +196,7 @@ fn read_value<L: NameLookup>(
     Ok(UndecodedWireValue::new(component, value))
 }
 
-fn put_new(
+pub(crate) fn put_new(
     stack: &mut ItemTemplate,
     entry: PatchEntry,
     component: ComponentType,
@@ -241,7 +244,7 @@ fn write_patch<L: NameLookup>(
     Ok(())
 }
 
-fn write_value<L: NameLookup>(
+pub(crate) fn write_value<L: NameLookup>(
     value: &UndecodedWireValue,
     names: &L,
     output: &mut Vec<u8>,

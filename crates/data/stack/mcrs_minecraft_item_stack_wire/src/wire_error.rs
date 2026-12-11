@@ -31,6 +31,7 @@ pub enum WireError {
     },
     UnnamedId(NameTable),
     SavedValueOnly,
+    RemovalInCost,
     TooDeep,
     QuotaExceeded,
 }
@@ -103,6 +104,9 @@ impl fmt::Display for WireError {
             Self::UnnamedId(table) => write!(formatter, "a numeric id has no name in {table:?}"),
             Self::SavedValueOnly => formatter
                 .write_str("the patch holds an undecoded saved component, which has no wire form"),
+            Self::RemovalInCost => {
+                formatter.write_str("an item cost has no form for a removal of a component")
+            }
             Self::TooDeep => formatter.write_str("the saved form of the stack is nested too deep"),
             Self::QuotaExceeded => formatter.write_str("the network NBT exceeds its budget"),
         }

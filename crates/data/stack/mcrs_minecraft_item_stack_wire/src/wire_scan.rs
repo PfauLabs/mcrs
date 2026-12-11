@@ -25,9 +25,24 @@ pub(crate) fn scan_stack(input: &mut &[u8], entries: Entries) -> Result<Head, Wi
 fn scan_budgeted_stack(input: &mut &[u8], entries: Entries) -> Result<Head, WireError> {
     let head = read_head(input)?;
     if head.count > 0 {
-        scan_patch(input, entries)?;
+        scan_patch(input, entries, &mut |_| {}, &mut |_| {})?;
     }
     Ok(head)
+}
+
+pub(crate) fn scan_types(
+    input: &mut &[u8],
+    added: &mut impl FnMut(ComponentType),
+    removed: &mut impl FnMut(ComponentType),
+) -> Result<(), WireError> {
+    mcrs_minecraft_nbt::with_nbt_budget(NbtBudget::default(), || {
+        let head = read_head(input)?;
+        if head.count > 0 {
+            scan_patch(input, Entries::Bare, added, removed)?;
+        }
+        Ok(())
+    })
+    .unwrap_or(Err(WireError::QuotaExceeded))
 }
 
 pub(crate) fn read_head(input: &mut &[u8]) -> Result<Head, WireError> {
@@ -39,7 +54,12 @@ pub(crate) fn read_head(input: &mut &[u8]) -> Result<Head, WireError> {
     Ok(Head { count, item })
 }
 
-fn scan_patch(input: &mut &[u8], entries: Entries) -> Result<(), WireError> {
+fn scan_patch(
+    input: &mut &[u8],
+    entries: Entries,
+    added: &mut impl FnMut(ComponentType),
+    removed: &mut impl FnMut(ComponentType),
+) -> Result<(), WireError> {
     let value_level = STACK_LEVEL + 2;
     let values = length(input)?;
     let removals = length(input)?;
@@ -55,14 +75,15 @@ fn scan_patch(input: &mut &[u8], entries: Entries) -> Result<(), WireError> {
             Entries::Bare => check(input)?,
             Entries::LengthPrefixed => prefixed_value(input, component, check)?,
         };
+        added(component);
     }
     for _ in 0..removals {
-        read_type(input)?;
+        removed(read_type(input)?);
     }
     Ok(())
 }
 
-fn read_type(input: &mut &[u8]) -> Result<ComponentType, WireError> {
+pub(crate) fn read_type(input: &mut &[u8]) -> Result<ComponentType, WireError> {
     let raw = read_var_int(input, WireError::of_frame)?;
     u16::try_from(raw)
         .ok()
