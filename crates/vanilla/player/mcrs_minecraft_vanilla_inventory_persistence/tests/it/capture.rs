@@ -1,10 +1,10 @@
 use mcrs_minecraft_engine_shared::{CaptureCause, PersistedSnapshot};
-use mcrs_minecraft_item::ItemStackWithSlot;
-use mcrs_minecraft_registries::Named;
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 
 use crate::fixture::DIRT;
 use crate::fixture::STONE;
 use crate::fixture::app;
+use crate::fixture::by_key;
 use crate::fixture::capture;
 use crate::fixture::capture_file;
 use crate::fixture::depart;
@@ -12,7 +12,7 @@ use crate::fixture::dropped;
 use crate::fixture::holders;
 use crate::fixture::put;
 use crate::fixture::restore;
-use crate::fixture::saved;
+use crate::fixture::slotted;
 use crate::fixture::stacks;
 
 #[test]
@@ -20,14 +20,8 @@ fn inv_cls_003_a_leave_folds_the_cursor_and_the_craft_grid_into_the_inventory() 
     for reason in [CaptureCause::Leave, CaptureCause::DimensionChange] {
         let mut app = app();
         let world = app.world_mut();
-        let mut inventory = vec![ItemStackWithSlot {
-            slot: 0,
-            stack: saved("stone", 60),
-        }];
-        inventory.extend((1..36).map(|slot| ItemStackWithSlot {
-            slot,
-            stack: saved("dirt", 64),
-        }));
+        let mut inventory = vec![slotted(0, "stone", 60)];
+        inventory.extend((1..36).map(|slot| slotted(slot, "dirt", 64)));
         let mut file = PersistedSnapshot::new();
         file.put(&["Inventory"], &inventory).expect("the inventory");
         let player = restore(world, &file);
@@ -40,15 +34,12 @@ fn inv_cls_003_a_leave_folds_the_cursor_and_the_craft_grid_into_the_inventory() 
         let written = capture(world, player, reason);
 
         let inventory = written
-            .get_as::<Vec<ItemStackWithSlot<Named>>>(&["Inventory"])
+            .get_as::<Vec<NbtCompound>>(&["Inventory"])
             .expect("the inventory decodes")
             .expect("the inventory");
         assert_eq!(
-            inventory.first(),
-            Some(&ItemStackWithSlot {
-                slot: 0,
-                stack: saved("stone", 64),
-            }),
+            inventory.first().map(by_key),
+            Some(by_key(&slotted(0, "stone", 64))),
             "{reason:?}: the cursor fills the alike stack of the slot 0"
         );
         assert!(
@@ -87,7 +78,7 @@ fn inv_slt_002_a_cell_crossing_carries_the_cursor_and_the_craft_grid() {
 
     let file = capture_file(from, player, CaptureCause::CellCrossing);
     assert_eq!(
-        file.get_as::<Vec<ItemStackWithSlot<Named>>>(&["Inventory"])
+        file.get_as::<Vec<NbtCompound>>(&["Inventory"])
             .ok()
             .flatten(),
         Some(Vec::new()),

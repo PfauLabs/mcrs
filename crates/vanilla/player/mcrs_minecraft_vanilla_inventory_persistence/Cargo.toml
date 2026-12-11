@@ -84,8 +84,6 @@ mcrs_minecraft_engine_dimension.workspace = true
 mcrs_minecraft_engine_bus.workspace = true
 mcrs_minecraft_engine_player_state.workspace = true
 mcrs_minecraft_engine_player_swing.workspace = true
-mcrs_minecraft_nbt_serde.workspace = true
-mcrs_minecraft_item.workspace = true
 
 [[bench]]
 name = "sync_menus"

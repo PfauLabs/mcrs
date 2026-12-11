@@ -22,7 +22,6 @@ use mcrs_minecraft_inventory_server::InventoryServerPlugin;
 use mcrs_minecraft_inventory_server::MenuSync;
 use mcrs_minecraft_inventory_server_decode::InventoryDecodePlugin;
 use mcrs_minecraft_inventory_server_sync::InventorySyncPlugin;
-use mcrs_minecraft_item::ItemStackValue;
 use mcrs_minecraft_item_entity::ItemEntity;
 use mcrs_minecraft_item_equipment::Equippable;
 use mcrs_minecraft_item_shape::NameLookup;
@@ -43,7 +42,6 @@ use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_player_holders::PlayerHolders;
 use mcrs_minecraft_registries::CurrentRegistries;
-use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_snbt::parse_compound;
@@ -108,11 +106,19 @@ pub fn wearing(stack: ItemStack, equippable: &NbtCompound, names: &impl NameLook
     ItemStack::normalize(template, &*TABLE)
 }
 
-pub fn saved(name: &str, count: i32) -> ItemStackValue<Named> {
+pub fn saved(name: &str, count: i32) -> NbtCompound {
     let mut saved = NbtCompound::new();
     saved.put("id", NbtTag::String(format!("minecraft:{name}")));
     saved.put("count", NbtTag::Int(count));
-    mcrs_minecraft_nbt_serde::from_tag(NbtTag::Compound(saved)).expect("a valid saved stack")
+    saved
+}
+
+pub fn slotted(slot: i8, name: &str, count: i32) -> NbtCompound {
+    let mut saved = NbtCompound::new();
+    saved.put("Slot", NbtTag::Byte(slot));
+    saved.put("id", NbtTag::String(format!("minecraft:{name}")));
+    saved.put("count", NbtTag::Int(count));
+    saved
 }
 
 pub fn restore(world: &mut World, snapshot: &PersistedSnapshot) -> Entity {

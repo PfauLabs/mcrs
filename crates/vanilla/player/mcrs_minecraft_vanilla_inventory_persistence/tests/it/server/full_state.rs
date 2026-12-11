@@ -13,7 +13,6 @@ use mcrs_minecraft_engine_shared::PersistedSnapshot;
 use mcrs_minecraft_engine_slots::Selected;
 use mcrs_minecraft_inventory_client_view::SlotView;
 use mcrs_minecraft_inventory_client_view::ViewSlot;
-use mcrs_minecraft_item::ItemStackWithSlot;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_stack::Count;
@@ -37,6 +36,7 @@ use crate::server::fixture::first_menu_sync;
 use crate::server::fixture::named_stone;
 use crate::server::fixture::restore;
 use crate::server::fixture::saved;
+use crate::server::fixture::slotted;
 
 const SESSION: PlayerSession = PlayerSession(7);
 
@@ -184,16 +184,7 @@ fn inv_sel_003_set_held_slot_follows_a_server_change_and_never_answers_the_clien
 fn inv_syn_005_a_joined_player_gets_its_full_state_and_a_later_restore_sends_only_the_changes() {
     let mut app = app();
     let world = app.world_mut();
-    let inventory = vec![
-        ItemStackWithSlot {
-            slot: 0,
-            stack: saved("stone", 5),
-        },
-        ItemStackWithSlot {
-            slot: 9,
-            stack: saved("dirt", 2),
-        },
-    ];
+    let inventory = vec![slotted(0, "stone", 5), slotted(9, "dirt", 2)];
     let mut file = PersistedSnapshot::new();
     file.put(&["Inventory"], &inventory).expect("the inventory");
     file.put(&["SelectedItemSlot"], &4)
@@ -254,16 +245,7 @@ fn inv_syn_005_a_joined_player_gets_its_full_state_and_a_later_restore_sends_onl
         assert!(sent, "{entry:?} views the sent stack: {view:?}");
     }
 
-    let changed = vec![
-        ItemStackWithSlot {
-            slot: 0,
-            stack: saved("stone", 5),
-        },
-        ItemStackWithSlot {
-            slot: 9,
-            stack: saved("stone", 7),
-        },
-    ];
+    let changed = vec![slotted(0, "stone", 5), slotted(9, "stone", 7)];
     file.put(&["Inventory"], &changed).expect("the inventory");
     file.put(&["SelectedItemSlot"], &6)
         .expect("the selected slot");

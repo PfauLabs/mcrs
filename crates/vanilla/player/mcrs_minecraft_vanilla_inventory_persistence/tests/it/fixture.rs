@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::num::NonZeroU8;
 use std::sync::LazyLock;
 
@@ -27,7 +28,6 @@ use mcrs_minecraft_engine_shared::{
 use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_game_mode::PlayerGameMode;
-use mcrs_minecraft_item::ItemStackValue;
 use mcrs_minecraft_item_entity::ItemEntity;
 use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_item_stack::Count;
@@ -43,7 +43,6 @@ use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_player_holders::PlayerHolders;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_registries::CurrentRegistries;
-use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_resource_id::Id;
@@ -86,11 +85,27 @@ pub fn gameplay_app() -> App {
     app
 }
 
-pub fn saved(name: &str, count: i32) -> ItemStackValue<Named> {
+pub fn saved(name: &str, count: i32) -> NbtCompound {
     let mut saved = NbtCompound::new();
     saved.put("id", NbtTag::String(format!("minecraft:{name}")));
     saved.put("count", NbtTag::Int(count));
-    mcrs_minecraft_nbt_serde::from_tag(NbtTag::Compound(saved)).expect("a valid saved stack")
+    saved
+}
+
+pub fn slotted(slot: i8, name: &str, count: i32) -> NbtCompound {
+    let mut saved = NbtCompound::new();
+    saved.put("Slot", NbtTag::Byte(slot));
+    saved.put("id", NbtTag::String(format!("minecraft:{name}")));
+    saved.put("count", NbtTag::Int(count));
+    saved
+}
+
+pub fn by_key(saved: &NbtCompound) -> BTreeMap<&str, &NbtTag> {
+    saved
+        .child_tags
+        .iter()
+        .map(|(key, value)| (key.as_str(), value))
+        .collect()
 }
 
 pub fn restore(world: &mut World, snapshot: &PersistedSnapshot) -> Entity {

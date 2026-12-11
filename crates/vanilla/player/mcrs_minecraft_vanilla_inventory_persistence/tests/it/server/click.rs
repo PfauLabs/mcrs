@@ -21,7 +21,6 @@ use mcrs_minecraft_engine_slot_gate::Gate;
 use mcrs_minecraft_engine_slot_gate::SlotAccess;
 use mcrs_minecraft_engine_slot_gate::SlotPolicy;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
-use mcrs_minecraft_item::ItemStackWithSlot;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_shape::NoNames;
@@ -50,7 +49,7 @@ use crate::server::fixture::equippable;
 use crate::server::fixture::first_menu_sync;
 use crate::server::fixture::holders;
 use crate::server::fixture::named_stone;
-use crate::server::fixture::saved;
+use crate::server::fixture::slotted;
 use crate::server::fixture::stacks;
 use crate::server::fixture::wearing;
 
@@ -59,10 +58,7 @@ pub(crate) const HOTBAR_0: u16 = 36;
 const HOTBAR_1: u16 = 37;
 
 pub(crate) fn joined(world: &mut World) -> Entity {
-    let inventory = vec![ItemStackWithSlot {
-        slot: 0,
-        stack: saved("stone", 5),
-    }];
+    let inventory = vec![slotted(0, "stone", 5)];
     let mut file = PersistedSnapshot::new();
     file.put(&["Inventory"], &inventory).expect("the inventory");
     let player = world.spawn((Player, Owner(SESSION))).id();
