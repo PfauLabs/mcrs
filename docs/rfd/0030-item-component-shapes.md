@@ -1504,6 +1504,15 @@ holds it as bytes, as it holds 78 types today.
 10. `predicate` and `model` read and compare by type id.
 11. `predicate`, `loot_condition` and `loot_table` read an item predicate as a value, through
     the saved read and the cursor. The serde decoder of the 15 predicate types in `item` ends.
+    - The step ends each reader outside `item`. The file `component/predicate.rs` of `item`
+      stays, because `ProtoStack` still reads it. It ends with the first model of the stack
+      (step 5 of #1114).
+    - The step also covers the block predicate of `match_block` and of a location predicate,
+      the mob effects predicate, and the maps `components` and `predicates` of an entity
+      predicate. Each reads through a standalone root of the shape file (STK-SHP-065).
+    - A file holds such a value unread, as an NBT tag. The bake runs the saved read with the
+      names of the registries, and then reads the bytes through the cursor.
+    - `location_predicate` drops its dependency on `item` and depends on `item_shape`.
 
 Steps 4c, 5 and 6 change no behaviour for the 44 types. They add a wire check, a saved form
 and a hash for the other 78 types, so they are not a `refactor`. At most three old paths are
