@@ -1,6 +1,6 @@
 use core::fmt;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum LocationIssue {
     UnloadedBlockTags,
@@ -8,14 +8,18 @@ pub enum LocationIssue {
     UnloadedBiomeTags,
     UnloadedStructureTags,
     UnloadedDimensions,
-    UnreadableBlockPredicate,
+    UnreadableBlockPredicate(Option<String>),
 }
 
 impl fmt::Display for LocationIssue {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let missing = match self {
-            LocationIssue::UnreadableBlockPredicate => {
-                return f.write_str("the block predicate does not match its shape");
+            LocationIssue::UnreadableBlockPredicate(cause) => {
+                f.write_str("the block predicate does not match its shape")?;
+                return match cause {
+                    Some(cause) => write!(f, ": {cause}"),
+                    None => Ok(()),
+                };
             }
             LocationIssue::UnloadedBlockTags => "block tags",
             LocationIssue::UnloadedFluidTags => "fluid tags",

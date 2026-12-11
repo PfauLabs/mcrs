@@ -236,6 +236,27 @@ fn reg_fld_614_the_block_of_a_location_is_one_predicate() {
 }
 
 #[test]
+fn an_unknown_block_of_a_location_is_named_in_the_problem() {
+    let file: ConditionFile = serde_json::from_str(
+        r#"{"type": "minecraft:location_check", "predicate": {"block": {"blocks": "minecraft:no_such_block"}}}"#,
+    )
+    .expect("the condition file decodes");
+    let items = test_item_table();
+    let names = RegistryNames::new(loot_registries(), &items);
+    let problems = ConditionBaker::new(&test_corpus().0.0, loot_registries(), &names, &VANILLA)
+        .expect("the loot registries are declared")
+        .condition(&file)
+        .report
+        .problems;
+    let text: Vec<String> = problems.iter().map(ToString::to_string).collect();
+    assert!(
+        text.iter()
+            .any(|problem| problem.contains("minecraft:no_such_block")),
+        "{text:?}"
+    );
+}
+
+#[test]
 fn reg_fld_719_720_a_value_and_a_range_decode_by_their_form() {
     let attribute = |name: &str, value: &str| {
         format!(

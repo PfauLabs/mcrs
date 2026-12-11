@@ -6,10 +6,13 @@ use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use serde::de;
 use serde::ser;
 
+use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_resource::ResourceLocationBuf;
+
 use crate::name_table::NameTable;
 use crate::shape::RootId;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ShapeError {
     UnexpectedEnd,
     Malformed,
@@ -27,6 +30,7 @@ pub enum ShapeError {
     Root {
         root: RootId,
         fault: ShapeFault,
+        name: Option<ResourceLocationBuf>,
     },
 }
 
@@ -44,6 +48,7 @@ impl ShapeError {
             RootId::Predicate(_) | RootId::Named(_) => Self::Root {
                 root,
                 fault: ShapeFault::BadShape,
+                name: None,
             },
         }
     }
@@ -54,6 +59,7 @@ impl ShapeError {
             RootId::Predicate(_) | RootId::Named(_) => Self::Root {
                 root,
                 fault: ShapeFault::UnknownEntry(table),
+                name: None,
             },
         }
     }
@@ -64,7 +70,19 @@ impl ShapeError {
             RootId::Predicate(_) | RootId::Named(_) => Self::Root {
                 root,
                 fault: ShapeFault::UnknownTag(table),
+                name: None,
             },
+        }
+    }
+
+    pub(crate) fn naming(self, unknown: ResourceLocation<'_>) -> Self {
+        match self {
+            Self::Root { root, fault, .. } => Self::Root {
+                root,
+                fault,
+                name: Some(unknown.to_buf()),
+            },
+            other => other,
         }
     }
 }
@@ -95,19 +113,25 @@ impl fmt::Display for ShapeError {
                 component.0
             ),
             Self::TooDeep => formatter.write_str("the value is deeper than 512 levels"),
-            Self::Root { root, fault } => match fault {
-                ShapeFault::BadShape => {
-                    write!(formatter, "the value of {root:?} does not match its shape")
+            Self::Root { root, fault, name } => {
+                match fault {
+                    ShapeFault::BadShape => {
+                        write!(formatter, "the value of {root:?} does not match its shape")?;
+                    }
+                    ShapeFault::UnknownEntry(table) => write!(
+                        formatter,
+                        "the value of {root:?} names an unknown entry of {table:?}"
+                    )?,
+                    ShapeFault::UnknownTag(table) => write!(
+                        formatter,
+                        "the value of {root:?} names an unknown tag of {table:?}"
+                    )?,
                 }
-                ShapeFault::UnknownEntry(table) => write!(
-                    formatter,
-                    "the value of {root:?} names an unknown entry of {table:?}"
-                ),
-                ShapeFault::UnknownTag(table) => write!(
-                    formatter,
-                    "the value of {root:?} names an unknown tag of {table:?}"
-                ),
-            },
+                match name {
+                    Some(name) => write!(formatter, ": {name}"),
+                    None => Ok(()),
+                }
+            }
         }
     }
 }

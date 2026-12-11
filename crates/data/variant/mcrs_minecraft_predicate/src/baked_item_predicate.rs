@@ -5,7 +5,7 @@ use mcrs_minecraft_item_shape::shapes::{
     ITEM_PREDICATE_COUNT, ITEM_PREDICATE_ITEMS, ITEM_PREDICATE_PREDICATES, ITEM_PREDICATE_ROOT,
     SHAPES,
 };
-use mcrs_minecraft_item_shape::{NameLookup, SavedSeed, ShapeError, ValueRef, ValueView};
+use mcrs_minecraft_item_shape::{NameLookup, SavedSeed, ValueRef, ValueView};
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_item_table::StackWithTable;
@@ -20,9 +20,9 @@ use crate::component_holder::ComponentHolder;
 use crate::exact_component::ExactComponent;
 use crate::item_subject::ItemSubject;
 use crate::predicate_issue::PredicateIssue;
-use crate::saved_leaf::{id_bits, int_bounds, present};
+use crate::saved_leaf::{id_bits, int_bounds, present, unreadable};
 
-const UNREADABLE: PredicateIssue = PredicateIssue::UnreadableItemPredicate;
+const UNREADABLE: PredicateIssue = PredicateIssue::UnreadableItemPredicate(None);
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct BakedItemPredicate {
@@ -42,7 +42,7 @@ impl BakedItemPredicate {
         SavedSeed::at_root(SHAPES, ITEM_PREDICATE_ROOT, names, &mut bytes)
             .ok_or(UNREADABLE)?
             .deserialize(TagDeserializer(saved))
-            .map_err(|_| UNREADABLE)?;
+            .map_err(|error| PredicateIssue::UnreadableItemPredicate(Some(error.to_string())))?;
         let value = ValueRef::at_root(&SHAPES, ITEM_PREDICATE_ROOT, &bytes).ok_or(UNREADABLE)?;
         let ValueView::Record(record) = ValueView::of(value).map_err(unreadable)? else {
             return Err(UNREADABLE);
@@ -125,8 +125,4 @@ fn exact_components<L: NameLookup>(
             ExactComponent::bake_bytes(kind, value, names)
         })
         .collect()
-}
-
-fn unreadable(_: ShapeError) -> PredicateIssue {
-    UNREADABLE
 }

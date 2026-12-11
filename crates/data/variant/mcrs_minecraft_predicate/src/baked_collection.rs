@@ -2,13 +2,13 @@ use mcrs_minecraft_item_shape::shapes::{
     COLLECTION_ATTRIBUTE_MODIFIERS_CONTAINS, COLLECTION_ATTRIBUTE_MODIFIERS_COUNT,
     COLLECTION_ATTRIBUTE_MODIFIERS_SIZE,
 };
-use mcrs_minecraft_item_shape::{Elements, ShapeError, ValueRef, ValueView};
+use mcrs_minecraft_item_shape::{Elements, ValueRef, ValueView};
 use mcrs_minecraft_value_provider::bounds::MinMaxBounds;
 
 use crate::predicate_issue::PredicateIssue;
-use crate::saved_leaf::{int_bounds, present};
+use crate::saved_leaf::{int_bounds, present, unreadable};
 
-const UNREADABLE: PredicateIssue = PredicateIssue::UnreadableItemPredicate;
+const UNREADABLE: PredicateIssue = PredicateIssue::UnreadableItemPredicate(None);
 const COUNT_TEST: u8 = 0;
 const COUNT_COUNT: u8 = 1;
 
@@ -30,7 +30,6 @@ impl<P> BakedCollection<P> {
         value: ValueRef<'_>,
         mut read: impl FnMut(ValueRef<'_>) -> Result<P, PredicateIssue>,
     ) -> Result<Self, PredicateIssue> {
-        let unreadable = |_: ShapeError| UNREADABLE;
         let ValueView::Record(record) = ValueView::of(value).map_err(unreadable)? else {
             return Err(UNREADABLE);
         };

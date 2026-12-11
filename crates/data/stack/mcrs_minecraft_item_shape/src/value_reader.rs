@@ -573,10 +573,12 @@ impl<'t, L: NameLookup> ValueReader<'t, L> {
             .split_at_checked(length)
             .ok_or(ShapeError::UnexpectedEnd)?;
         *input = rest;
-        let unknown = ShapeError::unknown_tag(self.root, table);
         let name = core::str::from_utf8(text).map_err(|_| self.bad())?;
         let name = ResourceLocation::read(name).map_err(|_| self.bad())?;
-        let id = self.names.tag_id(table, name).ok_or(unknown)?;
+        let id = self
+            .names
+            .tag_id(table, name)
+            .ok_or_else(|| ShapeError::unknown_tag(self.root, table).naming(name))?;
         self.put_var_int(i32::from(id), output)
     }
 

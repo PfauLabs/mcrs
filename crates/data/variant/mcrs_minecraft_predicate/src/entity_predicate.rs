@@ -41,7 +41,7 @@ use mcrs_minecraft_predicate_key::entity_sub_predicate_type_keys::EntitySubPredi
 use mcrs_minecraft_predicate_key::stat_type_keys::StatType;
 
 const MAX_NESTED_ENTITY_PREDICATES: usize = 32;
-const UNREADABLE: PredicateIssue = PredicateIssue::UnreadableEntityPredicate;
+const UNREADABLE: PredicateIssue = PredicateIssue::UnreadableEntityPredicate(None);
 const EFFECT_AMPLIFIER: u8 = 0;
 const EFFECT_DURATION: u8 = 1;
 const EFFECT_AMBIENT: u8 = 2;
@@ -311,12 +311,12 @@ fn saved_bytes<L: NameLookup>(
     SavedSeed::at_root(SHAPES, root, names, &mut bytes)
         .ok_or(UNREADABLE)?
         .deserialize(TagDeserializer(saved))
-        .map_err(|_| UNREADABLE)?;
+        .map_err(|error| PredicateIssue::UnreadableEntityPredicate(Some(error.to_string())))?;
     Ok(bytes)
 }
 
-fn unreadable(_: ShapeError) -> PredicateIssue {
-    UNREADABLE
+fn unreadable(error: ShapeError) -> PredicateIssue {
+    PredicateIssue::UnreadableEntityPredicate(Some(error.to_string()))
 }
 
 fn holds_entries<L: NameLookup>(

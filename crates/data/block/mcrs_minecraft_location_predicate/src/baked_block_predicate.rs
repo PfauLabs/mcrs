@@ -54,11 +54,11 @@ impl BakedBlockPredicate {
     ) -> Result<Self, LocationIssue> {
         let mut bytes = Vec::new();
         SavedSeed::at_root(SHAPES, BLOCK_PREDICATE_ROOT, names, &mut bytes)
-            .ok_or(LocationIssue::UnreadableBlockPredicate)?
+            .ok_or(LocationIssue::UnreadableBlockPredicate(None))?
             .deserialize(TagDeserializer(saved))
-            .map_err(|_| LocationIssue::UnreadableBlockPredicate)?;
+            .map_err(|error| LocationIssue::UnreadableBlockPredicate(Some(error.to_string())))?;
         let value = ValueRef::at_root(&SHAPES, BLOCK_PREDICATE_ROOT, &bytes)
-            .ok_or(LocationIssue::UnreadableBlockPredicate)?;
+            .ok_or(LocationIssue::UnreadableBlockPredicate(None))?;
         Self::bake(value, BlockForm::World, registries, definitions)
     }
 
@@ -68,30 +68,29 @@ impl BakedBlockPredicate {
         registries: &Registries,
         definitions: &BlockDefinitions,
     ) -> Result<Self, LocationIssue> {
-        let read = |_: ShapeError| LocationIssue::UnreadableBlockPredicate;
-        let ValueView::Record(record) = ValueView::of(value).map_err(read)? else {
-            return Err(LocationIssue::UnreadableBlockPredicate);
+        let ValueView::Record(record) = ValueView::of(value).map_err(unreadable)? else {
+            return Err(LocationIssue::UnreadableBlockPredicate(None));
         };
-        let field = |index: u8| record.field(index).map_err(read);
+        let field = |index: u8| record.field(index).map_err(unreadable);
         let blocks = present(field(BLOCK_PREDICATE_BLOCKS)?)
-            .map_err(read)?
+            .map_err(unreadable)?
             .map(|set| block_set(set, registries, definitions))
             .transpose()?;
         let state = present(field(BLOCK_PREDICATE_STATE)?)
-            .map_err(read)?
+            .map_err(unreadable)?
             .map(state_properties)
             .transpose()
-            .map_err(read)?;
+            .map_err(unreadable)?;
         let nbt = present(field(BLOCK_PREDICATE_NBT)?)
-            .map_err(read)?
+            .map_err(unreadable)?
             .map(compound)
             .transpose()
-            .map_err(read)?;
+            .map_err(unreadable)?;
         let components = match form {
             BlockForm::Held => ComponentTest::Absent,
             BlockForm::World => {
-                if is_empty(field(BLOCK_PREDICATE_COMPONENTS)?).map_err(read)?
-                    && is_empty(field(BLOCK_PREDICATE_PREDICATES)?).map_err(read)?
+                if is_empty(field(BLOCK_PREDICATE_COMPONENTS)?).map_err(unreadable)?
+                    && is_empty(field(BLOCK_PREDICATE_PREDICATES)?).map_err(unreadable)?
                 {
                     ComponentTest::Absent
                 } else {
@@ -191,13 +190,16 @@ fn is_empty(value: ValueRef<'_>) -> Result<bool, ShapeError> {
     }
 }
 
+fn unreadable(error: ShapeError) -> LocationIssue {
+    LocationIssue::UnreadableBlockPredicate(Some(error.to_string()))
+}
+
 fn block_set(
     value: ValueRef<'_>,
     registries: &Registries,
     definitions: &BlockDefinitions,
 ) -> Result<IdSet<Block>, LocationIssue> {
-    let unreadable = LocationIssue::UnreadableBlockPredicate;
-    match ValueView::of(value).map_err(|_| unreadable)? {
+    match ValueView::of(value).map_err(unreadable)? {
         ValueView::EntrySet(EntrySet::Tag(number)) => {
             let tags = registries
                 .tags::<Block>()
@@ -205,7 +207,7 @@ fn block_set(
             tags.iter()
                 .find_map(|(tag, _)| (i32::try_from(tag.index()) == Ok(number)).then_some(tag))
                 .map(IdSet::Tag)
-                .ok_or(unreadable)
+                .ok_or(LocationIssue::UnreadableBlockPredicate(None))
         }
         ValueView::EntrySet(EntrySet::Ids(ids)) => {
             let count = definitions.blocks().len();
@@ -215,12 +217,12 @@ fn block_set(
                     .ok()
                     .and_then(|id| u16::try_from(id).ok())
                     .and_then(|id| Id::checked(id, count))
-                    .ok_or(unreadable)?;
+                    .ok_or(LocationIssue::UnreadableBlockPredicate(None))?;
                 list.push(id);
             }
             Ok(IdSet::List(list.into()))
         }
-        _ => Err(unreadable),
+        _ => Err(LocationIssue::UnreadableBlockPredicate(None)),
     }
 }
 

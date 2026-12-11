@@ -2,7 +2,7 @@ use core::fmt;
 
 use mcrs_minecraft_location_predicate::LocationIssue;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum PredicateIssue {
     Location(LocationIssue),
@@ -11,8 +11,8 @@ pub enum PredicateIssue {
     UnloadedAttributeTags,
     UnnamedEntry,
     UnreadableComponent,
-    UnreadableItemPredicate,
-    UnreadableEntityPredicate,
+    UnreadableItemPredicate(Option<String>),
+    UnreadableEntityPredicate(Option<String>),
     UnloadedEntityTypeTags,
     UnloadedEntityTypes,
     UnloadedDamageTypeTags,
@@ -35,19 +35,28 @@ impl fmt::Display for PredicateIssue {
             PredicateIssue::UnreadableComponent => {
                 return f.write_str("the stack codec rejects a component of the predicate");
             }
-            PredicateIssue::UnreadableItemPredicate => {
-                return f.write_str("the shape of the item predicate rejects its saved form");
+            PredicateIssue::UnreadableItemPredicate(cause) => {
+                f.write_str("the shape of the item predicate rejects its saved form")?;
+                return with_cause(f, cause.as_deref());
             }
-            PredicateIssue::UnreadableEntityPredicate => {
-                return f.write_str(
+            PredicateIssue::UnreadableEntityPredicate(cause) => {
+                f.write_str(
                     "the shape of the effects, components or predicates of the entity predicate rejects its saved form",
-                );
+                )?;
+                return with_cause(f, cause.as_deref());
             }
             PredicateIssue::UnloadedEntityTypeTags => "entity type tags",
             PredicateIssue::UnloadedEntityTypes => "entity type registry",
             PredicateIssue::UnloadedDamageTypeTags => "damage type tags",
         };
         write!(f, "the registry set has no {missing}")
+    }
+}
+
+fn with_cause(f: &mut fmt::Formatter<'_>, cause: Option<&str>) -> fmt::Result {
+    match cause {
+        Some(cause) => write!(f, ": {cause}"),
+        None => Ok(()),
     }
 }
 

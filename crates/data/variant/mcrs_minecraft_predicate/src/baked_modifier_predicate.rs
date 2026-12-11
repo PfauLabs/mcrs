@@ -8,15 +8,15 @@ use mcrs_minecraft_item_shape::shapes::{
     ATTRIBUTE_MODIFIER_PREDICATE_ID, ATTRIBUTE_MODIFIER_PREDICATE_OPERATION,
     ATTRIBUTE_MODIFIER_PREDICATE_SLOT,
 };
-use mcrs_minecraft_item_shape::{Leaf, ShapeError, ValueRef, ValueView};
+use mcrs_minecraft_item_shape::{Leaf, ValueRef, ValueView};
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
 use mcrs_minecraft_value_provider::bounds::MinMaxBounds;
 
 use crate::predicate_issue::PredicateIssue;
-use crate::saved_leaf::{double_bounds, id_bits, present};
+use crate::saved_leaf::{double_bounds, id_bits, present, unreadable};
 
-const UNREADABLE: PredicateIssue = PredicateIssue::UnreadableItemPredicate;
+const UNREADABLE: PredicateIssue = PredicateIssue::UnreadableItemPredicate(None);
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct BakedModifierPredicate {
@@ -32,7 +32,6 @@ impl BakedModifierPredicate {
         value: ValueRef<'_>,
         registries: &Registries,
     ) -> Result<Self, PredicateIssue> {
-        let unreadable = |_: ShapeError| UNREADABLE;
         let ValueView::Record(record) = ValueView::of(value).map_err(unreadable)? else {
             return Err(UNREADABLE);
         };

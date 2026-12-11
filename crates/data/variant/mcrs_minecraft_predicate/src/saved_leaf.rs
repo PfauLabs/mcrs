@@ -6,7 +6,7 @@ use mcrs_minecraft_value_provider::bounds::MinMaxBounds;
 
 use crate::predicate_issue::PredicateIssue;
 
-const UNREADABLE: PredicateIssue = PredicateIssue::UnreadableItemPredicate;
+const UNREADABLE: PredicateIssue = PredicateIssue::UnreadableItemPredicate(None);
 
 pub(crate) fn present(value: ValueRef<'_>) -> Result<Option<ValueRef<'_>>, ShapeError> {
     match ValueView::of(value)? {
@@ -34,7 +34,7 @@ pub(crate) fn id_bits<R: Registered>(
     registries: &Registries,
     unloaded: PredicateIssue,
 ) -> Result<FixedBitSet, PredicateIssue> {
-    match ValueView::of(value).map_err(|_| UNREADABLE)? {
+    match ValueView::of(value).map_err(unreadable)? {
         ValueView::EntrySet(EntrySet::Tag(number)) => {
             let tags = registries.tags::<R>().ok_or(unloaded)?;
             let tag = tags
@@ -55,4 +55,8 @@ pub(crate) fn id_bits<R: Registered>(
             .collect(),
         _ => Err(UNREADABLE),
     }
+}
+
+pub(crate) fn unreadable(error: ShapeError) -> PredicateIssue {
+    PredicateIssue::UnreadableItemPredicate(Some(error.to_string()))
 }

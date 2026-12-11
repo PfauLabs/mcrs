@@ -83,7 +83,7 @@ impl<'a, L: NameLookup> ConditionBaker<'a, L> {
         names: &'a L,
         entries: &'a NamedEntries,
     ) -> Result<Self, LootRegistriesMissing> {
-        let smoke = entries.smoke.as_ref().err().copied();
+        let smoke = entries.smoke.as_ref().err().cloned();
         let named = NamedSource::Baked(entries);
         Self::with_named(definitions, registries, names, smoke, named)
     }
@@ -94,7 +94,7 @@ impl<'a, L: NameLookup> ConditionBaker<'a, L> {
         names: &'a L,
         smoke: Result<&SmokeTable, &PredicateIssue>,
     ) -> Result<Self, LootRegistriesMissing> {
-        let smoke = smoke.err().copied();
+        let smoke = smoke.err().cloned();
         let named = NamedSource::Recording(Vec::new());
         Self::with_named(definitions, registries, names, smoke, named)
     }
@@ -310,12 +310,12 @@ impl<'a, L: NameLookup> ConditionBaker<'a, L> {
     }
 
     fn needs_smoke(&mut self) -> Option<()> {
-        match self.smoke {
+        match &self.smoke {
             None => Some(()),
             Some(issue) => {
                 self.report
                     .problems
-                    .push(ConditionProblem::Predicate(issue));
+                    .push(ConditionProblem::Predicate(issue.clone()));
                 None
             }
         }

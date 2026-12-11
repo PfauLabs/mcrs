@@ -418,41 +418,41 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
     }
 
     fn entry_id(self, table: NameTable, text: &str) -> Result<i32, ShapeError> {
+        let name = self.location(text)?;
         self.names
-            .id(table, self.location(text)?)
+            .id(table, name)
             .map(i32::from)
-            .ok_or(ShapeError::unknown_entry(self.root, table))
+            .ok_or_else(|| ShapeError::unknown_entry(self.root, table).naming(name))
     }
 
     fn scalar(self, node: NodeId, scalar: Scalar<'_>, out: &mut Vec<u8>) -> Result<(), ShapeError> {
         let (_, shape) = self.unwrap(node, out)?;
-        let bad = self.bad();
         match shape {
-            Shape::Bool => out.push(u8::from(scalar.boolean().ok_or(bad)?)),
+            Shape::Bool => out.push(u8::from(scalar.boolean().ok_or_else(|| self.bad())?)),
             Shape::Byte(_) => {
-                let byte = scalar.int().ok_or(bad)? as u8;
+                let byte = scalar.int().ok_or_else(|| self.bad())? as u8;
                 self.var_int(i32::from(byte), out)?;
             }
             Shape::Int { min, max, .. } => {
-                let int = scalar.int().ok_or(bad)?;
+                let int = scalar.int().ok_or_else(|| self.bad())?;
                 if !(*min..=*max).contains(&int) {
-                    return Err(bad);
+                    return Err(self.bad());
                 }
                 self.var_int(int, out)?;
             }
-            Shape::FixedInt(_) => out.extend(scalar.int().ok_or(bad)?.to_be_bytes()),
-            Shape::Long => out.extend(scalar.long().ok_or(bad)?.to_be_bytes()),
+            Shape::FixedInt(_) => out.extend(scalar.int().ok_or_else(|| self.bad())?.to_be_bytes()),
+            Shape::Long => out.extend(scalar.long().ok_or_else(|| self.bad())?.to_be_bytes()),
             Shape::Float(range) => {
-                let float = scalar.float().ok_or(bad)?;
+                let float = scalar.float().ok_or_else(|| self.bad())?;
                 if !in_range(*range, float) {
-                    return Err(bad);
+                    return Err(self.bad());
                 }
                 out.extend(float.to_be_bytes());
             }
-            Shape::Double => out.extend(scalar.double().ok_or(bad)?.to_be_bytes()),
+            Shape::Double => out.extend(scalar.double().ok_or_else(|| self.bad())?.to_be_bytes()),
             Shape::Bounds(number) => self.bounds(*number, Some(scalar), Some(scalar), out)?,
             Shape::String { max, chars } => {
-                self.string(scalar.text().ok_or(bad)?, *max, *chars, out)?;
+                self.string(scalar.text().ok_or_else(|| self.bad())?, *max, *chars, out)?;
             }
             _ => return self.named(shape, scalar, out),
         }
@@ -525,10 +525,9 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
         scalar: Scalar<'_>,
         out: &mut Vec<u8>,
     ) -> Result<(), ShapeError> {
-        let bad = self.bad();
         match shape {
             Shape::Name => {
-                let name = self.location(scalar.text().ok_or(bad)?)?;
+                let name = self.location(scalar.text().ok_or_else(|| self.bad())?)?;
                 self.count(name.len(), out)?;
                 out.extend(name.namespace().as_bytes());
                 out.push(b':');
@@ -538,25 +537,30 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
             Shape::Entry(table) => {
                 let id = match (self.entries, scalar) {
                     (EntryMode::Name, scalar) => {
-                        self.entry_id(*table, scalar.text().ok_or(bad)?)?
+                        self.entry_id(*table, scalar.text().ok_or_else(|| self.bad())?)?
                     }
                     (EntryMode::Id, Scalar::Int(number)) => {
-                        i32::from(u16::try_from(number).map_err(|_| bad)?)
+                        i32::from(u16::try_from(number).map_err(|_| self.bad())?)
                     }
-                    (EntryMode::Id, _) => return Err(bad),
+                    (EntryMode::Id, _) => return Err(self.bad()),
                 };
                 self.var_int(id, out)
             }
             Shape::Word(words) => {
-                let text = scalar.text().ok_or(bad)?;
-                let word = words.iter().find(|word| word.name == text).ok_or(bad)?;
+                let text = scalar.text().ok_or_else(|| self.bad())?;
+                let word = words
+                    .iter()
+                    .find(|word| word.name == text)
+                    .ok_or_else(|| self.bad())?;
                 self.var_int(word.id, out)
             }
             Shape::EntryOrInline { registry, .. } => {
-                let id = self.entry_id(*registry, scalar.text().ok_or(bad)?)?;
+                let id = self.entry_id(*registry, scalar.text().ok_or_else(|| self.bad())?)?;
                 self.var_int(id.saturating_add(1), out)
             }
-            Shape::EntrySet(table) => self.entry_set(*table, scalar.text().ok_or(bad)?, out),
+            Shape::EntrySet(table) => {
+                self.entry_set(*table, scalar.text().ok_or_else(|| self.bad())?, out)
+            }
             Shape::List {
                 item,
                 min,
@@ -581,8 +585,8 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
                 order,
                 cases,
             } => self.scalar_choice(*order, cases, scalar, out),
-            Shape::Stack => self.item_only(scalar.text().ok_or(bad)?, out),
-            _ => Err(bad),
+            Shape::Stack => self.item_only(scalar.text().ok_or_else(|| self.bad())?, out),
+            _ => Err(self.bad()),
         }
     }
 
@@ -614,10 +618,11 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
             self.var_int(2, out)?;
             return self.var_int(self.entry_id(table, text)?, out);
         };
+        let name = self.location(tag)?;
         let id = self
             .names
-            .tag_id(table, self.location(tag)?)
-            .ok_or(ShapeError::unknown_tag(self.root, table))?;
+            .tag_id(table, name)
+            .ok_or_else(|| ShapeError::unknown_tag(self.root, table).naming(name))?;
         self.var_int(0, out)?;
         self.var_int(i32::from(id), out)
     }
@@ -677,7 +682,6 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
         out: &mut Vec<u8>,
     ) -> Result<(), A::Error> {
         let (_, shape) = self.unwrap(node, out).map_err(fail)?;
-        let bad = self.bad();
         match shape {
             Shape::List { item, min, max, .. } => {
                 let start = out.len();
@@ -690,7 +694,7 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
                 if u32::try_from(read) == Ok(*count) {
                     Ok(())
                 } else {
-                    Err(fail(bad))
+                    Err(fail(self.bad()))
                 }
             }
             Shape::Set { item } => self.set(*item, seq, out),
@@ -705,7 +709,7 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
             }
             Shape::Position => {
                 for number in self.numbers::<3, A>(seq)? {
-                    let int = number.int().ok_or(bad).map_err(fail)?;
+                    let int = number.int().ok_or_else(|| self.bad()).map_err(fail)?;
                     self.var_int(int, out).map_err(fail)?;
                 }
                 Ok(())
@@ -715,7 +719,7 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
                 let [Some(red), Some(green), Some(blue)] =
                     numbers.map(|number| number.float().map(channel))
                 else {
-                    return Err(fail(bad));
+                    return Err(fail(self.bad()));
                 };
                 let argb = 0xFF00_0000 | red << 16 | green << 8 | blue;
                 out.extend(argb.to_be_bytes());
@@ -1144,17 +1148,16 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
         at: usize,
         out: &[u8],
     ) -> Result<(Field, Range<usize>), ShapeError> {
-        let bad = self.bad();
-        let slot = usize::from(*out.get(at).ok_or(bad)?);
-        let index = usize::from(*out.get(at.saturating_add(1)).ok_or(bad)?);
-        let case = self.case(cases, slot).ok_or(bad)?;
-        let field = *case.fields.get(index).ok_or(bad)?;
+        let slot = usize::from(*out.get(at).ok_or_else(|| self.bad())?);
+        let index = usize::from(*out.get(at.saturating_add(1)).ok_or_else(|| self.bad())?);
+        let case = self.case(cases, slot).ok_or_else(|| self.bad())?;
+        let field = *case.fields.get(index).ok_or_else(|| self.bad())?;
         let header = at.saturating_add(2);
         let start = header.saturating_add(ENTRY_LENGTH);
-        let length = out.get(header..start).ok_or(bad)?;
-        let length = u32::from_le_bytes(length.try_into().map_err(|_| bad)?);
-        let end = start.saturating_add(usize::try_from(length).map_err(|_| bad)?);
-        out.get(start..end).ok_or(bad)?;
+        let length = out.get(header..start).ok_or_else(|| self.bad())?;
+        let length = u32::from_le_bytes(length.try_into().map_err(|_| self.bad())?);
+        let end = start.saturating_add(usize::try_from(length).map_err(|_| self.bad())?);
+        out.get(start..end).ok_or_else(|| self.bad())?;
         Ok((field, start..end))
     }
 
@@ -1462,14 +1465,18 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
     }
 
     fn patch_entry(self, at: usize, out: &[u8]) -> Result<PatchEntry, ShapeError> {
-        let bad = self.bad();
-        let marker = *out.get(at).ok_or(bad)?;
+        let marker = *out.get(at).ok_or_else(|| self.bad())?;
         let start = at.saturating_add(1);
-        let mut rest = out.get(start..).ok_or(bad)?;
-        let raw = read_var_int(&mut rest, bad)?;
-        let component = u16::try_from(raw).map(ComponentType).map_err(|_| bad)?;
+        let mut rest = out.get(start..).ok_or_else(|| self.bad())?;
+        let raw = read_var_int(&mut rest, self.bad())?;
+        let component = u16::try_from(raw)
+            .map(ComponentType)
+            .map_err(|_| self.bad())?;
         if marker == VALUE {
-            let root = self.table.component_root(component).ok_or(bad)?;
+            let root = self
+                .table
+                .component_root(component)
+                .ok_or_else(|| self.bad())?;
             self.of(component).splitter().split(root, &mut rest)?;
         }
         Ok(PatchEntry {
@@ -1530,21 +1537,22 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
         scratch: usize,
         out: &mut Vec<u8>,
     ) -> Result<(), ShapeError> {
-        let bad = self.bad();
-        let item = item.ok_or(bad)?;
+        let item = item.ok_or_else(|| self.bad())?;
         let count = match count {
-            Some(count) => count.int().ok_or(bad)?,
+            Some(count) => count.int().ok_or_else(|| self.bad())?,
             None => 1,
         };
         if !(1..=MAX_COUNT).contains(&count) {
-            return Err(bad);
+            return Err(self.bad());
         }
         let entries = scratch..out.len();
         let mut counts = [0_usize; 2];
         let mut at = entries.start;
         while at < entries.end {
             let entry = self.patch_entry(at, out)?;
-            let kind = counts.get_mut(usize::from(entry.marker)).ok_or(bad)?;
+            let kind = counts
+                .get_mut(usize::from(entry.marker))
+                .ok_or_else(|| self.bad())?;
             *kind = kind.saturating_add(1);
             at = entry.end;
         }
@@ -1585,17 +1593,15 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
     }
 
     fn slot_entry(self, at: usize, out: &[u8]) -> Result<(i32, Range<usize>), ShapeError> {
-        let bad = self.bad();
         let start = at.saturating_add(SLOT_SIZE);
-        let slot = out.get(at..start).ok_or(bad)?;
-        let slot = i32::from_be_bytes(slot.try_into().map_err(|_| bad)?);
-        let mut rest = out.get(start..).ok_or(bad)?;
+        let slot = out.get(at..start).ok_or_else(|| self.bad())?;
+        let slot = i32::from_be_bytes(slot.try_into().map_err(|_| self.bad())?);
+        let mut rest = out.get(start..).ok_or_else(|| self.bad())?;
         let stack = self.splitter().split_stack(&mut rest)?;
         Ok((slot, start..start.saturating_add(stack.len())))
     }
 
     fn finish_slots(self, max: u32, scratch: usize, out: &mut Vec<u8>) -> Result<(), ShapeError> {
-        let bad = self.bad();
         let entries = scratch..out.len();
         let mut kept: usize = 0;
         let mut at = entries.start;
@@ -1605,7 +1611,7 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
                 .ok()
                 .filter(|slot| *slot < max)
                 .and_then(|slot| usize::try_from(slot).ok())
-                .ok_or(bad)?;
+                .ok_or_else(|| self.bad())?;
             kept = kept.max(slot.saturating_add(1));
             at = stack.end;
         }

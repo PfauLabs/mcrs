@@ -2,7 +2,7 @@ use mcrs_minecraft_enchantment::Enchantments;
 use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataComponentPredicateType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_equipment::AttributeModifiers;
-use mcrs_minecraft_item_shape::{EntryKey, Holds, ShapeError, ValueRef, ValueView};
+use mcrs_minecraft_item_shape::{EntryKey, Holds, ValueRef, ValueView};
 use mcrs_minecraft_item_stack::Damage;
 use mcrs_minecraft_item_stack::MaxDamage;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
@@ -15,9 +15,9 @@ use crate::baked_enchantment_predicate::BakedEnchantmentPredicate;
 use crate::baked_modifier_predicate::BakedModifierPredicate;
 use crate::component_holder::ComponentHolder;
 use crate::predicate_issue::PredicateIssue;
-use crate::saved_leaf::{int_bounds, present};
+use crate::saved_leaf::{int_bounds, present, unreadable};
 
-const UNREADABLE: PredicateIssue = PredicateIssue::UnreadableItemPredicate;
+const UNREADABLE: PredicateIssue = PredicateIssue::UnreadableItemPredicate(None);
 const DAMAGE_DURABILITY: u8 = 0;
 const DAMAGE_DAMAGE: u8 = 1;
 const ATTRIBUTE_MODIFIERS_MODIFIERS: u8 = 0;
@@ -44,7 +44,6 @@ impl BakedComponentPredicate {
         value: ValueRef<'_>,
         registries: &Registries,
     ) -> Result<Self, PredicateIssue> {
-        let unreadable = |_: ShapeError| UNREADABLE;
         let id = match key {
             EntryKey::Component(component) => {
                 return DataComponentType::ALL
