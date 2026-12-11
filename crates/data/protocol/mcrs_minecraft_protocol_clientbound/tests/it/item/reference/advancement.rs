@@ -1,6 +1,5 @@
 use crate::item::harness::WireCodec;
-use mcrs_minecraft_item::{ComponentPatch, Template, Text};
-use mcrs_minecraft_item_key::item_keys::Item;
+use mcrs_minecraft_item::{ItemValue, Text};
 use mcrs_minecraft_protocol::{Decode, Encode};
 use mcrs_minecraft_protocol_clientbound::advancement::{
     Advancement, AdvancementProgress, AdvancementType, CriterionProgress, DisplayInfo,
@@ -20,12 +19,10 @@ fn id(text: &str) -> ResourceLocationBuf {
     ResourceLocationBuf::read(text).unwrap()
 }
 
-fn item(path: &str, count: i32, components: &str) -> Template {
-    Template::new(
-        Item::read(&format!("minecraft:{path}")).unwrap().id(),
-        count,
-        read_json::<ComponentPatch>(components).unwrap(),
-    )
+fn item(path: &str, count: i32, components: &str) -> ItemValue {
+    read_json(&format!(
+        r#"{{"id":"minecraft:{path}","count":{count},"components":{components}}}"#
+    ))
     .unwrap()
 }
 

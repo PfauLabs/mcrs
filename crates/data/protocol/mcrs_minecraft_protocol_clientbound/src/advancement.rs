@@ -5,7 +5,7 @@ use mcrs_minecraft_registries::{FromWire, Refs, Resolved, Wire, registry_value};
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use serde::{Deserialize, Serialize};
 
-use mcrs_minecraft_item::Template;
+use mcrs_minecraft_item::ItemValue;
 use mcrs_minecraft_protocol::{Decode, Encode, Result};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -42,7 +42,7 @@ impl Decode<'_> for AdvancementType {
 #[derive(FromWire, Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct DisplayInfo<M: Refs = Resolved> {
-    pub icon: Template<M>,
+    pub icon: ItemValue<M>,
     pub title: Text<M::Nbt>,
     pub description: Text<M::Nbt>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -95,7 +95,7 @@ impl Decode<'_> for DisplayInfo<Wire> {
     fn decode(r: &mut &[u8]) -> Result<Self> {
         let title = Text::decode(r)?;
         let description = Text::decode(r)?;
-        let icon = Template::decode(r)?;
+        let icon = ItemValue::decode(r)?;
         let frame = AdvancementType::decode(r)?;
         let flags = i32::decode(r)?;
         let background = if flags & FLAG_BACKGROUND != 0 {

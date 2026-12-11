@@ -2,11 +2,9 @@ use mcrs_minecraft_fixtures::fixture;
 use std::collections::BTreeMap;
 use std::sync::{Arc, LazyLock};
 
-use mcrs_minecraft_codec::{Bounded, Validate};
+use mcrs_minecraft_codec::Validate;
 use mcrs_minecraft_item::data_component_type_keys::DataComponentType;
-use mcrs_minecraft_item::{
-    ComponentPatch, Damage, ItemComponentValue, Template, Text, TrimPattern, TrimPatternRef,
-};
+use mcrs_minecraft_item::{ItemValue, Text, TrimPattern, TrimPatternRef};
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_protocol::wire::MAX_NESTING;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
@@ -90,13 +88,8 @@ fn expected_entries() -> Vec<RecipeBookEntry> {
 }
 
 fn crafting_shapeless_entry() -> RecipeBookEntry {
-    let sword = Template::new(
-        key("diamond_sword"),
-        2,
-        ComponentPatch {
-            added: vec![ItemComponentValue::Damage(Damage(Bounded(3)))],
-            removed: vec![],
-        },
+    let sword: ItemValue = read_json(
+        r#"{"id":"minecraft:diamond_sword","count":2,"components":{"minecraft:damage":3}}"#,
     )
     .unwrap();
     RecipeBookEntry {
@@ -264,7 +257,7 @@ fn update_recipes_matches_vanilla() {
         SelectableRecipe {
             input: Ingredient(one("stone")),
             option_display: SlotDisplay::ItemStack {
-                item: Template::new(key("stone_bricks"), 4, ComponentPatch::EMPTY).unwrap(),
+                item: read_json(r#"{"id":"minecraft:stone_bricks","count":4}"#).unwrap(),
             },
         },
         SelectableRecipe {

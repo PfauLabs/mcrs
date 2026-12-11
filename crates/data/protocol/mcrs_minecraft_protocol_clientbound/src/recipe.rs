@@ -11,7 +11,7 @@ use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_registries::{FromWire, Refs, Resolved, Wire};
 use mcrs_minecraft_wire::{Decode, Encode};
 
-use mcrs_minecraft_item::Template;
+use mcrs_minecraft_item::ItemValue;
 use mcrs_minecraft_item::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::wire::nested;
@@ -32,7 +32,7 @@ pub enum SlotDisplay<M: Refs = Resolved> {
         item: M::Id<Item>,
     },
     ItemStack {
-        item: Template<M>,
+        item: ItemValue<M>,
     },
     Tag {
         tag: M::Set<Item>,
@@ -130,7 +130,7 @@ impl mcrs_minecraft_protocol::Decode<'_> for SlotDisplay<Wire> {
                     item: mcrs_minecraft_protocol::Decode::decode(r)?,
                 },
                 SlotDisplayType::ItemStack => Self::ItemStack {
-                    item: Template::decode(r)?,
+                    item: ItemValue::decode(r)?,
                 },
                 SlotDisplayType::Tag => Self::Tag {
                     tag: mcrs_minecraft_protocol::Decode::decode(r)?,
