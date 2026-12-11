@@ -175,7 +175,7 @@ A function of a trait implementation is not in the count. A wrapper is not in th
 ### What `wide-directory` counts
 
 The lint counts each directory, and a group directory is one of them. `crates/data/item` holds
-15 crates and `crates/data/variant` holds 14. `crates/data/block` holds 5.
+11 crates and `crates/data/variant` holds 14. `crates/data/block` holds 5.
 
 ### Other texts that name the files
 
@@ -225,11 +225,12 @@ The maintainer delegated these decisions. The author decided them on 2026-12-10.
 | Crate | Layer | Directory | Entries of `src/` | It holds |
 |---|---|---|---|---|
 | `location_predicate` | 4, data | `crates/data/block` | 11 | The location, block, fluid and light predicates, the view of a position, and the host over a closure |
-| `item_predicate` | 4, data | `crates/data/variant` | 10, before RFD 30 | The item predicate, the data component predicates and the collection predicate |
+| `item_predicate` | 4, data | `crates/data/item` | 11 | The item predicate, the data component predicates and the collection predicate |
 | `predicate` | 4, data | `crates/data/variant` | 14 | The entity predicate, its parts, the view of an entity, and the damage source predicate |
 
-`crates/data/variant` then holds 15 crates, which is the limit. `crates/data/item` is full
-today, so `item_predicate` cannot go there.
+`crates/data/item` then holds 12 crates, and `crates/data/variant` keeps 14. An earlier text
+of this RFD put `item_predicate` in `crates/data/variant`, because it counted 15 crates in
+`crates/data/item`. That count is not correct: the directory holds 11 crates.
 
 ### `location_predicate`
 
@@ -475,12 +476,29 @@ behaviour and leaves no re-export of a moved item. Each step that adds or moves 
    - Checks: a run of the skill `run-client`, because `item_model` is a render crate.
    - Conflicts: steps 10 and 11 of RFD 30, which change `item_model_eval.rs` and the item group.
 6. **`item_predicate`.** Type `refactor`. After steps 2, 3 and 5.
-   - Crates: `predicate`, the new `item_predicate`, `loot_condition`, `loot_table`,
-     `item_model`.
-   - Files: move the files of the item group, as they are after RFD 30. Add
+   - Crates: `predicate`, the new `item_predicate`, `loot_condition`, `loot_condition_bake`,
+     `loot_table`, `loot_table_bake`, `item_model`, `item_shape` and `registry_fixtures`.
+   - The new crate `item_predicate` goes in `crates/data/item`. `item_shape` stays in
+     `crates/data/stack`.
+   - Files: move the 8 files of the item group and `saved_leaf.rs` with `git mv`. Add
      `item_predicate_issue.rs`. `tests/it/item_predicate.rs` moves with them.
-   - Entries: `predicate` 22 to 14; `item_predicate` 10, or fewer after RFD 30.
-   - Witness: the tree of `item_model` holds `item_predicate` and not `predicate`.
+   - `PredicateIssue` drops the variants of the item group and gains one variant that holds an
+     `ItemPredicateIssue`. The text of each issue does not change.
+   - `saved_leaf.rs` has two functions that the entity predicate also reads: the optional
+     value and the integer bounds. They become two functions of `ValueView` in `item_shape`,
+     beside `ValueView::of`, and they give the types of `item_shape`. Each caller makes its own
+     bounds from them. Step 2 gives the precedent: the function of `id_bits.rs` became a method
+     of `IdSet`, the type that owns the data. A method of `ValueRef` makes `ValueRef` read
+     `ValueView`, and the lint reports a `tangle`. The rest of `saved_leaf.rs` has only item
+     readers, so it moves.
+   - Tests: the tests of `predicate` and of `item_predicate` read the same item table, the same
+     sword and the same name lookup over the test registries. These fixtures name no item of
+     the chain, so they go to `registry_fixtures`.
+   - Entries: `predicate` 23 to 14; `item_predicate` 11; `item_shape` 15, no change;
+     `crates/data/item` 11 to 12.
+   - Witness: the normal closure of `item_model` holds `item_predicate` and none of
+     `predicate`, `entity`, `game_mode` and `pose`. The closure of `vanilla_block_place` holds
+     `location_predicate` and not `item_predicate`.
    - Texts: `plugins/inventory.mdx` of `docs-site`, which names `component_holder.rs`.
    - The step removes the line of `predicate` from `.deslop-please.allow`.
    - Conflicts: step 11 of RFD 30 through `condition_file.rs` and through the item group.
@@ -515,7 +533,10 @@ The checks of each step:
 
 - **A crate for `id_bits`, `predicate_issue` and `predicate_scratch`.** It holds no abstraction.
   RFD 14, determination 24, refuses a crate for a helper.
-- **`item_predicate` in `crates/data/item`.** That directory holds 15 crates.
+- **`item_predicate` in `crates/data/variant`.** `crates/data/variant` then holds 15 crates,
+  and `crates/data/item` holds 11.
+- **A public function of `item_predicate` for the optional value and the integer bounds.** The
+  two functions read a value of `item_shape`, so they are properties of that type.
 - **A cut of the damage group from the entity group.** No reader takes the entity predicate
   without the damage source predicate. `loot_condition` takes both.
 - **A new crate as the witness of another new crate.** For example, a part of `loot_condition`
