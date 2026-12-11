@@ -12,8 +12,9 @@ use mcrs_minecraft_environment_key::registry_keys::WorldClock;
 use mcrs_minecraft_game_registries::packs::Reports;
 use mcrs_minecraft_game_registries::registries::reported_names;
 use mcrs_minecraft_game_registries::sulfur_cube_archetype::SulfurCubeArchetype;
+use mcrs_minecraft_instrument::InstrumentValue;
+use mcrs_minecraft_item::PaintingVariantValue;
 use mcrs_minecraft_item::dialog::{Action, Dialog, DialogBody, Input};
-use mcrs_minecraft_item::{InstrumentValue, PaintingVariantValue};
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_registries::{
     Declaration, Diagnostic, IdSet, Origin, Registries, Resolve, Resolver, Stage,

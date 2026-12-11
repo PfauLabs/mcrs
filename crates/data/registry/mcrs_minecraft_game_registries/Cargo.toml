@@ -11,6 +11,7 @@ doctest = false
 workspace = true
 
 [dependencies]
+mcrs_minecraft_instrument.workspace = true
 mcrs_minecraft_trim.workspace = true
 mcrs_minecraft_attribute_key = { workspace = true, features = ["serde"] }
 mcrs_minecraft_entity_data_key.workspace = true
