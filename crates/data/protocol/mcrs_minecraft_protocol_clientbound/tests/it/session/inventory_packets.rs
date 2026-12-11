@@ -123,9 +123,8 @@ fn sword_stack(fixture: &Fixture, names: &RegistryNames<'_>) -> ItemTemplate {
         (DataComponentType::Damage, vec![7]),
         (DataComponentType::Unbreakable, Vec::new()),
     ] {
-        template.put_entry(PatchEntry::UndecodedWire(UndecodedWireValue::new(
+        template.put_entry(PatchEntry::Value(UndecodedWireValue::new(
             ComponentType(component.id().number()),
-            None,
             bytes,
         )));
     }

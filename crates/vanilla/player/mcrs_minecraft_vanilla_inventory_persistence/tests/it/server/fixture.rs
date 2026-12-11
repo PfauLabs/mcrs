@@ -104,9 +104,7 @@ pub fn wearing(stack: ItemStack, equippable: &NbtCompound, names: &impl NameLook
     .expect("the saved form is an equippable")
     .expect("the equippable type has a shape");
     let mut template = stack.into_template();
-    template.put_entry(PatchEntry::UndecodedWire(UndecodedWireValue::new(
-        component, None, bytes,
-    )));
+    template.put_entry(PatchEntry::Value(UndecodedWireValue::new(component, bytes)));
     ItemStack::normalize(template, &*TABLE)
 }
 

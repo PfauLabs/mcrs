@@ -471,7 +471,7 @@ fn empty_entry(scratch: &mut CreativeScratch, entry: u16) {
 
 fn slot_locked(stack: &ItemStack) -> bool {
     stack.patch().iter().any(|entry| {
-        matches!(entry, PatchEntry::Undecoded(value)
+        matches!(entry, PatchEntry::Unknown(value)
             if value.name.namespace() == SLOT_LOCK_NAMESPACE && value.name.path() == SLOT_LOCK_PATH)
     })
 }

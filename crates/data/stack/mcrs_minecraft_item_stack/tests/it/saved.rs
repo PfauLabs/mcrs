@@ -1,10 +1,8 @@
 use std::io::Cursor;
 
 use mcrs_minecraft_fixtures::fixture;
-use mcrs_minecraft_item_component::BuiltinKey;
 use mcrs_minecraft_item_component::ItemTemplate;
 use mcrs_minecraft_item_component::PatchEntry;
-use mcrs_minecraft_item_component::RepairCost;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_shape::NameTable;
@@ -39,6 +37,7 @@ use crate::common::with_enchantments;
 use crate::common::with_saved;
 use crate::common::with_saved_named;
 use crate::common::with_unbreakable;
+use crate::common::without;
 use mcrs_minecraft_item_stack_fixtures::same;
 use mcrs_minecraft_item_stack_fixtures::same_map;
 
@@ -147,8 +146,8 @@ fn a_saved_stack_with_each_decoded_type_reads_to_its_value_and_writes_back() {
         &parse_tag(r#"{hide_tooltip:1b,hidden_components:["minecraft:damage","minecraft:max_stack_size"]}"#)
             .expect("the test input is valid SNBT"),
         &Names,
-    )
-    .set(RepairCost(3));
+    );
+    let expected = with_saved(expected, DataComponentType::RepairCost, &NbtTag::Int(3));
     let expected = with_saved_named(
         expected,
         DataComponentType::Food,
@@ -291,7 +290,7 @@ fn the_patch_keeps_one_order_whatever_the_order_of_the_saved_keys() {
         .patch()
         .iter()
         .filter_map(|entry| match entry {
-            PatchEntry::UndecodedWire(value) => Some(value.component()),
+            PatchEntry::Value(value) => Some(value.component()),
             _ => None,
         })
         .collect();
@@ -299,6 +298,7 @@ fn the_patch_keeps_one_order_whatever_the_order_of_the_saved_keys() {
         undecoded,
         [
             ComponentType(DataComponentType::CustomName.id().number()),
+            ComponentType(DataComponentType::RepairCost.id().number()),
             ComponentType(DataComponentType::EntityData.id().number()),
         ]
     );
@@ -315,9 +315,9 @@ fn the_patch_keeps_one_order_whatever_the_order_of_the_saved_keys() {
     assert_eq!(
         keys,
         [
-            "minecraft:repair_cost",
             "!minecraft:damage",
             "minecraft:custom_name",
+            "minecraft:repair_cost",
             "minecraft:entity_data",
             "!minecraft:block_entity_data",
         ]
@@ -634,19 +634,21 @@ fn a_stack_that_the_game_saved_reads_to_its_value_and_writes_back() {
 
     let read = read_saved(&nbt, &Names).expect("the game wrote a valid stack");
 
-    let decoded = with_saved(
-        with_unbreakable(with_damage(
-            with_saved(
-                stack(DIAMOND_SWORD, 3),
-                DataComponentType::MaxStackSize,
-                &NbtTag::Int(16),
-            ),
-            7,
-        )),
-        DataComponentType::CustomName,
-        &NbtTag::String("named".into()),
-    )
-    .unset::<RepairCost>();
+    let decoded = without(
+        with_saved(
+            with_unbreakable(with_damage(
+                with_saved(
+                    stack(DIAMOND_SWORD, 3),
+                    DataComponentType::MaxStackSize,
+                    &NbtTag::Int(16),
+                ),
+                7,
+            )),
+            DataComponentType::CustomName,
+            &NbtTag::String("named".into()),
+        ),
+        DataComponentType::RepairCost,
+    );
     assert_eq!(read, decoded);
 
     let written = write_saved(&read, &Names).expect("the stack has a saved form");
@@ -671,9 +673,8 @@ struct PlainError {
     input: String,
 }
 
-const PLAIN_KINDS: [(&str, BuiltinKey); 1] = [("repair_cost", BuiltinKey::RepairCost)];
-
-const SHAPED_PLAIN_KINDS: [(&str, DataComponentType); 14] = [
+const PLAIN_KINDS: [(&str, DataComponentType); 15] = [
+    ("repair_cost", DataComponentType::RepairCost),
     (
         "enchantment_glint_override",
         DataComponentType::EnchantmentGlintOverride,
@@ -699,23 +700,11 @@ const SHAPED_PLAIN_KINDS: [(&str, DataComponentType); 14] = [
     ("potion_contents", DataComponentType::PotionContents),
 ];
 
-#[derive(Clone, Copy)]
-enum Plain {
-    Typed(BuiltinKey),
-    Shaped(DataComponentType),
-}
-
-fn plain_kind(kind: &str) -> Option<Plain> {
-    let typed = PLAIN_KINDS
+fn plain_kind(kind: &str) -> Option<DataComponentType> {
+    PLAIN_KINDS
         .iter()
         .find(|(name, _)| *name == kind)
-        .map(|(_, component)| Plain::Typed(*component));
-    typed.or_else(|| {
-        SHAPED_PLAIN_KINDS
-            .iter()
-            .find(|(name, _)| *name == kind)
-            .map(|(_, component)| Plain::Shaped(*component))
-    })
+        .map(|(_, component)| *component)
 }
 
 const JSON_ONLY_ERRORS: [(&str, &str); 2] = [
@@ -748,10 +737,7 @@ fn the_components_that_the_game_saved_decode_and_write_the_same_bytes() {
         let bytes = unhex(hex);
         let nbt = with_component(&value.kind, tag_of(&bytes));
         let read = read_saved(&nbt, &Names).expect("the game wrote a valid component");
-        let held = match plain_kind(&value.kind) {
-            Some(Plain::Typed(_)) => matches!(&read.patch()[..], [PatchEntry::Value(_)]),
-            _ => matches!(&read.patch()[..], [PatchEntry::UndecodedWire(_)]),
-        };
+        let held = matches!(&read.patch()[..], [PatchEntry::Value(_)]);
         assert!(held, "{} {hex} is not decoded", value.kind);
         let written = write_saved(&read, &Names).expect("the component has a saved form");
         let Some(NbtTag::Compound(patch)) = written.get("components") else {
@@ -771,7 +757,7 @@ fn the_components_that_the_game_saved_decode_and_write_the_same_bytes() {
 
     let mut rejected = 0;
     for error in &golden.errors {
-        let Some(plain) = plain_kind(&error.kind) else {
+        let Some(component) = plain_kind(&error.kind) else {
             continue;
         };
         if JSON_ONLY_ERRORS.contains(&(error.kind.as_str(), error.input.as_str())) {
@@ -779,24 +765,9 @@ fn the_components_that_the_game_saved_decode_and_write_the_same_bytes() {
         }
         let input = parse_tag(&error.input).expect("the rejected input is valid SNBT");
         let nbt = with_component(&error.kind, input);
-        let component = match plain {
-            Plain::Typed(component) => component,
-            Plain::Shaped(component) => {
-                assert_eq!(
-                    read_saved(&nbt, &Names),
-                    Err(SavedError::BadShapedValue(self::component(component))),
-                    "{} {}",
-                    error.kind,
-                    error.input
-                );
-                rejected += 1;
-                continue;
-            }
-        };
-        let expected = SavedError::OutOfRange(component);
         assert_eq!(
             read_saved(&nbt, &Names),
-            Err(expected),
+            Err(SavedError::BadShapedValue(self::component(component))),
             "{} {}",
             error.kind,
             error.input

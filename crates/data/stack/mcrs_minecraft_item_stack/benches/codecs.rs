@@ -115,9 +115,7 @@ fn shaped(stack: &ItemTemplate, component: ComponentType) -> Result<ItemTemplate
     )
     .map_err(|error| failed("shape read", error))?;
     let mut shaped = ItemTemplate::new(stack.kind, stack.count);
-    shaped.put_entry(PatchEntry::UndecodedWire(UndecodedWireValue::new(
-        component, None, value,
-    )));
+    shaped.put_entry(PatchEntry::Value(UndecodedWireValue::new(component, value)));
     Ok(shaped)
 }
 
@@ -170,9 +168,8 @@ fn read_by_shape(case: &Recorded, bytes: &mut Vec<u8>) {
         return;
     };
     let mut stack = ItemTemplate::new(case.stack.kind, case.stack.count);
-    stack.put_entry(PatchEntry::UndecodedWire(UndecodedWireValue::new(
+    stack.put_entry(PatchEntry::Value(UndecodedWireValue::new(
         case.component,
-        None,
         value.to_vec(),
     )));
     black_box(stack);
@@ -208,9 +205,8 @@ fn report(cases: &[Recorded]) {
                     &mut value,
                 ));
                 let mut stack = ItemTemplate::new(case.stack.kind, case.stack.count);
-                stack.put_entry(PatchEntry::UndecodedWire(UndecodedWireValue::new(
+                stack.put_entry(PatchEntry::Value(UndecodedWireValue::new(
                     case.component,
-                    None,
                     value,
                 )));
                 black_box(stack);

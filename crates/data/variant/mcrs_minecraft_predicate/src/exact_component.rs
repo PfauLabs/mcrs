@@ -1,8 +1,6 @@
-use mcrs_minecraft_item_component::Builtin;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_stack::read_saved_bytes;
-use mcrs_minecraft_item_stack::read_saved_component;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_serde::to_nbt_tag;
 use mcrs_minecraft_registries::Registries;
@@ -15,7 +13,6 @@ use mcrs_minecraft_item::data_component_type_keys::DataComponentType;
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum ExactComponent {
-    Equals(Builtin),
     Bytes {
         component: ComponentType,
         bytes: Box<[u8]>,
@@ -37,11 +34,7 @@ impl ExactComponent {
             .name(registries)
             .map_err(|_| PredicateIssue::UnnamedEntry)?;
         let saved = to_nbt_tag(&named).map_err(|_| PredicateIssue::UnreadableComponent)?;
-        match read_saved_component(kind.location(), &saved, names) {
-            Ok(Some(component)) => Ok(Self::Equals(component)),
-            Ok(None) => Self::bake_bytes(kind, &saved, names),
-            Err(_) => Err(PredicateIssue::UnreadableComponent),
-        }
+        Self::bake_bytes(kind, &saved, names)
     }
 
     fn bake_bytes<L: NameLookup>(
@@ -63,7 +56,6 @@ impl ExactComponent {
 
     pub(crate) fn matches(&self, holder: ComponentHolder<'_>) -> bool {
         match self {
-            Self::Equals(expected) => holder.has_equal(expected),
             Self::Bytes { component, bytes } => holder.has_equal_bytes(*component, bytes),
             Self::Unmodeled => false,
         }

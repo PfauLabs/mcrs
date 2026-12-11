@@ -1,7 +1,6 @@
 use core::error::Error;
 use core::fmt;
 
-use mcrs_minecraft_item_component::BuiltinKey;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::ShapeError;
 use mcrs_minecraft_wire::ErrorKind;
@@ -17,22 +16,11 @@ pub enum WireError {
     EmptyStack,
     UnknownItem,
     UnknownComponentType(i32),
-    UnregisteredType,
     RepeatedComponentType(ComponentType),
     BadLength(ComponentType),
     BadShape(ComponentType),
     TooLong,
     TooManyEntries,
-    BadValue(BuiltinKey),
-    OutOfRange(BuiltinKey),
-    UnknownEntry {
-        component: BuiltinKey,
-        table: NameTable,
-    },
-    UnknownTag {
-        component: BuiltinKey,
-        table: NameTable,
-    },
     UnknownWireEntry {
         component: ComponentType,
         table: NameTable,
@@ -70,13 +58,6 @@ impl WireError {
             _ => Self::Malformed,
         }
     }
-
-    pub(crate) fn of_value(error: &mcrs_minecraft_wire::Error, component: BuiltinKey) -> Self {
-        match error.kind() {
-            ErrorKind::UnexpectedEnd => Self::UnexpectedEnd,
-            _ => Self::BadValue(component),
-        }
-    }
 }
 
 impl fmt::Display for WireError {
@@ -89,9 +70,6 @@ impl fmt::Display for WireError {
             Self::UnknownItem => formatter.write_str("the item id names no item"),
             Self::UnknownComponentType(id) => {
                 write!(formatter, "the type id {id} names no component type")
-            }
-            Self::UnregisteredType => {
-                formatter.write_str("the type of a patch entry has no type id")
             }
             Self::RepeatedComponentType(component_type) => write!(
                 formatter,
@@ -112,26 +90,6 @@ impl fmt::Display for WireError {
             Self::TooManyEntries => {
                 formatter.write_str("a list of the hashed stack has more than 256 entries")
             }
-            Self::BadValue(component) => write!(
-                formatter,
-                "the value of {} is not a valid wire form",
-                component.path()
-            ),
-            Self::OutOfRange(component) => write!(
-                formatter,
-                "a number of {} is out of range",
-                component.path()
-            ),
-            Self::UnknownEntry { component, table } => write!(
-                formatter,
-                "the value of {} names an unknown entry of {table:?}",
-                component.path()
-            ),
-            Self::UnknownTag { component, table } => write!(
-                formatter,
-                "the value of {} names an unknown tag of {table:?}",
-                component.path()
-            ),
             Self::UnknownWireEntry { component, table } => write!(
                 formatter,
                 "the value of component type {} names an unknown entry of {table:?}",

@@ -1,15 +1,11 @@
 use alloc::format;
 use alloc::string::ToString;
 use alloc::vec::Vec;
-use core::ops::RangeInclusive;
 
-use mcrs_minecraft_item_component::Builtin;
-use mcrs_minecraft_item_component::BuiltinKey;
 use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_item_component::ItemTemplate;
 use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_component::PatchEntry;
-use mcrs_minecraft_item_component::RepairCost;
 use mcrs_minecraft_item_component::UndecodedValue;
 use mcrs_minecraft_item_component::UndecodedWireValue;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
@@ -17,7 +13,7 @@ use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentTy
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_serde::to_nbt_tag;
-use mcrs_minecraft_resource::{DEFAULT_NAMESPACE, ResourceLocation};
+use mcrs_minecraft_resource::ResourceLocation;
 
 use crate::SavedError;
 use crate::SlotStack;
@@ -27,13 +23,10 @@ use crate::nbt_bytes::encode;
 use crate::nbt_depth::check_nbt_depth;
 use crate::nbt_depth::check_saved_depth;
 use crate::saved_bytes::read_saved_bytes;
-use crate::saved_form::saved_form;
 use crate::saved_key::KeyKind;
 use crate::saved_key::REMOVAL_MARKER;
 use crate::saved_key::SavedKey;
 use crate::tag_number::TagNumber;
-use crate::tag_sink::TagSink;
-use crate::value_range::NOT_NEGATIVE;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_shape::Saved;
@@ -55,7 +48,7 @@ pub fn read_saved<L: NameLookup>(
         return Err(SavedError::TooDeep);
     }
     let stack = read_stack(saved, names)?;
-    check_nbt_depth(stack.patch(), names).map_err(Fault::into_saved)?;
+    check_nbt_depth(stack.patch()).map_err(Fault::into_saved)?;
     Ok(stack)
 }
 
@@ -176,18 +169,13 @@ fn read_entry<L: NameLookup>(
     names: &L,
 ) -> Result<PatchEntry, SavedError> {
     let name = key.name;
-    let builtin = BuiltinKey::from_location(name);
     let kind = DataComponentType::get(name);
-    if builtin.is_none() && kind.is_none() && names.id(NameTable::DataComponentType, name).is_none()
-    {
+    if kind.is_none() && names.id(NameTable::DataComponentType, name).is_none() {
         return Err(SavedError::UnknownComponentType);
     }
-    match (key.kind, builtin) {
-        (KeyKind::Removal, _) => read_removal(builtin, name, value),
-        (KeyKind::Value, Some(component)) => {
-            read_value(component, value, names).map(PatchEntry::Value)
-        }
-        (KeyKind::Value, None) => read_shaped(name, kind, value, names),
+    match key.kind {
+        KeyKind::Removal => read_removal(kind, value),
+        KeyKind::Value => read_shaped(name, kind, value, names),
     }
 }
 
@@ -206,31 +194,21 @@ fn read_shaped<L: NameLookup>(
     if read_saved_bytes(component, value, names, &mut bytes)?.is_none() {
         return read_undecoded(name, value);
     }
-    Ok(PatchEntry::UndecodedWire(UndecodedWireValue::new(
-        component, None, bytes,
-    )))
+    Ok(PatchEntry::Value(UndecodedWireValue::new(component, bytes)))
 }
 
 #[inline(never)]
-fn read_removal(
-    builtin: Option<BuiltinKey>,
-    name: ResourceLocation<'_>,
-    value: &NbtTag,
-) -> Result<PatchEntry, SavedError> {
+fn read_removal(kind: Option<DataComponentType>, value: &NbtTag) -> Result<PatchEntry, SavedError> {
     if !matches!(value, NbtTag::Compound(_)) {
         return Err(SavedError::BadRemovalValue);
     }
-    match builtin {
-        Some(component) => Ok(PatchEntry::Removal(component)),
-        None => DataComponentType::get(name)
-            .map(|kind| PatchEntry::UndecodedRemoval(ComponentType(kind.id().number())))
-            .ok_or(SavedError::UnknownComponentType),
-    }
+    kind.map(|kind| PatchEntry::Removal(ComponentType(kind.id().number())))
+        .ok_or(SavedError::UnknownComponentType)
 }
 
 #[inline(never)]
 fn read_undecoded(name: ResourceLocation<'_>, value: &NbtTag) -> Result<PatchEntry, SavedError> {
-    Ok(PatchEntry::Undecoded(UndecodedValue {
+    Ok(PatchEntry::Unknown(UndecodedValue {
         name: name.to_buf(),
         bytes: encode(value)?,
     }))
@@ -242,23 +220,15 @@ fn write_entry<L: NameLookup>(
     patch: &mut NbtCompound,
 ) -> Result<(), SavedError> {
     match entry {
-        PatchEntry::Value(value) => {
-            let key = format!("{DEFAULT_NAMESPACE}:{}", value.key().path());
-            patch.put(&key, write_value(value)?);
-        }
+        PatchEntry::Unknown(value) => patch.put(value.name.as_str(), decode(&value.bytes)?),
         PatchEntry::Removal(component) => {
-            let key = format!("{REMOVAL_MARKER}{DEFAULT_NAMESPACE}:{}", component.path());
-            patch.put(&key, NbtTag::Compound(NbtCompound::new()));
-        }
-        PatchEntry::Undecoded(value) => patch.put(value.name.as_str(), decode(&value.bytes)?),
-        PatchEntry::UndecodedRemoval(component) => {
             let kind = DataComponentType::ALL
                 .get(usize::from(component.0))
                 .ok_or(SavedError::UnknownComponentType)?;
             let key = format!("{REMOVAL_MARKER}{}", kind.location());
             patch.put(&key, NbtTag::Compound(NbtCompound::new()));
         }
-        PatchEntry::UndecodedWire(value) => {
+        PatchEntry::Value(value) => {
             let component = value.component();
             let refused = SavedError::WireValueOnly(component);
             let kind = DataComponentType::ALL
@@ -272,47 +242,6 @@ fn write_entry<L: NameLookup>(
                 );
             }
         }
-        PatchEntry::Custom(_) => {}
     }
     Ok(())
-}
-
-pub(crate) fn read_value<L: NameLookup>(
-    component: BuiltinKey,
-    tag: &NbtTag,
-    _names: &L,
-) -> Result<Builtin, SavedError> {
-    let reader = Reader { component };
-    match component {
-        BuiltinKey::RepairCost => Ok(Builtin::RepairCost(RepairCost(
-            reader.int(tag, NOT_NEGATIVE)?,
-        ))),
-    }
-}
-
-struct Reader {
-    component: BuiltinKey,
-}
-
-impl Reader {
-    fn bad(&self) -> SavedError {
-        SavedError::BadValue(self.component)
-    }
-
-    fn number(&self, tag: &NbtTag) -> Result<TagNumber, SavedError> {
-        TagNumber::of(tag).ok_or(self.bad())
-    }
-
-    fn int(&self, tag: &NbtTag, range: RangeInclusive<i32>) -> Result<i32, SavedError> {
-        let value = self.number(tag)?.to_int();
-        if range.contains(&value) {
-            Ok(value)
-        } else {
-            Err(SavedError::OutOfRange(self.component))
-        }
-    }
-}
-
-fn write_value(value: &Builtin) -> Result<NbtTag, SavedError> {
-    saved_form(value, &TagSink).map_err(Fault::into_saved)
 }

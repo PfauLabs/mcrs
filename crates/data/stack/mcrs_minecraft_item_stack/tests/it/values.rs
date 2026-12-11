@@ -1,6 +1,5 @@
 use std::fs;
 
-use mcrs_minecraft_item_component::BuiltinKey;
 use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_item_component::ItemTemplate;
 use mcrs_minecraft_item_component::Kind;
@@ -22,7 +21,6 @@ use mcrs_minecraft_item_stack::OpaqueComponent;
 use mcrs_minecraft_item_stack::Prototype;
 use mcrs_minecraft_item_stack::StackWithTable;
 use mcrs_minecraft_item_stack::read_saved_bytes;
-use mcrs_minecraft_resource::ResourceLocation;
 use serde::Serialize;
 use serde::Serializer;
 use serde::ser::SerializeMap;
@@ -42,9 +40,8 @@ fn count() -> Count {
 }
 
 fn shaped_stack(component: ComponentType, value: Vec<u8>) -> ItemTemplate {
-    ItemTemplate::new(Kind(0), count()).with_entry(PatchEntry::UndecodedWire(
-        UndecodedWireValue::new(component, None, value),
-    ))
+    ItemTemplate::new(Kind(0), count())
+        .with_entry(PatchEntry::Value(UndecodedWireValue::new(component, value)))
 }
 
 fn prototypes(component: ComponentType, value: Option<&[u8]>) -> [Prototype; 1] {
@@ -55,7 +52,7 @@ fn prototypes(component: ComponentType, value: Option<&[u8]>) -> [Prototype; 1] 
         })
         .into_iter()
         .collect();
-    [Prototype::with_opaque(Box::new([]), opaque)]
+    [Prototype::new(opaque)]
 }
 
 fn sample_values() -> Vec<(String, ComponentType, Vec<Vec<u8>>)> {
@@ -66,10 +63,6 @@ fn sample_values() -> Vec<(String, ComponentType, Vec<Vec<u8>>)> {
     .expect("the fixture has its schema");
     let mut types = Vec::new();
     for (name, samples) in &file.samples {
-        let location = ResourceLocation::read(name).expect("the type name is valid");
-        if BuiltinKey::from_location(location).is_some() {
-            continue;
-        }
         let component = component(name);
         let values = samples
             .iter()
@@ -119,7 +112,7 @@ fn a_byte_value_reads_from_the_patch_then_the_removal_then_the_prototype() {
         });
         let held = shaped_stack(*component, value.clone());
         let mut removed = ItemTemplate::new(Kind(0), count());
-        removed.put_entry(PatchEntry::UndecodedRemoval(*component));
+        removed.put_entry(PatchEntry::Removal(*component));
         let nothing = ItemTemplate::new(Kind(0), count());
         let with_base = prototypes(*component, Some(value));
         let without_base = prototypes(*component, None);
@@ -165,7 +158,7 @@ fn normalize_drops_a_byte_entry_that_equals_the_prototype_and_keeps_the_others()
             assert_eq!(changed.patch().len(), 1, "{name} changed");
         }
         let mut removal = ItemTemplate::new(Kind(0), count());
-        removal.put_entry(PatchEntry::UndecodedRemoval(*component));
+        removal.put_entry(PatchEntry::Removal(*component));
         let removed = ItemStack::normalize(removal, &table[..]);
         assert_eq!(removed.patch().len(), 1, "{name} removed");
     }
@@ -241,7 +234,7 @@ fn set_of_the_prototype_value_leaves_no_patch_entry() {
         )
         .expect("a scalar has a saved form");
     let bytes = match first.patch() {
-        [PatchEntry::UndecodedWire(value)] => value.bytes().to_vec(),
+        [PatchEntry::Value(value)] => value.bytes().to_vec(),
         other => panic!("one byte entry: {other:?}"),
     };
     let table = prototypes(SCALE, Some(&bytes));

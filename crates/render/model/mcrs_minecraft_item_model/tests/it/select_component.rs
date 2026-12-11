@@ -108,7 +108,7 @@ fn select(models: &ItemModels, name: &str, stack: &ItemStack, linked: bool) -> O
 
 fn without_enchantments(stack: ItemStack) -> ItemStack {
     let mut template = stack.into_template();
-    template.put_entry(PatchEntry::UndecodedRemoval(ComponentType(
+    template.put_entry(PatchEntry::Removal(ComponentType(
         DataComponentType::Enchantments.id().number(),
     )));
     ItemStack::normalize(template, &*TABLE)

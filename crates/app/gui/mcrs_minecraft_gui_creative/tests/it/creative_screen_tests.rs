@@ -437,9 +437,8 @@ fn the_search_finds_a_player_head_by_the_name_of_its_player() {
         .expect("the player head is an item");
     let head = ItemStack::new(Kind(id), Count::new(1).expect("a count above 0"));
     let mut template = head.clone().into_template();
-    template.put_entry(PatchEntry::UndecodedWire(UndecodedWireValue::new(
+    template.put_entry(PatchEntry::Value(UndecodedWireValue::new(
         ComponentType(DataComponentType::Profile.id().number()),
-        None,
         [&[0, 1, 5][..], b"Steve", &[0, 0, 0, 0, 0, 0]].concat(),
     )));
     let named = ItemStack::normalize(template, &*TABLE);

@@ -542,9 +542,8 @@ mod tests {
             let mut stack = ItemStack::new(Kind(1), Count::new(1).unwrap());
             if let Some(range) = range {
                 let mut template = stack.into_template();
-                template.put_entry(PatchEntry::UndecodedWire(UndecodedWireValue::new(
+                template.put_entry(PatchEntry::Value(UndecodedWireValue::new(
                     ComponentType(DataComponentType::AttackRange.id().number()),
-                    None,
                     range.iter().flat_map(|reach| reach.to_be_bytes()).collect(),
                 )));
                 stack = ItemStack::normalize(template, &table);

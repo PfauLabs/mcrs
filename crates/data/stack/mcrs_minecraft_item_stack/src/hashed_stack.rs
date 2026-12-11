@@ -2,7 +2,6 @@ use std::io::Write;
 
 use alloc::vec::Vec;
 
-use mcrs_minecraft_item_component::BuiltinKey;
 use mcrs_minecraft_item_component::ItemTemplate;
 use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_component::PatchEntry;
@@ -17,7 +16,6 @@ use crate::HashError;
 use crate::HashScratch;
 use crate::HashedComponent;
 use crate::WireError;
-use crate::component_hash::component_hash;
 use crate::node_serializer::hash_of;
 use crate::var_int::read_var_int;
 use crate::wire::present;
@@ -54,7 +52,6 @@ pub fn hash_stack<L: NameLookup>(
         match hashed_entry(entry, names, scratch)? {
             HashedEntry::Value(value) => hashed.values.push(value),
             HashedEntry::Removal(component) => hashed.removals.push(component),
-            HashedEntry::Skipped => {}
         }
     }
     Ok(Some(hashed))
@@ -92,9 +89,8 @@ pub fn matches_hashed<L: NameLookup>(
                     return Ok(false);
                 }
             }
-            Ok(HashedEntry::Skipped) => {}
             Err(error) => {
-                if let PatchEntry::UndecodedRemoval(_) = entry {
+                if let PatchEntry::Removal(_) = entry {
                     removals = removals.saturating_add(1);
                 } else {
                     values = values.saturating_add(1);
@@ -124,7 +120,6 @@ fn is_empty<L: NameLookup>(hashed: &HashedStack, names: &L) -> bool {
 enum HashedEntry {
     Value(HashedComponent),
     Removal(ComponentType),
-    Skipped,
 }
 
 fn hashed_entry<L: NameLookup>(
@@ -133,17 +128,12 @@ fn hashed_entry<L: NameLookup>(
     scratch: &mut HashScratch,
 ) -> Result<HashedEntry, HashError> {
     match entry {
-        PatchEntry::Value(value) => Ok(HashedEntry::Value(HashedComponent {
-            component: builtin_type(value.key(), names)?,
-            hash: component_hash(value, scratch)?.as_i32(),
-        })),
-        PatchEntry::Removal(key) => Ok(HashedEntry::Removal(builtin_type(*key, names)?)),
-        PatchEntry::UndecodedRemoval(component) => Ok(HashedEntry::Removal(*component)),
-        PatchEntry::Undecoded(value) => Err(HashError::UndecodedComponent(type_of(
+        PatchEntry::Removal(component) => Ok(HashedEntry::Removal(*component)),
+        PatchEntry::Unknown(value) => Err(HashError::UndecodedComponent(type_of(
             value.name.as_location(),
             names,
         )?)),
-        PatchEntry::UndecodedWire(value) => {
+        PatchEntry::Value(value) => {
             let component = value.component();
             let hash = Saved::new(SHAPES, component, value.bytes(), names)
                 .and_then(|saved| hash_of(&saved, &mut scratch.entries).ok())
@@ -153,13 +143,7 @@ fn hashed_entry<L: NameLookup>(
                 hash: hash.as_i32(),
             }))
         }
-        PatchEntry::Custom(_) => Ok(HashedEntry::Skipped),
     }
-}
-
-fn builtin_type<L: NameLookup>(key: BuiltinKey, names: &L) -> Result<ComponentType, HashError> {
-    let name = key.location().ok_or(HashError::UnregisteredType)?;
-    type_of(name, names)
 }
 
 fn type_of<L: NameLookup>(

@@ -12,9 +12,8 @@ pub fn with_wire(
     table: &ItemTable,
 ) -> ItemStack {
     let mut template = stack.into_template();
-    template.put_entry(PatchEntry::UndecodedWire(UndecodedWireValue::new(
+    template.put_entry(PatchEntry::Value(UndecodedWireValue::new(
         ComponentType(kind.id().number()),
-        None,
         bytes.to_vec(),
     )));
     ItemStack::normalize(template, table)

@@ -19,8 +19,9 @@ use mcrs_minecraft_inventory_transaction::Reason;
 use mcrs_minecraft_inventory_transaction::Rejected;
 use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_item_component::Kind;
-use mcrs_minecraft_item_component::RepairCost;
+use mcrs_minecraft_item_stack::Damage;
 use mcrs_minecraft_item_stack::ItemStack;
+use mcrs_minecraft_item_stack_fixtures::report_names;
 
 use crate::fixture::LORED;
 use crate::fixture::PLAIN;
@@ -32,7 +33,10 @@ use crate::fixture::spawn;
 use crate::fixture::value;
 
 fn rare(items: u8) -> ItemStack {
-    ItemStack::new(PLAIN, count(items)).set(RepairCost(2), &*TABLE)
+    let names = report_names().expect("the report names load");
+    ItemStack::new(PLAIN, count(items))
+        .set_typed(Damage(2), names, &*TABLE)
+        .expect("a damage in range has a saved form")
 }
 
 pub fn place(world: &mut World, value: ItemStack, holder: Entity, index: u16) -> Entity {

@@ -1,124 +1,119 @@
 use mcrs_minecraft_item_component::Count;
-use mcrs_minecraft_item_component::CustomComponent;
 use mcrs_minecraft_item_component::ItemTemplate;
 use mcrs_minecraft_item_component::Kind;
-use mcrs_minecraft_item_component::RepairCost;
-
-#[derive(Clone, PartialEq, Hash)]
-struct Owner(u8);
-
-impl CustomComponent for Owner {
-    const KEY: &'static str = "test:owner";
-
-    fn encode(&self, bytes: &mut Vec<u8>) {
-        bytes.push(self.0);
-    }
-
-    fn decode(bytes: &[u8]) -> Option<Self> {
-        match bytes {
-            [owner] => Some(Self(*owner)),
-            _ => None,
-        }
-    }
-}
-
-#[derive(Clone, PartialEq, Hash)]
-struct Batch(u8);
-
-impl CustomComponent for Batch {
-    const KEY: &'static str = "test:batch";
-
-    fn encode(&self, bytes: &mut Vec<u8>) {
-        bytes.push(self.0);
-    }
-
-    fn decode(bytes: &[u8]) -> Option<Self> {
-        match bytes {
-            [batch] => Some(Self(*batch)),
-            _ => None,
-        }
-    }
-}
+use mcrs_minecraft_item_component::PatchEntry;
+use mcrs_minecraft_item_component::UndecodedValue;
+use mcrs_minecraft_item_component::UndecodedWireValue;
+use mcrs_minecraft_item_component_key::component_type::ComponentType;
+use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
+use mcrs_minecraft_resource::ResourceLocationBuf;
 
 fn template(kind: u16, count: u8) -> ItemTemplate {
     let count = Count::new(count).expect("the test counts are not zero");
     ItemTemplate::new(Kind(kind), count)
 }
 
+fn damage_type() -> ComponentType {
+    ComponentType(DataComponentType::Damage.id().number())
+}
+
+fn damage(value: u8) -> PatchEntry {
+    PatchEntry::Value(UndecodedWireValue::new(damage_type(), vec![value]))
+}
+
+fn no_damage() -> PatchEntry {
+    PatchEntry::Removal(damage_type())
+}
+
+fn unknown(path: &str, value: u8) -> PatchEntry {
+    PatchEntry::Unknown(UndecodedValue {
+        name: ResourceLocationBuf::new("test", path).expect("the test names are valid"),
+        bytes: Box::new([value]),
+    })
+}
+
 #[test]
 fn templates_are_equal_when_item_count_and_patch_entries_are_equal() {
     let plain = || template(7, 1);
-    let cases: [(&str, ItemTemplate, ItemTemplate, bool); 12] = [
+    let cases: [(&str, ItemTemplate, ItemTemplate, bool); 11] = [
         (
-            "the order of a built-in and a custom value has no effect",
-            plain().set(RepairCost(12)).set(Owner(1)),
-            plain().set(Owner(1)).set(RepairCost(12)),
+            "the order of a value and an unknown value has no effect",
+            plain()
+                .with_entry(damage(12))
+                .with_entry(unknown("owner", 1)),
+            plain()
+                .with_entry(unknown("owner", 1))
+                .with_entry(damage(12)),
             true,
         ),
         (
-            "the order of a value and a removal has no effect",
-            plain().unset::<RepairCost>().set(Owner(1)),
-            plain().set(Owner(1)).unset::<RepairCost>(),
+            "the order of a removal and an unknown value has no effect",
+            plain()
+                .with_entry(no_damage())
+                .with_entry(unknown("owner", 1)),
+            plain()
+                .with_entry(unknown("owner", 1))
+                .with_entry(no_damage()),
             true,
         ),
         (
-            "the order of built-in and custom values has no effect",
-            plain().set(Owner(3)).set(RepairCost(1)).set(Batch(9)),
-            plain().set(Batch(9)).set(Owner(3)).set(RepairCost(1)),
+            "the order of values and unknown values has no effect",
+            plain()
+                .with_entry(unknown("owner", 3))
+                .with_entry(damage(1))
+                .with_entry(unknown("batch", 9)),
+            plain()
+                .with_entry(unknown("batch", 9))
+                .with_entry(unknown("owner", 3))
+                .with_entry(damage(1)),
             true,
         ),
         (
             "the last value of a type replaces the earlier one",
-            plain().set(RepairCost(1)).set(RepairCost(2)),
-            plain().set(RepairCost(2)),
+            plain().with_entry(damage(1)).with_entry(damage(2)),
+            plain().with_entry(damage(2)),
             true,
         ),
         (
             "a removal replaces the value of the type",
-            plain().set(RepairCost(1)).unset::<RepairCost>(),
-            plain().unset::<RepairCost>(),
-            true,
-        ),
-        (
-            "the removal of a custom component leaves no entry",
-            plain().set(Owner(3)).unset::<Owner>(),
-            plain(),
+            plain().with_entry(damage(1)).with_entry(no_damage()),
+            plain().with_entry(no_damage()),
             true,
         ),
         (
             "different values of one type",
-            plain().set(RepairCost(1)),
-            plain().set(RepairCost(2)),
+            plain().with_entry(damage(1)),
+            plain().with_entry(damage(2)),
             false,
         ),
         (
-            "different values of one custom type",
-            plain().set(Owner(1)),
-            plain().set(Owner(2)),
+            "different values of one unknown name",
+            plain().with_entry(unknown("owner", 1)),
+            plain().with_entry(unknown("owner", 2)),
             false,
         ),
         (
             "a removal entry against no entry",
-            plain().unset::<RepairCost>(),
+            plain().with_entry(no_damage()),
             plain(),
             false,
         ),
         (
             "a removal entry against a value entry",
-            plain().unset::<RepairCost>(),
-            plain().set(RepairCost(0)),
+            plain().with_entry(no_damage()),
+            plain().with_entry(damage(0)),
             false,
         ),
         (
             "different items",
-            template(7, 1).set(RepairCost(1)),
-            template(8, 1).set(RepairCost(1)),
+            template(7, 1).with_entry(damage(1)),
+            template(8, 1).with_entry(damage(1)),
             false,
         ),
         (
             "different counts",
-            template(7, 1).set(RepairCost(1)),
-            template(7, 2).set(RepairCost(1)),
+            template(7, 1).with_entry(damage(1)),
+            template(7, 2).with_entry(damage(1)),
             false,
         ),
     ];

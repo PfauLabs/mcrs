@@ -457,7 +457,7 @@ fn stack_of(world: &World, stack: Option<&ItemStack>) -> Option<Stack> {
 fn saved_value_only(world: &World, stack: ItemStack) -> ItemStack {
     let template = stack
         .into_template()
-        .with_entry(PatchEntry::Undecoded(UndecodedValue {
+        .with_entry(PatchEntry::Unknown(UndecodedValue {
             name: ResourceLocationBuf::minecraft("writable_book_content").unwrap(),
             bytes: Box::new([]),
         }));
@@ -467,7 +467,7 @@ fn saved_value_only(world: &World, stack: ItemStack) -> ItemStack {
 fn slot_locked(world: &World, stack: ItemStack) -> ItemStack {
     let template = stack
         .into_template()
-        .with_entry(PatchEntry::Undecoded(UndecodedValue {
+        .with_entry(PatchEntry::Unknown(UndecodedValue {
             name: ResourceLocationBuf::minecraft("creative_slot_lock").unwrap(),
             bytes: Box::new([]),
         }));

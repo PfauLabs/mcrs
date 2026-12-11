@@ -1,7 +1,5 @@
 use mcrs_minecraft_enchantment::Enchantments;
 use mcrs_minecraft_item::data_component_type_keys::DataComponentType;
-use mcrs_minecraft_item_component::Builtin;
-use mcrs_minecraft_item_component::BuiltinKey;
 use mcrs_minecraft_item_component::PatchEntry;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_key::item_keys::Item;
@@ -13,7 +11,6 @@ use mcrs_minecraft_item_shape::Values;
 use mcrs_minecraft_item_stack::Damage;
 use mcrs_minecraft_item_stack::MaxDamage;
 use mcrs_minecraft_item_stack::MaxStackSize;
-use mcrs_minecraft_item_stack::Prototypes;
 use mcrs_minecraft_item_stack::StackView;
 use mcrs_minecraft_item_stack::StackWithTable;
 use mcrs_minecraft_item_stack::Unbreakable;
@@ -24,8 +21,6 @@ use crate::item_model_asset::ChargeType;
 type TableView<'a> = StackWithTable<'a, ItemTable>;
 
 pub trait ModelStackExt {
-    fn typed_value(&self, kind: DataComponentType) -> Option<&Builtin>;
-
     fn has(&self, kind: DataComponentType) -> bool;
 
     fn has_non_default(&self, kind: DataComponentType) -> bool;
@@ -48,44 +43,18 @@ pub trait ModelStackExt {
 }
 
 impl ModelStackExt for TableView<'_> {
-    fn typed_value(&self, kind: DataComponentType) -> Option<&Builtin> {
-        match patch_entry(self, kind) {
-            Some(PatchEntry::Value(value)) => Some(value),
-            Some(
-                PatchEntry::Removal(_)
-                | PatchEntry::Undecoded(_)
-                | PatchEntry::UndecodedRemoval(_)
-                | PatchEntry::UndecodedWire(_)
-                | PatchEntry::Custom(_),
-            ) => None,
-            None => prototype_value(self, BuiltinKey::from_location(kind.location())?),
-        }
-    }
-
     fn has(&self, kind: DataComponentType) -> bool {
         match patch_entry(self, kind) {
-            Some(PatchEntry::Removal(_) | PatchEntry::UndecodedRemoval(_)) => false,
-            Some(
-                PatchEntry::Value(_)
-                | PatchEntry::Undecoded(_)
-                | PatchEntry::UndecodedWire(_)
-                | PatchEntry::Custom(_),
-            ) => true,
-            None => {
-                BuiltinKey::from_location(kind.location())
-                    .is_some_and(|key| prototype_value(self, key).is_some())
-                    || Values::value(self, ComponentType(kind.id().number())).is_some()
-            }
+            Some(PatchEntry::Removal(_)) => false,
+            Some(PatchEntry::Value(_) | PatchEntry::Unknown(_)) => true,
+            None => Values::value(self, ComponentType(kind.id().number())).is_some(),
         }
     }
 
     fn has_non_default(&self, kind: DataComponentType) -> bool {
         match patch_entry(self, kind) {
-            Some(PatchEntry::Value(value)) => prototype_value(self, value.key()) != Some(value),
-            Some(
-                PatchEntry::Undecoded(_) | PatchEntry::UndecodedWire(_) | PatchEntry::Custom(_),
-            ) => true,
-            Some(PatchEntry::Removal(_) | PatchEntry::UndecodedRemoval(_)) | None => false,
+            Some(PatchEntry::Value(_) | PatchEntry::Unknown(_)) => true,
+            Some(PatchEntry::Removal(_)) | None => false,
         }
     }
 
@@ -193,18 +162,9 @@ fn is_damageable(view: &TableView<'_>) -> bool {
 }
 
 fn patch_entry<'a>(view: &TableView<'a>, kind: DataComponentType) -> Option<&'a PatchEntry> {
-    let builtin = BuiltinKey::from_location(kind.location());
-    view.patch().iter().find(|entry| {
-        let by_name = match entry {
-            PatchEntry::Undecoded(value) => value.name.as_location() == kind.location(),
-            PatchEntry::UndecodedRemoval(component) => component.0 == kind.id().number(),
-            PatchEntry::UndecodedWire(value) => value.component().0 == kind.id().number(),
-            PatchEntry::Value(_) | PatchEntry::Removal(_) | PatchEntry::Custom(_) => false,
-        };
-        by_name || (builtin.is_some() && entry.builtin_key() == builtin)
+    view.patch().iter().find(|entry| match entry {
+        PatchEntry::Unknown(value) => value.name.as_location() == kind.location(),
+        PatchEntry::Removal(component) => component.0 == kind.id().number(),
+        PatchEntry::Value(value) => value.component().0 == kind.id().number(),
     })
-}
-
-fn prototype_value<'a>(view: &TableView<'a>, key: BuiltinKey) -> Option<&'a Builtin> {
-    view.table().prototype(view.kind())?.builtin(key)
 }

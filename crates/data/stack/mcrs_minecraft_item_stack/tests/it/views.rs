@@ -25,13 +25,10 @@ fn stone() -> ItemStack {
 
 #[test]
 fn the_views_read_the_patch_before_the_prototype() {
-    let table = [Prototype::with_opaque(
-        Box::new([]),
-        Box::new([
-            opaque(DataComponentType::MaxDamage, &NbtTag::Int(250)),
-            opaque(DataComponentType::Damage, &NbtTag::Int(0)),
-        ]),
-    )];
+    let table = [Prototype::new(Box::new([
+        opaque(DataComponentType::MaxDamage, &NbtTag::Int(250)),
+        opaque(DataComponentType::Damage, &NbtTag::Int(0)),
+    ]))];
     let prototype_only = stone();
     let view = StackWithTable::new(&prototype_only, &table[..]);
     assert_eq!(Holds::<MaxDamage>::get(&view), Some(MaxDamage(250)));
@@ -97,10 +94,10 @@ fn an_unbreakable_view_reads_a_unit_and_no_other_value() {
 #[test]
 fn stk_pat_004_a_removal_of_a_byte_type_without_a_prototype_value_is_dropped() {
     let table = [
-        Prototype::with_opaque(
-            Box::new([]),
-            Box::new([opaque(DataComponentType::Damage, &NbtTag::Int(0))]),
-        ),
+        Prototype::new(Box::new([opaque(
+            DataComponentType::Damage,
+            &NbtTag::Int(0),
+        )])),
         Prototype::new(Box::new([])),
     ];
     let removal = |kind: u16| {

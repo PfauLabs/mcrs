@@ -43,7 +43,7 @@ pub(crate) struct SyncScratch {
         reason = "the slot list of a full content send moves into the outbound packet, and the wire form of each stack is written to a buffer"
     )
 )]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(18))]
+#[cfg_attr(mcrs_lint, mcrs::alloc_sites(14))]
 pub(crate) fn sync_menus(
     mut queue: ResMut<MenuQueue>,
     mut menus: Query<(Entity, &MenuOf, &MenuLayout, &MenuParts, &mut MenuSync)>,

@@ -161,9 +161,8 @@ mod tests {
 
     fn with_wire(stack: ItemStack, kind: DataComponentType, bytes: Vec<u8>) -> ItemStack {
         let mut template = stack.into_template();
-        template.put_entry(PatchEntry::UndecodedWire(UndecodedWireValue::new(
+        template.put_entry(PatchEntry::Value(UndecodedWireValue::new(
             ComponentType(kind.id().number()),
-            None,
             bytes,
         )));
         ItemStack::normalize(template, &*TABLE)

@@ -1,5 +1,4 @@
 use mcrs_minecraft_item_component::Count;
-use mcrs_minecraft_item_component::ItemComponent;
 use mcrs_minecraft_item_component::ItemTemplate;
 use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_component::PatchEntry;
@@ -63,21 +62,6 @@ impl ItemStack {
         self.template
     }
 
-    #[must_use]
-    pub fn set<T: ItemComponent>(
-        mut self,
-        value: T,
-        prototypes: &(impl Prototypes + ?Sized),
-    ) -> Self {
-        let prototype = prototypes.prototype(self.kind());
-        if prototype.and_then(Prototype::get::<T>) == Some(&value) {
-            self.template.retain(|entry| !T::is_entry_of(entry));
-        } else {
-            self.template = self.template.set(value);
-        }
-        self
-    }
-
     pub fn set_typed<'a, T: TypedWrite<'a>, L: NameLookup>(
         mut self,
         value: T,
@@ -89,17 +73,6 @@ impl ItemStack {
             .patch_mut()
             .set_typed(&value, names, prototype)?;
         Ok(self)
-    }
-
-    #[must_use]
-    pub fn unset<T: ItemComponent>(mut self, prototypes: &(impl Prototypes + ?Sized)) -> Self {
-        let prototype = prototypes.prototype(self.kind());
-        if prototype.and_then(Prototype::get::<T>).is_some() {
-            self.template = self.template.unset::<T>();
-        } else {
-            self.template.retain(|entry| !T::is_entry_of(entry));
-        }
-        self
     }
 
     #[must_use]
@@ -137,7 +110,7 @@ fn same_entry(left: &PatchEntry, right: &PatchEntry) -> bool {
     if left == right {
         return true;
     }
-    let (PatchEntry::UndecodedWire(left), PatchEntry::UndecodedWire(right)) = (left, right) else {
+    let (PatchEntry::Value(left), PatchEntry::Value(right)) = (left, right) else {
         return false;
     };
     left.component() == right.component()
@@ -152,15 +125,11 @@ fn same_entry(left: &PatchEntry, right: &PatchEntry) -> bool {
 
 fn has_effect(entry: &PatchEntry, prototype: Option<&Prototype>) -> bool {
     match entry {
-        PatchEntry::Value(value) => {
-            prototype.and_then(|prototype| prototype.builtin(value.key())) != Some(value)
-        }
-        PatchEntry::Removal(key) => prototype.is_some_and(|prototype| prototype.contains(*key)),
-        PatchEntry::UndecodedWire(value) => !prototype
+        PatchEntry::Value(value) => !prototype
             .is_some_and(|prototype| prototype.opaque_same(value.component(), value.bytes())),
-        PatchEntry::UndecodedRemoval(component) => {
+        PatchEntry::Removal(component) => {
             prototype.is_some_and(|prototype| prototype.opaque_value(*component).is_some())
         }
-        PatchEntry::Custom(_) | PatchEntry::Undecoded(_) => true,
+        PatchEntry::Unknown(_) => true,
     }
 }

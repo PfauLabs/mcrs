@@ -701,14 +701,13 @@ fn with_entry(entry: PatchEntry) -> ItemStack {
 fn matchers_read_a_component_outside_the_builtin_sum_pred_itm_004_006() {
     let scale = ComponentType(DataComponentType::PotionDurationScale.id().number());
     let value = |scale_value: f32, scale| {
-        with_entry(PatchEntry::UndecodedWire(UndecodedWireValue::new(
+        with_entry(PatchEntry::Value(UndecodedWireValue::new(
             scale,
-            None,
             scale_value.to_be_bytes().to_vec(),
         )))
     };
     let held = value(1.5, scale);
-    let removed = with_entry(PatchEntry::UndecodedRemoval(scale));
+    let removed = with_entry(PatchEntry::Removal(scale));
     let exact =
         |json: &str| format!(r#"{{"components": {{"minecraft:potion_duration_scale": {json}}}}}"#);
     let present = r#"{"predicates": {"minecraft:potion_duration_scale": {}}}"#;
@@ -739,21 +738,19 @@ fn matchers_read_a_component_outside_the_builtin_sum_pred_itm_004_006() {
 }
 
 pub(crate) fn wired(stack: ItemStack, component: DataComponentType, bytes: Vec<u8>) -> ItemStack {
-    let template =
-        stack
-            .into_template()
-            .with_entry(PatchEntry::UndecodedWire(UndecodedWireValue::new(
-                ComponentType(component.id().number()),
-                None,
-                bytes,
-            )));
+    let template = stack
+        .into_template()
+        .with_entry(PatchEntry::Value(UndecodedWireValue::new(
+            ComponentType(component.id().number()),
+            bytes,
+        )));
     ItemStack::normalize(template, &*TABLE)
 }
 
 fn without_max_damage(stack: ItemStack) -> ItemStack {
     let template = stack
         .into_template()
-        .with_entry(PatchEntry::UndecodedRemoval(ComponentType(
+        .with_entry(PatchEntry::Removal(ComponentType(
             DataComponentType::MaxDamage.id().number(),
         )));
     ItemStack::normalize(template, &*TABLE)

@@ -63,7 +63,7 @@ impl StackCommandsExt for EntityCommands<'_> {
                     .and_then(|prototype| prototype.opaque_value(T::TYPE))
                     .is_some()
                 {
-                    patch.put_entry(PatchEntry::UndecodedRemoval(T::TYPE))
+                    patch.put_entry(PatchEntry::Removal(T::TYPE))
                 } else {
                     patch.remove_type(T::TYPE)
                 }

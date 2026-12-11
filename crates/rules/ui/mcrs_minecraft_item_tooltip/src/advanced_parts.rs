@@ -2,7 +2,6 @@ use alloc::string::ToString;
 use alloc::vec;
 use alloc::vec::Vec;
 
-use mcrs_minecraft_item_component::BuiltinKey;
 use mcrs_minecraft_item_component::PatchEntry;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::NameLookup;
@@ -62,7 +61,6 @@ fn durability_part(view: StackWithTable<'_, ItemTable>) -> Option<Text> {
 
 fn effective_components(view: StackWithTable<'_, ItemTable>) -> usize {
     let prototype = view.table().prototype(view.kind());
-    let in_prototype = |key: BuiltinKey| prototype.is_some_and(|prototype| prototype.contains(key));
     let in_opaque = |component: ComponentType| {
         prototype.is_some_and(|prototype| prototype.opaque_value(component).is_some())
     };
@@ -71,15 +69,13 @@ fn effective_components(view: StackWithTable<'_, ItemTable>) -> usize {
         .iter()
         .fold(prototype_components, |count, entry| {
             let typed_in_prototype = match entry {
-                PatchEntry::UndecodedWire(value) => Some(in_opaque(value.component())),
-                PatchEntry::UndecodedRemoval(component) => Some(in_opaque(*component)),
-                _ => entry.builtin_key().map(in_prototype),
+                PatchEntry::Value(value) => Some(in_opaque(value.component())),
+                PatchEntry::Removal(component) => Some(in_opaque(*component)),
+                PatchEntry::Unknown(_) => None,
             };
             match (entry, typed_in_prototype) {
-                (PatchEntry::Removal(_) | PatchEntry::UndecodedRemoval(_), Some(false)) => count,
-                (PatchEntry::Removal(_) | PatchEntry::UndecodedRemoval(_), _) => {
-                    count.saturating_sub(1)
-                }
+                (PatchEntry::Removal(_), Some(false)) => count,
+                (PatchEntry::Removal(_), _) => count.saturating_sub(1),
                 (_, Some(true)) => count,
                 _ => count.saturating_add(1),
             }

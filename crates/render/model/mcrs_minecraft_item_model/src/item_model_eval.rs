@@ -5,7 +5,6 @@ use crate::component_case::{ComponentCase, Link};
 use crate::item_model_asset::{Case, ConditionProperty, RangeProperty, SelectSwitch, TintSource};
 use mcrs_minecraft_item::RgbInt;
 use mcrs_minecraft_item::data_component_type_keys::DataComponentType;
-use mcrs_minecraft_item_component::Builtin;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::registry_keys::TRIM_MATERIAL;
 use mcrs_minecraft_item_shape::EntryKey;
@@ -237,15 +236,11 @@ impl Evaluator<'_> {
             }
             SelectSwitch::Component(switch) => {
                 let component = ComponentType(switch.component.id().number());
-                let typed = self.stack.typed_value(switch.component);
-                let wire = match typed {
-                    Some(_) => None,
-                    None => Some(Values::value(&self.stack, component)?),
-                };
+                let wire = Values::value(&self.stack, component)?;
                 switch.cases.iter().position(|case| {
                     case.when
                         .iter()
-                        .any(|when| self.case_matches(when, component, typed, wire))
+                        .any(|when| self.case_matches(when, component, wire))
                 })
             }
             SelectSwitch::MainHand { .. }
@@ -259,8 +254,7 @@ impl Evaluator<'_> {
         &self,
         case: &ComponentCase,
         component: ComponentType,
-        typed: Option<&Builtin>,
-        wire: Option<ValueRef<'_>>,
+        wire: ValueRef<'_>,
     ) -> bool {
         let case = match case.link {
             Link::Fixed => case,
@@ -270,14 +264,10 @@ impl Evaluator<'_> {
             },
             Link::Pending => return false,
         };
-        if let (Some(value), Some(typed)) = (&case.value, typed) {
-            return value == typed;
-        }
-        match (case.wire.as_deref(), wire) {
-            (Some(bytes), Some(value)) => ValueRef::new(&SHAPES, component, bytes)
-                .is_some_and(|case| ValueView::same_saved(case, value)),
-            _ => false,
-        }
+        case.wire.as_deref().is_some_and(|bytes| {
+            ValueRef::new(&SHAPES, component, bytes)
+                .is_some_and(|case| ValueView::same_saved(case, wire))
+        })
     }
 
     #[must_use]

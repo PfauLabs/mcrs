@@ -35,13 +35,7 @@ impl PatchExt for Patch {
         if prototype.is_some_and(|prototype| prototype.opaque_same(T::TYPE, &bytes)) {
             Ok(self.remove_type(T::TYPE))
         } else {
-            Ok(
-                self.put_entry(PatchEntry::UndecodedWire(UndecodedWireValue::new(
-                    T::TYPE,
-                    None,
-                    bytes,
-                ))),
-            )
+            Ok(self.put_entry(PatchEntry::Value(UndecodedWireValue::new(T::TYPE, bytes))))
         }
     }
 }

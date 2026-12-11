@@ -5,7 +5,6 @@ use mcrs_minecraft_enchantment::Enchantments;
 use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_item_component::ItemTemplate;
 use mcrs_minecraft_item_component::PatchEntry;
-use mcrs_minecraft_item_component::RepairCost;
 use mcrs_minecraft_item_component::UndecodedValue;
 use mcrs_minecraft_item_component::UndecodedWireValue;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
@@ -212,7 +211,12 @@ fn one_entry_cases() -> Vec<(&'static str, ItemTemplate, &'static str, &'static 
             "01 00 0e 6d696e6563726166743a62617365 4018000000000000 00 01 01",
         ),
         ("tooltip_display", tooltip(stone()), "12", "01 02 03 01"),
-        ("repair_cost", stone().set(RepairCost(3)), "13", "03"),
+        (
+            "repair_cost",
+            with_saved(stone(), DataComponentType::RepairCost, &NbtTag::Int(3)),
+            "13",
+            "03",
+        ),
         (
             "food",
             read_component("food", unhex("04 3fe66667 01")),
@@ -282,15 +286,28 @@ fn each_decoded_type_writes_the_bytes_of_the_specification_and_reads_back() {
 #[test]
 fn removals_follow_the_values_and_the_empty_stack_is_one_byte() {
     let stack = without(
-        with_damage(stack(STONE, 2), 7).unset::<RepairCost>(),
+        without(
+            with_damage(stack(STONE, 2), 7),
+            DataComponentType::RepairCost,
+        ),
         DataComponentType::MaxStackSize,
     );
-    let bare = unhex("02 01 01 02 03 07 13 01");
-    let prefixed = unhex("02 01 01 02 03 01 07 13 01");
+    let bare = unhex("02 01 01 02 03 07 01 13");
+    let prefixed = unhex("02 01 01 02 03 01 07 01 13");
     assert_eq!(hex(&wire(Some(&stack))), hex(&bare));
     assert_eq!(hex(&wire_with_length(Some(&stack))), hex(&prefixed));
     assert_eq!(read_all(&bare, read_wire), Ok(Some(stack.clone())));
-    assert_eq!(read_all(&prefixed, read_wire_with_length), Ok(Some(stack)));
+    assert_eq!(
+        read_all(&prefixed, read_wire_with_length),
+        Ok(Some(stack.clone()))
+    );
+    let other_order = unhex("02 01 01 02 03 07 13 01");
+    let other_order_prefixed = unhex("02 01 01 02 03 01 07 13 01");
+    assert_eq!(read_all(&other_order, read_wire), Ok(Some(stack.clone())));
+    assert_eq!(
+        read_all(&other_order_prefixed, read_wire_with_length),
+        Ok(Some(stack))
+    );
 
     assert_eq!(wire(None), [0]);
     assert_eq!(wire_with_length(None), [0]);
@@ -971,7 +988,7 @@ fn each_error_names_the_rule_that_the_input_breaks() {
     NbtTag::Compound(saved("{x:1}"))
         .serialize(&mut entity_data)
         .expect("the compound has a network form");
-    let saved_only = stack(STONE, 1).with_entry(PatchEntry::Undecoded(UndecodedValue {
+    let saved_only = stack(STONE, 1).with_entry(PatchEntry::Unknown(UndecodedValue {
         name: ResourceLocationBuf::read("minecraft:entity_data").expect("an identifier"),
         bytes: entity_data.into_inner().into_boxed_slice(),
     }));
@@ -983,10 +1000,14 @@ fn each_error_names_the_rule_that_the_input_breaks() {
         let written = write_wire(Some(&stack), &IndexedNames, &mut Vec::new());
         assert_eq!(written, Err(expected), "{expected:?}");
     }
-    let damaged = stack(STONE, 1).set(RepairCost(1));
+    let repaired = with_saved(
+        stack(STONE, 1),
+        DataComponentType::RepairCost,
+        &NbtTag::Int(1),
+    );
     assert_eq!(
-        write_wire(Some(&damaged), &ItemsOnly, &mut Vec::new()),
-        Err(WireError::UnregisteredType)
+        write_wire(Some(&repaired), &ItemsOnly, &mut Vec::new()),
+        Ok(())
     );
 
     let wire_only = read_all(
@@ -1526,7 +1547,7 @@ fn the_stacks_of_the_inventory_packets_read_and_write_back() {
             };
             let named = stack.as_ref().is_some_and(|stack| {
                 stack.patch().iter().any(|entry| {
-                    matches!(entry, PatchEntry::UndecodedWire(value)
+                    matches!(entry, PatchEntry::Value(value)
                         if value.component() == component(DataComponentType::CustomName))
                 })
             });
@@ -1646,7 +1667,7 @@ fn shaped_bytes(template: &ItemTemplate) -> Vec<u8> {
         .patch()
         .iter()
         .find_map(|entry| match entry {
-            PatchEntry::UndecodedWire(value) => Some(value.bytes().to_vec()),
+            PatchEntry::Value(value) => Some(value.bytes().to_vec()),
             _ => None,
         })
         .expect("the value is held as a shaped value")
@@ -1839,9 +1860,8 @@ fn swing_animation_rejects_an_unknown_kind_on_wire() {
 }
 
 fn with_wire_bytes(mut stack: ItemTemplate, component: u16, bytes: Vec<u8>) -> ItemTemplate {
-    stack.put_entry(PatchEntry::UndecodedWire(UndecodedWireValue::new(
+    stack.put_entry(PatchEntry::Value(UndecodedWireValue::new(
         ComponentType(component),
-        None,
         bytes,
     )));
     stack

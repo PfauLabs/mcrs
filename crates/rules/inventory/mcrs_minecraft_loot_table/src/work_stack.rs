@@ -123,7 +123,7 @@ fn carrier<'a>(kind: Kind) -> Option<Cow<'a, ItemStack>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mcrs_minecraft_item_component::{ItemTemplate, PatchEntry, RepairCost, UndecodedWireValue};
+    use mcrs_minecraft_item_component::{ItemTemplate, PatchEntry, UndecodedWireValue};
     use mcrs_minecraft_item_component_key::component_type::ComponentType;
     use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
     use mcrs_minecraft_item_stack_fixtures::report_names;
@@ -151,16 +151,26 @@ mod tests {
         .expect("the test items bake")
         .table;
         let one = Count::new(1).expect("a count above 0");
-        let template = ItemTemplate::new(Kind(0), one).with_entry(PatchEntry::UndecodedRemoval(
-            ComponentType(DataComponentType::Damage.id().number()),
-        ));
+        let repair_cost = || {
+            PatchEntry::Value(UndecodedWireValue::new(
+                ComponentType(DataComponentType::RepairCost.id().number()),
+                vec![2],
+            ))
+        };
+        let template = ItemTemplate::new(Kind(0), one)
+            .with_entry(PatchEntry::Removal(ComponentType(
+                DataComponentType::Damage.id().number(),
+            )))
+            .with_entry(repair_cost());
         let stack = ItemStack::normalize(template, &items)
             .set_typed(MaxStackSize(16), &NoNames, &items)
-            .expect("a size in range")
-            .set(RepairCost(2), &items);
+            .expect("a size in range");
         let mut work = WorkStack::copy(Some(&stack));
         work.set_kind(Kind(1), &items);
-        let expected = ItemStack::new(Kind(1), one).set(RepairCost(2), &items);
+        let expected = ItemStack::normalize(
+            ItemTemplate::new(Kind(1), one).with_entry(repair_cost()),
+            &items,
+        );
         assert!(work.read().is_some_and(|stack| stack.exact(&expected)));
     }
 
@@ -174,10 +184,9 @@ mod tests {
             (16, vec![0x10], 40, vec![16, 16, 8]),
             (0, vec![0x00], 3, vec![1, 1, 1]),
         ] {
-            let template = ItemTemplate::new(Kind(0), one).with_entry(PatchEntry::UndecodedWire(
+            let template = ItemTemplate::new(Kind(0), one).with_entry(PatchEntry::Value(
                 UndecodedWireValue::new(
                     ComponentType(DataComponentType::MaxStackSize.id().number()),
-                    None,
                     wire,
                 ),
             ));

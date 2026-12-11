@@ -5,7 +5,6 @@ use std::path::Path;
 use std::str::FromStr;
 
 use mcrs_minecraft_fixtures::fixture;
-use mcrs_minecraft_item_component::BuiltinKey;
 use mcrs_minecraft_item_component::ItemTemplate;
 use mcrs_minecraft_item_component::PatchEntry;
 use mcrs_minecraft_item_component::UndecodedWireValue;
@@ -22,9 +21,7 @@ use mcrs_minecraft_item_stack::SavedError;
 use mcrs_minecraft_item_stack::hash_stack;
 use mcrs_minecraft_item_stack::read_saved;
 use mcrs_minecraft_item_stack::read_saved_bytes;
-use mcrs_minecraft_item_stack::read_saved_component;
 use mcrs_minecraft_item_stack::write_saved;
-use mcrs_minecraft_item_stack::write_wire;
 use mcrs_minecraft_item_stack_fixtures::GoldenSet;
 use mcrs_minecraft_item_stack_fixtures::ReportNames;
 use mcrs_minecraft_item_stack_fixtures::report_names;
@@ -35,8 +32,6 @@ use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_serde::to_nbt_tag;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_text::Text;
-use mcrs_minecraft_wire::Decode;
-use mcrs_minecraft_wire::VarInt;
 use serde::Deserialize;
 
 use crate::common::golden_cases;
@@ -62,17 +57,6 @@ pub(crate) struct Sample {
     saved_source: Option<String>,
     hash: Option<i32>,
     pub(crate) wire: String,
-}
-
-#[derive(Deserialize)]
-struct DefinitionFile {
-    #[serde(rename = "minecraft:item")]
-    item: Definition,
-}
-
-#[derive(Deserialize)]
-struct Definition {
-    components: BTreeMap<String, NbtTag>,
 }
 
 pub(crate) fn workspace(path: &str) -> std::path::PathBuf {
@@ -109,9 +93,7 @@ pub(crate) fn stone() -> ItemTemplate {
 
 pub(crate) fn shaped_stack(component: ComponentType, value: Vec<u8>) -> ItemTemplate {
     let mut stack = stone();
-    stack.put_entry(PatchEntry::UndecodedWire(UndecodedWireValue::new(
-        component, None, value,
-    )));
+    stack.put_entry(PatchEntry::Value(UndecodedWireValue::new(component, value)));
     stack
 }
 
@@ -144,10 +126,6 @@ fn the_walk_writes_the_recorded_saved_form_and_hash_of_each_shaped_sample() {
     let mut shaped = 0;
     let mut refused = Vec::new();
     for (name, samples) in &file.samples {
-        let location = ResourceLocation::read(name).expect("the type name is valid");
-        if BuiltinKey::from_location(location).is_some() {
-            continue;
-        }
         let component = component(name);
         for sample in samples {
             let wire = unhex(&sample.wire);
@@ -213,10 +191,6 @@ fn the_saved_read_of_each_shaped_sample_writes_its_saved_form_back() {
     .expect("the fixture has its schema");
     let mut read = 0;
     for (name, samples) in &file.samples {
-        let location = ResourceLocation::read(name).expect("the type name is valid");
-        if BuiltinKey::from_location(location).is_some() {
-            continue;
-        }
         let component = component(name);
         for sample in samples {
             let (Some(json), Some(nbt)) = (sample.json.as_deref(), sample.nbt.as_deref()) else {
@@ -233,7 +207,7 @@ fn the_saved_read_of_each_shaped_sample_writes_its_saved_form_back() {
                 assert!(
                     matches!(
                         &stack.patch()[..],
-                        [PatchEntry::UndecodedWire(value)] if value.component() == component
+                        [PatchEntry::Value(value)] if value.component() == component
                     ),
                     "{name}: {:?}",
                     stack.patch()
@@ -298,87 +272,6 @@ pub(crate) fn plain_sources() -> Vec<(String, String, NbtTag)> {
             ))
         })
         .collect()
-}
-
-pub(crate) fn definition_sources() -> Vec<(String, String, NbtTag)> {
-    let mut files: Vec<_> = fs::read_dir(workspace("assets/mcrs/item_definition"))
-        .expect("the definitions exist")
-        .map(|entry| entry.expect("the directory reads").path())
-        .collect();
-    files.sort();
-    let mut sources = Vec::new();
-    for path in files {
-        let file: DefinitionFile =
-            serde_json::from_str(&fs::read_to_string(&path).expect("the definition reads"))
-                .expect("the definition has its schema");
-        let item = path.display().to_string();
-        sources.extend(
-            file.item
-                .components
-                .into_iter()
-                .map(|(name, value)| (item.clone(), name, value)),
-        );
-    }
-    sources
-}
-
-fn value_bytes(stack: &ItemTemplate, component: ComponentType) -> Vec<u8> {
-    let mut frame = Vec::new();
-    write_wire(Some(stack), names(), &mut frame).expect("the typed stack has a wire form");
-    let mut input = frame.as_slice();
-    let head: Vec<i32> = (0..5)
-        .map(|_| {
-            VarInt::decode(&mut input)
-                .expect("the frame has its head")
-                .0
-        })
-        .collect();
-    assert_eq!(head[2..], [1, 0, i32::from(component.0)]);
-    let mut value = Vec::new();
-    item_shape::read_wire(
-        &SHAPES,
-        component,
-        &mut input,
-        VALUE_LEVEL,
-        names(),
-        &mut value,
-    )
-    .expect("the shape reads the typed wire value");
-    assert!(input.is_empty());
-    value
-}
-
-#[test]
-fn the_walk_and_the_typed_writer_give_the_same_saved_form_and_hash() {
-    let mut scratch = HashScratch::default();
-    let mut compared = 0;
-    for (source, name, tag) in golden_sources().into_iter().chain(definition_sources()) {
-        let location = ResourceLocation::read(&name).expect("the type name is valid");
-        let Some(builtin) = read_saved_component(location, &tag, names())
-            .unwrap_or_else(|error| panic!("{source} {name}: {error:?}"))
-        else {
-            continue;
-        };
-        let component = component(&name);
-        let mut typed = stone();
-        typed.put_entry(PatchEntry::Value(builtin));
-        let bytes = value_bytes(&typed, component);
-        let walked = shaped_stack(component, bytes);
-        let label = format!("{source} {name}");
-        let typed_nbt = saved_value(&typed, &name);
-        let walked_nbt = saved_value(&walked, &name);
-        assert!(
-            same(&typed_nbt, &walked_nbt),
-            "{label}\n{typed_nbt:?}\n{walked_nbt:?}"
-        );
-        assert_eq!(
-            hash(&typed, &mut scratch),
-            hash(&walked, &mut scratch),
-            "{label}"
-        );
-        compared += 1;
-    }
-    assert!(compared > 0, "the sources hold typed values");
 }
 
 const TEXTS: [&str; 2] = [

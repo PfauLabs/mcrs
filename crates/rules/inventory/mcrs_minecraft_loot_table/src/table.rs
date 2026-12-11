@@ -483,7 +483,6 @@ fn choose<R: Random>(candidates: &mut Vec<Candidate>, random: &mut R) -> Option<
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mcrs_minecraft_item_component::Builtin;
     use mcrs_minecraft_item_table::ItemTable;
     use mcrs_minecraft_location_predicate::BlockHost;
     use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
@@ -496,7 +495,7 @@ mod tests {
     #[test]
     fn loot_mod_004_apply_bonus_without_a_tool_keeps_the_count_and_the_generator() {
         let rules = ItemRules {
-            items: ItemTable::leak([Vec::<Builtin>::new()]),
+            items: ItemTable::leak([Vec::new()]),
             enchantments: Box::new([]),
             book: None,
             enchanted_book: None,

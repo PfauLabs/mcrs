@@ -1,7 +1,6 @@
 use core::error::Error;
 use core::fmt;
 
-use mcrs_minecraft_item_component::BuiltinKey;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 
 use mcrs_minecraft_item_shape::NameTable;
@@ -19,16 +18,6 @@ pub enum SavedError {
     UnknownComponentType,
     BadRemovalValue,
     RepeatedKey,
-    BadValue(BuiltinKey),
-    OutOfRange(BuiltinKey),
-    UnknownEntry {
-        component: BuiltinKey,
-        table: NameTable,
-    },
-    UnknownTag {
-        component: BuiltinKey,
-        table: NameTable,
-    },
     UnnamedId(NameTable),
     BadUndecodedBytes,
     WireValueOnly(ComponentType),
@@ -55,28 +44,6 @@ impl fmt::Display for SavedError {
                 .write_str("the value of a removal key of the component patch is not a map"),
             Self::RepeatedKey => formatter
                 .write_str("two keys of the component patch of one kind name one component type"),
-            Self::BadValue(component) => write!(
-                formatter,
-                "the value of {} is not a valid saved form",
-                component.path()
-            ),
-            Self::OutOfRange(component) => {
-                write!(
-                    formatter,
-                    "a number of {} is out of range",
-                    component.path()
-                )
-            }
-            Self::UnknownEntry { component, table } => write!(
-                formatter,
-                "the value of {} names an unknown entry of {table:?}",
-                component.path()
-            ),
-            Self::UnknownTag { component, table } => write!(
-                formatter,
-                "the value of {} names an unknown tag of {table:?}",
-                component.path()
-            ),
             Self::UnnamedId(table) => write!(formatter, "a numeric id has no name in {table:?}"),
             Self::BadUndecodedBytes => {
                 formatter.write_str("the bytes of an undecoded patch entry are not one NBT value")

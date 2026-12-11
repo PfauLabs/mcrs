@@ -1,12 +1,8 @@
-use mcrs_minecraft_item_component::Builtin;
-use mcrs_minecraft_item_component::ItemComponent;
-use mcrs_minecraft_item_component::RepairCost;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::ValueRef;
 use mcrs_minecraft_item_shape::ValueView;
 use mcrs_minecraft_item_shape::Values;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
-use mcrs_minecraft_item_stack::StackView;
 use mcrs_minecraft_item_stack::StackWithTable;
 use mcrs_minecraft_item_table::ItemTable;
 
@@ -28,18 +24,8 @@ impl Values for ComponentHolder<'_> {
 }
 
 impl ComponentHolder<'_> {
-    pub(crate) fn get<T: ItemComponent>(&self) -> Option<&T> {
-        match self {
-            Self::Empty => None,
-            Self::Stack(view) => view.get(),
-        }
-    }
-
     pub(crate) fn has(self, kind: DataComponentType) -> bool {
-        match kind {
-            DataComponentType::RepairCost => self.get::<RepairCost>().is_some(),
-            other => self.value(ComponentType(other.id().number())).is_some(),
-        }
+        self.value(ComponentType(kind.id().number())).is_some()
     }
 
     pub(crate) fn has_equal_bytes(self, component: ComponentType, expected: &[u8]) -> bool {
@@ -48,12 +34,6 @@ impl ComponentHolder<'_> {
         match (held, expected) {
             (Some(held), Some(expected)) => ValueView::same(held, expected),
             _ => false,
-        }
-    }
-
-    pub(crate) fn has_equal(self, expected: &Builtin) -> bool {
-        match expected {
-            Builtin::RepairCost(value) => self.get() == Some(value),
         }
     }
 }

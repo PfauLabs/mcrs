@@ -8,8 +8,11 @@ use mcrs_minecraft_engine_item::ItemCommandsExt;
 use mcrs_minecraft_engine_item::ItemPlugin;
 use mcrs_minecraft_engine_item::Stacks;
 use mcrs_minecraft_item_component::Count;
-use mcrs_minecraft_item_component::CustomComponent;
 use mcrs_minecraft_item_component::Kind;
+use mcrs_minecraft_item_component::PatchEntry;
+use mcrs_minecraft_item_component::UndecodedWireValue;
+use mcrs_minecraft_item_component_key::component_type::ComponentType;
+use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack_fixtures::report_names;
 use mcrs_minecraft_item_table::DefinitionFile;
@@ -58,37 +61,18 @@ pub static TABLE: LazyLock<ItemTable> = LazyLock::new(|| {
     .table
 });
 
-#[derive(Clone, Debug, PartialEq, Hash)]
-pub struct Soulbound(pub u64);
-
-impl CustomComponent for Soulbound {
-    const KEY: &'static str = "example:soulbound";
-
-    fn encode(&self, bytes: &mut Vec<u8>) {
-        bytes.extend(self.0.to_le_bytes());
-    }
-
-    fn decode(bytes: &[u8]) -> Option<Self> {
-        Some(Self(u64::from_le_bytes(bytes.try_into().ok()?)))
-    }
+pub fn repair_cost() -> ComponentType {
+    ComponentType(DataComponentType::RepairCost.id().number())
 }
 
-#[derive(Clone, Debug, PartialEq, Hash)]
-pub struct Unregistered(pub u8);
+pub fn with_repair_cost(stack: ItemStack, cost: u8) -> ItemStack {
+    let entry = PatchEntry::Value(UndecodedWireValue::new(repair_cost(), vec![cost]));
+    ItemStack::normalize(stack.into_template().with_entry(entry), &*TABLE)
+}
 
-impl CustomComponent for Unregistered {
-    const KEY: &'static str = "example:unregistered";
-
-    fn encode(&self, bytes: &mut Vec<u8>) {
-        bytes.push(self.0);
-    }
-
-    fn decode(bytes: &[u8]) -> Option<Self> {
-        match bytes {
-            [value] => Some(Self(*value)),
-            _ => None,
-        }
-    }
+pub fn without_repair_cost(stack: ItemStack) -> ItemStack {
+    let entry = PatchEntry::Removal(repair_cost());
+    ItemStack::normalize(stack.into_template().with_entry(entry), &*TABLE)
 }
 
 pub fn count(count: u8) -> Count {

@@ -335,7 +335,7 @@ fn a_stack_without_a_wire_form_is_sent_once_per_change() {
     let saved_only = ItemStack::normalize(
         ItemStack::new(STONE, Count::new(1).expect("a count above 0"))
             .into_template()
-            .with_entry(PatchEntry::Undecoded(UndecodedValue {
+            .with_entry(PatchEntry::Unknown(UndecodedValue {
                 name: ResourceLocationBuf::minecraft("writable_book_content")
                     .expect("a valid name"),
                 bytes: Box::new([]),

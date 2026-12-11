@@ -26,7 +26,7 @@ pub(crate) fn stack(kind: u16, count: u8) -> ItemTemplate {
 }
 
 pub(crate) fn same_component(left: &ItemTemplate, right: &ItemTemplate) -> bool {
-    let ([PatchEntry::UndecodedWire(left)], [PatchEntry::UndecodedWire(right)]) =
+    let ([PatchEntry::Value(left)], [PatchEntry::Value(right)]) =
         (&**left.patch(), &**right.patch())
     else {
         return false;
@@ -97,16 +97,15 @@ pub(crate) fn with_saved_named(
     saved: &NbtTag,
     names: &impl NameLookup,
 ) -> ItemTemplate {
-    template.put_entry(PatchEntry::UndecodedWire(UndecodedWireValue::new(
+    template.put_entry(PatchEntry::Value(UndecodedWireValue::new(
         self::component(component),
-        None,
         saved_value_named(component, saved, names),
     )));
     template
 }
 
 pub(crate) fn without(mut template: ItemTemplate, component: DataComponentType) -> ItemTemplate {
-    template.put_entry(PatchEntry::UndecodedRemoval(self::component(component)));
+    template.put_entry(PatchEntry::Removal(self::component(component)));
     template
 }
 
@@ -128,9 +127,8 @@ pub(crate) fn with_enchantments(mut template: ItemTemplate, levels: &[(u16, u8)]
         bytes.extend(var_int(usize::from(enchantment)));
         bytes.extend(var_int(usize::from(level)));
     }
-    template.put_entry(PatchEntry::UndecodedWire(UndecodedWireValue::new(
+    template.put_entry(PatchEntry::Value(UndecodedWireValue::new(
         component(DataComponentType::Enchantments),
-        None,
         bytes,
     )));
     template

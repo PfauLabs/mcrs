@@ -6705,6 +6705,7 @@ dependencies = [
  "bevy_math",
  "mcrs_minecraft_engine_slots",
  "mcrs_minecraft_item_component",
+ "mcrs_minecraft_item_component_key",
  "mcrs_minecraft_item_shape",
  "mcrs_minecraft_item_stack",
  "mcrs_minecraft_item_stack_fixtures",

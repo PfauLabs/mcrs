@@ -88,9 +88,10 @@ fn the_length_prefixed_stack_reads_the_vanilla_stream_codec() {
 
     let read = frame.read(&names).unwrap().unwrap();
     let lock = ComponentType(DataComponentType::CreativeSlotLock as u16);
-    let (locks, rest): (Vec<&PatchEntry>, Vec<&PatchEntry>) = read.patch().iter().partition(
-        |entry| matches!(entry, PatchEntry::UndecodedWire(value) if value.component() == lock),
-    );
+    let (locks, rest): (Vec<&PatchEntry>, Vec<&PatchEntry>) = read
+        .patch()
+        .iter()
+        .partition(|entry| matches!(entry, PatchEntry::Value(value) if value.component() == lock));
     assert_eq!(locks.len(), 1, "{locks:?}");
     let expected = sword_stack(&names, false).unwrap().unwrap();
     assert_eq!(read.kind, expected.kind);

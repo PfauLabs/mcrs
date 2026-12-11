@@ -265,7 +265,7 @@ fn a_stack_view_evaluates_the_item_model_properties() {
     let firework = tint(r#"{"type": "minecraft:firework", "default": -7697782}"#);
     let model_color = tint(r#"{"type": "minecraft:custom_model_data", "default": 255}"#);
     let consumable = || {
-        PatchEntry::Undecoded(UndecodedValue {
+        PatchEntry::Unknown(UndecodedValue {
             name: rl!("minecraft:consumable").to_buf(),
             bytes: Box::new([]),
         })
@@ -688,7 +688,7 @@ fn a_potion_tint_matches_the_game() {
 
 fn without_damage(stack: ItemStack) -> ItemStack {
     let mut template = stack.into_template();
-    template.put_entry(PatchEntry::UndecodedRemoval(ComponentType(
+    template.put_entry(PatchEntry::Removal(ComponentType(
         DataComponentType::Damage.id().number(),
     )));
     ItemStack::normalize(template, &*TABLE)
@@ -696,9 +696,8 @@ fn without_damage(stack: ItemStack) -> ItemStack {
 
 fn unbreakable(stack: ItemStack) -> ItemStack {
     let mut template = stack.into_template();
-    template.put_entry(PatchEntry::UndecodedWire(UndecodedWireValue::new(
+    template.put_entry(PatchEntry::Value(UndecodedWireValue::new(
         ComponentType(DataComponentType::Unbreakable.id().number()),
-        None,
         Vec::new(),
     )));
     ItemStack::normalize(template, &*TABLE)

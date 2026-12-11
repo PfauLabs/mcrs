@@ -47,9 +47,8 @@ fn a_firework_star_tints_only_its_overlay() {
     }
     explosion.extend([0, 0, 0]);
     let mut template = stack("firework_star", 1).into_template();
-    template.put_entry(PatchEntry::UndecodedWire(UndecodedWireValue::new(
+    template.put_entry(PatchEntry::Value(UndecodedWireValue::new(
         ComponentType(DataComponentType::FireworkExplosion.id().number()),
-        None,
         explosion,
     )));
     let star = ItemStack::normalize(template, &*TABLE);

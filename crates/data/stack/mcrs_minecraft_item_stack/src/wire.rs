@@ -3,6 +3,9 @@ use alloc::vec::Vec;
 use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_item_component::ItemTemplate;
 use mcrs_minecraft_item_component::Kind;
+use mcrs_minecraft_item_component::PatchEntry;
+use mcrs_minecraft_item_component::UndecodedWireValue;
+use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_nbt::NbtBudget;
 
 use crate::WireError;
@@ -11,13 +14,16 @@ use crate::entries::Entries;
 use crate::fault::Fault;
 use crate::nbt_depth::check_nbt_depth;
 use crate::nbt_level::STACK_LEVEL;
+use crate::prefixed_value::prefixed_value;
+use crate::var_int::length;
+use crate::var_int::put_length;
 use crate::var_int::put_var_int;
 use crate::var_int::read_var_int;
-use crate::wire_read::read_patch;
-use crate::wire_write::write_patch;
+use mcrs_minecraft_item_shape as item_shape;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_shape::is_air;
+use mcrs_minecraft_item_shape::shapes::SHAPES;
 
 pub fn read_wire<L: NameLookup>(
     input: &mut &[u8],
@@ -86,7 +92,7 @@ fn read_budgeted_frame<L: NameLookup>(
     if is_air(item) {
         return Ok(None);
     }
-    check_nbt_depth(stack.patch(), names).map_err(Fault::into_wire)?;
+    check_nbt_depth(stack.patch()).map_err(Fault::into_wire)?;
     Ok(Some(stack))
 }
 
@@ -129,8 +135,136 @@ fn write_present<L: NameLookup>(
     entries: Entries,
     output: &mut Vec<u8>,
 ) -> Result<(), WireError> {
-    check_saved_form(stack.patch(), names)?;
+    check_saved_form(stack.patch())?;
     put_var_int(output, i32::from(stack.count.get()));
     put_var_int(output, i32::from(stack.kind.0));
     write_patch(stack.patch(), names, entries, output)
+}
+
+fn read_patch<L: NameLookup>(
+    input: &mut &[u8],
+    names: &L,
+    entries: Entries,
+    depth: u32,
+    stack: &mut ItemTemplate,
+) -> Result<(), WireError> {
+    let values = length(input)?;
+    let removals = length(input)?;
+    for _ in 0..values {
+        let component = read_type(input, names)?;
+        let value = match entries {
+            Entries::Bare => read_value(input, names, component, depth),
+            Entries::LengthPrefixed => prefixed_value(input, component, |value| {
+                read_value(value, names, component, STACK_LEVEL)
+            }),
+        }?;
+        put_new(stack, PatchEntry::Value(value), component)?;
+    }
+    for _ in 0..removals {
+        let component = read_type(input, names)?;
+        put_new(stack, PatchEntry::Removal(component), component)?;
+    }
+    Ok(())
+}
+
+fn read_type<L: NameLookup>(input: &mut &[u8], names: &L) -> Result<ComponentType, WireError> {
+    let raw = read_var_int(input, WireError::of_frame)?;
+    let id = u16::try_from(raw).map_err(|_| WireError::UnknownComponentType(raw))?;
+    names
+        .name(NameTable::DataComponentType, id)
+        .ok_or(WireError::UnknownComponentType(raw))?;
+    Ok(ComponentType(id))
+}
+
+fn read_value<L: NameLookup>(
+    input: &mut &[u8],
+    names: &L,
+    component: ComponentType,
+    depth: u32,
+) -> Result<UndecodedWireValue, WireError> {
+    let mut value = Vec::new();
+    item_shape::read_wire(
+        &SHAPES,
+        component,
+        input,
+        depth.saturating_add(2),
+        names,
+        &mut value,
+    )
+    .map_err(WireError::of_shape)?;
+    Ok(UndecodedWireValue::new(component, value))
+}
+
+fn put_new(
+    stack: &mut ItemTemplate,
+    entry: PatchEntry,
+    component: ComponentType,
+) -> Result<(), WireError> {
+    let before = stack.patch().len();
+    stack.put_entry(entry);
+    if stack.patch().len() == before {
+        return Err(WireError::RepeatedComponentType(component));
+    }
+    Ok(())
+}
+
+fn write_patch<L: NameLookup>(
+    patch: &[PatchEntry],
+    names: &L,
+    entries: Entries,
+    output: &mut Vec<u8>,
+) -> Result<(), WireError> {
+    if patch
+        .iter()
+        .any(|entry| matches!(entry, PatchEntry::Unknown(_)))
+    {
+        return Err(WireError::SavedValueOnly);
+    }
+    let values = patch
+        .iter()
+        .filter(|entry| matches!(entry, PatchEntry::Value(_)))
+        .count();
+    put_length(output, values)?;
+    put_length(output, patch.len().saturating_sub(values))?;
+    for entry in patch {
+        if let PatchEntry::Value(value) = entry {
+            put_var_int(output, i32::from(value.component().0));
+            match entries {
+                Entries::Bare => write_value(value, names, output)?,
+                Entries::LengthPrefixed => write_prefixed_value(value, names, output)?,
+            }
+        }
+    }
+    for entry in patch {
+        if let PatchEntry::Removal(component) = entry {
+            put_var_int(output, i32::from(component.0));
+        }
+    }
+    Ok(())
+}
+
+fn write_value<L: NameLookup>(
+    value: &UndecodedWireValue,
+    names: &L,
+    output: &mut Vec<u8>,
+) -> Result<(), WireError> {
+    item_shape::write_wire(&SHAPES, value.component(), value.bytes(), names, output)
+        .map_err(WireError::of_shape)
+}
+
+fn write_prefixed_value<L: NameLookup>(
+    value: &UndecodedWireValue,
+    names: &L,
+    output: &mut Vec<u8>,
+) -> Result<(), WireError> {
+    let start = output.len();
+    write_value(value, names, output)?;
+    let length = output.len().saturating_sub(start);
+    let before = output.len();
+    put_length(output, length)?;
+    let size = output.len().saturating_sub(before);
+    if let Some(tail) = output.get_mut(start..) {
+        tail.rotate_right(size);
+    }
+    Ok(())
 }

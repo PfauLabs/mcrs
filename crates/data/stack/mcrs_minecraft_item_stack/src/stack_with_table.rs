@@ -1,5 +1,4 @@
 use mcrs_minecraft_item_component::Count;
-use mcrs_minecraft_item_component::ItemComponent;
 use mcrs_minecraft_item_component::ItemTemplate;
 use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_component::PatchEntry;
@@ -95,12 +94,12 @@ impl<P: Prototypes + ?Sized> Values for StackWithTable<'_, P> {
             return ValueRef::new(&SHAPES, component, bytes);
         }
         let entry = self.patch.iter().find(|entry| match entry {
-            PatchEntry::UndecodedWire(value) => value.component() == component,
-            PatchEntry::UndecodedRemoval(removed) => *removed == component,
-            _ => false,
+            PatchEntry::Value(value) => value.component() == component,
+            PatchEntry::Removal(removed) => *removed == component,
+            PatchEntry::Unknown(_) => false,
         });
         let bytes = match entry {
-            Some(PatchEntry::UndecodedWire(value)) => value.bytes(),
+            Some(PatchEntry::Value(value)) => value.bytes(),
             Some(_) => return None,
             None => self.table.prototype(self.kind)?.opaque_value(component)?,
         };
@@ -115,22 +114,5 @@ impl<P: Prototypes + ?Sized> StackView for StackWithTable<'_, P> {
 
     fn count(&self) -> u32 {
         u32::from(self.count.get())
-    }
-
-    fn get<T: ItemComponent>(&self) -> Option<&T> {
-        if self.stored.is_some() {
-            return self.table.prototype(self.kind)?.get();
-        }
-        match self.patch.iter().find(|entry| T::is_entry_of(entry)) {
-            Some(PatchEntry::Value(value)) => T::from_builtin(value),
-            Some(
-                PatchEntry::Removal(_)
-                | PatchEntry::Undecoded(_)
-                | PatchEntry::UndecodedRemoval(_)
-                | PatchEntry::UndecodedWire(_)
-                | PatchEntry::Custom(_),
-            ) => None,
-            None => self.table.prototype(self.kind)?.get(),
-        }
     }
 }

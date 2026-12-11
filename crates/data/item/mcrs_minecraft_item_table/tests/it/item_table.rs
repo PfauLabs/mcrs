@@ -1,18 +1,19 @@
 use std::sync::LazyLock;
 
 use mcrs_minecraft_item_component::Count;
-use mcrs_minecraft_item_component::ItemComponent;
 use mcrs_minecraft_item_component::Kind;
-use mcrs_minecraft_item_component::Neutral;
 use mcrs_minecraft_item_component::PatchEntry;
-use mcrs_minecraft_item_component::RepairCost;
+use mcrs_minecraft_item_component_key::component_type::ComponentType;
+use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
+use mcrs_minecraft_item_shape::Leaf;
 use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_item_shape::Typed;
+use mcrs_minecraft_item_shape::ValueView;
+use mcrs_minecraft_item_shape::Values;
 use mcrs_minecraft_item_stack::Damage;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::MaxStackSize;
 use mcrs_minecraft_item_stack::Prototypes;
-use mcrs_minecraft_item_stack::StackView;
 use mcrs_minecraft_item_stack::StackWithTable;
 use mcrs_minecraft_item_stack_fixtures::report_names;
 use mcrs_minecraft_item_table::DefinitionFile;
@@ -61,8 +62,16 @@ fn stack(kind: Kind) -> ItemStack {
     ItemStack::new(kind, Count::new(1).expect("one is a count"))
 }
 
-fn get<T: ItemComponent + Clone>(stack: &ItemStack) -> Option<T> {
-    StackWithTable::new(stack, &*TABLE).get::<T>().cloned()
+fn repair_cost() -> ComponentType {
+    ComponentType(DataComponentType::RepairCost.id().number())
+}
+
+fn repair_cost_of(stack: &ItemStack) -> Option<i32> {
+    let view = StackWithTable::new(stack, &*TABLE);
+    match ValueView::of(view.value(repair_cost())?) {
+        Ok(ValueView::Leaf(Leaf::Int(cost))) => Some(cost),
+        other => panic!("a repair cost is an int: {other:?}"),
+    }
 }
 
 fn held<T: for<'a> Typed<'a>>(stack: &ItemStack) -> Option<T> {
@@ -77,7 +86,7 @@ fn damaged(stack: ItemStack, damage: i32) -> ItemStack {
 
 fn undamaged(stack: ItemStack) -> ItemStack {
     let mut template = stack.into_template();
-    template.put_entry(PatchEntry::UndecodedRemoval(Damage::TYPE));
+    template.put_entry(PatchEntry::Removal(Damage::TYPE));
     ItemStack::normalize(template, &*TABLE)
 }
 
@@ -98,7 +107,7 @@ fn the_effective_value_is_the_patch_entry_or_else_the_prototype() {
         assert_eq!(held::<Damage>(&stack), expected, "{name}");
     }
     assert_eq!(
-        get::<RepairCost>(&stack(SWORD)),
+        repair_cost_of(&stack(SWORD)),
         None,
         "a neutral type the prototype lacks"
     );
@@ -106,7 +115,9 @@ fn the_effective_value_is_the_patch_entry_or_else_the_prototype() {
 
 #[test]
 fn an_entry_of_another_type_leaves_the_prototype_value() {
-    let stack = damaged(stack(STONE), 4).unset::<RepairCost>(&*TABLE);
+    let mut template = damaged(stack(STONE), 4).into_template();
+    template.put_entry(PatchEntry::Removal(repair_cost()));
+    let stack = ItemStack::normalize(template, &*TABLE);
     assert_eq!(held::<MaxStackSize>(&stack), Some(MaxStackSize(64)));
 }
 
@@ -121,9 +132,9 @@ fn a_kind_out_of_range_has_no_prototype_and_no_effective_value() {
 fn a_prototype_value_is_neutral_only_when_it_equals_the_neutral_value() {
     let cases: [(Kind, bool); 3] = [(STONE, true), (SWORD, false), (STICK, false)];
     for (kind, expected) in cases {
-        let prototype = TABLE.prototype(kind).expect("the kind is in the table");
+        assert!(TABLE.prototype(kind).is_some(), "the kind is in the table");
         assert_eq!(
-            prototype.get::<RepairCost>() == Some(RepairCost::NEUTRAL),
+            repair_cost_of(&stack(kind)) == Some(0),
             expected,
             "{kind:?}"
         );

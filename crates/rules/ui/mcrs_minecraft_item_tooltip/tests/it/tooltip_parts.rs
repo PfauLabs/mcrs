@@ -347,9 +347,8 @@ fn tool_cases() -> Vec<Case> {
         .concat(),
     );
     let mut template = unbreakable.stack.into_template();
-    template.put_entry(PatchEntry::UndecodedWire(UndecodedWireValue::new(
+    template.put_entry(PatchEntry::Value(UndecodedWireValue::new(
         ComponentType(DataComponentType::Unbreakable.id().number()),
-        None,
         Vec::new(),
     )));
     unbreakable.stack = ItemStack::normalize(template, &CORPUS.items);
@@ -438,9 +437,8 @@ fn other_cases() -> Vec<Case> {
 
 fn with_value(stack: ItemStack, kind: DataComponentType, bytes: Vec<u8>) -> ItemStack {
     let mut template = stack.into_template();
-    template.put_entry(PatchEntry::UndecodedWire(UndecodedWireValue::new(
+    template.put_entry(PatchEntry::Value(UndecodedWireValue::new(
         ComponentType(kind.id().number()),
-        None,
         bytes,
     )));
     ItemStack::normalize(template, &CORPUS.items)

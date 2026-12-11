@@ -5,8 +5,6 @@ use std::sync::LazyLock;
 use mcrs_minecraft_enchantment::Enchantments;
 use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_item_component::Kind;
-use mcrs_minecraft_item_component::Neutral;
-use mcrs_minecraft_item_component::RepairCost;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_equipment::AttributeModifiers;
@@ -420,7 +418,7 @@ fn the_flat_prototypes_name_their_block_state_properties_and_their_instrument() 
 #[test]
 fn each_prototype_has_the_neutral_value_of_each_neutral_type() {
     let one = Count::new(1).expect("one is a count");
-    for ((prototype, identifier), id) in prototypes().zip(&CORPUS.identifiers).zip(0..ITEMS) {
+    for (identifier, id) in CORPUS.identifiers.iter().zip(0..ITEMS) {
         let view = StackWithTable::from_parts(Kind(id), one, &[], &CORPUS.baked.table);
         assert!(rarity_id(&view).is_some(), "STK-SHP-014: {identifier}");
         assert!(
@@ -428,7 +426,10 @@ fn each_prototype_has_the_neutral_value_of_each_neutral_type() {
             "STK-SHP-016: {identifier}"
         );
         assert!(
-            prototype.get::<RepairCost>() == Some(RepairCost::NEUTRAL),
+            matches!(
+                raw(&view, DataComponentType::RepairCost),
+                Some(ValueView::Leaf(Leaf::Int(0)))
+            ),
             "STK-SHP-018: {identifier}"
         );
         assert!(
@@ -448,27 +449,4 @@ fn each_prototype_has_the_neutral_value_of_each_neutral_type() {
             "STK-SHP-012: {identifier}"
         );
     }
-}
-
-macro_rules! typed_paths {
-    ($($name:ident => $path:literal),* $(,)?) => {
-        &[$($path),*]
-    };
-}
-
-#[test]
-fn the_bake_skips_no_type_that_the_item_stack_types() {
-    const TYPED: &[&str] = mcrs_minecraft_item_component::for_each_builtin!(typed_paths);
-    let typed_but_skipped: Vec<String> = CORPUS
-        .baked
-        .skipped
-        .iter()
-        .map(|skipped| skipped.component.to_string())
-        .filter(|component| {
-            component
-                .strip_prefix("minecraft:")
-                .is_some_and(|path| TYPED.contains(&path))
-        })
-        .collect();
-    assert_eq!(typed_but_skipped, Vec::<String>::new());
 }

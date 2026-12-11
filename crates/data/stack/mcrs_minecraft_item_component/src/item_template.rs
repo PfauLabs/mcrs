@@ -1,6 +1,5 @@
 use core::num::NonZeroU8;
 
-use crate::ItemComponent;
 use crate::Patch;
 use crate::PatchEntry;
 
@@ -19,21 +18,6 @@ impl ItemTemplate {
             count,
             patch: Patch::default(),
         }
-    }
-
-    #[must_use]
-    pub fn set<T: ItemComponent>(mut self, value: T) -> Self {
-        self.patch.put_entry(value.into_entry());
-        self
-    }
-
-    #[must_use]
-    pub fn unset<T: ItemComponent>(mut self) -> Self {
-        match T::builtin_key() {
-            Some(key) => self.patch.put_entry(PatchEntry::Removal(key)),
-            None => self.patch.remove::<T>(),
-        };
-        self
     }
 
     #[must_use]

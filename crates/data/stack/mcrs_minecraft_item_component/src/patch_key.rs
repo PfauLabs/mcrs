@@ -1,12 +1,8 @@
+use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_resource::ResourceLocation;
 
-use crate::BuiltinKey;
-use mcrs_minecraft_item_component_key::component_type::ComponentType;
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub enum PatchKey<'name> {
-    Builtin(BuiltinKey),
-    Undecoded(ResourceLocation<'name>),
-    UndecodedWire(ComponentType),
-    Custom(&'static str),
+pub(crate) enum PatchKey<'name> {
+    Unknown(ResourceLocation<'name>),
+    Type(ComponentType),
 }

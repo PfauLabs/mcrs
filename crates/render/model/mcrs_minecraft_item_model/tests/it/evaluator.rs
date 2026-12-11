@@ -93,12 +93,11 @@ fn has_component_distinguishes_prototype_and_patch() {
     assert!(!e.condition(&max_stack(true)));
     assert!(!e.condition(&dyed(false)));
     let mut template = stack("stone", 1).into_template();
-    template.put_entry(PatchEntry::UndecodedWire(UndecodedWireValue::new(
+    template.put_entry(PatchEntry::Value(UndecodedWireValue::new(
         ComponentType(DataComponentType::DyedColor.id().number()),
-        None,
         argb(0xFF0000).to_vec(),
     )));
-    template.put_entry(PatchEntry::UndecodedRemoval(ComponentType(
+    template.put_entry(PatchEntry::Removal(ComponentType(
         DataComponentType::MaxStackSize.id().number(),
     )));
     let stone = ItemStack::normalize(template, &*TABLE);

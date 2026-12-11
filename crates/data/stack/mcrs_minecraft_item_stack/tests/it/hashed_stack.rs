@@ -3,7 +3,6 @@ use std::collections::BTreeMap;
 use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_item_component::ItemTemplate;
 use mcrs_minecraft_item_component::Kind;
-use mcrs_minecraft_item_component::RepairCost;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_stack::HashError;
@@ -34,6 +33,7 @@ use crate::common::var_int;
 use crate::common::with_damage;
 use crate::common::with_saved;
 use crate::common::with_unbreakable;
+use crate::common::without;
 
 const AIR: u16 = 0;
 const STONE: u16 = 1;
@@ -361,7 +361,10 @@ fn the_click_that_the_game_wrote_holds_the_hashes_of_the_stack() {
 
 #[test]
 fn a_hashed_stack_matches_a_stack_by_the_rule_of_the_specification() {
-    let held = with_unbreakable(with_damage(stack(DIAMOND_SWORD, 1), 7)).unset::<RepairCost>();
+    let held = without(
+        with_unbreakable(with_damage(stack(DIAMOND_SWORD, 1), 7)),
+        DataComponentType::RepairCost,
+    );
     let claimed = hashed(Some(&held)).expect("the stack is not empty");
     let changed = |change: fn(&mut HashedStack)| {
         let mut claimed = claimed.clone();
