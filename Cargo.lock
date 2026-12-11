@@ -7984,6 +7984,7 @@ dependencies = [
  "mcrs_minecraft_gui_primitives",
  "mcrs_minecraft_gui_scene",
  "mcrs_minecraft_gui_screen",
+ "mcrs_minecraft_gui_session",
  "mcrs_minecraft_gui_slots",
  "mcrs_minecraft_inventory_file",
  "mcrs_minecraft_inventory_menu",
