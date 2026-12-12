@@ -15,4 +15,7 @@ workspace = true
 mcrs_minecraft_cipher.workspace = true
 mcrs_minecraft_login_rsa.workspace = true
 mcrs_minecraft_login_x25519.workspace = true
+rand_core.workspace = true
+
+[dev-dependencies]
 rand.workspace = true

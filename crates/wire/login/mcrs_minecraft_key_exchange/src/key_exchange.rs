@@ -9,7 +9,7 @@ use mcrs_minecraft_login_x25519::{
     AgreementError, KeyDecodeError, KeySet, LoginParameters, PublicKey, SignatureMismatch,
     X25519KeyPair,
 };
-use rand::CryptoRng;
+use rand_core::CryptoRng;
 
 pub const X25519_SERVER_ID: &str = "server";
 pub const RSA_SERVER_ID: &str = "";
