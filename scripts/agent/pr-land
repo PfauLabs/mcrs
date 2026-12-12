@@ -195,7 +195,7 @@ def wait_for_required_checks(number, repo, pr, reviewed):
             raise Stop(4, f"the required checks {sorted(required)} did not report on #{number}")
         approve_waiting_runs(repo, pr["headRefOid"], reviewed)
         time.sleep(CHECKS_POLL_SECONDS)
-    subprocess.run(["gh", "pr", "checks", number, "--watch"])
+    subprocess.run(["gh", "pr", "checks", number, "--watch", "--required", "--fail-fast"])
     states = check_states(number)
     failed = sorted(name for name in required if states.get(name) != "pass")
     if failed:
