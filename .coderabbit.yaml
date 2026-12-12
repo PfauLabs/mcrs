@@ -12,3 +12,4 @@ reviews:
     - "!crates/**/mcrs_minecraft_keys/src/**"
     - "!crates/**/mcrs_minecraft_registry_catalog/src/**"
     - "!assets/mcrs/block_definition/*.json"
+    - "!assets/mcrs/item_definition/*.json"
