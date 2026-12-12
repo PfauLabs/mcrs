@@ -396,6 +396,7 @@ fn add_inbox_systems(sub_app: &mut SubApp) {
     );
 }
 
+#[cfg_attr(mcrs_lint, mcrs::event_condition)]
 fn heightmaps_pending(
     pending: Res<mcrs_minecraft_engine_columns::PendingColumnHeightmaps>,
 ) -> bool {

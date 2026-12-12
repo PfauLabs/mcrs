@@ -3,6 +3,7 @@
 - Authors: andreypfau
 - State: published
 - Labels: crate, process
+- Superseded by: RFD 51 (`docs/rfd/0051-crate-boundaries.md`)
 
 This RFD gives the criteria that decide where a crate splits when the witness test of RFD 14
 gives no answer. It covers 19 crates: six leaf crates, seven crates with one user, six crates

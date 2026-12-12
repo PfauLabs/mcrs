@@ -79,7 +79,8 @@ any prefix and pays for nothing above it.
 
 Fixtures and developer tools live in `tools/`, outside the layers.
 
-- Logic lives in crates without Bevy; Bevy crates schedule it. A `bevy`
+- Logic lives in crates without Bevy; Bevy crates schedule it. This rule
+  does not ask for one crate for each operation. A `bevy`
   feature on a crate below layer 5 adds derives, at most one resource and one
   message, is off by default and adds no system.
 - Bevy is a feature below layer 5, never a requirement; tokio likewise below
@@ -176,9 +177,11 @@ and give any materialization exactly one owner and a stated cost model.
   a marker.
 - **No allocation in a steady-state tick.** Buffers live in a `Local` or a
   resource; a broadcast packet is encoded once and shared.
-- **The tick never waits.** No sleep, no blocking receive, no wall clock in a
-  kernel. Disk, generation and decompression run on the task pool and the tick
-  collects what is ready.
+- **The tick never waits.** It does not sleep, block on I/O or on a receive,
+  take a lock, or join a task that is not finished. A kernel does not read the
+  wall clock. Disk, generation and decompression run on the task pool, and the
+  tick takes the work that is ready. A barrier between the phases of one tick
+  is not a wait.
 - **The empty tick has a budget.** Systems are gated by run conditions.
 - Global mutable state has one writer in the main app and reaches dimension
   sub-apps as a read-only snapshot.
@@ -190,7 +193,9 @@ and give any materialization exactly one owner and a stated cost model.
 - A simulation partition is a **shard**, never a thread and never a "region". A
   shard step is a library call on a kernel without Bevy.
 
-An exception to any of these is justified by a measurement in the pull request. Put the measurement in the pull request body. Do not add a tracked file for it.
+Only the maintainer grants an exception to any of these. A measurement is the
+evidence for the request. Put the measurement in the pull request body. Do not
+add a tracked file for it.
 
 ## Crossing a boundary
 
@@ -224,8 +229,10 @@ add a new use of what is listed here.
 - **How a kernel reads the world.** A kernel takes `&W`, where `W` is bound by the
   smallest traits it uses. One trait covers one aspect. Only the methods that
   define the aspect are required; every other method has a default body that
-  returns `None`, `false` or empty. The crate that owns the trait owns the one
-  empty host. A closure that a caller passes for one call is `impl Fn`, never `&dyn`.
+  returns `None`, `false` or empty. Such a trait exists because a kernel names
+  it as a bound and production code implements it, as the trait rule of RFD 51
+  asks. The empty host is not a reason for a trait. The crate that owns the
+  trait owns the one empty host. A closure that a caller passes for one call is `impl Fn`, never `&dyn`.
   `BodyView` and `NoBodies` in `mcrs_minecraft_collision_query` show a small trait with its
   one empty host.
 - **No allocation on a hot path.** Scratch buffers belong to the caller. Borrow
@@ -236,19 +243,37 @@ add a new use of what is listed here.
   says which one.
 
 Out of scope: code written against Bevy's or tokio's own API. When a rule cannot
-be met, keep the use and state the reason in an `#[expect(..., reason = "...")]`
-or in the commit message; do not work around the rule with an equivalent in
-disguise.
+be met, follow "Architecture before metrics". Do not work around the rule with
+an equivalent in disguise. Add an `#[expect(..., reason = "...")]` only where a
+published rule allows it, such as the cross-thread seam above.
+
+## Architecture before metrics
+
+RFD 2 (`docs/rfd/0002-mission-principles-values.md`) states this principle and
+its procedure. These rules are mandatory.
+
+- Do not add a trait, a wrapper, a module, a crate, a callback or an
+  intermediate representation only to satisfy a rule or a lint.
+- A change that removes a finding and keeps the problem is not a fix.
+- Zero findings shows compliance with the checks. It does not show a good design.
+- Never disable a check. Never add an exception or an `#[allow]` on your own.
+- When a rule and a correct design conflict, follow the procedure of RFD 2.
+  The conflict ends with the maintainer, never with a workaround.
 
 ## Rust style and comments
 
-**Load `rust-style` before writing, splitting or reviewing Rust.** On a conflict
+**Load `rust-style` before writing, cutting or reviewing Rust.** On a conflict
 this file wins.
 
-- **Prefer small crates.** A crate is one abstraction; its files sit flat in
-  `src/`. `lib.rs` and every module with submodules hold only `mod` lines and
-  re-exports. A file is named after its primary item.
-  The crate rule of RFD 14 gives the limit of 15 entries and the tests of a split.
+- **Crate boundaries follow RFD 51** (`docs/rfd/0051-crate-boundaries.md`).
+  A new crate or a cut names a reason of
+  RFD 51 with its evidence. The count of files or crates is not a reason.
+- **`src/` is flat, and `wide-directory` is a check.** A 16th entry gets the
+  redesign of RFD 51, or goes to the maintainer. A subdirectory, a module
+  behind `cfg`, a merge of files or a cut of a crate only for the count is an
+  evasion.
+- `lib.rs` and every module with submodules hold only `mod` lines and
+  re-exports.
 - A bool parameter that reads as a bare `true` at the call site is an enum. A
   returned tuple that is not a pair by nature is a struct.
 - **No comments outside `examples/`**, except `// SAFETY:`. The commit check of
@@ -278,7 +303,8 @@ this file wins.
 - Report outcomes with the actual output. If something did not work, say so.
 - Verify what a command or a test can decide yourself; do not ask the owner to.
 - One way to do one thing. A migration ends with the old path deleted, in the PR
-  that moves its last caller. At most three migrations are open at once.
+  that moves its last caller. A re-export of the old path is not a deletion.
+  At most three migrations are open at once.
 - An RFD that adds a second model beside a first one names the pull request
   that deletes the first.
 - Before you write a helper, a value type or a test fixture, read `docs/crates.md`

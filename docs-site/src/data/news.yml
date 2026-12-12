@@ -105,8 +105,8 @@
     - 1118
     issues:
     - 1114
-  - en: Normalize `ItemTemplate` with `ItemStack::normalize` and the item table, and use `StackView` in place of removed `mcrs_minecraft_item_component::ItemStack::mergeable` and `ItemTable::effective`; the older `ProtoStack` model still remains.
-    ru: '`ItemTemplate` нормализуется через `ItemStack::normalize` с таблицей предметов, а вместо удаленных `mcrs_minecraft_item_component::ItemStack::mergeable` и `ItemTable::effective` используется `StackView`; старая модель `ProtoStack` еще остается.'
+  - en: Normalize `ItemTemplate` with `ItemStack::normalize` and the item table, and use `StackWithTable` in place of removed `mcrs_minecraft_item_component::ItemStack::mergeable` and `ItemTable::effective`; the older `ProtoStack` model still remains.
+    ru: '`ItemTemplate` нормализуется через `ItemStack::normalize` с таблицей предметов, а вместо удаленных `mcrs_minecraft_item_component::ItemStack::mergeable` и `ItemTable::effective` используется `StackWithTable`; старая модель `ProtoStack` еще остается.'
     prs:
     - 1186
     issues:

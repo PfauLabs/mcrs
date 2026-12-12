@@ -112,7 +112,7 @@ impl World {
                 pos,
                 new_state: state,
                 flags,
-                recursion_left: 512,
+                recursion_left: BlockSetRequest::RECURSION_LIMIT,
             });
         self.server.ticks_all(2);
     }

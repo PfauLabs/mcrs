@@ -186,15 +186,24 @@ fn check_system<'tcx>(
                 .runs_on_event(&system_use.placement, system_use.schedule.as_deref())
         });
 
-    let (Some(local), Some(direct)) = (def.as_local(), direct) else {
-        return always_changed;
+    let direct = direct.unwrap_or_default();
+    let deep = match def.as_local() {
+        Some(local) => reach(cx.bodies, local, Follow::Calls),
+        None => Vec::new(),
     };
-    let deep = reach(cx.bodies, local, Follow::Calls);
-    let foreign: Vec<(Span, Reached<'_>)> = deep
+    let mut foreign: Vec<(Span, Reached<'_>)> = deep
         .iter()
         .flat_map(|facts| &facts.foreign_calls)
         .map(|(span, callee)| (*span, cx.dep_reach.walk(&key(tcx, *callee))))
         .collect();
+    let mut dep_inserts_resource = false;
+    let mut dep_toggled_marker = None;
+    if def.as_local().is_none() {
+        let reached = cx.dep_reach.walk(&key(tcx, def));
+        dep_inserts_resource = reached.inserts_resource;
+        dep_toggled_marker = reached.toggled_marker;
+        foreign.push((target.span, reached));
+    }
 
     let blocking = deep
         .iter()
@@ -271,9 +280,11 @@ fn check_system<'tcx>(
         .iter()
         .flat_map(|facts| &facts.resource_inserts)
         .next()
+        .copied()
+        .or_else(|| dep_inserts_resource.then_some(target.span))
         .filter(|_| !on_event)
     {
-        emit(tcx, PER_FRAME_INSERT_RESOURCE, &target, *span, |diag| {
+        emit(tcx, PER_FRAME_INSERT_RESOURCE, &target, span, |diag| {
             diag.primary_message(format!(
                 "system `{}` inserts a resource on each `{schedule}` run",
                 target.name
@@ -290,12 +301,13 @@ fn check_system<'tcx>(
         .iter()
         .flat_map(|facts| facts.marker_removes.iter().copied())
         .collect();
-    if let Some((marker, span)) = inserted
+    let toggled = inserted
         .iter()
         .find(|(marker, _)| removed.iter().any(|(other, _)| other == marker))
-    {
-        let marker = tcx.def_path_str(*marker);
-        emit(tcx, MARKER_TOGGLE, &target, *span, |diag| {
+        .map(|(marker, span)| (tcx.def_path_str(*marker), *span))
+        .or_else(|| dep_toggled_marker.map(|marker| (marker.to_owned(), target.span)));
+    if let Some((marker, span)) = toggled {
+        emit(tcx, MARKER_TOGGLE, &target, span, |diag| {
             diag.primary_message(format!(
                 "system `{}` inserts and removes `{marker}` in `{schedule}`",
                 target.name

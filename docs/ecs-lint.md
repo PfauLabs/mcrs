@@ -148,6 +148,14 @@ fn mesh_chunks(chunks: Query<&Chunk>) { /* ... */ }
   when the expectation has no `alloc_sites` attribute. The message reads "system X allocates
   at N sites, the expectation states M", and it labels each site. `#[expect]` of
   `alloc_in_tick` does not suppress `alloc_site_count`.
+
+A system can be defined in one crate and registered in another. The pass of the defining crate
+exports the facts of each function that allocates, blocks, inserts a resource or toggles a
+marker. The pass of the registering crate evaluates `blocking_in_system`, `alloc_in_tick`,
+`alloc_site_count`, `per_frame_insert_resource` and `marker_toggle` from these facts. It emits
+them at the registration, so the `#[expect]` of such a finding goes on the registering item, as it
+does for `ungated_system`. A system that several registrations name gets its findings at the first
+registration. `missed_set_if_neq` is emitted in the defining crate, at the write.
 - Several sites in one macro call count as one site.
 - The sites of a function in a dependency crate join the set of sites of the system. Each site
   counts once, also when the system calls the function more than once. The lint labels the local

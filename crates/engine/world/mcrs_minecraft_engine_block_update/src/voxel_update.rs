@@ -22,6 +22,20 @@ pub struct BlockSetRequest {
     pub recursion_left: i16,
 }
 
+impl BlockSetRequest {
+    pub const RECURSION_LIMIT: i16 = 512;
+
+    pub fn set(dimension: Entity, pos: impl Into<BlockPos>, new_state: BlockStateId) -> Self {
+        Self {
+            dimension,
+            pos: pos.into(),
+            new_state,
+            flags: BlockUpdateFlags::ALL,
+            recursion_left: Self::RECURSION_LIMIT,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct CellBlockWrite {
     pub pos: BlockPos,

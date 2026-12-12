@@ -442,6 +442,7 @@ dependencies = [
  "bevy_ecs",
  "bevy_time",
  "fixture_sets",
+ "fixture_systems",
 ]
 
 [[package]]
@@ -458,6 +459,13 @@ dependencies = [
  "bevy_app",
  "bevy_ecs",
  "fixture_base",
+]
+
+[[package]]
+name = "fixture_systems"
+version = "0.0.0"
+dependencies = [
+ "bevy_ecs",
 ]
 
 [[package]]

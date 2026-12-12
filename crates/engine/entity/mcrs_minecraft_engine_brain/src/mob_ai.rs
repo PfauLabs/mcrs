@@ -31,7 +31,6 @@ use mcrs_minecraft_volume::BlockVolume;
 
 use crate::BlockGoalWorld;
 use crate::BrainState;
-use crate::brain_state_ext::BrainStateExt;
 use crate::prepare_stats::PrepareStats;
 use crate::run_tiles::run_tiles;
 use crate::sensed::Sensed;

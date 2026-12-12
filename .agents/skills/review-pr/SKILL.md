@@ -35,7 +35,9 @@ summary of the change.
    needs. An abstraction with one implementation. Code that the standard library, Bevy or an
    existing crate of the workspace already gives (reuse). A compatibility path beside the new
    one. Code at the wrong altitude: a special case that a general rule one level up removes,
-   or a general mechanism for one case.
+   or a general mechanism for one case. A trait, a wrapper, a file or a crate whose only reason
+   is a rule or a lint, and a change that lowers a finding and keeps the problem (RFD 2,
+   "Architecture before metrics"). A new crate or a cut without a reason of RFD 51.
 3. **Tests.** The criteria of `efficient-testing`. A test that can not fail because of our
    code, that repeats another test, or that builds a copy of the system it tests. A changed
    behaviour with no test that fails without the change. Fixtures larger than the cases need:

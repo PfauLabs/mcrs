@@ -456,3 +456,10 @@ to discussion.
 - Issue #566: library code without shared ownership, locks, trait objects or hot-path allocation.
 - Issue #1108: one convention for a kernel that reads the world.
 - Pull request #1159: the rewrite of the client GUI.
+
+## Status
+
+2026-12-12. The trait `StackView` is replaced by the inherent methods `kind()` and `count()` of
+`StackWithTable`. No second type implements the trait, and no generic bound uses it. Component
+reads go through `Values`. A trait returns when a second stack type needs `kind()` and `count()`
+generically. The text above keeps the plan of the trait as history.

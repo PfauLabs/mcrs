@@ -6,7 +6,7 @@ use bevy_ecs::system::Local;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Single;
 use mcrs_minecraft_core::BlockStateNumber;
-use mcrs_minecraft_engine_block_update::{BlockSetRequest, remove_block};
+use mcrs_minecraft_engine_block_update::BlockSetRequest;
 use mcrs_minecraft_engine_dimension::{Dimension, EntityBirths};
 use mcrs_minecraft_engine_entity_motion_replication::Appearance;
 use mcrs_minecraft_engine_entity_motion_state::MotionKind;
@@ -34,10 +34,7 @@ pub(crate) fn begin_falls(
     for (entity, PendingFall(start)) in &pending {
         let falling_block = start.falling_block;
         let pos = BlockPos::from(falling_block.start);
-        blocks.write(BlockSetRequest {
-            new_state: start.leftover,
-            ..remove_block(*dimension, pos)
-        });
+        blocks.write(BlockSetRequest::set(*dimension, pos, start.leftover));
         let source = BirthSource::Block(pos);
         let key = births.born(&source, sequences.next(births.tick(), &source));
         let body = Body {

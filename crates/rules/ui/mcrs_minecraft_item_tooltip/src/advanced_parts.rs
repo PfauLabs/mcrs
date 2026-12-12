@@ -13,7 +13,6 @@ use mcrs_minecraft_item_stack::Prototype;
 use mcrs_minecraft_item_stack::Prototypes;
 use mcrs_minecraft_item_stack::Unbreakable;
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_item_table::StackView;
 use mcrs_minecraft_item_table::StackWithTable;
 use mcrs_minecraft_text::Color;
 use mcrs_minecraft_text::IntoText;
