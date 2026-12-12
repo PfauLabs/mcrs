@@ -16,8 +16,12 @@ The maintainer decided three points before this RFD:
 - `hover_event` stays a field of `Style`, as TXT-STY-001 says.
 - The payload parameter `I` stays for now.
 
-The text marks each other choice as "proposed". The author proposes it from the prototype and the
-counts in section "What is known". No determination is made yet.
+On 2026-12-13 the maintainer decided a fourth point: this RFD and its implementation land in one
+pull request. So the code on the branch of that pull request already follows this RFD. The
+maintainer rules on each proposed line in the review of that pull request.
+
+The text marks each other choice as "proposed". The author proposes it from the prototype, the
+implementation and the counts in section "What is known". No determination is made yet.
 
 ## Problem
 
@@ -41,8 +45,8 @@ removes the accidental shape needs no cycle-cutting type, and the lint then pass
 ## What is known
 
 Each count below is a measurement unless the text says "estimated" or "by reading". The author
-built a prototype on a local branch from `main` at commit `3ce2a65d18`. The branch is not in the
-repository. It has seven steps:
+first built a prototype on a local branch from `main` at commit `3ce2a65d18`. That branch is not
+in the repository. It has seven steps:
 
 | Step | Change | `deslop-please` | Size of `Text` |
 |-|-|-|-|
@@ -64,8 +68,7 @@ repository. It has seven steps:
   eighth type that holds a `Text`. The tool then reported "8 things know each other in a
   circle" and named `Text`, `TextNode`, `TextContent`, `TranslateArg`, `Style`, `HoverEvent`,
   `TextVisitor` and the throwaway type.
-- Step 7 has a size test: `Text` 8 B, `Option<Text>` 8 B, `TextNode` 376 B.
-  `cargo nextest run -p mcrs_minecraft_text` passes 4 of 4 tests on that step.
+- On step 7 the author measured `Text` 8 B, `Option<Text>` 8 B and `TextNode` 376 B.
 - Step 4 holds the node inline: `Text` 376 B, `TextContent` 168 B, `Style` 184 B,
   `HoverEvent` 56 B. Clippy `large_enum_variant` fires.
 - Step 5 gives `Text` 40 B with two allocations for each text. The count of `mcrs::alloc_sites`
@@ -77,11 +80,23 @@ repository. It has seven steps:
 - `clippy.toml` sets no threshold for these lints. So the defaults apply: 128 B for
   `result_large_err`, and a difference of 200 B for `large_enum_variant`.
 - Steps 4, 5 and 6 pass 264 targeted tests and `cargo run -p xtask -- test` with 4465 tests.
-  The author did not run the full test on step 7.
-- Against `main`, the diff of step 7 lowers the annotation `mcrs::alloc_sites` by one in three
-  systems. They are the game mode switcher of `mcrs_minecraft_gui_hud`, `forward_pending_inbound`
-  of `mcrs_minecraft_engine_bridge` and the event loop of `mcrs_minecraft_network`. The author did
-  not run the lint on step 7, so the count is from the diff only.
+
+Commit `0ac9a91ee2` on the branch of the pull request implements step 7 as migration step 2. A
+second commit on the same branch corrects the reader (section "One pass reads a text"). These
+counts are measurements at the head of that branch:
+
+- `deslop-please mcrs_minecraft_text --target x86_64-unknown-linux-gnu` gives "ok".
+- `cargo nextest run -p mcrs_minecraft_text -p mcrs_minecraft_protocol_clientbound -p
+  mcrs_minecraft_text_flatten` passes 131 tests.
+- `cargo run -p xtask -- test` passes 4465 tests. It builds the changed crates and their
+  dependents with the lint driver, so the counts of `mcrs::alloc_sites` below are checked.
+- `src/` of the text crate has 12 entries. `text.rs` has 963 lines with its tests.
+- Against `main`, the annotation `mcrs::alloc_sites` goes down by one in three systems: the game
+  mode switcher of `mcrs_minecraft_gui_hud`, `forward_pending_inbound` of
+  `mcrs_minecraft_engine_bridge` and the event loop of `mcrs_minecraft_network`. The cause is
+  merged sites, not fewer allocations. All constructors of `Text` now share one `Box::new` in
+  `with_content`, so the lint counts fewer sites in those systems. Each call allocates as much as
+  on `main`.
 
 Where texts live, by reading the prototype tree. Only the two counts with a command are
 measurements on `main` at `7974bb833f`.
@@ -92,8 +107,9 @@ measurements on `main` at `7974bb833f`.
   disconnect, a join, a chat message, a command, a death.
 - The client tooltip rebuilds its texts only when the hovered stack changes.
 - `rg -c 'Option<(\w+::)*Text\b' -g '*.rs' -g '!crates/wire/mcrs_minecraft_text/**' crates`
-  gives 32 fields. 6 of them are in `mcrs_minecraft_block_entity` and name its own text enum. The
-  command does not see an alias such as `NameText`. The client component of the synced entity data
+  gives 32 matches in 22 files. A match is a field, a parameter or a return type, so 32 is an
+  upper bound for the fields. 6 matches are in `mcrs_minecraft_block_entity` and name its own text
+  enum. The command does not see an alias such as `NameText`. The client component of the synced entity data
   holds one `Option<NameText>` for each entity.
 - `mcrs_minecraft_block_entity` has a second text model, an enum of a plain string and an NBT tag.
 
@@ -145,8 +161,9 @@ Proposed: the node is the only box. A nested text in a separator, an object fall
 
 The costs of this layout:
 
-- `Text` is 8 B. `Option<Text>` is 8 B, because the box gives a niche. A size test fixes both
-  values and the node size of 376 B.
+- `Text` is one pointer. `Option<Text>` is one pointer too, because the box gives a niche. A size
+  test checks that `Text` has the size of `usize`. No test fixes the node size, because no rule
+  asks for a node size.
 - Each text allocates one node. A translation with n text arguments allocates 1 node, 1 vector
   and n nodes, and owned strings come on top. `Text::default()` allocates.
 - The derived `PartialEq` of the node compares content, style and children, which is TXT-EQ-001
@@ -162,11 +179,16 @@ refuses a number and a boolean, so an argument and a text share one reader.
 A map is read in one pass:
 
 - The style fields and `extra` are read straight into their typed values. An error in one of them
-  is an error of the text (TXT-STY-001).
-- `with` is read straight into its arguments, as on `main`.
-- Each other key is kept as an NBT tag in one buffer. After the last key, the visitor reads the
-  content from the buffer, kind by kind, in the order of TXT-SAV-005. An error in a field rules out
-  only the kind of that field.
+  is an error of the text (TXT-STY-001). A repeated key keeps its last value.
+- `with` is read straight into its arguments, as on `main`. Section "Known deviations" gives the
+  cost.
+- Each key of a content kind of section 1.1 of the specification is kept as an NBT tag in one
+  buffer. A repeated key keeps its last value, as a repeated style key does. The reader skips each
+  other key and does not read its value (TXT-SAV-006).
+- After the last key, the visitor reads the content from the buffer, kind by kind, in the order
+  of TXT-SAV-005. An error in a field rules out only the kind of that field, when the buffer holds
+  the value. A value that an NBT tag cannot hold is an error of the text. Section "Known
+  deviations" gives the cases.
 
 Another design reads each content key into a typed slot as the key arrives. That design cannot
 give TXT-SAV-005, for two reasons:
@@ -176,6 +198,29 @@ give TXT-SAV-005, for two reasons:
 - One key has a different type in two kinds. `fallback` is a string in a translation and a text in
   an object. `separator` is lenient in `nbt` and strict in a selector (TXT-SAV-007). A failed typed
   read also consumes the value, and not each format can go on after a type error.
+
+### Known deviations
+
+The reader of this RFD has these deviations from the specification. `main` has each of them too.
+
+- **A JSON boolean in a buffered text becomes a number.** A separator, an object fallback, the
+  value of `show_text` and the name of `show_entity` pass through an NBT tag. NBT has no boolean,
+  so a JSON `true` becomes the byte 1. Thus
+  `{"selector":"@a","separator":{"translate":"k","with":[true]}}` gives the argument `1`, against
+  TXT-CNT-004. At the top level, the argument stays `true`. The buffer is a copy of these nested
+  texts into tags, which section "Options not chosen" rejects for the whole input.
+- **A content key with a value that an NBT tag cannot hold.** JSON `null` is such a value. So
+  `{"text":"ok","translate":null}` is an error, where TXT-SAV-005 gives the literal `ok`.
+- **An error in `with`.** `with` is read straight, so `{"text":"a","with":5}` is an error.
+  TXT-CNT-002 makes `with` a field of `translatable`, and TXT-SAV-007 makes that kind not valid.
+  So the specification gives the literal `a`. A buffered `with` would lose the JSON booleans of
+  its arguments, as the first deviation shows.
+- **An unknown key in a nested map, by reading.** The maps of a hover event, a click event and
+  `score` are still read into an NBT compound. An unknown key with a `null` value is then an
+  error, against TXT-SAV-006.
+
+One change removes all four: a buffer value that keeps a JSON scalar and marks a wrong form until
+the content kind is chosen, or a `DeserializeSeed` for each content kind. That change is separate.
 
 The error path of a map over a text does not change. `TextMap::at` and `TextMap::at_index` add
 each step, so an error in the second argument of the third child reads `extra[2].with[1]`.
@@ -195,16 +240,23 @@ Proposed:
 All seven members live in `text.rs`, because the lint wants the members of a tangle in one module.
 So `style.rs`, `text_content.rs` and `hover_event.rs` end. Proposed:
 
-- `Color`, `RgbColor`, `NamedColor` and `ColorError` live in `color.rs`. The crate root
-  re-exports the four types, as today.
-- `DataSource` and `ScoreboardValueContent` live in `data_source.rs`, and the reader of the
-  `uuid` forms lives in `uuid_form.rs`.
-- `src/` then has 13 entries. `text.rs` has about 870 lines.
+- `Color`, `RgbColor`, `NamedColor` and `ColorError` live in `color.rs`, a private module. The
+  crate root re-exports the four types, as today.
+- `DataSource` and `ScoreboardValueContent` live in `data_source.rs`.
+- The readers of the `uuid` forms and the readers of a field of the buffer live in `text.rs`.
+  `text.rs` is their one caller, and RFD 51 says that a step of one caller lives with that
+  caller. So `uuid_form.rs` ends. `tagged_compound.rs` keeps `tagged_compound` and `variant`,
+  which `click_event.rs` and `text.rs` call.
+- `src/` then has 12 entries. `text.rs` has 963 lines with its tests.
 
-Each of the three kept files holds one concept that a reader follows on its own. RFD 51, section
-"Inside a crate", asks for a file with the name of its concept, and `src/` stays flat. A move of
-the three files into `text.rs` only for a count of files would add about 500 lines to a file
-that holds the members of the tangle.
+Each of the two kept files holds one concept that a reader follows on its own. A move of the two
+files into `text.rs` only for a count of files would add about 440 lines to a file that holds the
+members of the tangle.
+
+This layout rests on the rules of RFD 51, section "Inside a crate". The maintainer decided only
+the rule "`src/` is flat" there. The other rules are proposed, and the table of RFD 51 marks
+determinations 9 and 21 of RFD 14 as "Proposed: Changed". If the maintainer rules otherwise on
+those rows, the files of this section move by that ruling. The model of this RFD does not change.
 
 ## Options not chosen
 
@@ -286,14 +338,14 @@ Each item is a separate change with its own issue.
   a sign holds empty strings and does not allocate. Under the shared `Text`, each line is a node
   on the heap.
 - **The payload parameter `I`.** Its removal is a separate amendment of RFD 12.
-- **An error in `with` when another kind is valid.** `main` and the prototype read `with`
-  eagerly, so `{text:"a",with:5}` is an error. Section "Open questions" asks whether TXT-SAV-005
-  makes it the literal `a`.
+- **The known deviations of the reader.** Section "Known deviations" lists them and the change
+  that removes them.
 
 ## Supersedes
 
-This RFD proposes to replace these parts. The parts take effect only when the maintainer
-publishes this RFD.
+This RFD proposes to replace these parts. The maintainer decided to land this RFD with its
+implementation in one pull request, so the code of that pull request already follows these
+replacements. The replacements take effect when the maintainer publishes this RFD.
 
 - RFD 12, determination 2, "The recursion is open". The grammar types name `Text` directly.
 - RFD 12, determination 8, no default for `T` on `Style` and `ResolvedStyle`. It loses its
@@ -301,19 +353,28 @@ publishes this RFD.
 - RFD 12, section "How the recursion is expressed". Its error path steps stay.
 - RFD 21, the row of RFD 12 determination 2 in its table of states. The row says that the
   determination stands and is built.
-- RFD 21, determination 2, in its file name only: `style.rs` ends, so `Color` goes into
-  `color.rs`. The public module `color` and the re-exports from the crate root stay.
+- RFD 21, the row of RFD 12 determination 8 in its table of states. The row says "Stands. It is
+  built." The determination loses its subject.
+- RFD 21, determination 2, which says "`Color` moves into `style.rs`". `style.rs` ends, so
+  `Color` goes back into `color.rs`, a private module. The rest of determination 2 stays: "The
+  public module `color` ends", and the crate root re-exports `Color`, `RgbColor`, `NamedColor`
+  and `ColorError`.
 - RFD 21, section "The file moves", for the files that end: `style.rs`, `text_content.rs` and
-  `hover_event.rs`.
+  `hover_event.rs`. It also replaces three rows of that table: `data_source` and
+  `scoreboard_value_content` into `text_content`, and `color` into `style`. `data_source.rs` and
+  `color.rs` come back.
+- RFD 21, determination 1, for the text crate only: readings A and B put `data_source` and
+  `scoreboard_value_content` into `text_content`. This RFD does not apply them to those two files.
 
 Determinations 4, 5, 6 and 10 of RFD 12 stand. Determination 6 is still true: no
-`From<Text<I>>` exists for `TranslateArg`. RFD 14, determination 7, stands: the text crate stays
-one crate.
+`From<Text<I>>` exists for `TranslateArg`. Its stated reason ends: it removed the tie from
+`TranslateArg` to `Text`, and `TranslateArg` now names `Text` directly. RFD 21, determination 4,
+stands: the text crate stays one crate.
 
 ## Migration
 
 1. This RFD.
-2. One pull request replaces the model and deletes the old one in the same change. It deletes
+2. The pull request of this RFD replaces the model and deletes the old one in the same change. It deletes
    `TextNode<I, T>`, the parameter `T` on each type, the repr structs and their visitors,
    `ContentField`, `DeclaredStyle`, and `style.rs`, `text_content.rs` and `hover_event.rs`. It
    moves `ResolvedStyle` and `GlyphFont` to `mcrs_minecraft_text_flatten`, and the types of
@@ -337,9 +398,30 @@ These tests guard the change:
 - `data_pack_text_checks_its_item_hover_at_load` in `mcrs_minecraft_registry_fixtures`;
 - `a_chat_packet_forwards_its_text_without_allocating` in `mcrs_minecraft_protocol_clientbound`;
 - `a_steady_hover_frame_allocates_nothing` in `mcrs_minecraft_gui_container`;
-- a new size test in `mcrs_minecraft_text`: `Text` 8 B, `Option<Text>` 8 B, and the node size.
+- a size test in `mcrs_minecraft_text`: `Text` has the size of `usize`.
 
-The pull request that lands the model moves this RFD to committed.
+Step 2 changes these parts of the public API:
+
+- The parameter `T` ends on `TextNode`, `TextContent`, `TranslateArg`, `Style` and
+  `HoverEvent`. `ContentField` and `DeclaredStyle` end.
+- `ResolvedStyle` and `GlyphFont` move to `mcrs_minecraft_text_flatten`. `Style::resolve`
+  becomes `ResolvedStyle::resolve`.
+- `Text` derives `Debug`. It prints `Text(TextNode { .. })`, where `main` printed only the node.
+- `TextNode` has no impl of `Serialize` or `Deserialize`. The derive with `remote = "Self"` gives
+  it an inherent function `serialize`. The impl of `Serialize` for `Text` calls that function
+  when the text has no plain string form. A node is read only as a part of a `Text`.
+- `TextContent` has no impl of `Deserialize`. Its content is read only as a part of a text map.
+- A repeated content key keeps its last value, as on `main`. Commit `0ac9a91ee2` kept the first
+  value, and the second commit restores the last.
+- A key that no content kind names is skipped. On `main` an unknown key with a `null` value is an
+  error.
+- The error for a number read as a text names the number, as on `main`.
+
+Commit `0ac9a91ee2` has the type `refactor`, but it changes the public API. The title of the
+squash merge therefore does not use the type `refactor`.
+
+If the maintainer publishes this RFD in the review, the merge also finishes step 2. Then the
+merge sets the state to committed.
 
 ## Risks
 
@@ -351,20 +433,51 @@ The pull request that lands the model moves this RFD to committed.
 
 ## Open questions
 
-1. RFD 2, principle "Architecture before metrics", and RFD 51 are not on `main` at `7974bb833f`.
-   This RFD cites them. They must merge before this RFD is published.
-2. Does an error in `with` rule out only the translatable kind (TXT-SAV-005)? A vanilla probe
-   case of `{text:"a",with:5}` answers it. The answer can change the reader, not the layout.
-3. The prototype ran the full test on steps 4, 5 and 6, not on step 7. The pull request of
-   migration step 2 runs it.
+1. One visitor reads a text and an argument, and `Text::deserialize` refuses two of its results.
+   A second visitor for arguments would be an eighth member of the tangle, above the limit of 7.
+   The maintainer checks that the shared reader stands on its own merits and is not shaped by
+   that limit.
+2. The specification says nothing about a repeated key. The reader keeps the last value. The
+   author of the specification confirms or corrects it.
+3. Determination 6 of RFD 12 loses its stated reason. The maintainer keeps it without that reason
+   or drops it in a separate change.
 4. Four reasons in section "Options not chosen" are the author's. They are the reasons against
    the id into a private list, the separate serde tree, the read into NBT tags and the hover text
    as `RawText`. The maintainer confirms or corrects them.
 
 ## Objections
 
-The review pass of RFD 1 has not run. A second reader that did not write this RFD reads it before
-the maintainer makes the determination. Its objections go here.
+The review pass of RFD 1 read the text and commit `0ac9a91ee2` on 2026-12-13. A second reader
+that did not write this RFD did the pass. These are its objections, each with its answer.
+
+- The code landed before the determination. The answer: the maintainer decided to land this RFD
+  with its implementation in one pull request. Section "What is known" describes the landed state.
+- A repeated content key kept its first value, and a repeated style key kept its last value. The
+  answer: the second commit keeps the last value for both.
+- Commit `0ac9a91ee2` has the type `refactor` and changes the public API. The answer: section
+  "Migration" lists the changes. The pushed commits stay as they are.
+- Section "Supersedes" misquoted RFD 21 determination 2 and left out rows of RFD 21. The answer:
+  the section quotes determination 2 and adds the rows. The notes of RFD 12 and RFD 21 follow.
+- The file layout rests on proposed rules of RFD 51, and `uuid_form.rs` had one caller. The
+  answer: section "The files of the crate" states the dependence, and the readers move into
+  `text.rs`.
+- JSON booleans in a buffered text become numbers, and an error in `with` is an error of the text.
+  The answer: section "Known deviations" records both, with the reason for `with`.
+- An unknown key with a `null` value was an error. The answer: the reader skips an unknown key of
+  a text map. The nested maps keep the deviation.
+- The size test fixed the node size and assumed 64-bit pointers. The answer: the test checks only
+  that `Text` has the size of `usize`.
+- The drop of `mcrs::alloc_sites` is merged sites, "32 fields" is a count of matches, RFD 14 is
+  superseded, and open question 1 was out of date. The answer: the text says so.
+- A test of `Style` was in `color.rs`. The answer: it moved to `text.rs`.
+- One visitor serves two types. The answer: open question 1.
+
+The code review of the pull request found that `{"text":"ok","translate":null}` is an error, where
+TXT-SAV-005 gives the literal `ok`. The answer: section "Known deviations" records it. It has the
+cause of the first deviation.
+
+This text changed after the pass. RFD 1 asks for a new pass, and a second pass reads it before the
+merge.
 
 ## References
 
@@ -374,13 +487,19 @@ the maintainer makes the determination. Its objections go here.
 - RFD 13: Split the density crate along its hot and cold paths, for the rule of the lint
   `tangle`. `docs/rfd/0013-worldgen-density-crate-split.md`.
 - RFD 14: The crate rule and the sub-group directories of a layer, determinations 7 and 9.
-  `docs/rfd/0014-crate-rule-and-layer-groups.md`.
+  `docs/rfd/0014-crate-rule-and-layer-groups.md`. RFD 51 supersedes it.
 - RFD 21: Close the text crate with file placement, without a cut.
   `docs/rfd/0021-text-crate-placement.md`.
 - RFD 51: Crate boundaries by capability.
-- `docs/spec/text-component.md`: TXT-MOD-001, TXT-STY-001, TXT-CNT-003, TXT-SAV-005,
-  TXT-SAV-007, TXT-SAV-016, TXT-EQ-001 and TXT-EQ-002.
+- `docs/spec/text-component.md`: TXT-MOD-001, TXT-STY-001, TXT-CNT-002, TXT-CNT-003,
+  TXT-CNT-004, TXT-SAV-005, TXT-SAV-006, TXT-SAV-007, TXT-SAV-016, TXT-EQ-001 and TXT-EQ-002.
 
 ## Status
 
 2026-12-13: the author proposes this RFD. The state is discussion.
+
+2026-12-13: the maintainer decided to land this RFD with its implementation in one pull request.
+Commit `0ac9a91ee2` implements migration step 2, and a second commit corrects the reader. The text
+now describes that state and applies the objections of the review pass. The state stays
+discussion. The maintainer rules on each proposed line in the review of the pull request, and
+publishes this RFD at the merge if the maintainer so decides.

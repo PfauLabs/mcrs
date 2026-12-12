@@ -401,8 +401,12 @@ Determinations 1 to 5 settle open questions 1 to 4. The state is published. RFD 
 four readings as determinations 20 to 23 and the rule on small crates as determination 24.
 
 2026-12-13: RFD 52 (`docs/rfd/0052-text-model.md`) is in discussion. It proposes to replace the
-row of RFD 12 determination 2 in the table of section "Determination". It also proposes to
-replace the file name of determination 2 of this RFD: `style.rs` ends, so `Color` goes into
-`text.rs`, beside `Style`. The end of the public module `color` and the re-exports from the crate
-root stay. In section "The file moves", `style.rs`, `text_content.rs` and `hover_event.rs` end.
-This note changes nothing until RFD 52 is published.
+rows of RFD 12 determinations 2 and 8 in the table of section "Determination". It also proposes
+to replace "`Color` moves into `style.rs`" of determination 2: `style.rs` ends, so `Color` goes
+back into `color.rs`, a private module. "The public module `color` ends" and the re-exports from
+the crate root stay. In section "The file moves", `style.rs`, `text_content.rs` and
+`hover_event.rs` end, and the rows `data_source`, `scoreboard_value_content` and `color` are
+replaced. Determination 1 no longer applies readings A and B to those two files of the text
+crate. The maintainer decided to land RFD 52 with its implementation in one pull request, so the
+code of that pull request already follows RFD 52. The replacement takes effect when the
+maintainer publishes RFD 52.

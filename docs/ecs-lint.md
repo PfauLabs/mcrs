@@ -155,7 +155,9 @@ marker. The pass of the registering crate evaluates `blocking_in_system`, `alloc
 `alloc_site_count`, `per_frame_insert_resource` and `marker_toggle` from these facts. It emits
 them at the registration, so the `#[expect]` of such a finding goes on the registering item, as it
 does for `ungated_system`. A system that several registrations name gets its findings at the first
-registration. `missed_set_if_neq` is emitted in the defining crate, at the write.
+registration. `missed_set_if_neq` is emitted in the defining crate, at the write. A crate that
+does not depend on `bevy_ecs` exports empty facts. So the registering crate reports nothing for a
+system that such a crate defines, for example a function without parameters that sleeps.
 - Several sites in one macro call count as one site.
 - The sites of a function in a dependency crate join the set of sites of the system. Each site
   counts once, also when the system calls the function more than once. The lint labels the local
