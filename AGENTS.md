@@ -293,7 +293,7 @@ this file wins.
 **Load `efficient-testing` before you add, change or review a test.** Do not write tests by default.
 
 - Run `cargo nextest run -p <crate>` for the crates you touched. Never use `cargo test`.
-- Run `cargo nextest run --workspace` once, before a push.
+- Before a push, run `cargo run -p xtask -- test`. It tests the changed crates and their dependents. CI skips the crates that depend on wgpu, so only this local run covers them.
 - Sweeps live in a `mod exhaustive`; the default profile skips `exhaustive::` and `--profile full` runs it.
 - One integration-test binary per crate: `tests/it/main.rs` plus modules.
 - Every sweep keeps a small case in the default tier.
