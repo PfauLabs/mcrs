@@ -177,6 +177,8 @@ enum Effect<'a> {
     Widen,
 }
 
+const INERT_DIRECTORIES: [&str; 4] = ["docs/", "docs-site/", ".agents/", ".claude/"];
+
 fn classify<'a>(workspace: &'a Workspace, path: &str, version_only: bool) -> Effect<'a> {
     if ROOT_MANIFESTS.contains(&path) {
         return if version_only {
@@ -189,7 +191,10 @@ fn classify<'a>(workspace: &'a Workspace, path: &str, version_only: bool) -> Eff
         return Effect::Package(&owner.name);
     }
     let licence = path.starts_with("LICENSE-") && !path.contains('/');
-    if path.ends_with(".md") || path.starts_with("docs/") || licence {
+    let inert_directory = INERT_DIRECTORIES
+        .iter()
+        .any(|directory| path.starts_with(directory));
+    if path.ends_with(".md") || inert_directory || licence {
         return Effect::Inert;
     }
     Effect::Widen
@@ -527,7 +532,14 @@ pub(crate) mod tests {
             ),
             (
                 "inert paths",
-                vec!["README.md", "docs/a.md", "LICENSE-MIT"],
+                vec![
+                    "README.md",
+                    "docs/a.md",
+                    "LICENSE-MIT",
+                    "docs-site/src/content/a.mdx",
+                    ".agents/rules/a.txt",
+                    ".claude/skills/a/SKILL.txt",
+                ],
                 None,
                 Some(&[]),
             ),

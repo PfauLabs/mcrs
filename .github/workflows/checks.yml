@@ -29,6 +29,8 @@ jobs:
     outputs:
       code: ${{ steps.files.outputs.code }}
       worldgen: ${{ steps.files.outputs.worldgen }}
+      docs: ${{ steps.files.outputs.docs }}
+      miri: ${{ steps.files.outputs.miri }}
     steps:
       - name: decide whether the change touches anything but documentation
         id: files
@@ -38,6 +40,11 @@ jobs:
         run: |
           code=true
           worldgen=
+          docs=false
+          miri=false
+          if [ "${GITHUB_EVENT_NAME}" = workflow_dispatch ]; then
+            miri=true
+          fi
           if [ -n "${PR}" ]; then
             gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls/${PR}/files" \
               --jq '.[] | .filename, (.previous_filename // empty)' > "${RUNNER_TEMP}/files"
@@ -46,9 +53,19 @@ jobs:
               code=false
             fi
             worldgen=$(grep -E '^(crates|tools)/' "${RUNNER_TEMP}/files" | tr '/' '\n' | grep -xE "${GENERATION_CRATES}" | sort -u | tr '\n' ' ')
+            if grep -qE '^(docs-site/|docs/|\.agents/|\.claude/|\.cargo/|\.config/|\.github/|assets/|crates/|examples/|lints/|scripts/|src/|tests/|tools/|xtask/|AGENTS\.md$|CONTRIBUTING\.md$|Cargo\.toml$|LICENSE-APACHE$|LICENSE-MIT$|LICENSE-VALENCE-MIT$|README\.md$|rust-toolchain\.toml$)' "${RUNNER_TEMP}/files"; then
+              docs=true
+            fi
+            if grep -qE '^(crates/engine/item/mcrs_minecraft_engine_item/|rust-toolchain\.toml$|\.config/nextest\.toml$)' "${RUNNER_TEMP}/files"; then
+              miri=true
+            fi
           fi
-          echo "code=${code}" >> "${GITHUB_OUTPUT}"
-          echo "worldgen=${worldgen}" >> "${GITHUB_OUTPUT}"
+          {
+            echo "code=${code}"
+            echo "docs=${docs}"
+            echo "miri=${miri}"
+            echo "worldgen=${worldgen}"
+          } >> "${GITHUB_OUTPUT}"
 
   issue-link:
     if: github.event_name == 'pull_request'
@@ -75,9 +92,9 @@ jobs:
           echo "::error::the body has no line 'Closes #N', 'Fixes #N', 'Resolves #N' or 'Refs #N', and the label no-issue is not set. Add one, then rerun the failed jobs."
           exit 1
 
-  lint:
+  fork-lint:
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.code == 'true' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -115,11 +132,82 @@ jobs:
           fi
           scripts/hooks/run-checks lint
 
-  self-hosted:
+  static:
     needs: changes
     if: needs.changes.outputs.code == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, mcrs]
-    timeout-minutes: 45
+    permissions:
+      contents: read
+      actions: write
+      pull-requests: read
+    timeout-minutes: 30
+    steps:
+      - name: check out the commit under test with its history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          filter: blob:none
+
+      - uses: ./.github/actions/rust
+
+      - name: build the xtask driver and the lint driver
+        timeout-minutes: 15
+        run: |
+          CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER='' cargo build --locked --quiet -p xtask --target-dir "${CARGO_TARGET_DIR:-target}/xtask"
+          "${CARGO_TARGET_DIR:-target}/xtask/debug/xtask" lint-driver
+
+      - name: run lint, clippy and the portability builds at once, each in its own target directory
+        timeout-minutes: 15
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          if [ -n "${PR}" ] && gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR}" --jq '.labels[].name' | grep -qx debt-growth; then
+            export CHECKS_DEBT_GROWTH=allowed
+          fi
+          root="${CARGO_TARGET_DIR:-target}"
+          statuses="${RUNNER_TEMP}/check-statuses"
+          rm -f "${statuses}"
+          mkfifo "${statuses}"
+          exec 3<>"${statuses}"
+          pids=()
+          for trigger in lint clippy portability; do
+            (
+              export CARGO_TARGET_DIR="${root}/${trigger}"
+              set -o pipefail
+              status=0
+              "${root}/xtask/debug/xtask" "${trigger}" 2>&1 | sed -u "s/^/[${trigger}] /" || status=$?
+              echo "${trigger} ${status}" >&3
+            ) &
+            pids+=("$!")
+          done
+          for _ in lint clippy portability; do
+            read -r name status <&3
+            if [ "${status}" -ne 0 ]; then
+              echo "::error::${name} failed; see the prefixed log above"
+              kill "${pids[@]}" 2>/dev/null || true
+              wait 2>/dev/null || true
+              exit 1
+            fi
+          done
+          wait
+
+      - name: cancel the run so that checks reports at once
+        if: failure()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method POST "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/cancel"
+
+  test:
+    needs: changes
+    if: needs.changes.outputs.code == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: [self-hosted, mcrs]
+    permissions:
+      contents: read
+      actions: write
+    timeout-minutes: 30
     steps:
       - name: check out the commit under test with its history
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -132,34 +220,27 @@ jobs:
         with:
           test-tools: true
 
-      - name: build the xtask driver and lint the driver
+      - name: build the xtask driver and the lint driver
         timeout-minutes: 15
         run: |
-          CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER= cargo build --locked --quiet -p xtask --target-dir "${CARGO_TARGET_DIR:-target}/xtask"
+          CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER='' cargo build --locked --quiet -p xtask --target-dir "${CARGO_TARGET_DIR:-target}/xtask"
           "${CARGO_TARGET_DIR:-target}/xtask/debug/xtask" lint-driver
 
-      - name: run clippy, the tests and the portability builds at once, each in its own target directory
+      - name: run the tests
         timeout-minutes: 15
         run: |
-          set -o pipefail
           root="${CARGO_TARGET_DIR:-target}"
-          for trigger in clippy test portability; do
-            (
-              export CARGO_TARGET_DIR="${root}/${trigger}"
-              "${root}/xtask/debug/xtask" "${trigger}" 2>&1 | sed -u "s/^/[${trigger}] /"
-            ) &
-            echo "$!" > "${RUNNER_TEMP}/${trigger}.pid"
-          done
-          failed=
-          for trigger in clippy test portability; do
-            if ! wait "$(cat "${RUNNER_TEMP}/${trigger}.pid")"; then
-              echo "::error::${trigger} failed"
-              failed=1
-            fi
-          done
-          test -z "${failed}"
+          CARGO_TARGET_DIR="${root}/test" "${root}/xtask/debug/xtask" test 2>&1 | sed -u "s/^/[test] /"
+          exit "${PIPESTATUS[0]}"
 
-  clippy:
+      - name: cancel the run so that checks reports at once
+        if: failure()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method POST "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/cancel"
+
+  fork-clippy:
     needs: changes
     if: needs.changes.outputs.code == 'true' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-24.04
@@ -172,11 +253,13 @@ jobs:
           filter: blob:none
 
       - uses: ./.github/actions/rust
+        with:
+          cache-key: fork-clippy
 
       - name: run clippy
         run: scripts/hooks/run-checks clippy
 
-  test:
+  fork-test:
     needs: changes
     if: needs.changes.outputs.code == 'true' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-24.04
@@ -192,6 +275,7 @@ jobs:
       - uses: ./.github/actions/rust
         with:
           test-tools: true
+          cache-key: fork-test
 
       - name: add swap
         run: |
@@ -206,7 +290,7 @@ jobs:
           (while sleep 60; do free -m | awk 'NR > 1'; done) &
           scripts/hooks/run-checks test
 
-  portability:
+  fork-portability:
     needs: changes
     if: needs.changes.outputs.code == 'true' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-24.04
@@ -219,6 +303,8 @@ jobs:
           filter: blob:none
 
       - uses: ./.github/actions/rust
+        with:
+          cache-key: fork-portability
 
       - name: build without Bevy, for wasm32 and without std
         run: scripts/hooks/run-checks portability
@@ -228,6 +314,9 @@ jobs:
     if: needs.changes.outputs.worldgen != '' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: [self-hosted, mcrs]
     timeout-minutes: 60
+    permissions:
+      contents: read
+      actions: write
     steps:
       - name: check out the commit under test
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -260,6 +349,71 @@ jobs:
           fi
           scripts/hooks/run-checks lint-driver
           cargo nextest run --profile full --locked --no-tests=pass "$@" -E "${filter}"
+
+      - name: cancel the run so that checks reports at once
+        if: failure()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method POST "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/cancel"
+
+  docs:
+    needs: changes
+    if: needs.changes.outputs.docs == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: check out the commit under test with its history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          filter: blob:none
+      - name: set up node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: docs-site/package-lock.json
+      - name: build the docs
+        working-directory: docs-site
+        run: |
+          npm ci
+          npm test
+          npm run check
+          npm run build
+      - name: warn about pages whose sources changed
+        run: node docs-site/scripts/check-sources.mjs
+        env:
+          CHECK_SOURCES_BASE: origin/${{ github.base_ref }}
+
+  miri:
+    needs: changes
+    if: needs.changes.outputs.miri == 'true'
+    runs-on: ${{ (github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","mcrs"]') || 'ubuntu-24.04' }}
+    timeout-minutes: 60
+    steps:
+      - name: check out the commit under test
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          filter: blob:none
+
+      - uses: ./.github/actions/rust
+        with:
+          test-tools: true
+
+      - name: add Miri to the pinned toolchain
+        run: rustup component add miri rust-src
+
+      - name: run the tests of the item engine under Miri
+        env:
+          MIRIFLAGS: -Zmiri-ignore-leaks
+          CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER: ""
+        run: |
+          profile=ci
+          if [ "${RUNNER_ENVIRONMENT}" = github-hosted ]; then profile=ci-hosted; fi
+          cargo miri nextest run --locked -p mcrs_minecraft_engine_item --profile "${profile}"
 
   client-jar-cache:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -301,32 +455,14 @@ jobs:
 
   checks:
     name: checks
-    needs: [changes, issue-link, lint, self-hosted, clippy, test, portability, worldgen-full]
+    needs: [changes, issue-link, fork-lint, static, test, fork-clippy, fork-test, fork-portability, worldgen-full, docs, miri]
     if: always()
     runs-on: ubuntu-24.04
+    timeout-minutes: 5
     steps:
-      - name: fail unless every check job that applies passed
+      - name: fail unless every job that ran passed
         env:
-          CODE: ${{ needs.changes.outputs.code }}
-          OWN: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
-          FORK: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
-          LINT: ${{ needs.lint.result }}
-          SELF_HOSTED: ${{ needs.self-hosted.result }}
-          HOSTED: ${{ needs.clippy.result }} ${{ needs.test.result }} ${{ needs.portability.result }}
-          PULL_REQUEST: ${{ github.event_name == 'pull_request' }}
-          ISSUE_LINK: ${{ needs.issue-link.result }}
-          WORLDGEN: ${{ needs.changes.outputs.worldgen }}
-          WORLDGEN_FULL: ${{ needs.worldgen-full.result }}
+          NEEDS: ${{ toJSON(needs) }}
         run: |
-          echo "issue link ${ISSUE_LINK}"
-          if [ "${PULL_REQUEST}" = true ]; then test "${ISSUE_LINK}" = success; fi
-          if [ "${CODE}" = false ]; then exit 0; fi
-          echo "lint ${LINT}; self-hosted ${SELF_HOSTED}; clippy, test, portability ${HOSTED}"
-          test "${CODE}" = true
-          test "${LINT}" = success
-          if [ "${OWN}" = true ]; then test "${SELF_HOSTED}" = success; fi
-          if [ "${FORK}" = true ]; then test "${HOSTED}" = "success success success"; fi
-          if [ "${PULL_REQUEST}" = true ] && [ "${OWN}" = true ] && [ -n "${WORLDGEN}" ]; then
-            echo "full test tier of ${WORLDGEN}: ${WORLDGEN_FULL}"
-            test "${WORLDGEN_FULL}" = success
-          fi
+          echo "${NEEDS}" | jq -r 'to_entries[] | "\(.key) \(.value.result)"'
+          echo "${NEEDS}" | jq -e '.changes.result == "success" and (to_entries | all(.value.result | IN("success", "skipped")))'
