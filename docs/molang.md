@@ -45,7 +45,7 @@ The core crate knows no query. Each host declares its queries:
 - `mcrs_minecraft_block` declares `query.block_state`.
 - The entity animation crate declares the entity queries of `docs/spec/molang-queries.md`.
 
-The source tree of `mcrs_molang` is flat. One file holds one primary item:
+The source tree of `mcrs_molang` is flat. One file holds one concept and has its name:
 
 ```
 lexer.rs  syntax.rs  parse.rs  diagnostic.rs  value.rs  layout.rs  query.rs  resource.rs

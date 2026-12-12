@@ -608,3 +608,6 @@ questions are open.
 2026-12-11: a spike measured answer (a) of question 1, and it failed. The coordinator made the
 determination for the maintainer: answer (b) for question 1, no for question 2, and the grouping
 by the edges and the phases for question 3. RFD 14 gets determination 26. The state is published.
+
+2026-12-12: RFD 51 turns the determinations and the binding rules of this RFD into proposals.
+The maintainer rules on each one there.

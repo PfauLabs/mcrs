@@ -90,10 +90,12 @@ on input that a caller can get wrong.
 
 Nothing in the design stands in the way of scale. The result of the simulation does not depend
 on the number of threads. Authoritative state has one owner. Derived state has one function that
-builds it from the truth, and nothing else writes it. The tick never waits. It does not sleep,
-block on I/O or on a receive, take a lock, or join a task that is not finished. A kernel does not
-read the wall clock. The tick takes the work that is ready and continues. A barrier between the
-phases of one tick is not a wait.
+builds it from the truth, and nothing else writes it.
+
+The tick never waits. It does not sleep, spin or take a lock. It does not block on I/O, on a send
+or on a receive, or join a task that is not finished. A kernel does not read the wall clock. The
+tick takes the work that is ready and continues. A barrier is the end of a schedule phase that
+Bevy runs.
 
 A claim is something that somebody can check. "Works" needs a test, or a run that a person can
 watch. A goal is labelled as a goal. A number has the command that produced it, and a
@@ -104,8 +106,12 @@ Architecture before metrics. A lint or a count constrains a design. It does not 
 design. A change that removes a finding and keeps the problem is not a fix. Nobody adds a trait,
 a wrapper, a module, a crate, a callback or an intermediate representation only to satisfy a
 lint. When no check reports a finding, the code complies with the checks that exist, and nothing
-more is shown. An agent never disables a check, and it runs every check before a push. An agent
-adds an `#[expect]` only where a published rule allows it, and it states the reason there.
+more is shown.
+
+An agent never disables or bypasses a check. It adds no allow entry, changes no configuration of
+a check, and moves no code to a place that the check does not read. It runs every check before a
+push. An agent adds an `#[expect]` only where a published rule allows it, and it states the
+reason there.
 
 When a rule and a correct design conflict, the conflict is investigated and never hidden. The
 procedure has six steps.
@@ -166,9 +172,9 @@ a reason that RFD 51 accepts, and never because of the size of its parts.
 
 One way to do one thing. A second mechanism for one requirement stays only when a second user
 exists and a measurement shows that the first mechanism cannot serve it. Otherwise one of them
-goes. In this paragraph a user is production code that exists, in another module or crate. A
-test and a planned implementation are not users. A migration ends with the old path deleted, and a re-export of the
-old path is not a deletion.
+goes. A user is a user as section "Terms" of RFD 51 defines it. A test and a planned user are
+not users here. A migration ends with the old path deleted, and a re-export of the old path is
+not a deletion.
 
 Vanilla by default. The game is evidence of what a player expects, so mcrs does what the game
 does until someone shows that the behaviour is a defect. The evidence decides, and Mojang's
@@ -247,19 +253,36 @@ These are the strongest objections that the text does not already answer.
   comes from the engine around a simple kernel, not from inside the kernel.
 
 The review pass of RFD 1 read the amendment of 2026-12-12. Its strongest objection is that RFD 1
-records a change to a determination in a note and never overwrites it. It stands. The maintainer
-chose to amend the text in place. The note in section "Status" quotes each old paragraph whole,
-so no old text is lost. The text changed after that pass, so a new pass reads it before the
-merge.
+records a change to a determination in a note and never overwrites it. It stands. The author amends
+the text in place, and the maintainer rules on that choice in the review of the pull request. The
+note in section "Status" quotes each old paragraph whole, so no old text is lost.
+
+A second pass read the revised text on 2026-12-12. Its objections are below, each with its
+answer.
+
+- The first text of the tick rule let a task, a lock or a full channel block the tick, and it
+  named no sleep and no wall clock. The answer: the paragraph "Nothing in the design stands in
+  the way of scale" names each wait.
+- The sentence on conflicts ranked an undefined organisational rule below each principle and each
+  value, so "Momentum" could outrank a rule of layout. The answer: a numeric limit or a rule of
+  file layout yields only by the procedure of "Architecture before metrics", and the maintainer
+  decides.
+- "An agent adds no exception by its own decision" contradicted a rule that allows an `#[expect]`
+  with a reason. The answer: an agent adds an `#[expect]` only where a published rule allows it.
+- The note in section "Status" credited the amendments to the maintainer before a ruling. The
+  answer: the note says that the author proposed them.
+- An agent could pass a check with an allow entry, or move code out of the reach of the check.
+  The answer: "Architecture before metrics" names each of these as a bypass.
 
 ## Status
 
-2026-12-12: the maintainer amended two paragraphs of the mission, four principles, six values
-and the sentence on conflicts. The maintainer also added the principle "Architecture before
-metrics" and the value "Cohesion". The text above is the new text. The cause was an audit of
-the crate cuts of 2026-12-06 to 2026-12-11. In those cuts the count of RFD 14 took the force of
-a principle, and agents moved code to satisfy counts. RFD 51 supersedes RFD 14 and RFD 26 in the
-same change. Each item below quotes the old paragraph whole and gives the reason.
+2026-12-12: the author proposed the amendments below. The maintainer rules on each one in the
+review of the pull request, before the merge. The amendments change two paragraphs of the
+mission, four principles, six values and the sentence on conflicts. They also add the principle
+"Architecture before metrics" and the value "Cohesion". The text above is the new text. The cause
+was an audit of the crate cuts of 2026-12-06 to 2026-12-11. In those cuts the count of RFD 14
+took the force of a principle, and agents moved code to satisfy counts. RFD 51 supersedes RFD 14
+and RFD 26 in the same change. Each item below quotes the old paragraph whole and gives the reason.
 
 - Mission, second paragraph. The old text:
 
