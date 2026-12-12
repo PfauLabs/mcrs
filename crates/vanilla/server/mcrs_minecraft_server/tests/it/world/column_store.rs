@@ -120,7 +120,7 @@ fn a_change_survives_the_column_going_cold_and_coming_back() {
             pos,
             new_state: glowstone,
             flags: BlockUpdateFlags::all(),
-            recursion_left: 512,
+            recursion_left: BlockSetRequest::RECURSION_LIMIT,
         });
     tick_until(&mut app, label, "the block was placed", |world| {
         block_at(world, dimension, pos) == Some(glowstone)

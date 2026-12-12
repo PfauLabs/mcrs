@@ -9,7 +9,7 @@ use bevy_ecs::system::Single;
 use glam::DVec3;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_collision_world::block_at;
-use mcrs_minecraft_engine_block_update::{BlockSetRequest, remove_block};
+use mcrs_minecraft_engine_block_update::BlockSetRequest;
 use mcrs_minecraft_engine_bus::{ColumnChange, PacketPayload};
 use mcrs_minecraft_engine_dimension::{Dimension, GameRules};
 use mcrs_minecraft_engine_entity_motion_state::MotionState;
@@ -103,10 +103,7 @@ pub(crate) fn apply_landings(
             }
             LandingOutcome::Break | LandingOutcome::Item(Remains::Nothing) => {}
             LandingOutcome::Place(placement) => {
-                let set = |new_state| BlockSetRequest {
-                    new_state,
-                    ..remove_block(*dimension, *target)
-                };
+                let set = |new_state| BlockSetRequest::set(*dimension, *target, new_state);
                 blocks.write(set(placement.placed));
                 if let Some(concrete) = placement.concrete {
                     blocks.write(set(concrete));

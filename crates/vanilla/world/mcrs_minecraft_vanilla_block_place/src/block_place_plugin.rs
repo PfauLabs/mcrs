@@ -11,7 +11,7 @@ use mcrs_minecraft_block_support::BlockSupport;
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_core::{BlockStateNumber, Direction};
 use mcrs_minecraft_engine_block::{BlockBreakSet, UseItemOnRequest, eye_position, in_reach, reach};
-use mcrs_minecraft_engine_block_update::{BlockSetRequest, remove_block};
+use mcrs_minecraft_engine_block_update::BlockSetRequest;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, to};
 use mcrs_minecraft_engine_dimension::InDimension;
 use mcrs_minecraft_engine_entity::{Player, Transform};
@@ -240,10 +240,7 @@ fn place_blocks(
                 *spent.entry(held_item.stack).or_default() += 1;
             }
             placed.insert(pos, new_state);
-            blocks.write(BlockSetRequest {
-                new_state,
-                ..remove_block(dimension.0, pos)
-            });
+            blocks.write(BlockSetRequest::set(dimension.0, pos, new_state));
             swings.write(held_item.swing);
         }
         for pos in [clicked, adjacent] {

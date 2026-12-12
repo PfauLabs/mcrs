@@ -44,7 +44,7 @@ impl Scenario {
                 pos,
                 new_state,
                 flags: BlockUpdateFlags::all(),
-                recursion_left: 512,
+                recursion_left: BlockSetRequest::RECURSION_LIMIT,
             });
     }
 

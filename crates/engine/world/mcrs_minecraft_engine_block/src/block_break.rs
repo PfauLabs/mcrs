@@ -16,7 +16,7 @@ use mcrs_minecraft_block_break::{Dig, Finish};
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_core::{BlockStateNumber, Direction};
-use mcrs_minecraft_engine_block_update::{BlockBroken, BlockSetRequest, remove_block};
+use mcrs_minecraft_engine_block_update::{BlockBroken, BlockSetRequest};
 use mcrs_minecraft_engine_bus::{
     BlockActionAck, ColumnChange, OutboundPlayerPacket, PacketPayload, to,
 };
@@ -285,10 +285,7 @@ pub(crate) fn break_block(
     for (pos, state) in changed {
         if let Some(new_state) = state_after_break(definitions, state) {
             new_states.push((pos, new_state));
-            blocks.write(BlockSetRequest {
-                new_state,
-                ..remove_block(hit.dimension, pos)
-            });
+            blocks.write(BlockSetRequest::set(hit.dimension, pos, new_state));
         }
     }
     new_states
