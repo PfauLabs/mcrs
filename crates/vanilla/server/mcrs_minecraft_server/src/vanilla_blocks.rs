@@ -16,6 +16,7 @@ use mcrs_minecraft_registries::{CurrentRegistries, Registries};
 use mcrs_minecraft_registry_load::RegistryAdditions;
 use mcrs_minecraft_simulation::{ChainLimit, KernelConfig};
 use mcrs_minecraft_vanilla_block_drops::VanillaBlockDrops;
+use mcrs_minecraft_vanilla_command_set::CommandLoot;
 
 pub struct VanillaBlocksPlugin {
     pub chain_limit: ChainLimit,
@@ -63,7 +64,10 @@ fn rebuild_drop_rules(
         return;
     };
     match bake_drops(&blocks, &registries, &items) {
-        Ok((drops, _)) => commands.insert_resource(BlockDropRules(drops)),
+        Ok((drops, _)) => {
+            commands.insert_resource(CommandLoot(drops.loot().clone()));
+            commands.insert_resource(BlockDropRules(drops));
+        }
         Err(error) => tracing::error!("{error}; the loot checks are unavailable"),
     }
 }
@@ -99,6 +103,9 @@ fn add_loot_rules(sub_app: &mut SubApp) {
     for issue in &issues {
         tracing::warn!("{issue}");
     }
+    sub_app
+        .world_mut()
+        .insert_resource(CommandLoot(drops.loot().clone()));
     sub_app.world_mut().insert_resource(support.clone());
     sub_app.add_plugins(BlockSimulationPlugin::new(support, drops));
 }

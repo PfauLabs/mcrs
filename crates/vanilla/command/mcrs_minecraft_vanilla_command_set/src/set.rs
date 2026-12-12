@@ -10,7 +10,6 @@ use mcrs_minecraft_command_context::{CommandContext, CommandSet, CommandTargets}
 use mcrs_minecraft_command_registry::RegistryLookup;
 use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_engine_access::BanList;
-use mcrs_minecraft_engine_block::BlockDropRules;
 use mcrs_minecraft_engine_channel::SourceMob;
 use mcrs_minecraft_engine_dimension::DimensionTypeId;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
@@ -25,8 +24,8 @@ use mcrs_minecraft_environment::WorldClocks;
 use mcrs_minecraft_loot_table::BakedLoot;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::ResourceLocation;
-use mcrs_minecraft_vanilla_block_drops::VanillaBlockDrops;
 
+use crate::command_loot::CommandLoot;
 use crate::loot_check::LootChecker;
 use crate::mob_view::MobView;
 use crate::player_view::PlayerView;
@@ -74,7 +73,7 @@ pub struct VanillaWorld<'w, 's> {
     bans: Option<Res<'w, BanList>>,
     registries: Option<Res<'w, CurrentRegistries>>,
     blocks: Option<Res<'w, Blocks>>,
-    drops: Option<Res<'w, BlockDropRules<VanillaBlockDrops>>>,
+    loot: Option<Res<'w, CommandLoot>>,
     dimension_type: Query<'w, 's, &'static DimensionTypeId>,
     mobs: Query<'w, 's, MobItem>,
     index: Option<Res<'w, MobIndex>>,
@@ -168,7 +167,7 @@ impl VanillaWorld<'_, '_> {
     }
 
     pub fn loot(&self) -> Option<&BakedLoot> {
-        self.drops.as_deref().map(|rules| rules.0.loot())
+        self.loot.as_deref().map(|loot| &loot.0)
     }
 
     pub fn loot_checker(&self) -> Option<LootChecker<'_>> {
