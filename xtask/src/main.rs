@@ -76,6 +76,13 @@ fn main() -> ExitCode {
     };
     let ctx = checks::Context::new(trigger, root.clone(), base_ref(), head);
 
+    if trigger == Trigger::Push
+        && let Err(problem) = checks::build_lint_driver(&root)
+    {
+        eprintln!("{problem}");
+        return ExitCode::from(1);
+    }
+
     let (mut passed, mut failed) = (0, 0);
     let mut driver: Option<checks::Outcome> = None;
     for &check in trigger::checks(trigger) {
