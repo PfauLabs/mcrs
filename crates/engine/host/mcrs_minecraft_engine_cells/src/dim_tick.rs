@@ -34,7 +34,7 @@ use mcrs_minecraft_engine_player_flow::{Departure, PlayerTransfer};
 use mcrs_minecraft_engine_player_flow::{PersistedSnapshotExt, PlayerSaveQueue};
 use mcrs_minecraft_engine_shared::{
     EditOps, InboundPlayerDespawn, InboundPlayerPacket, InboundPlayerSpawn, OpList,
-    OutboundPlayerReleased, ServerEdit, TileEvents,
+    OutboundPlayerReleased, ServerEdit, TileEvents, Weather,
 };
 use mcrs_minecraft_engine_tick::{BirthClock, GamePause, TickPace};
 
@@ -55,6 +55,7 @@ pub struct DimInput {
     pub(crate) pause: GamePause,
     pub(crate) birth_clock: BirthClock,
     pub(crate) clocks: Option<WorldClocks>,
+    pub(crate) weather: Option<Weather>,
     pub(crate) ops: Option<OpList>,
     pub(crate) whitelist: Option<Whitelist>,
     pub(crate) bans: Option<BanList>,
@@ -179,6 +180,9 @@ fn apply_input(world: &mut World, _tick: Tick, input: DimInput) {
     world.insert_resource(input.birth_clock);
     if let Some(clocks) = input.clocks {
         world.insert_resource(clocks);
+    }
+    if let Some(weather) = input.weather {
+        world.insert_resource(weather);
     }
     if let Some(ops) = input.ops {
         world.insert_resource(ops);
@@ -351,6 +355,7 @@ mod tests {
             pause: GamePause::Running,
             birth_clock: BirthClock(0),
             clocks: None,
+            weather: None,
             ops: None,
             whitelist: None,
             bans: None,

@@ -27,6 +27,7 @@ use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_inventory_player::OFF_HAND;
 use mcrs_minecraft_item::Items;
+use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_shape::Holds;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_pose::Dimensions;
@@ -161,12 +162,18 @@ fn place_blocks(
             continue;
         };
         let adjacent_state = block_at(&placed, adjacent);
-        let held = match request.hand {
+        let held_stack = match request.hand {
             Hand::Main => selected.map(|selected| usize::from(selected.0)),
             Hand::Off => Some(usize::from(OFF_HAND)),
         }
-        .and_then(|slot| slots?.get(slot))
-        .and_then(|stack| {
+        .and_then(|slot| slots?.get(slot));
+        let ignites = held_stack
+            .and_then(|stack| stacks.kind(stack))
+            .is_some_and(|kind| {
+                kind.0 == Item::FlintAndSteel.id().number()
+                    || kind.0 == Item::FireCharge.id().number()
+            });
+        let held = held_stack.and_then(|stack| {
             let item = block_item(&definitions, &items, &stacks, stack)?;
             (spent.get(&stack).copied().unwrap_or(0) < item.count).then(|| HeldBlock {
                 stack,
@@ -221,7 +228,10 @@ fn place_blocks(
                 heights,
             )
         });
-        if placement.is_none() && held.is_some() && at_limit(request.face, clicked.y, heights) {
+        if placement.is_none()
+            && (held.is_some() || ignites)
+            && at_limit(request.face, clicked.y, heights)
+        {
             packets.write_batch(height_message(session, request.face, heights));
         }
         if let (Some((pos, new_state)), Some(held_item)) = (placement, held) {

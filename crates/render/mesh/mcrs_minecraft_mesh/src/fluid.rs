@@ -1,14 +1,16 @@
 use crate::sloped::Sloped;
+use mcrs_minecraft_core::{CardinalLight, Direction};
 use mcrs_minecraft_mesh_block::block::{BlockInfo, Fluid};
 use mcrs_minecraft_mesh_block::smooth_light::{CellLight, VertexLight};
 use mcrs_minecraft_mesh_format::pack::SECTION_SIZE;
 use mcrs_minecraft_mesh_format::pack::{
-    FACE_FLUID, FACE_NONE, FACE_SPRITE, FACE_TINT, FACE_WORDS, FLUID_INSET, MODEL_STEPS,
+    FACE_FLUID, FACE_FLUID_SHADE, FACE_NONE, FACE_SPRITE, FACE_TINT, FACE_WORDS, FLUID_INSET,
+    MODEL_STEPS,
 };
 use mcrs_minecraft_mesh_format::pass::Pass;
 use mcrs_minecraft_mesh_format::tint::Tint;
 
-use super::model::{self, SHADE_DOWN, SHADE_EAST_WEST, SHADE_NORTH_SOUTH, SHADE_UP, UNGROUPED};
+use super::model::{self, UNGROUPED};
 use super::scratch::{
     COLUMNS, COVER_SEE_THROUGH, Columns, FLUID_AMOUNT, FLUID_KINDS, FLUID_LAVA, NOT_FLAT, Scratch,
     block_info, border_index, cell, column_index, fluid_kind, put, section_cell, set_bit,
@@ -18,6 +20,14 @@ use super::{Sink, cube};
 use mcrs_minecraft_mesh_format::face_shade::face_normal;
 
 const FLUID_FULL: u8 = 9;
+
+fn fluid_shade_byte(table: CardinalLight, direction: Direction) -> u8 {
+    let factor = match direction {
+        Direction::Up | Direction::Down => table.factor(direction),
+        _ => table.factor(Direction::Up) * table.factor(direction),
+    };
+    (255.0 * factor + 0.5).floor().clamp(0.0, 255.0) as u8
+}
 
 const IN_SECTION: u32 = ((1 << SECTION_SIZE) - 1) << 1;
 
@@ -284,6 +294,7 @@ impl Scratch {
             FACE_TINT.set(&mut words, u64::from(Tint::Water.index()));
         }
         cube::set_corners(&mut words, [0; 4], [light; 4]);
+        FACE_FLUID_SHADE.set(&mut words, 1);
         if face >= 2 {
             FACE_FLUID.set(&mut words, 1);
         }
@@ -375,7 +386,7 @@ impl Scratch {
                             [fx + 1.0, fy + ne, fz],
                         ],
                         uvs,
-                        shade: [SHADE_UP; 4],
+                        shade: [fluid_shade_byte(self.shade, Direction::Up); 4],
                         light: light(here, above),
                         tint,
                         sprite,
@@ -394,7 +405,7 @@ impl Scratch {
                             [fx, fy + bottom, fz + 1.0],
                         ],
                         uvs: [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]],
-                        shade: [SHADE_DOWN; 4],
+                        shade: [fluid_shade_byte(self.shade, Direction::Down); 4],
                         light: light(border_index(x, y - 1, z), here),
                         tint,
                         sprite: fluid.still,
@@ -428,11 +439,14 @@ impl Scratch {
                             [0.5, 0.5],
                             [0.0, 0.5],
                         ],
-                        shade: [if face < 4 {
-                            SHADE_NORTH_SOUTH
-                        } else {
-                            SHADE_EAST_WEST
-                        }; 4],
+                        shade: [fluid_shade_byte(
+                            self.shade,
+                            if face < 4 {
+                                Direction::North
+                            } else {
+                                Direction::East
+                            },
+                        ); 4],
                         light: side_light,
                         tint,
                         sprite: side_sprite(fluid, cell(&*self.cover, facing(face))),
@@ -469,6 +483,16 @@ mod tests {
         FACE_SPRITE, MODEL_STEPS, QUAD_DROP, QUAD_FACE, QUAD_H, QUAD_W,
     };
     use mcrs_minecraft_mesh_format::pass::Pass;
+
+    #[test]
+    fn a_fluid_face_rounds_half_up_and_a_side_takes_the_factor_of_the_top() {
+        use super::fluid_shade_byte;
+        use mcrs_minecraft_core::CardinalLight;
+        let order = [Dir::Up, Dir::Down, Dir::North, Dir::East];
+        let bytes = |table| order.map(|direction| fluid_shade_byte(table, direction));
+        assert_eq!(bytes(CardinalLight::Default), [255, 128, 204, 153]);
+        assert_eq!(bytes(CardinalLight::Nether), [230, 230, 184, 138]);
+    }
 
     fn water(amount: u8) -> Fluid {
         Fluid {

@@ -1,5 +1,6 @@
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
+use mcrs_minecraft_item_equipment::PiercingWeapon;
 use mcrs_minecraft_item_shape::Holds;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
@@ -17,7 +18,6 @@ use mcrs_minecraft_swing::SwingAnimation;
 use mcrs_minecraft_swing::SwingKind;
 use mcrs_minecraft_vanilla_swing::AttackAnimation;
 use mcrs_minecraft_vanilla_swing::InteractAnimation;
-use mcrs_minecraft_vanilla_swing::PiercingWeapon;
 
 const VALUE_LEVEL: u32 = 3;
 

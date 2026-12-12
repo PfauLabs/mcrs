@@ -956,6 +956,12 @@
           "id": "minecraft:chiseled_packed_ice"
         },
         {
+          "id": "minecraft:snow"
+        },
+        {
+          "id": "minecraft:snow_block"
+        },
+        {
           "id": "minecraft:snow_bricks"
         },
         {
@@ -2450,6 +2456,12 @@
         },
         {
           "id": "minecraft:chiseled_packed_ice"
+        },
+        {
+          "id": "minecraft:snow"
+        },
+        {
+          "id": "minecraft:snow_block"
         },
         {
           "id": "minecraft:snow_bricks"

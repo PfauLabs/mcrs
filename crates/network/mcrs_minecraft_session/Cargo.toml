@@ -1,0 +1,20 @@
+[package]
+name = "mcrs_minecraft_session"
+description = "The two calls to the session server of the online login: the requests, the classification of the answers and the blocking call"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mcrs_minecraft_protocol.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+ureq.workspace = true

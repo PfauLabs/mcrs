@@ -15,7 +15,8 @@ mod table_links;
 
 pub use add_loot_tables::add_loot_tables;
 pub use bake_loot_tables::bake_loot_tables;
+pub use baker::LootProbe;
 pub use issue_owner::IssueOwner;
-pub use loot_issue::{LootIssue, LootProblem};
+pub use loot_issue::{LootIssue, LootProblem, LootRejection};
 pub use loot_table_file::LootTableFile;
 pub use loot_table_file::ModifierFile;

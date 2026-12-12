@@ -18,9 +18,9 @@ use mcrs_minecraft_location_predicate::BlockHost;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot::registry_keys::LootTable;
 use mcrs_minecraft_loot_condition::{
-    ContextParam, LootContext, LootWorld, ParamNotAllowed, between, bounded,
+    ContextParam, LootContext, LootInputs, LootWorld, ParamNotAllowed, between, bounded,
 };
-use mcrs_minecraft_loot_table::{LootScratch, LootTables};
+use mcrs_minecraft_loot_table::{BakedLoot, LootScratch};
 use mcrs_minecraft_loot_table_bake::{
     IssueOwner, LootIssue, LootProblem, LootTableFile, add_loot_tables, bake_loot_tables,
 };
@@ -90,20 +90,24 @@ fn loot_mod_count_damage_enchant_modifiers_give_stacks_without_draws() {
     ];
     for (name, expected) in cases {
         let table = added_table(name);
-        let mut random = stream(&ADDED.1, table, 0);
+        let mut random = stream(&ADDED.1.tables, table, 0);
         let mut stacks = Vec::new();
         ADDED
             .1
+            .tables
             .roll(
                 table,
-                &context(state("minecraft:stone", &[]), None),
-                &BlockHost::none(),
+                LootInputs {
+                    named: &ADDED.1.named,
+                    context: &context(state("minecraft:stone", &[]), None),
+                    world: &BlockHost::none(),
+                },
                 &mut random,
                 &mut LootScratch::new(),
                 &mut stacks,
             )
             .expect("a block context");
-        assert_eq!(random, stream(&ADDED.1, table, 0), "{name}");
+        assert_eq!(random, stream(&ADDED.1.tables, table, 0), "{name}");
         assert!(exact_stacks(&stacks, &expected), "{name}");
     }
 }
@@ -363,7 +367,7 @@ const COMPONENT_VALUES: [(&str, &str); 6] = [
     ),
 ];
 
-static NAMED: LazyLock<(Registries, LootTables, Vec<LootIssue>)> = LazyLock::new(|| {
+static NAMED: LazyLock<(Registries, BakedLoot, Vec<LootIssue>)> = LazyLock::new(|| {
     let mut additions = test_additions();
     add_loot_tables(&mut additions);
     let tables = [
@@ -408,14 +412,18 @@ fn roll_named<W: LootWorld<()>>(
     world: &W,
 ) -> (Vec<Option<ItemStack>>, XoroshiroRandom) {
     let table = named(name);
-    let mut random = stream(&NAMED.1, table, 0);
+    let mut random = stream(&NAMED.1.tables, table, 0);
     let mut stacks = Vec::new();
     NAMED
         .1
+        .tables
         .roll(
             table,
-            context,
-            world,
+            LootInputs {
+                named: &NAMED.1.named,
+                context,
+                world,
+            },
             &mut random,
             &mut LootScratch::new(),
             &mut stacks,
@@ -482,7 +490,7 @@ fn loot_mod_010_named_item_modifiers_resolve_through_the_reference_walk() {
         ("n:over", 1),
     ] {
         let (stacks, random) = roll_named(table, &context, &BlockHost::none());
-        assert_eq!(random, stream(&NAMED.1, named(table), 0), "{table}");
+        assert_eq!(random, stream(&NAMED.1.tables, named(table), 0), "{table}");
         assert!(
             exact_stacks(&stacks, &[Some(stack("minecraft:stick", count))]),
             "{table}"
@@ -501,7 +509,7 @@ const FILTERED: &str = r#"{"pools": [
 #[test]
 fn loot_mod_052_filtered_applies_the_branch_of_the_test() {
     let table = named("n:filtered");
-    let mut expected = stream(&NAMED.1, table, 0);
+    let mut expected = stream(&NAMED.1.tables, table, 0);
     let count = between(&mut expected, 1, 3).expect("a uniform count");
     let count = u8::try_from(count).expect("a small count");
     let (stacks, random) = roll_named(
@@ -560,7 +568,7 @@ fn loot_mod_013_enchanted_count_increase_reads_the_attacker_equipment() {
         let (stacks, random) = rolled;
         assert_eq!(
             random,
-            stream(&NAMED.1, named(table), 0),
+            stream(&NAMED.1.tables, named(table), 0),
             "{table} {attacker:?} {weapon:?}"
         );
         assert!(
@@ -581,7 +589,7 @@ const ATTRIBUTES: &str = r#"{"pools": [{"rolls": 1, "entries": [{"type": "minecr
 #[test]
 fn loot_mod_026_set_attributes_draws_the_slot_of_each_element() {
     let table = named("n:attributes");
-    let mut expected = stream(&NAMED.1, table, 0);
+    let mut expected = stream(&NAMED.1.tables, table, 0);
     let armor_slot = bounded(&mut expected, 2).expect("a slot index");
     bounded(&mut expected, 1).expect("a slot index");
     let armor_slot =

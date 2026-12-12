@@ -415,7 +415,8 @@ The steps:
 4. Consume one `golden_dandelion` (ANIM-INT-001).
 5. When the age lock is now on, make the animal persistent (ANIM-SAVE-001).
 6. Play `item.golden_dandelion.use` when the lock is now on, else `item.golden_dandelion.unuse`, at
-   the block position of the animal, source `players`, volume 1.0, pitch 1.0.
+   the block position of the animal, source `players`, volume 1.0, pitch 1.0. A silent animal plays
+   no sound.
 
 An adult does not take this interaction. An age-locked baby does not take the feed of
 ANIM-AGE-003. The item then has no effect and the player keeps it.
@@ -668,11 +669,13 @@ the length, confidence: medium). The boost of a pig has the state "boosting", a 
 boost length `T`. `T` is the value of the entity data entry 18 (TRK-DATA-006).
 
 - A boost starts when the controller uses `carrot_on_a_stick` and the pig is not boosting. `T`
-  becomes a uniform integer from 140 to 980. The entry 18 becomes dirty. `t` becomes 0.
-- When the client receives a value of the entry 18, it starts the boost with `t = 0`.
+  becomes a uniform integer from 140 to 700, both inclusive. The entry 18 becomes dirty. `t`
+  becomes 0.
+- When the client receives a value of the entry 18, it starts the boost with `t = 0` if the value is
+  more than 0. A received value of 0 ends the boost.
 - In each tick of the pig with a controller, a boosting pig compares `t` with `T` and then adds 1 to
-  `t`. When `t` was more than `T`, the pig stops boosting. Thus a boost lasts `T + 2` ticks with a
-  controller.
+  `t`. When `t` was more than `T`, the pig stops boosting and sets the entry 18 to 0. Thus a boost
+  lasts `T + 2` ticks with a controller.
 - A tick without a controller does not advance the boost.
 - The boost factor is `1 + 1.15F × sin(t / T × π)` in f32 while the pig boosts, else 1.
 
@@ -820,10 +823,14 @@ entity is the interface, so the table gives the keys.
 | chicken jockey | `IsChickenJockey` | boolean | false | `chicken` |
 | saddle | `equipment.saddle` | item stack | empty | `pig` |
 | drop chance of the saddle | `drop_chances.saddle` | float | 0.085 | `pig` |
+| boost of the pig | `item_based_steering` | compound | an empty compound | `pig` |
 
-A variant or a sound variant whose identifier is not in its registry keeps the default. The boost
-of a pig is not saved. The ambient counter, the fed growth timer and the age lock cooldown are not
-saved.
+The compound `item_based_steering` holds `boosting` (boolean, default false), `boost_time` (int,
+default 0) and `boost_time_total` (int, default 0). On load, the entry 18 becomes `boost_time_total`
+when `boosting` is true, else 0. The counter `t` becomes `boost_time`.
+
+A variant or a sound variant whose identifier is not in its registry keeps the default. The
+ambient counter, the fed growth timer and the age lock cooldown are not saved.
 
 ## 12. Experiments
 

@@ -12,7 +12,7 @@ fn corpus_round_trips() {
             serde_json::from_slice(&bytes).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
         assert_eq!(reencode(&parsed), raw, "{}", path.display());
     }
-    assert_eq!(files.len(), 3);
+    assert_eq!(files.len(), 4);
 }
 
 #[test]

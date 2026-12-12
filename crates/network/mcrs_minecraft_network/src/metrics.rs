@@ -9,10 +9,10 @@ use mcrs_minecraft_protocol::packets::login::clientbound::ClientboundLoginFinish
 use mcrs_minecraft_protocol::packets::login::serverbound::ServerboundLoginAcknowledged;
 use mcrs_minecraft_protocol::packets::table::{
     Decoded, Row, Table, configuration_clientbound, configuration_serverbound, game_clientbound,
-    game_serverbound, handshake_serverbound, login_clientbound, login_serverbound,
-    status_clientbound, status_serverbound,
+    game_serverbound, handshake_serverbound, login_clientbound_26_3, login_clientbound_26_4,
+    login_serverbound_26_3, login_serverbound_26_4, status_clientbound, status_serverbound,
 };
-use mcrs_minecraft_protocol::{ConnectionState, Packet, PacketKind, PacketSide};
+use mcrs_minecraft_protocol::{ConnectionState, LoginVersion, Packet, PacketKind, PacketSide};
 use mcrs_minecraft_text::Text;
 use tracing::trace;
 
@@ -72,6 +72,7 @@ impl PlayTable {
 pub struct TableCounts {
     table: &'static Table,
     check: Check,
+    login_version: Option<LoginVersion>,
     failures: Box<[u64]>,
     unknown: u64,
     deferred: Vec<(i32, Trigger)>,
@@ -82,10 +83,22 @@ impl TableCounts {
         Self {
             table,
             check,
+            login_version: None,
             failures: vec![0; table.names.len()].into_boxed_slice(),
             unknown: 0,
             deferred: Vec::new(),
         }
+    }
+
+    fn of_login(version: LoginVersion, table: &'static Table, check: Check) -> Self {
+        Self {
+            login_version: Some(version),
+            ..Self::new(table, check)
+        }
+    }
+
+    fn serves(&self, version: LoginVersion, state: ConnectionState) -> bool {
+        self.table.state == state && self.login_version.is_none_or(|own| own == version)
     }
 
     pub fn failures(&self, row: usize) -> u64 {
@@ -226,12 +239,25 @@ impl PacketDispatcher {
     pub fn serverbound() -> Self {
         Self {
             side: PacketSide::Serverbound,
-            tables: counts!(
-                handshake_serverbound,
-                status_serverbound,
-                login_serverbound,
-                configuration_serverbound,
-                game_serverbound
+            tables: with_login(
+                counts!(
+                    handshake_serverbound,
+                    status_serverbound,
+                    configuration_serverbound,
+                    game_serverbound
+                ),
+                [
+                    TableCounts::of_login(
+                        LoginVersion::V26_3,
+                        &login_serverbound_26_3::TABLE,
+                        login_serverbound_26_3::visit::<Triggers>,
+                    ),
+                    TableCounts::of_login(
+                        LoginVersion::OWN,
+                        &login_serverbound_26_4::TABLE,
+                        login_serverbound_26_4::visit::<Triggers>,
+                    ),
+                ],
             ),
             nbt_budget: NbtBudget::default(),
         }
@@ -240,11 +266,24 @@ impl PacketDispatcher {
     pub fn clientbound() -> Self {
         Self {
             side: PacketSide::Clientbound,
-            tables: counts!(
-                status_clientbound,
-                login_clientbound,
-                configuration_clientbound,
-                game_clientbound
+            tables: with_login(
+                counts!(
+                    status_clientbound,
+                    configuration_clientbound,
+                    game_clientbound
+                ),
+                [
+                    TableCounts::of_login(
+                        LoginVersion::V26_3,
+                        &login_clientbound_26_3::TABLE,
+                        login_clientbound_26_3::visit::<Triggers>,
+                    ),
+                    TableCounts::of_login(
+                        LoginVersion::OWN,
+                        &login_clientbound_26_4::TABLE,
+                        login_clientbound_26_4::visit::<Triggers>,
+                    ),
+                ],
             ),
             nbt_budget: NbtBudget::default(),
         }
@@ -252,10 +291,12 @@ impl PacketDispatcher {
 
     pub fn defer<R: Row>(mut self) -> Self {
         type P<R> = <R as Row>::Packet<'static>;
-        if P::<R>::SIDE == self.side
-            && let Some(counts) = self.counts_mut(P::<R>::STATE)
-        {
-            counts.deferred.push((P::<R>::ID, Trigger::of::<R>()));
+        if P::<R>::SIDE == self.side {
+            for counts in &mut self.tables {
+                if counts.table.state == P::<R>::STATE {
+                    counts.deferred.push((P::<R>::ID, Trigger::of::<R>()));
+                }
+            }
         }
         self
     }
@@ -269,7 +310,7 @@ impl PacketDispatcher {
         if play.table.side != self.side || play.table.state != ConnectionState::Game {
             return;
         }
-        if let Some(counts) = self.counts_mut(ConnectionState::Game) {
+        if let Some(counts) = self.counts_mut(LoginVersion::OWN, ConnectionState::Game) {
             let deferred = std::mem::take(&mut counts.deferred);
             *counts = TableCounts::new(play.table, play.check);
             counts.deferred = deferred;
@@ -281,15 +322,30 @@ impl PacketDispatcher {
     }
 
     pub fn counts(&self, state: ConnectionState) -> Option<&TableCounts> {
-        self.tables
-            .iter()
-            .find(|counts| counts.table.state == state)
+        if state == ConnectionState::Login {
+            return None;
+        }
+        self.counts_for(LoginVersion::OWN, state)
     }
 
-    fn counts_mut(&mut self, state: ConnectionState) -> Option<&mut TableCounts> {
+    pub fn counts_for(
+        &self,
+        version: LoginVersion,
+        state: ConnectionState,
+    ) -> Option<&TableCounts> {
+        self.tables
+            .iter()
+            .find(|counts| counts.serves(version, state))
+    }
+
+    fn counts_mut(
+        &mut self,
+        version: LoginVersion,
+        state: ConnectionState,
+    ) -> Option<&mut TableCounts> {
         self.tables
             .iter_mut()
-            .find(|counts| counts.table.state == state)
+            .find(|counts| counts.serves(version, state))
     }
 
     pub fn dispatch(
@@ -298,8 +354,21 @@ impl PacketDispatcher {
         id: i32,
         body: &[u8],
     ) -> Result<Option<Trigger>, Malformed> {
+        if state == ConnectionState::Login {
+            return Err(unknown_packet(id));
+        }
+        self.dispatch_for(LoginVersion::OWN, state, id, body)
+    }
+
+    pub fn dispatch_for(
+        &mut self,
+        version: LoginVersion,
+        state: ConnectionState,
+        id: i32,
+        body: &[u8],
+    ) -> Result<Option<Trigger>, Malformed> {
         let (side, budget) = (self.side, self.nbt_budget);
-        match self.counts_mut(state) {
+        match self.counts_mut(version, state) {
             Some(counts) if side == PacketSide::Serverbound => {
                 let mut recorded = Ok(None);
                 let fits = mcrs_minecraft_nbt::with_nbt_budget(budget, || {
@@ -316,16 +385,26 @@ impl PacketDispatcher {
                 }
             }
             Some(counts) => counts.record(id, body),
-            None => Err(Malformed {
-                cause: format!("{DECODER_EXCEPTION}: Received unknown packet id {id}"),
-                log: None,
-            }),
+            None => Err(unknown_packet(id)),
         }
     }
 
     pub fn ends_state(&self, state: ConnectionState, id: i32) -> bool {
         ENDS_STATE.contains(&(self.side, state, id))
     }
+}
+
+fn unknown_packet(id: i32) -> Malformed {
+    Malformed {
+        cause: format!("{DECODER_EXCEPTION}: Received unknown packet id {id}"),
+        log: None,
+    }
+}
+
+fn with_login(tables: Box<[TableCounts]>, login: [TableCounts; 2]) -> Box<[TableCounts]> {
+    let mut all = tables.into_vec();
+    all.extend(login);
+    all.into_boxed_slice()
 }
 
 const fn ends<P: Packet>() -> (PacketSide, ConnectionState, i32) {

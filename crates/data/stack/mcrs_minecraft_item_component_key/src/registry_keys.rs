@@ -46,6 +46,14 @@ impl Registered for crate::dialog_type_keys::DialogType {
     const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:dialog_type"));
 }
 
+pub enum DispenseBehaviorValue {}
+
+pub const DISPENSE_BEHAVIOR: RegistryKey<crate::registry_keys::DispenseBehaviorValue> =
+    <crate::registry_keys::DispenseBehaviorValue as Registered>::REGISTRY;
+impl Registered for crate::registry_keys::DispenseBehaviorValue {
+    const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:dispense_behavior"));
+}
+
 pub const INPUT_CONTROL_TYPE: RegistryKey<crate::input_control_type_keys::InputControlType> =
     <crate::input_control_type_keys::InputControlType as Registered>::REGISTRY;
 impl Registered for crate::input_control_type_keys::InputControlType {

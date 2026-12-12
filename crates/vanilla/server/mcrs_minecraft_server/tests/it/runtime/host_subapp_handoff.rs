@@ -66,7 +66,7 @@ fn build_host_app() -> App {
             .before(TickDimensionsSet::Tick),
     );
 
-    app.add_plugins(LoginPlugin);
+    app.add_plugins(LoginPlugin::offline());
     app.add_systems(Update, initial_player_spawn());
 
     app

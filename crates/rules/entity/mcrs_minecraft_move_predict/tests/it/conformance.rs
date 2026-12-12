@@ -329,7 +329,14 @@ impl Server {
                 return Ok(self.prediction.accept(destination.body.position));
             }
             Event::ChunkForgotten([x, z]) => self.world.unload_chunk(*x, *z),
-            _ => self.applied += 1,
+            Event::Motion(_)
+            | Event::Explosion(_)
+            | Event::Abilities(_)
+            | Event::Attribute(_)
+            | Event::Effect(_)
+            | Event::RemoveEffect(_)
+            | Event::Block(_) => self.applied += 1,
+            _ => {}
         }
         Ok(Outcome::from(Mode::Exempt))
     }

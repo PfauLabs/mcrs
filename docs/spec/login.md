@@ -5,9 +5,12 @@ Version: see `assets/minecraft/version.json`.
 | Field | 26.3 | 26.4 |
 |-------|------|------|
 | Switch mode | immediate switch | acknowledged switch |
+| Key form | RSA form | X25519 form |
 
 This document states the LOGIN state of the game protocol for two versions, 26.3
-and 26.4. mcrs supports both versions on one server and on one client.
+and 26.4. mcrs supports both versions on one server and on one client. The
+protocol version in the handshake selects the packet table, the switch mode and
+the key form (LOGIN-VER-002, LOGIN-VER-003).
 
 This document also states the handshake that leads to LOGIN. The frame format,
 compression and the cipher layer are in `compression.md`. This document states
@@ -36,13 +39,57 @@ This document states only what a client, a server or a packet capture can see.
 - **Session server**: the public web service that authenticates a player's
   session. The client calls it to join a server. The server calls it to check
   that join.
+- **Embedder**: the program or the person that starts a client or a server and gives it
+  its inputs.
+- **Account**: the name, the profile id and the access token of the player of a client
+  (LOGIN-SES-010).
+- **Access token**: an opaque text that the session server accepts as proof of an account.
+  The embedder gives it to the client.
+- **Server hash**: the text that identifies one login to the session server (LOGIN-SES-002).
+- **Join request**: the HTTP request in which the client tells the session server that it
+  joins a server (LOGIN-SES-003).
+- **Has-joined request**: the HTTP request in which the server asks the session server
+  whether the client joined (LOGIN-SES-005).
+- **Client address**: as `connection-limits.md`, section 0.1, defines it.
+- **LAN world**: a world that the client found in a LAN announcement and shows in its
+  server list as a LAN world.
 - **In-process connection**: a connection between a client and a server in one
   process. It has no socket. The integrated server of single-player uses it for
   the host player.
 - **Integrated server**: the server that runs inside a client, for single-player
   and for a world open to LAN.
 - **Owner**: the player of the client that runs the integrated server.
-- **Shared secret**: a random 16-byte key that the client makes in online mode.
+- **Key form**: the way in which the two sides get the keys of the cipher layer in
+  online mode. The key form is the RSA form or the X25519 form.
+- **RSA form**: the key form of 26.3. The server sends an RSA public key. The client
+  sends a random key that it encrypts with that public key.
+- **X25519 form**: the key form of 26.4. Each side makes an X25519 key pair. Both sides
+  derive the keys from the shared result of the two pairs (LOGIN-KEY-001 to LOGIN-KEY-007).
+- **Shared secret**: in the RSA form, a random 16-byte key that the client makes in
+  online mode.
+- **Agreed secret**: in the X25519 form, the 32-byte result of the key agreement
+  (LOGIN-KEY-002).
+- **Key data**: the clientbound packet that starts the key exchange, `hello` (26.3) or
+  `key` (26.4), and its fields.
+- **Salt**: the Long that the server sends in the 26.4 `key`. It is new for each login.
+- **Side A**, **side B**: the two roles of the X25519 form. The server is side A. The
+  client is side B.
+- **Encoded key**: an X25519 public key in the X.509 SubjectPublicKeyInfo form of
+  LOGIN-PKT-006.
+- **Name of a side**: the text that names a side in the key derivation. The name of side A
+  is the server id of `key`. The name of side B is the name in `hello`.
+- **Connection parameters**: the text `a=<name of A>;b=<name of B>;protocol=<protocol
+  version>`, in decimal digits.
+- **Authentication parameters**: the text `a=<name of A>;b=<name of B>`.
+- **Key set**: the four keys that LOGIN-KEY-003 derives: two stream keys, the
+  authentication key and the integrity key.
+- **Signature**: the 32-byte integrity digest that the client sends in the serverbound
+  `key` (LOGIN-KEY-004).
+- **Authentication digest**: the text that both sides send to the session server in the
+  X25519 form (LOGIN-KEY-005).
+- **Initial vector pair**: the two 16-byte initial vectors of the cipher layer, one for
+  each direction (LOGIN-KEY-006).
+- **Digest separator**: the byte `0x2B`, the character `+` in ASCII.
 - **Announcement**: a packet that tells the client about a new layer state:
   `login_compression` (26.3), `hello` with key data (26.3), `setup_compression`,
   `apply_options` or `login_finished` (26.4).
@@ -77,7 +124,10 @@ This document states only what a client, a server or a packet capture can see.
 | Boolean | 1 byte: `0x00` false, `0x01` true. A writer writes only these two bytes. A reader takes each other byte as true, as `item-stack.md`, STK-SHP-002, states and experiment E46 there confirms |
 | Byte | 1 signed byte |
 | Unsigned Short | 2 bytes, big-endian |
+| Long | 8 bytes, signed, big-endian |
 | Byte Array | a VarInt byte count, then the bytes. The count is at most the number of bytes that remain in the packet |
+| Byte Array (n) | a Byte Array whose count is at most `n` |
+| Fixed bytes (n) | exactly `n` bytes, with no count |
 | Optional X | a Boolean, then an X when the Boolean is true |
 | Rest | all the bytes that remain in the packet |
 
@@ -88,8 +138,8 @@ This document uses the provenance labels of `registry.md`, section 0.3.
 ### 0.4 Artefacts cited
 
 - `assets/mcrs/reports/packets.json`: the packet id report. Its LOGIN section gives
-  the packet ids of the 26.3 table (LOGIN-PKT-001, LOGIN-PKT-002). No artefact in
-  the repository gives the 26.4 table.
+  the packet ids of the 26.4 table (LOGIN-PKT-001, LOGIN-PKT-002). No artefact in
+  the repository gives the 26.3 table.
 
 ### 0.5 ID prefixes
 
@@ -99,10 +149,13 @@ This document uses the provenance labels of `registry.md`, section 0.3.
 | `LOGIN-HS` | the handshake that leads to LOGIN |
 | `LOGIN-PKT` | packet ids and field layouts |
 | `LOGIN-CFG` | server inputs |
+| `LOGIN-KEY` | the key exchange of the X25519 form |
 | `LOGIN-SEQ` | the order of packets in a login |
 | `LOGIN-SW` | the switch points of compression and the cipher layer |
 | `LOGIN-OTH` | disconnect, custom queries, cookies, timeouts |
 | `LOGIN-ERR` | errors and edge cases |
+| `LOGIN-SES` | the HTTP calls to the session server, and the account of the client |
+| `LOGIN-SES-DEV` | intentional deviations from the rules of the session calls |
 
 ### 0.6 Scope
 
@@ -111,12 +164,17 @@ In scope:
 - the handshake for intents 2 and 3;
 - all LOGIN packets in both directions;
 - the login sequences and the switch points;
-- the server inputs that change them.
+- the server inputs that change them;
+- the key exchange of both key forms, with the keys, the digests and the failures;
+- the join request and the has-joined request, and the source of the access token.
 
 Out of scope:
 
 - the STATUS state, and the CONFIGURATION state after its first frame;
-- the HTTP form of the session server calls;
+- the way in which an embedder gets or renews an access token, for example the launcher
+  sign-in;
+- the other calls to the session server and to the web services of the game, for example the
+  lookup of a profile by id;
 - the content of a custom query.
 
 ### 0.7 Names that appear in this document
@@ -126,8 +184,13 @@ The document names data, never code. It uses these names of the game:
 - packet names from the packet report, for example `login_finished`;
 - protocol type names (`VarInt`);
 - keys of `server.properties`, for example `network-compression-threshold`;
+- names of public algorithms and their standards, for example X25519 (RFC 7748),
+  HKDF (RFC 5869), HMAC-SHA256 and AES in CFB8 mode;
 - translation keys of disconnect reasons, for example
-  `multiplayer.disconnect.slow_login`.
+  `multiplayer.disconnect.slow_login`;
+- the names of the HTTP interface of the session server: the members of the JSON bodies, the
+  keys of the query, the header names and the values of the member `error`, for example
+  `serverId` and `ForbiddenOperationException`.
 
 ---
 
@@ -138,10 +201,13 @@ The document names data, never code. It uses these names of the game:
 | Version | Protocol version | Hexadecimal |
 |---------|------------------|-------------|
 | 26.3 | `777` | `0x00000309` |
-| 26.4 | `1073742167` | `0x40000157` |
+| 26.4 | `778` | `0x0000030A` |
 
 - **Behavior:** the client writes its protocol version in the handshake
   (LOGIN-HS-001).
+- **Behavior:** the value of 26.4 is the field `protocol_version` of
+  `assets/minecraft/version.json`. The table gives the value of 26.3, which that
+  file does not hold.
 
 Provenance: `source_suggested`. Confidence: high.
 
@@ -149,9 +215,10 @@ Provenance: `source_suggested`. Confidence: high.
 
 - **Inputs:** the protocol version in the handshake.
 - **Behavior:**
-  - For `777`, the connection uses the 26.3 packet table and the immediate switch.
-  - For `1073742167`, the connection uses the 26.4 packet table and the acknowledged
-    switch.
+  - For `777`, the connection uses the 26.3 packet table, the immediate switch and
+    the RSA form.
+  - For the protocol version of 26.4, the connection uses the 26.4 packet table, the
+    acknowledged switch and the X25519 form.
   - For another value, the server rejects the login (LOGIN-HS-003).
 - **Behavior:** the server selects the mode one time, when it reads the handshake.
   The mode does not change for the life of the connection.
@@ -160,6 +227,32 @@ Provenance: `source_suggested`. Confidence: high.
   that accepts both versions selects the mode per connection.
 
 Provenance: `source_suggested`. Confidence: high.
+
+### LOGIN-VER-003: Key form of a connection
+
+- **Inputs:** the protocol version in the handshake.
+- **Behavior:** the key form follows the protocol version, as this table shows. The
+  server and the client use the same table:
+
+| Protocol version | Key form | Rules of the key exchange |
+|------------------|----------|---------------------------|
+| `777` | RSA form | LOGIN-PKT-003, LOGIN-SEQ-005, LOGIN-SW-001 |
+| the version of 26.4 | X25519 form | LOGIN-PKT-006, LOGIN-KEY-001 to LOGIN-KEY-007, LOGIN-SW-003 |
+
+- **Behavior:** the server finds the row for the protocol version of the handshake. It
+  does not compare the version with another version by order. The 26.4 server uses the
+  value of the handshake for the `protocol` text of LOGIN-KEY-003 and for the
+  signature of LOGIN-KEY-004. It does not use its own newest version there.
+- **Behavior:** the key form does not depend on the threshold, on the transfer mark or
+  on the property `online-mode`. A connection in offline mode has no key exchange.
+- **Behavior:** the packet ids of the key packets are the same in both forms
+  (LOGIN-PKT-001, LOGIN-PKT-002). The layouts differ (LOGIN-PKT-003). A key packet that
+  has the layout of the other form is a decode error.
+- **Invariants:** a vanilla server accepts only its own protocol version, and so it has
+  only its own key form. A server that accepts both versions has both forms at the
+  same time. The two forms share no key and no state.
+
+Provenance: `source_suggested`. Kind: wire. Confidence: medium.
 
 ## 2. Handshake
 
@@ -254,13 +347,15 @@ Provenance: `source_suggested`. Confidence: medium.
 | `0x05` | `cookie_request` | `cookie_request` |
 | `0x06` | — | `apply_options` |
 
-- **Invariants:** the 26.4 `key` has the layout of the 26.3 clientbound `hello`.
-  The 26.4 `setup_compression` has the layout of the 26.3 `login_compression`.
-  Only the names changed.
+- **Invariants:** the 26.4 `setup_compression` has the layout of the 26.3
+  `login_compression`. Only the names changed.
+- **Invariants:** the 26.4 clientbound `key` has the same id as the 26.3 `hello`, and a
+  different layout (LOGIN-PKT-003, LOGIN-PKT-006). The same is true for the
+  serverbound `key`.
 
-Provenance: 26.3 ids `source_suggested_black_box_confirmed`
+Provenance: 26.4 ids `source_suggested_black_box_confirmed`
 (`assets/mcrs/reports/packets.json`).
-26.4 ids `source_suggested`. Confidence: high.
+26.3 ids `source_suggested`. Confidence: high.
 
 ### LOGIN-PKT-002: Serverbound packet ids
 
@@ -282,7 +377,8 @@ The layouts are the same in both versions, except where a row names a version.
 | Packet | Direction | Fields |
 |--------|-----------|--------|
 | `login_disconnect` | clientbound | reason: String (262144) that holds a JSON text component |
-| `hello` (26.3), `key` (26.4) | clientbound | server id: String (20); public key: Byte Array; challenge: Byte Array; authenticate: Boolean |
+| `hello` (26.3) | clientbound | server id: String (20); public key: Byte Array; challenge: Byte Array; authenticate: Boolean |
+| `key` (26.4) | clientbound | salt: Long; server id: String (20); server key: Byte Array (384); authenticate: Boolean |
 | `login_finished` 26.3 | clientbound | profile; session id: UUID |
 | `login_finished` 26.4 | clientbound | profile; session id: UUID; options: Byte (LOGIN-PKT-004) |
 | `login_compression` (26.3), `setup_compression` (26.4) | clientbound | threshold: VarInt |
@@ -290,7 +386,8 @@ The layouts are the same in both versions, except where a row names a version.
 | `cookie_request` | clientbound | key: Identifier |
 | `apply_options` (26.4) | clientbound | options: Byte (LOGIN-PKT-004) |
 | `hello` | serverbound | name: String (16); profile id: UUID |
-| `key` | serverbound | encrypted shared secret: Byte Array; encrypted challenge: Byte Array |
+| `key` (26.3) | serverbound | encrypted shared secret: Byte Array; encrypted challenge: Byte Array |
+| `key` (26.4) | serverbound | client key: Byte Array (384); signature: Fixed bytes (32) |
 | `custom_query_answer` | serverbound | transaction id: VarInt; answer: Optional Rest |
 | `login_acknowledged` | serverbound | no field |
 | `cookie_response` | serverbound | key: Identifier; payload: Optional Byte Array of at most 5120 bytes |
@@ -350,6 +447,44 @@ Provenance: `source_suggested`. Confidence: high.
 
 Provenance: `source_suggested`. Confidence: medium.
 
+### LOGIN-PKT-006: Key packets of the X25519 form (26.4)
+
+- **Behavior:** the clientbound `key` has these fields, in this order:
+  1. salt: Long;
+  2. server id: String (20);
+  3. server key: the encoded key of the server, in a Byte Array (384);
+  4. authenticate: Boolean.
+- **Behavior:** the serverbound `key` has these fields, in this order:
+  1. client key: the encoded key of the client, in a Byte Array (384);
+  2. signature: Fixed bytes (32). The field has no VarInt count.
+- **Behavior:** an encoded key is a DER structure of RFC 8410 for the algorithm X25519
+  (the object id `1.3.101.110`). A key that the vanilla sides send has exactly 44 bytes:
+  - the 12 bytes `30 2a 30 05 06 03 2b 65 6e 03 21 00`;
+  - the 32 bytes of the public value `u`, in the byte order of RFC 7748.
+- **Behavior:** the receiver of a key packet decodes the key. Each of these cases is a
+  decode error:
+  - the key has more than 384 bytes;
+  - the bytes are not an X.509 public key of the algorithm X25519 or X448;
+  - the public value of an X25519 key has more or fewer than 32 bytes, or the DER
+    structure has bytes after its end.
+- **Behavior:** a vanilla receiver also accepts the same structure with an algorithm
+  identifier that has a NULL parameter, 46 bytes in all. The digests use the 44-byte
+  form of the same key (LOGIN-KEY-004, LOGIN-KEY-005). A vanilla side never sends the
+  longer form, so a server can reject it.
+- **Behavior:** the key of the algorithm X448 passes the decode checks. It fails the
+  curve check of LOGIN-KEY-002. The server sends the same disconnect for a decode error and for
+  a curve check failure (LOGIN-ERR-005). The step that rejects an X448 key is thus not
+  observable, and a server can reject it at the decode or at the curve check.
+- **Behavior:** the digests use the bytes of `u` as the sender wrote them, with bit 7 of
+  the last byte unchanged. The key agreement ignores that bit (RFC 7748).
+- **Edge cases:**
+  - The server sends the server id `server` and `authenticate` set to true
+    (LOGIN-KEY-001).
+  - A client that reads `authenticate` set to false makes no join call to the session
+    server (LOGIN-KEY-005). A vanilla server never sends it.
+
+Provenance: `source_suggested`. Kind: wire. Confidence: medium.
+
 ## 4. Server inputs
 
 ### LOGIN-CFG-001: Compression threshold
@@ -397,6 +532,17 @@ Confidence: high.
 
 Provenance: `source_suggested`. Confidence: medium.
 
+### LOGIN-CFG-004: Key rotation period (X25519 form)
+
+- **Behavior:** a dedicated server reads the key rotation period from the property
+  `key-rotation-period-seconds`. The value is an integer in seconds. The default is
+  `60`.
+- **Behavior:** an integrated server uses `60`.
+- **Behavior:** the period sets when the server replaces its key pair (LOGIN-KEY-007).
+  The RSA form has no such input.
+
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
+
 ## 5. Sequences
 
 ### LOGIN-SEQ-001: Start of a login
@@ -410,7 +556,8 @@ Provenance: `source_suggested`. Confidence: medium.
     name;
   - the name is the name from `hello`;
   - the profile has no properties.
-- **Behavior:** in online mode, the server sends the key data (LOGIN-SEQ-005).
+- **Behavior:** in online mode, the server sends the key data (LOGIN-SEQ-005 for 26.3,
+  LOGIN-KEY-001 for 26.4).
 
 Provenance: `source_suggested`, `documentation` for the offline UUID.
 Confidence: high.
@@ -472,9 +619,9 @@ Provenance: `source_suggested`. Confidence: high.
 
 Provenance: `source_suggested`. Confidence: high.
 
-### LOGIN-SEQ-005: Key exchange (both versions)
+### LOGIN-SEQ-005: Key exchange, RSA form (26.3)
 
-- **Behavior:** the server sends the key data in `hello` (26.3) or in `key` (26.4):
+- **Behavior:** the server sends the key data in `hello`:
   - server id: the empty string;
   - public key: the server's RSA public key of 1024 bits, as a DER
     SubjectPublicKeyInfo structure;
@@ -482,7 +629,7 @@ Provenance: `source_suggested`. Confidence: high.
   - authenticate: true.
 - **Behavior:** the client makes a shared secret. It encrypts the secret and the
   challenge with the public key, with the RSA scheme `RSAES-PKCS1-v1_5`. It sends both
-  in the serverbound `key`.
+  in the serverbound `key` (26.3).
 - **Behavior:** when authenticate is true, the client calls the session server to
   join before it sends `key`. The hash is the SHA-1 digest of these bytes, in
   this order:
@@ -497,9 +644,13 @@ Provenance: `source_suggested`. Confidence: high.
 - **Behavior:** the server calls the session server with the name from `hello`
   and the same hash. When `prevent-proxy-connections` is true, it also sends the
   client's IP address.
+- **Behavior:** the cipher layer uses the shared secret as the AES key and as the
+  initial vector, for both directions (`compression.md`, FRAME-010).
 - **Edge cases:** when the client's join call fails and the server is a LAN
   world, the client logs a message and continues. For other servers, the client
   closes the connection.
+- **Invariants:** the RSA form applies to the protocol version `777` only
+  (LOGIN-VER-003). The X25519 form has its own rules, LOGIN-KEY-001 to LOGIN-KEY-008.
 
 Provenance: `documentation`, `source_suggested`. Confidence: high.
 
@@ -512,7 +663,7 @@ Provenance: `documentation`, `source_suggested`. Confidence: high.
 | 3 | clientbound | `key` | plain, uncompressed |
 | 4 | — | the client calls the session server to join | — |
 | 5 | serverbound | `key` | plain, uncompressed |
-| 6 | — | the server checks the challenge, then calls the session server | — |
+| 6 | — | the server checks the signature, then calls the session server | — |
 | 7 | clientbound | `apply_options` (`0x01`) | plain, uncompressed |
 | 8 | serverbound | `options_applied` | plain, uncompressed |
 | 9 | clientbound | `setup_compression` | **encrypted**, uncompressed |
@@ -521,8 +672,11 @@ Provenance: `documentation`, `source_suggested`. Confidence: high.
 | 12 | both | first CONFIGURATION packets | encrypted, **compressed** |
 
 - **Behavior:** the client does not switch the cipher layer on after it sends
-  `key`. It keeps the shared secret until `apply_options` arrives.
+  `key`. It keeps the key set and the initial vector pair until `apply_options`
+  arrives.
 - **Behavior:** the session server check occurs while the connection is plain.
+- **Behavior:** rows 3 to 6 follow LOGIN-KEY-001 to LOGIN-KEY-005. The server checks
+  the signature before it calls the session server.
 - **Behavior:** the server sends `apply_options` only after a successful
   session server check. Then it waits for `options_applied`. It sends no other
   packet while it waits, except `login_disconnect` (LOGIN-ERR-003).
@@ -625,7 +779,7 @@ Provenance: `source_suggested`. Confidence: high.
   check of `compression.md`, FRAME-008. The server uses the strict check,
   FRAME-007.
 - **Edge cases:**
-  - Bit 0 without a shared secret, for example in offline mode, is an error. The
+  - Bit 0 without a key set, for example in offline mode, is an error. The
     client closes the connection.
   - Bit 0 when the cipher layer is already on is an error on the vanilla client.
 - **Conformance:** a server that conforms never sends these cases (LOGIN-PKT-004).
@@ -770,9 +924,17 @@ Provenance: `source_suggested`. Confidence: medium.
 
 | Failure | Reason in `login_disconnect` | 26.3 frame | 26.4 frame |
 |---------|------------------------------|------------|------------|
-| the challenge does not match, or a decryption fails | `disconnect.genericReason` | encrypted | plain |
+| the challenge does not match, or a decryption fails | `disconnect.genericReason` | encrypted | not applicable |
+| the signature does not match (LOGIN-KEY-004) | `disconnect.genericReason` | not applicable | plain |
+| the client key does not decode, is not on the curve X25519, or gives an agreed secret of zero (LOGIN-PKT-006, LOGIN-KEY-002) | `disconnect.genericReason` | not applicable | plain |
 | the session server does not confirm the join | `multiplayer.disconnect.unverified_username` | encrypted | plain |
 | the session server is not available | `multiplayer.disconnect.authservers_down` | encrypted | plain |
+
+- **Behavior:** the reason `disconnect.genericReason` has one argument. It is a text that
+  starts with `Internal Exception: `. The rest of the text is not specified.
+- **Behavior:** in the X25519 form, the server makes no call to the session server after
+  the signature failure or the client key failure of this table. It sends no
+  `apply_options`.
 
 - **Behavior:** an integrated server does not reject the last two failures. It
   continues with the offline profile of the name.
@@ -783,7 +945,504 @@ Provenance: `source_suggested`. Confidence: medium.
 
 ---
 
-## 10. Unresolved
+## 9. Key exchange of the X25519 form (26.4)
+
+These rules apply to a connection with the protocol version of 26.4 in online mode
+(LOGIN-VER-003). The names of the packet fields are in LOGIN-PKT-006. The sequence of the
+packets and the frame states are in LOGIN-SEQ-006.
+
+### LOGIN-KEY-001: Key data of the server
+
+- **Inputs:** online mode (LOGIN-CFG-002), the name from `hello`, and the key pair of the
+  server (LOGIN-KEY-007).
+- **Behavior:** the server answers `hello` with the clientbound `key`. These are its
+  fields:
+  - salt: a Long that the server makes for this login;
+  - server id: the text `server`;
+  - server key: the encoded key of the public key of the server;
+  - authenticate: true.
+- **Behavior:** the salt is a new random value for each login. The server must make it with
+  a source of random numbers that a client cannot predict.
+- **Behavior:** the server waits for the serverbound `key`. It keeps the salt for this
+  login until it reads that packet.
+- **Invariants:** the server uses the protocol version of the handshake as the protocol
+  version of this login.
+
+Provenance: `source_suggested` for the fields, `design` for the source of the salt. Kind:
+wire. Confidence: medium.
+
+### LOGIN-KEY-002: Key pairs and key agreement
+
+- **Behavior:** the client makes a new X25519 key pair for each login. It makes the
+  pair after it reads `key`. The server uses the key pair of LOGIN-KEY-007.
+- **Behavior:** each side computes the agreed secret from its private key and the key of
+  the peer. The computation is the function X25519 of RFC 7748, section 5. The result has
+  32 bytes.
+- **Behavior:** the key agreement fails in these cases:
+  - the key of the peer is not on the curve X25519, for example a key of X448;
+  - the agreed secret is 32 bytes of zero. A key of small order gives that result.
+- **Behavior:** the agreed secret is an input of LOGIN-KEY-003 only. No side sends it.
+- **Edge cases:** when the agreement fails on the server, the login fails (LOGIN-ERR-005).
+  When it fails on the client, the client closes the connection and shows the reason
+  `disconnect.genericReason`.
+
+Provenance: `source_suggested`. Kind: wire. Confidence: medium.
+
+### LOGIN-KEY-003: Key derivation
+
+- **Inputs:** the agreed secret, the salt, the name of side A, the name of side B and the
+  protocol version.
+- **Behavior:** both sides derive the keys with HKDF with HMAC-SHA256 (RFC 5869).
+- **Behavior:** the extract step uses these inputs:
+  - the input key material is the agreed secret;
+  - the salt of HKDF is 32 bytes: the 8 bytes of the salt Long, in big-endian order, and
+    then these 24 fixed bytes, in hexadecimal: `2c57d311d9daf287` `73382f892c0a48fc`
+    `5e4ac355533c9a90`. They are the three Longs `3195254534265565831`,
+    `8302438179253405948` and `6794457759077931664`.
+- **Behavior:** the expand step runs four times from the same pseudo-random key. Each
+  `info` is the UTF-8 text in the table. Each output is 32 bytes or fewer, so each is the
+  first bytes of the first block of the expand step.
+
+| Key | `info` | Length | Use |
+|-----|--------|--------|-----|
+| stream key A to B | `a_to_b;` and the connection parameters | 16 bytes | AES key, server to client |
+| stream key B to A | `b_to_a;` and the connection parameters | 16 bytes | AES key, client to server |
+| authentication key | `authenticate;` and the authentication parameters | 32 bytes | HMAC-SHA256 key of LOGIN-KEY-005 |
+| integrity key | `verify;` and the authentication parameters | 32 bytes | HMAC-SHA256 key of LOGIN-KEY-004 |
+
+- **Behavior:** the name of side A is the server id of `key`. A vanilla server sends
+  `server`. The client uses the text that it reads. The server uses `server`.
+- **Behavior:** the name of side B is the name in `hello`. A vanilla client uses the same
+  text as the name of its account.
+- **Behavior:** the protocol version in the connection parameters is the protocol version of
+  the handshake, as decimal digits, with no sign and no leading zero.
+- **Behavior:** both sides use the names as UTF-8 bytes, with no length and no separator
+  other than the text of `info`.
+- **Edge cases:** when the two sides use another input, they derive other keys. The check of
+  LOGIN-KEY-004 then fails.
+
+Provenance: `source_suggested`. Kind: wire. Confidence: medium.
+
+### LOGIN-KEY-004: Signature
+
+- **Behavior:** the signature is the HMAC-SHA256, with the integrity key, of these bytes in
+  this order:
+  1. the protocol version, as 4 bytes, big-endian;
+  2. the digest separator;
+  3. the salt, as 8 bytes, big-endian;
+  4. the digest separator;
+  5. one byte: `1` when `authenticate` is true, `2` when it is false;
+  6. the digest separator;
+  7. the name of side A, as UTF-8 bytes;
+  8. the digest separator;
+  9. the encoded key of side A, 44 bytes;
+  10. the digest separator;
+  11. the name of side B, as UTF-8 bytes;
+  12. the digest separator;
+  13. the encoded key of side B, 44 bytes.
+- **Behavior:** the field `signature` of the serverbound `key` holds these 32 bytes.
+- **Behavior:** the client computes the signature after it derives the key set. It sends the
+  signature in `key`, after the join call of LOGIN-KEY-005 when that call occurs.
+- **Behavior:** the server computes the same value and compares it with the field. The
+  comparison takes the same time for each value. A value that is not equal fails the login
+  (LOGIN-ERR-005).
+- **Behavior:** the server checks the signature before it calls the session server.
+- **Note:** the field is named `signature`, but the value is a message authentication code.
+  It proves that both sides derived the same key set. The server has no public key that
+  signs it.
+- **Edge cases:** the encoded keys in this input have the 44-byte form, also when the peer
+  sent the 46-byte form (LOGIN-PKT-006).
+
+Provenance: `source_suggested`. Kind: wire. Confidence: medium.
+
+### LOGIN-KEY-005: Authentication digest and the session server
+
+- **Behavior:** the authentication digest is a text that both sides compute in this way:
+  1. compute the HMAC-SHA256, with the authentication key, of the encoded key of side A,
+     the digest separator and the encoded key of side B;
+  2. keep the first 25 bytes of the result;
+  3. encode these bytes in Base32 with the extended hexadecimal alphabet of RFC 4648,
+     section 7, in upper case. The text has 40 characters and no padding.
+- **Behavior:** the client uses the authentication digest as the server hash for the join
+  call to the session server. It makes that call before it sends the serverbound `key`,
+  when `authenticate` is true. The 26.4 client does not use the SHA-1 text of LOGIN-SEQ-005.
+- **Behavior:** the server calls the session server with the name from `hello`, the same
+  digest and, when `prevent-proxy-connections` is true, the IP address of the client.
+- **Behavior:** the result of these calls has the failures of LOGIN-ERR-005 and the
+  join failure of LOGIN-SEQ-005 for the client, in the same form.
+- **Behavior:** when `authenticate` is false, the client makes no join call. The server
+  does not send that value (LOGIN-PKT-006).
+
+Provenance: `source_suggested`. Kind: wire. Confidence: medium.
+
+### LOGIN-KEY-006: Stream keys and initial vectors
+
+- **Behavior:** both directions use AES with a 128-bit key in CFB8 mode, with no padding.
+  This is the cipher of `compression.md`, FRAME-010, with a key and an initial vector for
+  each direction.
+- **Behavior:** the direction from the server to the client uses the stream key A to B. The
+  direction from the client to the server uses the stream key B to A.
+- **Behavior:** both sides get the initial vector pair from the signature of LOGIN-KEY-004,
+  as the 32 bytes of the value. The steps are:
+  1. Start with `h` as the 32-bit integer 1. For each byte `b` of the signature, as a
+     signed byte, set `h` to `31 * h + b`, modulo 2^32, as a signed 32-bit integer.
+  2. Set `state` to `(h XOR 0x5DEECE66D) AND (2^48 - 1)`. The integer `h` extends its
+     sign to 64 bits before the XOR.
+  3. Make a 32-bit word in this way: set `state` to
+     `(state * 0x5DEECE66D + 0xB) AND (2^48 - 1)`. The word is the bits 47 to 16 of
+     `state`.
+  4. Make 8 words in this way. Each word gives 4 bytes, the least significant byte first.
+     This gives 32 bytes.
+  5. The first 16 bytes are the initial vector for the direction from the server to the
+     client. The last 16 bytes are the initial vector for the direction from the client to
+     the server.
+- **Behavior:** the server does step 1 to 5 when it reads `key`. The client does them when
+  it sends `key`. Both use the value that they computed. The values are equal when the check
+  of LOGIN-KEY-004 passes.
+- **Behavior:** each direction has one cipher state, from the first encrypted byte until the
+  connection closes. The two states are independent.
+- **Behavior:** the switch of the cipher layer follows LOGIN-SW-003. Until then, both sides
+  keep the key set and the initial vectors. Both sides use the keys of this login only.
+- **Invariants:** the initial vector is not the key. The two directions use different keys
+  and different initial vectors.
+
+Provenance: `source_suggested`. Kind: wire. Confidence: medium.
+
+### LOGIN-KEY-007: Key pair of the server
+
+- **Behavior:** the server makes one X25519 key pair when it starts. The server uses that
+  pair for the key data of each login (LOGIN-KEY-001).
+- **Behavior:** at the start of each login that sends key data, the server compares the time
+  since it made the current pair with the period of LOGIN-CFG-004:
+  - when the time is more than the period, the server makes a new pair, and the login uses
+    it;
+  - when the period is `0` or less, each login gets a new pair;
+  - in all other cases, the login uses the current pair.
+- **Behavior:** a login that already has its key data keeps its pair. A later replacement
+  does not change it.
+- **Invariants:** all logins within one period get the same server key. The salt and the
+  client key are different for each login.
+
+Provenance: `source_suggested`. Kind: wire. Confidence: medium.
+
+### LOGIN-KEY-008: Worked example
+
+All values are in hexadecimal, except the text and the numbers in decimal. The two private
+keys are the 32-byte scalars of RFC 7748. The input is:
+
+| Input | Value |
+|-------|-------|
+| private key of side A | `0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20` |
+| private key of side B | `a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf` |
+| salt | `0123456789abcdef` |
+| protocol version | `778` |
+| name of side A | `server` |
+| name of side B | `Steve` |
+| authenticate | true |
+
+The result is:
+
+| Value | Bytes |
+|-------|-------|
+| encoded key of side A | `302a300506032b656e03210007a37cbc142093c8b755dc1b10e86cb426374ad16aa853ed0bdfc0b2b86d1c7c` |
+| encoded key of side B | `302a300506032b656e032100605a725d2a4adfeeb1a29e17edd621c1b7593ee8cdbc44ac6c4ab6e2f805d23c` |
+| agreed secret | `caa14fedd7bf6bb2504b5c4df39c84b9c8e6848b6e06d9d0fbbc5eabcaaa1759` |
+| stream key A to B | `fd8116715b0c0b734804ac5ccb8d67df` |
+| stream key B to A | `0793f75f237cc299bfad7bee5f3168ff` |
+| authentication key | `4218531e5d2efa6a469fff441c0cecee4386b4df25fa5242c825c23991c7bfe0` |
+| integrity key | `6efc2049184dcaeabd5a6339f5f6b1fdcfef4427cd0a2f87d850d1e916a58da3` |
+| signature | `afbaaeeb898b92dbecb2ba4724246d64c4ffc72d2b449bf302c4d565f641d9e7` |
+| authentication digest | `4NNH76AUPOTOBNEANNHRID3QOHQUEPLUTD2CQ6BE` |
+| initial vector, server to client | `dc41585d1ae16fa8c8e832f5e109a150` |
+| initial vector, client to server | `22266c92acf6337a210f12278e81e699` |
+| the 16 bytes `00` to `0f`, encrypted server to client | `b7fd5374a0910c92f0a34aff4995ca92` |
+
+Provenance: `source_suggested`. Kind: wire. Confidence: medium. Each value follows from
+LOGIN-KEY-002 to LOGIN-KEY-006.
+
+---
+
+## 10. Calls to the session server
+
+These rules state the two HTTP requests of an online login. The key form does not change
+them. Only the server hash differs (LOGIN-SES-002). The sequence and the frame states are in
+LOGIN-SEQ-004, LOGIN-SEQ-005 and LOGIN-SEQ-006.
+
+### LOGIN-SES-001: Endpoints
+
+- **Inputs:** two URLs, the join URL and the has-joined URL.
+- **Behavior:** the defaults are:
+  - join URL: `https://sessionserver.mojang.com/session/minecraft/join`;
+  - has-joined URL: `https://sessionserver.mojang.com/session/minecraft/hasJoined`.
+- **Behavior:** the embedder can replace each URL, for example to use a private session
+  service.
+- **Behavior:** for a URL with the scheme `https`, a request verifies the certificate chain
+  and the host name of the remote server.
+- **Note:** the vanilla game does not hold the two URLs. It reads them from a discovery
+  document at `https://discovery.minecraftservices.com/minecraft/client`. The members
+  `join` and `verify` of the group `session` hold them. Their values are the defaults above.
+- **Behavior:** an implementation can read the discovery document or can use the defaults. A
+  player cannot see the difference while the two values are the same.
+
+Provenance: `documentation`, `design` for the replacement and for the certificate check.
+Reason for the design: a private session service needs its own URLs. A request that sends an
+access token over an unverified connection can give the token to any host on the path. Kind:
+unspecified for the source of the defaults, wire for their values. Confidence: high.
+Experiment: send a GET request to the discovery URL. The group `session` names both URLs.
+
+### LOGIN-SES-002: Server hash
+
+- **Inputs:** the key form of the connection (LOGIN-VER-003) and its key material.
+- **Behavior:** the server hash is a text. The client and the server compute it with the same
+  rule, and they send the same text to the session server:
+
+| Key form | Server hash | Rule |
+|----------|-------------|------|
+| RSA form | the SHA-1 text of the server id, the shared secret and the public key | LOGIN-SEQ-005 |
+| X25519 form | the authentication digest | LOGIN-KEY-005 |
+
+- **Behavior:** the SHA-1 text is the digest as a signed two's complement integer, in
+  lower-case hexadecimal. It has no zero at its start. A negative value has a `-` sign. The
+  text has at most 41 characters.
+- **Behavior:** the authentication digest has 40 characters. They are the digits and the
+  upper-case letters `A` to `V`.
+- **Behavior:** a request carries the server hash without a change. The characters of a server
+  hash need no escape in a URL.
+- **Behavior:** the server id of the SHA-1 text is the empty text, as LOGIN-SEQ-005 states.
+
+The SHA-1 text of these ASCII texts shows the form of the text:
+
+| Input text | SHA-1 text |
+|------------|------------|
+| `Notch` | `4ed1f46bbe04bc756bcb17c0c7ce3e4632f06a48` |
+| `jeb_` | `-7c9d5b0044c130109a5d7b5fb5c317c02b4e28c1` |
+| `simon` | `88e16a1019277b15d58faf0541e11910eb756f6` |
+
+The text of `simon` has 39 characters, because the first digit of its digest is zero.
+
+Provenance: `documentation`, `source_suggested`. Kind: wire. Confidence: high. The authentication
+digest has its worked example in LOGIN-KEY-008.
+
+### LOGIN-SES-003: Join request
+
+- **Inputs:** the account (LOGIN-SES-010), the server hash and the join URL.
+- **Behavior:** the client sends the join request when `authenticate` is true. It sends the
+  request before the serverbound `key` (LOGIN-SEQ-005, LOGIN-KEY-005).
+- **Behavior:** the request is an HTTP POST to the join URL with these parts:
+  - the header `Content-Type` with the value `application/json; charset=utf-8`;
+  - the header `X-Client-Version` with the version id of the game (the member `id` of
+    `assets/minecraft/version.json`, for example `26.4`);
+  - a body that is one JSON object with three members. Each member is a JSON string.
+- **Behavior:** the members of the body are:
+
+| Member | Value |
+|--------|-------|
+| `accessToken` | the access token |
+| `selectedProfile` | the profile id: 32 lower-case hexadecimal digits, with no dash |
+| `serverId` | the server hash |
+
+- **Behavior:** the request has no header `Authorization`. The access token is in the body
+  only.
+- **Postconditions:** the join succeeds when the status of the answer is less than 400. The
+  client ignores the body of the answer. The normal answer has the status 204 and no body.
+- **Edge cases:** when the join succeeds, the client sends the serverbound `key`.
+
+Provenance: `source_suggested` for 26.4, `documentation` for 26.3. Kind: wire. Confidence:
+medium. Experiment, not run: point the client at a local HTTP server as the join URL, and
+record the request that arrives.
+
+### LOGIN-SES-004: Join failure
+
+- **Inputs:** the answer to the join request, or the failure of the request.
+- **Behavior:** the client puts the failure in the first row of this table that matches. The
+  comparison of the value of `error` ignores ASCII case. The body of an error answer is a
+  JSON object. It can have the members `error` and `errorMessage`.
+
+| # | Condition | Argument of `disconnect.loginFailedInfo` |
+|---|-----------|------------------------------------------|
+| 1 | `error` is `ForbiddenOperationException` | `disconnect.loginFailedInfo.invalidSession` |
+| 2 | `error` is `multiplayer.access.banned` or `FORCED_USERNAME_CHANGE` | `disconnect.loginFailedInfo.userBanned` |
+| 3 | `error` is `InsufficientPrivilegesException` | `disconnect.loginFailedInfo.insufficientPrivileges` |
+| 4 | the status is 401 | `disconnect.loginFailedInfo.invalidSession` |
+| 5 | the status is 500 or more | `disconnect.loginFailedInfo.serversUnavailable` |
+| 6 | the request did not complete (LOGIN-SES-007) | `disconnect.loginFailedInfo.serversUnavailable` |
+| 7 | all other failures | a text that describes the failure |
+
+- **Behavior:** the argument of row 7 is not specified. It does not hold the access token
+  (LOGIN-SES-011).
+- **Behavior:** when the server is not a LAN world, the client closes the connection. It shows
+  the reason `disconnect.loginFailedInfo` with the argument of the table. It sends no `key`.
+- **Behavior:** when the server is a LAN world, the client writes a message to its log. Then it
+  sends the serverbound `key`, as LOGIN-SEQ-005 states.
+
+Provenance: `source_suggested` for 26.4, `documentation` for 26.3. Kind: semantic. Confidence:
+medium. Experiment, not run: answer the join request of the client from a local HTTP server.
+Use each condition of the table. Record the reason that the client shows.
+
+### LOGIN-SES-005: Has-joined request
+
+- **Inputs:** the name from `hello`, the server hash, the client address and the property
+  `prevent-proxy-connections`.
+- **Behavior:** the server sends the has-joined request after it checks the key data of the
+  client (LOGIN-SEQ-004, LOGIN-SEQ-006). It sends the request only in online mode
+  (LOGIN-CFG-002).
+- **Behavior:** the request is an HTTP GET to the has-joined URL, with the header
+  `X-Client-Version` and with this query. The value of the header is the version id of the
+  server game, as LOGIN-SES-003 states:
+
+| Key | Value | Present |
+|-----|-------|---------|
+| `username` | the name from `hello` | always |
+| `serverId` | the server hash | always |
+| `ip` | the IP address of the client address, with no port | only when `prevent-proxy-connections` is true |
+
+- **Behavior:** the server writes the name as the client sent it. It does not change its case.
+  The session server decides how it compares names.
+- **Behavior:** the query uses the escape form of an HTML form, in UTF-8. The characters `A`
+  to `Z`, `a` to `z`, `0` to `9`, `.`, `-`, `*` and `_` stay as they are. A space is `+`. Each
+  other byte is a `%` and two upper-case hexadecimal digits.
+- **Behavior:** the request has no header `Authorization`.
+- **Edge cases:** the text form of an IPv6 address in `ip` is not decided (LQ-04).
+
+Provenance: `source_suggested` for 26.4, `documentation` for 26.3. Kind: wire. Confidence:
+medium. Experiment, not run: point the server at a local HTTP server as the has-joined URL,
+and record the request that arrives.
+
+### LOGIN-SES-006: Result of the has-joined request
+
+- **Behavior:** the server puts the result in one of three classes. It uses the first row of
+  this table that matches. The comparison of the value of `error` ignores ASCII case:
+
+| # | Condition | Class |
+|---|-----------|-------|
+| 1 | the status is less than 400, and the body is a JSON object with a member `id` that is a UUID text | verified |
+| 2 | the status is less than 400, the body has such an `id`, and the profile exceeds a limit of LOGIN-PKT-003 | not verified |
+| 3 | the status is less than 400, and the body is empty or has no such `id` | not verified |
+| 4 | `error` is one of the four values of LOGIN-SES-004, rows 1 to 3 | not verified |
+| 5 | the status is 500 or more | unavailable |
+| 6 | the request did not complete (LOGIN-SES-007) | unavailable |
+| 7 | all other failures | not verified |
+
+- **Behavior:** the member `id` is a UUID of 32 hexadecimal digits with no dash. The server
+  also accepts the form with dashes. The answer for a join that did not occur has the status
+  204 and no body.
+- **Behavior:** when the class is verified, the profile of the player is:
+  - the id is the `id` of the body;
+  - the name is the name from `hello`, as the client sent it. The server does not take a name
+    from the body;
+  - the properties are the elements of the array `properties` of the body. Each element has
+    the members `name` and `value`, and it can have the member `signature`. When the array is
+    absent, the profile has no property.
+- **Behavior:** the server ignores each other member of the body.
+- **Behavior:** row 2 applies in two cases. The array `properties` has more than 16 elements,
+  or a name or a value is longer than the limit of its field in `login_finished`. The server
+  does not cut a property and does not drop one. A profile that the server cannot send to every
+  client is not a verified profile. This follows `proxy-forwarding.md`, FWD-CHK-001 row 5, which
+  rejects the same profile from a proxy.
+- **Behavior:** the class has these results:
+  - verified: the login continues with the profile. In 26.4 the server sends `apply_options`
+    (LOGIN-SEQ-006). In 26.3 it continues with LOGIN-SEQ-002;
+  - not verified: the reason is `multiplayer.disconnect.unverified_username`;
+  - unavailable: the reason is `multiplayer.disconnect.authservers_down`.
+- **Behavior:** an integrated server does not reject the last two classes (LOGIN-ERR-005).
+
+Provenance: `source_suggested` for 26.4, `documentation` for 26.3, `design` for row 2. Reason for
+row 2: a cut or a dropped property changes what the player is, and `login_finished` cannot
+carry such a profile. Kind: semantic. Confidence: medium.
+
+### LOGIN-SES-007: Limits of a request
+
+- **Behavior:** a request has a limit of 5 seconds to connect. After the connection, it has a
+  limit of 5 seconds for each wait for bytes of the answer. When a limit ends, the request did
+  not complete.
+- **Behavior:** a request also did not complete in each of these cases:
+  - the side cannot resolve the host name, connect or finish the TLS handshake;
+  - the connection resets or closes before the answer ends;
+  - the side cannot use the endpoint URL.
+- **Behavior:** a side sends each request one time in one login. It does not repeat a request
+  that did not complete.
+- **Behavior:** while a request is open, the server and the client continue their other work.
+  The ticks of the server do not wait for the answer. The login timeout of LOGIN-OTH-004
+  counts the time of an open request.
+- **Behavior:** when the connection closes while a has-joined request is open, the server drops
+  the answer. It sends no packet and it does not continue the login. An answer that comes after
+  the login timeout has the same result.
+
+Provenance: `source_suggested` for the limits, `design` for the other lines. Reason for the
+design: a session server that does not answer must not hold a tick or a login slot. An
+answer for a closed connection must not have an effect. Kind: semantic. Confidence: medium.
+
+## 11. The account of the client
+
+### LOGIN-SES-010: Account input
+
+- **Inputs:** the name, the profile id and the access token. The embedder gives them to the
+  client before a connection starts.
+- **Behavior:** the client uses the account in these places:
+  - the name is the name of `hello` (LOGIN-SEQ-001) and the name of side B (LOGIN-KEY-003);
+  - the profile id is the profile id of `hello`;
+  - the profile id and the access token are in the join request (LOGIN-SES-003).
+- **Behavior:** the client library does not read an account from an environment variable. It does
+  not read one from a file in the working directory or from the network. A process that sets
+  such a variable or file, and gives the client no account, gives the client no account.
+- **Behavior:** an embedder that is an application can read the account from its own
+  configuration, for example from an environment variable or a file. The application then gives
+  the values to the client as the inputs of this rule. The client cannot see the source of the
+  values.
+- **Behavior:** the client does not sign in. It does not renew the access token.
+- **Behavior:** the client does not check the form of the access token. A token that the session
+  server does not accept gives the failure of LOGIN-SES-004.
+- **Behavior:** when the embedder gives no profile id, the client uses the offline profile id
+  of LOGIN-SEQ-001 for the name.
+- **Behavior:** the embedder can give a new account before each connection. A connection keeps
+  the account that it had when it sent `hello`.
+- **Edge cases:** when the embedder gives no access token and the server asks for
+  authentication, the client sends no join request. It treats this case as row 1 of
+  LOGIN-SES-004.
+- **Edge cases:** a server in offline mode needs the name and the profile id only. The client
+  does not use the access token in that case.
+
+Provenance: `source_suggested` for the use of the fields, `design` for the other lines. Reason
+for the design: the game gets its account from a launcher, and a library has no launcher. The
+embedder is the only source that the client can trust. A library that reads the environment has
+a hidden input that a second embedder in the same process cannot change. Kind: semantic.
+Confidence: medium.
+
+### LOGIN-SES-011: Secrecy of the access token
+
+- **Behavior:** the client sends the access token only in the body of the join request, to the
+  join URL.
+- **Behavior:** the client does not write the access token to a log, to a packet or to a
+  disconnect reason. It writes it to no other text that a player or an operator can read.
+- **Behavior:** the access token is never a field of a LOGIN packet.
+
+Provenance: `design`. Reason: an access token is a credential for the account of the player. A
+log, a packet or a disconnect reason can reach other people. Kind: semantic. Confidence: high.
+
+---
+
+## 12. Intentional deviations
+
+### LOGIN-SES-DEV-001: One limit for the whole answer body
+
+- **Rule:** LOGIN-SES-007.
+- **Rule text:** after the connection, a request has a limit of 5 seconds for each wait for bytes
+  of the answer.
+- **Implementation:** the HTTP client of the session calls, `ureq` 3.4, has no limit for each
+  wait for bytes of the body. It has one limit for the whole body. The implementation sets 5
+  seconds for the name resolution, the connect, the send of the request, the wait for the answer
+  head and the whole body. It also sets 30 seconds for the whole call and 2 MiB for the body.
+- **Reason:** no setting of `ureq` 3.4 limits one wait for bytes inside the body. The answers of
+  the session server are small, so the body ends in one wait or in a few waits.
+- **Visible to the client:** no. The call is stricter than the rule: it ends as not completed
+  (LOGIN-SES-004, row 6) when the whole body takes more than 5 seconds, even when each wait is
+  shorter than 5 seconds.
+- **Test:** a stalled connection and a closed connection end as not completed, and no request
+  repeats. A test of a slow body is not written.
+
+---
+
+## 13. Unresolved
 
 - **LQ-02: Handshake decode errors in 26.3** (LOGIN-HS-001). It is not confirmed
   whether a 26.3 server sends any bytes before it closes the connection on an
@@ -791,3 +1450,11 @@ Provenance: `source_suggested`. Confidence: medium.
 - **LQ-03: Owner shortcut on a LAN world** (LOGIN-CFG-002). The name check ignores
   case. It is not confirmed that a LAN guest with the owner's name in other case
   gets the owner's profile without encryption.
+- **LQ-04: Text form of an IPv6 address in the has-joined request** (LOGIN-SES-005). It is not
+  decided which text form of an IPv6 address the session server accepts in `ip`. The
+  sources read for this document do not state it. An IPv4 address is four decimal numbers
+  with dots.
+- **LQ-05: Failed secret decryption in 26.3** (LOGIN-ERR-005). The first row says that the
+  frame is encrypted when a decryption fails. The server has no shared secret when the
+  decryption of the secret fails or gives a wrong length. It is not stated which frame the
+  server sends then. The server sends a plain frame until this is answered.

@@ -23,7 +23,7 @@ import net.minecraft.commands.arguments.blocks.BlockStateParser;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
-import net.minecraft.core.HolderLookup;
+import net.minecraft.core.HolderGetter;
 import net.minecraft.core.LayeredRegistryAccess;
 import net.minecraft.core.Registry;
 import net.minecraft.core.RegistryAccess;
@@ -111,7 +111,7 @@ public final class TemplatePlacementOracle {
             PROCESSORS.setAccessible(true);
             MAKE_SETTINGS = RuinedPortalPiece.class.getDeclaredMethod(
                 "makeSettings",
-                HolderLookup.Provider.class,
+                HolderGetter.Provider.class,
                 Mirror.class,
                 Rotation.class,
                 RuinedPortalPiece.VerticalPlacement.class,

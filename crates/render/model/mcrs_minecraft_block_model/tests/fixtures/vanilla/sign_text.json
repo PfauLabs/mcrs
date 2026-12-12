@@ -1,7 +1,7 @@
 {
   "format": 1,
   "kind": "sign_text",
-  "game_version": "26.4-snapshot-7",
+  "game_version": "26.4",
   "units": {"length":"block space in blocks; text space in text units, one text unit is one pixel of the font at the scale of the sign","axes":"block space: +X east, +Y up, +Z south, the block from 0 to 1; text plane: +X right, +Y down as a viewer of the side sees it","matrix":"4x4 matrix, rows of 4, applied to the text of one side: maps a point of the text plane, in text units (+X right, +Y down, one unit is one pixel of the text), to block space (+Y up, the block from 0 to 1)","x_y":"position of the first glyph of a line in text units, before the matrix","colors":"ARGB integers, signed 32 bit","font":"stub: every code point has the advance stub_advance, lines are not wrapped; the file records placement, colour and light only"},
   "cases": [
     {"kind":"constants","sign_line_height":10,"sign_max_line_width":90,"hanging_line_height":9,"hanging_max_line_width":60,"lines":4,"full_bright_light":15728880,"black_glow_outline_color":-988212,"outline_distance_squared":256,"stub_advance":3},

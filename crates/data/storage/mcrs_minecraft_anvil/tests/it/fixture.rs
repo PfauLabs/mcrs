@@ -304,5 +304,5 @@ pub(crate) fn chunk_parser(
     slot: ColumnPos,
     registry: &TestRegistry,
 ) -> impl Fn(&[u8]) -> Result<Option<Chunk>, ChunkError> + '_ {
-    move |nbt| parse_chunk_in_slot(slot, nbt, registry, registry)
+    move |nbt| parse_chunk_in_slot(slot, nbt, registry, registry, |_| true)
 }

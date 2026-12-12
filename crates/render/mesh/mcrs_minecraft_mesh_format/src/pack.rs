@@ -56,6 +56,7 @@ const _: () = assert!(
 );
 
 pub const FACE_FLUID: Field = Field::new(0, 2, 1);
+pub const FACE_FLUID_SHADE: Field = Field::new(0, 0, 1);
 pub const FACE_AO: Field = Field::new(0, 3, 4 * FACE_AO_CORNER_BITS);
 pub const FACE_SPRITE: Field = Field::new(0, 15, 16);
 pub const FACE_BLOCK_LIGHT: Field = Field::new(1, 0, 4 * FACE_LIGHT_CORNER_BITS);
@@ -120,6 +121,7 @@ const FACE_FIELDS: &[(&str, Field)] = &[
     ("FACE_SKY_LIGHT", FACE_SKY_LIGHT),
     ("FACE_AO", FACE_AO),
     ("FACE_FLUID", FACE_FLUID),
+    ("FACE_FLUID_SHADE", FACE_FLUID_SHADE),
     ("FACE_SPRITE", FACE_SPRITE),
     ("FACE_UV", FACE_UV),
 ];

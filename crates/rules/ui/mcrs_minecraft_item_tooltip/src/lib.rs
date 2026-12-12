@@ -23,6 +23,7 @@ pub use attack_bases::AttackBases;
 pub use enchantment_class::EnchantmentClass;
 pub use item_availability::ItemAvailability;
 pub use tooltip_detail::TooltipDetail;
+pub use tooltip_display::splits_lines;
 pub use tooltip_inputs::EnchantmentEntry;
 pub use tooltip_inputs::MapId;
 pub use tooltip_inputs::MapSummary;

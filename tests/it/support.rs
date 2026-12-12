@@ -54,6 +54,7 @@ pub fn joining_client(server: SocketAddr, view_distance: u8) -> App {
     client.add_plugins(ClientNetworkPlugin {
         holds_vanilla_pack: true,
         play: Some(GAME_CLIENTBOUND),
+        account: None,
     });
     client.add_plugins((
         ColumnCachePlugin::default(),

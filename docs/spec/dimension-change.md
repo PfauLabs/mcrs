@@ -2,7 +2,7 @@
 
 | Field | Value |
 |-------|-------|
-| Packets | PLAY, clientbound: `respawn` 84, `change_difficulty` 10, `entity_event` 34, `commands` 16, `player_position` 73, `set_chunk_cache_center` 96, `player_abilities` 65, `initialize_border` 44, `set_time` 115, `set_default_spawn_position` 99, `game_event` 39, `ticking_state` 130, `ticking_step` 131, `container_set_content` 18, `set_held_slot` 107, `update_mob_effect` 135, `post_effects` 83, `set_health` 106, `set_experience` 105, `remove_entities` 78 |
+| Packets | PLAY, clientbound: `respawn` 85, `change_difficulty` 11, `entity_event` 35, `commands` 17, `player_position` 74, `set_chunk_cache_center` 97, `player_abilities` 66, `initialize_border` 45, `set_time` 116, `set_default_spawn_position` 100, `game_event` 40, `ticking_state` 131, `ticking_step` 132, `container_set_content` 19, `set_held_slot` 108, `update_mob_effect` 136, `post_effects` 84, `set_health` 107, `set_experience` 106, `remove_entities` 79 |
 
 Version: see `assets/minecraft/version.json`. Source of the packet ids:
 `assets/mcrs/reports/packets.json`.

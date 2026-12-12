@@ -24,7 +24,7 @@ use mcrs_minecraft_protocol::decode::PacketDecoder;
 use mcrs_minecraft_protocol::decode::PacketFrame;
 use mcrs_minecraft_protocol::packets::configuration::clientbound::ClientboundFinishConfiguration;
 use mcrs_minecraft_protocol::packets::configuration::serverbound::ServerboundClientInformation;
-use mcrs_minecraft_protocol::packets::login::clientbound::ClientboundLoginFinishedWithOptions;
+use mcrs_minecraft_protocol::packets::login::clientbound::ClientboundLoginFinished;
 use mcrs_minecraft_protocol::packets::login::clientbound::OptionFlags;
 use mcrs_minecraft_protocol::profile::GameProfile;
 use mcrs_minecraft_protocol::uuid::Uuid;
@@ -40,6 +40,7 @@ impl Server {
         app.add_plugins(ClientNetworkPlugin {
             holds_vanilla_pack: false,
             play: None,
+            account: None,
         });
         app.world_mut().write_message(JoinRequest {
             server: listener.local_addr().expect("the listener has an address"),
@@ -58,7 +59,7 @@ impl Server {
         };
         let _handshake = server.next_frame();
         let _hello = server.next_frame();
-        server.send(&ClientboundLoginFinishedWithOptions {
+        server.send(&ClientboundLoginFinished {
             profile: GameProfile {
                 id: Uuid::nil(),
                 username: Bounded("Steve"),

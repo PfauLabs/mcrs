@@ -12,7 +12,12 @@ doctest = false
 workspace = true
 
 [dependencies]
+mcrs_minecraft_cipher.workspace = true
+mcrs_minecraft_key_exchange.workspace = true
+mcrs_minecraft_login_rsa.workspace = true
+mcrs_minecraft_login_x25519.workspace = true
 mcrs_minecraft_resource.workspace = true
+mcrs_minecraft_session.workspace = true
 rand.workspace = true
 serde.workspace = true
 anyhow.workspace = true

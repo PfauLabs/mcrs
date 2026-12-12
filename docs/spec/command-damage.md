@@ -2,7 +2,7 @@
 
 | Field | Value |
 |-------|-------|
-| Parser ids | `brigadier:float` 1, `minecraft:resource` 46 |
+| Parser ids | `minecraft:float` 15, `minecraft:resource` 43 |
 
 Version: see `assets/minecraft/version.json`. Source of the parser ids: `assets/mcrs/reports/registries.json`, registry
 `minecraft:command_argument_type`.
@@ -39,7 +39,7 @@ scope:
 ```
 damage                                               require command_level gamemasters
 └── <target: minecraft:entity>                       one entity (0x01)
-    └── <amount: brigadier:float>                    executable; min 0
+    └── <amount: minecraft:float>                    executable; min 0
         └── <damageType: minecraft:resource>         executable; registry minecraft:damage_type
             ├── at
             │   └── <location: minecraft:vec3>       executable

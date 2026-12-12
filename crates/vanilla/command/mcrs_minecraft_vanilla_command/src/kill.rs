@@ -1,4 +1,4 @@
-use crate::mob_hit::HitMob;
+use crate::damage::HitMob;
 use crate::select::{DeadPlayers, SelectionBuffers, SelfSource, targets_or_self};
 use bevy_ecs::prelude::*;
 use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};

@@ -83,6 +83,6 @@ fn the_biomes_template_pools_and_templates_are_the_ones_that_matched_the_game() 
         });
     assert_eq!(
         digest(templates),
-        "6fc82fbcfddea7b76f3b8d5c263a84181edd91adb20c6436695fb2fe5a3f7b2e"
+        "aa6f8c290f9bb4788c047b69157c120aba2641a280b99dda642609d4355d8552"
     );
 }

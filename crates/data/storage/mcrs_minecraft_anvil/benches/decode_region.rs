@@ -50,7 +50,7 @@ fn bench_decode(c: &mut Criterion) {
     group.bench_function("parse_region", |b| {
         b.iter(|| {
             for nbt in &chunks {
-                black_box(parse_chunk(nbt, &Names, &Names).expect("fixture parses"));
+                black_box(parse_chunk(nbt, &Names, &Names, |_| true).expect("fixture parses"));
             }
         });
     });

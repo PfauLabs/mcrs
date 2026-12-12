@@ -10,7 +10,7 @@ use mcrs_minecraft_command::{CommandLevel, Lookup, Source};
 use mcrs_minecraft_command_argument::TimeLookup;
 use mcrs_minecraft_command_argument_vanilla::{BlockLookup, ClientGraph, client_tree};
 use mcrs_minecraft_command_tree::{
-    ArgumentParser, CommandNode, CommandNodeKind, ParserProperties, StringMode,
+    ArgumentParser, CommandNode, CommandNodeKind, ParserProperties, SuggestionType,
 };
 use mcrs_minecraft_keys::command_argument_type as parser;
 use mcrs_minecraft_protocol::VarInt;
@@ -137,7 +137,8 @@ impl Tree {
                     ),
                     properties,
                 },
-                suggestions: suggestions.map(|name| ResourceLocation::read(name).unwrap()),
+                suggestions: suggestions
+                    .map(|name| SuggestionType::Key(ResourceLocation::read(name).unwrap())),
             },
         };
         let index = self.0.len();
@@ -163,8 +164,4 @@ impl Tree {
         };
         client_tree(&packet.nodes, packet.root, &[]).unwrap()
     }
-}
-
-pub fn greedy() -> ParserProperties<'static> {
-    ParserProperties::String(StringMode::Greedy)
 }

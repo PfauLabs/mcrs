@@ -286,12 +286,12 @@ public final class BlockLightOracle {
         JsonArray shade = new JsonArray();
         JsonArray light = new JsonArray();
         for (int vertex = 0; vertex < 4; vertex++) {
-            shade.add(smooth.getColor(vertex) & 0xFF);
+            shade.add(smooth.getBrightness(vertex) & 0xFF);
             light.add(ints(unpack(smooth.getLightCoords(vertex))));
         }
         row.add("smooth_shade", shade);
         row.add("smooth_light", light);
-        row.addProperty("flat_shade", flatFree.getColor(0) & 0xFF);
+        row.addProperty("flat_shade", flatFree.getBrightness(0) & 0xFF);
         row.add("flat_light_without_cull_face", ints(unpack(flatFree.getLightCoords(0))));
         row.add("flat_light_with_cull_face", ints(unpack(culledCoords)));
         return row;

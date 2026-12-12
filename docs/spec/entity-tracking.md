@@ -309,7 +309,7 @@ summon                                       require command_level gamemasters
 ```
 
 The argument types are CMD-TIME-004 (`minecraft:resource`), ARG-COORD-003 (`minecraft:vec3`) and
-SNBT-ARG-002 (`minecraft:nbt_compound_tag`, parser id 21, no properties). `VanillaArgument` has
+SNBT-ARG-002 (`minecraft:nbt_compound_tag`, parser id 34, no properties). `VanillaArgument` has
 no variant for `nbt_compound_tag` yet; G1 adds one, with the read of SNBT-ARG-002. The permission
 is PERM-LEVEL-001, level `gamemasters`. The client makes the suggestions of
 `minecraft:summonable_entities` itself (CMDP-ARG-002), so the server answers no suggestion request
@@ -740,9 +740,15 @@ compares it; this is a hook. Let `q = |v − v0|²` in f64. The update sends
 viewers and to itself (`entity-damage.md`). The type `llama_spit` sends no velocity at an update without the mark,
 and the `bat` and the `wither` are mobs that do not track velocity.
 
-**TRK-UPD-008** (`source_suggested_black_box_confirmed`, wire, confidence: high). In each update,
-the tracker compares the packed head yaw with the last sent packed head yaw. When they differ, it
-sends `rotate_head` and keeps the new value. The head yaw goes only in an update.
+**TRK-UPD-008** (`source_suggested`, wire, confidence: high). In each update, after the move
+packet, the tracker compares the packed head yaw with the last sent packed head yaw. When they
+differ, it sends `rotate_head` and keeps the new value. The head yaw goes only in an update.
+
+An `entity_position_sync` that the update sends carries the head yaw (TRK-WIRE-003). The tracker
+then sets the last sent packed head yaw to the packed value of that field, before the comparison.
+Thus an update that sends `entity_position_sync` sends no `rotate_head` for the same head yaw.
+The packet has the head yaw of the subject at the end of the tick, so the packed value of the
+packet equals the current packed head yaw. A subject that is not living has the head yaw 0.0.
 
 **TRK-UPD-009** (`source_suggested`, semantic, confidence: medium). A living subject that is not a
 player has one tracker, which all viewers share at every tier. The updates of section 7 go to each
@@ -864,7 +870,7 @@ axis with a delta of 0 as the coordinate of its base, without rounding. Test vec
 pitch, in this order. The order of earlier versions
 (yaw, pitch, flag) reads the second frame as yaw 0 and pitch 142, which is not a pitch. The client rejects a step count that is more than the remaining bytes divided by 7.
 
-**TRK-WIRE-003** (`source_suggested_black_box_confirmed`, wire, confidence: high). The body of
+**TRK-WIRE-003** (`source_suggested`, wire, confidence: high). The body of
 `entity_position_sync` is:
 
 1. the entity id, a VarInt;
@@ -872,10 +878,11 @@ pitch, in this order. The order of earlier versions
    - linear: the position, three f64 values;
    - stepped: the step count, a VarInt, then each step as three f64 values and the tick count, a
      VarInt, then the "start now" flag, a boolean;
-3. the yaw and the pitch, two f32 values in degrees, not packed;
+3. the yaw, the pitch and the head yaw, in this order: three f32 values in degrees, not packed;
 4. the on-ground flag, a boolean.
 
-The path is the path of TRK-UPD-005 with absolute positions. `PositionPath::Stepped` of the same file does not write the trailing flag.
+The path is the path of TRK-UPD-005 with absolute positions. The head yaw is the field between
+the pitch and the on-ground flag.
 
 **TRK-WIRE-004** (`source_suggested_black_box_confirmed`, wire, confidence: high). The packed angle of an f32 angle
 `a` in degrees is the low 8 bits of `floor(f32(f32(a × 256.0F) / 360.0F))`, where the floor
@@ -887,8 +894,18 @@ rounds to the nearest unit. It gives a different byte for each angle with a frac
 the byte as unsigned; only `mcrs_minecraft_client` reads it, and an unsigned angle is the same turn.
 
 **TRK-WIRE-005** (`source_suggested_black_box_confirmed`, wire, confidence: high). The velocity of
-`add_entity` uses the low-precision vector form of `LpVec3` in `mcrs_minecraft_protocol_game`. The
-body of `set_entity_motion` is the entity id, a VarInt, then the velocity in the same form. 
+`add_entity` uses the low-precision vector form of MVC-PKT-022 (`movement-checks.md`). The body of
+`set_entity_motion` is the entity id, a VarInt, then the velocity in the same form.
+
+**TRK-WIRE-007** (`source_suggested`, wire, confidence: high). The body of `add_entity_motion`
+(clientbound, play) is, in this order:
+
+1. the entity id, a VarInt;
+2. the impulse, a vector in the low-precision form of MVC-PKT-022.
+
+The packet has no other field. Its id is the id that follows `add_entity` in the clientbound play
+list of `assets/mcrs/reports/packets.json`. The server sends it to the player that controls the
+entity (`explosions.md`, EXP-KNB-001).
 
 **TRK-WIRE-006** (`source_suggested`, wire, confidence: high). `remove_entities` holds a list of
 network ids, each a VarInt. The reference sends one packet with one id for each removal. A server
@@ -948,6 +965,18 @@ rule of section 7.1 or TRK-UPD-007 for a subject of TRK-TYPE-005 shows this to a
 | TRK-UPD-014, no `projectile_power` | an accelerated projectile on the client does not speed up as on the server, and jumps at each update |
 | TRK-UPD-015, no velocity in `add_entity` | the subject stands still until the first update, then jumps |
 | TRK-UPD-005, a stepped path | nothing; only the bytes change (TRK-CLI-003) |
+
+**TRK-CLI-005** (`source_suggested`, client agreement, confidence: medium). The client applies
+`add_entity_motion` to the entity with the network id of the packet. It ignores the packet for an
+id that it does not know (TRK-CLI-002). It adds the impulse to the current velocity of the entity,
+and then it sets the velocity to the sum as TRK-CLI-003 states for `set_entity_motion`. The packet
+adds to the velocity of the client. It does not replace that velocity.
+
+**TRK-CLI-006** (`source_suggested`, client agreement, confidence: medium). The client applies the
+head yaw of `entity_position_sync` to a living entity that its own player does not control. The
+head turns to the new head yaw in 3 client ticks, as for `rotate_head` (`client-entities.md`). The
+step count is the constant 3. It is not a field of a packet. The client ignores the head yaw for
+an entity that its own player controls.
 
 ## 11. Intentional deviations
 

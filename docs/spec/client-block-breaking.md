@@ -84,17 +84,17 @@ document have the label `source_suggested`, except those of section 10.5, which 
 | PLAY, serverbound | `punch` | 46 |
 | PLAY, serverbound | `spectator_action` | 63 |
 | PLAY, serverbound | `set_carried_item` | 54 |
-| PLAY, clientbound | `block_changed_ack` | 4 |
-| PLAY, clientbound | `block_destruction` | 5 |
-| PLAY, clientbound | `block_update` | 8 |
-| PLAY, clientbound | `section_blocks_update` | 86 |
-| PLAY, clientbound | `level_event` | 47 |
-| PLAY, clientbound | `swing_animation` | 123 |
-| PLAY, clientbound | `player_position` | 73 |
-| PLAY, clientbound | `player_abilities` | 65 |
-| PLAY, clientbound | `update_attributes` | 134 |
-| PLAY, clientbound | `light_update` | 49 |
-| PLAY, clientbound | `level_chunk_with_light` | 46 |
+| PLAY, clientbound | `block_changed_ack` | 5 |
+| PLAY, clientbound | `block_destruction` | 6 |
+| PLAY, clientbound | `block_update` | 9 |
+| PLAY, clientbound | `section_blocks_update` | 87 |
+| PLAY, clientbound | `level_event` | 48 |
+| PLAY, clientbound | `swing_animation` | 124 |
+| PLAY, clientbound | `player_position` | 74 |
+| PLAY, clientbound | `player_abilities` | 66 |
+| PLAY, clientbound | `update_attributes` | 135 |
+| PLAY, clientbound | `light_update` | 50 |
+| PLAY, clientbound | `level_chunk_with_light` | 47 |
 
 Source of the ids: `assets/mcrs/reports/packets.json`.
 
@@ -200,6 +200,13 @@ tick. The client does steps 3 to 5 only when no screen and no overlay is open.
 **CBK-INP-003** (`source_suggested`, semantic). While the player uses an item, for example to eat or
 to draw a bow, the client discards each press. The hold has no effect.
 
+**CBK-INP-010** (`source_suggested`, wire). When the player presses Escape with no screen open, and
+the player uses an item, the client cancels the use (`client-menu.md`, MENU-PAUSE-001). The same
+holds for a pause that the client starts when the window loses the focus. The client discards the
+use locally. It sends `player_action` with the action 7, the position `(0, 0, 0)`, the face 0 and
+the sequence 0. The action 7 makes no prediction. When the player uses no item, the client sends
+nothing.
+
 ### 2.3 A press
 
 **CBK-INP-004** (`source_suggested`, semantic). For each press, the client does these steps:
@@ -222,7 +229,7 @@ to draw a bow, the client discards each press. The hold has no effect.
 The press "breaks at once" when the block at the target position is air after step 8. The client
 does not handle the hold in a tick with a press that breaks at once.
 
-**CBK-INP-005** (`source_suggested`, wire). A stab sends `player_action` with the action 8, the
+**CBK-INP-005** (`source_suggested`, wire). A stab sends `player_action` with the action 9, the
 position `(0, 0, 0)`, the face 0 and the sequence 0. A stab sends no `punch`. Thus an item with the
 component `minecraft:piercing_weapon`, for example a spear, never breaks a block in the vanilla
 client.
@@ -376,7 +383,7 @@ The three packets share the counter. The client sends the value of the counter i
 field of the packet.
 
 **CBK-SEQ-003** (`source_suggested`, wire). The other `player_action` packets carry the sequence 0.
-These are the actions 1, 2, 4, 5, 6, 7 and 8.
+These are the actions 1, 2, 4, 5, 6, 7, 8 and 9.
 
 **CBK-SEQ-004** (`source_suggested`, semantic). The counter is a signed 32-bit integer. After
 2147483647, the next value is -2147483648. A vanilla server closes the connection on a negative
@@ -502,7 +509,9 @@ break and for a `level_event` from the server:
 for a break of one block (BRK-BRK-004). The client effect of CBK-EFF-001 is the only effect. For a
 block with two parts, the server sends the type 2001 at the main part to the breaker (BRK-PRT-002).
 When the player hits the main part, the client thus shows the effect two times at that position.
-For fire, the server also sends the type 1009 (BRK-BRK-009).
+For fire, the server sends no type 1009 (BRK-BRK-009). The break of fire follows
+CBK-EFF-001 as the break of each other block does. The client plays the break sound of the sound
+type of the fire.
 
 **CBK-EFF-003** (`source_suggested`, semantic). The client shows the break of a block by another
 player only from `level_event` with the type 2001 (BRK-BRK-003). It shows the arm swing of another
@@ -531,7 +540,9 @@ target, or a hold on a block target that is not the current break, starts a brea
      remains.
    - Otherwise, the break starts with the break progress 0. Show the effect of CBK-EFF-004.
 3. Send `player_action` with the action 0, the position, the face and the new sequence.
-4. Set the break delay to 0.
+
+The start does not change the break delay. The delay keeps its value from before the start. It is
+5 after a break that finished, and it counts down in the hold (CBK-SRV-002, step 1).
 
 A break is the same as the current break when the position is equal, and the main-hand item has the
 same item and the same components.
@@ -547,8 +558,11 @@ air, the client continues the break:
 5. Otherwise, if the face is different, send the face change (CBK-SRV-004).
 6. Show the crack stage of the break (CBK-SRV-007), and return "swing".
 
-When a survival press does not break at once, the hold applies in the tick of the press. Thus the
-first tick adds the progress of one tick.
+When a survival press does not break at once, the hold applies in the tick of the press. When
+the break delay is 0, the first tick adds the progress of one tick. When the break delay is more
+than 0, the hold decreases the delay in that tick, and the break progress stays 0 until the delay
+runs out. Thus after a break that finished, a press on another block sends the action 0 at once,
+and the break progress starts to grow 5 ticks later.
 
 The client keeps the position and the item of the last break after the break ends. A hold on that
 position with that item continues the old break, and does not start a new break. Section 11, item

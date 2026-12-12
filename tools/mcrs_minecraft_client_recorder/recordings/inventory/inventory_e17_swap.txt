@@ -1,85 +1,84 @@
 client-ticks 2
-version 26.4-snapshot-7
+version 26.4
 experiment inventory_e17
 step swap
 instruction After Go, press F once, open the inventory, and click the offhand slot.
 fill -4 99 -4 4 99 4 minecraft:stone
 events
-8613162 < abilities none 0.05
-8613162 < attribute minecraft:block_interaction_range 4.5
-8613162 < attribute minecraft:entity_interaction_range 3
-8613162 < attribute minecraft:movement_speed 0.10000000149011612
-8613162 < data self 9 float:20
-8613162 < data self 16 byte:0x7f
-8613162 < teleport 5 0.5 100 0.5 0 0 0 0 0 0
-8699697 > move - - none
-8699700 > tick
-8700877 > move - - on_ground
-8700878 > tick
-8714656 < slot 0 7 36 minecraft:iron_helmet*1
-8804877 > move 0.5,100,0.5 - on_ground
-8806032 > tick
-8806032 > tick
-8812435 < slot 0 8 45 minecraft:shield*1
-8901988 > tick
-8903133 > tick
-9004361 > tick
-9004362 > tick
-9105083 > tick
-9105084 > tick
-9208021 > tick
-9209192 > tick
-9312939 > tick
-9312940 > tick
-9411803 > removed action swap_item_with_offhand
-9413315 > tick
-9414541 > tick
-9515124 > tick
-9516294 > tick
-9615641 > tick
-9617859 > tick
-9715405 > tick
-9715406 > tick
-9814274 > move 0.5,100,0.5 - on_ground
-9814275 > tick
-9815445 > tick
-9920754 > tick
-9920756 > tick
-10020464 > tick
-10021878 > tick
-10124547 > tick
-10124549 > tick
-10219435 > tick
-10220606 > tick
-10322223 > tick
-10323387 > tick
-10422466 > click 0 8 45 0 pickup minecraft:shield*1 45=-
-10423622 > tick
-10424764 > tick
-10522911 > tick
-10524070 > tick
-10623647 > tick
-10624801 > tick
-10723663 > tick
-10724815 > tick
-10826924 > move 0.5,100,0.5 - on_ground
-10826927 > tick
-10828083 > tick
-10929957 > tick
-10929957 > tick
-10960597 < slot 0 9 37 minecraft:shield*1
-10960600 < cursor -
-11029726 > tick
-11030872 > tick
-11131889 > tick
-11133050 > tick
-11133050 > tick
-11234036 > tick
-11235179 > tick
-11338791 > tick
-11339953 > tick
-11440612 > tick
-11441771 > tick
-11546216 > tick
-11547328 > tick
-11642711 > tick
+8665824 < abilities none 0.05
+8665824 < attribute minecraft:block_interaction_range 4.5
+8665824 < attribute minecraft:entity_interaction_range 3
+8665824 < attribute minecraft:movement_speed 0.10000000149011612
+8665824 < data self 9 float:20
+8665824 < data self 16 byte:0x7f
+8665824 < teleport 5 0.5 100 0.5 0 0 0 0 0 0
+8747491 > move - - none
+8747493 > tick
+8747494 > move 0.5,100,0.5 - on_ground
+8747494 > tick
+8767449 < slot 0 7 36 minecraft:iron_helmet*1
+8856320 > tick
+8857405 > tick
+8870043 < slot 0 8 45 minecraft:shield*1
+8955651 > tick
+8955652 > tick
+9056514 > tick
+9056515 > tick
+9158372 > tick
+9158373 > tick
+9257644 > tick
+9258977 > tick
+9362707 > tick
+9364057 > tick
+9470908 > removed action swap_item_with_offhand
+9470909 > tick
+9470911 > tick
+9470911 > tick
+9577724 > tick
+9579031 > tick
+9681118 > tick
+9682451 > tick
+9784098 > move 0.5,100,0.5 - on_ground
+9785523 > tick
+9785524 > tick
+9884453 > tick
+9885833 > tick
+9992165 > tick
+9993284 > tick
+10092849 > tick
+10092850 > tick
+10197364 > tick
+10198700 > tick
+10304674 > tick
+10305968 > tick
+10410468 > tick
+10410475 > click 0 8 45 0 pickup minecraft:shield*1 45=-
+10410475 > tick
+10515311 > tick
+10515312 > tick
+10631103 > tick
+10631104 > tick
+10631105 > tick
+10721659 > tick
+10721661 > move 0.5,100,0.5 - on_ground
+10721662 > tick
+10821918 > tick
+10823136 > tick
+10923821 > tick
+10923822 > tick
+10976093 < slot 0 9 37 minecraft:shield*1
+10976097 < cursor -
+11023711 > tick
+11025003 > tick
+11123926 > tick
+11123927 > tick
+11238994 > tick
+11238995 > tick
+11344122 > tick
+11344124 > tick
+11441459 > tick
+11441460 > tick
+11536563 > tick
+11544097 > tick
+11645264 > tick
+11645265 > tick

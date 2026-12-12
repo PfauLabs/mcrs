@@ -610,12 +610,11 @@ Provenance: `source_suggested`. Kind: client agreement. Confidence: medium.
   1. The entry makes a tooltip request when `S` holds a stack and `C` holds the empty stack.
   2. The request is the request of a widget with the delay 0 (`client-widget.md`, WID-TIP-001).
      The bounds of the widget are the entry area of `S`.
-  3. The text of the request is the parts of CCS-TIP-002, with a line break between two parts.
-     The text wraps at the width 170 (WID-TIP-002). Each wrapped row is a line of
-     `client-tooltip.md`.
-  4. The request has the gap after the first line (`client-tooltip.md`, TIP-BOX-001). This is an
-     exception to WID-TIP-002, step 3.
-  5. The position is that of WID-TIP-003, with `bh` = 16.
+  3. The lines of the request are the item tooltip of WID-TIP-006, with the parts of CCS-TIP-002
+     as `T0` to `Tm−1`. Each row is a line of `client-tooltip.md`.
+  4. The request has the gap after the rows of the first part, as WID-TIP-006, step 3, states
+     (`client-tooltip.md`, TIP-BOX-001).
+  5. The position is that of WID-TIP-006, steps 4 and 5.
   6. When CCS-TIP-002 gives no part, the entry makes no request.
 - **Postconditions:**
   - A slot with the empty stack makes no request in a generic menu.

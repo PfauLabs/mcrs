@@ -17,7 +17,7 @@ fn a_start_with_only_its_pieces_reads_zero_counts_and_writes_every_key() {
     structures.put_component("starts", starts);
     root.put_component("structures", structures);
     let (blocks, biomes) = (PaletteNames::new(), PaletteNames::new());
-    let chunk = parse_chunk(&nbt_bytes(&root), &blocks, &biomes).unwrap();
+    let chunk = parse_chunk(&nbt_bytes(&root), &blocks, &biomes, |_| true).unwrap();
     let kept = chunk.structures.starts.values().next().unwrap();
     assert_eq!(kept.references, 0);
 
@@ -71,7 +71,7 @@ struct StructureCase {
 
 const STRUCTURE_CHUNK: ColumnPos = ColumnPos::new(2, -3);
 
-fn structure_cases() -> [StructureCase; 4] {
+fn structure_cases() -> [StructureCase; 6] {
     use DroppedStructure;
     use StructureCase as Case;
 
@@ -120,7 +120,7 @@ fn structure_cases() -> [StructureCase; 4] {
                 ("minecraft:jungle_pyramid", NbtTag::LongArray(Vec::new())),
             ],
             kept_starts: &["minecraft:desert_pyramid", "mymod:tower"],
-            kept_references: &[],
+            kept_references: &[("minecraft:jungle_pyramid", &[])],
             dropped: vec![
                 DroppedStructure::StartId("Not An Id".into()),
                 DroppedStructure::ReferenceId("Not An Id".into()),
@@ -140,6 +140,36 @@ fn structure_cases() -> [StructureCase; 4] {
                 structure: rl("minecraft:ocean_ruin_cold"),
                 chunk: ColumnPos::new(11, -3),
             }],
+            written_as_read: false,
+        },
+        Case {
+            what: "a reference to a structure the registry lacks",
+            starts: Vec::new(),
+            references: vec![
+                ("mymod:ghost", NbtTag::LongArray(vec![packed_chunk(2, -3)])),
+                (
+                    "minecraft:shipwreck",
+                    NbtTag::LongArray(vec![packed_chunk(2, -3)]),
+                ),
+            ],
+            kept_starts: &[],
+            kept_references: &[("minecraft:shipwreck", &[(2, -3)])],
+            dropped: vec![DroppedStructure::UnknownReference(rl("mymod:ghost"))],
+            written_as_read: false,
+        },
+        Case {
+            what: "a start of a structure the registry lacks, far from its column",
+            starts: vec![
+                ("mymod:ghost", structure_start(pos, piece())),
+                (
+                    "minecraft:shipwreck",
+                    structure_start(ColumnPos::new(40, 40), piece()),
+                ),
+            ],
+            references: Vec::new(),
+            kept_starts: &["minecraft:shipwreck"],
+            kept_references: &[],
+            dropped: vec![DroppedStructure::UnknownStart(rl("mymod:ghost"))],
             written_as_read: false,
         },
     ]
@@ -168,7 +198,10 @@ fn structure_starts_load_keyed_by_structure_and_write_back_unchanged() {
         let mut root = chunk_nbt(pos.x, pos.z, Vec::new());
         root.put_component("structures", structures.clone());
         let (blocks, biomes) = (PaletteNames::new(), PaletteNames::new());
-        let chunk = parse_chunk(&nbt_bytes(&root), &blocks, &biomes).unwrap();
+        let chunk = parse_chunk(&nbt_bytes(&root), &blocks, &biomes, |id| {
+            id != "mymod:ghost"
+        })
+        .unwrap();
 
         let starts: Vec<&str> = chunk
             .structures
@@ -205,8 +238,12 @@ fn structure_starts_load_keyed_by_structure_and_write_back_unchanged() {
                 "{what}"
             );
         }
-        let read = parse_chunk(&written, &blocks, &biomes).unwrap();
-        assert_eq!(read.structures, chunk.structures, "{what}");
+        let read = parse_chunk(&written, &blocks, &biomes, |_| true).unwrap();
+        let mut written_structures = chunk.structures.clone();
+        written_structures
+            .references
+            .retain(|_, chunks| !chunks.is_empty());
+        assert_eq!(read.structures, written_structures, "{what}");
         assert!(read.decode_report.is_clean(), "{what}");
     }
 }

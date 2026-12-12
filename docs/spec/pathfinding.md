@@ -137,7 +137,7 @@ These subjects are out of scope:
 - The data pack: the block tags `pathfinding/open`, `pathfinding/drop_down`,
   `pathfinding/powder_snow`, `pathfinding/rails`, `pathfinding/damaging`, `pathfinding/leaves`,
   `pathfinding/sticky`, `pathfinding/avoid_in_air`, `pathfinding/damage_cautious`, `fire`,
-  `campfires`, `fences`, `walls`, `doors`, `cauldrons` and `air`. In `26.4-snapshot-7`,
+  `campfires`, `fences`, `walls`, `doors`, `cauldrons` and `air`. In `26.4`,
   `pathfinding/drop_down` holds `#trapdoors`, `lily_pad` and `big_dripleaf`.
 ## 1. Path types
 
@@ -778,7 +778,8 @@ A set of the mob speed also sets the forward input to the same value.
    `mcrs_minecraft_core::mth`. Turn the yaw to `r` by at most 90 degrees: let `e` be
    `wrap(r - yaw)`, limited to `[-90, 90]`. The new yaw is `yaw + e`, plus 360 when it is less than
    0, minus 360 when it is more than 360, in f32. `wrap(a)` is `a mod 360.0F`, minus 360 when it is
-   180 or more, plus 360 when it is less than -180.
+   180 or more, plus 360 when it is less than -180. When the mob has the flag "look override" in
+   this tick (`mob-goals.md`, GOAL-CTL-010), the yaw does not change, and steps 4 and 5 still run.
 4. Set the mob speed to `f32(k × v)`, as in PATH-MOV-001.
 5. Start a jump when one of these is true:
    - `dy` is more than the step height and `dx² + dz²` is less than `max(1.0F, width)`;

@@ -13,7 +13,7 @@ use mcrs_minecraft_protocol::uuid::Uuid;
 
 fn make_app() -> App {
     let mut app = App::new();
-    app.add_plugins(LoginPlugin);
+    app.add_plugins(LoginPlugin::offline());
     app.init_resource::<mcrs_minecraft_engine_session::PlayerSessionCounter>();
     app.init_resource::<DimInputs>();
     app.add_message::<InboundPlayerDespawn>();

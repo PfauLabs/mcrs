@@ -91,14 +91,8 @@ pub(crate) fn decode_clientbound(
         "set_entity_motion" if is_player(r, player)? => {
             Event::Motion(LpVec3::decode(r)?.0.to_array())
         }
-        "explode" => {
-            let _center = vec3(r)?;
-            let _radius = f32::decode(r)?;
-            let _block_count = i32::decode(r)?;
-            if !bool::decode(r)? {
-                return Ok(Play::Events(Vec::new()));
-            }
-            Event::Explosion(vec3(r)?)
+        "add_entity_motion" if is_player(r, player)? => {
+            Event::Explosion(LpVec3::decode(r)?.0.to_array())
         }
         "player_abilities" => {
             let packet = ClientboundPlayerAbilities::decode(r)?;

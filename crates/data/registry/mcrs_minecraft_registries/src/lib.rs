@@ -33,7 +33,7 @@ pub use mcrs_minecraft_wire::{BlockStates, FromWire, WireId, WireNames, wire_as_
 pub use network::NetworkSnapshot;
 pub use origin::Origin;
 pub use refs::{Checked, Inline, KeySet, Named, Ref, Refs, Resolved};
-pub use registries::{Registries, Stage};
+pub use registries::{Holding, Registries, Stage};
 pub use registry::{DataValue, Entries, Names, Registry};
 pub use source::Source;
 pub use tag_entry::TagEntry;

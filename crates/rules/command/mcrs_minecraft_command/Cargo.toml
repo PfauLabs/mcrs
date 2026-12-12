@@ -20,6 +20,7 @@ mcrs_command_graph.workspace = true
 mcrs_command_reader.workspace = true
 mcrs_command_syntax.workspace = true
 mcrs_minecraft_core.workspace = true
+mcrs_minecraft_loot.workspace = true
 mcrs_minecraft_nbt.workspace = true
 mcrs_minecraft_snbt.workspace = true
 mcrs_minecraft_wire.workspace = true

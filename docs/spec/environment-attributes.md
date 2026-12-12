@@ -456,8 +456,8 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
 
 - **Inputs:** an attribute and a position `p` (three doubles).
 - **Behavior:**
-  1. When the read comes from the client frame (ENVA-LAYER-007) and the attribute is spatially
-     interpolated, use ENVA-LAYER-004.
+  1. When the read comes from the client frame (ENVA-LAYER-007) or from a layer trace
+     (ENVA-LAYER-009), and the attribute is spatially interpolated, use ENVA-LAYER-004.
   2. Otherwise take the biome that the chunk stores for the 4 × 4 × 4 cell that contains the
      block `(floor(p_x), floor(p_y), floor(p_z))`. Apply the entry of that biome for the
      attribute.
@@ -467,7 +467,7 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
 ### ENVA-LAYER-004: Spatial interpolation of biomes
 
 - **Inputs:** a spatially interpolated attribute, the value `v` before the biome layer, and the
-  camera position `p`.
+  position `p`. `p` is the camera position of a frame, or the position of a layer trace.
 - **Behavior:**
   1. Let `q = p / 4 − (0.5, 0.5, 0.5)`, in doubles. Let `i = floor(q)` and `f = q − i` on each
      axis.
@@ -554,6 +554,39 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
   with no change between them give the same value.
 
 Provenance: `source_suggested`. Kind: semantic. Confidence: high.
+
+### ENVA-LAYER-009: Layer trace
+
+- **Inputs:** an attribute and a position `p` (three doubles).
+- **Behavior:** the trace is a list of rows and a final value. A row has a kind, a value, a flag
+  "disabled", and optionally an index and a modifier text.
+  1. When the attribute has at least one layer, the first row has the kind `Base value`, no index and
+     no modifier text. Its value is the
+     default of ENVA-TYPE-006. Each layer of ENVA-LAYER-001 that is a dimension entry and that
+     precedes all other layers has no row of its own. The base value includes these layers.
+  2. Each other layer of ENVA-LAYER-001 gives one row, in the order of ENVA-LAYER-001. The index
+     of the row is the number of layers before it, from 0. The value of the row is the value
+     after that layer.
+  3. The kind of a row is one of these names. A dimension entry has `Constant`. The biome layer has
+     `Biome`. A timeline track has `Timeline`. The weather layer has `Time-based`.
+  4. The modifier text of a row is the modifier of the entry or of the track with its argument. The
+     text of a `Biome` row is the registry id of the biome at the block `(floor(p_x), floor(p_y),
+     floor(p_z))`, and then the modifier of the entry of that biome, when the biome has an entry for
+     the attribute. A row of another kind has no modifier text.
+  5. A non-positional attribute reads no position. A positional layer then leaves the value as it
+     is, and a `Biome` row has no modifier text.
+  6. The final value is the value after the last row, after sanitize (ENVA-TYPE-004).
+  7. An attribute that has no layer has an empty list of rows. Its final value is the default of
+     ENVA-TYPE-006.
+- **Postconditions:** the value of each row is the value that a read at `p` has after that layer.
+  The row of a `Biome` layer uses ENVA-LAYER-003 and ENVA-LAYER-004 for its value. A layer that a
+  debug tool disables gives a row with the flag set, and the value of that layer is the value
+  before it.
+- **Notes:** the biome layer exists only for an attribute that at least one biome sets. The
+  command `/environmentattribute` shows this trace. The specification of that command owns the
+  text format.
+
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: ENVA-TEST-003.
 
 ---
 
@@ -801,6 +834,24 @@ Confidence: high.
   agrees within 3 of 255 in each channel.
 
 Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
+
+### ENVA-TEST-003: Layer trace
+
+- **Inputs:** a world in the overworld with clear weather, and the default data pack.
+- **Behavior:**
+  1. Run `environmentattribute minecraft:visual/sky_color get` at a position in a plains biome,
+     and at a position in a swamp biome.
+  2. Run it again at the same positions while it rains.
+  3. Run `environmentattribute minecraft:gameplay/can_start_raid get` at the same positions.
+- **Postconditions:** the trace of the sky colour has the `Base value` row, then a `Biome` row, then
+  at least one `Timeline` row, and a `Time-based` row while it rains. The `Biome` row names the
+  biome of the position. No layer of the overworld sets the raid attribute (ENVA-LAYER-009, item 7).
+  Its trace thus has no row, not even a `Base value` row. Its final value is `true` at both
+  positions.
+
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
+
+---
 
 ---
 

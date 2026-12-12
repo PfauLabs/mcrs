@@ -3,7 +3,7 @@ use bevy_ecs::prelude::{Query, Res};
 use bevy_ecs::system::SystemParam;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block::definition::schema::BlockProperty;
-use mcrs_minecraft_command::Lookup;
+use mcrs_minecraft_command::{Lookup, LootCheck, LootDefinition, LootFault};
 use mcrs_minecraft_command_argument::TimeLookup;
 use mcrs_minecraft_command_argument_vanilla::{ArgumentError, BlockLookup, VanillaArgument};
 use mcrs_minecraft_command_context::{CommandContext, CommandSet, CommandTargets};
@@ -16,12 +16,18 @@ use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::MotionState;
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob::MobIndex;
+use mcrs_minecraft_engine_player_state::ClientOnGround;
+use mcrs_minecraft_engine_shared::Weather;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::TileKey;
+use mcrs_minecraft_environment::WorldClocks;
+use mcrs_minecraft_loot_table::BakedLoot;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::ResourceLocation;
 
+use crate::loot_check::LootChecker;
 use crate::mob_view::MobView;
+use crate::player_view::PlayerView;
 
 pub struct VanillaCommands;
 
@@ -54,6 +60,7 @@ impl CommandSet for VanillaCommands {
         "gamerule",
         "weather",
         "tick",
+        "environmentattribute",
     ];
 }
 
@@ -65,9 +72,13 @@ pub struct VanillaWorld<'w, 's> {
     bans: Option<Res<'w, BanList>>,
     registries: Option<Res<'w, CurrentRegistries>>,
     blocks: Option<Res<'w, Blocks>>,
+    loot: Option<Res<'w, BakedLoot>>,
     dimension_type: Query<'w, 's, &'static DimensionTypeId>,
     mobs: Query<'w, 's, MobItem>,
     index: Option<Res<'w, MobIndex>>,
+    grounded: Query<'w, 's, &'static ClientOnGround>,
+    weather: Option<Res<'w, Weather>>,
+    clocks: Option<Res<'w, WorldClocks>>,
 }
 
 type MobItem = (
@@ -121,13 +132,49 @@ impl VanillaWorld<'_, '_> {
         (view.id == source.id).then_some(view)
     }
 
+    pub(crate) fn mob_of(&self, entity: Entity) -> Option<MobView<'_>> {
+        self.mobs.get(entity).ok().map(mob_view)
+    }
+
+    pub(crate) fn player_of(&self, entity: Entity) -> Option<PlayerView> {
+        let player = self
+            .targets
+            .players
+            .iter()
+            .find(|player| player.entity == Some(entity))?;
+        Some(PlayerView {
+            position: player.transform.translation,
+            on_ground: self.grounded.get(entity).is_ok_and(|ground| ground.0),
+        })
+    }
+
     pub fn mob_by_uuid(&self, uuid: u128) -> Option<MobView<'_>> {
         let entity = self.index.as_deref()?.get(EntityUuid::from_u128(uuid))?;
         self.mobs.get(entity).ok().map(mob_view)
     }
 
+    pub(crate) fn weather(&self) -> Option<&Weather> {
+        self.weather.as_deref()
+    }
+
+    pub(crate) fn clocks(&self) -> Option<&WorldClocks> {
+        self.clocks.as_deref()
+    }
+
     pub fn blocks(&self) -> Option<&Blocks> {
         self.blocks.as_deref()
+    }
+
+    pub fn loot(&self) -> Option<&BakedLoot> {
+        self.loot.as_deref()
+    }
+
+    pub fn loot_checker(&self) -> Option<LootChecker<'_>> {
+        Some(LootChecker {
+            loot: self.loot()?,
+            definitions: self.blocks.as_deref()?,
+            registries: self.registries.as_deref()?,
+        })
     }
 }
 
@@ -147,6 +194,17 @@ impl Lookup for VanillaWorld<'_, '_> {
         entry: ResourceLocation<'static>,
     ) -> bool {
         self.registry_lookup().tag_contains(registry, tag, entry)
+    }
+
+    fn check_loot(
+        &self,
+        check: LootCheck,
+        definition: LootDefinition<'_>,
+    ) -> Result<(), LootFault> {
+        let Some(checker) = self.loot_checker() else {
+            return Err(LootFault::Unresolved("the loot tables are not loaded"));
+        };
+        checker.check(check, definition)
     }
 
     fn player_names(&self) -> impl Iterator<Item = &str> {

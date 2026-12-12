@@ -1,4 +1,4 @@
-use crate::camera_distance::{self, ThirdPerson, View, VisualShapes};
+use crate::camera_distance::{self, NEAR_PLANE, ThirdPerson, View, VisualShapes};
 use bevy::camera::CameraUpdateSystems;
 use bevy::core_pipeline::tonemapping::Tonemapping;
 use bevy::input::common_conditions::input_just_pressed;
@@ -9,7 +9,7 @@ use bevy::render::view::Msaa;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_client_options::{ClientOptions, VIEW_DISTANCE_DEFAULT};
 use mcrs_minecraft_client_player::{
-    LocalMotion, LocalPlayerTick, PreviousPosition, Sprint, eye_height,
+    LocalMotion, LocalPlayerBody, LocalPlayerTick, PreviousPosition, Sprint, eye_height,
 };
 use mcrs_minecraft_client_session::{
     ChunkCacheRadius, Player, RequestedViewDistance, look_direction,
@@ -17,7 +17,9 @@ use mcrs_minecraft_client_session::{
 use mcrs_minecraft_engine_entity::Transform as PhysicsTransform;
 use mcrs_minecraft_engine_entity_visual::CameraMode;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
+use mcrs_minecraft_entity_visual::{Living, SyncedData};
 use mcrs_minecraft_game_mode::Abilities;
+use mcrs_minecraft_numeric::lerp;
 use mcrs_minecraft_render_frame::CameraOrigin;
 use mcrs_minecraft_render_terrain::RenderDistance;
 
@@ -29,7 +31,7 @@ const MAX_MOVEMENT_SPEED: f64 = 1024.0;
 const FLYING_MODIFIER: f32 = 1.1;
 const MIN_ZOOM: f32 = 0.1;
 const MAX_ZOOM: f32 = 1.5;
-const NEAR_PLANE: f32 = 0.05;
+const DEATH_ZOOM_TICKS: f32 = 20.0;
 const BLOCKS_PER_CHUNK_OF_RENDER_DISTANCE: f32 = 64.0;
 const CLOUD_RANGE: u8 = 128;
 const BLOCKS_PER_CHUNK_OF_CLOUD_RANGE: f32 = 16.0;
@@ -194,8 +196,26 @@ fn target_zoom(motion: Motion, walking_speed: f32, effect_scale: f32) -> f32 {
 }
 
 #[must_use]
-fn field_of_view(options: FovOptions, zoom: Smoothed, partial_tick: f32) -> f32 {
-    f32::from(options.fov) * zoom.at(partial_tick)
+fn field_of_view(
+    options: FovOptions,
+    zoom: Smoothed,
+    partial_tick: f32,
+    death_time: Option<u32>,
+) -> f32 {
+    let mut fov = f32::from(options.fov) * zoom.at(partial_tick);
+    if let Some(death_time) = death_time {
+        let elapsed = u16::try_from(death_time).unwrap_or(u16::MAX);
+        let ticks = (f32::from(elapsed) + partial_tick).min(DEATH_ZOOM_TICKS);
+        let zoom_out = (1.0 - 500.0 / (ticks + 500.0)) * 2.0 + 1.0;
+        fov /= lerp(options.effect_scale, 1.0, zoom_out);
+    }
+    fov
+}
+
+#[must_use]
+fn death_time(body: &Query<(&Living, &SyncedData), With<LocalPlayerBody>>) -> Option<u32> {
+    let (living, data) = body.single().ok()?;
+    data.is_dying().then_some(living.death_time)
 }
 
 #[must_use]
@@ -339,13 +359,15 @@ fn place_camera(
         With<Player>,
     >,
     third_person: ThirdPerson,
+    body: Query<(&Living, &SyncedData), With<LocalPlayerBody>>,
     camera: Single<
         (&mut CameraFilters, &mut Transform, &mut Projection),
         (With<PlayerCamera>, Without<Player>),
     >,
     origin: Option<ResMut<CameraOrigin>>,
 ) {
-    let (current, previous, motion, abilities, sprint, instances, mut body) = player.into_inner();
+    let (current, previous, motion, abilities, sprint, instances, mut body_transform) =
+        player.into_inner();
     let (mut filters, mut camera, mut projection) = camera.into_inner();
     let flight = Motion {
         flying: flies(motion),
@@ -359,7 +381,7 @@ fn place_camera(
 
     let frame_position = previous.lerp(current.translation, time.overstep_fraction_f64());
     let eye = frame_position + DVec3::Y * f64::from(filters.eye.at(partial_tick));
-    let fov_degrees = field_of_view(*options, filters.zoom, partial_tick);
+    let fov_degrees = field_of_view(*options, filters.zoom, partial_tick, death_time(&body));
     let mode = third_person.mode();
     let (yaw, pitch) =
         camera_distance::view_angles(mode, current.rotation.yaw(), current.rotation.pitch());
@@ -371,7 +393,12 @@ fn place_camera(
             position: eye,
             direction,
         };
-        let distance = third_person.distance(instances, view);
+        let aspect_ratio = match projection.as_ref() {
+            Projection::Perspective(perspective) => perspective.aspect_ratio,
+            _ => 1.0,
+        };
+        let offset = camera_distance::corner_offset(fov_degrees, options.fov, aspect_ratio);
+        let distance = third_person.distance(instances, view, offset);
         eye - direction * f64::from(distance)
     };
     let placed = Transform {
@@ -380,7 +407,7 @@ fn place_camera(
         ..Transform::IDENTITY
     };
     camera.set_if_neq(placed);
-    body.set_if_neq(Transform::from_translation(frame_position.as_vec3()));
+    body_transform.set_if_neq(Transform::from_translation(frame_position.as_vec3()));
     if let Some(mut origin) = origin {
         origin.set_if_neq(CameraOrigin::of(position));
     }
@@ -425,11 +452,26 @@ mod tests {
             let fov = f32::from(options.fov) * filters.zoom.current;
             assert!((fov - expected).abs() < 1e-4, "{fov} != {expected}");
         }
-        let between = field_of_view(options, filters.zoom, 0.25);
+        let between = field_of_view(options, filters.zoom, 0.25, None);
         assert!(
             (between - 87.918_36).abs() < 1e-3,
             "a quarter of the way from 87.828125 to 88.18906 is {between}"
         );
+    }
+
+    #[test]
+    fn dying_narrows_the_field_of_view_by_the_effect_scale() {
+        let zoom = Smoothed::settled(1.0);
+        let cases = [(1.0, 65.0), (0.5, 67.4), (0.0, 70.0)];
+        for (effect_scale, expected) in cases {
+            let options = FovOptions {
+                fov: 70,
+                effect_scale,
+            };
+            let fov = field_of_view(options, zoom, 0.0, Some(20));
+            assert!((fov - expected).abs() < 0.1, "{effect_scale}: {fov}");
+            assert_eq!(field_of_view(options, zoom, 0.0, None), 70.0);
+        }
     }
 
     #[test]

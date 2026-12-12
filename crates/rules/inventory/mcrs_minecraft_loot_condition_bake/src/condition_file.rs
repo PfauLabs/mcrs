@@ -10,6 +10,7 @@ use mcrs_minecraft_location_predicate::LocationPredicate;
 use mcrs_minecraft_loot_condition::{AttributeCheck, EnvironmentNumber, EnvironmentRead};
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_path::NbtPath;
+use mcrs_minecraft_nbt_serde::{nbt_flag, optional_flag};
 use mcrs_minecraft_predicate::{DamageSourcePredicate, EntityPredicate};
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_resource::ResourceLocationBuf;
@@ -93,7 +94,9 @@ pub(crate) enum ConditionShape {
     },
     #[serde(rename = "minecraft:weather_check", alias = "weather_check")]
     WeatherCheck {
+        #[serde(default, deserialize_with = "optional_flag")]
         raining: Option<bool>,
+        #[serde(default, deserialize_with = "optional_flag")]
         thundering: Option<bool>,
     },
     #[serde(rename = "minecraft:time_check", alias = "time_check")]
@@ -116,7 +119,10 @@ pub(crate) enum ConditionShape {
         rename = "minecraft:enchantment_active_check",
         alias = "enchantment_active_check"
     )]
-    EnchantmentActiveCheck { active: bool },
+    EnchantmentActiveCheck {
+        #[serde(deserialize_with = "nbt_flag")]
+        active: bool,
+    },
     #[serde(
         rename = "minecraft:environment_attribute_check",
         alias = "environment_attribute_check"

@@ -2,7 +2,7 @@
 
 | Field | Value |
 |-------|-------|
-| Protocol version | `1073742169` |
+| Protocol version | `778` |
 
 Source of these values: `assets/minecraft/version.json`.
 
@@ -735,12 +735,12 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
      - the widget is focused and the last input device is a keyboard value.
   2. The time of the start is the clock of the client, in milliseconds, in the first frame in
      which the widget wants its tooltip.
-  3. In a frame in which the widget wants its tooltip, and more than `d` ms passed since the
+  3. In a frame in which the widget wants its tooltip, and at least `d` ms passed since the
      start, the widget makes a tooltip request.
   4. When the widget does not want its tooltip in a frame, the next start is a new start.
   5. A widget with no tooltip text makes no request.
-- **Postconditions:** with `d` = 0, the tooltip shows from the second frame of the hover, when
-  that frame is at least 1 ms later. A screen can give a widget a delay, for example 500 ms.
+- **Postconditions:** with `d` = 0, the tooltip shows from the first frame in which the widget
+  wants it. A screen can give a widget a delay, for example 500 ms.
 
 Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
 
@@ -751,7 +751,8 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
   1. The lines are the tooltip text, wrapped at the width 170.
   2. The lines change when the language of the client changes.
   3. The content box and the background are as `client-tooltip.md`, TIP-BOX-001, TIP-BOX-002,
-     TIP-BG-001 and TIP-BG-002, state. The tooltip of a widget has no gap after the first line.
+     TIP-BG-001 and TIP-BG-002, state. The tooltip of a widget has no gap, except the item
+     tooltip of WID-TIP-006.
 - **Postconditions:** no line of the tooltip of a widget is wider than 170, except a single
   word that is wider.
 
@@ -759,7 +760,8 @@ Provenance: `source_suggested`. Kind: layout. Confidence: medium.
 
 ### WID-TIP-003: Position at the mouse
 
-- **Inputs:** the hovered widget with the bounds (`bx`, `by`, `bw`, `bh`), the mouse position
+- **Inputs:** the hovered widget with a tooltip that is not an item tooltip (WID-TIP-006), with
+  the bounds (`bx`, `by`, `bw`, `bh`), the mouse position
   (`mx`, `my`), W and H. The content box has the width `w` and the height `h`.
 - **Behavior:**
   1. Set `x` = `mx + 12`. If `x + w > W − 5`, set `x` = `max(mx − 12 − w, 9)`.
@@ -800,11 +802,35 @@ Provenance: `source_suggested`. Kind: layout. Confidence: medium.
   3. A request of a widget that is not focused obeys TIP-REQ-001, step 4: the first request
      stays.
   4. The tooltip of a widget uses the position of WID-TIP-003 or WID-TIP-004, not TIP-POS-001.
+     The exception is a hovered item tooltip (WID-TIP-006).
 - **Postconditions:** while the player moves the focus with keys and the mouse is on another
   widget, the tooltip of the focused widget shows. A key can make a tooltip request through
   the focus.
 
 Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
+
+### WID-TIP-006: The item tooltip of a widget
+
+- **Inputs:** a widget that shows the tooltip of an item stack, for example a slot, with the
+  lines `T0` to `Tm−1` of that tooltip, `m` ≥ 1, and the effective `split_lines` of the stack
+  (`item-stack.md`, STK-SHP-017).
+- **Behavior:**
+  1. With `split_lines` true, the title is `T0`. The client wraps `T0` alone at the width 170.
+     It joins the lines `T1` to `Tm−1` with a line break and wraps the joined text at the width
+     170. The lines of the tooltip are the rows of the title, then the rows of the joined text.
+     When `m` = 1, the joined text is empty and adds no row.
+  2. With `split_lines` false, no line wraps. Each of `T0` to `Tm−1` is one line.
+  3. The count `c` of lines before the gap is the count of rows of the title in step 1, and 1
+     in step 2. The tooltip has the gap of `client-tooltip.md`, TIP-BOX-001, after the line
+     `c − 1`.
+  4. When the widget is hovered, the position is that of `client-tooltip.md`, TIP-POS-001, at the
+     mouse position. The bounds of the widget do not change it.
+  5. When the widget is focused with a keyboard value, and not hovered, the position is that of
+     WID-TIP-004.
+- **Postconditions:** a title that wraps to two rows has the gap after the second row. An item
+  tooltip with no line `T1` and no image has no gap.
+
+Provenance: `source_suggested`. Kind: layout. Confidence: medium.
 
 ---
 
@@ -1433,10 +1459,12 @@ and `W` are 6 GUI units wide, `i` is 2 wide and U+0020 is 4 wide.
 - **Behavior:**
   1. The inner left is `ix = x + 4`. The inner top is `iy = y + 4`.
   2. The wrap width is `ww = w − 8`. A wrap width less than 1 counts as 1.
-  3. The use gets the value notification after each change of the value
+  3. The user gets the value notification after each change of the value
      (`client-edit-box.md`, EDIT-API-001).
+  4. The user can change the text colour after the user made the box. The new colour applies to the
+     text of the next frame. It does not change the placeholder and the cursor colour.
 - **Postconditions:** a dialog sets the options as `dialog.md`, DLG-CTL-005 and DLG-CTL-007,
-  state.
+  state. It changes the text colour in DLG-CTL-009.
 
 Provenance: `source_suggested`. Kind: layout. Confidence: medium. Experiment: show the test box
 with no `height`. The box is 108 × 44, and the text starts 4 GUI units right of the left edge.

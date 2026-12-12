@@ -12,8 +12,8 @@ use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarge
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_network::OutboundReceiver;
 use mcrs_minecraft_network::ServerSideConnection;
-use mcrs_minecraft_network::SwitchMode;
 use mcrs_minecraft_network::metrics::BridgeTelemetry;
+use mcrs_minecraft_protocol::LoginVersion;
 use mcrs_minecraft_protocol::Packet;
 use mcrs_minecraft_protocol::packets::login::clientbound::LoginCompression;
 use mcrs_minecraft_protocol::{CompressionThreshold, Decode, PacketDecoder};
@@ -220,7 +220,7 @@ fn a_shared_column_is_framed_once_for_each_threshold() {
     let mut sockets = Vec::new();
     for threshold in thresholds {
         let (mut raw, rx) = mock_connection::make_mock_raw_connection();
-        raw = raw.with_switch_mode(SwitchMode::Immediate);
+        raw = raw.with_login_version(LoginVersion::V26_3);
         if let Some(threshold) = threshold {
             raw.announce_compression(CompressionThreshold(threshold));
         }

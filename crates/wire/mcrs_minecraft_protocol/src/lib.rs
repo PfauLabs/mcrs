@@ -21,6 +21,7 @@ pub mod decode;
 pub mod encode;
 pub mod frame;
 pub mod handshake;
+mod login_version;
 mod packet_kind;
 pub mod packets;
 pub mod profile;
@@ -35,6 +36,7 @@ use std::io::Write;
 pub use decode::PacketDecoder;
 use derive_more::{From, Into};
 pub use encode::{PacketEncoder, WritePacket};
+pub use login_version::{KeyForm, LoginVersion, PROTOCOL_26_3, SwitchMode};
 pub use mcrs_minecraft_wire::{
     Bounded, Context, Decode, Encode, Error, ErrorKind, RawBytes, Result, VarInt, VarLong,
 };

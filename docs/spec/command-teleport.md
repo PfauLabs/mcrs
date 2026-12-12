@@ -16,8 +16,7 @@ It does not prescribe an architecture.
   (CMD-TP-006).
 - **Spawnable bounds**: the block positions with `−30 000 000 ≤ x < 30 000 000`,
   `−30 000 000 ≤ z < 30 000 000` and `−20 000 000 ≤ y < 20 000 000`.
-- Provenance labels: `registry.md`, section 0.3. ID prefix: `CMD-TP`. None of the experiments
-  has been run.
+- Provenance labels: `registry.md`, section 0.3. ID prefix: `CMD-TP`.
 
 ---
 
@@ -114,6 +113,7 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
      victim is removed, or when the game cannot create the victim in the other dimension.
   5. If there is a facing target, the victim turns to face it (CMD-TP-011). A player also
      receives `player_look_at` after `player_position` (kind: wire, CMD-TP-012).
+     A mob also gets the flag "look override" (`mob-goals.md`, GOAL-CTL-010).
   6. Unless the victim is a living entity that glides with elytra, its vertical velocity
      becomes 0, and it is on the ground.
   7. A mob stops its path.

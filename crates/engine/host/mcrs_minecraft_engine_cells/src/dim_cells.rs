@@ -49,7 +49,7 @@ use mcrs_minecraft_engine_dimension::{EntityIdRange, GameRules};
 use mcrs_minecraft_engine_dimensions::RunningDimensions;
 use mcrs_minecraft_engine_player_flow::PersistedSnapshotExt;
 use mcrs_minecraft_engine_player_flow::PlayerTransfer;
-use mcrs_minecraft_engine_shared::OpList;
+use mcrs_minecraft_engine_shared::{OpList, Weather};
 use mcrs_minecraft_engine_tick::{BirthClock, GamePause, TickPace};
 
 pub struct DimCellsPlugin;
@@ -989,6 +989,7 @@ struct Globals {
     pause: GamePause,
     birth_clock: BirthClock,
     clocks: Option<WorldClocks>,
+    weather: Option<Weather>,
     ops: Option<OpList>,
     whitelist: Option<Whitelist>,
     bans: Option<BanList>,
@@ -1011,6 +1012,7 @@ impl Globals {
                 .copied()
                 .unwrap_or_default(),
             clocks: changed(host),
+            weather: changed(host),
             ops: changed(host),
             whitelist: changed(host),
             bans: changed(host),
@@ -1043,6 +1045,7 @@ impl Globals {
             pause: self.pause,
             birth_clock: self.birth_clock,
             clocks: self.clocks.clone(),
+            weather: self.weather,
             ops: self.ops.clone(),
             whitelist: self.whitelist.clone(),
             bans: self.bans.clone(),

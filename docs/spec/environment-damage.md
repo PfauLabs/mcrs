@@ -134,13 +134,17 @@ tags that this document reads. A type outside the tag has no immunity that the t
 
 | Tag | Members of this version | Rule |
 |-----|-------------------------|------|
-| `immune_to_freezing` | `stray`, `polar_bear`, `snow_golem`, `wither`, `frostbite`, `zombie`, `drowned`, `husk` | ENV-FRZ-004 |
+| `immune_to_freezing` | `polar_bear`, `snow_golem`, the tag `undead` | ENV-FRZ-002 |
 | `freeze_hurts_extra_types` | `strider`, `blaze`, `magma_cube` | ENV-FRZ-003 |
 | `can_breathe_under_water` | the tag `undead`, `axolotl`, `frog`, `guardian`, `elder_guardian`, `turtle`, `glow_squid`, `cod`, `pufferfish`, `salmon`, `squid`, `tropical_fish`, `tadpole`, `armor_stand`, `copper_golem`, `nautilus` | ENV-AIR-005 |
 | `dismounts_underwater` | `camel`, `chicken`, `donkey`, `happy_ghast`, `horse`, `llama`, `mule`, `pig`, `ravager`, `spider`, `strider`, `trader_llama`, `zombie_horse` | ENV-AIR-007 |
 | `powder_snow_walkable_mobs` | `rabbit`, `endermite`, `silverfish`, `fox`, `frostbite` | section 12 |
 
-The tag `undead` contains the tags `skeletons` and `zombies`, `wither` and `phantom`. The item tag
+The tag `undead` contains the tags `skeletons` and `zombies`, `wither` and `phantom`. The tag
+`skeletons` contains `skeleton`, `stray`, `wither_skeleton`, `skeleton_horse`, `bogged` and
+`parched`. The tag `zombies` contains `zombie_horse`, `camel_husk`, `zombie`, `zombie_villager`,
+`zombified_piglin`, `zoglin`, `drowned`, `husk`, `zombie_nautilus` and `frostbite`. Thus each of
+these types is immune to freezing. The item tag
 `freeze_immune_wearables` contains `leather_boots`, `leather_leggings`, `leather_chestplate`,
 `leather_helmet` and `leather_horse_armor`. The fire-immune property is not a tag. It is data of
 the entity type. `entity-damage.md`, Appendix A lists it, and U2 of that document records the

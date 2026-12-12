@@ -13,6 +13,17 @@ pub const fn row_of(names: &[&str], name: &str) -> Option<i32> {
     None
 }
 
+pub const fn absent_is_valid(base_names: &[&str], typed: &[&str], absent: &[&str]) -> bool {
+    let mut rest = absent;
+    while let [name, tail @ ..] = rest {
+        if row_of(base_names, name).is_none() || row_of(typed, name).is_some() {
+            return false;
+        }
+        rest = tail;
+    }
+    true
+}
+
 const fn same_bytes(mut a: &[u8], mut b: &[u8]) -> bool {
     loop {
         match (a, b) {
@@ -66,8 +77,8 @@ macro_rules! for_each_packet_table {
             }
             login_clientbound: ClientboundLoginPacket<'a>, Login, Clientbound in ($crate::packets::login::clientbound) {
                 "login_disconnect" => ClientboundLoginDisconnect<'a>,
-                "key" => ClientboundHello<'a>,
-                "login_finished" => ClientboundLoginFinished<'a>,
+                "key",
+                "login_finished",
                 "setup_compression" => LoginCompression,
                 "custom_query" => CustomQuery<'a>,
                 "cookie_request",
@@ -75,7 +86,7 @@ macro_rules! for_each_packet_table {
             }
             login_serverbound: ServerboundLoginPacket<'a>, Login, Serverbound in ($crate::packets::login::serverbound) {
                 "hello" => ServerboundHello<'a>,
-                "key" => ServerboundKey<'a>,
+                "key",
                 "custom_query_answer" => ServerboundCustomQueryAnswer<'a>,
                 "login_acknowledged" => ServerboundLoginAcknowledged,
                 "cookie_response" => ServerboundCookieResponse<'a>,
@@ -103,6 +114,7 @@ macro_rules! for_each_packet_table {
                 "clear_dialog",
                 "show_dialog" => ClientboundShowDialog,
                 "code_of_conduct",
+                "commands",
             }
             configuration_serverbound: ServerboundConfigurationPacket<'a>, Configuration, Serverbound in ($crate::packets::configuration::serverbound) {
                 "client_information" => ServerboundClientInformation<'a>,
@@ -119,6 +131,7 @@ macro_rules! for_each_packet_table {
             game_clientbound: ClientboundGamePacket, Game, Clientbound in ($crate::packets::game::clientbound) {
                 "bundle_delimiter" => ClientboundBundleDelimiter,
                 "add_entity",
+                "add_entity_motion",
                 "animate",
                 "award_stats",
                 "block_changed_ack",
@@ -482,9 +495,9 @@ macro_rules! __impl_table_row {
 
 #[macro_export]
 macro_rules! extend_packet_table {
-    ($($table:ident: $enum:ident<'a> extends $($base:ident)::+ in ($($module:tt)*) {
+    ($($table:ident: $enum:ident<'a> extends $($base:ident)::+ $(<$base_lt:lifetime>)? in ($($module:tt)*) {
         $($name:literal => $ty:ident $(<$lt:lifetime>)?,)*
-    })*) => {
+    } $(; absent { $($gone:literal),* $(,)? })?)*) => {
         $(
             pub mod $table {
                 use $($module)* as rows;
@@ -511,6 +524,19 @@ macro_rules! extend_packet_table {
                     out
                 };
                 pub const TYPED: &[&str] = &ALL_TYPED;
+                pub const ABSENT: &[&str] = &[$($($gone),*)?];
+                const _: () = assert!(
+                    $crate::packets::table::absent_is_valid(NAMES, TYPED, ABSENT),
+                    "an absent name is not a row of the base table, or the table types it"
+                );
+
+                fn is_absent(id: i32) -> bool {
+                    usize::try_from(id)
+                        .ok()
+                        .and_then(|row| NAMES.get(row))
+                        .is_some_and(|name| ABSENT.contains(name))
+                }
+
                 pub const STATE: $crate::ConnectionState = base::STATE;
                 pub const SIDE: $crate::PacketSide = base::SIDE;
                 pub const TABLE: $crate::packets::table::Table = $crate::packets::table::Table {
@@ -545,7 +571,7 @@ macro_rules! extend_packet_table {
 
                 #[derive(Debug)]
                 pub enum $enum<'a> {
-                    Base(base::$enum),
+                    Base(base::$enum $(<$base_lt>)?),
                     $($ty(rows::$ty $(<$lt>)?),)*
                 }
 
@@ -564,6 +590,9 @@ macro_rules! extend_packet_table {
                                 });
                         }
                     )*
+                    if is_absent(id) {
+                        return Ok(Decoded::Unknown(id));
+                    }
                     Ok(match base::decode(id, r)? {
                         Decoded::Packet(packet) => Decoded::Packet($enum::Base(packet)),
                         Decoded::NotImplemented(name) => Decoded::NotImplemented(name),
@@ -587,9 +616,73 @@ macro_rules! extend_packet_table {
                                 });
                         }
                     )*
+                    if is_absent(id) {
+                        return Ok($crate::packets::table::Decoded::Unknown(id));
+                    }
                     base::visit(id, r, visitor)
                 }
             }
         )*
     };
+}
+
+extend_packet_table! {
+    login_clientbound_26_3: ClientboundLoginPacket<'a> extends crate::packets::table::login_clientbound<'a> in (crate::packets::login_26_3::clientbound) {
+        "key" => ClientboundHello<'a>,
+        "login_finished" => ClientboundLoginFinished<'a>,
+    }; absent { "apply_options" }
+    login_clientbound_26_4: ClientboundLoginPacket<'a> extends crate::packets::table::login_clientbound<'a> in (crate::packets::login::clientbound) {
+        "key" => ClientboundKey<'a>,
+        "login_finished" => ClientboundLoginFinished<'a>,
+        "apply_options" => ClientboundApplyOptions,
+    }
+}
+
+extend_packet_table! {
+    login_serverbound_26_3: ServerboundLoginPacket<'a> extends crate::packets::table::login_serverbound<'a> in (crate::packets::login_26_3::serverbound) {
+        "key" => ServerboundKey<'a>,
+    }; absent { "options_applied" }
+    login_serverbound_26_4: ServerboundLoginPacket<'a> extends crate::packets::table::login_serverbound<'a> in (crate::packets::login::serverbound) {
+        "key" => ServerboundKey<'a>,
+        "options_applied" => ServerboundOptionsApplied,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn id(names: &[&str], name: &str) -> i32 {
+        row_of(names, name).unwrap()
+    }
+
+    #[test]
+    fn a_row_absent_from_a_version_is_an_unknown_id_and_a_row_of_the_other_version_decodes() {
+        let apply_options = id(login_clientbound::NAMES, "apply_options");
+        let mut body: &[u8] = &[1];
+        assert!(matches!(
+            login_clientbound_26_3::decode(apply_options, &mut body).unwrap(),
+            Decoded::Unknown(found) if found == apply_options
+        ));
+        let mut body: &[u8] = &[1];
+        assert!(matches!(
+            login_clientbound_26_4::decode(apply_options, &mut body).unwrap(),
+            Decoded::Packet(
+                login_clientbound_26_4::ClientboundLoginPacket::ClientboundApplyOptions(_)
+            )
+        ));
+        let options_applied = id(login_serverbound::NAMES, "options_applied");
+        let mut body: &[u8] = &[];
+        assert!(matches!(
+            login_serverbound_26_3::decode(options_applied, &mut body).unwrap(),
+            Decoded::Unknown(found) if found == options_applied
+        ));
+        let mut body: &[u8] = &[];
+        assert!(matches!(
+            login_serverbound_26_4::decode(options_applied, &mut body).unwrap(),
+            Decoded::Packet(
+                login_serverbound_26_4::ServerboundLoginPacket::ServerboundOptionsApplied(_)
+            )
+        ));
+    }
 }

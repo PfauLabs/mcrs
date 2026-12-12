@@ -20,7 +20,7 @@ const FIRST_LINE_GAP: i32 = 2;
 pub enum LineGap {
     #[default]
     Uniform,
-    AfterFirst,
+    After(usize),
 }
 
 #[derive(Component, Debug, Default)]
@@ -146,16 +146,16 @@ fn content_size(font: &Font, lines: &[Vec<Span>], gap: LineGap) -> IVec2 {
     let width = lines.iter().map(|line| font.width(line)).max().unwrap_or(0);
     let rows = LINE * lines.len() as i32;
     let height = match gap {
-        LineGap::AfterFirst if lines.len() > 1 => rows,
-        LineGap::AfterFirst | LineGap::Uniform => rows - 2,
+        LineGap::After(count) if count > 0 && count < lines.len() => rows,
+        LineGap::After(_) | LineGap::Uniform => rows - 2,
     };
     IVec2::new(width, height)
 }
 
 fn line_top(index: usize, gap: LineGap) -> i32 {
     let shift = match gap {
-        LineGap::AfterFirst if index > 0 => FIRST_LINE_GAP,
-        LineGap::AfterFirst | LineGap::Uniform => 0,
+        LineGap::After(count) if count > 0 && index >= count => FIRST_LINE_GAP,
+        LineGap::After(_) | LineGap::Uniform => 0,
     };
     LINE * index as i32 + shift
 }
@@ -182,8 +182,8 @@ mod tests {
         let heights = [
             (LineGap::Uniform, 1, 8),
             (LineGap::Uniform, 2, 18),
-            (LineGap::AfterFirst, 1, 8),
-            (LineGap::AfterFirst, 2, 20),
+            (LineGap::After(1), 1, 8),
+            (LineGap::After(1), 2, 20),
         ];
         for (gap, count, height) in heights {
             assert_eq!(content_size(&font, &rows(count), gap).y, height);

@@ -187,7 +187,12 @@ mod loop_plugin {
                             telemetry.kick_flood_total += 1;
                             break;
                         }
-                        match dispatcher.dispatch(state, pkt.id, &pkt.payload) {
+                        match dispatcher.dispatch_for(
+                            conn.raw.login_version(),
+                            state,
+                            pkt.id,
+                            &pkt.payload,
+                        ) {
                             Ok(Some(trigger)) => trigger.raise_arrived(
                                 commands.reborrow(),
                                 entity,

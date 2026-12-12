@@ -6,8 +6,8 @@ use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_location_predicate::BlockHost;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
-use mcrs_minecraft_loot_condition::{LootContext, Tool};
-use mcrs_minecraft_loot_table::{KeyedSeed, LootScratch, LootTables};
+use mcrs_minecraft_loot_condition::{LootContext, LootInputs, Tool};
+use mcrs_minecraft_loot_table::{BakedLoot, KeyedSeed, LootScratch};
 use mcrs_minecraft_resource_id::Id;
 use mcrs_voxel::{BlockPos, BlockStateId};
 
@@ -16,25 +16,23 @@ const REMOVAL: u64 = 2;
 
 #[derive(Clone, Debug)]
 pub struct VanillaBlockDrops {
-    loot: LootTables,
     item_count: usize,
     blocks: Blocks,
 }
 
 impl VanillaBlockDrops {
     #[must_use]
-    pub fn new(loot: LootTables, item_count: usize, blocks: Blocks) -> Self {
-        Self {
-            loot,
-            item_count,
-            blocks,
-        }
+    pub fn new(item_count: usize, blocks: Blocks) -> Self {
+        Self { item_count, blocks }
     }
 }
 
 impl BlockDrops for VanillaBlockDrops {
+    type Loot = BakedLoot;
+
     fn drops(
         &self,
+        loot: &BakedLoot,
         block: &DroppingBlock,
         block_at: impl Fn(BlockPos) -> Option<BlockStateId>,
         drops: &mut Vec<ItemStack>,
@@ -43,7 +41,7 @@ impl BlockDrops for VanillaBlockDrops {
             .blocks
             .state(block.state)
             .loot
-            .and_then(|loot| self.loot.block_table(loot));
+            .and_then(|id| loot.tables.block_table(id));
         let Some(table) = table else {
             return;
         };
@@ -58,7 +56,7 @@ impl BlockDrops for VanillaBlockDrops {
         context.block_state = Some(block.state);
         context.tool = Some(block.tool.as_ref().map_or(Tool::Empty, Tool::Stack));
         context.this_entity = block.breaker;
-        let random = self.loot.keyed_stream(KeyedSeed {
+        let random = loot.tables.keyed_stream(KeyedSeed {
             world: block.world_seed,
             table,
             origin: block.at,
@@ -70,10 +68,13 @@ impl BlockDrops for VanillaBlockDrops {
         });
         let mut stacks = Vec::new();
         let rolled = random.and_then(|mut random| {
-            self.loot.roll(
+            loot.tables.roll(
                 table,
-                &context,
-                &BlockHost::<_, Entity>::new(block_at),
+                LootInputs {
+                    named: &loot.named,
+                    context: &context,
+                    world: &BlockHost::<_, Entity>::new(block_at),
+                },
                 &mut random,
                 &mut LootScratch::new(),
                 &mut stacks,

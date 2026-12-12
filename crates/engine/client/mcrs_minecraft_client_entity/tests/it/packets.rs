@@ -69,6 +69,7 @@ fn a_far_position_sync_snaps_and_a_remove_despawns() {
         entity_id: VarInt(PIG),
         position: PositionPath::Linear(DVec3::new(0.5, 64.0, 100.0)),
         look: Look::default(),
+        head_yaw: 0.0,
         on_ground: false,
     });
     assert_eq!(z(&mut client), 100.0);

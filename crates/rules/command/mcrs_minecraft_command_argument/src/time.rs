@@ -8,18 +8,19 @@ use mcrs_command_syntax::{SuggestionBuilder, SyntaxError};
 use mcrs_minecraft_command::{Lookup, ResourceError, Source, identifier_matches, text_matches};
 use mcrs_minecraft_resource::ResourceLocation;
 
-const TICKS_PER_DAY: f32 = 24_000.0;
-const TICKS_PER_SECOND: f32 = 20.0;
+const TICKS_PER_DAY: f64 = 24_000.0;
+const TICKS_PER_SECOND: f64 = 20.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TimeArgument {
     pub min: i32,
+    pub max: i32,
 }
 
 impl TimeArgument {
     pub fn suggest<T>(builder: &mut SuggestionBuilder<'_, '_, T>) {
         let mut reader = Reader::at(builder.input(), builder.start());
-        if NumberArgument::<f32>::read::<()>(&mut reader).is_err() {
+        if NumberArgument::<f64>::read::<()>(&mut reader).is_err() {
             return;
         }
         builder
@@ -28,14 +29,8 @@ impl TimeArgument {
     }
 }
 
-fn round_ticks(product: f32) -> i32 {
-    let floor = product.floor();
-    let rounded = if product - floor >= 0.5 {
-        floor + 1.0
-    } else {
-        floor
-    };
-    rounded as i32
+fn round_ticks(product: f64) -> i64 {
+    (product + 0.5).floor() as i64
 }
 
 impl<S> Argument<S> for TimeArgument {
@@ -43,7 +38,7 @@ impl<S> Argument<S> for TimeArgument {
     type Error = TimeError;
 
     fn parse(&self, reader: &mut Reader<'_>, _: &S) -> Result<i32, SyntaxError<TimeError>> {
-        let value = NumberArgument::<f32>::read(reader)?;
+        let value = NumberArgument::<f64>::read(reader)?;
         let unit = StringArgument::Word.read(reader)?.span;
         let per_unit = match unit.text(reader.input()) {
             "d" => TICKS_PER_DAY,
@@ -57,16 +52,20 @@ impl<S> Argument<S> for TimeArgument {
             }
         };
         let ticks = round_ticks(value * per_unit);
-        if ticks < self.min {
-            return Err(SyntaxError::argument(
-                TimeError::TickCountTooLow {
-                    min: self.min,
-                    ticks,
-                },
-                reader.cursor(),
-            ));
-        }
-        Ok(ticks)
+        let error = if ticks < i64::from(self.min) {
+            TimeError::TickCountTooLow {
+                min: self.min,
+                ticks,
+            }
+        } else if ticks > i64::from(self.max) {
+            TimeError::TickCountTooHigh {
+                max: self.max,
+                ticks,
+            }
+        } else {
+            return Ok(i32::try_from(ticks).unwrap_or(self.max));
+        };
+        Err(SyntaxError::argument(error, reader.cursor()))
     }
 }
 

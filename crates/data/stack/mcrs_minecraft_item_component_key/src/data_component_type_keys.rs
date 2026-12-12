@@ -45,6 +45,7 @@ mcrs_minecraft_static_registry::static_registry! {
     AdditionalTradeCost = "minecraft:additional_trade_cost",
     BlockTransformer = "minecraft:block_transformer",
     VillagerFood = "minecraft:villager_food",
+    DispenseBehavior = "minecraft:dispense_behavior",
     StoredEnchantments = "minecraft:stored_enchantments",
     Dye = "minecraft:dye",
     DyedColor = "minecraft:dyed_color",

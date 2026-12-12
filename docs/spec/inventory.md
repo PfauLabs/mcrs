@@ -317,7 +317,7 @@ the request `drop(P[n], count(P[n]))`. The status 5 gives the request `drop(P[n]
 spectator. IEN-SPN-001 states the item entity. After the drop, the client view of `P[n]` is the
 stack that the server holds. ITX-JAV-022 states the result when a plugin denies the request.
 
-**INV-SEL-005** (`design`, semantic). The `player_action` packet with the status 7 gives the
+**INV-SEL-005** (`design`, semantic). The `player_action` packet with the status 8 gives the
 request `swap(P[n], P[40])`, where `n` is the selected slot. When the two slots hold the empty
 stack, the server does nothing. When the request applies and the player uses an item, that use
 stops. The server ignores the packet of a spectator. Reason: a request is the only path that

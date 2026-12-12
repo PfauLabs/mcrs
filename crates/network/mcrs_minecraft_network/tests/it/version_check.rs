@@ -1,9 +1,8 @@
 use bevy_app::{App, FixedPreUpdate};
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_network::packet_io::PacketIo;
-use mcrs_minecraft_network::{
-    BoundAddress, NetworkPlugin, PROTOCOL_26_3, PROTOCOL_26_4_SNAPSHOT_5, ServerSideConnection,
-};
+use mcrs_minecraft_network::{BoundAddress, NetworkPlugin, ServerSideConnection};
+use mcrs_minecraft_protocol::PROTOCOL_26_3;
 use mcrs_minecraft_protocol::handshake::Intent;
 use mcrs_minecraft_protocol::packets::intent::serverbound::ServerboundHandshake;
 use mcrs_minecraft_protocol::packets::login::clientbound::ClientboundLoginDisconnect;
@@ -64,7 +63,10 @@ fn a_login_under_another_protocol_version_is_refused_with_the_reason_of_its_age(
     for intent in [Intent::Login, Intent::Transfer] {
         for (protocol_version, key) in [
             (753, "multiplayer.disconnect.outdated_client"),
-            (778, "multiplayer.disconnect.incompatible"),
+            (
+                VERSION.protocol_version + 1,
+                "multiplayer.disconnect.incompatible",
+            ),
         ] {
             assert_eq!(
                 refusal(address, protocol_version, intent),
@@ -76,18 +78,14 @@ fn a_login_under_another_protocol_version_is_refused_with_the_reason_of_its_age(
 }
 
 #[test]
-fn a_login_under_26_3_the_own_version_or_26_4_snapshot_5_reaches_the_server() {
+fn a_login_under_26_3_or_the_own_version_reaches_the_server() {
     let (mut app, address) = server(true);
     let runtime = tokio::runtime::Runtime::new().unwrap();
     let handshakes: Vec<_> = [Intent::Login, Intent::Transfer]
         .into_iter()
         .flat_map(|intent| {
-            [
-                PROTOCOL_26_3,
-                VERSION.protocol_version,
-                PROTOCOL_26_4_SNAPSHOT_5,
-            ]
-            .map(|protocol_version| (protocol_version, intent))
+            [PROTOCOL_26_3, VERSION.protocol_version]
+                .map(|protocol_version| (protocol_version, intent))
         })
         .collect();
     let _peers: Vec<_> = handshakes

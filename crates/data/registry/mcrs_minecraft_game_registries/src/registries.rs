@@ -25,8 +25,8 @@ use mcrs_minecraft_entity::variant::{
 use mcrs_minecraft_environment::WorldClock;
 use mcrs_minecraft_environment::{NetworkTimeline, Timeline};
 use mcrs_minecraft_instrument::InstrumentValue;
-use mcrs_minecraft_item::PaintingVariantValue;
 use mcrs_minecraft_item::dialog::Dialog;
+use mcrs_minecraft_item::{DispenseBehaviorValue, PaintingVariantValue};
 use mcrs_minecraft_registries::{Declaration, DeclarationSources, Stage};
 use mcrs_minecraft_sound::BlockSoundSet;
 use mcrs_minecraft_trim::{TrimMaterial, TrimPattern};
@@ -106,6 +106,7 @@ fn typed_declarations() -> Vec<Declaration> {
             .synced()
             .into(),
         Declaration::data::<BlockSoundSet>().synced().into(),
+        Declaration::data::<DispenseBehaviorValue>().synced().into(),
         Declaration::data::<DimensionEntry>().into(),
         Declaration::data::<MultiNoiseBiomeSourceParameterList>().into(),
         Declaration::data::<WorldPreset>().into(),

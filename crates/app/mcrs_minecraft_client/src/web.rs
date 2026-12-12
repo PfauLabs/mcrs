@@ -149,6 +149,7 @@ pub fn run() {
             app.add_plugins(ClientNetworkPlugin {
                 holds_vanilla_pack: false,
                 play: Some(mcrs_minecraft_client_session::GAME_CLIENTBOUND),
+                account: None,
             });
             let join = JoinRequest {
                 server,

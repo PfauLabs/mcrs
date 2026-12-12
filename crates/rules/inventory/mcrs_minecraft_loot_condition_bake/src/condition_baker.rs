@@ -14,6 +14,7 @@ use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_location_predicate::{
     BakedBlockPredicate, BakedLocationPredicate, LocationPredicate, SmokeTable,
 };
+use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot::registry_keys::{ContextFloatProvider, ContextIntProvider, LootCondition};
 use mcrs_minecraft_loot_condition::{
     Condition, ContextParam, ContextParams, DispatchCase, EnchantedBonus, FloatAggregate,
@@ -35,7 +36,7 @@ use crate::condition_file::{
     IntProviderFile, KeyedFile, RangeFile, ScoreTargetFile, SetFile, TagName, TypedFloat, TypedInt,
     TypedScoreTarget,
 };
-use crate::condition_problem::ConditionProblem;
+use crate::condition_problem::{ConditionProblem, ConditionRejection};
 use crate::dependency::Dependency;
 use crate::entity_target::EntityTarget;
 use crate::loot_registries_missing::LootRegistriesMissing;
@@ -138,6 +139,21 @@ impl<'a, L: NameLookup> ConditionBaker<'a, L> {
     pub fn condition(&mut self, file: &ConditionFile) -> Reported<Condition> {
         let test = self.test(file);
         self.finish(test)
+    }
+
+    pub fn validate(
+        &mut self,
+        file: &ConditionFile,
+        key_set: ContextKeySet,
+    ) -> Result<(), ConditionRejection> {
+        let Reported { value, report } = self.condition(file);
+        if let Some(problem) = report.problems.into_iter().next() {
+            return Err(ConditionRejection::Unresolved(problem));
+        }
+        value
+            .reads()
+            .check(key_set)
+            .map_err(ConditionRejection::NotAllowed)
     }
 
     fn test(&mut self, file: &ConditionFile) -> Condition {

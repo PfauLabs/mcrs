@@ -218,8 +218,9 @@ fn the_plainest_item_carries_the_common_components() {
         view(BreakSound),
         ValueView::Entry(EntryRef::Id(id)) if id == i32::from(break_sound)
     ));
-    assert_eq!(leaf(field(TooltipDisplay, 0)), Leaf::Bool(false));
-    assert!(empty(field(TooltipDisplay, 1)));
+    assert_eq!(leaf(field(TooltipDisplay, 0)), Leaf::Bool(true));
+    assert_eq!(leaf(field(TooltipDisplay, 1)), Leaf::Bool(false));
+    assert!(empty(field(TooltipDisplay, 2)));
 
     let prototype = table.prototype(stick).unwrap();
     assert!(!prototype.is_empty());

@@ -6,7 +6,8 @@ use mcrs_minecraft_text::Text;
 #[non_exhaustive]
 pub enum TimeError {
     TimeInvalidUnit,
-    TickCountTooLow { min: i32, ticks: i32 },
+    TickCountTooLow { min: i32, ticks: i64 },
+    TickCountTooHigh { max: i32, ticks: i64 },
 }
 
 impl fmt::Display for TimeError {
@@ -15,6 +16,9 @@ impl fmt::Display for TimeError {
             TimeError::TimeInvalidUnit => f.write_str("invalid time unit"),
             TimeError::TickCountTooLow { min, ticks } => {
                 write!(f, "tick count {ticks} is below {min}")
+            }
+            TimeError::TickCountTooHigh { max, ticks } => {
+                write!(f, "tick count {ticks} is above {max}")
             }
         }
     }
@@ -29,6 +33,10 @@ impl ErrorText for TimeError {
             TimeError::TickCountTooLow { min, ticks } => Text::translate_args(
                 "argument.time.tick_count_too_low",
                 vec![min.into(), ticks.into()],
+            ),
+            TimeError::TickCountTooHigh { max, ticks } => Text::translate_args(
+                "argument.time.tick_count_too_high",
+                vec![max.into(), ticks.into()],
             ),
         }
     }

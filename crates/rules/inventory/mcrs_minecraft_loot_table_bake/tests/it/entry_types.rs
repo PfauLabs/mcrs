@@ -4,7 +4,7 @@ use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::MaxStackSize;
 use mcrs_minecraft_location_predicate::BlockHost;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
-use mcrs_minecraft_loot_condition::{ContextParam, LootContext, ParamNotAllowed};
+use mcrs_minecraft_loot_condition::{ContextParam, LootContext, LootInputs, ParamNotAllowed};
 use mcrs_minecraft_loot_table::LootScratch;
 use mcrs_minecraft_loot_table_bake::{LootProblem, LootTableFile};
 use mcrs_minecraft_random::Random;
@@ -24,7 +24,7 @@ fn snowball(count: u8) -> (String, u8) {
 }
 
 fn fresh(name: &str) -> XoroshiroRandom {
-    stream(&ADDED.1, added_table(name), 0)
+    stream(&ADDED.1.tables, added_table(name), 0)
 }
 
 fn roll_in(name: &str, context: &LootContext<'_, ()>) -> (Vec<Option<ItemStack>>, XoroshiroRandom) {
@@ -32,10 +32,14 @@ fn roll_in(name: &str, context: &LootContext<'_, ()>) -> (Vec<Option<ItemStack>>
     let mut stacks = Vec::new();
     ADDED
         .1
+        .tables
         .roll(
             added_table(name),
-            context,
-            &BlockHost::none(),
+            LootInputs {
+                named: &ADDED.1.named,
+                context,
+                world: &BlockHost::none(),
+            },
             &mut random,
             &mut LootScratch::new(),
             &mut stacks,

@@ -57,7 +57,7 @@ Each rule states its kind, as `docs/spec/README.md` defines it.
 - `assets/mcrs/reports/registries.json`: the registry report. It gives the wire id 52 of the entity
   type `minecraft:falling_block`.
 - `assets/mcrs/reports/packets.json`: the packet id report. Play, clientbound: `add_entity` 1,
-  `block_update` 8, `add_transient_block` 37, `level_event` 47, `remove_entities` 78.
+  `block_update` 9, `add_transient_block` 38, `level_event` 48, `remove_entities` 79.
 - `crates/render/model/mcrs_minecraft_block_model/tests/fixtures/vanilla/entity_types.json`: the type artefact. It gives
   the dimensions, the tracking range, the update interval and the entity data layout of
   `minecraft:falling_block`.
@@ -424,15 +424,16 @@ not sturdy. A waterlogged top slab above the target cell does not count, because
 sturdy. Water below the target cell does not count.
 
 **FBK-LND-005** (`design`, semantic). When the break flag is true, the landing makes no block and
-no item. The server removes the falling block. The server also sends `level_event` with the type
-2001 and the data equal to the network id of the carried state. The position of the event is the
-cell that contains the centre of the box of the falling block. The players of BRK-BRK-006 receive
-it. This event applies to each falling block with the break flag, also to a block that a pack adds
+no item. The server removes the falling block. The server also sends `level_event` with the data
+equal to the network id of the carried state. The type is 2014 when the falling block is silent
+(FBK-LND-007), and 2001 otherwise. The client shows the break particles for the type 2014 and
+plays no sound for it. The position of the event is the cell that contains the centre of the box
+of the falling block. The players of BRK-BRK-006 receive it. This event applies to each falling block with the break flag, also to a block that a pack adds
 to `mcrs:breaks_after_fall`. For an anvil, FBK-LND-007 also applies. The game rule
 `minecraft:entity_drops` has no effect on this rule.
 
 Reason: the reference sends this event for its own members of the default tag, `suspicious_sand`
-and `suspicious_gravel` (`source_suggested`, confidence medium). The reference sends no event for
+and `suspicious_gravel` (`source_suggested`, confidence medium, 26.4 for the type 2014). The reference sends no event for
 other blocks with the break flag, for example `sand` that `summon` makes with `CancelDrop:1b`. mcrs
 gives the event to each member, because the event shows the break to a viewer. 
 
@@ -529,5 +530,5 @@ the deviation D1.
 ### 9.3 Unresolved
 
 - **U1**: ED1. The time limit of a falling block in Bedrock Edition.
-- **U3**: FBK-SPN-002 and FBK-NET-002. The order of the packets rests on captures of
-  an earlier snapshot.
+- **U3**: FBK-SPN-002 and FBK-NET-002. The order of the packets rests on the code of the game
+  of version 26.4. No capture of a client of that version confirms it.

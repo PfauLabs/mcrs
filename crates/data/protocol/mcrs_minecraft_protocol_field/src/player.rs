@@ -47,6 +47,7 @@ pub enum PlayerAction {
     DropAllItems,
     DropItem,
     ReleaseUseItem,
+    CancelUseItem,
     SwapItemWithOffhand,
     Stab,
 }

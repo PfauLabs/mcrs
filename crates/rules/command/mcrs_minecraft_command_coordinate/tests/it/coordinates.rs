@@ -1,9 +1,10 @@
 use crate::read;
-use glam::{BVec3, DVec3};
+use glam::{BVec3, DVec3, Vec2};
 use mcrs_command_syntax::{LibraryError, Span, SuggestionBuilder, SuggestionList, SyntaxError};
 use mcrs_minecraft_command_coordinate::{
-    BlockPosArgument, Coordinates, CoordinatesError, RotationArgument, SwizzleArgument,
-    Vec3Argument, WorldCoordinate, align, block_floor, rotation_toward,
+    BlockPosArgument, Coordinates, CoordinatesError, PlaneCoordinates, RotationArgument,
+    SwizzleArgument, Vec2Argument, Vec3Argument, WorldCoordinate, align, block_floor,
+    rotation_toward,
 };
 use mcrs_minecraft_core::Look;
 
@@ -74,13 +75,23 @@ fn vec3_and_block_pos_read_world_and_local_coordinates() {
         ),
     ];
     for (input, vec3, block_pos) in cases {
-        assert_eq!(read(&Vec3Argument, input).0, vec3, "vec3 {input}");
+        assert_eq!(read(&Vec3Argument::CENTERED, input).0, vec3, "vec3 {input}");
         assert_eq!(
             read(&BlockPosArgument, input).0,
             block_pos,
             "block_pos {input}"
         );
     }
+}
+
+#[test]
+fn vec3_without_center_keeps_whole_numbers_exact() {
+    let exact = Ok(Coordinates::World([
+        absolute(1.0),
+        absolute(2.0),
+        absolute(3.0),
+    ]));
+    assert_eq!(read(&Vec3Argument::EXACT, "1 2 3").0, exact);
 }
 
 #[test]
@@ -94,7 +105,7 @@ fn vec3_completes_the_fields_that_the_input_lacks() {
     ];
     for (input, expected) in cases {
         let mut out = Vec::<mcrs_command_syntax::Suggestion<'_, ()>>::new();
-        Vec3Argument.suggest(&mut SuggestionBuilder::new(input, 0, &mut out));
+        Vec3Argument::CENTERED.suggest(&mut SuggestionBuilder::new(input, 0, &mut out));
         let texts: Vec<String> = SuggestionList::build(input, &mut out)
             .iter()
             .map(|(text, _)| text.chars().collect())
@@ -240,4 +251,79 @@ fn the_rotation_toward_a_point_uses_the_arctangent_of_the_game() {
     }
     let down = rotation_toward(from + DVec3::Y * 1.62, DVec3::new(0.5, 64.0, 10.5)).pitch;
     assert!(down > 0.0, "{down}");
+}
+
+#[test]
+fn vec2_reads_two_axes_and_never_a_height() {
+    let world = |x, z| Ok(PlaneCoordinates::World([x, z]));
+    let local = |left, forwards| Ok(PlaneCoordinates::Local([left, forwards]));
+    let argument = |error, at| Err(SyntaxError::argument(error, at));
+    let mixed = |at| argument(CoordinatesError::PosMixed, at);
+    let incomplete = |at| argument(CoordinatesError::Pos2dIncomplete, at);
+    let cases = [
+        ("1 2", world(absolute(1.5), absolute(2.5))),
+        ("1.0 2", world(absolute(1.0), absolute(2.5))),
+        ("~ ~-3", world(relative(0.0), relative(-3.0))),
+        ("^ ^5", local(0.0, 5.0)),
+        ("^1 ^", local(1.0, 0.0)),
+        ("", incomplete(0)),
+        ("1", incomplete(0)),
+        ("^", incomplete(0)),
+        ("1 ", argument(CoordinatesError::PosMissingDouble, 2)),
+        ("^ ", argument(CoordinatesError::PosMissingDouble, 2)),
+        ("~ ^", mixed(2)),
+        ("^ ~", mixed(0)),
+        (
+            "1  2",
+            Err(SyntaxError::library(LibraryError::ExpectedDouble, 2)),
+        ),
+        ("1 2 3", world(absolute(1.5), absolute(2.5))),
+    ];
+    for (input, expected) in cases {
+        assert_eq!(read(&Vec2Argument::CENTERED, input).0, expected, "{input}");
+    }
+    assert_eq!(
+        read(&Vec2Argument::EXACT, "5 5").0,
+        Ok(PlaneCoordinates::World([absolute(5.0), absolute(5.0)]))
+    );
+    assert_eq!(read(&Vec2Argument::CENTERED, "1 2 3").1, 3);
+}
+
+#[test]
+fn vec2_completes_x_and_z_only() {
+    let cases: [(&str, &[&str]); 6] = [
+        ("", &["~", "~ ~"]),
+        ("1", &["1 ~"]),
+        ("1 ", &["1 ~"]),
+        ("1 2 ", &[]),
+        ("^", &["^ ^"]),
+        ("1x", &[]),
+    ];
+    for (input, expected) in cases {
+        let mut out = Vec::<mcrs_command_syntax::Suggestion<'_, ()>>::new();
+        Vec2Argument::CENTERED.suggest(&mut SuggestionBuilder::new(input, 0, &mut out));
+        let texts: Vec<String> = SuggestionList::build(input, &mut out)
+            .iter()
+            .map(|(text, _)| text.chars().collect())
+            .collect();
+        assert_eq!(texts, expected, "{input}");
+    }
+}
+
+#[test]
+fn local_vec2_follows_the_yaw_and_ignores_the_height() {
+    let origin = DVec3::new(10.5, 64.0, 10.5);
+    let cases = [
+        (0.0, [1.0, 2.0], Vec2::new(11.5, 12.5)),
+        (90.0, [0.0, 2.0], Vec2::new(8.5, 10.5)),
+    ];
+    for (yaw, local, expected) in cases {
+        let value = PlaneCoordinates::Local(local).position(origin, yaw);
+        assert!(
+            (value - expected).abs().max_element() < 1e-5,
+            "{yaw} {value}"
+        );
+    }
+    let shifted = PlaneCoordinates::World([relative(1.0), relative(0.0)]);
+    assert_eq!(shifted.position(origin, 0.0), Vec2::new(11.5, 10.5));
 }

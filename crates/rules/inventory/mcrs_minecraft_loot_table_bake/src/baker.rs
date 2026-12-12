@@ -14,17 +14,17 @@ use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_item_stack::SavedError;
 use mcrs_minecraft_item_stack_saved::{read_saved_bytes, read_saved_patch};
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
-use mcrs_minecraft_loot::registry_keys::{LootTable, NamedItemModifier};
+use mcrs_minecraft_loot::registry_keys::{LootCondition, LootTable, NamedItemModifier};
 use mcrs_minecraft_loot_condition::{
     Condition, ContextParams, DynamicName, FloatProvider, IntProvider, NamedEntries,
 };
 use mcrs_minecraft_loot_condition_bake::{
-    BakeReport, ConditionBaker, ConditionFile, FloatProviderFile, IntProviderFile,
-    LootRegistriesMissing, Reported, SetFile, TagName, equipment_slots,
+    BakeReport, ConditionBaker, ConditionFile, ConditionProblem, FloatProviderFile,
+    IntProviderFile, LootRegistriesMissing, Reported, SetFile, TagName, equipment_slots,
 };
 use mcrs_minecraft_loot_table::{
-    CountIncrease, Entry, EntryKind, Modifier, ModifierOp, Pool, SetAttribute, SetLevel, Span,
-    Table, name_key,
+    CountIncrease, Entry, EntryKind, LootTables, Modifier, ModifierOp, Pool, SetAttribute,
+    SetLevel, Span, Table, name_key,
 };
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_registries::{Registries, Registry};
@@ -33,7 +33,7 @@ use mcrs_minecraft_resource_id::Id;
 
 use crate::element_file::ElementFile;
 use crate::issue_owner::IssueOwner;
-use crate::loot_issue::{LootIssue, LootProblem};
+use crate::loot_issue::{LootIssue, LootProblem, LootRejection};
 use crate::loot_table_file::{
     EntryFile, EntryKind as EntryKindFile, LootTableFile, ModifierFile, ModifierKind,
     ModifierObject, PoolFile,
@@ -49,7 +49,7 @@ pub(crate) fn bake(
     names: &RegistryNames<'_>,
     entries: &NamedEntries,
     issues: &mut Vec<LootIssue>,
-) -> Result<Vec<Table>, LootRegistriesMissing> {
+) -> Result<BakedTables, LootRegistriesMissing> {
     let files = LootRegistriesMissing::require::<LootTableFile>(registries)?;
     let modifier_files = LootRegistriesMissing::require::<ModifierFile>(registries)?;
     let load = Load {
@@ -95,8 +95,204 @@ pub(crate) fn bake(
     } = graph;
     tables.append(&mut inline.tables);
     links.append(&mut inline.links);
-    table_links::check(&links, &mut tables, &names, issues);
-    Ok(tables)
+    let mut reads = table_links::check(&links, &mut tables, &names, issues);
+    reads.truncate(nodes);
+    Ok(BakedTables { tables, reads })
+}
+
+pub(crate) struct BakedTables {
+    pub(crate) tables: Vec<Table>,
+    pub(crate) reads: Vec<ContextParams>,
+}
+
+pub struct LootProbe<'a> {
+    tables: &'a LootTables,
+    entries: &'a NamedEntries,
+    definitions: &'a BlockDefinitions,
+    registries: &'a Registries,
+    names: &'a RegistryNames<'a>,
+}
+
+impl<'a> LootProbe<'a> {
+    #[must_use]
+    pub fn item_names(entries: &'a NamedEntries, registries: &'a Registries) -> RegistryNames<'a> {
+        RegistryNames::new(registries, &entries.items)
+    }
+
+    #[must_use]
+    pub fn new(
+        tables: &'a LootTables,
+        entries: &'a NamedEntries,
+        definitions: &'a BlockDefinitions,
+        registries: &'a Registries,
+        names: &'a RegistryNames<'a>,
+    ) -> Self {
+        Self {
+            tables,
+            entries,
+            definitions,
+            registries,
+            names,
+        }
+    }
+
+    pub fn bake_predicate(
+        &self,
+        file: &ConditionFile,
+        key_set: ContextKeySet,
+    ) -> Result<Condition, LootRejection> {
+        let mut baker =
+            ConditionBaker::new(self.definitions, self.registries, self.names, self.entries)
+                .map_err(LootRejection::RegistriesMissing)?;
+        let Reported { value, report } = baker.condition(file);
+        if let Some(problem) = report.problems.into_iter().next() {
+            return Err(LootRejection::Unresolved {
+                path: String::new(),
+                problem: LootProblem::Condition(problem),
+            });
+        }
+        LootRejection::check(value.reads(), key_set)?;
+        Ok(value)
+    }
+
+    pub fn predicate(
+        &self,
+        file: &ConditionFile,
+        key_set: ContextKeySet,
+    ) -> Result<(), LootRejection> {
+        self.bake_predicate(file, key_set).map(|_| ())
+    }
+
+    pub fn named_predicate(
+        &self,
+        id: Id<LootCondition>,
+        key_set: ContextKeySet,
+    ) -> Result<(), LootRejection> {
+        let reads = self
+            .entries
+            .predicate_reads(id)
+            .ok_or_else(|| LootRejection::Unresolved {
+                path: String::new(),
+                problem: LootProblem::Condition(ConditionProblem::UnknownPredicate(
+                    id.index().to_string(),
+                )),
+            })?;
+        LootRejection::check(reads, key_set)
+    }
+
+    pub fn named_table(
+        &self,
+        id: Id<LootTable>,
+        key_set: ContextKeySet,
+    ) -> Result<(), LootRejection> {
+        let reads = self
+            .tables
+            .table_reads(id)
+            .ok_or_else(|| LootRejection::Unresolved {
+                path: String::new(),
+                problem: LootProblem::UnknownTable(id.index().to_string()),
+            })?;
+        LootRejection::check(reads, key_set)
+    }
+
+    pub fn named_modifier(
+        &self,
+        id: Id<NamedItemModifier>,
+        key_set: ContextKeySet,
+    ) -> Result<(), LootRejection> {
+        let reads = self
+            .tables
+            .modifier_reads(id)
+            .ok_or_else(|| LootRejection::Unresolved {
+                path: String::new(),
+                problem: LootProblem::UnknownModifier(id.index().to_string()),
+            })?;
+        LootRejection::check(reads, key_set)
+    }
+
+    pub fn table(&self, file: &LootTableFile, key_set: ContextKeySet) -> Result<(), LootRejection> {
+        self.run(key_set, |baker| baker.table(file, ""))
+    }
+
+    pub fn modifier(
+        &self,
+        file: &ModifierFile,
+        key_set: ContextKeySet,
+    ) -> Result<(), LootRejection> {
+        self.run(key_set, |baker| {
+            let modifiers = baker.modifiers(Some(file), "");
+            mem::take(&mut baker.parts).baked(Box::new([]), modifiers)
+        })
+    }
+
+    fn run(
+        &self,
+        key_set: ContextKeySet,
+        bake: impl FnOnce(&mut Baker<'_, '_>) -> Baked,
+    ) -> Result<(), LootRejection> {
+        let files = LootRegistriesMissing::require::<LootTableFile>(self.registries)
+            .map_err(LootRejection::RegistriesMissing)?;
+        let modifier_files = LootRegistriesMissing::require::<ModifierFile>(self.registries)
+            .map_err(LootRejection::RegistriesMissing)?;
+        let load = Load {
+            definitions: self.definitions,
+            registries: self.registries,
+            names: self.names,
+            entries: self.entries,
+            files,
+            modifier_files,
+            first_modifier: files.len(),
+        };
+        let mut inline = Inline {
+            first: load.first_modifier.saturating_add(modifier_files.len()),
+            tables: Vec::new(),
+            links: Vec::new(),
+        };
+        let mut baker = load
+            .baker(key_set, usize::MAX, IssueOwner::Table, &mut inline)
+            .map_err(LootRejection::RegistriesMissing)?;
+        let baked = bake(&mut baker);
+        let problems = mem::take(&mut baker.problems);
+        reject(problems)?;
+        let own = [(&baked.table, &baked.edges)];
+        let nested = inline
+            .tables
+            .iter()
+            .zip(inline.links.iter().map(|link| &link.edges));
+        for (table, edges) in own.into_iter().chain(nested) {
+            for edge in edges {
+                let target = table
+                    .nested
+                    .get(edge.slot)
+                    .copied()
+                    .flatten()
+                    .and_then(|target| usize::try_from(target).ok());
+                let Some(reads) = target.and_then(|target| self.tables.reads_at(target)) else {
+                    continue;
+                };
+                if let Err(problem) = reads.check(key_set) {
+                    return Err(LootRejection::NotAllowed {
+                        path: edge.path.clone(),
+                        problem,
+                    });
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+fn reject(problems: Vec<(String, LootProblem)>) -> Result<(), LootRejection> {
+    let mut refused = None;
+    for (path, problem) in problems {
+        match problem {
+            LootProblem::ParamNotAllowed(problem) => {
+                refused.get_or_insert(LootRejection::NotAllowed { path, problem });
+            }
+            problem => return Err(LootRejection::Unresolved { path, problem }),
+        }
+    }
+    refused.map_or(Ok(()), Err)
 }
 
 struct Load<'a> {

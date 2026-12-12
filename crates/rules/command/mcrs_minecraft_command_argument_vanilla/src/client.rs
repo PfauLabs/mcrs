@@ -5,9 +5,10 @@ use core::fmt;
 use mcrs_command::{ArgumentSet, ContextView};
 use mcrs_command_graph::{BuildError, Graph, GraphBuilder, NodeId};
 use mcrs_command_syntax::SuggestionBuilder;
-use mcrs_minecraft_command::{Lookup, Source, identifier_matches};
-use mcrs_minecraft_command_tree::{ArgumentParser, CommandNode, CommandNodeKind};
+use mcrs_minecraft_command::{Lookup, Source, identifier_matches, text_matches};
+use mcrs_minecraft_command_tree::{ArgumentParser, CommandNode, CommandNodeKind, SuggestionType};
 use mcrs_minecraft_keys::command_argument_type as parser;
+use mcrs_minecraft_keys::command_suggestion_type;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_wire::VarInt;
 use std::collections::VecDeque;
@@ -17,27 +18,28 @@ const SOUND_EVENT: ResourceLocation<'static> =
 
 pub type ClientGraph = Graph<ClientArgument, (), ()>;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum SuggestionType {
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ClientSuggestions {
     OfType,
     AskServer,
     AvailableSounds,
+    Literal(Vec<String>),
 }
 
-impl From<ResourceLocation<'_>> for SuggestionType {
+impl From<ResourceLocation<'_>> for ClientSuggestions {
     fn from(name: ResourceLocation<'_>) -> Self {
-        if name == mcrs_minecraft_resource::rl!("minecraft:available_sounds") {
-            SuggestionType::AvailableSounds
+        if name == command_suggestion_type::AVAILABLE_SOUNDS {
+            ClientSuggestions::AvailableSounds
         } else {
-            SuggestionType::AskServer
+            ClientSuggestions::AskServer
         }
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct ClientArgument {
     pub grammar: Option<VanillaArgument>,
-    pub suggestions: SuggestionType,
+    pub suggestions: ClientSuggestions,
     pub message: bool,
 }
 
@@ -46,10 +48,11 @@ impl ClientArgument {
         let Some(grammar) = self.grammar else {
             return true;
         };
-        match self.suggestions {
-            SuggestionType::AskServer => return true,
-            SuggestionType::AvailableSounds => return !lookup.has_registry(SOUND_EVENT),
-            SuggestionType::OfType => {}
+        match &self.suggestions {
+            ClientSuggestions::AskServer => return true,
+            ClientSuggestions::Literal(_) => return false,
+            ClientSuggestions::AvailableSounds => return !lookup.has_registry(SOUND_EVENT),
+            ClientSuggestions::OfType => {}
         }
         grammar
             .registry()
@@ -80,10 +83,13 @@ impl<L: VanillaLookup> ArgumentSet<Source<'_, L>> for ClientArgument {
         context: &ContextView<'_>,
         builder: &mut SuggestionBuilder<'t, '_, &'static str>,
     ) {
-        match (&self.grammar, self.suggestions) {
-            (Some(grammar), SuggestionType::OfType) => grammar.suggest(source, context, builder),
-            (Some(_), SuggestionType::AvailableSounds) => {
+        match (&self.grammar, &self.suggestions) {
+            (Some(grammar), ClientSuggestions::OfType) => grammar.suggest(source, context, builder),
+            (Some(_), ClientSuggestions::AvailableSounds) => {
                 builder.suggest_matching(source.lookup.entries(SOUND_EVENT), identifier_matches);
+            }
+            (Some(_), ClientSuggestions::Literal(strings)) => {
+                builder.suggest_matching(strings.iter().map(String::as_str), text_matches);
             }
             _ => {}
         }
@@ -134,7 +140,7 @@ fn index(value: VarInt, len: usize) -> Result<usize, TreeError> {
 
 fn argument(
     parser: &ArgumentParser<'_>,
-    suggestions: SuggestionType,
+    suggestions: ClientSuggestions,
     registries: &[ResourceLocation<'static>],
 ) -> ClientArgument {
     let key = usize::try_from(parser.id.0)
@@ -152,7 +158,7 @@ fn argument(
         suggestions: if grammar.is_some() {
             suggestions
         } else {
-            SuggestionType::AskServer
+            ClientSuggestions::AskServer
         },
         message: key == Some(parser::MESSAGE),
     }
@@ -250,9 +256,13 @@ pub fn client_tree(
                     parser,
                     suggestions,
                 } => {
-                    let suggestions = suggestions
-                        .as_ref()
-                        .map_or(SuggestionType::OfType, |name| SuggestionType::from(*name));
+                    let suggestions = match suggestions {
+                        None => ClientSuggestions::OfType,
+                        Some(SuggestionType::Key(name)) => ClientSuggestions::from(*name),
+                        Some(SuggestionType::Literal(strings)) => ClientSuggestions::Literal(
+                            strings.iter().map(ToString::to_string).collect(),
+                        ),
+                    };
                     builder
                         .argument(parent, name, argument(parser, suggestions, registries), ())?
                         .node()

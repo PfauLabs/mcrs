@@ -1,3 +1,4 @@
+use bevy_ecs::entity::Entity;
 use mcrs_command::Limits;
 use mcrs_minecraft_command_tree::CommandNodeKind;
 use mcrs_minecraft_engine_bus::{GameTime, PacketPayload, PacketTarget};
@@ -7,7 +8,7 @@ use mcrs_minecraft_protocol::{Bounded, VarInt};
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
 use mcrs_minecraft_registries::Named;
 
-use mcrs_minecraft_command_tree::{CommandNode, NumberRange, ParserProperties};
+use mcrs_minecraft_command_tree::{CommandNode, NumberRange, ParserProperties, SuggestionType};
 use mcrs_minecraft_environment::{ClockTime, WorldClock, WorldClocks};
 use mcrs_minecraft_environment_key::registry_keys::WorldClock as WorldClockKey;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
@@ -300,17 +301,17 @@ fn time_target_and_limit_cases() -> Vec<(&'static str, Text<Named>, i64, bool)> 
         ),
         (
             "time set 100000d",
-            said("commands.time.set.absolute", vec![ow(), i32::MAX.into()]),
-            i64::from(i32::MAX),
-            true,
+            red(said(
+                "commands.time.no_time_marker_found",
+                vec![name("minecraft:100000d"), ow()],
+            )),
+            0,
+            false,
         ),
         (
             "time add 5",
-            said(
-                "commands.time.set.absolute",
-                vec![ow(), (i64::from(i32::MAX) + 5).into()],
-            ),
-            i64::from(i32::MAX) + 5,
+            said("commands.time.set.absolute", vec![ow(), 5i64.into()]),
+            5,
             true,
         ),
     ]
@@ -391,7 +392,7 @@ fn child_names(tree: &ClientboundCommands<'_>, node: &CommandNode<'_>) -> Vec<St
         .collect()
 }
 
-fn argument_wire<'a>(node: &CommandNode<'a>) -> (ParserProperties<'a>, Option<String>) {
+fn argument_wire<'a>(node: &CommandNode<'a>) -> (ParserProperties<'a>, Option<SuggestionType<'a>>) {
     let CommandNodeKind::Argument {
         parser,
         suggestions,
@@ -400,10 +401,7 @@ fn argument_wire<'a>(node: &CommandNode<'a>) -> (ParserProperties<'a>, Option<St
     else {
         panic!("{node:?}");
     };
-    (
-        parser.properties.clone(),
-        suggestions.as_ref().map(ToString::to_string),
-    )
+    (parser.properties.clone(), suggestions.clone())
 }
 
 #[test]
@@ -411,10 +409,15 @@ fn the_time_tree_and_its_server_suggestions_follow_the_clock() {
     let mut server = start();
     let (op, packets) = server.join(OPERATOR, "Op");
     let tree = sent_tree(&packets);
+    assert_time_tree(&tree);
+    assert_time_suggestions(&mut server, op);
+}
+
+fn assert_time_tree(tree: &ClientboundCommands<'_>) {
     let root = &tree.nodes[tree.root.0 as usize];
-    let time = child(&tree, root, "time");
+    let time = child(tree, root, "time");
     let sorted = |node| {
-        let mut names = child_names(&tree, node);
+        let mut names = child_names(tree, node);
         names.sort();
         names
     };
@@ -423,32 +426,49 @@ fn the_time_tree_and_its_server_suggestions_follow_the_clock() {
         ["add", "of", "pause", "query", "rate", "resume", "set"]
     );
     assert_eq!(
-        sorted(child(&tree, time, "query")),
+        sorted(child(tree, time, "query")),
         ["gametime", "time", "timeline"]
     );
-    let clock = child(&tree, child(&tree, time, "of"), "clock");
-    assert_eq!(sorted(child(&tree, clock, "query")), ["time", "timeline"]);
-    let set = child(&tree, time, "set");
+    let clock = child(tree, child(tree, time, "of"), "clock");
+    assert_eq!(sorted(child(tree, clock, "query")), ["time", "timeline"]);
+    let set = child(tree, time, "set");
     assert_eq!(
-        child_names(&tree, set),
+        child_names(tree, set),
         ["time", "timemarker"],
         "a time is tried before a marker"
     );
-    let ask_server = Some("minecraft:ask_server".to_owned());
+    let ask_server = Some(SuggestionType::Key(
+        ResourceLocation::read("minecraft:ask_server").unwrap(),
+    ));
     let registry =
         |id: &'static str| ParserProperties::Registry(ResourceLocation::read(id).unwrap());
     let cases = [
-        (child(&tree, set, "time"), (ParserProperties::Time(0), None)),
         (
-            child(&tree, set, "timemarker"),
+            child(tree, set, "time"),
+            (
+                ParserProperties::Time(NumberRange {
+                    min: Some(0),
+                    max: None,
+                }),
+                None,
+            ),
+        ),
+        (
+            child(tree, set, "timemarker"),
             (ParserProperties::None, ask_server.clone()),
         ),
         (
-            child(&tree, child(&tree, time, "add"), "time"),
-            (ParserProperties::Time(i32::MIN), None),
+            child(tree, child(tree, time, "add"), "time"),
+            (
+                ParserProperties::Time(NumberRange {
+                    min: None,
+                    max: None,
+                }),
+                None,
+            ),
         ),
         (
-            child(&tree, child(&tree, time, "rate"), "rate"),
+            child(tree, child(tree, time, "rate"), "rate"),
             (
                 ParserProperties::Float(NumberRange {
                     min: Some(1.0e-5),
@@ -459,14 +479,16 @@ fn the_time_tree_and_its_server_suggestions_follow_the_clock() {
         ),
         (clock, (registry("minecraft:world_clock"), None)),
         (
-            child(&tree, child(&tree, time, "query"), "timeline"),
+            child(tree, child(tree, time, "query"), "timeline"),
             (registry("minecraft:timeline"), ask_server.clone()),
         ),
     ];
     for (node, expected) in cases {
         assert_eq!(argument_wire(node), expected, "{node:?}");
     }
+}
 
+fn assert_time_suggestions(server: &mut PlayServer, op: Entity) {
     let markers = [
         "minecraft:day",
         "minecraft:midnight",
@@ -491,7 +513,7 @@ fn the_time_tree_and_its_server_suggestions_follow_the_clock() {
         ("/time of minecraft:the_end set ", &[]),
     ];
     for (text, expected) in suggestions {
-        assert_eq!(suggest(&mut server, op, text), expected, "{text}");
+        assert_eq!(suggest(server, op, text), expected, "{text}");
     }
 }
 

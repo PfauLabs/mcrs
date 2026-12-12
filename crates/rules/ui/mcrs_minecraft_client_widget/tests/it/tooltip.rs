@@ -15,10 +15,10 @@ fn with_tooltip(id: u32, delay_ms: u32) -> mcrs_minecraft_client_widget::Widget 
 }
 
 #[test]
-fn a_tooltip_shows_once_more_than_its_delay_passed_since_the_start_of_the_want() {
+fn a_tooltip_shows_once_its_delay_passed_since_the_start_of_the_want() {
     let cases: [(u32, &[(u64, bool)]); 2] = [
-        (0, &[(0, false), (0, false), (1, true)]),
-        (500, &[(1000, false), (1500, false), (1501, true)]),
+        (0, &[(0, true), (1, true)]),
+        (500, &[(1000, false), (1499, false), (1500, true)]),
     ];
     for (delay_ms, frames) in cases {
         let mut screen = screen_of([with_tooltip(1, delay_ms)]);
@@ -42,8 +42,8 @@ fn a_frame_without_the_want_restarts_the_delay() {
     assert!(screen.tooltip(150).is_none());
     screen.mouse_move(GuiPoint::new(110, 110));
     assert!(screen.tooltip(200).is_none());
-    assert!(screen.tooltip(300).is_none());
-    assert!(screen.tooltip(301).is_some());
+    assert!(screen.tooltip(299).is_none());
+    assert!(screen.tooltip(300).is_some());
 }
 
 #[test]
@@ -115,10 +115,10 @@ fn the_tooltip_of_a_widget_sits_by_the_mouse_or_by_the_focused_widget() {
 }
 
 #[test]
-fn the_next_tooltip_frame_is_one_past_the_delay_of_the_pending_want() {
+fn the_next_tooltip_frame_is_the_end_of_the_delay_of_the_pending_want() {
     let mut screen = screen_of([with_tooltip(1, 500)]);
     screen.mouse_move(GuiPoint::new(110, 110));
     assert!(screen.tooltip(1000).is_none());
-    assert_eq!(screen.next_tooltip_ms(1000), Some(1501));
-    assert_eq!(screen.next_tooltip_ms(1501), None);
+    assert_eq!(screen.next_tooltip_ms(1000), Some(1500));
+    assert_eq!(screen.next_tooltip_ms(1500), None);
 }

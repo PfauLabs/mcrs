@@ -197,7 +197,7 @@ Confidence: high.
 
 | Index | Wire type | Default | Meaning | Read by the client |
 |-------|-----------|---------|---------|--------------------|
-| 18 | `VarInt` (type id 1) | 0 | boost time, in ticks | no |
+| 18 | `VarInt` (type id 1) | 0 | boost length in ticks, 0 when the pig does not boost (ANIM-RIDE-003) | no |
 | 19 | `PigVariant` (type id 28) | the id of `minecraft:temperate` | variant | yes |
 | 20 | `PigSoundVariant` (type id 29) | the id of `minecraft:classic` | sound variant | no |
 

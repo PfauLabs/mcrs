@@ -1,6 +1,6 @@
 {
   "scene": "pig_walk",
-  "version": "26.4-snapshot-7",
+  "version": "26.4",
   "packets": [
     {
       "updates_before": 1,
@@ -313,12 +313,12 @@
       "on_ground": true
     },
     {
-      "updates_before": 142,
+      "updates_before": 141,
       "packet": "minecraft:ticking_step",
       "steps": 1
     },
     {
-      "updates_before": 155,
+      "updates_before": 152,
       "packet": "minecraft:move_entity_pos",
       "entity": 218,
       "delta": {
@@ -352,7 +352,7 @@
       "on_ground": true
     },
     {
-      "updates_before": 158,
+      "updates_before": 157,
       "packet": "minecraft:ticking_step",
       "steps": 1
     },
@@ -425,12 +425,12 @@
       "on_ground": true
     },
     {
-      "updates_before": 226,
+      "updates_before": 225,
       "packet": "minecraft:ticking_step",
       "steps": 1
     },
     {
-      "updates_before": 239,
+      "updates_before": 236,
       "packet": "minecraft:move_entity_pos",
       "entity": 218,
       "delta": {
@@ -464,7 +464,7 @@
       "on_ground": true
     },
     {
-      "updates_before": 242,
+      "updates_before": 241,
       "packet": "minecraft:ticking_step",
       "steps": 1
     },

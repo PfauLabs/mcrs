@@ -53,8 +53,10 @@ impl Reason {
     pub(crate) fn text(&self, language: &ClientLanguage) -> String {
         match self {
             Self::Connection(ConnectionEnd::Kicked(text)) => language.plain_text(text),
-            Self::Connection(ConnectionEnd::JoinFailed(cause) | ConnectionEnd::Lost(cause)) => {
-                cause.clone()
+            Self::Connection(ConnectionEnd::JoinFailed(cause)) => language.plain_text(cause),
+            Self::Connection(ConnectionEnd::Lost(cause)) => cause.clone(),
+            Self::Connection(ConnectionEnd::PacketError { .. }) => {
+                language.get("disconnect.packetError").to_owned()
             }
             Self::Connection(end) => end.to_string(),
             Self::LocalServer(LocalServerError::Held) | Self::WorldStore(WorldStoreError::Held) => {
@@ -328,6 +330,7 @@ mod tests {
         use mcrs_minecraft_gui_primitives::gui_test_assets::corpus_language;
         use mcrs_minecraft_gui_scene::WHITE;
         use mcrs_minecraft_gui_screen::WorldShown;
+        use mcrs_minecraft_text::Text;
 
         fn join(app: &mut App) -> Entity {
             app.world_mut().spawn(Player);
@@ -354,6 +357,66 @@ mod tests {
             }
             app.world_mut().write_message(ConnectionEnded { reason });
             app.update();
+        }
+
+        fn assert_disconnect_screens(app: &mut App) {
+            let shown = |app: &App| {
+                (
+                    stacked(app),
+                    caption(app, disconnected_screen::TITLE),
+                    caption(app, disconnected_screen::REASON),
+                )
+            };
+            let disconnected = |title: &str, reason: &str| {
+                (
+                    vec![Stacked::Disconnected],
+                    title.to_owned(),
+                    reason.to_owned(),
+                )
+            };
+            assert_eq!(shown(app), disconnected("Connection Lost", "Timed out"));
+            click(app, 150, 145);
+            assert_eq!(stacked(app), [Stacked::Title]);
+
+            app.world_mut()
+                .write_message(LocalServerStopped(Err(LocalServerError::Held)));
+            app.update();
+            let locked = disconnected(
+                "Failed to access world",
+                "Locked by another running instance of Minecraft.",
+            );
+            assert_eq!(shown(app), locked);
+            let late = app.world_mut().spawn_empty().id();
+            end(app, late, ConnectionEnd::Lost("Timed out".to_owned()));
+            assert_eq!(shown(app), locked, "the screen keeps its reason");
+            click(app, 150, 145);
+
+            let session = app.world_mut().spawn_empty().id();
+            end(
+                app,
+                session,
+                ConnectionEnd::JoinFailed(Text::text("Connection refused")),
+            );
+            assert_eq!(
+                shown(app),
+                disconnected("Failed to connect to the server", "Connection refused")
+            );
+            click(app, 150, 145);
+
+            let session = app.world_mut().spawn_empty().id();
+            let invalid_session =
+                Text::translate("disconnect.loginFailedInfo.invalidSession", Vec::new());
+            end(
+                app,
+                session,
+                ConnectionEnd::JoinFailed(Text::translate(
+                    "disconnect.loginFailedInfo",
+                    [invalid_session],
+                )),
+            );
+            let (_, _, reason) = shown(app);
+            assert!(reason.starts_with("Failed to log in: "), "{reason}");
+            assert!(!reason.contains("loginFailedInfo"), "{reason}");
         }
 
         #[test]
@@ -416,47 +479,7 @@ mod tests {
                 session,
                 ConnectionEnd::Lost("Timed out".to_owned()),
             );
-            let shown = |app: &App| {
-                (
-                    stacked(app),
-                    caption(app, disconnected_screen::TITLE),
-                    caption(app, disconnected_screen::REASON),
-                )
-            };
-            let disconnected = |title: &str, reason: &str| {
-                (
-                    vec![Stacked::Disconnected],
-                    title.to_owned(),
-                    reason.to_owned(),
-                )
-            };
-            assert_eq!(shown(&app), disconnected("Connection Lost", "Timed out"));
-            click(&mut app, 150, 145);
-            assert_eq!(stacked(&app), [Stacked::Title]);
-
-            app.world_mut()
-                .write_message(LocalServerStopped(Err(LocalServerError::Held)));
-            app.update();
-            let locked = disconnected(
-                "Failed to access world",
-                "Locked by another running instance of Minecraft.",
-            );
-            assert_eq!(shown(&app), locked);
-            let late = app.world_mut().spawn_empty().id();
-            end(&mut app, late, ConnectionEnd::Lost("Timed out".to_owned()));
-            assert_eq!(shown(&app), locked, "the screen keeps its reason");
-            click(&mut app, 150, 145);
-
-            let session = app.world_mut().spawn_empty().id();
-            end(
-                &mut app,
-                session,
-                ConnectionEnd::JoinFailed("Connection refused".to_owned()),
-            );
-            assert_eq!(
-                shown(&app),
-                disconnected("Failed to connect to the server", "Connection refused")
-            );
+            assert_disconnect_screens(&mut app);
         }
 
         #[test]
@@ -477,6 +500,27 @@ mod tests {
             assert_eq!(
                 caption(&app, disconnected_screen::REASON),
                 "Connection closed"
+            );
+        }
+
+        #[test]
+        fn a_packet_error_shows_the_protocol_error_reason() {
+            let mut app = session_app();
+            let session = join(&mut app);
+            app.update();
+            end(
+                &mut app,
+                session,
+                ConnectionEnd::PacketError {
+                    packet: "level_chunk_with_light",
+                    cause: "bad column".to_owned(),
+                },
+            );
+            assert_eq!(stacked(&app), [Stacked::Disconnected]);
+            assert_eq!(caption(&app, disconnected_screen::TITLE), "Connection Lost");
+            assert_eq!(
+                caption(&app, disconnected_screen::REASON),
+                "Network Protocol Error"
             );
         }
 

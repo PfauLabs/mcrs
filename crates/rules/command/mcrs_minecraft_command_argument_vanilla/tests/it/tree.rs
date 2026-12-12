@@ -98,12 +98,12 @@ fn a_player_sees_only_the_nodes_it_can_use() {
     assert!(gamemode.restricted && !gamemode.executable);
     let mode = child(&op, gamemode, "gamemode");
     assert!(mode.executable && !mode.restricted);
-    assert_eq!(parser(mode), (VarInt(42), &ParserProperties::None));
+    assert_eq!(parser(mode), (VarInt(19), &ParserProperties::None));
     let target = child(&op, mode, "target");
     assert_eq!(
         parser(target),
         (
-            VarInt(6),
+            VarInt(12),
             &ParserProperties::Entity {
                 single: false,
                 players_only: true
@@ -206,4 +206,21 @@ fn the_client_tree_shares_a_node_two_parents_name_and_rejects_a_child_cycle() {
         client_tree(&cycle.nodes, cycle.root, &[]).err(),
         Some(TreeError::ChildCycle(1))
     );
+}
+
+#[test]
+fn a_literal_suggestion_type_needs_no_server() {
+    use mcrs_minecraft_command::NoLookup;
+    use mcrs_minecraft_command_argument_vanilla::{ClientArgument, ClientSuggestions};
+
+    let grammar = Some(VanillaArgument::Float(
+        mcrs_command_reader::FloatArgument::ANY,
+    ));
+    let with = |suggestions| ClientArgument {
+        grammar,
+        suggestions,
+        message: false,
+    };
+    assert!(!with(ClientSuggestions::Literal(vec!["20".to_owned()])).needs_server(&NoLookup));
+    assert!(with(ClientSuggestions::AskServer).needs_server(&NoLookup));
 }

@@ -73,7 +73,10 @@ fn columns(key_set: ContextKeySet) -> Columns {
     let (required, optional): (&[ContextParam], &[ContextParam]) = match key_set {
         ContextKeySet::Empty => (&[], &[]),
         ContextKeySet::Generic => (&ContextParam::ALL, &[]),
-        ContextKeySet::Chest | ContextKeySet::Command | ContextKeySet::CommandComputeDefault => {
+        ContextKeySet::Chest
+        | ContextKeySet::CommandPredicate
+        | ContextKeySet::CommandModifier
+        | ContextKeySet::CommandComputeDefault => {
             (&[ContextParam::Origin], &[ContextParam::ThisEntity])
         }
         ContextKeySet::CommandSlotSource => (

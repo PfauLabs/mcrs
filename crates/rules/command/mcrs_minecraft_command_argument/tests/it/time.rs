@@ -4,8 +4,14 @@ use mcrs_minecraft_command_argument::{TimeArgument, TimeError};
 
 #[test]
 fn time_reads_a_tick_count_in_its_unit() {
-    let at_least_zero = TimeArgument { min: 0 };
-    let any = TimeArgument { min: i32::MIN };
+    let at_least_zero = TimeArgument {
+        min: 0,
+        max: i32::MAX,
+    };
+    let any = TimeArgument {
+        min: i32::MIN,
+        max: i32::MAX,
+    };
     let low = |ticks, cursor| {
         Err(SyntaxError::argument(
             TimeError::TickCountTooLow { min: 0, ticks },
@@ -18,7 +24,29 @@ fn time_reads_a_tick_count_in_its_unit() {
         (at_least_zero, "0.1d", Ok(2_400)),
         (at_least_zero, "0.5", Ok(1)),
         (any, "-0.5", Ok(0)),
-        (at_least_zero, "100000d", Ok(i32::MAX)),
+        (at_least_zero, "89478d", Ok(2_147_472_000)),
+        (
+            at_least_zero,
+            "100000d",
+            Err(SyntaxError::argument(
+                TimeError::TickCountTooHigh {
+                    max: i32::MAX,
+                    ticks: 2_400_000_000,
+                },
+                7,
+            )),
+        ),
+        (
+            TimeArgument { min: 0, max: 100 },
+            "101",
+            Err(SyntaxError::argument(
+                TimeError::TickCountTooHigh {
+                    max: 100,
+                    ticks: 101,
+                },
+                3,
+            )),
+        ),
         (
             at_least_zero,
             "1D",
@@ -33,7 +61,7 @@ fn time_reads_a_tick_count_in_its_unit() {
         (
             at_least_zero,
             "d",
-            Err(SyntaxError::library(LibraryError::ExpectedFloat, 0)),
+            Err(SyntaxError::library(LibraryError::ExpectedDouble, 0)),
         ),
     ];
     for (argument, input, expected) in cases {

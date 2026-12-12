@@ -12,7 +12,8 @@ parses the same line again when the client sends it. The two parses must agree, 
 states the behaviour of the vanilla parser exactly.
 
 The node kinds and the argument types of the game are in other documents. This document states
-the tree, the reader, the six argument types of the command library, the parse, the suggestions
+the tree, the reader, the argument types of the command library (`bool`, `integer`, `long`, `float`, `double`, `word`,
+`quoted_string` and `greedy_string`), the parse, the suggestions
 and the errors. It does not prescribe an architecture.
 
 ## 0. Conventions
@@ -541,8 +542,8 @@ Provenance: `library_source`. Kind: client agreement. Confidence: high.
 
 ## 5. Argument types of the library
 
-Each type reads at the cursor. Section 2 states the reader operations. The parser ids and the
-wire properties are in `commands-packet.md`, CMDP-ARG-001.
+Each type reads at the cursor. Section 2 states the reader operations. The names of the types
+and the wire properties are in `commands-packet.md`, CMDP-ARG-001.
 
 ### CMD-ARG-001: `bool`
 
@@ -573,17 +574,18 @@ suggestions. Confidence: high.
 Provenance: `library_source`. Kind: client agreement; the bounds are wire
 (`commands-packet.md`, CMDP-ARG-001). Confidence: high.
 
-### CMD-ARG-003: `string`
+### CMD-ARG-003: `word`, `quoted_string`, `greedy_string`
 
-- **Properties:** a mode: `word`, `phrase` or `greedy`.
+These three types have no properties.
+
 - **Read:**
   - `word`: read an unquoted string (CMD-RD-006). It can be empty.
-  - `phrase`: read a string (CMD-RD-009).
-  - `greedy`: the value is all characters from the cursor to the end. The cursor moves to the
-    end. It never fails.
+  - `quoted_string`: read a string (CMD-RD-009).
+  - `greedy_string`: the value is all characters from the cursor to the end. The cursor moves to
+    the end. It never fails.
 - **Suggest:** nothing.
-- **Examples:** `word`: `word`, `words_with_underscores`. `phrase`: `"quoted phrase"`, `word`,
-  `""`. `greedy`: `word`, `words with spaces`, `"and symbols"`.
+- **Examples:** `word`: `word`, `words_with_underscores`. `quoted_string`: `"quoted phrase"`,
+  `word`, `""`. `greedy_string`: `word`, `words with spaces`, `"and symbols"`.
 - **Edge cases:** a `word` can read the empty string at a character that is neither an
   unquoted character nor a separator. Then it fails at the next step: CMD-PARSE-003, step 2.
 

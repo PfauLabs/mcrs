@@ -1,6 +1,6 @@
 {
   "scene": "pig_lineup",
-  "version": "26.4-snapshot-7",
+  "version": "26.4",
   "packets": [
     {
       "updates_before": 1,

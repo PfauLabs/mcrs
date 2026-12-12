@@ -14,7 +14,7 @@ use crate::creative_hit::INVENTORY_END;
 use crate::creative_scroll::SCROLL_BAR;
 use crate::creative_scroll::SCROLLER;
 use crate::creative_scroll::SCROLLER_DISABLED;
-use crate::creative_tab_entry::CreativeTabEntry;
+use crate::creative_tab_entry::PITCH;
 use crate::creative_tab_kind::WINDOW_HEIGHT;
 use crate::creative_tab_kind::WINDOW_WIDTH;
 use crate::creative_tabs::CREATIVE_TABS;
@@ -72,22 +72,24 @@ impl CreativeGeometry {
     }
 
     pub fn tabs(&self) -> impl Iterator<Item = CreativeTabPicture> + use<> {
+        let geometry = *self;
         let Self {
             selected, visible, ..
-        } = *self;
+        } = geometry;
         CreativeTab::all()
-            .filter(move |tab| *tab == selected || visible.contains(*tab))
+            .filter(move |tab| visible.contains(*tab))
             .map(move |index| {
                 let tab = index.entry();
+                let x = geometry.tab_x(index);
                 CreativeTabPicture {
                     tab: index,
-                    area: tab.sprite_rect(),
+                    area: tab.sprite_rect(x),
                     sprite: if index == selected {
                         tab.selected_sprite()
                     } else {
                         tab.unselected_sprite()
                     },
-                    icon: tab.icon_position(),
+                    icon: tab.icon_position(x),
                 }
             })
     }
@@ -107,7 +109,7 @@ impl CreativeGeometry {
     #[must_use]
     pub fn hit(&self, pointer: GuiPoint) -> CreativeHit {
         let local = self.local(pointer);
-        if let Some(index) = self.tab_at(local, CreativeTabEntry::click_rect) {
+        if let Some(index) = self.tab_at(local) {
             return CreativeHit::Tab(index);
         }
         if !GuiRect::new(0, 0, WINDOW_WIDTH, WINDOW_HEIGHT).contains_point(local) {
@@ -137,7 +139,7 @@ impl CreativeGeometry {
 
     #[must_use]
     pub fn tab_under(&self, pointer: GuiPoint) -> Option<CreativeTab> {
-        self.tab_at(self.local(pointer), CreativeTabEntry::hover_rect)
+        self.tab_at(self.local(pointer))
     }
 
     const fn kind(&self) -> CreativeTabKind {
@@ -151,13 +153,31 @@ impl CreativeGeometry {
         )
     }
 
-    fn tab_at(
-        &self,
-        local: GuiPoint,
-        area: fn(&CreativeTabEntry) -> GuiRect,
-    ) -> Option<CreativeTab> {
-        CreativeTab::all()
-            .find(|tab| self.visible.contains(*tab) && area(tab.entry()).contains_point(local))
+    fn tab_x(&self, tab: CreativeTab) -> i32 {
+        let entry = tab.entry();
+        let in_group =
+            |other: &CreativeTab| entry.same_group(other.entry()) && self.visible.contains(*other);
+        let before = CreativeTab::all()
+            .take_while(|other| *other != tab)
+            .filter(in_group)
+            .count();
+        let place = i32::try_from(before).unwrap_or(0);
+        if entry.is_right() {
+            let count = i32::try_from(CreativeTab::all().filter(in_group).count()).unwrap_or(0);
+            WINDOW_WIDTH + 1 - PITCH * count + PITCH * place
+        } else {
+            PITCH * place
+        }
+    }
+
+    fn tab_at(&self, local: GuiPoint) -> Option<CreativeTab> {
+        CreativeTab::all().find(|tab| {
+            self.visible.contains(*tab)
+                && tab
+                    .entry()
+                    .sprite_rect(self.tab_x(*tab))
+                    .contains_point(local)
+        })
     }
 }
 

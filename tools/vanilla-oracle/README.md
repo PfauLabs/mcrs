@@ -53,6 +53,7 @@ call. A comparison of these values pins the number of random draws.
 | `structure_placement` | `dumpPlacement` | `MCPLACE0`, `MCSITES1` | Where structures are placed, and the jigsaw start sites. |
 | `template_placement` | `dumpTemplatePlacement` | `MCTMPLP2` | What the placement of a template writes, with block entities and the random state. |
 | `registry_census` | `dumpRegistryCensus` | `MCREGCE0` | The keys of the registries whose numeric ids cross the wire, in id order. |
+| `world_registry_ids` | `dumpWorldRegistryIds` | none | The entries of each world registry the pack loader fills, one `registry id name` line each, in id order. |
 | `structure_pieces` | `dumpStructurePieces` | `MCSTRPC0` | The pieces of each non-jigsaw structure start, as saved. |
 | `structure_geometry` | `dumpStructureGeometry` | `MCSTRGE0` | What each chunk of a structure writes over a flat world. |
 | `loot` | `dumpLoot` | `MCLOOTR0` | Loot table rolls, container fills, condition tests and number provider samples. |

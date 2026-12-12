@@ -30,7 +30,14 @@ pub(crate) fn build(
         .in_any_world()
         .id()?;
     let duration = registrar
-        .arg(clear, "duration", TimeArgument { min: 1 })
+        .arg(
+            clear,
+            "duration",
+            TimeArgument {
+                min: 1,
+                max: i32::MAX,
+            },
+        )
         .runs(())
         .in_any_world()
         .id()?;

@@ -17,7 +17,7 @@ use mcrs_minecraft_loot_condition::{
 use mcrs_minecraft_loot_condition_bake::{
     ConditionBaker, ConditionFile, FloatProviderFile, IntProviderFile, Reported, bake_named_entries,
 };
-use mcrs_minecraft_loot_table::{LootScratch, LootTables};
+use mcrs_minecraft_loot_table::{BakedLoot, LootScratch};
 use mcrs_minecraft_loot_table_bake::{LootIssue, LootTableFile, add_loot_tables, bake_loot_tables};
 use mcrs_minecraft_predicate::PredicateScratch;
 use mcrs_minecraft_random::legacy::LegacyRandom;
@@ -240,7 +240,7 @@ static CASES: LazyLock<Vec<Case>> = LazyLock::new(|| {
 
 struct Replay {
     registries: Registries,
-    loot: LootTables,
+    loot: BakedLoot,
     issues: Vec<LootIssue>,
     items: ItemTable,
 }
@@ -560,10 +560,14 @@ fn differences(index: usize, case: &Case, replay: &Replay) -> Result<(), String>
             let mut stacks = Vec::new();
             replay
                 .loot
+                .tables
                 .roll(
                     table,
-                    &context,
-                    &BlockHost::none(),
+                    LootInputs {
+                        named: &replay.loot.named,
+                        context: &context,
+                        world: &BlockHost::none(),
+                    },
                     &mut random,
                     &mut LootScratch::new(),
                     &mut stacks,

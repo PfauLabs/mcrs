@@ -8,20 +8,24 @@ use crate::shared_frames::{SharedAppend, SharedFrames};
 use crate::writer_signal::WriterSignal;
 #[cfg(not(target_family = "wasm"))]
 use crate::writer_wakes::WriterWakes;
-use crate::{Instant, ReceivedPacket, SwitchMode};
+use crate::{Instant, ReceivedPacket};
 use bytes::{Bytes, BytesMut};
+use mcrs_minecraft_cipher::{StreamDecryptor, StreamEncryptor, StreamKey};
+use mcrs_minecraft_key_exchange::StreamKeyPair;
 use mcrs_minecraft_move_validate::{Verdict, check_serverbound};
 use mcrs_minecraft_protocol::packets::configuration::serverbound::ServerboundFinishConfiguration;
 use mcrs_minecraft_protocol::packets::game::serverbound::ServerboundConfigurationAcknowledged;
 use mcrs_minecraft_protocol::packets::login::clientbound::{
-    ClientboundLoginFinished, ClientboundLoginFinishedWithOptions, LoginCompression, OptionFlags,
+    ClientboundLoginFinished, LoginCompression, OptionFlags,
 };
 use mcrs_minecraft_protocol::packets::login::serverbound::ServerboundLoginAcknowledged;
+use mcrs_minecraft_protocol::packets::login_26_3;
 use mcrs_minecraft_protocol::profile::GameProfile;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{
     CompressionThreshold, Decode, Encode, Packet, PacketDecoder, PacketEncoder, VarInt, WritePacket,
 };
+use mcrs_minecraft_protocol::{LoginVersion, SwitchMode};
 use std::io;
 use std::io::ErrorKind;
 use std::net::SocketAddr;
@@ -69,6 +73,8 @@ pub struct PacketIo<S> {
     inbound: CompressionThreshold,
     outbound: CompressionThreshold,
     announced: CompressionThreshold,
+    inbound_cipher: Option<StreamDecryptor>,
+    outbound_cipher: Option<StreamEncryptor>,
 }
 
 const READ_BUF_SIZE: usize = 4096;
@@ -116,7 +122,29 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
             inbound: CompressionThreshold::default(),
             outbound: CompressionThreshold::default(),
             announced: CompressionThreshold(0),
+            inbound_cipher: None,
+            outbound_cipher: None,
         }
+    }
+
+    pub fn switch_cipher_inbound(&mut self, key: &StreamKey) {
+        self.inbound_cipher
+            .get_or_insert_with(|| StreamDecryptor::new(key));
+    }
+
+    pub fn switch_cipher_outbound(&mut self, key: &StreamKey) {
+        self.outbound_cipher
+            .get_or_insert_with(|| StreamEncryptor::new(key));
+    }
+
+    pub fn switch_cipher(&mut self, keys: &StreamKeyPair) {
+        self.switch_cipher_inbound(&keys.inbound);
+        self.switch_cipher_outbound(&keys.outbound);
+    }
+
+    #[must_use]
+    pub fn cipher_inbound_is_on(&self) -> bool {
+        self.inbound_cipher.is_some()
     }
 
     pub fn compression_announced(
@@ -134,11 +162,40 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
     }
 
     pub async fn acknowledge_login(&mut self, options: OptionFlags) -> anyhow::Result<()> {
+        self.apply_options(options, &ServerboundLoginAcknowledged, None)
+            .await
+    }
+
+    pub async fn apply_options<P>(
+        &mut self,
+        options: OptionFlags,
+        acknowledgement: &P,
+        keys: Option<&StreamKeyPair>,
+    ) -> anyhow::Result<()>
+    where
+        P: Packet + Encode,
+    {
+        let cipher = if options.cipher() {
+            anyhow::ensure!(
+                !self.cipher_inbound_is_on(),
+                "the server asked for encryption that is already on"
+            );
+            let keys = keys.ok_or_else(|| {
+                anyhow::anyhow!("the server asked for encryption before a key exchange")
+            })?;
+            self.switch_cipher_inbound(&keys.inbound);
+            Some(keys)
+        } else {
+            None
+        };
         let compression = options.compression().then_some(self.announced);
         if let Some(threshold) = compression {
             self.inbound = threshold;
         }
-        self.send_packet(&ServerboundLoginAcknowledged).await?;
+        self.send_packet(acknowledgement).await?;
+        if let Some(keys) = cipher {
+            self.switch_cipher_outbound(&keys.outbound);
+        }
         if let Some(threshold) = compression {
             self.outbound = threshold;
         }
@@ -155,6 +212,9 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
             let mut buf = self.dec.take_capacity();
             if self.stream.read_buf(&mut buf).await? == 0 {
                 return Err(io::Error::from(ErrorKind::UnexpectedEof).into());
+            }
+            if let Some(cipher) = &mut self.inbound_cipher {
+                cipher.decrypt(&mut buf);
             }
             self.dec.queue_bytes(buf);
         }
@@ -181,7 +241,10 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
     }
 
     pub async fn flush(&mut self) -> anyhow::Result<()> {
-        let bytes = self.enc.take();
+        let mut bytes = self.enc.take();
+        if let Some(cipher) = &mut self.outbound_cipher {
+            cipher.encrypt(&mut bytes);
+        }
         self.stream.write_all(&bytes).await?;
         Ok(())
     }
@@ -204,7 +267,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
     pub fn into_raw_connection(
         self,
         remote_addr: SocketAddr,
-        switch_mode: SwitchMode,
+        login_version: LoginVersion,
         inbound: Inbound,
     ) -> RawConnection
     where
@@ -219,10 +282,13 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
         let queue = WriterQueue::new(self.outbound);
         let (reader, writer) = self.stream.split_stream();
         let (inbound_switch, switches) = mpsc::unbounded_channel();
+        if let Some(cipher) = self.inbound_cipher {
+            let _ = inbound_switch.send(InboundSwitch::Resume(Box::new(cipher)));
+        }
         let writer = writer_loop(
             outgoing_receiver,
             writer,
-            FrameWriter::new(self.enc, self.outbound),
+            FrameWriter::new(self.enc, self.outbound).with_cipher(self.outbound_cipher),
             Arc::clone(&signal),
         );
 
@@ -253,7 +319,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
             outgoing: outgoing_sender,
             recv: incoming_receiver,
             remote_addr,
-            switch_mode,
+            login_version,
             announced_compression: None,
             awaits_login_acknowledgement: false,
             signal,
@@ -306,44 +372,38 @@ async fn read_until_closed<R: AsyncRead + Unpin>(
 async fn reader_loop<R: AsyncRead + Unpin>(
     mut reader: R,
     mut dec: PacketDecoder,
-    mut compression: CompressionThreshold,
+    compression: CompressionThreshold,
     switches: mpsc::UnboundedReceiver<InboundSwitch>,
     mut incoming_sender: InboundSender,
 ) {
-    let mut buf = BytesMut::new();
     let mut switches = Some(switches);
-    let mut after = None;
-    let mut play = PlayChecks::Off;
+    let mut raw = BytesMut::new();
+    let mut state = InboundState::new(compression);
     let mut last: Option<Instant> = None;
     loop {
-        while let Some(receiver) = &mut switches {
-            match receiver.try_recv() {
-                Ok(InboundSwitch::Now(threshold)) => compression = threshold,
-                Ok(InboundSwitch::After {
-                    packet_id,
-                    threshold,
-                }) => after = Some((packet_id, threshold)),
-                Ok(InboundSwitch::CheckPlay) => play = PlayChecks::AfterConfiguration,
-                Err(mpsc::error::TryRecvError::Empty) => break,
-                Err(mpsc::error::TryRecvError::Disconnected) => switches = None,
-            }
+        if !state.sync(&mut switches, &mut raw).await {
+            break;
         }
-        let frame = match dec.try_next_packet(compression) {
+        let frame = match dec.try_next_packet(state.compression) {
             Ok(Some(frame)) => frame,
             Ok(None) => {
-                buf.reserve(READ_BUF_SIZE);
-                match reader.read_buf(&mut buf).await {
+                if let Some(end) = frame_end(&raw) {
+                    dec.queue_bytes(raw.split_to(end));
+                    continue;
+                }
+                raw.reserve(READ_BUF_SIZE);
+                let start = raw.len();
+                match reader.read_buf(&mut raw).await {
                     Ok(0) => {
                         warn!("Connection closed!");
                         break;
                     }
-                    Ok(_) => {}
+                    Ok(_) => state.decrypt_from(&mut raw, start),
                     Err(e) => {
                         error!("error reading data from stream: {e}");
                         break;
                     }
                 }
-                dec.queue_bytes(buf.split());
                 continue;
             }
             Err(e) => {
@@ -352,20 +412,14 @@ async fn reader_loop<R: AsyncRead + Unpin>(
             }
         };
 
-        if let Some((packet_id, threshold)) = after
-            && frame.id == packet_id
-        {
-            compression = threshold;
-            after = None;
-        }
+        state.frame_done(frame.id, &mut raw);
 
         let now = Instant::now();
         let timestamp = last
             .and_then(|last| last.checked_add(Duration::from_nanos(1)))
             .map_or(now, |next| next.max(now));
         last = Some(timestamp);
-        let verdict = play.check(frame.id, &frame.body);
-        play = play.after(frame.id);
+        let verdict = state.judge(frame.id, &frame.body);
         let packet = ReceivedPacket {
             timestamp,
             id: frame.id,
@@ -376,6 +430,127 @@ async fn reader_loop<R: AsyncRead + Unpin>(
         if incoming_sender.send(packet).await.is_err() {
             warn!("error sending incoming packet: receiver dropped");
             break;
+        }
+    }
+}
+
+const MAX_LENGTH_PREFIX_BYTES: usize = 3;
+
+fn frame_end(bytes: &[u8]) -> Option<usize> {
+    let mut length = 0usize;
+    for (width, byte) in bytes.iter().take(MAX_LENGTH_PREFIX_BYTES).enumerate() {
+        length |= usize::from(byte & 0x7f) << (7 * width);
+        if byte & 0x80 == 0 {
+            let end = width + 1 + length;
+            return (bytes.len() >= end).then_some(end);
+        }
+    }
+    (bytes.len() >= MAX_LENGTH_PREFIX_BYTES).then_some(bytes.len())
+}
+
+struct InboundState {
+    compression: CompressionThreshold,
+    compression_after: Option<(i32, CompressionThreshold)>,
+    play: PlayChecks,
+    cipher: Option<StreamDecryptor>,
+    cipher_after: Option<(i32, StreamKey)>,
+    hold_after: Option<i32>,
+    held: bool,
+}
+
+impl InboundState {
+    fn new(compression: CompressionThreshold) -> Self {
+        Self {
+            compression,
+            compression_after: None,
+            play: PlayChecks::Off,
+            cipher: None,
+            cipher_after: None,
+            hold_after: None,
+            held: false,
+        }
+    }
+
+    async fn sync(
+        &mut self,
+        switches: &mut Option<mpsc::UnboundedReceiver<InboundSwitch>>,
+        raw: &mut BytesMut,
+    ) -> bool {
+        loop {
+            let Some(receiver) = switches else {
+                return !self.held;
+            };
+            let message = if self.held {
+                receiver.recv().await
+            } else {
+                match receiver.try_recv() {
+                    Ok(message) => Some(message),
+                    Err(mpsc::error::TryRecvError::Empty) => return true,
+                    Err(mpsc::error::TryRecvError::Disconnected) => {
+                        *switches = None;
+                        continue;
+                    }
+                }
+            };
+            let Some(message) = message else {
+                return false;
+            };
+            self.apply(message, raw);
+        }
+    }
+
+    fn apply(&mut self, switch: InboundSwitch, raw: &mut BytesMut) {
+        match switch {
+            InboundSwitch::Now(threshold) => self.compression = threshold,
+            InboundSwitch::After {
+                packet_id,
+                threshold,
+            } => self.compression_after = Some((packet_id, threshold)),
+            InboundSwitch::CheckPlay => self.play = PlayChecks::AfterConfiguration,
+            InboundSwitch::Cipher(key) => self.start_cipher(&key, raw),
+            InboundSwitch::Resume(cipher) => self.cipher = Some(*cipher),
+            InboundSwitch::CipherAfter { packet_id, key } => {
+                self.cipher_after = Some((packet_id, key));
+            }
+            InboundSwitch::HoldAfter { packet_id } => self.hold_after = Some(packet_id),
+        }
+    }
+
+    fn frame_done(&mut self, id: i32, raw: &mut BytesMut) {
+        if let Some((packet_id, threshold)) = self.compression_after
+            && id == packet_id
+        {
+            self.compression = threshold;
+            self.compression_after = None;
+        }
+        if let Some((_, key)) = self.cipher_after.take_if(|(packet_id, _)| *packet_id == id) {
+            self.start_cipher(&key, raw);
+        }
+        if self.hold_after == Some(id) && self.cipher.is_none() {
+            self.hold_after = None;
+            self.held = true;
+        }
+    }
+
+    fn judge(&mut self, frame_id: i32, body: &[u8]) -> Option<Verdict> {
+        let verdict = self.play.check(frame_id, body);
+        self.play = self.play.after(frame_id);
+        verdict
+    }
+
+    fn start_cipher(&mut self, key: &StreamKey, raw: &mut BytesMut) {
+        self.held = false;
+        if self.cipher.is_some() {
+            return;
+        }
+        let mut cipher = StreamDecryptor::new(key);
+        cipher.decrypt(raw);
+        self.cipher = Some(cipher);
+    }
+
+    fn decrypt_from(&mut self, raw: &mut BytesMut, start: usize) {
+        if let (Some(cipher), Some(tail)) = (&mut self.cipher, raw.get_mut(start..)) {
+            cipher.decrypt(tail);
         }
     }
 }
@@ -420,7 +595,7 @@ pub struct RawConnection {
     outgoing: mpsc::Sender<OutboundBatch>,
     recv: InboundReceiver,
     pub remote_addr: SocketAddr,
-    switch_mode: SwitchMode,
+    login_version: LoginVersion,
     announced_compression: Option<CompressionThreshold>,
     awaits_login_acknowledgement: bool,
     queue: WriterQueue,
@@ -442,6 +617,15 @@ enum InboundSwitch {
         threshold: CompressionThreshold,
     },
     CheckPlay,
+    Cipher(StreamKey),
+    Resume(Box<StreamDecryptor>),
+    CipherAfter {
+        packet_id: i32,
+        key: StreamKey,
+    },
+    HoldAfter {
+        packet_id: i32,
+    },
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -483,7 +667,7 @@ impl RawConnection {
             outgoing: outgoing_tx,
             recv: InboundReceiver::from_packets(inbound_rx),
             remote_addr: addr,
-            switch_mode: SwitchMode::of_own_version(),
+            login_version: LoginVersion::OWN,
             announced_compression: None,
             awaits_login_acknowledgement: false,
             signal: Arc::new(WriterSignal::default()),
@@ -550,30 +734,54 @@ impl RawConnection {
             warn!("compression announced after login_finished; ignored");
             return;
         };
-        if self.switch_mode == SwitchMode::Immediate {
+        if self.login_version.switch_mode() == SwitchMode::Immediate {
             let _ = switches.send(InboundSwitch::Now(threshold));
         }
         self.write_packet(&LoginCompression {
             threshold: VarInt(threshold.0),
         });
         self.announced_compression = Some(threshold);
-        if self.switch_mode == SwitchMode::Immediate {
+        if self.login_version.switch_mode() == SwitchMode::Immediate {
             self.queue.switch_compression(threshold);
         }
+    }
+
+    pub fn switch_cipher_outbound(&mut self, key: StreamKey) {
+        self.queue.switch_cipher(key);
+    }
+
+    pub fn switch_cipher_inbound(&mut self, key: StreamKey) {
+        self.send_inbound(InboundSwitch::Cipher(key));
+    }
+
+    pub fn switch_cipher_inbound_after(&mut self, packet_id: i32, key: StreamKey) {
+        self.send_inbound(InboundSwitch::CipherAfter { packet_id, key });
+    }
+
+    pub fn hold_inbound_after(&mut self, packet_id: i32) {
+        self.send_inbound(InboundSwitch::HoldAfter { packet_id });
+    }
+
+    fn send_inbound(&self, switch: InboundSwitch) {
+        let Some(switches) = &self.inbound_switch else {
+            warn!("inbound switch requested after login_finished; ignored");
+            return;
+        };
+        let _ = switches.send(switch);
     }
 
     pub fn finish_login(&mut self, profile: GameProfile<'_>, session_id: Uuid) {
         let switches = self.inbound_switch.take();
         self.play_switch = switches.clone();
-        match self.switch_mode {
+        match self.login_version.switch_mode() {
             SwitchMode::Immediate => {
-                self.write_packet(&ClientboundLoginFinished {
+                self.write_packet(&login_26_3::clientbound::ClientboundLoginFinished {
                     profile,
                     session_id,
                 });
             }
             SwitchMode::Acknowledged => {
-                self.write_packet(&ClientboundLoginFinishedWithOptions {
+                self.write_packet(&ClientboundLoginFinished {
                     profile,
                     session_id,
                     options: OptionFlags::new()
@@ -608,9 +816,14 @@ impl RawConnection {
     }
 
     #[cfg(not(target_family = "wasm"))]
-    pub fn with_switch_mode(mut self, switch_mode: SwitchMode) -> Self {
-        self.switch_mode = switch_mode;
+    pub fn with_login_version(mut self, login_version: LoginVersion) -> Self {
+        self.login_version = login_version;
         self
+    }
+
+    #[must_use]
+    pub fn login_version(&self) -> LoginVersion {
+        self.login_version
     }
 
     pub fn disconnected(&self) -> bool {
@@ -722,6 +935,86 @@ mod tests {
         }
     }
 
+    fn plain_frame(id: u8, body: &[u8]) -> Vec<u8> {
+        let mut packet = vec![id];
+        packet.extend_from_slice(body);
+        let mut encoder = PacketEncoder::new();
+        encoder
+            .append_encoded(&packet, CompressionThreshold(-1))
+            .unwrap();
+        encoder.take().to_vec()
+    }
+
+    fn sealed(key: &StreamKey, frames: &[Vec<u8>]) -> Vec<u8> {
+        let mut bytes = frames.concat();
+        mcrs_minecraft_cipher::StreamEncryptor::new(key).encrypt(&mut bytes);
+        bytes
+    }
+
+    fn test_key() -> StreamKey {
+        StreamKey::new([3; 16], [5; 16])
+    }
+
+    #[test]
+    fn a_cipher_switch_applies_to_bytes_the_reader_already_holds() {
+        let key = test_key();
+        let mut wire = plain_frame(1, b"plain");
+        wire.extend(sealed(
+            &key,
+            &[plain_frame(2, b"second"), plain_frame(3, b"third")],
+        ));
+        let (switch, switches) = mpsc::unbounded_channel();
+        switch
+            .send(InboundSwitch::CipherAfter { packet_id: 1, key })
+            .unwrap();
+        let inbound = Inbound::FromClient;
+        let (sender, mut receiver) = inbound::channel(inbound.capacity(), inbound.payload_budget());
+        let mut reading = Box::pin(reader_loop(
+            &wire[..],
+            PacketDecoder::new(),
+            CompressionThreshold(-1),
+            switches,
+            sender,
+        ));
+        let mut context = Context::from_waker(Waker::noop());
+
+        assert_eq!(reading.as_mut().poll(&mut context), Poll::Ready(()));
+        for (id, body) in [(1, &b"plain"[..]), (2, b"second"), (3, b"third")] {
+            let packet = receiver.try_recv().unwrap();
+            assert_eq!((packet.id, &packet.payload[..]), (id, body));
+        }
+    }
+
+    #[test]
+    fn the_reader_holds_after_a_frame_until_the_key_arrives() {
+        let key = test_key();
+        let mut wire = plain_frame(1, b"key");
+        wire.extend(sealed(&key, &[plain_frame(2, b"after")]));
+        let (switch, switches) = mpsc::unbounded_channel();
+        switch
+            .send(InboundSwitch::HoldAfter { packet_id: 1 })
+            .unwrap();
+        let inbound = Inbound::FromClient;
+        let (sender, mut receiver) = inbound::channel(inbound.capacity(), inbound.payload_budget());
+        let mut reading = Box::pin(reader_loop(
+            &wire[..],
+            PacketDecoder::new(),
+            CompressionThreshold(-1),
+            switches,
+            sender,
+        ));
+        let mut context = Context::from_waker(Waker::noop());
+
+        assert_eq!(reading.as_mut().poll(&mut context), Poll::Pending);
+        assert_eq!(receiver.try_recv().unwrap().id, 1);
+        assert!(receiver.try_recv().is_err(), "the reader holds");
+
+        switch.send(InboundSwitch::Cipher(key)).unwrap();
+        assert_eq!(reading.as_mut().poll(&mut context), Poll::Ready(()));
+        let packet = receiver.try_recv().unwrap();
+        assert_eq!((packet.id, &packet.payload[..]), (2, &b"after"[..]));
+    }
+
     fn body_of<P: Encode>(packet: &P) -> Vec<u8> {
         let mut body = Vec::new();
         packet.encode(&mut body).unwrap();
@@ -771,14 +1064,14 @@ mod tests {
         });
     }
 
-    async fn loopback(switch_mode: SwitchMode) -> (RawConnection, tokio::net::TcpStream) {
+    async fn loopback(login_version: LoginVersion) -> (RawConnection, tokio::net::TcpStream) {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let peer = tokio::net::TcpStream::connect(listener.local_addr().unwrap())
             .await
             .unwrap();
         let (stream, remote) = listener.accept().await.unwrap();
         (
-            PacketIo::new(stream).into_raw_connection(remote, switch_mode, Inbound::FromClient),
+            PacketIo::new(stream).into_raw_connection(remote, login_version, Inbound::FromClient),
             peer,
         )
     }
@@ -800,7 +1093,7 @@ mod tests {
     fn outbound_frames_at_or_above_the_threshold_are_compressed_and_smaller_ones_plain() {
         let runtime = tokio::runtime::Runtime::new().unwrap();
         runtime.block_on(async {
-            let (mut connection, mut peer) = loopback(SwitchMode::Immediate).await;
+            let (mut connection, mut peer) = loopback(LoginVersion::V26_3).await;
             let json = "a".repeat(1000);
             let status = StatusResponse { json: &json };
             connection.announce_compression(CompressionThreshold(256));
@@ -836,7 +1129,7 @@ mod tests {
     fn deferred_wake_delivers_batch_and_dropped_connection_closes_socket() {
         let runtime = tokio::runtime::Runtime::new().unwrap();
         let mut wakes = WriterWakes::on_runtime(runtime.handle().clone());
-        let (mut connection, mut peer) = runtime.block_on(loopback(SwitchMode::Immediate));
+        let (mut connection, mut peer) = runtime.block_on(loopback(LoginVersion::V26_3));
         let ping = PingRequest { payload: 7 };
         connection.append(&ping).unwrap();
         assert!(connection.send_written_deferred(&mut wakes));
@@ -866,7 +1159,7 @@ mod tests {
     fn peer_sending_after_drop_reads_last_packet_then_clean_close() {
         let runtime = tokio::runtime::Runtime::new().unwrap();
         runtime.block_on(async {
-            let (mut connection, mut peer) = loopback(SwitchMode::Immediate).await;
+            let (mut connection, mut peer) = loopback(LoginVersion::V26_3).await;
             connection.append(&PingRequest { payload: 7 }).unwrap();
             connection.flush().unwrap();
             drop(connection);
@@ -892,7 +1185,7 @@ mod tests {
     fn acked_login_reads_compressed_frames_after_login_acknowledged() {
         let runtime = tokio::runtime::Runtime::new().unwrap();
         runtime.block_on(async {
-            let (mut connection, mut peer) = loopback(SwitchMode::Acknowledged).await;
+            let (mut connection, mut peer) = loopback(LoginVersion::OWN).await;
             connection.announce_compression(CompressionThreshold(256));
             connection.finish_login(
                 GameProfile {
@@ -929,7 +1222,7 @@ mod tests {
     fn acked_login_compresses_frames_after_login_finished() {
         let runtime = tokio::runtime::Runtime::new().unwrap();
         runtime.block_on(async {
-            let (mut connection, mut peer) = loopback(SwitchMode::Acknowledged).await;
+            let (mut connection, mut peer) = loopback(LoginVersion::OWN).await;
             connection.announce_compression(CompressionThreshold(256));
             connection.finish_login(
                 GameProfile {
@@ -985,7 +1278,7 @@ mod tests {
         };
         let runtime = tokio::runtime::Runtime::new().unwrap();
         runtime.block_on(async {
-            let (mut connection, mut peer) = loopback(SwitchMode::Immediate).await;
+            let (mut connection, mut peer) = loopback(LoginVersion::V26_3).await;
             connection.finish_login(
                 GameProfile {
                     id: Uuid::nil(),

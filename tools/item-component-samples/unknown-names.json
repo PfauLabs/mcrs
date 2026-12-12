@@ -628,7 +628,7 @@
   },
   {
    "kind": "tooltip_display",
-   "wire": "00017f"
+   "wire": "0100017f"
   },
   {
    "kind": "can_break",

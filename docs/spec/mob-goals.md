@@ -352,9 +352,9 @@ rotation: the stable head yaw and the stable count (GOAL-CTL-006). Both start at
 
 **GOAL-CTL-002** (`source_suggested_black_box_confirmed`, semantic, confidence: high, fidelity:
 exact). The goals of this document do not turn the yaw directly. The move control turns it, by at
-most 90 degrees in one tick (PATH-MOV-002). The move control sets the mob speed to `f32(m × v)`, where `m` is the speed
-modifier of the request and `v` is the attribute `movement_speed`. It sets the forward input to the
-same value (PATH-MOV-001).
+most 90 degrees in one tick (PATH-MOV-002), except in a tick of GOAL-CTL-010. The move control sets
+the mob speed to `f32(m × v)`, where `m` is the speed modifier of the request and `v` is the
+attribute `movement_speed`. It sets the forward input to the same value (PATH-MOV-001).
 
 The walker tick multiplies the input by the mob speed (PHY-ORD-004). Thus the steady speed on a
 flat floor is proportional to `(m × v)²`. On grass, a mob with the speed `s = m × v` walks
@@ -369,7 +369,8 @@ look target at an entity uses the eye point of that entity. Each set starts a lo
 (AIT-VAN-013).
 
 **GOAL-CTL-004** (`source_suggested`, semantic, confidence: high, fidelity: exact). The look
-control runs in each tick after the move control (AIT-VAN-001, step 6). Let `(dx, dy, dz)` be the
+control runs in each tick after the move control (AIT-VAN-001, step 6), except in a tick of
+GOAL-CTL-010. Let `(dx, dy, dz)` be the
 look point minus the feet point of the mob, with `dy` from the eye point. Let `h` be
 `sqrt(dx² + dz²)`. The look control does these steps:
 
@@ -393,6 +394,20 @@ decision sets follows AIT-LAG-009. When the evaluation goal that sets it keeps i
 lasts until the next application of the same goal, and at most `2 + max_lag - 1` ticks after the
 application. The envelope: the head must not return toward the body between two full evaluations
 of a goal that keeps its look.
+
+**GOAL-CTL-010** (`source_suggested`, semantic, confidence: high, fidelity: exact). A mob has the
+flag "look override". The flag is false at the start. These commands set it on a mob, after they
+turn it: `/rotate` with a rotation, `/rotate` with `facing`, and `/teleport` with `facing`. A
+teleport without `facing` does not set it. While the flag is true in a tick of the mob:
+
+1. The move control does not turn the yaw toward its move target. It still sets the mob speed, the
+   forward input and the jump, as GOAL-CTL-002 states.
+2. The look control does not run. The pitch and the head yaw keep the values that the command gave,
+   and the head does not return toward the body in that tick.
+
+The mob clears the flag at the end of its tick, after the steps above. A command that runs after
+the tick of the mob in one server tick keeps the flag until the end of the next tick of the mob.
+Thus the rotation of a command lasts at least one full tick.
 
 ### 2.3 The body rotation
 
@@ -658,9 +673,10 @@ a block, not the fluid height. They do not need the fluid model and stay as they
 
 **GOAL-PNC-001** (`source_suggested_black_box_confirmed`, semantic, confidence: medium, fidelity:
 exact). A living entity keeps a damage record. A hit sets the record to its damage type and the
-current game time. Only a hit that the cooldown accepts (DMG-HIT-003) and that a shield does not
-block fully sets it. A partial hit sets the record too. Only the panic goal of this document reads the
-record. This rule fills the hook of DMG-HIT-005, step 1, for the panic.
+current game time. Only a hit that the cooldown accepts (DMG-HIT-003) sets it. A hit that a
+shield blocks fully does not set it: a shield took the whole damage and 0 remains. A hit that a
+shield blocks in part sets the record. A hit with no shield sets it. Only the panic goal of this
+document reads the record. This rule fills the hook of DMG-HIT-005, step 1, for the panic.
 
 **GOAL-PNC-002** (`source_suggested_black_box_confirmed`, semantic, confidence: medium, fidelity:
 exact). The panic goal holds the flag `move`. It is an evaluation goal. Each animal type gives its
@@ -965,7 +981,9 @@ the blocks again at the current block position `p` of the mob:
    destroy the block at `p` with no drops (SIM-SET-004). Then the mob eats (ANIM-TICK-003).
 2. Else, if the block below `p` is `grass_block`, do these steps:
    1. When `mob_griefing` is true, send `level_event` 2001 at that position, with the state id of
-      the default `grass_block`.
+      the default `grass_block`. When the mob is silent, send `level_event` 2014 instead, with the
+      same position and the same data. The client of the event 2014 shows the break particles and
+      plays no break sound.
    2. When `mob_griefing` is true, set that position to `dirt` with the flag word 2. This flag word
       holds only *sync-clients* (SIM-SET-002).
    3. The mob eats (ANIM-TICK-003).

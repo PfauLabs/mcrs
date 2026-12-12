@@ -2,7 +2,7 @@ use mcrs_minecraft_block::definition::{BlockDefinitions, LootId};
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_loot_condition_bake::{LootRegistriesMissing, bake_named_entries};
-use mcrs_minecraft_loot_table::LootTables;
+use mcrs_minecraft_loot_table::{BakedLoot, LootTables};
 use mcrs_minecraft_registries::Registries;
 
 use crate::bake_item_rules::bake_item_rules;
@@ -15,7 +15,7 @@ pub fn bake_loot_tables(
     definitions: &BlockDefinitions,
     registries: &Registries,
     items: &ItemTable,
-) -> Result<(LootTables, Vec<LootIssue>), LootRegistriesMissing> {
+) -> Result<(BakedLoot, Vec<LootIssue>), LootRegistriesMissing> {
     let mut issues = Vec::new();
     let files = LootRegistriesMissing::require::<LootTableFile>(registries)?;
     let rules = bake_item_rules(registries, items);
@@ -27,8 +27,9 @@ pub fn bake_loot_tables(
         problem: LootProblem::Condition(issue.problem),
     }));
     let names = RegistryNames::new(registries, items);
-    let tables =
-        baker::bake(definitions, registries, &names, &entries, &mut issues)?.into_boxed_slice();
+    let baked = baker::bake(definitions, registries, &names, &entries, &mut issues)?;
+    let tables = baked.tables.into_boxed_slice();
+    let reads = baked.reads.into_boxed_slice();
     let named = files.len();
     let by_block = (0..definitions.loot_table_count())
         .map(|number| {
@@ -47,8 +48,12 @@ pub fn bake_loot_tables(
             id
         })
         .collect();
+    let tables = LootTables::new(tables, named, reads, by_block, rules);
     Ok((
-        LootTables::new(tables, named, entries, by_block, rules),
+        BakedLoot {
+            tables,
+            named: entries,
+        },
         issues,
     ))
 }

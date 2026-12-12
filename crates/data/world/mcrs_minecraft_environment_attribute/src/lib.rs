@@ -3,10 +3,12 @@ pub mod attribute_id;
 mod attribute_map;
 mod attribute_value;
 mod color;
+mod fixed_text;
 mod kind;
 mod mob_spawns;
 mod operation;
 mod value;
+mod value_text;
 
 pub use attribute_map::{AttributeError, ModifierEntry, ModifierMap, read_argument};
 pub use attribute_value::{AttributeValue, Interpolation, default_value, read_float};
@@ -15,3 +17,4 @@ pub use kind::{AttributeInfo, AttributeType, Bounds, info, is_syncable};
 pub use mob_spawns::{MobSpawnSettings, SpawnCost};
 pub use operation::{Argument, ArgumentKind, Operation};
 pub use value::*;
+pub use value_text::{ArgumentText, ModifierText, ValueText};

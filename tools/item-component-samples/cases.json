@@ -265,6 +265,18 @@
    "input": "{\"nutrition\":4}"
   },
   {
+   "kind": "dispense_behavior",
+   "input": "\"minecraft:armor_stand\""
+  },
+  {
+   "kind": "dispense_behavior",
+   "input": "[{\"type\":\"minecraft:equip\"},{\"type\":\"minecraft:drop_item\"}]"
+  },
+  {
+   "kind": "dispense_behavior",
+   "input": "[]"
+  },
+  {
    "kind": "dye",
    "input": "\"light_blue\""
   },

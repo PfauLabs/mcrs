@@ -75,7 +75,7 @@ Each rule has an ID with the prefix `ATR`. The second part names the section.
   A1. `tools/vanilla-oracle/README.md`, section "Attributes", states its layout. Each f64 is a
   string of 16 hexadecimal digits, the bits of the value.
 - `assets/mcrs/reports/registries.json`, registry `minecraft:attribute`: the numeric ids.
-- `assets/mcrs/reports/packets.json`: `update_attributes` is play clientbound 134.
+- `assets/mcrs/reports/packets.json`: `update_attributes` is play clientbound 135.
 - `crates/rules/physics/mcrs_minecraft_player_tick/tests/fixtures/player/e9_sprint_stone.txt`, `e12_fly.txt` and
   `e10_jump_boost.txt`: recordings of a vanilla client. A line `< attribute` is one entry of an
   `update_attributes` packet for the own player. `tools/mcrs_minecraft_client_recorder/README.md`
@@ -449,7 +449,7 @@ shows the values: 5.0 for both attributes in creative mode (steps `creative_bloc
 ## 6. The packets that the server sends
 
 **ATR-NET-001** (`source_suggested`, wire, confidence: high). The packet `update_attributes` is
-play clientbound 134. MVC-PKT-026 of `movement-checks.md` states its layout. The attribute of an
+play clientbound 135. MVC-PKT-026 of `movement-checks.md` states its layout. The attribute of an
 entry is the numeric id of ATR-DEF-001. The operation of a modifier is the id of ATR-INS-003. The
 server sends the packet only for a living entity.
 

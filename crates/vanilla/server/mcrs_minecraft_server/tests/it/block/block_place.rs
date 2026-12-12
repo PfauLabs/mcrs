@@ -324,6 +324,31 @@ fn plc_hgt_001_a_click_above_the_height_limit_gets_the_message_and_then_the_ack(
 }
 
 #[test]
+fn plc_hgt_004_an_igniter_above_the_height_limit_gets_the_message() {
+    let top = |config: &DimensionTypeConfig| {
+        BlockPos::new(10, config.min_y + config.height as i32 - 1, 8)
+    };
+    for item in [Item::FlintAndSteel, Item::FireCharge] {
+        let (mut server, placer, ground) = placer_beside(top);
+        let world = server.world();
+        let stack = world.get::<Slots>(placer.player).unwrap().get(0).unwrap();
+        world.entity_mut(stack).insert(Kind(item.id().number()));
+
+        let answer = send(
+            &mut server,
+            &placer,
+            &use_on(ground + IVec3::Y, Direction::Up, 3),
+        );
+
+        assert_eq!(
+            answer.placer,
+            ["system_chat build.tooHigh overlay true", "ack 3"],
+            "{item:?}"
+        );
+    }
+}
+
+#[test]
 fn plc_hgt_002_stone_at_the_top_refreshes_with_void_air_above_it() {
     let top = |config: &DimensionTypeConfig| {
         BlockPos::new(10, config.min_y + config.height as i32 - 1, 8)

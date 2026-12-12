@@ -20,7 +20,7 @@ use mcrs_minecraft_engine_shared::{
 use mcrs_minecraft_network::OutboundReceiver;
 use mcrs_minecraft_network::event::run_event_loop;
 use mcrs_minecraft_network::metrics::PacketDispatcher;
-use mcrs_minecraft_network::{ConnectionState, ReceivedPacket, ServerSideConnection, SwitchMode};
+use mcrs_minecraft_network::{ConnectionState, ReceivedPacket, ServerSideConnection};
 use mcrs_minecraft_protocol::decode::{PacketDecoder, PacketFrame};
 use mcrs_minecraft_protocol::packets::common::serverbound::ClientInformation;
 use mcrs_minecraft_protocol::packets::configuration;
@@ -29,8 +29,8 @@ use mcrs_minecraft_protocol::packets::configuration::serverbound::{
 };
 use mcrs_minecraft_protocol::packets::game::clientbound::ClientboundDisconnect;
 use mcrs_minecraft_protocol::packets::login::clientbound::{
-    ClientboundLoginDisconnect, ClientboundLoginFinished, ClientboundLoginFinishedWithOptions,
-    CustomQuery, LoginCompression, OptionFlags,
+    ClientboundLoginDisconnect, ClientboundLoginFinished, CustomQuery, LoginCompression,
+    OptionFlags,
 };
 use mcrs_minecraft_protocol::packets::login::serverbound::{
     ServerboundCustomQueryAnswer, ServerboundHello, ServerboundLoginAcknowledged,
@@ -40,6 +40,7 @@ use mcrs_minecraft_protocol::uuid::{Uuid, uuid};
 use mcrs_minecraft_protocol::{
     Bounded, CompressionThreshold, Decode, Encode, Packet, RawBytes, VarInt, WritePacket,
 };
+use mcrs_minecraft_protocol::{LoginVersion, SwitchMode};
 use mcrs_minecraft_text::{ItemHover, Text};
 use mcrs_minecraft_vanilla_access::AccessPlugin;
 
@@ -52,7 +53,7 @@ const GUEST: Uuid = uuid!("404198aa-cc64-3021-9fdf-8766c0d0096c");
 
 fn server(host: Option<SingleplayerProfile>) -> App {
     let mut app = App::new();
-    app.add_plugins(LoginPlugin);
+    app.add_plugins(LoginPlugin::offline());
     app.add_plugins(AccessPlugin::default());
     app.init_resource::<mcrs_minecraft_network::metrics::BridgeTelemetry>();
     app.init_resource::<mcrs_minecraft_engine_session::PlayerSessionCounter>();
@@ -98,12 +99,12 @@ impl Client {
 }
 
 fn connect(app: &mut App) -> Client {
-    connect_with(app, SwitchMode::Immediate)
+    connect_with(app, LoginVersion::V26_3)
 }
 
-fn connect_with(app: &mut App, switch_mode: SwitchMode) -> Client {
+fn connect_with(app: &mut App, login_version: LoginVersion) -> Client {
     let (raw, outgoing, _inbound) = mock_connection::make_mock_raw_connection_full();
-    let raw = raw.with_switch_mode(switch_mode);
+    let raw = raw.with_login_version(login_version);
     let connection = app
         .world_mut()
         .spawn((
@@ -116,7 +117,7 @@ fn connect_with(app: &mut App, switch_mode: SwitchMode) -> Client {
         outgoing,
         decoder: PacketDecoder::new(),
         compression: CompressionThreshold::default(),
-        switch_mode,
+        switch_mode: login_version.switch_mode(),
     }
 }
 
@@ -145,7 +146,7 @@ fn send<P: Encode + Packet>(app: &mut App, client: &Client, packet: &P) {
     packet.encode(&mut data).unwrap();
     let trigger = PacketDispatcher::serverbound()
         .with_play(mcrs_minecraft_engine_edge::GAME_SERVERBOUND)
-        .dispatch(P::STATE, P::ID, &data)
+        .dispatch_for(LoginVersion::OWN, P::STATE, P::ID, &data)
         .unwrap()
         .unwrap();
     trigger.raise(app.world_mut().commands(), client.connection, data.into());
@@ -233,14 +234,14 @@ fn a_hello_plays_under_the_offline_id_of_its_name_whatever_id_it_carries() {
 #[test]
 fn an_acknowledged_switch_login_compresses_only_after_the_acknowledgement() {
     let mut app = server(None);
-    let mut client = connect_with(&mut app, SwitchMode::Acknowledged);
+    let mut client = connect_with(&mut app, LoginVersion::OWN);
     send_hello(&mut app, &client, "Steve", Uuid::new_v4());
     let frames = client.received(&mut app);
     assert_eq!(
         ids(&frames),
         [LoginCompression::ID, ClientboundLoginFinished::ID]
     );
-    let finished = ClientboundLoginFinishedWithOptions::decode(&mut &frames[1].body[..]).unwrap();
+    let finished = ClientboundLoginFinished::decode(&mut &frames[1].body[..]).unwrap();
     assert_eq!(finished.options, OptionFlags::new().with_compression(true));
 
     send(&mut app, &client, &ServerboundLoginAcknowledged);
@@ -267,7 +268,7 @@ fn an_acknowledged_switch_login_compresses_only_after_the_acknowledgement() {
 #[test]
 fn switch_login_timeout_after_login_finished_closes_without_packet() {
     let mut app = server(None);
-    let mut client = connect_with(&mut app, SwitchMode::Acknowledged);
+    let mut client = connect_with(&mut app, LoginVersion::OWN);
     send_hello(&mut app, &client, "Steve", Uuid::new_v4());
     client.received(&mut app);
 
@@ -329,6 +330,29 @@ fn a_hello_under_a_name_the_game_refuses_is_disconnected_with_its_reason() {
             "{name:?}"
         );
     }
+}
+
+#[test]
+fn login_err_002_a_login_acknowledged_before_login_finished_is_disconnected() {
+    let mut app = server(None);
+    let mut client = connect(&mut app);
+    send(&mut app, &client, &ServerboundLoginAcknowledged);
+
+    assert!(!connected(&app, &client));
+    let received = client.received(&mut app);
+    let [frame] = received.as_slice() else {
+        panic!("{received:?}");
+    };
+    assert_eq!(frame.id, ClientboundLoginDisconnect::ID);
+    let packet = ClientboundLoginDisconnect::decode(&mut &frame.body[..]).unwrap();
+    let reason: serde_json::Value = serde_json::from_str(packet.reason.0).unwrap();
+    assert_eq!(
+        reason,
+        serde_json::json!({
+            "translate": "disconnect.genericReason",
+            "with": ["Internal Exception: unexpected login_acknowledged"],
+        })
+    );
 }
 
 #[test]
@@ -651,7 +675,7 @@ fn configuration_frames_sent_with_the_login_acknowledgement_count_no_decode_faul
     assert!(matches!(socket.raw.try_recv(), Ok(None)));
     let counts = app.world().resource::<PacketDispatcher>();
     for state in [ConnectionState::Login, ConnectionState::Configuration] {
-        let counts = counts.counts(state).unwrap();
+        let counts = counts.counts_for(LoginVersion::OWN, state).unwrap();
         assert_eq!(
             (counts.failures_total(), counts.unknown()),
             (0, 0),

@@ -2,7 +2,7 @@
 
 | Field | Value |
 |-------|-------|
-| Packets | LOGIN, clientbound: `login_disconnect` 0, `key` 1, `login_finished` 2, `custom_query` 4. CONFIGURATION, clientbound: `disconnect` 2. PLAY, clientbound: `disconnect` 32, `game_event` 39, `login` 50 |
+| Packets | LOGIN, clientbound: `login_disconnect` 0, `key` 1, `login_finished` 2, `custom_query` 4. CONFIGURATION, clientbound: `disconnect` 2. PLAY, clientbound: `disconnect` 33, `game_event` 40, `login` 51 |
 
 Source of the packet ids: `assets/mcrs/reports/packets.json`.
 
@@ -811,6 +811,34 @@ Provenance: `source_suggested` for steps 1 and 2. `design` for step 3: the vanil
 this text for a world that it cannot open, and it stops with a crash report for the other
 failures of a local start (TITLE-DEV-013). `black_box_confirmed` for the English texts by the
 language file. Kind: semantic. Confidence: medium.
+
+### TITLE-DISC-005: A failure in the handler of a packet
+
+- **Observer:** a player: the disconnected screen. A user who reads the game directory: the
+  report file.
+- **Inputs:** a clientbound packet of the state CONFIGURATION or PLAY that the client decodes
+  and fails to handle.
+- **Behavior:**
+  1. The client does not apply the packet. It closes the connection. It does not close the
+     client.
+  2. The reason is `disconnect.packetError`, "Network Protocol Error".
+  3. The disconnected screen opens as TITLE-DISC-001 states, with the title of TITLE-DISC-004.
+  4. The vanilla client writes a report file `debug/disconnect-<date-time>-client.txt` in the
+     game directory. `<date-time>` has the form `yyyy-MM-dd_HH.mm.ss`. The file holds a report
+     of the type "Minecraft Network Protocol Error Report". When the packet `server_links`
+     gave a link of the known type `bug_report`, the file also holds the line "Server bug
+     reporting link: " and the link.
+  5. When the client wrote the file, the disconnected screen holds the path of the file. When
+     the packet `server_links` gave a link of the known type `bug_report`, the screen also
+     holds that link.
+- **Postconditions:** the client does not crash. The player can go back to the screen of
+  TITLE-DISC-003.
+- **Edge cases:** a write that fails leaves the screen with no path. The disconnect
+  happens.
+
+Provenance: `source_suggested`. Kind: semantic for steps 1 to 3. Unspecified for the place and
+the content of the report file in steps 4 and 5: an implementation selects them, and a parity
+test must not compare them. Confidence: medium.
 
 ---
 

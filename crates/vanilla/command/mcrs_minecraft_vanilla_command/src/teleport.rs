@@ -84,7 +84,7 @@ pub(crate) fn build(
         .requires(PermissionCheck::Require(CommandLevel::Gamemasters))
         .id()?;
     let location = registrar
-        .arg(teleport, "location", Vec3Argument)
+        .arg(teleport, "location", Vec3Argument::CENTERED)
         .runs(Branch::ToLocation)
         .in_any_world()
         .id()?;
@@ -97,7 +97,7 @@ pub(crate) fn build(
         .arg(teleport, "targets", EntityArgument::ENTITIES)
         .id()?;
     let target_location = registrar
-        .arg(targets.node(), "location", Vec3Argument)
+        .arg(targets.node(), "location", Vec3Argument::CENTERED)
         .runs(Branch::TargetsToLocation)
         .in_any_world()
         .id()?;
@@ -119,7 +119,7 @@ pub(crate) fn build(
         .in_any_world()
         .id()?;
     let facing_location = registrar
-        .arg(facing, "facingLocation", Vec3Argument)
+        .arg(facing, "facingLocation", Vec3Argument::CENTERED)
         .runs(Branch::TargetsFacingLocation)
         .in_any_world()
         .id()?;

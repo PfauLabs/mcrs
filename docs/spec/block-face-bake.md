@@ -85,7 +85,7 @@ not the child model that the blockstate names.
 - **Postconditions:** none.
 
 Provenance: `source_suggested_black_box_confirmed` (the face artefact has `shade_face` and
-`light_emission` values for 82 model files with `shade_direction_override` and for the two
+`light_emission` values for 81 model files with `shade_direction_override` and for the two
 models with `light_emission`; no vanilla model file has the key `shade`). Kind: semantic.
 Confidence: high.
 
@@ -394,8 +394,10 @@ Confidence: high.
      | `"default"` | `0.5` | `1.0` | `0.8` | `0.6` |
      | `"nether"` | `0.9` | `0.9` | `0.8` | `0.6` |
 
-  3. The client multiplies the colour of each vertex of the face by the shade factor. BSL states
-     the other factors of the vertex colour.
+  3. The client turns the shade factor into a **shade byte** of each vertex. A block face has
+     the byte `floor(255 × factor)` in f32 on the flat path, and BSL-OUT-001 states the byte of
+     the smooth path. The shade byte is a separate input of the vertex colour. It does not
+     change the tint colour. BSL-OUT-004 states the vertex colour.
   4. The factor depends on the dimension. A bake that does not know the dimension keeps the
      shade direction, and the draw step selects the factor.
   5. The faces of a fluid also use this table, with the `cardinal_light` of the dimension:
@@ -403,10 +405,17 @@ Confidence: high.
      - the bottom surface uses the factor of `down`;
      - a side face uses the factor of `up` multiplied by the factor of its own direction.
        In the overworld this gives `0.8` and `0.6`; in the nether it gives `0.72` and `0.54`.
+     - the shade byte of a fluid face is `round(255 × factor)`, rounded half up in f32. In the
+       overworld the bytes of the top, the bottom, the north and south sides and the west and
+       east sides are `255`, `128`, `204` and `153`. In the nether they are `230`, `230`, `184`
+       and `138`. A fluid face does not use the floor of item 3.
+     - the tint colour of a fluid face, for example the water colour of the biome, is a separate
+       input and no channel of it is scaled by the factor.
 - **Postconditions:** a model with `"shade_direction_override": "up"`, for example `cross`, has
   the factor `1.0` on each face in the overworld and `0.9` in the nether.
 
-Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: put a stone block, a poppy and an oak hanging sign on a flat floor in the overworld and in the nether. Compare the screenshots of the reference and the client.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. The face artefact has no
+shade byte. Experiment: put a stone block, a poppy and an oak hanging sign on a flat floor in the overworld and in the nether. Compare the screenshots of the reference and the client.
 
 ### BFB-OUT-004: Light emission of a face
 

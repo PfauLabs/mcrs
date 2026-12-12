@@ -15,9 +15,7 @@ use mcrs_minecraft_protocol::packets::configuration::serverbound::{
     ServerboundClientInformation, ServerboundFinishConfiguration,
 };
 use mcrs_minecraft_protocol::packets::intent::serverbound::ServerboundHandshake;
-use mcrs_minecraft_protocol::packets::login::clientbound::{
-    ClientboundLoginFinishedWithOptions, CustomQuery,
-};
+use mcrs_minecraft_protocol::packets::login::clientbound::{ClientboundLoginFinished, CustomQuery};
 use mcrs_minecraft_protocol::packets::login::serverbound::{
     ServerboundCustomQueryAnswer, ServerboundHello, ServerboundLoginAcknowledged,
 };
@@ -156,8 +154,8 @@ async fn fakeproxy(
     .unwrap();
 
     let (id, body) = io.recv_frame().await.unwrap();
-    assert_eq!(id, ClientboundLoginFinishedWithOptions::ID);
-    let finished = ClientboundLoginFinishedWithOptions::decode(&mut &body[..]).unwrap();
+    assert_eq!(id, ClientboundLoginFinished::ID);
+    let finished = ClientboundLoginFinished::decode(&mut &body[..]).unwrap();
     let profile = finished.profile;
     let profile = (
         profile.id,

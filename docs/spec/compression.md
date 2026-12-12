@@ -4,7 +4,7 @@ Version: see `assets/minecraft/version.json`.
 
 This document states how the game cuts a TCP byte stream into frames, how it
 compresses a frame, and how it encrypts the stream. These rules are the same in
-26.3 and in 26.4.
+26.3 and in 26.4, except the keys of the cipher layer (FRAME-010).
 
 The rules here apply in every connection state. The LOGIN state turns compression
 and encryption on. The moment of that switch differs between the versions, and
@@ -232,20 +232,23 @@ before the connection closes.
 
 ### FRAME-010: Cipher
 
-- **Inputs:** the shared secret, a 16-byte AES key that the client makes
-  (LOGIN-SEQ-005).
+- **Inputs:** a 16-byte AES key and a 16-byte initial vector for each direction. The
+  key form of the connection gives them (`login.md`, LOGIN-VER-003).
 - **Behavior:**
   - The cipher is AES-128 in CFB8 mode. The mode adds no bytes.
-  - The key is the shared secret. The initial vector is also the shared secret.
   - Each direction has one cipher state. That state continues from the first
     encrypted byte until the connection closes.
-  - The two directions start from the same key and the same initial vector. Their
-    cipher states are independent.
+  - The cipher states of the two directions are independent.
+- **Behavior:** in the RSA form of 26.3 (LOGIN-SEQ-005), the key is the shared secret that
+  the client makes. The initial vector is also the shared secret. The two directions
+  start from the same key and the same initial vector.
+- **Behavior:** in the X25519 form of 26.4, each direction has its own key and its own
+  initial vector (LOGIN-KEY-003, LOGIN-KEY-006).
 - **Invariants:** the cipher layer does not change the number of bytes.
 
 Provenance: `documentation`, `source_suggested`. Confidence: high. Experiment:
-use a scripted client with a known shared secret. Decrypt the clientbound stream
-after the switch point, and read a valid length prefix and packet.
+use a scripted client with a known shared secret, against a 26.3 server. Decrypt the
+clientbound stream after the switch point, and read a valid length prefix and packet.
 
 ### FRAME-011: Switch of a layer
 

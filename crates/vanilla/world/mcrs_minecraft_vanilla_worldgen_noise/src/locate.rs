@@ -56,7 +56,6 @@ pub(crate) fn build(
             "structure",
             ResourceOrTagArgument {
                 registry: STRUCTURE.location(),
-                must_exist: false,
             },
         )
         .runs(Branch::Structure)
@@ -68,7 +67,6 @@ pub(crate) fn build(
             "biome",
             ResourceOrTagArgument {
                 registry: BIOME.location(),
-                must_exist: true,
             },
         )
         .runs(Branch::Biome)
@@ -80,7 +78,6 @@ pub(crate) fn build(
             "poi",
             ResourceOrTagArgument {
                 registry: POINT_OF_INTEREST_TYPE,
-                must_exist: true,
             },
         )
         .runs(Branch::Poi)

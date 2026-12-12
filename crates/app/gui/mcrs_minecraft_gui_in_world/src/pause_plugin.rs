@@ -5,6 +5,8 @@ use bevy::prelude::*;
 use bevy::window::{CursorOptions, PrimaryWindow};
 use mcrs_minecraft_client_local_world::LocalServer;
 use mcrs_minecraft_client_session::Player;
+use mcrs_minecraft_core::Direction;
+use mcrs_minecraft_entity_visual::SyncedData;
 use mcrs_minecraft_gui_menu::Menu;
 use mcrs_minecraft_gui_menu::MenuEvent;
 use mcrs_minecraft_gui_menu::MenuEventKind;
@@ -18,8 +20,12 @@ use mcrs_minecraft_gui_screen::InventoryClickSystems;
 use mcrs_minecraft_gui_screen::ScreenStack;
 use mcrs_minecraft_gui_screen::close_top_screen;
 use mcrs_minecraft_gui_screen::despawn_without_entry;
-use mcrs_minecraft_network::client::LeaveRequest;
+use mcrs_minecraft_network::client::{ClientConnection, LeaveRequest};
+use mcrs_minecraft_protocol::{VarInt, WritePacket};
+use mcrs_minecraft_protocol_field::player::PlayerAction;
+use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundPlayerAction;
 use mcrs_minecraft_widget_kernel::WidgetEvent;
+use mcrs_voxel::BlockPos;
 
 pub struct PausePlugin;
 
@@ -129,12 +135,24 @@ pub(crate) fn open_pause_screen(
     stack: Res<ScreenStack>,
     keys: Res<ButtonInput<KeyCode>>,
     local_server: Option<Res<LocalServer>>,
+    player: Query<&SyncedData, With<Player>>,
+    connection: Option<Single<&mut ClientConnection>>,
     mut modifier: ResMut<DebugModifier>,
     mut cursor: Single<&mut CursorOptions, With<PrimaryWindow>>,
     mut commands: Commands,
 ) {
     if !stack.is_empty() {
         return;
+    }
+    if player.iter().any(SyncedData::is_using_item)
+        && let Some(mut connection) = connection
+    {
+        connection.write_packet(&ServerboundPlayerAction {
+            action: PlayerAction::CancelUseItem,
+            pos: BlockPos::new(0, 0, 0),
+            direction: Direction::Down,
+            sequence: VarInt(0),
+        });
     }
     let chord = keys.pressed(KeyCode::F3);
     if chord {

@@ -479,8 +479,8 @@ fn the_reader_refuses_what_the_wire_form_does_not_allow() {
         ("257 values", too_many, WireError::TooManyEntries),
         (
             "unknown type",
-            vec![0x01, 0x01, 0x01, 0x00, 0x01, 0x7a],
-            WireError::UnknownComponentType(122),
+            vec![0x01, 0x01, 0x01, 0x00, 0x01, 0x7b],
+            WireError::UnknownComponentType(123),
         ),
     ];
     for (name, bytes, expected) in cases {

@@ -21,6 +21,7 @@ fn client(listener: &TcpListener, view_distance: u8) -> App {
         ClientNetworkPlugin {
             holds_vanilla_pack: false,
             play: None,
+            account: None,
         },
         PlayerViewPlugin,
     ))

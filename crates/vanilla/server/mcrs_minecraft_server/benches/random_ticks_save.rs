@@ -372,7 +372,9 @@ fn load(
             if !area.contains(pos) {
                 continue;
             }
-            match region.read_record(pos, |nbt| parse_chunk_in_slot(pos, nbt, &lookup, &AnyBiome)) {
+            match region.read_record(pos, |nbt| {
+                parse_chunk_in_slot(pos, nbt, &lookup, &AnyBiome, |_| true)
+            }) {
                 Ok(Some(read)) if blocks_complete(&read.value) => {
                     columns += 1;
                     for section in read.value.sections {

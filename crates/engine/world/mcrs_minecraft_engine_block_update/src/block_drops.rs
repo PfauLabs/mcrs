@@ -1,17 +1,24 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Message;
+use bevy_ecs::resource::Resource;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_voxel::{BlockPos, BlockStateId};
 
 pub trait BlockDrops {
+    type Loot: Resource;
+
     fn drops(
         &self,
+        _loot: &Self::Loot,
         _block: &DroppingBlock,
         _block_at: impl Fn(BlockPos) -> Option<BlockStateId>,
         _drops: &mut Vec<ItemStack>,
     ) {
     }
 }
+
+#[derive(Resource, Clone, Copy, Debug, Default)]
+pub struct NoBlockLoot;
 
 #[derive(Clone, Debug)]
 pub struct DroppingBlock {

@@ -35,7 +35,7 @@ use mcrs_minecraft_region_file::{
     RegionRecord, SynchronousWrites,
 };
 use mcrs_minecraft_registries::{Registries, Registry};
-use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
+use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocation, ResourceLocationBuf, rl};
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_scheduled_tick::TickUrgency;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, SectionPos};
@@ -190,7 +190,15 @@ impl DiskStore for RegionDisk {
             let region = self.open.get(&at).ok_or(RegionDiskError::NoRegion(at))?;
             let blocks = CorpusBlockStates(&self.blocks);
             let biomes = RegistryBiomes(biomes);
-            region.read_record(key, |nbt| parse_chunk_in_slot(key, nbt, &blocks, &biomes))
+            let registries = &self.registries;
+            let is_structure = |id: ResourceLocation<'_>| {
+                registries
+                    .id_of(rl!("minecraft:worldgen/structure"), id)
+                    .is_some()
+            };
+            region.read_record(key, |nbt| {
+                parse_chunk_in_slot(key, nbt, &blocks, &biomes, is_structure)
+            })
         };
         match read {
             Ok(Some(read))
@@ -1124,7 +1132,7 @@ mod tests {
         let mut bytes = Vec::new();
         mcrs_minecraft_nbt_serde::to_bytes(&root, &mut bytes).unwrap();
         let (blocks, biomes) = (PaletteNames::new(), PaletteNames::new());
-        mcrs_minecraft_anvil::parse_chunk(&bytes, &blocks, &biomes).unwrap()
+        mcrs_minecraft_anvil::parse_chunk(&bytes, &blocks, &biomes, |_| true).unwrap()
     }
 
     #[test]
@@ -1164,7 +1172,7 @@ mod tests {
         raw.put_int("x", 1);
         raw.put_int("y", 2);
         raw.put_int("z", 3);
-        let id = ResourceLocationBuf::read("minecraft:test_structure").unwrap();
+        let id = ResourceLocationBuf::read("minecraft:igloo").unwrap();
         let piece = mcrs_minecraft_structure_piece::piece::SavedPiece::BuriedTreasure {
             bounds: [0, 1, 2, 3, 4, 5],
             orientation: -1,

@@ -7,6 +7,7 @@ use mcrs_minecraft_game_registries::chat_type::{ChatParameter, ChatType};
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_network::client;
 use mcrs_minecraft_network::event::Received;
+use mcrs_minecraft_protocol::Packet;
 use mcrs_minecraft_protocol_clientbound::chat::{CompletionAction, FilterMask};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundCommandSuggestions, ClientboundCommands, ClientboundCustomChatCompletions,
@@ -47,7 +48,10 @@ pub(crate) fn on_commands(
         Err(error) => client::close_connection_later(
             commands.reborrow(),
             event.entity,
-            client::ConnectionEnd::Lost(format!("the command tree is invalid: {error}")),
+            client::ConnectionEnd::PacketError {
+                packet: ClientboundCommands::NAME,
+                cause: error.to_string(),
+            },
         ),
     }
 }

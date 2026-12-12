@@ -80,7 +80,7 @@ fn overworld(climate: &Climate, terrain: &Terrain) -> NoiseGeneratorSettings {
         spawn_target,
         aquifers: Some(aquifers),
         debug_functions: vec![
-            DebugFunction::new("Final density", &router.final_density),
+            DebugFunction::new("Final Density", &router.final_density),
             DebugFunction::new("Temperature", &router.temperature),
             DebugFunction::new("Vegetation", &router.vegetation),
             DebugFunction::new("Continents", &router.continents),
@@ -110,9 +110,9 @@ fn nether() -> NoiseGeneratorSettings {
     NoiseGeneratorSettings {
         legacy_random_source: true,
         debug_functions: vec![
-            DebugFunction::new("N", &router.final_density),
-            DebugFunction::new("T", &router.temperature),
-            DebugFunction::new("V", &router.vegetation),
+            DebugFunction::new("Final Density", &router.final_density),
+            DebugFunction::new("Temperature", &router.temperature),
+            DebugFunction::new("Vegetation", &router.vegetation),
         ],
         ..NoiseGeneratorSettings::new(
             bounds,
@@ -135,8 +135,8 @@ fn end() -> NoiseGeneratorSettings {
         disable_mob_generation: true,
         legacy_random_source: true,
         debug_functions: vec![
-            DebugFunction::new("N", &router.final_density),
-            DebugFunction::new("IS", &router.erosion),
+            DebugFunction::new("Final Density", &router.final_density),
+            DebugFunction::new("Erosion", &router.erosion),
         ],
         ..NoiseGeneratorSettings::new(
             bounds,
@@ -159,7 +159,7 @@ fn density_only(
     let router = RouterFunctions::of_density(full_noise(slide, cell_size_xz, cell_size_y));
     NoiseGeneratorSettings {
         legacy_random_source: true,
-        debug_functions: vec![DebugFunction::new("N", &router.final_density)],
+        debug_functions: vec![DebugFunction::new("Final Density", &router.final_density)],
         ..NoiseGeneratorSettings::new(
             bounds,
             BlockState::from(Block::Water),

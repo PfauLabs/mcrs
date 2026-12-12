@@ -36,13 +36,16 @@ draw takes the fog. The document does not prescribe an architecture.
 - **Rain fog factor** (`q`): a value that the client keeps between frames (CFOG-ENV-002).
 - **Image value**: a channel of a colour in `[0, 1]`, as the client writes it into the image. The
   byte of the channel in a screenshot is `round(255 · c)`.
+- **Improved Fog**: the video option `options.improvedFog`, "Improved Fog". The default is on.
+  The presets set it: Fast off, Fancy on and Fabulous on.
 - **Improved Transparency**: the video option `options.improvedTransparency`, "Improved
-  Transparency" (`client-menu.md`, MENU-VAL-012). The default is off.
+  Transparency" (`client-menu.md`, MENU-VAL-012). The default is off. The presets set it: Fast
+  off, Fancy off and Fabulous on. Improved Transparency does not depend on Improved Fog.
 - **Main image**: the image of the frame that the player sees.
 - **Sky image** and **cloud image**: two images of the size of the main image. The client
-  draws them only with Improved Transparency on (CFOG-TIME-002, step 3). At each pixel, the
-  sky image has a colour `sk`. The cloud image has a stored colour `cl`, a stored alpha `ca` and a
-  depth.
+  draws the sky image only with Improved Fog on. It draws the cloud image only with Improved
+  Transparency on (CFOG-TIME-002). At each pixel, the sky image has a colour `sk`. The cloud
+  image has a stored colour `cl`, a stored alpha `ca` and a depth.
 - **Depth** of a point or of a pixel: its distance from the camera along the view axis. The
   projection of CCAM-PROJ-001 gives the depth of each image of the frame. A point with a larger
   depth is **farther**.
@@ -126,20 +129,24 @@ Out of scope, one line for each:
   `U` and `L` of the camera; the FOV option `O` (CCAM-OPT-001); the width and the height of the
   image; the blocks and the fluids of the world.
 - **Behavior:** in `f64`:
-  1. Let `h = 0.05 · tan(O / 2)`, with `O` in degrees. Let `w = h · width / height`.
-  2. Let `N = 0.05 · F`. Make five points in this order: `P + N`, `P + N + h·U + w·L` (top
+  1. Let the **camera cell** be the block cell that contains `P`. When the camera cell holds
+     water, and the `y` of `P` is below the bottom of the camera cell plus the surface height
+     `H` of that water (step 5), the medium is water. Stop. The test is strict: a `y` equal to
+     the surface gives no water here.
+  2. Let `h = 0.05 · tan(O / 2)`, with `O` in degrees. Let `w = h · width / height`.
+  3. Let `N = 0.05 · F`. Make five points in this order: `P + N`, `P + N + h·U + w·L` (top
      left), `P + N + h·U − w·L` (top right), `P + N − h·U + w·L` (bottom left) and
      `P + N − h·U − w·L` (bottom right).
-  3. For each point, find the block cell that contains it.
-  4. When the cell holds a fluid, let `H` be the surface height of that fluid in the cell:
+  4. For each point, find the block cell that contains it.
+  5. When the cell holds a fluid, let `H` be the surface height of that fluid in the cell:
      - 1 when the fluid is a source and the bottom face of the block above the cell is sturdy;
      - else 1 when the cell above holds the same fluid;
      - else the amount of the fluid divided by 9.
-  5. When the cell holds a fluid and the `y` of the point is at or below the cell bottom plus
-     `H`, the medium is that fluid, water or lava. Stop.
-  6. When the cell holds no fluid and the block is `minecraft:powder_snow`, the medium is powder
-     snow. Stop.
-  7. Else go to the next point. When no point gives a medium, the medium is air.
+  6. When the cell holds lava and the `y` of the point is at or below the cell bottom plus `H`,
+     the medium is lava. Stop. A cell that holds water gives no medium in this step.
+  7. When the cell holds no fluid or holds water, and the block is `minecraft:powder_snow`, the
+     medium is powder snow. Stop.
+  8. Else go to the next point. When no point gives a medium, the medium is air.
 - **Postconditions:**
   - The rules of this document apply when the medium is air.
   - The fog of a frame uses the medium that this test gives in the same frame. The client runs the
@@ -149,11 +156,17 @@ Out of scope, one line for each:
     view of a frame uses the medium of the previous frame. The medium is air in the first frame
     of a world.
   - The near plane of this test uses `O`, not the field of view of the frame.
-- **Edge cases:** a point in a cell of powder snow stops the test before a later point in water.
+- **Edge cases:**
+  - A point in a cell of powder snow stops the test before a later point in lava.
+  - With the camera in air above the surface of water, a point of the near plane can lie below
+    the surface. The medium is then air. Only the position of the camera gives water.
+  - With the camera in a cell that holds water, at or above the surface of that cell, and a
+    point in the cell above that holds powder snow, the medium is powder snow.
 
 Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: record frames at 240
 Hz and dive through the surface of the water with the camera. The fog changes in the first frame
-under the surface. The field of view changes in the next frame.
+in which the camera position is under the surface, and not in an earlier frame in which only the
+near plane is under it. The field of view changes in the next frame.
 
 ---
 
@@ -184,52 +197,59 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: high.
 
 - **Observer:** a player: the pixels that no draw covers, and the pixels with translucent
   layers.
-- **Inputs:** `C` of the frame; the option Improved Transparency.
+- **Inputs:** `C` of the frame; the options Improved Fog and Improved Transparency.
 - **Behavior:**
-  1. The client clears the image to `C`, with the alpha 1, before it draws the sky.
-  2. With Improved Transparency off, the client draws in this order: the sky (CFOG-SKY-001 to
-     CFOG-SKY-003), the opaque terrain and the opaque draws, the translucent draws and the
-     translucent terrain, the clouds (CFOG-CLOUD-001), the rain and the snow.
-  3. With Improved Transparency on, the client draws the frame in these steps:
-     1. It clears the sky image to `C`. It draws the sky into the sky image: CFOG-SKY-001, then
-        CFOG-SKY-002, then CFOG-SKY-003. When the client draws no sky (CFOG-SKY-001, step 1),
-        the sky image keeps the colour `C`.
-     2. It clears the cloud image to `cl = (0, 0, 0)` and `ca = 0`, with the depth at the far
+  1. The client clears the main image to `C`, with the alpha 1, before it draws the sky.
+  2. The sky depends on Improved Fog:
+     1. With Improved Fog off, the client draws the sky into the main image, before the opaque
+        terrain: CFOG-SKY-001, then CFOG-SKY-002, then CFOG-SKY-003.
+     2. With Improved Fog on, the client clears the sky image to `C`. It draws the sky into the
+        sky image in the same order. When the client draws no sky (CFOG-SKY-001, step 1), the sky
+        image keeps the colour `C`. After the opaque draws, it copies the sky image into each
+        pixel of the main image that no opaque draw covers.
+  3. With Improved Transparency off, the client draws in this order: the sky of step 2.1, the
+     opaque terrain and the opaque draws, the sky copy of step 2.2, the translucent draws and
+     the translucent terrain, the clouds (CFOG-CLOUD-001), the rain and the snow.
+  4. With Improved Transparency on, the client draws the frame in these steps:
+     1. It clears the cloud image to `cl = (0, 0, 0)` and `ca = 0`, with the depth at the far
         end. It draws the clouds of CFOG-CLOUD-001 into the cloud image, with a depth test among
         the cloud faces. A cloud pixel with the colour `u` and the alpha `α` sets
         `cl = α · u + (1 − α) · cl` and `ca = α + (1 − α) · ca`. The depth of the cloud image is
         the depth of the nearest cloud face. When the client draws no clouds
         (CFOG-CLOUD-001, step 1), the cloud image keeps `cl = 0` and `ca = 0`.
-     3. It clears the main image to `C`. It draws the opaque terrain and the opaque draws into
-        the main image. The opaque terrain takes the fog of CFOG-DRAW-002.
-     4. It copies the sky image into each pixel of the main image that no opaque draw covers.
-     5. It composites the translucent layers into the main image: the translucent terrain with
-        the fog of CFOG-DRAW-002, the translucent draws, the rain and the snow, and the cloud
+     2. It draws the opaque terrain and the opaque draws into the main image, with the sky as
+        steps 2.1 and 2.2 state. The opaque terrain takes the fog of CFOG-DRAW-001.
+     3. It composites the translucent layers into the main image: the translucent terrain with
+        the fog of CFOG-DRAW-001, the translucent draws, the rain and the snow, and the cloud
         image. The cloud image is one layer at its depth, with the colour `cl / ca` and the alpha
         `ca`. A layer is hidden where an opaque face is nearer than the layer.
-     6. The client composites the layers of a pixel in the order of their depth. The order of
+     4. The client composites the layers of a pixel in the order of their depth. The order of
         the draws has no effect. This document does not state that method.
 - **Postconditions:**
-  - A pixel that no draw covers has the colour `C`. In the overworld at noon in the plains with
-    `r = 5`, that colour is `(176, 205, 255)`.
+  - A pixel that no draw covers has the colour `C`, with Improved Fog off. With Improved Fog on,
+    it has the colour of the sky image: `C` where the client draws no sky. In the overworld at
+    noon in the plains with `r = 5`, the pixels at the horizon, where the last terrain meets the
+    sky, have the colour `(176, 205, 255)`.
   - With Improved Transparency on, a pixel with one translucent layer with the alpha
     `0.01 ≤ α ≤ 0.98` has the over blend of that layer. A cloud pixel with no other
     translucent layer thus shows `(1 − ca) · m + cl`, where `m` is the pixel of the main image
-    after step 3.4.
+    after the opaque draws and the sky.
   - With Improved Transparency on, a translucent layer with `α > 0.98` replaces the colour of
     the pixel, when it is the only layer of the pixel.
+  - With Improved Fog on and Improved Transparency off, the client draws the clouds after the
+    translucent terrain, as with both off. The clouds do not join the fog of the terrain.
 - **Edge cases:** a pixel of the cloud image with `ca = 0` has no cloud. The cloud image gives
   no layer there.
 
-Provenance: `black_box_confirmed` for the first postcondition (capture of the vanilla client,
-`pig_idle.front.background.png`, the pixels at the horizon, where the last terrain meets the
-sky); `source_suggested` for the order, and for the second and third postconditions
-(`assets/minecraft/shaders/core/oit_composite.fsh`;
+Provenance: `black_box_confirmed` for the first postcondition with Improved Fog off (capture of
+the vanilla client, `pig_idle.front.background.png`, the pixels at the horizon, where the last
+terrain meets the sky); `source_suggested` for the order, for the sky image, and for the second
+and third postconditions (`assets/minecraft/shaders/core/oit_composite.fsh`;
 `assets/minecraft/shaders/include/oit_common.glsl`, the limit `0.02` of the total
 transmittance; `assets/minecraft/shaders/include/oit.glsl`, the limit `0.01` of the alpha).
 `assets/minecraft/shaders/core/blit_clouds.fsh` divides the stored colour by the stored alpha,
 and writes the depth of the cloud image. Kind: semantic. Confidence: high for steps 1 and 2,
-medium for step 3.
+medium for steps 3 and 4.
 
 
 ---
@@ -413,34 +433,38 @@ semantic. Confidence: high.
 - **Observer:** a player: the blocks of the world.
 - **Inputs:** a pixel of a block face of any terrain layer: solid, cutout or translucent.
 - **Behavior:**
-  1. With Improved Transparency off, the pixel takes the fog mix of CFOG-MIX-001 step 4.
-  2. With Improved Transparency on, CFOG-DRAW-002 applies.
-- **Postconditions:** with Improved Transparency off, at `dc ≥ re` the terrain has the colour
-  `C`, as the sky at the horizon (CFOG-SKY-001) and the clear colour (CFOG-TIME-002). With the
-  option on, it has the colour of the sky and the clouds behind it (CFOG-DRAW-002).
+  1. With Improved Fog off, the pixel takes the fog mix of CFOG-MIX-001 step 4. Improved
+     Transparency has no effect on this.
+  2. With Improved Fog on, CFOG-DRAW-002 applies.
+- **Postconditions:** with Improved Fog off, at `dc ≥ re` the terrain has the colour `C`, as the
+  sky at the horizon (CFOG-SKY-001) and the clear colour (CFOG-TIME-002). With the option on, it
+  has the colour of the sky behind it, and of the clouds when Improved Transparency is also on
+  (CFOG-DRAW-002).
 
 Provenance: `source_suggested_black_box_confirmed` (`assets/minecraft/shaders/core/terrain.fsh`;
 capture of the vanilla client). Kind: semantic. Confidence: high.
 
-### CFOG-DRAW-002: Terrain with Improved Transparency
+### CFOG-DRAW-002: Terrain with Improved Fog
 
-- **Observer:** a player: with the option on, the far terrain fades into the sky behind it, not
-  into `C`.
+- **Observer:** a player: with Improved Fog on, the far terrain fades into the sky behind it,
+  not into `C`. With Improved Transparency also on, it fades into the clouds as well.
 - **Inputs:** a pixel of a block face of any terrain layer: solid, cutout or translucent. Its
   colour `rgb` and its alpha `α` before the fog, and its depth. `ve` and `vr` of CFOG-MIX-001.
-  At the same pixel: the colour `sk` of the sky image, and `cl`, `ca` and the depth of the cloud
-  image (CFOG-TIME-002, step 3).
+  At the same pixel: the colour `sk` of the sky image (CFOG-TIME-002, step 2.2). With Improved
+  Transparency on: `cl`, `ca` and the depth of the cloud image (CFOG-TIME-002, step 4.1). With
+  Improved Transparency off, the cloud image does not exist, and `ca = 0` and `cl = 0` in steps 3
+  and 4 below.
 - **Behavior:**
   1. Let `v = max(ve, vr)`. Let `b = max(smoothstep(0.9, 1, ve), vr)`.
-  2. Let `h = 1` when the depth of the cloud image is equal to the depth of the pixel or
-     larger. Else let `h = 0`.
+  2. Let `h = 1` when Improved Transparency is on and the depth of the cloud image is equal to
+     the depth of the pixel or larger. Else let `h = 0`.
   3. Let `Q = cl / ca` when `ca > 0`. Else let `Q = cl`.
   4. The background colour is `K = lerp(ca · h, sk, Q)`.
   5. Let `Z = lerp(b, C, K)`. The colour of the pixel is `lerp(v, rgb, Z)`. Its alpha stays
      `α`.
 - **Postconditions:**
   - `K = (1 − ca · h) · sk + h · cl`. Where the cloud image has no cloud, `K = sk`. A cloud nearer
-    than the face does not change `K`.
+    than the face does not change `K`. With Improved Transparency off, `K = sk` at each pixel.
   - When `b = 0`, `Z = C`, and the pixel is the fog mix of CFOG-MIX-001 step 4. Thus the option
     changes the fog only where `vr > 0` or `ve > 0.9`.
   - At the end of the render distance, `v = b = 1`, and the pixel has the colour `K`: the sky
@@ -450,14 +474,18 @@ capture of the vanilla client). Kind: semantic. Confidence: high.
 - **Edge cases:**
   - With no sky (CFOG-SKY-001, step 1) and no clouds, `K = C`. The pixel is then the pixel of
     CFOG-DRAW-001, step 1.
-  - A translucent face takes this rule. CFOG-TIME-002, step 3.5, then composites it with its
-    alpha `α`.
+  - A translucent face takes this rule. CFOG-TIME-002, step 3 or step 4.3, then composites it
+    with its alpha `α`.
+  - With Improved Fog off and Improved Transparency on, the terrain takes the mix of
+    CFOG-MIX-001 step 4, and the cloud image is a layer of CFOG-TIME-002, step 4.3, only.
+    The terrain does not fade into the clouds.
   - The draws of CFOG-DRAW-003 do not take this rule.
 
 Provenance: `source_suggested_black_box_confirmed`: `assets/minecraft/shaders/core/terrain.fsh`,
-the variant with improved fog, has steps 1 to 5 and the constant `0.9`. The tooltip
-`options.improvedTransparency.oitWithImprovedFog.tooltip` of `assets/minecraft/lang/en_us.json`
-states that the option blends the sky and the clouds with the render-distance fog.
+the variant with improved fog, has steps 1 to 5 and the constant `0.9`. The tooltips
+`options.improvedFog.tooltip` and `options.improvedTransparency.oitWithCloudsInFog.tooltip` of
+`assets/minecraft/lang/en_us.json` state that Improved Fog blends the sky with the
+render-distance fog, and that the clouds join the blend when Improved Transparency is also on.
 `source_suggested` for the set of draws that take the rule. Kind: semantic. Confidence: medium.
 
 ### CFOG-DRAW-003: Other draws of the world
@@ -484,8 +512,9 @@ states that the option blends the sky and the clouds with the render-distance fo
 - **Postconditions:**
   - In clear weather in the overworld, a draw at 0.5 blocks has `v < 0.001`. In full rain
     (`q = 1`), the hand has `v ≈ 0.173`.
-  - Improved Transparency does not change the fog of these draws. With the option on, the
-    translucent draws of the table composite as CFOG-TIME-002, steps 3.5 and 3.6, state.
+  - Improved Fog and Improved Transparency do not change the fog of these draws. With
+    Improved Transparency on, the translucent draws of the table composite as CFOG-TIME-002,
+    steps 4.3 and 4.4, state.
 
 Provenance: `source_suggested_black_box_confirmed` (`assets/minecraft/shaders/core/entity.fsh`,
 `block.fsh`, `particle.fsh`, `rendertype_lines.fsh`, `text.fsh`, `glint.fsh`,
@@ -590,7 +619,8 @@ Provenance: `source_suggested_black_box_confirmed`
     at 1024 blocks has half its alpha. In the nether, the alpha of the cloud colour is 0, so the
     client draws no clouds.
   - Improved Transparency does not change this rule. With the option on, the client draws the
-    clouds into the cloud image (CFOG-TIME-002, step 3.2).
+    clouds into the cloud image (CFOG-TIME-002, step 4.1). The clouds join the fog of the
+    terrain only when Improved Fog is also on (CFOG-DRAW-002).
 
 Provenance: `source_suggested_black_box_confirmed` (`assets/minecraft/shaders/core/clouds.fsh`;
 `assets/minecraft/shaders/core/clouds.vsh` uses the spherical distance). Kind: semantic.
@@ -672,11 +702,11 @@ values are those of the game.
   - The offset `(0, 0, 10)`: `v = 0.183190`. The offset `(100, −20, 50)`: `v = 0.294804`. The
     offset `(180, 0, 0)`: `ve = 0.366379`, `vr = 0.375`, `v = 0.375`.
 
-### CFOG-TEST-005: Noon with Improved Transparency
+### CFOG-TEST-005: Noon with Improved Fog
 
-- **Inputs:** as CFOG-TEST-001, with Improved Transparency on. A terrain face has the colour
+- **Inputs:** as CFOG-TEST-001, with Improved Fog on. A terrain face has the colour
   `rgb = (0.4, 0.5, 0.1)` before the fog. Where a case states a cloud, the cloud image at the
-  pixel has `cl = (0.6, 0.6, 0.6)` and `ca = 0.6`.
+  pixel has `cl = (0.6, 0.6, 0.6)` and `ca = 0.6`, and Improved Transparency is on.
 - **Postconditions:**
   - The offset `(0, 30, −180)` has the elevation 9.462°. Its view ray meets the sky disc 96
     blocks north of the camera, toward the ring point `(0, 16, −512)`. Thus `λ = 0.1875`,
@@ -686,16 +716,18 @@ values are those of the game.
   - At that offset, `ds = 182.483`, `dc = 180`, `ve = 0.178206`, `vr = 0.375`, and
     `v = b = 0.375`.
   - With no cloud: `K = (0.607843, 0.749020, 1)`, `Z = (0.672719, 0.792729, 1)`, and the pixel
-    is `(0.502270, 0.609773, 0.4375)`. With the option off, the pixel is
+    is `(0.502270, 0.609773, 0.4375)`. With Improved Fog off, the pixel is
     `(0.516867, 0.619608, 0.4375)`.
   - With the cloud behind the face (`h = 1`): `K = (0.843137, 0.899608, 1)`,
     `Z = (0.760954, 0.849199, 1)`, and the pixel is `(0.535358, 0.630950, 0.4375)`.
   - With the cloud in front of the face (`h = 0`), the pixel is that with no cloud.
+  - With Improved Transparency off, a cloud case gives the pixel of the case with no cloud,
+    because the clouds do not join the blend.
   - The offset `(0, 32, −192)` is on the same view ray, with `dc = 192` and `v = b = 1`. With no
-    cloud, the pixel is `K`, the bytes `(155, 191, 255)`. With the option off, it is `C`, the
+    cloud, the pixel is `K`, the bytes `(155, 191, 255)`. With Improved Fog off, it is `C`, the
     bytes `(181, 209, 255)`. With the cloud behind the face, it is the bytes `(215, 229, 255)`.
   - In rain as CFOG-TEST-004, the offset `(0, 0, 10)` has `ve = 0.183190` and `vr = 0`. Thus
-    `b = 0`, and the pixel is the fog mix of CFOG-MIX-001 step 4, as with the option off.
+    `b = 0`, and the pixel is the fog mix of CFOG-MIX-001 step 4, as with Improved Fog off.
 
 ---
 
@@ -725,7 +757,7 @@ values are those of the game.
 ### CFOG-DEV-002: mcrs composites the translucent layers in a fixed order
 
 - **Rule:** CFOG-MCRS-002, item 1. This entry records what mcrs does in place of CFOG-TIME-002,
-  step 3.6.
+  step 4.4.
 - **Reference:** with Improved Transparency on, the client composites the translucent layers of
   each pixel in the order of their depth. The order of the draws has no effect.
 - **Visible to the client:** yes, where two or more translucent layers cover one pixel. For
@@ -774,7 +806,7 @@ values are those of the game.
 2. CFOG-ENV-002: this document does not state if `q` keeps its value when the client goes to
    another world or dimension.
 3. CFOG-DEV-002: mcrs composites the translucent layers in a fixed order. In the game, the
-   order is that of their depth (CFOG-TIME-002, step 3.6). The options are:
+   order is that of their depth (CFOG-TIME-002, step 4.4). The options are:
    - (a) a later release adds such a method for Improved Transparency on, and CFOG-DEV-002 then
      goes away;
    - (b) mcrs keeps the fixed order of CFOG-MCRS-002, item 1, and CFOG-DEV-002 stays.
@@ -807,8 +839,8 @@ values are those of the game.
 
 - **Observer:** a player.
 - **Behavior:** the first release of the fog in mcrs implements these rules:
-  1. CFOG-TIME-001 with `q = 0`, and CFOG-TIME-002 steps 1 to 3. In place of step 3.6, mcrs
-     composites the layers of step 3.5 in this fixed order, each with the over blend:
+  1. CFOG-TIME-001 with `q = 0`, and CFOG-TIME-002 steps 1 to 4. In place of step 4.4, mcrs
+     composites the layers of step 4.3 in this fixed order, each with the over blend:
      1. the cloud image, with the colour `cl / ca` and the alpha `ca`, in each pixel with `ca > 0`
         where no opaque face is nearer than the depth of the cloud image;
      2. then the translucent terrain, with the fog of CFOG-DRAW-002, in the order of the draws
@@ -828,14 +860,15 @@ values are those of the game.
      the block entities, the particles and the block outline;
   6. CFOG-SKY-001 to CFOG-SKY-003, with no black disc below the camera;
   7. CFOG-CLOUD-001;
-  8. the option Improved Transparency of `client-menu.md`, MENU-VAL-012.
+  8. the option Improved Fog of `client-menu.md`, MENU-VAL-014, and the option Improved
+     Transparency, MENU-VAL-012.
 - **Postconditions:**
-  - With Improved Transparency off, the terrain at the end of the render distance, the sky at
-    the horizon, the sky below the horizon and the clear image have the same colour `C`.
-  - With the option on, the terrain at the end of the render distance has the colour of the sky
-    and the clouds behind it (CFOG-DRAW-002). The sky and the clear image keep the colours of
-    the option off.
-  - With the option on, the clouds show behind the translucent terrain. Where a pixel has one
+  - With Improved Fog off, the terrain at the end of the render distance, the sky at the
+    horizon, the sky below the horizon and the clear image have the same colour `C`.
+  - With Improved Fog on, the terrain at the end of the render distance has the colour of the
+    sky behind it, and of the clouds when Improved Transparency is also on (CFOG-DRAW-002). The
+    sky and the clear image keep the colours of Improved Fog off.
+  - With Improved Transparency on, the clouds show behind the translucent terrain. Where a pixel has one
     translucent layer with the alpha from 0.01 to 0.98, the image is that of the game
     (CFOG-TIME-002, the second postcondition).
   - In the overworld, a point nearer than `rs` has no fog (item 3).
@@ -843,8 +876,8 @@ values are those of the game.
 Provenance: `design`. These rules give the render-distance fog with a colour that meets the
 sky at the horizon. The limit of item 3 is CFOG-DEV-003. The rain fog and the void darkness
 are not part of this subset. Improved
-Transparency is part of it. It changes the colour of the far terrain only in some
-scenes: where the sky behind the terrain is not `C`. Examples are terrain above the horizon,
+Fog and Improved Transparency are part of it. Improved Fog changes the colour of the far terrain
+only in some scenes: where the sky behind the terrain is not `C`. Examples are terrain above the horizon,
 the sunrise and the sunset, and clouds behind the terrain. The fixed order of item 1 is
 CFOG-DEV-002. Kind: semantic. Confidence: high.
 

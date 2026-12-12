@@ -1,8 +1,9 @@
 use crate::block::BlockError;
 use crate::entity::EntityError;
+use crate::loot_argument::LootError;
 use core::fmt;
 use mcrs_command_syntax::SyntaxError;
-use mcrs_minecraft_command::{ErrorText, ResourceError, snbt_text};
+use mcrs_minecraft_command::{ErrorText, ResourceError, identifier_text, snbt_text};
 use mcrs_minecraft_command_argument::KeywordError;
 use mcrs_minecraft_command_argument::TimeError;
 use mcrs_minecraft_command_coordinate::CoordinatesError;
@@ -21,6 +22,7 @@ pub enum ArgumentError {
     Time(TimeError),
     Nbt(SnbtError),
     NbtPath(NbtPathError),
+    Loot(LootError),
 }
 
 impl fmt::Display for ArgumentError {
@@ -34,6 +36,7 @@ impl fmt::Display for ArgumentError {
             ArgumentError::Time(error) => fmt::Display::fmt(error, f),
             ArgumentError::Nbt(error) => fmt::Display::fmt(error, f),
             ArgumentError::NbtPath(error) => fmt::Display::fmt(error, f),
+            ArgumentError::Loot(error) => fmt::Display::fmt(error, f),
         }
     }
 }
@@ -96,6 +99,15 @@ impl From<NbtPathError> for ArgumentError {
     }
 }
 
+impl From<LootError> for ArgumentError {
+    fn from(error: LootError) -> Self {
+        match error {
+            LootError::Snbt(error) => ArgumentError::Nbt(error),
+            error => ArgumentError::Loot(error),
+        }
+    }
+}
+
 impl From<TimeError> for ArgumentError {
     fn from(error: TimeError) -> Self {
         ArgumentError::Time(error)
@@ -113,6 +125,27 @@ impl ErrorText for ArgumentError {
             ArgumentError::Time(error) => error.text(input),
             ArgumentError::Nbt(error) => snbt_text(input, *error),
             ArgumentError::NbtPath(error) => error.to_string().into_text(),
+            ArgumentError::Loot(error) => loot_text(input, *error),
         }
+    }
+}
+
+fn loot_text(input: &str, error: LootError) -> Text {
+    match error {
+        LootError::NoSuchElement { span, registry } => Text::translate(
+            "argument.resource_or_id.no_such_element",
+            vec![
+                identifier_text(input, span),
+                registry.to_string().into_text(),
+            ],
+        ),
+        LootError::FailedToParse(cause) => Text::translate(
+            "argument.resource_or_id.failed_to_parse",
+            vec![cause.into_text()],
+        ),
+        LootError::ValidationFailed => {
+            Text::translate("argument.resource.validation_failed", vec![])
+        }
+        LootError::Snbt(error) => snbt_text(input, error),
     }
 }

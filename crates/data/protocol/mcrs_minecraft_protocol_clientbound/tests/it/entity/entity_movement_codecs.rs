@@ -85,6 +85,7 @@ fn movement_packets_round_trip_with_the_step_count_in_the_properties() {
                     yaw: 90.0,
                     pitch: -45.0,
                 },
+                head_yaw: 30.0,
                 on_ground: true,
             };
             let mut buf = Vec::new();
@@ -138,6 +139,7 @@ fn the_start_flag_comes_before_the_steps_of_a_delta_and_after_the_steps_of_a_syn
             start_immediately: true,
         },
         look: Look::default(),
+        head_yaw: 0.0,
         on_ground: false,
     };
     let mut expected = Vec::new();
@@ -147,6 +149,7 @@ fn the_start_flag_comes_before_the_steps_of_a_delta_and_after_the_steps_of_a_syn
     step.encode(&mut expected).unwrap();
     true.encode(&mut expected).unwrap();
     Look::default().encode(&mut expected).unwrap();
+    0.0f32.encode(&mut expected).unwrap();
     false.encode(&mut expected).unwrap();
     let mut buf = Vec::new();
     let decoded = round_trip(&packet, &mut buf);

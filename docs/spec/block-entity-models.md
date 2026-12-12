@@ -581,6 +581,15 @@ the shade and light of the face.
   and down, turns slowly and opens when a player is near. A banner flag moves in the wind. A
   chest lid and a shulker lid open, a bell swings when it rings, a pot wobbles when a player
   hits it. A powered piglin head moves its ears, and a powered dragon head moves its jaw.
+- **Wobble of a pot:** the server sends the block event `1` with the parameter `0` or `1`. The
+  parameter `0` starts a wobble of 7 ticks, and the parameter `1` starts a wobble of 10 ticks.
+  The progress `p` is the ticks since the start, with the partial tick, divided by the duration.
+  The wobble applies while `0 ≤ p ≤ 1`. The reference turns the pot about the point
+  `(0.5, 0, 0.5)`, in the model frame of the pot, before the turn of BEM-SHAPE-006, item 3:
+  1. Parameter `0`: let `d = 2π × p`. The pot turns first about Z by `(1/64) × sin d` radians,
+     and then about X by `(1/64) × 1.5 × (cos d + 0.5) × sin(d / 2)` radians.
+  2. Parameter `1`: the pot turns about Y by `0.125 × sin(3π × p) × (1 − p)` radians.
+  3. The parameter selects the formula. Each parameter has its own formula.
 - **Visible to the client:** yes. The shapes do not move.
 - **Test:** a differential test compares only the poses of section 4. A screenshot test uses a
   scene where nothing acts on the blocks, and it uses an enchanting table with no player near it

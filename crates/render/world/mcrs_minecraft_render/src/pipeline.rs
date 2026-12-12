@@ -15,7 +15,7 @@ use super::views::Variant;
 use mcrs_minecraft_render_deferred::{DeferredFrame, TransparencyTargets};
 use mcrs_minecraft_render_format::{DEPTH_COMPARE, GBUFFER_FORMATS, WORLD_IMAGE_FORMAT};
 use mcrs_minecraft_render_frame::{
-    ImprovedTransparency, LightTint, RenderPath, descriptor, pipeline_descriptor,
+    ImprovedFog, ImprovedTransparency, LightTint, RenderPath, descriptor, pipeline_descriptor,
 };
 use mcrs_minecraft_render_sprites::world_shader_defs;
 use mcrs_minecraft_render_terrain::{MODEL_DEPTH_BIAS, Terrain};
@@ -159,6 +159,7 @@ pub(crate) struct DeferredPipelines {
 }
 
 pub(crate) struct TransparencyPipelines {
+    fog: bool,
     pub lighting: CachedRenderPipelineId,
     translucent: [CachedRenderPipelineId; QuadFormat::COUNT],
 }
@@ -274,6 +275,7 @@ pub(crate) fn prepare_deferred_pipelines(
     frame: Option<Res<DeferredFrame>>,
     tint: Option<Res<LightTint>>,
     improved: Option<Res<ImprovedTransparency>>,
+    improved_fog: Option<Res<ImprovedFog>>,
     mut failed: Local<HashSet<CachedRenderPipelineId>>,
     mut waited: Local<Option<(Instant, u32)>>,
     mut announced: Local<bool>,
@@ -301,11 +303,17 @@ pub(crate) fn prepare_deferred_pipelines(
             .as_deref()
             .map(|tint| &tint.layout)
             .filter(|_| pipelines.tinted);
-        if pipelines.transparency.is_none()
+        let fog = improved_fog.is_some_and(|improved| improved.0);
+        let images = fog || improved.is_some_and(|improved| improved.0);
+        if images
             && pipelines.transparency_supported(*path, tint.as_deref())
-            && improved.is_some_and(|improved| improved.0)
+            && pipelines
+                .transparency
+                .as_ref()
+                .is_none_or(|queued| queued.fog != fog)
         {
             pipelines.transparency = Some(queue_transparency(
+                fog,
                 tint_layout,
                 inputs,
                 &fullscreen,
@@ -472,6 +480,7 @@ fn queue_pipelines(
 }
 
 fn queue_transparency(
+    fog: bool,
     tint_layout: Option<&BindGroupLayoutDescriptor>,
     TerrainInputs {
         terrain,
@@ -508,6 +517,9 @@ fn queue_transparency(
     if let Some(fragment) = lighting.fragment.as_mut() {
         fragment.shader_defs = world_shader_defs(path);
         fragment.shader_defs.push("IMPROVED".into());
+        if fog {
+            fragment.shader_defs.push("IMPROVED_FOG".into());
+        }
         if tint_layout.is_some() {
             fragment.shader_defs.push("LIGHT_TINT".into());
         }
@@ -517,13 +529,14 @@ fn queue_transparency(
         let mut descriptor = terrain_descriptor(terrain, shaders, path, kind, false);
         descriptor.label = Some(format!("terrain translucent {} improved", format.label()).into());
         descriptor.layout.push(TransparencyTargets::layout());
-        if let Some(fragment) = descriptor.fragment.as_mut() {
-            fragment.shader_defs.push("IMPROVED".into());
+        if fog && let Some(fragment) = descriptor.fragment.as_mut() {
+            fragment.shader_defs.push("IMPROVED_FOG".into());
         }
         cache.queue_render_pipeline(descriptor)
     });
     info!("queued the improved transparency pipelines");
     TransparencyPipelines {
+        fog,
         lighting: cache.queue_render_pipeline(lighting),
         translucent,
     }

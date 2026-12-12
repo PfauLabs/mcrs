@@ -10,34 +10,22 @@ pub mod clientbound {
 
     #[derive(Copy, Clone, Debug, Encode, Decode)]
     pub struct ClientboundLoginDisconnect<'a> {
-        pub reason: Bounded<&'a str, 32767>,
+        pub reason: Bounded<&'a str, 262144>,
     }
 
     #[derive(Copy, Clone, Debug, Encode, Decode)]
-    pub struct ClientboundHello<'a> {
+    pub struct ClientboundKey<'a> {
+        pub salt: i64,
         pub server_id: Bounded<&'a str, 20>,
-        pub public_key: &'a [u8],
-        pub verify_token: &'a [u8],
+        pub server_key: Bounded<&'a [u8], 384>,
+        pub authenticate: bool,
     }
 
     #[derive(Clone, Debug, Encode, Decode)]
     pub struct ClientboundLoginFinished<'a> {
         pub profile: GameProfile<'a>,
         pub session_id: Uuid,
-    }
-
-    #[derive(Clone, Debug, Encode, Decode)]
-    pub struct ClientboundLoginFinishedWithOptions<'a> {
-        pub profile: GameProfile<'a>,
-        pub session_id: Uuid,
         pub options: OptionFlags,
-    }
-
-    impl crate::Packet for ClientboundLoginFinishedWithOptions<'_> {
-        const ID: i32 = <ClientboundLoginFinished as crate::Packet>::ID;
-        const NAME: &'static str = <ClientboundLoginFinished as crate::Packet>::NAME;
-        const SIDE: crate::PacketSide = <ClientboundLoginFinished as crate::Packet>::SIDE;
-        const STATE: crate::ConnectionState = <ClientboundLoginFinished as crate::Packet>::STATE;
     }
 
     #[bitfield(u8)]
@@ -47,6 +35,11 @@ pub mod clientbound {
         pub compression: bool,
         #[bits(6)]
         _pad: u8,
+    }
+
+    #[derive(Copy, Clone, Debug, Encode, Decode)]
+    pub struct ClientboundApplyOptions {
+        pub options: OptionFlags,
     }
 
     #[derive(Copy, Clone, Debug, Encode, Decode, Into)]
@@ -76,8 +69,8 @@ pub mod serverbound {
 
     #[derive(Copy, Clone, Debug, Encode, Decode)]
     pub struct ServerboundKey<'a> {
-        pub shared_secret: &'a [u8],
-        pub verify_token: &'a [u8],
+        pub client_key: Bounded<&'a [u8], 384>,
+        pub signature: [u8; 32],
     }
 
     #[derive(Copy, Clone, Debug, Encode, Decode)]
@@ -88,6 +81,9 @@ pub mod serverbound {
 
     #[derive(Copy, Clone, Debug, Encode, Decode)]
     pub struct ServerboundLoginAcknowledged;
+
+    #[derive(Copy, Clone, Debug, Encode, Decode)]
+    pub struct ServerboundOptionsApplied;
 
     #[derive(Clone, Debug, Encode, Decode)]
     pub struct ServerboundCookieResponse<'a>(CookieResponse<'a>);

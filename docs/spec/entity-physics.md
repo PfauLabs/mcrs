@@ -1724,6 +1724,13 @@ The parameters of the rows:
   The ground factor applies to `v.y` too. Bounce: if the below collision flag is true and the
   `v.y` from before `M` is less than `-gravity`, `v.y` changes to `-0.4` times that value. An orb
   also accelerates towards a near player. This document does not state that acceleration.
+- Accelerated projectile, height: on the server, at the start of its tick and after the removal
+  checks, an accelerated projectile whose block `y` is more than the highest block `y` of its
+  dimension plus 30 does nothing else in that tick and is removed. Before the removal, a `fireball`
+  explodes with its explosion power and the game rule `mob_griefing` at its position, a
+  `wither_skull` explodes with power 1.0 and no fire at its position, and each wind charge
+  explodes at its position, as each does on an impact. A `small_fireball` and a `dragon_fireball`
+  do not explode.
 - The drag of a category that is not living is a factor of `0.98F`, `0.99F` or `0.95F`. It is also
   the "vertical air drag" of PHY-RST-003 for that category.
 - PHY-ORD-009 gives the motion flags of each category and the exceptions for each type.
@@ -2420,7 +2427,10 @@ that explodes does so in its own tick. A primed TNT explodes in the tick in whic
 - It removes blocks. The entities that tick later see the blocks as removed.
 - A TNT block in the reach becomes a primed TNT with a short random fuse. The new entity ticks
   first in the next tick (PHY-ORD-011).
-- The server sends the knockback of a player in the `explode` packet (PHY-SRV-009).
+- An entity is pushed only when it is not a passenger, and a player is pushed only when it is not a
+  spectator and not a flying creative player. The push of an entity that a player controls goes to
+  that player in the `add_entity_motion` packet (PHY-SRV-009). A rider is not pushed by itself.
+  Its vehicle is pushed.
 
 **PHY-EXP-002** (`source_suggested`, semantic, confidence: medium). Several explosions in one tick
 occur in the order of the ticks of their exploders (PHY-ORD-010). A later explosion sees the
@@ -2624,8 +2634,8 @@ explosion and a wind charge. For a server-simulated entity, the server adds the 
 velocity, and the next tick uses it.
 
 For a player, the server sends the new velocity in the `set_entity_motion` packet. For an explosion,
-it sends the knockback vector in the `explode` packet. The client then uses the impulse in its next
-tick (PHY-SRV-009). The server records each impulse that it sends, with the tick. This model has no
+it sends the impulse in the `add_entity_motion` packet. The packet holds the entity id and the
+impulse vector. The client then uses the impulse in its next tick (PHY-SRV-009). The server records each impulse that it sends, with the tick. This model has no
 grace time after an impulse.
 
 **PHY-SRV-008** (`source_suggested`, client agreement, confidence: medium). This rule gives the
@@ -2670,11 +2680,16 @@ The result is not exact when one of these occurred in the tick:
 velocity packet between two ticks, before step 1 of the next tick:
 
 - `set_entity_motion` for the own player replaces the velocity with the value of the packet;
-- the client adds the player knockback vector of `explode` to the velocity, when each component is
-  finite.
+- `add_entity_motion` adds the impulse of the packet to the velocity of the entity with the id of
+  the packet. The client does not check that the components are finite. It ignores a packet for an
+  entity that it does not know.
 
 The next tick uses the new velocity. The zero cutoff of step 9 of PHY-ORD-001 is the first rule
-that applies to it. On the server, an impulse to a server-simulated entity changes its velocity
+that applies to it. An explosion sends `add_entity_motion` to the player that controls the pushed
+entity. That player is the entity itself or its controlling passenger. The server also adds the
+impulse to the velocity of that entity when it can simulate the movement of that entity, for example
+a boat that a player rides. A server-side addition ignores an impulse with a component that is not
+finite. On the server, an impulse to a server-simulated entity changes its velocity
 immediately. The entity uses the new velocity in its next tick. If the entity ticks later in the
 same server tick, it uses the velocity in that tick.
 

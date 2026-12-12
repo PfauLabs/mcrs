@@ -40,7 +40,7 @@ fn build_join_host_app() -> App {
         )
             .chain(),
     );
-    app.add_plugins(LoginPlugin);
+    app.add_plugins(LoginPlugin::offline());
     app.add_systems(Update, initial_player_spawn());
 
     app
