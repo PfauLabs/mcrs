@@ -6,7 +6,7 @@ use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot::registry_keys::LootCondition;
 use mcrs_minecraft_loot_condition::{ContextParam, LootContext, ParamNotAllowed};
 use mcrs_minecraft_loot_condition_bake::{ConditionFile, ConditionProblem, LootRegistriesMissing};
-use mcrs_minecraft_loot_table::{LootScratch, LootTables, PredicateRef, RollError};
+use mcrs_minecraft_loot_table::{BakedLoot, LootScratch, LootTables, PredicateRef, RollError};
 use mcrs_minecraft_loot_table_bake::{
     LootIssue, LootProbe, LootProblem, LootRejection, LootTableFile, ModifierFile, add_loot_tables,
     bake_loot_tables,
@@ -371,7 +371,7 @@ const CHAIN_FILES: &[(&str, &str)] = &[
     ),
 ];
 
-pub static ADDED: LazyLock<(Registries, LootTables, Vec<LootIssue>)> = LazyLock::new(|| {
+pub static ADDED: LazyLock<(Registries, BakedLoot, Vec<LootIssue>)> = LazyLock::new(|| {
     let mut additions = test_additions();
     add_loot_tables(&mut additions);
     additions.files.insert(
@@ -467,7 +467,7 @@ fn loot_ctx_017_a_table_chain_continues_into_its_providers() {
 #[test]
 fn loot_ctx_012_a_context_without_a_required_parameter_is_refused() {
     let stone = state("minecraft:stone", &[]);
-    let table = block_table(&LOOT.0, stone);
+    let table = block_table(&LOOT.0.tables, stone);
     let mut without_tool = context(stone, None);
     without_tool.tool = None;
     let mut empty_with_origin =
@@ -505,11 +505,12 @@ fn loot_ctx_012_a_context_without_a_required_parameter_is_refused() {
         ),
     ] {
         let mut stacks = Vec::new();
-        let rolled = LOOT.0.roll(
+        let rolled = LOOT.0.tables.roll(
+            &LOOT.0.named,
             table,
             &context,
             &BlockHost::none(),
-            &mut stream(&LOOT.0, block_table(&LOOT.0, stone), 0),
+            &mut stream(&LOOT.0.tables, block_table(&LOOT.0.tables, stone), 0),
             &mut LootScratch::new(),
             &mut stacks,
         );
@@ -526,11 +527,13 @@ fn roll_added(name: &str) -> Vec<(String, u8)> {
 
 pub fn roll_with_stream(name: &str) -> (Vec<(String, u8)>, XoroshiroRandom) {
     let table = added_table(name);
-    let mut random = stream(&ADDED.1, table, 0);
+    let mut random = stream(&ADDED.1.tables, table, 0);
     let mut stacks = Vec::new();
     ADDED
         .1
+        .tables
         .roll(
+            &ADDED.1.named,
             table,
             &context(state("minecraft:stone", &[]), None),
             &BlockHost::none(),
@@ -549,7 +552,7 @@ fn loot_evl_011_modifiers_and_bonus_rolls_take_their_draws_per_stack() {
         ("t:modifier_order", vec![stick(5), stick(5)], 10),
         ("t:bonus_rolls", vec![stick(1)], 1),
     ] {
-        let mut expected = stream(&ADDED.1, added_table(name), 0);
+        let mut expected = stream(&ADDED.1.tables, added_table(name), 0);
         for _ in 0..draws {
             expected.next_f32();
         }
@@ -601,8 +604,8 @@ fn loot_out_001_the_division_keeps_empty_stacks_and_splits_large_counts() {
 #[test]
 fn loot_rnd_001_a_table_added_before_keeps_the_keyed_stream() {
     let stone = state("minecraft:stone", &[]);
-    let base = block_table(&LOOT.0, stone);
-    let added = block_table(&ADDED.1, stone);
+    let base = block_table(&LOOT.0.tables, stone);
+    let added = block_table(&ADDED.1.tables, stone);
     assert_ne!(
         base, added,
         "the table t:blocks/a_first comes before minecraft:blocks/stone"
@@ -611,7 +614,7 @@ fn loot_rnd_001_a_table_added_before_keeps_the_keyed_stream() {
         let mut random = stream(loot, table, 0);
         [random.next_i64(), random.next_i64()]
     };
-    assert_eq!(draws(&LOOT.0, base), draws(&ADDED.1, added));
+    assert_eq!(draws(&LOOT.0.tables, base), draws(&ADDED.1.tables, added));
 }
 
 #[test]
@@ -620,33 +623,35 @@ fn a_roll_of_a_block_table_allocates_nothing_after_warm_up() {
     let stone = state("minecraft:stone", &[]);
     let contents = [Some(tool("minecraft:stick", &[]))];
     let cases = [
-        (&LOOT.0, block_table(&LOOT.0, stone)),
+        (&LOOT.0, block_table(&LOOT.0.tables, stone)),
         (
             &LOOT.0,
-            block_table(&LOOT.0, state("minecraft:coal_ore", &[])),
+            block_table(&LOOT.0.tables, state("minecraft:coal_ore", &[])),
         ),
         (
             &LOOT.0,
-            block_table(&LOOT.0, state("minecraft:wheat", &[("age", "7")])),
+            block_table(&LOOT.0.tables, state("minecraft:wheat", &[("age", "7")])),
         ),
         (&ADDED.1, added_table("t:dynamic_filtered")),
     ];
     let mut scratch = LootScratch::new();
     let mut stacks = Vec::new();
-    let roll = |(loot, table): (&LootTables, _), stacks: &mut Vec<_>, scratch: &mut _, tick| {
-        let mut random = stream(loot, table, tick);
+    let roll = |(loot, table): (&BakedLoot, _), stacks: &mut Vec<_>, scratch: &mut _, tick| {
+        let mut random = stream(&loot.tables, table, tick);
         let mut context: LootContext<'_, ()> = context(stone, Some(&fortune));
         context.contents = &contents;
         let before = allocations();
-        loot.roll(
-            table,
-            &context,
-            &BlockHost::none(),
-            &mut random,
-            scratch,
-            stacks,
-        )
-        .expect("a block context");
+        loot.tables
+            .roll(
+                &loot.named,
+                table,
+                &context,
+                &BlockHost::none(),
+                &mut random,
+                scratch,
+                stacks,
+            )
+            .expect("a block context");
         allocations() - before
     };
     for case in cases {
@@ -719,7 +724,8 @@ fn a_table_is_checked_against_the_key_set_of_the_node() {
     let item_names = RegistryNames::new(registries, &items);
     for (json, key_set, expected) in cases {
         let file: LootTableFile = serde_json::from_str(json).expect(json);
-        let checked = LootProbe::new(loot, blocks(), registries, &item_names).table(&file, key_set);
+        let checked = LootProbe::new(&loot.tables, &loot.named, blocks(), registries, &item_names)
+            .table(&file, key_set);
         assert_eq!(checked, expected, "{json} against {key_set:?}");
     }
 }
@@ -754,8 +760,8 @@ fn a_modifier_is_checked_against_the_key_set_of_the_node() {
     let item_names = RegistryNames::new(registries, &items);
     for (json, key_set, expected) in cases {
         let file: ModifierFile = serde_json::from_str(json).expect(json);
-        let checked =
-            LootProbe::new(loot, blocks(), registries, &item_names).modifier(&file, key_set);
+        let checked = LootProbe::new(&loot.tables, &loot.named, blocks(), registries, &item_names)
+            .modifier(&file, key_set);
         assert_eq!(checked, expected, "{json} against {key_set:?}");
     }
 }
@@ -795,12 +801,12 @@ fn a_predicate_is_checked_against_the_key_set_of_the_node() {
     let item_names = RegistryNames::new(registries, &items);
     for (json, key_set, expected) in cases {
         let file: ConditionFile = serde_json::from_str(json).expect(json);
-        let checked =
-            LootProbe::new(loot, blocks(), registries, &item_names).predicate(&file, key_set);
+        let checked = LootProbe::new(&loot.tables, &loot.named, blocks(), registries, &item_names)
+            .predicate(&file, key_set);
         assert_eq!(checked, expected, "{json} against {key_set:?}");
     }
     let named = predicate_id("c:reads_tool");
-    let probe = LootProbe::new(loot, blocks(), registries, &item_names);
+    let probe = LootProbe::new(&loot.tables, &loot.named, blocks(), registries, &item_names);
     assert_eq!(probe.named_predicate(named, ContextKeySet::Block), Ok(()));
     assert_eq!(
         probe.named_predicate(named, ContextKeySet::Empty),
@@ -814,14 +820,14 @@ fn a_named_and_a_baked_predicate_are_tested_alike() {
     let stone = state("minecraft:stone", &[]);
     let context = context(stone, None);
     let world = BlockHost::<_, ()>::new(|_| None);
-    let mut random = stream(loot, block_table(loot, stone), 0);
+    let mut random = stream(&loot.tables, block_table(&loot.tables, stone), 0);
     let mut scratch = PredicateScratch::default();
     let file: ConditionFile =
         serde_json::from_str(r#"{"type": "minecraft:random_chance", "chance": 1}"#)
             .expect("a predicate");
     let items = test_item_table();
     let item_names = RegistryNames::new(registries, &items);
-    let baked = LootProbe::new(loot, blocks(), registries, &item_names)
+    let baked = LootProbe::new(&loot.tables, &loot.named, blocks(), registries, &item_names)
         .bake_predicate(&file, ContextKeySet::Block)
         .expect("the predicate bakes");
     let cases = [
@@ -830,7 +836,14 @@ fn a_named_and_a_baked_predicate_are_tested_alike() {
         (PredicateRef::Baked(&baked), true),
     ];
     for (predicate, expected) in cases {
-        let tested = loot.test_predicate(predicate, &context, &world, &mut random, &mut scratch);
+        let tested = loot.tables.test_predicate(
+            &loot.named,
+            predicate,
+            &context,
+            &world,
+            &mut random,
+            &mut scratch,
+        );
         assert_eq!(tested, Some(expected), "{predicate:?}");
     }
 }

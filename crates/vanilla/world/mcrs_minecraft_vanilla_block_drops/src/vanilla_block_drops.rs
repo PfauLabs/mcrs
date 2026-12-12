@@ -7,7 +7,7 @@ use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_location_predicate::BlockHost;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot_condition::{LootContext, Tool};
-use mcrs_minecraft_loot_table::{KeyedSeed, LootScratch, LootTables};
+use mcrs_minecraft_loot_table::{BakedLoot, KeyedSeed, LootScratch};
 use mcrs_minecraft_resource_id::Id;
 use mcrs_voxel::{BlockPos, BlockStateId};
 
@@ -16,14 +16,14 @@ const REMOVAL: u64 = 2;
 
 #[derive(Clone, Debug)]
 pub struct VanillaBlockDrops {
-    loot: LootTables,
+    loot: BakedLoot,
     item_count: usize,
     blocks: Blocks,
 }
 
 impl VanillaBlockDrops {
     #[must_use]
-    pub fn new(loot: LootTables, item_count: usize, blocks: Blocks) -> Self {
+    pub fn new(loot: BakedLoot, item_count: usize, blocks: Blocks) -> Self {
         Self {
             loot,
             item_count,
@@ -32,7 +32,7 @@ impl VanillaBlockDrops {
     }
 
     #[must_use]
-    pub fn loot(&self) -> &LootTables {
+    pub fn loot(&self) -> &BakedLoot {
         &self.loot
     }
 }
@@ -48,7 +48,7 @@ impl BlockDrops for VanillaBlockDrops {
             .blocks
             .state(block.state)
             .loot
-            .and_then(|loot| self.loot.block_table(loot));
+            .and_then(|loot| self.loot.tables.block_table(loot));
         let Some(table) = table else {
             return;
         };
@@ -63,7 +63,7 @@ impl BlockDrops for VanillaBlockDrops {
         context.block_state = Some(block.state);
         context.tool = Some(block.tool.as_ref().map_or(Tool::Empty, Tool::Stack));
         context.this_entity = block.breaker;
-        let random = self.loot.keyed_stream(KeyedSeed {
+        let random = self.loot.tables.keyed_stream(KeyedSeed {
             world: block.world_seed,
             table,
             origin: block.at,
@@ -75,7 +75,8 @@ impl BlockDrops for VanillaBlockDrops {
         });
         let mut stacks = Vec::new();
         let rolled = random.and_then(|mut random| {
-            self.loot.roll(
+            self.loot.tables.roll(
+                &self.loot.named,
                 table,
                 &context,
                 &BlockHost::<_, Entity>::new(block_at),

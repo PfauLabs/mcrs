@@ -115,20 +115,21 @@ pub struct LootProbe<'a> {
 
 impl<'a> LootProbe<'a> {
     #[must_use]
-    pub fn item_names(tables: &'a LootTables, registries: &'a Registries) -> RegistryNames<'a> {
-        RegistryNames::new(registries, &tables.entries().items)
+    pub fn item_names(entries: &'a NamedEntries, registries: &'a Registries) -> RegistryNames<'a> {
+        RegistryNames::new(registries, &entries.items)
     }
 
     #[must_use]
     pub fn new(
         tables: &'a LootTables,
+        entries: &'a NamedEntries,
         definitions: &'a BlockDefinitions,
         registries: &'a Registries,
         names: &'a RegistryNames<'a>,
     ) -> Self {
         Self {
             tables,
-            entries: tables.entries(),
+            entries,
             definitions,
             registries,
             names,

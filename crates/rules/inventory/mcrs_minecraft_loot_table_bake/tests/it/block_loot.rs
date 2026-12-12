@@ -35,20 +35,22 @@ impl Break<'_> {
         let Some(loot_id) = blocks().state(self.state).loot else {
             return Vec::new();
         };
-        let table = LOOT.0.block_table(loot_id).expect("a loaded table");
+        let table = LOOT.0.tables.block_table(loot_id).expect("a loaded table");
         let mut cx = context(self.state, self.tool.as_ref());
         cx.this_entity = self.this_entity.then_some(());
         cx.explosion_radius = self.explosion_radius;
         let mut stacks = Vec::new();
         LOOT.0
+            .tables
             .roll(
+                &LOOT.0.named,
                 table,
                 &cx,
                 &Around {
                     blocks: self.around,
                     main_hand: None,
                 },
-                &mut stream(&LOOT.0, table, tick),
+                &mut stream(&LOOT.0.tables, table, tick),
                 &mut LootScratch::new(),
                 &mut stacks,
             )
@@ -315,17 +317,19 @@ fn reg_fld_701_the_terms_of_any_of_and_all_of_may_be_a_predicate_tag() {
     );
     for (block, kind, terms, passes) in cases {
         let state = state(&format!("minecraft:{block}"), &[]);
-        let table = block_table(&loot, state);
+        let table = block_table(&loot.tables, state);
         let mut out = Vec::new();
-        loot.roll(
-            table,
-            &context(state, None),
-            &BlockHost::none(),
-            &mut stream(&loot, table, 0),
-            &mut LootScratch::new(),
-            &mut out,
-        )
-        .expect("a block context");
+        loot.tables
+            .roll(
+                &loot.named,
+                table,
+                &context(state, None),
+                &BlockHost::none(),
+                &mut stream(&loot.tables, table, 0),
+                &mut LootScratch::new(),
+                &mut out,
+            )
+            .expect("a block context");
         assert_eq!(!out.is_empty(), passes, "{kind} {terms}");
     }
 }

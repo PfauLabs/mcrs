@@ -23,7 +23,6 @@ pub struct LootTables {
     tables: Box<[Table]>,
     named: usize,
     reads: Box<[ContextParams]>,
-    entries: NamedEntries,
     by_block: Box<[Option<Id<LootTable>>]>,
     rules: ItemRules,
 }
@@ -34,7 +33,6 @@ impl LootTables {
         tables: Box<[Table]>,
         named: usize,
         reads: Box<[ContextParams]>,
-        entries: NamedEntries,
         by_block: Box<[Option<Id<LootTable>>]>,
         rules: ItemRules,
     ) -> Self {
@@ -42,15 +40,9 @@ impl LootTables {
             tables,
             named,
             reads,
-            entries,
             by_block,
             rules,
         }
-    }
-
-    #[must_use]
-    pub fn entries(&self) -> &NamedEntries {
-        &self.entries
     }
 
     #[must_use]
@@ -76,6 +68,7 @@ impl LootTables {
 
     pub fn test_predicate<E: Copy, W: LootWorld<E>, R: Random>(
         &self,
+        named: &NamedEntries,
         predicate: PredicateRef<'_>,
         context: &LootContext<'_, E>,
         world: &W,
@@ -83,11 +76,11 @@ impl LootTables {
         scratch: &mut PredicateScratch,
     ) -> Option<bool> {
         let condition = match predicate {
-            PredicateRef::Named(id) => &self.entries.predicates.get(id.index())?.node,
+            PredicateRef::Named(id) => &named.predicates.get(id.index())?.node,
             PredicateRef::Baked(condition) => condition,
         };
         let inputs = LootInputs {
-            named: &self.entries,
+            named,
             context,
             world,
         };
@@ -104,8 +97,16 @@ impl LootTables {
         Ok(keyed_seed::stream(seed, baked.name_key))
     }
 
+    #[cfg_attr(
+        mcrs_lint,
+        expect(
+            mcrs::too_many_arguments,
+            reason = "the named entries are lent beside the tables"
+        )
+    )]
     pub fn roll<E: Copy, W: LootWorld<E>, R: Random>(
         &self,
+        named: &NamedEntries,
         table: Id<LootTable>,
         context: &LootContext<'_, E>,
         world: &W,
@@ -117,7 +118,7 @@ impl LootTables {
         check(context)?;
         let evaluation = Evaluation {
             tables: &self.tables,
-            named: &self.entries,
+            named,
             context,
             world,
             rules: &self.rules,

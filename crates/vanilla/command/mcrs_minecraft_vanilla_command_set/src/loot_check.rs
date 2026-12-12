@@ -5,7 +5,7 @@ use mcrs_minecraft_command_argument_vanilla::LootValue;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot_condition::{LootContext, LootWorld};
 use mcrs_minecraft_loot_condition_bake::{ConditionFile, LootRegistriesMissing};
-use mcrs_minecraft_loot_table::{LootTables, PredicateRef};
+use mcrs_minecraft_loot_table::{BakedLoot, PredicateRef};
 use mcrs_minecraft_loot_table_bake::{LootProbe, LootRejection, LootTableFile, ModifierFile};
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_serde::from_tag;
@@ -16,7 +16,7 @@ use mcrs_minecraft_resource::ResourceLocation;
 use serde::de::DeserializeOwned;
 
 pub struct LootChecker<'a> {
-    pub(crate) loot: &'a LootTables,
+    pub(crate) loot: &'a BakedLoot,
     pub(crate) definitions: &'a BlockDefinitions,
     pub(crate) registries: &'a Registries,
 }
@@ -30,8 +30,14 @@ impl LootChecker<'_> {
         check: LootCheck,
         definition: LootDefinition<'_>,
     ) -> Result<(), LootFault> {
-        let names = LootProbe::item_names(self.loot, self.registries);
-        let probe = LootProbe::new(self.loot, self.definitions, self.registries, &names);
+        let names = LootProbe::item_names(&self.loot.named, self.registries);
+        let probe = LootProbe::new(
+            &self.loot.tables,
+            &self.loot.named,
+            self.definitions,
+            self.registries,
+            &names,
+        );
         match definition {
             LootDefinition::Named(name) => self.named(&probe, check, name),
             LootDefinition::Inline(tag) => self.inline(&probe, check, tag),
@@ -52,7 +58,8 @@ impl LootChecker<'_> {
                     .map_err(|_| NOT_FOUND)?
                     .by_name(name)
                     .ok_or(NOT_FOUND)?;
-                self.loot.test_predicate(
+                self.loot.tables.test_predicate(
+                    &self.loot.named,
                     PredicateRef::Named(id),
                     context,
                     world,
@@ -63,11 +70,18 @@ impl LootChecker<'_> {
             LootValue::Inline(text) => {
                 let tag = text.read().map_err(|_| NOT_DECODED)?;
                 let file: ConditionFile = decode(&tag)?;
-                let names = LootProbe::item_names(self.loot, self.registries);
-                let baked = LootProbe::new(self.loot, self.definitions, self.registries, &names)
-                    .bake_predicate(&file, ContextKeySet::CommandPredicate)
-                    .map_err(fault)?;
-                self.loot.test_predicate(
+                let names = LootProbe::item_names(&self.loot.named, self.registries);
+                let baked = LootProbe::new(
+                    &self.loot.tables,
+                    &self.loot.named,
+                    self.definitions,
+                    self.registries,
+                    &names,
+                )
+                .bake_predicate(&file, ContextKeySet::CommandPredicate)
+                .map_err(fault)?;
+                self.loot.tables.test_predicate(
+                    &self.loot.named,
                     PredicateRef::Baked(&baked),
                     context,
                     world,

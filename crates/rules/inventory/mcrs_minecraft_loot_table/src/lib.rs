@@ -1,3 +1,4 @@
+mod baked_loot;
 mod item_rules;
 mod keyed_seed;
 mod loot_scratch;
@@ -8,6 +9,7 @@ mod set_attribute;
 mod table;
 mod work_stack;
 
+pub use baked_loot::BakedLoot;
 pub use item_rules::{EnchantmentRule, ItemRules};
 pub use keyed_seed::{KeyedSeed, name_key};
 pub use loot_scratch::LootScratch;

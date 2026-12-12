@@ -21,7 +21,7 @@ use mcrs_minecraft_loot_condition::{
     ClockView, EnvironmentView, LootContext, NbtNumber, ScoreHolder, ScoreView, StorageView, Tool,
     WeatherView,
 };
-use mcrs_minecraft_loot_table::{KeyedSeed, LootTables};
+use mcrs_minecraft_loot_table::{BakedLoot, KeyedSeed, LootTables};
 use mcrs_minecraft_loot_table_bake::{LootIssue, add_loot_tables, bake_loot_tables};
 use mcrs_minecraft_nbt_path::NbtPath;
 use mcrs_minecraft_predicate::EntityView;
@@ -39,7 +39,7 @@ pub fn loot_registries() -> &'static Registries {
     &LOOT_REGISTRIES
 }
 
-pub static LOOT: LazyLock<(LootTables, Vec<LootIssue>)> = LazyLock::new(|| {
+pub static LOOT: LazyLock<(BakedLoot, Vec<LootIssue>)> = LazyLock::new(|| {
     bake_loot_tables(blocks(), loot_registries(), &test_item_table())
         .expect("the loot registries are declared")
 });

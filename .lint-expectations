@@ -13,12 +13,12 @@ clippy::self_named_constructors 1
 clippy::should_implement_trait 1
 clippy::too_many_lines 69
 clippy::unreachable 1
-clippy::unwrap_used 20
-mcrs::alloc_in_tick 64
-mcrs::blocking_in_system 24
+clippy::unwrap_used 21
+mcrs::alloc_in_tick 66
+mcrs::blocking_in_system 26
 mcrs::exclusive_system 10
 mcrs::marker_toggle 2
 mcrs::missed_set_if_neq 14
 mcrs::time_clock_mismatch 2
-mcrs::too_many_arguments 51
+mcrs::too_many_arguments 52
 mcrs::ungated_system 15

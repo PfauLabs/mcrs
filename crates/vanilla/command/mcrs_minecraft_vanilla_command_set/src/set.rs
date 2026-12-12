@@ -22,7 +22,7 @@ use mcrs_minecraft_engine_shared::Weather;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::TileKey;
 use mcrs_minecraft_environment::WorldClocks;
-use mcrs_minecraft_loot_table::LootTables;
+use mcrs_minecraft_loot_table::BakedLoot;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_vanilla_block_drops::VanillaBlockDrops;
@@ -167,7 +167,7 @@ impl VanillaWorld<'_, '_> {
         self.blocks.as_deref()
     }
 
-    pub fn loot(&self) -> Option<&LootTables> {
+    pub fn loot(&self) -> Option<&BakedLoot> {
         self.drops.as_deref().map(|rules| rules.0.loot())
     }
 
