@@ -193,23 +193,18 @@ Proposed:
 ### The files of the crate
 
 All seven members live in `text.rs`, because the lint wants the members of a tangle in one module.
-So `style.rs`, `text_content.rs` and `hover_event.rs` end. The placement rule of RFD 14,
-determination 9, with the readings of RFD 21, then moves more items into `text.rs`. Proposed:
+So `style.rs`, `text_content.rs` and `hover_event.rs` end. Proposed:
 
-- `DataSource` goes into `text.rs`. `text.rs` is the one file that names it, as a parameter of
-  `Text::nbt`.
-- `ScoreboardValueContent` goes into `text.rs`. It has derives only, and `TextContent` is its one
-  holder (reading B).
-- The reader of the `uuid` forms goes into `text.rs`. Only `text.rs` calls it (reading C).
-- `Color`, `RgbColor`, `NamedColor` and `ColorError` go into `text.rs`, beside `Style`. RFD 21,
-  determination 2, put them beside `Style`, their one holder. The crate root re-exports the four
-  types, as today. Section "Open questions" asks about the other reading.
-- `src/` then has 10 entries. `text.rs` has about 1 360 lines: 866 in step 7, plus 418, 47 and 29
-  for the three files that end.
+- `Color`, `RgbColor`, `NamedColor` and `ColorError` live in `color.rs`. The crate root
+  re-exports the four types, as today.
+- `DataSource` and `ScoreboardValueContent` live in `data_source.rs`, and the reader of the
+  `uuid` forms lives in `uuid_form.rs`.
+- `src/` then has 13 entries. `text.rs` has about 870 lines.
 
-The prototype keeps `color.rs`, `data_source.rs` and `uuid_form.rs`. The placement rule does not
-allow these three files, so the pull request moves them. By reading, files of 1 967 lines pass
-`deslop-please` on `main`. The pull request runs the check on the new `text.rs`.
+Each of the three kept files holds one concept that a reader follows on its own. RFD 51, section
+"Inside a crate", asks for a file with the name of its concept, and `src/` stays flat. A move of
+the three files into `text.rs` only for a count of files would add about 500 lines to a file
+that holds the members of the tangle.
 
 ## Options not chosen
 
@@ -307,8 +302,7 @@ publishes this RFD.
 - RFD 21, the row of RFD 12 determination 2 in its table of states. The row says that the
   determination stands and is built.
 - RFD 21, determination 2, in its file name only: `style.rs` ends, so `Color` goes into
-  `text.rs`, beside `Style`. The end of the public module `color` and the re-exports from the
-  crate root stay.
+  `color.rs`. The public module `color` and the re-exports from the crate root stay.
 - RFD 21, section "The file moves", for the files that end: `style.rs`, `text_content.rs` and
   `hover_event.rs`.
 
@@ -322,8 +316,8 @@ one crate.
 2. One pull request replaces the model and deletes the old one in the same change. It deletes
    `TextNode<I, T>`, the parameter `T` on each type, the repr structs and their visitors,
    `ContentField`, `DeclaredStyle`, and `style.rs`, `text_content.rs` and `hover_event.rs`. It
-   moves `ResolvedStyle` and `GlyphFont` to `mcrs_minecraft_text_flatten`, and the items of
-   section "The files of the crate" into `text.rs`.
+   moves `ResolvedStyle` and `GlyphFont` to `mcrs_minecraft_text_flatten`, and the types of
+   `style.rs` that are not `Style` into `color.rs`.
 
 The pull request touches these crates, by the prototype:
 
@@ -363,11 +357,7 @@ The pull request that lands the model moves this RFD to committed.
    case of `{text:"a",with:5}` answers it. The answer can change the reader, not the layout.
 3. The prototype ran the full test on steps 4, 5 and 6, not on step 7. The pull request of
    migration step 2 runs it.
-4. Where does `Color` go? A field is not a name (RFD 21, section "The placement rule on this
-   crate"). So `into_text.rs` is the one file that names `Color`, as a parameter of
-   `IntoText::color`, and determination 9 of RFD 14 reads `into_text.rs`. RFD 21, determination
-   2, chose the holder instead. This RFD follows RFD 21 and proposes `text.rs`.
-5. Four reasons in section "Options not chosen" are the author's. They are the reasons against
+4. Four reasons in section "Options not chosen" are the author's. They are the reasons against
    the id into a private list, the separate serde tree, the read into NBT tags and the hover text
    as `RawText`. The maintainer confirms or corrects them.
 
