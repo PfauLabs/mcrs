@@ -9,7 +9,6 @@ mod columns;
 mod cursor;
 mod dense;
 mod light;
-mod restrict;
 mod visit;
 mod voxels;
 
@@ -24,6 +23,5 @@ pub use columns::{BiomeVolume, HeightVolume};
 pub use cursor::Cursor;
 pub use dense::DenseSection;
 pub use light::LightVolume;
-pub use restrict::{AccessPolicy, Restricted};
 pub use visit::{Missing, SectionVolume, VisitOptions};
 pub use voxels::{VoxelSection, VoxelSectionMut, VoxelStore, VoxelStoreMut};
