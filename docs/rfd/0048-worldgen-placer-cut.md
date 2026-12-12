@@ -611,3 +611,8 @@ by the edges and the phases for question 3. RFD 14 gets determination 26. The st
 
 2026-12-12: RFD 51 turns the determinations and the binding rules of this RFD into proposals.
 The maintainer rules on each one there.
+
+2026-12-12: RFD 51 proposes to drop determination 3 and to change some binding rules of this RFD.
+No such proposal supersedes this RFD before the maintainer rules on it. Until then, the text of
+this RFD holds. Each line that the maintainer accepts as Dropped or Changed supersedes the
+matching text of this RFD, and RFD 51 records the line.

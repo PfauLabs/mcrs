@@ -73,9 +73,11 @@ The last three rows ran at commit `21c64c9a42`, which has the same code.
 The loop is
 `for d in $(find crates -name Cargo.toml -not -path '*/target/*' -exec dirname {} \;); do [ -d $d/src ] && ls $d/src | wc -l; done | sort -n | uniq -c`.
 
-The comparison is
-`comm -23 <(cargo tree -i mcrs_minecraft_replication -e normal --prefix none | cut -d' ' -f1 | sort -u) <(cargo tree -i mcrs_minecraft_replication_codec -e normal --prefix none | cut -d' ' -f1 | sort -u)`.
-The count leaves out the crate itself, the fixture crates and the crates outside `crates/`.
+The comparison for a pair `A` and `B` is
+`comm -23 <(cargo tree --workspace -i A -e normal --prefix none | grep -F "$PWD/crates/" | cut -d' ' -f1 | sort -u) <(cargo tree --workspace -i B -e normal --prefix none | grep -F "$PWD/crates/" | cut -d' ' -f1 | sort -u) | grep -vx A`.
+The filter on `$PWD/crates/` leaves out the fixture crates, the examples and the other crates outside
+`crates/`. The last filter leaves out `A`. Run at commit `32be33406a`, the pair `mcrs_minecraft_replication` and
+`mcrs_minecraft_replication_codec` gives 39, and the pair `mcrs_minecraft_nbt` and `mcrs_minecraft_nbt_serde` gives 4.
 
 54 crates have exactly 15 entries, and the lint sees no crate above 15. Thus the count is a
 target, not a natural property of the code. The four crates above 15 pass the check because the
@@ -459,7 +461,9 @@ continues only when a reason of this RFD holds for it.
 | 19. A test scene or a fixture leaves `src/` | Kept | Test code is not library code. |
 
 An agent recorded determinations 20 to 27 for the maintainer, and RFD 1 does not allow that.
-Each line below is a proposal, and the maintainer rules on each one.
+Each line below is a proposal, and the maintainer rules on each one. The text of RFD 48 holds
+until the ruling. A line that the maintainer accepts as Dropped or Changed supersedes the matching
+text of RFD 48, and this RFD records the ruling.
 
 | Determination | Result | Reason |
 |---|---|---|

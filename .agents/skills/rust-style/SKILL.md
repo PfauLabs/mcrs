@@ -39,9 +39,9 @@ These rules are constraints on a design, not targets. "Architecture before metri
 
 ## Traits
 
-- A trait that a crate defines has a reason of RFD 51: a generic bound that production code or
-  a planned user implements, or a `Self` type in another crate. An impl for a test type is not a
-  reason.
+- A trait that a crate defines has a reason of RFD 51: a generic bound that two types of
+  production code implement, or one type of production code and a planned user. A `Self` type in
+  another crate is also a reason. An impl for a test type does not count.
 - An extension trait is only for a type of another crate. It ends in `Ext`.
 - Without a reason, the methods are an inherent impl.
 
