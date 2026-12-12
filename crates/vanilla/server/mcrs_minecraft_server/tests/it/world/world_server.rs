@@ -209,7 +209,7 @@ pub fn place(
             pos,
             new_state: state,
             flags: BlockUpdateFlags::ALL,
-            recursion_left: 512,
+            recursion_left: BlockSetRequest::RECURSION_LIMIT,
         });
 }
 

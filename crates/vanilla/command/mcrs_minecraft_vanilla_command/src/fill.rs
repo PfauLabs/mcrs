@@ -23,7 +23,6 @@ use crate::forceload::ForcedColumns;
 
 const COMMAND_SET: BlockUpdateFlags =
     BlockUpdateFlags::CLIENTS.union(BlockUpdateFlags::SKIP_BLOCK_ENTITY_SIDEEFFECTS);
-const RECURSION: i16 = 512;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Mode {
@@ -194,7 +193,7 @@ pub(crate) fn run(
             pos,
             new_state: target,
             flags: COMMAND_SET,
-            recursion_left: RECURSION,
+            recursion_left: BlockSetRequest::RECURSION_LIMIT,
         });
         changed = changed.saturating_add(1);
     }
