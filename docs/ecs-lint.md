@@ -55,7 +55,7 @@ cargo check (or build, test, rust-analyzer)
 - `cargo clippy` sets its own workspace wrapper, so clippy runs without these lints. CI runs
   `cargo check` and `cargo clippy`.
 - The `lint` trigger of `xtask` runs the check `ecs-lint` in CI. The `commit` and `push` triggers do
-  not run it; the driver already runs on each local `cargo check` and build.
+  not run it. The `push` trigger rebuilds the driver, so local `cargo check` and build use the current lints.
 - The driver is linked with an rpath to the sysroot of its toolchain. It compares its build
   toolchain with `RUSTUP_TOOLCHAIN`. On a difference, it stops with an error, so a toolchain
   update never mixes two compilers.
