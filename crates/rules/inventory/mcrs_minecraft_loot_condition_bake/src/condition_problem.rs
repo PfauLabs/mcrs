@@ -1,5 +1,6 @@
 use core::fmt;
 
+use mcrs_minecraft_loot_condition::ParamNotAllowed;
 use mcrs_minecraft_predicate::PredicateIssue;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -40,3 +41,21 @@ impl fmt::Display for ConditionProblem {
 }
 
 impl core::error::Error for ConditionProblem {}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum ConditionRejection {
+    Unresolved(ConditionProblem),
+    NotAllowed(ParamNotAllowed),
+}
+
+impl fmt::Display for ConditionRejection {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            ConditionRejection::Unresolved(problem) => write!(f, "{problem}"),
+            ConditionRejection::NotAllowed(problem) => write!(f, "{problem}"),
+        }
+    }
+}
+
+impl core::error::Error for ConditionRejection {}

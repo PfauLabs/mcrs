@@ -1,169 +1,168 @@
 client-ticks 2
-version 26.4-snapshot-7
+version 26.4
 experiment pose_e8_3
 step crouch
 instruction After Go, hold Shift for 1 second, then release it.
 fill -16 99 -16 48 99 16 minecraft:stone
 events
-11678894 < abilities none 0.05
-11678894 < attribute minecraft:block_interaction_range 4.5
-11678894 < attribute minecraft:entity_interaction_range 3
-11678894 < attribute minecraft:movement_speed 0.10000000149011612
-11678894 < data self 9 float:20
-11678894 < data self 16 byte:0x7f
-11678894 < teleport 5 0.5 100 0.5 0 0 0 -90 0 0
-11761617 > move - - none
-11761618 > tick
-11762842 > move - - on_ground
-11762844 > tick
-11861664 > move 0.5,100,0.5 - on_ground
-11862768 > tick
-11862769 > tick
-11962483 > tick
-11962485 > tick
-12062605 > tick
-12063923 > tick
-12163805 > tick
-12164993 > tick
-12264062 > tick
-12265246 > tick
-12364699 > tick
-12364700 > tick
-12465445 > tick
-12466566 > tick
-12568328 > tick
-12569513 > tick
-12668518 > tick
-12669711 > tick
-12769819 > tick
-12770999 > tick
-12881494 > move 0.5,100,0.5 - on_ground
-12881496 > tick
-12888579 > tick
-12977271 > tick
-12978435 > tick
-13080810 > tick
-13081967 > tick
-13181653 > tick
-13181654 > tick
-13283173 > tick
-13283175 > tick
-13387170 > tick
-13388334 > tick
-13486267 > tick
-13487459 > tick
-13587283 > tick
-13588455 > tick
-13690585 > tick
-13690586 > tick
-13789382 > tick
-13790543 > tick
-13895112 > move 0.5,100,0.5 - on_ground
-13895115 > tick
-13895115 > tick
-13997131 > tick
-13998298 > tick
-14096627 > tick
-14096628 > tick
-14196013 > tick
-14197183 > tick
-14300658 > tick
-14301839 > tick
-14402065 > tick
-14403901 > tick
-14511620 > tick
-14515300 > tick
-14515301 > tick
-14609169 > tick
-14610324 > tick
-14716350 > tick
-14716352 > tick
-14815163 > input shift
-14815165 > tick
-14815165 > move 0.5,100,0.5 - on_ground
-14815167 > tick
-14829705 < data self 0 byte:0x02
-14879626 < data self 6 pose:crouching
-14912989 > tick
-14915881 > tick
-15018288 > tick
-15018289 > tick
-15116767 > tick
-15116768 > tick
-15225319 > tick
-15225320 > tick
-15323080 > tick
-15323082 > tick
-15427080 > tick
-15428236 > tick
-15527036 > tick
-15528351 > tick
-15631601 > tick
-15632770 > tick
-15734037 > tick
-15735221 > tick
-15835281 > input none
-15835282 > tick
-15837039 > move 0.5,100,0.5 - on_ground
-15838221 > tick
-15878277 < data self 0 byte:0x00
-15930223 < data self 6 pose:standing
-15940912 > tick
-15940913 > tick
-16040913 > tick
-16040914 > tick
-16163192 > tick
-16163193 > tick
-16249930 > tick
-16251106 > tick
-16351396 > tick
-16352562 > tick
-16454583 > tick
-16454585 > tick
-16556848 > tick
-16558014 > tick
-16558015 > tick
-16658640 > tick
-16658641 > tick
-16762141 > tick
-16763309 > tick
-16863714 > move 0.5,100,0.5 - on_ground
-16863716 > tick
-16863716 > tick
-16964299 > tick
-16964301 > tick
-17064269 > tick
-17065438 > tick
-17167512 > tick
-17167514 > tick
-17273206 > tick
-17273207 > tick
-17371844 > tick
-17371845 > tick
-17474994 > tick
-17476243 > tick
-17578368 > tick
-17579549 > tick
-17681690 > tick
-17681692 > tick
-17781792 > tick
-17782959 > tick
-17882376 > move 0.5,100,0.5 - on_ground
-17882390 > tick
-17883564 > tick
-17994248 > tick
-17994249 > tick
-18091400 > tick
-18091401 > tick
-18187334 > tick
-18187335 > tick
-18288206 > tick
-18288207 > tick
-18399904 > tick
-18399906 > tick
-18499161 > tick
-18499162 > tick
-18593943 > tick
-18595144 > tick
-18695231 > tick
-18696410 > tick
+11924814 < abilities none 0.05
+11924814 < attribute minecraft:block_interaction_range 4.5
+11924814 < attribute minecraft:entity_interaction_range 3
+11924814 < attribute minecraft:movement_speed 0.10000000149011612
+11924814 < data self 9 float:20
+11924814 < data self 16 byte:0x7f
+11924814 < teleport 5 0.5 100 0.5 0 0 0 -90 0 0
+11981704 > move 0.5,100,0.5 - none
+11981706 > tick
+11981707 > move - - on_ground
+11981707 > tick
+11982836 > tick
+12084968 > tick
+12084969 > tick
+12184234 > tick
+12185389 > tick
+12284356 > tick
+12285417 > tick
+12385920 > tick
+12385921 > tick
+12486291 > tick
+12486292 > tick
+12586937 > tick
+12586938 > tick
+12689282 > tick
+12689283 > tick
+12789588 > tick
+12790784 > tick
+12889341 > tick
+12890500 > move 0.5,100,0.5 - on_ground
+12890502 > tick
+12992135 > tick
+12993310 > tick
+13093265 > tick
+13094418 > tick
+13192524 > tick
+13193698 > tick
+13294783 > tick
+13295853 > tick
+13394574 > tick
+13395784 > tick
+13496461 > tick
+13497621 > tick
+13596728 > tick
+13596729 > tick
+13697450 > tick
+13698604 > tick
+13798995 > tick
+13800154 > tick
+13902743 > tick
+13902744 > move 0.5,100,0.5 - on_ground
+13902745 > tick
+14004550 > tick
+14005714 > tick
+14108395 > tick
+14108397 > tick
+14207678 > tick
+14207679 > tick
+14310441 > tick
+14310442 > tick
+14409281 > tick
+14410459 > tick
+14510364 > tick
+14510365 > tick
+14616565 > tick
+14616566 > tick
+14721796 > tick
+14721797 > tick
+14825777 > tick
+14825778 > tick
+14920387 > tick
+14921580 > move 0.5,100,0.5 - on_ground
+14921582 > tick
+15020694 > input shift
+15021848 > tick
+15021848 > tick
+15024101 < data self 0 byte:0x02
+15074913 < data self 6 pose:crouching
+15121971 > tick
+15121972 > tick
+15220989 > tick
+15222170 > tick
+15323665 > tick
+15324818 > tick
+15424214 > tick
+15424215 > tick
+15527103 > tick
+15528317 > tick
+15628139 > tick
+15628140 > tick
+15727805 > tick
+15728972 > tick
+15827541 > tick
+15827543 > tick
+15927383 > tick
+15927385 > move 0.5,100,0.5 - on_ground
+15927386 > tick
+16027276 > input none
+16027277 > tick
+16027277 > tick
+16074360 < data self 0 byte:0x00
+16123723 < data self 6 pose:standing
+16127230 > tick
+16127230 > tick
+16229633 > tick
+16230791 > tick
+16329750 > tick
+16330901 > tick
+16432909 > tick
+16432910 > tick
+16432911 > tick
+16532508 > tick
+16532508 > tick
+16632920 > tick
+16634100 > tick
+16732229 > tick
+16733394 > tick
+16836033 > tick
+16836034 > tick
+16938326 > move 0.5,100,0.5 - on_ground
+16938328 > tick
+16939509 > tick
+17039923 > tick
+17041095 > tick
+17140808 > tick
+17140809 > tick
+17243362 > tick
+17244532 > tick
+17342713 > tick
+17343871 > tick
+17443403 > tick
+17444570 > tick
+17542955 > tick
+17544111 > tick
+17642878 > tick
+17644033 > tick
+17742682 > tick
+17743805 > tick
+17845824 > tick
+17845825 > tick
+17948016 > move 0.5,100,0.5 - on_ground
+17949194 > tick
+17949195 > tick
+18049081 > tick
+18050255 > tick
+18152831 > tick
+18153999 > tick
+18256787 > tick
+18257954 > tick
+18357717 > tick
+18357718 > tick
+18461459 > tick
+18461460 > tick
+18565489 > tick
+18565490 > tick
+18665350 > tick
+18666409 > tick
+18765562 > tick
+18765563 > tick
+18869831 > tick
+18869831 > tick

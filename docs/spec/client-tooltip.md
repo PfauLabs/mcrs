@@ -99,8 +99,8 @@ positioners, and the narration of tooltips.
   - A source makes its request with no delay. The tooltip of a widget is the exception: it
     has the delay of `client-widget.md`, WID-TIP-001.
   - A tooltip has the position of TIP-POS-001, so it follows the mouse position in each
-    frame. The tooltip of a widget has the positions of `client-widget.md`, WID-TIP-003 and
-    WID-TIP-004.
+    frame. The tooltip of a widget has the positions of `client-widget.md`, WID-TIP-003,
+    WID-TIP-004 and WID-TIP-006.
   - A hover event shows only when no other part of the screen made a request in that frame.
 - **Edge cases:** a key never makes a tooltip request by itself. The exception is the focus
   of a widget (`client-widget.md`, WID-TIP-001 and WID-TIP-005). Except for the tooltip of a
@@ -114,13 +114,14 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: high.
 
 ### TIP-BOX-001: Size of the content box
 
-- **Inputs:** the lines `L0` to `Ln−1` of a request, with `n` ≥ 1, and the flag "gap after the
-  first line". Only an item tooltip sets the flag (TIP-HOVER-001).
+- **Inputs:** the lines `L0` to `Ln−1` of a request, with `n` ≥ 1, and the count `c` of lines
+  before the gap. `c` is 0 for a request with no gap. Only an item tooltip sets `c` more than 0
+  (TIP-HOVER-001, `client-widget.md`, WID-TIP-006).
 - **Behavior:**
   1. `w` is the largest font width of the lines.
   2. Each line has a height of 10.
-  3. Without the flag, or when `n` = 1, `h` = `10·n − 2`.
-  4. With the flag and `n` ≥ 2, `h` = `10·n`.
+  3. The request has the gap when 0 < `c` < `n`. Else it has no gap.
+  4. Without the gap, `h` = `10·n − 2`. With the gap, `h` = `10·n`.
 - **Postconditions:** a tooltip with one line has `h` = 8.
 
 Provenance: `source_suggested`. Kind: layout. Confidence: high.
@@ -147,8 +148,8 @@ Provenance: `source_suggested`. Kind: layout. Confidence: high.
 ### TIP-BOX-002: Lines in the content box
 
 - **Behavior:**
-  1. Line `i`, from 0, has its top at `y + 10·i`. With the flag "gap after the first line",
-     each line after line 0 is 2 GUI units lower.
+  1. Line `i`, from 0, has its top at `y + 10·i`. With the gap, each line from the line `c` is
+     2 GUI units lower.
   2. Each line starts at `x`. A line does not start with a space of indent.
   3. The text draws with a drop shadow. A part of the text with no colour in its style draws
      in `FFFFFFFF`. A part with a colour in its style draws in that colour.
@@ -231,11 +232,11 @@ pack. Kind: layout. Confidence: high.
 - **Behavior:** when the style has a hover event, the screen makes a request at the mouse
   position after it draws its content (TIP-REQ-001, step 5):
 
-| Kind | Lines | Gap after the first line | Tooltip style |
-|------|-------|--------------------------|---------------|
-| `show_text` | the text, wrapped at `max(floor(W / 2), 200)` | no | none |
-| `show_item` | the item tooltip of the stack | yes | the `tooltip_style` component of the stack |
-| `show_entity` | only when "Advanced Tooltips" is on: the name, the type line and the UUID | no | none |
+| Kind | Lines | Count `c` of lines before the gap | Tooltip style |
+|------|-------|-----------------------------------|---------------|
+| `show_text` | the text, wrapped at `max(floor(W / 2), 200)` | 0 | none |
+| `show_item` | the item tooltip of the stack | 1 | the `tooltip_style` component of the stack |
+| `show_entity` | only when "Advanced Tooltips" is on: the name, the type line and the UUID | 0 | none |
 
   - The lines of `show_entity` are, in this order:
     1. the name of the entity, only when the hover event has a name;

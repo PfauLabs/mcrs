@@ -400,6 +400,7 @@ mod tests {
                 yaw: 0.0,
                 pitch: 0.0,
             },
+            head_yaw: 0.0,
             on_ground: true,
         })
         .unwrap()

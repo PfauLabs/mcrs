@@ -1,8 +1,9 @@
 use crate::packet_io::{ByteStream, Inbound, PacketIo};
 use crate::server::SharedNetworkStateInner;
-use crate::{SharedNetworkState, StatusPlayers, SwitchMode};
+use crate::{SharedNetworkState, StatusPlayers};
 use bytes::Bytes;
 use mcrs_minecraft_core::VERSION;
+use mcrs_minecraft_protocol::LoginVersion;
 use mcrs_minecraft_protocol::handshake::Intent;
 use mcrs_minecraft_protocol::packets::intent::serverbound::ServerboundHandshake;
 use mcrs_minecraft_protocol::packets::login::clientbound::ClientboundLoginDisconnect;
@@ -109,11 +110,11 @@ pub(crate) async fn handle_intent<S: ByteStream>(
             refuse_login(io, &reason).await?;
         }
         Intent::Login | Intent::Transfer => {
-            let Some(switch_mode) = SwitchMode::of(protocol_version) else {
+            let Some(login_version) = LoginVersion::of(protocol_version) else {
                 return refuse_login(io, &unsupported_version_reason(protocol_version)).await;
             };
             let raw_connection =
-                io.into_raw_connection(remote_addr, switch_mode, Inbound::FromClient);
+                io.into_raw_connection(remote_addr, login_version, Inbound::FromClient);
             shared
                 .0
                 .new_connections_send

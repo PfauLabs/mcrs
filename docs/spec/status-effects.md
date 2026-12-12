@@ -82,8 +82,8 @@ Section 10 lists the subjects that are out of scope.
   effect kind (section 5). The registry `minecraft:particle_type` gives the ids 28
   (`entity_effect`), 123 (`raid_omen`) and 124 (`trial_omen`). The registry `minecraft:attribute`
   gives the attribute names.
-- `assets/mcrs/reports/packets.json`: `update_mob_effect` (play clientbound 135) and
-  `remove_mob_effect` (play clientbound 79).
+- `assets/mcrs/reports/packets.json`: `update_mob_effect` (play clientbound 136) and
+  `remove_mob_effect` (play clientbound 80).
 - The data pack tags of the registry `minecraft:entity_type`: `inverted_healing_and_harm`,
   `undead`, `immune_to_poison`, `immune_to_wither`, `immune_to_regeneration`,
   `immune_to_weakness`, `immune_to_freezing`, `immune_to_infested` and `immune_to_oozing`.

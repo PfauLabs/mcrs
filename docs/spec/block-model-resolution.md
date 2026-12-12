@@ -502,13 +502,34 @@ Provenance: `source_suggested_black_box_confirmed` (the artefact: `display_table
 
   2. The generated model `minecraft:builtin/generated` has no parent and the slot `particle`
      with the reference `#layer0`. Its `gui_light` is `front`. Its elements are the extruded
-     shapes of the slots `layer0` to `layer4`. The item model specification states them.
+     shapes of the slots `layer0` to `layer4`. BMR-MODEL-008 states the depth of these shapes.
 - **Postconditions:** `minecraft:item/generated` has `gui_light` `front` and takes
   `geometry_from` from `minecraft:builtin/generated`.
 
 Provenance: `source_suggested_black_box_confirmed` (the artefact: the models
 `minecraft:builtin/missing`, `minecraft:item/generated` and `minecraft:item/stick`). Kind:
 semantic. Confidence: high.
+
+### BMR-MODEL-008: Depth of the layers of the generated model
+
+- **Inputs:** the generated model (BMR-MODEL-007), the layer index `i` of a slot, from `0` for
+  `layer0` to `4` for `layer4`.
+- **Behavior:** the unit is the pixel of a block, with `16` pixels to a block. For the slot of
+  the index `i`:
+  1. The quad that faces south and the quad that faces north span `[0, 16]` on x and y. The
+     south quad lies at `z = 8.49` and the north quad lies at `z = 7.51`, for every `i`.
+  2. Each side quad of the layer spans `z` from `7.5 − 0.001 × i` to `8.5 + 0.001 × i`.
+  3. Each side quad moves by `0.001 × i` along its normal away from the centre of the sprite.
+     A side quad on the top edge of the sprite is higher by this value. A side quad on the left
+     edge is lower on x by this value.
+- **Postconditions:** the side quads of two layers do not lie in one plane. A layer with a
+  higher index has a thicker rim, so the rim of a higher layer shows in front of the rim of a
+  lower layer.
+
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. The model artefact has no
+generated geometry. Experiment: draw an item with two opaque layers of the same shape from the
+side, with a thin rim of one pixel. Take a screenshot. The rim of layer `1` covers the rim of
+layer `0` without z-fighting.
 
 ---
 
@@ -576,3 +597,5 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
 2. BMR-MODEL-001: the effect of a duplicate key in a JSON object is not specified.
 3. BMR-PICK-005: the client resource pack has no multipart block with a weighted part. Item 3
    depends on experiment 8 of BMR-TEST-004.
+4. BMR-MODEL-008: the choice of the pixels that get a side quad, and the texture
+   coordinates of a side quad, are not stated.

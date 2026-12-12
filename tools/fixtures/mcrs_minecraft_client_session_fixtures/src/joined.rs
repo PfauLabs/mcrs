@@ -24,6 +24,7 @@ pub fn joined(mut app: App) -> anyhow::Result<Joined> {
     app.add_plugins(ClientNetworkPlugin {
         holds_vanilla_pack: false,
         play: None,
+        account: None,
     });
     app.world_mut().write_message(JoinRequest {
         server: listener.local_addr()?,

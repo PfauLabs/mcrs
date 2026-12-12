@@ -1,191 +1,194 @@
 client-ticks 2
-version 26.4-snapshot-7
+version 26.4
 experiment pose_e2_6
 step break_bed
 instruction After Go, right-click the bed in front; the console breaks the bed after 2 seconds.
 fill -16 99 -16 48 99 16 minecraft:stone
 events
-12611882 < abilities none 0.05
-12611882 < attribute minecraft:block_interaction_range 4.5
-12611882 < attribute minecraft:entity_interaction_range 3
-12611882 < attribute minecraft:movement_speed 0.10000000149011612
-12611882 < data self 6 pose:standing
-12611882 < data self 9 float:20
-12611882 < data self 14 block_pos:-
-12611882 < data self 16 byte:0x7f
-12611882 < teleport 7 0.5 100 0.5 0 0 0 -90 0 0
-12663196 > move - - none
-12664392 > tick
-12665571 > move - - on_ground
-12665572 > tick
-12764533 > move 0.5,100,0.5 - on_ground
-12766701 > tick
-12770813 > tick
-12868824 > tick
-12870072 > tick
-12991804 > tick
-12991806 > tick
-12992965 > tick
-13019627 > tick
-13069281 > tick
-13119235 > tick
-13167920 > tick
-13219484 > tick
-13269046 > tick
-13317845 > tick
-13367685 > tick
-13418696 > tick
-13467979 > tick
-13519395 > tick
-13569165 > tick
-13620254 > tick
-13669068 > move 0.5,100,0.5 - on_ground
-13669069 > tick
-13720166 > tick
-13768963 > tick
-13819949 > tick
-13869043 > tick
-13917956 > tick
-13967775 > tick
-14018812 > tick
-14067799 > tick
-14120373 > tick
-14169146 > tick
-14217863 > tick
-14269107 > tick
-14320159 > tick
-14368866 > tick
-14419963 > tick
-14468673 > tick
-14519705 > tick
-14568500 > tick
-14619503 > tick
-14668306 > move 0.5,100,0.5 - on_ground
-14668307 > tick
-14719332 > tick
-14768716 > tick
-14819778 > tick
-14868655 > tick
-14919728 > tick
-14968978 > tick
-15020086 > tick
-15067524 > tick
-15118585 > tick
-15168184 > tick
-15219485 > tick
-15268782 > tick
-15317569 > tick
-15368670 > tick
-15419901 > tick
-15469488 > tick
-15518878 > tick
-15568804 > move - -90,30 on_ground
-15568805 > tick
-15608519 < teleport 8 3.5 100.6875 0.5 0 0 0 -90 0 0
-15609692 < block 2 100 0 minecraft:red_bed[facing=east,occupied=true,part=foot]
-15609693 < block 2 101 0 minecraft:air
-15609696 < block 2 100 0 minecraft:red_bed[facing=east,occupied=true,part=foot]
-15609696 < block 3 100 0 minecraft:red_bed[facing=east,occupied=true,part=head]
-15609699 < data self 6 pose:sleeping
-15609699 < data self 14 block_pos:3,100,0
-15618144 > move 3.5,100.6875,0.5 -90,0 none
-15619288 > tick
-15669020 > move 3.5,100.60909999847412,0.5 - none
-15670167 > tick
-15719071 > move 3.5,100.5625,0.5 - on_ground
-15719072 > tick
-15768550 > move 3.5,100.6150560409655,0.5 - none
-15769700 > tick
-15818750 > move 3.5,100.58816096058824,0.5 - none
-15819907 > tick
-15868715 > move 3.5,100.5625,0.5 - on_ground
-15869736 > tick
-15917586 > move 3.5,100.57505219488203,0.5 - none
-15918738 > tick
-15967816 > move 3.5,100.5625,0.5 - on_ground
-15968970 > tick
-16019801 > tick
-16068301 > tick
-16118714 > tick
-16168015 > tick
-16219019 > tick
-16268835 > tick
-16317741 > tick
-16368750 > tick
-16418361 > tick
-16467802 > tick
-16521086 > tick
-16567930 > tick
-16617806 > tick
-16667423 > tick
-16718407 > tick
-16774199 > tick
-16818630 > tick
-16869484 > tick
-16918794 > tick
-16968366 > move 3.5,100.5625,0.5 - on_ground
-16969513 > tick
-17019194 > tick
-17067900 > tick
-17117821 > tick
-17168777 > tick
-17218075 > tick
-17271437 > tick
-17317840 > tick
-17368917 > tick
-17418136 > tick
-17469173 > tick
-17520951 > tick
-17557768 < data 3 8 serializer:7
-17567524 > tick
-17608858 < block 2 100 0 minecraft:air
-17608858 < block 3 100 0 minecraft:air
-17608864 < data 3 8 serializer:7
-17608866 < teleport 9 3.5 100.6875 0.5 0 0 0 -90 0 0
-17621340 > move 3.5,100.6875,0.5 - none
-17622485 > tick
-17659001 < data self 6 pose:standing
-17659001 < data self 14 block_pos:-
-17670284 > move 3.5,100.60909999847412,0.5 - none
-17670284 > tick
-17719072 > move 3.5,100.45386799395752,0.5 - none
-17719074 > tick
-17770141 > move 3.5,100.22334062504456,0.5 - none
-17770142 > tick
-17818912 > move 3.5,100,0.5 - on_ground
-17820062 > tick
-17869155 > tick
-17918111 > tick
-17969111 > tick
-18019030 > tick
-18068918 > tick
-18118881 > tick
-18168056 > tick
-18217963 > tick
-18271122 > tick
-18317762 > tick
-18368796 > tick
-18418135 > tick
-18467437 > tick
-18520743 > tick
-18567632 > tick
-18621181 > tick
-18667599 > tick
-18718538 > tick
-18771799 > tick
-18818911 > move 3.5,100,0.5 - on_ground
-18820058 > tick
-18868820 > tick
-18918042 > tick
-18969097 > tick
-19020141 > tick
-19067652 > tick
-19117765 > tick
-19168718 > tick
-19218077 > tick
-19271229 > tick
-19317992 > tick
-19371513 > tick
-19418778 > tick
-19469867 > tick
-19518834 > tick
+13156094 < abilities none 0.05
+13156094 < attribute minecraft:block_interaction_range 4.5
+13156094 < attribute minecraft:entity_interaction_range 3
+13156094 < attribute minecraft:movement_speed 0.10000000149011612
+13156094 < data self 6 pose:standing
+13156094 < data self 9 float:20
+13156094 < data self 14 block_pos:-
+13156094 < data self 16 byte:0x7f
+13156094 < teleport 8 0.5 100 0.5 0 0 0 -90 0 0
+13239666 > move - - none
+13240838 > tick
+13240838 > move - - on_ground
+13241985 > tick
+13339430 > move 0.5,100,0.5 - on_ground
+13339431 > tick
+13339431 > tick
+13442904 > tick
+13444058 > tick
+13549798 > tick
+13551363 > tick
+13647606 > tick
+13648729 > tick
+13751151 > tick
+13752332 > tick
+13856164 > tick
+13857255 > tick
+13953874 > tick
+13953874 > tick
+14052443 > tick
+14052444 > tick
+14155787 > tick
+14156953 > tick
+14257821 > tick
+14258938 > tick
+14258940 > move 0.5,100,0.5 - on_ground
+14258940 > tick
+14358693 > tick
+14358694 > tick
+14460075 > tick
+14461537 > tick
+14561360 > tick
+14562568 > tick
+14663694 > tick
+14663695 > tick
+14767350 > tick
+14767352 > tick
+14868330 > tick
+14868331 > tick
+14968066 > tick
+14969639 > tick
+15068752 > tick
+15068753 > tick
+15169780 > tick
+15170950 > tick
+15269595 > tick
+15270701 > move 0.5,100,0.5 - on_ground
+15270714 > tick
+15370132 > tick
+15370133 > tick
+15469531 > tick
+15470647 > tick
+15572366 > tick
+15572366 > tick
+15672615 > tick
+15673779 > tick
+15774404 > tick
+15775590 > tick
+15876287 > tick
+15877442 > tick
+15975789 > tick
+15975791 > tick
+16077501 > tick
+16078666 > tick
+16177400 > tick
+16178634 > tick
+16278584 > move - -90,30 on_ground
+16279742 > tick
+16279743 > move 0.5,100,0.5 - on_ground
+16280799 > tick
+16305160 < teleport 9 3.5 100.6875 0.5 0 0 0 -90 0 0
+16306846 < block 2 100 0 minecraft:red_bed[facing=east,occupied=true,part=foot]
+16306849 < block 2 101 0 minecraft:air
+16308044 < block 2 100 0 minecraft:red_bed[facing=east,occupied=true,part=foot]
+16308044 < block 3 100 0 minecraft:red_bed[facing=east,occupied=true,part=head]
+16308051 < data self 6 pose:sleeping
+16308051 < data self 14 block_pos:3,100,0
+16382018 > move 3.5,100.6875,0.5 -90,0 none
+16382020 > tick
+16382020 > move 3.5,100.60909999847412,0.5 - none
+16382020 > tick
+16481952 > move 3.5,100.5625,0.5 - on_ground
+16481954 > tick
+16481955 > move 3.5,100.6150560409655,0.5 - none
+16481955 > tick
+16580842 > move 3.5,100.58816096058824,0.5 - none
+16580843 > tick
+16582020 > move 3.5,100.5625,0.5 - on_ground
+16582021 > tick
+16684312 > move 3.5,100.57505219488203,0.5 - none
+16685493 > tick
+16685504 > move 3.5,100.5625,0.5 - on_ground
+16685504 > tick
+16783808 > tick
+16784951 > tick
+16887147 > tick
+16888306 > tick
+16988354 > tick
+16989956 > tick
+17089503 > tick
+17090663 > tick
+17192037 > tick
+17193218 > tick
+17296844 > tick
+17297883 > tick
+17397807 > tick
+17398976 > tick
+17496707 > tick
+17497871 > tick
+17600075 > tick
+17601259 > tick
+17700876 > tick
+17702059 > move 3.5,100.5625,0.5 - on_ground
+17702060 > tick
+17802395 > tick
+17802396 > tick
+17909155 > tick
+17910273 > tick
+18002737 > tick
+18003911 > tick
+18110466 > tick
+18110466 > tick
+18202892 > tick
+18202893 > tick
+18258003 < data 3 8 serializer:7
+18303060 > tick
+18304202 > tick
+18302172 < block 2 100 0 minecraft:air
+18302172 < block 3 100 0 minecraft:air
+18302178 < data 3 8 serializer:7
+18302180 < teleport 10 3.5 100.6875 0.5 0 0 0 -90 0 0
+18354467 < data self 6 pose:standing
+18354467 < data self 14 block_pos:-
+18404771 > move 3.5,100.6875,0.5 - none
+18405968 > tick
+18405969 > move 3.5,100.60909999847412,0.5 - none
+18405969 > tick
+18506721 > move 3.5,100.45386799395752,0.5 - none
+18506722 > tick
+18506723 > move 3.5,100.22334062504456,0.5 - none
+18506723 > tick
+18606579 > move 3.5,100,0.5 - on_ground
+18606580 > tick
+18607743 > tick
+18607744 > tick
+18653532 < block 3 99 0 minecraft:stone
+18707500 > tick
+18708684 > tick
+18755013 < slot 0 3 37 minecraft:red_bed*1
+18807166 > tick
+18807167 > tick
+18911695 > tick
+18911696 > tick
+19012590 > tick
+19012592 > tick
+19115061 > tick
+19115062 > tick
+19216481 > tick
+19217634 > tick
+19315878 > tick
+19317058 > tick
+19416497 > tick
+19416498 > tick
+19520178 > tick
+19520180 > move 3.5,100,0.5 - on_ground
+19520180 > tick
+19622747 > tick
+19623968 > tick
+19722306 > tick
+19722307 > tick
+19825028 > tick
+19825029 > tick
+19923011 > tick
+19923012 > tick
+20026948 > tick
+20026949 > tick
+20127846 > tick
+20128991 > tick

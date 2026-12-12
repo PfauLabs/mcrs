@@ -70,7 +70,6 @@ fn if_empty<'t, T>(builder: &mut SuggestionBuilder<'t, '_, T>, text: &'t str) {
 
 const BLOCK_OR_TAG: ResourceOrTagArgument = ResourceOrTagArgument {
     registry: BLOCK.location(),
-    must_exist: true,
 };
 
 impl BlockPredicateArgument {

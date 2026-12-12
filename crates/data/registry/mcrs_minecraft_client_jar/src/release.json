@@ -1,18 +1,18 @@
 {
-  "id": "26.4-snapshot-7",
+  "id": "26.4",
   "jar": {
-    "url": "https://piston-data.mojang.com/v1/objects/b9839ca72b634b2fbf3f59eda7938b6110cf08f0/client.jar",
-    "sha1": "b9839ca72b634b2fbf3f59eda7938b6110cf08f0",
-    "size": 42349690
+    "url": "https://piston-data.mojang.com/v1/objects/4c2bf9e253762186ec9d85a4583ace96caa2a82e/client.jar",
+    "sha1": "4c2bf9e253762186ec9d85a4583ace96caa2a82e",
+    "size": 42626456
   },
   "directory": {
-    "url": "https://piston-data.mojang.com/v1/objects/b9839ca72b634b2fbf3f59eda7938b6110cf08f0/client.jar",
-    "sha1": "c18cd5b6183dbb4aee98d05e6c3c98232a2862cf",
-    "size": 3645170
+    "url": "https://piston-data.mojang.com/v1/objects/4c2bf9e253762186ec9d85a4583ace96caa2a82e/client.jar",
+    "sha1": "7a3e1f9b5265bb797a3ca73c6e300ec476c0248d",
+    "size": 3661024
   },
   "json": {
-    "url": "https://piston-meta.mojang.com/v1/packages/6be84ec668c4c843c87f80f2a8efa3095f2989d2/26.4-snapshot-7.json",
-    "sha1": "6be84ec668c4c843c87f80f2a8efa3095f2989d2",
-    "size": 45368
+    "url": "https://piston-meta.mojang.com/v1/packages/f28593f100192e4ff35c66734d29aad86fc7afd8/26.4.json",
+    "sha1": "f28593f100192e4ff35c66734d29aad86fc7afd8",
+    "size": 47942
   }
 }

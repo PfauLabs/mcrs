@@ -598,6 +598,7 @@
     },
     "minecraft:tooltip_display": {
       "record": [
+        {"name": "split_lines", "shape": "bool", "default": true},
         {"name": "hide_tooltip", "shape": "bool", "default": false},
         {
           "name": "hidden_components",
@@ -831,6 +832,7 @@
     "minecraft:villager_food": {
       "record": [{"name": "nutrition", "shape": {"int": {"min": 1, "max": 2147483647}}}]
     },
+    "minecraft:dispense_behavior": "nbt",
     "minecraft:stored_enchantments": {"use": "enchantment_levels"},
     "minecraft:dye": {"use": "dye_color"},
     "minecraft:dyed_color": {"fixed_int": "colour"},

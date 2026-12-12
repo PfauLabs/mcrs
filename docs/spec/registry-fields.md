@@ -935,6 +935,19 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 
 Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 
+### REG-FLD-134: Registry `dispense_behavior`
+
+- **Reached from:** the synced registry `dispense_behavior`, and the item component `dispense_behavior` (REG-FLD-647) by key.
+- **References:** none at this level. A behaviour has references (REG-FLD-334).
+- **Fields left out on write:** none.
+- **Write form notes:**
+  - The network form is the same as the file form.
+  - The top-level value of an entry is a list of dispense behaviours (REG-FLD-334), not an object. The write always writes a list, also for one element.
+  - `dispenser.md` owns the layout of the list and of each behaviour (DSP-DAT-001, DSP-DAT-003) and the order of the walk (DSP-WLK-002).
+- **Nested types:** dispense behavior (REG-FLD-334).
+
+Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+
 ## 3. Mob variant types and value providers
 
 This chapter gives the value types inside the mob variant registries, `painting_variant` and `sulfur_cube_archetype`. It also gives the int provider and the float provider, which many other types use.
@@ -1596,8 +1609,8 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 - **Fields left out on write:** none at this level.
 - **Write form notes:**
   - The option fields of each type id are written in the same object as `type`. The rules for each type id follow.
-  - These type ids have no option fields. Their object is `{ "type": "<id>" }`: `angry_villager`, `bubble`, `sulfur_bubbles`, `noxious_gas`, `noxious_gas_cloud`, `cloud`, `copper_fire_flame`, `crit`, `damage_indicator`, `dripping_lava`, `falling_lava`, `landing_lava`, `dripping_water`, `falling_water`, `elder_guardian`, `enchanted_hit`, `enchant`, `end_rod`, `explosion_emitter`, `explosion`, `freezing`, `gust`, `small_gust`, `gust_emitter_large`, `gust_emitter_small`, `sonic_boom`, `firework`, `fishing`, `flame`, `infested`, `cherry_leaves`, `pale_oak_leaves`, `red_poplar_leaves`, `orange_poplar_leaves`, `yellow_poplar_leaves`, `sculk_soul`, `sculk_charge_pop`, `soul_fire_flame`, `soul`, `happy_villager`, `composter`, `heart`, `pause_mob_growth`, `reset_mob_growth`, `item_slime`, `item_cobweb`, `large_smoke`, `lava`, `mycelium`, `note`, `poof`, `portal`, `rain`, `smoke`, `white_smoke`, `sneeze`, `spit`, `squid_ink`, `sweep_attack`, `totem_of_undying`, `underwater`, `splash`, `witch`, `bubble_pop`, `current_down`, `bubble_column_up`, `nautilus`, `dolphin`, `campfire_cosy_smoke`, `campfire_signal_smoke`, `dripping_honey`, `falling_honey`, `landing_honey`, `falling_nectar`, `falling_spore_blossom`, `ash`, `crimson_spore`, `warped_spore`, `spore_blossom_air`, `dripping_obsidian_tear`, `falling_obsidian_tear`, `landing_obsidian_tear`, `reverse_portal`, `white_ash`, `small_flame`, `snowflake`, `dripping_dripstone_lava`, `falling_dripstone_lava`, `dripping_dripstone_water`, `falling_dripstone_water`, `glow_squid_ink`, `glow`, `wax_on`, `wax_off`, `electric_spark`, `scrape`, `egg_crack`, `dust_plume`, `trial_spawner_detection`, `trial_spawner_detection_ominous`, `vault_connection`, `ominous_spawning`, `raid_omen`, `trial_omen`, `firefly`, `sulfur_cube_goo`.
-- **Nested types:** particle options `block`, `block_marker`, `falling_dust`, `dust_pillar`, `block_crumble` (REG-FLD-257), particle options `item` (REG-FLD-258), particle options `dust` (REG-FLD-259), particle options `dust_color_transition` (REG-FLD-260), particle options `effect`, `instant_effect` (REG-FLD-261), particle options `entity_effect`, `tinted_leaves`, `flash` (REG-FLD-262), particle options `dragon_breath` (REG-FLD-263), particle options `sculk_charge` (REG-FLD-264), particle options `shriek` (REG-FLD-265), particle options `trail` (REG-FLD-266), particle options `geyser`, `geyser_plume` (REG-FLD-267), particle options `geyser_base`, `geyser_poof` (REG-FLD-268), particle options `vibration` (REG-FLD-269), block state (REG-FLD-303), item stack (REG-FLD-500).
+  - These type ids have no option fields. Their object is `{ "type": "<id>" }`: `angry_villager`, `bubble`, `sulfur_bubbles`, `noxious_gas`, `noxious_gas_cloud`, `cloud`, `copper_fire_flame`, `crit`, `damage_indicator`, `dripping_lava`, `falling_lava`, `landing_lava`, `dripping_water`, `falling_water`, `elder_guardian`, `enchanted_hit`, `enchant`, `end_rod`, `explosion_emitter`, `explosion`, `freezing`, `gust`, `small_gust`, `gust_emitter_large`, `gust_emitter_small`, `sonic_boom`, `firework`, `fishing`, `flame`, `infested`, `cherry_leaves`, `pale_oak_leaves`, `red_poplar_leaves`, `orange_poplar_leaves`, `yellow_poplar_leaves`, `sculk_soul`, `sculk_charge_pop`, `soul_fire_flame`, `soul`, `happy_villager`, `composter`, `heart`, `pause_mob_growth`, `reset_mob_growth`, `item_slime`, `item_cobweb`, `large_smoke`, `lava`, `mycelium`, `note`, `poof`, `portal`, `rain`, `smoke`, `white_smoke`, `sneeze`, `spit`, `squid_ink`, `sweep_attack`, `totem_of_undying`, `underwater`, `splash`, `witch`, `bubble_pop`, `nautilus`, `dolphin`, `campfire_cosy_smoke`, `campfire_signal_smoke`, `dripping_honey`, `falling_honey`, `landing_honey`, `falling_nectar`, `falling_spore_blossom`, `ash`, `crimson_spore`, `warped_spore`, `spore_blossom_air`, `dripping_obsidian_tear`, `falling_obsidian_tear`, `landing_obsidian_tear`, `reverse_portal`, `white_ash`, `small_flame`, `snowflake`, `dripping_dripstone_lava`, `falling_dripstone_lava`, `dripping_dripstone_water`, `falling_dripstone_water`, `glow_squid_ink`, `glow`, `wax_on`, `wax_off`, `electric_spark`, `scrape`, `egg_crack`, `dust_plume`, `trial_spawner_detection`, `trial_spawner_detection_ominous`, `vault_connection`, `ominous_spawning`, `raid_omen`, `trial_omen`, `firefly`, `sulfur_cube_goo`.
+- **Nested types:** particle options `block`, `block_marker`, `falling_dust`, `dust_pillar`, `block_crumble` (REG-FLD-257), particle options `item` (REG-FLD-258), particle options `dust` (REG-FLD-259), particle options `dust_color_transition` (REG-FLD-260), particle options `effect`, `instant_effect` (REG-FLD-261), particle options `entity_effect`, `tinted_leaves`, `flash` (REG-FLD-262), particle options `dragon_breath` (REG-FLD-263), particle options `sculk_charge` (REG-FLD-264), particle options `shriek` (REG-FLD-265), particle options `trail` (REG-FLD-266), particle options `geyser`, `geyser_plume` (REG-FLD-267), particle options `geyser_base`, `geyser_poof` (REG-FLD-268), particle options `vibration` (REG-FLD-269), particle options `current_down` (REG-FLD-271), particle options `bubble_column_up` (REG-FLD-272), block state (REG-FLD-303), item stack (REG-FLD-500).
 
 Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 
@@ -1788,6 +1801,35 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 
 Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 
+### REG-FLD-271: particle options `current_down`
+
+- **Reached from:** particle options (REG-FLD-256).
+- **References:** none.
+- **Fields left out on write:** none.
+- **Write form notes:**
+  - `radius` is a required float. Its value is 0 or more. A reader rejects a negative value.
+  - The network form of the options is one 4-byte float, `radius`, after the particle type id.
+- **Nested types:** none.
+
+Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+
+### REG-FLD-272: particle options `bubble_column_up`
+
+- **Reached from:** particle options (REG-FLD-256).
+- **References:** none.
+- **Fields left out on write:** a field in this table is not written when its value equals the default.
+
+| Field | Default | Lenient |
+|-------|---------|---------|
+| `pop_chance` | `0.0` | no |
+
+- **Write form notes:**
+  - `pop_chance` is a float in the range 0.0 to 1.0. A reader rejects a value outside the range.
+  - The network form of the options is one 4-byte float, `pop_chance`, after the particle type id. The network form always writes the value.
+- **Nested types:** none.
+
+Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+
 ## 5. Small registry types, sound event, block state, block state provider and world generation block predicate
 
 This chapter gives the value types inside the small synced registries. It also gives the sound event, the block state, the block state provider and the world generation block predicate, which many other types use.
@@ -1838,6 +1880,47 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
   - `sound` and `loot` are optional and have no default. An absent field is not written.
   - `disallowed_faces` is always a list of direction enum values. The values are not references.
 - **Nested types:** block state provider (REG-FLD-304), sound event (REG-FLD-302).
+
+Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+
+### REG-FLD-334: dispense behavior
+
+- **Reached from:** Registry `dispense_behavior` (REG-FLD-134) list elements, and the inline form of the item component `dispense_behavior` (REG-FLD-647).
+- **References:**
+
+| Field | Target registry | Kind | Checked | Inline | Write form |
+|-------|-----------------|------|---------|--------|------------|
+| `type` | `dispense_behavior_type` | key only | yes | — | — |
+| `transformer` (type `transform_block`) | `block_transformer` | key only | yes | — | — |
+
+- **Fields left out on write:** none at this level.
+- **Write form notes:**
+  - `dispenser.md` owns the layout of a behaviour (DSP-DAT-003): the field `type` and the fields of that type are in one object.
+  - The type `transform_block` has the required field `transformer`. It is the key of a block transformer. An inline block transformer is an error.
+  - The type `shoot_projectile` has the fields of REG-FLD-335.
+- **Nested types:** shoot projectile dispense behavior (REG-FLD-335).
+
+Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+
+### REG-FLD-335: shoot projectile dispense behavior
+
+- **Reached from:** dispense behavior (REG-FLD-334), type `shoot_projectile`.
+- **References:**
+
+| Field | Target registry | Kind | Checked | Inline | Write form |
+|-------|-----------------|------|---------|--------|------------|
+| `sound.sound` | `sound_event` | reference or inline | yes | — | — |
+
+- **Fields left out on write:** a field in this table is not written when it is absent.
+
+| Field | Default | Lenient |
+|-------|---------|---------|
+| `sound` | absent | no |
+
+- **Write form notes:**
+  - `dispenser.md` owns the types, the ranges and the required fields of the keys (DSP-DAT-004), and the sound that an absent `sound` gives (DSP-BHV-019).
+  - `sound` is a sound event (REG-FLD-302). `volume` and `pitch` are float providers (REG-FLD-224).
+- **Nested types:** sound event (REG-FLD-302), float provider (REG-FLD-224).
 
 Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 
@@ -4599,6 +4682,23 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 - **Write form notes:**
   - Registry `block_transformer` (REG-FLD-131) defines the element form.
 - **Nested types:** none.
+
+Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
+
+### REG-FLD-647: item component `dispense_behavior`
+
+- **Reached from:** data component patch (REG-FLD-502) and data component exact predicate (REG-FLD-595), as the value of the key `dispense_behavior`.
+- **References:**
+
+| Field | Target registry | Kind | Checked | Inline | Write form |
+|-------|-----------------|------|---------|--------|------------|
+| (whole value) | `dispense_behavior` | reference or inline | yes | list of dispense behaviours | key |
+
+- **Fields left out on write:** none.
+- **Write form notes:**
+  - The value is a key of the registry `dispense_behavior` (REG-FLD-134), or an inline list of dispense behaviours (REG-FLD-334).
+  - The component has no network form of its own. The wire form is the saved form as one network NBT (STK-TYP-003, `item-stack.md`).
+- **Nested types:** dispense behavior (REG-FLD-334).
 
 Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 

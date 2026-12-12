@@ -38,15 +38,16 @@ pub(crate) fn add_observers(app: &mut App) {
 fn refuse_packet(
     mut commands: Commands<'_, '_>,
     connection: Entity,
-    name: &str,
+    packet: &'static str,
     error: anyhow::Error,
 ) {
     close_connection_later(
         commands.reborrow(),
         connection,
-        ConnectionEnd::Lost(format!(
-            "the server sent a {name} the client cannot read: {error:#}"
-        )),
+        ConnectionEnd::PacketError {
+            packet,
+            cause: format!("{error:#}"),
+        },
     );
 }
 

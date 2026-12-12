@@ -9,6 +9,7 @@ mod rotation_argument;
 mod rotation_toward;
 mod rotation_value;
 mod swizzle_argument;
+mod vec2_argument;
 mod vec3_argument;
 mod world_coordinate;
 
@@ -22,5 +23,6 @@ pub use rotation_argument::RotationArgument;
 pub use rotation_toward::rotation_toward;
 pub use rotation_value::RotationValue;
 pub use swizzle_argument::SwizzleArgument;
+pub use vec2_argument::{PlaneCoordinates, Vec2Argument};
 pub use vec3_argument::Vec3Argument;
 pub use world_coordinate::WorldCoordinate;

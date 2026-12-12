@@ -3,7 +3,7 @@
 | Field | Value |
 |-------|-------|
 | Version | see `assets/minecraft/version.json` |
-| Parser id | 6 (`commands-packet.md`, CMDP-ARG-001) |
+| Parser id | 12 (`commands-packet.md`, CMDP-ARG-001) |
 
 This document states the argument type `minecraft:entity`. It states the text that the type
 accepts, the selector that it reads, the errors and their positions, and its suggestions. It

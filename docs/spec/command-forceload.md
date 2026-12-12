@@ -2,7 +2,7 @@
 
 | Field | Value |
 |-------|-------|
-| Parser ids | `minecraft:column_pos` 9 |
+| Parser ids | `minecraft:column_pos` 5 |
 
 Version: see `assets/minecraft/version.json`. Source of the parser ids: `assets/mcrs/reports/registries.json`, registry
 `minecraft:command_argument_type`.

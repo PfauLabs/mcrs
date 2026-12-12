@@ -97,9 +97,9 @@ change at the second tick after the input, not at the first tick.
 - **Behavior:**
   1. The client applies the look input of the frame to the local player (CCAM-POSE-002) before
      it places the camera.
-  2. The client places the camera (CCAM-POSE-001 to CCAM-POSE-004).
-  3. The client calculates the field of view (CCAM-FOV-005).
-  4. The client calculates the projection (CCAM-PROJ-001).
+  2. The client calculates the field of view (CCAM-FOV-005).
+  3. The client calculates the projection (CCAM-PROJ-001).
+  4. The client places the camera (CCAM-POSE-001 to CCAM-POSE-004).
 - **Postconditions:** the frame uses one camera position, one orientation and one field of view
   for all the world content that it draws.
 
@@ -246,14 +246,19 @@ placement and the camera medium) keep the label `source_suggested` (section 10, 
   2. When the camera entity rides a living entity, let `s₂` and `a₂` be the same two values of
      that living entity. Else `s₂ = s` and `a₂ = a`.
   3. `D = max(s · a, s₂ · a₂)`.
-  4. Let `j = 0.1`. The value does not depend on the field of view or on the shape of the image.
+  4. Let `F'` be the larger of the field of view `F` of the frame (CCAM-FOV-005) and the FOV
+     option `O` cut to an integer. Let `q` be the aspect ratio of the image. Let
+     `h = 0.05 · tan(F'/2)` and `w = h · q`. Let `up` and `left` be the unit vectors of the
+     camera that point up and to the left. The top-left corner of the near plane is the vector
+     `0.05 · v + h · up + w · left`. Let `j` be the larger of `0.1` and the length of that
+     vector.
   5. Take the eight triples `(x, y, z)` with each value `−1` or `1`, in this order: `x` changes
      first, then `y`, then `z`, each from `−1` to `1`. For each triple in turn, make a ray. The
      ray starts at the point `S = C + j · (x, y, z)`. It ends at `S − D · v`, with the current
      `D`.
   6. Test the ray against the visual shapes of the blocks. Fluids do not stop the ray. When the
-     ray hits at the point `P` and the distance from `C` to `P` is less than `D`, set `D` to that
-     distance. The distance is measured from `C`, not from `S`.
+     ray hits at the point `P` and the distance from `S` to `P` is less than `D`, set `D` to that
+     distance. The distance is measured from `S`, not from `C`.
   7. The camera position is `C − D · v`.
 - **Visual shapes:** the visual shape of a block state is its collision shape, with these
   exceptions:
@@ -269,30 +274,35 @@ placement and the camera medium) keep the label `source_suggested` (section 10, 
 - **Postconditions:**
   - `D` is in `[0, max(s · a, s₂ · a₂)]`.
   - Let the view direction be along an axis. Let a wall face be perpendicular to it, `L > 0`
-    blocks behind `C`. Then `D = √(L² + 2 · j²)`, when this value is less than the full
-    distance. The camera ends `D − L` blocks behind the wall face, which is inside the wall. For
-    `L = 2`, the camera is 0.005 blocks inside the wall.
-  - A ray that starts inside a visual shape hits at or near its start, at the distance `√3 · j`
-    from `C`, about 0.17. When the eye is inside a block, the camera is about 0.17 blocks behind
-    the eye.
+    blocks behind `C`. Then `D = L − j`, when this value is less than the full distance. The
+    camera ends `j` blocks in front of the wall face. For `L = 2` and `j = 0.1`, the camera is
+    0.1 blocks in front of the wall.
+  - `j` is more than `0.1` only for a very wide field of view or a very wide image. At the FOV
+    option 70 and the aspect ratio 16:9, the length of the corner vector is about `0.073`, and
+    `j` is `0.1`. At the FOV option 110 and the aspect ratio 16:9, it is about `0.154`.
+  - A ray that starts inside a visual shape hits at a point that is `0.1` percent of the ray
+    length from `S`. For `D = 4`, the hit distance is `0.004`. When the eye is within `j` of a
+    visual shape, the camera is almost at the eye.
   - The ground stops the camera in the same way. A camera that looks down in third person front
-    ends less than 0.12 blocks above the surface.
+    ends about `j` blocks above the surface.
   - Glass, a glass pane, iron bars, tinted glass, stained glass and powder snow do not stop the
     camera. A block of ice and a leaf block stop it.
   - With `s · a = 0`, the camera is at the eye.
 
-Provenance: `black_box_confirmed` for steps 4 to 7 and for the postconditions. The first run
-gave these values, and they replace the values that the source suggested.
-`source_suggested_black_box_confirmed` for steps 1 and 3. `source_suggested` for step 2, for the
-fluid rule of step 6, and for the table rows that name `mud`, `soul_sand`, `snow`, a fence and a
-copper block (section 10, item 4). Kind: semantic. Confidence: high, except for the parts with
-`source_suggested`, which are medium. Experiment: scenes `camera_modes`, `camera_wall`,
-`camera_wall_wide` and `camera_wall_inside`. Stand with the back to a flat
+Provenance: `source_suggested` for steps 4 and 6 and for the postconditions that depend on `j`.
+A run of the 26.4 client confirms none of them yet (section 10, item 4).
+`source_suggested_black_box_confirmed` for steps 1 and 3, and for the table rows of glass, glass
+pane, iron bars, tinted glass, stained glass and powder snow. `source_suggested` for step 2, for
+the fluid rule of step 6, and for the table rows that name `mud`, `soul_sand`, `snow`, a fence and
+a copper block (section 10, item 4). Kind: semantic. Confidence: high for steps 4 and 6, and
+medium for the parts with `source_suggested` only. Experiment: scenes `camera_modes`,
+`camera_wall`, `camera_wall_wide` and `camera_wall_inside`. Stand with the back to a flat
 stone wall with the eye 2 blocks from the wall face, and look along an axis away from the wall.
-Select third person back. The camera is 0.005 blocks inside the wall. The image shows the
-player in front, with no wall. The same holds for ice and for leaves. For glass, a glass pane,
-iron bars, powder snow, tinted glass and stained glass, the camera is 4 blocks behind the eye.
-The camera is 0.005 blocks inside the stone wall at the default field of view and at 110. Set the
+Select third person back. The camera is 0.1 blocks in front of the wall at the FOV option 70
+and the aspect ratio 16:9. The image shows the player in front, with no wall. The same holds for
+ice and for leaves. For glass, a glass pane, iron bars, powder snow, tinted glass and stained
+glass, the camera is 4 blocks behind the eye. With the FOV option 110, the camera is about
+0.154 blocks in front of the wall. Set the
 attribute `minecraft:camera_distance` to 8: the camera is 8 blocks behind. Set
 `minecraft:scale` to 2 with the distance 4: the camera is 8 blocks behind. Set both 2 and 8: 16
 blocks. Set the scale 1 and the distance 0: the camera is at the eye.
@@ -624,11 +634,9 @@ about `3.6` degrees in 20 ticks. Turn the option View Bobbing on and walk. The i
 4. CCAM-POSE-004: no run covers a camera entity that rides a living entity (step 2), a fluid
    between the camera and the player, and the blocks `mud`, `soul_sand`, `snow`, a fence,
    a copper grate and copper bars. A wall of full blocks does not show the difference between a
-   full block and a collision shape. Steps 4 and 6 state the camera of the version in
-   `assets/minecraft/version.json`. A later snapshot of the game changes both: the offset `j`
-   grows with the near plane and the field of view, and the distance of a hit is measured from
-   `S`, not from `C`. The camera then stays in front of a wall. The owner decides whether mcrs
-   follows the later behaviour when the version moves.
+   full block and a collision shape. A capture of the 26.4 client must confirm steps 4 and 6
+   and the postconditions that depend on `j`: the camera distance in front of a wall, at the
+   FOV option 70 and at 110.
 5. CCAM-VIEW-001 to CCAM-VIEW-003: the capture tool does not record the packets that the client
    sends. It also has no step for the repeat event of a key, a respawn, a change of dimension, a
    restart of the client, the spectate of an entity, or the overlays and the spyglass. These parts

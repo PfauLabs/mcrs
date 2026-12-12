@@ -15,6 +15,7 @@ mcrs_minecraft_region_file.workspace = true
 mcrs_minecraft_nbt.workspace = true
 mcrs_engine_link.workspace = true
 mcrs_minecraft_save.workspace = true
+rand.workspace = true
 mcrs_minecraft_core.workspace = true
 mcrs_minecraft_engine_registries.workspace = true
 mcrs_minecraft_resource.workspace = true
@@ -56,6 +57,9 @@ bevy_ecs = { workspace = true, features = ["multi_threaded"] }
 bevy_asset = { workspace = true, features = ["multi_threaded"] }
 
 [dev-dependencies]
+mcrs_minecraft_key_exchange.workspace = true
+mcrs_minecraft_login_rsa.workspace = true
+mcrs_minecraft_session.workspace = true
 mcrs_minecraft_registry_fixtures.workspace = true
 mcrs_minecraft_core = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_protocol_clientbound.workspace = true

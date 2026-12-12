@@ -3,5 +3,6 @@
     expect(clippy::disallowed_types, reason = "test input is written as JSON")
 )]
 
+pub mod attribute_trace;
 pub mod dimension_type;
 pub mod environment;

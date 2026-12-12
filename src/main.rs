@@ -4,6 +4,7 @@
 )]
 
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use bevy_app::{App, AppExit, Plugin, PluginGroup, Update};
 use bevy_ecs::error::{BevyError, ErrorContext, FallbackErrorHandler, Severity};
@@ -17,7 +18,7 @@ use mcrs_minecraft_console::{ConsolePlugin, log_console_answers};
 use mcrs_minecraft_engine_access::{BANLIST_FILE, BanList, WHITELIST_FILE, Whitelist};
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_login::ShutdownRequest;
-use mcrs_minecraft_engine_login::login::NetworkCompressionThreshold;
+use mcrs_minecraft_engine_login::login::{LoginSettings, NetworkCompressionThreshold};
 use mcrs_minecraft_engine_server::{
     DimensionWorldsPlugin, EmptyForwardingSecret, ForwardingSecret, ServerCorePlugin,
     ServerNetworkPlugin,
@@ -181,6 +182,15 @@ impl Plugin for LogInsteadOfPanicPlugin {
     }
 }
 
+fn login_settings(settings: &ServerSettings) -> LoginSettings {
+    LoginSettings {
+        online_mode: settings.online_mode,
+        prevent_proxy_connections: settings.prevent_proxy_connections,
+        key_rotation_period: Duration::from_secs(u64::from(settings.key_rotation_period_seconds)),
+        ..LoginSettings::default()
+    }
+}
+
 fn network(settings: &ServerSettings) -> Result<ServerNetworkPlugin, EmptyForwardingSecret> {
     let defaults = ServerNetworkPlugin::default();
     let mut bind_address = defaults.bind_address;
@@ -201,6 +211,7 @@ fn network(settings: &ServerSettings) -> Result<ServerNetworkPlugin, EmptyForwar
         accepts_transfers: settings.accept_transfers,
         hide_online_players: settings.hide_online_players,
         enable_status: settings.enable_status,
+        login: login_settings(settings),
         forwarding,
         proxy_upstreams: settings.proxy_upstreams.clone(),
         ..defaults

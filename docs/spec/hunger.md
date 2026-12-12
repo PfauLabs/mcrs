@@ -56,7 +56,7 @@ The labels are those of `docs/spec/registry.md`, section 0.3, and the kinds are 
   `enchanted_golden_apple`, `chorus_fruit`, `honey_bottle` and `suspicious_stew`.
 - The data-pack registry `minecraft:damage_type`: its field `exhaustion` (HNG-EXH-006) and its
   tag membership (HNG-STV-002).
-- `assets/mcrs/reports/packets.json`: `set_health` is play clientbound 106.
+- `assets/mcrs/reports/packets.json`: `set_health` is play clientbound 107.
 - `assets/mcrs/reports/registries.json`: the game rule `natural_health_regeneration`.
 
 ## 1. The hunger state
@@ -330,7 +330,7 @@ block part. This document states only the change of the hunger state.
 ## 7. What the client sees
 
 **HNG-NET-001** (`black_box_confirmed`, wire, confidence: high). The server part of a player sends
-`set_health` (play clientbound 106). This extends DMG-NET-005. The fields are:
+`set_health` (play clientbound 107). This extends DMG-NET-005. The fields are:
 
 | Field | Type | Value |
 |-------|------|-------|

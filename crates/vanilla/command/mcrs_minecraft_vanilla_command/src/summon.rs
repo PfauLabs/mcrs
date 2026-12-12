@@ -63,7 +63,7 @@ pub(crate) fn build(
         .runs(())
         .id()?;
     let pos = registrar
-        .arg(entity.node(), "pos", Vec3Argument)
+        .arg(entity.node(), "pos", Vec3Argument::CENTERED)
         .runs(())
         .id()?;
     let nbt = registrar

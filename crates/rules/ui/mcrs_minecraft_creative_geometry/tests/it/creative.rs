@@ -10,6 +10,7 @@ use mcrs_minecraft_resource::rl;
 
 const BUILDING_BLOCKS: CreativeTab = tab(0);
 const COLORED_BLOCKS: CreativeTab = tab(1);
+const NATURAL_BLOCKS: CreativeTab = tab(2);
 const SAVED_HOTBARS: CreativeTab = tab(5);
 const SEARCH: CreativeTab = tab(6);
 const INVENTORY: CreativeTab = tab(13);
@@ -151,15 +152,15 @@ fn the_pointer_hits_one_part_of_the_screen() {
     let cases = [
         (0, 0, Items, all, Tab(BUILDING_BLOCKS)),
         (0, 0, Items, VisibleTabs::always(), Empty),
-        (26, -32, Items, all, Tab(BUILDING_BLOCKS)),
-        (27, -32, Items, all, Tab(COLORED_BLOCKS)),
-        (27, -32, Items, without_colored, Outside),
-        (0, -33, Items, all, Outside),
-        (195, 0, Items, all, Tab(SEARCH)),
+        (25, -28, Items, all, Tab(BUILDING_BLOCKS)),
+        (27, -28, Items, all, Tab(COLORED_BLOCKS)),
+        (27, -28, Items, without_colored, Tab(NATURAL_BLOCKS)),
+        (0, -29, Items, all, Outside),
+        (194, 0, Items, all, Tab(SEARCH)),
         (196, 0, Items, all, Outside),
         (169, 136, Items, all, Tab(INVENTORY)),
-        (195, 168, Items, all, Tab(INVENTORY)),
-        (169, 169, Items, all, Outside),
+        (194, 163, Items, all, Tab(INVENTORY)),
+        (169, 164, Items, all, Outside),
         (-1, 60, Items, all, Outside),
         (195, 60, Items, all, Outside),
         (9, 18, Items, all, GridSlot(0)),
@@ -201,15 +202,14 @@ fn the_hover_rectangle_gives_the_tab_title() {
         window
     );
     let cases = [
-        (2, -30, all, Some(BUILDING_BLOCKS)),
-        (24, -2, all, Some(BUILDING_BLOCKS)),
-        (1, -30, all, None),
-        (25, -30, all, None),
-        (2, -31, all, None),
-        (2, -1, all, None),
-        (2, -30, VisibleTabs::always(), None),
+        (0, -28, all, Some(BUILDING_BLOCKS)),
+        (25, 3, all, Some(BUILDING_BLOCKS)),
+        (26, -28, all, None),
+        (0, -29, all, None),
+        (0, 4, all, None),
+        (0, -28, VisibleTabs::always(), None),
         (171, 138, all, Some(INVENTORY)),
-        (171, 167, all, None),
+        (171, 164, all, None),
     ];
     for (x, y, visible, tab) in cases {
         let pointer = GuiPoint::new(window.x + x, window.y + y);

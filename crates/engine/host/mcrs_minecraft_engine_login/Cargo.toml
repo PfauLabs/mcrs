@@ -11,7 +11,12 @@ doctest = false
 workspace = true
 
 [dependencies]
+mcrs_engine_link.workspace = true
 mcrs_minecraft_assets.workspace = true
+mcrs_minecraft_core.workspace = true
+mcrs_minecraft_key_exchange.workspace = true
+mcrs_minecraft_login_rsa.workspace = true
+mcrs_minecraft_session.workspace = true
 mcrs_minecraft_datapack.workspace = true
 mcrs_minecraft_dimension_key.workspace = true
 mcrs_minecraft_engine_cells.workspace = true
@@ -32,6 +37,7 @@ mcrs_minecraft_text.workspace = true
 bevy_app.workspace = true
 bevy_ecs.workspace = true
 bevy_math.workspace = true
+bevy_tasks.workspace = true
 bevy_state.workspace = true
 bevy_time.workspace = true
 rand.workspace = true

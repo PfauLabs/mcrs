@@ -105,7 +105,7 @@ at this version.
 
 | Key | Type | Default when absent | Written | Meaning |
 | --- | --- | --- | --- | --- |
-| `DataVersion` | int | none | always | The world version. `5127` for this game version. |
+| `DataVersion` | int | none | always | The world version. It is `world_version` of `assets/minecraft/version.json`. |
 | `Version` | compound | no version | always | `Name` (string), `Id` (int), `Snapshot` (byte), `Series` (string). |
 | `version_history` | list of int | empty | always | The world versions that opened the world. |
 | `LevelName` | string | empty string | always | The name of the world. |
@@ -350,7 +350,7 @@ adds the order of the writes, and the keys and files that those rules do not sta
 | `Time` | 0 | the game time of the save |
 | `LastPlayed` | the time of the write | the time of the save |
 | `DataVersion`, `Version` | the game version of this document | the same |
-| `version_history` | `[5127]` | the same |
+| `version_history` | a list of the one world version of this game version | the same |
 | `version` | 19133 | the same |
 | `DataPacks`, `enabled_features` | the data packs and the feature flags of the tab "More" | the same |
 | `singleplayer_uuid` | absent | the UUID of the host |
@@ -490,9 +490,9 @@ Confidence: medium.
 1. The server reads `Data.DataVersion` of `level.dat` before it reads another file of the world.
    When only `level.dat_old` exists, the server reads it from that file before it reads or
    renames another file (SAVE-LEVEL-002, step 1).
-2. When `Data.DataVersion` is missing or is not `5127`, the server does not start. The start
+2. When `Data.DataVersion` is missing or is not the world version of this game version, the server does not start. The start
    returns an error of its own type. The error names the save directory, the `DataVersion` that
-   it found and `5127`. A caller can tell this error from another failed start.
+   it found and the world version of this game version. A caller can tell this error from another failed start.
 3. The server changes no file of the save directory for such a world, except the content of
    `session.lock` of SAVE-LOCK-002, step 1. A `level.dat_old` keeps its name. The server releases
    the lock that it took.
@@ -506,7 +506,7 @@ has no datafixer, and a `DataVersion` mismatch is a loud error.
 
 ## SAVE-VERSION-001: Exact version, no datafixer
 
-A column whose `DataVersion` is not `5127` does not load. A region that fails to open, fails to
+A column whose `DataVersion` is not the world version of this game version does not load. A region that fails to open, fails to
 decode a column, or holds a column of the wrong version is quarantined (SAVE-QUARANTINE-001). The
 world then generates the column again. The server does not run a datafixer. The server never converts a
 column of another version. The quarantine copy keeps the original bytes before a replacement
@@ -517,8 +517,8 @@ not quarantine the region for it. The world can generate the column. The server 
 the saved bytes of that column until the world produces a full column at that position. A region
 write that writes other columns of the region keeps the record of that column unchanged.
 
-The game runs a datafixer for a file of an older version. Thus the server writes `DataVersion`
-`5127` in each file that has the field. The game then reads the file with no conversion.
+The game runs a datafixer for a file of an older version. Thus the server writes the world version of this game version
+as `DataVersion` in each file that has the field. The game then reads the file with no conversion.
 
 Provenance: `design`. Kind: version policy. Confidence: high. The reason for the partial column
 rule: a vanilla save has such columns at the edge of the generated area. A quarantine of the whole
@@ -1154,6 +1154,18 @@ the start touches the area of the column. The start column is at most 8 columns 
 the start into its own column and the reference into each column that it touches. The start column
 holds a reference to itself when the box touches it.
 
+When the game reads a column, it keeps a `starts` entry only when two conditions are true. The
+key is a valid resource location, and the structure registry holds that structure. The game
+discards each other entry of `starts` and keeps the other starts of the column. The game does not
+check the start column of a kept start against a distance. The check of unknown structure ids thus
+applies to `starts` and to `References`.
+
+When the game reads a column, it keeps a `References` entry only when two conditions are true. The
+key is a valid resource location of a structure that the registry holds, and the value is a long
+array. The game discards each other entry, and it logs a warning for a key that is not a resource
+location. The game also drops each start column of a kept entry that is more than 8 columns away
+on one axis. A kept entry with no start column left stays as an empty set. Provenance: `source_suggested`.
+
 Each piece compound has these keys. The keys of the first table are in every piece:
 
 | Key | Type | Default when absent |
@@ -1766,7 +1778,8 @@ Provenance: `design`. Kind: durability. Confidence: high.
 A shutdown request does these steps:
 
 1. It marks the server for shutdown. It disconnects each connection, also the connections that
-   arrive later.
+   arrive later. The disconnect text is the translation key `multiplayer.disconnect.server_shutdown`,
+   "Server closed".
 2. It asks the dimension coordinator for a save-all.
 3. It waits until no connection and no player that departs is left, and until the data layer has
    flushed every dimension. This includes each dimension that closed earlier and whose flush is
@@ -1901,7 +1914,7 @@ optional int `color`, an RGB value.
 
 | Key | Type | Default when absent | Written |
 | --- | --- | --- | --- |
-| `DataVersion` | int | none | always. `5127`. |
+| `DataVersion` | int | none | always. The world version of this game version. |
 | `Dimension` | string | the dimension of `spawn` | always |
 | `playerGameType` | int | the default game mode of the world | always |
 | `previousPlayerGameType` | int | none | only when set |
@@ -2127,7 +2140,7 @@ and `flock` attempts of E2 ran by hand with a script, and the fixture does not h
 - **Visible to the client:** yes, for a world of another version. The server does not start, and
   the error names the two versions.
 - **Bug reference:** `none`.
-- **Test:** a differential test uses only saves of `DataVersion` `5127`.
+- **Test:** a differential test uses only saves of the `DataVersion` of this game version.
 
 ### SAVE-DEV-005: A backup of another version keeps its name
 
@@ -2139,9 +2152,9 @@ and `flock` attempts of E2 ran by hand with a script, and the fixture does not h
   open keeps its files as they are, so the game of the version of the world can open its backup
   as before.
 - **Visible to the client:** only for a save directory with `level.dat_old`, no `level.dat`, and a
-  `DataVersion` that is not `5127`. The save directory keeps `level.dat_old`.
+  `DataVersion` that is not the world version of this game version. The save directory keeps `level.dat_old`.
 - **Bug reference:** `none`.
-- **Test:** a differential test uses only saves of `DataVersion` `5127`.
+- **Test:** a differential test uses only saves of the `DataVersion` of this game version.
 
 ### SAVE-DEV-006: A join outside the world border uses the border centre
 

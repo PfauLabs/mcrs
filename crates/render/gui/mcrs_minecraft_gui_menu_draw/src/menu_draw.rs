@@ -472,7 +472,7 @@ mod tests {
                 text: vec![Span::new("Saves the options", WHITE)],
             });
             let mut tooltip = Tooltip::default();
-            let shown = [1000, 1500, 1501].map(|now_ms| {
+            let shown = [1000, 1499, 1500].map(|now_ms| {
                 tooltip.clear();
                 request_menu_tooltip(&mut menu, now_ms, corpus_font(), &mut tooltip);
                 tooltip.lines().is_some()

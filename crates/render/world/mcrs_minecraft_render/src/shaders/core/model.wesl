@@ -11,8 +11,8 @@ import mcrs_minecraft_render_layout::shaders::include::fields::{
     MODEL_X_WORD, MODEL_Y_WORD, MODEL_Z_WORD,
 };
 import mcrs_minecraft_render_layout::shaders::include::fog::{fog_mix, fog_value};
-@if(IMPROVED) import mcrs_minecraft_render_layout::shaders::include::fog::fog_values;
-@if(IMPROVED) import mcrs_minecraft_render_layout::shaders::include::transparency::transparent_fog;
+@if(IMPROVED_FOG) import mcrs_minecraft_render_layout::shaders::include::fog::fog_values;
+@if(IMPROVED_FOG) import mcrs_minecraft_render_layout::shaders::include::transparency::transparent_fog;
 import mcrs_minecraft_render_layout::shaders::include::frame::{camera, params};
 import mcrs_minecraft_render_layout::shaders::include::quad::{
     CORNERS_PER_QUAD, GREEDY_EDGE_OVERLAP, MODEL_WORDS_PER_VERTEX, corner_index, corner_uv,
@@ -230,7 +230,7 @@ fn fragment_model_translucent(in: ModelOut) -> @location(0) vec4<f32> {
         discard;
     }
     let lit = mcrs_minecraft_render_layout::shaders::include::deferred::shade(color.rgb, in.shade, in.block_light, in.sky_light);
-    @if(IMPROVED) {
+    @if(IMPROVED_FOG) {
         let values = fog_values(in.world - camera.offset, camera.fog_environmental, camera.fog_render_distance);
         let pixel = vec2<i32>(in.clip_position.xy);
         let fogged = transparent_fog(lit, pixel, in.clip_position.z, values, camera.fog_color);

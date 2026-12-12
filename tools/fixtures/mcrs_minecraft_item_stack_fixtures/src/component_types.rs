@@ -1,4 +1,4 @@
-pub const COMPONENT_TYPES: [&str; 110] = [
+pub const COMPONENT_TYPES: [&str; 123] = [
     "custom_data",
     "max_stack_size",
     "max_damage",
@@ -44,6 +44,7 @@ pub const COMPONENT_TYPES: [&str; 110] = [
     "additional_trade_cost",
     "block_transformer",
     "villager_food",
+    "dispense_behavior",
     "stored_enchantments",
     "dye",
     "dyed_color",
@@ -109,4 +110,16 @@ pub const COMPONENT_TYPES: [&str; 110] = [
     "frog/variant",
     "horse/variant",
     "painting/variant",
+    "llama/variant",
+    "axolotl/variant",
+    "cat/variant",
+    "cat/sound_variant",
+    "cat/collar",
+    "sheep/color",
+    "shulker/color",
+    "provides_pottery_pattern",
+    "sign_text_front",
+    "sign_text_back",
+    "waxed",
+    "cushion/color",
 ];

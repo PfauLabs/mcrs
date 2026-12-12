@@ -116,6 +116,7 @@ fn the_world_flag_writes_the_area_as_a_region_file() {
                 nbt,
                 &PaletteNames::<VoxelId>::new(),
                 &PaletteNames::<u8>::new(),
+                |_| true,
             )
         })
         .expect("the chunk decodes")

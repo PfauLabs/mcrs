@@ -2,8 +2,9 @@ import bevy_core_pipeline::fullscreen_vertex_shader::FullscreenVertexOutput;
 import mcrs_minecraft_render_layout::shaders::include::deferred::shade;
 import mcrs_minecraft_render_layout::shaders::include::depth::depth_at;
 import mcrs_minecraft_render_layout::shaders::include::fog::{fog_mix, fog_value};
-@if(IMPROVED) import mcrs_minecraft_render_layout::shaders::include::fog::fog_values;
-@if(IMPROVED) import mcrs_minecraft_render_layout::shaders::include::transparency::{sky_with_clouds, transparent_fog, with_clouds};
+@if(IMPROVED_FOG) import mcrs_minecraft_render_layout::shaders::include::fog::fog_values;
+@if(IMPROVED_FOG) import mcrs_minecraft_render_layout::shaders::include::transparency::transparent_fog;
+@if(IMPROVED) import mcrs_minecraft_render_layout::shaders::include::transparency::{sky_with_clouds, with_clouds};
 import mcrs_minecraft_render_layout::shaders::include::frame::camera;
 import mcrs_minecraft_render_format::shaders::gbuffer_encode::octahedral_decode;
 import mcrs_minecraft_render_layout::shaders::include::gbuffer_layout::{
@@ -46,7 +47,7 @@ fn lighting(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
     @if(LIGHTING_TERM) {
         return vec4<f32>(lit, 1.0);
     } @else {
-        @if(IMPROVED) {
+        @if(IMPROVED_FOG) {
             if (l.a > 0.5) {
                 let values = fog_values(relative - camera.offset, camera.fog_environmental, camera.fog_render_distance);
                 let terrain = transparent_fog(lit, pixel, d, values, camera.fog_color);

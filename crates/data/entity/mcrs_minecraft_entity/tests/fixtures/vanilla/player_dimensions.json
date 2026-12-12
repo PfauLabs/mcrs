@@ -1,5 +1,5 @@
 {
-  "game_version": "26.4-snapshot-7",
+  "game_version": "26.4",
   "entity_type": "minecraft:player",
   "units": "blocks; scale is the base value of minecraft:scale; width, height and eye_height are f32",
   "columns": ["pose_id", "pose", "scale", "width", "height", "eye_height", "fixed"],

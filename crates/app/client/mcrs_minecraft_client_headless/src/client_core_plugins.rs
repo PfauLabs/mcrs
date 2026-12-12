@@ -12,11 +12,11 @@ use mcrs_minecraft_client_world::GuiTickPlugin;
 use mcrs_minecraft_client_world::client_world_plugin::ClientWorldPlugin;
 use mcrs_minecraft_client_world::hotbar_sync::HotbarSyncPlugin;
 use mcrs_minecraft_inventory_predict::InventoryPredictPlugin;
-use mcrs_minecraft_network::client::ClientNetworkPlugin;
-use mcrs_minecraft_network::client::JoinRequest;
+use mcrs_minecraft_network::client::{ClientAccount, ClientNetworkPlugin, JoinRequest};
 
 pub struct ClientCorePlugins {
     pub join: Option<JoinRequest>,
+    pub account: Option<ClientAccount>,
 }
 
 impl PluginGroup for ClientCorePlugins {
@@ -25,6 +25,7 @@ impl PluginGroup for ClientCorePlugins {
             .add(ClientNetworkPlugin {
                 holds_vanilla_pack: true,
                 play: Some(GAME_CLIENTBOUND),
+                account: self.account,
             })
             .add(ClientRegistriesPlugin::default())
             .add(ClientPlayerPlugin)

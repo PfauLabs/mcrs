@@ -23,7 +23,7 @@ use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
 use mcrs_minecraft_engine_channel::{CommandHandoff, DimMail, DimOpened, ForeignPlayers};
 use mcrs_minecraft_engine_dimension::{
     CellEntityIds, DimSpawnQueue, DimSpawnRequest, DimensionPlugins, DimensionTypeConfig,
-    DimensionTypeId, HasSkyLight, HasWeather, WorldSave,
+    DimensionTypeId, HasSkyLight, HasWeather, LevelEntropy, WorldSave,
 };
 use mcrs_minecraft_engine_dimensions::{RunningDimension, RunningDimensions};
 use mcrs_minecraft_engine_player_flow::{DepartureRequests, OrderedPlayer};
@@ -238,6 +238,9 @@ fn build_cell_sub_app(
     sub_app.add_plugins(ColumnStorePlugin::<ColumnStreams>::new(owned));
 
     copy_host_resources(app.world(), &mut sub_app);
+    if let Some(entropy) = app.world().get_resource::<LevelEntropy>() {
+        sub_app.insert_resource(entropy.level_random(request.dimension.as_str()));
+    }
 
     let build = DimensionBuild {
         dimension: &request.dimension,
@@ -447,6 +450,11 @@ fn copy_host_resources(host: &World, sub_app: &mut SubApp) {
     sub_app.insert_resource(
         host.get_resource::<mcrs_minecraft_environment::WorldClocks>()
             .cloned()
+            .unwrap_or_default(),
+    );
+    sub_app.insert_resource(
+        host.get_resource::<mcrs_minecraft_engine_shared::Weather>()
+            .copied()
             .unwrap_or_default(),
     );
     sub_app.insert_resource(

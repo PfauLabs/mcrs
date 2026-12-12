@@ -61,8 +61,8 @@ Each rule has an ID with the prefix `XP`. The second part names the section.
 
 ### 0.5 Artefacts cited
 
-- `assets/mcrs/reports/packets.json`: the packet ids `add_entity` (1), `remove_entities` (78),
-  `set_experience` (105) and `take_item_entity` (127).
+- `assets/mcrs/reports/packets.json`: the packet ids `add_entity` (1), `remove_entities` (79),
+  `set_experience` (106) and `take_item_entity` (128).
 - `assets/mcrs/reports/registries.json`: the entity type `experience_orb` (id 50), and the game
   rules `keep_inventory` and `mob_drops`.
 - `entity-physics.md`: PHY-ORD-005 states two things. It states the gravity, the drag and the block
@@ -480,8 +480,8 @@ value of the orb. The server sends the entry again when the value changes. The c
 the merge group are not on the wire.
 
 **XP-NET-004** (`source_suggested`, wire, confidence: medium). An orb that a player took sends
-`take_item_entity` (127) for each pickup. The packet has the network id of the orb, the network id
-of the player and the count 1. When the count of the orb falls to 0, `remove_entities` (78) follows in the same
+`take_item_entity` (128) for each pickup. The packet has the network id of the orb, the network id
+of the player and the count 1. When the count of the orb falls to 0, `remove_entities` (79) follows in the same
 tick. Each other removal of an orb sends `remove_entities` only: the end of the lifetime, the
 damage, and the merge into another orb. The vanilla client plays the sound
 `entity.experience_orb.pickup` when it gets `take_item_entity` for an orb. A merge that adds to the

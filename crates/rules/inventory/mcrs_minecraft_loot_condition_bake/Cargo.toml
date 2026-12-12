@@ -27,6 +27,7 @@ mcrs_minecraft_loot.workspace = true
 mcrs_minecraft_loot_condition.workspace = true
 mcrs_minecraft_nbt.workspace = true
 mcrs_minecraft_nbt_path.workspace = true
+mcrs_minecraft_nbt_serde.workspace = true
 mcrs_minecraft_item_predicate.workspace = true
 mcrs_minecraft_predicate.workspace = true
 mcrs_minecraft_location_predicate.workspace = true

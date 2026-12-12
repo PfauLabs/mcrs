@@ -1,7 +1,7 @@
 use crate::argument_parser::ArgumentParser;
 use crate::command_node_kind::CommandNodeKind;
 use crate::parser_properties::decode_properties;
-use mcrs_minecraft_resource::ResourceLocation;
+use crate::suggestion_type::SuggestionType;
 use mcrs_minecraft_wire::{Decode, Encode, Error, Result, VarInt};
 use std::borrow::Cow;
 use std::io::Write;
@@ -73,7 +73,7 @@ impl<'a> Decode<'a> for CommandNode<'a> {
                 let id = VarInt::decode(r)?;
                 let properties = decode_properties(id, r)?;
                 let suggestions = (flags & SUGGESTIONS != 0)
-                    .then(|| ResourceLocation::decode(r))
+                    .then(|| SuggestionType::decode(r))
                     .transpose()?;
                 CommandNodeKind::Argument {
                     name,

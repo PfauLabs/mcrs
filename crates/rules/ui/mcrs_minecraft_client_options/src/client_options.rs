@@ -9,6 +9,10 @@ pub const VIEW_DISTANCE_RANGE: RangeInclusive<u8> = 2..=96;
 pub const VIEW_DISTANCE_DEFAULT: u8 = 32;
 pub const MAX_FRAMERATE_RANGE: RangeInclusive<u16> = 10..=260;
 pub const MAX_FRAMERATE_STEP: u16 = 10;
+pub const SIMULATION_DISTANCE_RANGE: RangeInclusive<u8> = 5..=96;
+pub const SIMULATION_DISTANCE_DEFAULT: u8 = 12;
+pub const MENU_BACKGROUND_BLUR_RANGE: RangeInclusive<u8> = 0..=10;
+pub const MENU_BACKGROUND_BLUR_DEFAULT: u8 = 5;
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "bevy", derive(bevy_ecs::resource::Resource))]
@@ -27,6 +31,9 @@ pub struct ClientOptions {
     pub fullscreen: bool,
     pub max_framerate: u16,
     pub improved_transparency: bool,
+    pub improved_fog: bool,
+    pub simulation_distance: u8,
+    pub menu_background_blur: u8,
     pub operator_items_tab: bool,
 }
 
@@ -45,6 +52,9 @@ impl Default for ClientOptions {
             fullscreen: false,
             max_framerate: 120,
             improved_transparency: false,
+            improved_fog: true,
+            simulation_distance: SIMULATION_DISTANCE_DEFAULT,
+            menu_background_blur: MENU_BACKGROUND_BLUR_DEFAULT,
             operator_items_tab: false,
         }
     }
@@ -73,6 +83,12 @@ impl ClientOptions {
             || !self.max_framerate.is_multiple_of(MAX_FRAMERATE_STEP)
         {
             return Err(OptionsError::MaxFramerate(self.max_framerate));
+        }
+        if !SIMULATION_DISTANCE_RANGE.contains(&self.simulation_distance) {
+            return Err(OptionsError::SimulationDistance(self.simulation_distance));
+        }
+        if !MENU_BACKGROUND_BLUR_RANGE.contains(&self.menu_background_blur) {
+            return Err(OptionsError::MenuBackgroundBlur(self.menu_background_blur));
         }
         Ok(())
     }
@@ -117,6 +133,20 @@ mod tests {
                     ..options
                 },
                 OptionsError::MaxFramerate(125),
+            ),
+            (
+                ClientOptions {
+                    simulation_distance: 4,
+                    ..options
+                },
+                OptionsError::SimulationDistance(4),
+            ),
+            (
+                ClientOptions {
+                    menu_background_blur: 11,
+                    ..options
+                },
+                OptionsError::MenuBackgroundBlur(11),
             ),
         ];
         for (options, error) in out_of_range {

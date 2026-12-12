@@ -1,5 +1,6 @@
 pub mod definition;
 pub mod dialog;
+mod dispense_behavior;
 mod dye_color;
 pub mod inventory;
 mod item_hover_map;
@@ -14,6 +15,7 @@ mod saved_item;
 #[cfg(feature = "bevy")]
 pub use definition::Items;
 pub use definition::{ItemDefinitions, ItemEntry, ItemTableError};
+pub use dispense_behavior::{DispenseAction, DispenseBehaviorValue, DispenseSound};
 pub use dye_color::DyeColor;
 pub use inventory::{LAST_HOTBAR_SLOT, slots};
 pub use item_hover_map::ItemHoverMap;

@@ -105,7 +105,7 @@ the label `design`, and section 11 records the reference behaviour.
 | `CCI-OPEN` | the open, the close and the change to the survival inventory screen |
 | `CCI-TAB` | the tabs, their order, which tabs show, and the selection of a tab |
 | `CCI-CNT` | the content of each tab, the creative report and the rebuild of the content |
-| `CCI-SCR` | the scroll: the wheel and the scroll bar |
+| `CCI-SCR` | the scroll: the wheel, the arrow keys and the scroll bar |
 | `CCI-SRH` | the search box, the search text and the match |
 | `CCI-CLK` | the result of each click kind and key on the stacks and on the cursor |
 | `CCI-SYN` | the `set_creative_mode_slot` packets and the clientbound packets during the screen |
@@ -278,7 +278,8 @@ Provenance: `source_suggested`. Kind: layout. Confidence: medium. Experiment: CC
   - The tab `minecraft:op_blocks` is visible only when the operator condition is true, because
     its tab list is empty in the other case (CCI-CNT-002, step 4).
   - An items tab whose stacks the enabled features all disable is not visible.
-  - A tab that is not visible leaves an empty place. The other tabs keep their positions.
+  - A tab that is not visible has no tab button. The visible tabs of a row and an alignment
+    group take the places one after the other (CCI-LAY-002).
 
 Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: CCI-EXP-002.
 
@@ -291,8 +292,7 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: 
   2. At a later open, the selected tab is the tab of the last creative screen.
   3. When that tab is not visible, the selected tab is `minecraft:building_blocks`.
   4. When `minecraft:building_blocks` is not visible, it still becomes the selected tab in steps
-     1 and 3. The content is then empty. The screen draws the selected tab also when it is not
-     visible (CCI-LAY-002, step 2).
+     1 and 3. The content is then empty. No tab button shows as selected.
 - **Postconditions:** the search text is empty at each open, also when the search tab is
   selected.
 
@@ -301,17 +301,20 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: 
 ### CCI-TAB-004: The selection of a tab
 
 - **Inputs:** a tab `T`, and one of these events:
-  - the release of the left mouse button while the mouse position is in the click rectangle of
-    the visible tab `T` (CCI-LAY-002);
+  - the press of the left mouse button while the mouse position is in the rectangle of the
+    visible tab `T` (CCI-LAY-002);
+  - a key of the tab bars of CCI-LAY-002, step 5;
   - an open of the creative screen with `T` from CCI-TAB-003;
   - a selection by CCI-TAB-005 or CCI-CNT-005.
 - **Behavior:**
-  1. `T` becomes the selected tab.
-  2. A drag that is not complete ends with no result.
+  1. When `T` is already the selected tab, the event has no result and plays no sound.
+  2. `T` becomes the selected tab.
   3. The content becomes the list of the table below.
-  4. The search text becomes empty. The exception is a release on the search tab while the search
-     tab is already selected: the search text does not change.
+  4. The search text becomes empty.
   5. The scroll offset becomes 0.
+  6. A selection by a press or a key plays the click sound (`client-list.md`, TAB-CLICK-001). A
+     selection by an open of the screen or by CCI-TAB-005 or CCI-CNT-005 plays no sound, unless
+     a tab bar has the focus. Then the focus moves to the tab button and the click sound plays.
 
 | Kind of `T` | Content |
 |-------------|---------|
@@ -321,7 +324,7 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: 
 | survival inventory | no content; the screen shows the slots of CCI-LAY-004 in place of the grid |
 
 - **Postconditions:**
-  - The press of the left button on a tab has no other result.
+  - The release of the left button on a tab has no result.
   - The selection sends no packet.
 
 Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: CCI-EXP-002.
@@ -578,6 +581,21 @@ Confidence: medium. Experiment: CCI-EXP-006.
 
 Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: CCI-EXP-006.
 
+### CCI-SCR-004: The arrow keys scroll the grid
+
+- **Inputs:** a press of the key Up or Down while the keyboard focus is on a grid slot in the
+  row `y` of the grid (`0..4`), and the content can scroll.
+- **Behavior:**
+  1. Down with `y ≥ 3` moves `s` as a wheel event with `v = −1` does (CCI-SCR-002, step 1).
+  2. Up with `y < 2` moves `s` as a wheel event with `v = 1` does.
+  3. When `s` changed, the screen uses the key. The focus does not move.
+  4. When `s` did not change, the key goes on to the focus navigation of `client-widget.md`.
+- **Postconditions:** the focus stays on the same grid slot, and the grid shows the content one
+  row further. The slots of the rows 2 to 4 for Up, and of the rows 0 to 2 for Down, give no
+  scroll.
+
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: CCI-EXP-006.
+
 ---
 
 ## 5. Search
@@ -717,7 +735,7 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: 
 ### CCI-CLK-003: A click outside the screen
 
 - **Inputs:** a click with the slot index −999. The mouse position is outside the rectangle of
-  the creative screen and outside the click rectangle of each visible tab (CCI-LAY-002). `C` is
+  the creative screen and outside the button rectangle of each visible tab (CCI-LAY-002). `C` is
   not empty.
 - **Behavior:**
   1. Button 0: the client makes a creative drop of `C`. `C` becomes the empty stack.
@@ -944,7 +962,7 @@ for steps 2 and 3, CCI-EXP-005 for the other steps.
   2. The client draws the region (0, 0) to (195, 136) of the background texture of the selected
      tab at (`left`, `top`). The texture size is 256 × 256.
   3. The window area of the creative screen (`client-container-screen.md`) is this rectangle and
-     the click rectangle of each visible tab (CCI-LAY-002). Outside the window area, the pointer
+     the button rectangle of each visible tab (CCI-LAY-002). Outside the window area, the pointer
      index is −999 (CCI-CLK-003).
 
 | Background | Texture |
@@ -955,7 +973,7 @@ for steps 2 and 3, CCI-EXP-005 for the other steps.
 
 - **Postconditions:**
   - Each position in the rules below is relative to (`left`, `top`), in GUI units.
-  - A click rectangle of a tab is not in an entry area, so it is a part of the empty area. The
+  - A button rectangle of a tab is not in an entry area, so it is a part of the empty area. The
     pointer index there is −1, and a press there opens no drag (CCS-DRG-001).
 
 Provenance: `source_suggested`; `design` for the tabs in step 3. Kind: layout; deviation for the
@@ -963,31 +981,41 @@ tabs in step 3. Confidence: medium. Experiment: CCI-EXP-002.
 
 ### CCI-LAY-002: The tabs
 
-- **Behavior:** a tab with the column `c` has the x position `tx`:
-  - `tx = 27 · c` when the tab is not aligned right;
-  - `tx = 195 − 27 · (7 − c) + 1` when the tab is aligned right.
+- **Behavior:** the creative screen has two tab bars, the top bar and the bottom bar. Each bar
+  holds the visible tabs of its row (CCI-TAB-002), as tab buttons of 26 × 32 GUI units. The bar
+  has the width 195 and the height 32. A bar has two groups, the tabs that are not aligned right
+  and the tabs that are aligned right. In a group, the buttons follow the order of CCI-TAB-001,
+  with a space of 1 between two buttons.
+  1. The bar and the buttons have these positions. `k` is the count of buttons of the group,
+     and `i` is the place of a button in its group, from 0. The first button of the left group
+     is at x = 0. The last button of the right group has its right edge at x = 195.
 
 | Part | Top row | Bottom row |
 |------|---------|------------|
-| sprite position | (`tx`, −28) | (`tx`, 132) |
-| sprite size | 26 × 32 | 26 × 32 |
-| unselected sprite | `minecraft:container/creative_inventory/tab_top_unselected_N` | `minecraft:container/creative_inventory/tab_bottom_unselected_N` |
-| selected sprite | `minecraft:container/creative_inventory/tab_top_selected_N` | `minecraft:container/creative_inventory/tab_bottom_selected_N` |
-| icon position (16 × 16) | (`tx + 5`, −19) | (`tx + 5`, 139) |
-| click rectangle, edges included | `tx ≤ x ≤ tx + 26`, `−32 ≤ y ≤ 0` | `tx ≤ x ≤ tx + 26`, `136 ≤ y ≤ 168` |
-| hover rectangle | `tx + 2 ≤ x < tx + 25`, `−30 ≤ y < −1` | `tx + 2 ≤ x < tx + 25`, `138 ≤ y < 167` |
+| bar, top edge | −28 | 132 |
+| button x, left group | `27 · i` | `27 · i` |
+| button x, right group | `196 − 27 · k + 27 · i` | `196 − 27 · k + 27 · i` |
+| button rectangle | `x ≤ px < x + 26`, `−28 ≤ py < 4` | `x ≤ px < x + 26`, `132 ≤ py < 164` |
+| sprite | `minecraft:container/creative_inventory/tab_top_unselected_N` or `…_selected_N` | `minecraft:container/creative_inventory/tab_bottom_unselected_N` or `…_selected_N` |
+| icon position (16 × 16) | (`x + 5`, −19) | (`x + 5`, 139) |
 
-  1. `N` is `c + 1`. The sprites are in `textures/gui/sprites/` of the resource pack.
-  2. The order of draw: the unselected visible tabs, the background, the search box, the thumb of
-     the scroll bar, then the selected tab with its icon.
-  3. While the mouse position is in the hover rectangle of a visible tab, the screen shows a
-     tooltip with the title of that tab. The first such tab in the order of CCI-TAB-001 gives the
-     tooltip.
-  4. The click rectangle of a visible tab and the rectangle of the creative screen overlap, for
-     example in the row y = 0 of a top tab. There, the tab gets the left button: the press has no
-     other result, and the release selects the tab (CCI-TAB-004).
-- **Postconditions:** the x positions are 0, 27, 54, 81 and 108 for the columns 0 to 4, 142 for
-  the column 5 and 169 for the column 6.
+  2. `N` is `min(max(c, 0), 6) + 1`. `c` is the column of the tab in CCI-TAB-001. The sprite fills
+     the button rectangle. The sprites are in `textures/gui/sprites/` of the resource pack.
+  3. The order of draw: the unselected tab buttons, the background, the thumb of the scroll bar,
+     then the selected tab button with its icon.
+  4. While the pointer is in the button rectangle of a tab, the screen shows a tooltip with the
+     title of that tab, by the rules of `client-widget.md`, WID-TIP-001 to WID-TIP-003, with the
+     delay 0. A tab button has no sound of its own.
+  5. A press of the left button in the button rectangle selects the tab (CCI-TAB-004). A tab
+     bar takes a key only while the bar has the focus of the screen. A press on a button gives
+     the focus to its bar. The keys, the focus of a tab and the sound follow `client-list.md`,
+     TAB-CLICK-001, TAB-KEY-001 and TAB-FOCUS-001. Each bar counts only its own tabs.
+- **Postconditions:**
+  - With all 14 tabs visible, the x positions in each row are 0, 27, 54, 81 and 108 for the
+    left group, then 142 and 169 for the right group. The top row has two tabs in the right
+    group, the saved hotbars tab and the search tab.
+  - With the operator tab not visible, the bottom row has the survival inventory tab at 169.
+  - The buttons have no animation.
 
 Provenance: `source_suggested`. Kind: layout. Confidence: medium. Experiment: CCI-EXP-002.
 
@@ -1299,7 +1327,7 @@ These experiments have not run.
   "Combat" in the colour `FF5555FF` and `#minecraft:swords` in the colour `FFAA00AA`. Step 4
   finds each sword.
 - **CCI-EXP-006** (the client frame capture of `tools/vanilla-oracle`). The scroll. Rules:
-  CCI-SCR-001 to CCI-SCR-003 and CCI-LAY-006.
+  CCI-SCR-001 to CCI-SCR-004 and CCI-LAY-006.
   1. Open the tab `minecraft:building_blocks`. Turn the wheel by one notch toward the player.
      Take a frame.
   2. Drag the thumb to the bottom of the scroll bar. Take a frame.

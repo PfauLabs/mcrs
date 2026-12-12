@@ -301,7 +301,8 @@ a carrot on a stick. Capture the packets. Each move packet starts a new interpol
 
 ### CENTS-MOVE-003: Position sync
 
-- **Inputs:** `minecraft:entity_position_sync` with a path, a rotation and an on-ground flag.
+- **Inputs:** `minecraft:entity_position_sync` with a path, a rotation (yaw and pitch), a head yaw and
+  an on-ground flag.
 - **Behavior:**
   1. The delta base becomes the end position of the path.
   2. Let `D²` be the squared Euclidean distance in three axes from the current position to the
@@ -315,6 +316,7 @@ a carrot on a stick. Capture the packets. Each move packet starts a new interpol
      simulated entity, CENTS-SIM-003 or CENTS-SIM-004 replaces this item.
   5. The on-ground flag becomes the flag of the packet.
   6. The packet does not change the velocity.
+  7. The head yaw follows TRK-CLI-006 (`entity-tracking.md`).
 - **Postconditions:** a position sync corrects the drift of the delta base. Item 3 applies to
   each non-local entity, living or simulated.
 
@@ -511,6 +513,8 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: 
      `alerp(k / 3, H₀, h)`, when no other cause changes the head yaw.
   2. A new packet before the end restarts the rule from the head yaw at that time.
   3. The head yaw changes in step 7 of CENTS-TICK-001.
+  4. The head yaw of `minecraft:entity_position_sync` starts the same 3-tick rule, for an entity that
+     the local player does not control (TRK-CLI-006 in `entity-tracking.md`).
 - **Postconditions:** the head yaw reaches `h` after 3 ticks.
 
 Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: stand near a pig
@@ -906,18 +910,22 @@ known speed. Compare the ground speed with the distance per second.
 ### CENTS-VEL-001: Packets that set the velocity
 
 - **Inputs:** `minecraft:add_entity`; `minecraft:set_entity_motion` with an entity id and a
-  velocity; `minecraft:teleport_entity`. The velocity of each packet is the decoded value, in
-  blocks for each tick.
+  velocity; `minecraft:add_entity_motion` with an entity id and an impulse;
+  `minecraft:teleport_entity`. The velocity and the impulse of each packet are the decoded
+  value, in blocks for each tick.
 - **Behavior:**
   1. `minecraft:add_entity` sets the velocity (CENTS-LIFE-001, item 10).
-  2. When the entity id of `minecraft:set_entity_motion` has no client entity, the client
-     ignores the packet.
+  2. When the entity id of `minecraft:set_entity_motion` or `minecraft:add_entity_motion` has
+     no client entity, the client ignores the packet.
   3. When the id is the id of the local player, `entity-physics.md`, PHY-SRV-009, applies.
   4. When the id is the id of another player, CENTS-VEL-003 applies.
   5. For each other client entity, the velocity becomes the velocity of the packet at once. The
      packet does not change the position, the rotation, the path or the interpolation.
-  6. `minecraft:teleport_entity` sets the velocity (CENTS-MOVE-004, item 4).
-  7. No other packet of this document changes the velocity.
+  6. A `minecraft:add_entity_motion` packet acts as a `minecraft:set_entity_motion` packet whose
+     velocity is the sum of the current velocity of the entity and the impulse. The steps 3 to
+     5 use that sum.
+  7. `minecraft:teleport_entity` sets the velocity (CENTS-MOVE-004, item 4).
+  8. No other packet of this document changes the velocity.
 - **Postconditions:** the next step of a simulated entity (CENTS-SIM-002) starts from the new
   velocity. The velocity of a living entity does not move it (section 4). A user of the library
   reads the velocity of each non-local entity after each packet and each tick.

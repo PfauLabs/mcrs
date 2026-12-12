@@ -90,7 +90,7 @@ version above. Each rule states its kind, as `docs/spec/README.md` defines it.
 
 - The data pack of the client jar: `data/minecraft/loot_table/` (1474 tables).
   `crates/data/registry/mcrs_minecraft_client_jar` installs it.
-- `assets/mcrs/reports/registries.json`: the 31 entries of `minecraft:context_key_set` and the 9
+- `assets/mcrs/reports/registries.json`: the entries of `minecraft:context_key_set` and the 9
   entries of `minecraft:loot_pool_entry_type`.
 - `assets/mcrs/reports/datapack.json`: the registry `minecraft:loot_table` accepts tags.
 
@@ -159,7 +159,8 @@ that it can hold. A parameter in neither column is not allowed.
 | `empty` | none | none |
 | `generic` | each parameter of LOOT-CTX-010 | none |
 | `chest` | `origin` | `this_entity` |
-| `command` | `origin` | `this_entity` |
+| `command_predicate` | `origin` | `this_entity` |
+| `command_modifier` | `origin` | `this_entity` |
 | `command_slot_source` | `origin`, `container` | `this_entity` |
 | `command_compute_default` | `origin` | `this_entity` |
 | `command_compute_position` | `origin`, `block_state` | `this_entity`, `block_entity` |
@@ -413,7 +414,6 @@ has one. When the condition fails, the expansion gives no leaf result and gives 
   children gave stay. It gives false when a child gave false. It gives true otherwise, and also when
   it has no children;
 - `group` expands each child in order. It gives true, also when it has one child that gives false.
-  LOOT-DEV-104 records the reference.
 
 A child that the expansion does not reach is not tested and takes no draw. The expansion tests each
 condition again in each roll. A leaf result of a child keeps the modifier of each composite entry
@@ -728,7 +728,12 @@ The entry types `item`, `empty`, `tag`, `dynamic` and `slots` take no draw of th
 
 - **Rule**: LOOT-CTX-013.
 - **Reference**: a part that reads a parameter that the type of the table does not allow gives a
-  warning in the log. The table loads. At the evaluation, the part reads an absent parameter.
+  message in the log. The table loads. At the evaluation, the part reads an absent parameter. The
+  check does not enter a part that a condition cuts off: when a condition is always false in the key
+  set, the part behind it is not checked. A condition that reads a parameter that the key set does
+  not allow is always false in that key set, except `explosion_survives` without `explosion_radius`,
+  which is always true. The check logs a warning for each condition that is always true or always
+  false.
 - **Visible to the client**: no. The author of the data pack sees a load fault in place of a warning.
 
 **LOOT-DEV-101.**
@@ -758,15 +763,6 @@ The entry types `item`, `empty`, `tag`, `dynamic` and `slots` take no draw of th
   takes a draw with that bound and selects a candidate with other chances.
 - **Visible to the client**: no. The author of the data pack sees no stack in place of an error or
   a different selection. No vanilla table has such weights.
-
-**LOOT-DEV-104.**
-
-- **Rule**: LOOT-EVL-004.
-- **Reference**: a `group` with exactly one child gives the result of that child. Thus it gives
-  false when the condition of the child fails. A `group` with no child or with two or more
-  children gives true.
-- **Visible to the client**: no. The author of the data pack sees a different selection when such
-  a `group` is a child of `alternatives` or `sequence`. No vanilla table uses `group`.
 
 **LOOT-DEV-105.**
 

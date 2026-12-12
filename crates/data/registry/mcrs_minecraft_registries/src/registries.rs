@@ -54,6 +54,13 @@ pub(crate) trait Codec: Send + Sync {
     ) -> Result<NbtTag, String>;
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Holding {
+    Static,
+    SyncedData,
+    UnsyncedData,
+}
+
 #[derive(Clone)]
 pub(crate) enum Kind {
     Fixed,
@@ -107,6 +114,15 @@ impl Registries {
 
     pub fn entries<R: Registered>(&self) -> Option<Entries<'_, R>> {
         Some(Entries::new(&self.table(key_of::<R>())?.names))
+    }
+
+    #[must_use]
+    pub fn holding_of<'k>(&self, key: impl Into<ResourceLocation<'k>>) -> Option<Holding> {
+        Some(match &self.table(key.into())?.kind {
+            Kind::Fixed | Kind::Names => Holding::Static,
+            Kind::Data(codec) if codec.synced() => Holding::SyncedData,
+            Kind::Data(_) => Holding::UnsyncedData,
+        })
     }
 
     pub fn names_of<'k>(&self, key: impl Into<ResourceLocation<'k>>) -> Option<&Names> {
@@ -268,5 +284,83 @@ impl fmt::Debug for Registries {
         f.debug_struct("Registries")
             .field("registries", &self.tables.len())
             .finish()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use mcrs_minecraft_resource::{
+        Registered, RegistryKey, RegistryValue, ResourceLocationBuf, rl,
+    };
+    use serde::{Deserialize, Serialize};
+
+    use super::{Holding, Registries};
+    use crate::{Coverage, Declaration, Entry, RegistriesBuilder, RegistryInput, resolve_as_is};
+
+    struct Biome;
+    struct Structure;
+
+    impl Registered for Biome {
+        const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:worldgen/biome"));
+    }
+
+    impl Registered for Structure {
+        const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:worldgen/structure"));
+    }
+
+    #[derive(Debug, Clone, Serialize, Deserialize)]
+    struct BiomeValue {}
+
+    #[derive(Debug, Clone, Serialize, Deserialize)]
+    struct StructureValue {}
+
+    impl RegistryValue for BiomeValue {
+        type Registry = Biome;
+    }
+
+    impl RegistryValue for StructureValue {
+        type Registry = Structure;
+    }
+
+    resolve_as_is!(BiomeValue);
+    resolve_as_is!(StructureValue);
+
+    struct Empty;
+
+    impl<'s> RegistryInput<'s> for Empty {
+        const COVERAGE: Coverage = Coverage::Full;
+
+        fn entries(&mut self, _declaration: &Declaration) -> Vec<Entry<'s>> {
+            Vec::new()
+        }
+    }
+
+    fn location(text: &str) -> ResourceLocationBuf {
+        ResourceLocationBuf::read(text).unwrap()
+    }
+
+    #[test]
+    fn holding_follows_the_declaration() {
+        let declarations = vec![
+            Declaration::fixed(location("minecraft:block"), Vec::new()),
+            Declaration::data::<BiomeValue>().synced().into(),
+            Declaration::data::<StructureValue>().into(),
+        ];
+        let (registries, _): (Registries, _) = RegistriesBuilder::new(declarations)
+            .and_then(|builder| builder.build(Empty))
+            .unwrap();
+        let rows = [
+            ("minecraft:block", Some(Holding::Static)),
+            ("minecraft:worldgen/biome", Some(Holding::SyncedData)),
+            ("minecraft:worldgen/structure", Some(Holding::UnsyncedData)),
+            ("minecraft:nope", None),
+        ];
+        for (key, expected) in rows {
+            assert_eq!(
+                registries.holding_of(location(key).as_location()),
+                expected,
+                "{key}"
+            );
+        }
     }
 }

@@ -1,4 +1,4 @@
-use mcrs_minecraft_command_tree::{CommandNode, CommandNodeKind, ParserProperties};
+use mcrs_minecraft_command_tree::{CommandNode, CommandNodeKind, NumberRange, ParserProperties};
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol_clientbound::chat::{ChatTypeId, FilterMask};
 use mcrs_minecraft_resource::ResourceLocation;
@@ -10,10 +10,17 @@ fn an_argument_reads_the_properties_of_its_parser() {
     let item = b"\x0eminecraft:item";
     let cases: [(u8, &[u8], ParserProperties); 5] = [
         (20, &[], ParserProperties::None),
-        (31, &[1], ParserProperties::ScoreHolder { multiple: true }),
-        (43, &[0, 0, 0, 20], ParserProperties::Time(20)),
-        (47, item, registry("minecraft:item")),
-        (48, item, registry("minecraft:item")),
+        (48, &[1], ParserProperties::ScoreHolder { multiple: true }),
+        (
+            58,
+            &[1, 0, 0, 0, 20],
+            ParserProperties::Time(NumberRange {
+                min: Some(20),
+                max: None,
+            }),
+        ),
+        (43, item, registry("minecraft:item")),
+        (45, item, registry("minecraft:item")),
     ];
     for (id, properties, expected) in cases {
         let mut bytes = vec![0x02, 0x00, 0x01, b'a', id];

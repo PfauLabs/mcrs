@@ -2,9 +2,9 @@
 
 | Field | Value |
 |-------|-------|
-| Parser ids | `brigadier:double` 2, `minecraft:entity` 6, `minecraft:resource_location` 36, `minecraft:resource` 46 |
+| Argument types | `minecraft:double`, `minecraft:entity`, `minecraft:resource_location`, `minecraft:resource` |
 
-Version: see `assets/minecraft/version.json`. Source of the parser ids: `assets/mcrs/reports/registries.json`, registry
+Version: see `assets/minecraft/version.json`. Source of the argument type names: `assets/mcrs/reports/registries.json`, registry
 `minecraft:command_argument_type`.
 
 This document states the tree of `attribute` and the forms `get`, `base get`, `base set` and
@@ -54,17 +54,17 @@ attribute                                            require command_level gamem
 └── <target: minecraft:entity>                       one entity (0x01)
     └── <attribute: minecraft:resource>              registry minecraft:attribute
         ├── get                                      executable
-        │   └── <scale: brigadier:double>            executable
+        │   └── <scale: minecraft:double>            executable
         ├── base
         │   ├── set
-        │   │   └── <value: brigadier:double>        executable
+        │   │   └── <value: minecraft:double>        executable
         │   ├── get                                  executable
-        │   │   └── <scale: brigadier:double>        executable
+        │   │   └── <scale: minecraft:double>        executable
         │   └── reset                                executable
         └── modifier
             ├── add
             │   └── <id: minecraft:resource_location>
-            │       └── <value: brigadier:double>
+            │       └── <value: minecraft:double>
             │           ├── add_value                executable
             │           ├── add_multiplied_base      executable
             │           └── add_multiplied_total     executable
@@ -73,12 +73,12 @@ attribute                                            require command_level gamem
             └── value
                 └── get
                     └── <id: minecraft:resource_location>    executable; suggestion type minecraft:ask_server
-                        └── <scale: brigadier:double>        executable
+                        └── <scale: minecraft:double>        executable
 ```
 
-The permission is PERM-LEVEL-001, level `gamemasters`. Each `brigadier:double` node has no bounds
+The permission is PERM-LEVEL-001, level `gamemasters`. Each `minecraft:double` node has no bounds
 (CMD-ARG-002). Thus a value or a scale is a finite f64 of each sign (CMD-RD-004).
-CMD-TIME-004 states `minecraft:resource`. An identifier that is not an attribute fails with
+ARG-RES-008 states `minecraft:resource`. An identifier that is not an attribute fails with
 `argument.resource.not_found`, with the identifier and `minecraft:attribute`. This is an error of the
 parse, with the position after the identifier.
 
@@ -87,8 +87,8 @@ parse, with the position after the identifier.
 `argument.entity.notfound.entity` when the command runs (ARG-ENT-016).
 
 Provenance: `source_suggested_black_box_confirmed`. Kind: wire. Confidence: high. Experiment
-CMD-ATTR-E1 confirms the nodes, the parsers and the permission. The suggestion types come from the
-reference.
+CMD-ATTR-E1 confirms the nodes, the argument types and the permission. The suggestion types come
+from the reference.
 
 ### CMD-ATTR-002: Checks of the target
 
@@ -197,6 +197,29 @@ Provenance: `source_suggested_black_box_confirmed`. Kind: semantic. Confidence: 
 CMD-ATTR-E2.
 
 ---
+
+### CMD-ATTR-008: Suggestions of `<id>` under `modifier remove` and `modifier value get`
+
+- **Behavior:** the server makes the suggestions (`commands-packet.md`, CMDP-SUG). The source:
+  1. Find the entities that the text of `<target>` selects, as a suggestion source finds them.
+     For a name, it finds the online player with that name. For a UUID, it finds the entity
+     with that UUID when the features of the level of the player enable its type. For a selector,
+     it applies the selector to the position and the level of the player. A selector that
+     selects only players keeps only players.
+  2. Resolve `<attribute>` from the parsed context.
+  3. For each found entity that is a living entity and has an instance of the attribute, take
+     the identifiers of the modifiers of that instance.
+  4. Suggest the distinct identifiers with ARG-RES-002 and no prefix. CMD-SUG-006 sets the
+     order.
+- **Edge cases:**
+  - A found entity that is not a living entity, or has no instance of the attribute, adds no
+    identifier. This is not an error.
+  - When the player has no permission to use selectors and `<target>` is a selector, or when
+    `<attribute>` does not resolve, the node gives no suggestion
+    (`command-parser.md`, CMD-SUG-003).
+  - `modifier add` has no suggestion source.
+
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
 
 ## 1. Messages
 

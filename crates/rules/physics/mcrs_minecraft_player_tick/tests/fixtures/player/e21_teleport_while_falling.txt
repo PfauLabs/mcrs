@@ -1,115 +1,118 @@
 client-ticks 2
-version 26.4-snapshot-7
+version 26.4
 experiment E21
 step teleport_while_falling
 instruction Release all keys and do nothing until Stop.
 fill -16 99 -16 48 99 16 minecraft:stone
 events
-3625743 < abilities none 0.05
-3625743 < attribute minecraft:block_interaction_range 4.5
-3625743 < attribute minecraft:entity_interaction_range 3
-3625743 < attribute minecraft:movement_speed 0.10000000149011612
-3625743 < effect minecraft:resistance 4
-3625743 < teleport 3 0.5 109 0.5 0 0 0 -90 0 0
-3691234 > move 0.5,109,0.5 - none
-3691235 > tick
-3691235 > move 0.5,108.92159999847412,0.5 - none
-3692394 > tick
-3790844 > move 0.5,108.76636799395752,0.5 - none
-3792002 > tick
-3792003 > move 0.5,108.53584062504456,0.5 - none
-3793790 > tick
-3890738 > move 0.5,108.23152379758702,0.5 - none
-3891886 > tick
-3891887 > move 0.5,107.85489329934836,0.5 - none
-3891887 > tick
-3928154 < teleport 4 1 0 0 0 0 0 10 0 255
-3991202 > move 1.5,107.40739540236494,0.5 -80,0 none
-3991203 > tick
-3991203 > move 1.5,106.89044745325997,0.5 - none
-3992348 > tick
-4090818 > move 1.5,106.30543845175121,0.5 - none
-4091913 > tick
-4091913 > move 1.5,105.6537296175886,0.5 - none
-4091913 > tick
-4190810 > move 1.5,104.936654946153,0.5 - none
-4191956 > tick
-4191957 > move 1.5,104.15552175294312,0.5 - none
-4191957 > tick
-4290697 > move 1.5,103.31161120717262,0.5 - none
-4291849 > tick
-4291850 > move 1.5,102.40617885469534,0.5 - none
-4291850 > tick
-4391940 > move 1.5,101.44045513047197,0.5 - none
-4391941 > tick
-4391941 > move 1.5,100.41564586078748,0.5 - none
-4391941 > tick
-4490905 > move 1.5,100,0.5 - on_ground
-4492056 > tick
-4492057 > tick
-4529566 < motion 0 -0.15522187633522555 0
-4591950 > tick
-4593098 > tick
-4690950 > tick
-4692108 > tick
-4791095 > tick
-4792243 > tick
-4891076 > tick
-4892222 > tick
-4990839 > tick
-4991989 > tick
-5092861 > tick
-5092862 > tick
-5191319 > tick
-5191320 > tick
-5292047 > tick
-5292048 > tick
-5390888 > tick
-5392031 > tick
-5490683 > move 1.5,100,0.5 - on_ground
-5491837 > tick
-5491837 > tick
-5591057 > tick
-5592203 > tick
-5691008 > tick
-5692152 > tick
-5790803 > tick
-5791949 > tick
-5892130 > tick
-5893284 > tick
-5991674 > tick
-5991675 > tick
-6092380 > tick
-6092382 > tick
-6191995 > tick
-6193143 > tick
-6292078 > tick
-6293225 > tick
-6392233 > tick
-6393386 > tick
-6492055 > move 1.5,100,0.5 - on_ground
-6493084 > tick
-6493084 > tick
-6593945 > tick
-6595091 > tick
-6692222 > tick
-6693368 > tick
-6792214 > tick
-6793364 > tick
-6892936 > tick
-6892937 > tick
-6992082 > tick
-6993233 > tick
-7092151 > tick
-7093305 > tick
-7192043 > tick
-7193195 > tick
-7292236 > tick
-7293395 > tick
-7392258 > tick
-7393410 > tick
-7492092 > move 1.5,100,0.5 - on_ground
-7493186 > tick
-7493186 > tick
-7592173 > tick
-7593317 > tick
+7562661 < abilities none 0.05
+7562661 < attribute minecraft:block_interaction_range 4.5
+7562661 < attribute minecraft:entity_interaction_range 3
+7562661 < attribute minecraft:movement_speed 0.10000000149011612
+7562661 < effect minecraft:resistance 4
+7562661 < data self 9 float:20
+7562661 < data self 11 bool:true
+7562661 < data self 16 byte:0x7f
+7562661 < teleport 3 0.5 109 0.5 0 0 0 -90 0 0
+7656271 > move 0.5,109,0.5 - none
+7661828 > tick
+7663013 > move 0.5,108.92159999847412,0.5 - none
+7664337 > tick
+7784605 > move 0.5,108.76636799395752,0.5 - none
+7784607 > tick
+7784607 > move 0.5,108.53584062504456,0.5 - none
+7784607 > tick
+7887308 > move 0.5,108.23152379758702,0.5 - none
+7888470 > tick
+7888471 > move 0.5,107.85489329934836,0.5 - none
+7889633 > tick
+7890824 > move 0.5,107.40739540236494,0.5 - none
+7890824 > tick
+7916829 < teleport 4 1 0 0 0 0 0 10 0 255
+7990212 > move 1.5,106.89044745325997,0.5 -80,0 none
+7990212 > tick
+7990213 > move 1.5,106.30543845175121,0.5 - none
+7990213 > tick
+8090431 > move 1.5,105.6537296175886,0.5 - none
+8090432 > tick
+8091483 > move 1.5,104.936654946153,0.5 - none
+8091484 > tick
+8191917 > move 1.5,104.15552175294312,0.5 - none
+8192999 > tick
+8194219 > move 1.5,103.31161120717262,0.5 - none
+8194220 > tick
+8292213 > move 1.5,102.40617885469534,0.5 - none
+8293390 > tick
+8293391 > move 1.5,101.44045513047197,0.5 - none
+8293391 > tick
+8393249 > move 1.5,100.41564586078748,0.5 - none
+8393251 > tick
+8393251 > move 1.5,100,0.5 - on_ground
+8394775 > tick
+8416659 < motion 0 -0.6517121406335835 0
+8492880 > tick
+8494401 > tick
+8596111 > tick
+8597802 > tick
+8696930 > tick
+8698131 > tick
+8800115 > tick
+8801323 > tick
+8900745 > tick
+8900747 > tick
+9002220 > tick
+9004075 > tick
+9101986 > tick
+9103254 > tick
+9205240 > tick
+9206402 > tick
+9312079 > tick
+9313276 > tick
+9409453 > tick
+9409455 > move 1.5,100,0.5 - on_ground
+9409455 > tick
+9511473 > tick
+9511474 > tick
+9608254 > tick
+9609437 > tick
+9711543 > tick
+9712702 > tick
+9818609 > tick
+9822099 > tick
+9918337 > tick
+9919546 > tick
+10026132 > tick
+10026133 > tick
+10121716 > tick
+10125142 > tick
+10225873 > tick
+10227082 > tick
+10326597 > tick
+10326599 > tick
+10428328 > tick
+10428329 > move 1.5,100,0.5 - on_ground
+10429642 > tick
+10529973 > tick
+10531127 > tick
+10627896 > tick
+10627897 > tick
+10727669 > tick
+10728821 > tick
+10828119 > tick
+10829295 > tick
+10932897 > tick
+10937252 > tick
+11032324 > tick
+11033517 > tick
+11135541 > tick
+11135544 > tick
+11236537 > tick
+11237714 > tick
+11336174 > tick
+11337382 > tick
+11438076 > tick
+11438077 > move 1.5,100,0.5 - on_ground
+11446131 > tick
+11450736 > tick
+11541461 > tick
+11541463 > tick

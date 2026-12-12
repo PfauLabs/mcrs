@@ -9,7 +9,7 @@ use bevy::prelude::*;
 use mcrs_minecraft_assets::packs::PackRoots;
 use mcrs_minecraft_client_session::{ClientRegistriesPlugin, RequestedViewDistance, asset_source};
 use mcrs_minecraft_datapack::DirectoryPacks;
-use mcrs_minecraft_network::client::JoinRequest;
+use mcrs_minecraft_network::client::{ClientAccount, JoinRequest};
 
 use crate::ClientCorePlugins;
 
@@ -18,6 +18,7 @@ const FRAME: Duration = Duration::from_millis(10);
 pub struct HeadlessClientPlugin {
     pub packs: PackRoots,
     pub join: JoinRequest,
+    pub account: Option<ClientAccount>,
 }
 
 impl Plugin for HeadlessClientPlugin {
@@ -37,6 +38,7 @@ impl Plugin for HeadlessClientPlugin {
             },
             ClientCorePlugins {
                 join: Some(self.join.clone()),
+                account: self.account.clone(),
             }
             .set(ClientRegistriesPlugin {
                 local_corpus: Some(DirectoryPacks::new(

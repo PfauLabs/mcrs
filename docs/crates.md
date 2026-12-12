@@ -28,6 +28,11 @@ Use the crate that owns the item. Do not write a second copy.
 
 ## wire
 
+### login
+
+- `mcrs_minecraft_login_rsa`: The key exchange of the RSA login form: the secret and challenge encryption and the session server hash
+- `mcrs_minecraft_login_x25519`: The key exchange of the X25519 login form: key agreement, derivation, signature and authentication digest
+
 ### nbt
 
 - `mcrs_minecraft_nbt`: NBT tags and the Nbt type, their binary read and write in three encodings, their wire codecs and the read budget
@@ -46,9 +51,11 @@ Use the crate that owns the item. Do not write a second copy.
 
 ### Other
 
+- `mcrs_minecraft_cipher`: The AES-128 CFB8 stream cipher of the connection and the key and initial vector of one direction
 - `mcrs_minecraft_codec`: Serde helpers for the data pack and NBT: bounded numbers, compact lists, colours, flags, lenient readers and the default checks
 - `mcrs_minecraft_core`: Directions and axes, rotation and mirror, heightmap names, codec helpers such as is_default, and the game version
 - `mcrs_minecraft_fixtures`: Oracle fixtures by name, checked against the corpus version
+- `mcrs_minecraft_key_exchange`: The login key exchange of both forms on the server and the client side: the key pairs, the exchanges and the cipher keys they establish
 - `mcrs_minecraft_lang`: A language file of the game: translation patterns by key, and the strict parser of their placeholders
 - `mcrs_minecraft_move_report`: The movement that a client reports: the values of the serverbound movement packets
 - `mcrs_minecraft_profile`: Game profiles, their properties and the resolvable profile of a player head
@@ -63,6 +70,7 @@ Use the crate that owns the item. Do not write a second copy.
 
 - `mcrs_minecraft_move_validate`: The movement checks without a world: one serverbound packet, and the stream of one connection
 - `mcrs_minecraft_network`: Protocol library for Minecraft: Java Edition
+- `mcrs_minecraft_session`: The two calls to the session server of the online login: the requests, the classification of the answers and the blocking call
 
 ## data
 
@@ -130,7 +138,7 @@ Use the crate that owns the item. Do not write a second copy.
 
 - `mcrs_minecraft_item`: Item definitions and the item table, and the item values that text, dialogs and hover events carry
 - `mcrs_minecraft_item_component_key`: The keys of the dialog, consume effect, instrument, painting variant, trim and component predicate registries
-- `mcrs_minecraft_item_equipment`: The slot of a worn item and the view of its equippable component
+- `mcrs_minecraft_item_equipment`: The slot of a worn item and the views of its equippable and piercing weapon components
 - `mcrs_minecraft_item_key`: The keys of the item registry and of its tags
 - `mcrs_minecraft_item_predicate`: The item predicate and the data component predicates, baked from their saved form and matched against an item stack
 - `mcrs_minecraft_item_registries`: The item table load from the registries: item definition files, the registry names an item names and the loaded item table

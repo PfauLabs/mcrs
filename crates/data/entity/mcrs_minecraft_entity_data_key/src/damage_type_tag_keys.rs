@@ -32,6 +32,8 @@ pub const BYPASSES_WOLF_ARMOR: TagKey<'static, crate::registry_keys::DamageType>
     TagKey::new(rl!("minecraft:bypasses_wolf_armor"));
 pub const CAN_BREAK_ARMOR_STAND: TagKey<'static, crate::registry_keys::DamageType> =
     TagKey::new(rl!("minecraft:can_break_armor_stand"));
+pub const CANNOT_HURT_PERCHING_ENDER_DRAGON: TagKey<'static, crate::registry_keys::DamageType> =
+    TagKey::new(rl!("minecraft:cannot_hurt_perching_ender_dragon"));
 pub const DAMAGES_HELMET: TagKey<'static, crate::registry_keys::DamageType> =
     TagKey::new(rl!("minecraft:damages_helmet"));
 pub const IGNITES_ARMOR_STANDS: TagKey<'static, crate::registry_keys::DamageType> =

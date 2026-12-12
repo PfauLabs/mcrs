@@ -15,11 +15,6 @@ pub const WORDS_PER_QUAD: usize = 3 * 4;
 
 pub(super) const UNGROUPED: usize = FACE_GROUPS - 1;
 
-pub(super) const SHADE_DOWN: u8 = 127;
-pub(super) const SHADE_EAST_WEST: u8 = 153;
-pub(super) const SHADE_NORTH_SOUTH: u8 = 204;
-pub(super) const SHADE_UP: u8 = 255;
-
 pub(super) struct Quad {
     pub positions: [[f32; 3]; 4],
     pub uvs: [[f32; 2]; 4],

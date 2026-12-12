@@ -262,7 +262,7 @@
       "json": "{\"hidden_components\":[\"minecraft:lore\"]}",
       "nbt": "0a09001168696464656e5f636f6d706f6e656e74730800000001000e6d696e6563726166743a6c6f726500",
       "hash": -1310295653,
-      "wire": "00010b"
+      "wire": "0100010b"
     },
     {
       "kind": "lock",
@@ -948,7 +948,7 @@
     },
     {
       "kind": "tooltip_display",
-      "wire": "00017f",
+      "wire": "0100017f",
       "error": "No value with id 127"
     },
     {

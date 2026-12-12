@@ -7,16 +7,21 @@ use mcrs_command_reader::{Argument, Reader};
 use mcrs_command_syntax::{SuggestionBuilder, SyntaxError};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Vec3Argument;
+pub struct Vec3Argument {
+    pub center: bool,
+}
 
 impl Vec3Argument {
+    pub const CENTERED: Vec3Argument = Vec3Argument { center: true };
+    pub const EXACT: Vec3Argument = Vec3Argument { center: false };
+
     fn read(
         &self,
         reader: &mut Reader<'_>,
         completeness: Completeness,
     ) -> Result<Coordinates, SyntaxError<CoordinatesError>> {
         read_coordinates(reader, completeness, |reader, axis| {
-            let centre = if axis == 1 {
+            let centre = if axis == 1 || !self.center {
                 Centre::Exact
             } else {
                 Centre::Block

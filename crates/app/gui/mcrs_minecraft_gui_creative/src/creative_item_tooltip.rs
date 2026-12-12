@@ -1,5 +1,4 @@
 use bevy::prelude::*;
-use bevy::time::Real;
 use mcrs_minecraft_client_session::Player;
 use mcrs_minecraft_creative_content::SearchQuery;
 use mcrs_minecraft_creative_geometry::{CreativeHit, CreativeTabKind};
@@ -30,10 +29,8 @@ use mcrs_minecraft_gui_container::menu_item_tooltip::{
 use mcrs_minecraft_gui_container::menu_screen_kind::{MenuScreenKind, MenuScreens};
 use mcrs_minecraft_gui_primitives::Tooltip;
 use mcrs_minecraft_gui_scene::GuiConfig;
-use mcrs_minecraft_gui_scene::GuiLayer;
 use mcrs_minecraft_gui_scene::GuiPointer;
 use mcrs_minecraft_gui_scene::GuiSize;
-use mcrs_minecraft_gui_scene::gui_clock;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum AddedParts {
@@ -56,9 +53,8 @@ pub(crate) fn request_creative_item_tooltip(
     config: Res<GuiConfig>,
     creative: Res<CreativeScreenState>,
     content: Res<CreativeTabContent>,
-    time: Res<Time<Real>>,
     (size, pointer, screens): (Res<GuiSize>, Res<GuiPointer>, MenuScreens),
-    mut layer: Single<(&mut Tooltip, &mut GuiLayer), With<CreativeLayer>>,
+    mut request: Single<&mut Tooltip, With<CreativeLayer>>,
     mut tooltip: Local<MenuItemTooltip>,
 ) {
     let (
@@ -69,11 +65,9 @@ pub(crate) fn request_creative_item_tooltip(
         Ok((player, player_menus, instances)),
     ) = (language, atlas, font, registries, player.single())
     else {
-        tooltip.leave();
         return;
     };
     if screens.on_top(player_menus) != Some(MenuScreenKind::Creative) {
-        tooltip.leave();
         return;
     }
     if language.is_changed()
@@ -128,7 +122,6 @@ pub(crate) fn request_creative_item_tooltip(
             })
         });
     let Some(hovered) = hovered else {
-        tooltip.leave();
         return;
     };
     let grid = matches!(hit, CreativeHit::GridSlot(_));
@@ -153,11 +146,7 @@ pub(crate) fn request_creative_item_tooltip(
     tooltip.follow(hovered, style, &mut stacks, &sources, |stack, parts| {
         push_added_parts(stack, added, &content, search_text, parts);
     });
-    let now_ms = gui_clock(&time);
-    let (request, layer) = &mut *layer;
-    if let Some(at) = tooltip.request(hovered, now_ms, pointer, *size, request) {
-        layer.redraw_at(at);
-    }
+    tooltip.request(hovered, pointer, *size, &mut request);
 }
 
 fn added_parts(

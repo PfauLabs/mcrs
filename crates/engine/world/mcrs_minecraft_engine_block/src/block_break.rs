@@ -46,7 +46,6 @@ use rustc_hash::FxHashMap;
 use smallvec::SmallVec;
 
 const BREAK_EVENT: i32 = 2001;
-const EXTINGUISH_EVENT: i32 = 1009;
 const HIGHEST_STAYING_LEVEL: i32 = 8;
 pub(crate) const DESTRUCTION_NONE: i8 = -1;
 
@@ -259,17 +258,6 @@ pub(crate) fn break_block(
     blocks: &mut MessageWriter<BlockSetRequest>,
 ) -> SmallVec<[(BlockPos, BlockStateId); 2]> {
     let mut new_states = SmallVec::new();
-    let owner = definitions.block_index(hit.state);
-    if owner == Some(Block::Fire.id()) || owner == Some(Block::SoulFire.id()) {
-        changes.write(observed(
-            hit.pos,
-            level_event(EXTINGUISH_EVENT, hit.pos, 0),
-            None,
-        ));
-        blocks.write(remove_block(hit.dimension, hit.pos));
-        new_states.push((hit.pos, BlockStateId::AIR));
-        return new_states;
-    }
     let hit_part = (hit.pos, hit.state);
     let mut events: SmallVec<[(BlockPos, BlockStateId); 3]> = SmallVec::new();
     events.push(hit_part);

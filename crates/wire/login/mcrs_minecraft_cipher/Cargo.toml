@@ -1,0 +1,16 @@
+[package]
+name = "mcrs_minecraft_cipher"
+description = "The AES-128 CFB8 stream cipher of the connection and the key and initial vector of one direction"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+aes.workspace = true
+cfb8.workspace = true

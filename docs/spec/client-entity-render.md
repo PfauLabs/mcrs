@@ -211,8 +211,10 @@ the texture. The ratios match the factor.
   1. The block light of the entity is the block light level at the light probe. When the
      entity is on fire, it is 15.
   2. The sky light of the entity is the sky light level at the light probe.
-  3. Each point of the entity uses these two levels. The client applies the same lightmap to
-     these levels as to terrain.
+  3. Each point of the entity uses these two levels. The light values `B` and `S` of
+     BSL-OUT-005 are `16` times the block level and `16` times the sky level. The client reads
+     the lightmap at `clamp(v / 255 + 1/32, 1/32, 31/32)` on each axis, as BSL-OUT-005 states
+     (`block-smooth-light.md`).
   4. The coloured light tint of the client world multiplies the colour of each point. The client
      reads the tint at the position of that point, as for terrain (CEREN-DEV-002).
   5. The client applies the same fog to the entity as to terrain at the same distance.
@@ -379,6 +381,53 @@ most 0.1. Until the impostor exists, an entity of item 2 draws as a full rig.
 
 Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: put a saddle on
 a pig. Hit the pig. The saddle turns red with the pig.
+
+### CEREN-LAYER-002: Head-item scale of a baby mob
+
+- **Inputs:** the head-slot item or the worn skull of the entity; the model of the entity.
+- **Behavior:**
+  1. The client draws a head-slot item with the head layer only when the item has no armour
+     appearance in the head slot, and when the item is not a skull. A worn skull always goes
+     to the head layer. An item with an armour appearance in the head slot, such as a diamond
+     helmet, goes to the armour layer, which this rule does not change.
+  2. The head layer places the item or the skull on the head bone. It multiplies the size of
+     the item or the skull by the head-item scale of the model. The scale is `1` for each model
+     that the table below does not list.
+  3. The scale of the table is the only scale of this rule. The other parts of the placement
+     are in Unresolved, item 4.
+
+| Baby model | Head-item scale |
+| - | - |
+| zombie, drowned, frostbite | 0.75 |
+| villager, zombie villager | 0.85 |
+| piglin, zombified piglin | 0.9 |
+
+- **Postconditions:** a carved pumpkin or a skull on a baby zombie is 0.75 times the size that
+  it has on an adult zombie, in addition to the size of the baby head. A carved pumpkin on a
+  baby piglin is 0.9 times the adult size.
+
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: summon a baby
+zombie with a carved pumpkin on the head and an adult zombie with the same item. Take a
+screenshot of each from the side. Compare the width of the pumpkin relative to the head.
+
+### CEREN-LAYER-003: Eyes of a breeze
+
+- **Inputs:** the breeze entity; the model geometry of
+  `crates/render/world/mcrs_minecraft_model/tests/fixtures/vanilla/entity_models.json`, model
+  `minecraft:breeze`, layer `eyes`.
+- **Behavior:**
+  1. The eyes layer is an emissive layer (CEREN-LAYER-001, item 4). It draws after the main
+     model.
+  2. The geometry is the one cuboid of the layer `eyes`, on the head bone chain of the main
+     model, on a texture of 32 × 32 pixels.
+  3. The layer uses the same animation pose as the main model in the same frame.
+  4. The texture is `textures/entity/breeze/breeze_eyes.png`. The layer draws it translucent,
+     with no red overlay and no lightmap.
+- **Postconditions:** the eyes of a breeze keep their full brightness in a dark cave. The eyes
+  follow the head of the breeze when it plays an animation.
+
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: summon a breeze
+in a dark cave. Take a screenshot. The eyes show their texture colour without any light.
 
 ---
 
@@ -639,3 +688,6 @@ position of the first glyph with `−w / 2`.
 3. The light of the second draw, CEREN-NAME-002, item 5, says "levels of at least 2". The
    values of the first draw, and the effect of the sky light and the block light on each, have
    no experiment.
+4. The rest of the head-item placement of CEREN-LAYER-002: the offset, the turn and the size
+   of an item and of a skull on the head bone, and the head transform of an item. This rule
+   states the head-item scale only.

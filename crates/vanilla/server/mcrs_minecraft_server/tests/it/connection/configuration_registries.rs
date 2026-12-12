@@ -290,7 +290,7 @@ fn the_registry_packets_carry_each_synced_registry_in_id_order() {
         .iter()
         .map(|packet| packet.registry.to_string())
         .collect();
-    assert_eq!(sent.len(), 33);
+    assert_eq!(sent.len(), 34);
     assert!(!sent.iter().any(|s| s == "minecraft:environment_attribute"));
 
     for packet in &packets {

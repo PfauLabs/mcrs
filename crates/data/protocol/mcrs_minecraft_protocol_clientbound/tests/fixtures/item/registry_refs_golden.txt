@@ -13,7 +13,7 @@ id minecraft:entity_type minecraft:pig 103
 id minecraft:banner_pattern minecraft:globe 13
 id minecraft:banner_pattern minecraft:creeper 4
 id minecraft:block_transformer minecraft:axe 0
-id minecraft:block_transformer minecraft:shovel 2
+id minecraft:block_transformer minecraft:shovel 3
 id minecraft:mob_effect minecraft:speed 0
 id minecraft:mob_effect minecraft:slowness 1
 id minecraft:mob_effect minecraft:haste 2

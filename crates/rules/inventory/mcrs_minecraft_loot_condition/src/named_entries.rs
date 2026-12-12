@@ -1,6 +1,8 @@
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_location_predicate::SmokeTable;
+use mcrs_minecraft_loot::registry_keys::LootCondition;
 use mcrs_minecraft_predicate::PredicateIssue;
+use mcrs_minecraft_resource_id::Id;
 
 use crate::context_params::ContextParams;
 use crate::node::{Condition, FloatProvider, IntProvider};
@@ -24,4 +26,13 @@ pub struct NamedEntry<N> {
 pub struct Reach {
     pub reads: ContextParams,
     pub below: usize,
+}
+
+impl NamedEntries {
+    #[must_use]
+    pub fn predicate_reads(&self, id: Id<LootCondition>) -> Option<ContextParams> {
+        self.predicates
+            .get(id.index())
+            .map(|entry| entry.reach.reads)
+    }
 }

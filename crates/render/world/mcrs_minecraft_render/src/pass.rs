@@ -21,7 +21,7 @@ use super::views::{DeferredViews, Display, Lighting, SelectedView};
 use mcrs_minecraft_render_deferred::{
     DeferredFrame, Hiz, TransparencyTargets, color_attachment, loaded,
 };
-use mcrs_minecraft_render_frame::{LightTint, PassSlot, PassTimestamps};
+use mcrs_minecraft_render_frame::{ImprovedTransparency, LightTint, PassSlot, PassTimestamps};
 use mcrs_minecraft_render_layout::DrawArgRow;
 use mcrs_minecraft_render_terrain::{
     DrawMask, FrameCounts, LayerGroup, Occlusion, Terrain, WorldFog, WorldView, draw_layer_group,
@@ -56,6 +56,7 @@ pub(crate) struct DeferredParams<'w> {
     timestamps: Res<'w, PassTimestamps>,
     selected: Res<'w, SelectedView>,
     sky: SkyDraws<'w>,
+    improved_transparency: Option<Res<'w, ImprovedTransparency>>,
 }
 
 struct Transparency<'a> {
@@ -69,8 +70,14 @@ impl DeferredParams<'_> {
         let pipelines = self.pipelines.transparency.as_ref()?;
         (self.display().lighting == Lighting::Lit
             && pipelines.ready(&self.cache)
-            && self.sky.cloud_image_ready(&self.cache))
+            && (!self.clouds_in_image() || self.sky.cloud_image_ready(&self.cache)))
         .then_some(Transparency { targets, pipelines })
+    }
+
+    fn clouds_in_image(&self) -> bool {
+        self.improved_transparency
+            .as_deref()
+            .is_some_and(|improved| improved.0)
     }
 
     fn render_timestamps(&self, slot: PassSlot) -> Option<RenderPassTimestampWrites<'_>> {
@@ -164,8 +171,10 @@ impl DeferredParams<'_> {
                 occlusion_query_set: None,
                 multiview_mask: None,
             });
-            self.sky
-                .draw_cloud_image(&mut pass, view_offset.offset, &self.cache);
+            if self.clouds_in_image() {
+                self.sky
+                    .draw_cloud_image(&mut pass, view_offset.offset, &self.cache);
+            }
         }
 
         let mut pass = frame.gbuffer_pass(
@@ -305,15 +314,10 @@ impl DeferredParams<'_> {
         });
         let span = diagnostics.pass_span(&mut pass, "forward");
         let transparency = self.transparency();
-        let mut draws = match &transparency {
-            Some(transparency) => {
-                pass.set_bind_group(2, &transparency.targets.forward, &[]);
-                0
-            }
-            None => self
-                .sky
-                .draw_clouds(&mut pass, view_offset.offset, &self.cache),
-        };
+        if let Some(transparency) = &transparency {
+            pass.set_bind_group(2, &transparency.targets.forward, &[]);
+        }
+        let mut draws = 0;
         for &row in rows {
             draws += draw_layer_group(
                 &mut pass,
@@ -330,6 +334,11 @@ impl DeferredParams<'_> {
                         .terrain(terrain_slot(kind, false), &self.cache),
                 },
             );
+        }
+        if !self.clouds_in_image() {
+            draws += self
+                .sky
+                .draw_clouds(&mut pass, view_offset.offset, &self.cache);
         }
         self.counts
             .terrain_draws

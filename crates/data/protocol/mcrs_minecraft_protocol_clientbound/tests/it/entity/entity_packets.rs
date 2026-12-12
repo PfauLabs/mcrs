@@ -309,8 +309,8 @@ fn animate_and_swing_animation_packets_match_wire_layout_and_table_ids() {
     use mcrs_minecraft_protocol_field::Hand;
     use mcrs_minecraft_protocol_field::SwingAnimationKind;
 
-    assert_eq!(ClientboundAnimate::ID, 2);
-    assert_eq!(ClientboundSwingAnimation::ID, 123);
+    assert_eq!(ClientboundAnimate::ID, 3);
+    assert_eq!(ClientboundSwingAnimation::ID, 124);
 
     for action in [0, 1, 2] {
         let packet = ClientboundAnimate {

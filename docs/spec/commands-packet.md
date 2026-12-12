@@ -2,7 +2,8 @@
 
 Version: see `assets/minecraft/version.json`.
 
-This document states what a server and a client exchange about commands in the PLAY state.
+This document states what a server and a client exchange about commands in the PLAY state. The
+`commands` packet is also legal in the CONFIGURATION state (CMDP-PKT-003).
 The subjects are the command tree that a player can see and the suggestions that the client
 asks for. The subjects are also the command line that the client sends and the feedback that
 the server returns. The document does not prescribe an architecture.
@@ -17,11 +18,11 @@ the server returns. The document does not prescribe an architecture.
 - **Full tree**: the command tree that the server holds, with every node.
 - **Player tree**: the projection of the full tree for one player (CMDP-TREE-001).
 - **Wire node**: one entry of the `commands` packet.
-- **Parser id**: the numeric id of an argument type in the static registry
-  `minecraft:command_argument_type`.
+- **Parser id**: the id of an argument type in the static registry
+  `minecraft:command_argument_type`. It is a registry id (section 0.2).
 - **Properties**: the bytes after the parser id that configure an argument type.
-- **Suggestion type**: an identifier on an argument that tells the client where its suggestions
-  come from (CMDP-ARG-002).
+- **Suggestion type**: an entry of the static registry `minecraft:command_suggestion_type` on an
+  argument. It tells the client where the suggestions of the argument come from (CMDP-ARG-002).
 - **Restricted**: a node whose permission check is `require`, with any permission
   (`command-permissions.md`, PERM-SET-002).
 - **Operator**: a player in the operator list of the server (`command-permissions.md`).
@@ -40,6 +41,7 @@ types are also used:
 | Float | 4 bytes, IEEE 754 binary32, big-endian |
 | Double | 8 bytes, IEEE 754 binary64, big-endian |
 | Array of X | a VarInt count, then that number of X |
+| Registry id | a VarInt: the `protocol_id` of an entry of a registry |
 | Text component | the network form of a text component: one NBT tag with no name |
 
 ### 0.3 Provenance and confidence
@@ -52,7 +54,8 @@ The labels of `registry.md`, section 0.3, apply. `library_source` has the meanin
 
 - `assets/mcrs/reports/packets.json`: packet ids.
 - `assets/mcrs/reports/registries.json`: the parser ids, in the registry
-  `minecraft:command_argument_type`.
+  `minecraft:command_argument_type`, and the ids of the suggestion types, in the registry
+  `minecraft:command_suggestion_type`.
 - `commands.json`: the command report that the game writes with `--reports`. The task
   `dumpReports` of `tools/vanilla-oracle` writes it to `reports/commands.json` in its output
   directory. The repository does not store it yet (section 7).
@@ -72,8 +75,9 @@ The labels of `registry.md`, section 0.3, apply. `library_source` has the meanin
 
 | State, direction | Name | Id |
 |------------------|------|----|
-| PLAY, clientbound | `commands` | 16 |
-| PLAY, clientbound | `command_suggestions` | 15 |
+| CONFIGURATION, clientbound | `commands` | 21 |
+| PLAY, clientbound | `commands` | 17 |
+| PLAY, clientbound | `command_suggestions` | 16 |
 | PLAY, serverbound | `command_suggestion` | 15 |
 | PLAY, serverbound | `chat_command` | 7 |
 | PLAY, serverbound | `chat_command_signed` | 8 |
@@ -181,15 +185,16 @@ A wire node:
 | children | Array of VarInt | always; the numbers of the children, in the order of the player tree |
 | redirect | VarInt | flag `0x08` is set; the number of the target |
 | name | String (32767) | the node is a literal or an argument |
-| parser id | VarInt | the node is an argument |
+| parser id | Registry id | the node is an argument |
 | properties | depends on the parser id (CMDP-ARG-001) | the node is an argument |
-| suggestion type | Identifier | flag `0x10` is set |
+| suggestion type | Registry id | flag `0x10` is set |
+| suggestion properties | depends on the suggestion type (CMDP-ARG-002) | flag `0x10` is set |
 
 Flags:
 
 | Bits | Meaning |
 |------|---------|
-| `0x03` | node kind: 0 root, 1 literal, 2 argument |
+| `0x03` | node kind: 0 root, 1 literal, 2 argument; the client reads 3 as a root |
 | `0x04` | executable |
 | `0x08` | has a redirect |
 | `0x10` | has a suggestion type; only on an argument |
@@ -214,10 +219,32 @@ The client rejects the packet when one of these is true:
 
 A redirect to an ancestor, or to the root, is not a cycle in this sense.
 
-A server must not send a parser id that is not in the registry (CMDP-DEV-004).
+The client also rejects the packet when a parser id is not in the registry
+`minecraft:command_argument_type`, or when a suggestion type is not in the registry
+`minecraft:command_suggestion_type`. The packet then does not decode. The client does not read
+the rest of the packet.
+
+The client checks the order of the nodes in two passes. In the first pass, a node is valid when
+it has no redirect, or when the node of its redirect is already valid. In the second pass, a node is valid when all of its
+children are valid. A tree that has no such order is impossible, and the client rejects it.
 
 Provenance: `source_suggested`. Kind: wire. Confidence: medium. Experiment: send a tree whose
-node 1 redirects to node 1, with a modified server. The client disconnects.
+node 1 redirects to node 1, with a modified server. The client disconnects. Then send a node
+with a parser id that is greater than the highest id of the registry. The client disconnects.
+
+### CMDP-PKT-003: The state of the packet
+
+- **Behavior:**
+  - The packet has the same layout in the CONFIGURATION state and in the PLAY state
+    (CMDP-PKT-001). Only the id differs (section 0.6).
+  - A client must accept the packet in both states. The client keeps the tree that it decodes.
+    A tree from the CONFIGURATION state stays in use after the change to the PLAY state, until
+    a new `commands` packet replaces it.
+  - The vanilla server sends the packet only in the PLAY state (CMDP-TREE-002).
+- **Postconditions:** a server can send a tree before the change to the PLAY state. The tree is
+  a player tree, so it must pass CMDP-TREE-001 for the player of the connection.
+
+Provenance: `source_suggested`. Kind: wire. Confidence: medium.
 
 ---
 
@@ -226,80 +253,103 @@ node 1 redirects to node 1, with a modified server. The client disconnects.
 ### CMDP-ARG-001: Parser ids and properties
 
 The parser id of a type is its id in `assets/mcrs/reports/registries.json`, registry
-`minecraft:command_argument_type`. The table lists the types that the parser and the first
-commands use, and every type that has properties. Every other type of the registry has no
-properties.
+`minecraft:command_argument_type`. The names of the registry have the prefix `minecraft:`. A
+parser id that is not in the registry makes the packet undecodable (CMDP-PKT-002). The table
+lists the types that have properties. Every other type of the registry has no properties.
 
-| Type | Parser id | Properties |
-|------|-----------|------------|
-| `brigadier:bool` | 0 | none |
-| `brigadier:float` | 1 | number range, Float |
-| `brigadier:double` | 2 | number range, Double |
-| `brigadier:integer` | 3 | number range, Int |
-| `brigadier:long` | 4 | number range, Long |
-| `brigadier:string` | 5 | VarInt mode: 0 `word`, 1 `phrase`, 2 `greedy` |
-| `minecraft:entity` | 6 | Byte: `0x01` one target only, `0x02` players only |
-| `minecraft:block_pos` | 8 | none |
-| `minecraft:vec3` | 10 | none |
-| `minecraft:block_predicate` | 13 | none |
-| `minecraft:rotation` | 29 | none |
-| `minecraft:score_holder` | 31 | Byte: `0x01` more than one holder |
-| `minecraft:swizzle` | 32 | none |
-| `minecraft:resource_location` | 36 | none |
-| `minecraft:entity_anchor` | 38 | none |
-| `minecraft:dimension` | 41 | none |
-| `minecraft:gamemode` | 42 | none |
-| `minecraft:time` | 43 | Int: the minimum, in ticks |
-| `minecraft:resource_or_tag` | 44 | Identifier: the registry |
-| `minecraft:resource_or_tag_key` | 45 | Identifier: the registry |
-| `minecraft:resource` | 46 | Identifier: the registry |
-| `minecraft:resource_key` | 47 | Identifier: the registry |
-| `minecraft:resource_selector` | 48 | Identifier: the registry |
-| `minecraft:heightmap` | 51 | none |
+| Type | Properties |
+|------|------------|
+| `minecraft:float` | bounds, Float |
+| `minecraft:double` | bounds, Double |
+| `minecraft:integer` | bounds, Int |
+| `minecraft:long` | bounds, Long |
+| `minecraft:time` | bounds, Int |
+| `minecraft:entity` | Byte: `0x01` one target only, `0x02` players only |
+| `minecraft:score_holder` | Boolean: more than one holder |
+| `minecraft:vec2`, `minecraft:vec3` | Boolean: the center correction (`argument-coordinates.md`, ARG-COORD-003 and ARG-COORD-017) |
+| `minecraft:resource`, `minecraft:resource_or_tag`, `minecraft:resource_selector` | Identifier: the registry |
+| `minecraft:loot_table`, `minecraft:loot_predicate`, `minecraft:loot_modifier`, `minecraft:context_float_provider`, `minecraft:context_int_provider`, `minecraft:slot_source` | Registry id: an entry of the registry `minecraft:context_key_set`, the loot context of the argument |
+| `minecraft:pattern` | String: the regular expression, then Boolean and, when true, a Text component: the error message |
 
-A number range is a Byte of flags, then the minimum when flag `0x01` is set. The maximum follows
-when flag `0x02` is set. Each bound has the type of the table. A bound is present when it
-differs from the default of `command-parser.md`, CMD-ARG-002.
+The types `minecraft:word`, `minecraft:quoted_string` and `minecraft:greedy_string` have no
+properties. They are the three string types of `command-parser.md`, CMD-ARG-003.
 
-The Int of `minecraft:time` is 4 bytes, big-endian, and is always present.
-`command-time.md`, CMD-TIME-001, lists the values that the `time` command sends for `time` and
-`resource`. The registry of `resource`, `resource_or_tag` and `resource_or_tag_key` is the
-identifier of the registry, for example `minecraft:timeline`. `resource_key` and
-`resource_selector` send the registry in the same form.
+Bounds are a Byte of flags, then the minimum when flag `0x01` is set. The maximum follows when
+flag `0x02` is set. Each bound has the type of the table. A bound is present when the argument
+declares it. An absent bound has the extreme value of the type, as `command-parser.md`,
+CMD-ARG-002, states. `minecraft:time` has the extreme values of Int.
+
+The client decodes a regular expression of `minecraft:pattern` and fails when it is not valid.
+The registry ids of the loot types are in `assets/mcrs/reports/registries.json`, registry
+`minecraft:context_key_set`. The vanilla commands use these contexts. `execute if predicate` uses `command_predicate`. The
+loot modifiers of `item` use `command_modifier`. The slot sources of `item` and `execute` use
+`command_slot_source`. The loot tables of `loot` use `fishing` or `chest`. The providers of the
+data and compute commands use `command_compute_default`, `command_compute_position` or
+`command_compute_entity`. The loot specification, `loot.md`, LOOT-CTX-011, states the key sets.
+`command-time.md`, CMD-TIME-001, lists the bounds that the `time` command sends for `time`.
 
 Provenance: `black_box_confirmed` (`assets/mcrs/reports/registries.json`) for the ids.
 `source_suggested` for the properties. Kind: wire. Confidence: medium. Experiment: decode the
-`gamemode` node of a captured `commands` packet. Its `target` child has parser id 6 and the
-property byte `0x02`. Then decode the node `time set <time>`. Its parser id is 43, and its
-property is the Int `0`.
+`gamemode` node of a captured `commands` packet. Its `target` child has the name `minecraft:entity`
+and the property byte `0x02`. Then decode the node `time set <time>`. Its properties are the
+flags `0x01` and the Int `0`.
 
 ### CMDP-ARG-002: Suggestion types
 
-| Suggestion type | Who makes the suggestions |
-|-----------------|---------------------------|
-| `minecraft:ask_server` | the server, through CMDP-SUG |
-| `minecraft:available_sounds` | the client, from the sound events that it knows |
-| `minecraft:summonable_entities` | the client, from the entity types that `summon` can make |
-| `minecraft:post_effects` | the client, from the post effects that it knows |
+The suggestion type of an argument is a Registry id of the registry
+`minecraft:command_suggestion_type`. The properties of the type follow it.
+
+| Suggestion type | Properties | Who makes the suggestions |
+|-----------------|------------|---------------------------|
+| `minecraft:ask_server` | none | the server, through CMDP-SUG |
+| `minecraft:available_sounds` | none | the client, from the sound events that it knows |
+| `minecraft:summonable_entities` | none | the client, from the entity types that `summon` can make |
+| `minecraft:post_effects` | none | the client, from the post effects that it knows |
+| `minecraft:literal` | Array of String | the client, from the strings of the properties |
+
+The client suggests the strings of `minecraft:literal` with the filter of `command-parser.md`,
+CMD-SUG-008, for text candidates.
+
+The properties of `minecraft:literal` have this form:
+
+| Field | Type | Notes |
+|-------|------|-------|
+| strings | Array of String (32767) | the candidates, in the order that the client keeps |
+
+A server writes an argument with literal suggestions in this order:
+
+1. The flags Byte has the bit `0x10`, as CMDP-PKT-001 states.
+2. The suggestion type is the registry id of `minecraft:literal`. In the registry
+   `minecraft:command_suggestion_type` of `assets/mcrs/reports/registries.json`, this id is 4.
+3. The strings follow: a VarInt count, then each string with a VarInt length and its UTF-8 bytes.
+
+The strings replace the suggestions that the client makes for the type of the argument. The
+strings do not change how the client parses the argument. The text that a player types does not
+need to be one of the strings. CMD-SUG-006 sets the order of the final list, so the order of the
+strings has no effect on what the player sees. A literal suggestion has no tooltip. The server
+receives no suggestion request for such an argument.
 
 The server writes `minecraft:ask_server` on an argument whose suggestions the client cannot
-make from its own data. The client treats an unknown suggestion type as
-`minecraft:ask_server`. An argument without a suggestion type gets the suggestions of its type,
-which the client makes itself.
+make from its own data. An argument without a suggestion type gets the suggestions of its type,
+which the client makes itself. The client does not decode a packet that has a suggestion type
+which is not in the registry (CMDP-PKT-002).
 
 Provenance: `source_suggested`. Kind: wire. Confidence: medium. Experiment:
-find an argument with flag `0x10` in a captured `commands` packet, and read its identifier.
+find an argument with flag `0x10` in a captured `commands` packet, and read its registry id.
+Then decode the node `tick rate <rate>`. Its suggestion type is `minecraft:literal`, and its
+strings are the Array with the one String `20`. In the client, type `/tick rate `. The list has
+`20`. Type `/tick step 1`. The list has `1t` and `1s`.
 
 ### CMDP-ARG-003: A type that the client parses differently
 
 The client parses each argument with the type of its parser id. The server can parse an argument
 with a grammar that accepts a different set of command lines. Then the client underlines command
 lines that the server runs, or the reverse. A server that has an argument type with no parser id
-must send a type whose grammar the client applies in the same way. `brigadier:string` in the
-mode `greedy`, with the suggestion type `minecraft:ask_server`, accepts every rest of a line.
+must send a type whose grammar the client applies in the same way. `minecraft:greedy_string`,
+with the suggestion type `minecraft:ask_server`, accepts every rest of a line.
 
 Provenance: `source_suggested`. Kind: client agreement. Confidence: medium. Experiment: with a
-modified server, send a root literal `x` with a child `brigadier:string` in the mode `greedy`
+modified server, send a root literal `x` with a child `minecraft:greedy_string`
 and the suggestion type `minecraft:ask_server`. Type `/x a "b @c`. The client underlines
 nothing.
 
@@ -332,7 +382,7 @@ The limits agree with the vanilla client. Its chat screen holds at most 256 code
 the editor of a command block holds at most 32500. The client sends a request when its parse
 reaches one of these arguments:
 
-- an argument with the suggestion type `minecraft:ask_server`, or an unknown one;
+- an argument with the suggestion type `minecraft:ask_server`;
 - an argument of a registry that the client does not have;
 - an argument of type `minecraft:objective`.
 
@@ -473,33 +523,6 @@ italic.
 
 ## 6. Intentional deviations
 
-### CMDP-DEV-001: Nodes that compare equal share one number
-
-- **Rule:** CMDP-TREE-003.
-- **Reference:** the reference identifies nodes by node equality, not by identity, when it
-  numbers them and when it finds the copy of a redirect target. Two nodes are equal when they
-  have the same kind, literal text or name, argument type and command, and equal children of
-  the same names. The order of the children, the redirect, the requirement and the suggestion
-  type are not compared. Two different nodes that are equal get one number.
-- **Visible to the client:** yes, when two merged nodes differ in the redirect target, the
-  restricted flag or the suggestion type. The client then gets the fields of one node in both
-  places. Otherwise no.
-
-  In the vanilla tree, only the number types of Brigadier compare by value. The other argument
-  types compare by instance, and each call of a factory makes a new instance. These vanilla
-  nodes are equal:
-  - `execute run` and `return run`: the literal `run`, with a redirect to the root.
-  - Below `execute store result` and `execute store success`: the literals `value` and `max`
-    after `bossbar <id>`, each with a redirect to `execute`.
-  - Below the same two literals: the type literal with one name after each `<path>`, for the
-    names `byte`, `double`, `float`, `int`, `long` and `short`. Their children `<scale>`, of
-    the type `brigadier:double`, are also equal. Each `<scale>` redirects to `execute`.
-
-  The nodes of each merged set have the same fields on the wire, so the client cannot see
-  these merges. No visible merge in the vanilla tree is known.
-- **Test:** a comparison of the decoded trees reports a difference in the count of nodes as
-  this deviation. A comparison of the bytes does not apply (CMDP-TREE-003).
-
 ### CMDP-DEV-002: A redirect to a later node is dropped
 
 - **Rule:** CMDP-TREE-001, behavior 5.
@@ -515,14 +538,6 @@ italic.
 
 `command-parser.md`, CMD-DEV-004, records this deviation for CMDP-TREE-001. No vanilla tree has
 such a redirect: each target has the check of the node that redirects to it, or is the root.
-
-### CMDP-DEV-004: An unknown parser id is misread
-
-- **Rule:** CMDP-PKT-002.
-- **Reference:** the client reads a node with an unknown parser id as a root. It does not read
-  the properties or the suggestion type of that node, and it misreads the bytes that follow.
-- **Visible to the client:** no. The server never sends such an id.
-- **Test:** no test sends such an id.
 
 ---
 

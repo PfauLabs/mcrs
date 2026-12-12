@@ -1,8 +1,8 @@
 use bevy::input::mouse::AccumulatedMouseScroll;
 use bevy::prelude::*;
 use mcrs_minecraft_client_options::{
-    ClientOptions, MAX_FRAMERATE_RANGE, MAX_FRAMERATE_STEP, VIEW_DISTANCE_DEFAULT,
-    VIEW_DISTANCE_RANGE,
+    ClientOptions, MAX_FRAMERATE_RANGE, MAX_FRAMERATE_STEP, MENU_BACKGROUND_BLUR_RANGE,
+    SIMULATION_DISTANCE_RANGE, VIEW_DISTANCE_DEFAULT, VIEW_DISTANCE_RANGE,
 };
 use mcrs_minecraft_client_widget::{GuiInput, TooltipDelay, Widget, WidgetKind, WidgetValue};
 use mcrs_minecraft_gui_geometry::{BUTTON_HEIGHT, DONE_BUTTON_WIDTH, GuiExtent, GuiRect};
@@ -36,6 +36,9 @@ pub(crate) const VSYNC: WidgetId = WidgetId(10);
 pub(crate) const FULLSCREEN: WidgetId = WidgetId(11);
 pub(crate) const RENDER_DISTANCE: WidgetId = WidgetId(12);
 pub(crate) const IMPROVED_TRANSPARENCY: WidgetId = WidgetId(13);
+pub(crate) const SIMULATION_DISTANCE: WidgetId = WidgetId(14);
+pub(crate) const MENU_BACKGROUND_BLUR: WidgetId = WidgetId(15);
+pub(crate) const IMPROVED_FOG: WidgetId = WidgetId(16);
 
 #[derive(Component, Debug, Clone, Copy, Default, PartialEq, Eq)]
 #[require(ScreenEntry, MenuLayer, WorldPause = WorldPause::Pause)]
@@ -47,7 +50,7 @@ pub(crate) fn video_settings_screen(
     font: &Font,
     options: &ClientOptions,
     max_gui_scale: u32,
-) -> Option<[Widget; 14]> {
+) -> Option<[Widget; 17]> {
     let [title, done] = option_sub_screen(
         screen,
         language,
@@ -55,78 +58,25 @@ pub(crate) fn video_settings_screen(
         "options.videoTitle",
         GuiExtent::new(DONE_BUTTON_WIDTH, BUTTON_HEIGHT),
     )?;
-    let gui_scale_values = usize::try_from(max_gui_scale).ok()?.checked_add(1)?;
-    let gui_scale_index = usize::try_from(options.gui_scale.min(max_gui_scale)).ok()?;
-    let framerate_slider = Slider::range(
-        i32::from(MAX_FRAMERATE_RANGE.start() / MAX_FRAMERATE_STEP),
-        i32::from(MAX_FRAMERATE_RANGE.end() / MAX_FRAMERATE_STEP),
-        i32::from(options.max_framerate / MAX_FRAMERATE_STEP),
-    )?;
-    let view_distance = options.view_distance.unwrap_or(VIEW_DISTANCE_DEFAULT);
-    let render_distance_slider = Slider::range(
-        i32::from(*VIEW_DISTANCE_RANGE.start()),
-        i32::from(*VIEW_DISTANCE_RANGE.end()),
-        i32::from(view_distance),
-    )?;
-    let boolean_button = |id, name_key, value| {
-        Widget::new(
-            id,
-            GuiRect::default(),
-            boolean_caption(language, name_key, value),
-            WidgetKind::CycleButton(CycleButton::boolean(value)),
-        )
-    };
     let mut list = OptionList::new(screen);
-    let display =
-        list.section_label(DISPLAY, language.get("options.video.display.header"), font)?;
-    let [max_framerate, vsync] = list.option_row([
-        Widget::new(
-            MAX_FRAMERATE,
-            GuiRect::default(),
-            max_framerate_caption(language, options.max_framerate),
-            WidgetKind::Slider(framerate_slider),
-        ),
-        boolean_button(VSYNC, "options.vsync", options.vsync),
-    ])?;
-    let [gui_scale, fullscreen] = list.option_row([
-        Widget::new(
-            GUI_SCALE,
-            GuiRect::default(),
-            gui_scale_caption(language, options.gui_scale),
-            WidgetKind::CycleButton(CycleButton::new(gui_scale_values, gui_scale_index)?),
-        ),
-        boolean_button(FULLSCREEN, "options.fullscreen", options.fullscreen),
-    ])?;
-    let [brightness] = list.option_row([Widget::new(
-        BRIGHTNESS,
-        GuiRect::default(),
-        brightness_caption(language, options.brightness),
-        WidgetKind::Slider(Slider::continuous(f64::from(options.brightness))),
-    )])?;
-    let quality =
-        list.section_label(QUALITY, language.get("options.video.quality.header"), font)?;
-    let [render_distance] = list.option_row([Widget::new(
-        RENDER_DISTANCE,
-        GuiRect::default(),
-        render_distance_caption(language, i32::from(view_distance)),
-        WidgetKind::Slider(render_distance_slider),
-    )])?;
-    let [smooth_lighting, clouds] = list.option_row([
-        boolean_button(SMOOTH_LIGHTING, "options.ao", options.smooth_light),
-        Widget::new(
-            CLOUDS,
-            GuiRect::default(),
-            clouds_caption(language, options.clouds),
-            WidgetKind::CycleButton(CycleButton::new(2, usize::from(options.clouds))?),
-        ),
-    ])?;
-    let mut improved_transparency = boolean_button(
-        IMPROVED_TRANSPARENCY,
-        "options.improvedTransparency",
-        options.improved_transparency,
-    );
-    improved_transparency.tooltip = Some(TooltipDelay::default());
-    let [improved_transparency] = list.option_row([improved_transparency])?;
+    let [
+        display,
+        max_framerate,
+        vsync,
+        gui_scale,
+        fullscreen,
+        brightness,
+    ] = display_widgets(&mut list, language, font, options, max_gui_scale)?;
+    let [
+        quality,
+        render_distance,
+        simulation_distance,
+        smooth_lighting,
+        clouds,
+        menu_background_blur,
+        improved_fog,
+        improved_transparency,
+    ] = quality_widgets(&mut list, language, font, options)?;
     Some([
         title,
         list.into_widget(),
@@ -138,21 +88,190 @@ pub(crate) fn video_settings_screen(
         brightness,
         quality,
         render_distance,
+        simulation_distance,
         smooth_lighting,
         clouds,
+        menu_background_blur,
+        improved_fog,
         improved_transparency,
         done,
     ])
 }
 
-pub(crate) fn improved_transparency_tooltip(language: &ClientLanguage) -> WidgetTooltip {
-    WidgetTooltip {
-        widget: IMPROVED_TRANSPARENCY,
-        text: vec![Span::new(
-            language.get("options.improvedTransparency.oitWithImprovedFog.tooltip"),
-            WHITE,
-        )],
-    }
+fn boolean_button(language: &ClientLanguage, id: WidgetId, name_key: &str, value: bool) -> Widget {
+    Widget::new(
+        id,
+        GuiRect::default(),
+        boolean_caption(language, name_key, value),
+        WidgetKind::CycleButton(CycleButton::boolean(value)),
+    )
+}
+
+fn display_widgets(
+    list: &mut OptionList,
+    language: &ClientLanguage,
+    font: &Font,
+    options: &ClientOptions,
+    max_gui_scale: u32,
+) -> Option<[Widget; 6]> {
+    let gui_scale_values = usize::try_from(max_gui_scale).ok()?.checked_add(1)?;
+    let gui_scale_index = usize::try_from(options.gui_scale.min(max_gui_scale)).ok()?;
+    let framerate_slider = Slider::range(
+        i32::from(MAX_FRAMERATE_RANGE.start() / MAX_FRAMERATE_STEP),
+        i32::from(MAX_FRAMERATE_RANGE.end() / MAX_FRAMERATE_STEP),
+        i32::from(options.max_framerate / MAX_FRAMERATE_STEP),
+    )?;
+    let display =
+        list.section_label(DISPLAY, language.get("options.video.display.header"), font)?;
+    let [max_framerate, vsync] = list.option_row([
+        Widget::new(
+            MAX_FRAMERATE,
+            GuiRect::default(),
+            max_framerate_caption(language, options.max_framerate),
+            WidgetKind::Slider(framerate_slider),
+        ),
+        boolean_button(language, VSYNC, "options.vsync", options.vsync),
+    ])?;
+    let [gui_scale, fullscreen] = list.option_row([
+        Widget::new(
+            GUI_SCALE,
+            GuiRect::default(),
+            gui_scale_caption(language, options.gui_scale),
+            WidgetKind::CycleButton(CycleButton::new(gui_scale_values, gui_scale_index)?),
+        ),
+        boolean_button(
+            language,
+            FULLSCREEN,
+            "options.fullscreen",
+            options.fullscreen,
+        ),
+    ])?;
+    let [brightness] = list.option_row([Widget::new(
+        BRIGHTNESS,
+        GuiRect::default(),
+        brightness_caption(language, options.brightness),
+        WidgetKind::Slider(Slider::continuous(f64::from(options.brightness))),
+    )])?;
+    Some([
+        display,
+        max_framerate,
+        vsync,
+        gui_scale,
+        fullscreen,
+        brightness,
+    ])
+}
+
+fn quality_widgets(
+    list: &mut OptionList,
+    language: &ClientLanguage,
+    font: &Font,
+    options: &ClientOptions,
+) -> Option<[Widget; 8]> {
+    let view_distance = options.view_distance.unwrap_or(VIEW_DISTANCE_DEFAULT);
+    let render_distance_slider = Slider::range(
+        i32::from(*VIEW_DISTANCE_RANGE.start()),
+        i32::from(*VIEW_DISTANCE_RANGE.end()),
+        i32::from(view_distance),
+    )?;
+    let simulation_slider = Slider::range(
+        i32::from(*SIMULATION_DISTANCE_RANGE.start()),
+        i32::from(*SIMULATION_DISTANCE_RANGE.end()),
+        i32::from(options.simulation_distance),
+    )?;
+    let blur_slider = Slider::range(
+        i32::from(*MENU_BACKGROUND_BLUR_RANGE.start()),
+        i32::from(*MENU_BACKGROUND_BLUR_RANGE.end()),
+        i32::from(options.menu_background_blur),
+    )?;
+    let quality =
+        list.section_label(QUALITY, language.get("options.video.quality.header"), font)?;
+    let [render_distance, simulation_distance] = list.option_row([
+        Widget::new(
+            RENDER_DISTANCE,
+            GuiRect::default(),
+            distance_caption(language, "options.renderDistance", i32::from(view_distance)),
+            WidgetKind::Slider(render_distance_slider),
+        ),
+        Widget::new(
+            SIMULATION_DISTANCE,
+            GuiRect::default(),
+            distance_caption(
+                language,
+                "options.simulationDistance",
+                i32::from(options.simulation_distance),
+            ),
+            WidgetKind::Slider(simulation_slider),
+        ),
+    ])?;
+    let [smooth_lighting, clouds] = list.option_row([
+        boolean_button(
+            language,
+            SMOOTH_LIGHTING,
+            "options.ao",
+            options.smooth_light,
+        ),
+        Widget::new(
+            CLOUDS,
+            GuiRect::default(),
+            clouds_caption(language, options.clouds),
+            WidgetKind::CycleButton(CycleButton::new(2, usize::from(options.clouds))?),
+        ),
+    ])?;
+    let mut menu_background_blur = Widget::new(
+        MENU_BACKGROUND_BLUR,
+        GuiRect::default(),
+        menu_background_blur_caption(language, options.menu_background_blur),
+        WidgetKind::Slider(blur_slider),
+    );
+    menu_background_blur.tooltip = Some(TooltipDelay::default());
+    let mut improved_fog = boolean_button(
+        language,
+        IMPROVED_FOG,
+        "options.improvedFog",
+        options.improved_fog,
+    );
+    improved_fog.tooltip = Some(TooltipDelay::default());
+    let [menu_background_blur, improved_fog] =
+        list.option_row([menu_background_blur, improved_fog])?;
+    let mut improved_transparency = boolean_button(
+        language,
+        IMPROVED_TRANSPARENCY,
+        "options.improvedTransparency",
+        options.improved_transparency,
+    );
+    improved_transparency.tooltip = Some(TooltipDelay::default());
+    let [improved_transparency] = list.option_row([improved_transparency])?;
+    Some([
+        quality,
+        render_distance,
+        simulation_distance,
+        smooth_lighting,
+        clouds,
+        menu_background_blur,
+        improved_fog,
+        improved_transparency,
+    ])
+}
+
+pub(crate) fn tooltips(language: &ClientLanguage) -> Vec<WidgetTooltip> {
+    [
+        (
+            MENU_BACKGROUND_BLUR,
+            "options.accessibility.menu_background_blurriness.tooltip",
+        ),
+        (IMPROVED_FOG, "options.improvedFog.tooltip"),
+        (
+            IMPROVED_TRANSPARENCY,
+            "options.improvedTransparency.oitWithCloudsInFog.tooltip",
+        ),
+    ]
+    .into_iter()
+    .map(|(widget, key)| WidgetTooltip {
+        widget,
+        text: vec![Span::new(language.get(key), WHITE)],
+    })
+    .collect()
 }
 
 pub(crate) fn write_option(
@@ -177,6 +296,19 @@ pub(crate) fn write_option(
             {
                 options.view_distance = Some(columns);
             }
+        }
+        (SIMULATION_DISTANCE, Some(WidgetValue::Int(columns))) => {
+            if let Ok(columns) = u8::try_from(columns) {
+                options.simulation_distance = columns;
+            }
+        }
+        (MENU_BACKGROUND_BLUR, Some(WidgetValue::Int(radius))) => {
+            if let Ok(radius) = u8::try_from(radius) {
+                options.menu_background_blur = radius;
+            }
+        }
+        (IMPROVED_FOG, Some(WidgetValue::Choice(_))) => {
+            options.improved_fog = !options.improved_fog;
         }
         (VSYNC, Some(WidgetValue::Choice(_))) => options.vsync = !options.vsync,
         (FULLSCREEN, Some(WidgetValue::Choice(_))) => options.fullscreen = !options.fullscreen,
@@ -280,19 +412,27 @@ fn max_framerate_caption(language: &ClientLanguage, max_framerate: u16) -> Strin
     )
 }
 
-fn render_distance_caption(language: &ClientLanguage, columns: i32) -> String {
+fn menu_background_blur_caption(language: &ClientLanguage, radius: u8) -> String {
+    let value = match radius {
+        0 => language.get("options.off").to_owned(),
+        radius => radius.to_string(),
+    };
+    option_caption(
+        language,
+        "options.generic_value",
+        "options.accessibility.menu_background_blurriness",
+        &value,
+    )
+}
+
+fn distance_caption(language: &ClientLanguage, name_key: &str, columns: i32) -> String {
     let chunks = [vec![Span::new(columns.to_string(), 0)]];
     let value: String = language
         .translate("options.chunks", 0, &chunks)
         .into_iter()
         .map(|span| span.text)
         .collect();
-    option_caption(
-        language,
-        "options.generic_value",
-        "options.renderDistance",
-        &value,
-    )
+    option_caption(language, "options.generic_value", name_key, &value)
 }
 
 fn clouds_caption(language: &ClientLanguage, clouds: bool) -> String {
@@ -321,7 +461,7 @@ impl OptionScreen for VideoSettingsScreen {
             layout.max_gui_scale,
         )?;
         let mut menu = Menu::new(widgets_of(extent, input, widgets)?);
-        menu.tooltips = vec![improved_transparency_tooltip(layout.language)];
+        menu.tooltips = tooltips(layout.language);
         Some(menu)
     }
 

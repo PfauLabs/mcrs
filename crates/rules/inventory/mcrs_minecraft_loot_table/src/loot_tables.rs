@@ -2,10 +2,12 @@ use core::fmt;
 
 use mcrs_minecraft_block::definition::LootId;
 use mcrs_minecraft_item_stack::ItemStack;
-use mcrs_minecraft_loot::registry_keys::LootTable;
+use mcrs_minecraft_loot::registry_keys::{LootTable, NamedItemModifier};
 use mcrs_minecraft_loot_condition::{
-    ContextParam, ContextParams, LootContext, LootWorld, NamedEntries,
+    ConditionEvaluation, ContextParam, ContextParams, LootContext, LootInputs, LootWorld,
+    NamedEntries,
 };
+use mcrs_minecraft_predicate::PredicateScratch;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
 use mcrs_minecraft_resource_id::Id;
@@ -13,13 +15,14 @@ use mcrs_minecraft_resource_id::Id;
 use crate::item_rules::ItemRules;
 use crate::keyed_seed::{self, KeyedSeed};
 use crate::loot_scratch::LootScratch;
+use crate::predicate_ref::PredicateRef;
 use crate::table::{Evaluation, Table};
 
 #[derive(Debug, Clone)]
 pub struct LootTables {
     tables: Box<[Table]>,
     named: usize,
-    entries: NamedEntries,
+    reads: Box<[ContextParams]>,
     by_block: Box<[Option<Id<LootTable>>]>,
     rules: ItemRules,
 }
@@ -29,17 +32,59 @@ impl LootTables {
     pub fn new(
         tables: Box<[Table]>,
         named: usize,
-        entries: NamedEntries,
+        reads: Box<[ContextParams]>,
         by_block: Box<[Option<Id<LootTable>>]>,
         rules: ItemRules,
     ) -> Self {
         Self {
             tables,
             named,
-            entries,
+            reads,
             by_block,
             rules,
         }
+    }
+
+    #[must_use]
+    pub fn reads_at(&self, index: usize) -> Option<ContextParams> {
+        self.reads.get(index).copied()
+    }
+
+    #[must_use]
+    pub fn table_reads(&self, id: Id<LootTable>) -> Option<ContextParams> {
+        self.reads
+            .get(id.index())
+            .filter(|_| id.index() < self.named)
+            .copied()
+    }
+
+    #[must_use]
+    pub fn modifier_reads(&self, id: Id<NamedItemModifier>) -> Option<ContextParams> {
+        self.named
+            .checked_add(id.index())
+            .and_then(|index| self.reads.get(index))
+            .copied()
+    }
+
+    pub fn test_predicate<E: Copy, W: LootWorld<E>, R: Random>(
+        &self,
+        named: &NamedEntries,
+        predicate: PredicateRef<'_>,
+        context: &LootContext<'_, E>,
+        world: &W,
+        random: &mut R,
+        scratch: &mut PredicateScratch,
+    ) -> Option<bool> {
+        let condition = match predicate {
+            PredicateRef::Named(id) => &named.predicates.get(id.index())?.node,
+            PredicateRef::Baked(condition) => condition,
+        };
+        let inputs = LootInputs {
+            named,
+            context,
+            world,
+        };
+        Some(ConditionEvaluation::new(inputs, random, scratch).test(condition))
     }
 
     #[must_use]
@@ -55,19 +100,18 @@ impl LootTables {
     pub fn roll<E: Copy, W: LootWorld<E>, R: Random>(
         &self,
         table: Id<LootTable>,
-        context: &LootContext<'_, E>,
-        world: &W,
+        inputs: LootInputs<'_, '_, E, W>,
         random: &mut R,
         scratch: &mut LootScratch,
         stacks: &mut Vec<Option<ItemStack>>,
     ) -> Result<(), RollError> {
         let baked = self.table(table)?;
-        check(context)?;
+        check(inputs.context)?;
         let evaluation = Evaluation {
             tables: &self.tables,
-            named: &self.entries,
-            context,
-            world,
+            named: inputs.named,
+            context: inputs.context,
+            world: inputs.world,
             rules: &self.rules,
         };
         evaluation.root(baked, random, scratch, stacks);

@@ -154,7 +154,9 @@ fn is_neutral_tooltip_display(view: &StackWithTable<'static, ItemTable>) -> bool
             .ok()
             .and_then(|value| ValueView::of(value).ok())
     };
-    matches!(field(0), Some(ValueView::Leaf(Leaf::Bool(false)))) && is_empty_list(field(1))
+    matches!(field(0), Some(ValueView::Leaf(Leaf::Bool(true))))
+        && matches!(field(1), Some(ValueView::Leaf(Leaf::Bool(false))))
+        && is_empty_list(field(2))
 }
 
 struct StoredEnchantments<'a>(Entries<'a>);

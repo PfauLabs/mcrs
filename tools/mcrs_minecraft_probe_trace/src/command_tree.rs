@@ -1,5 +1,5 @@
 use anyhow::Context;
-use mcrs_minecraft_command_tree::{CommandNode, CommandNodeKind};
+use mcrs_minecraft_command_tree::{CommandNode, CommandNodeKind, SuggestionType};
 use mcrs_minecraft_keys::command_argument_type;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundCommands;
@@ -95,7 +95,10 @@ fn subtree(nodes: &[CommandNode<'_>], index: i32, depth: usize) -> anyhow::Resul
                 name: name.to_string(),
                 parser: key.to_string(),
                 properties: format!("{:?}", parser.properties),
-                suggestions: suggestions.as_ref().map(ToString::to_string),
+                suggestions: suggestions.as_ref().map(|suggestions| match suggestions {
+                    SuggestionType::Key(key) => key.to_string(),
+                    SuggestionType::Literal(strings) => format!("literal {strings:?}"),
+                }),
             }
         }
     };

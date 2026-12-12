@@ -728,7 +728,7 @@ Experiment E17 of `inventory-transactions.md` confirms step 2 for the removal of
 - **Behavior:**
   1. When the local player is a spectator, the press has no result.
   2. The client sends `set_carried_item` when CHB-SYN-002 requires it.
-  3. The client sends `player_action` with the action 7. The position is 0, the face is 0 and the
+  3. The client sends `player_action` with the action 8. The position is 0, the face is 0 and the
      sequence is 0 (BRK-REQ-001, CBK-SEQ-003).
   4. The client changes no stack. `P[n]` and `P[40]` change when the packets of the server arrive.
      The comparison of INV-SYN-003 sends them (INV-SEL-005, INV-SEL-006).

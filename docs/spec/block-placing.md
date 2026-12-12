@@ -252,13 +252,14 @@ adjacent position outside the height limits is refused when the block at the cli
 replaceable. The placer gets a refresh and one acknowledgement. The state of the adjacent position in the
 refresh is `void_air`.
 
-**PLC-HGT-004** (`source_suggested_black_box_confirmed`, wire). The placer also gets the message of
+**PLC-HGT-004** (`source_suggested`, wire). The placer also gets the message of
 PLC-HGT-001 before the refresh when all these conditions are true. Experiment E53.
 
 - The face is up and the clicked `y` is at the upper height limit or above it.
 - Or the face is down and the clicked `y` is at the lower height limit or below it.
 - The request places no block and the clicked block does not act.
-- The held item is a block item or a bucket that holds a fluid, and the item has no cooldown.
+- The held item is a block item, a bucket that holds a fluid, flint and steel or a fire charge, and the
+  item has no cooldown.
 
 The reason of the refusal has no effect. A side face sends no message. Section 10 (DEV-2) states a
 difference of the reference.
@@ -723,7 +724,7 @@ A mob that `kill` removes stays a blocker for about one second. Use a new positi
 | E50 | Load a data pack that removes `short_grass` from the tag `minecraft:replaceable` and adds `dandelion`. Send a request on both. | PLC-TGT-002 |
 | E51 | Hold a fern on a fern, short grass on short grass, glow lichen on glow lichen with one face, and stone on sculk vein. | PLC-TGT-006, PLC-TGT-007 |
 | E52 | Send a cursor value of 9. Read the server console. | PLC-CUR-002 |
-| E53 | At `y=319`, send a request with face up and a pig at the target. Send it with face north. Send it with a stick. | PLC-HGT-004 |
+| E53 | At `y=319`, send a request with face up and a pig at the target. Send it with face north. Send it with a stick. Send it with flint and steel and with a fire charge. | PLC-HGT-004 |
 | E54 | Sneak with an empty main hand and dirt in the off hand. Send hand 0 on a chest. Without sneak, send hand 1 with dirt on a chest. | PLC-INT-002, PLC-INT-006 |
 | E55 | In spectator mode, send a request on a nether portal and on an end portal. | PLC-INT-005 |
 | E56 | Hold glow berries. Send a request on stone with no space above. In adventure mode, send a request on stone with glow berries that have no `can_place_on`. | PLC-INV-009 |

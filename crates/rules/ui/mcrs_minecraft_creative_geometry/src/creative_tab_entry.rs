@@ -5,20 +5,12 @@ use mcrs_minecraft_resource::rl;
 
 use crate::CreativeTabKind;
 use crate::creative_tab_alignment::CreativeTabAlignment;
-use crate::creative_tab_kind::WINDOW_HEIGHT;
-use crate::creative_tab_kind::WINDOW_WIDTH;
 use crate::creative_tab_row::CreativeTabRow;
 
-const PITCH: i32 = 27;
-const COLUMNS: i32 = 7;
+pub(crate) const PITCH: i32 = 27;
 const SPRITE_WIDTH: i32 = 26;
 const SPRITE_HEIGHT: i32 = 32;
 const ICON_OFFSET: i32 = 5;
-const CLICK_WIDTH: i32 = 27;
-const CLICK_HEIGHT: i32 = 33;
-const HOVER_INSET: i32 = 2;
-const HOVER_WIDTH: i32 = 23;
-const HOVER_HEIGHT: i32 = 29;
 
 const TOP_SELECTED: [ResourceLocation<'static>; 7] = [
     rl!("minecraft:container/creative_inventory/tab_top_selected_1"),
@@ -72,44 +64,28 @@ pub(crate) struct CreativeTabEntry {
 }
 
 impl CreativeTabEntry {
-    pub(crate) const fn x(&self) -> i32 {
-        let column = self.column as i32;
-        match self.alignment {
-            CreativeTabAlignment::Left => PITCH * column,
-            CreativeTabAlignment::Right => WINDOW_WIDTH - PITCH * (COLUMNS - column) + 1,
-        }
-    }
-
-    pub(crate) const fn sprite_rect(&self) -> GuiRect {
+    pub(crate) const fn sprite_rect(&self, x: i32) -> GuiRect {
         let y = match self.row {
             CreativeTabRow::Top => -28,
             CreativeTabRow::Bottom => 132,
         };
-        GuiRect::new(self.x(), y, SPRITE_WIDTH, SPRITE_HEIGHT)
+        GuiRect::new(x, y, SPRITE_WIDTH, SPRITE_HEIGHT)
     }
 
-    pub(crate) const fn icon_position(&self) -> GuiPoint {
+    pub(crate) const fn icon_position(&self, x: i32) -> GuiPoint {
         let y = match self.row {
             CreativeTabRow::Top => -19,
             CreativeTabRow::Bottom => 139,
         };
-        GuiPoint::new(self.x() + ICON_OFFSET, y)
+        GuiPoint::new(x + ICON_OFFSET, y)
     }
 
-    pub(crate) const fn click_rect(&self) -> GuiRect {
-        let y = match self.row {
-            CreativeTabRow::Top => -32,
-            CreativeTabRow::Bottom => WINDOW_HEIGHT,
-        };
-        GuiRect::new(self.x(), y, CLICK_WIDTH, CLICK_HEIGHT)
+    pub(crate) const fn same_group(&self, other: &Self) -> bool {
+        self.row as u8 == other.row as u8 && self.alignment as u8 == other.alignment as u8
     }
 
-    pub(crate) const fn hover_rect(&self) -> GuiRect {
-        let y = match self.row {
-            CreativeTabRow::Top => -30,
-            CreativeTabRow::Bottom => 138,
-        };
-        GuiRect::new(self.x() + HOVER_INSET, y, HOVER_WIDTH, HOVER_HEIGHT)
+    pub(crate) const fn is_right(&self) -> bool {
+        matches!(self.alignment, CreativeTabAlignment::Right)
     }
 
     pub(crate) const fn selected_sprite(&self) -> ResourceLocation<'static> {

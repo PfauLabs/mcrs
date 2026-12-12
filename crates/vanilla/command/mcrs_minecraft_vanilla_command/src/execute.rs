@@ -6,11 +6,13 @@ use bevy_ecs::system::SystemParam;
 use bevy_math::DVec3;
 use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
 use mcrs_minecraft_block_key::registry_keys::BLOCK;
-use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
+use mcrs_minecraft_command::{CommandLevel, LootKind, PermissionCheck};
 use mcrs_minecraft_command_argument::{
     DimensionArgument, EntityAnchorArgument, HeightmapArgument, ResourceOrTag,
 };
-use mcrs_minecraft_command_argument_vanilla::{BlockPredicateArgument, EntityArgument};
+use mcrs_minecraft_command_argument_vanilla::{
+    BlockPredicateArgument, EntityArgument, LootArgument,
+};
 use mcrs_minecraft_command_context::{
     CommandFailure, CommandResult, CommandTargets, DimensionEntry, Modified, ModifyResult,
 };
@@ -21,8 +23,11 @@ use mcrs_minecraft_command_effects::{Call, CommandOutput, CommandRegistrar, Feed
 use mcrs_minecraft_core::LookAnchor;
 use mcrs_minecraft_core::heightmap::HeightmapName;
 use mcrs_minecraft_engine_channel::SourceState;
+use mcrs_minecraft_engine_dimension::LevelRandom;
+use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
+use mcrs_minecraft_loot_condition::LootContext;
 use mcrs_minecraft_text::Text;
-use mcrs_minecraft_vanilla_command_set::{DimensionView, unloaded};
+use mcrs_minecraft_vanilla_command_set::{CommandLootHost, DimensionView, unloaded};
 use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -31,6 +36,7 @@ pub(crate) enum Test {
     Loaded,
     Dimension,
     Entity,
+    Predicate,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -69,6 +75,7 @@ pub(crate) struct ConditionArgs {
     pub(crate) loaded: ArgumentHandle<BlockPosArgument>,
     pub(crate) dimension: ArgumentHandle<DimensionArgument>,
     pub(crate) entities: ArgumentHandle<EntityArgument>,
+    pub(crate) predicate: ArgumentHandle<LootArgument>,
 }
 
 #[derive(Clone, Copy)]
@@ -116,8 +123,9 @@ impl ExecuteCommand {
 
 #[derive(SystemParam)]
 pub(crate) struct ExecuteView<'w, 's> {
-    pub(crate) context: VanillaContext<'w, 's>,
-    pub(crate) dimension: DimensionView<'w, 's>,
+    context: VanillaContext<'w, 's>,
+    dimension: DimensionView<'w, 's>,
+    random: Option<ResMut<'w, LevelRandom>>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -151,7 +159,7 @@ impl ExecuteView<'_, '_> {
     }
 
     pub(crate) fn condition(
-        &self,
+        &mut self,
         call: &Call<Branch, ExecuteCommand>,
         test: Test,
         polarity: Polarity,
@@ -185,6 +193,31 @@ impl ExecuteView<'_, '_> {
                 );
                 let [x, _, z] = mcrs_minecraft_command_coordinate::block_floor(position);
                 Ok(Outcome::Boolean(self.dimension.loaded(x, z)))
+            }
+            Test::Predicate => {
+                let value = context.arg(&call.invocation, args.predicate)?;
+                let checker = context
+                    .lookup()
+                    .loot_checker()
+                    .ok_or_else(CommandFailure::failed)?;
+                let mut loot = LootContext::try_new(ContextKeySet::CommandPredicate)
+                    .ok_or_else(CommandFailure::failed)?;
+                loot.origin = Some(source.position);
+                loot.this_entity = call
+                    .invocation
+                    .source
+                    .mob
+                    .map(|mob| mob.entity)
+                    .or_else(|| {
+                        let session = call.invocation.source.player?;
+                        context.targets().players.get(session)?.entity
+                    });
+                let host = CommandLootHost::new(&self.dimension, context.lookup());
+                let random = self.random.as_mut().ok_or_else(CommandFailure::failed)?;
+                checker
+                    .test_predicate(value, &loot, &host, &mut random.0)
+                    .map(Outcome::Boolean)
+                    .map_err(|_| CommandFailure::failed())
             }
             Test::Block => {
                 let position = context.arg(&call.invocation, args.block_pos)?.position(
@@ -252,6 +285,121 @@ impl ExecuteView<'_, '_> {
             ..state
         }))
     }
+
+    fn positioned_over(
+        &self,
+        heightmap: HeightmapName,
+        state: &SourceState,
+    ) -> Result<SourceState, CommandFailure> {
+        let [x, _, z] = mcrs_minecraft_command_coordinate::block_floor(state.position);
+        if !self.dimension.loaded(x, z) {
+            return Err(unloaded());
+        }
+        let height = self
+            .dimension
+            .height(heightmap, x, z)
+            .ok_or_else(unloaded)?;
+        Ok(SourceState {
+            position: DVec3::new(state.position.x, f64::from(height), state.position.z),
+            ..*state
+        })
+    }
+
+    pub(crate) fn modify(
+        &mut self,
+        call: &Call<Branch, ExecuteCommand>,
+        output: &mut CommandOutput,
+        found: &mut SelectionBuffers,
+    ) -> ModifyResult {
+        let command = call.command;
+        let context = &self.context;
+        let source = context.source(&call.invocation.source)?;
+        let state = || call.invocation.source.clone();
+        let one = |state| Ok(Modified::One(state));
+        match call.branch {
+            Branch::As => self.fork(call, command.as_targets, found, output, as_target),
+            Branch::At => self.fork(call, command.at_targets, found, output, |state, target| {
+                at_target(context.targets(), state, target)
+            }),
+            Branch::PositionedAs => self.fork(
+                call,
+                command.positioned.as_targets,
+                found,
+                output,
+                positioned_as_target,
+            ),
+            Branch::RotatedAs => self.fork(
+                call,
+                command.rotated.as_targets,
+                found,
+                output,
+                rotated_as_target,
+            ),
+            Branch::FacingEntity => {
+                let anchor = context.arg(&call.invocation, command.facing.anchor)?;
+                self.fork(
+                    call,
+                    command.facing.targets,
+                    found,
+                    output,
+                    |state, target| facing_target(anchor, state, source.anchor_position(), target),
+                )
+            }
+            Branch::Positioned => one(SourceState {
+                position: context
+                    .arg(&call.invocation, command.positioned.position)?
+                    .position(source.position, source.anchor_position(), source.look()),
+                anchor: LookAnchor::Feet,
+                ..state()
+            }),
+            Branch::PositionedOver => {
+                let heightmap = context.arg(&call.invocation, command.positioned.heightmap)?;
+                self.positioned_over(heightmap, &call.invocation.source)
+                    .and_then(one)
+            }
+            Branch::Rotated => {
+                let look = context
+                    .arg(&call.invocation, command.rotated.rotation)?
+                    .resolve(source.look());
+                one(state().with_look(look))
+            }
+            Branch::Facing => {
+                let to = context
+                    .arg(&call.invocation, command.facing.position)?
+                    .position(source.position, source.anchor_position(), source.look());
+                one(facing_at(
+                    &call.invocation.source,
+                    source.anchor_position(),
+                    to,
+                ))
+            }
+            Branch::Align => {
+                let state = state();
+                let axes = context.arg(&call.invocation, command.align)?;
+                one(SourceState {
+                    position: mcrs_minecraft_command_coordinate::align(axes, state.position),
+                    ..state
+                })
+            }
+            Branch::Anchored => one(SourceState {
+                anchor: context.arg(&call.invocation, command.anchored)?,
+                ..state()
+            }),
+            Branch::In => self.move_to(call, state()),
+            Branch::Condition { test, polarity } => {
+                let expects = polarity.expects();
+                let passes = match self.condition(call, test, polarity, found)? {
+                    Outcome::Boolean(value) => value == expects,
+                    Outcome::Count(count) => (count > 0) == expects,
+                };
+                Ok(if passes {
+                    Modified::One(state())
+                } else {
+                    Modified::None
+                })
+            }
+        }
+    }
 }
 
 fn dimension<'a>(
@@ -299,7 +447,21 @@ fn conditions(
         .fork(execute, branch(Test::Entity))
         .in_any_world()
         .id()?;
+    let predicate = registrar.literal(parent, "predicate").id()?;
+    let predicate = registrar
+        .arg(
+            predicate,
+            "predicate",
+            LootArgument {
+                kind: LootKind::Predicate,
+                key_set: ContextKeySet::CommandPredicate,
+            },
+        )
+        .runs(branch(Test::Predicate))
+        .fork(execute, branch(Test::Predicate))
+        .id()?;
     Ok(ConditionArgs {
+        predicate,
         block_pos,
         block,
         loaded,
@@ -314,7 +476,7 @@ fn positioned(
 ) -> Result<PositionedArgs, BuildError> {
     let positioned = registrar.literal(execute, "positioned").id()?;
     let position = registrar
-        .arg(positioned, "pos", Vec3Argument)
+        .arg(positioned, "pos", Vec3Argument::CENTERED)
         .modify(execute, Branch::Positioned)
         .in_any_world()
         .id()?;
@@ -373,7 +535,7 @@ fn facing(
         .in_any_world()
         .id()?;
     let position = registrar
-        .arg(facing, "pos", Vec3Argument)
+        .arg(facing, "pos", Vec3Argument::CENTERED)
         .modify(execute, Branch::Facing)
         .in_any_world()
         .id()?;
@@ -484,133 +646,18 @@ fn facing_at(state: &SourceState, from: DVec3, to: DVec3) -> SourceState {
     state.with_look(mcrs_minecraft_command_coordinate::rotation_toward(from, to))
 }
 
-fn positioned_over(
-    view: &ExecuteView,
-    heightmap: HeightmapName,
-    state: &SourceState,
-) -> Result<SourceState, CommandFailure> {
-    let [x, _, z] = mcrs_minecraft_command_coordinate::block_floor(state.position);
-    if !view.dimension.loaded(x, z) {
-        return Err(unloaded());
-    }
-    let height = view
-        .dimension
-        .height(heightmap, x, z)
-        .ok_or_else(unloaded)?;
-    Ok(SourceState {
-        position: DVec3::new(state.position.x, f64::from(height), state.position.z),
-        ..*state
-    })
-}
-
 pub(crate) fn modify(
     In(call): In<Call<Branch, ExecuteCommand>>,
-    view: ExecuteView,
+    mut view: ExecuteView,
     mut output: CommandOutput,
     mut found: Local<SelectionBuffers>,
 ) -> ModifyResult {
-    let command = call.command;
-    let context = &view.context;
-    let source = context.source(&call.invocation.source)?;
-    let state = || call.invocation.source.clone();
-    let one = |state| Ok(Modified::One(state));
-    match call.branch {
-        Branch::As => view.fork(
-            &call,
-            command.as_targets,
-            &mut found,
-            &mut output,
-            as_target,
-        ),
-        Branch::At => view.fork(
-            &call,
-            command.at_targets,
-            &mut found,
-            &mut output,
-            |state, target| at_target(context.targets(), state, target),
-        ),
-        Branch::PositionedAs => view.fork(
-            &call,
-            command.positioned.as_targets,
-            &mut found,
-            &mut output,
-            positioned_as_target,
-        ),
-        Branch::RotatedAs => view.fork(
-            &call,
-            command.rotated.as_targets,
-            &mut found,
-            &mut output,
-            rotated_as_target,
-        ),
-        Branch::FacingEntity => {
-            let anchor = context.arg(&call.invocation, command.facing.anchor)?;
-            view.fork(
-                &call,
-                command.facing.targets,
-                &mut found,
-                &mut output,
-                |state, target| facing_target(anchor, state, source.anchor_position(), target),
-            )
-        }
-        Branch::Positioned => one(SourceState {
-            position: context
-                .arg(&call.invocation, command.positioned.position)?
-                .position(source.position, source.anchor_position(), source.look()),
-            anchor: LookAnchor::Feet,
-            ..state()
-        }),
-        Branch::PositionedOver => {
-            let heightmap = context.arg(&call.invocation, command.positioned.heightmap)?;
-            positioned_over(&view, heightmap, &call.invocation.source).and_then(one)
-        }
-        Branch::Rotated => {
-            let look = context
-                .arg(&call.invocation, command.rotated.rotation)?
-                .resolve(source.look());
-            one(state().with_look(look))
-        }
-        Branch::Facing => {
-            let to = context
-                .arg(&call.invocation, command.facing.position)?
-                .position(source.position, source.anchor_position(), source.look());
-            one(facing_at(
-                &call.invocation.source,
-                source.anchor_position(),
-                to,
-            ))
-        }
-        Branch::Align => {
-            let state = state();
-            let axes = context.arg(&call.invocation, command.align)?;
-            one(SourceState {
-                position: mcrs_minecraft_command_coordinate::align(axes, state.position),
-                ..state
-            })
-        }
-        Branch::Anchored => one(SourceState {
-            anchor: context.arg(&call.invocation, command.anchored)?,
-            ..state()
-        }),
-        Branch::In => view.move_to(&call, state()),
-        Branch::Condition { test, polarity } => {
-            let expects = polarity.expects();
-            let passes = match view.condition(&call, test, polarity, &mut found)? {
-                Outcome::Boolean(value) => value == expects,
-                Outcome::Count(count) => (count > 0) == expects,
-            };
-            Ok(if passes {
-                Modified::One(state())
-            } else {
-                Modified::None
-            })
-        }
-    }
+    view.modify(&call, &mut output, &mut found)
 }
 
 pub(crate) fn run(
     In(call): In<Call<Branch, ExecuteCommand>>,
-    view: ExecuteView,
+    mut view: ExecuteView,
     mut feedback: CommandOutput,
     mut found: Local<SelectionBuffers>,
 ) -> CommandResult {

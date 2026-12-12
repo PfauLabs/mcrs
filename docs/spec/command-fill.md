@@ -2,7 +2,7 @@
 
 | Field | Value |
 |-------|-------|
-| Parser ids | `minecraft:block_pos` 8, `minecraft:block_state` 12 |
+| Parser ids | `minecraft:block_pos` 1, `minecraft:block_state` 3 |
 
 Version: see `assets/minecraft/version.json`. Source of the parser ids: `assets/mcrs/reports/registries.json`, registry
 `minecraft:command_argument_type`.

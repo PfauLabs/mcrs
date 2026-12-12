@@ -255,7 +255,7 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: high.
   2. Thus the server applies the main-hand packet to the slot that the HUD shows as selected.
 - **Postconditions:**
   - A player presses the key 3 and the swap key in one client tick. The `player_action` with the
-    status 7 swaps the off-hand slot with the slot 2.
+    status 8 swaps the off-hand slot with the slot 2.
   - A player presses the key 3 and the attack key on a block in one client tick. The
     `player_action` with the status 0 comes after the `set_carried_item` with 2.
   - This agrees with `client-block-breaking.md`, CBK-PKT-004.
@@ -416,7 +416,7 @@ None.
 - **Reference:** the vanilla client sends `set_carried_item` at the start of each client tick,
   and before most main-hand packets. It handles the hotbar keys later in the same client tick.
   It does not send `set_carried_item` before `player_action` with the status 0 (the start of a
-  break) and with the status 7 (the swap with the off hand). A hotbar key and one of these
+  break) and with the status 8 (the swap with the off hand). A hotbar key and one of these
   actions in one client tick thus send the action before the new slot.
 - **Reason:** the server then applies the action to the slot of the last tick, and not to the slot
   that the player sees. A swap moves the wrong stack. A break that the client predicts as

@@ -1,6 +1,6 @@
-use crate::mob_hit::HitMob;
 use crate::select::{DeadPlayers, SelectionBuffers, select};
 use bevy_ecs::prelude::*;
+use bevy_ecs::world::World;
 use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
 use mcrs_command_reader::FloatArgument;
 use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
@@ -8,16 +8,44 @@ use mcrs_minecraft_command_argument::ResourceArgument;
 use mcrs_minecraft_command_argument_vanilla::{Candidate, EntityArgument};
 use mcrs_minecraft_command_context::{CommandFailure, CommandResult};
 use mcrs_minecraft_command_effects::{
-    Call, CommandOutput, CommandRegistrar, EffectQueue, Feedback,
+    Call, CommandOutput, CommandRegistrar, EffectQueue, Feedback, Worlds,
 };
 use mcrs_minecraft_damage::{
     DamageSource, DamageTypeRules, Defence, Hit, HitOutcome, HurtRules, Vitals, preview,
 };
+use mcrs_minecraft_engine_damage::{DamageRequest, PendingHits};
+use mcrs_minecraft_engine_tick::BirthClock;
+use mcrs_minecraft_entity_key::WriterKey;
 use mcrs_minecraft_resource::{ResourceLocation, rl};
 use mcrs_minecraft_text::{Text, TranslateArg};
 use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
 
 const DAMAGE_TYPE: ResourceLocation<'static> = rl!("minecraft:damage_type");
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct HitMob {
+    pub target: Entity,
+    pub hit: Hit,
+}
+
+pub(crate) fn apply(worlds: &mut Worlds, HitMob { target, hit }: HitMob) {
+    let world: &mut World = worlds.world_mut();
+    let tick = world
+        .get_resource::<BirthClock>()
+        .map_or(0, |clock| clock.0);
+    let Some(mut pending) = world.get_resource_mut::<PendingHits>() else {
+        tracing::debug!(?target, "a command hit finds no hit queue; it does nothing");
+        return;
+    };
+    let sequence = u32::try_from(pending.len()).unwrap_or(u32::MAX);
+    pending.push(DamageRequest::new(
+        target,
+        hit,
+        WriterKey::Command { sequence: 0 },
+        tick,
+        sequence,
+    ));
+}
 
 #[derive(Clone, Copy)]
 pub(crate) struct DamageCommand {

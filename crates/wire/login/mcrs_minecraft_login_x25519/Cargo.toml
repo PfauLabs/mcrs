@@ -1,0 +1,18 @@
+[package]
+name = "mcrs_minecraft_login_x25519"
+description = "The key exchange of the X25519 login form: key agreement, derivation, signature and authentication digest"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mcrs_minecraft_cipher.workspace = true
+x25519-dalek = { workspace = true, features = ["static_secrets"] }
+hmac.workspace = true
+sha2.workspace = true

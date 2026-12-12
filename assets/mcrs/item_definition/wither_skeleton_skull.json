@@ -20,6 +20,7 @@
         }
       ],
       "minecraft:break_sound": "minecraft:entity.item.break",
+      "minecraft:dispense_behavior": "minecraft:wither_skeleton_skull",
       "minecraft:enchantments": {},
       "minecraft:equippable": {
         "slot": "head",

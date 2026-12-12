@@ -1,5 +1,5 @@
 use bevy::prelude::*;
-use mcrs_minecraft_client_player::{LocalPlayerTick, PreviousPosition};
+use mcrs_minecraft_client_player::{LocalPlayerBody, LocalPlayerTick, PreviousPosition};
 use mcrs_minecraft_client_session::{InSession, Player};
 use mcrs_minecraft_engine_entity::Transform as PhysicsTransform;
 use mcrs_minecraft_engine_entity_visual::{CameraEntity, CameraMode, host_living_entity};
@@ -31,9 +31,6 @@ impl Plugin for LocalPlayerBodyPlugin {
             );
     }
 }
-
-#[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct LocalPlayerBody;
 
 fn spawn_local_player_body(
     event: On<Received<ClientboundLogin>>,
@@ -120,6 +117,9 @@ fn place_local_player_body(
     data.reborrow()
         .map_unchanged(|data| &mut data.pose)
         .set_if_neq(source.pose);
+    data.reborrow()
+        .map_unchanged(|data| &mut data.health)
+        .set_if_neq(source.health);
     views.set_if_neq(views_of(
         *mode,
         source,
@@ -131,6 +131,7 @@ fn place_local_player_body(
 mod tests {
     use super::*;
     use bevy::math::DVec3;
+    use mcrs_minecraft_client_camera::{CameraPlugin, FovOptions, PlayerCamera};
     use mcrs_minecraft_client_column_cache::ColumnStore;
     use mcrs_minecraft_client_player::player_at;
     use mcrs_minecraft_engine_entity_visual::EntityTickPlugin;
@@ -257,5 +258,58 @@ mod tests {
                 "{mode:?} {flags:#x} {pose:?} {game_mode:?}"
             );
         }
+    }
+
+    #[test]
+    fn dying_for_twenty_ticks_brings_the_projection_to_the_death_zoom() {
+        let mut app = App::new();
+        app.init_resource::<ButtonInput<KeyCode>>()
+            .init_resource::<Time<Fixed>>()
+            .add_plugins((
+                CameraPlugin,
+                EntityTickPlugin::<ColumnStore>::default(),
+                LocalPlayerBodyPlugin,
+            ))
+            .insert_resource(FovOptions {
+                fov: 70,
+                effect_scale: 1.0,
+            });
+        let player = app
+            .world_mut()
+            .spawn((
+                player_at(DVec3::new(0.0, 64.0, 0.0), 0.0, 0.0),
+                SyncedData::default(),
+            ))
+            .id();
+        app.world_mut().spawn((
+            host_living_entity(EntityType::Player, Uuid::default(), Placement::default()).unwrap(),
+            LocalPlayerBody,
+            EntityViews(0),
+        ));
+        let field_of_view_degrees = |app: &mut App| {
+            let mut cameras = app
+                .world_mut()
+                .query_filtered::<&Projection, With<PlayerCamera>>();
+            match cameras.single(app.world()).unwrap() {
+                Projection::Perspective(perspective) => perspective.fov.to_degrees(),
+                other => panic!("the player camera has a perspective projection, not {other:?}"),
+            }
+        };
+        app.world_mut().run_schedule(FixedUpdate);
+        app.update();
+        let alive = field_of_view_degrees(&mut app);
+        assert!((alive - 70.0).abs() < 1e-3, "{alive}");
+
+        app.world_mut()
+            .get_mut::<SyncedData>(player)
+            .unwrap()
+            .health = 0.0;
+        app.update();
+        for _ in 0..20 {
+            app.world_mut().run_schedule(FixedUpdate);
+            app.update();
+        }
+        let dying = field_of_view_degrees(&mut app);
+        assert!((dying - 65.0).abs() < 0.01, "{dying}");
     }
 }

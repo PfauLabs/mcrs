@@ -33,6 +33,9 @@ mcrs_minecraft_entity_type_key.workspace = true
 mcrs_minecraft_entity_visual = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_inventory_input.workspace = true
+mcrs_minecraft_item_component_key.workspace = true
+mcrs_minecraft_item_equipment.workspace = true
+mcrs_minecraft_item_shape.workspace = true
 mcrs_minecraft_item_stack.workspace = true
 mcrs_minecraft_motion_state.workspace = true
 mcrs_minecraft_network = { workspace = true, features = ["bevy"] }

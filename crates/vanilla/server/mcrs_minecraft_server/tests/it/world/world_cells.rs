@@ -18,7 +18,7 @@ use mcrs_minecraft_chunk::{BlockLight, LightStorage, SkyLight};
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_engine_block::WorldKinds;
 use mcrs_minecraft_engine_block::{BlockSimulationPlugin, DimensionBlockRules, InertBlocks};
-use mcrs_minecraft_engine_block_update::{BlockDrops, DroppingBlock, ItemDropped};
+use mcrs_minecraft_engine_block_update::{BlockDrops, DroppingBlock, ItemDropped, NoBlockLoot};
 use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_engine_cells::DimCells;
 use mcrs_minecraft_engine_column_lifecycle::{BlockTicking, OwnedColumns, SimulationDistance};
@@ -1029,7 +1029,9 @@ mod exhaustive {
         }
     }
 
-    impl BlockDrops for Chime {}
+    impl BlockDrops for Chime {
+        type Loot = NoBlockLoot;
+    }
 
     struct ChimeRun {
         near: Vec<ClientboundBlockEvent>,
@@ -1153,7 +1155,9 @@ mod exhaustive {
         }
     }
 
-    impl BlockDrops for Sprout {}
+    impl BlockDrops for Sprout {
+        type Loot = NoBlockLoot;
+    }
 
     fn run_sprouts(cells: u32) -> BTreeSet<(i32, i32)> {
         let mut app = server_with(cells, DimensionBlockRules(Sprout::install));
@@ -1239,8 +1243,11 @@ mod exhaustive {
     }
 
     impl BlockDrops for Fragile {
+        type Loot = NoBlockLoot;
+
         fn drops(
             &self,
+            _loot: &NoBlockLoot,
             block: &DroppingBlock,
             _block_at: impl Fn(BlockPos) -> Option<BlockStateId>,
             drops: &mut Vec<ItemStack>,
@@ -1522,7 +1529,9 @@ mod exhaustive {
         }
     }
 
-    impl BlockDrops for Echo {}
+    impl BlockDrops for Echo {
+        type Loot = NoBlockLoot;
+    }
 
     fn block_traffic(packets: Vec<PacketPayload>) -> Vec<String> {
         packets

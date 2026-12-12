@@ -31,7 +31,7 @@
     "components": {
       "minecraft:light_emission": 0,
       "minecraft:friction": 0.6,
-      "minecraft:map_color": "#6699d8",
+      "minecraft:map_color": "#a0a0ff",
       "minecraft:destructible_by_explosion": {
         "explosion_resistance": 0.5
       },

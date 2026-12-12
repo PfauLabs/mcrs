@@ -11,9 +11,9 @@ const TARGET_ENCODES: bool = #{TARGET_ENCODES};
 
 fn figure_lightmap(block: f32, sky: f32) -> vec3<f32> {
     let uv = clamp(
-        vec2<f32>(block, sky) / 256.0 + 0.5 / 16.0,
-        vec2<f32>(0.5 / 16.0),
-        vec2<f32>(15.5 / 16.0),
+        vec2<f32>(block, sky) / 255.0 + 1.0 / 32.0,
+        vec2<f32>(1.0 / 32.0),
+        vec2<f32>(31.0 / 32.0),
     );
     return textureSampleLevel(lightmap_levels, lightmap_sampler, uv, 0.0).rgb;
 }

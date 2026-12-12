@@ -295,6 +295,7 @@ impl MobTracker {
                         yaw: sent.yaw.to_degrees(),
                         pitch: sent.pitch.to_degrees(),
                     },
+                    head_yaw: sent.head_yaw.to_degrees(),
                     on_ground: sent.on_ground,
                 },
             )?;
@@ -305,15 +306,6 @@ impl MobTracker {
                     velocity: LpVec3(sent.velocity),
                 },
             )?;
-            if self.kind.is_living() {
-                write_record(
-                    bytes,
-                    &ClientboundRotateHead {
-                        entity_id: id,
-                        y_head_rot: sent.head_yaw,
-                    },
-                )?;
-            }
             write_record(
                 bytes,
                 &ClientboundSetEntityData {
@@ -365,12 +357,14 @@ impl MobTracker {
                     yaw: state.yaw,
                     pitch: state.pitch,
                 },
+                head_yaw: state.head_yaw,
                 on_ground: state.on_ground,
             },
         )?;
         self.sent.position = state.position;
         self.sent.yaw = ByteAngle::from_degrees(state.yaw);
         self.sent.pitch = ByteAngle::from_degrees(state.pitch);
+        self.sent.head_yaw = ByteAngle::from_degrees(state.head_yaw);
         if resync == Resync::Due {
             self.sent.on_ground = state.on_ground;
             self.since_sync = 0;
@@ -517,6 +511,7 @@ mod tests {
                 start_immediately: false,
             },
             look: Look::default(),
+            head_yaw: 0.0,
             on_ground: true,
         })
         .unwrap();
@@ -536,11 +531,64 @@ mod tests {
         );
     }
 
+    #[test]
+    fn trk_upd_008_a_sync_carries_the_head_yaw_and_no_rotate_head_follows() {
+        let mut states = fall(70);
+        let landing = states.iter().position(|state| state.on_ground).unwrap();
+        let landing = landing.div_ceil(3) * 3;
+        for state in &mut states[landing - 2..] {
+            state.head_yaw = 90.0;
+        }
+        let mut tracker = MobTracker::new(
+            states[0],
+            Entries::Living(LivingEntries::of(&states[0])),
+            &EntityTypeData::ZOMBIFIED_PIGLIN,
+            0,
+        );
+        let mut found = false;
+        for (tick, state) in (0..).zip(&states) {
+            tracker.record(*state);
+            let mut out = BytesMut::new();
+            tracker
+                .tick(ID, tick, &mut SubjectAttributes::default(), &mut out)
+                .unwrap();
+            let rotate = record(&ClientboundRotateHead {
+                entity_id: ID,
+                y_head_rot: ByteAngle::from_degrees(90.0),
+            })
+            .unwrap();
+            let sync_head = record(&ClientboundEntityPositionSync {
+                entity_id: ID,
+                position: PositionPath::Stepped {
+                    steps: vec![PositionStep {
+                        position: DVec3::new(0.5, FLOOR, 4.5),
+                        tick_offset: VarInt(3),
+                    }],
+                    start_immediately: false,
+                },
+                look: Look::default(),
+                head_yaw: 90.0,
+                on_ground: true,
+            })
+            .unwrap();
+            let has = |needle: &Bytes| {
+                out.windows(needle.len())
+                    .any(|window| window == &needle[..])
+            };
+            if has(&sync_head) {
+                found = true;
+                assert!(!has(&rotate), "the sync already carries the head yaw");
+            }
+        }
+        assert!(found, "the landing update sends a sync with the head yaw");
+    }
+
     fn sync(position: DVec3, on_ground: bool) -> Bytes {
         record(&ClientboundEntityPositionSync {
             entity_id: ID,
             position: PositionPath::Linear(position),
             look: Look::default(),
+            head_yaw: 0.0,
             on_ground,
         })
         .unwrap()
@@ -815,6 +863,7 @@ mod tests {
                         entity_id: ID,
                         position: path,
                         look: Look::default(),
+                        head_yaw: 0.0,
                         on_ground: false,
                     })
                     .unwrap();

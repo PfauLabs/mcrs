@@ -504,7 +504,7 @@ fn a_block_predicate_inside_its_own_component_stops_at_the_depth_limit() {
 
 #[test]
 fn a_writer_measures_the_depth_past_a_component_that_only_the_wire_form_holds() {
-    let wire_only = read_all(&unhex("01 01 01 00 3c 03 0b 0a00"), read_wire_with_length)
+    let wire_only = read_all(&unhex("01 01 01 00 3d 03 0b 0a00"), read_wire_with_length)
         .expect("entity data with a length prefix")
         .expect("a stone");
     let deepest = Chain {

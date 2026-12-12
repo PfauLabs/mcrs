@@ -7,8 +7,7 @@ use mcrs_minecraft_client_session::RequestedViewDistance;
 use mcrs_minecraft_gui_options::MenuOptionsSystems;
 use mcrs_minecraft_gui_scene::GuiConfig;
 use mcrs_minecraft_mesh_block::smooth_light::SmoothLight;
-use mcrs_minecraft_render_frame::Brightness;
-use mcrs_minecraft_render_frame::ImprovedTransparency;
+use mcrs_minecraft_render_frame::{Brightness, ImprovedFog, ImprovedTransparency};
 
 use mcrs_minecraft_client_sky::Clouds;
 use mcrs_minecraft_client_terrain::stream::LightOptions;
@@ -93,6 +92,7 @@ fn project_options(
     clouds: Option<ResMut<Clouds>>,
     brightness: Option<ResMut<Brightness>>,
     improved_transparency: Option<ResMut<ImprovedTransparency>>,
+    improved_fog: Option<ResMut<ImprovedFog>>,
     gui: Option<ResMut<GuiConfig>>,
 ) {
     view_distance.set_if_neq(requested_view_distance(&options));
@@ -121,6 +121,9 @@ fn project_options(
     }
     if let Some(mut improved_transparency) = improved_transparency {
         improved_transparency.set_if_neq(ImprovedTransparency(options.improved_transparency));
+    }
+    if let Some(mut improved_fog) = improved_fog {
+        improved_fog.set_if_neq(ImprovedFog(options.improved_fog));
     }
     if let Some(gui) = gui {
         gui.map_unchanged(|config| &mut config.scale)
@@ -164,6 +167,7 @@ mod tests {
             .init_resource::<Clouds>()
             .init_resource::<Brightness>()
             .init_resource::<ImprovedTransparency>()
+            .init_resource::<ImprovedFog>()
             .insert_resource(GuiConfig {
                 scale: 0,
                 cursor: None,
@@ -282,7 +286,7 @@ mod tests {
             PresentMode::AutoNoVsync
         );
 
-        let cases: [(fn(&mut ClientOptions), fn(&World) -> bool); 10] = [
+        let cases: [(fn(&mut ClientOptions), fn(&World) -> bool); 11] = [
             (
                 |options| options.fov = 90,
                 |world| world.resource::<FovOptions>().fov == 90,
@@ -306,6 +310,10 @@ mod tests {
             (
                 |options| options.improved_transparency = true,
                 |world| world.resource::<ImprovedTransparency>().0,
+            ),
+            (
+                |options| options.improved_fog = false,
+                |world| !world.resource::<ImprovedFog>().0,
             ),
             (
                 |options| options.vsync = true,

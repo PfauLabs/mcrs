@@ -131,8 +131,13 @@ public final class VanillaOracle {
                 i32(out, volume.stepBlockY());
                 i32(out, volume.stepBlockZ());
                 i32(out, volume.size());
-                for (int i = 0; i < volume.size(); i++) {
-                    i32(out, Float.floatToRawIntBits(buffer.get(i)));
+                for (int z = 0; z < volume.sizeZ(); z++) {
+                    for (int x = 0; x < volume.sizeX(); x++) {
+                        for (int y = 0; y < volume.sizeY(); y++) {
+                            int index = y + volume.sizeY() * (z + volume.sizeZ() * x);
+                            i32(out, Float.floatToRawIntBits(buffer.get(index)));
+                        }
+                    }
                 }
             }
         }

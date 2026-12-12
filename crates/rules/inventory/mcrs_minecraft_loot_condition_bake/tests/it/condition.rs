@@ -15,9 +15,12 @@ use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot_condition::{
     Condition, ConditionEvaluation, ContextParam, LootContext, LootInputs, ParamNotAllowed, Tool,
 };
-use mcrs_minecraft_loot_condition_bake::{ConditionBaker, ConditionFile};
+use mcrs_minecraft_loot_condition_bake::{
+    ConditionBaker, ConditionFile, ConditionProblem, ConditionRejection,
+};
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt_serde::from_tag;
 use mcrs_minecraft_predicate::{DamageSource, PredicateScratch};
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
@@ -114,6 +117,49 @@ fn loot_ctx_013_a_condition_reads_only_allowed_parameters() {
         let reads = condition(json).reads();
         let expected = refused.map_or(Ok(()), |param| Err(ParamNotAllowed { param, key_set }));
         assert_eq!(reads.check(key_set), expected, "{json}");
+    }
+}
+
+#[test]
+fn a_condition_is_validated_against_the_key_set_of_the_node() {
+    let cases = [
+        (
+            r#"{"type": "minecraft:entity_properties", "entity": "this"}"#,
+            Ok(()),
+        ),
+        (
+            r#"{"type": "minecraft:entity_properties", "entity": "attacker"}"#,
+            Err(ConditionRejection::NotAllowed(ParamNotAllowed {
+                param: ContextParam::AttackingEntity,
+                key_set: ContextKeySet::CommandPredicate,
+            })),
+        ),
+        (
+            r#"{"type": "minecraft:killed_by_player"}"#,
+            Err(ConditionRejection::NotAllowed(ParamNotAllowed {
+                param: ContextParam::LastDamagePlayer,
+                key_set: ContextKeySet::CommandPredicate,
+            })),
+        ),
+        (
+            r#"{"type": "minecraft:inverted", "term": "t:nope"}"#,
+            Err(ConditionRejection::Unresolved(
+                ConditionProblem::UnknownPredicate("t:nope".to_owned()),
+            )),
+        ),
+    ];
+    let items = test_item_table();
+    let names = RegistryNames::new(loot_registries(), &items);
+    for (json, expected) in cases {
+        let mut baker =
+            ConditionBaker::new(&test_corpus().0.0, loot_registries(), &names, &VANILLA)
+                .expect("the loot registries are declared");
+        let file: ConditionFile = serde_json::from_str(json).expect(json);
+        assert_eq!(
+            baker.validate(&file, ContextKeySet::CommandPredicate),
+            expected,
+            "{json}"
+        );
     }
 }
 
@@ -647,6 +693,23 @@ fn loot_cnd_014_weather_check_compares_each_present_field() {
         };
         let result = mob_test(&condition(&json), &mob_context(), &host);
         assert_eq!(result, (expected, fresh()), "{json} {rain:?} {thunder:?}");
+    }
+}
+
+#[test]
+fn loot_cnd_014_flags_decode_from_the_bytes_of_nbt() {
+    let cases = [
+        ("minecraft:weather_check", "raining", 1i8),
+        ("minecraft:weather_check", "thundering", 0),
+        ("minecraft:enchantment_active_check", "active", 1),
+    ];
+    for (kind, field, value) in cases {
+        let tag = NbtTag::Compound(NbtCompound::from_iter([
+            ("type".to_owned(), kind.into()),
+            (field.to_owned(), NbtTag::Byte(value)),
+        ]));
+        let decoded: Result<ConditionFile, _> = from_tag(tag);
+        assert!(decoded.is_ok(), "{kind} {field}: {decoded:?}");
     }
 }
 

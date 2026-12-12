@@ -1,5 +1,5 @@
 use crate::event::{Received, Trigger};
-use crate::join::{Configuration, Join, Joined};
+use crate::join::{AccessToken, Configuration, Join, Joined, LoginRefused, OnlineLogin};
 use crate::metrics::{PacketDispatcher, PlayTable};
 use crate::packet_io::PacketIo;
 use crate::{ConnectionState, RawConnection};
@@ -19,6 +19,7 @@ use bytes::Bytes;
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_lang::Language;
 use mcrs_minecraft_protocol::packets::common::serverbound::KeepAlive;
+use mcrs_minecraft_protocol::packets::configuration::clientbound::ClientboundDisconnect as ConfigurationDisconnect;
 use mcrs_minecraft_protocol::packets::configuration::serverbound::ServerboundFinishConfiguration;
 use mcrs_minecraft_protocol::packets::game::clientbound::{
     ClientboundBundleDelimiter, ClientboundDisconnect, ClientboundKeepAlive as GameKeepAlive,
@@ -56,6 +57,13 @@ pub enum ClientNetworkSystems {
 pub struct ClientNetworkPlugin {
     pub holds_vanilla_pack: bool,
     pub play: Option<PlayTable>,
+    pub account: Option<ClientAccount>,
+}
+
+#[derive(Resource, Clone, Debug)]
+pub struct ClientAccount {
+    pub profile_id: Uuid,
+    pub access_token: AccessToken,
 }
 
 #[derive(Component)]
@@ -163,8 +171,9 @@ pub struct ConnectionEnded {
 pub enum ConnectionEnd {
     Left,
     Kicked(Text),
-    JoinFailed(String),
+    JoinFailed(Text),
     Lost(String),
+    PacketError { packet: &'static str, cause: String },
 }
 
 impl fmt::Display for ConnectionEnd {
@@ -176,8 +185,18 @@ impl fmt::Display for ConnectionEnd {
                 "the server disconnected you: {}",
                 mcrs_minecraft_text_flatten::plain_text(&Language::default(), reason)
             ),
-            ConnectionEnd::JoinFailed(cause) => write!(f, "the connection failed: {cause}"),
+            ConnectionEnd::JoinFailed(cause) => write!(
+                f,
+                "the connection failed: {}",
+                mcrs_minecraft_text_flatten::plain_text(&Language::default(), cause)
+            ),
             ConnectionEnd::Lost(cause) => f.write_str(cause),
+            ConnectionEnd::PacketError { packet, cause } => {
+                write!(
+                    f,
+                    "the server sent a {packet} the client cannot handle: {cause}"
+                )
+            }
         }
     }
 }
@@ -185,7 +204,7 @@ impl fmt::Display for ConnectionEnd {
 #[derive(Component, Debug)]
 pub struct ClientSession;
 
-type JoinOutcome = Result<Joined, String>;
+type JoinOutcome = Result<Joined, Text>;
 
 #[derive(Component)]
 struct PendingJoin {
@@ -232,6 +251,9 @@ impl Plugin for ClientNetworkPlugin {
         if self.holds_vanilla_pack {
             app.insert_resource(HoldsVanillaPack);
         }
+        if let Some(account) = &self.account {
+            app.insert_resource(account.clone());
+        }
         if let Some(play) = self.play {
             app.insert_resource(ClientPlayTable(play));
         }
@@ -267,6 +289,7 @@ fn cancel_joins(pending: Query<Entity, With<PendingJoin>>, mut commands: Command
 fn start_joins(
     mut requests: MessageReader<JoinRequest>,
     holds_vanilla: Option<Res<HoldsVanillaPack>>,
+    account: Option<Res<ClientAccount>>,
     #[cfg(not(target_family = "wasm"))] runtime: Res<ClientRuntime>,
     pending: Query<Entity, With<PendingJoin>>,
     mut commands: Commands,
@@ -296,10 +319,15 @@ fn start_joins(
             username: request.username.clone(),
             profile_id: request
                 .profile_id
+                .or_else(|| account.as_ref().map(|account| account.profile_id))
                 .unwrap_or_else(|| offline_player_uuid(&request.username)),
             protocol_version: VERSION.protocol_version,
             view_distance: request.view_distance,
             holds_vanilla_pack: holds_vanilla.is_some(),
+            online: OnlineLogin {
+                access_token: account.map(|account| account.access_token.clone()),
+                ..OnlineLogin::default()
+            },
         };
         let (send, joined) = oneshot::channel();
         let joining = async move {
@@ -313,7 +341,7 @@ fn start_joins(
             })
             .await;
             if let Some(outcome) = outcome {
-                let _ = send.send(outcome.map_err(|e| format!("{e:#}")));
+                let _ = send.send(outcome.map_err(|error| join_failure_text(&error)));
             }
         };
         #[cfg(not(target_family = "wasm"))]
@@ -337,7 +365,7 @@ fn start_joins(
         reason = "the allocations happen only when a join completes or fails"
     )
 )]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(5))]
+#[cfg_attr(mcrs_lint, mcrs::alloc_sites(8))]
 fn collect_joins(
     mut pending: Populated<(Entity, &mut PendingJoin)>,
     play: Option<Res<ClientPlayTable>>,
@@ -349,7 +377,7 @@ fn collect_joins(
             Ok(outcome) => outcome,
             Err(oneshot::error::TryRecvError::Empty) => continue,
             Err(oneshot::error::TryRecvError::Closed) => {
-                Err("the join stopped without an outcome".to_owned())
+                Err(Text::text("the join stopped without an outcome"))
             }
         };
         let Joined {
@@ -403,6 +431,13 @@ pub fn offline_player_uuid(username: &str) -> Uuid {
     .into_uuid()
 }
 
+fn join_failure_text(error: &anyhow::Error) -> Text {
+    match error.downcast_ref::<LoginRefused>() {
+        Some(refused) => refused.0.clone(),
+        None => Text::text(format!("{error:#}")),
+    }
+}
+
 async fn connect_and_join(server: ServerAddress, join: Join) -> anyhow::Result<Joined> {
     #[cfg(not(target_family = "wasm"))]
     let io = PacketIo::connect(server).await?;
@@ -454,10 +489,12 @@ fn receive_packets(
                     break;
                 }
             };
-            let trigger = match connection
-                .dispatcher
-                .dispatch(state, packet.id, &packet.payload)
-            {
+            let trigger = match connection.dispatcher.dispatch_for(
+                connection.raw.login_version(),
+                state,
+                packet.id,
+                &packet.payload,
+            ) {
                 Ok(trigger) => trigger,
                 Err(malformed) => {
                     if let Some(line) = &malformed.log {
@@ -561,7 +598,7 @@ pub(crate) fn add_packet_observers(app: &mut App) {
     app.add_observer(on_configuration_packet::<configuration::ClientboundRegistryData<'static>>);
     app.add_observer(on_configuration_packet::<configuration::ClientboundUpdateTags<'static>>);
     app.add_observer(on_configuration_packet::<configuration::ClientboundKeepAlive>);
-    app.add_observer(on_configuration_packet::<configuration::ClientboundDisconnect>);
+    app.add_observer(on_configuration_disconnect);
     app.add_observer(on_configuration_packet::<configuration::ClientboundFinishConfiguration>);
     app.add_observer(on_disconnect);
     app.add_observer(on_start_configuration);
@@ -591,9 +628,26 @@ fn on_configuration_packet<R: Row>(
         Err(error) => close_connection_later(
             commands.reborrow(),
             event.entity,
-            ConnectionEnd::Lost(format!("{error:#}")),
+            ConnectionEnd::PacketError {
+                packet: <R::Packet<'static> as Packet>::NAME,
+                cause: format!("{error:#}"),
+            },
         ),
     }
+}
+
+fn on_configuration_disconnect(
+    event: On<Received<ConfigurationDisconnect>>,
+    mut commands: Commands,
+) {
+    let Some(disconnect) = event.packet() else {
+        return;
+    };
+    close_connection_later(
+        commands.reborrow(),
+        event.entity,
+        ConnectionEnd::Kicked(disconnect.reason),
+    );
 }
 
 fn on_disconnect(event: On<Received<ClientboundDisconnect>>, mut commands: Commands) {
@@ -700,6 +754,7 @@ mod tests {
         app.add_plugins(ClientNetworkPlugin {
             holds_vanilla_pack: false,
             play: None,
+            account: None,
         });
         let (failed, joined) = oneshot::channel();
         let join = app
@@ -745,6 +800,23 @@ mod tests {
         app.update();
         assert!(matches!(ended(&mut app)[..], [ConnectionEnd::Kicked(_)]));
         assert!(app.world().get_entity(entity).is_err());
+    }
+
+    #[test]
+    fn a_configuration_disconnect_packet_kicks_the_client() {
+        let runtime = runtime();
+        let (mut app, inbound, _) = client_app(&runtime);
+        let mut state = app.world_mut().query::<&mut ConnectionState>();
+        *state.single_mut(app.world_mut()).unwrap() = ConnectionState::Configuration;
+        deliver(
+            &runtime,
+            &inbound,
+            &ConfigurationDisconnect {
+                reason: Text::text("the server is restarting"),
+            },
+        );
+        app.update();
+        assert!(matches!(ended(&mut app)[..], [ConnectionEnd::Kicked(_)]));
     }
 
     fn body<P: Encode>(packet: &P) -> Bytes {

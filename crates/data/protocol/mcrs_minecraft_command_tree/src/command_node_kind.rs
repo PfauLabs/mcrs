@@ -1,5 +1,5 @@
 use crate::argument_parser::ArgumentParser;
-use mcrs_minecraft_resource::ResourceLocation;
+use crate::suggestion_type::SuggestionType;
 use std::borrow::Cow;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -9,6 +9,6 @@ pub enum CommandNodeKind<'a> {
     Argument {
         name: Cow<'a, str>,
         parser: ArgumentParser<'a>,
-        suggestions: Option<ResourceLocation<'a>>,
+        suggestions: Option<SuggestionType<'a>>,
     },
 }

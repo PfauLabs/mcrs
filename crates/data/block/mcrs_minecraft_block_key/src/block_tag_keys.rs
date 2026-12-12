@@ -540,6 +540,10 @@ pub const TRIGGERS_AMBIENT_DESERT_SAND_BLOCK_SOUNDS: TagKey<'static, crate::bloc
     TagKey::new(rl!("minecraft:triggers_ambient_desert_sand_block_sounds"));
 pub const TRIGGERS_AMBIENT_DRIED_GHAST_BLOCK_SOUNDS: TagKey<'static, crate::block_keys::Block> =
     TagKey::new(rl!("minecraft:triggers_ambient_dried_ghast_block_sounds"));
+pub const TRIGGERS_AMBIENT_ICE_BLOCK_SOUNDS: TagKey<'static, crate::block_keys::Block> =
+    TagKey::new(rl!("minecraft:triggers_ambient_ice_block_sounds"));
+pub const TRIGGERS_AMBIENT_ICE_CRYSTAL_SOUNDS: TagKey<'static, crate::block_keys::Block> =
+    TagKey::new(rl!("minecraft:triggers_ambient_ice_crystal_sounds"));
 pub const TURNS_INTO_DIRT_PATH: TagKey<'static, crate::block_keys::Block> =
     TagKey::new(rl!("minecraft:turns_into_dirt_path"));
 pub const TURNS_INTO_FARMLAND: TagKey<'static, crate::block_keys::Block> =
@@ -564,6 +568,8 @@ pub const WALL_HANGING_SIGNS: TagKey<'static, crate::block_keys::Block> =
     TagKey::new(rl!("minecraft:wall_hanging_signs"));
 pub const WALL_POST_OVERRIDE: TagKey<'static, crate::block_keys::Block> =
     TagKey::new(rl!("minecraft:wall_post_override"));
+pub const WALL_SIDE_SHAPE_OVERRIDE: TagKey<'static, crate::block_keys::Block> =
+    TagKey::new(rl!("minecraft:wall_side_shape_override"));
 pub const WALL_SIGNS: TagKey<'static, crate::block_keys::Block> =
     TagKey::new(rl!("minecraft:wall_signs"));
 pub const WALLS: TagKey<'static, crate::block_keys::Block> = TagKey::new(rl!("minecraft:walls"));

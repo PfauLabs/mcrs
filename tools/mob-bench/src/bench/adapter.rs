@@ -167,6 +167,7 @@ impl Target {
                         options.player_mode.as_str().to_owned(),
                     ),
                     ("MCRS_LAN_ANNOUNCE", "off".to_owned()),
+                    ("MCRS_ONLINE_MODE", "off".to_owned()),
                     ("BEVY_ASSET_ROOT", options.repo.display().to_string()),
                     ("RUST_LOG", "info,mcrs_tick=trace".to_owned()),
                     ("MCRS_PORT", options.port.to_string()),

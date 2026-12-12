@@ -1,4 +1,5 @@
 mod keyword;
+mod resource;
 mod time;
 
 use mcrs_command_reader::{Argument, Reader};

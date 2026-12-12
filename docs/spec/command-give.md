@@ -4,8 +4,8 @@
 | --- | --- |
 | Version | see `assets/minecraft/version.json` |
 | Permission requirement | `gamemasters` ([command-permissions.md](command-permissions.md), `PERM-CMD-001`) |
-| Parser ids | `brigadier:integer` (`3`), `minecraft:entity` (`6`), `minecraft:item_stack` (`14`) ([registries.json](../../assets/mcrs/reports/registries.json)) |
-| Clientbound packets | `add_entity` (`1`), `commands` (`16`), `container_set_content` (`18`), `container_set_slot` (`20`), `remove_entities` (`78`), `set_entity_data` (`101`), `sound` (`119`), `system_chat` (`124`), `take_item_entity` (`127`) ([packets.json](../../assets/mcrs/reports/packets.json)) |
+| Parser ids | `minecraft:integer` (`24`), `minecraft:entity` (`12`), `minecraft:item_stack` (`28`) ([registries.json](../../assets/mcrs/reports/registries.json)) |
+| Clientbound packets | `add_entity` (`1`), `commands` (`17`), `container_set_content` (`19`), `container_set_slot` (`21`), `remove_entities` (`79`), `set_entity_data` (`102`), `sound` (`120`), `system_chat` (`125`), `take_item_entity` (`128`) ([packets.json](../../assets/mcrs/reports/packets.json)) |
 
 This document specifies wire behavior, client agreement, and execution semantics of `/give`.
 
@@ -58,14 +58,14 @@ The command uses this syntax:
 give <targets> <item> [<count>]
 ```
 
-In the `commands` (`16`) packet, the server publishes one subtree under root for operators:
+In the `commands` (`17`) packet, the server publishes one subtree under root for operators:
 
 | Node | Type | Flags | Executable | Parser (`id`) | Wire properties |
 | --- | --- | --- | --- | --- | --- |
 | `give` | literal | `33` (`0x21`) | no | none | none |
-| `targets` | argument | `2` (`0x02`) | no | `minecraft:entity` (`6`) | `2` (`players_only = true`, `single = false`) |
-| `item` | argument | `6` (`0x06`) | yes | `minecraft:item_stack` (`14`) | none |
-| `count` | argument | `6` (`0x06`) | yes | `brigadier:integer` (`3`) | `flags = 1` (`has_min = true`), `min = 1` |
+| `targets` | argument | `2` (`0x02`) | no | `minecraft:entity` (`12`) | `2` (`players_only = true`, `single = false`) |
+| `item` | argument | `6` (`0x06`) | yes | `minecraft:item_stack` (`28`) | none |
+| `count` | argument | `6` (`0x06`) | yes | `minecraft:integer` (`24`) | `flags = 1` (`has_min = true`), `min = 1` |
 
 When `<count>` is absent, the command uses `count = 1`.
 The `item` node has no custom suggestions in the captured tree (flags `6`, no `0x10` bit).
@@ -248,7 +248,7 @@ The inventory-change advancement triggers fire on the insertion.
 
 ### `CMD-GIVE-010` Pickup sound broadcast
 
-For each part where `inserted == k` on a non-air item, the server sends `sound` (`119`) with:
+For each part where `inserted == k` on a non-air item, the server sends `sound` (`120`) with:
 
 - `sound_id = 654` (`minecraft:entity.item.pickup`, VarInt `655` on the wire),
 - `source = 7` (`players`),

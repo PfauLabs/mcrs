@@ -106,41 +106,31 @@ impl DeltaBase {
         bytes: &mut BytesMut,
     ) -> Result<()> {
         let next = Self::new(pose, tick);
-        all_or_nothing(bytes, |bytes| {
-            write_record(
-                bytes,
-                &ClientboundEntityPositionSync {
-                    entity_id: id,
-                    position: PositionPath::Linear(next.position),
-                    look: pose.look,
-                    on_ground: true,
-                },
-            )?;
-            self.write_head(id, next.yaw, bytes)
-        })?;
+        write_record(
+            bytes,
+            &ClientboundEntityPositionSync {
+                entity_id: id,
+                position: PositionPath::Linear(next.position),
+                look: pose.look,
+                head_yaw: pose.look.yaw,
+                on_ground: true,
+            },
+        )?;
         *self = next;
         Ok(())
     }
 
     pub(crate) fn keyframe(&self, id: VarInt, bytes: &mut BytesMut) -> Result<()> {
-        all_or_nothing(bytes, |bytes| {
-            write_record(
-                bytes,
-                &ClientboundEntityPositionSync {
-                    entity_id: id,
-                    position: PositionPath::Linear(self.position),
-                    look: self.look,
-                    on_ground: true,
-                },
-            )?;
-            write_record(
-                bytes,
-                &ClientboundRotateHead {
-                    entity_id: id,
-                    y_head_rot: self.yaw,
-                },
-            )
-        })
+        write_record(
+            bytes,
+            &ClientboundEntityPositionSync {
+                entity_id: id,
+                position: PositionPath::Linear(self.position),
+                look: self.look,
+                head_yaw: self.look.yaw,
+                on_ground: true,
+            },
+        )
     }
 
     fn write_head(&self, id: VarInt, head_yaw: ByteAngle, bytes: &mut BytesMut) -> Result<()> {
@@ -213,6 +203,7 @@ mod tests {
             entity_id: id,
             position: PositionPath::Linear(DVec3::new(x, 64.0, 0.0)),
             look: Look::default(),
+            head_yaw: 0.0,
             on_ground: true,
         })
     }

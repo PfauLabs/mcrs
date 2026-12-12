@@ -104,7 +104,7 @@ player at level `gamemasters`, type `/tell @`. The suggestion list shows the sel
     The client sends a command input when the client parse fails
     (`client-chat.md`, CHAT-SEND-002).
 - **Edge cases:** an implementation can lack the grammar of a parser id. Then the client
-  must read the argument as `brigadier:string` in the mode `greedy`, with the suggestion
+  must read the argument as `minecraft:greedy_string`, with the suggestion
   type `minecraft:ask_server`. The client must still send the input.
 
 Provenance: `source_suggested`. Kind: unspecified for the edge case; client agreement for the
@@ -120,6 +120,25 @@ The client sends `chat_command` with `gamemode x`, and the server replies with a
   child context. CCMD-HL-001 colours only the arguments of the last child context.
 
 Provenance: `library_source`. Kind: client agreement. Confidence: high.
+
+### CCMD-TREE-004: Registry elements in the client parse
+
+- **Inputs:** an argument whose grammar reads a registry element or a tag of a registry, the
+  registries that the client holds, and the enabled features of the client.
+- **Behavior:**
+  1. The client looks the key up in its own registry.
+  2. For the registries `minecraft:item`, `minecraft:block`, `minecraft:entity_type`,
+     `minecraft:game_rule`, `minecraft:menu`, `minecraft:potion` and `minecraft:mob_effect`,
+     the lookup finds an element only when the enabled features include the required features
+     of that element. Else the key is not found.
+  3. The suggestions of the argument (CCMD-SUG-001) list the same elements as step 2 finds.
+  4. For a registry that a data pack can load and that the client does not hold, the lookup in
+     the parse accepts each key and each tag. The parse of such an argument does not fail on the
+     key. The suggestions of that argument need the server (CCMD-SUG-002).
+- **Postconditions:** the client parse of an element that a disabled feature hides gives the
+  same error as an unknown key, and the suggestion list does not show that element.
+
+Provenance: `source_suggested`. Kind: client agreement. Confidence: medium.
 
 ---
 

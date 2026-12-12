@@ -2,7 +2,7 @@
 
 | Field | Value |
 |-------|-------|
-| Parser ids | `brigadier:double` 2, `minecraft:entity` 6, `minecraft:block_pos` 8, `minecraft:nbt_path` 23 |
+| Parser ids | `minecraft:double` 11, `minecraft:entity` 12, `minecraft:block_pos` 1, `minecraft:nbt_path` 35 |
 
 Version: see `assets/minecraft/version.json`. Source of the parser ids: `assets/mcrs/reports/registries.json`, registry
 `minecraft:command_argument_type`.
@@ -42,11 +42,11 @@ data                                                 require command_level gamem
 │   ├── entity
 │   │   └── <target: minecraft:entity>               executable; one entity (0x01)
 │   │       └── <path: minecraft:nbt_path>           executable
-│   │           └── <scale: brigadier:double>        executable
+│   │           └── <scale: minecraft:double>        executable
 │   ├── block
 │   │   └── <target: minecraft:block_pos>            executable
 │   │       └── <path: minecraft:nbt_path>           executable
-│   │           └── <scale: brigadier:double>        executable
+│   │           └── <scale: minecraft:double>        executable
 │   └── storage                                      (out of scope)
 ├── remove                                           (out of scope)
 └── modify                                           (out of scope)

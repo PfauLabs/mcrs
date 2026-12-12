@@ -36,7 +36,7 @@ fn the_frame_refuses_bytes_that_have_no_bounds() {
         (
             "unknown type id",
             Form::Bare,
-            vec![0x01, 0x01, 0x01, 0x00, 0x7a],
+            vec![0x01, 0x01, 0x01, 0x00, 0x7b],
             false,
         ),
         (

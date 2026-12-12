@@ -14,6 +14,7 @@
         "sound": "minecraft:entity.generic.drink",
         "has_consume_particles": false
       },
+      "minecraft:dispense_behavior": "minecraft:potion",
       "minecraft:enchantments": {},
       "minecraft:interact_animation": {},
       "minecraft:item_model": "minecraft:potion",

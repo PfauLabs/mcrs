@@ -4,9 +4,7 @@ use mcrs_minecraft_protocol::decode::{PacketDecoder, PacketFrame};
 use mcrs_minecraft_protocol::packets::common::serverbound::ClientInformation;
 use mcrs_minecraft_protocol::packets::configuration::clientbound::ClientboundFinishConfiguration;
 use mcrs_minecraft_protocol::packets::configuration::serverbound::ServerboundClientInformation as ConfigurationClientInformation;
-use mcrs_minecraft_protocol::packets::login::clientbound::{
-    ClientboundLoginFinishedWithOptions, OptionFlags,
-};
+use mcrs_minecraft_protocol::packets::login::clientbound::{ClientboundLoginFinished, OptionFlags};
 use mcrs_minecraft_protocol::profile::GameProfile;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{
@@ -37,7 +35,7 @@ impl Server {
         let mut server = Self::accept(listener)?;
         let _handshake = server.next_frame()?;
         let _hello = server.next_frame()?;
-        server.send(&ClientboundLoginFinishedWithOptions {
+        server.send(&ClientboundLoginFinished {
             profile: GameProfile {
                 id: Uuid::nil(),
                 username: Bounded("Steve"),
