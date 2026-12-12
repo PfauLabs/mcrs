@@ -359,6 +359,66 @@ mod tests {
             app.update();
         }
 
+        fn assert_disconnect_screens(app: &mut App) {
+            let shown = |app: &App| {
+                (
+                    stacked(app),
+                    caption(app, disconnected_screen::TITLE),
+                    caption(app, disconnected_screen::REASON),
+                )
+            };
+            let disconnected = |title: &str, reason: &str| {
+                (
+                    vec![Stacked::Disconnected],
+                    title.to_owned(),
+                    reason.to_owned(),
+                )
+            };
+            assert_eq!(shown(app), disconnected("Connection Lost", "Timed out"));
+            click(app, 150, 145);
+            assert_eq!(stacked(app), [Stacked::Title]);
+
+            app.world_mut()
+                .write_message(LocalServerStopped(Err(LocalServerError::Held)));
+            app.update();
+            let locked = disconnected(
+                "Failed to access world",
+                "Locked by another running instance of Minecraft.",
+            );
+            assert_eq!(shown(app), locked);
+            let late = app.world_mut().spawn_empty().id();
+            end(app, late, ConnectionEnd::Lost("Timed out".to_owned()));
+            assert_eq!(shown(app), locked, "the screen keeps its reason");
+            click(app, 150, 145);
+
+            let session = app.world_mut().spawn_empty().id();
+            end(
+                app,
+                session,
+                ConnectionEnd::JoinFailed(Text::text("Connection refused")),
+            );
+            assert_eq!(
+                shown(app),
+                disconnected("Failed to connect to the server", "Connection refused")
+            );
+            click(app, 150, 145);
+
+            let session = app.world_mut().spawn_empty().id();
+            let invalid_session =
+                Text::translate("disconnect.loginFailedInfo.invalidSession", Vec::new());
+            end(
+                app,
+                session,
+                ConnectionEnd::JoinFailed(Text::translate(
+                    "disconnect.loginFailedInfo",
+                    [invalid_session],
+                )),
+            );
+            let (_, _, reason) = shown(app);
+            assert!(reason.starts_with("Failed to log in: "), "{reason}");
+            assert!(!reason.contains("loginFailedInfo"), "{reason}");
+        }
+
         #[test]
         fn the_screens_follow_the_session_into_a_world_and_out_of_it() {
             let mut app = session_app();
@@ -419,63 +479,7 @@ mod tests {
                 session,
                 ConnectionEnd::Lost("Timed out".to_owned()),
             );
-            let shown = |app: &App| {
-                (
-                    stacked(app),
-                    caption(app, disconnected_screen::TITLE),
-                    caption(app, disconnected_screen::REASON),
-                )
-            };
-            let disconnected = |title: &str, reason: &str| {
-                (
-                    vec![Stacked::Disconnected],
-                    title.to_owned(),
-                    reason.to_owned(),
-                )
-            };
-            assert_eq!(shown(&app), disconnected("Connection Lost", "Timed out"));
-            click(&mut app, 150, 145);
-            assert_eq!(stacked(&app), [Stacked::Title]);
-
-            app.world_mut()
-                .write_message(LocalServerStopped(Err(LocalServerError::Held)));
-            app.update();
-            let locked = disconnected(
-                "Failed to access world",
-                "Locked by another running instance of Minecraft.",
-            );
-            assert_eq!(shown(&app), locked);
-            let late = app.world_mut().spawn_empty().id();
-            end(&mut app, late, ConnectionEnd::Lost("Timed out".to_owned()));
-            assert_eq!(shown(&app), locked, "the screen keeps its reason");
-            click(&mut app, 150, 145);
-
-            let session = app.world_mut().spawn_empty().id();
-            end(
-                &mut app,
-                session,
-                ConnectionEnd::JoinFailed(Text::text("Connection refused")),
-            );
-            assert_eq!(
-                shown(&app),
-                disconnected("Failed to connect to the server", "Connection refused")
-            );
-            click(&mut app, 150, 145);
-
-            let session = app.world_mut().spawn_empty().id();
-            let invalid_session =
-                Text::translate("disconnect.loginFailedInfo.invalidSession", Vec::new());
-            end(
-                &mut app,
-                session,
-                ConnectionEnd::JoinFailed(Text::translate(
-                    "disconnect.loginFailedInfo",
-                    [invalid_session],
-                )),
-            );
-            let (_, _, reason) = shown(&app);
-            assert!(reason.starts_with("Failed to log in: "), "{reason}");
-            assert!(!reason.contains("loginFailedInfo"), "{reason}");
+            assert_disconnect_screens(&mut app);
         }
 
         #[test]

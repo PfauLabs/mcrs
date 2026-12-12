@@ -58,6 +58,62 @@ pub(crate) fn video_settings_screen(
         "options.videoTitle",
         GuiExtent::new(DONE_BUTTON_WIDTH, BUTTON_HEIGHT),
     )?;
+    let mut list = OptionList::new(screen);
+    let [
+        display,
+        max_framerate,
+        vsync,
+        gui_scale,
+        fullscreen,
+        brightness,
+    ] = display_widgets(&mut list, language, font, options, max_gui_scale)?;
+    let [
+        quality,
+        render_distance,
+        simulation_distance,
+        smooth_lighting,
+        clouds,
+        menu_background_blur,
+        improved_fog,
+        improved_transparency,
+    ] = quality_widgets(&mut list, language, font, options)?;
+    Some([
+        title,
+        list.into_widget(),
+        display,
+        max_framerate,
+        vsync,
+        gui_scale,
+        fullscreen,
+        brightness,
+        quality,
+        render_distance,
+        simulation_distance,
+        smooth_lighting,
+        clouds,
+        menu_background_blur,
+        improved_fog,
+        improved_transparency,
+        done,
+    ])
+}
+
+fn boolean_button(language: &ClientLanguage, id: WidgetId, name_key: &str, value: bool) -> Widget {
+    Widget::new(
+        id,
+        GuiRect::default(),
+        boolean_caption(language, name_key, value),
+        WidgetKind::CycleButton(CycleButton::boolean(value)),
+    )
+}
+
+fn display_widgets(
+    list: &mut OptionList,
+    language: &ClientLanguage,
+    font: &Font,
+    options: &ClientOptions,
+    max_gui_scale: u32,
+) -> Option<[Widget; 6]> {
     let gui_scale_values = usize::try_from(max_gui_scale).ok()?.checked_add(1)?;
     let gui_scale_index = usize::try_from(options.gui_scale.min(max_gui_scale)).ok()?;
     let framerate_slider = Slider::range(
@@ -65,6 +121,53 @@ pub(crate) fn video_settings_screen(
         i32::from(MAX_FRAMERATE_RANGE.end() / MAX_FRAMERATE_STEP),
         i32::from(options.max_framerate / MAX_FRAMERATE_STEP),
     )?;
+    let display =
+        list.section_label(DISPLAY, language.get("options.video.display.header"), font)?;
+    let [max_framerate, vsync] = list.option_row([
+        Widget::new(
+            MAX_FRAMERATE,
+            GuiRect::default(),
+            max_framerate_caption(language, options.max_framerate),
+            WidgetKind::Slider(framerate_slider),
+        ),
+        boolean_button(language, VSYNC, "options.vsync", options.vsync),
+    ])?;
+    let [gui_scale, fullscreen] = list.option_row([
+        Widget::new(
+            GUI_SCALE,
+            GuiRect::default(),
+            gui_scale_caption(language, options.gui_scale),
+            WidgetKind::CycleButton(CycleButton::new(gui_scale_values, gui_scale_index)?),
+        ),
+        boolean_button(
+            language,
+            FULLSCREEN,
+            "options.fullscreen",
+            options.fullscreen,
+        ),
+    ])?;
+    let [brightness] = list.option_row([Widget::new(
+        BRIGHTNESS,
+        GuiRect::default(),
+        brightness_caption(language, options.brightness),
+        WidgetKind::Slider(Slider::continuous(f64::from(options.brightness))),
+    )])?;
+    Some([
+        display,
+        max_framerate,
+        vsync,
+        gui_scale,
+        fullscreen,
+        brightness,
+    ])
+}
+
+fn quality_widgets(
+    list: &mut OptionList,
+    language: &ClientLanguage,
+    font: &Font,
+    options: &ClientOptions,
+) -> Option<[Widget; 8]> {
     let view_distance = options.view_distance.unwrap_or(VIEW_DISTANCE_DEFAULT);
     let render_distance_slider = Slider::range(
         i32::from(*VIEW_DISTANCE_RANGE.start()),
@@ -81,41 +184,6 @@ pub(crate) fn video_settings_screen(
         i32::from(*MENU_BACKGROUND_BLUR_RANGE.end()),
         i32::from(options.menu_background_blur),
     )?;
-    let boolean_button = |id, name_key, value| {
-        Widget::new(
-            id,
-            GuiRect::default(),
-            boolean_caption(language, name_key, value),
-            WidgetKind::CycleButton(CycleButton::boolean(value)),
-        )
-    };
-    let mut list = OptionList::new(screen);
-    let display =
-        list.section_label(DISPLAY, language.get("options.video.display.header"), font)?;
-    let [max_framerate, vsync] = list.option_row([
-        Widget::new(
-            MAX_FRAMERATE,
-            GuiRect::default(),
-            max_framerate_caption(language, options.max_framerate),
-            WidgetKind::Slider(framerate_slider),
-        ),
-        boolean_button(VSYNC, "options.vsync", options.vsync),
-    ])?;
-    let [gui_scale, fullscreen] = list.option_row([
-        Widget::new(
-            GUI_SCALE,
-            GuiRect::default(),
-            gui_scale_caption(language, options.gui_scale),
-            WidgetKind::CycleButton(CycleButton::new(gui_scale_values, gui_scale_index)?),
-        ),
-        boolean_button(FULLSCREEN, "options.fullscreen", options.fullscreen),
-    ])?;
-    let [brightness] = list.option_row([Widget::new(
-        BRIGHTNESS,
-        GuiRect::default(),
-        brightness_caption(language, options.brightness),
-        WidgetKind::Slider(Slider::continuous(f64::from(options.brightness))),
-    )])?;
     let quality =
         list.section_label(QUALITY, language.get("options.video.quality.header"), font)?;
     let [render_distance, simulation_distance] = list.option_row([
@@ -137,7 +205,12 @@ pub(crate) fn video_settings_screen(
         ),
     ])?;
     let [smooth_lighting, clouds] = list.option_row([
-        boolean_button(SMOOTH_LIGHTING, "options.ao", options.smooth_light),
+        boolean_button(
+            language,
+            SMOOTH_LIGHTING,
+            "options.ao",
+            options.smooth_light,
+        ),
         Widget::new(
             CLOUDS,
             GuiRect::default(),
@@ -152,12 +225,17 @@ pub(crate) fn video_settings_screen(
         WidgetKind::Slider(blur_slider),
     );
     menu_background_blur.tooltip = Some(TooltipDelay::default());
-    let mut improved_fog =
-        boolean_button(IMPROVED_FOG, "options.improvedFog", options.improved_fog);
+    let mut improved_fog = boolean_button(
+        language,
+        IMPROVED_FOG,
+        "options.improvedFog",
+        options.improved_fog,
+    );
     improved_fog.tooltip = Some(TooltipDelay::default());
     let [menu_background_blur, improved_fog] =
         list.option_row([menu_background_blur, improved_fog])?;
     let mut improved_transparency = boolean_button(
+        language,
         IMPROVED_TRANSPARENCY,
         "options.improvedTransparency",
         options.improved_transparency,
@@ -165,14 +243,6 @@ pub(crate) fn video_settings_screen(
     improved_transparency.tooltip = Some(TooltipDelay::default());
     let [improved_transparency] = list.option_row([improved_transparency])?;
     Some([
-        title,
-        list.into_widget(),
-        display,
-        max_framerate,
-        vsync,
-        gui_scale,
-        fullscreen,
-        brightness,
         quality,
         render_distance,
         simulation_distance,
@@ -181,7 +251,6 @@ pub(crate) fn video_settings_screen(
         menu_background_blur,
         improved_fog,
         improved_transparency,
-        done,
     ])
 }
 
