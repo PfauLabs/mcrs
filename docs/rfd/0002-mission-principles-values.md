@@ -19,7 +19,7 @@ and map renderer writes its own protocol, its own NBT and its own idea of a chun
 the day they stop, because taking a crate from mcrs is easier than writing one. Large servers
 that run mcrs, and Java mods that call into its crates for speed, follow from that. They are
 welcome results and they are not the goal. Adoption measures the mission, and the number of
-crates does not. A crate boundary that claims reuse serves a user that somebody can name.
+crates does not. A crate that claims reuse has a user that RFD 51 accepts as evidence.
 
 So the first user of mcrs is a developer who builds on its crates. The server and the client
 in this repository are two such programs, and they prove that the crates are enough. When a
@@ -34,10 +34,11 @@ keeps what a player sees and builds the engine again on an ECS, so that the tick
 over every core by what each piece of work touches.
 
 A set of libraries. The server and the client are two programs assembled from the same crates.
-A proxy, a bot, a lobby, a minigame server, an anti-cheat, a live map, a skin viewer or a save
-editor takes the capabilities it needs. It pays for nothing that it does not use. The cost is
-dependencies, compile time and concepts to learn, not the number of crates. Vanilla gameplay is
-one more module, and a server can run without it.
+A proxy, a bot, a lobby, a minigame server, an anti-cheat, a live map, a skin viewer and a save
+editor are such programs too. Each one takes the capabilities that it needs, and it pays for
+nothing that it does not use. The cost is dependencies, compile time and concepts to learn. The
+number of crates is not the measure, but each crate adds concepts. Vanilla gameplay is one more
+module, and a server can run without it.
 
 In parallel. The design target is ten thousand players in one dimension with an unmodified
 vanilla client, and a hundred thousand or more simulated entities at twenty ticks per second.
@@ -79,79 +80,69 @@ The game decides behaviour and data, and never the shape of the code. Layouts, c
 ordering and what the player observes come from the game. Its object graph does not.
 
 Independent capabilities, cohesive implementation. A user takes a capability without the
-capabilities that it does not need. A crate is a unit of reuse, of dependency management and of
-compilation, not only of responsibility. Modules separate the responsibilities inside a crate. A
-type and the operations that keep its invariants stay together, unless a boundary between them
-gives a concrete benefit. A data contract can be a crate of its own when that keeps a useful
-direction of dependencies.
-
-Pure logic does not depend on Bevy, and that rule does not ask for one crate for each pure
-operation. Each boundary has a cost, and the boundary must justify it. Code that moves across a
-boundary and keeps its coupling is not a decomposition. RFD 51 gives the rules for a crate
-boundary. A library crate does not choose a path, read a configuration file or read an
-environment variable, and it does not panic on input that a caller can get wrong.
+capabilities that it does not need. A crate keeps its dependency tree small. Logic lives in
+crates that do not need Bevy, and that rule does not ask for one crate for each operation.
+Modules separate the responsibilities inside a crate. A type and the operations that keep its
+invariants stay together. A cut between two crates needs a reason that RFD 51 accepts. Code that
+moves across a cut and keeps its coupling is not a decomposition. A library crate does not
+choose a path, read a configuration file or read an environment variable, and it does not panic
+on input that a caller can get wrong.
 
 Nothing in the design stands in the way of scale. The result of the simulation does not depend
-on the number of threads. Authoritative state has one owner, and derived state names the truth
-that it comes from. The tick never waits for blocking I/O or for an external service. A phase
-barrier, a sync point of the scheduler, a necessary data dependency and bounded backpressure are
-not waits in this sense.
+on the number of threads. Authoritative state has one owner. Derived state has one function that
+builds it from the truth, and nothing else writes it. The tick never waits. It does not sleep,
+block on I/O or on a receive, take a lock, or join a task that is not finished. A kernel does not
+read the wall clock. The tick takes the work that is ready and continues. A barrier between the
+phases of one tick is not a wait.
 
 A claim is something that somebody can check. "Works" needs a test, or a run that a person can
 watch. A goal is labelled as a goal. A number has the command that produced it, and a
 comparison with another server waits until the compared feature is complete. A metric is
 evidence about a goal. A change that moves the metric and not the goal makes a false claim.
 
-Architecture before metrics. A lint or a count constrains a design; it does not define a good
-design. A change that removes a diagnostic and keeps the problem is not a fix. Nobody adds a
-trait, a wrapper, a module, a crate, a callback or an intermediate representation only to satisfy
-a structural rule. When no check reports a diagnostic, the code complies with the checks that
-exist, and nothing more is shown. An agent never disables a check, and it adds no exception to
-one by its own decision.
+Architecture before metrics. A lint or a count constrains a design. It does not define a good
+design. A change that removes a finding and keeps the problem is not a fix. Nobody adds a trait,
+a wrapper, a module, a crate, a callback or an intermediate representation only to satisfy a
+lint. When no check reports a finding, the code complies with the checks that exist, and nothing
+more is shown. An agent never disables a check, and it runs every check before a push. An agent
+adds an `#[expect]` only where a published rule allows it, and it states the reason there.
 
 When a rule and a correct design conflict, the conflict is investigated and never hidden. The
 procedure has six steps.
 
 1. Find the root cause of the conflict.
-2. Find the solution that is correct for the semantics of the code.
-3. Check that the rule applies to this case.
+2. Check that the rule applies to this case.
+3. Find the design that is correct for the semantics of the code.
 4. Make a minimal reproducer of the conflict.
-5. Propose a correction of the rule or of the analyzer.
-6. Give each conflict that stays to the maintainer, with the evidence.
+5. Propose a correction of the rule or of the lint.
+6. Give each conflict that stays to the maintainer, with the evidence. The maintainer judges
+   the design.
 
 A person answers for what carries their name. Agents write most of the code and the text. The
 person who merges a change answers for its result and for every consequence of every line in it.
 Evidence is how the person knows the result; the lines remain the person's. A contributor's pull
 request stays the contributor's. An agent can make a choice inside a published determination. A
-new determination, a change to a determination and an exception to a principle belong to a
-person, as RFD 1 says.
+new determination, a change to a determination and an exception to a rule belong to the
+maintainer, as RFD 1 says.
 
 ## Values
 
 Values are in tension with one another, and each of them turns harmful when it is followed to
 the end.
 
-Less code. The goal is less essential complexity: fewer concepts and fewer paths for a reader,
-not fewer lines or files. Less code has fewer defects and costs the reader less. A shared helper
-comes before a second copy of one concept, but two similar fragments can be two concepts. A
-deletion is a result when the code does not return in another place.
+Less code. The goal is fewer concepts and fewer paths for a reader, not fewer lines or files.
+Less code has fewer defects and costs the reader less. A shared helper comes before a second copy
+of one concept. Two fragments are one concept when a change to the rule that they encode changes
+both. A deletion is a result when the code does not return in another place.
 
 Simplicity that can grow. The design is the simplest one that is correct today, shaped so that
 the scalable version is a change to it and not a replacement. A correct design satisfies its
-requirements. Modularity keeps a design correct while it changes; it does not make a design
+requirements. Modularity keeps a design correct while it changes. It does not make a design
 correct.
 
-Cohesion. Code that people understand, use and change together stays together, unless a
-separation gives a meaningful benefit. A small file is not a simple file, and a small crate is not
-an independent crate. The cost to understand code includes the whole path that a reader follows
-through files and crates. Neither the number of files nor the number of crates measures quality.
-Coupling through a stable contract can be the intent of a design.
-
-Code has five levels: a function or a type, a module, a file, a crate and the workspace. Each
-boundary above a function or a type is a separate decision with its own reasons. A module
-separates responsibilities. A file holds code in the size that a reader can follow. A crate is a
-unit of reuse, dependencies and compilation. The workspace sets the direction of dependencies
-through its layers.
+Cohesion. Code that people understand, use and change together stays together. The cost to
+understand code includes the whole path that a reader follows through files and crates. Neither
+the number of files nor the number of crates measures quality.
 
 Correctness in the types. A function that can fail says so in its signature. A visible error
 is better than a silent wrong value.
@@ -173,11 +164,11 @@ first kind. Items and inventories, block simulation, commands and player events 
 second. A part that people take whole is one capability. It becomes more than one crate only for
 a reason that RFD 51 accepts, and never because of the size of its parts.
 
-One way to do one thing. Two mechanisms for one semantic requirement are a duplicate, and one of
-them goes. Two mechanisms for two different semantic requirements are not a duplicate. A second
-mechanism for one requirement needs a second consumer and a measurement. A consumer is production
-code in another module or crate; a test and a planned implementation are not consumers. A
-migration ends with the old path deleted, and a re-export of the old path is not a deletion.
+One way to do one thing. A second mechanism for one requirement stays only when a second user
+exists and a measurement shows that the first mechanism cannot serve it. Otherwise one of them
+goes. In this paragraph a user is production code that exists, in another module or crate. A
+test and a planned implementation are not users. A migration ends with the old path deleted, and a re-export of the
+old path is not a deletion.
 
 Vanilla by default. The game is evidence of what a player expects, so mcrs does what the game
 does until someone shows that the behaviour is a defect. The evidence decides, and Mojang's
@@ -199,9 +190,9 @@ Code that reads without help. Code has no comments, because a comment lets a poo
 An API is obvious to a person who has not read the rest of the code. Text is plain and short. A
 reason that the code cannot show lives in a place that a reader finds from the code.
 
-- A constraint of behaviour is a rule of a specification. The name of the test that checks the rule
-  holds the rule id in snake case, for example `..._chb_hud_003`. A search for the id finds the
-  rule.
+- A constraint of behaviour is a rule of a specification. The name of the test that checks the
+  rule holds the rule id in snake case, for example `..._chb_hud_003`. A search for the id finds
+  the rule.
 - A reason of design is in an RFD. The commit that makes the design names the RFD in its
   message, so `git log` on the file finds the RFD.
 - A local invariant is in a type or a name that makes it hold, or in the name of the test that
@@ -215,18 +206,15 @@ Show it. A running client, a screenshot, a video or a measurement comes before t
 The maintainer's attention. It is the scarcest resource of the project. An agent finds out by
 itself what can be found out, and brings a decision as options with a recommendation. A local
 saving that raises the complexity of the whole is not a saving. The cost of a change includes
-future review, navigation, diagnosis, refactoring and the work of downstream users. A rule that
-blocks a good design comes to the maintainer as a question about the rule.
+future review, navigation, diagnosis, refactoring and the work of the users of the crates. A
+rule that blocks a good design comes to the maintainer as a question about the rule.
 
 Momentum. The part that gives most of the result ships first. A feature can be minimal. Its
 design cannot be wrong.
 
-Principles and the other mandatory requirements set the space of allowed designs. Inside that
-space, a design weighs correctness, clarity, cohesion, reuse, encapsulation, performance, use of
-resources, compile cost, maintenance cost and speed of delivery. No numeric score combines them,
-and their weights differ from one subsystem to another. Correctness is not traded for another
-quality. An organisational rule, such as a limit, a count or a layout of files, ranks below each
-principle and each value.
+When these conflict, correctness comes first, then clarity, then speed of delivery. A numeric
+limit or a rule of file layout yields to a principle or a value only by the procedure of
+"Architecture before metrics". The maintainer decides each such case.
 
 ## Options
 
@@ -257,63 +245,147 @@ These are the strongest objections that the text does not already answer.
 - "Simple where people build" asks entity physics to stay simple even when a faster form
   exists, and entity physics is the hot path of the scale target. The answer is that scale
   comes from the engine around a simple kernel, not from inside the kernel.
-- The review pass of RFD 1 has not run on the amendment of 2026-12-12. Its objections go here.
+
+The review pass of RFD 1 read the amendment of 2026-12-12. Its strongest objection is that RFD 1
+records a change to a determination in a note and never overwrites it. It stands. The maintainer
+chose to amend the text in place. The note in section "Status" quotes each old paragraph whole,
+so no old text is lost. The text changed after that pass, so a new pass reads it before the
+merge.
 
 ## Status
 
-2026-12-12: the maintainer amended the mission, four principles, six values and the sentence on
-conflicts between values, and added one principle and one value. The text above is the new text. Each item below gives the
-old text and the reason. The cause of the change was an audit of the crate cuts of
-2026-12-06 to 2026-12-11. In those cuts the count of RFD 14 took the force of a principle, and
-agents moved code to satisfy counts. RFD 51 supersedes RFD 14 and RFD 26 in the same change.
+2026-12-12: the maintainer amended two paragraphs of the mission, four principles, six values
+and the sentence on conflicts. The maintainer also added the principle "Architecture before
+metrics" and the value "Cohesion". The text above is the new text. The cause was an audit of
+the crate cuts of 2026-12-06 to 2026-12-11. In those cuts the count of RFD 14 took the force of
+a principle, and agents moved code to satisfy counts. RFD 51 supersedes RFD 14 and RFD 26 in the
+same change. Each item below quotes the old paragraph whole and gives the reason.
 
-- Mission. Added: adoption measures the mission, not the number of crates, and a crate boundary
-  that claims reuse serves a user that somebody can name. Reason: a split "for users" was read as a service to the
-  mission without a real user.
-- "A set of libraries". Old: "takes the crates it needs and nothing else". New: it takes the
-  capabilities that it needs and pays for nothing that it does not use. Reason: "nothing else"
-  was read as "the smallest possible crate". The cost is dependencies, compile time and concepts.
-- "Every part can be taken alone". Old: "Every part can be taken alone. A crate has one job and
-  a small dependency tree. Logic lives in crates that do not need Bevy." New: "Independent
-  capabilities, cohesive implementation". Reason: "one job" and "small" have no measure, so the
-  15-entry count stood in for them.
-- "Nothing in the design stands in the way of scale". Old: "State has one owner. The tick never
-  waits." New: authoritative state has one owner, and derived state names its source. The tick
-  never waits for blocking I/O or for an external service, and the text names what is not a
-  wait. Reason: the old text did not separate a copy from a second owner, and did not separate a
-  phase barrier from a blocking call.
-- "A claim is something that somebody can check". Added: a change that moves a metric and not
-  its goal makes a false claim.
-- "Architecture before metrics". New principle, with the procedure for a conflict between a rule
-  and a design. Reason: no text said what to do when a rule blocks a correct design.
-- "A person answers for what carries their name". Added: what an agent can decide and what
-  belongs to a person. Reason: RFD 14 and RFD 48 recorded determinations that a coordinator
-  agent made, and RFD 1 does not allow that.
-- "Less code". Old: "Less code has fewer defects and costs the reader less. A shared helper comes
-  before a second copy, and a deletion is a result." New: the goal is less essential complexity,
-  two similar fragments can be two concepts, and a deletion counts when the code does not return.
-- "Simplicity that can grow". Old: "The design is the simplest one that works today" and "A design
-  that is modular and easy to change is already correct." New: the simplest design that is
-  correct today, and a correct design satisfies its requirements, and modularity keeps that
-  correctness but does not establish it.
-- "Cohesion". New value, with the five levels of code. Reason: no value spoke against
-  fragmentation.
-- "Simple where people build, complex where they swap". Added: a part that people take whole is
-  one capability, and it splits only for a reason of RFD 51.
-- "One way to do one thing". Old: "A second mechanism beside a first one needs a second consumer
-  and a measurement." New: the text separates a duplicate from a mechanism for a different
-  requirement, and says what a consumer is. Added: a re-export of the old path is not a deletion.
-  Reason: a test counted as a second consumer, and a migration ended with a re-export.
-- "Code that reads without help". Added: where a reason lives when the code cannot show it, how a
-  reader finds it, and the Rust style by reference. The ban on comments does not change.
-- "The maintainer's attention". Added: the global cost of a local saving, and a rule that blocks a
-  good design comes to the maintainer as a question.
-- The sentence on conflicts. Old: "When these conflict, correctness comes first, then clarity,
-  then speed of delivery." New: mandatory requirements set the allowed space, and inside it a
-  design weighs ten qualities without a numeric score. Correctness is not traded. An
-  organisational rule ranks below each principle and each value. Reason: the old sentence ranked
-  no organisational rule, so a count borrowed the force of a principle.
+- Mission, second paragraph. The old text:
 
-These parts do not change: the clean room, the redesign on an ECS, the independent reuse of
-capabilities and the minimal dependencies. The scale target, determinism, the compatibility
-policy of "Vanilla by default" and the rule that a claim can be checked also stay.
+  > The mission is met when other people's projects depend on these crates. Today each proxy, bot
+  > and map renderer writes its own protocol, its own NBT and its own idea of a chunk. Success is
+  > the day they stop, because taking a crate from mcrs is easier than writing one. Large servers
+  > that run mcrs, and Java mods that call into its crates for speed, follow from that. They are
+  > welcome results and they are not the goal.
+
+  Reason: The cuts of crates were read as a service to the mission, also when no user existed. The
+  new sentences tie a claim of reuse to the evidence of RFD 51.
+
+- "A set of libraries". The old text:
+
+  > A set of libraries. The server and the client are two programs assembled from the same crates.
+  > A proxy, a bot, a lobby, a minigame server, an anti-cheat, a live map, a skin viewer or a save
+  > editor takes the crates it needs and nothing else. Vanilla gameplay is one more module, and a
+  > server can run without it.
+
+  Reason: "The crates it needs and nothing else" was read as "the smallest crate that can exist".
+  The new text names the cost that a user pays.
+
+- "Every part can be taken alone", now "Independent capabilities, cohesive implementation". The
+  old text:
+
+  > Every part can be taken alone. A crate has one job and a small dependency tree. Logic lives in
+  > crates that do not need Bevy. A library crate does not choose a path, read a configuration file
+  > or read an environment variable, and it does not panic on input that a caller can get wrong.
+
+  Reason: "One job" had no measure, so the count of 15 entries of RFD 14 stood in for it. The new
+  text keeps the small dependency tree and the crates without Bevy, and asks for a reason of RFD
+  51 for each cut.
+
+- "Nothing in the design stands in the way of scale". The old text:
+
+  > Nothing in the design stands in the way of scale. The result of the simulation does not depend
+  > on the number of threads. State has one owner. The tick never waits.
+
+  Reason: The old text did not tell a copy of state from a second owner. It also did not tell a
+  barrier between phases from a call that blocks. The new text names each kind of wait.
+
+- "A claim is something that somebody can check". The old text:
+
+  > A claim is something that somebody can check. "Works" needs a test, or a run that a person can
+  > watch. A goal is labelled as a goal. A number has the command that produced it, and a
+  > comparison with another server waits until the compared feature is complete.
+
+  Reason: Changes lowered the count of a lint and kept the problem that the lint looks for. The
+  new sentences call such a change a false claim.
+
+- "A person answers for what carries their name". The old text:
+
+  > A person answers for what carries their name. Agents write most of the code and the text. The
+  > person who merges a change answers for its result and for every consequence of every line in it.
+  > Evidence is how the person knows the result; the lines remain the person's. A contributor's pull
+  > request stays the contributor's.
+
+  Reason: RFD 14 and RFD 48 recorded determinations that a coordinator agent made for the
+  maintainer. RFD 1 does not allow that. The new sentences say what an agent can decide.
+
+- "Less code". The old text:
+
+  > Less code. Less code has fewer defects and costs the reader less. A shared helper comes before
+  > a second copy, and a deletion is a result.
+
+  Reason: "Less code" was read as fewer lines, and "a second copy" had no test. Code that moved to
+  another crate was counted as a deletion. The new text gives the test of one concept and the
+  condition of a deletion.
+
+- "Simplicity that can grow". The old text:
+
+  > Simplicity that can grow. The design is the simplest one that works today, shaped so that the
+  > scalable version is a change to it and not a replacement. A design that is modular and easy to
+  > change is already correct.
+
+  Reason: "A design that is modular and easy to change is already correct" let a cut of crates
+  count as a correct design. "Works" is replaced by "is correct", because a design can work and
+  break a requirement.
+
+- "Simple where people build, complex where they swap". The old text:
+
+  > Simple where people build, complex where they swap. Some parts of mcrs are taken whole or
+  > replaced whole. A developer uses the vanilla world generator or writes another one, and nobody
+  > reaches inside it, so its graph optimiser can be as intricate as the speed requires. Other
+  > parts are material that people build with. Entity physics is touched by every minigame and
+  > every custom mechanic that somebody invents, and there each extra concept is a cost that every
+  > one of those developers pays. Such a part stays simple even when a more complicated version
+  > would be faster. The light engine, the protocol and NBT codecs and the Anvil reader are of the
+  > first kind. Items and inventories, block simulation, commands and player events are of the
+  > second.
+
+  Reason: The world generator was cut into crates by the count, although no user takes a part of
+  it. The new sentences make such a part one capability.
+
+- "One way to do one thing". The old text:
+
+  > One way to do one thing. A second mechanism beside a first one needs a second consumer and a
+  > measurement. A migration ends with the old path deleted.
+
+  Reason: A test was counted as a second consumer, and a migration ended with a re-export of the
+  old path. The new text says what a user is and what ends a migration.
+
+- "Code that reads without help". The old text:
+
+  > Code that reads without help. Code has no comments, because a comment lets a poor design stay.
+  > An API is obvious to a person who has not read the rest of the code. Text is plain and short.
+
+  Reason: No text said where a reason goes when the code cannot show it. The ban on comments
+  stays. The new text gives each kind of reason a place that a search from the code finds, and
+  adopts the Rust style by reference.
+
+- "The maintainer's attention". The old text:
+
+  > The maintainer's attention. It is the scarcest resource of the project. An agent finds out by
+  > itself what can be found out, and brings a decision as options with a recommendation.
+
+  Reason: Cuts by count saved a finding in one crate and gave the cost to each reader of the
+  workspace. The new sentences count that cost.
+
+- The sentence on conflicts. The old text:
+
+  > When these conflict, correctness comes first, then clarity, then speed of delivery.
+
+  Reason: The old sentence ranked the values, but no rule of layout. A count could thus take the
+  force of a principle, or an agent could set it aside by its own decision. The new sentences give
+  one path, and the maintainer decides.
+
+The clean room, the redesign on an ECS, the scale target, determinism and the compatibility
+policy of "Vanilla by default" do not change. The other paragraphs also stay.

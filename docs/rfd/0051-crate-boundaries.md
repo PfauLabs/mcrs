@@ -1,38 +1,62 @@
 # RFD 51: Crate boundaries by capability
 
 - Authors: andreypfau
-- State: discussion
+- State: published
 - Labels: crate, process
 - Supersedes: RFD 14 (`docs/rfd/0014-crate-rule-and-layer-groups.md`), RFD 26
   (`docs/rfd/0026-crate-cut-criteria.md`)
 
-This RFD says when code is a crate of its own, when two crates are one, and how code is placed
+This RFD says when code is a crate of its own, when two crates are one, and where code goes
 inside a crate. It replaces the crate rule of RFD 14 and the cut criteria of RFD 26. RFD 1 has no
-partial supersession, so this RFD restates each determination of the two RFDs that stays, and
-gives the reason for each one that goes. Read this RFD before you add, split or merge a crate.
+partial supersession. Thus this RFD restates each determination of the two RFDs that stays, and
+gives the reason for each one that goes. Read this RFD before you add, cut or merge a crate.
 
 The principle comes from RFD 2: "Independent capabilities, cohesive implementation". Section
-"Determination" lists what the maintainer decided on 2026-12-12. The text marks each other point
-as proposed.
+"Determination" holds what the maintainer decided on 2026-12-12. Each other rule is the proposal
+of the author, and the text marks it "Proposed". The maintainer rules on each proposed rule in
+the review of the pull request. The pull request records each ruling in the text before the
+merge, and the merge publishes this RFD.
 
 ## Problem
 
-RFD 14 made a count the gate of a crate: at most 15 entries in `src/`, with no exception. It
-also asked for a meaning test for each cut. When no cut passed the meaning test, both rules
-could not hold. Later determinations added exceptions under other names: an order of work, a
-leaf without a user, a small shared crate, a set that a user takes whole.
+RFD 14 made a count a check: at most 15 entries in `src/`, with no exception. It also asked for a
+meaning test for each cut. When no cut passed the meaning test, both rules could not hold. Later
+determinations added exceptions under other names. These were an order of work, a leaf without a
+user, a small shared crate and a set that a user takes whole.
 
-Agents moved code to meet the count. A crate became a unit of the count, not a unit of reuse.
+Agents moved code to satisfy the count. A crate became a unit of the count, not a unit of reuse.
 Files that one reader must follow together went into different crates. A rule that gave the
-count the force of a principle, and an undefined term "primary item", made each split a duty.
+count the force of a principle, and an undefined term "primary item", made each cut a duty. No
+text said what a correct answer to the count is, and no text named the evasions.
 
 The cost of a crate is real. Each crate adds a manifest, a public surface, a path that a reader
 follows, and a rename when code moves. A count that crates satisfy does not measure that cost
 or the benefit.
 
+## Terms
+
+Proposed. This RFD uses each of these words with one meaning only.
+
+- **A cut** is the line between two crates that one crate gave, or that one change makes. To cut
+  a crate is to make a cut.
+- **A user** of a part is production code that exists and depends on the part. It is a crate of
+  the workspace or the code of a project outside it.
+- **A planned user** is a crate that an issue plans, when the maintainer accepted the issue. It is
+  also a project outside the repository, with a link to its code that depends on mcrs.
+- **A capability** is the work that a user does with a part and the crates below it. The part is
+  complete for that work, as condition 2 of "The profile test" says.
+- **Coupling.** A cut keeps its coupling when each user of one side also needs the other side. A
+  cut also keeps its coupling when one side answers the calls of the other side through a
+  callback, a message or a key.
+- **A lint** is a named kind of finding of a tool, such as `wide-directory` of `deslop-please`.
+- **A check** is a command of the commit check or of CI that fails a change.
+- **A production crate**, **a leaf crate**, **a witness** and **a profile** have the definitions
+  of section "The tests of reuse".
+
 ## What is known
 
-Each number comes from the command beside it, run at commit `3ce2a65d18`.
+Each number comes from the command beside it. The first five rows ran at commit `3ce2a65d18`.
+The last three rows ran at commit `21c64c9a42`, which has the same code.
 
 | Fact | Value | Command |
 |---|---|---|
@@ -41,20 +65,27 @@ Each number comes from the command beside it, run at commit `3ce2a65d18`.
 | crates with 12, 13 and 14 entries | 22, 26, 31 | the loop below |
 | crates with more than 15 entries | 4: 16, 16, 23 and 29 | the loop below |
 | lines in `.deslop-please.allow` | the file does not exist | `ls .deslop-please.allow` |
+| production crates whose normal tree holds `replication` and not `replication_codec` | 39 | the comparison below |
+| production crates whose normal tree holds `nbt` and not `nbt_serde` | 4 | the comparison below, for `nbt` and `nbt_serde` |
+| dependencies of `nbt_serde` that `nbt` does not have | `flate2` | the two manifests |
 
 The loop is
 `for d in $(find crates -name Cargo.toml -not -path '*/target/*' -exec dirname {} \;); do [ -d $d/src ] && ls $d/src | wc -l; done | sort -n | uniq -c`.
 
+The comparison is
+`comm -23 <(cargo tree -i mcrs_minecraft_replication -e normal --prefix none | cut -d' ' -f1 | sort -u) <(cargo tree -i mcrs_minecraft_replication_codec -e normal --prefix none | cut -d' ' -f1 | sort -u)`.
+The count leaves out the crate itself, the fixture crates and the crates outside `crates/`.
+
 54 crates have exactly 15 entries, and the lint sees no crate above 15. Thus the count is a
-target, not a natural property of the code. The four crates above 15 pass the gate because the
+target, not a natural property of the code. The four crates above 15 pass the check because the
 lint counts differently from `ls`. `mcrs_minecraft_worldgen_feature` (29) is under
 `crates/data/feature/`, which no glob of `members` in the root `Cargo.toml` names. Four modules
 of `mcrs_minecraft_network` (23) are behind a feature. `mcrs_minecraft_render_frame` and
-`mcrs_minecraft_gui_render` (16 each) hold a shader entry that is not Rust.
+`mcrs_minecraft_gui_render` (16 each) hold a shader file, which is not Rust.
 
 `xtask/src/debt.rs` runs `deslop-please` 0.2.0 and fails when it reports any finding. The lint
-`wide-directory` reports a directory with more than 15 members. Thus the count is a gate in the
-commit check and in CI today.
+`wide-directory` reports a directory with more than 15 members. Thus the count is a check of the
+commit and of CI today.
 
 `crates/profiles.json` holds the rows of the profile check of RFD 26. The profiles are proxy,
 bot, kernel caller, minigame server, online world map, model and structure viewer, and
@@ -65,16 +96,26 @@ anti-cheat.
 The maintainer decided these points on 2026-12-12.
 
 1. **This RFD supersedes RFD 14 and RFD 26.** It restates each of their determinations that
-   stays.
-2. **The limit of 15 entries in `src/` is no longer a gate.** It is a signal for review.
-3. **A crate exists for a reason that a person can check.** Section "When code is a crate"
-   gives the reasons that are allowed and the reasons that are not sufficient.
-4. **A future consumer justifies a crate only when it is concrete.** The pull request or the RFD
-   names it.
-5. **A merge of crates is not a merge of files.** Modules keep the responsibilities apart
-   inside the merged crate.
-6. **A determination is made by a person, as RFD 1 says.** An agent can make a choice inside a
-   published determination. It does not make a new determination for the maintainer.
+   stays. It is published with the pull request that adds it.
+2. **`src/` stays flat, and the limit of 15 entries stays a check.** The lint `wide-directory`
+   fails the commit check and CI.
+3. **The lints `long-file` and `shallow-module` stay checks.**
+4. **The evasions of the count are refused.** A subdirectory of `src/` is an evasion. A module
+   behind `cfg`, a merge of files and a cut of a crate are evasions when the count is their only
+   reason.
+5. **The answer to a 16th entry is a redesign.** Section "A 16th entry" gives the steps. When no
+   honest design exists, the agent gives the conflict to the maintainer with the evidence and the
+   options. Only the maintainer grants an exception.
+6. **A crate exists for a reason that a person can check.** Section "When code is a crate" gives
+   the reasons that are allowed and the reasons that are not sufficient.
+7. **A user that does not exist yet justifies a crate only when it is concrete.** The pull request
+   or the RFD names it.
+8. **A merge of crates is not a merge of files.** Modules keep the responsibilities apart inside
+   the merged crate.
+9. **A determination is made by a person, as RFD 1 says.** An agent can make a choice inside
+   a published determination. It does not make a new determination for the maintainer.
+10. **Determinations 20 to 27 of RFD 14 and the rules that RFD 48 recorded are proposals.** Each
+    one is on its own line in this RFD, and the maintainer rules on each line.
 
 ## When code is a crate
 
@@ -85,41 +126,66 @@ of a crate that exists, names one of these reasons. The pull request gives the e
 
 | Reason | Evidence |
 |---|---|
-| A user takes a meaningful capability without the rest | A production crate or a profile row builds with the part and without the rest. Section "The checks" gives the commands. |
-| The boundary isolates a heavy or optional dependency | The stand-alone tree of the user does not hold the dependency. |
-| The code builds for a target platform that the rest does not | The crate builds for that target, for example `wasm32` or `no_std`. |
-| A user replaces or removes the implementation | A plugin or a crate that a user can leave out, with the user named. |
-| The code has a distinct feature configuration | A feature gates a dependency, and the build with the feature off does not hold the crate. |
-| The boundary isolates `unsafe` code or a foreign interface | The `unsafe` or FFI code is in the crate, and the rest has none. |
-| The cut gives a measured benefit in compile time | A clean and an incremental build, before and after, with the command. |
-| The boundary keeps a useful direction of dependencies | The part needs nothing of the layer of the rest, as the layer test says. |
-| Several subsystems share an independent contract | Two or more crates use the contract, and the contract has its own meaning and invariants. |
-| Another concrete reason | The reason with a check that a reviewer can run. |
+| A user takes a capability without the rest | A user or a profile row builds with the part and without the rest. Section "The checks" gives the commands. |
+| The cut keeps a dependency out of a user | The stand-alone tree of a user of the part does not hold the dependency. A profile refuses the dependency, or a measurement shows its compile time. |
+| The code builds for a target that the rest does not | The crate builds for that target, such as `wasm32` or `no_std`. |
+| A user replaces or removes the implementation | The pull request names a user or a planned user that leaves the crate out. |
+| The cut holds `unsafe` code or a foreign interface | The `unsafe` or FFI code is in the crate, and the rest has none. |
+| The cut gives a measured gain in compile time | A clean build and an incremental build, before and after, with the command. |
+| The cut keeps the direction of the layers | The part passes "The layer test". |
+| Several crates share a contract | Two or more crates use the contract. The contract holds its invariants without the code of its users. |
+
+Proposed: the table and the rule for any other reason. The first text of this RFD had a row for a
+heavy dependency and a row for a feature configuration. The table joins them, and section "A
+feature or a crate" gives the choice between a feature and a crate. Any other reason is a new determination. The maintainer accepts it
+before the crate exists.
 
 ### The reasons that are not sufficient
 
 Each of these, alone, does not justify a crate.
 
 - A new type.
-- "One responsibility". A module separates responsibilities.
-- A large module. A large module gets submodules.
+- "One responsibility". A file of the crate holds a responsibility.
+- A large file. A file over the limit of `long-file` divides into files by concept, inside the
+  crate.
 - Use by several crates. Shared use justifies a crate only as a contract, as the table says.
-- A lint diagnostic that the cut removes.
-- A reuse that nobody can name.
+- A lint finding that the cut removes.
+- A reuse that has no user and no planned user.
 - Symmetry with other crates.
 - A smaller context for an agent.
+- Proposed: a saving of concepts for a user. Concepts to learn are a factor. They count for a cut
+  only through a user that the first reason names.
 
-### A future consumer
+### A planned user
 
-A consumer that does not exist yet justifies a crate only when it is concrete. Concrete means one
-of these: a crate that an issue plans, a row of `crates/profiles.json`, or a named project outside
-the repository. The pull request or the RFD names the
-consumer. "A proxy could use it" is not concrete.
+Proposed. A user that does not exist yet is concrete when it is a planned user, as section "Terms"
+defines it. A planned user counts for a crate as a user does. The pull request or the RFD names it.
+"A proxy could use it" is not a planned user. A row of `crates/profiles.json` is a witness, not
+a planned user. A planned user does not count for a second mechanism, as "One way to do one
+thing" of RFD 2 says.
+
+### A feature or a crate
+
+Proposed. An optional dependency enters the code in one of two forms.
+
+- A feature, when the code that uses the dependency is derives, impls of a trait of the
+  dependency, or one function. The feature `bevy` that `AGENTS.md` limits to derives is an
+  example. The feature `locate` of the crate of the world commands is another.
+- A crate, when the code that uses the dependency is more than one function. The feature of the
+  old crate becomes an optional dependency on the new crate. This is step 2 of RFD 26.
+
+A module behind a feature counts as an entry of `src/`. A feature never hides code from a check.
+
+The pair `nbt` and `nbt_serde` gets this result. `nbt` already depends on `serde`, and `nbt_serde`
+adds only `flate2`. Thus the cut keeps no dependency out of a user, except the compression. The
+cut stands only by the first reason: four production crates take `nbt` without `nbt_serde`. An
+issue states the capability that each of them takes. When none takes a capability, the issue
+merges the two crates.
 
 ### The factors
 
-Proposed. A person who decides on a boundary weighs these factors. No factor decides alone, and
-no numeric score combines them.
+Proposed. A reviewer who decides on a cut weighs these factors. No factor decides alone, and no
+numeric score combines them.
 
 - The cost for each user: dependencies, compile time and concepts to learn.
 - Cohesion: whether the parts are understood, used and changed together.
@@ -130,81 +196,128 @@ no numeric score combines them.
 
 ### The signals for a merge
 
-Proposed. These signals suggest that two crates are one. No signal alone decides.
+Proposed. These signals suggest that two crates are one. No signal alone decides. A merge names
+the signals that hold.
 
-- Users always take the two crates together, and changes touch both.
-- The split makes internal items of one crate public for the other.
+- Each user takes the two crates together, and changes touch both.
+- The cut keeps its coupling.
+- The cut makes internal items of one crate public for the other.
 - One crate exists only to serve the other.
 - A type and the operations that keep its invariants are in different crates.
-- The split isolates no dependency.
-- The split gives no measured gain in compile time.
-- The split makes the API more complex for a user.
-- The split adds an abstraction, such as a trait or a callback, that has no value beside the
-  split.
+- The cut keeps no dependency out of a user.
+- The cut gives no measured gain in compile time.
+- The cut makes the API more complex for a user.
+- The cut adds an abstraction, such as a trait or a callback, that has no value beside the cut.
 
-A merge of crates is not a merge of files. The merged crate keeps one module for each
-responsibility.
+A merge of crates is not a merge of files. The merged crate keeps one file for each
+responsibility. The merged crate obeys the check of 15 entries, as each crate does.
+
+The pair `replication` and `replication_codec` gets this result. 39 production crates take
+`replication` without `replication_codec`, so the first reason can hold. The codec adds no
+dependency that a profile refuses. One issue states the capability of the 39 users, and it weighs
+the signals.
+
+### The layer rule outranks a merge signal
+
+Proposed. A merge never puts code without Bevy into a crate with Bevy. A merge never puts code
+without `tokio` into a crate with `tokio`. This holds also when each user takes both crates.
+"Logic lives in crates that do not need Bevy" is a principle of RFD 2, and a merge signal is only
+a factor. Thus a kernel crate and the crate of its Bevy plugin stay two crates.
 
 ### A set that a user takes whole
 
 Proposed. RFD 2 calls some parts of mcrs taken whole, such as the vanilla world generator. Such a
-set is one capability. It is one crate of any size, unless a reason of this RFD holds for a part
-of it. This answers question 1 of RFD 48: the count yields, and the witness test does not apply
-inside such a set. A cut that RFD 48 already made stays until an issue evaluates it again.
+set is one capability. The witness test does not apply inside such a set, so the first reason of
+the table gives no cut inside it. Another reason of the table can give a cut. Each crate of the
+set obeys the check of 15 entries. When the set does not fit, section "A 16th entry" applies.
+This answers question 1 of RFD 48.
+
+A cut that RFD 48 already made stays until an issue evaluates it again. The placer crates
+`worldgen_feature_place`, `worldgen_tree_place`, `worldgen_underground_place` and
+`worldgen_vegetation_place` hold one capability. One issue evaluates their merge.
 
 ## Inside a crate
 
-Proposed. These rules replace the placement rules of RFD 14 and step 1 of RFD 26. They are
-defaults of cohesion, not counts. A reviewer applies them with judgment.
+Code has four levels: an item, a file, a crate and the workspace. `src/` is flat, so each file of
+`src/` is one module. Each level above an item is a separate decision with its own reasons.
 
-- **A module separates a responsibility.** A crate that holds several responsibilities gives each
-  one a module. A module with submodules is a directory.
+The maintainer decided the first rule. The other rules are proposed. They replace the placement
+rules of RFD 14 and step 1 of RFD 26. They are defaults of cohesion, not counts.
+
+- **`src/` is flat.** A module is one file, and no directory holds submodules.
 - **A file holds code that a reader follows together.** A file has the name of the concept that
   it holds. When one type is that concept, the file has the name of the type.
 - **The term "primary item" is dropped.** It had no definition, and readings counted functions,
   types and impls in different ways. Thus the rule "three primary items is three files" ends.
-  Three types of one concept can share one file. Three unrelated concepts are three modules.
+  Three types of one concept can share one file. Three unrelated concepts are three files.
 - **An impl stays with its type.** An inherent impl and a trait impl for a type of the crate go
   into the file of that type. A trait impl for a type without a file in the crate, such as
   `Option` or `Vec`, stays with the trait. This keeps determination 4 of RFD 20.
 - **A function that is a step of one caller lives with that caller.** A function that is an
   operation of a type, such as a constructor, lives with the type, also when only one file calls
   it.
-- **A type that is a detail of one user lives with that user.** A type that has its own
-  invariants or its own operations keeps its own file, also when only one file names it.
-- **A move fixes the residue that it touches.** When code moves and an abstraction loses its
-  reason, the same change removes the abstraction.
+- **A type lives with its one user, unless a reader can follow it without the code of that
+  user.** Then the type keeps its own file.
+- **A trait that a crate defines has one of two reasons.** A generic bound names it, and
+  production code or a planned user implements it. Or its `Self` type is in another crate. An
+  impl for a type of a test is not a reason. Without a reason, the methods of the trait are an
+  inherent impl.
+- **A move fixes the residue that it touches.** When code moves and an abstraction or a name
+  loses its reason, the same change removes the abstraction or corrects the name.
 
-## The signal of 15 entries
+## A 16th entry
 
-Proposed. The number of entries in a `src/` directory is a signal for review. A reviewer who sees
-more than 15 entries asks whether the crate holds more than one capability, and whether its
-modules separate its responsibilities. The answer can be "no change". A count never justifies a
-cut, a merge of files or a new module.
+The lint `wide-directory` of `deslop-please` counts the entries of a directory. It fails the
+commit check and CI when a directory holds more than 15 entries. `xtask/src/debt.rs` runs it,
+and it allows no finding.
 
-The same holds for the number of crates in a directory under `crates/`. The sub-group
-directories that exist today stay. A new sub-group directory needs a reason of navigation, not a
-count.
+### The evasions
 
-### The transition of the gate
+The maintainer named these evasions. Each one lowers the count and keeps the design.
 
-This RFD does not change CI. A follow-up change makes the debt check of `xtask` report the
-findings of `wide-directory` and not fail on them. The other lints of `deslop-please` stay gates
-until a decision of their own.
+- A subdirectory of `src/`.
+- A module behind `cfg`, such as a feature, that the lint does not count.
+- A merge of files whose code a reader does not follow together.
+- A cut of a crate whose only reason is the count.
 
-Until that change merges, `wide-directory` stays a gate. A contributor whose change takes a
-directory over 15 members does these steps.
+### The redesign
 
-1. Check whether a reason of this RFD gives a cut. If one does, make the cut.
-2. Check whether the rules of "Inside a crate" give a better layout. If so, use it.
-3. If neither step gives a correct design, do not add a crate, a file, a module, a feature or an
-   `#[expect]` only to pass the gate. Follow the procedure of RFD 2, "Architecture before
-   metrics", and give the conflict to the maintainer with the evidence.
+These steps are the answer to a 16th entry. Do them in this order.
+
+1. State the capability that the crate gives, and how its users use it.
+2. Delete the code that no user needs.
+3. Merge files by cohesion. Two files become one only when a reader follows their code together.
+4. Move code to the crate that owns its concept.
+5. Cut a new crate only for a reason of the table, with its evidence.
+6. When no step gives a correct design, stop. Follow "Architecture before metrics" of RFD 2.
+   Give the maintainer the entries, the capability, each step that you tried and why it fails.
+   Give the options with a recommendation.
+
+### An exception
+
+Only the maintainer grants an exception. An agent never adds one.
+
+Proposed. An exception is a determination of the maintainer, in an RFD or in the Decision of an
+issue. It names the crate, the lint, the reason and the change that ends the exception. The check
+of `xtask` allows no finding today. Thus the first exception also changes that check, in a change
+that the maintainer approves.
+
+### The crates above 15 today
+
+Proposed. The count of the check is the count of `ls <crate>/src`. A lint that counts less has a
+defect. A file that is not Rust, such as a shader, counts as an entry. The four crates of section
+"What is known" are thus findings of the check. Each one gets the redesign in an issue of its
+own. For `worldgen_feature`, no glob of `members` names its directory. For `network`, the cause
+is a set of modules behind a feature.
+
+The count of crates in a directory under `crates/` is the same check. A sub-group directory under
+`crates/` is not an evasion, because it holds no code. It groups the crates of one domain, as
+determination 5 of RFD 14 says.
 
 ## The tests of reuse
 
 These definitions and tests stay from RFD 14 and RFD 26. They are the evidence for the reasons
-"a user takes a capability without the rest" and "a useful direction of dependencies".
+"a user takes a capability without the rest" and "the cut keeps the direction of the layers".
 
 ### Definitions
 
@@ -236,7 +349,7 @@ a server with a network edge that is not the Java edge exists.
 
 A part passes the profile test when each of these conditions is true.
 
-1. The profile is a row of the table. An RFD does not invent a user.
+1. The profile is in the table "The profiles". Only the maintainer adds a profile to the table.
 2. The part is complete for the profile. The pull request states, in one sentence, the work that
    the profile does with the part and the lower crates.
 3. The rest holds a cost of the column "It refuses", and the part does not hold it.
@@ -248,15 +361,16 @@ A difference in a dependency that the table does not refuse does not pass.
 
 ### The layer test
 
-A set of files moves to a lower layer when each of these conditions is true.
+Proposed. A set of files can move to a lower layer when each of these conditions is true.
+The test permits the move. It does not require it.
 
 1. No file of the set uses a dependency of the layer of its crate. For a crate of layer 5 or
    higher, the dependency is Bevy. For a crate of layer 3, it is `tokio`.
 2. No file of the set names an item of a file outside the set.
 3. No file of the set names a workspace crate whose stand-alone tree holds that dependency.
 4. The set has an entry point: a function or a type that a caller uses without the rest.
-5. The set goes to the crate that owns its concept. When no such crate exists, the set
-   becomes a crate only when it holds one model or one kernel, not one helper.
+5. The set goes to the crate that owns its concept. When no such crate exists, the set becomes a
+   crate only when it holds one model or one kernel, not one helper.
 
 The witness is the layer rule itself. The check after the move is the stand-alone tree of the
 new crate: it does not hold the dependency of condition 1.
@@ -295,52 +409,57 @@ with the reasons and the evidence of this RFD.
 
 Many RFDs apply RFD 14 or RFD 26 to a crate: RFDs 5, 12, 15 to 18, 20 to 24, 27, 29, 30 and 33
 to 50. A published or committed RFD among them stays as a record. Some of them are in
-prediscussion or discussion, such as RFDs 5, 15, 16, 17 and 20. Such an RFD drops each goal of 15
-entries and each "no exception" when a change next touches it. A step of any of them that is not
-done continues only when a reason of this RFD holds for it. A step that only lowers a count does
-not continue.
+prediscussion or discussion, such as RFDs 5, 15, 16, 17 and 20. Such an RFD drops each step whose
+only reason is a count, when a change next touches it. A step of any of them that is not done
+continues only when a reason of this RFD holds for it.
 
 ## The determinations of RFD 14
 
 | Determination | Result | Reason |
 |---|---|---|
-| 1. At most 15 entries in `src/` | Changed | A signal for review (determination 2 of this RFD). |
-| 2. Each part of a split has a dependency of its own or a user of its own | Changed | A part that only lowers a count is still not a crate. The two tests become the evidence for two reasons of the table, not the only gate. |
-| 3. No exception exists | Dropped | No count gate remains to except from. RFD 2 forbids an exception that an agent adds, and gives the procedure for a conflict. |
+| 1. At most 15 entries in `src/` | Kept | Determination 2 of this RFD. |
+| 2. Each part of a cut has a dependency of its own or a user of its own | Changed | A part that only lowers a count is still not a crate. The two tests are the evidence for two reasons of the table, not the only test. |
+| 3. No exception exists | Changed | Only the maintainer grants an exception, in the form of section "An exception". |
 | 4. The crate map of the groups A to I | Record | Some of its cuts are done. A cut that is not done follows "The crates that exist". |
 | 5. The sub-group directories | Kept for the directories that exist | The planned moves of `crates/wire` that did not happen are dropped: their only reason was the count. |
 | 6. New designs for the loot crate and the command graph crate | Record | RFD 16 and RFD 15 hold them. |
-| 7. The text split of RFD 12 fails the meaning rule | Record | RFD 21 holds the result. |
+| 7. The text cut of RFD 12 fails the meaning rule | Record | RFD 21 holds the result. |
 | 8. The tests read the full normal dependency tree, not the manifest | Kept | A user that gets the rest through another crate pays for it. |
-| 9. A type that one other file names lives in that file | Changed | A default of "Inside a crate": a detail of one user lives with it, and a type with its own invariants keeps its file. |
-| 10. Generated key files live in `<domain>_key` crates | Kept | A key crate with one reader beside the catalogue is a candidate for a merge by the signals. |
+| 9. A type that one other file names lives in that file | Proposed: Changed | A default of "Inside a crate": a type keeps its own file when a reader can follow it without the code of its user. |
+| 10. Generated key files live in `<domain>_key` crates | Proposed: Changed | A key crate exists only to break a cycle of `registry_catalog`. Otherwise the keys live in the crate of their domain. |
 | 11. The generator writes no file and no item without a reader | Kept | |
-| 12. `Registries` gets a builder before a cut | Changed | The builder stays the design of RFD 20. The order of work for a cut ends, because no cut is required. |
+| 12. `Registries` gets a builder before a cut | Changed | The builder stays the design of RFD 20. The order of work for a cut ends, because a count never requires a cut. The answer to a 16th entry is the redesign. |
 | 13. A cut has a meaning when a production crate takes the lower part alone | Kept | It is the evidence of independent reuse. |
 | 14. With no edge between two parts, a witness on one side is enough | Kept | "The tests of a cut by a user". |
 | 15. A cut into three parts needs a witness for each pair | Kept | For a claim of reuse. A part with another reason gives the evidence of that reason. |
 | 16. An own dependency of the upper part needs a user of the lower part alone | Kept | An isolation that no user escapes spares nothing. |
 | 17. The placement rule runs one pass and counts parameters and results | Dropped | It is a mechanic of a count. "Inside a crate" replaces it. |
-| 18. A leaf crate has no user; a binary over the count splits into programs | Changed | A leaf crate has no user: kept. The split by the count is dropped. A program splits when its programs have different dependency sets that matter to somebody. |
+| 18. A leaf crate has no user; a binary over the count becomes several programs | Changed | A leaf crate has no user: kept. A binary with a 16th entry gets the redesign, as each crate does. It becomes two programs only when the programs have different dependency sets. |
 | 19. A test scene or a fixture leaves `src/` | Kept | Test code is not library code. |
-| 20. Reading A: a move makes no lint finding; a file size gives no bound | Dropped | A move only to clear a lint is refused by RFD 2, and the size of a file matters to a reader. |
-| 21. Reading B: a type with derives only lives in its one holder | Changed | A default of "Inside a crate", not a rule. |
-| 22. Reading C: an impl goes into the file of its type; a function that one file calls goes into that file | Changed | The impl part is kept. The function part becomes the default "a step of one caller", and an operation of a type stays with the type. |
-| 23. Reading D: the target of a `Deref` is a result | Dropped | It extends determination 9 as a count. The cohesion default covers a wrapper and its target. |
-| 24. A small crate is allowed when it is a shared dependency with one real abstraction; no crate for one helper | Kept | It is the reason "independent contract". A helper lives in the crate that owns its concept, not in a copy. |
-| 25. A crate of `tools/` is not a witness | Kept | A tool is outside the layers and does not show reuse of a library. |
-| 26. A set that a user takes whole needs no witness for a cut inside it | Changed | Such a set is one crate of any size unless a reason holds ("A set that a user takes whole"). |
-| 27. `item_shape` splits into the shape and its codecs | Record | Carried out: `mcrs_minecraft_item_shape` and `mcrs_minecraft_item_shape_codec` exist. |
+
+An agent recorded determinations 20 to 27 for the maintainer, and RFD 1 does not allow that.
+Each line below is a proposal, and the maintainer rules on each one.
+
+| Determination | Result | Reason |
+|---|---|---|
+| 20. Reading A: a move makes no lint finding; a file size gives no bound | Proposed: Dropped | A move only to clear a lint is an evasion. The lint `long-file` bounds the size of a file. |
+| 21. Reading B: a type with derives only lives in its one holder | Proposed: Changed | A default of "Inside a crate", not a rule. |
+| 22. Reading C: an impl goes into the file of its type; a function that one file calls goes into that file | Proposed: Changed | The impl part is kept. The function part becomes the default "a step of one caller", and an operation of a type stays with the type. |
+| 23. Reading D: the target of a `Deref` is a result | Proposed: Dropped | It extends determination 9 as a count. The cohesion default covers a wrapper and its target. |
+| 24. A small crate is allowed when it is a shared dependency with one real abstraction; no crate for one helper | Proposed: Kept | It is the reason "several crates share a contract". A helper lives in the crate that owns its concept, not in a copy. |
+| 25. A crate of `tools/` is not a witness | Proposed: Kept | A tool is outside the layers and does not show reuse of a library. |
+| 26. A set that a user takes whole needs no witness for a cut inside it | Proposed: Changed | The first reason gives no cut inside such a set. Each crate of the set obeys the check ("A set that a user takes whole"). |
+| 27. `item_shape` becomes the shape and its codecs | Proposed: Record | Carried out: `mcrs_minecraft_item_shape` and `mcrs_minecraft_item_shape_codec` exist. |
 
 The other parts of RFD 14 have these results.
 
-- The crate rule of section "Proposal", items "Count", "Meaning" and "No exception": replaced by
-  this RFD.
+- The crate rule of section "Proposal": the item "Count" is kept by determination 2. The items
+  "Meaning" and "No exception" are replaced by this RFD.
 - The check commands and the correction of the maintainer: kept in "The checks".
 - The texts that change, the migration steps and the order of the groups: records. A later change
   aligns `AGENTS.md`, the skill `rust-style` and the review skill with this RFD.
-- Open question 6, the order of the 35 crates outside the groups: dropped, because no cut is
-  required.
+- Open question 6, the order of the 35 crates outside the groups: dropped, because a count never
+  requires a cut.
 - Open question 9 for `examples/`: RFD 26 answered it, and the answer is kept below.
 
 ## The determinations of RFD 26
@@ -353,7 +472,7 @@ The other parts of RFD 14 have these results.
 | 4. `item_component` gets its own RFD | Record | RFD 30 holds it. |
 | 5. `worldgen_structure_place` is not cut without a refused cost | Record | RFD 48 replaced it. |
 | 6. The Bedrock crates are not wired first | Record | The Bedrock crates left the workspace, as leaf rule 3 says. |
-| 7. `locate` stays a feature of the crate of the world commands | Kept | |
+| 7. `locate` stays a feature of the crate of the world commands | Kept | "A feature or a crate". |
 | 8. The same criteria apply to the other crates of the baseline | Dropped | No baseline of findings remains to process. |
 
 The other parts of RFD 26 have these results.
@@ -361,15 +480,16 @@ The other parts of RFD 26 have these results.
 - The principle "A crate boundary is a place where one named user stops paying": kept. It is the
   first two reasons of the table.
 - Step 1, placement: replaced by "Inside a crate".
-- Step 2, the feature test: kept as the evidence of the reason "distinct feature configuration".
-  A feature that exists only to hide code from a check is refused.
-- Step 3, the layer test and its five conditions: kept in "The layer test", as the evidence of
-  the reason "a useful direction of dependencies".
+- Step 2, the feature test: kept in "A feature or a crate". A feature that hides code from a check
+  is an evasion.
+- Step 3, the layer test and its five conditions: kept in "The layer test". It is the evidence
+  of the reason "the cut keeps the direction of the layers".
 - Step 4, the profile test and the table of profiles: kept in "The profile test" and "The
-  profiles", with the rows that the notes from RFD 37 and RFD 43 changed.
-- Step 5, the order of cuts from the top down: dropped, because no cut is required.
-- Step 6, "a crate that no step cuts has a defective design": dropped. Such a crate stays one
-  crate.
+  profiles". The table has the rows that the notes from RFD 37 and RFD 43 changed.
+- Step 5, the order of cuts from the top down: dropped, because a count never requires a cut.
+- Step 6, "a crate that no step cuts has a defective design": changed. Such a crate gets the
+  redesign of "A 16th entry". When no step gives a correct design, the conflict goes to the
+  maintainer.
 - The plugin rule: kept. A plugin is a crate only when a reason holds. Then the shared
   components, resources and messages are the lower part, and no sibling plugin crate depends on
   another.
@@ -381,42 +501,92 @@ The other parts of RFD 26 have these results.
   specification stays.
 - The answer to open question 9 of RFD 14: kept. A crate of `examples/` is not a witness, but it
   can be the root crate of a profile row.
-- "The known gap of the lint", a module behind a feature that the lint does not count: obsolete
-  for a gate. The signal of 15 entries counts with `ls`.
-- The criteria not chosen: a unit struct as a name space, a merge of files or a submodule
-  directory are still refused as a means to satisfy a count. A submodule directory that a module
-  with submodules needs is allowed.
+- "The known gap of the lint", a module behind a feature that the lint does not count: kept. The
+  count is the count of `ls`, as "The crates above 15 today" proposes.
+- The criteria not chosen: kept. A unit struct as a name space, a merge of files and a
+  submodule directory stay refused as a means to satisfy a count.
+
+## The rules that RFD 48 recorded
+
+An agent recorded the determinations and the binding rules of RFD 48 for the maintainer.
+Each line below is a proposal, and the maintainer rules on each one. Determinations 2 and 4 of
+this RFD already decide four of the lines.
+
+| Rule of RFD 48 | Result | Reason |
+|---|---|---|
+| No feature that hides code | Proposed: Kept | Determination 4 decides it. |
+| No submodule directory as a workaround | Proposed: Kept | Determinations 2 and 4 decide it. |
+| No merge of files only to lower a count | Proposed: Kept | Determination 4 decides it. |
+| Each crate has at most 15 entries by `ls src \| wc -l` | Proposed: Kept | Determination 2 decides the limit. "The crates above 15 today" proposes the count by `ls`. |
+| No `#[allow]` or `#[expect]` to pass a lint | Proposed: Kept | RFD 2 allows an `#[expect]` only where a published rule allows it. No rule allows it to pass a lint of the count. |
+| No change of the lint rule | Proposed: Changed | An agent proposes a correction of a lint, as step 5 of the procedure of RFD 2 says. The maintainer decides it. |
+| No use of a blind spot of the lint | Proposed: Kept | A finding that the lint misses is still a finding. |
+| No unit struct as a name space | Proposed: Kept | It is a module in disguise. |
+| No crate for one helper | Proposed: Kept | Determination 24 of RFD 14. |
+| No re-export shim | Proposed: Kept | RFD 2: a re-export of the old path is not a deletion. |
+| No invented witness | Proposed: Kept | Condition 1 of "The profile test". |
+| No API that is wider only for a test | Proposed: Kept | A test does not justify a public item. |
+| Each new crate has a witness, measured now | Proposed: Changed | Each new crate names a reason of the table with its evidence. A witness is the evidence of the first reason. |
+| A design that breaks a binding rule is wrong, and the design changes, not the rule | Proposed: Changed | The procedure of "Architecture before metrics" applies, and the maintainer decides a conflict. |
+| Determination 1: answer (b) to question 1, and determination 26 of RFD 14 | Proposed: Changed | "A set that a user takes whole" replaces it. |
+| Determination 2: the two families are not cut as a pair | Proposed: Kept | A correct placement removes the witness, so the cut is a cut by count. |
+| Determination 3: the order of rules that puts each placer file into a part | Proposed: Dropped | It places files to fit a count. The merge issue of the placer crates replaces it. |
 
 ## Options not chosen
 
-- **Keep the gate of 15 and add exceptions.** Each exception is a second rule, and the list grows.
-  The exceptions of RFD 14 show that.
-- **Raise the limit.** A different number keeps a count as the gate.
+- **Make the count a signal for review, not a check.** The first text of this RFD proposed it.
+  The maintainer rejected it on 2026-12-12.
+- **Allow a subdirectory of `src/` for a module with submodules.** The first text of this RFD
+  proposed it. The maintainer rejected it on 2026-12-12.
+- **Keep the exceptions of RFD 14 under other names.** An order of work, a leaf without a user
+  and a set taken whole each acted as an exception. Each one was a second rule. This RFD gives
+  one form of an exception, and only the maintainer grants it.
+- **Raise the limit.** A different number does not remove the evasions.
 - **Merge the crates of the cuts back at once.** One large change mixes many decisions and gives
   the reviewer no reason for each. A merge by issue keeps each decision visible.
 - **Amend RFD 14 with a note.** The direction reverses, so RFD 1 asks for a new RFD.
+- **A reason "the cut saves concepts".** Proposed for rejection. Concepts to learn are a factor
+  for each user. A reason without a user lets an author justify any cut.
 
 ## Open questions
 
-1. Do determinations 20 to 27 of RFD 14 and the determinations of RFD 48, which a coordinator
-   agent recorded, keep the results that this RFD gives them? The maintainer confirms or changes
-   each one.
-2. The rule of `AGENTS.md` that the files of a crate sit flat in `src/` conflicts with "a module
-   with submodules is a directory". This RFD proposes the directory. The later change of the agent
-   texts follows the answer.
-3. Do the other count lints of `deslop-please`, such as `long-file` and `shallow-module`, also
-   become signals?
+1. A merge of two crates with 10 entries each gives 20 entries. This RFD proposes that such a
+   merge then gets the redesign, and goes to the maintainer when no step fits. Is that the
+   intended result, or does a merge get a form of its own?
 
 ## What would reopen this
 
-- A crate that a reason of this RFD justifies, and that a reviewer calls a split by count.
-- Merges by the signals that make the build of a named user pay for a cost that it refused.
+- A crate that a reason of this RFD justifies, and that a reviewer calls a cut by count.
+- Merges by the signals that make the build of a user pay for a cost that it refuses.
 - A rule of this RFD that costs more work to comply with than the value that it gives to users.
+- An evasion that the list does not name, in a change that passes the check.
 
 ## Objections
 
-The review pass of RFD 1 has not run. A second agent that did not write this RFD reads it before
-the maintainer publishes it. Its objections go here.
+The review pass of RFD 1 read the first text on 2026-12-12. These are its strongest objections,
+each with its answer.
+
+- The first text had the state "discussion" and a section "Determination". RFD 14 and RFD 26
+  already named it as the RFD that supersedes them. The answer: the maintainer publishes this
+  RFD with the pull request that adds it, so the supersession starts at the merge.
+- A reason "another concrete reason" and a future user that an agent names itself let an agent
+  justify any crate. The answer: that row is gone, and any other reason is a new determination. A
+  planned user needs an issue that the maintainer accepted, or a link to outside code.
+- One word named a user that exists and a user that is planned. The answer: section "Terms".
+- "A type that has its own invariants keeps its own file" brought back one file for each type.
+  The answer: a type keeps its own file only when a reader can follow it without its user.
+- No text said when a trait may exist, and an extension trait with one caller kept its trait
+  under the first text. The answer: the trait rule of "Inside a crate".
+- The layer test read as a duty. The answer: the test permits a move and does not require it.
+
+These objections stand.
+
+- A crate that the final program always takes with a second crate can still be a witness for a
+  cut between the two. The 39 users of `replication` without `replication_codec` are such crates.
+  The merge issue weighs the factors.
+- The signals for a merge and the check of 15 entries pull apart. Open question 1 asks the
+  maintainer.
+- The text changed after the pass. RFD 1 asks for a new pass, and it runs before the merge.
 
 ## References
 
@@ -431,5 +601,14 @@ the maintainer publishes it. Its objections go here.
 
 ## Status
 
-2026-12-12: first text. The maintainer made determinations 1 to 6. The author measured the facts
-at commit `3ce2a65d18`. The other points are proposed.
+2026-12-12: first text. The maintainer made six determinations. Its determination 2 was: "The
+limit of 15 entries in `src/` is no longer a gate. It is a signal for review." The author measured
+the facts at commit `3ce2a65d18`.
+
+2026-12-12: second text, before the merge. The maintainer reversed the first determination 2:
+`src/` stays flat, and `wide-directory`, `long-file` and `shallow-module` stay checks. The
+maintainer named the evasions and the answer to a 16th entry, and decided to publish this RFD with
+its pull request. Determination 7 says "a user that does not exist yet" for the words "a future
+consumer" of the first text, as section "Terms" asks. The text applies the objections of the
+review pass. The maintainer reviews this
+RFD in the pull request and rules on each proposed line before the merge.
