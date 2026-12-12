@@ -410,10 +410,7 @@ jobs:
         env:
           MIRIFLAGS: -Zmiri-ignore-leaks
           CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER: ""
-        run: |
-          profile=ci
-          if [ "${RUNNER_ENVIRONMENT}" = github-hosted ]; then profile=ci-hosted; fi
-          cargo miri nextest run --locked -p mcrs_minecraft_engine_item --profile "${profile}"
+        run: cargo miri nextest run --locked -p mcrs_minecraft_engine_item --profile miri
 
   client-jar-cache:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
