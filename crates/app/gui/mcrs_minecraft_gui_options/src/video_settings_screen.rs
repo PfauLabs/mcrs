@@ -12,7 +12,6 @@ use mcrs_minecraft_gui_screen::WorldPause;
 use mcrs_minecraft_widget_kernel::KeyModifiers;
 use mcrs_minecraft_widget_kernel::{CycleButton, Slider, WidgetId};
 
-use crate::max_gui_scale::max_gui_scale;
 use crate::option_screen::{OptionInput, OptionLayout, OptionScreen};
 use crate::option_sub_screen::{self, OptionList, option_sub_screen};
 use mcrs_minecraft_font::{ClientLanguage, Font, Span};
@@ -481,7 +480,9 @@ pub(crate) fn ctrl_wheel_gui_scale(
         return;
     }
     let y = std::mem::take(&mut scroll.delta.y);
-    if let Some(scale) = wheel_gui_scale(options.gui_scale, max_gui_scale(&size), y) {
+    if let Some(scale) =
+        wheel_gui_scale(options.gui_scale, GuiSize::auto_scale(size.framebuffer), y)
+    {
         options
             .reborrow()
             .map_unchanged(|options| &mut options.gui_scale)

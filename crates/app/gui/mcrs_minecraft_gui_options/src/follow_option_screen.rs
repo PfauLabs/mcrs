@@ -3,7 +3,6 @@ use mcrs_minecraft_client_options::ClientOptions;
 use mcrs_minecraft_gui_scene::GuiSize;
 use mcrs_minecraft_widget_kernel::WidgetEvent;
 
-use crate::max_gui_scale::max_gui_scale;
 use crate::option_screen::{OptionInput, OptionScreen};
 use mcrs_minecraft_gui_menu::Menu;
 use mcrs_minecraft_gui_menu::MenuEvent;
@@ -20,7 +19,7 @@ pub(crate) fn follow_option_screen<K: OptionScreen>(
     mut changes: Local<Vec<WidgetEvent>>,
 ) {
     let input = OptionInput {
-        max_gui_scale: max_gui_scale(&size),
+        max_gui_scale: GuiSize::auto_scale(size.framebuffer),
         modifiers: modifiers(&keys),
     };
     let mut next = *options;

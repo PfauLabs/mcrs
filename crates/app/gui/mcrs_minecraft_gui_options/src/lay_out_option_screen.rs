@@ -6,7 +6,6 @@ use mcrs_minecraft_client_widget::GuiInput;
 use mcrs_minecraft_gui_geometry::GuiExtent;
 use mcrs_minecraft_widget_kernel::WidgetEvent;
 
-use crate::max_gui_scale::max_gui_scale;
 use crate::option_screen::{OptionLayout, OptionScreen};
 use mcrs_minecraft_font::{ClientLanguage, Font};
 use mcrs_minecraft_gui_menu::Menu;
@@ -31,7 +30,7 @@ impl OptionSource<'_> {
             language: &self.language,
             font: &self.font,
             options: &self.options,
-            max_gui_scale: max_gui_scale(&self.size),
+            max_gui_scale: GuiSize::auto_scale(self.size.framebuffer),
         }
     }
 
