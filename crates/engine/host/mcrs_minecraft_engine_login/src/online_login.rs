@@ -29,24 +29,16 @@ use mcrs_minecraft_protocol::packets::login::serverbound::{
 };
 use mcrs_minecraft_protocol::packets::login_26_3;
 use mcrs_minecraft_protocol::{Bounded, KeyForm, Packet, SwitchMode, WritePacket};
-use mcrs_minecraft_session::{HasJoinedClass, HasJoinedRequest, SessionCall};
+use mcrs_minecraft_session::{HasJoinedClass, SessionCall};
 
 use mcrs_minecraft_text::Text;
 
+use crate::admission_request::request_admission;
 use crate::has_joined_stage::{HasJoinedAnswer, HasJoinedInput, HasJoinedJob, HasJoinedStage};
-use crate::login::{
-    LoginSettings, ServerTicks, SingleplayerProfile, hello_profile, request_admission,
-};
+use crate::login_clock::ServerTicks;
+use crate::login_settings::LoginSettings;
 use crate::session_state::disconnect;
-
-pub type HasJoinedCall = fn(&SessionCall, &HasJoinedRequest<'_>) -> HasJoinedClass;
-
-pub(crate) fn session_has_joined_call(
-    session: &SessionCall,
-    request: &HasJoinedRequest<'_>,
-) -> HasJoinedClass {
-    session.has_joined(request)
-}
+use crate::singleplayer_profile::{SingleplayerProfile, hello_profile};
 
 #[derive(Debug)]
 enum KeyFailure {
@@ -510,10 +502,11 @@ mod tests {
     use bevy_app::{App, Update};
     use bevy_ecs::entity::Entity;
     use mcrs_minecraft_protocol::uuid::Uuid;
-    use mcrs_minecraft_session::VerifiedProfile;
+    use mcrs_minecraft_session::{HasJoinedRequest, VerifiedProfile};
 
     use super::*;
-    use crate::login::AwaitingAdmission;
+    use crate::admission_request::AwaitingAdmission;
+    use crate::has_joined_stage::HasJoinedCall;
 
     static RUNNING: AtomicUsize = AtomicUsize::new(0);
     static HIGHEST: AtomicUsize = AtomicUsize::new(0);

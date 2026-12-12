@@ -54,8 +54,8 @@ impl LootTables {
     }
 
     #[must_use]
-    pub fn reads(&self) -> &[ContextParams] {
-        &self.reads
+    pub fn reads_at(&self, index: usize) -> Option<ContextParams> {
+        self.reads.get(index).copied()
     }
 
     #[must_use]
@@ -82,19 +82,16 @@ impl LootTables {
         random: &mut R,
         scratch: &mut PredicateScratch,
     ) -> Option<bool> {
-        match predicate {
-            PredicateRef::Named(id) => self
-                .entries
-                .test_predicate(id, context, world, random, scratch),
-            PredicateRef::Baked(condition) => {
-                let inputs = LootInputs {
-                    named: &self.entries,
-                    context,
-                    world,
-                };
-                Some(ConditionEvaluation::new(inputs, random, scratch).test(condition))
-            }
-        }
+        let condition = match predicate {
+            PredicateRef::Named(id) => &self.entries.predicates.get(id.index())?.node,
+            PredicateRef::Baked(condition) => condition,
+        };
+        let inputs = LootInputs {
+            named: &self.entries,
+            context,
+            world,
+        };
+        Some(ConditionEvaluation::new(inputs, random, scratch).test(condition))
     }
 
     #[must_use]

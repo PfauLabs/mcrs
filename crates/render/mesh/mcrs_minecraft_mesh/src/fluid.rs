@@ -1,8 +1,7 @@
 use crate::sloped::Sloped;
-use mcrs_minecraft_core::Direction;
+use mcrs_minecraft_core::{CardinalLight, Direction};
 use mcrs_minecraft_mesh_block::block::{BlockInfo, Fluid};
 use mcrs_minecraft_mesh_block::smooth_light::{CellLight, VertexLight};
-use mcrs_minecraft_mesh_format::face_shade::fluid_shade_byte;
 use mcrs_minecraft_mesh_format::pack::SECTION_SIZE;
 use mcrs_minecraft_mesh_format::pack::{
     FACE_FLUID, FACE_FLUID_SHADE, FACE_NONE, FACE_SPRITE, FACE_TINT, FACE_WORDS, FLUID_INSET,
@@ -21,6 +20,14 @@ use super::{Sink, cube};
 use mcrs_minecraft_mesh_format::face_shade::face_normal;
 
 const FLUID_FULL: u8 = 9;
+
+fn fluid_shade_byte(table: CardinalLight, direction: Direction) -> u8 {
+    let factor = match direction {
+        Direction::Up | Direction::Down => table.factor(direction),
+        _ => table.factor(Direction::Up) * table.factor(direction),
+    };
+    (255.0 * factor + 0.5).floor().clamp(0.0, 255.0) as u8
+}
 
 const IN_SECTION: u32 = ((1 << SECTION_SIZE) - 1) << 1;
 
@@ -476,6 +483,16 @@ mod tests {
         FACE_SPRITE, MODEL_STEPS, QUAD_DROP, QUAD_FACE, QUAD_H, QUAD_W,
     };
     use mcrs_minecraft_mesh_format::pass::Pass;
+
+    #[test]
+    fn a_fluid_face_rounds_half_up_and_a_side_takes_the_factor_of_the_top() {
+        use super::fluid_shade_byte;
+        use mcrs_minecraft_core::CardinalLight;
+        let order = [Dir::Up, Dir::Down, Dir::North, Dir::East];
+        let bytes = |table| order.map(|direction| fluid_shade_byte(table, direction));
+        assert_eq!(bytes(CardinalLight::Default), [255, 128, 204, 153]);
+        assert_eq!(bytes(CardinalLight::Nether), [230, 230, 184, 138]);
+    }
 
     fn water(amount: u8) -> Fluid {
         Fluid {

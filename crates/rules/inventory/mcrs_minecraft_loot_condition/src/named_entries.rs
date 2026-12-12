@@ -1,15 +1,10 @@
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_location_predicate::SmokeTable;
 use mcrs_minecraft_loot::registry_keys::LootCondition;
-use mcrs_minecraft_predicate::{PredicateIssue, PredicateScratch};
-use mcrs_minecraft_random::Random;
+use mcrs_minecraft_predicate::PredicateIssue;
 use mcrs_minecraft_resource_id::Id;
 
 use crate::context_params::ContextParams;
-use crate::evaluation::ConditionEvaluation;
-use crate::loot_context::LootContext;
-use crate::loot_inputs::LootInputs;
-use crate::loot_world::LootWorld;
 use crate::node::{Condition, FloatProvider, IntProvider};
 
 #[derive(Debug, Clone)]
@@ -39,22 +34,5 @@ impl NamedEntries {
         self.predicates
             .get(id.index())
             .map(|entry| entry.reach.reads)
-    }
-
-    pub fn test_predicate<E: Copy, W: LootWorld<E>, R: Random>(
-        &self,
-        id: Id<LootCondition>,
-        context: &LootContext<'_, E>,
-        world: &W,
-        random: &mut R,
-        scratch: &mut PredicateScratch,
-    ) -> Option<bool> {
-        let named = self.predicates.get(id.index())?;
-        let inputs = LootInputs {
-            named: self,
-            context,
-            world,
-        };
-        Some(ConditionEvaluation::new(inputs, random, scratch).test(&named.node))
     }
 }

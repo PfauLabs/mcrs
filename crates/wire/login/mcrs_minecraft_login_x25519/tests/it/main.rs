@@ -38,8 +38,8 @@ struct Exchange {
 fn exchange() -> Exchange {
     let pair_a = X25519KeyPair::from_secret_bytes(bytes("private_key_a"));
     let pair_b = X25519KeyPair::from_secret_bytes(bytes("private_key_b"));
-    let key_a = pair_a.public().clone();
-    let key_b = pair_b.public().clone();
+    let key_a = pair_a.public();
+    let key_b = pair_b.public();
     let secret = pair_a.agree(&key_b).unwrap();
     Exchange {
         key_a,

@@ -14,17 +14,17 @@ use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_item_stack::SavedError;
 use mcrs_minecraft_item_stack_saved::{read_saved_bytes, read_saved_patch};
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
-use mcrs_minecraft_loot::registry_keys::{LootTable, NamedItemModifier};
+use mcrs_minecraft_loot::registry_keys::{LootCondition, LootTable, NamedItemModifier};
 use mcrs_minecraft_loot_condition::{
     Condition, ContextParams, DynamicName, FloatProvider, IntProvider, NamedEntries,
 };
 use mcrs_minecraft_loot_condition_bake::{
-    BakeReport, ConditionBaker, ConditionFile, FloatProviderFile, IntProviderFile,
-    LootRegistriesMissing, Reported, SetFile, TagName, equipment_slots,
+    BakeReport, ConditionBaker, ConditionFile, ConditionProblem, FloatProviderFile,
+    IntProviderFile, LootRegistriesMissing, Reported, SetFile, TagName, equipment_slots,
 };
 use mcrs_minecraft_loot_table::{
-    CountIncrease, Entry, EntryKind, Modifier, ModifierOp, Pool, SetAttribute, SetLevel, Span,
-    Table, name_key,
+    CountIncrease, Entry, EntryKind, LootTables, Modifier, ModifierOp, Pool, SetAttribute,
+    SetLevel, Span, Table, name_key,
 };
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_registries::{Registries, Registry};
@@ -105,24 +105,115 @@ pub(crate) struct BakedTables {
     pub(crate) reads: Vec<ContextParams>,
 }
 
-pub(crate) struct Probe<'a> {
-    pub(crate) definitions: &'a BlockDefinitions,
-    pub(crate) registries: &'a Registries,
-    pub(crate) names: &'a RegistryNames<'a>,
-    pub(crate) entries: &'a NamedEntries,
-    pub(crate) closed: &'a [ContextParams],
+pub struct LootProbe<'a> {
+    tables: &'a LootTables,
+    entries: &'a NamedEntries,
+    definitions: &'a BlockDefinitions,
+    registries: &'a Registries,
+    names: &'a RegistryNames<'a>,
 }
 
-impl Probe<'_> {
-    pub(crate) fn table(
+impl<'a> LootProbe<'a> {
+    #[must_use]
+    pub fn item_names(tables: &'a LootTables, registries: &'a Registries) -> RegistryNames<'a> {
+        RegistryNames::new(registries, &tables.entries().items)
+    }
+
+    #[must_use]
+    pub fn new(
+        tables: &'a LootTables,
+        definitions: &'a BlockDefinitions,
+        registries: &'a Registries,
+        names: &'a RegistryNames<'a>,
+    ) -> Self {
+        Self {
+            tables,
+            entries: tables.entries(),
+            definitions,
+            registries,
+            names,
+        }
+    }
+
+    pub fn bake_predicate(
         &self,
-        file: &LootTableFile,
+        file: &ConditionFile,
+        key_set: ContextKeySet,
+    ) -> Result<Condition, LootRejection> {
+        let mut baker =
+            ConditionBaker::new(self.definitions, self.registries, self.names, self.entries)
+                .map_err(LootRejection::RegistriesMissing)?;
+        let Reported { value, report } = baker.condition(file);
+        if let Some(problem) = report.problems.into_iter().next() {
+            return Err(LootRejection::Unresolved {
+                path: String::new(),
+                problem: LootProblem::Condition(problem),
+            });
+        }
+        LootRejection::check(value.reads(), key_set)?;
+        Ok(value)
+    }
+
+    pub fn predicate(
+        &self,
+        file: &ConditionFile,
         key_set: ContextKeySet,
     ) -> Result<(), LootRejection> {
+        self.bake_predicate(file, key_set).map(|_| ())
+    }
+
+    pub fn named_predicate(
+        &self,
+        id: Id<LootCondition>,
+        key_set: ContextKeySet,
+    ) -> Result<(), LootRejection> {
+        let reads = self
+            .entries
+            .predicate_reads(id)
+            .ok_or_else(|| LootRejection::Unresolved {
+                path: String::new(),
+                problem: LootProblem::Condition(ConditionProblem::UnknownPredicate(
+                    id.index().to_string(),
+                )),
+            })?;
+        LootRejection::check(reads, key_set)
+    }
+
+    pub fn named_table(
+        &self,
+        id: Id<LootTable>,
+        key_set: ContextKeySet,
+    ) -> Result<(), LootRejection> {
+        let reads = self
+            .tables
+            .table_reads(id)
+            .ok_or_else(|| LootRejection::Unresolved {
+                path: String::new(),
+                problem: LootProblem::UnknownTable(id.index().to_string()),
+            })?;
+        LootRejection::check(reads, key_set)
+    }
+
+    pub fn named_modifier(
+        &self,
+        id: Id<NamedItemModifier>,
+        key_set: ContextKeySet,
+    ) -> Result<(), LootRejection> {
+        let reads = self
+            .tables
+            .modifier_reads(id)
+            .ok_or_else(|| LootRejection::Unresolved {
+                path: String::new(),
+                problem: LootProblem::UnknownModifier(id.index().to_string()),
+            })?;
+        LootRejection::check(reads, key_set)
+    }
+
+    pub fn table(&self, file: &LootTableFile, key_set: ContextKeySet) -> Result<(), LootRejection> {
         self.run(key_set, |baker| baker.table(file, ""))
     }
 
-    pub(crate) fn modifier(
+    pub fn modifier(
         &self,
         file: &ModifierFile,
         key_set: ContextKeySet,
@@ -175,7 +266,7 @@ impl Probe<'_> {
                     .copied()
                     .flatten()
                     .and_then(|target| usize::try_from(target).ok());
-                let Some(reads) = target.and_then(|target| self.closed.get(target)) else {
+                let Some(reads) = target.and_then(|target| self.tables.reads_at(target)) else {
                     continue;
                 };
                 if let Err(problem) = reads.check(key_set) {

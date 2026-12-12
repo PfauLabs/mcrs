@@ -294,6 +294,7 @@ async fn x25519_key_exchange<S: ByteStream>(
     let server_key = PublicKey::decode(key.server_key.0)?;
     let pair = X25519KeyPair::generate(&mut rand::rng());
     let secret = pair.agree(&server_key)?;
+    let public = pair.public();
     let parameters = LoginParameters {
         protocol_version: u32::try_from(login_version.protocol_version())?,
         salt: key.salt,
@@ -301,7 +302,7 @@ async fn x25519_key_exchange<S: ByteStream>(
         name_a: key.server_id.0,
         key_a: &server_key,
         name_b: &join.username,
-        key_b: pair.public(),
+        key_b: &public,
     };
     let key_set = KeySet::derive(&secret, &parameters);
     let signature = key_set.signature(&parameters);
@@ -310,7 +311,7 @@ async fn x25519_key_exchange<S: ByteStream>(
         join_session_server(join, &digest).await?;
     }
     io.send_packet(&ServerboundKey {
-        client_key: Bounded(&pair.public().encode()),
+        client_key: Bounded(&public.encode()),
         signature,
     })
     .await?;

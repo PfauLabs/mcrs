@@ -1,7 +1,6 @@
 use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
-use bevy_ecs::event::EntityEvent;
-use bevy_ecs::lifecycle::{Add, Insert};
+use bevy_ecs::lifecycle::Insert;
 use bevy_ecs::prelude::{On, Query};
 use bevy_ecs::query::{Has, With, Without};
 use bevy_ecs::resource::Resource;
@@ -9,7 +8,6 @@ use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::common_conditions::any_with_component;
 use bevy_ecs::schedule::common_conditions::resource_exists;
 use bevy_ecs::system::{Commands, Res, ResMut, SystemParam};
-use mcrs_minecraft_network::client::offline_player_uuid;
 use mcrs_minecraft_network::connect::TokenBucket;
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_network::{
@@ -19,22 +17,27 @@ use mcrs_minecraft_protocol::packets::login::serverbound::{
     ServerboundCustomQueryAnswer, ServerboundHello, ServerboundLoginAcknowledged,
 };
 use mcrs_minecraft_protocol::{CompressionThreshold, WritePacket, uuid};
-use mcrs_minecraft_session::{DEFAULT_HAS_JOINED_URL, SessionCall};
+use mcrs_minecraft_session::SessionCall;
 use mcrs_minecraft_text::Text;
 use std::collections::HashMap;
-use std::fmt;
 use std::net::{IpAddr, SocketAddr};
 use std::time::Duration;
 
+use crate::admission_request::{AdmissionDue, request_admission};
+pub use crate::admission_request::{AwaitingAdmission, LoginGate};
+use crate::login_clock::{LoginStarted, ServerTicks, advance_server_ticks, start_login_clock};
+pub use crate::login_settings::{LoginConfigError, LoginSettings};
 use crate::loopback_ops::{ServerProfile, grant_loopback_ops};
 use crate::online_login::{
-    HasJoinedCall, HasJoinedLink, OnlineKeys, OnlineLogin, OnlineStart, cancel_has_joined_call,
+    HasJoinedLink, OnlineKeys, OnlineLogin, OnlineStart, cancel_has_joined_call,
     finish_has_joined_calls, finish_key_tasks, handle_key_packet, handle_key_packet_26_3,
-    handle_options_applied, refuse_login, session_has_joined_call,
+    handle_options_applied, refuse_login,
 };
 use crate::session_state::{
     LoginState, SessionsById, client_protocol, disconnect, duplicate_login_reason,
 };
+pub use crate::singleplayer_profile::SingleplayerProfile;
+use crate::singleplayer_profile::hello_profile;
 
 use mcrs_minecraft_engine_bridge::{Departing, HostAnchorRef, SessionBundle};
 use mcrs_minecraft_engine_session::{Place, PlayerSessionCounter};
@@ -49,58 +52,6 @@ pub struct NetworkCompressionThreshold(pub i32);
 impl Default for NetworkCompressionThreshold {
     fn default() -> Self {
         Self(256)
-    }
-}
-
-#[derive(Resource, Clone, Debug)]
-pub struct LoginSettings {
-    pub online_mode: bool,
-    pub prevent_proxy_connections: bool,
-    pub key_rotation_period: Duration,
-    pub has_joined_url: String,
-    pub max_session_calls: usize,
-    pub has_joined_call: HasJoinedCall,
-}
-
-impl Default for LoginSettings {
-    fn default() -> Self {
-        Self {
-            online_mode: true,
-            prevent_proxy_connections: false,
-            key_rotation_period: Duration::from_secs(60),
-            has_joined_url: DEFAULT_HAS_JOINED_URL.to_owned(),
-            max_session_calls: 4,
-            has_joined_call: session_has_joined_call,
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[non_exhaustive]
-pub enum LoginConfigError {
-    ForwardingWithOnlineMode,
-}
-
-impl fmt::Display for LoginConfigError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::ForwardingWithOnlineMode => {
-                formatter.write_str(
-                    "proxy forwarding and online mode are both on; set MCRS_ONLINE_MODE=off or MCRS_FORWARDING=off",
-                )
-            }
-        }
-    }
-}
-
-impl core::error::Error for LoginConfigError {}
-
-impl LoginSettings {
-    pub fn check_forwarding(&self, forwarding_on: bool) -> Result<(), LoginConfigError> {
-        if forwarding_on && self.online_mode {
-            return Err(LoginConfigError::ForwardingWithOnlineMode);
-        }
-        Ok(())
     }
 }
 
@@ -170,61 +121,6 @@ impl bevy_app::Plugin for LoginPlugin {
     }
 }
 
-const MAX_TICKS_BEFORE_LOGIN: u64 = 600;
-
-#[derive(Resource, Default, Debug, Clone, Copy)]
-pub(crate) struct ServerTicks(u64);
-
-impl ServerTicks {
-    pub(crate) fn elapsed(self) -> Duration {
-        Duration::from_millis(self.0.saturating_mul(50))
-    }
-}
-
-#[derive(Component, Debug, Clone, Copy)]
-struct LoginStarted(u64);
-
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::ungated_system,
-        reason = "counts every server tick, and the login timeout measures its age against this count"
-    )
-)]
-fn advance_server_ticks(mut ticks: ResMut<ServerTicks>) {
-    ticks.0 += 1;
-}
-
-fn start_login_clock(
-    trigger: On<Add<ConnectionState>>,
-    states: Query<&ConnectionState>,
-    ticks: Res<ServerTicks>,
-    mut commands: Commands,
-) {
-    let connection = trigger.event().entity;
-    if states.get(connection) == Ok(&ConnectionState::Login) {
-        commands.entity(connection).insert(LoginStarted(ticks.0));
-    }
-}
-
-#[derive(Resource, Clone, Debug, PartialEq, Eq)]
-pub struct SingleplayerProfile {
-    pub name: String,
-    pub id: uuid::Uuid,
-}
-
-pub(crate) fn hello_profile(username: &str, host: Option<&SingleplayerProfile>) -> GameProfile {
-    let (id, username) = match host {
-        Some(host) if host.name.eq_ignore_ascii_case(username) => (host.id, host.name.clone()),
-        _ => (offline_player_uuid(username), username.to_owned()),
-    };
-    GameProfile {
-        id,
-        username,
-        properties: Vec::new(),
-    }
-}
-
 fn is_valid_player_name(name: &str) -> bool {
     name.len() <= 16 && name.bytes().all(|byte| (b'!'..=b'~').contains(&byte))
 }
@@ -280,22 +176,7 @@ pub struct JoinRate {
 struct JoinBuckets(HashMap<IpAddr, TokenBucket>);
 
 #[derive(Component, Debug)]
-pub struct AwaitingAdmission(pub GameProfile);
-
-#[derive(EntityEvent, Clone, Copy, Debug, PartialEq, Eq)]
-pub struct LoginGate {
-    #[event_target]
-    pub connection: Entity,
-}
-
-#[derive(Component, Debug)]
 pub struct LoginRefusal(pub Text);
-
-#[derive(EntityEvent, Clone, Copy, Debug, PartialEq, Eq)]
-struct AdmissionDue {
-    #[event_target]
-    connection: Entity,
-}
 
 fn admit_awaiting_login(
     due: On<AdmissionDue>,
@@ -321,14 +202,6 @@ fn admit_awaiting_login(
         let profile = profile.clone();
         admission.admit(connection, &mut con, profile);
     }
-}
-
-pub(crate) fn request_admission(mut commands: Commands, connection: Entity, profile: GameProfile) {
-    commands
-        .entity(connection)
-        .insert(AwaitingAdmission(profile));
-    commands.trigger(LoginGate { connection });
-    commands.trigger(AdmissionDue { connection });
 }
 
 #[derive(SystemParam)]
@@ -399,6 +272,25 @@ impl Admission<'_, '_> {
 
     fn hello_profile(&self, username: &str) -> GameProfile {
         hello_profile(username, self.host.as_deref())
+    }
+
+    fn begin_online(
+        &mut self,
+        online: &mut OnlineStart,
+        connection: Entity,
+        con: &mut ServerSideConnection,
+        username: &str,
+    ) -> bool {
+        if !online.required(self.host.as_deref(), username) {
+            return false;
+        }
+        match online.begin(con, username) {
+            Ok(started) => {
+                self.commands.entity(connection).insert(started);
+            }
+            Err(reason) => self.refuse(connection, con, reason),
+        }
+        true
     }
 
     fn request_admission(&mut self, connection: Entity, profile: GameProfile) {
@@ -528,13 +420,7 @@ pub(crate) fn handle_hello_packet(
         admission.await_forwarding(event.entity);
         return;
     }
-    if online.required(admission.host.as_deref(), &pkt.username) {
-        match online.begin(&mut con, &pkt.username) {
-            Ok(started) => {
-                admission.commands.entity(event.entity).insert(started);
-            }
-            Err(reason) => admission.refuse(event.entity, &mut con, reason),
-        }
+    if admission.begin_online(&mut online, event.entity, &mut con, &pkt.username) {
         return;
     }
     let profile = admission.hello_profile(&pkt.username);
@@ -611,7 +497,7 @@ fn end_slow_logins(
     mut commands: Commands,
 ) {
     for (connection, mut con, &state, started, login, profile) in &mut logins {
-        if state != ConnectionState::Login || ticks.0 - started.0 <= MAX_TICKS_BEFORE_LOGIN {
+        if state != ConnectionState::Login || !started.timed_out(*ticks) {
             continue;
         }
         tracing::info!(name = ?profile.map(|profile| &profile.username), "login timed out");

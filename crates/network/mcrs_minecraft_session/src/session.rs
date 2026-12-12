@@ -144,6 +144,20 @@ impl ErrorBody {
             None
         }
     }
+
+    fn failure(self, status: u16) -> JoinFailure {
+        match self.known() {
+            Some(KnownError::InvalidSession) => JoinFailure::InvalidSession,
+            Some(KnownError::UserBanned) => JoinFailure::UserBanned,
+            Some(KnownError::InsufficientPrivileges) => JoinFailure::InsufficientPrivileges,
+            None if status == 401 => JoinFailure::InvalidSession,
+            None if status >= 500 => JoinFailure::ServersUnavailable,
+            None => JoinFailure::Other(
+                self.error_message
+                    .unwrap_or_else(|| format!("session server answered {status}")),
+            ),
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -175,18 +189,7 @@ pub fn classify_join(answer: Result<SessionAnswer<'_>, NotCompleted>) -> Result<
     if answer.status < 400 {
         return Ok(());
     }
-    let body = ErrorBody::parse(answer.body);
-    Err(match body.known() {
-        Some(KnownError::InvalidSession) => JoinFailure::InvalidSession,
-        Some(KnownError::UserBanned) => JoinFailure::UserBanned,
-        Some(KnownError::InsufficientPrivileges) => JoinFailure::InsufficientPrivileges,
-        None if answer.status == 401 => JoinFailure::InvalidSession,
-        None if answer.status >= 500 => JoinFailure::ServersUnavailable,
-        None => JoinFailure::Other(
-            body.error_message
-                .unwrap_or_else(|| format!("session server answered {}", answer.status)),
-        ),
-    })
+    Err(ErrorBody::parse(answer.body).failure(answer.status))
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

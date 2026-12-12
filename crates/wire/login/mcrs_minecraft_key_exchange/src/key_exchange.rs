@@ -118,12 +118,13 @@ impl X25519Exchange {
             .key_pair
             .agree(&client_key)
             .map_err(X25519LoginError::Agreement)?;
+        let public = self.key_pair.public();
         let parameters = LoginParameters {
             protocol_version: self.protocol_version,
             salt: self.salt,
             authenticate: true,
             name_a: X25519_SERVER_ID,
-            key_a: self.key_pair.public(),
+            key_a: &public,
             name_b: &self.name,
             key_b: &client_key,
         };

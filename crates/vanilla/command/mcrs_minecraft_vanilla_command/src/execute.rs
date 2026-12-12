@@ -123,8 +123,8 @@ impl ExecuteCommand {
 
 #[derive(SystemParam)]
 pub(crate) struct ExecuteView<'w, 's> {
-    pub(crate) context: VanillaContext<'w, 's>,
-    pub(crate) dimension: DimensionView<'w, 's>,
+    context: VanillaContext<'w, 's>,
+    dimension: DimensionView<'w, 's>,
     random: Option<ResMut<'w, LevelRandom>>,
 }
 
@@ -284,6 +284,121 @@ impl ExecuteView<'_, '_> {
             ),
             ..state
         }))
+    }
+
+    fn positioned_over(
+        &self,
+        heightmap: HeightmapName,
+        state: &SourceState,
+    ) -> Result<SourceState, CommandFailure> {
+        let [x, _, z] = mcrs_minecraft_command_coordinate::block_floor(state.position);
+        if !self.dimension.loaded(x, z) {
+            return Err(unloaded());
+        }
+        let height = self
+            .dimension
+            .height(heightmap, x, z)
+            .ok_or_else(unloaded)?;
+        Ok(SourceState {
+            position: DVec3::new(state.position.x, f64::from(height), state.position.z),
+            ..*state
+        })
+    }
+
+    pub(crate) fn modify(
+        &mut self,
+        call: &Call<Branch, ExecuteCommand>,
+        output: &mut CommandOutput,
+        found: &mut SelectionBuffers,
+    ) -> ModifyResult {
+        let command = call.command;
+        let context = &self.context;
+        let source = context.source(&call.invocation.source)?;
+        let state = || call.invocation.source.clone();
+        let one = |state| Ok(Modified::One(state));
+        match call.branch {
+            Branch::As => self.fork(call, command.as_targets, found, output, as_target),
+            Branch::At => self.fork(call, command.at_targets, found, output, |state, target| {
+                at_target(context.targets(), state, target)
+            }),
+            Branch::PositionedAs => self.fork(
+                call,
+                command.positioned.as_targets,
+                found,
+                output,
+                positioned_as_target,
+            ),
+            Branch::RotatedAs => self.fork(
+                call,
+                command.rotated.as_targets,
+                found,
+                output,
+                rotated_as_target,
+            ),
+            Branch::FacingEntity => {
+                let anchor = context.arg(&call.invocation, command.facing.anchor)?;
+                self.fork(
+                    call,
+                    command.facing.targets,
+                    found,
+                    output,
+                    |state, target| facing_target(anchor, state, source.anchor_position(), target),
+                )
+            }
+            Branch::Positioned => one(SourceState {
+                position: context
+                    .arg(&call.invocation, command.positioned.position)?
+                    .position(source.position, source.anchor_position(), source.look()),
+                anchor: LookAnchor::Feet,
+                ..state()
+            }),
+            Branch::PositionedOver => {
+                let heightmap = context.arg(&call.invocation, command.positioned.heightmap)?;
+                self.positioned_over(heightmap, &call.invocation.source)
+                    .and_then(one)
+            }
+            Branch::Rotated => {
+                let look = context
+                    .arg(&call.invocation, command.rotated.rotation)?
+                    .resolve(source.look());
+                one(state().with_look(look))
+            }
+            Branch::Facing => {
+                let to = context
+                    .arg(&call.invocation, command.facing.position)?
+                    .position(source.position, source.anchor_position(), source.look());
+                one(facing_at(
+                    &call.invocation.source,
+                    source.anchor_position(),
+                    to,
+                ))
+            }
+            Branch::Align => {
+                let state = state();
+                let axes = context.arg(&call.invocation, command.align)?;
+                one(SourceState {
+                    position: mcrs_minecraft_command_coordinate::align(axes, state.position),
+                    ..state
+                })
+            }
+            Branch::Anchored => one(SourceState {
+                anchor: context.arg(&call.invocation, command.anchored)?,
+                ..state()
+            }),
+            Branch::In => self.move_to(call, state()),
+            Branch::Condition { test, polarity } => {
+                let expects = polarity.expects();
+                let passes = match self.condition(call, test, polarity, found)? {
+                    Outcome::Boolean(value) => value == expects,
+                    Outcome::Count(count) => (count > 0) == expects,
+                };
+                Ok(if passes {
+                    Modified::One(state())
+                } else {
+                    Modified::None
+                })
+            }
+        }
     }
 }
 
@@ -531,128 +646,13 @@ fn facing_at(state: &SourceState, from: DVec3, to: DVec3) -> SourceState {
     state.with_look(mcrs_minecraft_command_coordinate::rotation_toward(from, to))
 }
 
-fn positioned_over(
-    view: &ExecuteView,
-    heightmap: HeightmapName,
-    state: &SourceState,
-) -> Result<SourceState, CommandFailure> {
-    let [x, _, z] = mcrs_minecraft_command_coordinate::block_floor(state.position);
-    if !view.dimension.loaded(x, z) {
-        return Err(unloaded());
-    }
-    let height = view
-        .dimension
-        .height(heightmap, x, z)
-        .ok_or_else(unloaded)?;
-    Ok(SourceState {
-        position: DVec3::new(state.position.x, f64::from(height), state.position.z),
-        ..*state
-    })
-}
-
 pub(crate) fn modify(
     In(call): In<Call<Branch, ExecuteCommand>>,
     mut view: ExecuteView,
     mut output: CommandOutput,
     mut found: Local<SelectionBuffers>,
 ) -> ModifyResult {
-    let command = call.command;
-    let context = &view.context;
-    let source = context.source(&call.invocation.source)?;
-    let state = || call.invocation.source.clone();
-    let one = |state| Ok(Modified::One(state));
-    match call.branch {
-        Branch::As => view.fork(
-            &call,
-            command.as_targets,
-            &mut found,
-            &mut output,
-            as_target,
-        ),
-        Branch::At => view.fork(
-            &call,
-            command.at_targets,
-            &mut found,
-            &mut output,
-            |state, target| at_target(context.targets(), state, target),
-        ),
-        Branch::PositionedAs => view.fork(
-            &call,
-            command.positioned.as_targets,
-            &mut found,
-            &mut output,
-            positioned_as_target,
-        ),
-        Branch::RotatedAs => view.fork(
-            &call,
-            command.rotated.as_targets,
-            &mut found,
-            &mut output,
-            rotated_as_target,
-        ),
-        Branch::FacingEntity => {
-            let anchor = context.arg(&call.invocation, command.facing.anchor)?;
-            view.fork(
-                &call,
-                command.facing.targets,
-                &mut found,
-                &mut output,
-                |state, target| facing_target(anchor, state, source.anchor_position(), target),
-            )
-        }
-        Branch::Positioned => one(SourceState {
-            position: context
-                .arg(&call.invocation, command.positioned.position)?
-                .position(source.position, source.anchor_position(), source.look()),
-            anchor: LookAnchor::Feet,
-            ..state()
-        }),
-        Branch::PositionedOver => {
-            let heightmap = context.arg(&call.invocation, command.positioned.heightmap)?;
-            positioned_over(&view, heightmap, &call.invocation.source).and_then(one)
-        }
-        Branch::Rotated => {
-            let look = context
-                .arg(&call.invocation, command.rotated.rotation)?
-                .resolve(source.look());
-            one(state().with_look(look))
-        }
-        Branch::Facing => {
-            let to = context
-                .arg(&call.invocation, command.facing.position)?
-                .position(source.position, source.anchor_position(), source.look());
-            one(facing_at(
-                &call.invocation.source,
-                source.anchor_position(),
-                to,
-            ))
-        }
-        Branch::Align => {
-            let state = state();
-            let axes = context.arg(&call.invocation, command.align)?;
-            one(SourceState {
-                position: mcrs_minecraft_command_coordinate::align(axes, state.position),
-                ..state
-            })
-        }
-        Branch::Anchored => one(SourceState {
-            anchor: context.arg(&call.invocation, command.anchored)?,
-            ..state()
-        }),
-        Branch::In => view.move_to(&call, state()),
-        Branch::Condition { test, polarity } => {
-            let expects = polarity.expects();
-            let passes = match view.condition(&call, test, polarity, &mut found)? {
-                Outcome::Boolean(value) => value == expects,
-                Outcome::Count(count) => (count > 0) == expects,
-            };
-            Ok(if passes {
-                Modified::One(state())
-            } else {
-                Modified::None
-            })
-        }
-    }
+    view.modify(&call, &mut output, &mut found)
 }
 
 pub(crate) fn run(

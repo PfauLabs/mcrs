@@ -6,6 +6,9 @@ use crate::movement_input::MovementInput;
 
 pub const TICKS_PER_SECOND: f64 = 20.0;
 
+#[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct LocalPlayerBody;
+
 #[derive(Component, Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Sprint {
     pub active: bool,

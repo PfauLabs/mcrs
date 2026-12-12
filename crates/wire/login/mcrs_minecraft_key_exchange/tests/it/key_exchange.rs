@@ -76,6 +76,7 @@ fn client_answer(rng: &mut StdRng, exchange: &X25519Exchange, name: &str) -> Cli
     let server_key = PublicKey::decode(&data.server_key).unwrap();
     let pair = X25519KeyPair::generate(rng);
     let secret = pair.agree(&server_key).unwrap();
+    let public = pair.public();
     let parameters = LoginParameters {
         protocol_version: PROTOCOL,
         salt: data.salt,
@@ -83,10 +84,10 @@ fn client_answer(rng: &mut StdRng, exchange: &X25519Exchange, name: &str) -> Cli
         name_a: X25519_SERVER_ID,
         key_a: &server_key,
         name_b: name,
-        key_b: pair.public(),
+        key_b: &public,
     };
     let signature = KeySet::derive(&secret, &parameters).signature(&parameters);
-    let key = pair.public().encode();
+    let key = public.encode();
     Client {
         pair,
         key,

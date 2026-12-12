@@ -7,7 +7,14 @@ use mcrs_engine_link::{InFlight, Stage, Step, TaskOutcome};
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_session::{HasJoinedClass, HasJoinedRequest, SessionCall};
 
-use crate::online_login::HasJoinedCall;
+pub type HasJoinedCall = fn(&SessionCall, &HasJoinedRequest<'_>) -> HasJoinedClass;
+
+pub(crate) fn session_has_joined_call(
+    session: &SessionCall,
+    request: &HasJoinedRequest<'_>,
+) -> HasJoinedClass {
+    session.has_joined(request)
+}
 
 pub(crate) struct HasJoinedJob {
     pub(crate) connection: Entity,

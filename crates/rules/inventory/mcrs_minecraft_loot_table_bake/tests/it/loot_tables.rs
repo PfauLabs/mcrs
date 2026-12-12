@@ -8,9 +8,8 @@ use mcrs_minecraft_loot_condition::{ContextParam, LootContext, ParamNotAllowed};
 use mcrs_minecraft_loot_condition_bake::{ConditionFile, ConditionProblem, LootRegistriesMissing};
 use mcrs_minecraft_loot_table::{LootScratch, LootTables, PredicateRef, RollError};
 use mcrs_minecraft_loot_table_bake::{
-    LootIssue, LootProblem, LootRejection, LootTableFile, ModifierFile, add_loot_tables,
-    bake_loot_tables, bake_predicate, check_item_modifier, check_loot_table, check_named_predicate,
-    check_predicate,
+    LootIssue, LootProbe, LootProblem, LootRejection, LootTableFile, ModifierFile, add_loot_tables,
+    bake_loot_tables,
 };
 use mcrs_minecraft_predicate::PredicateScratch;
 use mcrs_minecraft_random::Random;
@@ -720,7 +719,7 @@ fn a_table_is_checked_against_the_key_set_of_the_node() {
     let item_names = RegistryNames::new(registries, &items);
     for (json, key_set, expected) in cases {
         let file: LootTableFile = serde_json::from_str(json).expect(json);
-        let checked = check_loot_table(loot, blocks(), registries, &item_names, &file, key_set);
+        let checked = LootProbe::new(loot, blocks(), registries, &item_names).table(&file, key_set);
         assert_eq!(checked, expected, "{json} against {key_set:?}");
     }
 }
@@ -755,7 +754,8 @@ fn a_modifier_is_checked_against_the_key_set_of_the_node() {
     let item_names = RegistryNames::new(registries, &items);
     for (json, key_set, expected) in cases {
         let file: ModifierFile = serde_json::from_str(json).expect(json);
-        let checked = check_item_modifier(loot, blocks(), registries, &item_names, &file, key_set);
+        let checked =
+            LootProbe::new(loot, blocks(), registries, &item_names).modifier(&file, key_set);
         assert_eq!(checked, expected, "{json} against {key_set:?}");
     }
 }
@@ -795,16 +795,15 @@ fn a_predicate_is_checked_against_the_key_set_of_the_node() {
     let item_names = RegistryNames::new(registries, &items);
     for (json, key_set, expected) in cases {
         let file: ConditionFile = serde_json::from_str(json).expect(json);
-        let checked = check_predicate(loot, blocks(), registries, &item_names, &file, key_set);
+        let checked =
+            LootProbe::new(loot, blocks(), registries, &item_names).predicate(&file, key_set);
         assert_eq!(checked, expected, "{json} against {key_set:?}");
     }
     let named = predicate_id("c:reads_tool");
+    let probe = LootProbe::new(loot, blocks(), registries, &item_names);
+    assert_eq!(probe.named_predicate(named, ContextKeySet::Block), Ok(()));
     assert_eq!(
-        check_named_predicate(loot, named, ContextKeySet::Block),
-        Ok(())
-    );
-    assert_eq!(
-        check_named_predicate(loot, named, ContextKeySet::Empty),
+        probe.named_predicate(named, ContextKeySet::Empty),
         Err(not_allowed("", ContextParam::Tool, ContextKeySet::Empty))
     );
 }
@@ -822,15 +821,9 @@ fn a_named_and_a_baked_predicate_are_tested_alike() {
             .expect("a predicate");
     let items = test_item_table();
     let item_names = RegistryNames::new(registries, &items);
-    let baked = bake_predicate(
-        loot,
-        blocks(),
-        registries,
-        &item_names,
-        &file,
-        ContextKeySet::Block,
-    )
-    .expect("the predicate bakes");
+    let baked = LootProbe::new(loot, blocks(), registries, &item_names)
+        .bake_predicate(&file, ContextKeySet::Block)
+        .expect("the predicate bakes");
     let cases = [
         (PredicateRef::Named(predicate_id("c:always")), true),
         (PredicateRef::Named(predicate_id("c:never")), false),

@@ -419,8 +419,7 @@ async fn reader_loop<R: AsyncRead + Unpin>(
             .and_then(|last| last.checked_add(Duration::from_nanos(1)))
             .map_or(now, |next| next.max(now));
         last = Some(timestamp);
-        let verdict = state.play.check(frame.id, &frame.body);
-        state.play = state.play.after(frame.id);
+        let verdict = state.judge(frame.id, &frame.body);
         let packet = ReceivedPacket {
             timestamp,
             id: frame.id,
@@ -531,6 +530,12 @@ impl InboundState {
             self.hold_after = None;
             self.held = true;
         }
+    }
+
+    fn judge(&mut self, frame_id: i32, body: &[u8]) -> Option<Verdict> {
+        let verdict = self.play.check(frame_id, body);
+        self.play = self.play.after(frame_id);
+        verdict
     }
 
     fn start_cipher(&mut self, key: &StreamKey, raw: &mut BytesMut) {

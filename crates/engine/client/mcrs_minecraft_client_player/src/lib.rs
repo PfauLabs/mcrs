@@ -7,7 +7,6 @@ mod health_packets;
 mod joined_game_packets;
 mod local_motion;
 mod local_player;
-mod local_player_body;
 mod movement_input;
 mod player_at;
 mod player_load;
@@ -21,10 +20,9 @@ pub use hardcore_mode::HardcoreMode;
 pub use health_packets::FoodLevel;
 pub use local_motion::{LocalMotion, eye_height, write_motion_inputs};
 pub use local_player::{
-    LastSentInput, LastSentMovement, LocalPlayerTick, LookOverride, MovePacket, PositionOverride,
-    Sprint, TICKS_PER_SECOND,
+    LastSentInput, LastSentMovement, LocalPlayerBody, LocalPlayerTick, LookOverride, MovePacket,
+    PositionOverride, Sprint, TICKS_PER_SECOND,
 };
-pub use local_player_body::LocalPlayerBody;
 pub use movement_input::MovementInput;
 pub use player_at::player_at;
 pub use player_load::{LoadProgress, PlayerLoad};
