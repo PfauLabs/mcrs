@@ -18,7 +18,7 @@ use mcrs_minecraft_location_predicate::BlockHost;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot::registry_keys::LootTable;
 use mcrs_minecraft_loot_condition::{
-    ContextParam, LootContext, LootWorld, ParamNotAllowed, between, bounded,
+    ContextParam, LootContext, LootInputs, LootWorld, ParamNotAllowed, between, bounded,
 };
 use mcrs_minecraft_loot_table::{BakedLoot, LootScratch};
 use mcrs_minecraft_loot_table_bake::{
@@ -96,10 +96,12 @@ fn loot_mod_count_damage_enchant_modifiers_give_stacks_without_draws() {
             .1
             .tables
             .roll(
-                &ADDED.1.named,
                 table,
-                &context(state("minecraft:stone", &[]), None),
-                &BlockHost::none(),
+                LootInputs {
+                    named: &ADDED.1.named,
+                    context: &context(state("minecraft:stone", &[]), None),
+                    world: &BlockHost::none(),
+                },
                 &mut random,
                 &mut LootScratch::new(),
                 &mut stacks,
@@ -416,10 +418,12 @@ fn roll_named<W: LootWorld<()>>(
         .1
         .tables
         .roll(
-            &NAMED.1.named,
             table,
-            context,
-            world,
+            LootInputs {
+                named: &NAMED.1.named,
+                context,
+                world,
+            },
             &mut random,
             &mut LootScratch::new(),
             &mut stacks,

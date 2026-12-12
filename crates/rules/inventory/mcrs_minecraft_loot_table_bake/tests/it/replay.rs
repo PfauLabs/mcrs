@@ -562,10 +562,12 @@ fn differences(index: usize, case: &Case, replay: &Replay) -> Result<(), String>
                 .loot
                 .tables
                 .roll(
-                    &replay.loot.named,
                     table,
-                    &context,
-                    &BlockHost::none(),
+                    LootInputs {
+                        named: &replay.loot.named,
+                        context: &context,
+                        world: &BlockHost::none(),
+                    },
                     &mut random,
                     &mut LootScratch::new(),
                     &mut stacks,

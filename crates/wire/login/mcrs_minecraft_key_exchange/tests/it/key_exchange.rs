@@ -67,15 +67,11 @@ struct Client {
     signature: [u8; 32],
 }
 
-#[expect(
-    clippy::unwrap_used,
-    reason = "a test helper with a broken setup stops"
-)]
-fn client_answer(rng: &mut StdRng, exchange: &X25519Exchange, name: &str) -> Client {
+fn client_answer(rng: &mut StdRng, exchange: &X25519Exchange, name: &str) -> Option<Client> {
     let data = exchange.key_data();
-    let server_key = PublicKey::decode(&data.server_key).unwrap();
+    let server_key = PublicKey::decode(&data.server_key).ok()?;
     let pair = X25519KeyPair::generate(rng);
-    let secret = pair.agree(&server_key).unwrap();
+    let secret = pair.agree(&server_key).ok()?;
     let public = pair.public();
     let parameters = LoginParameters {
         protocol_version: PROTOCOL,
@@ -88,11 +84,11 @@ fn client_answer(rng: &mut StdRng, exchange: &X25519Exchange, name: &str) -> Cli
     };
     let signature = KeySet::derive(&secret, &parameters).signature(&parameters);
     let key = public.encode();
-    Client {
+    Some(Client {
         pair,
         key,
         signature,
-    }
+    })
 }
 
 #[test]
@@ -107,7 +103,7 @@ fn a_login_keeps_its_pair_after_the_server_replaces_it() {
         PROTOCOL,
         "Steve",
     );
-    let answer = client_answer(&mut rng, &early, "Steve");
+    let answer = client_answer(&mut rng, &early, "Steve").expect("the client answers");
     let late = X25519Exchange::begin(
         &mut rotating,
         &mut rng,
@@ -135,7 +131,7 @@ fn the_server_refuses_a_bad_signature_and_a_bad_client_key() {
     };
 
     let exchange = begin(&mut rotating, &mut rng);
-    let answer = client_answer(&mut rng, &exchange, "Steve");
+    let answer = client_answer(&mut rng, &exchange, "Steve").expect("the client answers");
     let mut tampered = answer.signature;
     tampered[0] ^= 1;
     assert!(matches!(
@@ -144,7 +140,7 @@ fn the_server_refuses_a_bad_signature_and_a_bad_client_key() {
     ));
 
     let exchange = begin(&mut rotating, &mut rng);
-    let answer = client_answer(&mut rng, &exchange, "Alex");
+    let answer = client_answer(&mut rng, &exchange, "Alex").expect("the client answers");
     assert!(
         matches!(
             exchange.finish(&answer.key, &answer.signature),
@@ -154,7 +150,7 @@ fn the_server_refuses_a_bad_signature_and_a_bad_client_key() {
     );
 
     let exchange = begin(&mut rotating, &mut rng);
-    let answer = client_answer(&mut rng, &exchange, "Steve");
+    let answer = client_answer(&mut rng, &exchange, "Steve").expect("the client answers");
     let small_order = PublicKey::from_bytes([0; 32]).encode();
     assert!(matches!(
         exchange.finish(&small_order, &answer.signature),
@@ -162,7 +158,7 @@ fn the_server_refuses_a_bad_signature_and_a_bad_client_key() {
     ));
 
     let exchange = begin(&mut rotating, &mut rng);
-    let answer = client_answer(&mut rng, &exchange, "Steve");
+    let answer = client_answer(&mut rng, &exchange, "Steve").expect("the client answers");
     assert!(matches!(
         exchange.finish(&answer.key[..40], &answer.signature),
         Err(X25519LoginError::ClientKey(_))

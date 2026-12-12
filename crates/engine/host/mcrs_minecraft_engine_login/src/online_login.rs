@@ -5,6 +5,7 @@ use std::time::Duration;
 use bevy_ecs::change_detection::Mut;
 use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
+use bevy_ecs::event::EntityEvent;
 use bevy_ecs::lifecycle::Remove;
 use bevy_ecs::prelude::{On, Query};
 use bevy_ecs::query::With;
@@ -101,6 +102,21 @@ pub(crate) struct AwaitingKey {
 pub(crate) struct KeyTask {
     task: Task<Result<EstablishedKeys, KeyFailure>>,
     name: String,
+}
+
+#[derive(EntityEvent)]
+pub(crate) struct KeyTaskFinished {
+    #[event_target]
+    connection: Entity,
+    name: String,
+    outcome: Option<Result<EstablishedKeys, KeyFailure>>,
+}
+
+#[derive(EntityEvent)]
+pub(crate) struct HasJoinedFinished {
+    #[event_target]
+    connection: Entity,
+    class: Option<HasJoinedClass>,
 }
 
 #[derive(Component)]
@@ -304,77 +320,76 @@ pub(crate) fn handle_key_packet_26_3(
     start_key_task(commands.reborrow(), connection, &mut con, name, task);
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::alloc_in_tick,
-        reason = "the allocations happen only when a key exchange completes"
-    )
-)]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(8))]
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::blocking_in_system,
-        reason = "the disconnect of a connection stamps the wall clock of the packet handover"
-    )
-)]
-pub(crate) fn finish_key_tasks(
-    mut logins: Query<(Entity, &mut KeyTask, Option<&mut ServerSideConnection>)>,
+pub(crate) fn finish_key_tasks(mut logins: Query<(Entity, &mut KeyTask)>, mut commands: Commands) {
+    for (connection, mut key_task) in &mut logins {
+        let Some(outcome) = check_ready(&mut key_task.task) else {
+            continue;
+        };
+        let name = mem::take(&mut key_task.name);
+        commands.entity(connection).remove::<KeyTask>();
+        commands.trigger(KeyTaskFinished {
+            connection,
+            name,
+            outcome: Some(outcome),
+        });
+    }
+}
+
+pub(crate) fn complete_key_exchange(
+    mut finished: On<KeyTaskFinished>,
+    mut logins: Query<&mut ServerSideConnection>,
     settings: Res<LoginSettings>,
     mut link: ResMut<HasJoinedLink>,
     mut commands: Commands,
 ) {
-    for (connection, mut key_task, con) in &mut logins {
-        let Some(outcome) = check_ready(&mut key_task.task) else {
-            continue;
-        };
-        commands.entity(connection).remove::<KeyTask>();
-        let Some(mut con) = con else {
-            continue;
-        };
-        let established = match outcome {
-            Ok(established) => established,
-            Err(failure) => {
-                tracing::info!(%failure, "login refused: key exchange");
-                if let KeyFailure::Rsa(RsaLoginError::ChallengeMismatch { secret }) = &failure {
-                    let keys = StreamKeyPair::shared_secret(*secret.as_bytes());
-                    con.raw.switch_cipher_outbound(keys.outbound);
-                }
-                refuse_login(
-                    commands.reborrow(),
-                    connection,
-                    &mut con,
-                    internal_exception(KEY_EXCHANGE_FAILED),
-                );
-                continue;
+    let connection = finished.connection;
+    let name = mem::take(&mut finished.event_mut().name);
+    let (Some(outcome), Ok(mut con)) = (
+        finished.event_mut().outcome.take(),
+        logins.get_mut(connection),
+    ) else {
+        return;
+    };
+    let established = match outcome {
+        Ok(established) => established,
+        Err(failure) => {
+            tracing::info!(%failure, "login refused: key exchange");
+            if let KeyFailure::Rsa(RsaLoginError::ChallengeMismatch { secret }) = &failure {
+                let keys = StreamKeyPair::shared_secret(*secret.as_bytes());
+                con.raw.switch_cipher_outbound(keys.outbound);
             }
-        };
-        let deferred_keys = match con.raw.login_version().switch_mode() {
-            SwitchMode::Immediate => {
-                con.raw.switch_cipher_inbound(established.keys.inbound);
-                con.raw.switch_cipher_outbound(established.keys.outbound);
-                None
-            }
-            SwitchMode::Acknowledged => Some(established.keys),
-        };
-        let client_ip = settings
-            .prevent_proxy_connections
-            .then(|| con.remote_addr().ip().to_canonical());
-        let name = mem::take(&mut key_task.name);
-        link.0.send(HasJoinedInput::Start(HasJoinedJob {
-            connection,
-            url: settings.has_joined_url.clone(),
-            name: name.clone(),
-            server_hash: established.server_hash,
-            client_ip,
-            call: settings.has_joined_call,
-        }));
-        commands.entity(connection).insert(HasJoinedPending {
-            name,
-            deferred_keys,
-        });
-    }
+            refuse_login(
+                commands.reborrow(),
+                connection,
+                &mut con,
+                internal_exception(KEY_EXCHANGE_FAILED),
+            );
+            return;
+        }
+    };
+    let deferred_keys = match con.raw.login_version().switch_mode() {
+        SwitchMode::Immediate => {
+            con.raw.switch_cipher_inbound(established.keys.inbound);
+            con.raw.switch_cipher_outbound(established.keys.outbound);
+            None
+        }
+        SwitchMode::Acknowledged => Some(established.keys),
+    };
+    let client_ip = settings
+        .prevent_proxy_connections
+        .then(|| con.remote_addr().ip().to_canonical());
+    link.0.send(HasJoinedInput::Start(HasJoinedJob {
+        connection,
+        url: settings.has_joined_url.clone(),
+        name: name.clone(),
+        server_hash: established.server_hash,
+        client_ip,
+        call: settings.has_joined_call,
+    }));
+    commands.entity(connection).insert(HasJoinedPending {
+        name,
+        deferred_keys,
+    });
 }
 
 fn unverified_reason() -> Text {
@@ -396,77 +411,71 @@ pub(crate) fn cancel_has_joined_call(
     }
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::alloc_in_tick,
-        reason = "the allocations happen only when a has-joined answer arrives"
-    )
-)]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(7))]
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::blocking_in_system,
-        reason = "the disconnect of a connection stamps the wall clock of the packet handover"
-    )
-)]
-pub(crate) fn finish_has_joined_calls(
+pub(crate) fn finish_has_joined_calls(mut link: ResMut<HasJoinedLink>, mut commands: Commands) {
+    for HasJoinedAnswer { connection, class } in link.0.outputs() {
+        commands.trigger(HasJoinedFinished {
+            connection,
+            class: Some(class),
+        });
+    }
+}
+
+pub(crate) fn complete_has_joined_call(
+    mut finished: On<HasJoinedFinished>,
     mut calls: Query<(&mut HasJoinedPending, Option<&mut ServerSideConnection>)>,
-    mut link: ResMut<HasJoinedLink>,
     host: Option<Res<SingleplayerProfile>>,
     mut commands: Commands,
 ) {
-    for HasJoinedAnswer { connection, class } in link.0.outputs() {
-        let Ok((mut call, con)) = calls.get_mut(connection) else {
-            continue;
-        };
-        commands.entity(connection).remove::<HasJoinedPending>();
-        let Some(mut con) = con else {
-            continue;
-        };
-        let name = mem::take(&mut call.name);
-        let profile = match class {
-            HasJoinedClass::Verified(verified) => GameProfile {
-                id: verified.id,
-                username: name,
-                properties: verified.properties,
-            },
-            _ if host.is_some() => hello_profile(&name, host.as_deref()),
-            HasJoinedClass::Unavailable => {
-                tracing::info!(%name, "login refused: the session server is unavailable");
-                refuse_login(
-                    commands.reborrow(),
-                    connection,
-                    &mut con,
-                    authservers_down_reason(),
-                );
-                continue;
-            }
-            HasJoinedClass::NotVerified => {
-                tracing::info!(%name, "login refused: the session server did not confirm the join");
-                refuse_login(
-                    commands.reborrow(),
-                    connection,
-                    &mut con,
-                    unverified_reason(),
-                );
-                continue;
-            }
-        };
-        let Some(keys) = call.deferred_keys.take() else {
-            request_admission(commands.reborrow(), connection, profile);
-            continue;
-        };
-        con.write_packet(&ClientboundApplyOptions {
-            options: OptionFlags::new().with_cipher(true),
-        });
-        con.raw
-            .switch_cipher_inbound_after(ServerboundOptionsApplied::ID, keys.inbound.clone());
-        commands
-            .entity(connection)
-            .insert(AwaitingOptionsApplied(Some(Release { profile, keys })));
-    }
+    let connection = finished.connection;
+    let class = finished.event_mut().class.take();
+    let Ok((mut call, con)) = calls.get_mut(connection) else {
+        return;
+    };
+    commands.entity(connection).remove::<HasJoinedPending>();
+    let (Some(class), Some(mut con)) = (class, con) else {
+        return;
+    };
+    let name = mem::take(&mut call.name);
+    let profile = match class {
+        HasJoinedClass::Verified(verified) => GameProfile {
+            id: verified.id,
+            username: name,
+            properties: verified.properties,
+        },
+        _ if host.is_some() => hello_profile(&name, host.as_deref()),
+        HasJoinedClass::Unavailable => {
+            tracing::info!(%name, "login refused: the session server is unavailable");
+            refuse_login(
+                commands.reborrow(),
+                connection,
+                &mut con,
+                authservers_down_reason(),
+            );
+            return;
+        }
+        HasJoinedClass::NotVerified => {
+            tracing::info!(%name, "login refused: the session server did not confirm the join");
+            refuse_login(
+                commands.reborrow(),
+                connection,
+                &mut con,
+                unverified_reason(),
+            );
+            return;
+        }
+    };
+    let Some(keys) = call.deferred_keys.take() else {
+        request_admission(commands.reborrow(), connection, profile);
+        return;
+    };
+    con.write_packet(&ClientboundApplyOptions {
+        options: OptionFlags::new().with_cipher(true),
+    });
+    con.raw
+        .switch_cipher_inbound_after(ServerboundOptionsApplied::ID, keys.inbound.clone());
+    commands
+        .entity(connection)
+        .insert(AwaitingOptionsApplied(Some(Release { profile, keys })));
 }
 
 pub(crate) fn handle_options_applied(
@@ -589,6 +598,7 @@ mod tests {
         let mut app = App::new();
         app.insert_resource(HasJoinedLink::new(1, SessionCall::new()));
         app.add_systems(Update, finish_has_joined_calls);
+        app.add_observer(complete_has_joined_call);
         let timed_out = app
             .world_mut()
             .spawn(HasJoinedPending {

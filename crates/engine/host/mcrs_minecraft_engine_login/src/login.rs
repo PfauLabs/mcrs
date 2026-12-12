@@ -30,8 +30,8 @@ pub use crate::login_settings::{LoginConfigError, LoginSettings};
 use crate::loopback_ops::{ServerProfile, grant_loopback_ops};
 use crate::online_login::{
     HasJoinedLink, OnlineKeys, OnlineLogin, OnlineStart, cancel_has_joined_call,
-    finish_has_joined_calls, finish_key_tasks, handle_key_packet, handle_key_packet_26_3,
-    handle_options_applied, refuse_login,
+    complete_has_joined_call, complete_key_exchange, finish_has_joined_calls, finish_key_tasks,
+    handle_key_packet, handle_key_packet_26_3, handle_options_applied, refuse_login,
 };
 use crate::session_state::{
     LoginState, SessionsById, client_protocol, disconnect, duplicate_login_reason,
@@ -101,6 +101,8 @@ impl bevy_app::Plugin for LoginPlugin {
         app.add_observer(handle_options_applied);
         app.add_observer(handle_login_acknowledged);
         app.add_observer(cancel_has_joined_call);
+        app.add_observer(complete_key_exchange);
+        app.add_observer(complete_has_joined_call);
         app.add_observer(admit_awaiting_login);
         app.add_observer(on_login_accepted);
         app.add_observer(grant_loopback_ops);

@@ -4,7 +4,7 @@ use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_location_predicate::BlockHost;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot::registry_keys::LootCondition;
-use mcrs_minecraft_loot_condition::{ContextParam, LootContext, ParamNotAllowed};
+use mcrs_minecraft_loot_condition::{ContextParam, LootContext, LootInputs, ParamNotAllowed};
 use mcrs_minecraft_loot_condition_bake::{ConditionFile, ConditionProblem, LootRegistriesMissing};
 use mcrs_minecraft_loot_table::{BakedLoot, LootScratch, LootTables, PredicateRef, RollError};
 use mcrs_minecraft_loot_table_bake::{
@@ -506,10 +506,12 @@ fn loot_ctx_012_a_context_without_a_required_parameter_is_refused() {
     ] {
         let mut stacks = Vec::new();
         let rolled = LOOT.0.tables.roll(
-            &LOOT.0.named,
             table,
-            &context,
-            &BlockHost::none(),
+            LootInputs {
+                named: &LOOT.0.named,
+                context: &context,
+                world: &BlockHost::none(),
+            },
             &mut stream(&LOOT.0.tables, block_table(&LOOT.0.tables, stone), 0),
             &mut LootScratch::new(),
             &mut stacks,
@@ -533,10 +535,12 @@ pub fn roll_with_stream(name: &str) -> (Vec<(String, u8)>, XoroshiroRandom) {
         .1
         .tables
         .roll(
-            &ADDED.1.named,
             table,
-            &context(state("minecraft:stone", &[]), None),
-            &BlockHost::none(),
+            LootInputs {
+                named: &ADDED.1.named,
+                context: &context(state("minecraft:stone", &[]), None),
+                world: &BlockHost::none(),
+            },
             &mut random,
             &mut LootScratch::new(),
             &mut stacks,
@@ -643,10 +647,12 @@ fn a_roll_of_a_block_table_allocates_nothing_after_warm_up() {
         let before = allocations();
         loot.tables
             .roll(
-                &loot.named,
                 table,
-                &context,
-                &BlockHost::none(),
+                LootInputs {
+                    named: &loot.named,
+                    context: &context,
+                    world: &BlockHost::none(),
+                },
                 &mut random,
                 scratch,
                 stacks,

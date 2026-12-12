@@ -6,7 +6,7 @@ use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_location_predicate::BlockHost;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
-use mcrs_minecraft_loot_condition::{LootContext, Tool};
+use mcrs_minecraft_loot_condition::{LootContext, LootInputs, Tool};
 use mcrs_minecraft_loot_table::{BakedLoot, KeyedSeed, LootScratch};
 use mcrs_minecraft_resource_id::Id;
 use mcrs_voxel::{BlockPos, BlockStateId};
@@ -76,10 +76,12 @@ impl BlockDrops for VanillaBlockDrops {
         let mut stacks = Vec::new();
         let rolled = random.and_then(|mut random| {
             self.loot.tables.roll(
-                &self.loot.named,
                 table,
-                &context,
-                &BlockHost::<_, Entity>::new(block_at),
+                LootInputs {
+                    named: &self.loot.named,
+                    context: &context,
+                    world: &BlockHost::<_, Entity>::new(block_at),
+                },
                 &mut random,
                 &mut LootScratch::new(),
                 &mut stacks,

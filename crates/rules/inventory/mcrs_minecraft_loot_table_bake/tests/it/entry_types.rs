@@ -4,7 +4,7 @@ use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::MaxStackSize;
 use mcrs_minecraft_location_predicate::BlockHost;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
-use mcrs_minecraft_loot_condition::{ContextParam, LootContext, ParamNotAllowed};
+use mcrs_minecraft_loot_condition::{ContextParam, LootContext, LootInputs, ParamNotAllowed};
 use mcrs_minecraft_loot_table::LootScratch;
 use mcrs_minecraft_loot_table_bake::{LootProblem, LootTableFile};
 use mcrs_minecraft_random::Random;
@@ -34,10 +34,12 @@ fn roll_in(name: &str, context: &LootContext<'_, ()>) -> (Vec<Option<ItemStack>>
         .1
         .tables
         .roll(
-            &ADDED.1.named,
             added_table(name),
-            context,
-            &BlockHost::none(),
+            LootInputs {
+                named: &ADDED.1.named,
+                context,
+                world: &BlockHost::none(),
+            },
             &mut random,
             &mut LootScratch::new(),
             &mut stacks,

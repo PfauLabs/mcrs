@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_location_predicate::BlockHost;
+use mcrs_minecraft_loot_condition::LootInputs;
 use mcrs_minecraft_loot_condition_bake::ConditionProblem;
 use mcrs_minecraft_loot_table::LootScratch;
 use mcrs_minecraft_loot_table_bake::{LootProblem, add_loot_tables, bake_loot_tables};
@@ -43,12 +44,14 @@ impl Break<'_> {
         LOOT.0
             .tables
             .roll(
-                &LOOT.0.named,
                 table,
-                &cx,
-                &Around {
-                    blocks: self.around,
-                    main_hand: None,
+                LootInputs {
+                    named: &LOOT.0.named,
+                    context: &cx,
+                    world: &Around {
+                        blocks: self.around,
+                        main_hand: None,
+                    },
                 },
                 &mut stream(&LOOT.0.tables, table, tick),
                 &mut LootScratch::new(),
@@ -321,10 +324,12 @@ fn reg_fld_701_the_terms_of_any_of_and_all_of_may_be_a_predicate_tag() {
         let mut out = Vec::new();
         loot.tables
             .roll(
-                &loot.named,
                 table,
-                &context(state, None),
-                &BlockHost::none(),
+                LootInputs {
+                    named: &loot.named,
+                    context: &context(state, None),
+                    world: &BlockHost::none(),
+                },
                 &mut stream(&loot.tables, table, 0),
                 &mut LootScratch::new(),
                 &mut out,

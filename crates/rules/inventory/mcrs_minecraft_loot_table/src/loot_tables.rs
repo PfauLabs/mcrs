@@ -97,30 +97,21 @@ impl LootTables {
         Ok(keyed_seed::stream(seed, baked.name_key))
     }
 
-    #[cfg_attr(
-        mcrs_lint,
-        expect(
-            mcrs::too_many_arguments,
-            reason = "the named entries are lent beside the tables"
-        )
-    )]
     pub fn roll<E: Copy, W: LootWorld<E>, R: Random>(
         &self,
-        named: &NamedEntries,
         table: Id<LootTable>,
-        context: &LootContext<'_, E>,
-        world: &W,
+        inputs: LootInputs<'_, '_, E, W>,
         random: &mut R,
         scratch: &mut LootScratch,
         stacks: &mut Vec<Option<ItemStack>>,
     ) -> Result<(), RollError> {
         let baked = self.table(table)?;
-        check(context)?;
+        check(inputs.context)?;
         let evaluation = Evaluation {
             tables: &self.tables,
-            named,
-            context,
-            world,
+            named: inputs.named,
+            context: inputs.context,
+            world: inputs.world,
             rules: &self.rules,
         };
         evaluation.root(baked, random, scratch, stacks);
