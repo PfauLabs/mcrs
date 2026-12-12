@@ -370,29 +370,26 @@ where
     }
 }
 
-struct ListSeed<S> {
-    element: S,
-    expecting: &'static str,
-}
+struct ListSeed(CaseSeed<ComponentWhenSeed>);
 
-impl<'de, S: DeserializeSeed<'de> + Clone> DeserializeSeed<'de> for ListSeed<S> {
-    type Value = Vec<S::Value>;
+impl<'de> DeserializeSeed<'de> for ListSeed {
+    type Value = Vec<Case<ComponentCase>>;
 
     fn deserialize<D: Deserializer<'de>>(self, d: D) -> Result<Self::Value, D::Error> {
         d.deserialize_seq(self)
     }
 }
 
-impl<'de, S: DeserializeSeed<'de> + Clone> Visitor<'de> for ListSeed<S> {
-    type Value = Vec<S::Value>;
+impl<'de> Visitor<'de> for ListSeed {
+    type Value = Vec<Case<ComponentCase>>;
 
     fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        f.write_str(self.expecting)
+        f.write_str("a list of cases")
     }
 
     fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Self::Value, A::Error> {
         let mut out = Vec::new();
-        while let Some(element) = seq.next_element_seed(self.element.clone())? {
+        while let Some(element) = seq.next_element_seed(self.0.clone())? {
             out.push(element);
         }
         Ok(out)
@@ -667,10 +664,7 @@ impl<'de> Deserialize<'de> for ComponentSwitch {
                 }
                 Ok(kind)
             },
-            seed: |component| ListSeed {
-                element: CaseSeed(ComponentWhenSeed(component)),
-                expecting: "a list of cases",
-            },
+            seed: |component| ListSeed(CaseSeed(ComponentWhenSeed(component))),
         })?;
         let mut cases = cases;
         ComponentCase::link_all(cases.iter_mut().flat_map(|case| &mut case.when), component)
