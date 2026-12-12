@@ -581,3 +581,8 @@ so the state stays published and the implementation can start with step 2.
 (`docs/rfd/0021-text-crate-placement.md`) holds the new design. It proposes to replace
 determinations 1 and 9, the crate map and migration steps 4 and 5. Steps 2 and 3 are built.
 Determinations 2, 4, 5, 6, 8 and 10 stand, and RFD 21 runs step 3a.
+
+2026-12-13: RFD 52 (`docs/rfd/0052-text-model.md`) is in discussion. It proposes to replace
+determination 2, determination 8 and the section "How the recursion is expressed", except its
+error path steps. In RFD 52 the grammar types name `Text` directly, and the parameter `T` ends.
+RFD 52 keeps determinations 4, 5, 6 and 10. This note changes nothing until RFD 52 is published.
