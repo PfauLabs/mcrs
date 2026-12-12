@@ -44,6 +44,9 @@ jobs:
     if: failure()
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    concurrency:
+      group: nightly-report
+      cancel-in-progress: false
     permissions:
       issues: write
     steps:
