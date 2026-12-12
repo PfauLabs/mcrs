@@ -22,7 +22,12 @@ runs:
 
     - name: install the pinned toolchain
       shell: bash
-      run: rustup toolchain install --profile minimal
+      run: |
+        if [ -e /cache/.rustup.lock ]; then
+          flock /cache/.rustup.lock rustup toolchain install --profile minimal
+        else
+          rustup toolchain install --profile minimal
+        fi
 
     - name: restore the build cache
       if: runner.environment == 'github-hosted'
