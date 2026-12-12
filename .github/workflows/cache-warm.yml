@@ -53,7 +53,7 @@ jobs:
       - name: build the dependencies of the check
         run: |
           if [ "${{ matrix.check }}" = test ]; then
-            CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER='' cargo nextest run --workspace --no-run --locked --profile ci-hosted
+            CARGO_BUILD_JOBS=2 CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER='' cargo nextest run --workspace --no-run --locked --profile ci-hosted
           else
             scripts/hooks/run-checks "${{ matrix.check }}"
           fi
