@@ -2,7 +2,6 @@ mod ai_window;
 mod block_goal_world;
 mod brain_panic_causes;
 mod brain_state;
-mod brain_state_ext;
 mod mob_ai;
 mod mob_brain_plugin;
 mod panic_causes_in;
