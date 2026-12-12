@@ -20,6 +20,8 @@ pub struct DepReach<'a> {
 pub struct Reached<'a> {
     pub allocs: Vec<&'a str>,
     pub blocking: Option<&'a str>,
+    pub inserts_resource: bool,
+    pub toggled_marker: Option<&'a str>,
 }
 
 impl<'a> DepReach<'a> {
@@ -41,6 +43,10 @@ impl<'a> DepReach<'a> {
         let Some((&root, _)) = self.functions.get_key_value(root) else {
             return reached;
         };
+        if let Some(facts) = self.functions.get(root) {
+            reached.inserts_resource = facts.inserts_resource;
+            reached.toggled_marker = facts.toggled_markers.first().map(String::as_str);
+        }
         let mut seen = FxHashSet::default();
         let mut stack = vec![root];
         while let Some(function) = stack.pop() {
@@ -73,6 +79,8 @@ struct Node {
     blocking: Vec<String>,
     local_calls: Vec<LocalDefId>,
     foreign_calls: Vec<String>,
+    inserts_resource: bool,
+    toggled_markers: Vec<String>,
 }
 
 pub fn export(tcx: TyCtxt<'_>, bodies: &BodyMap, deps: &DepReach<'_>) -> Vec<FunctionReach> {
@@ -90,7 +98,11 @@ pub fn export(tcx: TyCtxt<'_>, bodies: &BodyMap, deps: &DepReach<'_>) -> Vec<Fun
     let mut stack: Vec<LocalDefId> = nodes
         .iter()
         .filter(|(_, node)| {
-            !node.allocs.is_empty() || !node.blocking.is_empty() || !node.foreign_calls.is_empty()
+            !node.allocs.is_empty()
+                || !node.blocking.is_empty()
+                || !node.foreign_calls.is_empty()
+                || node.inserts_resource
+                || !node.toggled_markers.is_empty()
         })
         .map(|(owner, _)| *owner)
         .collect();
@@ -118,6 +130,8 @@ pub fn export(tcx: TyCtxt<'_>, bodies: &BodyMap, deps: &DepReach<'_>) -> Vec<Fun
                 allocs: node.allocs,
                 blocking: node.blocking,
                 calls,
+                inserts_resource: node.inserts_resource,
+                toggled_markers: node.toggled_markers,
             }
         })
         .collect()
@@ -154,10 +168,30 @@ fn node(tcx: TyCtxt<'_>, bodies: &BodyMap, owner: LocalDefId, deps: &DepReach<'_
         })
         .filter(|callee| deps.contains(callee))
         .collect();
+    let inserts_resource = reached
+        .iter()
+        .any(|facts| !facts.resource_inserts.is_empty());
+    let mut toggled_markers: Vec<String> = reached
+        .iter()
+        .flat_map(|facts| &facts.marker_inserts)
+        .filter(|(marker, _)| {
+            reached.iter().any(|facts| {
+                facts
+                    .marker_removes
+                    .iter()
+                    .any(|(other, _)| other == marker)
+            })
+        })
+        .map(|(marker, _)| tcx.def_path_str(*marker))
+        .collect();
+    toggled_markers.sort_unstable();
+    toggled_markers.dedup();
     Node {
         allocs,
         blocking,
         local_calls,
         foreign_calls,
+        inserts_resource,
+        toggled_markers,
     }
 }

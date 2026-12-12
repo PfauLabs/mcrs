@@ -24,6 +24,10 @@ pub struct FunctionReach {
     pub allocs: Vec<String>,
     pub blocking: Vec<String>,
     pub calls: Vec<String>,
+    #[serde(default)]
+    pub inserts_resource: bool,
+    #[serde(default)]
+    pub toggled_markers: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -9,3 +9,4 @@ bevy_app.workspace = true
 bevy_ecs.workspace = true
 bevy_time.workspace = true
 fixture_sets = { path = "../sets" }
+fixture_systems = { path = "../systems" }
