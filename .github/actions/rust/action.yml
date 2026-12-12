@@ -23,10 +23,15 @@ runs:
     - name: install the pinned toolchain
       shell: bash
       run: |
-        if [ -e /cache/.rustup.lock ]; then
-          flock /cache/.rustup.lock rustup toolchain install --profile minimal
-        else
+        install_toolchains() {
           rustup toolchain install --profile minimal
+          (cd lints && rustup toolchain install --profile minimal)
+        }
+        if [ -e /cache/.rustup.lock ]; then
+          export -f install_toolchains
+          flock /cache/.rustup.lock bash -c install_toolchains
+        else
+          install_toolchains
         fi
 
     - name: restore the build cache
