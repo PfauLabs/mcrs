@@ -24,8 +24,8 @@ Open http://localhost:4321/docs/. `npm run build` writes the static site to `doc
 - `src/data/facts.yml` and `src/lib/facts.mjs` - counts and the snapshot id that several pages repeat, read with `fact('id')` in MDX and `{id}` in status.yml. `docs_commit` and `docs_commit_date` there feed the docs date banner on the home page (`src/components/DocsFreshness.astro`), which also counts the commits of main after it through the GitHub API.
 - `src/content.config.ts` - frontmatter schema. A wrong field breaks the build.
 - `src/lib/meta.ts` - `pageMeta`: the page metadata for the banner and the footer. A Russian page takes it from its English pair and fails the build if it sets one of the inherited fields.
-- `scripts/check-sources.mjs` - warns about pages whose `sources` changed in a PR. It never fails the build. Run `npm run check-sources` locally. With `--stale` it prints a Markdown report of English pages whose `sources` changed since `verified.commit`, Russian pages that lag behind English, and missing `sources` paths. The `docs` workflow runs it every Monday.
-- `scripts/check-issues.mjs` - lists entries in `src/data/issues.yml` whose state disagrees with GitHub. It runs in the weekly `stale` job and needs `gh`.
+- `scripts/check-sources.mjs` - warns about pages whose `sources` changed in a PR. It never fails the build. Run `npm run check-sources` locally. With `--stale` it prints a Markdown report of English pages whose `sources` changed since `verified.commit`, Russian pages that lag behind English, and missing `sources` paths. No scheduled job runs it.
+- `scripts/check-issues.mjs` - lists entries in `src/data/issues.yml` whose state disagrees with GitHub. It needs `gh` and runs locally.
 - `scripts/lib/pages.mjs` - loads the pages and computes those reports. `npm test` also fails on a `sources` path that does not exist.
 
 The sidebar is built from the directories. `sidebar.order` in the frontmatter sets the order inside a group.
@@ -46,5 +46,5 @@ The skill `.agents/skills/mcrs-update-docs/SKILL.md` brings the site up to date 
 
 ## CI
 
-- `.github/workflows/docs.yml` - type check, build and source check on every pull request.
+- the `docs` job of `.github/workflows/checks.yml` - type check, build and source check on every pull request that changes `docs-site/` or a crate.
 - `.github/workflows/pages.yml` - on main, builds `site/` and `docs-site/` and deploys one artifact (`site/` at the root, the docs under `docs/`).
