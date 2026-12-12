@@ -9,7 +9,6 @@ use mcrs_minecraft_item_stack::ItemTemplate;
 use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_item_stack::PatchEntry;
 
-use crate::StackView;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::Prototypes;
 
@@ -72,6 +71,16 @@ impl<'a, P: Prototypes + ?Sized> StackWithTable<'a, P> {
     pub fn table(&self) -> &'a P {
         self.table
     }
+
+    #[must_use]
+    pub fn kind(&self) -> Kind {
+        self.kind
+    }
+
+    #[must_use]
+    pub fn count(&self) -> u32 {
+        u32::from(self.count.get())
+    }
 }
 
 impl<P: Prototypes + ?Sized> Values for StackWithTable<'_, P> {
@@ -104,15 +113,5 @@ impl<P: Prototypes + ?Sized> Values for StackWithTable<'_, P> {
             None => self.table.prototype(self.kind)?.opaque_value(component)?,
         };
         ValueRef::new(&SHAPES, component, bytes)
-    }
-}
-
-impl<P: Prototypes + ?Sized> StackView for StackWithTable<'_, P> {
-    fn kind(&self) -> Kind {
-        self.kind
-    }
-
-    fn count(&self) -> u32 {
-        u32::from(self.count.get())
     }
 }
