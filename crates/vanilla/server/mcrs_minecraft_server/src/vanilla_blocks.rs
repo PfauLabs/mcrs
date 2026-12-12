@@ -11,12 +11,12 @@ use mcrs_minecraft_engine_registries::RegistrySnapshot;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_loot_condition_bake::LootRegistriesMissing;
+use mcrs_minecraft_loot_table::BakedLoot;
 use mcrs_minecraft_loot_table_bake::{LootIssue, add_loot_tables, bake_loot_tables};
 use mcrs_minecraft_registries::{CurrentRegistries, Registries};
 use mcrs_minecraft_registry_load::RegistryAdditions;
 use mcrs_minecraft_simulation::{ChainLimit, KernelConfig};
 use mcrs_minecraft_vanilla_block_drops::VanillaBlockDrops;
-use mcrs_minecraft_vanilla_command_set::CommandLoot;
 
 pub struct VanillaBlocksPlugin {
     pub chain_limit: ChainLimit,
@@ -41,17 +41,24 @@ impl Plugin for VanillaBlocksPlugin {
     }
 }
 
+struct BakedDrops {
+    loot: BakedLoot,
+    drops: VanillaBlockDrops,
+    issues: Vec<LootIssue>,
+}
+
 fn bake_drops(
     blocks: &Blocks,
     registries: &Registries,
     items: &ItemTable,
-) -> Result<(VanillaBlockDrops, Vec<LootIssue>), LootRegistriesMissing> {
+) -> Result<BakedDrops, LootRegistriesMissing> {
     let (loot, issues) = bake_loot_tables(blocks, registries, items)?;
     let item_count = registries.entries::<Item>().map_or(0, |items| items.len());
-    Ok((
-        VanillaBlockDrops::new(loot, item_count, blocks.clone()),
+    Ok(BakedDrops {
+        loot,
+        drops: VanillaBlockDrops::new(item_count, blocks.clone()),
         issues,
-    ))
+    })
 }
 
 fn rebuild_drop_rules(
@@ -64,9 +71,9 @@ fn rebuild_drop_rules(
         return;
     };
     match bake_drops(&blocks, &registries, &items) {
-        Ok((drops, _)) => {
-            commands.insert_resource(CommandLoot(drops.loot().clone()));
-            commands.insert_resource(BlockDropRules(drops));
+        Ok(baked) => {
+            commands.insert_resource(baked.loot);
+            commands.insert_resource(BlockDropRules(baked.drops));
         }
         Err(error) => tracing::error!("{error}; the loot checks are unavailable"),
     }
@@ -88,7 +95,7 @@ fn add_loot_rules(sub_app: &mut SubApp) {
         sub_app.add_plugins(BlockSimulationPlugin::new(InertBlocks, InertBlocks));
         return;
     };
-    let (drops, issues) = match bake_drops(blocks, registries, items) {
+    let baked = match bake_drops(blocks, registries, items) {
         Ok(baked) => baked,
         Err(error) => {
             tracing::error!("{error}; the blocks drop nothing");
@@ -96,16 +103,14 @@ fn add_loot_rules(sub_app: &mut SubApp) {
             return;
         }
     };
-    for issue in &issues {
+    for issue in &baked.issues {
         tracing::error!("{issue}");
     }
     let (support, issues) = BlockSupport::bake(blocks, registries);
     for issue in &issues {
         tracing::warn!("{issue}");
     }
-    sub_app
-        .world_mut()
-        .insert_resource(CommandLoot(drops.loot().clone()));
+    sub_app.world_mut().insert_resource(baked.loot);
     sub_app.world_mut().insert_resource(support.clone());
-    sub_app.add_plugins(BlockSimulationPlugin::new(support, drops));
+    sub_app.add_plugins(BlockSimulationPlugin::new(support, baked.drops));
 }

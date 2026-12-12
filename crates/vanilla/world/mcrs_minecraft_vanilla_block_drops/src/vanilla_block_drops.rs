@@ -16,30 +16,23 @@ const REMOVAL: u64 = 2;
 
 #[derive(Clone, Debug)]
 pub struct VanillaBlockDrops {
-    loot: BakedLoot,
     item_count: usize,
     blocks: Blocks,
 }
 
 impl VanillaBlockDrops {
     #[must_use]
-    pub fn new(loot: BakedLoot, item_count: usize, blocks: Blocks) -> Self {
-        Self {
-            loot,
-            item_count,
-            blocks,
-        }
-    }
-
-    #[must_use]
-    pub fn loot(&self) -> &BakedLoot {
-        &self.loot
+    pub fn new(item_count: usize, blocks: Blocks) -> Self {
+        Self { item_count, blocks }
     }
 }
 
 impl BlockDrops for VanillaBlockDrops {
+    type Loot = BakedLoot;
+
     fn drops(
         &self,
+        loot: &BakedLoot,
         block: &DroppingBlock,
         block_at: impl Fn(BlockPos) -> Option<BlockStateId>,
         drops: &mut Vec<ItemStack>,
@@ -48,7 +41,7 @@ impl BlockDrops for VanillaBlockDrops {
             .blocks
             .state(block.state)
             .loot
-            .and_then(|loot| self.loot.tables.block_table(loot));
+            .and_then(|id| loot.tables.block_table(id));
         let Some(table) = table else {
             return;
         };
@@ -63,7 +56,7 @@ impl BlockDrops for VanillaBlockDrops {
         context.block_state = Some(block.state);
         context.tool = Some(block.tool.as_ref().map_or(Tool::Empty, Tool::Stack));
         context.this_entity = block.breaker;
-        let random = self.loot.tables.keyed_stream(KeyedSeed {
+        let random = loot.tables.keyed_stream(KeyedSeed {
             world: block.world_seed,
             table,
             origin: block.at,
@@ -75,10 +68,10 @@ impl BlockDrops for VanillaBlockDrops {
         });
         let mut stacks = Vec::new();
         let rolled = random.and_then(|mut random| {
-            self.loot.tables.roll(
+            loot.tables.roll(
                 table,
                 LootInputs {
-                    named: &self.loot.named,
+                    named: &loot.named,
                     context: &context,
                     world: &BlockHost::<_, Entity>::new(block_at),
                 },

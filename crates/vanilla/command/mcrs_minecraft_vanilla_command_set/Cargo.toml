@@ -31,7 +31,7 @@ mcrs_minecraft_entity_key.workspace = true
 mcrs_minecraft_entity_tick.workspace = true
 mcrs_minecraft_entity_type_key.workspace = true
 mcrs_minecraft_loot_condition.workspace = true
-mcrs_minecraft_loot_table.workspace = true
+mcrs_minecraft_loot_table = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_loot_condition_bake.workspace = true
 mcrs_minecraft_loot_table_bake.workspace = true
 mcrs_minecraft_item_registries.workspace = true

@@ -17,7 +17,7 @@ use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
 use mcrs_minecraft_engine_block_update as block_update;
 use mcrs_minecraft_engine_block_update::{
     BlockBroken, BlockDrops, BlockPlaced, BlockSetRequest, CellBlockWrite, DroppingBlock,
-    ItemDropped, VoxelUpdateSet,
+    ItemDropped, NoBlockLoot, VoxelUpdateSet,
 };
 use mcrs_minecraft_engine_column_lifecycle as column_lifecycle;
 use mcrs_minecraft_engine_column_lifecycle::{BlockTicking, OwnedColumns};
@@ -61,7 +61,9 @@ pub struct InertBlocks;
 
 impl BlockBehaviour<WorldKinds> for InertBlocks {}
 
-impl BlockDrops for InertBlocks {}
+impl BlockDrops for InertBlocks {
+    type Loot = NoBlockLoot;
+}
 
 #[derive(Resource, Clone, Copy, Debug, Default)]
 pub struct BlockRules<B>(pub B);
@@ -106,6 +108,7 @@ where
     fn build(&self, app: &mut App) {
         app.insert_resource(BlockRules(self.rules.clone()));
         app.insert_resource(BlockDropRules(self.drops.clone()));
+        app.init_resource::<NoBlockLoot>();
         app.init_resource::<BlockSimulationConfig>();
         app.init_resource::<BlockSimulation>();
         app.init_resource::<RandomTickSpeed>();
@@ -284,6 +287,7 @@ fn run_block_simulation<B, D>(
     mut links: CellLinks,
     mut kernel: Kernel<B>,
     drop_rules: Res<BlockDropRules<D>>,
+    loot: Option<Res<D::Loot>>,
     random: RandomTicking,
     mut outlets: StepOutlets,
 ) where
@@ -496,13 +500,18 @@ fn run_block_simulation<B, D>(
     {
         publish_block_events(&out.delivered, streams, &mut outlets.changes);
     }
-    for block in out.destroyed.iter().filter(|block| block.drops) {
-        let dropping = random.dropping(block, kernel.time.0.cast_unsigned());
-        let view = &volume.view;
-        drop_rules
-            .0
-            .drops(&dropping, |pos| view.block(pos).ok(), &mut simulation.drops);
-        outlets.dropped.write(block.pos, simulation.drops.drain(..));
+    if let Some(loot) = loot.as_deref() {
+        for block in out.destroyed.iter().filter(|block| block.drops) {
+            let dropping = random.dropping(block, kernel.time.0.cast_unsigned());
+            let view = &volume.view;
+            drop_rules.0.drops(
+                loot,
+                &dropping,
+                |pos| view.block(pos).ok(),
+                &mut simulation.drops,
+            );
+            outlets.dropped.write(block.pos, simulation.drops.drain(..));
+        }
     }
     if let Some(outbox) = links.outbox.as_mut() {
         outbox.0.messages.append(&mut out.outbound);
@@ -521,6 +530,7 @@ fn drop_broken_blocks<D: BlockDrops + Send + Sync + 'static>(
     world: WorldView,
     dims: Query<Entity, With<Dimension>>,
     rules: Res<BlockDropRules<D>>,
+    loot: Option<Res<D::Loot>>,
     time: Res<GameTime>,
     seed: Option<Res<WorldSeed>>,
     mut drops: Local<Vec<ItemStack>>,
@@ -528,6 +538,10 @@ fn drop_broken_blocks<D: BlockDrops + Send + Sync + 'static>(
     mut dropped: DropOutlet,
 ) {
     broken_now.clear();
+    let Some(loot) = loot.as_deref() else {
+        harvests.clear();
+        return;
+    };
     let Some(view) = dims
         .single()
         .ok()
@@ -560,7 +574,7 @@ fn drop_broken_blocks<D: BlockDrops + Send + Sync + 'static>(
                     view.block(pos).ok()
                 }
             };
-            rules.0.drops(&removed, after_hit, &mut drops);
+            rules.0.drops(loot, &removed, after_hit, &mut drops);
             dropped.write(at, drops.drain(..));
         }
         if !harvest.harvests {
@@ -576,7 +590,7 @@ fn drop_broken_blocks<D: BlockDrops + Send + Sync + 'static>(
         };
         rules
             .0
-            .drops(&broken, |pos| view.block(pos).ok(), &mut drops);
+            .drops(loot, &broken, |pos| view.block(pos).ok(), &mut drops);
         dropped.write(harvest.at, drops.drain(..));
     }
 }

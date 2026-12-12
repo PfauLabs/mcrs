@@ -1,4 +1,5 @@
 use bevy_app::Last;
+use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::{MessageReader, Messages};
 use bevy_ecs::query::With;
@@ -9,7 +10,7 @@ use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_block::definition::{BlockStateData, Blocks};
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
-use mcrs_minecraft_core::Direction;
+use mcrs_minecraft_core::{Direction, Versioned};
 use mcrs_minecraft_engine_block_update::BlockSetRequest;
 use mcrs_minecraft_engine_bridge::SessionConnection;
 use mcrs_minecraft_engine_bus::{
@@ -21,7 +22,7 @@ use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_item::Dropped;
 use mcrs_minecraft_engine_player_state::ClientOnGround;
 use mcrs_minecraft_engine_player_state::player_network_id;
-use mcrs_minecraft_engine_registries::install_item_table;
+use mcrs_minecraft_engine_registries::{RegistrySnapshot, install_item_table};
 use mcrs_minecraft_engine_section::{
     BlockEntity, BlockEntityPos, InSection, RandomTickIndex, SectionIndex, air_section,
 };
@@ -33,6 +34,7 @@ use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_stack::{Count, Kind};
+use mcrs_minecraft_loot_table::BakedLoot;
 use mcrs_minecraft_network::ServerSideConnection;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::uuid::Uuid;
@@ -1696,6 +1698,23 @@ fn brk_loot_001_a_survival_break_drops_its_block_table_as_item_entities() {
 
     break_at(&mut server, GameMode::Survival, dandelion, NEAR);
 
+    assert_eq!(item_entities(&mut server), one(Item::Dandelion));
+}
+
+#[test]
+fn brk_loot_002_a_registry_reload_bakes_the_loot_again_and_a_break_still_drops() {
+    let mut server = looting_server();
+    let dandelion = default_state(&mut server, "minecraft:dandelion");
+    server.world().remove_resource::<BakedLoot>();
+    server
+        .world()
+        .resource_mut::<Versioned<RegistrySnapshot>>()
+        .set_changed();
+    ticks(&mut server, 2);
+
+    break_at(&mut server, GameMode::Survival, dandelion, NEAR);
+
+    assert!(server.world().contains_resource::<BakedLoot>());
     assert_eq!(item_entities(&mut server), one(Item::Dandelion));
 }
 

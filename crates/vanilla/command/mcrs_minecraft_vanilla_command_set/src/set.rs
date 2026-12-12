@@ -25,7 +25,6 @@ use mcrs_minecraft_loot_table::BakedLoot;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::ResourceLocation;
 
-use crate::command_loot::CommandLoot;
 use crate::loot_check::LootChecker;
 use crate::mob_view::MobView;
 use crate::player_view::PlayerView;
@@ -73,7 +72,7 @@ pub struct VanillaWorld<'w, 's> {
     bans: Option<Res<'w, BanList>>,
     registries: Option<Res<'w, CurrentRegistries>>,
     blocks: Option<Res<'w, Blocks>>,
-    loot: Option<Res<'w, CommandLoot>>,
+    loot: Option<Res<'w, BakedLoot>>,
     dimension_type: Query<'w, 's, &'static DimensionTypeId>,
     mobs: Query<'w, 's, MobItem>,
     index: Option<Res<'w, MobIndex>>,
@@ -167,7 +166,7 @@ impl VanillaWorld<'_, '_> {
     }
 
     pub fn loot(&self) -> Option<&BakedLoot> {
-        self.loot.as_deref().map(|loot| &loot.0)
+        self.loot.as_deref()
     }
 
     pub fn loot_checker(&self) -> Option<LootChecker<'_>> {

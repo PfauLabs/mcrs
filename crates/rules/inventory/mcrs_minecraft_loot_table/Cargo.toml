@@ -10,7 +10,11 @@ doctest = false
 [lints]
 workspace = true
 
+[features]
+bevy = ["dep:bevy_ecs"]
+
 [dependencies]
+bevy_ecs = { workspace = true, optional = true }
 mcrs_minecraft_attribute_key.workspace = true
 mcrs_minecraft_block.workspace = true
 mcrs_minecraft_enchantment.workspace = true

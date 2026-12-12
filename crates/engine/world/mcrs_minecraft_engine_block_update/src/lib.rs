@@ -6,6 +6,7 @@ pub use block_drops::BlockBroken;
 pub use block_drops::BlockDrops;
 pub use block_drops::DroppingBlock;
 pub use block_drops::ItemDropped;
+pub use block_drops::NoBlockLoot;
 pub use block_update::remove_block;
 pub use voxel_update::BlockChange;
 pub use voxel_update::BlockPlaced;
