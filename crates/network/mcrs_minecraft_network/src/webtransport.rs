@@ -1,6 +1,5 @@
-use crate::SharedNetworkState;
 use crate::connect::{AcceptGate, HANDLE_CONNECTION_TIMEOUT};
-use crate::intent::handle_intent;
+use crate::intent::{IntentSettings, handle_intent};
 use crate::packet_io::{ByteStream, PacketIo};
 use std::net::SocketAddr;
 use std::pin::Pin;
@@ -87,7 +86,7 @@ pub(crate) fn bind(
     Ok((endpoint, bound, certificate_hash))
 }
 
-pub(crate) async fn start_accept_loop(shared: SharedNetworkState, endpoint: Endpoint<Server>) {
+pub(crate) async fn start_accept_loop(intent: IntentSettings, endpoint: Endpoint<Server>) {
     let gate = AcceptGate::new();
 
     loop {
@@ -100,12 +99,12 @@ pub(crate) async fn start_accept_loop(shared: SharedNetworkState, endpoint: Endp
             incoming.refuse();
             continue;
         }
-        let shared = shared.clone();
+        let intent = intent.clone();
         tokio::spawn(async move {
             let _slot = slot;
             match timeout(
                 HANDLE_CONNECTION_TIMEOUT,
-                handle_session(shared, incoming, remote_addr),
+                handle_session(intent, incoming, remote_addr),
             )
             .await
             {
@@ -118,12 +117,12 @@ pub(crate) async fn start_accept_loop(shared: SharedNetworkState, endpoint: Endp
 }
 
 async fn handle_session(
-    shared: SharedNetworkState,
+    intent: IntentSettings,
     incoming: IncomingSession,
     remote_addr: SocketAddr,
 ) -> anyhow::Result<()> {
     let session = incoming.await?.accept().await?;
     let stream = BiStream::join(session.accept_bi().await?);
     let io = PacketIo::new(SessionStream { stream, session });
-    handle_intent(shared, io, remote_addr).await
+    handle_intent(intent, io, remote_addr).await
 }

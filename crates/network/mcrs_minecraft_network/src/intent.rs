@@ -1,6 +1,5 @@
+use crate::RawConnection;
 use crate::packet_io::{ByteStream, Inbound, PacketIo};
-use crate::server::SharedNetworkStateInner;
-use crate::{SharedNetworkState, StatusPlayers};
 use bytes::Bytes;
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_protocol::LoginVersion;
@@ -16,8 +15,30 @@ use mcrs_minecraft_text::Text;
 use rand::seq::SliceRandom;
 use serde::Serialize;
 use std::time::Duration;
+use tokio::sync::mpsc::Sender;
+use tokio::sync::watch;
 use tokio::time::timeout;
 use tracing::debug;
+
+#[derive(Clone)]
+pub(crate) struct IntentSettings {
+    pub(crate) enable_status: bool,
+    pub(crate) accepts_transfers: bool,
+    pub(crate) status: watch::Receiver<Bytes>,
+    pub(crate) connections: Sender<Box<RawConnection>>,
+}
+
+pub(crate) struct StatusSettings {
+    pub(crate) max_players: u32,
+    pub(crate) motd: String,
+    pub(crate) favicon: Option<String>,
+    pub(crate) hide_online_players: bool,
+}
+
+#[derive(Clone, Default)]
+pub struct StatusPlayers {
+    pub players: Vec<(Uuid, String)>,
+}
 
 fn unsupported_version_reason(protocol_version: i32) -> Text {
     let key = if protocol_version < 754 {
@@ -75,7 +96,7 @@ async fn close_gracefully<S: ByteStream>(io: PacketIo<S>) {
 }
 
 pub(crate) async fn handle_intent<S: ByteStream>(
-    shared: SharedNetworkState,
+    settings: IntentSettings,
     mut io: PacketIo<S>,
     remote_addr: std::net::SocketAddr,
 ) -> anyhow::Result<()> {
@@ -86,7 +107,7 @@ pub(crate) async fn handle_intent<S: ByteStream>(
 
     match intent {
         Intent::Status => {
-            if !shared.0.enable_status {
+            if !settings.enable_status {
                 close_gracefully(io).await;
                 return Ok(());
             }
@@ -94,7 +115,7 @@ pub(crate) async fn handle_intent<S: ByteStream>(
                 .recv_packet::<mcrs_minecraft_protocol::packets::status::serverbound::StatusRequest>()
                 .await?;
 
-            let frame = shared.0.status_recv.borrow().clone();
+            let frame = settings.status.borrow().clone();
 
             io.send_encoded(&frame).await?;
 
@@ -105,7 +126,7 @@ pub(crate) async fn handle_intent<S: ByteStream>(
                 .await?;
             }
         }
-        Intent::Transfer if !shared.0.accepts_transfers => {
+        Intent::Transfer if !settings.accepts_transfers => {
             let reason = Text::translate("multiplayer.disconnect.transfers_disabled", vec![]);
             refuse_login(io, &reason).await?;
         }
@@ -115,11 +136,7 @@ pub(crate) async fn handle_intent<S: ByteStream>(
             };
             let raw_connection =
                 io.into_raw_connection(remote_addr, login_version, Inbound::FromClient);
-            shared
-                .0
-                .new_connections_send
-                .send(Box::new(raw_connection))
-                .await?;
+            settings.connections.send(Box::new(raw_connection)).await?;
         }
     }
     Ok(())
@@ -127,11 +144,11 @@ pub(crate) async fn handle_intent<S: ByteStream>(
 
 pub(crate) fn status_frame(
     players: &StatusPlayers,
-    shared: &SharedNetworkStateInner,
+    settings: &StatusSettings,
 ) -> anyhow::Result<Bytes> {
     let mut samples = Vec::new();
 
-    if !shared.hide_online_players {
+    if !settings.hide_online_players {
         let n = players.players.len();
         let start = if n > 12 {
             rand::random_range(0..=n - 12)
@@ -153,12 +170,12 @@ pub(crate) fn status_frame(
             protocol: VERSION.protocol_version,
         },
         players: Players {
-            max: shared.max_players,
+            max: settings.max_players,
             online: u32::try_from(players.players.len()).unwrap_or(u32::MAX),
             sample: samples,
         },
-        description: (!shared.motd.is_empty()).then(|| Text::from(shared.motd.clone())),
-        favicon: shared.favicon.as_deref(),
+        description: (!settings.motd.is_empty()).then(|| Text::from(settings.motd.clone())),
+        favicon: settings.favicon.as_deref(),
     };
     let json = serde_json::to_string(&status)?;
     let mut encoder = PacketEncoder::new();

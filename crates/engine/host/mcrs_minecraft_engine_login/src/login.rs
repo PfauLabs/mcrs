@@ -115,7 +115,7 @@ impl bevy_app::Plugin for LoginPlugin {
                 finish_awaiting_logins,
             )
                 .chain()
-                .after(mcrs_minecraft_network::event::run_event_loop)
+                .after(mcrs_minecraft_network::run_event_loop)
                 .before(crate::configuration::request_initial_player_spawn)
                 .before(crate::shutdown::shutdown_system)
                 .run_if(any_with_component::<LoginStarted>),

@@ -15,9 +15,10 @@ use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
 use mcrs_minecraft_engine_session::{Place, PlayerSessionCounter, Session, SessionPlacement};
 use mcrs_minecraft_engine_shared::InboundPlayerPacket;
 use mcrs_minecraft_nbt::NbtBudget;
-use mcrs_minecraft_network::event::{Received, run_event_loop};
+use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_network::inbound_rate::{InboundPacketRate, InboundRateLimit};
 use mcrs_minecraft_network::metrics::{BridgeTelemetry, PacketDispatcher};
+use mcrs_minecraft_network::run_event_loop;
 use mcrs_minecraft_network::{
     ConnectionState, NetworkPlugin, ReceivedPacket, ServerSideConnection,
 };

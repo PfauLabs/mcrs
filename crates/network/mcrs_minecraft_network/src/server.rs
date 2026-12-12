@@ -1,29 +1,29 @@
+use crate::connect::AcceptSettings;
 use crate::inbound_rate::{InboundPacketRate, InboundRateLimit};
-use crate::intent::status_frame;
-use crate::metrics::{Malformed, PacketDispatcher};
-use crate::{ConnectionState, NetworkSet, RawConnection, WriterWakes};
-use crate::{connect, event, lan, webtransport};
+use crate::intent::{IntentSettings, StatusPlayers, StatusSettings, status_frame};
+use crate::metrics::{BridgeTelemetry, Malformed, PacketDispatcher};
+use crate::{ConnectionState, NetworkSet, RawConnection};
+use crate::{connect, lan, webtransport};
 use base64::engine::general_purpose::STANDARD;
 use bevy_app::{App, AppExit, FixedPreUpdate, Plugin, PostStartup, Update};
 use bevy_ecs::change_detection::{DetectChanges, ResMut};
-use bevy_ecs::prelude::Component;
+use bevy_ecs::entity::Entity;
+use bevy_ecs::prelude::{Commands, Component};
 use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::IntoScheduleConfigs;
-use bevy_ecs::system::Res;
-use bevy_ecs::world::{FromWorld, Mut, World};
+use bevy_ecs::system::{Populated, Res};
+use bevy_ecs::world::{Mut, World};
 use bytes::Bytes;
 use mcrs_minecraft_nbt::NbtBudget;
 use mcrs_minecraft_protocol::packets::login::clientbound::ClientboundLoginDisconnect;
 use mcrs_minecraft_protocol::packets::{configuration, game};
-use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Bounded, Encode, Packet, WritePacket};
 use mcrs_minecraft_text::Text;
 use socket2::{Domain, Protocol, Socket, Type};
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, SocketAddrV4};
-use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tokio::runtime::{Handle, Runtime};
-use tokio::sync::mpsc::{Receiver, Sender, channel};
+use tokio::sync::mpsc::{Receiver, channel};
 use tokio::sync::watch;
 use tracing::{info, warn};
 
@@ -85,15 +85,21 @@ pub struct WebTransportEndpoint {
     pub certificate_hash: [u8; 32],
 }
 
-#[derive(Clone, Default)]
-pub struct StatusPlayers {
-    pub players: Vec<(Uuid, String)>,
+#[derive(Resource)]
+pub struct NetworkRuntime(Runtime);
+
+impl NetworkRuntime {
+    #[must_use]
+    pub fn handle(&self) -> &Handle {
+        self.0.handle()
+    }
 }
 
 #[derive(Resource)]
 pub struct StatusPublisher {
     sender: watch::Sender<Bytes>,
     players: StatusPlayers,
+    settings: StatusSettings,
 }
 
 impl StatusPublisher {
@@ -156,34 +162,36 @@ fn build_plugin(app: &mut App, plugin: &NetworkPlugin) -> anyhow::Result<()> {
     let (new_sessions_send, new_sessions_recv) = channel(128);
     let (status_send, status_recv) = tokio::sync::watch::channel(Bytes::new());
 
-    let shared_state = SharedNetworkState(Arc::new(SharedNetworkStateInner {
-        tokio_handle,
-        tokio_runtime: Some(runtime),
-        new_connections_send: new_sessions_send,
+    let status = StatusSettings {
         max_players: plugin.max_players,
-        status_recv,
         motd: plugin.motd.clone(),
         favicon: plugin.favicon.clone(),
-        accepts_transfers: plugin.accepts_transfers,
         hide_online_players: plugin.hide_online_players,
+    };
+    let intent = IntentSettings {
         enable_status: plugin.enable_status,
+        accepts_transfers: plugin.accepts_transfers,
+        status: status_recv,
+        connections: new_sessions_send.clone(),
+    };
+    let mut accept = Some(AcceptSettings {
+        per_ip_limit: plugin.per_ip_accept_limit,
         send_buffer_bytes: plugin.send_buffer_bytes,
-        per_ip_accept_limit: plugin.per_ip_accept_limit,
         proxy_upstreams: plugin
             .proxy_upstreams
             .iter()
             .map(IpAddr::to_canonical)
             .collect(),
-    }));
-    status_send.send_replace(status_frame(&StatusPlayers::default(), &shared_state.0)?);
+    });
+    status_send.send_replace(status_frame(&StatusPlayers::default(), &status)?);
 
-    app.insert_resource(shared_state.clone());
+    app.insert_resource(NetworkRuntime(runtime));
     app.insert_resource(BoundAddress(bound));
     app.insert_resource(plugin.rate_limit);
-    insert_status(app, status_send);
+    insert_status(app, status_send, status);
 
     let mut webtransport_endpoint = {
-        let _guard = shared_state.0.tokio_handle.enter();
+        let _guard = tokio_handle.enter();
         let (endpoint, bound, certificate_hash) = webtransport::bind(address)?;
         app.insert_resource(WebTransportEndpoint {
             address: bound,
@@ -192,16 +200,14 @@ fn build_plugin(app: &mut App, plugin: &NetworkPlugin) -> anyhow::Result<()> {
         Some(endpoint)
     };
 
+    let motd = plugin.motd.clone();
     let mut listener = Some(listener);
-    let start_accept_loop = move |shared_state: Res<SharedNetworkState>| {
-        let _guard = shared_state.0.tokio_handle.enter();
+    let start_accept_loop = move || {
+        let _guard = tokio_handle.enter();
         if let Some(endpoint) = webtransport_endpoint.take() {
-            tokio::spawn(webtransport::start_accept_loop(
-                shared_state.clone(),
-                endpoint,
-            ));
+            tokio::spawn(webtransport::start_accept_loop(intent.clone(), endpoint));
         }
-        let Some(listener) = listener.take() else {
+        let (Some(listener), Some(accept)) = (listener.take(), accept.take()) else {
             return;
         };
         match lan::announce_port(bound, announce_on_lan) {
@@ -210,9 +216,9 @@ fn build_plugin(app: &mut App, plugin: &NetworkPlugin) -> anyhow::Result<()> {
                     lan::source_address(bound),
                     lan::GROUP.into(),
                     lan::INTERVAL,
-                    shared_state.0.motd.clone(),
+                    motd.clone(),
                     port,
-                    shared_state.0.new_connections_send.clone(),
+                    new_sessions_send.clone(),
                 );
                 if let Err(error) = started {
                     warn!("LAN announcement not started: {error}");
@@ -224,13 +230,15 @@ fn build_plugin(app: &mut App, plugin: &NetworkPlugin) -> anyhow::Result<()> {
             ),
             Err(lan::Unannounced::Off | lan::Unannounced::Loopback) => {}
         }
-        tokio::spawn(connect::start_accept_loop(shared_state.clone(), listener));
+        tokio::spawn(connect::start_accept_loop(accept, intent.clone(), listener));
     };
     app.add_systems(PostStartup, start_accept_loop);
     add_connection_spawner(app, new_sessions_recv);
-    app.add_plugins(event::EventLoopPlugin);
-    let mut dispatcher = app.world_mut().resource_mut::<PacketDispatcher>();
-    dispatcher.set_nbt_budget(plugin.nbt_budget);
+    app.world_mut()
+        .get_resource_or_insert_with(PacketDispatcher::serverbound)
+        .set_nbt_budget(plugin.nbt_budget);
+    app.init_resource::<BridgeTelemetry>();
+    app.add_systems(Update, run_event_loop);
 
     Ok(())
 }
@@ -274,10 +282,11 @@ fn spawn_new_raw_connections(world: &mut World) {
     });
 }
 
-fn insert_status(app: &mut App, sender: watch::Sender<Bytes>) {
+fn insert_status(app: &mut App, sender: watch::Sender<Bytes>, settings: StatusSettings) {
     app.insert_resource(StatusPublisher {
         sender,
         players: StatusPlayers::default(),
+        settings,
     });
     app.insert_resource(StatusClock {
         built_at: Instant::now(),
@@ -303,13 +312,9 @@ fn status_due(publisher: Res<StatusPublisher>, clock: Res<StatusClock>) -> bool 
         reason = "the status period counts wall-clock time for the server list, and each refresh stores a new instant"
     )
 )]
-fn refresh_status(
-    publisher: Res<StatusPublisher>,
-    mut clock: ResMut<StatusClock>,
-    shared: Res<SharedNetworkState>,
-) {
+fn refresh_status(publisher: Res<StatusPublisher>, mut clock: ResMut<StatusClock>) {
     clock.built_at = Instant::now();
-    match status_frame(&publisher.players, &shared.0) {
+    match status_frame(&publisher.players, &publisher.settings) {
         Ok(frame) => {
             publisher.sender.send_replace(frame);
         }
@@ -317,34 +322,83 @@ fn refresh_status(
     }
 }
 
-#[derive(Resource, Clone)]
-pub(crate) struct SharedNetworkState(pub(crate) Arc<SharedNetworkStateInner>);
+pub const PRE_GAME_FRAMES_PER_PASS: usize = 16;
 
-pub(crate) struct SharedNetworkStateInner {
-    pub(crate) tokio_handle: Handle,
-    #[expect(
-        dead_code,
-        reason = "the runtime is held only so dropping it does not shut down the server's tasks, and nothing reads it"
-    )]
-    tokio_runtime: Option<Runtime>,
-    pub(crate) new_connections_send: Sender<Box<RawConnection>>,
-    pub(crate) max_players: u32,
-    pub(crate) status_recv: tokio::sync::watch::Receiver<Bytes>,
-    pub(crate) motd: String,
-    pub(crate) favicon: Option<String>,
-    pub(crate) accepts_transfers: bool,
-    pub(crate) hide_online_players: bool,
-    pub(crate) enable_status: bool,
-    pub(crate) send_buffer_bytes: usize,
-    pub(crate) per_ip_accept_limit: bool,
-    pub(crate) proxy_upstreams: Box<[IpAddr]>,
-}
-
-impl FromWorld for WriterWakes {
-    fn from_world(world: &mut World) -> Self {
-        match world.get_resource::<SharedNetworkState>() {
-            Some(shared) => Self::on_runtime(shared.0.tokio_handle.clone()),
-            None => Self::on_this_thread(),
+#[cfg_attr(
+    feature = "telemetry-tracy",
+    tracing::instrument(name = "network::process_received_packet", skip_all)
+)]
+#[cfg_attr(
+    mcrs_lint,
+    expect(
+        mcrs::blocking_in_system,
+        reason = "the hand-off stamp measures wall-clock time for the stalled-writer check, which must not depend on the game clock"
+    )
+)]
+#[cfg_attr(
+    mcrs_lint,
+    expect(
+        mcrs::alloc_in_tick,
+        reason = "the sites build the disconnect text of a malformed packet, so a tick allocates only when a peer sends one and then drops its connection"
+    )
+)]
+#[cfg_attr(mcrs_lint, mcrs::alloc_sites(19))]
+pub fn run_event_loop(
+    mut query: Populated<(
+        Entity,
+        &mut ServerSideConnection,
+        &mut InboundPacketRate,
+        &ConnectionState,
+    )>,
+    rate_limit: Option<Res<InboundRateLimit>>,
+    mut commands: Commands,
+    mut dispatcher: ResMut<PacketDispatcher>,
+    mut telemetry: ResMut<BridgeTelemetry>,
+) {
+    let rate_limit = rate_limit.as_deref().copied().unwrap_or_default();
+    for (entity, mut conn, mut rate, &state) in &mut query {
+        if state == ConnectionState::Game {
+            continue;
+        }
+        for _ in 0..PRE_GAME_FRAMES_PER_PASS {
+            match conn.raw.try_recv() {
+                Ok(Some(pkt)) => {
+                    if !rate.count(pkt.timestamp, rate_limit) {
+                        conn.disconnect(state, InboundRateLimit::reason()).ok();
+                        commands.entity(entity).remove::<ServerSideConnection>();
+                        telemetry.kick_flood_total += 1;
+                        break;
+                    }
+                    match dispatcher.dispatch_for(
+                        conn.raw.login_version(),
+                        state,
+                        pkt.id,
+                        &pkt.payload,
+                    ) {
+                        Ok(Some(trigger)) => trigger.raise_arrived(
+                            commands.reborrow(),
+                            entity,
+                            pkt.payload,
+                            pkt.timestamp,
+                        ),
+                        Ok(None) => {}
+                        Err(malformed) => {
+                            conn.reject(state, &malformed);
+                            commands.entity(entity).remove::<ServerSideConnection>();
+                            break;
+                        }
+                    }
+                    if dispatcher.ends_state(state, pkt.id) {
+                        break;
+                    }
+                }
+                Ok(None) => break,
+                Err(e) => {
+                    warn!("disconnecting client: {e}");
+                    commands.entity(entity).despawn();
+                    break;
+                }
+            }
         }
     }
 }

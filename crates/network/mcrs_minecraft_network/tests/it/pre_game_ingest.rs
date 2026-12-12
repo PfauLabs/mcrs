@@ -4,12 +4,13 @@ use bevy_ecs::resource::Resource;
 use bevy_ecs::system::{Commands, IntoSystem, Query, ResMut, System};
 use bevy_ecs::world::World;
 use bytes::Bytes;
-use mcrs_minecraft_network::event::{PRE_GAME_FRAMES_PER_PASS, Received, run_event_loop};
+use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_network::inbound_rate::InboundRateLimit;
 use mcrs_minecraft_network::metrics::{BridgeTelemetry, PacketDispatcher};
 use mcrs_minecraft_network::{
     ConnectionState, Instant, RawConnection, ReceivedPacket, ServerSideConnection,
 };
+use mcrs_minecraft_network::{PRE_GAME_FRAMES_PER_PASS, run_event_loop};
 use mcrs_minecraft_protocol::LoginVersion;
 use mcrs_minecraft_protocol::packets::common::Brand;
 use mcrs_minecraft_protocol::packets::common::serverbound::{

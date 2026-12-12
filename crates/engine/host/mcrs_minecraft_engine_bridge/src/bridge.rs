@@ -52,8 +52,8 @@ use bytes::{BufMut, Bytes, BytesMut};
 use mcrs_minecraft_network::inbound_rate::{InboundPacketRate, InboundRateLimit};
 use mcrs_minecraft_network::metrics::{BridgeTelemetry, Malformed, PacketDispatcher};
 use mcrs_minecraft_network::{
-    ConnectionState, Instant, PingLimits, PlayPings, RawConnection, ServerSideConnection,
-    SharedAppend, SharedFrames, WriterWakes,
+    ConnectionState, Instant, NetworkRuntime, PingLimits, PlayPings, RawConnection,
+    ServerSideConnection, SharedAppend, SharedFrames, WriterWakes,
 };
 use mcrs_minecraft_protocol::packets::game::clientbound::ClientboundDisconnect;
 use mcrs_minecraft_protocol::{Encode, Packet, PacketKind, WritePacket, anyhow};
@@ -307,7 +307,8 @@ pub fn dispatch_encode(
     mut pending: ResMut<PendingConnections>,
     mut every: Local<Vec<Entity>>,
     mut frames: Local<SharedFrames>,
-    mut wakes: Local<WriterWakes>,
+    mut wakes: Local<Option<WriterWakes>>,
+    runtime: Option<Res<NetworkRuntime>>,
 ) {
     every.extend(players.iter().map(|(entity, ..)| entity));
     pending.connections.clear();
@@ -318,7 +319,7 @@ pub fn dispatch_encode(
         commands.reborrow(),
         &mut telemetry,
         &mut frames,
-        &mut wakes,
+        wakes.get_or_insert_with(|| writer_wakes(runtime.as_deref())),
         Flush::EndOfTick,
     );
     every.clear();
@@ -330,7 +331,8 @@ pub fn dispatch_pending(
     mut telemetry: ResMut<BridgeTelemetry>,
     mut pending: ResMut<PendingConnections>,
     mut frames: Local<SharedFrames>,
-    mut wakes: Local<WriterWakes>,
+    mut wakes: Local<Option<WriterWakes>>,
+    runtime: Option<Res<NetworkRuntime>>,
 ) {
     let PendingConnections {
         connections,
@@ -346,10 +348,17 @@ pub fn dispatch_pending(
         commands.reborrow(),
         &mut telemetry,
         &mut frames,
-        &mut wakes,
+        wakes.get_or_insert_with(|| writer_wakes(runtime.as_deref())),
         Flush::BetweenTicks,
     );
     visiting.clear();
+}
+
+fn writer_wakes(runtime: Option<&NetworkRuntime>) -> WriterWakes {
+    match runtime {
+        Some(runtime) => WriterWakes::on_runtime(runtime.handle().clone()),
+        None => WriterWakes::on_this_thread(),
+    }
 }
 
 fn dispatch_listed(

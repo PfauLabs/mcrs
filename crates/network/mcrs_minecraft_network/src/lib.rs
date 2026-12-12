@@ -61,13 +61,13 @@ use bytes::Bytes;
 use mcrs_minecraft_move_validate::Verdict;
 
 #[cfg(all(feature = "bevy", not(target_family = "wasm")))]
-pub(crate) use server::SharedNetworkState;
+pub use intent::StatusPlayers;
 #[cfg(all(feature = "bevy", not(target_family = "wasm")))]
 mod server;
 #[cfg(all(feature = "bevy", not(target_family = "wasm")))]
 pub use server::{
-    BoundAddress, NetworkPlugin, ServerSideConnection, StatusPlayers, StatusPublisher,
-    WebTransportEndpoint, default_favicon,
+    BoundAddress, NetworkPlugin, NetworkRuntime, PRE_GAME_FRAMES_PER_PASS, ServerSideConnection,
+    StatusPublisher, WebTransportEndpoint, default_favicon, run_event_loop,
 };
 
 #[derive(Clone, Debug)]

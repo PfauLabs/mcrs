@@ -1,5 +1,4 @@
-use crate::SharedNetworkState;
-use crate::intent::handle_intent;
+use crate::intent::{IntentSettings, handle_intent};
 use crate::packet_io::PacketIo;
 use crate::proxy_header::read_proxy_header;
 use socket2::SockRef;
@@ -49,6 +48,12 @@ impl TokenBucket {
     pub fn is_full(&self, cap: u32, refill_per_sec: f32) -> bool {
         self.tokens + self.last_refill.elapsed().as_secs_f32() * refill_per_sec >= cap as f32
     }
+}
+
+pub(crate) struct AcceptSettings {
+    pub(crate) per_ip_limit: bool,
+    pub(crate) send_buffer_bytes: usize,
+    pub(crate) proxy_upstreams: Box<[IpAddr]>,
 }
 
 pub(crate) struct AcceptGate {
@@ -102,14 +107,19 @@ impl AcceptGate {
     }
 }
 
-pub(crate) async fn start_accept_loop(shared: SharedNetworkState, listener: TcpListener) {
+pub(crate) async fn start_accept_loop(
+    accept: AcceptSettings,
+    intent: IntentSettings,
+    listener: TcpListener,
+) {
     match listener.local_addr() {
         Ok(address) => info!("Listening on {}", address),
         Err(e) => error!("Failed to read the listener address: {}", e),
     }
 
     let gate = Arc::new(AcceptGate::new());
-    let per_ip_limit = shared.0.per_ip_accept_limit;
+    let per_ip_limit = accept.per_ip_limit;
+    let send_buffer_bytes = accept.send_buffer_bytes;
 
     loop {
         let Some(slot) = gate.handshake_slot().await else {
@@ -117,14 +127,13 @@ pub(crate) async fn start_accept_loop(shared: SharedNetworkState, listener: TcpL
         };
         match listener.accept().await {
             Ok((mut socket, socket_addr)) => {
-                let behind_proxy = shared
-                    .0
+                let behind_proxy = accept
                     .proxy_upstreams
                     .contains(&socket_addr.ip().to_canonical());
                 if !behind_proxy && per_ip_limit && !gate.admit(socket_addr.ip()) {
                     continue;
                 }
-                let shared = shared.clone();
+                let intent = intent.clone();
                 let gate = gate.clone();
                 tokio::spawn(async move {
                     let _slot = slot;
@@ -135,7 +144,7 @@ pub(crate) async fn start_accept_loop(shared: SharedNetworkState, listener: TcpL
                             Some(socket_addr)
                         };
                         if let Some(remote_addr) = remote_addr {
-                            handle_connection(shared, socket, remote_addr).await;
+                            handle_connection(intent, socket, remote_addr, send_buffer_bytes).await;
                         }
                     };
                     if let Err(e) = timeout(HANDLE_CONNECTION_TIMEOUT, connection).await {
@@ -168,18 +177,19 @@ async fn client_behind_proxy<R: AsyncRead + Unpin>(
 }
 
 async fn handle_connection(
-    shared: SharedNetworkState,
+    intent: IntentSettings,
     stream: tokio::net::TcpStream,
     remote_addr: std::net::SocketAddr,
+    send_buffer_bytes: usize,
 ) {
     if let Err(e) = stream.set_nodelay(true) {
         warn!("Failed to set nodelay on {}: {}", remote_addr, e);
     }
-    if let Err(e) = SockRef::from(&stream).set_send_buffer_size(shared.0.send_buffer_bytes) {
+    if let Err(e) = SockRef::from(&stream).set_send_buffer_size(send_buffer_bytes) {
         warn!("Failed to set the send buffer on {}: {}", remote_addr, e);
     }
     let io = PacketIo::new(stream);
-    if let Err(e) = handle_intent(shared, io, remote_addr).await {
+    if let Err(e) = handle_intent(intent, io, remote_addr).await {
         warn!("Error during handshake with {}: {}", remote_addr, e);
     }
 }
