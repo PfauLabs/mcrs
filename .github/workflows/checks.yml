@@ -286,6 +286,8 @@ jobs:
           free -m
 
       - name: run the tests
+        env:
+          CARGO_BUILD_JOBS: 2
         run: |
           (while sleep 60; do free -m | awk 'NR > 1'; done) &
           scripts/hooks/run-checks test
