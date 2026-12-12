@@ -1,5 +1,7 @@
 use crate::event::{Received, Trigger};
-use crate::join::{AccessToken, Configuration, Join, Joined, LoginRefused, OnlineLogin};
+use crate::join::{
+    AccessToken, Configuration, Join, Joined, LoginRefused, OnlineLogin, offline_player_uuid,
+};
 use crate::metrics::{PacketDispatcher, PlayTable};
 use crate::packet_io::PacketIo;
 use crate::{ConnectionState, RawConnection};
@@ -31,7 +33,6 @@ use mcrs_minecraft_protocol::packets::game::serverbound::{
 use mcrs_minecraft_protocol::packets::table::Row;
 use mcrs_minecraft_protocol::{Encode, Packet, WritePacket, uuid::Uuid};
 use mcrs_minecraft_text::Text;
-use md5::{Digest, Md5};
 use std::fmt;
 use std::future::{Future, poll_fn};
 use std::net::SocketAddr;
@@ -422,13 +423,6 @@ impl Drop for ClientConnection {
     fn drop(&mut self) {
         let _ = self.raw.flush();
     }
-}
-
-pub fn offline_player_uuid(username: &str) -> Uuid {
-    mcrs_minecraft_protocol::uuid::Builder::from_md5_bytes(
-        Md5::digest(format!("OfflinePlayer:{username}").as_bytes()).into(),
-    )
-    .into_uuid()
 }
 
 fn join_failure_text(error: &anyhow::Error) -> Text {
@@ -1120,18 +1114,5 @@ mod tests {
             [body(&again)]
         );
         assert_eq!(client.state(), ConnectionState::Game);
-    }
-}
-
-#[cfg(test)]
-mod lookup_tests {
-    use super::*;
-
-    #[test]
-    fn offline_player_uuid_matches_vanilla() {
-        assert_eq!(
-            offline_player_uuid("Notch").to_string(),
-            "b50ad385-829d-3141-a216-7e7d7539ba7f"
-        );
     }
 }

@@ -8,7 +8,7 @@ use mcrs_minecraft_command_effects::{
 };
 use mcrs_minecraft_engine_channel::edit_ops;
 use mcrs_minecraft_engine_shared::{EditOps, OpList, OpListEntry};
-use mcrs_minecraft_network::client::offline_player_uuid;
+use mcrs_minecraft_network::join::offline_player_uuid;
 use mcrs_minecraft_text::{IntoText, Text};
 use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
 

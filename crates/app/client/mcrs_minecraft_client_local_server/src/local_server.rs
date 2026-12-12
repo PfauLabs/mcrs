@@ -29,9 +29,8 @@ use mcrs_minecraft_engine_shared::{OpList, OpListEntry, PlayerOpLevel};
 use mcrs_minecraft_engine_tick::{PauseRequest, PauseRule, PauseWish};
 use mcrs_minecraft_gui_screen::TopScreen;
 use mcrs_minecraft_gui_screen::WorldPause;
-use mcrs_minecraft_network::client::{
-    CancelJoin, ConnectionEnded, JoinRequest, offline_player_uuid,
-};
+use mcrs_minecraft_network::client::{CancelJoin, ConnectionEnded, JoinRequest};
+use mcrs_minecraft_network::join::offline_player_uuid;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_registry_load::RegistryAdditions;

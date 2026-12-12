@@ -1,6 +1,6 @@
 use crate::json_list::{parse_json_list, read_json_list};
 use bevy_ecs::prelude::{Event, Resource};
-use mcrs_minecraft_network::client::offline_player_uuid;
+use mcrs_minecraft_network::join::offline_player_uuid;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use rustc_hash::FxHashMap;
 use serde::{Deserialize, Serialize};

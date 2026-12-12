@@ -6,7 +6,7 @@ use mcrs_minecraft_engine_access::BanList;
 use mcrs_minecraft_engine_server::{BoundAddress, run_server_loop};
 use mcrs_minecraft_engine_shared::{OpList, OpListEntry};
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_network::client::offline_player_uuid;
+use mcrs_minecraft_network::join::offline_player_uuid;
 use mcrs_minecraft_probe_trace::{Host, KnownDifference, PlayerBan, Scenario, Trace};
 use mcrs_minecraft_server::MinecraftServerPlugins;
 use mcrs_minecraft_vanilla_access::{AccessCommandsPlugin, AccessPlugin};

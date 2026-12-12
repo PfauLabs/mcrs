@@ -40,6 +40,7 @@ use mcrs_minecraft_session::{DEFAULT_JOIN_URL, JoinFailure, JoinRequest};
 #[cfg(target_family = "wasm")]
 use mcrs_minecraft_session::{NotCompleted, classify_join};
 use mcrs_minecraft_text::Text;
+use md5::{Digest, Md5};
 use rand::Rng;
 use std::fmt;
 use std::net::SocketAddr;
@@ -407,6 +408,13 @@ pub fn client_information(view_distance: u8) -> ClientInformation<'static> {
     }
 }
 
+pub fn offline_player_uuid(username: &str) -> Uuid {
+    mcrs_minecraft_protocol::uuid::Builder::from_md5_bytes(
+        Md5::digest(format!("OfflinePlayer:{username}").as_bytes()).into(),
+    )
+    .into_uuid()
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 #[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
 pub struct Configuration {
@@ -634,5 +642,13 @@ mod tests {
                 (StatusResponse::ID, 1002)
             );
         });
+    }
+
+    #[test]
+    fn offline_player_uuid_matches_vanilla() {
+        assert_eq!(
+            offline_player_uuid("Notch").to_string(),
+            "b50ad385-829d-3141-a216-7e7d7539ba7f"
+        );
     }
 }
