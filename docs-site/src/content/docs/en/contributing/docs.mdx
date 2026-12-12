@@ -22,7 +22,7 @@ sources:
   - docs-site/src/data/facts.yml
   - docs-site/scripts/check-issues.mjs
   - docs-site/scripts/lib/pages.mjs
-  - .github/workflows/docs.yml
+  - .github/workflows/checks.yml
   - .github/pull_request_template.md
   - .agents/skills/mcrs-update-docs/SKILL.md
   - issue:437
@@ -176,9 +176,9 @@ The stability of a page is the banner that the site draws from the `stability` f
 
 If you change code that a page relies on, you update the page in the same PR. The PR template has a checkbox for it.
 
-A workflow named `docs` runs on every PR. Its script, `docs-site/scripts/check-sources.mjs`, compares the changed files with the `sources` of every page and writes a warning for each page that your PR touches. The warning never fails the build. When you see one, open the page and check it. Then update the text and the `verified` block, or write in the PR why no change is needed. You can run the same check locally with `npm run check-sources` in `docs-site/`.
+The `docs` job of the `checks` workflow runs on every PR that changes `docs-site/` or a crate, and a failure blocks the merge. Its script, `docs-site/scripts/check-sources.mjs`, compares the changed files with the `sources` of every page and writes a warning for each page that your PR touches. The warning never fails the build. When you see one, open the page and check it. Then update the text and the `verified` block, or write in the PR why no change is needed. You can run the same check locally with `npm run check-sources` in `docs-site/`.
 
-The same workflow also runs every Monday at 06:00 UTC and on manual dispatch. That run executes `node docs-site/scripts/check-sources.mjs --stale` and writes a report with three sections to the job summary:
+No scheduled job runs the stale report. Run `node docs-site/scripts/check-sources.mjs --stale` locally. It prints a report with three sections:
 
 - English pages that have commits to their `sources` since `verified.commit`.
 - Russian pages that lag behind English.
@@ -186,10 +186,10 @@ The same workflow also runs every Monday at 06:00 UTC and on manual dispatch. Th
 
 A commit that is missing from the history is listed as `unknown commit`. The report never fails the build, but a `sources` path that does not exist fails `npm test`.
 
-The weekly job also runs `check-issues`, which compares the states in `issues.yml` with GitHub.
+Run `node docs-site/scripts/check-issues.mjs` locally to compare the states in `issues.yml` with GitHub.
 
 <Aside type="caution" title="The reports decide nothing">
-The weekly job reports registry entries whose issue is closed but marked `wip`, `partial` or `undecided`, open but marked `declined`, or unknown to GitHub. It does not decide the new state: the owner changes the line in `issues.yml`. The other automation is the `check-sources` warning and the weekly `--stale` report.
+The `check-issues` report lists registry entries whose issue is closed but marked `wip`, `partial` or `undecided`, open but marked `declined`, or unknown to GitHub. It does not decide the new state: the owner changes the line in `issues.yml`. The other automation is the `check-sources` warning and the `--stale` report.
 </Aside>
 
 These checks read file names and know nothing about meaning. They do not notice that the state of an issue changed after the `verified` date of a page, so a monthly pass over [Status](/docs/en/start/status/) is the owner's job.
