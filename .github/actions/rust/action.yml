@@ -1,5 +1,5 @@
 name: rust
-description: Install the pinned toolchain and, on a hosted runner, restore the build cache of main.
+description: Install the pinned toolchain on a hosted runner and restore the build cache of main; a self-hosted runner has it in its image.
 
 inputs:
   test-tools:
@@ -21,18 +21,18 @@ runs:
       run: echo 'CARGO_RESOLVER_FEATURE_UNIFICATION=selected' >> "$GITHUB_ENV"
 
     - name: install the pinned toolchain
+      if: runner.environment == 'github-hosted'
       shell: bash
       run: |
-        install_toolchains() {
-          rustup toolchain install --profile minimal
-          (cd lints && rustup toolchain install --profile minimal)
-        }
-        if [ -e /cache/.rustup.lock ]; then
-          export -f install_toolchains
-          flock /cache/.rustup.lock bash -c install_toolchains
-        else
-          install_toolchains
-        fi
+        rustup toolchain install --profile minimal
+        (cd lints && rustup toolchain install --profile minimal)
+
+    - name: check the toolchain of the runner image
+      if: runner.environment == 'self-hosted'
+      shell: bash
+      run: |
+        rustup show active-toolchain
+        (cd lints && rustup show active-toolchain)
 
     - name: restore the build cache
       if: runner.environment == 'github-hosted'
