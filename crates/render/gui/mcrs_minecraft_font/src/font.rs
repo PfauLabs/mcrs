@@ -157,7 +157,6 @@ pub type ClickEvent = mcrs_minecraft_text::ClickEvent<
 
 pub type Hover = mcrs_minecraft_text::HoverEvent<
     mcrs_minecraft_item::ItemValue<mcrs_minecraft_registries::Named>,
-    mcrs_minecraft_item::Text<mcrs_minecraft_registries::Named>,
 >;
 
 #[derive(Clone, Debug, PartialEq)]

@@ -171,7 +171,7 @@ fn wrapped(value: i64) -> i32 {
     i32::try_from(value % WRAP).unwrap_or_default()
 }
 
-type MessageArg = TranslateArg<Text>;
+type MessageArg = TranslateArg;
 
 struct Outcome {
     edit: Option<ClockEdit>,

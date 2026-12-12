@@ -1,10 +1,9 @@
 use mcrs_minecraft_lang::{Piece, template_pieces, write_primitive_text};
 use mcrs_minecraft_text::NamedColor;
-use mcrs_minecraft_text::{
-    Color, GlyphFont, ResolvedStyle, Style, Text, TextContent, TextTypes, TranslateArg,
-};
+use mcrs_minecraft_text::{Color, Style, Text, TextContent, TextTypes, TranslateArg};
 
 use crate::projection::Projection;
+use crate::resolved_style::{GlyphFont, ResolvedStyle};
 use crate::text_host::TextHost;
 
 const MAX_PIECES: usize = 65_536;
@@ -15,7 +14,7 @@ pub fn flatten<'a, I: TextTypes>(
     host: &impl TextHost,
     text: &'a Text<I>,
     projection: Projection,
-    mut emit: impl FnMut(&str, ResolvedStyle<'a, I, Text<I>>),
+    mut emit: impl FnMut(&str, ResolvedStyle<'a, I>),
 ) {
     let mut walk = Walk {
         host,
@@ -38,12 +37,9 @@ struct Walk<'h, H, F> {
 }
 
 impl<H: TextHost, F> Walk<'_, H, F> {
-    fn text<'a, I: TextTypes>(
-        &mut self,
-        text: &'a Text<I>,
-        inherited: ResolvedStyle<'a, I, Text<I>>,
-    ) where
-        F: FnMut(&str, ResolvedStyle<'a, I, Text<I>>),
+    fn text<'a, I: TextTypes>(&mut self, text: &'a Text<I>, inherited: ResolvedStyle<'a, I>)
+    where
+        F: FnMut(&str, ResolvedStyle<'a, I>),
     {
         if self.pieces_left == 0 {
             return;
@@ -52,7 +48,7 @@ impl<H: TextHost, F> Walk<'_, H, F> {
             return;
         };
         self.nodes_left = nodes_left;
-        let style = text.style.resolve(inherited);
+        let style = ResolvedStyle::resolve(&text.style, inherited);
         match &text.content {
             TextContent::Text { text } => self.piece(text, style),
             TextContent::Translate {
@@ -100,10 +96,10 @@ impl<H: TextHost, F> Walk<'_, H, F> {
         &mut self,
         key: &'a str,
         fallback: Option<&'a str>,
-        with: &'a [TranslateArg<Text<I>>],
-        style: ResolvedStyle<'a, I, Text<I>>,
+        with: &'a [TranslateArg<I>],
+        style: ResolvedStyle<'a, I>,
     ) where
-        F: FnMut(&str, ResolvedStyle<'a, I, Text<I>>),
+        F: FnMut(&str, ResolvedStyle<'a, I>),
     {
         let host = self.host;
         let template = host.translation(key).or(fallback).unwrap_or(key);
@@ -128,12 +124,9 @@ impl<H: TextHost, F> Walk<'_, H, F> {
         }
     }
 
-    fn arg<'a, I: TextTypes>(
-        &mut self,
-        arg: &'a TranslateArg<Text<I>>,
-        style: ResolvedStyle<'a, I, Text<I>>,
-    ) where
-        F: FnMut(&str, ResolvedStyle<'a, I, Text<I>>),
+    fn arg<'a, I: TextTypes>(&mut self, arg: &'a TranslateArg<I>, style: ResolvedStyle<'a, I>)
+    where
+        F: FnMut(&str, ResolvedStyle<'a, I>),
     {
         match arg {
             TranslateArg::Bool(value) => self.piece(if *value { "true" } else { "false" }, style),
@@ -153,9 +146,9 @@ impl<H: TextHost, F> Walk<'_, H, F> {
         }
     }
 
-    fn piece<'a, I: TextTypes>(&mut self, piece: &str, style: ResolvedStyle<'a, I, Text<I>>)
+    fn piece<'a, I: TextTypes>(&mut self, piece: &str, style: ResolvedStyle<'a, I>)
     where
-        F: FnMut(&str, ResolvedStyle<'a, I, Text<I>>),
+        F: FnMut(&str, ResolvedStyle<'a, I>),
     {
         if piece.is_empty() || !self.spend_piece() {
             return;
@@ -176,9 +169,9 @@ impl<H: TextHost, F> Walk<'_, H, F> {
         }
     }
 
-    fn drawn<'a, I: TextTypes>(&mut self, piece: &str, base: ResolvedStyle<'a, I, Text<I>>)
+    fn drawn<'a, I: TextTypes>(&mut self, piece: &str, base: ResolvedStyle<'a, I>)
     where
-        F: FnMut(&str, ResolvedStyle<'a, I, Text<I>>),
+        F: FnMut(&str, ResolvedStyle<'a, I>),
     {
         let mut style = base;
         let mut rest = piece;
@@ -211,9 +204,9 @@ fn plain_string<I: TextTypes>(text: &Text<I>) -> Option<&str> {
 
 fn format_code<'a, I: TextTypes>(
     code: char,
-    mut style: ResolvedStyle<'a, I, Text<I>>,
-    base: ResolvedStyle<'a, I, Text<I>>,
-) -> ResolvedStyle<'a, I, Text<I>> {
+    mut style: ResolvedStyle<'a, I>,
+    base: ResolvedStyle<'a, I>,
+) -> ResolvedStyle<'a, I> {
     if let Some(color) = NamedColor::from_hex_digit(code) {
         style.color = Some(Color::Named(color));
         style.obfuscated = false;

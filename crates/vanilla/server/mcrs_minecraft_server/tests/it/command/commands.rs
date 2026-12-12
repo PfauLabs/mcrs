@@ -1082,7 +1082,7 @@ fn a_forked_chain_keeps_its_fork_and_its_cost_in_the_dimension_it_moves_to() {
     );
 }
 
-type MessageArg = mcrs_minecraft_text::TranslateArg<Text<Named>>;
+type MessageArg = mcrs_minecraft_text::TranslateArg<mcrs_minecraft_item::ItemValue<Named>>;
 
 pub(crate) fn said(key: &'static str, with: Vec<MessageArg>) -> Text<Named> {
     Text::translate_args(key, with)

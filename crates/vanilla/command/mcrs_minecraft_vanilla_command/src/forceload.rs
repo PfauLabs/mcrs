@@ -177,7 +177,7 @@ impl ColumnRange {
     }
 }
 
-fn chunk_text(column: ColumnPos) -> TranslateArg<Text> {
+fn chunk_text(column: ColumnPos) -> TranslateArg {
     TranslateArg::Text(format!("[{}, {}]", column.x, column.z).into_text())
 }
 
@@ -260,7 +260,7 @@ pub(crate) fn run(
     Ok(changed)
 }
 
-fn list_message(forced: &ForcedColumns, dimension: TranslateArg<Text>) -> (Text, i32) {
+fn list_message(forced: &ForcedColumns, dimension: TranslateArg) -> (Text, i32) {
     let count = i32::try_from(forced.len()).unwrap_or(i32::MAX);
     let list = forced
         .iter()
@@ -316,7 +316,7 @@ fn range_message(
     changed: i32,
     last: ColumnPos,
     range: ColumnRange,
-    dimension: TranslateArg<Text>,
+    dimension: TranslateArg,
 ) -> Result<Text, CommandFailure> {
     let (single, multiple, failure) = match change {
         Change::Add => (

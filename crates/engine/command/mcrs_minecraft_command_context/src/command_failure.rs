@@ -15,7 +15,7 @@ impl fmt::Display for CommandFailure {
 impl std::error::Error for CommandFailure {}
 
 impl CommandFailure {
-    pub fn translate(key: &'static str, with: Vec<TranslateArg<Text>>) -> Self {
+    pub fn translate(key: &'static str, with: Vec<TranslateArg>) -> Self {
         Self(Text::translate_args(key, with))
     }
 

@@ -155,7 +155,7 @@ impl Plugin for GameModeSwitcherPlugin {
         reason = "builds the debug feedback text only on the key press that cannot open the switcher"
     )
 )]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(5))]
+#[cfg_attr(mcrs_lint, mcrs::alloc_sites(4))]
 fn switch_game_mode(
     keys: Res<ButtonInput<KeyCode>>,
     stack: Res<ScreenStack>,

@@ -40,6 +40,6 @@ pub(crate) fn map_parts(
     }
 }
 
-fn gray(key: &'static str, with: Vec<TranslateArg<Text>>) -> Text {
+fn gray(key: &'static str, with: Vec<TranslateArg>) -> Text {
     Text::translate_args(key, with).color(Color::GRAY)
 }

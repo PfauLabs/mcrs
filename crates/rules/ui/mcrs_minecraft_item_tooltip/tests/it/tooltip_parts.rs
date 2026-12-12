@@ -67,7 +67,7 @@ fn key(key: &'static str) -> Text {
     Text::translate(key, Vec::new())
 }
 
-fn args(key: &'static str, with: Vec<TranslateArg<Text>>) -> Text {
+fn args(key: &'static str, with: Vec<TranslateArg>) -> Text {
     Text::translate_args(key, with)
 }
 

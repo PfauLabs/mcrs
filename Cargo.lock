@@ -11025,7 +11025,9 @@ dependencies = [
 name = "mcrs_minecraft_text_flatten"
 version = "0.5.8"
 dependencies = [
+ "mcrs_minecraft_codec",
  "mcrs_minecraft_lang",
+ "mcrs_minecraft_resource",
  "mcrs_minecraft_text",
 ]
 

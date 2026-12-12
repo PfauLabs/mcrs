@@ -325,7 +325,7 @@ pub(crate) fn report_sprint(
 mod tests {
     use super::*;
 
-    fn texts(values: &[&str]) -> Vec<mcrs_minecraft_text::TranslateArg<mcrs_minecraft_text::Text>> {
+    fn texts(values: &[&str]) -> Vec<mcrs_minecraft_text::TranslateArg> {
         values
             .iter()
             .map(|value| TranslateArg::Text(value.to_string().into_text()))

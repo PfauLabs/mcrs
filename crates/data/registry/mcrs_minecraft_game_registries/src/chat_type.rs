@@ -1,8 +1,8 @@
-use mcrs_minecraft_item::{ItemValue, Text};
+use mcrs_minecraft_item::ItemValue;
 use mcrs_minecraft_registries::{Refs, Resolved, registry_value};
 use serde::{Deserialize, Serialize};
 
-pub type Style<M = Resolved> = mcrs_minecraft_text::Style<ItemValue<M>, Text<M>>;
+pub type Style<M = Resolved> = mcrs_minecraft_text::Style<ItemValue<M>>;
 
 #[registry_value]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

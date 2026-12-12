@@ -1,8 +1,8 @@
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_registries::Named;
+use mcrs_minecraft_text::Color;
 use mcrs_minecraft_text::RgbColor;
-use mcrs_minecraft_text::{Color, GlyphFont};
-use mcrs_minecraft_text_flatten::{Projection, UnitBudget, flatten};
+use mcrs_minecraft_text_flatten::{GlyphFont, Projection, UnitBudget, flatten};
 
 use crate::font::{Font, Span};
 use crate::language::ClientLanguage;

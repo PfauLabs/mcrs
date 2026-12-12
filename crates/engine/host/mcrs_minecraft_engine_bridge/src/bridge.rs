@@ -761,7 +761,7 @@ pub fn forward_pending_inbound(
         reason = "allocates only when a client is disconnected or a packet is rejected: the translated disconnect text, the malformed packet cause and the connection calls into the network crate that build the refusal"
     )
 )]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(21))]
+#[cfg_attr(mcrs_lint, mcrs::alloc_sites(20))]
 #[cfg_attr(
     mcrs_lint,
     expect(
