@@ -75,7 +75,6 @@ pub struct TableCounts {
     login_version: Option<LoginVersion>,
     failures: Box<[u64]>,
     unknown: u64,
-    deferred: Vec<(i32, Trigger)>,
 }
 
 impl TableCounts {
@@ -86,7 +85,6 @@ impl TableCounts {
             login_version: None,
             failures: vec![0; table.names.len()].into_boxed_slice(),
             unknown: 0,
-            deferred: Vec::new(),
         }
     }
 
@@ -114,9 +112,6 @@ impl TableCounts {
     }
 
     pub fn record(&mut self, id: i32, body: &[u8]) -> Result<Option<Trigger>, Malformed> {
-        if let Some(&(_, trigger)) = self.deferred.iter().find(|(row, _)| *row == id) {
-            return Ok(Some(trigger));
-        }
         let mut r = body;
         let (row, cause, detail) = match (self.check)(id, &mut r, &mut Triggers) {
             Ok(Decoded::Packet(trigger)) if r.is_empty() => return Ok(Some(trigger)),
@@ -232,6 +227,7 @@ macro_rules! counts {
 pub struct PacketDispatcher {
     side: PacketSide,
     tables: Box<[TableCounts]>,
+    deferred: Vec<(ConnectionState, i32, Trigger)>,
     nbt_budget: NbtBudget,
 }
 
@@ -259,6 +255,7 @@ impl PacketDispatcher {
                     ),
                 ],
             ),
+            deferred: Vec::new(),
             nbt_budget: NbtBudget::default(),
         }
     }
@@ -285,6 +282,7 @@ impl PacketDispatcher {
                     ),
                 ],
             ),
+            deferred: Vec::new(),
             nbt_budget: NbtBudget::default(),
         }
     }
@@ -292,11 +290,8 @@ impl PacketDispatcher {
     pub fn defer<R: Row>(mut self) -> Self {
         type P<R> = <R as Row>::Packet<'static>;
         if P::<R>::SIDE == self.side {
-            for counts in &mut self.tables {
-                if counts.table.state == P::<R>::STATE {
-                    counts.deferred.push((P::<R>::ID, Trigger::of::<R>()));
-                }
-            }
+            self.deferred
+                .push((P::<R>::STATE, P::<R>::ID, Trigger::of::<R>()));
         }
         self
     }
@@ -311,9 +306,7 @@ impl PacketDispatcher {
             return;
         }
         if let Some(counts) = self.counts_mut(LoginVersion::OWN, ConnectionState::Game) {
-            let deferred = std::mem::take(&mut counts.deferred);
             *counts = TableCounts::new(play.table, play.check);
-            counts.deferred = deferred;
         }
     }
 
@@ -368,7 +361,13 @@ impl PacketDispatcher {
         body: &[u8],
     ) -> Result<Option<Trigger>, Malformed> {
         let (side, budget) = (self.side, self.nbt_budget);
+        let deferred = self
+            .deferred
+            .iter()
+            .find(|(row_state, row, _)| *row_state == state && *row == id)
+            .map(|&(_, _, trigger)| trigger);
         match self.counts_mut(version, state) {
+            Some(_) if deferred.is_some() => Ok(deferred),
             Some(counts) if side == PacketSide::Serverbound => {
                 let mut recorded = Ok(None);
                 let fits = mcrs_minecraft_nbt::with_nbt_budget(budget, || {
