@@ -44,7 +44,7 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
 };
 use mcrs_minecraft_protocol_field::player::PlayerAction;
 use mcrs_minecraft_protocol_serverbound::serverbound::{
-    ServerboundChatCommand, ServerboundPlayerAction,
+    ServerboundChatCommand, ServerboundPlayerAction, ServerboundPlayerLoaded,
 };
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_random_tick::{BlockUpdateFlags, RandomTicks};
@@ -1626,6 +1626,7 @@ mod exhaustive {
         assert_eq!(block_at(&mut app, label, target), Some(stone));
 
         let mut server = PlayServer { app, dim: label };
+        server.queue(breaker_anchor, &ServerboundPlayerLoaded);
         server.queue(
             breaker_anchor,
             &ServerboundPlayerAction {
