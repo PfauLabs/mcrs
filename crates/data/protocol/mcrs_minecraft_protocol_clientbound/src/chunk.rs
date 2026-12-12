@@ -1,7 +1,4 @@
-use crate::section::{
-    NetworkSectionKind, PaletteForm, SectionEntry, SectionValue, biome_direct_bits,
-    block_direct_bits,
-};
+use crate::section::{NetworkSectionKind, PaletteForm, SectionEntry, SectionValue, direct_bits};
 use bitfield_struct::bitfield;
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_chunk::section::{Biomes, Blocks};
@@ -412,8 +409,8 @@ impl ChunkData<'_> {
         block_state_count: usize,
         biome_registry_len: usize,
     ) -> Result<Vec<ChunkSection>> {
-        let block_direct_bits = block_direct_bits(block_state_count);
-        let biome_direct_bits = biome_direct_bits(biome_registry_len);
+        let block_direct_bits = direct_bits(block_state_count);
+        let biome_direct_bits = direct_bits(biome_registry_len);
         let mut r = self.data;
         let sections = (0..section_count)
             .map(|index| {

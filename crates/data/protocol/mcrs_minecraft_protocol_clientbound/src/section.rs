@@ -9,9 +9,6 @@ pub fn direct_bits(registry_len: usize) -> u32 {
     PackedArray::bits_for(registry_len)
 }
 
-pub use self::direct_bits as biome_direct_bits;
-pub use self::direct_bits as block_direct_bits;
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PaletteForm {
     Single,
@@ -94,7 +91,7 @@ mod tests {
     #[test]
     fn the_width_table_matches_the_strategy_configurations() {
         let block_states = 40_000;
-        let direct = block_direct_bits(block_states);
+        let direct = direct_bits(block_states);
         let blocks = [
             (1, 0, Single),
             (2, 4, Indirect { bits: 4 }),
@@ -116,7 +113,7 @@ mod tests {
         }
 
         let registry_len = 100;
-        let direct = biome_direct_bits(registry_len);
+        let direct = direct_bits(registry_len);
         let biomes = [
             (1, 0, Single),
             (2, 1, Indirect { bits: 1 }),

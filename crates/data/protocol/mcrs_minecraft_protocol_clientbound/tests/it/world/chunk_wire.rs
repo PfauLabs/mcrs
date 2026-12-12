@@ -5,7 +5,7 @@ use mcrs_minecraft_protocol_clientbound::chunk::{
     ChunkData, ChunkSection, decode_container, encode_container, encode_section,
 };
 use mcrs_minecraft_protocol_clientbound::light_codec::{RowLight, unpack_light_data};
-use mcrs_minecraft_protocol_clientbound::section::{biome_direct_bits, block_direct_bits};
+use mcrs_minecraft_protocol_clientbound::section::direct_bits;
 use std::borrow::Cow;
 
 type BlockContainer = PalettedContainer<VoxelId, { Blocks::SIZE }>;
@@ -38,17 +38,17 @@ fn biome_ids(distinct: u32) -> Vec<u32> {
 
 fn encoded_blocks(container: &BlockContainer) -> Vec<u8> {
     let mut buf = Vec::new();
-    encode_container(container, block_direct_bits(BLOCK_STATE_COUNT), &mut buf).expect("encode");
+    encode_container(container, direct_bits(BLOCK_STATE_COUNT), &mut buf).expect("encode");
     buf
 }
 
 fn decoded_blocks(r: &mut &[u8]) -> mcrs_minecraft_protocol::Result<BlockContainer> {
-    decode_container(r, block_direct_bits(BLOCK_STATE_COUNT))
+    decode_container(r, direct_bits(BLOCK_STATE_COUNT))
 }
 
 fn encoded_biomes(container: &BiomeContainer) -> Vec<u8> {
     let mut buf = Vec::new();
-    encode_container(container, biome_direct_bits(BIOME_REGISTRY_LEN), &mut buf).expect("encode");
+    encode_container(container, direct_bits(BIOME_REGISTRY_LEN), &mut buf).expect("encode");
     buf
 }
 
@@ -65,7 +65,7 @@ fn round_trip_biomes(container: BiomeContainer) {
     let bytes = encoded_biomes(&container);
     let mut r = bytes.as_slice();
     let decoded: BiomeContainer =
-        decode_container(&mut r, biome_direct_bits(BIOME_REGISTRY_LEN)).expect("decode container");
+        decode_container(&mut r, direct_bits(BIOME_REGISTRY_LEN)).expect("decode container");
     assert!(r.is_empty(), "{} bytes left unread", r.len());
     assert_eq!(decoded, container);
     assert_eq!(encoded_biomes(&decoded), bytes);
@@ -166,7 +166,7 @@ fn a_hand_built_direct_biome_container(declared_bits: u8) -> Vec<u8> {
 fn a_direct_container_from_a_registry_of_one_biome_is_a_decode_error() {
     let bytes = a_hand_built_direct_biome_container(9);
     let decoded: mcrs_minecraft_protocol::Result<BiomeContainer> =
-        decode_container(&mut bytes.as_slice(), biome_direct_bits(1));
+        decode_container(&mut bytes.as_slice(), direct_bits(1));
     assert!(decoded.is_err());
 }
 
@@ -189,8 +189,8 @@ fn write_column_the_way_the_server_does(sections: &[ChunkSection]) -> Vec<u8> {
             section.fluid_count,
             &section.blocks,
             &section.biomes,
-            block_direct_bits(BLOCK_STATE_COUNT),
-            biome_direct_bits(BIOME_REGISTRY_LEN),
+            direct_bits(BLOCK_STATE_COUNT),
+            direct_bits(BIOME_REGISTRY_LEN),
             &mut data,
         )
         .unwrap();

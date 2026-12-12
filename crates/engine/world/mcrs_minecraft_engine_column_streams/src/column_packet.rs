@@ -13,7 +13,7 @@ use mcrs_minecraft_protocol_clientbound::chunk::{
     ChunkData, ChunkDataBlockEntity, LightChunk, encode_section,
 };
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLevelChunkWithLight;
-use mcrs_minecraft_protocol_clientbound::section::{biome_direct_bits, block_direct_bits};
+use mcrs_minecraft_protocol_clientbound::section::direct_bits;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_volume::{PaletteBuffer, SectionBlocks};
 use mcrs_minecraft_volume_paletted::PalettedSection;
@@ -32,8 +32,8 @@ pub(crate) struct DirectBits {
 impl DirectBits {
     pub(crate) fn of(blocks: &Blocks, registries: &CurrentRegistries) -> Self {
         Self {
-            block: block_direct_bits(blocks.state_count()),
-            biome: biome_direct_bits(
+            block: direct_bits(blocks.state_count()),
+            biome: direct_bits(
                 registries
                     .registry::<BiomeFile>()
                     .map_or(0, mcrs_minecraft_registries::Registry::len),

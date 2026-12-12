@@ -10,7 +10,7 @@ use mcrs_minecraft_protocol_clientbound::chunk::{LightChunk, encode_section};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundLevelChunkWithLight, ClientboundMoveEntityPosRot, VecDelta,
 };
-use mcrs_minecraft_protocol_clientbound::section::{biome_direct_bits, block_direct_bits};
+use mcrs_minecraft_protocol_clientbound::section::direct_bits;
 use mcrs_minecraft_protocol_clientbound::{ChunkData, LightData};
 use mcrs_minecraft_protocol_field::ByteAngle;
 use mcrs_voxel::ColumnPos;
@@ -54,8 +54,8 @@ fn column_blob() -> anyhow::Result<Vec<u8>> {
             0,
             &blocks(block_palette),
             &biomes(biome_palette),
-            block_direct_bits(BLOCK_STATE_COUNT),
-            biome_direct_bits(BIOME_REGISTRY_LEN),
+            direct_bits(BLOCK_STATE_COUNT),
+            direct_bits(BIOME_REGISTRY_LEN),
             &mut data,
         )?;
     }

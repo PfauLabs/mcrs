@@ -1,7 +1,7 @@
 use mcrs_minecraft_chunk::{PalettedContainer, VoxelId};
 use mcrs_minecraft_protocol::Encode;
 use mcrs_minecraft_protocol_clientbound::chunk::{ChunkSection, LightChunk, encode_section};
-use mcrs_minecraft_protocol_clientbound::section::{biome_direct_bits, block_direct_bits};
+use mcrs_minecraft_protocol_clientbound::section::direct_bits;
 use mcrs_minecraft_volume::{BiomeVolume, BlockVolume, LightVolume};
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, LocalPos, SectionPos};
 
@@ -67,8 +67,8 @@ pub(crate) fn written(section: &ChunkSection) -> Vec<u8> {
         section.fluid_count,
         &section.blocks,
         &section.biomes,
-        block_direct_bits(BLOCK_STATE_COUNT),
-        biome_direct_bits(BIOME_REGISTRY_LEN),
+        direct_bits(BLOCK_STATE_COUNT),
+        direct_bits(BIOME_REGISTRY_LEN),
         &mut bytes,
     )
     .expect("write section");
