@@ -3,6 +3,7 @@
 - Authors: andreypfau
 - State: published
 - Labels: crate, process
+- Superseded by: RFD 51 (`docs/rfd/0051-crate-boundaries.md`)
 
 This RFD is the prerequisite of the crate splits that remove the `wide-directory` findings. It
 states one rule for the size and the meaning of a crate. It adds sub-group directories so that
