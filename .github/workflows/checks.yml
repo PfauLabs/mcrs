@@ -53,7 +53,7 @@ jobs:
               code=false
             fi
             worldgen=$(grep -E '^(crates|tools)/' "${RUNNER_TEMP}/files" | tr '/' '\n' | grep -xE "${GENERATION_CRATES}" | sort -u | tr '\n' ' ')
-            if grep -qE '^(docs-site/|docs/|\.agents/|\.claude/|\.cargo/|\.config/|\.github/|assets/|crates/|examples/|lints/|scripts/|src/|tests/|tools/|xtask/|README\.md$|Cargo\.toml$)' "${RUNNER_TEMP}/files"; then
+            if grep -qE '^(docs-site/|docs/|\.agents/|\.claude/|\.cargo/|\.config/|\.github/|assets/|crates/|examples/|lints/|scripts/|src/|tests/|tools/|xtask/|AGENTS\.md$|CONTRIBUTING\.md$|Cargo\.toml$|LICENSE-APACHE$|LICENSE-MIT$|LICENSE-VALENCE-MIT$|README\.md$|rust-toolchain\.toml$)' "${RUNNER_TEMP}/files"; then
               docs=true
             fi
             if grep -qE '^(crates/engine/item/mcrs_minecraft_engine_item/|rust-toolchain\.toml$|\.config/nextest\.toml$)' "${RUNNER_TEMP}/files"; then
@@ -167,21 +167,31 @@ jobs:
             export CHECKS_DEBT_GROWTH=allowed
           fi
           root="${CARGO_TARGET_DIR:-target}"
+          statuses="${RUNNER_TEMP}/check-statuses"
+          rm -f "${statuses}"
+          mkfifo "${statuses}"
+          exec 3<>"${statuses}"
           pids=()
           for trigger in lint clippy portability; do
             (
               export CARGO_TARGET_DIR="${root}/${trigger}"
               set -o pipefail
-              "${root}/xtask/debug/xtask" "${trigger}" 2>&1 | sed -u "s/^/[${trigger}] /"
+              status=0
+              "${root}/xtask/debug/xtask" "${trigger}" 2>&1 | sed -u "s/^/[${trigger}] /" || status=$?
+              echo "${trigger} ${status}" >&3
             ) &
             pids+=("$!")
           done
-          for pid in "${pids[@]}"; do
-            if ! wait "${pid}"; then
-              echo "::error::a check failed; see the prefixed log above"
+          for _ in lint clippy portability; do
+            read -r name status <&3
+            if [ "${status}" -ne 0 ]; then
+              echo "::error::${name} failed; see the prefixed log above"
+              kill "${pids[@]}" 2>/dev/null || true
+              wait 2>/dev/null || true
               exit 1
             fi
           done
+          wait
 
       - name: cancel the run so that checks reports at once
         if: failure()
