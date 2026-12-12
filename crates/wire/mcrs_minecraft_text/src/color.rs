@@ -342,34 +342,6 @@ impl fmt::Display for NamedColor {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{ItemHover, Style};
-    use serde_json::{Value, json};
-
-    fn style(value: &Value) -> Result<Style<ItemHover>, serde_json::Error> {
-        serde_json::from_value(value.clone())
-    }
-
-    #[test]
-    fn a_chat_style_round_trips_every_key() {
-        for field in [
-            json!({"color": "gray"}),
-            json!({"color": "#12AB34"}),
-            json!({"shadow_color": -16777216}),
-            json!({"bold": true}),
-            json!({"italic": false}),
-            json!({"underlined": true}),
-            json!({"strikethrough": true}),
-            json!({"obfuscated": false}),
-            json!({"click_event": {"action": "run_command", "command": "/list"}}),
-            json!({"hover_event": {"action": "show_text", "value": "hello"}}),
-            json!({"insertion": "text"}),
-            json!({"font": "minecraft:uniform"}),
-            json!({}),
-        ] {
-            let read = style(&field).unwrap_or_else(|e| panic!("{field}: {e}"));
-            assert_eq!(serde_json::to_value(&read).unwrap(), field);
-        }
-    }
 
     #[test]
     fn equal_named_and_rgb_colors_share_an_ordered_set_entry() {

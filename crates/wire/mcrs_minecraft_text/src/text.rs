@@ -5,21 +5,21 @@ use std::marker::PhantomData;
 use std::ops::{self, Deref, DerefMut};
 use std::str::FromStr;
 
-use mcrs_minecraft_codec::{ArgbInt, NonEmpty};
+use mcrs_minecraft_codec::{ArgbInt, IntArray, NonEmpty};
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_nbt_serde::{from_tag, optional_flag};
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_resource_id::{Namer, Resolve, ResolveError, Resolver};
 use mcrs_minecraft_wire::{Decode, Encode, Result, wire_as_named};
-use serde::de::{IntoDeserializer, Unexpected, Visitor};
+use serde::de::{DeserializeOwned, IgnoredAny, IntoDeserializer, Unexpected, Visitor};
 use serde::{Deserialize, Deserializer, Serialize, de};
 use uuid::Uuid;
 
-use crate::tagged_compound::{field, lenient, required, tagged_compound, variant};
+use crate::tagged_compound::{tagged_compound, variant};
 use crate::text_types::{Naming, Resolving};
 use crate::{
     ClickEvent, Color, DataSource, ItemHover, ObjectInfo, ScoreboardValueContent, TextMap,
-    TextSerde, TextTypes, uuid_form,
+    TextSerde, TextTypes,
 };
 
 #[derive(Clone, PartialEq, Debug)]
@@ -244,11 +244,23 @@ impl<'de, I: TextSerde> Deserialize<'de> for Text<I> {
                 Unexpected::Bool(v),
                 &TextVisitor::<I>(PhantomData),
             )),
-            TranslateArg::Number(_) => Err(de::Error::invalid_type(
-                Unexpected::Other("a number"),
+            TranslateArg::Number(tag) => Err(de::Error::invalid_type(
+                unexpected_number(&tag),
                 &TextVisitor::<I>(PhantomData),
             )),
         }
+    }
+}
+
+fn unexpected_number(tag: &NbtTag) -> Unexpected<'static> {
+    match *tag {
+        NbtTag::Byte(v) => Unexpected::Signed(v.into()),
+        NbtTag::Short(v) => Unexpected::Signed(v.into()),
+        NbtTag::Int(v) => Unexpected::Signed(v.into()),
+        NbtTag::Long(v) => Unexpected::Signed(v),
+        NbtTag::Float(v) => Unexpected::Float(v.into()),
+        NbtTag::Double(v) => Unexpected::Float(v),
+        _ => Unexpected::Other("a number"),
     }
 }
 
@@ -350,7 +362,14 @@ impl<'de, I: TextSerde> Visitor<'de> for TextVisitor<I> {
                 }
                 "font" => style!(style.font, ResourceLocationBuf, Some),
                 "with" => with = map.next_value()?,
-                _ => fields.child_tags.push((key, map.next_value::<NbtTag>()?)),
+                "type" | "text" | "translate" | "fallback" | "keybind" | "score" | "selector"
+                | "separator" | "nbt" | "interpret" | "plain" | "source" | "entity" | "block"
+                | "storage" | "object" | "atlas" | "sprite" | "player" | "hat" => {
+                    fields.put(&key, map.next_value::<NbtTag>()?);
+                }
+                _ => {
+                    map.next_value::<IgnoredAny>()?;
+                }
             }
         }
         text.content = match fields.get("type") {
@@ -813,7 +832,7 @@ pub enum HoverEvent<I: TextTypes> {
     ShowItem(Box<I>),
     ShowEntity {
         id: I::EntityKey,
-        #[serde(with = "uuid_form")]
+        #[serde(serialize_with = "serialize_uuid")]
         uuid: Uuid,
         #[serde(skip_serializing_if = "Option::is_none")]
         name: Option<Text<I>>,
@@ -831,7 +850,7 @@ impl<'de, I: TextSerde> Deserialize<'de> for HoverEvent<I> {
             "show_entity" => HoverEvent::ShowEntity {
                 id: required(&fields, "id")?,
                 uuid: match fields.get("uuid") {
-                    Some(tag) => uuid_form::read(tag.clone())?,
+                    Some(tag) => read_uuid(tag.clone())?,
                     None => return Err(de::Error::missing_field("uuid")),
                 },
                 name: field::<Text<I>, D::Error>(&fields, "name")?,
@@ -862,5 +881,83 @@ impl<A: TextTypes> HoverEvent<A> {
                     .transpose()?,
             },
         })
+    }
+}
+
+fn field<T: DeserializeOwned, E: de::Error>(
+    fields: &NbtCompound,
+    key: &str,
+) -> Result<Option<T>, E> {
+    fields
+        .get(key)
+        .map(|tag| from_tag(tag.clone()).map_err(E::custom))
+        .transpose()
+}
+
+fn required<T: DeserializeOwned, E: de::Error>(
+    fields: &NbtCompound,
+    key: &'static str,
+) -> Result<T, E> {
+    field(fields, key)?.ok_or_else(|| E::missing_field(key))
+}
+
+fn lenient<T: DeserializeOwned>(fields: &NbtCompound, key: &str) -> Option<T> {
+    fields.get(key).and_then(|tag| from_tag(tag.clone()).ok())
+}
+
+fn serialize_uuid<S: serde::Serializer>(uuid: &Uuid, s: S) -> Result<S::Ok, S::Error> {
+    mcrs_minecraft_profile::uuid_ints(*uuid).serialize(s)
+}
+
+const HYPHENATED_LENGTH: usize = 36;
+
+fn uuid_from_string(v: &str) -> Result<Uuid, String> {
+    Uuid::try_parse(v)
+        .ok()
+        .filter(|_| v.len() == HYPHENATED_LENGTH && v.matches('-').count() == 4)
+        .ok_or_else(|| format!("Invalid UUID string: {v}"))
+}
+
+fn read_uuid<E: de::Error>(tag: NbtTag) -> Result<Uuid, E> {
+    match tag {
+        NbtTag::String(v) => {
+            uuid_from_string(&v).map_err(|e| E::custom(format_args!("Invalid UUID {v}: {e}")))
+        }
+        other => from_tag::<IntArray<4>>(other)
+            .map(mcrs_minecraft_profile::ints_uuid)
+            .map_err(E::custom),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ItemHover;
+    use serde_json::{Value, json};
+
+    fn style(value: &Value) -> Result<Style<ItemHover>, serde_json::Error> {
+        serde_json::from_value(value.clone())
+    }
+
+    #[test]
+    fn a_chat_style_round_trips_every_key() {
+        for field in [
+            json!({"color": "gray"}),
+            json!({"color": "#12AB34"}),
+            json!({"shadow_color": -16777216}),
+            json!({"bold": true}),
+            json!({"italic": false}),
+            json!({"underlined": true}),
+            json!({"strikethrough": true}),
+            json!({"obfuscated": false}),
+            json!({"click_event": {"action": "run_command", "command": "/list"}}),
+            json!({"hover_event": {"action": "show_text", "value": "hello"}}),
+            json!({"insertion": "text"}),
+            json!({"font": "minecraft:uniform"}),
+            json!({}),
+        ] {
+            let read = style(&field).unwrap_or_else(|e| panic!("{field}: {e}"));
+            assert_eq!(serde_json::to_value(&read).unwrap(), field);
+        }
     }
 }

@@ -18,7 +18,6 @@ mod raw_text;
 mod tagged_compound;
 mod text;
 mod text_types;
-mod uuid_form;
 
 pub use click_event::{ClickEvent, is_allowed_chat_character};
 pub use color::{Color, ColorError, NamedColor, RgbColor};

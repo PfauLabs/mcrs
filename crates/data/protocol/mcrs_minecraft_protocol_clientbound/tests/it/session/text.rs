@@ -315,6 +315,14 @@ fn vanilla_json_edge_cases_read_like_vanilla() {
             r#"{"text":"x","font":":alt"}"#,
             r#"{"text":"x","font":"minecraft:alt"}"#,
         ),
+        (
+            r#"{"nbt":"p","storage":"a:b","storage":"a:c"}"#,
+            r#"{"nbt":"p","storage":"a:c"}"#,
+        ),
+        (
+            r#"{"text":"x","bold":true,"junk":null}"#,
+            r#"{"text":"x","bold":true}"#,
+        ),
     ] {
         let text = Text::from_str(input).unwrap_or_else(|e| panic!("{input}: {e}"));
         assert_eq!(
@@ -379,6 +387,7 @@ fn vanilla_json_edge_cases_are_refused_like_vanilla() {
             r#"{"text":"x","font":"MC:alt"}"#,
             "Non [a-z0-9_.-] character in namespace of identifier: MC:alt",
         ),
+        ("5", "invalid type: integer `5`"),
     ] {
         let err = Text::from_str(input).unwrap_err().to_string();
         assert!(err.contains(message), "{input}: {err}");
