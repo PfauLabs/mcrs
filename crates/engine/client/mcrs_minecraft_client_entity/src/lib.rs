@@ -5,7 +5,6 @@ mod motion_tick;
 mod network_entities;
 mod orb_interpolation;
 mod plugin;
-mod project_simulated_positions;
 mod receive;
 mod receive_movement;
 mod remove_spent_entities;

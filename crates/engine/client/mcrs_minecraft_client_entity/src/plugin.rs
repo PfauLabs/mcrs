@@ -4,18 +4,17 @@ use bevy_ecs::schedule::SystemCondition;
 use mcrs_minecraft_client_column_cache::{ColumnChange, ColumnStore};
 use mcrs_minecraft_client_session::{ClientPhysicsTables, SessionSet, session_boundary};
 use mcrs_minecraft_engine_entity_motion::MotionPassPlugin;
-use mcrs_minecraft_engine_entity_motion_state::MotionPass;
 use mcrs_minecraft_engine_entity_motion_state::MotionRelease;
 use mcrs_minecraft_engine_entity_motion_state::MotionSteps;
+use mcrs_minecraft_engine_entity_motion_state::{MotionPass, MotionState};
 use mcrs_minecraft_engine_entity_visual::EntityTickPlugin;
-use mcrs_minecraft_entity_visual::{ClientEntityTick, ServerTicking};
+use mcrs_minecraft_entity_visual::{ClientEntityTick, Motion, ServerTicking};
 use mcrs_minecraft_network::client::ConnectionEnded;
 
 use crate::fuse::burn_fuses;
 use crate::motion_tick::{MotionTick, advance_motion_tick};
 use crate::network_entities::{NetworkEntities, clear_network_entities};
 use crate::orb_interpolation::step_orb_interpolations;
-use crate::project_simulated_positions::project_simulated_positions;
 use crate::receive::{self, EntityDamaged};
 use crate::remove_spent_entities::remove_spent_entities;
 use crate::simulated_step::{
@@ -92,4 +91,17 @@ impl Plugin for ClientEntityPlugin {
 
 fn reset_server_ticking(mut ticking: ResMut<ServerTicking>) {
     ticking.set_if_neq(ServerTicking::default());
+}
+
+fn project_simulated_positions(
+    mut entities: Populated<(&MotionState, &mut Motion), Changed<MotionState>>,
+) {
+    for (MotionState(state), mut motion) in &mut entities {
+        let position = state.body.position;
+        let on_ground = state.body.flags.on_ground;
+        if motion.current.position != position || motion.on_ground != on_ground {
+            motion.current.position = position;
+            motion.on_ground = on_ground;
+        }
+    }
 }
