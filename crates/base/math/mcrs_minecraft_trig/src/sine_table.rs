@@ -34,11 +34,6 @@ pub fn sine_table() -> &'static [f32; SINE_TABLE_LEN] {
     &CURRENT
 }
 
-#[must_use]
-pub fn earlier_sine_table() -> &'static [f32; SINE_TABLE_LEN] {
-    &EARLIER
-}
-
 #[inline]
 pub(crate) fn current_entry(index: u16) -> f32 {
     CURRENT.get(usize::from(index)).copied().unwrap_or(0.0)
