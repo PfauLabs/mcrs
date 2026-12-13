@@ -10,7 +10,7 @@ use mcrs_minecraft_worldgen_key::registry_keys::Structure;
 use mcrs_voxel::BlockPos;
 
 use crate::baked_block_predicate::BakedBlockPredicate;
-use crate::baked_fluid_predicate::BakedFluidPredicate;
+use crate::fluid_predicate::BakedFluidPredicate;
 use crate::light_predicate::LightPredicate;
 use crate::location_issue::LocationIssue;
 use crate::location_predicate::{LocationPredicate, PositionBounds};
