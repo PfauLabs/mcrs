@@ -22,7 +22,7 @@ use mcrs_minecraft_worldgen_feature::template::{PaletteState, Template};
 use mcrs_minecraft_worldgen_structure::frozen::FrozenStructures;
 use mcrs_minecraft_worldgen_structure::{Structure, StructureSet};
 
-use crate::structure_freeze_error::StructureFreezeError;
+use crate::structures::StructureFreezeError;
 use crate::structures::{StructureInputs, VariantInputs, freeze};
 use mcrs_minecraft_worldgen_feature::template::resolve_palette_state;
 
