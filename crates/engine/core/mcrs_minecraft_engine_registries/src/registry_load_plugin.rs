@@ -2,7 +2,6 @@ use crate::asset_reader_packs::AssetReaderPacks;
 use crate::item_definitions::load_items;
 use crate::known_packs::KnownPacks;
 use crate::load_registries::load_registries;
-use crate::loading_state::{check_registry_assets_ready, start_loading_data_pack};
 use crate::registry_snapshot::{install_item_table, install_registries};
 use crate::world_clock_plugin::WorldClockPlugin;
 use bevy_app::{App, AppExit, Plugin, PostStartup, Update};
@@ -112,6 +111,21 @@ fn install(world: &mut World) -> Result<(), String> {
 pub fn transition_to_playing(mut next: ResMut<NextState<AppState>>) {
     next.set(AppState::Playing);
     tracing::info!("entering Playing state");
+}
+
+pub(crate) fn start_loading_data_pack(mut next: ResMut<NextState<AppState>>) {
+    next.set(AppState::LoadingDataPack);
+}
+
+pub(crate) fn check_registry_assets_ready(
+    registry_assets: Res<LoadedRegistryAssets>,
+    asset_server: Res<AssetServer>,
+    mut next: ResMut<NextState<AppState>>,
+) {
+    if registry_assets.all_handles_settled(&asset_server) {
+        tracing::info!("all registry assets settled — entering WorldgenFreeze");
+        next.set(AppState::WorldgenFreeze);
+    }
 }
 
 fn log_diagnostics(diagnostics: &Diagnostics) {
