@@ -6,7 +6,7 @@ use mcrs_minecraft_item_stack::PatchEntry;
 use mcrs_minecraft_resource::ResourceLocation;
 
 use crate::HashError;
-use crate::HashScratch;
+use crate::node_hash::MapEntry;
 use crate::node_serializer::hash_of;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
@@ -16,6 +16,11 @@ use mcrs_minecraft_item_shape_codec::Saved;
 use mcrs_minecraft_item_stack_wire::HashedComponent;
 use mcrs_minecraft_item_stack_wire::HashedStack;
 use mcrs_minecraft_item_stack_wire::present;
+
+#[derive(Clone, Debug, Default)]
+pub struct HashScratch {
+    entries: Vec<MapEntry>,
+}
 
 pub fn hash_stack<L: NameLookup>(
     stack: Option<&ItemTemplate>,
