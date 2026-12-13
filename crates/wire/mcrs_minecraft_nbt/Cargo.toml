@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_nbt"
-description = "NBT tags and the Nbt type, their binary read and write in three encodings, their wire codecs and the read budget"
+description = "NBT tags and the Nbt type, their big-endian binary read and write, their wire codecs and the read budget"
 version.workspace = true
 edition.workspace = true
 

@@ -1,8 +1,7 @@
+use std::borrow::Cow;
 use std::io::{Read, Seek, SeekFrom};
-use std::marker::PhantomData;
 
 use crate::budget::{self, value_charge};
-use crate::encoding::{BigEndian, NbtEncoding};
 use crate::{END_ID, Error, MAX_DEPTH};
 
 pub(crate) const READ_STEP: usize = 64 * 1024;
@@ -12,24 +11,16 @@ pub fn cautious_capacity<T>(declared: usize, max_bytes: usize) -> usize {
 }
 
 #[derive(Debug)]
-pub struct NbtReadHelper<R: Read + Seek, E: NbtEncoding = BigEndian> {
+pub struct NbtReadHelper<R: Read + Seek> {
     pub(crate) reader: R,
     depth: u32,
-    _encoding: PhantomData<E>,
 }
 
-impl<R: Read + Seek> NbtReadHelper<R, BigEndian> {
+impl<R: Read + Seek> NbtReadHelper<R> {
     pub fn new(r: R) -> Self {
-        Self::with_encoding(r)
-    }
-}
-
-impl<R: Read + Seek, E: NbtEncoding> NbtReadHelper<R, E> {
-    pub fn with_encoding(r: R) -> Self {
         Self {
             reader: r,
             depth: 0,
-            _encoding: PhantomData,
         }
     }
 
@@ -89,19 +80,28 @@ impl<R: Read + Seek, E: NbtEncoding> NbtReadHelper<R, E> {
     }
 
     pub fn read_string_length(&mut self) -> Result<usize, Error> {
-        let len = E::read_string_length(&mut self.reader)?;
+        let len = usize::from(u16::from_be_bytes(self.read_fixed()?));
         budget::charge(2 * len as u64, 0)?;
         Ok(len)
     }
 
     pub fn read_array_length(&mut self, element_kind: u8) -> Result<usize, Error> {
-        let len = E::read_collection_length(&mut self.reader)?;
+        let len = self.read_list_length()?;
         budget::charge(value_charge(element_kind).saturating_mul(len as u64), 0)?;
         Ok(len)
     }
 
     pub(crate) fn read_list_length(&mut self) -> Result<usize, Error> {
-        E::read_collection_length(&mut self.reader)
+        let len = self.get_i32()?;
+        usize::try_from(len).map_err(|_| Error::NegativeLength(len))
+    }
+
+    fn read_fixed<const N: usize>(&mut self) -> Result<[u8; N], Error> {
+        let mut bytes = [0u8; N];
+        self.reader
+            .read_exact(&mut bytes)
+            .map_err(Error::Incomplete)?;
+        Ok(bytes)
     }
 
     #[inline]
@@ -115,27 +115,31 @@ impl<R: Read + Seek, E: NbtEncoding> NbtReadHelper<R, E> {
 
     #[inline]
     pub fn get_i16(&mut self) -> Result<i16, Error> {
-        E::read_i16(&mut self.reader)
+        self.read_fixed().map(i16::from_be_bytes)
     }
 
     #[inline]
     pub fn get_i32(&mut self) -> Result<i32, Error> {
-        E::read_i32(&mut self.reader)
+        self.read_fixed().map(i32::from_be_bytes)
     }
 
     #[inline]
     pub fn get_i64(&mut self) -> Result<i64, Error> {
-        E::read_i64(&mut self.reader)
+        self.read_fixed().map(i64::from_be_bytes)
     }
 
     #[inline]
     pub fn get_f32(&mut self) -> Result<f32, Error> {
-        E::read_f32(&mut self.reader).map(|value| if value == 0.0 { 0.0 } else { value })
+        self.read_fixed()
+            .map(f32::from_be_bytes)
+            .map(|value| if value == 0.0 { 0.0 } else { value })
     }
 
     #[inline]
     pub fn get_f64(&mut self) -> Result<f64, Error> {
-        E::read_f64(&mut self.reader).map(|value| if value == 0.0 { 0.0 } else { value })
+        self.read_fixed()
+            .map(f64::from_be_bytes)
+            .map(|value| if value == 0.0 { 0.0 } else { value })
     }
 
     pub fn read_into(&mut self, buf: &mut Vec<u8>, count: usize) -> Result<(), Error> {
@@ -168,10 +172,12 @@ impl<R: Read + Seek, E: NbtEncoding> NbtReadHelper<R, E> {
     }
 }
 
-pub fn get_nbt_string<R: Read + Seek, E: NbtEncoding>(
-    bytes: &mut NbtReadHelper<R, E>,
-) -> Result<String, Error> {
+pub fn get_nbt_string<R: Read + Seek>(bytes: &mut NbtReadHelper<R>) -> Result<String, Error> {
     let len = bytes.read_string_length()?;
     let string_bytes = bytes.read_boxed_slice(len)?;
-    Ok(E::decode_string(&string_bytes)?.into_owned())
+    Ok(decode_string(&string_bytes)?.into_owned())
+}
+
+pub fn decode_string(bytes: &[u8]) -> Result<Cow<'_, str>, Error> {
+    cesu8::from_java_cesu8(bytes).map_err(|_| Error::Cesu8DecodingError)
 }

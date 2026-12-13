@@ -1,6 +1,5 @@
 mod binary_read_guard;
 mod budget;
-pub mod encoding;
 mod error;
 mod nbt;
 pub mod nbt_read_helper;
@@ -12,7 +11,6 @@ pub mod write_adaptor;
 pub use binary_read_guard::BinaryReadGuard;
 pub(crate) use binary_read_guard::reading_binary;
 pub use budget::{NbtBudget, NbtQuotaExceeded, with_nbt_budget, without_nbt_budget};
-pub use encoding::{BigEndian, LittleEndian, NbtEncoding, NetworkLittleEndian};
 pub use error::{Error, MAX_DEPTH};
 pub use nbt::Nbt;
 pub use nbt_read_helper::get_nbt_string;

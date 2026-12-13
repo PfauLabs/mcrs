@@ -2,8 +2,7 @@ use std::borrow::Cow;
 use std::io::{Read, Seek};
 
 use crate::tag_deserializer::TagDeserializer;
-use mcrs_minecraft_nbt::encoding::{BigEndian, NbtEncoding};
-use mcrs_minecraft_nbt::nbt_read_helper::{NbtReadHelper, get_nbt_string};
+use mcrs_minecraft_nbt::nbt_read_helper::{NbtReadHelper, decode_string, get_nbt_string};
 use mcrs_minecraft_nbt::nbt_tag::{self, ListHeader, NbtTag};
 use mcrs_minecraft_nbt::{
     BYTE_ARRAY_ID, BYTE_ID, COMPOUND_ID, DOUBLE_ID, END_ID, Error, FLOAT_ID, INT_ARRAY_ID, INT_ID,
@@ -16,8 +15,8 @@ use serde::{Deserialize, forward_to_deserialize_any};
 pub type Result<T> = std::result::Result<T, Error>;
 
 #[derive(Debug)]
-pub struct Deserializer<R: Read + Seek, E: NbtEncoding = BigEndian> {
-    input: NbtReadHelper<R, E>,
+pub struct Deserializer<R: Read + Seek> {
+    input: NbtReadHelper<R>,
     tag_to_deserialize_stack: Option<u8>,
     in_list: bool,
     is_named: bool,
@@ -25,16 +24,10 @@ pub struct Deserializer<R: Read + Seek, E: NbtEncoding = BigEndian> {
     _binary: mcrs_minecraft_nbt::BinaryReadGuard,
 }
 
-impl<R: Read + Seek> Deserializer<R, BigEndian> {
+impl<R: Read + Seek> Deserializer<R> {
     pub fn new(input: R, is_named: bool) -> Self {
-        Self::with_encoding(input, is_named)
-    }
-}
-
-impl<R: Read + Seek, E: NbtEncoding> Deserializer<R, E> {
-    pub fn with_encoding(input: R, is_named: bool) -> Self {
         Deserializer {
-            input: NbtReadHelper::with_encoding(input),
+            input: NbtReadHelper::new(input),
             tag_to_deserialize_stack: None,
             in_list: false,
             is_named,
@@ -46,7 +39,7 @@ impl<R: Read + Seek, E: NbtEncoding> Deserializer<R, E> {
     fn read_str(&mut self) -> Result<Cow<'_, str>> {
         let len = self.input.read_string_length()?;
         self.input.read_into(&mut self.scratch, len)?;
-        E::decode_string(&self.scratch)
+        decode_string(&self.scratch)
     }
 
     fn read_root(&mut self) -> Result<u8> {
@@ -77,22 +70,12 @@ impl<R: Read + Seek, E: NbtEncoding> Deserializer<R, E> {
 }
 
 pub fn from_bytes<'a, T: Deserialize<'a>>(r: impl Read + Seek) -> Result<T> {
-    from_bytes_with::<BigEndian, T>(r)
-}
-
-pub fn from_bytes_with<'a, E: NbtEncoding, T: Deserialize<'a>>(r: impl Read + Seek) -> Result<T> {
-    let mut deserializer = Deserializer::<_, E>::with_encoding(r, true);
+    let mut deserializer = Deserializer::new(r, true);
     T::deserialize(&mut deserializer)
 }
 
 pub fn from_bytes_unnamed<'a, T: Deserialize<'a>>(r: impl Read + Seek) -> Result<T> {
-    from_bytes_unnamed_with::<BigEndian, T>(r)
-}
-
-pub fn from_bytes_unnamed_with<'a, E: NbtEncoding, T: Deserialize<'a>>(
-    r: impl Read + Seek,
-) -> Result<T> {
-    let mut deserializer = Deserializer::<_, E>::with_encoding(r, false);
+    let mut deserializer = Deserializer::new(r, false);
     T::deserialize(&mut deserializer)
 }
 
@@ -114,7 +97,7 @@ macro_rules! define_in_list_number {
     };
 }
 
-impl<'de, R: Read + Seek, E: NbtEncoding> de::Deserializer<'de> for &mut Deserializer<R, E> {
+impl<'de, R: Read + Seek> de::Deserializer<'de> for &mut Deserializer<R> {
     type Error = Error;
 
     forward_to_deserialize_any! {
@@ -143,8 +126,8 @@ impl<'de, R: Read + Seek, E: NbtEncoding> de::Deserializer<'de> for &mut Deseria
         self.read_root()?;
         let (element_kind, width) = match self.tag_to_deserialize_stack {
             Some(BYTE_ARRAY_ID) => (BYTE_ID, 1),
-            Some(INT_ARRAY_ID) if E::fixed_size(INT_ID).is_some() => (INT_ID, 4),
-            Some(LONG_ARRAY_ID) if E::fixed_size(LONG_ID).is_some() => (LONG_ID, 8),
+            Some(INT_ARRAY_ID) => (INT_ID, 4),
+            Some(LONG_ARRAY_ID) => (LONG_ID, 8),
             _ => return self.deserialize_any(visitor),
         };
         let count = self.input.read_array_length(element_kind)?;
@@ -306,11 +289,11 @@ impl<'de, R: Read + Seek, E: NbtEncoding> de::Deserializer<'de> for &mut Deseria
     }
 }
 
-struct CompoundAccess<'a, R: Read + Seek, E: NbtEncoding> {
-    de: &'a mut Deserializer<R, E>,
+struct CompoundAccess<'a, R: Read + Seek> {
+    de: &'a mut Deserializer<R>,
 }
 
-impl<'de, R: Read + Seek, E: NbtEncoding> MapAccess<'de> for CompoundAccess<'_, R, E> {
+impl<'de, R: Read + Seek> MapAccess<'de> for CompoundAccess<'_, R> {
     type Error = Error;
 
     fn next_key_seed<K: DeserializeSeed<'de>>(&mut self, seed: K) -> Result<Option<K::Value>> {
@@ -329,12 +312,12 @@ impl<'de, R: Read + Seek, E: NbtEncoding> MapAccess<'de> for CompoundAccess<'_, 
     }
 }
 
-struct ArrayAccess<'a, R: Read + Seek, E: NbtEncoding> {
-    de: &'a mut Deserializer<R, E>,
+struct ArrayAccess<'a, R: Read + Seek> {
+    de: &'a mut Deserializer<R>,
     variant: &'static str,
 }
 
-impl<'de, R: Read + Seek, E: NbtEncoding> de::EnumAccess<'de> for ArrayAccess<'_, R, E> {
+impl<'de, R: Read + Seek> de::EnumAccess<'de> for ArrayAccess<'_, R> {
     type Error = Error;
     type Variant = Self;
 
@@ -344,7 +327,7 @@ impl<'de, R: Read + Seek, E: NbtEncoding> de::EnumAccess<'de> for ArrayAccess<'_
     }
 }
 
-impl<'de, R: Read + Seek, E: NbtEncoding> de::VariantAccess<'de> for ArrayAccess<'_, R, E> {
+impl<'de, R: Read + Seek> de::VariantAccess<'de> for ArrayAccess<'_, R> {
     type Error = Error;
 
     fn unit_variant(self) -> Result<()> {
@@ -370,11 +353,11 @@ impl<'de, R: Read + Seek, E: NbtEncoding> de::VariantAccess<'de> for ArrayAccess
     }
 }
 
-struct MapKey<'a, R: Read + Seek, E: NbtEncoding> {
-    de: &'a mut Deserializer<R, E>,
+struct MapKey<'a, R: Read + Seek> {
+    de: &'a mut Deserializer<R>,
 }
 
-impl<'de, R: Read + Seek, E: NbtEncoding> de::Deserializer<'de> for MapKey<'_, R, E> {
+impl<'de, R: Read + Seek> de::Deserializer<'de> for MapKey<'_, R> {
     type Error = Error;
 
     fn deserialize_any<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value> {
@@ -390,13 +373,13 @@ impl<'de, R: Read + Seek, E: NbtEncoding> de::Deserializer<'de> for MapKey<'_, R
 
 const MAX_SIZE_HINT: usize = 4096;
 
-struct ListAccess<'a, R: Read + Seek, E: NbtEncoding> {
-    de: &'a mut Deserializer<R, E>,
+struct ListAccess<'a, R: Read + Seek> {
+    de: &'a mut Deserializer<R>,
     remaining_values: usize,
     list_type: u8,
 }
 
-impl<'de, R: Read + Seek, E: NbtEncoding> SeqAccess<'de> for ListAccess<'_, R, E> {
+impl<'de, R: Read + Seek> SeqAccess<'de> for ListAccess<'_, R> {
     type Error = Error;
 
     fn size_hint(&self) -> Option<usize> {

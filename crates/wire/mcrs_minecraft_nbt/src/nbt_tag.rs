@@ -1,4 +1,3 @@
-use crate::encoding::NbtEncoding;
 use crate::nbt_read_helper::{NbtReadHelper, READ_STEP, cautious_capacity, get_nbt_string};
 use crate::write_adaptor::WriteAdaptor;
 use serde::{Deserialize, Serialize};
@@ -141,19 +140,13 @@ impl NbtTag {
         unsafe { *(self as *const Self as *const u8) }
     }
 
-    pub fn serialize<W: Write, E: NbtEncoding>(
-        &self,
-        w: &mut WriteAdaptor<W, E>,
-    ) -> Result<(), Error> {
+    pub fn serialize<W: Write>(&self, w: &mut WriteAdaptor<W>) -> Result<(), Error> {
         w.write_u8(self.get_type_id())?;
         self.serialize_data(w)?;
         Ok(())
     }
 
-    pub fn serialize_data<W: Write, E: NbtEncoding>(
-        &self,
-        w: &mut WriteAdaptor<W, E>,
-    ) -> Result<(), Error> {
+    pub fn serialize_data<W: Write>(&self, w: &mut WriteAdaptor<W>) -> Result<(), Error> {
         match self {
             NbtTag::List(list) => Self::serialize_list(list, w),
             NbtTag::Compound(compound) => compound.serialize_content(w),
@@ -162,10 +155,7 @@ impl NbtTag {
     }
 
     #[inline(never)]
-    fn serialize_flat_data<W: Write, E: NbtEncoding>(
-        &self,
-        w: &mut WriteAdaptor<W, E>,
-    ) -> Result<(), Error> {
+    fn serialize_flat_data<W: Write>(&self, w: &mut WriteAdaptor<W>) -> Result<(), Error> {
         match self {
             NbtTag::End => {}
             NbtTag::Byte(byte) => w.write_i8(*byte)?,
@@ -176,23 +166,23 @@ impl NbtTag {
             NbtTag::Double(double) => w.write_f64(*double)?,
             NbtTag::ByteArray(byte_array) => {
                 let len = byte_array.len();
-                E::write_collection_length(w, len)?;
+                w.write_collection_length(len)?;
                 w.write_slice(byte_array)?;
             }
             NbtTag::String(string) => {
-                E::write_string(w, string)?;
+                w.write_string(string)?;
             }
             NbtTag::List(_) | NbtTag::Compound(_) => self.serialize_data(w)?,
             NbtTag::IntArray(int_array) => {
                 let len = int_array.len();
-                E::write_collection_length(w, len)?;
+                w.write_collection_length(len)?;
                 for int in int_array {
                     w.write_i32(*int)?;
                 }
             }
             NbtTag::LongArray(long_array) => {
                 let len = long_array.len();
-                E::write_collection_length(w, len)?;
+                w.write_collection_length(len)?;
                 for long in long_array {
                     w.write_i64(*long)?;
                 }
@@ -201,29 +191,27 @@ impl NbtTag {
         Ok(())
     }
 
-    pub fn deserialize<R: Read + Seek, E: NbtEncoding>(
-        reader: &mut NbtReadHelper<R, E>,
-    ) -> Result<NbtTag, Error> {
+    pub fn deserialize<R: Read + Seek>(reader: &mut NbtReadHelper<R>) -> Result<NbtTag, Error> {
         let tag_id = reader.read_root_kind()?;
         Self::deserialize_data(reader, tag_id)
     }
 
-    pub fn skip_data<R: Read + Seek, E: NbtEncoding>(
-        reader: &mut NbtReadHelper<R, E>,
+    pub fn skip_data<R: Read + Seek>(
+        reader: &mut NbtReadHelper<R>,
         tag_id: u8,
     ) -> Result<(), Error> {
         Self::walk_data(reader, tag_id, &mut skip_run)
     }
 
-    pub(crate) fn walk_data<R: Read + Seek, E: NbtEncoding, F>(
-        reader: &mut NbtReadHelper<R, E>,
+    pub(crate) fn walk_data<R: Read + Seek, F>(
+        reader: &mut NbtReadHelper<R>,
         tag_id: u8,
         run: &mut F,
     ) -> Result<(), Error>
     where
-        F: FnMut(&mut NbtReadHelper<R, E>, FixedRun) -> Result<(), Error>,
+        F: FnMut(&mut NbtReadHelper<R>, FixedRun) -> Result<(), Error>,
     {
-        if let Some(size) = E::fixed_size(tag_id) {
+        if let Some(size) = fixed_size(tag_id) {
             return run(
                 reader,
                 FixedRun {
@@ -243,21 +231,13 @@ impl NbtTag {
                 let len = reader.read_string_length()?;
                 reader.skip_bytes(len as i64)
             }
-            INT_ID => {
-                reader.get_i32()?;
-                Ok(())
-            }
-            LONG_ID => {
-                reader.get_i64()?;
-                Ok(())
-            }
             LIST_ID => {
                 let ListHeader {
                     element: tag_type_id,
                     len,
                 } = read_list_header(reader)?;
                 reader.push_depth()?;
-                if let Some(size) = E::fixed_size(tag_type_id) {
+                if let Some(size) = fixed_size(tag_type_id) {
                     run(
                         reader,
                         FixedRun {
@@ -282,46 +262,32 @@ impl NbtTag {
             }
             INT_ARRAY_ID => {
                 let len = reader.read_array_length(INT_ID)?;
-                if let Some(size) = E::fixed_size(INT_ID) {
-                    run(
-                        reader,
-                        FixedRun {
-                            kind: INT_ID,
-                            size,
-                            count: len,
-                        },
-                    )
-                } else {
-                    for _ in 0..len {
-                        reader.get_i32()?;
-                    }
-                    Ok(())
-                }
+                run(
+                    reader,
+                    FixedRun {
+                        kind: INT_ID,
+                        size: 4,
+                        count: len,
+                    },
+                )
             }
             LONG_ARRAY_ID => {
                 let len = reader.read_array_length(LONG_ID)?;
-                if let Some(size) = E::fixed_size(LONG_ID) {
-                    run(
-                        reader,
-                        FixedRun {
-                            kind: LONG_ID,
-                            size,
-                            count: len,
-                        },
-                    )
-                } else {
-                    for _ in 0..len {
-                        reader.get_i64()?;
-                    }
-                    Ok(())
-                }
+                run(
+                    reader,
+                    FixedRun {
+                        kind: LONG_ID,
+                        size: 8,
+                        count: len,
+                    },
+                )
             }
             _ => Err(Error::UnknownTagId(tag_id)),
         }
     }
 
-    pub fn deserialize_data<R: Read + Seek, E: NbtEncoding>(
-        reader: &mut NbtReadHelper<R, E>,
+    pub fn deserialize_data<R: Read + Seek>(
+        reader: &mut NbtReadHelper<R>,
         tag_id: u8,
     ) -> Result<NbtTag, Error> {
         match tag_id {
@@ -332,8 +298,8 @@ impl NbtTag {
     }
 
     #[inline(never)]
-    fn deserialize_flat_data<R: Read + Seek, E: NbtEncoding>(
-        reader: &mut NbtReadHelper<R, E>,
+    fn deserialize_flat_data<R: Read + Seek>(
+        reader: &mut NbtReadHelper<R>,
         tag_id: u8,
     ) -> Result<NbtTag, Error> {
         match tag_id {
@@ -499,8 +465,8 @@ impl NbtTag {
         }))
     }
 
-    fn deserialize_list<R: Read + Seek, E: NbtEncoding>(
-        reader: &mut NbtReadHelper<R, E>,
+    fn deserialize_list<R: Read + Seek>(
+        reader: &mut NbtReadHelper<R>,
     ) -> Result<Vec<NbtTag>, Error> {
         let ListHeader {
             element: tag_type_id,
@@ -529,8 +495,8 @@ impl NbtTag {
         }
     }
 
-    fn deserialize_compound<R: Read + Seek, E: NbtEncoding>(
-        reader: &mut NbtReadHelper<R, E>,
+    fn deserialize_compound<R: Read + Seek>(
+        reader: &mut NbtReadHelper<R>,
     ) -> Result<NbtCompound, Error> {
         reader.push_depth()?;
         let compound = NbtCompound::deserialize_content(reader)?;
@@ -543,13 +509,10 @@ impl NbtTag {
             .ok_or_else(|| Error::SerdeError("a list cannot hold TAG_End".to_string()))
     }
 
-    fn serialize_list<W: Write, E: NbtEncoding>(
-        list: &[NbtTag],
-        w: &mut WriteAdaptor<W, E>,
-    ) -> Result<(), Error> {
+    fn serialize_list<W: Write>(list: &[NbtTag], w: &mut WriteAdaptor<W>) -> Result<(), Error> {
         let element_type = Self::list_element_type(list)?;
         w.write_u8(element_type)?;
-        E::write_collection_length(w, list.len())?;
+        w.write_collection_length(list.len())?;
         for nbt_tag in list {
             if Self::is_wrapped_list_element(element_type, nbt_tag) {
                 Self::write_wrapper_header(nbt_tag, w)?;
@@ -563,12 +526,12 @@ impl NbtTag {
     }
 
     #[inline(never)]
-    fn write_wrapper_header<W: Write, E: NbtEncoding>(
+    fn write_wrapper_header<W: Write>(
         nbt_tag: &NbtTag,
-        w: &mut WriteAdaptor<W, E>,
+        w: &mut WriteAdaptor<W>,
     ) -> Result<(), Error> {
         w.write_u8(nbt_tag.get_type_id())?;
-        E::write_string(w, "")
+        w.write_string("")
     }
 }
 
@@ -579,10 +542,7 @@ pub(crate) struct FixedRun {
     pub(crate) count: usize,
 }
 
-fn skip_run<R: Read + Seek, E: NbtEncoding>(
-    reader: &mut NbtReadHelper<R, E>,
-    run: FixedRun,
-) -> Result<(), Error> {
+fn skip_run<R: Read + Seek>(reader: &mut NbtReadHelper<R>, run: FixedRun) -> Result<(), Error> {
     reader.skip_bytes(run.count as i64 * run.size)
 }
 
@@ -592,8 +552,8 @@ pub struct ListHeader {
     pub len: usize,
 }
 
-pub fn read_list_header<R: Read + Seek, E: NbtEncoding>(
-    reader: &mut NbtReadHelper<R, E>,
+pub fn read_list_header<R: Read + Seek>(
+    reader: &mut NbtReadHelper<R>,
 ) -> Result<ListHeader, Error> {
     let element_type = reader.get_u8()?;
     let len = reader.read_list_length()?;
@@ -609,9 +569,7 @@ pub fn read_list_header<R: Read + Seek, E: NbtEncoding>(
     })
 }
 
-pub fn wrapper_payload<R: Read + Seek, E: NbtEncoding>(
-    input: &mut NbtReadHelper<R, E>,
-) -> Result<Option<u8>, Error> {
+pub fn wrapper_payload<R: Read + Seek>(input: &mut NbtReadHelper<R>) -> Result<Option<u8>, Error> {
     let start = input.position()?;
     let spent_at_start = budget::spent();
     let tag = input.read_entry_kind()?;
@@ -631,6 +589,16 @@ pub fn wrapper_payload<R: Read + Seek, E: NbtEncoding>(
 }
 
 #[must_use]
+fn fixed_size(tag_id: u8) -> Option<i64> {
+    match tag_id {
+        BYTE_ID => Some(1),
+        SHORT_ID => Some(2),
+        INT_ID | FLOAT_ID => Some(4),
+        LONG_ID | DOUBLE_ID => Some(8),
+        _ => None,
+    }
+}
+
 pub fn deepest(levels: impl IntoIterator<Item = u32>) -> u32 {
     levels.into_iter().max().unwrap_or(0).saturating_add(1)
 }
@@ -849,18 +817,16 @@ impl NbtCompound {
         matches!(self.child_tags.as_slice(), [(key, _)] if key.is_empty())
     }
 
-    pub fn skip_content<R: Read + Seek, E: NbtEncoding>(
-        reader: &mut NbtReadHelper<R, E>,
-    ) -> Result<(), Error> {
+    pub fn skip_content<R: Read + Seek>(reader: &mut NbtReadHelper<R>) -> Result<(), Error> {
         Self::walk_content(reader, &mut skip_run)
     }
 
-    fn walk_content<R: Read + Seek, E: NbtEncoding, F>(
-        reader: &mut NbtReadHelper<R, E>,
+    fn walk_content<R: Read + Seek, F>(
+        reader: &mut NbtReadHelper<R>,
         run: &mut F,
     ) -> Result<(), Error>
     where
-        F: FnMut(&mut NbtReadHelper<R, E>, FixedRun) -> Result<(), Error>,
+        F: FnMut(&mut NbtReadHelper<R>, FixedRun) -> Result<(), Error>,
     {
         loop {
             let tag_id = reader.read_entry_kind()?;
@@ -877,8 +843,8 @@ impl NbtCompound {
         Ok(())
     }
 
-    pub(crate) fn deserialize_root<R: Read + Seek, E: NbtEncoding>(
-        reader: &mut NbtReadHelper<R, E>,
+    pub(crate) fn deserialize_root<R: Read + Seek>(
+        reader: &mut NbtReadHelper<R>,
     ) -> Result<NbtCompound, Error> {
         let tag_type_id = reader.read_root_kind()?;
 
@@ -892,8 +858,8 @@ impl NbtCompound {
         Ok(compound)
     }
 
-    pub fn deserialize_content<R: Read + Seek, E: NbtEncoding>(
-        reader: &mut NbtReadHelper<R, E>,
+    pub fn deserialize_content<R: Read + Seek>(
+        reader: &mut NbtReadHelper<R>,
     ) -> Result<NbtCompound, Error> {
         let mut child_tags = Vec::new();
 
@@ -912,13 +878,10 @@ impl NbtCompound {
         })
     }
 
-    pub fn serialize_content<W: Write, E: NbtEncoding>(
-        &self,
-        w: &mut WriteAdaptor<W, E>,
-    ) -> Result<(), Error> {
+    pub fn serialize_content<W: Write>(&self, w: &mut WriteAdaptor<W>) -> Result<(), Error> {
         for (name, tag) in &self.child_tags {
             w.write_u8(tag.get_type_id())?;
-            E::write_string(w, name)?;
+            w.write_string(name)?;
             tag.serialize_data(w)?;
         }
         w.write_u8(END_ID)?;

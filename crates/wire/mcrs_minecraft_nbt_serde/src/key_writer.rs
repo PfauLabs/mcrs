@@ -1,5 +1,4 @@
-use mcrs_minecraft_nbt::BigEndian;
-use mcrs_minecraft_nbt::NbtEncoding;
+use mcrs_minecraft_nbt::write_adaptor::WriteAdaptor;
 use serde::Serialize;
 use serde::Serializer;
 use serde::ser::Impossible;
@@ -7,7 +6,9 @@ use serde::ser::Impossible;
 use crate::wire_bytes_error::WireBytesError;
 
 pub(crate) fn write_string(output: &mut Vec<u8>, text: &str) -> Result<(), WireBytesError> {
-    BigEndian::write_string(output, text).map_err(|_| WireBytesError::TooLong)
+    WriteAdaptor::new(output)
+        .write_string(text)
+        .map_err(|_| WireBytesError::TooLong)
 }
 
 pub(crate) struct KeyWriter<'o> {
