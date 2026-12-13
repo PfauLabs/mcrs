@@ -203,6 +203,7 @@ pub fn spawn_chunks(
 mod tests {
     use super::*;
     use bevy_ecs::message::Messages;
+    use mcrs_minecraft_engine_section::Ticking;
     use mcrs_voxel::ColumnPos;
     use std::ops::RangeInclusive;
 
@@ -247,7 +248,7 @@ mod tests {
                 section,
                 mcrs_minecraft_engine_section::air_section(),
                 None,
-                false,
+                Ticking::Static,
             );
         }
         app.world_mut().write_message(SectionStageChanged {

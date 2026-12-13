@@ -10,7 +10,7 @@ use mcrs_minecraft_engine_column_streams::ColumnStreams;
 use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, InDimension};
 use mcrs_minecraft_engine_entity::{Player, Transform};
 use mcrs_minecraft_engine_section::{
-    ColumnIndex, SectionIndex, SectionStage, SectionStageChanged, SectionStates,
+    ColumnIndex, SectionIndex, SectionStage, SectionStageChanged, SectionStates, Ticking,
 };
 use mcrs_minecraft_engine_server::drain_dim_spawn_queue;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLightUpdate;
@@ -85,7 +85,7 @@ fn spawn_loaded_section(
         .get_mut::<SectionIndex>(dimension)
         .expect("the dimension indexes its sections");
     index.insert(pos, section);
-    index.land(pos, section, blocks, None, false);
+    index.land(pos, section, blocks, None, Ticking::Static);
     section
 }
 

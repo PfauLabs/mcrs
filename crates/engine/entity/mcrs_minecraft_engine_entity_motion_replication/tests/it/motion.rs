@@ -23,7 +23,7 @@ use mcrs_minecraft_engine_entity_motion_state::MotionState;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_engine_mob::PhysicsTables;
 use mcrs_minecraft_engine_physics::EntityMotionPlugin;
-use mcrs_minecraft_engine_section::{SectionIndex, SectionStates};
+use mcrs_minecraft_engine_section::{SectionIndex, SectionStates, Ticking};
 use mcrs_minecraft_engine_shared::TileEvents;
 use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_entity::EntityTypeData;
@@ -81,7 +81,7 @@ fn app(floor: fn(&TestBlocks) -> BlockStateId) -> App {
                     section,
                     ChunkBlocks::new(SectionStates::homogeneous(state)),
                     None,
-                    false,
+                    Ticking::Static,
                 );
             }
         }

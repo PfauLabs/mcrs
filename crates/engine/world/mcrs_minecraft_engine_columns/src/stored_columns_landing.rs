@@ -10,7 +10,7 @@ use mcrs_minecraft_engine_column_lifecycle::OwnedColumns;
 use mcrs_minecraft_engine_dimension::{Dimension, InDimension};
 use mcrs_minecraft_engine_section::{
     ColumnIndex, EntityTicking, RandomTickIndex, SectionIndex, SectionStage, SectionStageChanged,
-    SectionStages, spawn_block_entities,
+    SectionStages, Ticking, spawn_block_entities,
 };
 use mcrs_voxel::{ColumnPos, SectionPos};
 use rustc_hash::FxHashMap;
@@ -298,10 +298,17 @@ fn land_column(
             continue;
         };
         let random_ticks = landing.random_ticks.as_deref_mut();
-        if !landing
-            .index
-            .land(pos, section, content.blocks, random_ticks, random_ticked)
-        {
+        if !landing.index.land(
+            pos,
+            section,
+            content.blocks,
+            random_ticks,
+            if random_ticked {
+                Ticking::RandomTicked
+            } else {
+                Ticking::Static
+            },
+        ) {
             stages.set(section, SectionStage::Loading);
             continue;
         }

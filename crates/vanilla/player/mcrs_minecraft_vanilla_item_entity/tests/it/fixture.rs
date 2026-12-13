@@ -26,7 +26,7 @@ use mcrs_minecraft_engine_item::StackCommandsExt;
 use mcrs_minecraft_engine_mob::MobPublish;
 use mcrs_minecraft_engine_mob::PhysicsTables;
 use mcrs_minecraft_engine_physics::EntityMotionPlugin;
-use mcrs_minecraft_engine_section::{SectionIndex, SectionStates};
+use mcrs_minecraft_engine_section::{SectionIndex, SectionStates, Ticking};
 use mcrs_minecraft_engine_slots::Selected;
 use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_engine_tick::{BirthClock, TickSet};
@@ -120,7 +120,7 @@ pub fn app() -> App {
                     section,
                     ChunkBlocks::new(SectionStates::homogeneous(state)),
                     None,
-                    false,
+                    Ticking::Static,
                 );
             }
         }

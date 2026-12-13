@@ -32,6 +32,12 @@ impl SectionBundle {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Ticking {
+    Static,
+    RandomTicked,
+}
+
 #[derive(Component, Debug, Default)]
 pub struct SectionIndex(FxHashMap<SectionPos, IndexEntry>);
 
@@ -104,7 +110,7 @@ impl SectionIndex {
         entity: Entity,
         blocks: ChunkBlocks,
         random_ticks: Option<&mut RandomTickIndex>,
-        random_ticked: bool,
+        ticking: Ticking,
     ) -> bool {
         let Some(section) = self
             .0
@@ -115,7 +121,11 @@ impl SectionIndex {
         };
         let blocks = section.blocks.insert(blocks);
         if let Some(random_ticks) = random_ticks {
-            random_ticks.insert(pos, &PalettedSection(&blocks.0.0), random_ticked);
+            random_ticks.insert(
+                pos,
+                &PalettedSection(&blocks.0.0),
+                ticking == Ticking::RandomTicked,
+            );
         }
         true
     }

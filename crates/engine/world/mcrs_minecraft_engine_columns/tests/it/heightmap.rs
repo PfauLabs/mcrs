@@ -250,7 +250,9 @@ fn spawn_column(
     sections: &[Option<(BlockPalette, BiomePalette)>],
     y_sections: &[i32],
 ) -> Option<(App, Entity, Vec<Entity>)> {
-    use mcrs_minecraft_engine_section::{ColumnIndex, ColumnSections, ColumnSlot, SectionIndex};
+    use mcrs_minecraft_engine_section::{
+        ColumnIndex, ColumnSections, ColumnSlot, SectionIndex, Ticking,
+    };
 
     let mut app = App::new();
     app.add_message::<BlockPlaced>();
@@ -294,7 +296,7 @@ fn spawn_column(
             let entity = app.world_mut().spawn(InDimension(dim)).id();
             let pos = SectionPos::new(0, section_y, 0);
             section_index.insert(pos, entity);
-            section_index.land(pos, entity, ChunkBlocks::new(states), None, false);
+            section_index.land(pos, entity, ChunkBlocks::new(states), None, Ticking::Static);
             entity
         })
         .collect();

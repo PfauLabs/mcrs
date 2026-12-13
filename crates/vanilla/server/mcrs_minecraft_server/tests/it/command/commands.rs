@@ -164,7 +164,7 @@ pub(crate) fn load_stone_column_at(server: &mut PlayServer, column_x: i32, colum
     use mcrs_minecraft_chunk::ChunkBlocks;
     use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig};
     use mcrs_minecraft_engine_section::{
-        ColumnIndex, ColumnSections, ColumnSlot, SectionIndex, SectionStage, SectionStates,
+        ColumnIndex, ColumnSections, ColumnSlot, SectionIndex, SectionStage, SectionStates, Ticking,
     };
     use mcrs_minecraft_heightmap::{
         MotionHeightmap, NoLeavesHeightmap, SolidHeightmap, SurfaceHeightmap,
@@ -197,7 +197,7 @@ pub(crate) fn load_stone_column_at(server: &mut PlayServer, column_x: i32, colum
             section,
             ChunkBlocks::new(SectionStates::homogeneous(state)),
             None,
-            false,
+            Ticking::Static,
         );
         sections.set_loaded(chunk_y, section);
     }

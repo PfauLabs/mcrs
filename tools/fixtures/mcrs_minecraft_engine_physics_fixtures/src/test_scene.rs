@@ -19,7 +19,7 @@ use mcrs_minecraft_engine_entity_motion_state::MobIntent;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::MotionKind;
 use mcrs_minecraft_engine_entity_motion_state::MotionState;
-use mcrs_minecraft_engine_section::{SectionIndex, SectionStates, WorldViewMut};
+use mcrs_minecraft_engine_section::{SectionIndex, SectionStates, Ticking, WorldViewMut};
 use mcrs_minecraft_engine_tick::{BirthClock, TickSet};
 use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_entity_key::{EntityId, EntityUuid, TileKey};
@@ -159,7 +159,7 @@ impl TestScene {
         };
         index.insert(at, section);
         let blocks = ChunkBlocks::new(SectionStates::homogeneous(state));
-        index.land(at, section, blocks, None, false);
+        index.land(at, section, blocks, None, Ticking::Static);
     }
 
     pub fn set_block(&mut self, at: BlockPos, state: BlockStateId) -> Result<BlockStateId, Denied> {

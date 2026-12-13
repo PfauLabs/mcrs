@@ -11,7 +11,7 @@ use mcrs_minecraft_engine_column_streams::ColumnStreams;
 use mcrs_minecraft_engine_dimension::InDimension;
 use mcrs_minecraft_engine_item::Dropped;
 use mcrs_minecraft_engine_registries::{install_item_table, install_registries};
-use mcrs_minecraft_engine_section::{RandomTickIndex, SectionIndex, air_section};
+use mcrs_minecraft_engine_section::{RandomTickIndex, SectionIndex, Ticking, air_section};
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_stack::{Count, Kind};
 use mcrs_minecraft_protocol::uuid::Uuid;
@@ -85,7 +85,7 @@ impl World {
             section,
             air_section(),
             random_ticks.as_mut(),
-            false,
+            Ticking::Static,
         );
         if let Some(random_ticks) = random_ticks {
             world.insert_resource(random_ticks);

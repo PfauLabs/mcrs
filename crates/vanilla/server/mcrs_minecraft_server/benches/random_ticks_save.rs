@@ -26,7 +26,8 @@ use mcrs_minecraft_engine_block::PoolSpread;
 use mcrs_minecraft_engine_column_lifecycle::BlockTicking;
 use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, InDimension};
 use mcrs_minecraft_engine_section::{
-    RandomListing, RandomTickIndex, SectionBundle, SectionIndex, WorldViewMut, section_states,
+    RandomListing, RandomTickIndex, SectionBundle, SectionIndex, Ticking, WorldViewMut,
+    section_states,
 };
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_random_tick::{
@@ -388,7 +389,13 @@ fn load(
                             .spawn((SectionBundle::new(InDimension(dimension), at), BlockTicking))
                             .id();
                         section_index.insert(at, entity);
-                        section_index.land(at, entity, blocks, Some(&mut index), true);
+                        section_index.land(
+                            at,
+                            entity,
+                            blocks,
+                            Some(&mut index),
+                            Ticking::RandomTicked,
+                        );
                         sections += 1;
                     }
                 }

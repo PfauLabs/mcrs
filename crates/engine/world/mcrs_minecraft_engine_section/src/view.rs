@@ -176,6 +176,7 @@ impl SectionVolume for DimensionViewMut<'_> {}
 mod tests {
     use super::*;
     use crate::palette::air_section;
+    use crate::section::Ticking;
     use bevy_ecs::system::SystemState;
     use bevy_ecs::world::World;
     use mcrs_voxel::BlockStateId;
@@ -188,7 +189,7 @@ mod tests {
         index.insert(loaded, world.spawn_empty().id());
         index.insert(generating, world.spawn_empty().id());
         let entity = index.get(loaded).expect("an indexed section");
-        index.land(loaded, entity, air_section(), None, false);
+        index.land(loaded, entity, air_section(), None, Ticking::Static);
         let dimension = world.spawn((index, DimensionTypeConfig::new(0, 32))).id();
 
         let mut state: SystemState<WorldViewMut> = SystemState::new(&mut world);

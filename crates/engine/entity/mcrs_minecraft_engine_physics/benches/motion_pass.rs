@@ -26,7 +26,7 @@ use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_engine_mob::PhysicsTables;
 use mcrs_minecraft_engine_physics::EntityMotionPlugin;
 use mcrs_minecraft_engine_physics_fixtures::FLOOR;
-use mcrs_minecraft_engine_section::{SectionIndex, SectionStates};
+use mcrs_minecraft_engine_section::{SectionIndex, SectionStates, Ticking};
 use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::TileKey;
@@ -196,7 +196,7 @@ impl ComponentsSide {
                 states.0 = container.clone();
                 let entity = world.spawn_empty().id();
                 index.insert(at, entity);
-                index.land(at, entity, ChunkBlocks::new(states), None, false);
+                index.land(at, entity, ChunkBlocks::new(states), None, Ticking::Static);
             }
             ControlFlow::Continue(())
         });

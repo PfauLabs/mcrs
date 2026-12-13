@@ -40,6 +40,7 @@ pub use random_ticks::RandomTickIndexPlugin;
 pub use section::Section;
 pub use section::SectionBundle;
 pub use section::SectionIndex;
+pub use section::Ticking;
 pub use section_stage::SectionStage;
 pub use section_stage::SectionStageChanged;
 pub use section_stage::SectionStages;

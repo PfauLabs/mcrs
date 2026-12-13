@@ -31,7 +31,7 @@ use mcrs_minecraft_engine_item::ItemSet;
 use mcrs_minecraft_engine_mob::MobPublish;
 use mcrs_minecraft_engine_mob::PhysicsTables;
 use mcrs_minecraft_engine_physics::EntityMotionPlugin;
-use mcrs_minecraft_engine_section::{SectionIndex, SectionStates};
+use mcrs_minecraft_engine_section::{SectionIndex, SectionStates, Ticking};
 use mcrs_minecraft_engine_tick::{BirthClock, TickSet};
 use mcrs_minecraft_falling_block::CONCRETE_PAIRS_PATH;
 use mcrs_minecraft_falling_block::ConcretePairsFile;
@@ -153,7 +153,7 @@ pub fn app(settings: Settings) -> App {
                     section,
                     ChunkBlocks::new(SectionStates::homogeneous(state)),
                     None,
-                    false,
+                    Ticking::Static,
                 );
             }
         }

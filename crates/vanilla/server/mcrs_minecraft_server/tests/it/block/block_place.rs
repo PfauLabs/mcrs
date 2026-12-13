@@ -12,7 +12,7 @@ use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_item::HolderCommandsExt;
 use mcrs_minecraft_engine_player_state::TeleportState;
 use mcrs_minecraft_engine_registries::install_item_table;
-use mcrs_minecraft_engine_section::{RandomTickIndex, SectionIndex, air_section};
+use mcrs_minecraft_engine_section::{RandomTickIndex, SectionIndex, Ticking, air_section};
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
@@ -66,7 +66,7 @@ fn add_section(server: &mut PlayServer, dimension: Entity, pos: BlockPos) {
         section,
         air_section(),
         random_ticks.as_mut(),
-        false,
+        Ticking::Static,
     );
     if let Some(random_ticks) = random_ticks {
         world.insert_resource(random_ticks);
