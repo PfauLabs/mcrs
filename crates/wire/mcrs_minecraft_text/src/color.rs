@@ -47,12 +47,9 @@ impl Color {
     pub const AQUA: Self = Self::Named(NamedColor::Aqua);
     pub const BLACK: Self = Self::Named(NamedColor::Black);
     pub const BLUE: Self = Self::Named(NamedColor::Blue);
-    pub const DARK_AQUA: Self = Self::Named(NamedColor::DarkAqua);
-    pub const DARK_BLUE: Self = Self::Named(NamedColor::DarkBlue);
     pub const DARK_GRAY: Self = Self::Named(NamedColor::DarkGray);
     pub const DARK_GREEN: Self = Self::Named(NamedColor::DarkGreen);
     pub const DARK_PURPLE: Self = Self::Named(NamedColor::DarkPurple);
-    pub const DARK_RED: Self = Self::Named(NamedColor::DarkRed);
     pub const GOLD: Self = Self::Named(NamedColor::Gold);
     pub const GRAY: Self = Self::Named(NamedColor::Gray);
     pub const GREEN: Self = Self::Named(NamedColor::Green);
@@ -70,65 +67,33 @@ impl RgbColor {
     pub const fn new(r: u8, g: u8, b: u8) -> Self {
         Self { r, g, b }
     }
-    pub fn to_named_lossy(self) -> NamedColor {
-        fn squared_distance(c1: RgbColor, c2: RgbColor) -> i32 {
-            (i32::from(c1.r) - i32::from(c2.r)).pow(2)
-                + (i32::from(c1.g) - i32::from(c2.g)).pow(2)
-                + (i32::from(c1.b) - i32::from(c2.b)).pow(2)
-        }
-
-        [
-            NamedColor::Aqua,
-            NamedColor::Black,
-            NamedColor::Blue,
-            NamedColor::DarkAqua,
-            NamedColor::DarkBlue,
-            NamedColor::DarkGray,
-            NamedColor::DarkGreen,
-            NamedColor::DarkPurple,
-            NamedColor::DarkRed,
-            NamedColor::Gold,
-            NamedColor::Gray,
-            NamedColor::Green,
-            NamedColor::LightPurple,
-            NamedColor::Red,
-            NamedColor::White,
-            NamedColor::Yellow,
-        ]
-        .into_iter()
-        .fold((NamedColor::White, i32::MAX), |closest, named| {
-            let distance = squared_distance(named.into(), self);
-            if distance < closest.1 {
-                (named, distance)
-            } else {
-                closest
-            }
-        })
-        .0
-    }
 }
 
 impl NamedColor {
-    pub const fn from_hex_digit(digit: char) -> Option<Self> {
-        Some(match digit.to_ascii_lowercase() {
-            '0' => Self::Black,
-            '1' => Self::DarkBlue,
-            '2' => Self::DarkGreen,
-            '3' => Self::DarkAqua,
-            '4' => Self::DarkRed,
-            '5' => Self::DarkPurple,
-            '6' => Self::Gold,
-            '7' => Self::Gray,
-            '8' => Self::DarkGray,
-            '9' => Self::Blue,
-            'a' => Self::Green,
-            'b' => Self::Aqua,
-            'c' => Self::Red,
-            'd' => Self::LightPurple,
-            'e' => Self::Yellow,
-            'f' => Self::White,
-            _ => return None,
-        })
+    const ALL: [Self; 16] = [
+        Self::Black,
+        Self::DarkBlue,
+        Self::DarkGreen,
+        Self::DarkAqua,
+        Self::DarkRed,
+        Self::DarkPurple,
+        Self::Gold,
+        Self::Gray,
+        Self::DarkGray,
+        Self::Blue,
+        Self::Green,
+        Self::Aqua,
+        Self::Red,
+        Self::LightPurple,
+        Self::Yellow,
+        Self::White,
+    ];
+
+    pub fn from_hex_digit(digit: char) -> Option<Self> {
+        let digit = digit.to_ascii_lowercase();
+        Self::ALL
+            .into_iter()
+            .find(|color| color.hex_digit() == digit)
     }
     pub const fn hex_digit(self) -> char {
         self.code().0
@@ -247,25 +212,10 @@ impl TryFrom<&str> for NamedColor {
     type Error = ColorError;
 
     fn try_from(value: &str) -> Result<Self, Self::Error> {
-        match value {
-            "black" => Ok(NamedColor::Black),
-            "dark_blue" => Ok(NamedColor::DarkBlue),
-            "dark_green" => Ok(NamedColor::DarkGreen),
-            "dark_aqua" => Ok(NamedColor::DarkAqua),
-            "dark_red" => Ok(NamedColor::DarkRed),
-            "dark_purple" => Ok(NamedColor::DarkPurple),
-            "gold" => Ok(NamedColor::Gold),
-            "gray" => Ok(NamedColor::Gray),
-            "dark_gray" => Ok(NamedColor::DarkGray),
-            "blue" => Ok(NamedColor::Blue),
-            "green" => Ok(NamedColor::Green),
-            "aqua" => Ok(NamedColor::Aqua),
-            "red" => Ok(NamedColor::Red),
-            "light_purple" => Ok(NamedColor::LightPurple),
-            "yellow" => Ok(NamedColor::Yellow),
-            "white" => Ok(NamedColor::White),
-            _ => Err(ColorError),
-        }
+        Self::ALL
+            .into_iter()
+            .find(|color| color.name() == value)
+            .ok_or(ColorError)
     }
 }
 
