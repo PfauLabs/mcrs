@@ -1,4 +1,5 @@
 use bevy_ecs::component::Component;
+use mcrs_minecraft_numeric::bit_u128;
 
 #[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct MenuButtons {
@@ -9,16 +10,12 @@ impl MenuButtons {
     #[must_use]
     pub fn with(self, entry: u16) -> Self {
         Self {
-            bits: self.bits | bit(entry),
+            bits: self.bits | bit_u128(entry),
         }
     }
 
     #[must_use]
     pub fn contains(&self, entry: u16) -> bool {
-        self.bits & bit(entry) != 0
+        self.bits & bit_u128(entry) != 0
     }
-}
-
-fn bit(entry: u16) -> u128 {
-    1u128.checked_shl(u32::from(entry)).unwrap_or(0)
 }

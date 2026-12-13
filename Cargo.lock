@@ -6019,6 +6019,7 @@ version = "0.5.8"
 dependencies = [
  "mcrs_minecraft_container_click",
  "mcrs_minecraft_inventory_drag",
+ "mcrs_minecraft_numeric",
 ]
 
 [[package]]
@@ -6842,6 +6843,7 @@ dependencies = [
  "bevy_ecs",
  "mcrs_minecraft_engine_slots",
  "mcrs_minecraft_inventory_menu",
+ "mcrs_minecraft_numeric",
  "mcrs_minecraft_text",
 ]
 
@@ -8575,6 +8577,7 @@ name = "mcrs_minecraft_inventory_drag"
 version = "0.5.8"
 dependencies = [
  "mcrs_minecraft_inventory_transaction",
+ "mcrs_minecraft_numeric",
 ]
 
 [[package]]
