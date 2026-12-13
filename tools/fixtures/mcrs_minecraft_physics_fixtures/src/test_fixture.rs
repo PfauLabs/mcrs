@@ -1,6 +1,7 @@
 use glam::DVec3;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
+use mcrs_minecraft_entity_key::mix;
 
 use crate::TestBlocks;
 use crate::TestWorld;
@@ -82,7 +83,7 @@ pub struct TestRng(pub u64);
 
 impl TestRng {
     pub fn next_u64(&mut self) -> u64 {
-        let value = split_mix(self.0);
+        let value = mix(self.0);
         self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
         value
     }
@@ -98,11 +99,4 @@ impl TestRng {
     pub fn chance(&mut self, numerator: u64, denominator: u64) -> bool {
         self.next_u64() % denominator < numerator
     }
-}
-
-fn split_mix(value: u64) -> u64 {
-    let mut z = value.wrapping_add(0x9E37_79B9_7F4A_7C15);
-    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-    z ^ (z >> 31)
 }

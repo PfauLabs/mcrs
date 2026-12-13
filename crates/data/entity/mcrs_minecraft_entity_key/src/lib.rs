@@ -15,7 +15,7 @@ pub use birth_sequences::BirthSequences;
 pub use birth_source::BirthSource;
 pub use cause::Cause;
 pub use entity_id::EntityId;
-pub use entity_uuid::EntityUuid;
+pub use entity_uuid::{EntityUuid, mix};
 pub use keyed_stream::KeyedStream;
 pub use tile_key::TILE_WIDTH;
 pub use tile_key::TileKey;
