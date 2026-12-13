@@ -83,8 +83,7 @@ fn save_options(options: Res<ClientOptions>, mut file: ResMut<OptionsFile>) {
 fn save_options_at_exit(options: Res<ClientOptions>, mut file: ResMut<OptionsFile>) {
     let file = file.bypass_change_detection();
     if let Some(write) = file.write.take() {
-        let _ = block_on(write);
-        file.failed = false;
+        file.failed = block_on(write).is_err();
     }
     if (file.owed || file.failed)
         && let Some(text) = options_text(&options)
@@ -112,6 +111,7 @@ fn write_options(path: &Path, text: &str) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use bevy::app::TaskPoolPlugin;
+    use bevy::ecs::system::RunSystemOnce;
 
     use super::*;
 
@@ -175,6 +175,32 @@ mod tests {
         let saved: ClientOptions =
             serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
         assert_eq!(saved.fov, 90);
+        std::fs::remove_file(&path).unwrap();
+    }
+
+    #[test]
+    fn an_in_flight_write_that_failed_is_retried_at_exit() {
+        let path =
+            std::env::temp_dir().join(format!("mcrs-options-inflight-{}.json", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        let mut app = App::new();
+        app.insert_resource(ClientOptions::default())
+            .add_plugins((
+                TaskPoolPlugin::default(),
+                OptionsFilePlugin { path: path.clone() },
+            ))
+            .init_resource::<ButtonInput<MouseButton>>();
+        app.update();
+        app.world_mut().resource_mut::<OptionsFile>().write =
+            Some(IoTaskPool::get().spawn(async { Err(io::Error::other("the disk is full")) }));
+
+        app.world_mut()
+            .run_system_once(save_options_at_exit)
+            .unwrap();
+        assert!(
+            path.exists(),
+            "the exit writes again after the failed write"
+        );
         std::fs::remove_file(&path).unwrap();
     }
 
