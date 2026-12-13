@@ -5,7 +5,7 @@ use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::{RegistryValue, ResourceLocationBuf};
 use mcrs_minecraft_worldgen_feature::pool::{PoolElement, TemplatePool};
 use mcrs_minecraft_worldgen_feature::proto::{Feature, PlacedFeature};
-use mcrs_minecraft_worldgen_feature::template::FrozenTemplate;
+use mcrs_minecraft_worldgen_feature::template::{FrozenTemplate, TemplateError};
 use mcrs_minecraft_worldgen_structure::Structure;
 use std::collections::BTreeSet;
 use thiserror::Error;
@@ -105,7 +105,7 @@ impl TemplateNames {
 pub(crate) fn check_block_entity_ids(
     location: &ResourceLocationBuf,
     template: &FrozenTemplate,
-) -> Result<(), String> {
+) -> Result<(), TemplateError> {
     for block in template.palettes.iter().flat_map(|palette| palette.iter()) {
         let Some(nbt) = &block.nbt else { continue };
         let id = nbt.get_string("id");
@@ -116,10 +116,11 @@ pub(crate) fn check_block_entity_ids(
         }) {
             continue;
         }
-        return Err(format!(
-            "{location}: block entity at {:?} has id {id:?}, which is not modelled",
-            block.pos.map(i32::from)
-        ));
+        return Err(TemplateError::UnmodelledBlockEntity {
+            id: location.clone(),
+            pos: block.pos.map(i32::from),
+            block_entity: id.map(str::to_owned),
+        });
     }
     Ok(())
 }

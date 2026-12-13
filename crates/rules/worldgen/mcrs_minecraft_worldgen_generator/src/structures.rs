@@ -337,7 +337,7 @@ where
     let (template, manifest) = template
         .freeze(location, &inputs.resolve)
         .map_err(|error| error.to_string())?;
-    check_block_entity_ids(location, &template)?;
+    check_block_entity_ids(location, &template).map_err(|error| error.to_string())?;
     Ok(push_template(frozen, location, template, manifest))
 }
 

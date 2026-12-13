@@ -926,9 +926,7 @@ pub(crate) fn compile_generator(
             max_empty_corners_allowed,
         } => {
             if fossil_structures.0.len() != overlay_structures.0.len() {
-                return Err(FeatureCompileError::Template(
-                    "fossil structure lists must be equal lengths".to_owned(),
-                ));
+                return Err(FeatureCompileError::FossilListLengths);
             }
             let pairs = fossil_structures
                 .0
@@ -994,7 +992,7 @@ fn freeze_feature_template(
         .ok_or_else(|| FeatureCompileError::UnknownTemplate(id.clone()))?;
     let (frozen, _) = template
         .freeze(id, &|state| resolve_palette_state(resolver.blocks(), state))
-        .map_err(|error| FeatureCompileError::Template(error.to_string()))?;
+        .map_err(FeatureCompileError::Template)?;
     check_block_entity_ids(id, &frozen).map_err(FeatureCompileError::Template)?;
     Ok(frozen)
 }

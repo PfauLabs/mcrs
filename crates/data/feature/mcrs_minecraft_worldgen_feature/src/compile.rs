@@ -15,7 +15,7 @@ use super::placer::{BiomeMask, Modifier, Predicate, Rule, StateMask, single_stat
 use super::proto::{Feature, FeatureStepList, PlacedFeature, PlacedFeatureSet, ProcessorList};
 use super::rule_test::RuleTest;
 use super::sort::build_features_per_step;
-use crate::template::Template;
+use crate::template::{Template, TemplateError};
 use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_block_predicate::block_state::BlockState;
 use mcrs_minecraft_block_predicate::predicate::{BlockPredicate, Offset};
@@ -39,7 +39,9 @@ pub enum FeatureCompileError {
     #[error("unknown block state provider: {0}")]
     UnknownBlockStateProvider(ResourceLocationBuf),
     #[error("template {0}")]
-    Template(String),
+    Template(TemplateError),
+    #[error("fossil structure lists must be equal lengths")]
+    FossilListLengths,
     #[error("feature order cycle through {0}")]
     FeatureCycle(String),
     #[error("unknown block state: {0}")]
