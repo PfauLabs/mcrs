@@ -6,7 +6,7 @@ use mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD;
 use mcrs_minecraft_engine_bridge::DimInputs;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
 use mcrs_minecraft_engine_channel::{CommandHandoff, SourceState, ToDim};
-use mcrs_minecraft_engine_dimensions::RunningDimensions;
+use mcrs_minecraft_engine_dimension::RunningDimensions;
 use mcrs_minecraft_engine_session::PlayerSession;
 
 use mcrs_minecraft_lang::Language;

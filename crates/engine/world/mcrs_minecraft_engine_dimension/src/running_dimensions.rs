@@ -1,4 +1,3 @@
-use alloc::vec::Vec;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::resource::Resource;
 use mcrs_minecraft_dimension_key::dimension_keys::{OVERWORLD, THE_END, THE_NETHER};

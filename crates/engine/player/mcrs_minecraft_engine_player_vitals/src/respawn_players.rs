@@ -8,7 +8,7 @@ use mcrs_minecraft_damage::{HitRecord, Vitals};
 use mcrs_minecraft_engine_bus::{GameTime, OutboundPlayerPacket, PacketPayload};
 use mcrs_minecraft_engine_damage::RespawnRequest;
 use mcrs_minecraft_engine_dimension::DimensionLabel;
-use mcrs_minecraft_engine_dimensions::{RunningDimension, RunningDimensions};
+use mcrs_minecraft_engine_dimension::{RunningDimension, RunningDimensions};
 use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, Player, Transform};
 use mcrs_minecraft_engine_player::HiddenPlayer;
 use mcrs_minecraft_engine_player_flow::Arrival;

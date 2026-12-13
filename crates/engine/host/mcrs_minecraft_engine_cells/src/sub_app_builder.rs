@@ -25,7 +25,7 @@ use mcrs_minecraft_engine_dimension::{
     CellEntityIds, DimSpawnQueue, DimSpawnRequest, DimensionPlugins, DimensionTypeConfig,
     DimensionTypeId, HasSkyLight, HasWeather, LevelEntropy, WorldSave,
 };
-use mcrs_minecraft_engine_dimensions::{RunningDimension, RunningDimensions};
+use mcrs_minecraft_engine_dimension::{RunningDimension, RunningDimensions};
 use mcrs_minecraft_engine_player_flow::{DepartureRequests, OrderedPlayer};
 use mcrs_minecraft_engine_shared::{DimInboxDrain, InboundPlayerSpawn};
 

@@ -4,6 +4,7 @@ mod entity_births;
 mod entity_ids;
 mod game_rules;
 mod level_random;
+mod running_dimensions;
 mod sub_app;
 mod world_save;
 
@@ -22,6 +23,7 @@ pub use entity_ids::GlobalEntityId;
 pub use game_rules::GameRules;
 pub use level_random::LevelEntropy;
 pub use level_random::LevelRandom;
+pub use running_dimensions::{RunningDimension, RunningDimensions};
 pub use sub_app::AddDimensionPlugins;
 pub use sub_app::DimDespawnQueue;
 pub use sub_app::DimSpawnEnqueue;

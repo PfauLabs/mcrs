@@ -5,7 +5,7 @@ use glam::DVec3;
 use mcrs_minecraft_collision_table::BlockWorld;
 use mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD;
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionLabel, DimensionTypeConfig, GameRules};
-use mcrs_minecraft_engine_dimensions::{RunningDimension, RunningDimensions};
+use mcrs_minecraft_engine_dimension::{RunningDimension, RunningDimensions};
 use mcrs_minecraft_engine_entity::{Rotation, Transform};
 use mcrs_minecraft_engine_mob::PhysicsTables;
 use mcrs_minecraft_engine_section::{ColumnIndex, WorldView};

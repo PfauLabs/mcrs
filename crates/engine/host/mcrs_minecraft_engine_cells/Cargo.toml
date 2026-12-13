@@ -38,7 +38,6 @@ mcrs_minecraft_engine_column_lifecycle.workspace = true
 mcrs_minecraft_engine_column_streams.workspace = true
 mcrs_minecraft_engine_columns.workspace = true
 mcrs_minecraft_engine_dimension.workspace = true
-mcrs_minecraft_engine_dimensions.workspace = true
 mcrs_minecraft_engine_entity.workspace = true
 mcrs_minecraft_engine_player_state.workspace = true
 mcrs_minecraft_engine_registries.workspace = true

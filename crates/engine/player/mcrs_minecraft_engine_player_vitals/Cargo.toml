@@ -17,7 +17,6 @@ libm.workspace = true
 mcrs_minecraft_damage = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_player_state.workspace = true
 mcrs_minecraft_engine_bus.workspace = true
-mcrs_minecraft_engine_dimensions.workspace = true
 mcrs_minecraft_engine_damage.workspace = true
 mcrs_minecraft_entity_attribute = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
