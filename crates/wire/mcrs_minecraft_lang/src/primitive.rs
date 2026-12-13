@@ -2,13 +2,6 @@ use std::fmt::Write;
 
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 
-#[must_use]
-pub fn primitive_text(tag: &NbtTag) -> String {
-    let mut out = String::new();
-    write_primitive_text(tag, &mut out);
-    out
-}
-
 pub fn write_primitive_text(tag: &NbtTag, out: &mut String) {
     match tag {
         NbtTag::Byte(value) => _ = write!(out, "{value}"),
