@@ -1,8 +1,7 @@
 use bevy_app::App;
 use bevy_app::Plugin;
 
-use crate::end_drags::end_drags;
-use crate::start_drags::start_drags;
+use crate::menu_drag::{end_drags, start_drags};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct MenuClickPlugin;
