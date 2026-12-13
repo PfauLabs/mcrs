@@ -112,13 +112,6 @@ impl fmt::Display for NotCompleted {
 
 impl core::error::Error for NotCompleted {}
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum KnownError {
-    InvalidSession,
-    UserBanned,
-    InsufficientPrivileges,
-}
-
 #[derive(Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 struct ErrorBody {
@@ -131,15 +124,15 @@ impl ErrorBody {
         serde_json::from_slice(body).unwrap_or_default()
     }
 
-    fn known(&self) -> Option<KnownError> {
+    fn known(&self) -> Option<JoinFailure> {
         let error = self.error.as_deref()?;
         let is = |name: &str| error.eq_ignore_ascii_case(name);
         if is("ForbiddenOperationException") {
-            Some(KnownError::InvalidSession)
+            Some(JoinFailure::InvalidSession)
         } else if is("multiplayer.access.banned") || is("FORCED_USERNAME_CHANGE") {
-            Some(KnownError::UserBanned)
+            Some(JoinFailure::UserBanned)
         } else if is("InsufficientPrivilegesException") {
-            Some(KnownError::InsufficientPrivileges)
+            Some(JoinFailure::InsufficientPrivileges)
         } else {
             None
         }
@@ -147,9 +140,7 @@ impl ErrorBody {
 
     fn failure(self, status: u16) -> JoinFailure {
         match self.known() {
-            Some(KnownError::InvalidSession) => JoinFailure::InvalidSession,
-            Some(KnownError::UserBanned) => JoinFailure::UserBanned,
-            Some(KnownError::InsufficientPrivileges) => JoinFailure::InsufficientPrivileges,
+            Some(failure) => failure,
             None if status == 401 => JoinFailure::InvalidSession,
             None if status >= 500 => JoinFailure::ServersUnavailable,
             None => JoinFailure::Other(

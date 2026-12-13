@@ -19,11 +19,6 @@ impl Default for SessionCall {
     }
 }
 
-struct Answered {
-    status: u16,
-    body: Vec<u8>,
-}
-
 impl SessionCall {
     #[must_use]
     pub fn new() -> Self {
@@ -54,7 +49,15 @@ impl SessionCall {
             .send(request.body())
             .map_err(|_| NotCompleted)
             .and_then(read_answer);
-        classify_join(answered.as_ref().map(Answered::as_answer).map_err(|e| *e))
+        classify_join(
+            answered
+                .as_ref()
+                .map(|(status, body)| SessionAnswer {
+                    status: *status,
+                    body,
+                })
+                .map_err(|e| *e),
+        )
     }
 
     #[must_use]
@@ -66,20 +69,19 @@ impl SessionCall {
             .call()
             .map_err(|_| NotCompleted)
             .and_then(read_answer);
-        classify_has_joined(answered.as_ref().map(Answered::as_answer).map_err(|e| *e))
+        classify_has_joined(
+            answered
+                .as_ref()
+                .map(|(status, body)| SessionAnswer {
+                    status: *status,
+                    body,
+                })
+                .map_err(|e| *e),
+        )
     }
 }
 
-impl Answered {
-    fn as_answer(&self) -> SessionAnswer<'_> {
-        SessionAnswer {
-            status: self.status,
-            body: &self.body,
-        }
-    }
-}
-
-fn read_answer(response: ureq::http::Response<ureq::Body>) -> Result<Answered, NotCompleted> {
+fn read_answer(response: ureq::http::Response<ureq::Body>) -> Result<(u16, Vec<u8>), NotCompleted> {
     let status = response.status().as_u16();
     let body = response
         .into_body()
@@ -87,7 +89,7 @@ fn read_answer(response: ureq::http::Response<ureq::Body>) -> Result<Answered, N
         .limit(MAX_ANSWER_BYTES)
         .read_to_vec()
         .map_err(|_| NotCompleted)?;
-    Ok(Answered { status, body })
+    Ok((status, body))
 }
 
 #[cfg(test)]
