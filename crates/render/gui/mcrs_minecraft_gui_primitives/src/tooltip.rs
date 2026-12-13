@@ -82,7 +82,7 @@ impl Tooltip {
         }
         let kept = self.lines.len();
         lines(&mut self.lines);
-        if self.lines.len() == kept {
+        if self.lines.len() <= kept {
             return;
         }
         self.lines.drain(..kept);
