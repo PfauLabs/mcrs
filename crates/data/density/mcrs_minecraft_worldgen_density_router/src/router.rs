@@ -2,8 +2,6 @@ use crate::cell::CellBounds;
 use crate::cell_lattice::CellLattice;
 use crate::column_bound::ColumnBound;
 use crate::column_seeds::ColumnSeeds;
-#[cfg(feature = "jit")]
-use crate::jit_kernels::JitKernels;
 use crate::router_key::{RouterBuild, RouterKey};
 use glam::IVec3;
 use mcrs_minecraft_chunk::VoxelId;
@@ -21,6 +19,14 @@ use mcrs_minecraft_worldgen_density_function::{
 use mcrs_minecraft_worldgen_density_jit::{BlockJit, CellJit};
 #[cfg(feature = "jit")]
 use mcrs_minecraft_worldgen_density_jit_emit::CellGeometry;
+
+#[cfg(feature = "jit")]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct JitKernels {
+    pub cell_inputs: bool,
+    pub final_density: bool,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RouterBlocks {

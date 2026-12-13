@@ -1,7 +1,6 @@
 use crate::aquifer_config::AquiferConfig;
 use crate::beta::BetaTerrainNoises;
 use crate::compile::{CompileError, Compiler};
-use crate::noise_terrain::NoiseTerrain;
 use crate::router::{NoiseRouter, RouterBlocks};
 use crate::router_key::RouterBuild;
 use mcrs_minecraft_noise::interval::Interval;
@@ -14,6 +13,12 @@ use mcrs_minecraft_worldgen_density_function::{
     Aquifers, DensityFunctionHolder, NoiseGeneratorSettings,
 };
 use std::collections::BTreeMap;
+
+pub struct NoiseTerrain {
+    pub router: NoiseRouter,
+    pub aquifer: Option<AquiferConfig>,
+    pub beta: Option<BetaTerrainNoises>,
+}
 
 pub struct RouterBuilder<'a> {
     compiler: Compiler<'a>,
