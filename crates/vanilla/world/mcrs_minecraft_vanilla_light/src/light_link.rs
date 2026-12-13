@@ -6,9 +6,8 @@ use mcrs_voxel::ColumnPos;
 
 use mcrs_minecraft_light_engine::world::Edit;
 
-use crate::light_input::LightInput;
-use crate::light_output::LightOutput;
 use crate::light_stage::LightStage;
+use crate::light_stage_io::{LightInput, LightOutput};
 
 #[derive(Resource)]
 pub struct LightLink {

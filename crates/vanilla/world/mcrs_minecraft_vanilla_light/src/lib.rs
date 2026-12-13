@@ -1,11 +1,10 @@
 mod cold_light;
 mod dim_light_plugin;
 mod light_budget;
-mod light_input;
 mod light_link;
-mod light_output;
 mod light_plugin;
 mod light_stage;
+mod light_stage_io;
 mod lighting_plugin;
 mod pending_edits;
 

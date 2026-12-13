@@ -3,16 +3,17 @@ use rustc_hash::FxHashMap;
 use bevy_tasks::{AsyncComputeTaskPool, Task, TaskPool};
 use mcrs_engine_link::{InFlight, Stage, Step, TaskOutcome};
 use mcrs_minecraft_engine_session::min_column_distance;
-use mcrs_minecraft_light_engine::epoch::{LightUpdate, PublishedLight, SectionLight};
-use mcrs_minecraft_light_engine::field_area::FieldArea;
-use mcrs_minecraft_light_engine::level::SECTION_WIDTH;
-use mcrs_minecraft_light_engine::queue::{DEFAULT_PRIORITY, LightQueue, Priority};
-use mcrs_minecraft_light_engine::world::LightWorld;
+use mcrs_minecraft_light_engine::{
+    epoch::{LightUpdate, PublishedLight, SectionLight},
+    field_area::FieldArea,
+    level::SECTION_WIDTH,
+    queue::{DEFAULT_PRIORITY, LightQueue, Priority},
+    world::LightWorld,
+};
 use mcrs_voxel::{BlockPos, BoundingBox, ColumnPos, SectionPos};
 
 use crate::light_budget::LightBudget;
-use crate::light_input::LightInput;
-use crate::light_output::{LightOutput, LitColumn};
+use crate::light_stage_io::{LightInput, LightOutput, LitColumn};
 use crate::pending_edits::PendingEdits;
 
 pub const COLUMNS_PER_ROUND: usize = 1024;

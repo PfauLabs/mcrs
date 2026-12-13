@@ -11,16 +11,17 @@ use mcrs_minecraft_engine_columns::{
     ColdLightEdit, ColdStageLandSet, ColumnLight, ColumnProduction, LitSection,
 };
 use mcrs_minecraft_engine_entity::{Player, Transform};
-use mcrs_minecraft_light_engine::block::LightRegistry;
-use mcrs_minecraft_light_engine::level::LightBounds;
-use mcrs_minecraft_light_engine::world::{Edit, LightWorld};
+use mcrs_minecraft_light_engine::{
+    block::LightRegistry,
+    level::LightBounds,
+    world::{Edit, LightWorld},
+};
 use mcrs_voxel::ColumnPos;
 
 use crate::light_budget::LightBudget;
-use crate::light_input::LightInput;
 use crate::light_link::LightLink;
-use crate::light_output::LightOutput;
 use crate::light_stage::LightStage;
+use crate::light_stage_io::{LightInput, LightOutput};
 
 pub(crate) struct ColdLightPlugin {
     pub(crate) registry: Arc<LightRegistry>,

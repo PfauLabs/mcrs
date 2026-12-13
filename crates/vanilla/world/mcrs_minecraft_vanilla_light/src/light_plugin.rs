@@ -1,24 +1,21 @@
 use std::sync::Arc;
 
 use bevy_app::{App, Last, Plugin};
-use bevy_ecs::prelude::*;
-use bevy_ecs::schedule::InternedScheduleLabel;
+use bevy_ecs::{prelude::*, schedule::InternedScheduleLabel};
 use mcrs_engine_link::{Link, Placement};
 use rustc_hash::FxHashMap;
 
 use mcrs_minecraft_chunk::{BlockLight, SkyLight};
 use mcrs_minecraft_engine_column_lifecycle::{ColumnLightSettled, SectionRelit};
-use mcrs_minecraft_light_engine::block::LightRegistry;
-use mcrs_minecraft_light_engine::epoch::PublishedLight;
-use mcrs_minecraft_light_engine::level::LightBounds;
-use mcrs_minecraft_light_engine::world::LightWorld;
+use mcrs_minecraft_light_engine::{
+    block::LightRegistry, epoch::PublishedLight, level::LightBounds, world::LightWorld,
+};
 use mcrs_voxel::ColumnPos;
 
 use crate::light_budget::LightBudget;
-use crate::light_input::LightInput;
 use crate::light_link::LightLink;
-use crate::light_output::LightOutput;
 use crate::light_stage::LightStage;
+use crate::light_stage_io::{LightInput, LightOutput};
 
 #[derive(SystemSet, Hash, Eq, PartialEq, Debug, Clone)]
 pub enum LightSet {
