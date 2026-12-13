@@ -8874,6 +8874,7 @@ dependencies = [
 name = "mcrs_minecraft_item_shape"
 version = "0.5.8"
 dependencies = [
+ "mcrs_minecraft_fixtures",
  "mcrs_minecraft_item_component_key",
  "mcrs_minecraft_item_stack_fixtures",
  "mcrs_minecraft_nbt",
@@ -8888,6 +8889,7 @@ dependencies = [
 name = "mcrs_minecraft_item_shape_codec"
 version = "0.5.8"
 dependencies = [
+ "mcrs_minecraft_fixtures",
  "mcrs_minecraft_item_component_key",
  "mcrs_minecraft_item_shape",
  "mcrs_minecraft_item_stack_fixtures",
