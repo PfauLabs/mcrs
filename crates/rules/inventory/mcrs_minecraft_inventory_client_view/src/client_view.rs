@@ -1,8 +1,6 @@
+use crate::SlotView;
 use alloc::vec;
 use alloc::vec::Vec;
-
-use crate::SlotView;
-use crate::ViewSlot;
 
 #[derive(Clone, Debug)]
 pub struct ClientView {
@@ -43,4 +41,10 @@ impl ClientView {
             ViewSlot::Cursor => Some(&mut self.cursor),
         }
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ViewSlot {
+    Menu(usize),
+    Cursor,
 }

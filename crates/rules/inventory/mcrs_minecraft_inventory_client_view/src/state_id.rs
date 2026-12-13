@@ -1,5 +1,3 @@
-use crate::ClickSync;
-
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct StateId(u16);
 
@@ -26,4 +24,10 @@ impl StateId {
             ClickSync::FullContent
         }
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum ClickSync {
+    FullContent,
+    CompareEntries,
 }
