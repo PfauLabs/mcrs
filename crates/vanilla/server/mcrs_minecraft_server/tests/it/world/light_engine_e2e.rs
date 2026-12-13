@@ -329,6 +329,8 @@ fn the_column_under_the_player_is_lit_before_the_far_ones() {
         .next()
         .expect("the dimension entity");
     world.spawn((Player, Transform::from_xyz(8.0, 64.0, 8.0)));
+    app.update();
+    let world = host_app::sub_app(&mut app, label).world_mut();
     for (x, z) in SPREAD {
         for y in SECTIONS {
             let solid = y == STONE_SECTION_Y;
