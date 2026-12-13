@@ -1,16 +1,10 @@
-use std::borrow::ToOwned;
-use std::format;
 use std::io::Cursor;
-use std::string::String;
-use std::vec::Vec;
 
 use mcrs_minecraft_fixtures::unhex;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 
-use crate::build::Validate;
 use crate::golden::GOLDEN;
-use crate::reader::Reader;
-use crate::*;
+use mcrs_minecraft_snbt::*;
 
 fn hex(tag: &NbtTag) -> String {
     let mut bytes = Vec::new();
@@ -40,8 +34,8 @@ fn no_compound_has_two_keys(tag: &NbtTag) -> bool {
 fn parses_like_vanilla() {
     for case in &GOLDEN.parses {
         let input = &case.input;
-        let (_, end) = read_tag(input, 0).unwrap_or_else(|e| panic!("{input:?}: {e}"));
-        assert_eq!(validate(input), Ok(end), "validation of {input:?}");
+        read_tag(input, 0).unwrap_or_else(|e| panic!("{input:?}: {e}"));
+        assert_validation_agrees(input);
         let tag = parse_tag(input).unwrap_or_else(|e| panic!("{input:?}: {e}"));
         assert_eq!(write(&tag), case.snbt, "snbt of {input:?}");
         if no_compound_has_two_keys(&tag) {
@@ -132,9 +126,18 @@ fn the_text_form_spaces_entries_and_folds_deep_and_long_values() {
     }
 }
 
-fn validate(input: &str) -> Result<usize, SnbtError> {
-    let mut reader = Reader::new(input, 0, Validate);
-    reader.read().map(|_| reader.position())
+fn assert_validation_agrees(input: &str) {
+    match read_tag(input, 0) {
+        Ok((NbtTag::Compound(_), end)) => {
+            assert_eq!(check_compound(input, 0), Ok(end), "validation of {input:?}");
+        }
+        Ok(_) => assert!(check_compound(input, 0).is_err(), "validation of {input:?}"),
+        Err(error) => assert_eq!(
+            check_compound(input, 0),
+            Err(error),
+            "validation of {input:?}"
+        ),
+    }
 }
 
 fn rendered(input: &str, error: SnbtError) -> (usize, &'static str, String) {
@@ -297,7 +300,7 @@ fn a_failed_read_reports_the_first_record_at_the_furthest_position() {
         if key != NUMBER_PARSE_FAILURE {
             assert_eq!(actual_argument, argument, "argument of {input:?}");
         }
-        assert_eq!(validate(input), Err(error), "validation of {input:?}");
+        assert_validation_agrees(input);
     }
 }
 
@@ -374,7 +377,7 @@ fn a_read_gives_the_tag_of_its_form_and_stops_after_it() {
         let (tag, end) = read_tag(input, 0).unwrap_or_else(|e| panic!("{input:?}: {e}"));
         assert_eq!(write(&tag), compact, "{input:?}");
         assert_eq!(&input[end..], rest, "rest of {input:?}");
-        assert_eq!(validate(input), Ok(end), "validation of {input:?}");
+        assert_validation_agrees(input);
     }
 }
 
@@ -427,7 +430,7 @@ fn a_tag_deeper_than_512_levels_is_rejected_at_the_opening_of_level_513() {
     for (nested, position) in cases {
         let (_, end) = read_tag(&nested(512), 0).unwrap_or_else(|e| panic!("{e}"));
         assert_eq!(end, nested(512).len());
-        assert_eq!(validate(&nested(512)), Ok(end));
+        assert_validation_agrees(&nested(512));
         let deep = nested(513);
         let error = read_tag(&deep, 0).unwrap_err();
         assert_eq!(
@@ -436,7 +439,7 @@ fn a_tag_deeper_than_512_levels_is_rejected_at_the_opening_of_level_513() {
             "{}",
             &deep[..deep.len().min(16)]
         );
-        assert_eq!(validate(&deep), Err(error));
+        assert_validation_agrees(&deep);
     }
     assert_eq!(
         read_tag(&calls(512), 0).map(|(tag, _)| tag),

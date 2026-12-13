@@ -35,7 +35,7 @@ crates/data/storage/mcrs_minecraft_anvil/tests/fixtures/vanilla/chunk_terrain.nb
 crates/data/storage/mcrs_minecraft_anvil/tests/fixtures/vanilla/chunk_retrogen.nbt linguist-generated
 crates/data/storage/mcrs_minecraft_anvil/tests/fixtures/vanilla/chunk_retrogen_minimal.nbt linguist-generated
 crates/data/storage/mcrs_minecraft_save/tests/fixtures/vanilla/local_worlds.json linguist-generated
-crates/wire/mcrs_minecraft_snbt/src/fixtures/snbt.json linguist-generated
+crates/wire/mcrs_minecraft_snbt/tests/fixtures/snbt.json linguist-generated
 crates/data/stack/mcrs_minecraft_item_stack_hash/tests/fixtures/hash_ops.json linguist-generated
 crates/data/protocol/mcrs_minecraft_protocol_clientbound/tests/fixtures/text/vanilla.json linguist-generated
 crates/data/protocol/mcrs_minecraft_protocol_clientbound/tests/fixtures/text/probe.json linguist-generated

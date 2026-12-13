@@ -237,7 +237,7 @@ mod tests {
                 ("golden", "snbt".to_owned()),
                 (
                     "goldenIn",
-                    "/repo/crates/wire/mcrs_minecraft_snbt/src/fixtures/snbt.json".to_owned()
+                    "/repo/crates/wire/mcrs_minecraft_snbt/tests/fixtures/snbt.json".to_owned()
                 ),
                 ("goldenOut", "/tmp/out".to_owned()),
             ]

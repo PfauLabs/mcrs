@@ -1,6 +1,4 @@
-use std::string::String;
 use std::sync::LazyLock;
-use std::vec::Vec;
 
 use mcrs_minecraft_fixtures::fixture;
 use serde::Deserialize;
