@@ -162,7 +162,7 @@ fn on_login(
     mut entities: ResMut<NetworkEntities>,
     mut commands: Commands,
 ) {
-    entities.despawn_all(&mut commands);
+    entities.despawn_all(commands.reborrow());
 }
 
 fn on_respawn(
@@ -170,7 +170,7 @@ fn on_respawn(
     mut entities: ResMut<NetworkEntities>,
     mut commands: Commands,
 ) {
-    entities.despawn_all(&mut commands);
+    entities.despawn_all(commands.reborrow());
 }
 
 fn on_rotate_head(

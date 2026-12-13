@@ -21,7 +21,7 @@ impl NetworkEntities {
         self.0.remove(&network_id)
     }
 
-    pub(crate) fn despawn_all(&mut self, commands: &mut Commands) {
+    pub(crate) fn despawn_all(&mut self, mut commands: Commands) {
         for (_, entity) in self.0.drain() {
             commands.entity(entity).try_despawn();
         }
@@ -37,5 +37,5 @@ pub(crate) fn clear_network_entities(
     mut entities: ResMut<NetworkEntities>,
     mut commands: Commands,
 ) {
-    entities.despawn_all(&mut commands);
+    entities.despawn_all(commands.reborrow());
 }
