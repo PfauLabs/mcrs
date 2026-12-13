@@ -1,5 +1,6 @@
 use alloc::string::String;
 use alloc::vec::Vec;
+use core::fmt::Display;
 use core::fmt::Write;
 
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
@@ -7,6 +8,8 @@ use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 
 use crate::java_number::write_java_number;
 use crate::text;
+
+pub(crate) const FOLD: &str = "<...>";
 
 pub fn write(tag: &NbtTag) -> String {
     let mut out = String::new();
@@ -18,7 +21,7 @@ pub fn write_compound(compound: &NbtCompound) -> String {
     write(&NbtTag::Compound(compound.clone()))
 }
 
-fn write_tag(tag: &NbtTag, out: &mut String) {
+pub(crate) fn write_tag(tag: &NbtTag, out: &mut String) {
     match tag {
         NbtTag::End => out.push_str("END"),
         NbtTag::Byte(v) => _ = write!(out, "{v}b"),
@@ -29,35 +32,17 @@ fn write_tag(tag: &NbtTag, out: &mut String) {
         NbtTag::Double(v) => _ = write_java_number(out, *v).and_then(|()| out.write_char('d')),
         NbtTag::String(v) => quote_and_escape(v, out),
         NbtTag::ByteArray(v) => {
-            out.push_str("[B;");
-            for (i, b) in v.iter().enumerate() {
-                if i > 0 {
-                    out.push(',');
-                }
-                _ = write!(out, "{}B", *b as i8);
-            }
-            out.push(']');
+            write_array(
+                'B',
+                v.iter().map(|byte| *byte as i8),
+                "B",
+                "",
+                usize::MAX,
+                out,
+            );
         }
-        NbtTag::IntArray(v) => {
-            out.push_str("[I;");
-            for (i, n) in v.iter().enumerate() {
-                if i > 0 {
-                    out.push(',');
-                }
-                _ = write!(out, "{n}");
-            }
-            out.push(']');
-        }
-        NbtTag::LongArray(v) => {
-            out.push_str("[L;");
-            for (i, n) in v.iter().enumerate() {
-                if i > 0 {
-                    out.push(',');
-                }
-                _ = write!(out, "{n}L");
-            }
-            out.push(']');
-        }
+        NbtTag::IntArray(v) => write_array('I', v.iter(), "", "", usize::MAX, out),
+        NbtTag::LongArray(v) => write_array('L', v.iter(), "L", "", usize::MAX, out),
         NbtTag::List(v) => {
             out.push('[');
             for (i, tag) in v.iter().enumerate() {
@@ -125,4 +110,26 @@ pub(crate) fn quote_and_escape(input: &str, out: &mut String) {
         }
     }
     out.push(quote);
+}
+
+pub(crate) fn write_array<T: Display>(
+    letter: char,
+    elements: impl ExactSizeIterator<Item = T>,
+    suffix: &str,
+    gap: &str,
+    shown: usize,
+    out: &mut String,
+) {
+    let folded = elements.len() > shown;
+    let _ = write!(out, "[{letter};");
+    for (index, element) in elements.take(shown).enumerate() {
+        if index > 0 {
+            out.push(',');
+        }
+        let _ = write!(out, "{gap}{element}{suffix}");
+    }
+    if folded {
+        let _ = write!(out, ",{FOLD}");
+    }
+    out.push(']');
 }

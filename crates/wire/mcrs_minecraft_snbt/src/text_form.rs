@@ -1,14 +1,14 @@
 use alloc::string::String;
-use core::fmt::Display;
 use core::fmt::Write;
 
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 
-use crate::java_number::write_java_number;
 use crate::text;
+use crate::write;
+use crate::write::FOLD;
 use crate::write::quote_and_escape;
+use crate::write::write_array;
 
-const FOLD: &str = "<...>";
 const FOLDED_LEVEL: usize = 64;
 const SHOWN_ELEMENTS: usize = 128;
 
@@ -21,19 +21,18 @@ pub fn text_form(tag: &NbtTag) -> String {
 
 fn write_tag(tag: &NbtTag, level: usize, out: &mut String) {
     match tag {
-        NbtTag::End => out.push_str("END"),
-        NbtTag::Byte(v) => _ = write!(out, "{v}b"),
-        NbtTag::Short(v) => _ = write!(out, "{v}s"),
-        NbtTag::Int(v) => _ = write!(out, "{v}"),
-        NbtTag::Long(v) => _ = write!(out, "{v}L"),
-        NbtTag::Float(v) => _ = write_java_number(out, *v).and_then(|()| out.write_char('f')),
-        NbtTag::Double(v) => _ = write_java_number(out, *v).and_then(|()| out.write_char('d')),
-        NbtTag::String(v) => quote_and_escape(v, out),
         NbtTag::ByteArray(v) => {
-            write_array('B', v.iter().map(|byte| *byte as i8), "b", out);
+            write_array(
+                'B',
+                v.iter().map(|byte| *byte as i8),
+                "b",
+                " ",
+                SHOWN_ELEMENTS,
+                out,
+            );
         }
-        NbtTag::IntArray(v) => write_array('I', v.iter(), "", out),
-        NbtTag::LongArray(v) => write_array('L', v.iter(), "L", out),
+        NbtTag::IntArray(v) => write_array('I', v.iter(), "", " ", SHOWN_ELEMENTS, out),
+        NbtTag::LongArray(v) => write_array('L', v.iter(), "L", " ", SHOWN_ELEMENTS, out),
         NbtTag::List(v) if v.is_empty() => out.push_str("[]"),
         NbtTag::List(_) if level >= FOLDED_LEVEL => _ = write!(out, "[{FOLD}]"),
         NbtTag::List(v) => {
@@ -64,25 +63,6 @@ fn write_tag(tag: &NbtTag, level: usize, out: &mut String) {
             }
             out.push('}');
         }
+        _ => write::write_tag(tag, out),
     }
-}
-
-fn write_array<T: Display>(
-    letter: char,
-    elements: impl ExactSizeIterator<Item = T>,
-    suffix: &str,
-    out: &mut String,
-) {
-    let folded = elements.len() > SHOWN_ELEMENTS;
-    let _ = write!(out, "[{letter};");
-    for (index, element) in elements.take(SHOWN_ELEMENTS).enumerate() {
-        if index > 0 {
-            out.push(',');
-        }
-        let _ = write!(out, " {element}{suffix}");
-    }
-    if folded {
-        let _ = write!(out, ",{FOLD}");
-    }
-    out.push(']');
 }
