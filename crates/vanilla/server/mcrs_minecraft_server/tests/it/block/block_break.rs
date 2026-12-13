@@ -1,10 +1,8 @@
 use bevy_app::Last;
 use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::entity::Entity;
-use bevy_ecs::message::{MessageReader, Messages};
+use bevy_ecs::message::Messages;
 use bevy_ecs::query::With;
-use bevy_ecs::resource::Resource;
-use bevy_ecs::system::ResMut;
 use bevy_math::{DVec3, IVec3};
 use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
@@ -13,9 +11,7 @@ use mcrs_minecraft_block_entity::GeneratedBlockEntity;
 use mcrs_minecraft_core::{Direction, Versioned};
 use mcrs_minecraft_engine_block_update::BlockSetRequest;
 use mcrs_minecraft_engine_bridge::SessionConnection;
-use mcrs_minecraft_engine_bus::{
-    BlockActionAck, ColumnChange, OutboundPlayerPacket, PacketPayload, PacketTarget,
-};
+use mcrs_minecraft_engine_bus::{ColumnChange, PacketPayload, PacketTarget};
 use mcrs_minecraft_engine_column_streams::ColumnStreams;
 use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, GameRules, InDimension};
 use mcrs_minecraft_engine_entity::Transform;
@@ -50,31 +46,12 @@ use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, LocalPos, SectionPos};
 
 use crate::host_app::{self, PlayServer};
 use crate::mock_connection::make_mock_raw_connection;
+use crate::support::{Captured, Out, capture, ticks};
 
 const BREAKER: Uuid = Uuid::from_u128(1);
 const STONE: &str = "minecraft:stone";
 const NEAR: BlockPos = BlockPos::new(10, 64, 8);
 const FAR: BlockPos = BlockPos::new(20, 64, 8);
-
-enum Out {
-    Packet(OutboundPlayerPacket),
-    Change(ColumnChange),
-    Ack(BlockActionAck),
-}
-
-#[derive(Resource, Default)]
-struct Captured(Vec<Out>);
-
-fn capture(
-    mut packets: MessageReader<OutboundPlayerPacket>,
-    mut changes: MessageReader<ColumnChange>,
-    mut acks: MessageReader<BlockActionAck>,
-    mut captured: ResMut<Captured>,
-) {
-    captured.0.extend(packets.read().cloned().map(Out::Packet));
-    captured.0.extend(changes.read().cloned().map(Out::Change));
-    captured.0.extend(acks.read().copied().map(Out::Ack));
-}
 
 #[derive(Clone, Copy)]
 enum Client {
@@ -95,11 +72,6 @@ fn server() -> PlayServer {
     sub_app.init_resource::<Captured>();
     sub_app.add_systems(Last, capture);
     server
-}
-
-fn ticks(server: &mut PlayServer, n: usize) -> Vec<Out> {
-    server.ticks_all(n);
-    std::mem::take(&mut server.world().resource_mut::<Captured>().0)
 }
 
 fn start_action(pos: BlockPos, sequence: i32) -> ServerboundPlayerAction {
@@ -335,30 +307,24 @@ fn brk_brk_003_an_observer_gets_the_level_event_and_then_the_new_state() {
     );
 }
 
-fn assert_refused_with_the_state(mode: GameMode) {
-    let mut server = server();
-    let stone = default_state(&mut server, STONE);
-
-    let answer = break_at(&mut server, mode, stone, NEAR);
-
-    assert_eq!(
-        answer.breaker,
-        [
-            format!("block_update {}", stone.number()),
-            "ack 5".to_owned()
-        ]
-    );
-    assert_eq!(answer.watcher, Vec::<String>::new());
-}
-
 #[test]
-fn brk_ref_001_adventure_mode_gets_the_current_state_and_then_the_ack() {
-    assert_refused_with_the_state(GameMode::Adventure);
-}
+fn brk_ref_001_adventure_and_spectator_modes_get_the_current_state_and_then_the_ack() {
+    for mode in [GameMode::Adventure, GameMode::Spectator] {
+        let mut server = server();
+        let stone = default_state(&mut server, STONE);
 
-#[test]
-fn brk_ref_001_spectator_mode_gets_the_current_state_and_then_the_ack() {
-    assert_refused_with_the_state(GameMode::Spectator);
+        let answer = break_at(&mut server, mode, stone, NEAR);
+
+        assert_eq!(
+            answer.breaker,
+            [
+                format!("block_update {}", stone.number()),
+                "ack 5".to_owned()
+            ],
+            "{mode:?}"
+        );
+        assert_eq!(answer.watcher, Vec::<String>::new(), "{mode:?}");
+    }
 }
 
 #[test]
@@ -1719,30 +1685,18 @@ fn brk_loot_002_a_registry_reload_bakes_the_loot_again_and_a_break_still_drops()
 }
 
 #[test]
-fn loot_src_006_a_peony_broken_at_its_upper_part_drops_one_peony() {
-    let mut server = looting_server();
-    let lower = part_state(&mut server, "minecraft:peony", &[("half", "lower")]);
-    let upper = part_state(&mut server, "minecraft:peony", &[("half", "upper")]);
-    let above = NEAR + IVec3::Y;
-    let breaker = breaker_at(&mut server, GameMode::Survival, lower, NEAR);
-    place(&mut server, &breaker, above, upper);
+fn loot_src_006_a_peony_broken_at_either_part_drops_one_peony() {
+    for broken in [NEAR + IVec3::Y, NEAR] {
+        let mut server = looting_server();
+        let lower = part_state(&mut server, "minecraft:peony", &[("half", "lower")]);
+        let upper = part_state(&mut server, "minecraft:peony", &[("half", "upper")]);
+        let breaker = breaker_at(&mut server, GameMode::Survival, lower, NEAR);
+        place(&mut server, &breaker, NEAR + IVec3::Y, upper);
 
-    send(&mut server, &breaker, &start_action(above, 5));
+        send(&mut server, &breaker, &start_action(broken, 5));
 
-    assert_eq!(item_entities(&mut server), one(Item::Peony));
-}
-
-#[test]
-fn loot_src_006_a_peony_broken_at_its_lower_part_drops_one_peony() {
-    let mut server = looting_server();
-    let lower = part_state(&mut server, "minecraft:peony", &[("half", "lower")]);
-    let upper = part_state(&mut server, "minecraft:peony", &[("half", "upper")]);
-    let breaker = breaker_at(&mut server, GameMode::Survival, lower, NEAR);
-    place(&mut server, &breaker, NEAR + IVec3::Y, upper);
-
-    send(&mut server, &breaker, &start_action(NEAR, 5));
-
-    assert_eq!(item_entities(&mut server), one(Item::Peony));
+        assert_eq!(item_entities(&mut server), one(Item::Peony), "{broken:?}");
+    }
 }
 
 #[test]

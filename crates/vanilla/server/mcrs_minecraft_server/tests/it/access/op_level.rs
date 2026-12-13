@@ -14,12 +14,12 @@ use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundGameEvent;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChangeGameMode;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
 use mcrs_minecraft_registries::Named;
-use mcrs_minecraft_text::{Color, IntoText};
 use mcrs_minecraft_vanilla_access::AccessCommandsPlugin;
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
 
 use crate::host_app::{self, PlayServer, sent_to};
+use crate::support::{failed, named};
 
 const ADMIN: Uuid = Uuid::from_u128(1);
 
@@ -135,14 +135,6 @@ fn run(server: &mut PlayServer, source: Entity, target: Entity, line: &str) -> A
         source,
         target: sent_to(session(target), packets),
     }
-}
-
-fn named(key: &'static str, name: &str) -> Text<Named> {
-    Text::translate(key, vec![name.to_owned().into_text()])
-}
-
-fn failed(key: &'static str) -> Text<Named> {
-    Text::translate(key, Vec::<Text<Named>>::new()).color(Color::RED)
 }
 
 #[test]

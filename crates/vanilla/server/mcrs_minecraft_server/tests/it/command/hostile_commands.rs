@@ -1,8 +1,6 @@
 use bevy_ecs::entity::Entity;
 use mcrs_minecraft_command_engine::CommandPlugin;
-use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
 use mcrs_minecraft_server::VanillaEntityPhysicsPlugin;
 use mcrs_minecraft_text::{Color, TextContent};
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
@@ -11,7 +9,7 @@ use mcrs_minecraft_vanilla_server_state::ServerStateCommandsPlugin;
 
 use crate::command::commands::load_stone_column;
 use crate::host_app::{self, PlayServer};
-use crate::support::chats;
+use crate::support::replies;
 
 const OPERATOR: Uuid = Uuid::from_u128(1);
 const PIG: &str = "00000009-0000-0009-0000-000900000009";
@@ -26,13 +24,7 @@ fn start() -> PlayServer {
 }
 
 fn answer(server: &mut PlayServer, operator: Entity, line: &str) -> (String, bool) {
-    let packets = server.send(
-        operator,
-        &ServerboundChatCommand {
-            command: Bounded(line),
-        },
-    );
-    let reply = chats(&packets)
+    let reply = replies(server, operator, line)
         .pop()
         .unwrap_or_else(|| panic!("{line} gets an answer"));
     let TextContent::Translate { translate, .. } = &reply.content else {

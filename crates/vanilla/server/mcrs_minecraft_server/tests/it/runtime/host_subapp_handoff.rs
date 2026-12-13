@@ -26,29 +26,9 @@ use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 
 use mcrs_minecraft_engine_login::configuration::initial_player_spawn;
 
-use crate::support;
+use crate::support::{self, row, rows_hold};
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
-use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
-
-fn row(failed: &mut Vec<String>, name: &str, check: impl FnOnce()) {
-    if let Err(payload) = catch_unwind(AssertUnwindSafe(check)) {
-        let message = payload
-            .downcast_ref::<String>()
-            .map(String::as_str)
-            .or_else(|| payload.downcast_ref::<&str>().copied())
-            .unwrap_or("panicked");
-        failed.push(format!("{name}: {message}"));
-    }
-}
-
-fn rows_hold(failed: Vec<String>) {
-    assert!(
-        failed.is_empty(),
-        "failing rows, the first is the cause:\n{}",
-        failed.join("\n")
-    );
-}
 
 fn build_host_app() -> App {
     let mut app = crate::host_app::make_host_app();

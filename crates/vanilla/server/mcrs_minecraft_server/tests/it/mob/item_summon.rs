@@ -3,8 +3,6 @@ use bevy_math::DVec3;
 use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_engine_item::Dropped;
 use mcrs_minecraft_item_stack::Count;
-use mcrs_minecraft_item_stack_fixtures::report_names;
-use mcrs_minecraft_item_table::{DefinitionFile, ItemTable, bake};
 use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
@@ -15,34 +13,13 @@ use mcrs_minecraft_vanilla_command_set::VanillaCommands;
 
 use crate::command::commands::load_stone_column;
 use crate::host_app::{self, PlayServer};
-use crate::support::chats;
+use crate::support::{chats, stone_items};
 
 const OPERATOR: Uuid = Uuid::from_u128(1);
 
-fn table() -> ItemTable {
-    let files: Vec<String> = ["air", "stone"]
-        .iter()
-        .zip(0..)
-        .map(|(name, id)| {
-            format!(
-                r#"{{"minecraft:item":{{"description":{{"identifier":"minecraft:{name}","protocol_id":{id}}},"components":{{"minecraft:max_stack_size":64}}}}}}"#
-            )
-        })
-        .collect();
-    bake(
-        files.iter().map(|bytes| DefinitionFile {
-            name: "test",
-            bytes: bytes.as_bytes(),
-        }),
-        report_names().expect("the report names load"),
-    )
-    .expect("the test items bake")
-    .table
-}
-
 fn start() -> PlayServer {
     let mut app = host_app::make_host_app();
-    app.insert_resource(table());
+    app.insert_resource(stone_items());
     app.add_plugins(CommandPlugin::<VanillaCommands>::new());
     app.add_plugins(VanillaCommandsPlugin);
     app.add_plugins(VanillaEntityPhysicsPlugin);

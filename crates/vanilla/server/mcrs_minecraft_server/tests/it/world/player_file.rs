@@ -5,27 +5,14 @@ use mcrs_minecraft_engine_player_flow::{UnreadablePlayerDat, load_player, write_
 use mcrs_minecraft_engine_shared::{CaptureCause, GameProfile, PlayerFlying};
 use mcrs_minecraft_game_mode::PlayerGameMode;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_save::{PlayerDat, read_player_dat, write_player_dat};
 
 use crate::host_app::{label_of, world as dimension_world};
+use crate::support::{slot_stack, stack};
 use crate::world::world_server::{OVERWORLD, WorldServer};
 
 const KEYS: [&str; 4] = ["Inventory", "EnderItems", "SelectedItemSlot", "equipment"];
-
-fn stack(id: &str, count: i32) -> NbtCompound {
-    let mut stack = NbtCompound::new();
-    stack.put_string("id", id.to_owned());
-    stack.put_int("count", count);
-    stack
-}
-
-fn slot_stack(slot: i8, id: &str, count: i32) -> NbtTag {
-    let mut stack = stack(id, count);
-    stack.put_byte("Slot", slot);
-    NbtTag::Compound(stack)
-}
 
 fn vanilla_player() -> PlayerDat {
     let mut dat = PlayerDat::default();

@@ -1,15 +1,11 @@
 use bevy_app::{App, Last};
 use bevy_ecs::entity::Entity;
-use bevy_ecs::message::{MessageReader, Messages};
-use bevy_ecs::resource::Resource;
-use bevy_ecs::system::ResMut;
+use bevy_ecs::message::Messages;
 use bevy_math::{DVec3, IVec3, Vec3};
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_core::{Direction, Look};
 use mcrs_minecraft_engine_block_update::BlockSetRequest;
-use mcrs_minecraft_engine_bus::{
-    BlockActionAck, ColumnChange, OutboundPlayerPacket, PacketPayload, PacketTarget,
-};
+use mcrs_minecraft_engine_bus::{PacketPayload, PacketTarget};
 use mcrs_minecraft_engine_column_streams::ColumnStreams;
 use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, InDimension};
 use mcrs_minecraft_engine_entity::Transform;
@@ -23,8 +19,6 @@ use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::{Count, Kind};
-use mcrs_minecraft_item_stack_fixtures::report_names;
-use mcrs_minecraft_item_table::{DefinitionFile, ItemTable, bake};
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_field::Hand;
@@ -41,61 +35,15 @@ use mcrs_minecraft_text::TextContent;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, SectionPos};
 
 use crate::host_app::{self, PlayServer};
-use crate::support::chats;
+use crate::support::{Captured, Out, capture, chats, stone_items, ticks};
 
 const PLACER: Uuid = Uuid::from_u128(1);
 const STONE: Kind = Kind(1);
-
-#[derive(Resource, Default)]
-struct Captured(Vec<Out>);
-
-enum Out {
-    Packet(OutboundPlayerPacket),
-    Change(ColumnChange),
-    Ack(BlockActionAck),
-}
-
-fn capture(
-    mut packets: MessageReader<OutboundPlayerPacket>,
-    mut changes: MessageReader<ColumnChange>,
-    mut acks: MessageReader<BlockActionAck>,
-    mut captured: ResMut<Captured>,
-) {
-    captured.0.extend(packets.read().cloned().map(Out::Packet));
-    captured.0.extend(changes.read().cloned().map(Out::Change));
-    captured.0.extend(acks.read().copied().map(Out::Ack));
-}
-
-fn table() -> ItemTable {
-    let files: Vec<String> = ["air", "stone"]
-        .iter()
-        .zip(0..)
-        .map(|(name, id)| {
-            format!(
-                r#"{{"minecraft:item":{{"description":{{"identifier":"minecraft:{name}","protocol_id":{id}}},"components":{{"minecraft:max_stack_size":64}}}}}}"#
-            )
-        })
-        .collect();
-    bake(
-        files.iter().map(|bytes| DefinitionFile {
-            name: "test",
-            bytes: bytes.as_bytes(),
-        }),
-        report_names().expect("the report names load"),
-    )
-    .expect("the test items bake")
-    .table
-}
 
 struct Placer {
     anchor: Entity,
     player: Entity,
     session: PlayerSession,
-}
-
-fn ticks(server: &mut PlayServer, n: usize) -> Vec<Out> {
-    server.ticks_all(n);
-    std::mem::take(&mut server.world().resource_mut::<Captured>().0)
 }
 
 fn add_section(server: &mut PlayServer, dimension: Entity, pos: BlockPos) {
@@ -135,7 +83,7 @@ fn stone(server: &mut PlayServer) -> BlockStateId {
 
 fn placing_app() -> App {
     let mut app = host_app::make_host_app();
-    app.insert_resource(table());
+    app.insert_resource(stone_items());
     app.add_plugins((
         VanillaEntityPhysicsPlugin,
         VanillaItemEntityPlugin,

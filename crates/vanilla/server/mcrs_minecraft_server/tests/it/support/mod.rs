@@ -1,8 +1,13 @@
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::path::PathBuf;
 use std::sync::LazyLock;
 use std::time::{Duration, Instant};
 
 use bevy_app::App;
 use bevy_ecs::entity::Entity;
+use bevy_ecs::message::MessageReader;
+use bevy_ecs::resource::Resource;
+use bevy_ecs::system::ResMut;
 use bevy_state::state::State;
 use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_block::definition::Blocks;
@@ -24,7 +29,29 @@ use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_world_preset::dimension::{DimensionEntry, Dimensions, bake};
 use mcrs_minecraft_world_preset::world_preset::WorldPreset;
 
-use crate::host_app::PlayServer;
+use mcrs_command::Limits;
+use mcrs_minecraft_block::definition::BlockDefinitions;
+use mcrs_minecraft_command_engine::{CommandLimits, CommandPlugin};
+use mcrs_minecraft_engine_bus::{BlockActionAck, ColumnChange, OutboundPlayerPacket};
+use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
+use mcrs_minecraft_engine_session::Session;
+use mcrs_minecraft_item_stack_fixtures::report_names;
+use mcrs_minecraft_item_table::{DefinitionFile, ItemTable, bake as item_bake};
+use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_protocol::Bounded;
+use mcrs_minecraft_protocol::packets::common::serverbound::ClientInformation;
+use mcrs_minecraft_protocol::setting::{DisplayedSkinParts, MainArm, ParticleStatus};
+use mcrs_minecraft_protocol::uuid::Uuid;
+use mcrs_minecraft_protocol_serverbound::serverbound::{
+    ServerboundChatCommand, ServerboundClientInformation,
+};
+use mcrs_minecraft_server::operator_broadcast::OperatorBroadcastPlugin;
+use mcrs_minecraft_text::{Color, IntoText};
+use mcrs_minecraft_vanilla_access::{AccessCommandsPlugin, AccessPlugin};
+use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
+use mcrs_minecraft_vanilla_command_set::VanillaCommands;
+
+use crate::host_app::{self, PlayServer};
 
 pub fn standalone_corpus() -> &'static (Blocks, Items) {
     test_corpus()
@@ -182,4 +209,155 @@ pub fn chats_to(server: &mut PlayServer, anchor: Entity) -> Vec<Text<Named>> {
 
 pub fn reply(key: &'static str) -> Text<Named> {
     Text::translate(key, Vec::<Text<Named>>::new())
+}
+
+pub fn stone_items() -> ItemTable {
+    let files: Vec<String> = ["air", "stone"]
+        .iter()
+        .zip(0..)
+        .map(|(name, id)| {
+            format!(
+                r#"{{"minecraft:item":{{"description":{{"identifier":"minecraft:{name}","protocol_id":{id}}},"components":{{"minecraft:max_stack_size":64}}}}}}"#
+            )
+        })
+        .collect();
+    item_bake(
+        files.iter().map(|bytes| DefinitionFile {
+            name: "test",
+            bytes: bytes.as_bytes(),
+        }),
+        report_names().expect("the report names load"),
+    )
+    .expect("the test items bake")
+    .table
+}
+
+pub enum Out {
+    Packet(OutboundPlayerPacket),
+    Change(ColumnChange),
+    Ack(BlockActionAck),
+}
+
+#[derive(Resource, Default)]
+pub struct Captured(pub Vec<Out>);
+
+pub fn capture(
+    mut packets: MessageReader<OutboundPlayerPacket>,
+    mut changes: MessageReader<ColumnChange>,
+    mut acks: MessageReader<BlockActionAck>,
+    mut captured: ResMut<Captured>,
+) {
+    captured.0.extend(packets.read().cloned().map(Out::Packet));
+    captured.0.extend(changes.read().cloned().map(Out::Change));
+    captured.0.extend(acks.read().copied().map(Out::Ack));
+}
+
+pub fn ticks(server: &mut PlayServer, n: usize) -> Vec<Out> {
+    server.ticks_all(n);
+    std::mem::take(&mut server.world().resource_mut::<Captured>().0)
+}
+
+pub fn access_server(access: AccessPlugin) -> PlayServer {
+    let mut app = host_app::make_host_app();
+    app.insert_resource(CommandLimits(Limits::default()));
+    app.add_plugins(CommandPlugin::<VanillaCommands>::new());
+    app.add_dimension_plugin(OperatorBroadcastPlugin);
+    app.add_plugins(VanillaCommandsPlugin);
+    app.add_plugins(AccessCommandsPlugin);
+    app.add_plugins(access);
+    PlayServer::start_in(
+        app,
+        &[("minecraft:overworld", "minecraft:overworld")],
+        &[(ADMIN, 3), (GAMEMASTER, 2)],
+        0,
+    )
+}
+
+pub const ADMIN: Uuid = Uuid::from_u128(1);
+pub const GAMEMASTER: Uuid = Uuid::from_u128(2);
+
+pub fn replies(server: &mut PlayServer, anchor: Entity, line: &str) -> Vec<Text<Named>> {
+    let packets = server.send(
+        anchor,
+        &ServerboundChatCommand {
+            command: Bounded(line),
+        },
+    );
+    chats(&packets)
+}
+
+pub fn temp_file(prefix: &str, test: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("{prefix}-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join(test);
+    let _ = std::fs::remove_file(&path);
+    path
+}
+
+pub fn named(key: &'static str, name: &str) -> Text<Named> {
+    Text::translate(key, vec![name.to_owned().into_text()])
+}
+
+pub fn failed(key: &'static str) -> Text<Named> {
+    reply(key).color(Color::RED)
+}
+
+pub fn row(failed: &mut Vec<String>, name: &str, check: impl FnOnce()) {
+    if let Err(payload) = catch_unwind(AssertUnwindSafe(check)) {
+        let message = payload
+            .downcast_ref::<String>()
+            .map(String::as_str)
+            .or_else(|| payload.downcast_ref::<&str>().copied())
+            .unwrap_or("panicked");
+        failed.push(format!("{name}: {message}"));
+    }
+}
+
+pub fn rows_hold(failed: Vec<String>) {
+    assert!(
+        failed.is_empty(),
+        "failing rows, the first is the cause:\n{}",
+        failed.join("\n")
+    );
+}
+
+pub fn stack(id: &str, count: i32) -> NbtCompound {
+    let mut stack = NbtCompound::new();
+    stack.put_string("id", id.to_owned());
+    stack.put_int("count", count);
+    stack
+}
+
+pub fn slot_stack(slot: i8, id: &str, count: i32) -> NbtTag {
+    let mut stack = stack(id, count);
+    stack.put_byte("Slot", slot);
+    NbtTag::Compound(stack)
+}
+
+pub fn client_information(
+    view_distance: u8,
+    chat_mode: ChatMode,
+) -> ServerboundClientInformation<'static> {
+    ServerboundClientInformation(ClientInformation {
+        locale: "en_us",
+        view_distance,
+        chat_mode,
+        chat_colors: true,
+        displayed_skin_parts: DisplayedSkinParts::from_bits(0x7f),
+        main_arm: MainArm::Right,
+        enable_text_filtering: false,
+        allow_server_listings: true,
+        particle_status: ParticleStatus::All,
+    })
+}
+
+pub fn session_count(app: &mut App) -> usize {
+    app.world_mut()
+        .query::<&Session>()
+        .iter(app.world())
+        .count()
+}
+
+pub fn block_definitions() -> &'static BlockDefinitions {
+    &standalone_corpus().0.0
 }

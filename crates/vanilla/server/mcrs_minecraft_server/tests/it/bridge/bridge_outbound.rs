@@ -7,8 +7,8 @@ use smallvec::SmallVec;
 
 use mcrs_minecraft_engine_session::PlayerSession;
 use mock_connection::{
-    build_bridge_world, build_bridge_world_with_sessions, drain_queue, marker_seq, register_player,
-    register_session, run_system, spawn_connection, write_packet, write_packet_broadcast,
+    build_bridge_world, drain_queue, marker_seq, register_player, register_session, run_system,
+    spawn_connection, write_packet, write_packet_broadcast,
 };
 
 #[test]
@@ -187,7 +187,7 @@ fn a_shared_packet_changes_the_prediction_as_for_one_player() {
 
 #[test]
 fn broadcast_delivered_to_post_transfer_session() {
-    let mut world = build_bridge_world_with_sessions();
+    let mut world = build_bridge_world();
 
     let dim = Entity::from_raw_u32(9998).expect("nonzero");
     let session = PlayerSession(1);

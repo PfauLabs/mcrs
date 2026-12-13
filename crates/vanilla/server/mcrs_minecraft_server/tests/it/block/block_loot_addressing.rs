@@ -1,11 +1,7 @@
-use crate::support;
+use crate::support::block_definitions;
 
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_datapack::VANILLA_ROOT;
-
-fn corpus() -> &'static BlockDefinitions {
-    &support::standalone_corpus().0.0
-}
 
 fn table_of(blocks: &BlockDefinitions, block: &str) -> Option<String> {
     let state = blocks.default_state(block).unwrap();
@@ -18,7 +14,7 @@ fn table_of(blocks: &BlockDefinitions, block: &str) -> Option<String> {
 
 #[test]
 fn the_corpus_names_each_loot_table_once() {
-    let blocks = corpus();
+    let blocks = block_definitions();
     assert_eq!(
         table_of(blocks, "minecraft:stone").as_deref(),
         Some("minecraft:blocks/stone")
@@ -51,7 +47,7 @@ mod exhaustive {
 
     #[test]
     fn every_interned_table_names_an_asset_that_exists() {
-        let blocks = corpus();
+        let blocks = block_definitions();
         let assets = std::path::Path::new(env!("MCRS_WORKSPACE_ROOT")).join("assets");
         let mut missing = Vec::new();
         for index in 0..blocks.loot_table_count() {

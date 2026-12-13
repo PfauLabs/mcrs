@@ -705,32 +705,30 @@ fn refusal(app: &mut App, username: &str) -> serde_json::Value {
 }
 
 #[test]
-fn ban_join_002_a_ban_without_a_reason_refuses_with_the_default_text() {
-    let mut app = server(None);
-    app.insert_resource(bans("ban_join_002_default", &steve_ban("")));
-    assert_eq!(
-        refusal(&mut app, "Steve"),
-        serde_json::json!({
-            "translate": "multiplayer.disconnect.banned.reason",
-            "with": [{"translate": "multiplayer.disconnect.banned.reason.default"}],
-        })
-    );
-}
-
-#[test]
-fn ban_join_002_a_ban_with_a_reason_refuses_with_that_reason() {
-    let mut app = server(None);
-    app.insert_resource(bans(
-        "ban_join_002_reason",
-        &steve_ban(r#", "reason": "griefing the spawn""#),
-    ));
-    assert_eq!(
-        refusal(&mut app, "Steve"),
-        serde_json::json!({
-            "translate": "multiplayer.disconnect.banned.reason",
-            "with": ["griefing the spawn"],
-        })
-    );
+fn ban_join_002_a_ban_refuses_with_its_reason_or_the_default_text() {
+    for (test, fields, reason) in [
+        (
+            "ban_join_002_default",
+            "",
+            serde_json::json!({"translate": "multiplayer.disconnect.banned.reason.default"}),
+        ),
+        (
+            "ban_join_002_reason",
+            r#", "reason": "griefing the spawn""#,
+            serde_json::json!("griefing the spawn"),
+        ),
+    ] {
+        let mut app = server(None);
+        app.insert_resource(bans(test, &steve_ban(fields)));
+        assert_eq!(
+            refusal(&mut app, "Steve"),
+            serde_json::json!({
+                "translate": "multiplayer.disconnect.banned.reason",
+                "with": [reason],
+            }),
+            "{test}"
+        );
+    }
 }
 
 #[test]
@@ -932,6 +930,19 @@ fn ban_cmd_004_a_ban_disconnects_only_that_player_and_the_key_has_no_reason() {
     assert!(guest.received(&mut app).is_empty());
 }
 
+fn configuration_disconnect_reason(frames: &[PacketFrame]) -> Text {
+    let [frame] = frames else {
+        panic!("{frames:?}");
+    };
+    assert_eq!(
+        frame.id,
+        configuration::clientbound::ClientboundDisconnect::ID
+    );
+    configuration::clientbound::ClientboundDisconnect::decode(&mut &frame.body[..])
+        .unwrap()
+        .reason
+}
+
 #[test]
 fn ban_cmd_004_a_ban_disconnects_an_operator() {
     let mut app = server(None);
@@ -958,17 +969,10 @@ fn ban_cmd_004_a_player_after_the_login_finished_gets_the_packet_of_configuratio
 
     add_ban(&mut app, STEVE, "Steve", None);
 
-    let frames = client.received(&mut app);
-    let [frame] = &frames[..] else {
-        panic!("{frames:?}");
-    };
     assert_eq!(
-        frame.id,
-        configuration::clientbound::ClientboundDisconnect::ID
+        configuration_disconnect_reason(&client.received(&mut app)),
+        banned()
     );
-    let packet =
-        configuration::clientbound::ClientboundDisconnect::decode(&mut &frame.body[..]).unwrap();
-    assert_eq!(packet.reason, banned());
 }
 
 #[test]
@@ -1060,17 +1064,10 @@ fn wl_enf_002_a_player_after_the_login_finished_gets_the_packet_of_configuration
 
     turn_the_check_on(&mut app);
 
-    let frames = client.received(&mut app);
-    let [frame] = &frames[..] else {
-        panic!("{frames:?}");
-    };
     assert_eq!(
-        frame.id,
-        configuration::clientbound::ClientboundDisconnect::ID
+        configuration_disconnect_reason(&client.received(&mut app)),
+        not_whitelisted()
     );
-    let packet =
-        configuration::clientbound::ClientboundDisconnect::decode(&mut &frame.body[..]).unwrap();
-    assert_eq!(packet.reason, not_whitelisted());
 }
 
 #[test]

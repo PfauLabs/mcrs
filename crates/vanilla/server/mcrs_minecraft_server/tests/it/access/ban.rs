@@ -1,11 +1,8 @@
-use mcrs_command::Limits;
 use std::path::PathBuf;
 
 use bevy_ecs::entity::Entity;
-use mcrs_minecraft_command_engine::{CommandLimits, CommandPlugin};
 use mcrs_minecraft_engine_access::{BanEntry, BanList};
 use mcrs_minecraft_engine_bus::PacketPayload;
-use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_network::join::offline_player_uuid;
 use mcrs_minecraft_protocol::uuid::Uuid;
@@ -14,57 +11,19 @@ use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundChatCommand, ServerboundCommandSuggestion,
 };
 use mcrs_minecraft_registries::Named;
-use mcrs_minecraft_server::operator_broadcast::OperatorBroadcastPlugin;
 use mcrs_minecraft_text::{Color, IntoText};
-use mcrs_minecraft_vanilla_access::{AccessCommandsPlugin, AccessPlugin};
-use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
-use mcrs_minecraft_vanilla_command_set::VanillaCommands;
+use mcrs_minecraft_vanilla_access::AccessPlugin;
 
-use crate::host_app::{self, PlayServer};
-use crate::support::{chats, chats_to, reply};
-
-const ADMIN: Uuid = Uuid::from_u128(1);
-const GAMEMASTER: Uuid = Uuid::from_u128(2);
+use crate::host_app::PlayServer;
+use crate::support::{
+    ADMIN, GAMEMASTER, access_server, chats_to, failed, replies, reply, temp_file,
+};
 
 fn start(bans: BanList) -> PlayServer {
-    let mut app = host_app::make_host_app();
-    app.insert_resource(CommandLimits(Limits::default()));
-    app.add_plugins(CommandPlugin::<VanillaCommands>::new());
-    app.add_dimension_plugin(OperatorBroadcastPlugin);
-    app.add_plugins(VanillaCommandsPlugin);
-    app.add_plugins(AccessCommandsPlugin);
-    app.add_plugins(AccessPlugin {
+    access_server(AccessPlugin {
         banlist: bans,
         ..Default::default()
-    });
-    PlayServer::start_in(
-        app,
-        &[("minecraft:overworld", "minecraft:overworld")],
-        &[(ADMIN, 3), (GAMEMASTER, 2)],
-        0,
-    )
-}
-
-fn replies(server: &mut PlayServer, anchor: Entity, line: &str) -> Vec<Text<Named>> {
-    let packets = server.send(
-        anchor,
-        &ServerboundChatCommand {
-            command: Bounded(line),
-        },
-    );
-    chats(&packets)
-}
-
-fn temp_file(test: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("mcrs-ban-it-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    let path = dir.join(test);
-    let _ = std::fs::remove_file(&path);
-    path
-}
-
-fn failed(key: &'static str) -> Text<Named> {
-    reply(key).color(Color::RED)
+    })
 }
 
 fn default_reason() -> Text<Named> {
@@ -226,7 +185,7 @@ fn ban_cmd_002_banlist_players_shows_the_player_bans() {
 
 #[test]
 fn ban_cmd_003_ban_writes_the_file_with_the_name_of_the_player_as_the_source() {
-    let path = temp_file("ban");
+    let path = temp_file("mcrs-ban-it", "ban");
     let mut server = start(BanList::read(&path));
     let (admin, _) = server.join(ADMIN, "Admin");
 
@@ -242,7 +201,7 @@ fn ban_cmd_003_ban_writes_the_file_with_the_name_of_the_player_as_the_source() {
 
 #[test]
 fn ban_cmd_003_pardon_writes_the_file() {
-    let path = temp_file("pardon");
+    let path = temp_file("mcrs-ban-it", "pardon");
     let id = offline_player_uuid("blonline");
     std::fs::write(
         &path,
@@ -260,7 +219,7 @@ fn ban_cmd_003_pardon_writes_the_file() {
 
 #[test]
 fn ban_cmd_003_a_command_that_changes_nothing_does_not_write_the_file() {
-    let path = temp_file("nothing");
+    let path = temp_file("mcrs-ban-it", "nothing");
     std::fs::write(&path, "[]").unwrap();
     let mut server = start(BanList::read(&path));
     let (admin, _) = server.join(ADMIN, "Admin");
@@ -312,7 +271,7 @@ fn ban_cmd_006_each_case_is_its_own_ban_and_pardon_takes_the_exact_case() {
 }
 
 fn expired_ban_file(test: &str, name: &str) -> PathBuf {
-    let path = temp_file(test);
+    let path = temp_file("mcrs-ban-it", test);
     let id = offline_player_uuid(name);
     std::fs::write(
         &path,

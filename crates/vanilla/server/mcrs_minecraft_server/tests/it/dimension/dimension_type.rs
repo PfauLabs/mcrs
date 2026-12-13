@@ -1,5 +1,3 @@
-use std::panic::{AssertUnwindSafe, catch_unwind};
-
 use bevy_app::App;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::system::RunSystemOnce;
@@ -16,6 +14,7 @@ use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_minecraft_world_preset::dimension::Dimensions;
 use mcrs_minecraft_world_preset::world_preset::WorldPreset;
 
+use crate::support::{row, rows_hold};
 use crate::{host_app, support};
 
 fn host_spawning(dimensions: &Dimensions) -> App {
@@ -45,25 +44,6 @@ fn config_of(app: &mut App, label: Entity) -> DimensionTypeConfig {
             .single(world)
             .expect("one dimension in its world")
     })
-}
-
-fn row(failed: &mut Vec<String>, name: &str, check: impl FnOnce()) {
-    if let Err(payload) = catch_unwind(AssertUnwindSafe(check)) {
-        let message = payload
-            .downcast_ref::<String>()
-            .map(String::as_str)
-            .or_else(|| payload.downcast_ref::<&str>().copied())
-            .unwrap_or("panicked");
-        failed.push(format!("{name}: {message}"));
-    }
-}
-
-fn rows_hold(failed: Vec<String>) {
-    assert!(
-        failed.is_empty(),
-        "failing rows, the first is the cause:\n{}",
-        failed.join("\n")
-    );
 }
 
 fn a_dimension_named_unlike_its_type_spawns_with_its_entry_type(app: &mut App) {

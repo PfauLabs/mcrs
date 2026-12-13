@@ -17,7 +17,7 @@ impl Plugin for OperatorBroadcastPlugin {
     }
 }
 
-pub fn broadcast_to_operators(
+fn broadcast_to_operators(
     broadcast: On<OperatorBroadcast>,
     targets: Res<CommandTargets>,
     ops: Option<Res<OpList>>,

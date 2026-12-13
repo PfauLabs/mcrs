@@ -5,13 +5,14 @@ use mcrs_minecraft_engine_bridge::{
 };
 use mcrs_minecraft_engine_channel::ToDim;
 use mcrs_minecraft_engine_dimension::DimDespawnQueue;
-use mcrs_minecraft_engine_session::{Place, PlayerSessionCounter, Session, SessionPlacement};
+use mcrs_minecraft_engine_session::{Place, PlayerSessionCounter, SessionPlacement};
 use mcrs_minecraft_engine_shared::{
     InboundPlayerDespawn, InboundPlayerSpawn, OutboundPlayerAttached,
 };
 use mcrs_minecraft_network::ServerSideConnection;
 
 use crate::mock_connection;
+use crate::support::session_count;
 
 fn build_app(dim: Entity) -> App {
     let mut app = App::new();
@@ -59,13 +60,6 @@ fn despawn_count(app: &App, dim: Entity) -> usize {
         .control(dim)
         .iter()
         .filter(|message| matches!(message, ToDim::Despawn(..)))
-        .count()
-}
-
-fn session_count(app: &mut App) -> usize {
-    app.world_mut()
-        .query::<&Session>()
-        .iter(app.world())
         .count()
 }
 

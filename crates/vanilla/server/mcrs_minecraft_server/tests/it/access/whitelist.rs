@@ -1,54 +1,23 @@
-use mcrs_command::Limits;
-use std::path::PathBuf;
-
 use bevy_ecs::entity::Entity;
-use mcrs_minecraft_command_engine::{CommandLimits, CommandPlugin};
 use mcrs_minecraft_engine_access::{Whitelist, WhitelistEntry};
-use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
 use mcrs_minecraft_registries::Named;
-use mcrs_minecraft_server::operator_broadcast::OperatorBroadcastPlugin;
 use mcrs_minecraft_text::{Color, IntoText};
-use mcrs_minecraft_vanilla_access::{AccessCommandsPlugin, AccessPlugin};
-use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
-use mcrs_minecraft_vanilla_command_set::VanillaCommands;
+use mcrs_minecraft_vanilla_access::AccessPlugin;
 
-use crate::host_app::{self, PlayServer};
-use crate::support::{chats, chats_to, reply};
-
-const ADMIN: Uuid = Uuid::from_u128(1);
-const GAMEMASTER: Uuid = Uuid::from_u128(2);
+use crate::host_app::PlayServer;
+use crate::support::{
+    ADMIN, GAMEMASTER, access_server, chats_to, failed, named, replies, reply, temp_file,
+};
 
 fn start(whitelist: Whitelist) -> PlayServer {
-    let mut app = host_app::make_host_app();
-    app.insert_resource(CommandLimits(Limits::default()));
-    app.add_plugins(CommandPlugin::<VanillaCommands>::new());
-    app.add_dimension_plugin(OperatorBroadcastPlugin);
-    app.add_plugins(VanillaCommandsPlugin);
-    app.add_plugins(AccessCommandsPlugin);
-    app.add_plugins(AccessPlugin {
+    access_server(AccessPlugin {
         whitelist,
         ..Default::default()
-    });
-    PlayServer::start_in(
-        app,
-        &[("minecraft:overworld", "minecraft:overworld")],
-        &[(ADMIN, 3), (GAMEMASTER, 2)],
-        0,
-    )
-}
-
-fn replies(server: &mut PlayServer, anchor: Entity, line: &str) -> Vec<Text<Named>> {
-    let packets = server.send(
-        anchor,
-        &ServerboundChatCommand {
-            command: Bounded(line),
-        },
-    );
-    chats(&packets)
+    })
 }
 
 fn none() -> Text<Named> {
@@ -121,7 +90,7 @@ fn wl_cfg_002_on_and_off_change_the_check_and_reply_for_each_state() {
 
 #[test]
 fn wl_dev_003_on_does_not_write_the_file() {
-    let path = temp_file("on");
+    let path = temp_file("mcrs-whitelist-it", "on");
     let mut server = start(Whitelist::read(&path));
     let (admin, _) = server.join(ADMIN, "Admin");
     std::fs::write(&path, "kept").unwrap();
@@ -135,7 +104,7 @@ fn wl_dev_003_on_does_not_write_the_file() {
 #[test]
 fn wl_file_002_reload_reads_the_file_that_changed() {
     let id = WhitelistEntry::offline("wn").uuid;
-    let path = temp_file("reload");
+    let path = temp_file("mcrs-whitelist-it", "reload");
     let mut server = start(Whitelist::read(&path));
     let (admin, _) = server.join(ADMIN, "Admin");
     std::fs::write(&path, format!(r#"[{{"uuid": "{id}", "name": "wn"}}]"#)).unwrap();
@@ -161,7 +130,7 @@ fn wl_file_002_reload_reads_the_file_that_changed() {
 #[test]
 fn wl_file_005_reload_without_a_file_keeps_the_whitelist_and_creates_no_file() {
     let id = WhitelistEntry::offline("wn").uuid;
-    let path = temp_file("reload_missing");
+    let path = temp_file("mcrs-whitelist-it", "reload_missing");
     std::fs::write(&path, format!(r#"[{{"uuid": "{id}", "name": "wn"}}]"#)).unwrap();
     let mut server = start(Whitelist::read(&path));
     let (admin, _) = server.join(ADMIN, "Admin");
@@ -201,31 +170,15 @@ fn wl_cmd_005_a_success_reaches_the_other_operators_and_a_failure_does_not() {
     assert_eq!(chats_to(&mut server, watcher), []);
 }
 
-fn temp_file(test: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("mcrs-whitelist-it-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    let path = dir.join(test);
-    let _ = std::fs::remove_file(&path);
-    path
-}
-
-fn success(key: &'static str, name: &str) -> Text<Named> {
-    Text::translate(key, vec![name.to_owned().into_text()])
-}
-
-fn failed(key: &'static str) -> Text<Named> {
-    Text::translate(key, Vec::<Text<Named>>::new()).color(Color::RED)
-}
-
 #[test]
 fn wl_cmd_002_add_writes_the_file_and_reaches_the_copy_of_the_dimension() {
-    let path = temp_file("add");
+    let path = temp_file("mcrs-whitelist-it", "add");
     let mut server = start(Whitelist::read(&path));
     let (admin, _) = server.join(ADMIN, "Admin");
 
     assert_eq!(
         replies(&mut server, admin, "whitelist add Wa"),
-        [success("commands.whitelist.add.success", "Wa")]
+        [named("commands.whitelist.add.success", "Wa")]
     );
 
     server.ticks(admin, 1);
@@ -240,7 +193,7 @@ fn wl_cmd_002_add_writes_the_file_and_reaches_the_copy_of_the_dimension() {
 
 #[test]
 fn wl_cmd_002_a_failed_remove_does_not_write_the_file() {
-    let path = temp_file("remove_failed");
+    let path = temp_file("mcrs-whitelist-it", "remove_failed");
     let mut server = start(Whitelist::read(&path));
     let (admin, _) = server.join(ADMIN, "Admin");
     std::fs::write(&path, "kept").unwrap();
@@ -261,7 +214,7 @@ fn wl_cmd_004_add_of_an_online_player_takes_its_profile_in_any_case() {
 
     assert_eq!(
         replies(&mut server, admin, "whitelist add aDMIN"),
-        [success("commands.whitelist.add.success", "Admin")]
+        [named("commands.whitelist.add.success", "Admin")]
     );
 
     server.ticks(admin, 1);
@@ -271,7 +224,7 @@ fn wl_cmd_004_add_of_an_online_player_takes_its_profile_in_any_case() {
 #[test]
 fn wl_cmd_004_remove_compares_the_id_and_replies_with_the_name_of_the_profile() {
     let wf = WhitelistEntry::offline("Wf").uuid;
-    let path = temp_file("remove");
+    let path = temp_file("mcrs-whitelist-it", "remove");
     std::fs::write(&path, format!(r#"[{{"uuid": "{wf}", "name": "Other"}}]"#)).unwrap();
     let mut server = start(Whitelist::read(&path));
     let (admin, _) = server.join(ADMIN, "Admin");
@@ -282,7 +235,7 @@ fn wl_cmd_004_remove_compares_the_id_and_replies_with_the_name_of_the_profile() 
     );
     assert_eq!(
         replies(&mut server, admin, "whitelist remove Wf"),
-        [success("commands.whitelist.remove.success", "Wf")]
+        [named("commands.whitelist.remove.success", "Wf")]
     );
 
     server.ticks(admin, 1);
@@ -314,7 +267,7 @@ fn in_one_pass(server: &mut PlayServer, anchor: Entity, lines: [&str; 2]) {
 
 #[test]
 fn a_command_reads_the_edit_of_the_command_before_it_in_the_pass() {
-    let path = temp_file("one_pass");
+    let path = temp_file("mcrs-whitelist-it", "one_pass");
     let mut server = start(Whitelist::read(&path));
     let (admin, _) = server.join(ADMIN, "Admin");
     server.ticks(admin, 1);
@@ -334,7 +287,7 @@ fn a_command_reads_the_edit_of_the_command_before_it_in_the_pass() {
 #[test]
 fn wl_cmd_004_an_online_name_takes_the_player_with_the_exact_case_first() {
     let (upper, lower) = (Uuid::from_u128(11), Uuid::from_u128(12));
-    let path = temp_file("exact_case");
+    let path = temp_file("mcrs-whitelist-it", "exact_case");
     let mut server = start(Whitelist::read(&path));
     let (admin, _) = server.join(ADMIN, "Admin");
     server.join(upper, "Wa");

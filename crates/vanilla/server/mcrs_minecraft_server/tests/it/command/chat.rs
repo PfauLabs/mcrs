@@ -2,18 +2,15 @@ use mcrs_minecraft_engine_bus::{PacketPayload, PacketTarget};
 use mcrs_minecraft_item::{ItemHoverMap, Text};
 use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol::packets::common::serverbound::ClientInformation;
 use mcrs_minecraft_protocol::setting::ChatMode;
-use mcrs_minecraft_protocol::setting::{DisplayedSkinParts, MainArm, ParticleStatus};
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_field::player::MessageSignature;
-use mcrs_minecraft_protocol_serverbound::serverbound::{
-    ServerboundChat, ServerboundClientInformation,
-};
+use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChat;
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_text::{IntoText, TextContent};
 
 use crate::host_app::{self, PlayServer};
+use crate::support::client_information;
 use bevy_ecs::prelude::{Commands, Entity, On, Resource};
 use mcrs_minecraft_chat_server::{ChatPlugin, PlayerChatEvent};
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
@@ -30,20 +27,6 @@ pub fn line(message: &str) -> ServerboundChat<'_> {
             checksum: 0,
         },
     }
-}
-
-pub fn client_information(chat_mode: ChatMode) -> ServerboundClientInformation<'static> {
-    ServerboundClientInformation(ClientInformation {
-        locale: "en_us",
-        view_distance: 2,
-        chat_mode,
-        chat_colors: true,
-        displayed_skin_parts: DisplayedSkinParts::from_bits(0x7f),
-        main_arm: MainArm::Right,
-        enable_text_filtering: false,
-        allow_server_listings: true,
-        particle_status: ParticleStatus::All,
-    })
 }
 
 fn key(text: &Text<Named>) -> Option<&str> {
@@ -84,7 +67,7 @@ fn a_chat_line_reaches_everyone_unless_it_is_rejected_or_the_sender_hides_chat()
         app.add_dimension_plugin(ChatPlugin);
         let mut server = PlayServer::start(app, &[], 0);
         let (sender, _) = server.join(Uuid::from_u128(1), "Sender");
-        server.queue(sender, &client_information(mode));
+        server.queue(sender, &client_information(2, mode));
         server.queue(sender, &line(message));
         let sent = server.ticks_all(2);
 

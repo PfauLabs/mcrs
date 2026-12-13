@@ -1,16 +1,12 @@
-use crate::support::{CorpusBlockStates, RegistryBiomes, column_sections};
+use crate::support::{CorpusBlockStates, RegistryBiomes, block_definitions, column_sections};
 use mcrs_minecraft_anvil::{Chunk, ChunkError, LIGHT_BYTES, parse_chunk};
 use mcrs_minecraft_biome_file::BiomeFile;
+use mcrs_minecraft_block::definition::BlockEntry;
 use mcrs_minecraft_block::definition::schema::PropertyValue;
-use mcrs_minecraft_block::definition::{BlockDefinitions, BlockEntry};
 use mcrs_minecraft_engine_section::non_air_block_count;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_voxel::BlockStateId;
-
-fn corpus() -> &'static BlockDefinitions {
-    &crate::support::standalone_corpus().0.0
-}
 
 fn text(value: &PropertyValue) -> String {
     match value {
@@ -112,7 +108,7 @@ fn chunk_with_y_pos(y_pos: Option<i32>, sections: Vec<NbtTag>) -> Result<Chunk, 
         .to_vec();
     parse_chunk(
         &bytes,
-        &CorpusBlockStates(corpus()),
+        &CorpusBlockStates(block_definitions()),
         &RegistryBiomes(
             mcrs_minecraft_registry_fixtures::test_registries()
                 .registry::<BiomeFile>()
@@ -147,7 +143,7 @@ fn resolve(sections: Vec<(i8, Vec<NbtTag>)>) -> Result<Vec<u32>, ChunkError> {
 }
 
 fn every_state_of_a_stair_and_a_note_block_round_trips() {
-    let definitions = corpus();
+    let definitions = block_definitions();
     for name in ["minecraft:oak_stairs", "minecraft:note_block"] {
         let block = definitions.block(name).unwrap();
         let states: Vec<BlockStateId> = (0..block.state_count)
@@ -176,7 +172,7 @@ fn every_state_of_a_stair_and_a_note_block_round_trips() {
 }
 
 fn the_typed_cases_resolve_to_the_ids_the_corpus_states() {
-    let definitions = corpus();
+    let definitions = block_definitions();
     let cases = [
         (
             "minecraft:grass_block",
@@ -201,7 +197,7 @@ fn the_typed_cases_resolve_to_the_ids_the_corpus_states() {
 }
 
 fn a_decoded_chunk_resolves_every_section_palette() {
-    let definitions = corpus();
+    let definitions = block_definitions();
     let sections = vec![
         (
             -4,
@@ -289,7 +285,7 @@ fn a_value_the_block_does_not_declare_is_a_loud_error() {
 }
 
 fn a_property_the_entry_leaves_out_keeps_its_default_value() {
-    let corpus = corpus();
+    let corpus = block_definitions();
     let stairs = corpus
         .block("minecraft:oak_stairs")
         .expect("the corpus has stairs");
@@ -316,7 +312,7 @@ fn a_property_the_entry_leaves_out_keeps_its_default_value() {
 }
 
 fn a_saved_section_decodes_its_blocks_and_nothing_else() {
-    let stone = corpus().block("minecraft:stone").unwrap();
+    let stone = block_definitions().block("minecraft:stone").unwrap();
     let chunk = chunk(vec![section_with_light(
         0,
         vec![default_entry(stone)],
@@ -355,7 +351,7 @@ fn overworld_sections_with_blocks(chunk: Chunk) -> Vec<i32> {
 }
 
 fn a_record_without_y_pos_places_a_section_without_y_at_zero() {
-    let stone = corpus().block("minecraft:stone").unwrap();
+    let stone = block_definitions().block("minecraft:stone").unwrap();
     let NbtTag::Compound(mut section) = section(5, vec![default_entry(stone)]) else {
         unreachable!()
     };
@@ -366,7 +362,7 @@ fn a_record_without_y_pos_places_a_section_without_y_at_zero() {
 }
 
 fn a_wrong_y_pos_moves_no_section_and_an_outside_section_gives_no_blocks() {
-    let stone = corpus().block("minecraft:stone").unwrap();
+    let stone = block_definitions().block("minecraft:stone").unwrap();
     let chunk = chunk_with_y_pos(
         Some(7),
         vec![
@@ -379,7 +375,7 @@ fn a_wrong_y_pos_moves_no_section_and_an_outside_section_gives_no_blocks() {
 }
 
 #[test]
-fn a_saved_palette_resolves_against_the_corpus() {
+fn a_saved_palette_resolves_against_the_block_definitions() {
     a_record_without_y_pos_places_a_section_without_y_at_zero();
     a_wrong_y_pos_moves_no_section_and_an_outside_section_gives_no_blocks();
     every_state_of_a_stair_and_a_note_block_round_trips();
@@ -396,7 +392,7 @@ mod exhaustive {
 
     #[test]
     fn every_block_default_state_round_trips_through_the_palette() {
-        let definitions = corpus();
+        let definitions = block_definitions();
         let palette: Vec<NbtTag> = definitions.blocks().iter().map(default_entry).collect();
         let ids = resolve(vec![(0, palette)]).expect("every default state resolves");
 

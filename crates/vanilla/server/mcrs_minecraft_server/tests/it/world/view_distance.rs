@@ -7,30 +7,15 @@ use bevy_math::DVec3;
 use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_engine_edge::MuxerLink;
 use mcrs_minecraft_engine_session::PlayerSession;
-use mcrs_minecraft_protocol::packets::common::serverbound::ClientInformation;
-use mcrs_minecraft_protocol::setting::{ChatMode, DisplayedSkinParts, MainArm, ParticleStatus};
+use mcrs_minecraft_protocol::setting::ChatMode;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundClientInformation;
 
 use crate::host_app::{self, Arrival, PlayServer, label_of, sent_to};
+use crate::support::client_information;
 use crate::world::world_server::{OVERWORLD, WorldServer, lockstep_tick, wait_for_generation};
 
 const QUIET_TICKS: usize = 30;
 const PATIENCE: Duration = Duration::from_secs(20);
-
-fn client_information(view_distance: u8) -> ServerboundClientInformation<'static> {
-    ServerboundClientInformation(ClientInformation {
-        locale: "en_us",
-        view_distance,
-        chat_mode: ChatMode::Enabled,
-        chat_colors: true,
-        displayed_skin_parts: DisplayedSkinParts::from_bits(0x7f),
-        main_arm: MainArm::Right,
-        enable_text_filtering: false,
-        allow_server_listings: true,
-        particle_status: ParticleStatus::All,
-    })
-}
 
 #[derive(Default)]
 struct Shift {
@@ -90,8 +75,8 @@ fn a_client_information_in_play_shrinks_and_grows_the_view() {
     settle(&mut server.app, label, session, &mut held);
     let wide = held.clone();
 
-    server.queue(anchor, &client_information(8));
-    server.queue(anchor, &client_information(2));
+    server.queue(anchor, &client_information(8, ChatMode::Enabled));
+    server.queue(anchor, &client_information(2, ChatMode::Enabled));
     let shrunk = settle(&mut server.app, label, session, &mut held);
     assert_eq!(shrunk.loaded, [], "a smaller view sends no column");
     let lost: BTreeSet<(i32, i32)> = shrunk.forgotten.iter().copied().collect();
@@ -111,7 +96,7 @@ fn a_client_information_in_play_shrinks_and_grows_the_view() {
     );
     let narrow = held.clone();
 
-    server.queue(anchor, &client_information(4));
+    server.queue(anchor, &client_information(4, ChatMode::Enabled));
     let grown = settle(&mut server.app, label, session, &mut held);
     assert_eq!(grown.forgotten, [], "a larger view forgets no column");
     assert_eq!(held, wide, "the view of 4 comes back");

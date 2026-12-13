@@ -19,8 +19,6 @@ use mcrs_minecraft_engine_registries::WorldClockPlugin;
 use mcrs_minecraft_engine_shared::InboundPlayerDespawn;
 use mcrs_minecraft_engine_tick::{GamePause, PauseRequest, PauseWish};
 use mcrs_minecraft_environment::AdvanceTime;
-use mcrs_minecraft_item_stack_fixtures::report_names;
-use mcrs_minecraft_item_table::{DefinitionFile, ItemTable, bake};
 use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
@@ -32,37 +30,16 @@ use mcrs_voxel::{BlockPos, BlockStateId};
 
 use crate::command::commands::load_stone_column;
 use crate::host_app::{self, PlayServer};
-use crate::support::chats;
+use crate::support::{chats, stone_items};
 use crate::world::persistence::block_at;
 
 const OPERATOR: Uuid = Uuid::from_u128(1);
 const FILLED: BlockPos = BlockPos::new(1, 100, 1);
 
-fn items() -> ItemTable {
-    let files: Vec<String> = ["air", "stone"]
-        .iter()
-        .zip(0..)
-        .map(|(name, id)| {
-            format!(
-                r#"{{"minecraft:item":{{"description":{{"identifier":"minecraft:{name}","protocol_id":{id}}},"components":{{"minecraft:max_stack_size":64}}}}}}"#
-            )
-        })
-        .collect();
-    bake(
-        files.iter().map(|bytes| DefinitionFile {
-            name: "test",
-            bytes: bytes.as_bytes(),
-        }),
-        report_names().expect("the report names load"),
-    )
-    .expect("the test items bake")
-    .table
-}
-
 fn start() -> PlayServer {
     let mut app = host_app::make_host_app();
     app.insert_resource(TimeUpdateStrategy::FixedTimesteps(1));
-    app.insert_resource(items());
+    app.insert_resource(stone_items());
     app.add_plugins(ServerStateHostPlugin);
     app.add_plugins(WorldClockPlugin);
     app.insert_resource(AdvanceTime(true));

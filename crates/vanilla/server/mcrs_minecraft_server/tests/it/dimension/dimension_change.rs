@@ -27,8 +27,9 @@ use mcrs_minecraft_replication_codec::LIST_INTERVAL_TICKS;
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_text::TextContent;
 
-use crate::command::chat::{client_information, line};
+use crate::command::chat::line;
 use crate::host_app::{self, PlayServer};
+use crate::support::client_information;
 
 fn player_in(server: &mut PlayServer, dim: Entity, anchor: Entity) -> Option<(Entity, Transform)> {
     let player = server.player_in(dim, anchor)?;
@@ -518,7 +519,7 @@ fn the_chunk_cache_view_is_told_once_after_the_login_and_once_after_a_respawn() 
 #[test]
 fn the_chat_mode_a_player_chose_holds_after_a_dimension_change() {
     let (mut server, anchor, overworld, _, _) = walker_and_its_join();
-    server.queue(anchor, &client_information(ChatMode::Hidden));
+    server.queue(anchor, &client_information(2, ChatMode::Hidden));
     server.ticks_all(2);
     request_the_end(&mut server, overworld, anchor);
     server.ticks_all(3);

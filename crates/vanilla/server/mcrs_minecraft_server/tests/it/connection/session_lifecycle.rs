@@ -1,3 +1,4 @@
+use crate::support::session_count;
 use bevy_app::App;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::prelude::{Commands, ResMut};
@@ -43,13 +44,6 @@ fn anchor_of(app: &App, connection: Entity) -> Entity {
         .get::<HostAnchorRef>()
         .expect("login observer attached HostAnchorRef")
         .0
-}
-
-fn session_count(app: &mut App) -> usize {
-    app.world_mut()
-        .query::<&Session>()
-        .iter(app.world())
-        .count()
 }
 
 fn sessions_named(app: &mut App, username: &str) -> Vec<PlayerSession> {
