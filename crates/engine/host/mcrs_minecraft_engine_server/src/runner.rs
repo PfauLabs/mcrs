@@ -1,8 +1,8 @@
-use crate::between_ticks::{drain_dim_despawn_queue, drain_dim_spawn_queue, take_dim_outputs};
 use bevy_app::{App, AppExit};
 use bevy_ecs::world::World;
 use mcrs_minecraft_engine_bridge::run_pending_flush;
-use mcrs_minecraft_engine_edge::{Answers, TickWake, deliver_answers};
+use mcrs_minecraft_engine_cells as cells;
+use mcrs_minecraft_engine_edge::{self as edge, Answers, TickWake, deliver_answers};
 use std::num::NonZeroU32;
 use std::time::Instant;
 
@@ -31,6 +31,21 @@ pub fn between_ticks(app: &mut App) {
     take_dim_outputs(app.world_mut());
     drain_dim_despawn_queue(app);
     drain_dim_spawn_queue(app);
+}
+
+pub fn take_dim_outputs(world: &mut World) {
+    cells::take_dim_outputs(world);
+    edge::receive_dim_outputs(world);
+}
+
+pub fn drain_dim_spawn_queue(app: &mut App) {
+    cells::drain_dim_spawn_queue(app);
+    edge::receive_dim_lifecycle(app.world_mut());
+}
+
+pub fn drain_dim_despawn_queue(app: &mut App) {
+    cells::drain_dim_despawn_queue(app);
+    edge::receive_dim_lifecycle(app.world_mut());
 }
 
 pub fn drain_until(app: &mut App, deadline: Instant) {
