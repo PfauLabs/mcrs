@@ -10,7 +10,6 @@ pub mod noise_node;
 pub mod program;
 pub mod program_shape_error;
 pub mod spline;
-mod top_surface_inputs;
 mod window;
 
-pub const FAST_PROFILE: bool = cfg!(feature = "fast");
+pub use program::FAST_PROFILE;
