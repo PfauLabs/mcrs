@@ -8,12 +8,14 @@ pub mod versioned;
 
 mod block_state_number;
 mod cardinal_light;
+mod cave_surface;
 mod look;
 mod look_anchor;
 mod wire;
 
 pub use block_state_number::BlockStateNumber;
 pub use cardinal_light::CardinalLight;
+pub use cave_surface::CaveSurface;
 pub use direction::{Axis, Direction, DirectionSet};
 pub use heightmap::HeightmapName;
 pub use look::Look;

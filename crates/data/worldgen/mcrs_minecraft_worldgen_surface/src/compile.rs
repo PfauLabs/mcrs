@@ -3,13 +3,12 @@ use crate::condition::{
 };
 use crate::noise_band::{NoiseBand, NoiseBands};
 use crate::op::{Op, VeinId};
-use crate::proto::{
-    CaveSurface, MaterialCondition, MaterialConditionHolder, MaterialRule, MaterialRuleHolder,
-};
+use crate::proto::{MaterialCondition, MaterialConditionHolder, MaterialRule, MaterialRuleHolder};
 use crate::vein_grid::VeinGrid;
 use glam::IVec3;
 use mcrs_minecraft_block_predicate::block_state::BlockState;
 use mcrs_minecraft_chunk::VoxelId;
+use mcrs_minecraft_core::CaveSurface;
 use mcrs_minecraft_noise::proto::{NoiseHolder, NoiseParam};
 use mcrs_minecraft_noise::registry_keys;
 use mcrs_minecraft_noise::stack::{NoiseStack, Octave};

@@ -1,12 +1,11 @@
 use crate::compile::{MaterialInputs, MaterialProgram};
 use crate::eval::{MaterialEval, NO_WATER};
 use crate::op::VeinId;
-use crate::proto::{
-    CaveSurface, MaterialCondition, MaterialConditionHolder, MaterialRule, MaterialRuleHolder,
-};
+use crate::proto::{MaterialCondition, MaterialConditionHolder, MaterialRule, MaterialRuleHolder};
 use glam::IVec3;
 use mcrs_minecraft_block_predicate::block_state::BlockState;
 use mcrs_minecraft_chunk::VoxelId;
+use mcrs_minecraft_core::CaveSurface;
 use mcrs_minecraft_numeric::remap;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_registries::KeySet;
