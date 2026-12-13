@@ -1,9 +1,5 @@
-use crate::ArmourSlot;
-use crate::INVENTORY_SLOTS;
-use crate::SlotFilter;
-use crate::SlotRule;
-use crate::layout::ARMOUR_LIMIT;
-use crate::layout::STACK_LIMIT;
+use crate::layout::{ARMOUR_LIMIT, STACK_LIMIT};
+use crate::{ArmourSlot, INVENTORY_SLOTS, SlotFilter};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Holder {
@@ -41,4 +37,10 @@ impl Holder {
         };
         Some(SlotRule { limit, filter })
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SlotRule {
+    pub limit: u8,
+    pub filter: SlotFilter,
 }

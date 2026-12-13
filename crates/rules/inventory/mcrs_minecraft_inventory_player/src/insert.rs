@@ -1,7 +1,4 @@
-use crate::HOTBAR;
-use crate::MAIN;
-use crate::OFF_HAND;
-use crate::Stacking;
+use crate::{HOTBAR, MAIN, OFF_HAND};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Slot {
@@ -54,4 +51,10 @@ pub fn insert(
         filled,
         rest: rest - filled,
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Stacking {
+    Stacks,
+    Alone,
 }

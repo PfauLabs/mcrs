@@ -1,8 +1,5 @@
+use crate::{ArmourSlot, EquipSlot};
 use mcrs_minecraft_inventory_transaction::Filter;
-
-use crate::ArmourSlot;
-use crate::EquipSlot;
-use crate::Offer;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum SlotFilter {
@@ -47,4 +44,9 @@ impl SlotFilter {
             _ => Filter::Permits,
         }
     }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Offer {
+    pub wear: Option<EquipSlot>,
 }
