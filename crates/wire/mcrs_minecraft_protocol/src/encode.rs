@@ -2,7 +2,7 @@ use bytes::{BufMut, BytesMut};
 use tracing::warn;
 
 use crate::frame::{Deflate, encode_frame};
-use crate::{CompressionThreshold, Encode, Packet};
+use crate::{CompressionThreshold, Encode, ErrorKind, Packet, Result};
 
 #[derive(Default)]
 pub struct PacketEncoder {
@@ -68,6 +68,30 @@ pub trait WritePacket {
     fn write_packet_fallible<P>(&mut self, packet: &P) -> anyhow::Result<()>
     where
         P: Packet + Encode;
+}
+
+pub const RECORD_LENGTH_BYTES: usize = size_of::<u32>();
+
+pub fn write_record<P: Packet + Encode>(records: &mut BytesMut, packet: &P) -> Result<()> {
+    let start = records.len();
+    records.put_u32(0);
+    if let Err(error) = packet.encode_with_id(records.writer()) {
+        records.truncate(start);
+        return Err(error);
+    }
+    let body = records.len() - start - RECORD_LENGTH_BYTES;
+    let Ok(length) = u32::try_from(body) else {
+        records.truncate(start);
+        return Err(ErrorKind::TooLong {
+            len: body,
+            max: u32::MAX as usize,
+        }
+        .into());
+    };
+    if let Some(prefix) = records.get_mut(start..start + RECORD_LENGTH_BYTES) {
+        prefix.copy_from_slice(&length.to_be_bytes());
+    }
+    Ok(())
 }
 
 #[cfg(test)]

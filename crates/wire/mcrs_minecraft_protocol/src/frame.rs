@@ -1,8 +1,8 @@
 use bytes::{Buf, BufMut, Bytes, BytesMut};
+use derive_more::{From, Into};
 use flate2::{Compress, Compression, Decompress, FlushCompress, FlushDecompress, Status};
 use thiserror::Error;
 
-use crate::CompressionThreshold;
 use crate::Decode;
 use crate::VarInt;
 
@@ -19,6 +19,15 @@ const MIN_INFLATE_STEP: usize = 4096;
 const MIN_DEFLATE_STEP: usize = 4096;
 
 const COMPRESSION_LEVEL: u32 = 4;
+
+#[derive(Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug, From, Into)]
+pub struct CompressionThreshold(pub i32);
+
+impl Default for CompressionThreshold {
+    fn default() -> Self {
+        Self(-1)
+    }
+}
 
 #[derive(Copy, Clone, PartialEq, Eq, Debug, Error)]
 pub enum FrameError {
