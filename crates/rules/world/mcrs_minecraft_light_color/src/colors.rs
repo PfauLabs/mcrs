@@ -1,6 +1,11 @@
 use std::sync::Arc;
 
+use crate::asset::{BlockStateRef, LightColorFile, StateTarget};
+use mcrs_minecraft_block::definition::{BlockDefinitions, BlockEntry};
+use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_chunk::VoxelId;
+use mcrs_minecraft_registries::Tags;
+use mcrs_voxel::BlockStateId;
 
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct LightType(pub u8);
@@ -50,229 +55,216 @@ impl LightColors {
     }
 }
 
-pub use self::load::{CORPUS_DIRECTORY, LightColorError};
+pub const CORPUS_DIRECTORY: &str = "mcrs/light_color";
 
-mod load {
-    use mcrs_minecraft_block::definition::{BlockDefinitions, BlockEntry};
-    use mcrs_minecraft_block_key::block_keys::Block;
-    use mcrs_minecraft_registries::Tags;
+#[derive(Debug, thiserror::Error)]
+pub enum LightColorError {
+    #[error("{count} light colour files, but at most 255 fit a light type")]
+    TooManyColours { count: usize },
+    #[error("`{path}` read as zero bytes")]
+    Empty { path: String },
+    #[error("failed to parse `{path}`: {source}")]
+    Parse {
+        path: String,
+        source: serde_json::Error,
+    },
+    #[error("`{path}`: `{entry}` names a block the corpus lacks")]
+    UnknownBlock { path: String, entry: String },
+    #[error("`{path}`: `{entry}` names a block tag that does not exist")]
+    UnknownTag { path: String, entry: String },
+    #[error("`{path}`: `{entry}` states a property `{block}` does not declare")]
+    UnknownProperty {
+        path: String,
+        entry: String,
+        block: String,
+    },
+    #[error("`{path}`: `{entry}` states a value `{block}` does not declare")]
+    UnknownValue {
+        path: String,
+        entry: String,
+        block: String,
+    },
+    #[error("`{path}`: `{entry}` matches no state that emits light")]
+    NoEmittingState { path: String, entry: String },
+    #[error("`{state}` is coloured by both {first} and {second}")]
+    TwoColours {
+        state: String,
+        first: String,
+        second: String,
+    },
+}
 
-    use mcrs_voxel::BlockStateId;
-
-    use super::{LightColors, LightType};
-    use crate::asset::{BlockStateRef, LightColorFile, StateTarget};
-
-    pub const CORPUS_DIRECTORY: &str = "mcrs/light_color";
-
-    #[derive(Debug, thiserror::Error)]
-    pub enum LightColorError {
-        #[error("{count} light colour files, but at most 255 fit a light type")]
-        TooManyColours { count: usize },
-        #[error("`{path}` read as zero bytes")]
-        Empty { path: String },
-        #[error("failed to parse `{path}`: {source}")]
-        Parse {
-            path: String,
-            source: serde_json::Error,
-        },
-        #[error("`{path}`: `{entry}` names a block the corpus lacks")]
-        UnknownBlock { path: String, entry: String },
-        #[error("`{path}`: `{entry}` names a block tag that does not exist")]
-        UnknownTag { path: String, entry: String },
-        #[error("`{path}`: `{entry}` states a property `{block}` does not declare")]
-        UnknownProperty {
-            path: String,
-            entry: String,
-            block: String,
-        },
-        #[error("`{path}`: `{entry}` states a value `{block}` does not declare")]
-        UnknownValue {
-            path: String,
-            entry: String,
-            block: String,
-        },
-        #[error("`{path}`: `{entry}` matches no state that emits light")]
-        NoEmittingState { path: String, entry: String },
-        #[error("`{state}` is coloured by both {first} and {second}")]
-        TwoColours {
-            state: String,
-            first: String,
-            second: String,
-        },
-    }
-
-    impl LightColors {
-        pub fn from_files(
-            files: impl IntoIterator<Item = (String, Vec<u8>)>,
-            blocks: &BlockDefinitions,
-            tags: &Tags<Block>,
-        ) -> Result<Self, LightColorError> {
-            let files: Vec<_> = files.into_iter().collect();
-            if files.len() > u8::MAX as usize {
-                return Err(LightColorError::TooManyColours { count: files.len() });
-            }
-            let mut colours = Vec::with_capacity(files.len());
-            let mut claims = Claims {
-                types: vec![LightType::DEFAULT; blocks.state_count()],
-                claimants: Vec::new(),
-                claimed_by: vec![None; blocks.state_count()],
-            };
-            for (path, bytes) in files {
-                if bytes.is_empty() {
-                    return Err(LightColorError::Empty { path });
-                }
-                let file: LightColorFile =
-                    serde_json::from_slice(&bytes).map_err(|source| LightColorError::Parse {
-                        path: path.clone(),
-                        source,
-                    })?;
-                colours.push(file.color.0);
-                let light_type = LightType(colours.len() as u8);
-                for entry in &file.blocks {
-                    let members = members(entry, blocks, tags, &path)?;
-                    check_predicate(entry, &members, &path)?;
-                    let name = format!("`{entry}` in `{path}`");
-                    let mut emits = false;
-                    for block in members {
-                        emits |= claims.claim(block, entry, light_type, &name, blocks)?;
-                    }
-                    if !emits {
-                        return Err(LightColorError::NoEmittingState {
-                            path,
-                            entry: entry.to_string(),
-                        });
-                    }
-                    claims.claimants.push(name);
-                }
-            }
-            Ok(LightColors::new(colours, claims.types))
-        }
-    }
-
-    struct Claims {
-        types: Vec<LightType>,
-        claimants: Vec<String>,
-        claimed_by: Vec<Option<usize>>,
-    }
-
-    impl Claims {
-        fn claim(
-            &mut self,
-            block: &BlockEntry,
-            entry: &BlockStateRef,
-            light_type: LightType,
-            name: &str,
-            blocks: &BlockDefinitions,
-        ) -> Result<bool, LightColorError> {
-            let claimant = self.claimants.len();
-            let mut emits = false;
-            for id in states(block).filter(|&id| matches(block, id, entry)) {
-                let slot = id.index();
-                let (Some(claim), Some(state_type)) =
-                    (self.claimed_by.get_mut(slot), self.types.get_mut(slot))
-                else {
-                    continue;
-                };
-                if let Some(first) = *claim {
-                    return Err(LightColorError::TwoColours {
-                        state: describe(block, id),
-                        first: self.claimants.get(first).cloned().unwrap_or_default(),
-                        second: name.to_owned(),
-                    });
-                }
-                *claim = Some(claimant);
-                *state_type = light_type;
-                emits |= blocks.state(id).light_emission > 0;
-            }
-            Ok(emits)
-        }
-    }
-
-    fn members<'a>(
-        entry: &BlockStateRef,
-        blocks: &'a BlockDefinitions,
+impl LightColors {
+    pub fn from_files(
+        files: impl IntoIterator<Item = (String, Vec<u8>)>,
+        blocks: &BlockDefinitions,
         tags: &Tags<Block>,
-        path: &str,
-    ) -> Result<Vec<&'a BlockEntry>, LightColorError> {
-        match &entry.target {
-            StateTarget::Block(id) => blocks
-                .block(id.as_str())
-                .map(|block| vec![block])
-                .ok_or_else(|| LightColorError::UnknownBlock {
-                    path: path.to_owned(),
-                    entry: entry.to_string(),
-                }),
-            StateTarget::Tag(id) => tags
-                .id(&mcrs_minecraft_resource::TagKeyBuf::<Block>::from_location(
-                    id.clone(),
-                ))
-                .map(|tag| {
-                    tags.members(tag)
-                        .filter_map(|member| blocks.blocks().get(member.index()))
-                        .collect()
-                })
-                .ok_or_else(|| LightColorError::UnknownTag {
-                    path: path.to_owned(),
-                    entry: entry.to_string(),
-                }),
+    ) -> Result<Self, LightColorError> {
+        let files: Vec<_> = files.into_iter().collect();
+        if files.len() > u8::MAX as usize {
+            return Err(LightColorError::TooManyColours { count: files.len() });
         }
-    }
-
-    fn check_predicate(
-        entry: &BlockStateRef,
-        members: &[&BlockEntry],
-        path: &str,
-    ) -> Result<(), LightColorError> {
-        for block in members {
-            for (name, text) in &entry.properties {
-                let Some(property) = block.properties.0.iter().find(|p| &*p.name == name) else {
-                    return Err(LightColorError::UnknownProperty {
-                        path: path.to_owned(),
+        let mut colours = Vec::with_capacity(files.len());
+        let mut claims = Claims {
+            types: vec![LightType::DEFAULT; blocks.state_count()],
+            claimants: Vec::new(),
+            claimed_by: vec![None; blocks.state_count()],
+        };
+        for (path, bytes) in files {
+            if bytes.is_empty() {
+                return Err(LightColorError::Empty { path });
+            }
+            let file: LightColorFile =
+                serde_json::from_slice(&bytes).map_err(|source| LightColorError::Parse {
+                    path: path.clone(),
+                    source,
+                })?;
+            colours.push(file.color.0);
+            let light_type = LightType(colours.len() as u8);
+            for entry in &file.blocks {
+                let members = members(entry, blocks, tags, &path)?;
+                check_predicate(entry, &members, &path)?;
+                let name = format!("`{entry}` in `{path}`");
+                let mut emits = false;
+                for block in members {
+                    emits |= claims.claim(block, entry, light_type, &name, blocks)?;
+                }
+                if !emits {
+                    return Err(LightColorError::NoEmittingState {
+                        path,
                         entry: entry.to_string(),
-                        block: block.identifier.to_string(),
-                    });
-                };
-                if !property.values.iter().any(|value| value.renders_to(text)) {
-                    return Err(LightColorError::UnknownValue {
-                        path: path.to_owned(),
-                        entry: entry.to_string(),
-                        block: block.identifier.to_string(),
                     });
                 }
+                claims.claimants.push(name);
             }
         }
-        Ok(())
+        Ok(LightColors::new(colours, claims.types))
     }
+}
 
-    fn states(block: &BlockEntry) -> impl Iterator<Item = BlockStateId> + '_ {
-        (0..block.state_count).filter_map(|offset| block.state_at(offset))
-    }
+struct Claims {
+    types: Vec<LightType>,
+    claimants: Vec<String>,
+    claimed_by: Vec<Option<usize>>,
+}
 
-    fn matches(block: &BlockEntry, id: BlockStateId, entry: &BlockStateRef) -> bool {
-        entry.properties.iter().all(|(name, text)| {
-            block
-                .value_of(id, name)
-                .is_some_and(|value| value.renders_to(text))
-        })
-    }
-
-    fn describe(block: &BlockEntry, id: BlockStateId) -> String {
-        let values: Vec<String> = block
-            .properties
-            .0
-            .iter()
-            .filter_map(|p| {
-                Some(format!(
-                    "{}={}",
-                    p.name,
-                    block.value_of(id, &p.name)?.to_text()
-                ))
-            })
-            .collect();
-        if values.is_empty() {
-            block.identifier.to_string()
-        } else {
-            format!("{}[{}]", block.identifier, values.join(","))
+impl Claims {
+    fn claim(
+        &mut self,
+        block: &BlockEntry,
+        entry: &BlockStateRef,
+        light_type: LightType,
+        name: &str,
+        blocks: &BlockDefinitions,
+    ) -> Result<bool, LightColorError> {
+        let claimant = self.claimants.len();
+        let mut emits = false;
+        for id in states(block).filter(|&id| matches(block, id, entry)) {
+            let slot = id.index();
+            let (Some(claim), Some(state_type)) =
+                (self.claimed_by.get_mut(slot), self.types.get_mut(slot))
+            else {
+                continue;
+            };
+            if let Some(first) = *claim {
+                return Err(LightColorError::TwoColours {
+                    state: describe(block, id),
+                    first: self.claimants.get(first).cloned().unwrap_or_default(),
+                    second: name.to_owned(),
+                });
+            }
+            *claim = Some(claimant);
+            *state_type = light_type;
+            emits |= blocks.state(id).light_emission > 0;
         }
+        Ok(emits)
+    }
+}
+
+fn members<'a>(
+    entry: &BlockStateRef,
+    blocks: &'a BlockDefinitions,
+    tags: &Tags<Block>,
+    path: &str,
+) -> Result<Vec<&'a BlockEntry>, LightColorError> {
+    match &entry.target {
+        StateTarget::Block(id) => blocks
+            .block(id.as_str())
+            .map(|block| vec![block])
+            .ok_or_else(|| LightColorError::UnknownBlock {
+                path: path.to_owned(),
+                entry: entry.to_string(),
+            }),
+        StateTarget::Tag(id) => tags
+            .id(&mcrs_minecraft_resource::TagKeyBuf::<Block>::from_location(
+                id.clone(),
+            ))
+            .map(|tag| {
+                tags.members(tag)
+                    .filter_map(|member| blocks.blocks().get(member.index()))
+                    .collect()
+            })
+            .ok_or_else(|| LightColorError::UnknownTag {
+                path: path.to_owned(),
+                entry: entry.to_string(),
+            }),
+    }
+}
+
+fn check_predicate(
+    entry: &BlockStateRef,
+    members: &[&BlockEntry],
+    path: &str,
+) -> Result<(), LightColorError> {
+    for block in members {
+        for (name, text) in &entry.properties {
+            let Some(property) = block.properties.0.iter().find(|p| &*p.name == name) else {
+                return Err(LightColorError::UnknownProperty {
+                    path: path.to_owned(),
+                    entry: entry.to_string(),
+                    block: block.identifier.to_string(),
+                });
+            };
+            if !property.values.iter().any(|value| value.renders_to(text)) {
+                return Err(LightColorError::UnknownValue {
+                    path: path.to_owned(),
+                    entry: entry.to_string(),
+                    block: block.identifier.to_string(),
+                });
+            }
+        }
+    }
+    Ok(())
+}
+
+fn states(block: &BlockEntry) -> impl Iterator<Item = BlockStateId> + '_ {
+    (0..block.state_count).filter_map(|offset| block.state_at(offset))
+}
+
+fn matches(block: &BlockEntry, id: BlockStateId, entry: &BlockStateRef) -> bool {
+    entry.properties.iter().all(|(name, text)| {
+        block
+            .value_of(id, name)
+            .is_some_and(|value| value.renders_to(text))
+    })
+}
+
+fn describe(block: &BlockEntry, id: BlockStateId) -> String {
+    let values: Vec<String> = block
+        .properties
+        .0
+        .iter()
+        .filter_map(|p| {
+            Some(format!(
+                "{}={}",
+                p.name,
+                block.value_of(id, &p.name)?.to_text()
+            ))
+        })
+        .collect();
+    if values.is_empty() {
+        block.identifier.to_string()
+    } else {
+        format!("{}[{}]", block.identifier, values.join(","))
     }
 }
