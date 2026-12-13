@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_protocol"
-description = "Protocol library for Minecraft: Java Edition: framing, compression, and the handshake, status, login and configuration packets"
+description = "Protocol library for Minecraft: Java Edition without game data: framing, compression, the packets of the handshake, status, login and configuration states, the play-state control packets and the names of every packet table"
 readme = "README.md"
 version.workspace = true
 edition.workspace = true

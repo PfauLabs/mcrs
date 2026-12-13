@@ -37,6 +37,28 @@
     ]
   },
   {
+    "profile": "proxy",
+    "crate": "mcrs_minecraft_protocol",
+    "refuses": [
+      "bevy*",
+      "tokio",
+      "mcrs_minecraft_registries",
+      "mcrs_minecraft_protocol_clientbound",
+      "mcrs_minecraft_protocol_serverbound",
+      "mcrs_minecraft_protocol_field"
+    ]
+  },
+  {
+    "profile": "proxy",
+    "crate": "mcrs_minecraft_status_ping",
+    "refuses": [
+      "bevy*",
+      "mcrs_minecraft_registries",
+      "mcrs_minecraft_protocol_clientbound",
+      "mcrs_minecraft_protocol_serverbound"
+    ]
+  },
+  {
     "profile": "bot",
     "crate": "mcrs_minecraft_client_headless",
     "refuses": [

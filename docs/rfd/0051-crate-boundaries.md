@@ -733,3 +733,10 @@ approval of the four new network crates of RFD 53.
 `mcrs_minecraft_network` of section "The crates above 15 today" is RFD 53. The crate now holds
 10 entries in `src/`. RFD 53 also corrects a number of section "What is known": ten modules of
 `mcrs_minecraft_network` were behind a feature, not four.
+
+2026-12-13: a note for section "The crates that exist". The redesign of `mcrs_minecraft_protocol`
+closes the finding of #1263 for that crate. The crate has 15 entries in `src/`, no subdirectory
+and no inline direction module. Its capability is the wire protocol without game data, as a proxy
+uses it. A row of the profile "Proxy" checks that its tree holds no Bevy, no `tokio`, no
+`registries` and no crate of the play packets. A second row checks the same for the example
+`mcrs_minecraft_status_ping`, without the `tokio` rule.
