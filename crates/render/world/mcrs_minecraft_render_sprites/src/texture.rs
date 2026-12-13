@@ -1,3 +1,5 @@
+use std::num::NonZero;
+
 use bevy::prelude::*;
 use bevy::render::render_resource::*;
 use bevy::render::renderer::RenderDevice;
@@ -258,8 +260,11 @@ pub fn stage_tint_square(
     let row = (size * 4) as usize;
     let pitch = pitch(size);
     let image = pitch as usize * size as usize;
+    let Some(layer_len) = NonZero::new(row * size as usize) else {
+        return;
+    };
     let layers = data
-        .chunks_exact(row * size as usize)
+        .chunks_exact(layer_len.get())
         .take(TINT_LAYERS as usize);
     let count = layers.len();
     let Some(bytes) = BufferSize::new((image * count) as u64) else {
