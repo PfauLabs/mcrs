@@ -1,7 +1,6 @@
 mod chunk_view;
 mod column_distance;
 mod sessions;
-mod tracker;
 
 pub use chunk_view::ChunkTrackingView;
 pub use chunk_view::PlayerViewDistance;
@@ -16,4 +15,3 @@ pub use sessions::PlayerSessionCounter;
 pub use sessions::Session;
 pub use sessions::SessionAnchors;
 pub use sessions::SessionPlacement;
-pub use tracker::every_n_ticks;
