@@ -7,7 +7,7 @@ const RIGHT: u8 = 1;
 /// One mouse click of the bot on one entry of the inventory menu, as a GUI sees it: the
 /// button goes down and then up over the same entry, with or without the shift key.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct ClickStep {
+pub(crate) struct ClickStep {
     pub entry: u16,
     pub button: u8,
     pub shift: bool,

@@ -24,7 +24,7 @@ pub struct ClickScript {
 
 impl ClickScript {
     /// Entry 36 is the first hotbar slot and entries 9 to 35 are the main inventory.
-    pub const STEPS: &[ClickStep] = &[
+    pub(crate) const STEPS: &[ClickStep] = &[
         // Pick up the stack of the first hotbar slot.
         ClickStep::left(36),
         // Put it down in the first main inventory slot.
@@ -38,7 +38,7 @@ impl ClickScript {
     ];
 
     #[must_use]
-    pub fn next_step(&self) -> Option<ClickStep> {
+    pub(crate) fn next_step(&self) -> Option<ClickStep> {
         Self::STEPS.get(self.next).copied()
     }
 
