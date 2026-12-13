@@ -7,7 +7,12 @@ use mcrs_minecraft_client_session::Player;
 use mcrs_minecraft_client_world::GuiTick;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
 
-use crate::aim::Aim;
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum Aim {
+    #[default]
+    Other,
+    LivingInReach,
+}
 
 pub(crate) const INDICATOR_FULL: IVec2 = IVec2::splat(16);
 pub(crate) const INDICATOR_BAR: IVec2 = IVec2::new(16, 4);

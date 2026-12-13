@@ -32,10 +32,9 @@ use mcrs_minecraft_gui_scene::QuadSink;
 use mcrs_minecraft_gui_scene::inverted_sprite;
 use mcrs_minecraft_gui_scene::layer_stale;
 
-use crate::aim::Aim;
 use crate::attack_indicator::{
-    AttackCharge, INDICATOR_BAR, INDICATOR_BELOW_CENTRE, INDICATOR_FULL, INDICATOR_LEFT_OF_CENTRE,
-    Indicator, attack_indicator, charging,
+    Aim, AttackCharge, INDICATOR_BAR, INDICATOR_BELOW_CENTRE, INDICATOR_FULL,
+    INDICATOR_LEFT_OF_CENTRE, Indicator, attack_indicator, charging,
 };
 use crate::hud_visibility::{HudVisibility, hud_hidden};
 use crate::spectator_blocks::SpectatorBlocks;

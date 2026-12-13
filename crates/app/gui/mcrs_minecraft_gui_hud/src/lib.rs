@@ -1,4 +1,3 @@
-mod aim;
 mod attack_indicator;
 mod attack_range;
 mod chat;
