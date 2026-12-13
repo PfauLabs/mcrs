@@ -20,11 +20,10 @@ use bevy_ecs::system::Single;
 use bevy_tasks::ComputeTaskPool;
 use bevy_utils::Parallel;
 use mcrs_minecraft_brain::MobBrain;
-use mcrs_minecraft_brain::WorldSeed as StageSeed;
 use mcrs_minecraft_brain_stage::AiDelay;
 use mcrs_minecraft_brain_stage::StageConfig;
 use mcrs_minecraft_engine_damage::DamageSet;
-use mcrs_minecraft_engine_dimension::{Dimension, WorldSeed};
+use mcrs_minecraft_engine_dimension::Dimension;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::MotionState;
 use mcrs_minecraft_engine_mob::Mob;
@@ -34,6 +33,7 @@ use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
 use mcrs_minecraft_entity_key::TileKey;
+use mcrs_minecraft_random::WorldSeed;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::TagKey;
 
@@ -112,7 +112,7 @@ where
     }
 
     fn finish(&self, app: &mut App) {
-        let seed = StageSeed(
+        let seed = WorldSeed(
             app.world()
                 .get_resource::<WorldSeed>()
                 .map_or(0, |seed| seed.0),

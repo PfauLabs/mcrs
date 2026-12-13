@@ -7,11 +7,12 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
-use mcrs_minecraft_engine_dimension::{DimensionList, WorldSave, WorldSeed};
+use mcrs_minecraft_engine_dimension::{DimensionList, WorldSave};
 use mcrs_minecraft_engine_dimensions::DimensionGenerators;
 use mcrs_minecraft_engine_shared::DefaultGameMode;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_protocol::uuid::Uuid;
+use mcrs_minecraft_random::WorldSeed;
 use mcrs_minecraft_registries::{CurrentRegistries, Registries};
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_save::{

@@ -4,7 +4,6 @@ use mcrs_minecraft_brain::MobBrain;
 use mcrs_minecraft_brain::PlayerFlags;
 use mcrs_minecraft_brain::PlayerRow;
 use mcrs_minecraft_brain::Turn;
-use mcrs_minecraft_brain::WorldSeed;
 use mcrs_minecraft_brain_stage::AiDelay;
 use mcrs_minecraft_brain_stage::ConfigError;
 use mcrs_minecraft_brain_stage::StageConfig;
@@ -30,6 +29,7 @@ use mcrs_minecraft_mob_view::MobFlags;
 use mcrs_minecraft_mob_view::MobView;
 use mcrs_minecraft_mob_view::Panic;
 use mcrs_minecraft_mob_view::PathIntent;
+use mcrs_minecraft_random::WorldSeed;
 
 fn walk_speed(modifier: f64) -> f64 {
     let speed = modifier * 0.25;

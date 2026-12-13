@@ -11,6 +11,11 @@ doctest = false
 workspace = true
 
 [dependencies]
+bevy_ecs = { workspace = true, optional = true }
 rand_xoshiro.workspace = true
 glam = { workspace = true, features = ["std"] }
 md-5.workspace = true
+
+[features]
+default = []
+bevy = ["dep:bevy_ecs"]

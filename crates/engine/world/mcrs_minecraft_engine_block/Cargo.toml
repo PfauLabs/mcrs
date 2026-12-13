@@ -35,6 +35,7 @@ mcrs_minecraft_protocol.workspace = true
 mcrs_minecraft_protocol_field.workspace = true
 mcrs_minecraft_protocol_clientbound.workspace = true
 mcrs_minecraft_protocol_serverbound.workspace = true
+mcrs_minecraft_random.workspace = true
 mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_resource_id.workspace = true
 mcrs_minecraft_random_tick.workspace = true

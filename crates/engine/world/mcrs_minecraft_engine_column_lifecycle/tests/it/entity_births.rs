@@ -5,9 +5,10 @@ use bevy_ecs::world::World;
 use mcrs_engine_cell::CellIndex;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
 use mcrs_minecraft_engine_column_lifecycle::{OwnedColumns, region_partition};
-use mcrs_minecraft_engine_dimension::{Dimension, EntityBirths, WorldSeed};
+use mcrs_minecraft_engine_dimension::{Dimension, EntityBirths};
 use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_entity_key::{BirthSequences, BirthSource, EntityUuid};
+use mcrs_minecraft_random::WorldSeed;
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_voxel::{BlockPos, ColumnPos};
 

@@ -6,7 +6,6 @@ mod game_rules;
 mod level_random;
 mod sub_app;
 mod world_save;
-mod world_seed;
 
 pub use dimension::Dimension;
 pub use dimension::DimensionTypeConfig;
@@ -31,4 +30,3 @@ pub use sub_app::DimSpawnRequest;
 pub use sub_app::DimensionLabel;
 pub use sub_app::DimensionPlugins;
 pub use world_save::WorldSave;
-pub use world_seed::WorldSeed;

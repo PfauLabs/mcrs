@@ -1,7 +1,7 @@
-use mcrs_minecraft_brain::WorldSeed;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_goals::KeyedRandom;
 use mcrs_minecraft_goals::Part;
+use mcrs_minecraft_random::WorldSeed;
 
 fn first_values(seed: u64, key: u128, tick: u64, part: u32) -> [u64; 4] {
     let mut random = KeyedRandom::new(

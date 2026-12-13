@@ -6,9 +6,9 @@ use mcrs_minecraft_anvil::ChunkStructures;
 use mcrs_minecraft_engine_columns::{
     PendingColumnFacts, SectionChanged, StoredColumnLandSet, TakenFromStore,
 };
-use mcrs_minecraft_engine_dimension::WorldSeed;
 use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_engine_world::DimensionBuild;
+use mcrs_minecraft_random::WorldSeed;
 use mcrs_minecraft_structure_piece::piece::SavedPiece;
 use mcrs_minecraft_worldgen_structure::piece_nbt::rebuild_monument_rooms;
 use mcrs_voxel::{ColumnPos, SectionPos};
@@ -89,7 +89,7 @@ mod tests {
     use mcrs_minecraft_engine_columns::{
         ColumnRecord, ColumnStructures, PendingColumnFacts, SectionChanged, TakenFromStore,
     };
-    use mcrs_minecraft_engine_dimension::WorldSeed;
+    use mcrs_minecraft_random::WorldSeed;
     use mcrs_minecraft_resource::ResourceLocationBuf;
     use mcrs_minecraft_structure_piece::piece::{MonumentBuildingTag, SavedPiece};
     use mcrs_minecraft_worldgen_generator_fixtures::ladder::structure_dimension;

@@ -500,7 +500,7 @@ fn copy_host_resources(host: &World, sub_app: &mut SubApp) {
             .copied()
             .unwrap_or_default(),
     );
-    if let Some(seed) = host.get_resource::<mcrs_minecraft_engine_dimension::WorldSeed>() {
+    if let Some(seed) = host.get_resource::<mcrs_minecraft_random::WorldSeed>() {
         sub_app.insert_resource(*seed);
     }
 }

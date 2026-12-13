@@ -5,8 +5,8 @@ use mcrs_minecraft_entity_key::{BirthSource, EntityUuid};
 use mcrs_minecraft_resource::ResourceKeyBuf;
 
 use crate::dimension::Dimension;
-use crate::world_seed::WorldSeed;
 use mcrs_minecraft_engine_tick::BirthClock;
+use mcrs_minecraft_random::WorldSeed;
 
 #[derive(SystemParam)]
 pub struct EntityBirths<'w, 's> {

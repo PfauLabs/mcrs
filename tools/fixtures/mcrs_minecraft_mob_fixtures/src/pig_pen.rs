@@ -7,7 +7,6 @@ use glam::DVec3;
 use mcrs_minecraft_brain::Cadence;
 use mcrs_minecraft_brain::PlayerFlags;
 use mcrs_minecraft_brain::PlayerRow;
-use mcrs_minecraft_brain::WorldSeed;
 use mcrs_minecraft_brain_stage::AiDriver;
 use mcrs_minecraft_brain_stage::Decision;
 use mcrs_minecraft_brain_stage::Fact;
@@ -34,6 +33,7 @@ use mcrs_minecraft_mob_view::Panic;
 use mcrs_minecraft_mob_view::PathIntent;
 use mcrs_minecraft_mob_view::Progress;
 use mcrs_minecraft_mob_view::Ticket;
+use mcrs_minecraft_random::WorldSeed;
 use mcrs_voxel::BlockPos;
 
 use mcrs_minecraft_goals::IDLE_RESET_RANGE;

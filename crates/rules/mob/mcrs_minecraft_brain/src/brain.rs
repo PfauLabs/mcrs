@@ -1,5 +1,6 @@
 use crate::{Cadence, PlayerRow};
 use mcrs_minecraft_mob_view::{Intents, MobView};
+use mcrs_minecraft_random::WorldSeed;
 
 pub trait MobBrain<W: ?Sized> {
     fn rules(&self) -> &'static BrainRules;
@@ -24,9 +25,6 @@ impl<W: ?Sized> Turn<'_, W> {
         self.cadence.next_evaluation(self.tick.saturating_add(1))
     }
 }
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub struct WorldSeed(pub u64);
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct BrainRules {

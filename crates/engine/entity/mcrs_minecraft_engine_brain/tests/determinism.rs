@@ -8,7 +8,6 @@ use bevy_ecs::entity::Entity;
 use bevy_tasks::ComputeTaskPool;
 use bevy_tasks::TaskPoolBuilder;
 use glam::DVec3;
-use mcrs_minecraft_brain::WorldSeed;
 use mcrs_minecraft_brain_stage::PanicCauses;
 use mcrs_minecraft_brain_stage::StageConfig;
 use mcrs_minecraft_damage::DamageSource;
@@ -40,6 +39,7 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_goals::PigBrain;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_protocol_field::entity::MobLooks;
+use mcrs_minecraft_random::WorldSeed;
 
 const PIGS: u32 = 2000;
 const TICKS: u64 = 200;

@@ -4675,6 +4675,7 @@ dependencies = [
  "libm",
  "mcrs_minecraft_entity_key",
  "mcrs_minecraft_mob_view",
+ "mcrs_minecraft_random",
  "mcrs_voxel",
 ]
 
@@ -4687,6 +4688,7 @@ dependencies = [
  "mcrs_minecraft_brain",
  "mcrs_minecraft_entity_key",
  "mcrs_minecraft_mob_view",
+ "mcrs_minecraft_random",
 ]
 
 [[package]]
@@ -6198,6 +6200,7 @@ dependencies = [
  "mcrs_minecraft_protocol_clientbound",
  "mcrs_minecraft_protocol_field",
  "mcrs_minecraft_protocol_serverbound",
+ "mcrs_minecraft_random",
  "mcrs_minecraft_random_tick",
  "mcrs_minecraft_registry_fixtures",
  "mcrs_minecraft_resource",
@@ -6266,6 +6269,7 @@ dependencies = [
  "mcrs_minecraft_physics_fixtures",
  "mcrs_minecraft_pose",
  "mcrs_minecraft_protocol_field",
+ "mcrs_minecraft_random",
  "mcrs_minecraft_registries",
  "mcrs_minecraft_resource",
  "mcrs_minecraft_volume",
@@ -6365,6 +6369,7 @@ dependencies = [
  "mcrs_minecraft_environment",
  "mcrs_minecraft_game_mode",
  "mcrs_minecraft_heightmap",
+ "mcrs_minecraft_random",
  "mcrs_minecraft_region_disk",
  "mcrs_minecraft_region_file",
  "mcrs_minecraft_registries",
@@ -6420,6 +6425,7 @@ dependencies = [
  "mcrs_minecraft_engine_section",
  "mcrs_minecraft_engine_tick",
  "mcrs_minecraft_entity_key",
+ "mcrs_minecraft_random",
  "mcrs_minecraft_resource",
  "mcrs_voxel",
  "rustc-hash 2.1.1",
@@ -7296,6 +7302,7 @@ dependencies = [
  "mcrs_minecraft_protocol",
  "mcrs_minecraft_protocol_clientbound",
  "mcrs_minecraft_protocol_serverbound",
+ "mcrs_minecraft_random",
  "mcrs_minecraft_region_disk",
  "mcrs_minecraft_region_file",
  "mcrs_minecraft_registries",
@@ -7851,6 +7858,7 @@ dependencies = [
  "mcrs_minecraft_entity_key",
  "mcrs_minecraft_mob_fixtures",
  "mcrs_minecraft_mob_view",
+ "mcrs_minecraft_random",
  "mcrs_voxel",
  "rayon",
 ]
@@ -9473,6 +9481,7 @@ dependencies = [
  "mcrs_minecraft_entity_key",
  "mcrs_minecraft_goals",
  "mcrs_minecraft_mob_view",
+ "mcrs_minecraft_random",
  "mcrs_voxel",
 ]
 
@@ -10083,6 +10092,7 @@ dependencies = [
 name = "mcrs_minecraft_random"
 version = "0.5.8"
 dependencies = [
+ "bevy_ecs",
  "glam",
  "md-5",
  "rand_xoshiro",
@@ -11702,6 +11712,7 @@ dependencies = [
  "mcrs_minecraft_engine_tick",
  "mcrs_minecraft_engine_world",
  "mcrs_minecraft_nbt",
+ "mcrs_minecraft_random",
  "mcrs_minecraft_registries",
  "mcrs_minecraft_registry_fixtures",
  "mcrs_minecraft_registry_load",
@@ -11779,6 +11790,7 @@ dependencies = [
  "mcrs_minecraft_engine_world",
  "mcrs_minecraft_keys",
  "mcrs_minecraft_nbt",
+ "mcrs_minecraft_random",
  "mcrs_minecraft_registries",
  "mcrs_minecraft_registry_fixtures",
  "mcrs_minecraft_resource",
