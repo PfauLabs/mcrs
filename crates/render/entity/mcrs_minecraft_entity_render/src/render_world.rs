@@ -23,6 +23,22 @@ use mcrs_minecraft_entity_view::{
 #[derive(Resource, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FigureSurface(pub FigureTargets);
 
+#[derive(bevy::ecs::system::SystemParam)]
+pub struct FigureDraw<'w> {
+    state: Res<'w, EntityRenderState>,
+}
+
+impl FigureDraw<'_> {
+    pub fn encode(&self, pass: &mut wgpu::RenderPass<'_>) {
+        if self.state.figure.is_none() {
+            return;
+        }
+        if let Some(gpu) = &self.state.gpu {
+            gpu.encode_figure_draw(pass);
+        }
+    }
+}
+
 #[derive(Resource, Default)]
 pub(crate) struct EntityRenderState {
     generation: Option<u32>,
@@ -34,16 +50,6 @@ pub(crate) struct EntityRenderState {
     clock: EntityClock,
     threshold: HeightThreshold,
     figure: Option<FigureFrame>,
-}
-
-impl EntityRenderState {
-    pub(crate) fn gpu(&self) -> Option<&EntityGpu> {
-        self.gpu.as_ref()
-    }
-
-    pub(crate) fn has_figure(&self) -> bool {
-        self.figure.is_some()
-    }
 }
 
 #[cfg_attr(
