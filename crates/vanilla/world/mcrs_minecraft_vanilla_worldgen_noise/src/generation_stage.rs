@@ -8,7 +8,9 @@ use mcrs_minecraft_engine_generation::stored_column;
 use mcrs_minecraft_engine_section::section_states;
 use mcrs_minecraft_engine_session::{ChunkTrackingView, min_column_distance};
 use mcrs_minecraft_worldgen_staging::ColumnSource;
-use mcrs_minecraft_worldgen_staging::{ColumnDelta, FilledSnapshot, Stage, StagingStore};
+use mcrs_minecraft_worldgen_staging::{
+    ColumnDelta, FilledSnapshot, Stage, StagingStore, ladder_reach,
+};
 use mcrs_minecraft_worldgen_staging::{Decoration, RegionScratch};
 use mcrs_minecraft_worldgen_terrain::ColumnSpan;
 use mcrs_minecraft_worldgen_terrain::TerrainScratch;
@@ -644,10 +646,6 @@ pub(crate) fn fill_group_span(col: ColumnPos) -> ColumnSpan {
         max_x: (x << FILL_GROUP_SHIFT) + side - 1,
         max_z: (z << FILL_GROUP_SHIFT) + side - 1,
     }
-}
-
-pub(crate) fn ladder_reach(rungs: usize) -> i32 {
-    i32::try_from(rungs).unwrap_or(i32::MAX).saturating_mul(2)
 }
 
 pub(crate) fn top_of_ladder(rungs: usize) -> Stage {

@@ -6,6 +6,7 @@ use mcrs_engine_link::{Step, TaskEnd, TaskOutcome};
 use mcrs_minecraft_engine_columns::{GenerationAnswer, GenerationOutcome};
 use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
 use mcrs_minecraft_worldgen_density::program::Workspace;
+use mcrs_minecraft_worldgen_staging::ladder_reach;
 use mcrs_minecraft_worldgen_staging::{Decoration, Stage, StagingStore, merge_column, run_region};
 use mcrs_minecraft_worldgen_terrain::ColumnSpan;
 use mcrs_minecraft_worldgen_terrain::TerrainScratch;
@@ -18,7 +19,7 @@ use tracing::{error, trace};
 use crate::generation_input::{GenerationInput, NoiseContext};
 use crate::generation_stage::{
     FILL_GROUP_SHIFT, GenerationStage, InFlightStage, StageOutput, StageResult, fill_group,
-    fill_group_span, ladder_reach, top_of_ladder,
+    fill_group_span, top_of_ladder,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

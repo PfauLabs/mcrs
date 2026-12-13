@@ -12,7 +12,7 @@ pub use column_region::{
 pub use ring_cubes::RingCubes;
 pub use staging::{
     ColumnDelta, ColumnSource, FilledSnapshot, RegionSnapshots, SectionData, Stage, StagingStore,
-    TerrainHeightmaps, cell_index, merge_column, rank, region_column,
+    TerrainHeightmaps, cell_index, ladder_reach, merge_column, rank, region_column,
 };
 pub use stored_biomes::{present_biomes, stored_biome, stored_biomes_between};
 pub use worldgen_templates::WorldgenTemplates;

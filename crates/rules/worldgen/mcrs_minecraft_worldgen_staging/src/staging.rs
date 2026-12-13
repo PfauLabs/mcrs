@@ -108,6 +108,11 @@ impl PartialOrd for Stage {
     }
 }
 
+#[must_use]
+pub fn ladder_reach(rungs: usize) -> i32 {
+    i32::try_from(rungs).unwrap_or(i32::MAX).saturating_mul(2)
+}
+
 pub const fn rank(col: ColumnPos) -> u8 {
     (col.x.rem_euclid(3) * 3 + col.z.rem_euclid(3)) as u8
 }

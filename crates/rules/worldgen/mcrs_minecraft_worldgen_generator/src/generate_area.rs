@@ -8,7 +8,7 @@ use mcrs_voxel::ColumnPos;
 
 use mcrs_minecraft_worldgen_seed_map::StructureIndex;
 use mcrs_minecraft_worldgen_staging::{
-    Decoration, FilledSnapshot, RegionScratch, StagingStore, merge_column, run_region,
+    Decoration, FilledSnapshot, RegionScratch, StagingStore, ladder_reach, merge_column, run_region,
 };
 use mcrs_minecraft_worldgen_terrain::{
     ColumnPlan, GenerationPlanner, TerrainContext, TerrainScratch, fill_pooled,
@@ -34,7 +34,7 @@ pub fn generate_area<D: Decoration>(
     let mut planner = GenerationPlanner::default();
     let mut ws = Workspace::new();
     let inputs = terrain.plan_inputs(index);
-    for col in Bounds::around(min, max, halo(rungs)).columns() {
+    for col in Bounds::around(min, max, ladder_reach(rungs)).columns() {
         let plan = match &inputs {
             Some(inputs) => planner.plan_now(inputs, col, &mut ws),
             None => Some(ColumnPlan::default()),
@@ -54,9 +54,9 @@ pub fn generate_area<D: Decoration>(
             store.insert_filled(snapshot);
         }
     }
-    let mut kept = halo(rungs);
+    let mut kept = ladder_reach(rungs);
     for rung in 0..rungs {
-        let reach = halo(rungs.saturating_sub(rung).saturating_sub(1));
+        let reach = ladder_reach(rungs.saturating_sub(rung).saturating_sub(1));
         for col in Bounds::around(min, max, reach.saturating_add(1)).columns() {
             let Some(region) = store.region(col, rung) else {
                 continue;
@@ -108,10 +108,6 @@ pub fn generate_area<D: Decoration>(
         .columns()
         .filter_map(|col| Some((col, Arc::unwrap_or_clone(store.take_merged(col)?))))
         .collect()
-}
-
-fn halo(rungs: usize) -> i32 {
-    i32::try_from(rungs).unwrap_or(i32::MAX).saturating_mul(2)
 }
 
 struct Bounds {
