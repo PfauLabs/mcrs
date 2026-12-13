@@ -3,7 +3,10 @@ use std::sync::{Arc, OnceLock};
 use glam::Vec3;
 use mcrs_minecraft_chunk::{LightLayer, PalettedContainer, VoxelId, VoxelPalette};
 use mcrs_minecraft_core::Direction;
-use mcrs_minecraft_light_engine::prelude::*;
+use mcrs_minecraft_light_engine::block::{LightProperties, LightRegistry, SpecialBlocks};
+use mcrs_minecraft_light_engine::epoch::EpochStats;
+use mcrs_minecraft_light_engine::level::LightBounds;
+use mcrs_minecraft_light_engine::world::{Edit, LightWorld, SectionBlocks};
 use mcrs_minecraft_voxel_shape::{Aabb, VoxelShape};
 use mcrs_voxel::{BlockPos, BlockStateId, SectionPos};
 

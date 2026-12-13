@@ -4,9 +4,9 @@ use mcrs_minecraft_chunk::{PalettedContainer, VoxelId};
 use mcrs_minecraft_core::Direction;
 use mcrs_voxel::{BlockStateId, LocalPos};
 
-use crate::SectionBlocks;
 use crate::block::LightRegistry;
 use crate::field::{BlockSnapshot, CellIndex, FieldLayout, LOCAL_BITS, LOCAL_MASK, SectionSource};
+use crate::world::SectionBlocks;
 
 const NO_SECTION: u32 = u32::MAX;
 const PARALLEL_DENSE_LIMIT: usize = 8;

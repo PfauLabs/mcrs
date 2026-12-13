@@ -5,10 +5,10 @@ use mcrs_minecraft_chunk::{PalettedContainer, VoxelId};
 use mcrs_minecraft_core::Direction;
 use mcrs_voxel::{BlockPos, SectionPos};
 
-use crate::SectionBlocks;
 use crate::block::LightRegistry;
 use crate::field_area::FieldArea;
 use crate::level::{LightLevel, SECTION_WIDTH};
+use crate::world::SectionBlocks;
 use mcrs_minecraft_chunk::LightStorage;
 use mcrs_minecraft_volume::{SectionBox, Unavailable};
 use mcrs_minecraft_volume_paletted::Snapshot;

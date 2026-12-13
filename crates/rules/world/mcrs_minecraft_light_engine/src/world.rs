@@ -2,10 +2,9 @@ use std::sync::Arc;
 
 use rustc_hash::FxHashMap;
 
-use mcrs_minecraft_chunk::{ColumnHeights, PalettedContainer, VoxelId};
+use mcrs_minecraft_chunk::{ColumnHeights, PalettedContainer, VoxelId, VoxelPalette};
 use mcrs_voxel::{BlockPos, BlockStateId, BoundingBox, ColumnPos, LocalPos, SectionPos};
 
-use crate::SectionBlocks;
 use crate::block::LightRegistry;
 use crate::level::{BlockColumn, LightBounds, LightLevel, SECTION_WIDTH};
 use crate::region::Influence;
@@ -13,6 +12,8 @@ use mcrs_minecraft_chunk::LightLayer;
 use mcrs_minecraft_chunk::LightStorage;
 use mcrs_minecraft_volume::{Access, BlockVolume, ColumnLayout, SectionBox, Unavailable, Volume};
 use mcrs_minecraft_volume_paletted::{PalettedSection, Snapshot};
+
+pub type SectionBlocks = VoxelPalette<BlockStateId, { SectionPos::SIZE }>;
 
 #[derive(Clone, Debug)]
 pub struct Section {

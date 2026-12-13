@@ -13,7 +13,8 @@ use mcrs_minecraft_engine_section::{ColumnPosComponent, SectionIndex, SectionSta
 use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_heightmap::SurfaceHeightmap;
 use mcrs_minecraft_light_engine::block::LightRegistry;
-use mcrs_minecraft_light_engine::prelude::{Edit, LightBounds};
+use mcrs_minecraft_light_engine::level::LightBounds;
+use mcrs_minecraft_light_engine::world::Edit;
 use mcrs_voxel::ColumnPos;
 
 use crate::cold_light::ColdLightPlugin;

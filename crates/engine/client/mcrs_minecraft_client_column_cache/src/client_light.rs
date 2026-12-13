@@ -3,9 +3,9 @@ use std::ops::RangeInclusive;
 use std::sync::Arc;
 
 use mcrs_minecraft_chunk::VoxelPalette;
-use mcrs_minecraft_light_engine::SectionBlocks;
 use mcrs_minecraft_light_engine::block::LightRegistry;
 use mcrs_minecraft_light_engine::level::LightBounds;
+use mcrs_minecraft_light_engine::world::SectionBlocks;
 use mcrs_minecraft_light_engine::world::{Edit, LightWorld};
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, LocalPos, SectionPos};
 

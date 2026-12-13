@@ -1,7 +1,8 @@
 use std::sync::Arc;
 
 use mcrs_minecraft_chunk::{PalettedContainer, VoxelId, VoxelPalette};
-use mcrs_minecraft_light_engine::prelude::*;
+use mcrs_minecraft_light_engine::block::{LightProperties, LightRegistry, SpecialBlocks};
+use mcrs_minecraft_light_engine::world::SectionBlocks;
 use mcrs_voxel::BlockStateId;
 
 pub const AIR: VoxelId = VoxelId(0);

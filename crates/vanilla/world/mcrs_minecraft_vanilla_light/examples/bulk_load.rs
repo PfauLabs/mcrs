@@ -15,7 +15,11 @@ use bevy_app::{App, Last, TaskPoolPlugin};
 use bevy_ecs::schedule::ScheduleLabel;
 use mcrs_engine_link::Placement;
 use mcrs_minecraft_chunk::{PalettedContainer, VoxelId, VoxelPalette};
-use mcrs_minecraft_light_engine::prelude::*;
+use mcrs_minecraft_light_engine::block::{LightProperties, LightRegistry, SpecialBlocks};
+use mcrs_minecraft_light_engine::epoch::LightUpdate;
+use mcrs_minecraft_light_engine::level::LightBounds;
+use mcrs_minecraft_light_engine::queue::{LightQueue, Priority};
+use mcrs_minecraft_light_engine::world::{Edit, LightWorld, SectionBlocks};
 use mcrs_minecraft_vanilla_light::{COLUMNS_PER_ROUND, LightBudget, LightLink, LightPlugin};
 use mcrs_voxel::{BlockStateId, ColumnPos, SectionPos};
 

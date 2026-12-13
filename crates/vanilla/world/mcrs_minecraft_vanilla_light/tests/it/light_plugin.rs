@@ -6,7 +6,8 @@ use bevy_ecs::schedule::ScheduleLabel;
 use bevy_tasks::block_on;
 use mcrs_engine_link::Placement;
 use mcrs_minecraft_chunk::{BlockLight, SkyLight};
-use mcrs_minecraft_light_engine::prelude::*;
+use mcrs_minecraft_light_engine::level::LightBounds;
+use mcrs_minecraft_light_engine::world::Edit;
 use mcrs_minecraft_vanilla_light::{LightLink, LightPlugin, LightSet};
 use mcrs_voxel::{BlockPos, SectionPos};
 
