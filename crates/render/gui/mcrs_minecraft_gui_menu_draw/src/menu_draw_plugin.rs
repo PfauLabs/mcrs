@@ -6,7 +6,9 @@ use mcrs_minecraft_gui_screen::TopScreen;
 use mcrs_minecraft_gui_screen::WorldShown;
 
 use crate::menu_draw::{MenuLayer, draw};
-use crate::menu_draw_systems::MenuDrawSystems;
+
+#[derive(SystemSet, Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct MenuDrawSystems;
 
 pub struct MenuDrawPlugin;
 
