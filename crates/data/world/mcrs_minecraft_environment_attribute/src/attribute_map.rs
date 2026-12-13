@@ -64,7 +64,7 @@ pub fn read_argument(
     let kind: AttributeType = info(attribute).kind;
     let argument_kind = modifier
         .argument_kind(kind)
-        .ok_or(AttributeReadError::ModifierMismatch(modifier))?;
+        .ok_or(AttributeReadError::ModifierMismatch(modifier.name()))?;
     let argument = Argument::read(argument_kind, tag)?;
     if let (Operation::Override, Argument::Value(value)) = (modifier, &argument) {
         check_range(attribute, value)?;
@@ -85,7 +85,9 @@ fn read_entry(
         });
     }
     let NbtTag::Compound(fields) = tag else {
-        return Err(AttributeReadError::ExpectedValueOrModifier(kind));
+        return Err(AttributeReadError::ExpectedValueOrModifier(format!(
+            "{kind:?}"
+        )));
     };
     let modifier: Operation = match fields.get("modifier") {
         Some(NbtTag::String(name)) => name.parse()?,

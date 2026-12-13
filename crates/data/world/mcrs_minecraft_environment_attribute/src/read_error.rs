@@ -1,12 +1,9 @@
-use crate::kind::AttributeType;
-use crate::operation::Operation;
-
 #[derive(Debug, Clone, PartialEq, thiserror::Error)]
 pub enum AttributeReadError {
     #[error("expected {0}")]
     Expected(&'static str),
-    #[error("expected a value or an object with `modifier` and `argument`, for a {0:?} attribute")]
-    ExpectedValueOrModifier(AttributeType),
+    #[error("expected a value or an object with `modifier` and `argument`, for a {0} attribute")]
+    ExpectedValueOrModifier(String),
     #[error("missing `{0}`")]
     Missing(&'static str),
     #[error("`modifier` is not a string")]
@@ -14,7 +11,7 @@ pub enum AttributeReadError {
     #[error("unknown modifier `{0}`")]
     UnknownModifier(String),
     #[error("the modifier `{0}` does not apply to this attribute")]
-    ModifierMismatch(Operation),
+    ModifierMismatch(&'static str),
     #[error("`{name}` {value} is not in range [0; 1]")]
     NotUnit { name: &'static str, value: f32 },
     #[error("{value} is not in range [{min}; {max}]")]
