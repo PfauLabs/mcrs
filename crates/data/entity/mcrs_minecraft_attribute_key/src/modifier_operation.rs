@@ -1,6 +1,5 @@
+use core::fmt;
 use core::str::FromStr;
-
-use crate::UnknownOperation;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[cfg_attr(
@@ -13,6 +12,17 @@ pub enum ModifierOperation {
     AddMultipliedBase = 1,
     AddMultipliedTotal = 2,
 }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct UnknownOperation;
+
+impl fmt::Display for UnknownOperation {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("unknown attribute modifier operation")
+    }
+}
+
+impl core::error::Error for UnknownOperation {}
 
 impl ModifierOperation {
     #[must_use]

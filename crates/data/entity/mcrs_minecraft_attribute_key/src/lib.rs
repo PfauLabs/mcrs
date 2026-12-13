@@ -19,7 +19,6 @@ mod modifier_operation;
 #[rustfmt::skip]
 pub mod registry_keys;
 mod unknown_attribute;
-mod unknown_operation;
 mod value_range;
 
 pub use attribute_bases::AttributeBases;
@@ -31,7 +30,6 @@ pub use attribute_modifier::AttributeModifier;
 pub use fold::fold;
 pub use home_slot::HomeSlot;
 pub use modifier::Modifier;
-pub use modifier_operation::ModifierOperation;
+pub use modifier_operation::{ModifierOperation, UnknownOperation};
 pub use unknown_attribute::UnknownAttribute;
-pub use unknown_operation::UnknownOperation;
 pub use value_range::ValueRange;
