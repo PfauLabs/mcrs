@@ -21,13 +21,10 @@ impl NetworkEntities {
         self.0.remove(&network_id)
     }
 
-    pub(crate) fn drain(&mut self) -> impl Iterator<Item = Entity> + '_ {
-        self.0.drain().map(|(_, entity)| entity)
-    }
-
-    #[must_use]
-    pub fn len(&self) -> usize {
-        self.0.len()
+    pub(crate) fn despawn_all(&mut self, commands: &mut Commands) {
+        for (_, entity) in self.0.drain() {
+            commands.entity(entity).try_despawn();
+        }
     }
 
     #[must_use]
@@ -40,7 +37,5 @@ pub(crate) fn clear_network_entities(
     mut entities: ResMut<NetworkEntities>,
     mut commands: Commands,
 ) {
-    for entity in entities.drain() {
-        commands.entity(entity).try_despawn();
-    }
+    entities.despawn_all(&mut commands);
 }

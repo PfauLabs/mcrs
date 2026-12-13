@@ -157,18 +157,12 @@ fn on_remove_entities(
     }
 }
 
-fn clear_entities(entities: &mut NetworkEntities, mut commands: Commands<'_, '_>) {
-    for entity in entities.drain() {
-        commands.entity(entity).despawn();
-    }
-}
-
 fn on_login(
     _event: On<Received<ClientboundLogin>>,
     mut entities: ResMut<NetworkEntities>,
     mut commands: Commands,
 ) {
-    clear_entities(&mut entities, commands.reborrow());
+    entities.despawn_all(&mut commands);
 }
 
 fn on_respawn(
@@ -176,7 +170,7 @@ fn on_respawn(
     mut entities: ResMut<NetworkEntities>,
     mut commands: Commands,
 ) {
-    clear_entities(&mut entities, commands.reborrow());
+    entities.despawn_all(&mut commands);
 }
 
 fn on_rotate_head(
