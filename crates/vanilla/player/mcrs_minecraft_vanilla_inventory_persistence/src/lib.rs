@@ -8,7 +8,6 @@ mod departure_close;
 mod ender_items;
 mod inventory_persistence_plugin;
 mod item_file_codec;
-mod kept_equipment;
 mod player_file_codec;
 mod saved_stack;
 

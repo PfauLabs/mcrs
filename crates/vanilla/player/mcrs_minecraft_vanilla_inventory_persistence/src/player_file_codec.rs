@@ -1,8 +1,7 @@
+use crate::capture_holders::capture_holders;
 use alloc::string::ToString;
+use bevy_ecs::{component::Component, entity::Entity, world::World};
 use core::fmt::Display;
-
-use bevy_ecs::entity::Entity;
-use bevy_ecs::world::World;
 use mcrs_minecraft_engine_shared::{CaptureCause, PersistedError};
 use mcrs_minecraft_inventory_file::{FileError, INVENTORY_KEY, PlayerInventoryFile};
 use mcrs_minecraft_inventory_player::MAIN;
@@ -11,9 +10,6 @@ use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_player_holders::restore_holders;
 use mcrs_minecraft_registries::CurrentRegistries;
-
-use crate::capture_holders::capture_holders;
-use crate::kept_equipment::KeptEquipment;
 
 pub(crate) fn capture_player_file(
     world: &World,
@@ -105,3 +101,9 @@ fn file_key(error: FileError) -> &'static str {
         FileError::NotACompound => INVENTORY_KEY,
     }
 }
+
+#[derive(Component, Clone, Debug, Default, PartialEq)]
+pub(crate) struct KeptEquipment(pub(crate) NbtCompound);
+
+#[derive(Component, Clone, Debug, Default, PartialEq)]
+pub(crate) struct KeptEquipment(pub(crate) NbtCompound);
