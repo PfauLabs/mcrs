@@ -18,11 +18,6 @@ impl PendingHits {
         &self.requests
     }
 
-    #[must_use]
-    pub fn requests_mut(&mut self) -> &mut [DamageRequest] {
-        &mut self.requests
-    }
-
     pub fn retain(&mut self, keep: impl FnMut(&DamageRequest) -> bool) {
         self.requests.retain(keep);
     }
