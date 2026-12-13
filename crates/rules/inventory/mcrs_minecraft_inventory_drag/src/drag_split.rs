@@ -1,8 +1,5 @@
-use mcrs_minecraft_inventory_transaction::Planned;
-
-use crate::DragEntry;
 use crate::DragKind;
-use crate::EntryPreview;
+use mcrs_minecraft_inventory_transaction::Planned;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct DragSplit {
@@ -62,5 +59,26 @@ impl DragSplit {
             DragKind::Single => 1,
             DragKind::Full => self.max,
         })
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DragEntry {
+    pub held: u8,
+    pub cap: u8,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EntryPreview {
+    Fits(u8),
+    Capped(u8),
+}
+
+impl EntryPreview {
+    #[must_use]
+    pub fn count(self) -> u8 {
+        match self {
+            Self::Fits(count) | Self::Capped(count) => count,
+        }
     }
 }
