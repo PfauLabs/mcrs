@@ -12,11 +12,16 @@ use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 
 use crate::BakeError;
-use crate::DefinitionFile;
 use crate::ItemTable;
 use crate::item_definition::ItemDefinition;
 use crate::item_definition::ItemDefinitionFile;
 use crate::item_names::ItemNames;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DefinitionFile<'file> {
+    pub name: &'file str,
+    pub bytes: &'file [u8],
+}
 
 #[derive(Clone, Debug)]
 #[non_exhaustive]
