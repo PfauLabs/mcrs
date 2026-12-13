@@ -15,7 +15,7 @@ macro_rules! name {
         const {
             match ResourceLocation::new_static($name) {
                 Ok(name) => name,
-                Err(reason) => panic!("{}", reason),
+                Err(reason) => panic!("{}", reason.message()),
             }
         }
     };

@@ -60,8 +60,43 @@ pub(crate) fn check(namespace: &str, path: &str) -> Result<(), String> {
     Ok(())
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StaticLocationError {
+    MissingColon,
+    NotUtf8,
+    EmptyNamespace,
+    NamespaceTooLong,
+    NamespaceCharacter,
+    PathCharacter,
+}
+
+impl StaticLocationError {
+    pub const fn message(self) -> &'static str {
+        match self {
+            StaticLocationError::MissingColon => "ResourceLocation must contain ':'",
+            StaticLocationError::NotUtf8 => "resource location is not UTF-8",
+            StaticLocationError::EmptyNamespace => "resource location namespace must not be empty",
+            StaticLocationError::NamespaceTooLong => "resource location namespace is too long",
+            StaticLocationError::NamespaceCharacter => {
+                "invalid character in resource location namespace (allowed: a-z 0-9 _ . -, not \"..\")"
+            }
+            StaticLocationError::PathCharacter => {
+                "invalid character in resource location path (allowed: a-z 0-9 _ . - /)"
+            }
+        }
+    }
+}
+
+impl fmt::Display for StaticLocationError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.message())
+    }
+}
+
+impl core::error::Error for StaticLocationError {}
+
 impl ResourceLocation<'static> {
-    pub const fn new_static(s: &'static str) -> Result<Self, &'static str> {
+    pub const fn new_static(s: &'static str) -> Result<Self, StaticLocationError> {
         let bytes = s.as_bytes();
         let mut colon = 0;
         let mut rest = bytes;
@@ -73,27 +108,25 @@ impl ResourceLocation<'static> {
             rest = tail;
         }
         let Some((namespace_bytes, [b':', path_bytes @ ..])) = bytes.split_at_checked(colon) else {
-            return Err("ResourceLocation must contain ':'");
+            return Err(StaticLocationError::MissingColon);
         };
         let (Ok(namespace), Ok(path)) = (
             core::str::from_utf8(namespace_bytes),
             core::str::from_utf8(path_bytes),
         ) else {
-            return Err("resource location is not UTF-8");
+            return Err(StaticLocationError::NotUtf8);
         };
         if namespace.is_empty() {
-            return Err("resource location namespace must not be empty");
+            return Err(StaticLocationError::EmptyNamespace);
         }
         if namespace.len() > u16::MAX as usize {
-            return Err("resource location namespace is too long");
+            return Err(StaticLocationError::NamespaceTooLong);
         }
         if !valid_namespace(namespace.as_bytes()) {
-            return Err(
-                "invalid character in resource location namespace (allowed: a-z 0-9 _ . -, not \"..\")",
-            );
+            return Err(StaticLocationError::NamespaceCharacter);
         }
         if !valid(path.as_bytes(), true) {
-            return Err("invalid character in resource location path (allowed: a-z 0-9 _ . - /)");
+            return Err(StaticLocationError::PathCharacter);
         }
         Ok(ResourceLocation { namespace, path })
     }
@@ -404,7 +437,7 @@ macro_rules! rl {
         const {
             match $crate::ResourceLocation::new_static($s) {
                 ::core::result::Result::Ok(location) => location,
-                ::core::result::Result::Err(reason) => ::core::panic!("{}", reason),
+                ::core::result::Result::Err(reason) => ::core::panic!("{}", reason.message()),
             }
         }
     };

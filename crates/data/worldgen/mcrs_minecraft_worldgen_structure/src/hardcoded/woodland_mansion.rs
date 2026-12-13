@@ -17,7 +17,7 @@ macro_rules! mansion {
         const {
             match ResourceLocation::new_static(concat!("minecraft:woodland_mansion/", $path)) {
                 Ok(name) => name,
-                Err(reason) => panic!("{}", reason),
+                Err(reason) => panic!("{}", reason.message()),
             }
         }
     };

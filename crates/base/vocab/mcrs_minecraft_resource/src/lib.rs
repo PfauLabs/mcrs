@@ -11,5 +11,6 @@ pub use registry_key::{Registered, RegistryKey, RegistryValue};
 pub use resource_key::{ResourceKey, ResourceKeyBuf};
 pub use resource_location::{
     DEFAULT_NAMESPACE, InvalidResourceLocation, ResourceLocation, ResourceLocationBuf,
+    StaticLocationError,
 };
 pub use tag_key::{TagKey, TagKeyBuf};
