@@ -3,7 +3,7 @@ use mcrs_minecraft_entity_gpu::{EntityFrameCounts, FrameUniform, RigBuffer};
 use mcrs_minecraft_entity_library::{
     CULL_VALID, Capacities, CullRecord, EntityLibrary, StateRecord, TickRecord, f16_up,
 };
-use mcrs_minecraft_entity_view::{EntityViews, SlotArena};
+use mcrs_minecraft_entity_view::{EntityViews, Freshness, SlotArena};
 use wgpu::CommandEncoderDescriptor;
 
 const TICK: u32 = 1000;
@@ -46,7 +46,7 @@ fn a_view_draws_only_the_slots_whose_view_set_holds_its_bit() {
                 block: [0, 64, 0],
                 ..TickRecord::default()
             },
-            true,
+            Freshness::Fresh,
         );
         arena.write_cull(
             slot,

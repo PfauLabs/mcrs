@@ -50,7 +50,7 @@ use mcrs_minecraft_entity_library::{
     CULL_VALID, Capacities, CullRecord, EntityLibrary, EntityPack, StateRecord, TextureImage,
     TickRecord, f16_up,
 };
-use mcrs_minecraft_entity_view::{EntityViews, SlotArena};
+use mcrs_minecraft_entity_view::{EntityViews, Freshness, SlotArena};
 use mcrs_minecraft_render_format::FrameView;
 
 const SIDE: i32 = 316;
@@ -128,7 +128,7 @@ fn spawn(
                 walk_position: 0.0,
                 walk_speed: 0.0,
             };
-            arena.write_tick(slot, tick, record(&pig), true);
+            arena.write_tick(slot, tick, record(&pig), Freshness::Fresh);
             arena.write_cull(
                 slot,
                 CullRecord {
@@ -206,7 +206,7 @@ fn walk(pigs: &mut [Pig], seed: &mut u64) {
 /// The records of the pigs that moved in a tick, as the tick systems of the client write them.
 fn write_records(pigs: &[Pig], arena: &mut SlotArena, tick: u32) {
     for pig in pigs.iter().filter(|pig| pig.walking) {
-        arena.write_tick(pig.slot, tick, record(pig), false);
+        arena.write_tick(pig.slot, tick, record(pig), Freshness::Carried);
         arena.write_cull(
             pig.slot,
             CullRecord {

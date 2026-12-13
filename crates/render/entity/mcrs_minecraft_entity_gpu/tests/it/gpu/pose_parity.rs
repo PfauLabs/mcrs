@@ -12,7 +12,7 @@ use mcrs_minecraft_entity_library::{
     CULL_VALID, Capacities, CullRecord, DefinitionTables, EntityLibrary, PackEntity, StateRecord,
     TickRecord, f16_up, input_record,
 };
-use mcrs_minecraft_entity_view::{EntityViews, SlotArena};
+use mcrs_minecraft_entity_view::{EntityViews, Freshness, SlotArena};
 use mcrs_minecraft_fixtures::fixture;
 use mcrs_molang::{Value, string_hash};
 use mcrs_molang_vm::ScalarVm;
@@ -389,7 +389,7 @@ fn write_case(
             walk_position: (inputs.walk_position as f32).to_bits(),
             walk_speed: (inputs.walk_speed as f32).to_bits(),
         },
-        true,
+        Freshness::Fresh,
     );
     arena.write_cull(
         slot,

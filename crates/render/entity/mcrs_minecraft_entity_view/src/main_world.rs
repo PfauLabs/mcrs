@@ -18,7 +18,7 @@ use crate::entity_assets::{EntityAssets, texture_identifier};
 use crate::entity_views::EntityViews;
 use crate::frame_posed::FramePosed;
 use crate::player_skin::{PlayerModel, SkinSlot, skin_entry};
-use crate::slot_upload::SlotArena;
+use crate::slot_upload::{Freshness, SlotArena};
 use mcrs_minecraft_entity_library::{
     CULL_FULL_RIG_ONLY, CULL_VALID, CullRecord, FrameQueries, MAX_LAYERS, STATE_BABY, STATE_DYING,
     STATE_HIDDEN_SHIFT, TickRecord, VariantEntry, f16_up, input_record, pose_name,
@@ -199,7 +199,16 @@ pub(crate) fn write_ticks(
             walk_speed: facing.walk_speed.to_bits(),
         };
         let fresh = slot.is_added();
-        arena.write_tick(slot.slot, clock.tick, record, fresh || posed);
+        arena.write_tick(
+            slot.slot,
+            clock.tick,
+            record,
+            if fresh || posed {
+                Freshness::Fresh
+            } else {
+                Freshness::Carried
+            },
+        );
 
         let scale = data.scale as f32;
         let radius = assets

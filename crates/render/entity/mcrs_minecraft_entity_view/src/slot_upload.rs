@@ -90,6 +90,12 @@ impl DirtyPages {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Freshness {
+    Carried,
+    Fresh,
+}
+
 #[derive(Debug, Default, Resource)]
 pub struct SlotArena {
     validity: Vec<u64>,
@@ -164,7 +170,14 @@ impl SlotArena {
         self.free.push(slot);
     }
 
-    pub fn write_tick(&mut self, slot: u32, tick: u32, record: TickRecord, fresh: bool) -> bool {
+    pub fn write_tick(
+        &mut self,
+        slot: u32,
+        tick: u32,
+        record: TickRecord,
+        freshness: Freshness,
+    ) -> bool {
+        let fresh = freshness == Freshness::Fresh;
         let Some(held) = self.ticks.get_mut(slot as usize) else {
             return false;
         };
@@ -242,7 +255,7 @@ impl SlotArena {
         }
         for slot in live {
             if let Some(record) = self.ticks.get(slot as usize).copied() {
-                self.write_tick(slot, tick, record, true);
+                self.write_tick(slot, tick, record, Freshness::Fresh);
             }
         }
     }
@@ -306,9 +319,9 @@ mod tests {
             block: [x, 0, 0],
             ..TickRecord::default()
         };
-        assert!(arena.write_tick(a, 1, record(1), true));
-        assert!(arena.write_tick(a, 2, record(2), false));
-        assert!(!arena.write_tick(b, 2, TickRecord::default(), false));
+        assert!(arena.write_tick(a, 1, record(1), Freshness::Fresh));
+        assert!(arena.write_tick(a, 2, record(2), Freshness::Carried));
+        assert!(!arena.write_tick(b, 2, TickRecord::default(), Freshness::Carried));
         let state = StateRecord {
             definition: 3,
             ..StateRecord::default()
@@ -337,7 +350,7 @@ mod tests {
             block: [7, 0, 0],
             ..TickRecord::default()
         };
-        arena.write_tick(a, 1, record, true);
+        arena.write_tick(a, 1, record, Freshness::Fresh);
         arena.release(b);
         arena.take_upload();
         arena.resend(9);
