@@ -5,9 +5,7 @@ mod format_version;
 mod geometry;
 mod geometry_error;
 mod geometry_file;
-mod geometry_file_bone;
 mod load_error;
-mod reader;
 mod resolve_parents;
 mod uv_rect;
 
