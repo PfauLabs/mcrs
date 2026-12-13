@@ -12,5 +12,6 @@ pub use bake::BakedItems;
 pub use bake::bake;
 pub use bake_error::BakeError;
 pub use definition_file::DefinitionFile;
+pub use item_definition::{Description, ItemDefinition, ItemDefinitionFile};
 pub use item_table::ItemTable;
 pub use stack_with_table::StackWithTable;

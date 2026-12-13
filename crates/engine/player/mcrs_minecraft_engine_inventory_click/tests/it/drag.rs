@@ -33,7 +33,7 @@ fn table(components: &[&str]) -> ItemTable {
         .zip(components)
         .map(|(id, components)| {
             format!(
-                r#"{{"minecraft:item": {{"description": {{"identifier": "minecraft:item_{id}", "protocol_id": {id}}}, "components": {components}}}}}"#
+                r#"{{"format_version": "1.21.130", "minecraft:item": {{"description": {{"identifier": "minecraft:item_{id}", "protocol_id": {id}}}, "components": {components}}}}}"#
             )
         })
         .collect();

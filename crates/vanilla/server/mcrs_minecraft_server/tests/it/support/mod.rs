@@ -217,7 +217,7 @@ pub fn stone_items() -> ItemTable {
         .zip(0..)
         .map(|(name, id)| {
             format!(
-                r#"{{"minecraft:item":{{"description":{{"identifier":"minecraft:{name}","protocol_id":{id}}},"components":{{"minecraft:max_stack_size":64}}}}}}"#
+                r#"{{"format_version": "1.21.130", "minecraft:item":{{"description":{{"identifier":"minecraft:{name}","protocol_id":{id}}},"components":{{"minecraft:max_stack_size":64}}}}}}"#
             )
         })
         .collect();

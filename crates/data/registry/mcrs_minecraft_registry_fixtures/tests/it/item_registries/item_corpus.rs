@@ -1,7 +1,6 @@
 use std::collections::BTreeMap;
 
 use mcrs_minecraft_item::definition::CORPUS_DIRECTORY;
-use mcrs_minecraft_item::definition::schema::ItemDefinitionFile;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_key::item_keys::Item;
@@ -13,6 +12,7 @@ use mcrs_minecraft_item_stack::{
     Count, ItemStack, ItemTemplate, Kind, PatchEntry, Prototypes, UndecodedWireValue,
 };
 use mcrs_minecraft_item_stack_fixtures::same_map;
+use mcrs_minecraft_item_table::ItemDefinitionFile;
 use mcrs_minecraft_item_table::StackWithTable;
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_resource::rl;

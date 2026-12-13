@@ -38,9 +38,9 @@ const SPEAR: Kind = Kind(2);
 fn test_app() -> App {
     let mut app = App::new();
     let files = [
-        r#"{"minecraft:item":{"description":{"identifier":"minecraft:air","protocol_id":0},"components":{}}}"#,
-        r#"{"minecraft:item":{"description":{"identifier":"minecraft:stick","protocol_id":1},"components":{"minecraft:max_stack_size":64}}}"#,
-        r#"{"minecraft:item":{"description":{"identifier":"minecraft:spear","protocol_id":2},"components":{"minecraft:max_stack_size":1,"minecraft:piercing_weapon":{},"minecraft:attack_animation":{"type":"stab","duration":12}}}}"#,
+        r#"{"format_version":"1.21.130","minecraft:item":{"description":{"identifier":"minecraft:air","protocol_id":0},"components":{}}}"#,
+        r#"{"format_version":"1.21.130","minecraft:item":{"description":{"identifier":"minecraft:stick","protocol_id":1},"components":{"minecraft:max_stack_size":64}}}"#,
+        r#"{"format_version":"1.21.130","minecraft:item":{"description":{"identifier":"minecraft:spear","protocol_id":2},"components":{"minecraft:max_stack_size":1,"minecraft:piercing_weapon":{},"minecraft:attack_animation":{"type":"stab","duration":12}}}}"#,
     ];
     let table = bake(
         files.iter().map(|source| DefinitionFile {

@@ -73,7 +73,7 @@ pub(crate) static TABLE: LazyLock<ItemTable> = LazyLock::new(|| {
         .zip(ITEMS)
         .map(|(id, (name, components))| {
             let json = format!(
-                r#"{{"minecraft:item": {{"description": {{"identifier": "minecraft:{name}", "protocol_id": {id}}}, "components": {{{components}}}}}}}"#
+                r#"{{"format_version": "1.21.130", "minecraft:item": {{"description": {{"identifier": "minecraft:{name}", "protocol_id": {id}}}, "components": {{{components}}}}}}}"#
             );
             (name.to_owned(), json)
         })

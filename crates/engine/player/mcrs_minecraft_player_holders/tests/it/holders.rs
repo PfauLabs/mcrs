@@ -37,7 +37,7 @@ static TABLE: LazyLock<ItemTable> = LazyLock::new(|| {
                 ""
             };
             format!(
-                r#"{{"minecraft:item": {{"description": {{"identifier": "minecraft:item_{id}", "protocol_id": {id}}}, "components": {{"minecraft:max_stack_size": 64{worn}}}}}}}"#
+                r#"{{"format_version": "1.21.130", "minecraft:item": {{"description": {{"identifier": "minecraft:item_{id}", "protocol_id": {id}}}, "components": {{"minecraft:max_stack_size": 64{worn}}}}}}}"#
             )
         })
         .collect();

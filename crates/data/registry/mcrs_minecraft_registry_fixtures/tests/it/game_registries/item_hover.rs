@@ -1,6 +1,6 @@
 use mcrs_minecraft_item::definition::CORPUS_DIRECTORY;
-use mcrs_minecraft_item::definition::schema::ItemDefinitionFile;
 use mcrs_minecraft_item::{ItemHoverMap, ItemValue};
+use mcrs_minecraft_item_table::ItemDefinitionFile;
 use mcrs_minecraft_registries::{Named, Registries, Resolve};
 use mcrs_minecraft_registry_fixtures::{assets, test_registries};
 use mcrs_minecraft_text::{ItemHover, TextMap};

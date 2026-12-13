@@ -137,7 +137,7 @@ mod tests {
         ]
         .map(|(id, name, components)| {
             format!(
-                r#"{{"minecraft:item": {{"description": {{"identifier": "{name}", "protocol_id": {id}}}, "components": {components}}}}}"#
+                r#"{{"format_version": "1.21.130", "minecraft:item": {{"description": {{"identifier": "{name}", "protocol_id": {id}}}, "components": {components}}}}}"#
             )
         });
         let names = report_names().expect("the report names load");
