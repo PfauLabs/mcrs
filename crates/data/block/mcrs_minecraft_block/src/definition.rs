@@ -938,7 +938,7 @@ fn matching_states(
     Ok(matching.into_boxed_slice())
 }
 
-fn intern<T: Clone + PartialEq>(table: &mut Vec<T>, value: &T) -> u16 {
+fn intern(table: &mut Vec<PlacementFilter>, value: &PlacementFilter) -> u16 {
     if let Some(index) = table.iter().position(|v| v == value) {
         index as u16
     } else {
