@@ -12,7 +12,6 @@ const CROUCHING: u8 = 1 << 1;
 const SPRINTING: u8 = 1 << 3;
 const SWIMMING: u8 = 1 << 4;
 const INVISIBLE: u8 = 1 << 5;
-const GLOWING: u8 = 1 << 6;
 const FALL_FLYING: u8 = 1 << 7;
 const USING_ITEM: u8 = 1 << 0;
 const SPIN_ATTACK: u8 = 1 << 2;
@@ -129,11 +128,6 @@ impl SyncedData {
     #[must_use]
     pub fn is_sitting(&self) -> bool {
         self.tame_flags & SITTING != 0
-    }
-
-    #[must_use]
-    pub fn is_glowing(&self) -> bool {
-        self.shared_flags & GLOWING != 0
     }
 
     #[must_use]
