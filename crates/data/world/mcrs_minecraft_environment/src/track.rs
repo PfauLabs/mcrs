@@ -8,7 +8,7 @@ use serde::{Deserializer, Serialize, Serializer};
 
 use crate::easing::{Easing, NamedEasing};
 use mcrs_minecraft_environment_attribute::{
-    Argument, AttributeValue, Operation, info, read_argument,
+    Argument, AttributeReadError, AttributeValue, Operation, info, read_argument,
 };
 use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute;
 
@@ -208,7 +208,9 @@ fn read_track(attribute: EnvironmentAttribute, tag: &NbtTag) -> Result<Track, St
         return Err("a track is an object".to_owned());
     };
     let modifier: Operation = match fields.get("modifier") {
-        Some(NbtTag::String(name)) => name.parse()?,
+        Some(NbtTag::String(name)) => name
+            .parse()
+            .map_err(|error: AttributeReadError| error.to_string())?,
         Some(_) => return Err("`modifier` is not a string".to_owned()),
         None => Operation::Override,
     };
@@ -235,7 +237,8 @@ fn read_track(attribute: EnvironmentAttribute, tag: &NbtTag) -> Result<Track, St
             let value = keyframe.get("value").ok_or("missing `value`")?;
             Ok(Keyframe {
                 ticks,
-                argument: read_argument(attribute, modifier, value)?,
+                argument: read_argument(attribute, modifier, value)
+                    .map_err(|error| error.to_string())?,
             })
         };
         keyframes.push(read().map_err(|message: String| format!("keyframes[{at}]: {message}"))?);

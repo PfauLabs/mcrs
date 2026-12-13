@@ -7,6 +7,7 @@ mod fixed_text;
 mod kind;
 mod mob_spawns;
 mod operation;
+mod read_error;
 mod value;
 mod value_text;
 
@@ -16,5 +17,6 @@ pub use color::{argb_hex, rgb_hex};
 pub use kind::{AttributeInfo, AttributeType, Bounds, info, is_syncable};
 pub use mob_spawns::{MobSpawnSettings, SpawnCost};
 pub use operation::{Argument, ArgumentKind, Operation};
+pub use read_error::AttributeReadError;
 pub use value::*;
 pub use value_text::{ArgumentText, ModifierText, ValueText};

@@ -10,6 +10,7 @@ use serde::{Serialize, Serializer};
 use crate::color;
 use crate::kind::{AttributeType, info};
 use crate::mob_spawns::MobSpawnSettings;
+use crate::read_error::AttributeReadError;
 use crate::value::{
     AmbientParticle, AmbientSounds, BackgroundMusic, BedRule, BedRuleCondition, MoonPhase, TriState,
 };
@@ -124,32 +125,33 @@ pub fn default_value(attribute: EnvironmentAttribute) -> AttributeValue {
     }
 }
 
-fn decode<T: DeserializeOwned>(tag: &NbtTag) -> Result<T, String> {
-    mcrs_minecraft_nbt_serde::from_tag(tag.clone()).map_err(|error| error.to_string())
+fn decode<T: DeserializeOwned>(tag: &NbtTag) -> Result<T, AttributeReadError> {
+    mcrs_minecraft_nbt_serde::from_tag(tag.clone())
+        .map_err(|error| AttributeReadError::Decode(error.to_string()))
 }
 
-fn boolean(tag: &NbtTag) -> Result<bool, String> {
+fn boolean(tag: &NbtTag) -> Result<bool, AttributeReadError> {
     match tag {
         NbtTag::Byte(0) => Ok(false),
         NbtTag::Byte(1) => Ok(true),
-        _ => Err("expected a boolean".to_owned()),
+        _ => Err(AttributeReadError::Expected("a boolean")),
     }
 }
 
-pub fn read_float(tag: &NbtTag) -> Result<f32, String> {
-    color::float(tag).ok_or_else(|| "expected a number".to_owned())
+pub fn read_float(tag: &NbtTag) -> Result<f32, AttributeReadError> {
+    color::float(tag).ok_or(AttributeReadError::Expected("a number"))
 }
 
-fn read_integer(tag: &NbtTag) -> Result<i32, String> {
+fn read_integer(tag: &NbtTag) -> Result<i32, AttributeReadError> {
     match tag {
         NbtTag::Byte(value) => Ok(i32::from(*value)),
         NbtTag::Short(value) => Ok(i32::from(*value)),
         NbtTag::Int(value) => Ok(*value),
-        _ => Err("expected an int".to_owned()),
+        _ => Err(AttributeReadError::Expected("an int")),
     }
 }
 
-fn tri_state(tag: &NbtTag) -> Result<TriState, String> {
+fn tri_state(tag: &NbtTag) -> Result<TriState, AttributeReadError> {
     match tag {
         NbtTag::String(text) if text == "default" => Ok(TriState::Default),
         NbtTag::String(text) if text == "true" => Ok(TriState::True),
@@ -162,12 +164,12 @@ fn tri_state(tag: &NbtTag) -> Result<TriState, String> {
                     TriState::False
                 }
             })
-            .map_err(|_| "expected a boolean or `default`".to_owned()),
+            .map_err(|_| AttributeReadError::Expected("a boolean or `default`")),
     }
 }
 
 impl AttributeValue {
-    pub fn read(kind: AttributeType, tag: &NbtTag) -> Result<AttributeValue, String> {
+    pub fn read(kind: AttributeType, tag: &NbtTag) -> Result<AttributeValue, AttributeReadError> {
         use AttributeType as T;
         Ok(match kind {
             T::Boolean => AttributeValue::Boolean(boolean(tag)?),

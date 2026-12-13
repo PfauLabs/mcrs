@@ -9,6 +9,7 @@ use serde::{Serialize, Serializer};
 use crate::attribute_value::{AttributeValue, Interpolation, channels, lerp_i32, read_float};
 use crate::kind::AttributeType;
 use crate::mob_spawns::MobSpawnSettings;
+use crate::read_error::AttributeReadError;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Operation {
@@ -263,13 +264,13 @@ impl fmt::Display for Operation {
 }
 
 impl FromStr for Operation {
-    type Err = String;
+    type Err = AttributeReadError;
 
     fn from_str(text: &str) -> Result<Self, Self::Err> {
         Operation::ALL
             .into_iter()
             .find(|operation| operation.name() == text)
-            .ok_or_else(|| format!("unknown modifier `{text}`"))
+            .ok_or_else(|| AttributeReadError::UnknownModifier(text.to_owned()))
     }
 }
 
@@ -287,23 +288,27 @@ pub enum Argument {
     Gray { brightness: f32, factor: f32 },
 }
 
-fn unit(name: &str, tag: Option<&NbtTag>) -> Result<f32, String> {
-    let value = read_float(tag.ok_or_else(|| format!("missing `{name}`"))?)?;
+fn unit(name: &'static str, tag: Option<&NbtTag>) -> Result<f32, AttributeReadError> {
+    let value = read_float(tag.ok_or(AttributeReadError::Missing(name))?)?;
     if (0.0..=1.0).contains(&value) {
         Ok(value)
     } else {
-        Err(format!("`{name}` {value} is not in range [0; 1]"))
+        Err(AttributeReadError::NotUnit { name, value })
     }
 }
 
 impl Argument {
-    pub fn read(kind: ArgumentKind, tag: &NbtTag) -> Result<Argument, String> {
+    pub fn read(kind: ArgumentKind, tag: &NbtTag) -> Result<Argument, AttributeReadError> {
         match (kind, tag) {
             (ArgumentKind::Value(kind), tag) => {
                 AttributeValue::read(kind, tag).map(Argument::Value)
             }
             (ArgumentKind::FloatBlend, NbtTag::Compound(fields)) => {
-                let value = read_float(fields.get("value").ok_or("missing `value`")?)?;
+                let value = read_float(
+                    fields
+                        .get("value")
+                        .ok_or(AttributeReadError::Missing("value"))?,
+                )?;
                 let alpha = match fields.get("alpha") {
                     Some(alpha) => unit("alpha", Some(alpha))?,
                     None => 1.0,
@@ -318,7 +323,9 @@ impl Argument {
                 brightness: unit("brightness", fields.get("brightness"))?,
                 factor: unit("factor", fields.get("factor"))?,
             }),
-            (ArgumentKind::Gray, _) => Err("expected `brightness` and `factor`".to_owned()),
+            (ArgumentKind::Gray, _) => {
+                Err(AttributeReadError::Expected("`brightness` and `factor`"))
+            }
         }
     }
 }

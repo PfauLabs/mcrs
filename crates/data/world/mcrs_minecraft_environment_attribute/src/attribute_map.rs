@@ -10,16 +10,17 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use crate::attribute_value::AttributeValue;
 use crate::kind::{AttributeType, info};
 use crate::operation::{Argument, Operation};
+use crate::read_error::AttributeReadError;
 use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute;
 
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[derive(Debug, Clone, PartialEq, thiserror::Error)]
 pub enum AttributeError {
     #[error("unknown environment attribute `{0}`")]
     UnknownAttribute(String),
-    #[error("`{attribute}`: {message}")]
+    #[error("`{attribute}`: {reason}")]
     Refused {
         attribute: &'static str,
-        message: String,
+        reason: AttributeReadError,
     },
 }
 
@@ -42,12 +43,15 @@ impl ModifierEntry {
 pub(crate) fn check_range(
     attribute: EnvironmentAttribute,
     value: &AttributeValue,
-) -> Result<(), String> {
+) -> Result<(), AttributeReadError> {
     match (value, info(attribute).range) {
-        (AttributeValue::Float(value), Some(range)) if !range.contains(*value) => Err(format!(
-            "{value} is not in range [{}; {}]",
-            range.min, range.max
-        )),
+        (AttributeValue::Float(value), Some(range)) if !range.contains(*value) => {
+            Err(AttributeReadError::OutOfRange {
+                value: *value,
+                min: range.min,
+                max: range.max,
+            })
+        }
         _ => Ok(()),
     }
 }
@@ -56,11 +60,11 @@ pub fn read_argument(
     attribute: EnvironmentAttribute,
     modifier: Operation,
     tag: &NbtTag,
-) -> Result<Argument, String> {
+) -> Result<Argument, AttributeReadError> {
     let kind: AttributeType = info(attribute).kind;
     let argument_kind = modifier
         .argument_kind(kind)
-        .ok_or_else(|| format!("the modifier `{modifier}` does not apply to this attribute"))?;
+        .ok_or(AttributeReadError::ModifierMismatch(modifier))?;
     let argument = Argument::read(argument_kind, tag)?;
     if let (Operation::Override, Argument::Value(value)) = (modifier, &argument) {
         check_range(attribute, value)?;
@@ -68,7 +72,10 @@ pub fn read_argument(
     Ok(argument)
 }
 
-fn read_entry(attribute: EnvironmentAttribute, tag: &NbtTag) -> Result<ModifierEntry, String> {
+fn read_entry(
+    attribute: EnvironmentAttribute,
+    tag: &NbtTag,
+) -> Result<ModifierEntry, AttributeReadError> {
     let kind = info(attribute).kind;
     if let Ok(value) = AttributeValue::read(kind, tag) {
         check_range(attribute, &value)?;
@@ -78,16 +85,16 @@ fn read_entry(attribute: EnvironmentAttribute, tag: &NbtTag) -> Result<ModifierE
         });
     }
     let NbtTag::Compound(fields) = tag else {
-        return Err(format!(
-            "expected a value or an object with `modifier` and `argument`, for a {kind:?} attribute"
-        ));
+        return Err(AttributeReadError::ExpectedValueOrModifier(kind));
     };
     let modifier: Operation = match fields.get("modifier") {
         Some(NbtTag::String(name)) => name.parse()?,
-        Some(_) => return Err("`modifier` is not a string".to_owned()),
-        None => return Err("missing `modifier`".to_owned()),
+        Some(_) => return Err(AttributeReadError::ModifierNotString),
+        None => return Err(AttributeReadError::Missing("modifier")),
     };
-    let argument = fields.get("argument").ok_or("missing `argument`")?;
+    let argument = fields
+        .get("argument")
+        .ok_or(AttributeReadError::Missing("argument"))?;
     Ok(ModifierEntry {
         modifier,
         argument: read_argument(attribute, modifier, argument)?,
@@ -150,12 +157,12 @@ impl ModifierMap {
     ) -> Result<(), AttributeError> {
         let attribute = EnvironmentAttribute::get(id)
             .ok_or_else(|| AttributeError::UnknownAttribute(id.to_string()))?;
-        let refused = |message: String| AttributeError::Refused {
+        let refused = |reason| AttributeError::Refused {
             attribute: attribute.as_static_str(),
-            message,
+            reason,
         };
         let tag = mcrs_minecraft_nbt_serde::to_nbt_tag(&argument)
-            .map_err(|error| refused(error.to_string()))?;
+            .map_err(|error| refused(AttributeReadError::Decode(error.to_string())))?;
         let argument = read_argument(attribute, modifier, &tag).map_err(refused)?;
         self.0
             .insert(attribute, ModifierEntry { modifier, argument });
