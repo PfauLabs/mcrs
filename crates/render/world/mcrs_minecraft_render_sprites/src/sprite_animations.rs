@@ -21,24 +21,6 @@ const UNWRITTEN: AnimationFrame = AnimationFrame {
     _pad_12: 0,
 };
 
-impl Animation {
-    fn at(&self, ticks: f64) -> AnimationFrame {
-        let count = self.count.max(1);
-        let elapsed = ticks / f64::from(self.frametime.max(1));
-        let step = (elapsed as u64 % u64::from(count)) as u32;
-        AnimationFrame {
-            layer: self.first_layer + step,
-            next: self.first_layer + (step + 1) % count,
-            blend: if self.interpolate != 0 {
-                elapsed.fract() as f32
-            } else {
-                0.0
-            },
-            _pad_12: 0,
-        }
-    }
-}
-
 #[derive(Default)]
 pub(crate) struct SpriteAnimations {
     animations: Vec<Animation>,
