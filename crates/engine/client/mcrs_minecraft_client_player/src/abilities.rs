@@ -6,7 +6,7 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
 };
 use mcrs_minecraft_protocol_clientbound::game_event::GameEventKind;
 
-use crate::local_motion::{LocalMotion, flight_after_change};
+use crate::local_motion::{Flight, LocalMotion, flight_after_change};
 use mcrs_minecraft_client_session::Player;
 
 #[must_use]
@@ -37,7 +37,14 @@ pub(crate) fn on_game_event(
         abilities.set_if_neq(next);
     }
     if let Ok(motion) = motion.single_mut() {
-        let flying = flight_after_change(mode, motion.0.flight0);
+        let flying = flight_after_change(
+            mode,
+            if motion.0.flight0 {
+                Flight::Flying
+            } else {
+                Flight::Grounded
+            },
+        );
         motion
             .map_unchanged(|motion| &mut motion.0.flight0)
             .set_if_neq(flying);
