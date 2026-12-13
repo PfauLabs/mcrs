@@ -238,7 +238,7 @@ impl Knobs {
         let Some(spec) = self.knob("ARENA") else {
             return default;
         };
-        if let [quads, models, faces] = numbers::<usize>(spec)[..] {
+        if let [quads, models, faces] = numbers(spec)[..] {
             (quads.max(1), models.max(1), faces.max(1))
         } else {
             eprintln!("MCRS_ARENA needs three sizes in megabytes: quads,models,faces");
@@ -389,7 +389,7 @@ impl Knobs {
         accepts(spec, check).or_else(|| reject(name, spec, expected))
     }
 
-    fn parsed_or<T: std::str::FromStr>(&self, name: &str, default: T) -> T {
+    fn parsed_or(&self, name: &str, default: usize) -> usize {
         self.knob(name)
             .and_then(|spec| spec.trim().parse().ok())
             .unwrap_or(default)
@@ -615,7 +615,7 @@ fn guard(value: Option<&str>) -> Option<Guard> {
     }
 }
 
-pub(crate) fn numbers<T: std::str::FromStr>(spec: &str) -> Vec<T> {
+pub(crate) fn numbers(spec: &str) -> Vec<usize> {
     spec.split(',')
         .filter_map(|n| n.trim().parse().ok())
         .collect()
