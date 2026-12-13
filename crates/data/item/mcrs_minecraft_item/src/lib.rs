@@ -15,7 +15,7 @@ pub use definition::{ItemDefinitions, ItemEntry, ItemTableError};
 pub use dispense_behavior::{DispenseAction, DispenseBehaviorValue, DispenseSound};
 pub use dye_color::DyeColor;
 pub use inventory::{LAST_HOTBAR_SLOT, slots};
-pub use item_hover_map::ItemHoverMap;
+pub use item_hover_map::{ItemHoverMap, server_text};
 pub use item_value::{ItemValue, Text};
 pub use painting_variant_value::PaintingVariantValue;
 pub use resolved_item::ResolvedItem;

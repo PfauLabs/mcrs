@@ -1,12 +1,11 @@
 use bevy::prelude::*;
 use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_engine_packet_events::Received;
-use mcrs_minecraft_item::Text;
+use mcrs_minecraft_item::{Text, server_text};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundPlayerCombatKill;
 use mcrs_minecraft_registries::Named;
 
 use crate::request_respawn::RequestRespawn;
-use crate::server_text::server_text;
 use mcrs_minecraft_client_player::RespawnScreen;
 use mcrs_minecraft_client_session::{JoinedGame, Player};
 

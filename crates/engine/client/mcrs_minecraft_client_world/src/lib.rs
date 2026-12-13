@@ -8,7 +8,5 @@ pub mod player_killed;
 pub mod request_respawn;
 pub mod scripted_input;
 mod send_chat;
-mod server_text;
 pub use gui_tick::{GuiTick, GuiTickPlugin};
 pub use send_chat::SendChat;
-pub use server_text::server_text;

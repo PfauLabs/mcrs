@@ -2,16 +2,20 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_nbt_serde::{from_tag, to_nbt_tag};
 use mcrs_minecraft_registries::{Named, ResolveError};
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
-use mcrs_minecraft_text::{ItemHover, TextMap};
+use mcrs_minecraft_text::{ItemHover, RawText, TextMap};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 use crate::dialog::DialogRef;
-use crate::{ItemValue, SavedItem, SavedItemError};
+use crate::{ItemValue, SavedItem, SavedItemError, Text};
 use mcrs_minecraft_item_stack::Count;
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct ItemHoverMap;
+
+pub fn server_text(raw: &RawText<'_>) -> Option<Text<Named>> {
+    raw.to_text().ok()?.map(&ItemHoverMap).ok()
+}
 
 fn convert<A: Serialize, B: DeserializeOwned>(value: &A) -> Result<B, ResolveError> {
     to_nbt_tag(value)
