@@ -12,9 +12,11 @@ use mcrs_minecraft_resource::{ResourceLocation, rl};
 use mcrs_minecraft_value_provider::Weighted;
 use mcrs_voxel::BlockPos;
 
+use serde::{Deserialize, Serialize};
+
 use crate::{
-    BannerLayer, BeeOccupant, ContainerData, EMPTY_LABEL, EndGatewayData, FurnaceData, HopperData,
-    Joint, SavedItem, SignText, SpawnData, Text, Uuid, VaultConfig,
+    BeeOccupant, ContainerData, EMPTY_LABEL, EndGatewayData, FurnaceData, HopperData, Joint,
+    SavedItem, SignText, Text, VaultConfig,
 };
 
 const EMPTY_TEMPLATE_POOL: ResourceLocation<'static> = rl!("minecraft:empty");
@@ -496,3 +498,22 @@ impl GeneratedBlockEntity {
         }
     }
 }
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct BannerLayer {
+    pub pattern: String,
+    pub color: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SpawnData {
+    pub entity: NbtCompound,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub custom_spawn_rules: Option<NbtCompound>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub equipment: Option<NbtCompound>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct Uuid(#[serde(serialize_with = "nbt_int_array")] pub [i32; 4]);
