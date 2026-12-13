@@ -51,7 +51,6 @@ pub fn certificate_hash_from_hex(hex: &str) -> anyhow::Result<[u8; 32]> {
 }
 
 #[cfg(test)]
-#[cfg(all(feature = "bevy", not(target_family = "wasm")))]
 mod tests {
     use super::*;
 

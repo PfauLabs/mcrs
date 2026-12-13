@@ -441,3 +441,12 @@ The state is discussion.
    `network_server`, `engine_packet_events`, `engine_connection` and `client_connection` stand.
    The order of steps 4 to 8 stands, because a crate of layer 3 cannot depend on a crate of
    layer 5 in any commit. The feature `bevy` of `network` keeps only the derives.
+
+2026-12-13: steps 1 to 8 are done on the branch of the pull request. The entries of `src/` match
+the prediction: `network` 10, `network_server` 11, `engine_packet_events` 4 and
+`engine_connection` 7. `client_connection` holds 6. The stand-alone trees of `network` and
+`network_server` hold no `bevy` crate. The stand-alone tree of `client_headless` holds 386
+packages and no `wtransport`, not the 389 of the prediction. The cause of the difference is not
+measured. The test `tests/it` of `network` drives only `join`, so it
+stays in `network` and no longer needs the feature `bevy`. The state stays discussion until the
+review pass of RFD 1 runs and the maintainer publishes this RFD.

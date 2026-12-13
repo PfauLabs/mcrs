@@ -68,7 +68,7 @@ Use the crate that owns the item. Do not write a second copy.
 
 ### network
 
-- `mcrs_minecraft_network`: Protocol library for Minecraft: Java Edition
+- `mcrs_minecraft_network`: The connection core of Minecraft: Java Edition: the packet stream with its cipher and compression, the inbound and outbound queues, the shared frames, the writer wakes and the client login
 - `mcrs_minecraft_network_server`: The server listener of Minecraft: Java Edition: the accept loops over TCP and WebTransport, the intent, the status response, the PROXY header, the LAN announcement, the forwarding secret and the play pings
 
 ### Other

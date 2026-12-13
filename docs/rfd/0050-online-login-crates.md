@@ -349,3 +349,12 @@ without it.
 - `docs/spec/compression.md`, FRAME-010 and FRAME-011.
 - `docs/spec/proxy-forwarding.md`, FWD-CFG-002.
 - RFD 14, the crate rule.
+
+## Status
+
+2026-12-13: a note of RFD 53 (`docs/rfd/0053-network-crates.md`) on section "Two crates beside
+the three". That section gives a count of entries as one reason for `key_exchange` and
+`session`. RFD 51 does not accept a count as a reason. RFD 53 does not reopen the two crates:
+`session` keeps `ureq` out of a user that only relays frames, as this RFD says. After RFD 53, the
+client side in `join.rs` and the cipher in `packet_io` stay in `mcrs_minecraft_network`. The
+forwarding secret moves to `mcrs_minecraft_network_server`.

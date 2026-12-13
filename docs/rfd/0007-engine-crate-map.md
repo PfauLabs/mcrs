@@ -371,7 +371,9 @@ crate group.
   time.
 - **`mcrs_minecraft_engine_login`** from `mcrs_minecraft_engine_server`, after #1111. It takes
   `login`, `configuration`, `keep_alive`, `status`, `shutdown`, `loopback_ops` and
-  `server_network_plugin`. #1111 can move the listener, so the list is final only after it.
+  `server_network_plugin`. RFD 53 moves the listener to `mcrs_minecraft_network_server` and the
+  Bevy server edge to `mcrs_minecraft_engine_connection`. `mcrs_minecraft_engine_login` keeps its
+  15 entries.
 - **`mcrs_minecraft_engine_world`** into three crates, after #1159 merges:
   - a tick crate: `tick`, `tick_pace`, `server_loop`, `birth_clock`;
   - a world crate: `world/`, `owned_columns`, `world_cells`, `world_placement`, `world_seed`,

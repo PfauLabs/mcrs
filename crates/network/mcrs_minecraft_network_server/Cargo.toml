@@ -1,6 +1,7 @@
 [package]
 name = "mcrs_minecraft_network_server"
 description = "The server listener of Minecraft: Java Edition: the accept loops over TCP and WebTransport, the intent, the status response, the PROXY header, the LAN announcement, the forwarding secret and the play pings"
+readme = "README.md"
 version.workspace = true
 edition.workspace = true
 

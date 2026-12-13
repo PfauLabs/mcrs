@@ -30,6 +30,20 @@
     ]
   },
   {
+    "profile": "proxy",
+    "crate": "mcrs_minecraft_network_server",
+    "refuses": [
+      "bevy*"
+    ]
+  },
+  {
+    "profile": "bot",
+    "crate": "mcrs_minecraft_client_headless",
+    "refuses": [
+      "wtransport"
+    ]
+  },
+  {
     "profile": "bot",
     "crate": "mcrs_minecraft_client_headless",
     "refuses": [

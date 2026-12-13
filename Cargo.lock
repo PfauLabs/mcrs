@@ -9700,7 +9700,6 @@ dependencies = [
  "mcrs_minecraft_login_x25519",
  "mcrs_minecraft_move_validate",
  "mcrs_minecraft_nbt",
- "mcrs_minecraft_network",
  "mcrs_minecraft_protocol",
  "mcrs_minecraft_resource",
  "mcrs_minecraft_session",

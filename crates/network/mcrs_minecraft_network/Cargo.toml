@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_network"
-description = "Protocol library for Minecraft: Java Edition"
+description = "The connection core of Minecraft: Java Edition: the packet stream with its cipher and compression, the inbound and outbound queues, the shared frames, the writer wakes and the client login"
 readme = "README.md"
 version.workspace = true
 edition.workspace = true
@@ -62,10 +62,6 @@ bevy = [
     "mcrs_minecraft_protocol/bevy",
 ]
 
-[dev-dependencies]
-mcrs_minecraft_network = { workspace = true, features = ["bevy"] }
-
 [[test]]
 name = "it"
 path = "tests/it/main.rs"
-required-features = ["bevy"]

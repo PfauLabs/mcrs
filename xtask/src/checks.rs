@@ -127,7 +127,11 @@ fn in_no_bevy_set(package: &Package) -> bool {
         || NO_BEVY_OUTSIDE_LAYERS.contains(&package.name.as_str())
 }
 
-const WIRE_LAYER_PACKAGES: [&str; 2] = ["mcrs_minecraft_protocol", "mcrs_minecraft_network"];
+const WIRE_LAYER_PACKAGES: [&str; 3] = [
+    "mcrs_minecraft_protocol",
+    "mcrs_minecraft_network",
+    "mcrs_minecraft_network_server",
+];
 
 const STANDALONE_BAKE_PACKAGES: [&str; 5] = [
     "mcrs_minecraft_block_model",
@@ -158,8 +162,9 @@ const ENTITY_RENDER_PACKAGES: [&str; 7] = [
     "mcrs_minecraft_entity_visual_frame",
 ];
 
-const ENTITY_RENDER_FORBIDDEN: [&str; 10] = [
+const ENTITY_RENDER_FORBIDDEN: [&str; 11] = [
     "mcrs_minecraft_network",
+    "mcrs_minecraft_engine_packet_events",
     "mcrs_minecraft_protocol_clientbound",
     "mcrs_minecraft_protocol_field",
     "mcrs_minecraft_protocol_serverbound",
@@ -186,8 +191,11 @@ const SERVER_ONLY_PACKAGES: [&str; 4] = [
     "mcrs_minecraft_server",
 ];
 
-const INVENTORY_EDGE_PREFIXES: [&str; 6] = [
+const INVENTORY_EDGE_PREFIXES: [&str; 9] = [
     "mcrs_minecraft_network",
+    "mcrs_minecraft_engine_packet_events",
+    "mcrs_minecraft_engine_connection",
+    "mcrs_minecraft_client_connection",
     "mcrs_minecraft_protocol",
     "mcrs_minecraft_inventory_click",
     "mcrs_minecraft_inventory_client",

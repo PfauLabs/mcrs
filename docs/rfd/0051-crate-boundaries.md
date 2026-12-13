@@ -728,3 +728,8 @@ crates and the four crates above 15 go to the audit and not to an issue each. Th
 
 The maintainer also added `wtransport` to the row "Bot" of the table "The profiles", with the
 approval of the four new network crates of RFD 53.
+
+2026-12-13: a note of RFD 53 (`docs/rfd/0053-network-crates.md`). The redesign of
+`mcrs_minecraft_network` of section "The crates above 15 today" is RFD 53. The crate now holds
+10 entries in `src/`. RFD 53 also corrects a number of section "What is known": ten modules of
+`mcrs_minecraft_network` were behind a feature, not four.
