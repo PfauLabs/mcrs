@@ -1,15 +1,17 @@
-use mcrs_minecraft_block::definition::{BlockDefinitions, LootId};
-use mcrs_minecraft_item_registries::registry_names::RegistryNames;
-use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_loot_condition_bake::{LootRegistriesMissing, bake_named_entries};
-use mcrs_minecraft_loot_table::{BakedLoot, LootTables};
-use mcrs_minecraft_registries::Registries;
-
-use crate::bake_item_rules::bake_item_rules;
 use crate::baker;
 use crate::issue_owner::IssueOwner;
 use crate::loot_issue::{LootIssue, LootProblem};
 use crate::loot_table_file::LootTableFile;
+use mcrs_minecraft_block::definition::{BlockDefinitions, LootId};
+use mcrs_minecraft_enchantment::file::EnchantmentFile;
+use mcrs_minecraft_item_key::item_keys::Item;
+use mcrs_minecraft_item_registries::registry_names::RegistryNames;
+use mcrs_minecraft_item_stack::Kind;
+use mcrs_minecraft_item_table::ItemTable;
+use mcrs_minecraft_loot_condition_bake::{LootRegistriesMissing, bake_named_entries};
+use mcrs_minecraft_loot_table::{BakedLoot, EnchantmentRule, ItemRules, LootTables};
+use mcrs_minecraft_registries::Registries;
+use mcrs_minecraft_resource::ResourceLocation;
 
 pub fn bake_loot_tables(
     definitions: &BlockDefinitions,
@@ -56,4 +58,41 @@ pub fn bake_loot_tables(
         },
         issues,
     ))
+}
+
+fn bake_item_rules(registries: &Registries, items: &ItemTable) -> ItemRules {
+    let item_tags = registries.tags::<Item>();
+    let enchantments = registries
+        .registry::<EnchantmentFile>()
+        .into_iter()
+        .flat_map(mcrs_minecraft_registries::Registry::iter)
+        .map(|(id, _, file)| {
+            let mut supported: Vec<Kind> = match &item_tags {
+                Some(tags) => file
+                    .supported_items
+                    .ids(tags)
+                    .map(|item| Kind(item.number()))
+                    .collect(),
+                None => Vec::new(),
+            };
+            supported.sort_unstable();
+            supported.dedup();
+            EnchantmentRule {
+                id,
+                max_level: file.max_level,
+                supported: supported.into_boxed_slice(),
+            }
+        })
+        .collect();
+    let kind = |name: &str| {
+        let name = ResourceLocation::read(name).ok()?;
+        let item = registries.entries::<Item>()?.by_name(name)?;
+        Some(Kind(item.number()))
+    };
+    ItemRules {
+        items: *items,
+        enchantments,
+        book: kind("minecraft:book"),
+        enchanted_book: kind("minecraft:enchanted_book"),
+    }
 }

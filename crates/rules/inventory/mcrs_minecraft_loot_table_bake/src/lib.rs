@@ -1,7 +1,6 @@
 #![recursion_limit = "256"]
 
 mod add_loot_tables;
-mod bake_item_rules;
 mod bake_loot_tables;
 mod baker;
 mod element_file;
