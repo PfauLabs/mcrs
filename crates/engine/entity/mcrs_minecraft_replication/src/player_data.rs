@@ -1,14 +1,14 @@
-use bytes::Bytes;
-use mcrs_minecraft_game_mode::GameMode;
-use mcrs_minecraft_protocol_field::Hand;
-use mcrs_minecraft_protocol_field::SwingAnimationKind;
-
 use crate::attribute_state::AttributeState;
 use crate::mob_signal::MobSignal;
 use crate::player_entries::PlayerEntries;
-use crate::player_spawn::PlayerSpawn;
 use crate::pose::Pose;
-use crate::swing_recipients::SwingRecipients;
+use bytes::Bytes;
+use mcrs_engine_tile_delta::ViewerId;
+use mcrs_minecraft_game_mode::GameMode;
+use mcrs_minecraft_profile::Property;
+use mcrs_minecraft_protocol_field::Hand;
+use mcrs_minecraft_protocol_field::SwingAnimationKind;
+use uuid::Uuid;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum PlayerData {
@@ -28,4 +28,23 @@ pub enum PlayerData {
     Signal(MobSignal),
     Hide,
     Show,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct PlayerSpawn {
+    pub viewer: ViewerId,
+    pub uuid: Uuid,
+    pub username: String,
+    pub properties: Vec<Property>,
+    pub pose: Pose,
+    pub game_mode: GameMode,
+    pub attributes: Vec<AttributeState>,
+    pub entries: PlayerEntries,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SwingRecipients {
+    #[default]
+    Observers,
+    SelfAndObservers,
 }
