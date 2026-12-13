@@ -1,3 +1,7 @@
+#![no_std]
+
+extern crate alloc;
+
 mod bits;
 pub mod legacy;
 mod positional_random;

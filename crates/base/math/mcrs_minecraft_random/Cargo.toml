@@ -13,8 +13,9 @@ workspace = true
 [dependencies]
 bevy_ecs = { workspace = true, optional = true }
 rand_xoshiro.workspace = true
-glam = { workspace = true, features = ["std"] }
+glam.workspace = true
 md-5.workspace = true
+libm.workspace = true
 
 [features]
 default = []

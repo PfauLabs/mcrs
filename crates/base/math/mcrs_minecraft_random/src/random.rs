@@ -1,3 +1,4 @@
+use alloc::vec::Vec;
 use glam::IVec3;
 use rand_xoshiro::rand_core::Rng;
 
@@ -56,7 +57,7 @@ impl GaussianBank {
             let y = 2.0 * next_double() - 1.0;
             let radius_squared = x * x + y * y;
             if radius_squared < 1.0 && radius_squared != 0.0 {
-                let multiplier = (-2.0 * radius_squared.ln() / radius_squared).sqrt();
+                let multiplier = libm::sqrt(-2.0 * libm::log(radius_squared) / radius_squared);
                 self.0 = Some((y * multiplier).to_bits());
                 return x * multiplier;
             }

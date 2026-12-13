@@ -1,8 +1,8 @@
+use core::convert::Infallible;
 use glam::IVec3;
 use md5::{Digest, Md5};
 use rand_xoshiro::Xoroshiro128PlusPlus;
 use rand_xoshiro::rand_core::{Rng, SeedableRng, TryRng};
-use std::convert::Infallible;
 
 use crate::{GaussianBank, Random, block_pos_seed};
 

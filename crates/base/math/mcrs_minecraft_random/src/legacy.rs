@@ -1,8 +1,8 @@
 use crate::bits::BitSource;
 use crate::{GaussianBank, Random, block_pos_seed};
+use core::convert::Infallible;
 use glam::IVec3;
 use rand_xoshiro::rand_core::{Rng, TryRng};
-use std::convert::Infallible;
 
 const MODULUS_BITS: usize = 48;
 const MODULUS_MASK: u64 = 281474976710655;
@@ -152,6 +152,8 @@ impl Random for LegacyRandom {
 
 #[cfg(test)]
 mod test {
+    use alloc::vec::Vec;
+
     use crate::Random;
     use crate::legacy::LegacyRandom;
 

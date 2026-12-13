@@ -1,6 +1,6 @@
+use core::convert::Infallible;
 use glam::IVec3;
 use rand_xoshiro::rand_core::{Rng, TryRng};
-use std::convert::Infallible;
 
 use crate::bits::BitSource;
 use crate::xoroshiro::XoroshiroRandom;

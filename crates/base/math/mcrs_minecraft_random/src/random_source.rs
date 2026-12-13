@@ -1,9 +1,9 @@
 use crate::Random;
 use crate::legacy::LegacyRandom;
 use crate::xoroshiro::XoroshiroRandom;
+use core::convert::Infallible;
 use glam::IVec3;
 use rand_xoshiro::rand_core::{Rng, TryRng};
-use std::convert::Infallible;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RandomSource {
