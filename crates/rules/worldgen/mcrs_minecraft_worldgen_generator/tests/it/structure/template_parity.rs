@@ -44,7 +44,7 @@ use mcrs_minecraft_registry_fixtures::corpus;
 use mcrs_minecraft_registry_fixtures::corpus_state_of;
 use mcrs_minecraft_worldgen_generator::feature_program::FeatureProgram;
 use mcrs_minecraft_worldgen_generator::generator::RunScratch;
-use mcrs_minecraft_worldgen_generator::structures::place::place_element;
+use mcrs_minecraft_worldgen_generator::structure_place::place_element;
 use mcrs_minecraft_worldgen_generator_fixtures::feature_programs::build_program_with;
 use mcrs_minecraft_worldgen_generator_fixtures::feature_programs::corpus_features;
 use mcrs_minecraft_worldgen_generator_fixtures::feature_programs::one_step;

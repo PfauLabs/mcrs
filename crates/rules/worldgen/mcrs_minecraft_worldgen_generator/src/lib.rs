@@ -9,7 +9,6 @@
     expect(clippy::disallowed_types, reason = "test input is written as JSON")
 )]
 
-mod dimension_plan;
 pub mod plan_error;
 pub mod world_tables;
 pub use stages::DecorationScratch;
@@ -23,6 +22,7 @@ pub mod features;
 pub mod generator;
 pub mod resolver;
 pub mod stages;
+pub mod structure_place;
 pub mod structures;
 pub mod trees;
 pub use beta_ores::{BetaOreBlockIds, place_all_ores};

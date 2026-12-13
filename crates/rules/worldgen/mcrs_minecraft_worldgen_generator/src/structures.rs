@@ -30,8 +30,6 @@ use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-pub mod place;
-
 pub struct StructureInputs<'a, T, R> {
     pub sets: &'a BTreeMap<ResourceLocationBuf, StructureSet>,
     pub structures: &'a BTreeMap<ResourceLocationBuf, Structure>,
