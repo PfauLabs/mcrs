@@ -226,6 +226,7 @@ fn english() -> Language {
     let path = format!("assets/{EN_US}");
     let read = Directory::of(&jar)
         .and_then(|directory| directory.read(&jar, |name| name == path))
+        .map_err(|error| error.to_string())
         .and_then(|files| {
             let (_, bytes) = files
                 .into_iter()

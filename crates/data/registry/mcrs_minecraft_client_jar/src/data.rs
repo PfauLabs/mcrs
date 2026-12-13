@@ -297,9 +297,7 @@ mod tests {
             br#"{"id":"sample"}"#
         );
         let again = unpacked(&cache, &release, &progress, || {
-            Err(VanillaDataError::MalformedJar(
-                "read the jar again".to_owned(),
-            ))
+            Err(VanillaDataError::MalformedJar(crate::JarError::NoEndRecord))
         });
         assert_eq!(again.unwrap(), dir);
         let mut held: Vec<_> = fs::read_dir(cache.join("vanilla"))

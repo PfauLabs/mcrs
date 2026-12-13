@@ -20,6 +20,7 @@ mod asset_object;
 mod data;
 mod fonts;
 mod index_layer;
+mod jar_error;
 #[cfg(not(target_family = "wasm"))]
 mod native;
 mod schedule;
@@ -39,6 +40,7 @@ pub use asset_object::{AssetObject, INDEX_OBJECTS, OBJECTS};
 pub use data::{ClientJar, vanilla_data};
 pub use fonts::{FontHint, font_files};
 pub use index_layer::{IndexLayer, ObjectFailure};
+pub use jar_error::JarError;
 #[cfg(not(target_family = "wasm"))]
 pub use native::*;
 #[cfg(all(feature = "test-support", not(target_family = "wasm")))]
@@ -104,11 +106,9 @@ pub fn sha1_hex(bytes: &[u8]) -> String {
 
 pub type Files = Vec<(String, Vec<u8>)>;
 
-pub fn directory_digest(jar: &[u8]) -> Result<(String, u64), String> {
+pub fn directory_digest(jar: &[u8]) -> Result<(String, u64), JarError> {
     let start = Directory::of(jar)?.start() as usize;
-    let directory = jar
-        .get(start..)
-        .ok_or("the central directory lies past the end")?;
+    let directory = jar.get(start..).ok_or(JarError::DirectoryPastEnd)?;
     Ok((sha1_hex(directory), directory.len() as u64))
 }
 
@@ -186,33 +186,30 @@ impl Directory {
         entry.offset..self.offsets.get(next).copied().unwrap_or(self.start)
     }
 
-    pub fn parse(bytes: &[u8], start: u64) -> Result<Self, String> {
+    pub fn parse(bytes: &[u8], start: u64) -> Result<Self, JarError> {
         let mut entries = Vec::new();
         let mut rest = bytes;
         while rest.len() >= 46 && u32_at(rest, 0) == Some(CENTRAL_HEADER) {
-            let (entry, end) =
-                record(rest).ok_or("a central directory record has no readable name")?;
+            let (entry, end) = record(rest).ok_or(JarError::UnreadableRecord)?;
             entries.push(entry);
-            rest = rest
-                .get(end..)
-                .ok_or("the central directory is truncated")?;
+            rest = rest.get(end..).ok_or(JarError::DirectoryTruncated)?;
         }
         if entries.is_empty() {
-            return Err("the central directory has no records".to_owned());
+            return Err(JarError::EmptyDirectory);
         }
         Ok(Self::new(entries, start))
     }
 
-    pub fn of(zip: &[u8]) -> Result<Self, String> {
+    pub fn of(zip: &[u8]) -> Result<Self, JarError> {
         let end = zip
             .windows(4)
             .rposition(|word| word == END_OF_DIRECTORY)
             .filter(|&end| zip.len() >= end + 22)
-            .ok_or("no end of central directory record")?;
-        let start = u64::from(u32_at(zip, end + 16).ok_or("no end of central directory record")?);
+            .ok_or(JarError::NoEndRecord)?;
+        let start = u64::from(u32_at(zip, end + 16).ok_or(JarError::NoEndRecord)?);
         let bytes = zip
             .get(start as usize..)
-            .ok_or("the central directory lies past the end")?;
+            .ok_or(JarError::DirectoryPastEnd)?;
         Self::parse(bytes, start)
     }
 
@@ -237,7 +234,7 @@ impl Directory {
         self.start
     }
 
-    pub fn read(&self, zip: &[u8], pick: impl FnMut(&str) -> bool) -> Result<Files, String> {
+    pub fn read(&self, zip: &[u8], pick: impl FnMut(&str) -> bool) -> Result<Files, JarError> {
         self.inflated(zip, pick)
             .map(|file| file.map(|(name, bytes)| (name.to_owned(), bytes)))
             .collect()
@@ -247,7 +244,7 @@ impl Directory {
         &'a self,
         zip: &'a [u8],
         mut pick: impl FnMut(&str) -> bool + 'a,
-    ) -> impl Iterator<Item = Result<(&'a str, Vec<u8>), String>> + 'a {
+    ) -> impl Iterator<Item = Result<(&'a str, Vec<u8>), JarError>> + 'a {
         self.entries
             .iter()
             .filter(move |entry| !entry.name.ends_with('/') && pick(&entry.name))
@@ -255,7 +252,9 @@ impl Directory {
                 let local = usize::try_from(entry.offset)
                     .ok()
                     .and_then(|offset| zip.get(offset..))
-                    .ok_or_else(|| format!("{} lies past the end", entry.name))?;
+                    .ok_or_else(|| JarError::EntryPastEnd {
+                        name: entry.name.clone(),
+                    })?;
                 Ok((entry.name.as_str(), inflate(entry, local)?))
             })
     }
@@ -264,7 +263,7 @@ impl Directory {
         &self,
         chunks: &[(u64, &[u8])],
         mut pick: impl FnMut(&str) -> bool,
-    ) -> Result<Files, String> {
+    ) -> Result<Files, JarError> {
         let mut files = Vec::new();
         for entry in &self.entries {
             let Some(name) = asset_name(&entry.name) else {
@@ -278,10 +277,14 @@ impl Directory {
                 .find(|(start, chunk)| {
                     (*start..*start + chunk.len() as u64).contains(&entry.offset)
                 })
-                .ok_or_else(|| format!("{} is not in the bytes held", entry.name))?;
+                .ok_or_else(|| JarError::EntryNotHeld {
+                    name: entry.name.clone(),
+                })?;
             let local = chunk
                 .get((entry.offset - start) as usize..)
-                .ok_or_else(|| format!("{} is not in the bytes held", entry.name))?;
+                .ok_or_else(|| JarError::EntryNotHeld {
+                    name: entry.name.clone(),
+                })?;
             files.push((name.to_owned(), inflate(entry, local)?));
         }
         Ok(files)
@@ -304,30 +307,44 @@ pub(crate) fn asset_name(name: &str) -> Option<&str> {
         .filter(|name| !name.is_empty() && !name.ends_with('/'))
 }
 
-fn inflate(entry: &Entry, local: &[u8]) -> Result<Vec<u8>, String> {
+fn inflate(entry: &Entry, local: &[u8]) -> Result<Vec<u8>, JarError> {
     let (Some(LOCAL_HEADER), Some(name_len), Some(extra_len)) =
         (u32_at(local, 0), u16_at(local, 26), u16_at(local, 28))
     else {
-        return Err(format!("{} has no local header", entry.name));
+        return Err(JarError::NoLocalHeader {
+            name: entry.name.clone(),
+        });
     };
     let data = 30 + name_len as usize + extra_len as usize;
     let data = local
         .get(data..data + entry.compressed as usize)
-        .ok_or_else(|| format!("{} is truncated", entry.name))?;
+        .ok_or_else(|| JarError::EntryTruncated {
+            name: entry.name.clone(),
+        })?;
     let mut bytes = Vec::with_capacity(entry.size as usize);
     match entry.method {
         0 => bytes.extend_from_slice(data),
         8 => {
             flate2::read::DeflateDecoder::new(data)
                 .read_to_end(&mut bytes)
-                .map_err(|error| format!("{}: {error}", entry.name))?;
+                .map_err(|source| JarError::Inflate {
+                    name: entry.name.clone(),
+                    source,
+                })?;
         }
-        method => return Err(format!("{} uses compression method {method}", entry.name)),
+        method => {
+            return Err(JarError::UnknownMethod {
+                name: entry.name.clone(),
+                method,
+            });
+        }
     }
     let mut crc = flate2::Crc::new();
     crc.update(&bytes);
     if crc.sum() != entry.crc32 || bytes.len() as u64 != entry.size {
-        return Err(format!("{} fails its CRC-32", entry.name));
+        return Err(JarError::BadChecksum {
+            name: entry.name.clone(),
+        });
     }
     Ok(bytes)
 }
@@ -482,7 +499,7 @@ pub(crate) mod tests {
         let data = local + 30 + lang.name.len() + u16_at(&jar, local + 28).unwrap() as usize;
         jar[data] ^= 0xff;
 
-        let error = directory.read(&jar, |_| true).unwrap_err();
+        let error = directory.read(&jar, |_| true).unwrap_err().to_string();
 
         assert!(
             error.contains("assets/minecraft/lang/en_us.json"),

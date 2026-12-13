@@ -3,7 +3,7 @@ use std::ops::Range;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Directory, Entry, Files, Release, merge};
+use crate::{Directory, Entry, Files, JarError, Release, merge};
 
 pub(crate) fn is_font_definition(name: &str) -> bool {
     name.split_once('/')
@@ -52,7 +52,7 @@ pub(crate) fn font_textures(definitions: &Files) -> BTreeSet<String> {
     textures
 }
 
-pub fn font_files(directory: &Directory, chunks: &[(u64, &[u8])]) -> Result<Files, String> {
+pub fn font_files(directory: &Directory, chunks: &[(u64, &[u8])]) -> Result<Files, JarError> {
     let mut files = directory.unpack(chunks, is_font_definition)?;
     let textures = font_textures(&files);
     files.extend(directory.unpack(chunks, |name| textures.contains(name))?);
@@ -77,7 +77,7 @@ pub struct HintedFont {
 }
 
 impl FontHint {
-    pub fn of(jar: &[u8], jar_sha1: &str) -> Result<Self, String> {
+    pub fn of(jar: &[u8], jar_sha1: &str) -> Result<Self, JarError> {
         let directory = Directory::of(jar)?;
         let files = font_files(&directory, &[(0, jar)])?;
         let fonts = files
@@ -85,7 +85,7 @@ impl FontHint {
             .map(|(name, _)| {
                 let entry = directory
                     .entry(&format!("assets/{name}"))
-                    .ok_or_else(|| format!("assets/{name} has no entry"))?;
+                    .ok_or_else(|| JarError::NoEntry { name: name.clone() })?;
                 let extent = directory.extent(entry);
                 Ok(HintedFont {
                     name: entry.name.clone(),
@@ -97,7 +97,7 @@ impl FontHint {
                     size: entry.size,
                 })
             })
-            .collect::<Result<_, String>>()?;
+            .collect::<Result<_, JarError>>()?;
         Ok(Self {
             jar_sha1: jar_sha1.to_owned(),
             fonts,

@@ -172,7 +172,8 @@ pub fn descriptor(
     listing: &Listing,
     package: &[u8],
 ) -> Result<String, String> {
-    let (directory_sha1, directory_size) = directory_digest(jar)?;
+    let (directory_sha1, directory_size) =
+        directory_digest(jar).map_err(|error| error.to_string())?;
     pretty(&Release {
         id: &listing.id,
         jar: Artifact {
@@ -195,7 +196,7 @@ pub fn descriptor(
 }
 
 pub fn font_hint(jar: &[u8]) -> Result<String, String> {
-    pretty(&FontHint::of(jar, &sha1_hex(jar))?)
+    pretty(&FontHint::of(jar, &sha1_hex(jar)).map_err(|error| error.to_string())?)
 }
 
 pub fn refuse_dirty(status: &str, allow_dirty: bool) -> Result<(), String> {

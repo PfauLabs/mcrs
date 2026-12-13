@@ -24,8 +24,10 @@ pub(crate) fn check(label: &str, path: &str) -> Result<(), String> {
 }
 
 pub fn version_from_jar(jar: &[u8]) -> Result<Vec<u8>, String> {
-    Directory::of(jar)?
-        .read(jar, |name| name == VERSION_FILE)?
+    Directory::of(jar)
+        .map_err(|error| error.to_string())?
+        .read(jar, |name| name == VERSION_FILE)
+        .map_err(|error| error.to_string())?
         .pop()
         .map(|(_, bytes)| bytes)
         .ok_or_else(|| format!("the jar has no {VERSION_FILE}"))

@@ -16,7 +16,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use mcrs_minecraft_client_jar::{RELEASE, get, official_dir};
+use mcrs_minecraft_client_jar::{RELEASE, official_dir};
 use mcrs_minecraft_reports::{Datapack, Names, registries};
 
 mod block_entity_assets;
@@ -223,6 +223,10 @@ fn parse(args: impl Iterator<Item = String>) -> Option<Options> {
 fn usage() -> ! {
     eprintln!("{USAGE}");
     std::process::exit(2);
+}
+
+fn get(url: &str) -> Result<Vec<u8>, String> {
+    mcrs_minecraft_client_jar::get(url).map_err(|error| error.to_string())
 }
 
 fn run(options: &Options) -> Result<(), String> {

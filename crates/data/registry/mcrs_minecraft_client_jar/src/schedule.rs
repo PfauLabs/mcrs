@@ -218,7 +218,9 @@ fn unpack(
         .iter()
         .map(|(start, bytes)| (*start, bytes.as_slice()))
         .collect();
-    directory.unpack(&views, pick)
+    directory
+        .unpack(&views, pick)
+        .map_err(|error| error.to_string())
 }
 
 #[expect(
@@ -265,7 +267,7 @@ pub(crate) async fn assets(
         until_held(source, &tail, progress, &phase("the jar index")).await;
         let parsed = source.read(tail[0].clone()).and_then(|bytes| {
             if verify(&release.directory, &bytes) {
-                Directory::parse(&bytes, tail[0].start)
+                Directory::parse(&bytes, tail[0].start).map_err(|error| error.to_string())
             } else {
                 Err("the central directory fails its SHA-1".to_owned())
             }

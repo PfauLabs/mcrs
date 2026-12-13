@@ -3,11 +3,11 @@ use mcrs_minecraft_client_jar::Directory;
 use mcrs_minecraft_font::InflatedFile;
 
 pub fn inflate_zip(archive: &[u8]) -> Result<Vec<InflatedFile>, String> {
-    let directory = Directory::of(archive)?;
+    let directory = Directory::of(archive).map_err(|error| error.to_string())?;
     directory
         .inflated(archive, |name| name.ends_with(".hex"))
         .map(|file| {
-            let (name, bytes) = file?;
+            let (name, bytes) = file.map_err(|error| error.to_string())?;
             Ok(InflatedFile {
                 name: name.to_owned(),
                 bytes,

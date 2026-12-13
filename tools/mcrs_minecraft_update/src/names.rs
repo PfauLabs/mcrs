@@ -35,10 +35,14 @@ pub fn from_jar(jar: &[u8], datapack: &Datapack) -> Result<Names, String> {
         }
     }
 
-    let files = Directory::of(jar)?.read(jar, |name| {
-        name.strip_prefix(PREFIX)
-            .is_some_and(|path| path.ends_with(".json") && !path.starts_with(EXPERIMENTAL_PACKS))
-    })?;
+    let files = Directory::of(jar)
+        .map_err(|error| error.to_string())?
+        .read(jar, |name| {
+            name.strip_prefix(PREFIX).is_some_and(|path| {
+                path.ends_with(".json") && !path.starts_with(EXPERIMENTAL_PACKS)
+            })
+        })
+        .map_err(|error| error.to_string())?;
     let mut dimensions = BTreeSet::new();
     for (name, bytes) in files {
         let path = name

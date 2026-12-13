@@ -12,8 +12,8 @@ use std::time::Duration;
 
 use crate::schedule::{self, Chunk, Queue, REST, Ranges, Source, WORKERS};
 use crate::{
-    Artifact, AssetObject, Directory, Files, INDEX_OBJECTS, IndexLayer, Progress, RELEASE, Release,
-    VanillaDataError, font_files, lock, verify,
+    Artifact, AssetObject, Directory, Files, INDEX_OBJECTS, IndexLayer, JarError, Progress,
+    RELEASE, Release, VanillaDataError, font_files, lock, verify,
 };
 
 const CHUNK: u64 = 1 << 20;
@@ -445,16 +445,16 @@ fn agent_with(body: Duration) -> ureq::Agent {
         .into()
 }
 
-pub fn get(url: &str) -> Result<Vec<u8>, String> {
+pub fn get(url: &str) -> Result<Vec<u8>, JarError> {
     agent()
         .get(url)
         .call()
-        .map_err(|error| error.to_string())?
+        .map_err(|error| JarError::Http(Box::new(error)))?
         .into_body()
         .with_config()
         .limit(u64::MAX)
         .read_to_vec()
-        .map_err(|error| error.to_string())
+        .map_err(|error| JarError::Http(Box::new(error)))
 }
 
 fn work(shared: &Shared, id: usize) {
@@ -1203,7 +1203,7 @@ mod tests {
             }
         });
 
-        let error = get(&url).unwrap_err();
+        let error = get(&url).unwrap_err().to_string();
 
         assert!(error.contains("404"), "{error}");
         assert_eq!(attempts.load(Ordering::SeqCst), 1);
