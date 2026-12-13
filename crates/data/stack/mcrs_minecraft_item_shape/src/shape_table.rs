@@ -62,11 +62,6 @@ impl<'t> ShapeTable<'t> {
     }
 
     #[must_use]
-    pub fn component_count(&self) -> usize {
-        self.components.len()
-    }
-
-    #[must_use]
     pub fn predicate_count(&self) -> usize {
         self.predicates.len()
     }

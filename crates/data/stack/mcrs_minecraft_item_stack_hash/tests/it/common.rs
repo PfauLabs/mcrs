@@ -133,3 +133,7 @@ pub(crate) fn with_enchantments(mut template: ItemTemplate, levels: &[(u16, u8)]
     )));
     template
 }
+
+pub(crate) fn ensure(holds: bool, failure: impl FnOnce() -> String) -> Result<(), String> {
+    if holds { Ok(()) } else { Err(failure()) }
+}
