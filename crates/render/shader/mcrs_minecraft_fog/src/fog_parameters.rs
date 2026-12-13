@@ -1,5 +1,3 @@
-use crate::{FogInputs, FogRamp};
-
 const BLOCKS_PER_CHUNK: f32 = 16.0;
 const SUNRISE_MIN_RENDER_DISTANCE: u8 = 4;
 const RAIN_DARKNESS: [f32; 3] = [0.5, 0.5, 0.4];
@@ -8,6 +6,37 @@ const SKY_TERM_CHUNKS: f32 = 32.0;
 const SKY_TERM_LOW_END: f32 = 0.25;
 const SKY_TERM_EXPONENT: f64 = 0.25;
 const MAX_ENVIRONMENTAL_FOG_END: f32 = 512.0;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct FogInputs {
+    pub fog_color: [f32; 3],
+    pub sky_color: [f32; 3],
+    pub sunrise_color: [f32; 3],
+    pub sunrise_alpha: f32,
+    pub sun_angle: f32,
+    pub fog_start_distance: f32,
+    pub fog_end_distance: f32,
+    pub sky_fog_end_distance: f32,
+    pub cloud_fog_end_distance: f32,
+    pub render_distance: u8,
+    pub cloud_distance: u8,
+    pub view_east: f32,
+    pub rain_level: f32,
+    pub thunder_level: f32,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct FogRamp {
+    pub start: f32,
+    pub end: f32,
+}
+
+impl FogRamp {
+    pub const NONE: Self = Self {
+        start: f32::MAX,
+        end: f32::MAX,
+    };
+}
 
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq)]
