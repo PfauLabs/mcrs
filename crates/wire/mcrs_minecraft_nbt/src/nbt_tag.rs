@@ -36,7 +36,8 @@ pub enum NbtTag {
     LongArray(Vec<i64>) = LONG_ARRAY_ID,
 }
 
-fn float_identity(value: f32) -> u32 {
+#[must_use]
+pub fn float_identity(value: f32) -> u32 {
     if value.is_nan() {
         f32::NAN.to_bits()
     } else {
@@ -44,7 +45,8 @@ fn float_identity(value: f32) -> u32 {
     }
 }
 
-fn double_identity(value: f64) -> u64 {
+#[must_use]
+pub fn double_identity(value: f64) -> u64 {
     if value.is_nan() {
         f64::NAN.to_bits()
     } else {

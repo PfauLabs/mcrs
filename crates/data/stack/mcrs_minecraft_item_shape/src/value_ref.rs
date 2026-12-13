@@ -1,6 +1,7 @@
 use core::ops::Range;
 
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
+use mcrs_minecraft_nbt::{double_identity, float_identity};
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_wire::Decode;
 use mcrs_minecraft_wire::ErrorKind;
@@ -245,29 +246,13 @@ pub enum Leaf<'a> {
 }
 
 impl Leaf<'_> {
-    fn float_key(value: f32) -> u32 {
-        if value.is_nan() {
-            f32::NAN.to_bits()
-        } else {
-            value.to_bits()
-        }
-    }
-
-    fn double_key(value: f64) -> u64 {
-        if value.is_nan() {
-            f64::NAN.to_bits()
-        } else {
-            value.to_bits()
-        }
-    }
-
     fn same(self, other: Leaf<'_>, text: TextEquality) -> bool {
         match (self, other) {
             (Leaf::Float(left), Leaf::Float(right)) => {
-                Self::float_key(left) == Self::float_key(right)
+                float_identity(left) == float_identity(right)
             }
             (Leaf::Double(left), Leaf::Double(right)) => {
-                Self::double_key(left) == Self::double_key(right)
+                double_identity(left) == double_identity(right)
             }
             (
                 Leaf::Bounds(Bounds::Double { min, max }),
@@ -276,8 +261,8 @@ impl Leaf<'_> {
                     max: other_max,
                 }),
             ) => {
-                min.map(Self::double_key) == other_min.map(Self::double_key)
-                    && max.map(Self::double_key) == other_max.map(Self::double_key)
+                min.map(double_identity) == other_min.map(double_identity)
+                    && max.map(double_identity) == other_max.map(double_identity)
             }
             (Leaf::Text(left), Leaf::Text(right)) => {
                 left == right
@@ -1202,12 +1187,12 @@ fn same_payload(kind: u8, left: &mut &[u8], right: &mut &[u8]) -> Option<bool> {
         NBT_FLOAT => {
             let left = f32::from_be_bytes(take_array(left)?);
             let right = f32::from_be_bytes(take_array(right)?);
-            Some(Leaf::float_key(left) == Leaf::float_key(right))
+            Some(float_identity(left) == float_identity(right))
         }
         NBT_DOUBLE => {
             let left = f64::from_be_bytes(take_array(left)?);
             let right = f64::from_be_bytes(take_array(right)?);
-            Some(Leaf::double_key(left) == Leaf::double_key(right))
+            Some(double_identity(left) == double_identity(right))
         }
         NBT_LIST => {
             let [item] = take_array(left)?;
