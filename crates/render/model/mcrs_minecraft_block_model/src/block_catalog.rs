@@ -78,11 +78,12 @@ pub fn extend(
     catalog
         .failures
         .extend(models.finish().into_iter().map(CatalogFailure::Content));
-    assert!(
-        catalog.sprites.len() <= MAX_SPRITES,
-        "the pack has {} sprites, but a face can name only {MAX_SPRITES}",
-        catalog.sprites.len(),
-    );
+    if catalog.sprites.len() > MAX_SPRITES {
+        catalog.failures.push(CatalogFailure::TooManySprites {
+            count: catalog.sprites.len(),
+            max: MAX_SPRITES,
+        });
+    }
 }
 
 #[cfg(test)]
