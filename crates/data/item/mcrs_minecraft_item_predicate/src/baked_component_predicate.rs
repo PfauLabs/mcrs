@@ -39,7 +39,7 @@ enum ComponentTest {
     Present(DataComponentType),
     Damage(DamageTest),
     Enchantments(Box<[BakedEnchantmentPredicate]>),
-    AttributeModifiers(Option<BakedCollection<BakedModifierPredicate>>),
+    AttributeModifiers(Option<BakedCollection>),
     Always,
     Never,
 }
@@ -206,9 +206,9 @@ impl ComponentTest {
             Self::AttributeModifiers(modifiers) => {
                 let held: Option<AttributeModifiers<'_>> = Holds::get(&holder);
                 held.is_some_and(|component| {
-                    modifiers.as_ref().is_none_or(|collection| {
-                        collection.matches(component.iter(), BakedModifierPredicate::matches)
-                    })
+                    modifiers
+                        .as_ref()
+                        .is_none_or(|collection| collection.matches(component.iter()))
                 })
             }
             Self::Always => true,
