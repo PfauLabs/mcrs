@@ -7,7 +7,7 @@ use mcrs_minecraft_pack_file::ClientEntityFile;
 use mcrs_minecraft_render_controller::{RenderControllerLibrary, RenderControllers};
 
 use crate::entity_library::DefinitionSource;
-use crate::repository_pack::REPOSITORY_PACK;
+include!(concat!(env!("OUT_DIR"), "/repository_pack.rs"));
 
 pub const DEATH_FLIP: f32 = 90.0;
 

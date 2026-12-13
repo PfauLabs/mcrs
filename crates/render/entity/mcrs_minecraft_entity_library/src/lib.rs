@@ -6,7 +6,6 @@ mod frame_queries;
 mod impostor_frame;
 mod pose_program;
 mod records;
-mod repository_pack;
 mod skin_image;
 mod slot_records;
 mod variant_source;
