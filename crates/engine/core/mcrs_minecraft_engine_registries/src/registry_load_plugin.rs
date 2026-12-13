@@ -3,7 +3,6 @@ use crate::item_definitions::load_items;
 use crate::known_packs::KnownPacks;
 use crate::load_registries::load_registries;
 use crate::loading_state::{check_registry_assets_ready, start_loading_data_pack};
-use crate::log_diagnostics::log_diagnostics;
 use crate::registry_snapshot::{install_item_table, install_registries};
 use crate::world_clock_plugin::WorldClockPlugin;
 use bevy_app::{App, AppExit, Plugin, PostStartup, Update};
@@ -12,7 +11,8 @@ use bevy_ecs::prelude::*;
 use bevy_state::prelude::*;
 use mcrs_minecraft_assets::packs::PACK_FILES;
 use mcrs_minecraft_assets::{AppState, LoadedRegistryAssets};
-use mcrs_minecraft_registries::NetworkSnapshot;
+use mcrs_minecraft_datapack::Level;
+use mcrs_minecraft_registries::{Diagnostics, NetworkSnapshot};
 use mcrs_minecraft_registry_load::Loaded;
 
 #[derive(Resource)]
@@ -112,4 +112,14 @@ fn install(world: &mut World) -> Result<(), String> {
 pub fn transition_to_playing(mut next: ResMut<NextState<AppState>>) {
     next.set(AppState::Playing);
     tracing::info!("entering Playing state");
+}
+
+fn log_diagnostics(diagnostics: &Diagnostics) {
+    for diagnostic in diagnostics.iter() {
+        match diagnostic.level() {
+            Level::Info => tracing::info!("{diagnostic}"),
+            Level::Warning => tracing::warn!("{diagnostic}"),
+            Level::Error => tracing::error!("{diagnostic}"),
+        }
+    }
 }

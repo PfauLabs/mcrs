@@ -4,7 +4,6 @@ mod item_definitions;
 mod known_packs;
 mod load_registries;
 mod loading_state;
-mod log_diagnostics;
 mod registry_load_plugin;
 mod registry_snapshot;
 mod world_clock_plugin;
