@@ -225,7 +225,7 @@ const VINE_SIDES: [Direction; 4] = [
     Direction::South,
 ];
 
-fn by_horizontal<T: Copy>(by_side: &[T; 4], side: Direction) -> Option<T> {
+fn by_horizontal(by_side: &[VoxelId; 4], side: Direction) -> Option<VoxelId> {
     Direction::HORIZONTAL
         .iter()
         .zip(by_side)
