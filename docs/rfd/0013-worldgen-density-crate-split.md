@@ -3,6 +3,8 @@
 - Authors: andreypfau
 - State: published
 - Labels: worldgen, crate, performance
+- Status: determination 6 is amended on 2026-12-13. Section "Amendment of determination 6"
+  holds the change.
 
 This RFD proposes to split `mcrs_minecraft_worldgen_density` into five crates and to move the
 aquifer into a sixth crate of its own. The cut keeps the evaluator of a density program in one crate. Only one
@@ -95,7 +97,8 @@ The maintainer decided the following.
 6. End the tangle of the data pack model with open recursion. The argument and spline structs
    take the child function as a type parameter, and the recursive type stays one type. Nobody has
    built this shape yet. If C2 cannot clear the tangle, the baseline line stays and the work
-   stops for a new determination.
+   stops for a new determination. Section "Amendment of determination 6" changes this
+   determination.
 7. For this RFD, a `src/` with more than 15 entries splits into crates. This overrides the rule of
    `rust-style` that a crate splits only when a dependency forces the split. It applies to the
    crates of this RFD only, and does not commit the generator to a split.
@@ -2942,6 +2945,84 @@ The trial has these limits:
 - With `--all-features`, the `wide-directory` line of the density crate stays until C6.
 - Nobody ran a benchmark. The shape changes no call on the hot path: each cast runs one time,
   in a compile. The section "Measurement after the split" measures the fill after C6.
+
+## Amendment of determination 6
+
+2026-12-13: the maintainer amended determination 6. The open recursion is built: the argument
+structs and the spline types take the type parameter `F`. `F` and the trait `ConstantHolder`
+exist only to cut the cycle of the recursive type.
+RFD 52 gives the precedent: the text model has natural recursion. The text of determination 6
+and of section "How the recursion is expressed" stays as a record. This section replaces both.
+
+Nobody built or measured the model below. The count of the tangle is a prediction from a read of
+the code. Each commit of the model runs `deslop-please` on
+`mcrs_minecraft_worldgen_density_function`.
+
+### The model
+
+1. The recursion is natural. The argument types and the spline types name
+   `DensityFunctionHolder`. The type parameter `F` and the trait `ConstantHolder` are deleted.
+2. An argument struct that has no invariant across its fields becomes the fields of its variant
+   of `ProtoDensityFunction`. An example is `Abs { input }`. The structs are
+   `SingleArgumentFunction`, `TwoArgumentFunction`, `PowFunctionArguments`,
+   `RoundFunctionArguments`, `FindTopSurfaceArguments` and `UpscaleArguments`. The default of
+   the field `multiple` is a serde default on the field, as the variant `Noise` does for its
+   shifts. The data form does not change. Struct variants exist already, and the
+   `deny_unknown_fields` of the enum applies to them.
+3. `ClampArguments` and `IntervalSelectArguments` stay structs under the macro `validated!`. Each
+   one holds an invariant across its fields. For a clamp, `min` is not more than `max`. For an
+   interval select, the lengths of the two lists and the order of the thresholds agree.
+4. The derive `dispatch` gets no flag `validate`. Such a flag is a second mechanism of validation
+   with one user, and "One way to do one thing" of RFD 2 refuses it.
+5. The lower bound of the surface search becomes a leaf newtype for its range, under
+   `validated!`. The newtype holds no density function, so it is not in the tangle.
+   `UpscaleAxis` gets the same form: it checks its own cell size. The variants `FindTopSurface`
+   and `Upscale` then hold only fields.
+6. The spline has one codec shape. `ProtoSpline` is `Constant(f32)` or
+   `Multipoint { coordinate, points }`. The points are a boxed slice of
+   `SplinePoint { location, value, derivative }`, one to one with the data form. The read of
+   `points` refuses an empty list. `ProtoMultipoint`, `PointsForm` and `PointForm` are deleted.
+   The equality by bits stays in hand-written impls.
+7. The builder of the points is the constructor `SplinePoints::new`, with its type. The builder
+   is not part of the grammar.
+8. The grammar types are in one file, `density_function.rs`, because they are mutually
+   recursive. `spline.rs` keeps only the builder.
+9. The free function `owned` becomes `impl From<ProtoDensityFunction> for
+   DensityFunctionHolder`. The holder has other `From` impls already, and sites in other crates
+   box the value by hand. Those sites use the impl. The reason is the meaning of a
+   conversion, not a lint.
+10. The tangle of the grammar has 7 members or fewer. The prediction is 7:
+    `DensityFunctionHolder`, `ProtoDensityFunction`, `ClampArguments`,
+    `IntervalSelectArguments`, `ProtoSpline`, `SplinePoint` and the visitor of the spline. With
+    8 members or more, step 6 of "The redesign" of RFD 51 applies.
+
+### The order of the commits
+
+1. This amendment.
+2. The argument structs become the fields of their variants, with items 2 to 5 and item 9, and
+   item 1 for the argument types. The tests of the argument types still show that the read of
+   the enum refuses bad data.
+3. The spline, with item 1 for the spline types, items 6 to 8, the call sites of the vanilla
+   terrain, and the tests of the spline.
+
+### The note for step 6
+
+This note is written before the work, for one known case. `.agents/rules/codec.md` asks for a
+hand-written `Deserialize` for a value that is a bare scalar or a full object. The holder is such
+a value, and it reads untagged today. A visitor of the holder joins the tangle, and the tangle
+then has 8 members. That is above the limit of item 10.
+
+- The capability: the model of a density function of the data pack, which the router compiles.
+- The entries: the 7 members of item 10 and the visitor of the holder.
+- The steps that do not give a correct design:
+  - A spline without its visitor, read untagged. It breaks the codec rule, and it saves one
+    member only for the count.
+  - One visitor for the holder and the spline. The count shapes it.
+  - Children as ids into an arena. The indirection only cuts the cycle.
+  - A raise of the limit or an entry of an allow file. RFD 2 forbids both.
+- The options: keep the holder untagged and record the gap against the codec rule, or accept
+  the 8 members with an exception that only the maintainer grants. This note gives no recommendation.
+  The maintainer chooses when the case occurs.
 
 ## References
 
