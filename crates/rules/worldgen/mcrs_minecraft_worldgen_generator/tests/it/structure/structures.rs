@@ -358,7 +358,8 @@ fn try_freeze_with(
         resolve: &resolve,
         registries: test_registries(),
         variants: &VariantInputs::default(),
-    }))
+    })
+    .map_err(|error| error.to_string()))
 }
 
 fn check(

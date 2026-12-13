@@ -12,7 +12,8 @@ use mcrs_minecraft_entity_data_key::registry_keys::{CatSoundVariant, ChickenSoun
 use mcrs_minecraft_registries::{Named, Namer, Registries, Registry, Resolve, Tags};
 use mcrs_minecraft_resource::{Registered, RegistryValue, ResourceLocationBuf};
 use mcrs_minecraft_variant_file::variant::{
-    CatVariantFile, ChickenVariantFile, ZombieNautilusVariantFile, spawn_selectors,
+    CatVariantFile, ChickenVariantFile, SpawnSelectorsError, ZombieNautilusVariantFile,
+    spawn_selectors,
 };
 use mcrs_minecraft_worldgen_feature::compile::LoadedFeatures;
 use mcrs_minecraft_worldgen_feature::pool::TemplatePool;
@@ -21,6 +22,7 @@ use mcrs_minecraft_worldgen_feature::template::{PaletteState, Template};
 use mcrs_minecraft_worldgen_structure::frozen::FrozenStructures;
 use mcrs_minecraft_worldgen_structure::{Structure, StructureSet};
 
+use crate::structure_freeze_error::StructureFreezeError;
 use crate::structures::{StructureInputs, VariantInputs, freeze};
 use mcrs_minecraft_worldgen_feature::template::resolve_palette_state;
 
@@ -28,9 +30,9 @@ use mcrs_minecraft_worldgen_feature::template::resolve_palette_state;
 #[non_exhaustive]
 pub enum WorldTablesError {
     #[error("the loaded registries cannot list their spawn conditions: {0}")]
-    SpawnConditions(String),
+    SpawnConditions(SpawnSelectorsError),
     #[error("the structure registries do not resolve: {0}")]
-    StructureFreeze(String),
+    StructureFreeze(StructureFreezeError),
 }
 
 pub struct WorldgenInputs<'a> {

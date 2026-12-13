@@ -1,4 +1,5 @@
 use mcrs_minecraft_resource::ResourceLocationBuf;
+use std::fmt;
 use std::sync::Arc;
 
 use fixedbitset::FixedBitSet;
@@ -50,29 +51,61 @@ pub struct VariantTable {
     selectors: Vec<Selector>,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum VariantFreezeError<E> {
+    TooManyVariants { id: ResourceLocationBuf },
+    Structures { id: ResourceLocationBuf, reason: E },
+    Biomes { id: ResourceLocationBuf, reason: E },
+}
+
+impl<E: fmt::Display> fmt::Display for VariantFreezeError<E> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            VariantFreezeError::TooManyVariants { id } => {
+                write!(
+                    f,
+                    "{id}: the variant registry holds more than 65536 entries"
+                )
+            }
+            VariantFreezeError::Structures { id, reason }
+            | VariantFreezeError::Biomes { id, reason } => write!(f, "{id}: {reason}"),
+        }
+    }
+}
+
+impl<E: fmt::Debug + fmt::Display> core::error::Error for VariantFreezeError<E> {}
+
 impl VariantTable {
-    pub fn freeze<'a>(
+    pub fn freeze<'a, E>(
         entries: impl IntoIterator<Item = (ResourceLocationBuf, &'a [SpawnSelector<Named>])>,
         structures: impl Fn(
             &KeySet<mcrs_minecraft_worldgen_key::registry_keys::Structure>,
-        ) -> Result<IdSet, String>,
-        biomes: impl Fn(
-            &KeySet<mcrs_minecraft_worldgen_key::registry_keys::Biome>,
-        ) -> Result<IdSet, String>,
-    ) -> Result<Self, String> {
+        ) -> Result<IdSet, E>,
+        biomes: impl Fn(&KeySet<mcrs_minecraft_worldgen_key::registry_keys::Biome>) -> Result<IdSet, E>,
+    ) -> Result<Self, VariantFreezeError<E>> {
         let mut table = VariantTable::default();
         for (id, selectors) in entries {
             let variant = u16::try_from(table.ids.len())
-                .map_err(|_| format!("{id}: the variant registry holds more than 65536 entries"))?;
+                .map_err(|_| VariantFreezeError::TooManyVariants { id: id.clone() })?;
             for selector in selectors {
                 let condition = match &selector.condition {
                     None => None,
-                    Some(SpawnCondition::Structure { structures: set }) => Some(
-                        Condition::Structure(structures(set).map_err(|e| format!("{id}: {e}"))?),
-                    ),
-                    Some(SpawnCondition::Biome { biomes: set }) => Some(Condition::Biome(
-                        biomes(set).map_err(|e| format!("{id}: {e}"))?,
-                    )),
+                    Some(SpawnCondition::Structure { structures: set }) => {
+                        Some(Condition::Structure(structures(set).map_err(|reason| {
+                            VariantFreezeError::Structures {
+                                id: id.clone(),
+                                reason,
+                            }
+                        })?))
+                    }
+                    Some(SpawnCondition::Biome { biomes: set }) => {
+                        Some(Condition::Biome(biomes(set).map_err(|reason| {
+                            VariantFreezeError::Biomes {
+                                id: id.clone(),
+                                reason,
+                            }
+                        })?))
+                    }
                     Some(SpawnCondition::MoonBrightness { range }) => {
                         Some(Condition::MoonBrightness(*range))
                     }

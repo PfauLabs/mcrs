@@ -22,6 +22,7 @@ pub mod features;
 pub mod generator;
 pub mod resolver;
 pub mod stages;
+pub mod structure_freeze_error;
 pub mod structure_place;
 pub mod structures;
 pub mod trees;

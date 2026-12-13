@@ -1,14 +1,15 @@
 use alloc::collections::BTreeMap;
-use alloc::format;
-use alloc::string::String;
 use alloc::vec::Vec;
+use core::fmt;
 
 use mcrs_minecraft_codec::is_default;
 use mcrs_minecraft_entity::variant::{
     CatVariant, ChickenModel, ChickenVariant, CowModel, CowVariant, FrogVariant, PigModel,
     PigVariant, WolfVariant, WolfVariantAssets, ZombieNautilusModel, ZombieNautilusVariant,
 };
-use mcrs_minecraft_registries::{Named, Refs, Registries, Resolve, Resolved, registry_value};
+use mcrs_minecraft_registries::{
+    Named, Refs, Registries, Resolve, ResolveError, Resolved, registry_value,
+};
 use mcrs_minecraft_resource::{RegistryValue, ResourceLocationBuf};
 use serde::{Deserialize, Serialize};
 
@@ -114,12 +115,43 @@ pub trait SpawnConditions: Send + Sync + 'static {
     fn spawn_conditions(&self) -> &[SpawnSelector];
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SpawnSelectorsError {
+    RegistryNotLoaded {
+        type_name: &'static str,
+    },
+    Name {
+        registry: ResourceLocationBuf,
+        variant: ResourceLocationBuf,
+        reason: ResolveError,
+    },
+}
+
+impl fmt::Display for SpawnSelectorsError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            SpawnSelectorsError::RegistryNotLoaded { type_name } => {
+                write!(f, "{type_name} is not loaded")
+            }
+            SpawnSelectorsError::Name {
+                registry,
+                variant,
+                reason,
+            } => write!(f, "{registry}: {variant}: {reason}"),
+        }
+    }
+}
+
+impl core::error::Error for SpawnSelectorsError {}
+
 pub fn spawn_selectors<F: SpawnConditions + RegistryValue + 'static>(
     registries: &Registries,
-) -> Result<BTreeMap<ResourceLocationBuf, Vec<SpawnSelector<Named>>>, String> {
+) -> Result<BTreeMap<ResourceLocationBuf, Vec<SpawnSelector<Named>>>, SpawnSelectorsError> {
     let registry = registries
         .registry::<F>()
-        .ok_or_else(|| format!("{} is not loaded", core::any::type_name::<F>()))?;
+        .ok_or(SpawnSelectorsError::RegistryNotLoaded {
+            type_name: core::any::type_name::<F>(),
+        })?;
     registry
         .iter()
         .map(|(_, name, file)| {
@@ -128,7 +160,11 @@ pub fn spawn_selectors<F: SpawnConditions + RegistryValue + 'static>(
                 .iter()
                 .map(|selector| selector.name(registries))
                 .collect::<Result<_, _>>()
-                .map_err(|error| format!("{}: {name}: {error}", registry.key()))?;
+                .map_err(|reason| SpawnSelectorsError::Name {
+                    registry: registry.key().to_buf(),
+                    variant: name.clone(),
+                    reason,
+                })?;
             Ok((name.clone(), selectors))
         })
         .collect()

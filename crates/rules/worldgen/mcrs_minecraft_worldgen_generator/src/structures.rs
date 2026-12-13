@@ -1,3 +1,4 @@
+use crate::structure_freeze_error::{SetResolveError, StructureFreezeError};
 use crate::template_names::check_block_entity_ids;
 use fixedbitset::FixedBitSet;
 use glam::IVec3;
@@ -51,12 +52,13 @@ pub struct VariantInputs<'a> {
 
 const MAX_JIGSAW_RANGE: i32 = 128;
 
-fn position(index: usize, registry: &str) -> Result<u16, String> {
-    u16::try_from(index)
-        .map_err(|_| format!("the {registry} registry holds more than 65536 entries"))
+fn position(index: usize, registry: &'static str) -> Result<u16, StructureFreezeError> {
+    u16::try_from(index).map_err(|_| StructureFreezeError::TooManyEntries { registry })
 }
 
-pub fn freeze<'a, T, R>(inputs: &StructureInputs<'a, T, R>) -> Result<FrozenStructures, String>
+pub fn freeze<'a, T, R>(
+    inputs: &StructureInputs<'a, T, R>,
+) -> Result<FrozenStructures, StructureFreezeError>
 where
     T: Fn(&ResourceLocationBuf) -> Option<Cow<'a, Template>>,
     R: Fn(&PaletteState) -> Option<ResolvedState>,
@@ -73,20 +75,17 @@ fn structure_id_set<T, R>(
     inputs: &StructureInputs<'_, T, R>,
     frozen: &FrozenStructures,
     keys: &KeySet<mcrs_minecraft_worldgen_key::registry_keys::Structure>,
-) -> Result<IdSet, String> {
+) -> Result<IdSet, SetResolveError> {
     let (set, tags) = resolved(inputs.registries, keys)?;
     let mut mask = FixedBitSet::with_capacity(frozen.structures.len());
     for id in set.ids(&tags) {
-        let name = Namer::name(inputs.registries, id).ok_or_else(|| {
-            format!(
-                "names the structure numbered {}, which is not loaded",
-                id.number()
-            )
+        let name = Namer::name(inputs.registries, id).ok_or(SetResolveError::StructureNumber {
+            number: id.number(),
         })?;
         let loaded = frozen
             .structure_ids
             .get(name)
-            .ok_or_else(|| format!("names the structure {name}, which is not loaded"))?;
+            .ok_or_else(|| SetResolveError::StructureNotLoaded { name: name.clone() })?;
         mask.insert(usize::from(loaded.0));
     }
     Ok(Arc::new(mask))
@@ -95,10 +94,10 @@ fn structure_id_set<T, R>(
 fn freeze_variants<T, R>(
     inputs: &StructureInputs<'_, T, R>,
     frozen: &mut FrozenStructures,
-) -> Result<(), String> {
+) -> Result<(), StructureFreezeError> {
     let table = |registry: ResourceLocation<'static>,
                  entries: Option<&BTreeMap<ResourceLocationBuf, Vec<SpawnSelector<Named>>>>|
-     -> Result<VariantTable, String> {
+     -> Result<VariantTable, StructureFreezeError> {
         let Some(entries) = entries else {
             return Ok(VariantTable::default());
         };
@@ -109,7 +108,10 @@ fn freeze_variants<T, R>(
             |keys| structure_id_set(inputs, frozen, keys),
             |keys| biome_mask(inputs, keys),
         )
-        .map_err(|error| format!("{registry}: {error}"))
+        .map_err(|reason| StructureFreezeError::Variants {
+            registry: registry.to_buf(),
+            reason,
+        })
     };
     frozen.variants = VariantTables {
         cats: table(
@@ -133,19 +135,25 @@ fn freeze_variants<T, R>(
 fn resolved<R: Registered>(
     registries: &Registries,
     keys: &KeySet<R>,
-) -> Result<(Ids<R>, Tags<R>), String> {
-    let set = Ids::resolve(keys.clone(), registries)
-        .map_err(|error| format!("names {keys:?}, which is not loaded: {error}"))?;
+) -> Result<(Ids<R>, Tags<R>), SetResolveError> {
+    let set = Ids::resolve(keys.clone(), registries).map_err(|reason| {
+        SetResolveError::KeysNotResolved {
+            keys: format!("{keys:?}"),
+            reason,
+        }
+    })?;
     let tags = registries
         .tags::<R>()
-        .ok_or_else(|| format!("names {keys:?}, which is not loaded"))?;
+        .ok_or_else(|| SetResolveError::KeysNotLoaded {
+            keys: format!("{keys:?}"),
+        })?;
     Ok((set, tags))
 }
 
 fn biome_mask<T, R>(
     inputs: &StructureInputs<'_, T, R>,
     keys: &KeySet<Biome>,
-) -> Result<BiomeMask, String> {
+) -> Result<BiomeMask, SetResolveError> {
     let (set, tags) = resolved(inputs.registries, keys)?;
     let mut mask = FixedBitSet::new();
     mask.extend(set.ids(&tags).map(Id::index));
@@ -154,17 +162,19 @@ fn biome_mask<T, R>(
 
 fn biome_tag_mask<T, R>(
     inputs: &StructureInputs<'_, T, R>,
-    owner: &impl std::fmt::Display,
+    owner: &ResourceLocationBuf,
     key: TagKey<'static, Biome>,
-) -> Result<BiomeMask, String> {
-    biome_mask(inputs, &KeySet::Tag(key.into()))
-        .map_err(|_| format!("{owner}: names the biome tag #{key}, which is not loaded"))
+) -> Result<BiomeMask, StructureFreezeError> {
+    biome_mask(inputs, &KeySet::Tag(key.into())).map_err(|_| StructureFreezeError::NamesBiomeTag {
+        owner: owner.clone(),
+        tag: key.to_string(),
+    })
 }
 
 fn freeze_pools<'a, T, R>(
     inputs: &StructureInputs<'a, T, R>,
     frozen: &mut FrozenStructures,
-) -> Result<(), String>
+) -> Result<(), StructureFreezeError>
 where
     T: Fn(&ResourceLocationBuf) -> Option<Cow<'a, Template>>,
     R: Fn(&PaletteState) -> Option<ResolvedState>,
@@ -174,13 +184,13 @@ where
         .keys()
         .enumerate()
         .map(|(index, id)| Ok((id.clone(), PoolId(position(index, "template pool")?))))
-        .collect::<Result<_, String>>()?;
+        .collect::<Result<_, StructureFreezeError>>()?;
     for (id, pool) in inputs.pools {
         let fallback = *frozen.pool_ids.get(&pool.fallback).ok_or_else(|| {
-            format!(
-                "{id}: names the template pool {}, which is not loaded",
-                pool.fallback
-            )
+            StructureFreezeError::NamesPool {
+                owner: id.clone(),
+                pool: pool.fallback.clone(),
+            }
         })?;
         let mut expanded = Vec::new();
         let mut max_size = 0;
@@ -207,7 +217,7 @@ fn freeze_element<'a, T, R>(
     pool: &ResourceLocationBuf,
     element: &PoolElement,
     imposed: Option<Projection>,
-) -> Result<(ElementId, Option<(i32, i32)>), String>
+) -> Result<(ElementId, Option<(i32, i32)>), StructureFreezeError>
 where
     T: Fn(&ResourceLocationBuf) -> Option<Cow<'a, Template>>,
     R: Fn(&PaletteState) -> Option<ResolvedState>,
@@ -247,9 +257,7 @@ where
                 }
             }
             if span.is_none() {
-                return Err(format!(
-                    "{pool}: a list element has no bounding box because every component is empty"
-                ));
+                return Err(StructureFreezeError::EmptyListElement { pool: pool.clone() });
             }
             (
                 FrozenElement::List {
@@ -280,7 +288,7 @@ fn freeze_template<'a, T, R>(
     frozen: &mut FrozenStructures,
     pool: &ResourceLocationBuf,
     location: &ResourceLocationBuf,
-) -> Result<TemplateId, String>
+) -> Result<TemplateId, StructureFreezeError>
 where
     T: Fn(&ResourceLocationBuf) -> Option<Cow<'a, Template>>,
     R: Fn(&PaletteState) -> Option<ResolvedState>,
@@ -306,7 +314,7 @@ fn freeze_structure_templates<'a, T, R>(
     frozen: &mut FrozenStructures,
     structure: &ResourceLocationBuf,
     names: &[ResourceLocation<'static>],
-) -> Result<(), String>
+) -> Result<(), StructureFreezeError>
 where
     T: Fn(&ResourceLocationBuf) -> Option<Cow<'a, Template>>,
     R: Fn(&PaletteState) -> Option<ResolvedState>,
@@ -316,9 +324,11 @@ where
         if frozen.template_ids.contains_key(&location) {
             continue;
         }
-        let template = (inputs.template)(&location).ok_or_else(|| {
-            format!("{structure}: names the template {location}, which is not loaded")
-        })?;
+        let template =
+            (inputs.template)(&location).ok_or_else(|| StructureFreezeError::NamesTemplate {
+                owner: structure.clone(),
+                template: location.clone(),
+            })?;
         freeze_loaded_template(inputs, frozen, &location, &template)?;
     }
     Ok(())
@@ -329,15 +339,13 @@ fn freeze_loaded_template<'a, T, R>(
     frozen: &mut FrozenStructures,
     location: &ResourceLocationBuf,
     template: &Template,
-) -> Result<TemplateId, String>
+) -> Result<TemplateId, StructureFreezeError>
 where
     T: Fn(&ResourceLocationBuf) -> Option<Cow<'a, Template>>,
     R: Fn(&PaletteState) -> Option<ResolvedState>,
 {
-    let (template, manifest) = template
-        .freeze(location, &inputs.resolve)
-        .map_err(|error| error.to_string())?;
-    check_block_entity_ids(location, &template).map_err(|error| error.to_string())?;
+    let (template, manifest) = template.freeze(location, &inputs.resolve)?;
+    check_block_entity_ids(location, &template)?;
     Ok(push_template(frozen, location, template, manifest))
 }
 
@@ -365,12 +373,12 @@ fn freeze_jigsaw(
     jigsaw: &JigsawConfig,
     adaptation: TerrainAdaptation,
     frozen: &FrozenStructures,
-) -> Result<StructureKind, String> {
+) -> Result<StructureKind, StructureFreezeError> {
     let start_pool = *frozen.pool_ids.get(&jigsaw.start_pool).ok_or_else(|| {
-        format!(
-            "{id}: names the template pool {}, which is not loaded",
-            jigsaw.start_pool
-        )
+        StructureFreezeError::NamesPool {
+            owner: id.clone(),
+            pool: jigsaw.start_pool.clone(),
+        }
     })?;
     let margin = if adaptation == TerrainAdaptation::None {
         0
@@ -379,10 +387,12 @@ fn freeze_jigsaw(
     };
     let range = jigsaw.max_distance_from_center.horizontal() + margin;
     if range > MAX_JIGSAW_RANGE {
-        return Err(format!(
-            "{id}: max_distance_from_center {} plus the terrain adaptation margin {margin} exceeds {MAX_JIGSAW_RANGE}",
-            jigsaw.max_distance_from_center.horizontal()
-        ));
+        return Err(StructureFreezeError::JigsawRange {
+            owner: id.clone(),
+            distance: jigsaw.max_distance_from_center.horizontal(),
+            margin,
+            max: MAX_JIGSAW_RANGE,
+        });
     }
     let mut aliases = BTreeSet::new();
     check_aliases(id, &jigsaw.pool_aliases, &frozen.pool_ids, &mut aliases)?;
@@ -396,7 +406,7 @@ fn freeze_jigsaw(
 fn freeze_structures<'a, T, R>(
     inputs: &StructureInputs<'a, T, R>,
     frozen: &mut FrozenStructures,
-) -> Result<(), String>
+) -> Result<(), StructureFreezeError>
 where
     T: Fn(&ResourceLocationBuf) -> Option<Cow<'a, Template>>,
     R: Fn(&PaletteState) -> Option<ResolvedState>,
@@ -407,8 +417,12 @@ where
     for (id, structure) in ordered {
         let settings = structure.settings();
         let step_index = per_step.entry(settings.step).or_default();
-        let biomes =
-            biome_mask(inputs, &settings.biomes).map_err(|error| format!("{id}: {error}"))?;
+        let biomes = biome_mask(inputs, &settings.biomes).map_err(|reason| {
+            StructureFreezeError::Biomes {
+                owner: id.clone(),
+                reason,
+            }
+        })?;
         freeze_structure_templates(inputs, frozen, id, structure.templates())?;
         let templates = |names: &[ResourceLocation<'static>]| {
             names
@@ -503,23 +517,25 @@ fn check_aliases(
     aliases: &[PoolAlias],
     pools: &BTreeMap<ResourceLocationBuf, PoolId>,
     seen: &mut BTreeSet<ResourceLocationBuf>,
-) -> Result<(), String> {
+) -> Result<(), StructureFreezeError> {
     let claim = |seen: &mut BTreeSet<ResourceLocationBuf>, alias: &ResourceLocationBuf| {
         if seen.insert(alias.clone()) {
             Ok(())
         } else {
-            Err(format!(
-                "{structure}: the pool alias {alias} is bound twice"
-            ))
+            Err(StructureFreezeError::PoolAliasTwice {
+                owner: structure.clone(),
+                alias: alias.clone(),
+            })
         }
     };
     let target = |target: &ResourceLocationBuf| {
         if pools.contains_key(target) {
             Ok(())
         } else {
-            Err(format!(
-                "{structure}: names the template pool {target}, which is not loaded"
-            ))
+            Err(StructureFreezeError::NamesPool {
+                owner: structure.clone(),
+                pool: target.clone(),
+            })
         }
     };
     for binding in aliases {
@@ -552,7 +568,7 @@ fn check_jigsaw_targets(
     start: PoolId,
     aliases: &BTreeSet<ResourceLocationBuf>,
     frozen: &FrozenStructures,
-) -> Result<(), String> {
+) -> Result<(), StructureFreezeError> {
     let mut visited = BTreeSet::new();
     let mut queue = vec![start];
     let mut elements = Vec::new();
@@ -592,11 +608,12 @@ fn check_jigsaw_targets(
                         .find(|(_, id)| **id == template)
                         .map(|(location, _)| location.to_string())
                         .unwrap_or_default();
-                    return Err(format!(
-                        "{structure}: the jigsaw at {:?} in {location} names the template pool {}, which is neither loaded nor aliased",
-                        jigsaw.pos.map(i32::from),
-                        jigsaw.pool
-                    ));
+                    return Err(StructureFreezeError::JigsawTarget {
+                        owner: structure.clone(),
+                        position: jigsaw.pos.map(i32::from),
+                        template: location,
+                        pool: jigsaw.pool.clone(),
+                    });
                 }
             }
         }
@@ -607,21 +624,21 @@ fn check_jigsaw_targets(
 fn freeze_sets<T, R>(
     inputs: &StructureInputs<'_, T, R>,
     frozen: &mut FrozenStructures,
-) -> Result<(), String> {
+) -> Result<(), StructureFreezeError> {
     frozen.set_ids = inputs
         .sets
         .keys()
         .enumerate()
         .map(|(index, id)| Ok((id.clone(), SetId(position(index, "structure set")?))))
-        .collect::<Result<_, String>>()?;
+        .collect::<Result<_, StructureFreezeError>>()?;
     for (id, set) in inputs.sets {
         let mut entries = Vec::with_capacity(set.structures.len());
         for entry in &set.structures {
             let structure = *frozen.structure_ids.get(&entry.structure).ok_or_else(|| {
-                format!(
-                    "{id}: names the structure {}, which is not loaded",
-                    entry.structure
-                )
+                StructureFreezeError::NamesStructure {
+                    owner: id.clone(),
+                    structure: entry.structure.clone(),
+                }
             })?;
             entries.push((structure, entry.weight.0));
         }
@@ -633,10 +650,11 @@ fn freeze_sets<T, R>(
                 ..
             } => {
                 if spacing.0 <= separation.0 {
-                    return Err(format!(
-                        "{id}: spacing {} is not larger than separation {}",
-                        spacing.0, separation.0
-                    ));
+                    return Err(StructureFreezeError::Spacing {
+                        owner: id.clone(),
+                        spacing: spacing.0,
+                        separation: separation.0,
+                    });
                 }
                 (Some(spreading), None)
             }
@@ -650,10 +668,10 @@ fn freeze_sets<T, R>(
         let exclusion = match spreading.and_then(|spreading| spreading.exclusion_zone.as_ref()) {
             Some(zone) => {
                 let other = *frozen.set_ids.get(&zone.other_set).ok_or_else(|| {
-                    format!(
-                        "{id}: names the structure set {}, which is not loaded",
-                        zone.other_set
-                    )
+                    StructureFreezeError::NamesSet {
+                        owner: id.clone(),
+                        set: zone.other_set.clone(),
+                    }
                 })?;
                 Some((other, zone.chunk_count.0))
             }
@@ -678,11 +696,10 @@ fn freeze_sets<T, R>(
                     .chain([&at])
                     .map(|index| frozen.sets[*index].id.to_string())
                     .collect();
-                return Err(format!(
-                    "{}: the exclusion zones cycle: {}",
-                    frozen.sets[start].id,
-                    names.join(" -> ")
-                ));
+                return Err(StructureFreezeError::ExclusionCycle {
+                    owner: frozen.sets[start].id.clone(),
+                    chain: names,
+                });
             }
             chain.push(at);
         }
