@@ -22,7 +22,10 @@ pub fn read_wire<T>(
         Some(_) => {}
     }
     let mut cursor = Cursor::new(*r);
-    let mut d = crate::deserializer::Deserializer::new(&mut cursor, false);
+    let mut d = crate::deserializer::Deserializer::new(
+        &mut cursor,
+        crate::deserializer::RootName::Nameless,
+    );
     let value = read(&mut d)?;
     *r = rest_after(r, cursor.position())?;
     Ok(value)

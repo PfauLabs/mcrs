@@ -14,23 +14,29 @@ use serde::{Deserialize, forward_to_deserialize_any};
 
 pub type Result<T> = std::result::Result<T, Error>;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RootName {
+    Named,
+    Nameless,
+}
+
 #[derive(Debug)]
 pub struct Deserializer<R: Read + Seek> {
     input: NbtReadHelper<R>,
     tag_to_deserialize_stack: Option<u8>,
     in_list: bool,
-    is_named: bool,
+    root_name: RootName,
     scratch: Vec<u8>,
     _binary: mcrs_minecraft_nbt::BinaryReadGuard,
 }
 
 impl<R: Read + Seek> Deserializer<R> {
-    pub fn new(input: R, is_named: bool) -> Self {
+    pub fn new(input: R, root_name: RootName) -> Self {
         Deserializer {
             input: NbtReadHelper::new(input),
             tag_to_deserialize_stack: None,
             in_list: false,
-            is_named,
+            root_name,
             scratch: Vec::new(),
             _binary: mcrs_minecraft_nbt::BinaryReadGuard::enter(),
         }
@@ -50,7 +56,7 @@ impl<R: Read + Seek> Deserializer<R> {
         if tag == END_ID {
             return Err(Error::EndRoot);
         }
-        if self.is_named {
+        if self.root_name == RootName::Named {
             if tag != COMPOUND_ID {
                 return Err(Error::NoRootCompound(tag));
             }
@@ -70,12 +76,12 @@ impl<R: Read + Seek> Deserializer<R> {
 }
 
 pub fn from_bytes<'a, T: Deserialize<'a>>(r: impl Read + Seek) -> Result<T> {
-    let mut deserializer = Deserializer::new(r, true);
+    let mut deserializer = Deserializer::new(r, RootName::Named);
     T::deserialize(&mut deserializer)
 }
 
 pub fn from_bytes_unnamed<'a, T: Deserialize<'a>>(r: impl Read + Seek) -> Result<T> {
-    let mut deserializer = Deserializer::new(r, false);
+    let mut deserializer = Deserializer::new(r, RootName::Nameless);
     T::deserialize(&mut deserializer)
 }
 
