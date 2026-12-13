@@ -31,30 +31,21 @@ impl Number {
     pub(crate) fn to_i64(self) -> i64 {
         match self {
             Number::Whole(value) => value,
-            Number::Fraction(value) => floor(value),
+            Number::Fraction(value) => value.floor() as i64,
         }
     }
 
     pub(crate) fn to_i32(self) -> i32 {
         match self {
             Number::Whole(value) => value as i32,
-            Number::Fraction(value) => floor(value).clamp(i32::MIN.into(), i32::MAX.into()) as i32,
+            Number::Fraction(value) => value.floor() as i32,
         }
     }
 
     pub(crate) fn to_i8(self) -> i8 {
         match self {
             Number::Whole(value) => value as i8,
-            Number::Fraction(value) => floor(value).clamp(i8::MIN.into(), i8::MAX.into()) as i8,
+            Number::Fraction(value) => value.floor() as i8,
         }
-    }
-}
-
-fn floor(value: f64) -> i64 {
-    let truncated = value as i64;
-    if truncated as f64 > value {
-        truncated.saturating_sub(1)
-    } else {
-        truncated
     }
 }
