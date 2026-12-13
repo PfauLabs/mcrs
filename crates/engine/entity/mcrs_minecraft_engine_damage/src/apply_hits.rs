@@ -26,7 +26,7 @@ use crate::DamageRequest;
 use crate::Damaged;
 use crate::Died;
 use crate::PendingHits;
-use crate::vitals_work::VitalsWork;
+use crate::vitals_countdown::VitalsWork;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct HitOrder {

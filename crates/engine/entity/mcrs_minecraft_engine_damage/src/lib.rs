@@ -8,8 +8,7 @@ mod damaged;
 mod died;
 mod pending_hits;
 mod respawn_request;
-mod tick_vitals;
-mod vitals_work;
+mod vitals_countdown;
 
 pub use crowd_count::CrowdCount;
 pub use damage_plugin::DamagePlugin;

@@ -18,10 +18,10 @@ use crate::apply_hits::ApplyOrder;
 use crate::apply_hits::apply_hits;
 use crate::bake_damage_types::bake_damage_types;
 use crate::pending_hits::has_pending_hits;
-use crate::tick_vitals::tick_vitals;
-use crate::vitals_work::VitalsWork;
-use crate::vitals_work::has_vitals_work;
-use crate::vitals_work::track_inserted_vitals;
+use crate::vitals_countdown::VitalsWork;
+use crate::vitals_countdown::has_vitals_work;
+use crate::vitals_countdown::tick_vitals;
+use crate::vitals_countdown::track_inserted_vitals;
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct DamagePlugin;

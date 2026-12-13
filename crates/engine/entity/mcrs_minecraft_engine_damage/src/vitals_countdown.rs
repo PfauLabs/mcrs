@@ -1,3 +1,4 @@
+use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::lifecycle::Insert;
 use bevy_ecs::observer::On;
@@ -23,4 +24,16 @@ pub(crate) fn track_inserted_vitals(
     if vitals.get(entity).is_ok_and(Vitals::is_counting) && !work.0.contains(&entity) {
         work.0.push(entity);
     }
+}
+
+pub(crate) fn tick_vitals(mut work: ResMut<VitalsWork>, mut vitals: Query<&mut Vitals>) {
+    work.0.retain(|&entity| {
+        let Ok(mut vitals) = vitals.get_mut(entity) else {
+            return false;
+        };
+        let mut next = *vitals;
+        let counting = next.count_down();
+        vitals.set_if_neq(next);
+        counting
+    });
 }
