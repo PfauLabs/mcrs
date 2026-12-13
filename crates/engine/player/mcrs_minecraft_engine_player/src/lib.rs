@@ -6,7 +6,6 @@ mod player_attributes_plugin;
 mod player_signal;
 mod player_tracker;
 mod pose_systems;
-mod publish_player_swings;
 mod publish_player_tiles;
 mod publish_pose;
 mod send_own_attributes;

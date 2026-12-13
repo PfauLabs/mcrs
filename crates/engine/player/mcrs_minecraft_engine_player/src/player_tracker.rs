@@ -1,13 +1,15 @@
 use bevy_app::{App, FixedPostUpdate, FixedPreUpdate, Plugin};
 use bevy_ecs::prelude::IntoScheduleConfigs;
 use bevy_ecs::schedule::common_conditions::on_message;
+use bevy_ecs::system::{Query, Res, ResMut};
+use mcrs_engine_tile_delta::EntityEvent;
 use mcrs_minecraft_engine_block_update::VoxelUpdateSet;
 
 use crate::player_signal::{PlayerSignal, publish_player_signals};
-use crate::publish_player_swings::{has_pending_player_swings, publish_player_swings};
 use crate::publish_player_tiles::{publish_player_despawn, publish_player_tiles};
 use mcrs_minecraft_engine_player_swing::PendingPlayerSwings;
-use mcrs_minecraft_engine_shared::TileEvents;
+use mcrs_minecraft_engine_shared::{Replicated, TileEvents};
+use mcrs_minecraft_replication::PlayerData;
 
 pub struct PlayerTrackerPlugin;
 
@@ -36,5 +38,33 @@ impl Plugin for PlayerTrackerPlugin {
                     .after(publish_player_swings),
             ),
         );
+    }
+}
+
+fn has_pending_player_swings(pending: Res<PendingPlayerSwings>) -> bool {
+    !pending.is_empty()
+}
+
+fn publish_player_swings(
+    mut pending: ResMut<PendingPlayerSwings>,
+    players: Query<&Replicated>,
+    mut events: ResMut<TileEvents>,
+) {
+    for swing in pending.drain() {
+        if let Ok(replicated) = players.get(swing.player) {
+            events.push(
+                replicated.tile,
+                replicated.id,
+                EntityEvent::Data(
+                    PlayerData::Swing {
+                        hand: swing.hand,
+                        animation: swing.animation,
+                        duration: swing.duration,
+                        recipients: swing.recipients,
+                    }
+                    .into(),
+                ),
+            );
+        }
     }
 }
