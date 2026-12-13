@@ -2,7 +2,6 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
 use bevy_math::DVec3;
 use mcrs_engine_link::Placement;
-use mcrs_minecraft_chat_server::ChatPlugin;
 use mcrs_minecraft_core::Look;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget, to};
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
@@ -26,6 +25,7 @@ use mcrs_minecraft_protocol_serverbound::serverbound::{
 use mcrs_minecraft_replication_codec::LIST_INTERVAL_TICKS;
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_text::TextContent;
+use mcrs_minecraft_vanilla_chat::ChatPlugin;
 
 use crate::command::chat::line;
 use crate::host_app::{self, PlayServer};

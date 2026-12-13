@@ -71,7 +71,7 @@
     "mcrs_minecraft_inventory_client_view",
     "mcrs_minecraft_entity_render",
     "mcrs_minecraft_chat_client",
-    "mcrs_minecraft_chat_server",
+    "mcrs_minecraft_vanilla_chat",
     "mcrs_minecraft_protocol_field",
     "mcrs_minecraft_protocol_clientbound",
     "mcrs_minecraft_protocol_serverbound",

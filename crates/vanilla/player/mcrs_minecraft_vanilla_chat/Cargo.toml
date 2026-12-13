@@ -1,5 +1,5 @@
 [package]
-name = "mcrs_minecraft_chat_server"
+name = "mcrs_minecraft_vanilla_chat"
 description = "The chat handling of the server as a plugin that a user can replace"
 version.workspace = true
 edition.workspace = true

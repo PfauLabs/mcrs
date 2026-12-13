@@ -470,7 +470,6 @@ Use the crate that owns the item. Do not write a second copy.
 ### Other
 
 - `mcrs_minecraft_assets`: Data pack loading: JSON loaders, the registry access and the load state
-- `mcrs_minecraft_chat_server`: The chat handling of the server as a plugin that a user can replace
 - `mcrs_minecraft_player_holders`: The holders of a player, their vanilla slot policy and the restore of their stacks
 - `mcrs_minecraft_region_disk`: The region disk layer: a column of the data layer as the anvil files under one dimension, with quarantine of damaged regions
 
@@ -482,6 +481,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_vanilla_attributes`: Vanilla sources of attribute modifiers on the players of a dimension world: the sprint state and creative mode
 - `mcrs_minecraft_vanilla_block_drops`: Vanilla block drops: the loot table of a broken block rolls into item stacks
 - `mcrs_minecraft_vanilla_block_place`: Vanilla block placing in the dimension worlds: a block item used on a block face places its block
+- `mcrs_minecraft_vanilla_chat`: The chat handling of the server as a plugin that a user can replace
 - `mcrs_minecraft_vanilla_command`: The vanilla commands execute, gamemode, teleport, summon, kill, damage, attribute, data, fill and forceload, and the command effects they write
 - `mcrs_minecraft_vanilla_command_set`: The vanilla command set and the views of the registries, the mobs and the blocks of a dimension that a vanilla command reads
 - `mcrs_minecraft_vanilla_death`: Vanilla consequences of the death of a player: the drop of its inventory and of the stacks it holds, and the death message

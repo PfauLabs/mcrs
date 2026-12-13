@@ -57,7 +57,7 @@ sources:
   - crates/rules/world/mcrs_minecraft_block_support/Cargo.toml
   - crates/rules/mob/mcrs_minecraft_brain/Cargo.toml
   - crates/rules/ui/mcrs_minecraft_chat_client/Cargo.toml
-  - crates/engine/core/mcrs_minecraft_chat_server/Cargo.toml
+  - crates/vanilla/player/mcrs_minecraft_vanilla_chat/Cargo.toml
   - crates/data/storage/mcrs_minecraft_chunk/Cargo.toml
   - crates/app/mcrs_minecraft_client/Cargo.toml
   - crates/engine/client/mcrs_minecraft_client_entity/Cargo.toml
@@ -525,7 +525,7 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 | `mcrs_engine_muxer` | Fans the changes of a world out to its viewers: tiles and tile streams for entities, version streams for chunks, and bytes encoded once and shared | yes | - | - |
 | `mcrs_engine_store` | The data layer: versioned chunks by key in an in-memory cache over a disk store that the game supplies, reached as a stage on a link | yes | - | - |
 | `mcrs_engine_tile_delta` | The changes that enter the muxer and the codec that encodes them: tile deltas, entity events, tiers, tile blobs and the bytes of a viewer | yes | - | - |
-| `mcrs_minecraft_chat_server` | The chat handling of the server as a plugin that a user can replace | - | - | - |
+| `mcrs_minecraft_vanilla_chat` | The chat handling of the server as a plugin that a user can replace | - | - | - |
 | `mcrs_minecraft_command_context` | What a command handler reads: the command set and its frozen tree, the command context with its targets, the invocation, the running command and the command failure | - | - | - |
 | `mcrs_minecraft_command_effects` | What a command plugin adds to the app and what its handler does to the server: the registrar and the tree builder, the handler tables, the call, the command output and outbox, the effect queue, the operator broadcast and the world access of a handler | - | - | - |
 | `mcrs_minecraft_command_engine` | The command pass and its plugin: the queue of the command lines of the players, their parse, their run inside the tick of each dimension world, and the answers to suggestion requests | - | - | - |

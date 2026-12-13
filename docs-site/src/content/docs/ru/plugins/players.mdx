@@ -85,7 +85,7 @@ import Example from '~/components/Example.astro';
 
 Метода `player.sendMessage()` в mcrs нет. Низкоуровневый способ - записать пакет в сессию. Плагин чата так и поступает с игроком, который скрыл чат:
 
-<Example file="crates/engine/core/mcrs_minecraft_chat_server/src/chat_plugin.rs" from="info.is_some_and(|info| info.chat_mode == ChatMode::Hidden)" title="Записать пакет системного чата в сессию игрока" />
+<Example file="crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/chat_plugin.rs" from="info.is_some_and(|info| info.chat_mode == ChatMode::Hidden)" title="Записать пакет системного чата в сессию игрока" />
 
 Более удобного слоя для этого пока нет. Issue о нем мы не знаем, поэтому ничего не обещаем.
 

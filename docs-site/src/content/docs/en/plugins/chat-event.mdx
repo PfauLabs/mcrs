@@ -8,7 +8,7 @@ audience: [jvm, rust]
 stability: changing
 tracking: [283, 295, 916]
 sources:
-  - crates/engine/core/mcrs_minecraft_chat_server/src/chat_plugin.rs
+  - crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/chat_plugin.rs
   - crates/vanilla/server/mcrs_minecraft_server/tests/it/command/chat.rs
   - crates/engine/command/mcrs_minecraft_command_engine/src/command_event.rs
   - pr:636
@@ -29,7 +29,7 @@ This tutorial shows how a plugin cancels a chat line or replaces its text. Chat 
 
 The server raises `PlayerChatEvent` for a chat line before it broadcasts the line.
 
-<Example file="crates/engine/core/mcrs_minecraft_chat_server/src/chat_plugin.rs" from={"#[derive(Event, Debug)]\npub struct PlayerChatEvent"} title="PlayerChatEvent" />
+<Example file="crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/chat_plugin.rs" from={"#[derive(Event, Debug)]\npub struct PlayerChatEvent"} title="PlayerChatEvent" />
 
 | Field | Meaning |
 |---|---|
@@ -49,7 +49,7 @@ The server checks a line first and raises the event only when the line passes, s
 | Comes from a player who hides chat | Raises no event and sends the player the "chat disabled" message |
 | Any other line | Raises the event in the dimension world of the sender. After the observers ran, it reads `cancelled` and `text` and broadcasts |
 
-<Example file="crates/engine/core/mcrs_minecraft_chat_server/src/chat_plugin.rs" from="let text = msg.to_string().into_text();" to="    })" title="Raise the event, then broadcast" />
+<Example file="crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/chat_plugin.rs" from="let text = msg.to_string().into_text();" to="    })" title="Raise the event, then broadcast" />
 
 The trigger runs in a queued command. Because of that, the broadcast happens right after `handle_chat` ends and not inside it.
 
@@ -69,12 +69,12 @@ Set `event.text` to a new `Text`, and the broadcast uses it. The test below also
 
 Chat runs inside each dimension world, so the observer has to be in the dimension world as well. The tests add it to the world directly with `server.world().add_observer(...)`. In a real server, put `app.add_observer(...)` into the `build` method of a `Clone` plugin and register the plugin with `add_dimension_plugin`. `ChatPlugin` itself does the same for its own observer:
 
-<Example file="crates/engine/core/mcrs_minecraft_chat_server/src/chat_plugin.rs" from="impl Plugin for ChatPlugin" title="ChatPlugin adds its observer in build" />
+<Example file="crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/chat_plugin.rs" from="impl Plugin for ChatPlugin" title="ChatPlugin adds its observer in build" />
 
 [Your first plugin](/docs/en/plugins/first-plugin/) explains why `add_plugins` does not work here.
 
 <Aside type="caution" title="WIP: open questions about chat events">
-The pull request that added the event leaves three points open.[^pr636] The first is where the event should live, because it is in `mcrs_minecraft_chat_server` while the plan for player events says "raised by the engine".[^283] The second is observer order. Bevy has no priority for observers, so two plugins that rewrite one line give a result that depends on the order. The third is the length of replaced text, because the 256-character limit is on the packet and a plugin can set a longer text.
+The pull request that added the event leaves three points open.[^pr636] The first is where the event should live, because it is in `mcrs_minecraft_vanilla_chat` while the plan for player events says "raised by the engine".[^283] The second is observer order. Bevy has no priority for observers, so two plugins that rewrite one line give a result that depends on the order. The third is the length of replaced text, because the 256-character limit is on the packet and a plugin can set a longer text.
 </Aside>
 
 ## Run the tests

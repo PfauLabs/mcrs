@@ -5,7 +5,6 @@ use crate::{
 };
 
 use bevy_app::{App, Plugin, PluginGroup, PluginGroupBuilder};
-use mcrs_minecraft_chat_server::ChatPlugin;
 use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_datapack::REPOSITORY_PACKS;
 use mcrs_minecraft_engine_brain::MobBrainPlugin;
@@ -23,6 +22,7 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_goals::{ChickenBrain, CowBrain, PigBrain, SheepBrain, VanillaBrain};
 use mcrs_minecraft_vanilla_attributes::{CreativeRangePlugin, SprintAttributePlugin};
 use mcrs_minecraft_vanilla_block_place::BlockPlacePlugin;
+use mcrs_minecraft_vanilla_chat::ChatPlugin;
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
 use mcrs_minecraft_vanilla_death::{DeathDropsPlugin, DeathMessagesPlugin};

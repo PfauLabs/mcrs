@@ -16,7 +16,7 @@ mcrs_minecraft_entity_data_key.workspace = true
 mcrs_minecraft_entity_type_key.workspace = true
 mcrs_minecraft_item_stack = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_pose = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_chat_server.workspace = true
+mcrs_minecraft_vanilla_chat.workspace = true
 mcrs_minecraft_collision_table.workspace = true
 mcrs_minecraft_command_context.workspace = true
 mcrs_minecraft_command_effects.workspace = true

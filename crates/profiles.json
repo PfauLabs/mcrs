@@ -215,9 +215,10 @@
   },
   {
     "profile": "minigame-server",
-    "crate": "mcrs_minecraft_chat_server",
+    "crate": "mcrs_minecraft_vanilla_chat",
     "refuses": [
       "mcrs_minecraft_vanilla_*",
+      "!mcrs_minecraft_vanilla_chat",
       "mcrs_minecraft_worldgen*",
       "!mcrs_minecraft_worldgen_key"
     ]

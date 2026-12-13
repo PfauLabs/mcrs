@@ -4727,23 +4727,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "mcrs_minecraft_chat_server"
-version = "0.5.8"
-dependencies = [
- "bevy_app",
- "bevy_ecs",
- "mcrs_minecraft_engine_bus",
- "mcrs_minecraft_engine_packet_events",
- "mcrs_minecraft_engine_player_state",
- "mcrs_minecraft_engine_session",
- "mcrs_minecraft_engine_shared",
- "mcrs_minecraft_protocol",
- "mcrs_minecraft_protocol_serverbound",
- "mcrs_minecraft_text",
- "tracing",
-]
-
-[[package]]
 name = "mcrs_minecraft_chunk"
 version = "0.5.8"
 dependencies = [
@@ -10757,7 +10740,6 @@ dependencies = [
  "mcrs_minecraft_block_key",
  "mcrs_minecraft_block_support",
  "mcrs_minecraft_chat_client",
- "mcrs_minecraft_chat_server",
  "mcrs_minecraft_chunk",
  "mcrs_minecraft_chunk_key",
  "mcrs_minecraft_client_jar",
@@ -10888,6 +10870,7 @@ dependencies = [
  "mcrs_minecraft_vanilla_attributes",
  "mcrs_minecraft_vanilla_block_drops",
  "mcrs_minecraft_vanilla_block_place",
+ "mcrs_minecraft_vanilla_chat",
  "mcrs_minecraft_vanilla_command",
  "mcrs_minecraft_vanilla_command_set",
  "mcrs_minecraft_vanilla_death",
@@ -11256,6 +11239,23 @@ dependencies = [
  "mcrs_minecraft_volume",
  "mcrs_voxel",
  "rustc-hash 2.1.1",
+]
+
+[[package]]
+name = "mcrs_minecraft_vanilla_chat"
+version = "0.5.8"
+dependencies = [
+ "bevy_app",
+ "bevy_ecs",
+ "mcrs_minecraft_engine_bus",
+ "mcrs_minecraft_engine_packet_events",
+ "mcrs_minecraft_engine_player_state",
+ "mcrs_minecraft_engine_session",
+ "mcrs_minecraft_engine_shared",
+ "mcrs_minecraft_protocol",
+ "mcrs_minecraft_protocol_serverbound",
+ "mcrs_minecraft_text",
+ "tracing",
 ]
 
 [[package]]

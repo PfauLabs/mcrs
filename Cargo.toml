@@ -215,7 +215,7 @@ mcrs_minecraft_command_effects = { path = "crates/engine/command/mcrs_minecraft_
 mcrs_minecraft_command_engine = { path = "crates/engine/command/mcrs_minecraft_command_engine" }
 mcrs_minecraft_command_registry = { path = "crates/rules/command/mcrs_minecraft_command_registry" }
 mcrs_minecraft_command_tree = { path = "crates/data/protocol/mcrs_minecraft_command_tree" }
-mcrs_minecraft_chat_server = { path = "crates/engine/core/mcrs_minecraft_chat_server" }
+mcrs_minecraft_vanilla_chat = { path = "crates/vanilla/player/mcrs_minecraft_vanilla_chat" }
 mcrs_minecraft_chat_client = { path = "crates/rules/ui/mcrs_minecraft_chat_client" }
 mcrs_minecraft_chat_message = { path = "crates/rules/ui/mcrs_minecraft_chat_message" }
 mcrs_minecraft_keys = { path = "crates/data/registry/mcrs_minecraft_keys", default-features = false }
