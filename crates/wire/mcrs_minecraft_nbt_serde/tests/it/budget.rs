@@ -9,7 +9,7 @@ use mcrs_minecraft_nbt_serde::decode_wire;
 use mcrs_minecraft_wire::Decode;
 use serde::de::IgnoredAny;
 
-use crate::declared_lengths::largest_request;
+use mcrs_test_alloc::largest_request;
 
 const A_MEGABYTE: usize = 1 << 20;
 

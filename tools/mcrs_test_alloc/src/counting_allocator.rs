@@ -3,6 +3,13 @@ use std::cell::Cell;
 
 thread_local! {
     static ALLOCATIONS: Cell<usize> = const { Cell::new(0) };
+    static LARGEST_REQUEST: Cell<usize> = const { Cell::new(0) };
+}
+
+pub fn largest_request<T>(read: impl FnOnce() -> T) -> (T, usize) {
+    LARGEST_REQUEST.with(|largest| largest.set(0));
+    let value = read();
+    (value, LARGEST_REQUEST.with(Cell::get))
 }
 
 #[must_use]
@@ -10,8 +17,9 @@ pub fn allocations() -> usize {
     ALLOCATIONS.try_with(Cell::get).unwrap_or(0)
 }
 
-fn count() {
+fn count(size: usize) {
     let _ = ALLOCATIONS.try_with(|count| count.set(count.get().wrapping_add(1)));
+    let _ = LARGEST_REQUEST.try_with(|largest| largest.set(largest.get().max(size)));
 }
 
 pub struct CountingAllocator;
@@ -20,13 +28,13 @@ pub struct CountingAllocator;
 // contract of `GlobalAlloc`.
 unsafe impl GlobalAlloc for CountingAllocator {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
-        count();
+        count(layout.size());
         // SAFETY: the caller upholds the contract of `alloc` for `layout`.
         unsafe { System.alloc(layout) }
     }
 
     unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {
-        count();
+        count(layout.size());
         // SAFETY: the caller upholds the contract of `alloc_zeroed` for `layout`.
         unsafe { System.alloc_zeroed(layout) }
     }
@@ -37,7 +45,7 @@ unsafe impl GlobalAlloc for CountingAllocator {
     }
 
     unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, size: usize) -> *mut u8 {
-        count();
+        count(size);
         // SAFETY: `ptr` came from `System` through this allocator with `layout`, and the caller
         // upholds the contract of `realloc` for `size`.
         unsafe { System.realloc(ptr, layout, size) }

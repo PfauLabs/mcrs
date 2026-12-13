@@ -20,3 +20,4 @@ flate2 = "1.1"
 [dev-dependencies]
 serde_json.workspace = true
 mcrs_minecraft_fixtures.workspace = true
+mcrs_test_alloc.workspace = true

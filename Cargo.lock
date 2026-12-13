@@ -9575,6 +9575,7 @@ dependencies = [
  "mcrs_minecraft_fixtures",
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_wire",
+ "mcrs_test_alloc",
  "serde",
  "serde_json",
 ]

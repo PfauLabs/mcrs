@@ -1,4 +1,3 @@
-use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 use std::io::{self, Cursor, Read, Seek, SeekFrom};
 
@@ -9,53 +8,9 @@ use mcrs_minecraft_nbt::{
     LIST_ID, LONG_ARRAY_ID, LONG_ID, SHORT_ID,
 };
 use mcrs_minecraft_nbt_serde::{ArrayKind, ArrayVisitor, from_bytes, nbt_array};
+use mcrs_test_alloc::largest_request;
 use serde::Deserialize;
 use serde::de::{DeserializeOwned, IgnoredAny, SeqAccess, Visitor};
-
-thread_local! {
-    static LARGEST_REQUEST: Cell<usize> = const { Cell::new(0) };
-}
-
-struct RecordingAllocator;
-
-fn record(size: usize) {
-    let _ = LARGEST_REQUEST.try_with(|largest| largest.set(largest.get().max(size)));
-}
-
-// SAFETY: each method forwards to `System` with the arguments it received.
-unsafe impl GlobalAlloc for RecordingAllocator {
-    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
-        record(layout.size());
-        // SAFETY: the caller upholds the contract of `GlobalAlloc::alloc`.
-        unsafe { System.alloc(layout) }
-    }
-
-    unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {
-        record(layout.size());
-        // SAFETY: the caller upholds the contract of `GlobalAlloc::alloc_zeroed`.
-        unsafe { System.alloc_zeroed(layout) }
-    }
-
-    unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
-        record(new_size);
-        // SAFETY: the caller upholds the contract of `GlobalAlloc::realloc`.
-        unsafe { System.realloc(ptr, layout, new_size) }
-    }
-
-    unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
-        // SAFETY: the caller upholds the contract of `GlobalAlloc::dealloc`.
-        unsafe { System.dealloc(ptr, layout) }
-    }
-}
-
-#[global_allocator]
-static ALLOCATOR: RecordingAllocator = RecordingAllocator;
-
-pub(crate) fn largest_request<T>(read: impl FnOnce() -> T) -> (T, usize) {
-    LARGEST_REQUEST.with(|largest| largest.set(0));
-    let value = read();
-    (value, LARGEST_REQUEST.with(Cell::get))
-}
 
 const A_MEGABYTE: usize = 1 << 20;
 
