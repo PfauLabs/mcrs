@@ -1,10 +1,25 @@
-use crate::argument_parser::ArgumentParser;
-use crate::command_node_kind::CommandNodeKind;
-use crate::parser_properties::decode_properties;
+use crate::parser_properties::{ParserProperties, decode_properties};
 use crate::suggestion_type::SuggestionType;
 use mcrs_minecraft_wire::{Decode, Encode, Error, Result, VarInt};
 use std::borrow::Cow;
 use std::io::Write;
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum CommandNodeKind<'a> {
+    Root,
+    Literal(Cow<'a, str>),
+    Argument {
+        name: Cow<'a, str>,
+        parser: ArgumentParser<'a>,
+        suggestions: Option<SuggestionType<'a>>,
+    },
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct ArgumentParser<'a> {
+    pub id: VarInt,
+    pub properties: ParserProperties<'a>,
+}
 
 const KIND_MASK: u8 = 0x03;
 const EXECUTABLE: u8 = 0x04;
