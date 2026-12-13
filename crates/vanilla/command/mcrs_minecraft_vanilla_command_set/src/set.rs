@@ -1,8 +1,12 @@
-use bevy_ecs::entity::Entity;
-use bevy_ecs::prelude::{Query, Res};
-use bevy_ecs::system::SystemParam;
-use mcrs_minecraft_block::definition::Blocks;
-use mcrs_minecraft_block::definition::schema::BlockProperty;
+use crate::loot_check::LootChecker;
+use crate::mob_view::MobView;
+use bevy_ecs::{
+    entity::Entity,
+    prelude::{Query, Res},
+    system::SystemParam,
+};
+use bevy_math::DVec3;
+use mcrs_minecraft_block::{definition::Blocks, definition::schema::BlockProperty};
 use mcrs_minecraft_command::{Lookup, LootCheck, LootDefinition, LootFault};
 use mcrs_minecraft_command_argument::TimeLookup;
 use mcrs_minecraft_command_argument_vanilla::{ArgumentError, BlockLookup, VanillaArgument};
@@ -12,22 +16,15 @@ use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_engine_access::BanList;
 use mcrs_minecraft_engine_channel::SourceMob;
 use mcrs_minecraft_engine_dimension::DimensionTypeId;
-use mcrs_minecraft_engine_entity_motion_state::MotionId;
-use mcrs_minecraft_engine_entity_motion_state::MotionState;
-use mcrs_minecraft_engine_mob::Mob;
-use mcrs_minecraft_engine_mob::MobIndex;
+use mcrs_minecraft_engine_entity_motion_state::{MotionId, MotionState};
+use mcrs_minecraft_engine_mob::{Mob, MobIndex};
 use mcrs_minecraft_engine_player_state::ClientOnGround;
 use mcrs_minecraft_engine_shared::Weather;
-use mcrs_minecraft_entity_key::EntityUuid;
-use mcrs_minecraft_entity_key::TileKey;
+use mcrs_minecraft_entity_key::{EntityUuid, TileKey};
 use mcrs_minecraft_environment::WorldClocks;
 use mcrs_minecraft_loot_table::BakedLoot;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::ResourceLocation;
-
-use crate::loot_check::LootChecker;
-use crate::mob_view::MobView;
-use crate::player_view::PlayerView;
 
 pub struct VanillaCommands;
 
@@ -263,4 +260,10 @@ impl TimeLookup for VanillaWorld<'_, '_> {
     ) -> impl Iterator<Item = &str> {
         self.registry_lookup().timelines_of_clock(clock)
     }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct PlayerView {
+    pub(crate) position: DVec3,
+    pub(crate) on_ground: bool,
 }
