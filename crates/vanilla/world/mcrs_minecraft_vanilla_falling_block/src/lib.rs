@@ -7,12 +7,7 @@ mod fall_request;
 mod falling;
 mod falling_block_plugin;
 mod falling_block_rules;
-mod landed;
-mod pending_fall;
 
 pub use fall_request::FallRequest;
-pub use falling::Falling;
-pub use falling_block_plugin::FallingBlockPlugin;
-pub use falling_block_plugin::FallingBlockSet;
-pub use landed::Landed;
-pub use pending_fall::PendingFall;
+pub use falling::{Falling, Landed, PendingFall};
+pub use falling_block_plugin::{FallingBlockPlugin, FallingBlockSet};
