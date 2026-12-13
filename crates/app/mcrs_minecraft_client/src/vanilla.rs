@@ -98,12 +98,17 @@ fn spawn(
                 let _ = sender.send(client_jar::index_assets(&objects));
             });
             let resolved = client_jar::resolve(&progress, is_resource, |files| {
-                *fonts.lock().unwrap() = Some(files);
+                *fonts
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(files);
             });
             let (files, rest) = match resolved {
                 Ok(resolved) => resolved,
                 Err(error) => {
-                    *progress.status.lock().unwrap() = error.to_string();
+                    *progress
+                        .status
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner) = error.to_string();
                     return;
                 }
             };
@@ -147,7 +152,9 @@ fn spawn_web(
     wasm_bindgen_futures::spawn_local(async move {
         let (files, layer) = futures_lite::future::zip(
             client_jar::fetch(&progress, is_resource, |files| {
-                *fonts.lock().unwrap() = Some(files);
+                *fonts
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(files);
             }),
             client_jar::index_assets(&objects),
         )
@@ -203,7 +210,12 @@ struct LoadingFont {
 }
 
 fn load_font(fetch: Res<Fetch>, mut images: ResMut<Assets<Image>>, mut commands: Commands) {
-    let Some(files) = fetch.fonts.lock().unwrap().take() else {
+    let Some(files) = fetch
+        .fonts
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .take()
+    else {
         return;
     };
     match font_pages(files) {
@@ -398,11 +410,20 @@ fn draw_progress(
                 WHITE
             }
             Line::Status => {
-                text.push_str(&fetch.progress.status.lock().unwrap());
+                text.push_str(
+                    &fetch
+                        .progress
+                        .status
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner),
+                );
                 GRAY
             }
         };
-        if shown[line as usize] == *text {
+        let Some(shown_line) = shown.get_mut(line as usize) else {
+            continue;
+        };
+        if *shown_line == *text {
             continue;
         }
         glyphs.clear();
@@ -423,7 +444,7 @@ fn draw_progress(
                     }
                 }
             });
-        shown[line as usize].clone_from(&text);
+        shown_line.clone_from(&text);
     }
 }
 
