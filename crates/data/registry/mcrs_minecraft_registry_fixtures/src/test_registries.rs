@@ -11,7 +11,7 @@ use mcrs_minecraft_registries::{
     Diagnostics, Namer, Origin, Registries, RegistriesBuilder, Resolve,
 };
 use mcrs_minecraft_registry_load::{
-    ErrorChain, Loaded, RegistryAdditions, RegistryLoadError, load, load_packs,
+    ErrorChain, RegistryAdditions, RegistryLoadError, load, load_stacked,
 };
 use mcrs_minecraft_registry_receive::{Received, receive};
 use mcrs_minecraft_resource::{Registered, RegistryValue, ResourceLocationBuf, TagKeyBuf};
@@ -21,8 +21,8 @@ use serde::de::{DeserializeOwned, IgnoredAny};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
+use mcrs_minecraft_game_registries::registries::Reports;
 use mcrs_minecraft_game_registries::registries::declarations;
-use mcrs_minecraft_game_registries::registries::{DATAPACK_REPORT, REGISTRY_REPORT, Reports};
 
 pub fn load_registries(
     source: &dyn PackSource,
@@ -30,20 +30,6 @@ pub fn load_registries(
 ) -> Result<(Registries, Diagnostics), RegistryLoadError> {
     let loaded = load_stacked(source, additions)?;
     Ok((loaded.registries, loaded.diagnostics))
-}
-
-pub fn load_stacked(
-    source: &dyn PackSource,
-    mut additions: RegistryAdditions,
-) -> Result<Loaded, RegistryLoadError> {
-    let reports = Reports {
-        datapack: &source.read(DATAPACK_REPORT)?,
-        registries: &source.read(REGISTRY_REPORT)?,
-    };
-    let extra = std::mem::take(&mut additions.declarations);
-    let declarations = declarations(reports, extra).map_err(RegistryLoadError::Declarations)?;
-    let builder = RegistriesBuilder::new(declarations).map_err(RegistryLoadError::Load)?;
-    load_packs(source, builder, additions)
 }
 
 pub fn load_received(

@@ -6,6 +6,9 @@ use mcrs_minecraft_datapack::{
     PackContent, PackDiagnostic, PackFile, PackFiles, PackSource, PackStack, RootPacks,
     SelectedStack, StackedPack,
 };
+use mcrs_minecraft_game_registries::registries::{
+    DATAPACK_REPORT, REGISTRY_REPORT, Reports, declarations,
+};
 use mcrs_minecraft_registries::{
     Coverage, Declaration, Diagnostic, Diagnostics, Entry, EntryTable, Origin, Registries,
     RegistriesBuilder, RegistryInput, Source, Stage, TagFill,
@@ -21,6 +24,20 @@ pub struct Loaded {
     pub registries: Registries,
     pub diagnostics: Diagnostics,
     pub stack: PackStack,
+}
+
+pub fn load_stacked(
+    source: &dyn PackSource,
+    mut additions: RegistryAdditions,
+) -> Result<Loaded, RegistryLoadError> {
+    let reports = Reports {
+        datapack: &source.read(DATAPACK_REPORT)?,
+        registries: &source.read(REGISTRY_REPORT)?,
+    };
+    let extra = mem::take(&mut additions.declarations);
+    let declarations = declarations(reports, extra).map_err(RegistryLoadError::Declarations)?;
+    let builder = RegistriesBuilder::new(declarations).map_err(RegistryLoadError::Load)?;
+    load_packs(source, builder, additions)
 }
 
 pub fn load_packs(

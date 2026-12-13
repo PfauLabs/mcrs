@@ -7292,7 +7292,6 @@ dependencies = [
  "mcrs_minecraft_entity_type_key",
  "mcrs_minecraft_environment",
  "mcrs_minecraft_environment_key",
- "mcrs_minecraft_game_registries",
  "mcrs_minecraft_item",
  "mcrs_minecraft_item_registries",
  "mcrs_minecraft_item_table",

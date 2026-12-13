@@ -20,7 +20,6 @@ use mcrs_minecraft_dimension_environment::environment::WeatherLevel;
 use mcrs_minecraft_engine_column_lifecycle::ColumnTraceSink;
 use mcrs_minecraft_engine_login::login::NetworkCompressionThreshold;
 use mcrs_minecraft_engine_login::login::SingleplayerProfile;
-use mcrs_minecraft_engine_registries::load_registries;
 use mcrs_minecraft_engine_server::world_options::WorldLock;
 use mcrs_minecraft_engine_server::{
     DataPack, DimensionWorldsPlugin, ServerCorePlugin, ServerNetworkPlugin, ServerThread,
@@ -266,7 +265,7 @@ pub(crate) fn data_pack_registries(
         WorldStoreError::DataPack
     })?;
     let assets = FileAssetReader::get_base_path().join(core.asset_path.unwrap_or_default());
-    load_registries(&DirectoryPacks::new(assets, vanilla), additions)
+    mcrs_minecraft_registry_load::load_stacked(&DirectoryPacks::new(assets, vanilla), additions)
         .map(|loaded| loaded.registries)
         .map_err(|error| {
             error!(error = %ErrorChain(&error), "the data pack");

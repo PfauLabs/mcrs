@@ -9,10 +9,8 @@ use mcrs_minecraft_registries::{Registries, Resolve};
 pub use mcrs_minecraft_registry_fixtures::{
     assets, datapack_report, loaded_names, read_named, tag_members,
 };
-use mcrs_minecraft_registry_fixtures::{
-    load_registries, load_stacked, test_additions, test_corpus,
-};
-use mcrs_minecraft_registry_load::{Loaded, RegistryAdditions, RegistryLoadError};
+use mcrs_minecraft_registry_fixtures::{load_registries, test_additions, test_corpus};
+use mcrs_minecraft_registry_load::{Loaded, RegistryAdditions, RegistryLoadError, load_stacked};
 
 pub fn write_named<T: Resolve>(set: &Registries, value: &T) -> T::Named {
     value.name(set).unwrap_or_else(|e| panic!("{e}"))

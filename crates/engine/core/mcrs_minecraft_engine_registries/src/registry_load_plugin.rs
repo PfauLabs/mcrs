@@ -1,7 +1,6 @@
 use crate::asset_reader_packs::AssetReaderPacks;
 use crate::item_definitions::load_items;
 use crate::known_packs::KnownPacks;
-use crate::load_registries::load_registries;
 use crate::registry_snapshot::{install_item_table, install_registries};
 use crate::world_clock_plugin::WorldClockPlugin;
 use bevy_app::{App, AppExit, Plugin, PostStartup, Update};
@@ -12,7 +11,7 @@ use mcrs_minecraft_assets::packs::PACK_FILES;
 use mcrs_minecraft_assets::{AppState, LoadedRegistryAssets};
 use mcrs_minecraft_datapack::Level;
 use mcrs_minecraft_registries::{Diagnostics, NetworkSnapshot};
-use mcrs_minecraft_registry_load::{ErrorChain, Loaded};
+use mcrs_minecraft_registry_load::{ErrorChain, Loaded, load_stacked};
 
 #[derive(Resource)]
 pub struct SyncedRegistries(pub NetworkSnapshot);
@@ -61,7 +60,7 @@ fn install(world: &mut World) -> Result<(), String> {
         .remove_resource::<mcrs_minecraft_registry_load::RegistryAdditions>()
         .unwrap_or_default();
     let started = bevy_platform::time::Instant::now();
-    let loaded = load_registries(&AssetReaderPacks(pack_files), additions)
+    let loaded = load_stacked(&AssetReaderPacks(pack_files), additions)
         .map_err(|error| ErrorChain(&error).to_string())?;
     let Loaded {
         registries,
