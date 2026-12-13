@@ -28,10 +28,14 @@ impl<V: Hash + Eq + Copy, const DIM: usize> HeterogeneousPaletteData<V, DIM> {
     }
 
     fn release(&mut self, value: &V, index: usize) -> bool {
-        let Some(count) = self.counts.get_mut(index) else {
+        let Some(count) = self
+            .counts
+            .get_mut(index)
+            .filter(|_| index < self.palette.len())
+        else {
             return false;
         };
-        *count -= 1;
+        *count = count.saturating_sub(1);
         if *count != 0 {
             return false;
         }
