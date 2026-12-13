@@ -1,6 +1,7 @@
 use bevy_app::App;
 use bevy_ecs::entity::Entity;
 use glam::DVec3;
+use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_engine_slot_gate::Gate;
 use mcrs_minecraft_engine_slot_gate::SlotAccess;
 use mcrs_minecraft_engine_slot_gate::SlotPolicy;
@@ -10,6 +11,7 @@ use mcrs_minecraft_item_entity::Start;
 use mcrs_minecraft_vanilla_item_entity::Collect;
 use mcrs_minecraft_vanilla_item_entity::ItemCollector;
 use mcrs_minecraft_vanilla_item_entity::Owner;
+use mcrs_minecraft_vanilla_item_entity::pickup_box;
 use mcrs_minecraft_vanilla_item_launch::Form;
 use mcrs_minecraft_vanilla_item_launch::Launch;
 use mcrs_voxel::BlockPos;
@@ -185,4 +187,30 @@ fn inv_ins_003_a_pickup_skips_each_slot_that_refuses_the_stack() {
         .map(|index| slot_count(world, player, index))
         .collect();
     assert_eq!(counts, [None, Some(20), None, Some(10)]);
+}
+
+#[test]
+fn ien_pck_001_standing_player_pickup_reach_bounds() {
+    let feet = DVec3::new(0.5, -60.0, 0.5);
+    let reach = pickup_box(Aabb::of_body(feet, 0.6, 1.8), None);
+    let cases = [
+        (DVec3::new(1.40, 0.0, 0.0), true),
+        (DVec3::new(1.45, 0.0, 0.0), false),
+        (DVec3::new(1.40, 0.0, 1.40), true),
+        (DVec3::new(0.0, 2.15, 0.0), true),
+        (DVec3::new(0.0, 2.30, 0.0), false),
+    ];
+    for (offset, reached) in cases {
+        let item = Aabb::of_body(feet + offset, 0.25, 0.25);
+        assert_eq!(reach.intersects(&item), reached, "offset {offset}");
+    }
+}
+
+#[test]
+fn ien_pck_001_a_passenger_reaches_around_its_vehicle_with_no_vertical_growth() {
+    let player = Aabb::of_body(DVec3::new(0.0, 1.0, 0.0), 0.6, 1.8);
+    let vehicle = Aabb::of_body(DVec3::new(3.0, 0.0, 0.0), 1.4, 0.5);
+    let reach = pickup_box(player, Some(vehicle));
+    assert_eq!(reach.max.x, vehicle.max.x + 1.0);
+    assert_eq!([reach.min.y, reach.max.y], [vehicle.min.y, player.max.y]);
 }

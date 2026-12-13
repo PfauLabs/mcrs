@@ -2,7 +2,6 @@ mod cause;
 mod hand_form;
 mod item_entity;
 mod merge;
-mod pickup;
 mod start;
 
 pub use cause::Cause;
@@ -20,5 +19,4 @@ pub use merge::Target;
 pub use merge::merge_box;
 pub use merge::merge_due;
 pub use merge::merge_target;
-pub use pickup::pickup_box;
 pub use start::Start;

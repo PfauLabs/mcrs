@@ -13,6 +13,7 @@ mod spawn_requested;
 mod step_items;
 mod wire_stack;
 
+pub use collect_items::pickup_box;
 pub use item_collector::Collect;
 pub use item_collector::ItemCollector;
 pub use item_entity_plugin::ItemEntityPlugin;

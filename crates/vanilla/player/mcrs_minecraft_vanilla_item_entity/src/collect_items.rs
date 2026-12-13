@@ -11,6 +11,7 @@ use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
 use bevy_ecs::world::World;
+use glam::DVec3;
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_engine_entity_motion_replication::MotionId;
 use mcrs_minecraft_engine_item::Dropped;
@@ -28,7 +29,6 @@ use mcrs_minecraft_inventory_player::Stacking;
 use mcrs_minecraft_inventory_player::insert;
 use mcrs_minecraft_inventory_transaction::Filter;
 use mcrs_minecraft_item_entity::ItemEntity;
-use mcrs_minecraft_item_entity::pickup_box;
 use mcrs_minecraft_item_shape::Holds;
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::Damage;
@@ -240,5 +240,14 @@ fn keep_or_destroy(
         commands.entity(stack).despawn();
     } else if let Ok(mut count) = counts.get_mut(stack) {
         *count = rest;
+    }
+}
+
+#[must_use]
+pub fn pickup_box(player: Aabb, vehicle: Option<Aabb>) -> Aabb {
+    match vehicle {
+        Some(vehicle) => Aabb::new(player.min.min(vehicle.min), player.max.max(vehicle.max))
+            .inflate(DVec3::new(1.0, 0.0, 1.0)),
+        None => player.inflate(DVec3::new(1.0, 0.5, 1.0)),
     }
 }
