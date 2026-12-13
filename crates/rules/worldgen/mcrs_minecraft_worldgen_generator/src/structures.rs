@@ -112,7 +112,7 @@ fn freeze_variants<T, R>(
         )
         .map_err(|reason| StructureFreezeError::Variants {
             registry: registry.to_buf(),
-            reason,
+            reason: Box::new(reason),
         })
     };
     frozen.variants = VariantTables {
@@ -758,7 +758,7 @@ pub enum StructureFreezeError {
     #[error("{registry}: {reason}")]
     Variants {
         registry: ResourceLocationBuf,
-        reason: VariantFreezeError<SetResolveError>,
+        reason: Box<VariantFreezeError<SetResolveError>>,
     },
     #[error(transparent)]
     Template(#[from] TemplateError),
