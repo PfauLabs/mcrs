@@ -1,22 +1,11 @@
+use crate::{
+    DecisionPipeline, Fact, IssuedDecisions, PlayerTable, Replica, Stage, StageConfig, TickContext,
+    TileWork,
+};
 use alloc::vec::Vec;
-use core::hash::Hash;
-use core::hash::Hasher;
-
-use crate::DecisionPipeline;
-use crate::Fact;
-use crate::IssuedDecisions;
-use crate::PlayerTable;
-use crate::Replica;
-use crate::Stage;
-use crate::StageConfig;
-use crate::StageRun;
-use crate::TickContext;
-use crate::TileWork;
-use crate::WakeScope;
+use core::hash::{Hash, Hasher};
 use mcrs_minecraft_brain::Cadence;
-use mcrs_minecraft_entity_key::EntityId;
-use mcrs_minecraft_entity_key::EntityUuid;
-use mcrs_minecraft_entity_key::TileKey;
+use mcrs_minecraft_entity_key::{EntityId, EntityUuid, TileKey};
 use mcrs_minecraft_mob_view::MobView;
 
 #[derive(Clone, Debug)]
@@ -153,4 +142,18 @@ impl<B> AiDriver<B> {
             mobs: self.stage.len(),
         }
     }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct StageRun {
+    pub decisions: usize,
+    pub evaluations: u64,
+    pub mobs: usize,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum WakeScope {
+    Included,
+    Excluded,
 }
