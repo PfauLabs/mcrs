@@ -150,7 +150,7 @@ impl WorldStates {
             };
             match &*property.name {
                 "facing" => {
-                    if let Some(d) = direction_named(value) {
+                    if let Some(d) = Direction::from_name(value) {
                         out = layout.try_set(out, "facing", rotation.rotate(d).name());
                     }
                 }
@@ -198,7 +198,9 @@ impl WorldStates {
         let Some(layout) = self.layout_of(state) else {
             return state;
         };
-        let facing = layout.value_of(state, "facing").and_then(direction_named);
+        let facing = layout
+            .value_of(state, "facing")
+            .and_then(Direction::from_name);
         let flipped = facing.is_some_and(|d| mirror.rotation(d) == Rotation::Clockwise180);
         let mut out = if flipped {
             self.rotate_state(state, Rotation::Clockwise180)
@@ -270,16 +272,15 @@ impl WorldStates {
     }
 }
 
-fn direction_named(name: &str) -> Option<Direction> {
-    Direction::ALL.into_iter().find(|d| d.name() == name)
-}
-
 fn rail_shape(shape: &str, f: impl Fn(Direction) -> Direction) -> Option<String> {
     if let Some(slope) = shape.strip_prefix("ascending_") {
-        return Some(format!("ascending_{}", f(direction_named(slope)?).name()));
+        return Some(format!(
+            "ascending_{}",
+            f(Direction::from_name(slope)?).name()
+        ));
     }
     let (a, b) = shape.split_once('_')?;
-    let (a, b) = (f(direction_named(a)?), f(direction_named(b)?));
+    let (a, b) = (f(Direction::from_name(a)?), f(Direction::from_name(b)?));
     Some(match (a.axis(), b.axis()) {
         (Axis::Z, Axis::Z) => "north_south".to_owned(),
         (Axis::X, Axis::X) => "east_west".to_owned(),
@@ -292,8 +293,8 @@ fn orientation(value: &str, f: impl Fn(Direction) -> Direction) -> Option<String
     let (front, top) = value.split_once('_')?;
     Some(format!(
         "{}_{}",
-        f(direction_named(front)?).name(),
-        f(direction_named(top)?).name()
+        f(Direction::from_name(front)?).name(),
+        f(Direction::from_name(top)?).name()
     ))
 }
 

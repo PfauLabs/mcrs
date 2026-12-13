@@ -99,6 +99,13 @@ impl Direction {
         }
     }
 
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Direction> {
+        Direction::ALL
+            .into_iter()
+            .find(|direction| direction.name() == name)
+    }
+
     pub const fn name(&self) -> &'static str {
         match self {
             Direction::Down => "down",

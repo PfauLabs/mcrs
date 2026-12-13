@@ -231,13 +231,6 @@ fn normalized(id: &str) -> Result<String, ModelFileError> {
     Ok(ResourceLocation::read(id)?.to_string())
 }
 
-#[must_use]
-pub fn direction_named(name: &str) -> Option<Direction> {
-    Direction::ALL
-        .into_iter()
-        .find(|direction| direction.name() == name)
-}
-
 #[derive(Deserialize)]
 struct RawModel {
     parent: Option<String>,
@@ -329,7 +322,7 @@ impl RawElement {
         }
         let mut faces: [Option<FaceEntry>; 6] = Default::default();
         for (key, face) in self.faces {
-            let direction = direction_named(&key)
+            let direction = Direction::from_name(&key)
                 .ok_or_else(|| ModelFileError::FaceKey { key: key.clone() })?;
             if let Some(slot) = faces.get_mut(direction as usize) {
                 *slot = Some(face.compile()?);
@@ -337,7 +330,7 @@ impl RawElement {
         }
         let shade_direction_override = self
             .shade_direction_override
-            .map(|name| direction_named(&name).ok_or(ModelFileError::ShadeDirection { name }))
+            .map(|name| Direction::from_name(&name).ok_or(ModelFileError::ShadeDirection { name }))
             .transpose()?;
         let light_emission = match self.light_emission {
             None => 0,
@@ -378,7 +371,7 @@ impl RawFace {
         Ok(FaceEntry {
             texture: self.texture,
             uv,
-            cullface: self.cullface.as_deref().and_then(direction_named),
+            cullface: self.cullface.as_deref().and_then(Direction::from_name),
             rotation: (degrees / 90) as u8,
             tint: self.tintindex.and_then(|index| u32::try_from(index).ok()),
         })

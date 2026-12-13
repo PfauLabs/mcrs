@@ -3,7 +3,7 @@ use bevy::math::Vec3;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_model_file::face_bake::{ElementFace, VariantTransform, bake_elements};
-use mcrs_minecraft_model_file::model_file::{ModelFile, direction_named};
+use mcrs_minecraft_model_file::model_file::ModelFile;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource_pack::pack_path;
 use serde::Deserialize;
@@ -40,7 +40,7 @@ struct ExpectedFace {
 }
 
 fn named(name: Option<&str>) -> Option<Direction> {
-    name.map(|name| direction_named(name).unwrap())
+    name.map(|name| Direction::from_name(name).unwrap())
 }
 
 fn disagreement(ours: &ElementFace, expected: &ExpectedFace) -> Option<String> {

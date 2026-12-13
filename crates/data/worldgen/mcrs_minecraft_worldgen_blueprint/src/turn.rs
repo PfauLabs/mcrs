@@ -18,10 +18,6 @@ impl Turn {
     }
 }
 
-pub(crate) fn direction(name: &str) -> Option<Direction> {
-    Direction::ALL.into_iter().find(|d| d.name() == name)
-}
-
 impl Turn {
     fn flip_and_quarters(self) -> (bool, i32) {
         let quarters = match self.rotation {
@@ -42,7 +38,7 @@ impl Turn {
     }
 
     fn side(self, name: &str) -> String {
-        direction(name)
+        Direction::from_name(name)
             .map_or(name, |d| self.direction(d).name())
             .to_owned()
     }

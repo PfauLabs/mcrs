@@ -5,8 +5,6 @@ use mcrs_minecraft_core::{Direction, Rotation};
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf, rl};
 use mcrs_minecraft_worldgen_feature::template::PaletteState;
 
-use crate::turn::direction;
-
 pub type Pos = (i32, i32, i32);
 
 #[derive(Clone, Debug, PartialEq)]
@@ -96,7 +94,7 @@ fn above(pos: Pos) -> Pos {
 }
 
 pub fn facing(state: &PaletteState) -> Option<Direction> {
-    direction(property(state, "facing")?)
+    Direction::from_name(property(state, "facing")?)
 }
 
 fn name(state: &PaletteState) -> &str {
