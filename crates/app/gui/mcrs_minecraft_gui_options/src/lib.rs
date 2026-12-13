@@ -1,7 +1,5 @@
 mod accessibility_settings_screen;
 mod controls_screen;
-mod follow_option_screen;
-mod lay_out_option_screen;
 mod mouse_settings_screen;
 mod option_screen;
 mod option_sub_screen;
