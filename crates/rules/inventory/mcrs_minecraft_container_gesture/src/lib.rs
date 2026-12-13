@@ -7,14 +7,12 @@ mod gesture_button;
 mod gesture_click;
 mod gesture_frame;
 mod gesture_hit;
-mod last_press;
 mod menu_gesture;
 mod menu_view;
 mod modifiers;
 mod open_drag;
 mod pointer_motion;
 mod press_kind;
-mod release_rule;
 mod viewer;
 
 pub use drag_preview::DragPreview;

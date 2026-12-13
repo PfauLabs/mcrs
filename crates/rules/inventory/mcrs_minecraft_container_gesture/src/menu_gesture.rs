@@ -1,23 +1,19 @@
-use alloc::vec::Vec;
-use core::time::Duration;
-
-use mcrs_minecraft_container_click::{
-    ButtonBinding, Click, ClickKind, Clicked, Gesture, StackPresence,
-};
-use mcrs_minecraft_inventory_drag::{DragKind, DragStage};
-
 use crate::drag_preview::DragPreview;
 use crate::gesture_button::GestureButton;
 use crate::gesture_click::GestureClick;
 use crate::gesture_hit::GestureHit;
-use crate::last_press::LastPress;
 use crate::menu_view::MenuView;
 use crate::modifiers::Modifiers;
 use crate::open_drag::OpenDrag;
 use crate::pointer_motion::PointerMotion;
 use crate::press_kind::PressKind;
-use crate::release_rule::ReleaseRule;
 use crate::viewer::Viewer;
+use alloc::vec::Vec;
+use core::time::Duration;
+use mcrs_minecraft_container_click::{
+    ButtonBinding, Click, ClickKind, Clicked, Gesture, StackPresence,
+};
+use mcrs_minecraft_inventory_drag::{DragKind, DragStage};
 
 const DOUBLE_CLICK: Duration = Duration::from_millis(250);
 
@@ -325,4 +321,19 @@ impl<S: Clone> MenuGesture<S> {
         };
         self.last_press = Some(press);
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct LastPress {
+    button: GestureButton,
+    target: Option<u16>,
+    at: Duration,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum ReleaseRule {
+    #[default]
+    NoClick,
+    Click,
+    Drag(OpenDrag),
 }
