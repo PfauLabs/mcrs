@@ -1,16 +1,9 @@
+use crate::edit_box_draw::{EditBoxFrame, EditBoxHighlight, EditBoxPart, EditBoxRun};
+use crate::edit_box_look::EditBoxLook;
+use crate::length_unit::LengthUnit;
 use alloc::string::String;
 use core::ops::Range;
-
-use crate::anchor::Anchor;
-use crate::edit_box_frame::EditBoxFrame;
-use crate::edit_box_highlight::EditBoxHighlight;
-use crate::edit_box_look::EditBoxLook;
-use crate::edit_box_part::EditBoxPart;
-use crate::edit_box_run::EditBoxRun;
-use crate::length_unit::LengthUnit;
-use crate::step::Step;
-use mcrs_minecraft_gui_geometry::GuiPoint;
-use mcrs_minecraft_gui_geometry::GuiRect;
+use mcrs_minecraft_gui_geometry::{GuiPoint, GuiRect};
 
 const DEFAULT_MAX_LENGTH: usize = 32;
 const BORDER_INSET: i32 = 4;
@@ -594,4 +587,18 @@ impl EditBox {
             visible,
         }
     }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Anchor {
+    #[default]
+    Move,
+    Keep,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Step {
+    #[default]
+    Char,
+    Word,
 }
