@@ -33,7 +33,6 @@ use mcrs_command::Limits;
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_command_engine::{CommandLimits, CommandPlugin};
 use mcrs_minecraft_engine_bus::{BlockActionAck, ColumnChange, OutboundPlayerPacket};
-use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_session::Session;
 use mcrs_minecraft_item_stack_fixtures::report_names;
 use mcrs_minecraft_item_table::{DefinitionFile, ItemTable, bake as item_bake};
@@ -45,7 +44,7 @@ use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundChatCommand, ServerboundClientInformation,
 };
-use mcrs_minecraft_server::operator_broadcast::OperatorBroadcastPlugin;
+use mcrs_minecraft_server::VanillaChatPlugin;
 use mcrs_minecraft_text::{Color, IntoText};
 use mcrs_minecraft_vanilla_access::{AccessCommandsPlugin, AccessPlugin};
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
@@ -261,7 +260,7 @@ pub fn access_server(access: AccessPlugin) -> PlayServer {
     let mut app = host_app::make_host_app();
     app.insert_resource(CommandLimits(Limits::default()));
     app.add_plugins(CommandPlugin::<VanillaCommands>::new());
-    app.add_dimension_plugin(OperatorBroadcastPlugin);
+    app.add_plugins(VanillaChatPlugin);
     app.add_plugins(VanillaCommandsPlugin);
     app.add_plugins(AccessCommandsPlugin);
     app.add_plugins(access);

@@ -14,7 +14,6 @@ use mcrs_minecraft_command_engine::{CommandEvent, CommandLimits, CommandPlugin};
 use mcrs_minecraft_command_tree::CommandNodeKind;
 use mcrs_minecraft_core::LookAnchor;
 use mcrs_minecraft_engine_bus::{PacketPayload, PacketTarget};
-use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_engine_shared::Weather;
@@ -29,7 +28,7 @@ use mcrs_minecraft_protocol_serverbound::serverbound::{
 };
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_server::VanillaBlocksPlugin;
-use mcrs_minecraft_server::operator_broadcast::OperatorBroadcastPlugin;
+use mcrs_minecraft_server::VanillaChatPlugin;
 use mcrs_minecraft_vanilla_access::AccessCommandsPlugin;
 use mcrs_minecraft_vanilla_command::{Teleport, TeleportPlayer, VanillaCommandsPlugin};
 use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
@@ -117,7 +116,7 @@ fn command_host(limits: Limits) -> bevy_app::App {
     app.insert_resource(AdvanceTime(false));
     app.add_plugins(WorldClockHostPlugin);
     app.add_plugins(CommandPlugin::<VanillaCommands>::new());
-    app.add_dimension_plugin(OperatorBroadcastPlugin);
+    app.add_plugins(VanillaChatPlugin);
     app.add_plugins(VanillaCommandsPlugin);
     app.add_plugins(ServerStateCommandsPlugin);
     app.add_plugins(LocateCommandPlugin);
@@ -428,7 +427,7 @@ fn an_admin_message_reaches_only_the_other_listed_operators_of_every_dimension()
     const WATCHER: Uuid = Uuid::from_u128(3);
     let mut app = host_app::make_host_app();
     app.add_plugins(CommandPlugin::<VanillaCommands>::new());
-    app.add_dimension_plugin(OperatorBroadcastPlugin);
+    app.add_plugins(VanillaChatPlugin);
     app.add_plugins(VanillaCommandsPlugin);
     let mut server = PlayServer::start_in(
         app,
@@ -531,7 +530,7 @@ fn clashing(r: &mut CommandRegistrar<'_, VanillaCommands, ()>) -> Result<Echo, B
 fn a_command_whose_nodes_clash_is_not_registered_at_all() {
     let mut app = host_app::make_host_app();
     app.add_plugins(CommandPlugin::<VanillaCommands>::new());
-    app.add_dimension_plugin(OperatorBroadcastPlugin);
+    app.add_plugins(VanillaChatPlugin);
     app.add_command(echo_at("echo"), run_echo).unwrap();
     let clash = app.add_command(clashing, run_echo);
     assert!(
@@ -1449,7 +1448,7 @@ fn the_effects_of_one_run_apply_in_the_order_of_writing_across_effect_types() {
     app.insert_resource(AdvanceTime(false));
     app.add_plugins(WorldClockHostPlugin);
     app.add_plugins(CommandPlugin::<VanillaCommands>::new());
-    app.add_dimension_plugin(OperatorBroadcastPlugin);
+    app.add_plugins(VanillaChatPlugin);
     app.add_plugins(VanillaCommandsPlugin);
     app.add_command_effect(mark);
     app.add_command(

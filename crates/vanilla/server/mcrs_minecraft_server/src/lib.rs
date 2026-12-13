@@ -3,7 +3,7 @@ mod falling_blocks;
 mod generator_order;
 mod item_entities;
 mod minecraft_server_plugins;
-pub mod operator_broadcast;
+mod operator_broadcast;
 mod player_pose;
 mod vanilla_blocks;
 
