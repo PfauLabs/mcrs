@@ -78,9 +78,7 @@ Report: commit, files changed, the tail of the check output, open points. At mos
 
 ## Review
 
-- One review for each pull request, after its last commit, in one new agent. See the skill
-  `review-pr`.
-- Do not review an intermediate step. A second review round needs the owner's word.
+- Follow the skill `review-pr`.
 
 ## Waiting
 

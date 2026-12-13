@@ -11,7 +11,13 @@ For people: start at https://mc.rs/docs/ (to read the source of the site, see `d
 | `spec/` | behavior of the game as rules with IDs. Start with `spec/README.md` | write or implement a specification |
 | `minecraft-bevy-sharding-architecture.md` | principles of the Bevy server: compatibility levels, sharding, ticks, determinism | change the engine design |
 | `physics-architecture.md` | per-tick simulation of entities, block domain, movement checks | touch physics or entity ticking |
-| `cells.md` | cells, the Muxer and the data layer | read it with its status block in hand |
+| `cells.md` | cells, the Muxer and the data layer | work on cells, the Muxer or the data layer |
+| `inventory-design.md` | crate map and public API of the player inventory | work on the inventory of the server |
+| `inventory-client-design.md` | crate map and public API of the inventory on the client | work on the inventory of the client |
+| `lag-compensation.md` | what a client applied, and reach against what the client saw | work on lag compensation or reach |
+| `pose.md` | pose and eye height of a player | work on the pose of a player |
+| `swing.md` | arm-swing state, cooldowns and item animations | work on the arm swing |
+| `player-render.md` | where the code that draws a player lives, and who owns each value it reads | work on the player renderer |
 | `replication.md` | how the Muxer sends entities of a world to clients | work on network scale |
 | `worldgen.md`, `aquifer.md`, `surface.md`, `structures.md`, `scattering.md`, `heightmap.md` | world generation as invariants and fields | change world generation. Do not copy their text |
 | `molang.md` | compiler and runtime of `mcrs_molang` | work on Molang |

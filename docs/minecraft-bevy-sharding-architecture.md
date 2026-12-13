@@ -105,7 +105,7 @@ Redstone, fluids, neighbour updates, scheduled ticks and block events are semant
 - Every queue keeps the fields vanilla orders by: due tick, priority and insertion sequence.
 - The order inside a shard is decided in one replaceable place, the ordering policy of the domain. Switching a domain to vanilla's exact order is a change of that policy, not a redesign.
 - Vanilla's tick-for-tick fixtures are still recorded and are marked as the target of the exact policy, so the switch can be tested against them.
-- Determinism is required under either policy: the same inputs give the same result regardless of thread count, with ties broken by a stable key. Shard formation is itself a function of the inputs, so the layout is reproducible; where two layouts can give different results (a cross-shard effect applied at the next sync point), the domain's ordering policy states the difference, and thread timing never decides it.
+- Determinism is required under either policy (section 18).
 
 ---
 

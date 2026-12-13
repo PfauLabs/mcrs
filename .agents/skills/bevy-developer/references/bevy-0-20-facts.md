@@ -1,9 +1,12 @@
 # Bevy facts
 
-Written against the 0.19.1 sources of `bevy_ecs`, `bevy_app`, `bevy_time`,
-`bevy_state`, `bevy_tasks`, `bevy_asset` and `bevy_diagnostic`. Check a row
-against the locked 0.20.1 source before you rely on it. When an answer comes
-from memory of 0.13-0.16, check it against this table first.
+Written against the 0.19.1 sources. Each name and signature in the tables and in
+"Small things that save a search" was found again in the 0.20.1 sources. The
+statements of "Behaviour that changed" about runtime results are not checked
+against 0.20.1: the resource entity rules, the skip of `Single` and `Populated`,
+the two updates of `RemovedComponents`, and the semantics of the time and task
+helpers. The row of `.and(c)` and its deprecation note is not checked either.
+When an answer comes from memory of 0.13-0.16, check it against this table first.
 
 ## Gone or renamed
 
@@ -38,7 +41,7 @@ from memory of 0.13-0.16, check it against this table first.
 - **Inserting a resource component on a second entity** removes the new value
   with a warning. The original entity keeps the resource.
 - **`NextState::set(s)` always transitions**, including when `s` equals the
-  current state. `NextState::set_if_neq(s)` keeps the old no-op behaviour.
+  current state. `NextState::set_if_different(s)` keeps the old no-op behaviour.
 - **`Single<D, F>` and `Populated<D, F>`** skip the system when the query does
   not match. They do not panic and do not return an error. `Option<Single<..>>`
   runs with `None`.

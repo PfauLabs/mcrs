@@ -106,7 +106,7 @@ The layer numbers are those of `CLAUDE.md`. Each name has the prefix `mcrs_minec
 Notes:
 
 - `inventory_file` cannot be `no_std` now.
-- Each crate without Bevy goes in `NO_BEVY_PACKAGES` of `xtask/src/checks.rs`.
+- A crate without Bevy under `crates/{base,wire,network,data,rules}` needs no list entry. `xtask/src/checks.rs` derives the no-Bevy set from the layer directories.
 
 Dependency rules:
 

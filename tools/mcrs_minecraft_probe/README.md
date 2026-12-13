@@ -101,103 +101,45 @@ a name that is not online.
 
 ## Trace
 
-A trace is a JSON file in `traces/`. Its header has the name and the protocol number of the game
-version. Each step has one result:
+A trace is a JSON file in `traces/`. The types in `mcrs_minecraft_probe_trace` define its fields.
+Its header has the name and the protocol number of the game version. Each step has one result:
 
 | Result | Content |
 |--------|---------|
 | `joined` | the client is in the game state |
 | `refused` | the connection state (`login`, `configuration` or `play`) and the reason; the reason is `null` when the server closes the connection without a disconnect packet |
 | `left` | no content |
-| `command` | `replies`: the system chat messages that the sender gets; `chat`: optional non-sender client system chat when `observe.chat` is `true`, grouped by client; `disconnects`: each client that the server disconnects, with the reason |
-| `suggestions` | `start`, `length`, `suggestions`, `disconnects`: the suggestion range and candidate strings that the client gets |
-| `sent` | `disconnects`, as for `command`; `console_output`: optional replies from `console` steps inside a `sequence`; the result of a step that sends a game packet |
-| `console` | `output`: the reply texts that the server printed for the commands, in order, without the log prefix; `chat`: the system chat messages that the clients received, each with `client` and `text`, grouped by client in order of arrival |
+| `command` | `replies`: the system chat messages that the sender gets; `chat`: optional non-sender chat when `observe.chat` is `true`, grouped by client; `disconnects` |
+| `suggestions` | the suggestion range and the candidate strings that the client gets |
+| `sent` | `disconnects`, and `console_output` for `console` steps inside a `sequence`; the result of a step that sends a game packet |
+| `console` | `output`: the replies that the server printed, in order, without the log prefix; `chat`: the system chat that the clients received, grouped by client in order of arrival |
 | `restarted` | no content |
 
-With `observe.inventory`, each step also has `inventory`: the menu packets that the clients get
-in the step, in the order of their arrival. A join step has them too. Each entry has the `client`,
-the `kind` and the fields of the packet:
+Each `observe.*` flag of the scenario adds one list to every step: `inventory`, `sound`,
+`commands`, `swing`, `animate` and `packet_order`. Each entry names its `client` and holds the
+fields of the packet, in the order of arrival. A stack is `null` or `{ "item", "count",
+"components" }`; `components` lists the names of the added and the removed component types, never
+their values. The seed of a sound is random in each run. A packet with an inline sound event stops
+the run with an error.
 
-| Kind | Fields |
-|------|--------|
-| `open_screen` | `container`, `menu` (the name of the menu type), `title` (a text component) |
-| `container_close` | `container` |
-| `container_set_content` | `container`, `state_id`, `slots` (a stack for each slot), `carried` |
-| `container_set_slot` | `container`, `state_id`, `slot`, `stack` |
-| `container_set_data` | `container`, `id`, `value` |
-| `set_cursor_item` | `stack` |
-| `set_player_inventory` | `slot`, `stack` |
-| `set_held_slot` | `slot` |
+`await_packet`, `advance_ticks` and `await_player_ticks` add a checkpoint to the step, in action
+order. A packet that a checkpoint skips stays available to later checkpoints of the step. A failed
+checkpoint stops the recording. A step with `read_player_file` has `player_file`: each named field
+as SNBT text, `null` when the file lacks it.
 
-A stack in a trace is `null` or `{ "item", "count", "components" }`. The item is a name.
-`components` has the lists `added` and `removed` with the names of the component types of the
-patch. The trace does not hold the values of the added components.
+The trace has no times and no entity ids. A text component keeps its structure. Without
+`observe.chat`, the trace holds only the chat of the sender of a `command` step and the chat of a
+`console` step. It never holds the chat of a `join` or a `leave` step.
 
-With `observe.sound`, each step also has `sounds`: the sound packets that the clients get in the
-step, in the order of their arrival. Each entry has the `client`, the `sound` (the name of the
-sound event), the `source` (the number of the sound category as sent), the `position` (three
-integers as sent, in eighths of a block), the `volume`, the `pitch` and the `seed`. The seed is
-random in each run. A packet with an inline sound event stops the run with an error.
+A step is complete when no client gets a chat message, a menu packet, a disconnect or a close
+for the quiet window. The caller of the driver gives the quiet window; the binary uses 1 second.
+A command and a leave wait at most 10 seconds for the first of these. A step that sends a game
+packet, and a join with `observe.inventory`, wait at most 2 seconds. When the connection of the
+sender of a game packet closes without a disconnect packet, the run stops with an error.
 
-With `observe.commands`, each step also has `command_trees`: one entry for each `commands` packet
-that the clients get in the step, with the `client`, the `node_count` and `roots`. The roots are
-the subtrees of the named children of the root. A node has its `index` in the packet, `node`
-(`literal` or `argument`), `name`, `executable`, `restricted`, an optional `redirect` index and its
-`children`. An argument also has `parser` (the name of the argument type), `properties` (the
-decoded properties as debug text) and an optional `suggestions` name.
-
-With `observe.swing`, each step also has `swings`: each `swing_animation` packet that the
-clients receive in the step, grouped by client in the order of arrival, with `client`, `subject`
-(player name, entity type name, or `entity:<id>`), `hand` (`main` or `off`), `animation` (`none`,
-`whack`, or `stab`), and `duration`. When `swings` is non-empty, `swing_bytes` records `canonical`
-(`true` when every wire body equals canonical `VarInt` encoding) and optional
-`shared_across_recipients` (`true` when every multi-recipient `(entity_id, occurrence_index)`
-group received identical wire bytes across recipients). This field is an internal byte-equality
-summary over observed deliveries, not a standalone conformance proof: because deliveries are aligned
-only by `(entity_id, occurrence_index)` without knowing expected recipients, an omitted recipient or
-a mid-step visibility change shifts occurrence alignment and prevents `shared_across_recipients`
-from proving all expected recipients received matching payloads.
-
-With `observe.animate`, each step also has `animates`: each `animate` packet that the clients
-receive in the step, grouped by client in the order of arrival, with `client`, `subject`, and raw
-`action` id.
-
-With `observe.packet_order` and `"packet_order": true` on a step, the step also has `packets`:
-`{ "client", "packet" }` entries for `swing_animation`, `sound`, `block_update`,
-`section_blocks_update`, `set_equipment`, and `set_entity_data`, grouped by client and preserving
-arrival order within each client.
-
-`await_packet`, `advance_ticks`, and `await_player_ticks` add successful checkpoints to the step's
-`checkpoints` in action order. Packet checkpoints identify the receiving client and the matched
-predicate. A `player_position` predicate matches the accepted position at `x + 0.5, y, z + 0.5`
-after the probe writes the teleport acknowledgement. A packet read while waiting for a different
-predicate stays available to later checkpoints within the step. Game-tick checkpoints store the
-verified world-time delta. Player-tick checkpoints store the minimum measured interval. A failed
-checkpoint stops the recording.
-
-A step with `read_player_file` has `player_file`: each named field as SNBT text, with the keys of
-each compound in order. A field that the file does not have is `null`.
-
-A text component is stored with its structure: the translation key, the arguments and the style.
-A ban entry has the fields `uuid`, `name`, `source`, `expires` and `reason`. The entries are in
-the order of their names. The trace has no times and no entity ids.
-
-A step is complete when no client gets a chat message, a menu packet, a disconnect or a close for
-the quiet window. The caller of the driver gives the quiet window. The binary uses 1 second for each
-recording. A command and a leave wait at most 10 seconds for the first of these. A step that sends
-a game packet waits at most 2 seconds. With `observe.inventory`, a join also waits at most 2 seconds.
-A command that gets none has an empty `replies` list. When the connection of the sender of a game
-packet closes without a disconnect packet, the run stops with an error.
-
-A console step does not wait for a chat message, but it waits for the quiet window after the
-server printed the last reply, so that the clients get the sound and tree packets of the commands.
-A console step does not respawn a client: a player that a command kills stays on the respawn
+A console step waits for the quiet window after the last reply, so that the clients get the packets
+of the commands. It does not respawn a client: a player that a command kills stays on the respawn
 screen.
-
-Without `observe.chat`, the trace holds only the chat of the client that sends a `command` step
-and `console` step chat; with `observe.chat: true`, non-sender chat on `command` steps is recorded
-too. It does not hold the chat of a `join` or a `leave` step.
 
 ## Known differences
 

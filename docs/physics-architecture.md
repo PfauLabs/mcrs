@@ -6,8 +6,7 @@ checks of the player. Behaviour comes from `docs/spec/entity-physics.md` (PHY),
 `docs/spec/movement-checks.md` (MVC), `docs/spec/entity-ai-timing.md` (AIT) and
 `docs/spec/block-simulation.md` (SIM). Structure follows
 `docs/minecraft-bevy-sharding-architecture.md` (ARCH). `docs/cells.md` (CELLS) and
-`docs/replication.md` (REPL) stay valid where this note does not say otherwise; CELLS has a status
-note that lists what this note supersedes.
+`docs/replication.md` (REPL) stay valid where this note does not say otherwise.
 
 Target load: 10,000 players and 100,000 to 1,000,000 server-simulated entities in one world, at
 20 ticks per second.

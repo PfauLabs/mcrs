@@ -3,6 +3,7 @@
 - Authors: andreypfau
 - State: published
 - Labels: crate, text
+- Amended by: RFD 21 (determinations 1, 3, 7 and 9), RFD 52 (the open recursion of determinations 2 and 8, in discussion)
 
 This RFD splits `mcrs_minecraft_text` into three crates in layer 2 (`wire`). The text node, its
 content and its events stop naming each other. A type parameter carries the recursion instead.

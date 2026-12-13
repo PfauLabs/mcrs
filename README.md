@@ -6,7 +6,7 @@
 
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](#license)
 [![Minecraft 26.4-snapshot-7](https://img.shields.io/badge/minecraft-26.4--snapshot--7-62b47a.svg)](assets/minecraft/version.json)
-[![Bevy 0.19](https://img.shields.io/badge/bevy-0.19-232326.svg)](https://bevyengine.org)
+[![Bevy 0.20](https://img.shields.io/badge/bevy-0.20-232326.svg)](https://bevyengine.org)
 [![Discord](https://img.shields.io/badge/discord-join-5865F2.svg?logo=discord&logoColor=white)](https://discord.gg/ged3nMRzwG)
 
 mcrs is a server and a client for the latest Minecraft snapshot, and the crates
@@ -91,8 +91,6 @@ this repository. mcrs starts with the engine.
 
 See [AGENTS.md](AGENTS.md#layers).
 
-Every crate is named `mcrs_minecraft_<name>` under [`crates/`](crates).
-
 ## Status
 
 | Area | State |
@@ -103,7 +101,7 @@ Every crate is named `mcrs_minecraft_<name>` under [`crates/`](crates).
 | Anvil saves | Loading and saving; changed chunks go back to the region files, and a clean shutdown saves the world |
 | Protocol | Status, login, configuration and play; about half the packets typed |
 | Gameplay | Joining, chat, game modes and a plain flight stub; the rest returns from specifications |
-| Online mode, encryption, proxy forwarding | Not yet ([#82](https://github.com/andreypfau/mcrs/issues/82), [#296](https://github.com/andreypfau/mcrs/issues/296)) |
+| Online mode, encryption, proxy forwarding | Working in the server, both login forms; the proxy library is planned ([#296](https://github.com/andreypfau/mcrs/issues/296)) |
 | Crates usable without Bevy | Layers 1 to 3 with default features off, except `assets` |
 | Library examples (proxy, bot, lobby server, map renderer) | Planned ([#287](https://github.com/andreypfau/mcrs/issues/287)) |
 
@@ -139,7 +137,7 @@ cargo run --release -p mcrs_minecraft_client --example block_viewer --features p
 
 ```bash
 cargo nextest run -p <crate>        # one crate
-cargo nextest run --workspace       # everything, before a commit
+cargo run -p xtask -- test          # changed crates and their dependents, before a push
 cargo nextest run --profile full    # plus the exhaustive sweeps
 ```
 
