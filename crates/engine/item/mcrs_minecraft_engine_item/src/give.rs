@@ -1,6 +1,6 @@
 use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::entity::Entity;
-use bevy_ecs::message::Messages;
+use bevy_ecs::message::{Message, Messages};
 use bevy_ecs::system::In;
 use bevy_ecs::system::ParamSet;
 use bevy_ecs::system::Query;
@@ -8,11 +8,10 @@ use bevy_ecs::system::ResMut;
 use bevy_ecs::world::World;
 use bevy_math::DVec3;
 use mcrs_minecraft_item_stack::Count;
+use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::Kind;
 
 use crate::Dropped;
-use crate::Gift;
-use crate::Given;
 use crate::Stacks;
 use crate::capacity::capacity;
 use crate::placement::Placement;
@@ -21,6 +20,31 @@ use mcrs_minecraft_engine_slots::InSlot;
 use mcrs_minecraft_engine_slots::SlotChanged;
 use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_engine_slots::touch;
+
+#[derive(Clone, Debug)]
+pub enum Gift {
+    Stack(Entity),
+    Value(ItemStack),
+}
+
+impl From<Entity> for Gift {
+    fn from(stack: Entity) -> Self {
+        Self::Stack(stack)
+    }
+}
+
+impl From<ItemStack> for Gift {
+    fn from(value: ItemStack) -> Self {
+        Self::Value(value)
+    }
+}
+
+#[derive(Message, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Given {
+    pub holder: Entity,
+    pub stack: Option<Entity>,
+    pub remainder: Option<Entity>,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum Overflow {
