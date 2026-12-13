@@ -12,7 +12,6 @@ pub mod slots {
     pub const OFFHAND: u16 = 45;
     pub const CARRIED: u16 = 46;
     pub const COUNT: usize = 47;
-    pub const MENU_COUNT: usize = 46;
 
     const INVENTORY_FEET: u8 = 36;
     const INVENTORY_LEGS: u8 = 37;

@@ -3,11 +3,11 @@ use mcrs_minecraft_protocol::Encode;
 use mcrs_minecraft_protocol_clientbound::chunk::{ChunkSection, LightChunk, encode_section};
 use mcrs_minecraft_protocol_clientbound::section::direct_bits;
 use mcrs_minecraft_volume::{BiomeVolume, BlockVolume, LightVolume};
-use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, LocalPos, SectionPos};
+use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, SectionPos};
 
 use crate::column_change::ColumnChange;
 use crate::column_store::ColumnStore;
-use mcrs_minecraft_client_column::{AIR, Column, Section};
+use mcrs_minecraft_client_column::{AIR, Column};
 use mcrs_minecraft_volume::ColumnLayout;
 
 pub(crate) fn state(number: u16) -> BlockStateId {
@@ -24,14 +24,6 @@ pub(crate) fn light(store: &impl LightVolume, x: i32, y: i32, z: i32) -> u8 {
 
 pub(crate) fn open_sky() -> u8 {
     Column::unlit(0, Vec::new()).light(1, 0)
-}
-
-pub(crate) fn empty_section() -> Section {
-    Section {
-        blocks: Box::new([AIR; LocalPos::COUNT]),
-        biomes: PalettedContainer::Homogeneous(0),
-        states: vec![AIR],
-    }
 }
 
 pub(crate) fn biome(

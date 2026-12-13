@@ -12,7 +12,7 @@ pub struct Section {
 }
 
 impl Section {
-    pub(crate) fn air() -> Section {
+    pub fn air() -> Section {
         Section {
             blocks: Box::new([AIR; LocalPos::COUNT]),
             biomes: PalettedContainer::Homogeneous(0),

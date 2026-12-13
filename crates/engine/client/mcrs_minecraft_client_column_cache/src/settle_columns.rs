@@ -198,9 +198,9 @@ mod tests {
 
     use super::*;
     use crate::arrivals::BlockChange;
-    use crate::column_fixtures::{EXTENT, block, empty_section, observed, one_lit_cell, state};
+    use crate::column_fixtures::{EXTENT, block, observed, one_lit_cell, state};
     use mcrs_minecraft_client_column::{
-        AIR, Column, Dimension, SectionLightChange, UnlitColumnLight,
+        AIR, Column, Dimension, Section, SectionLightChange, UnlitColumnLight,
     };
     use mcrs_minecraft_volume::ColumnLayout;
 
@@ -269,7 +269,7 @@ mod tests {
             .add_message::<ColumnChange>()
             .add_systems(Update, settle_columns);
         let stone = corpus_state("minecraft:stone");
-        let mut ground = empty_section();
+        let mut ground = Section::air();
         ground.blocks.fill(stone);
         ground.states = vec![stone];
         let mut store = app.world_mut().resource_mut::<ColumnStore>();
@@ -376,7 +376,7 @@ mod tests {
     fn unlit_column(lamp: Option<BlockPos>) -> Column {
         let upper = lamp.map(|at| {
             let glow = corpus_state("minecraft:glowstone");
-            let mut section = empty_section();
+            let mut section = Section::air();
             section.blocks[LocalPos::from(at).index()] = glow;
             section.states.push(glow);
             section
