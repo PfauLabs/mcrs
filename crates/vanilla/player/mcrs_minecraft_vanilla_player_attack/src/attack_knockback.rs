@@ -1,5 +1,4 @@
-use bevy_ecs::change_detection::Tick;
-use bevy_ecs::entity::Entity;
+use bevy_ecs::{change_detection::Tick, entity::Entity, resource::Resource, system::Res};
 use glam::DVec3;
 use mcrs_minecraft_entity_key::EntityUuid;
 
@@ -12,4 +11,11 @@ pub(crate) struct AttackKnockback {
     pub(crate) yaw: f32,
     pub(crate) position: DVec3,
     pub(crate) sprint_changed: Tick,
+}
+
+#[derive(Resource, Clone, Debug, Default)]
+pub(crate) struct AttackKnockbacks(pub(crate) Vec<AttackKnockback>);
+
+pub(crate) fn has_attack_knockbacks(knockbacks: Res<AttackKnockbacks>) -> bool {
+    !knockbacks.0.is_empty()
 }

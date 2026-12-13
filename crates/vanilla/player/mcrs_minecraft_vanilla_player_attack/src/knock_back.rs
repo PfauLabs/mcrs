@@ -1,43 +1,27 @@
-use bevy_ecs::change_detection::DetectChanges;
-use bevy_ecs::change_detection::DetectChangesMut;
-use bevy_ecs::entity::Entity;
-use bevy_ecs::message::MessageReader;
-use bevy_ecs::message::MessageWriter;
-use bevy_ecs::system::Local;
-use bevy_ecs::system::Query;
-use bevy_ecs::system::Res;
-use bevy_ecs::system::ResMut;
-use glam::DVec2;
-use glam::DVec3;
+use bevy_ecs::{
+    change_detection::DetectChanges, change_detection::DetectChangesMut, entity::Entity,
+    message::MessageReader, message::MessageWriter, system::Local, system::Query, system::Res,
+    system::ResMut,
+};
+use glam::{DVec2, DVec3};
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
-use mcrs_minecraft_damage::DamageTags;
-use mcrs_minecraft_damage::DamageTypeRules;
-use mcrs_minecraft_damage::Footing;
-use mcrs_minecraft_damage::HitOutcome;
-use mcrs_minecraft_damage::knockback;
+use mcrs_minecraft_damage::{DamageTags, DamageTypeRules, Footing, HitOutcome, knockback};
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, send_own_entity_state};
 use mcrs_minecraft_engine_damage::Damaged;
 use mcrs_minecraft_engine_entity::{Transform, Velocity};
 use mcrs_minecraft_engine_entity_motion_state::MotionState;
-use mcrs_minecraft_engine_mob::EntityWrite;
-use mcrs_minecraft_engine_mob::EntityWrites;
-use mcrs_minecraft_engine_mob::Mob;
-use mcrs_minecraft_engine_player_state::ClientOnGround;
-use mcrs_minecraft_engine_player_state::PlayerSprinting;
-use mcrs_minecraft_engine_player_state::player_network_id;
+use mcrs_minecraft_engine_mob::{EntityWrite, EntityWrites, Mob};
+use mcrs_minecraft_engine_player_state::{ClientOnGround, PlayerSprinting, player_network_id};
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
-use mcrs_minecraft_entity_key::EntityUuid;
-use mcrs_minecraft_entity_key::KeyedStream;
-use mcrs_minecraft_entity_key::WriterKey;
+use mcrs_minecraft_entity_key::{EntityUuid, KeyedStream, WriterKey};
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetEntityMotion;
 use mcrs_minecraft_protocol_field::LpVec3;
 use mcrs_minecraft_trig::{Sine, radians_from_degrees};
 
-use crate::attack_knockback::AttackKnockback;
-use crate::attack_knockbacks::AttackKnockbacks;
+use crate::attack_knockback::{AttackKnockback, AttackKnockbacks};
 use crate::birth_tick::birth_tick;
 
 const DEFAULT_STRENGTH: f64 = 0.4;

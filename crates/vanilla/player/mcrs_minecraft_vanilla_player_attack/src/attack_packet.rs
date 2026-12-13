@@ -1,58 +1,38 @@
-use bevy_ecs::change_detection::DetectChanges;
-use bevy_ecs::change_detection::DetectChangesMut;
-use bevy_ecs::change_detection::Ref;
-use bevy_ecs::entity::Entity;
-use bevy_ecs::message::MessageWriter;
-use bevy_ecs::observer::On;
-use bevy_ecs::query::AnyOf;
-use bevy_ecs::query::Has;
-use bevy_ecs::query::With;
-use bevy_ecs::system::Query;
-use bevy_ecs::system::Res;
-use bevy_ecs::system::ResMut;
+use bevy_ecs::{
+    change_detection::DetectChanges, change_detection::DetectChangesMut, change_detection::Ref,
+    entity::Entity, message::MessageWriter, observer::On, query::AnyOf, query::Has, query::With,
+    system::Query, system::Res, system::ResMut,
+};
 use mcrs_minecraft_attack_cooldown::AttackCounter;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_collision_shape::Aabb;
-use mcrs_minecraft_damage::DamageSource;
-use mcrs_minecraft_damage::Hit;
-use mcrs_minecraft_damage::Vitals;
+use mcrs_minecraft_damage::{DamageSource, Hit, Vitals};
 use mcrs_minecraft_engine_block::eye_position;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, to};
-use mcrs_minecraft_engine_damage::DamageRequest;
-use mcrs_minecraft_engine_damage::PendingHits;
+use mcrs_minecraft_engine_damage::{DamageRequest, PendingHits};
 use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_entity::Transform;
-use mcrs_minecraft_engine_entity_motion_replication::Appearance;
-use mcrs_minecraft_engine_entity_motion_replication::NetworkIds;
-use mcrs_minecraft_engine_entity_motion_state::MotionKind;
-use mcrs_minecraft_engine_entity_motion_state::MotionState;
+use mcrs_minecraft_engine_entity_motion_replication::{Appearance, NetworkIds};
+use mcrs_minecraft_engine_entity_motion_state::{MotionKind, MotionState};
 use mcrs_minecraft_engine_mob::Mob;
-use mcrs_minecraft_engine_player_state::PlayerBody;
-use mcrs_minecraft_engine_player_state::PlayerSprinting;
-use mcrs_minecraft_engine_player_state::UnloadedClient;
+use mcrs_minecraft_engine_player_state::{PlayerBody, PlayerSprinting, UnloadedClient};
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
-use mcrs_minecraft_entity_data_key::damage_type_keys::PLAYER_ATTACK;
-use mcrs_minecraft_entity_data_key::registry_keys::DAMAGE_TYPE;
-use mcrs_minecraft_entity_key::Cause;
-use mcrs_minecraft_entity_key::EntityUuid;
-use mcrs_minecraft_entity_key::WriterKey;
+use mcrs_minecraft_entity_data_key::{damage_type_keys::PLAYER_ATTACK, registry_keys::DAMAGE_TYPE};
+use mcrs_minecraft_entity_key::{Cause, EntityUuid, WriterKey};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_game_mode::GameMode;
-use mcrs_minecraft_game_mode::PlayerGameMode;
+use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundAttack;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_text::Text;
 
-use crate::attack_amount;
-use crate::attack_knockback::AttackKnockback;
-use crate::attack_knockbacks::AttackKnockbacks;
+use crate::attack_knockback::{AttackKnockback, AttackKnockbacks};
 use crate::birth_tick::birth_tick;
 use crate::ignores_attacks::ignores_attacks;
-use crate::in_attack_reach;
+use crate::{attack_amount, in_attack_reach};
 
 const FULL_STRENGTH: f32 = 0.9;
 const HALF_TICK: f32 = 0.5;
