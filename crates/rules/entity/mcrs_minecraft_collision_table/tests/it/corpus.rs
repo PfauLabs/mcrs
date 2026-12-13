@@ -2,14 +2,12 @@ use mcrs_minecraft_collision_shape::Axis;
 use mcrs_minecraft_collision_shape::BlockFlags;
 use mcrs_minecraft_collision_shape::InsideShape;
 use mcrs_minecraft_collision_shape::ShapeClass;
-use mcrs_minecraft_collision_table::collision_table;
 use mcrs_voxel::BlockStateId;
 
 use crate::common;
 
 use common::definitions;
 use common::table;
-use common::tags;
 
 fn state(name: &str) -> BlockStateId {
     definitions().default_state(name).unwrap()
