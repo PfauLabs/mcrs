@@ -28,12 +28,12 @@ use serde::Deserialize;
 use crate::common::golden_cases;
 use crate::common::same_component;
 use crate::common::stack;
-use crate::common::unhex;
 use crate::common::var_int;
 use crate::common::with_damage;
 use crate::common::with_saved;
 use crate::common::with_unbreakable;
 use crate::common::without;
+use mcrs_minecraft_fixtures::unhex;
 
 const AIR: u16 = 0;
 const STONE: u16 = 1;

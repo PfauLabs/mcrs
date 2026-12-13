@@ -5,6 +5,7 @@ use std::hint::black_box;
 use std::io::Cursor;
 
 use criterion::Criterion;
+use mcrs_minecraft_fixtures::unhex;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_item_shape_codec as shape_codec;
@@ -15,7 +16,6 @@ use mcrs_minecraft_item_stack_fixtures::COMPONENT_TYPES;
 use mcrs_minecraft_item_stack_fixtures::GoldenSet;
 use mcrs_minecraft_item_stack_fixtures::Names;
 use mcrs_minecraft_item_stack_fixtures::golden_cases;
-use mcrs_minecraft_item_stack_fixtures::unhex;
 use mcrs_minecraft_item_stack_hash::HashScratch;
 use mcrs_minecraft_item_stack_hash::hash_stack;
 use mcrs_minecraft_item_stack_saved::read_saved;
@@ -67,9 +67,8 @@ fn recorded() -> Result<Vec<Recorded>, BenchError> {
             .position(|path| *path == golden.kind)
             .and_then(|id| u8::try_from(id).ok())
             .ok_or_else(|| failed("type id", golden.kind))?;
-        let digits = |text: &str| unhex(text).ok_or_else(|| failed("hex", golden.case));
-        let wire = [digits("01 01 01 00")?, vec![type_id], digits(&golden.wire)?].concat();
-        let nbt = NbtTag::deserialize(&mut NbtReadHelper::new(Cursor::new(digits(&golden.nbt)?)))
+        let wire = [unhex("01 01 01 00"), vec![type_id], unhex(&golden.wire)].concat();
+        let nbt = NbtTag::deserialize(&mut NbtReadHelper::new(Cursor::new(unhex(&golden.nbt))))
             .map_err(|error| failed("nbt", error))?;
         let mut patch = NbtCompound::new();
         patch.put(&format!("minecraft:{}", golden.kind), nbt.clone());

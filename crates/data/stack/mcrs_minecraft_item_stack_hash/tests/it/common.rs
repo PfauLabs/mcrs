@@ -48,10 +48,6 @@ pub(crate) fn var_int(value: usize) -> Vec<u8> {
     bytes
 }
 
-pub(crate) fn unhex(hex: &str) -> Vec<u8> {
-    fixtures::unhex(hex).expect("the test holds hex digits")
-}
-
 pub(crate) fn golden_cases(set: GoldenSet) -> Vec<GoldenCase> {
     fixtures::golden_cases(set).expect("the golden has every field")
 }

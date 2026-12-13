@@ -10,7 +10,6 @@ use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
 use serde::Deserialize;
 
 use crate::common::ensure;
-use crate::common::unhex;
 use crate::plain_golden::hash_of;
 use crate::plain_golden::json_of;
 use crate::plain_golden::read_json;
@@ -25,6 +24,7 @@ use crate::shaped::names;
 use crate::shaped::network_nbt;
 use crate::shaped::saved_value;
 use crate::shaped::shaped_stack;
+use mcrs_minecraft_fixtures::unhex;
 
 const RECORD_KINDS: [(&str, &str); 25] = [
     ("use_effects", "use_effects"),

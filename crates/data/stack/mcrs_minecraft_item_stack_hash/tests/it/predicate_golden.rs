@@ -5,7 +5,6 @@ use mcrs_minecraft_item_stack_hash::HashScratch;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use serde::Deserialize;
 
-use crate::common::unhex;
 use crate::plain_golden::hash_of;
 use crate::plain_golden::json_of;
 use crate::plain_golden::read_json;
@@ -13,6 +12,7 @@ use crate::plain_golden::same_value;
 use crate::plain_golden::type_of;
 use crate::plain_golden::wire_read;
 use crate::plain_golden::wire_write;
+use mcrs_minecraft_fixtures::unhex;
 
 const UNSETTLED: [(&str, &str); 2] = [
     (

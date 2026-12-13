@@ -59,7 +59,6 @@ use crate::common::component;
 use crate::common::golden_cases;
 use crate::common::same_component;
 use crate::common::stack;
-use crate::common::unhex;
 use crate::common::var_int;
 use crate::common::with_damage;
 use crate::common::with_enchantments;
@@ -67,6 +66,7 @@ use crate::common::with_saved;
 use crate::common::with_saved_named;
 use crate::common::with_unbreakable;
 use crate::common::without;
+use mcrs_minecraft_fixtures::unhex;
 use mcrs_minecraft_item_stack_fixtures::same;
 
 const NO_PROTOTYPES: &[Prototype] = &[];

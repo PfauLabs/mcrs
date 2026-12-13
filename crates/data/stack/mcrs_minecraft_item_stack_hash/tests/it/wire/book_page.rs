@@ -3,7 +3,7 @@ use mcrs_minecraft_item_stack_wire::WireError;
 use mcrs_minecraft_item_stack_wire::read_wire;
 
 use super::stack::stone_with;
-use crate::common::unhex;
+use mcrs_minecraft_fixtures::unhex;
 
 fn book_with_page(units: usize) -> Vec<u8> {
     let mut book = unhex("01 74 00 01 61 00 01 08");

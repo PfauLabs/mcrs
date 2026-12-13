@@ -35,7 +35,6 @@ use serde::Deserialize;
 use crate::common::component;
 use crate::common::same_component;
 use crate::common::stack;
-use crate::common::unhex;
 use crate::common::with_damage;
 use crate::common::with_enchantments;
 use crate::common::with_saved;
@@ -45,6 +44,7 @@ use crate::common::without;
 use crate::plain_golden::json_of;
 use crate::plain_golden::read_json;
 use crate::plain_golden::type_of;
+use mcrs_minecraft_fixtures::unhex;
 use mcrs_minecraft_item_stack_fixtures::same;
 use mcrs_minecraft_item_stack_fixtures::same_map;
 

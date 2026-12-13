@@ -6,7 +6,7 @@ use mcrs_minecraft_wire::Decode;
 use mcrs_test_alloc::allocations;
 
 use crate::common::stack;
-use crate::common::unhex;
+use mcrs_minecraft_fixtures::unhex;
 
 const STONE: u16 = 1;
 

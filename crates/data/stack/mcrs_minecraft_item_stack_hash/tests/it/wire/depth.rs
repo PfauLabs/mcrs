@@ -17,8 +17,8 @@ use mcrs_minecraft_wire::Decode;
 use serde::Deserialize;
 
 use crate::common::stack;
-use crate::common::unhex;
 use crate::common::var_int;
+use mcrs_minecraft_fixtures::unhex;
 
 use super::stack::{
     STONE, assert_container_of_refused, frame_error, hash, hex, read_all, read_wire_with_length,

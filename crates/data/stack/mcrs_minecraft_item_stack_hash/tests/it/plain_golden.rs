@@ -20,13 +20,13 @@ use serde::Deserializer;
 use serde::de::DeserializeSeed;
 
 use crate::common::ensure;
-use crate::common::unhex;
 use crate::shaped::VALUE_LEVEL;
 use crate::shaped::component;
 use crate::shaped::names;
 use crate::shaped::network_nbt;
 use crate::shaped::saved_value;
 use crate::shaped::shaped_stack;
+use mcrs_minecraft_fixtures::unhex;
 
 struct Deviating {
     deviation: &'static str,

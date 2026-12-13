@@ -25,13 +25,13 @@ use serde::Serialize;
 use serde::Serializer;
 use serde::ser::SerializeMap;
 
-use crate::common::unhex;
 use crate::common::with_saved_named;
 use crate::shaped::SampleFile;
 use crate::shaped::VALUE_LEVEL;
 use crate::shaped::component;
 use crate::shaped::names;
 use crate::shaped::workspace;
+use mcrs_minecraft_fixtures::unhex;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 

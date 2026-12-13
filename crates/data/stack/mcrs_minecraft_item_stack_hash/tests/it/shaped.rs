@@ -35,7 +35,7 @@ use mcrs_minecraft_text::Text;
 use serde::Deserialize;
 
 use crate::common::golden_cases;
-use crate::common::unhex;
+use mcrs_minecraft_fixtures::unhex;
 
 pub(crate) const VALUE_LEVEL: u32 = 3;
 const STONE: &str = "minecraft:stone";

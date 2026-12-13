@@ -2,7 +2,6 @@ use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
 
-use crate::common::unhex;
 use crate::plain_golden::json_of;
 use crate::plain_golden::read_json;
 use crate::plain_golden::read_saved_value;
@@ -11,6 +10,7 @@ use crate::plain_golden::same_value;
 use crate::plain_golden::type_of;
 use crate::plain_golden::wire_read;
 use crate::plain_golden::wire_write;
+use mcrs_minecraft_fixtures::unhex;
 
 fn compound(entries: Vec<(&str, NbtTag)>) -> NbtTag {
     let mut compound = NbtCompound::new();

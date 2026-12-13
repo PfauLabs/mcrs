@@ -29,13 +29,13 @@ use rand::SeedableRng;
 use rand::rngs::StdRng;
 use rand::seq::IndexedRandom;
 
-use crate::common::unhex;
 use crate::plain_golden::wire_read;
 use crate::plain_golden::wire_write;
 use crate::shaped::SampleFile;
 use crate::shaped::component;
 use crate::shaped::names;
 use crate::shaped::workspace;
+use mcrs_minecraft_fixtures::unhex;
 
 const ITERATIONS: usize = 256;
 const ITEMS: [&str; 4] = [
