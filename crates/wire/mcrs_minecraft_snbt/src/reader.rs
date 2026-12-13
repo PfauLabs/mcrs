@@ -30,7 +30,7 @@ pub(crate) enum Shape<'a> {
 
 pub(crate) struct Reader<'a, B> {
     pub(crate) input: &'a str,
-    pub(crate) pos: usize,
+    pos: usize,
     best: Option<SnbtError>,
     pub(crate) build: B,
 }
