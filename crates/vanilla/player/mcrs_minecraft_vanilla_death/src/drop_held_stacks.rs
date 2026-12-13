@@ -16,15 +16,11 @@ use mcrs_minecraft_engine_player_state::PlayerBodyItem;
 use mcrs_minecraft_engine_session::DimPlayerIndex;
 use mcrs_minecraft_engine_shared::InboundPlayerDespawn;
 use mcrs_minecraft_engine_slots::Slots;
-use mcrs_minecraft_entity_key::BirthSource;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_item_entity::Cause;
-use mcrs_minecraft_item_entity::HandVelocity;
-use mcrs_minecraft_item_entity::ItemEntity;
 use mcrs_minecraft_player_holders::PlayerHolders;
-use mcrs_minecraft_vanilla_item_launch::Form;
 use mcrs_minecraft_vanilla_item_launch::ItemEntityCommandsExt;
-use mcrs_minecraft_vanilla_item_launch::Launch;
+use mcrs_minecraft_vanilla_item_launch::hand_launch;
 
 type DeadPlayer<'a> = (
     &'a Vitals,
@@ -106,7 +102,12 @@ fn drop_held(
     holder_slots: &Query<&Slots>,
     mut commands: Commands<'_, '_>,
 ) {
-    let launch = menu_rest_launch(transform, body, uuid);
+    let launch = hand_launch(
+        *transform,
+        body.dimensions().eye_height,
+        uuid.map_or(0, EntityUuid::as_u128),
+        Cause::MenuRest,
+    );
     for holder in [holders.cursor, holders.craft_grid] {
         let Ok(slots) = holder_slots.get(holder) else {
             continue;
@@ -114,24 +115,5 @@ fn drop_held(
         for stack in slots.occupied() {
             commands.entity(stack).launch(launch);
         }
-    }
-}
-
-pub(crate) fn menu_rest_launch(
-    transform: &Transform,
-    body: &PlayerBodyItem,
-    uuid: Option<&EntityUuid>,
-) -> Launch {
-    Launch {
-        source: BirthSource::Entity(uuid.copied().unwrap_or_default()),
-        form: Form::Hand {
-            feet: transform.translation,
-            eye_height: body.dimensions().eye_height,
-            velocity: HandVelocity::Look {
-                yaw: transform.rotation.yaw(),
-                pitch: transform.rotation.pitch(),
-            },
-        },
-        values: ItemEntity::with_pickup_delay(Cause::MenuRest.pickup_delay()),
     }
 }

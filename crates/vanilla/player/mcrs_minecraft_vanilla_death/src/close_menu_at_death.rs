@@ -9,10 +9,10 @@ use mcrs_minecraft_engine_inventory_menu::Menus;
 use mcrs_minecraft_engine_player_state::PlayerBody;
 use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_entity_key::EntityUuid;
+use mcrs_minecraft_item_entity::Cause;
 use mcrs_minecraft_player_holders::PlayerHolders;
 use mcrs_minecraft_vanilla_item_launch::ItemEntityCommandsExt;
-
-use crate::drop_held_stacks::menu_rest_launch;
+use mcrs_minecraft_vanilla_item_launch::hand_launch;
 
 pub(crate) fn close_menu_at_death(
     mut deaths: MessageReader<Died>,
@@ -36,7 +36,12 @@ pub(crate) fn close_menu_at_death(
         if menus.open() == menus.iter().next() {
             continue;
         }
-        let launch = menu_rest_launch(transform, &body, uuid);
+        let launch = hand_launch(
+            *transform,
+            body.dimensions().eye_height,
+            uuid.map_or(0, EntityUuid::as_u128),
+            Cause::MenuRest,
+        );
         if let Ok(cursor) = holder_slots.get(holders.cursor) {
             for stack in cursor.occupied() {
                 commands.entity(stack).launch(launch);

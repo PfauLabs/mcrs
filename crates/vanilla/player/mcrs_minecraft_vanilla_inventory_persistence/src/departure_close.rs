@@ -33,8 +33,8 @@ use mcrs_minecraft_vanilla_inventory::close_inventory_menu;
 use mcrs_minecraft_vanilla_inventory::close_place;
 use mcrs_minecraft_vanilla_inventory::eye_height_of;
 use mcrs_minecraft_vanilla_inventory::from_holders;
-use mcrs_minecraft_vanilla_inventory::hand_launch;
 use mcrs_minecraft_vanilla_item_launch::ItemEntityCommandsExt;
+use mcrs_minecraft_vanilla_item_launch::hand_launch;
 
 type DepartingPlayer = (
     &'static Slots,

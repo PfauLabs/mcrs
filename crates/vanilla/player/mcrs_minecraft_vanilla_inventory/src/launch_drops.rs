@@ -15,8 +15,8 @@ use mcrs_minecraft_player_holders::PlayerHolders;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_vanilla_item_launch::ItemEntityCommandsExt;
 use mcrs_minecraft_vanilla_item_launch::Thrower;
+use mcrs_minecraft_vanilla_item_launch::hand_launch;
 
-use crate::hand_launch::hand_launch;
 use mcrs_minecraft_engine_item_commit::InventoryRequests;
 use mcrs_minecraft_engine_item_request::RequestPurpose;
 
@@ -45,8 +45,7 @@ pub(crate) fn launch_drops(
         let cause = match RequestPurpose::from_serial(drop.id.serial) {
             Some(RequestPurpose::Close) => Cause::MenuRest,
             Some(RequestPurpose::Click | RequestPurpose::HandDrop) => Cause::Throw,
-            Some(RequestPurpose::HandSwap | RequestPurpose::Creative) | None => continue,
-            Some(_) => continue,
+            _ => continue,
         };
         let player = if players.contains(drop.holder) {
             drop.holder
