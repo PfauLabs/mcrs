@@ -3,7 +3,6 @@
 extern crate alloc;
 
 mod backdrop;
-mod backdrop_inset;
 mod chat_key;
 mod escape_rule;
 mod gui_fade;
@@ -17,8 +16,7 @@ mod top_screen;
 mod world_pause;
 mod world_shown;
 
-pub use backdrop::Backdrop;
-pub use backdrop_inset::BackdropInset;
+pub use backdrop::{Backdrop, BackdropInset};
 pub use chat_key::CHAT_KEY;
 pub use escape_rule::EscapeRule;
 pub use gui_fade::GuiFade;
