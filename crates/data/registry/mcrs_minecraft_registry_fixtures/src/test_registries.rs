@@ -11,7 +11,7 @@ use mcrs_minecraft_registries::{
     Diagnostics, Namer, Origin, Registries, RegistriesBuilder, Resolve,
 };
 use mcrs_minecraft_registry_load::{
-    Loaded, RegistryAdditions, RegistryLoadError, load, load_packs,
+    ErrorChain, Loaded, RegistryAdditions, RegistryLoadError, load, load_packs,
 };
 use mcrs_minecraft_registry_receive::{Received, receive};
 use mcrs_minecraft_resource::{Registered, RegistryValue, ResourceLocationBuf, TagKeyBuf};
@@ -107,7 +107,7 @@ pub fn test_registries_with(add: fn(&mut RegistryAdditions)) -> Registries {
 
 fn loaded(additions: RegistryAdditions) -> Registries {
     load_registries(&test_packs(), additions).map_or_else(
-        |error| panic!("the registries are unusable:\n{error}"),
+        |error| panic!("the registries are unusable:\n{}", ErrorChain(&error)),
         |(registries, _)| registries,
     )
 }

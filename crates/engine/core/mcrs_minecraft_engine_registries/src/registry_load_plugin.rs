@@ -12,7 +12,7 @@ use mcrs_minecraft_assets::packs::PACK_FILES;
 use mcrs_minecraft_assets::{AppState, LoadedRegistryAssets};
 use mcrs_minecraft_datapack::Level;
 use mcrs_minecraft_registries::{Diagnostics, NetworkSnapshot};
-use mcrs_minecraft_registry_load::Loaded;
+use mcrs_minecraft_registry_load::{ErrorChain, Loaded};
 
 #[derive(Resource)]
 pub struct SyncedRegistries(pub NetworkSnapshot);
@@ -62,7 +62,7 @@ fn install(world: &mut World) -> Result<(), String> {
         .unwrap_or_default();
     let started = bevy_platform::time::Instant::now();
     let loaded = load_registries(&AssetReaderPacks(pack_files), additions)
-        .map_err(|error| error.to_string())?;
+        .map_err(|error| ErrorChain(&error).to_string())?;
     let Loaded {
         registries,
         diagnostics,

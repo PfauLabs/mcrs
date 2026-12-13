@@ -33,7 +33,7 @@ use mcrs_minecraft_gui_screen::WorldPause;
 use mcrs_minecraft_network::join::offline_player_uuid;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_registries::Registries;
-use mcrs_minecraft_registry_load::RegistryAdditions;
+use mcrs_minecraft_registry_load::{ErrorChain, RegistryAdditions};
 use mcrs_minecraft_save::{SaveError, SaveLock, read_weather};
 use mcrs_minecraft_server::MinecraftServerPlugins;
 use mcrs_minecraft_server_settings::ServerSettings;
@@ -268,7 +268,7 @@ pub(crate) fn data_pack_registries(
     load_registries(&DirectoryPacks::new(assets, vanilla), additions)
         .map(|loaded| loaded.registries)
         .map_err(|error| {
-            error!(%error, "the data pack");
+            error!(error = %ErrorChain(&error), "the data pack");
             WorldStoreError::DataPack
         })
 }

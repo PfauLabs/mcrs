@@ -5,7 +5,7 @@ use std::process::ExitCode;
 
 use mcrs_minecraft_datapack::Level;
 use mcrs_minecraft_registry_fixtures::{load_registries, test_additions, test_packs};
-use mcrs_minecraft_registry_load::RegistryLoadError;
+use mcrs_minecraft_registry_load::{ErrorChain, RegistryLoadError};
 
 fn main() -> ExitCode {
     let Some(pack) = std::env::args_os().nth(1) else {
@@ -19,7 +19,7 @@ fn main() -> ExitCode {
     let diagnostics = match loaded {
         Ok((_, diagnostics)) | Err(RegistryLoadError::Load(diagnostics)) => diagnostics,
         Err(error) => {
-            eprintln!("Error: {error}");
+            eprintln!("Error: {}", ErrorChain(&error));
             return ExitCode::FAILURE;
         }
     };
