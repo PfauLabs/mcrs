@@ -3,13 +3,14 @@ use core::fmt;
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
 
-use crate::baked_geometry::{BakedBone, BakedCube, BakedGeometry};
+use crate::baked_geometry::{BakedBone, BakedCube, BakedFace, BakedGeometry};
 
 pub const NO_PARENT: u16 = u16::MAX;
 pub const INFLATE_STEP: f32 = 1.0 / 8192.0;
 pub const CUBOID_MIRROR: u8 = 1 << 6;
 pub const CUBOID_EXPLICIT: u8 = 1 << 7;
 pub const BONE_NEVER_RENDER: u32 = 1;
+pub const EXPLICIT_FACE_MIRROR: u8 = 1;
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Pod, Zeroable)]
@@ -51,6 +52,7 @@ pub struct CuboidRecord {
 const _: () = assert!(size_of::<ModelRecord>() == 64);
 const _: () = assert!(size_of::<BoneRecord>() == 48);
 const _: () = assert!(size_of::<CuboidRecord>() == 32);
+const _: () = assert!(size_of::<ExplicitFaceRecord>() == 64);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
@@ -180,4 +182,37 @@ fn whole_i16(value: f32) -> i16 {
 
 fn count(length: usize) -> u32 {
     u32::try_from(length).unwrap_or(u32::MAX)
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Pod, Zeroable)]
+pub struct ExplicitFaceRecord {
+    pub corner: [f32; 3],
+    pub edge_1: [f32; 3],
+    pub edge_2: [f32; 3],
+    pub uv: [f32; 2],
+    pub uv_edge_1: [f32; 2],
+    pub uv_edge_2: [f32; 2],
+    pub bone: u8,
+    pub flags: u8,
+    pub padding: [u8; 2],
+}
+
+impl ExplicitFaceRecord {
+    #[must_use]
+    pub fn new(face: &BakedFace, bone: u8, flags: u8) -> Self {
+        let [c0, c1, c2, _] = face.corners;
+        let [uv0, uv1, uv2, _] = face.uvs;
+        Self {
+            corner: c0.to_array(),
+            edge_1: (c2 - c0).to_array(),
+            edge_2: (c1 - c0).to_array(),
+            uv: uv0.to_array(),
+            uv_edge_1: (uv2 - uv0).to_array(),
+            uv_edge_2: (uv1 - uv0).to_array(),
+            bone,
+            flags,
+            padding: [0; 2],
+        }
+    }
 }

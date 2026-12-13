@@ -1,6 +1,6 @@
 use crate::baked_geometry::{BakedCube, BakedGeometry};
-use crate::explicit_face_record::{EXPLICIT_FACE_MIRROR, ExplicitFaceRecord};
 use crate::gpu_record::{CuboidRecord, RecordError};
+use crate::gpu_record::{EXPLICIT_FACE_MIRROR, ExplicitFaceRecord};
 
 #[derive(Clone, Debug, Default, PartialEq)]
 #[non_exhaustive]
