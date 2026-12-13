@@ -10,8 +10,8 @@ use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::TileKey;
 
-use crate::MotionId;
 use crate::PublishedTile;
+use mcrs_minecraft_engine_entity_motion_state::MotionId;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Departure {

@@ -10,7 +10,7 @@ use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_replication::wire_id;
 use rustc_hash::FxHashMap;
 
-use crate::MotionId;
+use mcrs_minecraft_engine_entity_motion_state::MotionId;
 
 #[derive(Resource, Debug, Default)]
 pub struct NetworkIds(FxHashMap<i32, Entity>);

@@ -6,8 +6,8 @@ use bevy_ecs::system::Query;
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_entity_motion_state::MotionState;
 
-use crate::MotionId;
 use crate::PublishedTile;
+use mcrs_minecraft_engine_entity_motion_state::MotionId;
 
 pub(crate) fn hold_unseen(
     added: On<Add<MotionState>>,

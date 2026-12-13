@@ -10,7 +10,7 @@ use bevy_ecs::system::Single;
 use glam::DVec3;
 use mcrs_minecraft_collision_world::block_at;
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig};
-use mcrs_minecraft_engine_entity_motion_replication::MotionId;
+use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::MotionState;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_engine_item::Dropped;

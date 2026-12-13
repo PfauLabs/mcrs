@@ -11,8 +11,8 @@ use mcrs_minecraft_engine_mob::Spawned;
 use mcrs_minecraft_entity_key::TileKey;
 use mcrs_minecraft_replication::MobSignal;
 
-use crate::MotionId;
 use crate::subject::Subject;
+use mcrs_minecraft_engine_entity_motion_state::MotionId;
 
 #[derive(Resource, Debug, Default)]
 pub(crate) struct MobNews {

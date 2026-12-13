@@ -21,7 +21,6 @@ use mcrs_minecraft_replication::MobState;
 use mcrs_minecraft_replication::SpawnLook;
 
 use crate::Appearance;
-use crate::MotionId;
 use crate::PublishedTile;
 use crate::assign_ids::Assigned;
 use crate::departures::DepartureKind;
@@ -29,6 +28,7 @@ use crate::departures::Departures;
 use crate::mob_news::MobNews;
 use crate::mob_news::Strike;
 use crate::subject::Subject;
+use mcrs_minecraft_engine_entity_motion_state::MotionId;
 
 type Entities<'world, 'state> = Query<
     'world,

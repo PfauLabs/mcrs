@@ -24,7 +24,7 @@ use mcrs_minecraft_engine_cells::DimCells;
 use mcrs_minecraft_engine_column_lifecycle::{BlockTicking, OwnedColumns, SimulationDistance};
 use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, InDimension};
 use mcrs_minecraft_engine_edge::MuxerLink;
-use mcrs_minecraft_engine_entity_motion_replication::MotionId;
+use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::MotionState;
 use mcrs_minecraft_engine_item::Dropped;
 use mcrs_minecraft_engine_section::{EntityTicking, SectionIndex, SectionStage};

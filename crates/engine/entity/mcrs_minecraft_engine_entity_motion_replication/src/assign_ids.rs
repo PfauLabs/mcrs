@@ -12,9 +12,9 @@ use mcrs_minecraft_engine_entity_motion_state::MotionState;
 use mcrs_minecraft_entity_tick::EntityState;
 
 use crate::Appearance;
-use crate::MotionId;
 use crate::SpawnOrder;
 use crate::subject::Subject;
+use mcrs_minecraft_engine_entity_motion_state::MotionId;
 
 #[derive(Resource, Debug, Default)]
 pub(crate) struct Assigned(pub(crate) Vec<Release>);

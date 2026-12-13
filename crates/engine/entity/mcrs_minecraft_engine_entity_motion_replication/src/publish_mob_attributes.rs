@@ -10,9 +10,9 @@ use mcrs_minecraft_engine_shared::TileEvents;
 use mcrs_minecraft_replication::AttributeState;
 use mcrs_minecraft_replication::MobReport;
 
-use crate::MotionId;
 use crate::PublishedTile;
 use crate::subject::Subject;
+use mcrs_minecraft_engine_entity_motion_state::MotionId;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Touched {
