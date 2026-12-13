@@ -1,5 +1,6 @@
 use std::io::Cursor;
 
+use mcrs_minecraft_fixtures::unhex;
 use mcrs_minecraft_nbt::Error;
 use mcrs_minecraft_nbt::Nbt;
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
@@ -232,13 +233,6 @@ fn test_nbt_arrays() {
     let mut bytes = Vec::new();
     to_bytes(&value, &mut bytes).unwrap();
     assert_eq!(bytes, expected_bytes);
-}
-
-pub(crate) fn unhex(hex: &str) -> Vec<u8> {
-    (0..hex.len())
-        .step_by(2)
-        .map(|i| u8::from_str_radix(&hex[i..i + 2], 16).unwrap())
-        .collect()
 }
 
 const MIXED_LIST_HEX: &str = "0a0900016c0a0000000308000000016100010001780100030000000000050000";

@@ -5,6 +5,7 @@
 )]
 
 mod error;
+mod unhex;
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -15,6 +16,7 @@ use mcrs_minecraft_core::VERSION;
 use serde::Deserialize;
 
 pub use error::FixtureError;
+pub use unhex::unhex;
 
 pub const MANIFEST: &str = "tools/captures.json";
 const TABLE_FILE: &str = "tools/fixtures.json";

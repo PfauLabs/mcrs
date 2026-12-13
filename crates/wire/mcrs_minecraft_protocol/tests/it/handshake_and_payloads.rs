@@ -17,7 +17,7 @@ static GOLDEN: LazyLock<HashMap<String, Vec<u8>>> = LazyLock::new(|| {
         .lines()
         .filter(|line| !line.starts_with("id "))
         .filter_map(|line| line.split_once(' '))
-        .map(|(name, hex)| (name.to_owned(), crate::hex(hex)))
+        .map(|(name, hex)| (name.to_owned(), mcrs_minecraft_fixtures::unhex(hex)))
         .collect()
 });
 

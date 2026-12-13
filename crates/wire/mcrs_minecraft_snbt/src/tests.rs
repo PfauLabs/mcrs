@@ -4,19 +4,13 @@ use std::io::Cursor;
 use std::string::String;
 use std::vec::Vec;
 
+use mcrs_minecraft_fixtures::unhex;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 
 use crate::build::Validate;
 use crate::golden::GOLDEN;
 use crate::reader::Reader;
 use crate::*;
-
-fn unhex(hex: &str) -> Vec<u8> {
-    (0..hex.len())
-        .step_by(2)
-        .map(|i| u8::from_str_radix(&hex[i..i + 2], 16).unwrap())
-        .collect()
-}
 
 fn hex(tag: &NbtTag) -> String {
     let mut bytes = Vec::new();

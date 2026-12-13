@@ -9616,6 +9616,7 @@ name = "mcrs_minecraft_nbt_serde"
 version = "0.5.8"
 dependencies = [
  "flate2",
+ "mcrs_minecraft_fixtures",
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_wire",
  "serde",
