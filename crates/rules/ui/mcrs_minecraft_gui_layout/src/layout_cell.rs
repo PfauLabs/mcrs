@@ -1,9 +1,5 @@
 use crate::arithmetic;
-use crate::padding::Padding;
-use mcrs_minecraft_gui_geometry::Alignment;
-use mcrs_minecraft_gui_geometry::GuiExtent;
-use mcrs_minecraft_gui_geometry::GuiRect;
-use mcrs_minecraft_gui_geometry::lerp;
+use mcrs_minecraft_gui_geometry::{Alignment, GuiExtent, GuiRect, lerp};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct LayoutCell {
@@ -45,4 +41,12 @@ impl LayoutCell {
             size.height,
         )
     }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub struct Padding {
+    pub left: i32,
+    pub top: i32,
+    pub right: i32,
+    pub bottom: i32,
 }
