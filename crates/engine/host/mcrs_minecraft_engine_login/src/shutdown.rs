@@ -217,11 +217,9 @@ mod tests {
         app.add_plugins(ShutdownPlugin);
         app.insert_resource(mcrs_minecraft_engine_dimension::WorldSave(dir.clone()));
         app.world_mut().write_message(ShutdownRequest);
-        for _ in 0..200 {
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        while app.should_exit().is_none() && std::time::Instant::now() < deadline {
             app.update();
-            if app.should_exit().is_some() {
-                break;
-            }
             std::thread::sleep(std::time::Duration::from_millis(5));
         }
         assert_eq!(app.should_exit(), Some(AppExit::error()));

@@ -500,7 +500,7 @@ pub(crate) fn handle_options_applied(
 
 #[cfg(test)]
 mod tests {
-    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
     use std::thread;
     use std::time::{Duration, Instant};
 
@@ -515,6 +515,16 @@ mod tests {
 
     static RUNNING: AtomicUsize = AtomicUsize::new(0);
     static HIGHEST: AtomicUsize = AtomicUsize::new(0);
+    static ENTERED: AtomicUsize = AtomicUsize::new(0);
+    static OPEN: AtomicBool = AtomicBool::new(false);
+    static CANCELLED_STARTED: AtomicBool = AtomicBool::new(false);
+
+    fn wait_until(condition: impl Fn() -> bool) {
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while !condition() && Instant::now() < deadline {
+            thread::yield_now();
+        }
+    }
 
     fn verified() -> HasJoinedClass {
         HasJoinedClass::Verified(VerifiedProfile {
@@ -526,13 +536,19 @@ mod tests {
     fn slow_verified(_session: &SessionCall, _request: &HasJoinedRequest<'_>) -> HasJoinedClass {
         let now = RUNNING.fetch_add(1, Ordering::SeqCst) + 1;
         HIGHEST.fetch_max(now, Ordering::SeqCst);
-        thread::sleep(Duration::from_millis(40));
+        ENTERED.fetch_add(1, Ordering::SeqCst);
+        wait_until(|| ENTERED.load(Ordering::SeqCst) >= 2);
         RUNNING.fetch_sub(1, Ordering::SeqCst);
         verified()
     }
 
-    fn slow_unrecorded(_session: &SessionCall, _request: &HasJoinedRequest<'_>) -> HasJoinedClass {
-        thread::sleep(Duration::from_millis(40));
+    fn held_until_open(_session: &SessionCall, _request: &HasJoinedRequest<'_>) -> HasJoinedClass {
+        wait_until(|| OPEN.load(Ordering::SeqCst));
+        verified()
+    }
+
+    fn cancelled_start(_session: &SessionCall, _request: &HasJoinedRequest<'_>) -> HasJoinedClass {
+        CANCELLED_STARTED.store(true, Ordering::SeqCst);
         verified()
     }
 
@@ -579,14 +595,20 @@ mod tests {
         let mut link = HasJoinedLink::new(1, SessionCall::new());
         let running = Entity::from_raw_u32(1).unwrap();
         let cancelled = Entity::from_raw_u32(2).unwrap();
+        let sentinel = Entity::from_raw_u32(3).unwrap();
         link.0
-            .send(HasJoinedInput::Start(job(running, slow_unrecorded)));
+            .send(HasJoinedInput::Start(job(running, held_until_open)));
         link.0
-            .send(HasJoinedInput::Start(job(cancelled, slow_unrecorded)));
+            .send(HasJoinedInput::Start(job(cancelled, cancelled_start)));
         link.0.send(HasJoinedInput::Cancel(cancelled));
-        assert_eq!(wait_for_answers(&mut link, 1), 1);
-        thread::sleep(Duration::from_millis(150));
-        assert_eq!(link.0.outputs().count(), 0);
+        link.0
+            .send(HasJoinedInput::Start(job(sentinel, instant_verified)));
+        OPEN.store(true, Ordering::SeqCst);
+        assert_eq!(wait_for_answers(&mut link, 2), 2);
+        assert!(
+            !CANCELLED_STARTED.load(Ordering::SeqCst),
+            "the cancelled job was waiting behind the running one and must be skipped"
+        );
     }
 
     #[test]
