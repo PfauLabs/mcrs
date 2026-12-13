@@ -1,12 +1,7 @@
+use crate::AttackBases;
 use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_text::Text;
-
-use crate::AttackBases;
-use crate::EnchantmentClass;
-use crate::ItemAvailability;
-use crate::TooltipDetail;
-use crate::TooltipView;
 
 #[derive(Clone, Copy, Debug)]
 #[non_exhaustive]
@@ -50,4 +45,32 @@ pub struct MapSummary {
     pub id: MapId,
     pub locked: bool,
     pub scale: u8,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum EnchantmentClass {
+    #[default]
+    Other,
+    Curse,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum ItemAvailability {
+    #[default]
+    Enabled,
+    Disabled,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum TooltipDetail {
+    #[default]
+    Basic,
+    Advanced,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum TooltipView {
+    #[default]
+    Standard,
+    Creative,
 }
