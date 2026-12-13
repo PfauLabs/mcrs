@@ -3,7 +3,6 @@ use bevy::prelude::*;
 use mcrs_minecraft_gui_atlas::GuiAtlasLayout;
 use mcrs_minecraft_gui_atlas::GuiTextureId;
 use mcrs_minecraft_gui_primitives::tile_texture;
-use mcrs_minecraft_gui_primitives::{DIM_BOTTOM, DIM_TOP};
 use mcrs_minecraft_gui_scene::GuiBand;
 use mcrs_minecraft_gui_scene::GuiLayer;
 use mcrs_minecraft_gui_scene::GuiQuad;
@@ -16,6 +15,8 @@ use mcrs_minecraft_gui_screen::WorldShown;
 use mcrs_minecraft_render_panorama::{PanoramaDraw, PanoramaView};
 
 const BACKGROUND_TILE: i32 = 32;
+const DIM_TOP: u32 = 0xC010_1010;
+const DIM_BOTTOM: u32 = 0xD010_1010;
 
 #[derive(Component, Default)]
 #[require(GuiLayer = GuiLayer::new(GuiBand::Screen, 0))]
