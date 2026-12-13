@@ -1,7 +1,6 @@
 mod cell_emitter;
 mod cell_frame;
 mod cell_geometry;
-mod cell_group;
 mod cell_lowering;
 mod cell_plan;
 mod jit_code;
@@ -11,7 +10,6 @@ mod noise_plane;
 mod octave_kernel;
 mod pointwise;
 mod skip_guard;
-mod y_octave_table;
 
 pub use cell_frame::CellFrame;
 pub use cell_geometry::CellGeometry;
