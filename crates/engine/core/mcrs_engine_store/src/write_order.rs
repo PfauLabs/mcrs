@@ -1,10 +1,51 @@
 use core::hash::Hash;
 use std::collections::VecDeque;
 
+use mcrs_engine_link::TaskId;
 use rustc_hash::FxHashMap;
 
-use super::dirty::Dirty;
-use super::write_place::WritePlace;
+use crate::versioned_chunk::VersionedChunk;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct WritePlace(u64);
+
+impl WritePlace {
+    pub(crate) const FIRST: Self = Self(0);
+
+    pub(crate) fn following(self) -> Self {
+        Self(self.0.saturating_add(1))
+    }
+}
+
+pub(crate) struct Dirty<C, E> {
+    pub(crate) chunk: VersionedChunk<C>,
+    pub(crate) place: WritePlace,
+    pub(crate) encode: EncodeState<E>,
+    pub(crate) attempt: Attempt,
+}
+
+impl<C, E> Dirty<C, E> {
+    pub(crate) fn new(chunk: VersionedChunk<C>, place: WritePlace) -> Self {
+        Self {
+            chunk,
+            place,
+            encode: EncodeState::Due,
+            attempt: Attempt::First,
+        }
+    }
+}
+
+pub(crate) enum EncodeState<E> {
+    Due,
+    Running(TaskId),
+    Ready(E),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Attempt {
+    First,
+    Retry,
+}
 
 pub(crate) struct Queued<K> {
     pub(crate) key: K,

@@ -2,9 +2,8 @@ use std::collections::VecDeque;
 
 use mcrs_engine_link::{Link, Placement};
 
-use crate::DiskStore;
-use crate::store_answer::StoreAnswer;
-use crate::store_input::StoreInput;
+use crate::disk_store::DiskStore;
+use crate::store_messages::{StoreAnswer, StoreInput};
 use crate::store_stage::{StageOutput, StoreStage};
 
 pub struct SharedStore<D: DiskStore, R> {
@@ -73,11 +72,10 @@ impl<D: DiskStore, R: Copy> SharedStore<D, R> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::BatchRecord;
-    use crate::chunk_version::ChunkVersion;
-    use crate::store_output::StoreOutput;
-    use crate::versioned_chunk::VersionedChunk;
-    use crate::{DiskRead, EncodeEnd, Encoding, MemoryDisk};
+    use crate::MemoryDisk;
+    use crate::disk_store::{BatchRecord, DiskRead, EncodeEnd, Encoding};
+    use crate::store_messages::StoreOutput;
+    use crate::versioned_chunk::{ChunkVersion, VersionedChunk};
 
     #[test]
     fn each_answer_goes_to_the_part_that_asked() {

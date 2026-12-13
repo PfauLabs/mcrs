@@ -1,19 +1,15 @@
-mod chunk_version;
-mod disk;
-mod record;
+mod disk_store;
+mod memory_disk;
 mod shared_store;
-mod store_answer;
-mod store_input;
-mod store_output;
+mod store_messages;
 mod store_stage;
 mod versioned_chunk;
-mod write;
+mod write_order;
 
-pub use chunk_version::ChunkVersion;
-pub use disk::{DiskRead, DiskStore, MemoryDisk};
-pub use record::{BatchRecord, EncodeEnd, Encoding, ForceOutcome, RecordDecision, RecordSize};
+pub use disk_store::{
+    BatchRecord, DiskRead, DiskStore, EncodeEnd, Encoding, ForceOutcome, RecordDecision, RecordSize,
+};
+pub use memory_disk::MemoryDisk;
 pub use shared_store::SharedStore;
-pub use store_answer::StoreAnswer;
-pub use store_input::StoreInput;
-pub use store_output::StoreOutput;
-pub use versioned_chunk::{VersionedChunk, keep_latest};
+pub use store_messages::{StoreAnswer, StoreInput, StoreOutput};
+pub use versioned_chunk::{ChunkVersion, VersionedChunk, keep_latest};
