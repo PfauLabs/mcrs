@@ -10,7 +10,7 @@ use std::task::{Context, Poll, Waker};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
-use crate::schedule::{self, Chunk, Queue, REST, Ranges, Source};
+use crate::schedule::{self, Chunk, Queue, REST, Ranges, Source, WORKERS};
 use crate::{
     Artifact, AssetObject, Directory, Files, INDEX_OBJECTS, IndexLayer, Progress, RELEASE, Release,
     VanillaDataError, font_files, lock, verify,
@@ -18,7 +18,6 @@ use crate::{
 
 const CHUNK: u64 = 1 << 20;
 const READ: usize = 64 << 10;
-pub const WORKERS: usize = 4;
 pub(crate) const FIRST_BACKOFF: Duration = Duration::from_secs(1);
 const MAX_BACKOFF: Duration = Duration::from_secs(30);
 const OBJECT_BODY_TIMEOUT: Duration = Duration::from_secs(60);

@@ -13,6 +13,8 @@ pub(crate) const ASSETS: u32 = 4;
 #[cfg(not(target_family = "wasm"))]
 pub(crate) const REST: u32 = 5;
 
+pub(crate) const WORKERS: usize = 4;
+
 const CHUNK: u64 = 1 << 20;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

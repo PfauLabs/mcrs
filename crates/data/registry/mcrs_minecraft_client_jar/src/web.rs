@@ -10,10 +10,9 @@ use web_sys::{
     Cache, CacheStorage, Headers, ReadableStreamDefaultReader, Request, RequestInit, Response,
 };
 
-use crate::schedule::{self, Queue, Source};
+use crate::schedule::{self, Queue, Source, WORKERS};
 use crate::{AssetObject, Files, INDEX_OBJECTS, IndexLayer, Progress, RELEASE};
 
-const WORKERS: usize = 4;
 const CACHE: &str = "mcrs-client-jar";
 const STALL_MS: i32 = 30_000;
 const OBJECT_BODY_MS: i32 = 60_000;

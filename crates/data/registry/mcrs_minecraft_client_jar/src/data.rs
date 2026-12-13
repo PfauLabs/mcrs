@@ -4,8 +4,9 @@ use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use crate::native::{
-    FIRST_BACKOFF, WORKERS, candidates, download, download_dir, home, locate, read_counting,
+    FIRST_BACKOFF, candidates, download, download_dir, home, locate, read_counting,
 };
+use crate::schedule::WORKERS;
 use crate::{Directory, Progress, RELEASE, Release, VanillaDataError, verify};
 
 const DATA: &str = "data/minecraft/";
