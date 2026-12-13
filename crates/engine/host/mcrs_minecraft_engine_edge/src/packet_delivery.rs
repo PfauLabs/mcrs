@@ -69,7 +69,7 @@ fn disconnect(world: &mut World, session: PlayerSession, reason: Text) {
     let Some(mut socket) = world.get_mut::<ServerSideConnection>(connection) else {
         return;
     };
-    socket.disconnect(ConnectionState::Game, reason).ok();
+    socket.kick(ConnectionState::Game, reason);
     world
         .entity_mut(connection)
         .remove::<ServerSideConnection>();

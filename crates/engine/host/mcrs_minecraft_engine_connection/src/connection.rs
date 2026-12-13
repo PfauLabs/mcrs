@@ -44,13 +44,17 @@ impl ServerSideConnection {
         Ok(())
     }
 
+    pub fn kick(&mut self, state: ConnectionState, reason: Text) {
+        if let Err(error) = self.disconnect(state, reason) {
+            warn!("a disconnect could not be encoded: {error:#}");
+        }
+    }
+
     pub fn reject(&mut self, state: ConnectionState, malformed: &Malformed) {
         if let Some(line) = &malformed.log {
             warn!("{line}");
         }
-        if let Err(error) = self.disconnect(state, malformed.reason()) {
-            warn!("a disconnect could not be encoded: {error:#}");
-        }
+        self.kick(state, malformed.reason());
     }
 }
 

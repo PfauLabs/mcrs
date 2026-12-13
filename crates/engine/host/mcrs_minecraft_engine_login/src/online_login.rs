@@ -35,7 +35,6 @@ use crate::admission_request::request_admission;
 use crate::has_joined_stage::{HasJoinedAnswer, HasJoinedInput, HasJoinedJob, HasJoinedStage};
 use crate::login_clock::ServerTicks;
 use crate::login_settings::LoginSettings;
-use crate::session_state::disconnect;
 use crate::singleplayer_profile::{SingleplayerProfile, hello_profile};
 
 #[derive(Debug)]
@@ -145,7 +144,7 @@ pub(crate) fn refuse_login(
     con: &mut ServerSideConnection,
     reason: Text,
 ) {
-    disconnect(con, ConnectionState::Login, reason);
+    con.kick(ConnectionState::Login, reason);
     commands.entity(connection).remove::<ServerSideConnection>();
 }
 

@@ -2,7 +2,7 @@ use bevy_app::{App, Plugin};
 use bevy_ecs::prelude::{Commands, Entity, On, Query, Res, ResMut};
 use mcrs_minecraft_engine_access::{EditWhitelist, EnforceWhitelist, Whitelist};
 use mcrs_minecraft_engine_connection::ServerSideConnection;
-use mcrs_minecraft_engine_login::{LoginState, client_protocol, disconnect};
+use mcrs_minecraft_engine_login::{LoginState, client_protocol};
 use mcrs_minecraft_engine_shared::GameProfile;
 use mcrs_minecraft_network::ConnectionState;
 
@@ -48,11 +48,7 @@ fn enforce_whitelist(
             continue;
         }
         tracing::info!(name = %profile.username, "disconnected: not whitelisted");
-        disconnect(
-            &mut con,
-            client_protocol(state, login),
-            not_whitelisted_reason(),
-        );
+        con.kick(client_protocol(state, login), not_whitelisted_reason());
         commands.entity(connection).remove::<ServerSideConnection>();
     }
 }

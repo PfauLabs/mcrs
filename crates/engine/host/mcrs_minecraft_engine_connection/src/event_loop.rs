@@ -49,7 +49,7 @@ pub fn run_event_loop(
             match conn.raw.try_recv() {
                 Ok(Some(pkt)) => {
                     if !rate.count(pkt.timestamp, rate_limit) {
-                        conn.disconnect(state, InboundRateLimit::reason()).ok();
+                        conn.kick(state, InboundRateLimit::reason());
                         commands.entity(entity).remove::<ServerSideConnection>();
                         telemetry.kick_flood_total += 1;
                         break;

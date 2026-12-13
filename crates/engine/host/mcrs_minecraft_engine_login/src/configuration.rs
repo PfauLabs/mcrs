@@ -1,7 +1,5 @@
 use crate::join_sources::JoinSources;
-use crate::session_state::{
-    AwaitingConfigurationAck, SessionsById, disconnect, duplicate_login_reason,
-};
+use crate::session_state::{AwaitingConfigurationAck, SessionsById, duplicate_login_reason};
 use bevy_app::{App, Plugin, Update};
 use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::component::Component;
@@ -222,7 +220,7 @@ pub fn on_configuration_ack(
         return;
     }
     if let Some(mut con) = con {
-        disconnect(&mut con, ConnectionState::Game, duplicate_login_reason());
+        con.kick(ConnectionState::Game, duplicate_login_reason());
     }
     commands
         .entity(event.entity)

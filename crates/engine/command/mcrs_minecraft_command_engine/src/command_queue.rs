@@ -53,12 +53,10 @@ pub(crate) fn reject_illegal_command_line(
     let Ok(mut connection) = connections.get_mut(event.entity) else {
         return;
     };
-    connection
-        .disconnect(
-            ConnectionState::Game,
-            Text::translate("multiplayer.disconnect.illegal_characters", vec![]),
-        )
-        .ok();
+    connection.kick(
+        ConnectionState::Game,
+        Text::translate("multiplayer.disconnect.illegal_characters", vec![]),
+    );
     commands
         .entity(event.entity)
         .remove::<ServerSideConnection>();

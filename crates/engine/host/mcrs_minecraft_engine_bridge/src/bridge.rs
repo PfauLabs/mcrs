@@ -405,7 +405,7 @@ fn dispatch_listed(
             && layer_one.pings.overdue(layer_one.now)
         {
             let reason = Text::translate("disconnect.timeout", []);
-            conn.disconnect(ConnectionState::Game, reason).ok();
+            conn.kick(ConnectionState::Game, reason);
             commands.entity(entity).remove::<ServerSideConnection>();
             continue;
         }
@@ -810,8 +810,7 @@ pub fn bridge_inbound(
             match conn.raw.try_recv() {
                 Ok(Some(pkt)) => {
                     if !rate.count(pkt.timestamp, rate_limit) {
-                        conn.disconnect(ConnectionState::Game, InboundRateLimit::reason())
-                            .ok();
+                        conn.kick(ConnectionState::Game, InboundRateLimit::reason());
                         commands.entity(entity).remove::<ServerSideConnection>();
                         telemetry.kick_flood_total += 1;
                         break;
@@ -841,8 +840,7 @@ pub fn bridge_inbound(
                     if let Action::Disconnect(refused) = action {
                         match refused.translation_key() {
                             Some(key) => {
-                                conn.disconnect(ConnectionState::Game, Text::translate(key, []))
-                                    .ok();
+                                conn.kick(ConnectionState::Game, Text::translate(key, []));
                             }
                             None => conn.reject(
                                 ConnectionState::Game,

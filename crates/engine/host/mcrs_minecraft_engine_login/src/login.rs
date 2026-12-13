@@ -34,9 +34,7 @@ use crate::online_login::{
     complete_has_joined_call, complete_key_exchange, finish_has_joined_calls, finish_key_tasks,
     handle_key_packet, handle_key_packet_26_3, handle_options_applied, refuse_login,
 };
-use crate::session_state::{
-    LoginState, SessionsById, client_protocol, disconnect, duplicate_login_reason,
-};
+use crate::session_state::{LoginState, SessionsById, client_protocol, duplicate_login_reason};
 pub use crate::singleplayer_profile::SingleplayerProfile;
 use crate::singleplayer_profile::hello_profile;
 
@@ -310,8 +308,7 @@ impl Admission<'_, '_> {
         let Ok((mut con, &state, &login, _)) = self.session_connections.get_mut(connection) else {
             return;
         };
-        disconnect(
-            &mut con,
+        con.kick(
             client_protocol(state, Some(&login)),
             ForwardingRefusal::UnexpectedAnswer.reason(),
         );
@@ -377,7 +374,7 @@ impl Admission<'_, '_> {
             must_wait = true;
             if let Some((other_connection, mut other, state)) = other {
                 tracing::info!(name = %profile.username, "a new login under the same id ends the session");
-                disconnect(&mut other, state, duplicate_login_reason());
+                other.kick(state, duplicate_login_reason());
                 self.commands
                     .entity(other_connection)
                     .remove::<ServerSideConnection>();
@@ -504,7 +501,7 @@ fn end_slow_logins(
             continue;
         }
         tracing::info!(name = ?profile.map(|profile| &profile.username), "login timed out");
-        disconnect(&mut con, client_protocol(state, login), slow_login_reason());
+        con.kick(client_protocol(state, login), slow_login_reason());
         commands.entity(connection).remove::<ServerSideConnection>();
         let (Some(LoginState::AwaitingDeparture), Some(profile)) = (login, profile) else {
             continue;
@@ -558,7 +555,7 @@ pub(crate) fn handle_login_acknowledged(
         return;
     }
     if login != Some(&LoginState::Accepted) {
-        disconnect(&mut con, state, premature_acknowledgement_reason());
+        con.kick(state, premature_acknowledgement_reason());
         commands
             .entity(event.entity)
             .remove::<ServerSideConnection>();

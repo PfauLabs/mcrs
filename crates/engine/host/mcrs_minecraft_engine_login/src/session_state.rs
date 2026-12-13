@@ -35,12 +35,6 @@ pub fn client_protocol(state: ConnectionState, login: Option<&LoginState>) -> Co
     }
 }
 
-pub fn disconnect(con: &mut ServerSideConnection, state: ConnectionState, reason: Text) {
-    if let Err(error) = con.disconnect(state, reason) {
-        tracing::warn!("a disconnect could not be encoded: {error:#}");
-    }
-}
-
 #[derive(SystemParam)]
 pub struct SessionsById<'w, 's> {
     anchors: Query<
