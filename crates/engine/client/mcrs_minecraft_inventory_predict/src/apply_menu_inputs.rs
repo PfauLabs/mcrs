@@ -21,7 +21,9 @@ pub(crate) fn apply_menu_inputs(mut inputs: MessageReader<MenuInput>, mut comman
             }
             MenuAction::Close => {
                 commands.queue(move |world: &mut World| {
-                    world.run_system_cached_with(close_menu, viewer).ok();
+                    if let Err(error) = world.run_system_cached_with(close_menu, viewer) {
+                        tracing::warn!(%error, "the client closes no predicted menu");
+                    }
                 });
             }
             _ => {}

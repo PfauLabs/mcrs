@@ -118,9 +118,9 @@ pub(crate) fn predict_creative(world: &mut World, viewer: Entity, creative: Crea
         {
             counter.add_drops(scratch.drops.len());
         }
-        world
-            .run_system_cached_with(send_creative, &mut *scratch)
-            .ok();
+        if let Err(error) = world.run_system_cached_with(send_creative, &mut *scratch) {
+            tracing::warn!(%error, "the client sends no creative stack");
+        }
     });
 }
 
