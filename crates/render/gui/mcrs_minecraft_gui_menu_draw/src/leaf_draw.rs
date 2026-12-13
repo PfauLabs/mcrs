@@ -5,7 +5,7 @@ use mcrs_minecraft_widget_kernel::checkbox_label_origin;
 
 use crate::edit_box_draw::draw_edit_box;
 use crate::tab_bar_draw::draw_tab_bar;
-use mcrs_minecraft_font::Font;
+use mcrs_minecraft_font::{Font, Weight};
 use mcrs_minecraft_gui_atlas::GuiAtlasLayout;
 use mcrs_minecraft_gui_atlas::GuiSpriteId;
 use mcrs_minecraft_gui_menu::Menu;
@@ -155,7 +155,15 @@ fn draw_caption(widget: &Widget, now_ms: u64, font: &Font, out: &mut impl QuadSi
             let origin = checkbox_label_origin(widget.rect(), count).ivec2();
             for (line, text) in (0..).zip(caption.lines()) {
                 let at = origin + IVec2::new(0, LINE_HEIGHT * line);
-                draw_str(font, at.as_vec2(), text, color, false, Shadow::Drawn, out);
+                draw_str(
+                    font,
+                    at.as_vec2(),
+                    text,
+                    color,
+                    Weight::Regular,
+                    Shadow::Drawn,
+                    out,
+                );
             }
             false
         }
@@ -167,7 +175,7 @@ fn draw_caption(widget: &Widget, now_ms: u64, font: &Font, out: &mut impl QuadSi
                         origin.ivec2().as_vec2(),
                         text,
                         color,
-                        false,
+                        Weight::Regular,
                         Shadow::Drawn,
                         out,
                     );
@@ -194,7 +202,7 @@ fn draw_caption(widget: &Widget, now_ms: u64, font: &Font, out: &mut impl QuadSi
                         origin.as_vec2(),
                         start,
                         color,
-                        false,
+                        Weight::Regular,
                         Shadow::Drawn,
                         out,
                     );
@@ -203,7 +211,7 @@ fn draw_caption(widget: &Widget, now_ms: u64, font: &Font, out: &mut impl QuadSi
                         Vec2::new(x, origin.y as f32),
                         ELLIPSIS,
                         color,
-                        false,
+                        Weight::Regular,
                         Shadow::Drawn,
                         out,
                     );
@@ -214,7 +222,7 @@ fn draw_caption(widget: &Widget, now_ms: u64, font: &Font, out: &mut impl QuadSi
                         origin.as_vec2(),
                         caption,
                         color,
-                        false,
+                        Weight::Regular,
                         Shadow::Drawn,
                         out,
                     );
@@ -243,7 +251,7 @@ fn cut_room(widget: &Widget, text_width: i32, font: &Font) -> Option<i32> {
 fn cut_end(font: &Font, text: &str, room: i32) -> usize {
     let mut width = 0.0;
     for (index, ch) in text.char_indices() {
-        width += font.advance(ch, false);
+        width += font.advance(ch, Weight::Regular);
         if width > room as f32 {
             return index;
         }

@@ -292,7 +292,7 @@ pub fn span_quads(
     let mut glyphs = Vec::new();
     let mut x = start.x;
     for span in spans {
-        let chars = span.text.chars().map(|ch| (ch, span.bold));
+        let chars = span.text.chars().map(|ch| (ch, span.weight()));
         let color = forced.unwrap_or(span.color);
         x = draw_glyphs(
             font,
@@ -338,6 +338,7 @@ pub fn span_quads(
 mod tests {
     use super::*;
     use mcrs_minecraft_client_column_cache::yaw_of;
+    use mcrs_minecraft_font::Weight;
     use mcrs_minecraft_gui_primitives::gui_test_assets::{corpus_font, corpus_language};
     use serde::Deserialize;
 
@@ -771,7 +772,7 @@ mod tests {
             assert!(line.iter().all(|quad| quad.color == 0xFF00_00FF));
             assert!(matches!(line[0].source, ImageSource::Bitmap { .. }));
             assert_eq!(line[1].source, ImageSource::Missing);
-            assert_eq!(line[1].corners[0].x, font.advance('a', false));
+            assert_eq!(line[1].corners[0].x, font.advance('a', Weight::Regular));
             assert!(matches!(line[2].source, ImageSource::Bitmap { .. }));
             assert_eq!(line[3].corners[0].x - line[2].corners[0].x, 1.0);
             assert!(line[0].corners[0].z > out[0].corners[0].z);

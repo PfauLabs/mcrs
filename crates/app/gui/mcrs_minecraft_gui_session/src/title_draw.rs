@@ -6,7 +6,7 @@ use bevy::time::Real;
 use mcrs_minecraft_gui_geometry::GuiExtent;
 
 use crate::title_screen::{TitleScreen, TitleText, notice_lines, version_text};
-use mcrs_minecraft_font::Font;
+use mcrs_minecraft_font::{Font, Weight};
 use mcrs_minecraft_gui_atlas::GuiAtlasLayout;
 use mcrs_minecraft_gui_atlas::GuiTextureId;
 use mcrs_minecraft_gui_menu::Menu;
@@ -81,7 +81,15 @@ pub(crate) fn draw(
     );
     for TitleText { text, at } in &texts.lines {
         let origin = Vec2::new(at.x as f32, at.y as f32);
-        draw_str(&font, origin, text, WHITE, false, Shadow::Drawn, &mut out);
+        draw_str(
+            &font,
+            origin,
+            text,
+            WHITE,
+            Weight::Regular,
+            Shadow::Drawn,
+            &mut out,
+        );
     }
 }
 

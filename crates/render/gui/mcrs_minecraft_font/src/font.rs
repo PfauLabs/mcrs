@@ -6,7 +6,7 @@ use bevy_math::IVec2;
 use crate::event_index::EventIndex;
 use crate::font_definition::{BitmapPage, FontOptions, Kind, Loading, Source};
 use crate::font_error::FontError;
-use crate::font_glyph::{Glyph, ImageSource, MISSING};
+use crate::font_glyph::{Glyph, ImageSource, MISSING, Weight};
 use crate::font_notice::FontNotice;
 use crate::font_unihex::{CELL_BYTES, InflatedFile};
 use mcrs_minecraft_resource_pack::PackFiles;
@@ -87,15 +87,19 @@ impl Font {
         hex.rasterise(ch, &mut cell).then_some(cell)
     }
 
-    pub fn advance(&self, ch: char, bold: bool) -> f32 {
+    pub fn advance(&self, ch: char, weight: Weight) -> f32 {
         let glyph = self.glyph(ch);
-        glyph.advance + if bold { glyph.offset } else { 0.0 }
+        glyph.advance
+            + match weight {
+                Weight::Regular => 0.0,
+                Weight::Bold => glyph.offset,
+            }
     }
 
     pub fn exact_width(&self, spans: &[Span]) -> f32 {
         spans
             .iter()
-            .flat_map(|span| span.text.chars().map(|ch| self.advance(ch, span.bold)))
+            .flat_map(|span| span.text.chars().map(|ch| self.advance(ch, span.weight())))
             .sum()
     }
 
@@ -104,8 +108,8 @@ impl Font {
     }
 
     pub fn exact_str_width(&self, text: &str) -> f32 {
-        styled(text, false)
-            .map(|(ch, bold)| self.advance(ch, bold))
+        styled(text, Weight::Regular)
+            .map(|(ch, weight)| self.advance(ch, weight))
             .sum()
     }
 
@@ -114,7 +118,8 @@ impl Font {
     }
 }
 
-pub fn styled(text: &str, mut bold: bool) -> impl Iterator<Item = (char, bool)> + '_ {
+pub fn styled(text: &str, weight: Weight) -> impl Iterator<Item = (char, Weight)> + '_ {
+    let mut bold = weight == Weight::Bold;
     let mut chars = text.chars().peekable();
     std::iter::from_fn(move || {
         loop {
@@ -130,7 +135,7 @@ pub fn styled(text: &str, mut bold: bool) -> impl Iterator<Item = (char, bool)> 
                 };
                 continue;
             }
-            return Some((ch, bold));
+            return Some((ch, if bold { Weight::Bold } else { Weight::Regular }));
         }
     })
 }
@@ -169,6 +174,14 @@ pub struct Span {
 }
 
 impl Span {
+    pub fn weight(&self) -> Weight {
+        if self.bold {
+            Weight::Bold
+        } else {
+            Weight::Regular
+        }
+    }
+
     pub fn new(text: impl Into<String>, color: u32) -> Self {
         Self {
             text: text.into(),
@@ -197,7 +210,7 @@ pub fn span_at<'s>(
     let mut x = origin.x as f32;
     for span in spans {
         for ch in span.text.chars() {
-            let right = x + font.advance(ch, span.bold);
+            let right = x + font.advance(ch, span.weight());
             if x <= point.x as f32 && (point.x as f32) < right {
                 return Some(span);
             }

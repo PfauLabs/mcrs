@@ -2,7 +2,7 @@ use bevy::math::{IRect, IVec2};
 use mcrs_minecraft_client_widget::{TabSprite, Widget, WidgetKind};
 use mcrs_minecraft_widget_kernel::TabBar;
 
-use mcrs_minecraft_font::Font;
+use mcrs_minecraft_font::{Font, Weight};
 use mcrs_minecraft_gui_atlas::GuiAtlasLayout;
 use mcrs_minecraft_gui_atlas::GuiSpriteId;
 use mcrs_minecraft_gui_atlas::GuiTextureId;
@@ -108,7 +108,7 @@ pub(crate) fn draw_tab_bar(
             layout.origin.ivec2().as_vec2(),
             &tab.label,
             color,
-            false,
+            Weight::Regular,
             Shadow::Drawn,
             out,
         );

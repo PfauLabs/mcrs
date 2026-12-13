@@ -5,7 +5,7 @@ use mcrs_minecraft_client_local_world::WorldTypes;
 use mcrs_minecraft_gui_geometry::{GuiExtent, GuiPoint, GuiRect};
 
 use mcrs_minecraft_client_widget::Widget;
-use mcrs_minecraft_font::{ClientLanguage, Font};
+use mcrs_minecraft_font::{ClientLanguage, Font, Weight};
 use mcrs_minecraft_gui_menu::WidgetScreen;
 use mcrs_minecraft_gui_menu_draw::MenuLayer;
 use mcrs_minecraft_gui_primitives::Shadow;
@@ -128,6 +128,14 @@ pub(crate) fn draw(
             &mut out,
         );
         let origin = Vec2::new(placed.text.x as f32, placed.text.y as f32);
-        draw_str(font, origin, text, WHITE, false, Shadow::Drawn, &mut out);
+        draw_str(
+            font,
+            origin,
+            text,
+            WHITE,
+            Weight::Regular,
+            Shadow::Drawn,
+            &mut out,
+        );
     }
 }

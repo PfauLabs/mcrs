@@ -153,7 +153,7 @@ fn cut(font: &Font, spans: Vec<Span>) -> Vec<Span> {
     let mut kept = Vec::new();
     for mut span in spans {
         let end = span.text.char_indices().find_map(|(index, ch)| {
-            width += font.advance(ch, span.bold);
+            width += font.advance(ch, span.weight());
             (width > room).then_some(index)
         });
         let color = span.color;

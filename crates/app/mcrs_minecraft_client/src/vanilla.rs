@@ -482,6 +482,7 @@ mod tests {
 
     mod jar {
         use super::*;
+        use mcrs_minecraft_font::Weight;
 
         #[test]
         fn the_delivered_font_files_draw_the_progress_line() {
@@ -498,7 +499,10 @@ mod tests {
             assert_eq!(pages.len(), 3);
             assert!(pages.iter().any(|(_, page)| page.width() == 128));
             for ch in "0123456789./ MB%".chars() {
-                assert!(font.advance(ch, false) > 0.0, "{ch:?} has no advance");
+                assert!(
+                    font.advance(ch, Weight::Regular) > 0.0,
+                    "{ch:?} has no advance"
+                );
             }
         }
     }

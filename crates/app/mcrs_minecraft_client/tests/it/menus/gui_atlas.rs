@@ -3,6 +3,7 @@ use mcrs_minecraft_gui_atlas::StitchRequest;
 use mcrs_minecraft_gui_atlas::{BLANK, GUI_TEXTURES, GuiAtlasParts};
 
 use bevy::prelude::*;
+use mcrs_minecraft_font::Weight;
 use mcrs_minecraft_gui_atlas::StitchRequests;
 use mcrs_minecraft_gui_container::inventory_clicks::InventoryClicksPlugin;
 use mcrs_minecraft_gui_creative::creative_screen_plugin::CreativeScreenPlugin;
@@ -62,7 +63,7 @@ fn the_gui_atlas_holds_every_region_and_the_digit_widths() {
         atlas.region("gamemode_switcher/slot").size(),
         IVec2::new(26, 26)
     );
-    assert_eq!(corpus_font().advance('7', false), 6.0);
+    assert_eq!(corpus_font().advance('7', Weight::Regular), 6.0);
     assert_eq!(glint.width(), 128);
     assert!(image.height() <= 2048);
     let blank = atlas.region(BLANK);

@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::sync::LazyLock;
 
 use crate::corpus::font_of_one_provider;
-use mcrs_minecraft_font::{Font, FontOptions, ImageSource, Span, Toggle};
+use mcrs_minecraft_font::{Font, FontOptions, ImageSource, Span, Toggle, Weight};
 use mcrs_minecraft_gui_atlas::inflate_zip;
 use mcrs_minecraft_resource_set::resource_set::ResourceSet;
 use serde::Deserialize;
@@ -175,7 +175,7 @@ fn every_dumped_glyph_has_the_provider_advances_offsets_and_box_of_the_game() {
                 "{name}"
             );
             assert_eq!(glyph.advance, entry.advance, "{name}");
-            assert_eq!(font.advance(ch, true), entry.advance_bold, "{name}");
+            assert_eq!(font.advance(ch, Weight::Bold), entry.advance_bold, "{name}");
             assert_eq!(glyph.offset, entry.bold_offset, "{name}");
             assert_eq!(glyph.offset, entry.shadow_offset, "{name}");
             let size = glyph.image.map(|image| match image.source {

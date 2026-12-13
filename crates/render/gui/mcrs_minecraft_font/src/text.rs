@@ -5,6 +5,7 @@ use mcrs_minecraft_text::RgbColor;
 use mcrs_minecraft_text_flatten::{GlyphFont, Projection, UnitBudget, flatten};
 
 use crate::font::{Font, Span};
+use crate::font_glyph::Weight;
 use crate::language::ClientLanguage;
 use crate::span_events::{Interner, SpanEvents};
 
@@ -84,7 +85,7 @@ pub fn wrap(spans: &[Span], width: i32, style: Wrap, font: &Font, rows: &mut Vec
         *used = 0.0;
         if !tooltip {
             row.push(Span::new(" ", 0xFFFF_FFFF));
-            *used = font.advance(' ', false);
+            *used = font.advance(' ', Weight::Regular);
         }
     };
     for span in spans {
@@ -93,7 +94,7 @@ pub fn wrap(spans: &[Span], width: i32, style: Wrap, font: &Font, rows: &mut Vec
                 start_row(&mut row, &mut used, rows);
                 continue;
             }
-            let advance = font.advance(c, span.bold);
+            let advance = font.advance(c, span.weight());
             if used + advance > width && used > 0.0 {
                 if tooltip && c == ' ' {
                     start_row(&mut row, &mut used, rows);

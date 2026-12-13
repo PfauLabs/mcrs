@@ -16,7 +16,7 @@ use mcrs_minecraft_player_holders::PlayerHolders;
 
 use crate::creative_screen_state::CreativeScreenState;
 use crate::creative_tab_content::CreativeTabContent;
-use mcrs_minecraft_font::{ClientLanguage, Font, Span};
+use mcrs_minecraft_font::{ClientLanguage, Font, Span, Weight};
 use mcrs_minecraft_gui_atlas::GuiAtlasLayout;
 use mcrs_minecraft_gui_container::menu_label_text::LABEL_COLOR;
 use mcrs_minecraft_gui_container::menu_screen;
@@ -220,7 +220,7 @@ fn creative_screen(
             (top_left + CreativeGeometry::TITLE.ivec2()).as_vec2(),
             frame.language.get(tab.title_key()),
             LABEL_COLOR,
-            false,
+            Weight::Regular,
             Shadow::Omitted,
             &mut out,
         );

@@ -4,7 +4,7 @@ use mcrs_minecraft_item::ItemHoverMap;
 
 use crate::chat_view::{GRAY, RED};
 use mcrs_minecraft_font::text_spans;
-use mcrs_minecraft_font::{ClientLanguage, Font, Span};
+use mcrs_minecraft_font::{ClientLanguage, Font, Span, Weight};
 use mcrs_minecraft_gui_primitives::Shadow;
 use mcrs_minecraft_gui_primitives::{draw_str, draw_text};
 use mcrs_minecraft_gui_scene::GuiQuad;
@@ -150,7 +150,7 @@ pub(super) fn hint_lines(
                     at.as_vec2(),
                     screen.usage_text(range.clone()),
                     GRAY,
-                    false,
+                    Weight::Regular,
                     Shadow::Drawn,
                     out,
                 );
@@ -161,7 +161,7 @@ pub(super) fn hint_lines(
                     at.as_vec2(),
                     language.get(key),
                     RED,
-                    false,
+                    Weight::Regular,
                     Shadow::Drawn,
                     out,
                 );

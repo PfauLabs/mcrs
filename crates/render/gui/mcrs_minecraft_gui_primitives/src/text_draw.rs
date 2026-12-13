@@ -47,7 +47,7 @@ fn draw_spans(
         x = draw_glyphs(
             font,
             Vec2::new(x, origin.y as f32),
-            span.text.chars().map(|ch| (ch, span.bold)),
+            span.text.chars().map(|ch| (ch, span.weight())),
             tint(span.color),
             shadow,
             out,
@@ -60,27 +60,26 @@ pub fn draw_str(
     origin: Vec2,
     text: &str,
     color: u32,
-    bold: bool,
+    weight: Weight,
     shadow: Shadow,
     out: &mut impl QuadSink,
 ) -> f32 {
-    draw_glyphs(font, origin, styled(text, bold), color, shadow, out)
+    draw_glyphs(font, origin, styled(text, weight), color, shadow, out)
 }
 
 pub fn draw_glyphs(
     font: &Font,
     origin: Vec2,
-    glyphs: impl Iterator<Item = (char, bool)>,
+    glyphs: impl Iterator<Item = (char, Weight)>,
     color: u32,
     shadow: Shadow,
     out: &mut impl QuadSink,
 ) -> f32 {
     let mut x = origin.x;
-    for (ch, bold) in glyphs {
-        let (weight, strikes) = if bold {
-            (Weight::Bold, 2)
-        } else {
-            (Weight::Regular, 1)
+    for (ch, weight) in glyphs {
+        let strikes = match weight {
+            Weight::Bold => 2,
+            Weight::Regular => 1,
         };
         let glyph = font.glyph(ch);
         if let Some(image) = glyph.image {
@@ -97,7 +96,11 @@ pub fn draw_glyphs(
                 }
             }
         }
-        x += glyph.advance + if bold { glyph.offset } else { 0.0 };
+        x += glyph.advance
+            + match weight {
+                Weight::Bold => glyph.offset,
+                Weight::Regular => 0.0,
+            };
     }
     x
 }
@@ -130,13 +133,13 @@ mod tests {
                     Vec2::ZERO,
                     text,
                     0,
-                    false,
+                    Weight::Regular,
                     Shadow::Drawn,
                     &mut Vec::new(),
                 );
                 assert_eq!(end, font.exact_str_width(text), "{text}");
             }
-            assert_eq!(font.exact_str_width("§lA"), font.advance('A', true));
+            assert_eq!(font.exact_str_width("§lA"), font.advance('A', Weight::Bold));
         }
 
         #[test]

@@ -3,7 +3,7 @@ use mcrs_minecraft_client_widget::Widget;
 use mcrs_minecraft_edit_box::{EditBox, EditBoxFrame, EditBoxHighlight, EditBoxPart};
 use mcrs_minecraft_gui_geometry::GuiPoint;
 
-use mcrs_minecraft_font::{Font, Span};
+use mcrs_minecraft_font::{Font, Span, Weight};
 use mcrs_minecraft_gui_atlas::GuiAtlasLayout;
 use mcrs_minecraft_gui_atlas::GuiSpriteId;
 use mcrs_minecraft_gui_menu::Menu;
@@ -99,7 +99,7 @@ fn draw_run(font: &Font, at: GuiPoint, text: &str, color: u32, out: &mut impl Qu
         at.ivec2().as_vec2(),
         text,
         color,
-        false,
+        Weight::Regular,
         Shadow::Drawn,
         out,
     );

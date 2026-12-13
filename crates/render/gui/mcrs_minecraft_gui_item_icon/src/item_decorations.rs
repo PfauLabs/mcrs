@@ -3,7 +3,7 @@ use std::io::Write;
 use bevy::color::{ColorToPacked, Hsva, Srgba};
 use bevy::math::{IRect, IVec2, Vec2};
 
-use mcrs_minecraft_font::Font;
+use mcrs_minecraft_font::{Font, Weight};
 
 use mcrs_minecraft_gui_primitives::{Shadow, draw_str};
 use mcrs_minecraft_gui_scene::GuiQuad;
@@ -72,7 +72,7 @@ impl Decorated {
             Vec2::new(x as f32, (origin.y + 6 + 3) as f32),
             text,
             color,
-            false,
+            Weight::Regular,
             Shadow::Drawn,
             out,
         );
