@@ -1,6 +1,8 @@
 use bevy_app::{App, AppExit, Plugin};
-use bevy_asset::AssetServer;
-use bevy_asset::io::{AssetReaderError, AssetSourceId, ErasedAssetReader};
+use bevy_asset::{
+    AssetServer,
+    io::{AssetReaderError, AssetSourceId, ErasedAssetReader},
+};
 use bevy_ecs::prelude::*;
 use bevy_state::prelude::*;
 use bevy_tasks::futures_lite::StreamExt;
@@ -8,11 +10,9 @@ use mcrs_minecraft_assets::{AppState, LoadedRegistryAssets};
 use mcrs_minecraft_registries::{CurrentRegistries, Registries};
 use mcrs_minecraft_registry_load::RegistryAdditions;
 use mcrs_minecraft_resource::ResourceLocationBuf;
-use std::collections::BTreeSet;
-use std::path::Path;
+use std::{collections::BTreeSet, path::Path};
 
-use crate::template_asset::{TemplateAsset, WorldgenAssetsPlugin};
-use crate::template_handle::template_path;
+use crate::template_asset::{TemplateAsset, WorldgenAssetsPlugin, template_path};
 use mcrs_minecraft_worldgen_builtin::add_vanilla_worldgen;
 use mcrs_minecraft_worldgen_generator::template_names::named_templates;
 
@@ -218,7 +218,7 @@ mod tests {
 
     #[test]
     fn a_template_named_only_by_an_extra_pack_pool_is_requested() {
-        use crate::template_handle::template_handle;
+        use crate::template_asset::template_handle;
         use bevy_app::{App, TaskPoolPlugin};
         use bevy_asset::io::AssetSourceBuilder;
         use bevy_asset::io::memory::MemoryAssetReader;

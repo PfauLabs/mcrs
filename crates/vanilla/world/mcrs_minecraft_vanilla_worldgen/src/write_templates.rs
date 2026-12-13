@@ -6,8 +6,7 @@ use mcrs_minecraft_worldgen_generator::template_names::named_templates;
 use mcrs_minecraft_worldgen_staging::WorldgenTemplates;
 use tracing::error;
 
-use crate::template_asset::TemplateAsset;
-use crate::template_handle::template_handle;
+use crate::template_asset::{TemplateAsset, template_handle};
 
 pub(crate) fn write_templates(
     (asset_server, assets): (Res<AssetServer>, Res<Assets<TemplateAsset>>),

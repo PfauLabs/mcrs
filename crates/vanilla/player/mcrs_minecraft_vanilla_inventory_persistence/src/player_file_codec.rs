@@ -104,6 +104,3 @@ fn file_key(error: FileError) -> &'static str {
 
 #[derive(Component, Clone, Debug, Default, PartialEq)]
 pub(crate) struct KeptEquipment(pub(crate) NbtCompound);
-
-#[derive(Component, Clone, Debug, Default, PartialEq)]
-pub(crate) struct KeptEquipment(pub(crate) NbtCompound);
