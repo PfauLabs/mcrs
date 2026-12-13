@@ -5,8 +5,8 @@ use crate::filter::Filter;
 use crate::metadata::{self, Metadata};
 use crate::pack::PackKind;
 use crate::{
-    AvailablePack, Features, KnownPack, PackDiagnostic, PackSelection, PackStack, SelectedStack,
-    StackedPack, VANILLA_PACK,
+    AvailablePack, Features, KnownPack, PackDiagnostic, PackSelection, PackStack, StackedPack,
+    VANILLA_PACK,
 };
 
 struct Candidate<'a> {
@@ -199,6 +199,11 @@ fn stacked(chosen: Vec<&Candidate<'_>>, diagnostics: &mut Vec<PackDiagnostic>) -
         });
     }
     packs
+}
+
+pub struct SelectedStack {
+    pub stack: PackStack,
+    pub diagnostics: Vec<PackDiagnostic>,
 }
 
 pub fn pack_stack(
