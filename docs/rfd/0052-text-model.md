@@ -180,15 +180,13 @@ A map is read in one pass:
 
 - The style fields and `extra` are read straight into their typed values. An error in one of them
   is an error of the text (TXT-STY-001). A repeated key keeps its last value.
-- `with` is read straight into its arguments, as on `main`. Section "Known deviations" gives the
-  cost.
-- Each key of a content kind of section 1.1 of the specification is kept as an NBT tag in one
-  buffer. A repeated key keeps its last value, as a repeated style key does. The reader skips each
-  other key and does not read its value (TXT-SAV-006).
+- Each key of a content kind of section 1.1 of the specification goes into one buffer, also
+  `with`. Section "The buffer of a text map" gives the buffer value. A repeated key keeps its last
+  value, as a repeated style key does. The reader skips each other key and does not read its value
+  (TXT-SAV-006).
 - After the last key, the visitor reads the content from the buffer, kind by kind, in the order
-  of TXT-SAV-005. An error in a field rules out only the kind of that field, when the buffer holds
-  the value. A value that an NBT tag cannot hold is an error of the text. Section "Known
-  deviations" gives the cases.
+  of TXT-SAV-005. An error in a field rules out only the kind of that field. A wrong form in the
+  buffer becomes an error only when a kind reads that field.
 
 Another design reads each content key into a typed slot as the key arrives. That design cannot
 give TXT-SAV-005, for two reasons:
@@ -199,28 +197,44 @@ give TXT-SAV-005, for two reasons:
   an object. `separator` is lenient in `nbt` and strict in a selector (TXT-SAV-007). A failed typed
   read also consumes the value, and not each format can go on after a type error.
 
-### Known deviations
+### The buffer of a text map
 
-The reader of this RFD has these deviations from the specification. `main` has each of them too.
+Proposed: the buffer value is a small enum in `text.rs`. It is private to the crate.
 
-- **A JSON boolean in a buffered text becomes a number.** A separator, an object fallback, the
-  value of `show_text` and the name of `show_entity` pass through an NBT tag. NBT has no boolean,
-  so a JSON `true` becomes the byte 1. Thus
-  `{"selector":"@a","separator":{"translate":"k","with":[true]}}` gives the argument `1`, against
-  TXT-CNT-004. At the top level, the argument stays `true`. The buffer is a copy of these nested
-  texts into tags, which section "Options not chosen" rejects for the whole input.
-- **A content key with a value that an NBT tag cannot hold.** JSON `null` is such a value. So
-  `{"text":"ok","translate":null}` is an error, where TXT-SAV-005 gives the literal `ok`.
-- **An error in `with`.** `with` is read straight, so `{"text":"a","with":5}` is an error.
-  TXT-CNT-002 makes `with` a field of `translatable`, and TXT-SAV-007 makes that kind not valid.
-  So the specification gives the literal `a`. A buffered `with` would lose the JSON booleans of
-  its arguments, as the first deviation shows.
-- **An unknown key in a nested map, by reading.** The maps of a hover event, a click event and
-  `score` are still read into an NBT compound. An unknown key with a `null` value is then an
-  error, against TXT-SAV-006.
+```rust
+enum Buffered {
+    Null,
+    Bool(bool),
+    Tag(NbtTag),
+    List(Vec<Buffered>),
+    Map(Vec<(String, Buffered)>),
+}
+```
 
-One change removes all four: a buffer value that keeps a JSON scalar and marks a wrong form until
-the content kind is chosen, or a `DeserializeSeed` for each content kind. That change is separate.
+- `Null` and `Bool` keep the two JSON scalars that NBT does not have. `Tag` holds a string, a
+  number or an NBT array, as `NbtTag` reads it. `List` and `Map` keep the other values without
+  loss.
+- The buffer accepts each form. A wrong form stays in the buffer as a mark. The mark becomes an
+  error only when the chosen kind reads the field.
+- `Buffered` is a deserializer over the error type of the input. It moves each string and each tag
+  to the reader and does not copy them. It does not enter the NBT mode of `from_tag`, so each value
+  keeps the rules of its input format.
+- `tagged_compound` reads the map of a hover event and of a click event into a `Map`, because
+  `action` can come last.
+
+The buffer gives the result of the specification where `main` does not:
+
+| Input | `main` | This reader | Rule |
+|-------|--------|-------------|------|
+| `{"selector":"@a","separator":{"translate":"k","with":[true]}}` | argument `1` | argument `true` | TXT-CNT-004 |
+| `{"text":"ok","translate":null}` | error | literal `ok` | TXT-SAV-005 |
+| `{"text":"a","with":5}` | error | literal `a` | TXT-SAV-007 |
+| `{"text":"a","hover_event":{"action":"show_text","value":"v","junk":null}}` | error | literal `a` with a hover | TXT-SAV-006 |
+
+The cost: each string, list and map in the buffer allocates once, as an NBT tag does on `main`.
+`with` is new in the buffer. A translation with arguments adds 1 vector. Each list or map in an
+argument adds 1 vector. This cost is on the decode of a text, and no rule names that path as a hot
+path. Not measured. The buffer names no type of the grammar, so it does not join the tangle.
 
 The error path of a map over a text does not change. `TextMap::at` and `TextMap::at_index` add
 each step, so an error in the second argument of the third child reads `extra[2].with[1]`.
@@ -245,9 +259,10 @@ So `style.rs`, `text_content.rs` and `hover_event.rs` end. Proposed:
 - `DataSource` and `ScoreboardValueContent` live in `data_source.rs`.
 - The readers of the `uuid` forms and the readers of a field of the buffer live in `text.rs`.
   `text.rs` is their one caller, and RFD 51 says that a step of one caller lives with that
-  caller. So `uuid_form.rs` ends. `tagged_compound.rs` keeps `tagged_compound` and `variant`,
-  which `click_event.rs` and `text.rs` call.
-- `src/` then has 12 entries. `text.rs` has 963 lines with its tests.
+  caller. So `uuid_form.rs` ends. `tagged_compound` and `variant` read into the buffer, so they
+  move into `text.rs`, and `tagged_compound.rs` ends. `click_event.rs` calls them.
+- `src/` then has 11 entries. `text.rs` has 963 lines with its tests before the buffer. The buffer
+  and the two readers add about 90 lines, estimated.
 
 Each of the two kept files holds one concept that a reader follows on its own. A move of the two
 files into `text.rs` only for a count of files would add about 440 lines to a file that holds the
@@ -278,7 +293,8 @@ rejects the others for the reason given, with the measurement where one exists.
   deletes them and the lint passes.
 - **Read the whole input into NBT tags first.** The reader would copy each text into a tag tree,
   then convert the tree. That is an intermediate form of the whole input and a second pass. Only
-  the content keys need a buffer. Not measured.
+  the content keys and the map of an event need a buffer. An NBT tag also loses a JSON boolean
+  and `null`. Not measured.
 - **Hold the hover text as `RawText`.** `HoverEvent` would leave the cycle, but the change cuts the
   cycle and does nothing else. Equality compares decoded values, never a wire form (TXT-EQ-001).
   A map over a text must reach a `show_item` inside a `show_text` to resolve its item, so a stored
@@ -338,8 +354,6 @@ Each item is a separate change with its own issue.
   a sign holds empty strings and does not allocate. Under the shared `Text`, each line is a node
   on the heap.
 - **The payload parameter `I`.** Its removal is a separate amendment of RFD 12.
-- **The known deviations of the reader.** Section "Known deviations" lists them and the change
-  that removes them.
 
 ## Supersedes
 
@@ -398,7 +412,9 @@ These tests guard the change:
 - `data_pack_text_checks_its_item_hover_at_load` in `mcrs_minecraft_registry_fixtures`;
 - `a_chat_packet_forwards_its_text_without_allocating` in `mcrs_minecraft_protocol_clientbound`;
 - `a_steady_hover_frame_allocates_nothing` in `mcrs_minecraft_gui_container`;
-- a size test in `mcrs_minecraft_text`: `Text` has the size of `usize`.
+- a size test in `mcrs_minecraft_text`: `Text` has the size of `usize`;
+- `the_buffer_gives_the_result_of_the_specification` in `mcrs_minecraft_text`: the four inputs of
+  section "The buffer of a text map", in JSON and in NBT.
 
 Step 2 changes these parts of the public API:
 
@@ -415,6 +431,7 @@ Step 2 changes these parts of the public API:
   value, and the second commit restores the last.
 - A key that no content kind names is skipped. On `main` an unknown key with a `null` value is an
   error.
+- The four inputs of section "The buffer of a text map" give the result of the specification.
 - The error for a number read as a text names the number, as on `main`.
 
 Commit `0ac9a91ee2` has the type `refactor`, but it changes the public API. The title of the
@@ -462,9 +479,10 @@ that did not write this RFD did the pass. These are its objections, each with it
   answer: section "The files of the crate" states the dependence, and the readers move into
   `text.rs`.
 - JSON booleans in a buffered text become numbers, and an error in `with` is an error of the text.
-  The answer: section "Known deviations" records both, with the reason for `with`.
+  The answer: the buffer keeps a JSON boolean, and `with` goes into the buffer. Section "The
+  buffer of a text map" gives the cost.
 - An unknown key with a `null` value was an error. The answer: the reader skips an unknown key of
-  a text map. The nested maps keep the deviation.
+  a text map. The buffer keeps `null` in the map of an event and of `score`.
 - The size test fixed the node size and assumed 64-bit pointers. The answer: the test checks only
   that `Text` has the size of `usize`.
 - The drop of `mcrs::alloc_sites` is merged sites, "32 fields" is a count of matches, RFD 14 is
@@ -473,8 +491,8 @@ that did not write this RFD did the pass. These are its objections, each with it
 - One visitor serves two types. The answer: open question 1.
 
 The code review of the pull request found that `{"text":"ok","translate":null}` is an error, where
-TXT-SAV-005 gives the literal `ok`. The answer: section "Known deviations" records it. It has the
-cause of the first deviation.
+TXT-SAV-005 gives the literal `ok`. The answer: the buffer keeps `null` as a mark, and only the
+chosen kind reads it. So the map gives the literal `ok`.
 
 This text changed after the pass. RFD 1 asks for a new pass, and a second pass reads it before the
 merge.
