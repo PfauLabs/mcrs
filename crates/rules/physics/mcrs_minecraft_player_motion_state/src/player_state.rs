@@ -1,11 +1,7 @@
 use glam::DVec3;
-use mcrs_minecraft_entity_key::EntityUuid;
-
-use crate::sprint_speed::SprintSpeed;
 use mcrs_minecraft_collision_world::QueryEntity;
-use mcrs_minecraft_motion_state::Body;
-use mcrs_minecraft_motion_state::MotionAttributes;
-use mcrs_minecraft_motion_state::MotionEffects;
+use mcrs_minecraft_entity_key::EntityUuid;
+use mcrs_minecraft_motion_state::{Body, MotionAttributes, MotionEffects};
 use mcrs_minecraft_pose::Pose;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -78,5 +74,14 @@ impl PlayerState {
             powder_snow_solid: false,
             walks_on_powder_snow: false,
         }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SprintSpeed(pub f64);
+
+impl Default for SprintSpeed {
+    fn default() -> Self {
+        Self(f64::from(0.1_f32) * (1.0 + f64::from(0.3_f32)))
     }
 }
