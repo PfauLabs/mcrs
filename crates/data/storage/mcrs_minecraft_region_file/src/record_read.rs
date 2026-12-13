@@ -1,4 +1,4 @@
-use crate::method_recovery::MethodRecovery;
+use crate::record_method::MethodRecovery;
 
 #[derive(Debug)]
 #[non_exhaustive]

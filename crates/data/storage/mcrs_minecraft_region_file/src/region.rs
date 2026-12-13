@@ -6,15 +6,15 @@ use flate2::read::{GzDecoder, ZlibDecoder};
 use lz4_java_wrc::Lz4BlockInput;
 
 use crate::directory_entry::DirectoryEntry;
-use crate::method_recovery::MethodRecovery;
-use crate::placed_record::PlacedRecord;
+use crate::record_method::MethodRecovery;
 use crate::record_method::RecordMethod;
 use crate::record_read::RecordRead;
 use crate::region_error::{RegionError, RegionErrorKind};
+use crate::region_layout::PlacedRecord;
+use crate::region_layout::Record;
 use crate::region_layout::{
     CHUNK_HEADER_BYTES, EXTERNAL_STREAM_FLAG, HEADER_BYTES, HEADER_SECTORS, SECTOR_BYTES,
 };
-use crate::sector_record::Record;
 use mcrs_voxel::ColumnPos;
 use mcrs_voxel::RegionPos;
 

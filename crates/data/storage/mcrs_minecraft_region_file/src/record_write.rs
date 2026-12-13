@@ -9,14 +9,14 @@ use mcrs_voxel::ColumnPos;
 use mcrs_voxel::RegionPos;
 
 use crate::directory_entry::DirectoryEntry;
-use crate::placed_record::{PlacedRecord, Stored};
 use crate::record_payload::RecordPayload;
 use crate::region::{Handle, RegionFile, put_be, slot_index};
 use crate::region_error::{RegionError, RegionErrorKind};
+use crate::region_layout::Record;
 use crate::region_layout::{
     CHUNK_HEADER_BYTES, EXTERNAL_STREAM_FLAG, HEADER_SECTORS, SECTOR_BYTES,
 };
-use crate::sector_record::Record;
+use crate::region_layout::{PlacedRecord, Stored};
 use crate::unforced::Unforced;
 
 const MAX_FIRST_SECTOR: u32 = (1 << 24) - 1;

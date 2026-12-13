@@ -3,9 +3,9 @@ use std::path::PathBuf;
 use mcrs_voxel::RegionPos;
 
 use crate::directory_entry::DirectoryEntry;
-use crate::placed_record::PlacedRecord;
 use crate::region::RegionFile;
 use crate::region_error::RegionError;
+use crate::region_layout::PlacedRecord;
 
 #[derive(Debug)]
 pub struct HeldHeader {

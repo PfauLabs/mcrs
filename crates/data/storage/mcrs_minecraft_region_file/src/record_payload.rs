@@ -4,7 +4,7 @@ use flate2::Compression;
 use flate2::write::ZlibEncoder;
 use lz4_java_wrc::{Context, Lz4BlockOutput};
 
-use crate::record_compression::RecordCompression;
+use crate::record_method::RecordCompression;
 use crate::region_layout::{CHUNK_HEADER_BYTES, MAX_RECORD_SECTORS, SECTOR_BYTES};
 
 const ZLIB_LEVEL: u32 = 6;
