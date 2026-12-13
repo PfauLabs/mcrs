@@ -1,5 +1,5 @@
 use alloc::format;
-use alloc::string::ToString;
+use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
@@ -16,16 +16,11 @@ use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_serde::to_nbt_tag;
 use mcrs_minecraft_resource::ResourceLocation;
 
-use crate::SlotStack;
 use crate::nbt_bytes::decode;
 use crate::nbt_bytes::encode;
 use crate::nbt_depth::check_nbt_depth;
 use crate::nbt_depth::check_saved_depth;
 use crate::saved_bytes::read_saved_bytes;
-use crate::saved_key::KeyKind;
-use crate::saved_key::REMOVAL_MARKER;
-use crate::saved_key::SavedKey;
-use crate::tag_number::TagNumber;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_shape::is_air;
@@ -39,6 +34,12 @@ const COUNT: &str = "count";
 const COMPONENTS: &str = "components";
 const SLOT: &str = "Slot";
 const SHAPED_CAPACITY: usize = 64;
+
+#[derive(Clone, Debug, PartialEq, Hash)]
+pub struct SlotStack<S> {
+    pub slot: u8,
+    pub stack: S,
+}
 
 pub fn read_saved<L: NameLookup>(
     saved: &NbtCompound,
@@ -277,4 +278,64 @@ fn write_entry<L: NameLookup>(
         }
     }
     Ok(())
+}
+
+const REMOVAL_MARKER: &str = "!";
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum KeyKind {
+    Value,
+    Removal,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct SavedKey<'key> {
+    kind: KeyKind,
+    name: ResourceLocation<'key>,
+}
+
+impl<'key> SavedKey<'key> {
+    fn read(key: &'key str) -> Result<Self, SavedError> {
+        let (kind, name) = match key.strip_prefix(REMOVAL_MARKER) {
+            Some(name) => (KeyKind::Removal, name),
+            None => (KeyKind::Value, key),
+        };
+        let name = ResourceLocation::read(name).map_err(|_| SavedError::BadKey)?;
+        Ok(Self { kind, name })
+    }
+
+    fn is_repeated(self, earlier: &[(String, NbtTag)]) -> bool {
+        earlier
+            .iter()
+            .any(|(key, _)| SavedKey::read(key).is_ok_and(|key| key == self))
+    }
+}
+
+#[derive(Clone, Copy)]
+enum TagNumber {
+    Integer(i64),
+    Float(f32),
+    Double(f64),
+}
+
+impl TagNumber {
+    fn of(tag: &NbtTag) -> Option<Self> {
+        match tag {
+            NbtTag::Byte(value) => Some(Self::Integer(i64::from(*value))),
+            NbtTag::Short(value) => Some(Self::Integer(i64::from(*value))),
+            NbtTag::Int(value) => Some(Self::Integer(i64::from(*value))),
+            NbtTag::Long(value) => Some(Self::Integer(*value)),
+            NbtTag::Float(value) => Some(Self::Float(*value)),
+            NbtTag::Double(value) => Some(Self::Double(*value)),
+            _ => None,
+        }
+    }
+
+    fn to_int(self) -> i32 {
+        match self {
+            Self::Integer(value) => value as i32,
+            Self::Float(value) => value as i32,
+            Self::Double(value) => value as i32,
+        }
+    }
 }
