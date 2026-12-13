@@ -1,10 +1,7 @@
 use core::f32::consts::TAU;
-use mcrs_minecraft_trig::{Sine, radians_from_degrees};
-
 use glam::DVec3;
 use mcrs_minecraft_entity_key::KeyedStream;
-
-use crate::Start;
+use mcrs_minecraft_trig::{Sine, radians_from_degrees};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum HandVelocity {
@@ -77,4 +74,10 @@ pub fn default_form(point: DVec3, stream: &KeyedStream) -> Start {
         position: point,
         velocity: DVec3::new(horizontal(0), 0.2, horizontal(1)),
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Start {
+    pub position: DVec3,
+    pub velocity: DVec3,
 }
