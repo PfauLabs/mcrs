@@ -29,4 +29,4 @@ pub use recording::Header;
 pub use recording::Recording;
 pub use slot_change::SlotChange;
 
-pub const FORMAT_LINE: &str = "client-ticks 2";
+pub(crate) const FORMAT_LINE: &str = "client-ticks 2";
