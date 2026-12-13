@@ -5,8 +5,6 @@ extern crate std;
 
 mod dimensions;
 mod pose;
-#[cfg(feature = "wire")]
-mod pose_codec;
 
 pub use dimensions::Dimensions;
 pub use dimensions::Scaling;
