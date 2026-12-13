@@ -55,6 +55,7 @@ use mcrs_minecraft_gui_in_world::{DeathScreenPlugin, PausePlugin};
 use mcrs_minecraft_gui_menu::MenuPlugin;
 use mcrs_minecraft_gui_menu_draw::MenuDrawPlugin;
 use mcrs_minecraft_gui_options::OptionsPlugin;
+use mcrs_minecraft_gui_screen::WorldShown;
 use mcrs_minecraft_gui_session::{SessionScreensPlugin, TitlePlugin};
 use mcrs_minecraft_gui_worlds::WorldsPlugin;
 use mcrs_minecraft_mesh_format::pack::SECTION_SIZE;
@@ -103,7 +104,7 @@ pub fn run() -> AppExit {
         time::UtcOffset::UTC
     });
     #[cfg(target_os = "macos")]
-    mcrs_minecraft_client::app_nap::decline();
+    decline_app_nap();
     let arguments = Arguments::read();
     let world = arguments.world;
     let game_directory = game_directory();
@@ -238,7 +239,7 @@ pub fn run() -> AppExit {
     .init_resource::<mcrs_minecraft_gui_atlas::StitchRequests>()
     .add_systems(
         First,
-        mcrs_minecraft_client::show_world
+        show_world
             .run_if(any_match_filter::<Added<Player>>.or_else(any_component_removed::<Player>)),
     )
     .add_systems(
@@ -652,4 +653,24 @@ fn open_start_inventory(
     };
     MenuScreenKind::of(menus, abilities).open(commands.entity(menu));
     commands.entity(add.observer()).despawn();
+}
+
+#[cfg(target_os = "macos")]
+fn decline_app_nap() {
+    use objc2_foundation::{NSActivityOptions, NSProcessInfo, NSString};
+
+    let activity = NSProcessInfo::processInfo().beginActivityWithOptions_reason(
+        NSActivityOptions::UserInitiatedAllowingIdleSystemSleep
+            | NSActivityOptions::LatencyCritical,
+        &NSString::from_str("rendering"),
+    );
+    std::mem::forget(activity);
+}
+
+fn show_world(players: Query<(), With<Player>>, mut shown: ResMut<WorldShown>) {
+    shown.set_if_neq(if players.is_empty() {
+        WorldShown::Hidden
+    } else {
+        WorldShown::Shown
+    });
 }
