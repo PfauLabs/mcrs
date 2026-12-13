@@ -1,4 +1,3 @@
-use crate::enchantment_data::{EnchantmentCost, EnchantmentData};
 use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_item_equipment::SlotGroup;
@@ -32,36 +31,9 @@ impl mcrs_minecraft_resource::RegistryValue for EnchantmentFile {
     type Registry = Enchantment;
 }
 
-impl EnchantmentFile {
-    pub fn split(&self) -> (EnchantmentData, Option<NbtTag>) {
-        let data = EnchantmentData {
-            description: self.description.clone(),
-            min_cost: self.min_cost.clone(),
-            max_cost: self.max_cost.clone(),
-            anvil_cost: self.anvil_cost,
-            slots: self.slots.clone(),
-            supported_items: self.supported_items.clone(),
-            primary_items: self.primary_items.clone(),
-            weight: self.weight,
-            max_level: self.max_level,
-            exclusive_set: self.exclusive_set.clone(),
-        };
-        (data, self.effects.clone())
-    }
-
-    pub fn join((data, effects): (&EnchantmentData, &Option<NbtTag>)) -> Self {
-        EnchantmentFile {
-            description: data.description.clone(),
-            min_cost: data.min_cost.clone(),
-            max_cost: data.max_cost.clone(),
-            anvil_cost: data.anvil_cost,
-            slots: data.slots.clone(),
-            supported_items: data.supported_items.clone(),
-            primary_items: data.primary_items.clone(),
-            weight: data.weight,
-            max_level: data.max_level,
-            exclusive_set: data.exclusive_set.clone(),
-            effects: effects.clone(),
-        }
-    }
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EnchantmentCost {
+    pub base: u32,
+    pub per_level_above_first: u32,
 }
