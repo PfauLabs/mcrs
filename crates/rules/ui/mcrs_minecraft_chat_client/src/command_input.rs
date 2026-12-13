@@ -140,10 +140,6 @@ impl CommandInput {
         &self.input
     }
 
-    pub fn is_command(&self) -> bool {
-        self.command
-    }
-
     pub fn highlights(&self) -> &[(Span, Highlight)] {
         &self.highlights
     }
