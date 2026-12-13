@@ -27,7 +27,9 @@ fn encoded<T: serde::Serialize>(
 pub(crate) fn built_json(folder: &str) -> BTreeMap<ResourceLocationBuf, Vec<u8>> {
     type Json = LazyLock<BTreeMap<ResourceLocationBuf, Vec<u8>>>;
     static NOISES: Json = LazyLock::new(|| encoded(builtin::noises()));
-    static DENSITY_FUNCTIONS: Json = LazyLock::new(|| encoded(builtin::density_functions()));
+    static DENSITY_FUNCTIONS: Json = LazyLock::new(|| {
+        encoded(builtin::density_functions().unwrap_or_else(|error| panic!("{error}")))
+    });
     static NOISE_SETTINGS: Json = LazyLock::new(|| encoded(builtin::noise_settings()));
     static TEMPLATE_POOLS: Json = LazyLock::new(|| {
         encoded(builtin::template_pools().unwrap_or_else(|error| panic!("{error}")))

@@ -1281,10 +1281,17 @@ pub(crate) mod tests {
     #[test]
     fn a_flat_spline_is_exactly_its_values() {
         let points = || SplinePoints::new(&Df::from(0.5));
-        let bounds = build(points().value(0.0, 1.0).value(1.0, 3.0).build()).range();
+        let bounds = build(points().value(0.0, 1.0).value(1.0, 3.0).build().unwrap()).range();
         assert_eq!((bounds.min(), bounds.max()), (1.0, 3.0));
 
-        let sloped = build(points().sloped(0.0, 1.0, 1.0).value(1.0, 3.0).build()).range();
+        let sloped = build(
+            points()
+                .sloped(0.0, 1.0, 1.0)
+                .value(1.0, 3.0)
+                .build()
+                .unwrap(),
+        )
+        .range();
         assert!(sloped.max() > 3.0, "the overshoot term widens it");
     }
 

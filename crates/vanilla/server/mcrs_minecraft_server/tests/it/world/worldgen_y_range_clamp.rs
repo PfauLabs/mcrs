@@ -19,6 +19,7 @@ fn load_noise_settings(name: &str) -> NoiseGeneratorSettings {
 
 fn load_beta_density_functions() -> BTreeMap<ResourceLocationBuf, DensityFunctionHolder> {
     builtin::density_functions()
+        .unwrap()
         .into_iter()
         .filter(|(id, _)| id.path().starts_with("beta/"))
         .collect()

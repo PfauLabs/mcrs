@@ -3,6 +3,7 @@ use mcrs_minecraft_resource::{ResourceLocation, rl};
 use mcrs_minecraft_worldgen_density_function::DistanceMetric;
 use mcrs_minecraft_worldgen_density_function::MAX_REASONABLE_NOISE_VALUE;
 use mcrs_minecraft_worldgen_density_function::NoiseSettings;
+use mcrs_minecraft_worldgen_density_function::SplineError;
 use mcrs_minecraft_worldgen_density_function::{Df, Functions};
 use std::num::NonZeroU32;
 use std::ops::RangeInclusive;
@@ -82,7 +83,7 @@ pub(crate) const HEIGHT_256: NonZeroU32 = NonZeroU32::new(256).unwrap();
 const COPPER_VEIN: RangeInclusive<i32> = 0..=50;
 const IRON_VEIN: RangeInclusive<i32> = -60..=-8;
 
-pub fn define(f: &mut Functions) {
+pub fn define(f: &mut Functions) -> Result<(), SplineError> {
     f.define(rl!("minecraft:zero"), Df::ZERO);
     f.define(Y, Df::y());
     ore_veins(f);
@@ -143,7 +144,7 @@ pub fn define(f: &mut Functions) {
         erosion.clone(),
         &OVERWORLD_TERRAIN,
         false,
-    );
+    )?;
     let continents_large = f.define(
         rl!("minecraft:overworld_large_biomes/continents"),
         climate(rl!("minecraft:continentalness_large")).cache(),
@@ -159,8 +160,8 @@ pub fn define(f: &mut Functions) {
         erosion_large,
         &LARGE_BIOMES_TERRAIN,
         false,
-    );
-    terrain_noises(f, &jagged, continents, erosion, &AMPLIFIED_TERRAIN, true);
+    )?;
+    terrain_noises(f, &jagged, continents, erosion, &AMPLIFIED_TERRAIN, true)?;
 
     let end_islands = f.define(END_ISLANDS, end_islands());
     f.define(
@@ -183,6 +184,7 @@ pub fn define(f: &mut Functions) {
     f.define(ENTRANCES, entrances());
     f.define(NOODLE, noodle());
     f.define(PILLARS, pillars());
+    Ok(())
 }
 
 fn end_islands() -> Df {
@@ -198,7 +200,7 @@ fn terrain_noises(
     erosion: Df,
     names: &Terrain,
     amplified: bool,
-) {
+) -> Result<(), SplineError> {
     let coordinates = Coordinates {
         continents,
         erosion,
@@ -207,16 +209,17 @@ fn terrain_noises(
     };
     let offset = f.define(
         names.offset,
-        (-0.50375 + Df::from(terrain::offset(&coordinates, amplified))).blended(Df::blend_offset()),
+        (-0.50375 + Df::from(terrain::offset(&coordinates, amplified)?))
+            .blended(Df::blend_offset()),
     );
     let factor = f.define(
         names.factor,
-        Df::from(terrain::factor(&coordinates, amplified)).blended(10.0),
+        Df::from(terrain::factor(&coordinates, amplified)?).blended(10.0),
     );
     let depth = f.define(names.depth, offset_to_depth(&offset));
     let unscaled_jaggedness = f.define(
         names.jaggedness,
-        Df::from(terrain::jaggedness(&coordinates, amplified)).blended(0.0),
+        Df::from(terrain::jaggedness(&coordinates, amplified)?).blended(0.0),
     );
     let jaggedness = (unscaled_jaggedness * jagged.clone().half_negative()).cache();
     let initial_density = noise_gradient_density(&factor, depth + jaggedness);
@@ -244,6 +247,7 @@ fn terrain_noises(
         post_process(slide_overworld(amplified, caves), CELL_4, CELL_8).min(Df::reference(NOODLE))
             + Df::beardifier(),
     );
+    Ok(())
 }
 
 fn offset_to_depth(offset: &Df) -> Df {

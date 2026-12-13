@@ -68,7 +68,10 @@ fn same_template(built: &Template, shipped: &[u8]) -> bool {
 fn every_built_in_entry_equals_the_file_the_game_ships_for_it() {
     let mut differences = Differences::default();
     differences.json("noise", builtin::vanilla_noises());
-    differences.json("density_function", builtin::vanilla_density_functions());
+    differences.json(
+        "density_function",
+        builtin::vanilla_density_functions().unwrap(),
+    );
     differences.json("noise_settings", builtin::vanilla_noise_settings());
     differences.json("template_pool", builtin::template_pools().unwrap());
 

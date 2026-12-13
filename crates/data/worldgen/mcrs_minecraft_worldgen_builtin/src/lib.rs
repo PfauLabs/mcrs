@@ -20,6 +20,7 @@ use mcrs_minecraft_worldgen_blueprint::BlueprintError;
 use mcrs_minecraft_worldgen_density_function::DensityFunctionHolder;
 use mcrs_minecraft_worldgen_density_function::Functions;
 use mcrs_minecraft_worldgen_density_function::NoiseGeneratorSettings;
+use mcrs_minecraft_worldgen_density_function::SplineError;
 use mcrs_minecraft_worldgen_feature::pool::TemplatePool;
 use mcrs_minecraft_worldgen_feature::template::Template;
 use std::collections::BTreeMap;
@@ -32,10 +33,11 @@ pub fn beta_noises() -> BTreeMap<ResourceLocationBuf, NoiseParam> {
     beta::noises().collect()
 }
 
-pub fn vanilla_density_functions() -> BTreeMap<ResourceLocationBuf, DensityFunctionHolder> {
+pub fn vanilla_density_functions()
+-> Result<BTreeMap<ResourceLocationBuf, DensityFunctionHolder>, BuiltinError> {
     let mut functions = Functions::default();
-    density::define(&mut functions);
-    functions.0
+    density::define(&mut functions)?;
+    Ok(functions.0)
 }
 
 pub fn beta_density_functions() -> BTreeMap<ResourceLocationBuf, DensityFunctionHolder> {
@@ -72,6 +74,8 @@ pub enum BuiltinError {
         template: ResourceLocationBuf,
         painted: BlueprintError,
     },
+    #[error("a built-in density function: {0}")]
+    Spline(#[from] SplineError),
 }
 
 pub fn biomes() -> Result<BTreeMap<ResourceLocationBuf, BiomeFile<Named>>, BuiltinError> {
@@ -83,10 +87,11 @@ pub fn biomes() -> Result<BTreeMap<ResourceLocationBuf, BiomeFile<Named>>, Built
         .collect()
 }
 
-pub fn density_functions() -> BTreeMap<ResourceLocationBuf, DensityFunctionHolder> {
-    let mut functions = vanilla_density_functions();
+pub fn density_functions()
+-> Result<BTreeMap<ResourceLocationBuf, DensityFunctionHolder>, BuiltinError> {
+    let mut functions = vanilla_density_functions()?;
     functions.extend(beta_density_functions());
-    functions
+    Ok(functions)
 }
 
 pub fn noise_settings() -> BTreeMap<ResourceLocationBuf, NoiseGeneratorSettings> {
