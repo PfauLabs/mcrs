@@ -1,17 +1,18 @@
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf, rl};
-pub use mcrs_minecraft_structure_piece::piece::{
-    DoorTag, GridTag, Junction, PortalProperties, SavedPiece, SmallDoor, StairsDownTag,
-};
+pub use mcrs_minecraft_structure_piece::piece::SavedPiece;
 
 use glam::IVec3;
 use mcrs_minecraft_core::{Direction, Mirror, Rotation};
 use mcrs_minecraft_worldgen_feature::template::Projection;
 use mcrs_voxel::{BlockPos, BoundingBox, ColumnPos};
 
+use crate::TerrainAdaptation;
 use crate::frozen::{ElementId, FrozenStructures, StructureId, TemplateId};
 use crate::orient::{Boxed, Orientation, union_of};
 use crate::piece_box::PieceBox;
-use crate::{OceanTemperature, PortalPlacement, TerrainAdaptation};
+use mcrs_minecraft_structure_piece::piece::{
+    Junction, OceanTemperature, PortalPlacement, PortalProperties, SmallDoor,
+};
 
 pub const TERRAIN_MARGIN: i32 = 12;
 

@@ -1,5 +1,5 @@
 use super::*;
-use mcrs_minecraft_worldgen_feature::placement::DecorationStep::{
+use mcrs_minecraft_biome::DecorationStep::{
     RawGeneration, SurfaceStructures, TopLayerModification, VegetalDecoration,
 };
 

@@ -1,13 +1,14 @@
 use crate::template_names::check_block_entity_ids;
 use fixedbitset::FixedBitSet;
 use glam::IVec3;
+use mcrs_minecraft_biome::DecorationStep;
 use mcrs_minecraft_core::{Mirror, Rotation};
+use mcrs_minecraft_entity::spawn_condition::SpawnSelector;
 use mcrs_minecraft_registries::{
     IdSet as Ids, KeySet, Named, Namer, Registries, Resolve, ResolveError, Tags,
 };
 use mcrs_minecraft_resource::{Registered, ResourceLocation, ResourceLocationBuf, TagKey};
 use mcrs_minecraft_resource_id::Id;
-use mcrs_minecraft_worldgen_feature::placement::DecorationStep;
 use mcrs_minecraft_worldgen_feature::placer::BiomeMask;
 use mcrs_minecraft_worldgen_feature::pool::{PoolElement, TemplatePool};
 use mcrs_minecraft_worldgen_feature::template::Projection;
@@ -22,7 +23,7 @@ use mcrs_minecraft_worldgen_structure::frozen::{
 };
 use mcrs_minecraft_worldgen_structure::piece::TERRAIN_MARGIN;
 use mcrs_minecraft_worldgen_structure::spawn_condition::{
-    IdSet, SpawnSelector, VariantFreezeError, VariantTable, VariantTables,
+    IdSet, VariantFreezeError, VariantTable, VariantTables,
 };
 use mcrs_minecraft_worldgen_structure::structure_templates;
 use mcrs_minecraft_worldgen_structure::{

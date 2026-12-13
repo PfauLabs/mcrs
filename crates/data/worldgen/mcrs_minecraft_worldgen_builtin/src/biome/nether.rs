@@ -1,11 +1,11 @@
 use super::defaults::*;
 use super::mob::*;
 use super::*;
-use mcrs_minecraft_biome_file::PlacedFeatureKey;
-use mcrs_minecraft_particle_key::particle_type_keys::ParticleType;
-use mcrs_minecraft_worldgen_feature::placement::DecorationStep::{
+use mcrs_minecraft_biome::DecorationStep::{
     LocalModifications, SurfaceStructures, UndergroundDecoration, VegetalDecoration,
 };
+use mcrs_minecraft_biome_file::PlacedFeatureKey;
+use mcrs_minecraft_particle_key::particle_type_keys::ParticleType;
 
 #[derive(Serialize)]
 struct AmbientSounds {

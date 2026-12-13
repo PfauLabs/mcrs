@@ -4,15 +4,15 @@ use crate::generator::{Generator, Nested, Run, RunScratch};
 use crate::resolver::{Compiled, Resolver, block_tag};
 use crate::trees::build_tree_tables;
 use fixedbitset::FixedBitSet;
+use mcrs_minecraft_biome::DecorationStep;
 use mcrs_minecraft_biome::biome_climate::BiomeClimate;
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_block_predicate::provider::Holder;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_registries::Registries;
+use mcrs_minecraft_structure_piece::piece::LiquidSettings;
 use mcrs_minecraft_worldgen_feature::compile::{FeatureCompileError, LoadedFeatures};
-use mcrs_minecraft_worldgen_feature::placement::DecorationStep;
 use mcrs_minecraft_worldgen_feature::placer::{Modifier, WorldStates};
-use mcrs_minecraft_worldgen_feature::pool::LiquidSettings;
 use mcrs_minecraft_worldgen_feature::proto::{ProcessorList, processor_list};
 use mcrs_minecraft_worldgen_feature::template::{FrozenTemplate, TemplateManifest};
 use mcrs_minecraft_worldgen_structure::frozen::{

@@ -27,7 +27,7 @@ use crate::piece::{
     StrongholdPiece, SwampHutPiece, WoodlandMansionPiece,
 };
 use mcrs_minecraft_block_predicate::provider::Holder;
-use mcrs_minecraft_worldgen_feature::pool::LiquidSettings;
+use mcrs_minecraft_structure_piece::piece::LiquidSettings;
 use mcrs_minecraft_worldgen_feature::proto::{ProcessorList, StructureProcessor, processor_list};
 
 enum WantedProcessors<'a> {

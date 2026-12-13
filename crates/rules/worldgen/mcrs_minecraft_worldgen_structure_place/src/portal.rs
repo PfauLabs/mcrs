@@ -5,6 +5,9 @@ use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_registries::KeySet;
+use mcrs_minecraft_structure_piece::piece::{
+    PortalPlacement, PortalPlacement::OnOceanFloor, PortalProperties,
+};
 use mcrs_minecraft_worldgen_feature::compile::{
     BlockResolver, FeatureCompileError, StateQuery, states_of,
 };
@@ -13,8 +16,7 @@ use mcrs_minecraft_worldgen_feature::proto::{ProcessorRule, StructureProcessor};
 use mcrs_minecraft_worldgen_feature::rule_test::RuleTest;
 use mcrs_minecraft_worldgen_feature::template::FrozenTemplate;
 use mcrs_minecraft_worldgen_structure::RuinedPortalSetup;
-use mcrs_minecraft_worldgen_structure::piece::{PortalProperties, RuinedPortalPiece};
-use mcrs_minecraft_worldgen_structure::{PortalPlacement, PortalPlacement::OnOceanFloor};
+use mcrs_minecraft_worldgen_structure::piece::RuinedPortalPiece;
 use mcrs_minecraft_worldgen_template_place::{
     ChainKind, CompiledChain, GeneratedEntity, block_mask, compile_chain, place_positional, state,
 };

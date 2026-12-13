@@ -7,13 +7,13 @@ use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_worldgen_feature::template::{bounding_box, transform};
 use mcrs_voxel::BoundingBox;
 
-use crate::OceanTemperature;
 use crate::frozen::OceanRuinConfig;
 use crate::orient::random_rotation;
 use crate::piece::{OceanRuinPiece, Piece};
 use crate::piece_box::PieceBox;
 use crate::site::{Context, Site, SiteWorld, Stub};
 use crate::structure_templates::OCEAN_RUIN;
+use mcrs_minecraft_structure_piece::piece::OceanTemperature;
 
 const WARM: &[ResourceLocation<'static>] = family(0, 8);
 const BRICK: &[ResourceLocation<'static>] = family(8, 8);

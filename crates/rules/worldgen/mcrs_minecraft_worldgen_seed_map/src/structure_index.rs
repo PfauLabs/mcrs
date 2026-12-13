@@ -36,11 +36,12 @@ use crate::probe_lattice::ProbeLattice;
 use mcrs_minecraft_biome::DecorationStep;
 use mcrs_minecraft_heightmap::HeightmapKinds;
 use mcrs_minecraft_heightmap::HeightmapPredicates;
+use mcrs_minecraft_structure_piece::piece::Junction;
 use mcrs_minecraft_worldgen_structure::frozen::{
     DimensionStructureTables, FrozenSet, FrozenStructure, FrozenStructures, SetId, StructureId,
 };
 use mcrs_minecraft_worldgen_structure::locate::{LocatePlacement, MAX_SEARCH_RADIUS, locate};
-use mcrs_minecraft_worldgen_structure::piece::{Junction, Piece, Start};
+use mcrs_minecraft_worldgen_structure::piece::{Piece, Start};
 use mcrs_minecraft_worldgen_structure::piece_nbt::PieceContext;
 use mcrs_minecraft_worldgen_structure::plan::{layout, site};
 use mcrs_minecraft_worldgen_structure::site::{BaseColumn, Context, Site, SiteWorld};

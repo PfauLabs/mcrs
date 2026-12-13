@@ -2,6 +2,7 @@ use std::io::Cursor;
 use std::sync::Arc;
 
 use glam::IVec3;
+use mcrs_minecraft_biome::DecorationStep;
 use mcrs_minecraft_block_predicate::provider::Holder;
 use mcrs_minecraft_core::Rotation;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
@@ -10,9 +11,8 @@ use mcrs_minecraft_nbt_serde::deserializer::Deserializer as NbtDeserializer;
 use mcrs_minecraft_nbt_serde::{to_bytes, to_nbt_compound};
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_resource::rl;
+use mcrs_minecraft_structure_piece::piece::LiquidSettings;
 use mcrs_minecraft_structure_piece::piece::{Junction, SavedPiece, SmallDoor};
-use mcrs_minecraft_worldgen_feature::placement::DecorationStep;
-use mcrs_minecraft_worldgen_feature::pool::LiquidSettings;
 use mcrs_minecraft_worldgen_feature::template::Projection;
 use mcrs_minecraft_worldgen_structure::PieceBox;
 use mcrs_minecraft_worldgen_structure::frozen::{

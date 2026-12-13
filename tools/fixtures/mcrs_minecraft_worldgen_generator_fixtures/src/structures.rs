@@ -16,7 +16,7 @@ use mcrs_minecraft_worldgen_feature::template::{PaletteState, Template};
 
 use mcrs_minecraft_worldgen_fixtures::{json_files, vanilla_dir};
 
-use mcrs_minecraft_worldgen_structure::spawn_condition::SpawnSelector;
+use mcrs_minecraft_entity::spawn_condition::SpawnSelector;
 
 use mcrs_minecraft_worldgen_structure::{Structure, StructureSet};
 

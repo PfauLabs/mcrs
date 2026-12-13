@@ -18,8 +18,9 @@ use mcrs_voxel::{BlockPos, BoundingBox};
 
 use super::frozen::{ElementId, FrozenElement, FrozenPool, FrozenStructures, PoolId};
 use super::orient::random_rotation;
-use super::piece::{JigsawPiece, Junction};
+use super::piece::JigsawPiece;
 use super::site::{CentrePiece, Context, Site, SiteWorld, Stub};
+use mcrs_minecraft_structure_piece::piece::Junction;
 
 const EXPANSION_HACK_MAX_HEIGHT: i32 = 16;
 

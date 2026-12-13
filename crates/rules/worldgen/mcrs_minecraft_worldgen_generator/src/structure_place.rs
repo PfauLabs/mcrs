@@ -3,8 +3,8 @@ use mcrs_minecraft_core::{Mirror, Rotation};
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_random::{Random, block_pos_seed};
+use mcrs_minecraft_structure_piece::piece::LiquidSettings;
 use mcrs_minecraft_worldgen_feature::placer::WorldGenVolume;
-use mcrs_minecraft_worldgen_feature::pool::LiquidSettings;
 use mcrs_minecraft_worldgen_template_place::{Placement, SettingsRandom, place_template};
 use mcrs_voxel::{BlockPos, BoundingBox, ColumnPos, SectionPos};
 

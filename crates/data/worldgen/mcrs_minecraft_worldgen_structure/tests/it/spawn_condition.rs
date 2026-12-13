@@ -1,5 +1,5 @@
+use mcrs_minecraft_entity::spawn_condition::SpawnSelector;
 use mcrs_minecraft_registries::Named;
-use mcrs_minecraft_worldgen_structure::spawn_condition::SpawnSelector;
 
 #[test]
 fn selectors_write_back_as_read() {

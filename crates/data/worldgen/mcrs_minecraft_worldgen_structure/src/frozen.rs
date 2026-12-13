@@ -1,12 +1,12 @@
+use mcrs_minecraft_biome::DecorationStep;
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
-use mcrs_minecraft_worldgen_feature::placement::DecorationStep;
+use mcrs_minecraft_structure_piece::piece::{LiquidSettings, OceanTemperature};
 use std::collections::BTreeMap;
 use std::ops::Range;
 use std::sync::Arc;
 
 use super::{
-    JigsawConfig, LiquidSettings, MineshaftType, OceanTemperature, RuinedPortalSetup,
-    StructurePlacement, TerrainAdaptation,
+    JigsawConfig, MineshaftType, RuinedPortalSetup, StructurePlacement, TerrainAdaptation,
 };
 use crate::spawn_condition::VariantTables;
 use mcrs_minecraft_block_predicate::provider::Holder;

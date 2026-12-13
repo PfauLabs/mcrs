@@ -2,8 +2,6 @@ use mcrs_minecraft_block_predicate::predicate::HeightmapName;
 use mcrs_minecraft_registries::{Named, dispatch};
 use serde::{Deserialize, Serialize};
 
-pub use mcrs_minecraft_biome::DecorationStep;
-
 use mcrs_minecraft_block_predicate::predicate::BlockPredicate;
 use mcrs_minecraft_block_predicate::provider::UnitFloat;
 use mcrs_minecraft_codec::{Bounded, NonEmpty, PositiveInt, default_true, is_default, is_true};

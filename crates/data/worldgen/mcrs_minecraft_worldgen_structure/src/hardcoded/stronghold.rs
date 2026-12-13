@@ -4,8 +4,9 @@ use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::legacy::LegacyRandom;
 
 use crate::orient::{Orientation, find_collision, move_below_sea_level, orient_box, orient_box_at};
-use crate::piece::{Piece, SmallDoor, StrongholdKind, StrongholdPiece};
+use crate::piece::{Piece, StrongholdKind, StrongholdPiece};
 use crate::site::{Context, Site, SiteWorld, Stub};
+use mcrs_minecraft_structure_piece::piece::SmallDoor;
 
 use super::{PieceWeight, TableEntry, WeightTable};
 

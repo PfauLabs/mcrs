@@ -15,12 +15,12 @@ pub mod site;
 pub mod spawn_condition;
 pub mod structure_templates;
 
-pub use mcrs_minecraft_structure_piece::piece::{OceanTemperature, PortalPlacement};
 pub use piece_box::PieceBox;
 use serde::{Deserialize, Serialize};
 
-use mcrs_minecraft_worldgen_feature::pool::LiquidSettings;
+use mcrs_minecraft_structure_piece::piece::{LiquidSettings, OceanTemperature, PortalPlacement};
 
+use mcrs_minecraft_biome::DecorationStep;
 use mcrs_minecraft_block_predicate::predicate::HeightmapName;
 use mcrs_minecraft_block_predicate::predicate::Offset;
 use mcrs_minecraft_block_predicate::provider::UnitFloat;
@@ -32,7 +32,6 @@ use mcrs_minecraft_entity::spawn::{MobCategory, SpawnerData};
 use mcrs_minecraft_registries::{KeySet, dispatch};
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
 use mcrs_minecraft_value_provider::{HeightProvider, Weighted};
-use mcrs_minecraft_worldgen_feature::placement::DecorationStep;
 use mcrs_minecraft_worldgen_key::registry_keys::Biome;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

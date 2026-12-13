@@ -8,7 +8,7 @@ use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_registries::{KeySet, Named};
 use mcrs_minecraft_value_provider::bounds::MinMaxBounds;
 
-pub use mcrs_minecraft_entity::spawn_condition::{SpawnCondition, SpawnSelector};
+use mcrs_minecraft_entity::spawn_condition::{SpawnCondition, SpawnSelector};
 
 pub type IdSet = Arc<FixedBitSet>;
 

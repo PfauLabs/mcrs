@@ -1,10 +1,10 @@
 use super::defaults::*;
 use super::mob::*;
 use super::*;
-use mcrs_minecraft_biome::TemperatureModifier;
-use mcrs_minecraft_worldgen_feature::placement::DecorationStep::{
+use mcrs_minecraft_biome::DecorationStep::{
     SurfaceStructures, TopLayerModification, UndergroundOres, VegetalDecoration,
 };
+use mcrs_minecraft_biome::TemperatureModifier;
 
 const DARK_DRY_FOLIAGE_COLOR: i32 = 8082228;
 const COLD_WATER_COLOR: i32 = 4020182;

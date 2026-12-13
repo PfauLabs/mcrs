@@ -15,11 +15,12 @@ use mcrs_minecraft_worldgen_fixtures::dump_string;
 
 use super::structure_sites::build_index;
 use super::structure_sites::dimension;
+use mcrs_minecraft_structure_piece::piece::Junction;
 use mcrs_minecraft_worldgen_generator_fixtures::structures::frozen_shared;
 use mcrs_minecraft_worldgen_structure::frozen::{
     ElementId, FrozenElement, FrozenStructures, TemplateId,
 };
-use mcrs_minecraft_worldgen_structure::piece::{Junction, Piece, Start};
+use mcrs_minecraft_worldgen_structure::piece::{Piece, Start};
 
 const MAGIC: &[u8; 8] = b"MCJIGSW0";
 
