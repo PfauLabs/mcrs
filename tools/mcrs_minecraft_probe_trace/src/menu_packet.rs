@@ -169,6 +169,6 @@ fn component_names(types: Vec<ComponentType>) -> anyhow::Result<Vec<DataComponen
         .collect()
 }
 
-fn decode<'a, P: Decode<'a>>(mut body: &'a [u8]) -> anyhow::Result<P> {
+pub fn decode<'a, P: Decode<'a>>(mut body: &'a [u8]) -> anyhow::Result<P> {
     Ok(P::decode(&mut body)?)
 }

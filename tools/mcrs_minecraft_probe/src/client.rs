@@ -7,7 +7,7 @@ use mcrs_minecraft_network::join::Configuration;
 use mcrs_minecraft_network::packet_io::PacketIo;
 use mcrs_minecraft_probe_trace::{
     AnimateObserved, CapturedSwing, Click, CommandTree, ConnectionState, EntityEvent, EntityNames,
-    MenuPacket, Observe, PacketKind, PredictedStack, SoundPlayed, SwingObserved,
+    MenuPacket, Observe, PacketKind, PredictedStack, SoundPlayed, SwingObserved, decode,
 };
 use mcrs_minecraft_protocol::client_information::ClientInformation;
 use mcrs_minecraft_protocol::client_information::{
@@ -27,9 +27,7 @@ use mcrs_minecraft_protocol::login::{
     ClientboundLoginDisconnect, ClientboundLoginFinished, LoginCompression, OptionFlags,
 };
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol::{
-    Bounded, CompressionThreshold, Decode, Encode, Packet, VarInt, WritePacket,
-};
+use mcrs_minecraft_protocol::{Bounded, CompressionThreshold, Encode, Packet, VarInt, WritePacket};
 use mcrs_minecraft_protocol::{LoginVersion, SwitchMode};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundAddEntity, ClientboundBlockChangedAck, ClientboundBlockUpdate,
@@ -877,10 +875,6 @@ fn packet_order_kind(id: i32) -> Option<PacketKind> {
     } else {
         None
     }
-}
-
-fn decode<'a, P: Decode<'a>>(mut body: &'a [u8]) -> anyhow::Result<P> {
-    Ok(P::decode(&mut body)?)
 }
 
 fn is_close(error: &anyhow::Error) -> bool {
