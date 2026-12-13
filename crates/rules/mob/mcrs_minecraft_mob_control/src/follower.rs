@@ -1,22 +1,10 @@
+use crate::{BodyFlags, ControlInput, PathEnd};
 use core::slice;
-
 use glam::DVec3;
 use mcrs_minecraft_collision_shape::PathType;
-use mcrs_minecraft_mob_view::Applied;
-use mcrs_minecraft_mob_view::PathIntent;
-use mcrs_minecraft_mob_view::Progress;
-use mcrs_minecraft_mob_view::Ticket;
-use mcrs_minecraft_path::Node;
-use mcrs_minecraft_path::Path;
+use mcrs_minecraft_mob_view::{Applied, PathIntent, Progress, Ticket};
+use mcrs_minecraft_path::{Node, Path};
 use mcrs_voxel::BlockPos;
-
-use crate::BodyFlags;
-use crate::ControlInput;
-use crate::PathAcceptance;
-use crate::PathEnd;
-use crate::PathResult;
-use crate::path_acceptance;
-use crate::path_result;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Follower {
@@ -96,9 +84,9 @@ impl Follower {
         has_floatable_fluid: impl Fn(BlockPos) -> bool,
     ) -> PathAcceptance {
         if let PathResult::Search(path) = &mut result {
-            path_result::raise_cauldrons(path, is_cauldron);
+            raise_cauldrons(path, is_cauldron);
         }
-        let outcome = path_acceptance::acceptance(&self.path, &result);
+        let outcome = acceptance(&self.path, &result);
         if matches!(result, PathResult::NoPathToEntity) {
             return outcome;
         }
@@ -133,8 +121,7 @@ impl Follower {
             } => {
                 let mut node = Node::new(BlockPos::from(target));
                 node.kind = PathType::Walkable;
-                let outcome =
-                    path_acceptance::nodes_acceptance(&self.path, slice::from_ref(&node), 0);
+                let outcome = nodes_acceptance(&self.path, slice::from_ref(&node), 0);
                 if outcome == PathAcceptance::Changed {
                     self.path.clear();
                     self.path.target = node.position;
@@ -345,5 +332,78 @@ fn normalized(vector: DVec3) -> DVec3 {
         DVec3::ZERO
     } else {
         vector / length
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PathAcceptance {
+    Changed,
+    Same,
+    Dropped,
+}
+
+#[must_use]
+fn acceptance(current: &Path, result: &PathResult) -> PathAcceptance {
+    match result {
+        PathResult::NoPathToEntity => PathAcceptance::Same,
+        PathResult::NoPath => PathAcceptance::Dropped,
+        PathResult::Current => {
+            if current.next < current.nodes.len() {
+                PathAcceptance::Same
+            } else {
+                PathAcceptance::Dropped
+            }
+        }
+        PathResult::Search(result) => nodes_acceptance(current, &result.nodes, result.next),
+    }
+}
+
+#[must_use]
+fn nodes_acceptance(current: &Path, nodes: &[Node], next: usize) -> PathAcceptance {
+    if next >= nodes.len() {
+        PathAcceptance::Dropped
+    } else if current.next < current.nodes.len()
+        && current.nodes.len() == nodes.len()
+        && current
+            .nodes
+            .iter()
+            .zip(nodes)
+            .all(|(a, b)| a.position == b.position)
+    {
+        PathAcceptance::Same
+    } else {
+        PathAcceptance::Changed
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub enum PathResult {
+    Search(Path),
+    Current,
+    NoPath,
+    NoPathToEntity,
+}
+
+fn raise_cauldrons(path: &mut Path, is_cauldron: impl Fn(BlockPos) -> bool) {
+    let mut nodes = path.nodes.as_mut_slice();
+    while let Some((node, rest)) = nodes.split_first_mut() {
+        if is_cauldron(node.position) {
+            let old_y = node.position.y;
+            let Some(y) = old_y.checked_add(1) else {
+                path.nodes.clear();
+                path.next = 0;
+                return;
+            };
+            node.position.y = y;
+            if let Some(next) = rest.first_mut()
+                && old_y >= next.position.y
+            {
+                let position = BlockPos::new(next.position.x, y, next.position.z);
+                *next = node.clone();
+                next.position = position;
+            }
+        }
+        nodes = rest;
     }
 }
