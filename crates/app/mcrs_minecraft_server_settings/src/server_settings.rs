@@ -69,7 +69,7 @@ impl ServerSettings {
             report: &mut report,
         };
         Self {
-            port: reader.read("PORT", "a port from 1 to 65535", positive::<u16>),
+            port: reader.read("PORT", "a port from 1 to 65535", positive),
             compute_threads: reader.read("COMPUTE_THREADS", "a positive count", |raw| {
                 raw.parse().ok()
             }),
@@ -182,8 +182,8 @@ fn pack_folder(name: &str) -> bool {
     !matches!(name, "." | "..") && !name.contains(['/', '\\'])
 }
 
-fn positive<T: core::str::FromStr + Default + PartialOrd>(raw: &str) -> Option<T> {
-    raw.parse().ok().filter(|count| *count > T::default())
+fn positive(raw: &str) -> Option<u16> {
+    raw.parse().ok().filter(|count| *count > 0)
 }
 
 fn seed(raw: &str) -> Option<u64> {
