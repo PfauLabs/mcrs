@@ -8,8 +8,7 @@ use crate::font_definition::{BitmapPage, FontOptions, Kind, Loading, Source};
 use crate::font_error::FontError;
 use crate::font_glyph::{Glyph, ImageSource, MISSING};
 use crate::font_notice::FontNotice;
-use crate::font_unihex::CELL_BYTES;
-use crate::inflated_file::InflatedFile;
+use crate::font_unihex::{CELL_BYTES, InflatedFile};
 use mcrs_minecraft_resource_pack::PackFiles;
 
 const DEFAULT_FONT: &str = "minecraft:default";

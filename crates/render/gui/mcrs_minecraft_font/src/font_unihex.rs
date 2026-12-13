@@ -1,6 +1,11 @@
 use crate::font_glyph::{Glyph, GlyphImage, ImageSource};
-use crate::inflated_file::InflatedFile;
 use crate::unihex_error::UnihexError;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct InflatedFile {
+    pub name: String,
+    pub bytes: Vec<u8>,
+}
 
 pub const CELL: usize = 16;
 pub const CELL_BYTES: usize = CELL * CELL * 4;

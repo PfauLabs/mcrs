@@ -11,8 +11,7 @@ use crate::definition_error::DefinitionError;
 use crate::font_error::FontError;
 use crate::font_glyph::{Glyph, GlyphImage, ImageSource};
 use crate::font_notice::FontNotice;
-use crate::font_unihex::{SizeOverride, Unihex};
-use crate::inflated_file::InflatedFile;
+use crate::font_unihex::{InflatedFile, SizeOverride, Unihex};
 use crate::unihex_error::UnihexError;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
