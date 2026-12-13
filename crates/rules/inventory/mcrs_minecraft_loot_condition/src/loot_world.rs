@@ -1,12 +1,12 @@
+use glam::DVec3;
+use mcrs_minecraft_environment_attribute::AttributeValue;
+use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute;
 use mcrs_minecraft_environment_key::registry_keys::WorldClock;
 use mcrs_minecraft_location_predicate::{BlockHost, LocationView};
 use mcrs_minecraft_nbt_path::NbtPath;
 use mcrs_minecraft_predicate::EntityView;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource_id::Id;
-
-use crate::environment_view::EnvironmentView;
-use crate::weather_view::WeatherView;
 
 pub trait LootWorld<E>:
     LocationView
@@ -99,6 +99,38 @@ pub enum ScoreHolder<'a, E> {
 
 impl<F, E> ScoreView<E> for BlockHost<F, E> {
     fn score(&self, _: ScoreHolder<'_, E>, _: &str) -> Option<i32> {
+        None
+    }
+}
+
+pub trait EnvironmentView {
+    fn environment_value(
+        &self,
+        attribute: EnvironmentAttribute,
+        position: Option<DVec3>,
+    ) -> Option<AttributeValue>;
+}
+
+impl<F, E> EnvironmentView for BlockHost<F, E> {
+    fn environment_value(
+        &self,
+        _: EnvironmentAttribute,
+        _: Option<DVec3>,
+    ) -> Option<AttributeValue> {
+        None
+    }
+}
+
+pub trait WeatherView {
+    fn rain_strength(&self) -> Option<f32>;
+
+    fn thunder_strength(&self) -> Option<f32> {
+        None
+    }
+}
+
+impl<F, E> WeatherView for BlockHost<F, E> {
+    fn rain_strength(&self) -> Option<f32> {
         None
     }
 }

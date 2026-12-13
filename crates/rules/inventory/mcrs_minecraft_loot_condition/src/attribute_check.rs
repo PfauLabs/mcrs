@@ -8,7 +8,7 @@ use serde::de::value::{MapAccessDeserializer, SeqAccessDeserializer};
 use serde::de::{self, IntoDeserializer, MapAccess, SeqAccess, Visitor};
 use serde::{Deserialize, Deserializer};
 
-use crate::environment_view::EnvironmentView;
+use crate::loot_world::EnvironmentView;
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(try_from = "AttributeCheckFile")]
