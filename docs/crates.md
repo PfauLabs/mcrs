@@ -509,7 +509,7 @@ Use the crate that owns the item. Do not write a second copy.
 
 - `mcrs_minecraft_entity_animation`: Entity animation on the CPU: clips, keyframes, the play list of a client entity, its scripts and the bone pose of a frame
 - `mcrs_minecraft_entity_geometry`: Entity geometry files of the Bedrock format: reading, validating and baking to a static model
-- `mcrs_minecraft_entity_gpu`: The GPU kernel of the entity renderer without Bevy: the slot buffers, the entity cull, the pose and expand passes, the impostor atlas and the gbuffer and figure draws
+- `mcrs_minecraft_entity_gpu`: The GPU kernel of the entity renderer without Bevy
 - `mcrs_minecraft_entity_library`: The entity pack, the library of GPU records that it gives and the pose program
 - `mcrs_minecraft_entity_model`: The baked entity model and the GPU model records
 - `mcrs_minecraft_entity_render`: The render world side of the entity renderer: the extract, the prepare and the passes that drive the entity GPU kernel, and the figure draw
@@ -517,7 +517,7 @@ Use the crate that owns the item. Do not write a second copy.
 
 ### gui
 
-- `mcrs_minecraft_gui_atlas`: The GUI atlas of a resource pack: the sprites, the textures and the font pages stitched into one Bevy image, with the stitch requests and the image handles
+- `mcrs_minecraft_gui_atlas`: The GUI atlas of a resource pack stitched into one Bevy image
 - `mcrs_minecraft_gui_item_icon`: Item icons in the GUI: the icon of a slot, the icon draw into a GUI layer, and the count and durability decorations
 - `mcrs_minecraft_gui_menu`: The menu of a client GUI screen: its widgets, its input systems, its events and the layout of a widget screen
 - `mcrs_minecraft_gui_menu_draw`: The draw of a client GUI menu: its widgets, scroll areas, tab bars and edit boxes as quads of the menu layer
@@ -543,7 +543,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_render_controller`: Render controllers of a client entity: the layers, their geometry, texture and visible bones in a frame
 - `mcrs_minecraft_render_deferred`: The targets of the deferred world frame, the depth pyramid and the lightmap that the world and entity passes read
 - `mcrs_minecraft_render_format`: What a pass without Bevy shares with the world frame: the frame view, the target formats, the depth pyramid entry and two shader texts
-- `mcrs_minecraft_render_frame`: The facts of one world frame that two or more render crates read: the render path, the pass order, the camera origin, the frame view, the light colours and the pass timestamps
+- `mcrs_minecraft_render_frame`: The facts of one world frame that two or more render crates read
 - `mcrs_minecraft_render_layout`: The generated GPU records of the world passes and the shader library that the world shaders import
 - `mcrs_minecraft_render_panorama`: The title screen panorama pass: the spinning cube map and its blur
 - `mcrs_minecraft_render_probe`: GPU pass timings, CPU stage timings, draw counters and GPU warm-up for the terrain renderer
@@ -567,14 +567,14 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_client_capture`: The capture tools of a Minecraft client: screenshots, the settle watch and the offscreen render target
 - `mcrs_minecraft_client_control`: A local socket that reads the state of a Minecraft client and drives its input, one text line in and one JSON line out
 - `mcrs_minecraft_client_dev`: The development tools of a Minecraft client: guards, census, traces, raster scale, scripted flight and frame captures
-- `mcrs_minecraft_client_entity_view`: The entity and name view of a Minecraft client: entity models, the local player body, player skins, name tags and sign text, and the light, the bed and the tick velocity of each drawn entity
+- `mcrs_minecraft_client_entity_view`: The entity and name view of a Minecraft client
 - `mcrs_minecraft_client_headless`: The core plugins of a Minecraft client without a window or a renderer, and the headless client that runs them
 - `mcrs_minecraft_client_light`: The coloured light of a Minecraft client: the light colour tables and the light volume fed from the loaded columns
 - `mcrs_minecraft_client_local_server`: The local server of a Minecraft client: the integrated server thread for a singleplayer world and the world list on disk
 - `mcrs_minecraft_client_options_file`: The options file of a Minecraft client: save the client options to disk after each change and at exit
 - `mcrs_minecraft_client_scene_capture`: The scene capture of a Minecraft client: scene frames on request from a file, and the entities of a scene record
 - `mcrs_minecraft_client_sky`: The sky of a Minecraft client: the sky environment of the dimension, its frame values, the celestial and cloud textures and the frozen clocks
-- `mcrs_minecraft_client_terrain`: The terrain stream of a Minecraft client: the block catalog, the section loader and its arena, the mesh queue, the biome tints, the cave culling and the title panorama
+- `mcrs_minecraft_client_terrain`: The terrain stream of a Minecraft client
 
 ### gui
 

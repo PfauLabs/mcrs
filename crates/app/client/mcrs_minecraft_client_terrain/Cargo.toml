@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_client_terrain"
-description = "The terrain stream of a Minecraft client: the block catalog, the section loader and its arena, the mesh queue, the biome tints, the cave culling and the title panorama"
+description = "The terrain stream of a Minecraft client"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

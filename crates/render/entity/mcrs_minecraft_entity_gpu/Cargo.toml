@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_entity_gpu"
-description = "The GPU kernel of the entity renderer without Bevy: the slot buffers, the entity cull, the pose and expand passes, the impostor atlas and the gbuffer and figure draws"
+description = "The GPU kernel of the entity renderer without Bevy"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

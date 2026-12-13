@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_gui_atlas"
-description = "The GUI atlas of a resource pack: the sprites, the textures and the font pages stitched into one Bevy image, with the stitch requests and the image handles"
+description = "The GUI atlas of a resource pack stitched into one Bevy image"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

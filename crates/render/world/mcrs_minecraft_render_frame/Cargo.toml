@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_render_frame"
-description = "The facts of one world frame that two or more render crates read: the render path, the pass order, the camera origin, the frame view, the light colours and the pass timestamps"
+description = "The facts of one world frame that two or more render crates read"
 version.workspace = true
 edition.workspace = true
 
