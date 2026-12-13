@@ -1,9 +1,9 @@
 use bevy::ecs::entity::Entity;
 use bevy::math::{DVec3, IVec3};
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
+use mcrs_minecraft_collision_world::sign;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
-use mcrs_minecraft_numeric::sign;
 use mcrs_minecraft_voxel_shape::Aabb;
 use mcrs_voxel::BlockPos;
 

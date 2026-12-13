@@ -1,6 +1,6 @@
+use mcrs_minecraft_core::put;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot_condition::ContextParams;
-use mcrs_minecraft_numeric::put;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 
 use crate::issue_owner::IssueOwner;

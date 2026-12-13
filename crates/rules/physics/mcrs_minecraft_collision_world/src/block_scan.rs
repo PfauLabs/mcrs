@@ -1,11 +1,11 @@
 use core::ops::ControlFlow;
 
 use glam::DVec3;
+use mcrs_minecraft_entity_key::floor_by_truncation;
 use mcrs_voxel::BlockPos;
 use mcrs_voxel::BlockStateId;
 use mcrs_voxel::LocalPos;
 use mcrs_voxel::SectionPos;
-use mcrs_voxel::floor_by_truncation;
 
 use crate::CollisionSection;
 use crate::CollisionWorld;

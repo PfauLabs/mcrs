@@ -5,7 +5,6 @@ use alloc::vec::Vec;
 use core::ops::Range;
 
 use glam::DVec3;
-use mcrs_voxel::bit_is_set;
 
 use crate::Aabb;
 use crate::Axis;
@@ -67,7 +66,7 @@ impl Shape {
                 if x >= nx || y >= ny || z >= nz {
                     return false;
                 }
-                bit_is_set(bits, (x * ny + y) * nz + z)
+                bit(bits, (x * ny + y) * nz + z)
             }
         }
     }
@@ -212,6 +211,11 @@ fn solid_bits(lines: &[Box<[f64]>; 3], boxes: &[Aabb]) -> Box<[u64]> {
         }
     }
     bits.into_boxed_slice()
+}
+
+fn bit(bits: &[u64], index: usize) -> bool {
+    bits.get(index / 64)
+        .is_some_and(|word| word >> (index % 64) & 1 == 1)
 }
 
 fn in_range(range: &Range<u16>, index: usize) -> bool {

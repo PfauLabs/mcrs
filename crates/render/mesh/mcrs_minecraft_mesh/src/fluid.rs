@@ -1,3 +1,4 @@
+use mcrs_minecraft_core::put;
 use mcrs_minecraft_core::{CardinalLight, Direction};
 use mcrs_minecraft_mesh_block::block::{BlockInfo, Fluid};
 use mcrs_minecraft_mesh_block::smooth_light::{CellLight, VertexLight};
@@ -8,7 +9,6 @@ use mcrs_minecraft_mesh_format::pack::{
 };
 use mcrs_minecraft_mesh_format::pass::Pass;
 use mcrs_minecraft_mesh_format::tint::Tint;
-use mcrs_minecraft_numeric::put;
 
 use super::cube;
 use super::model::{self, UNGROUPED};

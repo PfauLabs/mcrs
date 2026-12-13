@@ -5699,6 +5699,7 @@ dependencies = [
  "mcrs_minecraft_client_session",
  "mcrs_minecraft_client_session_fixtures",
  "mcrs_minecraft_collision_shape",
+ "mcrs_minecraft_collision_world",
  "mcrs_minecraft_core",
  "mcrs_minecraft_damage",
  "mcrs_minecraft_engine_entity",
@@ -5713,7 +5714,6 @@ dependencies = [
  "mcrs_minecraft_inventory_input",
  "mcrs_minecraft_item",
  "mcrs_minecraft_network",
- "mcrs_minecraft_numeric",
  "mcrs_minecraft_protocol",
  "mcrs_minecraft_protocol_clientbound",
  "mcrs_minecraft_protocol_field",
@@ -5795,7 +5795,6 @@ dependencies = [
  "glam",
  "mcrs_minecraft_collision_shape",
  "mcrs_minecraft_entity_key",
- "mcrs_minecraft_numeric",
  "mcrs_minecraft_physics_fixtures",
  "mcrs_voxel",
  "rustc-hash 2.1.1",
@@ -6022,7 +6021,6 @@ version = "0.5.8"
 dependencies = [
  "mcrs_minecraft_container_click",
  "mcrs_minecraft_inventory_drag",
- "mcrs_minecraft_numeric",
 ]
 
 [[package]]
@@ -6846,8 +6844,8 @@ dependencies = [
  "bevy_app",
  "bevy_ecs",
  "mcrs_minecraft_engine_slots",
+ "mcrs_minecraft_inventory_drag",
  "mcrs_minecraft_inventory_menu",
- "mcrs_minecraft_numeric",
  "mcrs_minecraft_text",
 ]
 
@@ -8581,7 +8579,6 @@ name = "mcrs_minecraft_inventory_drag"
 version = "0.5.8"
 dependencies = [
  "mcrs_minecraft_inventory_transaction",
- "mcrs_minecraft_numeric",
 ]
 
 [[package]]
@@ -9318,6 +9315,7 @@ dependencies = [
  "glam",
  "mcrs_minecraft_block",
  "mcrs_minecraft_codec",
+ "mcrs_minecraft_core",
  "mcrs_minecraft_enchantment",
  "mcrs_minecraft_enchantment_key",
  "mcrs_minecraft_entity_data_key",
@@ -9337,7 +9335,6 @@ dependencies = [
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_nbt_path",
  "mcrs_minecraft_nbt_serde",
- "mcrs_minecraft_numeric",
  "mcrs_minecraft_predicate",
  "mcrs_minecraft_random",
  "mcrs_minecraft_registries",
@@ -9387,6 +9384,7 @@ dependencies = [
  "mcrs_minecraft_attribute_key",
  "mcrs_minecraft_block",
  "mcrs_minecraft_codec",
+ "mcrs_minecraft_core",
  "mcrs_minecraft_enchantment",
  "mcrs_minecraft_enchantment_key",
  "mcrs_minecraft_environment_attribute",
@@ -9411,7 +9409,6 @@ dependencies = [
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_nbt_path",
  "mcrs_minecraft_nbt_serde",
- "mcrs_minecraft_numeric",
  "mcrs_minecraft_predicate",
  "mcrs_minecraft_random",
  "mcrs_minecraft_registries",
@@ -9495,7 +9492,6 @@ dependencies = [
  "mcrs_minecraft_fixtures",
  "mcrs_minecraft_mesh_block",
  "mcrs_minecraft_mesh_format",
- "mcrs_minecraft_numeric",
  "mcrs_minecraft_volume",
  "mcrs_voxel",
  "serde",

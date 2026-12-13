@@ -1,11 +1,11 @@
 use mcrs_minecraft_block::definition::BlockDefinitions;
+use mcrs_minecraft_core::put;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_location_predicate::SmokeTable;
 use mcrs_minecraft_loot_condition::{
     Condition, ContextParams, FloatProvider, IntProvider, NamedEntries, NamedEntry, Reach,
 };
-use mcrs_minecraft_numeric::put;
 use mcrs_minecraft_predicate::PredicateIssue;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::ResourceLocationBuf;

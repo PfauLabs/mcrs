@@ -1,11 +1,11 @@
 use crate::quad_sink::axis_mut;
 use mcrs_minecraft_core::CardinalLight;
+use mcrs_minecraft_core::put;
 use mcrs_minecraft_mesh_block::block::{AIR, BlockInfo, face_axes};
 use mcrs_minecraft_mesh_block::smooth_light::{CellLight, LightState, Sample, SmoothLight};
 use mcrs_minecraft_mesh_format::pack::{FACE_NONE, FACE_WORDS, QUAD_WORDS};
 use mcrs_minecraft_mesh_format::pack::{SECTION_SIZE, SECTION_VOLUME};
 use mcrs_minecraft_mesh_format::pass::Pass;
-use mcrs_minecraft_numeric::put;
 use mcrs_minecraft_volume::{BlockVolume, LightVolume, SectionBlocks};
 use mcrs_voxel::{BlockPos, LocalPos, SectionPos};
 

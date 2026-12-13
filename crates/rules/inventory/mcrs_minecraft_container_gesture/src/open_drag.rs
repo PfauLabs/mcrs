@@ -1,8 +1,7 @@
-use mcrs_minecraft_inventory_drag::DragKind;
+use mcrs_minecraft_inventory_drag::{DragKind, entry_bit};
 
 use crate::gesture_button::GestureButton;
 use crate::press_kind::PressKind;
-use mcrs_minecraft_numeric::bit_u128;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct OpenDrag {
@@ -39,15 +38,15 @@ impl OpenDrag {
     }
 
     pub(crate) fn contains(self, index: u16) -> bool {
-        self.entries & bit_u128(index) != 0
+        self.entries & entry_bit(index) != 0
     }
 
     pub(crate) fn insert(&mut self, index: u16) {
-        self.entries |= bit_u128(index);
+        self.entries |= entry_bit(index);
     }
 
     pub(crate) fn remove(&mut self, index: u16) {
-        self.entries &= !bit_u128(index);
+        self.entries &= !entry_bit(index);
     }
 
     pub(crate) fn entries(self) -> impl Iterator<Item = u16> {

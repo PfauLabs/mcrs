@@ -11,6 +11,7 @@ mod cardinal_light;
 mod cave_surface;
 mod look;
 mod look_anchor;
+mod slice;
 
 pub use block_state_number::BlockStateNumber;
 pub use cardinal_light::CardinalLight;
@@ -21,6 +22,7 @@ pub use look::Look;
 pub use look_anchor::LookAnchor;
 pub use mirror::Mirror;
 pub use rotation::Rotation;
+pub use slice::put;
 pub use version::{
     CorpusVersionError, PackVersion, VERSION, VERSION_JSON, Version, check_corpus_version,
 };

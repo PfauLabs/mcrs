@@ -1,5 +1,4 @@
 use crate::DragKind;
-use mcrs_minecraft_numeric::bit_u128;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Drag {
@@ -46,10 +45,15 @@ impl Drag {
     }
 
     pub fn insert(&mut self, index: u16) {
-        self.entries |= bit_u128(index);
+        self.entries |= entry_bit(index);
     }
 
     fn contains(&self, index: u16) -> bool {
-        self.entries & bit_u128(index) != 0
+        self.entries & entry_bit(index) != 0
     }
+}
+
+#[must_use]
+pub fn entry_bit(index: u16) -> u128 {
+    1u128.checked_shl(u32::from(index)).unwrap_or(0)
 }

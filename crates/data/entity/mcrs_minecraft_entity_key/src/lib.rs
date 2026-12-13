@@ -1,5 +1,8 @@
 #![no_std]
 
+#[cfg(test)]
+extern crate std;
+
 extern crate alloc;
 
 mod birth_sequences;
@@ -19,4 +22,5 @@ pub use entity_uuid::{EntityUuid, mix};
 pub use keyed_stream::KeyedStream;
 pub use tile_key::TILE_WIDTH;
 pub use tile_key::TileKey;
+pub use tile_key::floor_by_truncation;
 pub use writer_key::{WriterKey, YzxPos};

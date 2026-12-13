@@ -22,7 +22,7 @@ pub use collision_world::SectionLookup;
 pub use query_entity::QueryEntity;
 pub use query_entity::QueryVariant;
 pub use section_masks::SectionMasks;
-pub use sight_ray::sight_clear;
+pub use sight_ray::{sight_clear, sign};
 pub use support::EFFECT_OFFSET;
 pub use support::MOVEMENT_OFFSET;
 pub use support::SUPPORT_OFFSET;
