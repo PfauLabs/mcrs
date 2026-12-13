@@ -7,9 +7,8 @@ use mcrs_minecraft_render_frame::{RenderFramePlugin, WorldLightSystems, WorldPas
 use mcrs_minecraft_render_layout::RenderLayoutPlugin;
 
 use crate::gbuffer::DeferredFrameSystems;
-use crate::hiz::{fit_hiz, init_hiz};
+use crate::hiz::{PyramidLevels, fit_hiz, init_hiz};
 use crate::lightmap::{LightmapSystems, init_lightmap, write_lightmap};
-use crate::pyramid_levels::PyramidLevels;
 use crate::reconstruct::write_lighting_uniform;
 
 pub struct RenderDeferredPlugin;

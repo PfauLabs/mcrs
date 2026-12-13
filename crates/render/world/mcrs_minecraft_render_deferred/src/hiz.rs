@@ -10,6 +10,9 @@ use mcrs_minecraft_render_frame::RenderPath;
 
 const THREADS: u32 = 8;
 
+#[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct PyramidLevels(pub u32);
+
 #[derive(Resource)]
 pub struct Hiz {
     texture: Texture,
