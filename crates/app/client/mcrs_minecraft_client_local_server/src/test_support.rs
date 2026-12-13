@@ -8,7 +8,7 @@ use bevy::platform::cell::SyncCell;
 use bevy::prelude::*;
 use mcrs_minecraft_client_connection::ClientConnection;
 use mcrs_minecraft_client_connection::ClientSession;
-use mcrs_minecraft_client_local_world::{LocalWorldOrigin, OpenLocalWorld};
+use mcrs_minecraft_client_local_world::{LocalServerError, LocalWorldOrigin, OpenLocalWorld};
 use mcrs_minecraft_client_session::JoinedGame;
 use mcrs_minecraft_engine_item::ItemCommandsExt;
 use mcrs_minecraft_engine_item::StackCommandsExt;
@@ -120,10 +120,10 @@ pub fn received_creative_slots(world: &mut World) -> Option<Vec<ReceivedCreative
         .collect()
 }
 
-pub(crate) fn tap_server<E>(
-    build: impl FnOnce() -> Result<App, E> + Send + 'static,
+pub(crate) fn tap_server(
+    build: impl FnOnce() -> Result<App, LocalServerError> + Send + 'static,
     tap: Option<&CreativeSlotTap>,
-) -> impl FnOnce() -> Result<App, E> + Send + 'static {
+) -> impl FnOnce() -> Result<App, LocalServerError> + Send + 'static {
     let sender = tap.map(|tap| tap.0.clone());
     move || {
         let mut app = build()?;
