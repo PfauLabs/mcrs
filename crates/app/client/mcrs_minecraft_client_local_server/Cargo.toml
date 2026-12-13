@@ -52,6 +52,7 @@ bevy = { version = "0.20.1", default-features = false, features = [
     "bevy_log",
     "multi_threaded",
 ] }
+mcrs_minecraft_region_file.workspace = true
 
 [features]
 telemetry-tracy = ["mcrs_minecraft_server/telemetry-tracy"]

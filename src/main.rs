@@ -20,11 +20,11 @@ use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_login::ShutdownRequest;
 use mcrs_minecraft_engine_login::login::{LoginSettings, NetworkCompressionThreshold};
 use mcrs_minecraft_engine_server::{
-    DimensionWorldsPlugin, EmptyForwardingSecret, ForwardingSecret, ServerCorePlugin,
-    ServerNetworkPlugin,
+    DimensionWorldsPlugin, EmptyForwardingSecret, ServerCorePlugin, ServerNetworkPlugin,
 };
 use mcrs_minecraft_engine_shared::{OPS_FILE, OpList};
 use mcrs_minecraft_lang::{EN_US, Language};
+use mcrs_minecraft_network_server::ForwardingSecret;
 use mcrs_minecraft_server::{MinecraftServerPlugins, VanillaMobBrainPlugin};
 use mcrs_minecraft_server_settings::ServerSettings;
 use mcrs_minecraft_vanilla_access::{AccessCommandsPlugin, AccessPlugin};

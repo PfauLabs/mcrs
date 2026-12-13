@@ -33,7 +33,7 @@ const PATIENCE: Duration = Duration::from_secs(120);
 
 fn server() -> (App, Entity) {
     let mut app = WorldServer {
-        worlds: mcrs_minecraft_engine_server::Placement::Thread,
+        worlds: mcrs_engine_link::Placement::Thread,
         ..WorldServer::default()
     }
     .start();

@@ -15,13 +15,13 @@ use mcrs_minecraft_engine_login::configuration::on_configuration_ack;
 use mcrs_minecraft_engine_login::login::{LoginPlugin, ProxyForwarding, SingleplayerProfile};
 use mcrs_minecraft_engine_login::{ServerProfile, ShutdownPlugin, ShutdownRequest};
 use mcrs_minecraft_engine_packet_events::PacketDispatcher;
-use mcrs_minecraft_engine_server::ForwardingSecret;
 use mcrs_minecraft_engine_session::{Place, Session, SessionPlacement};
 use mcrs_minecraft_engine_shared::{
     GameProfile, InboundPlayerDespawn, OpList, OpListEntry, OutboundPlayerAttached,
 };
 use mcrs_minecraft_network::OutboundReceiver;
 use mcrs_minecraft_network::ReceivedPacket;
+use mcrs_minecraft_network_server::ForwardingSecret;
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::client_information::ClientInformation;
 use mcrs_minecraft_protocol::client_information::{

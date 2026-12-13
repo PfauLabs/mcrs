@@ -3,9 +3,10 @@ use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_engine_dimension::DimensionList;
 use mcrs_minecraft_engine_server::world_options::{FailedStart, WorldLock};
 use mcrs_minecraft_engine_server::{
-    DataPack, DimensionWorldsPlugin, GameMode, ServerCorePlugin, WorldOpenError,
+    DataPack, DimensionWorldsPlugin, ServerCorePlugin, WorldOpenError,
 };
 use mcrs_minecraft_engine_shared::DefaultGameMode;
+use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt_serde::nbt_compress::write_gzip_compound_tag_to_bytes;
 use mcrs_minecraft_protocol::uuid::Uuid;
