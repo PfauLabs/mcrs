@@ -727,7 +727,7 @@ impl BlockResolver for Resolver<'_> {
     }
 }
 
-fn named<R>(location: ResourceLocationBuf) -> KeySet<R> {
+fn named(location: ResourceLocationBuf) -> KeySet<Fluid> {
     KeySet::List(Box::new([ResourceKeyBuf::from_location(location)]))
 }
 
