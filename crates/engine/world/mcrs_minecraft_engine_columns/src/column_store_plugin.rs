@@ -17,7 +17,6 @@ use crate::cold_columns::{
     mark_final_light, report_cold_columns, save_all_loaded_columns, save_dirty_loaded_columns,
     write_cold_columns,
 };
-use crate::column_light::ColdStageLandSet;
 use crate::column_production::ColumnProduction;
 use crate::column_store::ColumnStoreLink;
 use crate::heightmap::update_column_heightmaps;
@@ -49,6 +48,9 @@ pub struct ColumnSaveSet;
 
 #[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
 pub struct ColumnStreamSet;
+
+#[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct ColdStageLandSet;
 
 #[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct ColumnProductionSet;

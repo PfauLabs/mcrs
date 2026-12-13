@@ -1,9 +1,5 @@
-use bevy_ecs::schedule::SystemSet;
 use mcrs_minecraft_chunk::{BlockLight, SkyLight};
 use mcrs_voxel::ColumnPos;
-
-#[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct ColdStageLandSet;
 
 #[derive(Clone, Debug)]
 pub struct ColumnLight {
