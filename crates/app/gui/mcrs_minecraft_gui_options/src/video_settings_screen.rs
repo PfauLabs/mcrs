@@ -415,7 +415,7 @@ impl OptionScreen for VideoSettingsScreen {
     fn write_option(options: &mut ClientOptions, widget: &Widget, input: OptionInput) {
         match (widget.id(), widget.value()) {
             (BRIGHTNESS, Some(WidgetValue::Number(position))) => {
-                options.brightness = position as f32
+                options.brightness = position as f32;
             }
             (MAX_FRAMERATE, Some(WidgetValue::Int(steps))) => {
                 if let Some(framerate) = u16::try_from(steps)
