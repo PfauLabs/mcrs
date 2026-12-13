@@ -1,12 +1,28 @@
 use bevy_app::App;
 use bevy_app::Plugin;
+use bevy_ecs::message::MessageWriter;
+use bevy_ecs::observer::On;
+use bevy_ecs::query::With;
+use bevy_ecs::system::Query;
+use bevy_ecs::system::Res;
+use mcrs_minecraft_damage::Vitals;
+use mcrs_minecraft_engine_player_state::UnloadedClient;
+use mcrs_minecraft_inventory_client_view::SlotView;
+use mcrs_minecraft_inventory_server::ClaimedSlot;
 use mcrs_minecraft_inventory_server::InventoryInput;
-
-use crate::close_container::close_container;
-use crate::decode_click::decode_click;
-use crate::decode_hand_action::decode_hand_action;
-use crate::set_carried_item::set_carried_item;
-use crate::set_creative_mode_slot::set_creative_mode_slot;
+use mcrs_minecraft_item_registries::registry_names::RegistryNames;
+use mcrs_minecraft_item_stack::ItemStack;
+use mcrs_minecraft_item_table::ItemTable;
+use mcrs_minecraft_nbt::NbtBudget;
+use mcrs_minecraft_network::event::Received;
+use mcrs_minecraft_player_holders::HandAction;
+use mcrs_minecraft_protocol_field::player::PlayerAction;
+use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundContainerClick;
+use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundContainerClose;
+use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundPlayerAction;
+use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundSetCarriedItem;
+use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundSetCreativeModeSlot;
+use mcrs_minecraft_registries::CurrentRegistries;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct InventoryDecodePlugin;
@@ -20,4 +36,118 @@ impl Plugin for InventoryDecodePlugin {
             .add_observer(close_container)
             .add_observer(set_creative_mode_slot);
     }
+}
+
+fn close_container(
+    received: On<Received<ServerboundContainerClose>>,
+    mut inputs: MessageWriter<InventoryInput>,
+) {
+    if received.packet().is_none() {
+        return;
+    }
+    inputs.write(InventoryInput::Close {
+        player: received.entity,
+    });
+}
+
+fn decode_click(
+    received: On<Received<ServerboundContainerClick>>,
+    mut inputs: MessageWriter<InventoryInput>,
+) {
+    let Some(packet) = received.packet() else {
+        return;
+    };
+    let changed = (packet.changed_slots.0.into_iter())
+        .map(|(index, stack)| ClaimedSlot {
+            index,
+            view: SlotView::Hashed(stack),
+        })
+        .collect();
+    inputs.write(InventoryInput::Click {
+        player: received.entity,
+        container_id: packet.container_id.0,
+        state_id: packet.state_seqno.0,
+        click: packet.click,
+        changed,
+        carried: SlotView::Hashed(packet.carried_item),
+    });
+}
+
+fn decode_hand_action(
+    received: On<Received<ServerboundPlayerAction>>,
+    players: Query<(), With<UnloadedClient>>,
+    mut inputs: MessageWriter<InventoryInput>,
+) {
+    let Some(packet) = received.packet() else {
+        return;
+    };
+    if players.contains(received.entity) {
+        return;
+    }
+    let action = match packet.action {
+        PlayerAction::DropItem => HandAction::DropOne,
+        PlayerAction::DropAllItems => HandAction::DropStack,
+        PlayerAction::SwapItemWithOffhand => HandAction::SwapHands,
+        _ => return,
+    };
+    inputs.write(InventoryInput::Hand {
+        player: received.entity,
+        action,
+    });
+}
+
+fn set_carried_item(
+    received: On<Received<ServerboundSetCarriedItem>>,
+    vitals: Query<&Vitals>,
+    mut inputs: MessageWriter<InventoryInput>,
+) {
+    if vitals
+        .get(received.entity)
+        .is_ok_and(|vitals| !vitals.has_health())
+    {
+        return;
+    }
+    let Some(packet) = received.packet() else {
+        return;
+    };
+    inputs.write(InventoryInput::SelectSlot {
+        player: received.entity,
+        slot: packet.slot,
+    });
+}
+
+fn set_creative_mode_slot(
+    received: On<Received<ServerboundSetCreativeModeSlot>>,
+    table: Res<ItemTable>,
+    registries: Res<CurrentRegistries>,
+    vitals: Query<&Vitals>,
+    mut inputs: MessageWriter<InventoryInput>,
+) {
+    if vitals
+        .get(received.entity)
+        .is_ok_and(|vitals| !vitals.has_health())
+    {
+        return;
+    }
+    let unlimited = NbtBudget {
+        bytes: u64::MAX,
+        tags: u64::MAX,
+    };
+    let read = mcrs_minecraft_nbt::with_nbt_budget(unlimited, || {
+        let packet = received.packet()?;
+        let names = RegistryNames::new(&registries, &table);
+        let stack = packet.item.read(&names).ok()?;
+        Some((
+            packet.slot,
+            stack.map(|stack| ItemStack::normalize(stack, &names)),
+        ))
+    });
+    let Ok(Some((slot, stack))) = read else {
+        return;
+    };
+    inputs.write(InventoryInput::CreativeSet {
+        player: received.entity,
+        slot,
+        stack,
+    });
 }
