@@ -4,9 +4,7 @@ use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
 use mcrs_minecraft_command_argument_vanilla::BlockStateArgument;
-use mcrs_minecraft_command_context::{
-    CommandContext, CommandFailure, CommandResult, CommandSet, Invocation,
-};
+use mcrs_minecraft_command_context::{CommandContext, CommandFailure, CommandResult, Invocation};
 use mcrs_minecraft_command_coordinate::{BlockPosArgument, Coordinates, block_floor};
 use mcrs_minecraft_command_effects::{Call, CommandOutput, CommandRegistrar, Feedback};
 use mcrs_minecraft_engine_block_update::BlockSetRequest;
@@ -208,9 +206,9 @@ pub(crate) fn run(
     Ok(changed)
 }
 
-pub(crate) fn run_next_tick<S: CommandSet>(
+pub(crate) fn run_next_tick(
     mut commands: Commands<'_, '_>,
-    context: &CommandContext<S>,
+    context: &CommandContext<VanillaCommands>,
     label: &DimensionLabel,
     invocation: &Invocation,
 ) {
