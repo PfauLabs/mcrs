@@ -16,7 +16,7 @@ use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_registries::SyncedRegistries;
 use mcrs_minecraft_entity::damage_type::DamageType;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_network::ConnectionState;
+use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::configuration::KnownPack;
 use mcrs_minecraft_protocol::configuration::ServerboundSelectKnownPacks;
 use mcrs_minecraft_protocol::configuration::{ClientboundRegistryData, ClientboundUpdateTags};

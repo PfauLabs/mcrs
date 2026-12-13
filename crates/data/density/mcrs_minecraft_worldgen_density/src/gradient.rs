@@ -1,5 +1,6 @@
+use mcrs_minecraft_core::Axis;
 use mcrs_minecraft_noise::jmath::mul_add;
-use mcrs_minecraft_noise::sample_grid::{Axis, SampleGrid};
+use mcrs_minecraft_noise::sample_grid::SampleGrid;
 use mcrs_minecraft_numeric::{floor_div, floor_mod};
 use mcrs_minecraft_worldgen_density_function::Tiling;
 

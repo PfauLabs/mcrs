@@ -1,11 +1,11 @@
 use crate::client::{self, Event, LoadSignal, Login, Order, QueuedOrder, Signal};
 use anyhow::Context;
+use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_probe_trace::{
     Action, AnimateObserved, CapturedSwing, ChatMessage, Checkpoint, CommandTree, ConnectionState,
-    Direction, Disconnect, ExpectedPacket, Host, MenuEvent, Observe, Observed, PacketKind,
-    PacketObserved, Scenario, Step, StepTrace, SwingObserved, SwingWireCheck, Trace, TraceVersion,
-    needs_pose,
+    Disconnect, ExpectedPacket, Host, MenuEvent, Observe, Observed, PacketKind, PacketObserved,
+    Scenario, Step, StepTrace, SwingObserved, SwingWireCheck, Trace, TraceVersion, needs_pose,
 };
 use std::collections::BTreeMap;
 use std::mem;
@@ -1010,7 +1010,8 @@ fn collect_sent(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mcrs_minecraft_probe_trace::{ProbeHand, SwingAnimationKind};
+    use mcrs_minecraft_probe_trace::ProbeHand;
+    use mcrs_minecraft_protocol_field::SwingAnimationKind;
     use mcrs_minecraft_protocol_serverbound::Position;
     use mcrs_minecraft_text::Text;
 

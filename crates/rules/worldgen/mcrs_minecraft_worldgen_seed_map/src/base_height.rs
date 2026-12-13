@@ -1,7 +1,7 @@
 use crate::height_probe::HeightProbe;
 use glam::IVec3;
-use mcrs_minecraft_block_predicate::predicate::HeightmapName;
 use mcrs_minecraft_chunk::VoxelId;
+use mcrs_minecraft_core::HeightmapName;
 use mcrs_minecraft_heightmap::HeightmapKinds;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
 use mcrs_minecraft_value_provider::HeightContext;

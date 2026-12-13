@@ -7,7 +7,7 @@ use mcrs_minecraft_client_sky::{SkyEnvironment, SkyPlugin};
 use mcrs_minecraft_dimension_environment::environment::WeatherLevel;
 use mcrs_minecraft_environment::{ClockTime, WorldClock, WorldClocks};
 use mcrs_minecraft_fog::FogRamp;
-use mcrs_minecraft_network::ConnectionState;
+use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_render_layout::SkyUniform;
 use mcrs_minecraft_render_terrain::{RenderDistance, WorldFog};
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};

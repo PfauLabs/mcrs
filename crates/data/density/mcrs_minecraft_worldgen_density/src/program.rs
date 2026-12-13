@@ -8,13 +8,14 @@ use crate::window::{Window, element};
 use core::num::NonZeroUsize;
 use core::ops::Range;
 use glam::IVec3;
+use mcrs_minecraft_core::Axis;
 use mcrs_minecraft_noise::blended::BlendedScratch;
 use mcrs_minecraft_noise::interval::Interval;
 use mcrs_minecraft_noise::jmath;
 use mcrs_minecraft_noise::kernel::{
     Runs, at, each_column, map_columns, zip2_columns, zip3_columns,
 };
-use mcrs_minecraft_noise::sample_grid::{Axis, SampleGrid};
+use mcrs_minecraft_noise::sample_grid::SampleGrid;
 use mcrs_minecraft_noise::stack::{NoiseStack, Octave};
 use mcrs_minecraft_noise::strata::{
     ALL_AXES, AXIS_X, AXIS_Y, AXIS_Z, Axes, NO_AXES, extent, run_len, stratum,

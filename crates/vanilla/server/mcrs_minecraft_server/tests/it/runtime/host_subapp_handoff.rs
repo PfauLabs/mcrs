@@ -75,7 +75,7 @@ fn spawn_accepted_connection(app: &mut App) -> (Entity, Entity) {
 }
 
 fn transition_to_game(app: &mut App, connection_entity: Entity) {
-    use mcrs_minecraft_network::ConnectionState;
+    use mcrs_minecraft_protocol::ConnectionState;
     app.world_mut()
         .entity_mut(connection_entity)
         .insert(ConnectionState::Game);

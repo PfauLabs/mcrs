@@ -359,7 +359,7 @@ fn term_bound(
 mod tests {
     use super::*;
     use crate::router_key::RouterBuild;
-    use mcrs_minecraft_noise::sample_grid::Axis;
+    use mcrs_minecraft_core::Axis;
     use mcrs_minecraft_noise::strata::ALL_AXES;
     use mcrs_minecraft_worldgen_density::density_node::BinaryOp;
     use mcrs_minecraft_worldgen_density::gradient::GradientParams;

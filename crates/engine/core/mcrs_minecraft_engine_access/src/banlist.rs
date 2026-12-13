@@ -230,7 +230,7 @@ impl BanList {
         let entries: Vec<_> = self.entries.values().map(|e| e.to_file(offset)).collect();
         let written = serde_json::to_string_pretty(&entries)
             .map_err(std::io::Error::from)
-            .and_then(|json| mcrs_minecraft_save::write_atomic(path, json.as_bytes()));
+            .and_then(|json| mcrs_atomic_file::write_atomic(path, json.as_bytes()));
         if let Err(err) = written {
             tracing::warn!("failed to write {}: {err}", path.display());
         }

@@ -1,9 +1,9 @@
 use crate::density_node::{BinaryOp, Node, NodeId, RoundKind, UnaryOp};
 use crate::gradient::GradientParams;
 use glam::IVec3;
+use mcrs_minecraft_core::Axis;
 use mcrs_minecraft_noise::interval::Interval;
 use mcrs_minecraft_noise::jmath::mul_add;
-use mcrs_minecraft_noise::sample_grid::Axis;
 use mcrs_minecraft_numeric::max_f32;
 use mcrs_minecraft_worldgen_density_function::Tiling;
 

@@ -8,11 +8,11 @@ use bevy_ecs::prelude::{Commands, Query, Res, With};
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Populated;
 use mcrs_minecraft_core::VERSION;
-use mcrs_minecraft_network::ConnectionState;
 use mcrs_minecraft_network::join::{
     AccessToken, Configuration, Join, Joined, LoginRefused, OnlineLogin, offline_player_uuid,
 };
 use mcrs_minecraft_network::packet_io::PacketIo;
+use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_text::Text;
 use std::future::{Future, poll_fn};

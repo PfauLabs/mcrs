@@ -3,7 +3,7 @@ use bevy::math::DVec3;
 use bevy::prelude::*;
 use mcrs_minecraft_client_session::JoinedGame;
 use mcrs_minecraft_engine_entity::Transform as PhysicsTransform;
-use mcrs_minecraft_network::ConnectionState;
+use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::{Encode, Packet};
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registry_fixtures::test_registries;

@@ -10,10 +10,10 @@ use bevy_ecs::schedule::common_conditions::resource_exists;
 use bevy_ecs::system::{Commands, Res, ResMut, SystemParam};
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_packet_events::Received;
-use mcrs_minecraft_network::ConnectionState;
 use mcrs_minecraft_network_server::{
     ForwardingRefusal, ForwardingSecret, TokenBucket, forwarding_query,
 };
+use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::login::{
     ServerboundCustomQueryAnswer, ServerboundHello, ServerboundLoginAcknowledged,
 };

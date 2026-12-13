@@ -3,7 +3,7 @@ use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
 use bevy_ecs::system::Single;
 use mcrs_minecraft_client_connection::ClientConnection;
-use mcrs_minecraft_network::ConnectionState;
+use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::WritePacket;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundContainerClick;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundContainerClose;

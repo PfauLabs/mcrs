@@ -2,8 +2,8 @@ use glam::IVec3;
 use rustc_hash::FxHashMap as HashMap;
 use std::sync::Arc;
 
-use mcrs_minecraft_block_predicate::predicate::HeightmapName;
 use mcrs_minecraft_chunk::VoxelId;
+use mcrs_minecraft_core::HeightmapName;
 use mcrs_minecraft_value_provider::HeightContext;
 use mcrs_minecraft_volume::{
     Access, BiomeVolume, HeightVolume, Unavailable, Volume, VoxelStore, VoxelStoreMut,

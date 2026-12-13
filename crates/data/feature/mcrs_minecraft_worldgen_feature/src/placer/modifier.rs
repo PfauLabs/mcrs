@@ -5,7 +5,7 @@ use mcrs_voxel::BlockPos;
 
 use crate::placement::{PlacementModifier, VerticalDirection};
 use mcrs_minecraft_biome::biome_climate::biome_info_noise;
-use mcrs_minecraft_block_predicate::predicate::HeightmapName;
+use mcrs_minecraft_core::HeightmapName;
 use mcrs_minecraft_value_provider::BoundedIntProvider;
 
 use super::{Predicate, WorldGenVolume};

@@ -35,3 +35,4 @@ mcrs_minecraft_network = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_volume.workspace = true
 mcrs_voxel.workspace = true
 mcrs_minecraft_engine_entity.workspace = true
+mcrs_minecraft_protocol.workspace = true

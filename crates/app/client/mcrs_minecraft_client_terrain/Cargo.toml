@@ -51,6 +51,8 @@ bevy = { version = "0.20.1", default-features = false, features = [
     "bevy_render",
     "bevy_image",
 ] }
+mcrs_minecraft_core.workspace = true
+mcrs_minecraft_protocol.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2-metal = { version = "0.3", default-features = false, features = ["std", "MTLCaptureManager", "MTLDevice"] }

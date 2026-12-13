@@ -1,7 +1,7 @@
 use glam::IVec3;
 use mcrs_minecraft_block_predicate::block_state::BlockState;
-use mcrs_minecraft_block_predicate::predicate::HeightmapName;
 use mcrs_minecraft_chunk::VoxelId;
+use mcrs_minecraft_core::HeightmapName;
 use mcrs_minecraft_core::{Axis, Direction};
 use mcrs_minecraft_core::{Mirror, Rotation};
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;

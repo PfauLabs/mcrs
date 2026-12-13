@@ -36,6 +36,7 @@ mcrs_minecraft_worldgen_structure.workspace = true
 mcrs_voxel.workspace = true
 rayon.workspace = true
 thiserror.workspace = true
+mcrs_minecraft_core.workspace = true
 
 [features]
 bevy = ["dep:bevy_ecs"]

@@ -1,4 +1,4 @@
-use mcrs_minecraft_block_predicate::predicate::HeightmapName;
+use mcrs_minecraft_core::HeightmapName;
 use mcrs_minecraft_registries::{Named, dispatch};
 use serde::{Deserialize, Serialize};
 

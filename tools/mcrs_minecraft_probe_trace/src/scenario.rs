@@ -1,4 +1,5 @@
-use crate::{Click, Direction, PlayerActionStatus, PlayerBan, PredictedStack, ProbeHand};
+use crate::{Click, PlayerActionStatus, PlayerBan, PredictedStack, ProbeHand};
+use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_protocol::client_information::MainArm;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;

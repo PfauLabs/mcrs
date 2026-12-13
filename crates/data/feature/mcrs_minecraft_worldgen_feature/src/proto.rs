@@ -15,13 +15,13 @@ use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_predicate::block_state::BlockState;
 use mcrs_minecraft_block_predicate::fluid_state::FluidState;
 use mcrs_minecraft_block_predicate::predicate::BlockPredicate;
-use mcrs_minecraft_block_predicate::predicate::HeightmapName;
 use mcrs_minecraft_block_predicate::provider::{BlockStateProvider, UnitFloat};
 use mcrs_minecraft_codec::Either;
 use mcrs_minecraft_codec::{Bounded, NonEmpty, NonNegativeInt, default_true, is_default, is_true};
 use mcrs_minecraft_core::Axis;
 use mcrs_minecraft_core::CaveSurface;
 use mcrs_minecraft_core::Direction;
+use mcrs_minecraft_core::HeightmapName;
 use mcrs_minecraft_core::Rotation;
 use mcrs_minecraft_value_provider::{BoundedIntProvider, FloatProvider, IntProvider, Weighted};
 

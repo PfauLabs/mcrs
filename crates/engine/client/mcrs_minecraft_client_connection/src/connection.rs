@@ -7,7 +7,8 @@ use bevy_ecs::system::Populated;
 use bytes::Bytes;
 use mcrs_minecraft_engine_packet_events::{PacketDispatcher, PlayTable};
 use mcrs_minecraft_engine_packet_events::{Received, Trigger};
-use mcrs_minecraft_network::{ConnectionState, RawConnection};
+use mcrs_minecraft_network::RawConnection;
+use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::common::KeepAlive;
 use mcrs_minecraft_protocol::game::ServerboundKeepAlive as ServerboundGameKeepAlive;
 use mcrs_minecraft_protocol::game::{

@@ -21,13 +21,13 @@ use serde::{Deserialize, Serialize};
 use mcrs_minecraft_structure_piece::piece::{LiquidSettings, OceanTemperature, PortalPlacement};
 
 use mcrs_minecraft_biome::DecorationStep;
-use mcrs_minecraft_block_predicate::predicate::HeightmapName;
 use mcrs_minecraft_block_predicate::predicate::Offset;
 use mcrs_minecraft_block_predicate::provider::UnitFloat;
 use mcrs_minecraft_codec::Either;
 use mcrs_minecraft_codec::{
     Bounded, NonEmpty, NonNegativeInt, PositiveFloat, PositiveInt, is_default,
 };
+use mcrs_minecraft_core::HeightmapName;
 use mcrs_minecraft_entity::spawn::{MobCategory, SpawnerData};
 use mcrs_minecraft_registries::{KeySet, dispatch};
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};

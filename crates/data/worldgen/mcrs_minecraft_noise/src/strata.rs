@@ -1,5 +1,6 @@
-use crate::sample_grid::{Axis, SampleGrid};
+use crate::sample_grid::SampleGrid;
 use glam::IVec3;
+use mcrs_minecraft_core::Axis;
 
 pub type Axes = u8;
 

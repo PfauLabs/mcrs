@@ -10,7 +10,8 @@ use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_connection::{PRE_GAME_FRAMES_PER_PASS, run_event_loop};
 use mcrs_minecraft_engine_packet_events::PacketDispatcher;
 use mcrs_minecraft_engine_packet_events::Received;
-use mcrs_minecraft_network::{ConnectionState, Instant, RawConnection, ReceivedPacket};
+use mcrs_minecraft_network::{Instant, RawConnection, ReceivedPacket};
+use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::LoginVersion;
 use mcrs_minecraft_protocol::client_information::ClientInformation;
 use mcrs_minecraft_protocol::client_information::{

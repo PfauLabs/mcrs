@@ -23,6 +23,7 @@ mcrs_minecraft_worldgen_density_jit_emit = { workspace = true, optional = true }
 mcrs_minecraft_worldgen_density_function.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
+mcrs_minecraft_core.workspace = true
 
 [dev-dependencies]
 bytes.workspace = true

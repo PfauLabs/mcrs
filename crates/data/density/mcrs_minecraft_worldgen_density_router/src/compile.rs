@@ -1,10 +1,10 @@
 use crate::beta::{BetaClimateNoises, BetaTerrainNoises};
+use mcrs_minecraft_core::Axis;
 use mcrs_minecraft_noise::blended::BlendedNoise;
 use mcrs_minecraft_noise::interval::Interval;
 use mcrs_minecraft_noise::jmath;
 use mcrs_minecraft_noise::normal as normal_noise;
 use mcrs_minecraft_noise::proto::{NoiseHolder, NoiseParam};
-use mcrs_minecraft_noise::sample_grid::Axis;
 use mcrs_minecraft_noise::stack::{NoiseStack, Octave};
 use mcrs_minecraft_noise::strata::{Axes, NO_AXES, axis_bit};
 use mcrs_minecraft_numeric as numeric;

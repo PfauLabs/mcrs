@@ -1,5 +1,4 @@
 use glam::IVec3;
-pub use mcrs_minecraft_core::Axis;
 use mcrs_minecraft_numeric::{floor_div, floor_mod};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

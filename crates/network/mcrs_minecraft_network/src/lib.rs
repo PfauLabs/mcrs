@@ -22,7 +22,6 @@ pub use crate::packet_io::{Inbound, RawConnection};
 pub use crate::shared_frames::{SharedAppend, SharedFrames};
 #[cfg(not(target_family = "wasm"))]
 pub use crate::writer_wakes::WriterWakes;
-pub use mcrs_minecraft_protocol::ConnectionState;
 
 use bytes::Bytes;
 use mcrs_minecraft_move_validate::Verdict;

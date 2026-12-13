@@ -11,7 +11,7 @@ use mcrs_minecraft_volume::{
 };
 use mcrs_voxel::{BlockPos, BlockStateId, BoundingBox, SectionPos};
 
-use mcrs_minecraft_block_predicate::predicate::HeightmapName;
+use mcrs_minecraft_core::HeightmapName;
 use mcrs_minecraft_value_provider::HeightContext;
 
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;

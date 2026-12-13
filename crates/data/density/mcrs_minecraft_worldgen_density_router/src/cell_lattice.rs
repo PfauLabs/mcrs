@@ -249,7 +249,8 @@ pub(crate) fn interpolation_hull(corners: Interval, cell_y: i32) -> Interval {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mcrs_minecraft_noise::sample_grid::{Axis, SampleGrid};
+    use mcrs_minecraft_core::Axis;
+    use mcrs_minecraft_noise::sample_grid::SampleGrid;
     use mcrs_minecraft_noise::strata::{ALL_AXES, AXIS_X, AXIS_Y, Axes};
     use mcrs_minecraft_worldgen_density::density_node::{Node, UnaryOp};
     use mcrs_minecraft_worldgen_density::gradient::GradientParams;

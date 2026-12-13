@@ -436,7 +436,7 @@ fn write_saved_data<T: Serialize>(path: &Path, data: T) -> Result<(), SaveError>
                 source,
             }
         })?;
-    crate::write_atomic(path, &bytes).map_err(io)
+    mcrs_atomic_file::write_atomic(path, &bytes).map_err(io)
 }
 
 pub fn write_world_clocks(world: &Path, clocks: &WorldClockStates) -> Result<(), SaveError> {
@@ -683,7 +683,7 @@ fn write_gzip_compound<T: Serialize>(path: &Path, data: T) -> Result<(), SaveErr
         path: path.to_path_buf(),
         source,
     };
-    crate::write_atomic(path, &bytes).map_err(io)
+    mcrs_atomic_file::write_atomic(path, &bytes).map_err(io)
 }
 
 pub fn uuid_to_int_array(uuid: Uuid) -> [i32; 4] {

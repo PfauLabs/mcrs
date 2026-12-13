@@ -5,6 +5,7 @@ use std::path::Path;
 
 use anyhow::Context;
 use anyhow::bail;
+use mcrs_atomic_file::write_atomic;
 use mcrs_minecraft_attribute_key::AttributeBases;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_entity::attribute_bases;
@@ -18,7 +19,6 @@ use mcrs_minecraft_nbt_serde::from_tag;
 use mcrs_minecraft_nbt_serde::nbt_compress::to_gzip_bytes_vec;
 use mcrs_minecraft_nbt_serde::to_nbt_tag;
 use mcrs_minecraft_save::parse_player_dat;
-use mcrs_minecraft_save::write_atomic;
 
 const USAGE: &str =
     "usage: mcrs_minecraft_player_attributes <player file> [--set <attribute>=<base>]...";

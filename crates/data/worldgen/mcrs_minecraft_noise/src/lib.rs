@@ -16,7 +16,7 @@ pub mod stack;
 pub mod strata;
 
 pub use interval::Interval;
-pub use sample_grid::{Axis, SampleGrid};
+pub use sample_grid::SampleGrid;
 
 pub trait Noise {
     fn range(&self) -> Interval;

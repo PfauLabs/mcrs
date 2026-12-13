@@ -48,7 +48,7 @@ fn build_join_host_app() -> App {
 
 #[test]
 fn e2e_join_releases_joining_world() {
-    use mcrs_minecraft_network::ConnectionState;
+    use mcrs_minecraft_protocol::ConnectionState;
 
     let mut app = build_join_host_app();
 

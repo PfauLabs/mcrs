@@ -21,7 +21,7 @@ use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentTy
 use mcrs_minecraft_item_shape::{EntryRef, NameLookup, NameTable, ValueView, Values};
 use mcrs_minecraft_item_stack::{Count, ItemTemplate, Kind};
 use mcrs_minecraft_item_table::{ItemTable, StackWithTable};
-use mcrs_minecraft_network::ConnectionState;
+use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::Encode;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundRespawn;
 use mcrs_minecraft_protocol_field::player::PlayerSpawnInfo;

@@ -1,7 +1,7 @@
 use crate::noise_value::NoiseValue;
 use crate::tiling::Tiling;
 use mcrs_minecraft_codec::{Validate, validated};
-use mcrs_minecraft_noise::sample_grid::Axis;
+use mcrs_minecraft_core::Axis;
 use serde::{Deserialize, Serialize};
 use std::num::NonZeroU32;
 

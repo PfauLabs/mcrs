@@ -29,6 +29,7 @@ mcrs_minecraft_worldgen_template_place.workspace = true
 mcrs_voxel.workspace = true
 rustc-hash.workspace = true
 tracing.workspace = true
+mcrs_minecraft_core.workspace = true
 
 [features]
 bevy = ["dep:bevy_ecs"]

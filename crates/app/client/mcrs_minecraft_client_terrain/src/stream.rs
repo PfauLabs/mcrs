@@ -19,7 +19,7 @@ use crate::section_drawn::SectionDrawn;
 use crate::stream_focus::StreamFocus;
 use crate::tint::{self, BiomeTints};
 use mcrs_minecraft_client_session::{CurrentDimension, Player, SessionSet, session_boundary};
-use mcrs_minecraft_dimension::CardinalLight;
+use mcrs_minecraft_core::CardinalLight;
 use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
 use mcrs_minecraft_engine_column_lifecycle::ColumnTracing;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
@@ -437,7 +437,7 @@ mod tests {
 
     #[test]
     fn entering_configuration_drops_the_tint_table() {
-        use mcrs_minecraft_network::ConnectionState;
+        use mcrs_minecraft_protocol::ConnectionState;
 
         let mut app = App::new();
         app.add_message::<mcrs_minecraft_client_connection::ConnectionEnded>()

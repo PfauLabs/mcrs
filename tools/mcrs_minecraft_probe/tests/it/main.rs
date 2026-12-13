@@ -1,7 +1,7 @@
 use mcrs_minecraft_probe_trace::{
-    Observed, PacketKind, PacketObserved, ProbeHand, Scenario, StepTrace, SwingAnimationKind,
-    SwingObserved,
+    Observed, PacketKind, PacketObserved, ProbeHand, Scenario, StepTrace, SwingObserved,
 };
+use mcrs_minecraft_protocol_field::SwingAnimationKind;
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;

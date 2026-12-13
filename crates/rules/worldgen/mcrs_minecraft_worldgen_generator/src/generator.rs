@@ -1,7 +1,7 @@
 use crate::beta_ores::{BetaOreBlockIds, apply_beta_ores_in};
 use glam::IVec3;
-use mcrs_minecraft_block_predicate::predicate::HeightmapName;
 use mcrs_minecraft_chunk::VoxelId;
+use mcrs_minecraft_core::HeightmapName;
 use mcrs_minecraft_core::{Direction, Mirror, Rotation};
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;

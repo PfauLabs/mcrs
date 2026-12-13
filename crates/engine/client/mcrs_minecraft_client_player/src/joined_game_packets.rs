@@ -190,7 +190,7 @@ mod tests {
     use mcrs_minecraft_entity_data_key::registry_keys::CAT_VARIANT;
     use mcrs_minecraft_entity_data_key::registry_keys::CatVariant;
     use mcrs_minecraft_game_mode::GameMode;
-    use mcrs_minecraft_network::ConnectionState;
+    use mcrs_minecraft_protocol::ConnectionState;
     use mcrs_minecraft_protocol::{Encode, VarInt};
     use mcrs_minecraft_protocol_field::entity::{MetaDataValue, Metadata, MetadataEntry};
     use mcrs_minecraft_registries::{Declaration, RegistriesBuilder};

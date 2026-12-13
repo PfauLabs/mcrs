@@ -14,7 +14,7 @@ use mcrs_minecraft_client_session::{
     JoinedGame, PendingTeleports, PlayerViewPlugin,
 };
 use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
-use mcrs_minecraft_network::ConnectionState;
+use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::RegistryValue;
 use mcrs_minecraft_resource_id::Id;

@@ -16,7 +16,7 @@ use mcrs_minecraft_engine_packet_events::PacketDispatcher;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::ServerTicking;
 use mcrs_minecraft_entity_visual_frame::{RenderInputs, RenderInputsQuery};
-use mcrs_minecraft_network::ConnectionState;
+use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::{Encode, Packet, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundAddEntity;
 use mcrs_minecraft_protocol_field::{ByteAngle, LpVec3};

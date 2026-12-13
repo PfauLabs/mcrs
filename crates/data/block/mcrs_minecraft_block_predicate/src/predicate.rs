@@ -1,3 +1,4 @@
+use mcrs_minecraft_core::HeightmapName;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -135,8 +136,6 @@ impl<M: Refs> Validate for VolumeMatch<M> {
 }
 
 validated!(VolumeMatch<Named>);
-
-pub use mcrs_minecraft_core::HeightmapName;
 
 #[cfg(test)]
 mod tests {

@@ -373,7 +373,7 @@ fn a_ping_starts_each_tick_with_packets_after_the_first_and_closes_the_last_one(
     let (socket, mut rx) = spawn_mock_connection(&mut world);
     world.entity_mut(socket).insert((
         Probes::default(),
-        mcrs_minecraft_network::ConnectionState::Game,
+        mcrs_minecraft_protocol::ConnectionState::Game,
     ));
     let written: Vec<Wire> = (0..300)
         .map(|x| match x {

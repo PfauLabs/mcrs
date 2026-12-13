@@ -3,7 +3,7 @@ use bevy_ecs::resource::Resource;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
-use mcrs_minecraft_network::ConnectionState;
+use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundChatCommand, ServerboundCommandSuggestion,

@@ -153,7 +153,7 @@ impl OpList {
             .filter(|entry| !self.loopback.contains(&entry.uuid))
             .collect();
         entries.sort_by(|left, right| left.name.cmp(&right.name));
-        mcrs_minecraft_save::write_atomic(path, serde_json::to_string_pretty(&entries)?.as_bytes())
+        mcrs_atomic_file::write_atomic(path, serde_json::to_string_pretty(&entries)?.as_bytes())
     }
 
     pub fn write_file(&self) {

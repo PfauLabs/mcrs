@@ -4,7 +4,7 @@ use mcrs_minecraft_engine_access::{EditWhitelist, EnforceWhitelist, Whitelist};
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_login::{LoginState, client_protocol};
 use mcrs_minecraft_engine_shared::GameProfile;
-use mcrs_minecraft_network::ConnectionState;
+use mcrs_minecraft_protocol::ConnectionState;
 
 use crate::check_access_lists::not_whitelisted_reason;
 

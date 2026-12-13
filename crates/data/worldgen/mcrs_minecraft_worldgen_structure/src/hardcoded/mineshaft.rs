@@ -2,7 +2,7 @@ use std::cmp::Ordering;
 
 use crate::piece_box::PieceBox;
 use glam::IVec3;
-use mcrs_minecraft_block_predicate::predicate::HeightmapName;
+use mcrs_minecraft_core::HeightmapName;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_voxel::{BlockPos, ColumnPos};

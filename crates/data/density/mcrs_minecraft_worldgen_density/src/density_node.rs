@@ -3,9 +3,9 @@ use crate::end_island::EndIslandParams;
 use crate::gradient::GradientParams;
 use crate::noise_node::NoiseFunctionParams;
 use crate::spline::CompiledSpline;
+use mcrs_minecraft_core::Axis;
 use mcrs_minecraft_noise::blended::BlendedNoise;
 use mcrs_minecraft_noise::jmath;
-use mcrs_minecraft_noise::sample_grid::Axis;
 use mcrs_minecraft_noise::strata::{ALL_AXES, AXIS_X, AXIS_Y, AXIS_Z, Axes, NO_AXES, axis_bit};
 use mcrs_minecraft_numeric as numeric;
 

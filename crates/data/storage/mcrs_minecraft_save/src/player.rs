@@ -182,5 +182,5 @@ pub fn write_player_dat(world: &Path, player: Uuid, dat: &PlayerDat) -> Result<(
                 source,
             }
         })?;
-    crate::write_atomic(&path, &bytes).map_err(io)
+    mcrs_atomic_file::write_atomic(&path, &bytes).map_err(io)
 }

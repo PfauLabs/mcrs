@@ -8,7 +8,7 @@ use mcrs_voxel::BlockPos;
 use mcrs_minecraft_value_provider::VerticalAnchor;
 
 use super::{BiomeMask, StateMask, WorldGenVolume};
-use mcrs_minecraft_block_predicate::predicate::HeightmapName;
+use mcrs_minecraft_core::HeightmapName;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Predicate {

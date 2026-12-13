@@ -3,7 +3,7 @@ use bevy_ecs::lifecycle::Add;
 use bevy_ecs::prelude::{On, Query};
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::{Commands, Res, ResMut};
-use mcrs_minecraft_network::ConnectionState;
+use mcrs_minecraft_protocol::ConnectionState;
 use std::time::Duration;
 
 const MAX_TICKS_BEFORE_LOGIN: u64 = 600;

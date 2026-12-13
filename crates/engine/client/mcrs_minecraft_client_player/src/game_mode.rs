@@ -103,7 +103,7 @@ mod tests {
     use super::*;
     use mcrs_minecraft_engine_packet_events::PacketDispatcher;
     use mcrs_minecraft_game_mode::{GameMode, OptGameMode};
-    use mcrs_minecraft_network::ConnectionState;
+    use mcrs_minecraft_protocol::ConnectionState;
     use mcrs_minecraft_protocol::{Encode, Packet, VarInt};
     use mcrs_minecraft_resource_id::Id;
 

@@ -20,3 +20,4 @@ serde.workspace = true
 serde_json.workspace = true
 time.workspace = true
 tracing.workspace = true
+mcrs_atomic_file.workspace = true

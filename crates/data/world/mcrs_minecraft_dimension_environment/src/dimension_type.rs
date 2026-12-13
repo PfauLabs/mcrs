@@ -3,7 +3,8 @@ use serde::{Deserialize, Deserializer, Serialize};
 
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_codec::{Bounded, is_default};
-use mcrs_minecraft_dimension::{CardinalLight, DimensionType, Skybox};
+use mcrs_minecraft_core::CardinalLight;
+use mcrs_minecraft_dimension::{DimensionType, Skybox};
 use mcrs_minecraft_environment_attribute::ModifierMap;
 use mcrs_minecraft_environment_key::registry_keys::{Timeline, WorldClock};
 use mcrs_minecraft_registries::{IdSet, Named, Refs, Resolve, Resolved};

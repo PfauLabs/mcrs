@@ -107,10 +107,9 @@ mod tests {
     use mcrs_minecraft_engine_packet_events::PacketDispatcher;
     use mcrs_minecraft_engine_packet_events::Received;
     use mcrs_minecraft_network::join::Configuration;
-    use mcrs_minecraft_network::{
-        ConnectionState, Instant, OutboundReceiver, RawConnection, ReceivedPacket,
-    };
+    use mcrs_minecraft_network::{Instant, OutboundReceiver, RawConnection, ReceivedPacket};
     use mcrs_minecraft_protocol::CompressionThreshold;
+    use mcrs_minecraft_protocol::ConnectionState;
     use mcrs_minecraft_protocol::Decode;
     use mcrs_minecraft_protocol::VarInt;
     use mcrs_minecraft_protocol::configuration::ClientboundDisconnect as ConfigurationDisconnect;

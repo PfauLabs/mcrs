@@ -44,7 +44,8 @@ mod tests {
     use mcrs_minecraft_engine_session::PlayerSessionCounter;
     use mcrs_minecraft_engine_shared::PlayerOpLevel;
     use mcrs_minecraft_network::RawConnection;
-    use mcrs_minecraft_network::{ConnectionState, join::offline_player_uuid};
+    use mcrs_minecraft_network::join::offline_player_uuid;
+    use mcrs_minecraft_protocol::ConnectionState;
     use mcrs_minecraft_protocol::login::ServerboundHello;
     use mcrs_minecraft_protocol::uuid::Uuid;
     use mcrs_minecraft_protocol::{Bounded, Encode};
