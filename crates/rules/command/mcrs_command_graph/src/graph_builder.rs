@@ -1,6 +1,5 @@
 use crate::argument_handle::ArgumentHandle;
 use crate::build_error::BuildError;
-use crate::fork_mode::ForkMode;
 use crate::graph::Graph;
 use crate::node::Node;
 use crate::node_id::NodeId;
@@ -199,4 +198,11 @@ impl<A: PartialEq, R: PartialEq + Default, H> GraphBuilder<A, R, H> {
         self.node_mut(parent)?.children.push(id);
         Ok(id)
     }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ForkMode {
+    #[default]
+    Single,
+    Fork,
 }
