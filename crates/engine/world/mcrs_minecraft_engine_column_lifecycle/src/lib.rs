@@ -1,21 +1,19 @@
 mod column_loading;
 mod coverage;
 mod light_gate;
-mod loading_rings;
 mod owned_columns;
 mod pending_spawn;
 mod simulation;
 mod ticket;
 mod trace;
 
-pub use column_loading::ColumnLoading;
+pub use column_loading::{ColumnLoading, LOADING_RINGS};
 pub use coverage::Coverage;
 pub use light_gate::ColumnAwaitsLight;
 pub use light_gate::ColumnLightGate;
 pub use light_gate::ColumnLightSettled;
 pub use light_gate::LightGated;
 pub use light_gate::SectionRelit;
-pub use loading_rings::LOADING_RINGS;
 pub use owned_columns::HALO;
 pub use owned_columns::OwnedColumns;
 pub use owned_columns::REGION_COLUMNS;

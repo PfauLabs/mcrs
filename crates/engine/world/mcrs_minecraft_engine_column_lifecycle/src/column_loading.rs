@@ -7,8 +7,9 @@ use mcrs_voxel::{ColumnPos, SectionPos};
 use rustc_hash::{FxBuildHasher, FxHashSet};
 
 use crate::coverage::Coverage;
-use crate::loading_rings::LOADING_RINGS;
 use crate::pending_spawn::PendingSpawn;
+
+pub const LOADING_RINGS: i32 = 2;
 
 #[derive(Component, Debug)]
 pub struct ColumnLoading {
