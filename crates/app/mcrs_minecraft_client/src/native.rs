@@ -21,7 +21,11 @@ use mcrs_minecraft_datapack::DirectoryPacks;
 use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
 use mcrs_minecraft_dimension_environment::environment::WeatherLevel;
 use mcrs_minecraft_engine_entity::Transform as PhysicsTransform;
+use mcrs_minecraft_engine_inventory_menu::Menus;
 use mcrs_minecraft_environment::{AdvanceTime, WorldClocks};
+use mcrs_minecraft_game_mode::Abilities;
+use mcrs_minecraft_gui_container::menu_screen_kind::MenuScreenKind;
+use mcrs_minecraft_gui_in_world::PauseScreen;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource_id::Id;
 
@@ -339,10 +343,10 @@ pub fn run() -> AppExit {
     app.add_plugins(DeathScreenPlugin);
     app.add_plugins(mcrs_minecraft_gui_container::inventory_clicks::InventoryClicksPlugin);
     if knobs.opens_inventory() {
-        app.add_observer(mcrs_minecraft_gui_container::open_start_inventory::open_start_inventory);
+        app.add_observer(open_start_inventory);
     }
     if knobs.opens_pause() {
-        app.add_systems(Startup, mcrs_minecraft_gui_in_world::open_start_pause);
+        app.add_systems(Startup, open_start_pause);
     }
     if let Some(start) = knobs.start_option_screens() {
         app.insert_resource(start);
@@ -629,4 +633,23 @@ fn log_seeded_resources(
         thunder = weather.thunder,
         "seeded resources from save"
     );
+}
+
+fn open_start_pause(mut commands: Commands) {
+    commands.spawn(PauseScreen);
+}
+
+fn open_start_inventory(
+    add: On<Add<Menus>>,
+    players: Query<(&Menus, Option<&Abilities>), With<Player>>,
+    mut commands: Commands,
+) {
+    let Ok((menus, abilities)) = players.get(add.entity) else {
+        return;
+    };
+    let Some(menu) = menus.open() else {
+        return;
+    };
+    MenuScreenKind::of(menus, abilities).open(commands.entity(menu));
+    commands.entity(add.observer()).despawn();
 }

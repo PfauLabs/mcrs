@@ -28,6 +28,7 @@ mcrs_minecraft_render.workspace = true
 mcrs_minecraft_render_terrain.workspace = true
 mcrs_minecraft_render_frame.workspace = true
 mcrs_minecraft_fog.workspace = true
+mcrs_minecraft_engine_inventory_menu.workspace = true
 mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_render_probe.workspace = true
 mcrs_minecraft_render_sprites.workspace = true
@@ -157,7 +158,6 @@ mcrs_minecraft_protocol_field.workspace = true
 mcrs_minecraft_client = { workspace = true, features = ["test-support"] }
 mcrs_minecraft_client_control.workspace = true
 mcrs_minecraft_container_click.workspace = true
-mcrs_minecraft_engine_inventory_menu.workspace = true
 mcrs_minecraft_inventory_client.workspace = true
 mcrs_minecraft_inventory_menu.workspace = true
 mcrs_minecraft_inventory_predict.workspace = true

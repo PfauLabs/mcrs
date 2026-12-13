@@ -10,7 +10,6 @@ pub mod menu_item_tooltip;
 pub mod menu_label_text;
 pub mod menu_screen;
 pub mod menu_screen_kind;
-pub mod open_start_inventory;
 
 #[cfg(test)]
 mod container_test_app;
