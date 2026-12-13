@@ -1,5 +1,3 @@
-use std::ops::DerefMut;
-
 use crate::sign_text_layout::{SignQuad, span_quads};
 use bevy::math::{DMat4, DQuat, DVec3, Rect, Vec2, Vec3};
 use bevy::prelude::*;
@@ -206,11 +204,7 @@ fn holds(tags: &NameTags, through: &[NameTagVertex], world: &[NameTagVertex]) ->
         )
 }
 
-fn publish<T: DerefMut<Target = NameTags>>(
-    tags: &mut T,
-    through: &[NameTagVertex],
-    world: &[NameTagVertex],
-) {
+fn publish(tags: &mut NameTags, through: &[NameTagVertex], world: &[NameTagVertex]) {
     if holds(tags, through, world) {
         return;
     }
