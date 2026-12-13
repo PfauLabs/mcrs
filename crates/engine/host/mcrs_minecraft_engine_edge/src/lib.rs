@@ -7,7 +7,6 @@ mod departure_routing;
 mod dim_lifecycle;
 mod dim_outputs;
 mod entity_replication;
-mod forward_latency;
 mod game_packets;
 mod muxer_link;
 mod muxer_plugin;
