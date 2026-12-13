@@ -1,9 +1,12 @@
 use proc_macro2::TokenStream;
-use quote::quote;
+use quote::{ToTokens, quote};
 use syn::spanned::Spanned;
-use syn::{Data, DeriveInput, Error, Fields, Result, parse_quote, parse2};
+use syn::{
+    Data, DeriveInput, Error, Fields, GenericParam, Generics, Lifetime, LifetimeParam, Result,
+    parse_quote, parse2,
+};
 
-use crate::{add_trait_bounds, decode_split_for_impl, pair_variants_with_discriminants};
+use crate::derive_input::{add_trait_bounds, pair_variants_with_discriminants};
 
 #[expect(
     clippy::too_many_lines,
@@ -162,4 +165,25 @@ pub(super) fn derive_decode(item: TokenStream) -> Result<TokenStream> {
             "cannot derive `Decode` on unions",
         )),
     }
+}
+
+fn decode_split_for_impl(
+    mut generics: Generics,
+    lifetime: Lifetime,
+) -> (TokenStream, TokenStream, TokenStream) {
+    let (impl_generics, ty_generics, where_clause) = generics.split_for_impl();
+
+    let mut impl_generics = impl_generics.to_token_stream();
+    let ty_generics = ty_generics.to_token_stream();
+    let where_clause = where_clause.to_token_stream();
+
+    if generics.lifetimes().next().is_none() {
+        generics
+            .params
+            .push(GenericParam::Lifetime(LifetimeParam::new(lifetime)));
+
+        impl_generics = generics.split_for_impl().0.to_token_stream();
+    }
+
+    (impl_generics, ty_generics, where_clause)
 }

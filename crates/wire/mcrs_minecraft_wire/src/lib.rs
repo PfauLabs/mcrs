@@ -19,10 +19,10 @@ pub mod __private {
 
 mod bounded;
 mod check_len;
+mod codec;
 mod error;
 #[cfg(feature = "resource")]
 mod from_wire;
-mod impls;
 mod nested;
 mod raw;
 mod registry_id;

@@ -1,9 +1,11 @@
 use std::fmt;
+use std::io::Write;
 
 use serde::de::{Error as _, MapAccess, SeqAccess, Visitor, value};
 use serde::{Deserialize, Deserializer, Serialize};
 
 use mcrs_minecraft_codec::BoundedString;
+use mcrs_minecraft_wire::{Decode, Encode};
 
 use crate::ProfileError;
 
@@ -109,4 +111,22 @@ pub(crate) fn properties<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<Property
     }
 
     d.deserialize_any(PropertiesVisitor)
+}
+
+impl<S: Encode> Encode for Property<S> {
+    fn encode(&self, mut w: impl Write) -> mcrs_minecraft_wire::Result<()> {
+        self.name.encode(&mut w)?;
+        self.value.encode(&mut w)?;
+        self.signature.encode(w)
+    }
+}
+
+impl<'a, S: Decode<'a>> Decode<'a> for Property<S> {
+    fn decode(r: &mut &'a [u8]) -> mcrs_minecraft_wire::Result<Self> {
+        Ok(Property {
+            name: S::decode(r)?,
+            value: S::decode(r)?,
+            signature: Option::decode(r)?,
+        })
+    }
 }

@@ -369,6 +369,8 @@ impl From<f64> for HashableF64 {
     }
 }
 
+mcrs_minecraft_registries::resolve_as_is!(NoiseParam);
+
 #[cfg(test)]
 mod tests {
     use super::*;

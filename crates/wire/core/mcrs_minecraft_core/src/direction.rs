@@ -1,6 +1,8 @@
 use glam::IVec3;
+use mcrs_minecraft_wire::{Decode, Encode, ErrorKind, Result, VarInt};
 use serde::{Deserialize, Serialize};
 use std::fmt::Debug;
+use std::io::Write;
 use std::ops::BitAndAssign;
 
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -226,6 +228,29 @@ impl From<Direction> for DirectionSet {
 impl BitAndAssign for DirectionSet {
     fn bitand_assign(&mut self, rhs: Self) {
         self.0 &= rhs.0;
+    }
+}
+
+impl Encode for Direction {
+    fn encode(&self, w: impl Write) -> Result<()> {
+        VarInt(*self as i32).encode(w)
+    }
+}
+
+impl Decode<'_> for Direction {
+    fn decode(r: &mut &[u8]) -> Result<Self> {
+        Ok(match VarInt::decode(r)?.0 {
+            0 => Direction::Down,
+            1 => Direction::Up,
+            2 => Direction::North,
+            3 => Direction::South,
+            4 => Direction::West,
+            5 => Direction::East,
+            tag => {
+                let ty = "Direction";
+                return Err(ErrorKind::UnknownTag { ty, tag }.into());
+            }
+        })
     }
 }
 

@@ -11,7 +11,6 @@ mod cardinal_light;
 mod cave_surface;
 mod look;
 mod look_anchor;
-mod wire;
 
 pub use block_state_number::BlockStateNumber;
 pub use cardinal_light::CardinalLight;

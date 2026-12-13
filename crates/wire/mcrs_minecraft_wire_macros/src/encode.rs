@@ -3,7 +3,7 @@ use quote::quote;
 use syn::spanned::Spanned;
 use syn::{Data, DeriveInput, Error, Fields, LitInt, Result, parse2};
 
-use crate::{add_trait_bounds, pair_variants_with_discriminants};
+use crate::derive_input::{add_trait_bounds, pair_variants_with_discriminants};
 
 #[expect(
     clippy::too_many_lines,

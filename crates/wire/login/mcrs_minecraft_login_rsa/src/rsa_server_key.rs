@@ -1,11 +1,10 @@
 use alloc::vec::Vec;
+use core::error::Error;
 use core::fmt;
 
 use rsa::PrivateKey;
 use rsa::pkcs8::EncodePublicKey;
 use rsa::rand_core::CryptoRng;
-
-use crate::RsaKeyGenerationError;
 
 pub const RSA_KEY_BITS: usize = 1024;
 
@@ -48,3 +47,21 @@ impl RsaServerKey {
         &self.private
     }
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum RsaKeyGenerationError {
+    Generation,
+    PublicKeyEncoding,
+}
+
+impl fmt::Display for RsaKeyGenerationError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Generation => formatter.write_str("the RSA key generation failed"),
+            Self::PublicKeyEncoding => formatter.write_str("the public key does not encode"),
+        }
+    }
+}
+
+impl Error for RsaKeyGenerationError {}

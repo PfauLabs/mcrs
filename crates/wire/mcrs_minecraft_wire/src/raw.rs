@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::io::Write;
 use std::mem;
 use std::ops::{Deref, DerefMut};
@@ -57,5 +58,12 @@ impl<'a, const MAX_BYTES: usize> Decode<'a> for Bounded<RawBytes<'a>, MAX_BYTES>
     fn decode(r: &mut &'a [u8]) -> Result<Self> {
         check_len(r.len(), MAX_BYTES)?;
         Ok(Bounded(RawBytes::decode(r)?))
+    }
+}
+
+impl<'a, const MAX_LEN: usize> Decode<'a> for Bounded<Cow<'a, RawBytes<'a>>, MAX_LEN> {
+    fn decode(r: &mut &'a [u8]) -> Result<Self> {
+        let Bounded(raw) = Bounded::<RawBytes<'a>, MAX_LEN>::decode(r)?;
+        Ok(Bounded(Cow::Owned(raw)))
     }
 }

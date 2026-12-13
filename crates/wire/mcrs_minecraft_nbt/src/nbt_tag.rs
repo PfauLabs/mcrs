@@ -1,8 +1,9 @@
 use crate::nbt_read_helper::{NbtReadHelper, READ_STEP, cautious_capacity, get_nbt_string};
 use crate::write_adaptor::WriteAdaptor;
+use mcrs_minecraft_wire::{Decode, Encode};
 use serde::{Deserialize, Serialize};
 use std::hash::{Hash, Hasher};
-use std::io::{Read, Seek, Write};
+use std::io::{Cursor, Read, Seek, Write};
 use std::mem;
 use std::vec::IntoIter;
 
@@ -1083,6 +1084,51 @@ impl<'de> Deserialize<'de> for NbtCompound {
         }
 
         deserializer.deserialize_map(CompoundVisitor)
+    }
+}
+
+pub fn rest_after(r: &[u8], position: u64) -> mcrs_minecraft_wire::Result<&[u8]> {
+    usize::try_from(position)
+        .ok()
+        .and_then(|position| r.get(position..))
+        .ok_or_else(|| mcrs_minecraft_wire::ErrorKind::UnexpectedEnd.into())
+}
+
+impl Encode for NbtCompound {
+    fn encode(&self, mut w: impl Write) -> mcrs_minecraft_wire::Result<()> {
+        let mut writer = WriteAdaptor::new(&mut w);
+        writer
+            .write_u8(crate::COMPOUND_ID)
+            .map_err(mcrs_minecraft_wire::Error::other)?;
+        self.serialize_content(&mut writer)
+            .map_err(mcrs_minecraft_wire::Error::other)
+    }
+}
+
+impl Decode<'_> for NbtCompound {
+    fn decode(r: &mut &[u8]) -> mcrs_minecraft_wire::Result<Self> {
+        let mut cursor = Cursor::new(*r);
+        let compound = NbtCompound::deserialize_root(&mut NbtReadHelper::new(&mut cursor))
+            .map_err(mcrs_minecraft_wire::Error::other)?;
+        *r = rest_after(r, cursor.position())?;
+        Ok(compound)
+    }
+}
+
+impl Encode for NbtTag {
+    fn encode(&self, mut w: impl Write) -> mcrs_minecraft_wire::Result<()> {
+        self.serialize(&mut WriteAdaptor::new(&mut w))
+            .map_err(mcrs_minecraft_wire::Error::other)
+    }
+}
+
+impl Decode<'_> for NbtTag {
+    fn decode(r: &mut &[u8]) -> mcrs_minecraft_wire::Result<Self> {
+        let mut cursor = Cursor::new(*r);
+        let tag = NbtTag::deserialize(&mut NbtReadHelper::new(&mut cursor))
+            .map_err(mcrs_minecraft_wire::Error::other)?;
+        *r = rest_after(r, cursor.position())?;
+        Ok(tag)
     }
 }
 

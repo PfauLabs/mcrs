@@ -53,21 +53,17 @@ impl Rotation {
     }
 }
 
-pub mod legacy {
-    use super::*;
+pub fn serialize_legacy<S: serde::Serializer>(
+    rotation: &Rotation,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    legacy_serialize(rotation.legacy_name(), serializer)
+}
 
-    pub fn serialize<S: serde::Serializer>(
-        rotation: &Rotation,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error> {
-        legacy_serialize(rotation.legacy_name(), serializer)
-    }
-
-    pub fn deserialize<'de, D: serde::Deserializer<'de>>(
-        deserializer: D,
-    ) -> Result<Rotation, D::Error> {
-        legacy_deserialize(deserializer, &Rotation::ALL, Rotation::legacy_name)
-    }
+pub fn deserialize_legacy<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Rotation, D::Error> {
+    legacy_deserialize(deserializer, &Rotation::ALL, Rotation::legacy_name)
 }
 
 pub(crate) fn legacy_serialize<S: serde::Serializer>(
@@ -116,7 +112,13 @@ mod tests {
     #[test]
     fn json_and_legacy_names_round_trip() {
         #[derive(Serialize, Deserialize, PartialEq, Debug)]
-        struct Legacy(#[serde(with = "legacy")] Rotation);
+        struct Legacy(
+            #[serde(
+                serialize_with = "serialize_legacy",
+                deserialize_with = "deserialize_legacy"
+            )]
+            Rotation,
+        );
 
         for rotation in Rotation::ALL {
             let json = serde_json::to_string(&rotation).unwrap();

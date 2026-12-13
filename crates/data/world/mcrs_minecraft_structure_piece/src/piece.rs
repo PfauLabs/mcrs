@@ -252,7 +252,10 @@ pub enum SavedPiece {
         pos_z: i32,
         ground_level_delta: i32,
         pool_element: SavedPoolElement,
-        #[serde(with = "rotation::legacy")]
+        #[serde(
+            serialize_with = "rotation::serialize_legacy",
+            deserialize_with = "rotation::deserialize_legacy"
+        )]
         rotation: Rotation,
         #[serde(default)]
         junctions: Vec<Junction>,
@@ -364,7 +367,11 @@ pub enum SavedPiece {
         template: String,
         #[serde(rename = "isBeached", default, deserialize_with = "nbt_flag")]
         is_beached: bool,
-        #[serde(rename = "Rot", with = "rotation::legacy")]
+        #[serde(
+            rename = "Rot",
+            serialize_with = "rotation::serialize_legacy",
+            deserialize_with = "rotation::deserialize_legacy"
+        )]
         rotation: Rotation,
         #[serde(default, deserialize_with = "nbt_flag")]
         height_adjusted: bool,
@@ -429,7 +436,11 @@ pub enum SavedPiece {
         template_z: i32,
         #[serde(rename = "Template", default)]
         template: String,
-        #[serde(rename = "Rot", with = "rotation::legacy")]
+        #[serde(
+            rename = "Rot",
+            serialize_with = "rotation::serialize_legacy",
+            deserialize_with = "rotation::deserialize_legacy"
+        )]
         rotation: Rotation,
         #[serde(rename = "Integrity", default)]
         integrity: f32,
@@ -450,9 +461,17 @@ pub enum SavedPiece {
         pos_z: i32,
         #[serde(rename = "Template", default)]
         template: String,
-        #[serde(rename = "Rotation", with = "rotation::legacy")]
+        #[serde(
+            rename = "Rotation",
+            serialize_with = "rotation::serialize_legacy",
+            deserialize_with = "rotation::deserialize_legacy"
+        )]
         rotation: Rotation,
-        #[serde(rename = "Mirror", with = "mirror::legacy")]
+        #[serde(
+            rename = "Mirror",
+            serialize_with = "mirror::serialize_legacy",
+            deserialize_with = "mirror::deserialize_legacy"
+        )]
         mirror: Mirror,
         #[serde(rename = "VerticalPlacement")]
         placement: PortalPlacement,
@@ -520,7 +539,11 @@ pub enum SavedPiece {
         template_z: i32,
         #[serde(rename = "Template", default)]
         template: String,
-        #[serde(rename = "Rot", with = "rotation::legacy")]
+        #[serde(
+            rename = "Rot",
+            serialize_with = "rotation::serialize_legacy",
+            deserialize_with = "rotation::deserialize_legacy"
+        )]
         rotation: Rotation,
     },
     #[dispatch(Nefos)]
@@ -535,7 +558,11 @@ pub enum SavedPiece {
         template_z: i32,
         #[serde(rename = "Template", default)]
         template: String,
-        #[serde(rename = "Rot", with = "rotation::legacy")]
+        #[serde(
+            rename = "Rot",
+            serialize_with = "rotation::serialize_legacy",
+            deserialize_with = "rotation::deserialize_legacy"
+        )]
         rotation: Rotation,
     },
     #[dispatch(Ecp)]
@@ -550,7 +577,11 @@ pub enum SavedPiece {
         template_z: i32,
         #[serde(rename = "Template", default)]
         template: String,
-        #[serde(rename = "Rot", with = "rotation::legacy")]
+        #[serde(
+            rename = "Rot",
+            serialize_with = "rotation::serialize_legacy",
+            deserialize_with = "rotation::deserialize_legacy"
+        )]
         rotation: Rotation,
         #[serde(rename = "OW", default, deserialize_with = "nbt_flag")]
         overwrite: bool,
@@ -650,9 +681,17 @@ pub enum SavedPiece {
         template_z: i32,
         #[serde(rename = "Template", default)]
         template: String,
-        #[serde(rename = "Rot", with = "rotation::legacy")]
+        #[serde(
+            rename = "Rot",
+            serialize_with = "rotation::serialize_legacy",
+            deserialize_with = "rotation::deserialize_legacy"
+        )]
         rotation: Rotation,
-        #[serde(rename = "Mi", with = "mirror::legacy")]
+        #[serde(
+            rename = "Mi",
+            serialize_with = "mirror::serialize_legacy",
+            deserialize_with = "mirror::deserialize_legacy"
+        )]
         mirror: Mirror,
     },
 }

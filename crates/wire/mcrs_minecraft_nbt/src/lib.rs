@@ -14,9 +14,11 @@ pub use budget::{NbtBudget, NbtQuotaExceeded, with_nbt_budget, without_nbt_budge
 pub use error::{Error, MAX_DEPTH};
 pub use nbt::Nbt;
 pub use nbt_read_helper::get_nbt_string;
-pub use nbt_tag::{NBT_ARRAY_TAG, NBT_BYTE_ARRAY_TAG, NBT_INT_ARRAY_TAG, NBT_LONG_ARRAY_TAG};
+pub use nbt_tag::{
+    NBT_ARRAY_TAG, NBT_BYTE_ARRAY_TAG, NBT_INT_ARRAY_TAG, NBT_LONG_ARRAY_TAG, rest_after,
+};
 pub use tag_id::{
     BYTE_ARRAY_ID, BYTE_ID, COMPOUND_ID, DOUBLE_ID, END_ID, FLOAT_ID, INT_ARRAY_ID, INT_ID,
     LIST_ID, LONG_ARRAY_ID, LONG_ID, SHORT_ID, STRING_ID,
 };
-pub use wire::{positive_zero_in_place, rest_after, split_wire, split_wire_below};
+pub use wire::{positive_zero_in_place, split_wire, split_wire_below};

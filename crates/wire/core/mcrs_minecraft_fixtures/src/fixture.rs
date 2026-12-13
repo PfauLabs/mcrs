@@ -1,0 +1,1043 @@
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::PathBuf;
+use std::sync::LazyLock;
+
+use mcrs_minecraft_core::VERSION;
+use serde::Deserialize;
+
+use crate::FixtureError;
+
+pub const MANIFEST: &str = "tools/captures.json";
+const TABLE_FILE: &str = "tools/fixtures.json";
+const GOLDEN_TASK: &str = "dumpGolden";
+const MAGIC_LEN: usize = 8;
+const FORMAT_LEN: usize = 4;
+const HEADER_LEN: usize = 16;
+const DUMP_FORMAT: u32 = 1;
+
+type Manifest = BTreeMap<String, String>;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Files {
+    Named(String),
+    Matching(String),
+}
+
+impl Files {
+    pub fn matches(&self, file_name: &str) -> bool {
+        match self {
+            Files::Named(name) => name == file_name,
+            Files::Matching(pattern) => matches_pattern(pattern, file_name),
+        }
+    }
+
+    fn describe(&self) -> &str {
+        match self {
+            Files::Named(text) | Files::Matching(text) => text,
+        }
+    }
+}
+
+fn matches_pattern(pattern: &str, name: &str) -> bool {
+    let mut parts = pattern.split('*');
+    let first = parts.next().unwrap_or_default();
+    let Some(mut rest) = name.strip_prefix(first) else {
+        return false;
+    };
+    let mut parts: Vec<&str> = parts.collect();
+    let Some(last) = parts.pop() else {
+        return rest.is_empty();
+    };
+    for part in parts {
+        match rest.find(part) {
+            Some(at) => rest = &rest[at + part.len()..],
+            None => return false,
+        }
+    }
+    rest.ends_with(last)
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Output {
+    pub files: Files,
+    pub to: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(try_from = "RawEntry")]
+pub struct Entry {
+    pub name: String,
+    pub task: String,
+    pub outputs: Vec<Output>,
+}
+
+impl Entry {
+    pub fn is_golden(&self) -> bool {
+        self.task == GOLDEN_TASK
+    }
+
+    fn output_names(&self) -> Vec<String> {
+        self.outputs
+            .iter()
+            .map(|output| output.files.describe().to_owned())
+            .collect()
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawEntry {
+    name: String,
+    task: String,
+    outputs: Vec<RawOutput>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawOutput {
+    file: Option<String>,
+    pattern: Option<String>,
+    to: String,
+}
+
+impl TryFrom<RawEntry> for Entry {
+    type Error = String;
+
+    fn try_from(raw: RawEntry) -> Result<Self, String> {
+        let mut outputs = Vec::with_capacity(raw.outputs.len());
+        for output in raw.outputs {
+            let files = match (output.file, output.pattern) {
+                (Some(file), None) => Files::Named(file),
+                (None, Some(pattern)) => Files::Matching(pattern),
+                _ => {
+                    return Err(format!(
+                        "fixture {}: an output must name exactly one of file and pattern",
+                        raw.name
+                    ));
+                }
+            };
+            outputs.push(Output {
+                files,
+                to: output.to,
+            });
+        }
+        Ok(Entry {
+            name: raw.name,
+            task: raw.task,
+            outputs,
+        })
+    }
+}
+
+static TABLE: LazyLock<Vec<Entry>> = LazyLock::new(|| {
+    parse_table(include_str!(concat!(
+        env!("MCRS_WORKSPACE_ROOT"),
+        "/tools/fixtures.json"
+    )))
+    .unwrap_or_else(|e| panic!("{e}"))
+});
+
+fn parse_table(text: &str) -> Result<Vec<Entry>, FixtureError> {
+    serde_json::from_str(text).map_err(|error| FixtureError::Malformed {
+        path: TABLE_FILE.to_owned(),
+        message: error.to_string(),
+    })
+}
+
+pub fn table() -> &'static [Entry] {
+    &TABLE
+}
+
+pub fn entry(name: &str) -> Result<&'static Entry, FixtureError> {
+    Repository::workspace().entry(name)
+}
+
+pub fn try_fixture(name: &str) -> Result<Fixture, FixtureError> {
+    Repository::workspace().try_fixture(name)
+}
+
+pub fn fixture(name: &str) -> Fixture {
+    try_fixture(name).unwrap_or_else(|e| panic!("{e}"))
+}
+
+pub(crate) struct Repository<'a> {
+    root: PathBuf,
+    table: &'a [Entry],
+}
+
+impl<'a> Repository<'a> {
+    pub(crate) fn at(root: impl Into<PathBuf>, table: &'a [Entry]) -> Self {
+        Repository {
+            root: root.into(),
+            table,
+        }
+    }
+
+    fn workspace() -> Repository<'static> {
+        Repository::at(env!("MCRS_WORKSPACE_ROOT"), table())
+    }
+
+    pub(crate) fn manifest(&self) -> Result<Manifest, FixtureError> {
+        match fs::read(self.root.join(MANIFEST)) {
+            Ok(bytes) => serde_json::from_slice(&bytes).map_err(|error| FixtureError::Malformed {
+                path: MANIFEST.to_owned(),
+                message: error.to_string(),
+            }),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(Manifest::new()),
+            Err(source) => Err(FixtureError::Read {
+                path: MANIFEST.to_owned(),
+                source,
+            }),
+        }
+    }
+
+    pub(crate) fn entry(&self, name: &str) -> Result<&'a Entry, FixtureError> {
+        self.table
+            .iter()
+            .find(|entry| entry.name == name)
+            .ok_or_else(|| FixtureError::Unknown {
+                name: name.to_owned(),
+                known: self.table.iter().map(|entry| entry.name.clone()).collect(),
+            })
+    }
+
+    pub(crate) fn try_fixture(&self, name: &str) -> Result<Fixture, FixtureError> {
+        let entry = self.entry(name)?;
+        match self.manifest()?.get(name) {
+            None => Err(FixtureError::NotCaptured {
+                name: name.to_owned(),
+            }),
+            Some(recorded) if *recorded != VERSION.id => Err(FixtureError::OtherVersion {
+                name: name.to_owned(),
+                recorded: recorded.clone(),
+                corpus: VERSION.id.to_owned(),
+            }),
+            Some(_) => Ok(Fixture {
+                root: self.root.clone(),
+                entry: entry.clone(),
+            }),
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct Fixture {
+    root: PathBuf,
+    entry: Entry,
+}
+
+impl Fixture {
+    pub fn name(&self) -> &str {
+        &self.entry.name
+    }
+
+    fn file_in(&self, to: &str, name: &str) -> FixtureFile {
+        FixtureFile {
+            root: self.root.clone(),
+            to: to.to_owned(),
+            name: name.to_owned(),
+        }
+    }
+
+    pub(crate) fn try_file(&self, file_name: &str) -> Result<FixtureFile, FixtureError> {
+        self.entry
+            .outputs
+            .iter()
+            .find(|output| output.files.matches(file_name))
+            .map(|output| self.file_in(&output.to, file_name))
+            .ok_or_else(|| FixtureError::NoSuchFile {
+                name: self.entry.name.clone(),
+                file: file_name.to_owned(),
+                outputs: self.entry.output_names(),
+            })
+    }
+
+    pub(crate) fn try_files(&self) -> Result<Vec<FixtureFile>, FixtureError> {
+        let mut files = Vec::new();
+        let mut patterned = false;
+        for output in &self.entry.outputs {
+            if !matches!(output.files, Files::Matching(_)) {
+                continue;
+            }
+            patterned = true;
+            let read_error = |source| FixtureError::Read {
+                path: output.to.clone(),
+                source,
+            };
+            for listed in fs::read_dir(self.root.join(&output.to)).map_err(read_error)? {
+                let listed = listed.map_err(read_error)?;
+                let name = listed.file_name().to_string_lossy().into_owned();
+                if listed.path().is_file() && output.files.matches(&name) {
+                    files.push(self.file_in(&output.to, &name));
+                }
+            }
+        }
+        if !patterned {
+            return Err(FixtureError::NoPattern {
+                name: self.entry.name.clone(),
+            });
+        }
+        files.sort_by(|a, b| a.name.cmp(&b.name));
+        Ok(files)
+    }
+
+    fn try_single(&self) -> Result<FixtureFile, FixtureError> {
+        match self.entry.outputs.as_slice() {
+            [
+                Output {
+                    files: Files::Named(file),
+                    to,
+                },
+            ] => Ok(self.file_in(to, file)),
+            _ => Err(FixtureError::NotOneFile {
+                name: self.entry.name.clone(),
+                outputs: self.entry.output_names(),
+            }),
+        }
+    }
+
+    pub(crate) fn try_bytes(&self) -> Result<Vec<u8>, FixtureError> {
+        self.try_single()?.try_bytes()
+    }
+
+    pub(crate) fn try_text(&self) -> Result<String, FixtureError> {
+        self.try_single()?.try_text()
+    }
+
+    pub(crate) fn try_dump(&self, magic: &[u8; 8]) -> Result<Vec<u8>, FixtureError> {
+        self.try_single()?.try_dump(magic)
+    }
+
+    pub fn bytes(&self) -> Vec<u8> {
+        self.try_bytes().unwrap_or_else(|e| panic!("{e}"))
+    }
+
+    pub fn text(&self) -> String {
+        self.try_text().unwrap_or_else(|e| panic!("{e}"))
+    }
+
+    pub fn dump(&self, magic: &[u8; 8]) -> Vec<u8> {
+        self.try_dump(magic).unwrap_or_else(|e| panic!("{e}"))
+    }
+
+    pub fn file(&self, file_name: &str) -> FixtureFile {
+        self.try_file(file_name).unwrap_or_else(|e| panic!("{e}"))
+    }
+
+    pub fn files(&self) -> Vec<FixtureFile> {
+        self.try_files().unwrap_or_else(|e| panic!("{e}"))
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct FixtureFile {
+    root: PathBuf,
+    to: String,
+    name: String,
+}
+
+impl FixtureFile {
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    fn relative(&self) -> String {
+        format!("{}/{}", self.to, self.name)
+    }
+
+    pub(crate) fn try_bytes(&self) -> Result<Vec<u8>, FixtureError> {
+        fs::read(self.root.join(&self.to).join(&self.name)).map_err(|source| FixtureError::Read {
+            path: self.relative(),
+            source,
+        })
+    }
+
+    pub(crate) fn try_text(&self) -> Result<String, FixtureError> {
+        String::from_utf8(self.try_bytes()?).map_err(|_| FixtureError::NotText {
+            path: self.relative(),
+        })
+    }
+
+    pub(crate) fn try_dump(&self, magic: &[u8; 8]) -> Result<Vec<u8>, FixtureError> {
+        let bytes = self.try_bytes()?;
+        let Some((header, payload)) = bytes.split_first_chunk::<HEADER_LEN>() else {
+            return Err(FixtureError::ShortHeader {
+                path: self.relative(),
+                len: bytes.len(),
+                header: HEADER_LEN,
+            });
+        };
+        let (found_magic, rest) = header.split_at(MAGIC_LEN);
+        let (format, world) = rest.split_at(FORMAT_LEN);
+        if found_magic != magic {
+            return Err(FixtureError::WrongMagic {
+                path: self.relative(),
+                expected: String::from_utf8_lossy(magic).into_owned(),
+                found: String::from_utf8_lossy(found_magic).into_owned(),
+            });
+        }
+        let format = u32::from_le_bytes(format.try_into().expect("the format field is 4 bytes"));
+        if format != DUMP_FORMAT {
+            return Err(FixtureError::WrongFormat {
+                path: self.relative(),
+                expected: DUMP_FORMAT,
+                found: format,
+            });
+        }
+        let world = i32::from_le_bytes(world.try_into().expect("the world field is 4 bytes"));
+        if world != VERSION.world_version {
+            return Err(FixtureError::WrongWorldVersion {
+                path: self.relative(),
+                expected: VERSION.world_version,
+                found: world,
+            });
+        }
+        Ok(payload.to_vec())
+    }
+
+    pub fn bytes(&self) -> Vec<u8> {
+        self.try_bytes().unwrap_or_else(|e| panic!("{e}"))
+    }
+
+    pub fn text(&self) -> String {
+        self.try_text().unwrap_or_else(|e| panic!("{e}"))
+    }
+
+    pub fn dump(&self, magic: &[u8; 8]) -> Vec<u8> {
+        self.try_dump(magic).unwrap_or_else(|e| panic!("{e}"))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+    use std::path::{Path, PathBuf};
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    use mcrs_minecraft_core::VERSION;
+
+    use super::*;
+
+    const MAGIC: &[u8; 8] = b"MCTESTS0";
+
+    fn scratch(name: &str) -> PathBuf {
+        static COUNTER: AtomicUsize = AtomicUsize::new(0);
+        let dir = std::env::temp_dir().join(format!(
+            "mcrs_fixtures-{}-{}-{name}",
+            std::process::id(),
+            COUNTER.fetch_add(1, Ordering::Relaxed)
+        ));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn id() -> &'static str {
+        VERSION.id
+    }
+
+    fn header(magic: &[u8; 8], format: u32, world: i32) -> Vec<u8> {
+        let mut bytes = magic.to_vec();
+        bytes.extend(format.to_le_bytes());
+        bytes.extend(world.to_le_bytes());
+        bytes
+    }
+
+    fn dump(payload: &[u8]) -> Vec<u8> {
+        let mut bytes = header(MAGIC, 1, VERSION.world_version);
+        bytes.extend(payload);
+        bytes
+    }
+
+    const SCRATCH_TABLE: &str = r#"[
+      {"name": "plain", "task": "dumpGolden", "outputs": [{"file": "plain.txt", "to": "data"}]},
+      {"name": "uncaptured", "task": "dumpX", "outputs": [{"file": "plain.txt", "to": "data"}]},
+      {"name": "stale", "task": "dumpX", "outputs": [{"file": "plain.txt", "to": "data"}]},
+      {"name": "binary", "task": "dumpX", "outputs": [{"file": "binary.dat", "to": "data"}]},
+      {"name": "good", "task": "dumpX", "outputs": [{"file": "good.bin", "to": "dumps"}]},
+      {"name": "bare", "task": "dumpX", "outputs": [{"file": "bare.bin", "to": "dumps"}]},
+      {"name": "badmagic", "task": "dumpX", "outputs": [{"file": "badmagic.bin", "to": "dumps"}]},
+      {"name": "format2", "task": "dumpX", "outputs": [{"file": "format2.bin", "to": "dumps"}]},
+      {"name": "otherworld", "task": "dumpX", "outputs": [{"file": "otherworld.bin", "to": "dumps"}]},
+      {"name": "short", "task": "dumpX", "outputs": [{"file": "short.bin", "to": "dumps"}]},
+      {"name": "missing", "task": "dumpX", "outputs": [{"file": "missing.bin", "to": "dumps"}]},
+      {"name": "two", "task": "dumpX", "outputs": [
+        {"file": "a.txt", "to": "data"},
+        {"file": "b.txt", "to": "data"}
+      ]},
+      {"name": "pattern", "task": "dumpX", "outputs": [{"pattern": "p*.bin", "to": "pats"}]}
+    ]"#;
+
+    struct World {
+        root: PathBuf,
+        table: Vec<Entry>,
+    }
+
+    impl World {
+        fn repository(&self) -> Repository<'_> {
+            Repository::at(&self.root, &self.table)
+        }
+    }
+
+    fn write(root: &Path, relative: &str, bytes: &[u8]) {
+        let path = root.join(relative);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, bytes).unwrap();
+    }
+
+    fn world() -> World {
+        let root = scratch("world");
+        let table = parse_table(SCRATCH_TABLE).unwrap();
+        let mut manifest = Manifest::new();
+        for entry in &table {
+            manifest.insert(entry.name.clone(), id().to_owned());
+        }
+        manifest.remove("uncaptured");
+        manifest.insert("stale".to_owned(), "old-id".to_owned());
+        write(
+            &root,
+            MANIFEST,
+            serde_json::to_string(&manifest).unwrap().as_bytes(),
+        );
+
+        write(&root, "data/plain.txt", b"plain text");
+        write(&root, "data/binary.dat", &[0xff, 0xfe, 0x00]);
+        write(&root, "data/a.txt", b"A");
+        write(&root, "data/b.txt", b"B");
+        write(&root, "dumps/good.bin", &dump(b"payload"));
+        write(&root, "dumps/bare.bin", &dump(b""));
+        write(
+            &root,
+            "dumps/badmagic.bin",
+            &header(b"MCOTHER0", 1, VERSION.world_version),
+        );
+        write(
+            &root,
+            "dumps/format2.bin",
+            &header(MAGIC, 2, VERSION.world_version),
+        );
+        write(
+            &root,
+            "dumps/otherworld.bin",
+            &header(MAGIC, 1, VERSION.world_version + 1),
+        );
+        write(
+            &root,
+            "dumps/short.bin",
+            &header(MAGIC, 1, VERSION.world_version)[..15],
+        );
+        write(&root, "pats/p2.bin", &dump(b"second"));
+        write(&root, "pats/p1.bin", &dump(b"first"));
+        write(&root, "pats/notes.txt", b"hand-written");
+        write(&root, "pats/q.bin", b"outside the pattern");
+        fs::create_dir_all(root.join("pats/pdir.bin")).unwrap();
+        World { root, table }
+    }
+
+    struct Refusal {
+        label: &'static str,
+        run: fn(&Repository) -> Result<(), FixtureError>,
+        kind: fn(&FixtureError) -> bool,
+        mentions: &'static [&'static str],
+    }
+
+    #[expect(
+        clippy::too_many_lines,
+        reason = "the table of refused fixture requests reads as one list of cases, so a new refusal is one more entry"
+    )]
+    fn refusals() -> Vec<Refusal> {
+        vec![
+            Refusal {
+                label: "an unknown name",
+                run: |r| r.entry("no_such").map(drop),
+                kind: |e| matches!(e, FixtureError::Unknown { .. }),
+                mentions: &["no_such", "plain", "uncaptured", "pattern"],
+            },
+            Refusal {
+                label: "an unknown name through the version check",
+                run: |r| r.try_fixture("no_such").map(drop),
+                kind: |e| matches!(e, FixtureError::Unknown { .. }),
+                mentions: &["no_such", "plain"],
+            },
+            Refusal {
+                label: "a table name absent from the manifest",
+                run: |r| r.try_fixture("uncaptured").map(drop),
+                kind: |e| matches!(e, FixtureError::NotCaptured { .. }),
+                mentions: &[
+                    "uncaptured",
+                    "tools/captures.json",
+                    "cargo run -p mcrs_minecraft_update -- recapture uncaptured",
+                ],
+            },
+            Refusal {
+                label: "a root with no manifest",
+                run: |r| {
+                    Repository::at(scratch("bare"), r.table)
+                        .try_fixture("plain")
+                        .map(drop)
+                },
+                kind: |e| matches!(e, FixtureError::NotCaptured { .. }),
+                mentions: &["plain"],
+            },
+            Refusal {
+                label: "another id",
+                run: |r| r.try_fixture("stale").map(drop),
+                kind: |e| matches!(e, FixtureError::OtherVersion { .. }),
+                mentions: &[
+                    "stale",
+                    "old-id",
+                    "{id}",
+                    "cargo run -p mcrs_minecraft_update -- recapture stale",
+                ],
+            },
+            Refusal {
+                label: "a dump with the wrong magic",
+                run: |r| r.try_fixture("badmagic")?.try_dump(MAGIC).map(drop),
+                kind: |e| matches!(e, FixtureError::WrongMagic { .. }),
+                mentions: &["dumps/badmagic.bin", "MCTESTS0", "MCOTHER0"],
+            },
+            Refusal {
+                label: "a dump with format version 2",
+                run: |r| r.try_fixture("format2")?.try_dump(MAGIC).map(drop),
+                kind: |e| matches!(e, FixtureError::WrongFormat { .. }),
+                mentions: &["dumps/format2.bin", "2", "1"],
+            },
+            Refusal {
+                label: "a dump at another world version",
+                run: |r| r.try_fixture("otherworld")?.try_dump(MAGIC).map(drop),
+                kind: |e| matches!(e, FixtureError::WrongWorldVersion { .. }),
+                mentions: &["dumps/otherworld.bin", "{world}", "{other}"],
+            },
+            Refusal {
+                label: "a file shorter than the header",
+                run: |r| r.try_fixture("short")?.try_dump(MAGIC).map(drop),
+                kind: |e| matches!(e, FixtureError::ShortHeader { .. }),
+                mentions: &["dumps/short.bin", "15", "16"],
+            },
+            Refusal {
+                label: "a missing file",
+                run: |r| r.try_fixture("missing")?.try_bytes().map(drop),
+                kind: |e| matches!(e, FixtureError::Read { .. }),
+                mentions: &["dumps/missing.bin"],
+            },
+            Refusal {
+                label: "bytes of a fixture with two outputs",
+                run: |r| r.try_fixture("two")?.try_bytes().map(drop),
+                kind: |e| matches!(e, FixtureError::NotOneFile { .. }),
+                mentions: &["two", "a.txt", "b.txt"],
+            },
+            Refusal {
+                label: "bytes of a pattern output",
+                run: |r| r.try_fixture("pattern")?.try_bytes().map(drop),
+                kind: |e| matches!(e, FixtureError::NotOneFile { .. }),
+                mentions: &["pattern", "p*.bin"],
+            },
+            Refusal {
+                label: "text that is not UTF-8",
+                run: |r| r.try_fixture("binary")?.try_text().map(drop),
+                kind: |e| matches!(e, FixtureError::NotText { .. }),
+                mentions: &["data/binary.dat"],
+            },
+            Refusal {
+                label: "a file name the fixture lacks",
+                run: |r| r.try_fixture("two")?.try_file("c.txt").map(drop),
+                kind: |e| matches!(e, FixtureError::NoSuchFile { .. }),
+                mentions: &["two", "c.txt", "a.txt", "b.txt"],
+            },
+            Refusal {
+                label: "a file outside the pattern",
+                run: |r| r.try_fixture("pattern")?.try_file("notes.txt").map(drop),
+                kind: |e| matches!(e, FixtureError::NoSuchFile { .. }),
+                mentions: &["pattern", "notes.txt", "p*.bin"],
+            },
+            Refusal {
+                label: "files of a fixture with no pattern output",
+                run: |r| r.try_fixture("two")?.try_files().map(drop),
+                kind: |e| matches!(e, FixtureError::NoPattern { .. }),
+                mentions: &["two"],
+            },
+        ]
+    }
+
+    #[test]
+    fn refused_names_versions_and_headers_fail_with_their_cause() {
+        let world = world();
+        let repository = world.repository();
+        let mut failures = Vec::new();
+        for refusal in refusals() {
+            match (refusal.run)(&repository) {
+                Ok(()) => failures.push(format!("{}: accepted", refusal.label)),
+                Err(error) => {
+                    if !(refusal.kind)(&error) {
+                        failures.push(format!("{}: wrong error {error:?}", refusal.label));
+                    }
+                    let text = error.to_string();
+                    for mention in refusal.mentions {
+                        let needle = mention
+                            .replace("{id}", id())
+                            .replace("{world}", &VERSION.world_version.to_string())
+                            .replace("{other}", &(VERSION.world_version + 1).to_string());
+                        if !text.contains(&needle) {
+                            failures.push(format!(
+                                "{}: `{text}` does not mention `{needle}`",
+                                refusal.label
+                            ));
+                        }
+                    }
+                }
+            }
+        }
+        assert!(failures.is_empty(), "\n{}", failures.join("\n"));
+    }
+
+    #[test]
+    fn an_unknown_name_displays_the_known_names_in_table_order() {
+        let table = parse_table(
+            r#"[
+              {"name": "alpha", "task": "t", "outputs": [{"file": "a", "to": "d"}]},
+              {"name": "beta", "task": "t", "outputs": [{"file": "b", "to": "d"}]}
+            ]"#,
+        )
+        .unwrap();
+        let error = Repository::at(scratch("unknown"), &table)
+            .entry("zeta")
+            .unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "unknown fixture zeta; known fixtures: alpha, beta"
+        );
+    }
+
+    #[test]
+    fn entry_finds_a_fixture_the_version_check_refuses() {
+        let world = world();
+        let repository = world.repository();
+        assert_eq!(repository.entry("stale").unwrap().name, "stale");
+        assert!(matches!(
+            repository.try_fixture("stale"),
+            Err(FixtureError::OtherVersion { .. })
+        ));
+        assert_eq!(repository.entry("uncaptured").unwrap().name, "uncaptured");
+        assert!(matches!(
+            repository.try_fixture("uncaptured"),
+            Err(FixtureError::NotCaptured { .. })
+        ));
+    }
+
+    #[test]
+    fn a_dump_is_read_past_its_checked_header() {
+        let world = world();
+        let repository = world.repository();
+        let good = repository.try_fixture("good").unwrap();
+        assert_eq!(good.name(), "good");
+        assert_eq!(good.try_dump(MAGIC).unwrap(), b"payload");
+        assert_eq!(
+            repository
+                .try_fixture("bare")
+                .unwrap()
+                .try_dump(MAGIC)
+                .unwrap(),
+            b""
+        );
+        assert_eq!(
+            repository
+                .try_fixture("pattern")
+                .unwrap()
+                .try_file("p1.bin")
+                .unwrap()
+                .try_dump(MAGIC)
+                .unwrap(),
+            b"first"
+        );
+    }
+
+    #[test]
+    fn a_pattern_output_lists_only_its_matching_files_sorted_by_name() {
+        let world = world();
+        let files = world
+            .repository()
+            .try_fixture("pattern")
+            .unwrap()
+            .try_files()
+            .unwrap();
+        let names: Vec<&str> = files.iter().map(FixtureFile::name).collect();
+        assert_eq!(names, ["p1.bin", "p2.bin"]);
+    }
+
+    #[test]
+    fn one_output_of_several_is_read_by_its_file_name() {
+        let world = world();
+        let repository = world.repository();
+        let two = repository.try_fixture("two").unwrap();
+        let a = two.try_file("a.txt").unwrap();
+        assert_eq!(a.name(), "a.txt");
+        assert_eq!(a.try_text().unwrap(), "A");
+        assert_eq!(two.try_file("b.txt").unwrap().try_text().unwrap(), "B");
+        assert_eq!(
+            repository
+                .try_fixture("pattern")
+                .unwrap()
+                .try_file("p2.bin")
+                .unwrap()
+                .try_bytes()
+                .unwrap(),
+            dump(b"second")
+        );
+        assert_eq!(
+            repository.try_fixture("plain").unwrap().try_text().unwrap(),
+            "plain text"
+        );
+    }
+
+    #[test]
+    fn an_output_must_name_exactly_one_of_a_file_and_a_pattern() {
+        for (label, output) in [
+            ("both", r#"{"file": "a", "pattern": "a*", "to": "d"}"#),
+            ("neither", r#"{"to": "d"}"#),
+        ] {
+            let text = format!(r#"[{{"name": "broken", "task": "t", "outputs": [{output}]}}]"#);
+            let Err(FixtureError::Malformed { path, message }) = parse_table(&text) else {
+                panic!("{label}: the table was accepted");
+            };
+            assert_eq!(path, "tools/fixtures.json", "{label}");
+            assert!(message.contains("broken"), "{label}: {message}");
+        }
+    }
+
+    #[test]
+    fn a_pattern_matches_what_its_dump_writes_and_nothing_else() {
+        for (fixture_name, name, expected) in [
+            ("density", "overworld_s-5_c-3_7.bin", true),
+            ("density", "overworld_s42_c0_0_dense.bin", true),
+            ("density", "overworld_s1.bin", false),
+            ("density", "xoverworld_s1_c0_0.bin", false),
+            ("density", "overworld_s1_c0_0.bin.bak", false),
+            ("surface", "surface_s7_c1_2.bin", true),
+            ("surface", "overworld_s7_c1_2.bin", false),
+        ] {
+            let files = &entry(fixture_name).unwrap().outputs[0].files;
+            assert!(matches!(files, Files::Matching(_)), "{fixture_name}");
+            assert_eq!(
+                files.matches(name),
+                expected,
+                "{fixture_name} against {name}"
+            );
+        }
+        for (pattern, name, expected) in [
+            ("abc", "abc", true),
+            ("abc", "abcd", false),
+            ("abc", "ab", false),
+            ("a*", "a", true),
+            ("a*", "abc", true),
+            ("a*", "ba", false),
+            ("*b", "ab", true),
+            ("*b", "ba", false),
+            ("*", "", true),
+            ("*", "anything.bin", true),
+            ("a*b*c", "axbyc", true),
+            ("a*b*c", "abc", true),
+            ("a*b*c", "axcyb", false),
+            ("a*a", "a", false),
+            ("a*b", "a", false),
+            ("a*b*b", "ab", false),
+            ("*ab*", "xxabyy", true),
+            ("*ab*", "xxbayy", false),
+        ] {
+            assert_eq!(
+                Files::Matching(pattern.to_owned()).matches(name),
+                expected,
+                "{pattern} against {name}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_named_output_matches_only_its_own_file_name() {
+        let named = Files::Named("a.txt".to_owned());
+        assert!(named.matches("a.txt"));
+        assert!(!named.matches("b.txt"));
+        assert!(!named.matches("a.txt.bak"));
+        assert!(!Files::Named("a*".to_owned()).matches("abc"));
+    }
+
+    #[test]
+    fn a_golden_is_the_entry_taken_by_the_golden_task() {
+        assert!(entry("snbt").unwrap().is_golden());
+        assert!(!entry("beard").unwrap().is_golden());
+    }
+
+    fn stale(manifest: &Manifest, id: &str) -> Vec<String> {
+        let missing_or_other = table()
+            .iter()
+            .filter(|fixture| manifest.get(&fixture.name).map(String::as_str) != Some(id))
+            .map(|fixture| fixture.name.clone());
+        let unknown = manifest
+            .keys()
+            .filter(|key| !table().iter().any(|fixture| &fixture.name == *key))
+            .cloned();
+        missing_or_other.chain(unknown).collect()
+    }
+
+    fn names() -> Vec<&'static str> {
+        table()
+            .iter()
+            .map(|fixture| fixture.name.as_str())
+            .collect()
+    }
+
+    #[test]
+    fn a_fixture_is_stale_when_absent_or_on_another_id_and_so_is_an_unknown_key() {
+        let all: Vec<String> = names().into_iter().map(String::from).collect();
+        let full: Manifest = all.iter().map(|n| (n.clone(), "26.4".into())).collect();
+        let absent = Repository::at(scratch("absent"), table())
+            .manifest()
+            .unwrap();
+        let (mut lacking, mut behind, mut unknown) = (full.clone(), full.clone(), full);
+        lacking.remove("beard");
+        behind.insert("surface".into(), "26.3".into());
+        unknown.insert("no_such_fixture".into(), "26.4".into());
+        for (manifest, expected) in [
+            (Manifest::new(), all.clone()),
+            (absent, all),
+            (lacking, vec!["beard".to_owned()]),
+            (behind, vec!["surface".to_owned()]),
+            (unknown, vec!["no_such_fixture".to_owned()]),
+        ] {
+            assert_eq!(stale(&manifest, "26.4"), expected);
+        }
+    }
+
+    #[test]
+    fn the_public_readers_return_what_the_checked_readers_return() {
+        let world = world();
+        let repository = world.repository();
+        let two = repository.try_fixture("two").unwrap();
+        assert_eq!(two.file("a.txt").text(), "A");
+        assert_eq!(two.file("b.txt").bytes(), b"B");
+        let plain = repository.try_fixture("plain").unwrap();
+        assert_eq!(plain.text(), "plain text");
+        assert_eq!(plain.bytes(), b"plain text");
+        let good = repository.try_fixture("good").unwrap();
+        assert_eq!(good.dump(MAGIC), b"payload");
+        let pattern = repository.try_fixture("pattern").unwrap();
+        assert_eq!(pattern.file("p1.bin").dump(MAGIC), b"first");
+        let seconds: Vec<Vec<u8>> = pattern.files().iter().map(FixtureFile::bytes).collect();
+        assert_eq!(seconds, [dump(b"first"), dump(b"second")]);
+    }
+
+    type Panicking = (
+        &'static str,
+        Box<dyn FnOnce() + std::panic::UnwindSafe>,
+        &'static str,
+    );
+
+    #[test]
+    fn the_public_readers_panic_with_the_refusal_text() {
+        let world = world();
+        let repository = world.repository();
+        let binary = repository.try_fixture("binary").unwrap();
+        let two = repository.try_fixture("two").unwrap();
+        let badmagic = repository.try_fixture("badmagic").unwrap();
+        let panics: Vec<Panicking> = vec![
+            (
+                "text",
+                Box::new({
+                    let binary = binary.clone();
+                    move || drop(binary.text())
+                }),
+                "data/binary.dat: the file is not UTF-8 text",
+            ),
+            (
+                "bytes",
+                Box::new({
+                    let two = two.clone();
+                    move || drop(two.bytes())
+                }),
+                "fixture two is not a single file",
+            ),
+            (
+                "dump",
+                Box::new(move || drop(badmagic.dump(MAGIC))),
+                "dumps/badmagic.bin: expected a MCTESTS0 dump",
+            ),
+            (
+                "file",
+                Box::new({
+                    let two = two.clone();
+                    move || drop(two.file("c.txt"))
+                }),
+                "fixture two has no output c.txt",
+            ),
+            (
+                "files",
+                Box::new(move || drop(two.files())),
+                "fixture two has no output that matches a pattern",
+            ),
+            (
+                "file text",
+                Box::new({
+                    let binary = binary.clone();
+                    move || drop(binary.file("binary.dat").text())
+                }),
+                "data/binary.dat: the file is not UTF-8 text",
+            ),
+            (
+                "file dump",
+                Box::new(move || drop(binary.file("binary.dat").dump(MAGIC))),
+                "data/binary.dat: 3 bytes cannot hold the 16-byte dump header",
+            ),
+        ];
+        for (label, run, expected) in panics {
+            let payload = std::panic::catch_unwind(run).expect_err(label);
+            let message = payload
+                .downcast_ref::<String>()
+                .cloned()
+                .unwrap_or_default();
+            assert!(message.contains(expected), "{label}: {message}");
+        }
+    }
+
+    #[test]
+    fn only_a_failed_read_has_a_source() {
+        use std::error::Error;
+
+        let world = world();
+        let repository = world.repository();
+        let read = repository
+            .try_fixture("missing")
+            .unwrap()
+            .try_bytes()
+            .unwrap_err();
+        let source = read.source().expect("a failed read keeps its cause");
+        assert!(source.downcast_ref::<std::io::Error>().is_some());
+        assert!(repository.entry("no_such").unwrap_err().source().is_none());
+    }
+
+    #[test]
+    fn an_unreadable_or_malformed_manifest_is_an_error_and_a_missing_one_is_empty() {
+        let table = parse_table(SCRATCH_TABLE).unwrap();
+
+        let unreadable = scratch("unreadable");
+        fs::create_dir_all(unreadable.join(MANIFEST)).unwrap();
+        assert!(matches!(
+            Repository::at(&unreadable, &table).manifest(),
+            Err(FixtureError::Read { .. })
+        ));
+
+        let malformed = scratch("malformed");
+        write(&malformed, MANIFEST, b"[1, 2]");
+        let error = Repository::at(&malformed, &table).manifest().unwrap_err();
+        assert!(
+            matches!(&error, FixtureError::Malformed { path, .. } if path == MANIFEST),
+            "{error}"
+        );
+
+        assert!(
+            Repository::at(scratch("empty"), &table)
+                .manifest()
+                .unwrap()
+                .is_empty()
+        );
+    }
+}

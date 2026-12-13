@@ -1,11 +1,19 @@
+use alloc::boxed::Box;
 use alloc::vec::Vec;
 
 use glam::Vec3;
 use mcrs_minecraft_core::Direction;
 
+use crate::Aabb;
 use crate::face_mask::{FACE_MASK_EMPTY, FACE_MASK_FULL, FACE_RESOLUTION, FaceMask};
 use crate::prepared_box::{self, EPSILON, PreparedBox};
-use crate::{Aabb, ShapeRepr};
+
+#[derive(Debug)]
+pub enum ShapeRepr {
+    Empty,
+    Block,
+    Boxes(Box<[Aabb]>),
+}
 
 static EMPTY: VoxelShape = VoxelShape {
     repr: ShapeRepr::Empty,

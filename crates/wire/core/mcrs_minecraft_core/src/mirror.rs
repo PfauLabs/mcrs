@@ -59,21 +59,17 @@ impl Mirror {
     }
 }
 
-pub mod legacy {
-    use super::*;
+pub fn serialize_legacy<S: serde::Serializer>(
+    mirror: &Mirror,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    legacy_serialize(mirror.legacy_name(), serializer)
+}
 
-    pub fn serialize<S: serde::Serializer>(
-        mirror: &Mirror,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error> {
-        legacy_serialize(mirror.legacy_name(), serializer)
-    }
-
-    pub fn deserialize<'de, D: serde::Deserializer<'de>>(
-        deserializer: D,
-    ) -> Result<Mirror, D::Error> {
-        legacy_deserialize(deserializer, &Mirror::ALL, Mirror::legacy_name)
-    }
+pub fn deserialize_legacy<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Mirror, D::Error> {
+    legacy_deserialize(deserializer, &Mirror::ALL, Mirror::legacy_name)
 }
 
 #[cfg(test)]
@@ -115,7 +111,13 @@ mod tests {
     #[test]
     fn json_and_legacy_names_round_trip() {
         #[derive(Serialize, Deserialize, PartialEq, Debug)]
-        struct Legacy(#[serde(with = "legacy")] Mirror);
+        struct Legacy(
+            #[serde(
+                serialize_with = "serialize_legacy",
+                deserialize_with = "deserialize_legacy"
+            )]
+            Mirror,
+        );
 
         for mirror in Mirror::ALL {
             let json = serde_json::to_string(&mirror).unwrap();

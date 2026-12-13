@@ -4,10 +4,9 @@ use core::mem;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 
-use crate::nbt_path_operation_error::NbtPathOperationError;
 use crate::node::Node;
-use crate::nothing_found::NothingFound;
 use crate::selected_tag::SelectedTag;
+use core::fmt;
 
 const DEPTH_LIMIT: usize = 512;
 
@@ -157,3 +156,33 @@ fn level_at_least(tag: &NbtTag, level: usize) -> bool {
         _ => false,
     }
 }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NothingFound {
+    pub end: usize,
+}
+
+impl fmt::Display for NothingFound {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "the path node that ends at {} selects nothing", self.end)
+    }
+}
+
+impl core::error::Error for NothingFound {}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NbtPathOperationError {
+    NoTag,
+    TooDeep,
+}
+
+impl fmt::Display for NbtPathOperationError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            NbtPathOperationError::NoTag => "a path node finds no tag",
+            NbtPathOperationError::TooDeep => "the value is too deep for the path",
+        })
+    }
+}
+
+impl core::error::Error for NbtPathOperationError {}

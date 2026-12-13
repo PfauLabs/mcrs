@@ -1,4 +1,7 @@
-use mcrs_minecraft_lang::{Piece, template_pieces, write_primitive_text};
+use std::fmt::Write;
+
+use mcrs_minecraft_lang::{Piece, template_pieces};
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_text::NamedColor;
 use mcrs_minecraft_text::{Color, Style, Text, TextContent, TextTypes, TranslateArg};
 
@@ -226,6 +229,18 @@ fn format_code<'a, I: TextTypes>(
         _ => {}
     }
     style
+}
+
+fn write_primitive_text(tag: &NbtTag, out: &mut String) {
+    match tag {
+        NbtTag::Byte(value) => _ = write!(out, "{value}"),
+        NbtTag::Short(value) => _ = write!(out, "{value}"),
+        NbtTag::Int(value) => _ = write!(out, "{value}"),
+        NbtTag::Long(value) => _ = write!(out, "{value}"),
+        NbtTag::Float(value) => out.push_str(&mcrs_minecraft_snbt::java_float(*value)),
+        NbtTag::Double(value) => out.push_str(&mcrs_minecraft_snbt::java_double(*value)),
+        _ => {}
+    }
 }
 
 #[cfg(test)]

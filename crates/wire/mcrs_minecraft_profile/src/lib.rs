@@ -1,20 +1,15 @@
-mod game_profile_value;
 mod player_model_type;
 mod player_name;
 mod profile;
 mod profile_error;
 mod profile_identity;
 mod property;
-mod skin_patch;
 mod uuid_ints;
-mod wire;
 
-pub use game_profile_value::GameProfileValue;
 pub use player_model_type::PlayerModelType;
 pub use player_name::PlayerName;
-pub use profile::Profile;
+pub use profile::{Profile, SkinPatch};
 pub use profile_error::ProfileError;
-pub use profile_identity::ProfileIdentity;
+pub use profile_identity::{GameProfileValue, ProfileIdentity};
 pub use property::{MAX_PROPERTIES, Property, grouped_by_name};
-pub use skin_patch::SkinPatch;
 pub use uuid_ints::{ints_uuid, uuid_ints};

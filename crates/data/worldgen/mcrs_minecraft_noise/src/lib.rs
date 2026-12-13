@@ -31,5 +31,3 @@ pub trait Noise {
         amplitude: f32,
     );
 }
-
-mcrs_minecraft_registries::resolve_as_is!(crate::proto::NoiseParam);

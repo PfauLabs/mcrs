@@ -1,52 +1,9 @@
 use std::io::{Cursor, Seek, SeekFrom, Write};
 
-use mcrs_minecraft_wire::{Decode, Encode, Error, ErrorKind, Result};
+use mcrs_minecraft_wire::{Error, ErrorKind, Result};
 
 use crate::nbt_read_helper::NbtReadHelper;
-use crate::nbt_tag::{FixedRun, NbtCompound, NbtTag};
-use crate::write_adaptor::WriteAdaptor;
-
-pub fn rest_after(r: &[u8], position: u64) -> Result<&[u8]> {
-    usize::try_from(position)
-        .ok()
-        .and_then(|position| r.get(position..))
-        .ok_or_else(|| ErrorKind::UnexpectedEnd.into())
-}
-
-impl Encode for NbtCompound {
-    fn encode(&self, mut w: impl Write) -> Result<()> {
-        let mut writer = WriteAdaptor::new(&mut w);
-        writer.write_u8(crate::COMPOUND_ID).map_err(Error::other)?;
-        self.serialize_content(&mut writer).map_err(Error::other)
-    }
-}
-
-impl Decode<'_> for NbtCompound {
-    fn decode(r: &mut &[u8]) -> Result<Self> {
-        let mut cursor = Cursor::new(*r);
-        let compound = NbtCompound::deserialize_root(&mut NbtReadHelper::new(&mut cursor))
-            .map_err(Error::other)?;
-        *r = rest_after(r, cursor.position())?;
-        Ok(compound)
-    }
-}
-
-impl Encode for NbtTag {
-    fn encode(&self, mut w: impl Write) -> Result<()> {
-        self.serialize(&mut WriteAdaptor::new(&mut w))
-            .map_err(Error::other)
-    }
-}
-
-impl Decode<'_> for NbtTag {
-    fn decode(r: &mut &[u8]) -> Result<Self> {
-        let mut cursor = Cursor::new(*r);
-        let tag =
-            NbtTag::deserialize(&mut NbtReadHelper::new(&mut cursor)).map_err(Error::other)?;
-        *r = rest_after(r, cursor.position())?;
-        Ok(tag)
-    }
-}
+use crate::nbt_tag::{FixedRun, NbtTag};
 
 pub fn split_wire<'a>(r: &mut &'a [u8]) -> Result<&'a [u8]> {
     split_wire_below(r, 0)

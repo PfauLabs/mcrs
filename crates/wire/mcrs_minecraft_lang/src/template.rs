@@ -1,6 +1,10 @@
 use core::fmt;
 
-use crate::piece::Piece;
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Piece<'a> {
+    Literal(&'a str),
+    Argument(usize),
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FormatError;

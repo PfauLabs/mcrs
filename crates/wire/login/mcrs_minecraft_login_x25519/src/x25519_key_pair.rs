@@ -1,9 +1,10 @@
+use core::error::Error;
 use core::fmt;
 
 use x25519_dalek::StaticSecret;
 use x25519_dalek::rand_core::CryptoRng;
 
-use crate::{AgreedSecret, AgreementError, PublicKey};
+use crate::{AgreedSecret, PublicKey};
 
 #[derive(Clone)]
 pub struct X25519KeyPair {
@@ -47,3 +48,19 @@ impl X25519KeyPair {
         Ok(AgreedSecret::from_bytes(shared.to_bytes()))
     }
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum AgreementError {
+    ZeroSecret,
+}
+
+impl fmt::Display for AgreementError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::ZeroSecret => formatter.write_str("the key agreement gave an all-zero secret"),
+        }
+    }
+}
+
+impl Error for AgreementError {}
