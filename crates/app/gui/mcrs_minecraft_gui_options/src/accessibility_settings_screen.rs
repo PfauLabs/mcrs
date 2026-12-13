@@ -66,14 +66,6 @@ pub(crate) fn fov_effects_tooltip(language: &ClientLanguage) -> WidgetTooltip {
     }
 }
 
-pub(crate) fn write_option(options: &mut ClientOptions, widget: &Widget) {
-    if widget.id() == FOV_EFFECTS
-        && let Some(WidgetValue::Number(position)) = widget.value()
-    {
-        options.fov_effect_scale = (position * position) as f32;
-    }
-}
-
 fn fov_effects_caption(language: &ClientLanguage, scale: f32) -> String {
     if scale == 0.0 {
         return option_caption(
@@ -104,7 +96,11 @@ impl OptionScreen for AccessibilitySettingsScreen {
     }
 
     fn write_option(options: &mut ClientOptions, widget: &Widget, _input: OptionInput) {
-        write_option(options, widget);
+        if widget.id() == FOV_EFFECTS
+            && let Some(WidgetValue::Number(position)) = widget.value()
+        {
+            options.fov_effect_scale = (position * position) as f32;
+        }
     }
 
     fn open(widget: WidgetId, mut commands: Commands) -> bool {

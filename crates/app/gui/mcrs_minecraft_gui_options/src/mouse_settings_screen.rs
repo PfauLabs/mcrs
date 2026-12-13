@@ -43,14 +43,6 @@ pub(crate) fn mouse_settings_screen(
     Some([title, list.into_widget(), sensitivity, done])
 }
 
-pub(crate) fn write_option(options: &mut ClientOptions, widget: &Widget) {
-    if widget.id() == SENSITIVITY
-        && let Some(WidgetValue::Number(position)) = widget.value()
-    {
-        options.sensitivity = position as f32;
-    }
-}
-
 fn sensitivity_caption(language: &ClientLanguage, sensitivity: f32) -> String {
     let named = |key| {
         option_caption(
@@ -84,6 +76,10 @@ impl OptionScreen for MouseSettingsScreen {
     }
 
     fn write_option(options: &mut ClientOptions, widget: &Widget, _input: OptionInput) {
-        write_option(options, widget);
+        if widget.id() == SENSITIVITY
+            && let Some(WidgetValue::Number(position)) = widget.value()
+        {
+            options.sensitivity = position as f32;
+        }
     }
 }

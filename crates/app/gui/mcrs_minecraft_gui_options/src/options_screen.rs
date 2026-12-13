@@ -137,15 +137,6 @@ fn fov_caption(language: &ClientLanguage, fov: u8) -> String {
     option_caption(language, "options.generic_value", "options.fov", &value)
 }
 
-pub(crate) fn write_option(options: &mut ClientOptions, widget: &Widget) {
-    if widget.id() == FOV
-        && let Some(WidgetValue::Int(fov)) = widget.value()
-        && let Some(fov) = u8::try_from(fov).ok()
-    {
-        options.fov = fov;
-    }
-}
-
 impl OptionScreen for OptionsScreen {
     const DONE: WidgetId = DONE;
 
@@ -155,7 +146,12 @@ impl OptionScreen for OptionsScreen {
     }
 
     fn write_option(options: &mut ClientOptions, widget: &Widget, _input: OptionInput) {
-        write_option(options, widget);
+        if widget.id() == FOV
+            && let Some(WidgetValue::Int(fov)) = widget.value()
+            && let Some(fov) = u8::try_from(fov).ok()
+        {
+            options.fov = fov;
+        }
     }
 
     fn open(widget: WidgetId, mut commands: Commands) -> bool {
