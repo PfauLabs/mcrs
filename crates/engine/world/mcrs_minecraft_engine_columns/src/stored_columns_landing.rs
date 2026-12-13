@@ -253,6 +253,14 @@ struct Landing<'a> {
     from: ReadFrom,
 }
 
+fn ticking(random_ticked: bool) -> Ticking {
+    if random_ticked {
+        Ticking::RandomTicked
+    } else {
+        Ticking::Static
+    }
+}
+
 fn land_column(
     mut landing: Landing<'_>,
     stored: StoredColumn,
@@ -287,8 +295,8 @@ fn land_column(
         let Ok((&pos, random_ticked)) = positions.get(section) else {
             continue;
         };
-        let y = pos.y;
-        let content = y
+        let content = pos
+            .y
             .checked_sub(min_section_y)
             .and_then(|index| usize::try_from(index).ok())
             .and_then(|index| contents.get_mut(index))
@@ -298,17 +306,11 @@ fn land_column(
             continue;
         };
         let random_ticks = landing.random_ticks.as_deref_mut();
-        if !landing.index.land(
-            pos,
-            section,
-            content.blocks,
-            random_ticks,
-            if random_ticked {
-                Ticking::RandomTicked
-            } else {
-                Ticking::Static
-            },
-        ) {
+        let ticking = ticking(random_ticked);
+        if !landing
+            .index
+            .land(pos, section, content.blocks, random_ticks, ticking)
+        {
             stages.set(section, SectionStage::Loading);
             continue;
         }
@@ -318,7 +320,7 @@ fn land_column(
             entity.try_insert(TakenFromStore);
         }
         stages.set(section, SectionStage::Loaded);
-        landed_rows.push(y);
+        landed_rows.push(pos.y);
     }
     let block_entities = block_entities
         .into_iter()
