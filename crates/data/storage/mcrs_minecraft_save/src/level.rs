@@ -520,11 +520,11 @@ pub(crate) fn check_data_version(found: i32, path: &Path) -> Result<(), SaveErro
     })
 }
 
-fn fixed<T: Copy, const N: usize>(
-    values: &[T],
+fn fixed<const N: usize>(
+    values: &[i32],
     field: &'static str,
     path: &Path,
-) -> Result<[T; N], SaveError> {
+) -> Result<[i32; N], SaveError> {
     values.try_into().map_err(|_| SaveError::WrongLength {
         path: path.to_path_buf(),
         field,
@@ -671,7 +671,7 @@ struct SavedDataFile<T> {
     data_version: i32,
 }
 
-fn write_gzip_compound<T: Serialize>(path: &Path, data: T) -> Result<(), SaveError> {
+fn write_gzip_compound(path: &Path, data: LevelDatFile) -> Result<(), SaveError> {
     let bytes =
         mcrs_minecraft_nbt_serde::nbt_compress::to_gzip_bytes_vec(&data).map_err(|source| {
             SaveError::Nbt {
