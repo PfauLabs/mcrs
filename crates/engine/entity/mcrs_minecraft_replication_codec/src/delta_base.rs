@@ -8,7 +8,7 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
 use mcrs_minecraft_protocol_field::ByteAngle;
 use mcrs_minecraft_protocol_field::position_delta;
 
-use crate::move_choice::{Due, KEYFRAME_INTERVAL_TICKS, MoveChoice, Resync};
+use crate::move_choice::{Contact, Due, KEYFRAME_INTERVAL_TICKS, MoveChoice, Resync};
 use mcrs_minecraft_replication::Pose;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -90,7 +90,7 @@ impl DeltaBase {
             MoveChoice::Sync => return self.sync(id, &pose, tick, bytes),
             MoveChoice::Still => next.look = self.look,
             MoveChoice::Relative(relative) => all_or_nothing(bytes, |bytes| {
-                relative.write(id, next.yaw, next.pitch, true, bytes)?;
+                relative.write(id, next.yaw, next.pitch, Contact::OnGround, bytes)?;
                 self.write_head(id, next.yaw, bytes)
             })?,
         }

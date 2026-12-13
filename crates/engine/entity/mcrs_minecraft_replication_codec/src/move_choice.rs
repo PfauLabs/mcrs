@@ -63,15 +63,22 @@ impl MoveChoice {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Contact {
+    Airborne,
+    OnGround,
+}
+
 impl RelativeMove {
     pub(crate) fn write(
         self,
         id: VarInt,
         yaw: ByteAngle,
         pitch: ByteAngle,
-        on_ground: bool,
+        contact: Contact,
         bytes: &mut BytesMut,
     ) -> Result<()> {
+        let on_ground = contact == Contact::OnGround;
         match self {
             Self::Pos(delta) => write_record(
                 bytes,

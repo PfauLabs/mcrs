@@ -14,7 +14,9 @@ use uuid::Uuid;
 
 use crate::delta_base::all_or_nothing;
 use crate::mob_bundle::{self, Entries, LivingEntries};
-use crate::move_choice::{Due, MOVED, MoveChoice, POSITION_REFRESH, Resync, UPDATES_PER_SYNC};
+use crate::move_choice::{
+    Contact, Due, MOVED, MoveChoice, POSITION_REFRESH, Resync, UPDATES_PER_SYNC,
+};
 use crate::subject_attributes::SubjectAttributes;
 use mcrs_minecraft_item_stack_wire::WireStack;
 use mcrs_minecraft_replication::MobState;
@@ -260,7 +262,17 @@ impl MobTracker {
         match MoveChoice::choose(resync, due, || self.delta(state.position)) {
             MoveChoice::Sync => self.sync(id, resync, bytes)?,
             MoveChoice::Relative(relative) => {
-                relative.write(id, yaw, pitch, state.on_ground, bytes)?;
+                relative.write(
+                    id,
+                    yaw,
+                    pitch,
+                    if state.on_ground {
+                        Contact::OnGround
+                    } else {
+                        Contact::Airborne
+                    },
+                    bytes,
+                )?;
             }
             MoveChoice::Still => {}
         }
