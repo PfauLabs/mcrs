@@ -34,9 +34,9 @@ use mcrs_minecraft_protocol::setting::{ChatMode, DisplayedSkinParts, MainArm, Pa
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Bounded, CompressionThreshold, Packet, VarInt, WritePacket};
 use mcrs_minecraft_protocol::{KeyForm, LoginVersion, SwitchMode};
+use mcrs_minecraft_session::JoinFailure;
 #[cfg(not(target_family = "wasm"))]
-use mcrs_minecraft_session::SessionCall;
-use mcrs_minecraft_session::{DEFAULT_JOIN_URL, JoinFailure, JoinRequest};
+use mcrs_minecraft_session::{DEFAULT_JOIN_URL, JoinRequest, SessionCall};
 #[cfg(target_family = "wasm")]
 use mcrs_minecraft_session::{NotCompleted, classify_join};
 use mcrs_minecraft_text::Text;

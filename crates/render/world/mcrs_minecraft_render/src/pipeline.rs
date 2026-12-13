@@ -257,7 +257,7 @@ pub(crate) fn frame_ready(
 )]
 #[cfg_attr(mcrs_lint, mcrs::alloc_sites(28))]
 #[cfg_attr(
-    mcrs_lint,
+    all(mcrs_lint, not(target_family = "wasm")),
     expect(
         mcrs::blocking_in_system,
         reason = "the wall clock measures once how long the deferred path takes to become ready, for one log line"

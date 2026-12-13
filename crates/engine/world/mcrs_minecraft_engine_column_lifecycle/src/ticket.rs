@@ -134,7 +134,7 @@ fn despawn_chunks(
 }
 
 #[cfg_attr(
-    mcrs_lint,
+    all(mcrs_lint, not(target_family = "wasm")),
     expect(
         mcrs::blocking_in_system,
         reason = "the column trace log stamps wall-clock times only when the trace log exists, which a debug run enables"

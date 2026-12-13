@@ -204,7 +204,7 @@ fn raise_bundle(
 )]
 #[cfg_attr(mcrs_lint, mcrs::alloc_sites(1))]
 #[cfg_attr(
-    mcrs_lint,
+    all(mcrs_lint, not(target_family = "wasm")),
     expect(
         mcrs::blocking_in_system,
         reason = "the hand-off stamp measures wall-clock time for the stalled-writer check, which must not depend on the game clock"

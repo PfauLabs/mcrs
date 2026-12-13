@@ -339,6 +339,12 @@ pub(crate) fn frame_started(time: Res<Time<Real>>, cpu: Res<CpuTimings>) {
     mcrs_lint,
     expect(
         mcrs::ungated_system,
+        reason = "the probe measures the wall-clock time of each frame phase, so it must read the clock on every frame"
+    )
+)]
+#[cfg_attr(
+    all(mcrs_lint, not(target_family = "wasm")),
+    expect(
         mcrs::blocking_in_system,
         reason = "the probe measures the wall-clock time of each frame phase, so it must read the clock on every frame"
     )

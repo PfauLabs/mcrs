@@ -39,7 +39,7 @@ const NOTHING_SEEN: MessageSignature = MessageSignature {
 };
 
 #[cfg_attr(
-    mcrs_lint,
+    all(mcrs_lint, not(target_family = "wasm")),
     expect(
         mcrs::blocking_in_system,
         reason = "the chat packet carries the wall-clock timestamp in milliseconds that the protocol requires"
