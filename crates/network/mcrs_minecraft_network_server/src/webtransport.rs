@@ -1,6 +1,6 @@
-use crate::connect::{AcceptGate, HANDLE_CONNECTION_TIMEOUT};
+use crate::accept::{AcceptGate, HANDLE_CONNECTION_TIMEOUT};
 use crate::intent::{IntentSettings, handle_intent};
-use crate::packet_io::{ByteStream, PacketIo};
+use mcrs_minecraft_network::packet_io::{ByteStream, PacketIo};
 use std::net::SocketAddr;
 use std::pin::Pin;
 use std::task::{Context, Poll};
@@ -12,7 +12,7 @@ use wtransport::endpoint::endpoint_side::Server;
 use wtransport::stream::BiStream;
 use wtransport::{Connection, Endpoint, Identity, RecvStream, SendStream, ServerConfig};
 
-pub struct SessionStream<S> {
+pub(crate) struct SessionStream<S> {
     stream: S,
     session: Connection,
 }

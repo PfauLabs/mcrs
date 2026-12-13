@@ -168,6 +168,7 @@ mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_registry_load = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_packet_events.workspace = true
 mcrs_minecraft_network = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_network_server.workspace = true
 mcrs_minecraft_core = { workspace = true, features = ["bevy"] }
 bevy_math.workspace = true
 bevy_state.workspace = true

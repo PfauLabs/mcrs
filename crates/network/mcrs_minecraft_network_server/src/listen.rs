@@ -1,9 +1,9 @@
-use crate::RawConnection;
-use crate::connect::{self, AcceptSettings};
-use crate::intent::{IntentSettings, StatusPlayers, StatusSettings, status_frame};
+use crate::accept::{self, AcceptSettings};
+use crate::intent::IntentSettings;
+use crate::status::{StatusFrames, StatusPlayers, StatusSettings};
 use crate::{lan, webtransport};
-use base64::engine::general_purpose::STANDARD;
 use bytes::Bytes;
+use mcrs_minecraft_network::RawConnection;
 use socket2::{Domain, Protocol, Socket, Type};
 use std::net::{IpAddr, SocketAddr};
 use tokio::net::TcpListener;
@@ -13,17 +13,6 @@ use tokio::sync::watch;
 use tracing::{info, warn};
 use wtransport::Endpoint;
 use wtransport::endpoint::endpoint_side::Server;
-
-const SERVER_ICON: &[u8] = include_bytes!(concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/../../../assets/mcrs/server-icon.png"
-));
-
-#[must_use]
-pub fn default_favicon() -> String {
-    use base64::Engine;
-    format!("data:image/png;base64,{}", STANDARD.encode(SERVER_ICON))
-}
 
 pub struct ListenSettings {
     pub address: SocketAddr,
@@ -45,19 +34,6 @@ pub struct Listening {
     pub connections: Receiver<Box<RawConnection>>,
     pub status: StatusFrames,
     pub accept: PendingAccept,
-}
-
-pub struct StatusFrames {
-    sender: watch::Sender<Bytes>,
-    settings: StatusSettings,
-}
-
-impl StatusFrames {
-    pub fn publish(&self, players: &StatusPlayers) -> anyhow::Result<()> {
-        self.sender
-            .send_replace(status_frame(players, &self.settings)?);
-        Ok(())
-    }
 }
 
 pub struct PendingAccept {
@@ -100,7 +76,7 @@ impl PendingAccept {
             ),
             Err(lan::Unannounced::Off | lan::Unannounced::Loopback) => {}
         }
-        tokio::spawn(connect::start_accept_loop(
+        tokio::spawn(accept::start_accept_loop(
             self.accept,
             self.intent,
             self.listener,
@@ -117,7 +93,7 @@ fn bind_listener(address: SocketAddr) -> std::io::Result<std::net::TcpListener> 
     #[cfg(unix)]
     socket.set_reuse_address(true)?;
     socket.bind(&address.into())?;
-    socket.listen(connect::ACCEPT_BACKLOG)?;
+    socket.listen(accept::ACCEPT_BACKLOG)?;
     socket.set_nonblocking(true)?;
     Ok(socket.into())
 }

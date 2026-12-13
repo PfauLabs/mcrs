@@ -235,7 +235,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
         self.flush().await
     }
 
-    pub(crate) async fn send_encoded(&mut self, frame: &[u8]) -> anyhow::Result<()> {
+    pub async fn send_encoded(&mut self, frame: &[u8]) -> anyhow::Result<()> {
         self.stream.write_all(frame).await?;
         Ok(())
     }

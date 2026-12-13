@@ -2,7 +2,7 @@ use bevy_app::App;
 use bevy_ecs::change_detection::{DetectChanges, ResMut};
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Res;
-use mcrs_minecraft_network::{StatusFrames, StatusPlayers};
+use mcrs_minecraft_network_server::{StatusFrames, StatusPlayers};
 use std::time::{Duration, Instant};
 use tracing::warn;
 

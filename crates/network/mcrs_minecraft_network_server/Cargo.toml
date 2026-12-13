@@ -1,0 +1,45 @@
+[package]
+name = "mcrs_minecraft_network_server"
+description = "The server listener of Minecraft: Java Edition: the accept loops over TCP and WebTransport, the intent, the status response, the PROXY header, the LAN announcement, the forwarding secret and the play pings"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow.workspace = true
+base64.workspace = true
+bevy_ecs = { workspace = true, optional = true }
+bytes.workspace = true
+hmac.workspace = true
+mcrs_minecraft_core.workspace = true
+mcrs_minecraft_network.workspace = true
+mcrs_minecraft_protocol.workspace = true
+mcrs_minecraft_resource.workspace = true
+mcrs_minecraft_text.workspace = true
+rand.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+socket2.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+wtransport.workspace = true
+
+[features]
+default = []
+bevy = ["dep:bevy_ecs"]
+
+[dev-dependencies]
+glam = { workspace = true, features = ["std"] }
+mcrs_minecraft_move_report.workspace = true
+mcrs_minecraft_move_validate.workspace = true
+proptest.workspace = true
+
+[[test]]
+name = "it"
+path = "tests/it/main.rs"

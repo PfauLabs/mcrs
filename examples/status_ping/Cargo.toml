@@ -23,6 +23,7 @@ tokio.workspace = true
 [dev-dependencies]
 bevy_app.workspace = true
 mcrs_minecraft_network = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_network_server.workspace = true
 mcrs_minecraft_engine_connection.workspace = true
 
 [[test]]

@@ -8,9 +8,10 @@ use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_server::{BoundAddress, ForwardingSecret, run_server_loop};
 use mcrs_minecraft_engine_shared::GameProfile;
+use mcrs_minecraft_network::ConnectionState;
 use mcrs_minecraft_network::join::{Configuration, client_information};
 use mcrs_minecraft_network::packet_io::PacketIo;
-use mcrs_minecraft_network::{ConnectionState, FORWARDING_CHANNEL};
+use mcrs_minecraft_network_server::FORWARDING_CHANNEL;
 use mcrs_minecraft_protocol::handshake::Intent;
 use mcrs_minecraft_protocol::packets::configuration::serverbound::{
     ServerboundClientInformation, ServerboundFinishConfiguration,

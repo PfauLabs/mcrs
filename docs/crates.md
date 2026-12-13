@@ -66,10 +66,14 @@ Use the crate that owns the item. Do not write a second copy.
 
 ## network
 
+### network
+
+- `mcrs_minecraft_network`: Protocol library for Minecraft: Java Edition
+- `mcrs_minecraft_network_server`: The server listener of Minecraft: Java Edition: the accept loops over TCP and WebTransport, the intent, the status response, the PROXY header, the LAN announcement, the forwarding secret and the play pings
+
 ### Other
 
 - `mcrs_minecraft_move_validate`: The movement checks without a world: one serverbound packet, and the stream of one connection
-- `mcrs_minecraft_network`: Protocol library for Minecraft: Java Edition
 - `mcrs_minecraft_session`: The two calls to the session server of the online login: the requests, the classification of the answers and the blocking call
 
 ## data

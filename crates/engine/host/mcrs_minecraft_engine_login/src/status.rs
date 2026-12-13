@@ -9,7 +9,7 @@ use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::system::Populated;
 use mcrs_minecraft_engine_connection::{ServerSideConnection, StatusPublisher};
 use mcrs_minecraft_engine_shared::GameProfile;
-use mcrs_minecraft_network::StatusPlayers;
+use mcrs_minecraft_network_server::StatusPlayers;
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::uuid::Uuid;
 

@@ -1,7 +1,7 @@
 use bevy_app::App;
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_engine_connection::{BoundAddress, NetworkPlugin, StatusPublisher};
-use mcrs_minecraft_network::StatusPlayers;
+use mcrs_minecraft_network_server::StatusPlayers;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use std::net::{Ipv4Addr, SocketAddr};
 use std::process::Command;

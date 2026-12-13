@@ -5,7 +5,7 @@ use mcrs_minecraft_engine_connection::InboundRateLimit;
 use mcrs_minecraft_engine_connection::NetworkPlugin;
 use mcrs_minecraft_engine_player_state::ClientInfoPlugin;
 use mcrs_minecraft_nbt::NbtBudget;
-use mcrs_minecraft_network::{ForwardingSecret, default_favicon};
+use mcrs_minecraft_network_server::{ForwardingSecret, default_favicon};
 
 use mcrs_minecraft_engine_login::configuration::{ConfigurationStatePlugin, KnownPackOffer};
 use mcrs_minecraft_engine_login::login::{

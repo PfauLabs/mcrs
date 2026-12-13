@@ -7,9 +7,8 @@ use bevy_ecs::system::Res;
 use bevy_ecs::world::{Mut, World};
 use mcrs_minecraft_engine_packet_events::PacketDispatcher;
 use mcrs_minecraft_nbt::NbtBudget;
-use mcrs_minecraft_network::{
-    ConnectionState, ListenSettings, RawConnection, default_favicon, listen,
-};
+use mcrs_minecraft_network::{ConnectionState, RawConnection};
+use mcrs_minecraft_network_server::{ListenSettings, default_favicon, listen};
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, SocketAddrV4};
 use tokio::runtime::{Handle, Runtime};
 use tokio::sync::mpsc::Receiver;

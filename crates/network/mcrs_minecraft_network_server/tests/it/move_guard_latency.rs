@@ -7,7 +7,7 @@ use mcrs_minecraft_move_report::{Look, Move, Serverbound};
 use mcrs_minecraft_move_validate::{
     Acknowledged, Action, ChangeState, Checked, Finding, MoveGuard, Report, Reports,
 };
-use mcrs_minecraft_network::{PingLimits, PlayPings};
+use mcrs_minecraft_network_server::{PingLimits, PlayPings};
 use proptest::prelude::*;
 
 const SERVER_TICK_MS: u64 = 50;

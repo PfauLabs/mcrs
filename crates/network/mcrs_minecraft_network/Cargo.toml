@@ -19,7 +19,6 @@ mcrs_minecraft_login_x25519.workspace = true
 mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_session.workspace = true
 rand.workspace = true
-serde.workspace = true
 anyhow.workspace = true
 bevy_ecs = { workspace = true, optional = true }
 bytes.workspace = true
@@ -31,17 +30,11 @@ mcrs_minecraft_nbt.workspace = true
 mcrs_minecraft_text.workspace = true
 mcrs_minecraft_text_flatten.workspace = true
 md-5.workspace = true
-sha2.workspace = true
-hmac.workspace = true
 tokio = { version = "1.48.0", default-features = false, features = ["sync", "io-util"] }
-serde_json.workspace = true
 tracing.workspace = true
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
-socket2.workspace = true
-base64.workspace = true
 tokio.workspace = true
-wtransport.workspace = true
 
 [target.'cfg(target_family = "wasm")'.dependencies]
 js-sys = "0.3"
@@ -70,10 +63,7 @@ bevy = [
 ]
 
 [dev-dependencies]
-glam = { workspace = true, features = ["std"] }
-mcrs_minecraft_move_report.workspace = true
 mcrs_minecraft_network = { workspace = true, features = ["bevy"] }
-proptest.workspace = true
 
 [[test]]
 name = "it"

@@ -1,4 +1,4 @@
-use mcrs_minecraft_network::connect::{ACCEPT_BUCKET_CAP, ACCEPT_REFILL_PER_SEC, TokenBucket};
+use mcrs_minecraft_network_server::{ACCEPT_BUCKET_CAP, ACCEPT_REFILL_PER_SEC, TokenBucket};
 
 #[test]
 fn accept_rate_limit() {

@@ -1,6 +1,6 @@
 use crate::intent::{IntentSettings, handle_intent};
-use crate::packet_io::PacketIo;
 use crate::proxy_header::read_proxy_header;
+use mcrs_minecraft_network::packet_io::PacketIo;
 use socket2::SockRef;
 use std::collections::HashMap;
 use std::net::IpAddr;

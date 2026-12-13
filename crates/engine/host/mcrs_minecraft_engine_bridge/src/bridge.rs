@@ -54,9 +54,9 @@ use mcrs_minecraft_engine_connection::{InboundPacketRate, InboundRateLimit};
 use mcrs_minecraft_engine_connection::{NetworkRuntime, ServerSideConnection};
 use mcrs_minecraft_engine_packet_events::{Malformed, PacketDispatcher};
 use mcrs_minecraft_network::{
-    ConnectionState, Instant, PingLimits, PlayPings, RawConnection, SharedAppend, SharedFrames,
-    WriterWakes,
+    ConnectionState, Instant, RawConnection, SharedAppend, SharedFrames, WriterWakes,
 };
+use mcrs_minecraft_network_server::{PingLimits, PlayPings};
 use mcrs_minecraft_protocol::packets::game::clientbound::ClientboundDisconnect;
 use mcrs_minecraft_protocol::{Encode, Packet, PacketKind, WritePacket, anyhow};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
