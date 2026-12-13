@@ -25,10 +25,17 @@ fn split_namespace(text: &str) -> (&str, &str) {
 }
 
 const fn valid_namespace(bytes: &[u8]) -> bool {
-    !matches!(bytes, [b'.', b'.']) && valid(bytes, false)
+    !matches!(bytes, [b'.', b'.']) && valid(bytes, Segment::Namespace)
 }
 
-const fn valid(mut bytes: &[u8], slash: bool) -> bool {
+#[derive(Clone, Copy)]
+enum Segment {
+    Namespace,
+    Path,
+}
+
+const fn valid(mut bytes: &[u8], segment: Segment) -> bool {
+    let slash = matches!(segment, Segment::Path);
     while let [byte, rest @ ..] = bytes {
         if !(matches!(byte, b'a'..=b'z' | b'0'..=b'9' | b'_' | b'.' | b'-')
             || slash && *byte == b'/')
@@ -52,7 +59,7 @@ pub(crate) fn check(namespace: &str, path: &str) -> Result<(), String> {
             u16::MAX
         ));
     }
-    if !valid(path.as_bytes(), true) {
+    if !valid(path.as_bytes(), Segment::Path) {
         return Err(format!(
             "Non [a-z0-9/._-] character in path of location: {namespace}:{path}"
         ));
@@ -125,7 +132,7 @@ impl ResourceLocation<'static> {
         if !valid_namespace(namespace.as_bytes()) {
             return Err(StaticLocationError::NamespaceCharacter);
         }
-        if !valid(path.as_bytes(), true) {
+        if !valid(path.as_bytes(), Segment::Path) {
             return Err(StaticLocationError::PathCharacter);
         }
         Ok(ResourceLocation { namespace, path })
