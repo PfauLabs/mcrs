@@ -5,7 +5,7 @@
     reason = "a benchmark has no caller to return an error to"
 )]
 
-use mcrs_minecraft_chunk::palette::BiomePalette;
+use mcrs_minecraft_chunk::voxel_palette::BiomePalette;
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
 use mcrs_minecraft_worldgen_terrain::ColumnBiomes;

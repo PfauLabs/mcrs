@@ -1,5 +1,6 @@
 use crate::PalettedContainer::{Heterogeneous, Homogeneous};
-use crate::{AbstractCube, PalettedContainer};
+use crate::section::{Biomes, Blocks};
+use crate::{AbstractCube, PalettedContainer, SectionKind};
 use mcrs_voxel::{LocalPos, SectionPos};
 use std::hash::Hash;
 use std::sync::Arc;
@@ -120,3 +121,45 @@ impl<V: Hash + Eq + Copy + Send + Sync + 'static, const DIM: usize> SharedVoxelP
         Arc::make_mut(&mut self.0)
     }
 }
+
+pub type ChunkBlocks =
+    SharedVoxelPalette<mcrs_voxel::BlockStateId, { mcrs_voxel::SectionPos::SIZE }>;
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default, Hash, Debug)]
+pub struct VoxelId(pub u16);
+
+impl From<u16> for VoxelId {
+    #[inline]
+    fn from(id: u16) -> Self {
+        VoxelId(id)
+    }
+}
+
+impl From<mcrs_voxel::BlockStateId> for VoxelId {
+    #[inline]
+    fn from(id: mcrs_voxel::BlockStateId) -> Self {
+        VoxelId(id.number())
+    }
+}
+
+impl From<VoxelId> for u16 {
+    #[inline]
+    fn from(id: VoxelId) -> Self {
+        id.0
+    }
+}
+
+impl std::ops::Deref for VoxelId {
+    type Target = u16;
+
+    #[inline]
+    fn deref(&self) -> &u16 {
+        &self.0
+    }
+}
+
+pub type BlockPalette = VoxelPalette<VoxelId, { SectionPos::SIZE }>;
+pub type BiomePalette = VoxelPalette<u8, { SectionPos::SIZE }>;
+
+const _: () = assert!(BlockPalette::SIZE == 1 << Blocks::AXIS_BITS);
+const _: () = assert!(BiomePalette::SIZE == 1 << Biomes::AXIS_BITS);

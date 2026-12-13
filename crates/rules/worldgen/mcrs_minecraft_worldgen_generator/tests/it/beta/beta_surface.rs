@@ -17,8 +17,8 @@ use mcrs_minecraft_worldgen_terrain::{apply_beta_surface, generate_column};
 
 type GeneratedSections = Vec<
     Option<(
-        mcrs_minecraft_chunk::palette::BlockPalette,
-        mcrs_minecraft_chunk::palette::BiomePalette,
+        mcrs_minecraft_chunk::voxel_palette::BlockPalette,
+        mcrs_minecraft_chunk::voxel_palette::BiomePalette,
     )>,
 >;
 

@@ -575,7 +575,7 @@ fn surfaced_column_fixed(
     y_sections: &[i32],
     bypass_shortcuts: bool,
 ) -> Checked<ColumnBlocks> {
-    use mcrs_minecraft_chunk::palette::BiomePalette;
+    use mcrs_minecraft_chunk::voxel_palette::BiomePalette;
 
     let first_section = *y_sections.first().or_fault("a column has a section")?;
 

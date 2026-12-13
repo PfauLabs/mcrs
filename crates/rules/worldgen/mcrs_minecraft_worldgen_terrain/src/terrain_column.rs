@@ -10,7 +10,7 @@ use mcrs_minecraft_biome::source::{BetaLandBiome, BiomeSource, beta_biome_from_c
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_chunk::VoxelId;
-use mcrs_minecraft_chunk::palette::BiomePalette;
+use mcrs_minecraft_chunk::voxel_palette::BiomePalette;
 use mcrs_minecraft_heightmap::{
     HeightmapKinds, HeightmapPredicates, build_column_heightmaps, build_dense_heightmaps,
 };

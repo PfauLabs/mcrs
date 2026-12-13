@@ -4,7 +4,7 @@ use crate::column_biomes::{ColumnBiomes, column_biome_palettes};
 use glam::IVec3;
 use mcrs_minecraft_biome::zoom::FiddleCache;
 use mcrs_minecraft_chunk::VoxelId;
-use mcrs_minecraft_chunk::palette::{BiomePalette, BlockPalette};
+use mcrs_minecraft_chunk::voxel_palette::{BiomePalette, BlockPalette};
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
 use mcrs_minecraft_worldgen::beard::Beard;
 use mcrs_minecraft_worldgen_aquifer::aquifer::FluidField;

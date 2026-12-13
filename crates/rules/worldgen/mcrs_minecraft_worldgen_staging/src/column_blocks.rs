@@ -1,4 +1,4 @@
-use mcrs_minecraft_chunk::palette::{BiomePalette, BlockPalette};
+use mcrs_minecraft_chunk::voxel_palette::{BiomePalette, BlockPalette};
 use mcrs_minecraft_chunk::{PalettedContainer, VoxelId};
 use mcrs_voxel::SectionPos;
 

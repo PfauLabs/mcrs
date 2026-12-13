@@ -1,6 +1,6 @@
 use mcrs_minecraft_chunk::PalettedContainer::{Heterogeneous, Homogeneous};
 use mcrs_minecraft_chunk::VoxelPalette;
-use mcrs_minecraft_chunk::palette::BlockPalette;
+use mcrs_minecraft_chunk::voxel_palette::BlockPalette;
 use mcrs_voxel::{BlockStateId, LocalPos, SectionPos};
 
 pub type SectionStates = VoxelPalette<BlockStateId, { SectionPos::SIZE }>;

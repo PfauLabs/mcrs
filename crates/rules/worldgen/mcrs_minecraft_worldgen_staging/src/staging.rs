@@ -10,7 +10,7 @@ use mcrs_minecraft_worldgen_template_place::GeneratedEntity;
 use mcrs_voxel::ColumnPos;
 use rustc_hash::FxHashMap;
 
-use mcrs_minecraft_chunk::palette::{BiomePalette, BlockPalette};
+use mcrs_minecraft_chunk::voxel_palette::{BiomePalette, BlockPalette};
 
 pub type SectionData = (BlockPalette, BiomePalette);
 use crate::{ColumnBlocks, ColumnSource};

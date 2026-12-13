@@ -4,7 +4,7 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::prelude::Query;
 use bevy_ecs::system::SystemParam;
 use mcrs_minecraft_anvil::{StoredColumn, StoredSection};
-use mcrs_minecraft_chunk::palette::BiomePalette;
+use mcrs_minecraft_chunk::voxel_palette::BiomePalette;
 use mcrs_minecraft_chunk::{BlockLight, SkyLight};
 use mcrs_minecraft_engine_dimension::InDimension;
 use mcrs_minecraft_engine_section::{

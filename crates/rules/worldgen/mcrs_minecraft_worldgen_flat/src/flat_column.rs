@@ -1,4 +1,4 @@
-use mcrs_minecraft_chunk::palette::{BiomePalette, BlockPalette};
+use mcrs_minecraft_chunk::voxel_palette::{BiomePalette, BlockPalette};
 use mcrs_minecraft_heightmap::{ColumnHeightmapSet, HeightmapPredicates, build_column_heightmaps};
 
 use crate::flat_settings::FlatSettings;

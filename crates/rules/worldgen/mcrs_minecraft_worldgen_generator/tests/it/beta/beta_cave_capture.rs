@@ -6,7 +6,7 @@ use mcrs_voxel::LocalPos;
 use std::collections::BTreeMap;
 
 use mcrs_minecraft_chunk::VoxelId;
-use mcrs_minecraft_chunk::palette::{BiomePalette, BlockPalette};
+use mcrs_minecraft_chunk::voxel_palette::{BiomePalette, BlockPalette};
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_worldgen_carver::beta::carve_beta_caves;

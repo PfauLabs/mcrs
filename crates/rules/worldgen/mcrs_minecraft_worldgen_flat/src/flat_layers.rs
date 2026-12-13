@@ -1,5 +1,5 @@
 use mcrs_minecraft_chunk::VoxelId;
-use mcrs_minecraft_chunk::palette::BlockPalette;
+use mcrs_minecraft_chunk::voxel_palette::BlockPalette;
 use mcrs_voxel::{BlockStateId, SectionPos};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

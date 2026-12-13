@@ -3,7 +3,7 @@ use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_key::block_tag_keys::{
     BLOCKS_MOTION_IN_HEIGHTMAP, BLOCKS_MOTION_IN_HEIGHTMAP_NO_LEAVES,
 };
-use mcrs_minecraft_chunk::palette::{BiomePalette, BlockPalette};
+use mcrs_minecraft_chunk::voxel_palette::{BiomePalette, BlockPalette};
 use mcrs_minecraft_chunk::{ColumnHeights, PalettedContainer, VoxelId};
 use mcrs_minecraft_registries::Tags;
 use mcrs_minecraft_resource_id::TagId;

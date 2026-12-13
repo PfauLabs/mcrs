@@ -5,7 +5,7 @@ use mcrs_minecraft_biome::quart_pos::QuartPos;
 use mcrs_minecraft_biome::source::{BetaLandBiome, BiomeSource, beta_biome_from_climate};
 use mcrs_minecraft_biome::zoom::{CellTerms, FiddleCache, obfuscate_seed};
 use mcrs_minecraft_chunk::VoxelPalette;
-use mcrs_minecraft_chunk::palette::BiomePalette;
+use mcrs_minecraft_chunk::voxel_palette::BiomePalette;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
 use mcrs_minecraft_resource_id::NarrowError;
 use mcrs_minecraft_worldgen_density::program::Workspace;

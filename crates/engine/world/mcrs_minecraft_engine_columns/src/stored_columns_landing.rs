@@ -389,7 +389,7 @@ pub(crate) mod tests {
         use crate::column_snapshot::ColumnSnapshots;
         use mcrs_minecraft_anvil::{ChunkStructures, RetroGen};
         use mcrs_minecraft_chunk::ChunkBlocks;
-        use mcrs_minecraft_chunk::palette::BiomePalette;
+        use mcrs_minecraft_chunk::voxel_palette::BiomePalette;
         use mcrs_minecraft_engine_dimension::DimensionTypeConfig;
         use mcrs_minecraft_engine_section::{SectionStates, reconcile_columns};
         use mcrs_voxel::BlockStateId;

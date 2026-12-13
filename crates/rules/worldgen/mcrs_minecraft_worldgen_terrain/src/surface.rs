@@ -3,7 +3,7 @@ use crate::modern_carvers::TerrainCarving;
 use glam::IVec3;
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_chunk::VoxelId;
-use mcrs_minecraft_chunk::palette::BiomePalette;
+use mcrs_minecraft_chunk::voxel_palette::BiomePalette;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_registries::{Diagnostic, Diagnostics, Registries, Resolver};
 use mcrs_minecraft_resource::{Registered, ResourceKey};
