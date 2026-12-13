@@ -39,7 +39,7 @@ static BLOCK: VoxelShape = VoxelShape {
 pub struct VoxelShape {
     pub repr: ShapeRepr,
     pub bounds: Aabb,
-    pub occludes_full_block: bool,
+    pub(crate) occludes_full_block: bool,
     pub(crate) face_masks: [FaceMask; 6],
 }
 
