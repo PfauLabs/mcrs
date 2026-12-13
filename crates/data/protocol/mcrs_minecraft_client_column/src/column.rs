@@ -311,7 +311,7 @@ fn apply_layer(row: RowLight<'_>, out: &mut [u8; LocalPos::COUNT], shift: u32) {
 fn write_nibbles(source: &LightChunk, out: &mut [u8; LocalPos::COUNT], shift: u32) {
     let keep = !(0x0f << shift);
     let (pairs, _) = out.as_chunks_mut::<2>();
-    for ([low, high], byte) in pairs.iter_mut().zip(source.as_bytes()) {
+    for ([low, high], byte) in pairs.iter_mut().zip(&source.0) {
         *low = (*low & keep) | ((byte & 0x0f) << shift);
         *high = (*high & keep) | ((byte >> 4) << shift);
     }

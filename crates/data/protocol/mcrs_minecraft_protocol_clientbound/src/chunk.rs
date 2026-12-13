@@ -45,10 +45,6 @@ impl LightChunk {
     pub const fn new(bytes: [u8; 2048]) -> Self {
         Self(bytes)
     }
-
-    pub const fn as_bytes(&self) -> &[u8; 2048] {
-        &self.0
-    }
 }
 
 impl Default for LightChunk {
