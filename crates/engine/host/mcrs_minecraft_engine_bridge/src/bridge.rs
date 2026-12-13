@@ -49,7 +49,7 @@ pub fn run_pending_flush(world: &mut World) {
 }
 
 use bytes::{BufMut, Bytes, BytesMut};
-use mcrs_minecraft_engine_connection::BridgeTelemetry;
+use mcrs_minecraft_engine_connection::{BridgeTelemetry, PacketKind};
 use mcrs_minecraft_engine_connection::{InboundPacketRate, InboundRateLimit};
 use mcrs_minecraft_engine_connection::{NetworkRuntime, ServerSideConnection};
 use mcrs_minecraft_engine_packet_events::{Malformed, PacketDispatcher};
@@ -58,7 +58,7 @@ use mcrs_minecraft_network::{
 };
 use mcrs_minecraft_network_server::{PingLimits, PlayPings};
 use mcrs_minecraft_protocol::packets::game::clientbound::ClientboundDisconnect;
-use mcrs_minecraft_protocol::{Encode, Packet, PacketKind, WritePacket, anyhow};
+use mcrs_minecraft_protocol::{Encode, Packet, WritePacket, anyhow};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundPing, ClientboundPlayerInfoUpdate,
 };
@@ -68,7 +68,9 @@ use std::borrow::Cow;
 use std::mem;
 use tracing::{trace, warn};
 
-use crate::bridge_queue::{EncodedPacket, OutboundQueue, QueuedPacket, payload_changes_prediction};
+use crate::bridge_queue::{
+    EncodedPacket, OutboundQueue, QueuedPacket, payload_changes_prediction, payload_kind,
+};
 use crate::dim_inputs::DimInputs;
 use crate::probes::Probes;
 use crate::session::{HostAnchorRef, PendingInbound, SessionConnection};
@@ -216,7 +218,7 @@ fn encode_once(
     let QueuedPacket::Payload(payload) = queued else {
         return Ok(queued);
     };
-    let kind = payload.kind();
+    let kind = payload_kind(&payload);
     let changes_prediction = payload_changes_prediction(&payload);
     if let Err(error) = write_payload(buffer, payload) {
         buffer.0.clear();
@@ -524,7 +526,7 @@ fn write_queue(
                     ) {
                         raw.fence();
                     }
-                    telemetry.packets.count(payload.kind());
+                    telemetry.packets.count(payload_kind(&payload));
                     if let Err(error) = write_payload(raw, payload) {
                         warn!(conn = ?entity, "an outbound packet did not encode: {error:#}");
                     } else {

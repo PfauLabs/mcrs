@@ -22,7 +22,6 @@ pub mod encode;
 pub mod frame;
 pub mod handshake;
 mod login_version;
-mod packet_kind;
 pub mod packets;
 pub mod profile;
 mod raw;
@@ -40,7 +39,6 @@ pub use login_version::{KeyForm, LoginVersion, PROTOCOL_26_3, SwitchMode};
 pub use mcrs_minecraft_wire::{
     Bounded, Context, Decode, Encode, Error, ErrorKind, RawBytes, Result, VarInt, VarLong,
 };
-pub use packet_kind::PacketKind;
 pub use raw::EncodedBody;
 pub use record::{RECORD_LENGTH_BYTES, write_record};
 use serde::{Deserialize, Serialize};

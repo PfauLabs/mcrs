@@ -12,4 +12,4 @@ pub use network_plugin::{
     BoundAddress, NetworkPlugin, NetworkRuntime, NetworkSet, WebTransportEndpoint,
 };
 pub use status_publisher::StatusPublisher;
-pub use telemetry::{BridgeTelemetry, PacketKinds};
+pub use telemetry::{BridgeTelemetry, PacketKind, PacketKinds};

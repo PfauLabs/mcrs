@@ -32,11 +32,11 @@ use std::time::{Duration, Instant};
 use bevy_app::{App, PluginGroup};
 use bevy_math::DVec3;
 use mcrs_minecraft_engine_cells::DimCells;
-use mcrs_minecraft_engine_connection::BridgeTelemetry;
+use mcrs_minecraft_engine_connection::{BridgeTelemetry, PacketKind};
 use mcrs_minecraft_engine_edge::MuxerLink;
 use mcrs_minecraft_engine_section::ColumnIndex;
 use mcrs_minecraft_engine_server::{BoundAddress, Placement, WorldCells, runner};
-use mcrs_minecraft_protocol::{Bounded, PacketKind, VarInt, WritePacket, anyhow};
+use mcrs_minecraft_protocol::{Bounded, VarInt, WritePacket, anyhow};
 use mcrs_minecraft_protocol_serverbound::MoveFlags;
 use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundChatCommand, ServerboundMovePlayerPos,

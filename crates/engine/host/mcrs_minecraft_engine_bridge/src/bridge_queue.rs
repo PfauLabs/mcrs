@@ -2,7 +2,7 @@ use std::collections::VecDeque;
 
 use bevy_ecs::component::Component;
 use bytes::Bytes;
-use mcrs_minecraft_protocol::PacketKind;
+use mcrs_minecraft_engine_connection::PacketKind;
 
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload};
 
@@ -59,6 +59,22 @@ pub(crate) fn payload_changes_prediction(payload: &PacketPayload) -> bool {
     )
 }
 
+pub(crate) fn payload_kind(payload: &PacketPayload) -> PacketKind {
+    match payload {
+        PacketPayload::EntityPosSync(_) => PacketKind::EntityMove,
+        PacketPayload::Replication(_) => PacketKind::Replication,
+        PacketPayload::PlayerInfoUpdate { .. } | PacketPayload::TabList(_) => {
+            PacketKind::PlayerInfo
+        }
+        PacketPayload::ChunkLoad { .. }
+        | PacketPayload::ChunkUnload(_)
+        | PacketPayload::ChunkBatchStart(_)
+        | PacketPayload::ChunkBatchFinished(_)
+        | PacketPayload::LightUpdate(_) => PacketKind::Chunk,
+        _ => PacketKind::Other,
+    }
+}
+
 impl QueuedPacket {
     #[must_use]
     pub fn changes_prediction(&self) -> bool {
@@ -71,7 +87,7 @@ impl QueuedPacket {
 
     pub fn kind(&self) -> PacketKind {
         match self {
-            Self::Payload(payload) => payload.kind(),
+            Self::Payload(payload) => payload_kind(payload),
             Self::Encoded(encoded) => encoded.kind,
             Self::Records(_) => PacketKind::Replication,
         }
@@ -80,7 +96,7 @@ impl QueuedPacket {
 
 impl From<PacketPayload> for QueuedPacket {
     fn from(payload: PacketPayload) -> Self {
-        let kind = payload.kind();
+        let kind = payload_kind(&payload);
         let changes_prediction = payload_changes_prediction(&payload);
         match payload {
             PacketPayload::ChunkLoad { packet, .. } | PacketPayload::Commands(packet) => {

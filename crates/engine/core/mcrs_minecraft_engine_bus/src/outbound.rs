@@ -6,7 +6,7 @@ use bytes::{BufMut, Bytes, BytesMut};
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol::{Encode, Packet, PacketKind};
+use mcrs_minecraft_protocol::{Encode, Packet};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundBlockChangedAck, ClientboundBlockDestruction, ClientboundBlockEvent,
     ClientboundBlockUpdate, ClientboundChunkBatchFinished, ClientboundChunkBatchStart,
@@ -117,22 +117,6 @@ pub enum PacketPayload {
     SetCursorItem(ClientboundSetCursorItem),
     OpenScreen(ClientboundOpenScreen<'static>),
     ContainerClose(ClientboundContainerClose),
-}
-
-impl PacketPayload {
-    pub fn kind(&self) -> PacketKind {
-        match self {
-            Self::EntityPosSync(_) => PacketKind::EntityMove,
-            Self::Replication(_) => PacketKind::Replication,
-            Self::PlayerInfoUpdate { .. } | Self::TabList(_) => PacketKind::PlayerInfo,
-            Self::ChunkLoad { .. }
-            | Self::ChunkUnload(_)
-            | Self::ChunkBatchStart(_)
-            | Self::ChunkBatchFinished(_)
-            | Self::LightUpdate(_) => PacketKind::Chunk,
-            _ => PacketKind::Other,
-        }
-    }
 }
 
 #[derive(Clone, Debug)]
