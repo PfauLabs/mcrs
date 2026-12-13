@@ -22,7 +22,7 @@ use mcrs_minecraft_client_player::PermissionLevel;
 use mcrs_minecraft_client_session::Player;
 use mcrs_minecraft_font::{ClientLanguage, Font, Span};
 use mcrs_minecraft_gui_item_icon::ItemIcons;
-use mcrs_minecraft_gui_menu::grab;
+use mcrs_minecraft_gui_menu::{CursorGrab, grab};
 use mcrs_minecraft_gui_primitives::draw_centered_text;
 use mcrs_minecraft_gui_scene::GuiBand;
 use mcrs_minecraft_gui_scene::GuiLayer;
@@ -185,9 +185,9 @@ fn switch_game_mode(
                 connection.write_packet(&ServerboundChangeGameMode { mode: send });
             }
             commands.entity(entity).try_despawn();
-            grab(&mut cursor, true);
+            grab(&mut cursor, CursorGrab::Grabbed);
         } else if keys.just_pressed(KeyCode::Escape) {
-            grab(&mut cursor, true);
+            grab(&mut cursor, CursorGrab::Grabbed);
         } else if keys.just_pressed(SWITCH) {
             switcher.set_if_neq(GameModeSwitcher(next(selected)));
         }
@@ -201,7 +201,7 @@ fn switch_game_mode(
     match open_on(mode, permission) {
         Some(selected) => {
             commands.spawn(GameModeSwitcher(selected));
-            grab(&mut cursor, false);
+            grab(&mut cursor, CursorGrab::Free);
         }
         None => {
             chat.write(ChatMessage::system(debug_feedback("debug.gamemodes.error")));

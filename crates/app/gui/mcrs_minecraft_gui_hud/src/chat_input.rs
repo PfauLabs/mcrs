@@ -36,7 +36,7 @@ use mcrs_minecraft_font::{
     ClientLanguage, Font, Span, SpanEvents, Wrap, text_spans_with_events, wrap,
 };
 use mcrs_minecraft_gui_atlas::GuiAtlasLayout;
-use mcrs_minecraft_gui_menu::grab;
+use mcrs_minecraft_gui_menu::{CursorGrab, grab};
 use mcrs_minecraft_gui_menu::{clipboard_text, copy_text, pastes, screen_key};
 use mcrs_minecraft_gui_scene::GuiPointer;
 use mcrs_minecraft_gui_scene::GuiSize;
@@ -244,7 +244,7 @@ fn chat_keys(
         screen.open(&initial, style, now_ms, &cx, &mut chat.request_ids);
         screen.scroll_input(rect, &width);
         state.commands.spawn(screen);
-        grab(&mut cursor, false);
+        grab(&mut cursor, CursorGrab::Free);
         keys.keyboard.clear();
         *keys.input_dragging = false;
         *keys.last_input_click = None;
@@ -307,7 +307,7 @@ fn chat_keys(
             &mut sends,
         );
         state.commands.entity(entity).try_despawn();
-        grab(&mut cursor, true);
+        grab(&mut cursor, CursorGrab::Grabbed);
     }
 }
 

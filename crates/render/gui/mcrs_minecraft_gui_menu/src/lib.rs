@@ -10,7 +10,7 @@ mod option_caption;
 mod widget_screen;
 mod widgets_of;
 
-pub use cursor_grab::grab;
+pub use cursor_grab::{CursorGrab, grab};
 pub use edit_input::{clipboard_text, copy_text, pastes, screen_key};
 pub use lays_out::{lays_out, spawned_without_menu};
 pub use menu::{

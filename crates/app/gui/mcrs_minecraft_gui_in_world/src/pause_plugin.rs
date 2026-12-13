@@ -12,8 +12,8 @@ use mcrs_minecraft_gui_menu::Menu;
 use mcrs_minecraft_gui_menu::MenuEvent;
 use mcrs_minecraft_gui_menu::MenuEventKind;
 use mcrs_minecraft_gui_menu::MenuInputSystems;
-use mcrs_minecraft_gui_menu::grab;
 use mcrs_minecraft_gui_menu::lay_out_widget_screen;
+use mcrs_minecraft_gui_menu::{CursorGrab, grab};
 use mcrs_minecraft_gui_menu::{lays_out, spawned_without_menu};
 use mcrs_minecraft_gui_options::OptionsScreen;
 use mcrs_minecraft_gui_scene::{DebugModifier, DebugOverlayToggle, GuiPhase, GuiPointerSystems};
@@ -86,7 +86,7 @@ pub(crate) fn follow_pause_screen(
         };
         let MenuEventKind::Widget(WidgetEvent::Activated { widget, .. }) = event.kind else {
             if event.kind == MenuEventKind::CloseRequested {
-                grab(&mut cursor, true);
+                grab(&mut cursor, CursorGrab::Grabbed);
                 buttons.reset_all();
             }
             continue;
@@ -94,7 +94,7 @@ pub(crate) fn follow_pause_screen(
         match widget {
             pause_screen::BACK_TO_GAME => {
                 commands.entity(event.screen).try_despawn();
-                grab(&mut cursor, true);
+                grab(&mut cursor, CursorGrab::Grabbed);
                 buttons.reset_all();
             }
             pause_screen::OPTIONS => {
@@ -126,7 +126,7 @@ pub(crate) fn follow_pause_overlay(
         if keys.pressed(KeyCode::F3) {
             modifier.set_if_neq(DebugModifier { used: true });
         }
-        grab(&mut cursor, true);
+        grab(&mut cursor, CursorGrab::Grabbed);
         buttons.reset_all();
     }
 }
@@ -163,7 +163,7 @@ pub(crate) fn open_pause_screen(
     } else {
         commands.spawn(PauseScreen);
     }
-    grab(&mut cursor, false);
+    grab(&mut cursor, CursorGrab::Free);
 }
 
 #[cfg(test)]

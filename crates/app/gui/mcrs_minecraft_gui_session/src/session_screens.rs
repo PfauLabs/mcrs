@@ -20,7 +20,7 @@ use crate::message_screen::{MessageScreen, ScreenMessage, spawn_message_screen};
 use crate::title_screen::TitleScreen;
 use mcrs_minecraft_font::{ClientLanguage, Font, Span};
 use mcrs_minecraft_gui_menu::WidgetScreen;
-use mcrs_minecraft_gui_menu::grab;
+use mcrs_minecraft_gui_menu::{CursorGrab, grab};
 use mcrs_minecraft_gui_scene::WHITE;
 use mcrs_minecraft_gui_screen::{ScreenEntry, ScreenStack, TopScreen};
 
@@ -158,9 +158,9 @@ pub(crate) fn follow_session(
     }
     if let Some(mut cursor) = cursor {
         if left.is_none() && next == NO_SCREEN {
-            grab(&mut cursor, true);
+            grab(&mut cursor, CursorGrab::Grabbed);
         } else if shown == NO_SCREEN && session.stack.is_empty() {
-            grab(&mut cursor, false);
+            grab(&mut cursor, CursorGrab::Free);
         }
     }
     if next == shown {

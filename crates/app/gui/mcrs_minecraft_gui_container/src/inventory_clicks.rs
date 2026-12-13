@@ -1,5 +1,5 @@
 use core::convert::Infallible;
-use mcrs_minecraft_gui_menu::grab;
+use mcrs_minecraft_gui_menu::{CursorGrab, grab};
 
 use bevy::input::common_conditions::input_just_pressed;
 use bevy::prelude::*;
@@ -151,7 +151,7 @@ fn open_inventory(
         return;
     };
     MenuScreenKind::of(menus, abilities).open(commands.entity(menu));
-    grab(&mut cursor, false);
+    grab(&mut cursor, CursorGrab::Free);
 }
 
 fn follow_game_mode(

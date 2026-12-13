@@ -1,6 +1,6 @@
 use core::mem;
 use core::time::Duration;
-use mcrs_minecraft_gui_menu::{grab, modifiers};
+use mcrs_minecraft_gui_menu::{CursorGrab, grab, modifiers};
 use std::collections::VecDeque;
 
 use bevy::ecs::system::SystemParam;
@@ -449,7 +449,7 @@ impl<E: ScreenInput> ClickState<E> {
                 }
                 stacks.close_screens(outputs.commands.reborrow());
                 if let Ok(mut cursor) = outputs.cursor.single_mut() {
-                    grab(&mut cursor, true);
+                    grab(&mut cursor, CursorGrab::Grabbed);
                 }
                 self.gesture = MenuGesture::default();
                 None
