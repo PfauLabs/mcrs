@@ -61,7 +61,7 @@ impl Window {
     }
 }
 
-fn agree<T: PartialEq>(left: Option<T>, right: Option<T>) -> Option<T> {
+fn agree(left: Option<VoxelId>, right: Option<VoxelId>) -> Option<VoxelId> {
     if left == right { left } else { None }
 }
 
