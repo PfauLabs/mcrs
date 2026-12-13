@@ -48,7 +48,6 @@ sources:
   - crates/data/storage/mcrs_minecraft_region_file/Cargo.toml
   - crates/data/world/mcrs_minecraft_structure_piece/Cargo.toml
   - crates/engine/core/mcrs_minecraft_assets/Cargo.toml
-  - crates/data/variant/mcrs_minecraft_banner_pattern/Cargo.toml
   - crates/data/worldgen/mcrs_minecraft_biome/Cargo.toml
   - crates/data/worldgen/mcrs_minecraft_biome_file/Cargo.toml
   - crates/data/block/mcrs_minecraft_block/Cargo.toml
@@ -56,7 +55,6 @@ sources:
   - crates/data/block/mcrs_minecraft_block_entity/Cargo.toml
   - crates/data/block/mcrs_minecraft_block_predicate/Cargo.toml
   - crates/rules/world/mcrs_minecraft_block_support/Cargo.toml
-  - crates/data/block/mcrs_minecraft_block_transformer/Cargo.toml
   - crates/rules/mob/mcrs_minecraft_brain/Cargo.toml
   - crates/rules/ui/mcrs_minecraft_chat_client/Cargo.toml
   - crates/engine/core/mcrs_minecraft_chat_server/Cargo.toml
@@ -85,7 +83,6 @@ sources:
   - crates/rules/ui/mcrs_minecraft_creative_report/Cargo.toml
   - crates/rules/entity/mcrs_minecraft_damage/Cargo.toml
   - crates/data/registry/mcrs_minecraft_datapack/Cargo.toml
-  - crates/data/variant/mcrs_minecraft_decorated_pot_pattern/Cargo.toml
   - crates/data/world/mcrs_minecraft_dimension/Cargo.toml
   - crates/data/world/mcrs_minecraft_dimension_environment/Cargo.toml
   - crates/data/item/mcrs_minecraft_enchantment/Cargo.toml
@@ -403,7 +400,6 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 | `mcrs_minecraft_anvil` | Anvil chunk records: parse_chunk, write_chunk, the stored column, and the saved ticks, structure starts and retrogen data | yes | - | yes |
 | `mcrs_minecraft_assets` | Data pack loading: JSON loaders, the registry access and the load state | - | - | - |
 | `mcrs_minecraft_attribute_key` | The attribute vocabulary of an entity: the attribute keys, their definitions, their modifier operations and the fold of a base value and its modifiers | yes | - | - |
-| `mcrs_minecraft_banner_pattern` | The banner pattern registry value, its keys and its tag keys | yes | - | - |
 | `mcrs_minecraft_biome` | Biomes, climate parameters and biome sources | yes | - | - |
 | `mcrs_minecraft_biome_file` | The biome file as data packs write it, its built-in draft, and the columns it is stored as | yes | - | yes |
 | `mcrs_minecraft_block` | Block and fluid definitions, block tags and map colours | yes | - | - |
@@ -411,7 +407,6 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 | `mcrs_minecraft_block_entity` | Block entities in the typed shape the save, the chunk packet and the anvil reader share | yes | - | - |
 | `mcrs_minecraft_block_predicate` | Block states, block predicates and block state providers as data packs write them | yes | - | - |
 | `mcrs_minecraft_block_support` | Block support: the support predicates of the block definitions, baked and evaluated, and the shape function that removes a block without support | - | - | - |
-| `mcrs_minecraft_block_transformer` | The block transformer registry value and its keys | yes | - | - |
 | `mcrs_minecraft_brain` | The AI stage of mobs without Bevy: the snapshot replica, the issue and the late application of decisions, keyed random values, the wake schedule and the goal selector | yes | yes | - |
 | `mcrs_minecraft_chunk` | Chunk storage: PalettedContainer, voxel palettes, section light storage and nibbles, column heights, and the chunk status keys | yes | - | - |
 | `mcrs_minecraft_client_jar` | Locates, downloads and unpacks the vanilla client jar | yes | - | - |
@@ -429,7 +424,6 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 | `mcrs_minecraft_creative_report` | The creative report: the stacks of each items tab of the creative screen and the feature flags of each item | yes | - | - |
 | `mcrs_minecraft_damage` | The hit procedure of a living entity without Bevy: the damage cooldown, the reductions, the absorption, the health change, the start of the death and the hit record | yes | yes | - |
 | `mcrs_minecraft_datapack` | The data pack stack: pack selection, pack.mcmeta, overlays, filters and the files each pack contributes | - | - | - |
-| `mcrs_minecraft_decorated_pot_pattern` | The decorated pot pattern registry value and its keys | yes | - | - |
 | `mcrs_minecraft_dimension` | The dimension and dimension type registry values | yes | - | - |
 | `mcrs_minecraft_enchantment` | The enchantment file and the keys of the enchantment registries | yes | - | yes |
 | `mcrs_minecraft_entity` | Plain identity types of the entity domain registries and the type data table of the entity types | yes | - | - |
@@ -439,7 +433,7 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 | `mcrs_minecraft_environment_attribute` | Environment attributes, their values and their modifiers | yes | - | - |
 | `mcrs_minecraft_falling_block` | The rules of a falling block: which blocks fall, the start, the tick and the landing | yes | - | - |
 | `mcrs_minecraft_font` | The fonts, glyphs, text layout and client translations of a resource pack, on bevy_math without the Bevy app | - | - | - |
-| `mcrs_minecraft_game_registries` | The vanilla registry declarations and their loader: chat types, villager trades, world presets, test instances, enchantment providers and their keys | yes | - | - |
+| `mcrs_minecraft_game_registries` | The vanilla registry declarations and their loader: banner patterns, block transformers, chat types, decorated pot patterns, villager trades, world presets, test instances, enchantment providers and their keys | yes | - | - |
 | `mcrs_minecraft_game_rule` | Game rules, their categories, value types, defaults and bounds | yes | - | yes |
 | `mcrs_minecraft_goals` | The goals of passive mobs for the AI stage: float, panic, random stroll, look at a player and look around, the random position searches, the goal list of the pig and the brain of each mob type with goals | yes | yes | - |
 | `mcrs_minecraft_heightmap` | The four column heightmaps, the block state predicates they test, and the descent that builds them | yes | - | - |

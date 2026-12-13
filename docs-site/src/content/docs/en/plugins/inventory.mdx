@@ -22,14 +22,11 @@ sources:
   - crates/engine/item/mcrs_minecraft_engine_slot_gate/src/slot_policy.rs
   - crates/engine/item/mcrs_minecraft_engine_slot_gate/src/slot_access.rs
   - crates/engine/item/mcrs_minecraft_engine_slot_gate/src/gate.rs
-  - crates/engine/item/mcrs_minecraft_engine_slot_gate/src/slot_gate_app_ext.rs
   - crates/engine/item/mcrs_minecraft_engine_item_request/src/request_source.rs
-  - crates/engine/item/mcrs_minecraft_engine_item_request/src/request_source_app_ext.rs
   - crates/engine/item/mcrs_minecraft_engine_item_commit/src/request_result.rs
   - crates/engine/player/mcrs_minecraft_player_holders/src/player_holders_plugin.rs
   - crates/engine/player/mcrs_minecraft_player_holders/src/player_policy.rs
   - crates/engine/player/mcrs_minecraft_player_holders/src/restore_holders.rs
-  - crates/engine/player/mcrs_minecraft_player_holders/src/armour_take.rs
   - crates/rules/inventory/mcrs_minecraft_inventory_menu/src/menu_layout.rs
   - crates/engine/player/mcrs_minecraft_engine_inventory_menu/src/menu_commands_ext.rs
   - crates/engine/player/mcrs_minecraft_engine_inventory_menu/src/entry_pressed.rs
@@ -58,8 +55,7 @@ sources:
   - pr:1025
   - pr:1024
   - pr:1046
-  - crates/vanilla/player/mcrs_minecraft_vanilla_swing/src/attack_animation.rs
-  - crates/vanilla/player/mcrs_minecraft_vanilla_swing/src/interact_animation.rs
+  - crates/vanilla/player/mcrs_minecraft_vanilla_swing/src/swing_animation.rs
   - crates/data/stack/mcrs_minecraft_item_equipment/src/piercing_weapon.rs
   - crates/vanilla/player/mcrs_minecraft_vanilla_inventory/src/drop_swing.rs
   - crates/vanilla/player/mcrs_minecraft_vanilla_death/src/drop_inventory.rs
@@ -83,7 +79,7 @@ sources:
   - crates/data/stack/mcrs_minecraft_item_stack_wire/src/wire_stack.rs
   - crates/data/stack/mcrs_minecraft_item_stack_wire/src/wire_stack_with_length.rs
   - crates/data/stack/mcrs_minecraft_item_stack_wire/src/hashed_stack.rs
-  - crates/engine/player/mcrs_minecraft_inventory_server_decode/src/set_creative_mode_slot.rs
+  - crates/engine/player/mcrs_minecraft_inventory_server_decode/src/inventory_decode_plugin.rs
   - crates/engine/player/mcrs_minecraft_inventory_server/src/apply_creative_packet.rs
   - crates/data/protocol/mcrs_minecraft_protocol_serverbound/src/serverbound.rs
   - crates/data/protocol/mcrs_minecraft_protocol_clientbound/tests/it/item/stack/wire_frame.rs
@@ -138,7 +134,7 @@ The arena plugin of the example locks slot 8, the last slot of the hotbar, while
 
 `lock_slot` observes `EnterGame`, an event of the example. It keeps the old access in `UnlockedAccess`, and `unlock_slot` puts it back at `LeaveGame`.
 
-To decide for each stack, register a function with `register_slot_gate` of `SlotGateAppExt` and put the returned id into `Gate::Ask(id)`. The function is `fn(&World, &GateQuery) -> Filter`, with `Filter` from `mcrs_minecraft_inventory_transaction`. It reads the world without changing it, and `GateQuery` names the slot, the acting player and the stack. A take gate is asked only when the slot holds a stack, and an unknown id refuses. The armour take gate in `armour_take.rs` works this way: it refuses a stack with an enchantment that locks armour, unless the player is in creative mode.[^pr988]
+To decide for each stack, register a function with `register_slot_gate` of `SlotGateAppExt` and put the returned id into `Gate::Ask(id)`. The function is `fn(&World, &GateQuery) -> Filter`, with `Filter` from `mcrs_minecraft_inventory_transaction`. It reads the world without changing it, and `GateQuery` names the slot, the acting player and the stack. A take gate is asked only when the slot holds a stack, and an unknown id refuses. The armour take gate in `player_policy.rs` works this way: it refuses a stack with an enchantment that locks armour, unless the player is in creative mode.[^pr988]
 
 The policy guards requests only. `give` and `give_or_drop` of `HolderCommandsExt` make no request, so they ignore the policy and can put a stack into a locked slot.
 

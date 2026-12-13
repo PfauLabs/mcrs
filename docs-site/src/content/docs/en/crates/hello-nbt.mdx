@@ -10,7 +10,7 @@ tracking: [321]
 sources:
   - crates/wire/mcrs_minecraft_snbt/src/lib.rs
   - crates/wire/mcrs_minecraft_snbt/src/parse.rs
-  - crates/wire/mcrs_minecraft_snbt/src/tests.rs
+  - crates/wire/mcrs_minecraft_snbt/tests/it/parse.rs
   - crates/wire/mcrs_minecraft_nbt/src/nbt_tag.rs
   - crates/wire/mcrs_minecraft_nbt_serde/tests/it/encodings.rs
   - rust-toolchain.toml
@@ -27,7 +27,7 @@ import Status from '~/components/Status.astro';
 In this tutorial you add one mcrs crate to a Rust project of your own and use it to read a string of SNBT, look at its tags and write it back. SNBT is the text form of NBT, the one you type in a command, such as `{Health:20.0f}`. The program is about fifteen lines, and it is the smallest use of an mcrs crate from outside the repository.
 
 <Aside type="caution" title="WIP">
-Nobody has compiled the code below outside the workspace yet. The crates are not published and `cargo package` does not work for them, so a git dependency is the only route.[^321] Inside the workspace, [`tests.rs`](https://github.com/PfauLabs/mcrs/blob/main/crates/wire/mcrs_minecraft_snbt/src/tests.rs) of the crate exercises the same functions. If a step fails for you, please open an issue.
+Nobody has compiled the code below outside the workspace yet. The crates are not published and `cargo package` does not work for them, so a git dependency is the only route.[^321] Inside the workspace, [`parse.rs`](https://github.com/PfauLabs/mcrs/blob/main/crates/wire/mcrs_minecraft_snbt/tests/it/parse.rs) of the crate exercises the same functions. If a step fails for you, please open an issue.
 </Aside>
 
 ## 1. Add the dependency
