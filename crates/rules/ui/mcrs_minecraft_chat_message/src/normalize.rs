@@ -1,4 +1,3 @@
-use crate::max_input::MAX_INPUT;
 use alloc::string::String;
 use mcrs_command_reader::is_whitespace;
 
@@ -25,3 +24,5 @@ pub fn normalize(input: &str, out: &mut String) {
         out.truncate(kept);
     }
 }
+
+pub const MAX_INPUT: usize = 256;

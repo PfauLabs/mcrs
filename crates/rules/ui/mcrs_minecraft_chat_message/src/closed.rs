@@ -1,4 +1,3 @@
-use crate::history_change::HistoryChange;
 use crate::outgoing::Outgoing;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -8,4 +7,10 @@ pub enum Closed {
         send: Option<Outgoing>,
         history: HistoryChange,
     },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HistoryChange {
+    Unchanged,
+    Changed,
 }
