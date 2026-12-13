@@ -1,18 +1,11 @@
-use glam::IVec3;
-use mcrs_minecraft_block::definition::BlockDefinitions;
-use mcrs_voxel::BlockPos;
-use mcrs_voxel::BlockStateId;
-
-use crate::fall::AtLanding;
-use crate::fall::Fall;
-use crate::falling_block_table::FallingBlockTable;
-use crate::landing_outcome::LandingOutcome;
-use crate::placement::Placement;
-use crate::remains::EntityDrops;
-use crate::remains::Remains;
-use crate::state_flags::StateFlags;
+use crate::fall::{AtLanding, Fall};
+use crate::falling_block_table::{FallingBlockTable, StateFlags};
+use crate::remains::{EntityDrops, Remains};
 use crate::target_cell::TargetCell;
 use crate::water_contact::WaterContact;
+use glam::IVec3;
+use mcrs_minecraft_block::definition::BlockDefinitions;
+use mcrs_voxel::{BlockPos, BlockStateId};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Silence {
@@ -177,4 +170,18 @@ impl LandingSite {
             water_beside,
         })
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LandingOutcome {
+    Wait,
+    Break,
+    Place(Placement),
+    Item(Remains),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Placement {
+    pub placed: BlockStateId,
+    pub concrete: Option<BlockStateId>,
 }

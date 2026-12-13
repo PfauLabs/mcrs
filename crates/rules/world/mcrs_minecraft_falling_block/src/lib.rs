@@ -2,46 +2,24 @@ mod after_move;
 mod concrete_pairs;
 mod fall;
 mod falling_block_table;
-mod gravity_tags;
 mod landing;
-mod landing_outcome;
-mod placement;
 mod remains;
 mod start;
-mod state_flags;
 mod target_cell;
 mod water_contact;
 
-pub use after_move::AfterMove;
-pub use after_move::Ground;
-pub use after_move::Settings;
-pub use after_move::WorldHeight;
-pub use concrete_pairs::CONCRETE_PAIRS_PATH;
-pub use concrete_pairs::ConcretePairsFile;
-pub use fall::AtLanding;
-pub use fall::Fall;
-pub use fall::ItemDrop;
-pub use fall::TickStart;
-pub use falling_block_table::ConcretePairsError;
-pub use falling_block_table::ConcretePairsErrorKind;
-pub use falling_block_table::ConcreteTable;
-pub use falling_block_table::FallingBlockTable;
-pub use falling_block_table::PackConcretePairs;
-pub use gravity_tags::BREAKS_AFTER_FALL;
-pub use gravity_tags::GRAVITY_BLOCKS;
-pub use landing::Landing;
-pub use landing::LandingEvent;
-pub use landing::LandingSite;
-pub use landing::Replaceable;
-pub use landing::Silence;
-pub use landing::Support;
-pub use landing::WaterBeside;
-pub use landing_outcome::LandingOutcome;
-pub use placement::Placement;
-pub use remains::EntityDrops;
-pub use remains::Remains;
-pub use start::Start;
-pub use start::start;
+pub use after_move::{AfterMove, Ground, Settings, WorldHeight};
+pub use concrete_pairs::{
+    CONCRETE_PAIRS_PATH, ConcretePairsError, ConcretePairsErrorKind, ConcretePairsFile,
+    ConcreteTable, PackConcretePairs,
+};
+pub use fall::{AtLanding, Fall, ItemDrop, TickStart};
+pub use falling_block_table::{BREAKS_AFTER_FALL, FallingBlockTable, GRAVITY_BLOCKS};
+pub use landing::{
+    Landing, LandingEvent, LandingOutcome, LandingSite, Placement, Replaceable, Silence, Support,
+    WaterBeside,
+};
+pub use remains::{EntityDrops, Remains};
+pub use start::{Start, start};
 pub use target_cell::TargetCell;
-pub use water_contact::WaterContact;
-pub use water_contact::WaterSweep;
+pub use water_contact::{WaterContact, WaterSweep};
