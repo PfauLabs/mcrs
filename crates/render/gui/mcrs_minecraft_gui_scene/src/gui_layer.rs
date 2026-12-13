@@ -1,8 +1,14 @@
-use crate::gui_band::GuiBand;
 use crate::gui_quad::GuiQuad;
 use crate::quad_sink::QuadWriter;
 use crate::scene_icon::SceneIcon;
 use bevy::prelude::*;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum GuiBand {
+    Hud,
+    Screen,
+    Overlay,
+}
 
 pub type GuiLayerOrder = (GuiBand, u8);
 
