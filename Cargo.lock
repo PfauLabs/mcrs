@@ -6850,6 +6850,7 @@ dependencies = [
  "mcrs_minecraft_resource",
  "mcrs_minecraft_text",
  "mcrs_test_alloc",
+ "tracing",
 ]
 
 [[package]]

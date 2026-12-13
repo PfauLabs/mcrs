@@ -13,6 +13,7 @@ use mcrs_minecraft_item_stack::PatchEntry;
 use mcrs_minecraft_item_stack::Prototype;
 use mcrs_minecraft_item_stack::Prototypes;
 use mcrs_minecraft_item_table::ItemTable;
+use tracing::warn;
 
 use crate::Dropped;
 use crate::give::Overflow;
@@ -50,7 +51,10 @@ impl StackCommandsExt for EntityCommands<'_> {
                     Some(table) => patch.set_typed(&value, &table, prototype),
                     None => patch.set_typed(&value, &NoNames, prototype),
                 }
-                .unwrap_or(false)
+                .unwrap_or_else(|error| {
+                    warn!(%error, "a stack component did not apply");
+                    false
+                })
             });
         })
     }
