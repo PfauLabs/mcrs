@@ -31,19 +31,6 @@ impl EquipmentSlot {
         Self::ALL.get(id as usize).copied()
     }
 
-    pub const fn equippable_id(self) -> u8 {
-        match self {
-            Self::MainHand => 0,
-            Self::Feet => 1,
-            Self::Legs => 2,
-            Self::Chest => 3,
-            Self::Head => 4,
-            Self::OffHand => 5,
-            Self::Body => 6,
-            Self::Saddle => 7,
-        }
-    }
-
     #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
@@ -58,16 +45,17 @@ impl EquipmentSlot {
         }
     }
 
-    pub const fn from_equippable_id(id: u8) -> Self {
+    pub const fn from_equippable_id(id: i32) -> Option<Self> {
         match id {
-            1 => Self::Feet,
-            2 => Self::Legs,
-            3 => Self::Chest,
-            4 => Self::Head,
-            5 => Self::OffHand,
-            6 => Self::Body,
-            7 => Self::Saddle,
-            _ => Self::MainHand,
+            0 => Some(Self::MainHand),
+            1 => Some(Self::Feet),
+            2 => Some(Self::Legs),
+            3 => Some(Self::Chest),
+            4 => Some(Self::Head),
+            5 => Some(Self::OffHand),
+            6 => Some(Self::Body),
+            7 => Some(Self::Saddle),
+            _ => None,
         }
     }
 }

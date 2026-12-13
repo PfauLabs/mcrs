@@ -1,15 +1,15 @@
 use mcrs_minecraft_inventory_player::ArmourSlot;
 use mcrs_minecraft_inventory_player::EquipSlot;
-use mcrs_minecraft_item_equipment::EquippableSlot;
+use mcrs_minecraft_item_equipment::EquipmentSlot;
 
 #[must_use]
-pub const fn worn_slot(slot: EquippableSlot) -> Option<EquipSlot> {
+pub const fn worn_slot(slot: EquipmentSlot) -> Option<EquipSlot> {
     match slot {
-        EquippableSlot::Feet => Some(EquipSlot::Armour(ArmourSlot::Feet)),
-        EquippableSlot::Legs => Some(EquipSlot::Armour(ArmourSlot::Legs)),
-        EquippableSlot::Chest => Some(EquipSlot::Armour(ArmourSlot::Chest)),
-        EquippableSlot::Head => Some(EquipSlot::Armour(ArmourSlot::Head)),
-        EquippableSlot::Offhand => Some(EquipSlot::OffHand),
+        EquipmentSlot::Feet => Some(EquipSlot::Armour(ArmourSlot::Feet)),
+        EquipmentSlot::Legs => Some(EquipSlot::Armour(ArmourSlot::Legs)),
+        EquipmentSlot::Chest => Some(EquipSlot::Armour(ArmourSlot::Chest)),
+        EquipmentSlot::Head => Some(EquipSlot::Armour(ArmourSlot::Head)),
+        EquipmentSlot::OffHand => Some(EquipSlot::OffHand),
         _ => None,
     }
 }
