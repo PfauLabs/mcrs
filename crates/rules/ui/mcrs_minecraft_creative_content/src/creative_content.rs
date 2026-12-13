@@ -1,19 +1,10 @@
-use alloc::vec::Vec;
-
-use mcrs_minecraft_creative_report::CreativeReport;
-use mcrs_minecraft_creative_report::ItemsTab;
-use mcrs_minecraft_creative_report::ListKind;
-use mcrs_minecraft_item_shape::NameLookup;
-use mcrs_minecraft_item_shape::NameTable;
+use crate::{OperatorCondition, SessionInputs, group_stacks};
+use alloc::{vec, vec::Vec};
+use mcrs_minecraft_creative_report::{CreativeReport, ItemsTab, ListKind};
+use mcrs_minecraft_item_shape::{NameLookup, NameTable};
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack_saved::read_saved;
-use mcrs_minecraft_resource::ResourceLocation;
-use mcrs_minecraft_resource::ResourceLocationBuf;
-
-use crate::OperatorCondition;
-use crate::SessionInputs;
-use crate::group_stacks;
-use crate::same_stacks;
+use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
 
 #[derive(Clone, Debug, Default)]
 pub struct CreativeContent {
@@ -36,7 +27,7 @@ impl CreativeContent {
         let mut search_list: Vec<ItemStack> = Vec::new();
         for tab in report.tabs() {
             let mut stacks = build_list(report, tab, ListKind::TabList, &session);
-            same_stacks::remove_same_stacks(&mut stacks);
+            remove_same_stacks(&mut stacks);
             let search = build_list(report, tab, ListKind::SearchList, &session);
             search_list.extend_from_slice(&search);
             tabs.push(TabList {
@@ -45,7 +36,7 @@ impl CreativeContent {
                 search,
             });
         }
-        same_stacks::remove_same_stacks(&mut search_list);
+        remove_same_stacks(&mut search_list);
         (Self { tabs }, search_list)
     }
 
@@ -117,4 +108,59 @@ fn is_enabled<L: NameLookup>(
             .iter()
             .any(|enabled| *enabled == flag)
     })
+}
+
+pub(crate) fn remove_same_stacks(stacks: &mut Vec<ItemStack>) {
+    let mut order: Vec<usize> = (0..stacks.len()).collect();
+    order.sort_by_key(|&index| {
+        stacks
+            .get(index)
+            .map(mcrs_minecraft_item_stack::ItemStack::kind)
+    });
+    let mut keep = vec![true; stacks.len()];
+    for item in order.chunk_by(|left, right| same_kind(stacks, *left, *right)) {
+        for (at, &index) in item.iter().enumerate() {
+            let Some(stack) = stacks.get(index) else {
+                continue;
+            };
+            let earlier = item.get(..at).unwrap_or_default();
+            let repeated = earlier.iter().any(|&other| {
+                keep.get(other).copied().unwrap_or_default()
+                    && stacks
+                        .get(other)
+                        .is_some_and(|other| other.same_components(stack))
+            });
+            if repeated && let Some(flag) = keep.get_mut(index) {
+                *flag = false;
+            }
+        }
+    }
+    let mut flags = keep.into_iter();
+    stacks.retain(|_| flags.next().unwrap_or(true));
+}
+
+fn same_kind(stacks: &[ItemStack], left: usize, right: usize) -> bool {
+    stacks
+        .get(left)
+        .map(mcrs_minecraft_item_stack::ItemStack::kind)
+        == stacks
+            .get(right)
+            .map(mcrs_minecraft_item_stack::ItemStack::kind)
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct BuiltCreativeContent {
+    pub content: CreativeContent,
+    pub search_stacks: Vec<ItemStack>,
+}
+
+impl BuiltCreativeContent {
+    #[must_use]
+    pub fn build<L: NameLookup>(report: &CreativeReport, session: SessionInputs<'_, L>) -> Self {
+        let (content, search_stacks) = CreativeContent::collect(report, session);
+        Self {
+            content,
+            search_stacks,
+        }
+    }
 }
