@@ -30,7 +30,7 @@ pub(crate) fn client() -> App {
     local_client(|_| {}, |_| {})
 }
 
-fn local_client(extend_server: fn(&mut App), extra: impl FnOnce(&mut App)) -> App {
+pub(crate) fn local_client(extend_server: fn(&mut App), extra: impl FnOnce(&mut App)) -> App {
     boot(move |app| {
         app.add_plugins((
             ClientNetworkPlugin {

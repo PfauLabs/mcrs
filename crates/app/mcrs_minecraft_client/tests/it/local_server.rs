@@ -1,4 +1,5 @@
 use std::collections::BTreeSet;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use bevy::ecs::message::Messages;
 use bevy::ecs::resource::IsResource;
@@ -13,7 +14,7 @@ use mcrs_minecraft_item::inventory::slots;
 use mcrs_minecraft_save::SaveLock;
 use mcrs_minecraft_server_settings::ServerSettings;
 
-use crate::local_world::{client, world_folder};
+use crate::local_world::{client, local_client, world_folder};
 use crate::stacks::stack_at;
 
 fn stopped(app: &mut App) -> Option<Result<(), LocalServerError>> {
@@ -22,6 +23,14 @@ fn stopped(app: &mut App) -> Option<Result<(), LocalServerError>> {
         .drain()
         .last()
         .map(|LocalServerStopped(result)| result)
+}
+
+static SERVER_TICKS: AtomicU64 = AtomicU64::new(0);
+
+fn count_server_ticks(server: &mut App) {
+    server.add_systems(FixedLast, || {
+        SERVER_TICKS.fetch_add(1, Ordering::SeqCst);
+    });
 }
 
 fn resources_and_entities(app: &mut App) -> (BTreeSet<String>, usize) {
@@ -79,13 +88,11 @@ fn leaving_a_local_world_restores_the_title_world() {
 #[test]
 fn a_new_local_player_joins_with_the_server_default_mode_the_first_slot_and_an_empty_hotbar() {
     let folder = world_folder("selection");
-    let mut app = client();
+    let mut app = local_client(count_server_ticks, |_| {});
     open(&mut app, &folder);
     update_until(&mut app, joined);
-    for _ in 0..200 {
-        std::thread::sleep(std::time::Duration::from_millis(5));
-        app.update();
-    }
+    let settled = SERVER_TICKS.load(Ordering::SeqCst) + 20;
+    update_until(&mut app, |_| SERVER_TICKS.load(Ordering::SeqCst) >= settled);
     let player = app
         .world_mut()
         .query_filtered::<Entity, With<Player>>()
