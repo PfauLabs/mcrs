@@ -10,8 +10,6 @@ mod static_registry_core;
 #[cfg(feature = "std")]
 mod unknown_entry;
 
-#[cfg(feature = "std")]
-pub use mcrs_minecraft_wire::{decode_registry_id, encode_registry_id};
 pub use static_entry::StaticEntry;
 #[cfg(feature = "std")]
 #[doc(hidden)]

@@ -11,8 +11,8 @@ use mcrs_minecraft_protocol::wire::{Context, bail, ensure};
 use mcrs_minecraft_protocol::{
     Decode as DecodeTrait, Encode as EncodeTrait, Result, VarInt, VarLong,
 };
-use mcrs_minecraft_registries::{decode_registry_id, encode_registry_id};
 use mcrs_minecraft_wire::{Decode, Encode};
+use mcrs_minecraft_wire::{decode_registry_id, encode_registry_id};
 use std::borrow::Cow;
 use std::hash::Hash;
 use std::io::Write;

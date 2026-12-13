@@ -24,13 +24,13 @@ macro_rules! static_registry {
 
         impl $crate::__wire::Encode for $name {
             fn encode(&self, w: impl ::std::io::Write) -> $crate::__wire::Result<()> {
-                $crate::encode_registry_id(*self as u16, w)
+                $crate::__wire::encode_registry_id(*self as u16, w)
             }
         }
 
         impl $crate::__wire::Decode<'_> for $name {
             fn decode(r: &mut &[u8]) -> $crate::__wire::Result<Self> {
-                let id = $crate::decode_registry_id(r)?;
+                let id = $crate::__wire::decode_registry_id(r)?;
                 Self::from_protocol_id(id).ok_or_else(|| {
                     $crate::__wire::Error::invalid($crate::unknown_id(
                         <Self as ::mcrs_minecraft_resource::Registered>::REGISTRY.location(),

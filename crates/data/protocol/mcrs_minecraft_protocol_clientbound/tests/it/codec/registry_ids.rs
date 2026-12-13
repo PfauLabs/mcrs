@@ -7,8 +7,8 @@ use mcrs_minecraft_particle_key::particle_type_keys::ParticleType;
 use mcrs_minecraft_protocol::{Decode, Encode};
 use mcrs_minecraft_protocol::{Result, VarInt};
 use mcrs_minecraft_protocol_field::entity::OptionalBlockState;
-use mcrs_minecraft_registries::{decode_registry_id, encode_registry_id};
 use mcrs_minecraft_resource_id::Id;
+use mcrs_minecraft_wire::{decode_registry_id, encode_registry_id};
 use std::borrow::Cow;
 
 type Decoder = fn(&mut &[u8]) -> Result<()>;
