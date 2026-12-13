@@ -1,4 +1,4 @@
-use bevy_app::{App, FixedPreUpdate};
+use bevy_app::FixedPreUpdate;
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_network::packet_io::PacketIo;
 use mcrs_minecraft_network::{NetworkPlugin, ServerSideConnection, WebTransportEndpoint};
@@ -7,7 +7,6 @@ use mcrs_minecraft_protocol::packets::intent::serverbound::ServerboundHandshake;
 use mcrs_minecraft_protocol::packets::status::clientbound::StatusResponse;
 use mcrs_minecraft_protocol::packets::status::serverbound::StatusRequest;
 use mcrs_minecraft_protocol::{Bounded, VarInt};
-use std::net::{Ipv4Addr, SocketAddrV4};
 use std::time::Duration;
 use wtransport::endpoint::endpoint_side::Client;
 use wtransport::stream::BiStream;
@@ -52,12 +51,7 @@ async fn open_session(
 
 #[test]
 fn a_browser_transport_session_drives_a_status_exchange_and_a_login() {
-    let mut app = App::new();
-    app.add_plugins(NetworkPlugin {
-        address: SocketAddrV4::new(Ipv4Addr::LOCALHOST, 0).into(),
-        announce_on_lan: false,
-        ..Default::default()
-    });
+    let (mut app, _) = crate::support::server(NetworkPlugin::default());
 
     let server = *app.world().resource::<WebTransportEndpoint>();
     assert_ne!(server.address.port(), 0, "the UDP port was not reported");

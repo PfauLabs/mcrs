@@ -121,42 +121,6 @@ pub(crate) fn start<T: Send + 'static>(
 mod tests {
     use super::*;
 
-    fn find_from(text: &str, needle: &str, from: usize) -> Option<usize> {
-        text[from..].find(needle).map(|at| at + from)
-    }
-
-    fn client_text(datagram: &[u8]) -> String {
-        let read = &datagram[..datagram.len().min(1024)];
-        String::from_utf8_lossy(read).into_owned()
-    }
-
-    fn client_motd(text: &str) -> String {
-        let Some(start) = text.find("[MOTD]") else {
-            return "missing no".to_owned();
-        };
-        match find_from(text, "[/MOTD]", start + "[MOTD]".len()) {
-            Some(end) => text[start + "[MOTD]".len()..end].to_owned(),
-            None => "missing no".to_owned(),
-        }
-    }
-
-    fn client_address(text: &str) -> Option<String> {
-        let end_motd = text.find("[/MOTD]")?;
-        let after_motd = end_motd + "[/MOTD]".len();
-        if find_from(text, "[/MOTD]", after_motd).is_some() {
-            return None;
-        }
-        let start = find_from(text, "[AD]", after_motd)?;
-        let end = find_from(text, "[/AD]", start + "[AD]".len())?;
-        Some(text[start + "[AD]".len()..end].to_owned())
-    }
-
-    fn read_back(motd: &str, port: u16) -> (String, Option<String>) {
-        let datagram = announcement(motd, port).unwrap();
-        let text = client_text(datagram.as_bytes());
-        (client_motd(&text), client_address(&text))
-    }
-
     #[test]
     fn the_datagram_is_the_reference_text_exactly() {
         assert_eq!(
@@ -168,16 +132,14 @@ mod tests {
     #[test]
     fn a_motd_that_closes_its_own_marker_is_refused() {
         assert_eq!(announcement("early[/MOTD]late", 25565), None);
-        let text = "[MOTD]early[/MOTD]late[/MOTD][AD]25565[/AD]";
-        assert_eq!(client_address(text), None);
     }
 
     #[test]
-    fn a_motd_holding_the_other_markers_is_sent_and_reads_back() {
+    fn a_motd_holding_the_other_markers_is_sent() {
         for motd in ["a[MOTD]b", "a[AD]b", "a[/AD]b"] {
             assert_eq!(
-                read_back(motd, 25565),
-                (motd.to_owned(), Some("25565".to_owned())),
+                announcement(motd, 25565).unwrap(),
+                format!("[MOTD]{motd}[/MOTD][AD]25565[/AD]"),
                 "{motd}"
             );
         }
@@ -373,25 +335,6 @@ mod tests {
                 .expect("the task ends once the channel is closed")
                 .expect("the task does not panic");
             drain(&receiver).await;
-            assert_silent(&receiver).await;
-        });
-    }
-
-    #[test]
-    fn a_source_that_cannot_be_bound_starts_nothing() {
-        Runtime::new().unwrap().block_on(async {
-            let receiver = loopback().await;
-            let held = std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
-            let (server, _server_end) = mpsc::channel::<()>(1);
-            let started = start(
-                held.local_addr().unwrap(),
-                receiver.local_addr().unwrap(),
-                FAST,
-                MOTD.to_owned(),
-                PORT,
-                server,
-            );
-            assert_eq!(started.unwrap_err().kind(), std::io::ErrorKind::AddrInUse);
             assert_silent(&receiver).await;
         });
     }

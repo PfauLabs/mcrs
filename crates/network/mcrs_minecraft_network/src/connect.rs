@@ -12,6 +12,8 @@ use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 use tokio::time::timeout;
 use tracing::{error, info, warn};
 
+pub(crate) const SEND_BUFFER_BYTES: usize = 512 * 1024;
+pub(crate) const ACCEPT_BACKLOG: i32 = 1024;
 pub(crate) const HANDLE_CONNECTION_TIMEOUT: Duration = Duration::from_secs(5);
 
 pub const ACCEPT_BUCKET_CAP: u32 = 5;
@@ -52,7 +54,6 @@ impl TokenBucket {
 
 pub(crate) struct AcceptSettings {
     pub(crate) per_ip_limit: bool,
-    pub(crate) send_buffer_bytes: usize,
     pub(crate) proxy_upstreams: Box<[IpAddr]>,
 }
 
@@ -119,7 +120,6 @@ pub(crate) async fn start_accept_loop(
 
     let gate = Arc::new(AcceptGate::new());
     let per_ip_limit = accept.per_ip_limit;
-    let send_buffer_bytes = accept.send_buffer_bytes;
 
     loop {
         let Some(slot) = gate.handshake_slot().await else {
@@ -144,7 +144,7 @@ pub(crate) async fn start_accept_loop(
                             Some(socket_addr)
                         };
                         if let Some(remote_addr) = remote_addr {
-                            handle_connection(intent, socket, remote_addr, send_buffer_bytes).await;
+                            handle_connection(intent, socket, remote_addr).await;
                         }
                     };
                     if let Err(e) = timeout(HANDLE_CONNECTION_TIMEOUT, connection).await {
@@ -180,12 +180,11 @@ async fn handle_connection(
     intent: IntentSettings,
     stream: tokio::net::TcpStream,
     remote_addr: std::net::SocketAddr,
-    send_buffer_bytes: usize,
 ) {
     if let Err(e) = stream.set_nodelay(true) {
         warn!("Failed to set nodelay on {}: {}", remote_addr, e);
     }
-    if let Err(e) = SockRef::from(&stream).set_send_buffer_size(send_buffer_bytes) {
+    if let Err(e) = SockRef::from(&stream).set_send_buffer_size(SEND_BUFFER_BYTES) {
         warn!("Failed to set the send buffer on {}: {}", remote_addr, e);
     }
     let io = PacketIo::new(stream);

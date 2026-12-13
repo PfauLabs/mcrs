@@ -36,8 +36,6 @@ pub struct NetworkPlugin {
     pub accepts_transfers: bool,
     pub hide_online_players: bool,
     pub enable_status: bool,
-    pub send_buffer_bytes: usize,
-    pub accept_backlog: u32,
     pub rate_limit: InboundRateLimit,
     pub nbt_budget: NbtBudget,
     pub per_ip_accept_limit: bool,
@@ -66,8 +64,6 @@ impl Default for NetworkPlugin {
             accepts_transfers: false,
             hide_online_players: false,
             enable_status: true,
-            send_buffer_bytes: 512 * 1024,
-            accept_backlog: 1024,
             rate_limit: InboundRateLimit::default(),
             nbt_budget: NbtBudget::default(),
             per_ip_accept_limit: true,
@@ -132,7 +128,7 @@ impl Plugin for NetworkPlugin {
     }
 }
 
-fn bind_listener(address: SocketAddr, backlog: u32) -> std::io::Result<std::net::TcpListener> {
+fn bind_listener(address: SocketAddr) -> std::io::Result<std::net::TcpListener> {
     let socket = Socket::new(
         Domain::for_address(address),
         Type::STREAM,
@@ -141,7 +137,7 @@ fn bind_listener(address: SocketAddr, backlog: u32) -> std::io::Result<std::net:
     #[cfg(unix)]
     socket.set_reuse_address(true)?;
     socket.bind(&address.into())?;
-    socket.listen(i32::try_from(backlog).unwrap_or(i32::MAX))?;
+    socket.listen(connect::ACCEPT_BACKLOG)?;
     socket.set_nonblocking(true)?;
     Ok(socket.into())
 }
@@ -152,7 +148,7 @@ fn build_plugin(app: &mut App, plugin: &NetworkPlugin) -> anyhow::Result<()> {
     let runtime = Runtime::new()?;
     let tokio_handle = runtime.handle().clone();
 
-    let std_listener = bind_listener(address, plugin.accept_backlog)?;
+    let std_listener = bind_listener(address)?;
     let bound = std_listener.local_addr()?;
     let listener = {
         let _guard = tokio_handle.enter();
@@ -176,7 +172,6 @@ fn build_plugin(app: &mut App, plugin: &NetworkPlugin) -> anyhow::Result<()> {
     };
     let mut accept = Some(AcceptSettings {
         per_ip_limit: plugin.per_ip_accept_limit,
-        send_buffer_bytes: plugin.send_buffer_bytes,
         proxy_upstreams: plugin
             .proxy_upstreams
             .iter()

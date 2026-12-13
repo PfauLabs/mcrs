@@ -92,7 +92,6 @@ fn session_join_call(session: &SessionCall, request: &JoinRequest<'_>) -> Result
 #[derive(Clone, Debug)]
 pub struct OnlineLogin {
     pub access_token: Option<AccessToken>,
-    pub join_url: String,
     #[cfg(not(target_family = "wasm"))]
     pub session: SessionCall,
     #[cfg(not(target_family = "wasm"))]
@@ -104,7 +103,6 @@ impl Default for OnlineLogin {
     fn default() -> Self {
         Self {
             access_token: None,
-            join_url: DEFAULT_JOIN_URL.to_owned(),
             #[cfg(not(target_family = "wasm"))]
             session: SessionCall::new(),
             #[cfg(not(target_family = "wasm"))]
@@ -349,7 +347,6 @@ async fn run_join_call(
 ) -> Result<(), JoinFailure> {
     let call = join.online.join_call;
     let session = join.online.session.clone();
-    let url = join.online.join_url.clone();
     let access_token = token.0.clone();
     let server_hash = server_hash.to_owned();
     let profile_id = join.profile_id;
@@ -357,7 +354,7 @@ async fn run_join_call(
         call(
             &session,
             &JoinRequest {
-                url: &url,
+                url: DEFAULT_JOIN_URL,
                 client_version: VERSION.id,
                 access_token: &access_token,
                 profile_id,
