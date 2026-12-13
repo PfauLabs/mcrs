@@ -4,19 +4,10 @@ use alloc::vec::Vec;
 use glam::DVec3;
 use mcrs_voxel::BlockStateId;
 
-use crate::Aabb;
-use crate::BlockFlags;
-use crate::BlockMotion;
-use crate::BoxRange;
-use crate::CollisionTable;
-use crate::InsideBoxes;
-use crate::InsideEffect;
-use crate::InsideShape;
-use crate::PathType;
-use crate::Shape;
-use crate::ShapeClass;
-use crate::ShapeId;
-use crate::StateCollision;
+use crate::{
+    Aabb, BlockFlags, BlockMotion, BoxRange, CollisionTable, InsideEffect, InsideShape, PathType,
+    Shape, ShapeClass, ShapeId, StateCollision,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct StateSpec<'a> {
@@ -173,4 +164,11 @@ impl Default for CollisionTableBuilder {
 
 fn leaves_unit_cube(bounds: &Aabb) -> bool {
     bounds.min.min_element() < 0.0 || bounds.max.max_element() > 1.0
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum InsideBoxes<'a> {
+    FullCube,
+    Boxes(&'a [Aabb]),
+    Collision,
 }

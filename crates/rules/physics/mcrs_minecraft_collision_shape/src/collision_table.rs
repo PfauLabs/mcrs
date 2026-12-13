@@ -2,14 +2,7 @@ use alloc::vec::Vec;
 
 use mcrs_voxel::BlockStateId;
 
-use crate::Aabb;
-use crate::BlockFlags;
-use crate::BlockMotion;
-use crate::BoxRange;
-use crate::InsideEffect;
-use crate::InsideShape;
-use crate::PathType;
-use crate::Shape;
+use crate::{Aabb, BlockFlags, BlockMotion, InsideEffect, PathType, Shape};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct ShapeId(pub(crate) u32);
@@ -137,4 +130,18 @@ impl CollisionTable {
     pub fn powder_snow_deep_inside(&self) -> BoxRange {
         self.powder_snow_deep_inside
     }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum InsideShape {
+    #[default]
+    FullCube,
+    Boxes(BoxRange),
+    Collision,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct BoxRange {
+    pub(crate) start: u32,
+    pub(crate) end: u32,
 }
