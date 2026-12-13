@@ -1,101 +1,65 @@
-# Fixture Capture Procedure — `tree_geometry.bin`
+# Capture of `tree_geometry.bin`
 
-**Source of truth:** the game version that `assets/minecraft/version.json`
-states, read through Fabric Loom's mapped jar. The fixture header holds the
-world version of that file, and `tools/captures.json` records the version id the
-fixture was captured at. No server and no client is started.
+The file holds the blocks that each tree feature writes. The test
+`it/tree_geometry_parity.rs` reads it. For each case it compares the result, every written
+position and state in first-write order, and the two longs that the random source yields
+afterwards. The longs pin the number of draws.
 
-**Harness:** `tools/vanilla-oracle/src/main/java/mcrs/oracle/{TreeOracle,StubLevel}.java`
+## Recapture
 
 ```sh
 cargo run -p mcrs_minecraft_update -- recapture tree_geometry
 ```
 
-Output is deterministic: re-running produces a byte-identical file.
+The task `dumpTrees` of `tools/vanilla-oracle` writes the file. No server or client starts.
+A run is deterministic.
 
-**Consumer:** `crates/rules/worldgen/mcrs_minecraft_worldgen_tree_place/tests/it/tree_geometry_parity.rs`,
-which asserts, per case, the return value, every written position and state in
-**first-write order**, and the two `nextLong` values the source yields
-afterwards. The last of those pins the draw count, so a diverging number of
-draws fails even when the blocks happen to agree.
+## Cases
 
-**Cases:** all 45 shipped `minecraft:tree` features at seeds 42, 1, 7 and 12345,
-placed at (0, 64, 0) — 180 cases. 19 of the 45 are covered by the Rust test; the
-rest write blocks its hand-built block table does not model.
+The cases are all 45 tree features of the data pack at the seeds 42, 1, 7 and 12345. The
+origin is (0, 64, 0). That gives 180 cases. The test covers 19 of the 45 features. The others
+write blocks that its block table does not model.
 
----
+Each feature is the value that a data pack carries: the capture encodes it to JSON and parses
+it back. The level is a stub with these rules:
 
-## Not a lift
+- A block is air outside y -64 to 319. Else it is the last block written there. Else it is
+  dirt up to y 63 and air above.
+- The sea level is 64.
+- The height of a column is the first opaque block below the top, over the live blocks. A
+  feature that must stand on the ground sees the tree it grew.
+- The random of the level is a separate source. It is not the random of the feature.
+- Block entities exist for the blocks that have one. A decorator draws from them.
+- Scheduled ticks are counted and dropped. Writes are not clipped to a chunk region.
+- Block tags are the tags of the data pack.
 
-Unlike `ore_vein.bin`, nothing here is copied. `TreeFeature.place`, all ten trunk
-placers, all twelve foliage placers, every decorator, every state provider,
-`FeatureSize`, `FoliagePlacer.tryPlaceLeaf` and `TreeFeature.updateLeaves` are
-the real game classes, constructed by the real codecs and called. Lifting them
-verbatim would be a port of its own; the level is stubbed instead.
+## Binary layout
 
-`StubLevel` starts with every `WorldGenLevel` method throwing
-`UnsupportedOperationException`, and `TreeOracle` catches that and skips the
-feature by name. The eighteen methods below are the ones a tree turned out to
-call — discovered by running, not designed. Every other method still throws, so
-no level state is silently standing in.
+Little-endian. `str` is a `u32` byte length, then UTF-8 bytes.
 
-## The feature is the one a data pack carries
+```
+magic            8 bytes, ASCII "MCTREEG0"
+format_version   u32
+world_version    u32   data version of the game
 
-`TreeOracle` does not place the object `VanillaRegistries` builds. It encodes it
-through `Feature.DIRECT_CODEC` and parses it back, which is the value a server —
-vanilla or ours — gets from `data/minecraft/worldgen/feature/*.json`.
+case_count       u32   180
+repeated case_count times:
+  feature        str
+  seed           i64
+  origin         i32 * 3
+  result         i32   non-zero when the feature places
+  rng_lo, rng_hi i64   the next two longs of the random after the placement
+  state_count    u32;  str * state_count     block state strings
+  block_count    u32;  (i32 x, i32 y, i32 z, u32 state index) * block_count   first-write order
+```
 
-The two differ. `CherryFoliagePlacer.CODEC` reads `corner_hole_chance` into the
-field but writes `wide_bottom_layer_hole_chance` back out, so the shipped
-`cherry.json` holds 0.25 where `TreeFeatures.createCherry` holds 0.5. Placing
-the bootstrap object would measure a cherry tree no world ever grows.
+The file ends after the last case.
 
-## Provenance Map
+## What the fixture does not pin
 
-One row per stubbed level method. The reviewer uses this table to verify that
-none of them is standing in for something that could move a block.
+The order of two sets decides these results, so the test does not compare them:
 
-| `StubLevel` method | Stands in for | Implementation |
-|---|---|---|
-| `getBlockState` | the chunk's palettes | air outside `[-64, 320)`, else the last `setBlock` at that position, else `minecraft:dirt` at y ≤ 63 and `minecraft:air` above |
-| `setBlock(pos, state, flags, limit)` | `WorldGenRegion.setBlock` | records the write and returns true |
-| `isStateAtPosition`, `isFluidAtPosition`, `getFluidState` | the same on `LevelReader` | the predicate against `getBlockState` / its `getFluidState` |
-| `dimensionType` | the level's dimension | `minecraft:overworld`, which is where the inherited `getMinY` and `getHeight` come from |
-| `getHeight(type, x, z)` | the chunk's live heightmap | scans down from `getMaxY` for the first state `Heightmap.Types.isOpaque()` accepts — the real predicate, over the live world, so `place_on_ground` sees the tree it just grew |
-| `getSeaLevel` | the level's sea level | 64, the overworld's, one above the floor |
-| `getRandom` | `WorldGenRegion`'s own source | a **separate** `XoroshiroRandomSource(0)`. The region's random is not the feature's, and `updateShape` draws from it through `updateShapeAtEdge`; sharing one source would corrupt the draw count |
-| `registryAccess` | the server's registries | the built-in registries, for the decorators that look one up |
-| `getBlockEntity` | the chunk's block entities | `EntityBlock.newBlockEntity` for the state at that position, memoised. `BeehiveDecorator` draws its occupants inside `ifPresent`, so returning null would silently drop draws |
-| `getBlockTicks`, `getFluidTicks`, `nextSubTickCount`, `getGameTime` | the level's tick containers | a counting no-op |
-
-Block tags are the real ones: `TagLoader.loadTagsForExistingRegistries` binds
-them from the vanilla data pack before any feature runs, so `#logs`,
-`#leaves`, `#replaceable_by_trees`, `#dirt` and
-`#cannot_replace_below_tree_trunk` answer as they do on a server.
-
-**Dropped level state**, and why it cannot move a block:
-
-- `ensureCanWrite` keeps its `true` default. In a real pass it clips writes to
-  the 3×3 chunk region the feature may touch; the dump is deliberately the
-  unclipped tree, and the clip is tested separately.
-- Scheduled ticks are counted and discarded. `LeavesBlock.updateShape` schedules
-  a decay tick; it is read back only when the chunk is loaded and its leaves
-  decay, which is after generation, and scheduling draws nothing.
-- Lighting, entities and chunk status are never read by a tree.
-
-## What the fixture cannot pin
-
-Two outcomes are `java.util.HashSet` iteration order rather than the reference's
-arithmetic, and no port reproduces them without porting `java.util.HashMap`:
-
-- **A leaf's `distance`.** `TreeFeature.updateLeaves` pops from
-  `List<Set<BlockPos>> toCheck` and does not re-check the shape on pop, so a
-  position queued at two distances is written twice and the *last* write wins.
-  Which is last is the set's order. The consumer blinds `distance` and compares
-  the block and every other property.
-- **Where a beehive lands on a branching tree.** `TreeDecorator.Context` sorts
-  its logs by y alone, over a list built from a `HashSet`, so logs sharing the
-  hive's y keep the set's order and `Util.shuffle` shuffles an already-arbitrary
-  list. It bites only when several logs share one y: `cherry_bees_005` is left
-  out of the consumer for it, while every straight-trunk `*_bees_*` feature is
-  covered.
+- The `distance` property of a leaf. A position that two distances queue is written twice,
+  and the last write wins. The test compares the block and every other property.
+- The place of a beehive on a branching tree whose logs share one y. The feature
+  `cherry_bees_005` is not in the test for that reason. Every straight-trunk bee feature is.

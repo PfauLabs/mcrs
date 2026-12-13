@@ -1,106 +1,77 @@
-# Fixture Capture Procedure — `templates.bin`
+# Capture of `templates.bin`
 
-**Source of truth:** the game version that `assets/minecraft/version.json`
-states, read through Fabric Loom's mapped jar. The fixture header holds the
-world version of that file, and `tools/captures.json` records the version id the
-fixture was captured at. No server and no client is started. The templates are
-the jar's own `data/minecraft/structure/**/*.nbt` (1511 files, every one already
-at the `DataVersion` of the corpus version file), opened through the vanilla pack's `ResourceManager`.
+The file holds a manifest of every structure template of the data pack, and the full block
+list of 33 chosen templates. The test `it/structure/template_manifests.rs` reads it. It
+freezes the structure templates of the pack and compares the size, the palette count, the
+section lengths, the palette entries and every jigsaw field of each template. For the 33
+listed templates it also compares the ordered block list.
 
-**Harness:** `tools/vanilla-oracle/src/main/java/mcrs/oracle/TemplateOracle.java`
+## Recapture
 
 ```sh
 cargo run -p mcrs_minecraft_update -- recapture templates
 ```
 
-Output is deterministic: re-running produces a byte-identical file (4 619 646
-bytes).
-
-**Consumer:** `crates/rules/worldgen/mcrs_minecraft_worldgen_generator/tests/it/structure/template_manifest.rs`,
-which freezes the client jar's `data/minecraft/structure` tree — the jar's own
-templates, every file at the `DataVersion` of the corpus version file — and
-asserts, for every one of the 1511 templates, the size, the palette count,
-the three section lengths of the block ordering, that every file palette entry
-resolves to the same state, and every jigsaw field by field; and for the 33
-listed templates, the full ordered block list per palette and which positions
-carry a block entity.
-
----
-
-## Not a lift
-
-Nothing is copied. `ResourceManagerTemplateSource.load` is the real loader a
-server uses: it reads the compressed tag, runs
-`DataFixTypes.STRUCTURE.updateToCurrentVersion` over the real
-`DataFixers.getDataFixer()` (a no-op here, since the files are already at the
-jar's version), and calls `StructureTemplate.load` against
-`BuiltInRegistries.BLOCK`. `StructureTemplateManager` itself is not built:
-it insists on a world save directory for `generated/` templates, and the only
-source that matters for the shipped corpus is the resource-manager one it
-delegates to. The `palettes` list is read by reflection because
-`StructureTemplate` has no public accessor for it; every value written comes
-from `Palette.blocks()`, `Palette.jigsaws()` and `StructureTemplate.getSize()`.
-
-The file palette entries are the one thing read twice: the oracle re-opens the
-`.nbt`, takes the `palette` / `palettes` lists off the raw tag and resolves each
-entry with `NbtUtils.readBlockState`, the same call `loadPalette` makes.
-`readBlockState` is lenient — an unknown block becomes air, an unknown property
-is skipped, an unparsable value keeps the default — so the serialized strings
-are how the consumer checks that none of that leniency fires on the shipped
-corpus.
-
-## Provenance Map
-
-| Dumped value | Vanilla source |
-|---|---|
-| `size` | `StructureTemplate.getSize()` |
-| `palette_count` | `StructureTemplate.palettes.size()` — 1, or 8 for the twenty `shipwreck/*` templates |
-| `full_count`, `other_count`, `entity_count` | the three lists `StructureTemplate.addToLists` fills: `nbt != null` → entity; else `!hasDynamicShape() && isCollisionShapeFullBlock(EmptyBlockGetter.INSTANCE, BlockPos.ZERO)` → full; else other |
-| `entries` | `BlockStateParser.serialize(NbtUtils.readBlockState(BLOCK, entry))` over the file palette list, in file order |
-| jigsaw `pos`, `state`, `joint`, `name`, `pool`, `target`, priorities | `Palette.jigsaws()` = `JigsawBlockInfo.parse` over `blocks(Blocks.JIGSAW)`, in that order |
-| jigsaw `front`, `top` | `JigsawBlock.getFrontFacing` / `getTopFacing` of the state's `orientation` |
-| jigsaw `final_state_raw` | `nbt.getStringOr("final_state", "minecraft:air")`, the literal file string |
-| jigsaw `final_state` | `BlockStateParser.parseForBlock(BLOCK, raw, true)` serialized, or `""` when it throws — the parse `JigsawReplacementProcessor` runs at placement |
-| listed `blocks` | `Palette.blocks()` in list order: full blocks, then other blocks, then block entities, each section sorted by y, x, z |
-| listed `nbt_bits` | bit *i* set when `blocks().get(i).nbt() != null` |
-| `dynamic_ids` | every block in `BuiltInRegistries.BLOCK` order whose `hasDynamicShape()` is true (23) |
+The task `dumpTemplates` of `tools/vanilla-oracle` writes the file. No server or client starts.
+The templates are the `.nbt` files of the data pack. A run is deterministic.
 
 ## Cases
 
-The manifest covers all 1511 templates: 20 multi-palette, 4272 jigsaws, 526 012
-full blocks, 702 550 other blocks, 6213 block entities across all palettes.
+The manifest holds 1511 templates: 20 with 8 palettes (the shipwrecks) and the others with 1.
+It holds 4272 jigsaws, 526012 full blocks, 702550 other blocks and 6213 block entities.
 
-The 33 listed templates (173 palettes, 114 812 block records) and what each pins:
+A block of a palette belongs to one of three sections. A block with an NBT tag is a block
+entity. A block without a tag is a full block when its collision shape is a full cube and its
+shape is not dynamic. Every other block is an other block. The block list of a template holds
+the full blocks, then the other blocks, then the block entities. Each section is sorted by
+y, x and z.
 
-| Template | Pins |
-|---|---|
-| `shipwreck/*` (20, 8 palettes each) | per-palette ordering where degraded palettes swap planks for air or water; the only `palettes` files in the corpus |
-| `empty` | the degenerate case: size [1,1,1], one air block, one palette entry |
-| `village/plains/houses/plains_small_house_1` | a 7×7×7 house with 2 jigsaws and a 24-entry palette |
-| `village/savanna/savanna_lamp_post_01` | a 1×2×1 piece with no full block at all and a `final_state` naming every property of `acacia_fence` |
-| `village/desert/houses/desert_small_house_1` | a 6×6×5 house with 2 jigsaws where the other section (97) outnumbers the full one (81) |
-| `trial_chambers/corridor/entrance_1` | 7220 blocks, 3 jigsaws |
-| `trial_chambers/hallway/encounter_4` | `pointed_dripstone`, a dynamic-shape block, lands in the other section |
-| `trial_chambers/chamber/chamber_2` | 13 224 blocks, 31 jigsaws, `powder_snow` |
-| `bastion/units/center_pieces/center_0` | 10 jigsaws in one palette |
-| `ancient_city/city_center/city_center_1` | a 96-entry palette |
-| `pillager_outpost/watchtower` | a tall (21) template with 1 jigsaw |
-| `abandoned_camp/camp/snowy_taiga/campsite_snowy_taiga_4` | `powder_snow` plus entities in the file |
-| `trail_ruins/tower/tower_top_1` | 46 blocks, the smallest jigsaw piece listed |
-| `spring/sulfur_spring_medium_1` | `sulfur_spike`, a dynamic-shape block; no block entities and no jigsaws, placed by a `minecraft:template` feature |
+The 33 listed templates hold 173 palettes and 114812 block records. They are the 20 shipwrecks,
+the empty template, and 12 templates of the villages, the trial chambers, the bastion, the
+ancient city, the pillager outpost, the abandoned camp, the trail ruins and the sulfur spring.
+They cover large jigsaw lists, wide palettes, and blocks of dynamic shape.
 
-## What the fixture cannot pin
+## Binary layout
 
-- **`hasDynamicShape` as an ordering input.** The only dynamic-shape blocks in
-  any shipped template are `powder_snow`, `pointed_dripstone` and
-  `sulfur_spike`, and none of them has a full collision shape, so they fall in
-  the other section for either reason. A shulker box would be the first block
-  where the clause matters (full collision box, dynamic shape → other), and no
-  template contains one. `dynamic_ids` lists the 23 ids so a port can pin the
-  set without modelling it.
-- **Trailing input after a `final_state`'s closing `]`.** `parseForBlock`
-  ignores it, but no template carries any, so the corpus never exercises
-  the clause; `final_state` and `final_state_raw` differ only where the raw
-  string names none or only some of the block's properties.
-- **The datafixer.** Every file is already at the jar's `DataVersion`, so the
-  fixer runs but rewrites nothing.
+Little-endian. `str` is a `u32` byte length, then UTF-8 bytes.
+
+```
+magic            8 bytes, ASCII "MCTMPLT0"
+format_version   u32
+world_version    u32   data version of the game
+
+dynamic_count    u32;  str * dynamic_count   ids of the blocks with a dynamic shape (23)
+manifest_count   u32
+repeated manifest_count times:
+  id             str
+  size           i32 * 3
+  palette_count  u32
+  repeated palette_count times:
+    full_count, other_count, entity_count   u32 * 3
+    entry_count  u32;  str * entry_count     block states of the file palette, file order
+    jigsaw_count u32
+    repeated jigsaw_count times:
+      pos          i32 * 3
+      state        str
+      front, top, joint, name, pool, target   str * 6
+      placement_priority, selection_priority  i32 * 2
+      final_state_raw   str   the string of the file
+      final_state       str   the parsed state, or "" when the parse fails
+listed_count     u32
+repeated listed_count times:
+  id             str
+  palette_count  u32
+  repeated palette_count times:
+    state_count  u32;  str * state_count     block states
+    block_count  u32;  (i32 x, i32 y, i32 z, u32 state index) * block_count
+    nbt_bits     ceil(block_count / 8) bytes; bit i is set when block i has an NBT tag
+```
+
+The file ends after the last listed template.
+
+## What the fixture does not pin
+
+- The dynamic shape as an ordering input. The dynamic blocks of the pack have no full
+  collision shape, so they are in the other section for both reasons.
+- Text after the closing bracket of a `final_state`. No template has any.
+- The data fixer. Each file is already at the data version of the game.

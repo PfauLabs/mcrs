@@ -1,7 +1,7 @@
 # Capture procedure: `loot.bin`
 
 The game writes this file. Nobody edits it by hand. The layout and the generator are in the
-section "Loot dumps" of `tools/vanilla-oracle/README.md`.
+section "Loot" of `tools/vanilla-oracle/README.md`.
 
 ## Capture
 

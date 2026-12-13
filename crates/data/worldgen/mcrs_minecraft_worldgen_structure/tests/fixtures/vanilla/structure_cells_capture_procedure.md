@@ -1,106 +1,60 @@
-# Fixture Capture Procedure — `structure_cells.bin`
+# Capture of `structure_cells.bin`
 
-**Source of truth:** the game version that `assets/minecraft/version.json`
-states, read through Fabric Loom's mapped jar. The fixture header holds the
-world version of that file, and `tools/captures.json` records the version id the
-fixture was captured at. No server and no client is started. The structure sets,
-structures and biome tags are the jar's own data pack, loaded through the same
-`RegistryDataLoader` path a dedicated server takes, so every `#minecraft:has_structure/*`
-tag is bound.
+The file holds the potential structure chunk of each source chunk of two chunk squares, for
+each random-spread structure set. The test `it/structure_placement_parity.rs` reads it. It
+also compares whether the full placement test holds at each chunk. The full placement test is
+the cell test, the frequency reduction and the exclusion zone.
 
-**Harness:** `tools/vanilla-oracle/src/main/java/mcrs/oracle/PlacementOracle.java`
-(writes this file and `structure_sites.bin` in one run; one recapture puts each
-in the crate that reads it)
+## Recapture
 
 ```sh
 cargo run -p mcrs_minecraft_update -- recapture structure_placement
 ```
 
-Output is deterministic: re-running produces a byte-identical file (2 866 650
-bytes).
-
-**Consumer:** the placement tests in `crates/rules/worldgen/mcrs_minecraft_worldgen`, which
-assert, for every random-spread structure set that is live in a dimension, the
-potential structure chunk of every source chunk in two chunk squares and whether
-the full placement test (`isStructureChunk`: the cell test, the frequency
-reduction and the exclusion zone) holds there.
-
----
-
-## Bootstrap
-
-`SharedConstants.tryDetectVersion()`, `Bootstrap.bootStrap()`, then the vanilla
-pack's `MultiPackResourceManager` and the registry load a server performs:
-`RegistryLayer.createRegistryAccess()`, `TagLoader.loadTagsForExistingRegistries`
-on the static layer, `TagLoader.buildUpdatedLookups`, and
-`RegistryDataLoader.load(resources, worldContextRegistries, WORLD_REGISTRIES, executor)`.
-`VanillaRegistries.createWorldLookup()` is **not** used: its lookups wrap every
-tag as an empty holder set, which makes every structure biome-less and every set
-dead.
-
-Per dimension: `NoiseBasedChunkGenerator(biomeSource, noiseSettings)` with
-`minecraft:overworld` / `minecraft:nether` / `minecraft:end` noise settings; the
-biome source is `MultiNoiseBiomeSource.createFromPreset` over the loaded
-`overworld` / `nether` parameter list and `TheEndBiomeSource.create` over the
-loaded biome registry. Per seed:
-`RandomState.create(noises, seed, settings)` and
-`ChunkGeneratorStructureState.createForNormal(randomState, seed, ChunkPos.ZERO, biomeSource, structureSets)`.
-The harness throws unless the live set counts are 18 (overworld), 3 (nether:
-`nether_complexes`, `nether_fossils`, `ruined_portals`) and 1 (end: `end_cities`).
-
-## Binary layout
-
-Little-endian. `str` is a `u32` byte length followed by that many UTF-8 bytes.
-
-```
-magic            8 bytes, ASCII "MCPLACE0"
-format_version   u32   currently 1
-world_version    u32   SharedConstants.getCurrentVersion().dataVersion().version()
-
-seed_count       u32   5
-repeated seed_count times, seeds in the order 1, 42, 12345, -7, 0x7FFF_FFFF_0000_0001:
-  seed           i64
-  dim_count      u32   3
-  repeated dim_count times, "minecraft:overworld", "minecraft:the_nether", "minecraft:the_end":
-    dimension    str
-    set_count    u32   sets in state.possibleStructureSets() whose placement is
-                       random_spread, in that list's order (registry order);
-                       17 overworld, 3 nether, 1 end
-    repeated set_count times:
-      set_id       str   e.g. "minecraft:villages"
-      spacing      i32   RandomSpreadStructurePlacement.spacing()
-      separation   i32   RandomSpreadStructurePlacement.separation()
-      grid_count   u32   2
-      repeated grid_count times, grids (-24, -24, 49) then (2000, 2000, 25):
-        x0           i32
-        z0           i32
-        side         i32   the grid covers chunks [x0, x0+side) × [z0, z0+side)
-        repeated side*side times, z outer ascending, x inner ascending:
-          potential_x    i32   placement.getPotentialStructureChunk(seed, x, z).x()
-          potential_z    i32   ...z()
-          is_structure   u8    1 when placement.isStructureChunk(state, x, z)
-```
-
-The file ends after the last grid of the last set; there is no trailer.
-
-## Provenance Map
-
-| Dumped value | Vanilla source |
-|---|---|
-| live set list and order | `ChunkGeneratorStructureState.createForNormal` → `possibleStructureSets()` (`world/level/chunk/ChunkGeneratorStructureState.java:60-71, 97-99`) |
-| `spacing`, `separation` | `RandomSpreadStructurePlacement.spacing()` / `separation()` |
-| `potential_x`, `potential_z` | `RandomSpreadStructurePlacement.getPotentialStructureChunk(seed, x, z)` (`placement/RandomSpreadStructurePlacement.java:84-93`): `floorDiv` cell, `setLargeFeatureWithSalt(seed, cellX, cellZ, salt)`, two `spreadType.evaluate` draws |
-| `is_structure` | `AbstractSpreadingStructurePlacement.isStructureChunk` (`:89-94`): `isPlacementChunk` && `applyAdditionalChunkRestrictions` (frequency reducers `:113-146`) && `applyInteractionsWithOtherStructures` (`ExclusionZone.isPlacementForbidden` → `ChunkGeneratorStructureState.hasStructureChunkInRange` `:224-238`) |
+The task `dumpPlacement` of `tools/vanilla-oracle` writes this file and `structure_sites.bin`.
+No server or client starts. The data pack is the pack of the game jar, with every tag bound.
+A run is deterministic.
 
 ## Cases
 
-5 seeds × 21 dimension-sets × 3026 chunks = 317 730 chunk records. Per set the
-structure-chunk count over the two grids ranges from 0 (`woodland_mansions`,
-spacing 80, at some seeds) to ~790 (`nether_fossils`, spacing 2, separation 1).
-`pillager_outposts` exercises `legacy_type_1` at frequency 0.2 and the 6-chunk
-`villages` exclusion zone; `mineshafts` exercises `legacy_type_3` at frequency
-0.004 with spacing 1; `buried_treasures` exercises `legacy_type_2` at frequency
-0.01 with spacing 1; `end_cities`, `ocean_monuments` and `woodland_mansions`
-spread `triangular` (two draws averaged) where every other set spreads
-`linear`. The 2000-offset grid pins the wrapping `i32` arithmetic of the salted
-seed far from the origin.
+The seeds are 1, 42, 12345, -7 and 0x7FFF_FFFF_0000_0001. The dimensions are the overworld,
+the nether and the end. A set is live when the dimension places it. The fixture holds 17
+random-spread sets in the overworld, 3 in the nether and 1 in the end. Each set has two grids:
+49 by 49 chunks from (-24, -24), and 25 by 25 chunks from (2000, 2000). The second grid pins
+the wrapping i32 arithmetic of the salted seed far from the origin.
+
+The fixture holds 5 seeds, 21 sets and 3026 chunks for each set, so 317730 chunk records.
+The count of structure chunks per set runs from 0 (the woodland mansion at some seeds) to
+about 790 (the nether fossils, with spacing 2 and separation 1). The end city, the ocean
+monument and the woodland mansion spread with a triangular draw. Every other set spreads
+linearly.
+
+## Binary layout
+
+Little-endian. `str` is a `u32` byte length, then UTF-8 bytes.
+
+```
+magic            8 bytes, ASCII "MCPLACE0"
+format_version   u32   1
+world_version    u32   data version of the game
+
+seed_count       u32   5
+repeated seed_count times:
+  seed           i64
+  dim_count      u32   3, overworld then nether then end
+  repeated dim_count times:
+    dimension    str
+    set_count    u32   17, 3 or 1, registry order
+    repeated set_count times:
+      set_id       str
+      spacing      i32
+      separation   i32
+      grid_count   u32   2
+      repeated grid_count times:
+        x0, z0, side   i32 * 3   the grid covers the chunks [x0, x0 + side) by [z0, z0 + side)
+        repeated side * side times, z outer ascending, x inner ascending:
+          potential_x, potential_z   i32 * 2   potential structure chunk of the cell
+          is_structure   u8    1 when the full placement test holds at the chunk
+```
+
+The file ends after the last grid of the last set.
