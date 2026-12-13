@@ -5,7 +5,7 @@ use std::marker::PhantomData;
 use mcrs_minecraft_codec::{RgbInt, Validate, default_true, is_default, is_true};
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_item::DyeColor;
+use mcrs_minecraft_item::{DyeColor, ScratchNames};
 use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataComponentPredicateType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_component_key::registry_keys::TrimMaterial;
@@ -18,7 +18,6 @@ use serde::de::{DeserializeSeed, Error as _, MapAccess, SeqAccess, Visitor, valu
 use serde::ser::SerializeMap;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-use crate::case_names::CaseNames;
 use crate::component_case::{ComponentCase, ComponentWhenSeed};
 use crate::item_model_transform::Transformation;
 
@@ -302,7 +301,7 @@ impl<'de> DeserializeSeed<'de> for PredicateValueSeed {
                 };
             }
         };
-        let names = CaseNames::of([&saved]);
+        let names = ScratchNames::of([&saved]);
         let mut value = Vec::new();
         SavedSeed::at_root(
             SHAPES,

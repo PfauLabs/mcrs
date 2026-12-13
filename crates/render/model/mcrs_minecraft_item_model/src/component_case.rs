@@ -1,3 +1,4 @@
+use mcrs_minecraft_item::ScratchNames;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_shape::NameLookup;
@@ -10,8 +11,6 @@ use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use serde::de::DeserializeSeed;
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
-
-use crate::case_names::CaseNames;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Link {
@@ -48,11 +47,11 @@ impl ComponentCase {
     }
 
     fn load(component: DataComponentType, saved: NbtTag) -> Result<Self, SavedError> {
-        match Self::read(component, saved.clone(), &CaseNames::default()) {
+        match Self::read(component, saved.clone(), &ScratchNames::default()) {
             Err(
                 SavedError::UnnamedId(_) | SavedError::UnknownItem | SavedError::BadShapedValue(_),
             ) => {
-                let names = CaseNames::of([&saved]);
+                let names = ScratchNames::of([&saved]);
                 Self::read(component, saved, &names).map(|case| Self {
                     link: Link::Pending,
                     ..case
@@ -67,7 +66,7 @@ impl ComponentCase {
         component: DataComponentType,
     ) -> Result<(), SavedError> {
         let mut pending: Vec<&mut Self> = cases.filter(|case| case.link == Link::Pending).collect();
-        let names = CaseNames::of(pending.iter().map(|case| &case.saved));
+        let names = ScratchNames::of(pending.iter().map(|case| &case.saved));
         for case in &mut pending {
             **case = Self {
                 link: Link::Pending,

@@ -22,6 +22,6 @@ pub use item_hover_map::ItemHoverMap;
 pub use item_value::ItemValue;
 pub use painting_variant_value::PaintingVariantValue;
 pub use resolved_item::ResolvedItem;
-pub use saved_item::{SavedItem, SavedItemError};
+pub use saved_item::{SavedItem, SavedItemError, ScratchNames};
 
 pub type Text<M = mcrs_minecraft_registries::Resolved> = mcrs_minecraft_text::Text<ItemValue<M>>;

@@ -4,7 +4,6 @@
 )]
 
 pub mod case_links;
-mod case_names;
 pub mod component_case;
 mod custom_model_data;
 pub mod item_model_asset;

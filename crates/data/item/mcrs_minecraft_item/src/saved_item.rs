@@ -124,7 +124,7 @@ impl ShapedComponents<'_> {
 
 impl Serialize for ShapedComponents<'_> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let names = ScratchNames::of(self.0);
+        let names = ScratchNames::of_components(self.0);
         let mut bytes = Vec::new();
         let mut map = serializer.serialize_map(Some(self.0.child_tags.len()))?;
         for (key, value) in &self.0.child_tags {
@@ -143,7 +143,7 @@ impl Serialize for ShapedComponents<'_> {
 const REMOVAL_MARKER: char = '!';
 
 fn canonical(components: NbtCompound) -> NbtCompound {
-    let names = ScratchNames::of(&components);
+    let names = ScratchNames::of_components(&components);
     let mut bytes = Vec::new();
     let mut child_tags: Vec<(String, NbtTag)> = Vec::with_capacity(components.child_tags.len());
     for (key, value) in &components.child_tags {
@@ -196,12 +196,24 @@ fn shaped<'a>(
     Some((kind, saved))
 }
 
-struct ScratchNames {
+#[derive(Default)]
+pub struct ScratchNames {
     interned: Vec<ResourceLocationBuf>,
 }
 
 impl ScratchNames {
-    fn of(components: &NbtCompound) -> Self {
+    #[must_use]
+    pub fn of<'a>(saved: impl IntoIterator<Item = &'a NbtTag>) -> Self {
+        let mut interned = Vec::new();
+        for tag in saved {
+            collect_tag(tag, &mut interned);
+        }
+        interned.sort();
+        interned.dedup();
+        Self { interned }
+    }
+
+    fn of_components(components: &NbtCompound) -> Self {
         let mut interned = Vec::new();
         collect(&components.child_tags, &mut interned);
         interned.sort();
