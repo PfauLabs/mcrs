@@ -1,4 +1,3 @@
-mod equipment_key;
 mod file_error;
 mod player_file;
 mod player_inventory_file;
@@ -7,6 +6,7 @@ mod read;
 mod write;
 
 pub use file_error::FileError;
+pub use player_file::{FILE_KEYS, INVENTORY_KEY};
 pub use player_inventory_file::PlayerInventoryFile;
 pub use player_items::PlayerItems;
 pub use read::read;

@@ -1,17 +1,10 @@
 use mcrs_minecraft_inventory_player::MAIN;
 use mcrs_minecraft_item_shape::NameLookup;
-use mcrs_minecraft_item_stack_saved::write_saved;
-use mcrs_minecraft_item_stack_saved::write_saved_with_slot;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_item_stack_saved::{write_saved, write_saved_with_slot};
+use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 
-use crate::FileError;
-use crate::PlayerInventoryFile;
-use crate::equipment_key::EQUIPMENT;
-use crate::equipment_key::EQUIPMENT_KEY;
-use crate::equipment_key::EquipmentKey;
-use crate::equipment_key::INVENTORY_KEY;
-use crate::player_file::PlayerFile;
+use crate::player_file::{EQUIPMENT, EQUIPMENT_KEY, EquipmentKey, INVENTORY_KEY, PlayerFile};
+use crate::{FileError, PlayerInventoryFile};
 
 pub fn write<L: NameLookup>(
     file: &PlayerInventoryFile,

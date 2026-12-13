@@ -1,23 +1,13 @@
-use mcrs_minecraft_inventory_player::HOTBAR;
-use mcrs_minecraft_inventory_player::MAIN;
+use mcrs_minecraft_inventory_player::{HOTBAR, MAIN};
 use mcrs_minecraft_item_shape::NameLookup;
-use mcrs_minecraft_item_stack::ItemStack;
-use mcrs_minecraft_item_stack::Prototypes;
-use mcrs_minecraft_item_stack_saved::read_saved;
-use mcrs_minecraft_item_stack_saved::read_saved_with_slot;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_item_stack::{ItemStack, Prototypes};
+use mcrs_minecraft_item_stack_saved::{read_saved, read_saved_with_slot};
+use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 
-use crate::FileError;
-use crate::PlayerInventoryFile;
-use crate::PlayerItems;
-use crate::equipment_key::EQUIPMENT;
-use crate::equipment_key::EQUIPMENT_KEY;
-use crate::equipment_key::EquipmentKey;
-use crate::equipment_key::FILE_KEYS;
-use crate::equipment_key::INVENTORY_KEY;
-use crate::equipment_key::is_slot_key;
-use crate::player_file::PlayerFile;
+use crate::player_file::{
+    EQUIPMENT, EQUIPMENT_KEY, EquipmentKey, FILE_KEYS, INVENTORY_KEY, PlayerFile, is_slot_key,
+};
+use crate::{FileError, PlayerInventoryFile, PlayerItems};
 
 pub fn read<L: NameLookup + Prototypes>(
     player: &NbtCompound,
