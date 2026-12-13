@@ -9,13 +9,14 @@ use std::path::Path;
 use std::sync::{Arc, LazyLock, OnceLock};
 
 use mcrs_minecraft_block::definition::{
-    Blocks, CORPUS_DIRECTORY as BLOCK_CORPUS, build_block_definitions,
+    BlockDefinitions, Blocks, CORPUS_DIRECTORY as BLOCK_CORPUS, build_block_definitions,
 };
 use mcrs_minecraft_block_key::block_keys::Block;
+use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_item::Items;
 use mcrs_minecraft_item::definition::CORPUS_DIRECTORY as ITEM_CORPUS;
+use mcrs_minecraft_registries::Tags;
 
-use crate::corpus::corpus as block_corpus;
 use crate::registry_lookup::RegistryLookup;
 use crate::test_registries::test_registries;
 use mcrs_minecraft_item_registries::loaded_items::items_from_files;
@@ -24,12 +25,33 @@ use mcrs_minecraft_item_table::{DefinitionFile, ItemTable};
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_voxel::BlockStateId;
 
+pub fn corpus() -> &'static BlockDefinitions {
+    &blocks().0
+}
+
+pub fn corpus_state_of(voxel: VoxelId) -> Option<BlockStateId> {
+    BlockStateId::checked(voxel.0, corpus().state_count())
+}
+
+pub fn blocks() -> &'static Blocks {
+    &test_corpus().0
+}
+
+pub fn block_tags() -> Option<&'static Tags<Block>> {
+    static TAGS: OnceLock<Tags<Block>> = OnceLock::new();
+    if let Some(tags) = TAGS.get() {
+        return Some(tags);
+    }
+    let tags = test_registries().tags::<Block>()?;
+    Some(TAGS.get_or_init(|| tags))
+}
+
 pub fn test_corpus() -> &'static (Blocks, Items) {
-    &corpus().0
+    &loaded_corpus().0
 }
 
 pub fn block_state(block: &str, properties: &[(&str, &str)]) -> BlockStateId {
-    let entry = block_corpus().block(block).expect("a vanilla block");
+    let entry = corpus().block(block).expect("a vanilla block");
     properties
         .iter()
         .fold(entry.default_state_id, |state, (name, value)| {
@@ -40,10 +62,10 @@ pub fn block_state(block: &str, properties: &[(&str, &str)]) -> BlockStateId {
 }
 
 pub fn test_item_table() -> ItemTable {
-    corpus().1
+    loaded_corpus().1
 }
 
-fn corpus() -> &'static ((Blocks, Items), ItemTable) {
+fn loaded_corpus() -> &'static ((Blocks, Items), ItemTable) {
     static CORPUS: OnceLock<((Blocks, Items), ItemTable)> = OnceLock::new();
     CORPUS.get_or_init(|| {
         let registries = test_registries();
