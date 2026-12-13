@@ -82,19 +82,6 @@ pub struct Ping {
     pub payload: i32,
 }
 
-#[derive(Copy, Clone, PartialEq, Eq, Debug, Encode, Decode)]
-pub struct ClientInformation<'a> {
-    pub locale: &'a str,
-    pub view_distance: u8,
-    pub chat_mode: crate::setting::ChatMode,
-    pub chat_colors: bool,
-    pub displayed_skin_parts: crate::setting::DisplayedSkinParts,
-    pub main_arm: crate::setting::MainArm,
-    pub enable_text_filtering: bool,
-    pub allow_server_listings: bool,
-    pub particle_status: crate::setting::ParticleStatus,
-}
-
 #[derive(Clone, PartialEq, Eq, Debug, Encode, Decode)]
 pub struct ServerboundRawPayload<'a> {
     pub channel: ResourceLocation<'a>,
@@ -219,7 +206,19 @@ pub struct Pong {
 #[derive(Copy, Clone, PartialEq, Eq, Debug, Encode, Decode)]
 pub struct ResourcePack {
     pub id: Uuid,
-    pub status: crate::resource_pack::Status,
+    pub status: ResourcePackStatus,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Encode, Decode)]
+pub enum ResourcePackStatus {
+    SuccessfullyLoaded,
+    Declined,
+    FailedDownload,
+    Accepted,
+    Downloaded,
+    InvalidUrl,
+    FailedReload,
+    Discarded,
 }
 
 pub const MAX_CLICK_PAYLOAD: usize = 65536;

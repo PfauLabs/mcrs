@@ -61,8 +61,8 @@ pub(crate) fn received_tags(update: Vec<RegistryTags<'_>>) -> ReceivedTags {
 mod tests {
     use super::*;
     use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+    use mcrs_minecraft_protocol::packets::configuration::Entry;
     use mcrs_minecraft_protocol::packets::configuration::TagGroup;
-    use mcrs_minecraft_protocol::registry::Entry;
     use mcrs_minecraft_protocol::{Encode, VarInt};
     use mcrs_minecraft_resource::ResourceLocation;
     use serde::Serialize;

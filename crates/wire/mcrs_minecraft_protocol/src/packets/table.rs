@@ -64,7 +64,7 @@ pub trait Visit {
 macro_rules! for_each_packet_table {
     ($callback:ident) => {
         $callback! {
-            handshake_serverbound: ServerboundHandshakePacket<'a>, Handshaking, Serverbound in ($crate::packets::intent) {
+            handshake_serverbound: ServerboundHandshakePacket<'a>, Handshaking, Serverbound in ($crate::packets::handshake) {
                 "intention" => ServerboundHandshake<'a>,
             }
             status_clientbound: ClientboundStatusPacket<'a>, Status, Clientbound in ($crate::packets::status) {

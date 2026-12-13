@@ -19,8 +19,10 @@ use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack_saved::read_saved;
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_protocol::packets::common::ClientInformation;
-use mcrs_minecraft_protocol::setting::{ChatMode, DisplayedSkinParts, MainArm, ParticleStatus};
+use mcrs_minecraft_protocol::client_information::ClientInformation;
+use mcrs_minecraft_protocol::client_information::{
+    ChatMode, DisplayedSkinParts, MainArm, ParticleStatus,
+};
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Bounded, Decode, Packet, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSwingAnimation;

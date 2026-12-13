@@ -18,7 +18,7 @@ use mcrs_minecraft_engine_player_state::ClientInfo;
 use mcrs_minecraft_engine_registries::{KnownPacks, install_registries};
 use mcrs_minecraft_item::{ItemHoverMap, Items, Text};
 use mcrs_minecraft_loot_table_bake::add_loot_tables;
-use mcrs_minecraft_protocol::setting::ChatMode;
+use mcrs_minecraft_protocol::client_information::ChatMode;
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_registries::{Registries, Resolver};
 use mcrs_minecraft_registry_fixtures::{
@@ -39,8 +39,8 @@ use mcrs_minecraft_item_stack_fixtures::report_names;
 use mcrs_minecraft_item_table::{DefinitionFile, ItemTable, bake as item_bake};
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::Bounded;
-use mcrs_minecraft_protocol::packets::common::ClientInformation;
-use mcrs_minecraft_protocol::setting::{DisplayedSkinParts, MainArm, ParticleStatus};
+use mcrs_minecraft_protocol::client_information::ClientInformation;
+use mcrs_minecraft_protocol::client_information::{DisplayedSkinParts, MainArm, ParticleStatus};
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundChatCommand, ServerboundClientInformation,

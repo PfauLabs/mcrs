@@ -7,7 +7,7 @@ use bevy_math::DVec3;
 use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_engine_edge::MuxerLink;
 use mcrs_minecraft_engine_session::PlayerSession;
-use mcrs_minecraft_protocol::setting::ChatMode;
+use mcrs_minecraft_protocol::client_information::ChatMode;
 use mcrs_minecraft_protocol::uuid::Uuid;
 
 use crate::host_app::{self, Arrival, PlayServer, label_of, sent_to};

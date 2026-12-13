@@ -1,4 +1,4 @@
-use mcrs_minecraft_protocol::profile::Property;
+use mcrs_minecraft_profile::Property;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use serde::{Deserialize, Serialize};
 use std::fmt;

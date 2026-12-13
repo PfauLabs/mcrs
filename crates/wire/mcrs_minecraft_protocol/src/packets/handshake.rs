@@ -1,6 +1,15 @@
-use crate::handshake::Intent;
 use crate::{Bounded, VarInt};
 use mcrs_minecraft_wire::{Decode, Encode};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Encode, Decode)]
+pub enum Intent {
+    #[packet(tag = 1)]
+    Status = 1,
+    #[packet(tag = 2)]
+    Login = 2,
+    #[packet(tag = 3)]
+    Transfer = 3,
+}
 
 #[derive(Clone, Debug, PartialEq, Encode, Decode)]
 pub struct ServerboundHandshake<'a> {

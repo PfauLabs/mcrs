@@ -1,4 +1,4 @@
-use mcrs_minecraft_protocol::setting::ChatMode;
+use mcrs_minecraft_protocol::client_information::ChatMode;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ChatAccess {

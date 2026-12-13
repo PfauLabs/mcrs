@@ -12,7 +12,7 @@ use mcrs_minecraft_engine_server::take_dim_outputs;
 use mcrs_minecraft_engine_session::{Place, SessionPlacement};
 use mcrs_minecraft_engine_shared::{GameProfile, PlayerFlying};
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
-use mcrs_minecraft_protocol::setting::ChatMode;
+use mcrs_minecraft_protocol::client_information::ChatMode;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Decode, Packet, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::{

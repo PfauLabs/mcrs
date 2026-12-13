@@ -15,12 +15,12 @@ use mcrs_minecraft_key_exchange::StreamKeyPair;
 use mcrs_minecraft_move_validate::{Verdict, check_serverbound};
 use mcrs_minecraft_protocol::packets::configuration::ServerboundFinishConfiguration;
 use mcrs_minecraft_protocol::packets::game::ServerboundConfigurationAcknowledged;
+use mcrs_minecraft_protocol::packets::login::GameProfile;
 use mcrs_minecraft_protocol::packets::login::ServerboundLoginAcknowledged;
 use mcrs_minecraft_protocol::packets::login::{
     ClientboundLoginFinished, LoginCompression, OptionFlags,
 };
 use mcrs_minecraft_protocol::packets::login_26_3;
-use mcrs_minecraft_protocol::profile::GameProfile;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{
     CompressionThreshold, Decode, Encode, Packet, PacketDecoder, PacketEncoder, VarInt, WritePacket,

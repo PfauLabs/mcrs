@@ -17,15 +17,15 @@ fn registry_data_decodes_exactly_its_own_bytes() {
         let packet = ClientboundRegistryData {
             registry: ResourceLocation::read("minecraft:dimension_type").expect("registry id"),
             entries: vec![
-                mcrs_minecraft_protocol::registry::Entry {
+                mcrs_minecraft_protocol::packets::configuration::Entry {
                     id: ResourceLocation::read("minecraft:overworld").expect("entry id"),
                     data: Some(std::borrow::Cow::Owned(compound("height", 384).into())),
                 },
-                mcrs_minecraft_protocol::registry::Entry {
+                mcrs_minecraft_protocol::packets::configuration::Entry {
                     id: ResourceLocation::read("minecraft:the_nether").expect("entry id"),
                     data: Some(std::borrow::Cow::Owned(compound("height", 256).into())),
                 },
-                mcrs_minecraft_protocol::registry::Entry {
+                mcrs_minecraft_protocol::packets::configuration::Entry {
                     id: ResourceLocation::read("minecraft:axe").expect("entry id"),
                     data: Some(std::borrow::Cow::Owned(
                         mcrs_minecraft_nbt::nbt_tag::NbtTag::List(vec![

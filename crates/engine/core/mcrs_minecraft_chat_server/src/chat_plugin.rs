@@ -6,7 +6,7 @@ use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_player_state::{ClientInfo, ClientInfoPlugin};
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_engine_shared::GameProfile;
-use mcrs_minecraft_protocol::setting::ChatMode;
+use mcrs_minecraft_protocol::client_information::ChatMode;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChat;
 use mcrs_minecraft_text::{Color, IntoText, RawText, Text, is_allowed_chat_character};
 use tracing::{info, warn};

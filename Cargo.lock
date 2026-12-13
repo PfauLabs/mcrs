@@ -7439,6 +7439,7 @@ dependencies = [
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_nbt_serde",
  "mcrs_minecraft_network",
+ "mcrs_minecraft_profile",
  "mcrs_minecraft_protocol",
  "mcrs_minecraft_protocol_clientbound",
  "mcrs_minecraft_replication",
@@ -9727,6 +9728,7 @@ dependencies = [
  "mcrs_minecraft_move_report",
  "mcrs_minecraft_move_validate",
  "mcrs_minecraft_network",
+ "mcrs_minecraft_profile",
  "mcrs_minecraft_protocol",
  "mcrs_minecraft_resource",
  "mcrs_minecraft_text",
@@ -10858,6 +10860,7 @@ dependencies = [
  "mcrs_minecraft_pose",
  "mcrs_minecraft_probe",
  "mcrs_minecraft_probe_trace",
+ "mcrs_minecraft_profile",
  "mcrs_minecraft_protocol",
  "mcrs_minecraft_protocol_clientbound",
  "mcrs_minecraft_protocol_field",
@@ -10931,6 +10934,7 @@ dependencies = [
 name = "mcrs_minecraft_session"
 version = "0.5.8"
 dependencies = [
+ "mcrs_minecraft_profile",
  "mcrs_minecraft_protocol",
  "serde",
  "serde_json",

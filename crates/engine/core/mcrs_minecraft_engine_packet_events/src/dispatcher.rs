@@ -6,7 +6,7 @@ use mcrs_minecraft_protocol::packets::configuration::ClientboundFinishConfigurat
 use mcrs_minecraft_protocol::packets::configuration::ServerboundFinishConfiguration;
 use mcrs_minecraft_protocol::packets::game::ClientboundStartConfiguration;
 use mcrs_minecraft_protocol::packets::game::ServerboundConfigurationAcknowledged;
-use mcrs_minecraft_protocol::packets::intent::ServerboundHandshake;
+use mcrs_minecraft_protocol::packets::handshake::ServerboundHandshake;
 use mcrs_minecraft_protocol::packets::login::ClientboundLoginFinished;
 use mcrs_minecraft_protocol::packets::login::ServerboundLoginAcknowledged;
 use mcrs_minecraft_protocol::packets::table::{

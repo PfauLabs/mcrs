@@ -25,8 +25,8 @@ use mcrs_minecraft_protocol::decode::PacketFrame;
 use mcrs_minecraft_protocol::packets::configuration::ClientboundFinishConfiguration;
 use mcrs_minecraft_protocol::packets::configuration::ServerboundClientInformation;
 use mcrs_minecraft_protocol::packets::login::ClientboundLoginFinished;
+use mcrs_minecraft_protocol::packets::login::GameProfile;
 use mcrs_minecraft_protocol::packets::login::OptionFlags;
-use mcrs_minecraft_protocol::profile::GameProfile;
 use mcrs_minecraft_protocol::uuid::Uuid;
 
 pub(crate) struct Server {

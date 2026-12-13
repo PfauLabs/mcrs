@@ -1,12 +1,20 @@
 use crate::packets::common::CookieResponse;
-use crate::profile::GameProfile;
 use crate::{Bounded, RawBytes, VarInt};
 use bitfield_struct::bitfield;
 use derive_more::Into;
+use mcrs_minecraft_profile::Property;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_wire::{Decode, Encode};
 
+use std::borrow::Cow;
 use uuid::Uuid;
+
+#[derive(Clone, PartialEq, Eq, Debug, Encode, Decode)]
+pub struct GameProfile<'a> {
+    pub id: Uuid,
+    pub username: Bounded<&'a str, 16>,
+    pub properties: Cow<'a, [Property<&'a str>]>,
+}
 
 #[derive(Copy, Clone, Debug, Encode, Decode)]
 pub struct ClientboundLoginDisconnect<'a> {

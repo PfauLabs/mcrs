@@ -8,7 +8,8 @@ use mcrs_minecraft_network::join::{AccessToken, Join, OnlineLogin, join};
 use mcrs_minecraft_network::packet_io::PacketIo;
 use mcrs_minecraft_protocol::packets::configuration::ClientboundFinishConfiguration;
 use mcrs_minecraft_protocol::packets::configuration::ServerboundFinishConfiguration;
-use mcrs_minecraft_protocol::packets::intent::ServerboundHandshake;
+use mcrs_minecraft_protocol::packets::handshake::ServerboundHandshake;
+use mcrs_minecraft_protocol::packets::login::GameProfile;
 use mcrs_minecraft_protocol::packets::login::{
     ClientboundApplyOptions, ClientboundKey, ClientboundLoginFinished, OptionFlags,
 };
@@ -16,7 +17,6 @@ use mcrs_minecraft_protocol::packets::login::{
     ServerboundHello, ServerboundKey, ServerboundLoginAcknowledged, ServerboundOptionsApplied,
 };
 use mcrs_minecraft_protocol::packets::login_26_3;
-use mcrs_minecraft_protocol::profile::GameProfile;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Bounded, PROTOCOL_26_3, Packet};
 use mcrs_minecraft_session::{DEFAULT_JOIN_URL, JoinFailure, JoinRequest, SessionCall};

@@ -28,6 +28,7 @@ use mcrs_minecraft_network::ConnectionState;
 use mcrs_minecraft_network::identity;
 use mcrs_minecraft_protocol::packets::common::Brand;
 use mcrs_minecraft_protocol::packets::common::ClientboundPayload;
+use mcrs_minecraft_protocol::packets::configuration::KnownPack;
 use mcrs_minecraft_protocol::packets::configuration::{
     ClientboundCustomPayload, ClientboundFinishConfiguration, ClientboundRegistryData,
 };
@@ -38,7 +39,6 @@ use mcrs_minecraft_protocol::packets::configuration::{
     ServerboundFinishConfiguration, ServerboundSelectKnownPacks,
 };
 use mcrs_minecraft_protocol::packets::game::ServerboundConfigurationAcknowledged;
-use mcrs_minecraft_protocol::resource_pack::KnownPack;
 use mcrs_minecraft_protocol::{EncodedBody, WritePacket};
 use mcrs_minecraft_save::RespawnData;
 use tracing::{debug, info};

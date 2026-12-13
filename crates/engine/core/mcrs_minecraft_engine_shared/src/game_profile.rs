@@ -1,5 +1,5 @@
 use bevy_ecs::component::Component;
-use mcrs_minecraft_protocol::profile::Property;
+use mcrs_minecraft_profile::Property;
 use mcrs_minecraft_protocol::{Bounded, uuid};
 use std::borrow::Cow;
 
@@ -10,7 +10,7 @@ pub struct GameProfile {
     pub properties: Vec<Property<String>>,
 }
 
-impl<'a> From<&'a GameProfile> for mcrs_minecraft_protocol::profile::GameProfile<'a> {
+impl<'a> From<&'a GameProfile> for mcrs_minecraft_protocol::packets::login::GameProfile<'a> {
     fn from(profile: &'a GameProfile) -> Self {
         let props: Vec<Property<&'a str>> = profile
             .properties

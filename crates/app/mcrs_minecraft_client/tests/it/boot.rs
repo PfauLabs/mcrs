@@ -11,10 +11,10 @@ use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_inventory_predict::InventoryPredictPlugin;
 use mcrs_minecraft_network::ConnectionState;
 use mcrs_minecraft_network::join::Configuration;
+use mcrs_minecraft_protocol::packets::configuration::Entry;
 use mcrs_minecraft_protocol::packets::configuration::{
     ClientboundRegistryData, ClientboundUpdateTags, RegistryTags, TagGroup,
 };
-use mcrs_minecraft_protocol::registry::Entry;
 use mcrs_minecraft_protocol::{Encode, VarInt};
 use mcrs_minecraft_registries::{CurrentRegistries, Registries};
 use mcrs_minecraft_registry_fixtures::{sent_by, test_packs, test_registries};

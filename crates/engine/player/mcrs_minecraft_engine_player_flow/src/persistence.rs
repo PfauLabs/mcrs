@@ -868,7 +868,7 @@ mod tests {
     use super::*;
     use bevy_ecs::schedule::IntoScheduleConfigs;
     use mcrs_minecraft_player_file_fixtures::{temp_world_dir, test_profile};
-    use mcrs_minecraft_protocol::setting::ChatMode;
+    use mcrs_minecraft_protocol::client_information::ChatMode;
 
     #[derive(Component, Clone, Debug, PartialEq, Serialize, Deserialize)]
     struct Marker(u32);

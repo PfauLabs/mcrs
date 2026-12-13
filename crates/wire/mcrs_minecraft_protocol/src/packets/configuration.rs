@@ -1,12 +1,26 @@
+use crate::client_information::ClientInformation;
 use crate::packets::common::{
-    ClientInformation, ClientboundPayload, CookieResponse, CustomClickAction, KeepAlive, Pong,
-    ResourcePack, ServerboundPayload,
+    ClientboundPayload, CookieResponse, CustomClickAction, KeepAlive, Pong, ResourcePack,
+    ServerboundPayload,
 };
-use crate::resource_pack::KnownPack;
 use derive_more::From;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_wire::{Decode, Encode};
+use std::borrow::Cow;
+
+#[derive(Clone, Debug, Encode, Decode)]
+pub struct Entry<'a> {
+    pub id: ResourceLocation<'a>,
+    pub data: Option<Cow<'a, NbtTag>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Encode, Decode)]
+pub struct KnownPack<'a> {
+    pub namespace: &'a str,
+    pub id: &'a str,
+    pub version: &'a str,
+}
 
 #[derive(Clone, Debug, Encode, Decode, From)]
 pub struct ClientboundCustomPayload<'a>(pub ClientboundPayload<'a>);
@@ -25,7 +39,7 @@ pub struct ClientboundKeepAlive(pub KeepAlive);
 #[derive(Clone, Debug, Encode, Decode)]
 pub struct ClientboundRegistryData<'a> {
     pub registry: ResourceLocation<'a>,
-    pub entries: Vec<crate::registry::Entry<'a>>,
+    pub entries: Vec<Entry<'a>>,
 }
 
 #[derive(Clone, Debug, Encode, Decode)]

@@ -17,17 +17,13 @@
     clippy::dbg_macro
 )]
 
+pub mod client_information;
 pub mod decode;
 pub mod encode;
 pub mod frame;
-pub mod handshake;
 mod login_version;
 mod packet;
 pub mod packets;
-pub mod profile;
-pub mod registry;
-pub mod resource_pack;
-pub mod setting;
 
 pub use decode::PacketDecoder;
 pub use encode::{PacketEncoder, RECORD_LENGTH_BYTES, WritePacket, write_record};

@@ -1,5 +1,5 @@
 use crate::Bounded;
-use crate::profile::GameProfile;
+use crate::packets::login::GameProfile;
 use mcrs_minecraft_wire::{Decode, Encode};
 use uuid::Uuid;
 

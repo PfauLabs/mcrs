@@ -115,6 +115,8 @@ mod tests {
     use mcrs_minecraft_protocol::VarInt;
     use mcrs_minecraft_protocol::decode::PacketDecoder;
     use mcrs_minecraft_protocol::packets::configuration::ClientboundDisconnect as ConfigurationDisconnect;
+    use mcrs_minecraft_protocol::packets::configuration::Entry;
+    use mcrs_minecraft_protocol::packets::configuration::KnownPack;
     use mcrs_minecraft_protocol::packets::configuration::ServerboundFinishConfiguration;
     use mcrs_minecraft_protocol::packets::configuration::{
         ClientboundFinishConfiguration, ClientboundRegistryData, ClientboundSelectKnownPacks,
@@ -125,8 +127,6 @@ mod tests {
     use mcrs_minecraft_protocol::packets::game::{
         ClientboundBundleDelimiter, ClientboundDisconnect, ClientboundKeepAlive as GameKeepAlive,
     };
-    use mcrs_minecraft_protocol::registry::Entry;
-    use mcrs_minecraft_protocol::resource_pack::KnownPack;
     use mcrs_minecraft_protocol::{Encode, Packet};
     use mcrs_minecraft_resource::ResourceLocation;
     use mcrs_minecraft_text::Text;

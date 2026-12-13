@@ -22,8 +22,11 @@ use mcrs_minecraft_engine_shared::{
 };
 use mcrs_minecraft_network::OutboundReceiver;
 use mcrs_minecraft_network::{ConnectionState, ReceivedPacket};
+use mcrs_minecraft_protocol::client_information::ClientInformation;
+use mcrs_minecraft_protocol::client_information::{
+    ChatMode, DisplayedSkinParts, MainArm, ParticleStatus,
+};
 use mcrs_minecraft_protocol::decode::{PacketDecoder, PacketFrame};
-use mcrs_minecraft_protocol::packets::common::ClientInformation;
 use mcrs_minecraft_protocol::packets::configuration;
 use mcrs_minecraft_protocol::packets::configuration::{
     ServerboundClientInformation, ServerboundFinishConfiguration,
@@ -36,7 +39,6 @@ use mcrs_minecraft_protocol::packets::login::{
 use mcrs_minecraft_protocol::packets::login::{
     ServerboundCustomQueryAnswer, ServerboundHello, ServerboundLoginAcknowledged,
 };
-use mcrs_minecraft_protocol::setting::{ChatMode, DisplayedSkinParts, MainArm, ParticleStatus};
 use mcrs_minecraft_protocol::uuid::{Uuid, uuid};
 use mcrs_minecraft_protocol::{
     Bounded, CompressionThreshold, Decode, Encode, Packet, RawBytes, VarInt, WritePacket,
