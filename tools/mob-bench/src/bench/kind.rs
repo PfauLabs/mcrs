@@ -7,7 +7,7 @@ use crate::bench::process::Stop;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
-pub enum Kind {
+pub(crate) enum Kind {
     Mcrs,
     Vanilla,
 }

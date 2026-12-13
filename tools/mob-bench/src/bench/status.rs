@@ -9,7 +9,7 @@ use mcrs_minecraft_protocol::status::StatusRequest;
 use mcrs_minecraft_protocol::status::StatusResponse;
 use mcrs_minecraft_protocol::{Bounded, VarInt};
 
-pub async fn answers(address: SocketAddr) -> bool {
+pub(crate) async fn answers(address: SocketAddr) -> bool {
     let request = async {
         let mut io = PacketIo::connect(address).await?;
         io.send_packet(&ServerboundHandshake {

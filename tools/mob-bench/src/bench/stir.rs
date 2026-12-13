@@ -5,7 +5,7 @@ use serde::Serialize;
 
 use crate::bench::scene::{self, Area, FLOOR_Y};
 
-pub const PERIOD: i64 = 80;
+pub(crate) const PERIOD: i64 = 80;
 const SLOTS: usize = PERIOD as usize;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -28,7 +28,7 @@ impl FromStr for Mode {
 }
 
 #[derive(Clone, Copy, Debug)]
-pub struct Stir {
+pub(crate) struct Stir {
     pub mode: Mode,
     pub area: Area,
     pub margin: i32,

@@ -2,14 +2,14 @@ use glam::DVec3;
 
 use crate::bench::adapter::PlayerMode;
 
-pub const FLOOR_Y: i32 = -60;
+pub(crate) const FLOOR_Y: i32 = -60;
 const FORCELOAD_SIDE_CHUNKS: i32 = 16;
 const FORCELOAD_MARGIN: i32 = 16;
-pub const SAMPLE_PREFIX: &str = "mbs";
-pub const WATCHER_NAME: &str = "mobbench";
+pub(crate) const SAMPLE_PREFIX: &str = "mbs";
+pub(crate) const WATCHER_NAME: &str = "mobbench";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Ai {
+pub(crate) enum Ai {
     On,
     Off,
 }
@@ -23,7 +23,7 @@ pub struct Area {
 
 impl Area {
     #[must_use]
-    pub fn center(self) -> DVec3 {
+    pub(crate) fn center(self) -> DVec3 {
         DVec3::new(
             f64::from(self.min_x) + f64::from(self.size) / 2.0,
             f64::from(FLOOR_Y),
@@ -32,22 +32,22 @@ impl Area {
     }
 }
 
-pub const PEN: Area = Area {
+pub(crate) const PEN: Area = Area {
     min_x: -125,
     min_z: -125,
     size: 250,
 };
 
-pub const ROAM: Area = Area {
+pub(crate) const ROAM: Area = Area {
     min_x: 380,
     min_z: -320,
     size: 640,
 };
 
-pub const PEN_WATCH: DVec3 = DVec3::new(-130.5, -58.0, 0.5);
+pub(crate) const PEN_WATCH: DVec3 = DVec3::new(-130.5, -58.0, 0.5);
 
 #[must_use]
-pub fn settings() -> Vec<String> {
+pub(crate) fn settings() -> Vec<String> {
     [
         "gamerule spawn_mobs false",
         "gamerule spawn_monsters false",
@@ -65,7 +65,7 @@ pub fn settings() -> Vec<String> {
 }
 
 #[must_use]
-pub fn forceload(area: Area) -> Vec<String> {
+pub(crate) fn forceload(area: Area) -> Vec<String> {
     let low = |min: i32| (min - FORCELOAD_MARGIN).div_euclid(16);
     let high = |min: i32| (min + area.size - 1 + FORCELOAD_MARGIN).div_euclid(16);
     let mut lines = Vec::new();
@@ -90,7 +90,7 @@ pub fn forceload(area: Area) -> Vec<String> {
 }
 
 #[must_use]
-pub fn fence(area: Area) -> Vec<String> {
+pub(crate) fn fence(area: Area) -> Vec<String> {
     let (low_x, low_z) = (area.min_x - 1, area.min_z - 1);
     let (high_x, high_z) = (area.min_x + area.size, area.min_z + area.size);
     let y = FLOOR_Y;
@@ -108,7 +108,7 @@ const UUID_HIGH: u32 = 0x006d_6273;
 const STIR_STEP: usize = 7919;
 
 #[must_use]
-pub fn pig_uuid(generation: u32, index: usize) -> String {
+pub(crate) fn pig_uuid(generation: u32, index: usize) -> String {
     format!(
         "{UUID_HIGH:08x}-{:04x}-{:04x}-0000-0000{:08x}",
         generation >> 16,
@@ -118,7 +118,7 @@ pub fn pig_uuid(generation: u32, index: usize) -> String {
 }
 
 #[must_use]
-pub fn sample_index(count: usize, samples: usize, sample: usize) -> usize {
+pub(crate) fn sample_index(count: usize, samples: usize, sample: usize) -> usize {
     let stride = count
         .checked_div(samples)
         .map_or(usize::MAX, |stride| stride.max(1));
@@ -126,7 +126,13 @@ pub fn sample_index(count: usize, samples: usize, sample: usize) -> usize {
 }
 
 #[must_use]
-pub fn summons(area: Area, generation: u32, count: usize, samples: usize, ai: Ai) -> Vec<String> {
+pub(crate) fn summons(
+    area: Area,
+    generation: u32,
+    count: usize,
+    samples: usize,
+    ai: Ai,
+) -> Vec<String> {
     let side = (count as f64).sqrt().ceil().max(1.0) as usize;
     let spacing = f64::from(area.size) / side as f64;
     let named: Vec<usize> = (0..samples)
@@ -155,12 +161,12 @@ pub fn summons(area: Area, generation: u32, count: usize, samples: usize, ai: Ai
         .collect()
 }
 
-pub const KILL_PIGS: &str = "kill @e[type=minecraft:pig]";
-pub const COUNT_PIGS: &str = "execute if entity @e[type=minecraft:pig]";
-pub const COUNT_SPECTATORS: &str = "execute if entity @a[gamemode=spectator]";
+pub(crate) const KILL_PIGS: &str = "kill @e[type=minecraft:pig]";
+pub(crate) const COUNT_PIGS: &str = "execute if entity @e[type=minecraft:pig]";
+pub(crate) const COUNT_SPECTATORS: &str = "execute if entity @a[gamemode=spectator]";
 
 #[must_use]
-pub fn panic_hits(generation: u32, round: usize, hit: usize, count: usize) -> Vec<String> {
+pub(crate) fn panic_hits(generation: u32, round: usize, hit: usize, count: usize) -> Vec<String> {
     (0..hit.min(count))
         .map(|offset| {
             let index = ((round * hit + offset) * STIR_STEP) % count.max(1);
@@ -170,7 +176,7 @@ pub fn panic_hits(generation: u32, round: usize, hit: usize, count: usize) -> Ve
 }
 
 #[must_use]
-pub fn sample_query(generation: u32, count: usize, samples: usize, sample: usize) -> String {
+pub(crate) fn sample_query(generation: u32, count: usize, samples: usize, sample: usize) -> String {
     format!(
         "data get entity {} Pos",
         pig_uuid(generation, sample_index(count, samples, sample))
@@ -178,12 +184,12 @@ pub fn sample_query(generation: u32, count: usize, samples: usize, sample: usize
 }
 
 #[must_use]
-pub fn game_mode(player: &str, mode: PlayerMode) -> String {
+pub(crate) fn game_mode(player: &str, mode: PlayerMode) -> String {
     format!("gamemode {} {player}", mode.as_str())
 }
 
 #[must_use]
-pub fn teleport(player: &str, at: DVec3) -> String {
+pub(crate) fn teleport(player: &str, at: DVec3) -> String {
     format!("tp {player} {} {} {}", at.x, at.y, at.z)
 }
 

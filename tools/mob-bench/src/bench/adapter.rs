@@ -47,7 +47,7 @@ impl FromStr for PlayerMode {
 
 impl PlayerMode {
     #[must_use]
-    pub fn as_str(self) -> &'static str {
+    pub(crate) fn as_str(self) -> &'static str {
         match self {
             PlayerMode::Spectator => "spectator",
             PlayerMode::Creative => "creative",
@@ -55,14 +55,14 @@ impl PlayerMode {
     }
 }
 
-pub struct Launch {
+pub(crate) struct Launch {
     pub command: Vec<String>,
     pub env: Vec<(String, String)>,
     pub threads_note: String,
     pub port: u16,
 }
 
-pub struct LaunchOptions<'a> {
+pub(crate) struct LaunchOptions<'a> {
     pub binary: &'a Path,
     pub resources: Option<&'a Path>,
     pub repo: &'a Path,
@@ -75,7 +75,7 @@ pub struct LaunchOptions<'a> {
 
 impl Target {
     #[must_use]
-    pub fn kind(self) -> Kind {
+    pub(crate) fn kind(self) -> Kind {
         match self {
             Target::Mcrs => Kind::Mcrs,
             Target::Vanilla | Target::Horizon => Kind::Vanilla,
@@ -83,21 +83,26 @@ impl Target {
     }
 
     #[must_use]
-    pub fn tick_metric(self) -> TickMetric {
+    pub(crate) fn tick_metric(self) -> TickMetric {
         self.kind().tick_metric()
     }
 
     #[must_use]
-    pub fn reports_sprint(self) -> bool {
+    pub(crate) fn reports_sprint(self) -> bool {
         self != Target::Horizon
     }
 
     #[must_use]
-    pub fn stop(self) -> Stop {
+    pub(crate) fn stop(self) -> Stop {
         self.kind().stop()
     }
 
-    pub fn prepare(self, dir: &Path, port: u16, player_mode: PlayerMode) -> anyhow::Result<()> {
+    pub(crate) fn prepare(
+        self,
+        dir: &Path,
+        port: u16,
+        player_mode: PlayerMode,
+    ) -> anyhow::Result<()> {
         if self == Target::Mcrs {
             return Ok(());
         }
@@ -109,7 +114,7 @@ impl Target {
         Ok(())
     }
 
-    pub fn launch(self, options: &LaunchOptions<'_>) -> anyhow::Result<Launch> {
+    pub(crate) fn launch(self, options: &LaunchOptions<'_>) -> anyhow::Result<Launch> {
         let binary = options.binary.display().to_string();
         Ok(match self {
             Target::Vanilla => {
@@ -193,7 +198,7 @@ impl Target {
 }
 
 #[must_use]
-pub fn server_properties(port: u16, player_mode: PlayerMode) -> String {
+pub(crate) fn server_properties(port: u16, player_mode: PlayerMode) -> String {
     let game_mode = player_mode.as_str();
     format!(
         "online-mode=false

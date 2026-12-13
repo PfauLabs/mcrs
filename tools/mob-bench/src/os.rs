@@ -9,7 +9,7 @@ use serde::Serialize;
 #[cfg(target_os = "macos")]
 use crate::os_macos as platform;
 
-pub struct Snapshot {
+pub(crate) struct Snapshot {
     at: Instant,
     cores: Vec<CoreTicks>,
     processes: HashMap<i32, u64>,
@@ -35,7 +35,7 @@ pub struct OtherProcess {
 const TOP_OTHERS: usize = 6;
 
 #[must_use]
-pub fn snapshot() -> Snapshot {
+pub(crate) fn snapshot() -> Snapshot {
     let processes = pids()
         .into_iter()
         .filter_map(|pid| Some((pid, process(pid)?.cpu_nanos)))
@@ -48,7 +48,7 @@ pub fn snapshot() -> Snapshot {
 }
 
 #[must_use]
-pub fn cpu_between(
+pub(crate) fn cpu_between(
     start: &Snapshot,
     end: &Snapshot,
     server_pid: i32,
@@ -105,12 +105,12 @@ pub fn cpu_between(
 }
 
 #[cfg(target_os = "macos")]
-pub fn process(pid: i32) -> Option<ProcessUsage> {
+pub(crate) fn process(pid: i32) -> Option<ProcessUsage> {
     platform::process(pid)
 }
 
 #[cfg(target_os = "macos")]
-pub fn load_average() -> [f64; 3] {
+pub(crate) fn load_average() -> [f64; 3] {
     platform::load_average()
 }
 

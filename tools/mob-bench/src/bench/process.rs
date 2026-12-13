@@ -7,18 +7,18 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context, bail};
 
-pub struct Line {
+pub(crate) struct Line {
     pub at: Instant,
     pub text: String,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Stop {
+pub(crate) enum Stop {
     Console,
     Interrupt,
 }
 
-pub struct ServerProcess {
+pub(crate) struct ServerProcess {
     child: Child,
     console: ChildStdin,
     incoming: Receiver<Line>,
@@ -86,10 +86,6 @@ impl ServerProcess {
     pub fn send(&mut self, line: &str) -> anyhow::Result<()> {
         writeln!(self.console, "{line}")?;
         Ok(self.console.flush()?)
-    }
-
-    pub fn log(&self) -> &[Line] {
-        &self.log
     }
 
     pub fn counted_lines(&self) -> u64 {

@@ -9,7 +9,7 @@ const SPRINT: &str = "Sprint completed with ";
 const DAMAGE: [&str; 2] = ["Applied ", " damage to "];
 
 #[must_use]
-pub fn game_time(line: &str) -> Option<i64> {
+pub(crate) fn game_time(line: &str) -> Option<i64> {
     let (_, rest) = GAME_TIME
         .iter()
         .find_map(|marker| line.split_once(marker))?;
@@ -17,13 +17,13 @@ pub fn game_time(line: &str) -> Option<i64> {
 }
 
 #[must_use]
-pub fn count(line: &str) -> Option<usize> {
+pub(crate) fn count(line: &str) -> Option<usize> {
     let (_, rest) = COUNT.iter().find_map(|marker| line.split_once(marker))?;
     rest.trim().parse().ok()
 }
 
 #[must_use]
-pub fn count_or_zero(line: &str) -> Option<usize> {
+pub(crate) fn count_or_zero(line: &str) -> Option<usize> {
     if line.trim_end().ends_with("Test failed") {
         return Some(0);
     }
@@ -31,19 +31,19 @@ pub fn count_or_zero(line: &str) -> Option<usize> {
 }
 
 #[must_use]
-pub fn damage_applied(line: &str) -> bool {
+pub(crate) fn damage_applied(line: &str) -> bool {
     line.split_once(DAMAGE[0])
         .is_some_and(|(_, rest)| rest.contains(DAMAGE[1]))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct SamplePosition {
+pub(crate) struct SamplePosition {
     pub index: usize,
     pub position: DVec3,
 }
 
 #[must_use]
-pub fn sample_position(line: &str) -> Option<SamplePosition> {
+pub(crate) fn sample_position(line: &str) -> Option<SamplePosition> {
     let (head, data) = line.split_once(ENTITY_DATA)?;
     let (_, index) = head.rsplit_once(SAMPLE_PREFIX)?;
     let index: usize = index.parse().ok()?;
@@ -62,7 +62,7 @@ pub fn sample_position(line: &str) -> Option<SamplePosition> {
 }
 
 #[must_use]
-pub fn sprint_millis(line: &str) -> Option<f64> {
+pub(crate) fn sprint_millis(line: &str) -> Option<f64> {
     let (_, rest) = line.split_once(SPRINT)?;
     let (_, rest) = rest.split_once(", or ")?;
     let (number, _) = rest.split_once(" ms")?;

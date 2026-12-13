@@ -1,17 +1,16 @@
 const MCRS_TICK: &str = "mcrs_tick: micros=";
 const AVERAGE: &str = "Average time per tick: ";
 const PERCENTILES: &str = "Percentiles: P50: ";
-pub const WINDOW_TICKS: usize = 100;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct TickWindow {
+pub(crate) struct TickWindow {
     pub average: f64,
     pub p50: f64,
     pub p95: f64,
     pub p99: f64,
 }
 
-pub fn tick_windows<'a>(lines: impl IntoIterator<Item = &'a str>) -> Vec<TickWindow> {
+pub(crate) fn tick_windows<'a>(lines: impl IntoIterator<Item = &'a str>) -> Vec<TickWindow> {
     let mut windows = Vec::new();
     let mut average = None;
     for line in lines {
@@ -41,39 +40,20 @@ fn millis(text: &str) -> Option<f64> {
 }
 
 #[must_use]
-pub fn mcrs_tick_millis(line: &str) -> Option<f64> {
+pub(crate) fn mcrs_tick_millis(line: &str) -> Option<f64> {
     let (_, micros) = line.split_once(MCRS_TICK)?;
     let micros: f64 = micros.trim().parse().ok()?;
     Some(micros / 1e3)
 }
 
 #[must_use]
-pub fn mcrs_windows(ticks: &[f64]) -> Vec<TickWindow> {
-    ticks
-        .as_chunks::<WINDOW_TICKS>()
-        .0
-        .iter()
-        .map(|chunk| {
-            let mut sorted = *chunk;
-            sorted.sort_by(f64::total_cmp);
-            TickWindow {
-                average: mean(&sorted),
-                p50: nearest_rank(&sorted, 0.50),
-                p95: nearest_rank(&sorted, 0.95),
-                p99: nearest_rank(&sorted, 0.99),
-            }
-        })
-        .collect()
-}
-
-#[must_use]
-pub fn nearest_rank(sorted: &[f64], quantile: f64) -> f64 {
+pub(crate) fn nearest_rank(sorted: &[f64], quantile: f64) -> f64 {
     let index = (quantile * sorted.len() as f64).ceil() as usize;
     sorted.get(index.saturating_sub(1)).copied().unwrap_or(0.0)
 }
 
 #[must_use]
-pub fn mean(values: &[f64]) -> f64 {
+pub(crate) fn mean(values: &[f64]) -> f64 {
     if values.is_empty() {
         return 0.0;
     }
@@ -81,7 +61,7 @@ pub fn mean(values: &[f64]) -> f64 {
 }
 
 #[must_use]
-pub fn round(value: f64) -> f64 {
+pub(crate) fn round(value: f64) -> f64 {
     (value * 100.0).round() / 100.0
 }
 
@@ -122,17 +102,5 @@ mod tests {
         assert_eq!(nearest_rank(&sorted, 1.0), 10.0);
         assert_eq!(nearest_rank(&sorted, 0.0), 1.0);
         assert_eq!(nearest_rank(&[], 0.5), 0.0);
-    }
-
-    #[test]
-    fn mcrs_ticks_are_cut_into_whole_windows() {
-        let ticks: Vec<f64> = (1..=250).map(|tick| f64::from(tick % 100 + 1)).collect();
-        let windows = mcrs_windows(&ticks);
-        assert_eq!(windows.len(), 2);
-        let window = windows[0];
-        assert_eq!(window.p50, 50.0);
-        assert_eq!(window.p95, 95.0);
-        assert_eq!(window.p99, 99.0);
-        assert_eq!(window.average, 50.5);
     }
 }

@@ -3,15 +3,14 @@ use std::time::{Duration, Instant};
 
 use crate::{ServerProcess, answers_status, mcrs_tick_millis};
 
-use crate::bench::probe;
 use crate::bench::scene::WATCHER_NAME;
 use crate::bench::watcher::Watcher;
 
-pub const READY_TIMEOUT: Duration = Duration::from_secs(600);
-pub const CONSOLE_TIMEOUT: Duration = Duration::from_secs(20);
-pub const JOIN_TIMEOUT: Duration = Duration::from_secs(60);
+pub(crate) const READY_TIMEOUT: Duration = Duration::from_secs(600);
+pub(crate) const CONSOLE_TIMEOUT: Duration = Duration::from_secs(20);
+pub(crate) const JOIN_TIMEOUT: Duration = Duration::from_secs(60);
 
-pub fn wait_ready(
+pub(crate) fn wait_ready(
     server: &mut ServerProcess,
     runtime: &tokio::runtime::Runtime,
     address: SocketAddr,
@@ -32,7 +31,7 @@ pub fn wait_ready(
     }
 }
 
-pub fn idle(server: &mut ServerProcess, duration: Duration) {
+pub(crate) fn idle(server: &mut ServerProcess, duration: Duration) {
     let until = Instant::now() + duration;
     while Instant::now() < until {
         server.pump();
@@ -40,7 +39,7 @@ pub fn idle(server: &mut ServerProcess, duration: Duration) {
     }
 }
 
-pub fn answered(server: &mut ServerProcess, line: &str) -> Option<String> {
+pub(crate) fn answered(server: &mut ServerProcess, line: &str) -> Option<String> {
     let sent = Instant::now();
     let _ = server.send(line);
     server.wait_for(sent, Duration::from_secs(1), |text| {
@@ -48,13 +47,7 @@ pub fn answered(server: &mut ServerProcess, line: &str) -> Option<String> {
     })
 }
 
-pub fn game_time(server: &mut ServerProcess) -> Option<i64> {
-    let sent = Instant::now();
-    server.send("time query gametime").ok()?;
-    server.wait_for(sent, CONSOLE_TIMEOUT, probe::game_time)
-}
-
-pub fn join_watcher(
+pub(crate) fn join_watcher(
     server: &mut ServerProcess,
     runtime: &tokio::runtime::Runtime,
     address: SocketAddr,

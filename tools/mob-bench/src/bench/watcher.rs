@@ -28,27 +28,26 @@ const DRAINS_PER_POLL: usize = 64;
 const DELTA_STEPS_PER_BLOCK: f64 = 4096.0;
 
 #[derive(Clone, Copy, Debug)]
-pub struct PigTrack {
+pub(crate) struct PigTrack {
     pub position: DVec3,
     pub path: f64,
 }
 
-pub struct PigSnapshot {
+pub(crate) struct PigSnapshot {
     pub at: std::time::Instant,
     pub pigs: HashMap<i32, PigTrack>,
     pub move_packets: u64,
-    pub placed: bool,
     pub game_mode: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug)]
-pub struct TimeSample {
+pub(crate) struct TimeSample {
     pub at: std::time::Instant,
     pub game_time: i64,
 }
 
 #[derive(Default)]
-pub struct WatcherLog {
+pub(crate) struct WatcherLog {
     pub times: Vec<TimeSample>,
     pub error: Option<String>,
 }
@@ -59,7 +58,7 @@ enum Request {
     Stop,
 }
 
-pub struct Watcher {
+pub(crate) struct Watcher {
     requests: mpsc::UnboundedSender<Request>,
     task: tokio::task::JoinHandle<WatcherLog>,
 }
@@ -162,7 +161,6 @@ async fn serve(
                         at: std::time::Instant::now(),
                         pigs: state.pigs.clone(),
                         move_packets: state.move_packets,
-                        placed: state.position.is_some(),
                         game_mode: state.game_mode.clone(),
                     });
                 }

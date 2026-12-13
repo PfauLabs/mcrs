@@ -86,7 +86,7 @@ pub struct PhaseReport {
 
 impl PhaseReport {
     #[must_use]
-    pub fn skipped(phase: Phase, reason: String) -> Self {
+    pub(crate) fn skipped(phase: Phase, reason: String) -> Self {
         Self {
             phase,
             skipped: Some(reason),
@@ -182,7 +182,7 @@ pub struct MotionSummary {
 }
 
 #[must_use]
-pub fn mspt_of_windows(windows: &[TickWindow]) -> Option<Mspt> {
+pub(crate) fn mspt_of_windows(windows: &[TickWindow]) -> Option<Mspt> {
     if windows.is_empty() {
         return None;
     }
@@ -200,7 +200,7 @@ pub fn mspt_of_windows(windows: &[TickWindow]) -> Option<Mspt> {
 }
 
 #[must_use]
-pub fn mspt_of_ticks(mut ticks: Vec<f64>) -> Option<Mspt> {
+pub(crate) fn mspt_of_ticks(mut ticks: Vec<f64>) -> Option<Mspt> {
     if ticks.is_empty() {
         return None;
     }
@@ -216,13 +216,13 @@ pub fn mspt_of_ticks(mut ticks: Vec<f64>) -> Option<Mspt> {
 }
 
 #[derive(Clone, Copy)]
-pub struct GameTimeAnswer {
+pub(crate) struct GameTimeAnswer {
     pub at: Instant,
     pub game_time: i64,
 }
 
 #[must_use]
-pub fn console_rate(answers: &[GameTimeAnswer]) -> Option<Rate> {
+pub(crate) fn console_rate(answers: &[GameTimeAnswer]) -> Option<Rate> {
     let (first, last) = (answers.first()?, answers.last()?);
     let seconds = last.at.duration_since(first.at).as_secs_f64();
     let ticks = last.game_time - first.game_time;
@@ -238,7 +238,7 @@ pub fn console_rate(answers: &[GameTimeAnswer]) -> Option<Rate> {
 }
 
 #[must_use]
-pub fn set_time_intervals(samples: &[TimeSample]) -> Option<Intervals> {
+pub(crate) fn set_time_intervals(samples: &[TimeSample]) -> Option<Intervals> {
     let per_tick: Vec<f64> = samples
         .windows(2)
         .filter_map(|pair| {
@@ -273,13 +273,13 @@ fn intervals(mut values: Vec<f64>, tps: Option<f64>) -> Option<Intervals> {
 }
 
 #[derive(Clone, Copy)]
-pub struct Sighting {
+pub(crate) struct Sighting {
     pub at: Instant,
     pub position: DVec3,
 }
 
 #[must_use]
-pub fn console_motion(samples: &HashMap<usize, Vec<Sighting>>) -> Option<MotionSummary> {
+pub(crate) fn console_motion(samples: &HashMap<usize, Vec<Sighting>>) -> Option<MotionSummary> {
     let mut paths = Vec::new();
     let mut nets = Vec::new();
     let mut durations = Vec::new();
@@ -308,7 +308,7 @@ pub fn console_motion(samples: &HashMap<usize, Vec<Sighting>>) -> Option<MotionS
 }
 
 #[must_use]
-pub fn watcher_motion(start: &PigSnapshot, end: &PigSnapshot) -> Option<MotionSummary> {
+pub(crate) fn watcher_motion(start: &PigSnapshot, end: &PigSnapshot) -> Option<MotionSummary> {
     let seconds = end.at.duration_since(start.at).as_secs_f64();
     if seconds <= 0.0 {
         return None;
@@ -436,7 +436,6 @@ mod tests {
             at,
             pigs: HashMap::from([(1, walker), (2, pig(3.0, 0.0))]),
             move_packets: 0,
-            placed: true,
             game_mode: None,
         };
         let start = snapshot(at, pig(0.0, 0.0));

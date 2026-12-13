@@ -20,7 +20,7 @@ pub enum Phase {
 
 impl Phase {
     #[must_use]
-    pub fn stirred(self) -> bool {
+    pub(crate) fn stirred(self) -> bool {
         matches!(
             self,
             Phase::RoamStir | Phase::CrowdStir | Phase::Stimulus | Phase::CostStir
@@ -28,12 +28,12 @@ impl Phase {
     }
 
     #[must_use]
-    pub fn roams(self) -> bool {
+    pub(crate) fn roams(self) -> bool {
         matches!(self, Phase::RoamStill | Phase::RoamStir)
     }
 
     #[must_use]
-    pub fn ai(self) -> Ai {
+    pub(crate) fn ai(self) -> Ai {
         match self {
             Phase::CostStill | Phase::CostStir => Ai::Off,
             _ => Ai::On,

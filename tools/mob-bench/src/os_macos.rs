@@ -9,7 +9,7 @@ use std::mem::{MaybeUninit, size_of};
 use crate::core_ticks::CoreTicks;
 use crate::process_usage::ProcessUsage;
 
-pub fn core_ticks() -> Vec<CoreTicks> {
+pub(crate) fn core_ticks() -> Vec<CoreTicks> {
     let mut count: libc::natural_t = 0;
     let mut info: libc::processor_info_array_t = std::ptr::null_mut();
     let mut info_count: libc::mach_msg_type_number_t = 0;
@@ -52,7 +52,7 @@ pub fn core_ticks() -> Vec<CoreTicks> {
     cores
 }
 
-pub fn process(pid: i32) -> Option<ProcessUsage> {
+pub(crate) fn process(pid: i32) -> Option<ProcessUsage> {
     let mut info = MaybeUninit::<libc::rusage_info_v2>::zeroed();
     // SAFETY: `info` is a buffer of the size the V2 flavour writes.
     let status = unsafe {
@@ -85,7 +85,7 @@ fn timebase() -> (u32, u32) {
     (info.numer, info.denom)
 }
 
-pub fn pids() -> Vec<i32> {
+pub(crate) fn pids() -> Vec<i32> {
     let mut pids = vec![0i32; 8192];
     let bytes = i32::try_from(pids.len() * size_of::<i32>()).unwrap_or(i32::MAX);
     // SAFETY: the buffer holds `bytes` bytes.
@@ -95,7 +95,7 @@ pub fn pids() -> Vec<i32> {
     pids
 }
 
-pub fn name(pid: i32) -> String {
+pub(crate) fn name(pid: i32) -> String {
     let mut buffer = [0u8; 256];
     // SAFETY: the buffer holds 256 bytes.
     let length = unsafe { libc::proc_name(pid, buffer.as_mut_ptr().cast::<c_void>(), 256) };
@@ -103,7 +103,7 @@ pub fn name(pid: i32) -> String {
     String::from_utf8_lossy(buffer.get(..length).unwrap_or_default()).into_owned()
 }
 
-pub fn load_average() -> [f64; 3] {
+pub(crate) fn load_average() -> [f64; 3] {
     let mut load = [0.0f64; 3];
     // SAFETY: the buffer holds three doubles.
     let filled = unsafe { libc::getloadavg(load.as_mut_ptr(), 3) };
