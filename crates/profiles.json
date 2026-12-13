@@ -212,5 +212,24 @@
       "mcrs_minecraft_vanilla_*",
       "!mcrs_minecraft_vanilla_block_drops"
     ]
+  },
+  {
+    "profile": "minigame-server",
+    "crate": "mcrs_minecraft_chat_server",
+    "refuses": [
+      "mcrs_minecraft_vanilla_*",
+      "mcrs_minecraft_worldgen*",
+      "!mcrs_minecraft_worldgen_key"
+    ]
+  },
+  {
+    "profile": "minigame-server",
+    "crate": "mcrs_minecraft_vanilla_attributes",
+    "refuses": [
+      "mcrs_minecraft_vanilla_*",
+      "!mcrs_minecraft_vanilla_attributes",
+      "mcrs_minecraft_worldgen*",
+      "!mcrs_minecraft_worldgen_key"
+    ]
   }
 ]
