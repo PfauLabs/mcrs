@@ -8,8 +8,6 @@ use mcrs_minecraft_mesh_format::pass::Pass;
 use mcrs_minecraft_volume::{BlockVolume, LightVolume, SectionBlocks};
 use mcrs_voxel::{BlockPos, LocalPos, SectionPos};
 
-use crate::sloped::Sloped;
-
 pub(super) const BORDER: usize = SECTION_SIZE + 2;
 pub(super) const BORDER_VOLUME: usize = BORDER * BORDER * BORDER;
 pub(super) const COLUMNS: usize = BORDER * BORDER;
@@ -59,6 +57,12 @@ pub struct Scratch {
     pub(super) models_by_pass: [[Vec<u32>; FACE_GROUPS]; Pass::COUNT],
     pub(super) smooth_light: SmoothLight,
     pub(super) shade: CardinalLight,
+}
+
+pub(super) struct Sloped {
+    pub(super) cell: [i32; 3],
+    pub(super) corners: [f32; 4],
+    pub(super) flow: Option<f32>,
 }
 
 #[derive(Copy, Clone)]

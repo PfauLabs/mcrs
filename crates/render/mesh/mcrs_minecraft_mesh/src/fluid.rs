@@ -1,4 +1,3 @@
-use crate::sloped::Sloped;
 use mcrs_minecraft_core::{CardinalLight, Direction};
 use mcrs_minecraft_mesh_block::block::{BlockInfo, Fluid};
 use mcrs_minecraft_mesh_block::smooth_light::{CellLight, VertexLight};
@@ -13,7 +12,7 @@ use mcrs_minecraft_mesh_format::tint::Tint;
 use super::model::{self, UNGROUPED};
 use super::scratch::{
     COLUMNS, COVER_SEE_THROUGH, Columns, FLUID_AMOUNT, FLUID_KINDS, FLUID_LAVA, NOT_FLAT, Scratch,
-    block_info, border_index, cell, column_index, fluid_kind, put, section_cell, set_bit,
+    Sloped, block_info, border_index, cell, column_index, fluid_kind, put, section_cell, set_bit,
 };
 use super::sweep::{FLUID_KEY, PASS_KEY_BITS};
 use super::{Sink, cube};

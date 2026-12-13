@@ -5,7 +5,6 @@ mod fluid;
 mod model;
 mod pending_group;
 mod scratch;
-mod sloped;
 mod sweep;
 
 use crate::pending_group::PendingGroup;
