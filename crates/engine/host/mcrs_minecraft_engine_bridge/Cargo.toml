@@ -17,7 +17,6 @@ bytes.workspace = true
 mcrs_minecraft_engine_bus.workspace = true
 mcrs_minecraft_engine_cells.workspace = true
 mcrs_minecraft_engine_channel.workspace = true
-mcrs_minecraft_engine_dimension.workspace = true
 mcrs_minecraft_engine_host.workspace = true
 mcrs_minecraft_engine_session.workspace = true
 mcrs_minecraft_engine_shared.workspace = true

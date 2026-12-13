@@ -6283,7 +6283,6 @@ dependencies = [
  "mcrs_minecraft_engine_bus",
  "mcrs_minecraft_engine_cells",
  "mcrs_minecraft_engine_channel",
- "mcrs_minecraft_engine_dimension",
  "mcrs_minecraft_engine_host",
  "mcrs_minecraft_engine_session",
  "mcrs_minecraft_engine_shared",

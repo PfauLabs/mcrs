@@ -6,13 +6,14 @@ use bevy_ecs::message::MessageWriter;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::system::{Res, ResMut};
-use mcrs_minecraft_engine_dimension::TO_DIM_CAPACITY;
 use rustc_hash::FxHashMap;
 
 use mcrs_minecraft_engine_bus::ColumnRequest;
 use mcrs_minecraft_engine_cells::{TickDimensions, TickDimensionsSet};
 use mcrs_minecraft_engine_channel::{DimClosed, DimOpened, RoutedInput, ToDim};
 use mcrs_minecraft_engine_shared::InboundPlayerPacket;
+
+pub const TO_DIM_CAPACITY: usize = 4096;
 
 #[derive(Resource, Default)]
 pub struct DimInputs(FxHashMap<Entity, RoutedInput>);

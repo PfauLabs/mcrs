@@ -1,4 +1,3 @@
-mod channels;
 mod dimension;
 mod dimension_list;
 mod entity_births;
@@ -9,8 +8,6 @@ mod sub_app;
 mod world_save;
 mod world_seed;
 
-pub use channels::MAX_HELD_SERVERBOUND;
-pub use channels::TO_DIM_CAPACITY;
 pub use dimension::Dimension;
 pub use dimension::DimensionTypeConfig;
 pub use dimension::DimensionTypeId;

@@ -6,9 +6,9 @@ use bevy_ecs::message::Messages;
 use bevy_ecs::world::World;
 use bytes::Bytes;
 use mcrs_minecraft_engine_bridge::{
-    DimInputs, HostAnchorRef, SessionBundle, bridge_inbound_to_channel, forward_pending_inbound,
+    DimInputs, HostAnchorRef, MAX_HELD_SERVERBOUND, SessionBundle, TO_DIM_CAPACITY,
+    bridge_inbound_to_channel, forward_pending_inbound,
 };
-use mcrs_minecraft_engine_dimension::{MAX_HELD_SERVERBOUND, TO_DIM_CAPACITY};
 use mcrs_minecraft_engine_session::{
     Place, PlayerSession, PlayerSessionCounter, SessionAnchors, SessionPlacement,
 };
