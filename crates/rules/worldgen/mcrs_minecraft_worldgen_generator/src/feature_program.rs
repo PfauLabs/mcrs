@@ -184,22 +184,21 @@ impl FeatureProgram {
         }
 
         let tokens = tables.features.token.iter().flatten().count();
-        let carried: Vec<FixedBitSet> = tables
-            .features
-            .per_biome
-            .iter()
-            .map(|per_step| {
-                let mut bits = FixedBitSet::with_capacity(tokens);
-                for (step, present) in per_step.iter().enumerate() {
-                    bits.extend(
-                        present
-                            .ones()
-                            .map(|index| tables.features.token[step][index]),
-                    );
-                }
-                bits
-            })
-            .collect();
+        let carried: Vec<FixedBitSet> =
+            tables
+                .features
+                .per_biome
+                .iter()
+                .map(|per_step| {
+                    let mut bits = FixedBitSet::with_capacity(tokens);
+                    for (step, present) in per_step.iter().enumerate() {
+                        bits.extend(present.ones().filter_map(|index| {
+                            tables.features.token.get(step)?.get(index).copied()
+                        }));
+                    }
+                    bits
+                })
+                .collect();
 
         let moss_id = mcrs_minecraft_worldgen_feature::feature_keys::PALE_MOSS_PATCH
             .location()
@@ -241,16 +240,21 @@ impl FeatureProgram {
         })
     }
 
-    pub fn element(&self, id: ElementId) -> &CompiledElement {
-        &self.elements[id.0 as usize]
+    pub fn element(&self, id: ElementId) -> Option<&CompiledElement> {
+        self.elements.get(id.0 as usize)
     }
 
     pub fn structure(&self, id: StructureId) -> Option<&CompiledStructure> {
-        self.structures[usize::from(id.0)].as_ref()
+        self.structures
+            .get(usize::from(id.0))
+            .and_then(Option::as_ref)
     }
 
-    pub fn chain(&self, step: usize, index: usize) -> &[Modifier] {
-        &self.features[step][index].placement
+    pub fn chain(&self, step: usize, index: usize) -> Option<&[Modifier]> {
+        self.features
+            .get(step)?
+            .get(index)
+            .map(|node| node.placement.as_slice())
     }
 
     #[must_use]
@@ -278,7 +282,11 @@ impl FeatureProgram {
             self.token
                 .get(step)
                 .and_then(|row| row.get(index))
-                .is_some_and(|token| self.carried[slot].contains(*token))
+                .is_some_and(|token| {
+                    self.carried
+                        .get(slot)
+                        .is_some_and(|bits| bits.contains(*token))
+                })
         })
     }
 
@@ -289,7 +297,7 @@ impl FeatureProgram {
             .map(|(step, features)| {
                 let mut wanted = FixedBitSet::with_capacity(features.len());
                 for &slot in slots {
-                    if let Some(bits) = self.per_biome[slot].get(step) {
+                    if let Some(bits) = self.per_biome.get(slot).and_then(|row| row.get(step)) {
                         wanted.union_with(bits);
                     }
                 }

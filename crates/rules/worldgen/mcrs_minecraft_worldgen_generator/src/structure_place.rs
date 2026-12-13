@@ -64,7 +64,9 @@ pub fn place_structures<W: WorldGenVolume>(
         let Some((_, first)) = group.first() else {
             continue;
         };
-        let structure = &frozen.structures[usize::from(first.structure.0)];
+        let Some(structure) = frozen.structures.get(usize::from(first.structure.0)) else {
+            continue;
+        };
         if structure.step as usize != step {
             continue;
         }
@@ -90,16 +92,15 @@ fn desert_pyramid_sink(
     world_seed: i64,
     piece: &DesertPyramidPiece,
     structure: &FrozenStructure,
-) -> i32 {
+) -> Option<i32> {
     let PieceBox { min, max } = piece.bounds;
     let host = (min.x >> 4..=max.x >> 4)
         .flat_map(|x| (min.z >> 4..=max.z >> 4).map(move |z| ColumnPos::new(x, z)))
-        .min_by(|a, b| a.decoration_order(*b))
-        .expect("a box meets at least one column");
+        .min_by(|a, b| a.decoration_order(*b))?;
     let seed = decoration_seed(world_seed, host.x * 16, host.z * 16)
         .wrapping_add(i64::from(structure.step_index))
         .wrapping_add(10_000 * structure.step as i64);
-    WorldgenRandom::new(seed as u64).next_i32_bound(3)
+    Some(WorldgenRandom::new(seed as u64).next_i32_bound(3))
 }
 
 fn sunk_bounds(piece: &DesertPyramidPiece, sink: i32) -> PieceBox {
@@ -131,8 +132,12 @@ pub fn place_start<W: WorldGenVolume>(
     rng: &mut WorldgenRandom,
     liquid: LiquidSettings,
 ) {
-    let structure = &frozen.structures[usize::from(start.structure.0)];
-    let first = start.pieces[0].bounds();
+    let Some(structure) = frozen.structures.get(usize::from(start.structure.0)) else {
+        return;
+    };
+    let Some(first) = start.pieces.first().map(Piece::bounds) else {
+        return;
+    };
     let centre = first.block_box().center();
     let reference = IVec3::new(centre.x, first.min.y, centre.z);
     for piece in &start.pieces {
@@ -160,7 +165,9 @@ pub fn place_start<W: WorldGenVolume>(
                 else {
                     continue;
                 };
-                let sink = desert_pyramid_sink(blocks.world_seed, piece, structure);
+                let Some(sink) = desert_pyramid_sink(blocks.world_seed, piece, structure) else {
+                    continue;
+                };
                 let mut canvas = PieceCanvas {
                     volume: region,
                     spawns: &mut run.spawns,
@@ -253,10 +260,16 @@ pub fn place_start<W: WorldGenVolume>(
                 else {
                     continue;
                 };
+                let index = piece.template.0 as usize;
+                let (Some(template), Some(manifest)) =
+                    (frozen.templates.get(index), frozen.manifests.get(index))
+                else {
+                    continue;
+                };
                 paint_shipwreck(
                     chain,
-                    &frozen.templates[piece.template.0 as usize],
-                    &frozen.manifests[piece.template.0 as usize],
+                    template,
+                    manifest,
                     piece,
                     reference,
                     clip,
@@ -290,10 +303,13 @@ pub fn place_start<W: WorldGenVolume>(
                 else {
                     continue;
                 };
+                let Some(template) = frozen.templates.get(piece.template.0 as usize) else {
+                    continue;
+                };
                 place_ruined_portal(
                     blocks,
                     piece,
-                    &frozen.templates[piece.template.0 as usize],
+                    template,
                     region,
                     &mut run.spawns,
                     reference,
@@ -333,10 +349,16 @@ pub fn place_start<W: WorldGenVolume>(
                     continue;
                 };
                 let template = template.0 as usize;
+                let (Some(template), Some(manifest)) = (
+                    frozen.templates.get(template),
+                    frozen.manifests.get(template),
+                ) else {
+                    continue;
+                };
                 paint_igloo(
                     blocks,
-                    &frozen.templates[template],
-                    &frozen.manifests[template],
+                    template,
+                    manifest,
                     piece,
                     reference,
                     clip,
@@ -351,9 +373,12 @@ pub fn place_start<W: WorldGenVolume>(
                 else {
                     continue;
                 };
+                let Some(template) = frozen.templates.get(piece.template.0 as usize) else {
+                    continue;
+                };
                 paint_nether_fossil(
                     blocks,
-                    &frozen.templates[piece.template.0 as usize],
+                    template,
                     piece,
                     reference,
                     clip,
@@ -400,10 +425,16 @@ pub fn place_start<W: WorldGenVolume>(
                 else {
                     continue;
                 };
+                let index = piece.template.0 as usize;
+                let (Some(template), Some(manifest)) =
+                    (frozen.templates.get(index), frozen.manifests.get(index))
+                else {
+                    continue;
+                };
                 place_woodland_mansion_piece(
                     blocks,
-                    &frozen.templates[piece.template.0 as usize],
-                    &frozen.manifests[piece.template.0 as usize],
+                    template,
+                    manifest,
                     piece,
                     reference,
                     clip,
@@ -420,7 +451,9 @@ pub fn place_start<W: WorldGenVolume>(
                 let Piece::DesertPyramid(piece) = piece else {
                     continue;
                 };
-                let sink = desert_pyramid_sink(blocks.world_seed, piece, structure);
+                let Some(sink) = desert_pyramid_sink(blocks.world_seed, piece, structure) else {
+                    continue;
+                };
                 blocks.after_place(region, clip, sunk_bounds(piece, sink), piece.orientation);
             }
         }
@@ -451,7 +484,10 @@ pub fn place_element<W: WorldGenVolume>(
     rng: &mut WorldgenRandom,
     liquid: LiquidSettings,
 ) -> bool {
-    match program.element(element) {
+    let Some(element) = program.element(element) else {
+        return false;
+    };
+    match element {
         CompiledElement::Single {
             template,
             manifest,

@@ -8,6 +8,8 @@ use crate::world_tables::WorldTablesError;
 pub enum PlanError {
     #[error(transparent)]
     Tables(#[from] WorldTablesError),
+    #[error("the biome source names a biome or a parameter list that no registry holds")]
+    UnknownBiomeSource,
     #[error("the biome {0} has no loaded definition")]
     UnloadedBiome(ResourceLocationBuf),
     #[error("the feature steps do not resolve: {0}")]

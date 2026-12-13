@@ -155,7 +155,10 @@ fn leaf_distances(blocks: &BlockDefinitions, resolver: &Resolver<'_>) -> Compile
     let by_distance = property_table(blocks, "distance", ["1", "2", "3", "4", "5", "6", "7"]);
     for (state, value) in with_property(blocks, "distance") {
         if let PropertyValue::Int(distance) = value {
-            table.insert(state, *distance as u8, by_distance[&state.0]);
+            let Some(&row) = by_distance.get(&state.0) else {
+                continue;
+            };
+            table.insert(state, *distance as u8, row);
         }
     }
     for state in resolver

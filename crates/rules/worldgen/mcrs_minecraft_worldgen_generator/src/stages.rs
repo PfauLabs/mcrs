@@ -169,7 +169,11 @@ impl Decoration for FeatureDecoration {
             Some(tables) if tables.places_in(&steps) => starts,
             _ => &[],
         };
-        if starts.is_empty() && present[steps.clone()].iter().all(FixedBitSet::is_clear) {
+        if starts.is_empty()
+            && present
+                .get(steps.clone())
+                .is_none_or(|rows| rows.iter().all(FixedBitSet::is_clear))
+        {
             return;
         }
 
@@ -240,7 +244,7 @@ pub(crate) fn structure_tables(
     let frozen = inputs.tables.structures.as_ref()?;
     let biomes = inputs.registries.registry::<BiomeFile>()?;
     let mut mask = FixedBitSet::with_capacity(biomes.len());
-    for name in possible_biomes(source, inputs.registries, &inputs.tables.parameter_lists) {
+    for name in possible_biomes(source, inputs.registries, &inputs.tables.parameter_lists)? {
         if let Some(id) = biomes.by_name(&name) {
             mask.insert(id.index());
         }
@@ -282,7 +286,8 @@ pub(crate) fn feature_program(
     world: &WorldStates,
 ) -> Result<FeatureProgram, PlanError> {
     let registries = inputs.registries;
-    let biome_order = possible_biomes(source, registries, &inputs.tables.parameter_lists);
+    let biome_order = possible_biomes(source, registries, &inputs.tables.parameter_lists)
+        .ok_or(PlanError::UnknownBiomeSource)?;
     let biome_files = registries.registry::<BiomeFile>();
     let steps = biome_order
         .iter()

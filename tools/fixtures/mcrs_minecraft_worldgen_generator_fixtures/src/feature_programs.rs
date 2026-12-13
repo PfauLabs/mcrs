@@ -151,7 +151,9 @@ pub fn possible_biome_mask(source: &mcrs_minecraft_biome::source::BiomeSource) -
         source,
         registries,
         parameter_lists(),
-    ) {
+    )
+    .unwrap()
+    {
         mask.insert(biome_id(registries, name.as_str()).unwrap().index());
     }
     mask

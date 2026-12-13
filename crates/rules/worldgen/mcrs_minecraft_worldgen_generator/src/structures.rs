@@ -722,9 +722,10 @@ pub fn live_sets(
                 .iter()
                 .map(|(structure, _)| *structure)
                 .filter(|structure| {
-                    !frozen.structures[usize::from(structure.0)]
-                        .biomes
-                        .is_disjoint(biomes)
+                    frozen
+                        .structures
+                        .get(usize::from(structure.0))
+                        .is_some_and(|found| !found.biomes.is_disjoint(biomes))
                 })
                 .collect();
             (!candidates.is_empty()).then_some((SetId(index), candidates))

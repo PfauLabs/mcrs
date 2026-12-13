@@ -417,7 +417,14 @@ impl Generator {
                 else {
                     return false;
                 };
-                let rotation = rotations[rng.next_i32_bound(rotations.len() as i32) as usize];
+                if rotations.is_empty() {
+                    return false;
+                }
+                let Some(&rotation) =
+                    rotations.get(rng.next_i32_bound(rotations.len() as i32) as usize)
+                else {
+                    return false;
+                };
                 let half = |axis: usize| i32::from(template.size[axis]) / 2;
                 let position = *at
                     + rotation.rotate(Direction::West).normal() * half(0)
@@ -460,7 +467,15 @@ fn place_fossil<W: WorldGenVolume>(
     spawns: &mut Vec<GeneratedEntity>,
 ) -> bool {
     let rotation = mcrs_minecraft_worldgen_structure::orient::random_rotation(rng);
-    let (fossil, overlay) = &config.pairs[rng.next_i32_bound(config.pairs.len() as i32) as usize];
+    if config.pairs.is_empty() {
+        return false;
+    }
+    let Some((fossil, overlay)) = config
+        .pairs
+        .get(rng.next_i32_bound(config.pairs.len() as i32) as usize)
+    else {
+        return false;
+    };
     let extent = region.extent();
     let chunk_min = IVec3::new(
         at.x.div_euclid(16) * 16,

@@ -25,37 +25,35 @@ pub fn possible_biomes(
     source: &BiomeSource,
     registries: &Registries,
     lists: &ParameterLists,
-) -> Vec<ResourceLocationBuf> {
+) -> Option<Vec<ResourceLocationBuf>> {
     let named = |id: &mcrs_minecraft_resource_id::Id<
         mcrs_minecraft_worldgen_key::registry_keys::Biome,
-    >| {
-        Namer::name(registries, *id)
-            .unwrap_or_else(|| panic!("the biome registry holds no entry numbered {}", id.index()))
-            .clone()
-    };
+    >| Namer::name(registries, *id).cloned();
     let listed: Vec<ResourceLocationBuf> = match source {
-        BiomeSource::MultiNoise(MultiNoiseBiomeSource::Biomes(entries)) => {
-            entries.iter().map(|entry| named(&entry.biome)).collect()
-        }
+        BiomeSource::MultiNoise(MultiNoiseBiomeSource::Biomes(entries)) => entries
+            .iter()
+            .map(|entry| named(&entry.biome))
+            .collect::<Option<_>>()?,
         BiomeSource::MultiNoise(MultiNoiseBiomeSource::Preset(list)) => {
-            match lists.get(list.index()) {
-                Some(list) => preset_biomes(list.preset.parameter_list()),
-                None => panic!("no parameter list is numbered {}", list.index()),
-            }
+            preset_biomes(lists.get(list.index())?.preset.parameter_list())
         }
         BiomeSource::TheEnd => END_BIOMES
             .iter()
             .map(|biome| biome.location().to_buf())
             .collect(),
-        BiomeSource::Fixed { biome } => vec![named(biome)],
-        BiomeSource::Beta { land_biomes, .. } => land_biomes.iter().map(named).collect(),
+        BiomeSource::Fixed { biome } => vec![named(biome)?],
+        BiomeSource::Beta { land_biomes, .. } => {
+            land_biomes.iter().map(named).collect::<Option<_>>()?
+        }
     };
 
     let mut seen = std::collections::HashSet::new();
-    listed
-        .into_iter()
-        .filter(|id| seen.insert(id.clone()))
-        .collect()
+    Some(
+        listed
+            .into_iter()
+            .filter(|id| seen.insert(id.clone()))
+            .collect(),
+    )
 }
 
 fn preset_biomes(
@@ -100,6 +98,7 @@ mod tests {
             mcrs_minecraft_registry_fixtures::test_registries(),
             mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::parameter_lists(),
         )
+        .unwrap_or_default()
         .iter()
         .map(|id| id.as_str().to_owned())
         .collect()

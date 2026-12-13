@@ -168,7 +168,7 @@ pub fn place<W: WorldGenVolume, R: Random>(
 pub fn decorate<'a, W: WorldGenVolume>(
     present: &[FixedBitSet],
     steps: Range<usize>,
-    chain: impl Fn(usize, usize) -> &'a [Modifier],
+    chain: impl Fn(usize, usize) -> Option<&'a [Modifier]>,
     carries: impl Fn(u16, usize, usize) -> bool,
     volume: &mut W,
     scratch: &mut PlacerScratch,
@@ -185,9 +185,12 @@ pub fn decorate<'a, W: WorldGenVolume>(
                 .wrapping_add(index as i64)
                 .wrapping_add(10_000 * step as i64);
             let mut rng = WorldgenRandom::new(seed as u64);
+            let Some(modifiers) = chain(step, index) else {
+                continue;
+            };
             let carry = |biome: u16| carries(biome, step, index);
             place(
-                chain(step, index),
+                modifiers,
                 volume,
                 scratch,
                 origin,
@@ -542,7 +545,7 @@ mod tests {
                 decorate(
                     &present,
                     range.clone(),
-                    |step, index| &steps[step][index],
+                    |step, index| steps.get(step)?.get(index).map(Vec::as_slice),
                     |_, _, _| true,
                     &mut volume,
                     &mut scratch,

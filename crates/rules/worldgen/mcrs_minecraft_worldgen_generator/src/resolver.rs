@@ -132,15 +132,18 @@ fn mossy_carpet_states(resolver: &Resolver<'_>) -> Compiled<Option<MossyCarpetSt
         by_state.insert(state.0, shape);
     }
 
-    let mut attaches = Vec::with_capacity(4);
-    for direction in Direction::HORIZONTAL {
-        attaches.push(resolver.mask(StateQuery::SturdyFace(direction.opposite()))?);
-    }
+    let [north, east, south, west] = Direction::HORIZONTAL;
+    let attaches = [
+        resolver.mask(StateQuery::SturdyFace(north.opposite()))?,
+        resolver.mask(StateQuery::SturdyFace(east.opposite()))?,
+        resolver.mask(StateQuery::SturdyFace(south.opposite()))?,
+        resolver.mask(StateQuery::SturdyFace(west.opposite()))?,
+    ];
 
     Ok(Some(MossyCarpetStates {
         by_shape,
         by_state,
-        attaches: attaches.try_into().expect("four horizontals"),
+        attaches,
         air: resolver.default_state_of(Block::Air.id()),
         world_seed: resolver.world_seed,
     }))
