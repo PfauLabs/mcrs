@@ -4771,7 +4771,6 @@ name = "mcrs_minecraft_chunk"
 version = "0.5.8"
 dependencies = [
  "bevy_ecs",
- "mcrs_minecraft_resource",
  "mcrs_voxel",
  "rustc-hash 2.1.1",
 ]
@@ -6105,7 +6104,6 @@ name = "mcrs_minecraft_decorated_pot_pattern_key"
 version = "0.5.8"
 dependencies = [
  "mcrs_minecraft_resource",
- "mcrs_minecraft_static_registry",
 ]
 
 [[package]]
@@ -9882,8 +9880,6 @@ dependencies = [
  "mcrs_minecraft_block",
  "mcrs_minecraft_block_key",
  "mcrs_minecraft_codec",
- "mcrs_minecraft_core",
- "mcrs_minecraft_entity",
  "mcrs_minecraft_entity_data_key",
  "mcrs_minecraft_entity_type_key",
  "mcrs_minecraft_game_mode",
@@ -10020,7 +10016,6 @@ dependencies = [
  "criterion",
  "glam",
  "mcrs_minecraft_attribute_key",
- "mcrs_minecraft_banner_pattern",
  "mcrs_minecraft_block_key",
  "mcrs_minecraft_chunk",
  "mcrs_minecraft_client_jar",
@@ -10029,7 +10024,6 @@ dependencies = [
  "mcrs_minecraft_container_click",
  "mcrs_minecraft_core",
  "mcrs_minecraft_dimension_key",
- "mcrs_minecraft_enchantment_key",
  "mcrs_minecraft_entity",
  "mcrs_minecraft_entity_attribute",
  "mcrs_minecraft_entity_data_key",
@@ -10075,7 +10069,6 @@ dependencies = [
  "mcrs_minecraft_wire",
  "mcrs_test_alloc",
  "mcrs_voxel",
- "rand 0.10.0",
  "serde",
  "serde_json",
  "uuid",
@@ -10154,7 +10147,6 @@ version = "0.5.8"
 dependencies = [
  "mcrs_minecraft_codec",
  "mcrs_minecraft_item_key",
- "mcrs_minecraft_recipe_key",
  "mcrs_minecraft_registries",
  "mcrs_minecraft_resource",
  "mcrs_minecraft_resource_id",
@@ -11051,7 +11043,6 @@ dependencies = [
  "mcrs_minecraft_codec",
  "mcrs_minecraft_random",
  "mcrs_minecraft_registries",
- "mcrs_minecraft_resource",
  "mcrs_minecraft_snbt",
  "mcrs_minecraft_value_provider_key",
  "serde",
@@ -12100,7 +12091,6 @@ dependencies = [
  "bevy_reflect",
  "mcrs_minecraft_block_predicate",
  "mcrs_minecraft_codec",
- "mcrs_minecraft_dimension",
  "mcrs_minecraft_noise",
  "mcrs_minecraft_numeric",
  "mcrs_minecraft_registries",
@@ -12495,7 +12485,6 @@ dependencies = [
  "mcrs_minecraft_random",
  "mcrs_minecraft_registries",
  "mcrs_minecraft_resource",
- "mcrs_minecraft_resource_id",
  "mcrs_minecraft_structure_piece",
  "mcrs_minecraft_value_provider",
  "mcrs_minecraft_worldgen_density_function",

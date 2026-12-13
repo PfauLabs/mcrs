@@ -11,7 +11,6 @@ doctest = false
 workspace = true
 
 [dependencies]
-mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_codec.workspace = true
 mcrs_minecraft_value_provider_key.workspace = true
 mcrs_minecraft_snbt.workspace = true

@@ -19,4 +19,3 @@ mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_resource_id.workspace = true
 mcrs_minecraft_wire.workspace = true
 serde = { workspace = true, features = ["derive"] }
-mcrs_minecraft_recipe_key.workspace = true
