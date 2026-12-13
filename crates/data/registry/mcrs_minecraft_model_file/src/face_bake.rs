@@ -62,7 +62,7 @@ pub fn bake_elements(
 }
 
 #[must_use]
-pub fn draws_face(element: &Element, direction: Direction) -> bool {
+pub(crate) fn draws_face(element: &Element, direction: Direction) -> bool {
     let axis = axis_index(direction);
     let from = element.from.to_array();
     let to = element.to.to_array();
@@ -82,7 +82,7 @@ fn normal(direction: Direction) -> DVec3 {
 }
 
 #[must_use]
-pub fn box_face_corners(direction: Direction, lo: DVec3, hi: DVec3) -> [DVec3; 4] {
+pub(crate) fn box_face_corners(direction: Direction, lo: DVec3, hi: DVec3) -> [DVec3; 4] {
     let (right, up) = face_axes(direction);
     let corner = |top: bool, at_right: bool| {
         let mut point = if direction.is_positive() { hi } else { lo };

@@ -76,11 +76,11 @@ impl<R: Registered, V: FromWire<Wire: Clone>> FromWire for Ref<Resolved, R, V> {
     }
 }
 
-pub fn encode_holder_id(reference: Option<u16>, w: impl Write) -> Result<()> {
+fn encode_holder_id(reference: Option<u16>, w: impl Write) -> Result<()> {
     VarInt(reference.map_or(0, |id| i32::from(id).saturating_add(1))).encode(w)
 }
 
-pub fn decode_holder_id(r: &mut &[u8]) -> Result<Option<u16>> {
+fn decode_holder_id(r: &mut &[u8]) -> Result<Option<u16>> {
     let VarInt(raw) = VarInt::decode(r)?;
     if raw == 0 {
         return Ok(None);

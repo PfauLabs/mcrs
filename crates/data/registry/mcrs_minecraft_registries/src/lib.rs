@@ -38,7 +38,7 @@ pub use registry::{DataValue, Entries, Names, Registry};
 pub use source::Source;
 pub use tag_entry::TagEntry;
 pub use tags::{IdSet, Tags};
-pub use wire::{Wire, WireSet, decode_holder_id, encode_holder_id};
+pub use wire::{Wire, WireSet};
 
 #[doc(hidden)]
 pub use mcrs_minecraft_static_registry::{__serde, __wire};
