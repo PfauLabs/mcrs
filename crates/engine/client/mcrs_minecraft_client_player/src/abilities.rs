@@ -2,10 +2,9 @@ use bevy::prelude::*;
 use mcrs_minecraft_game_mode::Abilities;
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
-    ClientboundGameEvent, ClientboundLogin, ClientboundPlayerAbilities, ClientboundRespawn,
+    ClientboundGameEvent, ClientboundPlayerAbilities,
 };
 use mcrs_minecraft_protocol_clientbound::game_event::GameEventKind;
-use mcrs_minecraft_protocol_field::player::PlayerSpawnInfo;
 
 use crate::local_motion::{LocalMotion, flight_after_change};
 use mcrs_minecraft_client_session::Player;
@@ -19,34 +18,6 @@ pub(crate) fn received(abilities: Abilities, packet: ClientboundPlayerAbilities)
         flying_speed: packet.flying_speed,
         walking_speed: packet.walking_speed,
         ..abilities
-    }
-}
-
-pub(crate) fn on_login(
-    event: On<Received<ClientboundLogin>>,
-    player: Query<Entity, With<Player>>,
-    commands: Commands,
-) {
-    if let Some(login) = event.packet() {
-        spawned(&login.player_spawn_info, player, commands);
-    }
-}
-
-pub(crate) fn on_respawn(
-    event: On<Received<ClientboundRespawn>>,
-    player: Query<Entity, With<Player>>,
-    commands: Commands,
-) {
-    if let Some(respawn) = event.packet() {
-        spawned(&respawn.player_spawn_info, player, commands);
-    }
-}
-
-fn spawned(info: &PlayerSpawnInfo, player: Query<Entity, With<Player>>, mut commands: Commands) {
-    if let Ok(player) = player.single() {
-        commands
-            .entity(player)
-            .insert(Abilities::new(info.game_mode));
     }
 }
 

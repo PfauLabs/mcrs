@@ -1,4 +1,3 @@
-use bevy::math::DVec2;
 use bevy::prelude::*;
 
 #[derive(Resource, Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -35,16 +34,4 @@ impl MovementInput {
             sprint: self.sprint || other.sprint,
         }
     }
-
-    pub fn move_vector(self) -> DVec2 {
-        DVec2::new(
-            impulse(self.left, self.right),
-            impulse(self.forward, self.backward),
-        )
-        .normalize_or_zero()
-    }
-}
-
-fn impulse(positive: bool, negative: bool) -> f64 {
-    f64::from(i8::from(positive) - i8::from(negative))
 }
