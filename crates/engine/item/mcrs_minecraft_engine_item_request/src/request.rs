@@ -4,7 +4,12 @@ use mcrs_minecraft_inventory_transaction::MAX_OPS;
 use mcrs_minecraft_inventory_transaction::Op;
 
 use crate::RequestId;
-use crate::RequestKind;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum RequestKind {
+    Action,
+    Close,
+}
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Request {
