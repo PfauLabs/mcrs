@@ -36,9 +36,13 @@ use mcrs_minecraft_volume::BlockVolume;
 use mcrs_voxel::BlockPos;
 use mcrs_voxel::ColumnPos;
 
-use crate::gui_scale::GuiScale;
-use crate::meshed::Meshed;
 use crate::reply;
+
+#[derive(Resource, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct GuiScale(pub u32);
+
+#[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Meshed(pub bool);
 
 pub(crate) const TERRAIN_RADIUS: i32 = 2;
 

@@ -1,6 +1,8 @@
+use std::fs;
 use std::io;
 use std::io::Read;
 use std::io::Write;
+use std::os::unix::fs::FileTypeExt;
 use std::os::unix::net::UnixListener;
 use std::os::unix::net::UnixStream;
 
@@ -15,7 +17,6 @@ use crate::controlled_client::ControlledClient;
 use crate::controlled_client::Missing;
 use crate::input_script::InputScript;
 use crate::input_script::InputWriters;
-use crate::listener;
 use crate::reply::Reply;
 use crate::reply::Target;
 use crate::request::Request;
@@ -67,7 +68,7 @@ enum Line {
 
 impl Control {
     pub fn bind(address: &str) -> io::Result<Self> {
-        let listener = listener::bind(address)?;
+        let listener = bind_listener(address)?;
         info!(address, "control socket");
         Ok(Self {
             listener,
@@ -81,7 +82,7 @@ impl Control {
 
 impl Drop for Control {
     fn drop(&mut self) {
-        if let Err(error) = listener::remove(&self.address) {
+        if let Err(error) = remove_listener(&self.address) {
             error!(address = self.address, %error, "the control socket stays on disk");
         }
     }
@@ -340,6 +341,38 @@ fn queue<'a>(request: Request<'a>, script: &mut InputScript) -> Option<Request<'
         request => return Some(request),
     }
     None
+}
+
+fn bind_listener(address: &str) -> io::Result<UnixListener> {
+    match fs::symlink_metadata(address) {
+        Ok(metadata) if metadata.file_type().is_socket() => {
+            if UnixStream::connect(address).is_ok() {
+                return Err(io::Error::new(
+                    io::ErrorKind::AddrInUse,
+                    "another process serves the control socket",
+                ));
+            }
+            fs::remove_file(address)?;
+        }
+        Ok(_) => {
+            return Err(io::Error::new(
+                io::ErrorKind::AlreadyExists,
+                "the control path holds a file that is not a socket",
+            ));
+        }
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+        Err(error) => return Err(error),
+    }
+    let listener = UnixListener::bind(address)?;
+    listener.set_nonblocking(true)?;
+    Ok(listener)
+}
+
+fn remove_listener(address: &str) -> io::Result<()> {
+    match fs::remove_file(address) {
+        Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
+        _ => Ok(()),
+    }
 }
 
 #[cfg(test)]
