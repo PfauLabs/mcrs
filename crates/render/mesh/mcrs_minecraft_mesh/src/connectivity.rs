@@ -1,4 +1,4 @@
-use crate::axis_mut;
+use crate::quad_sink::axis_mut;
 use mcrs_minecraft_mesh_format::pack::SECTION_SIZE;
 
 use super::scratch::{BORDER_VOLUME, border_index, cell};

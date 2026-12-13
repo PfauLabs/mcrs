@@ -1,4 +1,4 @@
-use crate::axis_mut;
+use crate::quad_sink::axis_mut;
 use mcrs_minecraft_core::CardinalLight;
 use mcrs_minecraft_mesh_block::block::{AIR, BlockInfo, face_axes};
 use mcrs_minecraft_mesh_block::smooth_light::{CellLight, LightState, Sample, SmoothLight};

@@ -9,13 +9,14 @@ use mcrs_minecraft_mesh_format::pack::{
 use mcrs_minecraft_mesh_format::pass::Pass;
 use mcrs_minecraft_mesh_format::tint::Tint;
 
+use super::cube;
 use super::model::{self, UNGROUPED};
 use super::scratch::{
     COLUMNS, COVER_SEE_THROUGH, Columns, FLUID_AMOUNT, FLUID_KINDS, FLUID_LAVA, NOT_FLAT, Scratch,
     Sloped, block_info, border_index, cell, column_index, fluid_kind, put, section_cell, set_bit,
 };
 use super::sweep::{FLUID_KEY, PASS_KEY_BITS};
-use super::{Sink, cube};
+use crate::quad_sink::Sink;
 use mcrs_minecraft_mesh_format::face_shade::face_normal;
 
 const FLUID_FULL: u8 = 9;
@@ -471,8 +472,9 @@ fn fluid_light(first: u8, second: u8, emission: u8) -> VertexLight {
 #[cfg(test)]
 mod tests {
     use super::{FLUID_FULL, SIDE_CORNERS, drop_steps, side_corner_xz};
+    use crate::Scratch;
     use crate::model::fixed;
-    use crate::{Scratch, mesh_world, one_section_world};
+    use crate::section_mesh::{mesh_world, one_section_world};
     use mcrs_minecraft_core::Direction as Dir;
     use mcrs_minecraft_mesh_block::block::{BlockInfo, Fluid};
     use mcrs_minecraft_mesh_block::cube_face::CubeFace;

@@ -1,4 +1,4 @@
-use crate::axis_mut;
+use crate::quad_sink::axis_mut;
 use mcrs_minecraft_mesh_block::block::{BlockInfo, face_axes};
 use mcrs_minecraft_mesh_format::pack::SECTION_SIZE;
 use mcrs_minecraft_mesh_format::pack::{
@@ -7,8 +7,8 @@ use mcrs_minecraft_mesh_format::pack::{
 };
 use mcrs_minecraft_mesh_format::pass::Pass;
 
-use super::Sink;
 use super::scratch::{Columns, Scratch, column_index, face_axis};
+use crate::quad_sink::Sink;
 
 pub(super) const PASS_KEY_BITS: u8 = 2;
 pub(super) const PASS_KEY: u8 = (1 << PASS_KEY_BITS) - 1;
@@ -195,7 +195,8 @@ fn pack_quad(
 #[cfg(test)]
 mod tests {
     use super::{pack_quad, quad_anchor};
-    use crate::{Scratch, mesh_world, one_section_world};
+    use crate::Scratch;
+    use crate::section_mesh::{mesh_world, one_section_world};
     use mcrs_minecraft_mesh_block::block::BlockInfo;
     use mcrs_minecraft_mesh_block::cube_face::CubeFace;
     use mcrs_minecraft_mesh_format::pack::{

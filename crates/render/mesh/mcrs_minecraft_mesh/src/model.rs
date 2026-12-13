@@ -7,11 +7,9 @@ use mcrs_minecraft_mesh_format::pack::{
 };
 use mcrs_minecraft_mesh_format::pass::Pass;
 
-use super::Sink;
 use super::scratch::{FACE_GROUPS, Scratch, block_info, border_index, cell};
+use crate::quad_sink::Sink;
 use mcrs_minecraft_mesh_format::face_shade::face_normal;
-
-pub const WORDS_PER_QUAD: usize = 3 * 4;
 
 pub(super) const UNGROUPED: usize = FACE_GROUPS - 1;
 
@@ -151,7 +149,8 @@ pub(super) fn fixed(value: f32) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::fixed;
-    use crate::{Scratch, mesh_world, one_section_world};
+    use crate::Scratch;
+    use crate::section_mesh::{mesh_world, one_section_world};
     use glam::Vec3;
     use mcrs_minecraft_core::Direction;
     use mcrs_minecraft_mesh_block::block::BlockInfo;

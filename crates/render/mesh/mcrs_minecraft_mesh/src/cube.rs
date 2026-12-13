@@ -8,9 +8,9 @@ use mcrs_minecraft_mesh_format::pack::{
     FACE_SPRITE, FACE_TINT, FACE_UV, FACE_WORDS, MODEL_STEPS,
 };
 
-use super::Sink;
 use super::scratch::{Columns, Scratch, block_info, border_index, cell};
 use super::sweep::PASS_KEY_BITS;
+use crate::quad_sink::Sink;
 use mcrs_minecraft_mesh_format::face_shade::face_normal;
 
 impl Scratch {
