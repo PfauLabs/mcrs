@@ -1,22 +1,19 @@
+use crate::item_rules::ItemRules;
+use crate::keyed_seed::{self, KeyedSeed};
+use crate::loot_scratch::LootScratch;
+use crate::table::{Evaluation, Table};
 use core::fmt;
-
 use mcrs_minecraft_block::definition::LootId;
 use mcrs_minecraft_item_stack::ItemStack;
-use mcrs_minecraft_loot::registry_keys::{LootTable, NamedItemModifier};
+use mcrs_minecraft_loot::registry_keys::{LootCondition, LootTable, NamedItemModifier};
 use mcrs_minecraft_loot_condition::{
-    ConditionEvaluation, ContextParam, ContextParams, LootContext, LootInputs, LootWorld,
-    NamedEntries,
+    Condition, ConditionEvaluation, ContextParam, ContextParams, LootContext, LootInputs,
+    LootWorld, NamedEntries,
 };
 use mcrs_minecraft_predicate::PredicateScratch;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
 use mcrs_minecraft_resource_id::Id;
-
-use crate::item_rules::ItemRules;
-use crate::keyed_seed::{self, KeyedSeed};
-use crate::loot_scratch::LootScratch;
-use crate::predicate_ref::PredicateRef;
-use crate::table::{Evaluation, Table};
 
 #[derive(Debug, Clone)]
 pub struct LootTables {
@@ -167,3 +164,9 @@ impl fmt::Display for RollError {
 }
 
 impl core::error::Error for RollError {}
+
+#[derive(Clone, Copy, Debug)]
+pub enum PredicateRef<'a> {
+    Named(Id<LootCondition>),
+    Baked(&'a Condition),
+}
