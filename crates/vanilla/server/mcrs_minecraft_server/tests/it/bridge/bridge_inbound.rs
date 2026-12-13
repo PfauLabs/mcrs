@@ -12,16 +12,16 @@ use mcrs_minecraft_engine_bridge::{
     DimInputs, HostAnchorRef, OutboundQueue, SessionBundle, bridge_inbound,
 };
 use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
+use mcrs_minecraft_engine_connection::BridgeTelemetry;
+use mcrs_minecraft_engine_connection::run_event_loop;
+use mcrs_minecraft_engine_connection::{InboundPacketRate, InboundRateLimit};
+use mcrs_minecraft_engine_connection::{NetworkPlugin, ServerSideConnection};
 use mcrs_minecraft_engine_session::{Place, PlayerSessionCounter, Session, SessionPlacement};
 use mcrs_minecraft_engine_shared::InboundPlayerPacket;
 use mcrs_minecraft_nbt::NbtBudget;
 use mcrs_minecraft_network::event::Received;
-use mcrs_minecraft_network::inbound_rate::{InboundPacketRate, InboundRateLimit};
-use mcrs_minecraft_network::metrics::{BridgeTelemetry, PacketDispatcher};
-use mcrs_minecraft_network::run_event_loop;
-use mcrs_minecraft_network::{
-    ConnectionState, NetworkPlugin, ReceivedPacket, ServerSideConnection,
-};
+use mcrs_minecraft_network::metrics::PacketDispatcher;
+use mcrs_minecraft_network::{ConnectionState, ReceivedPacket};
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::LoginVersion;
 use mcrs_minecraft_protocol::Packet;

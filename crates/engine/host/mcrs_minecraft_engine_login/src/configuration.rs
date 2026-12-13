@@ -16,15 +16,16 @@ use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_engine_bridge::{DimInputs, HostAnchorRef, admit_placed_players};
 use mcrs_minecraft_engine_cells::place_joining_players;
 use mcrs_minecraft_engine_channel::{JoinPlaced, JoinRequested};
+use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_entity::{Rotation, Transform};
 use mcrs_minecraft_engine_player_flow::PersistedSnapshotExt;
 use mcrs_minecraft_engine_player_state::ClientInfo;
 use mcrs_minecraft_engine_registries::{KnownPacks, SyncedRegistries};
 use mcrs_minecraft_engine_session::{Place, PlayerViewDistance, Session, SessionPlacement};
 use mcrs_minecraft_engine_shared::{GameProfile, PersistedError, PersistedSnapshot};
+use mcrs_minecraft_network::ConnectionState;
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_network::identity;
-use mcrs_minecraft_network::{ConnectionState, ServerSideConnection};
 use mcrs_minecraft_protocol::packets::common::Brand;
 use mcrs_minecraft_protocol::packets::common::clientbound::Payload;
 use mcrs_minecraft_protocol::packets::configuration::clientbound::{
@@ -55,7 +56,7 @@ impl Plugin for ConfigurationStatePlugin {
         app.add_systems(
             bevy_app::FixedPreUpdate,
             start_configuration()
-                .after(mcrs_minecraft_network::NetworkSet::SpawnConnections)
+                .after(mcrs_minecraft_engine_connection::NetworkSet::SpawnConnections)
                 .before(crate::keep_alive::handle_keepalive),
         );
         app.add_observer(on_known_packs_response);

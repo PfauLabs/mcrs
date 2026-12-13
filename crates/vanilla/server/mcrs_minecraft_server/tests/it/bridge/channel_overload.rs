@@ -9,11 +9,12 @@ use mcrs_minecraft_engine_bridge::{
     DimInputs, HostAnchorRef, MAX_HELD_SERVERBOUND, SessionBundle, TO_DIM_CAPACITY,
     bridge_inbound_to_channel, forward_pending_inbound,
 };
+use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_session::{
     Place, PlayerSession, PlayerSessionCounter, SessionAnchors, SessionPlacement,
 };
 use mcrs_minecraft_engine_shared::InboundPlayerPacket;
-use mcrs_minecraft_network::{Instant, ServerSideConnection};
+use mcrs_minecraft_network::Instant;
 
 fn build_world() -> World {
     let mut world = World::new();

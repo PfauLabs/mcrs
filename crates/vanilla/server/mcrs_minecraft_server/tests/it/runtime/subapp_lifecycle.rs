@@ -6,6 +6,7 @@ use bevy_ecs::prelude::*;
 use bevy_time::{Fixed, Time};
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_engine_cells::{DimCells, DimSubAppHandle};
+use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_dimension::{DimDespawnQueue, Dimension, DimensionList};
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_registries::WorldClockPlugin;
@@ -15,7 +16,6 @@ use mcrs_minecraft_engine_session::{PlayerSessionCounter, Session};
 use mcrs_minecraft_engine_shared::InboundPlayerSpawn;
 use mcrs_minecraft_environment::{ClockTime, WorldClocks};
 use mcrs_minecraft_environment_key::registry_keys::WorldClock as WorldClockKey;
-use mcrs_minecraft_network::ServerSideConnection;
 use mcrs_minecraft_registries::{CurrentRegistries, Registries, Resolver};
 use mcrs_minecraft_resource_id::Id;
 

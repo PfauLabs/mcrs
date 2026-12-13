@@ -7,6 +7,8 @@ use mcrs_minecraft_engine_access::{
 };
 use mcrs_minecraft_engine_bridge::{DimInputs, DisconnectProtocolPlugin, HostAnchorRef};
 use mcrs_minecraft_engine_channel::ToDim;
+use mcrs_minecraft_engine_connection::ServerSideConnection;
+use mcrs_minecraft_engine_connection::run_event_loop;
 use mcrs_minecraft_engine_edge::forget_departures;
 use mcrs_minecraft_engine_login::LoginState;
 use mcrs_minecraft_engine_login::configuration::on_configuration_ack;
@@ -19,8 +21,7 @@ use mcrs_minecraft_engine_shared::{
 };
 use mcrs_minecraft_network::OutboundReceiver;
 use mcrs_minecraft_network::metrics::PacketDispatcher;
-use mcrs_minecraft_network::run_event_loop;
-use mcrs_minecraft_network::{ConnectionState, ReceivedPacket, ServerSideConnection};
+use mcrs_minecraft_network::{ConnectionState, ReceivedPacket};
 use mcrs_minecraft_protocol::decode::{PacketDecoder, PacketFrame};
 use mcrs_minecraft_protocol::packets::common::serverbound::ClientInformation;
 use mcrs_minecraft_protocol::packets::configuration;
@@ -55,7 +56,7 @@ fn server(host: Option<SingleplayerProfile>) -> App {
     let mut app = App::new();
     app.add_plugins(LoginPlugin::offline());
     app.add_plugins(AccessPlugin::default());
-    app.init_resource::<mcrs_minecraft_network::metrics::BridgeTelemetry>();
+    app.init_resource::<mcrs_minecraft_engine_connection::BridgeTelemetry>();
     app.init_resource::<mcrs_minecraft_engine_session::PlayerSessionCounter>();
     app.add_message::<InboundPlayerDespawn>();
     app.add_message::<OutboundPlayerAttached>();

@@ -1,7 +1,7 @@
 use crate::support::{handshake, server};
 use bevy_app::FixedPreUpdate;
 use mcrs_minecraft_core::VERSION;
-use mcrs_minecraft_network::{NetworkPlugin, ServerSideConnection};
+use mcrs_minecraft_engine_connection::{NetworkPlugin, ServerSideConnection};
 use mcrs_minecraft_protocol::PROTOCOL_26_3;
 use mcrs_minecraft_protocol::handshake::Intent;
 use mcrs_minecraft_protocol::packets::login::clientbound::ClientboundLoginDisconnect;

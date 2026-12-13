@@ -1,7 +1,8 @@
 use bevy_ecs::message::Messages;
 use bevy_ecs::world::World;
+use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_session::{PlayerSession, Session, SessionAnchors, SessionPlacement};
-use mcrs_minecraft_network::{ConnectionState, ServerSideConnection};
+use mcrs_minecraft_network::ConnectionState;
 use mcrs_minecraft_text::Text;
 
 use mcrs_minecraft_engine_bridge::SessionConnection;

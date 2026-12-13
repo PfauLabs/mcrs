@@ -69,7 +69,7 @@ fn packet_target_missing_queue_counted() {
     let (_, session) = register_player(&mut world, socket_no_queue, dim);
 
     let before = world
-        .resource::<mcrs_minecraft_network::metrics::BridgeTelemetry>()
+        .resource::<mcrs_minecraft_engine_connection::BridgeTelemetry>()
         .outbound_no_queue_total;
 
     write_packet(
@@ -83,7 +83,7 @@ fn packet_target_missing_queue_counted() {
     run_system(&mut world, bridge_outbound);
 
     let after = world
-        .resource::<mcrs_minecraft_network::metrics::BridgeTelemetry>()
+        .resource::<mcrs_minecraft_engine_connection::BridgeTelemetry>()
         .outbound_no_queue_total;
 
     assert_eq!(

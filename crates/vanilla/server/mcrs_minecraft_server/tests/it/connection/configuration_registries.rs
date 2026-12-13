@@ -7,6 +7,7 @@ use bytes::BytesMut;
 use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_datapack::{VANILLA_PACK, VANILLA_ROOT};
+use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_login::configuration::{
     KnownPackOffer, known_pack_offer, negotiated, offered_pack, on_known_packs_response,
     start_configuration,
@@ -14,8 +15,8 @@ use mcrs_minecraft_engine_login::configuration::{
 use mcrs_minecraft_engine_registries::SyncedRegistries;
 use mcrs_minecraft_entity::damage_type::DamageType;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_network::ConnectionState;
 use mcrs_minecraft_network::event::Received;
-use mcrs_minecraft_network::{ConnectionState, ServerSideConnection};
 use mcrs_minecraft_protocol::decode::PacketDecoder;
 use mcrs_minecraft_protocol::packets::configuration::serverbound::ServerboundSelectKnownPacks;
 use mcrs_minecraft_protocol::packets::configuration::{

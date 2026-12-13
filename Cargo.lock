@@ -5903,6 +5903,7 @@ dependencies = [
  "mcrs_minecraft_engine_bus",
  "mcrs_minecraft_engine_channel",
  "mcrs_minecraft_engine_column_lifecycle",
+ "mcrs_minecraft_engine_connection",
  "mcrs_minecraft_engine_dimension",
  "mcrs_minecraft_engine_entity",
  "mcrs_minecraft_engine_player",
@@ -6286,6 +6287,7 @@ dependencies = [
  "mcrs_minecraft_engine_bus",
  "mcrs_minecraft_engine_cells",
  "mcrs_minecraft_engine_channel",
+ "mcrs_minecraft_engine_connection",
  "mcrs_minecraft_engine_host",
  "mcrs_minecraft_engine_session",
  "mcrs_minecraft_engine_shared",
@@ -6503,6 +6505,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "mcrs_minecraft_engine_connection"
+version = "0.5.8"
+dependencies = [
+ "anyhow",
+ "base64 0.22.1",
+ "bevy_app",
+ "bevy_ecs",
+ "bytes",
+ "mcrs_minecraft_core",
+ "mcrs_minecraft_nbt",
+ "mcrs_minecraft_network",
+ "mcrs_minecraft_protocol",
+ "mcrs_minecraft_text",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+ "wtransport",
+]
+
+[[package]]
 name = "mcrs_minecraft_engine_damage"
 version = "0.5.8"
 dependencies = [
@@ -6573,6 +6596,7 @@ dependencies = [
  "mcrs_minecraft_engine_bus",
  "mcrs_minecraft_engine_channel",
  "mcrs_minecraft_engine_column_lifecycle",
+ "mcrs_minecraft_engine_connection",
  "mcrs_minecraft_engine_host",
  "mcrs_minecraft_engine_player_flow",
  "mcrs_minecraft_engine_player_state",
@@ -6841,6 +6865,7 @@ dependencies = [
  "mcrs_minecraft_engine_bridge",
  "mcrs_minecraft_engine_cells",
  "mcrs_minecraft_engine_channel",
+ "mcrs_minecraft_engine_connection",
  "mcrs_minecraft_engine_dimension",
  "mcrs_minecraft_engine_entity",
  "mcrs_minecraft_engine_host",
@@ -7277,6 +7302,7 @@ dependencies = [
  "mcrs_minecraft_engine_cells",
  "mcrs_minecraft_engine_column_lifecycle",
  "mcrs_minecraft_engine_columns",
+ "mcrs_minecraft_engine_connection",
  "mcrs_minecraft_engine_dimension",
  "mcrs_minecraft_engine_dimensions",
  "mcrs_minecraft_engine_edge",
@@ -10671,6 +10697,7 @@ dependencies = [
  "mcrs_minecraft_engine_column_lifecycle",
  "mcrs_minecraft_engine_column_streams",
  "mcrs_minecraft_engine_columns",
+ "mcrs_minecraft_engine_connection",
  "mcrs_minecraft_engine_damage",
  "mcrs_minecraft_engine_dimension",
  "mcrs_minecraft_engine_edge",
@@ -10910,6 +10937,7 @@ dependencies = [
  "anyhow",
  "bevy_app",
  "mcrs_minecraft_core",
+ "mcrs_minecraft_engine_connection",
  "mcrs_minecraft_network",
  "mcrs_minecraft_protocol",
  "serde",
@@ -11037,6 +11065,7 @@ dependencies = [
  "mcrs_minecraft_command_effects",
  "mcrs_minecraft_engine_access",
  "mcrs_minecraft_engine_channel",
+ "mcrs_minecraft_engine_connection",
  "mcrs_minecraft_engine_login",
  "mcrs_minecraft_engine_shared",
  "mcrs_minecraft_network",

@@ -1,7 +1,7 @@
 use bevy_app::FixedPreUpdate;
 use mcrs_minecraft_core::VERSION;
+use mcrs_minecraft_engine_connection::{NetworkPlugin, ServerSideConnection, WebTransportEndpoint};
 use mcrs_minecraft_network::packet_io::PacketIo;
-use mcrs_minecraft_network::{NetworkPlugin, ServerSideConnection, WebTransportEndpoint};
 use mcrs_minecraft_protocol::handshake::Intent;
 use mcrs_minecraft_protocol::packets::intent::serverbound::ServerboundHandshake;
 use mcrs_minecraft_protocol::packets::status::clientbound::StatusResponse;

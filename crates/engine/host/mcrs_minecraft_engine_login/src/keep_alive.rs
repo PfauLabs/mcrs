@@ -11,8 +11,9 @@ use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::system::Populated;
 use bevy_time::{Real, Time};
 use mcrs_minecraft_engine_bridge::Latency;
+use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_network::event::Received;
-use mcrs_minecraft_network::{ConnectionState, Instant, ServerSideConnection};
+use mcrs_minecraft_network::{ConnectionState, Instant};
 use mcrs_minecraft_protocol::WritePacket;
 use mcrs_minecraft_protocol::packets::configuration::clientbound::ClientboundKeepAlive as ConfigurationRequest;
 use mcrs_minecraft_protocol::packets::configuration::serverbound::ServerboundKeepAlive as ConfigurationResponse;
@@ -30,7 +31,7 @@ impl Plugin for KeepAlivePlugin {
         app.add_systems(
             bevy_app::FixedPreUpdate,
             (handle_keepalive, new_connection)
-                .after(mcrs_minecraft_network::NetworkSet::SpawnConnections),
+                .after(mcrs_minecraft_engine_connection::NetworkSet::SpawnConnections),
         );
         app.add_observer(on_configuration_response);
         app.add_observer(on_game_response);

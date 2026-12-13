@@ -14,7 +14,7 @@ use mock_connection::{
 fn epoch_round_trip() {
     let mut world = World::new();
     MessageRegistry::register_message::<OutboundPlayerPacket>(&mut world);
-    world.init_resource::<mcrs_minecraft_network::metrics::BridgeTelemetry>();
+    world.init_resource::<mcrs_minecraft_engine_connection::BridgeTelemetry>();
     world.init_resource::<mcrs_minecraft_engine_bridge::PendingConnections>();
 
     let session = PlayerSession(1);

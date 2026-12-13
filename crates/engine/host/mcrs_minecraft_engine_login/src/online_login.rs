@@ -14,14 +14,15 @@ use bevy_ecs::system::{Commands, Res, ResMut, SystemParam};
 use bevy_tasks::futures::check_ready;
 use bevy_tasks::{AsyncComputeTaskPool, Task};
 use mcrs_engine_link::{Link, Placement};
+use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_shared::GameProfile;
 use mcrs_minecraft_key_exchange::{
     EstablishedKeys, RSA_SERVER_ID, RotatingKeyPair, RsaExchange, StreamKeyPair, X25519_SERVER_ID,
     X25519Exchange, X25519LoginError,
 };
 use mcrs_minecraft_login_rsa::{EncryptedKeyExchange, RsaLoginError, RsaServerKey};
+use mcrs_minecraft_network::ConnectionState;
 use mcrs_minecraft_network::event::Received;
-use mcrs_minecraft_network::{ConnectionState, ServerSideConnection};
 use mcrs_minecraft_protocol::packets::login::clientbound::{
     ClientboundApplyOptions, ClientboundKey, OptionFlags,
 };

@@ -9,13 +9,13 @@ pub mod event;
 mod forwarding_secret;
 pub mod identity;
 mod inbound;
-#[cfg(feature = "bevy")]
-pub mod inbound_rate;
 #[cfg(all(feature = "bevy", not(target_family = "wasm")))]
 mod intent;
 pub mod join;
 #[cfg(all(feature = "bevy", not(target_family = "wasm")))]
 pub mod lan;
+#[cfg(all(feature = "bevy", not(target_family = "wasm")))]
+mod listen;
 #[cfg(feature = "bevy")]
 pub mod metrics;
 mod outbound;
@@ -51,24 +51,13 @@ pub use crate::shared_frames::{SharedAppend, SharedFrames};
 pub use crate::writer_wakes::WriterWakes;
 pub use mcrs_minecraft_protocol::ConnectionState;
 
-#[cfg(all(feature = "bevy", not(target_family = "wasm")))]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, bevy_ecs::schedule::SystemSet)]
-pub enum NetworkSet {
-    SpawnConnections,
-    RefreshStatus,
-}
 use bytes::Bytes;
 use mcrs_minecraft_move_validate::Verdict;
 
 #[cfg(all(feature = "bevy", not(target_family = "wasm")))]
 pub use intent::StatusPlayers;
 #[cfg(all(feature = "bevy", not(target_family = "wasm")))]
-mod server;
-#[cfg(all(feature = "bevy", not(target_family = "wasm")))]
-pub use server::{
-    BoundAddress, NetworkPlugin, NetworkRuntime, PRE_GAME_FRAMES_PER_PASS, ServerSideConnection,
-    StatusPublisher, WebTransportEndpoint, default_favicon, run_event_loop,
-};
+pub use listen::{ListenSettings, Listening, PendingAccept, StatusFrames, default_favicon, listen};
 
 #[derive(Clone, Debug)]
 pub struct ReceivedPacket {
@@ -97,16 +86,6 @@ pub fn certificate_hash_from_hex(hex: &str) -> anyhow::Result<[u8; 32]> {
 #[cfg(all(feature = "bevy", not(target_family = "wasm")))]
 mod tests {
     use super::*;
-
-    #[test]
-    fn a_published_certificate_hash_round_trips_through_its_hex() {
-        let endpoint = WebTransportEndpoint {
-            address: "127.0.0.1:25565".parse().unwrap(),
-            certificate_hash: std::array::from_fn(|i| (i * 7 + 3) as u8),
-        };
-        let parsed = certificate_hash_from_hex(&endpoint.certificate_hash_hex()).unwrap();
-        assert_eq!(parsed, endpoint.certificate_hash);
-    }
 
     #[test]
     fn a_truncated_certificate_hash_is_refused() {

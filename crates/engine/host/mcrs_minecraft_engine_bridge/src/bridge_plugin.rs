@@ -4,11 +4,11 @@ use bevy_ecs::query::{Changed, With};
 use bevy_ecs::schedule::common_conditions::{any_component_removed, any_match_filter};
 use bevy_ecs::schedule::{IntoScheduleConfigs, Schedule, SingleThreadedExecutor, SystemCondition};
 use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
+use mcrs_minecraft_engine_connection::BridgeTelemetry;
+use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_host::HostNoticeSystems;
 use mcrs_minecraft_engine_session::SessionPlacement;
 use mcrs_minecraft_engine_shared::{InboundPlayerPacket, OutboundPlayerAttached};
-use mcrs_minecraft_network::ServerSideConnection;
-use mcrs_minecraft_network::metrics::BridgeTelemetry;
 
 use crate::bridge;
 use crate::bridge_queue::OutboundQueue;

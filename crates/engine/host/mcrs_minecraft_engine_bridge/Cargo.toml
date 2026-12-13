@@ -30,6 +30,7 @@ rustc-hash.workspace = true
 smallvec.workspace = true
 time.workspace = true
 tracing.workspace = true
+mcrs_minecraft_engine_connection.workspace = true
 
 [features]
 telemetry-tracy = []

@@ -8,10 +8,11 @@ use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::common_conditions::any_with_component;
 use bevy_ecs::schedule::common_conditions::resource_exists;
 use bevy_ecs::system::{Commands, Res, ResMut, SystemParam};
+use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_network::connect::TokenBucket;
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_network::{
-    ConnectionState, ForwardingRefusal, ForwardingSecret, ServerSideConnection, forwarding_query,
+    ConnectionState, ForwardingRefusal, ForwardingSecret, forwarding_query,
 };
 use mcrs_minecraft_protocol::packets::login::serverbound::{
     ServerboundCustomQueryAnswer, ServerboundHello, ServerboundLoginAcknowledged,
@@ -115,7 +116,7 @@ impl bevy_app::Plugin for LoginPlugin {
                 finish_awaiting_logins,
             )
                 .chain()
-                .after(mcrs_minecraft_network::run_event_loop)
+                .after(mcrs_minecraft_engine_connection::run_event_loop)
                 .before(crate::configuration::request_initial_player_spawn)
                 .before(crate::shutdown::shutdown_system)
                 .run_if(any_with_component::<LoginStarted>),

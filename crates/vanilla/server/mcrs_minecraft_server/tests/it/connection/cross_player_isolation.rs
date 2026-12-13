@@ -19,7 +19,7 @@ use mock_connection::{
 fn cross_player_isolation() {
     let mut world = World::new();
     MessageRegistry::register_message::<OutboundPlayerPacket>(&mut world);
-    world.init_resource::<mcrs_minecraft_network::metrics::BridgeTelemetry>();
+    world.init_resource::<mcrs_minecraft_engine_connection::BridgeTelemetry>();
     world.init_resource::<mcrs_minecraft_engine_bridge::PendingConnections>();
 
     let session_a = PlayerSession(1);

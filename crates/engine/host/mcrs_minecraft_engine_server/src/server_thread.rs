@@ -6,9 +6,9 @@ use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::system::{Res, ResMut};
 use bevy_ecs::world::World;
+use mcrs_minecraft_engine_connection::BoundAddress;
 use mcrs_minecraft_engine_login::{ShutdownPlugin, ShutdownSignal};
 use mcrs_minecraft_engine_tick::{PauseRequest, PauseWish};
-use mcrs_minecraft_network::BoundAddress;
 use tokio::sync::{oneshot, watch};
 
 use crate::WorldOpenError;

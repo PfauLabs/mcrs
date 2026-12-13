@@ -1,6 +1,6 @@
 use bevy_app::App;
+use mcrs_minecraft_engine_connection::{BoundAddress, NetworkPlugin};
 use mcrs_minecraft_network::packet_io::PacketIo;
-use mcrs_minecraft_network::{BoundAddress, NetworkPlugin};
 use mcrs_minecraft_protocol::handshake::Intent;
 use mcrs_minecraft_protocol::packets::intent::serverbound::ServerboundHandshake;
 use mcrs_minecraft_protocol::{Bounded, VarInt};

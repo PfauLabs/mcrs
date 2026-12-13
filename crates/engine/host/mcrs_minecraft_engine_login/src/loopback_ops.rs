@@ -1,7 +1,7 @@
 use bevy_ecs::lifecycle::Insert;
 use bevy_ecs::prelude::{On, Query, Res, ResMut, Resource};
+use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_shared::{GameProfile, OpList, OpListEntry};
-use mcrs_minecraft_network::ServerSideConnection;
 use std::net::IpAddr;
 
 #[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]

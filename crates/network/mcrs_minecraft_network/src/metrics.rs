@@ -12,46 +12,11 @@ use mcrs_minecraft_protocol::packets::table::{
     game_serverbound, handshake_serverbound, login_clientbound_26_3, login_clientbound_26_4,
     login_serverbound_26_3, login_serverbound_26_4, status_clientbound, status_serverbound,
 };
-use mcrs_minecraft_protocol::{ConnectionState, LoginVersion, Packet, PacketKind, PacketSide};
+use mcrs_minecraft_protocol::{ConnectionState, LoginVersion, Packet, PacketSide};
 use mcrs_minecraft_text::Text;
 use tracing::trace;
 
 use crate::event::{Trigger, Triggers};
-
-#[derive(Resource, Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct BridgeTelemetry {
-    pub kick_overflow_total: u64,
-    pub kick_flood_total: u64,
-    pub outbound_messages_consumed_total: u64,
-    pub outbound_no_queue_total: u64,
-    pub encode_calls_total: u64,
-    pub shared_appends_total: u64,
-    pub shared_bytes_total: u64,
-    pub shared_frames_total: u64,
-    pub framed_appends_total: u64,
-    pub replication_bytes_total: u64,
-    pub packets: PacketKinds,
-}
-
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct PacketKinds([u64; PacketKind::ALL.len()]);
-
-impl PacketKinds {
-    pub fn count(&mut self, kind: PacketKind) {
-        self.add(kind, 1);
-    }
-
-    pub fn add(&mut self, kind: PacketKind, packets: u64) {
-        if let Some(slot) = self.0.get_mut(kind as usize) {
-            *slot = slot.saturating_add(packets);
-        }
-    }
-
-    #[must_use]
-    pub fn get(&self, kind: PacketKind) -> u64 {
-        self.0.get(kind as usize).copied().unwrap_or(0)
-    }
-}
 
 type Check =
     fn(i32, &mut &[u8], &mut Triggers) -> mcrs_minecraft_protocol::Result<Decoded<Trigger>>;
@@ -310,7 +275,7 @@ impl PacketDispatcher {
         }
     }
 
-    pub(crate) fn set_nbt_budget(&mut self, budget: NbtBudget) {
+    pub fn set_nbt_budget(&mut self, budget: NbtBudget) {
         self.nbt_budget = budget;
     }
 

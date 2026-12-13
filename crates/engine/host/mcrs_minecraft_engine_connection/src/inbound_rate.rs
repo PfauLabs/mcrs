@@ -4,7 +4,7 @@ use bevy_ecs::component::Component;
 use bevy_ecs::resource::Resource;
 use mcrs_minecraft_text::Text;
 
-use crate::Instant;
+use mcrs_minecraft_network::Instant;
 
 #[derive(Resource, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct InboundRateLimit(pub u32);

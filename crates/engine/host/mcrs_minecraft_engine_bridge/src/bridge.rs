@@ -49,11 +49,13 @@ pub fn run_pending_flush(world: &mut World) {
 }
 
 use bytes::{BufMut, Bytes, BytesMut};
-use mcrs_minecraft_network::inbound_rate::{InboundPacketRate, InboundRateLimit};
-use mcrs_minecraft_network::metrics::{BridgeTelemetry, Malformed, PacketDispatcher};
+use mcrs_minecraft_engine_connection::BridgeTelemetry;
+use mcrs_minecraft_engine_connection::{InboundPacketRate, InboundRateLimit};
+use mcrs_minecraft_engine_connection::{NetworkRuntime, ServerSideConnection};
+use mcrs_minecraft_network::metrics::{Malformed, PacketDispatcher};
 use mcrs_minecraft_network::{
-    ConnectionState, Instant, NetworkRuntime, PingLimits, PlayPings, RawConnection,
-    ServerSideConnection, SharedAppend, SharedFrames, WriterWakes,
+    ConnectionState, Instant, PingLimits, PlayPings, RawConnection, SharedAppend, SharedFrames,
+    WriterWakes,
 };
 use mcrs_minecraft_protocol::packets::game::clientbound::ClientboundDisconnect;
 use mcrs_minecraft_protocol::{Encode, Packet, PacketKind, WritePacket, anyhow};
@@ -692,7 +694,7 @@ pub fn bridge_inbound_to_channel(
         {
             commands
                 .entity(connection.entity())
-                .remove::<mcrs_minecraft_network::ServerSideConnection>();
+                .remove::<mcrs_minecraft_engine_connection::ServerSideConnection>();
         }
     }
 }

@@ -1,0 +1,33 @@
+[package]
+name = "mcrs_minecraft_engine_connection"
+description = "The Bevy edge of a server connection: the network plugin, the connection component, the pre-game event loop, the inbound rate, the status publisher and the bridge telemetry"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow.workspace = true
+bevy_app.workspace = true
+bevy_ecs.workspace = true
+mcrs_minecraft_nbt.workspace = true
+mcrs_minecraft_network = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_protocol.workspace = true
+mcrs_minecraft_text.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+base64.workspace = true
+bytes.workspace = true
+mcrs_minecraft_core.workspace = true
+serde.workspace = true
+wtransport.workspace = true
+
+[features]
+telemetry-tracy = []

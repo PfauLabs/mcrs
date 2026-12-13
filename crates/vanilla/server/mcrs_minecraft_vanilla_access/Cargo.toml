@@ -29,3 +29,4 @@ mcrs_minecraft_protocol.workspace = true
 mcrs_minecraft_text.workspace = true
 mcrs_minecraft_vanilla_command_set.workspace = true
 tracing.workspace = true
+mcrs_minecraft_engine_connection.workspace = true
