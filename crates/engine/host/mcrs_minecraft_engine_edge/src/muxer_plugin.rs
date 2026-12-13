@@ -6,11 +6,17 @@ use mcrs_minecraft_engine_bridge::{
 };
 use mcrs_minecraft_engine_host::HostNoticeSystems;
 use mcrs_minecraft_engine_session::{PlayerSessionCounter, Session, SessionAnchors};
-use mcrs_minecraft_network::metrics::PacketDispatcher;
+use mcrs_minecraft_network::event::Triggers;
+use mcrs_minecraft_network::metrics::{PacketDispatcher, PlayTable};
+use mcrs_minecraft_protocol_serverbound::table::game_serverbound;
 
 use crate::backlog;
-use crate::game_packets;
 use crate::muxer_link::{self, MuxerLink};
+
+pub const GAME_SERVERBOUND: PlayTable = PlayTable::new(
+    &game_serverbound::TABLE,
+    game_serverbound::visit::<Triggers>,
+);
 
 pub struct MuxerPlugin;
 
@@ -22,7 +28,7 @@ impl Plugin for MuxerPlugin {
         app.add_observer(muxer_link::acknowledge_batch);
         app.world_mut()
             .get_resource_or_insert_with(PacketDispatcher::serverbound)
-            .set_play(game_packets::GAME_SERVERBOUND);
+            .set_play(GAME_SERVERBOUND);
         app.add_systems(
             OutboundFlush,
             backlog::forward_backlog.after(dispatch_encode),
