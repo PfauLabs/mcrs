@@ -1,8 +1,5 @@
-use crate::client_motion::ClientMotion;
-use crate::life::Life;
-use crate::mob_data::MobData;
-use crate::precise_sync::PreciseSync;
-use crate::variant_indices::VariantIndices;
+use crate::client_motion::{ClientMotion, PreciseSync};
+use crate::life::{Life, MobData};
 use mcrs_minecraft_attribute_key::AttributeBases;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 
@@ -263,6 +260,31 @@ impl EntityTypeData {
     pub const fn is_tame(&self) -> bool {
         matches!(self.life, Life::Mob(MobData { tame: true, .. }))
     }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct VariantIndices {
+    pub variant: Option<u8>,
+    pub sound_variant: Option<u8>,
+}
+
+impl VariantIndices {
+    pub const NONE: Self = Self {
+        variant: None,
+        sound_variant: None,
+    };
+
+    const fn new(variant: u8, sound_variant: u8) -> Self {
+        Self {
+            variant: Some(variant),
+            sound_variant: Some(sound_variant),
+        }
+    }
+
+    const PIG: Self = Self::new(19, 20);
+    const COW: Self = Self::new(18, 19);
+    const CHICKEN: Self = Self::new(18, 19);
 }
 
 #[cfg(test)]

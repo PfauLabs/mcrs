@@ -1,6 +1,8 @@
 use mcrs_minecraft_entity_data_key::villager_profession_keys::VillagerProfession;
 use mcrs_minecraft_entity_data_key::villager_type_keys::VillagerType;
+use mcrs_minecraft_wire::{Decode, Encode, Result, VarInt};
 use serde::{Deserialize, Serialize};
+use std::io::Write;
 
 pub const MIN_VILLAGER_LEVEL: i32 = 1;
 
@@ -57,6 +59,22 @@ impl From<Fields> for VillagerData {
             fields.profession.unwrap_or(default.profession),
             fields.level.unwrap_or(default.level),
         )
+    }
+}
+
+impl Encode for VillagerData {
+    fn encode(&self, mut w: impl Write) -> Result<()> {
+        self.kind.encode(&mut w)?;
+        self.profession.encode(&mut w)?;
+        VarInt(self.level()).encode(w)
+    }
+}
+
+impl Decode<'_> for VillagerData {
+    fn decode(r: &mut &[u8]) -> Result<Self> {
+        let kind = VillagerType::decode(r)?;
+        let profession = VillagerProfession::decode(r)?;
+        Ok(VillagerData::new(kind, profession, VarInt::decode(r)?.0))
     }
 }
 

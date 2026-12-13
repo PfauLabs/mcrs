@@ -18,6 +18,8 @@ impl RegistryValue for DamageType {
     type Registry = mcrs_minecraft_entity_data_key::registry_keys::DamageType;
 }
 
+mcrs_minecraft_registries::resolve_as_is!(DamageType);
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum DamageScaling {
