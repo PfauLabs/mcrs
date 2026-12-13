@@ -20,6 +20,7 @@ const USAGE: &str = "usage: mcrs_minecraft_inventory_save_viewer <player file> <
 
 #[derive(Deserialize, Serialize)]
 struct ItemFile {
+    format_version: String,
     #[serde(rename = "minecraft:item")]
     item: Item,
 }
