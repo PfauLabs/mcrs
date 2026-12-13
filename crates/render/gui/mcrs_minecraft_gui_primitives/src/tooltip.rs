@@ -1,3 +1,5 @@
+use core::mem;
+
 use bevy::ecs::component::Component;
 use bevy::math::{IRect, IVec2};
 use mcrs_minecraft_gui_geometry::GuiExtent;
@@ -77,15 +79,12 @@ impl Tooltip {
         if self.requested && !replaces {
             return;
         }
-        if !self.requested {
-            self.lines.clear();
-        }
-        let kept = self.lines.len();
+        let shown = mem::take(&mut self.lines);
         lines(&mut self.lines);
-        if self.lines.len() <= kept {
+        if self.lines.is_empty() {
+            self.lines = shown;
             return;
         }
-        self.lines.drain(..kept);
         self.requested = true;
         self.widget = Some(widget);
         self.gap = gap;
@@ -251,6 +250,31 @@ mod tests {
         );
         assert_eq!(shown(&tooltip), Some((1, "focused widget".into())));
         assert_eq!(tooltip.widget, Some(request(2)));
+    }
+
+    #[test]
+    fn a_focused_widget_that_rewrites_the_lines_shows_only_its_own() {
+        use mcrs_minecraft_gui_geometry::GuiRect;
+        use mcrs_minecraft_gui_scene::WHITE;
+        use mcrs_minecraft_widget_kernel::TooltipAnchor;
+        let span = |text: &str| vec![Span::new(text, WHITE)];
+        let focused = TooltipRequest {
+            widget: WidgetId(2),
+            bounds: GuiRect::new(0, 0, 20, 20),
+            screen: GuiExtent::new(100, 100),
+            anchor: TooltipAnchor::Focus,
+        };
+        let mut tooltip = Tooltip::default();
+        tooltip.request_lines(IVec2::new(1, 1), &[span("first"), span("second")]);
+        tooltip.request_widget(focused, Some(WidgetId(2)), LineGap::After(1), |rows| {
+            rows.clear();
+            rows.push(span("focused"));
+        });
+        assert_eq!(tooltip.lines(), Some([span("focused")].as_slice()));
+        assert_eq!(
+            (tooltip.widget, tooltip.gap),
+            (Some(focused), LineGap::After(1))
+        );
     }
 
     #[test]
