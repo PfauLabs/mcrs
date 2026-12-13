@@ -220,11 +220,9 @@ impl CellBounds {
         if !self.boundable {
             return None;
         }
-        assert_eq!(
-            corners.len(),
-            self.wrappers.len(),
-            "one corner interval per interpolated wrapper"
-        );
+        if corners.len() != self.wrappers.len() {
+            return None;
+        }
         values.clear();
         values.resize(self.terms.len(), Interval::NAI);
         let slot = |id: NodeId| {

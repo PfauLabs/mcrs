@@ -128,7 +128,9 @@ impl NoiseRouter {
         out: &mut [f32],
     ) {
         let n = volume.len();
-        assert_eq!(out.len(), roots.len() * n, "one row per root");
+        if roots.len().checked_mul(n) != Some(out.len()) {
+            return;
+        }
         for (k, &root) in roots.iter().enumerate() {
             if let Some(row) = out.get_mut(k * n..(k + 1) * n) {
                 self.program.fill(ws, volume, root, row);
