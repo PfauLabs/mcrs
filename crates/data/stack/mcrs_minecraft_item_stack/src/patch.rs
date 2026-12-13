@@ -11,7 +11,7 @@ use crate::PatchEntry;
 use crate::Prototype;
 use crate::SavedError;
 use crate::UndecodedWireValue;
-use crate::patch_key::PatchKey;
+use crate::patch_entry::PatchKey;
 
 #[derive(Clone, Debug, Default, PartialEq, Hash)]
 #[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]

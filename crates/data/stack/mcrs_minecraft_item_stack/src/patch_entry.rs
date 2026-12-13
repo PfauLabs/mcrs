@@ -1,10 +1,15 @@
 use alloc::boxed::Box;
 
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
-use mcrs_minecraft_resource::ResourceLocationBuf;
+use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
 
 use crate::UndecodedWireValue;
-use crate::patch_key::PatchKey;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum PatchKey<'name> {
+    Unknown(ResourceLocation<'name>),
+    Type(ComponentType),
+}
 
 #[derive(Clone, Debug, PartialEq, Hash)]
 pub enum PatchEntry {

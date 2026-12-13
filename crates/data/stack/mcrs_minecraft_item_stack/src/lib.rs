@@ -10,7 +10,6 @@ mod max_stack_size;
 mod opaque_component;
 mod patch;
 mod patch_entry;
-mod patch_key;
 mod prototype;
 mod prototypes;
 mod saved_error;
