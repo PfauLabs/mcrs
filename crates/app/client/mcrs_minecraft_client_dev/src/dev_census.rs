@@ -15,7 +15,7 @@ pub struct Census {
 impl Census {
     pub fn every(seconds: f32) -> Self {
         Self {
-            interval: Duration::from_secs_f32(seconds.max(0.05)),
+            interval: Duration::try_from_secs_f32(seconds.max(0.05)).unwrap_or(Duration::MAX),
             next: Duration::ZERO,
             started: std::time::Instant::now(),
         }
