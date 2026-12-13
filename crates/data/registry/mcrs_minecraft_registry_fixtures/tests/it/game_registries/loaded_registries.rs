@@ -484,7 +484,9 @@ fn embedded_pack_overrides_vanilla_below_root_packs_and_is_sent() {
     for ids in [&["extra", "extra"][..], &["file/zz_world"], &[VANILLA_PACK]] {
         match load_registries(&source, embedding(ids)) {
             Err(error @ RegistryLoadError::Pack(_)) => {
-                let message = error.to_string();
+                let message = core::error::Error::source(&error)
+                    .map(ToString::to_string)
+                    .unwrap_or_default();
                 assert!(message.contains(ids.last().unwrap()), "{ids:?}: {message}");
             }
             Ok(_) => panic!("{ids:?}: the load succeeds"),
@@ -520,9 +522,10 @@ fn an_unreadable_registry_file_is_a_report_entry_naming_its_path() {
         .load()
         .err();
 
-    let message = refused
-        .expect("a file that does not read is refused")
-        .to_string();
+    let refused = refused.expect("a file that does not read is refused");
+    let message = core::error::Error::source(&refused)
+        .map(ToString::to_string)
+        .unwrap_or_default();
     assert!(
         message.contains("broken/minecraft/worldgen/biome/ghost.json"),
         "{message}"

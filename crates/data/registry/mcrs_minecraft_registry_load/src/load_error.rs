@@ -15,9 +15,11 @@ pub enum RegistryLoadError {
 impl fmt::Display for RegistryLoadError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            RegistryLoadError::Read(error) => write!(f, "cannot read {error}"),
-            RegistryLoadError::Declarations(error) => error.fmt(f),
-            RegistryLoadError::Pack(conflict) => conflict.fmt(f),
+            RegistryLoadError::Read(_) => f.write_str("cannot read the pack"),
+            RegistryLoadError::Declarations(_) => {
+                f.write_str("the registry declarations are invalid")
+            }
+            RegistryLoadError::Pack(_) => f.write_str("the data packs conflict"),
             RegistryLoadError::Load(diagnostics) => {
                 let errors = diagnostics.iter().filter(|d| d.level() == Level::Error);
                 write!(f, "registry load failed: {} errors", errors.count())?;
