@@ -2,9 +2,7 @@ use bevy_app::{App, Plugin};
 use bevy_asset::{Asset, AssetApp, AssetLoader, AssetServer, Handle, LoadContext, io::Reader};
 use bevy_reflect::TypePath;
 use mcrs_minecraft_resource::ResourceLocationBuf;
-use mcrs_minecraft_worldgen_feature::{
-    template::{Template, TemplateFileError, decode_template},
-};
+use mcrs_minecraft_worldgen_feature::template::{Template, TemplateFileError, decode_template};
 use thiserror::Error;
 
 pub struct WorldgenAssetsPlugin;
