@@ -3,7 +3,7 @@ use std::path::Path;
 use glam::{DMat3, DMat4, DVec3};
 use mcrs_minecraft_block::block_schema::BlockDefinitionFile;
 
-pub const DYES: [&str; 16] = [
+pub(crate) const DYES: [&str; 16] = [
     "white",
     "orange",
     "magenta",
