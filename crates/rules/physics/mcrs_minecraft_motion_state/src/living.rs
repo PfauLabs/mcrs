@@ -1,7 +1,4 @@
-use crate::MotionAttributes;
-use crate::MotionEffects;
-use crate::MotionRow;
-use crate::Orientation;
+use crate::{MotionAttributes, MotionRow, Orientation};
 
 pub const CORPSE_REMOVAL_TICKS: u8 = 20;
 
@@ -61,4 +58,13 @@ impl MoveInput {
         let [x, y, z] = [self.sideways, self.vertical, self.forward].map(f64::from);
         x * x + y * y + z * z
     }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub struct MotionEffects {
+    pub slow_falling: bool,
+    pub levitation: Option<u8>,
+    pub jump_boost: Option<u8>,
+    pub weaving: bool,
+    pub blindness: bool,
 }

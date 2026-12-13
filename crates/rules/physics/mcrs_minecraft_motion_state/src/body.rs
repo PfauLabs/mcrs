@@ -1,8 +1,6 @@
 use glam::DVec3;
 use mcrs_voxel::BlockPos;
 
-use crate::MoveFlags;
-
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Body {
     pub position: DVec3,
@@ -12,4 +10,13 @@ pub struct Body {
     pub support_missed: bool,
     pub fall_distance: f64,
     pub stuck: DVec3,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub struct MoveFlags {
+    pub on_ground: bool,
+    pub horizontal_collision: bool,
+    pub vertical_collision: bool,
+    pub below_collision: bool,
+    pub minor_collision: bool,
 }
