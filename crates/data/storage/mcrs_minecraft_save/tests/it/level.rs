@@ -1,26 +1,102 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_nbt_serde::nbt_compress::write_gzip_compound_tag_to_bytes;
-
-use super::*;
-use crate::player;
-use crate::player::read_player_dat;
+use mcrs_minecraft_core::VERSION;
+use mcrs_minecraft_environment::ClockTime;
 use mcrs_minecraft_game_rule::{GameRuleDefinition, GameRuleValueType};
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt_serde::nbt_compress::{
+    read_gzip_compound_tag, write_gzip_compound_tag_to_bytes,
+};
+use mcrs_minecraft_registries::{Registries, Resolve};
 use mcrs_minecraft_registry_fixtures::test_registries;
+use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
+use mcrs_minecraft_save::{
+    GameRules, LevelDat, RespawnData, SaveError, WeatherData, WorldClockStates, WorldGenSettings,
+    parse_player_dat, read_birth_clock, read_game_rules, read_level_dat, read_player_dat,
+    read_weather, read_world_clocks, read_world_gen_settings, write_birth_clock, write_game_rules,
+    write_level_dat, write_weather, write_world_clocks, write_world_gen_settings,
+};
 use mcrs_minecraft_world_preset::dimension::Dimensions;
 use mcrs_minecraft_world_preset::world_preset::WorldPreset;
+use serde::{Deserialize, Serialize};
+use uuid::Uuid;
+
+struct World(PathBuf);
+
+impl World {
+    fn new() -> Self {
+        Self(std::env::temp_dir().join(format!("mcrs-save-level-{}", uuid::Uuid::new_v4())))
+    }
+
+    fn put(&self, relative: &str, bytes: &[u8]) {
+        let path = self.0.join(relative);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, bytes).unwrap();
+    }
+
+    fn compound(&self, relative: &str) -> NbtCompound {
+        read_gzip_compound_tag(std::io::Cursor::new(
+            std::fs::read(self.0.join(relative)).unwrap(),
+        ))
+        .unwrap()
+    }
+}
+
+impl Drop for World {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+fn saved_data_file(name: &str) -> String {
+    format!("data/minecraft/{name}.dat")
+}
+
+fn parse_level_dat(bytes: &[u8]) -> Result<LevelDat, SaveError> {
+    let world = World::new();
+    world.put("level.dat", bytes);
+    read_level_dat(&world.0)
+}
+
+fn parse_weather(bytes: &[u8]) -> Result<WeatherData, SaveError> {
+    let world = World::new();
+    world.put(&saved_data_file("weather"), bytes);
+    read_weather(&world.0)
+}
+
+fn parse_game_rules(bytes: &[u8]) -> Result<GameRules, SaveError> {
+    let world = World::new();
+    world.put(&saved_data_file("game_rules"), bytes);
+    read_game_rules(&world.0)
+}
+
+fn parse_world_clocks(bytes: &[u8]) -> Result<WorldClockStates, SaveError> {
+    let world = World::new();
+    world.put(&saved_data_file("world_clocks"), bytes);
+    read_world_clocks(&world.0)
+}
+
+fn parse_world_gen_settings(
+    bytes: &[u8],
+    registries: &Registries,
+) -> Result<WorldGenSettings, SaveError> {
+    let world = World::new();
+    world.put(&saved_data_file("world_gen_settings"), bytes);
+    read_world_gen_settings(&world.0, registries)
+}
+
+fn parse_birth_clock(bytes: &[u8]) -> Result<u64, SaveError> {
+    let world = World::new();
+    world.put("data/mcrs/birth_clock.dat", bytes);
+    read_birth_clock(&world.0)
+}
 
 const OBSERVED_UUID_INTS: [i32; 4] = [-1495452199, -11581732, -1243709312, 65080886];
 const OBSERVED_UUID_FILE_NAME: &str = "a6dd35d9-ff4f-46dc-b5de-808003e10e36";
 const OBSERVED_YAW: f32 = -139.949_3;
 const OBSERVED_PITCH: f32 = 8.099_984;
-
-fn path() -> &'static Path {
-    Path::new("fixture.dat")
-}
 
 fn gzip(compound: NbtCompound) -> Vec<u8> {
     write_gzip_compound_tag_to_bytes(&compound).unwrap()
@@ -167,7 +243,7 @@ fn player_data_tagged(data_version: Option<NbtTag>) -> Vec<u8> {
 
 #[test]
 fn level_dat_reads_the_fields_we_consume() {
-    let level = parse_level_dat(&level_dat(VERSION.world_version, true), path()).unwrap();
+    let level = parse_level_dat(&level_dat(VERSION.world_version, true)).unwrap();
     assert_eq!(level.level_name, "New World");
     assert_eq!(level.time, 25);
     assert_eq!(
@@ -262,8 +338,10 @@ fn level_data_all_keys() -> NbtCompound {
 fn level_dat_with_every_key_loads_and_writes_the_same_compound() {
     let mut root = NbtCompound::new();
     root.put_component("Data", level_data_all_keys());
-    let level = parse_level_dat(&gzip(root.clone()), path()).unwrap();
-    let written = mcrs_minecraft_nbt_serde::to_nbt_compound(&LevelDatFile::from(&level)).unwrap();
+    let level = parse_level_dat(&gzip(root.clone())).unwrap();
+    let world = World::new();
+    write_level_dat(&world.0, &level).unwrap();
+    let written = world.compound("level.dat");
     assert_eq!(sorted_compound(&written), sorted_compound(&root));
 }
 
@@ -274,7 +352,7 @@ fn level_dat_with_only_its_required_key_reads_the_defaults() {
     data.put_int("GameType", 1);
     let mut root = NbtCompound::new();
     root.put_component("Data", data);
-    let level = parse_level_dat(&gzip(root), path()).unwrap();
+    let level = parse_level_dat(&gzip(root)).unwrap();
     assert_eq!(
         level,
         LevelDat {
@@ -299,51 +377,43 @@ fn an_unknown_key_fails_every_file_kind_by_name() {
     nested.put_component("Data", spawn_level);
 
     let errors = [
-        parse_level_dat(&gzip(level), path())
-            .unwrap_err()
-            .to_string(),
-        parse_level_dat(&gzip(nested), path())
-            .unwrap_err()
-            .to_string(),
-        parse_weather(
-            &saved_data(VERSION.world_version, unknown(weather_payload())),
-            path(),
-        )
+        parse_level_dat(&gzip(level)).unwrap_err().to_string(),
+        parse_level_dat(&gzip(nested)).unwrap_err().to_string(),
+        parse_weather(&saved_data(
+            VERSION.world_version,
+            unknown(weather_payload()),
+        ))
         .unwrap_err()
         .to_string(),
-        parse_game_rules(
-            &saved_data(VERSION.world_version, unknown(game_rules_all_keys())),
-            path(),
-        )
+        parse_game_rules(&saved_data(
+            VERSION.world_version,
+            unknown(game_rules_all_keys()),
+        ))
         .unwrap_err()
         .to_string(),
-        parse_world_clocks(
-            &saved_data(VERSION.world_version, {
-                let mut clocks = world_clocks_payload();
-                clocks.put_component("minecraft:overworld", unknown(clocks_overworld()));
-                clocks
-            }),
-            path(),
-        )
+        parse_world_clocks(&saved_data(VERSION.world_version, {
+            let mut clocks = world_clocks_payload();
+            clocks.put_component("minecraft:overworld", unknown(clocks_overworld()));
+            clocks
+        }))
         .unwrap_err()
         .to_string(),
         parse_world_gen_settings(
             &saved_data(VERSION.world_version, unknown(world_gen_settings_payload())),
-            path(),
             registries(),
         )
         .unwrap_err()
         .to_string(),
-        parse_saved_data::<BirthClockData>(
-            &saved_data(VERSION.world_version, unknown(birth_clock_payload())),
-            path(),
-        )
+        parse_birth_clock(&saved_data(
+            VERSION.world_version,
+            unknown(birth_clock_payload()),
+        ))
         .unwrap_err()
         .to_string(),
     ];
     for error in errors {
         assert!(
-            error.contains("mcrs_unknown_key") && error.contains("fixture.dat"),
+            error.contains("mcrs_unknown_key") && error.contains(".dat"),
             "{error}"
         );
     }
@@ -377,12 +447,10 @@ fn birth_clock_payload() -> NbtCompound {
     payload
 }
 
-fn saved_file_compound<T: Serialize>(data: T) -> NbtCompound {
-    mcrs_minecraft_nbt_serde::to_nbt_compound(&SavedDataFile {
-        data,
-        data_version: VERSION.world_version,
-    })
-    .unwrap()
+fn written_compound(relative: &str, write: impl FnOnce(&Path)) -> NbtCompound {
+    let world = World::new();
+    write(&world.0);
+    sorted_compound(&world.compound(relative))
 }
 
 #[test]
@@ -395,31 +463,32 @@ fn every_saved_data_file_with_every_key_loads_and_writes_the_same_compound() {
     };
 
     let payload = weather_payload();
-    let weather =
-        parse_weather(&saved_data(VERSION.world_version, payload.clone()), path()).unwrap();
+    let weather = parse_weather(&saved_data(VERSION.world_version, payload.clone())).unwrap();
     assert_eq!(
-        sorted_compound(&saved_file_compound(weather)),
+        written_compound(&saved_data_file("weather"), |world| {
+            write_weather(world, &weather).unwrap();
+        }),
         reread(payload)
     );
 
     let payload = game_rules_all_keys();
-    let rules =
-        parse_game_rules(&saved_data(VERSION.world_version, payload.clone()), path()).unwrap();
+    let rules = parse_game_rules(&saved_data(VERSION.world_version, payload.clone())).unwrap();
     assert_eq!(
-        sorted_compound(&saved_file_compound(rules)),
+        written_compound(&saved_data_file("game_rules"), |world| {
+            write_game_rules(world, &rules).unwrap();
+        }),
         reread(payload)
     );
 
     let payload = world_clocks_payload();
     let mut payload_all = payload.clone();
     payload_all.put_component("minecraft:the_end", clocks_overworld());
-    let clocks = parse_world_clocks(
-        &saved_data(VERSION.world_version, payload_all.clone()),
-        path(),
-    )
-    .unwrap();
+    let clocks =
+        parse_world_clocks(&saved_data(VERSION.world_version, payload_all.clone())).unwrap();
     assert_eq!(
-        sorted_compound(&saved_file_compound(clocks)),
+        written_compound(&saved_data_file("world_clocks"), |world| {
+            write_world_clocks(world, &clocks).unwrap();
+        }),
         reread(payload_all)
     );
 
@@ -427,26 +496,26 @@ fn every_saved_data_file_with_every_key_loads_and_writes_the_same_compound() {
     payload.put_string("legacy_custom_options", "flat".to_owned());
     let settings = parse_world_gen_settings(
         &saved_data(VERSION.world_version, payload.clone()),
-        path(),
         registries(),
     )
     .unwrap();
-    let written = saved_file_compound(settings.name(registries()).unwrap());
-    assert_eq!(sorted_compound(&written), reread(payload));
+    let written = written_compound(&saved_data_file("world_gen_settings"), |world| {
+        write_world_gen_settings(world, &settings, registries()).unwrap();
+    });
+    assert_eq!(written, reread(payload));
 
     let payload = birth_clock_payload();
-    let tick: BirthClockData =
-        parse_saved_data(&saved_data(VERSION.world_version, payload.clone()), path()).unwrap();
-    assert_eq!(sorted_compound(&saved_file_compound(tick)), reread(payload));
+    let tick = parse_birth_clock(&saved_data(VERSION.world_version, payload.clone())).unwrap();
+    let written = written_compound("data/mcrs/birth_clock.dat", |world| {
+        write_birth_clock(world, tick).unwrap();
+    });
+    assert_eq!(written, reread(payload));
 }
 
 #[test]
 fn omitted_clock_fields_take_the_codec_defaults() {
-    let clocks = parse_world_clocks(
-        &saved_data(VERSION.world_version, world_clocks_payload()),
-        path(),
-    )
-    .unwrap();
+    let clocks =
+        parse_world_clocks(&saved_data(VERSION.world_version, world_clocks_payload())).unwrap();
 
     assert_eq!(
         clocks[&clock("minecraft:overworld")],
@@ -489,11 +558,8 @@ fn a_clock_state_writes_back_only_what_the_save_held_and_round_trips() {
         ["total_ticks", "partial_tick", "rate", "paused"]
     );
 
-    let clocks = parse_world_clocks(
-        &saved_data(VERSION.world_version, world_clocks_payload()),
-        path(),
-    )
-    .unwrap();
+    let clocks =
+        parse_world_clocks(&saved_data(VERSION.world_version, world_clocks_payload())).unwrap();
     let mut payload = NbtCompound::new();
     for (id, state) in &clocks {
         payload.put_component(
@@ -501,7 +567,7 @@ fn a_clock_state_writes_back_only_what_the_save_held_and_round_trips() {
             mcrs_minecraft_nbt_serde::to_nbt_compound(state).unwrap(),
         );
     }
-    let reread = parse_world_clocks(&saved_data(VERSION.world_version, payload), path()).unwrap();
+    let reread = parse_world_clocks(&saved_data(VERSION.world_version, payload)).unwrap();
     assert_eq!(clocks, reread);
 }
 
@@ -523,8 +589,7 @@ fn values_outside_their_range_are_rejected() {
         let mut payload = NbtCompound::new();
         payload.put_component("minecraft:overworld", overworld);
 
-        let err =
-            parse_world_clocks(&saved_data(VERSION.world_version, payload), path()).unwrap_err();
+        let err = parse_world_clocks(&saved_data(VERSION.world_version, payload)).unwrap_err();
         assert!(
             matches!(err, SaveError::OutOfRange { field: "rate", .. }),
             "rate {rate} accepted: {err}"
@@ -532,19 +597,15 @@ fn values_outside_their_range_are_rejected() {
     }
 
     for (field, yaw, pitch) in [("spawn.yaw", 180.5, 0.0), ("spawn.pitch", 0.0, -90.5)] {
-        let err = parse_level_dat(
-            &level_dat_with_spawn(spawn(vec![0, 70, 64], yaw, pitch)),
-            path(),
-        )
-        .unwrap_err();
+        let err =
+            parse_level_dat(&level_dat_with_spawn(spawn(vec![0, 70, 64], yaw, pitch))).unwrap_err();
         assert!(
             matches!(err, SaveError::OutOfRange { field: f, .. } if f == field),
             "{field}: {err}"
         );
     }
 
-    let err =
-        parse_level_dat(&level_dat_with_spawn(spawn(vec![0, 70], 0.0, 0.0)), path()).unwrap_err();
+    let err = parse_level_dat(&level_dat_with_spawn(spawn(vec![0, 70], 0.0, 0.0))).unwrap_err();
     assert!(
         matches!(
             err,
@@ -560,11 +621,7 @@ fn values_outside_their_range_are_rejected() {
 
 #[test]
 fn weather_reads_all_five_fields() {
-    let weather = parse_weather(
-        &saved_data(VERSION.world_version, weather_payload()),
-        path(),
-    )
-    .unwrap();
+    let weather = parse_weather(&saved_data(VERSION.world_version, weather_payload())).unwrap();
     assert_eq!(
         weather,
         WeatherData {
@@ -579,31 +636,28 @@ fn weather_reads_all_five_fields() {
 
 #[test]
 fn a_game_rule_that_the_file_does_not_set_is_absent() {
-    let rules = parse_game_rules(
-        &saved_data(VERSION.world_version, game_rules_payload(None)),
-        path(),
-    )
-    .unwrap();
+    let rules =
+        parse_game_rules(&saved_data(VERSION.world_version, game_rules_payload(None))).unwrap();
     assert_eq!(rules.get(GameRule::AdvanceTime), None);
     assert_eq!(rules.get(GameRule::RandomTickSpeed), Some(3));
 
-    let rules = parse_game_rules(
-        &saved_data(VERSION.world_version, game_rules_payload(Some(false))),
-        path(),
-    )
+    let rules = parse_game_rules(&saved_data(
+        VERSION.world_version,
+        game_rules_payload(Some(false)),
+    ))
     .unwrap();
     assert_eq!(rules.get(GameRule::AdvanceTime), Some(0));
 }
 
 #[test]
 fn singleplayer_uuid_ints_name_the_player_file_when_a_player_has_opened_the_world() {
-    let level = parse_level_dat(&level_dat(VERSION.world_version, true), path()).unwrap();
+    let level = parse_level_dat(&level_dat(VERSION.world_version, true)).unwrap();
     assert_eq!(
         level.singleplayer_uuid.unwrap().hyphenated().to_string(),
         OBSERVED_UUID_FILE_NAME
     );
 
-    let level = parse_level_dat(&level_dat(VERSION.world_version, false), path()).unwrap();
+    let level = parse_level_dat(&level_dat(VERSION.world_version, false)).unwrap();
     assert!(level.singleplayer_uuid.is_none());
 }
 
@@ -651,17 +705,16 @@ fn every_file_kind_at(data_version: i32) -> [Result<(), SaveError>; 6] {
 fn every_file_kind_tagged(data_version: Option<NbtTag>) -> [Result<(), SaveError>; 6] {
     let tag = || data_version.clone();
     [
-        parse_level_dat(&level_dat_tagged(tag(), true), path()).map(drop),
-        parse_world_clocks(&saved_data_tagged(tag(), world_clocks_payload()), path()).map(drop),
+        parse_level_dat(&level_dat_tagged(tag(), true)).map(drop),
+        parse_world_clocks(&saved_data_tagged(tag(), world_clocks_payload())).map(drop),
         parse_world_gen_settings(
             &saved_data_tagged(tag(), world_gen_settings_payload()),
-            path(),
             registries(),
         )
         .map(drop),
-        parse_weather(&saved_data_tagged(tag(), weather_payload()), path()).map(drop),
-        parse_game_rules(&saved_data_tagged(tag(), game_rules_payload(None)), path()).map(drop),
-        player::parse_player_dat(&player_data_tagged(tag()), path()).map(drop),
+        parse_weather(&saved_data_tagged(tag(), weather_payload())).map(drop),
+        parse_game_rules(&saved_data_tagged(tag(), game_rules_payload(None))).map(drop),
+        parse_player_dat(&player_data_tagged(tag()), Path::new("player.dat")).map(drop),
     ]
 }
 
@@ -729,12 +782,9 @@ fn a_missing_file_is_distinguishable_from_a_corrupt_one() {
 #[test]
 fn world_gen_settings_reads_the_seed_past_the_fields_we_ignore() {
     let payload = world_gen_settings_payload();
-    let settings = parse_world_gen_settings(
-        &saved_data(VERSION.world_version, payload),
-        path(),
-        registries(),
-    )
-    .unwrap();
+    let settings =
+        parse_world_gen_settings(&saved_data(VERSION.world_version, payload), registries())
+            .unwrap();
     assert_eq!(
         settings,
         WorldGenSettings {
@@ -751,12 +801,8 @@ fn world_gen_settings_reads_the_seed_past_the_fields_we_ignore() {
 fn world_gen_settings_without_dimensions_are_refused() {
     let mut payload = NbtCompound::new();
     payload.put_long("seed", 2);
-    let err = parse_world_gen_settings(
-        &saved_data(VERSION.world_version, payload),
-        path(),
-        registries(),
-    )
-    .unwrap_err();
+    let err = parse_world_gen_settings(&saved_data(VERSION.world_version, payload), registries())
+        .unwrap_err();
     assert!(
         err.to_string().contains("missing field `dimensions`"),
         "{err}"
@@ -820,7 +866,7 @@ fn player_file(dimension: Option<&str>) -> Vec<u8> {
 #[test]
 fn a_saved_dimension_keeps_its_text() {
     let written = player_file(Some("minecraft:the_nether"));
-    let dat = player::parse_player_dat(&written, path()).unwrap();
+    let dat = parse_player_dat(&written, Path::new("player.dat")).unwrap();
     assert_eq!(
         dat.dimension().as_ref().unwrap().as_str(),
         "minecraft:the_nether"
@@ -829,15 +875,18 @@ fn a_saved_dimension_keeps_its_text() {
     let rewritten = mcrs_minecraft_nbt_serde::nbt_compress::to_gzip_bytes_vec(&dat).unwrap();
     assert_eq!(rewritten, written);
 
-    let error = player::parse_player_dat(&player_file(Some("Not A Dimension")), path())
-        .unwrap_err()
-        .to_string();
+    let error = parse_player_dat(
+        &player_file(Some("Not A Dimension")),
+        Path::new("player.dat"),
+    )
+    .unwrap_err()
+    .to_string();
     assert!(error.contains("Not A Dimension"), "{error}");
 }
 
 #[test]
 fn a_player_save_without_a_dimension_has_none() {
-    let dat = player::parse_player_dat(&player_file(None), path()).unwrap();
+    let dat = parse_player_dat(&player_file(None), Path::new("player.dat")).unwrap();
     assert_eq!(dat.dimension(), None);
     assert_eq!(dat.pos(), Some([1.5, 64.0, -2.5]));
 }

@@ -802,7 +802,3 @@ fn uuid_from_int_array(ints: &[i32], path: &Path) -> Result<Uuid, SaveError> {
         .fold(0u128, |acc, part| (acc << 32) | u128::from(part as u32));
     Ok(Uuid::from_u128(value))
 }
-
-#[cfg(test)]
-#[path = "level_tests.rs"]
-mod tests;
