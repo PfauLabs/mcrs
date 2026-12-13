@@ -52,7 +52,9 @@ fn install(world: &mut World) -> Result<(), String> {
     let path = std::path::Path::new("minecraft/version.json");
     bevy_tasks::block_on(mcrs_minecraft_assets::asset::read_whole(pack_files, path))
         .map_err(|error| error.to_string())
-        .and_then(|bytes| mcrs_minecraft_core::check_corpus_version(&bytes))
+        .and_then(|bytes| {
+            mcrs_minecraft_core::check_corpus_version(&bytes).map_err(|error| error.to_string())
+        })
         .map_err(|error| format!("{}: {error}", path.display()))?;
 
     let additions = world

@@ -21,6 +21,8 @@ pub use look::Look;
 pub use look_anchor::LookAnchor;
 pub use mirror::Mirror;
 pub use rotation::Rotation;
-pub use version::{PackVersion, VERSION, VERSION_JSON, Version, check_corpus_version};
+pub use version::{
+    CorpusVersionError, PackVersion, VERSION, VERSION_JSON, Version, check_corpus_version,
+};
 #[cfg(feature = "bevy")]
 pub use versioned::Versioned;

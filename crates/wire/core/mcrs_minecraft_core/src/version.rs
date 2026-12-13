@@ -1,3 +1,5 @@
+use core::fmt;
+
 use serde::Deserialize;
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -29,19 +31,53 @@ pub const VERSION_JSON: &str = include_str!("../../../../../assets/minecraft/ver
 
 pub const VERSION: Version = include!(concat!(env!("OUT_DIR"), "/version.rs"));
 
-pub fn check_corpus_version(corpus: &[u8]) -> Result<(), String> {
+#[derive(Debug)]
+pub enum CorpusVersionError {
+    Mismatch {
+        found: String,
+        expected: &'static str,
+    },
+    NotJson {
+        source: serde_json::Error,
+        expected: &'static str,
+    },
+}
+
+impl fmt::Display for CorpusVersionError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            CorpusVersionError::Mismatch { found, expected } => write!(
+                f,
+                "the corpus version.json (id {found}) is not the version.json this build embeds (id {expected})"
+            ),
+            CorpusVersionError::NotJson { source, expected } => write!(
+                f,
+                "the corpus version.json does not parse ({source}); this build embeds id {expected}"
+            ),
+        }
+    }
+}
+
+impl core::error::Error for CorpusVersionError {
+    fn source(&self) -> Option<&(dyn core::error::Error + 'static)> {
+        match self {
+            CorpusVersionError::Mismatch { .. } => None,
+            CorpusVersionError::NotJson { source, .. } => Some(source),
+        }
+    }
+}
+
+pub fn check_corpus_version(corpus: &[u8]) -> Result<(), CorpusVersionError> {
     if VERSION_JSON.as_bytes() == corpus {
         return Ok(());
     }
-    let embedded = VERSION.id;
+    let expected = VERSION.id;
     Err(match serde_json::from_slice::<Version<String>>(corpus) {
-        Ok(version) => format!(
-            "the corpus version.json (id {}) is not the version.json this build embeds (id {embedded})",
-            version.id
-        ),
-        Err(reason) => format!(
-            "the corpus version.json does not parse ({reason}); this build embeds id {embedded}"
-        ),
+        Ok(version) => CorpusVersionError::Mismatch {
+            found: version.id,
+            expected,
+        },
+        Err(source) => CorpusVersionError::NotJson { source, expected },
     })
 }
 
@@ -59,7 +95,9 @@ mod tests {
     fn only_the_embedded_bytes_pass_and_another_id_is_refused_naming_both_ids() {
         assert!(check_corpus_version(VERSION_JSON.as_bytes()).is_ok());
         let other = replaced(VERSION.id, "other-id");
-        let message = check_corpus_version(other.as_bytes()).unwrap_err();
+        let message = check_corpus_version(other.as_bytes())
+            .unwrap_err()
+            .to_string();
         assert!(message.contains("other-id"), "{message}");
         assert!(message.contains(VERSION.id), "{message}");
     }
@@ -68,14 +106,16 @@ mod tests {
     fn a_difference_in_whitespace_alone_is_refused() {
         for suffix in [" ", "\n"] {
             let padded = format!("{VERSION_JSON}{suffix}");
-            let message = check_corpus_version(padded.as_bytes()).unwrap_err();
+            let message = check_corpus_version(padded.as_bytes())
+                .unwrap_err()
+                .to_string();
             assert_eq!(message.matches(VERSION.id).count(), 2, "{message}");
         }
     }
 
     #[test]
     fn an_unparsable_corpus_is_refused_naming_the_embedded_id() {
-        let message = check_corpus_version(b"not json").unwrap_err();
+        let message = check_corpus_version(b"not json").unwrap_err().to_string();
         assert!(message.contains("does not parse"), "{message}");
         assert!(message.contains(VERSION.id), "{message}");
     }
