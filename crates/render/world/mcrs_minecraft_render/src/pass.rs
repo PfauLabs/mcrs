@@ -19,7 +19,7 @@ use super::show::{DepthDisplay, DepthSource};
 use super::sky::SkyDraws;
 use super::views::{DeferredViews, Display, Lighting, SelectedView};
 use mcrs_minecraft_render_deferred::{
-    DeferredFrame, Hiz, TransparencyTargets, color_attachment, loaded,
+    ColorLoad, DeferredFrame, Hiz, TransparencyTargets, color_attachment, loaded,
 };
 use mcrs_minecraft_render_frame::{ImprovedTransparency, LightTint, PassSlot, PassTimestamps};
 use mcrs_minecraft_render_layout::DrawArgRow;
@@ -185,7 +185,7 @@ impl DeferredParams<'_> {
             &mut ctx,
             "gbuffer",
             depth,
-            true,
+            ColorLoad::Clear,
             self.render_timestamps(PassSlot::Gbuffer),
         );
         if let Some(terrain) = self.terrain.as_deref() {
@@ -205,7 +205,7 @@ impl DeferredParams<'_> {
             &mut ctx,
             "gbuffer second",
             depth,
-            false,
+            ColorLoad::Keep,
             self.render_timestamps(PassSlot::GbufferSecond),
         );
         self.draw_opaque(&mut pass, terrain, DrawArgRow::SecondPassDraws);

@@ -12,6 +12,12 @@ use mcrs_minecraft_render_format::{GBUFFER_FORMATS, WORLD_IMAGE_FORMAT};
 use mcrs_minecraft_render_frame::uniform_buffer;
 use mcrs_minecraft_render_layout::RECONSTRUCTION_SIZE;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ColorLoad {
+    Clear,
+    Keep,
+}
+
 #[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct DeferredFrameSystems;
 
@@ -102,7 +108,7 @@ impl DeferredFrame {
         ctx: &'a mut RenderContext,
         label: &'static str,
         depth: &ViewDepthStencilTexture,
-        clear: bool,
+        color: ColorLoad,
         timestamp_writes: Option<RenderPassTimestampWrites<'_>>,
     ) -> TrackedRenderPass<'a> {
         let color_attachments = self.targets.each_ref().map(|view| {
@@ -111,10 +117,9 @@ impl DeferredFrame {
                 depth_slice: None,
                 resolve_target: None,
                 ops: Operations {
-                    load: if clear {
-                        LoadOp::Clear(default())
-                    } else {
-                        LoadOp::Load
+                    load: match color {
+                        ColorLoad::Clear => LoadOp::Clear(default()),
+                        ColorLoad::Keep => LoadOp::Load,
                     },
                     store: StoreOp::Store,
                 },
