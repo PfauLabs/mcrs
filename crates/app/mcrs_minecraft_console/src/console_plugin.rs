@@ -4,6 +4,7 @@ use bevy_app::{App, Plugin, Update};
 use bevy_ecs::prelude::*;
 use mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD;
 use mcrs_minecraft_engine_bridge::DimInputs;
+use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
 use mcrs_minecraft_engine_channel::{CommandHandoff, SourceState, ToDim};
 use mcrs_minecraft_engine_dimensions::RunningDimensions;
 use mcrs_minecraft_engine_session::PlayerSession;
@@ -43,10 +44,10 @@ impl Plugin for ConsolePlugin {
 }
 
 #[derive(Resource)]
-pub(crate) struct Console {
+struct Console {
     receive: flume::Receiver<String>,
     pending: VecDeque<String>,
-    pub(crate) log: AnswerLog,
+    log: AnswerLog,
 }
 
 #[cfg_attr(mcrs_lint, mcrs::event_condition)]
@@ -83,5 +84,25 @@ fn send_console_lines(
         if !inputs.send_control(overworld, ToDim::Command(Box::new(handoff))) {
             tracing::error!("the overworld takes no input; a console line is lost");
         }
+    }
+}
+
+pub fn log_console_answers(world: &mut World) {
+    if !world.contains_resource::<Console>() {
+        return;
+    }
+    if let Err(error) = world.run_system_cached(log_answers) {
+        tracing::error!(%error, "the console answers were not written");
+    }
+}
+
+fn log_answers(mut packets: MessageReader<OutboundPlayerPacket>, console: Res<Console>) {
+    for packet in packets.read() {
+        let (PacketTarget::SinglePlayer(PlayerSession::SERVER), PacketPayload::SystemChat(chat)) =
+            (&packet.target, &packet.data)
+        else {
+            continue;
+        };
+        console.log.push(chat.content.clone());
     }
 }
