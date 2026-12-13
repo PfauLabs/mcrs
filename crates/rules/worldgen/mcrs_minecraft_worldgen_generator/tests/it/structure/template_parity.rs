@@ -748,7 +748,7 @@ mod exhaustive {
             assert_eq!(
                 GeneratedBlockEntity::LOOT_SEEDED_IDS.contains(&id),
                 seeded.contains(id),
-                "{id}: RandomizableContainer membership"
+                "{id}: loot-seeded membership"
             );
         }
         assert_eq!(
@@ -756,7 +756,7 @@ mod exhaustive {
             GeneratedBlockEntity::LOOT_SEEDED_IDS
                 .into_iter()
                 .collect::<BTreeSet<_>>(),
-            "every RandomizableContainer kind is listed, described or not"
+            "every loot-seeded kind is listed, described or not"
         );
 
         let frozen = frozen_shared();
