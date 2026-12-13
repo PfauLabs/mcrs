@@ -69,6 +69,8 @@ impl CarverConfig {
     }
 }
 
+mcrs_minecraft_registries::resolve_as_is!(CarverConfig);
+
 #[cfg(test)]
 mod tests {
     use super::*;
