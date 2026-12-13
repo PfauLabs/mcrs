@@ -6058,7 +6058,6 @@ name = "mcrs_minecraft_creative_report"
 version = "0.5.8"
 dependencies = [
  "mcrs_minecraft_item_registries",
- "mcrs_minecraft_item_stack",
  "mcrs_minecraft_item_stack_saved",
  "mcrs_minecraft_keys",
  "mcrs_minecraft_nbt",
@@ -9266,7 +9265,6 @@ dependencies = [
  "mcrs_minecraft_entity_type_key",
  "mcrs_minecraft_environment_attribute",
  "mcrs_minecraft_environment_key",
- "mcrs_minecraft_item",
  "mcrs_minecraft_item_equipment",
  "mcrs_minecraft_item_key",
  "mcrs_minecraft_item_predicate",
@@ -9353,7 +9351,6 @@ dependencies = [
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_nbt_path",
  "mcrs_minecraft_nbt_serde",
- "mcrs_minecraft_pose",
  "mcrs_minecraft_predicate",
  "mcrs_minecraft_random",
  "mcrs_minecraft_registries",
