@@ -1,6 +1,12 @@
 use crate::pass::Pass;
 use crate::quad_format::QuadFormat;
 
+#[derive(Copy, Clone, Default, Debug, PartialEq, Eq)]
+pub struct SectionDraw {
+    pub group_count: u32,
+    pub quad_count: u32,
+}
+
 #[derive(Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Default, Debug)]
 pub struct DrawKind {
     pub layer: Pass,

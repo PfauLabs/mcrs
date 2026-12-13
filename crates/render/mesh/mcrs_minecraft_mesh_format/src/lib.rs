@@ -13,10 +13,8 @@ mod group;
 pub mod pack;
 pub mod pass;
 mod quad_format;
-mod section_draw;
 pub mod tint;
 
-pub use draw_kind::{Draw, DrawKind};
+pub use draw_kind::{Draw, DrawKind, SectionDraw};
 pub use group::Group;
 pub use quad_format::QuadFormat;
-pub use section_draw::SectionDraw;
