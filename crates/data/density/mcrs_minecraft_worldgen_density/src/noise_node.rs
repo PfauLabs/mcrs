@@ -206,13 +206,13 @@ fn push_axis(
 mod tests {
     use super::*;
     use mcrs_minecraft_noise::strata::{AXIS_X, AXIS_Y, AXIS_Z, NO_AXES};
-    use mcrs_minecraft_random::RandomSource;
+    use mcrs_minecraft_random::{RandomAlgorithm, RandomSource};
 
     fn sampler(seed: u64, first_octave: i32, amplitudes: &[f64]) -> NoiseStack<Octave> {
         mcrs_minecraft_noise::normal::create_parity(
             first_octave,
             amplitudes,
-            &mut RandomSource::new(seed, false),
+            &mut RandomSource::new(seed, RandomAlgorithm::Modern),
         )
     }
 

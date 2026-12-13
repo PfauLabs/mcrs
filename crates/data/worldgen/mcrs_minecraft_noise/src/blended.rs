@@ -283,6 +283,7 @@ impl fmt::Debug for BlendedNoise {
 mod tests {
     use super::*;
     use glam::IVec3;
+    use mcrs_minecraft_random::RandomAlgorithm;
 
     fn column() -> SampleGrid {
         SampleGrid::new(
@@ -293,7 +294,7 @@ mod tests {
     }
 
     fn overworld() -> BlendedNoise {
-        let mut random = RandomSource::new(42, false);
+        let mut random = RandomSource::new(42, RandomAlgorithm::Modern);
         BlendedNoise::new(&mut random, 0.25, 0.125, 80.0, 160.0, 8.0)
     }
 

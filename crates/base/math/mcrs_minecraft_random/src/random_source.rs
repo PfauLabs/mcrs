@@ -11,12 +11,17 @@ pub enum RandomSource {
     Xoroshiro(XoroshiroRandom),
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RandomAlgorithm {
+    Legacy,
+    Modern,
+}
+
 impl RandomSource {
-    pub fn new(seed: u64, legacy: bool) -> Self {
-        if legacy {
-            RandomSource::Legacy(LegacyRandom::new(seed))
-        } else {
-            RandomSource::Xoroshiro(XoroshiroRandom::new(seed))
+    pub fn new(seed: u64, algorithm: RandomAlgorithm) -> Self {
+        match algorithm {
+            RandomAlgorithm::Legacy => RandomSource::Legacy(LegacyRandom::new(seed)),
+            RandomAlgorithm::Modern => RandomSource::Xoroshiro(XoroshiroRandom::new(seed)),
         }
     }
 }

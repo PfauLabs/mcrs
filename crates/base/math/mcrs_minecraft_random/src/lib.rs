@@ -14,5 +14,5 @@ pub mod xoroshiro;
 pub use crate::positional_random::PositionalRandom;
 pub(crate) use crate::random::GaussianBank;
 pub use crate::random::{Random, block_pos_seed, shuffle, shuffled};
-pub use crate::random_source::RandomSource;
+pub use crate::random_source::{RandomAlgorithm, RandomSource};
 pub use crate::world_seed::WorldSeed;

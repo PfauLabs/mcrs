@@ -9,7 +9,7 @@ use mcrs_minecraft_noise::stack::{NoiseStack, Octave};
 use mcrs_minecraft_noise::strata::{Axes, NO_AXES, axis_bit};
 use mcrs_minecraft_numeric as numeric;
 use mcrs_minecraft_random::legacy::LegacyRandom;
-use mcrs_minecraft_random::{Random, RandomSource};
+use mcrs_minecraft_random::{Random, RandomAlgorithm, RandomSource};
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_worldgen_density::bounds::{self, Bounds};
 use mcrs_minecraft_worldgen_density::density_node::{
@@ -86,7 +86,14 @@ impl<'a> Compiler<'a> {
             noises,
             seed,
             legacy_random,
-            random: RandomSource::new(seed, legacy_random),
+            random: RandomSource::new(
+                seed,
+                if legacy_random {
+                    RandomAlgorithm::Legacy
+                } else {
+                    RandomAlgorithm::Modern
+                },
+            ),
             nodes: Vec::new(),
             axes: Vec::new(),
             node_ranges: Vec::new(),
@@ -925,7 +932,7 @@ impl<'a> Compiler<'a> {
             smear_scale_multiplier,
         ] = scales;
         let mut random = if self.legacy_random {
-            RandomSource::new(self.seed, true)
+            RandomSource::new(self.seed, RandomAlgorithm::Legacy)
         } else {
             let mut root = self.random.clone();
             root.fork_hash("minecraft:terrain")

@@ -295,14 +295,14 @@ mod point_batch {
     use crate::sample_grid::SampleGrid;
     use crate::stack::PlaneScale;
     use glam::IVec3;
-    use mcrs_minecraft_random::RandomSource;
+    use mcrs_minecraft_random::{RandomAlgorithm, RandomSource};
 
     #[test]
     fn a_batch_of_points_samples_each_point_as_get_does() {
         let stack = create_parity(
             -7,
             &[1.0, 1.0, 2.0, 0.0, 1.0],
-            &mut RandomSource::new(845, false),
+            &mut RandomSource::new(845, RandomAlgorithm::Modern),
         );
         let far = f64::from(1 << 25);
         let mut xs = vec![
@@ -334,7 +334,11 @@ mod point_batch {
 
     #[test]
     fn a_plane_adds_each_layer_as_the_volume_path_does() {
-        let stack = create_parity(-9, &[1.0, 0.5, 1.0, 1.0], &mut RandomSource::new(42, false));
+        let stack = create_parity(
+            -9,
+            &[1.0, 0.5, 1.0, 1.0],
+            &mut RandomSource::new(42, RandomAlgorithm::Modern),
+        );
         let planes = [
             SampleGrid::new(
                 IVec3::new(5, 1, 3),

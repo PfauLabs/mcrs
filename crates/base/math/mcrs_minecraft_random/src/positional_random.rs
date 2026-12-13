@@ -40,13 +40,13 @@ impl PositionalRandom {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::Random;
+    use crate::{Random, RandomAlgorithm};
 
     #[test]
     fn a_position_draws_what_a_fork_of_the_factory_draws() {
         for factory in [
-            RandomSource::new(845, false).fork(),
-            RandomSource::new(845, true).fork(),
+            RandomSource::new(845, RandomAlgorithm::Modern).fork(),
+            RandomSource::new(845, RandomAlgorithm::Legacy).fork(),
         ] {
             let positional = PositionalRandom::of(&factory);
             for pos in [

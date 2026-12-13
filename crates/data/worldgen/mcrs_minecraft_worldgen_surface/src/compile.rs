@@ -838,6 +838,7 @@ fn make_bands(random: &mut RandomSource, bands: &mut [VoxelId], base_width: i32,
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+    use mcrs_minecraft_random::RandomAlgorithm;
     pub(crate) const TEST_BLOCKS: RouterBlocks = RouterBlocks {
         default_block: VoxelId(1),
         default_fluid: VoxelId(2),
@@ -1096,7 +1097,7 @@ pub(crate) mod tests {
                 "500010533010050334440133330102265124400010000010100561001000001000656000101014443330056220010065220105644222651022222225000100100105001003331044400010000122201010010000133300200144401000440001",
             ),
         ] {
-            let mut random = RandomSource::new(seed as u64, true);
+            let mut random = RandomSource::new(seed as u64, RandomAlgorithm::Legacy);
             let bands = generate_clay_bands(&mut random, &colours);
             let drawn: String = bands.iter().map(|state| state.0.to_string()).collect();
             assert_eq!(drawn, expected, "seed {seed}");
