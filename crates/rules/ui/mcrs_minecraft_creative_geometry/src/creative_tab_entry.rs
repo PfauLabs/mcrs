@@ -1,11 +1,6 @@
-use mcrs_minecraft_gui_geometry::GuiPoint;
-use mcrs_minecraft_gui_geometry::GuiRect;
-use mcrs_minecraft_resource::ResourceLocation;
-use mcrs_minecraft_resource::rl;
-
 use crate::CreativeTabKind;
-use crate::creative_tab_alignment::CreativeTabAlignment;
-use crate::creative_tab_row::CreativeTabRow;
+use mcrs_minecraft_gui_geometry::{GuiPoint, GuiRect};
+use mcrs_minecraft_resource::{ResourceLocation, rl};
 
 pub(crate) const PITCH: i32 = 27;
 const SPRITE_WIDTH: i32 = 26;
@@ -117,4 +112,16 @@ impl CreativeTabEntry {
             _ => seventh,
         }
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(crate) enum CreativeTabAlignment {
+    Left,
+    Right,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(crate) enum CreativeTabRow {
+    Top,
+    Bottom,
 }

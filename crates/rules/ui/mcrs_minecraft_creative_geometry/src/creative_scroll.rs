@@ -1,12 +1,7 @@
-use mcrs_minecraft_gui_geometry::GuiRect;
-use mcrs_minecraft_resource::ResourceLocation;
-use mcrs_minecraft_resource::rl;
-
 use crate::CreativeTabKind;
-use crate::CreativeThumb;
-use crate::creative_hit::GRID_COLUMNS;
-use crate::creative_hit::GRID_ROWS;
-use crate::creative_hit::GRID_SLOTS;
+use crate::creative_hit::{GRID_COLUMNS, GRID_ROWS, GRID_SLOTS};
+use mcrs_minecraft_gui_geometry::GuiRect;
+use mcrs_minecraft_resource::{ResourceLocation, rl};
 
 pub(crate) const SCROLL_BAR: GuiRect = GuiRect::new(175, 18, 14, 112);
 pub(crate) const SCROLLER: ResourceLocation<'static> =
@@ -110,4 +105,10 @@ impl CreativeScroll {
         };
         rows.saturating_sub(GRID_ROWS as i32)
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct CreativeThumb {
+    pub rect: GuiRect,
+    pub sprite: ResourceLocation<'static>,
 }

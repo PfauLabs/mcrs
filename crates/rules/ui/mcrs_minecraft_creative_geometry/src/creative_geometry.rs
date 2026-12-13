@@ -1,23 +1,11 @@
-use mcrs_minecraft_gui_geometry::GuiPoint;
-use mcrs_minecraft_gui_geometry::GuiRect;
-use mcrs_minecraft_resource::ResourceLocation;
-
-use crate::CreativeHit;
-use crate::CreativeTab;
-use crate::CreativeTabKind;
-use crate::CreativeTabPicture;
-use crate::VisibleTabs;
-use crate::creative_hit::GRID_COLUMNS;
-use crate::creative_hit::GRID_SLOTS;
-use crate::creative_hit::HEAD_MENU_INDEX;
-use crate::creative_hit::INVENTORY_END;
-use crate::creative_scroll::SCROLL_BAR;
-use crate::creative_scroll::SCROLLER;
-use crate::creative_scroll::SCROLLER_DISABLED;
+use crate::creative_hit::{GRID_COLUMNS, GRID_SLOTS, HEAD_MENU_INDEX, INVENTORY_END};
+use crate::creative_scroll::{SCROLL_BAR, SCROLLER, SCROLLER_DISABLED};
 use crate::creative_tab_entry::PITCH;
-use crate::creative_tab_kind::WINDOW_HEIGHT;
-use crate::creative_tab_kind::WINDOW_WIDTH;
+use crate::creative_tab_kind::{WINDOW_HEIGHT, WINDOW_WIDTH};
 use crate::creative_tabs::CREATIVE_TABS;
+use crate::{CreativeHit, CreativeTab, CreativeTabKind, VisibleTabs};
+use mcrs_minecraft_gui_geometry::{GuiPoint, GuiRect};
+use mcrs_minecraft_resource::ResourceLocation;
 
 const ENTRY_SIZE: i32 = 16;
 const SEARCH_BOX: GuiRect = GuiRect::new(82, 6, 80, 9);
@@ -183,4 +171,13 @@ impl CreativeGeometry {
 
 fn in_entry(corner: GuiPoint, local: GuiPoint) -> bool {
     GuiRect::new(corner.x, corner.y, ENTRY_SIZE, ENTRY_SIZE).contains_point(local)
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub struct CreativeTabPicture {
+    pub tab: CreativeTab,
+    pub area: GuiRect,
+    pub sprite: ResourceLocation<'static>,
+    pub icon: GuiPoint,
 }

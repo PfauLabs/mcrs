@@ -2,9 +2,7 @@ use mcrs_minecraft_keys::creative_mode_tab;
 use mcrs_minecraft_resource::rl;
 
 use crate::CreativeTabKind;
-use crate::creative_tab_alignment::CreativeTabAlignment;
-use crate::creative_tab_entry::CreativeTabEntry;
-use crate::creative_tab_row::CreativeTabRow;
+use crate::creative_tab_entry::{CreativeTabAlignment, CreativeTabEntry, CreativeTabRow};
 
 pub(crate) const CREATIVE_TABS: [CreativeTabEntry; 14] = [
     CreativeTabEntry {
