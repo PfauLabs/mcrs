@@ -41,6 +41,8 @@ impl mcrs_minecraft_resource::RegistryValue for DensityFunctionHolder {
     type Registry = crate::registry_keys::DensityFunctionHolder;
 }
 
+mcrs_minecraft_registries::resolve_as_is!(DensityFunctionHolder);
+
 impl DensityFunctionHolder {
     pub fn as_constant(&self) -> Option<f32> {
         match self {

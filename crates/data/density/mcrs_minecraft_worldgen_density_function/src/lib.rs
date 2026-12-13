@@ -36,5 +36,3 @@ pub use noise_value::{MAX_REASONABLE_NOISE_VALUE, NoiseValue};
 pub use settings::ValueRange;
 pub use spline::{ProtoMultipoint, ProtoSpline, SplinePoints};
 pub use tiling::Tiling;
-
-mcrs_minecraft_registries::resolve_as_is!(DensityFunctionHolder, NoiseGeneratorSettings);

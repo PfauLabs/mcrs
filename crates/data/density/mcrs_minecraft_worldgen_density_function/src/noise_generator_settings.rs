@@ -123,6 +123,8 @@ impl mcrs_minecraft_resource::RegistryValue for NoiseGeneratorSettings {
     type Registry = mcrs_minecraft_worldgen_key::registry_keys::NoiseSettings;
 }
 
+mcrs_minecraft_registries::resolve_as_is!(NoiseGeneratorSettings);
+
 impl NoiseGeneratorSettings {
     pub fn new(
         noise: NoiseSettings,
