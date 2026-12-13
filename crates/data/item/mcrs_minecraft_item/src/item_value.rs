@@ -22,3 +22,5 @@ impl Decode<'_> for ItemValue<Wire> {
         Decode::decode(r).map(Self)
     }
 }
+
+pub type Text<M = Resolved> = mcrs_minecraft_text::Text<ItemValue<M>>;

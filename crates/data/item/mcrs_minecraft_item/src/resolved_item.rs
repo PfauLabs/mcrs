@@ -5,12 +5,9 @@ use mcrs_minecraft_item_stack_saved::{read_saved_patch, write_saved};
 use mcrs_minecraft_item_stack_wire::WireTemplate;
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_registries::{Namer, Resolve, ResolveError, Resolver, WireNames};
-use mcrs_minecraft_resource::ResourceKeyBuf;
+use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocation};
 use mcrs_minecraft_wire::FromWire;
 
-use crate::namer_names::NamerNames;
-use crate::registry_names::RegistryNames;
-use crate::resolver_names::ResolverNames;
 use crate::saved_item::SavedItem;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -58,5 +55,57 @@ impl FromWire for ResolvedItem {
     fn to_wire<C: WireNames>(&self, ctx: &C) -> Result<WireTemplate, ResolveError> {
         WireTemplate::write(&self.0, &RegistryNames(ctx))
             .map_err(|error| ResolveError::new(error.to_string()))
+    }
+}
+
+pub(crate) struct NamerNames<'a, C>(&'a C);
+
+impl<C: Namer> NameLookup for NamerNames<'_, C> {
+    fn id(&self, _table: NameTable, _name: ResourceLocation<'_>) -> Option<u16> {
+        None
+    }
+
+    fn name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {
+        self.0.name_in(table.registry(), id)
+    }
+
+    fn tag_name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {
+        self.0.tag_name_in(table.registry(), id)
+    }
+}
+
+pub(crate) struct ResolverNames<'a, C>(&'a C);
+
+impl<C: Resolver> NameLookup for ResolverNames<'_, C> {
+    fn id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
+        self.0.number_in(table.registry(), name)
+    }
+
+    fn name(&self, _table: NameTable, _id: u16) -> Option<ResourceLocation<'_>> {
+        None
+    }
+
+    fn tag_id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
+        self.0.tag_number_in(table.registry(), name)
+    }
+}
+
+pub(crate) struct RegistryNames<'a, C>(&'a C);
+
+impl<C: Resolver + Namer> NameLookup for RegistryNames<'_, C> {
+    fn id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
+        self.0.number_in(table.registry(), name)
+    }
+
+    fn name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {
+        self.0.name_in(table.registry(), id)
+    }
+
+    fn tag_id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
+        self.0.tag_number_in(table.registry(), name)
+    }
+
+    fn tag_name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {
+        self.0.tag_name_in(table.registry(), id)
     }
 }
