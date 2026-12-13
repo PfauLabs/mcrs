@@ -2,12 +2,12 @@ use bevy_app::App;
 use bevy_app::Plugin;
 
 use crate::container_close::container_close;
-use crate::container_set_content::container_set_content;
-use crate::container_set_slot::container_set_slot;
 use crate::open_screen::open_screen;
 use crate::respawn::respawn;
-use crate::set_cursor_item::set_cursor_item;
-use crate::set_player_inventory::set_player_inventory;
+use crate::slot_packets::container_set_content;
+use crate::slot_packets::container_set_slot;
+use crate::slot_packets::set_cursor_item;
+use crate::slot_packets::set_player_inventory;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct InventoryClientPlugin;

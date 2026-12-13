@@ -1,7 +1,5 @@
 mod clear_first_slot;
 mod container_close;
-mod container_set_content;
-mod container_set_slot;
 mod creative_screen;
 mod inventory_client_plugin;
 mod leave_container_menu;
@@ -9,8 +7,7 @@ mod local_inventory;
 mod open_screen;
 mod remote_menu;
 mod respawn;
-mod set_cursor_item;
-mod set_player_inventory;
+mod slot_packets;
 
 pub use clear_first_slot::clear_first_slot;
 pub use creative_screen::CreativeScreen;
