@@ -1,8 +1,11 @@
 use alloc::vec::Vec;
+use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageWriter;
+use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Commands;
 use bevy_ecs::system::Local;
 use bevy_ecs::system::Query;
+use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, to};
 use mcrs_minecraft_engine_inventory_menu::MenuParts;
@@ -15,13 +18,19 @@ use mcrs_minecraft_inventory_menu::MenuLayout;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetHeldSlot;
 use mcrs_minecraft_wire::VarInt;
 
-use crate::full_sends::FullSends;
 use crate::menu_content::menu_content;
 use crate::wire_names::WireNames;
 use mcrs_minecraft_inventory_server::MenuSlots;
 use mcrs_minecraft_inventory_server::MenuSync;
 use mcrs_minecraft_inventory_server::SentSelected;
 use mcrs_minecraft_player_holders::PlayerHolders;
+
+#[derive(Resource, Debug, Default)]
+pub(crate) struct FullSends(pub(crate) Vec<Entity>);
+
+pub(crate) fn any_full_send(sends: Res<FullSends>) -> bool {
+    !sends.0.is_empty()
+}
 
 #[cfg_attr(
     mcrs_lint,

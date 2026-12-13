@@ -2,6 +2,7 @@ use bevy_app::App;
 use bevy_app::FixedUpdate;
 use bevy_app::Plugin;
 use bevy_ecs::schedule::IntoScheduleConfigs;
+use bevy_ecs::schedule::SystemSet;
 use bevy_ecs::schedule::common_conditions::any_with_component;
 use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
 use mcrs_minecraft_engine_item_commit::InventorySet;
@@ -10,14 +11,16 @@ use mcrs_minecraft_inventory_server::MenuQueue;
 use mcrs_minecraft_inventory_server::MenuSync;
 use mcrs_minecraft_inventory_server::SentSelected;
 
-use crate::InventoryServerSet;
 use crate::close_menu_sync::close_menu_sync;
-use crate::full_sends::FullSends;
-use crate::full_sends::any_full_send;
 use crate::open_menu_sync::open_menu_sync;
-use crate::send_full_state::send_full_state;
+use crate::send_full_state::{FullSends, any_full_send, send_full_state};
 use crate::sync_held_slot::sync_held_slot;
 use crate::sync_menus::sync_menus;
+
+#[derive(SystemSet, Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum InventoryServerSet {
+    Sync,
+}
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct InventorySyncPlugin;

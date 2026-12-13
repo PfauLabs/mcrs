@@ -19,8 +19,8 @@ use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundOpenScreen;
 use mcrs_minecraft_text::RawText;
 use mcrs_minecraft_wire::VarInt;
 
-use crate::full_sends::FullSends;
 use crate::menu_content::menu_content;
+use crate::send_full_state::FullSends;
 use crate::wire_names::WireNames;
 use mcrs_minecraft_inventory_server::MenuSlots;
 use mcrs_minecraft_inventory_server::MenuSync;
