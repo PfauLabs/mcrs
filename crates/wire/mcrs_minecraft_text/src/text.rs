@@ -160,15 +160,12 @@ impl<I: TextTypes> Text<I> {
 }
 
 impl<A: TextTypes> Text<A> {
-    pub fn map<B: TextTypes, M: TextMap<A, B>>(&self, map: &M) -> Result<Text<B>, M::Error> {
+    pub fn map<B: TextTypes, M: TextMap<A, B>>(&self, map: &M) -> Result<Text<B>, ResolveError> {
         let extra = self
             .extra
             .iter()
             .enumerate()
-            .map(|(at, text)| {
-                text.map(map)
-                    .map_err(|e| M::at(M::at_index(e, at), "extra"))
-            })
+            .map(|(at, text)| text.map(map).map_err(|e| e.at_index(at).at("extra")))
             .collect::<Result<_, _>>()?;
         Ok(Text(Box::new(TextNode {
             content: self.content.map(map)?,
@@ -539,16 +536,16 @@ impl<I: TextTypes> Style<I> {
 }
 
 impl<A: TextTypes> Style<A> {
-    pub fn map<B: TextTypes, M: TextMap<A, B>>(&self, map: &M) -> Result<Style<B>, M::Error> {
+    pub fn map<B: TextTypes, M: TextMap<A, B>>(&self, map: &M) -> Result<Style<B>, ResolveError> {
         let click_event = self
             .click_event
             .as_ref()
-            .map(|event| event.map(map).map_err(|e| M::at(e, "click_event")))
+            .map(|event| event.map(map).map_err(|e| e.at("click_event")))
             .transpose()?;
         let hover_event = self
             .hover_event
             .as_ref()
-            .map(|event| event.map(map).map_err(|e| M::at(e, "hover_event")))
+            .map(|event| event.map(map).map_err(|e| e.at("hover_event")))
             .transpose()?;
         Ok(Style {
             color: self.color,
@@ -692,11 +689,14 @@ impl<I: TextSerde> TextContent<I> {
 }
 
 impl<A: TextTypes> TextContent<A> {
-    pub fn map<B: TextTypes, M: TextMap<A, B>>(&self, map: &M) -> Result<TextContent<B>, M::Error> {
+    pub fn map<B: TextTypes, M: TextMap<A, B>>(
+        &self,
+        map: &M,
+    ) -> Result<TextContent<B>, ResolveError> {
         let separator = |separator: &Option<Text<A>>| {
             separator
                 .as_ref()
-                .map(|text| text.map(map).map_err(|e| M::at(e, "separator")))
+                .map(|text| text.map(map).map_err(|e| e.at("separator")))
                 .transpose()
         };
         Ok(match self {
@@ -712,12 +712,11 @@ impl<A: TextTypes> TextContent<A> {
                     .iter()
                     .enumerate()
                     .map(|(at, arg)| {
-                        Ok(match arg {
+                        Ok::<_, ResolveError>(match arg {
                             TranslateArg::Bool(v) => TranslateArg::Bool(*v),
                             TranslateArg::Number(tag) => TranslateArg::Number(tag.clone()),
                             TranslateArg::Text(text) => TranslateArg::Text(
-                                text.map(map)
-                                    .map_err(|e| M::at(M::at_index(e, at), "with"))?,
+                                text.map(map).map_err(|e| e.at_index(at).at("with"))?,
                             ),
                         })
                     })
@@ -753,7 +752,7 @@ impl<A: TextTypes> TextContent<A> {
                 object: object.clone(),
                 fallback: fallback
                     .as_ref()
-                    .map(|text| text.map(map).map_err(|e| M::at(e, "fallback")))
+                    .map(|text| text.map(map).map_err(|e| e.at("fallback")))
                     .transpose()?,
             },
         })
@@ -866,18 +865,21 @@ impl<'de, I: TextSerde> Deserialize<'de> for HoverEvent<I> {
 }
 
 impl<A: TextTypes> HoverEvent<A> {
-    pub fn map<B: TextTypes, M: TextMap<A, B>>(&self, map: &M) -> Result<HoverEvent<B>, M::Error> {
+    pub fn map<B: TextTypes, M: TextMap<A, B>>(
+        &self,
+        map: &M,
+    ) -> Result<HoverEvent<B>, ResolveError> {
         Ok(match self {
             HoverEvent::ShowText { value } => HoverEvent::ShowText {
-                value: value.map(map).map_err(|e| M::at(e, "value"))?,
+                value: value.map(map).map_err(|e| e.at("value"))?,
             },
             HoverEvent::ShowItem(item) => HoverEvent::ShowItem(Box::new(map.item(item)?)),
             HoverEvent::ShowEntity { id, uuid, name } => HoverEvent::ShowEntity {
-                id: map.entity(id).map_err(|e| M::at(e, "id"))?,
+                id: map.entity(id).map_err(|e| e.at("id"))?,
                 uuid: *uuid,
                 name: name
                     .as_ref()
-                    .map(|name| name.map(map).map_err(|e| M::at(e, "name")))
+                    .map(|name| name.map(map).map_err(|e| e.at("name")))
                     .transpose()?,
             },
         })

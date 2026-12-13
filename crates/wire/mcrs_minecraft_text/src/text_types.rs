@@ -19,17 +19,11 @@ impl<T> Serde for T where T: Serialize + serde::de::DeserializeOwned {}
 pub trait TextSerde: TextTypes<EntityKey: Serde, Dialog: Serde> + Serde {}
 
 pub trait TextMap<A: TextTypes, B: TextTypes> {
-    type Error;
+    fn item(&self, item: &A) -> Result<B, ResolveError>;
 
-    fn item(&self, item: &A) -> Result<B, Self::Error>;
+    fn entity(&self, entity: &A::EntityKey) -> Result<B::EntityKey, ResolveError>;
 
-    fn entity(&self, entity: &A::EntityKey) -> Result<B::EntityKey, Self::Error>;
-
-    fn dialog(&self, dialog: &A::Dialog) -> Result<B::Dialog, Self::Error>;
-
-    fn at(error: Self::Error, field: &'static str) -> Self::Error;
-
-    fn at_index(error: Self::Error, index: usize) -> Self::Error;
+    fn dialog(&self, dialog: &A::Dialog) -> Result<B::Dialog, ResolveError>;
 }
 
 pub(crate) struct Resolving<'a, C>(pub(crate) &'a C);
@@ -47,8 +41,6 @@ where
     I::Dialog: Resolve<Named: Clone>,
     C: Resolver,
 {
-    type Error = ResolveError;
-
     fn item(&self, item: &I::Named) -> Result<I, ResolveError> {
         I::resolve(item.clone(), self.0)
     }
@@ -63,14 +55,6 @@ where
     fn dialog(&self, dialog: &<I::Named as TextTypes>::Dialog) -> Result<I::Dialog, ResolveError> {
         I::Dialog::resolve(dialog.clone(), self.0)
     }
-
-    fn at(error: ResolveError, field: &'static str) -> ResolveError {
-        error.at(field)
-    }
-
-    fn at_index(error: ResolveError, index: usize) -> ResolveError {
-        error.at_index(index)
-    }
 }
 
 impl<I, C> TextMap<I, I::Named> for Naming<'_, C>
@@ -84,8 +68,6 @@ where
     I::Dialog: Resolve,
     C: Namer,
 {
-    type Error = ResolveError;
-
     fn item(&self, item: &I) -> Result<I::Named, ResolveError> {
         item.name(self.0)
     }
@@ -99,13 +81,5 @@ where
 
     fn dialog(&self, dialog: &I::Dialog) -> Result<<I::Named as TextTypes>::Dialog, ResolveError> {
         dialog.name(self.0)
-    }
-
-    fn at(error: ResolveError, field: &'static str) -> ResolveError {
-        error.at(field)
-    }
-
-    fn at_index(error: ResolveError, index: usize) -> ResolveError {
-        error.at_index(index)
     }
 }

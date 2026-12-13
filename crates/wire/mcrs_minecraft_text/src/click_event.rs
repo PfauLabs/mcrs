@@ -309,7 +309,10 @@ mod java_uri {
 }
 
 impl<A: TextTypes> ClickEvent<A> {
-    pub fn map<B: TextTypes, T: TextMap<A, B>>(&self, map: &T) -> Result<ClickEvent<B>, T::Error> {
+    pub fn map<B: TextTypes, T: TextMap<A, B>>(
+        &self,
+        map: &T,
+    ) -> Result<ClickEvent<B>, ResolveError> {
         Ok(match self {
             ClickEvent::OpenUrl { url } => ClickEvent::OpenUrl { url: url.clone() },
             ClickEvent::OpenFile { path } => ClickEvent::OpenFile { path: path.clone() },
@@ -320,7 +323,7 @@ impl<A: TextTypes> ClickEvent<A> {
                 command: command.clone(),
             },
             ClickEvent::ShowDialog { dialog } => ClickEvent::ShowDialog {
-                dialog: map.dialog(dialog).map_err(|e| T::at(e, "dialog"))?,
+                dialog: map.dialog(dialog).map_err(|e| e.at("dialog"))?,
             },
             ClickEvent::ChangePage { page } => ClickEvent::ChangePage { page: *page },
             ClickEvent::CopyToClipboard { value } => ClickEvent::CopyToClipboard {

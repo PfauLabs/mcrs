@@ -20,8 +20,6 @@ fn convert<A: Serialize, B: DeserializeOwned>(value: &A) -> Result<B, ResolveErr
 }
 
 impl TextMap<ItemHover, ItemValue<Named>> for ItemHoverMap {
-    type Error = ResolveError;
-
     fn item(&self, item: &ItemHover) -> Result<ItemValue<Named>, ResolveError> {
         let count = u8::try_from(item.count)
             .ok()
@@ -46,19 +44,9 @@ impl TextMap<ItemHover, ItemValue<Named>> for ItemHoverMap {
     ) -> Result<DialogRef<Named>, ResolveError> {
         convert(dialog)
     }
-
-    fn at(error: ResolveError, field: &'static str) -> ResolveError {
-        error.at(field)
-    }
-
-    fn at_index(error: ResolveError, index: usize) -> ResolveError {
-        error.at_index(index)
-    }
 }
 
 impl TextMap<ItemValue<Named>, ItemHover> for ItemHoverMap {
-    type Error = ResolveError;
-
     fn item(&self, item: &ItemValue<Named>) -> Result<ItemHover, ResolveError> {
         let saved = &item.0;
         Ok(ItemHover {
@@ -80,13 +68,5 @@ impl TextMap<ItemValue<Named>, ItemHover> for ItemHoverMap {
         dialog: &DialogRef<Named>,
     ) -> Result<mcrs_minecraft_text::DialogRef, ResolveError> {
         convert(dialog)
-    }
-
-    fn at(error: ResolveError, field: &'static str) -> ResolveError {
-        error.at(field)
-    }
-
-    fn at_index(error: ResolveError, index: usize) -> ResolveError {
-        error.at_index(index)
     }
 }
