@@ -1,8 +1,7 @@
 use bevy_ecs::component::Component;
 use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_protocol_field::entity::MobLooks;
-
-use crate::mob_swing::MobSwing;
+use mcrs_minecraft_swing::SwingTracker;
 
 #[derive(Component, Clone, Debug, PartialEq)]
 #[require(MobSwing)]
@@ -13,3 +12,6 @@ pub struct Mob {
     pub custom_name: Option<String>,
     pub tags: Vec<String>,
 }
+
+#[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct MobSwing(pub SwingTracker);

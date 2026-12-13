@@ -1,16 +1,3 @@
-use bevy_app::App;
-use bevy_app::FixedUpdate;
-use bevy_app::Plugin;
-use bevy_ecs::schedule::IntoScheduleConfigs;
-use bevy_ecs::schedule::SystemCondition;
-use bevy_ecs::schedule::common_conditions::resource_exists;
-use bevy_ecs::schedule::common_conditions::resource_exists_and_changed;
-use mcrs_minecraft_block::definition::Blocks;
-use mcrs_minecraft_engine_damage::DamageSet;
-use mcrs_minecraft_engine_entity_motion_state::MotionPass;
-use mcrs_minecraft_engine_tick::TickSet;
-use mcrs_minecraft_registries::CurrentRegistries;
-
 use crate::entity_writes::EntityWrites;
 use crate::entity_writes::apply_entity_writes;
 use crate::entity_writes::has_writes;
@@ -20,9 +7,21 @@ use crate::mob_changes::has_mob_changes;
 use crate::mob_index::MobIndex;
 use crate::mob_index::forget_mob;
 use crate::mob_index::index_mob;
-use crate::mob_publish::MobPublish;
 use crate::physics_tables::PhysicsTablesBuild;
 use crate::physics_tables::build_tables;
+use bevy_app::App;
+use bevy_app::FixedUpdate;
+use bevy_app::Plugin;
+use bevy_ecs::schedule::IntoScheduleConfigs;
+use bevy_ecs::schedule::SystemCondition;
+use bevy_ecs::schedule::SystemSet;
+use bevy_ecs::schedule::common_conditions::resource_exists;
+use bevy_ecs::schedule::common_conditions::resource_exists_and_changed;
+use mcrs_minecraft_block::definition::Blocks;
+use mcrs_minecraft_engine_damage::DamageSet;
+use mcrs_minecraft_engine_entity_motion_state::MotionPass;
+use mcrs_minecraft_engine_tick::TickSet;
+use mcrs_minecraft_registries::CurrentRegistries;
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct MobPlugin;
@@ -71,3 +70,6 @@ impl Plugin for MobPlugin {
         );
     }
 }
+
+#[derive(SystemSet, Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct MobPublish;
