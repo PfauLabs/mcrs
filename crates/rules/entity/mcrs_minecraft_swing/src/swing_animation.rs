@@ -1,5 +1,3 @@
-use crate::SwingKind;
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct SwingAnimation {
     pub kind: SwingKind,
@@ -13,4 +11,12 @@ impl Default for SwingAnimation {
             duration: 6,
         }
     }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum SwingKind {
+    None,
+    #[default]
+    Whack,
+    Stab,
 }
