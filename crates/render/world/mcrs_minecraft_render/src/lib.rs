@@ -1,10 +1,8 @@
 #![recursion_limit = "256"]
 
-mod fit_deferred_frame;
 pub mod name_tag;
 mod pass;
 mod pipeline;
-mod present;
 mod show;
 mod show_bindings;
 pub mod sky;

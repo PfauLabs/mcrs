@@ -5,20 +5,23 @@ use bevy::core_pipeline::schedule::Core3d;
 use bevy::ecs::schedule::ScheduleCleanupPolicy;
 use bevy::prelude::*;
 use bevy::render::extract_resource::ExtractResourcePlugin;
-use bevy::render::render_resource::TextureFormat;
+use bevy::render::render_resource::{PipelineCache, TextureFormat};
 use bevy::render::renderer::{RenderAdapter, RenderDevice};
+use bevy::render::view::ViewDepthStencilTexture;
 use bevy::render::{Render, RenderApp, RenderStartup, RenderSystems};
 
-use mcrs_minecraft_render_deferred::DeferredFrameSystems;
-use mcrs_minecraft_render_frame::{RenderPath, WorldPass, full_path};
+use mcrs_minecraft_render_deferred::{DeferredFrame, DeferredFrameSystems};
+use mcrs_minecraft_render_frame::{
+    ImprovedFog, ImprovedTransparency, LightTint, RenderPath, WorldPass, full_path,
+};
 use mcrs_minecraft_render_layout::RenderLayoutPlugin;
 use mcrs_minecraft_render_terrain::{
     Budget, Occlusion, TerrainCullSystems, TerrainStorePlugin, Uploads,
 };
 
-use crate::fit_deferred_frame::fit_deferred_frame;
+use crate::pipeline::DeferredPipelines;
 use crate::views::{DebugViews, DeferredViews, SelectedView};
-use crate::{name_tag, pass, pipeline, present, show, world_text};
+use crate::{name_tag, pass, pipeline, show, world_text};
 
 const _: () = assert!(matches!(CORE_3D_DEPTH_FORMAT, TextureFormat::Depth32Float));
 
@@ -94,7 +97,7 @@ impl Plugin for TerrainPlugin {
                         .in_set(WorldPass::Forward)
                         .run_if(pipeline::frame_ready)
                         .run_if(pass::draws_forward),
-                    present::present
+                    pass::present
                         .in_set(WorldPass::Forward)
                         .after(pass::draw_forward_deferred)
                         .run_if(pipeline::frame_ready),
@@ -124,5 +127,29 @@ impl Plugin for TerrainPlugin {
         if let Some(render_app) = app.get_sub_app_mut(RenderApp) {
             render_app.insert_resource(deferred);
         }
+    }
+}
+
+fn fit_deferred_frame(
+    mut commands: Commands,
+    frame: Option<ResMut<DeferredFrame>>,
+    views: Populated<&ViewDepthStencilTexture, With<Camera3d>>,
+    improved: Option<Res<ImprovedTransparency>>,
+    improved_fog: Option<Res<ImprovedFog>>,
+    pipelines: Res<DeferredPipelines>,
+    path: Res<RenderPath>,
+    tint: Option<Res<LightTint>>,
+    device: Res<RenderDevice>,
+    cache: Res<PipelineCache>,
+) {
+    let Some(depth) = views.iter().next() else {
+        return;
+    };
+    let images = improved.is_some_and(|improved| improved.0)
+        || improved_fog.is_some_and(|improved| improved.0);
+    let improved = images && pipelines.transparency_supported(*path, tint.as_deref());
+    match frame {
+        Some(mut frame) => frame.fit(depth, improved, &device, &cache),
+        None => commands.insert_resource(DeferredFrame::new(depth, &device, &cache)),
     }
 }
