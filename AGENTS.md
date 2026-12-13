@@ -51,8 +51,9 @@ any prefix and pays for nothing above it.
    no files on disk.
 2. **Wire** (`wire`): ids and positions, NBT, text, keys; codec traits and
    primitive codecs; framing, compression, encryption; the packets whose fields
-   are not game data (handshake, status, login, configuration). No Bevy, no
-   tokio, no files on disk.
+   are not game data (handshake, status, login, configuration, and the
+   play-state control packets), and the names of every packet table. No Bevy,
+   no tokio, no files on disk.
 3. **Network** (`network`): the connection state machine, login on both sides,
    Mojang authentication, proxy forwarding, raw frame passthrough, and the edge
    core: frames encoded once, subscriptions, per-connection encryption. tokio,
