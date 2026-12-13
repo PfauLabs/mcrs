@@ -248,9 +248,3 @@ impl BiomeDraft {
         self
     }
 }
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct BiomeGenerationSettings {
-    pub carvers: mcrs_minecraft_registries::IdSet<Carvers>,
-    pub features: Vec<mcrs_minecraft_registries::IdSet<PlacedFeatures>>,
-}

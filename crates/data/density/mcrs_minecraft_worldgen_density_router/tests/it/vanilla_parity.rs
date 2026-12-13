@@ -1,3 +1,4 @@
+use bytes::Buf;
 use glam::IVec3;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_fixtures::{FixtureFile, fixture};
@@ -31,50 +32,28 @@ struct Dump {
     volumes: Vec<DumpVolume>,
 }
 
-struct Reader<'a> {
-    data: &'a [u8],
-    pos: usize,
-}
-
-impl<'a> Reader<'a> {
-    fn take(&mut self, n: usize) -> &'a [u8] {
-        let out = &self.data[self.pos..self.pos + n];
-        self.pos += n;
-        out
-    }
-    fn u32(&mut self) -> u32 {
-        u32::from_le_bytes(self.take(4).try_into().unwrap())
-    }
-    fn i32(&mut self) -> i32 {
-        i32::from_le_bytes(self.take(4).try_into().unwrap())
-    }
-    fn i64(&mut self) -> i64 {
-        i64::from_le_bytes(self.take(8).try_into().unwrap())
-    }
-    fn f32(&mut self) -> f32 {
-        f32::from_le_bytes(self.take(4).try_into().unwrap())
-    }
-    fn string(&mut self) -> String {
-        let len = self.u32() as usize;
-        String::from_utf8(self.take(len).to_vec()).unwrap()
-    }
+fn string(r: &mut &[u8]) -> String {
+    let len = r.get_u32_le() as usize;
+    let text = String::from_utf8(r[..len].to_vec()).unwrap();
+    r.advance(len);
+    text
 }
 
 fn read_dump(name: &str, data: &[u8]) -> Dump {
-    let mut r = Reader { data, pos: 0 };
-    let _settings_id = r.string();
-    let seed = r.i64();
-    let _chunk_x = r.i32();
-    let _chunk_z = r.i32();
-    let volume_count = r.u32() as usize;
+    let mut r = data;
+    let _settings_id = string(&mut r);
+    let seed = r.get_i64_le();
+    let _chunk_x = r.get_i32_le();
+    let _chunk_z = r.get_i32_le();
+    let volume_count = r.get_u32_le() as usize;
     let volumes = (0..volume_count)
         .map(|_| {
-            let name = r.string();
-            let size = [r.i32(), r.i32(), r.i32()];
-            let min = [r.i32(), r.i32(), r.i32()];
-            let step = [r.i32(), r.i32(), r.i32()];
-            let value_count = r.u32() as usize;
-            let values = (0..value_count).map(|_| r.f32()).collect();
+            let name = string(&mut r);
+            let size = [r.get_i32_le(), r.get_i32_le(), r.get_i32_le()];
+            let min = [r.get_i32_le(), r.get_i32_le(), r.get_i32_le()];
+            let step = [r.get_i32_le(), r.get_i32_le(), r.get_i32_le()];
+            let value_count = r.get_u32_le() as usize;
+            let values = (0..value_count).map(|_| r.get_f32_le()).collect();
             DumpVolume {
                 name,
                 size,
@@ -84,7 +63,7 @@ fn read_dump(name: &str, data: &[u8]) -> Dump {
             }
         })
         .collect();
-    assert_eq!(r.pos, data.len(), "trailing bytes in {name}");
+    assert!(r.is_empty(), "trailing bytes in {name}");
     Dump { seed, volumes }
 }
 
