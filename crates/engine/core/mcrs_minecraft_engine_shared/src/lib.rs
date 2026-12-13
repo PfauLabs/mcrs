@@ -7,9 +7,8 @@ mod inbound;
 mod ops;
 mod persisted_registry;
 mod replicated;
-mod saved_spawn;
 mod server_edit;
-mod spawn_override;
+mod spawn_position;
 mod tile_events;
 
 pub use ability::{AnnounceOpLevel, AnswerOpLevel, OpLevelAnnounced, PlayerFlying, PlayerOpLevel};
@@ -27,7 +26,6 @@ pub use persisted_registry::{
     PersistedSnapshot,
 };
 pub use replicated::{Replicated, Visibility};
-pub use saved_spawn::SavedSpawn;
 pub use server_edit::{ServerEdit, Weather, apply_edit, ticking_state, ticking_step};
-pub use spawn_override::SpawnOverride;
+pub use spawn_position::{SavedSpawn, SpawnOverride};
 pub use tile_events::TileEvents;
