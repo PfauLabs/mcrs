@@ -5,7 +5,11 @@ use mcrs_minecraft_inventory_client_view::SlotView;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_player_holders::HandAction;
 
-use crate::ClaimedSlot;
+#[derive(Clone, Debug)]
+pub struct ClaimedSlot {
+    pub index: u16,
+    pub view: SlotView,
+}
 
 #[derive(Message, Clone, Debug)]
 #[non_exhaustive]

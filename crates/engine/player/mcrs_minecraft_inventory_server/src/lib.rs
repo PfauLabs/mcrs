@@ -1,8 +1,6 @@
 mod apply_click;
 mod apply_creative_packet;
 mod apply_inventory_input;
-mod claimed_slot;
-mod close_origin;
 mod forget_rejected_swap;
 mod inventory_input;
 mod inventory_server_plugin;
@@ -12,11 +10,9 @@ mod menu_sync;
 mod refuse_menu_of_dead;
 mod sent_selected;
 
-pub use claimed_slot::ClaimedSlot;
-pub use close_origin::CloseOrigin;
-pub use inventory_input::InventoryInput;
+pub use inventory_input::{ClaimedSlot, InventoryInput};
 pub use inventory_server_plugin::InventoryServerPlugin;
 pub use menu_queue::MenuQueue;
 pub use menu_slots::MenuSlots;
-pub use menu_sync::MenuSync;
+pub use menu_sync::{CloseOrigin, MenuSync};
 pub use sent_selected::SentSelected;

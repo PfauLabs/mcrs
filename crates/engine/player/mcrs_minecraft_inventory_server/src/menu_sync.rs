@@ -2,7 +2,11 @@ use bevy_ecs::component::Component;
 use mcrs_minecraft_inventory_client_view::ClientView;
 use mcrs_minecraft_inventory_client_view::StateId;
 
-use crate::close_origin::CloseOrigin;
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CloseOrigin {
+    Server,
+    Client,
+}
 
 #[derive(Component, Clone, Debug)]
 pub struct MenuSync {

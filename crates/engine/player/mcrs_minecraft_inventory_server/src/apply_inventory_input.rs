@@ -13,7 +13,7 @@ use crate::InventoryInput;
 use crate::MenuSync;
 use crate::apply_click::apply_click;
 use crate::apply_creative_packet::apply_creative_packet;
-use crate::close_origin::CloseOrigin;
+use crate::menu_sync::CloseOrigin;
 use crate::sent_selected::SentSelected;
 use mcrs_minecraft_inventory_player::HOTBAR;
 use mcrs_minecraft_player_holders::InventoryActionKind;
