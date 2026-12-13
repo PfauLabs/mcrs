@@ -1,12 +1,6 @@
+use mcrs_minecraft_codec::Either;
 use mcrs_minecraft_noise::proto::HashableF64;
 use serde::{Deserialize, Serialize};
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(untagged)]
-pub enum Either<L, R> {
-    Left(L),
-    Right(R),
-}
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(from = "RangeForm")]

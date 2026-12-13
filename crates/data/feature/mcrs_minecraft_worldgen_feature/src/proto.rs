@@ -17,12 +17,12 @@ use mcrs_minecraft_block_predicate::fluid_state::FluidState;
 use mcrs_minecraft_block_predicate::predicate::BlockPredicate;
 use mcrs_minecraft_block_predicate::predicate::HeightmapName;
 use mcrs_minecraft_block_predicate::provider::{BlockStateProvider, UnitFloat};
+use mcrs_minecraft_codec::Either;
 use mcrs_minecraft_codec::{Bounded, NonEmpty, NonNegativeInt, default_true, is_default, is_true};
 use mcrs_minecraft_core::Axis;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_core::Rotation;
 use mcrs_minecraft_value_provider::{BoundedIntProvider, FloatProvider, IntProvider, Weighted};
-use mcrs_minecraft_worldgen_density_function::Either;
 use mcrs_minecraft_worldgen_surface::proto::CaveSurface;
 
 #[derive(Debug, Clone, PartialEq)]

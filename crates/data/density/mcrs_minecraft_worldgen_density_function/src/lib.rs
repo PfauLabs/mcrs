@@ -33,7 +33,7 @@ pub use noise_generator_settings::{
 };
 pub use noise_settings::NoiseSettings;
 pub use noise_value::{MAX_REASONABLE_NOISE_VALUE, NoiseValue};
-pub use settings::{Either, ValueRange};
+pub use settings::ValueRange;
 pub use spline::{ProtoMultipoint, ProtoSpline, SplinePoints};
 pub use tiling::Tiling;
 
