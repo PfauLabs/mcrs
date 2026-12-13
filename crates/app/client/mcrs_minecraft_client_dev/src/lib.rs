@@ -13,9 +13,7 @@ mod dev_join_menu;
 mod dev_knobs;
 #[cfg(not(target_family = "wasm"))]
 mod dev_light_guard;
-mod dev_play_world;
 mod dev_raster;
-mod dev_traces;
 #[cfg(feature = "telemetry-tracy")]
 mod dev_tracy_preview;
 

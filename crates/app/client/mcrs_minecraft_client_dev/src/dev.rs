@@ -1,18 +1,22 @@
+use std::mem;
+
 use bevy::prelude::*;
 use bevy::window::{Monitor, PrimaryMonitor, WindowPosition};
+use mcrs_minecraft_client_local_world::{PlayWorld, ReadWorldList, WorldList};
+use mcrs_minecraft_client_session::CurrentDimension;
+use mcrs_minecraft_network::client::ClientConnection;
 use mcrs_minecraft_render::sky::SkyDrawsOnly;
 use mcrs_minecraft_render_terrain::DrawMask;
 
 use crate::dev_flight::ScriptedFlightSystems;
 use crate::dev_knobs::{DevKnobs, Flight};
-use crate::dev_play_world::{PlayAtStart, play_at_start, read_world_list};
-use crate::{dev_census, dev_entry_frame, dev_flight, dev_raster, dev_traces};
+use crate::{dev_census, dev_entry_frame, dev_flight, dev_raster};
 use mcrs_minecraft_client_column_cache::ClientTerrainSet;
 use mcrs_minecraft_client_player::LocalPlayerTick;
 use mcrs_minecraft_client_terrain::loader::Loader;
 use mcrs_minecraft_client_terrain::stream;
 use mcrs_minecraft_client_terrain::terrain_debug_entry;
-use mcrs_minecraft_engine_column_lifecycle::ColumnTracing;
+use mcrs_minecraft_engine_column_lifecycle::{ColumnTraceSink, ColumnTracing};
 use mcrs_minecraft_gui_debug::{
     DebugScreenSet, collecting, display_fps, display_system_specs, display_version,
 };
@@ -93,11 +97,11 @@ impl Plugin for DevPlugin {
         app.insert_resource(ColumnTracing::On)
             .add_systems(
                 Update,
-                dev_traces::record_traces
+                record_traces
                     .in_set(ClientTerrainSet::Build)
                     .after(stream::flush_streams)
                     .run_if(stream::can_stream)
-                    .run_if(dev_traces::traces_pending),
+                    .run_if(traces_pending),
             )
             .insert_resource(dev_entry_frame::UploadBudget(knobs.upload_budget))
             .add_systems(
@@ -159,4 +163,53 @@ pub fn place_window(
         at = ?window.position,
         "window monitor"
     );
+}
+
+#[cfg_attr(mcrs_lint, mcrs::event_condition)]
+fn traces_pending(loader: Res<Loader>) -> bool {
+    loader.has_traces()
+}
+
+fn record_traces(
+    mut loader: ResMut<Loader>,
+    traces: Option<Res<ColumnTraceSink>>,
+    current: Option<Single<&CurrentDimension, With<ClientConnection>>>,
+) {
+    match (&traces, &current) {
+        (Some(traces), Some(current)) => traces.record(current.key.as_str(), loader.drain_traces()),
+        _ => loader.clear_traces(),
+    }
+}
+
+#[derive(Resource)]
+struct PlayAtStart {
+    folder_id: String,
+}
+
+fn read_world_list(mut reads: MessageWriter<ReadWorldList>) {
+    reads.write(ReadWorldList);
+}
+
+fn play_at_start(
+    mut play: ResMut<PlayAtStart>,
+    list: Res<WorldList>,
+    mut plays: MessageWriter<PlayWorld>,
+    mut commands: Commands,
+) {
+    match list.as_ref() {
+        WorldList::Reading => return,
+        WorldList::Ready(worlds) => {
+            if worlds.iter().any(|world| world.folder_id == play.folder_id) {
+                plays.write(PlayWorld {
+                    folder_id: mem::take(&mut play.folder_id),
+                });
+            } else {
+                warn!("no world {} in the world list to play", play.folder_id);
+            }
+        }
+        WorldList::Unavailable(error) => {
+            warn!("no world list to play {} from: {error}", play.folder_id);
+        }
+    }
+    commands.remove_resource::<PlayAtStart>();
 }
