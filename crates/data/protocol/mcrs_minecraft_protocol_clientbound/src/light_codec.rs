@@ -1,6 +1,7 @@
 use crate::chunk::{LightChunk, LightData};
 use mcrs_minecraft_protocol::Result;
 use mcrs_minecraft_protocol::wire::{Context, bail, ensure};
+use mcrs_voxel::bit_is_set;
 use std::slice;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -100,11 +101,6 @@ fn unpack_layer<'s>(
         payloads - taken
     );
     Ok(())
-}
-
-fn bit_is_set(mask: &[u64], bit_idx: usize) -> bool {
-    mask.get(bit_idx / 64)
-        .is_some_and(|word| word >> (bit_idx % 64) & 1 == 1)
 }
 
 fn any_bit_from(mask: &[u64], bit_idx: usize) -> bool {
