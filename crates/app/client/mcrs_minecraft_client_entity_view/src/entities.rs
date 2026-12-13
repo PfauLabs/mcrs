@@ -4,16 +4,17 @@ use bevy::render::renderer::RenderDevice;
 use bevy::render::settings::WgpuLimits;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_client_column_cache::{ColumnChange, ColumnStore};
-use mcrs_minecraft_client_entity::ClientEntityMotion;
+use mcrs_minecraft_client_entity::{ClientEntityMotion, TrackedVelocity};
 use mcrs_minecraft_client_session::{SessionSet, session_boundary};
 use mcrs_minecraft_client_terrain::block_catalog::BlockCatalog;
+use mcrs_minecraft_engine_entity_visual::ticked;
 use mcrs_minecraft_entity_render::EntityRenderPlugin;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_view::{EntityAssets, EntityViewPlugin, entity_passes};
-use mcrs_minecraft_entity_visual::ClientEntityTick;
-use mcrs_minecraft_entity_visual_frame::EntityLightSystems;
+use mcrs_minecraft_entity_visual::{Age, ClientEntity, ClientEntityTick, Living};
+use mcrs_minecraft_entity_visual_frame::{EntityLightSystems, TickVelocity};
 use mcrs_minecraft_registries::CurrentRegistries;
 
-use crate::advance_tick_velocities::{add_tick_velocity, advance_tick_velocities};
 use crate::entity_light::{resample_relit_entities, write_entity_light};
 use crate::sleeping_beds::{BedFacings, add_sleeping_bed, build_bed_facings, find_sleeping_beds};
 
@@ -109,4 +110,29 @@ fn build_entity_assets(
     let entity_assets = EntityAssets::build(resources, &registries, array_layers, built.generation);
     entity_assets.log_built();
     commands.insert_resource(entity_assets);
+}
+
+fn add_tick_velocity(
+    event: On<Add<TrackedVelocity>>,
+    entities: Query<(&ClientEntity, &TrackedVelocity)>,
+    mut commands: Commands,
+) {
+    let Ok((client, velocity)) = entities.get(event.entity) else {
+        return;
+    };
+    if client.kind == EntityType::Player {
+        commands
+            .entity(event.entity)
+            .insert_if_new(TickVelocity::new(velocity.value));
+    }
+}
+
+fn advance_tick_velocities(
+    mut entities: Populated<(Ref<Age>, &TrackedVelocity, &mut TickVelocity), With<Living>>,
+) {
+    for (age, velocity, mut tick_velocity) in &mut entities {
+        if ticked(&age) {
+            tick_velocity.advance(velocity.value);
+        }
+    }
 }

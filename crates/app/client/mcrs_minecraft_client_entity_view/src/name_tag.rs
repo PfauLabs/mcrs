@@ -13,8 +13,14 @@ use mcrs_minecraft_font::text_spans;
 use mcrs_minecraft_render::name_tag::{NameTagVertex, NameTags, SOLID_UV};
 
 use crate::glyph_page::{GlyphPage, TextAssets, ensure_loaded, linear};
-use crate::name_tag_visibility::NameTagVisibility;
 use crate::player_skins::ProfileSkins;
+
+#[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum NameTagVisibility {
+    #[default]
+    Shown,
+    Hidden,
+}
 
 pub const SCALE: f32 = 0.025;
 pub const MAX_DISTANCE_SQUARED: f64 = 64.0 * 64.0;
