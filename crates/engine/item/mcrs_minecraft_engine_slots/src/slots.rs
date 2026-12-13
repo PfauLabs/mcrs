@@ -60,15 +60,6 @@ impl Slots {
         u16::try_from(index).ok()
     }
 
-    #[must_use]
-    pub fn first_occupied(&self) -> Option<Occupant> {
-        let index = self.occupied_indices().next()?;
-        Some(Occupant {
-            index: u16::try_from(index).ok()?,
-            stack: self.get(index)?,
-        })
-    }
-
     pub(crate) fn replace(&mut self, index: u16, stack: Option<Entity>) -> Option<Option<Entity>> {
         let index = usize::from(index);
         let slot = self.stacks.get_mut(index)?;
