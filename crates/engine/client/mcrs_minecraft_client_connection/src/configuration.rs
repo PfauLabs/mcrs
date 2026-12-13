@@ -7,7 +7,7 @@ use bevy_ecs::prelude::{Commands, On, Query, Res};
 use bevy_ecs::resource::Resource;
 use bevy_ecs::world::World;
 use mcrs_minecraft_engine_packet_events::Received;
-use mcrs_minecraft_network::join::Configuration;
+use mcrs_minecraft_network::join::{Configuration, VanillaPack};
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::configuration::ServerboundFinishConfiguration;
 use mcrs_minecraft_protocol::game::ClientboundStartConfiguration;
@@ -50,7 +50,11 @@ pub(crate) fn on_configuration_packet<R: Row>(
     match collected.read(
         <R::Packet<'static> as Packet>::ID,
         event.data(),
-        holds_vanilla.is_some(),
+        if holds_vanilla.is_some() {
+            VanillaPack::Held
+        } else {
+            VanillaPack::Absent
+        },
         &mut *connection,
     ) {
         Ok(None) => {}

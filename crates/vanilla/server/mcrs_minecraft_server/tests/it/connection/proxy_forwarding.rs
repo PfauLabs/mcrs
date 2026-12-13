@@ -8,7 +8,7 @@ use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_server::{BoundAddress, run_server_loop};
 use mcrs_minecraft_engine_shared::GameProfile;
-use mcrs_minecraft_network::join::{Configuration, client_information};
+use mcrs_minecraft_network::join::{Configuration, VanillaPack, client_information};
 use mcrs_minecraft_network::packet_io::PacketIo;
 use mcrs_minecraft_network_server::FORWARDING_CHANNEL;
 use mcrs_minecraft_network_server::ForwardingSecret;
@@ -180,7 +180,9 @@ async fn fakeproxy(
     let mut configuration = Configuration::default();
     loop {
         let (id, body) = io.recv_frame().await.unwrap();
-        let finished = configuration.read(id, &body, false, &mut io).unwrap();
+        let finished = configuration
+            .read(id, &body, VanillaPack::Absent, &mut io)
+            .unwrap();
         io.flush().await.unwrap();
         if finished.is_some() {
             break;

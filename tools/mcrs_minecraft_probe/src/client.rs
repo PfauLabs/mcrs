@@ -3,7 +3,7 @@ use crate::pose::Pose;
 use anyhow::Context;
 use mcrs_minecraft_container_click::Clicked;
 use mcrs_minecraft_core::{Direction, VERSION};
-use mcrs_minecraft_network::join::Configuration;
+use mcrs_minecraft_network::join::{Configuration, VanillaPack};
 use mcrs_minecraft_network::packet_io::PacketIo;
 use mcrs_minecraft_probe_trace::{
     AnimateObserved, CapturedSwing, Click, CommandTree, ConnectionState, EntityEvent, EntityNames,
@@ -222,7 +222,10 @@ pub(crate) async fn log_in(address: SocketAddr, name: &str) -> anyhow::Result<Lo
                 Some(packet.reason)
             }
             ConnectionState::Configuration => {
-                if configuration.read(id, &body, true, &mut io)?.is_some() {
+                if configuration
+                    .read(id, &body, VanillaPack::Held, &mut io)?
+                    .is_some()
+                {
                     io.write_packet_fallible(&ServerboundFinishConfiguration)?;
                     state = ConnectionState::Play;
                 }

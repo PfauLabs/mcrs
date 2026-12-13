@@ -155,7 +155,16 @@ pub async fn configure<S: ByteStream>(mut io: PacketIo<S>, join: Join) -> anyhow
     let mut collected = Configuration::default();
     let configuration = loop {
         let (id, body) = io.recv_frame().await?;
-        let finished = collected.read(id, &body, join.holds_vanilla_pack, &mut io)?;
+        let finished = collected.read(
+            id,
+            &body,
+            if join.holds_vanilla_pack {
+                VanillaPack::Held
+            } else {
+                VanillaPack::Absent
+            },
+            &mut io,
+        )?;
         io.flush().await?;
         if let Some(configuration) = finished {
             break configuration;
@@ -406,6 +415,12 @@ pub fn client_information(view_distance: u8) -> ClientInformation<'static> {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VanillaPack {
+    Held,
+    Absent,
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 #[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
 pub struct Configuration {
@@ -419,7 +434,7 @@ impl Configuration {
         &mut self,
         id: i32,
         body: &Bytes,
-        holds_vanilla_pack: bool,
+        vanilla_pack: VanillaPack,
         out: &mut impl WritePacket,
     ) -> anyhow::Result<Option<Configuration>> {
         if id == ClientboundSelectKnownPacks::ID {
@@ -429,11 +444,12 @@ impl Configuration {
                 id: "core",
                 version: VERSION.id,
             };
-            let known_packs = if holds_vanilla_pack && offer.known_packs.contains(&vanilla) {
-                vec![vanilla]
-            } else {
-                Vec::new()
-            };
+            let known_packs =
+                if vanilla_pack == VanillaPack::Held && offer.known_packs.contains(&vanilla) {
+                    vec![vanilla]
+                } else {
+                    Vec::new()
+                };
             self.vanilla_known = !known_packs.is_empty();
             out.write_packet_fallible(&ServerboundSelectKnownPacks { known_packs })?;
         } else if id == ClientboundRegistryData::ID {
