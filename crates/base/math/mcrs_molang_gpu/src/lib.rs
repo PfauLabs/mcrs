@@ -8,4 +8,4 @@ mod wgsl;
 
 pub use channel_class::{ChannelClass, InputRange, StateReason};
 pub use pure_program::{PureInput, PureInstr, PureProgram, Register};
-pub use wgsl::{LIBRARY, lower, write_function};
+pub use wgsl::{LIBRARY, lower};

@@ -7,17 +7,6 @@ use crate::pure_program::{PureInstr, PureProgram};
 
 pub const LIBRARY: &str = include_str!("library.wgsl");
 
-pub fn write_function(out: &mut String, program: &PureProgram, name: &str) {
-    debug_assert!(
-        !name.is_empty()
-            && !name.starts_with("molang_")
-            && !name.starts_with(|c: char| c.is_ascii_digit())
-            && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_'),
-        "the function name must be a WGSL identifier that does not start with `molang_`"
-    );
-    let _ = write_body(out, program, name);
-}
-
 fn write_body(out: &mut String, program: &PureProgram, name: &str) -> core::fmt::Result {
     write!(out, "fn {name}(opaque_zero: u32")?;
     for index in 0..program.inputs().len() {
@@ -48,8 +37,15 @@ fn write_body(out: &mut String, program: &PureProgram, name: &str) -> core::fmt:
 
 #[must_use]
 pub fn lower(program: &PureProgram, name: &str) -> String {
+    debug_assert!(
+        !name.is_empty()
+            && !name.starts_with("molang_")
+            && !name.starts_with(|c: char| c.is_ascii_digit())
+            && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_'),
+        "the function name must be a WGSL identifier that does not start with `molang_`"
+    );
     let mut out = String::new();
-    write_function(&mut out, program, name);
+    let _ = write_body(&mut out, program, name);
     out
 }
 
