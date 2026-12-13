@@ -106,6 +106,8 @@ pub enum MaterialCondition {
     },
 }
 
+mcrs_minecraft_registries::resolve_as_is!(MaterialRuleHolder, MaterialConditionHolder);
+
 #[cfg(test)]
 mod tests {
     use super::*;
