@@ -204,18 +204,18 @@ fn bound_distance(space: &[Parameter; 7], target: &Coords) -> i64 {
 }
 
 #[derive(Debug, Clone)]
-enum Node<T> {
+enum Node {
     Leaf {
         space: [Parameter; 7],
-        value: T,
+        value: u32,
     },
     SubTree {
         space: [Parameter; 7],
-        children: Vec<Node<T>>,
+        children: Vec<Node>,
     },
 }
 
-impl<T> Node<T> {
+impl Node {
     fn space(&self) -> &[Parameter; 7] {
         match self {
             Node::Leaf { space, .. } | Node::SubTree { space, .. } => space,
@@ -255,10 +255,7 @@ fn push_node(tree: &mut Tree, space: &[Parameter; 7]) {
     tree.children_count.push(0);
 }
 
-fn flatten<T>(root: Node<T>) -> Tree
-where
-    T: Copy + Into<u32>,
-{
+fn flatten(root: Node) -> Tree {
     let mut tree = Tree::default();
     push_node(&mut tree, root.space());
     let mut queue = std::collections::VecDeque::from([(root, 0usize)]);
@@ -266,7 +263,7 @@ where
         match node {
             Node::Leaf { value, .. } => {
                 if let Some(slot) = tree.value.get_mut(at) {
-                    *slot = value.into();
+                    *slot = value;
                 }
             }
             Node::SubTree { children, .. } => {
@@ -728,7 +725,7 @@ fn depth_slot<T>(
 
 const CHILDREN_PER_NODE: usize = 19;
 
-fn union_space<T>(children: &[Node<T>]) -> Option<[Parameter; 7]> {
+fn union_space(children: &[Node]) -> Option<[Parameter; 7]> {
     let (first, rest) = children.split_first()?;
     let mut space = *first.space();
     for child in rest {
@@ -739,7 +736,7 @@ fn union_space<T>(children: &[Node<T>]) -> Option<[Parameter; 7]> {
     Some(space)
 }
 
-fn sort_by_total_magnitude<T>(nodes: &mut [Node<T>]) {
+fn sort_by_total_magnitude(nodes: &mut [Node]) {
     nodes.sort_by_cached_key(|node| {
         node.space()
             .iter()
@@ -748,8 +745,8 @@ fn sort_by_total_magnitude<T>(nodes: &mut [Node<T>]) {
     });
 }
 
-fn sort_nodes<T>(nodes: &mut [Node<T>], dimension: usize, absolute: bool) {
-    let key = |node: &Node<T>| -> [i64; 7] {
+fn sort_nodes(nodes: &mut [Node], dimension: usize, absolute: bool) {
+    let key = |node: &Node| -> [i64; 7] {
         let space = node.space();
         let mut out = [0i64; 7];
         for (slot, parameter) in out.iter_mut().zip(space.iter().cycle().skip(dimension)) {
@@ -774,7 +771,7 @@ fn space_cost(space: &[Parameter; 7]) -> i64 {
         .sum()
 }
 
-fn bucketed_cost<T>(children: &[Node<T>], per_bucket: NonZeroUsize) -> i64 {
+fn bucketed_cost(children: &[Node], per_bucket: NonZeroUsize) -> i64 {
     children
         .chunks(per_bucket.get())
         .filter_map(union_space)
@@ -782,7 +779,7 @@ fn bucketed_cost<T>(children: &[Node<T>], per_bucket: NonZeroUsize) -> i64 {
         .sum()
 }
 
-fn build_node<T>(mut children: Vec<Node<T>>, children_per_node: usize) -> Option<Node<T>> {
+fn build_node(mut children: Vec<Node>, children_per_node: usize) -> Option<Node> {
     if children.len() == 1 {
         return children.pop();
     }
@@ -807,18 +804,18 @@ fn build_node<T>(mut children: Vec<Node<T>>, children_per_node: usize) -> Option
     }
 
     sort_nodes(&mut children, best_dimension, false);
-    let mut buckets: Vec<Node<T>> = Vec::new();
+    let mut buckets: Vec<Node> = Vec::new();
     let mut rest = children;
     while !rest.is_empty() {
         let take = per_bucket.get().min(rest.len());
-        let bucket: Vec<Node<T>> = rest.drain(..take).collect();
+        let bucket: Vec<Node> = rest.drain(..take).collect();
         buckets.push(Node::SubTree {
             space: union_space(&bucket)?,
             children: bucket,
         });
     }
     sort_nodes(&mut buckets, best_dimension, true);
-    let subtrees: Vec<Node<T>> = buckets
+    let subtrees: Vec<Node> = buckets
         .into_iter()
         .map(|bucket| match bucket {
             Node::SubTree { children, .. } => build_node(children, children_per_node),
