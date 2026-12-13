@@ -1,12 +1,13 @@
 use std::fmt;
 
 use mcrs_minecraft_datapack::{Level, PackConflict, ReadError};
+use mcrs_minecraft_game_registries::DeclarationError;
 use mcrs_minecraft_registries::Diagnostics;
 
 #[derive(Debug)]
 pub enum RegistryLoadError {
     Read(ReadError),
-    Declarations(String),
+    Declarations(DeclarationError),
     Pack(PackConflict),
     Load(Diagnostics),
 }
@@ -15,7 +16,7 @@ impl fmt::Display for RegistryLoadError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             RegistryLoadError::Read(error) => write!(f, "cannot read {error}"),
-            RegistryLoadError::Declarations(message) => f.write_str(message),
+            RegistryLoadError::Declarations(error) => error.fmt(f),
             RegistryLoadError::Pack(conflict) => conflict.fmt(f),
             RegistryLoadError::Load(diagnostics) => {
                 let errors = diagnostics.iter().filter(|d| d.level() == Level::Error);
@@ -29,7 +30,16 @@ impl fmt::Display for RegistryLoadError {
     }
 }
 
-impl core::error::Error for RegistryLoadError {}
+impl core::error::Error for RegistryLoadError {
+    fn source(&self) -> Option<&(dyn core::error::Error + 'static)> {
+        match self {
+            RegistryLoadError::Read(error) => Some(error),
+            RegistryLoadError::Declarations(error) => Some(error),
+            RegistryLoadError::Pack(conflict) => Some(conflict),
+            RegistryLoadError::Load(_) => None,
+        }
+    }
+}
 
 impl From<ReadError> for RegistryLoadError {
     fn from(error: ReadError) -> Self {

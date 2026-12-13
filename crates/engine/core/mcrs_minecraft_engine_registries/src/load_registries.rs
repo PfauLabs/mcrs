@@ -15,8 +15,7 @@ pub fn load_registries(
         registries: &source.read(REGISTRY_REPORT)?,
     };
     let extra = mem::take(&mut additions.declarations);
-    let declarations = declarations(reports, extra)
-        .map_err(|error| RegistryLoadError::Declarations(error.to_string()))?;
+    let declarations = declarations(reports, extra).map_err(RegistryLoadError::Declarations)?;
     let builder = RegistriesBuilder::new(declarations).map_err(RegistryLoadError::Load)?;
     load_packs(source, builder, additions)
 }

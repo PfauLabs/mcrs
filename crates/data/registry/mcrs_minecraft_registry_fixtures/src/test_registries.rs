@@ -41,8 +41,7 @@ pub fn load_stacked(
         registries: &source.read(REGISTRY_REPORT)?,
     };
     let extra = std::mem::take(&mut additions.declarations);
-    let declarations = declarations(reports, extra)
-        .map_err(|error| RegistryLoadError::Declarations(error.to_string()))?;
+    let declarations = declarations(reports, extra).map_err(RegistryLoadError::Declarations)?;
     let builder = RegistriesBuilder::new(declarations).map_err(RegistryLoadError::Load)?;
     load_packs(source, builder, additions)
 }
@@ -52,8 +51,8 @@ pub fn load_received(
     received: &Received,
     vanilla: Option<&dyn PackSource>,
 ) -> Result<(Registries, Diagnostics), RegistryLoadError> {
-    let declarations = declarations(reports, Vec::new())
-        .map_err(|error| RegistryLoadError::Declarations(error.to_string()))?;
+    let declarations =
+        declarations(reports, Vec::new()).map_err(RegistryLoadError::Declarations)?;
     let builder = RegistriesBuilder::new(declarations).map_err(RegistryLoadError::Load)?;
     let read = vanilla.map(|source| move |path: &str| read_vanilla(source, path));
     receive(builder, received, read).map_err(RegistryLoadError::Load)
