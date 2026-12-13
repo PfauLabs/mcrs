@@ -17,7 +17,6 @@ pub mod clientbound {
     use mcrs_minecraft_text::Text;
     use std::borrow::Cow;
     use std::io::Write;
-    use uuid::Uuid;
 
     pub const MAX_PAYLOAD_SIZE: usize = 0x100000;
 
@@ -78,20 +77,6 @@ pub mod clientbound {
     #[derive(Copy, Clone, PartialEq, Eq, Debug, Encode, Decode)]
     pub struct Ping {
         pub payload: i32,
-    }
-
-    #[derive(Copy, Clone, PartialEq, Eq, Debug, Encode, Decode)]
-    pub struct ResourcePackPop {
-        pub id: Option<Uuid>,
-    }
-
-    #[derive(Clone, PartialEq, Debug, Encode, Decode)]
-    pub struct ResourcePackPush<'a> {
-        pub id: Uuid,
-        pub url: &'a str,
-        pub hash: &'a str,
-        pub required: bool,
-        pub prompt: Option<Cow<'a, Text>>,
     }
 }
 
