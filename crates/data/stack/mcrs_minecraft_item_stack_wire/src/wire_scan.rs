@@ -3,11 +3,11 @@ use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_nbt::NbtBudget;
 
 use crate::WireError;
-use crate::entries::Entries;
-use crate::nbt_level::STACK_LEVEL;
 use crate::prefixed_value::prefixed_value;
 use crate::var_int::length;
 use crate::var_int::read_var_int;
+use crate::wire::Entries;
+use crate::wire::STACK_LEVEL;
 
 #[derive(Clone, Copy)]
 pub(crate) struct Head {

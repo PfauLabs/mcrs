@@ -16,12 +16,12 @@ use mcrs_minecraft_wire::Decode;
 use mcrs_minecraft_wire::Encode;
 
 use crate::WireError;
-use crate::nbt_level::STACK_LEVEL;
 use crate::var_int::length;
 use crate::var_int::put_length;
 use crate::var_int::put_var_int;
 use crate::var_int::read_var_int;
 use crate::wire;
+use crate::wire::STACK_LEVEL;
 use crate::wire_frame::codec_error;
 use crate::wire_scan;
 

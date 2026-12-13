@@ -1,9 +1,6 @@
 extern crate alloc;
 
-mod entries;
-mod hashed_component;
 mod hashed_stack;
-mod nbt_level;
 mod prefixed_value;
 mod var_int;
 mod wire;
@@ -15,8 +12,7 @@ mod wire_stack;
 mod wire_stack_with_length;
 mod wire_template;
 
-pub use hashed_component::HashedComponent;
-pub use hashed_stack::HashedStack;
+pub use hashed_stack::{HashedComponent, HashedStack};
 pub use wire::present;
 pub use wire::read_wire;
 pub use wire::read_wire_not_empty;

@@ -10,8 +10,6 @@ use mcrs_minecraft_item_stack::UndecodedWireValue;
 use mcrs_minecraft_nbt::NbtBudget;
 
 use crate::WireError;
-use crate::entries::Entries;
-use crate::nbt_level::STACK_LEVEL;
 use crate::prefixed_value::prefixed_value;
 use crate::var_int::length;
 use crate::var_int::put_length;
@@ -23,6 +21,14 @@ use mcrs_minecraft_item_shape::is_air;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_item_shape_codec as shape_codec;
 use mcrs_minecraft_item_stack_saved::check_nbt_depth;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Entries {
+    Bare,
+    LengthPrefixed,
+}
+
+pub(crate) const STACK_LEVEL: u32 = 1;
 
 pub fn read_wire<L: NameLookup>(
     input: &mut &[u8],

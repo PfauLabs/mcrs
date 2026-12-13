@@ -9,7 +9,6 @@ use mcrs_minecraft_wire::Decode;
 use mcrs_minecraft_wire::Encode;
 use mcrs_minecraft_wire::VarInt;
 
-use crate::HashedComponent;
 use crate::WireError;
 use crate::var_int::read_var_int;
 use crate::wire_frame::codec_error;
@@ -119,4 +118,10 @@ fn check_entries<T>(
         rest = others;
     }
     Ok(VarInt(length))
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct HashedComponent {
+    pub component: ComponentType,
+    pub hash: i32,
 }

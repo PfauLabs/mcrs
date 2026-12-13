@@ -8,8 +8,8 @@ use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_wire::ErrorKind;
 
 use crate::WireError;
-use crate::entries::Entries;
 use crate::var_int::read_var_int;
+use crate::wire::Entries;
 use crate::wire_scan::Head;
 use crate::wire_scan::read_head;
 use crate::wire_scan::scan_stack;

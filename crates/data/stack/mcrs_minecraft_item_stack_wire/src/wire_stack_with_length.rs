@@ -8,7 +8,7 @@ use mcrs_minecraft_wire::Decode;
 use mcrs_minecraft_wire::Encode;
 
 use crate::WireError;
-use crate::entries::Entries;
+use crate::wire::Entries;
 use crate::wire::read_frame;
 use crate::wire::write_frame;
 use crate::wire_frame::WireFrame;
