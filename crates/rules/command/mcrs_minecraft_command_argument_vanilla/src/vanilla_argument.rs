@@ -1,11 +1,10 @@
-use crate::block::{BlockPredicateArgument, BlockStateArgument};
+use crate::block::{BlockLookup, BlockPredicateArgument, BlockStateArgument};
 use crate::entity::EntityArgument;
 use crate::error::{ArgumentError, CommandSyntaxError};
 use crate::loot_argument::LootArgument;
 use crate::nbt_compound_argument::NbtCompoundArgument;
 use crate::nbt_path_argument::NbtPathArgument;
 use crate::suggested_argument::SuggestedArgument;
-use crate::vanilla_lookup::VanillaLookup;
 use core::fmt;
 use mcrs_command::{ArgumentSet, ContextView};
 use mcrs_command_graph::{Contains, Graph};
@@ -15,13 +14,12 @@ use mcrs_command_reader::{
 };
 use mcrs_command_syntax::{SuggestionBuilder, SyntaxError};
 use mcrs_minecraft_block_key::registry_keys::BLOCK;
-use mcrs_minecraft_command::{LootKind, PermissionCheck, Source, WireArgument};
-use mcrs_minecraft_command_argument::PlayerNameArgument;
+use mcrs_minecraft_command::{Lookup, LootKind, PermissionCheck, Source, WireArgument};
 use mcrs_minecraft_command_argument::{
-    DimensionArgument, EntityAnchorArgument, GameModeArgument, HeightmapArgument, ResourceArgument,
-    ResourceLocationArgument, ResourceOrTagArgument,
+    DimensionArgument, EntityAnchorArgument, GameModeArgument, HeightmapArgument,
+    PlayerNameArgument, ResourceArgument, ResourceLocationArgument, ResourceOrTagArgument,
+    TimeArgument, TimeLookup, TimeMarkerArgument, TimelineArgument,
 };
-use mcrs_minecraft_command_argument::{TimeArgument, TimeMarkerArgument, TimelineArgument};
 use mcrs_minecraft_command_coordinate::{
     BlockPosArgument, ColumnPosArgument, RotationArgument, SwizzleArgument, Vec2Argument,
     Vec3Argument,
@@ -487,6 +485,10 @@ impl WireArgument for VanillaArgument {
         })
     }
 }
+
+pub trait VanillaLookup: Lookup + BlockLookup + TimeLookup {}
+
+impl<T: Lookup + BlockLookup + TimeLookup> VanillaLookup for T {}
 
 #[cfg(test)]
 mod tests {

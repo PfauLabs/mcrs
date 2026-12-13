@@ -1,10 +1,7 @@
-mod block_lookup;
-mod block_predicate;
-mod block_state_argument;
-mod block_suggestion;
+mod block_argument;
 mod error;
 
-pub use block_lookup::BlockLookup;
-pub use block_predicate::{BlockPredicate, BlockPredicateArgument};
-pub use block_state_argument::{BlockStateArgument, BlockStateInput};
+pub use block_argument::{
+    BlockLookup, BlockPredicate, BlockPredicateArgument, BlockStateArgument, BlockStateInput,
+};
 pub use error::{BlockError, BlockSubject};

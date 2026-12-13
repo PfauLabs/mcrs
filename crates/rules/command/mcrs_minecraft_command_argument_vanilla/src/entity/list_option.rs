@@ -44,3 +44,9 @@ pub(crate) enum ListOption<'a> {
         span: Span,
     },
 }
+
+#[derive(Clone, Copy)]
+pub(crate) struct TypeTag<'a> {
+    pub(crate) tag: ResourceLocation<'a>,
+    pub(crate) start: usize,
+}

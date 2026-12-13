@@ -8,7 +8,6 @@ mod nbt_path_argument;
 mod pair_list;
 mod suggested_argument;
 mod vanilla_argument;
-mod vanilla_lookup;
 
 pub use block::{
     BlockError, BlockLookup, BlockPredicate, BlockPredicateArgument, BlockStateArgument,
@@ -23,5 +22,4 @@ pub use loot_argument::{LootArgument, LootError, LootText, LootValue};
 pub use nbt_compound_argument::{NbtCompoundArgument, NbtCompoundText};
 pub use nbt_path_argument::{NbtPathArgument, NbtPathValue};
 pub use suggested_argument::SuggestedArgument;
-pub use vanilla_argument::{UnknownParser, VanillaArgument, VanillaGraph};
-pub use vanilla_lookup::VanillaLookup;
+pub use vanilla_argument::{UnknownParser, VanillaArgument, VanillaGraph, VanillaLookup};

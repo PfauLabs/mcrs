@@ -1,6 +1,5 @@
 use crate::error::{ArgumentError, CommandSyntaxError};
-use crate::vanilla_argument::VanillaArgument;
-use crate::vanilla_lookup::VanillaLookup;
+use crate::vanilla_argument::{VanillaArgument, VanillaLookup};
 use core::fmt;
 use mcrs_command::{ArgumentSet, ContextView};
 use mcrs_command_graph::{BuildError, Graph, GraphBuilder, NodeId};
