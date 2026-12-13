@@ -1,7 +1,4 @@
-mod bedrock_name_policy;
-mod bedrock_uuid_scheme;
 mod game_profile_value;
-mod player_identity;
 mod player_model_type;
 mod player_name;
 mod profile;
@@ -11,12 +8,8 @@ mod property;
 mod skin_patch;
 mod uuid_ints;
 mod wire;
-mod xuid;
 
-pub use bedrock_name_policy::{BedrockNameError, BedrockNamePolicy};
-pub use bedrock_uuid_scheme::BedrockUuidScheme;
 pub use game_profile_value::GameProfileValue;
-pub use player_identity::{BedrockIdentity, PlayerIdentity};
 pub use player_model_type::PlayerModelType;
 pub use player_name::PlayerName;
 pub use profile::Profile;
@@ -25,4 +18,3 @@ pub use profile_identity::ProfileIdentity;
 pub use property::{MAX_PROPERTIES, Property, grouped_by_name};
 pub use skin_patch::SkinPatch;
 pub use uuid_ints::{ints_uuid, uuid_ints};
-pub use xuid::Xuid;
