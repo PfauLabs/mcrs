@@ -1,9 +1,9 @@
+use mcrs_minecraft_fixtures::unhex;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::{
     Equality, Field, FieldDefault, FloatRange, NbtForm, NodeId, Root, Shape, ShapeTable, Single,
     ValueRef, ValueView, Wire, WireRead,
 };
-use mcrs_minecraft_item_stack_fixtures::unhex;
 
 const INT: Shape = Shape::Int {
     min: i32::MIN,
@@ -110,8 +110,8 @@ fn two_values_are_equal_by_the_equality_of_their_shape() {
     let mut failures = Vec::new();
     for (rule, nodes, left, right, equal) in cases {
         let table = ShapeTable::new(nodes, &ROOT, &[], &[]);
-        let left = unhex(left).unwrap();
-        let right = unhex(right).unwrap();
+        let left = unhex(left);
+        let right = unhex(right);
         let value = |bytes| ValueRef::new(&table, ComponentType(0), bytes).unwrap();
         if ValueView::same(value(&left), value(&right)) != equal {
             failures.push(rule);

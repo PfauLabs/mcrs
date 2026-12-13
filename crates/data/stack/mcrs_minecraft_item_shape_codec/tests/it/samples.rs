@@ -2,13 +2,14 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 
+use mcrs_minecraft_fixtures::unhex;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::Shape;
 use mcrs_minecraft_item_shape::ShapeError;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
-use mcrs_minecraft_item_stack_fixtures::{report_names, unhex};
+use mcrs_minecraft_item_stack_fixtures::report_names;
 use mcrs_minecraft_nbt::MAX_DEPTH;
 use mcrs_minecraft_resource::ResourceLocation;
 use serde::Deserialize;
@@ -71,7 +72,7 @@ fn the_check_bounds_each_recorded_value_and_refuses_each_recorded_decode_error()
                 .map(|sample| (sample.kind.as_str(), &sample.wire)),
         );
     for (kind, wire) in valid {
-        let bytes = [unhex(wire).expect("the sample is hex"), vec![0xff]].concat();
+        let bytes = [unhex(wire), vec![0xff]].concat();
         let mut input = bytes.as_slice();
         let value = SHAPES.check(component(kind), &mut input, VALUE_LEVEL);
         assert_eq!(value.map(<[u8]>::len), Ok(bytes.len() - 1), "{kind} {wire}");
@@ -80,7 +81,7 @@ fn the_check_bounds_each_recorded_value_and_refuses_each_recorded_decode_error()
 
     let reads: WireReads = fixture("item-component-wire-reads.json");
     for read in &reads.decodes {
-        let bytes = unhex(&read.wire).expect("the case is hex");
+        let bytes = unhex(&read.wire);
         let checked = SHAPES.check(component(&read.kind), &mut bytes.as_slice(), VALUE_LEVEL);
         assert!(checked.is_err(), "{} {}", read.kind, read.wire);
     }
@@ -127,7 +128,7 @@ fn the_report_names_give_the_recorded_id_of_each_entry_sample() {
             };
             let name: String = serde_json::from_str(json).expect("the sample is a name");
             let name = ResourceLocation::read(&name).expect("the sample is a resource location");
-            let wire = var_int(&unhex(&sample.wire).expect("the sample is hex"));
+            let wire = var_int(&unhex(&sample.wire));
             assert_eq!(
                 report_names().unwrap().id(table, name).map(u32::from),
                 wire,

@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use mcrs_minecraft_fixtures::unhex;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_item_shape::RootId;
@@ -10,7 +11,7 @@ use mcrs_minecraft_item_shape::shapes::{
 use mcrs_minecraft_item_shape_codec::Saved;
 use mcrs_minecraft_item_shape_codec::SavedSeed;
 use mcrs_minecraft_item_shape_codec::read_wire;
-use mcrs_minecraft_item_stack_fixtures::{report_names, same, unhex};
+use mcrs_minecraft_item_stack_fixtures::{report_names, same};
 use mcrs_minecraft_nbt::BinaryReadGuard;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
@@ -50,14 +51,14 @@ fn from_json(kind: &str, json: &str) -> Option<Result<Vec<u8>, String>> {
 }
 
 fn from_nbt(kind: &str, nbt: &str) -> Option<Result<Vec<u8>, String>> {
-    let bytes = unhex(nbt).expect("the sample is hex");
+    let bytes = unhex(nbt);
     let tag = NbtTag::decode(&mut &bytes[..]).expect("the sample is network NBT");
     let _binary = BinaryReadGuard::enter();
     saved_read(kind, TagDeserializer(tag))
 }
 
 fn wire_read(kind: &str, wire: &str) -> Vec<u8> {
-    let wire = unhex(wire).expect("the sample is hex");
+    let wire = unhex(wire);
     let mut value = Vec::new();
     read_wire(
         &SHAPES,

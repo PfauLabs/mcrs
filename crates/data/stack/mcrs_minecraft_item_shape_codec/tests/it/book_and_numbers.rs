@@ -1,6 +1,7 @@
+use mcrs_minecraft_fixtures::unhex;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_item_shape_codec::{Saved, SavedSeed, read_wire, write_wire};
-use mcrs_minecraft_item_stack_fixtures::{report_names, unhex};
+use mcrs_minecraft_item_stack_fixtures::report_names;
 use serde::de::DeserializeSeed;
 
 use crate::samples::{VALUE_LEVEL, component};
@@ -21,7 +22,7 @@ fn write_json(kind: &str, value: &[u8]) -> String {
 }
 
 fn read_hex(kind: &str, wire: &str) -> Result<Vec<u8>, String> {
-    let wire = unhex(wire).unwrap();
+    let wire = unhex(wire);
     let mut value = Vec::new();
     read_wire(
         &SHAPES,

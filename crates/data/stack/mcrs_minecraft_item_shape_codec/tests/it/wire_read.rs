@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use mcrs_minecraft_fixtures::unhex;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_item_shape::{
@@ -7,7 +8,7 @@ use mcrs_minecraft_item_shape::{
     ShapeError, ShapeTable, Wire, WireRead,
 };
 use mcrs_minecraft_item_shape_codec::{read_wire, write_wire};
-use mcrs_minecraft_item_stack_fixtures::{report_names, same, unhex};
+use mcrs_minecraft_item_stack_fixtures::{report_names, same};
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_text::Text;
@@ -86,14 +87,14 @@ fn the_wire_read_and_the_wire_write_give_the_bytes_of_each_sample() {
     let mut failures = Vec::new();
     for (kind, samples) in &samples.samples {
         for sample in samples {
-            let wire = unhex(&sample.wire).expect("the sample is hex");
+            let wire = unhex(&sample.wire);
             let expected = if text_root(kind) {
                 typed_text(&wire)
             } else {
                 VALUE_FORM_CHANGES
                     .iter()
                     .find(|(changed, _)| *changed == sample.wire)
-                    .map_or_else(|| wire.clone(), |(_, written)| unhex(written).unwrap())
+                    .map_or_else(|| wire.clone(), |(_, written)| unhex(written))
             };
             let written = read(kind, &wire).and_then(|value| write(kind, &value));
             if !written
@@ -132,7 +133,7 @@ fn a_name_that_no_table_holds_ends_the_wire_read_and_a_known_name_reads_back() {
     let mut failures = Vec::new();
     for case in &cases.values {
         let kind = format!("minecraft:{}", case.kind);
-        let wire = unhex(&case.wire).expect("the case is hex");
+        let wire = unhex(&case.wire);
         let written = read(&kind, &wire).and_then(|value| write(&kind, &value));
         if !written
             .as_ref()
@@ -143,7 +144,7 @@ fn a_name_that_no_table_holds_ends_the_wire_read_and_a_known_name_reads_back() {
     }
     for case in &cases.decode_errors {
         let kind = format!("minecraft:{}", case.kind);
-        let wire = unhex(&case.wire).expect("the case is hex");
+        let wire = unhex(&case.wire);
         if let Ok(value) = read(&kind, &wire) {
             failures.push(format!("{kind} {}: Ok({value:02x?})", case.wire));
         }
@@ -156,7 +157,7 @@ fn the_value_of_a_tag_is_its_dense_tag_id() {
     let names = report_names().unwrap();
     let planks = ResourceLocation::new("minecraft", "planks").unwrap();
     let id = names.tag_id(NameTable::Item, planks).unwrap();
-    let wire = unhex("00106d696e6563726166743a706c616e6b73").unwrap();
+    let wire = unhex("00106d696e6563726166743a706c616e6b73");
 
     let value = read("minecraft:repairable", &wire).unwrap();
 
@@ -172,7 +173,7 @@ fn the_value_of_a_tag_is_its_dense_tag_id() {
 
 #[test]
 fn a_tag_that_no_table_holds_is_an_unknown_tag() {
-    let wire = unhex("00106d6372735f6e6f6e653a706c616e6b73").unwrap();
+    let wire = unhex("00106d6372735f6e6f6e653a706c616e6b73");
 
     assert!(matches!(
         read("minecraft:repairable", &wire),
@@ -301,7 +302,7 @@ fn the_wire_read_gives_the_value_form_of_each_rule() {
     let mut failures = Vec::new();
     for case in RULE_CASES {
         let table = ShapeTable::new(case.nodes, &HAND_ROOT, &[], &[]);
-        let wire = unhex(case.wire).unwrap();
+        let wire = unhex(case.wire);
         let mut value = Vec::new();
         let read = read_wire(
             &table,
@@ -314,10 +315,7 @@ fn the_wire_read_gives_the_value_form_of_each_rule() {
         let mut written = Vec::new();
         let write = read
             .and_then(|()| write_wire(&table, ComponentType(0), &value, &NoNames, &mut written));
-        if write.is_err()
-            || value != unhex(case.value).unwrap()
-            || written != unhex(case.written).unwrap()
-        {
+        if write.is_err() || value != unhex(case.value) || written != unhex(case.written) {
             failures.push(format!(
                 "{}: {write:?} {value:02x?} {written:02x?}",
                 case.rule
@@ -333,11 +331,11 @@ fn the_wire_read_into_a_buffer_with_capacity_allocates_nothing() {
     let wires = [
         (
             component("minecraft:tool"),
-            unhex("01000e6d696e6563726166743a6c6f677300003f8000000101").unwrap(),
+            unhex("01000e6d696e6563726166743a6c6f677300003f8000000101"),
         ),
         (
             component("minecraft:entity_data"),
-            unhex("670a0100044e6f41490109000454616773080000000100016100").unwrap(),
+            unhex("670a0100044e6f41490109000454616773080000000100016100"),
         ),
     ];
     let mut value = Vec::with_capacity(256);
@@ -381,10 +379,10 @@ fn a_network_nbt_reads_a_negative_zero_float_or_double_as_positive_zero() {
         ("0a030001698000000000", "0a030001698000000000"),
     ];
     for (wire, expected) in cases {
-        let value = read("minecraft:custom_data", &unhex(wire).unwrap());
-        let expected_value = read("minecraft:custom_data", &unhex(expected).unwrap());
+        let value = read("minecraft:custom_data", &unhex(wire));
+        let expected_value = read("minecraft:custom_data", &unhex(expected));
         assert_eq!(value, expected_value, "{wire}");
         let written = value.and_then(|value| write("minecraft:custom_data", &value));
-        assert_eq!(written, Ok(unhex(expected).unwrap()), "{wire}");
+        assert_eq!(written, Ok(unhex(expected)), "{wire}");
     }
 }
