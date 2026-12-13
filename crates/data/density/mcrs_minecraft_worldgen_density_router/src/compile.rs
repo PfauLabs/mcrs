@@ -24,10 +24,11 @@ use mcrs_minecraft_worldgen_density::program_shape_error::ProgramShapeError;
 use mcrs_minecraft_worldgen_density::spline::{CompiledSpline, Multipoint, SplineValue};
 use mcrs_minecraft_worldgen_density_function::{
     BlendedNoiseArguments, ClampArguments, DensityFunctionHolder, DistanceMetric,
-    FindTopSurfaceArguments, GradientArguments, IntervalSelectArguments, PowFunctionArguments,
-    ProtoDensityFunction, ProtoSpline, Tiling, UpscaleArguments, UpscaleAxis, UpscaleMode,
+    GradientArguments, IntervalSelectArguments, ProtoDensityFunction, ProtoSpline,
+    SurfaceLowerBound, Tiling, UpscaleAxis, UpscaleMode,
 };
 use std::collections::{BTreeMap, HashMap};
+use std::num::NonZeroU32;
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum CompileError {
@@ -197,7 +198,7 @@ impl<'a> Compiler<'a> {
                     _ => return false,
                 },
                 DensityFunctionHolder::Owned(function) => match &**function {
-                    ProtoDensityFunction::Cache(inner) => current = &inner.input,
+                    ProtoDensityFunction::Cache { input } => current = input,
                     _ => return current.is_zero_constant(),
                 },
                 DensityFunctionHolder::Value(_) => return current.is_zero_constant(),
@@ -218,9 +219,9 @@ impl<'a> Compiler<'a> {
             P::BlendAlpha => Ok(self.declared_constant(1.0, Interval::of(0.0, 1.0))),
             P::BlendOffset => Ok(self.declared_constant(0.0, Interval::INFINITE)),
             P::Beardifier => Ok(self.declared_constant(0.0, Interval::INFINITE)),
-            P::BlendDensity(x) => self.compile(&x.input),
+            P::BlendDensity { input } => self.compile(input),
 
-            P::Cache(x) => self.compile(&x.input),
+            P::Cache { input } => self.compile(input),
 
             P::Gradient(g) => self.compile_gradient(g),
 
@@ -243,52 +244,57 @@ impl<'a> Compiler<'a> {
             P::Shift { noise } => self.compile_shift(noise, 0.25),
             P::ShiftB { noise } => self.compile_shift_b(noise),
 
-            P::Abs(x) => self.compile_unary(UnaryOp::Abs, &x.input),
-            P::Square(x) => self.compile_unary(UnaryOp::Square, &x.input),
-            P::Cube(x) => self.compile_unary(UnaryOp::Cube, &x.input),
-            P::Sqrt(x) => self.compile_unary(UnaryOp::Sqrt, &x.input),
-            P::Reciprocal(x) => self.compile_unary(UnaryOp::Reciprocal, &x.input),
-            P::Negate(x) => self.compile_unary(UnaryOp::Negate, &x.input),
-            P::Squeeze(x) => self.compile_unary(UnaryOp::Squeeze, &x.input),
-            P::Log(x) => self.compile_unary(UnaryOp::Log, &x.input),
-            P::Sign(x) => self.compile_unary(UnaryOp::Sign, &x.input),
+            P::Abs { input } => self.compile_unary(UnaryOp::Abs, input),
+            P::Square { input } => self.compile_unary(UnaryOp::Square, input),
+            P::Cube { input } => self.compile_unary(UnaryOp::Cube, input),
+            P::Sqrt { input } => self.compile_unary(UnaryOp::Sqrt, input),
+            P::Reciprocal { input } => self.compile_unary(UnaryOp::Reciprocal, input),
+            P::Negate { input } => self.compile_unary(UnaryOp::Negate, input),
+            P::Squeeze { input } => self.compile_unary(UnaryOp::Squeeze, input),
+            P::Log { input } => self.compile_unary(UnaryOp::Log, input),
+            P::Sign { input } => self.compile_unary(UnaryOp::Sign, input),
 
-            P::HalfNegative(x) => self.compile_leaky_relu(&x.input, 0.5),
-            P::QuarterNegative(x) => self.compile_leaky_relu(&x.input, 0.25),
+            P::HalfNegative { input } => self.compile_leaky_relu(input, 0.5),
+            P::QuarterNegative { input } => self.compile_leaky_relu(input, 0.25),
 
             P::Clamp(x) => self.compile_clamp(x),
 
-            P::Floor(x) => self.compile_round(RoundKind::Floor, &x.input, &x.multiple),
-            P::Round(x) => self.compile_round(RoundKind::Round, &x.input, &x.multiple),
-            P::Ceil(x) => self.compile_round(RoundKind::Ceil, &x.input, &x.multiple),
-            P::Truncate(x) => self.compile_round(RoundKind::Truncate, &x.input, &x.multiple),
+            P::Floor { input, multiple } => self.compile_round(RoundKind::Floor, input, multiple),
+            P::Round { input, multiple } => self.compile_round(RoundKind::Round, input, multiple),
+            P::Ceil { input, multiple } => self.compile_round(RoundKind::Ceil, input, multiple),
+            P::Truncate { input, multiple } => {
+                self.compile_round(RoundKind::Truncate, input, multiple)
+            }
 
-            P::Add(x) => {
-                let (left, right) = self.operands(&x.left, &x.right)?;
+            P::Add { left, right } => {
+                let (left, right) = self.operands(left, right)?;
                 Ok(self.add(left, right))
             }
-            P::Sub(x) => {
-                let (left, right) = self.operands(&x.left, &x.right)?;
+            P::Sub { left, right } => {
+                let (left, right) = self.operands(left, right)?;
                 Ok(self.sub(left, right))
             }
-            P::Mul(x) => {
-                let (left, right) = self.operands(&x.left, &x.right)?;
+            P::Mul { left, right } => {
+                let (left, right) = self.operands(left, right)?;
                 Ok(self.mul(left, right))
             }
-            P::Div(x) => {
-                let (left, right) = self.operands(&x.left, &x.right)?;
+            P::Div { left, right } => {
+                let (left, right) = self.operands(left, right)?;
                 Ok(self.div(left, right))
             }
-            P::Min(x) => {
-                let (left, right) = self.operands(&x.left, &x.right)?;
+            P::Min { left, right } => {
+                let (left, right) = self.operands(left, right)?;
                 Ok(self.extremum(BinaryOp::Min, left, right))
             }
-            P::Max(x) => {
-                let (left, right) = self.operands(&x.left, &x.right)?;
+            P::Max { left, right } => {
+                let (left, right) = self.operands(left, right)?;
                 Ok(self.extremum(BinaryOp::Max, left, right))
             }
 
-            P::Pow(x) => self.compile_pow(x),
+            P::Pow { base, exponent } => {
+                let (base, exponent) = self.operands(base, exponent)?;
+                Ok(self.pow(base, exponent))
+            }
 
             P::Lerp {
                 alpha,
@@ -319,9 +325,14 @@ impl<'a> Compiler<'a> {
                 coordinate,
                 input,
             } => self.compile_slice(axis, coordinate, input),
-            P::Upscale(upscale) => self.compile_upscale(upscale),
+            P::Upscale { input, x, y, z } => self.compile_upscale(input, [*x, *y, *z]),
 
-            P::FindTopSurface(x) => self.compile_find_top_surface(x),
+            P::FindTopSurface {
+                density,
+                upper_bound,
+                lower_bound,
+                cell_height,
+            } => self.compile_find_top_surface(density, upper_bound, *lower_bound, *cell_height),
         }
     }
 
@@ -370,14 +381,6 @@ impl<'a> Compiler<'a> {
     ) -> Result<NodeId, CompileError> {
         let input = self.compile(input)?;
         Ok(self.leaky_relu(input, slope))
-    }
-
-    fn compile_pow(
-        &mut self,
-        x: &PowFunctionArguments<DensityFunctionHolder>,
-    ) -> Result<NodeId, CompileError> {
-        let (base, exponent) = self.operands(&x.base, &x.exponent)?;
-        Ok(self.pow(base, exponent))
     }
 
     fn distance_to_point(&mut self, point: [i32; 3], metric: DistanceMetric) -> NodeId {
@@ -441,10 +444,7 @@ impl<'a> Compiler<'a> {
         ))
     }
 
-    fn compile_clamp(
-        &mut self,
-        x: &ClampArguments<DensityFunctionHolder>,
-    ) -> Result<NodeId, CompileError> {
+    fn compile_clamp(&mut self, x: &ClampArguments) -> Result<NodeId, CompileError> {
         let input = self.compile(&x.input)?;
         let (min, max) = (x.min.0 as f32, x.max.0 as f32);
         if let Some(value) = self.as_constant(input) {
@@ -507,7 +507,7 @@ impl<'a> Compiler<'a> {
 
     fn compile_interval_select(
         &mut self,
-        x: &IntervalSelectArguments<DensityFunctionHolder>,
+        x: &IntervalSelectArguments,
     ) -> Result<NodeId, CompileError> {
         let input = self.compile(&x.input)?;
         let mut arms = Vec::with_capacity(x.functions.len());
@@ -552,19 +552,19 @@ impl<'a> Compiler<'a> {
 
     fn compile_upscale(
         &mut self,
-        upscale: &UpscaleArguments<DensityFunctionHolder>,
+        input: &DensityFunctionHolder,
+        axes: [UpscaleAxis; 3],
     ) -> Result<NodeId, CompileError> {
-        let linear = [upscale.x, upscale.y, upscale.z]
+        let [x, y, z] = axes;
+        let linear = axes
             .iter()
             .all(|axis| axis.mode == UpscaleMode::InterpolateLinear);
-        if !linear || upscale.x.cell_size != upscale.z.cell_size {
-            return Err(CompileError::UnsupportedUpscale([
-                upscale.x, upscale.y, upscale.z,
-            ]));
+        if !linear || x.cell_size != z.cell_size {
+            return Err(CompileError::UnsupportedUpscale(axes));
         }
-        let cell_size_xz = upscale.x.cell_size;
-        let cell_size_y = upscale.y.cell_size;
-        let input = self.compile(&upscale.input)?;
+        let cell_size_xz = x.cell_size;
+        let cell_size_y = y.cell_size;
+        let input = self.compile(input)?;
         let key = Key::Interpolated(input, cell_size_xz.get(), cell_size_y.get());
         if let Some(&id) = self.interned.get(&key) {
             return Ok(id);
@@ -584,12 +584,15 @@ impl<'a> Compiler<'a> {
 
     fn compile_find_top_surface(
         &mut self,
-        x: &FindTopSurfaceArguments<DensityFunctionHolder>,
+        density: &DensityFunctionHolder,
+        upper_bound: &DensityFunctionHolder,
+        lower_bound: SurfaceLowerBound,
+        cell_height: NonZeroU32,
     ) -> Result<NodeId, CompileError> {
-        let density = self.compile(&x.density)?;
-        let upper_bound = self.compile(&x.upper_bound)?;
-        let lower_bound = x.lower_bound;
-        let cell_height = x.cell_height.get();
+        let density = self.compile(density)?;
+        let upper_bound = self.compile(upper_bound)?;
+        let lower_bound = lower_bound.0;
+        let cell_height = cell_height.get();
         Ok(self.intern(
             Key::FindTopSurface(density, upper_bound, lower_bound, cell_height),
             Node::FindTopSurface {

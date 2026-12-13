@@ -5,80 +5,7 @@ use mcrs_minecraft_noise::sample_grid::Axis;
 use serde::{Deserialize, Serialize};
 use std::num::NonZeroU32;
 
-validated!(GradientArguments);
-
-pub trait ConstantHolder {
-    fn from_constant(value: f64) -> Self;
-
-    fn constant_value(&self) -> Option<f32>;
-}
-
-#[derive(Hash, PartialEq, Eq, Debug, Clone, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct SingleArgumentFunction<F> {
-    pub input: F,
-}
-
-#[derive(Hash, PartialEq, Eq, Debug, Clone, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct TwoArgumentFunction<F> {
-    pub left: F,
-    pub right: F,
-}
-
-#[derive(Hash, PartialEq, Eq, Debug, Clone, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct PowFunctionArguments<F> {
-    pub base: F,
-    pub exponent: F,
-}
-
-#[derive(Hash, PartialEq, Eq, Debug, Clone, Serialize, Deserialize)]
-#[serde(
-    deny_unknown_fields,
-    bound(
-        serialize = "F: Serialize + ConstantHolder",
-        deserialize = "F: Deserialize<'de> + ConstantHolder"
-    )
-)]
-pub struct RoundFunctionArguments<F> {
-    pub input: F,
-    #[serde(
-        default = "default_multiple",
-        skip_serializing_if = "is_default_multiple"
-    )]
-    pub multiple: F,
-}
-
-fn default_multiple<F: ConstantHolder>() -> F {
-    F::from_constant(1.0)
-}
-
-fn is_default_multiple<F: ConstantHolder>(multiple: &F) -> bool {
-    multiple
-        .constant_value()
-        .is_some_and(|v| v.to_bits() == 1.0f32.to_bits())
-}
-
-#[derive(Hash, PartialEq, Eq, Debug, Clone, Serialize, Deserialize)]
-#[serde(remote = "Self", deny_unknown_fields)]
-pub struct ClampArguments<F> {
-    pub input: F,
-    pub min: NoiseValue,
-    pub max: NoiseValue,
-}
-
-impl<F> Validate for ClampArguments<F> {
-    fn validate(&self) -> Result<(), String> {
-        if self.max.0 < self.min.0 {
-            return Err(format!(
-                "min ({}) must be less than or equal to max ({})",
-                self.min.0, self.max.0
-            ));
-        }
-        Ok(())
-    }
-}
+validated!(GradientArguments, SurfaceLowerBound, UpscaleAxis);
 
 fn is_clamp_to_edge(tiling: &Tiling) -> bool {
     matches!(tiling, Tiling::ClampToEdge)
@@ -105,60 +32,19 @@ impl Validate for GradientArguments {
     }
 }
 
-#[derive(Hash, PartialEq, Eq, Debug, Clone, Serialize, Deserialize)]
-#[serde(remote = "Self", deny_unknown_fields)]
-pub struct IntervalSelectArguments<F> {
-    pub input: F,
-    pub thresholds: Vec<NoiseValue>,
-    pub functions: Vec<F>,
-}
-
-impl<F> Validate for IntervalSelectArguments<F> {
-    fn validate(&self) -> Result<(), String> {
-        if self.functions.len() < 2 {
-            return Err(format!(
-                "List must have at least 2 elements: {}",
-                self.functions.len()
-            ));
-        }
-        if self.thresholds.len() != self.functions.len() - 1 {
-            return Err(format!(
-                "Expected {} thresholds for {} functions, but got {}",
-                self.functions.len() - 1,
-                self.functions.len(),
-                self.thresholds.len()
-            ));
-        }
-        let out_of_order = self
-            .thresholds
-            .iter()
-            .zip(self.thresholds.iter().skip(1))
-            .any(|(a, b)| (a.0 as f32).total_cmp(&(b.0 as f32)).is_gt());
-        if out_of_order {
-            return Err("Threshold values must be ordered from smallest to largest".to_string());
-        }
-        Ok(())
-    }
-}
-
 pub const MIN_SURFACE_LOWER_BOUND: i32 = -4064;
 pub const MAX_SURFACE_LOWER_BOUND: i32 = 4062;
 
-#[derive(Hash, PartialEq, Eq, Debug, Clone, Serialize, Deserialize)]
-#[serde(remote = "Self", deny_unknown_fields)]
-pub struct FindTopSurfaceArguments<F> {
-    pub density: F,
-    pub upper_bound: F,
-    pub lower_bound: i32,
-    pub cell_height: NonZeroU32,
-}
+#[derive(Hash, PartialEq, Eq, Debug, Clone, Copy, Serialize, Deserialize)]
+#[serde(remote = "Self")]
+pub struct SurfaceLowerBound(pub i32);
 
-impl<F> Validate for FindTopSurfaceArguments<F> {
+impl Validate for SurfaceLowerBound {
     fn validate(&self) -> Result<(), String> {
-        if !(MIN_SURFACE_LOWER_BOUND..=MAX_SURFACE_LOWER_BOUND).contains(&self.lower_bound) {
+        if !(MIN_SURFACE_LOWER_BOUND..=MAX_SURFACE_LOWER_BOUND).contains(&self.0) {
             return Err(format!(
                 "Value must be within range [{MIN_SURFACE_LOWER_BOUND};{MAX_SURFACE_LOWER_BOUND}]: {}",
-                self.lower_bound
+                self.0
             ));
         }
         Ok(())
@@ -235,6 +121,33 @@ mod tests {
     }
 
     #[test]
+    fn the_read_of_an_argument_refuses_bad_data() {
+        for (json, error) in [
+            (r#"{"type":"minecraft:abs","input":0.0,"bogus":1}"#, "bogus"),
+            (r#"{"type":"minecraft:add","left":0.0}"#, "right"),
+            (
+                r#"{"type":"minecraft:pow","base":0.0,"exponent":1.0,"bogus":1}"#,
+                "bogus",
+            ),
+            (
+                r#"{"type":"minecraft:clamp","input":0.0,"min":1.0,"max":0.0}"#,
+                "less than or equal",
+            ),
+            (
+                r#"{"type":"minecraft:interval_select","input":0.0,"thresholds":[0.0,1.0],"functions":[1.0,2.0]}"#,
+                "Expected 1 thresholds",
+            ),
+            (
+                r#"{"type":"minecraft:upscale","input":0.0,"x":{"cell_size":65,"mode":"nearest_neighbor"},"y":{"cell_size":4,"mode":"nearest_neighbor"},"z":{"cell_size":4,"mode":"nearest_neighbor"}}"#,
+                "[1;64]: 65",
+            ),
+        ] {
+            let message = rejects(json);
+            assert!(message.contains(error), "{json}: {message}");
+        }
+    }
+
+    #[test]
     fn find_top_surface_bounds_its_lower_bound() {
         let ok = r#"{"type":"minecraft:find_top_surface","density":0.0,"upper_bound":1.0,"lower_bound":-4064,"cell_height":8}"#;
         serde_json::from_str::<ProtoDensityFunction>(ok).unwrap();
@@ -256,7 +169,7 @@ pub enum UpscaleMode {
 }
 
 #[derive(Hash, PartialEq, Eq, Debug, Clone, Copy, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[serde(remote = "Self", deny_unknown_fields)]
 pub struct UpscaleAxis {
     pub cell_size: NonZeroU32,
     pub mode: UpscaleMode,
@@ -272,24 +185,13 @@ impl UpscaleAxis {
     }
 }
 
-#[derive(Hash, PartialEq, Eq, Debug, Clone, Serialize, Deserialize)]
-#[serde(remote = "Self", deny_unknown_fields)]
-pub struct UpscaleArguments<F> {
-    pub input: F,
-    pub x: UpscaleAxis,
-    pub y: UpscaleAxis,
-    pub z: UpscaleAxis,
-}
-
-impl<F> Validate for UpscaleArguments<F> {
+impl Validate for UpscaleAxis {
     fn validate(&self) -> Result<(), String> {
-        for axis in [self.x, self.y, self.z] {
-            if axis.cell_size.get() > MAX_UPSCALE_CELL_SIZE {
-                return Err(format!(
-                    "Value must be within range [1;{MAX_UPSCALE_CELL_SIZE}]: {}",
-                    axis.cell_size
-                ));
-            }
+        if self.cell_size.get() > MAX_UPSCALE_CELL_SIZE {
+            return Err(format!(
+                "Value must be within range [1;{MAX_UPSCALE_CELL_SIZE}]: {}",
+                self.cell_size
+            ));
         }
         Ok(())
     }

@@ -407,9 +407,9 @@ pub fn beardifier_placement(
 ) -> BeardifierPlacement {
     let root = resolve(final_density, registry);
     if let DensityFunctionHolder::Owned(function) = root
-        && let ProtoDensityFunction::Add(add) = &**function
+        && let ProtoDensityFunction::Add { left, right } = &**function
     {
-        for (addend, rest) in [(&add.left, &add.right), (&add.right, &add.left)] {
+        for (addend, rest) in [(left, right), (right, left)] {
             if is_beardifier(addend, registry) && !contains_beardifier(rest, registry) {
                 return BeardifierPlacement::RootAddend;
             }
