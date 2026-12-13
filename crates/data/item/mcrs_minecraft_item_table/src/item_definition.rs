@@ -6,7 +6,6 @@ use mcrs_minecraft_resource::ResourceLocationBuf;
 use serde::Deserialize;
 
 #[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct ItemDefinitionFile {
     pub format_version: String,
     #[serde(rename = "minecraft:item")]
@@ -14,7 +13,6 @@ pub struct ItemDefinitionFile {
 }
 
 #[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct ItemDefinition {
     pub description: Description,
     pub components: BTreeMap<ResourceLocationBuf, NbtTag>,
@@ -25,7 +23,6 @@ pub struct ItemDefinition {
 }
 
 #[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct Description {
     pub identifier: ResourceLocationBuf,
     pub protocol_id: u16,
