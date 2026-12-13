@@ -13,18 +13,11 @@ workspace = true
 
 [dependencies]
 mcrs_minecraft_client_session.workspace = true
-mcrs_minecraft_entity_data_key.workspace = true
 mcrs_minecraft_entity_type_key.workspace = true
-mcrs_minecraft_pose.workspace = true
 mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_resource_id.workspace = true
 mcrs_voxel.workspace = true
 mcrs_minecraft_entity_visual = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_entity_visual_frame = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_entity_attribute.workspace = true
-mcrs_minecraft_damage = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_numeric.workspace = true
-mcrs_minecraft_dimension.workspace = true
 mcrs_minecraft_mesh_block.workspace = true
 mcrs_minecraft_mesh_format.workspace = true
 mcrs_minecraft_block_model.workspace = true
@@ -39,7 +32,6 @@ mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_render_probe.workspace = true
 mcrs_minecraft_render_sprites.workspace = true
 mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_registry_load.workspace = true
 mcrs_minecraft_biome_file.workspace = true
 mcrs_minecraft_dimension_environment = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_block = { workspace = true, features = ["bevy"] }
@@ -55,15 +47,11 @@ mcrs_minecraft_client_column_cache.workspace = true
 mcrs_minecraft_client_local_world.workspace = true
 mcrs_minecraft_client_column.workspace = true
 mcrs_minecraft_client_terrain.workspace = true
-mcrs_minecraft_engine_registries.workspace = true
 mcrs_minecraft_client_entity.workspace = true
 mcrs_minecraft_client_headless.workspace = true
 mcrs_minecraft_client_camera.workspace = true
-mcrs_minecraft_client_light.workspace = true
 mcrs_minecraft_client_sky.workspace = true
 mcrs_minecraft_client_entity_view.workspace = true
-mcrs_minecraft_entity_library.workspace = true
-mcrs_minecraft_entity_view.workspace = true
 mcrs_minecraft_item = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_protocol_clientbound.workspace = true
 mcrs_minecraft_protocol_serverbound.workspace = true
@@ -112,7 +100,6 @@ mcrs_minecraft_core = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_network = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_protocol.workspace = true
 mcrs_minecraft_item_registries.workspace = true
-mcrs_minecraft_variant_file.workspace = true
 mcrs_minecraft_engine_column_lifecycle.workspace = true
 mcrs_minecraft_engine_world.workspace = true
 mcrs_minecraft_engine_item.workspace = true

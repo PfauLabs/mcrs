@@ -308,21 +308,15 @@ impl Knobs {
     }
 
     pub fn async_threads(&self) -> usize {
-        self.knob("ASYNC")
-            .and_then(|spec| spec.trim().parse().ok())
-            .unwrap_or_else(async_compute_threads)
+        self.parsed_or("ASYNC", async_compute_threads())
     }
 
     pub fn mesh_per_frame(&self) -> usize {
-        self.knob("MESH")
-            .and_then(|spec| spec.trim().parse().ok())
-            .unwrap_or(MESH_PER_FRAME)
+        self.parsed_or("MESH", MESH_PER_FRAME)
     }
 
     pub fn mesh_in_flight(&self) -> usize {
-        self.knob("MESH_FLIGHT")
-            .and_then(|spec| spec.trim().parse().ok())
-            .unwrap_or(MESH_IN_FLIGHT)
+        self.parsed_or("MESH_FLIGHT", MESH_IN_FLIGHT)
     }
 
     pub fn stats_interval(&self) -> Option<f32> {
@@ -393,6 +387,12 @@ impl Knobs {
     ) -> Option<T> {
         let spec = self.knob(name)?;
         accepts(spec, check).or_else(|| reject(name, spec, expected))
+    }
+
+    fn parsed_or<T: std::str::FromStr>(&self, name: &str, default: T) -> T {
+        self.knob(name)
+            .and_then(|spec| spec.trim().parse().ok())
+            .unwrap_or(default)
     }
 
     pub(crate) fn pair<T: std::str::FromStr>(
