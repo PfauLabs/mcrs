@@ -1140,7 +1140,7 @@ impl From<NbtCompound> for NbtTag {
     }
 }
 
-fn fold_duplicate_keys<V>(child_tags: Vec<(String, V)>) -> Vec<(String, V)> {
+fn fold_duplicate_keys(child_tags: Vec<(String, NbtTag)>) -> Vec<(String, NbtTag)> {
     if child_tags.len() < 2 {
         return child_tags;
     }
@@ -1164,7 +1164,7 @@ fn fold_duplicate_keys<V>(child_tags: Vec<(String, V)>) -> Vec<(String, V)> {
             *source = Some(last.1);
         }
     }
-    let mut slots: Vec<Option<(String, V)>> = child_tags.into_iter().map(Some).collect();
+    let mut slots: Vec<Option<(String, NbtTag)>> = child_tags.into_iter().map(Some).collect();
     let mut folded = Vec::with_capacity(slots.len());
     for (position, source) in value_source.into_iter().enumerate() {
         let Some(source) = source else {
