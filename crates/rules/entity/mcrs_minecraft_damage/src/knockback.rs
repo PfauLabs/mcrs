@@ -1,8 +1,5 @@
-use glam::DVec2;
-use glam::DVec3;
+use glam::{DVec2, DVec3};
 use mcrs_minecraft_entity_key::KeyedStream;
-
-use crate::Footing;
 
 const MIN_LENGTH_SQUARED: f64 = 1.0E-5;
 const JITTER: f64 = 0.01;
@@ -35,6 +32,12 @@ pub fn knockback(
         Footing::Air => velocity.y,
     };
     DVec3::new(velocity.x / 2.0 - push.x, y, velocity.z / 2.0 - push.y)
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Footing {
+    Ground,
+    Air,
 }
 
 #[cfg(test)]

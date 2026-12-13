@@ -1,5 +1,3 @@
-use crate::HitOutcome;
-
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct HitReport {
     pub outcome: HitOutcome,
@@ -17,4 +15,11 @@ impl HitReport {
         health: 0.0,
         died: false,
     };
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum HitOutcome {
+    Rejected,
+    Partial,
+    Full,
 }

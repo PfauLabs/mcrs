@@ -1,12 +1,4 @@
-use crate::DamageTags;
-use crate::DamageTypeRules;
-use crate::Defence;
-use crate::Hit;
-use crate::HitOutcome;
-use crate::HitRecord;
-use crate::HitReport;
-use crate::HurtRules;
-use crate::Vitals;
+use crate::{DamageTags, DamageTypeRules, Defence, Hit, HitOutcome, HitRecord, HitReport, Vitals};
 
 const PARTIAL_ABOVE: u8 = 10;
 const COOLDOWN: u8 = 20;
@@ -135,6 +127,10 @@ fn armored(damage: f32, defence: &Defence) -> f32 {
     };
     damage * (1.0 - reduction / REDUCTION_SCALE)
 }
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct HurtRules {}
 
 #[cfg(test)]
 mod tests {
