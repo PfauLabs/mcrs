@@ -1,15 +1,9 @@
-use std::collections::BTreeMap;
-
+use crate::{ItemsTab, ListKind, ReportError, StackList};
 use mcrs_minecraft_keys::creative_mode_tab;
-use mcrs_minecraft_resource::ResourceLocation;
-use mcrs_minecraft_resource::ResourceLocationBuf;
-use mcrs_minecraft_resource::rl;
-
-use crate::ItemsTab;
-use crate::ListKind;
-use crate::ReportError;
-use crate::StackList;
-use crate::raw_report::RawReport;
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf, rl};
+use serde::Deserialize;
+use std::collections::BTreeMap;
 
 const VANILLA: ResourceLocation<'static> = rl!("minecraft:vanilla");
 
@@ -77,4 +71,19 @@ impl CreativeReport {
             .map(|flag| flag.as_location())
             .chain(listed.is_none().then_some(VANILLA))
     }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct RawReport {
+    pub(crate) item_features: BTreeMap<ResourceLocationBuf, Vec<ResourceLocationBuf>>,
+    pub(crate) tabs: BTreeMap<ResourceLocationBuf, RawTab>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct RawTab {
+    pub(crate) needs_operator: bool,
+    pub(crate) tab_list: Vec<NbtCompound>,
+    pub(crate) search_list: Vec<NbtCompound>,
 }

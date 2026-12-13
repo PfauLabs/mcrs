@@ -1,10 +1,7 @@
+use crate::{Group, ListKind, ReportError};
+use core::ops::Range;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_resource::ResourceLocation;
-
-use crate::Group;
-use crate::GroupSpan;
-use crate::ListKind;
-use crate::ReportError;
 
 #[derive(Clone, Debug)]
 pub struct StackList {
@@ -57,4 +54,10 @@ impl StackList {
     pub fn spans(&self) -> &[GroupSpan] {
         &self.spans
     }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GroupSpan {
+    pub group: Group,
+    pub stacks: Range<usize>,
 }
