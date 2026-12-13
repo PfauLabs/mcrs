@@ -1,9 +1,14 @@
 use core::error::Error;
 use core::fmt;
 
+use mcrs_minecraft_engine_item_request::RequestSource;
 use mcrs_minecraft_inventory_transaction::Rejected;
 
-use crate::Denial;
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Denial {
+    pub source: RequestSource,
+    pub code: u16,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Refusal {
