@@ -3,7 +3,7 @@ use bevy_asset::io::Reader;
 use bevy_asset::{Asset, AssetApp, AssetLoader, LoadContext};
 use bevy_reflect::TypePath;
 use mcrs_minecraft_worldgen_feature::template::Template;
-use mcrs_minecraft_worldgen_feature::template_file::{TemplateFileError, decode_template};
+use mcrs_minecraft_worldgen_feature::template::{TemplateFileError, decode_template};
 use thiserror::Error;
 
 pub struct WorldgenAssetsPlugin;

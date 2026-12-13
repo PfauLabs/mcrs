@@ -25,7 +25,7 @@ use mcrs_minecraft_worldgen_builtin::add_vanilla_worldgen;
 use mcrs_minecraft_worldgen_density_router::RouterBuild;
 use mcrs_minecraft_worldgen_feature::placer::WorldStates;
 use mcrs_minecraft_worldgen_feature::template::Template;
-use mcrs_minecraft_worldgen_feature::template_file::decode_template;
+use mcrs_minecraft_worldgen_feature::template::decode_template;
 use mcrs_minecraft_worldgen_generator::stages::FeatureDecoration;
 use mcrs_minecraft_worldgen_generator::template_names::named_templates;
 use mcrs_minecraft_worldgen_seed_map::StructureIndex;
