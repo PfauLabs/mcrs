@@ -1,22 +1,21 @@
+use crate::apply_attribute_edits::apply_attribute_edits;
+use crate::attribute_changed::AttributeChanged;
+use crate::attribute_edit::AttributeEdit;
+use crate::mob_attributes::MobAttributes;
+use crate::mob_defence::fill_defence;
+use crate::mob_defence::project_defence;
+use crate::project_motion::project_motion;
 use bevy_app::App;
 use bevy_app::FixedUpdate;
 use bevy_app::Plugin;
 use bevy_ecs::schedule::IntoScheduleConfigs;
+use bevy_ecs::schedule::SystemSet;
 use bevy_ecs::schedule::common_conditions::on_message;
 use mcrs_minecraft_damage::Defence;
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob::MobPublish;
 use mcrs_minecraft_engine_player_state::OwnAttributesSet;
 use mcrs_minecraft_engine_tick::TickSet;
-
-use crate::apply_attribute_edits::apply_attribute_edits;
-use crate::attribute_changed::AttributeChanged;
-use crate::attribute_edit::AttributeEdit;
-use crate::attribute_edits::AttributeEdits;
-use crate::mob_attributes::MobAttributes;
-use crate::mob_defence::fill_defence;
-use crate::mob_defence::project_defence;
-use crate::project_motion::project_motion;
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct MobAttributesPlugin;
@@ -50,3 +49,6 @@ impl Plugin for MobAttributesPlugin {
         );
     }
 }
+
+#[derive(SystemSet, Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct AttributeEdits;
