@@ -12,16 +12,6 @@ const STEP_EAST: &str = "minecraft:cobblestone_stairs[facing=east]";
 
 const HOUSE_LOOT: &str = "village_taiga_house";
 
-impl Village {
-    fn doorway(self) -> &'static str {
-        if self.zombie { NOTHING } else { AIR }
-    }
-
-    fn underfoot(self) -> Cell {
-        if self.zombie { GROUND } else { S.dirt.clone() }
-    }
-}
-
 fn west_entrance(c: &mut Canvas, at: [i32; 3], step: &str) {
     c.socket_facing(at, "west_up", "minecraft:building_entrance", EMPTY, step);
 }

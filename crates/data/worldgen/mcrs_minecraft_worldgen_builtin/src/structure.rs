@@ -206,6 +206,18 @@ impl Village {
     fn lit(self) -> bool {
         !self.zombie
     }
+
+    fn turf(self) -> &'static str {
+        if self.zombie { DIRT } else { GRASS }
+    }
+
+    fn doorway(self) -> &'static str {
+        if self.zombie { NOTHING } else { AIR }
+    }
+
+    fn underfoot(self) -> Cell {
+        if self.zombie { GROUND } else { S.dirt.clone() }
+    }
 }
 
 fn spots(c: &mut Canvas, pool: &str, floor: &str, cells: &[[i32; 3]]) {

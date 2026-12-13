@@ -23,12 +23,6 @@ const TREES: &str = "minecraft:village/plains/trees";
 const BOARDED: Slopes = Slopes::BOARDED;
 const BARE: Slopes = Slopes::BARE;
 
-impl Village {
-    fn turf(self) -> &'static str {
-        if self.zombie { DIRT } else { GRASS }
-    }
-}
-
 fn entrance(c: &mut Canvas, v: Village, at: [i32; 3], step: &str) {
     c.entrance(at, &v.pool("streets"), step);
 }
