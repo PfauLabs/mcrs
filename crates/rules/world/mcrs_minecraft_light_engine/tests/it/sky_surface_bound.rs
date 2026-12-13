@@ -3,8 +3,9 @@ use std::sync::Arc;
 use crate::common::{
     AIR, BOTTOM_SLAB, GLASS, LEAVES, Reference, STONE, TOP_SLAB, filled, registry, state,
 };
+use mcrs_minecraft_chunk::ColumnHeights;
 use mcrs_minecraft_light_engine::level::{BlockColumn, LightBounds};
-use mcrs_minecraft_light_engine::world::{ColumnSurface, Edit, LightWorld, SectionBlocks};
+use mcrs_minecraft_light_engine::world::{Edit, LightWorld, SectionBlocks};
 use mcrs_voxel::{BlockPos, ColumnPos, SectionPos};
 
 const SECTIONS_Y: i32 = 5;
@@ -41,8 +42,8 @@ fn load(world: &mut LightWorld, sections: &[SectionBlocks]) {
     world.update_now(edits);
 }
 
-fn surface_of(sections: &[SectionBlocks]) -> Arc<ColumnSurface> {
-    let mut surface = ColumnSurface::new((SECTIONS_Y * 16) as u32, 0);
+fn surface_of(sections: &[SectionBlocks]) -> Arc<ColumnHeights> {
+    let mut surface = ColumnHeights::new((SECTIONS_Y * 16) as u32, 0);
     for z in 0..SectionPos::SIZE {
         for x in 0..SectionPos::SIZE {
             let mut top = 0;

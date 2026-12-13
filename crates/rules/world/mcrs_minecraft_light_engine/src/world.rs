@@ -110,7 +110,7 @@ pub enum Edit {
     },
     SetColumnSurface {
         column: ColumnPos,
-        surface: Arc<ColumnSurface>,
+        surface: Arc<ColumnHeights>,
     },
 }
 
@@ -126,8 +126,6 @@ impl Edit {
     }
 }
 
-pub type ColumnSurface = ColumnHeights;
-
 #[derive(Clone, Copy)]
 enum SkyColumnSection<'a> {
     Uniform(VoxelId),
@@ -141,7 +139,7 @@ pub struct LightWorld {
     sections: FxHashMap<SectionPos, Section>,
     loaded_per_column: FxHashMap<ColumnPos, u32>,
     sky_floors: FxHashMap<ColumnPos, Arc<SkyFloor>>,
-    surfaces: FxHashMap<ColumnPos, Arc<ColumnSurface>>,
+    surfaces: FxHashMap<ColumnPos, Arc<ColumnHeights>>,
 }
 
 impl LightWorld {
@@ -206,7 +204,7 @@ impl LightWorld {
         Some(section)
     }
 
-    pub(crate) fn set_column_surface(&mut self, column: ColumnPos, surface: Arc<ColumnSurface>) {
+    pub(crate) fn set_column_surface(&mut self, column: ColumnPos, surface: Arc<ColumnHeights>) {
         self.surfaces.insert(column, surface);
     }
 
@@ -214,7 +212,7 @@ impl LightWorld {
         self.surfaces.remove(&column);
     }
 
-    fn column_surface(&self, column: ColumnPos) -> Option<&ColumnSurface> {
+    fn column_surface(&self, column: ColumnPos) -> Option<&ColumnHeights> {
         self.surfaces.get(&column).map(Arc::as_ref)
     }
 
@@ -361,7 +359,7 @@ impl LightWorld {
         stack: impl Iterator<Item = (i32, SkyColumnSection<'a>)>,
         local_x: u8,
         local_z: u8,
-        surface: Option<&ColumnSurface>,
+        surface: Option<&ColumnHeights>,
     ) -> i32 {
         let surface = surface.map_or(i32::MAX, |surface| {
             surface.get(local_x as usize, local_z as usize)

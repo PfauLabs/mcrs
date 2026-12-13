@@ -7,7 +7,8 @@ use mcrs_minecraft_light_engine::epoch::LightUpdate;
 use mcrs_minecraft_light_engine::field_area::FieldArea;
 use mcrs_minecraft_light_engine::level::{BlockColumn, LightBounds};
 use mcrs_minecraft_light_engine::queue::LightQueue;
-use mcrs_minecraft_light_engine::world::{ColumnSurface, Edit, LightWorld, SectionBlocks};
+use mcrs_minecraft_chunk::ColumnHeights;
+use mcrs_minecraft_light_engine::world::{Edit, LightWorld, SectionBlocks};
 use mcrs_voxel::{BlockPos, ColumnPos, LocalPos, SectionPos};
 
 fn bounds() -> LightBounds {
@@ -40,8 +41,8 @@ fn section_blocks(pos: SectionPos) -> SectionBlocks {
     blocks
 }
 
-fn surface_of(column: ColumnPos) -> Arc<ColumnSurface> {
-    let mut surface = ColumnSurface::new((SECTIONS_Y * 16) as u32, 0);
+fn surface_of(column: ColumnPos) -> Arc<ColumnHeights> {
+    let mut surface = ColumnHeights::new((SECTIONS_Y * 16) as u32, 0);
     for z in 0..SectionPos::SIZE {
         for x in 0..SectionPos::SIZE {
             let top = surface_height(column.x * 16 + x as i32, column.z * 16 + z as i32);
