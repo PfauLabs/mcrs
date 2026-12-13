@@ -11,6 +11,7 @@ use syn::{Attribute, Meta, Token};
 
 pub const DESLOP_PLEASE_VERSION: &str = "0.2.0";
 const DESLOP_PLEASE_TARGET: &str = "x86_64-unknown-linux-gnu";
+const WASM_TARGET: &str = "wasm32-unknown-unknown";
 const EXPECTATIONS_PATH: &str = ".lint-expectations";
 const COMMAND: &str = "cargo run -p xtask -- lint-baseline";
 const GROWTH_VARIABLE: &str = "CHECKS_DEBT_GROWTH";
@@ -57,15 +58,20 @@ fn lines(text: &str) -> impl Iterator<Item = &str> {
 }
 
 pub fn write(root: &Path) -> Result<String, String> {
-    require_no_findings(root)?;
+    require_no_findings(root, &[])?;
     let debt = measure(root, &Head::Worktree)?;
     fs::write(root.join(EXPECTATIONS_PATH), debt.render_expectations())
         .map_err(|e| format!("{EXPECTATIONS_PATH}: {e}"))?;
     Ok(debt.summary())
 }
 
-pub fn check(root: &Path, head: &Head, base: &str) -> Result<String, String> {
-    require_no_findings(root)?;
+pub fn check(
+    root: &Path,
+    head: &Head,
+    base: &str,
+    wasm_packages: &[&str],
+) -> Result<String, String> {
+    require_no_findings(root, wasm_packages)?;
     let measured = measure(root, head)?;
     let committed = read(root, head)?.unwrap_or_default();
     let drift = drift(&committed, &measured);
@@ -172,7 +178,7 @@ impl<'ast> Visit<'ast> for Expectations {
     }
 }
 
-fn require_no_findings(root: &Path) -> Result<(), String> {
+fn require_no_findings(root: &Path, wasm_packages: &[&str]) -> Result<(), String> {
     let version = Command::new("deslop-please")
         .arg("--version")
         .output()
@@ -191,15 +197,39 @@ fn require_no_findings(root: &Path) -> Result<(), String> {
             version.trim()
         ));
     }
+    let text = findings(
+        root,
+        &["--target", DESLOP_PLEASE_TARGET, "--all-features"],
+        None,
+    )?;
+    reject_findings(&text)?;
+    report_wasm(root, wasm_packages)
+}
+
+fn report_wasm(root: &Path, packages: &[&str]) -> Result<(), String> {
+    for &package in packages {
+        let text = findings(root, &["--target", WASM_TARGET], Some(package))?;
+        let found: Vec<&str> = lines(&text).collect();
+        if !found.is_empty() {
+            eprintln!(
+                "deslop-please ({WASM_TARGET}) reports {} findings in {package}, not a failure: {}",
+                found.len(),
+                found.join("; ")
+            );
+        }
+    }
+    Ok(())
+}
+
+fn findings(root: &Path, flags: &[&str], package: Option<&str>) -> Result<String, String> {
     let output = std::env::temp_dir().join(format!("deslop-please-{}.allow", std::process::id()));
-    let status = Command::new("deslop-please")
-        .args([
-            "--lang",
-            "rust",
-            "--target",
-            DESLOP_PLEASE_TARGET,
-            "--update-allow",
-        ])
+    let mut command = Command::new("deslop-please");
+    command.args(["--lang", "rust"]).args(flags);
+    if let Some(package) = package {
+        command.arg(package);
+    }
+    let status = command
+        .arg("--update-allow")
         .arg(&output)
         .current_dir(root)
         .status()
@@ -209,8 +239,7 @@ fn require_no_findings(root: &Path) -> Result<(), String> {
     if !status.success() {
         return Err(format!("deslop-please failed: {status}"));
     }
-    let text = text.map_err(|e| format!("deslop-please wrote no findings: {e}"))?;
-    reject_findings(&text)
+    text.map_err(|e| format!("deslop-please wrote no findings: {e}"))
 }
 
 fn reject_findings(text: &str) -> Result<(), String> {

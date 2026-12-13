@@ -465,7 +465,9 @@ impl Context {
             Check::Profiles => crate::dependency_tree::check_profiles(&self.root),
             Check::ExampleDependencies => crate::dependency_tree::check_examples(&self.root),
             Check::CrateMap => crate::crate_map::check(&self.root),
-            Check::Debt => crate::debt::check(&self.root, &self.head, self.base()?),
+            Check::Debt => {
+                crate::debt::check(&self.root, &self.head, self.base()?, &WASM32_PACKAGES)
+            }
             Check::NoStd => self.build_for(
                 "wasm32v1-none",
                 &NO_STD_PACKAGES,
