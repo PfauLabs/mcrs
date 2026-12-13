@@ -34,7 +34,7 @@ where
 fn of(
     modifiers: impl Iterator<Item = Modifier>,
     operation: ModifierOperation,
-) -> impl Iterator<Item = Slotted<f64>> {
+) -> impl Iterator<Item = Slotted> {
     modifiers
         .filter(move |modifier| modifier.operation == operation)
         .map(|modifier| Slotted {
@@ -43,13 +43,13 @@ fn of(
         })
 }
 
-struct Slotted<T> {
+struct Slotted {
     slot: HomeSlot,
-    value: T,
+    value: f64,
 }
 
-fn in_order<T: Copy>(entries: impl Iterator<Item = Slotted<T>>, mut visit: impl FnMut(T)) {
-    let mut ring: [Option<T>; RING_SLOTS as usize] = [None; RING_SLOTS as usize];
+fn in_order(entries: impl Iterator<Item = Slotted>, mut visit: impl FnMut(f64)) {
+    let mut ring: [Option<f64>; RING_SLOTS as usize] = [None; RING_SLOTS as usize];
     let mut taken: u8 = 0;
     for entry in entries {
         if taken == RING_SLOTS {
@@ -67,7 +67,7 @@ fn in_order<T: Copy>(entries: impl Iterator<Item = Slotted<T>>, mut visit: impl 
     drain(&mut ring, &mut visit);
 }
 
-fn drain<T>(ring: &mut [Option<T>], visit: &mut impl FnMut(T)) {
+fn drain(ring: &mut [Option<f64>], visit: &mut impl FnMut(f64)) {
     for slot in ring.iter_mut().rev() {
         if let Some(value) = slot.take() {
             visit(value);
@@ -103,12 +103,13 @@ mod tests {
         in_order(
             sequence
                 .iter()
-                .filter(|entry| entry.operation == operation)
-                .map(|entry| Slotted {
+                .enumerate()
+                .filter(|(_, entry)| entry.operation == operation)
+                .map(|(index, entry)| Slotted {
                     slot: HomeSlot::from(entry.id),
-                    value: entry.id,
+                    value: index as f64,
                 }),
-            |id| order.push(alloc::format!("{id}")),
+            |index| order.push(alloc::format!("{}", sequence[index as usize].id)),
         );
         order
     }
