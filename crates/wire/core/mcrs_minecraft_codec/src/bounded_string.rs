@@ -10,10 +10,12 @@ use serde::{Deserialize, Deserializer, Serialize};
 pub struct BoundedString<const MAX_CHARS: usize>(pub String);
 
 impl<const MAX_CHARS: usize> BoundedString<MAX_CHARS> {
-    pub fn new(text: impl Into<String>) -> Result<Self, String> {
+    pub fn new(text: impl Into<String>) -> Result<Self, OwnedStringTooLong> {
         let text = text.into();
-        Self::check(&text).map_err(|error| error.to_string())?;
-        Ok(BoundedString(text))
+        match Self::check(&text) {
+            Ok(()) => Ok(BoundedString(text)),
+            Err(StringTooLong { length, max, .. }) => Err(OwnedStringTooLong { text, length, max }),
+        }
     }
 
     pub fn check(text: &str) -> Result<(), StringTooLong<'_>> {
@@ -47,6 +49,26 @@ impl fmt::Display for StringTooLong<'_> {
 }
 
 impl std::error::Error for StringTooLong<'_> {}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OwnedStringTooLong {
+    pub text: String,
+    pub length: usize,
+    pub max: usize,
+}
+
+impl fmt::Display for OwnedStringTooLong {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        StringTooLong {
+            text: &self.text,
+            length: self.length,
+            max: self.max,
+        }
+        .fmt(f)
+    }
+}
+
+impl std::error::Error for OwnedStringTooLong {}
 
 impl<'de, const MAX_CHARS: usize> Deserialize<'de> for BoundedString<MAX_CHARS> {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {

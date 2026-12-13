@@ -1,3 +1,5 @@
+use core::fmt;
+
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
@@ -24,8 +26,28 @@ impl<const MIN: i32, const MAX: i32, const DEFAULT: i32> Default for Bounded<MIN
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct OutOfRange {
+    pub value: i32,
+    pub min: i32,
+    pub max: i32,
+}
+
+impl fmt::Display for OutOfRange {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let Self { value, min, max } = *self;
+        match (min, max) {
+            (0, i32::MAX) => write!(f, "Value must be non-negative: {value}"),
+            (1, i32::MAX) => write!(f, "Value must be positive: {value}"),
+            _ => write!(f, "Value must be within range [{min};{max}]: {value}"),
+        }
+    }
+}
+
+impl core::error::Error for OutOfRange {}
+
 impl<const MIN: i32, const MAX: i32, const DEFAULT: i32> Bounded<MIN, MAX, DEFAULT> {
-    pub fn new(value: i32) -> Result<Self, String> {
+    pub fn new(value: i32) -> Result<Self, OutOfRange> {
         if (MIN..=MAX).contains(&value) {
             Ok(Bounded(value))
         } else {
@@ -33,11 +55,11 @@ impl<const MIN: i32, const MAX: i32, const DEFAULT: i32> Bounded<MIN, MAX, DEFAU
         }
     }
 
-    fn out_of_range(value: i32) -> String {
-        match (MIN, MAX) {
-            (0, i32::MAX) => format!("Value must be non-negative: {value}"),
-            (1, i32::MAX) => format!("Value must be positive: {value}"),
-            _ => format!("Value must be within range [{MIN};{MAX}]: {value}"),
+    fn out_of_range(value: i32) -> OutOfRange {
+        OutOfRange {
+            value,
+            min: MIN,
+            max: MAX,
         }
     }
 }
