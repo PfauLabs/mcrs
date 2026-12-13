@@ -14,9 +14,14 @@ use mcrs_minecraft_resource::ResourceLocationBuf;
 
 use crate::content_paths::ContentPaths;
 use crate::load_error::RegistryLoadError;
-use crate::loaded::Loaded;
 use crate::registry_additions::RegistryAdditions;
 use crate::tag_file::{pack_id, resolve_tags};
+
+pub struct Loaded {
+    pub registries: Registries,
+    pub diagnostics: Diagnostics,
+    pub stack: PackStack,
+}
 
 pub fn load_packs(
     source: &dyn PackSource,
