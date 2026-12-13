@@ -1,5 +1,5 @@
 use crate::EntityEvent;
-use crate::offline_player_uuid;
+use mcrs_minecraft_profile::offline_player_uuid;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Decode, Encode, Packet, VarInt};
 use mcrs_minecraft_protocol_clientbound::PositionFlag;
@@ -78,10 +78,7 @@ impl EntityNames {
     pub fn with_players(players: &[String]) -> Self {
         let mut known_players = BTreeMap::new();
         for player in players {
-            known_players.insert(
-                offline_player_uuid::offline_player_uuid(player),
-                player.clone(),
-            );
+            known_players.insert(offline_player_uuid(player), player.clone());
         }
         Self {
             known_players,

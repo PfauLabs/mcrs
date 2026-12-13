@@ -1,3 +1,4 @@
+mod offline_player_uuid;
 mod player_model_type;
 mod player_name;
 mod profile;
@@ -6,6 +7,7 @@ mod profile_identity;
 mod property;
 mod uuid_ints;
 
+pub use offline_player_uuid::offline_player_uuid;
 pub use player_model_type::PlayerModelType;
 pub use player_name::PlayerName;
 pub use profile::{Profile, SkinPatch};

@@ -9,9 +9,10 @@ use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Populated;
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_network::join::{
-    AccessToken, Configuration, Join, Joined, LoginRefused, OnlineLogin, offline_player_uuid,
+    AccessToken, Configuration, Join, Joined, LoginRefused, OnlineLogin,
 };
 use mcrs_minecraft_network::packet_io::PacketIo;
+use mcrs_minecraft_profile::offline_player_uuid;
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_text::Text;

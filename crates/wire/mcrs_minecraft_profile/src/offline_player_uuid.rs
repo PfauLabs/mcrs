@@ -1,5 +1,5 @@
-use mcrs_minecraft_protocol::uuid::{Builder, Uuid};
 use md5::{Digest, Md5};
+use uuid::{Builder, Uuid};
 
 #[must_use]
 pub fn offline_player_uuid(username: &str) -> Uuid {

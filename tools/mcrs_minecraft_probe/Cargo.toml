@@ -17,6 +17,7 @@ test = false
 workspace = true
 
 [dependencies]
+mcrs_minecraft_profile.workspace = true
 anyhow.workspace = true
 mcrs_minecraft_core.workspace = true
 mcrs_minecraft_container_click.workspace = true

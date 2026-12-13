@@ -1,6 +1,6 @@
 use bevy_ecs::resource::Resource;
 use mcrs_minecraft_engine_shared::GameProfile;
-use mcrs_minecraft_network::join::offline_player_uuid;
+use mcrs_minecraft_profile::offline_player_uuid;
 use mcrs_minecraft_protocol::uuid;
 
 #[derive(Resource, Clone, Debug, PartialEq, Eq)]

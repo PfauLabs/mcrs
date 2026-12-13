@@ -232,7 +232,7 @@ fn asset_root(workdir: &Path) -> (String, String) {
 
 #[cfg(test)]
 mod tests {
-    use mcrs_minecraft_network::join::offline_player_uuid;
+    use mcrs_minecraft_profile::offline_player_uuid;
     use serde_json::Value;
 
     use super::*;

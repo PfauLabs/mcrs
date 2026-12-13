@@ -9,7 +9,7 @@ use mcrs_minecraft_command_effects::{
 };
 use mcrs_minecraft_engine_access::{BanEntry, BanList, EditBans};
 use mcrs_minecraft_engine_channel::edit_bans;
-use mcrs_minecraft_network::join::offline_player_uuid;
+use mcrs_minecraft_profile::offline_player_uuid;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_text::{IntoText, Text};
 use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};

@@ -4,7 +4,7 @@ use bevy_ecs::entity::Entity;
 use mcrs_minecraft_engine_access::{BanEntry, BanList};
 use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_item::Text;
-use mcrs_minecraft_network::join::offline_player_uuid;
+use mcrs_minecraft_profile::offline_player_uuid;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Bounded, VarInt};
 use mcrs_minecraft_protocol_serverbound::serverbound::{

@@ -4,7 +4,6 @@ mod entity_event;
 mod host;
 mod known_difference;
 mod menu_packet;
-mod offline_player_uuid;
 mod player_action_status;
 mod player_ban;
 mod scenario;
@@ -18,7 +17,6 @@ pub use entity_event::EntityEvent;
 pub use host::Host;
 pub use known_difference::KnownDifference;
 pub use menu_packet::{MenuEvent, MenuPacket, PatchNames, SlotStack};
-pub use offline_player_uuid::offline_player_uuid;
 pub use player_action_status::PlayerActionStatus;
 pub use player_ban::PlayerBan;
 pub use scenario::{
