@@ -664,7 +664,7 @@ mod tests {
     use super::*;
     use bytes::Bytes;
 
-    use crate::tile_radius::TileRadius;
+    use crate::view::TileRadius;
     use mcrs_engine_tile_delta::SubjectRange;
 
     #[derive(Default)]
