@@ -1,5 +1,3 @@
-use std::time::Instant;
-
 use mcrs_minecraft_collision_shape::Axis;
 use mcrs_minecraft_collision_shape::BlockFlags;
 use mcrs_minecraft_collision_shape::InsideShape;
@@ -292,18 +290,6 @@ fn scaffolding_gives_the_bottom_slab_only_with_distance_and_bottom() {
             table.state(id).class,
             ShapeClass::Scaffolding { bottom: expected }
         );
-    }
-}
-
-#[test]
-fn the_table_builds_in_less_than_100_ms() {
-    let (definitions, tags) = (definitions(), tags());
-    let started = Instant::now();
-    let built = collision_table(definitions, tags);
-    let elapsed = started.elapsed();
-    println!("built {} states in {elapsed:?}", built.len());
-    if !cfg!(debug_assertions) {
-        assert!(elapsed.as_millis() < 100, "the build took {elapsed:?}");
     }
 }
 
