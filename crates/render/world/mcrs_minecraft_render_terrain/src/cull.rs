@@ -12,14 +12,69 @@ use crate::cull_bindings::{CullOrderedEntries, CullQuadEntries};
 use crate::draw_mask::DrawMask;
 use crate::draws::{DrawList, PARAMS_STRIDE};
 use crate::layer::LayerGroup;
-use crate::stats::{DISPATCH_BYTES, DISPATCHES, args_reset, dispatch_offset};
+use mcrs_minecraft_mesh_format::DrawKind;
 use mcrs_minecraft_render_deferred::Hiz;
 use mcrs_minecraft_render_frame::{PassSlot, PassTimestamps};
-use mcrs_minecraft_render_layout::DrawArgRow;
+use mcrs_minecraft_render_layout::{DrawArgRow, DrawArgs};
 
 use mcrs_minecraft_render_sprites::{HEADROOM, Words};
 
 const VISIBLE_STEP: usize = 1 << 20;
+
+fn quad_list() -> DrawArgs {
+    DrawArgs {
+        instance_count: 1,
+        ..default()
+    }
+}
+
+pub fn args_reset() -> Vec<DrawArgs> {
+    let dispatch = DrawArgs {
+        vertex_count: 0,
+        instance_count: 1,
+        first_vertex: 1,
+        first_instance: 0,
+    };
+    let mut rows = vec![DrawArgs::default(); DrawArgRow::TOTAL_SLOTS];
+    for row in [DrawArgRow::FirstPassDraws, DrawArgRow::SecondPassDraws] {
+        let first = row.first_slot();
+        if let Some(draws) = rows.get_mut(first..first + DrawKind::COUNT) {
+            draws.fill(quad_list());
+        }
+    }
+    for row in [
+        DrawArgRow::FirstPassQuadDispatch,
+        DrawArgRow::SecondPassQuadDispatch,
+        DrawArgRow::CandidateDispatch,
+    ] {
+        let first = row.first_slot();
+        if let Some(dispatches) = rows.get_mut(first..first + DrawKind::COUNT) {
+            dispatches.fill(dispatch);
+        }
+    }
+    rows
+}
+
+const _: () = {
+    assert!(
+        DrawArgRow::FirstPassQuadDispatch.index() + 1 == DrawArgRow::SecondPassQuadDispatch.index()
+    );
+    assert!(
+        DrawArgRow::SecondPassQuadDispatch.index() + 1 == DrawArgRow::CandidateDispatch.index()
+    );
+};
+
+const DISPATCHES: u64 = DrawArgRow::FirstPassQuadDispatch.first_offset_bytes();
+const DISPATCH_BYTES: u64 = DrawArgRow::byte_len(3);
+
+const fn dispatch_offset(row: DrawArgRow, draw: DrawKind) -> Option<u64> {
+    match row {
+        DrawArgRow::FirstPassQuadDispatch
+        | DrawArgRow::SecondPassQuadDispatch
+        | DrawArgRow::CandidateDispatch => row.offset_bytes(draw).checked_sub(DISPATCHES),
+        _ => None,
+    }
+}
 
 pub const MODEL_DEPTH_BIAS: DepthBiasState = DepthBiasState {
     constant: 2,

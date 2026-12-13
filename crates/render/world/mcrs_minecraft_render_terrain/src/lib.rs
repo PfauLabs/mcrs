@@ -16,10 +16,10 @@ mod upload;
 
 pub use arenas::Placement;
 pub use budget::{Budget, FACE_BYTES, MODEL_BYTES, QUAD_BYTES};
-pub use cull::{MODEL_DEPTH_BIAS, TerrainCullSystems};
+pub use cull::{MODEL_DEPTH_BIAS, TerrainCullSystems, args_reset};
 pub use draw_mask::DrawMask;
 pub use layer::LayerGroup;
-pub use stats::{FrameCounts, VERTICES_PER_QUAD, args_reset};
+pub use stats::{FrameCounts, VERTICES_PER_QUAD};
 pub use terrain::{
     Occlusion, QuadCull, RenderDistance, Terrain, WorldFog, WorldView, draw_layer_group,
 };
