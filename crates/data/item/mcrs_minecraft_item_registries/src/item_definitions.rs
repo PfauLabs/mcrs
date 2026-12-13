@@ -88,9 +88,12 @@ pub fn from_files(
         paths.push(path);
     }
     ItemDefinitions::from_entries(&items, entries).map_err(|error| match error {
-        ItemTableError::Duplicate(duplicate) => ItemCorpusError::DuplicateIdentifier {
-            item: duplicate.identifier.as_str().to_owned(),
-            file: paths.swap_remove(duplicate.second),
+        ItemTableError::Duplicate(duplicate) => match paths.get(duplicate.second) {
+            Some(file) => ItemCorpusError::DuplicateIdentifier {
+                item: duplicate.identifier.as_str().to_owned(),
+                file: file.clone(),
+            },
+            None => ItemCorpusError::Table(ItemTableError::Duplicate(duplicate)),
         },
         other => ItemCorpusError::Table(other),
     })
