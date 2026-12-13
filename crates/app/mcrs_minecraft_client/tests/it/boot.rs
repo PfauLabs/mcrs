@@ -11,8 +11,8 @@ use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_inventory_predict::InventoryPredictPlugin;
 use mcrs_minecraft_network::ConnectionState;
 use mcrs_minecraft_network::join::Configuration;
-use mcrs_minecraft_protocol::packets::configuration::Entry;
-use mcrs_minecraft_protocol::packets::configuration::{
+use mcrs_minecraft_protocol::configuration::Entry;
+use mcrs_minecraft_protocol::configuration::{
     ClientboundRegistryData, ClientboundUpdateTags, RegistryTags, TagGroup,
 };
 use mcrs_minecraft_protocol::{Encode, VarInt};

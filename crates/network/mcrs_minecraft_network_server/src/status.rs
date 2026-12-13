@@ -2,7 +2,7 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use bytes::Bytes;
 use mcrs_minecraft_core::VERSION;
-use mcrs_minecraft_protocol::packets::status::StatusResponse;
+use mcrs_minecraft_protocol::status::StatusResponse;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{CompressionThreshold, PacketEncoder};
 use mcrs_minecraft_text::Text;

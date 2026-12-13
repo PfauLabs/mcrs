@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use mcrs_minecraft_engine_server::{InboundRateLimit, ServerNetworkPlugin};
 use mcrs_minecraft_network::RawConnection;
-use mcrs_minecraft_protocol::packets::game::ClientboundDisconnect;
+use mcrs_minecraft_protocol::game::ClientboundDisconnect;
 use mcrs_minecraft_protocol::{Decode, Encode, Packet};
 use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundClientTickEnd, ServerboundMovePlayerPos,

@@ -9,10 +9,10 @@ use bevy_ecs::world::World;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_network::ConnectionState;
 use mcrs_minecraft_network::join::Configuration;
-use mcrs_minecraft_protocol::packets::configuration::ServerboundFinishConfiguration;
-use mcrs_minecraft_protocol::packets::game::ClientboundStartConfiguration;
-use mcrs_minecraft_protocol::packets::game::ServerboundConfigurationAcknowledged;
-use mcrs_minecraft_protocol::packets::table::Row;
+use mcrs_minecraft_protocol::configuration::ServerboundFinishConfiguration;
+use mcrs_minecraft_protocol::game::ClientboundStartConfiguration;
+use mcrs_minecraft_protocol::game::ServerboundConfigurationAcknowledged;
+use mcrs_minecraft_protocol::table::Row;
 use mcrs_minecraft_protocol::{Packet, WritePacket};
 
 #[derive(Resource)]

@@ -26,17 +26,17 @@ use mcrs_minecraft_protocol::client_information::ClientInformation;
 use mcrs_minecraft_protocol::client_information::{
     ChatMode, DisplayedSkinParts, MainArm, ParticleStatus,
 };
-use mcrs_minecraft_protocol::decode::{PacketDecoder, PacketFrame};
-use mcrs_minecraft_protocol::packets::configuration;
-use mcrs_minecraft_protocol::packets::configuration::{
+use mcrs_minecraft_protocol::configuration;
+use mcrs_minecraft_protocol::configuration::{
     ServerboundClientInformation, ServerboundFinishConfiguration,
 };
-use mcrs_minecraft_protocol::packets::game::ClientboundDisconnect;
-use mcrs_minecraft_protocol::packets::login::{
+use mcrs_minecraft_protocol::decode::{PacketDecoder, PacketFrame};
+use mcrs_minecraft_protocol::game::ClientboundDisconnect;
+use mcrs_minecraft_protocol::login::{
     ClientboundLoginDisconnect, ClientboundLoginFinished, CustomQuery, LoginCompression,
     OptionFlags,
 };
-use mcrs_minecraft_protocol::packets::login::{
+use mcrs_minecraft_protocol::login::{
     ServerboundCustomQueryAnswer, ServerboundHello, ServerboundLoginAcknowledged,
 };
 use mcrs_minecraft_protocol::uuid::{Uuid, uuid};

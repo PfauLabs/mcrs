@@ -1,5 +1,5 @@
 use crate::received::{Trigger, Triggers};
-use mcrs_minecraft_protocol::packets::table::{Decoded, Table};
+use mcrs_minecraft_protocol::table::{Decoded, Table};
 use mcrs_minecraft_protocol::{ConnectionState, LoginVersion, PacketSide};
 use mcrs_minecraft_text::Text;
 use tracing::trace;

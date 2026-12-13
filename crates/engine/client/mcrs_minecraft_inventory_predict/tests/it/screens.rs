@@ -15,7 +15,7 @@ use mcrs_minecraft_item::Text;
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_menu_key::menu_keys::MenuType;
-use mcrs_minecraft_protocol::packets::table::Row;
+use mcrs_minecraft_protocol::table::Row;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundContainerClose;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundContainerSetContent;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundContainerSetSlot;

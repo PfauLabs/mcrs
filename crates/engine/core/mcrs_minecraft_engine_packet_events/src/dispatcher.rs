@@ -2,14 +2,14 @@ use crate::received::{Trigger, Triggers};
 use crate::table_counts::{Check, DECODER_EXCEPTION, Malformed, TableCounts};
 use bevy_ecs::resource::Resource;
 use mcrs_minecraft_nbt::{NbtBudget, NbtQuotaExceeded};
-use mcrs_minecraft_protocol::packets::configuration::ClientboundFinishConfiguration;
-use mcrs_minecraft_protocol::packets::configuration::ServerboundFinishConfiguration;
-use mcrs_minecraft_protocol::packets::game::ClientboundStartConfiguration;
-use mcrs_minecraft_protocol::packets::game::ServerboundConfigurationAcknowledged;
-use mcrs_minecraft_protocol::packets::handshake::ServerboundHandshake;
-use mcrs_minecraft_protocol::packets::login::ClientboundLoginFinished;
-use mcrs_minecraft_protocol::packets::login::ServerboundLoginAcknowledged;
-use mcrs_minecraft_protocol::packets::table::{
+use mcrs_minecraft_protocol::configuration::ClientboundFinishConfiguration;
+use mcrs_minecraft_protocol::configuration::ServerboundFinishConfiguration;
+use mcrs_minecraft_protocol::game::ClientboundStartConfiguration;
+use mcrs_minecraft_protocol::game::ServerboundConfigurationAcknowledged;
+use mcrs_minecraft_protocol::handshake::ServerboundHandshake;
+use mcrs_minecraft_protocol::login::ClientboundLoginFinished;
+use mcrs_minecraft_protocol::login::ServerboundLoginAcknowledged;
+use mcrs_minecraft_protocol::table::{
     Row, Table, configuration_clientbound, configuration_serverbound, game_clientbound,
     game_serverbound, handshake_serverbound, login_clientbound_26_3, login_clientbound_26_4,
     login_serverbound_26_3, login_serverbound_26_4, status_clientbound, status_serverbound,
@@ -235,7 +235,7 @@ const ENDS_STATE: [(PacketSide, ConnectionState, i32); 7] = [
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mcrs_minecraft_protocol::packets::table::{Decoded, row_of};
+    use mcrs_minecraft_protocol::table::{Decoded, row_of};
 
     fn log(counts: &mut PacketDispatcher, id: i32, body: &[u8]) -> Option<String> {
         counts

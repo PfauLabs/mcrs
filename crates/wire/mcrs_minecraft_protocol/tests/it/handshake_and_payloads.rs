@@ -3,12 +3,12 @@ use std::collections::HashMap;
 use std::sync::LazyLock;
 
 use mcrs_minecraft_core::VERSION;
-use mcrs_minecraft_protocol::packets::common::{
+use mcrs_minecraft_protocol::common::{
     Brand, ClientboundPayload, ClientboundRawPayload, MAX_CLIENTBOUND_PAYLOAD,
     MAX_SERVERBOUND_PAYLOAD, ModList, PropertyMap, ServerboundPayload, ServerboundRawPayload,
 };
-use mcrs_minecraft_protocol::packets::handshake::Intent;
-use mcrs_minecraft_protocol::packets::handshake::ServerboundHandshake;
+use mcrs_minecraft_protocol::handshake::Intent;
+use mcrs_minecraft_protocol::handshake::ServerboundHandshake;
 use mcrs_minecraft_protocol::{Bounded, Decode, Encode, RawBytes, VarInt};
 use mcrs_minecraft_resource::ResourceLocation;
 

@@ -1,4 +1,4 @@
-use crate::packets::common::KeepAlive;
+use crate::common::KeepAlive;
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_wire::{Decode, Encode};
 

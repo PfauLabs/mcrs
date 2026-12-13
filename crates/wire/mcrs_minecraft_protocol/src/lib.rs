@@ -18,12 +18,19 @@
 )]
 
 pub mod client_information;
+pub mod common;
+pub mod configuration;
 pub mod decode;
 pub mod encode;
 pub mod frame;
+pub mod game;
+pub mod handshake;
+pub mod login;
+pub mod login_26_3;
 mod login_version;
 mod packet;
-pub mod packets;
+pub mod status;
+pub mod table;
 
 pub use decode::PacketDecoder;
 pub use encode::{PacketEncoder, RECORD_LENGTH_BYTES, WritePacket, write_record};

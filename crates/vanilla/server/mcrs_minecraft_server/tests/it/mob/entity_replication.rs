@@ -11,7 +11,7 @@ use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_engine_shared::InboundPlayerDespawn;
 use mcrs_minecraft_network::OutboundReceiver;
-use mcrs_minecraft_protocol::packets::table::Decoded;
+use mcrs_minecraft_protocol::table::Decoded;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::{PositionPath, VecDelta};

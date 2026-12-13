@@ -1,4 +1,4 @@
-use crate::packets::common::CookieResponse;
+use crate::common::CookieResponse;
 use crate::{Bounded, RawBytes, VarInt};
 use bitfield_struct::bitfield;
 use derive_more::Into;

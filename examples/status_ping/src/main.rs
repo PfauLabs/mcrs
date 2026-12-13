@@ -1,10 +1,10 @@
 use anyhow::Context;
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_network::packet_io::PacketIo;
-use mcrs_minecraft_protocol::packets::handshake::Intent;
-use mcrs_minecraft_protocol::packets::handshake::ServerboundHandshake;
-use mcrs_minecraft_protocol::packets::status::{PingRequest, StatusRequest};
-use mcrs_minecraft_protocol::packets::status::{PongResponse, StatusResponse};
+use mcrs_minecraft_protocol::handshake::Intent;
+use mcrs_minecraft_protocol::handshake::ServerboundHandshake;
+use mcrs_minecraft_protocol::status::{PingRequest, StatusRequest};
+use mcrs_minecraft_protocol::status::{PongResponse, StatusResponse};
 use mcrs_minecraft_protocol::{Bounded, VarInt};
 use serde::Deserialize;
 use std::env;

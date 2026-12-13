@@ -2,7 +2,7 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::event::EntityEvent;
 use bevy_ecs::prelude::Commands;
 use bytes::Bytes;
-use mcrs_minecraft_protocol::packets::table::{Row, Visit};
+use mcrs_minecraft_protocol::table::{Row, Visit};
 use mcrs_minecraft_protocol::{Decode, Packet};
 use std::marker::PhantomData;
 #[cfg(not(target_family = "wasm"))]

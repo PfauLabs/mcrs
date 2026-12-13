@@ -16,16 +16,16 @@ use mcrs_minecraft_protocol::client_information::ClientInformation;
 use mcrs_minecraft_protocol::client_information::{
     ChatMode, DisplayedSkinParts, MainArm, ParticleStatus,
 };
-use mcrs_minecraft_protocol::packets::common::Brand;
-use mcrs_minecraft_protocol::packets::common::{KeepAlive, ServerboundPayload};
-use mcrs_minecraft_protocol::packets::configuration::KnownPack;
-use mcrs_minecraft_protocol::packets::configuration::{
+use mcrs_minecraft_protocol::common::Brand;
+use mcrs_minecraft_protocol::common::{KeepAlive, ServerboundPayload};
+use mcrs_minecraft_protocol::configuration::KnownPack;
+use mcrs_minecraft_protocol::configuration::{
     ServerboundClientInformation, ServerboundCustomPayload, ServerboundFinishConfiguration,
     ServerboundKeepAlive, ServerboundSelectKnownPacks,
 };
-use mcrs_minecraft_protocol::packets::game;
-use mcrs_minecraft_protocol::packets::login::{ServerboundHello, ServerboundLoginAcknowledged};
-use mcrs_minecraft_protocol::packets::table::{Row, configuration_serverbound, login_serverbound};
+use mcrs_minecraft_protocol::game;
+use mcrs_minecraft_protocol::login::{ServerboundHello, ServerboundLoginAcknowledged};
+use mcrs_minecraft_protocol::table::{Row, configuration_serverbound, login_serverbound};
 use mcrs_minecraft_protocol::{Encode, Packet};
 use std::sync::OnceLock;
 use tokio::sync::mpsc;

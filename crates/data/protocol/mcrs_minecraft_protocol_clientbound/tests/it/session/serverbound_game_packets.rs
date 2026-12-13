@@ -7,12 +7,10 @@ use glam::DVec3;
 use mcrs_minecraft_core::Look;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_protocol::packets::common::Brand;
-use mcrs_minecraft_protocol::packets::common::CookieResponse;
-use mcrs_minecraft_protocol::packets::common::ResourcePackStatus;
-use mcrs_minecraft_protocol::packets::common::{
-    CustomClickAction, Pong, ResourcePack, ServerboundPayload,
-};
+use mcrs_minecraft_protocol::common::Brand;
+use mcrs_minecraft_protocol::common::CookieResponse;
+use mcrs_minecraft_protocol::common::ResourcePackStatus;
+use mcrs_minecraft_protocol::common::{CustomClickAction, Pong, ResourcePack, ServerboundPayload};
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_field::{Hand, LpVec3};
 use mcrs_minecraft_protocol_serverbound::Position;

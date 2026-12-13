@@ -15,7 +15,7 @@ use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_network::OutboundReceiver;
 use mcrs_minecraft_protocol::LoginVersion;
 use mcrs_minecraft_protocol::Packet;
-use mcrs_minecraft_protocol::packets::login::LoginCompression;
+use mcrs_minecraft_protocol::login::LoginCompression;
 use mcrs_minecraft_protocol::{CompressionThreshold, Decode, PacketDecoder};
 use mcrs_minecraft_protocol_clientbound::chunk::{ChunkData, LightData};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLevelChunkWithLight;

@@ -26,19 +26,17 @@ use mcrs_minecraft_engine_session::{Place, PlayerViewDistance, Session, SessionP
 use mcrs_minecraft_engine_shared::{GameProfile, PersistedError, PersistedSnapshot};
 use mcrs_minecraft_network::ConnectionState;
 use mcrs_minecraft_network::identity;
-use mcrs_minecraft_protocol::packets::common::Brand;
-use mcrs_minecraft_protocol::packets::common::ClientboundPayload;
-use mcrs_minecraft_protocol::packets::configuration::KnownPack;
-use mcrs_minecraft_protocol::packets::configuration::{
+use mcrs_minecraft_protocol::common::Brand;
+use mcrs_minecraft_protocol::common::ClientboundPayload;
+use mcrs_minecraft_protocol::configuration::KnownPack;
+use mcrs_minecraft_protocol::configuration::{
     ClientboundCustomPayload, ClientboundFinishConfiguration, ClientboundRegistryData,
 };
-use mcrs_minecraft_protocol::packets::configuration::{
-    ClientboundSelectKnownPacks, ClientboundUpdateTags,
-};
-use mcrs_minecraft_protocol::packets::configuration::{
+use mcrs_minecraft_protocol::configuration::{ClientboundSelectKnownPacks, ClientboundUpdateTags};
+use mcrs_minecraft_protocol::configuration::{
     ServerboundFinishConfiguration, ServerboundSelectKnownPacks,
 };
-use mcrs_minecraft_protocol::packets::game::ServerboundConfigurationAcknowledged;
+use mcrs_minecraft_protocol::game::ServerboundConfigurationAcknowledged;
 use mcrs_minecraft_protocol::{EncodedBody, WritePacket};
 use mcrs_minecraft_save::RespawnData;
 use tracing::{debug, info};

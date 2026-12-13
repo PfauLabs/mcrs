@@ -3,10 +3,10 @@ use std::time::Duration;
 
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_network::packet_io::PacketIo;
-use mcrs_minecraft_protocol::packets::handshake::Intent;
-use mcrs_minecraft_protocol::packets::handshake::ServerboundHandshake;
-use mcrs_minecraft_protocol::packets::status::StatusRequest;
-use mcrs_minecraft_protocol::packets::status::StatusResponse;
+use mcrs_minecraft_protocol::handshake::Intent;
+use mcrs_minecraft_protocol::handshake::ServerboundHandshake;
+use mcrs_minecraft_protocol::status::StatusRequest;
+use mcrs_minecraft_protocol::status::StatusResponse;
 use mcrs_minecraft_protocol::{Bounded, VarInt};
 
 pub async fn answers(address: SocketAddr) -> bool {

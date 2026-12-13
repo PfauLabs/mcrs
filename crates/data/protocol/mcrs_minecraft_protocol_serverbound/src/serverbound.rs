@@ -7,10 +7,8 @@ use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_item_stack_wire::HashedStack;
 use mcrs_minecraft_item_stack_wire::WireStackWithLength;
 use mcrs_minecraft_protocol::client_information::ClientInformation;
-use mcrs_minecraft_protocol::packets::common::CookieResponse;
-use mcrs_minecraft_protocol::packets::common::{
-    CustomClickAction, Pong, ResourcePack, ServerboundPayload,
-};
+use mcrs_minecraft_protocol::common::CookieResponse;
+use mcrs_minecraft_protocol::common::{CustomClickAction, Pong, ResourcePack, ServerboundPayload};
 use mcrs_minecraft_protocol::{Bounded, Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_field::player::{
     CommandArgumentSignature, MessageSignature, PlayerAction,

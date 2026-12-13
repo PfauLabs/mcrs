@@ -13,17 +13,17 @@ use mcrs_minecraft_protocol::client_information::ClientInformation;
 use mcrs_minecraft_protocol::client_information::{
     ChatMode, DisplayedSkinParts, MainArm, ParticleStatus,
 };
-use mcrs_minecraft_protocol::packets::common::KeepAlive;
-use mcrs_minecraft_protocol::packets::configuration::ClientboundDisconnect as ConfigurationDisconnect;
-use mcrs_minecraft_protocol::packets::configuration::{
+use mcrs_minecraft_protocol::common::KeepAlive;
+use mcrs_minecraft_protocol::configuration::ClientboundDisconnect as ConfigurationDisconnect;
+use mcrs_minecraft_protocol::configuration::{
     ServerboundClientInformation as ConfigClientInformation, ServerboundFinishConfiguration,
 };
-use mcrs_minecraft_protocol::packets::game::ServerboundKeepAlive;
-use mcrs_minecraft_protocol::packets::game::{ClientboundDisconnect, ClientboundKeepAlive};
-use mcrs_minecraft_protocol::packets::handshake::Intent;
-use mcrs_minecraft_protocol::packets::handshake::ServerboundHandshake;
-use mcrs_minecraft_protocol::packets::login::ServerboundHello;
-use mcrs_minecraft_protocol::packets::login::{
+use mcrs_minecraft_protocol::game::ServerboundKeepAlive;
+use mcrs_minecraft_protocol::game::{ClientboundDisconnect, ClientboundKeepAlive};
+use mcrs_minecraft_protocol::handshake::Intent;
+use mcrs_minecraft_protocol::handshake::ServerboundHandshake;
+use mcrs_minecraft_protocol::login::ServerboundHello;
+use mcrs_minecraft_protocol::login::{
     ClientboundLoginDisconnect, ClientboundLoginFinished, LoginCompression, OptionFlags,
 };
 use mcrs_minecraft_protocol::uuid::Uuid;

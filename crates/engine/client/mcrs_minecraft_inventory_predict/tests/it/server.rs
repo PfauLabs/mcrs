@@ -20,13 +20,13 @@ use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::Encode;
 use mcrs_minecraft_protocol::Packet;
 use mcrs_minecraft_protocol::PacketEncoder;
+use mcrs_minecraft_protocol::configuration::ClientboundFinishConfiguration;
+use mcrs_minecraft_protocol::configuration::ServerboundClientInformation;
 use mcrs_minecraft_protocol::decode::PacketDecoder;
 use mcrs_minecraft_protocol::decode::PacketFrame;
-use mcrs_minecraft_protocol::packets::configuration::ClientboundFinishConfiguration;
-use mcrs_minecraft_protocol::packets::configuration::ServerboundClientInformation;
-use mcrs_minecraft_protocol::packets::login::ClientboundLoginFinished;
-use mcrs_minecraft_protocol::packets::login::GameProfile;
-use mcrs_minecraft_protocol::packets::login::OptionFlags;
+use mcrs_minecraft_protocol::login::ClientboundLoginFinished;
+use mcrs_minecraft_protocol::login::GameProfile;
+use mcrs_minecraft_protocol::login::OptionFlags;
 use mcrs_minecraft_protocol::uuid::Uuid;
 
 pub(crate) struct Server {

@@ -5,7 +5,7 @@ use mcrs_minecraft_engine_entity::Transform as PhysicsTransform;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_network::ConnectionState;
 use mcrs_minecraft_protocol::WritePacket;
-use mcrs_minecraft_protocol::packets::table::Row;
+use mcrs_minecraft_protocol::table::Row;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundGameEvent;
 use mcrs_minecraft_protocol_clientbound::game_event::GameEventKind;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundPlayerLoaded;

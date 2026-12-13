@@ -11,29 +11,27 @@ use mcrs_minecraft_protocol::client_information::ClientInformation;
 use mcrs_minecraft_protocol::client_information::{
     ChatMode, DisplayedSkinParts, MainArm, ParticleStatus,
 };
-use mcrs_minecraft_protocol::packets::common::Brand;
-use mcrs_minecraft_protocol::packets::common::{
-    KeepAlive, ModList, PropertyMap, ServerboundPayload,
-};
-use mcrs_minecraft_protocol::packets::configuration::KnownPack;
-use mcrs_minecraft_protocol::packets::configuration::{
+use mcrs_minecraft_protocol::common::Brand;
+use mcrs_minecraft_protocol::common::{KeepAlive, ModList, PropertyMap, ServerboundPayload};
+use mcrs_minecraft_protocol::configuration::KnownPack;
+use mcrs_minecraft_protocol::configuration::{
     ClientboundFinishConfiguration, ClientboundKeepAlive, ClientboundRegistryData,
     ClientboundSelectKnownPacks, ClientboundUpdateTags,
 };
-use mcrs_minecraft_protocol::packets::configuration::{
+use mcrs_minecraft_protocol::configuration::{
     ServerboundClientInformation, ServerboundCustomPayload, ServerboundFinishConfiguration,
     ServerboundKeepAlive, ServerboundSelectKnownPacks,
 };
-use mcrs_minecraft_protocol::packets::handshake::Intent;
-use mcrs_minecraft_protocol::packets::handshake::ServerboundHandshake;
-use mcrs_minecraft_protocol::packets::login::{
+use mcrs_minecraft_protocol::handshake::Intent;
+use mcrs_minecraft_protocol::handshake::ServerboundHandshake;
+use mcrs_minecraft_protocol::login::{
     ClientboundApplyOptions, ClientboundKey, ClientboundLoginDisconnect, ClientboundLoginFinished,
     LoginCompression, OptionFlags,
 };
-use mcrs_minecraft_protocol::packets::login::{
+use mcrs_minecraft_protocol::login::{
     ServerboundHello, ServerboundKey, ServerboundLoginAcknowledged, ServerboundOptionsApplied,
 };
-use mcrs_minecraft_protocol::packets::login_26_3;
+use mcrs_minecraft_protocol::login_26_3;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Bounded, CompressionThreshold, Packet, VarInt, WritePacket};
 use mcrs_minecraft_protocol::{KeyForm, LoginVersion, SwitchMode};
@@ -468,9 +466,9 @@ impl Configuration {
 mod tests {
     use super::*;
     use mcrs_minecraft_protocol::decode::PacketDecoder;
-    use mcrs_minecraft_protocol::packets::login::GameProfile;
-    use mcrs_minecraft_protocol::packets::login::ServerboundLoginAcknowledged;
-    use mcrs_minecraft_protocol::packets::status::StatusResponse;
+    use mcrs_minecraft_protocol::login::GameProfile;
+    use mcrs_minecraft_protocol::login::ServerboundLoginAcknowledged;
+    use mcrs_minecraft_protocol::status::StatusResponse;
     use mcrs_minecraft_protocol::{Decode, Encode, PacketEncoder};
     use std::borrow::Cow;
     use std::time::Duration;

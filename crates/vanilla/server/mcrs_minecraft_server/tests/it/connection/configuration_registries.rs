@@ -17,12 +17,10 @@ use mcrs_minecraft_engine_registries::SyncedRegistries;
 use mcrs_minecraft_entity::damage_type::DamageType;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_network::ConnectionState;
+use mcrs_minecraft_protocol::configuration::KnownPack;
+use mcrs_minecraft_protocol::configuration::ServerboundSelectKnownPacks;
+use mcrs_minecraft_protocol::configuration::{ClientboundRegistryData, ClientboundUpdateTags};
 use mcrs_minecraft_protocol::decode::PacketDecoder;
-use mcrs_minecraft_protocol::packets::configuration::KnownPack;
-use mcrs_minecraft_protocol::packets::configuration::ServerboundSelectKnownPacks;
-use mcrs_minecraft_protocol::packets::configuration::{
-    ClientboundRegistryData, ClientboundUpdateTags,
-};
 use mcrs_minecraft_protocol::{CompressionThreshold, Decode, Encode, Packet};
 use mcrs_minecraft_registries::{CurrentRegistries, NetworkSnapshot, Origin, Registries};
 use mcrs_minecraft_registry_fixtures::{test_network, test_registries};
@@ -116,7 +114,7 @@ fn sent_entry<'a>(
     packets: &'a [ClientboundRegistryData<'_>],
     registry: &str,
     entry: &str,
-) -> &'a mcrs_minecraft_protocol::packets::configuration::Entry<'a> {
+) -> &'a mcrs_minecraft_protocol::configuration::Entry<'a> {
     packets
         .iter()
         .find(|packet| packet.registry == registry)

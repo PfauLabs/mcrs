@@ -4,8 +4,8 @@ use criterion::Criterion;
 use criterion::criterion_group;
 use criterion::criterion_main;
 use mcrs_minecraft_move_validate::{Acknowledged, Checked, MoveGuard, Verdict, check_serverbound};
-use mcrs_minecraft_protocol::packets::table::game_serverbound::NAMES;
-use mcrs_minecraft_protocol::packets::table::row_of;
+use mcrs_minecraft_protocol::table::game_serverbound::NAMES;
+use mcrs_minecraft_protocol::table::row_of;
 use std::time::Duration;
 
 fn id(name: &str) -> i32 {

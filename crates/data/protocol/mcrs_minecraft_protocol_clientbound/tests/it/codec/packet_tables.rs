@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use mcrs_minecraft_protocol::packets::table::{Decoded, TABLES, Table};
+use mcrs_minecraft_protocol::table::{Decoded, TABLES, Table};
 use mcrs_minecraft_protocol::{ConnectionState, PacketSide};
 use mcrs_minecraft_protocol_clientbound::table::game_clientbound;
 use mcrs_minecraft_protocol_serverbound::table::game_serverbound;
@@ -100,7 +100,7 @@ macro_rules! decode_in {
         game_serverbound::decode($id, $r)
     };
     ($table:ident, $id:expr, $r:expr) => {
-        mcrs_minecraft_protocol::packets::table::$table::decode($id, $r)
+        mcrs_minecraft_protocol::table::$table::decode($id, $r)
     };
 }
 
@@ -111,7 +111,7 @@ macro_rules! decode_each_id {
         fn decode_each_id(body: &[u8]) -> Vec<(&'static str, i32, Outcome)> {
             let mut outcomes = Vec::new();
             $(
-                for id in -1..=mcrs_minecraft_protocol::packets::table::$table::NAMES.len() as i32 {
+                for id in -1..=mcrs_minecraft_protocol::table::$table::NAMES.len() as i32 {
                     let mut r = body;
                     let result = decode_in!($table, id, &mut r);
                     outcomes.push((stringify!($table), id, outcome(result, r.len())));

@@ -1,5 +1,5 @@
 mcrs_minecraft_protocol::extend_packet_table! {
-    game_serverbound: ServerboundGamePacket<'a> extends mcrs_minecraft_protocol::packets::table::game_serverbound in (crate::serverbound) {
+    game_serverbound: ServerboundGamePacket<'a> extends mcrs_minecraft_protocol::table::game_serverbound in (crate::serverbound) {
         "accept_teleportation" => ServerboundAcceptTeleportation,
         "attack" => ServerboundAttack,
         "block_entity_tag_query" => ServerboundBlockEntityTagQuery,

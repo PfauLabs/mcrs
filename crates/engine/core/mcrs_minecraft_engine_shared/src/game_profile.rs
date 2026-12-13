@@ -10,7 +10,7 @@ pub struct GameProfile {
     pub properties: Vec<Property<String>>,
 }
 
-impl<'a> From<&'a GameProfile> for mcrs_minecraft_protocol::packets::login::GameProfile<'a> {
+impl<'a> From<&'a GameProfile> for mcrs_minecraft_protocol::login::GameProfile<'a> {
     fn from(profile: &'a GameProfile) -> Self {
         let props: Vec<Property<&'a str>> = profile
             .properties

@@ -23,11 +23,9 @@ use mcrs_minecraft_key_exchange::{
 };
 use mcrs_minecraft_login_rsa::{EncryptedKeyExchange, RsaLoginError, RsaServerKey};
 use mcrs_minecraft_network::ConnectionState;
-use mcrs_minecraft_protocol::packets::login::{
-    ClientboundApplyOptions, ClientboundKey, OptionFlags,
-};
-use mcrs_minecraft_protocol::packets::login::{ServerboundKey, ServerboundOptionsApplied};
-use mcrs_minecraft_protocol::packets::login_26_3;
+use mcrs_minecraft_protocol::login::{ClientboundApplyOptions, ClientboundKey, OptionFlags};
+use mcrs_minecraft_protocol::login::{ServerboundKey, ServerboundOptionsApplied};
+use mcrs_minecraft_protocol::login_26_3;
 use mcrs_minecraft_protocol::{Bounded, KeyForm, Packet, SwitchMode, WritePacket};
 use mcrs_minecraft_session::{HasJoinedClass, SessionCall};
 

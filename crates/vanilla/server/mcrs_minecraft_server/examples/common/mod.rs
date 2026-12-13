@@ -13,9 +13,9 @@ use mcrs_minecraft_network::join::{Join, Joined, join};
 use mcrs_minecraft_network::packet_io::PacketIo;
 use mcrs_minecraft_network::{RawConnection, ReceivedPacket};
 use mcrs_minecraft_protocol::anyhow;
-use mcrs_minecraft_protocol::packets::common::KeepAlive;
-use mcrs_minecraft_protocol::packets::game::ClientboundKeepAlive;
-use mcrs_minecraft_protocol::packets::game::ServerboundKeepAlive;
+use mcrs_minecraft_protocol::common::KeepAlive;
+use mcrs_minecraft_protocol::game::ClientboundKeepAlive;
+use mcrs_minecraft_protocol::game::ServerboundKeepAlive;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Decode, Packet, WritePacket};
 use mcrs_minecraft_protocol_clientbound::clientbound::{

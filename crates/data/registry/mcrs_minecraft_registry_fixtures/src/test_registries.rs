@@ -125,9 +125,7 @@ pub fn test_network() -> &'static mcrs_minecraft_registries::NetworkSnapshot {
 
 pub fn sent_by(registries: &Registries, known: bool) -> Received {
     use mcrs_minecraft_protocol::Decode;
-    use mcrs_minecraft_protocol::packets::configuration::{
-        ClientboundRegistryData, ClientboundUpdateTags,
-    };
+    use mcrs_minecraft_protocol::configuration::{ClientboundRegistryData, ClientboundUpdateTags};
 
     let network = mcrs_minecraft_registries::NetworkSnapshot::new(registries)
         .unwrap_or_else(|error| panic!("the registries cannot be sent:\n{error}"));

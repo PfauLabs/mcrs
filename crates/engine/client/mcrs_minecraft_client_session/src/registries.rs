@@ -30,7 +30,7 @@ use mcrs_minecraft_item_registries::loaded_items::LoadedItems;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_player_holders::PlayerHoldersPlugin;
 use mcrs_minecraft_protocol::Packet;
-use mcrs_minecraft_protocol::packets::configuration::{
+use mcrs_minecraft_protocol::configuration::{
     ClientboundFinishConfiguration, ClientboundRegistryData,
 };
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundUpdateTags;

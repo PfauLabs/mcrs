@@ -6,7 +6,7 @@ use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::Encode;
 use mcrs_minecraft_protocol::Packet;
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol::packets::table::game_serverbound;
+use mcrs_minecraft_protocol::table::game_serverbound;
 use mcrs_minecraft_protocol_serverbound::MoveFlags;
 use mcrs_minecraft_protocol_serverbound::serverbound::PlayerCommandAction;
 use mcrs_minecraft_protocol_serverbound::serverbound::PlayerInputFlags;

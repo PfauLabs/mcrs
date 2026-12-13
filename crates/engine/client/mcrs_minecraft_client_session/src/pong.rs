@@ -2,7 +2,7 @@ use bevy::prelude::*;
 use mcrs_minecraft_client_connection::ClientConnection;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_protocol::WritePacket;
-use mcrs_minecraft_protocol::packets::common::Pong;
+use mcrs_minecraft_protocol::common::Pong;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundPing;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundPong;
 

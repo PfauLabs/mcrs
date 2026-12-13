@@ -1,5 +1,5 @@
 use crate::client_information::ClientInformation;
-use crate::packets::common::{
+use crate::common::{
     ClientboundPayload, CookieResponse, CustomClickAction, KeepAlive, Pong, ResourcePack,
     ServerboundPayload,
 };

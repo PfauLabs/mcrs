@@ -10,11 +10,11 @@ use mcrs_minecraft_key_exchange::StreamKeyPair;
 use mcrs_minecraft_login_rsa::EncryptedKeyExchange;
 use mcrs_minecraft_network::join::{AccessToken, Join, Joined, LoginRefused, OnlineLogin, join};
 use mcrs_minecraft_network::packet_io::PacketIo;
-use mcrs_minecraft_protocol::packets::handshake::Intent;
-use mcrs_minecraft_protocol::packets::handshake::ServerboundHandshake;
-use mcrs_minecraft_protocol::packets::login::ClientboundLoginDisconnect;
-use mcrs_minecraft_protocol::packets::login::ServerboundHello;
-use mcrs_minecraft_protocol::packets::login_26_3;
+use mcrs_minecraft_protocol::handshake::Intent;
+use mcrs_minecraft_protocol::handshake::ServerboundHandshake;
+use mcrs_minecraft_protocol::login::ClientboundLoginDisconnect;
+use mcrs_minecraft_protocol::login::ServerboundHello;
+use mcrs_minecraft_protocol::login_26_3;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Bounded, PROTOCOL_26_3, VarInt};
 use mcrs_minecraft_session::{

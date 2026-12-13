@@ -26,13 +26,11 @@ use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::LoginVersion;
 use mcrs_minecraft_protocol::Packet;
 use mcrs_minecraft_protocol::decode::PacketDecoder;
-use mcrs_minecraft_protocol::packets::login::ClientboundLoginDisconnect;
-use mcrs_minecraft_protocol::packets::login::ServerboundHello;
-use mcrs_minecraft_protocol::packets::table::{
-    Row, configuration_serverbound, login_serverbound, row_of,
-};
-use mcrs_minecraft_protocol::packets::{configuration, game};
+use mcrs_minecraft_protocol::login::ClientboundLoginDisconnect;
+use mcrs_minecraft_protocol::login::ServerboundHello;
+use mcrs_minecraft_protocol::table::{Row, configuration_serverbound, login_serverbound, row_of};
 use mcrs_minecraft_protocol::{CompressionThreshold, Encode, VarInt};
+use mcrs_minecraft_protocol::{configuration, game};
 use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundEditBook, ServerboundSetCreativeModeSlot,
 };

@@ -474,7 +474,7 @@ mod tests {
     #[test]
     fn the_on_ground_flag_follows_each_move_packet_of_the_player_and_no_vehicle_move() {
         use mcrs_minecraft_protocol::Encode;
-        use mcrs_minecraft_protocol::packets::table::Row;
+        use mcrs_minecraft_protocol::table::Row;
         use mcrs_minecraft_protocol_serverbound::MoveFlags;
 
         fn flag_after<P: Row + Encode>(world: &mut World, player: Entity, packet: &P) -> bool {

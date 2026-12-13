@@ -2,7 +2,7 @@ use mcrs_minecraft_resource::{ResourceLocationBuf, TagKeyBuf};
 use std::collections::{BTreeMap, BTreeSet};
 
 use mcrs_minecraft_block_key::block_keys::Block;
-use mcrs_minecraft_protocol::packets::configuration::ClientboundUpdateTags;
+use mcrs_minecraft_protocol::configuration::ClientboundUpdateTags;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_registry_fixtures::{test_network, test_registries};
 

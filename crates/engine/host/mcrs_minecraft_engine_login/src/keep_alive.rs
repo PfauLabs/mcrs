@@ -15,10 +15,10 @@ use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_network::{ConnectionState, Instant};
 use mcrs_minecraft_protocol::WritePacket;
-use mcrs_minecraft_protocol::packets::configuration::ClientboundKeepAlive as ConfigurationRequest;
-use mcrs_minecraft_protocol::packets::configuration::ServerboundKeepAlive as ConfigurationResponse;
-use mcrs_minecraft_protocol::packets::game::ClientboundKeepAlive as GameRequest;
-use mcrs_minecraft_protocol::packets::game::ServerboundKeepAlive as GameResponse;
+use mcrs_minecraft_protocol::configuration::ClientboundKeepAlive as ConfigurationRequest;
+use mcrs_minecraft_protocol::configuration::ServerboundKeepAlive as ConfigurationResponse;
+use mcrs_minecraft_protocol::game::ClientboundKeepAlive as GameRequest;
+use mcrs_minecraft_protocol::game::ServerboundKeepAlive as GameResponse;
 use std::time::Duration;
 use tracing::{debug, warn};
 
@@ -108,8 +108,7 @@ pub fn handle_keepalive(
                     con.remote_addr(),
                     challenge
                 );
-                let request =
-                    mcrs_minecraft_protocol::packets::common::KeepAlive { payload: challenge };
+                let request = mcrs_minecraft_protocol::common::KeepAlive { payload: challenge };
                 match conn_state {
                     ConnectionState::Configuration => {
                         con.write_packet(&ConfigurationRequest(request));
@@ -163,7 +162,7 @@ fn arrival(arrival: Option<Instant>, time: &Time<Real>) -> Duration {
 
 fn handle_keepalive_response(
     entity: Entity,
-    keep_alive: mcrs_minecraft_protocol::packets::common::KeepAlive,
+    keep_alive: mcrs_minecraft_protocol::common::KeepAlive,
     mut query: Query<(&ServerSideConnection, &mut KeepAlive, Option<&Latency>)>,
     now: Duration,
     mut commands: Commands,

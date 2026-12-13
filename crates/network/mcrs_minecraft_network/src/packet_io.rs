@@ -13,14 +13,12 @@ use bytes::{Bytes, BytesMut};
 use mcrs_minecraft_cipher::{StreamDecryptor, StreamEncryptor, StreamKey};
 use mcrs_minecraft_key_exchange::StreamKeyPair;
 use mcrs_minecraft_move_validate::{Verdict, check_serverbound};
-use mcrs_minecraft_protocol::packets::configuration::ServerboundFinishConfiguration;
-use mcrs_minecraft_protocol::packets::game::ServerboundConfigurationAcknowledged;
-use mcrs_minecraft_protocol::packets::login::GameProfile;
-use mcrs_minecraft_protocol::packets::login::ServerboundLoginAcknowledged;
-use mcrs_minecraft_protocol::packets::login::{
-    ClientboundLoginFinished, LoginCompression, OptionFlags,
-};
-use mcrs_minecraft_protocol::packets::login_26_3;
+use mcrs_minecraft_protocol::configuration::ServerboundFinishConfiguration;
+use mcrs_minecraft_protocol::game::ServerboundConfigurationAcknowledged;
+use mcrs_minecraft_protocol::login::GameProfile;
+use mcrs_minecraft_protocol::login::ServerboundLoginAcknowledged;
+use mcrs_minecraft_protocol::login::{ClientboundLoginFinished, LoginCompression, OptionFlags};
+use mcrs_minecraft_protocol::login_26_3;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{
     CompressionThreshold, Decode, Encode, Packet, PacketDecoder, PacketEncoder, VarInt, WritePacket,
@@ -892,9 +890,9 @@ impl WritePacket for RawConnection {
 mod tests {
     use super::*;
     use mcrs_minecraft_protocol::VarInt;
-    use mcrs_minecraft_protocol::packets::login::LoginCompression;
-    use mcrs_minecraft_protocol::packets::status::PingRequest;
-    use mcrs_minecraft_protocol::packets::status::StatusResponse;
+    use mcrs_minecraft_protocol::login::LoginCompression;
+    use mcrs_minecraft_protocol::status::PingRequest;
+    use mcrs_minecraft_protocol::status::StatusResponse;
     use std::borrow::Cow;
     use std::future::Future;
     use std::task::Context;
@@ -1261,8 +1259,8 @@ mod tests {
 
     #[test]
     fn the_reader_checks_moves_only_in_the_play_state() {
-        let move_player_pos = mcrs_minecraft_protocol::packets::table::row_of(
-            mcrs_minecraft_protocol::packets::table::game_serverbound::NAMES,
+        let move_player_pos = mcrs_minecraft_protocol::table::row_of(
+            mcrs_minecraft_protocol::table::game_serverbound::NAMES,
             "move_player_pos",
         )
         .unwrap();

@@ -1,4 +1,4 @@
-use mcrs_minecraft_protocol::packets::table::Decoded;
+use mcrs_minecraft_protocol::table::Decoded;
 use mcrs_minecraft_protocol_serverbound::table::game_serverbound;
 
 #[test]
@@ -9,7 +9,7 @@ fn a_typed_id_decodes_to_its_packet() {
     let mut r = &body[..];
     match game_serverbound::decode(id, &mut r).unwrap() {
         Decoded::Packet(game_serverbound::ServerboundGamePacket::Base(
-            mcrs_minecraft_protocol::packets::table::game_serverbound::ServerboundGamePacket::ServerboundKeepAlive(alive),
+            mcrs_minecraft_protocol::table::game_serverbound::ServerboundGamePacket::ServerboundKeepAlive(alive),
         )) => {
             assert_eq!(alive.0.payload, 7);
         }

@@ -13,11 +13,11 @@ use mcrs_minecraft_network::identity;
 use mcrs_minecraft_protocol::CompressionThreshold;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::Packet;
-use mcrs_minecraft_protocol::decode::PacketDecoder;
-use mcrs_minecraft_protocol::packets::common::ClientboundPayload;
-use mcrs_minecraft_protocol::packets::configuration::{
+use mcrs_minecraft_protocol::common::ClientboundPayload;
+use mcrs_minecraft_protocol::configuration::{
     ClientboundCustomPayload, ClientboundSelectKnownPacks,
 };
+use mcrs_minecraft_protocol::decode::PacketDecoder;
 
 #[test]
 fn a_connection_that_reaches_configuration_while_loading_waits_for_the_registries() {

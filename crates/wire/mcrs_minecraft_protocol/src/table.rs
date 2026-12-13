@@ -64,18 +64,18 @@ pub trait Visit {
 macro_rules! for_each_packet_table {
     ($callback:ident) => {
         $callback! {
-            handshake_serverbound: ServerboundHandshakePacket<'a>, Handshaking, Serverbound in ($crate::packets::handshake) {
+            handshake_serverbound: ServerboundHandshakePacket<'a>, Handshaking, Serverbound in ($crate::handshake) {
                 "intention" => ServerboundHandshake<'a>,
             }
-            status_clientbound: ClientboundStatusPacket<'a>, Status, Clientbound in ($crate::packets::status) {
+            status_clientbound: ClientboundStatusPacket<'a>, Status, Clientbound in ($crate::status) {
                 "status_response" => StatusResponse<'a>,
                 "pong_response" => PongResponse,
             }
-            status_serverbound: ServerboundStatusPacket, Status, Serverbound in ($crate::packets::status) {
+            status_serverbound: ServerboundStatusPacket, Status, Serverbound in ($crate::status) {
                 "status_request" => StatusRequest,
                 "ping_request" => PingRequest,
             }
-            login_clientbound: ClientboundLoginPacket<'a>, Login, Clientbound in ($crate::packets::login) {
+            login_clientbound: ClientboundLoginPacket<'a>, Login, Clientbound in ($crate::login) {
                 "login_disconnect" => ClientboundLoginDisconnect<'a>,
                 "key",
                 "login_finished",
@@ -84,7 +84,7 @@ macro_rules! for_each_packet_table {
                 "cookie_request",
                 "apply_options",
             }
-            login_serverbound: ServerboundLoginPacket<'a>, Login, Serverbound in ($crate::packets::login) {
+            login_serverbound: ServerboundLoginPacket<'a>, Login, Serverbound in ($crate::login) {
                 "hello" => ServerboundHello<'a>,
                 "key",
                 "custom_query_answer" => ServerboundCustomQueryAnswer<'a>,
@@ -92,7 +92,7 @@ macro_rules! for_each_packet_table {
                 "cookie_response" => ServerboundCookieResponse<'a>,
                 "options_applied",
             }
-            configuration_clientbound: ClientboundConfigurationPacket<'a>, Configuration, Clientbound in ($crate::packets::configuration) {
+            configuration_clientbound: ClientboundConfigurationPacket<'a>, Configuration, Clientbound in ($crate::configuration) {
                 "cookie_request",
                 "custom_payload" => ClientboundCustomPayload<'a>,
                 "disconnect" => ClientboundDisconnect,
@@ -116,7 +116,7 @@ macro_rules! for_each_packet_table {
                 "code_of_conduct",
                 "commands",
             }
-            configuration_serverbound: ServerboundConfigurationPacket<'a>, Configuration, Serverbound in ($crate::packets::configuration) {
+            configuration_serverbound: ServerboundConfigurationPacket<'a>, Configuration, Serverbound in ($crate::configuration) {
                 "client_information" => ServerboundClientInformation<'a>,
                 "cookie_response" => ServerboundCookieResponse<'a>,
                 "custom_payload" => ServerboundCustomPayload<'a>,
@@ -128,7 +128,7 @@ macro_rules! for_each_packet_table {
                 "custom_click_action" => ServerboundCustomClickAction<'a>,
                 "accept_code_of_conduct" => ServerboundAcceptCodeOfConduct,
             }
-            game_clientbound: ClientboundGamePacket, Game, Clientbound in ($crate::packets::game) {
+            game_clientbound: ClientboundGamePacket, Game, Clientbound in ($crate::game) {
                 "bundle_delimiter" => ClientboundBundleDelimiter,
                 "add_entity",
                 "add_entity_motion",
@@ -275,7 +275,7 @@ macro_rules! for_each_packet_table {
                 "clear_dialog",
                 "show_dialog",
             }
-            game_serverbound: ServerboundGamePacket, Game, Serverbound in ($crate::packets::game) {
+            game_serverbound: ServerboundGamePacket, Game, Serverbound in ($crate::game) {
                 "accept_teleportation",
                 "attack",
                 "block_entity_tag_query",
@@ -361,12 +361,12 @@ macro_rules! row {
 
 macro_rules! impl_row {
     ($rows:ident, $ty:ident) => {
-        impl $crate::packets::table::Row for $rows::$ty {
+        impl $crate::table::Row for $rows::$ty {
             type Packet<'a> = $rows::$ty;
         }
     };
     ($rows:ident, $ty:ident, $lt:lifetime) => {
-        impl $crate::packets::table::Row for $rows::$ty<'static> {
+        impl $crate::table::Row for $rows::$ty<'static> {
             type Packet<'a> = $rows::$ty<'a>;
         }
     };
@@ -390,7 +390,7 @@ macro_rules! tables {
                 pub const TYPED: &[&str] = &[$($(typed_name!($name, $ty),)?)*];
                 pub const STATE: $crate::ConnectionState = $crate::ConnectionState::$state;
                 pub const SIDE: $crate::PacketSide = $crate::PacketSide::$side;
-                pub const TABLE: $crate::packets::table::Table = $crate::packets::table::Table {
+                pub const TABLE: $crate::table::Table = $crate::table::Table {
                     name: stringify!($table),
                     state: STATE,
                     side: SIDE,
@@ -401,7 +401,7 @@ macro_rules! tables {
                 $($(
                     impl $(<$lt>)? $crate::Packet for rows::$ty $(<$lt>)? {
                         const ID: i32 = const {
-                            let row = $crate::packets::table::row_of(NAMES, $name);
+                            let row = $crate::table::row_of(NAMES, $name);
                             assert!(row.is_some(), "the name is not a row of its table");
                             match row {
                                 Some(row) => row,
@@ -424,12 +424,12 @@ macro_rules! tables {
                 pub fn decode$(<$tlt>)?(
                     id: i32,
                     r: &mut &$($tlt)? [u8],
-                ) -> crate::Result<$crate::packets::table::Decoded<$enum $(<$tlt>)?>> {
+                ) -> crate::Result<$crate::table::Decoded<$enum $(<$tlt>)?>> {
                     $($(
                         if id == <rows::$ty as $crate::Packet>::ID {
                             return <rows::$ty as $crate::Decode>::decode(r)
                                 .map($enum::$ty)
-                                .map($crate::packets::table::Decoded::Packet)
+                                .map($crate::table::Decoded::Packet)
                                 .map_err(|error| {
                                     error.with_context(concat!("decoding ", $name, " (", stringify!($table), ")"))
                                 });
@@ -438,18 +438,18 @@ macro_rules! tables {
                     Ok(match usize::try_from(id).ok().and_then(|row| NAMES.get(row)) {
                         Some(name) => {
                             *r = &[];
-                            $crate::packets::table::Decoded::NotImplemented(name)
+                            $crate::table::Decoded::NotImplemented(name)
                         }
-                        None => $crate::packets::table::Decoded::Unknown(id),
+                        None => $crate::table::Decoded::Unknown(id),
                     })
                 }
 
-                pub fn visit<V: $crate::packets::table::Visit>(
+                pub fn visit<V: $crate::table::Visit>(
                     id: i32,
                     r: &mut &[u8],
                     visitor: &mut V,
-                ) -> crate::Result<$crate::packets::table::Decoded<V::Output>> {
-                    use $crate::packets::table::Decoded;
+                ) -> crate::Result<$crate::table::Decoded<V::Output>> {
+                    use $crate::table::Decoded;
                     Ok(match decode(id, r)? {
                         Decoded::Packet(packet) => Decoded::Packet(match packet {
                             $($($enum::$ty(_) => visitor.row::<row!(rows, $ty $(, $lt)?)>(),)?)*
@@ -482,12 +482,12 @@ macro_rules! __table_row {
 #[macro_export]
 macro_rules! __impl_table_row {
     ($rows:ident, $ty:ident) => {
-        impl $crate::packets::table::Row for $rows::$ty {
+        impl $crate::table::Row for $rows::$ty {
             type Packet<'a> = $rows::$ty;
         }
     };
     ($rows:ident, $ty:ident, $lt:lifetime) => {
-        impl $crate::packets::table::Row for $rows::$ty<'static> {
+        impl $crate::table::Row for $rows::$ty<'static> {
             type Packet<'a> = $rows::$ty<'a>;
         }
     };
@@ -526,7 +526,7 @@ macro_rules! extend_packet_table {
                 pub const TYPED: &[&str] = &ALL_TYPED;
                 pub const ABSENT: &[&str] = &[$($($gone),*)?];
                 const _: () = assert!(
-                    $crate::packets::table::absent_is_valid(NAMES, TYPED, ABSENT),
+                    $crate::table::absent_is_valid(NAMES, TYPED, ABSENT),
                     "an absent name is not a row of the base table, or the table types it"
                 );
 
@@ -539,7 +539,7 @@ macro_rules! extend_packet_table {
 
                 pub const STATE: $crate::ConnectionState = base::STATE;
                 pub const SIDE: $crate::PacketSide = base::SIDE;
-                pub const TABLE: $crate::packets::table::Table = $crate::packets::table::Table {
+                pub const TABLE: $crate::table::Table = $crate::table::Table {
                     name: base::TABLE.name,
                     state: STATE,
                     side: SIDE,
@@ -550,10 +550,10 @@ macro_rules! extend_packet_table {
                 $(
                     impl $(<$lt>)? $crate::Packet for rows::$ty $(<$lt>)? {
                         const ID: i32 = const {
-                            let row = $crate::packets::table::row_of(NAMES, $name);
+                            let row = $crate::table::row_of(NAMES, $name);
                             assert!(row.is_some(), "the name is not a row of its table");
                             assert!(
-                                $crate::packets::table::row_of(base::TYPED, $name).is_none(),
+                                $crate::table::row_of(base::TYPED, $name).is_none(),
                                 "the row is typed by the base table"
                             );
                             match row {
@@ -578,8 +578,8 @@ macro_rules! extend_packet_table {
                 pub fn decode<'a>(
                     id: i32,
                     r: &mut &'a [u8],
-                ) -> $crate::Result<$crate::packets::table::Decoded<$enum<'a>>> {
-                    use $crate::packets::table::Decoded;
+                ) -> $crate::Result<$crate::table::Decoded<$enum<'a>>> {
+                    use $crate::table::Decoded;
                     $(
                         if id == <rows::$ty as $crate::Packet>::ID {
                             return <rows::$ty as $crate::Decode>::decode(r)
@@ -600,15 +600,15 @@ macro_rules! extend_packet_table {
                     })
                 }
 
-                pub fn visit<V: $crate::packets::table::Visit>(
+                pub fn visit<V: $crate::table::Visit>(
                     id: i32,
                     r: &mut &[u8],
                     visitor: &mut V,
-                ) -> $crate::Result<$crate::packets::table::Decoded<V::Output>> {
+                ) -> $crate::Result<$crate::table::Decoded<V::Output>> {
                     $(
                         if id == <rows::$ty as $crate::Packet>::ID {
                             return <rows::$ty as $crate::Decode>::decode(r)
-                                .map(|_| $crate::packets::table::Decoded::Packet(
+                                .map(|_| $crate::table::Decoded::Packet(
                                     visitor.row::<$crate::__table_row!(rows, $ty $(, $lt)?)>(),
                                 ))
                                 .map_err(|error| {
@@ -617,7 +617,7 @@ macro_rules! extend_packet_table {
                         }
                     )*
                     if is_absent(id) {
-                        return Ok($crate::packets::table::Decoded::Unknown(id));
+                        return Ok($crate::table::Decoded::Unknown(id));
                     }
                     base::visit(id, r, visitor)
                 }
@@ -627,11 +627,11 @@ macro_rules! extend_packet_table {
 }
 
 extend_packet_table! {
-    login_clientbound_26_3: ClientboundLoginPacket<'a> extends crate::packets::table::login_clientbound<'a> in (crate::packets::login_26_3) {
+    login_clientbound_26_3: ClientboundLoginPacket<'a> extends crate::table::login_clientbound<'a> in (crate::login_26_3) {
         "key" => ClientboundHello<'a>,
         "login_finished" => ClientboundLoginFinished<'a>,
     }; absent { "apply_options" }
-    login_clientbound_26_4: ClientboundLoginPacket<'a> extends crate::packets::table::login_clientbound<'a> in (crate::packets::login) {
+    login_clientbound_26_4: ClientboundLoginPacket<'a> extends crate::table::login_clientbound<'a> in (crate::login) {
         "key" => ClientboundKey<'a>,
         "login_finished" => ClientboundLoginFinished<'a>,
         "apply_options" => ClientboundApplyOptions,
@@ -639,10 +639,10 @@ extend_packet_table! {
 }
 
 extend_packet_table! {
-    login_serverbound_26_3: ServerboundLoginPacket<'a> extends crate::packets::table::login_serverbound<'a> in (crate::packets::login_26_3) {
+    login_serverbound_26_3: ServerboundLoginPacket<'a> extends crate::table::login_serverbound<'a> in (crate::login_26_3) {
         "key" => ServerboundKey<'a>,
     }; absent { "options_applied" }
-    login_serverbound_26_4: ServerboundLoginPacket<'a> extends crate::packets::table::login_serverbound<'a> in (crate::packets::login) {
+    login_serverbound_26_4: ServerboundLoginPacket<'a> extends crate::table::login_serverbound<'a> in (crate::login) {
         "key" => ServerboundKey<'a>,
         "options_applied" => ServerboundOptionsApplied,
     }

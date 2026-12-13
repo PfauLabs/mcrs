@@ -5,7 +5,7 @@ use bevy_ecs::prelude::{Commands, Component, Entity, On, Query};
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_protocol::client_information::ChatMode;
 use mcrs_minecraft_protocol::client_information::ClientInformation;
-use mcrs_minecraft_protocol::packets::configuration::ServerboundClientInformation as ConfigurationPacket;
+use mcrs_minecraft_protocol::configuration::ServerboundClientInformation as ConfigurationPacket;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundClientInformation as GamePacket;
 
 pub struct ClientInfoPlugin;

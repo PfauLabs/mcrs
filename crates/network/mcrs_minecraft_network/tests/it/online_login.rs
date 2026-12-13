@@ -6,17 +6,17 @@ use mcrs_minecraft_login_rsa::{EncryptedKeyExchange, RsaServerKey};
 use mcrs_minecraft_login_x25519::X25519KeyPair;
 use mcrs_minecraft_network::join::{AccessToken, Join, OnlineLogin, join};
 use mcrs_minecraft_network::packet_io::PacketIo;
-use mcrs_minecraft_protocol::packets::configuration::ClientboundFinishConfiguration;
-use mcrs_minecraft_protocol::packets::configuration::ServerboundFinishConfiguration;
-use mcrs_minecraft_protocol::packets::handshake::ServerboundHandshake;
-use mcrs_minecraft_protocol::packets::login::GameProfile;
-use mcrs_minecraft_protocol::packets::login::{
+use mcrs_minecraft_protocol::configuration::ClientboundFinishConfiguration;
+use mcrs_minecraft_protocol::configuration::ServerboundFinishConfiguration;
+use mcrs_minecraft_protocol::handshake::ServerboundHandshake;
+use mcrs_minecraft_protocol::login::GameProfile;
+use mcrs_minecraft_protocol::login::{
     ClientboundApplyOptions, ClientboundKey, ClientboundLoginFinished, OptionFlags,
 };
-use mcrs_minecraft_protocol::packets::login::{
+use mcrs_minecraft_protocol::login::{
     ServerboundHello, ServerboundKey, ServerboundLoginAcknowledged, ServerboundOptionsApplied,
 };
-use mcrs_minecraft_protocol::packets::login_26_3;
+use mcrs_minecraft_protocol::login_26_3;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Bounded, PROTOCOL_26_3, Packet};
 use mcrs_minecraft_session::{DEFAULT_JOIN_URL, JoinFailure, JoinRequest, SessionCall};
