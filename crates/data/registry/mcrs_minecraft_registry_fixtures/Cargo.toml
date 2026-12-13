@@ -44,7 +44,6 @@ mcrs_voxel.workspace = true
 [dev-dependencies]
 bytes.workspace = true
 mcrs_minecraft_attribute_key = { workspace = true, features = ["serde"] }
-mcrs_minecraft_banner_pattern = { workspace = true, features = ["registry"] }
 mcrs_minecraft_codec.workspace = true
 mcrs_minecraft_core.workspace = true
 mcrs_minecraft_dimension_environment.workspace = true

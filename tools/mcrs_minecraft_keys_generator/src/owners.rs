@@ -12,7 +12,6 @@ pub const OWN_LISTS: &[&str] = &[
 pub const KEY_CRATES: &[&str] = &[
     "mcrs_minecraft_block_key",
     "mcrs_minecraft_chunk_key",
-    "mcrs_minecraft_decorated_pot_pattern_key",
     "mcrs_minecraft_dimension_key",
     "mcrs_minecraft_enchantment_key",
     "mcrs_minecraft_entity_data_key",
@@ -48,7 +47,7 @@ pub const OWNERS: &[Owner] = &[
     },
     Owner {
         registry: "minecraft:banner_pattern",
-        krate: "mcrs_minecraft_banner_pattern",
+        krate: "mcrs_minecraft_game_registries",
         value: ValueType::Marker("BannerPattern"),
         constants: Constants::None,
     },
@@ -108,7 +107,7 @@ pub const OWNERS: &[Owner] = &[
     },
     Owner {
         registry: "minecraft:decorated_pot_pattern",
-        krate: "mcrs_minecraft_decorated_pot_pattern_key",
+        krate: "mcrs_minecraft_game_registries",
         value: ValueType::Marker("DecoratedPotPattern"),
         constants: Constants::None,
     },

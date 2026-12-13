@@ -8,7 +8,7 @@ pub struct DecoratedPotPattern {
 }
 
 impl RegistryValue for DecoratedPotPattern {
-    type Registry = mcrs_minecraft_decorated_pot_pattern_key::registry_keys::DecoratedPotPattern;
+    type Registry = crate::registry_keys::DecoratedPotPattern;
 }
 
 mcrs_minecraft_registries::resolve_as_is!(DecoratedPotPattern);

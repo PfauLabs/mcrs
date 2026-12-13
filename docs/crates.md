@@ -42,7 +42,7 @@ Use the crate that owns the item. Do not write a second copy.
 ### text
 
 - `mcrs_minecraft_text`: Text components: content, style, click and hover events, JSON and NBT codecs
-- `mcrs_minecraft_text_flatten`: A text component as flat runs of styled text: translations filled from a language, styles inherited, and the plain and the formatting-code strings made from the runs
+- `mcrs_minecraft_text_flatten`: A text component flattened to styled runs and to plain text
 
 ### wire
 
@@ -85,7 +85,6 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_block_entity`: Block entities in the typed shape the save, the chunk packet and the anvil reader share
 - `mcrs_minecraft_block_key`: The keys of the block, fluid and block entity registries and of their tags
 - `mcrs_minecraft_block_predicate`: Block states, block predicates and block state providers as data packs write them
-- `mcrs_minecraft_block_transformer`: The block transformer registry value and its keys
 
 ### chunk
 
@@ -96,11 +95,6 @@ Use the crate that owns the item. Do not write a second copy.
 
 - `mcrs_minecraft_client_column`: The column of a Minecraft client: the decode of a chunk packet into sections, light and signs, and the changes that later packets apply
 - `mcrs_minecraft_client_jar`: Locates, downloads and unpacks the vanilla client jar
-
-### decorated
-
-- `mcrs_minecraft_decorated_pot_pattern`: The decorated pot pattern registry value
-- `mcrs_minecraft_decorated_pot_pattern_key`: The keys of the decorated pot pattern registry
 
 ### dimension
 
@@ -219,7 +213,6 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_atomic_file`: Atomic file replacement: write a temporary file beside the target, sync it and rename it, and sync a directory
 - `mcrs_minecraft_anvil`: Anvil chunk records: parse_chunk, write_chunk, the stored column, and the saved ticks, structure starts and retrogen data
 - `mcrs_minecraft_attribute_key`: The attribute vocabulary of an entity: the attribute keys, their definitions, their modifier operations and the fold of a base value and its modifiers
-- `mcrs_minecraft_banner_pattern`: The banner pattern registry value, its keys and its tag keys
 - `mcrs_minecraft_command_tree`: The nodes of the command tree that the commands packet carries
 - `mcrs_minecraft_container_click`: The content of a container click as a plain value: the click kind, the button and the clicked menu entry, with its wire codec
 - `mcrs_minecraft_datapack`: The data pack stack: pack selection, pack.mcmeta, overlays, filters and the files each pack contributes

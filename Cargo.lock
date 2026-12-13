@@ -4473,16 +4473,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "mcrs_minecraft_banner_pattern"
-version = "0.5.8"
-dependencies = [
- "mcrs_minecraft_registries",
- "mcrs_minecraft_resource",
- "mcrs_minecraft_wire",
- "serde",
-]
-
-[[package]]
 name = "mcrs_minecraft_biome"
 version = "0.5.8"
 dependencies = [
@@ -4657,22 +4647,6 @@ dependencies = [
  "mcrs_minecraft_scheduled_tick",
  "mcrs_minecraft_voxel_shape",
  "mcrs_voxel",
- "serde_json",
-]
-
-[[package]]
-name = "mcrs_minecraft_block_transformer"
-version = "0.5.8"
-dependencies = [
- "mcrs_minecraft_block_key",
- "mcrs_minecraft_block_predicate",
- "mcrs_minecraft_codec",
- "mcrs_minecraft_core",
- "mcrs_minecraft_registries",
- "mcrs_minecraft_resource",
- "mcrs_minecraft_sound",
- "mcrs_minecraft_worldgen_fixtures",
- "serde",
  "serde_json",
 ]
 
@@ -6087,23 +6061,6 @@ dependencies = [
  "serde",
  "serde_json",
  "serde_path_to_error",
-]
-
-[[package]]
-name = "mcrs_minecraft_decorated_pot_pattern"
-version = "0.5.8"
-dependencies = [
- "mcrs_minecraft_decorated_pot_pattern_key",
- "mcrs_minecraft_registries",
- "mcrs_minecraft_resource",
- "serde",
-]
-
-[[package]]
-name = "mcrs_minecraft_decorated_pot_pattern_key"
-version = "0.5.8"
-dependencies = [
- "mcrs_minecraft_resource",
 ]
 
 [[package]]
@@ -7823,15 +7780,13 @@ name = "mcrs_minecraft_game_registries"
 version = "0.5.8"
 dependencies = [
  "mcrs_minecraft_attribute_key",
- "mcrs_minecraft_banner_pattern",
  "mcrs_minecraft_biome",
  "mcrs_minecraft_biome_file",
+ "mcrs_minecraft_block_key",
  "mcrs_minecraft_block_predicate",
- "mcrs_minecraft_block_transformer",
  "mcrs_minecraft_codec",
  "mcrs_minecraft_core",
  "mcrs_minecraft_datapack",
- "mcrs_minecraft_decorated_pot_pattern",
  "mcrs_minecraft_dimension_environment",
  "mcrs_minecraft_dimension_key",
  "mcrs_minecraft_enchantment",
@@ -7859,6 +7814,7 @@ dependencies = [
  "mcrs_minecraft_variant_file",
  "mcrs_minecraft_wire",
  "mcrs_minecraft_world_preset",
+ "mcrs_minecraft_worldgen_fixtures",
  "serde",
  "serde_json",
  "thiserror 2.0.18",
@@ -10274,7 +10230,6 @@ dependencies = [
  "anyhow",
  "bytes",
  "mcrs_minecraft_attribute_key",
- "mcrs_minecraft_banner_pattern",
  "mcrs_minecraft_biome",
  "mcrs_minecraft_biome_file",
  "mcrs_minecraft_block",

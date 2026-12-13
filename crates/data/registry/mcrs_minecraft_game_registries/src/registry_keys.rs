@@ -1,11 +1,27 @@
 use mcrs_minecraft_resource::{Registered, RegistryKey, ResourceLocation, rl};
 
+pub enum BannerPattern {}
+
+pub const BANNER_PATTERN: RegistryKey<crate::registry_keys::BannerPattern> =
+    <crate::registry_keys::BannerPattern as Registered>::REGISTRY;
+impl Registered for crate::registry_keys::BannerPattern {
+    const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:banner_pattern"));
+}
+
 pub enum ChatType {}
 
 pub const CHAT_TYPE: RegistryKey<crate::registry_keys::ChatType> =
     <crate::registry_keys::ChatType as Registered>::REGISTRY;
 impl Registered for crate::registry_keys::ChatType {
     const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:chat_type"));
+}
+
+pub enum DecoratedPotPattern {}
+
+pub const DECORATED_POT_PATTERN: RegistryKey<crate::registry_keys::DecoratedPotPattern> =
+    <crate::registry_keys::DecoratedPotPattern as Registered>::REGISTRY;
+impl Registered for crate::registry_keys::DecoratedPotPattern {
+    const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:decorated_pot_pattern"));
 }
 
 pub enum SulfurCubeArchetype {}

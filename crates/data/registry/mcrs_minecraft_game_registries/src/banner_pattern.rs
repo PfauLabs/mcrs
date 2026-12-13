@@ -13,5 +13,4 @@ impl mcrs_minecraft_resource::RegistryValue for BannerPattern {
     type Registry = crate::registry_keys::BannerPattern;
 }
 
-#[cfg(feature = "registry")]
 mcrs_minecraft_registries::resolve_as_is!(BannerPattern);

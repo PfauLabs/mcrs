@@ -2,16 +2,16 @@ use mcrs_minecraft_registry_catalog::Names;
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
 use std::collections::BTreeMap;
 
+use crate::banner_pattern::BannerPattern;
+use crate::block_transformer::BlockTransformer;
 use crate::chat_type::ChatType;
+use crate::decorated_pot_pattern::DecoratedPotPattern;
 use crate::jukebox_song::JukeboxSong;
 use crate::sulfur_cube_archetype::SulfurCubeArchetype;
 use crate::test_types::{TestEnvironment, TestInstance};
-use mcrs_minecraft_banner_pattern::BannerPattern;
 use mcrs_minecraft_biome::parameter_list::MultiNoiseBiomeSourceParameterList;
 use mcrs_minecraft_biome_file::{BiomeFile, NetworkBiome};
 use mcrs_minecraft_block_predicate::provider::DirectBlockStateProvider;
-use mcrs_minecraft_block_transformer::BlockTransformer;
-use mcrs_minecraft_decorated_pot_pattern::DecoratedPotPattern;
 use mcrs_minecraft_dimension_environment::dimension_type::{
     DimensionTypeFile, NetworkDimensionType,
 };

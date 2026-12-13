@@ -56,9 +56,6 @@ The layer numbers are those of `AGENTS.md`.
 | `mcrs_minecraft_item_key` | 3, data | none | the enum `Item` and the item tag keys | registries, resource |
 | `mcrs_minecraft_potion` | 3, data | none | the enum `Potion` and the potion tag keys | registries, resource |
 | `mcrs_minecraft_map_decoration` | 3, data | none | the enum `MapDecorationType` | registries |
-| `mcrs_minecraft_banner_pattern` | 3, data | none | `BannerPattern`, its keys and its tag keys; `mcrs_minecraft_item_stack` embeds it | resource, wire; registries behind the feature `registry` |
-| `mcrs_minecraft_decorated_pot_pattern` | 3, data | none | `DecoratedPotPattern` and its keys | resource |
-| `mcrs_minecraft_block_transformer` | 3, data | none | `BlockTransformer` and its keys | block predicate, sound, registries, resource |
 | `mcrs_minecraft_instrument` | 3, data | none | `Instrument<I>`, its keys and its tag keys | sound, text, resource |
 | `mcrs_minecraft_jukebox_song` | 3, data | none | `JukeboxSong<I>` and its keys | sound, text, resource |
 | `mcrs_minecraft_painting_variant` | 3, data | none | `PaintingVariant<I>`, its keys and its tag keys; no crate depends on it yet | text, resource |
@@ -67,7 +64,7 @@ The layer numbers are those of `AGENTS.md`.
 - Each layer 4 crate starts as `#![no_std]` with `alloc`. If a dependency forbids it, the crate
   states which one.
 - `I` is the type parameter of the text (`TextTypes` of the text crate).
-- `mcrs_minecraft_item_stack` depends on `mcrs_minecraft_banner_pattern`, `mcrs_minecraft_sound`
+- `mcrs_minecraft_item_stack` depends on `mcrs_minecraft_sound`
   and `mcrs_minecraft_trim`. A component holds their value types, and the stack crate has no copy.
   The sound event value is `SoundEventValue` of `mcrs_minecraft_sound`. Both crates keep their
   registry declarations behind the feature `registry`. The stack crate does not enable it, so it

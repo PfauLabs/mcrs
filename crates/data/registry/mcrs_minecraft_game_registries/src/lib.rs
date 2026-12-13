@@ -1,5 +1,8 @@
 #![recursion_limit = "256"]
+pub mod banner_pattern;
+pub mod block_transformer;
 pub mod chat_type;
+pub mod decorated_pot_pattern;
 #[rustfmt::skip]
 pub mod registry_keys;
 #[rustfmt::skip]

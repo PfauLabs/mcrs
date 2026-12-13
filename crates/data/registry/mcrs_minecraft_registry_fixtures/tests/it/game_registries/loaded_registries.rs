@@ -2,7 +2,7 @@ use mcrs_minecraft_biome_file::BiomeFile;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-use mcrs_minecraft_banner_pattern::BannerPattern;
+use mcrs_minecraft_game_registries::banner_pattern::BannerPattern;
 use mcrs_minecraft_biome::source::{BiomeSource, MultiNoiseBiomeSource};
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_datapack::{Level, PackDiagnostic, VANILLA_PACK};
