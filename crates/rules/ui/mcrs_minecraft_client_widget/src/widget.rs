@@ -1,18 +1,11 @@
 use alloc::string::String;
 
-use crate::icon_form::IconForm;
-use crate::overflow::Overflow;
-use crate::widget_kind::WidgetKind;
+use crate::widget_kind::{IconForm, Overflow, WidgetKind};
 use crate::widget_value::WidgetValue;
-use mcrs_minecraft_gui_geometry::GuiPoint;
-use mcrs_minecraft_gui_geometry::GuiRect;
-use mcrs_minecraft_gui_geometry::{BUTTON_LABEL_MARGIN, LINE_HEIGHT};
-use mcrs_minecraft_widget_kernel::CaptionLayout;
-use mcrs_minecraft_widget_kernel::ListFrame;
-use mcrs_minecraft_widget_kernel::ScrollArea;
-use mcrs_minecraft_widget_kernel::Scrollbar;
-use mcrs_minecraft_widget_kernel::WidgetId;
-use mcrs_minecraft_widget_kernel::saturate;
+use mcrs_minecraft_gui_geometry::{BUTTON_LABEL_MARGIN, GuiPoint, GuiRect, LINE_HEIGHT};
+use mcrs_minecraft_widget_kernel::{
+    CaptionLayout, ListFrame, ScrollArea, Scrollbar, WidgetId, saturate,
+};
 
 const SECTION_LABEL_TEXT_TOP: i32 = 4;
 

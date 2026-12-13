@@ -1,42 +1,20 @@
-use alloc::borrow::ToOwned;
-use alloc::string::String;
-use alloc::vec::Vec;
-use core::error::Error;
-use core::fmt;
+use alloc::{borrow::ToOwned, string::String, vec::Vec};
+use core::{error::Error, fmt};
 
-use crate::button_sprite::ButtonSprite;
-use crate::gui_input::GuiInput;
+use crate::gui_input::{GuiInput, InputDevice};
 use crate::gui_key::GuiKey;
-use crate::input_device::InputDevice;
 use crate::pointer_button::PointerButton;
 use crate::widget::Widget;
+use crate::widget_draw::{ButtonSprite, WidgetPlacement, WidgetSprite};
 use crate::widget_kind::WidgetKind;
-use crate::widget_placement::WidgetPlacement;
-use crate::widget_sprite::WidgetSprite;
 use crate::widget_value::WidgetValue;
-use mcrs_minecraft_edit_box::Anchor;
-use mcrs_minecraft_edit_box::Edit;
-use mcrs_minecraft_edit_box::EditBox;
-use mcrs_minecraft_edit_box::Edited;
-use mcrs_minecraft_gui_geometry::GuiExtent;
-use mcrs_minecraft_gui_geometry::GuiPoint;
-use mcrs_minecraft_gui_geometry::GuiRect;
-use mcrs_minecraft_widget_kernel::ArrowDirection;
-use mcrs_minecraft_widget_kernel::KeyModifiers;
-use mcrs_minecraft_widget_kernel::ScrollArea;
-use mcrs_minecraft_widget_kernel::ScrollMotion;
-use mcrs_minecraft_widget_kernel::SliderInput;
-use mcrs_minecraft_widget_kernel::SliderStep;
-use mcrs_minecraft_widget_kernel::TabDirection;
-use mcrs_minecraft_widget_kernel::TabInput;
-use mcrs_minecraft_widget_kernel::TabKey;
-use mcrs_minecraft_widget_kernel::TabOutcome;
-use mcrs_minecraft_widget_kernel::TooltipAnchor;
-use mcrs_minecraft_widget_kernel::TooltipRequest;
-use mcrs_minecraft_widget_kernel::WidgetEvent;
-use mcrs_minecraft_widget_kernel::WidgetId;
-use mcrs_minecraft_widget_kernel::arrow_target;
-use mcrs_minecraft_widget_kernel::tab_target;
+use mcrs_minecraft_edit_box::{Anchor, Edit, EditBox, Edited};
+use mcrs_minecraft_gui_geometry::{GuiExtent, GuiPoint, GuiRect};
+use mcrs_minecraft_widget_kernel::{
+    ArrowDirection, KeyModifiers, ScrollArea, ScrollMotion, SliderInput, SliderStep, TabDirection,
+    TabInput, TabKey, TabOutcome, TooltipAnchor, TooltipRequest, WidgetEvent, WidgetId,
+    arrow_target, tab_target,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum Drag {

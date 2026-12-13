@@ -1,16 +1,8 @@
-use crate::icon_form::IconForm;
-use crate::overflow::Overflow;
 use mcrs_minecraft_edit_box::EditBox;
-use mcrs_minecraft_gui_geometry::GuiExtent;
-use mcrs_minecraft_gui_geometry::GuiRect;
-use mcrs_minecraft_widget_kernel::CycleButton;
-use mcrs_minecraft_widget_kernel::ScrollArea;
-use mcrs_minecraft_widget_kernel::ScrollMotion;
-use mcrs_minecraft_widget_kernel::ScrollPanel;
-use mcrs_minecraft_widget_kernel::SelectionList;
-use mcrs_minecraft_widget_kernel::Slider;
-use mcrs_minecraft_widget_kernel::TabBar;
-use mcrs_minecraft_widget_kernel::WidgetList;
+use mcrs_minecraft_gui_geometry::{GuiExtent, GuiRect};
+use mcrs_minecraft_widget_kernel::{
+    CycleButton, ScrollArea, ScrollMotion, ScrollPanel, SelectionList, Slider, TabBar, WidgetList,
+};
 
 #[non_exhaustive]
 #[derive(Clone, Debug)]
@@ -72,4 +64,19 @@ impl WidgetKind {
             _ => {}
         }
     }
+}
+
+#[non_exhaustive]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum IconForm {
+    IconOnly,
+    IconRight,
+    IconAfterText,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum Overflow {
+    #[default]
+    Cut,
+    Scroll,
 }
