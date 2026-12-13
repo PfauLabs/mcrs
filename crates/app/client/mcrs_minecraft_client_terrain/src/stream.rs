@@ -407,11 +407,22 @@ fn admit_meshing(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::cave::NO_SLOT;
+    use crate::loader::Status;
+    use crate::loader::tests::{
+        HYSTERESIS, PackState, budget, finish_meshes, resident, start_mesh, stone_column,
+        waits_for_room,
+    };
+    use crate::streaming::Streaming;
     use mcrs_minecraft_biome_file::BiomeFile;
+    use mcrs_minecraft_client_column::Columns;
     use mcrs_minecraft_client_session::LastConfiguration;
     use mcrs_minecraft_registry_fixtures::{sent_by, test_registries};
     use mcrs_minecraft_registry_receive::Received;
+    use mcrs_minecraft_render_sprites::SpriteBudget;
+    use mcrs_minecraft_render_terrain::Upload;
     use mcrs_minecraft_resource_set::resource_set::ResourceSet;
+    use mcrs_minecraft_volume::ColumnLayout;
 
     fn session(edit: impl FnOnce(&mut Received)) -> CurrentRegistries {
         let mut configuration = LastConfiguration {
@@ -513,5 +524,298 @@ mod tests {
                 "each biome keeps its tint at its new number"
             );
         }
+    }
+
+    fn stream_app(budget: Budget, pacing: MeshPacing) -> App {
+        let mut app = App::new();
+        app.add_plugins((
+            bevy::app::TaskPoolPlugin::default(),
+            StreamPlugin::new(
+                Arc::new(budget),
+                Uploads::default(),
+                pacing,
+                PackState::Ready,
+            ),
+        ))
+        .init_resource::<ColumnStore>()
+        .insert_resource(Blocks(Arc::clone(
+            &mcrs_minecraft_registry_fixtures::test_corpus().0.0,
+        )))
+        .insert_resource(CaveCull::new(1 << 8, true))
+        .add_message::<ColumnChange>()
+        .add_message::<mcrs_minecraft_network::client::ConnectionEnded>();
+        app.world_mut().spawn((
+            Camera3d::default(),
+            GlobalTransform::from_translation(Vec3::splat(8.0)),
+        ));
+        app.update();
+        app
+    }
+
+    fn status(app: &mut App) -> Status {
+        use bevy::ecs::system::RunSystemOnce;
+        app.world_mut()
+            .run_system_once(|streaming: Streaming| streaming.status())
+            .expect("the stream resources exist")
+    }
+
+    fn insert_columns(app: &mut App, columns: impl IntoIterator<Item = ColumnPos>, sections: u32) {
+        let mut changes = Vec::new();
+        let mut store = app.world_mut().resource_mut::<ColumnStore>();
+        if store.extent().is_none() {
+            store.enter(ColumnLayout {
+                min_section_y: 0,
+                sections,
+            });
+        }
+        for pos in columns {
+            store.insert(pos, stone_column(sections));
+        }
+        store.drain_changes(&mut changes);
+        app.world_mut().write_message_batch(changes);
+        app.update();
+    }
+
+    fn around_origin() -> impl Iterator<Item = ColumnPos> {
+        (-1..=1).flat_map(|x| (-1..=1).map(move |z| ColumnPos::new(x, z)))
+    }
+
+    fn catch_up_catalog(app: &mut App) {
+        app.world_mut().resource_mut::<BlockCatalog>().catch_up();
+    }
+
+    fn room_for_one_mesh() -> Budget {
+        Budget {
+            quads: 4,
+            ..budget()
+        }
+    }
+
+    const ONE_AT_A_TIME: MeshPacing = MeshPacing {
+        per_frame: 1,
+        in_flight: 1,
+    };
+
+    const FAR: [i32; 3] = [40, 0, 0];
+    const NEAR: [i32; 3] = [0, 0, 0];
+
+    fn land_far_then_near(app: &mut App) {
+        for at in [FAR, NEAR] {
+            start_mesh(app, at);
+            finish_meshes(app);
+            app.update();
+        }
+    }
+
+    #[test]
+    fn a_mesh_with_no_room_takes_the_place_of_the_farthest_resident_in_the_frame_it_lands() {
+        let mut app = stream_app(room_for_one_mesh(), ONE_AT_A_TIME);
+        land_far_then_near(&mut app);
+
+        assert!(
+            resident(&app, NEAR),
+            "the near mesh is placed in the frame it lands"
+        );
+        assert!(!resident(&app, FAR), "in the room of the far one");
+        assert_eq!(status(&mut app).evicted, 1);
+        assert!(
+            waits_for_room(&app, FAR),
+            "the far section waits for room to come back"
+        );
+    }
+
+    #[test]
+    fn a_section_that_waited_for_room_is_queued_again_when_the_anchor_moves() {
+        let mut app = stream_app(room_for_one_mesh(), ONE_AT_A_TIME);
+        land_far_then_near(&mut app);
+        let move_camera = |app: &mut App, x: f32| {
+            let mut camera = app
+                .world_mut()
+                .query_filtered::<&mut GlobalTransform, With<Camera3d>>();
+            *camera.single_mut(app.world_mut()).expect("one camera") =
+                GlobalTransform::from_translation(Vec3::new(x, 8.0, 8.0));
+            app.update();
+            status(app).queued
+        };
+
+        assert_eq!(
+            move_camera(&mut app, 8.0 + HYSTERESIS - 1.0),
+            0,
+            "a camera inside the hysteresis keeps the anchor"
+        );
+        assert_eq!(
+            move_camera(&mut app, 8.0 + HYSTERESIS + 1.0),
+            1,
+            "a camera past it moves the anchor and queues the section that waited"
+        );
+    }
+
+    #[test]
+    fn a_section_laid_and_evicted_in_one_frame_reaches_the_cave_in_that_order() {
+        let mut app = stream_app(room_for_one_mesh(), ONE_AT_A_TIME);
+        let far = start_mesh(&mut app, FAR);
+        let near = start_mesh(&mut app, NEAR);
+        finish_meshes(&app);
+        app.update();
+
+        let told: Vec<SectionDrawn> = {
+            let messages = app.world().resource::<Messages<SectionDrawn>>();
+            messages.get_cursor().read(messages).copied().collect()
+        };
+        assert_eq!(
+            told,
+            [
+                SectionDrawn::Laid {
+                    section: FAR,
+                    slot: far,
+                    connectivity: mcrs_minecraft_mesh::OPEN,
+                },
+                SectionDrawn::Forgotten { section: FAR },
+                SectionDrawn::Laid {
+                    section: NEAR,
+                    slot: near,
+                    connectivity: mcrs_minecraft_mesh::OPEN,
+                },
+            ]
+        );
+        let mut cave = app.world_mut().resource_mut::<CaveCull>();
+        assert_eq!(
+            [cave.walked_slot(FAR), cave.walked_slot(NEAR)],
+            [Some(NO_SLOT), Some(near)],
+            "the cave forgets the section the stream laid and evicted, and draws the one in its place"
+        );
+    }
+
+    #[test]
+    fn a_column_sent_again_ends_with_its_sections_queued() {
+        let mut app = stream_app(budget(), ONE_AT_A_TIME);
+        insert_columns(&mut app, around_origin(), 1);
+        assert_eq!(status(&mut app).queued, 1, "only the centre is surrounded");
+        start_mesh(&mut app, NEAR);
+        finish_meshes(&app);
+        app.update();
+        assert!(
+            resident(&app, NEAR),
+            "the centre is drawn before it is sent again"
+        );
+
+        insert_columns(&mut app, [ColumnPos::new(0, 0)], 1);
+        let after = status(&mut app);
+        assert!(
+            !resident(&app, NEAR),
+            "the mesh of the column it replaced is gone"
+        );
+        assert_eq!(
+            after.queued, 1,
+            "and the section of the column sent again is meshed again"
+        );
+        assert_eq!(after.columns, 9);
+    }
+
+    #[test]
+    fn a_section_held_back_by_the_slots_or_the_pacing_is_admitted_in_the_frame_room_frees() {
+        let one_slot = Budget {
+            sections: 1,
+            ..budget()
+        };
+        let plenty = MeshPacing {
+            per_frame: 4,
+            in_flight: 4,
+        };
+        for (case, budget, pacing) in [
+            ("one slot", one_slot, plenty),
+            ("one in flight", budget(), ONE_AT_A_TIME),
+        ] {
+            let mut app = stream_app(budget, pacing);
+            insert_columns(&mut app, around_origin(), 2);
+            catch_up_catalog(&mut app);
+            app.update();
+            let first = status(&mut app);
+            assert_eq!(
+                [first.meshing, first.queued],
+                [1, 1],
+                "{case}: one section is admitted and the other waits"
+            );
+
+            finish_meshes(&app);
+            app.update();
+            let second = status(&mut app);
+            assert_eq!(
+                [second.meshing, second.queued, second.sections],
+                [1, 0, 1],
+                "{case}: the frame that collects the first mesh admits the second"
+            );
+        }
+    }
+
+    #[test]
+    fn a_section_waits_while_the_upload_backlog_passes_four_frames_of_budget() {
+        let budget = Budget {
+            sprites: SpriteBudget {
+                upload: 16,
+                ..budget().sprites
+            },
+            ..budget()
+        };
+        let mut app = stream_app(budget, ONE_AT_A_TIME);
+        app.world().resource::<Uploads>().push(Upload::Tints {
+            origin: [0, 0],
+            size: 1,
+            data: vec![0; 65],
+        });
+        insert_columns(&mut app, around_origin(), 1);
+        catch_up_catalog(&mut app);
+        app.update();
+        let held = status(&mut app);
+        assert_eq!(
+            [held.meshing, held.queued],
+            [0, 1],
+            "65 bytes wait against a limit of 64, so nothing is admitted"
+        );
+
+        let drained = app.world().resource::<Uploads>().pop();
+        assert!(drained.is_some(), "the tint upload is still waiting");
+        app.update();
+        assert_eq!(
+            status(&mut app).meshing,
+            1,
+            "the frame after the backlog drains admits the section"
+        );
+    }
+
+    #[test]
+    fn the_terrain_around_the_focus_is_meshed_while_far_columns_still_stream() {
+        let mut app = stream_app(budget(), ONE_AT_A_TIME);
+        let meshed = |app: &App| {
+            let world = app.world();
+            world.resource::<Loader>().meshed_around(
+                world.resource::<ColumnStore>(),
+                ColumnPos::new(0, 0),
+                0,
+            )
+        };
+        insert_columns(&mut app, around_origin(), 1);
+        catch_up_catalog(&mut app);
+        assert!(!meshed(&app), "the centre section is queued, not meshed");
+        for _ in 0..100 {
+            if meshed(&app) {
+                break;
+            }
+            finish_meshes(&app);
+            app.update();
+        }
+        assert!(meshed(&app), "the centre section is meshed");
+
+        let far = around_origin().map(|pos| ColumnPos::new(pos.x + 20, pos.z));
+        insert_columns(&mut app, far, 1);
+        let far_work = status(&mut app);
+        assert!(
+            far_work.queued + far_work.meshing > 0,
+            "a far section waits for its mesh"
+        );
+        assert!(
+            meshed(&app),
+            "work on far columns does not take back the terrain around the focus"
+        );
     }
 }
