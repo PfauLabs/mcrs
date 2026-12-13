@@ -4,19 +4,16 @@ use core::fmt::Display;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 use mcrs_minecraft_engine_shared::{CaptureCause, PersistedError};
-use mcrs_minecraft_inventory_file::FileError;
-use mcrs_minecraft_inventory_file::PlayerInventoryFile;
+use mcrs_minecraft_inventory_file::{FileError, INVENTORY_KEY, PlayerInventoryFile};
 use mcrs_minecraft_inventory_player::MAIN;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
-use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_player_holders::restore_holders;
 use mcrs_minecraft_registries::CurrentRegistries;
 
 use crate::capture_holders::capture_holders;
 use crate::kept_equipment::KeptEquipment;
-use crate::player_file::INVENTORY_KEY;
 
 pub(crate) fn capture_player_file(
     world: &World,

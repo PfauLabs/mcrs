@@ -1,24 +1,15 @@
-use bevy_app::App;
-use bevy_app::Last;
-use bevy_app::Plugin;
-use bevy_app::Update;
-use bevy_ecs::schedule::IntoScheduleConfigs;
-use bevy_ecs::schedule::SystemCondition;
+use bevy_app::{App, Last, Plugin, Update};
 use bevy_ecs::schedule::common_conditions::on_message;
+use bevy_ecs::schedule::{IntoScheduleConfigs, SystemCondition};
 use mcrs_minecraft_engine_entity::ChangeDimensionRequest;
 use mcrs_minecraft_engine_player_flow::InboundPlayerDespawnSet;
 use mcrs_minecraft_engine_shared::{InboundPlayerDespawn, PersistScope, PersistedAppExt};
 
-use crate::carried_codec::CARRIED_KEYS;
-use crate::carried_codec::apply_carried;
-use crate::carried_codec::capture_carried;
-use crate::departure_close::close_at_dimension_change;
-use crate::departure_close::close_at_leave;
-use crate::departure_close::departures_requested;
+use crate::carried_codec::{CARRIED_KEYS, apply_carried, capture_carried};
+use crate::departure_close::{close_at_dimension_change, close_at_leave, departures_requested};
 use crate::item_file_codec::register_ender_items;
-use crate::player_file::FILE_KEYS;
-use crate::player_file_codec::apply_player_file;
-use crate::player_file_codec::capture_player_file;
+use crate::player_file_codec::{apply_player_file, capture_player_file};
+use mcrs_minecraft_inventory_file::FILE_KEYS;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct InventoryPersistencePlugin;
@@ -27,7 +18,7 @@ impl Plugin for InventoryPersistencePlugin {
     fn build(&self, app: &mut App) {
         register_ender_items(app);
         app.register_persisted_codec(
-            FILE_KEYS,
+            &FILE_KEYS,
             PersistScope::Persisted,
             capture_player_file,
             apply_player_file,
