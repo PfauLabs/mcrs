@@ -226,8 +226,8 @@ with a reason of the table. The count never keeps the old cut.
 
 The pair `replication` and `replication_codec` gets this result. 39 production crates take
 `replication` without `replication_codec`, so the first reason can hold. The codec adds no
-dependency that a profile refuses. One issue states the capability of the 39 users, and it weighs
-the signals.
+dependency that a profile refuses. The audit of #1263 states the capability of the 39 users, and
+it weighs the signals.
 
 ### The layer rule outranks a merge signal
 
@@ -238,15 +238,24 @@ a signal. Thus a kernel crate and the crate of its Bevy plugin stay two crates.
 
 ### A set that a user takes whole
 
-Proposed. RFD 2 calls some parts of mcrs taken whole, such as the vanilla world generator. Such a
-set is one capability. The witness test does not apply inside such a set, so the first reason of
-the table gives no cut inside it. Another reason of the table can give a cut. Each crate of the
-set obeys the check of 15 entries. When the set does not fit, section "A 16th entry" applies.
-This answers question 1 of RFD 48.
+RFD 2 calls some parts of mcrs taken whole, such as the vanilla world generator. Such a set is
+one capability. The witness test does not apply inside such a set, so the first reason of the
+table gives no cut inside it. Another reason of the table can give a cut. Each crate of the set
+obeys the check of 15 entries. When the set does not fit, section "A 16th entry" applies. This
+answers question 1 of RFD 48.
 
-A cut that RFD 48 already made stays until an issue evaluates it again. The placer crates
-`worldgen_feature_place`, `worldgen_tree_place`, `worldgen_underground_place` and
-`worldgen_vegetation_place` hold one capability. One issue evaluates their merge.
+A merge inside such a set gives the same evidence as a cut by the row "The cut gives a measured
+gain in compile time" of the table: a clean build and an incremental build, before and after,
+with the command. A merge makes a larger unit of compilation, and that unit can be the last step
+before the link. The clean build is the median of three cold builds of the top crate with
+`cargo build --timings`, with the start time of the merged crate. The incremental build is one
+edit of a private function, with the crates that rebuild and the seconds. The builds run on a
+machine with no other load.
+
+A cut that RFD 48 already made stays until the audit of #1263 evaluates it again. The placer
+crates `worldgen_feature_place`, `worldgen_tree_place`, `worldgen_underground_place` and
+`worldgen_vegetation_place` hold one capability. The audit evaluates their merge, with the
+evidence of compile time above.
 
 ## Inside a crate
 
@@ -294,11 +303,20 @@ The maintainer named these evasions. Each one lowers the count and keeps the des
 - A merge of files whose code a reader does not follow together.
 - A cut of a crate that would not happen without the count.
 
-Proposed. These are evasions too.
+These are evasions too.
 
 - An inline `mod` block and a `#[path]` attribute.
 - Any change that lowers a count and keeps the design.
 - A wrapper or a forwarder that exists only to pass a lint.
+
+An inline `mod` block that exists for a count ends in one of two forms. The test is a question:
+does a reader of the caller file need the module beside the code that calls it? When the answer
+is yes, the module folds into the caller file. When the answer is no, the file stays, and each
+inline module becomes a type of its concept. The bind group modules of the render crates get this
+test. A bind group module folds into the file of the pass that uses it, or it becomes a typed bind
+group. In a typed bind group, the binding indices are associated constants, and the layout and
+the entries are inherent methods of the type. A unit struct that only holds the old names is a
+name space in disguise, so it is not an answer. The count of the file never decides the form.
 
 The answer to a `shallow-module` finding is a merge of the module into its caller, or a deeper
 interface.
@@ -327,11 +345,23 @@ that the maintainer approves.
 
 ### The crates above 15 today
 
-Proposed. The count of the check is the count of `ls <crate>/src`. A lint that counts less has a
-defect. A file that is not Rust, such as a shader, counts as an entry. The four crates of section
-"What is known" are thus findings of the check. Each one gets the redesign in an issue of its
-own. For `worldgen_feature`, no glob of `members` names its directory. For `network`, the cause
-is a set of modules behind a feature.
+The count of the check is the count of `ls <crate>/src`. A lint that counts less has a defect. A
+file that is not Rust, such as a shader, counts as an entry. The four crates of section "What is
+known" are thus findings of the check. Each one gets the redesign in the audit of #1263. For
+`worldgen_feature`, no glob of `members` names its directory. For `network`, the cause is a set
+of modules behind a feature.
+
+A shader stays in `src/`. The macro `embedded_asset!` of `bevy_asset` 0.20.1 removes the prefix
+`src` from the path of an embedded asset by default, and each shader loads by a path relative to
+its Rust file. A move of a shader out of `src/` only lowers the count, so it is an evasion. A
+directory `src/shaders/` holds no Rust module, so the rule "`src/` is flat" does not apply to it.
+It is one entry, as `ls` counts it. A move of shaders into it gives one layout for the shaders of
+a crate. It is not an answer to a 16th entry.
+
+For `render_frame` and `gui_render`, the redesign merges files by cohesion. Each merge names the
+concept that the merged code shares. A merge of types only because each one is small, such as
+one file of settings, is the evasion "a merge of files whose code a reader does not follow
+together". When no merge names a concept, step 6 of "The redesign" applies.
 
 The count of crates in a directory under `crates/` is the same check. A sub-group directory under
 `crates/` is not an evasion, because it holds no code. It groups the crates of one domain, as
@@ -358,7 +388,7 @@ These definitions and tests stay from RFD 14 and RFD 26. They are the evidence f
 | Profile | It builds | It refuses |
 |---|---|---|
 | Proxy | layers 1 to 3 | Bevy, `registries`, each crate of layer 4 and higher |
-| Bot | the client without rendering | `wgpu`, `bevy_render`, `bevy_window`, `winit` |
+| Bot | the client without rendering | `wgpu`, `bevy_render`, `bevy_window`, `winit`, `wtransport` |
 | Minigame server | the engine with its own rules, the flat generator, and the vanilla plugins that it names | each crate `vanilla_*` that it does not name; the noise generator, the features and the structures of world generation |
 | Online world map | world data and meshing | `network`, `tokio`, each crate of layer 5 and higher |
 | Model and structure viewer | layers 1, 2, 4 and 7 | `network`, `tokio`, each crate of layers 5 and 6 |
@@ -367,6 +397,10 @@ These definitions and tests stay from RFD 14 and RFD 26. They are the evidence f
 
 Names in this table drop the prefix `mcrs_minecraft_`. The profile "Second edge" is refused until
 a server with a network edge that is not the Java edge exists.
+
+The maintainer added `wtransport` to the row "Bot" on 2026-12-13, with the approval of the four
+new network crates of RFD 53. In production code, only the WebTransport listener of the server
+uses `wtransport`. The refusal ends when a native client dials a server over WebTransport.
 
 ### The profile test
 
@@ -426,15 +460,41 @@ These commands stay from RFD 14 and RFD 26.
 
 ## The crates that exist
 
-Proposed. No mass merge follows this RFD. A crate is evaluated again when a change touches it for
-another reason, or when an issue proposes a merge. Each merge is one issue and one pull request,
-with the reasons and the evidence of this RFD.
+No mass merge follows this RFD. A crate is evaluated again when a change touches it for another
+reason, or when an issue proposes a merge.
+
+The audit of #1263 is such an issue. It covers findings only: a directory above 15 entries, an
+evasion of section "The evasions", test code in `src/`, and code that no user needs. It also
+covers the crates of section "The rulings of the audit". A merge that has no finding waits for a
+change that touches the crate. In the audit, one merge or one cut is
+one commit, and the commit gives its signals and its evidence. #1263 holds the checklist. An
+item that reaches step 6 of "The redesign" leaves the pull request of the audit, and #1263
+records it. After the audit, each merge is one issue and one pull request again, with the
+reasons and the evidence of this RFD.
 
 Many RFDs apply RFD 14 or RFD 26 to a crate. They are RFDs 5, 12, 15 to 18, 20 to 24, 27, 29,
 30 and 33 to 50. A published or committed RFD among them stays as a record. Some of them are in
 prediscussion or discussion, such as RFDs 5, 15, 16, 17 and 20. Such an RFD drops each step whose
 only reason is a count, when a change next touches it. A step of any of them that is not done
 continues only when a reason of this RFD holds for it.
+
+### The rulings of the audit
+
+The maintainer ruled on these crates on 2026-12-13.
+
+- `recipe` stays a crate until the Decision of #209 names its users. A merge now and a cut after
+  #209 would break a public path two times.
+- `instrument` stays a crate until an edit of RFD 46 moves the owner of its value. A merge comes
+  in the same commit as that edit.
+- `decorated_pot_pattern_key`, `decorated_pot_pattern`, `banner_pattern` and
+  `block_transformer` merge into `game_registries`. The merge makes an edit of their code rebuild
+  each dependent of `game_registries`. Thus the commit gives the incremental build before and
+  after the merge: the crates that rebuild and the seconds. `game_registries` obeys the check of
+  15 entries after the merge.
+- `vanilla_block_drops` stays a crate only when its profile row passes conditions 2 to 4 of "The
+  profile test" on a stand-alone tree. The audit shows the tree before it keeps the crate. When a
+  condition fails, the row is an invented witness, and the crate merges by the signals of this
+  RFD.
 
 ## The determinations of RFD 14
 
@@ -473,7 +533,7 @@ text of RFD 48, and this RFD records the ruling.
 | 23. Reading D: the target of a `Deref` is a result | Proposed: Dropped | It extends determination 9 as a count. The cohesion default covers a wrapper and its target. |
 | 24. A small crate is allowed when it is a shared dependency with one real abstraction; no crate for one helper | Proposed: Kept | It is the reason "several crates share a contract". A helper lives in the crate that owns its concept, not in a copy. |
 | 25. A crate of `tools/` is not a witness | Proposed: Kept | A tool is outside the layers and does not show reuse of a library. |
-| 26. A set that a user takes whole needs no witness for a cut inside it | Proposed: Changed | The first reason gives no cut inside such a set. Each crate of the set obeys the check ("A set that a user takes whole"). |
+| 26. A set that a user takes whole needs no witness for a cut inside it | Changed | The first reason gives no cut inside such a set. Each crate of the set obeys the check ("A set that a user takes whole"). |
 | 27. `item_shape` becomes the shape and its codecs | Proposed: Record | Carried out: `mcrs_minecraft_item_shape` and `mcrs_minecraft_item_shape_codec` exist. |
 
 The other parts of RFD 14 have these results.
@@ -543,7 +603,7 @@ this RFD already decide four of the lines.
 | No feature that hides code | Proposed: Kept | Determination 4 decides it. |
 | No submodule directory as a workaround | Proposed: Kept | Determinations 2 and 4 decide it. |
 | No merge of files only to lower a count | Proposed: Kept | Determination 4 decides it. |
-| Each crate has at most 15 entries by `ls src \| wc -l` | Proposed: Kept | Determination 2 decides the limit. "The crates above 15 today" proposes the count by `ls`. |
+| Each crate has at most 15 entries by `ls src \| wc -l` | Proposed: Kept | Determination 2 decides the limit. "The crates above 15 today" decides the count by `ls`. |
 | No `#[allow]` or `#[expect]` to pass a lint | Proposed: Kept | RFD 2 allows an `#[expect]` only where a published rule allows it. No rule allows it to pass a lint of the count. |
 | No change of the lint rule | Proposed: Changed | An agent proposes a correction of a lint, as step 5 of the procedure of RFD 2 says. The maintainer decides it. |
 | No use of a blind spot of the lint | Proposed: Kept | A finding that the lint misses is still a finding. |
@@ -554,9 +614,9 @@ this RFD already decide four of the lines.
 | No API that is wider only for a test | Proposed: Kept | A test does not justify a public item. |
 | Each new crate has a witness, measured now | Proposed: Changed | Each new crate names a reason of the table with its evidence. A witness is the evidence of the first reason. |
 | A design that breaks a binding rule is wrong, and the design changes, not the rule | Proposed: Changed | The procedure of "Architecture before metrics" applies, and the maintainer decides a conflict. |
-| Determination 1: answer (b) to question 1, and determination 26 of RFD 14 | Proposed: Changed | "A set that a user takes whole" replaces it. |
+| Determination 1: answer (b) to question 1, and determination 26 of RFD 14 | Changed | "A set that a user takes whole" replaces it. |
 | Determination 2: the two families are not cut as a pair | Proposed: Kept | A correct placement removes the witness, so the cut is a cut by count. |
-| Determination 3: the order of rules that puts each placer file into a part | Proposed: Dropped | It places files to fit a count. The merge issue of the placer crates replaces it. |
+| Determination 3: the order of rules that puts each placer file into a part | Proposed: Dropped | It places files to fit a count. The audit of #1263 evaluates the merge of the placer crates instead. |
 
 ## Options not chosen
 
@@ -607,7 +667,7 @@ These objections stand.
 
 - A crate that the final program always takes with a second crate can still be a witness for a
   cut between the two. The 39 users of `replication` without `replication_codec` are such crates.
-  The merge issue weighs the factors.
+  The audit of #1263 weighs the factors.
 
 A second pass read the revised text on 2026-12-12. Its objections are below, each with its
 answer.
@@ -652,3 +712,19 @@ line before the merge.
 2026-12-12: third text, before the merge. The maintainer decided the rule for a merge that gives
 more than 15 entries (determination 11) and closed open question 1. A second pass read the text.
 The author marked each ruling of an agent as proposed and answered each objection of the pass.
+
+2026-12-13: the maintainer ruled on the lines that the granularity audit of #1263 needs. The
+rulings remove the mark "Proposed" from four paragraphs: "A set that a user takes whole", the
+second list of "The evasions", "The crates above 15 today" and "The crates that exist". The other
+lines with the mark wait for a ruling. The text adds the evidence of compile time for a merge
+inside a set taken whole, the two forms of an inline module, the rule for shaders, and the
+section "The rulings of the audit". The pair `replication` and `replication_codec`, the placer
+crates and the four crates above 15 go to the audit and not to an issue each. The old text of
+"The crates that exist" was:
+
+> Proposed. No mass merge follows this RFD. A crate is evaluated again when a change touches it
+> for another reason, or when an issue proposes a merge. Each merge is one issue and one pull
+> request, with the reasons and the evidence of this RFD.
+
+The maintainer also added `wtransport` to the row "Bot" of the table "The profiles", with the
+approval of the four new network crates of RFD 53.

@@ -15,6 +15,12 @@ The maintainer decided two points on 2026-12-13:
 - The crate map: the core, the four new crates and their layers.
 - This RFD lands in the same pull request as its code, as RFD 52 does.
 
+The maintainer answered the open questions on the same day:
+
+- The names of the four new crates and the order of steps 4 to 8 stand.
+- The profile "Bot" of RFD 51 refuses `wtransport`.
+- One pull request holds the whole change. The split rule of `AGENTS.md` does not apply to it.
+
 The text marks each other choice as "proposed". The author proposes it from the facts in section
 "What is known". Names of crates that exist today drop the prefix `mcrs_minecraft_`. The new
 crates have their full names.
@@ -121,9 +127,9 @@ The users of each capability, by a search of the `use` lines:
 
 ## Proposal
 
-The crates and their layers in the table below are the determination of the maintainer of
-2026-12-13. The names of the four new crates, the file lists, the dependencies, the order of the
-steps and the profile rows are proposed.
+The crates, their names and their layers in the table below are the determination of the
+maintainer of 2026-12-13. The order of the steps and the profile rows are also determinations.
+The file lists and the dependencies are proposed.
 
 | Crate | Layer | Directory | Content | Predicted `ls src` |
 |---|---|---|---|---|
@@ -203,9 +209,9 @@ witness below is measured now, from the `use` lines and the stand-alone trees at
 - **The cut keeps a dependency out of a user.** Today the stand-alone tree of `client_headless`,
   the root of the bot row, holds `wtransport`, and `network` is its only parent. After the cut,
   the tree loses `wtransport` and 67 more packages: 457 become 389. No crate of that tree uses a
-  server item today. The profile "Bot" does not refuse `wtransport` today. Thus this evidence
-  needs the refusal of section "The profile rows", or a measurement of compile time. Neither
-  exists yet.
+  server item today. Since 2026-12-13, the profile "Bot" of RFD 51 refuses `wtransport`. The
+  body of the pull request gives a measurement of compile time as support. It is not the
+  evidence.
 - **A user takes a capability without the rest.** `client_headless`, `inventory_predict` and
   `gui_slots` take the core and no item of the listener.
 - **The code builds for a target that the rest does not.** The core builds for wasm32, and the web
@@ -252,7 +258,10 @@ witness below is measured now, from the `use` lines and the stand-alone trees at
 ## Migration
 
 Each step is one commit. Each commit runs the checks of `AGENTS.md`. The pull request holds this
-RFD and the eight steps.
+RFD and the eight steps. Steps 4 to 8 are one migration of `AGENTS.md`, and it closes inside the
+pull request. No re-export stays at an old path. Thus the body of the pull request lists each
+public path that moves, for users outside the repository. The body also gives the evidence of
+each step.
 
 ### Steps that make no new crate
 
@@ -273,7 +282,7 @@ come first.
 
 ### Steps that make the new crates
 
-Proposed: this order. A crate of layer 3 cannot depend on a crate of layer 5. Also,
+The maintainer confirmed this order. A crate of layer 3 cannot depend on a crate of layer 5. Also,
 `network_server` depends on `network`. Thus the Bevy code leaves `network` first, then the packet
 events, then the listener. A cut of the listener first makes a crate cycle: `server.rs` stays in
 `network` and starts the accept loops in `network_server`, which depends on `network`.
@@ -297,15 +306,15 @@ the whole workspace.
 
 ## The profile rows
 
-Proposed. Step 8 adds two rows to `crates/profiles.json`.
+Step 8 adds two rows to `crates/profiles.json`.
 
 | Profile | Root crate | It refuses | It keeps true |
 |---|---|---|---|
 | bot | `mcrs_minecraft_client_headless` | `wtransport` | the listener stays out of the client |
 | proxy | `mcrs_minecraft_network_server` | `bevy*` | the core and the listener stay without Bevy |
 
-The table "The profiles" of RFD 51 does not list `wtransport` for the bot. Only the maintainer
-changes that table. Section "Open questions" asks for it. The bot row names `wtransport` and not
+The maintainer added `wtransport` to the row "Bot" of the table "The profiles" of RFD 51 on
+2026-12-13. The bot row names `wtransport` and not
 `socket2`, because `tokio` and `quinn` also take `socket2`. The proxy row names
 `network_server`, because its tree holds `network`. A row on `network` alone already passes today
 and shows nothing new.
@@ -328,8 +337,8 @@ note to each published RFD below. It does not change their text.
   its text. The listener moves to `network_server`, and the Bevy server edge to
   `engine_connection`. `engine_login` keeps its 15 entries.
 
-This RFD is step 0 of #1111 for its crates. It differs from the Decision of #1111 in four
-points:
+This RFD is step 0 of #1111 for its crates. It differs from the first Decision of #1111 in four
+points. On 2026-12-13, the Decision and step 4 of #1111 were changed to point at this RFD.
 
 - #1111 names two crates, `engine_network` and `client_network`. This RFD names four crates. The
   listener and the packet events are crates of their own, for the reasons above.
@@ -360,10 +369,10 @@ points:
   into the bot.
 - **Keep `impl FromWorld for WriterWakes` behind the feature.** It is Bevy logic, and it is the
   back edge of the tangle.
-- **The names of #1111, `engine_network` and `client_network`.** Proposed for rejection. The
+- **The names of the first text of #1111, `engine_network` and `client_network`.** Rejected. The
   crates hold the Bevy edge of a connection, and their main types are `ServerSideConnection` and
   `ClientConnection`.
-- **`mcrs_minecraft_packet_events`, without `engine_`.** Proposed for rejection. The crate is in
+- **`mcrs_minecraft_packet_events`, without `engine_`.** Rejected. The crate is in
   layer 5, and `engine_` marks that layer, as in `engine_shared`.
 
 ## Risks
@@ -375,8 +384,8 @@ points:
 - Steps 5 and 6 need a build for wasm32.
 - `AGENTS.md` asks for a split of a pull request above about 3k added lines, or across more than
   one crate group. This pull request crosses the groups `network` and `engine`. Most of its lines
-  are moves. Section "Open questions" asks whether the determination of one pull request covers
-  this rule.
+  are moves. The maintainer decided that one pull request holds the change. The body of the pull
+  request gives the evidence of each step.
 
 ## Out of scope
 
@@ -388,13 +397,8 @@ points:
 
 ## Open questions
 
-1. Does the profile "Bot" refuse `wtransport`? Without the refusal, the first reason of
-   `network_server` needs a measurement of compile time.
-2. Does the determination of one pull request cover the split rule of `AGENTS.md` for this
-   change?
-3. The maintainer confirms or corrects the proposed names `network_server`,
-   `engine_packet_events`, `engine_connection` and `client_connection`, and the order of steps 4
-   to 7.
+None. The maintainer answered the three questions of the first text on 2026-12-13. Section
+"Status" records the answers.
 
 ## What would reopen this
 
@@ -423,3 +427,17 @@ the maintainer publishes it. Its objections go here.
 
 2026-12-13: the author proposes this RFD. The maintainer approved the crate map on the same day.
 The state is discussion.
+
+2026-12-13: the maintainer answered the three open questions of the first text.
+
+1. The question whether the profile "Bot" refuses `wtransport`: yes. The maintainer added
+   `wtransport` to the row "Bot" of RFD 51. A compile timing in the body of the pull request is
+   support, not the evidence. The refusal ends when a native client dials a server over
+   WebTransport.
+2. The question whether one pull request covers the split rule of `AGENTS.md` for this change:
+   yes, by the word of the maintainer. The body of the pull request lists each public path that
+   moves and gives the evidence of each step.
+3. The question on the names and the order of the steps of the new crates: the names
+   `network_server`, `engine_packet_events`, `engine_connection` and `client_connection` stand.
+   The order of steps 4 to 8 stands, because a crate of layer 3 cannot depend on a crate of
+   layer 5 in any commit. The feature `bevy` of `network` keeps only the derives.
