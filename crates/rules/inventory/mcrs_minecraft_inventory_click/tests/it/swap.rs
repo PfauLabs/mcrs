@@ -118,6 +118,43 @@ fn itx_jav_010_swap_rows() {
 }
 
 #[test]
+fn inv_mnu_003_swap_buttons_name_the_hotbar_and_the_off_hand() {
+    let s = entry(9);
+    check(
+        ClickKind::Swap,
+        vec![
+            Case {
+                button: 8,
+                ..case(
+                    "the last hotbar button names the last hotbar slot",
+                    Player::new().with(HOTBAR_0 + 8, stone(5)),
+                    9,
+                    vec![swap(entry(HOTBAR_0 + 8), s)],
+                )
+            },
+            Case {
+                button: 39,
+                ..case(
+                    "a button past the hotbar",
+                    Player::new().with(9, stone(5)),
+                    9,
+                    vec![],
+                )
+            },
+            Case {
+                button: 41,
+                ..case(
+                    "a button past the off hand",
+                    Player::new().with(9, stone(5)),
+                    9,
+                    vec![],
+                )
+            },
+        ],
+    );
+}
+
+#[test]
 fn itx_jav_010_row_9_inserts_the_clicked_stack_then_fills_it() {
     let player = Player::new()
         .with(HEAD, pumpkin(1, 1))

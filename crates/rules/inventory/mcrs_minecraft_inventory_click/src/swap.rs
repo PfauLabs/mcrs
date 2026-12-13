@@ -1,9 +1,10 @@
 use mcrs_minecraft_container_click::Click;
 use mcrs_minecraft_container_click::Clicked;
+use mcrs_minecraft_inventory_player::HOTBAR;
+use mcrs_minecraft_inventory_player::OFF_HAND;
 use mcrs_minecraft_inventory_player::Slot;
 use mcrs_minecraft_inventory_player::Stacking;
 use mcrs_minecraft_inventory_player::insert;
-use mcrs_minecraft_inventory_player::swap_button_slot;
 use mcrs_minecraft_inventory_transaction::Op;
 use mcrs_minecraft_inventory_transaction::Planned;
 
@@ -139,4 +140,9 @@ fn insert_held<M: Menu<Slot = S::Slot>, S: Slots>(
         })?;
     }
     Ok(())
+}
+
+fn swap_button_slot(button: u8) -> Option<u16> {
+    let slot = u16::from(button);
+    (HOTBAR.contains(&slot) || slot == OFF_HAND).then_some(slot)
 }
