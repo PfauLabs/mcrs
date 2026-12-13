@@ -1,5 +1,5 @@
 use crate::entries::{Entries, Tooltip};
-use crate::tab_direction::TabDirection;
+use crate::key::TabDirection;
 
 pub const LIST_ROWS: usize = 10;
 

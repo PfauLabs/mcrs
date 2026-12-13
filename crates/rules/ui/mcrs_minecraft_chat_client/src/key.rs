@@ -1,4 +1,3 @@
-use crate::tab_direction::TabDirection;
 use mcrs_minecraft_edit_box::Edit;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -12,4 +11,10 @@ pub enum Key {
     PageDown,
     Copy,
     Edit(Edit),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TabDirection {
+    Forward,
+    Backward,
 }
