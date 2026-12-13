@@ -1,5 +1,6 @@
 use glam::DVec3;
 use glam::IVec3;
+use mcrs_minecraft_numeric::sign;
 use mcrs_voxel::BlockPos;
 use mcrs_voxel::LocalPos;
 use mcrs_voxel::SectionPos;
@@ -74,16 +75,6 @@ pub fn sight_clear<W: CollisionWorld>(
         }
     }
     true
-}
-
-fn sign(value: f64) -> i32 {
-    if value > 0.0 {
-        1
-    } else if value < 0.0 {
-        -1
-    } else {
-        0
-    }
 }
 
 fn segment_hits(start: DVec3, delta: DVec3, min: DVec3, max: DVec3) -> bool {

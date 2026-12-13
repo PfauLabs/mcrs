@@ -3,6 +3,7 @@ use bevy::math::{DVec3, IVec3};
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
+use mcrs_minecraft_numeric::sign;
 use mcrs_minecraft_voxel_shape::Aabb;
 use mcrs_voxel::BlockPos;
 
@@ -90,11 +91,7 @@ fn cast<'s>(
     outline_at: impl Fn(BlockPos) -> &'s [Aabb],
 ) -> Option<BlockHit> {
     let mut cell = eye.floor().as_ivec3();
-    let step = IVec3::new(
-        axis_step(direction.x),
-        axis_step(direction.y),
-        axis_step(direction.z),
-    );
+    let step = IVec3::new(sign(direction.x), sign(direction.y), sign(direction.z));
     let next_boundary = |axis: usize, cell: IVec3| {
         let d = direction[axis];
         if d == 0.0 {
@@ -120,16 +117,6 @@ fn cast<'s>(
         }
         cell[axis] += step[axis];
         t_max[axis] += t_delta[axis];
-    }
-}
-
-fn axis_step(d: f64) -> i32 {
-    if d > 0.0 {
-        1
-    } else if d < 0.0 {
-        -1
-    } else {
-        0
     }
 }
 
