@@ -10,14 +10,24 @@ use crate::frame_uniform::FrameUniform;
 use mcrs_minecraft_entity_library::EntityLibrary;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Access {
+    ReadWrite,
+    ReadOnly,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Slot {
     Frame,
     Table,
-    Storage { read_only: bool },
+    Storage { access: Access },
 }
 
-const READ: Slot = Slot::Storage { read_only: true };
-const WRITE: Slot = Slot::Storage { read_only: false };
+const READ: Slot = Slot::Storage {
+    access: Access::ReadOnly,
+};
+const WRITE: Slot = Slot::Storage {
+    access: Access::ReadWrite,
+};
 
 pub(crate) const SCATTER: [(u32, Slot); 4] = [(0, Slot::Frame), (1, WRITE), (3, WRITE), (17, READ)];
 pub(crate) const CULL: [(u32, Slot); 8] = [
@@ -222,7 +232,7 @@ fn layout(
                     },
                     count: None,
                 },
-                Slot::Storage { read_only } => storage_entry(binding, read_only, visibility),
+                Slot::Storage { access } => storage_entry(binding, access, visibility),
             }
         })
         .collect();
@@ -234,7 +244,10 @@ fn layout(
 
 fn impostor_layouts(device: &Device) -> (BindGroupLayout, BindGroupLayout) {
     let both = ShaderStages::VERTEX_FRAGMENT;
-    let impostor_entries = [uniform_entry(0, both), storage_entry(24, true, both)];
+    let impostor_entries = [
+        uniform_entry(0, both),
+        storage_entry(24, Access::ReadOnly, both),
+    ];
     let impostor_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("entity impostor"),
         entries: &impostor_entries,
@@ -256,12 +269,14 @@ fn impostor_layouts(device: &Device) -> (BindGroupLayout, BindGroupLayout) {
     (impostor_layout, impostor_textures)
 }
 
-fn storage_entry(binding: u32, read_only: bool, visibility: ShaderStages) -> BindGroupLayoutEntry {
+fn storage_entry(binding: u32, access: Access, visibility: ShaderStages) -> BindGroupLayoutEntry {
     BindGroupLayoutEntry {
         binding,
         visibility,
         ty: BindingType::Buffer {
-            ty: BufferBindingType::Storage { read_only },
+            ty: BufferBindingType::Storage {
+                read_only: access == Access::ReadOnly,
+            },
             has_dynamic_offset: false,
             min_binding_size: None,
         },

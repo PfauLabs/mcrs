@@ -7,7 +7,7 @@ use wgpu::{
 use crate::counts_readback::CountsReadback;
 use crate::frame_uniform::FrameUniform;
 use crate::gpu_buffers::{FrameBuffers, SlotBuffers, StaticBuffers, impostor_draws, impostor_list};
-use crate::gpu_layouts::{ARGS, CULL, DRAW, EXPAND, Layouts, POSE, PREPARE, SCATTER, Slot};
+use crate::gpu_layouts::{ARGS, Access, CULL, DRAW, EXPAND, Layouts, POSE, PREPARE, SCATTER, Slot};
 use crate::gpu_pipelines::Pipelines;
 use crate::impostor_atlas::{BakeResources, ImpostorAtlas, SharedBakeResources};
 use mcrs_minecraft_entity_library::{MAX_DEFINITIONS, ScatterEntry};
@@ -112,7 +112,15 @@ impl Binds {
             impostor: bind(
                 "entity impostor",
                 &layouts.impostor,
-                &[(0, Slot::Frame), (24, Slot::Storage { read_only: true })],
+                &[
+                    (0, Slot::Frame),
+                    (
+                        24,
+                        Slot::Storage {
+                            access: Access::ReadOnly,
+                        },
+                    ),
+                ],
             ),
         }
     }

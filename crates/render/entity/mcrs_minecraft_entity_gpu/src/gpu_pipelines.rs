@@ -663,7 +663,11 @@ mod tests {
                         }
                     }
                     naga::AddressSpace::Storage { access } => layouts::Slot::Storage {
-                        read_only: !access.contains(naga::StorageAccess::STORE),
+                        access: if access.contains(naga::StorageAccess::STORE) {
+                            layouts::Access::ReadWrite
+                        } else {
+                            layouts::Access::ReadOnly
+                        },
                     },
                     other => panic!(
                         "{label} {}: binding {} in {other:?} has no slot",
