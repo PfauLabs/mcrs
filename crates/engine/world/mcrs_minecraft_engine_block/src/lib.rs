@@ -15,7 +15,7 @@ mod world_kinds;
 #[cfg(feature = "world-access")]
 pub use cell_volume::CellVolume;
 
-pub use block_break::{BlockBreakSet, eye_position, in_reach, reach};
+pub use block_break::{BlockBreakSet, block_state, eye_position, in_reach, reach};
 pub use block_break_plugin::BlockBreakPlugin;
 pub use block_mail::{BlockMail, BlockOutbox};
 pub use block_simulation::{

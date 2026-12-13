@@ -9,8 +9,10 @@ use mcrs_minecraft_block::definition::{BlockDefinitions, Blocks};
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_support::BlockSupport;
 use mcrs_minecraft_collision_shape::Aabb;
-use mcrs_minecraft_core::{BlockStateNumber, Direction};
-use mcrs_minecraft_engine_block::{BlockBreakSet, UseItemOnRequest, eye_position, in_reach, reach};
+use mcrs_minecraft_core::Direction;
+use mcrs_minecraft_engine_block::{
+    BlockBreakSet, UseItemOnRequest, block_state, eye_position, in_reach, reach,
+};
 use mcrs_minecraft_engine_block_update::BlockSetRequest;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, to};
 use mcrs_minecraft_engine_dimension::InDimension;
@@ -31,9 +33,7 @@ use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_shape::Holds;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_pose::Dimensions;
-use mcrs_minecraft_protocol_clientbound::clientbound::{
-    ClientboundBlockUpdate, ClientboundSystemChatPacket,
-};
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSystemChatPacket;
 use mcrs_minecraft_protocol_field::Hand;
 use mcrs_minecraft_protocol_field::SwingAnimationKind;
 use mcrs_minecraft_resource_id::Id;
@@ -245,7 +245,7 @@ fn place_blocks(
         }
         for pos in [clicked, adjacent] {
             if let Some(state) = block_at(&placed, pos) {
-                packets.write(to(session, block_update(pos, state)));
+                packets.write(to(session, block_state(pos, state)));
             }
         }
     }
@@ -389,13 +389,6 @@ fn height_message(
             overlay: true,
         }),
     ))
-}
-
-fn block_update(pos: BlockPos, state: BlockStateId) -> PacketPayload {
-    PacketPayload::BlockUpdate(ClientboundBlockUpdate {
-        block_pos: pos,
-        block_state_id: BlockStateNumber(state.number()),
-    })
 }
 
 #[cfg(test)]

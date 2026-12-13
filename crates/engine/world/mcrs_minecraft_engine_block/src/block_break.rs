@@ -161,7 +161,8 @@ fn remove_cracks(
     changes.write(destruction(breaker, pos, DESTRUCTION_NONE));
 }
 
-fn block_state(pos: BlockPos, state: BlockStateId) -> PacketPayload {
+#[must_use]
+pub fn block_state(pos: BlockPos, state: BlockStateId) -> PacketPayload {
     PacketPayload::BlockUpdate(ClientboundBlockUpdate {
         block_pos: pos,
         block_state_id: BlockStateNumber(state.number()),
