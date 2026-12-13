@@ -256,6 +256,9 @@ pub fn build_gui_atlas(
     let mut page_origins = Vec::new();
     for (name, source, rect) in placed {
         let width = rect.width() as usize;
+        if width == 0 {
+            continue;
+        }
         for (line, source_row) in source.chunks_exact(width * 4).enumerate() {
             let start =
                 ((rect.min.y as usize + line) * atlas_width as usize + rect.min.x as usize) * 4;
