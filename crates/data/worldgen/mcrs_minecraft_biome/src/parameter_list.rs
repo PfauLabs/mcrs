@@ -81,6 +81,8 @@ pub fn parameter_lists_of(registries: &Registries) -> Option<ParameterLists> {
         .map(|registry| Arc::clone(registry.values()))
 }
 
+mcrs_minecraft_registries::resolve_as_is!(MultiNoiseBiomeSourceParameterList);
+
 #[cfg(test)]
 mod tests {
     use super::*;
