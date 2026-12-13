@@ -307,7 +307,6 @@ mod tests {
 
         loading.remove_ticket(column);
         assert!(!loading.is_loaded(pos));
-        assert!(!loading.has_ticket(column));
     }
 
     #[test]

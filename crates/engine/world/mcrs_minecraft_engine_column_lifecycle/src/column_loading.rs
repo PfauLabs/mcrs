@@ -85,11 +85,6 @@ impl ColumnLoading {
         );
     }
 
-    #[cfg(test)]
-    pub(crate) fn has_ticket(&self, column: ColumnPos) -> bool {
-        self.tickets.contains(column)
-    }
-
     pub fn is_column_loaded(&self, column: ColumnPos) -> bool {
         self.covered.contains(column)
     }
