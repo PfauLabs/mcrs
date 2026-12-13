@@ -204,11 +204,11 @@ pub fn reconcile_columns(
             let Some(slot) = column_index.0.get_mut(&col_pos) else {
                 continue;
             };
-            assert!(
-                slot.section_count > 0,
-                "column {col_pos:?} counts fewer sections than it holds",
-            );
-            slot.section_count -= 1;
+            let Some(left) = slot.section_count.checked_sub(1) else {
+                tracing::error!(?col_pos, "column counts fewer sections than it holds");
+                continue;
+            };
+            slot.section_count = left;
             let column_entity = slot.entity;
             let emptied = slot.section_count == 0;
             if let Ok(mut sections) = columns.get_mut(column_entity) {

@@ -121,7 +121,7 @@ impl BlockTile {
                     *held = section;
                 }
             }
-            Err(slot) => self.sections.insert(slot, section),
+            Err(slot) => self.sections.insert(slot.min(self.sections.len()), section),
         }
         self.relist();
     }
