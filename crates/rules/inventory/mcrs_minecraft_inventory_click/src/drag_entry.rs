@@ -1,10 +1,7 @@
-use mcrs_minecraft_inventory_transaction::Planned;
-
-use crate::Menu;
-use crate::Slots;
-use crate::view::Seat;
-use crate::view::View;
+use crate::view::{Seat, View};
+use crate::{Menu, Slots};
 use mcrs_minecraft_inventory_drag::DragEntry;
+use mcrs_minecraft_inventory_transaction::Planned;
 
 #[must_use]
 pub fn stays_in_drag<M, S>(menu: &M, slots: &S, index: u16) -> Option<DragEntry>
@@ -46,4 +43,17 @@ fn holds<M: Menu<Slot = S::Slot>, S: Slots>(
         None => true,
         Some(held) => view.same(held, carried) && held.count <= carried.max,
     }
+}
+
+#[must_use]
+pub fn joins_drag<M, S>(menu: &M, slots: &S, index: u16) -> Option<DragEntry>
+where
+    M: Menu<Slot = S::Slot>,
+    S: Slots,
+{
+    let view = View { menu, slots };
+    let carried = view.cursor().ok()?.stack?;
+    let target = view.entry(index).ok()?;
+    let entry = drag_entry(&view, index, &target, carried)?;
+    view.place(&target, carried).then_some(entry)
 }

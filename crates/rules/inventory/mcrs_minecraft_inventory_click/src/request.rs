@@ -1,24 +1,10 @@
-use crate::ClickError;
-use crate::ClickPlayer;
-use crate::Menu;
-use crate::Operations;
-use crate::Slots;
-use crate::drag_click;
-use crate::pick_up;
-use crate::pick_up::MouseButton;
-use crate::pick_up::drop_cursor;
-use crate::seen::Seen;
-use crate::swap;
-use crate::view::Ops;
-use crate::view::Seat;
-use crate::view::View;
-use mcrs_minecraft_container_click::Click;
-use mcrs_minecraft_container_click::ClickKind;
-use mcrs_minecraft_container_click::Clicked;
+use crate::pick_up::{MouseButton, drop_cursor};
+use crate::view::{Ops, Seat, Seen, View};
+use crate::{ClickError, ClickPlayer, Menu, Operations, Slots, drag_click, pick_up, swap};
+use mcrs_minecraft_container_click::{Click, ClickKind, Clicked};
 use mcrs_minecraft_inventory_drag::Drag;
 use mcrs_minecraft_inventory_player::PlayerMode;
-use mcrs_minecraft_inventory_transaction::Op;
-use mcrs_minecraft_inventory_transaction::Planned;
+use mcrs_minecraft_inventory_transaction::{Op, Planned};
 
 pub fn request<M, S>(
     click: Click,

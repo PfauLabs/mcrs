@@ -1,25 +1,14 @@
-use mcrs_minecraft_container_click::Click;
-use mcrs_minecraft_container_click::Clicked;
+use mcrs_minecraft_container_click::{Click, Clicked};
 use mcrs_minecraft_inventory_player::PlayerMode;
-use mcrs_minecraft_inventory_transaction::Op;
-use mcrs_minecraft_inventory_transaction::Planned;
+use mcrs_minecraft_inventory_transaction::{Op, Planned};
 
-use crate::ClickError;
-use crate::ClickPlayer;
-use crate::Menu;
-use crate::Slots;
-use crate::pick_up;
+use crate::drag_entry::drag_entry;
 use crate::pick_up::MouseButton;
-use crate::stays_in_drag;
-use crate::view::Ops;
-use crate::view::Seat;
-use crate::view::View;
-use mcrs_minecraft_inventory_drag::Drag;
-use mcrs_minecraft_inventory_drag::DragEntry;
-use mcrs_minecraft_inventory_drag::DragKind;
-use mcrs_minecraft_inventory_drag::DragSplit;
-use mcrs_minecraft_inventory_drag::DragStage;
-use mcrs_minecraft_inventory_drag::EntryPreview;
+use crate::view::{Ops, Seat, View};
+use crate::{ClickError, ClickPlayer, Menu, Slots, pick_up};
+use mcrs_minecraft_inventory_drag::{
+    Drag, DragEntry, DragKind, DragSplit, DragStage, EntryPreview,
+};
 
 #[derive(Clone, Copy)]
 enum Step {
@@ -89,7 +78,7 @@ fn admits<M: Menu<Slot = S::Slot>, S: Slots>(
     target: &Seat<S>,
     carried: Planned<S::Stack>,
 ) -> bool {
-    stays_in_drag::drag_entry(view, index, target, carried).is_some() && view.place(target, carried)
+    drag_entry(view, index, target, carried).is_some() && view.place(target, carried)
 }
 
 fn end<M: Menu<Slot = S::Slot>, S: Slots>(
