@@ -10,9 +10,9 @@ use mcrs_minecraft_engine_inventory_menu::MenuCommandsExt;
 use mcrs_minecraft_engine_inventory_menu::MenuParts;
 use mcrs_minecraft_engine_inventory_menu::MenuTitle;
 use mcrs_minecraft_engine_inventory_menu::Menus;
+use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_inventory_menu::MenuLayout;
-use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_player_holders::PlayerHolders;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundOpenScreen;
 

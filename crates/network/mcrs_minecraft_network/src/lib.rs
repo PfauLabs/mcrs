@@ -2,8 +2,6 @@
 pub mod browser;
 #[cfg(all(feature = "bevy", not(target_family = "wasm")))]
 pub mod connect;
-#[cfg(feature = "bevy")]
-pub mod event;
 mod forwarding_secret;
 pub mod identity;
 mod inbound;
@@ -14,8 +12,6 @@ pub mod join;
 pub mod lan;
 #[cfg(all(feature = "bevy", not(target_family = "wasm")))]
 mod listen;
-#[cfg(feature = "bevy")]
-pub mod metrics;
 mod outbound;
 pub mod packet_io;
 mod ping_limits;

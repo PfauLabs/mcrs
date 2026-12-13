@@ -1,9 +1,9 @@
 use crate::persisted_registry::PersistedSnapshot;
 use bevy_ecs::message::Message;
 use bytes::Bytes;
+use mcrs_minecraft_engine_packet_events::Trigger;
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_network::Instant;
-use mcrs_minecraft_network::event::Trigger;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use std::sync::Arc;
 

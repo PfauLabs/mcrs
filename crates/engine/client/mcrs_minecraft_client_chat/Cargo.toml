@@ -26,7 +26,7 @@ mcrs_minecraft_environment_key.workspace = true
 mcrs_minecraft_game_registries.workspace = true
 mcrs_minecraft_item.workspace = true
 mcrs_minecraft_keys.workspace = true
-mcrs_minecraft_network = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_engine_packet_events.workspace = true
 mcrs_minecraft_protocol.workspace = true
 mcrs_minecraft_protocol_clientbound.workspace = true
 mcrs_minecraft_protocol_serverbound.workspace = true

@@ -2,8 +2,8 @@ use crate::loaded_client::UnloadedClient;
 use bevy_app::{App, Plugin};
 use bevy_ecs::prelude::{Component, DetectChangesMut, Entity, On, Query, With, Without};
 use mcrs_minecraft_engine_entity::Player;
+use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_session::Owner;
-use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundInteract, ServerboundPlayerInput,
 };

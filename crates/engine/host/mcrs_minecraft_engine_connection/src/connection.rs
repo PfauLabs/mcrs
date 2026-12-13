@@ -1,6 +1,6 @@
 use crate::InboundPacketRate;
 use bevy_ecs::prelude::Component;
-use mcrs_minecraft_network::metrics::Malformed;
+use mcrs_minecraft_engine_packet_events::Malformed;
 use mcrs_minecraft_network::{ConnectionState, RawConnection};
 use mcrs_minecraft_protocol::packets::login::clientbound::ClientboundLoginDisconnect;
 use mcrs_minecraft_protocol::packets::{configuration, game};

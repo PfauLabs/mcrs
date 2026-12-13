@@ -2,7 +2,7 @@ use bevy_app::FixedUpdate;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 use mcrs_minecraft_engine_item::HolderCommandsExt;
-use mcrs_minecraft_network::event::Received;
+use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundContainerClose;
 use mcrs_minecraft_wire::Encode;
 use mcrs_minecraft_wire::VarInt;

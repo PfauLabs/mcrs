@@ -5,6 +5,7 @@ use mcrs_minecraft_client_player::apply_entity_data;
 use mcrs_minecraft_client_session::{InSession, JoinedGame, Player};
 use mcrs_minecraft_engine_entity_motion_state::MotionKind;
 use mcrs_minecraft_engine_entity_motion_state::MotionState;
+use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_entity_attribute::{AttributeInstances, InstanceChange};
 use mcrs_minecraft_entity_key::{Cause, EntityUuid};
 use mcrs_minecraft_entity_tick::EntityState;
@@ -16,7 +17,6 @@ use mcrs_minecraft_entity_visual::{
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_motion_state::{Body, MotionRow};
-use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundAddEntity, ClientboundDamageEvent, ClientboundEntityEvent, ClientboundHurtAnimation,
     ClientboundLogin, ClientboundRemoveEntities, ClientboundRespawn, ClientboundRotateHead,

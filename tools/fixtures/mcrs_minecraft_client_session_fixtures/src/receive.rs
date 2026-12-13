@@ -2,7 +2,7 @@ use anyhow::Context as _;
 use bevy::app::App;
 use bevy::ecs::entity::Entity;
 use mcrs_minecraft_client_session::GAME_CLIENTBOUND;
-use mcrs_minecraft_network::metrics::PacketDispatcher;
+use mcrs_minecraft_engine_packet_events::PacketDispatcher;
 use mcrs_minecraft_protocol::{Encode, Packet};
 
 pub fn receive<P: Packet + Encode>(

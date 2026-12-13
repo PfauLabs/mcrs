@@ -8,6 +8,7 @@ use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarge
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_item::ItemCommandsExt;
 use mcrs_minecraft_engine_item::StackCommandsExt;
+use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_engine_shared::PersistedSnapshot;
 use mcrs_minecraft_engine_slots::Selected;
@@ -19,7 +20,6 @@ use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::PatchEntry;
 use mcrs_minecraft_item_stack::UndecodedValue;
-use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundSetCarriedItem;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_wire::Encode;

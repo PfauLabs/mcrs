@@ -5,9 +5,9 @@ use mcrs_minecraft_engine_bridge::{
     BridgePlugin, HostAnchorRef, Latency, OutboundFlush, dispatch_encode,
 };
 use mcrs_minecraft_engine_host::HostNoticeSystems;
+use mcrs_minecraft_engine_packet_events::Triggers;
+use mcrs_minecraft_engine_packet_events::{PacketDispatcher, PlayTable};
 use mcrs_minecraft_engine_session::{PlayerSessionCounter, Session, SessionAnchors};
-use mcrs_minecraft_network::event::Triggers;
-use mcrs_minecraft_network::metrics::{PacketDispatcher, PlayTable};
 use mcrs_minecraft_protocol_serverbound::table::game_serverbound;
 
 use crate::backlog;

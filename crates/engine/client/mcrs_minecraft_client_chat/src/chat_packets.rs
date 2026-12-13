@@ -4,9 +4,9 @@ use mcrs_minecraft_chat_client::Tag;
 use mcrs_minecraft_client_connection::{ConnectionEnd, close_connection_later};
 use mcrs_minecraft_client_world::{GuiTick, server_text};
 use mcrs_minecraft_command::Source;
+use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_game_registries::chat_type::{ChatParameter, ChatType};
 use mcrs_minecraft_item::Text;
-use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_protocol::Packet;
 use mcrs_minecraft_protocol_clientbound::chat::{CompletionAction, FilterMask};
 use mcrs_minecraft_protocol_clientbound::clientbound::{

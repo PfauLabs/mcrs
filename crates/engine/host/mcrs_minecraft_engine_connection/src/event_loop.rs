@@ -3,8 +3,8 @@ use bevy_ecs::change_detection::ResMut;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::prelude::Commands;
 use bevy_ecs::system::{Populated, Res};
+use mcrs_minecraft_engine_packet_events::PacketDispatcher;
 use mcrs_minecraft_network::ConnectionState;
-use mcrs_minecraft_network::metrics::PacketDispatcher;
 use tracing::warn;
 
 pub const PRE_GAME_FRAMES_PER_PASS: usize = 16;

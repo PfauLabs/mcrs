@@ -5,8 +5,8 @@ use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::{IntoScheduleConfigs, SystemSet};
 use bevy_ecs::system::Res;
 use bevy_ecs::world::{Mut, World};
+use mcrs_minecraft_engine_packet_events::PacketDispatcher;
 use mcrs_minecraft_nbt::NbtBudget;
-use mcrs_minecraft_network::metrics::PacketDispatcher;
 use mcrs_minecraft_network::{
     ConnectionState, ListenSettings, RawConnection, default_favicon, listen,
 };

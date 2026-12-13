@@ -1,0 +1,22 @@
+[package]
+name = "mcrs_minecraft_engine_packet_events"
+description = "The packet events and the dispatch table: the received packet event, its trigger, the packet dispatcher, the play table, the counts of each table and the malformed frame"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+bevy_ecs.workspace = true
+bytes.workspace = true
+mcrs_minecraft_nbt.workspace = true
+mcrs_minecraft_protocol.workspace = true
+mcrs_minecraft_text.workspace = true
+tracing.workspace = true
+
+[target.'cfg(target_family = "wasm")'.dependencies]
+web-time = "1"

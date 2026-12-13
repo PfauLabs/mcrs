@@ -1,7 +1,7 @@
 use bevy::prelude::*;
+use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_entity_attribute::{AttributeInstances, InstanceChange};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundLogin, ClientboundRespawn, ClientboundUpdateAttributes,
 };

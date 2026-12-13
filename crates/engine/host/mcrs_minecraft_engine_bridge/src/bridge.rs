@@ -52,7 +52,7 @@ use bytes::{BufMut, Bytes, BytesMut};
 use mcrs_minecraft_engine_connection::BridgeTelemetry;
 use mcrs_minecraft_engine_connection::{InboundPacketRate, InboundRateLimit};
 use mcrs_minecraft_engine_connection::{NetworkRuntime, ServerSideConnection};
-use mcrs_minecraft_network::metrics::{Malformed, PacketDispatcher};
+use mcrs_minecraft_engine_packet_events::{Malformed, PacketDispatcher};
 use mcrs_minecraft_network::{
     ConnectionState, Instant, PingLimits, PlayPings, RawConnection, SharedAppend, SharedFrames,
     WriterWakes,

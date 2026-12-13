@@ -16,11 +16,11 @@ use mcrs_minecraft_engine_connection::BridgeTelemetry;
 use mcrs_minecraft_engine_connection::run_event_loop;
 use mcrs_minecraft_engine_connection::{InboundPacketRate, InboundRateLimit};
 use mcrs_minecraft_engine_connection::{NetworkPlugin, ServerSideConnection};
+use mcrs_minecraft_engine_packet_events::PacketDispatcher;
+use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_session::{Place, PlayerSessionCounter, Session, SessionPlacement};
 use mcrs_minecraft_engine_shared::InboundPlayerPacket;
 use mcrs_minecraft_nbt::NbtBudget;
-use mcrs_minecraft_network::event::Received;
-use mcrs_minecraft_network::metrics::PacketDispatcher;
 use mcrs_minecraft_network::{ConnectionState, ReceivedPacket};
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::LoginVersion;
@@ -281,7 +281,7 @@ fn row_without_structure() -> i32 {
         .expect("a serverbound game row without a structure") as i32
 }
 
-fn game_counts(world: &World) -> &mcrs_minecraft_network::metrics::TableCounts {
+fn game_counts(world: &World) -> &mcrs_minecraft_engine_packet_events::TableCounts {
     world
         .resource::<PacketDispatcher>()
         .counts(ConnectionState::Game)

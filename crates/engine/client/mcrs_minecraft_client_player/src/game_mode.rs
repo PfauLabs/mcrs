@@ -1,8 +1,8 @@
 use crate::abilities;
 use bevy::prelude::*;
 use mcrs_minecraft_client_session::{JoinedGame, Player};
+use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_game_mode::{Abilities, PlayerGameMode, PreviousGameMode};
-use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundEntityEvent, ClientboundGameEvent, ClientboundLogin, ClientboundRespawn,
 };
@@ -101,9 +101,9 @@ fn on_entity_event(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use mcrs_minecraft_engine_packet_events::PacketDispatcher;
     use mcrs_minecraft_game_mode::{GameMode, OptGameMode};
     use mcrs_minecraft_network::ConnectionState;
-    use mcrs_minecraft_network::metrics::PacketDispatcher;
     use mcrs_minecraft_protocol::{Encode, Packet, VarInt};
     use mcrs_minecraft_resource_id::Id;
 

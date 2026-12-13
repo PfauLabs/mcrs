@@ -17,6 +17,7 @@ bevy_ecs.workspace = true
 bytes.workspace = true
 mcrs_minecraft_core.workspace = true
 mcrs_minecraft_lang.workspace = true
+mcrs_minecraft_engine_packet_events.workspace = true
 mcrs_minecraft_network = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_protocol.workspace = true
 mcrs_minecraft_text.workspace = true

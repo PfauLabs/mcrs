@@ -40,6 +40,7 @@ mcrs_minecraft_gui_primitives.workspace = true
 mcrs_minecraft_gui_scene.workspace = true
 mcrs_minecraft_item.workspace = true
 mcrs_minecraft_nbt_serde.workspace = true
+mcrs_minecraft_engine_packet_events.workspace = true
 mcrs_minecraft_network = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_pose.workspace = true
 mcrs_minecraft_profile.workspace = true

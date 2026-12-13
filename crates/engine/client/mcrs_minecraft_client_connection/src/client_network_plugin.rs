@@ -10,7 +10,7 @@ use crate::join::{
 use bevy_app::{App, Plugin, Update};
 use bevy_ecs::schedule::common_conditions::on_message;
 use bevy_ecs::schedule::{IntoScheduleConfigs, SystemSet};
-use mcrs_minecraft_network::metrics::PlayTable;
+use mcrs_minecraft_engine_packet_events::PlayTable;
 #[cfg(not(target_family = "wasm"))]
 use tokio::runtime::Runtime;
 
@@ -104,9 +104,9 @@ mod tests {
     use bevy_ecs::resource::Resource;
     use bytes::{Bytes, BytesMut};
     use mcrs_minecraft_core::VERSION;
-    use mcrs_minecraft_network::event::Received;
+    use mcrs_minecraft_engine_packet_events::PacketDispatcher;
+    use mcrs_minecraft_engine_packet_events::Received;
     use mcrs_minecraft_network::join::Configuration;
-    use mcrs_minecraft_network::metrics::PacketDispatcher;
     use mcrs_minecraft_network::{
         ConnectionState, Instant, OutboundReceiver, RawConnection, ReceivedPacket,
     };

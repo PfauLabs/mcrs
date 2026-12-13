@@ -1,7 +1,7 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::{Message, MessageWriter};
 use bevy_ecs::observer::On;
-use mcrs_minecraft_network::event::Received;
+use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_protocol_serverbound::serverbound::{
     ClientCommandAction, ServerboundClientCommand,
 };

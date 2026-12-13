@@ -5,11 +5,11 @@ use mcrs_minecraft_client_connection::ConnectionEnded;
 use mcrs_minecraft_client_player::LocalPlayerBody;
 use mcrs_minecraft_client_session::{SessionSet, session_boundary};
 use mcrs_minecraft_engine_entity_visual::HostEntity;
+use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_view::{PlayerModel, PlayerSkin};
 use mcrs_minecraft_entity_visual::{ClientEntity, NameText};
 use mcrs_minecraft_gui_figure::InventoryFigure;
-use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_profile::PlayerModelType;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundPlayerInfoRemove, ClientboundPlayerInfoUpdate,

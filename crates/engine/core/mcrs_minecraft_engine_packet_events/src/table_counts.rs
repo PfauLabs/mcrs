@@ -1,0 +1,156 @@
+use crate::received::{Trigger, Triggers};
+use mcrs_minecraft_protocol::packets::table::{Decoded, Table};
+use mcrs_minecraft_protocol::{ConnectionState, LoginVersion, PacketSide};
+use mcrs_minecraft_text::Text;
+use tracing::trace;
+
+pub(crate) type Check =
+    fn(i32, &mut &[u8], &mut Triggers) -> mcrs_minecraft_protocol::Result<Decoded<Trigger>>;
+
+#[derive(Debug)]
+pub struct TableCounts {
+    table: &'static Table,
+    check: Check,
+    login_version: Option<LoginVersion>,
+    failures: Box<[u64]>,
+    unknown: u64,
+}
+
+impl TableCounts {
+    pub(crate) fn new(table: &'static Table, check: Check) -> Self {
+        Self {
+            table,
+            check,
+            login_version: None,
+            failures: vec![0; table.names.len()].into_boxed_slice(),
+            unknown: 0,
+        }
+    }
+
+    pub(crate) fn of_login(version: LoginVersion, table: &'static Table, check: Check) -> Self {
+        Self {
+            login_version: Some(version),
+            ..Self::new(table, check)
+        }
+    }
+
+    pub(crate) fn serves(&self, version: LoginVersion, state: ConnectionState) -> bool {
+        self.table.state == state && self.login_version.is_none_or(|own| own == version)
+    }
+
+    pub fn failures(&self, row: usize) -> u64 {
+        self.failures.get(row).copied().unwrap_or(0)
+    }
+
+    pub fn failures_total(&self) -> u64 {
+        self.failures.iter().sum()
+    }
+
+    pub fn unknown(&self) -> u64 {
+        self.unknown
+    }
+
+    pub fn record(&mut self, id: i32, body: &[u8]) -> Result<Option<Trigger>, Malformed> {
+        let mut r = body;
+        let (row, cause, detail) = match (self.check)(id, &mut r, &mut Triggers) {
+            Ok(Decoded::Packet(trigger)) if r.is_empty() => return Ok(Some(trigger)),
+            Ok(Decoded::NotImplemented(name)) => {
+                trace!(
+                    "inbound packet: {:?} {name} has no structure",
+                    self.table.state
+                );
+                return Ok(None);
+            }
+            Ok(Decoded::Unknown(id)) => (
+                None,
+                format!("{DECODER_EXCEPTION}: Received unknown packet id {id}"),
+                format!("unknown id {id}"),
+            ),
+            Ok(Decoded::Packet(_)) => {
+                let packet = self.packet_type(id);
+                let protocol = protocol_id(self.table.state);
+                let extra = r.len();
+                (
+                    Some(id),
+                    format!(
+                        "{DECODER_EXCEPTION}: java.io.IOException: Packet {protocol}/{packet} was larger than I expected, found {extra} bytes extra whilst reading packet {packet}"
+                    ),
+                    format!("{}: {extra} bytes left over", self.name(id)),
+                )
+            }
+            Err(error) => (
+                Some(id),
+                self.decode_failure(id),
+                format!("{}: {error:#}", self.name(id)),
+            ),
+        };
+        Err(self.fail(row, cause, detail))
+    }
+
+    pub(crate) fn fail(&mut self, row: Option<i32>, cause: String, detail: String) -> Malformed {
+        let count = match row {
+            None => Some(&mut self.unknown),
+            Some(id) => usize::try_from(id)
+                .ok()
+                .and_then(|row| self.failures.get_mut(row)),
+        };
+        let first = count.is_some_and(|count| {
+            *count += 1;
+            *count == 1
+        });
+        Malformed {
+            cause,
+            log: first.then(|| format!("inbound packet: {:?} {detail}", self.table.state)),
+        }
+    }
+
+    pub(crate) fn decode_failure(&self, id: i32) -> String {
+        format!(
+            "{DECODER_EXCEPTION}: Failed to decode packet '{}'",
+            self.packet_type(id)
+        )
+    }
+
+    pub(crate) fn name(&self, id: i32) -> &'static str {
+        usize::try_from(id)
+            .ok()
+            .and_then(|row| self.table.names.get(row))
+            .copied()
+            .unwrap_or_default()
+    }
+
+    fn packet_type(&self, id: i32) -> String {
+        let side = match self.table.side {
+            PacketSide::Clientbound => "clientbound",
+            PacketSide::Serverbound => "serverbound",
+        };
+        format!("{side}/minecraft:{}", self.name(id))
+    }
+}
+
+pub(crate) const DECODER_EXCEPTION: &str = "io.netty.handler.codec.DecoderException";
+
+fn protocol_id(state: ConnectionState) -> &'static str {
+    match state {
+        ConnectionState::Handshaking => "handshake",
+        ConnectionState::Status => "status",
+        ConnectionState::Login => "login",
+        ConnectionState::Configuration => "configuration",
+        ConnectionState::Game => "play",
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Malformed {
+    pub cause: String,
+    pub log: Option<String>,
+}
+
+impl Malformed {
+    pub fn reason(&self) -> Text {
+        Text::translate(
+            "disconnect.genericReason",
+            [Text::text(format!("Internal Exception: {}", self.cause))],
+        )
+    }
+}

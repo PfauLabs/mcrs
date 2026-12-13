@@ -22,7 +22,6 @@ use mcrs_minecraft_item_shape::{EntryRef, NameLookup, NameTable, ValueView, Valu
 use mcrs_minecraft_item_stack::{Count, ItemTemplate, Kind};
 use mcrs_minecraft_item_table::{ItemTable, StackWithTable};
 use mcrs_minecraft_network::ConnectionState;
-use mcrs_minecraft_network::event;
 use mcrs_minecraft_protocol::Encode;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundRespawn;
 use mcrs_minecraft_protocol_field::player::PlayerSpawnInfo;
@@ -133,10 +132,9 @@ fn receive_respawn(
     let mut bytes = Vec::new();
     packet.encode(&mut bytes).unwrap();
     app.world_mut()
-        .trigger(event::Received::<ClientboundRespawn>::new(
-            connection,
-            Bytes::from(bytes),
-        ));
+        .trigger(mcrs_minecraft_engine_packet_events::Received::<
+            ClientboundRespawn,
+        >::new(connection, Bytes::from(bytes)));
     app.world_mut().flush();
     app.update();
 }

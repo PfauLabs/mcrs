@@ -28,7 +28,6 @@ use mcrs_minecraft_item::Items;
 use mcrs_minecraft_item_registries::item_table_inputs::ItemTableInputs;
 use mcrs_minecraft_item_registries::loaded_items::LoadedItems;
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_network::event;
 use mcrs_minecraft_player_holders::PlayerHoldersPlugin;
 use mcrs_minecraft_protocol::Packet;
 use mcrs_minecraft_protocol::packets::configuration::clientbound::{
@@ -292,7 +291,7 @@ fn load_server_registries(
 }
 
 fn replace_server_tags(
-    event: On<event::Received<ClientboundUpdateTags<'static>>>,
+    event: On<mcrs_minecraft_engine_packet_events::Received<ClientboundUpdateTags<'static>>>,
     mut connections: Query<&mut LastConfiguration>,
     corpus: Option<Res<LocalCorpus>>,
     assets: Res<AssetServer>,
