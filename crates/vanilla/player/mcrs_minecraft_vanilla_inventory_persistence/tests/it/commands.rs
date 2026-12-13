@@ -8,9 +8,6 @@ use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_inventory_file::PlayerItems;
 use mcrs_minecraft_inventory_menu::MenuEntry;
 use mcrs_minecraft_inventory_menu::MenuLayout;
-use mcrs_minecraft_item_stack::Count;
-use mcrs_minecraft_item_stack::ItemStack;
-use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_menu_key::menu_keys::MenuType;
 use mcrs_minecraft_player_holders::HandAction;
 use mcrs_minecraft_vanilla_inventory::PlayerInventories;
@@ -24,11 +21,8 @@ use crate::fixture::holders;
 use crate::fixture::patched_stone;
 use crate::fixture::put;
 use crate::fixture::restore;
+use crate::fixture::stack;
 use crate::fixture::stacks;
-
-fn stack(kind: Kind, count: u8) -> ItemStack {
-    ItemStack::new(kind, Count::new(count).expect("a count above 0"))
-}
 
 #[test]
 fn clear_items_despawns_the_stacks_of_the_four_holders() {

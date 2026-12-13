@@ -92,6 +92,10 @@ pub fn saved(name: &str, count: i32) -> NbtCompound {
     saved
 }
 
+pub fn stack(kind: Kind, count: u8) -> ItemStack {
+    ItemStack::new(kind, Count::new(count).expect("a count above 0"))
+}
+
 pub fn slotted(slot: i8, name: &str, count: i32) -> NbtCompound {
     let mut saved = NbtCompound::new();
     saved.put("Slot", NbtTag::Byte(slot));

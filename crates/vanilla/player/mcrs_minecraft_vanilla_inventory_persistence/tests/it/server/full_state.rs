@@ -17,7 +17,6 @@ use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::ItemStack;
-use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_item_stack::PatchEntry;
 use mcrs_minecraft_item_stack::UndecodedValue;
 use mcrs_minecraft_network::event::Received;
@@ -37,6 +36,7 @@ use crate::server::fixture::named_stone;
 use crate::server::fixture::restore;
 use crate::server::fixture::saved;
 use crate::server::fixture::slotted;
+use crate::server::fixture::stack;
 
 const SESSION: PlayerSession = PlayerSession(7);
 
@@ -52,13 +52,6 @@ fn sent(world: &mut World) -> Vec<PacketPayload> {
             packet.data
         })
         .collect()
-}
-
-fn stack(kind: Kind, count: u8) -> Option<ItemStack> {
-    Some(ItemStack::new(
-        kind,
-        Count::new(count).expect("a count above 0"),
-    ))
 }
 
 #[test]
@@ -233,7 +226,13 @@ fn inv_syn_005_a_joined_player_gets_its_full_state_and_a_later_restore_sends_onl
 
     let sync = first_menu_sync(world, player);
     assert_eq!(sync.state_id().get(), 1);
-    let expected = [None, stack(STONE, 1), stack(DIRT, 2), stack(STONE, 5), None];
+    let expected = [
+        None,
+        Some(stack(STONE, 1)),
+        Some(stack(DIRT, 2)),
+        Some(stack(STONE, 5)),
+        None,
+    ];
     let entries = [0, 5, 9, 36].map(ViewSlot::Menu).into_iter();
     for (entry, expected) in entries.chain([ViewSlot::Cursor]).zip(&expected) {
         let view = sync.view().entry(entry);

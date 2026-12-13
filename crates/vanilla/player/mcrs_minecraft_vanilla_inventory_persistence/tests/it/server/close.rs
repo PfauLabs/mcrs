@@ -2,9 +2,6 @@ use bevy_app::FixedUpdate;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 use mcrs_minecraft_engine_item::HolderCommandsExt;
-use mcrs_minecraft_item_stack::Count;
-use mcrs_minecraft_item_stack::ItemStack;
-use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundContainerClose;
 use mcrs_minecraft_wire::Encode;
@@ -22,6 +19,7 @@ use crate::server::fixture::app;
 use crate::server::fixture::dropped;
 use crate::server::fixture::holders;
 use crate::server::fixture::put;
+use crate::server::fixture::stack;
 use crate::server::fixture::stacks;
 
 pub(crate) fn close(world: &mut World, player: Entity) {
@@ -36,13 +34,6 @@ pub(crate) fn close(world: &mut World, player: Entity) {
     ));
     world.flush();
     world.run_schedule(FixedUpdate);
-}
-
-fn stack(kind: Kind, count: u8) -> Option<ItemStack> {
-    Some(ItemStack::new(
-        kind,
-        Count::new(count).expect("a count above 0"),
-    ))
 }
 
 #[test]
@@ -79,8 +70,8 @@ fn inv_cls_001_a_close_drops_what_finds_no_room() {
     let world = app.world_mut();
     let player = joined(world);
     let holders = holders(world, player);
-    let mut inventory = vec![stack(DIRT, 64); 36];
-    inventory[0] = stack(STONE, 60);
+    let mut inventory = vec![Some(stack(DIRT, 64)); 36];
+    inventory[0] = Some(stack(STONE, 60));
     inventory.resize(41, None);
     world.commands().entity(player).load_inventory(inventory);
     world.flush();

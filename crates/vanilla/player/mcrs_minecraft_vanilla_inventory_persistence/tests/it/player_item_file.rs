@@ -1,3 +1,5 @@
+use crate::fixture::saved;
+use crate::fixture::slotted;
 use bevy_app::App;
 use bevy_ecs::entity::Entity;
 use mcrs_minecraft_core::VERSION;
@@ -81,16 +83,6 @@ fn compound(entries: Vec<(&str, NbtTag)>) -> NbtTag {
 
 fn list_of(values: Vec<NbtTag>) -> NbtTag {
     NbtTag::List(values)
-}
-
-fn stack(id: &str, count: i32) -> Vec<(&str, NbtTag)> {
-    vec![("id", s(id)), ("count", NbtTag::Int(count))]
-}
-
-fn slot_stack(slot: i8, id: &str, count: i32) -> NbtTag {
-    let mut entries = vec![("Slot", NbtTag::Byte(slot))];
-    entries.extend(stack(id, count));
-    compound(entries)
 }
 
 fn flags(keys: &[&'static str], value: i8) -> Vec<(&'static str, NbtTag)> {
@@ -211,7 +203,7 @@ fn vanilla_player() -> NbtCompound {
         (
             "equipment",
             compound(vec![
-                ("offhand", compound(stack("minecraft:shield", 1))),
+                ("offhand", NbtTag::Compound(saved("shield", 1))),
                 (
                     "chest",
                     compound(vec![
@@ -261,9 +253,9 @@ fn vanilla_player() -> NbtCompound {
         (
             "Inventory",
             list_of(vec![
-                slot_stack(0, "minecraft:diamond_sword", 1),
-                slot_stack(9, "minecraft:cobblestone", 64),
-                slot_stack(35, "minecraft:cobblestone", 2),
+                NbtTag::Compound(slotted(0, "diamond_sword", 1)),
+                NbtTag::Compound(slotted(9, "cobblestone", 64)),
+                NbtTag::Compound(slotted(35, "cobblestone", 2)),
             ]),
         ),
         ("SelectedItemSlot", NbtTag::Int(0)),
