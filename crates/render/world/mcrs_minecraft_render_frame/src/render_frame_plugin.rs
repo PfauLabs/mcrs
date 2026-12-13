@@ -7,13 +7,11 @@ use bevy::shader::{Shader, load_shader_library};
 
 use mcrs_minecraft_render_format::{GBUFFER_ENCODE_WGSL, VISIBILITY_WGSL};
 
-use crate::brightness::Brightness;
 use crate::camera_origin::CameraOrigin;
-use crate::improved_fog::ImprovedFog;
-use crate::improved_transparency::ImprovedTransparency;
 use crate::render_path::RenderPath;
 use crate::terrain_shade::TerrainShade;
 use crate::timestamps::PassTimestamps;
+use crate::video_options::{Brightness, ImprovedFog, ImprovedTransparency};
 use crate::world_frame_view::{WorldFrameViewSystems, write_frame_view};
 use crate::world_pass::WorldPass;
 
