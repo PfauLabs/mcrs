@@ -1,12 +1,10 @@
 use crate::gui_atlas_error::GuiAtlasError;
 use crate::gui_atlas_layout::GuiAtlasLayout;
-use crate::gui_image_handles::GuiImageHandles;
 use crate::gui_images::GuiImages;
 use crate::gui_sprite_id::GuiSpriteId;
 use crate::gui_texture_id::GuiTextureId;
 use crate::sprite::{GuiSprite, Scaling};
-use crate::stitch_request::StitchRequest;
-use crate::stitch_requests::StitchRequests;
+use crate::stitch_request::{StitchRequest, StitchRequests};
 use bevy::asset::RenderAssetUsages;
 use bevy::image::{ImageAddressMode, ImageFilterMode, ImageSampler, ImageSamplerDescriptor};
 use bevy::math::{IRect, IVec2, UVec2};
@@ -15,6 +13,12 @@ use mcrs_minecraft_font::{CELL, COLUMNS, Font, MISSING_GLYPH_SIZE, ROWS, missing
 use mcrs_minecraft_resource_pack::{MISSING_SIZE, PackFiles, RgbaImage, missing_pixels};
 use std::collections::HashMap;
 use wgpu_types::{Extent3d, TextureDimension, TextureFormat};
+
+#[derive(Resource)]
+pub struct GuiImageHandles {
+    atlas: Handle<Image>,
+    glint: Handle<Image>,
+}
 
 pub(crate) const ATLAS_WIDTH: u32 = 512;
 pub(crate) const SWITCHER_WIDTH: u32 = 125;
