@@ -357,18 +357,24 @@ fn face_shapes(occlusion: &[Aabb]) -> Option<Box<FaceShapes>> {
             if reaches {
                 let row_span = (along(min, rows), along(max, rows));
                 let column_span = (along(min, columns), along(max, columns));
-                mark(outer, row_span, column_span, true);
-                mark(inner, row_span, column_span, false);
+                mark(outer, row_span, column_span, Rounding::Outward);
+                mark(inner, row_span, column_span, Rounding::Inward);
             }
         }
     }
     Some(Box::new(faces))
 }
 
-fn mark(side: &mut SideCells, rows: (f32, f32), columns: (f32, f32), out: bool) {
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Rounding {
+    Inward,
+    Outward,
+}
+
+fn mark(side: &mut SideCells, rows: (f32, f32), columns: (f32, f32), rounding: Rounding) {
     let steps = FACE_GRID as f32;
     let span = |(low, high): (f32, f32)| {
-        let (low, high) = if out {
+        let (low, high) = if rounding == Rounding::Outward {
             ((low * steps + 1e-4).floor(), (high * steps - 1e-4).ceil())
         } else {
             ((low * steps - 1e-4).ceil(), (high * steps + 1e-4).floor())
