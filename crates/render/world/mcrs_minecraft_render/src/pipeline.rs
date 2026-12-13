@@ -22,7 +22,13 @@ use mcrs_minecraft_render_terrain::{MODEL_DEPTH_BIAS, Terrain};
 
 pub const TERRAIN_PIPELINES: usize = DrawKind::COUNT * 2;
 
-pub const fn terrain_slot(kind: DrawKind, wireframe: bool) -> usize {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Wireframe {
+    Off,
+    On,
+}
+
+pub const fn terrain_slot(kind: DrawKind, wireframe: Wireframe) -> usize {
     kind.index() * 2 + wireframe as usize
 }
 
@@ -81,7 +87,7 @@ pub(crate) fn terrain_descriptor(
     shaders: &Shaders,
     path: RenderPath,
     kind: DrawKind,
-    wireframe: bool,
+    wireframe: Wireframe,
 ) -> RenderPipelineDescriptor {
     let mut descriptor = RenderPipelineDescriptor {
         primitive: PrimitiveState {
@@ -101,7 +107,11 @@ pub(crate) fn terrain_descriptor(
             format!(
                 "terrain {}{}",
                 kind.label(),
-                if wireframe { " wireframe" } else { "" }
+                if wireframe == Wireframe::On {
+                    " wireframe"
+                } else {
+                    ""
+                }
             ),
             vec![
                 terrain.view_bind_group_layout().clone(),
@@ -130,7 +140,7 @@ pub(crate) fn terrain_descriptor(
         if kind.writes_depth() {
             fragment.shader_defs.push("SOLID".into());
         }
-        if wireframe {
+        if wireframe == Wireframe::On {
             fragment.shader_defs.push("WIREFRAME".into());
         }
         if kind.layer != Pass::Translucent {
@@ -526,7 +536,7 @@ fn queue_transparency(
     }
     let translucent = QuadFormat::ALL.map(|format| {
         let kind = DrawKind::new(Pass::Translucent, format);
-        let mut descriptor = terrain_descriptor(terrain, shaders, path, kind, false);
+        let mut descriptor = terrain_descriptor(terrain, shaders, path, kind, Wireframe::Off);
         descriptor.label = Some(format!("terrain translucent {} improved", format.label()).into());
         descriptor.layout.push(TransparencyTargets::layout());
         if fog && let Some(fragment) = descriptor.fragment.as_mut() {
@@ -542,19 +552,19 @@ fn queue_transparency(
     }
 }
 
-fn gbuffer_slots() -> impl Iterator<Item = (DrawKind, bool)> {
+fn gbuffer_slots() -> impl Iterator<Item = (DrawKind, Wireframe)> {
     [Pass::Solid, Pass::Cutout].into_iter().flat_map(|layer| {
         QuadFormat::ALL.into_iter().flat_map(move |format| {
             let kind = DrawKind::new(layer, format);
-            [false, true].map(move |wireframe| (kind, wireframe))
+            [Wireframe::Off, Wireframe::On].map(move |wireframe| (kind, wireframe))
         })
     })
 }
 
-fn forward_slots() -> impl Iterator<Item = (DrawKind, bool)> {
+fn forward_slots() -> impl Iterator<Item = (DrawKind, Wireframe)> {
     QuadFormat::ALL.into_iter().flat_map(|format| {
         let kind = DrawKind::new(Pass::Translucent, format);
-        [false, true].map(move |wireframe| (kind, wireframe))
+        [Wireframe::Off, Wireframe::On].map(move |wireframe| (kind, wireframe))
     })
 }
 
@@ -578,7 +588,9 @@ mod tests {
     fn the_table_holds_one_pipeline_per_draw_kind_and_wireframe() {
         let mut slots: Vec<usize> = DrawKind::ALL
             .iter()
-            .flat_map(|&kind| [false, true].map(|wireframe| terrain_slot(kind, wireframe)))
+            .flat_map(|&kind| {
+                [Wireframe::Off, Wireframe::On].map(|wireframe| terrain_slot(kind, wireframe))
+            })
             .collect();
         slots.sort_unstable();
         assert_eq!(slots, (0..TERRAIN_PIPELINES).collect::<Vec<_>>());

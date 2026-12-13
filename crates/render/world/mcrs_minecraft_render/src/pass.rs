@@ -14,7 +14,7 @@ use bevy::render::view::{ViewDepthStencilTexture, ViewTarget, ViewUniformOffset}
 
 use wgpu::RenderPassTimestampWrites;
 
-use super::pipeline::{DeferredPipelines, TransparencyPipelines, terrain_slot};
+use super::pipeline::{DeferredPipelines, TransparencyPipelines, Wireframe, terrain_slot};
 use super::show::{DepthDisplay, DepthSource};
 use super::sky::SkyDraws;
 use super::views::{DeferredViews, Display, Lighting, SelectedView};
@@ -102,7 +102,11 @@ impl DeferredParams<'_> {
         terrain: &'pass Terrain,
         row: DrawArgRow,
     ) {
-        let wireframe = self.display().wireframe;
+        let wireframe = if self.display().wireframe {
+            Wireframe::On
+        } else {
+            Wireframe::Off
+        };
         let draws = draw_layer_group(pass, terrain, LayerGroup::Opaque, row, &self.mask, |kind| {
             self.pipelines
                 .terrain(terrain_slot(kind, wireframe), &self.cache)
@@ -331,7 +335,7 @@ impl DeferredParams<'_> {
                     }
                     None => self
                         .pipelines
-                        .terrain(terrain_slot(kind, false), &self.cache),
+                        .terrain(terrain_slot(kind, Wireframe::Off), &self.cache),
                 },
             );
         }

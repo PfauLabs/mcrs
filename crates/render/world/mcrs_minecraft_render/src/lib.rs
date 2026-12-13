@@ -12,7 +12,7 @@ mod views;
 pub mod world_text;
 pub mod world_text_bindings;
 
-pub use pipeline::{TERRAIN_PIPELINES, terrain_slot};
+pub use pipeline::{TERRAIN_PIPELINES, Wireframe, terrain_slot};
 pub use show::{DepthDisplay, DepthSource};
 pub use terrain_plugin::TerrainPlugin;
 pub use views::{DebugView, DebugViews, SelectedView};
