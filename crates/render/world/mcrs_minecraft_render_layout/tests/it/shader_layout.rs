@@ -483,22 +483,22 @@ impl BindingKind {
                 dynamic: true,
                 ..
             } => format!(
-                "BindingResource::Buffer(BufferBinding {{\n                    buffer: entries.{name},\n                    offset: 0,\n                    size: {size_expr},\n                }})"
+                "BindingResource::Buffer(BufferBinding {{\n                    buffer: self.{name},\n                    offset: 0,\n                    size: {size_expr},\n                }})"
             ),
             Self::UniformBuffer { dynamic: false, .. }
             | Self::StorageBuffer { words: false, .. } => {
-                format!("entries.{name}.as_entire_binding()")
+                format!("self.{name}.as_entire_binding()")
             }
             Self::Words | Self::StorageBuffer { words: true, .. } => {
-                format!("entries.{name}.binding()")
+                format!("self.{name}.binding()")
             }
             Self::Texture2D { .. }
             | Self::Texture2DArray { .. }
             | Self::TextureDepth2D
             | Self::StorageTextureR32Write => {
-                format!("BindingResource::TextureView(entries.{name})")
+                format!("BindingResource::TextureView(self.{name})")
             }
-            Self::Sampler { .. } => format!("BindingResource::Sampler(entries.{name})"),
+            Self::Sampler { .. } => format!("BindingResource::Sampler(self.{name})"),
         }
     }
 

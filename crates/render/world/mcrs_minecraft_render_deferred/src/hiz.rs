@@ -5,7 +5,7 @@ use bevy::render::renderer::{RenderDevice, ViewQuery};
 use bevy::render::view::ViewDepthStencilTexture;
 use wgpu::ComputePassTimestampWrites;
 
-use crate::hiz_bindings::{depth_pyramid, hiz};
+use crate::hiz_bindings::{DepthPyramidEntries, HizDownEntries, HizFromDepthEntries};
 use mcrs_minecraft_render_frame::RenderPath;
 
 const THREADS: u32 = 8;
@@ -30,8 +30,8 @@ impl Hiz {
         asset_server: &AssetServer,
         pipeline_cache: &PipelineCache,
     ) -> Self {
-        let from_depth_layout = hiz::from_depth_layout();
-        let down_layout = hiz::down_layout();
+        let from_depth_layout = HizFromDepthEntries::layout();
+        let down_layout = HizDownEntries::layout();
         let shader =
             asset_server.load("embedded://mcrs_minecraft_render_deferred/shaders/hiz.wesl");
         let pipeline = |label: &str, layout: &BindGroupLayoutDescriptor, entry: &str| {
@@ -46,7 +46,7 @@ impl Hiz {
         let from_depth = pipeline("hiz from depth", &from_depth_layout, "hiz_from_depth");
         let down = pipeline("hiz down", &down_layout, "hiz_down");
         let (texture, view, levels) = pyramid(UVec2::ONE, device);
-        let pyramid_layout = depth_pyramid::layout();
+        let pyramid_layout = DepthPyramidEntries::layout();
         let group = pyramid_group(&view, &pyramid_layout, device, pipeline_cache);
         Self {
             texture,
@@ -91,31 +91,37 @@ impl Hiz {
             });
             self.binds.clear();
             if let Some(finest) = self.levels.first() {
-                self.binds.push(device.create_bind_group(
-                    "hiz from depth",
-                    &pipeline_cache.get_bind_group_layout(&self.from_depth_layout),
-                    &hiz::from_depth_entries(hiz::FromDepthEntries {
-                        depth: &depth_view,
-                        level_out: finest,
-                    }),
-                ));
+                self.binds.push(
+                    device.create_bind_group(
+                        "hiz from depth",
+                        &pipeline_cache.get_bind_group_layout(&self.from_depth_layout),
+                        &HizFromDepthEntries {
+                            depth: &depth_view,
+                            level_out: finest,
+                        }
+                        .entries(),
+                    ),
+                );
             }
             for (finer, level) in self.levels.iter().zip(self.levels.iter().skip(1)) {
-                self.binds.push(device.create_bind_group(
-                    "hiz down",
-                    &pipeline_cache.get_bind_group_layout(&self.down_layout),
-                    &hiz::down_entries(hiz::DownEntries {
-                        level_out: level,
-                        level_in: finer,
-                    }),
-                ));
+                self.binds.push(
+                    device.create_bind_group(
+                        "hiz down",
+                        &pipeline_cache.get_bind_group_layout(&self.down_layout),
+                        &HizDownEntries {
+                            level_out: level,
+                            level_in: finer,
+                        }
+                        .entries(),
+                    ),
+                );
             }
         }
     }
 
     #[must_use]
     pub fn pyramid_layout() -> BindGroupLayoutDescriptor {
-        depth_pyramid::layout()
+        DepthPyramidEntries::layout()
     }
 
     #[must_use]
@@ -187,7 +193,7 @@ fn pyramid_group(
     device.create_bind_group(
         "depth pyramid",
         &pipeline_cache.get_bind_group_layout(layout),
-        &depth_pyramid::entries(depth_pyramid::Entries { pyramid: view }),
+        &DepthPyramidEntries { pyramid: view }.entries(),
     )
 }
 
@@ -233,7 +239,7 @@ mod tests {
     use wesl::CompileOptions;
     use wesl::syntax::{ModulePath, PathOrigin};
 
-    use super::hiz;
+    use super::{HizDownEntries, HizFromDepthEntries};
 
     #[test]
     fn the_hiz_shader_compiles_with_the_bindings_of_its_layout() {
@@ -280,7 +286,11 @@ mod tests {
         bindings.sort_unstable();
         assert_eq!(
             bindings,
-            [(0, hiz::DEPTH), (0, hiz::LEVEL_OUT), (0, hiz::LEVEL_IN)]
+            [
+                (0, HizFromDepthEntries::DEPTH),
+                (0, HizFromDepthEntries::LEVEL_OUT),
+                (0, HizDownEntries::LEVEL_IN),
+            ]
         );
     }
 }

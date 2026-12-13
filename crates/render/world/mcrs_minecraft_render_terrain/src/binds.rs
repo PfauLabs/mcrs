@@ -7,7 +7,7 @@ use mcrs_minecraft_render_frame::{RenderPath, uniform_buffer};
 
 use crate::arenas::Arenas;
 use crate::draws::PARAMS_STRIDE;
-use crate::terrain_bindings::{terrain_draw, terrain_view};
+use crate::terrain_bindings::{TerrainDrawEntries, TerrainViewEntries};
 use mcrs_minecraft_render_deferred::Lightmap;
 use mcrs_minecraft_render_layout::CAMERA_SIZE;
 use mcrs_minecraft_render_sprites::Sprites;
@@ -37,15 +37,16 @@ impl Bindings {
         device: &RenderDevice,
         pipeline_cache: &PipelineCache,
     ) -> Self {
-        let view_layout = terrain_view::layout();
-        let draw_layout = terrain_draw::layout(path);
+        let view_layout = TerrainViewEntries::layout();
+        let draw_layout = TerrainDrawEntries::layout(path);
         let view = device.create_bind_group(
             "terrain view",
             &pipeline_cache.get_bind_group_layout(&view_layout),
-            &terrain_view::entries(terrain_view::Entries {
+            &TerrainViewEntries {
                 params: &frame.params,
                 camera: &frame.camera,
-            }),
+            }
+            .entries(),
         );
         let draw = draw_bind_group(&draw_layout, inputs, device, pipeline_cache);
         Self {
@@ -78,7 +79,7 @@ fn draw_bind_group(
     pipeline_cache: &PipelineCache,
 ) -> BindGroup {
     let [atlas0, atlas1, atlas2, atlas3] = &sprites.atlases;
-    let entries = terrain_draw::entries(terrain_draw::Entries {
+    let entries = TerrainDrawEntries {
         quads: &arenas.quads,
         vertices: &arenas.vertices,
         visible,
@@ -95,7 +96,8 @@ fn draw_bind_group(
         sections: &arenas.sections,
         lightmap_levels: &lightmap.view,
         lightmap_sampler: &lightmap.sampler,
-    });
+    }
+    .entries();
     device.create_bind_group(
         "terrain draw",
         &pipeline_cache.get_bind_group_layout(layout),

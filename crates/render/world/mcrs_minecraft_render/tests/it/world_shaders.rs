@@ -2,7 +2,7 @@ use std::fmt::Write as _;
 use std::path::Path;
 
 use bevy::shader::ShaderDefVal;
-use mcrs_minecraft_render::world_text_bindings::{world_text_textures, world_text_view};
+use mcrs_minecraft_render::world_text_bindings::{WorldTextTexturesEntries, WorldTextViewEntries};
 use mcrs_minecraft_render_fixtures::{ShaderPackage, ShaderSources};
 use mcrs_minecraft_render_frame::RenderPath;
 use mcrs_minecraft_render_sprites::world_shader_defs;
@@ -275,11 +275,11 @@ fn the_world_text_shaders_compile_and_gbuffer_views_drops_unread_groups() {
         assert_bindings(
             &text_module,
             &[
-                (0, world_text_view::FRAME),
-                (1, world_text_textures::FONT_PAGE),
-                (1, world_text_textures::FONT_SAMPLER),
-                (1, world_text_textures::LIGHTMAP_LEVELS),
-                (1, world_text_textures::LIGHTMAP_SAMPLER),
+                (0, WorldTextViewEntries::FRAME),
+                (1, WorldTextTexturesEntries::FONT_PAGE),
+                (1, WorldTextTexturesEntries::FONT_SAMPLER),
+                (1, WorldTextTexturesEntries::LIGHTMAP_LEVELS),
+                (1, WorldTextTexturesEntries::LIGHTMAP_SAMPLER),
             ],
         );
     }

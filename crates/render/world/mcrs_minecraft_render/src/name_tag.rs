@@ -13,7 +13,7 @@ use bevy::render::{Render, RenderApp, RenderStartup, RenderSystems};
 use bevy::shader::Shader;
 
 use crate::world_text::draw_world_text;
-use crate::world_text_bindings::{world_text_textures, world_text_view};
+use crate::world_text_bindings::{WorldTextTexturesEntries, WorldTextViewEntries};
 use mcrs_minecraft_render_deferred::{DeferredFrame, Lightmap, loaded};
 use mcrs_minecraft_render_format::{DEPTH_COMPARE, WORLD_IMAGE_FORMAT};
 use mcrs_minecraft_render_frame::{
@@ -98,8 +98,8 @@ fn init_pass(
     device: Res<RenderDevice>,
     cache: Res<PipelineCache>,
 ) {
-    let view_layout = world_text_view::layout();
-    let texture_layout = world_text_textures::layout();
+    let view_layout = WorldTextViewEntries::layout();
+    let texture_layout = WorldTextTexturesEntries::layout();
     let shader = asset_server.load("embedded://mcrs_minecraft_render/shaders/name_tag.wesl");
     let pipelines = [
         queue_pipeline(
@@ -266,9 +266,10 @@ fn prepare_bind_groups(
         let bind_group = device.create_bind_group(
             "name tag view",
             &cache.get_bind_group_layout(&pass.view_layout),
-            &world_text_view::entries(world_text_view::Entries {
+            &WorldTextViewEntries {
                 frame: &pass.view_buffer,
-            }),
+            }
+            .entries(),
         );
         pass.view = Some(bind_group);
     }
@@ -289,12 +290,13 @@ fn prepare_bind_groups(
     let bind_group = device.create_bind_group(
         "name tag texture",
         &cache.get_bind_group_layout(&pass.texture_layout),
-        &world_text_textures::entries(world_text_textures::Entries {
+        &WorldTextTexturesEntries {
             font_page: &gpu.texture_view,
             font_sampler: &gpu.sampler,
             lightmap_levels: &lightmap.view,
             lightmap_sampler: &lightmap.sampler,
-        }),
+        }
+        .entries(),
     );
     pass.texture = Some((texture.id(), lightmap.view.id(), bind_group));
 }

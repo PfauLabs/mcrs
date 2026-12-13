@@ -5,7 +5,7 @@ use bevy::render::renderer::RenderDevice;
 use bevy::render::view::ViewDepthStencilTexture;
 
 use crate::attachment::{attachment, depth_view};
-use crate::transparency_bindings::{transparency, transparent_gbuffer};
+use crate::transparency_bindings::{TransparencyEntries, TransparentGbufferEntries};
 use mcrs_minecraft_render_format::{CLOUD_IMAGE_FORMAT, WORLD_IMAGE_FORMAT};
 
 pub struct TransparencyTargets {
@@ -36,8 +36,8 @@ impl TransparencyTargets {
         let [albedo_ao, normal_motion, light] = gbuffer;
         let lighting = device.create_bind_group(
             "deferred gbuffer with improved transparency",
-            &cache.get_bind_group_layout(&transparent_gbuffer::layout()),
-            &transparent_gbuffer::entries(transparent_gbuffer::Entries {
+            &cache.get_bind_group_layout(&TransparentGbufferEntries::layout()),
+            &TransparentGbufferEntries {
                 albedo_ao,
                 normal_motion,
                 light,
@@ -48,17 +48,19 @@ impl TransparencyTargets {
                 cloud_image: &clouds,
                 cloud_depth: &cloud_depth_read,
                 cloud_nearest: nearest,
-            }),
+            }
+            .entries(),
         );
         let forward = device.create_bind_group(
             "improved transparency",
-            &cache.get_bind_group_layout(&transparency::layout()),
-            &transparency::entries(transparency::Entries {
+            &cache.get_bind_group_layout(&TransparencyEntries::layout()),
+            &TransparencyEntries {
                 sky_image: &sky,
                 cloud_image: &clouds,
                 cloud_depth: &cloud_depth_read,
                 cloud_nearest: nearest,
-            }),
+            }
+            .entries(),
         );
         Self {
             sky,
@@ -71,11 +73,11 @@ impl TransparencyTargets {
 
     #[must_use]
     pub fn layout() -> BindGroupLayoutDescriptor {
-        transparency::layout()
+        TransparencyEntries::layout()
     }
 
     #[must_use]
     pub fn gbuffer_layout() -> BindGroupLayoutDescriptor {
-        transparent_gbuffer::layout()
+        TransparentGbufferEntries::layout()
     }
 }

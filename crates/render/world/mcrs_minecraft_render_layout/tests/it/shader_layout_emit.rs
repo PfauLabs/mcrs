@@ -75,50 +75,55 @@ fn emit_binding_consts(out: &mut String, bindings: &[BindingDef]) {
     out.push('\n');
 }
 
+#[derive(Clone, Copy)]
+enum SlotPath {
+    Associated,
+    Imported,
+}
+
+impl SlotPath {
+    fn of(self, binding: &BindingDef) -> String {
+        match self {
+            Self::Associated => format!("Self::{}", binding.const_name),
+            Self::Imported => binding.const_name.to_owned(),
+        }
+    }
+}
+
 fn push_entry_build(out: &mut String, indent: &str, binding: &BindingDef) {
     let call = binding.kind.layout_call();
     let stages = binding.stages.rust_expr();
-    let one_line = format!("{indent}{call}.build({}, {stages}),", binding.const_name);
+    let slot = SlotPath::Associated.of(binding);
+    let one_line = format!("{indent}{call}.build({slot}, {stages}),");
     if one_line.len() <= 100 {
         out.push_str(&one_line);
         out.push('\n');
     } else if matches!(binding.stages, Stages::All) {
         let _ = writeln!(
             out,
-            "{indent}{call}.build(\n{indent}    {},\n{indent}    {stages},\n{indent}),",
-            binding.const_name
+            "{indent}{call}.build(\n{indent}    {slot},\n{indent}    {stages},\n{indent}),"
         );
     } else {
-        let _ = writeln!(
-            out,
-            "{indent}{call}\n{indent}    .build({}, {stages}),",
-            binding.const_name
-        );
+        let _ = writeln!(out, "{indent}{call}\n{indent}    .build({slot}, {stages}),");
     }
 }
 
-fn emit_subset_layout(out: &mut String, label: &str, subset: &[BindingDef], layout_fn: &str) {
-    let _ = writeln!(
-        out,
-        "    pub fn {layout_fn}() -> BindGroupLayoutDescriptor {{"
-    );
+fn emit_subset_layout(out: &mut String, label: &str, subset: &[BindingDef]) {
+    out.push_str("    pub fn layout() -> BindGroupLayoutDescriptor {\n");
     out.push_str("        BindGroupLayoutDescriptor::new(\n");
     let _ = writeln!(out, "            \"{label}\",");
     if let [only] = subset {
         let call = only.kind.layout_call();
         let stages = only.stages.rust_expr();
-        let one_line = format!(
-            "            &[{call}.build({}, {stages})],",
-            only.const_name
-        );
+        let slot = SlotPath::Associated.of(only);
+        let one_line = format!("            &[{call}.build({slot}, {stages})],");
         if one_line.len() <= 100 {
             out.push_str(&one_line);
             out.push('\n');
         } else if call.len() <= 60 {
             let _ = writeln!(
                 out,
-                "            &[{call}\n                .build({}, {stages})],",
-                only.const_name
+                "            &[{call}\n                .build({slot}, {stages})],"
             );
         } else {
             out.push_str("            &[\n");
@@ -135,16 +140,11 @@ fn emit_subset_layout(out: &mut String, label: &str, subset: &[BindingDef], layo
     out.push_str("        )\n    }\n\n");
 }
 
-fn emit_subset_entries(
-    out: &mut String,
-    subset: &[BindingDef],
-    entries_struct: &str,
-    entries_fn: &str,
-) {
+fn emit_subset_entries(out: &mut String, subset: &[BindingDef], slots: SlotPath) {
     let count = subset.len();
     let _ = writeln!(
         out,
-        "    pub fn {entries_fn}(entries: {entries_struct}<'_>) -> [BindGroupEntry<'_>; {count}] {{"
+        "    pub fn entries(self) -> [BindGroupEntry<'a>; {count}] {{"
     );
     out.push_str(if count == 1 {
         "        ["
@@ -153,17 +153,16 @@ fn emit_subset_entries(
     });
     for (idx, binding) in subset.iter().enumerate() {
         let resource = binding.kind.resource_expr(binding.name);
+        let slot = slots.of(binding);
         if count == 1 && idx == 0 {
             let _ = writeln!(
                 out,
-                "BindGroupEntry {{\n            binding: {},\n            resource: {resource},\n        }}]",
-                binding.const_name
+                "BindGroupEntry {{\n            binding: {slot},\n            resource: {resource},\n        }}]"
             );
         } else {
             let _ = writeln!(
                 out,
-                "            BindGroupEntry {{\n                binding: {},\n                resource: {resource},\n            }},",
-                binding.const_name
+                "            BindGroupEntry {{\n                binding: {slot},\n                resource: {resource},\n            }},"
             );
         }
     }
@@ -173,36 +172,38 @@ fn emit_subset_entries(
     out.push_str("    }\n");
 }
 
-fn emit_entries_struct(out: &mut String, subset: &[BindingDef], entries_struct: &str) {
-    let _ = writeln!(out, "    pub struct {entries_struct}<'a> {{");
+fn emit_entries_struct(out: &mut String, visibility: &str, subset: &[BindingDef], name: &str) {
+    let _ = writeln!(out, "{visibility} struct {name}<'a> {{");
     for binding in subset {
         let _ = writeln!(
             out,
-            "        pub {}: {},",
+            "    pub {}: {},",
             binding.name,
             binding.kind.entry_param_ty()
         );
     }
-    out.push_str("    }\n\n");
+    out.push_str("}\n\n");
 }
 
-fn emit_group_subset(
+fn emit_group(
     out: &mut String,
+    visibility: &str,
+    name: &str,
     label: &str,
     bindings: &[BindingDef],
     variant_mask: Option<u8>,
-    entries_struct: &str,
-    layout_fn: &str,
-    entries_fn: &str,
 ) {
     let subset: Vec<BindingDef> = bindings
         .iter()
         .copied()
         .filter(|binding| variant_mask.is_none_or(|mask| binding.variants & mask != 0))
         .collect();
-    emit_entries_struct(out, &subset, entries_struct);
-    emit_subset_layout(out, label, &subset, layout_fn);
-    emit_subset_entries(out, &subset, entries_struct, entries_fn);
+    emit_entries_struct(out, visibility, &subset, name);
+    let _ = writeln!(out, "impl<'a> {name}<'a> {{");
+    emit_binding_consts(out, &subset);
+    emit_subset_layout(out, label, &subset);
+    emit_subset_entries(out, &subset, SlotPath::Associated);
+    out.push_str("}\n\n");
 }
 
 fn collect_identifiers(body: &str) -> std::collections::BTreeSet<String> {
@@ -254,59 +255,6 @@ fn used_super_symbols(body: &str) -> Vec<&'static str> {
     used
 }
 
-fn emit_module_super_imports(out: &mut String, body: &str) {
-    let used = used_super_symbols(body);
-    if used.is_empty() {
-        return;
-    }
-    if used.len() == 1 {
-        let _ = writeln!(out, "    use super::{};\n", used[0]);
-        return;
-    }
-    let single = format!("    use super::{{{}}};", used.join(", "));
-    if single.len() <= 100 {
-        out.push_str(&single);
-        out.push_str("\n\n");
-        return;
-    }
-    out.push_str("    use super::{\n");
-    let mut line = String::from("       ");
-    for sym in used {
-        if line.len() + 1 + sym.len() + 1 >= 100 {
-            out.push_str(&line);
-            out.push('\n');
-            line.clear();
-            line.push_str("       ");
-        }
-        line.push(' ');
-        line.push_str(sym);
-        line.push(',');
-    }
-    if line.len() > 7 {
-        out.push_str(&line);
-        out.push('\n');
-    }
-    out.push_str("    };\n\n");
-}
-
-fn emit_simple_group_module(
-    out: &mut String,
-    visibility: &str,
-    mod_name: &str,
-    label: &str,
-    bindings: &[BindingDef],
-) {
-    let _ = writeln!(out, "{visibility} mod {mod_name} {{");
-    let mut body = String::new();
-    emit_binding_consts(&mut body, bindings);
-    emit_group_subset(
-        &mut body, label, bindings, None, "Entries", "layout", "entries",
-    );
-    emit_module_super_imports(out, &body);
-    out.push_str(&body);
-    out.push_str("}\n\n");
-}
-
 fn emit_terrain_draw_layout(out: &mut String) {
     out.push_str("    pub fn layout(path: RenderPath) -> BindGroupLayoutDescriptor {\n");
     out.push_str("        let words_layout = Words::layout(path);\n");
@@ -319,23 +267,17 @@ fn emit_terrain_draw_layout(out: &mut String) {
     out.push_str("        ];\n        if path.is_full() {\n");
     for binding in TERRAIN_DRAW_BINDINGS {
         if binding.cond == BindingCond::FullOnly {
-            let line = format!(
-                "            entries.push({}.build({}, {}));",
-                binding.kind.layout_call(),
-                binding.const_name,
-                binding.stages.rust_expr()
-            );
+            let call = binding.kind.layout_call();
+            let slot = SlotPath::Associated.of(binding);
+            let stages = binding.stages.rust_expr();
+            let line = format!("            entries.push({call}.build({slot}, {stages}));");
             if line.len() <= 100 {
                 out.push_str(&line);
                 out.push('\n');
             } else {
-                let _ = writeln!(
-                    out,
-                    "            entries.push(\n                {}.build({}, {}),\n            );",
-                    binding.kind.layout_call(),
-                    binding.const_name,
-                    binding.stages.rust_expr()
-                );
+                out.push_str("            entries.push(\n");
+                push_entry_build(out, "                ", binding);
+                out.push_str("            );\n");
             }
         }
     }
@@ -343,30 +285,26 @@ fn emit_terrain_draw_layout(out: &mut String) {
 }
 
 fn emit_terrain_draw_entries(out: &mut String) {
-    out.push_str("    pub fn entries(entries: Entries<'_>) -> Vec<BindGroupEntry<'_>> {\n");
+    out.push_str("    pub fn entries(self) -> Vec<BindGroupEntry<'a>> {\n");
     out.push_str("        let mut out = vec![\n");
     for binding in TERRAIN_DRAW_BINDINGS {
         if binding.cond == BindingCond::Always {
             let resource = binding.kind.resource_expr(binding.name);
+            let slot = SlotPath::Associated.of(binding);
             let _ = writeln!(
                 out,
-                "            BindGroupEntry {{\n                binding: {},\n                resource: {resource},\n            }},",
-                binding.const_name
+                "            BindGroupEntry {{\n                binding: {slot},\n                resource: {resource},\n            }},"
             );
         }
     }
     out.push_str("        ];\n");
     for binding in TERRAIN_DRAW_BINDINGS {
         if binding.cond == BindingCond::FullOnly {
+            let slot = SlotPath::Associated.of(binding);
+            let _ = writeln!(out, "        if let Some(buf) = self.{} {{", binding.name);
             let _ = writeln!(
                 out,
-                "        if let Some(buf) = entries.{} {{",
-                binding.name
-            );
-            let _ = writeln!(
-                out,
-                "            out.push(BindGroupEntry {{\n                binding: {},\n                resource: buf.as_entire_binding(),\n            }});",
-                binding.const_name
+                "            out.push(BindGroupEntry {{\n                binding: {slot},\n                resource: buf.as_entire_binding(),\n            }});"
             );
             out.push_str("        }\n");
         }
@@ -374,24 +312,21 @@ fn emit_terrain_draw_entries(out: &mut String) {
     out.push_str("        out\n    }\n");
 }
 
-fn emit_terrain_draw_module(out: &mut String) {
-    out.push_str("pub mod terrain_draw {\n");
-    let mut body = String::new();
-    emit_binding_consts(&mut body, TERRAIN_DRAW_BINDINGS);
-    body.push_str("    pub struct Entries<'a> {\n");
+fn emit_terrain_draw_group(out: &mut String) {
+    out.push_str("pub struct TerrainDrawEntries<'a> {\n");
     for binding in TERRAIN_DRAW_BINDINGS {
         let param_ty = binding.kind.entry_param_ty();
         if binding.cond == BindingCond::FullOnly {
-            let _ = writeln!(body, "        pub {}: Option<{param_ty}>,", binding.name);
+            let _ = writeln!(out, "    pub {}: Option<{param_ty}>,", binding.name);
         } else {
-            let _ = writeln!(body, "        pub {}: {param_ty},", binding.name);
+            let _ = writeln!(out, "    pub {}: {param_ty},", binding.name);
         }
     }
-    body.push_str("    }\n\n");
-    emit_terrain_draw_layout(&mut body);
-    emit_terrain_draw_entries(&mut body);
-    emit_module_super_imports(out, &body);
-    out.push_str(&body);
+    out.push_str("}\n\n");
+    out.push_str("impl<'a> TerrainDrawEntries<'a> {\n");
+    emit_binding_consts(out, TERRAIN_DRAW_BINDINGS);
+    emit_terrain_draw_layout(out);
+    emit_terrain_draw_entries(out);
     out.push_str("}\n\n");
 }
 
@@ -519,115 +454,105 @@ fn emit_bindings_header(out: &mut String, body: &str) {
 }
 
 fn emit_cull_bindings(out: &mut String) {
-    out.push_str("pub mod cull {\n");
-    let mut body = String::new();
-    emit_binding_consts(&mut body, CULL_BINDINGS);
-    emit_group_subset(
-        &mut body,
+    emit_group(
+        out,
+        "pub",
+        "CullOrderedEntries",
         "terrain cull data",
         CULL_BINDINGS,
         Some(CULL_ORDERED),
-        "OrderedEntries",
-        "ordered_layout",
-        "ordered_entries",
     );
-    body.push('\n');
-    emit_group_subset(
-        &mut body,
+    emit_group(
+        out,
+        "pub",
+        "CullQuadEntries",
         "terrain quad cull data",
         CULL_BINDINGS,
         Some(CULL_QUAD),
-        "QuadEntries",
-        "quad_layout",
-        "quad_entries",
     );
-    emit_module_super_imports(out, &body);
-    out.push_str(&body);
-    out.push_str("}\n\n");
 }
 
 fn emit_hiz_bindings(out: &mut String) {
-    out.push_str("pub mod hiz {\n");
-    let mut body = String::new();
-    emit_binding_consts(&mut body, HIZ_BINDINGS);
-    emit_group_subset(
-        &mut body,
+    emit_group(
+        out,
+        "pub",
+        "HizFromDepthEntries",
         "hiz from depth",
         HIZ_BINDINGS,
         Some(HIZ_FROM_DEPTH),
-        "FromDepthEntries",
-        "from_depth_layout",
-        "from_depth_entries",
     );
-    body.push('\n');
-    emit_group_subset(
-        &mut body,
+    emit_group(
+        out,
+        "pub",
+        "HizDownEntries",
         "hiz down",
         HIZ_BINDINGS,
         Some(HIZ_DOWN),
-        "DownEntries",
-        "down_layout",
-        "down_entries",
     );
-    emit_module_super_imports(out, &body);
-    out.push_str(&body);
-    out.push_str("}\n\n");
 }
 
 fn emit_terrain_bindings(out: &mut String) {
-    emit_simple_group_module(
+    emit_group(
         out,
         "pub",
-        "terrain_view",
+        "TerrainViewEntries",
         "terrain frame",
         TERRAIN_VIEW_BINDINGS,
+        None,
     );
-    emit_terrain_draw_module(out);
+    emit_terrain_draw_group(out);
 }
 
 fn emit_gbuffer_bindings(out: &mut String) {
-    emit_simple_group_module(
+    emit_group(
         out,
         "pub(crate)",
-        "gbuffer",
+        "GbufferEntries",
         "deferred gbuffer",
         GBUFFER_BINDINGS,
+        None,
     );
-    emit_simple_group_module(out, "pub", "present", "present", PRESENT_BINDINGS);
+    emit_group(
+        out,
+        "pub",
+        "PresentEntries",
+        "present",
+        PRESENT_BINDINGS,
+        None,
+    );
 }
 
 fn emit_transparency_bindings(out: &mut String) {
-    emit_simple_group_module(
+    emit_group(
         out,
         "pub(crate)",
-        "transparency",
+        "TransparencyEntries",
         "improved transparency",
         TRANSPARENCY_BINDINGS,
+        None,
     );
     let combined: Vec<BindingDef> = GBUFFER_BINDINGS
         .iter()
         .chain(TRANSPARENCY_BINDINGS.iter())
         .copied()
         .collect();
-    emit_simple_group_module(
+    emit_group(
         out,
         "pub(crate)",
-        "transparent_gbuffer",
+        "TransparentGbufferEntries",
         "deferred gbuffer with improved transparency",
         &combined,
+        None,
     );
 }
 
 fn emit_depth_pyramid_bindings(out: &mut String) {
-    out.push_str("pub mod depth_pyramid {\n");
-    let mut body = String::new();
-    emit_entries_struct(&mut body, DEPTH_PYRAMID_BINDINGS, "Entries");
-    body.push_str("    pub fn layout() -> BindGroupLayoutDescriptor {\n");
-    body.push_str("        BindGroupLayoutDescriptor::new(\"depth pyramid\", &[ENTRY])\n");
-    body.push_str("    }\n\n");
-    emit_subset_entries(&mut body, DEPTH_PYRAMID_BINDINGS, "Entries", "entries");
-    emit_module_super_imports(out, &body);
-    out.push_str(&body);
+    emit_entries_struct(out, "pub", DEPTH_PYRAMID_BINDINGS, "DepthPyramidEntries");
+    out.push_str("impl<'a> DepthPyramidEntries<'a> {\n");
+    out.push_str("    pub fn layout() -> BindGroupLayoutDescriptor {\n");
+    out.push_str("        BindGroupLayoutDescriptor::new(\"depth pyramid\", &[ENTRY])\n");
+    out.push_str("    }\n\n");
+    emit_subset_entries(out, DEPTH_PYRAMID_BINDINGS, SlotPath::Imported);
     out.push_str("}\n\n");
 }
 
@@ -637,34 +562,51 @@ fn emit_hiz_owned_bindings(out: &mut String) {
 }
 
 fn emit_show_bindings(out: &mut String) {
-    emit_simple_group_module(out, "pub(crate)", "show", "show depth", SHOW_BINDINGS);
+    emit_group(
+        out,
+        "pub(crate)",
+        "ShowEntries",
+        "show depth",
+        SHOW_BINDINGS,
+        None,
+    );
 }
 
 fn emit_sky_bindings(out: &mut String) {
-    emit_simple_group_module(out, "pub(crate)", "sky_view", "sky view", SKY_VIEW_BINDINGS);
-    emit_simple_group_module(
+    emit_group(
         out,
         "pub(crate)",
-        "sky_textures",
+        "SkyViewEntries",
+        "sky view",
+        SKY_VIEW_BINDINGS,
+        None,
+    );
+    emit_group(
+        out,
+        "pub(crate)",
+        "SkyTexturesEntries",
         "sky textures",
         SKY_TEXTURES_BINDINGS,
+        None,
     );
 }
 
 fn emit_world_text_bindings(out: &mut String) {
-    emit_simple_group_module(
+    emit_group(
         out,
         "pub",
-        "world_text_view",
+        "WorldTextViewEntries",
         "world text view",
         WORLD_TEXT_VIEW_BINDINGS,
+        None,
     );
-    emit_simple_group_module(
+    emit_group(
         out,
         "pub",
-        "world_text_textures",
+        "WorldTextTexturesEntries",
         "world text texture",
         WORLD_TEXT_TEXTURES_BINDINGS,
+        None,
     );
 }
 

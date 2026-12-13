@@ -4,40 +4,36 @@ use bevy::render::render_resource::{
     ShaderStages, TextureSampleType, TextureView,
 };
 
-pub(crate) mod show {
-    use super::{
-        BindGroupEntry, BindGroupLayoutDescriptor, BindingResource, Sampler, SamplerBindingType,
-        ShaderStages, TextureSampleType, TextureView, sampler, texture_2d,
-    };
+pub(crate) struct ShowEntries<'a> {
+    pub source: &'a TextureView,
+    pub nearest: &'a Sampler,
+}
 
+impl<'a> ShowEntries<'a> {
     pub const SOURCE: u32 = 0;
     pub const NEAREST: u32 = 1;
-
-    pub struct Entries<'a> {
-        pub source: &'a TextureView,
-        pub nearest: &'a Sampler,
-    }
 
     pub fn layout() -> BindGroupLayoutDescriptor {
         BindGroupLayoutDescriptor::new(
             "show depth",
             &[
                 texture_2d(TextureSampleType::Float { filterable: false })
-                    .build(SOURCE, ShaderStages::FRAGMENT),
-                sampler(SamplerBindingType::NonFiltering).build(NEAREST, ShaderStages::FRAGMENT),
+                    .build(Self::SOURCE, ShaderStages::FRAGMENT),
+                sampler(SamplerBindingType::NonFiltering)
+                    .build(Self::NEAREST, ShaderStages::FRAGMENT),
             ],
         )
     }
 
-    pub fn entries(entries: Entries<'_>) -> [BindGroupEntry<'_>; 2] {
+    pub fn entries(self) -> [BindGroupEntry<'a>; 2] {
         [
             BindGroupEntry {
-                binding: SOURCE,
-                resource: BindingResource::TextureView(entries.source),
+                binding: Self::SOURCE,
+                resource: BindingResource::TextureView(self.source),
             },
             BindGroupEntry {
-                binding: NEAREST,
-                resource: BindingResource::Sampler(entries.nearest),
+                binding: Self::NEAREST,
+                resource: BindingResource::Sampler(self.nearest),
             },
         ]
     }

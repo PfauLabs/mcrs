@@ -5,7 +5,7 @@ use bevy::render::renderer::{RenderContext, RenderDevice};
 use bevy::render::view::ViewDepthStencilTexture;
 use bevy::shader::ShaderDefVal;
 
-use crate::show_bindings::show;
+use crate::show_bindings::ShowEntries;
 use mcrs_minecraft_render_deferred::{Hiz, loaded, nearest_sampler};
 use mcrs_minecraft_render_format::WORLD_IMAGE_FORMAT;
 use mcrs_minecraft_render_frame::descriptor;
@@ -43,10 +43,11 @@ impl DepthDisplay {
                 let group = device.create_bind_group(
                     "show depth",
                     &cache.get_bind_group_layout(&self.layout),
-                    &show::entries(show::Entries {
+                    &ShowEntries {
                         source: &view,
                         nearest: &self.nearest,
-                    }),
+                    }
+                    .entries(),
                 );
                 (self.depth, Some(group))
             }
@@ -88,7 +89,7 @@ pub(crate) fn init_depth_display(
     cache: Res<PipelineCache>,
 ) {
     let shader = asset_server.load("embedded://mcrs_minecraft_render/shaders/core/show.wesl");
-    let layout = show::layout();
+    let layout = ShowEntries::layout();
     let queue = |label: &str, layout: BindGroupLayoutDescriptor, defs: Vec<ShaderDefVal>| {
         let mut descriptor = RenderPipelineDescriptor {
             vertex: fullscreen.to_vertex_state(),

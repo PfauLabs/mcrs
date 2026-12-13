@@ -8,13 +8,16 @@ use bevy::render::render_resource::{
 
 use mcrs_minecraft_render_layout::RECONSTRUCTION_SIZE;
 
-pub(crate) mod gbuffer {
-    use super::{
-        BindGroupEntry, BindGroupLayoutDescriptor, BindingResource, Buffer, NonZeroU64,
-        RECONSTRUCTION_SIZE, Sampler, SamplerBindingType, ShaderStages, TextureSampleType,
-        TextureView, sampler, texture_2d, uniform_buffer_sized,
-    };
+pub(crate) struct GbufferEntries<'a> {
+    pub albedo_ao: &'a TextureView,
+    pub normal_motion: &'a TextureView,
+    pub light: &'a TextureView,
+    pub depth: &'a TextureView,
+    pub reconstruction: &'a Buffer,
+    pub nearest: &'a Sampler,
+}
 
+impl<'a> GbufferEntries<'a> {
     pub const ALBEDO_AO: u32 = 0;
     pub const NORMAL_MOTION: u32 = 1;
     pub const LIGHT: u32 = 2;
@@ -22,88 +25,75 @@ pub(crate) mod gbuffer {
     pub const RECONSTRUCTION: u32 = 4;
     pub const NEAREST: u32 = 5;
 
-    pub struct Entries<'a> {
-        pub albedo_ao: &'a TextureView,
-        pub normal_motion: &'a TextureView,
-        pub light: &'a TextureView,
-        pub depth: &'a TextureView,
-        pub reconstruction: &'a Buffer,
-        pub nearest: &'a Sampler,
-    }
-
     pub fn layout() -> BindGroupLayoutDescriptor {
         BindGroupLayoutDescriptor::new(
             "deferred gbuffer",
             &[
                 texture_2d(TextureSampleType::Float { filterable: false })
-                    .build(ALBEDO_AO, ShaderStages::FRAGMENT),
+                    .build(Self::ALBEDO_AO, ShaderStages::FRAGMENT),
                 texture_2d(TextureSampleType::Float { filterable: false })
-                    .build(NORMAL_MOTION, ShaderStages::FRAGMENT),
+                    .build(Self::NORMAL_MOTION, ShaderStages::FRAGMENT),
                 texture_2d(TextureSampleType::Float { filterable: false })
-                    .build(LIGHT, ShaderStages::FRAGMENT),
+                    .build(Self::LIGHT, ShaderStages::FRAGMENT),
                 texture_2d(TextureSampleType::Float { filterable: false })
-                    .build(DEPTH, ShaderStages::FRAGMENT),
+                    .build(Self::DEPTH, ShaderStages::FRAGMENT),
                 uniform_buffer_sized(false, NonZeroU64::new(RECONSTRUCTION_SIZE))
-                    .build(RECONSTRUCTION, ShaderStages::FRAGMENT),
-                sampler(SamplerBindingType::NonFiltering).build(NEAREST, ShaderStages::FRAGMENT),
+                    .build(Self::RECONSTRUCTION, ShaderStages::FRAGMENT),
+                sampler(SamplerBindingType::NonFiltering)
+                    .build(Self::NEAREST, ShaderStages::FRAGMENT),
             ],
         )
     }
 
-    pub fn entries(entries: Entries<'_>) -> [BindGroupEntry<'_>; 6] {
+    pub fn entries(self) -> [BindGroupEntry<'a>; 6] {
         [
             BindGroupEntry {
-                binding: ALBEDO_AO,
-                resource: BindingResource::TextureView(entries.albedo_ao),
+                binding: Self::ALBEDO_AO,
+                resource: BindingResource::TextureView(self.albedo_ao),
             },
             BindGroupEntry {
-                binding: NORMAL_MOTION,
-                resource: BindingResource::TextureView(entries.normal_motion),
+                binding: Self::NORMAL_MOTION,
+                resource: BindingResource::TextureView(self.normal_motion),
             },
             BindGroupEntry {
-                binding: LIGHT,
-                resource: BindingResource::TextureView(entries.light),
+                binding: Self::LIGHT,
+                resource: BindingResource::TextureView(self.light),
             },
             BindGroupEntry {
-                binding: DEPTH,
-                resource: BindingResource::TextureView(entries.depth),
+                binding: Self::DEPTH,
+                resource: BindingResource::TextureView(self.depth),
             },
             BindGroupEntry {
-                binding: RECONSTRUCTION,
-                resource: entries.reconstruction.as_entire_binding(),
+                binding: Self::RECONSTRUCTION,
+                resource: self.reconstruction.as_entire_binding(),
             },
             BindGroupEntry {
-                binding: NEAREST,
-                resource: BindingResource::Sampler(entries.nearest),
+                binding: Self::NEAREST,
+                resource: BindingResource::Sampler(self.nearest),
             },
         ]
     }
 }
 
-pub mod present {
-    use super::{
-        BindGroupEntry, BindGroupLayoutDescriptor, BindingResource, ShaderStages,
-        TextureSampleType, TextureView, texture_2d,
-    };
+pub struct PresentEntries<'a> {
+    pub world: &'a TextureView,
+}
 
+impl<'a> PresentEntries<'a> {
     pub const WORLD: u32 = 0;
-
-    pub struct Entries<'a> {
-        pub world: &'a TextureView,
-    }
 
     pub fn layout() -> BindGroupLayoutDescriptor {
         BindGroupLayoutDescriptor::new(
             "present",
             &[texture_2d(TextureSampleType::Float { filterable: false })
-                .build(WORLD, ShaderStages::FRAGMENT)],
+                .build(Self::WORLD, ShaderStages::FRAGMENT)],
         )
     }
 
-    pub fn entries(entries: Entries<'_>) -> [BindGroupEntry<'_>; 1] {
+    pub fn entries(self) -> [BindGroupEntry<'a>; 1] {
         [BindGroupEntry {
-            binding: WORLD,
-            resource: BindingResource::TextureView(entries.world),
+            binding: Self::WORLD,
+            resource: BindingResource::TextureView(self.world),
         }]
     }
 }

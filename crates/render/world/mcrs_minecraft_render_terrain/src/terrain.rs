@@ -25,7 +25,7 @@ use crate::draw_mask::DrawMask;
 use crate::draws::{DrawList, PARAMS_STRIDE};
 use crate::layer::LayerGroup;
 use crate::stats::{FrameCounts, VERTICES_PER_QUAD};
-use crate::terrain_bindings::{terrain_draw, terrain_view};
+use crate::terrain_bindings::{TerrainDrawEntries, TerrainViewEntries};
 use mcrs_minecraft_render_deferred::{Hiz, Lightmap, PyramidLevels};
 use mcrs_minecraft_render_frame::{PassTimestamps, RenderPath, TerrainShade, WorldFrameView};
 use mcrs_minecraft_render_layout::{CameraUniform, DrawArgRow};
@@ -108,12 +108,12 @@ pub struct Terrain {
 impl Terrain {
     #[must_use]
     pub fn view_layout() -> BindGroupLayoutDescriptor {
-        terrain_view::layout()
+        TerrainViewEntries::layout()
     }
 
     #[must_use]
     pub fn draw_layout(path: RenderPath) -> BindGroupLayoutDescriptor {
-        terrain_draw::layout(path)
+        TerrainDrawEntries::layout(path)
     }
 
     #[must_use]
@@ -217,7 +217,7 @@ pub(crate) fn init_terrain(
         Cull::new(
             &budget,
             &arenas,
-            &terrain_view::layout(),
+            &TerrainViewEntries::layout(),
             &device,
             &asset_server,
             &pipeline_cache,

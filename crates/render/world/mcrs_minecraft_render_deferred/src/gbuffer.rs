@@ -6,7 +6,7 @@ use bevy::render::view::ViewDepthStencilTexture;
 use wgpu::RenderPassTimestampWrites;
 
 use crate::attachment::{attachment, depth_view};
-use crate::gbuffer_bindings::{gbuffer, present};
+use crate::gbuffer_bindings::{GbufferEntries, PresentEntries};
 use crate::transparency_targets::TransparencyTargets;
 use mcrs_minecraft_render_format::{GBUFFER_FORMATS, WORLD_IMAGE_FORMAT};
 use mcrs_minecraft_render_frame::uniform_buffer;
@@ -139,12 +139,12 @@ impl DeferredFrame {
 
     #[must_use]
     pub fn gbuffer_layout() -> BindGroupLayoutDescriptor {
-        gbuffer::layout()
+        GbufferEntries::layout()
     }
 
     #[must_use]
     pub fn present_layout() -> BindGroupLayoutDescriptor {
-        present::layout()
+        PresentEntries::layout()
     }
 }
 
@@ -159,8 +159,8 @@ fn present_bind_group(
 ) -> BindGroup {
     device.create_bind_group(
         "present",
-        &cache.get_bind_group_layout(&present::layout()),
-        &present::entries(present::Entries { world }),
+        &cache.get_bind_group_layout(&PresentEntries::layout()),
+        &PresentEntries { world }.entries(),
     )
 }
 
@@ -192,15 +192,16 @@ fn bind_group(
     let depth_view = depth_view(depth.texture());
     device.create_bind_group(
         "deferred gbuffer",
-        &cache.get_bind_group_layout(&gbuffer::layout()),
-        &gbuffer::entries(gbuffer::Entries {
+        &cache.get_bind_group_layout(&GbufferEntries::layout()),
+        &GbufferEntries {
             albedo_ao,
             normal_motion,
             light,
             depth: &depth_view,
             reconstruction: lighting,
             nearest,
-        }),
+        }
+        .entries(),
     )
 }
 

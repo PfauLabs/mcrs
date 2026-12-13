@@ -13,61 +13,69 @@ use mcrs_minecraft_render_layout::{CAMERA_SIZE, PARAMS_SIZE};
 
 use mcrs_minecraft_render_sprites::Words;
 
-pub mod terrain_view {
-    use super::{
-        BindGroupEntry, BindGroupLayoutDescriptor, BindingResource, Buffer, BufferBinding,
-        CAMERA_SIZE, NonZeroU64, PARAMS_SIZE, ShaderStages, uniform_buffer_sized,
-    };
+pub struct TerrainViewEntries<'a> {
+    pub params: &'a Buffer,
+    pub camera: &'a Buffer,
+}
 
+impl<'a> TerrainViewEntries<'a> {
     pub const PARAMS: u32 = 0;
     pub const CAMERA: u32 = 1;
-
-    pub struct Entries<'a> {
-        pub params: &'a Buffer,
-        pub camera: &'a Buffer,
-    }
 
     pub fn layout() -> BindGroupLayoutDescriptor {
         BindGroupLayoutDescriptor::new(
             "terrain frame",
             &[
                 uniform_buffer_sized(true, NonZeroU64::new(PARAMS_SIZE)).build(
-                    PARAMS,
+                    Self::PARAMS,
                     ShaderStages::VERTEX_FRAGMENT | ShaderStages::COMPUTE,
                 ),
                 uniform_buffer_sized(false, NonZeroU64::new(CAMERA_SIZE)).build(
-                    CAMERA,
+                    Self::CAMERA,
                     ShaderStages::VERTEX_FRAGMENT | ShaderStages::COMPUTE,
                 ),
             ],
         )
     }
 
-    pub fn entries(entries: Entries<'_>) -> [BindGroupEntry<'_>; 2] {
+    pub fn entries(self) -> [BindGroupEntry<'a>; 2] {
         [
             BindGroupEntry {
-                binding: PARAMS,
+                binding: Self::PARAMS,
                 resource: BindingResource::Buffer(BufferBinding {
-                    buffer: entries.params,
+                    buffer: self.params,
                     offset: 0,
                     size: NonZeroU64::new(PARAMS_SIZE),
                 }),
             },
             BindGroupEntry {
-                binding: CAMERA,
-                resource: entries.camera.as_entire_binding(),
+                binding: Self::CAMERA,
+                resource: self.camera.as_entire_binding(),
             },
         ]
     }
 }
 
-pub mod terrain_draw {
-    use super::{
-        BindGroupEntry, BindGroupLayoutDescriptor, BindingResource, Buffer, RenderPath, Sampler,
-        SamplerBindingType, ShaderStages, TextureSampleType, TextureView, Words, sampler,
-        storage_buffer_read_only_sized, texture_2d, texture_2d_array,
-    };
+pub struct TerrainDrawEntries<'a> {
+    pub quads: &'a Words,
+    pub vertices: &'a Words,
+    pub visible: Option<&'a Buffer>,
+    pub atlas0: &'a TextureView,
+    pub atlas1: &'a TextureView,
+    pub atlas2: &'a TextureView,
+    pub atlas3: &'a TextureView,
+    pub atlas_sampler: &'a Sampler,
+    pub tints: &'a TextureView,
+    pub tint_sampler: &'a Sampler,
+    pub animations: &'a Words,
+    pub sprites: &'a Words,
+    pub faces: &'a Words,
+    pub sections: &'a Words,
+    pub lightmap_levels: &'a TextureView,
+    pub lightmap_sampler: &'a Sampler,
+}
 
+impl<'a> TerrainDrawEntries<'a> {
     pub const QUADS: u32 = 0;
     pub const VERTICES: u32 = 1;
     pub const VISIBLE: u32 = 2;
@@ -85,124 +93,109 @@ pub mod terrain_draw {
     pub const LIGHTMAP: u32 = 14;
     pub const LIGHTMAP_SAMPLER: u32 = 15;
 
-    pub struct Entries<'a> {
-        pub quads: &'a Words,
-        pub vertices: &'a Words,
-        pub visible: Option<&'a Buffer>,
-        pub atlas0: &'a TextureView,
-        pub atlas1: &'a TextureView,
-        pub atlas2: &'a TextureView,
-        pub atlas3: &'a TextureView,
-        pub atlas_sampler: &'a Sampler,
-        pub tints: &'a TextureView,
-        pub tint_sampler: &'a Sampler,
-        pub animations: &'a Words,
-        pub sprites: &'a Words,
-        pub faces: &'a Words,
-        pub sections: &'a Words,
-        pub lightmap_levels: &'a TextureView,
-        pub lightmap_sampler: &'a Sampler,
-    }
-
     pub fn layout(path: RenderPath) -> BindGroupLayoutDescriptor {
         let words_layout = Words::layout(path);
         let mut entries = vec![
-            words_layout.build(QUADS, ShaderStages::VERTEX),
-            words_layout.build(VERTICES, ShaderStages::VERTEX),
+            words_layout.build(Self::QUADS, ShaderStages::VERTEX),
+            words_layout.build(Self::VERTICES, ShaderStages::VERTEX),
             texture_2d_array(TextureSampleType::Float { filterable: true })
-                .build(ATLAS0, ShaderStages::FRAGMENT),
+                .build(Self::ATLAS0, ShaderStages::FRAGMENT),
             texture_2d_array(TextureSampleType::Float { filterable: true })
-                .build(ATLAS1, ShaderStages::FRAGMENT),
+                .build(Self::ATLAS1, ShaderStages::FRAGMENT),
             texture_2d_array(TextureSampleType::Float { filterable: true })
-                .build(ATLAS2, ShaderStages::FRAGMENT),
+                .build(Self::ATLAS2, ShaderStages::FRAGMENT),
             texture_2d_array(TextureSampleType::Float { filterable: true })
-                .build(ATLAS3, ShaderStages::FRAGMENT),
-            sampler(SamplerBindingType::Filtering).build(ATLAS_SAMPLER, ShaderStages::FRAGMENT),
+                .build(Self::ATLAS3, ShaderStages::FRAGMENT),
+            sampler(SamplerBindingType::Filtering)
+                .build(Self::ATLAS_SAMPLER, ShaderStages::FRAGMENT),
             texture_2d_array(TextureSampleType::Float { filterable: true })
-                .build(TINTS, ShaderStages::FRAGMENT),
-            sampler(SamplerBindingType::Filtering).build(TINT_SAMPLER, ShaderStages::FRAGMENT),
-            words_layout.build(ANIMATIONS, ShaderStages::FRAGMENT),
-            words_layout.build(SPRITES, ShaderStages::FRAGMENT),
-            words_layout.build(FACES, ShaderStages::FRAGMENT),
-            words_layout.build(SECTIONS, ShaderStages::VERTEX),
+                .build(Self::TINTS, ShaderStages::FRAGMENT),
+            sampler(SamplerBindingType::Filtering)
+                .build(Self::TINT_SAMPLER, ShaderStages::FRAGMENT),
+            words_layout.build(Self::ANIMATIONS, ShaderStages::FRAGMENT),
+            words_layout.build(Self::SPRITES, ShaderStages::FRAGMENT),
+            words_layout.build(Self::FACES, ShaderStages::FRAGMENT),
+            words_layout.build(Self::SECTIONS, ShaderStages::VERTEX),
             texture_2d(TextureSampleType::Float { filterable: true })
-                .build(LIGHTMAP, ShaderStages::FRAGMENT),
-            sampler(SamplerBindingType::Filtering).build(LIGHTMAP_SAMPLER, ShaderStages::FRAGMENT),
+                .build(Self::LIGHTMAP, ShaderStages::FRAGMENT),
+            sampler(SamplerBindingType::Filtering)
+                .build(Self::LIGHTMAP_SAMPLER, ShaderStages::FRAGMENT),
         ];
         if path.is_full() {
             entries.push(
-                storage_buffer_read_only_sized(false, None).build(VISIBLE, ShaderStages::VERTEX),
+                storage_buffer_read_only_sized(false, None)
+                    .build(Self::VISIBLE, ShaderStages::VERTEX),
             );
         }
         BindGroupLayoutDescriptor::new("terrain draw data", &entries)
     }
 
-    pub fn entries(entries: Entries<'_>) -> Vec<BindGroupEntry<'_>> {
+    pub fn entries(self) -> Vec<BindGroupEntry<'a>> {
         let mut out = vec![
             BindGroupEntry {
-                binding: QUADS,
-                resource: entries.quads.binding(),
+                binding: Self::QUADS,
+                resource: self.quads.binding(),
             },
             BindGroupEntry {
-                binding: VERTICES,
-                resource: entries.vertices.binding(),
+                binding: Self::VERTICES,
+                resource: self.vertices.binding(),
             },
             BindGroupEntry {
-                binding: ATLAS0,
-                resource: BindingResource::TextureView(entries.atlas0),
+                binding: Self::ATLAS0,
+                resource: BindingResource::TextureView(self.atlas0),
             },
             BindGroupEntry {
-                binding: ATLAS1,
-                resource: BindingResource::TextureView(entries.atlas1),
+                binding: Self::ATLAS1,
+                resource: BindingResource::TextureView(self.atlas1),
             },
             BindGroupEntry {
-                binding: ATLAS2,
-                resource: BindingResource::TextureView(entries.atlas2),
+                binding: Self::ATLAS2,
+                resource: BindingResource::TextureView(self.atlas2),
             },
             BindGroupEntry {
-                binding: ATLAS3,
-                resource: BindingResource::TextureView(entries.atlas3),
+                binding: Self::ATLAS3,
+                resource: BindingResource::TextureView(self.atlas3),
             },
             BindGroupEntry {
-                binding: ATLAS_SAMPLER,
-                resource: BindingResource::Sampler(entries.atlas_sampler),
+                binding: Self::ATLAS_SAMPLER,
+                resource: BindingResource::Sampler(self.atlas_sampler),
             },
             BindGroupEntry {
-                binding: TINTS,
-                resource: BindingResource::TextureView(entries.tints),
+                binding: Self::TINTS,
+                resource: BindingResource::TextureView(self.tints),
             },
             BindGroupEntry {
-                binding: TINT_SAMPLER,
-                resource: BindingResource::Sampler(entries.tint_sampler),
+                binding: Self::TINT_SAMPLER,
+                resource: BindingResource::Sampler(self.tint_sampler),
             },
             BindGroupEntry {
-                binding: ANIMATIONS,
-                resource: entries.animations.binding(),
+                binding: Self::ANIMATIONS,
+                resource: self.animations.binding(),
             },
             BindGroupEntry {
-                binding: SPRITES,
-                resource: entries.sprites.binding(),
+                binding: Self::SPRITES,
+                resource: self.sprites.binding(),
             },
             BindGroupEntry {
-                binding: FACES,
-                resource: entries.faces.binding(),
+                binding: Self::FACES,
+                resource: self.faces.binding(),
             },
             BindGroupEntry {
-                binding: SECTIONS,
-                resource: entries.sections.binding(),
+                binding: Self::SECTIONS,
+                resource: self.sections.binding(),
             },
             BindGroupEntry {
-                binding: LIGHTMAP,
-                resource: BindingResource::TextureView(entries.lightmap_levels),
+                binding: Self::LIGHTMAP,
+                resource: BindingResource::TextureView(self.lightmap_levels),
             },
             BindGroupEntry {
-                binding: LIGHTMAP_SAMPLER,
-                resource: BindingResource::Sampler(entries.lightmap_sampler),
+                binding: Self::LIGHTMAP_SAMPLER,
+                resource: BindingResource::Sampler(self.lightmap_sampler),
             },
         ];
-        if let Some(buf) = entries.visible {
+        if let Some(buf) = self.visible {
             out.push(BindGroupEntry {
-                binding: VISIBLE,
+                binding: Self::VISIBLE,
                 resource: buf.as_entire_binding(),
             });
         }

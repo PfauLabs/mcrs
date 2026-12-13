@@ -8,7 +8,7 @@ use wgpu::ComputePassTimestampWrites;
 use crate::arenas::Arenas;
 use crate::binds::Bindings;
 use crate::budget::{Budget, VISIBLE_BYTES};
-use crate::cull_bindings::cull as cull_bindings;
+use crate::cull_bindings::{CullOrderedEntries, CullQuadEntries};
 use crate::draw_mask::DrawMask;
 use crate::draws::{DrawList, PARAMS_STRIDE};
 use crate::layer::LayerGroup;
@@ -186,7 +186,7 @@ impl Binds {
             ordered: device.create_bind_group(
                 "terrain cull",
                 &cache.get_bind_group_layout(&layouts.ordered),
-                &cull_bindings::ordered_entries(cull_bindings::OrderedEntries {
+                &CullOrderedEntries {
                     groups: &arenas.groups,
                     visible: &lists.visible,
                     args: &lists.args,
@@ -194,12 +194,13 @@ impl Binds {
                     sections: &arenas.sections,
                     batches: &lists.batches,
                     candidates: &lists.candidates,
-                }),
+                }
+                .entries(),
             ),
             quad: device.create_bind_group(
                 "terrain quad cull",
                 &cache.get_bind_group_layout(&layouts.quad),
-                &cull_bindings::quad_entries(cull_bindings::QuadEntries {
+                &CullQuadEntries {
                     groups: &arenas.groups,
                     visible: &lists.visible,
                     args: &lists.args,
@@ -208,7 +209,8 @@ impl Binds {
                     candidates: &lists.candidates,
                     quad_words: &arenas.quads,
                     model_words: &arenas.vertices,
-                }),
+                }
+                .entries(),
             ),
         }
     }
@@ -245,8 +247,8 @@ impl Cull {
             }),
         };
         let layouts = Layouts {
-            ordered: cull_bindings::ordered_layout(),
-            quad: cull_bindings::quad_layout(),
+            ordered: CullOrderedEntries::layout(),
+            quad: CullQuadEntries::layout(),
         };
         let limits = device.limits();
         Self {
@@ -593,7 +595,7 @@ mod tests {
         ShaderModuleDescriptor, ShaderSource,
     };
 
-    use crate::terrain_bindings::terrain_view;
+    use crate::terrain_bindings::TerrainViewEntries;
 
     const SECTION_SLOTS: u32 = 64;
     const CAVE_WORDS: usize = 2;
@@ -772,13 +774,13 @@ mod tests {
             usage: BufferUsages::MAP_READ | BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let view = gpu.bind(pipeline, 0, &[(terrain_view::CAMERA, &camera)]);
+        let view = gpu.bind(pipeline, 0, &[(TerrainViewEntries::CAMERA, &camera)]);
         let terrain = gpu.bind(
             pipeline,
             1,
             &[
-                (cull_bindings::CAVE_VISIBLE, &cave),
-                (cull_bindings::SECTIONS, &sections),
+                (CullQuadEntries::CAVE_VISIBLE, &cave),
+                (CullQuadEntries::SECTIONS, &sections),
             ],
         );
         let mut encoder = gpu
