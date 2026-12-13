@@ -1,5 +1,5 @@
 use bevy::prelude::*;
-use mcrs_minecraft_network::client::ClientConnection;
+use mcrs_minecraft_client_connection::ClientConnection;
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_protocol::WritePacket;
 use mcrs_minecraft_protocol::packets::common::serverbound::Pong;

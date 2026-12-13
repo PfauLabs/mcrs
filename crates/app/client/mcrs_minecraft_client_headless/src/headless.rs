@@ -7,9 +7,9 @@ use bevy::asset::io::AssetSourceId;
 use bevy::log::LogPlugin;
 use bevy::prelude::*;
 use mcrs_minecraft_assets::packs::PackRoots;
+use mcrs_minecraft_client_connection::{ClientAccount, JoinRequest};
 use mcrs_minecraft_client_session::{ClientRegistriesPlugin, RequestedViewDistance, asset_source};
 use mcrs_minecraft_datapack::DirectoryPacks;
-use mcrs_minecraft_network::client::{ClientAccount, JoinRequest};
 
 use crate::ClientCorePlugins;
 

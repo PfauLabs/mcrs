@@ -1,11 +1,11 @@
 use bevy::prelude::*;
 use mcrs_minecraft_chat_client::ChatScreen;
 use mcrs_minecraft_chat_client::Tag;
+use mcrs_minecraft_client_connection::{ConnectionEnd, close_connection_later};
 use mcrs_minecraft_client_world::{GuiTick, server_text};
 use mcrs_minecraft_command::Source;
 use mcrs_minecraft_game_registries::chat_type::{ChatParameter, ChatType};
 use mcrs_minecraft_item::Text;
-use mcrs_minecraft_network::client;
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_protocol::Packet;
 use mcrs_minecraft_protocol_clientbound::chat::{CompletionAction, FilterMask};
@@ -45,10 +45,10 @@ pub(crate) fn on_commands(
         &STATIC_REGISTRIES,
     ) {
         Ok(graph) => tree.0 = graph,
-        Err(error) => client::close_connection_later(
+        Err(error) => close_connection_later(
             commands.reborrow(),
             event.entity,
-            client::ConnectionEnd::PacketError {
+            ConnectionEnd::PacketError {
                 packet: ClientboundCommands::NAME,
                 cause: error.to_string(),
             },
@@ -157,10 +157,10 @@ pub(crate) fn on_player_chat(
         return;
     };
     if packet.global_index.0 != chat.player_chats {
-        client::close_connection_later(
+        close_connection_later(
             commands.reborrow(),
             event.entity,
-            client::ConnectionEnd::Lost("multiplayer.disconnect.bad_chat_index".to_owned()),
+            ConnectionEnd::Lost("multiplayer.disconnect.bad_chat_index".to_owned()),
         );
         return;
     }

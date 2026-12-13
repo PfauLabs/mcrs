@@ -12,6 +12,7 @@ use bevy::input::keyboard::KeyboardInput;
 use bevy::input::{ButtonState, InputSystems};
 use bevy::prelude::*;
 use bevy::time::Real;
+use mcrs_minecraft_client_connection::ClientNetworkSystems;
 use mcrs_minecraft_client_options::ClientOptions;
 use mcrs_minecraft_client_player::PermissionLevel;
 use mcrs_minecraft_client_session::Player;
@@ -37,7 +38,6 @@ use mcrs_minecraft_gui_screen::TopScreen;
 use mcrs_minecraft_gui_slots::slot_view_changed;
 use mcrs_minecraft_inventory_client::CreativeScreen;
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_network::client::ClientNetworkSystems;
 use mcrs_minecraft_registries::CurrentRegistries;
 
 #[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]

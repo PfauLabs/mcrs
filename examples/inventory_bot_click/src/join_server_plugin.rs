@@ -4,7 +4,7 @@ use bevy_app::App;
 use bevy_app::Plugin;
 use bevy_app::Startup;
 use bevy_ecs::prelude::*;
-use mcrs_minecraft_network::client::JoinRequest;
+use mcrs_minecraft_client_connection::JoinRequest;
 
 const VIEW_DISTANCE: u8 = 2;
 

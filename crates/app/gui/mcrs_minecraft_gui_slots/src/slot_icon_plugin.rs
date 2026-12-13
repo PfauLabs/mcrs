@@ -4,6 +4,7 @@ use bevy::prelude::{
     Query, Res, SystemCondition, on_message, resource_changed, resource_exists,
     resource_exists_and_changed,
 };
+use mcrs_minecraft_client_connection::ClientNetworkSystems;
 use mcrs_minecraft_engine_item::Stacks;
 use mcrs_minecraft_engine_slots::SlotChanged;
 use mcrs_minecraft_engine_slots::Slots;
@@ -15,7 +16,6 @@ use mcrs_minecraft_item_model::item_model_bake::ItemModels;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_item_table::StackWithTable;
-use mcrs_minecraft_network::client::ClientNetworkSystems;
 use mcrs_minecraft_registries::CurrentRegistries;
 
 pub struct SlotIconPlugin;

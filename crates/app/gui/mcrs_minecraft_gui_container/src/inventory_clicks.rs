@@ -4,6 +4,7 @@ use mcrs_minecraft_gui_menu::grab;
 use bevy::input::common_conditions::input_just_pressed;
 use bevy::prelude::*;
 use bevy::window::{CursorOptions, PrimaryWindow};
+use mcrs_minecraft_client_connection::ClientNetworkSystems;
 use mcrs_minecraft_client_session::{JoinedGame, Player};
 use mcrs_minecraft_engine_inventory_click::MenuTargets;
 use mcrs_minecraft_engine_inventory_menu::{MenuTitle, Menus};
@@ -11,7 +12,6 @@ use mcrs_minecraft_engine_item::Stacks;
 use mcrs_minecraft_game_mode::Abilities;
 use mcrs_minecraft_inventory_input::InventoryClientSet;
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_network::client::ClientNetworkSystems;
 
 use crate::click_state::{
     ClickOutputs, ClickState, FrameEnd, Gestures, INVENTORY, LocalStacks, OpenMenu, PendingInput,

@@ -5,6 +5,7 @@ use bevy::prelude::*;
 use bevy::time::Real;
 use bevy::window::{CursorOptions, PrimaryWindow};
 use mcrs_minecraft_client_column_cache::CameraSectionReady;
+use mcrs_minecraft_client_connection::{ConnectionEnd, ConnectionEnded};
 use mcrs_minecraft_client_local_world::{
     LocalServer, LocalServerError, LocalServerPhase, LocalServerStopped, LocalWorldOrigin,
     WorldStoreError,
@@ -12,7 +13,6 @@ use mcrs_minecraft_client_local_world::{
 use mcrs_minecraft_client_session::{JoinedGame, LevelChunksLoadStarted};
 use mcrs_minecraft_client_widget::Widget;
 use mcrs_minecraft_gui_geometry::GuiExtent;
-use mcrs_minecraft_network::client::{ConnectionEnd, ConnectionEnded};
 
 use crate::disconnected_screen::{DisconnectedScreen, disconnected_screen};
 use crate::level_loading_screen::LevelLoadingScreen;

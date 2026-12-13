@@ -10,6 +10,8 @@ use crate::options;
 use bevy::app::App;
 use bevy::ecs::resource::Resource;
 use bevy::math::UVec2;
+#[cfg(not(target_family = "wasm"))]
+use mcrs_minecraft_client_connection::ClientAccount;
 #[cfg(all(feature = "dev", not(target_family = "wasm")))]
 use mcrs_minecraft_client_dev::Guard;
 #[cfg(feature = "dev")]
@@ -23,8 +25,6 @@ use mcrs_minecraft_gui_session::StartOptions;
 use mcrs_minecraft_menu_key::menu_keys::MenuType;
 #[cfg(feature = "dev")]
 use mcrs_minecraft_mesh_format::DrawKind;
-#[cfg(not(target_family = "wasm"))]
-use mcrs_minecraft_network::client::ClientAccount;
 #[cfg(not(target_family = "wasm"))]
 use mcrs_minecraft_network::join::AccessToken;
 #[cfg(not(target_family = "wasm"))]

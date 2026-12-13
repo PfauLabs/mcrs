@@ -380,6 +380,7 @@ Use the crate that owns the item. Do not write a second copy.
 
 - `mcrs_minecraft_client_chat`: The chat of a Minecraft client without a window or a renderer: the log, the history, the command tree, the chat packets and the history file
 - `mcrs_minecraft_client_column_cache`: The store of the loaded columns of a Minecraft client, the arrival and the settle passes of the chunk packets, and the light
+- `mcrs_minecraft_client_connection`: The Bevy edge of a client connection: the client network plugin, the connection component, the join, the configuration hand-over and the end of a connection
 - `mcrs_minecraft_client_entity`: The client entities that the server adds: the packets that add, move and change an entity, the network id of each entity, and the local steps of the items, falling blocks, TNT and orbs
 - `mcrs_minecraft_client_local_player`: The systems that drive the local player of a Minecraft client: the walk, the block breaking, the load of a level and the attributes
 - `mcrs_minecraft_client_local_world`: The world list and the state of the local server of a Minecraft client

@@ -6,7 +6,7 @@ use mcrs_minecraft_client_session::{
     ChunkCacheCenter, ChunkCacheRadius, CurrentDimension, JoinedGame, PendingTeleports,
 };
 use mcrs_minecraft_engine_server::BoundAddress;
-use mcrs_minecraft_network::client::ServerProfile;
+use mcrs_minecraft_network::join::ServerProfile;
 use mcrs_minecraft_network::join::offline_player_uuid;
 use mcrs_minecraft_registries::{CurrentRegistries, Registries};
 use mcrs_minecraft_registry_fixtures::sent_by;

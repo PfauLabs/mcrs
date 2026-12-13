@@ -13,6 +13,7 @@ workspace = true
 [dependencies]
 bevy_app.workspace = true
 bevy_ecs.workspace = true
+mcrs_minecraft_client_connection.workspace = true
 mcrs_minecraft_container_click.workspace = true
 mcrs_minecraft_engine_inventory_click.workspace = true
 mcrs_minecraft_engine_inventory_menu.workspace = true

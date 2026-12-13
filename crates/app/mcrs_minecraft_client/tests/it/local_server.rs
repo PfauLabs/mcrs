@@ -3,13 +3,13 @@ use std::collections::BTreeSet;
 use bevy::ecs::message::Messages;
 use bevy::ecs::resource::IsResource;
 use bevy::prelude::*;
+use mcrs_minecraft_client_connection::LeaveRequest;
 use mcrs_minecraft_client_local_server::test_support::{joined, open, update_until};
 use mcrs_minecraft_client_local_world::{LocalServer, LocalServerError, LocalServerStopped};
 use mcrs_minecraft_client_session::Player;
 use mcrs_minecraft_engine_slots::Selected;
 use mcrs_minecraft_game_mode::{PlayerGameMode, PreviousGameMode};
 use mcrs_minecraft_item::inventory::slots;
-use mcrs_minecraft_network::client::LeaveRequest;
 use mcrs_minecraft_save::SaveLock;
 use mcrs_minecraft_server_settings::ServerSettings;
 

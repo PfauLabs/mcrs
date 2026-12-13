@@ -8,11 +8,11 @@ use bevy_asset::AssetPlugin;
 use bevy_asset::io::AssetSourceId;
 use bevy_time::TimePlugin;
 use mcrs_minecraft_assets::packs::PackRoots;
+use mcrs_minecraft_client_connection::ClientNetworkPlugin;
 use mcrs_minecraft_client_player::{ClientPlayerPlugin, GameModePlugin};
 use mcrs_minecraft_client_session::{ClientRegistriesPlugin, GAME_CLIENTBOUND, asset_source};
 use mcrs_minecraft_datapack::DirectoryPacks;
 use mcrs_minecraft_inventory_predict::InventoryPredictPlugin;
-use mcrs_minecraft_network::client::ClientNetworkPlugin;
 
 /// The client without a window: the connection, the session registries, the local player that
 /// the login spawns, the game mode and the abilities. `ClientRegistriesPlugin` adds the holders and the inventory packets of the

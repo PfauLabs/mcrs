@@ -2,11 +2,11 @@ use anyhow::Context as _;
 use bevy::app::App;
 use bevy::ecs::entity::Entity;
 use bevy::ecs::query::With;
-use mcrs_minecraft_client_fixtures::Server;
-use mcrs_minecraft_client_session::JoinedGame;
-use mcrs_minecraft_network::client::{
+use mcrs_minecraft_client_connection::{
     ClientConnection, ClientNetworkPlugin, JoinRequest, finish_configuration,
 };
+use mcrs_minecraft_client_fixtures::Server;
+use mcrs_minecraft_client_session::JoinedGame;
 use std::net::TcpListener;
 use std::thread;
 use std::time::Duration;

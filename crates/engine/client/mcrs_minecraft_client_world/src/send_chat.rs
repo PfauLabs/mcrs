@@ -5,7 +5,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use bevy::prelude::*;
 use mcrs_minecraft_chat_message::{Outgoing, Signing};
-use mcrs_minecraft_network::client::ClientConnection;
+use mcrs_minecraft_client_connection::ClientConnection;
 use mcrs_minecraft_protocol::{Bounded, VarInt, WritePacket};
 use mcrs_minecraft_protocol_field::player::MessageSignature;
 use mcrs_minecraft_protocol_serverbound::serverbound::{

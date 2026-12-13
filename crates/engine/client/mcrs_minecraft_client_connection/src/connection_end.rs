@@ -1,0 +1,89 @@
+use bevy_ecs::entity::Entity;
+use bevy_ecs::message::Message;
+use bevy_ecs::prelude::{Commands, On};
+use bevy_ecs::world::World;
+use mcrs_minecraft_lang::Language;
+use mcrs_minecraft_network::event::Received;
+use mcrs_minecraft_protocol::packets::configuration::clientbound::ClientboundDisconnect as ConfigurationDisconnect;
+use mcrs_minecraft_protocol::packets::game::clientbound::ClientboundDisconnect;
+use mcrs_minecraft_text::Text;
+use std::fmt;
+use tracing::{error, info};
+
+#[derive(Message, Clone, Debug)]
+pub struct ConnectionEnded {
+    pub reason: ConnectionEnd,
+}
+
+#[non_exhaustive]
+#[derive(Clone, Debug)]
+pub enum ConnectionEnd {
+    Left,
+    Kicked(Text),
+    JoinFailed(Text),
+    Lost(String),
+    PacketError { packet: &'static str, cause: String },
+}
+
+impl fmt::Display for ConnectionEnd {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            ConnectionEnd::Left => f.write_str("the client left the server"),
+            ConnectionEnd::Kicked(reason) => write!(
+                f,
+                "the server disconnected you: {}",
+                mcrs_minecraft_text_flatten::plain_text(&Language::default(), reason)
+            ),
+            ConnectionEnd::JoinFailed(cause) => write!(
+                f,
+                "the connection failed: {}",
+                mcrs_minecraft_text_flatten::plain_text(&Language::default(), cause)
+            ),
+            ConnectionEnd::Lost(cause) => f.write_str(cause),
+            ConnectionEnd::PacketError { packet, cause } => {
+                write!(
+                    f,
+                    "the server sent a {packet} the client cannot handle: {cause}"
+                )
+            }
+        }
+    }
+}
+
+pub fn close_connection_later(mut commands: Commands, connection: Entity, reason: ConnectionEnd) {
+    commands.queue(move |world: &mut World| {
+        if world.despawn(connection) {
+            if let ConnectionEnd::Left = reason {
+                info!("{reason}");
+            } else {
+                error!("{reason}");
+            }
+            world.write_message(ConnectionEnded { reason });
+        }
+    });
+}
+
+pub(crate) fn on_configuration_disconnect(
+    event: On<Received<ConfigurationDisconnect>>,
+    mut commands: Commands,
+) {
+    let Some(disconnect) = event.packet() else {
+        return;
+    };
+    close_connection_later(
+        commands.reborrow(),
+        event.entity,
+        ConnectionEnd::Kicked(disconnect.reason),
+    );
+}
+
+pub(crate) fn on_disconnect(event: On<Received<ClientboundDisconnect>>, mut commands: Commands) {
+    let Some(disconnect) = event.packet() else {
+        return;
+    };
+    close_connection_later(
+        commands.reborrow(),
+        event.entity,
+        ConnectionEnd::Kicked(disconnect.reason),
+    );
+}

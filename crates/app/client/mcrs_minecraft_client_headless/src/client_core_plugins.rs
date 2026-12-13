@@ -3,6 +3,7 @@ use bevy::prelude::*;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_client_chat::ClientChatPlugin;
 use mcrs_minecraft_client_column_cache::ColumnCachePlugin;
+use mcrs_minecraft_client_connection::{ClientAccount, ClientNetworkPlugin, JoinRequest};
 use mcrs_minecraft_client_entity::ClientEntityPlugin;
 use mcrs_minecraft_client_local_player::block_breaking::BlockBreakingPlugin;
 use mcrs_minecraft_client_local_player::local_player_plugin::LocalPlayerPlugin;
@@ -12,7 +13,6 @@ use mcrs_minecraft_client_world::GuiTickPlugin;
 use mcrs_minecraft_client_world::client_world_plugin::ClientWorldPlugin;
 use mcrs_minecraft_client_world::hotbar_sync::HotbarSyncPlugin;
 use mcrs_minecraft_inventory_predict::InventoryPredictPlugin;
-use mcrs_minecraft_network::client::{ClientAccount, ClientNetworkPlugin, JoinRequest};
 
 pub struct ClientCorePlugins {
     pub join: Option<JoinRequest>,

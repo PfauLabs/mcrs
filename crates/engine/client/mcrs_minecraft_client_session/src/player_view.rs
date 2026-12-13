@@ -5,9 +5,9 @@ use bevy::ecs::prelude::{
 };
 use bevy::math::DVec3;
 use bevy::time::{Real, Time};
+use mcrs_minecraft_client_connection::{ClientConnection, ClientNetworkSystems, SentViewDistance};
 use mcrs_minecraft_core::Look;
 use mcrs_minecraft_network::ConnectionState;
-use mcrs_minecraft_network::client::{ClientConnection, ClientNetworkSystems, SentViewDistance};
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_network::join;
 use mcrs_minecraft_protocol::WritePacket;

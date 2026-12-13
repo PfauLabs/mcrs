@@ -4,13 +4,13 @@ use bevy_app::Plugin;
 use bevy_app::Update;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::common_conditions::on_message;
+use mcrs_minecraft_client_connection::ClientNetworkSystems;
 use mcrs_minecraft_engine_inventory_click::MenuClickPlugin;
 use mcrs_minecraft_engine_item_commit::CommitPlugin;
 use mcrs_minecraft_engine_item_request::RequestSourceAppExt;
 use mcrs_minecraft_inventory_input::HandInput;
 use mcrs_minecraft_inventory_input::InventoryClientSet;
 use mcrs_minecraft_inventory_input::MenuInput;
-use mcrs_minecraft_network::client::ClientNetworkSystems;
 use mcrs_minecraft_player_holders::PlayerHolders;
 
 use crate::apply_menu_inputs::apply_menu_inputs;

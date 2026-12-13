@@ -1,5 +1,6 @@
 use bevy::input::InputSystems;
 use bevy::prelude::*;
+use mcrs_minecraft_client_connection::ConnectionEnded;
 use mcrs_minecraft_client_local_world::{LocalServerStopped, WorldTypes};
 use mcrs_minecraft_font::ClientLanguage;
 use mcrs_minecraft_gui_menu::{
@@ -9,7 +10,6 @@ use mcrs_minecraft_gui_menu::{
 use mcrs_minecraft_gui_menu_draw::MenuDrawSystems;
 use mcrs_minecraft_gui_scene::{GuiPhase, GuiPointerSystems, layer_stale};
 use mcrs_minecraft_gui_screen::{GuiFade, ScreenStack, TopScreen, despawn_without_entry};
-use mcrs_minecraft_network::client::ConnectionEnded;
 use mcrs_minecraft_widget_kernel::WidgetEvent;
 
 use crate::disconnected_screen::{self, DisconnectedScreen};

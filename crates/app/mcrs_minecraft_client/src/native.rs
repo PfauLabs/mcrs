@@ -39,6 +39,7 @@ use mcrs_minecraft_client::{
 };
 use mcrs_minecraft_client_capture::{OFFSCREEN_FRAME, OffscreenPlugin, ScreenshotPlugin};
 use mcrs_minecraft_client_chat::ClientChatPlugin;
+use mcrs_minecraft_client_connection::JoinRequest;
 use mcrs_minecraft_client_headless::ClientCorePlugins;
 use mcrs_minecraft_client_headless::HeadlessClientPlugin;
 #[cfg(feature = "singleplayer")]
@@ -59,7 +60,6 @@ use mcrs_minecraft_gui_screen::WorldShown;
 use mcrs_minecraft_gui_session::{SessionScreensPlugin, TitlePlugin};
 use mcrs_minecraft_gui_worlds::WorldsPlugin;
 use mcrs_minecraft_mesh_format::pack::SECTION_SIZE;
-use mcrs_minecraft_network::client::JoinRequest;
 
 #[cfg(feature = "telemetry-tracy")]
 #[global_allocator]

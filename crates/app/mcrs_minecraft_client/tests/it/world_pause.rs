@@ -4,6 +4,7 @@ use std::time::Duration;
 use bevy::input::InputPlugin;
 use bevy::prelude::*;
 use bevy::time::{TimePlugin, TimeUpdateStrategy};
+use mcrs_minecraft_client_connection::LeaveRequest;
 use mcrs_minecraft_client_local_server::test_support::update_until;
 use mcrs_minecraft_client_local_world::LocalServerStopped;
 use mcrs_minecraft_client_session::LocalWorldPause;
@@ -11,7 +12,6 @@ use mcrs_minecraft_client_world::GuiTick;
 use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_tick::PauseWish;
 use mcrs_minecraft_gui_screen::{GuiScreenPlugin, ScreenEntry, WorldPause};
-use mcrs_minecraft_network::client::LeaveRequest;
 
 use crate::local_world::LocalWorld;
 

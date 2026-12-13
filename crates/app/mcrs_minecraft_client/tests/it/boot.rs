@@ -3,13 +3,13 @@ use bevy::asset::io::AssetSourceId;
 use bevy::prelude::*;
 use bytes::Bytes;
 use mcrs_minecraft_block::definition::Blocks;
+use mcrs_minecraft_client_connection::RegistriesReceived;
 use mcrs_minecraft_client_session::{ClientRegistriesPlugin, asset_source};
 use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
 use mcrs_minecraft_dimension_environment::environment::DimensionAttributes;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_inventory_predict::InventoryPredictPlugin;
 use mcrs_minecraft_network::ConnectionState;
-use mcrs_minecraft_network::client::RegistriesReceived;
 use mcrs_minecraft_network::join::Configuration;
 use mcrs_minecraft_protocol::packets::configuration::clientbound::{
     ClientboundRegistryData, ClientboundUpdateTags, RegistryTags, TagGroup,

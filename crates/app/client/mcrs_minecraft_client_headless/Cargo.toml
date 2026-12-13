@@ -12,6 +12,7 @@ doctest = false
 workspace = true
 
 [dependencies]
+mcrs_minecraft_client_connection.workspace = true
 mcrs_minecraft_client_session.workspace = true
 mcrs_minecraft_assets.workspace = true
 mcrs_minecraft_block = { workspace = true, features = ["bevy"] }
@@ -23,7 +24,6 @@ mcrs_minecraft_client_local_player.workspace = true
 mcrs_minecraft_client_column_cache.workspace = true
 mcrs_minecraft_datapack.workspace = true
 mcrs_minecraft_inventory_predict.workspace = true
-mcrs_minecraft_network = { workspace = true, features = ["bevy"] }
 bevy = { version = "0.20.1", default-features = false, features = [
     "std",
     "async_executor",

@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use bevy::prelude::*;
 use mcrs_minecraft_chat_client::{ChatScreen, History};
-use mcrs_minecraft_network::client::{ClientNetworkSystems, ConnectionEnded};
+use mcrs_minecraft_client_connection::{ClientNetworkSystems, ConnectionEnded};
 
 use crate::chat::{
     Chat, ChatMessage, CommandTree, OnlinePlayers, clear_session_chat, log_messages,

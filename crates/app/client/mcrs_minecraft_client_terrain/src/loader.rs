@@ -1617,7 +1617,7 @@ pub(crate) mod tests {
             &mcrs_minecraft_registry_fixtures::test_corpus().0.0,
         )))
         .add_message::<ColumnChange>()
-        .add_message::<mcrs_minecraft_network::client::ConnectionEnded>();
+        .add_message::<mcrs_minecraft_client_connection::ConnectionEnded>();
         let pos = ColumnPos::new(2, 3);
         app.world_mut().write_message(ColumnChange::Arrived(
             pos,
@@ -1646,7 +1646,7 @@ pub(crate) mod tests {
             PackState::Ready,
         ))
         .insert_resource(CaveCull::new(1 << 8, true))
-        .add_message::<mcrs_minecraft_network::client::ConnectionEnded>();
+        .add_message::<mcrs_minecraft_client_connection::ConnectionEnded>();
         let at = [1, 0, 1];
         let draw = |app: &mut App, step: fn(&mut Loader, &mut Messages<SectionDrawn>)| {
             app.world_mut()

@@ -357,6 +357,7 @@ mcrs_minecraft_engine_player_vitals = { path = "crates/engine/player/mcrs_minecr
 mcrs_minecraft_server = { path = "crates/vanilla/server/mcrs_minecraft_server" }
 mcrs_minecraft_client = { path = "crates/app/mcrs_minecraft_client", default-features = false }
 mcrs_minecraft_client_world = { path = "crates/engine/client/mcrs_minecraft_client_world" }
+mcrs_minecraft_client_connection = { path = "crates/engine/client/mcrs_minecraft_client_connection" }
 mcrs_minecraft_client_chat = { path = "crates/engine/client/mcrs_minecraft_client_chat" }
 mcrs_minecraft_client_local_player = { path = "crates/engine/client/mcrs_minecraft_client_local_player" }
 mcrs_minecraft_client_session = { path = "crates/engine/client/mcrs_minecraft_client_session" }
@@ -544,6 +545,7 @@ mcrs_minecraft_vanilla_access.workspace = true
 bevy_diagnostic = { version = "0.20.1", optional = true }
 
 [dev-dependencies]
+mcrs_minecraft_client_connection.workspace = true
 mcrs_minecraft_engine_server = { workspace = true, features = ["world-access"] }
 mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_resource_id.workspace = true

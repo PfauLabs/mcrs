@@ -1,7 +1,5 @@
 #[cfg(target_family = "wasm")]
 pub mod browser;
-#[cfg(feature = "bevy")]
-pub mod client;
 #[cfg(all(feature = "bevy", not(target_family = "wasm")))]
 pub mod connect;
 #[cfg(feature = "bevy")]

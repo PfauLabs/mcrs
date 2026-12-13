@@ -12,6 +12,7 @@ doctest = false
 workspace = true
 
 [dependencies]
+mcrs_minecraft_client_connection.workspace = true
 mcrs_minecraft_client_session.workspace = true
 mcrs_minecraft_attribute_key.workspace = true
 mcrs_minecraft_entity_type_key.workspace = true
@@ -58,7 +59,6 @@ mcrs_minecraft_gui_session.workspace = true
 mcrs_minecraft_gui_slots.workspace = true
 mcrs_minecraft_gui_menu.workspace = true
 mcrs_minecraft_gui_menu_draw.workspace = true
-mcrs_minecraft_network = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_protocol.workspace = true
 mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_text.workspace = true

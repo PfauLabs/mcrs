@@ -5,6 +5,7 @@ use mcrs_minecraft_block::definition::schema::BlockProperty;
 use mcrs_minecraft_chat_client::{
     ChatAbilities, ChatLog, ChatScreen, Context, History, Overlay, RequestIds, Tag,
 };
+use mcrs_minecraft_client_connection::ClientConnection;
 use mcrs_minecraft_client_session::{CurrentDimension, JoinedGame, Player};
 use mcrs_minecraft_command::{CommandLevel, Lookup, Source};
 use mcrs_minecraft_command_argument::TimeLookup;
@@ -12,7 +13,6 @@ use mcrs_minecraft_command_argument_vanilla::{BlockLookup, ClientGraph};
 use mcrs_minecraft_command_registry::RegistryLookup;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_item::Text;
-use mcrs_minecraft_network::client::ClientConnection;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Bounded, VarInt, WritePacket};
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundCommandSuggestion;

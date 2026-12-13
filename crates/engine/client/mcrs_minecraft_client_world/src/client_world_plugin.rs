@@ -1,5 +1,5 @@
 use bevy::prelude::*;
-use mcrs_minecraft_network::client::ClientNetworkSystems;
+use mcrs_minecraft_client_connection::ClientNetworkSystems;
 
 use crate::frame_target::{FrameTarget, FrameTargetSystems, aim_frame};
 use crate::player_killed::{self, PlayerKilled};

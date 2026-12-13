@@ -7,8 +7,8 @@ use bevy::app::{App, Plugin, Update};
 use bevy::ecs::prelude::{IntoScheduleConfigs, ResMut};
 use bevy::ecs::schedule::SystemSet;
 use mcrs_minecraft_client_column::UnlitColumnLight;
+use mcrs_minecraft_client_connection::{ClientNetworkSystems, ConnectionEnded, DeferredRows};
 use mcrs_minecraft_client_session::{SessionSet, session_boundary};
-use mcrs_minecraft_network::client::{ClientNetworkSystems, ConnectionEnded, DeferredRows};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLevelChunkWithLight;
 
 #[derive(Default)]

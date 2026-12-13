@@ -1,6 +1,6 @@
 use bevy::prelude::*;
+use mcrs_minecraft_client_connection::ConnectionEnded;
 use mcrs_minecraft_network::ConnectionState;
-use mcrs_minecraft_network::client::ConnectionEnded;
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundGameEvent;
 use mcrs_minecraft_protocol_clientbound::game_event::GameEventKind;

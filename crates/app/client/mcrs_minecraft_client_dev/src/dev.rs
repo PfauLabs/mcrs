@@ -2,9 +2,9 @@ use std::mem;
 
 use bevy::prelude::*;
 use bevy::window::{Monitor, PrimaryMonitor, WindowPosition};
+use mcrs_minecraft_client_connection::ClientConnection;
 use mcrs_minecraft_client_local_world::{PlayWorld, ReadWorldList, WorldList};
 use mcrs_minecraft_client_session::CurrentDimension;
-use mcrs_minecraft_network::client::ClientConnection;
 use mcrs_minecraft_render::sky::SkyDrawsOnly;
 use mcrs_minecraft_render_terrain::DrawMask;
 

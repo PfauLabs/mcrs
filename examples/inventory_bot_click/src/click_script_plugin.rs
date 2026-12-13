@@ -3,6 +3,7 @@ use bevy_app::Plugin;
 use bevy_app::Update;
 use bevy_ecs::prelude::*;
 use bevy_log::warn;
+use mcrs_minecraft_client_connection::ClientNetworkSystems;
 use mcrs_minecraft_client_session::Player;
 use mcrs_minecraft_container_click::Click;
 use mcrs_minecraft_container_click::ClickInput;
@@ -18,7 +19,6 @@ use mcrs_minecraft_inventory_input::InventoryClientSet;
 use mcrs_minecraft_inventory_input::MenuAction;
 use mcrs_minecraft_inventory_input::MenuInput;
 use mcrs_minecraft_inventory_menu::MenuLayout;
-use mcrs_minecraft_network::client::ClientNetworkSystems;
 use mcrs_minecraft_player_holders::PlayerHolders;
 
 use crate::ClickScript;

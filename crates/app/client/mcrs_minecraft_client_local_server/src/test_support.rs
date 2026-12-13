@@ -6,6 +6,8 @@ use std::time::Duration;
 
 use bevy::platform::cell::SyncCell;
 use bevy::prelude::*;
+use mcrs_minecraft_client_connection::ClientConnection;
+use mcrs_minecraft_client_connection::ClientSession;
 use mcrs_minecraft_client_local_world::{LocalWorldOrigin, OpenLocalWorld};
 use mcrs_minecraft_client_session::JoinedGame;
 use mcrs_minecraft_engine_item::ItemCommandsExt;
@@ -20,8 +22,6 @@ use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_item_stack_wire::WireStackWithLength;
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_network::client::ClientConnection;
-use mcrs_minecraft_network::client::ClientSession;
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_player_holders::PlayerHolders;
 use mcrs_minecraft_protocol::Bounded;

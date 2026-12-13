@@ -4305,6 +4305,7 @@ dependencies = [
  "mcrs_minecraft_block_key",
  "mcrs_minecraft_client_column",
  "mcrs_minecraft_client_column_cache",
+ "mcrs_minecraft_client_connection",
  "mcrs_minecraft_client_jar",
  "mcrs_minecraft_client_player",
  "mcrs_minecraft_client_session",
@@ -4789,6 +4790,7 @@ dependencies = [
  "mcrs_minecraft_client_chat",
  "mcrs_minecraft_client_column",
  "mcrs_minecraft_client_column_cache",
+ "mcrs_minecraft_client_connection",
  "mcrs_minecraft_client_control",
  "mcrs_minecraft_client_dev",
  "mcrs_minecraft_client_entity",
@@ -4947,6 +4949,7 @@ dependencies = [
  "bevy",
  "mcrs_minecraft_block",
  "mcrs_minecraft_chat_client",
+ "mcrs_minecraft_client_connection",
  "mcrs_minecraft_client_player",
  "mcrs_minecraft_client_session",
  "mcrs_minecraft_client_world",
@@ -4995,6 +4998,7 @@ dependencies = [
  "mcrs_minecraft_block_key",
  "mcrs_minecraft_chunk",
  "mcrs_minecraft_client_column",
+ "mcrs_minecraft_client_connection",
  "mcrs_minecraft_client_session",
  "mcrs_minecraft_collision_query",
  "mcrs_minecraft_collision_world",
@@ -5016,6 +5020,26 @@ dependencies = [
  "mcrs_minecraft_resource_id",
  "mcrs_minecraft_volume",
  "mcrs_voxel",
+]
+
+[[package]]
+name = "mcrs_minecraft_client_connection"
+version = "0.5.8"
+dependencies = [
+ "anyhow",
+ "bevy_app",
+ "bevy_ecs",
+ "bytes",
+ "mcrs_minecraft_core",
+ "mcrs_minecraft_lang",
+ "mcrs_minecraft_network",
+ "mcrs_minecraft_protocol",
+ "mcrs_minecraft_resource",
+ "mcrs_minecraft_text",
+ "mcrs_minecraft_text_flatten",
+ "tokio",
+ "tracing",
+ "wasm-bindgen-futures",
 ]
 
 [[package]]
@@ -5057,6 +5081,7 @@ dependencies = [
  "mcrs_minecraft_client_camera",
  "mcrs_minecraft_client_column",
  "mcrs_minecraft_client_column_cache",
+ "mcrs_minecraft_client_connection",
  "mcrs_minecraft_client_local_world",
  "mcrs_minecraft_client_player",
  "mcrs_minecraft_client_session",
@@ -5101,6 +5126,7 @@ dependencies = [
  "mcrs_minecraft_block_key",
  "mcrs_minecraft_client_column",
  "mcrs_minecraft_client_column_cache",
+ "mcrs_minecraft_client_connection",
  "mcrs_minecraft_client_local_player",
  "mcrs_minecraft_client_player",
  "mcrs_minecraft_client_session",
@@ -5155,6 +5181,7 @@ dependencies = [
  "mcrs_minecraft_client_camera",
  "mcrs_minecraft_client_column",
  "mcrs_minecraft_client_column_cache",
+ "mcrs_minecraft_client_connection",
  "mcrs_minecraft_client_entity",
  "mcrs_minecraft_client_player",
  "mcrs_minecraft_client_session",
@@ -5215,6 +5242,7 @@ dependencies = [
  "mcrs_minecraft_block",
  "mcrs_minecraft_client_chat",
  "mcrs_minecraft_client_column_cache",
+ "mcrs_minecraft_client_connection",
  "mcrs_minecraft_client_entity",
  "mcrs_minecraft_client_local_player",
  "mcrs_minecraft_client_player",
@@ -5222,7 +5250,6 @@ dependencies = [
  "mcrs_minecraft_client_world",
  "mcrs_minecraft_datapack",
  "mcrs_minecraft_inventory_predict",
- "mcrs_minecraft_network",
 ]
 
 [[package]]
@@ -5280,6 +5307,7 @@ dependencies = [
  "mcrs_minecraft_block_key",
  "mcrs_minecraft_client_column",
  "mcrs_minecraft_client_column_cache",
+ "mcrs_minecraft_client_connection",
  "mcrs_minecraft_client_fixtures",
  "mcrs_minecraft_client_player",
  "mcrs_minecraft_client_session",
@@ -5322,6 +5350,7 @@ name = "mcrs_minecraft_client_local_server"
 version = "0.5.8"
 dependencies = [
  "bevy",
+ "mcrs_minecraft_client_connection",
  "mcrs_minecraft_client_jar",
  "mcrs_minecraft_client_local_world",
  "mcrs_minecraft_client_options",
@@ -5399,6 +5428,7 @@ dependencies = [
  "bevy",
  "getrandom 0.4.1",
  "mcrs_minecraft_attribute_key",
+ "mcrs_minecraft_client_connection",
  "mcrs_minecraft_client_session",
  "mcrs_minecraft_client_session_fixtures",
  "mcrs_minecraft_damage",
@@ -5496,6 +5526,7 @@ dependencies = [
  "mcrs_minecraft_assets",
  "mcrs_minecraft_block",
  "mcrs_minecraft_block_key",
+ "mcrs_minecraft_client_connection",
  "mcrs_minecraft_client_fixtures",
  "mcrs_minecraft_collision_query",
  "mcrs_minecraft_collision_table",
@@ -5539,6 +5570,7 @@ dependencies = [
  "mcrs_minecraft_chunk",
  "mcrs_minecraft_client_column",
  "mcrs_minecraft_client_column_cache",
+ "mcrs_minecraft_client_connection",
  "mcrs_minecraft_client_fixtures",
  "mcrs_minecraft_client_session",
  "mcrs_minecraft_collision_query",
@@ -5597,6 +5629,7 @@ dependencies = [
  "mcrs_minecraft_chunk",
  "mcrs_minecraft_client_column",
  "mcrs_minecraft_client_column_cache",
+ "mcrs_minecraft_client_connection",
  "mcrs_minecraft_client_session",
  "mcrs_minecraft_codec",
  "mcrs_minecraft_dimension",
@@ -5658,6 +5691,7 @@ dependencies = [
  "mcrs_minecraft_chat_message",
  "mcrs_minecraft_client_column",
  "mcrs_minecraft_client_column_cache",
+ "mcrs_minecraft_client_connection",
  "mcrs_minecraft_client_fixtures",
  "mcrs_minecraft_client_player",
  "mcrs_minecraft_client_session",
@@ -7909,6 +7943,7 @@ version = "0.5.8"
 dependencies = [
  "bevy",
  "mcrs_minecraft_attribute_key",
+ "mcrs_minecraft_client_connection",
  "mcrs_minecraft_client_session",
  "mcrs_minecraft_container_click",
  "mcrs_minecraft_container_gesture",
@@ -7963,6 +7998,7 @@ version = "0.5.8"
 dependencies = [
  "bevy",
  "mcrs_minecraft_chat_client",
+ "mcrs_minecraft_client_connection",
  "mcrs_minecraft_client_options",
  "mcrs_minecraft_client_player",
  "mcrs_minecraft_client_session",
@@ -8006,7 +8042,6 @@ dependencies = [
  "mcrs_minecraft_item_stack",
  "mcrs_minecraft_item_table",
  "mcrs_minecraft_item_tooltip",
- "mcrs_minecraft_network",
  "mcrs_minecraft_player_holders",
  "mcrs_minecraft_registries",
  "mcrs_minecraft_registry_fixtures",
@@ -8024,6 +8059,7 @@ version = "0.5.8"
 dependencies = [
  "bevy",
  "mcrs_minecraft_client_column_cache",
+ "mcrs_minecraft_client_connection",
  "mcrs_minecraft_client_session",
  "mcrs_minecraft_core",
  "mcrs_minecraft_dimension_key",
@@ -8079,6 +8115,7 @@ dependencies = [
  "mcrs_minecraft_chat_message",
  "mcrs_minecraft_client_chat",
  "mcrs_minecraft_client_column_cache",
+ "mcrs_minecraft_client_connection",
  "mcrs_minecraft_client_player",
  "mcrs_minecraft_client_session",
  "mcrs_minecraft_client_widget",
@@ -8120,7 +8157,6 @@ dependencies = [
  "mcrs_minecraft_item_shape",
  "mcrs_minecraft_item_stack",
  "mcrs_minecraft_item_table",
- "mcrs_minecraft_network",
  "mcrs_minecraft_player_holders",
  "mcrs_minecraft_protocol",
  "mcrs_minecraft_protocol_serverbound",
@@ -8141,6 +8177,7 @@ name = "mcrs_minecraft_gui_in_world"
 version = "0.5.8"
 dependencies = [
  "bevy",
+ "mcrs_minecraft_client_connection",
  "mcrs_minecraft_client_local_world",
  "mcrs_minecraft_client_player",
  "mcrs_minecraft_client_session",
@@ -8160,7 +8197,6 @@ dependencies = [
  "mcrs_minecraft_gui_scene",
  "mcrs_minecraft_gui_screen",
  "mcrs_minecraft_item",
- "mcrs_minecraft_network",
  "mcrs_minecraft_protocol",
  "mcrs_minecraft_protocol_field",
  "mcrs_minecraft_protocol_serverbound",
@@ -8320,6 +8356,7 @@ version = "0.5.8"
 dependencies = [
  "bevy",
  "mcrs_minecraft_client_column_cache",
+ "mcrs_minecraft_client_connection",
  "mcrs_minecraft_client_local_world",
  "mcrs_minecraft_client_session",
  "mcrs_minecraft_client_widget",
@@ -8334,7 +8371,6 @@ dependencies = [
  "mcrs_minecraft_gui_primitives",
  "mcrs_minecraft_gui_scene",
  "mcrs_minecraft_gui_screen",
- "mcrs_minecraft_network",
  "mcrs_minecraft_text",
  "mcrs_minecraft_widget_kernel",
 ]
@@ -8344,6 +8380,7 @@ name = "mcrs_minecraft_gui_slots"
 version = "0.5.8"
 dependencies = [
  "bevy",
+ "mcrs_minecraft_client_connection",
  "mcrs_minecraft_container_gesture",
  "mcrs_minecraft_engine_inventory_menu",
  "mcrs_minecraft_engine_item",
@@ -8364,7 +8401,6 @@ dependencies = [
  "mcrs_minecraft_item_stack",
  "mcrs_minecraft_item_table",
  "mcrs_minecraft_model_file",
- "mcrs_minecraft_network",
  "mcrs_minecraft_player_holders",
  "mcrs_minecraft_registries",
  "mcrs_minecraft_registry_fixtures",
@@ -8441,6 +8477,7 @@ dependencies = [
  "bevy_log",
  "bevy_time",
  "mcrs_minecraft_assets",
+ "mcrs_minecraft_client_connection",
  "mcrs_minecraft_client_jar",
  "mcrs_minecraft_client_local_server",
  "mcrs_minecraft_client_player",
@@ -8455,7 +8492,6 @@ dependencies = [
  "mcrs_minecraft_inventory_menu",
  "mcrs_minecraft_inventory_predict",
  "mcrs_minecraft_item_stack",
- "mcrs_minecraft_network",
  "mcrs_minecraft_player_holders",
  "mcrs_minecraft_save",
  "mcrs_minecraft_server_settings",
@@ -8581,6 +8617,7 @@ dependencies = [
  "bevy_app",
  "bevy_ecs",
  "bytes",
+ "mcrs_minecraft_client_connection",
  "mcrs_minecraft_container_click",
  "mcrs_minecraft_core",
  "mcrs_minecraft_engine_inventory_click",
@@ -9617,7 +9654,6 @@ version = "0.5.8"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
- "bevy_app",
  "bevy_ecs",
  "bytes",
  "glam",

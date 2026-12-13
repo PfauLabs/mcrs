@@ -21,7 +21,6 @@ mcrs_minecraft_session.workspace = true
 rand.workspace = true
 serde.workspace = true
 anyhow.workspace = true
-bevy_app = { workspace = true, optional = true }
 bevy_ecs = { workspace = true, optional = true }
 bytes.workspace = true
 mcrs_minecraft_core.workspace = true
@@ -66,7 +65,6 @@ web-sys = { version = "0.3", features = [
 [features]
 default = []
 bevy = [
-    "dep:bevy_app",
     "dep:bevy_ecs",
     "mcrs_minecraft_protocol/bevy",
 ]

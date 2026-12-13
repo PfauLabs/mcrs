@@ -10,6 +10,10 @@ use bevy::prelude::*;
 use bevy::tasks::futures::check_ready;
 use bevy::tasks::{AsyncComputeTaskPool, Task};
 use mcrs_minecraft_block::definition::{BlockDefinitions, Blocks, LoadReport};
+use mcrs_minecraft_client_connection::{
+    ClientNetworkSystems, ConnectionEnd, ConnectionEnded, RegistriesReceived,
+    close_connection_later, finish_configuration,
+};
 use mcrs_minecraft_datapack::{DirectoryPacks, PackSource, read_vanilla};
 use mcrs_minecraft_engine_item::ItemPlugin;
 use mcrs_minecraft_engine_registries::{
@@ -24,10 +28,6 @@ use mcrs_minecraft_item::Items;
 use mcrs_minecraft_item_registries::item_table_inputs::ItemTableInputs;
 use mcrs_minecraft_item_registries::loaded_items::LoadedItems;
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_network::client::{
-    ClientNetworkSystems, ConnectionEnd, ConnectionEnded, RegistriesReceived,
-    close_connection_later, finish_configuration,
-};
 use mcrs_minecraft_network::event;
 use mcrs_minecraft_player_holders::PlayerHoldersPlugin;
 use mcrs_minecraft_protocol::Packet;

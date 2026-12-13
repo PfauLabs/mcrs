@@ -440,7 +440,7 @@ mod tests {
         use mcrs_minecraft_network::ConnectionState;
 
         let mut app = App::new();
-        app.add_message::<mcrs_minecraft_network::client::ConnectionEnded>()
+        app.add_message::<mcrs_minecraft_client_connection::ConnectionEnded>()
             .add_systems(Update, clear_biome_tints.run_if(session_boundary));
         app.insert_resource(BiomeTints::default())
             .insert_resource(ColumnTints::new([512; 2]));
@@ -543,7 +543,7 @@ mod tests {
         )))
         .insert_resource(CaveCull::new(1 << 8, true))
         .add_message::<ColumnChange>()
-        .add_message::<mcrs_minecraft_network::client::ConnectionEnded>();
+        .add_message::<mcrs_minecraft_client_connection::ConnectionEnded>();
         app.world_mut().spawn((
             Camera3d::default(),
             GlobalTransform::from_translation(Vec3::splat(8.0)),

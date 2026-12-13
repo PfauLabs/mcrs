@@ -1,8 +1,8 @@
 use bevy::math::DVec3;
 use bevy::prelude::*;
+use mcrs_minecraft_client_connection::ClientConnection;
 use mcrs_minecraft_engine_entity::Transform as PhysicsTransform;
 use mcrs_minecraft_network::ConnectionState;
-use mcrs_minecraft_network::client::ClientConnection;
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_protocol::WritePacket;
 use mcrs_minecraft_protocol::packets::table::Row;
