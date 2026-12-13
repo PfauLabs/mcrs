@@ -6,7 +6,6 @@ mod loaded;
 mod op;
 mod plan;
 mod planned;
-mod reason;
 mod rejected;
 
 pub use entry::Entry;
@@ -17,5 +16,4 @@ pub use plan::MAX_OPS;
 pub use plan::Plan;
 pub use plan::plan;
 pub use planned::Planned;
-pub use reason::Reason;
-pub use rejected::Rejected;
+pub use rejected::{Reason, Rejected};
