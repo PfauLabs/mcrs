@@ -1,11 +1,21 @@
 use bevy::input::keyboard::KeyboardInput;
 use mcrs_minecraft_chat_client::Key;
-use mcrs_minecraft_edit_box::{Edit, EditBox};
+use mcrs_minecraft_edit_box::{Anchor, Edit, EditBox};
 use mcrs_minecraft_gui_geometry::GuiRect;
 use mcrs_minecraft_gui_menu::{pastes, screen_key};
 use mcrs_minecraft_widget_kernel::KeyModifiers;
 
-use mcrs_minecraft_gui_menu::SearchInput;
+#[derive(Clone, Debug)]
+pub(crate) enum SearchInput {
+    Key {
+        input: KeyboardInput,
+        modifiers: KeyModifiers,
+    },
+    SelectAll,
+    Click(Anchor),
+    SelectWord,
+    Drag,
+}
 
 pub(crate) fn apply_search(
     edit: &mut EditBox,
@@ -82,6 +92,7 @@ fn selected_text(edit: &EditBox) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
+    use super::SearchInput;
     use bevy::input::ButtonState;
     use bevy::input::keyboard::Key;
     use bevy::input::keyboard::KeyboardInput;
@@ -92,7 +103,6 @@ mod tests {
     use mcrs_minecraft_creative_geometry::VisibleTabs;
     use mcrs_minecraft_edit_box::{EditBoxFrame, EditBoxPart};
     use mcrs_minecraft_gui_geometry::GuiRect;
-    use mcrs_minecraft_gui_menu::SearchInput;
     use mcrs_minecraft_widget_kernel::KeyModifiers;
 
     use super::apply_search;

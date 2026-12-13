@@ -90,7 +90,7 @@ mod tests {
     };
 
     use super::*;
-    use crate::menu_event_kind::MenuEventKind;
+    use crate::menu_event::MenuEventKind;
     use mcrs_minecraft_gui_scene::GuiConfig;
     use mcrs_minecraft_gui_scene::GuiPointer;
     use mcrs_minecraft_gui_scene::GuiSize;

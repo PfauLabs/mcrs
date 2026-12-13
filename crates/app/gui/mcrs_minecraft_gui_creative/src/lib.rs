@@ -1,4 +1,3 @@
-mod creative_clicks;
 mod creative_grid;
 mod creative_inventory_clicks;
 mod creative_item_tooltip;

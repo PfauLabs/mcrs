@@ -1,5 +1,6 @@
 use core::time::Duration;
 
+use bevy::ecs::system::SystemParam;
 use bevy::input::keyboard::KeyboardInput;
 use bevy::prelude::*;
 use mcrs_minecraft_container_click::Clicked;
@@ -12,11 +13,13 @@ use mcrs_minecraft_gui_screen::InventoryClickSystems;
 use mcrs_minecraft_inventory_input::InventoryClientSet;
 use mcrs_minecraft_widget_kernel::KeyModifiers;
 
-use crate::creative_clicks::CreativeClicks;
 use crate::creative_grid::{CreativeGrid, creative_hover, creative_part};
 use crate::creative_screen_input::CreativePointer;
 use crate::creative_screen_input::CreativeScreenEdit;
 use crate::creative_screen_input::{self, ScrollDrag, SearchPress};
+use crate::creative_screen_state::CreativeScreenState;
+use crate::creative_search_edit::SearchInput;
+use crate::creative_tab_content::CreativeTabContent;
 use mcrs_minecraft_gui_container::click_state::{
     self, ClickOutputs, ClickState, FrameEnd, Gestures, LocalStacks, PendingInput, ScreenEvent,
     ScreenInput, ScreenPointer,
@@ -25,7 +28,6 @@ use mcrs_minecraft_gui_container::gesture_input::{GestureInput, MenuStacksView};
 use mcrs_minecraft_gui_container::hover::Hover;
 use mcrs_minecraft_gui_container::menu_screen_kind::HandlesCreativeClicks;
 use mcrs_minecraft_gui_container::menu_screen_kind::{self, MenuScreenKind};
-use mcrs_minecraft_gui_menu::SearchInput;
 use mcrs_minecraft_gui_slots::MenuStacks;
 
 pub(crate) struct CreativeInventoryClicksPlugin;
@@ -40,6 +42,21 @@ impl Plugin for CreativeInventoryClicksPlugin {
                 .after(InventoryClickSystems)
                 .before(InventoryClientSet::Predict),
         );
+    }
+}
+
+#[derive(SystemParam)]
+struct CreativeClicks<'w> {
+    screen: Option<Res<'w, CreativeScreenState>>,
+    content: Option<Res<'w, CreativeTabContent>>,
+}
+
+impl CreativeClicks<'_> {
+    fn grid(&self) -> Option<CreativeGrid<'_>> {
+        Some(CreativeGrid {
+            state: self.screen.as_deref()?,
+            content: self.content.as_deref()?,
+        })
     }
 }
 
