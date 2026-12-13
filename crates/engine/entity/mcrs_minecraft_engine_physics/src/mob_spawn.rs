@@ -1,33 +1,38 @@
-use core::mem;
-use std::collections::VecDeque;
-
+use crate::first_looks::first_looks;
 use bevy_ecs::message::MessageReader;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Commands;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
+use core::mem;
+use glam::DVec3;
+use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_damage::HitRecord;
+use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_engine_dimension::CellEntityIds;
 use mcrs_minecraft_engine_entity_motion_state::MobIntent;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::MotionKind;
 use mcrs_minecraft_engine_entity_motion_state::MotionState;
-use mcrs_minecraft_engine_tick::BirthClock;
-use mcrs_minecraft_entity_key::EntityUuid;
-use mcrs_minecraft_entity_key::KeyedStream;
-use mcrs_minecraft_motion_state::Travel;
-use mcrs_minecraft_protocol_field::entity::MobLooks;
-use mcrs_minecraft_registries::CurrentRegistries;
-
-use crate::first_looks::first_looks;
-use crate::mob_body::mob_body;
-use crate::mob_row::mob_row;
-use crate::mob_vitals::mob_vitals;
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob::MobChanges;
 use mcrs_minecraft_engine_mob::MobIndex;
 use mcrs_minecraft_engine_mob::MobSpawnRequest;
 use mcrs_minecraft_engine_mob::SpawnSetup;
+use mcrs_minecraft_engine_tick::BirthClock;
+use mcrs_minecraft_entity::EntityTypeData;
+use mcrs_minecraft_entity_key::EntityUuid;
+use mcrs_minecraft_entity_key::KeyedStream;
+use mcrs_minecraft_entity_tick::EntityState;
+use mcrs_minecraft_motion_state::Body;
+use mcrs_minecraft_motion_state::Category;
+use mcrs_minecraft_motion_state::Living;
+use mcrs_minecraft_motion_state::MotionRow;
+use mcrs_minecraft_motion_state::Travel;
+use mcrs_minecraft_pose::Dimensions;
+use mcrs_minecraft_protocol_field::entity::MobLooks;
+use mcrs_minecraft_registries::CurrentRegistries;
+use std::collections::VecDeque;
 
 #[derive(Resource, Debug, Default)]
 pub(crate) struct WaitingSpawns(VecDeque<MobSpawnRequest>);
@@ -141,4 +146,43 @@ fn drop_repeated_uuids(queued: &mut [MobSpawnRequest], start: usize) -> usize {
         kept += 1;
     }
     kept
+}
+
+#[must_use]
+pub fn mob_row(kind: &EntityTypeData) -> MotionRow {
+    MotionRow::living(
+        Category::Walker,
+        Dimensions::scalable(kind.width, kind.height).with_eye_height(kind.eye_height),
+    )
+}
+
+#[must_use]
+pub fn mob_body(
+    kind: &EntityTypeData,
+    row: &MotionRow,
+    key: EntityUuid,
+    position: DVec3,
+) -> EntityState {
+    let mut living = Living::of(row);
+    if let Some(bases) = kind.attribute_bases()
+        && let Some(movement_speed) = bases.base(Attribute::MovementSpeed)
+    {
+        living.attributes.movement_speed = movement_speed;
+    }
+    let body = Body {
+        position,
+        ..Body::default()
+    };
+    let mut state = EntityState::new(key, body, Some(living));
+    state.phase = key.phase_offset();
+    state
+}
+
+#[must_use]
+pub fn mob_vitals(kind: &EntityTypeData) -> Vitals {
+    let max_health = kind
+        .attribute_bases()
+        .and_then(|bases| bases.base(Attribute::MaxHealth))
+        .unwrap_or_default();
+    Vitals::new(max_health as f32)
 }
