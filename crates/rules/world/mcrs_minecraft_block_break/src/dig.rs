@@ -1,5 +1,3 @@
-use crate::Finish;
-
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Dig {
     ticks: u32,
@@ -45,4 +43,11 @@ impl Dig {
             Finish::Stay
         }
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Finish {
+    Break,
+    DelayedBreak,
+    Stay,
 }

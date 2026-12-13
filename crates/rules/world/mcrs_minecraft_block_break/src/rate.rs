@@ -1,5 +1,3 @@
-use crate::Miner;
-
 const BLOCK_BREAK_SPEED: f32 = 1.0;
 const SUBMERGED_MINING_SPEED: f32 = 0.2;
 
@@ -20,4 +18,12 @@ pub fn rate(hardness: f32, miner: &Miner) -> f32 {
     }
     let harvest = if miner.harvests { 30.0 } else { 100.0 };
     speed / hardness / harvest
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Miner {
+    pub item_speed: f32,
+    pub harvests: bool,
+    pub on_ground: bool,
+    pub eyes_in_water: bool,
 }
