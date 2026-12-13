@@ -1,94 +1,12 @@
 pub mod any_game_rule;
 mod game_rule_definition;
+mod game_rule_table;
 pub mod invalid_game_rule_value;
 pub mod mcrs_game_rule;
 pub mod preset;
 
-use mcrs_minecraft_resource::ResourceLocation;
-
 pub use any_game_rule::AnyGameRule;
+pub use game_rule_definition::{GameRuleCategory, GameRuleDefinition, GameRuleValueType};
 pub use invalid_game_rule_value::InvalidGameRuleValue;
 pub use mcrs_game_rule::McrsGameRule;
 pub use preset::{GameRulePreset, GameRuleValues};
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum GameRuleCategory {
-    Player,
-    Mobs,
-    Spawning,
-    Drops,
-    Updates,
-    Chat,
-    Misc,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum GameRuleValueType {
-    Bool { default: bool },
-    Int { default: i32, min: i32, max: i32 },
-}
-
-impl GameRuleValueType {
-    #[must_use]
-    pub const fn accepts(self, value: i32) -> bool {
-        match self {
-            Self::Bool { .. } => value == 0 || value == 1,
-            Self::Int { min, max, .. } => min <= value && value <= max,
-        }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct GameRuleDefinition {
-    pub category: GameRuleCategory,
-    pub value: GameRuleValueType,
-    pub required_features: &'static [ResourceLocation<'static>],
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
-
-    #[test]
-    fn every_rule_reads_its_dumped_definition() {
-        let cases = [
-            (
-                GameRule::AdvanceTime,
-                GameRuleCategory::Updates,
-                GameRuleValueType::Bool { default: true },
-            ),
-            (
-                GameRule::MaxSnowAccumulationHeight,
-                GameRuleCategory::Updates,
-                GameRuleValueType::Int {
-                    default: 1,
-                    min: 0,
-                    max: 8,
-                },
-            ),
-            (
-                GameRule::RandomTickSpeed,
-                GameRuleCategory::Updates,
-                GameRuleValueType::Int {
-                    default: 3,
-                    min: 0,
-                    max: i32::MAX,
-                },
-            ),
-        ];
-        for (rule, category, value) in cases {
-            let definition = GameRuleDefinition::of(rule);
-            assert_eq!(
-                (definition.category, definition.value),
-                (category, value),
-                "{rule:?}"
-            );
-        }
-        let gated: Vec<_> = GameRule::ALL
-            .iter()
-            .filter(|rule| !GameRuleDefinition::of(**rule).required_features.is_empty())
-            .collect();
-        assert_eq!(gated, [&GameRule::MaxMinecartSpeed]);
-    }
-}

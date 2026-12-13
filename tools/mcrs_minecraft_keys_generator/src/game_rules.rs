@@ -7,7 +7,7 @@ use crate::constant_name;
 
 pub const DEFINITIONS: &str = "assets/mcrs/registry_definition/game_rule.json";
 pub const DEFINITION_FILE: &str =
-    "crates/data/world/mcrs_minecraft_game_rule/src/game_rule_definition.rs";
+    "crates/data/world/mcrs_minecraft_game_rule/src/game_rule_table.rs";
 pub const REGISTRY: &str = "minecraft:game_rule";
 
 #[derive(Deserialize)]
