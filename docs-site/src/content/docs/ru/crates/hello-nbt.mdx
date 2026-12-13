@@ -72,9 +72,8 @@ fn main() {
 
 SNBT - только текстовая сторона. Бинарное чтение и запись, сжатие и поддержка serde находятся в [`mcrs_minecraft_nbt`](https://github.com/PfauLabs/mcrs/tree/main/crates/wire/mcrs_minecraft_nbt), том самом крейте, от которого вы уже зависите ради типов тегов.
 
-У бинарного кодека три кодировки.[^661] `BigEndian` нужна для Java Edition, `LittleEndian` - для хранения мира Bedrock, `NetworkLittleEndian` - для пакетов Bedrock. У каждой точки входа вроде `from_bytes` есть форма `_with::<E>`, которая принимает кодировку, а функции без этого суффикса работают с `BigEndian`.
+Бинарный кодек пишет и читает NBT только в big-endian, формате Java Edition. Функции `mcrs_minecraft_nbt_serde`, такие как `from_bytes` и `to_bytes`, не принимают кодировку.
 
 Дальше: [Использование крейтов в своем проекте](/docs/ru/crates/use-as-library/), там описаны ограничения пути через git. Другие крейты ищите в [карте крейтов](/docs/ru/crates/overview/).
 
 [^321]: <Status issue={321} /> Отслеживает работу, после которой крейты протокола, сети и игровых данных можно публиковать.
-[^661]: <Status issue={661} /> NBT с little-endian и сетевыми varint в `mcrs_minecraft_nbt`.
