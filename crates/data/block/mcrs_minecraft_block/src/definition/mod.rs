@@ -1,8 +1,8 @@
-mod interner;
 pub mod placement_filter;
 pub mod schema;
 pub mod state_condition;
 
+use core::hash::Hash;
 use core::time::Duration;
 use std::sync::Arc;
 
@@ -10,7 +10,6 @@ use glam::Vec3;
 use hashbrown::hash_map::EntryRef;
 use rustc_hash::{FxBuildHasher, FxHashMap};
 
-use self::interner::Interner;
 use self::schema::{
     BlockDefinitionFile, BlockProperties, BlockProperty, Components, LavaFlammable, ModelBox,
     NoteBlockInstrument, PlacementFilter, PropertyValue, Sticky,
@@ -998,6 +997,36 @@ fn to_engine_aabb(value: &ModelBox) -> Aabb {
     Aabb {
         min,
         max: min + Vec3::from(value.size) / 16.0,
+    }
+}
+
+struct Interner<T> {
+    values: Vec<T>,
+    index: FxHashMap<T, u16>,
+}
+
+impl<T> Default for Interner<T> {
+    fn default() -> Self {
+        Self {
+            values: Vec::new(),
+            index: FxHashMap::default(),
+        }
+    }
+}
+
+impl<T: Clone + Eq + Hash> Interner<T> {
+    fn intern(&mut self, value: &T) -> u16 {
+        if let Some(&index) = self.index.get(value) {
+            return index;
+        }
+        let index = self.values.len() as u16;
+        self.values.push(value.clone());
+        self.index.insert(value.clone(), index);
+        index
+    }
+
+    fn into_values(self) -> Vec<T> {
+        self.values
     }
 }
 
