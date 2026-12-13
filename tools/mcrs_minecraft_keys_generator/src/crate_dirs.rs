@@ -56,7 +56,7 @@ impl CrateDirs {
             .collect()
     }
 
-    pub fn dir(&self, krate: &str) -> Result<&str, String> {
+    pub(crate) fn dir(&self, krate: &str) -> Result<&str, String> {
         self.0
             .get(krate)
             .map(String::as_str)
@@ -67,15 +67,15 @@ impl CrateDirs {
         Ok(below(self.dir(krate)?, file))
     }
 
-    pub fn source(&self, krate: &str, module: &str) -> Result<String, String> {
+    pub(crate) fn source(&self, krate: &str, module: &str) -> Result<String, String> {
         self.file(krate, &format!("src/{module}.rs"))
     }
 
-    pub fn sources(&self) -> impl Iterator<Item = String> {
+    pub(crate) fn sources(&self) -> impl Iterator<Item = String> {
         self.0.values().map(|dir| below(dir, "src"))
     }
 
-    pub fn owner_of<'a>(&'a self, path: &'a str) -> Option<(&'a str, &'a str)> {
+    pub(crate) fn owner_of<'a>(&'a self, path: &'a str) -> Option<(&'a str, &'a str)> {
         self.0.iter().find_map(|(krate, dir)| {
             let file = if dir.is_empty() {
                 path.strip_prefix("src/")

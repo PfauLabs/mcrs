@@ -27,7 +27,7 @@ struct Lowering<'f> {
     interned: BTreeMap<String, usize>,
 }
 
-pub fn shapes_file(file: &ShapeFile, registries: &Report) -> Result<String, String> {
+pub(crate) fn shapes_file(file: &ShapeFile, registries: &Report) -> Result<String, String> {
     let mut lowering = Lowering {
         file,
         nodes: Vec::new(),
@@ -390,13 +390,13 @@ impl<'f> Lowering<'f> {
     }
 }
 
-pub fn table_key(registry: &str) -> Result<String, String> {
+pub(crate) fn table_key(registry: &str) -> Result<String, String> {
     ResourceLocation::read(registry)
         .map(|location| location.to_string())
         .map_err(|error| format!("the registry {registry}: {error}"))
 }
 
-pub fn name_table(registry: &str) -> Result<String, String> {
+pub(crate) fn name_table(registry: &str) -> Result<String, String> {
     let key = table_key(registry)?;
     let constant = constant_name::constant(&key, &key)?;
     Ok(format!("NameTable::{}", constant_name::variant(&constant)))
@@ -934,7 +934,7 @@ impl ValueWriter<'_> {
     }
 }
 
-pub struct ValueSeed<'f, 'o> {
+pub(crate) struct ValueSeed<'f, 'o> {
     pub table: &'f ShapeFile,
     pub node: NodeId,
     pub out: &'o mut Vec<u8>,
@@ -1259,7 +1259,7 @@ fn shared_shape(
     Ok(shared)
 }
 
-pub fn check_cases(table: &ShapeFile, cases: &[NodeId]) -> Result<(), String> {
+pub(crate) fn check_cases(table: &ShapeFile, cases: &[NodeId]) -> Result<(), String> {
     let mut records = Vec::new();
     for case in cases {
         if let Node::Record { fields, .. } = unwrap(table, *case, &mut Vec::new())? {

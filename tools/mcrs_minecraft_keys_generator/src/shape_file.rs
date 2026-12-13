@@ -11,12 +11,12 @@ use serde::de::{
 };
 
 pub const SHAPES: &str = "docs/spec/fixtures/item-component-shapes.json";
-pub const COMPONENT_TYPE: &str = "minecraft:data_component_type";
-pub const PREDICATE_TYPE: &str = "minecraft:data_component_predicate_type";
+pub(crate) const COMPONENT_TYPE: &str = "minecraft:data_component_type";
+pub(crate) const PREDICATE_TYPE: &str = "minecraft:data_component_predicate_type";
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Deserialize)]
 #[serde(transparent)]
-pub struct NodeId(usize);
+pub(crate) struct NodeId(usize);
 
 pub struct ShapeFile {
     types: BTreeMap<String, Root>,
@@ -27,17 +27,17 @@ pub struct ShapeFile {
 }
 
 impl ShapeFile {
-    pub fn node(&self, id: NodeId) -> Result<&Node, String> {
+    pub(crate) fn node(&self, id: NodeId) -> Result<&Node, String> {
         self.nodes
             .get(id.0)
             .ok_or_else(|| format!("{SHAPES}: no node {}", id.0))
     }
 
-    pub fn node_count(&self) -> usize {
+    pub(crate) fn node_count(&self) -> usize {
         self.nodes.len()
     }
 
-    pub fn resolve(&self, node: NodeId) -> Result<&Node, String> {
+    pub(crate) fn resolve(&self, node: NodeId) -> Result<&Node, String> {
         let mut node = self.node(node)?;
         for _ in 0..=self.nodes.len() {
             let Node::Use(name) = node else {
@@ -48,55 +48,55 @@ impl ShapeFile {
         Err(format!("{SHAPES}: a use that reaches itself"))
     }
 
-    pub fn field_value(&self, shape: NodeId) -> Result<NodeId, String> {
+    pub(crate) fn field_value(&self, shape: NodeId) -> Result<NodeId, String> {
         Ok(match self.resolve(shape)? {
             Node::Optional(item) => *item,
             _ => shape,
         })
     }
 
-    pub fn named(&self, name: &str) -> Result<NodeId, String> {
+    pub(crate) fn named(&self, name: &str) -> Result<NodeId, String> {
         self.named
             .get(name)
             .copied()
             .ok_or_else(|| format!("{SHAPES}: {name}: no such node"))
     }
 
-    pub fn component(&self, name: &str) -> Result<Root, String> {
+    pub(crate) fn component(&self, name: &str) -> Result<Root, String> {
         self.types
             .get(name)
             .copied()
             .ok_or_else(|| format!("{SHAPES}: types: {name}: no shape"))
     }
 
-    pub fn predicate(&self, name: &str) -> Result<NodeId, String> {
+    pub(crate) fn predicate(&self, name: &str) -> Result<NodeId, String> {
         self.predicates
             .get(name)
             .copied()
             .ok_or_else(|| format!("{SHAPES}: predicates: {name}: no shape"))
     }
 
-    pub fn component_names(&self) -> impl Iterator<Item = &String> {
+    pub(crate) fn component_names(&self) -> impl Iterator<Item = &String> {
         self.types.keys()
     }
 
-    pub fn predicate_names(&self) -> impl Iterator<Item = &String> {
+    pub(crate) fn predicate_names(&self) -> impl Iterator<Item = &String> {
         self.predicates.keys()
     }
 
-    pub fn registries(&self) -> impl Iterator<Item = &str> {
+    pub(crate) fn registries(&self) -> impl Iterator<Item = &str> {
         self.nodes.iter().flat_map(Node::registries)
     }
 
-    pub fn roots(&self) -> impl Iterator<Item = (&str, NodeId)> {
+    pub(crate) fn roots(&self) -> impl Iterator<Item = (&str, NodeId)> {
         self.roots.iter().map(|(name, node)| (name.as_str(), *node))
     }
 
-    pub fn named_nodes(&self) -> impl Iterator<Item = (&str, NodeId)> {
+    pub(crate) fn named_nodes(&self) -> impl Iterator<Item = (&str, NodeId)> {
         self.named.iter().map(|(name, node)| (name.as_str(), *node))
     }
 
-    pub fn check_levels(&self) -> Result<(), String> {
+    pub(crate) fn check_levels(&self) -> Result<(), String> {
         for (name, id) in &self.named {
             self.check_level(*id, &mut vec![name.as_str()])?;
         }
@@ -127,37 +127,37 @@ impl ShapeFile {
 }
 
 #[derive(Clone, Copy)]
-pub struct Root {
+pub(crate) struct Root {
     pub node: NodeId,
     pub saved: Saved,
     pub swap_animation: SwapAnimation,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub enum Level {
+pub(crate) enum Level {
     Same,
     Deeper,
 }
 
 #[derive(Clone, Copy)]
-pub struct Child {
+pub(crate) struct Child {
     pub node: NodeId,
     pub level: Level,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub enum Saved {
+pub(crate) enum Saved {
     Saved,
     NotSaved,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub enum SwapAnimation {
+pub(crate) enum SwapAnimation {
     Keep,
     Ignore,
 }
 
-pub enum Node {
+pub(crate) enum Node {
     Unit,
     Bool,
     Byte(OutOfRange),
@@ -266,7 +266,7 @@ impl Node {
 }
 
 #[derive(Clone, Copy, PartialEq, Default, Deserialize)]
-pub enum OutOfRange {
+pub(crate) enum OutOfRange {
     #[default]
     #[serde(skip)]
     Error,
@@ -282,7 +282,7 @@ struct BytePayload {
 
 #[derive(Clone, Copy, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct IntRange {
+pub(crate) struct IntRange {
     pub min: Option<i32>,
     pub max: Option<i32>,
     #[serde(default)]
@@ -290,7 +290,7 @@ pub struct IntRange {
 }
 
 #[derive(Clone, Copy, PartialEq, Default, Deserialize)]
-pub enum Wire {
+pub(crate) enum Wire {
     #[default]
     #[serde(skip)]
     Unchecked,
@@ -299,7 +299,7 @@ pub enum Wire {
 }
 
 #[derive(Clone, Copy, PartialEq, Default, Deserialize)]
-pub enum IntForm {
+pub(crate) enum IntForm {
     #[default]
     #[serde(skip)]
     Plain,
@@ -309,20 +309,20 @@ pub enum IntForm {
 
 #[derive(Clone, Copy, PartialEq, Deserialize)]
 #[serde(untagged)]
-pub enum FloatRange {
+pub(crate) enum FloatRange {
     Any(AnyWord),
     Range(FloatLimits),
 }
 
 #[derive(Clone, Copy, PartialEq, Deserialize)]
-pub enum AnyWord {
+pub(crate) enum AnyWord {
     #[serde(rename = "any")]
     Any,
 }
 
 #[derive(Clone, Copy, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct FloatLimits {
+pub(crate) struct FloatLimits {
     pub min: f32,
     pub max: f32,
     #[serde(default)]
@@ -331,13 +331,13 @@ pub struct FloatLimits {
 
 #[derive(Clone, Copy, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct StringShape {
+pub(crate) struct StringShape {
     pub max: Option<u32>,
     pub chars: Option<[u32; 2]>,
 }
 
 #[derive(Clone, Copy, PartialEq, Default, Deserialize)]
-pub enum NbtForm {
+pub(crate) enum NbtForm {
     #[default]
     #[serde(skip)]
     Network,
@@ -354,7 +354,7 @@ struct NbtPayload {
 }
 
 #[derive(Clone, Copy, PartialEq, Deserialize)]
-pub enum Number {
+pub(crate) enum Number {
     #[serde(rename = "int")]
     Int,
     #[serde(rename = "double")]
@@ -362,7 +362,7 @@ pub enum Number {
 }
 
 #[derive(PartialEq)]
-pub struct Word {
+pub(crate) struct Word {
     pub id: i32,
     pub name: String,
 }
@@ -376,7 +376,7 @@ enum Words {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct ListShape {
+pub(crate) struct ListShape {
     pub item: NodeId,
     pub min: Option<u32>,
     pub max: Option<u32>,
@@ -385,7 +385,7 @@ pub struct ListShape {
 }
 
 #[derive(Clone, Copy, PartialEq, Default, Deserialize)]
-pub enum Single {
+pub(crate) enum Single {
     #[default]
     #[serde(skip)]
     List,
@@ -395,7 +395,7 @@ pub enum Single {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct RepeatShape {
+pub(crate) struct RepeatShape {
     pub item: NodeId,
     pub count: u32,
     #[serde(default)]
@@ -403,7 +403,7 @@ pub struct RepeatShape {
 }
 
 #[derive(Clone, Copy, PartialEq, Default, Deserialize)]
-pub enum ArrayForm {
+pub(crate) enum ArrayForm {
     #[default]
     #[serde(skip)]
     List,
@@ -411,7 +411,7 @@ pub enum ArrayForm {
     IntArray,
 }
 
-pub struct Field {
+pub(crate) struct Field {
     pub name: String,
     pub shape: NodeId,
     pub default: Option<FieldDefault>,
@@ -420,14 +420,14 @@ pub struct Field {
     pub read: Read,
 }
 
-pub enum FieldDefault {
+pub(crate) enum FieldDefault {
     Unread,
     Constant(Vec<u8>),
     Field(String),
 }
 
 #[derive(Clone, Copy, Default, Deserialize)]
-pub enum Write {
+pub(crate) enum Write {
     #[default]
     #[serde(skip)]
     Default,
@@ -436,7 +436,7 @@ pub enum Write {
 }
 
 #[derive(Clone, Copy, Default, Deserialize)]
-pub enum Read {
+pub(crate) enum Read {
     #[default]
     #[serde(skip)]
     Strict,
@@ -445,7 +445,7 @@ pub enum Read {
 }
 
 #[derive(Clone, Copy, Default, Deserialize)]
-pub enum Held {
+pub(crate) enum Held {
     #[default]
     #[serde(skip)]
     Yes,
@@ -468,7 +468,7 @@ struct MapShape {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct MultimapShape {
+pub(crate) struct MultimapShape {
     pub item: NodeId,
     pub key: String,
     pub max: u32,
@@ -476,14 +476,14 @@ pub struct MultimapShape {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct KeyedMapShape {
+pub(crate) struct KeyedMapShape {
     pub keys: Vec<String>,
     pub value: KeyedValue,
     pub max: Option<u32>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Deserialize)]
-pub enum KeyedValue {
+pub(crate) enum KeyedValue {
     #[serde(rename = "own")]
     Own,
     #[serde(rename = "predicate")]
@@ -492,7 +492,7 @@ pub enum KeyedValue {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct EntryOrInlineShape {
+pub(crate) struct EntryOrInlineShape {
     pub registry: String,
     #[serde(default, deserialize_with = "inline_node")]
     pub inline: Option<NodeId>,
@@ -501,7 +501,7 @@ pub struct EntryOrInlineShape {
 }
 
 #[derive(Clone, Copy, Default, Deserialize)]
-pub enum InlineForm {
+pub(crate) enum InlineForm {
     #[default]
     #[serde(skip)]
     Both,
@@ -511,7 +511,7 @@ pub enum InlineForm {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct ChoiceShape {
+pub(crate) struct ChoiceShape {
     pub tag: Tag,
     pub saved: Option<Order>,
     pub cases: Vec<NodeId>,
@@ -519,41 +519,41 @@ pub struct ChoiceShape {
 
 #[derive(Deserialize)]
 #[serde(untagged)]
-pub enum Tag {
+pub(crate) enum Tag {
     Bool(BoolWord),
     Entry(EntryTag),
     Word(WordTag),
 }
 
 #[derive(Clone, Copy, Deserialize)]
-pub enum BoolWord {
+pub(crate) enum BoolWord {
     #[serde(rename = "bool")]
     Bool,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct EntryTag {
+pub(crate) struct EntryTag {
     pub key: String,
     pub entry: String,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct WordTag {
+pub(crate) struct WordTag {
     pub key: String,
     pub word: Vec<String>,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct Order {
+pub(crate) struct Order {
     pub order: Vec<u8>,
 }
 
 #[derive(Clone, Copy, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct SlotsShape {
+pub(crate) struct SlotsShape {
     pub max: u32,
 }
 
@@ -1122,7 +1122,7 @@ impl<'de, R: ReadConstant> Visitor<'de> for FileSeed<R> {
 }
 
 #[derive(Clone, Copy)]
-pub enum Scalar<'a> {
+pub(crate) enum Scalar<'a> {
     Bool(bool),
     Signed(i64),
     Unsigned(u64),
@@ -1130,7 +1130,7 @@ pub enum Scalar<'a> {
     Str(&'a str),
 }
 
-pub trait ReadConstant: Copy {
+pub(crate) trait ReadConstant: Copy {
     fn scalar<E: de::Error>(self, shape: NodeId, scalar: Scalar<'_>) -> Result<FieldDefault, E>;
 
     fn seq<'de, A: SeqAccess<'de>>(self, shape: NodeId, seq: A) -> Result<FieldDefault, A::Error>;
@@ -1143,7 +1143,7 @@ pub trait ReadConstant: Copy {
 }
 
 #[derive(Clone, Copy)]
-pub struct SkipConstants;
+pub(crate) struct SkipConstants;
 
 impl ReadConstant for SkipConstants {
     fn scalar<E: de::Error>(self, _: NodeId, _: Scalar<'_>) -> Result<FieldDefault, E> {
@@ -1224,7 +1224,7 @@ impl<'de, R: ReadConstant> Visitor<'de> for DefaultSeed<R> {
     }
 }
 
-pub struct Prefixed<A> {
+pub(crate) struct Prefixed<A> {
     first: Option<String>,
     map: A,
 }
@@ -1250,7 +1250,7 @@ impl<'de, A: MapAccess<'de>> MapAccess<'de> for Prefixed<A> {
     }
 }
 
-pub fn read<R: ReadConstant>(text: &str, reader: R) -> Result<ShapeFile, String> {
+pub(crate) fn read<R: ReadConstant>(text: &str, reader: R) -> Result<ShapeFile, String> {
     let mut deserializer = serde_json::Deserializer::from_str(text);
     let file = FileSeed { reader }
         .deserialize(&mut deserializer)

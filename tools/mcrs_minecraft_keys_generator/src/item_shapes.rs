@@ -13,8 +13,8 @@ use crate::shape_file::{
 use crate::shapes_file::{self, shapes_file};
 use crate::target;
 
-pub const KEY_CRATE: &str = "mcrs_minecraft_item_component_key";
-pub const SHAPE_CRATE: &str = "mcrs_minecraft_item_shape";
+pub(crate) const KEY_CRATE: &str = "mcrs_minecraft_item_component_key";
+pub(crate) const SHAPE_CRATE: &str = "mcrs_minecraft_item_shape";
 
 const FLAGS_MODULE: &str = "data_component_type_flags";
 const COMPONENT_TYPE_MODULE: &str = "component_type";
@@ -70,7 +70,7 @@ fn with_modules(lib: &str, added: &[&str]) -> String {
     target::key_crate_lib_file(&modules)
 }
 
-pub fn check_keys(file: &ShapeFile, registries: &Report) -> Result<(), String> {
+pub(crate) fn check_keys(file: &ShapeFile, registries: &Report) -> Result<(), String> {
     registries::check_keys(
         registries,
         COMPONENT_TYPE,

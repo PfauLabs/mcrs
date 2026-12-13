@@ -1,12 +1,12 @@
 use crate::crate_dirs::CrateDirs;
 
-pub const KEYS_CRATE: &str = "mcrs_minecraft_keys";
+pub(crate) const KEYS_CRATE: &str = "mcrs_minecraft_keys";
 
 pub const CATALOG_CRATE: &str = "mcrs_minecraft_registry_catalog";
 
-pub const REGISTRY_KEYS: &str = "registry_keys";
+pub(crate) const REGISTRY_KEYS: &str = "registry_keys";
 
-pub struct Target {
+pub(crate) struct Target {
     pub krate: String,
     pub key_crate: bool,
     pub definitions: String,
@@ -54,7 +54,7 @@ impl Target {
     }
 }
 
-pub fn registry_file(target: &Target) -> String {
+pub(crate) fn registry_file(target: &Target) -> String {
     format!(
         "use mcrs_minecraft_resource::{{ResourceLocation, rl}};\n\
          \n\
@@ -63,7 +63,7 @@ pub fn registry_file(target: &Target) -> String {
     )
 }
 
-pub fn registry_keys_file(target: &Target) -> String {
+pub(crate) fn registry_keys_file(target: &Target) -> String {
     let mut out = String::new();
     let mut statics = target.statics.clone();
     statics.sort_by_key(|&(protocol_id, _)| protocol_id);
@@ -99,10 +99,10 @@ fn module_lines(modules: &[String]) -> String {
     out
 }
 
-pub fn lib_file(modules: &[String]) -> String {
+pub(crate) fn lib_file(modules: &[String]) -> String {
     format!("{}\npub use registry::*;\n", module_lines(modules))
 }
 
-pub fn key_crate_lib_file(modules: &[String]) -> String {
+pub(crate) fn key_crate_lib_file(modules: &[String]) -> String {
     module_lines(modules)
 }

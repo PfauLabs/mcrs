@@ -15,7 +15,7 @@ const TYPED_READERS: [&str; 3] = [
     "minecraft:creative_mode_tab",
 ];
 
-pub fn has_typed_reader(registry: &str) -> bool {
+pub(crate) fn has_typed_reader(registry: &str) -> bool {
     TYPED_READERS.contains(&registry)
 }
 
@@ -41,7 +41,7 @@ fn by_protocol_id<'r>(
     Ok(by_id.into_iter().flatten().collect())
 }
 
-pub fn static_names_module(
+pub(crate) fn static_names_module(
     registry: &str,
     report: &registries::Registry,
 ) -> Result<String, String> {
@@ -61,7 +61,7 @@ pub fn static_names_module(
     Ok(out)
 }
 
-pub fn name_list(
+pub(crate) fn name_list(
     registry: &str,
     list: &str,
     report: &registries::Registry,
@@ -74,7 +74,7 @@ pub fn name_list(
     Ok(out)
 }
 
-pub fn enum_module(
+pub(crate) fn enum_module(
     registry: &str,
     invocation: &str,
     marker: &str,
@@ -96,7 +96,7 @@ pub fn enum_module(
     Ok(out)
 }
 
-pub fn reported_keys(
+pub(crate) fn reported_keys(
     registry: &str,
     value: &str,
     report: &registries::Registry,
@@ -118,7 +118,7 @@ pub fn reported_keys(
     named_constants(registry, value, "ResourceKey", &named).map(Some)
 }
 
-pub fn named_constants(
+pub(crate) fn named_constants(
     registry: &str,
     value: &str,
     key: &str,

@@ -16,11 +16,11 @@ pub enum Constants {
 }
 
 impl Constants {
-    pub fn keys(self) -> bool {
+    pub(crate) fn keys(self) -> bool {
         matches!(self, Constants::Keys | Constants::Both)
     }
 
-    pub fn tags(self) -> bool {
+    pub(crate) fn tags(self) -> bool {
         matches!(self, Constants::Tags | Constants::Both)
     }
 }

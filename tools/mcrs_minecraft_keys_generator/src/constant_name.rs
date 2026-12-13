@@ -7,7 +7,7 @@ const PREFIXES: [(&str, &str); 2] = [("minecraft", ""), ("brigadier", "BRIGADIER
 
 const WORDS: [(&str, &str); 3] = [("5", "FIVE"), ("11", "ELEVEN"), ("13", "THIRTEEN")];
 
-pub fn identity(registry: &str) -> Result<String, String> {
+pub(crate) fn identity(registry: &str) -> Result<String, String> {
     let location = location(registry, registry)?;
     let path = location
         .as_str()
@@ -38,7 +38,7 @@ fn location(context: &str, name: &str) -> Result<ResourceLocationBuf, String> {
     Ok(location)
 }
 
-pub fn constant(registry: &str, name: &str) -> Result<String, String> {
+pub(crate) fn constant(registry: &str, name: &str) -> Result<String, String> {
     let location = location(registry, name)?;
     let (namespace, path) = (location.namespace(), location.path());
     let Some((_, prefix)) = PREFIXES.iter().find(|(known, _)| *known == namespace) else {
@@ -70,7 +70,7 @@ pub fn constant(registry: &str, name: &str) -> Result<String, String> {
     Ok(constant)
 }
 
-pub fn constants<'n>(
+pub(crate) fn constants<'n>(
     registry: &str,
     names: impl Iterator<Item = &'n str>,
     reserved: &[&str],
@@ -92,7 +92,7 @@ pub fn constants<'n>(
     Ok(constants)
 }
 
-pub fn variant(constant: &str) -> String {
+pub(crate) fn variant(constant: &str) -> String {
     constant
         .split('_')
         .map(|word| {
