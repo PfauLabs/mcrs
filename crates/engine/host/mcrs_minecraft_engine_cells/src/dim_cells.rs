@@ -13,7 +13,8 @@ use bevy_platform::cell::SyncCell;
 use bevy_tasks::AsyncComputeTaskPool;
 use bevy_tasks::block_on;
 use bevy_tasks::futures::check_ready;
-use mcrs_engine_cell::{BoxPartition, CellId, CellIndex, Cells, Placement, Tick};
+use mcrs_engine_cell::{BoxPartition, CellId, CellIndex, Cells, Tick};
+use mcrs_engine_link::Placement;
 use mcrs_engine_store::{
     BatchRecord, DiskRead, DiskStore, EncodeEnd, Encoding, ForceOutcome, MemoryDisk,
     RecordDecision, RecordSize, VersionedChunk,

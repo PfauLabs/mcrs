@@ -6,7 +6,8 @@ use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::system::Res;
 use bevy_ecs::world::World;
-use mcrs_engine_cell::{BoxPartition, CellIndex, Placement};
+use mcrs_engine_cell::{BoxPartition, CellIndex};
+use mcrs_engine_link::Placement;
 use mcrs_engine_store::MemoryDisk;
 use tracing::{error, warn};
 

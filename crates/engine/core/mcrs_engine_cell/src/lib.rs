@@ -16,7 +16,6 @@ pub use cell_output::CellOutput;
 pub use cell_world::CellWorld;
 pub use cells::Cells;
 pub use lent::Lent;
-pub use mcrs_engine_link::Placement;
 #[cfg(feature = "bevy")]
 pub use sub_app_world::SubAppWorld;
 pub use tick::Tick;
