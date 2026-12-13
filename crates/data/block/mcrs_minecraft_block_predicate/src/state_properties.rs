@@ -1,6 +1,8 @@
 use mcrs_minecraft_block::definition::FluidState;
 use mcrs_minecraft_codec::unique_entries;
+use mcrs_minecraft_wire::{Decode, Encode, ErrorKind, Result};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use std::io::Write;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
@@ -82,6 +84,54 @@ impl Serialize for StatePropertiesPredicate {
 impl<'de> Deserialize<'de> for StatePropertiesPredicate {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         unique_entries(d).map(StatePropertiesPredicate)
+    }
+}
+
+impl Encode for StatePropertiesPredicate {
+    fn encode(&self, w: impl Write) -> Result<()> {
+        self.0.encode(w)
+    }
+}
+
+impl Decode<'_> for StatePropertiesPredicate {
+    fn decode(r: &mut &[u8]) -> Result<Self> {
+        let properties: Vec<(String, ValueMatcher)> = Vec::decode(r)?;
+        let mut seen = std::collections::HashSet::with_capacity(properties.len());
+        for (name, _) in &properties {
+            if !seen.insert(name.as_str()) {
+                return Err(ErrorKind::DuplicateKey.into());
+            }
+        }
+        Ok(StatePropertiesPredicate(properties))
+    }
+}
+
+impl Encode for ValueMatcher {
+    fn encode(&self, mut w: impl Write) -> Result<()> {
+        match self {
+            ValueMatcher::Exact(value) => {
+                true.encode(&mut w)?;
+                value.encode(w)
+            }
+            ValueMatcher::Ranged { min, max } => {
+                false.encode(&mut w)?;
+                min.encode(&mut w)?;
+                max.encode(w)
+            }
+        }
+    }
+}
+
+impl Decode<'_> for ValueMatcher {
+    fn decode(r: &mut &[u8]) -> Result<Self> {
+        Ok(if bool::decode(r)? {
+            ValueMatcher::Exact(String::decode(r)?)
+        } else {
+            ValueMatcher::Ranged {
+                min: Option::decode(r)?,
+                max: Option::decode(r)?,
+            }
+        })
     }
 }
 
