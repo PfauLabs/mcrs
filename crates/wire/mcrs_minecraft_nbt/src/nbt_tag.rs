@@ -817,10 +817,6 @@ impl NbtCompound {
         matches!(self.child_tags.as_slice(), [(key, _)] if key.is_empty())
     }
 
-    pub fn skip_content<R: Read + Seek>(reader: &mut NbtReadHelper<R>) -> Result<(), Error> {
-        Self::walk_content(reader, &mut skip_run)
-    }
-
     fn walk_content<R: Read + Seek, F>(
         reader: &mut NbtReadHelper<R>,
         run: &mut F,
