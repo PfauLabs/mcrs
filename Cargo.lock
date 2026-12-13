@@ -11394,7 +11394,6 @@ dependencies = [
  "mcrs_minecraft_engine_slots",
  "mcrs_minecraft_engine_tick",
  "mcrs_minecraft_entity_attribute",
- "mcrs_minecraft_entity_key",
  "mcrs_minecraft_game_mode",
  "mcrs_minecraft_inventory_file",
  "mcrs_minecraft_inventory_player",
