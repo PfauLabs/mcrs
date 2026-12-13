@@ -17,7 +17,7 @@ use mcrs_minecraft_engine_registries::{
 };
 use mcrs_minecraft_environment::Timeline;
 use mcrs_minecraft_environment::{ClockTimeMarkers, WorldClock, WorldClocks};
-use mcrs_minecraft_game_registries::packs::Reports;
+use mcrs_minecraft_game_registries::registries::Reports;
 use mcrs_minecraft_game_registries::registries::declarations;
 use mcrs_minecraft_inventory_client::InventoryClientPlugin;
 use mcrs_minecraft_item::Items;

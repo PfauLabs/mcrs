@@ -12,7 +12,7 @@ pub fn registries_over(leading: &[&str]) -> anyhow::Result<Registries> {
     use std::sync::Mutex;
 
     use crate::test_registries::{load_received, sent_by};
-    use mcrs_minecraft_game_registries::packs::Reports;
+    use mcrs_minecraft_game_registries::registries::Reports;
     use mcrs_minecraft_registry_receive::Received;
 
     const REPORTS: Reports<'static> = Reports {

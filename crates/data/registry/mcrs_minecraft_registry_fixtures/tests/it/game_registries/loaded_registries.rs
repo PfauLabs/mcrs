@@ -9,7 +9,7 @@ use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
 use mcrs_minecraft_environment_key::registry_keys::Timeline;
 use mcrs_minecraft_environment_key::registry_keys::WorldClock;
 use mcrs_minecraft_game_registries::banner_pattern::BannerPattern;
-use mcrs_minecraft_game_registries::packs::Reports;
+use mcrs_minecraft_game_registries::registries::Reports;
 use mcrs_minecraft_game_registries::registries::reported_names;
 use mcrs_minecraft_game_registries::sulfur_cube_archetype::SulfurCubeArchetype;
 use mcrs_minecraft_instrument::InstrumentValue;

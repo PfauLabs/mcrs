@@ -39,7 +39,6 @@ use mcrs_minecraft_world_preset::world_preset::WorldPreset;
 use serde::Deserialize;
 
 use crate::declaration_error::DeclarationError;
-use crate::packs::Reports;
 
 macro_rules! spawning_variants {
     ($($file:ident as $value:ident),+ $(,)?) => {
@@ -201,6 +200,16 @@ fn names_by_protocol_id(
         }
     }
     Ok(names.into_iter().flatten().collect())
+}
+
+pub const DATAPACK_REPORT: &str = "mcrs/reports/datapack.json";
+
+pub const REGISTRY_REPORT: &str = "mcrs/reports/registries.json";
+
+#[derive(Clone, Copy)]
+pub struct Reports<'a> {
+    pub datapack: &'a [u8],
+    pub registries: &'a [u8],
 }
 
 pub fn declarations(

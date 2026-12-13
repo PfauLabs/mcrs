@@ -2,7 +2,7 @@ use mcrs_minecraft_resource::ResourceLocationBuf;
 use std::collections::BTreeMap;
 
 use mcrs_minecraft_datapack::PackSource;
-use mcrs_minecraft_game_registries::packs::Reports;
+use mcrs_minecraft_game_registries::registries::Reports;
 use mcrs_minecraft_registries::{NetworkSnapshot, Registries};
 use mcrs_minecraft_registry_fixtures::{load_received, sent_by, test_packs, test_registries};
 

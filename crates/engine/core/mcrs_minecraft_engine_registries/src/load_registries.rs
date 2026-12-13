@@ -1,8 +1,8 @@
 use std::mem;
 
 use mcrs_minecraft_datapack::PackSource;
-use mcrs_minecraft_game_registries::packs::{DATAPACK_REPORT, REGISTRY_REPORT, Reports};
 use mcrs_minecraft_game_registries::registries::declarations;
+use mcrs_minecraft_game_registries::registries::{DATAPACK_REPORT, REGISTRY_REPORT, Reports};
 use mcrs_minecraft_registries::RegistriesBuilder;
 use mcrs_minecraft_registry_load::{Loaded, RegistryAdditions, RegistryLoadError, load_packs};
 
