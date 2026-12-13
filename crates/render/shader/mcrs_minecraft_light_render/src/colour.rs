@@ -1,9 +1,6 @@
 use bevy::platform::collections::HashSet;
 use bevy::prelude::*;
 use bevy::render::diagnostic::RecordDiagnostics;
-use bevy::render::render_resource::binding_types::{
-    storage_buffer_read_only_sized, storage_buffer_sized, texture_storage_3d,
-};
 use bevy::render::render_resource::*;
 use bevy::render::renderer::{RenderContext, RenderDevice, RenderQueue, ViewQuery};
 use bevy::render::view::ExtractedView;
@@ -11,30 +8,13 @@ use bevy::shader::ShaderCacheError;
 use mcrs_minecraft_light_color::layout::{REGION_CELLS, WAVES};
 use mcrs_minecraft_render_frame::{CameraOrigin, PassSlot, PassTimestamps};
 
-use crate::volume::{BRICK_SIDE, Volume};
+use crate::volume::{BRICK_SIDE, Volume, colour_layout};
 
 const WORKGROUP: u64 = 64;
 
 #[derive(Resource)]
 pub(crate) struct ColourPipelines {
     stages: [CachedComputePipelineId; 3],
-}
-
-pub(crate) fn colour_layout() -> BindGroupLayoutDescriptor {
-    BindGroupLayoutDescriptor::new(
-        "light colour",
-        &BindGroupLayoutEntries::sequential(
-            ShaderStages::COMPUTE,
-            (
-                storage_buffer_read_only_sized(false, None),
-                storage_buffer_read_only_sized(false, None),
-                storage_buffer_sized(false, None),
-                storage_buffer_read_only_sized(false, None),
-                storage_buffer_sized(false, None),
-                texture_storage_3d(TextureFormat::Rgba8Unorm, StorageTextureAccess::WriteOnly),
-            ),
-        ),
-    )
 }
 
 pub(crate) fn colour_pipelines_unsettled(
@@ -87,27 +67,6 @@ pub(crate) fn prepare_colour_pipelines(
     }
 }
 
-impl Volume {
-    fn colour_bind_groups(&self, device: &RenderDevice, cache: &PipelineCache) -> [BindGroup; 2] {
-        let layout = cache.get_bind_group_layout(&colour_layout());
-        let [first, second] = &self.scratch.lanes;
-        [(second, first), (first, second)].map(|(read, write)| {
-            device.create_bind_group(
-                "light colour",
-                &layout,
-                &BindGroupEntries::sequential((
-                    self.scratch.jobs.as_entire_binding(),
-                    self.pool.as_entire_binding(),
-                    self.scratch.cost.as_entire_binding(),
-                    read.as_entire_binding(),
-                    write.as_entire_binding(),
-                    &self.atlas,
-                )),
-            )
-        })
-    }
-}
-
 pub(crate) fn propagate_colour(
     _view: ViewQuery<&'static ExtractedView>,
     volume: Option<ResMut<Volume>>,
@@ -130,16 +89,9 @@ pub(crate) fn propagate_colour(
     let volume = &mut *volume;
     let jobs = volume.take_jobs(origin.section);
     if !jobs.records.is_empty() {
-        if jobs.lane_words > volume.scratch.lane_words {
-            volume.grow_lanes(jobs.lane_words, &device);
-        }
-        let groups = match volume.colour_groups.take() {
-            Some(groups) => groups,
-            None => volume.colour_bind_groups(&device, &cache),
-        };
-        let [even, odd] = &*volume.colour_groups.insert(groups);
+        volume.stage_jobs(&jobs, &device, &queue);
+        let [even, odd] = volume.colour_groups(&device, &cache);
         let group = |wave: usize| if wave.is_multiple_of(2) { even } else { odd };
-        queue.write_buffer(&volume.scratch.jobs, 0, bytemuck::cast_slice(&jobs.records));
         let count = jobs.records.len() as u32;
         let workgroups = |cells: u64| cells.div_ceil(WORKGROUP) as u32;
         let diagnostics = ctx.diagnostic_recorder();

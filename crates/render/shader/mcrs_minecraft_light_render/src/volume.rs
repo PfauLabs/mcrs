@@ -6,7 +6,10 @@ use bevy::platform::collections::{HashMap, HashSet};
 use bevy::prelude::*;
 use bevy::render::RenderApp;
 use bevy::render::extract_resource::ExtractResource;
-use bevy::render::render_resource::binding_types::{sampler, texture_3d, uniform_buffer_sized};
+use bevy::render::render_resource::binding_types::{
+    sampler, storage_buffer_read_only_sized, storage_buffer_sized, texture_3d, texture_storage_3d,
+    uniform_buffer_sized,
+};
 use bevy::render::render_resource::*;
 use bevy::render::renderer::{RenderDevice, RenderQueue};
 use mcrs_minecraft_light_color::layout::{
@@ -349,6 +352,10 @@ impl VolumeBook {
         Some(slot)
     }
 
+    fn min_section_y(&self) -> i32 {
+        self.pages.map_or(0, |pages| pages.min_section_y)
+    }
+
     fn follow(&mut self, camera: IVec3, radius: u8) {
         let column = camera.with_y(0);
         if self.followed == Some(column) {
@@ -579,15 +586,32 @@ fn lanes(words: u32, device: &RenderDevice) -> [Buffer; 2] {
     [(); 2].map(|()| storage("light colour lanes", bytes, device))
 }
 
+pub(crate) fn colour_layout() -> BindGroupLayoutDescriptor {
+    BindGroupLayoutDescriptor::new(
+        "light colour",
+        &BindGroupLayoutEntries::sequential(
+            ShaderStages::COMPUTE,
+            (
+                storage_buffer_read_only_sized(false, None),
+                storage_buffer_read_only_sized(false, None),
+                storage_buffer_sized(false, None),
+                storage_buffer_read_only_sized(false, None),
+                storage_buffer_sized(false, None),
+                texture_storage_3d(TextureFormat::Rgba8Unorm, StorageTextureAccess::WriteOnly),
+            ),
+        ),
+    )
+}
+
 #[derive(Resource)]
 pub(crate) struct Volume {
     pub radius: u8,
     pub jobs_per_frame: u32,
-    pub book: VolumeBook,
-    pub pool: Buffer,
+    book: VolumeBook,
+    pool: Buffer,
     pub atlas: TextureView,
-    pub scratch: Scratch,
-    pub colour_groups: Option<[BindGroup; 2]>,
+    scratch: Scratch,
+    colour_groups: Option<[BindGroup; 2]>,
     pub bind_group: BindGroup,
     settings: VolumeSettings,
     page_table: Texture,
@@ -715,7 +739,83 @@ impl Volume {
         self.terms_written = None;
     }
 
-    pub fn grow_lanes(&mut self, words: u32, device: &RenderDevice) {
+    pub fn min_section_y(&self) -> i32 {
+        self.book.min_section_y()
+    }
+
+    fn apply(
+        &mut self,
+        command: VolumeCommand,
+        queue: &RenderQueue,
+        device: &RenderDevice,
+        cache: &PipelineCache,
+    ) {
+        match command {
+            VolumeCommand::Reset {
+                min_section_y,
+                sections,
+            } => self.reset(min_section_y, sections, device, cache),
+            VolumeCommand::Brick { section, words } => {
+                debug_assert_eq!(words.len() as u64 * 4, BRICK_BYTES);
+                if let Some(slot) = self.book.brick(section) {
+                    queue.write_buffer(
+                        &self.pool,
+                        u64::from(slot) * BRICK_BYTES,
+                        bytemuck::cast_slice(&words),
+                    );
+                }
+            }
+            VolumeCommand::Evict { section } => self.book.evict(section),
+            VolumeCommand::Dirty { section, lanes } => self.book.dirty(section, lanes),
+        }
+    }
+
+    fn settle(&mut self, camera: IVec3, queue: &RenderQueue) -> usize {
+        self.book.follow(camera, self.radius);
+        self.book.log_occupancy();
+        self.publish(queue);
+        self.book.waiting(self.radius)
+    }
+
+    pub fn stage_jobs(&mut self, jobs: &Jobs, device: &RenderDevice, queue: &RenderQueue) {
+        if jobs.lane_words > self.scratch.lane_words {
+            self.grow_lanes(jobs.lane_words, device);
+        }
+        queue.write_buffer(&self.scratch.jobs, 0, bytemuck::cast_slice(&jobs.records));
+    }
+
+    pub fn colour_groups(
+        &mut self,
+        device: &RenderDevice,
+        cache: &PipelineCache,
+    ) -> &[BindGroup; 2] {
+        let groups = match self.colour_groups.take() {
+            Some(groups) => groups,
+            None => self.colour_bind_groups(device, cache),
+        };
+        self.colour_groups.insert(groups)
+    }
+
+    fn colour_bind_groups(&self, device: &RenderDevice, cache: &PipelineCache) -> [BindGroup; 2] {
+        let layout = cache.get_bind_group_layout(&colour_layout());
+        let [first, second] = &self.scratch.lanes;
+        [(second, first), (first, second)].map(|(read, write)| {
+            device.create_bind_group(
+                "light colour",
+                &layout,
+                &BindGroupEntries::sequential((
+                    self.scratch.jobs.as_entire_binding(),
+                    self.pool.as_entire_binding(),
+                    self.scratch.cost.as_entire_binding(),
+                    read.as_entire_binding(),
+                    write.as_entire_binding(),
+                    &self.atlas,
+                )),
+            )
+        })
+    }
+
+    fn grow_lanes(&mut self, words: u32, device: &RenderDevice) {
         warn_once!(
             words,
             "a light colour job needs more lane words than a frame's scratch holds; it grows"
@@ -861,29 +961,10 @@ pub(crate) fn apply_volume_commands(
     let volume = &mut *volume;
     queue.take(&mut inbox);
     for command in inbox.drain(..) {
-        match command {
-            VolumeCommand::Reset {
-                min_section_y,
-                sections,
-            } => volume.reset(min_section_y, sections, &device, &cache),
-            VolumeCommand::Brick { section, words } => {
-                debug_assert_eq!(words.len() as u64 * 4, BRICK_BYTES);
-                if let Some(slot) = volume.book.brick(section) {
-                    render_queue.write_buffer(
-                        &volume.pool,
-                        u64::from(slot) * BRICK_BYTES,
-                        bytemuck::cast_slice(&words),
-                    );
-                }
-            }
-            VolumeCommand::Evict { section } => volume.book.evict(section),
-            VolumeCommand::Dirty { section, lanes } => volume.book.dirty(section, lanes),
-        }
+        volume.apply(command, &render_queue, &device, &cache);
     }
-    volume.book.follow(origin.section, volume.radius);
-    volume.book.log_occupancy();
-    volume.publish(&render_queue);
-    queue.set_pending(volume.book.waiting(volume.radius));
+    let waiting = volume.settle(origin.section, &render_queue);
+    queue.set_pending(waiting);
 }
 
 pub(crate) fn write_volume_terms(
@@ -901,7 +982,7 @@ pub(crate) fn write_volume_terms(
         block_light: light.block_light,
         brightness: brightness.0,
         radius: i32::from(volume.radius),
-        min_section_y: volume.book.pages.map_or(0, |pages| pages.min_section_y),
+        min_section_y: volume.min_section_y(),
         _pad: 0,
     };
     if volume.terms_written != Some(terms) {
